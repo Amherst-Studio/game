@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static Amherst.WorldData;
+using static Amherst.Streets;
+
+namespace Amherst
+{
+    public sealed partial class Neighborhood
+    {
+        sealed class SignalLamp {
+            public Matrix4x4 pose;
+            public Approach approach;
+            public int color;
+
+        }
+        readonly Dictionary<int,Mesh> plates=new Dictionary<int,Mesh>();
+        readonly Mesh[] solids=new Mesh[3];
+        Material metal,black,print,stripeFinish;
+        readonly Material[] lamps=new Material[3];
+        Material Solid(Color color,float gloss=.34f){
+            var m=Lit(Texture2D.whiteTexture,gloss);
+            m.SetColor("_BaseColor",color.linear);return m;
+        }
+        void InitRoads(){
+            LoadSignals();
+            // Keep the pigment color in UV0, with the road's continuous
+            // aggregate detail in UV1. This keeps painted lines from looking
+            // like polished plastic strips glued to the street.
+            stripeFinish=new Material(Resources.Load<Material>("Roadbed"));
+            stripeFinish.SetTexture("_BaseColorMap",swatches);
+            stripeFinish.SetFloat("_UVDetail",1);
+            stripeFinish.SetVector("_UVDetailsMappingMask",new Vector4(0,1,0,0));
+            stripeFinish.SetFloat("_DetailAlbedoScale",1.89f);
+            stripeFinish.SetFloat("_DetailNormalScale",.75f);
+            print=Lit(Resources.Load<Texture2D>("RoadPlates"),.21f);
+            metal=Solid(new Color(.51f,.52f,.51f),.5f);
+            black=Solid(new Color(.087f,.094f,.088f));
+            MakeLenses();
+            for(int i=-8;i<0;i++)visible[i]=new List<Matrix4x4>();
+            for(int i=0;i<2;i++){
+                var primitive=GameObject.CreatePrimitive(i==0?PrimitiveType.Cube:PrimitiveType.Cylinder);
+                solids[i]=primitive.GetComponent<MeshFilter>().sharedMesh;
+                primitive.SetActive(false);Destroy(primitive);
+            }
+        }
+        void ReleaseRoads(){
+            ReleaseSignals();
+            Destroy(print);Destroy(stripeFinish);Destroy(metal);Destroy(black);Destroy(unlitLens);Destroy(lensGrid);Destroy(solids[2]);
+            foreach(var l in lamps)Destroy(l);
+            foreach(var sign in plates.Values)Destroy(sign);
+        }
+        Mesh Face(int id){
+            if(plates.TryGetValue(id,out var found))return found;
+            int n=id==0?8:id==1?3:4;
+            var pts=new List<Vector3>{Vector3.zero};
+            var uv=new List<Vector2>();var tris=new List<int>();
+            for(int j=0;j<n;j++){
+                float theta=Mathf.PI*((j*2+1f)/n);
+                if(id==1)pts.Add(new Vector3(j==0?-.5f:j==1?.5f:0,j==2?-.5f:.5f,0));
+                else pts.Add(new Vector3(Mathf.Cos(theta),Mathf.Sin(theta),0)*(.5f/Mathf.Cos(Mathf.PI/n)));
+                tris.Add(0);tris.Add((j+1)%n+1);tris.Add(j+1);
+            }
+            foreach(var p in pts)uv.Add(new Vector2((id%4+.5f+p.x*.989f)*.25f,1-(id/4+.5f-p.y*.989f)*.25f));
+            var m=new Mesh();m.SetVertices(pts);m.SetUVs(0,uv);m.SetTriangles(tris,0);
+            m.RecalculateNormals();m.RecalculateBounds();plates[id]=m;return m;
+        }
+        static Transform Frame(Transform parent,Vector3 p,Vector2 f){
+            var root=new GameObject("Road control").transform;root.SetParent(parent,false);
+            root.SetPositionAndRotation(p,Quaternion.LookRotation(new Vector3(f.x,0,-f.y)));return root;
+        }
+        // Negative instance keys share the same camera cull and 1023-instance
+        // upload buffer as houses. A signal head has no per-part GameObjects.
+        Block fitting;
+        void Shape(Transform parent,int id,Material surface,float x,float y,float z,float w,float h,float d,bool crossbar=false){
+            var rot=crossbar?Quaternion.Euler(0,0,90):Quaternion.identity;
+            var pose=parent.localToWorldMatrix*Matrix4x4.TRS(new Vector3(x,y,z),rot,new Vector3(w,id==1?h*.5f:h,d));
+            fitting.Add(id==1?-1:surface==metal?-2:-3,pose);
+        }
+        void DrawHardware(int id,int count){
+            if(id<=Overhead){DrawSignalSet(id,count);return;}
+            var material=id>=-2?metal:id==-3?black:id==-5?unlitLens:lamps[-id-6];
+            var rp=new RenderParams(material){shadowCastingMode=id<=-5?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
+            Graphics.RenderMeshInstanced(rp,solids[id==-1?1:id<=-5?2:0],0,buffer,count);
+        }
+        void Plate(Transform parent,int id,float y,float width,float height){
+            var go=Make(parent,"Plate",Face(id),print);
+            go.transform.localPosition=new Vector3(0,y,-.085f);
+            go.transform.localScale=new Vector3(width,height,1);
+            var back=Make(parent,"Back",Face(id),metal);
+            back.transform.localScale=go.transform.localScale;back.transform.localPosition=new Vector3(0,y,-.066f);
+        }
+        static Vector2 CableBase(Approach a)=>a.point+a.forward*a.span+new Vector2(-a.forward.y,a.forward.x)*a.reach;
+        float CableHeight(Approach a)=>Mathf.Max(7.21f,Data.Height(a.point+a.forward*a.span)-Data.Height(CableBase(a))+7.38f);
+        void Cord(Transform mast,Vector3 a,Vector3 b,float diameter){
+            var pose=Matrix4x4.TRS((a+b)*.5f,Quaternion.LookRotation(b-a),new Vector3(diameter,diameter,(b-a).magnitude+.01f));
+            fitting.Add(-3,mast.localToWorldMatrix*pose);
+        }
+        // The historic downtown poles are part of the streetscape mesh.
+        // Heads on opposite curbs share the same live traffic approach.
+        void SideSignal(Transform parent,Approach bar,Vector2 point,float hand){
+            var t=Frame(parent,Data.World(point),bar.forward);
+            float x=hand*.512f;
+            for(int j=0;j<2;j++)Shape(t,0,black,x*.5f,3.195f+j*.974f,.09f,.533f,.062f,.08f);
+            Head(t,bar,new Vector3(x,3.681f,0),true);
+        }
+        internal sealed class PaintData {
+            public int count;
+            public Vector3[] p,normals;
+            public Vector4[] tangents;
+            public Vector2[] uv,grit;
+            public int[] faces;
+            public PaintData(int n){
+                p=new Vector3[n];normals=new Vector3[n];uv=new Vector2[n];grit=new Vector2[n];
+                tangents=new Vector4[n];faces=new int[n];
+                for(int i=0;i<n;i++){faces[i]=i;tangents[i]=new Vector4(1,0,0,1);}
+            }
+        }
+        // A loan lasts through Mesh.UploadMeshData, including delayed jobs.
+        // Exceptional intersections get their own storage, never retained.
+        internal sealed class StripeStaging {
+            internal const int Limit=12288;
+            internal readonly byte[] raw=new byte[Limit/3*13];
+            internal PaintData cached;
+            internal int hits,reads;
+            internal long avoided;
+            internal PaintData Get(int n){
+                reads++;
+                if(n>Limit)return new PaintData(n);
+                if(cached==null)cached=new PaintData(Limit);
+                else {hits++;avoided+=60L*n+13L*(n/3);}
+                return cached;
+            }
+        }
+        // The same 49 x 49 ground nodes already belong to this reader.
+        // Only markings extending past its boundary require new samples.
+        static Vector2 PaintUV(int kind){
+            int color=kind==0?29+32*28+1024*26:kind==1?31+32*22+1024*4:kind==2?11+32*10+1024*10:20+32*19+1024*17;
+            return new Vector2(((color&255)+.5f)/256,((color>>8)+.5f)/128);
+        }
+        internal static PaintData DecodePaint(ReadOnlySpan<byte> raw,Vector2Int cell,WorldData data,
+            StripeStaging packet=null,Vector3[] terrain=null){
+            if(raw.IsEmpty)return null;
+            if(raw.Length%13!=0)throw new System.IO.InvalidDataException("Incomplete paint tile");
+            int n=raw.Length/13*3;
+            var output=packet?.Get(n)??new PaintData(n);
+            output.count=n;
+            var p=output.p;var uv=output.uv;var grit=output.grit;
+            var origin=Origin(cell);
+            // Exact piecewise planar height on the same diagonal as the
+            // rendered road, including at the boundary of two tiles.
+            for(int i=0,k=0;i<n;){
+                int kind=raw[k++];
+                Vector2 swatch=PaintUV(kind);
+                for(int t=0;t<3;t++,i++){
+                    float x=(raw[k]+256*raw[k+1])*.0025f-4,z=(raw[k+2]+256*raw[k+3])*.0025f-4;k+=4;
+                    int col=Mathf.FloorToInt(x/3),row=Mathf.FloorToInt(z/3);
+                    float u=x/3-col,v=z/3-row;
+                    bool top=u+v>1;
+                    float a,b,c;
+                    if(terrain!=null&&(uint)col<48&&(uint)row<48){
+                        int at=col+row*49;
+                        a=terrain[at+1].y;b=terrain[at+49].y;c=terrain[at+(top?50:0)].y;
+                    }else{
+                        Vector2 corner=origin+new Vector2(col*3,row*3);
+                        a=data.Height(corner+Vector2.right*3);b=data.Height(corner+Vector2.up*3);
+                        c=data.Height(top?corner+Vector2.one*3:corner);
+                    }
+                    float y=top?a*(1-v)+b*(1-u)+c*(u+v-1):a*u+b*v+c*(1-u-v);
+                    p[i]=new Vector3(origin.x+x,y+(kind==3?.05f:.012f),-origin.y-z);
+                    uv[i]=swatch;grit[i]=new Vector2(x/Size,z/Size);
+                }
+            }
+            var normals=output.normals;
+            for(int i=0;i<n;i+=3){
+                Vector3 normal=Vector3.Cross(p[i+1]-p[i],p[i+2]-p[i]);
+                float len=normal.magnitude;
+                normals[i]=normals[i+1]=normals[i+2]=len>0?normal/len:Vector3.up;
+            }
+            return output;
+        }
+        void AttachRoads(Block block){
+            fitting=block;
+            var tile=block.tile;
+            var area=Data.controls.Get(tile.cell);
+            if(area==null)return;
+            Transform parent=block.root.transform;
+            foreach(var s in area.buttons)Corner(parent,s);
+            var buffers=tile.paint;
+            if(buffers!=null){
+                int n=buffers.count;
+                var paintMesh=block.striping=new Mesh{indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+                paintMesh.SetVertices(buffers.p,0,n);
+                paintMesh.SetUVs(0,buffers.uv,0,n);paintMesh.SetUVs(1,buffers.grit,0,n);
+                paintMesh.SetTangents(buffers.tangents,0,n);paintMesh.SetNormals(buffers.normals,0,n);
+                paintMesh.SetTriangles(buffers.faces,0,n,0,true);
+                paintMesh.UploadMeshData(true);
+                Make(parent,"Pavement markings",paintMesh,stripeFinish).GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+                tile.paint=null;
+            }
+            foreach(var a in area.streets){
+                var point=ReadPair(a,0);
+                var pole=Frame(parent,Data.World(point),Vector2.up);
+                Shape(pole,1,metal,0,1.52f,0,.075f,3.23f,.075f);
+                for(int i=0;i<2;i++){
+                    string name=(string)a[6+i];
+                    if(!signIndex.ContainsKey(name))continue;
+                    var d=ReadPair(a,2+i*2);
+                    var axis=Frame(parent,Data.World(point,2.57f+.34f*i),new Vector2(-d.y,d.x));
+                    float w=Mathf.Clamp(name.Length*.121f,1.39f,2.63f);
+                    Shape(axis,0,metal,0,0,0,w,.313f,.079f);
+                    for(int s=-1;s<=1;s+=2){
+                        var board=Label(name,axis,w,.305f);
+                        board.localPosition=Vector3.forward*(s*.045f);
+                        board.localRotation=Quaternion.Euler(0,s>0?180:0,0);
+                    }
+                }
+            }
+            long previousPost=-1;
+            foreach(var a in area.limits){
+                var t=Frame(parent,Data.World(ReadPair(a,0)),ReadPair(a,2));
+                long post=a.Count>5?(long)a[5]:0;
+                if(post==0||post!=previousPost)Shape(t,0,metal,0,1.27f,0,.072f,2.77f,.067f);
+                previousPost=post;
+                Plate(t,(int)a[4]/5+1,2.27f,.722f,.925f);
+            }
+            foreach(var a in area.oneWay){
+                int id=(int)a[4];
+                var t=Frame(parent,Data.World(ReadPair(a,0)),ReadPair(a,2));
+                Shape(t,0,metal,0,1.27f,0,.072f,2.77f,.067f);
+                if(id==13)Plate(t,id,2.48f,.813f,.813f);
+                else Plate(t,id,2.38f,1.175f,.416f);
+            }
+            foreach(var bar in area.bars){
+                var f=bar.forward;var s=new Vector2(-f.y,f.x);
+                if(bar.kind!=3){
+                    var q=bar.point+f*bar.span+s*bar.reach;
+                    var t=Frame(parent,Data.World(q),f);
+                    Shape(t,0,metal,0,1.33f,0,.084f,2.92f,.061f);
+                    if(bar.kind==1){
+                        Plate(t,0,2.49f,.813f,.813f);
+                        if(bar.allWay)Plate(t,2,1.92f,.637f,.22f);
+                    }else{
+                        Plate(t,1,2.45f,.967f,.85f);
+                        if(bar.companion is Vector2 opposite){
+                            var second=Frame(parent,Data.World(opposite),f);
+                            Shape(second,0,metal,0,1.33f,0,.084f,2.92f,.061f);
+                            Plate(second,1,2.45f,.967f,.85f);
+                        }
+                    }
+                }else{
+                    if(bar.companion is Vector2 otherPost){
+                        SideSignal(parent,bar,CableBase(bar),-1);
+                        SideSignal(parent,bar,otherPost,1);
+                        continue;
+                    }
+                    var q=bar.point+f*bar.span;
+                    float span=bar.reach;
+                    Vector3 ground=Data.World(q+s*span);
+                    var mast=Frame(parent,ground,f);
+                    bool wire=bar.source==66764005;
+                    float h=wire?CableHeight(bar):Mathf.Max(6.76f,Data.Height(q)-ground.y+6.93f);
+                    Shape(mast,1,metal,0,h/2,0,.198f,h+.46f,.198f);
+                    block.Add(Footing,mast.localToWorldMatrix);
+                    if(!wire)block.Add(Bracket,mast.localToWorldMatrix*Matrix4x4.Translate(Vector3.up*h));
+                    float length=span+(Data.controls.direction[bar.road]==0?.27f:bar.width*.58f);
+                    Vector3 far=default;
+                    Vector3 Mount(float x){
+                        if(!wire)return new Vector3(x,h,0);
+                        float t=x/far.x;
+                        return new Vector3(x,Mathf.Lerp(h,far.y,t)-1.77f*t*(1-t),far.z*t);
+                    }
+                    if(wire){
+                        // Use the neighbouring approach's actual mast, including
+                        // terrain height. One suspended span per side of the box.
+                        var other=area.bars.Find(a=>a.source==bar.source&&Vector2.Dot(a.forward,-s)>.83f);
+                        if(other==null)throw new InvalidOperationException("Missing adjacent Eastman mast");
+                        far=mast.InverseTransformPoint(Data.World(CableBase(other),CableHeight(other)));
+                        if(far.x> -length)throw new InvalidOperationException("Short Eastman cable");
+                        for(int j=0;j<12;j++){
+                            Vector3 a=Mount(far.x*j/12),b=Mount(far.x*(j+1)/12);
+                            Cord(mast,a,b,.037f);
+                            Cord(mast,a-Vector3.up*.34f,b-Vector3.up*.34f,.022f);
+                        }
+                        if(bar.phase==0){
+                            string road=bar.forward.y<0?"Eastman Lane":"Tillson Farm Road";
+                            if(signIndex.ContainsKey(road)){
+                                var p=Mount(-span-1.87f);
+                                Shape(mast,0,metal,p.x,p.y-.457f,p.z-.105f,2.634f,.488f,.057f);
+                                Shape(mast,0,metal,p.x,p.y-.14f,p.z,.074f,.32f,.074f);
+                                var blade=Label(road,mast,2.61f,.47f);
+                                blade.localPosition=p+new Vector3(0,-.457f,-.15f);
+                            }
+                        }
+                    }else Shape(mast,1,metal,-length/2,h,0,.134f,length,.134f,true);
+                    for(int j=0;j<2;j++){
+                        float u=-length+.47f+j*(Data.controls.direction[bar.road]==0?2.94f:bar.width*.88f);
+                        var pin=Mount(u);
+                        block.Add(Hanger,mast.localToWorldMatrix*Matrix4x4.Translate(pin));
+                        Head(mast,bar,pin+new Vector3(0,-.865f,0),false);
+                    }
+                }
+            }
+        }
+        public float RoadTime {get;private set;}
+        public void TickRoads(float dt){RoadTime+=dt;}
+    }
+}

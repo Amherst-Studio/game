@@ -1,0 +1,76 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+namespace Amherst {
+    public sealed partial class Homecoming {
+        readonly Cubemap[] skies=new Cubemap[3];
+        readonly string[] conditions={"Fair","Overcast","Rain","Valley fog"};
+        int weather;
+        Fog atmosphere;
+        ColorAdjustments grading;
+        WeatherCurtain drops;
+        float rain;
+        void InitWeather(){
+            skies[0]=Resources.Load<Cubemap>("qwantani_sunset_puresky");
+            skies[1]=Resources.Load<Cubemap>("kloofendal_48d_partly_cloudy_puresky");
+            skies[2]=Resources.Load<Cubemap>("kloofendal_overcast_puresky");
+            drops=new WeatherCurtain();
+        }
+        void ChangeWeather(int n){
+            weather=Mathf.Clamp(n,0,3);
+            LightingPreset();
+            Tell(conditions[weather]+"    /    Y   Weather     T   Time of day",2.6f);
+        }
+        void Climate(float dt){
+            rain=Mathf.MoveTowards(rain,weather==2?1:0,dt*.66f);
+            town.Rain(testing && strollWetOnly ? 1f : rain);
+            if(rain>0)drops.Draw(lens,rain,dt,data.shelter);
+        }
+        // A moving volume of wind-driven rain. Each drop has a fixed world-space
+        // path, a depth-tested surface and a finite streak length. Wrap only
+        // outside the visible range so turning the camera doesn't reset the rain.
+        sealed class WeatherCurtain {
+            const int Count=4608;
+            readonly Mesh mesh=new Mesh{name="Pioneer Valley · shower"};
+            readonly Material glass=new Material(Resources.Load<Shader>("Shower"));
+            readonly Vector3[] points=new Vector3[Count*3],seeds=new Vector3[Count];
+            float seconds;
+            public WeatherCurtain(){
+                var random=new System.Random(748513);
+                var idx=new int[Count*3];var uv=new Vector2[Count*3];
+                for(int i=0;i<Count;i++){
+                    seeds[i]=new Vector3((float)random.NextDouble()*34,(float)random.NextDouble()*14,(float)random.NextDouble()*34);
+                    int k=i*3;idx[k]=k;idx[k+1]=k+1;idx[k+2]=k+2;
+                    uv[k]=new Vector2(-1,0);uv[k+1]=new Vector2(1,0);uv[k+2]=new Vector2(0,1);
+                }
+                mesh.MarkDynamic();mesh.vertices=points;mesh.triangles=idx;mesh.uv=uv;
+                mesh.bounds=new Bounds(Vector3.zero,new Vector3(40,20,40));
+            }
+            public void Dispose(){Object.Destroy(mesh);Object.Destroy(glass);}
+            public void Draw(Camera camera,float wet,float dt,SolarShelter shelter){
+                seconds+=dt;
+                var eye=camera.transform.position;
+                shelter.Near(eye);
+                var right=camera.transform.right;
+                float drift=1.6f*seconds+.34f*Mathf.Sin(seconds*.67f);
+                for(int i=0;i<Count;i++){
+                    var v=seeds[i]-eye;
+                    v.x=Mathf.Repeat(v.x+drift,34)-17;
+                    v.y=Mathf.Repeat(v.y-seconds*(8.25f+(i%5)*.76f),14)-7;
+                    v.z=Mathf.Repeat(v.z+seconds*.47f,34)-17;
+                    if(shelter.Dry(eye+v)){
+                        points[i*3]=points[i*3+1]=points[i*3+2]=Vector3.zero;
+                        continue;
+                    }
+                    var side=right*(.008f+.00065f*v.magnitude);
+                    var tail=new Vector3(-.034f,.212f,-.009f)*(.67f+.092f*(i%7));
+                    int k=i*3;points[k]=v-side;points[k+1]=v+side;points[k+2]=v+tail;
+                }
+                mesh.vertices=points;
+                glass.SetFloat("_Rain",wet);
+                var args=new RenderParams(glass){camera=camera,shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
+                Graphics.RenderMesh(args,mesh,0,Matrix4x4.Translate(eye));
+            }
+        }
+    }
+}

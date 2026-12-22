@@ -1,0 +1,514 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming : MonoBehaviour
+    {
+        WorldData data;
+        Neighborhood town;
+        Camera lens;
+        Transform car;
+        Soundscape sound;
+        Vector2 player, parked;
+        Overpasses.Deck floor,parkFloor;
+        Vector2 lastPose;
+        bool BridgeBarrier(Vector2 p,float radius){
+            var b=data.spans.At(p);
+            return (b!=null&&b.Contact(p,radius,floor==b))||data.spans.ApproachRail(p,radius);
+        }
+        void Layer(){
+            var b=data.spans.At(player);
+            if(b==null)floor=null;
+            else if(floor!=b&&!b.Contains(lastPose))
+                // Upper travel enters from an abutment. Crossing the footprint
+                // sideways never promotes a vehicle on a skewed lower street.
+                floor=Mathf.Abs(b.Along(lastPose))>=b.end-.01f?b:null;
+            lastPose=player;
+        }
+        float heading, parkedHeading, speed, yaw, bodyAngle, gaze, pitch, steering, wheelAngle;
+        float footDistance=3.12f;
+        bool walking, cruise, hood, onFootView, clearDay, ready, testing, mute, cleanFrame, showStats;
+        string status="Loading the Pioneer Valley", toast="";
+        float toastUntil, recheck, nextSave;
+        int target=-1, next, page, visited, photos;
+        float remaining;
+        Match street;
+        List<Vector2> route=new List<Vector2>();
+        const string SaveKey="amherst.homecoming.v1";
+        Keyboard Keys=>testing?null:Keyboard.current;
+        bool Tap(Key key)=>testing?castTaps.Contains(key):Keys!=null&&Keys[key].wasPressedThisFrame;
+        bool Held(Key key)=>testing?castHeld.Contains(key):Keys!=null&&Keys[key].isPressed;
+        static float Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
+        void Tell(string message,float seconds=3){toast=message;toastUntil=Time.unscaledTime+seconds;}
+        [Serializable] class Progress {
+            public float x,z,heading;
+            public int visited,photos,goal,chapter,layer;
+            public bool mute,day;public int weather;
+        }
+        IEnumerator Start(){
+            testing=Array.IndexOf(Environment.GetCommandLineArgs(),"-amherstTest")>=0;
+            showStats=testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-timingOverlay")>=0;
+            Application.runInBackground=testing;
+            Application.targetFrameRate=-1;QualitySettings.vSyncCount=1;
+            paceDisplay=!testing||Array.IndexOf(Environment.GetCommandLineArgs(),"-pacedRide")>=0;
+#if DEVELOPMENT_BUILD
+            if(testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-traceAmherst")>=0){
+                routeTrace=new UnityEngine.Rendering.GraphicsStateCollection();
+                Require(routeTrace.BeginTrace(),"Metal state trace unavailable");
+            }
+#endif
+            PrepareUI();
+            SetLighting();
+            bool lightCheck=testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-lightCheck")>=0;
+            if(lightCheck||(testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-offscreenTour")>=0)){
+                auditTarget=new RenderTexture(lightCheck?960:1920,lightCheck?540:1080,24,RenderTextureFormat.ARGB32);
+                lens.targetTexture=auditTarget;
+                mute=true;
+                // Diagnostic only. Keep the ordinary player and the reference
+                // run synchronized with the display.
+                if(Array.IndexOf(Environment.GetCommandLineArgs(),"-timingProbe")>=0)
+                    QualitySettings.vSyncCount=0;
+            }
+            string root=Path.Combine(Application.streamingAssetsPath,"Amherst");
+            string rules=Resources.Load<TextAsset>("RoadRules").text;
+            var loader=Task.Run(()=>new WorldData(root,rules));
+            while(!loader.IsCompleted)yield return null;
+            if(loader.IsFaulted){status="Could not read town data";Debug.LogException(loader.Exception);yield break;}
+            data=loader.Result;
+            status="Opening Cherry Lane";
+            yield return null;
+            town=gameObject.AddComponent<Neighborhood>();town.Initialize(data);LightingPreset();
+            BuildGarage();
+            CreateTravelers();
+            if(!testing&&PlayerPrefs.HasKey(AppearanceKey)){
+                var style=JsonUtility.FromJson<Appearance>(PlayerPrefs.GetString(AppearanceKey));
+                if(style!=null){
+                    ChooseTraveler(Mathf.Clamp(style.person,0,2));
+                    SelectVehicle(!style.concept);
+                    enamel=Mathf.Clamp(style.finish,0,finishes.Length-1);
+                    Coat();
+                }
+            }
+            sound=gameObject.AddComponent<Soundscape>();
+            Progress save=null;
+            if(!testing&&PlayerPrefs.HasKey(SaveKey))save=JsonUtility.FromJson<Progress>(PlayerPrefs.GetString(SaveKey));
+            if(save==null){
+                Jump(0);Navigate(1);Tell("F   Step out    /    N   Traveler    /    B   Car    /    K   Paint",9);
+            }else{
+                visited=save.visited;photos=save.photos;chapter=save.chapter;
+                mute=save.mute;clearDay=save.day;weather=Mathf.Clamp(save.weather,0,3);rain=weather==2?1:0;LightingPreset();
+                Place(new Vector2(save.x,save.z),save.heading,save.layer);
+                if(save.goal>=0&&save.goal<data.stops.Length)Navigate(save.goal);
+                Tell("Welcome back    /    N   Traveler    /    B   Car    /    K   Paint",6);
+            }
+            // Start only after the shaders referenced by the world, car
+            // and weather are resident. Keep driving and saving disabled
+            // until the Metal jobs have completed behind the opening card.
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Metal){
+                var collection=Resources.Load<UnityEngine.Rendering.GraphicsStateCollection>("ValleyDrive");
+                if(collection!=null&&collection.graphicsDeviceType==SystemInfo.graphicsDeviceType
+                        &&collection.runtimePlatform==Application.platform){
+                    status="Preparing the drive";
+                    double began=Time.realtimeSinceStartupAsDouble;
+                    var handle=collection.WarmUp(default);
+                    while(!handle.IsCompleted)yield return null;
+                    handle.Complete();
+                    if(testing)Debug.Log($"AMHERST Metal ready {collection.completedWarmupCount}/{collection.totalGraphicsStateCount} states {collection.variantCount} variants in {Time.realtimeSinceStartupAsDouble-began:F3}s");
+                }
+            }
+            if(Keys!=null)Keys.onTextInput+=Listen;
+            ready=true;
+            if(testing)StartCoroutine(lightCheck?CheckLight():DriveTest());
+        }
+        const string AppearanceKey="amherst.appearance.v1";
+        [Serializable] class Appearance {
+            public int person,finish;
+            public bool concept;
+        }
+        void Save(){
+            if(testing||!ready)return;
+            var p=walking?parked:player;
+            var save=new Progress{x=p.x,z=p.y,layer=(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=clearDay,weather=weather};
+            PlayerPrefs.SetString(SaveKey,JsonUtility.ToJson(save));
+            PlayerPrefs.SetString(AppearanceKey,JsonUtility.ToJson(new Appearance{
+                person=traveler,concept=!touring,finish=enamel
+            }));
+            PlayerPrefs.Save();
+        }
+        void OnDestroy(){drops?.Dispose();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
+        void OnApplicationQuit()=>Save();
+        void OnApplicationFocus(bool active){if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
+        void Place(Vector2 position,float bearing,int layer=0){
+            ResetTiming();
+            lastActivity=Time.realtimeSinceStartupAsDouble;
+            ParkPhysics();player=parked=position;heading=parkedHeading=bodyAngle=yaw=bearing;
+            inspecting=walking=cruise=hood=onFootView=false;
+            footDistance=3.12f;
+            pitch=speed=steering=gaze=0;
+            pace=runWeight=0;
+            lastPose=player;parkFloor=floor=layer<0?null:layer>0?data.spans.At(player):data.spans.Enter(player,Direction(heading));
+            town.Stream(player,true);street=town.Street(player,floor);
+            ResetTraffic();Pose(1);
+        }
+        void Jump(int id){
+            var stop=Destination(id);page=0;Navigate(-1);
+            // The old chapel pin faced sideways across the one-way loop.
+            Place(stop.position,id==7?WorldData.Heading(CollegeRow[0].dir):stop.heading);
+            if((street.type>=2||stop.approach||street.id==3438)&&Mathf.Abs(Vector2.Dot(Direction(street.heading),Direction(heading)))>.85f){
+                player=parked=data.LanePoint(street.id,street.point,Direction(heading));
+                Pose(1);
+            }
+            // Keep the road heading for driving, look toward the actual entrance.
+            if(id>=2&&id<=4){
+                var entry=id==2?new Vector2(122.64f,280.27f):id==3?new Vector2(351.2f,668.3f):new Vector2(231.5f,1101.8f);
+                gaze=Angle(heading,WorldData.Heading(entry-player));pitch=-1.16f;Pose(1);
+            }
+            if(id==PinId&&FaceFront(stop.name))Pose(1);
+            if(id==7)LookOnCampus(CollegeRow[0]);
+            else if(id==PinId&&QuadStop(stop.name) is QuadPlace campus)LookOnCampus(campus);
+            if(id==PinId&&stop.name==GroveStop){
+                gaze=Angle(heading,Heading(new Vector2(144.02f,-404.99f)-player));pitch=-.36f;Pose(1);
+            }
+            if(id==PinId&&stop.name==EastCourtStop){
+                gaze=Angle(heading,Heading(new Vector2(157.3f,-468f)-player));pitch=-.46f;Pose(1);
+            }
+            if(id==PinId&&stop.name==CourtStop){
+                gaze=Angle(heading,Heading(new Vector2(123f,-483f)-player));pitch=-.73f;Pose(1);
+            }
+            if(id==PinId&&stop.name==HallName){
+                FaceTownHall();Pose(1);
+            }
+            if(id==PinId&&stop.name==Waterfall){
+                FaceWaterfall();Pose(1);
+            }
+            Discover(id);Tell(stop.name+"    /    "+stop.area);
+        }
+        void FaceTownHall(){
+            gaze=Angle(heading,Heading(new Vector2(-315.2f,1608.77f)-player));pitch=-1.53f;
+        }
+        void FaceWaterfall(){
+            gaze=Angle(heading,Heading(new Vector2(-351,-2853)-player));pitch=.8f;
+        }
+        void Recover(){
+            var p=street.distance<32?street.point:data.Snap(player);
+            float a=street.distance<32?street.heading:heading;
+            if(Mathf.Abs(Angle(heading,a))>Mathf.PI*.5f)a+=Mathf.PI;
+            Place(p,a);Navigate(target);Tell("Back on the road");
+        }
+        void Navigate(int id){
+            cruise=false;guidePath=null;target=id;next=0;remaining=0;route.Clear();
+            if(target<0)return;
+            route=data.Route(player,Destination(target),floor);
+            if(route.Count==0){target=-1;Tell("No connected route here");return;}
+            remaining=Length(route,player);recheck=Time.time+.35f;
+        }
+        readonly Streets.Driver guide=new Streets.Driver();
+        void GuidedRide(){
+            if(walking){Tell("Get back in the car to start a guided ride");return;}
+            if(cruise){cruise=false;Tell("You’re driving");return;}
+            if(target<0)Navigate(SuggestedStop());
+            else Navigate(target);
+            if(route.Count==0)return;
+            if(street.distance>25){Tell("Press R to return to the road first");return;}
+            guidePath=new GuidedPath(player,route);
+            if(guidePath.points.Count==0){Arrive();return;}
+            route=guidePath.points;remaining=guidePath.Remaining(0,player);
+            ParkPhysics();guide.Reset();cruise=true;speed=Mathf.Max(0,speed);gaze=0;
+            Tell("Guided ride    /    Steer or brake to take over");
+        }
+        void Advance(float dt){
+            float travel=speed*dt;
+            bool curved=route==guidePath?.points;
+            while(next<route.Count){
+                var delta=route[next]-player;
+                float d=delta.magnitude;
+                if(curved)heading=guidePath.Yaw(next,Mathf.Max(0,d-travel));
+                else if(d>.01f)heading=Heading(delta);
+                if(d>travel){player+=delta*(travel/d);break;}
+                travel-=d;player=route[next++];
+            }
+            remaining=curved?guidePath.Remaining(next,player):Length(route,player,next);
+            if(next==route.Count){cruise=false;speed=0;Arrive();}
+        }
+        void Drive(float dt,float gas,float turn){
+            bool stop=Held(Key.Space);
+            if(gas!=0||turn!=0||stop)cruise=false;
+            if(cruise){
+                float limit=street.type>=2?19:12;
+                int mph=data.controls.Speed(street.id,player,WorldData.Direction(heading));
+                if(mph>0)limit=Mathf.Min(limit,mph*.44704f);
+                float cap=guide.Limit(data.controls,player,Direction(heading),speed,town.RoadTime,dt);
+                limit=Mathf.Min(limit,cap);
+                if(route==guidePath?.points&&next<route.Count){
+                    limit=Mathf.Min(limit,guidePath.Speed(next,Vector2.Distance(player,route[next])));
+                }else if(next+1<route.Count){
+                    float bend=Mathf.Abs(Angle(Heading(route[next]-player),Heading(route[next+1]-route[next])));
+                    if(bend>.38f)limit=Mathf.Min(limit,5f+Vector2.Distance(player,route[next])*.5f);
+                }
+                float targetSpeed=Mathf.Min(limit,Mathf.Sqrt(remaining*9)+.5f);
+                braking=speed>targetSpeed+.31f||cap<.3f;
+                speed=Mathf.MoveTowards(speed,targetSpeed,(speed>targetSpeed?7:4.2f)*dt);
+                Advance(dt);return;
+            }
+            Motor(dt,gas,turn,stop);
+        }
+        void ToggleCar(){
+            if(!walking){
+                if(Mathf.Abs(speed)>3){Tell("Brake to a stop to step out");return;}
+                parkedHeading=heading;parked=player;parkFloor=floor;
+                Vector2 side=Direction(heading+Mathf.PI*.5f)*1.94f;
+                if(town.Blocked(player-side,.3f)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side)))side=-side;
+                if(town.Blocked(player-side,.3f)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side))){Tell("Find a little more room to park");return;}
+                ParkPhysics();player-=side;
+                walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
+                if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and press P by the pond",6);
+                else Tell("WASD   Walk    /    Shift   Run    /    N   Traveler    /    F   Get in",5);
+            }else if(Vector2.Distance(player,parked)<=5){
+                walking=onFootView=false;player=lastPose=parked;floor=parkFloor;heading=parkedHeading;speed=gaze=pitch=0;Navigate(target);
+            }else Tell("Return to the car ("+DistanceText(Vector2.Distance(player,parked))+") or press R to bring it here");
+        }
+        // Block the actual length and width of the parked car. A circle
+        // around the cabin lets the walker pass through both bumpers.
+        bool InParkedCar(Vector2 p){
+            var v=p-parked;
+            var forward=Direction(parkedHeading);
+            float along=Vector2.Dot(v,forward)-(touring?.17f:.075f);
+            float across=v.x*forward.y-v.y*forward.x;
+            float x=Mathf.Max(0,Mathf.Abs(across)-(touring?.988f:1.015f));
+            float z=Mathf.Max(0,Mathf.Abs(along)-(touring?2.23f:2.11f));
+            return x*x+z*z<.28f*.28f;
+        }
+        bool GroveLedge(Vector2 next){
+            // The sides of the three 3515 stoops rise up to .44 m above
+            // the lawn. Use actual foot contacts, leaving the graded path
+            // and the lower, traversable parts of each tread accessible.
+            if(next.x<143.5f||next.x>148.2f||next.y< -417f||next.y> -393.5f)return false;
+            float from=data.Height(player)+town.WalkLift(player);
+            float to=data.Height(next)+town.WalkLift(next);
+            // At the .066 s movement cap, sprint travel (.261 m) is
+            // shorter than even the shortest .275 m tread.
+            return Mathf.Abs(to-from)>.21f;
+        }
+        // Keep the 5 cm school-route sampler in lockstep with normal movement.
+        static float FootSpeed(bool running)=>running?3.95f:1.63f;
+        void Walk(float dt,float forward,float strafe){
+            Vector2 dir=Direction(heading)*forward+Direction(heading+Mathf.PI/2)*strafe;
+            bool running=Held(Key.LeftShift)||Held(Key.RightShift);
+            bool moving=false;
+            if(dir.sqrMagnitude>.01f){
+                dir.Normalize();bodyAngle+=Angle(bodyAngle,Heading(dir))*Mathf.Min(1,dt*17);
+                float amount=dt*FootSpeed(running);
+                var p=player+dir*amount;
+                if(!BridgeBarrier(p,.24f)&&!town.Blocked(p,.24f)&&!InParkedCar(p)&&!GroveLedge(p)){
+                    player=p;AdvanceStride(amount,running);moving=true;
+                }
+            }
+            pace=Mathf.MoveTowards(pace,moving?1:0,dt*9);
+            runWeight=Mathf.MoveTowards(runWeight,moving&&running?1:0,dt*6);
+        }
+        // Local surface of the front steps and gallery. The survey remains
+        // unchanged so the road, map and driveway all retain their true grade.
+        float FrontDeck(Vector2 p){
+            Vector2 rel=p-new Vector2(662,-1016);
+            if(rel.sqrMagnitude>19*19)return 0;
+            const float a=-2.851f;
+            float x=rel.x*Mathf.Cos(a)+rel.y*Mathf.Sin(a),z=rel.y*Mathf.Cos(a)-rel.x*Mathf.Sin(a);
+            if(x>=-3.13f&&x<=9.30f&&z<=-4.25f&&z>=-8.26f){
+                if(z< -7.62f&&Mathf.Abs(x-2.7f)>.91f)return 0;
+                float rise=data.Height(new Vector2(662,-1016))+.34f-data.Height(p);
+                return Mathf.Max(0,rise*Mathf.Clamp01((z+8.26f)/.64f));
+            }
+            if(x< -6.45f||x>9.45f||z<4.65f||z>8.526f)return 0;
+            if(z>7.03f&&Mathf.Abs(x-2.7f)>1.41f)return 0;
+            // Board and cap heights are local to the surveyed house anchor.
+            // Center the transition over each nosing. On the last cap
+            // the receiving surface is the sloped approach, not a fifth step.
+            float datum=-12.367f-data.Height(p);
+            if(z<=7.03f)return Mathf.Max(0,datum+.3395f);
+            for(int i=0;i<4;i++){
+                float nose=7.446f+i*.315f;
+                if(z>nose+.0675f)continue;
+                float level=datum+.324f-i*.16f;
+                float below=i==3?town.WalkLift(p):level-.16f;
+                return Mathf.Max(0,Mathf.Lerp(level,below,(z-nose+.0675f)/.135f));
+            }
+            return 0;
+        }
+        void Pose(float dt){
+            Layer();
+            var p=walking?parked:player;
+            var surfaceRoad=walking?parkFloor:floor;
+            if(motoring)car.SetPositionAndRotation(chassis.position,chassis.rotation);
+            else car.SetPositionAndRotation(data.spans.Position(p,surfaceRoad,-.012f),data.spans.Rotation(p,walking?parkedHeading:heading,surfaceRoad));
+            Wheels(dt);
+            float porch=walking?FrontDeck(player):0;
+            float deck=walking?Mathf.Max(porch,town.WalkLift(player)):0;
+            if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
+            bool eyes=walking&&!inspecting&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
+            CameraCut(eyes);
+            walker.gameObject.SetActive(walking&&!eyes);
+            float rise=Mathf.Sin(stride)*pace;
+            walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
+            PosePerson(dt);
+            if(inspecting){InspectCamera();return;}
+            float follow=heading+gaze;
+            yaw+=Angle(yaw,follow)*(1-Mathf.Exp(-dt*(walking?19:6.8f)));
+            if(eyes){
+                lens.transform.SetPositionAndRotation(data.spans.Position(player,floor,1.648f+deck+.015f*rise),
+                    Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0));
+                lens.fieldOfView=68;
+                return;
+            }
+            float v=Mathf.Abs(speed);
+            float range=walking?3.12f:hood?-1.25f:6.32f+v*.049f;
+            var offset=Direction(yaw);
+            float civicLook=!walking&&!hood&&Mathf.Abs(player.x+329)<5&&Mathf.Abs(player.y-1609)<7?
+                Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,1.57f))/.77f)*Mathf.Clamp01(1-Mathf.Abs(speed)/3):0;
+            range+=11.9f*civicLook;
+            if(walking){
+                float maximum=town.CameraRange(player,-offset,range);
+                maximum=GalleryRange(player,-offset,range,maximum);
+                maximum=Neighborhood.RidgeRange(player,-offset,range,maximum);
+                maximum=Neighborhood.EastRange(player,-offset,range,maximum);
+                footDistance=Mathf.Min(maximum,footDistance+dt*2.9f);
+                range=footDistance;
+            }
+            Vector2 camAt=player-offset*range;
+            if(!hood&&!walking)for(float i=.6f;i<range;i+=.48f){
+                Vector2 q=player-offset*i;
+                if(town.InBuilding(q)){camAt=player-offset*(i-.45f);break;}
+            }
+            float lift=walking?1.78f:hood?1.32f:2.34f+v*.018f;
+            var eye=data.spans.Position(player,floor,lift+pitch)+new Vector3(camAt.x-player.x,0,player.y-camAt.y);
+            eye.y=Mathf.Max(eye.y,data.Height(camAt)+(hood?.64f:1.53f));
+            eye.y=data.shelter.CameraHeight(camAt,eye.y);
+            var look=player+offset*(walking?2.34f:hood?20:6+v*.13f);
+            var ahead=floor;
+            if(ahead==null){
+                var b=data.spans.At(look);
+                if(b!=null&&!b.Contains(player)&&Mathf.Abs(Vector2.Dot(offset,b.Axis))>.86f)ahead=b;
+            }
+            var aim=data.spans.Position(look,ahead,walking?.61f:hood?.95f:.92f);
+            var roof=data.spans.At(camAt);
+            if(roof!=null&&floor==null&&Mathf.Abs(roof.Along(camAt))<roof.end-6&&Mathf.Abs(Vector2.Dot(offset,roof.Axis))<.83f)
+                eye.y=Mathf.Min(eye.y,roof.Height(roof.Along(camAt))-1.37f);
+            if(walking&&deck>.16f&&player.x> -321&&player.x< -314&&player.y>1605&&player.y<1613){
+                eye.y+=deck;aim.y+=deck;
+            }
+            if(walking&&Neighborhood.AtFootbridge(player)){
+                eye.y+=deck;
+                if(town.BridgeFloor(player,.24f,out float surface)==0)
+                    aim.y=surface+1.22f;
+            }
+            if(!hood)aim.y+=Mathf.Max(0,-pitch-.9f)*1.64f;
+            eye.y+=1.1f*civicLook;
+            aim.y+=7.35f*civicLook;
+            if(!walking&&!hood&&Mathf.Abs(gaze)>.1f&&Near(0,65)&&Mathf.Abs(speed)<1){
+                var homeAngle=Heading(new Vector2(662,-1016)-player);
+                aim.y+=.64f*Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,homeAngle))/.62f);
+            }
+            if(!walking&&!hood&&Mathf.Abs(speed)<1&&Mathf.Abs(player.x+390)<9&&Mathf.Abs(player.y+2847)<17)
+                aim.y+=1.96f*Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,1.49f))/.87f);
+            if(walking)GalleryAim(walker.position,range,ref eye,ref aim);
+            if(walking){
+                Neighborhood.RidgeAim(walker.position,range,ref eye,ref aim);
+                Neighborhood.EastAim(walker.position,range,ref eye,ref aim);
+                EastRearAim(player,walker.position.y,range,pitch,ref eye,ref aim);
+                Neighborhood.RidgeRearAim(player,camAt,walker.position.y,range,pitch,ref eye,ref aim);
+            }
+            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
+            lens.fieldOfView=walking?58:hood?69:54+v*.26f;
+        }
+        double lastUpdate,updateStart;
+        void Update(){
+            // On a variable-refresh Mac display, Unity can report 8.33 ms
+            // for minutes even when actual frames are 17–25 ms apart.
+            // Sample while paused too, so a menu never accumulates travel.
+            lastUpdate=updateStart;
+            updateStart=Time.realtimeSinceStartupAsDouble;
+            bool fixedCapture=Time.captureDeltaTime>0||(testing&&auditTarget!=null);
+            float elapsed=lastUpdate>0&&!fixedCapture
+                ?Mathf.Max(0,(float)(updateStart-lastUpdate)):Time.unscaledDeltaTime;
+            if(!ready)return;
+            if(paceDisplay)PaceDisplay(updateStart);
+            if(!TimingActive)trackingInterval=false;
+            else FrameInterval(updateStart,elapsed);
+            // Keep the existing stall cap and the original film/QA clock.
+            float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:elapsed*Time.timeScale);
+            if(page!=1)CloseSearch();
+            if(typing){
+                if(Tap(Key.Escape))CloseSearch();
+                else if(Tap(Key.Enter)&&results.Count>0)FindStreet(results[0]);
+                // Search freezes the car, but pending tile loads must still
+                // be attached if the map opened immediately after a jump.
+                if(town.Queued>0)town.Stream(player);
+                town.Draw(lens);return;
+            }
+            if(Tap(Key.Escape)){
+                if(inspecting)inspecting=false;else page=page==0?3:0;
+            }
+            if(Tap(Key.M)){if(page==1)page=0;else OpenMap();}
+            if(Tap(Key.J))page=page==2?0:2;
+            if(Tap(Key.F3))showStats=!showStats;
+            if(page!=0||cleanFrame)inspecting=false;
+            if(page==0&&!cleanFrame){
+                InspectControls();
+                if(Tap(Key.N)){
+                    if(!walking&&(cruise||Mathf.Abs(speed)>.2f))Tell("Stop to change travelers");
+                    else {NextTraveler();Tell($"Traveler   {traveler+1} / 3");}
+                }
+                GarageControls();
+                if(Tap(Key.F))ToggleCar();
+                if(walking&&Tap(Key.X))CallWalk();
+                if(Tap(Key.H)&&!walking&&Near(0,65)){
+                    ParkPhysics();speed=0;cruise=hood=false;
+                    gaze=Mathf.Abs(gaze)>.1f?0:Angle(heading,Heading(new Vector2(662,-1016)-player));
+                    pitch=gaze==0?0:.59f;
+                }
+                if(Tap(Key.C)){if(walking)onFootView=!onFootView;else hood=!hood;gaze=pitch=0;}
+                if(Tap(Key.G))GuidedRide();
+                if(Tap(Key.R))Recover();
+                if(Tap(Key.P))StartCoroutine(Postcard());
+                if(Tap(Key.T)){clearDay=!clearDay;LightingPreset();}
+                if(Tap(Key.Y))ChangeWeather((weather+1)%conditions.Length);
+                if(Tap(Key.V)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
+                var mouse=testing?null:Mouse.current;
+                if(inspecting)OrbitInput(mouse,dt);
+                else if(mouse!=null&&(mouse.leftButton.isPressed||mouse.rightButton.isPressed)){
+                    Vector2 d=mouse.delta.ReadValue();
+                    if(walking)heading+=d.x*.005f;
+                    else gaze+=d.x*.005f;
+                    pitch=Mathf.Clamp(pitch+d.y*.009f,hood?-.86f:-4f,4);
+                }else if(!walking&&Mathf.Abs(speed)>1){
+                    gaze+=Angle(gaze,0)*Mathf.Min(1,dt*3.2f);
+                    pitch=Mathf.Lerp(pitch,0,dt*3);
+                }
+                float gas=(Held(Key.W)||Held(Key.UpArrow)?1:0)-(Held(Key.S)||Held(Key.DownArrow)?1:0);
+                float turn=(Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0);
+                if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
+                if(walking){
+                    if(!inspecting)heading+=dt*2*((Held(Key.E)?1:0)-(Held(Key.Q)?1:0));
+                    Walk(dt,gas,turn);
+                }else Drive(dt,gas,turn);
+                Track();UpdateTraffic(dt);Pose(dt);
+                if(Time.time>nextSave){Save();nextSave=Time.time+12;}
+            }
+            double startStream=Time.realtimeSinceStartupAsDouble;
+            town.Stream(player);street=town.Street(player,floor);town.TickRoads(page==0?dt:0);
+            double startDraw=Time.realtimeSinceStartupAsDouble;
+            FinishWork(startStream,startDraw);
+            town.Draw(lens);
+            if(testing)RecordFrame(startStream,startDraw,page==0?dt:0);
+            Climate(page==0?dt:0);
+            float falls=1-Mathf.SmoothStep(0,1,(Vector2.Distance(player,new Vector2(-355,-2857))-21)/93);
+            sound.Level(speed,walking,mute||page!=0,Near(1,100),rain,falls);
+        }
+    }
+}

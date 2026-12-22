@@ -1,0 +1,172 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Amherst {
+    public sealed partial class Neighborhood {
+        // Keep one compact directory and shared model kit. Build transforms
+        // only for requested blocks, on the same worker as their terrain.
+        readonly Dictionary<Vector2Int,(int start,int posts,int wires)> waysideIndex=new();
+        byte[] waysideData;
+        int firstPole;
+        Material streetLens;
+        internal readonly struct WaysidePart {
+            public readonly Matrix4x4 pose;
+            public readonly int kind;
+            public WaysidePart(int slot,Matrix4x4 m){kind=slot;pose=m;}
+        }
+        void LoadWayside(){
+            var file=Resources.Load<TextAsset>("Wayside");
+            using(var r=new BinaryReader(new MemoryStream(file.bytes))){
+                if(r.ReadUInt32()!=0x31594157||r.ReadInt32()!=10)throw new InvalidDataException("Expected WAY1");
+                firstPole=models.Count;
+                for(int i=0;i<10;i++){
+                    int n=r.ReadInt32();
+                    if(n<=0||n%72!=0||n>200000)throw new InvalidDataException("Invalid fixture geometry");
+                    models.Add(ToMesh(r.ReadBytes(n)));
+                    visible[firstPole+i]=new List<Matrix4x4>(24);
+                }
+                int size=r.ReadInt32();
+                waysideData=r.ReadBytes(checked((int)(r.BaseStream.Length-r.BaseStream.Position)));
+                int at=0;
+                for(int i=0;i<size;i++){
+                    var cell=new Vector2Int(BitConverter.ToInt16(waysideData,at),BitConverter.ToInt16(waysideData,at+2));
+                    int n=BitConverter.ToUInt16(waysideData,at+4),w=BitConverter.ToUInt16(waysideData,at+6);
+                    waysideIndex.Add(cell,(at+8,n,w));at+=8+n*16+w*24;
+                }
+                if(at!=waysideData.Length)throw new InvalidDataException("Incomplete roadside records");
+            }
+            Resources.UnloadAsset(file);
+            ReadClearances();
+            streetLens=new Material(Resources.Load<Material>("AutoFinish")){enableInstancing=true};
+            streetLens.SetTexture("_BaseColorMap",Texture2D.whiteTexture);
+            streetLens.SetTexture("_MaskMap",Texture2D.whiteTexture);
+            streetLens.SetFloat("_MetallicRemapMax",.03f);streetLens.SetFloat("_SmoothnessRemapMax",.46f);
+            streetLens.SetColor("_BaseColor",new Color(.66f,.625f,.526f));
+            streetLens.SetTexture("_EmissiveColorMap",Texture2D.whiteTexture);
+        }
+        void LampSky(bool day){
+            // The lens has no probe or shadow refresh. Surroundings still use
+            // the sun, sky, weather and reflected environment.
+            streetLens.SetColor("_EmissiveColor",day?Color.black:new Color(4400,2980,1570));
+        }
+        static Vector3 Connection(Vector3 p,Vector3 across,int i)=>
+            p+across*(i==3?0:(i-1)*.911f)+Vector3.up*(i==3?6.572f:10.045f);
+        WaysidePart[] ProjectWayside(Vector2Int key){
+            if(!waysideIndex.TryGetValue(key,out var page))return null;
+            int at=page.start,n=page.posts+page.wires*4;
+            for(int k=0;k<page.posts;k++){
+                int flags=waysideData[at+k*16+12];
+                if((flags&3)!=0)n++;
+                if((flags&4)!=0)n++;
+            }
+            var output=new WaysidePart[n];
+            int count=0;
+            float F(int pos)=>BitConverter.ToSingle(waysideData,pos);
+            for(int j=0;j<page.posts;j++,at+=16){
+                var p=Data.World(new Vector2(F(at),F(at+4)));
+                var q=Quaternion.Euler(0,F(at+8)*Mathf.Rad2Deg,0);
+                var m=Matrix4x4.TRS(p,q,Vector3.one);
+                int flags=waysideData[at+12],model=flags&3;
+                output[count++]=new WaysidePart(model,m);
+                if((flags&4)!=0)output[count++]=new WaysidePart(6,m);
+                if(model!=0){
+                    var lens=p+q*new Vector3(model==1?2.31f:2.08f,(model==1?7.523f:7.21f)+.369f,0);
+                    output[count++]=new WaysidePart(7,Matrix4x4.TRS(lens,q,Vector3.one));
+                }
+            }
+            for(int j=0;j<page.wires;j++,at+=24){
+                var p=Data.World(new Vector2(F(at),F(at+4)));
+                var q=Data.World(new Vector2(F(at+12),F(at+16)));
+                var a=new Vector3(Mathf.Cos(F(at+8)),0,-Mathf.Sin(F(at+8)));
+                var b=new Vector3(Mathf.Cos(F(at+20)),0,-Mathf.Sin(F(at+20)));
+                for(int k=0;k<4;k++){
+                    var u=Connection(p,a,k);
+                    var d=Connection(q,b,k)-u;
+                    var axis=new Vector3(-d.z,0,d.x);
+                    var length=axis.magnitude;
+                    if(length<10||length>69)throw new InvalidDataException("Invalid roadside span "+key);
+                    // Shear accounts for the different heights at the ends.
+                    // The x component of each shared wire runs from 0 to 1.
+                    var m=Matrix4x4.identity;
+                    m.SetColumn(0,d);m.SetColumn(1,Vector3.up*(length/40));
+                    m.SetColumn(2,axis/length);m.SetColumn(3,new Vector4(u.x,u.y,u.z,1));
+                    output[count++]=new WaysidePart(k==3?9:8,m);
+                }
+            }
+            return output;
+        }
+        void PlaceWayside(Block b){
+            TrimRightOfWay(b);
+            var parts=b.tile.roadside;
+            if(parts==null)return;
+            foreach(ref readonly var part in parts.AsSpan()){
+                if(part.kind>2)continue;
+                var p=new Vector2(part.pose.m03,-part.pose.m23);
+                float radius=part.kind==2?.2825f:.177f;
+                b.tile.houses.Add(new WorldData.Footprint{center=p,half=Vector2.one*radius,cos=1,sin=0,poly=Array.Empty<Vector2>()});
+            }
+        }
+        void GatherWayside(Block b,Vector3 eye){
+            if(b.tile.roadside==null)return;
+            foreach(ref readonly var part in b.tile.roadside.AsSpan()){
+                int k=part.kind;
+                ref readonly var pose=ref part.pose;
+                if(!InView(localBoxes[firstPole+k],pose))continue;
+                if(k<3){
+                    float x=pose.m03-eye.x,z=pose.m23-eye.z;
+                    if(x*x+z*z>153*153)k+=3;
+                }
+                visible[firstPole+k].Add(pose);
+            }
+        }
+        void RenderWayside(int id,int count){
+            int k=id-firstPole;
+            var parameters=new RenderParams(k==7?streetLens:walls){
+                shadowCastingMode=k>=7?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
+            Graphics.RenderMeshInstanced(parameters,models[id],0,buffer,count);
+        }
+        internal void VerifyWayside(){
+            int count=0,wires=0,lights=0,live=0;
+            float lowest=float.PositiveInfinity;
+            foreach(var item in waysideIndex){
+                int posts=0,cables=0;
+                foreach(var part in ProjectWayside(item.Key)){
+                    var m=part.pose;
+                    var p=new Vector2(m.m03,-m.m23);
+                    if(part.kind<=2){
+                        if(WorldData.Cell(p)!=item.Key||Mathf.Abs(Data.Height(p)-m.m13)>.001f)
+                            throw new InvalidDataException("Roadside contact "+item.Key);
+                        posts++;
+                    }else if(part.kind==7)lights++;
+                    else if(part.kind>7){
+                        cables++;
+                        for(int j=0;j<=64;j++){
+                            float t=j/64f;
+                            var q=m.MultiplyPoint3x4(new Vector3(t,-(part.kind==9?.023f:.016f)*160*t*(1-t),0));
+                            float clearance=q.y-Data.Height(new Vector2(q.x,-q.z));
+                            if(clearance<4.8f)throw new InvalidDataException("Low wire "+item.Key);
+                            lowest=Mathf.Min(lowest,clearance);
+                        }
+                    }
+                }
+                if(posts!=item.Value.posts||cables!=4*item.Value.wires)
+                    throw new InvalidDataException("Incorrect roadside counts "+item.Key);
+                count+=posts;wires+=cables;
+            }
+            foreach(var block in active.Values){
+                if(block.tile.roadside==null)continue;
+                foreach(var part in block.tile.roadside){
+                    if(part.kind>2)continue;
+                    live++;
+                    var p=new Vector2(part.pose.m03,-part.pose.m23);
+                    if(!Blocked(p,.08f))throw new InvalidDataException("Missing pole collision "+p);
+                }
+            }
+            if(live==0||count==0||wires==0||lights==0)throw new InvalidDataException("Empty fixture test");
+            Debug.Log($"AMHERST wayside passed {count} posts {lights} lenses {wires} wires, minimum height {lowest:F3}m, {live} live posts");
+        }
+    }
+}

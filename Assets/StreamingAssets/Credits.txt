@@ -1,0 +1,121 @@
+Amherst · The Long Way Home
+
+Map and navigation data © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+The corresponding geographic database is included as src/map.json, src/road-survey.json and src/cherry-home.json in the project.
+Pavement reference · MassGIS 2025 aerial imagery, Commonwealth of Massachusetts.
+Speed sign and zone data · Town of Amherst GIS, supplied as is.
+https://www.amherstma.gov/1432/Get-Amherst-GIS-Data
+Signal location checks · MassDOT Signs and Signals inventory.
+Local road controls and timing are simulated. For entertainment only.
+Terrain courtesy of the U.S. Geological Survey, 3DEP bare-earth elevation.
+https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer
+
+Car Concept by Eric Chadwick (2024), Darmstadt Graphics Group GmbH, CC BY 4.0
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+https://creativecommons.org/licenses/by/4.0/
+Adapted exterior geometry, custom materials, license plate, and animated wheels.
+Original logos, licensed marks, and image textures are omitted.
+
+Poly Haven artwork released under CC0
+https://polyhaven.com/license
+Qwantani Sunset Pure Sky by Greg Zaal and Jarod Guest
+Leafy Grass by Charlotte Baglioni
+Clean Asphalt by Dimitrios Savva
+Worn Asphalt by Amal Kumar
+Grass Medium 01 by Rob Tuytel and Rico Cilliers
+Shrub 04 by Rico Cilliers
+
+Land cover from NOAA Office for Coastal Management, 2016 C-CAP Massachusetts.
+Hampshire County classification reprojected for this simulation.
+https://coast.noaa.gov/htdata/raster1/landcover/bulkdownload/hires/ma/
+For entertainment only. No warranty. Data not for use in litigation.
+
+Additional skies and architectural textures from Poly Haven (CC0)
+https://polyhaven.com/license
+Kloofendal 48d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest
+Kloofendal Overcast (Pure Sky) by Greg Zaal
+Kloppenheim 02 (Pure Sky) by Greg Zaal and Jarod Guest, development reference
+Red Bricks 04 and Roof Slates 03 by Rob Tuytel
+Red Sandstone Wall by Amal Kumar
+
+Amherst Town Hall model · original reconstruction from public references
+Town of Amherst, Town Hall Masonry Services, page 3
+Carol M. Highsmith, 2019, Library of Congress, highsm.57792, 57776, 57766
+Map © OpenStreetMap contributors, ODbL 1.0. Architecture and street edges
+are approximations. Road grades are adjusted for driving.
+
+Wildwood Elementary · Strong Street entrance and parking loop
+Town of Amherst 2009 landbase © Town of Amherst, University of Massachusetts Amherst
+and Infotech Enterprises Ltd. CC BY 4.0. Reprojected, aligned and modeled.
+https://www.arcgis.com/home/item.html?id=8ac63f8b93674729b2c7c0a3bb53ac39
+https://creativecommons.org/licenses/by/4.0/
+Parking 999, walk 7386, pole 7785 and pavement features in src/wildwood-parking.json.
+OSM contributors, ODbL. Local geometry adjustments in src/wildwood-registration.json.
+2025 MassGIS imagery and USGS elevation returns informed placement.
+School exterior references by Toni Cunningham, Amherst Indy and Kurt Bahneman,
+The Amherst Current. No photos included. West bicycle area and walk follow
+TOA09 SWALK 7330 and the 2011 MassDOT 606229 design, sheets 6 and 16.
+Schoolyard uses sheets 12 and 14 for the driveway sign designs. Post locations,
+the crossing landing and shrub shapes are reconstructed estimates.
+Crosswalk reconstructs road 808, the 7330 and 7437 landings, and the raised
+crossing with Town ROAD 5, OSM way 9058435, sheets 9, 12, 16 and 18, 2015
+USGS lidar and 2025 MassGIS imagery. The grade, strip locations, ramp finish
+and curb transitions are estimates. These data describe different years.
+Strong Street at Wildwood · Town road 809, infrastructure 11671, 11672,
+11677 and 11586. OSM way 9058438 and node 6304679630. MassDOT 606229
+sheets 6, 8, 9, 11, 12 and 18, 2015 USGS lidar and 2025 MassGIS imagery.
+Crossing, curb returns, pole positions and cable spans reconstructed.
+Fixture details, warning panels and material finishes are inferred.
+https://www.amherstma.gov/DocumentCenter/View/4985
+
+North Whitney Street at Harvard Avenue · Amherst town basemap, 2009
+Town of Amherst, UMass Amherst and Infotech, CC BY 4.0. Adapted structures
+10089 and 10114, walks, paint, supports, drives and surveyed property edges.
+2015 USGS lidar for fitted roof slopes, 2025 MassGIS aerial imagery for paint.
+© OpenStreetMap contributors, ODbL, way 9057597, nodes 6300399603/604.
+The house finishes, openings, front steps, cable fittings and stripe count
+include estimates. Original 3D reconstructions and running surfaces.
+https://www.arcgis.com/home/item.html?id=8ac63f8b93674729b2c7c0a3bb53ac39
+https://www.mass.gov/info-details/massgis-data-2025-aerial-imagery
+
+Village Park · Grove at 497 East Pleasant Street
+Based on Town of Amherst 2009 basemap, CC BY 4.0, with original models and graded paths.
+STRUCTURES 3515 and six decks, SWALK 1733, private walks and entries.
+Lidar from USGS 2015. Window placement, stair heights, colors and roof joints are estimates.
+Map reference © OpenStreetMap contributors, ODbL 1.0 · https://www.openstreetmap.org/way/217241424
+
+Village Park · East Court at 497 East Pleasant Street
+Original exterior and grounds adapted from Town of Amherst 2009 records, CC BY 4.0.
+STRUCTURES 3528, SWALK 1733, PARKING 111 and 179, FENCE 1848 and INFRA 3890.
+The lot connects to the south service drive and across the eastern apron. Surface repairs estimated from the aerial.
+Roof and crown estimates from USGS 2015 lidar. Parking layout informed by MassGIS 2025 imagery.
+Finishes informed by Amherst ZBA FY2007-00024. Openings, stair heights and plantings are interpretations.
+Map reference © OpenStreetMap contributors, ODbL 1.0 · https://www.openstreetmap.org/way/217241365
+
+Village Park · Courtyard at 497 East Pleasant Street
+Original exterior based on Amherst STRUCTURES 3531, SWALK 1733, INFRA and WALL, adapted as below.
+Roof profiles estimated from USGS 2015 lidar. Window layouts and finishes are interpretations.
+Amherst ZBA FY2007-00024 · https://www.amherstma.gov/ArchiveCenter/ViewFile/Item/843
+Map reference © OpenStreetMap contributors, ODbL 1.0 · https://www.openstreetmap.org/way/217241442
+
+Village Park, Cherry Lane, Sheerman Lane, Emily Lane and Weaver Circle
+Adapted 2009 Basemap Data from the Town of Amherst, University of Massachusetts Amherst and Infotech Enterprises Ltd.
+https://amherstma.maps.arcgis.com/home/item.html?id=8ac63f8b93674729b2c7c0a3bb53ac39
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The game projects historical pavement edges onto its road network, blends curb endpoints, connects sidewalks and reconstructs rails, walls and street fixtures. Dimensions and finishes are partly estimated.
+Road network © OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+Clean Asphalt by Dimitrios Savva, Poly Haven, CC0
+https://polyhaven.com/a/clean_asphalt
+
+Main Street and the Whitney streets
+Two original corner houses, walkways, pole runs and crossing details adapted
+from the Town of Amherst 2009 basemap (CC BY 4.0), 2015 USGS lidar and 2025
+MassGIS imagery. Road data © OpenStreetMap contributors, ODbL. Openings,
+finishes and partly obscured paint are estimates.
+
+Additional characters, animations, vehicle models and adaptations
+See CastNotices.txt in this folder for the complete credits and licenses.

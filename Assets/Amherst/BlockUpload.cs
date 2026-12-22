@@ -1,0 +1,73 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Amherst {
+    public sealed partial class Neighborhood {
+        // Each decoded street triangle has three private vertices. Calculate
+        // draw ranges and exact culling bounds while the reader owns them.
+        // Unity objects are only touched by Publish, on the main thread.
+        internal sealed class BlockUpload {
+            static readonly VertexAttributeDescriptor[] layout={
+                new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3,0),
+                new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.Float32,3,1),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2,2)
+            };
+            const MeshUpdateFlags Flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
+            readonly SubMeshDescriptor[] ranges=new SubMeshDescriptor[32];
+            int[] large;
+            ushort[] small;
+            Bounds bounds;
+            public void Warm(int capacity){large=new int[capacity];}
+            public void Collect(SurfaceBuffers b){
+                int n=b.vertexCount;
+                bool wide=n>ushort.MaxValue;
+                if(wide){
+                    if(large==null||large.Length<n)large=new int[b.vertices.Length];
+                }else if(small==null||small.Length<n)small=new ushort[b.vertices.Length];
+                int at=0;
+                Vector3 low=Vector3.positiveInfinity,high=Vector3.negativeInfinity;
+                for(int k=0;k<b.groupCount;k++){
+                    var indices=b.groups[k];
+                    var range=new SubMeshDescriptor(at,indices.Count,MeshTopology.Triangles);
+                    if(indices.Count>0){
+                        int first=n,last=0;
+                        Vector3 min=Vector3.positiveInfinity,max=Vector3.negativeInfinity;
+                        foreach(int i in indices){
+                            if((uint)i>=(uint)n)throw new InvalidOperationException("Street vertex out of range");
+                            if(wide)large[at++]=i;
+                            else small[at++]=(ushort)i;
+                            if(i<first)first=i;
+                            if(i>last)last=i;
+                            var p=b.vertices[i];
+                            min=Vector3.Min(min,p);max=Vector3.Max(max,p);
+                        }
+                        var box=new Bounds();box.SetMinMax(min,max);
+                        range.firstVertex=first;range.vertexCount=last-first+1;
+                        range.bounds=box;
+                        low=Vector3.Min(low,min);high=Vector3.Max(high,max);
+                    }
+                    ranges[k]=range;
+                }
+                if(at!=n||n==0)throw new InvalidOperationException("Incomplete street mesh");
+                bounds.SetMinMax(low,high);
+            }
+            public Mesh Publish(SurfaceBuffers b){
+                var m=new Mesh();
+                int n=b.vertexCount;
+                bool wide=n>ushort.MaxValue;
+                m.SetVertexBufferParams(n,layout);
+                m.SetVertexBufferData(b.vertices,0,0,n,0,Flags);
+                m.SetVertexBufferData(b.normals,0,0,n,1,Flags);
+                m.SetVertexBufferData(b.uv,0,0,n,2,Flags);
+                m.SetIndexBufferParams(n,wide?IndexFormat.UInt32:IndexFormat.UInt16);
+                if(wide)m.SetIndexBufferData(large,0,0,n,Flags);
+                else m.SetIndexBufferData(small,0,0,n,Flags);
+                m.SetSubMeshes(ranges,0,b.groupCount,Flags);
+                m.bounds=bounds;
+                m.UploadMeshData(true);
+                return m;
+            }
+        }
+    }
+}
