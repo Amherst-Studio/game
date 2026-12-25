@@ -1,36 +1,58 @@
 # Moving the game to URP
 
 Decided by the owner on Dec 25, 2026: move from HDRP to URP now, for Unity's live bounced light (Surface Cache GI) and because
-Unity plans no new features for HDRP. Work happens on the branch `feature/urp`. `main` stays on HDRP and playable until the URP
-version looks better and passes the same tests.
+Unity plans no new features for HDRP.
 
-## What was found (Unity 6000.7.0f1, URP 17.7.0)
+**The rule:** follow Unity's documented best practice. No systems of our own where Unity has one, and nothing kept only because
+it was there before. If the map has to be built differently, it is built differently.
 
-- URP comes with the installed editor. Nothing to download.
-- 21 C# files use HDRP. Of our 42 shader files (about 10,300 lines), the seven big ones (grass, yards, ground, town walls,
-  leaves, plants, ground mix) are about 7,200 lines, mostly copies of HDRP's Lit shader that shrink to a URP Lit with our own
-  surface code. 106 materials. Nothing is written for URP yet.
-- **Surface Cache only collects MeshRenderer, Terrain and entity instances** (`ObjectDispatcherChangeSource.cs`). Our town is
-  drawn with `Graphics.RenderMeshInstanced`, so its walls would cast no bounced light.
-- A material without a "Meta" pass is left out as well.
-- Hardware ray tracing needs DirectX 12. Macs trace in compute shaders, which is slower. Unity gives no numbers.
-- Leaves count as solid. Moving skinned people receive the light but do not give any.
-- URP has no physically based sky, volumetric clouds, volumetric fog, contact shadows, automatic exposure, lux or subsurface
-  scattering. It has screen space reflections, clear coat, decals and Forward+.
+Work happens on `feature/urp`. `main` stays on HDRP and playable until the URP version looks better and passes the same tests.
+
+## How the town is made
+
+| | Today | In URP |
+| --- | --- | --- |
+| Building the map | The game reads our own data files and builds meshes while you play | An editor step turns the same data into normal Unity assets ahead of time: meshes, materials, prefabs and one scene per map cell |
+| Drawing | Own code, `Graphics.RenderMeshInstanced` | GameObjects with a MeshRenderer. SRP Batcher and GPU Resident Drawer on, GPU occlusion culling measured and kept if it helps |
+| Loading | Own streaming code | One scene per cell, loaded and unloaded in the background with additive scene loading |
+| Detail by distance | Own rules | Mesh LOD made at import; LOD Group where materials change too, such as trees |
+| Color changes | Property blocks in places | Shared materials and Material Variants |
+| Surfaces | Copies of HDRP's Lit shader, 7,200 lines | URP Lit, and Shader Graph where Lit is not enough |
+| Bounced light | Own CPU grid | Surface Cache GI |
+
+The Python tools that work out the town from public records stay. Only their last step changes: they feed the editor step instead
+of our own file format. Hand-made buildings are converted shape for shape, never redone, and the guard script still checks them.
+
+## What Unity says (6000.7 manual)
+
+- URP: SRP Batcher "Enable", GPU Resident Drawer "Enable", static batching "Disable", GPU Instancing box on materials "Disable", and avoid
+  MaterialPropertyBlock. `analysis/graphics-performance-profiling/reduce-draw-calls/optimizing-draw-calls-choose-method`
+- GPU Resident Drawer needs Forward+ or Deferred+, compute shaders, BatchRendererGroup variants set to Keep All. It leaves out renderers with
+  property blocks, under an Animator, or with more than 128 materials. Builds take longer.
+- Surface Cache GI needs static batching off and Default Mesh Buffer Target set to Raw. It treats leaves as solid. Its Rendering Layer Mask
+  is the documented way to choose which renderers give bounced light, so tree crowns can be left out.
+- Mesh LOD is made at import. Do not mix it with LOD Group on one object.
+- A ScriptedImporter can make meshes and prefabs from our own file types at import.
+
+## Not stated by Unity: our choice, to be tested
+
+- **Ground.** Unity does not say Terrain or meshes for a big world. Plan: Unity Terrain for land, because Unity's grass and tree tools and
+  Surface Cache support it, with meshes for roads, sidewalks and lots.
+- **Metal.** Not named for the Resident Drawer or Surface Cache. Hardware ray tracing is DirectX 12 only, so a Mac uses the slower compute path.
+- **Cell size.** 144 m today. Test before converting the whole town.
+- **Trees.** Unity points to the SpeedTree Modeler, which is a separate product. We use our own tree models as prefabs with LOD Groups.
+- **Loading.** Additive scenes come with Unity. Addressables is a separate package and is added only if scenes are not enough.
 
 ## Stages
 
-1. **Proof: the Subway block.** URP running, sun and shadows, plain materials, Surface Cache on. Hidden stand-in meshes per map
-   cell (ground, walls, roofs, with their real colors) that only the bounced light sees. Trees get a thin stand-in, not a solid ball.
-   Measure: does brick tint the sidewalk, what does a frame cost on an M1 Pro, does light leak.
-2. **Surfaces.** One shared lit shader for walls, ground, yards, grass and leaves; then the windows. Colors from LIGHTING.md.
-3. **Sky and air.** Our own sky, clouds, haze, exposure and curve, with the values in LIGHTING.md.
-4. **Everything else.** Night lamps, weather, water, cars, people, phone, menus' render parts.
+1. **Proof.** A small test scene, then the Subway block as normal scene objects: does the bounced light work on a Mac, and what does it cost.
+2. **Map pipeline.** The editor step for one cell, then the nine downtown cells, with loading while driving. Compare shape for shape with today.
+3. **Surfaces, sky and air.** URP Lit materials, windows, then sky, clouds, haze, exposure and curve with the values in LIGHTING.md.
+4. **Everything else.** Whole map, grass and trees, night lamps, weather, water, cars, people, phone.
 5. **Switch.** All hours and weather, full playthrough, frame rate, side by side with HDRP and GTA V. Then `main` moves over.
-
-Stage 1 comes first because it answers whether the light works for our town and how fast it is, before the big shader work.
 
 ## For other branches
 
-Gameplay, missions, map data and models carry over unchanged. New code that uses `UnityEngine.Rendering.HighDefinition`,
-`HDRP/Lit` or `ValleyHDRP.asset` will have to be redone, including the graphics options and upscalers in `Gfx15*.cs`.
+Missions, rules, map data and models carry over. These have to be redone or checked:
+- code using `UnityEngine.Rendering.HighDefinition`, `HDRP/Lit` or `ValleyHDRP.asset`, including `Gfx15*.cs`
+- code that draws with `Graphics.RenderMesh*` or asks the old map classes (`Neighborhood`, `Fabric`) for buildings and ground
