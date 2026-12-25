@@ -90,12 +90,11 @@ namespace Amherst.Activities {
             Count=Of=0;Holding=Warn=0;WarnText="";texts=none;
         }
         /// <summary>What an event brings with it, before the game shows it.</summary>
-        public void Coop16Event(EventKind kind,int activity,int cash,string text){
+        public void Coop16Event(EventKind kind,int activity,int a,int b,string text){
             if(kind==EventKind.Failed)Why=text;
-            if(kind==EventKind.Cash||kind==EventKind.Done){
-                Last=new Result{Activity=activity,Cash=cash,Stars=Last.Stars};
-                if(kind==EventKind.Cash)Cash+=cash;
-            }
+            // Done brings the activity and its stars; the money comes after it, in Cash.
+            if(kind==EventKind.Done)Last=new Result{Activity=activity,Stars=b};
+            if(kind==EventKind.Cash){Last=new Result{Activity=activity,Stars=Last.Stars,Cash=a};Cash+=a;}
         }
     }
 }

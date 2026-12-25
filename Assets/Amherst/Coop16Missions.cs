@@ -20,7 +20,7 @@ namespace Amherst
         readonly Coop16Track[] coop16ActorTracks=new Coop16Track[A13.Book.MaxActors];
         readonly int[] coop16ActorFlags=new int[A13.Book.MaxActors];
         readonly float[] coop16ActorSpeed=new float[A13.Book.MaxActors];
-        bool coop16MissionHeard;string coop16OwnSave;int coop16OwnDay;
+        bool coop16MissionHeard;int coop16MissionStamp;string coop16OwnSave;int coop16OwnDay;
         Func<A13.Condition,bool> coop16Stays;
 
         void Coop16MissionBegin(){
@@ -287,8 +287,9 @@ namespace Amherst
             if(missions13==null)return;
             int stamp=r.I32();
             var e=missions13;
+            if(coop16MissionHeard&&!Coop16Newer(stamp,coop16MissionStamp))return;
             if(!e.Coop16Read(r)){r.Ok=false;return;}
-            coop16MissionHeard=true;
+            coop16MissionHeard=true;coop16MissionStamp=stamp;
             double now=Coop16Now;
             if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
                 int flags=r.Byte();
@@ -326,7 +327,7 @@ namespace Amherst
                     return;
                 }
             }
-            missions13.Coop16Event(e.Kind,activity,e.A,e.Text);
+            missions13.Coop16Event(e.Kind,activity,e.A,e.B,e.Text);
             Missions13Event(in e);
         }
 

@@ -132,14 +132,14 @@ namespace Amherst
         // ------------------------------------------------------------ session events
         void Coop16Joined(int id){
             if(coop16.State==Net16State.Joined){Coop16Begin(true);return;}
-            var peer=coop16.Peers[id];
+            var peer=coop16.Peers[id];coop16Gen[id]++;
             Coop16Say(peer.Name+" joined");
             var w=Coop16Begin16(C16Start);
             var at=walking?parked:player;
             w.F32(walking?player.x:at.x);w.F32(walking?player.y:at.y);w.F32(walking?bodyAngle:heading);
             w.F32(Valley.Hour);w.Byte(weather);w.F32(rain);
-            w.U16(coop16MapCars.Count);foreach(var p in coop16MapCars){w.Fixed32(p.x,100);w.Fixed32(p.y,100);}
             coop16.Send(id,w.Data,w.Length,true);
+            Coop16SendMapCars(id);
             coop16RosterClock=0;
         }
         void Coop16Left(int id,Net16Reason why){
@@ -177,7 +177,7 @@ namespace Amherst
                     case C16Punch:if(!fromHost)Coop16HearPunch(from,r);break;
                     case C16Crime:if(!fromHost)Coop16HearCrime(from,r);break;
                     case C16Outcome:if(!fromHost)coop16Guests[from].stars=0;break;
-                    case C16TookCar:if(!fromHost)Coop16HearTook(from,r);break;
+                    case C16TookCar:if(fromHost)Coop16HearTaken(r);else Coop16HearTook(from,r);break;
                     case C16MapCar:Coop16HearMapCar(from,r);break;
                     case C16Act:if(!fromHost)Coop16HearAct(from,r);break;
                     case C16Hit:if(!fromHost){float h=r.F32(0,100);if(r.Ok)coop16Guests[from].hit=Mathf.Max(coop16Guests[from].hit,h);}break;
