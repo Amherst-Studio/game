@@ -258,7 +258,7 @@ namespace Amherst
             switch(told.Order){
                 case A13.Order.Stand:
                     a.endFacing=facing;
-                    if(was==A13.Order.Ride&&a.aboard){a.aboard=false;a.at=Missions13Door();}
+                    if(was==A13.Order.Ride&&a.aboard){a.aboard=false;a.at=Coop16Out(a);}
                     if(told.Place>=0){
                         a.target=a.kind==A13.Stuff.Vehicle?goal:Missions13Spot(goal);
                         a.settled=town.Tile(goal)!=null;
@@ -294,7 +294,7 @@ namespace Amherst
             a.here=false;
             if(a.kind==A13.Stuff.Thing||a.aboard&&a.kind!=A13.Stuff.Person){Missions13Destroy(a.body);a.body=null;return;}
             // People walk off; they and vehicles go once nobody is looking.
-            if(a.aboard){a.at=Missions13Door();a.aboard=false;}
+            if(a.aboard){a.at=Coop16Out(a);a.aboard=false;}
             var left=new Missions13Actor{id=a.id+16,kind=a.kind,at=a.at,facing=a.facing,body=a.body,shape=a.shape,paint=a.paint,travel=a.travel,wait=0};
             a.body=null;
             missions13Leaving.Add(left);
@@ -315,6 +315,7 @@ namespace Amherst
                 // From a friend's seat nothing is left behind, and nothing is delivered either.
                 if(k==missions13LoanActor){at=aboard14?player:walking?parked:player;facing=walking?parkedHeading:heading;}
                 else if(a.aboard){at=walking&&!aboard14?parked:player;}
+                Coop16ActorAt(k,a,ref at,ref facing);
                 w.Actors[k]=new A13.Seen{Here=true,Aboard=a.aboard&&!aboard14,Arrived=a.arrived,Down=a.down,X=at.x,Y=at.y,Heading=facing*Mathf.Rad2Deg};
             }
         }
@@ -340,8 +341,9 @@ namespace Amherst
         // ---------------------------------------------------------------- movement
         void Missions13ActorsTick(float dt){
             // Where the player has driven, for those who follow.
-            if(!walking&&(missions13TrailCount==0||(player-missions13Trail[(missions13TrailCount-1)&255]).sqrMagnitude>4)){
-                missions13Trail[missions13TrailCount&255]=player;missions13TrailCount++;
+            var lead=Coop16Lead(out bool drives);
+            if(drives&&(missions13TrailCount==0||(lead-missions13Trail[(missions13TrailCount-1)&255]).sqrMagnitude>4)){
+                missions13Trail[missions13TrailCount&255]=lead;missions13TrailCount++;
             }
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
@@ -365,6 +367,7 @@ namespace Amherst
         }
         void Missions13Act(Missions13Actor a,int k,float dt){
             if(k==missions13LoanActor){a.at=walking?parked:player;a.facing=walking?parkedHeading:heading;return;}
+            if(Coop16Act(a,k,dt))return;
             a.speed=0;
             // Struck by the player's car.
             if(a.kind==A13.Stuff.Person&&!a.aboard&&!walking&&Mathf.Abs(speed)>4){
@@ -516,7 +519,7 @@ namespace Amherst
             for(int i=list.Count-1;i>=0;i--)if(list[i].paint>=12000)list.RemoveAt(i);
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
-                if(a.here&&!a.aboard&&a.kind==A13.Stuff.Vehicle&&k!=missions13LoanActor)Missions13Car(a);
+                if(a.here&&!a.aboard&&a.kind==A13.Stuff.Vehicle&&k!=missions13LoanActor&&!Coop16Loaned(k))Missions13Car(a);
             }
             foreach(var a in missions13Leaving)if(a.kind==A13.Stuff.Vehicle)Missions13Car(a);
             if(missions13LoanActor>=0&&car!=null)
@@ -577,7 +580,7 @@ namespace Amherst
             // F beside a borrowable vehicle gets into it.
             if(missions13.State==A13.State.Running&&missions13LoanActor<0&&Tap(missions13CarKey)){
                 for(int k=0;k<missions13.CastCount;k++){
-                    if(!Missions13Borrowable(k))continue;
+                    if(!Missions13Borrowable(k)||Coop16Loaned(k))continue;
                     var at=missions13Actors[k].at;
                     if(Vector2.Distance(player,at)>5)continue;
                     // The coupe may have answered the same key: the nearer one wins.

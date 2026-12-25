@@ -151,7 +151,7 @@ namespace Amherst
                 at=c.lane;facing=Heading(c.forward);deck=c.deck;type=c.type;paint=c.color;occupied=true;
                 if(c.crash8!=0)Crash8Release(c.crash8-1);
                 for(int i=0;i<SolidCount;i++)if(solids[i]!=null&&solids[i].car==c){solids[i].car=null;solids[i].go.SetActive(false);}
-                traffic.Remove(c);
+                traffic.Remove(c);Coop16Took(c.uid);
             }else if(found.kind==2){
                 var s=found.slot;
                 at=s.map;facing=Heading(s.forward);deck=null;type=s.type;paint=s.paint;
@@ -161,7 +161,7 @@ namespace Amherst
             }else if(found.kind==4){
                 at=new Vector2(found.pose.m03,-found.pose.m23);facing=Heading(new Vector2(found.pose.m02,-found.pose.m22));
                 deck=null;type=found.type;paint=found.paint;
-                town.Street13RemoveMapCar(found.pose);
+                town.Street13RemoveMapCar(found.pose);Coop16TookMap(new Vector3(found.pose.m03,found.pose.m13,found.pose.m23));
                 Street13Unsolid(at);
             }else{
                 var lot=found.lot;

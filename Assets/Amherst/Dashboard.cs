@@ -59,6 +59,7 @@ namespace Amherst
                 Fill(W*.5f-100,H*.5f+70,200,3,Muted);Fill(W*.5f-100,H*.5f+70,200*Mathf.PingPong(Time.unscaledTime*.6f,1),3,Mint);
                 return;
             }
+            if(Coop16PageDraw())return;
             if(ExtraPage())return;
             if(page==1)DrawMap();
             else if(page==2)Journal();
@@ -114,7 +115,7 @@ namespace Amherst
                 Fill(W-144,H-45,115,3,Ink);Fill(W-144,H-45,115*Mathf.Clamp01(Mathf.Abs(speed)/38),3,Gold);
             }
             else WalkPrompt();
-            DrawPondSkips();HudHooks();
+            DrawPondSkips();HudHooks();Coop16Hud();
             string hint=Hint14??(walking?live14?"F   CAR     O   PHONE     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":"F   CAR     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":
                 !cruise&&Mathf.Abs(speed)<.2f?"F   WALK     N   TRAVELER     B   CAR     K   PAINT     TAB   INSPECT     M   MAP":
                 "F   WALK     C   VIEW     M   MAP     J   JOURNAL     ESC   MENU");
@@ -179,7 +180,7 @@ namespace Amherst
                 var arrow=arrows[Mathf.RoundToInt(Mathf.Repeat(heading*Mathf.Rad2Deg,360)/5)%arrows.Length];
                 Circle(mark,14,Ink,arrow);Circle(mark,10,Mint,arrow);
             }
-            MapHooks(mid,center,zoom,w,h,small);
+            MapHooks(mid,center,zoom,w,h,small);Coop16Map(mid,center,zoom,w,h);
             GUI.EndGroup();
         }
     }

@@ -141,7 +141,7 @@ namespace Amherst
                 r.shape=(race+i)%6;r.paint=i;
             }
             Side15ChimePlay(side15RaceClip,.5f);
-            game.Side15Tell(Side15RaceName[race]);
+            game.Side15Tell(Side15RaceName[race]);game.Coop16RaceStarted(race);
             side15RaceStamp=-1;
         }
 
@@ -188,13 +188,14 @@ namespace Amherst
             side15RacePlace=1;
             float mine=Side15Along(side15RacePath[side15Race],here);
             for(int i=0;i<Side15RivalCount;i++)if(!side15Rival[i].done&&side15Rival[i].along>mine+2)side15RacePlace++;
+            game.Coop16RacePlace(side15Race,side15RaceGate,mine,ref side15RacePlace);
             if(side15RaceGate>=side15GateCount)Side15RaceFinish(game);
             Side15RaceText();
         }
 
         void Side15DriveRivals(Homecoming game,float dt){
             var path=side15RacePath[side15Race];
-            if(path==null||path.Count<2)return;
+            if(path==null||path.Count<2||game.Coop16Racing(side15Race))return;
             var data=game.TownData;
             for(int n=0;n<Side15RivalCount;n++){
                 var r=side15Rival[n];
@@ -237,7 +238,7 @@ namespace Amherst
             float time=side15RaceClock;
             if(side15Best[race]<=0||time<side15Best[race])side15Best[race]=time;
             int pay=place==1?Side15RacePrize[race]:place==2?Side15RacePrize[race]/2:place==3?Side15RacePrize[race]/4:20;
-            Side15Pay(game,pay,"race");
+            Side15Pay(game,pay,"race");game.Coop16RaceFinished(race);
             if(place==1&&side15RaceWon[race]==0){side15RaceWon[race]=1;side15RaceWins++;}
             Side15ChimePlay(side15RaceClip,.6f);
             game.Side15Tell((place==1?"Won  $":"Finished  $")+pay+"   "+Side15Clock(time));
@@ -301,7 +302,7 @@ namespace Amherst
         }
 
         void Side15DrawRivals(){
-            if(!side15RaceOn||side15Game==null||side15Game.TownData==null)return;
+            if(!side15RaceOn||side15Game==null||side15Game.TownData==null||side15Game.Coop16Racing(side15Race))return;
             var data=side15Game.TownData;
             for(int i=0;i<Side15RivalCount;i++){
                 var r=side15Rival[i];

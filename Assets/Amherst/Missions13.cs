@@ -77,7 +77,7 @@ namespace Amherst
 
         // ---------------------------------------------------------------- save
         partial void MissionsSave(Valley.Store store){
-            if(missions13==null)return;
+            if(missions13==null||coop16Client)return;
             store.SetString("missions13.save",missions13.Save());
             store.SetInt("missions13.day",missions13Day);
         }
@@ -92,6 +92,7 @@ namespace Amherst
         partial void MissionsTick(float dt){
             if(missions13==null)return;
             var e=missions13;var w=e.In;
+            if(coop16Client){Coop16MissionTick(dt);return;}
             Missions13Riding();
             Missions13Buttons();
             Missions13Loaning(dt);
@@ -126,6 +127,7 @@ namespace Amherst
                 w.Shot=true;w.ShotHeading=Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg;
                 w.ShotWidth=2*Mathf.Atan(Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad)*lens.aspect)*Mathf.Rad2Deg;
             }
+            Coop16Fill(e);
             Missions13Report();
             e.Step(dt);
             Missions13Drain();
@@ -193,7 +195,7 @@ namespace Amherst
             if(talkable&&walking&&!inspecting&&Held(Key.E))heading-=Time.deltaTime*2;
             if(e.State==A13.State.Stopped){
                 if(Missions13Digit(0))Missions13Retry();
-                else if(Missions13Digit(1))e.Quit();
+                else if(Missions13Digit(1)&&!Coop16Ask(C16Quit,0))e.Quit();
                 return;
             }
             if(e.State!=A13.State.Idle)missions13Offer=-1;
@@ -221,6 +223,7 @@ namespace Amherst
             Missions13OfferText(a.Texts[a.Message],missions13Book.People[a.Giver].Name,a.Texts[a.Yes],a.Texts[a.No]);
         }
         bool Missions13Begin(int i){
+            if(Coop16Ask(C16Begin,i)){missions13Offer=-1;return true;}
             if(!missions13.CanStart(i)){Tell("Not just now");return false;}
             // A borrowed vehicle still on loan goes back first.
             Missions13GiveBack();
@@ -232,9 +235,11 @@ namespace Amherst
             return true;
         }
         void Missions13Retry(){
+            if(Coop16Ask(C16Retry,0))return;
             if(missions13.Retry()){Missions13ClearCard();Missions13Drain();}
         }
         void Missions13Event(in A13.Event e){
+            Coop16MissionEvent(in e);
             switch(e.Kind){
                 case A13.EventKind.Message:
                     if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;Missions13Chime();}
