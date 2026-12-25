@@ -8,8 +8,11 @@ using UnityEngine.Rendering.HighDefinition;
 using static Amherst.WorldData;
 
 // Plain Unity light, to judge what we add to it. Nothing here runs without the first switch.
-//   -plainlight     one sun and one sky in real units, a fixed exposure set from the grey card, stock ACES, nothing else.
-//                   The hour is held at 12.6 and the sky is fair. -plaincube takes our cloud sky, in nits, for HDRP's own.
+//   -plainlight     one sun and one sky in real units, an exposure worked out from the light, stock ACES, nothing else.
+//                   -plaincube takes our cloud sky, in nits, for HDRP's own.
+//   -plaincurve     the picture as a camera takes it: a tone curve that leaves middle grey alone, and "daylight" white balance
+//   -plainsky       the same physical sky with the air of a New England autumn and a layer of fair-weather clouds
+//   -plainbounce    our bounce map as true indirect light: lux of sun and sky x colour of the ground and walls, no gains
 //   -plainprobe     a reflection probe where the camera is, drawn one face at a time and faded in only when it is whole
 //   -plaingi        bounce light by HDRP's screen-space global illumination
 //   -plaincontact   HDRP contact shadows and a stronger SSAO
@@ -21,18 +24,41 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        bool plainLight,plainPhysical,plainProbe,plainGi,plainContact,plainHaze,plainAlbedo;
+        bool plainLight,plainPhysical,plainProbe,plainGi,plainContact,plainHaze,plainAlbedo,plainCurved,plainAir,plainBounce;
         PhysicallyBasedSky plainSky;
         Tonemapping plainCurve;
         float plainPush;                        // stops the reader of the cards closes the lens by
-        const float PlainHour=12.6f;
         static float Plain(string key,float standard)=>L14.Get(key,standard);
-        float PlainEv=>Plain("ev",14.3f);
+        // ---- the light outside, in lux ----
+        // Sun and sky of a clear, a partly cloudy and a covered day by the height of the sun: the formulas of the IES Lighting Handbook.
+        const float SunAboveAir=128000;           // lux, facing the sun, outside the atmosphere
+        const float FullMoon=.25f;                // lux
+        const float FairClouds=.2f;               // how far a fair day stands between clear and partly cloudy; checked with the shaded card
+        static float PlainSunLux(float rise)=>rise<=0?0:SunAboveAir*Mathf.Exp(-.21f/Mathf.Max(rise,.02f));
+        float PlainSkyLux(float rise,float grey){
+            float up=Mathf.Max(rise,0),clear=Mathf.Lerp(800+15500*Mathf.Sqrt(up),300+45000*up,plainAir?FairClouds:0),covered=300+21000*up,lux=Mathf.Lerp(clear,covered,grey);
+            // Twilight: ten times darker for every 2.4 degrees below the horizon (3 lux at 6 degrees, the end of civil twilight).
+            return rise>=0?lux:lux*Mathf.Pow(10,Mathf.Asin(rise)*Mathf.Rad2Deg/2.4f);
+        }
+        // How bright middle grey is shown when the eye is used to this much light: Krawczyk, Myszkowski and Seidel, 2005.
+        // 1 in full daylight, falling as it gets dark, so an evening still looks like an evening.
+        static float PlainAdapt(float nits)=>(1.03f-2/(2+Mathf.Log10(nits+1)))/(1.03f-2/(2+Mathf.Log10(4100+1)));
+        // The one rule for the exposure at any hour: an 18 % grey card lying in the open reaches .18 x that share.
+        float plainEv=14.2f;
+        static float PlainExposure(float levelLux){
+            float nits=.18f*levelLux/Mathf.PI;
+            return Mathf.Log(nits/(1.2f*.18f*Mathf.Max(PlainAdapt(nits),.01f)),2);
+        }
+        float PlainEv=>Plain("ev",plainEv);
 
+        // Vertical optical depth of the dust in the air. .12 and .16 both pass the test of the grey cards.
+        float PlainDust=>Plain("dust",.12f);
+        TonemappingMode PlainMode=>plainCurved?TonemappingMode.Custom:TonemappingMode.ACES;
         void PlainRig(){
             L14.Read(ScatterWord("-plainTune"));
             plainLight=true;plainPhysical=!Valley.Has("-plaincube");
             plainProbe=Valley.Has("-plainprobe");plainGi=Valley.Has("-plaingi");plainContact=Valley.Has("-plaincontact");plainHaze=Valley.Has("-plainhaze");
+            plainCurved=Valley.Has("-plaincurve");plainAir=Valley.Has("-plainsky");plainBounce=Valley.Has("-plainbounce");
             Shader.SetGlobalVector("_L14FarFrame",Vector4.zero);
             Shader.SetGlobalVector(BounceFrameId,Vector4.zero);Shader.SetGlobalVector(BounceGainId,Vector4.zero);
             // No painted dark under cars and people, neither ours nor the older flat one.
@@ -43,10 +69,38 @@ namespace Amherst
                 plainSky=profile.Add<PhysicallyBasedSky>();
                 // The air of an ordinary clear day: a vertical optical depth of dust of .12. Measured on the shaded grey card it
                 // gives 13,700 lux of sky on level ground. At .07, very clean air, it gave 11,000.
-                plainSky.aerosolDensity.Override(1-Mathf.Exp(-Plain("dust",.12f)));
+                plainSky.aerosolDensity.Override(1-Mathf.Exp(-PlainDust));
+                plainSky.aerosolAnisotropy.Override(Plain("aniso",plainAir?.62f:.8f));
+                float land=Plain("land",plainAir?.17f:0);
+                if(land>0)plainSky.groundTint.Override(new Color(land,land,land));
+                world.skyAmbientMode.Override(SkyAmbientMode.Dynamic);
+                if(Plain("clouds",plainAir?1:0)>.5f){
+                    world.cloudType.Override((int)CloudType.CloudLayer);
+                    var clouds=profile.Add<CloudLayer>();
+                    clouds.opacity.Override(1);clouds.upperHemisphereOnly.Override(true);clouds.layers.Override(CloudMapMode.Single);
+                    clouds.resolution.Override(CloudResolution.CloudResolution2048);
+                    // HDRP's stock cloud map, one kind of cloud a channel: R heaped clouds, G a grey sheet, B high ripples, A a closed cover.
+                    var a=clouds.layerA;
+                    foreach(var map in Resources.FindObjectsOfTypeAll<Texture2D>())if(map.name=="DefaultCloudMap")a.cloudMap.Override(PlainClouds(map,Plain("cloudCut",.32f)));
+                    a.opacityR.Override(Plain("cumulus",.9f));a.opacityG.Override(Plain("stratus",0));
+                    a.opacityB.Override(Plain("cirrus",.05f));a.opacityA.Override(Plain("wisps",0));
+                    a.altitude.Override(Plain("cloudHeight",1800));a.rotation.Override(Plain("cloudTurn",0));
+                    // HDRP lights a cloud with the sun and, for its shaded side, only with what comes up from the ground (CloudLayerCommon.hlsl
+                    // takes the ambient light from straight below). A tan ground made the clouds brown, so the ground colour above is
+                    // neutral, and this is the colour of sun and blue sky together against the sun alone.
+                    a.tint.Override(new Color(Plain("cloudR",.845f),Plain("cloudG",.9f),1));
+                    a.lighting.Override(true);a.steps.Override(8);a.thickness.Override(Plain("cloudThick",.3f));
+                    Debug.Log("AMHERST plain clouds: map "+(a.cloudMap.value!=null?a.cloudMap.value.name:"MISSING"));
+                }
                 plainSky.atmosphericScattering.Override(plainHaze);
             }
-            profile.TryGet(out plainCurve);plainCurve.mode.Override(TonemappingMode.ACES);
+            profile.TryGet(out plainCurve);plainCurve.mode.Override(PlainMode);
+            // HDRP's custom curve: a straight line up to .6 of white, then a soft shoulder that ends at four times white. An 18 % card
+            // comes out as it went in, white paint in full sun lands at 227 of 255. (Stock ACES turns .18 into .106, and stock
+            // Neutral lets that white paint stop at 200.)
+            plainCurve.toeStrength.Override(0);plainCurve.toeLength.Override(.3f);
+            plainCurve.shoulderStrength.Override(.4f);plainCurve.shoulderLength.Override(2);plainCurve.shoulderAngle.Override(0);plainCurve.gamma.Override(1);
+            if(plainCurved)plainBalance=profile.Add<WhiteBalance>();
             if(profile.TryGet<ScreenSpaceAmbientOcclusion>(out var ao)){
                 ao.intensity.Override(plainContact?Plain("ao",1):.5f);ao.radius.Override(plainContact?Plain("aoRadius",2):2);ao.directLightingStrength.Override(0);
             }
@@ -65,11 +119,83 @@ namespace Amherst
                 touch.useOverride=true;touch.@override=true;
                 ScatterFrame(FrameSettingsField.ContactShadows,true);
             }
+            if(plainBounce){BounceRig();Shader.SetGlobalVector(BounceGainId,new Vector4(1,1,1,0));}
             if(plainGi)ScatterSsgi(true,Plain("giFull",0)>.5f,(int)Plain("giSteps",48));
             Debug.Log("AMHERST plain ready: sky "+(plainPhysical?"physical":"cube")+" probe "+plainProbe+" gi "+plainGi+" contact "+plainContact+" haze "+plainHaze);
         }
+        // Lux by colour: of the sun on a surface facing it, after the air took its part, and of the sky on level ground.
+        void PlainFall(float up,float grey,out Vector3 sunlight,out Vector3 skylight){
+            Color t=Mathf.CorrelatedColorTemperatureToRGB(5778);float k=SunAboveAir*(1-grey)/(.2126729f*t.r+.7151522f*t.g+.072175f*t.b),dust=PlainDust;
+            float over(float air)=>up<=0?0:Mathf.Exp(-(air+dust)/Mathf.Max(up,.02f));
+            sunlight=new Vector3(t.r*over(.066f),t.g*over(.138f),t.b*over(.306f))*k;
+            skylight=Vector3.Lerp(new Vector3(.97f,.98f,1.18f),new Vector3(.98f,1,1.06f),grey)*PlainSkyLux(up,grey);
+        }
+        // The stock map with less cloud in it: everything thinner than the cut becomes blue sky. .32 leaves a fifth of the sky covered.
+        Texture2D plainClouds;
+        Texture2D PlainClouds(Texture2D stock,float cut){
+            if(cut<=0)return stock;
+            var shot=RenderTexture.GetTemporary(stock.width,stock.height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
+            Graphics.Blit(stock,shot);
+            var was=RenderTexture.active;RenderTexture.active=shot;
+            plainClouds=new Texture2D(stock.width,stock.height,TextureFormat.RGBA32,false,true){name="Fair weather clouds",wrapModeU=TextureWrapMode.Repeat,wrapModeV=TextureWrapMode.Clamp};
+            plainClouds.ReadPixels(new Rect(0,0,stock.width,stock.height),0,0);
+            RenderTexture.active=was;RenderTexture.ReleaseTemporary(shot);
+            var px=plainClouds.GetPixels32();int full=0;
+            for(int i=0;i<px.Length;i++){
+                float v=Mathf.Clamp01((px[i].r/255f-cut)/(1-cut)*1.3f);
+                px[i].r=(byte)(v*255+.5f);if(v>.05f)full++;
+            }
+            plainClouds.SetPixels32(px);plainClouds.Apply(false,true);
+            Debug.Log($"AMHERST plain clouds: {100f*full/px.Length:0} % of the map covered after the cut");
+            return plainClouds;
+        }
+        // The camera's "daylight" setting: a white card turned to the sun at noon comes out white, so open shade is a little blue. When the light turns warmer or
+        // cooler than that, the camera follows a third of the way, so a low sun stays warm. Unity's own White Balance does the
+        // work; its two dials are found here by asking which setting makes that card grey.
+        WhiteBalance plainBalance;
+        float plainWarm,plainTint;
+        const float WhiteFollows=.35f;
+        void PlainWhite(float up,float grey){
+            PlainFall(.633f,0,out var s,out var k);Vector3 noon=s+k*.8f;
+            PlainFall(up,grey,out s,out k);Vector3 now=s+k*.8f,card=default;
+            float follow=Plain("whiteFollows",WhiteFollows);
+            for(int i=0;i<3;i++)card[i]=noon[i]/noon.y*Mathf.Pow(now[i]/now.y/(noon[i]/noon.y),follow);
+            for(int n=0;n<4;n++){
+                Vector2 f=Off(plainWarm,plainTint),a=(Off(plainWarm+1,plainTint)-f),b=(Off(plainWarm,plainTint+1)-f);
+                float d=a.x*b.y-a.y*b.x;if(Mathf.Abs(d)<1e-9f||f.sqrMagnitude<1e-8f)break;
+                plainWarm=Mathf.Clamp(plainWarm-(f.x*b.y-f.y*b.x)/d,-95,95);plainTint=Mathf.Clamp(plainTint-(a.x*f.y-a.y*f.x)/d,-95,95);
+            }
+            plainBalance.temperature.Override(plainWarm);plainBalance.tint.Override(plainTint);
+            // How far from grey the card is with these dials: red against green and blue against green, 0 is grey.
+            Vector2 Off(float warm,float tint){
+                var g=ColorUtils.ColorBalanceToLMSCoeffs(warm,tint);
+                float l=(.390405f*card.x+.549941f*card.y+.00892632f*card.z)*g.x,m=(.0708416f*card.x+.963172f*card.y+.00135775f*card.z)*g.y,
+                    q=(.0231082f*card.x+.128021f*card.y+.936245f*card.z)*g.z;
+                float R=2.85847f*l-1.62879f*m-.024891f*q,G=-.210182f*l+1.1582f*m+.000324281f*q,B=-.041812f*l-.118169f*m+1.06867f*q;
+                return new Vector2(Mathf.Log(Mathf.Max(R,1e-4f)/G),Mathf.Log(Mathf.Max(B,1e-4f)/G));
+            }
+        }
+        // The light that falls, for our bounce map.
+        Vector3 plainPlanet;
+        void PlainBounceIn(BounceJob job){
+            float rise=Mathf.Max(.05f,-sun.transform.forward.y);
+            PlainFall(rise,1-skyMix.x,out var sunlight,out var skylight);
+            job.sunE=1;job.sunColor=new Color(sunlight.x,sunlight.y,sunlight.z,1);job.skyE=Plain("skyLux",skylight.y);
+            // HDRP's sky already holds the light of a flat, bare planet below the horizon. Where our map knows the real ground
+            // it takes the planet's place, so nothing is counted twice and nothing jumps where the map ends.
+            var land=plainSky!=null?plainSky.groundTint.value:Color.black;
+            Vector3 fall=sunlight*rise+new Vector3(.86f,.93f,1.06f)*job.skyE;
+            plainPlanet=new Vector3(fall.x*land.r,fall.y*land.g,fall.z*land.b)/Mathf.PI;
+        }
+        void PlainBounceOut(BounceJob job){
+            for(int i=0;i<job.up.Length;i+=4){
+                float open=Mathf.HalfToFloat(job.up[i+3]);
+                for(int k=0;k<3;k++)job.up[i+k]=Mathf.FloatToHalf(Mathf.HalfToFloat(job.up[i+k])-plainPlanet[k]*open);
+            }
+        }
         void PlainDispose(){
             if(!plainLight)return;
+            if(plainClouds)Destroy(plainClouds);
             plainLight=false;Neighborhood.ContactCars14=null;Plain16.AllRound=false;
             foreach(var p in plainProbes)if(p)Destroy(p.gameObject);
         }
@@ -92,7 +218,10 @@ namespace Amherst
         }
         // The last word on the day's values.
         void PlainStep(Vector3 sunAt){
-            float rise=Mathf.Max(.02f,sunAt.y);
+            float rise=Mathf.Max(.02f,sunAt.y),grey=1-skyMix.x;
+            plainEv=PlainExposure(PlainSunLux(sunAt.y)*Mathf.Max(sunAt.y,0)*(1-grey)+PlainSkyLux(sunAt.y,grey)+FullMoon);
+            // The sky needs the sun where it is. (The day cycle holds it 4.5 degrees up for its shadows.)
+            if(sunAt.y>-.043f)sun.transform.rotation=Quaternion.LookRotation(-sunAt,Vector3.up);
             sun.cookie=null;sun.shadowStrength=1;
             // Sunlight above the air, 128,000 lux and 5,778 K. The physical sky takes out what the air takes out; for the cube it
             // is done here: a fifth per thickness of air, and warmer for it.
@@ -102,8 +231,8 @@ namespace Amherst
             sun.intensity=Plain("sun",128000)/lum*(plainPhysical?1:Mathf.Exp(-.21f/rise));
             cameraExposure.fixedExposure.Override(PlainEv+plainPush);
             indirect.indirectDiffuseLightingMultiplier.Override(1);indirect.reflectionLightingMultiplier.Override(1);
-            grading.saturation.Override(0);grading.contrast.Override(0);// -plainTune day=1 is not part of step 0: it is what "daylight" on a camera does, the sunlit grey card made grey.
-            grading.colorFilter.Override(Plain("day",0)>.5f?new Color(.84f,1.035f,1.28f):Color.white);
+            grading.saturation.Override(0);grading.contrast.Override(plainCurved?Plain("contrast",12):0);grading.colorFilter.Override(Color.white);
+            if(plainBalance!=null)PlainWhite(sunAt.y,grey);
             atmosphere.enabled.Override(plainHaze&&!plainPhysical);
             if(plainHaze&&!plainPhysical){
                 atmosphere.tint.Override(Color.white);atmosphere.meanFreePath.Override(14000);atmosphere.maxFogDistance.Override(40000);
@@ -240,10 +369,10 @@ namespace Amherst
                 if(e>0)HoldCamera(middle+eyes[e],middle,50);
                 // Before the curve as it is, before the curve two stops down (for what is above white), and after the curve.
                 for(int k=0;k<(plainLight?3:1);k++){
-                    if(plainLight){plainCurve.mode.Override(k==2?TonemappingMode.ACES:TonemappingMode.None);plainPush=k==1?2:0;}
+                    if(plainLight){plainCurve.mode.Override(k==2?PlainMode:TonemappingMode.None);plainPush=k==1?2:0;}
                     yield return Settle(40);
                     yield return new WaitForEndOfFrame();
-                    var image=CaptureView();float gain=k==1?4:1;string what=!plainLight?"shipped":k==0?"raw":k==1?"raw-2":"aces";
+                    var image=CaptureView();float gain=k==1?4:1;string what=!plainLight?"shipped":k==0?"raw":k==1?"raw-2":plainCurved?"curve":"aces";
                     void Say(string thing,Vector3 at,int half){
                         var c=PlainRead(image,at,half,out float peak)*gain;float l=PlainLum(c);
                         string nits=plainLight&&k<2?FormattableString.Invariant($" nits {l*1.2f*Mathf.Pow(2,PlainEv):F0}"):"";
@@ -269,7 +398,7 @@ namespace Amherst
                 }
                 plainPush=0;plainCurve.mode.Override(mode);
             }
-            Debug.Log(FormattableString.Invariant($"AMHERST plain numbers {name}: sun set {sun.intensity:F0} lux, height {sunElevation:F1} deg, EV {usual:F2}, lens at y {lens.transform.position.y:F0}, level sun share {-sun.transform.forward.y:F3}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST plain numbers {name}: sun set {sun.intensity:F0} lux, height {sunElevation:F1} deg, EV {usual:F2}, white balance {plainWarm:F1} {plainTint:F1}, lens at y {lens.transform.position.y:F0}, level sun share {-sun.transform.forward.y:F3}"));
         }
         // Time per frame at 1920x1080 without a window, where nothing waits for the screen. In batch mode Unity draws nothing by
         // itself, so the camera is told to; reading one point back at the end waits for the graphics card.

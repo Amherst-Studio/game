@@ -267,7 +267,7 @@ namespace Amherst
                 while(true){
                     bounceGo.WaitOne();
                     if(bounceQuit)return;
-                    try{bounceJob.Run();}catch(Exception e){Debug.LogException(e);}
+                    try{bounceJob.Run();if(plainLight)PlainBounceOut(bounceJob);}catch(Exception e){Debug.LogException(e);}
                     bounceDone=true;
                 }
             }){IsBackground=true,Name="valley bounce",Priority=System.Threading.ThreadPriority.BelowNormal};
@@ -348,6 +348,7 @@ namespace Amherst
                 job.sunFlat=level>.001f?flat/level:Vector2.up;
                 job.sunRise=Mathf.Max(.05f,toSun.y/Mathf.Max(level,.05f));
                 job.sunE=sunE;job.skyE=skyE;job.sunColor=sun.color.linear;
+                if(plainLight)PlainBounceIn(job);
                 bounceRow=0;
                 return;
             }

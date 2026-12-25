@@ -167,11 +167,9 @@ namespace Amherst
                 hourBlend=Mathf.Min(1,hourBlend+real/2.5f);
                 dayHour=Mathf.Repeat(hourFrom+hourSpan*Mathf.SmoothStep(0,1,hourBlend),24);
             }else dayHour=Mathf.Repeat(dayHour+dt*dayRate,24);
-            if(plainLight){dayHour=PlainHour;hourBlend=1;}
 
             var goal=new Vector4(weather==0?1:0,weather==1?1:0,weather==2?1:0,weather==3?1:0);
             skyMix=daySnap?goal:Vector4.MoveTowards(skyMix,goal,real/2.5f*1.415f);
-            if(plainLight)skyMix=new Vector4(1,0,0,0);
             float fair=skyMix.x,shower=skyMix.z,mist=skyMix.w,grey=Mathf.Clamp01(1-fair);
 
             var sunAt=SkyVector(dayHour-SolarNoon,Declination);
