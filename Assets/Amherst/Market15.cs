@@ -216,8 +216,17 @@ namespace Amherst
             market15Tick=0;market15Clock=0;market15Serial++;
             market15NewsN=0;market15NewsHeadAt=0;market15DayId=0;
             market15SectorShock=market15MarketShock=0;
+            market15Hour=-1;market15HaveHour=false;market15Caught=false;
             market15Banner=null;market15FillNote=null;market15BannerWait=99;
+            market15SeenTaken=market15SeenWreck=market15SeenStars=market15SeenFares=market15SeenFoods=0;
+            market15SeenRace=market15SeenStunt=market15SeenMission=market15SeenCash=market15SeenImpacts=0;
+            market15WasOther=false;
             for(int i=0;i<8;i++)market15DayHits[i]=0;
+            for(int n=0;n<Market15NewsCap;n++){
+                market15NewsHead[n]=null;market15NewsCo[n]=-1;market15NewsSec[n]=-1;
+                market15NewsShock[n]=0;market15NewsLife[n]=0;market15NewsAge[n]=0;
+            }
+            for(int s=0;s<Market15Sectors;s++)market15SecScratch[s]=0;
             for(int i=0;i<Market15Count;i++){
                 market15Price[i]=market15Open[i]=market15Prev[i]=Market15Base[i];
                 market15Shares[i]=0;market15Avg[i]=0;
@@ -286,7 +295,7 @@ namespace Amherst
             market15MarketShock=Market15Gauss()*.012f*pace;
             float[] sec=market15SecScratch;
             for(int s=0;s<Market15Sectors;s++)sec[s]=Market15Gauss()*.010f*pace;
-            if(Market15Next01()<.045f)Market15FireNews(Market15HashPick(Market15HeadlineN-8),-1,-1,0);
+            if(Market15Next01()<.045f*pace)Market15FireNews(Market15HashPick(Market15HeadlineN-8),-1,-1,0);
             for(int n=0;n<Market15NewsCap;n++){
                 if(market15NewsLife[n]<=0)continue;
                 market15NewsAge[n]+=Market15Step;
@@ -304,9 +313,9 @@ namespace Amherst
                 market15Prev[i]=market15Price[i];
                 float logp=Mathf.Log(Mathf.Max(.5f,market15Price[i]));
                 float logb=Mathf.Log(Market15Base[i]);
-                float revert=.08f*(logb-logp);
+                float revert=.08f*(logb-logp)*pace;
                 float walk=Market15Vol[i]*Market15Gauss()*pace;
-                float drift=Market15Drift[i]*pace*(night>.5f?.5f:1f);
+                float drift=Market15Drift[i]*pace;
                 float shock=Market15SecSens[i]*sec[Market15Sector[i]]+Market15MktSens[i]*market15MarketShock;
                 logp+=drift+revert+walk+shock;
                 float next=Mathf.Exp(logp);

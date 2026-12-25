@@ -185,10 +185,16 @@ namespace Amherst
         void Market15Chart(Market15Host m){
             if(market15ChartStamp==m.market15Serial&&market15Chart!=null)return;
             market15ChartStamp=m.market15Serial;
-            if(market15Chart==null)market15Chart=new Texture2D(200,72,TextureFormat.RGBA32,false){name="market15 chart",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
-            Market15Plot(market15Chart,m,market15Co,market15Range,200,72,true);
+            int cw=Mathf.RoundToInt(Market15ChartW),ch=Mathf.RoundToInt(Market15ChartH);
+            if(market15Chart==null||market15Chart.width!=cw||market15Chart.height!=ch){
+                if(market15Chart!=null)Destroy(market15Chart);
+                market15Chart=new Texture2D(cw,ch,TextureFormat.RGBA32,false){name="market15 chart",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+            }
+            Market15Plot(market15Chart,m,market15Co,market15Range,cw,ch,true);
         }
 
+        static readonly Color Market15Mute=new Color(.82f,.85f,.88f);
+        const float Market15ChartW=204,Market15ChartH=130;
         static readonly Color32 Market15Clear=new Color32(0,0,0,0);
         static readonly Color32 Market15Up=new Color32(51,189,107,255);
         static readonly Color32 Market15Dn=new Color32(230,69,64,255);
@@ -279,48 +285,60 @@ namespace Amherst
 
         void Market15DrawCo(Market15Host m){
             int i=market15Co,f=focus14[(int)Screen14.Market];
-            Word14(m.Market15Name[i],16,62,SheetWide14-32,18,13,White14,true);
-            Word14(m.Market15About[i],16,78,SheetWide14-32,16,10,Dim14);
-            if(market15Chart!=null)GUI.DrawTexture(new Rect(Mathf.Round(16*u14),Mathf.Round(96*u14),Mathf.Round(200*u14),Mathf.Round(72*u14)),market15Chart);
-            Word14(market15Hi,16,168,70,14,10,Dim14);
-            Word14(market15Lo,80,168,70,14,10,Dim14);
-            Word14(market15Last,140,166,76,16,12,White14,true,TextAnchor.MiddleRight);
-            Word14(market15Hold+"   "+market15Avg,16,182,SheetWide14-32,14,10.5f,Dim14);
-            Word14(market15Pl,16,196,SheetWide14-32,14,11,m.market15Shares[i]>0&&m.market15Price[i]>=m.market15Avg[i]?Green14:Red14,true);
-            Market15Chip(0,16,214,"1D",f==0,market15Range==0);
-            Market15Chip(1,62,214,"1W",f==1,market15Range==1);
-            Market15Chip(2,108,214,"1M",f==2,market15Range==2);
-            Market15Chip(3,16,240,"1",f==3,market15Amt==1);
-            Market15Chip(4,62,240,"10",f==4,market15Amt==10);
-            Market15Chip(5,108,240,"100",f==5,market15Amt==100);
-            Market15Chip(6,154,240,"Max",f==6,market15Amt==0);
-            Market15Act(7,16,266,"Buy",f==7,Green14);
-            Market15Act(8,120,266,"Sell",f==8,Red14);
-            Market15Act(9,16,292,"Limit buy",f==9,Blue14);
-            Market15Act(10,120,292,"Limit sell",f==10,Blue14);
+            Word14(m.Market15Name[i],16,62,SheetWide14-32,20,15,White14,true);
+            Word14(m.Market15About[i],16,82,SheetWide14-32,18,12,Market15Mute);
+            if(market15Chart!=null)GUI.DrawTexture(new Rect(Mathf.Round(16*u14),Mathf.Round(104*u14),Mathf.Round(Market15ChartW*u14),Mathf.Round(Market15ChartH*u14)),market15Chart);
+            string t0=market15Range==1?"1w":market15Range==2?"1m":"1d";
+            string t1=market15Range==1?"3d":market15Range==2?"2w":"12h";
+            Word14(t0,16,236,60,16,12,Market15Mute);
+            Word14(t1,16,236,Market15ChartW,16,12,Market15Mute,false,TextAnchor.MiddleCenter);
+            Word14("now",16,236,Market15ChartW,16,12,Market15Mute,false,TextAnchor.MiddleRight);
+            Word14(market15Hi,16,254,70,16,12,Market15Mute);
+            Word14(market15Lo,88,254,70,16,12,Market15Mute);
+            Word14(market15Last,140,252,80,18,14,White14,true,TextAnchor.MiddleRight);
+            Word14(market15Hold+"   "+market15Avg,16,274,SheetWide14-32,18,13,Market15Mute);
+            Word14(market15Pl,16,294,SheetWide14-32,18,13,m.market15Shares[i]>0&&m.market15Price[i]>=m.market15Avg[i]?Green14:Red14,true);
+            Market15Chip(0,16,318,"1D",f==0,market15Range==0);
+            Market15Chip(1,70,318,"1W",f==1,market15Range==1);
+            Market15Chip(2,124,318,"1M",f==2,market15Range==2);
+            Market15Chip(3,16,352,"1",f==3,market15Amt==1);
+            Market15Chip(4,70,352,"10",f==4,market15Amt==10);
+            Market15Chip(5,124,352,"100",f==5,market15Amt==100);
+            Market15Chip(6,178,352,"Max",f==6,market15Amt==0);
+            int want=Market15TradeN(m,true);
+            bool canBuy=want>0&&m.Market15BuyCost(i,want)<=StreetCash;
+            Market15Act(7,16,386,"Buy",f==7,canBuy?Green14:Card14);
+            Market15Act(8,124,386,"Sell",f==8,Red14);
+            Market15Act(9,16,422,"Limit buy",f==9,Blue14);
+            Market15Act(10,124,422,"Limit sell",f==10,Blue14);
             int extra=11;
-            float y=318;
+            float y=458;
+            if(!canBuy){
+                Word14("No cash for this buy",16,y,SheetWide14-32,18,12,Market15Mute,false,TextAnchor.MiddleCenter);
+                y+=22;
+            }
             if(m.market15LimSide[i]!=0){
                 Market15Act(extra,16,y,"Cancel limit",f==extra,Lit14);
-                extra++;y+=26;
+                extra++;y+=32;
             }
             if(market15Pend!=0){
-                Block14(16,y,SheetWide14-32,22,8,new Color(.18f,.22f,.16f));
-                Word14(market15Confirm,16,y,SheetWide14-32,22,11,White14,true,TextAnchor.MiddleCenter);
-                y+=24;
-                Market15Act(extra,16,y,"Confirm",f==extra,Gold);
-            }else if(market15Note.Length>0)Word14(market15Note,16,y,SheetWide14-32,18,10.5f,Dim14,false,TextAnchor.MiddleCenter);
+                Block14(16,y,SheetWide14-32,26,8,new Color(.18f,.22f,.16f));
+                Word14(market15Confirm,16,y,SheetWide14-32,26,13,White14,true,TextAnchor.MiddleCenter);
+                y+=30;
+                Market15Act(extra,16,y,"Confirm",f==extra,new Color(1f,.745f,.234f));
+            }else if(market15Note.Length>0)Word14(market15Note,16,y,SheetWide14-32,20,12,Market15Mute,false,TextAnchor.MiddleCenter);
         }
 
         void Market15Chip(int row,float x,float y,string s,bool focus,bool on){
-            Block14(x,y,42,22,8,focus?Lit14:on?new Color(.18f,.28f,.24f):Card14);
-            Word14(s,x,y,42,22,11,White14,true,TextAnchor.MiddleCenter);
-            Touch14(row,x,y,42,22);
+            Block14(x,y,48,28,8,focus?Lit14:on?new Color(.18f,.28f,.24f):Card14);
+            Word14(s,x,y,48,28,13,White14,true,TextAnchor.MiddleCenter);
+            Touch14(row,x,y,48,28);
         }
         void Market15Act(int row,float x,float y,string s,bool focus,Color c){
-            Block14(x,y,100,22,8,focus?Lit14:c);
-            Word14(s,x,y,100,22,11,White14,true,TextAnchor.MiddleCenter);
-            Touch14(row,x,y,100,22);
+            Block14(x,y,100,30,8,c);
+            if(focus)Block14(x,y,100,30,8,new Color(1,1,1,.72f),null,1.5f);
+            Word14(s,x,y,100,30,13,White14,true,TextAnchor.MiddleCenter);
+            Touch14(row,x,y,100,30);
         }
 
         internal void Market15DropArt(){
