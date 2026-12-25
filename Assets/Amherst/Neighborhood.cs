@@ -972,7 +972,7 @@ namespace Amherst
             foreach(var tree in grove){
                 var m=tree.pose;
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
-                float range=dx*dx+dz*dz,d=range+dy*dy;
+                float range=dx*dx+dz*dz,d=range+dy*dy,level=d*gfx15Leaf;
                 if(range>=FullWood*FullWood||tree.brushRange>0&&d>=tree.brushRange*tree.brushRange)continue;
                 // Retain nearby off-camera shadow casters.
                 if(!Inside(d>105*105?canopyPlanes:shadePlanes,m.m03,m.m13,m.m23))continue;
@@ -988,18 +988,18 @@ namespace Amherst
                 }
                 int id=tree.species;
                 if(tree.model13!=0){
-                    Flora13Add(tree,m,d,dx,dz,range);
+                    Flora13Add(tree,m,level,dx,dz,range);
                 }else if(tree.brushRange>0){
                     m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
                     visible[id>=18?frondStart+id-18:brushStart+id%3].Add(m);
                 }else if(tree.trim!=0){
-                    int slot=trimStart+6*(tree.trim-1)+(d<tree.close2?0:d<tree.middle2?2:4);
+                    int slot=trimStart+6*(tree.trim-1)+(level<tree.close2?0:level<tree.middle2?2:4);
                     visible[slot].Add(m);
                 }else{
-                    if(d<tree.middle2)AddCaster(id,m,dx,dz,range);
+                    if(level<tree.middle2)AddCaster(id,m,dx,dz,range);
                     if(!Inside(canopyPlanes,m.m03,m.m13,m.m23))continue;
-                    if(d<tree.close2)closeTrees[id].Add(m);
-                    else visible[d<tree.middle2?6+id:highResLeaves+36+id].Add(m);
+                    if(level<tree.close2)closeTrees[id].Add(m);
+                    else visible[level<tree.middle2?6+id:highResLeaves+36+id].Add(m);
                 }
             }
         }

@@ -57,9 +57,9 @@ public static class BuildAmherst
         }
         var options=pipeline.currentPlatformRenderPipelineSettings;
         options.supportedLitShaderMode=RenderPipelineSettings.SupportedLitShaderMode.ForwardOnly;
-        options.supportShadowMask=false;options.supportSSR=true;options.supportSSGI=false;
+        options.supportShadowMask=false;options.supportSSR=true;options.supportSSGI=true;
         options.supportSSAO=true;options.supportSubsurfaceScattering=false;
-        options.supportVolumetrics=false;options.supportVolumetricClouds=false;
+        options.supportVolumetrics=true;options.supportVolumetricClouds=false;
         options.supportDecals=false;options.supportDistortion=false;
         options.supportWater=false;options.supportRayTracing=false;
         options.supportLightLayers=false;options.supportMotionVectors=true;
