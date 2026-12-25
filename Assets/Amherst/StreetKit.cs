@@ -1,0 +1,155 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object=UnityEngine.Object;
+
+namespace Amherst
+{
+    // Things people wear and carry, made in code: a few small meshes in a
+    // dozen colours, drawn instanced. No files.
+    internal sealed class StreetKit
+    {
+        public enum Item {Backpack,Shoulder,Tote,Beanie,Hood,Scarf,Umbrella,Phone,Count}
+        // Linear albedo. Autumn cloth first, then the dark ones used for phones.
+        static readonly Color[] palette={
+            new Color(.012f,.012f,.015f),new Color(.015f,.04f,.13f),new Color(.19f,.02f,.025f),new Color(.02f,.075f,.035f),
+            new Color(.34f,.19f,.02f),new Color(.30f,.07f,.012f),new Color(.13f,.14f,.16f),new Color(.36f,.33f,.27f),
+            new Color(.14f,.085f,.04f),new Color(.012f,.11f,.13f)};
+        public static int Colours=>palette.Length;
+        const int Batch=96;
+        readonly Mesh[] meshes=new Mesh[(int)Item.Count];
+        readonly Material[] cloth=new Material[palette.Length];
+        readonly Matrix4x4[][] batches=new Matrix4x4[(int)Item.Count*palette.Length][];
+        readonly int[] used=new int[(int)Item.Count*palette.Length];
+        public int drawn;
+        public bool Build(){
+            for(int i=0;i<cloth.Length;i++){
+                var m=Valley.NewMaterial("Lit");
+                if(m==null)return false;
+                m.SetColor("_BaseColor",palette[i]);m.SetFloat("_Smoothness",.22f);
+                m.SetFloat("_Metallic",0);m.enableInstancing=true;
+                cloth[i]=m;
+            }
+            var v=new List<Vector3>();var t=new List<int>();
+            // Metres round the anchor; x right, y up, z forward.
+            void Ball(Vector3 c,Vector3 r,int around,int rings,float from=-1,float to=1){
+                int first=v.Count;
+                for(int j=0;j<=rings;j++){
+                    float a=Mathf.Lerp(from,to,j/(float)rings)*Mathf.PI*.5f;
+                    for(int i=0;i<=around;i++){
+                        float b=i*Mathf.PI*2/around;
+                        v.Add(c+Vector3.Scale(r,new Vector3(Mathf.Cos(a)*Mathf.Sin(b),Mathf.Sin(a),Mathf.Cos(a)*Mathf.Cos(b))));
+                    }
+                }
+                for(int j=0;j<rings;j++)for(int i=0;i<around;i++){
+                    int a0=first+j*(around+1)+i,a1=a0+around+1;
+                    t.Add(a0);t.Add(a1+1);t.Add(a1);t.Add(a0);t.Add(a0+1);t.Add(a1+1);
+                }
+            }
+            void Box(Vector3 c,Vector3 size,float round){
+                // A rounded box: a sphere pushed out to the corners.
+                int first=v.Count;
+                Ball(Vector3.zero,Vector3.one,12,8);
+                var h=size*.5f;
+                for(int i=first;i<v.Count;i++){
+                    var p=v[i];
+                    float S(float x)=>Mathf.Sign(x)*Mathf.Pow(Mathf.Abs(x),round);
+                    v[i]=c+new Vector3(S(p.x)*h.x,S(p.y)*h.y,S(p.z)*h.z);
+                }
+            }
+            void Make(Item item){
+                var mesh=new Mesh{name="Street "+item};
+                mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
+                mesh.UploadMeshData(true);meshes[(int)item]=mesh;v.Clear();t.Clear();
+            }
+            // Backpack: anchored at the chest joint, on the back.
+            Box(new Vector3(0,-.04f,-.175f),new Vector3(.28f,.38f,.17f),.7f);
+            Box(new Vector3(0,-.11f,-.268f),new Vector3(.20f,.18f,.05f),.75f);
+            Make(Item.Backpack);
+            // Shoulder bag at the right hip with its strap.
+            Box(new Vector3(.20f,-.31f,-.02f),new Vector3(.08f,.20f,.26f),.65f);
+            Box(new Vector3(.195f,-.04f,0),new Vector3(.018f,.33f,.034f),.4f);
+            Box(new Vector3(.16f,.165f,0),new Vector3(.07f,.018f,.04f),.4f);
+            Make(Item.Shoulder);
+            // Tote or shopping bag: anchored at the hand.
+            Box(new Vector3(0,-.27f,0),new Vector3(.09f,.27f,.26f),.3f);
+            foreach(int s in new[]{-1,1})Box(new Vector3(0,-.085f,s*.055f),new Vector3(.012f,.12f,.016f),.4f);
+            Make(Item.Tote);
+            // Knitted hat: anchored at the head joint (top of the neck).
+            Ball(new Vector3(0,.125f,.012f),new Vector3(.098f,.10f,.116f),14,5,0,1);
+            Ball(new Vector3(0,.125f,.012f),new Vector3(.104f,.03f,.122f),14,2,-.4f,.6f);
+            Make(Item.Beanie);
+            // Hood up: a shell open at the face.
+            {
+                const int around=16,rings=7;
+                for(int j=0;j<=rings;j++){
+                    float a=Mathf.Lerp(-.55f,1,j/(float)rings)*Mathf.PI*.5f;
+                    for(int i=0;i<=around;i++){
+                        float b=Mathf.Lerp(52,308,i/(float)around)*Mathf.Deg2Rad;
+                        v.Add(new Vector3(Mathf.Cos(a)*Mathf.Sin(b)*.128f,.085f+Mathf.Sin(a)*.152f,Mathf.Cos(a)*Mathf.Cos(b)*.142f));
+                    }
+                }
+                for(int j=0;j<rings;j++)for(int i=0;i<around;i++){
+                    int a0=j*(around+1)+i,a1=a0+around+1;
+                    t.Add(a0);t.Add(a1+1);t.Add(a1);t.Add(a0);t.Add(a0+1);t.Add(a1+1);
+                    t.Add(a0);t.Add(a1);t.Add(a1+1);t.Add(a0);t.Add(a1+1);t.Add(a0+1);
+                }
+                Make(Item.Hood);
+            }
+            // Scarf: a roll round the neck and one end down the front.
+            Ball(new Vector3(0,.005f,.008f),new Vector3(.082f,.04f,.086f),14,4);
+            Make(Item.Scarf);
+            // Umbrella: anchored at the hand, canopy over the head.
+            {
+                const int around=8;
+                float cx=-.17f,cz=-.11f,top=.86f;
+                int hub=v.Count;v.Add(new Vector3(cx,top,cz));
+                for(int ring=1;ring<=2;ring++)for(int i=0;i<around;i++){
+                    float a=i*Mathf.PI*2/around,r=ring==1?.31f:.56f,y=ring==1?top-.07f:top-.22f;
+                    v.Add(new Vector3(cx+Mathf.Sin(a)*r,y,cz+Mathf.Cos(a)*r));
+                }
+                for(int i=0;i<around;i++){
+                    int n=(i+1)%around,a=hub+1+i,b=hub+1+n,c=a+around,d=b+around;
+                    foreach(var tri in new[]{(hub,a,b),(a,c,d),(a,d,b)}){
+                        t.Add(tri.Item1);t.Add(tri.Item2);t.Add(tri.Item3);
+                        t.Add(tri.Item1);t.Add(tri.Item3);t.Add(tri.Item2);
+                    }
+                }
+                // The shaft, leaning from the hand to the hub.
+                Vector3 low=new Vector3(0,-.04f,0),high=new Vector3(cx,top,cz);
+                int first=v.Count;
+                for(int j=0;j<2;j++)for(int i=0;i<=5;i++){
+                    float a=i*Mathf.PI*2/5;
+                    v.Add((j==0?low:high)+new Vector3(Mathf.Sin(a)*.009f,0,Mathf.Cos(a)*.009f));
+                }
+                for(int i=0;i<5;i++){
+                    int a0=first+i,a1=a0+6;
+                    t.Add(a0);t.Add(a1+1);t.Add(a1);t.Add(a0);t.Add(a0+1);t.Add(a1+1);
+                }
+                Make(Item.Umbrella);
+            }
+            Box(new Vector3(0,.035f,.035f),new Vector3(.072f,.142f,.011f),.25f);
+            Make(Item.Phone);
+            return true;
+        }
+        public void Begin(){System.Array.Clear(used,0,used.Length);drawn=0;}
+        public void Add(Item item,int colour,in Matrix4x4 pose){
+            int k=(int)item*palette.Length+colour%palette.Length;
+            var list=batches[k]??=new Matrix4x4[Batch];
+            if(used[k]>=Batch)return;
+            list[used[k]++]=pose;drawn++;
+        }
+        public void Draw(){
+            for(int k=0;k<used.Length;k++){
+                if(used[k]==0)continue;
+                var rp=new RenderParams(cloth[k%palette.Length]){receiveShadows=true,shadowCastingMode=ShadowCastingMode.Off,
+                    motionVectorMode=MotionVectorGenerationMode.Camera};
+                Graphics.RenderMeshInstanced(rp,meshes[k/palette.Length],0,batches[k],used[k]);
+            }
+        }
+        public void Dispose(){
+            foreach(var m in meshes)if(m)Object.Destroy(m);
+            foreach(var m in cloth)if(m)Object.Destroy(m);
+        }
+    }
+}

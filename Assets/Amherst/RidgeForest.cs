@@ -62,7 +62,7 @@ namespace Amherst {
             if(woodland.Length!=8+218*150*288||System.BitConverter.ToUInt32(woodland,0)!=0x314b414f||
                System.BitConverter.ToUInt16(woodland,4)!=218||System.BitConverter.ToUInt16(woodland,6)!=150)
                 throw new System.IO.InvalidDataException("Invalid valley woodland atlas");
-            ridgeLeaves=new Material(Resources.Load<Material>("Canopy"));
+            ridgeLeaves=new Material(LeafMaterial());
             ridgeLeaves.SetTexture("_BaseColorMap",Resources.Load<Texture2D>("Woodline"));
             ridgeLeaves.SetFloat("_Smoothness",.072f);
             for(int i=0;i<8;i++){

@@ -111,7 +111,9 @@ namespace Amherst
                             var neighbor=tile.At(p+new Vector2(2,-2));
                             border=neighbor.g<=neighbor.r;
                         }
-                        int type=k==0&&R()>.81f?2:k<4||border&&k%3==0?1:0;
+                        int type=k==0&&R()>.81f&&(shore||Valley.Off("grass9"))?2:k<4||border&&k%3==0?1:0;
+                        // Near lawns have real tufts now (YardCover); the dark sprigs stay only at the shore.
+                        bool sprig=type!=2&&!shore&&!Valley.Off("tufts");
                         float scale=type==2?1+R()*1.7f:type==0?2.2f+R()*1.6f:.54f+R()*.48f;
                         if(c.a==5)scale*=.44f;
                         float rot=360*R();
@@ -124,10 +126,19 @@ namespace Amherst
                         // A blade can cross a walk after random jitter. The field includes
                         // a one-texel border, so the 17 cm offset is valid across seams.
                         var field=tile.walkField;
+                        // Bracken is knee high and wide: it stays off the ways in.
+                        if(type==2&&clear&&!noYardTrim){
+                            float reach=Mathf.Max(wild[2].ext.x,wild[2].ext.z)*scale*1.2f;
+                            var walks=active.TryGetValue(tile.cell,out var block)?block.walks:null;
+                            clear=!WayBlocked(tile,p,reach);
+                            if(clear&&walks!=null)for(int t=0;t+2<walks.Count&&clear;t+=3)
+                                if(Mathf.Abs(walks[t].x-p.x)<14&&Mathf.Abs(-walks[t].z-p.y)<14)clear=!WalkNear(walks,t,p,reach+.4f);
+                        }
                         // Consume the same random sequence on every visit to a patch.
                         for(int q=0;q<count;q++){
                             var position=p+new Vector2(R()-.5f,R()-.5f)*.34f;
                             if(!clear)continue;
+                            if(Groundwork.Paved(tile.ground,position-Origin(tile.cell),.15f))continue;
                             if(field!=null){
                                 int px=1+Mathf.FloorToInt((position.x-tile.cell.x*Size)*2);
                                 int py=1+Mathf.FloorToInt((position.y-tile.cell.y*Size)*2);
@@ -157,7 +168,7 @@ namespace Amherst
                                 if(x>132&&x<132.42f&&z> -404.2f&&z< -403.5f&&
                                    WalkLift(position+new Vector2(.24f,-.04f))>.001f)continue;
                             }
-                            patch.Add(type,Matrix4x4.TRS(Data.World(position,-.012f),Quaternion.Euler(0,rot+q*73,0),
+                            if(!sprig)patch.Add(type,Matrix4x4.TRS(Data.World(position,-.012f),Quaternion.Euler(0,rot+q*73,0),
                                 new Vector3(scale*1.2f,scale*(border?1.12f:.78f),scale)),wild[type].ext);
                         }
                     }

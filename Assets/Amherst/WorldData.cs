@@ -41,6 +41,8 @@ namespace Amherst
             // Existing map polygons can include roof overhangs. Apply the
             // player's radius only to footprints aligned to entry walks.
             internal bool radiusAware;
+            // A parked car: the walking camera looks over it.
+            internal bool low;
             public bool Contains(Vector2 point, float margin,bool camera=false)
             {
                 var d=point-center;
@@ -69,10 +71,11 @@ namespace Amherst
             internal Neighborhood.ReadBuffers scratch;
             internal Neighborhood.WaysidePart[] roadside;
             internal Vector2[] bank;
-            internal byte[] aprons,walkField;
+            internal byte[] aprons,walkField,ground,groundSeal;
             internal Gardens.Page garden;
             public Pavement.Section repairs;
             internal Neighborhood.SurfaceBuffers surfaces;
+            internal System.Collections.Generic.List<Solid8Seg> solid8;   // upright faces of the landmark mesh
             internal List<Overpasses.Loaded> bridges;
             public int[] roadIds;
             internal Link[][] roadSearch;
@@ -108,6 +111,9 @@ namespace Amherst
         internal readonly SolarShelter shelter;
         internal readonly Aprons aprons;
         internal readonly WalkFields walks;
+        internal readonly Groundwork groundwork;
+        // Full width lookup for Groundwork: half width of a road without its own table.
+        internal static float HalfRoad(Road road,int i,float t)=>HalfWidth(road,i,t);
         internal readonly Gardens gardens;
         internal readonly Landings landings;
         public readonly Road[] roads;
@@ -204,7 +210,8 @@ namespace Amherst
             pavement=new Pavement(root);
             shelter=new SolarShelter(root);
             aprons=new Aprons(root);
-            walks=new WalkFields(root);
+            walks=new WalkFields(root);Campus10.Load(root);
+            groundwork=Groundwork.Load(root);
             gardens=new Gardens(root);
             landings=new Landings(root);
             var dirs=JsonConvert.DeserializeObject<Dictionary<string,int[]>>(File.ReadAllText(Path.Combine(root,"index.bin")));
@@ -310,7 +317,7 @@ namespace Amherst
             var patch=grading[(i/48)+(j/48)*256];
             float y=sum*.0125f-95f+(patch==null?0:patch[i%48+(j%48)*48]*.001f);
             int x=i*3-10800,z=j*3-9300;
-            return controls.Bank(x,z,Winsor.Grade(x,z,lakes.Shape(i,j,y)));
+            return controls.Bank(x,z,Winsor.Grade(x,z,lakes.Shape(i,j,y)))+Campus10.Delta(i,j);
         }
         // Use the same diagonal as Neighborhood.Attach and road paint. This is
         // also the plane the car tires touch. Grid nodes are the hot path.
@@ -330,7 +337,7 @@ namespace Amherst
         }
         public Tile Read(Vector2Int cell,byte[] reuse=null)=>Read(cell,reuse,null);
         internal Tile Read(Vector2Int cell,byte[] reuse,Neighborhood.MeshStaging staging,
-            byte[] apronPage=null,byte[] walkPage=null,Neighborhood.ReadBuffers packet=null,bool groundSurvey=false)
+            byte[] apronPage=null,byte[] walkPage=null,Neighborhood.ReadBuffers packet=null,bool groundSurvey=false,byte[] groundPage=null,byte[] groundSeal=null)
         {
             var tile=new Tile{cell=cell,roadIds=Array.Empty<int>(),instances=new JArray(),signs=new JArray()};
             if(!directory.TryGetValue(cell,out var spec))return tile;
@@ -345,10 +352,12 @@ namespace Amherst
                     tile.repairs=pavement.Load(cell,this);
                     tile.aprons=aprons.Read(cell,apronPage);
                     tile.walkField=walks.Read(cell,walkPage);
+                    tile.ground=groundwork?.Read(cell,groundPage);
                     tile.garden=gardens.Read(cell);
                     tile.paint=Neighborhood.DecodePaint(controls.Paint(cell,packet?.stripes.raw),cell,this,
                         packet?.stripes,packet?.terrain);
-                    tile.instances=(JArray)meta[0];tile.signs=(JArray)meta[2];tile.roadIds=meta[3].ToObject<int[]>();
+                    tile.instances=(JArray)meta[0];tile.signs=(JArray)meta[2];tile.roadIds=meta[3].ToObject<int[]>();Campus10.Seat(tile.instances);
+                    if(tile.ground!=null)tile.groundSeal=groundwork.Seal(cell,tile.ground,roads,tile.roadIds,Origin(cell),groundSeal);
                     foreach(var item in meta[1]){
                         var center=new Vector2((float)item[0],(float)item[1]);
                         var outline=Decode(item[5]);
@@ -375,7 +384,11 @@ namespace Amherst
                         // 4571 has nine surveyed changes of wall direction.
                         bool east=cell.x==4&&cell.y==-8&&outline.Length==9&&
                             Mathf.Abs(center.x-706.54404f)<.002f&&Mathf.Abs(center.y+1015.92849f)<.002f;
-                        tile.houses.Add(new Footprint{center=center,radiusAware=court||grove||whitney||junction||ridge||east,
+                        // 4591 has a recessed service stair at the back. Preserve
+                        // its walkable recess and apply the player radius to the wall.
+                        bool bend=cell.x==5&&cell.y==-8&&outline.Length==22&&
+                            Mathf.Abs(center.x-725.79048f)<.002f&&Mathf.Abs(center.y+1126.45399f)<.002f;
+                        tile.houses.Add(new Footprint{center=center,radiusAware=court||grove||whitney||junction||ridge||east||bend,
                             half=new Vector2((float)item[2],(float)item[3])*.5f,cos=Mathf.Cos((float)item[4]),
                             sin=Mathf.Sin((float)item[4]),poly=outline});
                     }

@@ -1,0 +1,400 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    // What people do besides walking: pairs, talk in small groups, a phone, a
+    // bench, the bus stop; what they wear; and keeping them out of the street
+    // furniture. Switch it all off with -nostreetlife.
+    public sealed partial class Homecoming
+    {
+        enum Doing {None,Phone,Talk,Sit,SitPhone,Bus}
+        static bool? streetLife;
+        static bool StreetLife=>streetLife??=!Valley.Off("streetlife");
+
+        sealed partial class Folk {
+            public Doing act;
+            public int lead=-1,leadId,group;
+            public float wide=1,beside;
+            public Vector2 face;
+            public int wear,coat,trim;
+        }
+        StreetKit streetKit;
+        // Joint places for each body and pose, body at the origin: chest, head, right hand.
+        readonly Vector3[,] wearChest=new Vector3[12,FolkLooks.Frames],wearHead=new Vector3[12,FolkLooks.Frames],wearHand=new Vector3[12,FolkLooks.Frames];
+        readonly int[] folkTaken=new int[36];
+        readonly List<KerbsideProps.Placed> benchScratch=new List<KerbsideProps.Placed>(32);
+        readonly List<Vector2> trunkScratch=new List<Vector2>(256);
+        readonly List<KerbsideProps.Hit> propScratch=new List<KerbsideProps.Hit>(512);
+        float anchorClock;
+        int groupSerial,furnished;
+        double furnishWorst;
+
+        static bool Has(Folk f,StreetKit.Item item)=>(f.wear&(1<<(int)item))!=0;
+        static void ArmTo(BodySide side,Vector3 goal,Vector3 bend)=>Reach(side.upper,side.lower,side.wrist,goal,bend);
+
+        // ------------------------------------------------------------ poses
+        // Arm, leg and head changes laid over the idle or walk clip.
+        void StreetPose(CastRig person,Transform body,int frame,float scale){
+            Vector3 o=body.position,f=body.forward,r=body.right,u=Vector3.up;
+            var right=person.right;
+            if(frame>=FolkLooks.FirstSit&&frame<FolkLooks.FirstUmbrella){
+                person.pelvis.position+=u*(.57f*scale-(person.pelvis.position.y-o.y))-f*(.05f*scale);
+                person.spine.rotation=Quaternion.AngleAxis(-4,r)*person.spine.rotation;
+                foreach(var side in new[]{person.left,person.right}){
+                    var foot=o+f*(.40f*scale)+r*(side.sign*.12f*scale)+u*(side.heelHeight*scale);
+                    Reach(side.thigh,side.knee,side.ankle,foot,f+u);
+                    side.ankle.rotation=body.rotation*side.restFoot;
+                    // The seated clips rest their own arms.
+                    if(!folk9Crowd)ArmTo(side,o+f*(.23f*scale)+r*(side.sign*.13f*scale)+u*(.69f*scale),r*side.sign-f);
+                }
+                // The new bodies sit as the clip has them: hands in the lap, no phone.
+                if(frame==FolkLooks.FirstSit+1&&!folk9Crowd){
+                    ArmTo(right,o+f*((folk9Crowd?.23f:.27f)*scale)+r*((folk9Crowd?.09f:.06f)*scale)+u*((folk9Crowd?.83f:.92f)*scale),r-u);
+                    person.head.rotation=Quaternion.AngleAxis(20,r)*person.head.rotation;
+                }
+                return;
+            }
+            var chest=person.spine.position;
+            // Phone and talk are clips of their own now.
+            if(folk9Crowd&&frame<FolkLooks.FirstUmbrella)return;
+            if(frame==FolkLooks.FirstPhone){
+                ArmTo(right,chest+f*(.26f*scale)+r*(.07f*scale)+u*(.02f*scale),r-u-f*.4f);
+                person.head.rotation=Quaternion.AngleAxis(22,r)*person.head.rotation;
+            }else if(frame>=FolkLooks.FirstTalk&&frame<FolkLooks.FirstSit){
+                float a=(frame-FolkLooks.FirstTalk)*Mathf.PI*2/3;
+                ArmTo(right,o+u*((1.10f+.09f*Mathf.Sin(a))*scale)+f*((.29f+.05f*Mathf.Cos(a))*scale)+r*(.2f*scale),r-u-f*.5f);
+                if(frame==FolkLooks.FirstTalk+1)ArmTo(person.left,o+u*(1.02f*scale)+f*(.24f*scale)-r*(.21f*scale),-r-u-f*.5f);
+            }else if(frame>=FolkLooks.FirstUmbrella){
+                ArmTo(right,o+u*(1.19f*scale)+f*(.21f*scale)+r*(.17f*scale),r-u-f*.3f);
+            }
+        }
+        // The clip under a pose, then the pose.
+        static void StreetClip(CastRig person,int frame,float walkPhase){
+            if(frame>=FolkLooks.FirstUmbrella&&frame<FolkLooks.FirstUmbrella+FolkLooks.WalkFrames)
+                person.walk.Apply(person.joints,walkPhase);
+            else person.idle.Apply(person.joints,0);
+        }
+        void WearAnchor(CastRig person,int rig,int frame){
+            wearChest[rig,frame]=person.spine.position;
+            wearHead[rig,frame]=person.head.position;
+            wearHand[rig,frame]=person.right.wrist.position;
+        }
+        // Which baked pose a person shows now.
+        int StreetFrame(Folk f){
+            if(f.state==FolkState.Sitting)return FolkLooks.FirstSit+(f.act==Doing.SitPhone?1:0);
+            bool still=f.pace<.3f;
+            if(Has(f,StreetKit.Item.Umbrella))
+                return still?FolkLooks.FirstUmbrella+FolkLooks.WalkFrames:FolkLooks.FirstUmbrella+(int)(f.phase*FolkLooks.WalkFrames)%FolkLooks.WalkFrames;
+            if(still){
+                if(f.act==Doing.Phone)return FolkLooks.FirstPhone;
+                if(f.act==Doing.Talk&&Speaking(f))return FolkLooks.FirstTalk+(int)Mathf.Repeat(f.look2*1.6f,3);
+            }
+            return -1;
+        }
+        static bool Speaking(Folk f)=>Valley.Hash01(f.group,(int)(Valley.Time/2.6f)+f.id*3)<.38f;
+
+        // ------------------------------------------------------------ wardrobe
+        void StreetDress(Folk f){
+            // Never a twin in sight if another choice exists.
+            System.Array.Clear(folkTaken,0,folkTaken.Length);
+            for(int i=0;i<folks.Length;i++){
+                var g=folks[i];
+                if(!g.alive||g==f)continue;
+                int near=(g.map-f.map).sqrMagnitude<30*30?100:1;
+                folkTaken[g.rig*FolkLooks.PerRig+g.look]+=near;
+            }
+            int count=FolkLooks.Rigs*FolkLooks.PerRig,start=Valley.HashInt(f.id*31+5,count),best=start;
+            for(int k=1;k<count;k++){
+                int at=(start+k*7)%count;
+                if(folkTaken[at]<folkTaken[best])best=at;
+            }
+            f.rig=best/FolkLooks.PerRig;f.look=best%FolkLooks.PerRig;
+            f.scale=Mathf.Lerp(.91f,1.075f,Valley.Hash01(f.id,2));
+            f.wide=f.scale*Mathf.Lerp(.91f,1.11f,Valley.Hash01(f.id,21));
+            f.coat=Valley.HashInt(f.id*13+1,StreetKit.Colours);
+            f.trim=Valley.HashInt(f.id*17+9,StreetKit.Colours);
+            f.wear=0;
+            var district=DistrictOf(f.map);
+            bool campus=district==Valley.District.Campus||district==Valley.District.College;
+            bool rain=Valley.Weather==2,cold=Valley.Hour<10||Valley.Hour>17;
+            float Roll(int salt)=>Valley.Hash01(f.id,salt);
+            void Put(StreetKit.Item item)=>f.wear|=1<<(int)item;
+            if(f.jogger){if(Roll(22)<.35f&&!folk9Crowd)Put(StreetKit.Item.Beanie);return;}
+            if(Roll(23)<(campus?.55f:district==Valley.District.Downtown?.25f:.12f))Put(StreetKit.Item.Backpack);
+            else if(Roll(24)<.2f)Put(StreetKit.Item.Shoulder);
+            else if(Roll(25)<(district==Valley.District.Commercial?.45f:.13f))Put(StreetKit.Item.Tote);
+            if(Roll(26)<(cold?.34f:.18f))Put(StreetKit.Item.Scarf);
+            if(rain){
+                if(Roll(27)<.55f)Put(StreetKit.Item.Umbrella);
+                else if(Roll(28)<.75f)Put(StreetKit.Item.Hood);
+            }else if(Roll(28)<(cold?.3f:.15f))Put(StreetKit.Item.Beanie);
+            // These bodies bring their own collars and hair: add-ons would cut through them.
+            if(folk9Crowd)f.wear&=~((1<<(int)StreetKit.Item.Scarf)|(1<<(int)StreetKit.Item.Hood)|(1<<(int)StreetKit.Item.Beanie));
+        }
+        void StreetWear(Folk f,Vector3 at,int frame,Quaternion facing,CastRig rig){
+            var size=new Vector3(f.wide,f.scale,f.wide);
+            Vector3 chest,head,hand;
+            if(rig!=null){chest=rig.spine.position;head=rig.head.position;hand=rig.right.wrist.position;}
+            else{
+                chest=at+facing*Vector3.Scale(wearChest[f.rig,frame],size);
+                head=at+facing*Vector3.Scale(wearHead[f.rig,frame],size);
+                hand=at+facing*Vector3.Scale(wearHand[f.rig,frame],size);
+            }
+            void Put(StreetKit.Item item,Vector3 p,int colour)=>streetKit.Add(item,colour,Matrix4x4.TRS(p,facing,size));
+            bool sitting=f.state==FolkState.Sitting;
+            if(Has(f,StreetKit.Item.Backpack)&&!sitting)Put(StreetKit.Item.Backpack,chest,f.trim);
+            if(Has(f,StreetKit.Item.Shoulder)&&!sitting)Put(StreetKit.Item.Shoulder,chest,f.trim);
+            if(Has(f,StreetKit.Item.Tote)&&!sitting&&!Has(f,StreetKit.Item.Umbrella)&&frame!=FolkLooks.FirstPhone)Put(StreetKit.Item.Tote,hand,f.coat+3);
+            if(Has(f,StreetKit.Item.Scarf))Put(StreetKit.Item.Scarf,head+Vector3.down*.015f,f.coat);
+            if(Has(f,StreetKit.Item.Beanie))Put(StreetKit.Item.Beanie,head,f.coat+5);
+            if(Has(f,StreetKit.Item.Hood))Put(StreetKit.Item.Hood,head,f.coat);
+            if(Has(f,StreetKit.Item.Umbrella))Put(StreetKit.Item.Umbrella,hand,f.trim);
+            else if(folk9Crowd){
+                // Held in the fingers and turned with the hand; too small to matter further off.
+                if(rig!=null&&f.act==Doing.Phone&&f.pace<.3f){
+                    var finger=rig.right.digits[2,0].position;var thumb=rig.right.digits[0,1].position;
+                    var along=finger-hand;var across=rig.right.digits[1,0].position-rig.right.digits[4,0].position;
+                    var normal=Vector3.Cross(along,across).normalized;
+                    var turn=Quaternion.LookRotation(normal,along.normalized);
+                    var grip=Vector3.Lerp(Vector3.Lerp(hand,finger,.9f),thumb,.3f);
+                    streetKit.Add(StreetKit.Item.Phone,0,Matrix4x4.TRS(grip-turn*new Vector3(0,.035f,.035f),turn,Vector3.one));
+                }
+            }
+            else if(frame==FolkLooks.FirstPhone||frame==FolkLooks.FirstSit+1)Put(StreetKit.Item.Phone,hand,0);
+        }
+
+        // ------------------------------------------------------------ groups
+        bool StreetRoom(Vector2 p){
+            if(folkWalks.Kind(p)==FolkWalks.None||FolkOnRoad(p)&&folkWalks.Kind(p)!=FolkWalks.Walk||town.Blocked(p,.25f))return false;
+            propScratch.Clear();KerbsideProps.Near(p,.25f,propScratch);
+            benchScratch.Clear();KerbsideProps.Benches(p,1.3f,benchScratch);
+            foreach(var bench in benchScratch)
+                if(Mathf.Abs(Vector2.Dot(p-bench.position,new Vector2(-bench.forward.y,bench.forward.x)))<1.15f&&Mathf.Abs(Vector2.Dot(p-bench.position,bench.forward))<.75f)return false;
+            return propScratch.Count==0&&!town.KerbsideTrunk(p,.45f)&&!ParkedAt(p,.3f)&&FolkFree(p,.6f);
+        }
+        // Someone just made: maybe they have company, or have stopped.
+        void StreetCompany(int slot,Folk f,Vector2 p,float bearing){
+            if(f.jogger)return;
+            float roll=Valley.Hash01(f.id,31);
+            bool rain=Valley.Weather==2,dark=Valley.Hour<6||Valley.Hour>=21;
+            if(roll<.24f){
+                // Two walking side by side.
+                var right=new Vector2(Mathf.Sin(bearing+Mathf.PI/2),0);
+                var ahead=Direction(bearing);right=new Vector2(-ahead.y,ahead.x);
+                foreach(float way in new[]{1f,-1f}){
+                    var q=p+right*(way*.68f);
+                    if(folkAlive>=folkTarget||!StreetRoom(q))continue;
+                    int other=FolkSlot();if(other<0)return;
+                    var g=FolkMake(other,q,bearing);
+                    g.jogger=false;g.lead=slot;g.leadId=f.id;g.beside=way*.68f;g.speed=f.speed;g.phase=Mathf.Repeat(f.phase+.37f,1);
+                    break;
+                }
+            }else if(roll<(folk9Crowd?.31f:rain?.28f:.40f)){
+                // Two to four talking, facing in.
+                float pick=Valley.Hash01(f.id,32);
+                int size=Mathf.Min(pick<.55f?2:pick<.85f?3:4,folkTarget-folkAlive+1);
+                if(folk9Crowd)size=Mathf.Min(size,pick<.8f?2:3);
+                if(size<2)return;
+                float radius=(size==2?.52f:size==3?.66f:.78f)*(folk9Crowd?1.18f:1),turn=bearing;
+                var centre=p+Direction(turn)*radius;
+                for(int k=1;k<size;k++)if(!StreetRoom(centre+Direction(turn+Mathf.PI+k*2*Mathf.PI/size)*radius))return;
+                int group=++groupSerial;
+                float stay=30+100*Valley.Hash01(f.id,33);
+                void Join(Folk g){
+                    g.state=FolkState.Standing;g.act=Doing.Talk;g.group=group;g.face=centre;g.clock=stay;g.pace=0;g.jogger=false;g.speed=1.3f;
+                    g.heading=g.want=Heading(centre-g.map);
+                    g.wear&=~(1<<(int)StreetKit.Item.Tote);
+                }
+                Join(f);
+                for(int k=1;k<size;k++){
+                    int other=FolkSlot();if(other<0)return;
+                    Join(FolkMake(other,centre+Direction(turn+Mathf.PI+k*2*Mathf.PI/size)*radius,turn));
+                }
+            }else if(roll<(rain?.31f:dark?.45f:.49f)){
+                // Stopped to look at a phone, turned to where the walk is open.
+                FolkBestRun(p,out float open);
+                if(FolkRun(p,Direction(open),3)<2)return;
+                f.state=FolkState.Standing;f.act=Doing.Phone;f.pace=0;f.clock=12+50*Valley.Hash01(f.id,34);
+                f.heading=f.want=open;f.face=p+Direction(open);
+            }
+        }
+
+        // ------------------------------------------------------------ anchors
+        int StreetNewAt(Vector2 p,float bearing){
+            if(folkAlive>=FolkCapacity-2)return -1;
+            int slot=FolkSlot();
+            if(slot<0)return -1;
+            var f=FolkMake(slot,p,bearing);
+            f.jogger=false;f.pace=0;f.speed=1.3f;
+            return slot;
+        }
+        bool StreetTaken(Vector2 p,float reach){
+            for(int i=0;i<folks.Length;i++)if(folks[i].alive&&(folks[i].map-p).sqrMagnitude<reach*reach)return true;
+            return (p-player).sqrMagnitude<2.5f*2.5f;
+        }
+        // Benches and bus stops fill when they are out of sight, or at once after a move.
+        void StreetAnchors(Vector2 eye,bool all){
+            float h=Valley.Hour;
+            bool rain=Valley.Weather==2;
+            float day=h<7||h>=22?.04f:h<9?.2f:h<18?.45f:h<20?.25f:.1f;
+            if(Valley.Weather==1)day*=.8f;
+            bool Hidden(Vector2 p)=>all||(p-eye).sqrMagnitude>75*75||!Valley.Visible(data.World(p,1),1.5f);
+            if(!rain){
+                benchScratch.Clear();
+                KerbsideProps.Benches(eye,75,benchScratch);
+                foreach(var bench in benchScratch){
+                    var along=new Vector2(-bench.forward.y,bench.forward.x);
+                    for(int seat=-1;seat<=1;seat+=2){
+                        var p=bench.position+along*(seat*.45f)-bench.forward*.02f;
+                        float roll=Valley.Hash01(p.x,p.y,(int)h+11);
+                        if(roll>day*(seat<0?1:.55f)||StreetTaken(p,.6f)||!Hidden(p)||ParkedAt(p+bench.forward*.45f,.2f))continue;
+                        int slot=StreetNewAt(p,Heading(bench.forward));
+                        if(slot<0)return;
+                        var f=folks[slot];
+                        f.state=FolkState.Sitting;f.act=Valley.Hash01(f.id,41)<.45f?Doing.SitPhone:Doing.Sit;
+                        f.lift=bench.lift;f.clock=1e6f;f.face=p+bench.forward;
+                        f.wear&=~((1<<(int)StreetKit.Item.Umbrella)|(1<<(int)StreetKit.Item.Hood));
+                    }
+                }
+            }
+            if(lifeStops.Count==0)town.LifeStopList(lifeStops);
+            float busy=h<6||h>=23?0:h<7?.4f:h<10?1:h<15?.6f:h<19?.9f:.3f;
+            foreach(var stop in lifeStops){
+                if((stop.pole-eye).sqrMagnitude>85*85||busy<=0)continue;
+                if(!RoadNear(stop.pole,out var road))continue;
+                var away=stop.pole-road.point;
+                if(away.sqrMagnitude<.01f)continue;
+                away.Normalize();
+                var along=new Vector2(-away.y,away.x);
+                int want=Mathf.RoundToInt(busy*(1+3*Valley.Hash01(stop.pole.x,stop.pole.y,(int)h+5)));
+                if(folk9Crowd)want=Mathf.Min(want,2);
+                int here=0;
+                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].act==Doing.Bus&&(folks[i].map-stop.pole).sqrMagnitude<30)here++;
+                for(int k=0;k<9&&here<want;k++){
+                    var p=stop.pole+away*(.55f+k/3*.7f)+along*((k%3-1)*(folk9Crowd?1.4f:.85f)+(Valley.Hash01(stop.pole.x,stop.pole.y,k)-.5f)*.3f);
+                    if(!Hidden(p)||!StreetRoom(p)||FolkOnRoad(p))continue;
+                    int slot=StreetNewAt(p,Heading(-away));
+                    if(slot<0)return;
+                    var f=folks[slot];
+                    f.state=FolkState.Standing;f.act=Doing.Bus;f.clock=1e6f;
+                    float turn=(Valley.Hash01(f.id,42)-.5f)*1.9f;
+                    f.heading=f.want=Heading(-away)+turn;f.face=p+Direction(f.heading);
+                    if(Valley.Hash01(f.id,43)<.35f)f.act=Doing.Bus;
+                    here++;
+                }
+            }
+        }
+
+        // ------------------------------------------------------------ furniture
+        // Cut what stands on the pavement out of the walk raster, one cell a tick,
+        // once the street furniture of that cell has been placed.
+        void StreetFurnish(Vector2 eye){
+            if(kerbside==null)return;
+            var mid=Cell(eye);
+            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                var key=mid+new Vector2Int(i,j);
+                var walk=folkWalks.Get(key);
+                if(walk==null||!kerbside.cells.TryGetValue(key,out var built)||!built.done)continue;
+                // Again whenever a neighbour has since been furnished: its things reach over the edge.
+                int around=0;
+                for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)
+                    if(kerbside.cells.TryGetValue(key+new Vector2Int(x,y),out var next)&&next.done)around++;
+                if(walk.furnished>=around)continue;
+                float began=Time.realtimeSinceStartup;
+                int collections=System.GC.CollectionCount(0);
+                walk.furnished=around;
+                var origin=WorldData.Origin(key);
+                const int side=FolkWalks.Side;
+                if(built.solid!=null)for(int y=0;y<side;y++)for(int x=0;x<side;x++)
+                    if(built.solid[(y+6)*300+x+6]!=0)walk.kind[y*side+x]=FolkWalks.None;
+                void Cut(Vector2 p,float r){
+                    int x0=Mathf.Max(0,Mathf.FloorToInt((p.x-r-origin.x)*2)),x1=Mathf.Min(side-1,Mathf.FloorToInt((p.x+r-origin.x)*2));
+                    int y0=Mathf.Max(0,Mathf.FloorToInt((p.y-r-origin.y)*2)),y1=Mathf.Min(side-1,Mathf.FloorToInt((p.y+r-origin.y)*2));
+                    for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++)
+                        if((origin+new Vector2(x+.5f,y+.5f)*.5f-p).sqrMagnitude<r*r)walk.kind[y*side+x]=FolkWalks.None;
+                }
+                propScratch.Clear();KerbsideProps.Near(origin+Vector2.one*72,104,propScratch);
+                foreach(var prop in propScratch)Cut(prop.position,prop.radius+.22f);
+                // A bench is longer than its footprint circle.
+                benchScratch.Clear();KerbsideProps.Benches(origin+Vector2.one*72,104,benchScratch);
+                foreach(var bench in benchScratch){
+                    var along=new Vector2(-bench.forward.y,bench.forward.x);
+                    Cut(bench.position+along*.65f,.55f);Cut(bench.position-along*.65f,.55f);
+                }
+                float cut=Time.realtimeSinceStartup;
+                trunkScratch.Clear();town.LifeTrunks(key,trunkScratch);
+                float listed=Time.realtimeSinceStartup;
+                foreach(var trunk in trunkScratch)Cut(trunk,.55f);
+                walk.spots.RemoveAll(p=>walk.kind[Mathf.FloorToInt((p.y-origin.y)*2)*side+Mathf.FloorToInt((p.x-origin.x)*2)]==FolkWalks.None);
+                furnished++;
+                float took=(Time.realtimeSinceStartup-began)*1000;
+                if(took>6)Debug.Log($"AMHERST life furnish {key} {took:F1} ms: props {(cut-began)*1000:F1} trunks {(listed-cut)*1000:F1} ({trunkScratch.Count}) gc {System.GC.CollectionCount(0)-collections}");
+                furnishWorst=System.Math.Max(furnishWorst,(Time.realtimeSinceStartup-began)*1000);
+                // Anyone standing where something turned out to be steps off it.
+                for(int k=0;k<folks.Length;k++){
+                    var f=folks[k];
+                    if(!f.alive||f.state!=FolkState.Standing||folkWalks.Kind(f.map)!=FolkWalks.None||Cell(f.map)!=key)continue;
+                    if(!Valley.Visible(data.World(f.map,1),1.5f)||(f.map-eye).sqrMagnitude>40*40)FolkRemove(k);
+                    else{f.state=FolkState.Walking;f.act=Doing.None;f.pace=0;f.think=0;}
+                }
+                return;
+            }
+        }
+        void StreetTick(Vector2 eye,float dt,bool filled){
+            StreetFurnish(eye);
+            if((anchorClock-=dt)>0&&!filled)return;
+            anchorClock=.6f;
+            StreetAnchors(eye,filled);
+        }
+
+        // ------------------------------------------------------------ side by side
+        // True when this walker is keeping beside another and has been moved for this frame.
+        bool StreetFollow(Folk f,ref float wanted,ref float nudge,float dt){
+            if(f.lead<0)return false;
+            var g=folks[f.lead];
+            if(!g.alive||g.id!=f.leadId||(g.map-f.map).sqrMagnitude>9*9){f.lead=-1;f.think=0;return false;}
+            // Strayed into the carriageway off a crossing: go their own way.
+            if(g.state!=FolkState.Crossing&&f.state!=FolkState.Crossing&&folkWalks.Kind(f.map)==FolkWalks.None&&FolkOnRoad(f.map)){f.lead=-1;f.think=0;return false;}
+            var ahead=Direction(g.heading);var right=new Vector2(-ahead.y,ahead.x);
+            if(g.state==FolkState.Waiting){
+                f.state=FolkState.Walking;wanted=(g.map-f.map).sqrMagnitude>1.2f*1.2f?.7f:0;
+                f.heading=FolkTurn(f.heading,wanted>0?Heading(g.map-f.map):Heading(g.goal-f.map),4*dt);
+                return true;
+            }
+            if(g.state==FolkState.Crossing){
+                if(f.state!=FolkState.Crossing){f.state=FolkState.Crossing;folkCrossings++;}
+                f.goal=g.goal+right*f.beside;
+                f.heading=FolkTurn(f.heading,Heading(f.goal-f.map),5*dt);wanted=1.14f;
+                if((f.goal-f.map).sqrMagnitude<.3f)f.state=FolkState.Walking;
+                return true;
+            }
+            if(f.state==FolkState.Crossing){
+                if((f.goal-f.map).sqrMagnitude<.3f||folkWalks.Kind(f.map)==FolkWalks.Walk&&(f.goal-f.map).sqrMagnitude<2)f.state=FolkState.Walking;
+                else{f.heading=FolkTurn(f.heading,Heading(f.goal-f.map),5*dt);wanted=1.12f;return true;}
+            }
+            var target=g.map+right*f.beside;
+            // Where the walk narrows, fall in behind.
+            if(folkWalks.Kind(target)==FolkWalks.None)target=g.map-ahead*.95f;
+            var gap=target-f.map;
+            float along=Vector2.Dot(gap,ahead),across=Vector2.Dot(gap,right);
+            f.heading=FolkTurn(f.heading,g.heading+Mathf.Clamp(across*.45f,-.6f,.6f),4*dt);
+            wanted=g.pace<.2f&&gap.sqrMagnitude<.5f?0:Mathf.Clamp(g.pace+along*.55f,0,1.3f);
+            return true;
+        }
+    }
+    public sealed partial class Neighborhood
+    {
+        internal void LifeTrunks(Vector2Int key,List<Vector2> into){
+            for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+                if(!active.TryGetValue(key+new Vector2Int(x,y),out var block)||block.grove==null)continue;
+                var grove=block.grove;
+                for(int i=0;i<grove.Count;i++){
+                    var p=new Vector2(grove[i].pose.m03,-grove[i].pose.m23);
+                    if(WorldData.Cell(p)==key)into.Add(p);
+                }
+            }
+        }
+    }
+}

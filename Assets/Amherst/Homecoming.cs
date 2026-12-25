@@ -43,8 +43,8 @@ namespace Amherst
         List<Vector2> route=new List<Vector2>();
         const string SaveKey="amherst.homecoming.v1";
         Keyboard Keys=>testing?null:Keyboard.current;
-        bool Tap(Key key)=>testing?castTaps.Contains(key):Keys!=null&&Keys[key].wasPressedThisFrame;
-        bool Held(Key key)=>testing?castHeld.Contains(key):Keys!=null&&Keys[key].isPressed;
+        bool Tap(Key key)=>(testing?castTaps.Contains(key):Keys!=null&&Keys[key].wasPressedThisFrame)||ExtraTap(key);
+        bool Held(Key key)=>(testing?castHeld.Contains(key):Keys!=null&&Keys[key].isPressed)||ExtraHeld(key);
         static float Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
         void Tell(string message,float seconds=3){toast=message;toastUntil=Time.unscaledTime+seconds;}
         [Serializable] class Progress {
@@ -123,6 +123,7 @@ namespace Amherst
                     if(testing)Debug.Log($"AMHERST Metal ready {collection.completedWarmupCount}/{collection.totalGraphicsStateCount} states {collection.variantCount} variants in {Time.realtimeSinceStartupAsDouble-began:F3}s");
                 }
             }
+            StartHooks();
             if(Keys!=null)Keys.onTextInput+=Listen;
             ready=true;
             if(testing)StartCoroutine(lightCheck?CheckLight():DriveTest());
@@ -140,9 +141,10 @@ namespace Amherst
             PlayerPrefs.SetString(AppearanceKey,JsonUtility.ToJson(new Appearance{
                 person=traveler,concept=!touring,finish=enamel
             }));
+            SaveHooks();
             PlayerPrefs.Save();
         }
-        void OnDestroy(){drops?.Dispose();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
+        void OnDestroy(){Crash8Dispose();DisposeHooks();drops?.Dispose();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
         void OnApplicationQuit()=>Save();
         void OnApplicationFocus(bool active){if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){
@@ -150,12 +152,12 @@ namespace Amherst
             lastActivity=Time.realtimeSinceStartupAsDouble;
             ParkPhysics();player=parked=position;heading=parkedHeading=bodyAngle=yaw=bearing;
             inspecting=walking=cruise=hood=onFootView=false;
-            footDistance=3.12f;
+            footDistance=3.12f;ResetSlide();
             pitch=speed=steering=gaze=0;
             pace=runWeight=0;
             lastPose=player;parkFloor=floor=layer<0?null:layer>0?data.spans.At(player):data.spans.Enter(player,Direction(heading));
             town.Stream(player,true);street=town.Street(player,floor);
-            ResetTraffic();Pose(1);
+            ResetTraffic();Pose(1);ResetHooks();Crash8Repair();
         }
         void Jump(int id){
             var stop=Destination(id);page=0;Navigate(-1);
@@ -238,7 +240,7 @@ namespace Amherst
             if(next==route.Count){cruise=false;speed=0;Arrive();}
         }
         void Drive(float dt,float gas,float turn){
-            bool stop=Held(Key.Space);
+            bool stop=Held(Key.Space)||handbrakeInput;
             if(gas!=0||turn!=0||stop)cruise=false;
             if(cruise){
                 float limit=street.type>=2?19:12;
@@ -260,6 +262,7 @@ namespace Amherst
             Motor(dt,gas,turn,stop);
         }
         void ToggleCar(){
+            if(walking&&Move10Busy)return;
             if(!walking){
                 if(Mathf.Abs(speed)>3){Tell("Brake to a stop to step out");return;}
                 parkedHeading=heading;parked=player;parkFloor=floor;
@@ -269,7 +272,7 @@ namespace Amherst
                 ParkPhysics();player-=side;
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
                 if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and press P by the pond",6);
-                else Tell("WASD   Walk    /    Shift   Run    /    N   Traveler    /    F   Get in",5);
+                else Tell(Move10On?"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in":"WASD   Walk    /    Shift   Run    /    N   Traveler    /    F   Get in",5);
             }else if(Vector2.Distance(player,parked)<=5){
                 walking=onFootView=false;player=lastPose=parked;floor=parkFloor;heading=parkedHeading;speed=gaze=pitch=0;Navigate(target);
             }else Tell("Return to the car ("+DistanceText(Vector2.Distance(player,parked))+") or press R to bring it here");
@@ -299,14 +302,21 @@ namespace Amherst
         // Keep the 5 cm school-route sampler in lockstep with normal movement.
         static float FootSpeed(bool running)=>running?3.95f:1.63f;
         void Walk(float dt,float forward,float strafe){
+            if(Move10On){Move10Walk(dt,forward,strafe);return;}
             Vector2 dir=Direction(heading)*forward+Direction(heading+Mathf.PI/2)*strafe;
-            bool running=Held(Key.LeftShift)||Held(Key.RightShift);
+            bool running=Held(Key.LeftShift)||Held(Key.RightShift)||runInput;
             bool moving=false;
             if(dir.sqrMagnitude>.01f){
                 dir.Normalize();bodyAngle+=Angle(bodyAngle,Heading(dir))*Mathf.Min(1,dt*17);
                 float amount=dt*FootSpeed(running);
-                var p=player+dir*amount;
-                if(!BridgeBarrier(p,.24f)&&!town.Blocked(p,.24f)&&!InParkedCar(p)&&!GroveLedge(p)){
+                var p=Solid8Step(player,player+dir*amount);   // slides along what is solid
+                // Somebody in the way: step round them.
+                if(p!=player&&WalkBarred(p))for(int i=0;i<6;i++){
+                    float turn=(i%2==0?1:-1)*(.6f+.55f*(i/2)),c=Mathf.Cos(turn),s=Mathf.Sin(turn);
+                    var round=Solid8Step(player,player+new Vector2(dir.x*c-dir.y*s,dir.x*s+dir.y*c)*amount);
+                    if(round!=player&&!WalkBarred(round)&&!town.Blocked(round,.24f)){p=round;break;}
+                }
+                if(p!=player&&!BridgeBarrier(p,.24f)&&!town.Blocked(p,.24f)&&!InParkedCar(p)&&!GroveLedge(p)&&!WalkBarred(p)){
                     player=p;AdvanceStride(amount,running);moving=true;
                 }
             }
@@ -341,8 +351,28 @@ namespace Amherst
             }
             return 0;
         }
+        // 4591. Follow the same eased step surface as the walking rig.
+        // The ordinary road and lawn camera blend back outside the stoops.
+        void HawthornAim(Vector2 cam,float deck,float range,ref Vector3 eye,ref Vector3 aim){
+            float rear=(player-new Vector2(732.84f,-1130.19f)).sqrMagnitude;
+            float front=(player-new Vector2(722.86f,-1117.70f)).sqrMagnitude;
+            float influence=Mathf.Max(Mathf.Clamp01((9f-rear)/5f),Mathf.Clamp01((4f-front)/3f));
+            if(influence<=0)return;
+            float weight=Mathf.SmoothStep(0,1,influence);
+            float rise=Mathf.Max(0,deck-(front<4?.036f:0));
+            // Preserve the player's composition if the lens itself must
+            // clear an uphill tread when looking down the stairs.
+            float guard=data.Height(cam)+town.WalkLift(cam)+.32f;
+            float lift=Mathf.Max(rise,guard-eye.y);
+            eye.y+=weight*lift;
+            aim.y+=weight*(rise+(rise-lift)*2.34f/Mathf.Max(.2f,range));
+        }
         void Pose(float dt){
             Layer();
+            LeafCutOff();
+            steadyWas=steady;steady=false;
+            if(!walking){move10Live=false;Move10Upright();}
+            if(walking&&!Move10Active)PropPush();
             var p=walking?parked:player;
             var surfaceRoad=walking?parkFloor:floor;
             if(motoring)car.SetPositionAndRotation(chassis.position,chassis.rotation);
@@ -351,9 +381,14 @@ namespace Amherst
             float porch=walking?FrontDeck(player):0;
             float deck=walking?Mathf.Max(porch,town.WalkLift(player)):0;
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
-            bool eyes=walking&&!inspecting&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
+            bool eyes=walking&&!inspecting&&!Move10Limp&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
             CameraCut(eyes);
             walker.gameObject.SetActive(walking&&!eyes);
+            // Step onto a porch or down off it over a few frames, and carry the camera with the traveler.
+            float floorRise=walking?town.FabricFloor(player,data.Height(player))-data.Height(player):0;
+            floorLift=dt>=.5f?floorRise:Mathf.MoveTowards(floorLift,floorRise,dt*Mathf.Max(3,Mathf.Abs(floorRise-floorLift)*14));
+            if(walking)deck+=floorLift-floorRise;
+            if(Move10Active)Move10Lift(ref deck,porch);
             float rise=Mathf.Sin(stride)*pace;
             walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
             PosePerson(dt);
@@ -372,15 +407,17 @@ namespace Amherst
             float civicLook=!walking&&!hood&&Mathf.Abs(player.x+329)<5&&Mathf.Abs(player.y-1609)<7?
                 Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,1.57f))/.77f)*Mathf.Clamp01(1-Mathf.Abs(speed)/3):0;
             range+=11.9f*civicLook;
+            var pivot=player;float tight=0;
             if(walking){
-                float maximum=town.CameraRange(player,-offset,range);
+                SlideCamera(dt,range,ref pivot,ref offset,out tight);
+                float maximum=town.CameraRange(pivot,-offset,range,!noSlide);
                 maximum=GalleryRange(player,-offset,range,maximum);
                 maximum=Neighborhood.RidgeRange(player,-offset,range,maximum);
                 maximum=Neighborhood.EastRange(player,-offset,range,maximum);
                 footDistance=Mathf.Min(maximum,footDistance+dt*2.9f);
                 range=footDistance;
             }
-            Vector2 camAt=player-offset*range;
+            Vector2 camAt=pivot-offset*range;
             if(!hood&&!walking)for(float i=.6f;i<range;i+=.48f){
                 Vector2 q=player-offset*i;
                 if(town.InBuilding(q)){camAt=player-offset*(i-.45f);break;}
@@ -389,13 +426,15 @@ namespace Amherst
             var eye=data.spans.Position(player,floor,lift+pitch)+new Vector3(camAt.x-player.x,0,player.y-camAt.y);
             eye.y=Mathf.Max(eye.y,data.Height(camAt)+(hood?.64f:1.53f));
             eye.y=data.shelter.CameraHeight(camAt,eye.y);
-            var look=player+offset*(walking?2.34f:hood?20:6+v*.13f);
+            var look=pivot+offset*(walking?Mathf.Lerp(2.34f,.55f,tight):hood?20:6+v*.13f);
             var ahead=floor;
             if(ahead==null){
                 var b=data.spans.At(look);
                 if(b!=null&&!b.Contains(player)&&Mathf.Abs(Vector2.Dot(offset,b.Axis))>.86f)ahead=b;
             }
-            var aim=data.spans.Position(look,ahead,walking?.61f:hood?.95f:.92f);
+            var aim=data.spans.Position(look,ahead,walking?Mathf.Lerp(.61f,1.32f,tight):hood?.95f:.92f);
+            if(walking){eye.y+=floorLift;aim.y+=floorLift;}
+            if(walking)OverShoulder(dt,range,tight,ref eye);
             var roof=data.spans.At(camAt);
             if(roof!=null&&floor==null&&Mathf.Abs(roof.Along(camAt))<roof.end-6&&Mathf.Abs(Vector2.Dot(offset,roof.Axis))<.83f)
                 eye.y=Mathf.Min(eye.y,roof.Height(roof.Along(camAt))-1.37f);
@@ -418,13 +457,16 @@ namespace Amherst
                 aim.y+=1.96f*Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,1.49f))/.87f);
             if(walking)GalleryAim(walker.position,range,ref eye,ref aim);
             if(walking){
+                HawthornAim(camAt,deck,range,ref eye,ref aim);
                 Neighborhood.RidgeAim(walker.position,range,ref eye,ref aim);
                 Neighborhood.EastAim(walker.position,range,ref eye,ref aim);
                 EastRearAim(player,walker.position.y,range,pitch,ref eye,ref aim);
                 Neighborhood.RidgeRearAim(player,camAt,walker.position.y,range,pitch,ref eye,ref aim);
             }
+            if(walking)SteadyCamera(dt,ref eye);
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=walking?58:hood?69:54+v*.26f;
+            if(walking)FinishWalkCamera(dt);
         }
         double lastUpdate,updateStart;
         void Update(){
@@ -442,6 +484,7 @@ namespace Amherst
             else FrameInterval(updateStart,elapsed);
             // Keep the existing stall cap and the original film/QA clock.
             float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:elapsed*Time.timeScale);
+            BeginHooks(dt,elapsed);
             if(page!=1)CloseSearch();
             if(typing){
                 if(Tap(Key.Escape))CloseSearch();
@@ -449,7 +492,7 @@ namespace Amherst
                 // Search freezes the car, but pending tile loads must still
                 // be attached if the map opened immediately after a jump.
                 if(town.Queued>0)town.Stream(player);
-                town.Draw(lens);return;
+                LateHooks(0);town.Draw(lens);return;
             }
             if(Tap(Key.Escape)){
                 if(inspecting)inspecting=false;else page=page==0?3:0;
@@ -460,7 +503,7 @@ namespace Amherst
             if(page!=0||cleanFrame)inspecting=false;
             if(page==0&&!cleanFrame){
                 InspectControls();
-                if(Tap(Key.N)){
+                if(Tap(Key.N)&&!Move10Limp){
                     if(!walking&&(cruise||Mathf.Abs(speed)>.2f))Tell("Stop to change travelers");
                     else {NextTraveler();Tell($"Traveler   {traveler+1} / 3");}
                 }
@@ -473,7 +516,7 @@ namespace Amherst
                     pitch=gaze==0?0:.59f;
                 }
                 if(Tap(Key.C)){if(walking)onFootView=!onFootView;else hood=!hood;gaze=pitch=0;}
-                if(Tap(Key.G))GuidedRide();
+                if(Tap(Key.G)&&!Move10Limp)GuidedRide();
                 if(Tap(Key.R))Recover();
                 if(Tap(Key.P))StartCoroutine(Postcard());
                 if(Tap(Key.T)){clearDay=!clearDay;LightingPreset();}
@@ -493,13 +536,16 @@ namespace Amherst
                 float gas=(Held(Key.W)||Held(Key.UpArrow)?1:0)-(Held(Key.S)||Held(Key.DownArrow)?1:0);
                 float turn=(Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0);
                 if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
+                InputHooks(dt,ref gas,ref turn);
                 if(walking){
                     if(!inspecting)heading+=dt*2*((Held(Key.E)?1:0)-(Held(Key.Q)?1:0));
                     Walk(dt,gas,turn);
-                }else Drive(dt,gas,turn);
-                Track();UpdateTraffic(dt);Pose(dt);
+                }else if(!crash8Scripted)Drive(dt,gas,turn);
+                Track();UpdateTraffic(dt);TickHooks(dt);Pose(dt);CameraHooks(dt);Move10After(dt);
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
+            LateHooks(page==0&&!cleanFrame?dt:0);
+            Move10Soften(page==0&&!cleanFrame?dt:0);   // after the rag doll has drawn itself
             double startStream=Time.realtimeSinceStartupAsDouble;
             town.Stream(player);street=town.Street(player,floor);town.TickRoads(page==0?dt:0);
             double startDraw=Time.realtimeSinceStartupAsDouble;

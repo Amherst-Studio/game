@@ -196,3 +196,8 @@
 /Assets/Resources/worn_asphalt_Diffuse.jpg
 /Assets/Resources/worn_asphalt_nor_gl.jpg
 /Assets/ValleyIcon.png
+
+# Generated town files, too large for Git. See TOWN-FILES.md. Keep their .meta GUIDs in Git.
+/Assets/StreamingAssets/Amherst/fabric.bin
+/Assets/StreamingAssets/Amherst/ground.bin
+/Assets/StreamingAssets/Amherst/groundedge.bin

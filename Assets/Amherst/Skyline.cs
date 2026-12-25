@@ -80,7 +80,7 @@ namespace Amherst
                     var key=Address(x,z);
                     if(code<0)stackedShops.Add(key,id);
                     // Individually modelled sites take priority.
-                    if(!homes.Add(key))continue;
+                    if(!homes.Add(key)||FabricOwns(key))continue;
                     AddSilhouette(Cell(new Vector2(x,z)),id-38,Matrix4x4.TRS(new Vector3(x,y,-z),
                         Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0),scale));
                     used++;
@@ -91,6 +91,8 @@ namespace Amherst
             Resources.UnloadAsset(asset);
         }
         void InitSkyline(){
+            InitSchoolBand();
+            InitMiddleArrows();
             for(int i=0;i<SkyTypes;i++)distantBatch[i]=new List<Matrix4x4>();
             var homes=new HashSet<Vector2Int>();
             ReadRooflines("Roofscape",homes);
@@ -194,7 +196,7 @@ namespace Amherst
                         throw new System.IO.InvalidDataException("Unexpected 175 silhouette");
                     porchRecords++;
                 }
-                if(homes.Contains(address))continue;
+                if(homes.Contains(address)||FabricOwns(address))continue;
                 // Stepped campus silhouettes are managed with their close models.
                 if((Mathf.Abs(f[i]-156.4f)<.1f&&Mathf.Abs(f[i+2]-299.5f)<.1f)||
                    (Mathf.Abs(f[i]-176.4f)<.1f&&Mathf.Abs(f[i+2]-1023.6f)<.1f)||
@@ -230,6 +232,8 @@ namespace Amherst
             DrawHomes();
             var args=new RenderParams(walls){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
             DrawApproachPaint(args);
+            DrawSchoolBand(eye,args);
+            DrawMiddleArrows(eye,args);
             DrawEastGround(args);
             DrawPorchGround(args);
             DrawStroll(args);

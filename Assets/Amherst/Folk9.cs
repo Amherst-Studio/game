@@ -1,0 +1,254 @@
+using UnityEngine;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    // Sprint 9 townspeople: twelve Rocketbox bodies, the Rocketbox motion
+    // library, varied walks and idles, shoes that stay where they land.
+    // Off switch -nofolk9 brings back the three travelers and their loops.
+    public sealed partial class Homecoming
+    {
+        const int folk9Bodies=12,folk9Looks=3,folk9PerBody=2;
+        Folk9Library folk9Library;
+        readonly Folk9Pose folk9Blend=new Folk9Pose();
+        readonly GameObject[] folk9Prefabs=new GameObject[folk9Bodies];
+        readonly int[] folk9Female=new int[folk9Bodies];
+        bool folk9On,folk9Crowd;
+
+        sealed class Folk9State {
+            public Folk9Body body;
+            public Folk9Gait gait;
+            public Folk9Foot left,right;
+            public Folk9Clip idle,was;
+            public float blend=1,clock;
+            public int user=-1;
+        }
+        Folk9State[] folk9States;
+
+        // Called from CreateTravelers, before anything is posed.
+        void Folk9Load(){
+            if(Valley.Off("folk9"))return;
+            folk9Library=Folk9Library.Load();
+            var list=Resources.Load<TextAsset>("Folk9/people");
+            if(folk9Library==null||!list){Debug.LogWarning("AMHERST folk9 missing baked assets: today's people");folk9Library=null;return;}
+            var lines=list.text.Split('\n');
+            for(int i=0;i<folk9Bodies;i++){
+                var part=lines[i].Trim().Split(' ');
+                folk9Female[i]=int.Parse(part[1]);
+                folk9Prefabs[i]=Resources.Load<GameObject>("Folk9/"+part[0]);
+                if(!folk9Prefabs[i]){Debug.LogWarning("AMHERST folk9 missing "+part[0]);folk9Library=null;return;}
+            }
+            folk9On=true;
+            folk9Walker=Valley.Has("-folk9Player");
+        }
+        // ---------------------------------------------------------- set up
+        // Before the pool is made: switch the sizes over to twelve bodies.
+        void Folk9Sizes(){
+            folk9Crowd=folk9On;
+            FolkLooks.Rigs=folk9Crowd?folk9Bodies:3;
+            FolkLooks.PerRig=folk9Crowd?folk9Looks:11;
+            folkRigsPerPerson=folk9Crowd?folk9PerBody:3;
+        }
+        void Folk9Pool(){
+            folk9States=new Folk9State[folkPool.Length];
+            for(int i=0;i<folkPool.Length;i++){
+                int rig=i/folkRigsPerPerson;
+                var person=folkPool[i]=new CastRig(folk9Prefabs[rig],folkRoot,i);
+                folkSkins[i]=person.body.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                folkPoolUser[i]=-1;folkPoolLook[i]=-1;
+                folk9States[i]=new Folk9State{body=new Folk9Body(folk9Library,folk9Female[rig],person.body,person.named)};
+            }
+        }
+        // Who turns up: campus and fall clothes most often, the two office outfits
+        // least, and whichever body and colour are rarest around that spot.
+        static readonly float[] folk9Weight={3,3,2.5f,1.5f,3,3,1.5f,3,3,3,1,3};
+        void Folk9Cast(Folk f){
+            float best=float.MaxValue;
+            int from=Valley.HashInt(f.id*7+3,folk9Bodies);
+            for(int k=0;k<folk9Bodies;k++){
+                int r=(from+k)%folk9Bodies;
+                float seen=1;
+                foreach(var g in folks){
+                    if(g==f||!g.alive||g.rig!=r)continue;
+                    float d=(g.map-f.map).sqrMagnitude;
+                    if(d<40*40)seen+=d<10*10?3:1;
+                }
+                float score=seen/folk9Weight[r];
+                if(score<best){best=score;f.rig=r;}
+            }
+            best=float.MaxValue;
+            int first=Valley.HashInt(f.id*31+5,folk9Looks);
+            for(int k=0;k<folk9Looks;k++){
+                int look=(first+k)%folk9Looks;
+                float seen=0;
+                foreach(var g in folks)if(g!=f&&g.alive&&g.rig==f.rig&&g.look==look&&(g.map-f.map).sqrMagnitude<60*60)seen++;
+                if(seen<best){best=seen;f.look=look;}
+            }
+        }
+        // Looks 1 and 2 wear the baked recoloured tops.
+        void Folk9Materials(){
+            for(int rig=0;rig<folk9Bodies;rig++){
+                var source=folkSkins[rig*folkRigsPerPerson].sharedMaterials;
+                for(int look=0;look<folk9Looks;look++){
+                    var set=(Material[])source.Clone();
+                    if(look>0)for(int s=0;s<set.Length;s++){
+                        if(!set[s].name.EndsWith("_body"))continue;
+                        var other=Resources.Load<Material>("Folk9/p"+rig.ToString("D2")+"_look"+look);
+                        if(other)set[s]=other;
+                    }
+                    folkLooks.materials[rig*folk9Looks+look]=set;
+                }
+            }
+        }
+        static readonly string[] folk9Styles={"walk_neutral","walk_neutral_01","walk_neutral_02"};
+        Folk9Clip Folk9Walk(int rig,float pace){
+            var set=folk9Library.sets[folk9Female[rig]];
+            if(pace<.8f&&set.clips.TryGetValue("walk_injured",out var limp))return limp;   // hurt (Rag10Folk.cs)
+            if(pace<1.02f)return set[rig%2==0?"walk_stroll_01":"walk_slow_01"];
+            if(pace>1.58f)return set["walk_fast_01"];
+            return set[folk9Styles[rig%3]];
+        }
+        // The pose behind one frame of the mid and far meshes (same layout as before).
+        void Folk9Frame(CastRig person,int slot,int rig,int frame){
+            var set=folk9Library.sets[folk9Female[rig]];
+            var walk=set[folk9Styles[rig%3]];
+            var pose=folk9Blend;pose.Begin();
+            if(frame>=FolkLooks.FirstUmbrella){
+                int k=frame-FolkLooks.FirstUmbrella;
+                if(k<FolkLooks.WalkFrames)pose.Add(walk,k/(float)FolkLooks.WalkFrames,1);
+                else pose.Add(set["idle_neutral_02"],.2f,1);
+            }else if(frame>=FolkLooks.FirstSit)pose.Add(set[rig%2==0?"sit_chair_idle_neutral_01":"sit_chair_idle_relaxed_01"],.2f,1);
+            else if(frame>=FolkLooks.FirstTalk)pose.Add(set[rig%2==0?"gestic_talk_neutral_01":"gestic_talk_relaxed_01"],.22f+.27f*(frame-FolkLooks.FirstTalk),1);
+            else if(frame==FolkLooks.FirstPhone)pose.Add(set["cell_phone_textmessage"],.4f,1);
+            else if(frame>=FolkLooks.FirstIdle){
+                int k=frame-FolkLooks.FirstIdle;
+                pose.Add(set[k==0?"idle_neutral_01":k==1?"idle_breathe_01":"idle_waiting_01"],.15f+.3f*k,1);
+            }else if(frame>=FolkLooks.FirstRun)pose.Add(set["run_neutral"],(frame-FolkLooks.FirstRun)/(float)FolkLooks.RunFrames,1);
+            else pose.Add(walk,frame/(float)FolkLooks.WalkFrames,1);
+            pose.Apply(folk9States[slot].body);
+            StreetPose(person,person.body,frame,1);
+        }
+        // Frames that share a mesh with the one before, to keep memory down.
+        static int Folk9Share(int frame){
+            if(frame>0&&frame<FolkLooks.WalkFrames)return (frame*12/16==(frame-1)*12/16)?frame-1:frame;
+            if(frame>FolkLooks.FirstRun&&frame<FolkLooks.FirstIdle&&((frame-FolkLooks.FirstRun)&1)==1)return frame-1;
+            int k=frame-FolkLooks.FirstUmbrella;
+            if(k>0&&k<FolkLooks.WalkFrames&&(k&1)==1)return frame-1;
+            return frame;
+        }
+        // Metres per loop of the walk a person is using.
+        float Folk9Stride(Folk f){
+            var walk=Folk9Walk(f.rig,f.speed);
+            var mix=Folk9Gait.Choose(folk9Library.sets[folk9Female[f.rig]],walk,f.speed*Mathf.Max(.5f,f.pace));
+            return Mathf.Max(.5f,mix.cycle*folk9States[f.rig*folkRigsPerPerson].body.ratio*f.wide);
+        }
+        void Folk9Assign(int slot,Folk f){
+            var s=folk9States[slot];
+            s.user=f.id;s.blend=1;s.idle=s.was=null;s.clock=f.look2;
+            s.gait=new Folk9Gait{move=f.pace>.3f?1:0,speed=f.vel.magnitude,phase=f.phase};
+            s.left.Clear();s.right.Clear();
+        }
+        Folk9Clip Folk9Idle(Folk f,Folk9Library.Set set){
+            bool odd=(f.id&1)==1;
+            if(f.state==FolkState.Waiting)return set[odd?"idle_waiting_01":"idle_look_around_01"];
+            if(f.act==Doing.Phone)return set[(f.id%3)==0?"cell_phone_talk_01":"cell_phone_textmessage"];
+            if(f.act==Doing.Talk)return Speaking(f)?set[odd?"gestic_talk_neutral_01":"gestic_talk_relaxed_01"]
+                :set[odd?"gestic_listen_neutral_01":"gestic_listen_accept_02"];
+            switch((f.id+(int)(Valley.Time/11+f.id*.37f))%6){
+                case 0:return set["idle_neutral_01"];
+                case 1:return set["idle_neutral_02"];
+                case 2:return set["idle_neutral_03"];
+                case 3:return set["idle_neutral_05"];
+                case 4:return set["idle_breathe_01"];
+                default:return set[f.act==Doing.Bus?"idle_waiting_01":"idle_look_around_01"];
+            }
+        }
+        // A near person, with the full skeleton.
+        void Folk9Near(Folk f,Vector3 at,float dt){
+            int slot=f.near;
+            var rig=folkPool[slot];
+            var s=folk9States[slot];
+            var set=folk9Library.sets[folk9Female[f.rig]];
+            var body=rig.body;
+            var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
+            body.SetPositionAndRotation(at,facing);
+            s.clock+=dt;
+            var pose=folk9Blend;pose.Begin();
+            if(f.state==FolkState.Sitting){
+                // A quiet stretch of the clip, breathing: the rest of it gestures.
+                var seat=set[(f.id&1)==1?"sit_chair_idle_neutral_01":"sit_chair_idle_relaxed_01"];
+                pose.Add(seat,.2f+.012f*Mathf.Sin(s.clock*.45f+f.id),1);
+                pose.Apply(s.body);
+                StreetPose(rig,body,StreetFrame(f),f.scale);
+                return;
+            }
+            var idle=Folk9Idle(f,set);
+            if(s.idle==null)s.idle=s.was=idle;
+            if(idle!=s.idle&&s.blend>=1){s.was=s.idle;s.idle=idle;s.blend=0;}
+            s.blend=Mathf.Min(1,s.blend+dt*1.6f);
+            float speed=f.vel.magnitude;
+            s.gait.phase=f.phase;
+            var mix=s.gait.Step(set,Folk9Walk(f.rig,f.speed),speed,0,s.body.ratio*f.wide,dt);
+            var walking9=Mathf.SmoothStep(0,1,s.gait.move);
+            float rest=1-walking9;
+            // Two idles crossfading, then the walk and run over them.
+            float t=Mathf.SmoothStep(0,1,s.blend),own=f.id*.37f;
+            if(t<1)pose.Add(s.was,s.clock/s.was.length+own,rest*(1-t));
+            pose.Add(s.idle,s.clock/s.idle.length+own,rest*t);
+            pose.Add(mix.walk,s.gait.phase,walking9*mix.w);pose.Add(mix.jog,s.gait.phase,walking9*mix.j);pose.Add(mix.sprint,s.gait.phase,walking9*mix.s);
+            pose.Apply(s.body);
+            Vector3 right=body.right,forward=body.forward;
+            // Knocked but not down: thrown back from the waist, then recovering.
+            if(f.flinch>0){
+                float jolt=Mathf.Sin(f.flinch*Mathf.PI);
+                rig.spine.rotation=Quaternion.AngleAxis(-17*jolt,right)*rig.spine.rotation;
+            }
+            if(Has(f,StreetKit.Item.Umbrella))StreetPose(rig,body,FolkLooks.FirstUmbrella,f.scale);
+            // Heads: look both ways at the kerb, glance at a companion or the player.
+            float yaw=f.state==FolkState.Waiting?Mathf.Sin(f.look2*1.7f)*42:0,weight=f.state==FolkState.Waiting?1:0;
+            if(f.lead>=0&&folks[f.lead].alive&&Mathf.Sin(f.look2*.6f+f.id)>.1f){
+                yaw=Mathf.Clamp(Angle(f.heading,Heading(folks[f.lead].map-f.map))*Mathf.Rad2Deg,-55,55);weight=1;}
+            Vector2 you=player-f.map;
+            if(walking&&you.sqrMagnitude<5*5&&f.state!=FolkState.Waiting&&f.act!=Doing.Phone){
+                float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
+                if(Mathf.Abs(to)<70){yaw=to*.7f;weight=1;}
+            }
+            if(weight>0)rig.head.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*rig.head.rotation;
+            float limit=s.gait.move>.5f?.24f:.12f;
+            byte down=s.gait.contact;
+            var a=Folk9Shoe(rig.left,ref s.left,(down&1)!=0,!s.right.Stepping,limit,at.y,f.scale,dt);
+            var b=Folk9Shoe(rig.right,ref s.right,(down&2)!=0,!s.left.Stepping,limit,at.y,f.scale,dt);
+            rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,a),Folk9Drop(rig.right,b));
+            Folk9Leg(rig.left,a,right,forward);Folk9Leg(rig.right,b,right,forward);
+        }
+        Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,float limit,float baseHeight,float scale,float dt){
+            Vector3 ankle=side.ankle.position,toe=side.toe.position;
+            float heelClear=ankle.y-side.heelHeight*scale-baseHeight,toeClear=toe.y-side.toeHeight*scale-baseHeight;
+            var move=foot.Solve(ankle,toe,heelClear,toeClear,down,limit,mayStep,dt);
+            var goal=ankle+move;
+            var p=new Vector2(goal.x,-goal.z);
+            float surface=folkWalks.Kind(p)==FolkWalks.None?baseHeight:data.Height(p)+folkWalks.Lift(p)+.004f;
+            float clear=Mathf.Min(heelClear,toeClear);
+            float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clear));
+            goal.y+=Mathf.Clamp(surface-baseHeight,-.17f,.17f)*stance+foot.lift;
+            // Flat on the ground while the clip has it down.
+            if(down&&!foot.Stepping&&clear<.035f)goal.y-=clear*stance;
+            else if(clear<0)goal.y-=clear;
+            return goal;
+        }
+        // How far the hips must come down for a leg to reach its spot.
+        static float Folk9Drop(BodySide side,Vector3 goal){
+            Vector3 hip=side.thigh.position,knee=side.knee.position;
+            float leg=((knee-hip).magnitude+(side.ankle.position-knee).magnitude)*.997f;
+            Vector3 line=hip-goal;
+            float flat=line.x*line.x+line.z*line.z;
+            if(flat+line.y*line.y<=leg*leg)return 0;
+            return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,.11f);
+        }
+        void Folk9Leg(BodySide side,Vector3 goal,Vector3 right,Vector3 forward){
+            var rotation=side.ankle.rotation;
+            Reach(side.thigh,side.knee,side.ankle,goal,forward+right*(side.sign*.084f));
+            side.ankle.rotation=rotation;
+        }
+    }
+}

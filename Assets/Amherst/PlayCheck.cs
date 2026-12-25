@@ -998,6 +998,27 @@ namespace Amherst
 #endif
         IEnumerator DriveTest(){
             Directory.CreateDirectory(TestFolder);
+            if(Valley.Has("-dayProbe")){yield return DayProbe();Application.Quit();yield break;}
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-feelProbe")>=0){yield return ShotGuard(FeelProbe());Application.Quit();yield break;}
+            if(Valley.Has("-audioProbe")){yield return AudioProbe();Application.Quit();yield break;}
+            if(Valley.Has("-trafficProbe")){yield return ShotGuard(LivingTrafficProbe());Application.Quit();yield break;}
+            if(Valley.Has("-lifeProbe")){yield return ShotGuard(LifeProbe());Application.Quit();yield break;}
+            if(Valley.Has("-folkProbe9")){yield return ShotGuard(Folk9Probe());Application.Quit();yield break;}
+            if(Valley.Has("-folkProbe")){yield return FolkProbe();Application.Quit();yield break;}
+            if(Valley.Has("-lampProbe")){yield return ShotGuard(LampProbe());Application.Quit();yield break;}
+            if(Valley.Has("-nightProbe")){yield return ShotGuard(NightProbe());Application.Quit();yield break;}
+            if(Valley.Has("-solidProbe")){yield return ShotGuard(SolidProbe());Application.Quit();yield break;}
+            if(Valley.Has("-driveProbe")){yield return ShotGuard(Drive10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-car10Probe")){yield return ShotGuard(Car10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-lightProbe")>=0){yield return ShotGuard(BounceProbe());Application.Quit();yield break;}
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-lightLab")>=0){yield return ShotGuard(ScatterLab());Application.Quit();yield break;}
+            if(Valley.Has("-lots10Probe")){yield return ShotGuard(Lots10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-grassProbe")){yield return ShotGuard(Grass9Probe());Application.Quit();yield break;}
+            if(Valley.Has("-campus10probe")){yield return ShotGuard(Campus10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-shotTour")>=0){yield return ShotTour();Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-gpuStudy")>=0){
                 yield return GpuStudy();Application.Quit();yield break;
             }
@@ -1018,6 +1039,13 @@ namespace Amherst
             Debug.Log($"AMHERST checked {data.controls.CheckShoreNodes()} shore nodes against pond polygon");
             Require(Mathf.Abs(data.Height(new Vector2(660,-1045))+14.74f)<.025f,"graded Cherry Lane");
             for(int i=1;i<data.stops.Length;i++)Require(data.Route(player,i).Count>=2,"no path to "+i);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-lindenTraffic")>=0){
+                yield return LindenTraffic();Application.Quit();yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-pondSkipTour")>=0){
+                CheckPondSkips();
+                yield return PondSkipTour();Application.Quit();yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-walkDesk")>=0){
                 yield return WalkDesk();Application.Quit();yield break;
             }
@@ -1106,6 +1134,9 @@ namespace Amherst
             }
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-ridgeWalk")>=0){
                 yield return RidgeWalk();Application.Quit();yield break;
+            }
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-hawthornWalk")>=0){
+                yield return HawthornWalk();Application.Quit();yield break;
             }
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-strollWalk")>=0){
                 yield return StrollWalk();Application.Quit();yield break;
@@ -1510,7 +1541,11 @@ namespace Amherst
                 Require((p-player).sqrMagnitude<.17f,"beach path "+p+" reached "+player);
             }
             var startWalk=player;
-            var trail=new[]{new Vector2(-177,-2844),new Vector2(-169,-2847),new Vector2(-167.8f,-2852),
+            // The parked car stands between the door and the mapped path: go round its nose first
+            // (and come back the same way), on whichever side of it the walker got out.
+            var nose=WorldData.Direction(parkedHeading);var beside=WorldData.Direction(parkedHeading+Mathf.PI/2);
+            var round=parked+nose*3.1f+beside*Vector2.Dot(startWalk-parked,beside);
+            var trail=new[]{round,new Vector2(-177,-2844),new Vector2(-169,-2847),new Vector2(-167.8f,-2852),
                 new Vector2(-167.7f,-2859.8f),new Vector2(-171.1f,-2869.8f),new Vector2(-179.7f,-2882.9f),
                 new Vector2(-173.7f,-2890),new Vector2(-175,-2904),new Vector2(-179,-2911.6f)};
             foreach(var wp in trail)yield return To(wp);

@@ -8,7 +8,8 @@ namespace Amherst
     static class Canopy
     {
         public static readonly float[] Heights=new float[18];
-        public static (Mesh wood,Mesh leaves) Grow(int variety,bool distant=false,bool horizon=false,bool pruned=false,bool stair=false){
+        public static readonly float[] Radius=new float[18];
+        public static (Mesh wood,Mesh leaves) Grow(int variety,bool distant=false,bool horizon=false,bool pruned=false,bool stair=false,float lift=0){
             var rand=new System.Random(13337+variety*9423);
             bool pine=variety>=15,street=variety>=9&&!pine;
             float R()=>(float)rand.NextDouble();
@@ -16,6 +17,7 @@ namespace Amherst
             Vector3 Radial(float a)=>new Vector3(Mathf.Sin(a),0,Mathf.Cos(a));
             float height=9+R()*5,spread=pine?3.15f:4.03f+R()*2.33f;
             float phase=R()*6.28f,baseRadius=pine?.19f:.199f+.091f*R();
+            Radius[variety]=baseRadius;
             var lean=Radial(phase)*(pine?.37f:.65f+R()*.88f);
             // For trees beside wires, +X faces the open strip. Keep roots
             // fixed and grow a longer leader on the other side.
@@ -110,10 +112,12 @@ namespace Amherst
             // Resolve the whole scaffold before picking a mesh resolution.
             // No LOD branch changes the stream of random numbers.
             var tips=new List<(Vector3 p,Vector3 dir,float size,float roll,int col)>();
+            bool bare=false;
             void Spray(Vector3 root,Vector3 dir,float span){
                 int col=pine?6+rand.Next(2):variety%6;
                 if(!pine&&col!=4&&R()<.13f)col=col==1?3:col==2?0:5;
-                tips.Add((root,dir.normalized,span,R()*171f,col+8*rand.Next(2)));
+                float roll=R()*171f;int tile=col+8*rand.Next(2);
+                if(!bare)tips.Add((root,dir.normalized,span,roll,tile));
             }
             int count=pine?38:12+rand.Next(5);
             float start=pine?.145f:street?.333f+.043f*R():.174f+R()*.093f;
@@ -135,11 +139,14 @@ namespace Amherst
                 var elbow=a+dir*reach*.39f+up*(rise*.71f+arch*.45f)+cross*(s*.64f);
                 var joint=a+dir*reach*.66f+up*(rise*.85f+arch*.12f)+cross*(s*.9f+(R()-.5f)*.54f);
                 var end=a+dir*reach+up*rise+cross*(s*.37f);
+                // An owner's saw: a pine bough whose needles would hang under
+                // the lift height goes whole. The random stream is unchanged.
+                bare=pine&&lift>0&&Mathf.Min(elbow.y,end.y)-(reach*.55f+1.24f)*.3f<lift;
                 float w=pine?.059f:(1-.61f*f)*(.096f+R()*.049f);
                 if(!distant){
-                    if(pine)Stem(new[]{a,elbow,joint,end},new[]{w,w*.76f,w*.46f,.009f},3);
+                    if(pine){if(!bare)Stem(new[]{a,elbow,joint,end},new[]{w,w*.76f,w*.46f,.009f},3);}
                     else Stem(new[]{a,shoulder,elbow,joint,end},new[]{w,w*.91f,w*.71f,w*.44f,.011f},5);
-                }else if(!horizon&&(!pine||i%2==0)){
+                }else if(!bare&&!horizon&&(!pine||i%2==0)){
                     Stem(new[]{a,elbow,end},new[]{w,w*.63f,.012f},3);
                 }
                 if(pine){
@@ -168,6 +175,7 @@ namespace Amherst
                 if(i%2==0)Spray(shoulder,up*1.8f+cross*(R()*1.8f-.9f)+dir*.58f,len*.89f);
             }
             var wood=Finish();
+            bare=false;
             Spray(Leader(.81f),up,pine?2.6f:3f);
             int index=0;
             foreach(var tip in tips){
@@ -203,7 +211,7 @@ namespace Amherst
                 index++;
             }
             var leaves=Finish();
-            if(!distant&&!pruned&&!stair)Heights[variety]=leaves.bounds.max.y;
+            if(!distant&&!pruned&&!stair&&lift==0)Heights[variety]=leaves.bounds.max.y;
             return (wood,leaves);
         }
     }

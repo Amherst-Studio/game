@@ -9,6 +9,7 @@ namespace Amherst {
         static bool InsideIsland(Vector2 p)=>(p-LoopCenter).sqrMagnitude<30.5f*30.5f;
         float[][] loopTrees,driveCars,gardens,orchard;
         Texture2D yardSurface;
+        byte[] yardBeds;
         float[][] yardTrees;
         WorldData.Footprint[] yardRails,platforms;
         float[] elevations;
@@ -94,7 +95,7 @@ namespace Amherst {
             yardSurface=new Texture2D(864,768,TextureFormat.RGBA32,false,true){
                 wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
             };
-            yardSurface.LoadRawTextureData(HearthYard(file.bytes));yardSurface.Apply(false,true);
+            yardBeds=HearthYard(file.bytes);yardSurface.LoadRawTextureData(yardBeds);yardSurface.Apply(false,true);
             groundMix.SetTexture("_Yard",yardSurface);
             Resources.UnloadAsset(file);
         }

@@ -39,6 +39,7 @@ namespace Amherst {
                 if(at!=waysideData.Length)throw new InvalidDataException("Incomplete roadside records");
             }
             Resources.UnloadAsset(file);
+            AddStreetLamps();
             ReadClearances();
             streetLens=new Material(Resources.Load<Material>("AutoFinish")){enableInstancing=true};
             streetLens.SetTexture("_BaseColorMap",Texture2D.whiteTexture);
@@ -46,6 +47,59 @@ namespace Amherst {
             streetLens.SetFloat("_MetallicRemapMax",.03f);streetLens.SetFloat("_SmoothnessRemapMax",.46f);
             streetLens.SetColor("_BaseColor",new Color(.66f,.625f,.526f));
             streetLens.SetTexture("_EmissiveColorMap",Texture2D.whiteTexture);
+        }
+        // Extra cobra heads: a plain wooden pole on a residential street gets the arm and lamp the other poles
+        // already have, unless one is within 45 m. Houses must stand near, so none go in woods or fields.
+        void AddStreetLamps(){
+            if(Valley.Off("nighthomes")||fabric==null)return;
+            var lit=new List<Vector2>();
+            var plain=new List<(int at,Vector2 p)>();
+            foreach(var page in waysideIndex.Values)for(int k=0;k<page.posts;k++){
+                int at=page.start+k*16;
+                var p=new Vector2(BitConverter.ToSingle(waysideData,at),BitConverter.ToSingle(waysideData,at+4));
+                if((waysideData[at+12]&3)!=0)lit.Add(p);else plain.Add((at,p));
+            }
+            // A fixed order: the same poles every run.
+            plain.Sort((a,b)=>a.p.x!=b.p.x?a.p.x.CompareTo(b.p.x):a.p.y.CompareTo(b.p.y));
+            int added=0;
+            foreach(var pole in plain){
+                var p=pole.p;
+                bool near=false;
+                foreach(var other in lit)if((other-p).sqrMagnitude<45*45){near=true;break;}
+                if(near)continue;
+                int homes=0;
+                foreach(var b in fabric.buildings){
+                    float x=(b.lo.x+b.hi.x)*.5f-p.x,z=(b.lo.y+b.hi.y)*.5f-p.y;
+                    if(x*x+z*z<60*60&&++homes>=4)break;
+                }
+                if(homes<4)continue;
+                if(!RoadSide(p,out var road))continue;
+                // The arm reaches along the pole's own +x: turn it to the road side.
+                float yaw=BitConverter.ToSingle(waysideData,pole.at+8)*Mathf.Rad2Deg;
+                var arm=Quaternion.Euler(0,yaw,0)*Vector3.right;
+                if(arm.x*(road.x-p.x)-arm.z*(road.y-p.y)<0){
+                    var turned=BitConverter.GetBytes((yaw+180)*Mathf.Deg2Rad);
+                    Array.Copy(turned,0,waysideData,pole.at+8,4);
+                }
+                waysideData[pole.at+12]|=2;
+                lit.Add(p);added++;
+            }
+            Debug.Log($"AMHERST night homes: street lamps added to {added} of {plain.Count} plain poles");
+        }
+        // The nearest point of any road within 14 m of a map point.
+        bool RoadSide(Vector2 p,out Vector2 on){
+            float best=14*14;on=p;
+            foreach(var road in Data.roads){
+                var line=road.points;
+                for(int i=1;i<line.Length;i++){
+                    Vector2 a=line[i-1],b=line[i];
+                    if(Mathf.Min(a.x,b.x)>p.x+14||Mathf.Max(a.x,b.x)<p.x-14||Mathf.Min(a.y,b.y)>p.y+14||Mathf.Max(a.y,b.y)<p.y-14)continue;
+                    var ab=b-a;
+                    var at=a+ab*Mathf.Clamp01(Vector2.Dot(p-a,ab)/Mathf.Max(ab.sqrMagnitude,.001f));
+                    if((at-p).sqrMagnitude<best){best=(at-p).sqrMagnitude;on=at;}
+                }
+            }
+            return best<14*14;
         }
         void LampSky(bool day){
             // The lens has no probe or shadow refresh. Surroundings still use

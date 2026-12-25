@@ -151,6 +151,7 @@ namespace Amherst
             if(channel.Length!=mill.Length*4)throw new InvalidDataException("Mill River grid");
             System.Buffer.BlockCopy(channel,0,mill,0,channel.Length);
             file=Path.Combine(root,"paint.bin");
+            rungs=PaintClean.Load(root);
             var rule=JObject.Parse(json);
             var shore=rule["pond"].ToObject<float[]>();
             pond=new Footprint{center=new Vector2(-190,-2976),half=new Vector2(176,160),cos=1,poly=new Vector2[shore.Length/2]};
@@ -197,6 +198,7 @@ namespace Amherst
             foreach(JArray a in rule["oneWay"])Entry(Cell(ReadPair(a,0))).oneWay.Add(a);
             foreach(JArray a in rule["marker"])Entry(Cell(ReadPair(a,0))).limits.Add(a);
         }
+        readonly int[] rungs;
         internal FileStream OpenPaint()=>File.OpenRead(file);
         internal ReadOnlySpan<byte> Paint(Vector2Int key,byte[] buffer=null,FileStream shared=null){
             var area=Get(key);if(area==null||area.length==0)return default;
@@ -210,6 +212,7 @@ namespace Amherst
                 if(n==0)throw new EndOfStreamException("Truncated markings at "+key);
                 i+=n;
             }
+            PaintClean.Apply(rungs,buffer,area.offset,area.length);
             return buffer.AsSpan(0,area.length);
         }
         // A queue belongs to one driver. Consumption of a stop cannot give a

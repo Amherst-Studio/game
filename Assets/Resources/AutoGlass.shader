@@ -28,6 +28,7 @@ Shader "Amherst/AutoGlass" {
    float4 _SunVector,_CarCenter;
    float4 _TreeCaps[24];
    float _Cabin,_Drops;
+   float4 _ValleyClimate;float _AmherstCycle;
    struct A{float3 p:POSITION;float3 n:NORMAL;float2 uv:TEXCOORD0;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float3 toEye:TEXCOORD0;float3 normal:TEXCOORD1;float2 pane:TEXCOORD2;float3 local:TEXCOORD3;};
    V Vert(A p){
@@ -41,6 +42,8 @@ Shader "Amherst/AutoGlass" {
      return o;
    }
    float4 Frag(V i):SV_Target {
+     float gain=lerp(1.,.07,_ValleyClimate.x);
+     float evening=_AmherstCycle>.5?saturate(_ValleyClimate.x+_ValleyClimate.y*.5):_Evening;
      float d=length(i.toEye);
      float3 e=normalize(i.toEye),n=normalize(i.normal);
      float3 r=reflect(-e,n);
@@ -71,7 +74,7 @@ Shader "Amherst/AutoGlass" {
        view=lerp(view,boughs,obstruction*.91);
        float3 pane=(.152+.442*fresnel)*view+float3(.007,.016,.02);
        pane+=pow(saturate(dot(r,_SunVector.xyz)),270.)*(1.-_Grey)*(1.-obstruction)*.32;
-       pane*=1.-_Evening*.33-_Grey*.13;
+       pane*=1.-evening*.33-_Grey*.13;
        // Cabin glass above the lamp clusters. Preserve the rear hatch tint,
        // soften near-normal front and side angles, keep grazing reflections.
        float front=smoothstep(-.77,-.20,i.local.z)*smoothstep(.794,.85,i.local.y);
@@ -89,14 +92,14 @@ Shader "Amherst/AutoGlass" {
          float drop=(1.-smoothstep(.07,.205,length(delta)))*step(.57,f)*_Drops;
          pane+=drop*(.056+delta.y*.5);
        }
-       return float4(pane,opacity);
+       return float4(pane*gain,opacity);
      }
      float3 color=tint+(.137+.59*fresnel)*view;
      color+=pow(saturate(dot(r,_SunVector.xyz)),500.)*(1.-_Grey)*.52;
-     color*=1.-_Evening*.41-_Grey*.23;
+     color*=1.-evening*.41-_Grey*.23;
      color*=1.-.29*smoothstep(.78,.99,i.pane.y);
      float f=1.-exp(-d*lerp(.00059,.0085,_Mist));
-     return float4(lerp(color,float3(.282,.32,.345),f),saturate(.71+.27*fresnel+smoothstep(38.,100.,d)*.17));
+     return float4(lerp(color,float3(.282,.32,.345),f)*gain,saturate(.71+.27*fresnel+smoothstep(38.,100.,d)*.17));
    }
    ENDHLSL
   }

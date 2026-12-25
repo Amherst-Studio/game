@@ -11,6 +11,19 @@ namespace Amherst
         double t,phase,wind,low;
         uint seed=8427;
         int rate;
+        // The stereo mix that replaces the old mono synth while the audio system runs (null: the original sound).
+        volatile MixBus bus;
+        internal void Attach(MixBus next){
+            if(next!=null){
+                var speaker=GetComponent<AudioSource>();
+                var old=speaker.clip;
+                speaker.Stop();
+                speaker.clip=AudioClip.Create("Valley air stereo",rate,2,rate,false);
+                speaker.loop=true;speaker.panStereo=0;speaker.Play();
+                if(old!=null)Destroy(old);
+            }
+            bus=next;
+        }
         void Awake(){
             rate=AudioSettings.outputSampleRate;
             var speaker=GetComponent<AudioSource>();
@@ -23,6 +36,8 @@ namespace Amherst
         }
         void OnAudioFilterRead(float[] data,int channels){
             if(rate==0)return;
+            var mix=bus;
+            if(mix!=null){mix.Render(data,channels);return;}
             for(int i=0;i<data.Length;i+=channels){
                 double dt=1.0/rate;t+=dt;
                 speed+=(velocity-speed)*.00036f;

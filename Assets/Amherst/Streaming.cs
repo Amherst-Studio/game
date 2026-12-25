@@ -21,7 +21,7 @@ namespace Amherst {
         // page lives until the block retires. Staging lists and vertices can
         // return immediately after the mesh and placements are copied.
         internal sealed class ReadBuffers {
-            public byte[] apronPage,walkPage;
+            public byte[] apronPage,walkPage,groundPage,groundSeal;
             public readonly StripeStaging stripes=new StripeStaging();
             public readonly MeshStaging local=new MeshStaging();
             public MeshStaging mesh;
@@ -63,7 +63,7 @@ namespace Amherst {
         }
         // Only the main thread lends and accepts fields. They stay attached
         // through detail promotion, including while a cell is retiring.
-        readonly Stack<byte[]> fieldPool=new Stack<byte[]>(12);
+        readonly Stack<byte[]> fieldPool=new Stack<byte[]>(18);
         public int ReusedFields{get;private set;}
         public int FieldAllocations{get;private set;}
         public int WalkPages{get;private set;}
@@ -84,12 +84,18 @@ namespace Amherst {
             }
             if(Data.aprons.Has(key))packet.apronPage=FieldPage();
             if(Data.walks.Has(key)){packet.walkPage=FieldPage();WalkPages++;}
+            if(Data.groundwork!=null&&Data.groundwork.Has(key)){
+                packet.groundPage=FieldPage();
+                if(groundworkSeals.Count>0)packet.groundSeal=groundworkSeals.Pop();
+            }
             return packet;
         }
         void ReturnPixels(WorldData.Tile tile){
-            if(tile.walkField!=null&&fieldPool.Count<12)fieldPool.Push(tile.walkField);
-            if(tile.aprons!=null&&fieldPool.Count<12)fieldPool.Push(tile.aprons);
-            tile.walkField=tile.aprons=null;
+            if(tile.walkField!=null&&fieldPool.Count<18)fieldPool.Push(tile.walkField);
+            if(tile.aprons!=null&&fieldPool.Count<18)fieldPool.Push(tile.aprons);
+            if(tile.ground!=null&&fieldPool.Count<18)fieldPool.Push(tile.ground);
+            if(tile.groundSeal!=null&&groundworkSeals.Count<12)groundworkSeals.Push(tile.groundSeal);
+            tile.walkField=tile.aprons=tile.ground=tile.groundSeal=null;
             if(tile.pixels!=null&&pixelPool.Count<Window)pixelPool.Push(tile.pixels);
             tile.pixels=null;
         }
@@ -105,7 +111,7 @@ namespace Amherst {
             PaintReads+=packet.stripes.reads;PaintReused+=packet.stripes.hits;
             PaintAvoided+=packet.stripes.avoided;
             packet.stripes.reads=packet.stripes.hits=0;packet.stripes.avoided=0;
-            packet.apronPage=packet.walkPage=null;
+            packet.apronPage=packet.walkPage=packet.groundPage=packet.groundSeal=null;
             packet.planted=false;
             packet.stand.Clear();
             packet.understory.Clear();
@@ -174,6 +180,7 @@ namespace Amherst {
             else{page.Release();Destroy(page);}
         }
         void Retire(Vector2Int key){
+            RetireHooks(key);
             var b=active[key];
             b.root.SetActive(false);
             ReturnPage(b.baked);ReturnPage(b.mask);
@@ -202,7 +209,7 @@ namespace Amherst {
                 groundMix.SetVector("_Tile",new Vector4(tile.cell.x,tile.cell.y,0,0));
                 WallProfile(origin);
                 var bank=BankMask(b.tile.bank);
-                BindPavement(b);BindAprons(b);BindGarden(b);StampRoots(b,origin);
+                BindPavement(b);BindAprons(b);BindGroundwork(b);BindGarden(b);StampRoots(b,origin);
                 Graphics.Blit(UploadTile(tile),rt,groundMix,0);
                 if(bank!=null)Destroy(bank);
             }else{
@@ -248,8 +255,10 @@ namespace Amherst {
             for(int j=0;j<49;j++)for(int i=0;i<49;i++)
                 points[j*49+i]=data.World(origin+new Vector2(i*3,j*3));
             PrepareGrid(packet);
-            var tile=data.Read(cell,pixels,packet.mesh,packet.apronPage,packet.walkPage,packet);
+            var tile=data.Read(cell,pixels,packet.mesh,packet.apronPage,packet.walkPage,packet,false,packet.groundPage,packet.groundSeal);
             tile.scratch=packet;
+            FabricReplace(tile,data);
+            if(tile.surfaces!=null&&!Valley.Off("solid"))tile.solid8=Solid8Mesh.Surfaces(data,tile.surfaces);
             if(tile.surfaces!=null){
                 // Retain only bounded buffers between reads. Outsize civic
                 // meshes get a one-shot index buffer rather than growing the pool.

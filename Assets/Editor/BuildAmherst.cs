@@ -56,7 +56,7 @@ public static class BuildAmherst
         }
         var options=pipeline.currentPlatformRenderPipelineSettings;
         options.supportedLitShaderMode=RenderPipelineSettings.SupportedLitShaderMode.ForwardOnly;
-        options.supportShadowMask=false;options.supportSSR=false;options.supportSSGI=false;
+        options.supportShadowMask=false;options.supportSSR=true;options.supportSSGI=false;
         options.supportSSAO=true;options.supportSubsurfaceScattering=false;
         options.supportVolumetrics=false;options.supportVolumetricClouds=false;
         options.supportDecals=false;options.supportDistortion=false;
@@ -192,6 +192,7 @@ public static class BuildAmherst
             var shader=AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/"+part+".shader");
             AssetDatabase.CreateAsset(new Material(shader){enableInstancing=true},path);
         }
+        BuildExtras.Ensure();
         AssetDatabase.SaveAssets();
         var options=BuildOptions.CompressWithLz4;
         // Metal graphics-state capture requires a development player. Keep

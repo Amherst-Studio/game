@@ -1,0 +1,311 @@
+using System;
+using UnityEngine;
+using static Amherst.WorldData;
+using Debug=UnityEngine.Debug;
+
+// Sprint 10: the player goes limp. A fall of more than 7 m, or a moving car, hands
+// the traveler to the rag doll of Rag10.cs; while limp the walk code neither moves
+// nor poses them, keys do nothing, and the lens follows the hips. Once at rest they
+// get up and the walker takes over from where the body lies. -nomove10 or -norag10
+// switch it off (then a hit is a stagger).
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        const float Move10HitSpeed=2.5f;
+        Rag10Body m10Doll;CastRig m10DollRig;
+        bool Move10Limp=>m10Doll!=null;
+        Quaternion m10RigTurn;
+        float m10Down,m10LimpTime,m10HitWait,m10CamBlend,m10CamYaw,m10CamRange,m10CamLift;
+        Vector3 m10CamEye,m10CamLook,m10LookSpeed;
+        readonly Vector3[] m10Free=new Vector3[Rag10Parts];readonly bool[] m10FreeSet=new bool[Rag10Parts];
+        // Read by the probe.
+        int m10Knocks,m10Shoves,m10Staggers,m10Recovered,m10Fenced,m10Forced,m10Moved;
+        float m10LastHit,m10RestAfter,m10SpotShift;string m10LastKnock="";
+
+        partial void Move10Ragdoll(Vector3 velocity,ref bool handled){
+            var down=new Vector3(velocity.x,Mathf.Max(velocity.y,-6f),velocity.z);
+            handled=Move10Knock(down,default,default,"fall");
+        }
+        // False: no rag doll to be had.
+        bool Move10Knock(Vector3 velocity,Vector3 impulse,Vector3 at,string why){
+            if(m10Doll!=null||walker==null||activePerson==null)return false;
+            var rig=activePerson;
+            // The walker has not been placed yet this frame.
+            float surface=data.spans.Position(player,floor,0).y;
+            walker.position=data.spans.Position(player,floor,m10Y-surface+.015f);
+            if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);
+            var turn=rig.body.localRotation;
+            // Probe only: what the scene still owed the physics world (streamed cells),
+            // timed apart from making the body limp.
+            long owed=System.Diagnostics.Stopwatch.GetTimestamp();
+            if(move10Scripted)Physics.SyncTransforms();
+            long began=System.Diagnostics.Stopwatch.GetTimestamp();
+            int collected=GC.CollectionCount(0);
+            var doll=Rag10Start(rig,traveler==1?1:0,velocity,impulse,at);
+            if(doll==null)return false;
+            if(move10Scripted)Debug.Log(FormattableString.Invariant($"AMHERST move10 cost go limp {Move10Ms(System.Diagnostics.Stopwatch.GetTimestamp()-began):F2} ms, pending scene sync {Move10Ms(began-owed):F2} ms, collections {GC.CollectionCount(0)-collected}"));
+            m10Doll=doll;m10DollRig=rig;m10RigTurn=turn;
+            m10State=M10.Limp;m10Time=0;m10Vel=default;m10Vy=0;m10Speed=0;pace=0;runWeight=0;
+            m10Down=m10LimpTime=0;m10Buffer=0;m10Last=player;
+            for(int i=0;i<Rag10Parts;i++)m10FreeSet[i]=false;
+            m10CamYaw=yaw;m10CamEye=lens.transform.position;
+            // The ordinary camera may not have caught up with a jump across town yet.
+            if((m10CamEye-walker.position).sqrMagnitude>81){var behind=Direction(yaw);m10CamEye=walker.position+new Vector3(-behind.x*3.4f,2.1f,behind.y*3.4f);}m10CamLook=walker.position+Vector3.up*1.1f;m10LookSpeed=default;
+            m10CamRange=Mathf.Clamp(Vector2.Distance(new Vector2(m10CamEye.x,-m10CamEye.z),player),1.5f,3.6f);m10CamBlend=0;m10CamLift=0;
+            m10Knocks++;m10LastKnock=why;
+            Debug.Log(FormattableString.Invariant($"AMHERST move10 limp: {why} at ({player.x:F1},{player.y:F1}) speed {velocity.magnitude:F1}"));
+            return true;
+        }
+        bool m10Warm;
+        // The first doll and the first get-up cost several milliseconds (the code is
+        // compiled then): pay for them on stepping out of the car, not on impact.
+        void Move10Warm(){
+            if(m10Warm||m10Doll!=null||!Rag10On||activePerson==null)return;
+            m10Warm=true;
+            var rig=activePerson;var turn=rig.body.localRotation;
+            var doll=Rag10Start(rig,traveler==1?1:0,default,default,default);
+            if(doll==null)return;
+            Rag10Rise(doll);Rag10End(doll);
+            rig.body.localRotation=turn;rig.body.localPosition=Vector3.zero;folk9Traveler=-1;
+        }
+        // Teleport, another traveler, a car: the doll is given up at once.
+        void Move10LimpDrop(){
+            if(m10Doll==null)return;
+            Rag10End(m10Doll);
+            m10Doll=null;
+            if(m10DollRig!=null)m10DollRig.body.localRotation=m10RigTurn;
+            m10DollRig=null;m10State=M10.Ground;m10CamBlend=0;folk9Traveler=-1;
+        }
+        static Vector2 Move10Map(Vector3 w)=>new Vector2(w.x,-w.z);
+        void Move10LimpStep(float dt){
+            var r=m10Doll;
+            if(r==null||!r.used||activePerson!=m10DollRig){Move10LimpDrop();m10State=M10.Ground;return;}
+            m10LimpTime+=dt;pace=0;runWeight=0;
+            var hips=r.rising?r.doll.hips.position:r.doll.now[0];
+            player=Move10Map(hips);
+            m10Y=m10ViewY=m10CamY=Mathf.Min(hips.y,Rag10Ground(hips));
+            m10Last=player;
+            if(!r.rising&&Rag10Resting(r)){
+                if(m10Down==0)m10RestAfter=m10LimpTime;
+                m10Down+=dt;
+                if(m10Down>.7f)Move10GetUp();
+            }else if(r.rising&&Rag10Risen(r))Move10HandBack();
+            else if(m10LimpTime>14){
+                // The doll system stopped answering.
+                m10Forced++;
+                Move10LimpDrop();Move10Restore("rag doll never came to rest");
+            }
+        }
+        // Somewhere a person may stand, as near as can be to where they lie.
+        bool Move10Landing(Vector2 at,out Vector2 spot,out float y){
+            Move10Gather(at,6);
+            float ground=Move10Base(at);
+            for(int ring=0;ring<=18;ring++){
+                int n=ring==0?1:12;
+                for(int k=0;k<n;k++){
+                    var p=ring==0?at:at+Direction(k*Mathf.PI*2/n)*(ring*.17f);
+                    float g=Move10Base(p,ground);
+                    float h=Move10Top(p,g,g+.45f,.05f);
+                    if(Move10House(p,.28f)||!Move10Room(p,h)||Move10Thin(p,h)||!Move10Open(p,h,.6f))continue;
+                    if(ring>0&&!Move10Path(at,p,h)&&!Move10House(at,.1f))continue;
+                    spot=p;y=h;return true;
+                }
+            }
+            spot=m10Safe;y=m10SafeY;return false;
+        }
+        Vector2 m10RiseAt;float m10RiseY;
+        void Move10GetUp(){
+            var r=m10Doll;var d=r.doll;
+            var at=Move10Map(d.now[0]);
+            long began=System.Diagnostics.Stopwatch.GetTimestamp();
+            Move10Landing(at,out m10RiseAt,out m10RiseY);
+            var shift=new Vector3(m10RiseAt.x-at.x,0,at.y-m10RiseAt.y);
+            m10SpotShift=shift.magnitude;
+            if(m10SpotShift>.01f){
+                m10Moved++;
+                for(int i=0;i<d.count;i++){d.now[i]+=shift;d.was[i]+=shift;}
+            }
+            long found=System.Diagnostics.Stopwatch.GetTimestamp();
+            Rag10Rise(r);
+            if(move10Scripted)Debug.Log(FormattableString.Invariant($"AMHERST move10 cost get up: spot {Move10Ms(found-began):F2} ms, rise keys {Move10Ms(System.Diagnostics.Stopwatch.GetTimestamp()-found):F2} ms"));
+        }
+        void Move10HandBack(){
+            var r=m10Doll;
+            float turn=r.yaw*Mathf.Deg2Rad;
+            Move10LimpDrop();
+            player=m10RiseAt;
+            var lost=m10Safe;float lostY=m10SafeY;
+            Move10Begin();
+            bodyAngle=heading=turn;gaze=pitch=0;yaw=turn;
+            m10Safe=lost;m10SafeY=lostY;
+            m10Y=m10ViewY=m10CamY=m10RiseY;
+            if(!Move10Legal(player,m10Y)||Move10House(player,0))Move10Restore("got up out of bounds");
+            m10CamBlend=1;m10Recovered++;steady=false;
+        }
+        // One person never sinks into a house or through a wall. Called from Rag10Settle.
+        void Move10Fence(Rigidbody[] body,int count){
+            if(m10Doll==null)return;
+            var push=Vector3.zero;float most=0;
+            for(int i=0;i<count;i++){
+                var p=body[i].position;var q=Move10Map(p);
+                Vector3 off=Vector3.zero;
+                if(Move10House(q,.07f)){
+                    if(m10FreeSet[i])off=new Vector3(m10Free[i].x-p.x,0,m10Free[i].z-p.z);
+                }else{
+                    for(int k=0;k<m10Count;k++){
+                        var s=m10Near[k];
+                        float gap=s.Distance(q,out var n);
+                        if(gap>=.07f||p.y<s.y0||p.y>Move10Height(s,q))continue;
+                        var away=new Vector3(n.x,0,-n.y)*(.07f-gap);
+                        if(away.sqrMagnitude>off.sqrMagnitude)off=away;
+                    }
+                    if(off==Vector3.zero){m10Free[i]=p;m10FreeSet[i]=true;}
+                }
+                float size=off.sqrMagnitude;
+                if(size>most){most=size;push=off;}
+            }
+            if(most<1e-6f)return;
+            m10Fenced++;
+            push=Vector3.ClampMagnitude(push,.25f);
+            var into=push.normalized;
+            for(int i=0;i<count;i++){
+                body[i].position+=push;
+                var v=body[i].linearVelocity;
+                float back=Vector3.Dot(v,into);
+                if(back<0)body[i].linearVelocity=v-into*back;
+            }
+        }
+        // ---------------------------------------------------------------- cars
+        // A moving car against the walker. True when it put them down.
+        bool Move10Cars(float dt){
+            m10HitWait-=dt;
+            for(int i=0;i<traffic.Count;i++){
+                var c=traffic[i];
+                if(c.deck!=floor||c.crash8!=0||c.speed<.3f||(c.lane-player).sqrMagnitude>64)continue;
+                var f=c.forward.normalized;
+                if(Move10Car(f*c.speed,c.lane,f,BodyLength(c),BodyWidth(c),data.Height(c.lane),dt,out bool knocked)){
+                    c.holdFor=Mathf.Max(c.holdFor,knocked?3f:1.2f);
+                    if(c.hornIn<=0){Sound(c,1,1);c.hornIn=3;}
+                    if(knocked)return true;
+                }
+            }
+            for(int i=0;i<Crash8Slots;i++){
+                var s=crash8Cars[i];
+                if(s==null||!s.active)continue;
+                var v=s.body.linearVelocity;
+                if(v.x*v.x+v.z*v.z<.09f)continue;
+                var turn=s.body.rotation;
+                var centre=s.body.position+turn*s.box.center;
+                var c=Move10Map(centre);
+                if((c-player).sqrMagnitude>64)continue;
+                var f=Move10Map(turn*Vector3.forward);
+                if(f.sqrMagnitude<.1f)continue;
+                if(Move10Car(Move10Map(v),c,f.normalized,s.box.size.z,s.box.size.x,s.body.position.y,dt,out bool knocked)&&knocked)return true;
+            }
+            return false;
+        }
+        // vel: the car's, in map metres a second. True when they touched.
+        bool Move10Car(Vector2 vel,Vector2 at,Vector2 f,float length,float width,float ground,float dt,out bool knocked){
+            knocked=false;
+            if(m10Y>ground+1.15f||m10Y<ground-1.8f)return false;     // on its roof, or on another level
+            var side=new Vector2(-f.y,f.x);
+            var rel=player-at;
+            float along=Vector2.Dot(rel,f),across=Vector2.Dot(rel,side);
+            float hl=length*.5f+M10Radius,hw=width*.5f+M10Radius;
+            // Where the car will be by the end of this frame.
+            float reach=Vector2.Dot(vel-m10Vel,f)*dt;
+            if(Mathf.Abs(across)>=hw||along>=hl+Mathf.Max(0,reach)||along<=-hl+Mathf.Min(0,reach))return false;
+            float overX=Mathf.Abs(across)-hw,overZ=Mathf.Abs(along)-hl;
+            bool flank=overX>overZ;
+            var n=flank?side*Mathf.Sign(across):f*Mathf.Sign(along);
+            float car=Vector2.Dot(vel,n);
+            float closing=car+Mathf.Max(0,-Vector2.Dot(m10Vel,n))*(car>0?.5f:0);
+            // Walking into the flank of a car that is going by.
+            if(flank)closing=Mathf.Max(closing,vel.magnitude*.35f);
+            if(closing<=0)return false;
+            float pen=flank?-overX:-overZ;
+            if(closing<Move10HitSpeed){
+                // Only a shove: out of its way.
+                Move10Travel(n*Mathf.Min(Mathf.Max(0,pen)+.02f,Mathf.Max(closing,1.2f)*dt*1.6f),false,out _);
+                m10Vel=n*Mathf.Max(closing,.8f);
+                if(m10HitWait<=0){m10Shoves++;m10HitWait=.6f;}
+                return true;
+            }
+            if(m10HitWait>0)return false;
+            m10HitWait=.6f;m10LastHit=closing;knocked=true;
+            var carried=new Vector3(vel.x,0,-vel.y);
+            var out_=new Vector3(n.x,0,-n.y);
+            var push=(flank?carried*.45f+out_*Mathf.Min(closing,4)*.9f:carried*1.08f)+Vector3.up*Mathf.Clamp(closing*.2f,1,3);
+            var low=data.spans.Position(player,floor,0);low.y=m10Y+.45f;
+            if(pen>0&&Move10Legal(player+n*Mathf.Min(pen,.3f),m10Y))player+=n*Mathf.Min(pen,.3f);
+            if(Move10Knock(push,carried.normalized*(closing*1.8f),low,"car")){Rag10Thump(low,closing);return true;}
+            // No doll to be had: knocked back on their feet.
+            m10Staggers++;
+            m10State=M10.Stagger;m10Time=0;m10Length=1.6f;m10Impact=1;
+            m10Vel=(n*.7f+vel.normalized*.5f).normalized*Mathf.Clamp(closing*.45f,1.5f,4);
+            bodyAngle=Heading(-n);
+            Rag10Thump(low,closing);
+            return true;
+        }
+        // ---------------------------------------------------------------- the lens
+        // After the ordinary camera: while limp it follows the hips, and eases back afterwards.
+        void Move10After(float dt){
+            if(m10Doll!=null){
+                if(!Move10Active){Move10LimpDrop();return;}
+                if(!walker.gameObject.activeSelf)walker.gameObject.SetActive(true);
+            }else if(m10CamBlend>0){
+                m10CamBlend=Mathf.Max(0,m10CamBlend-dt*1.4f);
+                if(!Move10Active){m10CamBlend=0;return;}
+                float w=Mathf.SmoothStep(0,1,m10CamBlend);
+                var view=lens.transform;
+                var mix=Vector3.Lerp(view.position,m10CamEye,w);
+                if(!Move10EyeFree(mix))return;
+                view.SetPositionAndRotation(mix,Quaternion.Slerp(view.rotation,Quaternion.LookRotation(m10CamLook-m10CamEye),w));
+                return;
+            }else return;
+            var hips=m10Doll.doll.hips.position;
+            float floorAt=Rag10Ground(hips);
+            var look=hips;look.y=Mathf.Max(hips.y,floorAt+.3f)+.2f;
+            m10CamLook=dt>0?Vector3.SmoothDamp(m10CamLook,look,ref m10LookSpeed,.13f,40,dt):m10CamLook;
+            var pivot=Move10Map(m10CamLook);
+            town.NearObstacles(pivot,7,slideWalls,slidePosts);
+            const float Want=3.6f;
+            // Turn slowly to a clearer side when a wall comes close behind.
+            float room=Room(pivot,-Direction(m10CamYaw),Want);
+            if(room<2.4f){
+                float best=room+.3f,goal=m10CamYaw;
+                for(int k=1;k<12;k++){
+                    float turn=(k%2==1?1:-1)*((k+1)/2)*.55f;
+                    float got=Room(pivot,-Direction(m10CamYaw+turn),Want)-Mathf.Abs(turn)*.25f;
+                    if(got>best){best=got;goal=m10CamYaw+turn;}
+                }
+                m10CamYaw+=Mathf.Clamp(Angle(m10CamYaw,goal),-dt*2.2f,dt*2.2f);
+                room=Room(pivot,-Direction(m10CamYaw),Want);
+            }
+            float fit=Mathf.Max(.15f,room-.2f);
+            m10CamRange=fit<m10CamRange?fit:Mathf.MoveTowards(m10CamRange,fit,dt*1.8f);
+            var back=pivot-Direction(m10CamYaw)*m10CamRange;
+            float height=m10CamLook.y+1.15f+Mathf.Max(0,2.4f-m10CamRange)*.75f;
+            var want=new Vector3(back.x,height,-back.y);
+            want.y=Mathf.Max(want.y,Move10Base(back)+.55f);
+            // Not inside a car, fence or wall that the footprints do not know.
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];
+                if(s.Distance(back,out _)<.2f&&want.y<s.y1+.25f&&want.y>s.y0)want.y=s.y1+.3f;
+            }
+            var eye=Vector3.Lerp(m10CamEye,want,1-Mathf.Exp(-dt*9));
+            eye=m10CamEye+Vector3.ClampMagnitude(eye-m10CamEye,14*dt);
+            if(!Move10EyeFree(eye))eye=want;
+            m10CamEye=eye;
+            lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(m10CamLook-eye));
+            lens.fieldOfView=58;
+        }
+        bool Move10EyeFree(Vector3 eye){
+            var at=Move10Map(eye);
+            if(eye.y<data.Height(at)+.25f)return false;
+            foreach(var h in slideWalls)if(!h.low&&h.Contains(at,.1f,true))return false;
+            return true;
+        }
+    }
+}

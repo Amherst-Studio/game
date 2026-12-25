@@ -106,6 +106,7 @@ namespace Amherst {
                         bendOwners++;
                         continue;
                     }
+                    if(FabricOwns(key))continue;
                     var pose=Matrix4x4.TRS(new Vector3(x,sill.datum,-z),Quaternion.Euler(0,a*Mathf.Rad2Deg,0),scale);
                     var cell=WorldData.Cell(new Vector2(x,z));
                     if(!streetHomes.TryGetValue(cell,out var group)){

@@ -23,7 +23,8 @@ namespace Amherst
             return Near(0,20)?1:0;
         }
         string Objective(){
-            if(chapter==0&&walking&&AtBeach)return "C   First person    /    P   Photo";
+            if(chapter==0&&walking&&AtBeach)
+                return onFootView?"C   Third person    /    P   Photo":"C   First person    /    P   Photo";
             if(chapter==0&&town.NearShore(player)=="North Beach")
                 return walking?"Follow the path to the sand":"Stop and press F to step out";
             if(chapter==0&&Near(1,102)){
@@ -58,6 +59,7 @@ namespace Amherst
             Discover(id);
         }
         void Track(){
+            TickPondSkips();
             if(!cruise&&target>=0&&Near(target,12))Arrive();
             for(int i=0;i<data.stops.Length;i++){
                 if(i==target||!Near(i,12))continue;

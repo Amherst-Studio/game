@@ -23,6 +23,7 @@ Shader "Amherst/Puffers" {
     SAMPLER(sampler_SkyLayer);
     float _Grey,_Mist,_Evening,_Gust;
     float4 _SunVector;
+    float4 _ValleyClimate;float _AmherstCycle;
     struct V {float4 pos:SV_POSITION;float3 lakePosition:TEXCOORD0;float inland:TEXCOORD1;float openLake:TEXCOORD2;};
     V Vert(float3 p:POSITION,float2 uv:TEXCOORD0) {
       V o;o.pos=TransformObjectToHClip(p);o.lakePosition=p;o.inland=uv.x;o.openLake=uv.y;return o;
@@ -99,13 +100,16 @@ Shader "Amherst/Puffers" {
       float3 skyDir=float3(.423*polar.x+.906*polar.y,max(.018,r.y),.423*polar.y-.906*polar.x);
       float3 env=SAMPLE_TEXTURECUBE_LOD(_SkyLayer,sampler_SkyLayer,normalize(skyDir),2.4).rgb;
       env=env/(.37+env);
-      float3 sky=lerp(float3(.27,.42,.59),float3(.62,.47,.34),_Evening);
+      // Painted colours darken with the night; samples of the rendered scene are already exposed.
+      float gain=lerp(1.,.08,_ValleyClimate.x);
+      float evening=_AmherstCycle>.5?saturate(_ValleyClimate.x+_ValleyClimate.y*.5):_Evening;
+      float3 sky=lerp(float3(.27,.42,.59),float3(.62,.47,.34),_AmherstCycle>.5?_ValleyClimate.y:_Evening)*gain;
       sky=lerp(sky,env,.48);
-      sky=lerp(sky,float3(.19,.21,.225),_Grey*.78);
+      sky=lerp(sky,float3(.19,.21,.225)*gain,_Grey*.78);
       float tree=shape(polar*21.+.26*n);
       float foliage=shape(polar*55.);
       float limit=.065+tree*.063+foliage*.031;
-      float3 bank=lerp(float3(.026,.046,.039),float3(.148,.133,.054),tree*foliage);
+      float3 bank=lerp(float3(.026,.046,.039),float3(.148,.133,.054),tree*foliage)*gain;
       float3 reflected=lerp(bank,sky,smoothstep(limit-.019,limit+.017,r.y));
       if(i.openLake>.5){
         float wide=step(1.5,i.openLake);
@@ -131,16 +135,16 @@ Shader "Amherst/Puffers" {
         float image=smoothstep(.35,2.4,hit)*(1.-smoothstep(4.3,5.3,h))*smoothstep(.0,.85,h)
                     *smoothstep(-.2,.38,u)*(1.-smoothstep(14.8,15.42,u));
         float streak=shape(float2(u*3.6,h*.64+t*2.1));
-        reflected=lerp(reflected,float3(.31,.36,.37)*(.58+.57*streak),image*.92);
+        reflected=lerp(reflected,float3(.31,.36,.37)*gain*(.58+.57*streak),image*.92);
       }
       float3 deep=float3(.013,.043,.042)*(.85+broad*.33);
       if(i.openLake>.5)deep=lerp(deep,float3(.012,.068,.085),.29+.26*step(1.5,i.openLake));
       float3 bed=float3(.105,.087,.043)*(.74+.38*shape(p*5.5)+.12*shape(p*29.));
-      float3 base=lerp(bed,deep,smoothstep(-.05,2.9,i.inland));
+      float3 base=lerp(bed,deep,smoothstep(-.05,2.9,i.inland))*gain;
       float3 col=lerp(base,reflected,.085+.72*glancing);
-      col+=pow(max(0.,dot(r,_SunVector.xyz)),280.)*float3(2.4,2.03,1.48)*(1-_Grey);
+      col+=pow(max(0.,dot(r,_SunVector.xyz)),280.)*float3(2.4,2.03,1.48)*(1-_Grey)*lerp(1.,.06,_ValleyClimate.x);
       col*=1.-_Grey*.31;
-      float3 haze=lerp(float3(.36,.45,.52),float3(.53,.47,.386),_Evening);
+      float3 haze=lerp(float3(.36,.45,.52),float3(.53,.47,.386),evening)*gain;
       col=lerp(col,haze*.64,1.-exp(-d*lerp(.00115,.009,_Mist)));
       // The transparent surface can reach the far clip at Quabbin.
       // Blend back into the already fogged ridge and sky at the horizon.

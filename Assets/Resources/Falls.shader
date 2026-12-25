@@ -17,6 +17,7 @@ Shader "Amherst/Mill River cascade" {
     #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
     #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
     float _Grey,_Mist,_Evening;
+    float4 _ValleyClimate;float _AmherstCycle;
     struct V {float4 pos:SV_POSITION;float3 absolute:TEXCOORD0;float2 flow:TEXCOORD1;};
     V Vert(float3 p:POSITION,float2 uv:TEXCOORD0) {
       V o;o.pos=TransformObjectToHClip(p);o.absolute=p;o.flow=uv;return o;
@@ -61,6 +62,7 @@ Shader "Amherst/Mill River cascade" {
       float d=distance(i.absolute,_WorldSpaceCameraPos);
       col*=lerp(float3(.93,.96,1.),float3(.89,.756,.611),_Evening)*(1.-.65*_Grey);
       col=lerp(col,float3(.259,.29,.347),1.-exp(-d*lerp(.00115,.009,_Mist)));
+      col*=lerp(1.,.09,_ValleyClimate.x);
       return float4(col,alpha);
     }
     ENDHLSL

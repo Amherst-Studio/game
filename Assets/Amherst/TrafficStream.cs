@@ -1,0 +1,253 @@
+using System.Collections.Generic;
+using UnityEngine;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    // The stream the driver sees. The road under the player is traced ahead and
+    // behind through its junctions, and on a through street a steady number of
+    // cars is kept on it in both directions. New cars appear only far away or
+    // outside the picture. Quiet streets are left to the ambient spawner.
+    public sealed partial class Homecoming
+    {
+        partial class Neighbor {
+            // Spawned for the stream; its place along the traced road.
+            public bool stream,inStream,sameWay;
+            public float corridorAt;
+            public void StreamFresh(){stream=inStream=sameWay=false;corridorAt=0;}
+        }
+        const int StreamSegments=200;
+        const float StreamAhead=320,StreamBehind=110,HiddenBeyond=230;
+        // 'twin' marks the other carriageway of a divided road.
+        struct StreamSegment { public int road,a,b; public float at,length; public Vector2 from,to; public bool twin; }
+        // The busiest class found anywhere along each street name.
+        Dictionary<string,int> streetClass;
+        readonly StreamSegment[] streamPath=new StreamSegment[StreamSegments];
+        int streamCount,streamType,streamShort,streamOwn,streamOncoming,streamWantOwn,streamWantOncoming,streamDraw;
+        float streamClock;
+
+        void TraceStream(){
+            streamCount=0;streamType=0;
+            if(street.distance>16||street.id<0||street.id>=data.roads.Length)return;
+            var road=data.roads[street.id];
+            // Unnamed slips and turning pieces lie on top of the through road.
+            if(road.type<2){
+                if(!string.IsNullOrEmpty(road.name))return;
+                int through=ThroughRoad();
+                if(through<0)return;
+                road=data.roads[through];
+            }
+            var line=road.points;
+            int best=-1;float nearest=float.PositiveInfinity,part=0;
+            for(int i=1;i<line.Length;i++){
+                var span=line[i]-line[i-1];
+                float t=Mathf.Clamp01(Vector2.Dot(player-line[i-1],span)/Mathf.Max(.0001f,span.sqrMagnitude));
+                float d=(line[i-1]+span*t-player).sqrMagnitude;
+                if(d<nearest){nearest=d;best=i;part=t;}
+            }
+            if(best<0||nearest>20*20)return;
+            if(streetClass==null){
+                streetClass=new Dictionary<string,int>();
+                foreach(var r in data.roads){
+                    string key=r.name??"";
+                    if(!streetClass.TryGetValue(key,out int high)||r.type>high)streetClass[key]=r.type;
+                }
+            }
+            // An arterial stays one through its narrower mapped pieces.
+            streamType=streetClass.TryGetValue(road.name??"",out int top)&&top>=3?3:road.type;
+            int step=Vector2.Dot(line[best]-line[best-1],Direction(heading))>=0?1:-1;
+            int a=step>0?best-1:best,b=a+step;
+            if(step<0)part=1-part;
+            float length=Vector2.Distance(line[a],line[b]);
+            AddSegment(road.id,a,b,-part*length);
+            TraceOn(road.id,b,a,(1-part)*length,1);
+            TraceOn(road.id,a,b,part*length,-1);
+            TraceTwins();
+        }
+        int ThroughRoad(){
+            var cell=WorldData.Cell(player);
+            var facing=Direction(heading);
+            int found=-1;float nearest=14*14;
+            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                if(!roadCells.TryGetValue(cell+new Vector2Int(i,j),out var list))continue;
+                for(int n=0;n<list.Count;n++){
+                    int id=list[n].road,at=list[n].index;
+                    if(data.roads[id].type<2)continue;
+                    var line=data.roads[id].points;
+                    var span=line[at]-line[at-1];
+                    if(Mathf.Abs(Vector2.Dot(span.normalized,facing))<.9f)continue;
+                    float t=Mathf.Clamp01(Vector2.Dot(player-line[at-1],span)/Mathf.Max(.0001f,span.sqrMagnitude));
+                    float d=(line[at-1]+span*t-player).sqrMagnitude;
+                    if(d<nearest){nearest=d;found=id;}
+                }
+            }
+            return found;
+        }
+        void AddSegment(int road,int a,int b,float at,bool twin=false){
+            if(streamCount>=StreamSegments)return;
+            var line=data.roads[road].points;
+            streamPath[streamCount++]=new StreamSegment{road=road,a=a,b=b,at=at,twin=twin,from=line[a],to=line[b],length=Vector2.Distance(line[a],line[b])};
+        }
+        // Where the road ahead is one way, the oncoming cars run on the other
+        // carriageway of the same street.
+        void TraceTwins(){
+            int main=streamCount;
+            for(int k=0;k<main;k++){
+                var s=streamPath[k];
+                if(data.controls.direction[s.road]==0||s.length<1)continue;
+                var name=data.roads[s.road].name;
+                var forward=(s.to-s.from)/s.length;
+                var mid=(s.from+s.to)*.5f;
+                var cell=WorldData.Cell(mid);
+                int found=-1,index=0,way=0;float nearest=45*45;
+                for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                    if(!roadCells.TryGetValue(cell+new Vector2Int(i,j),out var list))continue;
+                    for(int n=0;n<list.Count;n++){
+                        int id=list[n].road,at=list[n].index,only=data.controls.direction[id];
+                        if(only==0||id==s.road||data.roads[id].name!=name)continue;
+                        var line=data.roads[id].points;
+                        var span=line[at]-line[at-1];
+                        if(Vector2.Dot(span.normalized*only,forward)>-.8f)continue;
+                        float t=Mathf.Clamp01(Vector2.Dot(mid-line[at-1],span)/Mathf.Max(.0001f,span.sqrMagnitude));
+                        float d=(line[at-1]+span*t-mid).sqrMagnitude;
+                        if(d<nearest&&d>9){nearest=d;found=id;index=at;way=only;}
+                    }
+                }
+                if(found<0)continue;
+                // Stored pointing the player's way: against its own traffic.
+                int from=way>0?index:index-1,to=way>0?index-1:index;
+                bool known=false;
+                for(int n=main;n<streamCount&&!known;n++)known=streamPath[n].road==found&&streamPath[n].a==from&&streamPath[n].b==to;
+                if(!known)AddSegment(found,from,to,s.at+Vector2.Dot(data.roads[found].points[from]-s.from,forward),true);
+            }
+        }
+        // Walk on from point 'index' (reached from 'previous'), keeping to the
+        // same street where it can. way is +1 ahead of the player, -1 behind.
+        void TraceOn(int id,int index,int previous,float travelled,int way){
+            float limit=way>0?StreamAhead:StreamBehind;
+            for(int guard=0;guard<StreamSegments&&travelled<limit&&streamCount<StreamSegments;guard++){
+                var road=data.roads[id];
+                var p=road.points[index];
+                var incoming=(p-road.points[previous]).normalized;
+                int node=NodeAt(p);
+                if(node<0)return;
+                var here=roadNodes[node];
+                int nextRoad=-1,nextFrom=0,nextTo=0;float score=float.NegativeInfinity;
+                for(int k=here.first;k<here.first+here.count;k++){
+                    var link=roadLinks[k];
+                    var other=data.roads[link.road];
+                    for(int s=-1;s<=1;s+=2){
+                        int next=link.index+s;
+                        if(next<0||next>=other.points.Length||data.controls.direction[link.road]==(way>0?-s:s))continue;
+                        float dot=Vector2.Dot(incoming,(other.points[next]-other.points[link.index]).normalized);
+                        if(dot<.45f)continue;
+                        float value=dot+(other.name==road.name?.3f:0)+(other.type>=3?.1f:0);
+                        if(value>score){score=value;nextRoad=link.road;nextFrom=link.index;nextTo=next;}
+                    }
+                }
+                if(nextRoad<0)return;
+                float length=Vector2.Distance(data.roads[nextRoad].points[nextFrom],data.roads[nextRoad].points[nextTo]);
+                // Segments are stored pointing the way the player is heading.
+                if(way>0)AddSegment(nextRoad,nextFrom,nextTo,travelled);
+                else AddSegment(nextRoad,nextTo,nextFrom,-travelled-length);
+                travelled+=length;id=nextRoad;previous=nextFrom;index=nextTo;
+            }
+        }
+        int StreamTarget(int density){
+            streamWantOwn=streamWantOncoming=0;
+            if(streamCount>0&&streamType>=2){
+                float f=HourFactor(Valley.Hour)*Mathf.Clamp01(Valley.Quality);
+                f*=Rush(Valley.Hour);
+                streamWantOwn=Mathf.RoundToInt((streamType>=3?StreetLife?10:8:2)*f);
+                streamWantOncoming=Mathf.RoundToInt((streamType>=3?StreetLife?13:10:3)*f);
+            }
+            int wanted=streamWantOwn+streamWantOncoming;
+            return wanted==0?density:Mathf.Min(LiveCars,Mathf.Max(density,wanted+5));
+        }
+        // Which cars are on the traced road, and how far along it.
+        void SurveyStream(){
+            streamOwn=streamOncoming=0;
+            for(int i=0;i<traffic.Count;i++){
+                var car=traffic[i];
+                car.inStream=false;
+                float nearest=6*6;
+                for(int k=0;k<streamCount;k++){
+                    ref var s=ref streamPath[k];
+                    var span=s.to-s.from;
+                    float t=Mathf.Clamp01(Vector2.Dot(car.lane-s.from,span)/Mathf.Max(.0001f,span.sqrMagnitude));
+                    float d=(s.from+span*t-car.lane).sqrMagnitude;
+                    if(d>=nearest)continue;
+                    nearest=d;car.inStream=true;car.corridorAt=s.at+t*s.length;car.sameWay=Vector2.Dot(span,car.forward)>0;
+                }
+                if(!car.inStream)continue;
+                if(car.sameWay){if(car.corridorAt>8&&car.corridorAt<290)streamOwn++;}
+                else if(car.corridorAt>-5&&car.corridorAt<StreamAhead)streamOncoming++;
+            }
+        }
+        Neighbor StreamSpawn(float at,bool same,bool prefill){
+            for(int k=0;k<streamCount;k++){
+                ref var s=ref streamPath[k];
+                if(at<s.at||at>s.at+s.length||s.length<1||same&&s.twin)continue;
+                var road=data.roads[s.road];
+                if(road.type<2)return null;
+                int to=same?s.b:s.a,step=same?s.b-s.a:s.a-s.b;
+                int only=data.controls.direction[road.id];
+                if(only!=0&&only!=step)continue;
+                var car=SpawnAt(road,step,to,Vector2.Lerp(s.from,s.to,(at-s.at)/s.length),prefill,true);
+                if(car==null)return null;
+                car.inStream=true;car.sameWay=same;car.corridorAt=at;
+                car.speed=car.startSpeed=prefill?9:11;
+                return car;
+            }
+            return null;
+        }
+        // After a teleport: both directions already busy, spaced along the road.
+        void StreamFill(){
+            if(streamCount==0)return;
+            for(int side=0;side<2;side++){
+                bool same=side==0;
+                int want=same?streamWantOwn:streamWantOncoming;
+                if(want==0)continue;
+                float first=same?24:18,gap=(same?250f:280f)/want;
+                for(int i=0;i<want;i++)for(int attempt=0;attempt<4;attempt++)
+                    if(StreamSpawn(first+gap*i+Valley.Hash01(++streamDraw,side)*gap*.45f+attempt*7,same,true)!=null)break;
+            }
+            // One or two behind, for a look over the shoulder.
+            if(streamWantOwn>2)StreamSpawn(-60,true,true);
+        }
+        void StreamStep(float dt){
+            if((streamClock-=dt)>0)return;
+            streamClock=.25f;
+            TraceStream();
+            SurveyStream();
+            int own=Mathf.Max(0,streamWantOwn-streamOwn),oncoming=Mathf.Max(0,streamWantOncoming-streamOncoming);
+            streamShort=own+oncoming;
+            if(streamShort==0)return;
+            // Make room: take away cars that are out of sight and off the stream,
+            // or have passed and will not be seen again.
+            for(int i=traffic.Count-1;i>=0&&traffic.Count+streamShort>trafficTarget;i--){
+                var car=traffic[i];
+                if(car.inStream&&!(car.corridorAt<-45))continue;
+                if((car.lane-player).sqrMagnitude<70*70||Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),5))continue;
+                traffic.RemoveAt(i);retiredCars++;
+            }
+            for(int side=0;side<2;side++){
+                bool same=side==0;
+                if((same?own:oncoming)==0)continue;
+                // Oncoming cars come toward the player, so they start well up the road.
+                for(int attempt=0;attempt<8;attempt++){
+                    // A straight road hides nothing short of the far distance.
+                    float at=Mathf.Lerp(attempt<3?same?75:100:HiddenBeyond+3,StreamAhead-10,Valley.Hash01(++streamDraw,977));
+                    if(StreamSpawn(at,same,false)!=null)break;
+                }
+            }
+        }
+        // Cars ahead going the player's way settle near the player's pace, so
+        // the road in front does not empty itself.
+        float StreamPace(Neighbor car,float free){
+            if(!car.inStream||!car.sameWay||streamType<3||car.corridorAt<40)return free;
+            float mine=walking?0:Mathf.Abs(speed);
+            return Mathf.Min(free,Mathf.Max(6,car.corridorAt>150?mine-6:car.corridorAt>90?mine-3:mine+.5f));
+        }
+    }
+}

@@ -32,6 +32,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         readonly Transform[] rims=new Transform[4];
+        readonly Transform[] gtCarriers=new Transform[4];
         readonly Dictionary<int,Material> finish=new Dictionary<int,Material>();
         Material CarFinish(int key){
             if(finish.TryGetValue(key,out var cached))return cached;
@@ -54,7 +55,10 @@ namespace Amherst
                 case 9:m=Paint(.84f,.8f,.71f,.28f,.42f);break;
                 case 10:m=Paint(.236f,.251f,.263f,.48f,.815f);break;
                 case 11:m=Paint(.634f,.144f,.088f,.53f,.868f);break;
-                case 12:case 13:case 16:m=Paint(.84f,.035f,.015f,.42f,.88f);break;
+                case 12:case 13:m=Paint(.84f,.035f,.015f,.42f,.88f);break;
+                // Opaque, nonmetallic red enamel covers the brake castings.
+                // Retain diffuse colour under the wheel arch without emission.
+                case 16:m=Paint(.935f,.122f,.068f,0,.65f);break;
                 case 14:case 15:case 20:m=Paint(.75f,.78f,.82f,.94f,.94f);break;
                 case 17:m=Paint(.34f,.34f,.351f,.65f,.67f);break;
                 case 21:m=Paint(.48f,.512f,.559f,.74f,.74f);break;
@@ -69,16 +73,21 @@ namespace Amherst
             var root=new GameObject("Valley GT").transform;
             for(int i=0;i<4;i++){
                 var t=rims[i]=new GameObject("Wheel "+i).transform;t.SetParent(root,false);
-                t.localPosition=new Vector3((i%2==0?1:-1)*.975f,.3837f,i<2?1.4857f:-1.313f);
+                t.localPosition=Original(i);
+                gtCarriers[i]=GarageNode("GT caliper "+i,root);
+                gtCarriers[i].localPosition=t.localPosition;
             }
             foreach(var part in DriverReadyRoadster()){
                 int key=part.id%100,assembly=part.id/100;
                 var obj=new GameObject(part.mesh.name);
                 obj.layer=8;
                 obj.AddComponent<MeshFilter>().sharedMesh=part.mesh;
-                obj.AddComponent<MeshRenderer>().sharedMaterial=CarFinish(key);
+                obj.AddComponent<MeshRenderer>().sharedMaterial=CarSurface(part.mesh,assembly,key,true,CarFinish(key));
                 obj.transform.SetParent(root,false);
-                if(assembly!=0)obj.transform.SetParent(assembly==5?gtRim:rims[assembly-1],true);
+                // Only the red calipers (116, 216, 316, 416) hang from the
+                // steering knuckle. Leave the discs and hubs on the rolling axle.
+                if(assembly>=1&&assembly<=4&&key==16)obj.transform.SetParent(gtCarriers[assembly-1],true);
+                else if(assembly!=0)obj.transform.SetParent(assembly==5?gtRim:rims[assembly-1],true);
                 part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
             }
             town.Plate(root);CabinSky();
@@ -90,14 +99,20 @@ namespace Amherst
             wheelAngle=(wheelAngle+speed*dt*151)%360;
             for(int i=0;i<4;i++){
                 // The source car has a turned front axle in its presentation pose.
+                var rest=Quaternion.Euler(0,i<2?30:0,0);
                 if(motoring){
                     tires[i].GetWorldPose(out var wheel,out var rotation);
-                    rims[i].SetPositionAndRotation(wheel,rotation*Quaternion.Euler(0,i<2?30:0,0));
+                    rims[i].SetPositionAndRotation(wheel,rotation*rest);
+                    // Roll around the axle leaves its right vector unchanged.
+                    // Recover the actual steered frame relative to chassis up.
+                    var up=car.up;
+                    var forward=Vector3.Cross(rotation*Vector3.right,up);
+                    gtCarriers[i].SetPositionAndRotation(wheel,Quaternion.LookRotation(forward,up)*rest);
                     continue;
                 }
-                rims[i].localPosition=new Vector3((i%2==0?1:-1)*.975f,.3837f,i<2?1.4857f:-1.313f);
-                rims[i].localRotation=Quaternion.Euler(0,i<2?steering*22:0,0)*Quaternion.AngleAxis(wheelAngle,Vector3.right)*
-                    Quaternion.Euler(0,i<2?30:0,0);
+                var steer=Quaternion.Euler(0,i<2?steering*22:0,0);
+                rims[i].SetLocalPositionAndRotation(Original(i),steer*Quaternion.AngleAxis(wheelAngle,Vector3.right)*rest);
+                gtCarriers[i].SetLocalPositionAndRotation(Original(i),steer*rest);
             }
             float tail=braking?12000:1390;
             reverse.SetColor("_EmissiveColor",speed<-.18f?new Color(4200,4100,3800):Color.black);

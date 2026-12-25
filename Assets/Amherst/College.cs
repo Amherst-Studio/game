@@ -72,6 +72,7 @@ namespace Amherst
             ReadCrossing(plan["foot"]);
             Resources.UnloadAsset(garden);
             var asset=Resources.Load<TextAsset>("College");
+            Data.groundwork?.ModelledWalks(asset.bytes);
             string[] names={"W. E. B. Du Bois Library","Old Chapel","Pond walks and masonry details","Bromery Center for the Arts"};
             using(var input=new BinaryReader(new MemoryStream(asset.bytes))){
                 for(int i=0;i<names.Length;i++){
@@ -90,7 +91,7 @@ namespace Amherst
             var finishes=new Material[garage.subMeshCount];
             Array.Copy(fronts,finishes,finishes.Length);
             layer.GetComponent<MeshRenderer>().sharedMaterials=finishes;
-            collegeLayers[4]=layer;collegeMeshes[4]=garage;
+            collegeLayers[4]=layer;collegeMeshes[4]=garage;LoadCampus10();
         }
         // The roof is a closed exterior set. Submit parked car instances
         // directly so that neither a ground collider nor a second tile is
@@ -137,6 +138,11 @@ namespace Amherst
         void CollegeRange(Vector2 player){
             float d=(player-new Vector2(-1050,55)).sqrMagnitude;
             for(int i=0;i<collegeLayers.Length;i++){
+                // The record models of the library, the chapel and the arts centre take over from the old set.
+                if(i!=2&&i!=4&&fabric!=null&&fabric.Covers(i==0?new Vector2(-1089.15f,20.68f):i==1?new Vector2(-1067.56f,113):new Vector2(-893.8f,184.2f))){
+                    if(collegeLayers[i].activeSelf)collegeLayers[i].SetActive(false);
+                    continue;
+                }
                 float range=i==0?5250:(i==1||i==3)?2350:i==4?(collegeLayers[i].activeSelf?1170:1100):collegeLayers[i].activeSelf?590:540;
                 if(collegeLayers[i].activeSelf!=(d<range*range))collegeLayers[i].SetActive(d<range*range);
             }

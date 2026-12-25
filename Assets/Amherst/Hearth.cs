@@ -19,6 +19,7 @@ namespace Amherst
                 var ix=mesh.groups[surface];
                 for(int k=0;k<ix.Count;k+=3){
                     var p=verts[ix[k]];
+                    if(EdgeClean.On)NoteHandPaving(p,verts[ix[k+1]],verts[ix[k+2]]);
                     if(p.x<654||p.x>686||p.z<1011||p.z>1042)continue;
                     for(int i=0;i<3;i++){
                         int id=ix[k+i];

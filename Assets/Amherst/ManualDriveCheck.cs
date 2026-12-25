@@ -12,6 +12,33 @@ namespace Amherst {
             public int gas,turn,space,contacts;
             public float progress,error,steer,rpm,motor,brake;
         }
+        // Optional post-Update wheel measurements. The ordinary trace still
+        // records the largest absolute RPM and torques across the four tires.
+        struct WheelObservation {
+            public int grounded,hit;
+            public float speed,radius,rpm,steer,motor,brake,load,road,forwardSlip,sideSlip;
+        }
+        WheelObservation ObserveWheel(WheelCollider tire){
+            bool hit=tire.GetGroundHit(out var contact);
+            return new WheelObservation{
+                speed=speed,grounded=tire.isGrounded?1:0,hit=hit?1:0,
+                radius=tire.radius,rpm=tire.rpm,steer=tire.steerAngle,
+                motor=tire.motorTorque,brake=tire.brakeTorque,
+                load=hit?contact.force:float.NaN,
+                road=hit?Vector3.Dot(chassis.GetPointVelocity(contact.point),contact.forwardDir):float.NaN,
+                forwardSlip=hit?contact.forwardSlip:float.NaN,sideSlip=hit?contact.sidewaysSlip:float.NaN
+            };
+        }
+        void SaveWheelObservations(WheelObservation[] rows,int count){
+            // No per-update text formatting, file writes or heap allocations.
+            using var f=new StreamWriter(Path.Combine(TestFolder,"wheels.csv"));
+            f.WriteLine("update,wheel,speed_mps,grounded,hit,radius_m,rpm,steer_deg,motor_nm,brake_nm,load_n,road_mps,forward_slip,side_slip");
+            for(int i=0;i<count*4;i++){
+                var r=rows[i];
+                f.WriteLine(FormattableString.Invariant($"{1+i/4},{i%4},{r.speed:R},{r.grounded},{r.hit},{r.radius:R},{r.rpm:R},{r.steer:R},{r.motor:R},{r.brake:R},{r.load:R},{r.road:R},{r.forwardSlip:R},{r.sideSlip:R}"));
+            }
+            Debug.Log($"AMHERST wheel details {count*4} samples FR FL RR RL (diagnostic run)");
+        }
         // Drive a continuous stretch of East Pleasant in either direction.
         // Build the sight line from the live routed centreline, with the
         // same right-lane placement as traffic. Only the departure sets pose.
@@ -97,6 +124,12 @@ namespace Amherst {
                 }
             }
             var trace=new ManualStep[7200];
+            bool details=Array.IndexOf(clockArgs,"-wheelDetails")>=0;
+            if(details)Require(testing&&replay&&tires.Length==4,"wheel details require four-tire replay");
+            var probes=details?new WheelObservation[4*trace.Length]:null;
+            bool crawl=Array.IndexOf(clockArgs,"-wheelCrawl")>=0;
+            if(crawl)Require(east&&details,"wheel crawl requires Eastbank wheel details");
+            float crawlEntry=0;
             // Reserve hash-set storage outside the measurement, without yielding.
             castHeld.Add(Key.W);castHeld.Add(Key.D);castHeld.Clear();
             yield return Settle(50);
@@ -154,7 +187,13 @@ namespace Amherst {
                 float desired=Mathf.Atan2(5.598f*Mathf.Sin(Angle(heading,WorldData.Heading(ray))),ray.magnitude)*Mathf.Rad2Deg;
                 int turn=desired>.4f&&steerDegrees<desired+.35f?1:desired<-.4f&&steerDegrees>desired-.35f?-1:0;
                 float limit=east?7.7f:ridge?9.2f:park?11.2f:progress<40?Mathf.Lerp(9.2f,4.3f,Mathf.InverseLerp(27,40,progress)):progress<53?4.3f:9.2f;
-                if(progress>=(east?195:park?145:137)-speed*speed/14)stop=true;
+                // A separate low-speed approach after the frontage check.
+                // Keep the normal W/S controller, brake trigger and Space hold.
+                if(crawl)limit=Mathf.Lerp(limit,2.25f,Mathf.InverseLerp(180,188,progress));
+                if(progress>=(east?195:park?145:137)-speed*speed/14){
+                    if(crawl&&!stop)crawlEntry=speed;
+                    stop=true;
+                }
                 bool hold=stop&&speed<.55f;
                 int gas=stop?(hold?0:-1):speed<limit-.15f?1:speed>limit+1?-1:0;
                 if(stop)turn=0;
@@ -167,7 +206,9 @@ namespace Amherst {
                 Locate(out progress,out var error);
                 if(clock!=null)clock.Resume(count+1,updateStart,shot<checkpoints.Length&&progress>=checkpoints[shot]);
                 var row=new ManualStep{gas=gas,turn=turn,space=hold?1:0,progress=progress,error=error,steer=tires[0].steerAngle};
+                int slot=count*4;
                 foreach(var wheel in tires){
+                    if(probes!=null)probes[slot++]=ObserveWheel(wheel);
                     if(wheel.isGrounded)row.contacts++;
                     if(park){
                         var world=wheel.transform.position;
@@ -211,6 +252,7 @@ namespace Amherst {
                 clock.SaveTrace(TestFolder);
             }
             EndMetrics(replay?"replay":"trip");
+            if(probes!=null)SaveWheelObservations(probes,count);
             using(var f=new StreamWriter(Path.Combine(TestFolder,"controls.csv"))){
                 f.WriteLine("update,gas_key,steer_key,space,contacts,progress_m,cross_track_m,front_deg,max_rpm,max_motor_nm,max_brake_nm");
                 for(int i=0;i<count;i++){
@@ -220,6 +262,10 @@ namespace Amherst {
             }
             Debug.Log(FormattableString.Invariant($"AMHERST keyboard {count} updates travel={travel:F2} progress={progress:F2} peakMps={top:F2} maxError={maxError:F2} minEdge={minEdge:F2} steer={peakSteer:F1} rpm={peakRpm:F1} grounded={grounded}/{moving} brake={braked} stop={still}"));
             Require(fault==null,"manual "+fault);
+            if(crawl){
+                Require(crawlEntry>=1.75f&&crawlEntry<=3.5f,"low speed approach");
+                Debug.Log(FormattableString.Invariant($"AMHERST wheel crawl entry {crawlEntry:F4} m/s"));
+            }
             Require(samples.Count==count&&moving>0&&grounded>=.9f*moving,"manual trace and wheel contact");
             if(east){
                 Require(powered&&braked&&peakSteer>2&&peakRpm>50&&maxError<1,"Eastbank tracking");

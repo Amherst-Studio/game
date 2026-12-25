@@ -20,6 +20,7 @@ Shader "Amherst/ShelterPane" {
     TEXTURECUBE(_SkyLayer);
     SAMPLER(sampler_SkyLayer);
     float _Grey,_Evening;
+    float4 _ValleyClimate;float _AmherstCycle;
     struct V {float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float2 pane:TEXCOORD2;};
     V Vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0){
        V o;o.pos=TransformObjectToHClip(p);o.world=p;o.n=n;o.pane=uv;return o;
@@ -40,7 +41,8 @@ Shader "Amherst/ShelterPane" {
        dots*=smoothstep(1.06,1.11,y)*(1.-smoothstep(1.51,1.72,y));
        float grazing=pow(1.-saturate(abs(dot(E,N))),3.);
        float3 c=lerp(tint,float3(.63,.69,.67),dots*.77);
-       return float4(c*(1.-.56*_Evening),saturate(.245+.43*grazing+.44*dots));
+       float evening=_AmherstCycle>.5?saturate(_ValleyClimate.x+_ValleyClimate.y*.5):_Evening;
+       return float4(c*(1.-.56*evening)*lerp(1.,.09,_ValleyClimate.x),saturate(.245+.43*grazing+.44*dots));
     }
     ENDHLSL
    }

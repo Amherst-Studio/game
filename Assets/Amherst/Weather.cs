@@ -68,6 +68,7 @@ namespace Amherst {
                 }
                 mesh.vertices=points;
                 glass.SetFloat("_Rain",wet);
+                glass.SetFloat("_Boost",Valley.Off("wetstreets")?0:1);
                 var args=new RenderParams(glass){camera=camera,shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
                 Graphics.RenderMesh(args,mesh,0,Matrix4x4.Translate(eye));
             }

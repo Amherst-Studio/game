@@ -5,6 +5,10 @@ using UnityEngine.InputSystem;
 namespace Amherst {
     public sealed partial class Homecoming {
         readonly Transform[] coupeWheels=new Transform[4];
+        readonly Transform[] coupeCarriers=new Transform[4];
+        // Axial centers of the existing 118, 218, 318 and 418 discs in socket space.
+        static readonly float[] coupeDiscX={.00102f,-.00161f,.00929f,-.01784f};
+        Mesh coupeBrake;
         Transform coupe,concept,parkedModel,parkedGT,steeringRim,gtRim,gtLamps;
         bool touring;
         int enamel;
@@ -57,7 +61,7 @@ namespace Amherst {
                 case 14:color="bf211d";smooth=.865f;metal=.37f;break;
                 case 16:color="ca910d";smooth=.81f;break;
                 case 17:color="c5c3bf";smooth=.69f;metal=.83f;break;
-                case 18:color="af2215";smooth=.7f;metal=.5f;break;
+                case 18:color="898581";smooth=.49f;metal=.61f;break;
                 case 19:color="141419";smooth=.4f;break;
             }
             var m=new Material(Resources.Load<Material>("TownSurface")){name="Coupe finish "+k};
@@ -75,7 +79,9 @@ namespace Amherst {
                 int assembly=part.id/100, key=part.id%100;
                 var t=GarageNode(part.mesh.name,body);
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh=part.mesh;
-                t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=classic?CarFinish(key):CoupeFinish(key);
+                var finish=classic?CarFinish(key):CoupeFinish(key);
+                t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=file=="Coupe"?
+                    CarSurface(part.mesh,assembly,key,false,finish):finish;
                 part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
                 if(assembly!=0)t.SetParent(assembly==5?steeringRim:coupeWheels[assembly-1],true);
             }
@@ -86,11 +92,53 @@ namespace Amherst {
                 plate.localRotation=Quaternion.Euler(8.8f,0,0);
             }
         }
+        // Adapt the Car Concept front caliper (Eric Chadwick / Darmstadt
+        // Graphics Group, CC BY 4.0) to the coupe's larger swept annulus.
+        // One shared mesh. Read the existing part before its normal GT upload.
+        Mesh CoupeBrake(Mesh source){
+            var v=source.vertices;
+            var normals=source.normals;
+            var upright=Quaternion.AngleAxis(46.8f,Vector3.right)*Quaternion.Euler(0,30,0);
+            var origin=Original(0);
+            for(int i=0;i<v.Length;i++){
+                var p=upright*(v[i]-origin);
+                float radius=Mathf.Sqrt(p.y*p.y+p.z*p.z);
+                var radial=new Vector3(0,p.y,p.z)/radius;
+                // At 195 mm blend the radial scale from .90 to .34 over
+                // 20 mm. Keep the bridge outside the 217 mm rotor and
+                // inside the barrel's narrowest point at 237 mm.
+                float d=radius-.195f,t=Mathf.Clamp(d+.01f,0,.02f);
+                float fitted=.2205f+.90f*d-.56f*(25*t*t+Mathf.Max(d-.01f,0));
+                v[i]=radial*fitted+Vector3.right*((p.x+.0454f)*1.4f);
+                // Inverse-transpose in the axial, radial and tangent frame.
+                var n=upright*normals[i];
+                var axial=Vector3.right*n.x;
+                var along=radial*Vector3.Dot(n,radial);
+                normals[i]=(axial/1.4f+along/(.90f-28*t)+(n-axial-along)*(radius/fitted)).normalized;
+            }
+            var mesh=new Mesh{name="Touring brake",vertices=v,normals=normals,uv=source.uv,triangles=source.triangles};
+            mesh.RecalculateBounds();mesh.RecalculateTangents();
+            mesh.UploadMeshData(true);fascia.Add(mesh);
+            return mesh;
+        }
+        void MountCoupeBrake(int i){
+            var pivot=coupeCarriers[i]=GarageNode("Touring carrier "+i,coupe);
+            pivot.localPosition=sockets[i];
+            var clamp=GarageNode("Touring caliper "+i,pivot);
+            clamp.localPosition=Vector3.right*coupeDiscX[i];
+            // Front brakes trail and rear brakes lead. Turn the casting
+            // around for the opposite side without reflecting its winding.
+            clamp.localRotation=Quaternion.AngleAxis(i<2?-78:78,Vector3.right)*Quaternion.Euler(0,i%2==0?0:180,0);
+            clamp.localScale=Vector3.one*(i<2?1:.944f);
+            clamp.gameObject.AddComponent<MeshFilter>().sharedMesh=coupeBrake;
+            clamp.gameObject.AddComponent<MeshRenderer>().sharedMaterial=CarFinish(16);
+        }
         // Only the two parts containing the center steering wheel are replaced
         // by seam-separated meshes. The original CC BY vehicle stays intact.
         IEnumerable<(int id,Mesh mesh)> DriverReadyRoadster(){
             foreach(var part in ImportMesh.Read("Roadster")){
                 if(part.id==3||part.id==6){Destroy(part.mesh);continue;}
+                if(part.id==116)coupeBrake=CoupeBrake(part.mesh);
                 yield return part;
             }
             foreach(var part in ImportMesh.Read("Afterhours/Cars/GTTrim"))yield return part;
@@ -110,6 +158,7 @@ namespace Amherst {
             for(int i=0;i<4;i++){
                 var hub=coupeWheels[i]=GarageNode("Hub "+i,coupe);
                 hub.localPosition=sockets[i];
+                if(coupeBrake)MountCoupeBrake(i);
             }
             steeringRim=GarageNode("Steering rim",coupe);steeringRim.localPosition=coupeColumn;
             GarageBody(coupe,"Coupe");
@@ -136,6 +185,8 @@ namespace Amherst {
             if(!change&&!paint)return;
             if(Mathf.Abs(speed)>=.2f||cruise){Tell("Stop first to change cars or paint");return;}
             if(walking&&(parked-player).sqrMagnitude>25){Tell("Walk closer to the car");return;}
+            // A visit to the garage also straightens the panels.
+            Crash8Repair();
             if(change){SelectVehicle(!touring);Tell(touring?"Touring coupe":"Valley GT");}
             if(paint){enamel=(enamel+1)%finishes.Length;Coat();Tell(paintNames[enamel]);}
         }
@@ -155,14 +206,21 @@ namespace Amherst {
                 var hub=coupeWheels[i];
                 if(motoring){
                     tires[i].GetWorldPose(out var wheel,out var rotation);hub.SetPositionAndRotation(wheel,rotation);
+                    if(coupeCarriers[i]){
+                        var up=car.up;
+                        var forward=Vector3.Cross(rotation*Vector3.right,up);
+                        coupeCarriers[i].SetPositionAndRotation(wheel,Quaternion.LookRotation(forward,up));
+                    }
                 }else{
-                    hub.localPosition=sockets[i];hub.localRotation=Quaternion.Euler(0,i<2?steering*22:0,0)*Quaternion.AngleAxis(wheelAngle,Vector3.right);
+                    var steer=Quaternion.Euler(0,i<2?steering*22:0,0);
+                    hub.localPosition=sockets[i];hub.localRotation=steer*Quaternion.AngleAxis(wheelAngle,Vector3.right);
+                    if(coupeCarriers[i])coupeCarriers[i].SetLocalPositionAndRotation(sockets[i],steer);
                 }
             }
             steeringRim.localRotation=Quaternion.AngleAxis(CabinSteer,columnAxis);
             coachwork[20].SetColor("_EmissiveColor",braking?new Color(11200,86,8):new Color(810,8,2));
             coachwork[21].SetColor("_EmissiveColor",speed<-.18f?new Color(4200,4100,3800):Color.black);
         }
-        void ReleaseGarage(){foreach(var m in coachwork.Values)Destroy(m);}
+        void ReleaseGarage(){ReleaseCarSurfaces();foreach(var m in coachwork.Values)Destroy(m);}
     }
 }

@@ -54,9 +54,11 @@ namespace Amherst
             var grade=grading=profile.Add<ColorAdjustments>();grade.saturation.Override(1);grade.contrast.Override(8);
             var vignette=profile.Add<Vignette>();vignette.intensity.Override(.153f);
             var bloom=profile.Add<Bloom>();bloom.intensity.Override(.09f);
+            RigHooks();
             LightingPreset();
         }
         void LightingPreset(){
+            if(PresetTaken())return;
             bool grey=weather>0,shower=weather==2,mist=weather==3;
             sky.hdriSky.Override(skies[grey?2:clearDay?1:0]);
             sun.transform.rotation=Quaternion.Euler(clearDay?48:27,clearDay?65:19,0);
@@ -74,6 +76,7 @@ namespace Amherst
             atmosphere.mipFogFar.Override(mist?132:shower?420:1150);
             grading.saturation.Override(shower?-10:mist?-13:clearDay?-7:-5);
             grading.contrast.Override(mist?1:grey?3:2);
+            PresetHooks();
             if(town!=null)town.Sky(sky.hdriSky.value,clearDay,weather,-sun.transform.forward);
         }
     }

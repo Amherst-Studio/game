@@ -91,7 +91,9 @@ namespace Amherst
             }
             Text("NEXT MEMORY",left+497,top+119,400,33,15,Mint,bold);
             Text(Objective(),left+497,top+157,420,65,26,Milk,bold,TextAnchor.MiddleLeft,true);
-            string copy=chapter==0?"Head north to State Street. Park near the Puffer’s Pond sign. Walk to the water, then press P to keep a postcard.":chapter==tour.Length?
+            string copy=chapter==0&&walking&&AtBeach?
+                "Frame the pond and press P to keep a postcard. Skipping stones is optional. Your postcard unlocks School days.":
+                chapter==0?"Head north to State Street. Park near the Puffer’s Pond sign. Walk to the water, then press P to keep a postcard.":chapter==tour.Length?
                 "Try a photo tour. Take a picture within 100 m of every stop. Your postcards are in Pictures / Amherst.":data.stops[tour[chapter]].note;
             Text(copy,left+497,top+225,401,110,21,Muted,normal,TextAnchor.UpperLeft,true);
             if(Button("SHOW ON MAP",new Rect(left+497,top+355,402,48),true)){
@@ -99,6 +101,7 @@ namespace Amherst
             }
             if(Button("FREE ROAM",new Rect(left+497,top+416,402,48))){Navigate(-1);page=0;}
             Fill(left+40,top+491,896,1,Muted);
+            DrawSkipJournal(left,top);
             Text($"{Count(visited)} / 16    PLACES VISITED       {Count(photos)} / 16    PLACES PHOTOGRAPHED",left+44,top+513,659,55,16,Milk,bold);
             if(Button("BACK TO TOWN",new Rect(left+695,top+516,203,45)))page=0;
         }
@@ -109,7 +112,7 @@ namespace Amherst
             Text("Amherst",left+42,top+8,440,95,65,Gold,script);
             Right("PAUSED   /   ESC TO RESUME",left+354,top+40,393,37,17,Muted,bold);
             var keys=new[]{"W A S D   /   ARROWS","SPACE   /   SHIFT","F   /   G","DRAG   /   Q E","M   /   J","P   /   C","R   /   T   /   Y","V   /   F3","TAB   /   N   /   B   /   K"};
-            var labels=new[]{"Drive or walk","Brake or run","Get in or out / toggle guided ride","Look around / turn on foot","Map / journal","Save postcard / switch camera","Return to road / time / weather","Sound / performance display","Inspect / traveler / car / paint"};
+            var labels=new[]{"Drive or walk","Brake or jump / run","Get in or out / toggle guided ride","Look around / turn on foot / E horn","Map / journal","Save postcard / switch camera","Return to road / time / weather","Sound / performance display","Inspect / traveler / car / paint"};
             for(int i=0;i<keys.Length;i++){
                 float y=top+101+i*41;
                 Fill(left+42,y,705,1,new Color(.4f,.5f,.6f,.27f));
@@ -119,6 +122,7 @@ namespace Amherst
             if(Button("RESUME",new Rect(left+44,top+485,209,48),true))page=0;
             if(Button("JOURNAL",new Rect(left+270,top+485,235,48)))page=2;
             if(Button("SAVE AND QUIT",new Rect(left+522,top+485,223,48))){Save();Application.Quit();}
+            PauseHooks(new Rect(left,top,788,594));
             Center("© OpenStreetMap contributors   /   ODbL     •     Elevation USGS 3DEP     •     Sky and materials Poly Haven",left+18,top+539,752,24,13,Muted);
             Center("People   Microsoft Rocketbox     •     Cars   vicent091036, Eric Chadwick and vinish.dev    /    CC BY 4.0",left+18,top+561,752,23,12,Muted);
         }

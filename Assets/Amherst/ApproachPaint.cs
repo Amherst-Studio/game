@@ -97,11 +97,13 @@ namespace Amherst {
                 int start=queuedMarks;
                 float low=float.PositiveInfinity,high=float.NegativeInfinity;
                 for(int k=0;k<raw.Length;){
-                    var mark=swatchMarks[raw[k++]];
+                    int kind=raw[k++];
+                    var mark=swatchMarks[kind];
+                    float lift=kind==2&&PaintClean.On?.043f-PaintClean.StripDrop:.043f;
                     for(int v=0;v<3;v++,k+=4){
                         float x=i*144-76+(raw[k]+256*raw[k+1])*.0025f;
                         float z=j*144-76+(raw[k+2]+256*raw[k+3])*.0025f;
-                        float h=PaintedHeight(x,z)+.043f;
+                        float h=PaintedHeight(x,z)+lift;
                         if(h<low)low=h;if(h>high)high=h;
                         mark.point=new Vector3(center.x+x,h,-center.y-z);
                         markingBuffer[queuedMarks++]=mark;

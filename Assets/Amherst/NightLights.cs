@@ -1,0 +1,560 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
+using Debug=UnityEngine.Debug;
+
+namespace Amherst
+{
+    // The town after dark: a few real spot lights on the street lamps nearest the camera, additive glows
+    // and ground pools for every lamp of the streamed cells, lit windows and porch lights.
+    // By day nothing is updated or drawn.
+    internal sealed class NightRig
+    {
+        public sealed class Lamp{
+            public Vector3 lens,ground;
+            public float slopeX,slopeZ;
+            public float height=7.6f;  // above the ground
+            public float power=1,reach=8.2f,halo=.62f,pull=.45f,range=23,angle=152;
+            public float lit;          // weight of the real light standing in this lamp
+            public bool held;
+        }
+        sealed class Slot{
+            public Light light;
+            public Lamp lamp;
+            public float weight,shown=-1;
+        }
+        public const int MaxLights=10;
+        public readonly Dictionary<Vector2Int,Lamp[]> lamps=new Dictionary<Vector2Int,Lamp[]>(64);
+        public Material glow,pane,glass;
+        public Mesh quad;
+        public readonly Matrix4x4[] batch=new Matrix4x4[1023];
+        readonly Slot[] slots=new Slot[MaxLights];
+        readonly Lamp[] best=new Lamp[MaxLights];
+        readonly float[] bestScore=new float[MaxLights];
+        public float candela=100000,glowGain=1,poolGain=1.4f,windowGain=1;
+        public int activeLights,drawnGlows,drawnPools,drawnWindows,drawnPorches,reassigned;
+        public bool snap=true,muted,announced;
+        public readonly Stopwatch clock=new Stopwatch();
+        public double stepMs,drawMs;
+        GameObject root;
+
+        // 0 by day .. 1 when the lamps are fully up. Continuous with the clock, so nothing switches.
+        public static float Lamps=>Ramp(.015f,.42f,Valley.Night);
+        public static float Ramp(float a,float b,float x){float t=Mathf.Clamp01((x-a)/(b-a));return t*t*(3-2*t);}
+
+        public bool Init(){
+            glow=Valley.NewMaterial("NightGlow");pane=Valley.NewMaterial("NightPane");glass=Valley.NewMaterial("NightPane");
+            if(glow==null||pane==null||glass==null||glow.shader.name!="Amherst/Fx/NightGlow"||pane.shader.name!="Amherst/Fx/NightPane")return false;
+            pane.SetTexture("_MainTex",Resources.Load<Texture2D>("Sashes"));
+            glass.SetFloat("_World",1);glass.SetFloat("_Plain",1);
+            quad=new Mesh{name="Night quad",
+                vertices=new[]{new Vector3(-.5f,-.5f,0),new Vector3(.5f,-.5f,0),new Vector3(.5f,.5f,0),new Vector3(-.5f,.5f,0)},
+                uv=new[]{new Vector2(0,0),new Vector2(1,0),new Vector2(1,1),new Vector2(0,1)},
+                triangles=new[]{0,1,2,0,2,3}};
+            quad.bounds=new Bounds(Vector3.zero,Vector3.one);
+            root=new GameObject("Night lamp pool");
+            for(int i=0;i<MaxLights;i++){
+                var go=new GameObject("Night lamp "+i);
+                go.transform.SetParent(root.transform,false);
+                var light=go.AddComponent<Light>();light.type=LightType.Spot;
+                var hd=go.AddComponent<HDAdditionalLightData>();
+                light.lightUnit=LightUnit.Candela;
+                light.spotAngle=152;light.innerSpotAngle=70;light.range=23;
+                light.color=new Color(1,.76f,.49f);light.useColorTemperature=false;
+                light.shadows=LightShadows.None;light.intensity=0;
+                hd.volumetricDimmer=0;hd.affectsVolumetric=false;
+                go.transform.rotation=Quaternion.LookRotation(Vector3.down,Vector3.forward);
+                light.enabled=false;
+                slots[i]=new Slot{light=light};
+            }
+            return true;
+        }
+        public void Sleep(){
+            if(activeLights==0&&snap)return;
+            for(int i=0;i<MaxLights;i++){
+                var s=slots[i];
+                if(s.lamp!=null){s.lamp.held=false;s.lamp.lit=0;s.lamp=null;}
+                s.weight=0;s.shown=-1;
+                if(s.light!=null)s.light.enabled=false;
+            }
+            activeLights=0;drawnGlows=drawnPools=drawnWindows=drawnPorches=0;snap=true;
+        }
+        // Forget lamps of a cell that is leaving.
+        public void Drop(Vector2Int key){
+            if(!lamps.TryGetValue(key,out var list))return;
+            for(int i=0;i<MaxLights;i++){
+                var s=slots[i];
+                if(s==null||s.lamp==null||Array.IndexOf(list,s.lamp)<0)continue;
+                s.lamp=null;s.weight=0;s.shown=-1;s.light.enabled=false;
+            }
+            lamps.Remove(key);
+        }
+        // Keep the real lights on the lamps nearest to a point a little ahead of the camera.
+        public void Step(Vector3 eye,Vector3 forward){
+            float up=Lamps;
+            if(up<=0||muted){Sleep();return;}
+            clock.Restart();
+            int want=Mathf.Clamp(Mathf.RoundToInt(8*Valley.Quality),4,MaxLights);
+            var flat=new Vector3(forward.x,0,forward.z);
+            flat=flat.sqrMagnitude>1e-4f?flat.normalized:Vector3.zero;
+            var focus=eye+flat*15;
+            for(int i=0;i<want;i++){best[i]=null;bestScore[i]=float.MaxValue;}
+            foreach(var pair in lamps){
+                var list=pair.Value;
+                for(int k=0;k<list.Length;k++){
+                    var lamp=list[k];
+                    float ex=lamp.lens.x-eye.x,ez=lamp.lens.z-eye.z;
+                    if(ex*ex+ez*ez>75*75)continue;
+                    float x=lamp.lens.x-focus.x,z=lamp.lens.z-focus.z,score=x*x+z*z;
+                    if(lamp.held)score=score*.7f-12;
+                    if(score>=bestScore[want-1])continue;
+                    int at=want-1;
+                    while(at>0&&bestScore[at-1]>score){bestScore[at]=bestScore[at-1];best[at]=best[at-1];at--;}
+                    bestScore[at]=score;best[at]=lamp;
+                }
+            }
+            float change=snap?1:Mathf.Min(Valley.RealDt,.05f)*3;
+            activeLights=0;
+            for(int i=0;i<MaxLights;i++){
+                var s=slots[i];
+                bool keep=false;
+                if(s.lamp!=null)for(int k=0;k<want;k++)if(best[k]==s.lamp){keep=true;best[k]=null;break;}
+                if(s.lamp!=null&&!keep){
+                    s.weight=Mathf.Max(0,s.weight-change);s.lamp.lit=s.weight;
+                    if(s.weight<=0||snap){s.lamp.held=false;s.lamp.lit=0;s.lamp=null;s.weight=0;}
+                }else if(s.lamp!=null){s.weight=Mathf.Min(1,s.weight+change);s.lamp.lit=s.weight;}
+            }
+            // Free slots take the best lamps that have no light yet.
+            int next=0;
+            for(int i=0;i<want;i++){
+                var s=slots[i];
+                if(s.lamp!=null)continue;
+                while(next<want&&(best[next]==null||best[next].held))next++;
+                if(next>=want)break;
+                var lamp=best[next++];
+                s.lamp=lamp;lamp.held=true;s.light.range=lamp.range;s.light.spotAngle=lamp.angle;s.weight=snap?1:change;lamp.lit=s.weight;s.shown=-1;
+                s.light.transform.position=lamp.lens+Vector3.down*(lamp.height<6.5f?.45f:.3f);
+                if(!snap)reassigned++;
+            }
+            for(int i=0;i<MaxLights;i++){
+                var s=slots[i];
+                float level=0;
+                if(s.lamp!=null){
+                    float x=s.lamp.lens.x-eye.x,z=s.lamp.lens.z-eye.z;
+                    level=s.weight*up*(1-Ramp(52,73,Mathf.Sqrt(x*x+z*z)));
+                }
+                bool on=level>.002f;
+                if(on)activeLights++;
+                if(s.light.enabled!=on)s.light.enabled=on;
+                if(on&&Mathf.Abs(level-s.shown)>.001f){s.shown=level;s.light.intensity=candela*level*s.lamp.power;}
+            }
+            if(activeLights>0||lamps.Count>0)snap=false;
+            stepMs=clock.Elapsed.TotalMilliseconds;
+        }
+        public void Destroy(){
+            if(glow!=null)UnityEngine.Object.Destroy(glow);
+            if(pane!=null)UnityEngine.Object.Destroy(pane);
+            if(glass!=null)UnityEngine.Object.Destroy(glass);
+            if(quad!=null)UnityEngine.Object.Destroy(quad);
+            if(root!=null)UnityEngine.Object.Destroy(root);
+            lamps.Clear();
+        }
+    }
+
+    public sealed partial class Neighborhood
+    {
+        internal NightRig nightRig;
+        const int NightKits=64;
+        sealed class NightKit{
+            public Mesh windows;
+            public float[] pick;       // the shader's per-window numbers, for counting
+            public int[] kind;
+            public Vector3 porch;      // porch lamp in model space
+            public bool hasPorch;
+            public readonly Matrix4x4[] poses=new Matrix4x4[128];
+            public int count;
+        }
+        NightKit[] nightKits;
+        readonly Vector3[] nightPorches=new Vector3[400];
+        Vector4 nightShares;
+        static readonly int NightLitId=Shader.PropertyToID("_Lit");
+        internal int NightKitCount{get;private set;}
+        internal int NightWindowPanes{get;private set;}
+        Vector3 nightLensCentre;
+
+        // Window meshes cut from the house kit: the glass triangles of each model, one random number per window.
+        internal void NightInit(NightRig rig){
+            nightRig=rig;
+            nightLensCentre=models[firstPole+7].bounds.center;
+            NightReadLamps();
+            NightReadPoles();
+            nightKits=new NightKit[NightKits];
+            for(int id=24;id<NightKits&&id<Data.models.Count;id++){
+                if(!(id<40||SmallLanding(id)))continue;
+                var buffers=DecodeSurface(Data.models[id],SmallLanding(id)?id-26:id);
+                if(buffers.groups==null||buffers.groupCount<3)continue;
+                var kit=NightCut(id,buffers.vertices,buffers.uv,buffers.groups[2]);
+                if(kit!=null){nightKits[id]=kit;NightKitCount++;}
+            }
+        }
+        NightKit NightCut(int id,Vector3[] from,Vector2[] uv,List<int> glass){
+            if(glass.Count<3)return null;
+            int triangles=glass.Count/3;
+            var parent=new int[triangles];
+            for(int i=0;i<triangles;i++)parent[i]=i;
+            int Root(int i){while(parent[i]!=i)i=parent[i]=parent[parent[i]];return i;}
+            // Triangles that share a corner belong to one window.
+            var corner=new Dictionary<Vector3Int,int>();
+            for(int i=0;i<glass.Count;i++){
+                var v=from[glass[i]];
+                var key=new Vector3Int(Mathf.RoundToInt(v.x*200),Mathf.RoundToInt(v.y*200),Mathf.RoundToInt(v.z*200));
+                if(corner.TryGetValue(key,out int other))parent[Root(i/3)]=Root(other);else corner[key]=i/3;
+            }
+            var sum=new Vector4[triangles];
+            for(int i=0;i<glass.Count;i++){var v=from[glass[i]];sum[Root(i/3)]+=new Vector4(v.x,v.y,v.z,1);}
+            var position=new Vector3[glass.Count];var pane=new Vector2[glass.Count];var room=new Vector2[glass.Count];var order=new int[glass.Count];
+            var kit=new NightKit();
+            var picks=new List<float>();var kinds=new List<int>();
+            var number=new int[triangles];
+            for(int i=0;i<triangles;i++)number[i]=-1;
+            float front=float.MaxValue;
+            for(int i=0;i<glass.Count;i++){
+                int w=Root(i/3);
+                float height=sum[w].y/sum[w].w;
+                int kind=height<2.9f?0:1;
+                if(number[w]<0){
+                    number[w]=picks.Count;
+                    picks.Add(Valley.Hash01(id*977+picks.Count,11));
+                    kinds.Add(kind);
+                    // The front of a house faces model -z.
+                    if(kind==0)front=Mathf.Min(front,sum[w].z/sum[w].w);
+                }
+                position[i]=from[glass[i]];pane[i]=uv[glass[i]];order[i]=i;
+                room[i]=new Vector2(picks[number[w]],Valley.Hash01(id*977+number[w],12)*.999f+2*kind);
+            }
+            kit.pick=picks.ToArray();kit.kind=kinds.ToArray();
+            kit.windows=new Mesh{name="Night windows "+id,vertices=position,uv=pane,uv2=room,triangles=order};
+            kit.windows.RecalculateBounds();kit.windows.UploadMeshData(true);
+            if(front<0){kit.porch=new Vector3(.95f,2.45f,front-.12f);kit.hasPorch=true;}
+            NightWindowPanes+=picks.Count;
+            return kit;
+        }
+        internal void NightRelease(){
+            if(nightKits!=null)foreach(var kit in nightKits)if(kit!=null&&kit.windows!=null)Destroy(kit.windows);
+            nightKits=null;nightRig=null;
+            if(nightArm!=null)Destroy(nightArm);
+        }
+        // Lamp heads that are part of the town geometry (post lanterns downtown, arm lamps on the wider roads).
+        readonly Dictionary<Vector2Int,List<Vector4>> nightModelled=new Dictionary<Vector2Int,List<Vector4>>();
+        internal int NightModelledCount{get;private set;}
+        void NightReadLamps(){
+            var file=Resources.Load<TextAsset>("NightLamps");
+            if(file==null)return;
+            var plain=System.Globalization.CultureInfo.InvariantCulture;
+            foreach(var line in file.text.Split('\n')){
+                var f=line.Split(',');
+                if(line.StartsWith("#")||f.Length!=4)continue;
+                if(!int.TryParse(f[0],out int kind)||!float.TryParse(f[1],System.Globalization.NumberStyles.Float,plain,out float x)||
+                   !float.TryParse(f[2],System.Globalization.NumberStyles.Float,plain,out float y)||
+                   !float.TryParse(f[3],System.Globalization.NumberStyles.Float,plain,out float z))continue;
+                var cell=WorldData.Cell(new Vector2(x,z));
+                if(!nightModelled.TryGetValue(cell,out var list))nightModelled[cell]=list=new List<Vector4>();
+                list.Add(new Vector4(x,y,-z,kind));
+                NightModelledCount++;
+            }
+            Resources.UnloadAsset(file);
+        }
+        // Lamps on the wooden poles that are baked into the town geometry: an arm toward the road and a cobra
+        // head, only where houses stand near, 34 m or more apart. The arm is drawn while the lamps are on, so
+        // the day picture does not change.
+        readonly Dictionary<Vector2Int,List<(Matrix4x4 arm,Vector3 lens)>> nightPoles=new Dictionary<Vector2Int,List<(Matrix4x4,Vector3)>>();
+        Mesh nightArm;
+        void NightReadPoles(){
+            var file=Resources.Load<TextAsset>("NightPoles");
+            if(file==null||!homesOn||fabric==null)return;
+            var plain=System.Globalization.CultureInfo.InvariantCulture;
+            var existing=new List<Vector2>();
+            foreach(var list in nightModelled.Values)foreach(var v in list)existing.Add(new Vector2(v.x,-v.z));
+            foreach(var page in waysideIndex.Values)for(int k=0;k<page.posts;k++){
+                int at=page.start+k*16;
+                if((waysideData[at+12]&3)!=0)existing.Add(new Vector2(BitConverter.ToSingle(waysideData,at),BitConverter.ToSingle(waysideData,at+4)));
+            }
+            var chosen=new List<Vector2>();
+            int poles=0;
+            foreach(var line in file.text.Split('\n')){
+                var f=line.Split(',');
+                if(line.StartsWith("#")||f.Length!=3)continue;
+                var p=new Vector2(float.Parse(f[0],plain),float.Parse(f[2],plain));
+                poles++;
+                bool near=false;
+                foreach(var other in existing)if((other-p).sqrMagnitude<24*24){near=true;break;}
+                if(!near)foreach(var other in chosen)if((other-p).sqrMagnitude<34*34){near=true;break;}
+                if(near)continue;
+                int homes=0;
+                foreach(var b in fabric.buildings){
+                    float x=(b.lo.x+b.hi.x)*.5f-p.x,z=(b.lo.y+b.hi.y)*.5f-p.y;
+                    if(x*x+z*z<60*60&&++homes>=4)break;
+                }
+                if(homes<4||!RoadSide(p,out var road))continue;
+                var foot=Data.World(p);
+                var toward=new Vector3(road.x-p.x,0,p.y-road.y).normalized;
+                if(toward==Vector3.zero)continue;
+                var cell=WorldData.Cell(p);
+                if(!nightPoles.TryGetValue(cell,out var here))nightPoles[cell]=here=new List<(Matrix4x4,Vector3)>();
+                here.Add((Matrix4x4.TRS(foot,Quaternion.LookRotation(toward),Vector3.one),foot+toward*2.25f+Vector3.up*7.55f));
+                chosen.Add(p);
+            }
+            Resources.UnloadAsset(file);
+            // The arm and the head, out along +z from the pole.
+            var cube=GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var box=cube.GetComponent<MeshFilter>().sharedMesh;
+            cube.SetActive(false);Destroy(cube);
+            nightArm=new Mesh{name="Night pole arm"};
+            nightArm.CombineMeshes(new[]{
+                new CombineInstance{mesh=box,transform=Matrix4x4.TRS(new Vector3(0,7.72f,1.05f),Quaternion.identity,new Vector3(.09f,.09f,2.1f))},
+                new CombineInstance{mesh=box,transform=Matrix4x4.TRS(new Vector3(0,7.66f,2.25f),Quaternion.identity,new Vector3(.3f,.17f,.6f))}},true,true);
+            Debug.Log($"AMHERST night homes: {chosen.Count} lamps on {poles} baked utility poles");
+        }
+        NightRig.Lamp NightLamp(Vector3 lens,float kind){
+            var map=new Vector2(lens.x,-lens.z);
+            var lamp=new NightRig.Lamp{lens=lens,ground=Data.World(map)};
+            float height=lens.y-lamp.ground.y;
+            // On a bridge or over a cutting the ground is far below: keep the pool near the lamp.
+            if(height<2.5f||height>11){height=kind==0?4.7f:7.6f;lamp.ground.y=lens.y-height;}
+            lamp.height=height;
+            float low=Mathf.Clamp(height/7.6f,.55f,1);
+            lamp.power=low*low;
+            lamp.reach=8.2f*Mathf.Lerp(.6f,1,Mathf.InverseLerp(.55f,1,low));
+            // Lanterns glow all round, from a globe wider than a road lamp's lens.
+            if(kind==0){lamp.halo=.95f;lamp.pull=.55f;}
+            else if(kind==1){lamp.halo=.8f;lamp.pull=.45f;}
+            // Ground slope as a normal (x,1,z) in world axes.
+            lamp.slopeX=-(Data.Height(map+new Vector2(3,0))-Data.Height(map-new Vector2(3,0)))/6;
+            lamp.slopeZ=(Data.Height(map+new Vector2(0,3))-Data.Height(map-new Vector2(0,3)))/6;
+            return lamp;
+        }
+        partial void NightBlockAttached(Block block){
+            if(nightRig==null)return;
+            var cell=block.tile.cell;
+            nightRig.Drop(cell);
+            var found=new List<NightRig.Lamp>();
+            if(block.tile.roadside!=null)foreach(var part in block.tile.roadside)
+                if(part.kind==7)found.Add(NightLamp(part.pose.MultiplyPoint3x4(nightLensCentre),2));
+            if(nightModelled.TryGetValue(cell,out var modelled))foreach(var v in modelled)
+                found.Add(NightLamp(new Vector3(v.x,v.y,v.z),v.w));
+            if(nightPoles.TryGetValue(cell,out var poles))foreach(var pole in poles)
+                found.Add(NightLamp(pole.lens,2));
+            // Residential lamps throw wide, so that the pools of neighbouring poles meet.
+            foreach(var lamp in found)if(homesOn&&lamp.height>6.5f){lamp.reach=13;lamp.range=30;lamp.angle=160;}
+            Lots10Lamps(cell,found);   // after that: shop lots have their own, stronger lamps
+            if(found.Count>0)nightRig.lamps[cell]=found.ToArray();
+        }
+        partial void NightBlockRetired(Block block){nightRig?.Drop(block.tile.cell);}
+
+        // Share of windows lit: ground floors, upper floors, shops.
+        internal static Vector3 NightShares(float hour){
+            float h=hour<12?hour+24:hour;                  // 12 .. 36
+            float ground=NightCurve(h,.3f,.5f,.62f,.55f,.42f,.24f,.11f,.035f,.06f,.3f,.2f);
+            float upper=NightCurve(h,.16f,.3f,.42f,.48f,.4f,.24f,.09f,.025f,.05f,.26f,.16f);
+            float shop=NightCurve(h,.8f,.85f,.82f,.7f,.42f,.26f,.18f,.14f,.14f,.35f,.6f);
+            return new Vector3(ground,upper,shop);
+        }
+        static float NightCurve(float h,float at17,float at18,float at20,float at21,float at22,float at23,float at25,float at27,float at29,float at31,float at32){
+            if(h<=17)return at17;if(h<=18)return Mathf.Lerp(at17,at18,h-17);
+            if(h<=20)return Mathf.Lerp(at18,at20,(h-18)/2);if(h<=21)return Mathf.Lerp(at20,at21,h-20);
+            if(h<=22)return Mathf.Lerp(at21,at22,h-21);if(h<=23)return Mathf.Lerp(at22,at23,h-22);
+            if(h<=25)return Mathf.Lerp(at23,at25,(h-23)/2);if(h<=27)return Mathf.Lerp(at25,at27,(h-25)/2);
+            if(h<=29)return Mathf.Lerp(at27,at29,(h-27)/2);if(h<=31)return Mathf.Lerp(at29,at31,(h-29)/2);
+            return Mathf.Lerp(at31,at32,Mathf.Clamp01(h-31));
+        }
+
+        partial void NightDraw(Camera cam){
+            var rig=nightRig;
+            if(rig==null)return;
+            float up=NightRig.Lamps;
+            // The heads come on at sunset, before the pools they throw can be seen.
+            float head=Valley.Off("shopfronts")?up:Mathf.Max(up,.85f*NightRig.Ramp(.78f,.96f,Valley.Dusk));
+            if(head<=0||rig.muted){rig.drawnGlows=rig.drawnPools=rig.drawnWindows=rig.drawnPorches=0;return;}
+            rig.clock.Restart();
+            var eye=cam.transform.position;
+            float dark=NightRig.Ramp(.02f,.55f,Valley.Night);
+            var share=NightShares(Valley.Hour);
+            var lit=new Vector4(share.x,share.y,share.z,.62f*dark*rig.windowGain);
+            if(lit!=nightShares){nightShares=lit;rig.pane.SetVector(NightLitId,lit);}
+            rig.glass.SetVector(NightLitId,new Vector4(share.x,share.y,share.z,.3f*dark*rig.windowGain));
+            int porches=NightWindows(rig,eye,share);
+            NightGlows(rig,eye,up,head,porches);
+            NightArms(eye);
+            if(!rig.announced&&Queued==0){
+                rig.announced=true;
+                int lamps=0;
+                foreach(var pair in rig.lamps)lamps+=pair.Value.Length;
+                Debug.Log($"AMHERST night ready: lamps {lamps} in {rig.lamps.Count} cells ({NightModelledCount} modelled heads town-wide), window kits {NightKitCount} with {NightWindowPanes} windows, real lights up to {Mathf.Clamp(Mathf.RoundToInt(8*Valley.Quality),4,NightRig.MaxLights)}");
+            }
+            rig.drawMs=rig.clock.Elapsed.TotalMilliseconds;
+        }
+        void NightArms(Vector3 eye){
+            if(nightArm==null)return;
+            var centre=WorldData.Cell(new Vector2(eye.x,-eye.z));
+            var args=new RenderParams(metal){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
+            for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+                var key=centre+new Vector2Int(i,j);
+                if(!active.ContainsKey(key)||!nightPoles.TryGetValue(key,out var here))continue;
+                foreach(var pole in here)if(Valley.Visible(pole.lens,3))Graphics.RenderMesh(args,nightArm,0,pole.arm);
+            }
+        }
+        int NightWindows(NightRig rig,Vector3 eye,Vector3 share){
+            rig.drawnWindows=0;
+            int porches=0;
+            var centre=WorldData.Cell(new Vector2(eye.x,-eye.z));
+            int reach=Valley.Quality>.7f?3:2;
+            for(int j=-reach;j<=reach;j++)for(int i=-reach;i<=reach;i++){
+                var key=centre+new Vector2Int(i,j);
+                if(streetHomes.TryGetValue(key,out var group)&&GeometryUtility.TestPlanesAABB(planes,group.bounds)){
+                    var sites=group.sites;
+                    for(int s=0;s<sites.Count;s++){
+                        var site=sites[s];
+                        if(site.custom&&cherry.activeSelf)continue;
+                        var c=site.center;
+                        if(!Valley.Visible(c,site.reach))continue;
+                        NightHouse(rig,HomeModel(site.slot),site.matrix,share,eye,ref porches);
+                    }
+                }
+                if(!active.TryGetValue(key,out var block))continue;
+                foreach(var batch in block.elements){
+                    int id=batch.Key;
+                    if(id>=38&&id<40){
+                        foreach(var pose in batch.Value)if(InView(localBoxes[id],pose))NightHouse(rig,id,pose,share,eye,ref porches);
+                    }else if(id>=40&&id<=43){
+                        // Shop fronts: their dark upper glass.
+                        var mesh=models[id];
+                        if(mesh.subMeshCount<=5||mesh.GetIndexCount(5)==0)continue;
+                        int n=0;
+                        foreach(var pose in batch.Value)if(n<1023&&InView(localBoxes[id],pose))rig.batch[n++]=pose;
+                        if(n>0)Graphics.RenderMeshInstanced(NightArgs(rig.glass),mesh,5,rig.batch,n);
+                    }
+                }
+                NightGlass(rig,block.details);
+            }
+            for(int j=0;j<sites.Length;j++)if(sites[j].activeSelf)NightGlass(rig,localDetails[j]);
+            for(int id=24;id<NightKits;id++){
+                var kit=nightKits[id];
+                if(kit!=null&&kit.count>0)NightFlush(rig,kit);
+            }
+            return porches;
+        }
+        static RenderParams NightArgs(Material mat)=>new RenderParams(mat){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
+        // Sub-mesh 5 of the town's building meshes is their plain dark glass.
+        void NightGlass(NightRig rig,Mesh mesh){
+            if(mesh==null||mesh.subMeshCount<=5||mesh.GetIndexCount(5)==0||!Valley.Visible(mesh.bounds))return;
+            Graphics.RenderMesh(NightArgs(rig.glass),mesh,5,Matrix4x4.identity);
+        }
+        void NightHouse(NightRig rig,int id,in Matrix4x4 m,Vector3 share,Vector3 eye,ref int porches){
+            var kit=nightKits[id];
+            if(kit==null)return;
+            kit.poses[kit.count++]=m;
+            if(kit.count==kit.poses.Length)NightFlush(rig,kit);
+            float dx=m.m03-eye.x,dz=m.m23-eye.z;
+            // Porch lights: two homes in five, fewer as the night goes on.
+            if(kit.hasPorch&&porches<nightPorches.Length&&dx*dx+dz*dz<260*260){
+                float chance=Valley.Hash01(m.m03,m.m23,71);
+                if(homesOn){
+                    if(chance<homeShare.z){
+                        nightPorches[porches++]=m.MultiplyPoint3x4(kit.porch);
+                        if(dx*dx+dz*dz<HomeSpillRange*HomeSpillRange){
+                            var at=(Vector4)m.MultiplyPoint3x4(kit.porch);at.w=1;
+                            homeOldPorches.Add(at);homeOldAhead.Add(m.MultiplyVector(Vector3.back).normalized);
+                        }
+                    }
+                }else if(chance<.42f*Mathf.Clamp01(.3f+share.y*1.8f))nightPorches[porches++]=m.MultiplyPoint3x4(kit.porch);
+            }
+        }
+        void NightFlush(NightRig rig,NightKit kit){
+            Graphics.RenderMeshInstanced(NightArgs(rig.pane),kit.windows,0,kit.poses,kit.count);
+            rig.drawnWindows+=kit.count;
+            kit.count=0;
+        }
+        // One instance per light: see NightGlow.shader for the layout of the matrix.
+        static void NightInstance(ref Matrix4x4 m,Vector3 at,float radius,float a,float b,float r,float g,float blue,float mode){
+            m.m00=radius;m.m10=a;m.m20=b;m.m30=0;
+            m.m01=r;m.m11=g;m.m21=blue;m.m31=0;
+            m.m02=mode;m.m12=0;m.m22=1;m.m32=0;
+            m.m03=at.x;m.m13=at.y;m.m23=at.z;m.m33=1;
+        }
+        void NightGlows(NightRig rig,Vector3 eye,float up,float head,int porches){
+            var args=NightArgs(rig.glow);
+            args.worldBounds=new Bounds(eye,Vector3.one*4000);
+            int count=0;
+            rig.drawnGlows=rig.drawnPools=0;
+            float wet=Valley.Rain;
+            float glow=head*rig.glowGain*(1-.2f*wet),pool=up*rig.poolGain*(1+.15f*wet);
+            foreach(var pair in rig.lamps){
+                var list=pair.Value;
+                for(int k=0;k<list.Length;k++){
+                    var lamp=list[k];
+                    if(count>rig.batch.Length-2){Graphics.RenderMeshInstanced(args,rig.quad,0,rig.batch,count);count=0;}
+                    if(Valley.Visible(lamp.lens,2.5f)){
+                        NightInstance(ref rig.batch[count++],lamp.lens+Vector3.down*.04f,lamp.halo,lamp.pull,0,2.6f*glow,1.75f*glow,.92f*glow,0);
+                        rig.drawnGlows++;
+                    }
+                    if(Valley.Visible(lamp.ground,Mathf.Max(9,lamp.reach))){
+                        // Where a real light stands, the painted pool almost gives way to it.
+                        float p=pool*(1-.8f*lamp.lit)*Mathf.Min(lamp.power,2);
+                        NightInstance(ref rig.batch[count++],lamp.ground+Vector3.up*.17f,lamp.reach,lamp.slopeX,lamp.slopeZ,.07f*p,.047f*p,.024f*p,1);
+                        rig.drawnPools++;
+                    }
+                }
+            }
+            rig.drawnPorches=0;
+            // With night homes on, HomesDraw lights the porches instead.
+            for(int i=0;i<porches&&!homesOn;i++){
+                var at=nightPorches[i];
+                if(!Valley.Visible(at,3))continue;
+                if(count>rig.batch.Length-2){Graphics.RenderMeshInstanced(args,rig.quad,0,rig.batch,count);count=0;}
+                NightInstance(ref rig.batch[count++],at,.2f,.25f,0,1.9f*glow,1.2f*glow,.55f*glow,0);
+                // The porch floor and the step below the lamp.
+                NightInstance(ref rig.batch[count++],at+Vector3.down*1.95f,2.3f,0,0,.075f*pool,.047f*pool,.022f*pool,1);
+                rig.drawnPorches++;
+            }
+            if(count>0)Graphics.RenderMeshInstanced(args,rig.quad,0,rig.batch,count);
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        NightRig nightRig;
+        partial void NightStart(){
+            if(town==null||lens==null||data==null)return;
+            var rig=new NightRig();
+            if(!rig.Init()){rig.Destroy();Debug.LogWarning("AMHERST night: shader materials missing, staying off");return;}
+            NightTuning(rig);
+            town.NightInit(rig);
+            nightRig=rig;
+        }
+        // For one run: -nightTune lamp=42000,glow=1,pool=1,window=1
+        void NightTuning(NightRig rig){
+            var line=Environment.GetCommandLineArgs();
+            int at=Array.IndexOf(line,"-nightTune");
+            if(at<0||at+1>=line.Length)return;
+            foreach(var item in line[at+1].Split(',')){
+                var pair=item.Split('=');
+                if(pair.Length!=2||!float.TryParse(pair[1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float v))continue;
+                if(pair[0]=="lamp")rig.candela=v;else if(pair[0]=="glow")rig.glowGain=v;
+                else if(pair[0]=="pool")rig.poolGain=v;else if(pair[0]=="window")rig.windowGain=v;
+            }
+        }
+        partial void NightLate(float dt){
+            if(nightRig==null||lens==null)return;
+            var at=lens.transform;
+            nightRig.Step(at.position,at.forward);
+        }
+        partial void NightReset(){if(nightRig!=null)nightRig.snap=true;}
+        partial void NightDispose(){
+            if(nightRig==null)return;
+            nightRig.Destroy();nightRig=null;
+        }
+    }
+}

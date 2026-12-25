@@ -24,6 +24,10 @@ Shader "Amherst/ShopWindows" {
     SAMPLER(sampler_SkyLayer);
     float _Grey,_Mist,_Evening,_Classroom,_House;
     float _Cherry;
+    float4 _ValleyClimate;float _AmherstCycle;
+    // Set by NightTown.cs. Zero (feature off) keeps the old fixed choice.
+    float4 _ValleyHomes;   // share of homes awake, share of their windows lit, -, on
+    float4 _ValleyShops;   // hour on a 12..36 clock, on
     struct V {float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float2 pane:TEXCOORD2;};
     // The static site vertices are already absolute, with their own normals.
     V Vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0) {
@@ -44,6 +48,16 @@ Shader "Amherst/ShopWindows" {
        float draw=noise1(key+82.);
        float dye=noise1(key+9.);
        float lit=_Evening*step(.49,noise1(key+13.));
+       float bright=.8;
+       if(_ValleyHomes.w>.5){
+          // Hourly, like the record-built houses. 175 Cherry keeps late hours.
+          float own=step(length(i.world.xz-float2(661.5,1018.)),11.);
+          float house=lerp(noise1(dot(floor(i.world.xz/21.),float2(7.,53.))+5.),.3,own);
+          // An asleep cell keeps a few lamps, so no house reads as abandoned.
+          float awake=step(house,_ValleyHomes.x);
+          lit=_Evening*step(noise1(key+13.),_ValleyHomes.y*lerp(.35,1.,awake)*lerp(1.,1.3,own));
+          bright=1.9;
+       }
        float3 amber=float3(.38,.196,.068)*lit;
        float2 sight=ray*float2(-.93,.68);
        // Three depths. An unobstructed strip of warm back wall remains
@@ -96,8 +110,11 @@ Shader "Amherst/ShopWindows" {
        reflection=lerp(float3(.079,.081,.077),reflection,smoothstep(-.19,-.018,R.y));
        float glancing=1.-saturate(facing);
        float fresnel=.258+.045*seed+.51*glancing*glancing*glancing;
-       float3 color=lerp(interior,reflection*(1.-.52*_Evening-.115*_Grey),fresnel);
-       color=lerp(color,float3(.283,.32,.35),1.-exp(-dist*lerp(.00076,.0083,_Mist)));
+       float gain=lerp(1.,.08,_ValleyClimate.x);
+       float evening=_AmherstCycle>.5?saturate(_ValleyClimate.x+_ValleyClimate.y*.5):_Evening;
+       interior*=lerp(gain,bright,lit);
+       float3 color=lerp(interior,reflection*gain*(1.-.52*evening-.115*_Grey),fresnel);
+       color=lerp(color,float3(.283,.32,.35)*gain,1.-exp(-dist*lerp(.00076,.0083,_Mist)));
        return float4(color,1.);
     }
     float4 Frag(V i):SV_Target {
@@ -124,6 +141,7 @@ Shader "Amherst/ShopWindows" {
        // Painted district shop IDs start at 1000. View rays intersect a
        // foreground display, a row of pendants and a deeper counter.
        bool store=i.pane.x>=1000.&&_House<.5&&_Classroom<.5;
+       float3 shopRoom=0;float shopOpen=0;
        if(store){
           float shop=fmod(i.pane.x,1000.);
           bool stacks=i.pane.x>=2000.&&i.pane.x<3000.;
@@ -163,6 +181,18 @@ Shader "Amherst/ShopWindows" {
           if(doorway)inside*=.37;
           inside=lerp(inside,cover*warm,mask*stock*(1.-smoothstep(.41,1.35,fwidth(shelf.x))));
           inside+=lamp*float3(.185,.128,.068);
+          // Open shops: most close near 22:00, one in four later. The same
+          // rule runs in NightTown.cs for the light on the sidewalk.
+          if(_ValleyShops.y>.5){
+             float closes=seed<.75?21.75+seed*.66:23.+(seed-.75)*4.;
+             shopOpen=max(1.-smoothstep(closes-.04,closes+.04,_ValleyShops.x),smoothstep(30.9,31.1,_ValleyShops.x));
+             float3 wall=lerp(float3(.50,.33,.17),float3(.44,.36,.25),noise1(shop+31.));
+             wall*=(.55+.55*smoothstep(.2,2.9,mid.y))*(1.-.45*timber);
+             shopRoom=wall+inside*1.7+gold*(glow*.3+fixture*shade*.9)+lamp*float3(.3,.24,.16);
+             if(stacks)shopRoom=lerp(shopRoom,cover*1.35+.05,mask*.8);
+             if(doorway)shopRoom*=.75;
+             shopRoom*=(.8+.4*noise1(shop+17.))*float3(1.05,.91,.7);
+          }
        }
        // Only Wildwood classroom windows carry 512+ keys. The low keys
        // identify the door lights, sidelights and transoms.
@@ -323,9 +353,17 @@ Shader "Amherst/ShopWindows" {
           env=lerp(env,across,edge*.63*smoothstep(.15,1.89,h+opposite.y));
           fresnel=.32+.51*pow(1.-facing,2.);
        }
-       float3 color=inside*(1.-fresnel)+env*fresnel*(1.-_Evening*.43-_Grey*.14);
+       // At night only warm lamp-lit parts of a room keep their brightness.
+       float gain=lerp(1.,.08,_ValleyClimate.x);
+       float evening=_AmherstCycle>.5?saturate(_ValleyClimate.x+_ValleyClimate.y*.5):_Evening;
+       float warmLit=_Evening*saturate((inside.r-inside.b-.03)*7.);
+       inside*=lerp(gain,.75,warmLit);
+       float shopping=shopOpen*_Evening*saturate(max(_ValleyClimate.x,_ValleyClimate.y*.8));
+       inside=lerp(inside,shopRoom,shopping);
+       fresnel=lerp(fresnel,.1,shopping);
+       float3 color=inside*(1.-fresnel)+env*gain*fresnel*(1.-evening*.43-_Grey*.14);
        color*=.89+.12*noise1(floor(i.pane.x+(_Classroom>.5 ? .5 : 0.)));
-       color=lerp(color,float3(.283,.32,.35),1.-exp(-dist*lerp(.00076,.0083,_Mist)));
+       color=lerp(color,float3(.283,.32,.35)*gain,1.-exp(-dist*lerp(.00076,.0083,_Mist)));
        return float4(color,1);
     }
     ENDHLSL

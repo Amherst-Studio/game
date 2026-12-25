@@ -168,7 +168,7 @@ namespace Amherst
                         c=data.Height(top?corner+Vector2.one*3:corner);
                     }
                     float y=top?a*(1-v)+b*(1-u)+c*(u+v-1):a*u+b*v+c*(1-u-v);
-                    p[i]=new Vector3(origin.x+x,y+(kind==3?.05f:.012f),-origin.y-z);
+                    p[i]=new Vector3(origin.x+x,y+(kind==3?.05f:kind==2&&PaintClean.On?.012f-PaintClean.StripDrop:.012f),-origin.y-z);
                     uv[i]=swatch;grit[i]=new Vector2(x/Size,z/Size);
                 }
             }

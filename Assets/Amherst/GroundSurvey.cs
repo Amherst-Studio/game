@@ -31,7 +31,7 @@ namespace Amherst {
                     groundMix.SetVector("_Tile",new Vector4(key.x,key.y,0,0));
                     WallProfile(origin);
                     var bank=BankMask(ShoreProfile(origin));
-                    BindPavement(b);BindAprons(b);BindGarden(b);StampRoots(b,origin);
+                    BindPavement(b);BindAprons(b);BindGroundwork(b);BindGarden(b);StampRoots(b,origin);
                     var old=RenderTexture.active;
                     Graphics.Blit(UploadTile(tile),rt,groundMix,0);
                     RenderTexture.active=rt;

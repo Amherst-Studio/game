@@ -14,8 +14,8 @@ namespace Amherst {
             internal GameObject close;
             internal readonly Mesh[] far=new Mesh[9];
         }
-        readonly List<StrollPart> stroll=new List<StrollPart>(34);
-        readonly List<Mesh> strollMeshes=new List<Mesh>(343);
+        readonly List<StrollPart> stroll=new List<StrollPart>(35);
+        readonly List<Mesh> strollMeshes=new List<Mesh>(355);
         readonly Mesh[] strollEnds=new Mesh[2],driveEnds=new Mesh[2];
         int strollMask=-1;
 
@@ -224,6 +224,11 @@ namespace Amherst {
             if(GeometryUtility.TestPlanesAABB(planes,path.bounds)){
                 args.material=fronts[22];
                 Graphics.RenderMesh(args,path,0,Matrix4x4.identity);
+            }
+            var garage=garageEnds[side];
+            if(GeometryUtility.TestPlanesAABB(planes,garage.bounds)){
+                args.material=fronts[8];
+                Graphics.RenderMesh(args,garage,0,Matrix4x4.identity);
             }
         }
     }
