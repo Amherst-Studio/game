@@ -87,12 +87,12 @@ namespace Amherst
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
-            var mini=new Rect(28,H-184,208,128);
+            if(Valley.Off("radar")){var mini=new Rect(28,H-184,208,128);
             Fill(25,H-187,214,165,shade);
             Chart(mini,player,.405f,route,next,true);
             Center("N",208,H-183,24,20,12,Milk,bold);
             Text(StreetName(),36,H-55,194,28,16,Milk,bold);
-            Text("© OpenStreetMap contributors  ·  ODbL",27,H-21,287,16,11,Milk);
+            Text("© OpenStreetMap contributors  ·  ODbL",27,H-21,287,16,11,Milk);}
             if(target>=0){
                 var to=Destination(target);
                 Fill(25,H-238,214,49,shade);
