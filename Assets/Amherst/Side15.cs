@@ -61,7 +61,7 @@ namespace Amherst
         AudioSource side15Voice;
         AudioClip side15Chime,side15FindClip,side15RaceClip;
         Material side15Glow,side15Body,side15WheelMat,side15Wood;
-        Mesh side15Arch,side15Wheel,side15Cube,side15Ball,side15Spike,side15Ramp;
+        Mesh side15Arch,side15Wheel,side15Cube,side15Ball,side15Spike,side15Ramp,side15Arrow;
         readonly Material[] side15Paint=new Material[3];
 
         int side15Fares,side15Foods,side15RaceWins,side15JumpsFound,side15FindsFound,side15StuntPays,side15BestCombo;
@@ -146,6 +146,10 @@ namespace Amherst
             if(!side15Ready){
                 Side15Start(game);
                 return;
+            }
+            if(!side15JumpsReady){
+                Side15JumpSearchTick(game);
+                if(!side15JumpsReady)return;
             }
             if(side15Probe&&!side15Probed){side15Probed=true;Side15Probe(game);return;}
             if(Valley.Off("sidejobs"))return;
@@ -313,6 +317,7 @@ namespace Amherst
             side15Ball=Side15BallMesh();
             side15Spike=Side15SpikeMesh();
             side15Ramp=Side15RampMesh();
+            side15Arrow=Side15ArrowMesh();
         }
 
         void Side15DrawWorld(){
@@ -338,7 +343,7 @@ namespace Amherst
             Side15Drop(ref side15Glow);Side15Drop(ref side15Body);Side15Drop(ref side15WheelMat);Side15Drop(ref side15Wood);
             for(int i=0;i<side15Paint.Length;i++)Side15Drop(ref side15Paint[i]);
             Side15DropMesh(ref side15Arch);Side15DropMesh(ref side15Wheel);Side15DropMesh(ref side15Cube);
-            Side15DropMesh(ref side15Ball);Side15DropMesh(ref side15Spike);Side15DropMesh(ref side15Ramp);
+            Side15DropMesh(ref side15Ball);Side15DropMesh(ref side15Spike);Side15DropMesh(ref side15Ramp);Side15DropMesh(ref side15Arrow);
             if(side15Dot){Object.Destroy(side15Dot);side15Dot=null;}
             if(side15Chime){Object.Destroy(side15Chime);side15Chime=null;}
             if(side15FindClip){Object.Destroy(side15FindClip);side15FindClip=null;}
@@ -433,24 +438,68 @@ namespace Amherst
             m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();return m;
         }
 
-        // Wooden kicker: low at -Z, lip at +Z, 3.8 m long and 0.64 m high.
+        internal const float Side15RampLen=9f,Side15RampWide=3.6f,Side15RampHigh=1.6f,Side15RampCurve=3f;
+        internal const float Side15RampLipDeg=12f;
+
+        // Rise along the 9 m deck: circular ease from a flat start, then a straight climb to the lip.
+        internal static float Side15RampRise(float s){
+            float lip=Side15RampLipDeg*Mathf.Deg2Rad;
+            float radius=Side15RampCurve/Mathf.Sin(lip);
+            float curveH=radius*(1f-Mathf.Cos(lip));
+            float rawEnd=curveH+(Side15RampLen-Side15RampCurve)*Mathf.Tan(lip);
+            float scale=rawEnd>1e-4f?Side15RampHigh/rawEnd:1f;
+            if(s<=0)return 0;
+            if(s>=Side15RampLen)return Side15RampHigh;
+            float y;
+            if(s<Side15RampCurve){
+                float ang=Mathf.Asin(Mathf.Clamp(s/radius,-1f,1f));
+                y=radius*(1f-Mathf.Cos(ang));
+            }else y=curveH+(s-Side15RampCurve)*Mathf.Tan(lip);
+            return y*scale;
+        }
+
+        internal static float Side15RampLipSlope(){
+            float a=Side15RampRise(Side15RampLen-.04f),b=Side15RampRise(Side15RampLen);
+            return Mathf.Atan2(b-a,.04f);
+        }
+
+        // Wooden kicker: low at -Z, lip at +Z, 9 m long, 3.6 m wide, 1.6 m high, closed sides.
         static Mesh Side15RampMesh(){
-            const float hw=1.35f,len=3.8f,h=.64f;
-            var v=new[]{
-                new Vector3(-hw,0,-len*.5f),new Vector3(hw,0,-len*.5f),new Vector3(hw,0,len*.5f),new Vector3(-hw,0,len*.5f),
-                new Vector3(-hw,h,len*.5f),new Vector3(hw,h,len*.5f),
-                new Vector3(-hw,.02f,-len*.5f),new Vector3(hw,.02f,-len*.5f)
-            };
-            var t=new[]{
-                6,4,7,7,4,5,
-                0,1,2,0,2,3,
-                3,2,5,3,5,4,
-                0,6,7,0,7,1,
-                0,3,4,0,4,6,
-                1,7,5,1,5,2
-            };
-            var m=new Mesh{name="side15 ramp",vertices=v,triangles=t};
+            const int slices=18;
+            float hw=Side15RampWide*.5f,len=Side15RampLen;
+            int n=slices+1;
+            var v=new Vector3[n*4+8];
+            var t=new System.Collections.Generic.List<int>(n*24+36);
+            for(int i=0;i<n;i++){
+                float u=i/(float)slices;
+                float z=Mathf.Lerp(-len*.5f,len*.5f,u);
+                float y=Side15RampRise(u*len);
+                int o=i*4;
+                v[o]=new Vector3(-hw,y,z);v[o+1]=new Vector3(hw,y,z);
+                v[o+2]=new Vector3(-hw,0,z);v[o+3]=new Vector3(hw,0,z);
+            }
+            void Quad(int a,int b,int c,int d){t.Add(a);t.Add(b);t.Add(c);t.Add(a);t.Add(c);t.Add(d);}
+            for(int i=0;i<slices;i++){
+                int a=i*4,b=a+4;
+                Quad(a,a+1,b+1,b);
+                Quad(a+2,b+2,b+3,a+3);
+                Quad(a,b,b+2,a+2);
+                Quad(a+1,a+3,b+3,b+1);
+            }
+            int last=slices*4;
+            Quad(0,2,3,1);
+            Quad(last,last+1,last+3,last+2);
+            var m=new Mesh{name="side15 ramp",vertices=v,triangles=t.ToArray()};
             m.RecalculateNormals();m.RecalculateBounds();
+            return m;
+        }
+
+        static Mesh Side15ArrowMesh(){
+            var m=new Mesh{name="side15 arrow"};
+            var v=new Vector3[16];var t=new int[72];
+            Side15BoxInto(v,t,0,new Vector3(-.04f,0,-.04f),new Vector3(.04f,1.15f,.04f));
+            Side15BoxInto(v,t,8,new Vector3(-.38f,1.05f,-.03f),new Vector3(.38f,1.55f,.03f));
+            m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();
             return m;
         }
 
