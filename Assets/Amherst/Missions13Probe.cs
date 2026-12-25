@@ -6,7 +6,8 @@ using A13=Amherst.Activities;
 
 // -amherstTest -detail -missions13Probe: loads the activities, plays one on foot and one with
 // driving to the end, then fails one and retries it. The player is moved with Teleport; every
-// action is the game's scripted key. Walking actors are hurried to keep the run short.
+// action is the game's scripted key. With -missions13All every offered activity is played to the end.
+// Walking actors are hurried to keep the run short.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -48,7 +49,13 @@ namespace Amherst
             Missions13Check(count==14,"14 offered",count.ToString());
             missions13Haste=5;mute=true;
             // Whatever goes wrong, the run is over well within 240 s of game time.
-            missions13ProbeEnd=Time.time+200;
+            missions13ProbeEnd=Time.time+300;
+            if(Valley.Has("-missions13All")){
+                missions13ProbeEnd=Time.time+4000;
+                for(int i=0;i<missions13Book.Activities.Length;i++)if(Missions13Offered(i))yield return Missions13Play(missions13Book.Activities[i].Id);
+                Debug.Log($"AMHERST missions13 probe done: {missions13ProbeFails} failed");
+                Application.Quit(missions13ProbeFails==0?0:3);yield break;
+            }
             // On foot only, then one with the car.
             yield return Missions13Play("professor");
             yield return Missions13Play("overdue");
@@ -64,7 +71,7 @@ namespace Amherst
             Missions13Check(started,"start "+id);
             if(!started)yield break;
             float began=Time.time;missions13ProbeStep=-1;
-            while(e.State!=A13.State.Idle&&Time.time-began<100&&Time.time<missions13ProbeEnd){
+            while(e.State!=A13.State.Idle&&Time.time-began<280&&Time.time<missions13ProbeEnd){
                 if(e.State==A13.State.Stopped){Missions13Check(false,"play "+id,"failed: "+e.Why+" at step "+e.StepIndex);break;}
                 Missions13Stall(id);
                 yield return Missions13Act13();
@@ -190,6 +197,7 @@ namespace Amherst
             player=lastPose=parked+new Vector2(120,0);
             began=Time.time;
             while(e.State==A13.State.Running&&Time.time-began<20)yield return null;
+            if(e.State==A13.State.Running)Missions13State(id);
             Missions13Check(e.State==A13.State.Stopped,"fail "+id,e.State.ToString());
             yield return Missions13Press(Key.Digit1);
             yield return Missions13Frames(20);

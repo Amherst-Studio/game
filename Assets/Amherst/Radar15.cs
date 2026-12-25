@@ -443,8 +443,8 @@ namespace Amherst
         }
 
         static Material Radar15MakeBlit(){
-            var shader=Shader.Find("Hidden/Internal-GUITexture");
-            if(shader==null)shader=Shader.Find("Sprites/Default");
+            // Not the GUI shader: it clips to the current GUI group, so nothing would reach the texture.
+            var shader=Shader.Find("Sprites/Default");
             if(shader==null)shader=Shader.Find("Unlit/Texture");
             if(shader==null)return null;
             return new Material(shader){hideFlags=HideFlags.HideAndDontSave};
@@ -454,6 +454,7 @@ namespace Amherst
             var mesh=new Mesh{name="Radar15 quad",hideFlags=HideFlags.HideAndDontSave};
             mesh.vertices=new Vector3[4];
             mesh.uv=new Vector2[4];
+            mesh.colors=new[]{Color.white,Color.white,Color.white,Color.white};
             mesh.triangles=new[]{0,1,2,0,2,3};
             mesh.RecalculateBounds();
             return mesh;
