@@ -60,7 +60,9 @@ namespace Amherst
             var e=missions13;
             int at=missions13Book.Find(id),cash=e.Cash;
             if(e.State!=A13.State.Idle){e.Quit();Missions13Drain();}
-            Missions13Check(Missions13Begin(at),"start "+id);
+            bool started=Missions13Begin(at);
+            Missions13Check(started,"start "+id);
+            if(!started)yield break;
             float began=Time.time;missions13ProbeStep=-1;
             while(e.State!=A13.State.Idle&&Time.time-began<100&&Time.time<missions13ProbeEnd){
                 if(e.State==A13.State.Stopped){Missions13Check(false,"play "+id,"failed: "+e.Why+" at step "+e.StepIndex);break;}
@@ -68,10 +70,15 @@ namespace Amherst
                 yield return Missions13Act13();
             }
             if(e.State==A13.State.Running)Missions13State(id);
-            Missions13Check(missions13LastDone==at&&e.Times[at]==1,"done "+id,"state "+e.State+" step "+e.StepIndex+" "+e.GoalText);
+            if(e.State!=A13.State.Idle){
+                Missions13Check(false,"done "+id,"state "+e.State+" step "+e.StepIndex+" "+e.GoalText);
+                e.Quit();Missions13Drain();
+                yield return Missions13Frames(10);
+                yield break;
+            }
+            Missions13Check(missions13LastDone==at&&e.Times[at]==1,"done "+id);
             Missions13Check(e.Cash>cash,"cash "+id,cash+" to "+e.Cash);
             Missions13Check(e.Stars[at]>=1,"stars "+id,e.Stars[at].ToString());
-            if(e.State!=A13.State.Idle){e.Quit();Missions13Drain();}
             yield return Missions13Frames(10);
         }
         // One move towards whatever the current step still needs.
@@ -84,7 +91,8 @@ namespace Amherst
                 yield break;
             }
             var step=e.Now.Steps[e.StepIndex];
-            bool foot=walking,talk=false;int actor=-1,who=-1,place=-1;float max=float.MaxValue,min=0;
+            // -1 is the first drawn place. Only At supplies a place to resolve.
+            bool foot=walking,talk=false;int actor=-1,who=-1,place=int.MinValue;float max=float.MaxValue,min=0;
             foreach(var c in step.Need){
                 switch(c.Is){
                     case A13.Is.Foot:foot=true;break;
@@ -161,7 +169,9 @@ namespace Amherst
         IEnumerator Missions13FailAndRetry(string id){
             var e=missions13;
             int at=missions13Book.Find(id);
-            Missions13Check(Missions13Begin(at),"start "+id,"open "+e.CanStart(at));
+            bool started=Missions13Begin(at);
+            Missions13Check(started,"start "+id,"open "+e.CanStart(at));
+            if(!started)yield break;
             float began=Time.time;missions13ProbeStep=-1;
             // Play until the first passenger is aboard and the ride is under way.
             while(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id!="one_go"&&Time.time-began<50&&Time.time<missions13ProbeEnd){
@@ -169,6 +179,10 @@ namespace Amherst
                 yield return Missions13Act13();
             }
             Missions13Check(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id=="one_go","reach one_go",e.State+" step "+e.StepIndex);
+            if(e.State!=A13.State.Running||e.Now.Steps[e.StepIndex].Id!="one_go"){
+                e.Quit();Missions13Drain();
+                yield break;
+            }
             yield return Missions13Frames(10);
             // Drive off without the passenger.
             yield return Missions13Press(Key.F);
