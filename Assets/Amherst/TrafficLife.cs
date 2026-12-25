@@ -747,6 +747,7 @@ namespace Amherst
             }
             car.stuck=car.speed<.1f?car.stuck+dt:0;
             if(Crash8On&&meters>0)meters=Crash8Limit(car,meters);
+            if(meters>0)meters=Street13Limit(car,meters);
             MoveCar(car,meters);
             PoseCar(car);
             if(Crash8On){Crash8Round(car);Crash8Offset(car,meters,dt);}

@@ -49,7 +49,7 @@ namespace Amherst
             if(street13CashShown!=street13Cash){street13CashShown=street13Cash;street13CashText="$"+street13Cash;}
         }
         partial void PlayHud(){
-            if(!street13On)return;
+            if(!street13On||aboard14)return;
             var shade=new Color(.018f,.03f,.044f,.88f);
             float x=W-222,y=72;
             Fill(x,y,196,street13Bat?92:76,shade);
@@ -76,7 +76,7 @@ namespace Amherst
             Center(title,0,H*.5f-60,W,120,84,tone,bold);
         }
         partial void PlayMap(in Valley.MapView view){
-            if(!street13On||street13Stars==0)return;
+            if(!street13On||aboard14||street13Stars==0)return;
             if(street13Searching)for(int i=0;i<64;i++){
                 var p=view.Project(street13LastSeen+Direction(i*Mathf.PI/32)*Street13Sight);
                 if(view.Inside(p))Circle(p,view.small?2:3,new Color(.95f,.35f,.3f,.9f),dot);

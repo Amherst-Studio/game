@@ -22,6 +22,7 @@ namespace Amherst
             for(float t=0;t<seconds;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
         }
         IEnumerator Street13Probe(){
+            float t;
             while(!ready)yield return null;
             // The stock test drive was started beside us: stop it, this run has the controls.
             yield return null;
@@ -65,12 +66,12 @@ namespace Amherst
                 if(speed<9)castHeld.Add(Key.W);
                 if(off>.03f)castHeld.Add(Key.D);else if(off<-.03f)castHeld.Add(Key.A);
                 yield return null;
-                time+=Time.deltaTime;driven+=Vector2.Distance(player,last);last=player;
+                time+=Mathf.Min(.066f,Time.deltaTime);driven+=Vector2.Distance(player,last);last=player;
                 street13Health=Street13MaxHealth;
             }
             Street13Check(driven>=100,"drove the taken car 100 m",$"driven={driven:F0} time={time:F0} road={longest:F0}");
             castHeld.Clear();castHeld.Add(Key.Space);
-            for(float t=0;t<10&&Mathf.Abs(speed)>.5f;t+=Time.deltaTime)yield return null;
+            for(t=0;t<10&&Mathf.Abs(speed)>.5f;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             castHeld.Clear();
             yield return Street13Tap(Key.F);
             yield return Street13Wait(.5f);
@@ -79,7 +80,7 @@ namespace Amherst
 
             // 2. A punch knocks somebody down and, seen, is one star.
             StreetSetStars(0);
-            for(float t=0;t<8&&!(folkReady&&Rag10On);t+=Time.deltaTime)yield return null;
+            for(t=0;t<8&&!(folkReady&&Rag10On);t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             Folk victim=null;
             if(folkReady){
                 var face=Direction(bodyAngle);
@@ -101,7 +102,8 @@ namespace Amherst
             StreetSetStars(2);
             float arrive=-1,closest=1e9f;
             int arrests=street13Arrests;
-            for(float t=0;t<40&&arrive<0;t+=Time.deltaTime){
+            // Game seconds, as the police get them: a slow frame moves them .066 s at most.
+            for(t=0;t<40&&arrive<0;t+=Mathf.Min(.066f,Time.deltaTime)){
                 yield return null;
                 street13Health=Street13MaxHealth;
                 foreach(var c in street13Cops)if(c.on)closest=Mathf.Min(closest,Vector2.Distance(c.map,player));
@@ -111,8 +113,8 @@ namespace Amherst
 
             // 4. Stand still: arrest, stars cleared.
             var before=player;
-            for(float t=0;t<45&&street13Arrests==arrests;t+=Time.deltaTime){yield return null;street13Health=Street13MaxHealth;}
-            for(float t=0;t<6&&street13Outcome!=0;t+=Time.deltaTime)yield return null;
+            for(t=0;t<45&&street13Arrests==arrests;t+=Mathf.Min(.066f,Time.deltaTime)){yield return null;street13Health=Street13MaxHealth;}
+            for(t=0;t<6&&street13Outcome!=0;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             int officers=0;foreach(var o in street13Officers)if(o.on)officers++;
             Street13Check(street13Arrests>arrests&&StreetStars==0,"arrest clears the stars",
                 $"arrests={street13Arrests-arrests} stars={StreetStars} officers={officers} moved={Vector2.Distance(before,player):F0}");
@@ -124,7 +126,7 @@ namespace Amherst
             before=player;
             int cash=StreetCash,outs=street13KnockOuts;
             street13Health=0;
-            for(float t=0;t<8&&(street13KnockOuts==outs||street13Outcome!=0);t+=Time.deltaTime)yield return null;
+            for(t=0;t<8&&(street13KnockOuts==outs||street13Outcome!=0);t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             float moved=Vector2.Distance(before,player);
             float near=Vector2.Distance(player,Street13Nearest(street13Clinics));
             Street13Check(street13KnockOuts==outs+1&&walking&&moved>30&&near<80&&street13Health>0&&StreetCash<cash,
