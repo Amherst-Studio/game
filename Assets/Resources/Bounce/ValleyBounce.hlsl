@@ -9,6 +9,7 @@ TEXTURE3D(_BounceSide);   // rgb: wall radiance (nits)
 TEXTURE2D(_BounceBase);   // r: ground height, gb: direction towards the lit walls
 float4 _BounceFrame;      // x,z of the grid corner (world), 1/size, 1 when the field is on
 float4 _BounceGain;       // x: ground bounce, y: wall bounce, z: sky occlusion, w: matte finish
+float _PlainShow;         // a test (Plain16.cs): the surface colour drawn as light, 0 in the game
 
 #if (SHADERPASS == SHADERPASS_FORWARD)
 #include "Assets/Resources/Light14/Light14.hlsl"
@@ -24,6 +25,12 @@ void ValleyBounceApply(FragInputs input, inout SurfaceData surfaceData, inout Bu
 #if (SHADERPASS == SHADERPASS_FORWARD)
     float3 world = GetAbsolutePositionWS(input.positionRWS);
     float3 n = surfaceData.normalWS;
+    if (_PlainShow > 0.0)
+    {
+        builtinData.emissiveColor = surfaceData.baseColor * (1.0 - surfaceData.metallic) * _PlainShow;
+        surfaceData.baseColor = 0.0; surfaceData.metallic = 0.0; surfaceData.specularOcclusion = 0.0; surfaceData.ambientOcclusion = 0.0;
+        return;
+    }
     if (_BounceGain.w > 0.0)
     {
         // Roughness varies over a metre or so, and matte things mirror little of the sky at a slant.

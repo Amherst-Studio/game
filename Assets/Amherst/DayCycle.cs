@@ -68,6 +68,7 @@ namespace Amherst
             dayRate=Valley.Testing?0:HoursPerSecond;
             Valley.ClockOwned=true;
             dayReady=true;
+            if(Valley.Has("-plainlight")){ScatterRig();PlainRig();return;}
             GradeRig();
             BounceRig();ScatterRig();ThriftRig();Light14Rig();
         }
@@ -105,11 +106,12 @@ namespace Amherst
             BounceTick();
             ScatterTick();
             Light14Late(dt);
+            PlainLate();
             DrawNightSky();
         }
         partial void LightDispose(){
             Shader.SetGlobalFloat(CycleId,0);
-            BounceDispose();Light14Dispose();
+            BounceDispose();Light14Dispose();PlainDispose();
             Valley.ClockOwned=false;dayReady=false;
             if(skyCube!=null){skyCube.Release();Destroy(skyCube);}
             if(skyBlend!=null)Destroy(skyBlend);
@@ -165,9 +167,11 @@ namespace Amherst
                 hourBlend=Mathf.Min(1,hourBlend+real/2.5f);
                 dayHour=Mathf.Repeat(hourFrom+hourSpan*Mathf.SmoothStep(0,1,hourBlend),24);
             }else dayHour=Mathf.Repeat(dayHour+dt*dayRate,24);
+            if(plainLight){dayHour=PlainHour;hourBlend=1;}
 
             var goal=new Vector4(weather==0?1:0,weather==1?1:0,weather==2?1:0,weather==3?1:0);
             skyMix=daySnap?goal:Vector4.MoveTowards(skyMix,goal,real/2.5f*1.415f);
+            if(plainLight)skyMix=new Vector4(1,0,0,0);
             float fair=skyMix.x,shower=skyMix.z,mist=skyMix.w,grey=Mathf.Clamp01(1-fair);
 
             var sunAt=SkyVector(dayHour-SolarNoon,Declination);
@@ -209,7 +213,7 @@ namespace Amherst
             sky.hdriSky.Override(skyCube);
             SkyRecipe(el,sunAt,fair,grey,shower,mist,night,dusk);
             Light14Paint(el,sunAt,fair,grey);
-            BakeSky(Mathf.Pow(2,ev-daySkyStop),real);
+            BakeSky(plainLight?PlainPaint(sunAt):Mathf.Pow(2,ev-daySkyStop),real);
 
             float low=1-Ramp(8,24,el);
             float diffuse=Mathf.Lerp(Mathf.Lerp(1.32f,1.81f,low),1.13f,grey);
@@ -241,6 +245,7 @@ namespace Amherst
             Valley.FogColor=fogColor;Valley.FogDensity=density;
             GradeDay(low,dark,grey,mist,shower);
             Light14Grade(dt,low,dark,grey,mist,shower);
+            if(plainLight)PlainStep(sunAt);
 
             // Street lenses and lit interiors follow the existing evening switch.
             bool lamps=el<(lampsOn?2.3f:1.7f);

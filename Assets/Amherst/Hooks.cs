@@ -374,6 +374,7 @@ namespace Amherst
             Valley.CarPos=car.position;Valley.CarRot=car.rotation;Valley.CarBody=car;
             if(Valley.Classic)return;
             GeometryUtility.CalculateFrustumPlanes(lens,Valley.Planes);
+            if(Plain16.AllRound)Plain16.Around(Valley.Planes);
             if((player-surfaceAt).sqrMagnitude>.09f){
                 surfaceAt=player;
                 Valley.OnSurface=floor!=null?Valley.Ground.Concrete:
