@@ -8,6 +8,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Add wanted level, police, carjacking, health and money | Claude-Code | `Assets/Amherst/Street13*.cs` | In progress |
 
 ## Codex
 
