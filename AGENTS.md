@@ -57,6 +57,8 @@ Read top to bottom: **the first entry that matches a file owns it.** In a patter
 - `Homecoming` and `Neighborhood` are partial classes spread over nearly 200 files. Their private members share one namespace, so prefix new ones with your feature name. A duplicate name stops the whole project compiling.
 - Connect new systems through the existing calls in `Hooks.cs` and `NeighborhoodHooks.cs`, and put the code in your own file. Read `town/tools/CONTRACT.md` in workspace first.
 - Commit an asset and its `.meta` together, and never regenerate a `.meta`: its GUID is what scenes and prefabs point to.
+- **Run `scripts/restore-assets` before you open Unity in a worktree for the first time.** Some art and map files are not in Git, and Unity deletes the `.meta` file of every asset it cannot find. A hook blocks commits that would delete them.
+- Opening Unity also rewrites a few files by itself, such as `HDRenderPipelineGlobalSettings.asset` and some of `ProjectSettings/`, and adds `.meta` files that are missing from Git. Stage only files you meant to change, and never use `git add -A` here.
 - Open the project only in Unity 6000.7.0f1. Another version rewrites settings and assets.
 - Each worktree needs its own Unity window and its own `Library/` folder of several GB. Do not drive an Editor that has another agent's worktree open.
 
@@ -94,10 +96,11 @@ git push -u origin HEAD
 Unity compiles all the scripts whenever the project loads, so a headless load is the compile check:
 
 ```sh
+scripts/restore-assets.sh     # first time in this worktree only
 unity run . --editor-version 6000.7.0f1
 ```
 
-It fails if any script does not compile. The first run in a new worktree imports the whole project and is slow; later runs are much quicker. If an Editor already has this worktree open, use `unity recompile .` instead. For a change that is not C#, run `git diff --check`.
+It fails if any script does not compile. The first run in a new worktree imports the whole project, which takes a few minutes and about 3 GB. Unity needs its Mac Build Support (Mono) module on every computer, including Windows, because `BuildAmherst.cs` uses it. If an Editor already has this worktree open, use `unity recompile .` instead. For a change that is not C#, run `git diff --check`.
 
 ## Commit format
 
@@ -129,6 +132,7 @@ Each has a `.sh` and a `.ps1` version with the same options. In PowerShell, if s
 | Script | What it does |
 | --- | --- |
 | `scripts/bootstrap-worktrees` | Creates `../game-claude`, `-codex`, `-grok` and `-antigravity`, and turns on the hook. Safe to re-run. |
+| `scripts/restore-assets` | Copies the art and map files that are not in Git from `../workspace/Unity`, and brings back any `.meta` files Unity deleted. |
 | `scripts/locks` | Shows what each agent has claimed. |
 | `scripts/fast-merge` | Rebases every `agent/*` branch onto the default branch, pushes them and lists conflicts, including between two agents. `--dry-run` pushes nothing. |
 
