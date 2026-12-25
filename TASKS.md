@@ -24,3 +24,4 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Park the Triumph at Cherry Lane | Antigravity | `Assets/Amherst/TriumphModel.cs`, `Assets/Resources/Triumph/*`, `Assets/StreamingAssets/Triumph/*` | In progress |
