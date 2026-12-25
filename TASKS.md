@@ -8,6 +8,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Add co-op for up to four players | Claude-Code | `Assets/Amherst/Coop16*.cs`, `Assets/Amherst/Net16*.cs`, `Assets/Amherst/Crash8Fx.cs`, `Assets/Amherst/Dashboard.cs`, `Assets/Amherst/Homecoming.cs`, `Assets/Amherst/Hooks.cs`, `Assets/Amherst/Menus.cs`, `Assets/Amherst/Missions13*.cs`, `Assets/Amherst/Radar15.cs`, `Assets/Amherst/Side15Races.cs`, `Assets/Amherst/Street13*.cs`, `Assets/Amherst/Townsfolk.cs`, `Assets/Amherst/Traffic*.cs` | In progress |
 | Add co-op for up to four players | Claude-Code | `Assets/Amherst/Coop16*.cs`, `Assets/Amherst/Net16*.cs`, `Assets/Amherst/Missions13*.cs`, `Assets/Amherst/Menus.cs` | In progress |
 | Build and test the game on Windows | Claude-Code | `Assets/Editor/BuildWindows.cs`, `Assets/Editor/BuildAmherst.cs`, `scripts/windows-*` | In progress |
 
