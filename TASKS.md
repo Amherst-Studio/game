@@ -8,6 +8,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Put the 16 activities into the game as missions | Claude-Code | `Assets/Amherst/Missions13*.cs`, `Assets/Amherst/Activities/*`, `Assets/StreamingAssets/Activities/*` | In progress |
 
 ## Codex
 
