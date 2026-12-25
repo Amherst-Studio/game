@@ -238,6 +238,7 @@ namespace Amherst
             bool only=Valley.Has("-solidQuick");
             for(int si=0;si<sites.Length;si++){
                 if(only&&si!=0&&si!=6&&si!=10&&si!=12)continue;
+                if(!Walk12Site(si))continue;     // -walk12Sites 1,5: only these, to compare on and off
                 var site=sites[si];
                 Teleport(site.at,0);
                 float began=Time.realtimeSinceStartup;
@@ -277,12 +278,14 @@ namespace Amherst
                             var from=p;
                             for(int i=0;i<120;i++)p=Solid8Walk(p,dir);
                             bool ok=Vector2.Dot(p-o.p,dir)>.3f&&(p-o.p).magnitude>o.r;
+                            Walk12Note(o,from,p,dir,ok,site.name);
                             if(ok)fine++;
                             else if(!Solid8Alone(()=>{var q=from;for(int i=0;i<120;i++)q=Solid8Walk(q,dir);return Vector2.Dot(q-o.p,dir)>.3f;}))own++;
                             else Debug.Log(FormattableString.Invariant($"AMHERST solid slide held {o.kind} {o.p.x:F1},{o.p.y:F1} d{d} site {site.name}"));
                         }
                     }
                     slideOk+=fine;slideTries+=all-own;
+                    Debug.Log($"AMHERST walk12 totals so far: walker the player has {walk12Real}/{walk12Tries} past, old walker {walk12OldWalker}/{walk12Tries}; counting only fair walks, held: player {walk12RealHeld}/{walk12Fair}, old {walk12OldHeld}/{walk12Fair}; player held although a way past exists {walk12PathHeld}");
                     Debug.Log($"AMHERST solid slides site {site.name}: {fine}/{all-own} past, {own} held by the old world alone");
                     yield return null;continue;
                 }

@@ -178,6 +178,15 @@ namespace Amherst
         }
         // Where a move from 'at' by 'move' ends: turned along whatever stands in the way.
         Vector2 Move10Slide(Vector2 at,Vector2 move,float y,float step,out bool hit){
+            var p=Move10Push(at,move,y,step,out hit);
+            // Caught or turned: take the face of all that is touched as one (Walk12Slide.cs).
+            if(hit&&Walk12Along(m10Near,m10Count,at,move,true,y,step,out var along)){
+                var q=Move10Push(at,along,y,step,out _);
+                if((q-at).sqrMagnitude>move.sqrMagnitude*.01f)return q;
+            }
+            return p;
+        }
+        Vector2 Move10Push(Vector2 at,Vector2 move,float y,float step,out bool hit){
             hit=false;
             var next=at+move;
             for(int pass=0;pass<3;pass++){
@@ -227,17 +236,27 @@ namespace Amherst
             float covered=0,step=air?.07f:M10Step;
             for(int k=0;k<n;k++){
                 bool moved=false;
-                for(int r=0;r<(air?1:m10Rounds.Length);r++){
-                    var way=r==0?part:Move10Turn(part,m10Rounds[r])*Mathf.Cos(m10Rounds[r]);
+                var from=player;
+                float side=0;
+                // Walk12Slide.cs: caught among small things, follow round them on one side.
+                if(!air){
+                    var ahead=Move10Slide(player,part,m10Y,step,out bool caught);
+                    if(caught&&Walk12Stalled(player,part,ahead))side=Walk12Way(m10Near,m10Count,player,part);
+                }
+                int rounds=air?1:m10Rounds.Length,follows=side!=0?walk12Turns.Length:0;
+                for(int a=0;a<follows+rounds;a++){
+                    int r=a-follows;
+                    var way=a<follows?Move10Turn(part,side*walk12Turns[a]):r==0?part:Move10Turn(part,m10Rounds[r])*Mathf.Cos(m10Rounds[r]);
                     var p=Move10Slide(player,way,m10Y,step,out bool struck);
-                    if(r==0&&struck)hit=true;
-                    if((p-player).sqrMagnitude<part.sqrMagnitude*.02f)continue;
+                    if((a==0||r==0)&&struck)hit=true;
+                    if((p-player).sqrMagnitude<part.sqrMagnitude*(a<follows?.25f:.02f))continue;
                     float under=Move10Top(p,m10Y,m10Y+step+.001f,.05f);
                     // A walk, porch floor or deck too high to step onto is a wall to whoever walks.
                     if(Move10Base(p,m10Y)>m10Y+step){hit=true;continue;}
                     if(!Move10Legal(p,air||under<m10Y-.46f?m10Y:under)){hit=true;continue;}
                     if(m10Y-data.Height(p)<1.5f&&Move10People(p)){hit=true;continue;}
                     covered+=(p-player).magnitude;
+                    if(!air)Walk12Went(p,(p-player).magnitude,a<follows);
                     player=p;moved=true;
                     if(!air){
                         if(under>=m10Y-.46f){m10Y=under;}
@@ -333,7 +352,7 @@ namespace Amherst
             if(m10State==M10.Air&&m10Time>6)Move10Restore("falling too long");
             // Animation drivers, as the old walk fed them.
             m10Speed=(player-was).magnitude/dt;
-            bool moving=(m10State==M10.Ground||Move10Running)&&m10Speed>.15f;
+            bool moving=(m10State==M10.Ground||Move10Running||walk12Roll&&m10State==M10.Roll)&&m10Speed>.15f;   // a rolled landing runs straight on
             pace=Mathf.MoveTowards(pace,moving?1:0,dt*9);
             runWeight=Mathf.MoveTowards(runWeight,moving&&m10Speed>2.4f?1:0,dt*6);
             if(metres>0){
@@ -464,7 +483,8 @@ namespace Amherst
                 Move10Ragdoll(new Vector3(m10Vel.x,-Mathf.Sqrt(2*M10Gravity*fall),-m10Vel.y),ref handled);
                 if(handled){m10Ragdolls++;return;}
             }
-            if(fall>4){
+            if(Walk12Land(fall,speed)){}   // Walk12Land.cs
+            else if(fall>4){
                 if(speed>1.4f&&fall<=7){m10State=M10.Roll;m10Length=.85f;m10Impact=1;m10Vel=m10Vel.normalized*Mathf.Clamp(speed,2.6f,3.6f);}
                 else{m10State=M10.Stagger;m10Length=fall>7?2.2f:1.15f;m10Impact=1;m10Vel*=.2f;}
             }else if(fall>1.15f){
@@ -474,7 +494,7 @@ namespace Amherst
                 m10State=M10.Land;m10Impact=Mathf.Clamp(.16f+fall*.25f,.16f,.45f);m10Length=speed>2?.1f:.2f;
                 if(speed<2)m10Vel*=.6f;
             }
-            m10LastLandKind=m10State;
+            m10LastLandKind=m10State==M10.Ground?M10.Land:m10State;   // a run-on counts as a landing
             if(walker!=null)Footfall(-1,walker.position);
         }
         // Held up only by something narrower than a quarter of a metre: a rail, a fence, a picket top.
@@ -506,7 +526,7 @@ namespace Amherst
             float covered=0;
             if(m10State==M10.Roll){
                 covered=Move10Travel(m10Vel*dt,false,out _);
-                m10Vel=Vector2.MoveTowards(m10Vel,m10Vel.normalized*2.2f,dt*2);
+                m10Vel=Vector2.MoveTowards(m10Vel,m10Vel.normalized*2.2f,dt*(walk12Roll?.8f:2));
             }else if(m10State==M10.Land&&m10Impact<.5f){
                 var want=m10InDir*(m10InRun?M10JogSpeed:M10WalkSpeed);
                 m10Vel=Vector2.MoveTowards(m10Vel,want,dt*7);

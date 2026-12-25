@@ -95,6 +95,7 @@ namespace Amherst {
         static float ShopDark=>Mathf.Max(NightRig.Ramp(.02f,.45f,Valley.Night),.6f*NightRig.Ramp(.7f,.95f,Valley.Dusk));
         const float ShopReach=44;
         void ShopSpill(Vector3 eye){
+            Shops12Spill(eye);
             if(Valley.Off("shopfronts"))return;
             float dark=ShopDark,hour=ShopHour;
             if(dark<=0)return;

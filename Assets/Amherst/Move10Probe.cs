@@ -85,6 +85,7 @@ namespace Amherst
                 Debug.Log($"AMHERST move10 probe done, fails {move10Fails}");
                 Time.captureDeltaTime=old;yield break;
             }
+            if(Valley.Has("-walk12Strips")){yield return Walk12Strips(lane,way);Time.captureDeltaTime=old;yield break;}
             if(Valley.Has("-moveStrips")){yield return Move10Strips(lane,way);Time.captureDeltaTime=old;yield break;}
             if(Move10Part("keys"))yield return Move10Keys(lane,way);
             if(Move10Part("speeds"))yield return Move10Speeds(lane,way);
@@ -181,7 +182,7 @@ namespace Amherst
             Move10Line(m10Jumps==jumps+1,"jump just after the edge still counted");
             // Falls from set heights.
             float[] heights={.7f,2,4.6f,4.6f,6.5f};bool[] moving={false,false,true,false,false};
-            M10[] expect={M10.Land,M10.Land,M10.Roll,M10.Stagger,M10.Stagger};
+            M10[] expect={M10.Land,M10.Land,M10.Roll,walk12Lands?M10.Land:M10.Stagger,M10.Stagger};   // still, under 5 m: a crouch
             for(int k=0;k<heights.Length;k++){
                 Move10Put(lane,bearing);yield return Move10Frames(10);
                 m10State=M10.Air;m10Time=0;m10Vy=0;m10Y+=heights[k];m10Peak=m10Y;m10Vel=moving[k]?way*3.6f:default;
@@ -479,6 +480,26 @@ namespace Amherst
             }
             Move10Line(tried>=5&&stood==0,$"dropped onto rails and fence tops {tried} times in {areas} districts: left standing on one {stood}, slid off {m10Slips-slips}");
         }
+        // Is a "stuck" walker truly held? Push each of 16 ways for 3 s from the same spot, walking and then with a jump.
+        void Move10Escape(){
+            var at=player;float turn=heading;
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];float d=s.Distance(at,out var n);
+                if(d<1.6f)Debug.Log(Move10F($"AMHERST move10 beside it: {s.source} at ({s.c.x:F2},{s.c.y:F2}) {(s.circle?"round":"box")} r {s.r:F2} half {s.hx:F2}x{s.hz:F2} away {d:F2} keeps {s.walk:F2} heights {s.y0-m10Y:F2} to {s.y1-m10Y:F2} pushes ({n.x:F2},{n.y:F2})"));
+            }
+            for(int jump=0;jump<2;jump++){
+                int free=0;float best=0;var ways=new System.Text.StringBuilder();
+                for(int k=0;k<16;k++){
+                    Move10Put(at,k*Mathf.PI/8);
+                    m10InDir=Direction(k*Mathf.PI/8);
+                    for(int step=0;step<90;step++){if(jump==1&&step==8)m10InJump=true;Move10Sim(1/30f);}
+                    float gone=(player-at).magnitude;best=Mathf.Max(best,gone);if(gone>1)free++;
+                    ways.Append(Move10F($" {gone:F1}"));
+                }
+                Debug.Log(Move10F($"AMHERST move10 escape {(jump==1?"with a jump":"walking")}: {free} of 16 ways out, best {best:F1} m, metres by direction{ways}"));
+            }
+            Move10Put(at,turn);
+        }
         IEnumerator Move10Random(){
             int moves=0,house=0,under=0,stuck=0,moved=0;float far=0;
             int compared=0,differed=0,raised=0;float worstOff=0;
@@ -530,6 +551,7 @@ namespace Amherst
                     if(m10State!=M10.Limp&&(m10State!=M10.Ground||!Move10Open(player,m10Y,.5f))){
                         stuck++;
                         Debug.Log(Move10F($"AMHERST move10 random stuck at ({player.x:F1},{player.y:F1}) state {m10State} y {m10Y-data.Height(player):F2}"));
+                        Move10Escape();
                     }
                     float gone=(player-from).magnitude;far+=gone;if(gone>2)moved++;
                     if(m%4==0)yield return null;

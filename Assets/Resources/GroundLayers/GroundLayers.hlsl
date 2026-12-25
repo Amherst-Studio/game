@@ -19,7 +19,11 @@ float GroundNoise(float2 p){
     float2 a=floor(p),b=frac(p); b=b*b*(3.-2.*b);
     return lerp(lerp(GroundHash(a),GroundHash(a+float2(1,0)),b.x),lerp(GroundHash(a+float2(0,1)),GroundHash(a+1),b.x),b.y);
 }
-#define GROUND_S(t,uv) SAMPLE_TEXTURE2D(t,sampler_GroundGrass,uv)
+// The layers are read inside branches, where the chip cannot work out the blur level by itself: it drew
+// dashed green and sandy outlines wherever neighbouring pixels took different branches. So the steps
+// between pixels (groundDx, groundDy) are taken once, before any branch. Tiles are 's' metres wide.
+#define GROUND_P(t,s) SAMPLE_TEXTURE2D_GRAD(t,sampler_GroundGrass,p/(s),groundDx/(s),groundDy/(s))
+#define GROUND_Q(t,s) SAMPLE_TEXTURE2D_GRAD(t,sampler_GroundGrass,q/(s),GroundTurn(groundDx)/(s),GroundTurn(groundDy)/(s))
 #define GROUND_MEAN(t) SAMPLE_TEXTURE2D_LOD(t,sampler_GroundGrass,float2(.5,.5),12).rgb
 float GroundLum(float3 c){ return dot(c,float3(.25,.6,.15)); }
 float2 GroundTurn(float2 p){ return float2(.8*p.x-.6*p.y,.6*p.x+.8*p.y); }
@@ -44,6 +48,7 @@ void GroundApply(FragInputs input, inout SurfaceData surfaceData){
     float2 p=float2(world.x,-world.z);
     float2 local=p-_GroundCell.xy;
     float2 uv=input.texCoord0.xy;
+    float2 groundDx=ddx(p),groundDy=ddy(p),pageDx=ddx(uv),pageDy=ddy(uv);
     float aa=clamp(max(fwidth(p.x),fwidth(p.y))*.5,.006,.5);
     bool edged=false;
     float uni=-2., conc=0., grav=0.;
@@ -69,8 +74,7 @@ void GroundApply(FragInputs input, inout SurfaceData surfaceData){
         }
     }
     // Grass height field: bright blades stand above the dark gaps.
-    float2 grassUV=p/1.7;
-    float3 grassTex=GROUND_S(_GroundGrass,grassUV).rgb;
+    float3 grassTex=GROUND_P(_GroundGrass,1.7).rgb;
     float3 grassMean=max(GROUND_MEAN(_GroundGrass),.01);
     float blade=saturate(GroundLum(grassTex)/GroundLum(grassMean)-.75);
     float paved=0,edgeAt=-2.,edgeLoose=0.;
@@ -86,8 +90,8 @@ void GroundApply(FragInputs input, inout SurfaceData surfaceData){
         // Read each side's colour a step away from the blurred join.
         float reach=max(0.,.34-abs(uni))*(d>0.?1.:-1.);
         float2 at=uv+push*(reach/144.);
-        tint=SAMPLE_TEXTURE2D(_BaseColorMap,sampler_BaseColorMap,at).rgb;
-    }else tint=SAMPLE_TEXTURE2D(_BaseColorMap,sampler_BaseColorMap,uv).rgb;
+        tint=SAMPLE_TEXTURE2D_GRAD(_BaseColorMap,sampler_BaseColorMap,at,pageDx,pageDy).rgb;
+    }else tint=SAMPLE_TEXTURE2D_GRAD(_BaseColorMap,sampler_BaseColorMap,uv,pageDx,pageDy).rgb;
     tint*=_BaseColor.rgb;
 
     float top=max(tint.r,max(tint.g,tint.b))+.001;
@@ -116,14 +120,14 @@ void GroundApply(FragInputs input, inout SurfaceData surfaceData){
     float2 q=GroundTurn(p);
     UNITY_BRANCH if(wA>.004){
         // 2.2 m tile: chippings 5 to 15 mm.
-        float grit=GroundLum(GROUND_S(_GroundAsphalt,p/2.2).rgb)/GroundLum(max(GROUND_MEAN(_GroundAsphalt),.004));
-        float fine=GroundLum(GROUND_S(_GroundGrit,q/1.3).rgb)/GroundLum(max(GROUND_MEAN(_GroundGrit),.004));
-        float broad=GroundLum(GROUND_S(_GroundGrit,q/11.).rgb)/GroundLum(max(GROUND_MEAN(_GroundGrit),.004));
+        float grit=GroundLum(GROUND_P(_GroundAsphalt,2.2).rgb)/GroundLum(max(GROUND_MEAN(_GroundAsphalt),.004));
+        float fine=GroundLum(GROUND_Q(_GroundGrit,1.3).rgb)/GroundLum(max(GROUND_MEAN(_GroundGrit),.004));
+        float broad=GroundLum(GROUND_Q(_GroundGrit,11.).rgb)/GroundLum(max(GROUND_MEAN(_GroundGrit),.004));
         float r=clamp(1.+(grit-1.)*.55+(fine-1.)*.75,.62,1.65)*clamp(1.+(broad-1.)*1.3,.8,1.25);
         float macro=.9+.2*GroundNoise(p*.11)+.1*(GroundNoise(p*.43)-.5);
         float3 base=tint*r*macro*1.08;
         albedo=lerp(albedo,base,wA);
-        slope+=GroundSlope(GROUND_S(_GroundAsphaltN,p/2.2))*(.6*wA);
+        slope+=GroundSlope(GROUND_P(_GroundAsphaltN,2.2))*(.6*wA);
         cavity=lerp(cavity,saturate(.72+.28*r),wA);
         // Meso: sawn repairs, sealed cracks and drips, at sizes a car can see.
         float2 bend=p+float2(GroundNoise(p*.9),GroundNoise(p.yx*.9+5.))*1.1;
@@ -143,16 +147,16 @@ void GroundApply(FragInputs input, inout SurfaceData surfaceData){
         smooth=lerp(smooth,.13+.15*polish+.05*(GroundNoise(p*.9)-.5)+.09*crack+.1*drip+.04*mended,wA);
     }
     UNITY_BRANCH if(wC>.004){
-        float3 c=GROUND_S(_GroundConcrete,p/2.6).rgb;
+        float3 c=GROUND_P(_GroundConcrete,2.6).rgb;
         float r=GroundLum(c)/GroundLum(max(GROUND_MEAN(_GroundConcrete),.01));
-        float fine=GroundLum(GROUND_S(_GroundGrit,q/1.1).rgb)/GroundLum(max(GROUND_MEAN(_GroundGrit),.004));
+        float fine=GroundLum(GROUND_Q(_GroundGrit,1.1).rgb)/GroundLum(max(GROUND_MEAN(_GroundGrit),.004));
         r=clamp(1.+(r-1.)*.9+(fine-1.)*.45,.6,1.4)*(.92+.16*GroundNoise(p*.6));
         albedo=lerp(albedo,tint*r,wC);
-        slope+=GroundSlope(GROUND_S(_GroundAsphaltN,q/1.6))*(.3*wC);
+        slope+=GroundSlope(GROUND_Q(_GroundAsphaltN,1.6))*(.3*wC);
         smooth=lerp(smooth,.22,wC);
     }
     UNITY_BRANCH if(wG>.004){
-        float3 big=GROUND_S(_GroundGrass,q/6.3).rgb/grassMean;
+        float3 big=GROUND_Q(_GroundGrass,6.3).rgb/grassMean;
         float3 r=lerp(1.,grassTex/grassMean,.85)*lerp(1.,big,.35);
         float3 turf=tint*clamp(r,.3,2.4);
         turf=lerp(turf,GroundLum(turf).xxx,.16);
@@ -166,17 +170,17 @@ void GroundApply(FragInputs input, inout SurfaceData surfaceData){
             turf=Grass9Turf(tint,p)*clamp(fine,.45,1.9);
         }
         albedo=lerp(albedo,turf,wG);
-        slope+=GroundSlope(GROUND_S(_GroundGrassN,grassUV))*(1.1*wG);
+        slope+=GroundSlope(GROUND_P(_GroundGrassN,1.7))*(1.1*wG);
         cavity=lerp(cavity,.6+.4*saturate(blade*2.2),wG);
         smooth=lerp(smooth,.07,wG);
     }
     UNITY_BRANCH if(wS>.004){
-        float3 s=GROUND_S(_GroundSoil,p/2.4).rgb/max(GROUND_MEAN(_GroundSoil),.01);
+        float3 s=GROUND_P(_GroundSoil,2.4).rgb/max(GROUND_MEAN(_GroundSoil),.01);
         // Pale ground is sand or trodden grit: far less stone than the woods floor.
         float sandy=smoothstep(.09,.17,GroundLum(tint));
         float3 r=lerp(1.,s,.85-.55*sandy);
         albedo=lerp(albedo,tint*clamp(r,.35,2.2),wS);
-        slope+=GroundSlope(GROUND_S(_GroundGrassN,q/2.4))*(.55*wS*(1.-.6*sandy));
+        slope+=GroundSlope(GROUND_Q(_GroundGrassN,2.4))*(.55*wS*(1.-.6*sandy));
         cavity=lerp(cavity,saturate(.55+.45*GroundLum(r)),wS);
         smooth=lerp(smooth,.09,wS);
     }

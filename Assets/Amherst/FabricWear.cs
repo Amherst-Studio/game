@@ -30,7 +30,7 @@ namespace Amherst {
             var mats=new Material[built.slots.Length];
             for(int k=0;k<mats.Length;k++){
                 string slot=fabric.slots[built.slots[k]];
-                mats[k]=slot=="glass"||slot=="lit_glass"?fabricWearNone:slot.StartsWith("roof")?fabricWearRoof:fabricWearWall;
+                mats[k]=slot=="glass"||slot=="lit_glass"||slot=="shopfront"||slot.StartsWith("sign_")?fabricWearNone:slot.StartsWith("roof")?fabricWearRoof:fabricWearWall;
             }
             FabricWearChild(near,mesh,mats);
             if(built.sillPosition==null||built.sillPosition.Length==0)return;

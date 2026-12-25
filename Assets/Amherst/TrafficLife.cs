@@ -719,10 +719,11 @@ namespace Amherst
             }
             // Just struck: stand a moment before driving on.
             if(car.holdFor>0){car.holdFor-=dt;wait=true;}
+            if(car.walk12Hit>0){car.walk12Hit-=dt;wait=true;}   // Walk12Hit.cs
             desired=wait||car.gone?0:Mathf.Min(desired,pace);
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||pace<car.speed-.005f;
-            car.speed=Mathf.MoveTowards(car.speed,desired,dt*(wait?16:desired<car.speed?7:2.6f));
+            car.speed=Mathf.MoveTowards(car.speed,desired,dt*(car.walk12Hit>0?Walk12Brake:wait?16:desired<car.speed?7:2.6f));
             float meters=car.speed*dt;
             if(meters>0){
                 // Never move closer into another body.

@@ -73,6 +73,7 @@ namespace Amherst
         void Move10LimpDrop(){
             if(m10Doll==null)return;
             Rag10End(m10Doll);
+            Walk12HitEnd();walk12Shot=false;
             m10Doll=null;
             if(m10DollRig!=null)m10DollRig.body.localRotation=m10RigTurn;
             m10DollRig=null;m10State=M10.Ground;m10CamBlend=0;folk9Traveler=-1;
@@ -127,6 +128,7 @@ namespace Amherst
                 for(int i=0;i<d.count;i++){d.now[i]+=shift;d.was[i]+=shift;}
             }
             long found=System.Diagnostics.Stopwatch.GetTimestamp();
+            Walk12HitEnd();
             Rag10Rise(r);
             if(move10Scripted)Debug.Log(FormattableString.Invariant($"AMHERST move10 cost get up: spot {Move10Ms(found-began):F2} ms, rise keys {Move10Ms(System.Diagnostics.Stopwatch.GetTimestamp()-found):F2} ms"));
         }
@@ -146,6 +148,7 @@ namespace Amherst
         // One person never sinks into a house or through a wall. Called from Rag10Settle.
         void Move10Fence(Rigidbody[] body,int count){
             if(m10Doll==null)return;
+            Walk12Advance();
             var push=Vector3.zero;float most=0;
             for(int i=0;i<count;i++){
                 var p=body[i].position;var q=Move10Map(p);
@@ -155,6 +158,7 @@ namespace Amherst
                 }else{
                     for(int k=0;k<m10Count;k++){
                         var s=m10Near[k];
+                        if(Walk12Own(s))continue;
                         float gap=s.Distance(q,out var n);
                         if(gap>=.07f||p.y<s.y0||p.y>Move10Height(s,q))continue;
                         var away=new Vector3(n.x,0,-n.y)*(.07f-gap);
@@ -184,12 +188,14 @@ namespace Amherst
                 var c=traffic[i];
                 if(c.deck!=floor||c.crash8!=0||c.speed<.3f||(c.lane-player).sqrMagnitude>64)continue;
                 var f=c.forward.normalized;
+                walk12Striker=c;   // Walk12Hit.cs
                 if(Move10Car(f*c.speed,c.lane,f,BodyLength(c),BodyWidth(c),data.Height(c.lane),dt,out bool knocked)){
                     c.holdFor=Mathf.Max(c.holdFor,knocked?3f:1.2f);
                     if(c.hornIn<=0){Sound(c,1,1);c.hornIn=3;}
                     if(knocked)return true;
                 }
             }
+            walk12Striker=null;
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active)continue;
@@ -234,6 +240,10 @@ namespace Amherst
             }
             if(m10HitWait>0)return false;
             m10HitWait=.6f;m10LastHit=closing;knocked=true;
+            if(!flank&&n==f){
+                var shin=data.spans.Position(player,floor,0);shin.y=m10Y+.45f;
+                if(Walk12Knock(vel,at,f,length,width,ground,closing,shin))return true;
+            }
             var carried=new Vector3(vel.x,0,-vel.y);
             var out_=new Vector3(n.x,0,-n.y);
             var push=(flank?carried*.45f+out_*Mathf.Min(closing,4)*.9f:carried*1.08f)+Vector3.up*Mathf.Clamp(closing*.2f,1,3);
@@ -267,10 +277,11 @@ namespace Amherst
             var hips=m10Doll.doll.hips.position;
             float floorAt=Rag10Ground(hips);
             var look=hips;look.y=Mathf.Max(hips.y,floorAt+.3f)+.2f;
-            m10CamLook=dt>0?Vector3.SmoothDamp(m10CamLook,look,ref m10LookSpeed,.13f,40,dt):m10CamLook;
+            float Want=3.6f;bool shot=walk12Shot&&!m10Doll.rising;
+            if(shot){look=Walk12Frame(out Want);look.y=Mathf.Max(look.y,floorAt+.5f);}
+            m10CamLook=dt>0?Vector3.SmoothDamp(m10CamLook,look,ref m10LookSpeed,shot?.06f:.13f,40,dt):m10CamLook;
             var pivot=Move10Map(m10CamLook);
             town.NearObstacles(pivot,7,slideWalls,slidePosts);
-            const float Want=3.6f;
             // Turn slowly to a clearer side when a wall comes close behind.
             float room=Room(pivot,-Direction(m10CamYaw),Want);
             if(room<2.4f){
@@ -284,9 +295,9 @@ namespace Amherst
                 room=Room(pivot,-Direction(m10CamYaw),Want);
             }
             float fit=Mathf.Max(.15f,room-.2f);
-            m10CamRange=fit<m10CamRange?fit:Mathf.MoveTowards(m10CamRange,fit,dt*1.8f);
+            m10CamRange=fit<m10CamRange?fit:Mathf.MoveTowards(m10CamRange,fit,dt*(shot?7:1.8f));
             var back=pivot-Direction(m10CamYaw)*m10CamRange;
-            float height=m10CamLook.y+1.15f+Mathf.Max(0,2.4f-m10CamRange)*.75f;
+            float height=m10CamLook.y+(shot?.8f:1.15f)+Mathf.Max(0,2.4f-m10CamRange)*.75f;
             var want=new Vector3(back.x,height,-back.y);
             want.y=Mathf.Max(want.y,Move10Base(back)+.55f);
             // Not inside a car, fence or wall that the footprints do not know.
@@ -295,7 +306,7 @@ namespace Amherst
                 if(s.Distance(back,out _)<.2f&&want.y<s.y1+.25f&&want.y>s.y0)want.y=s.y1+.3f;
             }
             var eye=Vector3.Lerp(m10CamEye,want,1-Mathf.Exp(-dt*9));
-            eye=m10CamEye+Vector3.ClampMagnitude(eye-m10CamEye,14*dt);
+            eye=m10CamEye+Vector3.ClampMagnitude(eye-m10CamEye,(shot?18:14)*dt);
             if(!Move10EyeFree(eye))eye=want;
             m10CamEye=eye;
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(m10CamLook-eye));

@@ -279,7 +279,7 @@ namespace Amherst
                 Move10Hand(rig,side,centre+F*.4f+R*(side.sign*.2f)-U*.05f,k);
             }
             // Over one shoulder, head tucked, and up onto the feet.
-            var turn=Quaternion.AngleAxis(360*Move10Ease(.08f,.8f,t),R);
+            var turn=Quaternion.AngleAxis(360*Move10Ease(.08f,.8f,t),walk12Lands?(R+F*.38f).normalized:R);
             rig.body.SetPositionAndRotation(centre+turn*(rig.body.position-centre),turn*rig.body.rotation);
         }
         // One hand on the top, hips over beside it, legs swung through.

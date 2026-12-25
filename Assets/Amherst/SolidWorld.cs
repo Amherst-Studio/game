@@ -863,23 +863,15 @@ namespace Amherst
             var move=(to-from)/steps;
             var at=from;
             for(int step=0;step<steps;step++){
-                var next=at+move;
-                for(int pass=0;pass<3;pass++){
-                    bool turned=false;
-                    for(int i=0;i<n;i++){
-                        var s=solid8Close[i];
-                        float then=s.Distance(next,out _);
-                        if(then>=s.walk)continue;
-                        float now=s.Distance(at,out var normal),keep=Solid8Keep(s,now);
-                        if(then>=keep-.0005f)continue;
-                        float into=Vector2.Dot(next-at,normal),room=now-keep;
-                        if(into< -room){next+=normal*(-room-into);turned=true;}
-                    }
-                    if(!turned)break;
+                var next=Solid8Push(n,at,move,out bool turned);
+                if(turned&&Walk12Along(solid8Close,n,at,move,false,0,0,out var along)){   // Walk12Slide.cs
+                    var round=Solid8Push(n,at,along,out _);
+                    if((round-at).sqrMagnitude>move.sqrMagnitude*.01f&&!Solid8Barred(n,at,round))next=round;
                 }
                 if(Solid8Barred(n,at,next))break;
                 at=next;
             }
+            at=Walk12Round(from,to,at);
             if(solid8Trace&&(at-to).sqrMagnitude>1e-6f)for(int i=0;i<n;i++){
                 var s=solid8Close[i];
                 if(s.Distance(to,out _)>=s.walk||s.traced)continue;
@@ -887,6 +879,23 @@ namespace Amherst
                 Debug.Log(FormattableString.Invariant($"AMHERST solid held a step at ({from.x:F2},{from.y:F2}): {s.source} at ({s.c.x:F2},{s.c.y:F2}) {(s.circle?s.r:s.hx):F2}x{s.hz:F2} y {s.y0-feet:F2}..{s.y1-feet:F2} element {s.element}"));
             }
             return at;
+        }
+        Vector2 Solid8Push(int n,Vector2 at,Vector2 move,out bool hit){
+            var next=at+move;hit=false;
+            for(int pass=0;pass<3;pass++){
+                bool turned=false;
+                for(int i=0;i<n;i++){
+                    var s=solid8Close[i];
+                    float then=s.Distance(next,out _);
+                    if(then>=s.walk)continue;
+                    float now=s.Distance(at,out var normal),keep=Solid8Keep(s,now);
+                    if(then>=keep-.0005f)continue;
+                    float into=Vector2.Dot(next-at,normal),room=now-keep;
+                    if(into< -room){next+=normal*(-room-into);turned=true;hit=true;}
+                }
+                if(!turned)break;
+            }
+            return next;
         }
         bool Solid8Barred(int n,Vector2 from,Vector2 to,float give=.004f){
             for(int i=0;i<n;i++){

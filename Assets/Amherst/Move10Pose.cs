@@ -213,6 +213,8 @@ namespace Amherst
         void Move10Settle(CastRig rig,float dt){
             if(!move10Fluid||!Move10Active||m10State!=M10.Ground&&!Move10Running)return;
             var F=walker.forward;var R=walker.right;
+            if(walk12DipTime<Walk12DipLength)m10AbsorbTime=9;
+            Walk12Dip(rig,dt);
             if(m10AbsorbTime<.34f){
                 m10AbsorbTime+=dt;
                 float t=m10AbsorbTime/.34f;

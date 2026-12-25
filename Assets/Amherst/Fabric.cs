@@ -106,6 +106,7 @@ namespace Amherst {
                 if(glow)fabricGlow=m;
             }
             FabricGlassDay();
+            Shops12Materials();
         }
         // Daytime windows (FabricGlass.shader): pale curtains and blinds, dim rooms, sky and trees at a slant.
         // Swapped in by the hour; after dark the materials above are used, unchanged. -noglassday turns it off.
@@ -166,6 +167,7 @@ namespace Amherst {
             if(fabricDayMats!=null)for(int i=0;i<fabricDayMats.Length;i++)
                 if(fabric.slots[i].EndsWith("glass")){Destroy(fabricDayMats[i]);break;}
             FabricWearRelease();
+            Shops12Release();
             Destroy(fabricPalette);
             fabric=null;
         }
@@ -371,6 +373,7 @@ namespace Amherst {
             renderer.shadowCastingMode=built.near?ShadowCastingMode.On:ShadowCastingMode.Off;
             renderer.receiveShadows=built.near;
             var box=new Bounds(built.bounds.center+go.transform.position,built.bounds.size);
+            Shops12Publish(built);
             if(built.near){
                 FabricWearAttach(go,mesh,built);
                 live.near=go;live.nearMesh=mesh;live.groups=built.groups;live.lights=built.lights;live.floors=FabricFloors(built);live.bounds=box;
@@ -393,6 +396,7 @@ namespace Amherst {
             Vector3 eye=t.position,forward=t.forward;
             FabricGlassHour();
             FabricStream(eye);
+            Shops12Frame(cam);
             double streamed=fabricClock.Elapsed.TotalMilliseconds-from;
             fabricStreamWorst=Math.Max(fabricStreamWorst,streamed);
             float night=Valley.Night;
@@ -787,9 +791,11 @@ namespace Amherst {
                     if(walked)for(int t=paneFrom;t+2<index;t+=3)
                         NoteFloor(built,key,ground,outVerts[(int)outIndex[t]],outVerts[(int)outIndex[t+1]],outVerts[(int)outIndex[t+2]]);
                     if(set.slots[built.slots[s]].EndsWith("glass"))HomePanes(built,key,building,ground,paneFrom,ri);
+                    Shops12Note(s,building,paneFrom,ri);
                 }
             }
             if(nv==0){lo=hi=Vector3.zero;}
+            Shops12Apply(built,key,datum);
             built.bounds=new Bounds((lo+hi)*.5f,hi-lo);
             int np=BitConverter.ToInt32(raw,o);o+=4;
             if(np>0){
