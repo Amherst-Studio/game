@@ -31,7 +31,7 @@ namespace Amherst
         static readonly Vector2[] street13BatSpots={new Vector2(662,-1000),new Vector2(-380,1560),new Vector2(-1155,83)};
 
         // ------------------------------------------------------------ state
-        bool street13On,street13WasWalking;
+        bool street13On,street13WasWalking,street13Aboard,street13Probing;
         float street13Health=Street13MaxHealth,street13Calm=99;
         int street13Cash=Street13StartCash,street13Stars;
         float street13Heat;
@@ -62,6 +62,7 @@ namespace Amherst
         partial void PlayStart(){
             street13On=!Valley.Off("street");
             if(!street13On)return;
+            street13Probing=Valley.Has("-street13Probe");
             Street13CarsStart();
             Street13FightStart();
             Street13PoliceStart();
@@ -69,7 +70,7 @@ namespace Amherst
             street13WasWalking=walking;
             Street13Watch();
             Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers, {street13BatSpots.Length} bat places");
-            if(Valley.Has("-street13Probe"))gameObject.AddComponent<Street13Runner>().Begin(this);
+            if(street13Probing)gameObject.AddComponent<Street13Runner>().Begin(this);
         }
         partial void PlayLoad(Valley.Store store){
             if(!street13On)return;
@@ -85,6 +86,12 @@ namespace Amherst
         }
         partial void PlayTick(float dt){
             if(!street13On||dt<=0)return;
+            // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
+            if(aboard14){
+                if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();}
+                street13WasWalking=false;return;
+            }
+            if(street13Aboard){street13Aboard=false;Street13Watch();}
             if(street13Outcome!=0){
                 Street13OutcomeStep(dt);
                 // The world holds still around the fade: keep what is ours on the road.
@@ -98,14 +105,14 @@ namespace Amherst
             street13WasWalking=walking;
         }
         partial void PlayLate(float dt){
-            if(!street13On)return;
+            if(!street13On||aboard14)return;
             Street13HideOwnCar();
             Street13FightLate(dt);
             Street13PoliceLate(dt);
             Street13HudClock(dt);
         }
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
-            if(!street13On||street13Outcome==0)return;
+            if(!street13On||aboard14||street13Outcome==0)return;
             gas=turn=0;handbrake=true;run=false;
         }
         partial void PlayReset(){

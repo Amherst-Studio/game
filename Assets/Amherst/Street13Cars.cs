@@ -13,6 +13,41 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         internal Mesh Street13Shell(int type)=>fleet.Crash8Shell(type);
+        // Cars parked by the map. A taken one is remembered, so that streaming does not bring it back.
+        readonly HashSet<Vector2Int> street13Taken=new HashSet<Vector2Int>();
+        static Vector2Int Street13Key(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(p.x*10),Mathf.RoundToInt(p.y*10));
+        internal bool Street13Gone(Vector2 center)=>street13Taken.Contains(Street13Key(center));
+        // The nearest one within 'gap' metres of a point.
+        internal bool Street13MapCar(Vector2 p,float[] length,float[] width,ref float gap,out int type,out int paint,out Matrix4x4 pose){
+            type=paint=0;pose=default;bool found=false;
+            foreach(var block in active.Values){
+                if(block.fixedCars!=null)foreach(var car in block.fixedCars)
+                    if(Homecoming.Street13Closer(p,car.pose,length[car.type],width[car.type],ref gap)){type=car.type;paint=car.paint;pose=car.pose;found=true;}
+                for(int id=44;id<50;id++){
+                    if(!block.elements.TryGetValue(id,out var list))continue;
+                    foreach(var at in list)if(Homecoming.Street13Closer(p,at,length[id-44],width[id-44],ref gap)){
+                        type=id-44;pose=at;found=true;
+                        // The colour Parked() in Fleet.cs gives it.
+                        int key=unchecked(Mathf.RoundToInt(at.m03*10)*73856093^Mathf.RoundToInt(at.m23*10)*19349663)&int.MaxValue;
+                        paint=key%3==0?6+key%5:key%3==1?type:(type+6)%12;
+                    }
+                }
+            }
+            return found;
+        }
+        // Out of the drawn lists and the footprints that block cars and walkers.
+        internal void Street13RemoveMapCar(Matrix4x4 pose){
+            var center=new Vector2(pose.m03,-pose.m23);
+            street13Taken.Add(Street13Key(center));
+            foreach(var block in active.Values){
+                if(block.fixedCars!=null)for(int i=block.fixedCars.Count-1;i>=0;i--)
+                    if(block.fixedCars[i].pose==pose)block.fixedCars.RemoveAt(i);
+                for(int id=44;id<50;id++)if(block.elements.TryGetValue(id,out var list))
+                    for(int i=list.Count-1;i>=0;i--)if(list[i]==pose)list.RemoveAt(i);
+                var houses=block.tile.houses;
+                for(int i=houses.Count-1;i>=0;i--)if(houses[i].low&&(houses[i].center-center).sqrMagnitude<.04f)houses.RemoveAt(i);
+            }
+        }
     }
     public sealed partial class Homecoming
     {
@@ -26,7 +61,9 @@ namespace Amherst
 
         // A car found beside the walker.
         struct Street13Find {
-            public int kind;                 // 0 none, 1 traffic, 2 kerbside, 3 lot
+            public int kind;                 // 0 none, 1 traffic, 2 kerbside, 3 lot, 4 parked by the map
+            public int type,paint;
+            public Matrix4x4 pose;
             public float gap;
             public Neighbor car;
             public ParkedSlot slot;
@@ -52,7 +89,7 @@ namespace Amherst
             var best=new Street13Find{gap=Street13TakeReach};
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
-                if(c.speed>Street13TakeSpeed||c.road==null||(c.lane-player).sqrMagnitude>36)continue;
+                if(c.ride14||c.speed>Street13TakeSpeed||c.road==null||(c.lane-player).sqrMagnitude>36)continue;
                 float gap=Street13BoxGap(player,c.lane,c.forward.normalized,BodyLength(c),BodyWidth(c));
                 if(gap<best.gap)best=new Street13Find{kind=1,gap=gap,car=c};
             }
@@ -74,16 +111,27 @@ namespace Amherst
                 float gap=Street13BoxGap(player,lot.map,lot.forward,lot.length,lot.width);
                 if(gap<best.gap)best=new Street13Find{kind=3,gap=gap,lot=lot};
             }
+            float near=best.gap;
+            if(town.Street13MapCar(player,Valley.CarLength,Valley.CarWidth,ref near,out int type,out int paint,out var pose))
+                best=new Street13Find{kind=4,gap=near,type=type,paint=paint,pose=pose};
             return best;
+        }
+        // Is a map-parked car closer than 'gap'? Its front is along the pose's z, as for every fleet car.
+        internal static bool Street13Closer(Vector2 p,Matrix4x4 pose,float length,float width,ref float gap){
+            var at=new Vector2(pose.m03,-pose.m23);
+            if((at-p).sqrMagnitude>36)return false;
+            float d=Street13BoxGap(p,at,new Vector2(pose.m02,-pose.m22).normalized,length,width);
+            if(d>=gap)return false;
+            gap=d;return true;
         }
 
         void Street13CarsTick(float dt){
             // Stepped out of a taken car (the stock F key did it).
             if(street13Other&&walking)Street13Leave(parked,parkedHeading,parkFloor);
             street13Look-=dt;
-            if(street13Look<=0){street13Look=.25f;street13CarNear=walking&&(parked-player).sqrMagnitude>25&&Street13Nearby().kind!=0;}
+            if(street13Look<=0){street13Look=.25f;street13CarNear=walking&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
-            if(walking&&street13WasWalking&&Tap(Key.F)&&!Move10Busy&&!Move10Limp)Street13Take();
+            if(walking&&street13WasWalking&&Tap(Key.F)&&!Move10Busy&&!Move10Limp&&!Near14(out _))Street13Take();
             Street13OtherSubmit(dt);
         }
         // The taken car, in place of the player's own body.
@@ -110,6 +158,11 @@ namespace Amherst
                 Street13Unlist(s.map);
                 for(int i=street13Left.Count-1;i>=0;i--)if((street13Left[i].map-s.map).sqrMagnitude<.01f)street13Left.RemoveAt(i);
                 Street13Unsolid(s.map);
+            }else if(found.kind==4){
+                at=new Vector2(found.pose.m03,-found.pose.m23);facing=Heading(new Vector2(found.pose.m02,-found.pose.m22));
+                deck=null;type=found.type;paint=found.paint;
+                town.Street13RemoveMapCar(found.pose);
+                Street13Unsolid(at);
             }else{
                 var lot=found.lot;
                 at=lot.map;facing=Heading(lot.forward);deck=null;type=lot.type;paint=lot.paint;

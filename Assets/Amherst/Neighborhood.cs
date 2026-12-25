@@ -810,6 +810,7 @@ namespace Amherst
                 if(id>=44&&id<50){
                     float a=(float)entry[4];
                     var center=new Vector2((float)entry[1],(float)entry[3]);
+                    if(Street13Gone(center))continue;   // taken (Street13Cars.cs)
                     tile.houses.Add(CarFootprint(entry,id,center,a));
                     var carSeat=Data.World(center,.012f);
                     // The 3528 lot packs four-tire fits on its sloped asphalt.
