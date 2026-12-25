@@ -14,8 +14,10 @@ namespace Amherst
         public readonly EngineVoice engine;
         public readonly RoadVoice road;
         public readonly AirVoice air;
+        public volatile TownSound.Mixer town;
         readonly float[] el=new float[Block],er=new float[Block],tl=new float[Block],tr=new float[Block],
             al=new float[Block],ar=new float[Block],ul=new float[Block],ur=new float[Block];
+        readonly float[][] all;
         float gEngine,gTyre,gAir,gUi,master;
         float dcInL,dcInR,dcL,dcR,envelope;
         readonly float dcPole,attack,release;
@@ -34,6 +36,7 @@ namespace Amherst
             engine=new EngineVoice(rate,state,seed);
             road=new RoadVoice(rate,state,seed+1);
             air=new AirVoice(rate,state,seed+2);
+            all=new[]{el,er,tl,tr,al,ar,ul,ur};
             dcPole=1-(float)(2*Math.PI*12/rate);
             attack=1-(float)Math.Exp(-1.0/(.002*rate));
             release=1-(float)Math.Exp(-1.0/(.18*rate));
@@ -53,9 +56,10 @@ namespace Amherst
                 int n=Math.Min(Block,total-at);
                 Array.Clear(el,0,n);Array.Clear(er,0,n);Array.Clear(tl,0,n);Array.Clear(tr,0,n);
                 Array.Clear(al,0,n);Array.Clear(ar,0,n);Array.Clear(ul,0,n);Array.Clear(ur,0,n);
-                engine.Render(el,er,n);
-                road.Render(tl,tr,n);
+                var townMix=town;
+                if(townMix==null){engine.Render(el,er,n);road.Render(tl,tr,n);}
                 air.Render(al,ar,n);
+                if(townMix!=null)townMix.Render(all,n);
                 Chime(ul,ur,n);
                 float e=gEngine,t=gTyre,a=gAir,u=gUi,m=master;
                 gEngine+=(EngineVolume-gEngine)*k;gTyre+=(TyreVolume-gTyre)*k;

@@ -9,6 +9,8 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         MixBus mix;
+        TownAudio townAudio;
+        int townAudioJumps,townAudioAir,townAudioArmed;
         // Per district, in Valley.District order: canopy, birds, distant traffic, voices, open wind, crickets.
         static readonly float[] soundPlaces={
             .35f,.8f,.22f,0f,1f,1f,      // rural
@@ -32,6 +34,7 @@ namespace Amherst
             WarmUp(mix.sampleRate);
             sound.Attach(mix);
             UnityEngine.Debug.Log($"AMHERST audio ready: {MixBus.BusCount} buses, {AirVoice.Species} bird calls, {soundPlaces.Length/6} districts, {mix.sampleRate} Hz stereo");
+            if(Valley.Has("-townsound"))townAudio=TownAudio.Begin(mix.sampleRate);
         }
         // Compile every voice now, behind the loading card, so the first audio buffers are not late.
         void WarmUp(int rate){
@@ -44,25 +47,60 @@ namespace Amherst
             for(int i=0;i<AirVoice.Species;i++){spare.air.Sing(i,.05f,0,1,.5f);spare.Render(buffer,2);}
             Listen(0);
         }
-        partial void AudioDispose(){if(sound!=null)sound.Attach(null);mix=null;}
-        partial void AudioReset(){canopyClock=0;audioGear=1;gearShift=0;}
+        partial void AudioDispose(){
+            if(mix!=null)mix.town=null;
+            if(townAudio!=null){townAudio.Dispose();townAudio=null;}
+            if(sound!=null)sound.Attach(null);mix=null;
+        }
+        partial void AudioReset(){canopyClock=0;audioGear=1;gearShift=0;if(townAudio!=null)townAudio.Reset();}
         partial void AudioImpact(in Valley.Impact impact){
             if(mix==null)return;
             mix.state.thudStrength=Mathf.Clamp(.25f+Mathf.Abs(impact.forwardSpeed)/14,0,1);
             mix.state.thuds++;
+            if(townAudio!=null)townAudio.Bump(mix.state.thudStrength);
+        }
+        partial void AudioFootfall(int side,Vector3 position,Valley.Ground ground,float pace){
+            if(townAudio==null||!townAudio.Live)return;
+            if(m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger)return;
+            townAudio.Footfall(side,ground,pace,canopy>.45f||ground==Valley.Ground.Forest);
         }
         partial void AudioLate(float dt){
             if(mix==null)return;
             long began=Stopwatch.GetTimestamp();
-            try{Listen(dt);}
+            try{Listen(dt);TownAudioDrive(dt);}
             catch{
                 // Fall back to the original sound rather than leave the last values ringing.
+                if(mix!=null)mix.town=null;
+                if(townAudio!=null){townAudio.Dispose();townAudio=null;}
                 if(sound!=null)sound.Attach(null);
                 mix=null;throw;
             }
             long spent=Stopwatch.GetTimestamp()-began;
             audioMainTicks+=spent;audioMainCalls++;if(spent>audioMainWorst)audioMainWorst=spent;
             if(spent>Stopwatch.Frequency/1000)audioMainSlow++;
+        }
+        void TownAudioDrive(float dt){
+            if(townAudio==null||mix==null||!townAudio.Ready(mix))return;
+            var s=mix.state;
+            s.wind=s.leaves=s.traffic=s.murmur=s.lap=s.falls=s.rain=s.rainNear=0;
+            if(hornVoice!=null)hornVoice.enabled=false;
+            if(townAudioArmed==0){townAudioArmed=1;townAudioJumps=m10Jumps;townAudioAir=m10State==M10.Air?1:0;}
+            bool trees=canopy>.45f;
+            if(m10Jumps!=townAudioJumps){townAudioJumps=m10Jumps;if(Valley.OnFoot)townAudio.Jump(Valley.OnSurface,trees);}
+            bool air=m10State==M10.Air;
+            if(townAudioAir!=0&&!air&&Valley.OnFoot)townAudio.Land(Valley.OnSurface,trees);
+            townAudioAir=air?1:0;
+            if(!Valley.Paused&&Rag10On&&!walking&&!inspecting&&Tap(UnityEngine.InputSystem.Key.E))townAudio.OwnHorn();
+            for(int i=0;i<traffic.Count;i++){
+                var c=traffic[i];if(c==null)continue;
+                townAudio.WatchHorn(TownAudioId(c,i),c.hornIn);
+            }
+            townAudio.Late(dt,touring?"coupe":"roadster",touring,canopy,crash8ScrapeWait>0?1f:0f);
+        }
+        int TownAudioId(Neighbor c,int i){
+            if(Valley.CarsOwned)return c.uid;
+            for(int k=0;k<Valley.CarCount;k++)if((Valley.Cars[k].map-c.lane).sqrMagnitude<.25f)return Valley.Cars[k].id;
+            return i;
         }
         static float Span(float x,float from,float to)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,x));
         void Listen(float dt){
@@ -230,7 +268,8 @@ namespace Amherst
             float a=Draw01(4)*6.2831853f,distance=Draw01(5);
             float pan=Vector3.Dot(new Vector3(Mathf.Cos(a),0,Mathf.Sin(a)),right)*.92f;
             float level=kind==4?.052f:kind==8?.062f:kind==6?.11f:kind==5?.05f:.058f;
-            mix.air.Sing(kind,gain*level*(1-.72f*distance),pan,.96f+.08f*Draw01(6),distance);
+            float bird=townAudio!=null&&townAudio.Live?.5f:1f;
+            mix.air.Sing(kind,gain*level*bird*(1-.72f*distance),pan,.96f+.08f*Draw01(6),distance);
         }
     }
 }
