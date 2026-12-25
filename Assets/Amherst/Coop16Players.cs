@@ -64,7 +64,7 @@ namespace Amherst
             public string name="";
             public int flags,person,finish,type,paint,loan=-1,seat=-1,race,gate,stars,raceDone;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
-            public double last;
+            public double last;public int stamp,gen=-1;
             public readonly Coop16Track track=new Coop16Track();
             public Vector3 at;public float yaw;          // what is drawn
             public CastRig rig;public int rigPerson=-1;
@@ -76,8 +76,11 @@ namespace Amherst
         readonly Coop16Guest[] coop16Guests=new Coop16Guest[Net16Session.MaxPlayers];
         Transform coop16Root;
         AudioClip coop16HornClip;
-        readonly List<Vector2> coop16MapCars=new List<Vector2>(64);
+        readonly Dictionary<Vector2Int,Vector2> coop16MapCars=new Dictionary<Vector2Int,Vector2>(64);
         int coop16Seat=-1;float coop16RosterClock;
+        readonly byte[] coop16Gen=new byte[Net16Session.MaxPlayers];    // host: who sits in a slot, counted per join
+        // Sender's clocks are 31-bit milliseconds.
+        static bool Coop16Newer(int stamp,int than)=>unchecked((stamp-than)<<1)>0;
 
         internal bool Coop16Riding=>coop16Seat>=0;
 
@@ -162,6 +165,9 @@ namespace Amherst
             if(!r.Ok||person>=travelers.Length||finishNow>=finishes.Length||type>=Valley.CarLength.Length||paint>=12||
                loan>=Activities.Book.MaxActors||seat>=Net16Session.MaxPlayers||race>=6){r.Ok=false;return;}
             var g=coop16Guests[id];
+            // Overtaken on the way: nothing of it counts. (Far older means a new clock in the slot.)
+            if(g.heard&&!Coop16Newer(stamp,g.stamp)&&((g.stamp-stamp)&0x7fffffff)<5000)return;
+            g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
             g.heard=true;g.flags=flags;g.person=person;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
             g.map=map;g.heading=yaw;g.pitch=pitchNow;g.roll=rollNow;g.speed=speedNow;g.steer=steer;
@@ -179,16 +185,18 @@ namespace Amherst
             coop16RosterClock-=.05f;if(coop16RosterClock>0)return;coop16RosterClock=1;
             var w=Coop16Begin16(C16Roster);
             w.Byte(coop16.Count);
-            foreach(var p in coop16.Peers)if(p.Live){w.Byte(p.Id);w.Text(p.Name,16);w.U16((int)Mathf.Clamp(p.Ping,0,60000));}
+            foreach(var p in coop16.Peers)if(p.Live){w.Byte(p.Id);w.Byte(coop16Gen[p.Id]);w.Text(p.Name,16);w.U16((int)Mathf.Clamp(p.Ping,0,60000));}
             Coop16Send(w);
         }
         void Coop16HearRoster(Net16Reader r){
             int n=r.Byte(),seen=0;
             for(int i=0;i<n&&r.Ok;i++){
-                int id=r.Byte();string name=r.Text(16);int ping=r.U16();
+                int id=r.Byte(),gen=r.Byte();string name=r.Text(16);int ping=r.U16();
                 if(!r.Ok||id>=Net16Session.MaxPlayers){r.Ok=false;return;}
                 seen|=1<<id;
-                var g=coop16Guests[id];g.ping=ping;
+                var g=coop16Guests[id];
+                if(id!=Coop16Me&&g.gen>=0&&g.gen!=gen){Coop16Say(g.name+" left");Coop16Forget(id);g=coop16Guests[id];}
+                g.gen=gen;g.ping=ping;
                 if(id==Coop16Me)continue;
                 if(g.name.Length==0){g.name=Net16Session.CleanName(name);g.label=null;if(id!=0)Coop16Say(g.name+" is here");}
                 g.here=true;

@@ -15,7 +15,7 @@ namespace Amherst.Net16 {
     public sealed class Net16Session {
         public const int Version=1,MaxPlayers=4,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
         public const int MaxMessage=32*1024,Part=1100;
-        const int Queue=384,Window=32,BadLimit=24;
+        const int Queue=512,Window=32,BadLimit=24;
         const double Timeout=8,KeepAlive=.25,Resend=.14;
         const byte KFind=1,KHere=2,KHello=3,KWelcome=4,KReject=5,KData=6,KBye=7;
         const string CodeLetters="ABCDEFGHKLNPQRSTUVWXYZ23456789";

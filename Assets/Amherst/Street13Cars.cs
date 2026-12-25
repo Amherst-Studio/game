@@ -148,10 +148,11 @@ namespace Amherst
             Vector2 at;float facing;Overpasses.Deck deck;int type,paint;bool occupied=false;
             if(found.kind==1){
                 var c=found.car;
+                if(Coop16AskCar(c))return true;
                 at=c.lane;facing=Heading(c.forward);deck=c.deck;type=c.type;paint=c.color;occupied=true;
                 if(c.crash8!=0)Crash8Release(c.crash8-1);
                 for(int i=0;i<SolidCount;i++)if(solids[i]!=null&&solids[i].car==c){solids[i].car=null;solids[i].go.SetActive(false);}
-                traffic.Remove(c);Coop16Took(c.uid);
+                traffic.Remove(c);
             }else if(found.kind==2){
                 var s=found.slot;
                 at=s.map;facing=Heading(s.forward);deck=null;type=s.type;paint=s.paint;
