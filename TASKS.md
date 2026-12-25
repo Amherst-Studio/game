@@ -8,6 +8,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Make the Triumph rideable | Claude-Code | `Assets/Amherst/TriumphRide*.cs`, `Assets/Amherst/TriumphProbe.cs`, `Assets/Amherst/Vehicles13/*` | In progress |
 
 ## Codex
 
