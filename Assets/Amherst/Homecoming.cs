@@ -541,16 +541,16 @@ namespace Amherst
                     if(!inspecting)heading+=dt*2*((Held(Key.E)?1:0)-(Held(Key.Q)?1:0));
                     Walk(dt,gas,turn);
                 }else if(!crash8Scripted)Drive(dt,gas,turn);
-                Track();UpdateTraffic(dt);TickHooks(dt);Pose(dt);CameraHooks(dt);Move10After(dt);
+                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);Pose(dt);CameraHooks(dt);Move10After(dt);
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
-            LateHooks(page==0&&!cleanFrame?dt:0);
+            long l13=Load13.Begin();LateHooks(page==0&&!cleanFrame?dt:0);Load13.End(Load13.Late,l13);
             Move10Soften(page==0&&!cleanFrame?dt:0);   // after the rag doll has drawn itself
             double startStream=Time.realtimeSinceStartupAsDouble;
-            town.Stream(player);street=town.Street(player,floor);town.TickRoads(page==0?dt:0);
+            long m13=Load13.Begin();town.Stream(player);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(page==0?dt:0);
             double startDraw=Time.realtimeSinceStartupAsDouble;
             FinishWork(startStream,startDraw);
-            town.Draw(lens);
+            long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);
             if(testing)RecordFrame(startStream,startDraw,page==0?dt:0);
             Climate(page==0?dt:0);
             float falls=1-Mathf.SmoothStep(0,1,(Vector2.Distance(player,new Vector2(-355,-2857))-21)/93);

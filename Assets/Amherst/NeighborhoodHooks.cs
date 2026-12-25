@@ -35,15 +35,16 @@ namespace Amherst
         }
         void AttachHooks(Block block){
             if(host==null||block==null||block.tile==null)return;
-            if(!Valley.Off(Valley.Sys.Night))try{NightBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Night,e);}
-            if(!Valley.Off(Valley.Sys.Folk))try{FolkBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            if(!Valley.Off(Valley.Sys.Traffic))try{TrafficBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
-            if(!Valley.Off(Valley.Sys.Kerbside))try{KerbsideBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
-            if(!Valley.Off(Valley.Sys.Roadwear))try{RoadwearBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}
-            if(!Valley.Off(Valley.Sys.Nature))try{NatureBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Nature,e);}
-            if(!Valley.Off(Valley.Sys.Errands))try{ErrandsBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            long t13=Load13.Begin();
+            if(!Valley.Off(Valley.Sys.Night))try{NightBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Night,e);}Load13.End(Load13.Night,t13);t13=Load13.Begin();
+            if(!Valley.Off(Valley.Sys.Folk))try{FolkBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Folk,e);}Load13.End(Load13.Folk,t13);t13=Load13.Begin();
+            if(!Valley.Off(Valley.Sys.Traffic))try{TrafficBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.End(Load13.Traffic,t13);t13=Load13.Begin();
+            if(!Valley.Off(Valley.Sys.Kerbside))try{KerbsideBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.End(Load13.Kerbside,t13);t13=Load13.Begin();
+            if(!Valley.Off(Valley.Sys.Roadwear))try{RoadwearBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}Load13.End(Load13.Roadwear,t13);t13=Load13.Begin();
+            if(!Valley.Off(Valley.Sys.Nature))try{NatureBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Nature,e);}Load13.End(Load13.Nature,t13);t13=Load13.Begin();
+            if(!Valley.Off(Valley.Sys.Errands))try{ErrandsBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.Errands,t13);t13=Load13.Begin();
             var cell=new Valley.Cell(block.tile.cell,block.bounds,block.tile);
-            host.CellAttachedHooks(in cell);
+            host.CellAttachedHooks(in cell);Load13.End(Load13.CellHooks,t13);
         }
         void RetireHooks(Vector2Int key){
             if(host==null||!active.TryGetValue(key,out var block)||block.tile==null)return;

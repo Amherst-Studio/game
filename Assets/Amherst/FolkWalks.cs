@@ -64,7 +64,7 @@ namespace Amherst
         public Cell Get(Vector2Int key)=>cells.TryGetValue(key,out var c)?c:null;
         public bool Busy=>pending!=null;
         public void Retire(Vector2Int key){
-            if(pending!=null&&pending.key==key){spare.Push(pending);pending=null;}
+            if(pending!=null&&pending.key==key){spare.Push(pending);pending=null;cutting=null;}
             if(!cells.TryGetValue(key,out var c))return;
             cells.Remove(key);if(spare.Count<12)spare.Push(c);last=null;
         }
@@ -73,7 +73,7 @@ namespace Amherst
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
                 if(cells.TryGetValue(key+new Vector2Int(i,j),out var c))c.dirty=true;
         }
-        public void Clear(){cells.Clear();spare.Clear();last=null;pending=null;}
+        public void Clear(){cells.Clear();spare.Clear();last=null;pending=null;cutting=null;}
 
         Cell Lookup(Vector2 p,out int index){
             int x=Mathf.FloorToInt(p.x*2),y=Mathf.FloorToInt(p.y*2);
@@ -103,7 +103,7 @@ namespace Amherst
             var cell=pending;var key=cell.key;
             Vector2 origin=WorldData.Origin(key);
             var tile=town.Tile(origin+Vector2.one*72);
-            if(tile==null||!town.Resident(key)){spare.Push(cell);pending=null;return;}
+            if(tile==null||!town.Resident(key)){spare.Push(cell);pending=null;cutting=null;return;}
             if(step==0){
                 System.Array.Clear(cell.kind,0,cell.kind.Length);
                 System.Array.Clear(cell.lift,0,cell.lift.Length);
@@ -115,7 +115,12 @@ namespace Amherst
                 var tris=town.WalkTriangles(key+new Vector2Int((step-1)%3-1,(step-1)/3-1));
                 if(tris!=null)for(int k=0;k+2<tris.Count;k+=3)Triangle(cell,origin,data,tris[k],tris[k+1],tris[k+2]);
             }else{
-                Buildings(cell,origin,town);
+                // Cutting out buildings and walking the big shop fronts took up to 180 ms at the
+                // malls: it is now done in 2 ms slices (-nofolkslice13: all at once, as before).
+                if(cutting==null){cutting=Buildings(cell,origin,town);sliceStart=Time.realtimeSinceStartupAsDouble;}
+                else sliceStart=Time.realtimeSinceStartupAsDouble;
+                if(cutting.MoveNext())return;
+                cutting=null;
                 cell.spots.Clear();
                 for(int y=1;y<Side;y+=3)for(int x=1;x<Side;x+=3)
                     if(cell.kind[y*Side+x]!=None)cell.spots.Add(origin+new Vector2(x+.5f,y+.5f)*.5f);
@@ -126,8 +131,10 @@ namespace Amherst
             step++;
         }
         public void BuildNow(Vector2Int key){
+            whole13=true;
             while(pending!=null)Step();
             if(Begin(key))while(pending!=null)Step();
+            whole13=false;
         }
         // The land raster paints walking paths as a tan stroke (the same test
         // GroundMix uses to draw them: campus paths, park paths).
@@ -201,12 +208,21 @@ namespace Amherst
         }
         static float Half(WorldData.Road road,int s)=>road.widths==null?WorldData.HalfWidths[road.type]:.25f*(road.widths[s-1]+road.widths[s]);
         // Buildings, parked cars and trunks.
-        void Buildings(Cell cell,Vector2 origin,Neighborhood town){
-            if(!Valley.Off("streetlife")&&game.DistrictOf(origin+Vector2.one*72)==Valley.District.Commercial)Storefronts(cell,origin,town);
+        static readonly bool slice13=!Valley.Has("-nofolkslice13");
+        System.Collections.IEnumerator cutting;
+        double sliceStart;
+        bool whole13;
+        bool Spent13=>slice13&&!whole13&&Time.realtimeSinceStartupAsDouble-sliceStart>.002;
+        System.Collections.IEnumerator Buildings(Cell cell,Vector2 origin,Neighborhood town){
+            if(!Valley.Off("streetlife")&&game.DistrictOf(origin+Vector2.one*72)==Valley.District.Commercial){
+                var fronts=Storefronts(cell,origin,town);
+                while(fronts.MoveNext())yield return null;
+            }
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
                 var houses=town.Houses(cell.key+new Vector2Int(i,j));
                 if(houses==null)continue;
-                foreach(var h in houses){
+                for(int n=0;n<houses.Count;n++){
+                    var h=houses[n];
                     float reach=h.half.magnitude+.5f;
                     int x0=Mathf.Max(0,Mathf.FloorToInt((h.center.x-reach-origin.x)*2)),x1=Mathf.Min(Side-1,Mathf.FloorToInt((h.center.x+reach-origin.x)*2));
                     int y0=Mathf.Max(0,Mathf.FloorToInt((h.center.y-reach-origin.y)*2)),y1=Mathf.Min(Side-1,Mathf.FloorToInt((h.center.y+reach-origin.y)*2));
@@ -214,25 +230,27 @@ namespace Amherst
                         if(cell.kind[y*Side+x]==None)continue;
                         if(h.Contains(origin+new Vector2(x+.5f,y+.5f)*.5f,.4f,true))cell.kind[y*Side+x]=None;
                     }
+                    if(Spent13)yield return null;
                 }
             }
         }
         // A walk along the front of the big shops: a band a little out from
         // their walls, on ground that is no carriageway.
-        void Storefronts(Cell cell,Vector2 origin,Neighborhood town){
+        System.Collections.IEnumerator Storefronts(Cell cell,Vector2 origin,Neighborhood town){
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
                 var houses=town.Houses(cell.key+new Vector2Int(i,j));
                 if(houses==null)continue;
-                foreach(var h in houses){
+                for(int n=0;n<houses.Count;n++){
+                    var h=houses[n];
                     if(Mathf.Max(h.half.x,h.half.y)<9||Mathf.Min(h.half.x,h.half.y)<3)continue;
                     float reach=h.half.magnitude+4;
                     int x0=Mathf.Max(0,Mathf.FloorToInt((h.center.x-reach-origin.x)*2)),x1=Mathf.Min(Side-1,Mathf.FloorToInt((h.center.x+reach-origin.x)*2));
                     int y0=Mathf.Max(0,Mathf.FloorToInt((h.center.y-reach-origin.y)*2)),y1=Mathf.Min(Side-1,Mathf.FloorToInt((h.center.y+reach-origin.y)*2));
-                    for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
+                    for(int y=y0;y<=y1;y++){if(Spent13)yield return null;for(int x=x0;x<=x1;x++){
                         if(cell.kind[y*Side+x]!=None)continue;
                         var p=origin+new Vector2(x+.5f,y+.5f)*.5f;
                         if(h.Contains(p,3.4f,true)&&!h.Contains(p,1.1f,true)&&town.Paving(p)!=1&&!town.Blocked(p,.3f))cell.kind[y*Side+x]=Walk;
-                    }
+                    }}
                 }
             }
         }

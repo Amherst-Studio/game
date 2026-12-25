@@ -283,7 +283,7 @@ namespace Amherst {
             while(fabricDone.TryDequeue(out var built)){
                 fabricPending--;
                 double before=fabricClock.Elapsed.TotalMilliseconds;
-                FabricPublish(built);
+                long p13=Load13.Begin();FabricPublish(built);Load13.End(Load13.FabricPublish,p13);
                 fabricUploadWorst=Math.Max(fabricUploadWorst,fabricClock.Elapsed.TotalMilliseconds-before);
                 if((fabricClock.ElapsedTicks-start)*1000.0/Stopwatch.Frequency>budget)break;
             }
@@ -388,6 +388,12 @@ namespace Amherst {
         }
 
         // ---------------------------------------------------------------- kit pieces
+        // How far a kit piece is drawn and how long it keeps its full shape, by its size on screen
+        // (-nokitsize13: the old 70 m and 25 m for everything). Never shorter or simpler than before.
+        static readonly bool kitSize13=!Valley.Has("-nokitsize13");
+        static float FabricRange13(FabricKit kit)=>kit.distant?FabricKitDistant:
+            kitSize13?Mathf.Clamp(Mathf.Max(kit.width,kit.height)*60,FabricKitRange,120):FabricKitRange;
+        static float FabricFull13(FabricKit kit)=>kitSize13?Mathf.Clamp(Mathf.Max(kit.width,kit.height)*14,FabricKitLod0,70):FabricKitLod0;
         void FabricDraw(Camera cam){
             if(fabric==null)return;
             fabricClock.Start();
@@ -395,7 +401,7 @@ namespace Amherst {
             var t=cam.transform;
             Vector3 eye=t.position,forward=t.forward;
             FabricGlassHour();
-            FabricStream(eye);
+            long s13=Load13.Begin();FabricStream(eye);Load13.End(Load13.FabricStream,s13);
             Shops12Frame(cam);
             double streamed=fabricClock.Elapsed.TotalMilliseconds-from;
             fabricStreamWorst=Math.Max(fabricStreamWorst,streamed);
@@ -415,7 +421,7 @@ namespace Amherst {
                 if(near2>FabricKitDistant*FabricKitDistant)continue;
                 foreach(var group in live.groups){
                     var kit=fabric.kits[group.kit];
-                    float range=kit.distant?FabricKitDistant:FabricKitRange;
+                    float range=FabricRange13(kit),full=FabricFull13(kit);
                     if(near2>range*range)continue;
                     var poses=group.poses;
                     for(int i=0;i<poses.Length;i++){
@@ -423,17 +429,18 @@ namespace Amherst {
                         float d2=dx*dx+dy*dy+dz*dz;
                         if(d2>range*range)continue;
                         if(d2>144&&dx*forward.x+dy*forward.y+dz*forward.z< -6)continue;
-                        int lod=d2<FabricKitLod0*FabricKitLod0?0:1;
+                        int lod=d2<full*full?0:1;
                         var batch=kit.Batch(group.scheme,group.lit,lod);
                         if(batch==null){
                             // A new piece and colour: build a few per frame, the painted window covers the wait.
                             if(made>=(fabricHurry>0?64:6))continue;
-                            batch=FabricMake(kit,group.scheme,group.lit,lod);made++;
+                            long k13=Load13.Begin();batch=FabricMake(kit,group.scheme,group.lit,lod);Load13.End(Load13.FabricKit,k13);made++;
                         }
                         var m=poses[i];
-                        if(kit.wall&&!kit.distant&&d2>58*58){
+                        float sink=range-12;
+                        if(kit.wall&&!kit.distant&&d2>sink*sink){
                             // Sink the depth of a wall piece into the wall before it goes.
-                            float f=Mathf.Lerp(1,.4f,(Mathf.Sqrt(d2)-58)/(FabricKitRange-58));
+                            float f=Mathf.Lerp(1,.4f,(Mathf.Sqrt(d2)-sink)/(range-sink));
                             m.m02*=f;m.m12*=f;m.m22*=f;
                         }
                         batch.poses[batch.count++]=m;pieces++;

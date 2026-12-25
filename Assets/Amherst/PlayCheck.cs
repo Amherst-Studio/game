@@ -1018,6 +1018,7 @@ namespace Amherst
             if(Valley.Has("-campus10probe")){yield return ShotGuard(Campus10Probe());Application.Quit();yield break;}
             if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-shotTour")>=0){yield return ShotTour();Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-gpuStudy")>=0){
                 yield return GpuStudy();Application.Quit();yield break;

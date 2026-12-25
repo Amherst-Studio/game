@@ -89,12 +89,22 @@ namespace Amherst
             }
         }
         public void Attach(Vector2Int key)=>resident.Add(key);
+        // Streaming (-nopropahead13 restores the old pacing): cells ahead of travel come first, a cell that is already
+        // close enough to be seen gets a larger slice, and a rebuild keeps the old props on screen until it is done.
+        static readonly bool ahead13=!Valley.Has("-nopropahead13");
+        PropField.Bucket spare13;
+        bool urgent13;
+        static float Gap13(Vector2Int k,Vector2 p){
+            var d=p-WorldData.Origin(k)-Vector2.one*72;
+            float x=Mathf.Max(0,Mathf.Abs(d.x)-72),y=Mathf.Max(0,Mathf.Abs(d.y)-72);
+            return Mathf.Sqrt(x*x+y*y);
+        }
         public void Retire(Vector2Int key){
             resident.Remove(key);field.Drop(key);
             if(cells.TryGetValue(key,out var cell)){
                 instances-=cell.placed.Count;cells.Remove(key);
             }
-            if(job!=null&&jobKey==key){job.Dispose();job=null;}
+            if(job!=null&&jobKey==key){job.Dispose();job=null;spare13=null;}
         }
         public void Dispose(){
             if(current==this)current=null;
@@ -119,6 +129,13 @@ namespace Amherst
                     if(!town.Resident(new Vector2Int(k.x+x,k.y+y))){ring=false;break;}
                 if(!ring)continue;
                 float d=(WorldData.Origin(k)+Vector2.one*72-player).sqrMagnitude;
+                if(ahead13){
+                    var lead=new Vector2(Valley.PlayerVel.x,-Valley.PlayerVel.z)*3;
+                    float edge=Gap13(k,player+Vector2.ClampMagnitude(lead,100));
+                    d=edge*edge+d*.001f;
+                    // Only the porch and step props wait on a rebuild: everything else is already there.
+                    if(cells.TryGetValue(k,out var made)&&made.done)d+=220*220;
+                }
                 if(d<best){best=d;key=k;}
             }
             return best<float.PositiveInfinity;
@@ -130,6 +147,7 @@ namespace Amherst
                     if(!announced&&built>0){announced=true;Announce();}
                     return;
                 }
+                urgent13=ahead13&&!cells.ContainsKey(jobKey);
                 job=Build(jobKey);
             }
             watch.Restart();
@@ -141,7 +159,8 @@ namespace Amherst
                 worstStep=Math.Max(worstStep,now-before);
                 stageTime[stage]+=now-before;stageWorst[stage]=Math.Max(stageWorst[stage],now-before);
                 if(!more){job.Dispose();job=null;break;}
-                if(job.Current||now>.75)break;
+                // 2.5 ms only while a new cell within sight of the player is still bare.
+                if(job.Current||now>(urgent13&&Gap13(jobKey,player)<170?2.5:.75))break;
             }
             busySlices++;
             double spent=watch.Elapsed.TotalMilliseconds;
@@ -170,7 +189,11 @@ namespace Amherst
             stage=0;
             // A cell first built without its porch floors is built again once they load, which happens
             // farther off than its props are drawn.
-            if(cells.TryGetValue(k,out var old)){instances-=old.placed.Count;cells.Remove(k);field.Drop(k);}
+            spare13=null;
+            if(cells.TryGetValue(k,out var old)){
+                instances-=old.placed.Count;cells.Remove(k);
+                if(ahead13&&old.done)spare13=new PropField.Bucket();else field.Drop(k);
+            }
             var record=new CellData();
             cells[k]=record;
             // ---- baked landmark geometry, read back without stalling the frame
@@ -267,6 +290,7 @@ namespace Amherst
                 }
             }
             if(tile==null)record.floors=true;
+            if(spare13!=null){field.Replace13(k,spare13);spare13=null;}
             record.done=true;
             built++;
             maxPerCell=Mathf.Max(maxPerCell,record.placed.Count);
@@ -417,7 +441,7 @@ namespace Amherst
             if(!yard&&urban&&town.Paving(p)!=2&&lift<.04f)return Reject(Why.OnRoad);
             var position=data.World(p,lift-.005f);
             var pose=Matrix4x4.TRS(position,Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y),Vector3.up),Vector3.one);
-            field.Add(field.Cell(key),(int)kind,pose);
+            field.Add(spare13??field.Cell(key),(int)kind,pose);
             cell.placed.Add(new Placed{position=p,forward=forward,kind=kind,urban=urban,lift=lift});
             totals[(int)kind]++;instances++;
             return true;

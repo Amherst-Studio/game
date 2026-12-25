@@ -331,7 +331,7 @@ namespace Amherst {
             if(jump)velocityHint=Vector2.zero;
             else if(delta.sqrMagnitude>.000001f)velocityHint=delta.normalized;
             bool move=jump||center!=previous;
-            if(move)ChangeRing(player,center,jump);
+            if(move){long t13=Load13.Begin();ChangeRing(player,center,jump);Load13.End(Load13.Ring,t13);}
             var look=WorldData.Cell(player+velocityHint*38);
             // Drop completed stale results. Keep unfinished ones counted
             // against the same hard cap, even after repeated map jumps.
@@ -361,7 +361,7 @@ namespace Amherst {
             // one slot to the upload, never two, even during a reversal.
             // Retire the furthest block so the nearest edge goes last.
             if(float.IsInfinity(best)){
-                if(!jump&&unfilled==0)RefreshDetail(player);
+                if(!jump&&unfilled==0){long t13=Load13.Begin();RefreshDetail(player);Load13.End(Load13.Detail,t13);}
             }else if(retiring.Count>0&&active.Count>=Window){
                 int nextOut=0;
                 float furthest=-1;
@@ -369,15 +369,15 @@ namespace Amherst {
                     float gap=Gap2(retiring[i],player);
                     if(gap>furthest){furthest=gap;nextOut=i;}
                 }
-                Retire(retiring[nextOut]);retiring.RemoveAt(nextOut);
+                long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);
             }else{
                 var ready=jobs[next];jobs.Remove(next);
-                Attach(ready.GetAwaiter().GetResult(),player);unfilled--;
+                long t13=Load13.Begin();Attach(ready.GetAwaiter().GetResult(),player);Load13.End(Load13.Attach,t13);unfilled--;
                 StreamEvents|=2;
             }
             if(unfilled>0)FillJobs(player,center,false);
             else if(look!=center&&jobs.Count<MaxReads)FillJobs(player,look,true);
-            UpdateHorizon(center,move,jump);
+            long h13=Load13.Begin();UpdateHorizon(center,move,jump);Load13.End(Load13.Horizon,h13);
         }
     }
 }

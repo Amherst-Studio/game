@@ -60,7 +60,24 @@ namespace Amherst
         public void Add(Bucket bucket,int type,Matrix4x4 pose){
             var k=kinds[type];bucket.Add(type,pose,k.height,k.radius);
         }
+        // Streaming probe: what each placement within 'within' metres draws as (0 none, 1 near mesh, 2 far mesh).
+        internal void Watch13(Vector3 eye,float within,float quality,System.Action<Vector2Int,int,int,Vector3,float> see){
+            float scale=Mathf.Lerp(.7f,1f,Mathf.InverseLerp(.35f,1,quality)),near=NearRange*scale;
+            foreach(var pair in cells){
+                var bucket=pair.Value;
+                if(bucket.empty||bucket.bounds.SqrDistance(eye)>within*within)continue;
+                bool drawn=bucket.bounds.SqrDistance(eye)<=140*140;
+                var items=bucket.items;
+                for(int i=0;i<items.Count;i++){
+                    var item=items[i];var k=kinds[item.type];
+                    float d2=(item.center-eye).sqrMagnitude,reach=k.reach*scale;
+                    if(d2>within*within)continue;
+                    see(pair.Key,i,!drawn||d2>reach*reach?0:d2<near*near?1:2,item.center,k.radius);
+                }
+            }
+        }
         public void Drop(Vector2Int key)=>cells.Remove(key);
+        internal void Replace13(Vector2Int key,Bucket bucket)=>cells[key]=bucket;
         public void Clear()=>cells.Clear();
 
         public void Draw(Plane[] planes,Vector3 eye,float quality){

@@ -474,17 +474,17 @@ namespace Amherst
         // Homecoming.Update, playing frames only, between UpdateTraffic and Pose.
         void TickHooks(float dt){
             if(!valleyOn)return;
-            if(On(Valley.Sys.Light))try{LightTick(dt);}catch(Exception e){Fault(Valley.Sys.Light,e);}
-            if(On(Valley.Sys.Night))try{NightTick(dt);}catch(Exception e){Fault(Valley.Sys.Night,e);}
-            if(On(Valley.Sys.Folk))try{FolkTick(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            if(On(Valley.Sys.Traffic))try{TrafficTick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
-            if(On(Valley.Sys.CarFeel))try{CarFeelTick(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
-            if(On(Valley.Sys.Audio))try{AudioTick(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
-            if(On(Valley.Sys.Kerbside))try{KerbsideTick(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
-            if(On(Valley.Sys.Roadwear))try{RoadwearTick(dt);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}
-            if(On(Valley.Sys.Nature))try{NatureTick(dt);}catch(Exception e){Fault(Valley.Sys.Nature,e);}
-            if(On(Valley.Sys.Play))try{PlayTick(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}
-            if(On(Valley.Sys.Errands))try{ErrandsTick(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            long t13=Load13.Begin();if(On(Valley.Sys.Light))try{LightTick(dt);}catch(Exception e){Fault(Valley.Sys.Light,e);}Load13.End(Load13.SysTick+0,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Night))try{NightTick(dt);}catch(Exception e){Fault(Valley.Sys.Night,e);}Load13.End(Load13.SysTick+1,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Folk))try{FolkTick(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}Load13.End(Load13.SysTick+2,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Traffic))try{TrafficTick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.End(Load13.SysTick+3,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.CarFeel))try{CarFeelTick(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}Load13.End(Load13.SysTick+4,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Audio))try{AudioTick(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}Load13.End(Load13.SysTick+5,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Kerbside))try{KerbsideTick(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.End(Load13.SysTick+6,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Roadwear))try{RoadwearTick(dt);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}Load13.End(Load13.SysTick+7,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Nature))try{NatureTick(dt);}catch(Exception e){Fault(Valley.Sys.Nature,e);}Load13.End(Load13.SysTick+8,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayTick(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysTick+9,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsTick(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysTick+10,t13);
         }
         // Homecoming.Update, every frame, after the play block and before streaming and drawing.
         void LateHooks(float dt){
@@ -498,17 +498,17 @@ namespace Amherst
             Shader.SetGlobalVector(Valley.FogId,new Vector4(Valley.FogColor.r,Valley.FogColor.g,Valley.FogColor.b,Valley.FogDensity));
             if(Valley.TakeToast(out string message,out float seconds))Tell(message,seconds);
             if(!valleyOn)return;
-            if(On(Valley.Sys.Light))try{LightLate(dt);}catch(Exception e){Fault(Valley.Sys.Light,e);}
-            if(On(Valley.Sys.Night))try{NightLate(dt);}catch(Exception e){Fault(Valley.Sys.Night,e);}
-            if(On(Valley.Sys.Folk))try{FolkLate(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            if(On(Valley.Sys.Traffic))try{TrafficLate(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
-            if(On(Valley.Sys.CarFeel))try{CarFeelLate(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
-            if(On(Valley.Sys.Audio))try{AudioLate(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
-            if(On(Valley.Sys.Kerbside))try{KerbsideLate(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
-            if(On(Valley.Sys.Roadwear))try{RoadwearLate(dt);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}
-            if(On(Valley.Sys.Nature))try{NatureLate(dt);}catch(Exception e){Fault(Valley.Sys.Nature,e);}
-            if(On(Valley.Sys.Play))try{PlayLate(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}
-            if(On(Valley.Sys.Errands))try{ErrandsLate(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            long t13=Load13.Begin();if(On(Valley.Sys.Light))try{LightLate(dt);}catch(Exception e){Fault(Valley.Sys.Light,e);}Load13.End(Load13.SysLate+0,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Night))try{NightLate(dt);}catch(Exception e){Fault(Valley.Sys.Night,e);}Load13.End(Load13.SysLate+1,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Folk))try{FolkLate(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}Load13.End(Load13.SysLate+2,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Traffic))try{TrafficLate(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.End(Load13.SysLate+3,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.CarFeel))try{CarFeelLate(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}Load13.End(Load13.SysLate+4,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Audio))try{AudioLate(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}Load13.End(Load13.SysLate+5,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Kerbside))try{KerbsideLate(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.End(Load13.SysLate+6,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Roadwear))try{RoadwearLate(dt);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}Load13.End(Load13.SysLate+7,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Nature))try{NatureLate(dt);}catch(Exception e){Fault(Valley.Sys.Nature,e);}Load13.End(Load13.SysLate+8,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayLate(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysLate+9,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsLate(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysLate+10,t13);
         }
         // Homecoming.Place, after the new position is streamed and posed.
         void ResetHooks(){
