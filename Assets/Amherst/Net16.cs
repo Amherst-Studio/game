@@ -13,7 +13,7 @@ namespace Amherst.Net16 {
     public enum Net16Reason:byte{None,Left,TimedOut,Kicked,WrongCode,Full,Version,Content,BadPackets,HostClosed,TooManyTries,NoAnswer}
     public struct Net16Found{public Net16Address Address;public int Players;public string Name;public bool SameContent;public double Seen;}
     public sealed class Net16Session {
-        public const int Version=1,MaxPlayers=4,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
+        public const int Version=1,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
         public const int MaxMessage=32*1024,Part=1100;
         const int Queue=384,Window=32,BadLimit=24;
         const double Timeout=8,KeepAlive=.25,Resend=.14;
@@ -52,7 +52,9 @@ namespace Amherst.Net16 {
         public int MyId{get;private set;}=-1;
         public string Code{get;private set;}="";
         public int Port{get;private set;}
-        public readonly Peer[] Peers=new Peer[MaxPlayers];
+        public readonly Peer[] Peers=new Peer[MaxPeers];
+        public bool Dedicated;
+        int Seats=>Dedicated?MaxPeers:MaxPlayers;
         public readonly List<Net16Found> Found=new List<Net16Found>();
         public Action<int,Net16Reader> Message;
         public Action<int> Joined;
@@ -71,7 +73,7 @@ namespace Amherst.Net16 {
         float strangers=60;double strangersAt;
         readonly List<uint> banned=new List<uint>();
 
-        public Net16Session(INet16Link link){this.link=link;for(int i=0;i<MaxPlayers;i++)Peers[i]=new Peer{Id=i};}
+        public Net16Session(INet16Link link){this.link=link;for(int i=0;i<MaxPeers;i++)Peers[i]=new Peer{Id=i};}
 
         public static string CleanName(string name){
             var c=new char[NameLength];int n=0;
@@ -117,13 +119,13 @@ namespace Amherst.Net16 {
         }
         public void Close(){
             if(State==Net16State.Hosting){
-                for(int i=1;i<MaxPlayers;i++)if(Peers[i].Live)Bye(Peers[i],Net16Reason.HostClosed);
+                for(int i=1;i<MaxPeers;i++)if(Peers[i].Live)Bye(Peers[i],Net16Reason.HostClosed);
             }else if(State==Net16State.Joined)Bye(Peers[0],Net16Reason.Left);
             foreach(var p in Peers)p.Live=false;
             link.Close();State=Net16State.Off;MyId=-1;
         }
         public void Kick(int id){
-            if(State!=Net16State.Hosting||id<1||id>=MaxPlayers||!Peers[id].Live)return;
+            if(State!=Net16State.Hosting||id<1||id>=Seats||!Peers[id].Live)return;
             banned.Add(Peers[id].Address.Ip);Bye(Peers[id],Net16Reason.Kicked);Drop(Peers[id],Net16Reason.Kicked);
         }
         public int Count{get{int n=0;foreach(var p in Peers)if(p.Live)n++;return n;}}
@@ -131,7 +133,7 @@ namespace Amherst.Net16 {
         // ---------------------------------------------------------------- sending
         /// <summary>Queues a message for one peer. False when it cannot be taken.</summary>
         public bool Send(int to,byte[] data,int count,bool reliable){
-            if(to<0||to>=MaxPlayers||!Peers[to].Live||to==MyId||count<=0||count>data.Length)return false;
+            if(to<0||to>=MaxPeers||!Peers[to].Live||to==MyId||count<=0||count>data.Length)return false;
             var p=Peers[to];
             if(!reliable){
                 if(count>Part)return false;
@@ -149,7 +151,7 @@ namespace Amherst.Net16 {
         }
         /// <summary>To everybody else this side talks to.</summary>
         public void SendAll(byte[] data,int count,bool reliable,int except=-1){
-            for(int i=0;i<MaxPlayers;i++)if(i!=except&&i!=MyId&&Peers[i].Live)Send(i,data,count,reliable);
+            for(int i=0;i<MaxPeers;i++)if(i!=except&&i!=MyId&&Peers[i].Live)Send(i,data,count,reliable);
         }
         void Header(Net16Writer w,byte kind){w.Byte('A');w.Byte('1');w.Byte('6');w.Byte(Version);w.Byte(kind);}
         void Begin(Peer p){
@@ -240,7 +242,7 @@ namespace Amherst.Net16 {
             if(kind==KFind){
                 if(State==Net16State.Hosting&&Stranger()){
                     uint theirs=r.U32();if(!r.Ok)return;
-                    var w=control.Reset();Header(w,KHere);w.Byte(Count);w.Bool(theirs==content&&version==Version);w.Text(myName,NameLength);
+                    var w=control.Reset();Header(w,KHere);w.Byte(Dedicated?Math.Max(0,Count-1):Count);w.Bool(theirs==content&&version==Version);w.Text(myName,NameLength);
                     link.Send(from,w.Data,w.Length);
                 }
                 return;
@@ -249,7 +251,7 @@ namespace Amherst.Net16 {
             if(kind==KHere){
                 if(State!=Net16State.Searching)return;
                 int players=r.Byte();bool same=r.Bool();string name=r.Text(NameLength);
-                if(!r.Ok||players<1||players>MaxPlayers)return;
+                if(!r.Ok||players<0||players>MaxPlayers)return;
                 var f=new Net16Found{Address=from,Players=players,Name=CleanName(name),SameContent=same,Seen=Now};
                 for(int i=0;i<Found.Count;i++)if(Found[i].Address.Equals(from)){Found[i]=f;return;}
                 if(Found.Count<8)Found.Add(f);
@@ -258,7 +260,7 @@ namespace Amherst.Net16 {
             if(kind==KWelcome){
                 if(State!=Net16State.Joining||!from.Equals(server))return;
                 uint mine=r.U32();int id=r.Byte();uint token=r.U32();string name=r.Text(NameLength);
-                if(!r.Ok||mine!=nonce||id<1||id>=MaxPlayers)return;
+                if(!r.Ok||mine!=nonce||id<1||id>=MaxPeers)return;
                 var host=Peers[0];host.Clear();host.Live=true;host.Address=from;host.Token=token;host.Name=CleanName(name);host.Heard=Now;host.Sent=-10;
                 var me=Peers[id];me.Clear();me.Live=true;me.Name=myName;
                 MyId=id;State=Net16State.Joined;Joined?.Invoke(0);
@@ -325,7 +327,7 @@ namespace Amherst.Net16 {
                 if(existing.Nonce==theirNonce){Welcome(existing);return;}
                 Drop(existing,Net16Reason.Left);
             }
-            for(int i=1;i<MaxPlayers;i++)if(!Peers[i].Live){
+            for(int i=1;i<Seats;i++)if(!Peers[i].Live){
                 var p=Peers[i];p.Clear();p.Live=true;p.Address=from;p.Name=CleanName(name);p.Nonce=theirNonce;p.Token=Random32();p.Heard=Now;p.Sent=-10;p.refill=Now;
                 Welcome(p);Joined?.Invoke(i);return;
             }
