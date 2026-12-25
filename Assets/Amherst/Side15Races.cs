@@ -585,26 +585,34 @@ namespace Amherst
             if(side15RaceOn)Side15RaceClear(false);
         }
 
+        // Drives at the named jumps one after the other, from a standstill with the scripted keys, until one pays.
         IEnumerator Side15ProbeJump(Homecoming game,System.Action<bool,string,string> line){
-            float limit=36f,began=Time.time;
-            int cash=game.StreetCash,had=side15JumpsFound;
+            const float limit=170f,each=14f;
+            float began=Time.time;
+            int cash=game.StreetCash,had=side15JumpsFound,jump=0;
             if(game.Side15Walking)game.Side15BoardCar();
-            int jump=0;
-            var at=side15JumpAt[jump];
-            var dir=WorldData.Direction(side15JumpHead[jump]);
-            var stand=at-dir*112f;
-            while((game.Side15Player-stand).sqrMagnitude>9f&&Time.time-began<limit){
-                Side15ProbeHop(game,stand);
-                yield return null;
+            line(true,"jump start",Side15JumpCount+" "+had);
+            for(jump=0;jump<Side15JumpCount&&side15JumpsFound==had&&Time.time-began<limit;jump++){
+                var at=side15JumpAt[jump];
+                var dir=WorldData.Direction(side15JumpHead[jump]);
+                game.Side15ProbeSet(at-dir*75f,side15JumpHead[jump]);
+                for(int n=0;n<20||game.Side15Loading;n++)yield return null;
+                float from=Time.time,top=0,closest=999,highest=0,air=0;
+                while(side15JumpBit[jump]==0&&Time.time-from<each){
+                    Side15ProbeJumpDrive(game,at,dir);
+                    float along=Vector2.Dot(game.Side15Player-at,dir);
+                    if(Mathf.Abs(along)<30){
+                        top=Mathf.Max(top,game.Side15Speed*2.237f);air=Mathf.Max(air,side15AirTime);
+                        highest=Mathf.Max(highest,Valley.CarPos.y-game.TownData.World(game.Side15Player,0).y);
+                    }
+                    closest=Mathf.Min(closest,Vector2.Distance(game.Side15Player,at));
+                    if(along>45)break;
+                    yield return null;
+                }
+                Side15ProbeJumpKeys(game,false,false,false);
+                Debug.Log($"AMHERST sidejobs jump {jump} {side15JumpName[jump]} ramp {side15JumpRamp[jump]} closest {closest:F1} m, {top:F0} mph, {highest:F2} m high, {air:F2} s in the air, paid {side15JumpBit[jump]!=0}");
             }
-            for(int n=0;n<6;n++)yield return null;
-            line(true,"jump start",jump+" "+had);
-            while(side15JumpBit[jump]==0&&Time.time-began<limit){
-                Side15ProbeJumpDrive(game,at,dir);
-                yield return null;
-            }
-            Side15ProbeJumpKeys(game,false,false,false);
-            bool paid=side15JumpBit[jump]!=0&&side15JumpsFound==had+1&&game.StreetCash>cash;
+            bool paid=side15JumpsFound==had+1&&game.StreetCash>cash;
             line(paid,"jump paid",game.StreetCash+" "+cash+" "+side15JumpsFound);
             line(Time.time-began<limit,"jump time",(int)((Time.time-began)*10)+" "+(int)(limit*10));
         }
@@ -671,6 +679,13 @@ namespace Amherst
         internal void Side15CastHold(Key key,bool on){
             if(on)castHeld.Add(key);else castHeld.Remove(key);
         }
+    }
+
+    public sealed partial class Homecoming
+    {
+        // For the jump test: the car on that spot, at rest, facing that way.
+        internal void Side15ProbeSet(Vector2 at,float bearing)=>Teleport(at,bearing);
+        internal bool Side15Loading=>town.Queued>0;
     }
 
     [DefaultExecutionOrder(200)]
