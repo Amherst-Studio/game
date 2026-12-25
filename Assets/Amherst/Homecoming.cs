@@ -262,6 +262,7 @@ namespace Amherst
             Motor(dt,gas,turn,stop);
         }
         void ToggleCar(){
+            if(TriumphDoor())return;               // the motorcycle (TriumphRide.cs)
             if(Door14())return;                  // a friend's car (Phone14Cabin.cs)
             if(walking&&Move10Busy)return;
             if(!walking){

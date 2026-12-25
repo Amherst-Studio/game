@@ -217,7 +217,7 @@ namespace Amherst
                 if(o.on&&o.rag==null&&(o.map-player).sqrMagnitude<60*60&&Street13Line(o.map,player)){seen=true;break;}
             street13Seen=seen;
             if(seen){street13LastSeen=player;street13Searching=false;street13Hidden=0;street13Alert=0;return;}
-            bool parkedHidden=!walking&&Mathf.Abs(speed)<.5f;
+            bool parkedHidden=!Feet13&&Mathf.Abs(Pace13)<.5f;
             // Until somebody has had a look, give them time to get here.
             if(street13Alert<=0&&(!near||parkedHidden))street13Searching=true;
             if(!street13Searching)return;
@@ -299,17 +299,17 @@ namespace Amherst
             if(c.repath<=0&&!planned){planned=true;Street13Plan(c);}
             while(c.route!=null&&c.next<c.route.Count&&(c.route[c.next]-c.map).sqrMagnitude<5*5)c.next++;
             bool direct=!street13Searching&&d<(c.route==null||c.next>=c.route.Count?60:28)&&Street13Line(c.map,player);
-            bool ram=direct&&!walking&&street13Stars>=3;
+            bool ram=direct&&!Feet13&&street13Stars>=3;
             var target=direct?player:c.route!=null&&c.next<c.route.Count?c.route[c.next]:c.goal;
             var ahead=Direction(heading);
             if(ram&&d>7){
                 // Each takes a side, so that together they close the way.
                 var side=new Vector2(-ahead.y,ahead.x);
-                target+=(index%4==0?-ahead*4:index%4==1?ahead*8:index%4==2?side*4:-side*4)+ahead*Mathf.Clamp(speed*.6f,-4,12);
+                target+=(index%4==0?-ahead*4:index%4==1?ahead*8:index%4==2?side*4:-side*4)+ahead*Mathf.Clamp(Pace13*.6f,-4,12);
             }
             float want=Street13CopSpeed+Street13CopSpeedPerStar*street13Stars;
             if(street13Searching)want*=.6f;
-            else if(direct&&!ram)want=Mathf.Min(want,Mathf.Max(0,(d-(walking?11:9))*.9f));
+            else if(direct&&!ram)want=Mathf.Min(want,Mathf.Max(0,(d-(Feet13?11:9))*.9f));
             if(c.sent)want=0;
             var to=target-c.map;
             float facing=Heading(c.forward),turn=to.sqrMagnitude>.04f?Angle(facing,Heading(to)):0;
@@ -324,12 +324,12 @@ namespace Amherst
                 if(rel.sqrMagnitude<30&&Vector2.Dot(rel,c.forward)>0&&Mathf.Abs(rel.x*c.forward.y-rel.y*c.forward.x)<1.9f)
                     c.speed=Mathf.Min(c.speed,o.speed*.7f);
             }
-            if(!walking){
+            if(!Feet13){
                 var box=chassis.GetComponent<BoxCollider>();
                 float gap=BoxGap(c.map,c.forward,Street13CopLength,Street13CopWidth,player,ahead,box.size.z,box.size.x,out var normal);
                 if(gap<.2f){
                     // Driving into them is a crime; their driving into us is not.
-                    if(Vector2.Dot(ahead*speed,-normal)>4&&c.rammed<=0){c.rammed=3;Street13Crime(Street13HeatRam,2);}
+                    if(Vector2.Dot(ahead*Pace13,-normal)>4&&c.rammed<=0){c.rammed=3;Street13Crime(Street13HeatRam,2);}
                     if(gap<-.05f)c.speed=Mathf.Min(c.speed,1);
                 }
             }else if(d<3.2f&&Vector2.Dot(player-c.map,c.forward)>0)c.speed=0;
@@ -340,7 +340,7 @@ namespace Amherst
             c.stuck=c.speed<.5f&&d>30&&!c.sent?c.stuck+dt:0;
             if(c.stuck>5&&!Valley.Visible(c.at,3)){c.on=false;c.go.SetActive(false);return;}
             Street13Place(c);
-            if(!c.sent&&walking&&c.speed<2&&d<Street13ExitReach&&!street13Searching)Street13Deploy(c,index);
+            if(!c.sent&&Feet13&&c.speed<2&&d<Street13ExitReach&&!street13Searching)Street13Deploy(c,index);
         }
         void Street13Deploy(Street13Cop c,int index){
             foreach(var o in street13Officers){
@@ -383,12 +383,12 @@ namespace Amherst
             }
             var to=player-o.map;
             float d=to.magnitude,moved=0;
-            if(!walking&&d<2.4f&&Mathf.Abs(speed)>4){
-                Street13Floor(o,Valley.PlayerForward*speed);
+            if(!Feet13&&d<2.4f&&Mathf.Abs(Pace13)>4){
+                Street13Floor(o,Valley.PlayerForward*Pace13);
                 Street13Crime(Street13HeatOfficer,2);
                 return;
             }
-            if(d>40||!walking&&d>20){Street13Dismiss(o);return;}
+            if(d>40||!Feet13&&d>20){Street13Dismiss(o);return;}
             if(d>.01f)o.heading=FolkTurn(o.heading,Heading(to),8*dt);
             if(d>1.1f){
                 float step=Mathf.Min(d-1.05f,Street13OfficerRun*dt);
@@ -399,7 +399,7 @@ namespace Amherst
                 if(!town.InBuilding(next)){moved=(next-o.map).magnitude;o.map=next;}
             }
             Street13Stand(o,moved);
-            if(walking&&d<=Street13ArrestReach){
+            if(Feet13&&d<=Street13ArrestReach){
                 o.arrest+=dt;
                 if(street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;Street13Hurt(Street13OfficerPunch);}
                 if(o.arrest>=Street13ArrestTime)Street13Begin(2);
