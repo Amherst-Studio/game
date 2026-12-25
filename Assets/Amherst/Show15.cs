@@ -18,7 +18,7 @@ namespace Amherst
         static readonly string[] Show15Names={
             "candido_street","candido_walk","wanted","stolen_car","radio_wheel","race",
             "mission","mission_play","shop_menu","garage_menu","stats_page","big_map",
-            "night_drive","phone"
+            "night_drive","phone","market_list","market_chart"
         };
         static readonly Vector2 Show15Downtown=new Vector2(-380f,1560f);
         bool show15RadioWheel,show15StatsHold;
@@ -130,7 +130,9 @@ namespace Amherst
                 case 10:return Show15StatsPage(game);
                 case 11:return Show15BigMap(game);
                 case 12:return Show15NightDrive(game);
-                default:return Show15Phone(game);
+                case 13:return Show15Phone(game);
+                case 14:return Show15MarketList(game);
+                default:return Show15MarketChart(game);
             }
         }
 
@@ -365,6 +367,38 @@ namespace Amherst
             yield return Show15Save(game,"phone");
         }
 
+        IEnumerator Show15MarketList(Homecoming game){
+            Show15Sky(16f,0);
+            Vector2 stand=Show15WalkSpot(game,Show15Downtown);
+            game.Show15Put(stand,Show15Face(game,stand));
+            yield return Show15Settle(game,10);
+            game.Show15OnFoot();
+            game.Show15Traveler(3);
+            game.ReleaseCamera();
+            game.Show15RaisePhone();
+            game.Show15MarketList();
+            float t=0;
+            while(t<1.2f){t+=Time.unscaledDeltaTime;yield return null;}
+            yield return Show15Settle(game,10);
+            yield return Show15Save(game,"market_list");
+        }
+
+        IEnumerator Show15MarketChart(Homecoming game){
+            Show15Sky(16f,0);
+            Vector2 stand=Show15WalkSpot(game,Show15Downtown);
+            game.Show15Put(stand,Show15Face(game,stand));
+            yield return Show15Settle(game,10);
+            game.Show15OnFoot();
+            game.Show15Traveler(3);
+            game.ReleaseCamera();
+            game.Show15RaisePhone();
+            game.Show15MarketChart();
+            float t=0;
+            while(t<1.2f){t+=Time.unscaledDeltaTime;yield return null;}
+            yield return Show15Settle(game,10);
+            yield return Show15Save(game,"market_chart");
+        }
+
         static void Show15Sky(float hour,int weather){
             Valley.RequestHour(hour,true);
             Valley.RequestWeather(weather,true);
@@ -466,6 +500,8 @@ namespace Amherst
         }
         internal void Show15RaisePhone()=>Raise14();
         internal void Show15LowerPhone()=>Lower14();
+        internal void Show15MarketList()=>Go14(Screen14.Market,true);
+        internal void Show15MarketChart(){Go14(Screen14.Market,true);Market15ShowCompany(0);}
         internal void Show15ParkSedan(Vector2 at,Vector2 along){
             var slot=new ParkedSlot{
                 map=at,forward=along,type=0,paint=3,roll=0,

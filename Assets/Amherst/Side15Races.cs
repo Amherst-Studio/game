@@ -26,6 +26,7 @@ namespace Amherst
         readonly Side15Rival[] side15Rival=new Side15Rival[Side15RivalCount];
         string side15RaceLine="",side15RaceSub="";
         int side15RaceStamp=-1;
+        Material side15ArchMat;
 
         sealed class Side15Rival
         {
@@ -38,6 +39,7 @@ namespace Amherst
         void Side15RacesStart(Homecoming game){
             for(int i=0;i<Side15RivalCount;i++)side15Rival[i]=new Side15Rival();
             for(int i=0;i<Side15RaceCount;i++)side15RacePath[i]=new List<Vector2>(160);
+            Side15MakeArchMat();
             Side15BuildRaces(game);
         }
 
@@ -134,10 +136,14 @@ namespace Amherst
             var path=side15RacePath[race];
             var ahead=WorldData.Direction(side15RaceHead[race]);
             var side=new Vector2(-ahead.y,ahead.x);
+            // Chase camera looks forward, so the grid sits beside and ahead of the player.
+            float[] gridAhead={7.4f,7.4f,12.2f};
+            float[] gridSide={-2.7f,2.7f,0f};
+            var stand=game.Side15Player;
             for(int i=0;i<Side15RivalCount;i++){
                 var r=side15Rival[i];
-                r.map=side15RaceStart[race]-ahead*(8+i*6)+side*((i-1)*2.4f);
-                r.forward=ahead;r.speed=0;r.travel=0;r.along=0;r.gate=1;r.done=false;
+                r.map=stand+ahead*gridAhead[i]+side*gridSide[i];
+                r.forward=ahead;r.speed=0;r.travel=0;r.along=Side15Along(path,r.map);r.gate=1;r.done=false;
                 r.shape=(race+i)%6;r.paint=i;
             }
             Side15ChimePlay(side15RaceClip,.5f);
@@ -306,7 +312,7 @@ namespace Amherst
             for(int i=0;i<Side15RivalCount;i++){
                 var r=side15Rival[i];
                 var pos=data.World(r.map,.02f);
-                if(!Valley.Visible(pos,6))continue;
+                if(!Valley.Visible(pos,8))continue;
                 var rot=data.Orientation(r.map,WorldData.Heading(r.forward));
                 var shell=side15Game.Side15Shell(r.shape);
                 var paint=side15Paint[r.paint%3];
@@ -340,11 +346,30 @@ namespace Amherst
             }
         }
 
+        void Side15MakeArchMat(){
+            if(side15ArchMat!=null)return;
+            side15ArchMat=Valley.NewMaterial("LitEmissive");
+            if(side15ArchMat==null)return;
+            side15ArchMat.SetColor("_BaseColor",new Color(.16f,.38f,.36f));
+            side15ArchMat.SetColor("_EmissiveColor",new Color(.18f,.52f,.48f)*36f);
+            side15ArchMat.SetFloat("_Smoothness",.28f);
+        }
+
         void Side15ArchAt(WorldData data,Vector2 map,float heading){
             var pos=data.World(map,0);
             if(!Valley.Visible(pos+Vector3.up*2,8))return;
-            var rot=Quaternion.Euler(0,heading*Mathf.Rad2Deg,0);
-            Side15Put(side15Arch,side15Glow,Matrix4x4.TRS(pos,rot,Vector3.one));
+            Side15MakeArchMat();
+            var rot=data.Orientation(map,heading);
+            var glow=side15ArchMat!=null?side15ArchMat:side15Glow;
+            var mesh=side15Cube!=null?side15Cube:side15Arch;
+            if(mesh==side15Arch){
+                Side15Put(mesh,glow,Matrix4x4.TRS(pos,rot,new Vector3(.32f,.82f,.32f)));
+                return;
+            }
+            // Thin posts and a slim lintel, drawn as unit cubes.
+            Side15Put(mesh,glow,Matrix4x4.TRS(pos+rot*new Vector3(-3.25f,1.72f,0),rot,new Vector3(.11f,3.44f,.11f)));
+            Side15Put(mesh,glow,Matrix4x4.TRS(pos+rot*new Vector3(3.25f,1.72f,0),rot,new Vector3(.11f,3.44f,.11f)));
+            Side15Put(mesh,glow,Matrix4x4.TRS(pos+rot*new Vector3(0,3.38f,0),rot,new Vector3(6.62f,.10f,.11f)));
         }
     }
 }
