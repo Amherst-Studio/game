@@ -43,8 +43,8 @@ namespace Amherst
         List<Vector2> route=new List<Vector2>();
         const string SaveKey="amherst.homecoming.v1";
         Keyboard Keys=>testing?null:Keyboard.current;
-        bool Tap(Key key)=>(testing?castTaps.Contains(key):Keys!=null&&Keys[key].wasPressedThisFrame)||ExtraTap(key);
-        bool Held(Key key)=>(testing?castHeld.Contains(key):Keys!=null&&Keys[key].isPressed)||ExtraHeld(key);
+        bool Tap(Key key)=>!Mask14(key)&&((testing?castTaps.Contains(key):Keys!=null&&Keys[key].wasPressedThisFrame)||ExtraTap(key));
+        bool Held(Key key)=>!Mask14(key)&&((testing?castHeld.Contains(key):Keys!=null&&Keys[key].isPressed)||ExtraHeld(key));
         static float Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
         void Tell(string message,float seconds=3){toast=message;toastUntil=Time.unscaledTime+seconds;}
         [Serializable] class Progress {
@@ -262,6 +262,7 @@ namespace Amherst
             Motor(dt,gas,turn,stop);
         }
         void ToggleCar(){
+            if(Door14())return;                  // a friend's car (Phone14Cabin.cs)
             if(walking&&Move10Busy)return;
             if(!walking){
                 if(Mathf.Abs(speed)>3){Tell("Brake to a stop to step out");return;}
@@ -372,7 +373,7 @@ namespace Amherst
             LeafCutOff();
             steadyWas=steady;steady=false;
             if(!walking){move10Live=false;Move10Upright();}
-            if(walking&&!Move10Active)PropPush();
+            if(walking&&!Move10Active&&!aboard14)PropPush();
             var p=walking?parked:player;
             var surfaceRoad=walking?parkFloor:floor;
             if(motoring)car.SetPositionAndRotation(chassis.position,chassis.rotation);
@@ -383,7 +384,7 @@ namespace Amherst
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
             bool eyes=walking&&!inspecting&&!Move10Limp&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
             CameraCut(eyes);
-            walker.gameObject.SetActive(walking&&!eyes);
+            walker.gameObject.SetActive(walking&&!eyes&&!aboard14);
             // Step onto a porch or down off it over a few frames, and carry the camera with the traveler.
             float floorRise=walking?town.FabricFloor(player,data.Height(player))-data.Height(player):0;
             floorLift=dt>=.5f?floorRise:Mathf.MoveTowards(floorLift,floorRise,dt*Mathf.Max(3,Mathf.Abs(floorRise-floorLift)*14));
@@ -522,7 +523,7 @@ namespace Amherst
                 if(Tap(Key.T)){clearDay=!clearDay;LightingPreset();}
                 if(Tap(Key.Y))ChangeWeather((weather+1)%conditions.Length);
                 if(Tap(Key.V)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
-                var mouse=testing?null:Mouse.current;
+                var mouse=testing||Over14()?null:Mouse.current;
                 if(inspecting)OrbitInput(mouse,dt);
                 else if(mouse!=null&&(mouse.leftButton.isPressed||mouse.rightButton.isPressed)){
                     Vector2 d=mouse.delta.ReadValue();
@@ -539,7 +540,7 @@ namespace Amherst
                 InputHooks(dt,ref gas,ref turn);
                 if(walking){
                     if(!inspecting)heading+=dt*2*((Held(Key.E)?1:0)-(Held(Key.Q)?1:0));
-                    Walk(dt,gas,turn);
+                    if(!aboard14)Walk(dt,gas,turn);
                 }else if(!crash8Scripted)Drive(dt,gas,turn);
                 Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);Pose(dt);CameraHooks(dt);Move10After(dt);
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}

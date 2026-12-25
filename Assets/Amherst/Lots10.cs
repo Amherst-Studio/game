@@ -305,7 +305,7 @@ namespace Amherst
             public void Lots10Parts(int id,int lod,out Mesh shell,out Mesh windows,out Mesh tire){
                 var q=parts[id*Levels+lod];shell=q.shell;windows=q.windows;tire=q.tire;
             }
-            public int Lots10Finish(int paint)=>paint%liveries;
+            public int Lots10Finish(int paint)=>paint%stock;
             public Mesh Lots10Ground=>ground;
             public void Lots10Tris(int type,out int shell,out int glass,out int wheel){
                 var q=parts[type*Levels+2];

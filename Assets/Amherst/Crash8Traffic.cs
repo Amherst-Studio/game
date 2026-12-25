@@ -221,7 +221,7 @@ namespace Amherst
             var map=SolidMap(s.body.position);
             float ahead=Vector2.Dot(map-c.lane,c.forward);
             Crash8Release(i);
-            if(ahead>0&&!c.curving){MoveCar(c,ahead);PoseCar(c);}
+            if(ahead>0&&!c.curving&&!c.ride14){MoveCar(c,ahead);PoseCar(c);}
             c.crash8Blend=Vector2.ClampMagnitude(map-c.lane,6);
             c.lane+=c.crash8Blend;
             c.speed=c.startSpeed=0;c.holdFor=.8f;c.stuck=0;
@@ -296,7 +296,7 @@ namespace Amherst
                 bool keep=false;
                 for(int j=0;j<traffic.Count;j++){
                     var other=traffic[j];
-                    if(other.uid!=car.crash8Past||other.crash8==0)continue;
+                    if(other.uid!=car.crash8Past||other.crash8==0&&!Standing14(other))continue;
                     keep=Vector2.Dot(other.lane-car.lane,car.forward)>-6.5f&&(other.lane-car.lane).sqrMagnitude<20*20;
                 }
                 if(!keep){car.crash8Past=0;car.crash8Want=0;}
@@ -306,7 +306,7 @@ namespace Amherst
             var right=new Vector2(-car.forward.y,car.forward.x);
             for(int j=0;j<traffic.Count;j++){
                 var wreck=traffic[j];
-                if(wreck==car||wreck.crash8==0||wreck.deck!=car.deck||!crash8Cars[wreck.crash8-1].wreck)continue;
+                if(wreck==car||wreck.deck!=car.deck||!Standing14(wreck))continue;
                 var rel=wreck.lane-car.lane;
                 float ahead=Vector2.Dot(rel,car.forward),side=Vector2.Dot(rel,right);
                 if(ahead<0||ahead>13||Mathf.Abs(side)>2.6f)continue;

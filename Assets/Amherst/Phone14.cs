@@ -1,0 +1,362 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    // The phone in the player's pocket. O takes it out and puts it away (the arrows are the second set of
+    // driving and walking keys, so Up stays with those); while it is up, the arrows, Enter and Backspace belong to it,
+    // and the mouse works too. The town goes on behind it. Off with -nophone14.
+    //   Phone14.cs         keys, screens, calls and messages
+    //   Phone14Screens.cs  the drawing
+    //   Phone14Ride.cs     the ride as a state machine
+    //   Phone14Road.cs     ways through the streets;  Phone14Car.cs  the car among the traffic
+    //   Phone14Cabin.cs    getting in and out, the view from the seat, skipping
+    //   Phone14Friends.cs  friends.json;  Phone14Body.cs  what depends on the shape of a car
+    // Message threads with answers and meeting up are to come: Say14 is where a line enters a thread,
+    // and Friends14 already reads the answers and the places of a friend.
+    public sealed partial class Homecoming
+    {
+        public const Key PhoneKey14=Key.O;
+        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles}
+        bool live14,up14;
+        float lift14;                       // 0 in the pocket, 1 up
+        readonly Screen14[] stack14=new Screen14[8];int depth14;
+        readonly int[] focus14=new int[10];
+        readonly float[] scroll14=new float[10];
+        int chosen14;                       // friend on the Friend, Call and Thread screens
+        bool asking14;                      // the call is about a ride from the start
+        Goal14 wish14;bool wished14;        // where to, chosen before he picked up
+        int ring14Kind,paper14;bool silent14;
+        string callLine14="";bool callOver14;float callEnd14;
+        // Several choices are offered in the call: 0 none, 1 ride or chat.
+        int offer14;
+        sealed class Message14 {public int friend;public string text,when;public bool mine,read;public float width,height,made;public int unit;}
+        readonly List<Message14> messages14=new List<Message14>(64);
+        Message14 banner14;float bannerTime14=99;
+        string say14="",sayWho14="";float sayTime14=99,sayLong14;
+        int sayDraw14;
+        Phone14Sound voice14;
+
+        Screen14 Showing14=>stack14[depth14];
+        bool Raw14(Key k)=>testing?castTaps.Contains(k):Keys!=null&&Keys[k].wasPressedThisFrame;
+        bool RawHeld14(Key k)=>testing?castHeld.Contains(k):Keys!=null&&Keys[k].isPressed;
+        // Keys the rest of the game must not hear: the phone's own while it is up, and what makes no sense from a passenger seat.
+        bool Mask14(Key k){
+            if(!live14)return false;
+            if(up14&&(k==Key.UpArrow||k==Key.DownArrow||k==Key.LeftArrow||k==Key.RightArrow||k==Key.Enter||k==Key.Backspace||k==Key.Escape))return true;
+            return aboard14&&(k==Key.C||k==Key.G||k==Key.N||k==Key.B||k==Key.K||k==Key.R||k==Key.X||k==Key.H||k==Key.Tab||k==Key.Space);
+        }
+        bool CanHold14=>!Move10Busy&&!Move10Limp&&(walking||Mathf.Abs(speed)<8);
+
+        partial void ErrandsStart(){
+            live14=!Valley.Off("phone14")&&Living;
+            if(!live14)return;
+            body14=Body14.Named("highlander");
+            Icons14.Make();
+            if(Friends14.All.Count>0)Pick14(0);
+            if(Friends14.trouble!=null){
+                // The line and the mistake, never what stands in the file.
+                Debug.LogWarning("AMHERST phone14: a friends file was not read. "+(testing?Friends14.trouble:"See the note in the game."));
+                Tell("Phone: "+Friends14.trouble,12);
+            }
+            RoadsStart14();ModelStart14();
+            if(GetComponent<AudioSource>()!=null)voice14=gameObject.AddComponent<Phone14Sound>();
+            HandStart14();
+        }
+        partial void ErrandsDispose(){if(voice14!=null)Destroy(voice14);CabinDispose14();HandDispose14();ModelDispose14();}
+        partial void ErrandsSave(Valley.Store store){
+            if(!live14)return;
+            store.SetInt("errands.ring14",ring14Kind);store.SetInt("errands.paper14",paper14);store.SetBool("errands.silent14",silent14);
+        }
+        partial void ErrandsLoad(Valley.Store store){
+            ring14Kind=Mathf.Clamp(store.GetInt("errands.ring14"),0,2);paper14=Mathf.Clamp(store.GetInt("errands.paper14",1),0,2);silent14=store.GetBool("errands.silent14");
+        }
+        partial void ErrandsReset(){
+            if(!live14)return;
+            if(aboard14&&!skipping14)Eject14();
+            CarReset14();
+        }
+
+        void Pick14(int friend){
+            chosen14=Mathf.Clamp(friend,0,Friends14.All.Count-1);
+        }
+        void Caller14(int friend){
+            Pick14(friend);friend14=Friends14.All[chosen14];
+            if(rideCar14==null)body14=Body14.Named(friend14.drives.car)??body14;
+        }
+
+        // ------------------------------------------------------------ in and out of the pocket
+        void Raise14(){
+            if(up14)return;
+            if(!CanHold14){Tell(walking?"Not now":"Slow down to use the phone");return;}
+            up14=true;Click14(.8f);
+            if(ride14.OnCall)Go14(Screen14.Call,true);
+            else if(banner14!=null&&bannerTime14<9){Pick14(banner14.friend);Go14(Screen14.Thread,true);banner14=null;}
+            else Go14(Screen14.Home,true);
+        }
+        void Lower14(){if(!up14)return;up14=false;Click14(.6f);}
+        void Go14(Screen14 to,bool fresh=false){
+            if(fresh)depth14=0;
+            if(to==Screen14.Home){depth14=0;stack14[0]=to;return;}
+            if(fresh){stack14[0]=Screen14.Home;}
+            if(stack14[depth14]!=to){if(depth14<stack14.Length-1)depth14++;stack14[depth14]=to;}
+            focus14[(int)to]=0;scroll14[(int)to]=0;
+            if(to==Screen14.Thread)foreach(var m in messages14)if(m.friend==chosen14)m.read=true;
+        }
+        void Back14(){
+            if(Showing14==Screen14.Call&&ride14.OnCall){HangUp14();return;}
+            if(depth14>0)depth14--;else Lower14();
+        }
+
+        // ------------------------------------------------------------ keys
+        partial void ErrandsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
+            if(!live14)return;
+            if(aboard14){gas=turn=0;handbrake=run=false;SeatKeys14(dt);}
+            if(Raw14(PhoneKey14)){if(up14)Lower14();else Raise14();return;}
+            if(!up14)return;
+            if(!CanHold14){up14=false;return;}
+            if(Raw14(Key.Escape)){Lower14();return;}
+            if(Raw14(Key.Backspace)){Click14(.5f);Back14();return;}
+            int n=Rows14();
+            ref int f=ref focus14[(int)Showing14];
+            int was=f;
+            bool home=Showing14==Screen14.Home;
+            if(Raw14(Key.DownArrow))f+=home?3:1;
+            if(Raw14(Key.UpArrow))f-=home?3:1;
+            if(home&&Raw14(Key.RightArrow))f++;
+            if(home&&Raw14(Key.LeftArrow))f--;
+            if(!home&&Raw14(Key.LeftArrow)){Back14();return;}
+            f=n==0?0:home?f<0||f>=n?was:f:Mathf.Clamp(f,0,n-1);
+            if(f!=was)Click14(.35f);
+            if(Raw14(Key.Enter)||!home&&Raw14(Key.RightArrow)&&Showing14!=Screen14.Settings){Click14(.7f);Press14(f);return;}
+            if(!testing&&Mouse.current!=null)Point14(Mouse.current);
+        }
+        // Where the pointer is on the glass. The rectangles were left by the last drawing.
+        bool Over14(){
+            if(!up14||testing||Mouse.current==null)return false;
+            var p=Mouse.current.position.ReadValue();
+            return glass14.Contains(new Vector2(p.x,Screen.height-p.y));
+        }
+        void Point14(Mouse mouse){
+            var at=mouse.position.ReadValue();at.y=Screen.height-at.y;
+            if(!glass14.Contains(at))return;
+            float wheel=mouse.scroll.ReadValue().y;
+            if(Mathf.Abs(wheel)>.1f&&Showing14!=Screen14.Home)focus14[(int)Showing14]=Mathf.Clamp(focus14[(int)Showing14]-(wheel>0?1:-1),0,Mathf.Max(0,Rows14()-1));
+            if(!mouse.leftButton.wasPressedThisFrame)return;
+            if(back14.Contains(at)){Click14(.5f);Back14();return;}
+            if(bar14.Contains(at)){Click14(.5f);if(Showing14==Screen14.Home)Lower14();else if(!ride14.OnCall)Go14(Screen14.Home);return;}
+            for(int i=0;i<hits14;i++)if(hit14[i].Contains(at)){
+                focus14[(int)Showing14]=hitRow14[i];Click14(.7f);Press14(hitRow14[i]);return;
+            }
+        }
+
+        // ------------------------------------------------------------ what the rows of a screen do
+        const int Apps14=6;
+        bool Mine14=>friend14!=null&&Friends14.All.IndexOf(friend14)==chosen14;
+        bool Riding14=>ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving;
+        int Rows14(){
+            switch(Showing14){
+                case Screen14.Home:return Apps14;
+                case Screen14.Contacts:case Screen14.Messages:return Friends14.All.Count;
+                case Screen14.Friend:return Friends14.All[chosen14].rides?3:2;
+                case Screen14.Call:return callOver14?0:offer14==1?3:ride14.OnCall?1:0;
+                case Screen14.Where:return WhereRows14;
+                case Screen14.Map:return ride14.Wanted?1:0;
+                case Screen14.Settings:return 3;
+                case Screen14.Vehicles:return 2;
+                default:return 0;
+            }
+        }
+        int WhereRows14=>data.stops.Length+2+(Riding14?1:0);
+        // Row of the Where list: -1 let me out, 0 the pin, 1 drive around, 2.. the places of the town.
+        int WhereRow14(int row)=>Riding14?row-1:row;
+        string AskLabel14=>!Mine14||!ride14.Wanted?"Ask for a ride":Riding14?"Go somewhere else":"Never mind";
+        void Press14(int row){
+            switch(Showing14){
+                case Screen14.Home:
+                    switch(row){
+                        case 0:Go14(Screen14.Contacts);break;
+                        case 1:Go14(Screen14.Messages);break;
+                        case 2:Go14(Screen14.Map);break;
+                        case 3:up14=false;lift14=0;StartCoroutine(Postcard());break;
+                        case 4:Go14(Screen14.Vehicles);break;
+                        case 5:Go14(Screen14.Settings);break;
+                    }
+                    break;
+                case Screen14.Contacts:Pick14(row);Go14(Screen14.Friend);break;
+                case Screen14.Messages:Pick14(row);Go14(Screen14.Thread);break;
+                case Screen14.Friend:
+                    if(row==0)Dial14(false);
+                    else if(row==1&&Friends14.All[chosen14].rides){
+                        if(Mine14&&(ride14.state==Ride14.OnTheWay||ride14.state==Ride14.Waiting)){CallOff14();break;}
+                        if(ride14.Wanted&&!Mine14){Tell("One ride at a time");break;}
+                        asking14=true;Go14(Screen14.Where);
+                    }else Go14(Screen14.Thread);
+                    break;
+                case Screen14.Call:
+                    if(offer14==1){
+                        if(row==0){asking14=true;offer14=0;Line14(L=>L.whereTo);Go14(Screen14.Where);}
+                        else if(row==1){Line14(L=>L.chat);Finish14(2.4f);}
+                        else HangUp14();
+                    }else HangUp14();
+                    break;
+                case Screen14.Where:Where14(WhereRow14(row));break;
+                case Screen14.Map:if(Riding14)Go14(Screen14.Where);else CallOff14();break;
+                case Screen14.Settings:
+                    if(row==0){ring14Kind=(ring14Kind+1)%3;voice14?.Ring(ring14Kind,.8f,1);}
+                    else if(row==1)paper14=(paper14+1)%Icons14.Papers.Length;
+                    else silent14=!silent14;
+                    break;
+            }
+        }
+        void Where14(int row){
+            if(row==-1){LetOut14();Go14(Screen14.Map,true);return;}
+            var goal=new Goal14();
+            if(row==0){
+                if(target<0){Tell("Put a pin on the map first: M opens it");return;}
+                var stop=Destination(target);goal.at=stop.position;goal.name=stop.name;
+            }else if(row==1){goal.roam=true;goal.name="Just driving around";}
+            else{var stop=data.stops[row-2];goal.at=stop.position;goal.name=stop.name;}
+            if(!goal.roam&&(goal.at-player).sqrMagnitude<60*60){Tell("You are already there");return;}
+            if(Riding14){Change14(goal);Go14(Screen14.Map,true);return;}
+            wish14=goal;wished14=true;
+            if(ride14.state==Ride14.Talking){Agree14();return;}
+            Dial14(true);
+        }
+
+        // ------------------------------------------------------------ the call
+        void Dial14(bool ride){
+            if(ride14.Wanted||ride14.OnCall){
+                if(ride14.OnCall)return;
+                if(Mine14&&aboard14){Speak14(L=>L.chat);return;}
+                // Already on the way: a short word is all there is to say.
+                callOver14=true;callLine14=Mine14?Pickline14(friend14.lines.busy,null):"No answer.";callEnd14=2.6f;offer14=0;Go14(Screen14.Call);
+                return;
+            }
+            Caller14(chosen14);
+            asking14=ride;if(!ride)wished14=false;
+            callOver14=false;callLine14="";offer14=0;
+            if(ride14.Call()){Go14(Screen14.Call);voice14?.Ringback(true);}
+        }
+        void HangUp14(){
+            voice14?.Ringback(false);
+            ride14.End();callOver14=true;offer14=0;callEnd14=0;wished14=false;
+            if(Showing14==Screen14.Call&&depth14>0)depth14--;
+        }
+        void Finish14(float after){callOver14=true;offer14=0;callEnd14=after;ride14.End();}
+        void Line14(Func<Friends14.Lines14,string[]> pick)=>callLine14=Pickline14(pick(friend14.lines),null);
+        void Answer14(){
+            voice14?.Ringback(false);
+            if(!friend14.Awake(Valley.Hour)){Line14(L=>L.asleep);Finish14(2.8f);wished14=false;return;}
+            if(!walking&&!aboard14){Line14(L=>L.inCar);Finish14(4);wished14=false;return;}
+            if(wished14){Agree14();return;}
+            bool late=Valley.Hour<5.5f||Valley.Hour>22.5f;
+            Line14(L=>Valley.Rain>.4f?L.greetingRain:late?L.greetingLate:L.greeting);
+            offer14=friend14.rides?1:0;
+        }
+        void Agree14(){
+            wished14=false;goalOf14=wish14;
+            Line14(L=>wish14.roam?L.cruise:L.onTheWay);
+            callOver14=true;offer14=0;callEnd14=2.6f;
+            if(Showing14!=Screen14.Call)Go14(Screen14.Call);
+            ride14.Ask(Ride14Machine.Patience);
+        }
+        void CallOff14(){
+            if(!ride14.Cancel())return;
+            Say14(L=>L.cancelled,true);meetAt14=null;run14++;replanning14=false;
+            if(rideCar14!=null&&track14!=null)StartCoroutine(Way14(new Goal14{roam=true},true));
+        }
+
+        // ------------------------------------------------------------ what a friend says
+        string Pickline14(string[] lines,string place){
+            if(lines==null||lines.Length==0)return "";
+            string line=lines[Mathf.Min(lines.Length-1,(int)(Valley.Hash01(++sayDraw14,4211)*lines.Length))];
+            if(line.IndexOf('{')>=0)line=line.Replace("{place}",place??"the next stop").Replace("{street}",place??"the corner").Replace("{car}",friend14.drives.looks);
+            return line;
+        }
+        // A line as a message in the phone, or spoken when the friend sits beside the player.
+        void Say14(Func<Friends14.Lines14,string[]> pick,bool message,string place=null){
+            if(friend14==null)return;
+            if(!message&&aboard14){Speak14(pick,place);return;}
+            var text=Pickline14(pick(friend14.lines),place);
+            if(text.Length==0)return;
+            if(friend14.writes.lowercase)text=text.ToLowerInvariant();
+            text+=friend14.writes.ending;
+            int friend=Mathf.Max(0,Friends14.All.IndexOf(friend14));
+            bool open=up14&&Showing14==Screen14.Thread&&chosen14==friend;
+            if(messages14.Count>=60)messages14.RemoveAt(0);
+            var m=new Message14{friend=friend,text=text,when=Clock14(),read=open,made=Time.unscaledTime};
+            messages14.Add(m);
+            if(!open){banner14=m;bannerTime14=0;}
+            if(!silent14)voice14?.Chime(.8f);
+        }
+        void Speak14(Func<Friends14.Lines14,string[]> pick,string place=null){
+            if(friend14==null)return;
+            var text=Pickline14(pick(friend14.lines),place);
+            if(text.Length==0)return;
+            say14=text;sayWho14=friend14.nickname;sayTime14=0;sayLong14=2.2f+text.Length*.055f;
+        }
+        string clock14="";int clockMinute14=-1;
+        string Clock14(){
+            int m=Mathf.FloorToInt(Valley.Hour*60)%1440;if(m<0)m+=1440;
+            if(m!=clockMinute14){
+                clockMinute14=m;int h=m/60;
+                clock14=(h%12==0?12:h%12)+":"+(m%60).ToString("00")+(h<12?" AM":" PM");
+            }
+            return clock14;
+        }
+        void Click14(float level){if(!silent14)voice14?.Click(level);}
+
+        // ------------------------------------------------------------ once a frame
+        double cost14;long heap14;      // milliseconds and bytes of the last tick, read by the probe
+        partial void ErrandsTick(float dt){
+            if(!live14)return;
+            long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
+            if(voice14!=null)voice14.master=Valley.Muted?0:.9f;
+            lift14=Mathf.MoveTowards(lift14,up14?1:0,dt*4.2f);
+            bannerTime14+=dt;sayTime14+=dt;
+            CarTick14(dt);
+            var facts=new Ride14Machine.Facts{standing=stand14&&!pending14&&!roam14&&rideCar14!=null&&rideCar14.crash8==0,
+                gone=rideCar14==null,broken=rideCar14!=null&&rideCar14.crash8!=0&&crash8Cars[rideCar14.crash8-1].wreck};
+            ride14.Tick(dt,in facts);
+            while(ride14.Next(out var e))Event14(e);
+            if(callOver14&&callEnd14>0&&(callEnd14-=dt)<=0){
+                // The call is over: on to the map, or back to where it was started.
+                voice14?.Hang();
+                if(Showing14==Screen14.Call)if(ride14.Wanted)Go14(Screen14.Map,true);else if(depth14>0)depth14--;
+            }
+            Aboard14(dt);
+            if(testing)heap14=GC.GetAllocatedBytesForCurrentThread()-bytes;
+            cost14=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+        }
+        void Event14(Ride14Event e){
+            switch(e){
+                case Ride14Event.PickedUp:Answer14();break;
+                case Ride14Event.Dispatch:
+                    shutAt14.Clear();
+                    if(rideCar14!=null&&track14!=null&&rideCar14.crash8==0&&rideCar14.type==Body14.Named(friend14.drives.car).shape&&rideCar14.color==FriendPaint14(friend14)
+                        &&(rideCar14.lane-player).sqrMagnitude<500*500){pending14=true;Detour14(-1);}   // it has not even left yet
+                    else StartCoroutine(Fetch14(false));
+                    break;
+                case Ride14Event.Outside:
+                    meetAt14=(rideCar14.lane-player).sqrMagnitude>60*60?meetAt14:null;
+                    Say14(L=>L.outside,true);Sound(rideCar14,2,.55f);hazard14=Valley.Time;break;
+                case Ride14Event.StillHere:Say14(L=>L.stillHere,true);break;
+                case Ride14Event.GaveUp:Say14(L=>L.gaveUp,true);meetAt14=null;break;
+                case Ride14Event.Boarded:
+                    meetAt14=null;pending14=true;talk14=14;shutRiding14=0;Speak14(L=>L.hopIn);
+                    StartCoroutine(Way14(goalOf14,false));break;
+                case Ride14Event.Arrived:Speak14(L=>Valley.Hash01(ride14.turns,991)<.3f?L.gas:L.arrived);break;
+                case Ride14Event.SteppedOut:Speak14(L=>L.goodbye);break;
+                case Ride14Event.Failed:
+                    meetAt14=null;run14++;replanning14=false;
+                    if(aboard14)Eject14();
+                    if(ride14.why=="crash")Say14(L=>L.crash,true);else if(ride14.why=="stuck")Say14(L=>L.stuck,true);else Say14(L=>L.noRoad,true);
+                    break;
+            }
+        }
+    }
+}

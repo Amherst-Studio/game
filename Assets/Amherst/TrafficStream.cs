@@ -227,7 +227,7 @@ namespace Amherst
             // or have passed and will not be seen again.
             for(int i=traffic.Count-1;i>=0&&traffic.Count+streamShort>trafficTarget;i--){
                 var car=traffic[i];
-                if(car.inStream&&!(car.corridorAt<-45))continue;
+                if(car.ride14||car.inStream&&!(car.corridorAt<-45))continue;
                 if((car.lane-player).sqrMagnitude<70*70||Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),5))continue;
                 traffic.RemoveAt(i);retiredCars++;
             }

@@ -269,6 +269,7 @@ namespace Amherst
             float farthest=0;int spare=-1;
             for(int i=traffic.Count-1;i>=0;i--){
                 var car=traffic[i];
+                if(car.ride14)continue;
                 float d=(car.lane-player).sqrMagnitude;
                 bool seen=d<300*300&&Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),4);
                 if(car.gone&&(!seen||car.stuck>7)||d>400*400||d>300*300&&!seen||
@@ -283,6 +284,7 @@ namespace Amherst
         // ------------------------------------------------------------ routing
         // Look for the next junction or way end on this road and pick a way out.
         void PlanWay(Neighbor car){
+            if(car.ride14)return;
             var line=car.road.points;
             float distance=Vector2.Distance(car.position,line[car.to]);
             for(int i=car.to;i>=0&&i<line.Length;i+=car.step){
@@ -338,6 +340,7 @@ namespace Amherst
         }
         // Metres of road from the axle to the planned node.
         float ToNode(Neighbor car){
+            if(car.ride14)return car.planDistance;
             var line=car.road.points;
             float distance=Vector2.Distance(car.position,line[car.to]);
             for(int i=car.to;i!=car.planAt;i+=car.step){
@@ -459,6 +462,7 @@ namespace Amherst
         }
         // Lane points ahead of the car, every few metres, through its chosen turn.
         void TracePath(Neighbor car,int slot){
+            if(car.ride14){Trace14(car,slot);return;}
             int at=slot*PathSteps;
             pathPoint[at]=car.lane;pathDir[at]=car.forward;
             var road=car.road;var line=road.points;
@@ -639,6 +643,7 @@ namespace Amherst
         }
         void DriveCar(Neighbor car,int slot,float dt){
             if(Crash8Drive(car,dt))return;
+            if(car.ride14){Drive14(car,slot,dt);return;}
             Vector2 lane=car.lane,dir=car.forward;
             var level=car.deck;
             float following=float.PositiveInfinity;
@@ -670,7 +675,7 @@ namespace Amherst
             }
             // The player's car, or the player on foot in the lane.
             car.playerAhead=false;
-            if(level==floor){
+            if(level==floor&&!aboard14){
                 var rel=player-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){
@@ -701,7 +706,7 @@ namespace Amherst
                 }
             }
             float signal=car.curving?float.PositiveInfinity:
-                car.driver.Limit(data.controls,lane,dir,car.speed,town.RoadTime,dt,walking&&level==floor?(Vector2?)player:null);
+                car.driver.Limit(data.controls,lane,dir,car.speed,town.RoadTime,dt,walking&&level==floor&&!aboard14?(Vector2?)player:null);
             int mph=data.controls.Speed(car.road.id,lane,dir);
             // A turn that begins inside the stop line must wait for the line.
             // Streets.Driver's cap is sqrt(7.4*(distance to bar - 3.05)).
@@ -752,13 +757,13 @@ namespace Amherst
             car.deck=data.spans.ForRoad(car.lane,car.road.id);
         }
         void SubmitCars(float dt){
-            town.passing.Clear();
+            town.passing.Clear();town.model14=null;
             if(StreetLife)ParkedSubmit();
             Crash8SubmitParked();
             for(int i=0;i<traffic.Count&&!hiddenTraffic;i++){
                 var car=traffic[i];
-                town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,dent=Crash8Shell(car),
-                    pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.forward),car.deck),Vector3.one)});
+                var pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.forward),car.deck),Vector3.one);
+                town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,dent=Crash8Shell(car),pose=pose,own=ModelOwn14(car,pose)});
             }
         }
         void PublishCars(){

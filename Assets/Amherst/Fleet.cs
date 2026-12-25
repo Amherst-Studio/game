@@ -43,7 +43,7 @@ namespace Amherst {
             public Material ShadeMaterial=>shade;
             readonly Texture2D lamps,stopped;
             readonly Mesh ground;
-            readonly int liveries;
+            readonly int liveries,stock;         // stock: the town's own paints; those of the phone's friends come after
             readonly Matrix4x4[] matrices=new Matrix4x4[511];
             readonly Car10Pose[] poses=new Car10Pose[200];
             public int near,middle,far,rolling,lit;
@@ -75,7 +75,9 @@ namespace Amherst {
                 var src=Resources.Load<TextAsset>("Afterhours/Cars/Traffic");
                 using(var input=new BinaryReader(new MemoryStream(src.bytes))){
                     if(input.ReadUInt32()!=0x32524143)throw new InvalidDataException("Unknown vehicle file");
-                    int entries=input.ReadInt32();liveries=input.ReadInt32();
+                    int entries=input.ReadInt32();stock=input.ReadInt32();
+                    // After the town's own paints one for each friend in the phone (Phone14Friends.cs).
+                    liveries=stock+(Valley.Has("-nophone14")?0:Friends14.All.Count);
                     var baseColors=new Color32[entries];var mask=new Color32[entries];
                     var lights=new Color32[entries];var brakes=new Color32[entries];
                     Color32 ColorCell()=>new Color32(input.ReadByte(),input.ReadByte(),input.ReadByte(),255);
@@ -90,7 +92,7 @@ namespace Amherst {
                     var template=Resources.Load<Material>("AutoFinish");
                     colors=new Material[liveries*3];
                     for(int j=0;j<liveries;j++){
-                        baseColors[0]=ColorCell();
+                        baseColors[0]=j<stock?ColorCell():Friends14.Paint(j-stock);
                         var palette=Table(baseColors,false);
                         for(int k=0;k<3;k++){
                             var paint=colors[k*liveries+j]=Keep(new Material(template){enableInstancing=true});
@@ -153,7 +155,7 @@ namespace Amherst {
                 if(lod==0)near++;else if(lod==1)middle++;else far++;
                 if(moving)rolling++;
                 if(braking)lit++;
-                int finish=color%liveries+(moving?braking?2:1:0)*liveries;
+                int finish=(color<0?stock+(-1-color)%Mathf.Max(1,liveries-stock):color%stock)+(moving?braking?2:1:0)*liveries;
                 var q=parts[id*Levels+lod+(far2cast&&lod<2?Shapes*Levels:0)];
                 if(!q.paint.TryGetValue(finish,out var group))q.paint[finish]=group=new List<Car10Pose>();
                 // Where this car was one frame ago, so that temporal anti-aliasing follows it.
@@ -218,7 +220,7 @@ namespace Amherst {
         public struct PassingCar {
             public int type,paint;
             public Matrix4x4 pose;
-            public bool braking,parked;
+            public bool braking,parked,own;      // own: draws itself (Phone14Model.cs)
             public float travel;
             public Mesh dent;
         }

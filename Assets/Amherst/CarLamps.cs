@@ -119,7 +119,7 @@ namespace Amherst {
                 return batch;
             }
             lampGlowHead=Glow(LampGlowCap,.31f);lampGlowTail=Glow(LampGlowCap,.30f);lampGlowBrake=Glow(LampGlowCap,.44f);
-            lampGlowReverse=Glow(8,.19f);lampGlowAmber=Glow(8,.32f);
+            lampGlowReverse=Glow(8,.19f);lampGlowAmber=Glow(Valley.Off("phone14")?8:16,.32f);
             lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(16,1);
             // A lamp at bumper height needs r/h times more light on whatever faces it than on the road: mailboxes,
             // posts and banks burnt out. Raised and capped, the road gets the same light and they get a few times less.
@@ -309,6 +309,7 @@ namespace Amherst {
 
             lampGlare=shine;
             TrafficLamps(night,foul,camera);
+            Ride14Hazards();
 
             float level=Mathf.Max(night,foul?.45f:0);
             var lampTint=new Color(1,.93f,.8f);
@@ -379,6 +380,7 @@ namespace Amherst {
                     var rotation=pose.rotation;
                     var back=rotation*Quaternion.Euler(0,180,0);
                     var h=lampFleetHead[type];var t=lampFleetTail[type];
+                    if(item.own){h=town.model14.head;t=town.model14.tail;}
                     for(int s=-1;s<=1;s+=2){
                         lampGlowHead.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(h.x*s,h.y,h.z)),rotation,Vector3.one));
                         var rear=Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(t.x*s,t.y,t.z)),back,Vector3.one);

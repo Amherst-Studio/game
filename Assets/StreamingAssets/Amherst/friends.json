@@ -1,0 +1,49 @@
+{
+  "friends": [
+    {
+      "id": "highlander",
+      "nickname": "Highlander",
+      "color": "#7B2230",
+      "picture": "",
+      "rides": true,
+      "awake": { "from": 6, "to": 5 },
+      "found": [],
+      "drives": { "car": "highlander", "color": "#5A1420", "looks": "maroon SUV", "driver": -1 },
+      "writes": { "lowercase": false, "ending": "" },
+      "lines": {
+        "greeting": ["Hey, what's up?", "Hey! Good timing.", "Hey. Everything okay?"],
+        "greetingLate": ["Hey. Late one, huh?", "Hey. Still up too?"],
+        "greetingRain": ["Hey. Wet enough for you?", "Hey. Please don't be out in this."],
+        "asleep": ["No answer."],
+        "inCar": ["You've already got a car. Park it and I'll come.", "Sounds like you're driving. Call me when you're on foot."],
+        "busy": ["Already on it. Give me a minute.", "One ride at a time."],
+        "whereTo": ["Sure. Where are we going?", "Yeah, I can do that. Where to?"],
+        "onTheWay": ["Got it. On my way.", "Okay, leaving now.", "Give me a couple of minutes."],
+        "cruise": ["Just driving around? Good plan. On my way.", "No plan. Perfect. On my way."],
+        "noRoad": ["There's no road anywhere near you. Get closer to a street and call me again."],
+        "meetAt": ["I can't get to you there. Walk to {street}, I'll wait. It's on your map."],
+        "blocked": ["Road's blocked. I'm at {street}, come to me.", "Stuck at {street}. Can you walk over?"],
+        "stuck": ["I can't get through to you, the road's shut. Try me again in a bit.", "No way through right now. Sorry. Call me again later."],
+        "crash": ["Somebody just hit me. I'm fine, but the ride is off.", "Got hit. Have to sort this out first, sorry."],
+        "outside": ["I'm outside.", "Here. The {car} with the hazards on.", "Pulled up. Come on out."],
+        "stillHere": ["Still here.", "Take your time. Not too much of it, though."],
+        "gaveUp": ["Couldn't find you, so I'm heading off. Call me again.", "I have to move the car. Call me when you're ready."],
+        "cancelled": ["No problem. Next time."],
+        "hopIn": ["Hop in.", "Seat belt. Then we go.", "There you are. Let's go."],
+        "passing": ["That's {place} over there.", "Look, {place}."],
+        "rain": ["I'll take it slow in this rain."],
+        "night": ["Nobody on the road. I like it like this.", "Town's quiet at this hour."],
+        "morning": ["Hardly any traffic yet. Good."],
+        "quiet": ["Say if you want to go somewhere else.", "Comfortable?"],
+        "change": ["Okay, change of plan.", "Sure, we can go there instead."],
+        "letOut": ["Okay, next good spot.", "Sure, pulling over."],
+        "skip": ["You dozed off. We're almost there.", "That went fast."],
+        "arrived": ["Here we are.", "This is you."],
+        "goodbye": ["See you.", "Take care. Call me whenever.", "Later!"],
+        "gas": ["Gas money? I'm kidding. Mostly.", "You're buying the next coffee."],
+        "chat": ["All good here. Call me if you need a ride."]
+      },
+      "answers": ["On my way out", "Two minutes", "Thanks!"]
+    }
+  ]
+}

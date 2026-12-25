@@ -14,6 +14,7 @@
 .DS_Store
 .env
 .env.*
+!.env.example
 
 # Locked binaries restored from the workspace. Keep their .meta GUIDs in Git.
 /Assets/StreamingAssets/Amherst/aprons.bin
@@ -201,3 +202,5 @@
 /Assets/StreamingAssets/Amherst/fabric.bin
 /Assets/StreamingAssets/Amherst/ground.bin
 /Assets/StreamingAssets/Amherst/groundedge.bin
+friends.local.json
+friends.local.json.meta

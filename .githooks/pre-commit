@@ -1,0 +1,24 @@
+#!/bin/sh
+# Blocks commits that delete the .meta file of an asset kept outside Git.
+# Unity deletes these by itself when the asset has not been downloaded, and
+# losing them breaks every scene and prefab that uses the asset.
+
+lost=$(git diff --cached --name-only --no-renames --diff-filter=D -- '*.meta' | while IFS= read -r meta; do
+  # If the asset was tracked, or its folder had tracked files, this is a normal deletion.
+  [ -n "$(git ls-tree HEAD -- "${meta%.meta}")" ] || printf '  %s\n' "$meta"
+done)
+[ -z "$lost" ] && exit 0
+
+cat >&2 <<MSG
+
+COMMIT BLOCKED: this deletes .meta files whose assets are not stored in Git.
+
+$(printf '%s\n' "$lost" | head -n 10)
+  ($(printf '%s\n' "$lost" | wc -l | tr -d ' ') in total)
+
+Unity probably removed them because the assets are not downloaded here.
+To undo that, run:  git reset -q && scripts/restore-assets.sh
+
+If you really are removing one of these assets, ask the owner first.
+MSG
+exit 1

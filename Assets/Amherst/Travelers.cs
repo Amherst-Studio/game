@@ -219,7 +219,7 @@ namespace Amherst {
                     gaitBlend=pace;landingSide=0;
                     return;
                 }
-                if(Move10Active&&Move10PoseBody(rig,dt)){Attention(rig,dt,0);return;}
+                if(Move10Active&&Move10PoseBody(rig,dt)){Attention(rig,dt,0);Hold14(rig,dt);return;}
                 if(folk9Walker)stair=Folk9Stroll(rig,dt);else{
                 // The collision body stops immediately. Let the swing leg
                 // finish its arc before returning to a planted idle.
@@ -260,7 +260,7 @@ namespace Amherst {
                 SeatTraveler(rig,seatTime/rig.seat.duration);
             }
             Attention(rig,dt,stair);
-            if(walking)SkipGesture(rig);
+            if(walking){SkipGesture(rig);Hold14(rig,dt);}
         }
 
         // Yaw, pitch and seconds to hold. Eyes lead a change of attention,
