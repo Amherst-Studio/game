@@ -205,6 +205,7 @@ namespace Amherst
         }
         public WorldData(string root,string rules)
         {
+            Site13.data=this;
             folder=root;controls=new Streets(root,rules);
             lakes=new Reservoirs(root);
             pavement=new Pavement(root);
@@ -309,7 +310,7 @@ namespace Amherst
             float a=Mathf.Lerp(heights[k],heights[k+1],x%1), b=Mathf.Lerp(heights[k+5500],heights[k+5501],x%1);
             return Mathf.Lerp(a,b,z%1)*.05f-95f;
         }
-        float Vertex(int i,int j){
+        float Surveyed(int i,int j){
             int k=(i>>1)+(j>>1)*5500;
             int a=heights[k],b=heights[k+5500];
             if((i&1)==1){a+=heights[k+1];b+=heights[k+5501];}else{a*=2;b*=2;}
@@ -317,7 +318,16 @@ namespace Amherst
             var patch=grading[(i/48)+(j/48)*256];
             float y=sum*.0125f-95f+(patch==null?0:patch[i%48+(j%48)*48]*.001f);
             int x=i*3-10800,z=j*3-9300;
-            return controls.Bank(x,z,Winsor.Grade(x,z,lakes.Shape(i,j,y)))+Campus10.Delta(i,j);
+            return controls.Bank(x,z,Winsor.Grade(x,z,lakes.Shape(i,j,y)));
+        }
+        float Vertex(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j);
+        // Height() as it was before Site13 cut the corner block, for the paving baked on it.
+        internal float Uncut(Vector2 p){
+            float x=Mathf.Clamp((p.x+10800)/3f,0,10997.99f),z=Mathf.Clamp((p.y+9300)/3f,0,7797.99f);
+            int i=(int)x,j=(int)z;float u=x-i,v=z-j;
+            float a=Surveyed(i+1,j)+Campus10.Delta(i+1,j),b=Surveyed(i,j+1)+Campus10.Delta(i,j+1);
+            return u+v<=1?a*u+b*v+(Surveyed(i,j)+Campus10.Delta(i,j))*(1-u-v)
+                :a*(1-v)+b*(1-u)+(Surveyed(i+1,j+1)+Campus10.Delta(i+1,j+1))*(u+v-1);
         }
         // Use the same diagonal as Neighborhood.Attach and road paint. This is
         // also the plane the car tires touch. Grid nodes are the hot path.

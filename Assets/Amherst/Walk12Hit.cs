@@ -11,15 +11,27 @@ using Debug=UnityEngine.Debug;
 // side on and keeps the whole body in the picture. -nohit12 gives the old hit.
 namespace Amherst
 {
+    public sealed partial class Neighborhood
+    {
+        // The near shell is kept readable for dents; the same one tells where the bonnet is.
+        internal Mesh Walk12Shell(int type)=>fleet?.Crash8Shell(type);
+    }
     public sealed partial class Homecoming
     {
         partial class Neighbor{public float walk12Hit;}     // braking hard after striking the walker
 
         static readonly bool walk12Hits=!Valley.Has("-nohit12");
+        // The solid car follows the drawn shell of the car that struck them: one shape for all
+        // six bodies let a walker sink 30 cm into the taller bonnets. -nohull13 gives the old shape.
+        static readonly bool walk12Hulls=!Valley.Has("-nohull13");
+        const float Walk12Slice=.1f;                        // m between heights along the drawn shell
+        readonly float[][] walk12Profile=new float[8][];
+        // How far back from the nose each slab of the solid car starts, in slices.
+        static readonly int[] walk12Cuts={1,3,6,9,12,15,18,21,26,32};
         const float Walk12Brake=7;                          // m/s2, the rate TrafficLife brakes this car at
 
         Rigidbody walk12Car;
-        readonly BoxCollider[] walk12Panel=new BoxCollider[5];
+        readonly BoxCollider[] walk12Panel=new BoxCollider[12];
         PhysicsMaterial walk12Paint;
         Neighbor walk12Striker;
         bool walk12Shot;                                    // the lens is filming a hit
@@ -47,17 +59,61 @@ namespace Amherst
             var mid=new Vector3(0,(y0+y1)*.5f,(z0+z1)*.5f)-turn*Vector3.up*(thick*.5f);
             walk12Panel[i].transform.localPosition=mid;walk12Panel[i].transform.localRotation=turn;
             walk12Panel[i].size=new Vector3(width,thick,along.magnitude);
+            walk12Panel[i].enabled=true;
+        }
+        // The height of the drawn shell every 10 cm back from its nose, over the middle of its width.
+        float[] Walk12Hull(int type){
+            type%=walk12Profile.Length;
+            if(walk12Profile[type]!=null)return walk12Profile[type];
+            var mesh=town.Walk12Shell(type);
+            if(mesh==null||!mesh.isReadable)return null;
+            var p=mesh.vertices;var t=mesh.triangles;
+            float nose=mesh.bounds.max.z;
+            var top=new float[Mathf.CeilToInt(mesh.bounds.size.z/Walk12Slice)];
+            for(int i=0;i+2<t.Length;i+=3){
+                Vector3 a=p[t[i]],b=p[t[i+1]],c=p[t[i+2]];
+                float det=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z);
+                if(Mathf.Abs(det)<1e-9f)continue;
+                int from=Mathf.Max(0,Mathf.CeilToInt((nose-Mathf.Max(a.z,Mathf.Max(b.z,c.z)))/Walk12Slice));
+                int to=Mathf.Min(top.Length-1,Mathf.FloorToInt((nose-Mathf.Min(a.z,Mathf.Min(b.z,c.z)))/Walk12Slice));
+                for(int k=from;k<=to;k++){
+                    float z=nose-k*Walk12Slice;
+                    for(int s=-2;s<=2;s++){
+                        float x=s*.22f;
+                        float u=((b.z-c.z)*(x-c.x)+(c.x-b.x)*(z-c.z))/det,v=((c.z-a.z)*(x-c.x)+(a.x-c.x)*(z-c.z))/det,w=1-u-v;
+                        if(u<-1e-4f||v<-1e-4f||w<-1e-4f)continue;
+                        top[k]=Mathf.Max(top[k],u*a.y+v*b.y+w*c.y);
+                    }
+                }
+            }
+            return walk12Profile[type]=top;
         }
         // Stand the solid car where the drawn one is, moving as it moves.
-        void Walk12Strike(Vector2 vel,Vector2 at,Vector2 f,float length,float width,float ground){
+        void Walk12Strike(Vector2 vel,Vector2 at,Vector2 f,float length,float width,float ground,int type){
             if(!walk12Car)Walk12Build();
             float nose=length*.5f-.04f,tail=-nose,w=width-.1f;
-            // Bumper and body, bonnet, windscreen, roof, boot.
-            Walk12Slab(0,nose,.72f,tail,.72f,.48f,w);
-            Walk12Slab(1,nose-.04f,.76f,nose-1.25f,1f,.3f,w-.04f);
-            Walk12Slab(2,nose-1.25f,1f,nose-2.1f,1.42f,.14f,w-.2f);
-            Walk12Slab(3,nose-2.1f,1.43f,nose-3.2f,1.42f,.5f,w-.3f);
-            Walk12Slab(4,nose-3.2f,1.05f,tail,.95f,.34f,w-.1f);
+            var hull=walk12Hulls?Walk12Hull(type):null;
+            foreach(var panel in walk12Panel)panel.enabled=false;
+            if(hull!=null){
+                // Bumper and body, then slabs under the drawn bonnet, windscreen, roof and boot.
+                float low=Mathf.Min(.72f,Mathf.Max(.45f,hull[Mathf.Min(2,hull.Length-1)]));
+                Walk12Slab(0,nose,low,tail,low,.48f,w);
+                int used=1,last=hull.Length-2;
+                for(int i=0;i<walk12Cuts.Length&&used<walk12Panel.Length;i++){
+                    int a=walk12Cuts[i],b=i+1<walk12Cuts.Length?Mathf.Min(walk12Cuts[i+1],last):last;
+                    if(a>=b)break;
+                    float z1=length*.5f-a*Walk12Slice,z0=z1-(b-a)*Walk12Slice;
+                    float narrow=a<15?.04f:a<21?.2f:.3f;
+                    Walk12Slab(used++,z1,hull[a],z0,hull[b],.3f,w-narrow);
+                }
+            }else{
+                // Bumper and body, bonnet, windscreen, roof, boot.
+                Walk12Slab(0,nose,.72f,tail,.72f,.48f,w);
+                Walk12Slab(1,nose-.04f,.76f,nose-1.25f,1f,.3f,w-.04f);
+                Walk12Slab(2,nose-1.25f,1f,nose-2.1f,1.42f,.14f,w-.2f);
+                Walk12Slab(3,nose-2.1f,1.43f,nose-3.2f,1.42f,.5f,w-.3f);
+                Walk12Slab(4,nose-3.2f,1.05f,tail,.95f,.34f,w-.1f);
+            }
             walk12CarWay=new Vector3(f.x,0,-f.y);
             walk12CarSpeed=Mathf.Max(0,Vector2.Dot(vel,f));
             walk12CarAt=new Vector3(at.x,ground,-at.y);
@@ -99,7 +155,7 @@ namespace Amherst
             if(!walk12Hits||walk12Striker==null)return false;
             var own=new Vector3(m10Vel.x,0,-m10Vel.y);
             float speed=Vector2.Dot(vel,f);
-            Walk12Strike(vel,at,f,length,width,ground);
+            Walk12Strike(vel,at,f,length,width,ground,walk12Striker.type);
             if(!Move10Knock(own,default,low,"car")){Walk12HitEnd();return false;}
             // Rag10 caps a limb's speed by what hit them.
             m10Doll.hitSpeed=speed;

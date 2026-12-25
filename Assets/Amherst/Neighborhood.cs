@@ -437,6 +437,7 @@ namespace Amherst
                 }
                 if(!grouped){order[i]=i;order[i+1]=i+2;order[i+2]=i+1;}
             }
+            Site13.Settle(vertices,n);
             var result=new SurfaceBuffers{vertices=vertices,uv=uv,vertexCount=n};
             if(id==-3)result.normals=staging?.normals??new Vector3[n];
             if(grouped){

@@ -76,6 +76,9 @@ namespace Amherst
                 Move10SheetBegin();
                 float thrown=0;var from=player;int frame=0,cell=0,out_=0,inside=0,after=0;float fold=0,high=0;
                 walk12Ticks=walk12Worst=0;walk12Timed=0;
+                // How deep the head and trunk go under the drawn bodywork of the car that struck them.
+                var car=walk12Striker;float[] shell=car==null?null:Walk12Hull(car.type);
+                float headSink=0,trunkSink=0;int sunkFrames=0;
                 while(frame<600&&after<20){
                     yield return end;
                     if(cell<at.Length&&frame==at[cell]){Move10SheetAdd();cell++;}
@@ -91,6 +94,24 @@ namespace Amherst
                             if(gone)out_++;
                         }
                         if(Move10InShape(lens.transform.position))inside++;
+                        if(shell!=null&&!m10Doll.rising){
+                            var drawn=car.forward.normalized;var aside=new Vector2(-drawn.y,drawn.x);
+                            float deck=data.Height(car.lane),half=BodyWidth(car)*.5f,long_=BodyLength(car)*.5f;bool under=false;
+                            var doll=m10Doll.doll;
+                            for(int i=0;i<4;i++){
+                                float y=Rag10Lowest(doll.body[i],doll.shape[i]);
+                                var rel=Move10Map(doll.body[i].worldCenterOfMass)-car.lane;
+                                float back=long_-Vector2.Dot(rel,drawn);
+                                if(Mathf.Abs(Vector2.Dot(rel,aside))>half-.15f||back<.1f||back>long_*2-.2f)continue;
+                                float k=back/Walk12Slice;int k0=Mathf.Min((int)k,shell.Length-2);
+                                float sink=deck+Mathf.Lerp(shell[k0],shell[k0+1],k-k0)-y;
+                                // Below the car altogether is not "in the bonnet".
+                                if(y<deck+.45f)continue;
+                                if(i==3)headSink=Mathf.Max(headSink,sink);else trunkSink=Mathf.Max(trunkSink,sink);
+                                under|=sink>.08f;
+                            }
+                            if(under)sunkFrames++;
+                        }
                     }else after++;
                     frame++;
                     yield return null;
@@ -98,7 +119,7 @@ namespace Amherst
                 Move10SheetSave(Move10F($"hit-{pace:F0}mps-{faces[face]}"));
                 bool stood=m10State==M10.Ground&&m10Doll==null;
                 Move10Line(stood&&out_==0&&(!walk12Hits||fold>40)&&thrown>1,
-                    Move10F($"hit {pace:F0} m/s from the {faces[face]}: trunk tipped {fold:F0} deg while the car pushed, hips rose to {high:F2} m, thrown {thrown:F1} m, body partly out of the picture {out_} frames, lens inside something {inside}, stood {stood}, solid car {Move10Ms(walk12Ticks)/Math.Max(1,walk12Timed):F3} ms a step, worst {Move10Ms(walk12Worst):F3}"));
+                    Move10F($"hit {pace:F0} m/s from the {faces[face]}: trunk tipped {fold:F0} deg while the car pushed, hips rose to {high:F2} m, thrown {thrown:F1} m, body partly out of the picture {out_} frames, lens inside something {inside}, stood {stood}, type {(car==null?-1:car.type%6)}, under the drawn bodywork: head {headSink*100:F0} cm, trunk {trunkSink*100:F0} cm, {sunkFrames} frames over 8 cm, solid car {Move10Ms(walk12Ticks)/Math.Max(1,walk12Timed):F3} ms a step, worst {Move10Ms(walk12Worst):F3}"));
                 yield return Move10Frames(30);
             }
             Valley.TrafficCap=old;

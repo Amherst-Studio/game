@@ -26,6 +26,7 @@ namespace Amherst {
             // The page now holds only macro and meso colour.
             groundMix.SetFloat("_Layered",1);
             Debug.Log("AMHERST groundlayers ready: 7 textures");
+            Shader.SetGlobalFloat("_Seam13Old",Valley.Has("-noseam13")?1:0);
         }
         static void GroundLayerTexture(string name,string resource){
             var texture=Resources.Load<Texture2D>(resource);
