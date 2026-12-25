@@ -60,6 +60,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ hooks
         partial void PlayStart(){
+            Gfx15PlayStart();              // a hook has one owner; Gfx15.cs needs this one too
             street13On=!Valley.Off("street");
             if(!street13On)return;
             street13Probing=Valley.Has("-street13Probe");
@@ -105,6 +106,7 @@ namespace Amherst
             street13WasWalking=walking;
         }
         partial void PlayLate(float dt){
+            Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
             if(!street13On||aboard14)return;
             Street13HideOwnCar();
             Street13FightLate(dt);
@@ -125,6 +127,7 @@ namespace Amherst
             street13LastSeen=player;
         }
         partial void PlayDispose(){
+            Gfx15PlayDispose();              // a hook has one owner; Gfx15.cs needs this one too
             Street13CarsDispose();
             Street13FightDispose();
             Street13PoliceDispose();

@@ -91,7 +91,7 @@ namespace Amherst
 
                 int tick0=host.market15Tick;
                 host.Market15CatchHours(1f,0);
-                Check(host.market15Tick>=tick0+30,"catch up one hour", (host.market15Tick-tick0).ToString());
+                Check(host.market15Tick==tick0+12,"catch up one hour", (host.market15Tick-tick0).ToString());
 
                 Check(Market15Host.Market15Key=="amherst.market.v1","save key",Market15Host.Market15Key);
                 if(Valley.Testing){

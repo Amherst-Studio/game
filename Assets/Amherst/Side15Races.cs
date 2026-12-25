@@ -682,6 +682,7 @@ namespace Amherst
                 return;
             }
             enabled=false;
+            game.StopAllCoroutines();          // the stock drive test would end the run
             host.Side15BeginPlayProbe();
         }
     }

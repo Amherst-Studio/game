@@ -50,7 +50,7 @@ namespace Amherst
         GlobalIllumination gfx15Gi;ScreenSpaceReflection gfx15Mirror;HDShadowSettings gfx15Shadow;
         ScreenSpaceAmbientOcclusion gfx15Ao;Bloom gfx15Bloom;DepthOfField gfx15Focus;
 
-        partial void PlayStart(){
+        void Gfx15PlayStart(){
             if(Valley.Off("gfx15")||lens==null)return;
             G15.Read(Gfx15Word("-gfxTune"));
             gfx15Lens=lens.GetComponent<HDAdditionalCameraData>();
@@ -70,7 +70,7 @@ namespace Amherst
             Gfx15Apply();
             Debug.Log($"AMHERST gfx ready: {Gfx15Line()}, upscalers {string.Join(", ",gfx15Upscalers.ConvertAll(u=>u.name+" ("+u.id+")"))}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB, {SystemInfo.graphicsDeviceType}, frame generation {(Gfx15FrameGen.Ready?Gfx15FrameGen.Plugin.Name:"needs plugin")}");
         }
-        partial void PlayDispose(){
+        void Gfx15PlayDispose(){
             if(!gfx15On)return;
             gfx15On=false;
             Gfx15UpscaleEnd();
@@ -180,7 +180,7 @@ namespace Amherst
             if(!gfx15On||view>3||Mathf.Abs(gfx15.fov)<.5f)return;
             fov=Mathf.Clamp(fov+gfx15.fov,30,110);handled=true;
         }
-        partial void PlayLate(float dt){
+        void Gfx15PlayLate(float dt){
             if(!gfx15On)return;
             if(Valley.Quality>gfx15.crowd&&!Valley.Has("-quality"))Valley.Quality=gfx15.crowd;
             Gfx15LookFrame();
