@@ -4,7 +4,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using static Amherst.WorldData;
 
-// Scripted run of the Triumph: -amherstTest triumph triumphProbe. Logs PASS or FAIL per item.
+// Scripted run of the Triumph: -amherstTest triumphProbe (add -detail for the rag doll and the other systems).
+// Logs PASS or FAIL per item.
 // Traffic is left out of the bike's collision during the run, so a passing car cannot decide it.
 namespace Amherst
 {
@@ -22,32 +23,49 @@ namespace Amherst
             castTaps.Clear();
             yield return TriumphFrames(3);
         }
-        // A straight piece of road, 90 m or more, that is really clear for the bike.
-        bool TriumphClear(Vector2 a,Vector2 dir){
-            for(float d=0;d<=85;d+=.5f){
+        // A straight stretch of road, 75 m or more, that is really clear for the bike. The car is put at its
+        // start, so the first 4 m are the car's own.
+        const float TriumphRun=70;
+        float TriumphClear(Vector2 a,Vector2 dir,out string why){
+            why="";
+            for(float d=4;d<=TriumphRun;d+=.5f){
                 var p=a+dir*d;
-                if(town.Tile(p)==null||data.spans.At(p)!=null)return false;
-                if(!TriumphStandable(p,.6f))return false;
+                why=town.Tile(p)==null?"not loaded":data.spans.At(p)!=null?"bridge":TriumphRule(p,.6f)?"map rule":!TriumphStandable(p,.6f)?"solid shape":"";
+                if(why.Length>0)return d;
             }
-            return true;
+            return TriumphRun;
         }
         IEnumerator TriumphRoad(Action<bool,Vector2,Vector2> found){
             var home=player;
             var list=new System.Collections.Generic.List<(float far,Vector2 a,Vector2 dir)>();
-            foreach(var road in data.roads)
-                for(int i=1;i<road.points.Length;i++){
-                    Vector2 a=road.points[i-1],b=road.points[i];
-                    if((b-a).magnitude<95)continue;
-                    var dir=(b-a).normalized;
-                    list.Add(((a-home).sqrMagnitude,a+dir*3,dir));
+            foreach(var road in data.roads){
+                var points=road.points;
+                for(int i=0;i<points.Length-1;){
+                    // The longest run from here that stays within .7 m of one line.
+                    int end=i+1;
+                    for(int j=i+2;j<points.Length;j++){
+                        var line=(points[j]-points[i]).normalized;
+                        bool straight=true;
+                        for(int k=i+1;k<j&&straight;k++){var v=points[k]-points[i];straight=Mathf.Abs(v.x*line.y-v.y*line.x)<.7f;}
+                        if(!straight)break;
+                        end=j;
+                    }
+                    Vector2 a=points[i],b=points[end];
+                    if((b-a).magnitude>=TriumphRun+5){var dir=(b-a).normalized;list.Add(((a-home).sqrMagnitude,a+dir*2,dir));}
+                    i=end;
                 }
-            list.Sort((x,y)=>x.far.CompareTo(y.far));
-            for(int i=0;i<Mathf.Min(60,list.Count);i++){
-                Teleport(list[i].a,Heading(list[i].dir));
-                yield return TriumphFrames(20);
-                floor=null;
-                if(TriumphClear(list[i].a,list[i].dir)){found(true,list[i].a,list[i].dir);yield break;}
             }
+            list.Sort((x,y)=>x.far.CompareTo(y.far));
+            float best=0;string reason="none straight enough";
+            for(int i=0;i<Mathf.Min(250,list.Count);i++){
+                Teleport(list[i].a,Heading(list[i].dir));
+                yield return TriumphFrames(6);
+                floor=null;
+                float clear=TriumphClear(list[i].a,list[i].dir,out string why);
+                if(clear>=TriumphRun){found(true,list[i].a,list[i].dir);yield break;}
+                if(clear>best){best=clear;reason=why;}
+            }
+            Debug.Log($"AMHERST triumphProbe road search: {list.Count} straight runs, best clear {best:F0} m, stopped by {reason}");
             found(false,default,default);
         }
         void TriumphRestart(Vector2 at,Vector2 dir){
@@ -60,7 +78,7 @@ namespace Amherst
         internal IEnumerator TriumphProbe(){
             triumphScripted=true;mute=true;
             Time.captureDeltaTime=1f/60;
-            for(int i=0;i<1800&&!triumphPlaced;i++)yield return null;
+            for(int i=0;i<3600&&!triumphPlaced;i++)yield return null;
             if(!triumphPlaced){TriumphCheck("setup",false,"no model or no free ground for the bike");TriumphFinish();yield break;}
             bool ok=false;Vector2 start=default,dir=default;
             yield return TriumphRoad((a,b,c)=>{ok=a;start=b;dir=c;});
@@ -68,16 +86,25 @@ namespace Amherst
             Debug.Log($"AMHERST triumphProbe road at ({start.x:F1},{start.y:F1}) model {(triumphBare!=null?"bare":"loaded")}");
             float bearing=Heading(dir);
 
-            // ---- the car keeps its key
+            // ---- F goes to whichever is nearer, the car or the bike
             Teleport(start,bearing);
             yield return TriumphFrames(30);
             yield return TriumphPress(Key.F);
-            TriumphParkAt(player+dir*1.2f,bearing);
+            var out1=(player-parked).normalized;
+            TriumphParkAt(player+out1*1.8f,bearing);
             yield return TriumphPress(Key.F);
-            TriumphCheck("car keeps enter",!walking&&triumphState==TriumphState.Parked,$"walking {walking}, bike {triumphState}");
+            TriumphCheck("car keeps enter when nearer",!walking&&triumphState==TriumphState.Parked,$"walking {walking}, bike {triumphState}");
+            if(!walking)yield return TriumphPress(Key.F);
+            out1=(player-parked).normalized;
+            TriumphParkAt(player+out1*.6f,bearing);
+            yield return TriumphPress(Key.F);
+            TriumphCheck("bike takes enter when nearer",walking&&triumphState==TriumphState.Riding,
+                $"walking {walking}, bike {triumphState}, car {Vector2.Distance(TriumphBikeMap,parked):F1} m away");
+            if(triumphState==TriumphState.Riding)yield return TriumphPress(Key.F);
 
             // ---- gets on
             if(!walking)yield return TriumphPress(Key.F);
+            TriumphAbandon();
             var stand=parked+dir*9;
             player=lastPose=stand;
             TriumphParkAt(stand+dir*1.4f,bearing);

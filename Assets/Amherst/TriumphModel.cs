@@ -8,9 +8,8 @@ using UnityEngine.Rendering;
 using Object=UnityEngine.Object;
 
 namespace Amherst {
-    // Parked Triumph Bonneville. Off unless -triumph (or triumph) is on the command line.
+    // Parked Triumph Bonneville. On by default, -notriumph switches it off (TriumphDriver.Wanted).
     public sealed class TriumphModel:MonoBehaviour {
-        const string TriumphFlag="-triumph";
         const int TriumphStride=48,TriumphLevels=3;
         static readonly string[] TriumphPartNames={
             "body","fork","wheel_front","swingarm","wheel_rear","sidestand","crashbar","throttle","needle_speed","needle_rev"};
@@ -27,7 +26,7 @@ namespace Amherst {
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void TriumphBoot(){
-            if(!Valley.Has(TriumphFlag)&&!Valley.Has("triumph"))return;
+            if(!TriumphDriver.Wanted)return;
             if(triumphLive!=null)return;
             var go=new GameObject("Triumph driver");
             DontDestroyOnLoad(go);

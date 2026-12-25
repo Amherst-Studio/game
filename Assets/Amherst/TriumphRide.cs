@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using static Amherst.WorldData;
 
-// The rideable Triumph. Off unless "triumph" is on the command line.
+// The rideable Triumph. On by default, -notriumph switches it off; off in classic and plain test mode.
 // It takes no shared partial hook: TriumphDriver runs TriumphEarly before Homecoming.Update and
 // TriumphLate after it. While riding the game still thinks the traveler is on foot (walking), with
 // Move10 switched off; the bike owns player, heading, the walker's pose and the camera.
@@ -41,7 +41,13 @@ namespace Amherst
         Transform triumphModel,triumphBare,triumphFork,triumphFront,triumphRear,triumphStand,triumphThrottle,triumphSpeedo,triumphTach;
         TriumphPose triumphWas,triumphNow,triumphShown;
         float triumphBank,triumphSpinFront,triumphSpinRear,triumphSearch,triumphMissing,triumphCamYaw,triumphLie;
-        bool triumphPlaced,triumphEnter,triumphOnFootBefore,triumphDoll,triumphOldKnown,triumphOldMove10,triumphMove10Held,triumphViewBefore;
+        bool triumphPlaced,triumphEnter,triumphClaim,triumphOnFootBefore,triumphDoll,triumphOldKnown,triumphOldMove10,triumphMove10Held,triumphViewBefore;
+        // What the frame began with, to take the car's F back.
+        Vector2 triumphFrom,triumphSeat;float triumphFacing;Overpasses.Deck triumphDeck;bool triumphView;
+        // For the other systems: the rider counts as driving, and the F of this frame is the bike's.
+        internal bool TriumphRiding=>triumphState==TriumphState.Riding;
+        internal float TriumphSpeed=>TriumphRiding?triumphBike.Speed:0;    // m/s
+        internal bool TriumphDoor()=>triumphClaim;
         // Read and written by the probe.
         bool triumphScripted;float triumphLastHit;int triumphHits;
 
@@ -59,7 +65,7 @@ namespace Amherst
             triumphSearch=.5f;
             var found=GameObject.Find("Triumph");
             if(found==null){
-                if(!triumphScripted||triumphMissing<3)return;
+                if(!triumphScripted||triumphMissing<10)return;
                 // The probe runs without the model: the same names at the same pivots, nothing drawn.
                 found=new GameObject("Triumph");triumphBare=found.transform;
                 Transform Part(string name,Transform parent,float x,float y,float z){
@@ -98,7 +104,15 @@ namespace Amherst
             float g=data.Height(c);s.y0=g-.2f;s.y1=g+1.5f;
         }
         void TriumphGather(Vector2 p){
-            Move10Gather(p,6);                     // fills m10Near: town shapes, own car, probe wall
+            Move10Gather(p,6);                     // fills m10Near: town shapes, own car, traffic, probe wall
+            if(triumphScripted){                   // the probe: no passing car may decide a result
+                int kept=0;
+                for(int i=0;i<m10Count;i++){
+                    var s=m10Near[i];
+                    if(Array.IndexOf(m10Mobile,s,0,m10MobileCount)<0||(s.c-parked).sqrMagnitude<1)m10Near[kept++]=s;
+                }
+                m10Count=kept;
+            }
             triumphCarCount=0;
             for(int i=0;i<parkedNear.Count;i++){var s=parkedNear[i];if((s.map-p).sqrMagnitude<144)TriumphCar(s.map,new Vector2(s.forward.x,s.forward.y),s.width,s.length);}
             for(int i=0;!triumphScripted&&i<traffic.Count;i++){var c=traffic[i];if(c.deck==floor&&c.crash8==0&&(c.lane-p).sqrMagnitude<144)TriumphCar(c.lane,c.forward.normalized,BodyWidth(c),BodyLength(c));}
@@ -164,8 +178,13 @@ namespace Amherst
             float ground=data.Height(p)+town.WalkLift(p);
             return !TriumphRule(p,r)&&TriumphClearance(p,ground,out _)>=r&&(floor==null||floor.Contains(p));
         }
-        // Behind the car and beyond the 5 m in which F belongs to the car.
+        // The model is parked at Cherry Lane by TriumphModel: the bike starts where it stands.
+        // The probe's bare stand-in goes behind the car instead.
         void TriumphHome(){
+            if(triumphModel!=triumphBare){
+                TriumphParkAt(TriumphMap(triumphModel.position),triumphModel.eulerAngles.y*Mathf.Deg2Rad);
+                return;
+            }
             Vector2 f=Direction(parkedHeading),r=Direction(parkedHeading+Mathf.PI*.5f);
             for(int i=0;i<60;i++){
                 float back=7+(i/5)*.8f,side=((i%5)-2)*1.1f;
@@ -173,6 +192,33 @@ namespace Amherst
                 if(town.Tile(p)==null)continue;
                 if(TriumphStandable(p,.5f)&&TriumphStandable(p+f*.8f,.35f)&&TriumphStandable(p-f*.8f,.35f)){TriumphParkAt(p,parkedHeading);return;}
             }
+        }
+
+        // ---------------------------------------------------------------- whose F it is
+        // How far a point is from the body of a car.
+        static float TriumphGap(Vector2 p,Vector2 centre,Vector2 forward,float width,float length){
+            var v=p-centre;
+            float x=Mathf.Max(0,Mathf.Abs(v.x*forward.y-v.y*forward.x)-width*.5f),z=Mathf.Max(0,Mathf.Abs(Vector2.Dot(v,forward))-length*.5f);
+            return Mathf.Sqrt(x*x+z*z);
+        }
+        // On foot, within reach, and nearer the bike than the own car, a friend's waiting car or any stopped car.
+        bool TriumphNearest(){
+            var at=TriumphBikeMap;
+            if(!walking||aboard14||Move10Limp||Move10Busy||triumphLie>0||Vector2.Distance(player,at)>TriumphReach)return false;
+            var f=Direction(triumphBike.Heading);
+            float gap=Mathf.Max(0,Vector2.Distance(player,at+f*Mathf.Clamp(Vector2.Dot(player-at,f),-.85f,.85f))-.25f);
+            var nose=Direction(parkedHeading);
+            if(TriumphGap(player,parked+nose*(touring?.17f:.075f),nose,touring?1.98f:2.03f,touring?4.46f:4.22f)<gap)return false;
+            if(Near14(out _)&&TriumphGap(player,rideCar14.lane,rideCar14.forward,body14.width,body14.length)<gap)return false;
+            for(int i=0;i<parkedNear.Count;i++){
+                var s=parkedNear[i];
+                if((s.map-player).sqrMagnitude<36&&TriumphGap(player,s.map,s.forward,s.width,s.length)<gap)return false;
+            }
+            for(int i=0;i<traffic.Count;i++){
+                var c=traffic[i];
+                if(c.speed<2&&c.deck==floor&&(c.lane-player).sqrMagnitude<36&&TriumphGap(player,c.lane,c.forward.normalized,BodyWidth(c),BodyLength(c))<gap)return false;
+            }
+            return true;
         }
 
         // ---------------------------------------------------------------- the 10 ms step
@@ -204,7 +250,8 @@ namespace Amherst
         }
         void TriumphGiveMove10(){
             if(!triumphMove10Held)return;
-            move10Known=triumphOldKnown;move10On=triumphOldMove10;move10Live=false;triumphMove10Held=false;
+            if(move10On!=triumphOldMove10)move10Live=false;
+            move10Known=triumphOldKnown;move10On=triumphOldMove10;triumphMove10Held=false;
         }
         void TriumphMount(){
             TriumphHoldMove10();
@@ -213,6 +260,7 @@ namespace Amherst
             triumphState=TriumphState.Riding;triumphBank=0;
             triumphBike.Reset();triumphWas=triumphNow=TriumphTake();
             triumphCamYaw=triumphBike.Heading;triumphViewBefore=onFootView;onFootView=false;
+            player=lastPose=triumphSeat=TriumphBikeMap;
             cruise=false;gaze=pitch=0;
             Tell("W Throttle  /  S Brake  /  A D Lean  /  Space Rear brake  /  Shift Edge  /  C View  /  F Get off",6);
         }
@@ -261,23 +309,24 @@ namespace Amherst
         // ---------------------------------------------------------------- the frame
         // Before Homecoming.Update: the bike moves, and the game is told where the traveler is.
         internal void TriumphEarly(){
-            triumphEnter=false;
+            triumphEnter=triumphClaim=false;
             if(!TriumphReady)return;
             TriumphFind();
             if(triumphModel==null)return;
             if(!triumphPlaced){TriumphHome();if(!triumphPlaced)return;}
             triumphOnFootBefore=walking;
+            triumphFrom=player;triumphFacing=heading;triumphDeck=floor;triumphView=onFootView;
             triumphEnter=Tap(Key.F);
             if(page!=0||cleanFrame)return;
-            if(triumphState==TriumphState.Riding&&!walking){TriumphAbandon();return;}
+            // A jump, a load or a friend's car took the rider away.
+            if(triumphState==TriumphState.Riding&&(!walking||aboard14||(player-triumphSeat).sqrMagnitude>4)){TriumphAbandon();return;}
             var at=TriumphBikeMap;
-            // Teleported far away: bring the bike along to the car.
-            if(triumphState!=TriumphState.Riding&&!Move10Limp&&(at-(walking?player:parked)).sqrMagnitude>250*250&&(at-parked).sqrMagnitude>250*250){
-                TriumphHome();return;
-            }
             bool loaded=town.Tile(at)!=null;
             triumphModel.gameObject.SetActive(loaded);
             if(!loaded)return;
+            triumphClaim=triumphEnter&&(triumphState==TriumphState.Riding||TriumphNearest());
+            // As in a car: no phone above 8 m/s.
+            if(triumphState==TriumphState.Riding&&up14&&triumphBike.Speed>=8)Lower14();
             float gas=0,way=0;bool rear=false,push=false;
             if(triumphState==TriumphState.Riding){
                 gas=(Held(Key.W)||Held(Key.UpArrow)?1:0)-(Held(Key.S)||Held(Key.DownArrow)?1:0);
@@ -310,7 +359,7 @@ namespace Amherst
                 steer=Mathf.Lerp(triumphWas.steer,triumphNow.steer,mix)};
             if(triumphState==TriumphState.Riding){
                 if(triumphBike.Down!=Fall.None){TriumphThrow();return;}
-                player=TriumphMap(triumphShown.at);heading=triumphShown.heading;
+                player=triumphSeat=TriumphMap(triumphShown.at);heading=triumphShown.heading;
                 TriumphCamera();
             }
         }
@@ -324,19 +373,20 @@ namespace Amherst
         internal void TriumphLate(){
             if(!TriumphReady||triumphModel==null||!triumphPlaced||!triumphModel.gameObject.activeSelf)return;
             if(page==0&&!cleanFrame){
+                if(triumphClaim&&!walking){
+                    // The car had the same F (without the TriumphDoor line in ToggleCar): take it back.
+                    walking=true;onFootView=triumphView;player=lastPose=triumphFrom;heading=triumphFacing;floor=triumphDeck;toast="";
+                }
+                if(aboard14)triumphClaim=false;
                 if(triumphState==TriumphState.Riding){
-                    if(!walking){
-                        if(triumphEnter){walking=true;toast="";}       // the car took F from the saddle: take it back
-                        else{TriumphAbandon();return;}
-                    }
-                    player=TriumphMap(triumphShown.at);heading=bodyAngle=triumphShown.heading;
-                    if(triumphEnter){
+                    if(!walking||aboard14){TriumphAbandon();return;}
+                    player=triumphSeat=TriumphMap(triumphShown.at);heading=bodyAngle=triumphShown.heading;
+                    if(triumphClaim){
                         toast="";
                         if(triumphBike.Speed>1.5f)Tell("Stop to get off",2);
                         else TriumphDismount();
                     }
-                }else if(triumphEnter&&walking&&triumphOnFootBefore&&!Move10Limp&&!Move10Busy&&triumphLie<=0
-                        &&Vector2.Distance(player,TriumphBikeMap)<=TriumphReach){
+                }else if(triumphClaim&&walking&&triumphOnFootBefore){
                     toast="";
                     if(triumphState==TriumphState.Down){
                         if(triumphBike.Speed<.5f){
@@ -451,7 +501,8 @@ namespace Amherst
     sealed class TriumphDriver:MonoBehaviour{
         bool failed;
         Homecoming game;
-        internal static bool Wanted=>Valley.Has("triumph")||Valley.Has("-triumph");
+        // On unless -notriumph; Valley.Off is also true in classic and plain test mode. The probe asks for it by name.
+        internal static bool Wanted=>!Valley.Off("triumph")||TriumphProbeDriver.Wanted&&!Valley.Has("-classic")&&!Valley.Has("-notriumph");
         [RuntimeInitializeOnLoadMethod]
         static void Boot(){
             if(!Wanted)return;
@@ -467,7 +518,7 @@ namespace Amherst
             game=Homecoming.Game;
             if(game==null)return;
             try{if(early)game.TriumphEarly();else game.TriumphLate();}
-            catch(Exception e){failed=true;Debug.LogException(e);Debug.Log("AMHERST triumph disabled: "+e.Message);game.TriumphEnd(true);}
+            catch(Exception e){failed=true;Debug.LogException(e);Valley.Disable("triumph",e.Message);game.TriumphEnd(true);}
         }
         void OnGUI(){if(!failed&&game!=null&&game.TriumphReady)game.TriumphHud();}
         void OnDestroy(){if(game!=null)game.TriumphEnd(false);}
