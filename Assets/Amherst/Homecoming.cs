@@ -90,7 +90,7 @@ namespace Amherst
             if(!testing&&PlayerPrefs.HasKey(AppearanceKey)){
                 var style=JsonUtility.FromJson<Appearance>(PlayerPrefs.GetString(AppearanceKey));
                 if(style!=null){
-                    ChooseTraveler(Mathf.Clamp(style.person,0,2));
+                    ChooseTraveler(Mathf.Clamp(style.person,0,travelers.Length-1));
                     SelectVehicle(!style.concept);
                     enamel=Mathf.Clamp(style.finish,0,finishes.Length-1);
                     Coat();
@@ -506,7 +506,7 @@ namespace Amherst
                 InspectControls();
                 if(Tap(Key.N)&&!Move10Limp){
                     if(!walking&&(cruise||Mathf.Abs(speed)>.2f))Tell("Stop to change travelers");
-                    else {NextTraveler();Tell($"Traveler   {traveler+1} / 3");}
+                    else {NextTraveler();Tell($"Traveler   {traveler+1} / {travelers.Length}");}
                 }
                 GarageControls();
                 if(Tap(Key.F))ToggleCar();

@@ -8,7 +8,7 @@ namespace Amherst
     // and collision are untouched; this only poses the body. Off with -nofolk9.
     public sealed partial class Homecoming
     {
-        readonly Folk9Body[] folk9Travelers=new Folk9Body[3];
+        readonly Folk9Body[] folk9Travelers=new Folk9Body[4];
         readonly Folk9Pose folk9Me=new Folk9Pose();
         Folk9Gait folk9Gait;
         Folk9Foot folk9Left,folk9Right;

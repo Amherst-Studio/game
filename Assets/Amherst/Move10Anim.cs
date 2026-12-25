@@ -13,8 +13,8 @@ namespace Amherst
         Folk9Library move10Clips;
         bool move10ClipsAsked;
         readonly Quaternion[] m10Entry=new Quaternion[128],m10Shown=new Quaternion[128];
-        readonly Quaternion[] m10RestTurn=new Quaternion[3];
-        readonly bool[] m10RestKnown=new bool[3];
+        readonly Quaternion[] m10RestTurn=new Quaternion[4];
+        readonly bool[] m10RestKnown=new bool[4];
         M10 m10Posed=M10.Ground;
         float m10PoseTime,m10HandError,m10HandWorst;
         Vector3 m10PelvisEntry,m10PelvisShown;

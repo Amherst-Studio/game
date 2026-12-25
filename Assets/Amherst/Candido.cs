@@ -2,14 +2,14 @@ using UnityEngine;
 
 namespace Amherst
 {
-    // Candido, the fourth traveler (id 3), only with the switch "candido".
+    // Candido, the fourth traveler (id 3), off with -nocandido.
     // His body and textures are in Assets/Afterhours/person3, made from a
     // Microsoft Rocketbox body (MIT: the notice is in that folder).
     public sealed partial class Homecoming
     {
         bool candidoHello;
         int CandidoTravelers(){
-            if(!Valley.Has("candido"))return 3;
+            if(Valley.Off("candido"))return 3;
             // Player posing keeps one slot per traveler; with only three, a
             // fourth would throw on every frame.
             if(folk9Travelers.Length<4||m10RestKnown.Length<4||m10RestTurn.Length<4){
