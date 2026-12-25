@@ -67,6 +67,7 @@ namespace Amherst {
     }
 
     public sealed partial class Homecoming {
+#if UNITY_STANDALONE_OSX
         [DllImport("/usr/lib/libproc.dylib")] static extern int proc_pid_rusage(int pid,int flavor,[Out] byte[] info);
         readonly byte[] stream13Usage=new byte[512];
         int stream13Pid;
@@ -76,6 +77,12 @@ namespace Amherst {
             if(proc_pid_rusage(stream13Pid,2,stream13Usage)!=0)return (0,0);
             return (BitConverter.ToUInt64(stream13Usage,64)/1048576.0,BitConverter.ToUInt64(stream13Usage,72)/1048576.0);
         }
+#else
+        // The physical footprint is a macOS measure. Elsewhere both numbers are the resident size.
+        (double,double) Stream13Memory(){
+            using(var me=System.Diagnostics.Process.GetCurrentProcess()){double mb=me.WorkingSet64/1048576.0;return (mb,mb);}
+        }
+#endif
 
         sealed class Stream13Frame {
             internal int leg,collections,attached,published,folkPops,carPops;

@@ -13,7 +13,6 @@ public static class BuildAmherst
     const string MainScene="Assets/Amherst.unity";
     const string PipelinePath="Assets/ValleyHDRP.asset";
     const string MaterialPath="Assets/Resources/TownSurface.mat";
-    const BuildTarget Target=BuildTarget.StandaloneOSX;
     static void Texture(string file,int size,bool sky=false){
         var importer=(TextureImporter)AssetImporter.GetAtPath("Assets/Resources/"+file);
         importer.maxTextureSize=size;
@@ -39,9 +38,13 @@ public static class BuildAmherst
         PlayerSettings.allowHDRDisplaySupport=false;
         var icon=AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/ValleyIcon.png");
         PlayerSettings.SetIcons(NamedBuildTarget.Unknown,new[]{icon},IconKind.Application);
-        PlayerSettings.SetUseDefaultGraphicsAPIs(Target,false);
-        PlayerSettings.SetGraphicsAPIs(Target,new[]{GraphicsDeviceType.Metal});
+        // OSXStandalone comes with Mac Build Support, which a Windows editor need not have.
+        // Windows keeps Unity's own choice of Direct3D version.
+#if UNITY_EDITOR_OSX
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX,false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX,new[]{GraphicsDeviceType.Metal});
         UnityEditor.OSXStandalone.UserBuildSettings.architecture=OSArchitecture.ARM64;
+#endif
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,ScriptingImplementation.Mono2x);
         PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Standalone,ManagedStrippingLevel.Minimal);
         var settings=new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
@@ -111,8 +114,15 @@ public static class BuildAmherst
         AssetDatabase.SaveAssets();
         Debug.Log("AMHERST prepared "+pipeline.name);
     }
+    static bool Preview=>System.Environment.GetEnvironmentVariable("AMHERST_PREVIEW")=="bridges";
     [MenuItem("Amherst/Build for Apple Silicon")]
-    public static void Mac(){
+    public static void Mac()=>Player(BuildTarget.StandaloneOSX,Preview?"../Amherst Bridges.app":"../Amherst.app");
+    // Lands in Builds/, which Git ignores. scripts/build-windows.ps1 runs this from a command line.
+    [MenuItem("Amherst/Build for Windows")]
+    public static void Windows()=>Player(BuildTarget.StandaloneWindows64,Preview?"Builds/Windows-Preview/Amherst.exe":"Builds/Windows/Amherst.exe");
+    static void Player(BuildTarget target,string place){
+        if(!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone,target))
+            throw new BuildFailedException("This Unity has no build support for "+target+". Add it in Unity Hub under Installs, Add modules.");
         if(!File.Exists(MainScene))Prepare();
         PrepareLaneFilter.Ensure(AssetDatabase.LoadAssetAtPath<Material>(MaterialPath));
         PlayerSettings.defaultScreenWidth=1920;PlayerSettings.defaultScreenHeight=1080;
@@ -198,15 +208,15 @@ public static class BuildAmherst
         // Metal graphics-state capture requires a development player. Keep
         // it separate from both the normal build and any existing saves.
         if(System.Environment.GetEnvironmentVariable("AMHERST_TRACE")=="1"){
-            if(System.Environment.GetEnvironmentVariable("AMHERST_PREVIEW")!="bridges")
+            if(!Preview)
                 throw new BuildFailedException("Use a preview player for the state trace");
             options|=BuildOptions.Development;
         }
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
-            scenes=new[]{MainScene},locationPathName=Path.GetFullPath(System.Environment.GetEnvironmentVariable("AMHERST_PREVIEW")=="bridges"?"../Amherst Bridges.app":"../Amherst.app"),
-            target=Target,options=options
+            scenes=new[]{MainScene},locationPathName=Path.GetFullPath(place),
+            target=target,options=options
         });
-        Debug.Log($"AMHERST build {report.summary.result}, {report.summary.totalSize/1048576} MiB, {report.summary.totalTime.TotalSeconds:F1} s");
-        if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Mac build failed");
+        Debug.Log($"AMHERST build {report.summary.result}, {target}, {report.summary.totalSize/1048576} MiB, {report.summary.totalTime.TotalSeconds:F1} s");
+        if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException(target+" build failed");
     }
 }
