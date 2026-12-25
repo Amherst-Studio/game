@@ -7,7 +7,7 @@ version looks better and passes the same tests.
 ## What was found (Unity 6000.7.0f1, URP 17.7.0)
 
 - URP comes with the installed editor. Nothing to download.
-- 21 C# files use HDRP. Of our 40 shader files (about 10,300 lines), the seven big ones (grass, yards, ground, town walls,
+- 21 C# files use HDRP. Of our 42 shader files (about 10,300 lines), the seven big ones (grass, yards, ground, town walls,
   leaves, plants, ground mix) are about 7,200 lines, mostly copies of HDRP's Lit shader that shrink to a URP Lit with our own
   surface code. 106 materials. Nothing is written for URP yet.
 - **Surface Cache only collects MeshRenderer, Terrain and entity instances** (`ObjectDispatcherChangeSource.cs`). Our town is
