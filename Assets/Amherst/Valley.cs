@@ -17,11 +17,11 @@ namespace Amherst
         // ---------------------------------------------------------------
         // The eleven systems of the detail pass. Use these ids with Off(int).
         public static class Sys {
-            public const int Light=0,Night=1,Folk=2,Traffic=3,CarFeel=4,Audio=5,Kerbside=6,Roadwear=7,Nature=8,Play=9,Errands=10;
+            public const int Light=0,Night=1,Folk=2,Traffic=3,CarFeel=4,Audio=5,Kerbside=6,Roadwear=7,Nature=8,Play=9,Errands=10,Missions=11;
         }
-        public const int SystemCount=11;
+        public const int SystemCount=12;
         // Lower-case system names, indexed by the Sys constants. "-no<name>" on the command line turns one off.
-        public static readonly string[] SystemNames={"light","night","folk","traffic","carfeel","audio","kerbside","roadwear","nature","play","errands"};
+        public static readonly string[] SystemNames={"light","night","folk","traffic","carfeel","audio","kerbside","roadwear","nature","play","errands","missions"};
         static readonly string[] args=Environment.GetCommandLineArgs();
         static readonly bool[] systemOff=new bool[SystemCount];
         static readonly Dictionary<string,bool> named=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);
@@ -149,9 +149,9 @@ namespace Amherst
         public static bool Paused;
         // True when sound must be silent (player mute, or paused).
         public static bool Muted;
-        // The open page: 0 play, 1 map, 2 journal, 3 pause, 4..7 play builder pages, 8..11 errands pages.
+        // The open page: 0 play, 1 map, 2 journal, 3 pause, 4..7 play builder pages, 8..11 errands, 12..15 missions.
         public static int Page;
-        public const int PagePlay=4,PageErrands=8;
+        public const int PagePlay=4,PageErrands=8,PageMissions=12;
 
         // ---------------------------------------------------------------
         // Player and camera (written after the simulation step)
