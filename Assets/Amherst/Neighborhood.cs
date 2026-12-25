@@ -281,7 +281,9 @@ namespace Amherst
             public readonly int trim;
             public readonly float close2,middle2,brushRange;
             public readonly bool treeWell,yardRoot;
-            public Tree(int id,Matrix4x4 m,bool planted=false,int trim=0,bool yardRoot=false){
+            public readonly byte model13;           // the new plant drawn for it (Flora13.cs), 0: none
+            public Tree(in Tree from,byte model){this=from;model13=model;}
+            public Tree(int id,Matrix4x4 m,bool planted=false,int trim=0,bool yardRoot=false,int shrub=0){
                 this.yardRoot=yardRoot;
                 treeWell=planted;this.trim=trim;
                 pose=m;species=id-6;
@@ -292,6 +294,7 @@ namespace Amherst
                 // A short surveyed tree (e.g. 7327 at 5.03 m) still needs
                 // its trunk mesh. The brush substitution has no trunk.
                 brushRange=(id>=24||(!yardRoot&&m.m11<.35f))?(bank?355:157):0;
+                model13=shrub>0?Shrub13(shrub,m.m03,m.m23):brushRange==0?Street13(Pick13(species,m.m03,m.m23,trim),species,planted):(byte)0;
             }
         }
         class Block {
@@ -390,6 +393,7 @@ namespace Amherst
                 models.Add(FrondGroup(i));visible[frondStart+i]=new List<Matrix4x4>();
             }
             LoadTrimmed();
+            LoadFlora13();
             localBoxes=new Bounds[models.Count];
             for(int i=0;i<models.Count;i++)if(models[i]!=null)localBoxes[i]=models[i].bounds;
         }
@@ -936,6 +940,7 @@ namespace Amherst
             var ray=sun==null?Vector3.down:sun.transform.forward;
             var sweep=ray*(45f/Mathf.Max(.1f,-ray.y));
             ResetCasters(sweep);
+            Flora13Clear();
             for(int i=0;i<6;i++){
                 Vector3 v=planes[i].normal;
                 float w=planes[i].distance+10*v.y+14*(Mathf.Abs(v.x)+Mathf.Abs(v.z))+20*Mathf.Abs(v.y);
@@ -982,7 +987,9 @@ namespace Amherst
                     m.m00*=taper;m.m02*=taper;m.m20*=taper;m.m22*=taper;m.m11*=taper;
                 }
                 int id=tree.species;
-                if(tree.brushRange>0){
+                if(tree.model13!=0){
+                    Flora13Add(tree,m,d,dx,dz,range);
+                }else if(tree.brushRange>0){
                     m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
                     visible[id>=18?frondStart+id-18:brushStart+id%3].Add(m);
                 }else if(tree.trim!=0){
@@ -1044,6 +1051,7 @@ namespace Amherst
             FabricDraw(cam);
             HomesDraw(cam);
             WetDraw(cam);
+            Flora13Draw();
             foreach(var batch in visible){
                 int start=0;
                 while(start<batch.Value.Count){
@@ -1078,6 +1086,7 @@ namespace Amherst
             }
         }
         void OnDestroy(){
+            Flora13Release();
             HomesRelease();
             NightTownRelease();
             YardRelease();

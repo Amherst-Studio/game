@@ -368,7 +368,7 @@ namespace Amherst
                     // The game's own leafy thicket, shrunk to knee height; it shrinks away past 150 m.
                     float wide=r.b*.17f;
                     block.grove.Add(new Tree(6+r.v%3,Matrix4x4.TRS(Data.World(r.p,.1f),Quaternion.Euler(0,r.a*Mathf.Rad2Deg,0),
-                        new Vector3(wide,r.b*.11f,wide))));
+                        new Vector3(wide,r.b*.11f,wide)),shrub:Valley.Hash01(r.p.x,r.p.y,1313)<.55f?Burning13:Evergreen13));
                     continue;
                 }
                 if(r.kind!=Lots10.Kind.Tree)continue;

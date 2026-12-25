@@ -53,7 +53,7 @@ public static class BuildExtras
     public static void Ensure(){
         Folk9Bake.Ensure();   // townspeople and motion (Folk9Bake.cs)
         Move10Bake.Ensure();  // crouch, run start and stop (Move10Bake.cs)
-        try{StockShaders();Build();BounceShaders();}
+        try{StockShaders();Build();BounceShaders();Flora13Templates();}
         catch(Exception e){
             Debug.LogError("AMHERST build extras failed: "+e.Message);
             Debug.LogException(e);
@@ -91,6 +91,39 @@ public static class BuildExtras
         }
         AssetDatabase.SaveAssets();
         Debug.Log("AMHERST bounce shaders ready: "+swapped+" materials, "+leaves+" leaf");
+    }
+    // The new plants (Flora13.cs): the leaf card material of the old trees on a shader that reads vertex colour,
+    // and the same without the sun coming through for their bark.
+    static void Flora13Templates(){
+        const string folder="Assets/Resources/Flora13/";
+        var shader=AssetDatabase.LoadAssetAtPath<Shader>(folder+"Flora13.shader");
+        var canopy=AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/Canopy.mat");
+        var normal=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"bark_maple_normal.png");
+        var albedo=AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"bark_maple_albedo.png");
+        if(!shader||!canopy||!normal||!albedo)throw new BuildFailedException("Flora13 sources missing");
+        foreach(bool leaf in new[]{true,false}){
+            string path=folder+(leaf?"Flora13Leaf.mat":"Flora13Bark.mat");
+            var mat=AssetDatabase.LoadAssetAtPath<Material>(path);
+            if(!mat){mat=new Material(canopy){name=leaf?"Flora13Leaf":"Flora13Bark"};AssetDatabase.CreateAsset(mat,path);}
+            mat.shader=Shader.Find("HDRP/Lit");
+            mat.CopyPropertiesFromMaterial(canopy);
+            mat.SetTexture("_BaseColorMap",albedo);mat.SetTexture("_NormalMap",normal);
+            mat.SetFloat("_NormalScale",leaf?.45f:.8f);
+            // Alpha test on the bark too, so that its levels can dissolve.
+            mat.SetFloat("_AlphaCutoffEnable",1);mat.SetFloat("_AlphaCutoff",.5f);
+            mat.SetFloat("_Smoothness",leaf?.24f:.14f);
+            if(!leaf){
+                mat.SetFloat("_MaterialID",1);mat.SetFloat("_TransmissionMask",0);
+                mat.SetFloat("_DoubleSidedEnable",0);
+            }
+            mat.enableInstancing=true;
+            HDMaterial.ValidateMaterial(mat);
+            Check(mat,"_ALPHATEST_ON");
+            Swap(mat,shader);
+            EditorUtility.SetDirty(mat);
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("AMHERST flora13 materials ready");
     }
     const string Profiles="Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/";
     static void Swap(Material mat,Shader shader){

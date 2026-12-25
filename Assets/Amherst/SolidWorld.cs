@@ -559,8 +559,8 @@ namespace Amherst
         }
 
         // Take a breakable's drawn original away and hand back what a loose copy is made of.
-        internal bool Solid8Hide(Solid8Shape s,out Mesh mesh,out Material material,out Mesh crown,out Material leaves){
-            mesh=crown=null;material=leaves=null;
+        internal bool Solid8Hide(Solid8Shape s,out Mesh mesh,out Material material,out Mesh crown,out Material leaves,out Matrix4x4 pose){
+            mesh=crown=null;material=leaves=null;pose=s.pose;
             if(s.source==Solid8Source.Prop){
                 var kerb=host.kerbside;
                 if(kerb==null)return false;
@@ -570,13 +570,21 @@ namespace Amherst
             }
             if(!active.TryGetValue(s.cell,out var block))return false;
             if(s.source==Solid8Source.Tree){
+                int fresh=0;
                 for(int i=0;i<block.grove.Count;i++){
                     var m=block.grove[i].pose;
                     if(m.m03!=s.pose.m03||m.m23!=s.pose.m23)continue;
+                    fresh=block.grove[i].model13;
                     block.grove.RemoveAt(i);break;
                 }
                 block.tile.houses.RemoveAll(f=>(f.center-s.c).sqrMagnitude<.01f);
                 mesh=models[highResWood+s.element];material=bark;crown=models[highResLeaves+s.element];leaves=foliage;
+                if(fresh>0&&(fresh&127)<=Trees13&&plants13){
+                    int set=Index13(fresh);
+                    var model=flora[set];
+                    mesh=model.wood[0];material=model.bark;crown=model.leaves[0];leaves=model.leaf;
+                    pose=TreePose13(set,s.element,s.pose);
+                }
                 return mesh!=null;
             }
             if(!block.elements.TryGetValue(s.element,out var poses))return false;
@@ -922,7 +930,7 @@ namespace Amherst
         readonly List<Solid8Loose> solid8Loose=new List<Solid8Loose>(32);
         internal void Solid8Break(SolidBreakable b,Vector3 point,Vector3 impulse){
             var s=b.shape;
-            if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves))return;
+            if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn))return;
             solid8.broken.Add(s.Key);
             solid8BrokenAt.Add(s.c);
             solid8.Kill(s);
@@ -934,7 +942,7 @@ namespace Amherst
             }
             var go=new GameObject("Broken "+s.source){layer=Solid8DebrisLayer};
             go.transform.SetParent(solid8Root,false);
-            var m=s.pose;
+            var m=drawn;
             var scale=new Vector3(m.GetColumn(0).magnitude,m.GetColumn(1).magnitude,m.GetColumn(2).magnitude);
             go.transform.SetPositionAndRotation(m.GetColumn(3),Quaternion.LookRotation(m.GetColumn(2),m.GetColumn(1)));
             go.transform.localScale=scale;

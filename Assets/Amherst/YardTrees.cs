@@ -127,6 +127,16 @@ namespace Amherst {
                     front=h.record!=null?h.record.Holds(p,14):h.foot.Contains(p,14,true);
                 }
                 if(wall){grove.RemoveAt(i);gone++;continue;}
+                // Hemlock keeps its boughs to the ground: only where there is room for them.
+                if(tree.model13==8){
+                    bool close=false;
+                    foreach(var h in fronts14){
+                        if(p.x<h.lo.x-7||p.x>h.hi.x+7||p.y<h.lo.y-7||p.y>h.hi.y+7)continue;
+                        if(h.record!=null?h.record.Holds(p,6):h.foot.Contains(p,6,true)){close=true;break;}
+                    }
+                    var lane=Data.Nearest(tile,p);
+                    if(close||lane.distance-lane.width<8)grove[i]=tree=new Tree(tree,(byte)7);
+                }
                 if(tree.species<15||tree.species>17)continue;
                 conifers++;
                 // The stair pine (slot 8) keeps its own shape.

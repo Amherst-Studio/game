@@ -80,6 +80,9 @@ namespace Amherst
         void FoundationPlants(Block block,int house,Matrix4x4 pose){
             float pitch=Mathf.Sqrt(pose.m00*pose.m00+pose.m20*pose.m20);
             if(pitch<.49f||pitch>1.87f)return;
+            // The new shrubs: this house's one kind along its front; some keep a clipped hedge.
+            float pick=Valley.Hash01(pose.m03,pose.m23,1311);
+            int kind=pick<.34f?Hedge13:pick<.64f?Hydrangea13:pick<.86f?Rhodo13:Evergreen13;
             for(int side=-1;side<=1;side+=2){
                 int groups=house%3==0?2:3;
                 for(int k=0;k<groups;k++){
@@ -92,8 +95,9 @@ namespace Amherst
                     float t=Mathf.Repeat(q.x*4.3f+q.z*6.619f,1);
                     float spread=Mathf.Clamp(.174f*pitch+.047f*t,.125f,.266f);
                     var scale=new Vector3(spread,.087f+.062f*t,.154f+.023f*t);
-                    block.Add(6+(house+k/2)%3,Matrix4x4.TRS(Data.World(p,-.105f),
-                        Quaternion.Euler(0,360*t,0),scale));
+                    // A hedge runs with the wall; the others turn as they like.
+                    var turn=plants13&&kind==Hedge13?Quaternion.LookRotation(pose.GetColumn(2),Vector3.up)*Quaternion.Euler(0,k%2*180,0):Quaternion.Euler(0,360*t,0);
+                    block.grove.Add(new Tree(6+(house+k/2)%3,Matrix4x4.TRS(Data.World(p,-.105f),turn,scale),shrub:kind));
                 }
             }
         }
@@ -297,8 +301,10 @@ namespace Amherst
                     var root=Data.World(p,-.065f-.39f*scale);
                     float turn=R()*360;
                     var rot=Quaternion.Slerp(Quaternion.Euler(0,turn,0),Data.Orientation(p,turn*Mathf.Deg2Rad),cane?.32f:.83f);
-                    items.Add(new Tree(24+(cane?3:0)+rng.Next(3),Matrix4x4.TRS(root,rot,
-                        new Vector3(spread,scale,spread*(.68f+.42f*R())))));
+                    int variant=24+(cane?3:0)+rng.Next(3);
+                    // A share of the canes at the wood's edge stand bare.
+                    items.Add(new Tree(variant,Matrix4x4.TRS(root,rot,new Vector3(spread,scale,spread*(.68f+.42f*R()))),
+                        shrub:cane&&Valley.Hash01(p.x,p.y,1312)<.3f?Bare13:0));
                 }
             }
         }

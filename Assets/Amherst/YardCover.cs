@@ -449,7 +449,10 @@ namespace Amherst {
                 if(breadth<.45f||m.m11<.45f)continue;
                 var p=new Vector2(m.m03,-m.m23);
                 int x=Mathf.Clamp((int)((p.x-origin.x)/12),0,11),y=Mathf.Clamp((int)((p.y-origin.y)/12),0,11);
-                (grid.bins[y*12+x]??=new List<Trunk>(4)).Add(new Trunk{p=p,crown=Mathf.Min(8.5f,breadth*(tree.species>=15?3.9f:5.2f)),girth=breadth*.25f,variety=tree.species});
+                // Fallen leaves in the colours of the tree that now stands here.
+                int kind=tree.model13&127;
+                int leaves=kind>0&&kind<=Trees13?LeafFamily13[kind-1]:tree.species;
+                (grid.bins[y*12+x]??=new List<Trunk>(4)).Add(new Trunk{p=p,crown=Mathf.Min(8.5f,breadth*(tree.species>=15?3.9f:5.2f)),girth=breadth*.25f,variety=leaves});
             }
             return grid;
         }
@@ -897,7 +900,15 @@ namespace Amherst {
             if(!houseBeds||coverMeshes==null)return;
             int beds=0;
             if(shrubLeaves==null){shrubLeaves=new Material(foliage);shrubLeaves.SetColor("_BaseColor",new Color(.60f,.68f,.52f));}
-            for(int shrub=0;shrub<3;shrub++){
+            if(plants13)foreach(var entry in cellBeds){
+                if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;
+                foreach(var item in entry.Value.items){
+                    if(item.mesh<0)continue;
+                    float dx=item.shrub.m03-eye.x,dy=item.shrub.m13-eye.y,dz=item.shrub.m23-eye.z;
+                    if(dx*dx+dz*dz<110*110&&Valley.Visible(new Vector3(item.shrub.m03,item.shrub.m13,item.shrub.m23),1))Flora13Bed(item.mesh,item.p,item.shrub,dx*dx+dy*dy+dz*dz);
+                }
+            }
+            else for(int shrub=0;shrub<3;shrub++){
                 int n=0;
                 foreach(var entry in cellBeds){
                     if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;
