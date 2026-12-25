@@ -17,6 +17,9 @@ using Debug=UnityEngine.Debug;
 // 25 m/s (four 550 m stretches, about 90 s; -streamFull drives all of it), then a 180 degree turn on foot
 // downtown. Writes stream_frames.csv, stream_pops.csv, stream_textures.csv and before/after pairs of the five
 // largest pops into AMHERST_OUTPUT, and prints one "AMHERST stream" line per measure.
+// ADD -batchmode FOR FRAME TIMES. With the screen locked (or the window hidden) macOS slows window presentation
+// about 20 s after launch: 17 ms frames become 50-80 ms. Under -batchmode there is no window; the probe then
+// renders the camera itself into the same 1920x1080 texture. GPU timings read 0 there.
 namespace Amherst {
     // One thing that appeared, vanished or changed detail on screen inside 200 m.
     struct Pop13 {
@@ -79,6 +82,8 @@ namespace Amherst {
             internal float time,ms,probe;
             internal Vector2 at;
             internal double footprint;
+            internal float cpuMain,cpuWait,cpuRender,gpu;
+            internal bool focused;
             internal readonly float[] load=new float[Load13.Count];
         }
 
@@ -129,7 +134,11 @@ namespace Amherst {
                 auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
                 lens.targetTexture=auditTarget;
             }
-            QualitySettings.vSyncCount=0;Application.targetFrameRate=60;Time.captureDeltaTime=0;
+            // Frame cap, for finding where slow frames come from: -streamNoCap13 none, -streamSync13 as the tour runs.
+            bool sync13=Valley.Has("-streamSync13"),still13=Valley.Has("-streamStill13"),blind13=Valley.Has("-streamNoWatch13");
+            QualitySettings.vSyncCount=sync13?1:0;Application.targetFrameRate=sync13||Valley.Has("-streamNoCap13")?-1:60;Time.captureDeltaTime=0;
+            var timing13=new FrameTiming[1];
+            if(!Application.isBatchMode)Debug.LogWarning("AMHERST stream: run with -batchmode, or frame times may be throttled by the window");
             clearDay=true;weather=0;rain=0;LightingPreset();Navigate(-1);
             var startMemory=Stream13Memory();
             yield return Stream13Settle(60);
@@ -150,22 +159,34 @@ namespace Amherst {
             var began=Time.realtimeSinceStartupAsDouble;
             var probeClock=new System.Diagnostics.Stopwatch();
             int collected=GC.CollectionCount(0);
-            var end=new WaitForEndOfFrame();
+            // WaitForEndOfFrame never returns under -batchmode, which is used to run with no window at all.
+            object end=Application.isBatchMode?null:(object)new WaitForEndOfFrame();
             int turns=0;
 
             // One measured frame: what changed on screen, what was loaded, how long it took.
             void Sample(int leg){
+                // Under -batchmode nothing renders by itself: draw the same picture into the same texture,
+                // with no window and nothing to present.
+                if(Application.isBatchMode)lens.Render();
                 probeClock.Restart();
                 var f=new Stream13Frame{leg=leg,time=(float)(Time.realtimeSinceStartupAsDouble-began),ms=Time.unscaledDeltaTime*1000,at=player};
                 for(int k=0;k<Load13.Count;k++)f.load[k]=(float)Load13.Ms[k];
                 f.attached=Load13.Calls[Load13.Attach];f.published=Load13.Calls[Load13.FabricPublish];
                 Load13.Clear();
+                FrameTimingManager.CaptureFrameTimings();
+                if(FrameTimingManager.GetLatestTimings(1,timing13)>0){
+                    f.cpuMain=(float)timing13[0].cpuMainThreadFrameTime;f.cpuWait=(float)timing13[0].cpuMainThreadPresentWaitTime;
+                    f.cpuRender=(float)timing13[0].cpuRenderThreadFrameTime;f.gpu=(float)timing13[0].gpuFrameTime;
+                }
+                f.focused=Application.isFocused;
                 int gc=GC.CollectionCount(0);f.collections=gc-collected;collected=gc;
                 watch.frame=frames.Count;watch.leg=leg;watch.Look(lens);
                 int before=watch.pops.Count;
-                town.Watch(watch);
-                Stream13Watch(watch);
-                shots.Frame(auditTarget,lens,watch.pops,before,frames.Count);
+                if(!blind13){
+                    town.Watch(watch);
+                    Stream13Watch(watch);
+                    shots.Frame(auditTarget,lens,watch.pops,before,frames.Count);
+                }
                 if(frames.Count%6==0){
                     var (resident,foot)=Stream13Memory();
                     f.footprint=foot;
@@ -179,7 +200,25 @@ namespace Amherst {
                 frames.Add(f);
             }
 
-            for(int leg=0;leg<stretches.Length;leg++){
+            // -streamStill13: 45 s without moving at the start, then 12 s downtown after a jump.
+            if(still13){
+                var downtown=route[0];
+                for(int i=1;i<along.Length;i++)if(along[i]>=marks[0]-60){downtown=route[i];break;}
+                for(int leg=0;leg<2;leg++){
+                    if(leg==1)Place(downtown,WorldData.Heading(Stream13At(route,along,marks[0]-52)-downtown));
+                    else Place(route[0],WorldData.Heading(route[4]-route[0]));
+                    yield return Stream13Settle(leg==0?60:150);
+                    watch.prime=true;Load13.On=true;Load13.Clear();
+                    double from=Time.realtimeSinceStartupAsDouble;int n=0;
+                    while(Time.realtimeSinceStartupAsDouble-from<(leg==0?45:12)){
+                        speed=0;yield return end;Sample(leg);
+                        if(++n==3)watch.prime=false;
+                    }
+                    Load13.On=false;
+                    Debug.Log($"AMHERST stream still {leg} {n} frames");
+                }
+            }
+            for(int leg=0;leg<(still13?0:stretches.Length);leg++){
                 float s=Mathf.Max(0,stretches[leg].Item1),stop=Mathf.Min(total,stretches[leg].Item2);
                 var a=Stream13At(route,along,s);
                 float face=WorldData.Heading(Stream13At(route,along,s+8)-a);
@@ -208,7 +247,7 @@ namespace Amherst {
             }
 
             // On foot downtown: stand, look back over the shoulder, look ahead again.
-            {
+            if(!still13){
                 var spot=route[0];float face=0;
                 for(int i=1;i<along.Length;i++)if(along[i]>=marks[0]-60){spot=route[i];face=WorldData.Heading(route[Mathf.Min(route.Count-1,i+4)]-route[i]);break;}
                 Place(spot,face);
@@ -390,10 +429,11 @@ namespace Amherst {
                 hard.Count,hard.Sum(p=>Watch13.Area(p.size)),hard.Count(p=>p.size>.02f),
                 hard.Count==0?0:hard.GroupBy(p=>p.frame).Max(g=>g.Sum(p=>Watch13.Area(p.size)))));
             using(var o=new StreamWriter(Path.Combine(TestFolder,"stream_frames.csv"))){
-                o.WriteLine("frame,leg,time,ms,probe_ms,east,south,collections,attached,published,footprint_mb,"+string.Join(",",Load13.Names));
+                o.WriteLine("frame,leg,time,ms,probe_ms,east,south,collections,attached,published,footprint_mb,cpu_main,cpu_present_wait,cpu_render,gpu,focused,"+string.Join(",",Load13.Names));
                 for(int i=0;i<n;i++){
                     var f=frames[i];
                     var line=new StringBuilder(string.Format(inv,"{0},{1},{2:F2},{3:F2},{4:F2},{5:F1},{6:F1},{7},{8},{9},{10:F0}",i,f.leg,f.time,ms[i],f.probe,f.at.x,f.at.y,f.collections,f.attached,f.published,f.footprint));
+                    line.Append(string.Format(inv,",{0:F2},{1:F2},{2:F2},{3:F2},{4}",f.cpuMain,f.cpuWait,f.cpuRender,f.gpu,f.focused?1:0));
                     for(int k=0;k<Load13.Count;k++)line.Append(',').Append(f.load[k].ToString("F2",inv));
                     o.WriteLine(line.ToString());
                 }
