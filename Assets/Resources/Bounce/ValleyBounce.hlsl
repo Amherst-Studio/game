@@ -10,6 +10,9 @@ TEXTURE2D(_BounceBase);   // r: ground height, gb: direction towards the lit wal
 float4 _BounceFrame;      // x,z of the grid corner (world), 1/size, 1 when the field is on
 float4 _BounceGain;       // x: ground bounce, y: wall bounce, z: sky occlusion, w: matte finish
 
+#if (SHADERPASS == SHADERPASS_FORWARD)
+#include "Assets/Resources/Light14/Light14.hlsl"
+#endif
 float ValleyHash(float2 p){ float3 a=frac(float3(p.xyx)*.1031); a+=dot(a,a.yzx+33.33); return frac((a.x+a.y)*a.z); }
 float ValleyNoise(float2 p){
     float2 a=floor(p),b=frac(p); b=b*b*(3.-2.*b);
@@ -30,6 +33,7 @@ void ValleyBounceApply(FragInputs input, inout SurfaceData surfaceData, inout Bu
         float matte = 1.0 - saturate((smooth - 0.12) / 0.48);
         surfaceData.specularOcclusion *= lerp(1.0, 0.4, matte * _BounceGain.w * (1.0 - surfaceData.metallic));
     }
+    Light14Far(input.positionRWS, surfaceData);
     if (_BounceFrame.w <= 0.0) return;
     // Sampled a little out along the normal, so a wall reads the air in front of it and not its own footprint.
     float3 at = world + float3(n.x, 0, n.z) * 1.3;

@@ -43,7 +43,7 @@ namespace Amherst
         float tuneMoon=450,tuneNightEv=7.75f,tuneNightSky=2.4f,tuneNightFill=3.4f;
 
         partial void LightRig(){
-            var blendShader=Resources.Load<Shader>("SkyBlend");
+            var blendShader=Resources.Load<Shader>(Light14Sky());
             var starShader=Resources.Load<Shader>("NightSky");
             if(blendShader==null||starShader==null||skies[0]==null||skies[1]==null||skies[2]==null||sky==null){
                 Debug.LogWarning("AMHERST light: sky resources missing, keeping the two-preset rig");return;
@@ -69,7 +69,7 @@ namespace Amherst
             Valley.ClockOwned=true;
             dayReady=true;
             GradeRig();
-            BounceRig();ScatterRig();ThriftRig();
+            BounceRig();ScatterRig();ThriftRig();Light14Rig();
         }
         partial void LightStart(){
             if(!dayReady)return;
@@ -104,11 +104,12 @@ namespace Amherst
             DayStep(dt);
             BounceTick();
             ScatterTick();
+            Light14Late(dt);
             DrawNightSky();
         }
         partial void LightDispose(){
             Shader.SetGlobalFloat(CycleId,0);
-            BounceDispose();
+            BounceDispose();Light14Dispose();
             Valley.ClockOwned=false;dayReady=false;
             if(skyCube!=null){skyCube.Release();Destroy(skyCube);}
             if(skyBlend!=null)Destroy(skyBlend);
@@ -207,6 +208,7 @@ namespace Amherst
             sky.exposure.Override(daySkyStop);
             sky.hdriSky.Override(skyCube);
             SkyRecipe(el,sunAt,fair,grey,shower,mist,night,dusk);
+            Light14Paint(el,sunAt,fair,grey);
             BakeSky(Mathf.Pow(2,ev-daySkyStop),real);
 
             float low=1-Ramp(8,24,el);
@@ -238,6 +240,7 @@ namespace Amherst
             Valley.SunDir=byDay?sunAt:moonAt;
             Valley.FogColor=fogColor;Valley.FogDensity=density;
             GradeDay(low,dark,grey,mist,shower);
+            Light14Grade(dt,low,dark,grey,mist,shower);
 
             // Street lenses and lit interiors follow the existing evening switch.
             bool lamps=el<(lampsOn?2.3f:1.7f);

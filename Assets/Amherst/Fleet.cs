@@ -211,7 +211,7 @@ namespace Amherst {
                     Graphics.RenderMesh(new RenderParams(car.paint){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
                         motionVectorMode=car10Off?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object},car.shell,0,car.pose,car.was);
                 }
-                Render(contact,shade,ground,false);
+                if(ContactCars14==null||!ContactCars14(contact))Render(contact,shade,ground,false);
             }
             public void Release(){foreach(var obj in owned)Object.Destroy(obj);}
         }

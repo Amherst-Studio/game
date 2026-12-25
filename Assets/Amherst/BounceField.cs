@@ -316,7 +316,7 @@ namespace Amherst
                 // World corner: x as the map, z = -map y.
                 bounceFrame=new Vector4(job.corner.x,-job.corner.y,1f/(BounceSide*BounceStep),1);
                 Shader.SetGlobalVector(BounceFrameId,bounceHidden?Vector4.zero:bounceFrame);
-                bounceHave=true;bounceBuilds++;
+                bounceHave=true;bounceBuilds++;Light14Meters(job.sunSeen,job.skySeen,bounceFrame);
                 bounceWorkSum+=job.milliseconds;bounceWorkWorst=Math.Max(bounceWorkWorst,job.milliseconds);
                 if(bounceBuilds==1)Debug.Log(FormattableString.Invariant($"AMHERST bounce ready: {BounceSide}x{BounceSide}x{BounceLayers} field, {job.blockers.Count} blockers, {job.milliseconds:F0} ms on the worker"));
                 return;
@@ -327,7 +327,7 @@ namespace Amherst
                 bounceWait-=Time.unscaledDeltaTime;
                 Vector3 toSun=-sun.transform.forward;
                 float sunE=sun.intensity*Mathf.Lerp(1,.35f,1-sun.shadowStrength);
-                float skyE=Mathf.Pow(2,cameraExposure.fixedExposure.value)*2;
+                float skyE=Mathf.Pow(2,Light14Meter())*2;
                 bool moved=(here-bounceCentre).sqrMagnitude>144;
                 bool lit=Vector3.Angle(toSun,bounceSunAt)>3||Mathf.Abs(sunE-bounceSunE)>.1f*bounceSunE+20||Mathf.Abs(skyE-bounceSkyE)>.15f*bounceSkyE;
                 if(!moved&&!lit&&bounceWait>0)return;

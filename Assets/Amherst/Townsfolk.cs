@@ -721,7 +721,7 @@ namespace Amherst
                 Vector3 feet=walker.position+Vector3.up*.006f;
                 folkBlobs[blobs++]=Matrix4x4.TRS(feet,walker.rotation,new Vector3(.82f,1,.66f));
             }
-            if(blobs>0&&folkBlobMaterial){
+            if(blobs>0&&folkBlobMaterial&&!ContactFolk14(folkBlobs,blobs)){
                 var soft=new RenderParams(folkBlobMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
                 Graphics.RenderMeshInstanced(soft,folkQuad,0,folkBlobs,blobs);
             }
