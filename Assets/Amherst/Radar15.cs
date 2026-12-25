@@ -87,7 +87,7 @@ namespace Amherst
 
         void Update(){
             if(radar15Fault)return;
-            try{Radar15Tick();}
+            try{Radar15Tick();Radar15Bake();}
             catch(Exception e){Radar15Fail(e);}
         }
 
@@ -332,13 +332,25 @@ namespace Amherst
         }
 
         void Radar15DrawMap(Homecoming game,float x,float y,float w,float h){
-            var tex=radar15Map.Radar15HaveLive?radar15Map.Radar15TexLive:null;
-            if(tex==null){Radar15Fill(x,y,w,h,Radar15Ink,Radar15Corner);return;}
-            if(!Radar15BakeView(tex,w,h)){
-                Radar15Fill(x,y,w,h,Radar15Ink,Radar15Corner);
-                return;
-            }
+            if(!radar15Baked||radar15View==null){Radar15Fill(x,y,w,h,Radar15Ink,Radar15Corner);return;}
             GUI.DrawTexture(new Rect(x,y,w,h),radar15View,ScaleMode.StretchToFill,true,0,Color.white,Vector4.zero,Vector4.one*Radar15Corner);
+        }
+
+        bool radar15Baked;
+        // In Update, never in OnGUI: changing the render target there makes everything the GUI draws afterwards vanish.
+        void Radar15Bake(){
+            var tex=radar15Map!=null&&radar15Map.Radar15HaveLive?radar15Map.Radar15TexLive:null;
+            radar15Baked=tex!=null&&!Valley.Headless&&Radar15BakeView(tex,Radar15Wide,Radar15High);
+        }
+        // Different colours in the finished picture, on a coarse grid. A test, not for play.
+        int Radar15Colours(){
+            if(!radar15Baked||radar15View==null)return 0;
+            var was=RenderTexture.active;RenderTexture.active=radar15View;
+            var copy=new Texture2D(radar15View.width,radar15View.height,TextureFormat.RGBA32,false);
+            copy.ReadPixels(new Rect(0,0,copy.width,copy.height),0,0);RenderTexture.active=was;
+            var seen=new System.Collections.Generic.HashSet<int>();
+            for(int py=4;py<copy.height;py+=9)for(int px=4;px<copy.width;px+=9){Color32 k=copy.GetPixel(px,py);if(k.a>200)seen.Add(k.r/12<<16|k.g/12<<8|k.b/12);}
+            Object.Destroy(copy);return seen.Count;
         }
 
         bool Radar15BakeView(Texture tex,float w,float h){
@@ -675,6 +687,8 @@ namespace Amherst
                 radar15Map.Radar15LastMs=worst;
             }
             Check(radar15Map.Radar15Builds>0,"map rebuild",radar15Map.Radar15Builds.ToString());
+            Radar15Bake();int colours=Radar15Colours();
+            Check(colours>=4,"the picture shows a map",colours+" colours");
             Check(radar15Map.Radar15LastMs<=1.5f,"rebuild budget",radar15Map.Radar15LastMs.ToString("0.00",CultureInfo.InvariantCulture));
             int builds=radar15Map.Radar15Builds;
             bool need=radar15Map.Radar15Need(player,220,game.TownView!=null?game.TownView.LiveCount:0);
@@ -696,7 +710,6 @@ namespace Amherst
             Check(far.x<=20+220-7&&far.x>=20+7,"clamp marker to edge",far.x.ToString("0.0")+" "+far.y.ToString("0.0"));
 
             Check(Radar15SaveKey=="amherst.radar.v1","save key",Radar15SaveKey);
-            Check(Valley.Testing||true,"testing skips save",Valley.Testing?"1":"0");
             if(Valley.Testing){
                 int before=PlayerPrefs.HasKey(Radar15SaveKey)?1:0;
                 radar15HasWay=true;radar15Way=player+new Vector2(30,10);
