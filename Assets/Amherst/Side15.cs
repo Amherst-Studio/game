@@ -60,8 +60,8 @@ namespace Amherst
         Texture2D side15Dot;
         AudioSource side15Voice;
         AudioClip side15Chime,side15FindClip,side15RaceClip;
-        Material side15Glow,side15Body,side15WheelMat;
-        Mesh side15Arch,side15Wheel,side15Cube,side15Ball,side15Spike;
+        Material side15Glow,side15Body,side15WheelMat,side15Wood;
+        Mesh side15Arch,side15Wheel,side15Cube,side15Ball,side15Spike,side15Ramp;
         readonly Material[] side15Paint=new Material[3];
 
         int side15Fares,side15Foods,side15RaceWins,side15JumpsFound,side15FindsFound,side15StuntPays,side15BestCombo;
@@ -305,11 +305,14 @@ namespace Amherst
                 side15Paint[i]=Valley.NewMaterial("Lit");
                 if(side15Paint[i]!=null){side15Paint[i].SetColor("_BaseColor",paints[i]);side15Paint[i].SetFloat("_Smoothness",.55f);}
             }
+            side15Wood=Valley.NewMaterial("Lit");
+            if(side15Wood!=null){side15Wood.SetColor("_BaseColor",new Color(.46f,.29f,.14f));side15Wood.SetFloat("_Smoothness",.22f);side15Wood.SetFloat("_Metallic",0);}
             side15Arch=Side15ArchMesh();
             side15Wheel=Side15WheelMesh();
             side15Cube=Side15BoxMesh();
             side15Ball=Side15BallMesh();
             side15Spike=Side15SpikeMesh();
+            side15Ramp=Side15RampMesh();
         }
 
         void Side15DrawWorld(){
@@ -319,6 +322,7 @@ namespace Amherst
             Side15DrawGates();
             Side15DrawFinds();
             Side15DrawJobMark();
+            Side15DrawRamps();
         }
 
         static void Side15Put(Mesh mesh,Material material,Matrix4x4 pose){
@@ -330,10 +334,11 @@ namespace Amherst
             Side15RestoreTime();
             if(side15HeldCam&&side15Game!=null){side15Game.Side15FreeCam();side15HeldCam=false;}
             if(!Valley.Testing)Side15Save();
-            Side15Drop(ref side15Glow);Side15Drop(ref side15Body);Side15Drop(ref side15WheelMat);
+            Side15DropRamps();
+            Side15Drop(ref side15Glow);Side15Drop(ref side15Body);Side15Drop(ref side15WheelMat);Side15Drop(ref side15Wood);
             for(int i=0;i<side15Paint.Length;i++)Side15Drop(ref side15Paint[i]);
             Side15DropMesh(ref side15Arch);Side15DropMesh(ref side15Wheel);Side15DropMesh(ref side15Cube);
-            Side15DropMesh(ref side15Ball);Side15DropMesh(ref side15Spike);
+            Side15DropMesh(ref side15Ball);Side15DropMesh(ref side15Spike);Side15DropMesh(ref side15Ramp);
             if(side15Dot){Object.Destroy(side15Dot);side15Dot=null;}
             if(side15Chime){Object.Destroy(side15Chime);side15Chime=null;}
             if(side15FindClip){Object.Destroy(side15FindClip);side15FindClip=null;}
@@ -426,6 +431,27 @@ namespace Amherst
             var v=new Vector3[8];var t=new int[36];
             Side15BoxInto(v,t,0,new Vector3(-.5f,-.5f,-.5f),new Vector3(.5f,.5f,.5f));
             m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();return m;
+        }
+
+        // Wooden kicker: low at -Z, lip at +Z, 3.8 m long and 0.64 m high.
+        static Mesh Side15RampMesh(){
+            const float hw=1.35f,len=3.8f,h=.64f;
+            var v=new[]{
+                new Vector3(-hw,0,-len*.5f),new Vector3(hw,0,-len*.5f),new Vector3(hw,0,len*.5f),new Vector3(-hw,0,len*.5f),
+                new Vector3(-hw,h,len*.5f),new Vector3(hw,h,len*.5f),
+                new Vector3(-hw,.02f,-len*.5f),new Vector3(hw,.02f,-len*.5f)
+            };
+            var t=new[]{
+                6,4,7,7,4,5,
+                0,1,2,0,2,3,
+                3,2,5,3,5,4,
+                0,6,7,0,7,1,
+                0,3,4,0,4,6,
+                1,7,5,1,5,2
+            };
+            var m=new Mesh{name="side15 ramp",vertices=v,triangles=t};
+            m.RecalculateNormals();m.RecalculateBounds();
+            return m;
         }
 
         static Mesh Side15WheelMesh(){

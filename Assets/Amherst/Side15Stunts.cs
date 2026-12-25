@@ -14,26 +14,64 @@ namespace Amherst
         readonly Vector2[] side15JumpAt=new Vector2[Side15JumpCount];
         readonly string[] side15JumpName=new string[Side15JumpCount];
         readonly float[] side15JumpHead=new float[Side15JumpCount];
+        readonly bool[] side15JumpRamp=new bool[Side15JumpCount];
+        readonly GameObject[] side15RampGo=new GameObject[Side15JumpCount];
         bool side15JumpsReady;
         int side15Air,side15Drift,side15Near,side15Two,side15Top,side15ComboCash,side15ComboMul=1;
         float side15AirTime,side15DriftTime,side15TwoTime,side15TopHold,side15ComboLeft,side15LineLeft,side15NearCool;
-        float side15BestSpeed,side15PayClock;
+        float side15BestSpeed,side15PayClock,side15Ride=.48f,side15JumpAir;
         string side15Line="",side15LineDraw="";
-        int side15LineCash=-1,side15LineMul=-1;
-        bool side15WasAir;
+        int side15LineCash=-1,side15LineMul=-1,side15JumpLive=-1,side15JumpSettle;
+        bool side15WasAir,side15JumpFlying;
         int side15NearSeen;
+        const float Side15RampLen=3.8f;
 
         void Side15StuntsStart(Homecoming game){
             Side15FindJumps(game);
+            Side15PlaceRamps(game);
             side15BestSpeed=0;
         }
 
         void Side15FindJumps(Homecoming game){
             var data=game.TownData;
-            for(int i=0;i<Side15JumpCount;i++){side15JumpName[i]=Side15JumpFallback[i];side15JumpAt[i]=Vector2.zero;}
+            for(int i=0;i<Side15JumpCount;i++){
+                side15JumpName[i]=Side15JumpFallback[i];side15JumpAt[i]=Vector2.zero;
+                side15JumpHead[i]=0;side15JumpRamp[i]=true;
+            }
             if(data==null||data.roads==null){side15JumpsReady=true;return;}
             var score=new float[Side15JumpCount];
             int filled=0;
+            // Prefer crests whose surveyed grade actually throws the car at 45 to 60 mph.
+            filled=Side15ScanJumps(data,score,filled,true);
+            filled=Side15ScanJumps(data,score,filled,false);
+            int salt=3;
+            while(filled<Side15JumpCount&&salt<160){
+                int r=Valley.HashInt(salt*19,data.roads.Length);
+                var road=data.roads[r];
+                salt++;
+                if(road==null||road.points==null||road.points.Length<2)continue;
+                int mid=road.points.Length/2;
+                var p=road.points[mid];
+                var dir=mid+1<road.points.Length?road.points[mid+1]-road.points[Mathf.Max(0,mid-1)]:road.points[mid]-road.points[mid-1];
+                if(dir.sqrMagnitude<1e-4f)continue;
+                dir.Normalize();
+                bool far=true;
+                for(int k=0;k<filled;k++)if((side15JumpAt[k]-p).sqrMagnitude<50*50)far=false;
+                if(!far)continue;
+                side15JumpAt[filled]=p;
+                side15JumpHead[filled]=WorldData.Heading(dir);
+                side15JumpName[filled]=Side15JumpFallback[filled];
+                side15JumpRamp[filled]=!Side15JumpLifts(data,p,dir);
+                filled++;
+            }
+            for(int i=0;i<Side15JumpCount;i++){
+                var dir=WorldData.Direction(side15JumpHead[i]);
+                side15JumpRamp[i]=!Side15JumpLifts(data,side15JumpAt[i],dir);
+            }
+            side15JumpsReady=true;
+        }
+
+        int Side15ScanJumps(WorldData data,float[] score,int filled,bool liftOnly){
             for(int r=0;r<data.roads.Length;r++){
                 var road=data.roads[r];
                 if(road==null||road.points==null||road.points.Length<3||road.type<1)continue;
@@ -48,7 +86,9 @@ namespace Amherst
                     float h0=data.Height(mid-dir*8),h1=data.Height(mid),h2=data.Height(mid+dir*10);
                     float up=(h1-h0)/8,down=(h2-h1)/10;
                     float crest=up-down;
-                    if(up<.025f||down>-.01f||crest<.05f)continue;
+                    bool lifts=Side15JumpLifts(data,mid,dir);
+                    if(liftOnly){if(!lifts)continue;}
+                    else if(up<.025f||down>-.01f||crest<.05f)continue;
                     bool far=true;
                     for(int k=0;k<filled;k++)if((side15JumpAt[k]-mid).sqrMagnitude<70*70)far=false;
                     if(!far)continue;
@@ -56,40 +96,79 @@ namespace Amherst
                     if(slot<0){
                         float worst=score[0];int wi=0;
                         for(int k=1;k<Side15JumpCount;k++)if(score[k]<worst){worst=score[k];wi=k;}
-                        if(crest<=worst)continue;
+                        float rank=lifts?crest+1f:crest;
+                        if(rank<=worst)continue;
                         slot=wi;
                     }else filled++;
-                    score[slot]=crest;
+                    score[slot]=lifts?crest+1f:crest;
                     side15JumpAt[slot]=mid;
                     side15JumpHead[slot]=WorldData.Heading(dir);
                     string roadName=string.IsNullOrEmpty(road.name)?"Lane":road.name;
                     side15JumpName[slot]=roadName+" jump";
+                    side15JumpRamp[slot]=!lifts;
                 }
             }
-            // Fill any gap from a steep road sample so twelve named spots always exist.
-            int salt=3;
-            while(filled<Side15JumpCount&&salt<80){
-                int r=Valley.HashInt(salt*19,data.roads.Length);
-                var road=data.roads[r];
-                salt++;
-                if(road==null||road.points==null||road.points.Length<2)continue;
-                var p=road.points[road.points.Length/2];
-                bool far=true;
-                for(int k=0;k<filled;k++)if((side15JumpAt[k]-p).sqrMagnitude<50*50)far=false;
-                if(!far)continue;
-                side15JumpAt[filled]=p;
-                side15JumpHead[filled]=road.points.Length>1?WorldData.Heading(road.points[1]-road.points[0]):0;
-                side15JumpName[filled]=Side15JumpFallback[filled];
-                filled++;
+            return filled;
+        }
+
+        // Ballistic clearance after the lip at about 50 mph, using terrain height.
+        static bool Side15JumpLifts(WorldData data,Vector2 at,Vector2 dir){
+            if(data==null)return false;
+            const float v=22.4f;
+            float hLip=data.Height(at);
+            float grade=(hLip-data.Height(at-dir*7f))/7f;
+            float vy=v*Mathf.Max(0,grade);
+            for(int i=2;i<=9;i++){
+                float t=i*.045f;
+                float car=hLip+vy*t-.5f*9.81f*t*t;
+                float road=data.Height(at+dir*(v*t));
+                if(car>road+.4f)return true;
             }
-            side15JumpsReady=true;
+            return false;
+        }
+
+        void Side15PlaceRamps(Homecoming game){
+            Side15DropRamps();
+            var data=game!=null?game.TownData:null;
+            if(data==null||side15Ramp==null)return;
+            for(int i=0;i<Side15JumpCount;i++){
+                if(!side15JumpRamp[i])continue;
+                var dir=WorldData.Direction(side15JumpHead[i]);
+                var centre=side15JumpAt[i]-dir*(Side15RampLen*.5f);
+                var go=new GameObject("side15 ramp "+i);
+                go.transform.SetPositionAndRotation(data.World(centre,.01f),data.Orientation(centre,side15JumpHead[i]));
+                var hit=go.AddComponent<MeshCollider>();
+                hit.sharedMesh=side15Ramp;
+                side15RampGo[i]=go;
+            }
+        }
+
+        void Side15DropRamps(){
+            for(int i=0;i<side15RampGo.Length;i++){
+                if(side15RampGo[i]!=null){Object.Destroy(side15RampGo[i]);side15RampGo[i]=null;}
+            }
+        }
+
+        void Side15DrawRamps(){
+            if(!side15JumpsReady||side15Game==null||side15Game.TownData==null)return;
+            var data=side15Game.TownData;
+            var wood=side15Wood!=null?side15Wood:side15Body;
+            for(int i=0;i<Side15JumpCount;i++){
+                if(!side15JumpRamp[i]||side15Ramp==null||wood==null)continue;
+                var dir=WorldData.Direction(side15JumpHead[i]);
+                var centre=side15JumpAt[i]-dir*(Side15RampLen*.5f);
+                if((Valley.PlayerMap-centre).sqrMagnitude>220*220)continue;
+                var pose=Matrix4x4.TRS(data.World(centre,.01f),data.Orientation(centre,side15JumpHead[i]),Vector3.one);
+                Side15Put(side15Ramp,wood,pose);
+            }
         }
 
         void Side15StuntsTick(Homecoming game,float dt){
             if(dt<=0){Side15LineFade(dt);return;}
             if(game.Side15Walking||!Valley.Motoring){
                 if(side15ComboCash>0)Side15StuntBank(game);
-                side15WasAir=false;Side15LineFade(Valley.RealDt);return;
+                side15WasAir=false;side15JumpFlying=false;side15JumpLive=-1;side15JumpAir=0;
+                Side15LineFade(Valley.RealDt);return;
             }
             if(Side15HitHard(game)){Side15StuntBreak(true);Side15LineFade(dt);return;}
 
@@ -100,18 +179,18 @@ namespace Amherst
                 if(i==1||i==3)left++;else right++;
             }
             float speed=Mathf.Abs(game.Side15Speed);
-            bool air=grounded==0&&speed>6;
+            bool air=Side15Airborne(game,grounded,speed);
             side15PayClock-=dt;
             bool pay=side15PayClock<=0;
             if(pay)side15PayClock=.2f;
             if(air){
                 side15AirTime+=dt;
                 if(side15AirTime>.28f&&pay)Side15StuntAdd(ref side15Air,"Air",Mathf.RoundToInt(side15AirTime*40));
-                Side15JumpCheck(game);
             }else{
                 if(side15WasAir&&side15AirTime>.35f)Side15StuntNote("Air  "+side15AirTime.ToString("0.0")+" s");
                 side15AirTime=0;
             }
+            Side15JumpCheck(game,air,speed);
             side15WasAir=air;
 
             float slip=Side15Slip(game);
@@ -217,15 +296,33 @@ namespace Amherst
             side15ComboCash=0;side15ComboMul=1;side15ComboLeft=0;
             side15AirTime=side15DriftTime=side15TwoTime=0;
             side15Air=side15Drift=side15Near=side15Two=side15Top=0;
+            side15JumpFlying=false;side15JumpLive=-1;side15JumpAir=0;side15JumpSettle=0;
         }
 
-        void Side15JumpCheck(Homecoming game){
+        bool Side15Airborne(Homecoming game,int grounded,float speed){
+            if(speed<=6)return false;
+            var data=game.TownData;
+            float road=data!=null?data.Height(game.Side15Player):Valley.CarPos.y;
+            float lift=Valley.CarPos.y-road;
+            if(grounded>=2||lift<side15Ride+.08f)side15Ride=Mathf.Lerp(side15Ride,lift,.25f);
+            bool lifted=lift>side15Ride+.32f;
+            // Wheels stay marked down in classic tests, and a snapped pose never leaves the road.
+            if(grounded==0&&lifted)return true;
+            if(lifted&&Valley.PlayerVel.y>.15f)return true;
+            return grounded==0&&speed>6&&lift>side15Ride+.18f;
+        }
+
+        void Side15JumpCheck(Homecoming game,bool air,float speed){
             if(!side15JumpsReady)return;
             var me=game.Side15Player;
-            for(int i=0;i<Side15JumpCount;i++){
-                if(side15JumpBit[i]!=0)continue;
-                if((me-side15JumpAt[i]).sqrMagnitude>16*16)continue;
-                if(side15AirTime<.22f)continue;
+            if(side15JumpFlying){
+                if(air){side15JumpAir+=Valley.Dt>0?Valley.Dt:Time.deltaTime;side15JumpSettle=0;return;}
+                if(++side15JumpSettle<3)return;
+                int i=side15JumpLive;
+                bool near=i>=0&&i<Side15JumpCount&&(me-side15JumpAt[i]).sqrMagnitude<34*34;
+                bool landed=side15JumpAir>=.26f&&near&&speed>8;
+                side15JumpFlying=false;side15JumpLive=-1;side15JumpAir=0;side15JumpSettle=0;
+                if(!landed||side15JumpBit[i]!=0)return;
                 side15JumpBit[i]=1;side15JumpsFound=Side15Count(side15JumpBit);
                 int prize=70+i*8;
                 Side15Pay(game,prize,"jump");
@@ -233,6 +330,17 @@ namespace Amherst
                 Side15ChimePlay(side15FindClip,.5f);
                 game.Side15Tell(side15JumpName[i]+"   $"+prize);
                 Side15StuntNote(side15JumpName[i]);
+                return;
+            }
+            if(!air||speed<18f)return;
+            for(int i=0;i<Side15JumpCount;i++){
+                if(side15JumpBit[i]!=0)continue;
+                var dir=WorldData.Direction(side15JumpHead[i]);
+                var rel=me-side15JumpAt[i];
+                float along=Vector2.Dot(rel,dir);
+                if(along<.35f||along>18f)continue;
+                if(rel.sqrMagnitude>20*20)continue;
+                side15JumpFlying=true;side15JumpLive=i;side15JumpAir=Valley.Dt>0?Valley.Dt:Time.deltaTime;
                 return;
             }
         }
