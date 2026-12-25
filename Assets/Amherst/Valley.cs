@@ -35,6 +35,8 @@ namespace Amherst
         // True when there is no graphics device: a dedicated server, or -batchmode -nographics.
         // Set once. Drawing passes return at the top when this is true. A normal game leaves it false.
         public static bool Headless{get;private set;}
+        // Not in the static constructor: a worker thread can run that one, and asking for the device there crashes the player.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         public static void ReadHeadless(){Headless=SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null;}
         // Density and detail scalar, .35 (lowest) to 1 (full). A frame governor drives it; "-quality x" pins the start value.
         public static float Quality{get=>quality;set=>quality=Mathf.Clamp(value,.35f,1);}
@@ -42,7 +44,6 @@ namespace Amherst
         static Valley(){
             Testing=Has("-amherstTest");
             Classic=Has("-classic")||(Testing&&!Has("-shotTour")&&!Has("-detail"));
-            Headless=SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null;
             for(int i=0;i<SystemCount;i++)systemOff[i]=Classic||Has("-no"+SystemNames[i]);
             int q=Array.FindIndex(args,a=>string.Equals(a,"-quality",StringComparison.OrdinalIgnoreCase));
             if(q>=0&&q+1<args.Length&&float.TryParse(args[q+1],System.Globalization.NumberStyles.Float,
