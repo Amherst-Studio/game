@@ -51,6 +51,19 @@ of our own file format. Hand-made buildings are converted shape for shape, never
 4. **Everything else.** Whole map, grass and trees, night lamps, weather, water, cars, people, phone.
 5. **Switch.** All hours and weather, full playthrough, frame rate, side by side with HDRP and GTA V. Then `main` moves over.
 
+## Who builds what (since Dec 25, 18:10)
+
+Five parts are made side by side, each in its own folder. `Assets/Editor/Town/TownBaker.cs` is the shared frame: every part of the town is a class that
+implements `ITownPart`, and the baker makes one scene per map cell from them.
+
+| Part | Built by |
+|---|---|
+| Light, sky, camera, URP settings, putting the block together | Claude helper 1 |
+| Buildings | Claude helper 2 |
+| Loading cells while moving, trees, street props | Claude helper 3 |
+| Land and streets | Codex 1 |
+| Surfaces: walls, ground, glass, leaves, car paint | Codex 2 |
+
 ## For other branches
 
 Missions, rules, map data and models carry over. These have to be redone or checked:
