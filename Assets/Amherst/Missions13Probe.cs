@@ -11,7 +11,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        int missions13ProbeFails;
+        int missions13ProbeFails,missions13ProbeStep;
+        float missions13ProbeEnd,missions13ProbeSince;
 
         void Missions13ProbeStart(){
             if(testing&&Valley.Has("-missions13Probe"))StartCoroutine(Missions13ProbeTake());
@@ -46,6 +47,8 @@ namespace Amherst
             Debug.Log("AMHERST missions13 hidden:"+hidden);
             Missions13Check(count==14,"14 offered",count.ToString());
             missions13Haste=5;mute=true;
+            // Whatever goes wrong, the run is over well within 240 s of game time.
+            missions13ProbeEnd=Time.time+200;
             // On foot only, then one with the car.
             yield return Missions13Play("professor");
             yield return Missions13Play("overdue");
@@ -58,11 +61,13 @@ namespace Amherst
             int at=missions13Book.Find(id),cash=e.Cash;
             if(e.State!=A13.State.Idle){e.Quit();Missions13Drain();}
             Missions13Check(Missions13Begin(at),"start "+id);
-            float began=Time.realtimeSinceStartup;
-            while(e.State!=A13.State.Idle&&Time.realtimeSinceStartup-began<240){
+            float began=Time.time;missions13ProbeStep=-1;
+            while(e.State!=A13.State.Idle&&Time.time-began<100&&Time.time<missions13ProbeEnd){
                 if(e.State==A13.State.Stopped){Missions13Check(false,"play "+id,"failed: "+e.Why+" at step "+e.StepIndex);break;}
+                Missions13Stall(id);
                 yield return Missions13Act13();
             }
+            if(e.State==A13.State.Running)Missions13State(id);
             Missions13Check(missions13LastDone==at&&e.Times[at]==1,"done "+id,"state "+e.State+" step "+e.StepIndex+" "+e.GoalText);
             Missions13Check(e.Cash>cash,"cash "+id,cash+" to "+e.Cash);
             Missions13Check(e.Stars[at]>=1,"stars "+id,e.Stars[at].ToString());
@@ -87,7 +92,7 @@ namespace Amherst
                     case A13.Is.At:place=c.Place;break;
                     case A13.Is.Near:actor=c.Actor;max=c.Max;break;
                     case A13.Is.Talk:who=c.Actor;talk=true;foot=true;break;
-                    case A13.Is.Aboard:if(!missions13Actors[c.Actor].aboard){actor=c.Actor;max=30;foot=false;}break;
+                    case A13.Is.Aboard:foot=false;if(!missions13Actors[c.Actor].aboard){actor=c.Actor;max=30;}break;
                 }
             }
             // A place drawn at the start is held as a negative number.
@@ -106,10 +111,40 @@ namespace Amherst
                 if(max>10)keep=12;
                 keep=Mathf.Min(keep,max*.8f);
                 if(far>Mathf.Min(max,foot?20:30)||talk&&far>3.5f)
-                    yield return Missions13Go(a.at-WorldData.Direction(a.facing)*keep,a.facing,foot);
+                    yield return Missions13Go(Missions13Stand(a,keep),a.facing,foot);
                 if(talk&&Vector2.Distance(player,a.at)<=4)yield return Missions13Press(Key.E);
             }
             for(int i=0;i<10;i++)yield return null;
+        }
+        // A clear spot that far from the actor, behind them if there is room.
+        Vector2 Missions13Stand(Missions13Actor a,float keep){
+            for(int i=0;i<8;i++){
+                var p=a.at-WorldData.Direction(a.facing+(i+1)/2*((i&1)==1?.8f:-.8f))*keep;
+                if(Missions13Free(p)&&!InParkedCar(p))return p;
+            }
+            return a.at-WorldData.Direction(a.facing)*keep;
+        }
+        // A step that takes more than 20 s says where things stand, and again every 20 s.
+        void Missions13Stall(string id){
+            if(missions13.StepIndex!=missions13ProbeStep){missions13ProbeStep=missions13.StepIndex;missions13ProbeSince=Time.time;return;}
+            if(Time.time-missions13ProbeSince<20)return;
+            missions13ProbeSince=Time.time;
+            Missions13State(id);
+        }
+        void Missions13State(string id){
+            var e=missions13;var step=e.Now.Steps[e.StepIndex];
+            var say=new System.Text.StringBuilder($"AMHERST missions13 state {id} step {e.StepIndex} {step.Id} walking {walking} player {player} car {parked} speed {speed:F1} vehicle {e.In.Vehicle} missing {e.Missing} holding {e.Holding:F2} question {e.Question!=null}");
+            foreach(var c in step.Need){
+                say.Append($" | {c.Is}");
+                if(c.Is==A13.Is.At){
+                    var p=missions13Book.Places[c.Place<0?e.PlaceOf(-1-c.Place):c.Place];
+                    say.Append($" {p.Id} distance {Vector2.Distance(player,new Vector2(p.StandX,p.StandY)):F1} of {c.Radius:F1}");
+                }else if(c.Is==A13.Is.Near||c.Is==A13.Is.Talk||c.Is==A13.Is.Aboard||c.Is==A13.Is.Arrived||c.Is==A13.Is.In){
+                    var a=missions13Actors[c.Actor];
+                    say.Append($" actor {c.Actor} distance {Vector2.Distance(player,a.at):F1} max {c.Max:F1} at {a.at} here {a.here} aboard {a.aboard} arrived {a.arrived} down {a.down} order {a.order} blocked {!Missions13Free(a.at)} resident {town.Tile(a.at)!=null}");
+                }
+            }
+            Debug.Log(say.ToString());
         }
         IEnumerator Missions13Go(Vector2 to,float bearing,bool foot){
             if((player-to).sqrMagnitude<40*40){
@@ -118,7 +153,8 @@ namespace Amherst
                 else{Teleport(to,bearing);}
             }else{
                 Teleport(to,bearing);
-                if(foot){Missions13StepOut();player=lastPose=to;}
+                // The car is left well behind: standing inside it, the walker is pushed out again.
+                if(foot){Missions13StepOut();player=lastPose=to;parked=to-WorldData.Direction(bearing)*9;}
             }
             yield return Missions13Frames(3);
         }
@@ -126,17 +162,20 @@ namespace Amherst
             var e=missions13;
             int at=missions13Book.Find(id);
             Missions13Check(Missions13Begin(at),"start "+id,"open "+e.CanStart(at));
-            float began=Time.realtimeSinceStartup;
+            float began=Time.time;missions13ProbeStep=-1;
             // Play until the first passenger is aboard and the ride is under way.
-            while(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id!="one_go"&&Time.realtimeSinceStartup-began<120)yield return Missions13Act13();
+            while(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id!="one_go"&&Time.time-began<50&&Time.time<missions13ProbeEnd){
+                Missions13Stall(id);
+                yield return Missions13Act13();
+            }
             Missions13Check(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id=="one_go","reach one_go",e.State+" step "+e.StepIndex);
             yield return Missions13Frames(10);
             // Drive off without the passenger.
             yield return Missions13Press(Key.F);
             if(!walking)Missions13StepOut();
             player=lastPose=parked+new Vector2(120,0);
-            began=Time.realtimeSinceStartup;
-            while(e.State==A13.State.Running&&Time.realtimeSinceStartup-began<20)yield return null;
+            began=Time.time;
+            while(e.State==A13.State.Running&&Time.time-began<20)yield return null;
             Missions13Check(e.State==A13.State.Stopped,"fail "+id,e.State.ToString());
             yield return Missions13Press(Key.Digit1);
             yield return Missions13Frames(20);

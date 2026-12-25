@@ -21,7 +21,7 @@ namespace Amherst
             public readonly List<Material> own=new List<Material>();
         }
         sealed class Missions13Actor {
-            public bool here,aboard,arrived,down,snap;
+            public bool here,aboard,arrived,down,snap,settled;
             public A13.Stuff kind;
             public string model="",name="";
             public A13.Order order;
@@ -243,6 +243,7 @@ namespace Amherst
             a.name=def.Who>=0?missions13Book.People[def.Who].Name:"";
             a.facing=a.endFacing=facing;
             a.at=a.target=def.Is==A13.Stuff.Vehicle?at:Missions13Spot(at);
+            a.settled=town.Tile(at)!=null;
             if(def.Is==A13.Stuff.Person)a.body=Missions13Person(def.Model,missions13Book.People[def.Who].Id);
             else if(def.Is==A13.Stuff.Thing)a.body=Missions13Thing(def.Model);
             else{a.shape=Missions13ShapeOf(def.Model);a.paint=(a.id*5+a.shape*3+1)%12;}
@@ -260,6 +261,7 @@ namespace Amherst
                     if(was==A13.Order.Ride&&a.aboard){a.aboard=false;a.at=Missions13Door();}
                     if(told.Place>=0){
                         a.target=a.kind==A13.Stuff.Vehicle?goal:Missions13Spot(goal);
+                        a.settled=town.Tile(goal)!=null;
                         if(a.kind!=A13.Stuff.Person){a.at=a.target;a.facing=facing;a.liftIn=0;}
                     }else a.target=a.at;
                     break;
@@ -319,6 +321,12 @@ namespace Amherst
         // The person close enough to speak to.
         int Missions13Listener(){
             if(missions13.State!=A13.State.Running||aboard14)return -1;
+            // Whoever the step wants spoken to comes before whoever merely stands nearer.
+            foreach(var c in missions13.Now.Steps[missions13.StepIndex].Need){
+                if(c.Is!=A13.Is.Talk)continue;
+                var a=missions13Actors[c.Actor];
+                if(a.here&&!a.aboard&&Vector2.Distance(player,a.at)<=4)return c.Actor;
+            }
             int best=-1;float near=4;
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
@@ -364,6 +372,12 @@ namespace Amherst
                 if(Mathf.Abs(Vector2.Dot(v,f))<2.2f&&Mathf.Abs(v.x*f.y-v.y*f.x)<1)a.down=true;
             }
             if(a.down)return;
+            // Placed where nothing was loaded yet: nothing could say whether that was inside a wall. Ask again.
+            if(!a.settled&&a.order==A13.Order.Stand&&a.kind!=A13.Stuff.Vehicle&&town.Tile(a.target)!=null){
+                bool there=a.at==a.target;
+                a.target=Missions13Spot(a.target);if(there)a.at=a.target;
+                a.settled=true;a.liftIn=0;
+            }
             switch(a.order){
                 case A13.Order.Stand:
                     if(a.kind==A13.Stuff.Person&&(a.target-a.at).sqrMagnitude>.3f){
@@ -526,10 +540,11 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- the borrowed vehicle
-        // A vehicle with no driver of its own is the player's to take.
+        // A vehicle some step asks the player to be in is theirs to take. A rival or a stuck car is not.
         bool Missions13Borrowable(int k){
-            var def=missions13.Now.Actors[k];
-            return missions13Actors[k].here&&def.Is==A13.Stuff.Vehicle&&def.Who<0;
+            if(!missions13Actors[k].here||missions13.Now.Actors[k].Is!=A13.Stuff.Vehicle)return false;
+            foreach(var step in missions13.Now.Steps)foreach(var c in step.Need)if(c.Is==A13.Is.In&&c.Actor==k)return true;
+            return false;
         }
         // The player's car becomes the borrowed one, where that one stands. Only on foot.
         void Missions13LendAt(int k){
