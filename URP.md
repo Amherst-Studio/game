@@ -51,6 +51,25 @@ of our own file format. Hand-made buildings are converted shape for shape, never
 4. **Everything else.** Whole map, grass and trees, night lamps, weather, water, cars, people, phone.
 5. **Switch.** All hours and weather, full playthrough, frame rate, side by side with HDRP and GTA V. Then `main` moves over.
 
+## Stage 1, first result (Dec 25, 18:16): bounced light works on the Mac
+
+![test](Notes/bounce-test.jpg)
+
+Small test scene, built player, M1 Pro, Metal, 1920x1080, one run without a window. Whole frame in ms (median):
+
+| Objects | GPU Resident Drawer | No bounce | Low | Medium |
+|---|---|---|---|---|
+| 1,000 | on | 2.2 | 5.9 | 6.1 |
+| 4,000 | on | 2.2 | 5.9 | 5.2 |
+| 10,000 | on | 3.4 | 4.8 | 5.6 |
+| 10,000 | off | 8.1 | 12.4 | 13.2 |
+
+- Leaves block light like a solid wall, so tree crowns go on their own Rendering Layer and are left out. Tested, works.
+- In a LOD Group only the "GI LOD" bounces.
+- Turning bounced light off also removes the sky light. Compare "wall left out" with "wall in", not on with off.
+- **Open:** beyond about 64 m shaded sides are black at the default size (Distance Fallback and cascades are tested next). Many objects appearing at once cost one long frame
+  (32 ms for 4,000, 82 ms for 10,000), so cells must appear in small groups. Not tested: town meshes, many materials, memory, blotches while moving.
+
 ## Who builds what (since Dec 25, 18:10)
 
 Five parts are made side by side, each in its own folder. `Assets/Editor/Town/TownBaker.cs` is the shared frame: every part of the town is a class that
