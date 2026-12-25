@@ -21,6 +21,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Add the dedicated server mode for Docker | Grok-Build | `Assets/Amherst/Coop16Server.cs`, `Assets/Amherst/Coop16.cs`, `Assets/Amherst/Coop16World.cs`, `Assets/Amherst/Coop16Missions.cs`, `Assets/Amherst/Homecoming.cs`, `Assets/Amherst/Neighborhood.cs`, `Server/*` | In progress |
 | Finish the stock market, race cars and dedicated server start | Grok-Build | `Assets/Amherst/Market15*.cs`, `Assets/Amherst/Side15Races.cs`, `Assets/Amherst/Shops15*.cs`, `Assets/Amherst/Hooks.cs` | In progress |
 | Add a stock market and its phone app | Grok-Build | `Assets/Amherst/Market15*.cs`, `Assets/Amherst/Phone14.cs`, `Assets/Amherst/Phone14Screens.cs`, `Assets/Amherst/Phone14Icons.cs` | In progress |
 | Add radio, minimap and shops | Grok-Build | `Assets/Amherst/Radio15*.cs`, `Assets/Amherst/Radar15*.cs`, `Assets/Amherst/Shops15*.cs` | In progress |

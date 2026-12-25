@@ -13,6 +13,8 @@ namespace Amherst
     {
         public WorldData Data {get; private set;}
         public int LiveCount=>active.Count;
+        internal readonly Vector2[] streamFoci=new Vector2[4];
+        internal int streamFocusCount;
         public int Queued=>unfilled+retiring.Count;
         readonly Dictionary<Vector2Int,Block> active=new Dictionary<Vector2Int,Block>();
         readonly Dictionary<Vector2Int,Task<WorldData.Tile>> jobs=new Dictionary<Vector2Int,Task<WorldData.Tile>>();
@@ -729,8 +731,8 @@ namespace Amherst
             var origin=WorldData.Origin(cell);
             block.bounds=new Bounds(Data.World(origin+Vector2.one*72),new Vector3(248,230,248));
             BankPlants(block,origin);PlantGreen(block);PlantNorth(block);
-            var texture=UploadTile(tile);
-            var rt=TakePage(DetailNeeded(tile,player)?1024:512);
+            var texture=Valley.Headless?null:UploadTile(tile);
+            var rt=Valley.Headless?null:TakePage(DetailNeeded(tile,player)?1024:512);
             groundMix.SetVector("_Tile",new Vector4(cell.x,cell.y,0,0));
             WallProfile(origin);
             var depths=tile.bank;
@@ -888,6 +890,12 @@ namespace Amherst
                 if(!present)tile.houses.RemoveAt(i);
             }
             IndexCollisions(block);GroundLayerPage(block,origin);
+            if(Valley.Headless){
+                if(bankTex!=null)Destroy(bankTex);
+                ReturnPacket(tile);
+                AttachHooks(block);
+                return;
+            }
             var old=RenderTexture.active;
             Graphics.Blit(texture,rt,groundMix,0);
             block.mask=TakePage(288);
@@ -903,6 +911,7 @@ namespace Amherst
         }
         static int Distance(Vector2Int a,Vector2Int b)=>Mathf.Max(Mathf.Abs(a.x-b.x),Mathf.Abs(a.y-b.y));
         public void Stream(Vector2 player,bool immediate=false){
+            if(streamFocusCount>0)player=streamFoci[0];
             CollegeRange(player);FieldRange(player);ShoreRange(player);
             bool showRiver=(player-new Vector2(-296,-2851)).sqrMagnitude<785*785;
             if(river.activeSelf!=showRiver)river.SetActive(showRiver);
@@ -1007,6 +1016,7 @@ namespace Amherst
         public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
         public void Draw(Camera cam){
+            if(Valley.Headless)return;
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
             if(Plain16.AllRound)Plain16.Around(planes);
             PrepareGrove();RenderPlants(cam);
