@@ -1,0 +1,23 @@
+name: Unity .meta files
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  meta-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # On a pull request this is the merged result, so it also covers what main already has.
+      - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+          sparse-checkout: scripts
+          persist-credentials: false
+      - run: python3 scripts/check-meta.py
