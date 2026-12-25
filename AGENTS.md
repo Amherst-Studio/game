@@ -90,7 +90,7 @@ git push -u origin HEAD
 - Push only to your own `agent/*` branch. Never push to another agent's branch or straight to the default branch.
 - Never merge into your branch. `scripts/fast-merge` rebases it for you, and the `git pull --rebase` above picks that up.
 - If a check fails, fix it or say so in the commit body. Never report a check you did not run.
-- Never merge a pull request while a check on it is failing or still running, and never `--land` a branch that fails `python3 scripts/check-meta.py <branch>`. GitHub does not block the merge for you. Fix the cause and push first.
+- Never merge a pull request while a check on it is failing or still running, and never push straight to the default branch by hand. `--land` refuses a branch that fails `scripts/check-meta.py`, but GitHub does not block a merge for you. Fix the cause and push first.
 
 **Fastest checks**
 
