@@ -8,6 +8,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Add Candido as a playable character | Claude-Code | `Assets/Afterhours/person3/*`, `Assets/Resources/Afterhours/People/*3*`, `Assets/Resources/Afterhours/People/Traveler3.prefab`, `Assets/Amherst/Travelers.cs`, `Assets/Editor/TravelBake.cs`, `Assets/Amherst/Candido.cs` | In progress |
 
 ## Codex
 
