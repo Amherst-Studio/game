@@ -6,7 +6,7 @@ using A13=Amherst.Activities;
 using Object=UnityEngine.Object;
 
 // Everything seen: goal, distance, timer, subtitles, questions, cards, the list page
-// (I, or Valley.PageErrands), map icons and route, and the soft columns in the world.
+// (I, or Valley.PageMissions), map icons and route, and the soft columns in the world.
 // Laid out on the 1280x720 canvas; the top right corner is left alone.
 namespace Amherst
 {
@@ -105,13 +105,13 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- every frame
-        partial void ErrandsLate(float dt){
+        partial void MissionsLate(float dt){
             if(missions13==null)return;
             var e=missions13;
             // Before the town draws, and after the car has its pose for this frame.
             Missions13Cars();
-            if(!typing&&!cleanFrame&&(page==0||page==Valley.PageErrands)&&Tap(missions13ListKey)){
-                if(page==0){Missions13FillList();page=Valley.PageErrands;}else page=0;
+            if(!typing&&!cleanFrame&&(page==0||page==Valley.PageMissions)&&Tap(missions13ListKey)){
+                if(page==0){Missions13FillList();page=Valley.PageMissions;}else page=0;
             }
             missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
             if(missions13DoneUp){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
@@ -173,10 +173,12 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- the screen
-        partial void ErrandsHud(){
+        partial void MissionsHud(){
             if(missions13==null)return;
             var e=missions13;
             float y=90;
+            // The phone's ride writes its pills and the friend's words along the bottom.
+            float low=aboard14||sayTime14<sayLong14?H-82:H;
             if(e.State==A13.State.Running){
                 Fill(26,y,330,104,missions13Shade);Fill(26,y,3,104,Mint);
                 Text(missions13Kicker,42,y+4,306,20,12,Mint,bold);
@@ -206,14 +208,14 @@ namespace Amherst
                 Center(missions13SignText,W*.5f-105,top,210,32,15,Gold,bold);
             }
             if(missions13SaidLeft>0&&missions13Offer<0){
-                Fill(W*.5f-290,H-150,580,92,missions13Shade);
-                Text(missions13Heading1,W*.5f-274,H-146,548,22,13,Mint,bold);
-                Text(missions13Said1,W*.5f-274,H-124,548,62,17,Milk,normal,TextAnchor.UpperLeft,true);
+                Fill(W*.5f-290,low-150,580,92,missions13Shade);
+                Text(missions13Heading1,W*.5f-274,low-146,548,22,13,Mint,bold);
+                Text(missions13Said1,W*.5f-274,low-124,548,62,17,Milk,normal,TextAnchor.UpperLeft,true);
             }
             var question=e.Question;
             if(e.State==A13.State.Running&&question!=null){
                 int n=question.Options.Length;
-                float top=H-154-n*34;
+                float top=low-154-n*34;
                 for(int i=0;i<n;i++){
                     Fill(W*.5f-290,top+i*34,580,31,missions13Shade);
                     Text(Missions13Number(i),W*.5f-276,top+i*34,30,31,17,Gold,bold);
@@ -233,7 +235,7 @@ namespace Amherst
                 if(prompt!=null){Fill(W*.5f-170,H-104,340,34,missions13Shade);Center(prompt,W*.5f-170,H-104,340,34,16,Gold,bold);}
             }
             if(missions13Offer>=0){
-                float x=W*.5f-300,top=H-312;
+                float x=W*.5f-300,top=low-312;
                 Fill(x,top,600,254,Ink);Fill(x,top,600,3,Gold);
                 Text(missions13OfferWho,x+22,top+10,556,28,17,Mint,bold);
                 Text(missions13OfferBody,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
@@ -300,8 +302,8 @@ namespace Amherst
                 missions13States[i]=state;
             }
         }
-        partial void ErrandsPage(int index){
-            if(missions13==null||index!=Valley.PageErrands){page=0;return;}
+        partial void MissionsPage(int index){
+            if(missions13==null||index!=Valley.PageMissions){page=0;return;}
             var e=missions13;
             if(missions13States[0]==null)Missions13FillList();
             Fill(0,0,W,H,Glass);
@@ -326,13 +328,13 @@ namespace Amherst
                 }
             }
         }
-        partial void ErrandsPause(Rect panel){
+        partial void MissionsPause(Rect panel){
             if(missions13==null||missions13.State==A13.State.Idle)return;
             if(Button("LEAVE THE ACTIVITY",new Rect(panel.x+530,panel.y+6,226,30))){missions13.Quit();Missions13Drain();page=0;}
         }
 
         // ---------------------------------------------------------------- maps
-        partial void ErrandsMap(in Valley.MapView view){
+        partial void MissionsMap(in Valley.MapView view){
             if(missions13==null)return;
             var e=missions13;
             if(missions13Route.Count>0){

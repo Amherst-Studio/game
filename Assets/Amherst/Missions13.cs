@@ -29,7 +29,7 @@ namespace Amherst
         int missions13Day,missions13ClockWait,missions13SkyAsked=-1,missions13SkyBefore=-1,missions13LastDone=-1;
         float missions13Hour,missions13AskedHour;
 
-        partial void ErrandsStart(){
+        partial void MissionsStart(){
             if(Valley.Off("activities"))return;
             try{
                 string folder=Path.Combine(Application.streamingAssetsPath,"Activities");
@@ -76,12 +76,12 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- save
-        partial void ErrandsSave(Valley.Store store){
+        partial void MissionsSave(Valley.Store store){
             if(missions13==null)return;
             store.SetString("missions13.save",missions13.Save());
             store.SetInt("missions13.day",missions13Day);
         }
-        partial void ErrandsLoad(Valley.Store store){
+        partial void MissionsLoad(Valley.Store store){
             if(missions13==null||!store.Has("missions13.save"))return;
             missions13Day=store.GetInt("missions13.day");
             string trouble=missions13.Load(store.GetString("missions13.save"));
@@ -89,9 +89,10 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- each frame
-        partial void ErrandsTick(float dt){
+        partial void MissionsTick(float dt){
             if(missions13==null)return;
             var e=missions13;var w=e.In;
+            Missions13Riding();
             Missions13Buttons();
             Missions13Loaning(dt);
             // The clock: hours since the first midnight.
@@ -115,6 +116,8 @@ namespace Amherst
             w.Vehicle=walking?-1:missions13LoanActor>=0?missions13LoanKind:0;
             w.Car=walking?-1:missions13LoanActor;
             w.Driving=!walking;
+            // In a friend's car: nobody's foot and nobody's wheel.
+            if(aboard14){w.Speed=rideCar14!=null?Mathf.Abs(rideCar14.speed):0;w.Vehicle=A13.Book.Vehicle("suv");w.Car=-1;w.Driving=false;}
             if(hit>w.Hit)w.Hit=hit;
             w.Lean=missions13Lean;
             // P took a picture this frame.
@@ -128,6 +131,22 @@ namespace Amherst
             Missions13Drain();
             Missions13ActorsTick(dt);
             Missions13World(dt);
+        }
+        bool missions13Rode;
+        bool missions13Skipping;
+        Vector2 missions13SkipFrom;
+        // A skipped ride still takes its time. Set down again, whatever the activity relies on is brought along.
+        void Missions13Riding(){
+            if(skipping14&&!missions13Skipping)missions13SkipFrom=player;
+            // The phone drives at about 10.5 m/s of the player's time.
+            else if(!skipping14&&missions13Skipping)missions13.Skip(Vector2.Distance(player,missions13SkipFrom)/10.5f);
+            missions13Skipping=skipping14;
+            if(missions13Rode&&!aboard14&&missions13.State==A13.State.Running&&Vector2.Distance(player,parked)>30){
+                bool needed=missions13LoanActor>=0;
+                for(int k=0;k<missions13.CastCount;k++)needed|=missions13Actors[k].here&&missions13Actors[k].aboard;
+                if(needed)Missions13FetchCar();
+            }
+            missions13Rode=aboard14;
         }
         // What the engine said, then the new orders.
         void Missions13Drain(){
@@ -167,6 +186,7 @@ namespace Amherst
                     if(d<best){best=d;missions13Near=i;}
                 }
                 if(e.Reach>=0)missions13Near=e.Reach;
+                if(aboard14)missions13Near=-1;
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool talkable=missions13Near>=0||Missions13Listener()>=0;
@@ -265,11 +285,11 @@ namespace Amherst
             if(!walking){ParkPhysics();parked=player;parkedHeading=heading;walking=true;bodyAngle=heading;}
         }
 
-        partial void ErrandsReset(){
+        partial void MissionsReset(){
             if(missions13==null)return;
             missions13Fresh=true;missions13RouteDirty=true;
         }
-        partial void ErrandsDispose(){
+        partial void MissionsDispose(){
             if(missions13==null)return;
             Missions13ActorsDispose();
             Missions13HudDispose();

@@ -310,14 +310,15 @@ namespace Amherst
                 var a=missions13Actors[k];
                 if(!a.here){w.Actors[k]=default;continue;}
                 var at=a.at;float facing=a.facing;
-                if(k==missions13LoanActor){at=walking?parked:player;facing=walking?parkedHeading:heading;}
-                else if(a.aboard){at=walking?parked:player;}
-                w.Actors[k]=new A13.Seen{Here=true,Aboard=a.aboard,Arrived=a.arrived,Down=a.down,X=at.x,Y=at.y,Heading=facing*Mathf.Rad2Deg};
+                // From a friend's seat nothing is left behind, and nothing is delivered either.
+                if(k==missions13LoanActor){at=aboard14?player:walking?parked:player;facing=walking?parkedHeading:heading;}
+                else if(a.aboard){at=walking&&!aboard14?parked:player;}
+                w.Actors[k]=new A13.Seen{Here=true,Aboard=a.aboard&&!aboard14,Arrived=a.arrived,Down=a.down,X=at.x,Y=at.y,Heading=facing*Mathf.Rad2Deg};
             }
         }
         // The person close enough to speak to.
         int Missions13Listener(){
-            if(missions13.State!=A13.State.Running)return -1;
+            if(missions13.State!=A13.State.Running||aboard14)return -1;
             int best=-1;float near=4;
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
@@ -375,7 +376,8 @@ namespace Amherst
                     }
                     break;
                 case A13.Order.Ride:{
-                    if(a.aboard){a.at=walking?parked:player;break;}
+                    if(a.aboard){a.at=walking&&!aboard14?parked:player;break;}
+                    if(aboard14)break;
                     var car2=walking?parked:player;
                     if((walking||Mathf.Abs(speed)<1)&&(car2-a.at).sqrMagnitude<60*60){
                         a.wait+=dt;
@@ -512,7 +514,7 @@ namespace Amherst
             town.passing.Add(new Neighborhood.PassingCar{type=a.shape,paint=12000+a.paint,parked=a.speed<=0,travel=a.travel,
                 pose=Matrix4x4.TRS(data.World(a.at,-.012f),Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0),Vector3.one)});
         }
-        partial void ErrandsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked){
+        partial void MissionsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked){
             if(missions13==null)return;
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
@@ -556,6 +558,7 @@ namespace Amherst
             parked=missions13Own;parkedHeading=missions13OwnHeading;parkFloor=null;
         }
         void Missions13Loaning(float dt){
+            if(aboard14){missions13WasWalking=walking;return;}
             // F beside a borrowable vehicle gets into it.
             if(missions13.State==A13.State.Running&&missions13LoanActor<0&&Tap(missions13CarKey)){
                 for(int k=0;k<missions13.CastCount;k++){
