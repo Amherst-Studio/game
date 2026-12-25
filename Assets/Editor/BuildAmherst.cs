@@ -14,6 +14,7 @@ public static class BuildAmherst
     const string PipelinePath="Assets/ValleyHDRP.asset";
     const string MaterialPath="Assets/Resources/TownSurface.mat";
     const BuildTarget Target=BuildTarget.StandaloneOSX;
+    internal static bool contentOnly; // BuildWindows: prepare the content, skip the Mac player
     static void Texture(string file,int size,bool sky=false){
         var importer=(TextureImporter)AssetImporter.GetAtPath("Assets/Resources/"+file);
         importer.maxTextureSize=size;
@@ -194,6 +195,7 @@ public static class BuildAmherst
         }
         BuildExtras.Ensure();
         AssetDatabase.SaveAssets();
+        if(contentOnly)return;
         var options=BuildOptions.CompressWithLz4;
         // Metal graphics-state capture requires a development player. Keep
         // it separate from both the normal build and any existing saves.
