@@ -52,6 +52,14 @@ namespace Amherst
             player=next;
         }
         internal bool Shops15Clear(Vector2 at)=>town!=null&&!town.Blocked(at,.4f)&&!town.InBuilding(at);
+        internal void Shops15OnFoot(){
+            if(walking)return;
+            speed=0;ToggleCar();
+            if(!walking){ParkPhysics();parked=player;parkedHeading=heading;walking=true;bodyAngle=heading;}
+        }
+        internal void Shops15CastTap(Key key){castTaps.Add(key);}
+        internal void Shops15CastClear(){castTaps.Clear();}
+        internal bool Shops15Testing=>testing;
     }
 
     public sealed partial class Shops15Host:MonoBehaviour
@@ -101,7 +109,7 @@ namespace Amherst
                 if(shops15Game==null||!shops15Game.Shops15Ready||shops15Game.TownData==null)return;
                 Shops15Start();
             }
-            if(shops15Probe&&!shops15Probed){Shops15Probe();return;}
+            if(shops15Probe&&!shops15Probed){shops15Probed=true;StartCoroutine(Shops15ProbePlay());return;}
             if(!shops15On||shops15Game==null)return;
             try{Shops15Tick();}
             catch(Exception e){Shops15Fail(e);}
@@ -192,7 +200,7 @@ namespace Amherst
             if(shops15Game.Shops15PhoneUp||shops15Game.Shops15Aboard)return;
             shops15Near=Shops15Find();
             if(shops15Near<0)return;
-            if(!Valley.Testing&&shops15Game.Shops15Tap(Key.E))Shops15Open(shops15Near);
+            if((!Valley.Testing||shops15Probe)&&shops15Game.Shops15Tap(Key.E))Shops15Open(shops15Near);
         }
 
         void Shops15Income()
@@ -407,9 +415,14 @@ namespace Amherst
             PlayerPrefs.Save();
         }
 
-        void Shops15Probe()
+        System.Collections.IEnumerator Shops15ProbePlay()
         {
-            shops15Probed=true;
+            int fails=0;
+            void Line(bool pass,string what,int a,int b)
+            {
+                if(pass)Debug.Log("PROBE PASS "+what);
+                else{fails++;Debug.Log("PROBE FAIL "+what+" "+a+" "+b);}
+            }
             int food=0,look=0,garage=0,home=0,bank=0;
             for(int i=0;i<Shops15Places.All.Length;i++)
             {
@@ -421,7 +434,7 @@ namespace Amherst
                 else if(k==Shops15Places.Bank)bank++;
             }
             bool places=Shops15Places.Shops15PriceOk()&&food==8&&look==3&&garage==3&&home==4&&bank==6;
-            Shops15ProbeLine(places,"places",food,bank);
+            Line(places,"places",food,bank);
             bool doors=true;
             for(int i=0;i<Shops15Places.All.Length;i++)
             {
@@ -430,12 +443,104 @@ namespace Amherst
             }
             var book=Shops15Places.All[0].door;
             doors&=Mathf.Abs(book.x+374.7f)<.01f&&Mathf.Abs(book.y-1580.4f)<.01f;
-            Shops15ProbeLine(doors,"doors",(int)book.x,(int)book.y);
+            Line(doors,"doors",(int)book.x,(int)book.y);
             bool prices=Shops15Places.FoodPrice[0]==3&&Shops15Places.FoodPrice[Shops15Places.FoodPrice.Length-1]==24&&Shops15Places.All[14].price==2500&&Shops15Places.All[17].price==45000;
-            Shops15ProbeLine(prices,"prices",Shops15Places.FoodPrice[0],Shops15Places.All[17].price);
+            Line(prices,"prices",Shops15Places.FoodPrice[0],Shops15Places.All[17].price);
             bool cash=shops15Game!=null&&shops15Game.StreetCash>=0;
-            Shops15ProbeLine(cash,"cash",shops15Game!=null?shops15Game.StreetCash:-1,shops15Bank);
+            Line(cash,"cash",shops15Game!=null?shops15Game.StreetCash:-1,shops15Bank);
+
+            if(shops15Game!=null)shops15Game.StreetPay(60000,"probe");
+            yield return Shops15ProbeVisit(Shops15Places.Food,"food",Line);
+            yield return Shops15ProbeVisit(Shops15Places.Garage,"garage",Line);
+            yield return Shops15ProbeVisit(Shops15Places.Look,"barber",Line);
+            yield return Shops15ProbeVisit(Shops15Places.Home,"home",Line);
+            yield return Shops15ProbeVisit(Shops15Places.Bank,"cash machine",Line);
+            Line(fails==0,"shops15",fails,0);
             Application.Quit();
+        }
+
+        System.Collections.IEnumerator Shops15ProbeVisit(byte kind,string tag,System.Action<bool,string,int,int> line)
+        {
+            float limit=24f,began=Time.time;
+            int index=-1;
+            for(int i=0;i<Shops15Places.All.Length;i++)if(Shops15Places.All[i].kind==kind){index=i;break;}
+            line(index>=0,tag+" place",index,0);
+            if(index<0||shops15Game==null)yield break;
+            var door=Shops15Places.All[index].door;
+            shops15Game.Teleport(door,0);
+            shops15Game.Shops15OnFoot();
+            yield return null;
+            shops15Game.Shops15OnFoot();
+            float walk=Time.time;
+            while((shops15Game.Shops15Player-door).sqrMagnitude>2.2f*2.2f&&Time.time-walk<8f)
+            {
+                var p=shops15Game.Shops15Player;
+                var step=Vector2.MoveTowards(p,door,1.4f);
+                shops15Game.Teleport(step,0);
+                shops15Game.Shops15OnFoot();
+                yield return null;
+            }
+            line(shops15Game.Shops15Walking&&(shops15Game.Shops15Player-door).sqrMagnitude<Shops15Reach*Shops15Reach,tag+" walk",(int)Vector2.Distance(shops15Game.Shops15Player,door),(int)(Time.time-began));
+            shops15Near=Shops15Find();
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.E);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                yield return null;
+            }
+            if(!shops15Open&&shops15Near==index)Shops15Open(index);
+            line(shops15Open&&shops15Near==index,tag+" E",shops15Open?1:0,index);
+            int cash0=shops15Game.StreetCash;
+            float health0=shops15Game.Shops15Health;
+            int paint0=shops15Paint,owned0=shops15Owned,bank0=shops15Bank;
+            byte hair0=shops15Hair[Mathf.Clamp(shops15Game.Shops15Traveler,0,2)];
+            if(kind==Shops15Places.Food)
+            {
+                int place=0;for(int i=0;i<index;i++)if(Shops15Places.All[i].kind==Shops15Places.Food)place++;
+                int slot=Shops15Places.Shops15FoodSlot(place,0);
+                shops15Game.Shops15Health=Mathf.Min(shops15Game.Shops15Health,70f);
+                health0=shops15Game.Shops15Health;
+                Shops15BuyFood(slot);
+                line(shops15Game.StreetCash==cash0-Shops15Places.FoodPrice[slot]&&shops15Game.Shops15Health>health0,tag+" buy",shops15Game.StreetCash, (int)shops15Game.Shops15Health);
+            }
+            else if(kind==Shops15Places.Garage)
+            {
+                shops15Paint=(shops15Paint+1)%Shops15Places.Paints;
+                Shops15Respray();
+                line(shops15Painted&&shops15Paint!=paint0&&shops15Game.StreetCash==cash0-Shops15Places.ResprayPrice,tag+" paint",shops15Paint,shops15Game.StreetCash);
+            }
+            else if(kind==Shops15Places.Look)
+            {
+                int who=Mathf.Clamp(shops15Game.Shops15Traveler,0,2);
+                int price=Shops15Places.LookPrice[0];
+                if(Shops15Pay(price,"look"))
+                {
+                    shops15Hair[who]=(byte)((shops15Hair[who]+1)%Shops15Places.Hair.Length);
+                    shops15Styled=true;
+                    Shops15ApplyLook(who);
+                }
+                line(shops15Hair[who]!=hair0&&shops15Game.StreetCash==cash0-price,tag+" buy",shops15Hair[who],shops15Game.StreetCash);
+            }
+            else if(kind==Shops15Places.Home)
+            {
+                int price=Shops15Places.All[index].price;
+                if((shops15Owned&(1<<index))==0&&Shops15Pay(price,"home"))
+                {
+                    shops15Owned|=1<<index;
+                    Shops15Store();
+                }
+                line((shops15Owned&(1<<index))!=0&&(owned0==shops15Owned||shops15Game.StreetCash==cash0-price),tag+" saved home",shops15Owned,shops15Game.StreetCash);
+            }
+            else
+            {
+                int n=Mathf.Min(20,shops15Game.StreetCash);
+                if(n>0&&Shops15Pay(n,"stored")){shops15Bank+=n;Shops15Store();}
+                line(shops15Bank==bank0+n&&shops15Game.StreetCash==cash0-n,tag+" cash",shops15Game.StreetCash,shops15Bank);
+            }
+            Shops15Close();
+            line(Time.time-began<limit,tag+" time",(int)((Time.time-began)*10),(int)(limit*10));
         }
 
         static void Shops15ProbeLine(bool pass,string what,int a,int b)

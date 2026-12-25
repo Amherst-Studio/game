@@ -69,15 +69,25 @@ namespace Amherst
                 }
                 Check(same,"same seed same prices",worst.ToString("0.0000",CultureInfo.InvariantCulture));
 
-                host.Market15ResetBook(77);
-                float day0=host.market15Price[0];
-                host.Market15Advance(10f,14f,0);
-                float dayMove=Mathf.Abs(host.market15Price[0]-day0);
-                host.Market15ResetBook(77);
-                float night0=host.market15Price[0];
-                host.Market15Advance(10f,22f,1);
-                float nightMove=Mathf.Abs(host.market15Price[0]-night0);
-                Check(nightMove<=dayMove+.0001f||dayMove<.0001f,"night half speed",nightMove.ToString("0.000",CultureInfo.InvariantCulture)+" "+dayMove.ToString("0.000",CultureInfo.InvariantCulture));
+                float Market15MeanAbs(float hour,float night){
+                    host.Market15ResetBook(77);
+                    var prev=new float[Market15Host.Market15Count];
+                    for(int i=0;i<Market15Host.Market15Count;i++)prev[i]=host.market15Price[i];
+                    double sum=0;int n=0;
+                    for(int t=0;t<200;t++){
+                        host.Market15Advance(10f,hour,night);
+                        for(int i=0;i<Market15Host.Market15Count;i++){
+                            sum+=Mathf.Abs(host.market15Price[i]-prev[i]);
+                            prev[i]=host.market15Price[i];
+                            n++;
+                        }
+                    }
+                    return n>0?(float)(sum/n):0;
+                }
+                float dayMove=Market15MeanAbs(14f,0);
+                float nightMove=Market15MeanAbs(22f,1);
+                float ratio=dayMove>1e-6f?nightMove/dayMove:0;
+                Check(ratio>=.4f&&ratio<=.7f,"night half speed",nightMove.ToString("0.000",CultureInfo.InvariantCulture)+" "+dayMove.ToString("0.000",CultureInfo.InvariantCulture)+" "+ratio.ToString("0.000",CultureInfo.InvariantCulture));
 
                 int tick0=host.market15Tick;
                 host.Market15CatchHours(1f,0);
