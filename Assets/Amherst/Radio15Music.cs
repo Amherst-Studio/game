@@ -368,6 +368,8 @@ namespace Amherst
                 if(radio15Jingle)Radio15JingleSample(local,out l,out r);
                 else Radio15SongSample(dt,out l,out r);
                 Radio15Effects(ref l,ref r);
+                // Station 5 (ambient and jungle) sat near -20.12 dBFS; lift toward -16 without clipping.
+                if(radio15Station==5){l=Radio15Soft(l*1.61f);r=Radio15Soft(r*1.61f);}
                 stereo[i*2]=l;stereo[i*2+1]=r;
                 if(!radio15Jingle)radio15Song+=dt;
             }

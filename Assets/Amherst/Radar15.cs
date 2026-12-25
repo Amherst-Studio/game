@@ -138,9 +138,7 @@ namespace Amherst
             radar15Tilt=Mathf.MoveTowards(radar15Tilt,tiltWant,(Valley.Paused?Valley.RealDt:Mathf.Max(Valley.RealDt,.001f))*2.4f);
 
             int cells=game.TownView!=null?game.TownView.LiveCount:0;
-            if(!Valley.Paused&&radar15Map.Radar15Need(player,radar15ZoomM+80,cells)){
-                radar15Map.Radar15Rebuild(game,player,radar15ZoomM+80);
-            }
+            radar15Map.Radar15Advance(game,player,radar15ZoomM+160,cells,.85f);
             radar15ShopClock-=Valley.RealDt;
             if(radar15ShopClock<=0){radar15ShopClock=1.2f;Radar15GatherShops(game,player);}
         }
@@ -325,7 +323,7 @@ namespace Amherst
         }
 
         void Radar15DrawMap(Homecoming game,float x,float y,float w,float h){
-            var tex=radar15Map.Radar15TexLive;
+            var tex=radar15Map.Radar15HaveLive?radar15Map.Radar15TexLive:null;
             if(tex==null){Radar15Fill(x,y,w,h,Radar15Ink,Radar15Corner);return;}
             float tilt=radar15Tilt;
             float drawH=h*(1-.12f*tilt);
@@ -570,8 +568,17 @@ namespace Amherst
             Check(!Valley.Off("radar")||Valley.Has("-radar15Probe"),"radar switch",Valley.Off("radar")?"off":"on");
             Check(radar15Map.Radar15TexLive!=null,"map texture",radar15Map.Radar15TexLive==null?"0":"1");
             var player=Valley.PlayerMap;
-            if(game.TownData!=null)
-                radar15Map.Radar15Rebuild(game,player,220);
+            if(game.TownData!=null){
+                radar15Map.Radar15Reset();
+                radar15Map.Radar15Advance(game,player,220,game.TownView!=null?game.TownView.LiveCount:0,.85f);
+                float worst=radar15Map.Radar15LastMs;
+                int guard=0;
+                while(radar15Map.Radar15Busy&&guard++<400){
+                    radar15Map.Radar15Advance(game,player,220,game.TownView!=null?game.TownView.LiveCount:0,.85f);
+                    if(radar15Map.Radar15LastMs>worst)worst=radar15Map.Radar15LastMs;
+                }
+                radar15Map.Radar15LastMs=worst;
+            }
             Check(radar15Map.Radar15Builds>0,"map rebuild",radar15Map.Radar15Builds.ToString());
             Check(radar15Map.Radar15LastMs<=1.5f,"rebuild budget",radar15Map.Radar15LastMs.ToString("0.00",CultureInfo.InvariantCulture));
             int builds=radar15Map.Radar15Builds;
