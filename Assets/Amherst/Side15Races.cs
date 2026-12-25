@@ -592,21 +592,39 @@ namespace Amherst
             int jump=0;
             var at=side15JumpAt[jump];
             var dir=WorldData.Direction(side15JumpHead[jump]);
-            var stand=at-dir*28f;
-            while((game.Side15Player-stand).sqrMagnitude>4f&&Time.time-began<limit){
+            var stand=at-dir*112f;
+            while((game.Side15Player-stand).sqrMagnitude>9f&&Time.time-began<limit){
                 Side15ProbeHop(game,stand);
                 yield return null;
             }
-            game.Side15CastHold(Key.W,true);
+            for(int n=0;n<6;n++)yield return null;
             line(true,"jump start",jump+" "+had);
             while(side15JumpBit[jump]==0&&Time.time-began<limit){
-                if((game.Side15Player-at).sqrMagnitude>40*40)game.Teleport(at-dir*18f,side15JumpHead[jump]);
+                Side15ProbeJumpDrive(game,at,dir);
                 yield return null;
             }
-            game.Side15CastHold(Key.W,false);
+            Side15ProbeJumpKeys(game,false,false,false);
             bool paid=side15JumpBit[jump]!=0&&side15JumpsFound==had+1&&game.StreetCash>cash;
             line(paid,"jump paid",game.StreetCash+" "+cash+" "+side15JumpsFound);
             line(Time.time-began<limit,"jump time",(int)((Time.time-began)*10)+" "+(int)(limit*10));
+        }
+
+        void Side15ProbeJumpDrive(Homecoming game,Vector2 at,Vector2 dir){
+            var me=game.Side15Player;
+            float along=Vector2.Dot(me-at,dir);
+            float mph=Mathf.Abs(game.Side15Speed)*2.236936f;
+            var aim=at+dir*Mathf.Clamp(along+16f,-96f,20f);
+            float want=WorldData.Heading(aim-me);
+            float err=Mathf.DeltaAngle(game.Side15Heading*Mathf.Rad2Deg,want*Mathf.Rad2Deg);
+            bool gas=along<24f&&mph<57f;
+            if(along>=-8f&&along<22f&&mph<45f)gas=true;
+            Side15ProbeJumpKeys(game,gas,err< -2.4f,err>2.4f);
+        }
+
+        void Side15ProbeJumpKeys(Homecoming game,bool gas,bool left,bool right){
+            game.Side15CastHold(Key.W,gas);
+            game.Side15CastHold(Key.A,left);
+            game.Side15CastHold(Key.D,right);
         }
 
         IEnumerator Side15ProbeFind(Homecoming game,System.Action<bool,string,string> line){

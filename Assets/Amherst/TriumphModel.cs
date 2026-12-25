@@ -198,7 +198,7 @@ namespace Amherst {
 
         Material TriumphMaterial(TriumphSlot slot,Texture2D color,Texture2D normal,bool glass){
             Material mat=glass?Valley.NewMaterial("LitTransparent"):Valley.NewMaterial("Lit");
-            if(mat==null)mat=new Material(Resources.Load<Material>("TownSurface")){enableInstancing=true};
+            if(mat==null)mat=Valley.NewMaterial("Lit");
             TriumphKeep(mat);
             mat.name="Triumph "+slot.name;
             mat.SetTexture("_BaseColorMap",color);
@@ -217,7 +217,7 @@ namespace Amherst {
             return mat;
         }
 
-        // HDRP/Lit and TownLit do not read mesh COLOR. Pieces that sit on one atlas swatch
+        // Lit templates do not read mesh COLOR. Pieces that sit on one atlas swatch
         // take their colour from the vertices, so bake that average into _BaseColor.
         static bool TriumphSolid(TriumphLod lod,TriumphPiece piece){
             var uv0=lod.uv[piece.vertexStart];
