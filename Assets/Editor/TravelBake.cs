@@ -96,10 +96,13 @@ public static class TravelBake {
         }
         Obj.DestroyImmediate(mesh);
     }
-    public static void Cook(){
+    public static void Cook()=>CookPeople(0,3);
+    // Candido alone: the files of the other three stay as they are.
+    public static void CookCandido()=>CookPeople(3,4);
+    static void CookPeople(int first,int end){
         Directory.CreateDirectory(Out);
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        for(int id=0;id<3;id++){
+        for(int id=first;id<end;id++){
             string file=Directory.GetFiles(Source+"person"+id,"*.fbx").Single();
             var source=AssetDatabase.LoadAssetAtPath<GameObject>(file);
             var a=Obj.Instantiate(source);a.name="Traveler"+id;
