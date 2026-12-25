@@ -514,6 +514,8 @@ namespace Amherst
                 else{fails++;Debug.Log("PROBE FAIL "+what+" "+numbers);}
             }
             var game=side15Game;
+            float waitJump=Time.time;
+            while(!side15JumpsReady&&Time.time-waitJump<60f)yield return null;
             Line(Side15RaceCount==6,"six races",Side15RaceCount+" 6");
             Line(Side15JumpCount==12,"twelve jumps",Side15JumpCount+" 12");
             Line(Side15FindCount==40,"forty finds",Side15FindCount+" 40");
@@ -587,15 +589,16 @@ namespace Amherst
 
         // Drives at the named jumps one after the other, from a standstill with the scripted keys, until one pays.
         IEnumerator Side15ProbeJump(Homecoming game,System.Action<bool,string,string> line){
-            const float limit=170f,each=14f;
+            const float limit=260f,each=18f;
             float began=Time.time;
             int cash=game.StreetCash,had=side15JumpsFound,jump=0;
             if(game.Side15Walking)game.Side15BoardCar();
-            line(true,"jump start",Side15JumpCount+" "+had);
+            line(side15JumpsReady,"jump start",Side15JumpCount+" "+had);
             for(jump=0;jump<Side15JumpCount&&side15JumpsFound==had&&Time.time-began<limit;jump++){
                 var at=side15JumpAt[jump];
                 var dir=WorldData.Direction(side15JumpHead[jump]);
-                game.Side15ProbeSet(at-dir*75f,side15JumpHead[jump]);
+                var ramp=at-dir*Side15RampLen;
+                game.Side15ProbeSet(ramp-dir*80f,side15JumpHead[jump]);
                 for(int n=0;n<20||game.Side15Loading;n++)yield return null;
                 float from=Time.time,top=0,closest=999,highest=0,air=0;
                 while(side15JumpBit[jump]==0&&Time.time-from<each){
@@ -606,7 +609,7 @@ namespace Amherst
                         highest=Mathf.Max(highest,Valley.CarPos.y-game.TownData.World(game.Side15Player,0).y);
                     }
                     closest=Mathf.Min(closest,Vector2.Distance(game.Side15Player,at));
-                    if(along>45)break;
+                    if(along>58)break;
                     yield return null;
                 }
                 Side15ProbeJumpKeys(game,false,false,false);
@@ -621,11 +624,11 @@ namespace Amherst
             var me=game.Side15Player;
             float along=Vector2.Dot(me-at,dir);
             float mph=Mathf.Abs(game.Side15Speed)*2.236936f;
-            var aim=at+dir*Mathf.Clamp(along+16f,-96f,20f);
+            var aim=at+dir*Mathf.Clamp(along+16f,-110f,36f);
             float want=WorldData.Heading(aim-me);
             float err=Mathf.DeltaAngle(game.Side15Heading*Mathf.Rad2Deg,want*Mathf.Rad2Deg);
-            bool gas=along<24f&&mph<57f;
-            if(along>=-8f&&along<22f&&mph<45f)gas=true;
+            bool gas=along<36f&&mph<57f;
+            if(along>=-12f&&along<28f&&mph<45f)gas=true;
             Side15ProbeJumpKeys(game,gas,err< -2.4f,err>2.4f);
         }
 
@@ -685,6 +688,7 @@ namespace Amherst
     {
         // For the jump test: the car on that spot, at rest, facing that way.
         internal void Side15ProbeSet(Vector2 at,float bearing)=>Teleport(at,bearing);
+        internal Solid8World Side15Solid=>solid8;
         internal bool Side15Loading=>town.Queued>0;
     }
 
@@ -708,6 +712,7 @@ namespace Amherst
             var game=Homecoming.Game;
             if((host==null||game==null||!game.Side15Alive)&&side15PlayWait<25f)return;
             if(host!=null&&game!=null&&game.Side15Alive&&side15PlayWait<2f)return;
+            if(host!=null&&!host.Side15JumpsReady&&side15PlayWait<60f)return;
             if(host==null||game==null){
                 Debug.Log("PROBE FAIL sidejobs play host 0 0");
                 Application.Quit();
