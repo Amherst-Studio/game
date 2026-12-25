@@ -53,7 +53,7 @@ namespace Amherst
             int was=street13Stars;
             street13Stars=Mathf.Clamp(stars,0,5);street13Heat=street13Stars;
             street13Hidden=0;street13Changed=false;
-            if(street13Stars==0){street13Searching=false;Street13PoliceClear();}
+            if(street13Stars==0){street13Searching=false;Street13PoliceClear();Coop16Cleared();}
             else if(was==0){street13LastSeen=player;street13Searching=false;}
         }
         internal bool StreetInOtherCar{get{return street13Other;}}
@@ -139,7 +139,7 @@ namespace Amherst
             street13SeenFall=m10LastLandFall;street13LastSpeed=speed;
         }
         void Street13Hurt(float amount){
-            if(amount<=0||street13Outcome!=0)return;
+            if(amount<=0||Coop16Harm(amount)||street13Outcome!=0)return;
             street13Health=Mathf.Max(0,street13Health-amount);
             street13Calm=0;street13Flash=.5f;
         }
@@ -182,7 +182,7 @@ namespace Amherst
         }
         // weight: how much it adds. least: the level it raises to at once. victim: a folk id that cannot be its own witness.
         void Street13Crime(float weight,float least,int victim=-1){
-            if(street13Outcome!=0||!Street13Witnessed(player,victim))return;
+            if(Coop16Crime(weight,least,victim)||street13Outcome!=0||!Street13Witnessed(player,victim))return;
             street13Heat=Mathf.Min(5.5f,Mathf.Max(street13Heat+weight,least));
             int stars=Mathf.Min(5,Mathf.FloorToInt(street13Heat));
             street13Hidden=0;street13Changed=false;
@@ -194,7 +194,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ knocked out, arrested
         void Street13Begin(int outcome){
-            if(street13Outcome!=0)return;
+            if(Coop16Arrested(outcome)||street13Outcome!=0)return;
             street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
             if(outcome==1)street13KnockOuts++;else street13Arrests++;
             if(!walking){speed=0;cruise=false;ParkPhysics();}

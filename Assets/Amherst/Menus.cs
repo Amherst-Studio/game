@@ -122,7 +122,7 @@ namespace Amherst
             if(Button("RESUME",new Rect(left+44,top+485,209,48),true))page=0;
             if(Button("JOURNAL",new Rect(left+270,top+485,235,48)))page=2;
             if(Button("SAVE AND QUIT",new Rect(left+522,top+485,223,48))){Save();Application.Quit();}
-            PauseHooks(new Rect(left,top,788,594));
+            PauseHooks(new Rect(left,top,788,594));Coop16PauseButton(new Rect(left,top,788,594));
             Center("© OpenStreetMap contributors   /   ODbL     •     Elevation USGS 3DEP     •     Sky and materials Poly Haven",left+18,top+539,752,24,13,Muted);
             Center("People   Microsoft Rocketbox     •     Cars   vicent091036, Eric Chadwick and vinish.dev    /    CC BY 4.0",left+18,top+561,752,23,12,Muted);
         }

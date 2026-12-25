@@ -1,0 +1,411 @@
+using System;
+using System.Text;
+using UnityEngine;
+using Amherst.Net16;
+using A13=Amherst.Activities;
+
+// Activities played together. The engine runs on the host alone. Before each of its steps the
+// host answers it as the player who best fits the step; a guest sends what they did (talked,
+// photographed, started, retried) and shows the state, the actors and the cards sent back.
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        const byte C16Talk=0,C16Shot=1,C16Begin=2,C16Retry=3,C16Quit=4;
+        const byte C16Answered=100;
+
+        int coop16Subject;                                 // whose answers the engine is getting
+        readonly int[] coop16Carrier=new int[A13.Book.MaxActors];
+        int coop16Talker=-1,coop16TalkActor=-1,coop16Shooter=-1;float coop16ShotHeading,coop16ShotWidth;
+        readonly Coop16Track[] coop16ActorTracks=new Coop16Track[A13.Book.MaxActors];
+        readonly int[] coop16ActorFlags=new int[A13.Book.MaxActors];
+        readonly float[] coop16ActorSpeed=new float[A13.Book.MaxActors];
+        bool coop16MissionHeard;string coop16OwnSave;int coop16OwnDay;
+        Func<A13.Condition,bool> coop16Stays;
+
+        void Coop16MissionBegin(){
+            coop16Subject=0;coop16Talker=coop16Shooter=-1;coop16MissionHeard=false;
+            for(int k=0;k<coop16Carrier.Length;k++){coop16Carrier[k]=0;if(coop16ActorTracks[k]==null)coop16ActorTracks[k]=new Coop16Track();coop16ActorTracks[k].Clear();coop16ActorFlags[k]=0;}
+            coop16Stays=Coop16Stays;
+            coop16OwnSave=null;
+            if(coop16Client&&missions13!=null){
+                // Our own activities are put by until we leave.
+                coop16OwnSave=missions13.Save();coop16OwnDay=missions13Day;
+                Coop16ClearMission();
+                missions13.Coop16Idle();
+            }
+        }
+        void Coop16MissionEnd(bool guest){
+            coop16Subject=0;
+            for(int k=0;k<coop16Carrier.Length;k++)coop16Carrier[k]=0;
+            if(!guest||missions13==null)return;
+            Coop16ClearMission();
+            var can=missions13.Can;
+            missions13=new A13.Engine(missions13Book,(uint)Environment.TickCount);
+            missions13.Can.Clear();foreach(var s in can)missions13.Can.Add(s);
+            missions13Day=coop16OwnDay;
+            if(coop16OwnSave!=null){string trouble=missions13.Load(coop16OwnSave);if(trouble!=null)Debug.LogWarning("AMHERST coop restore: "+trouble);}
+            for(int k=0;k<missions13Serial.Length;k++)missions13Serial[k]=0;
+        }
+        void Coop16ClearMission(){
+            Missions13GiveBack();
+            for(int k=0;k<A13.Book.MaxActors;k++)if(missions13Actors[k].here){
+                Missions13Destroy(missions13Actors[k].body);missions13Actors[k].body=null;missions13Actors[k].here=false;
+            }
+            Missions13ClearGivers();Missions13ClearCard();
+            missions13Offer=-1;missions13RouteDirty=true;
+        }
+
+        // ------------------------------------------------------------ what a player is
+        struct Coop16Who { public Vector2 map,parked;public float heading,speed,lean;public bool walking,driving;public int vehicle,car; }
+        bool Coop16Read(int id,out Coop16Who who){
+            who=default;who.car=-1;who.vehicle=-1;
+            if(id==0){
+                who.map=player;who.parked=parked;who.heading=heading;who.walking=walking;
+                who.speed=walking?pace*FootSpeed(runWeight>.5f):Mathf.Abs(speed);who.lean=missions13Lean;
+                if(!walking){who.vehicle=missions13LoanActor>=0?missions13LoanKind:0;who.car=missions13LoanActor;who.driving=!aboard14&&!Coop16Riding;}
+                return true;
+            }
+            var g=coop16Guests[id];
+            if(!g.here||!g.heard)return false;
+            bool riding=(g.flags&F16Riding)!=0;
+            who.map=g.map;who.parked=g.parkedMap;who.heading=g.heading;who.walking=(g.flags&F16Walking)!=0&&!riding;
+            who.speed=Mathf.Abs(g.speed);who.lean=g.lean;
+            if(!who.walking){
+                who.driving=!riding;
+                int loan=g.loan<missions13.CastCount?g.loan:-1;
+                who.car=loan;
+                who.vehicle=loan>=0?A13.Book.Vehicle(missions13.Now.Actors[loan].Model):0;
+                if(who.vehicle<0)who.vehicle=0;
+            }
+            return true;
+        }
+        // The player, not this one, who has borrowed an actor's vehicle.
+        bool Coop16Loaned(int k){
+            if(!coop16On)return false;
+            for(int id=0;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(id!=Coop16Me&&g.here&&g.heard&&g.loan==k&&(g.flags&F16Walking)==0)return true;
+            }
+            return false;
+        }
+        int Coop16LoanHolder(int k){
+            if(missions13LoanActor==k)return 0;
+            for(int id=1;id<coop16Guests.Length;id++){var g=coop16Guests[id];if(g.here&&g.heard&&g.loan==k)return id;}
+            return -1;
+        }
+
+        // ------------------------------------------------------------ host: who answers
+        float Coop16ToActor(in Coop16Who who,int id,int k){
+            var a=missions13Actors[k];
+            if(!a.here)return 1e5f;
+            if(a.aboard)return coop16Carrier[k]==id&&!who.walking?0:Coop16Read(coop16Carrier[k],out var other)?Vector2.Distance(who.map,other.map):1e5f;
+            return Vector2.Distance(who.map,a.at);
+        }
+        float Coop16Score(in Coop16Who who,int id,A13.Step step){
+            float score=id==coop16Subject?6:0,far=0;bool placed=false;
+            foreach(var c in step.Need)switch(c.Is){
+                case A13.Is.In:
+                    if(who.vehicle>=0&&who.car==c.Actor)score+=100000;
+                    else far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));
+                    placed=true;break;
+                case A13.Is.Drive:if(who.vehicle>=0&&who.driving&&(c.Types>>who.vehicle&1)!=0)score+=20000;break;
+                case A13.Is.Foot:if(who.walking)score+=2000;break;
+                case A13.Is.Aboard:
+                    if(missions13Actors[c.Actor].aboard&&coop16Carrier[c.Actor]==id)score+=40000;
+                    else if(!missions13Actors[c.Actor].aboard){far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;}
+                    break;
+                case A13.Is.Near:case A13.Is.Talk:far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;break;
+                case A13.Is.Photo:if(c.Actor>=0){far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;}break;
+            }
+            // Places: the nearest of whatever the step has marked on the map.
+            float mark=float.MaxValue;
+            for(int i=0;i<missions13.MarkerCount;i++){
+                var m=missions13.Markers[i];
+                if(m.Place<0)continue;
+                mark=Mathf.Min(mark,Vector2.Distance(who.map,new Vector2(m.X,m.Y)));
+            }
+            if(mark<float.MaxValue){far+=mark;placed=true;}
+            // Passengers are delivered by whoever carries them.
+            for(int k=0;k<missions13.CastCount;k++)if(missions13Actors[k].here&&missions13Actors[k].aboard&&coop16Carrier[k]==id&&!who.walking){score+=30000;break;}
+            return score-(placed?Mathf.Min(far,15000):0);
+        }
+        void Coop16Fill(A13.Engine e){
+            if(!coop16On||coop16Client)return;
+            var w=e.In;
+            if(w.Answer>=0&&e.Question!=null&&w.Answer<e.Question.Options.Length){
+                var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,coop16MyName+" chose: "+e.Option(w.Answer));Coop16Send(o);
+            }
+            if(w.Shot){coop16Shooter=0;coop16ShotHeading=w.ShotHeading;coop16ShotWidth=w.ShotWidth;}
+            if(w.Talk>=0){coop16Talker=0;coop16TalkActor=w.Talk;}
+            if(e.State!=A13.State.Running){coop16Subject=0;coop16Talker=coop16Shooter=-1;return;}
+            var step=e.Now.Steps[e.StepIndex];
+            int best=0;float most=float.MinValue;
+            for(int id=0;id<coop16Guests.Length;id++){
+                if(!Coop16Read(id,out var one))continue;
+                float score=Coop16Score(one,id,step);
+                if(score>most){most=score;best=id;}
+            }
+            // Somebody who has just talked or taken a picture is asked about it.
+            if(coop16Talker>=0)best=coop16Talker;else if(coop16Shooter>=0)best=coop16Shooter;
+            if(!Coop16Read(best,out var who))Coop16Read(best=0,out who);
+            coop16Subject=best;
+            if(best>0){
+                w.X=who.map.x;w.Y=who.map.y;w.Heading=who.heading*Mathf.Rad2Deg;w.Speed=who.speed;
+                w.Vehicle=who.vehicle;w.Car=who.car;w.Driving=who.driving;
+            }
+            w.Talk=coop16Talker>=0?coop16TalkActor:-1;
+            w.Shot=coop16Shooter>=0;
+            if(w.Shot){w.ShotHeading=coop16ShotHeading;w.ShotWidth=coop16ShotWidth;}
+            coop16Talker=coop16Shooter=-1;
+            // What is carried is shaken by whoever carries it.
+            if(e.Cargo>=0){
+                int carrier=best;
+                for(int k=0;k<e.CastCount;k++)if(missions13Actors[k].here&&missions13Actors[k].aboard)carrier=coop16Carrier[k];
+                if(carrier>0&&Coop16Read(carrier,out var c)){w.Hit=coop16Guests[carrier].hit;w.Lean=c.lean;}
+                else if(carrier==0&&best!=0){w.Hit=0;w.Lean=missions13Lean;}
+            }
+            for(int id=1;id<coop16Guests.Length;id++)coop16Guests[id].hit=0;
+            e.Coop16Spare(coop16Stays);
+        }
+        // Has anybody not walked off?
+        bool Coop16Stays(A13.Condition c){
+            for(int id=0;id<coop16Guests.Length;id++){
+                if(!Coop16Read(id,out var who))continue;
+                switch(c.Is){
+                    case A13.Is.Near:if(Coop16ToActor(who,id,c.Actor)<c.Min)return true;break;
+                    case A13.Is.Away:{
+                        missions13.Coop16Place(c,out float x,out float y);
+                        if(Vector2.Distance(who.map,new Vector2(x,y))<=c.Radius)return true;
+                    }break;
+                    case A13.Is.In:if(who.vehicle>=0&&who.car==c.Actor)return true;break;
+                }
+            }
+            return false;
+        }
+
+        // ------------------------------------------------------------ host: the actors
+        // Where an actor is, when a friend's vehicle has it. Before the engine hears it.
+        void Coop16ActorAt(int k,Missions13Actor a,ref Vector2 at,ref float facing){
+            if(!coop16On||coop16Client)return;
+            int holder=a.kind==A13.Stuff.Vehicle?Coop16LoanHolder(k):-1;
+            int id=holder>0?holder:a.aboard?coop16Carrier[k]:0;
+            if(id>0&&Coop16Read(id,out var who)){at=who.walking?who.parked:who.map;facing=who.heading;}
+        }
+        // Where somebody getting out appears: beside the vehicle that carried them.
+        Vector2 Coop16Out(Missions13Actor a){
+            if(!coop16On||!coop16Client&&coop16Carrier[a.id]==0)return Missions13Door();
+            var side=a.at+Vector2.right*1.5f;
+            return town.Blocked(side,.3f)?a.at-Vector2.right*1.5f:side;
+        }
+        // True when co-op has moved the actor itself.
+        bool coop16Acting;
+        bool Coop16Act(Missions13Actor a,int k,float dt){
+            if(!coop16On||coop16Acting)return false;
+            if(a.kind==A13.Stuff.Vehicle){
+                int holder=Coop16LoanHolder(k);
+                if(holder>0&&Coop16Read(holder,out var h)){a.at=h.walking?h.parked:h.map;a.facing=h.heading;a.speed=0;return true;}
+            }
+            if(a.order==A13.Order.Ride){
+                if(a.down)return true;
+                if(a.aboard){
+                    if(!Coop16Read(coop16Carrier[k],out var c))Coop16Read(coop16Carrier[k]=0,out c);     // they left: the passenger is with the host
+                    a.at=c.walking?c.parked:c.map;a.speed=0;return true;
+                }
+                // To a car that has stopped near; a parked one only if nobody is sitting in one.
+                int best=-1;float near=0;int rank=-1;Coop16Who to=default;     // the borrowed vehicle, then any car with somebody in it, then a parked one
+                for(int id=0;id<coop16Guests.Length;id++){
+                    if(!Coop16Read(id,out var who)||!who.walking&&who.speed>=1||!who.walking&&!who.driving)continue;
+                    var spot=who.walking?who.parked:who.map;
+                    float d=(spot-a.at).sqrMagnitude;
+                    if(d>=60*60)continue;
+                    int r=who.walking?0:who.car>=0?2:1;
+                    if(r>rank||r==rank&&d<near){rank=r;near=d;best=id;to=who;}
+                }
+                a.speed=0;
+                if(best<0)return true;
+                var car2=to.walking?to.parked:to.map;
+                a.wait+=dt;
+                var side=WorldData.Direction(to.heading+Mathf.PI*.5f)*1.5f;
+                var door=town.Blocked(car2+side,.3f)?car2-side:car2+side;
+                bool there=Missions13Walk(a,door,1.7f,dt);
+                if(there||(a.at-car2).sqrMagnitude<6||a.wait>20/missions13Haste){a.aboard=true;a.at=car2;coop16Carrier[k]=best;}
+                return true;
+            }
+            if(a.order==A13.Order.Follow&&coop16Subject>0&&Coop16Read(coop16Subject,out var lead)){
+                var mine=player;player=lead.map;coop16Acting=true;
+                try{Missions13Act(a,k,dt);}finally{player=mine;coop16Acting=false;}
+                return true;
+            }
+            return false;
+        }
+        // Whose driving the followers follow.
+        Vector2 Coop16Lead(out bool drives){
+            if(coop16On&&coop16Subject>0&&Coop16Read(coop16Subject,out var who)){drives=!who.walking;return who.map;}
+            drives=!walking;return player;
+        }
+
+        // ------------------------------------------------------------ host: sending
+        static readonly byte[] coop16Utf=new byte[1024];
+        static void Coop16Text(Net16Writer w,string s){
+            s??="";if(s.Length>250)s=s.Substring(0,250);
+            int n=Encoding.UTF8.GetBytes(s,0,s.Length,coop16Utf,0);
+            w.U16(n);w.Bytes(coop16Utf,0,n);
+        }
+        static string Coop16Text(Net16Reader r){
+            int n=r.U16();
+            if(!r.Ok||n>coop16Utf.Length||n>r.Left){r.Ok=false;return "";}
+            for(int i=0;i<n;i++)coop16Utf[i]=(byte)r.Byte();
+            return Encoding.UTF8.GetString(coop16Utf,0,n);
+        }
+        void Coop16MissionEvent(in A13.Event e){
+            if(!coop16On||coop16Client)return;
+            var w=Coop16Begin16(C16Event);
+            w.Byte((int)e.Kind);w.I32(e.A);w.I32(e.B);w.I32(e.C);
+            w.F32(e.X);w.F32(e.Y);w.F32(e.Heading);w.F32(e.Seconds);
+            w.Byte(e.Kind==A13.EventKind.Cash||e.Kind==A13.EventKind.Done?missions13.Last.Activity:0);
+            Coop16Text(w,e.Text);Coop16Text(w,e.Who);
+            Coop16Send(w);
+        }
+        void Coop16SendMission(){
+            if(missions13==null||coop16Tick%2!=0||coop16.Count<2)return;
+            var w=Coop16Begin16(C16Mission);
+            var e=missions13;
+            w.I32(Coop16Stamp);
+            e.Coop16Write(w);
+            if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
+                var a=missions13Actors[k];
+                w.Byte((a.here?1:0)|(a.aboard?2:0)|(a.arrived?4:0)|(a.down?8:0));
+                w.Fixed32(a.at.x,100);w.Fixed32(a.at.y,100);w.Fixed16(Coop16Wrap(a.facing),10000);
+                w.Byte(Mathf.Clamp(Mathf.RoundToInt(a.speed*10),0,255));
+            }
+            Coop16Send(w,false);
+        }
+
+        // ------------------------------------------------------------ guest: hearing
+        void Coop16HearMission(Net16Reader r){
+            if(missions13==null)return;
+            int stamp=r.I32();
+            var e=missions13;
+            if(!e.Coop16Read(r)){r.Ok=false;return;}
+            coop16MissionHeard=true;
+            double now=Coop16Now;
+            if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
+                int flags=r.Byte();
+                float x=r.Fixed32(100,Coop16Edge),y=r.Fixed32(100,Coop16Edge),facing=r.Fixed16(10000),pace=r.Byte()*.1f;
+                if(!r.Ok)return;
+                coop16ActorFlags[k]=flags;coop16ActorSpeed[k]=pace;
+                coop16ActorTracks[k].Add(stamp,now,new Vector3(x,0,y),facing);
+            }
+        }
+        void Coop16HearEvent(Net16Reader r){
+            if(missions13==null)return;
+            int kind=r.Byte();
+            if(kind==C16Answered){var chose=Coop16Text(r);if(r.Ok)Missions13Sign(chose);return;}
+            var e=new A13.Event{Kind=(A13.EventKind)kind,A=r.I32(),B=r.I32(),C=r.I32()};
+            e.X=r.F32(-Coop16Edge,Coop16Edge);e.Y=r.F32(-Coop16Edge,Coop16Edge);e.Heading=r.F32();e.Seconds=r.F32();
+            int activity=r.Byte();e.Text=Coop16Text(r);e.Who=Coop16Text(r);
+            int activities=missions13Book.Activities.Length,actors=A13.Book.MaxActors;
+            if(!r.Ok||kind>(int)A13.EventKind.Quit||activity>=activities){r.Ok=false;return;}
+            switch(e.Kind){
+                case A13.EventKind.Message:if(e.A<0||e.A>=activities){r.Ok=false;return;}break;
+                case A13.EventKind.Release:
+                    if(e.A<0||e.A>=actors){r.Ok=false;return;}
+                    coop16ActorFlags[e.A]=0;coop16ActorTracks[e.A].Clear();
+                    break;
+                case A13.EventKind.PutActor:return;          // the actors come with the state
+                case A13.EventKind.Clock:return;             // the clock is the host's already
+                case A13.EventKind.PutPlayer:{
+                    // Everybody goes back together, on foot beside the host.
+                    Missions13DropLoan();
+                    var side=WorldData.Direction(e.Heading*Mathf.Deg2Rad+Mathf.PI*.5f)*(1.6f+Coop16Me);
+                    var at=new Vector2(e.X,e.Y)+side;
+                    if(town.Blocked(at,.3f))at=new Vector2(e.X,e.Y)-side;
+                    Coop16Place(at,e.Heading*Mathf.Deg2Rad);
+                    if(e.A<0)Missions13StepOut();
+                    return;
+                }
+            }
+            missions13.Coop16Event(e.Kind,activity,e.A,e.Text);
+            Missions13Event(in e);
+        }
+
+        // ------------------------------------------------------------ guest: each step
+        // In place of MissionsTick: nothing is decided here.
+        void Coop16MissionTick(float dt){
+            var e=missions13;
+            if(!coop16MissionHeard)return;
+            Missions13Buttons();
+            if(e.In.Talk>=0){var w=Coop16Begin16(C16Act);w.Byte(C16Talk);w.Byte(e.In.Talk);Coop16Send(w);}
+            e.In.Talk=e.In.Answer=-1;
+            Missions13Loaning(dt);
+            // Blows to the car, for whatever we carry.
+            float hit=0;
+            if(!walking&&!missions13Fresh&&dt>0){
+                float change=Mathf.Abs(speed-missions13PrevSpeed);
+                if(change>2&&change/dt>18)hit=change;
+                float g=Mathf.Abs(speed*Angle(missions13PrevHeading,heading)/dt)/9.81f;
+                missions13Lean=Mathf.Lerp(missions13Lean,Mathf.Min(g,2),1-Mathf.Exp(-dt/.2f));
+            }else missions13Lean=0;
+            missions13PrevSpeed=speed;missions13PrevHeading=heading;missions13Fresh=false;
+            if(hit>0){var w=Coop16Begin16(C16Hit);w.F32(Mathf.Min(hit,100));Coop16Send(w);}
+            if(cleanFrame&&lens!=null){
+                var f=lens.transform.forward;
+                var w=Coop16Begin16(C16Act);w.Byte(C16Shot);
+                w.F32(Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg);
+                w.F32(2*Mathf.Atan(Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad)*lens.aspect)*Mathf.Rad2Deg);
+                Coop16Send(w);
+            }
+            double now=Coop16Now;
+            for(int k=0;k<A13.Book.MaxActors;k++){
+                var a=missions13Actors[k];
+                bool wanted=e.State!=A13.State.Idle&&k<e.CastCount&&(coop16ActorFlags[k]&1)!=0&&coop16ActorTracks[k].Sample(now,out var p,out float facing);
+                if(!wanted){if(a.here)Missions13Release(k);continue;}
+                coop16ActorTracks[k].Sample(now,out p,out facing);
+                var at=new Vector2(p.x,p.z);
+                if(!a.here)Missions13Create(a,e.Now.Actors[k],at,facing);
+                a.at=a.target=at;a.facing=facing;a.speed=coop16ActorSpeed[k];a.travel+=a.speed*dt;
+                a.aboard=(coop16ActorFlags[k]&2)!=0;a.arrived=(coop16ActorFlags[k]&4)!=0;a.down=(coop16ActorFlags[k]&8)!=0;
+                if(k==missions13LoanActor){a.at=walking?parked:player;a.facing=walking?parkedHeading:heading;}
+                Missions13Show(a,dt);
+            }
+            for(int i=missions13Leaving.Count-1;i>=0;i--){
+                var a=missions13Leaving[i];a.wait+=dt;
+                if(a.wait>8){Missions13Destroy(a.body);missions13Leaving.RemoveAt(i);}else Missions13Show(a,dt);
+            }
+            Missions13GiversTick(dt);
+        }
+        // A guest starting, retrying or leaving asks the host. True when it was asked.
+        bool Coop16Ask(byte what,int which){
+            if(!coop16On||!coop16Client)return false;
+            var w=Coop16Begin16(C16Act);w.Byte(what);w.Byte(which);Coop16Send(w);
+            return true;
+        }
+        void Coop16HearAct(int from,Net16Reader r){
+            if(missions13==null)return;
+            int what=r.Byte();
+            var g=coop16Guests[from];
+            if(!g.heard)return;
+            switch(what){
+                case C16Talk:{
+                    int k=r.Byte();
+                    if(r.Ok&&k<missions13.CastCount&&missions13Actors[k].here&&(missions13Actors[k].at-g.map).sqrMagnitude<6*6){coop16Talker=from;coop16TalkActor=k;}
+                }break;
+                case C16Shot:{
+                    float bearing=r.F32(-360,360),width=r.F32(1,179);
+                    if(r.Ok){coop16Shooter=from;coop16ShotHeading=bearing;coop16ShotWidth=width;}
+                }break;
+                case C16Begin:{
+                    int i=r.Byte();
+                    if(r.Ok&&i<missions13Book.Activities.Length&&missions13.State==A13.State.Idle){
+                        Coop16Say(g.name+" started "+missions13Book.Activities[i].Texts[missions13Book.Activities[i].Title]);
+                        Missions13Begin(i);
+                    }
+                }break;
+                case C16Retry:Missions13Retry();break;
+                case C16Quit:if(missions13.State==A13.State.Stopped){missions13.Quit();Missions13Drain();}break;
+                default:r.Ok=false;break;
+            }
+        }
+    }
+}

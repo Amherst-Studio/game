@@ -9,7 +9,7 @@ namespace Amherst
 {
     // Radar and driving notes. Starts itself; play / errands / missions hooks are taken.
     // Off with -noradar. Probe: -radar15Probe.
-    public sealed class Radar15:MonoBehaviour
+    public sealed partial class Radar15:MonoBehaviour
     {
         const string Radar15SaveKey="amherst.radar.v1";
         const float Radar15Wide=220,Radar15High=150,Radar15Corner=16;
@@ -499,6 +499,7 @@ namespace Amherst
                 Radar15Mark(ride,player,heading,x,y,w,h,new Color(.45f,.78f,.95f),5.5f,true);
             for(int i=0;i<radar15Shop.Count;i++)
                 Radar15Mark(radar15Shop[i],player,heading,x,y,w,h,new Color(.86f,.78f,.52f),3.4f,false);
+            for(int i=0;i<4;i++)if(game.Coop16Player(i,out var at,out var colour))Radar15Mark(at,player,heading,x,y,w,h,colour,5.5f,true);
 
         }
 

@@ -377,6 +377,7 @@ namespace Amherst
         partial void FolkTick(float dt){
             if(!folkReady||dt<=0)return;
             folkWatch.Restart();
+            if(coop16Client&&Coop16MirrorFolk(dt))return;
             Vector2 eye=FolkEye;
             if((eye-folkCentre).sqrMagnitude>45*45){FolkClear();folkPrefill=Mathf.Max(folkPrefill,1);}
             folkCentre=eye;
@@ -395,22 +396,23 @@ namespace Amherst
                 if(folkCheck<=0){
                     folkCheck=.25f;
                     folkTarget=FolkWanted(eye);
-                    int extra=folkAlive-folkTarget;
+                    int extra=folkAlive-coop16FarFolk-folkTarget;
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
                         if(!f.alive||f.rag!=null)continue;
-                        float d=(f.map-eye).magnitude;
+                        float d=coop16On&&!coop16Client?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
                         bool seen=d<95&&Valley.Visible(data.World(f.map,1),1.5f);
                         f.hidden=seen?0:f.hidden+.25f;
                         if(d>FolkRetire||(extra>0&&!seen&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15)){FolkRemove(i);extra--;}
                     }
-                    for(int n=0;n<(StreetLife?4:3)&&folkAlive<folkTarget;n++)if(!FolkSpawn(eye,false))break;
+                    for(int n=0;n<(StreetLife?4:3)&&folkAlive-coop16FarFolk<folkTarget;n++)if(!FolkSpawn(eye,false))break;
                 }
             }
             if(StreetLife&&folkPrefill==0){
                 StreetTick(eye,dt,streetFill);streetFill=false;
             }
             folkSpawnMs=folkWatch.Elapsed.TotalMilliseconds;
+            if(coop16On&&!coop16Client&&folkPrefill==0)Coop16FolkAround();
             Rag10Tick(dt);
             for(int i=0;i<folks.Length;i++)if(folks[i].alive)FolkStep(i,folks[i],dt);
             FolkPublish();

@@ -176,6 +176,7 @@ namespace Amherst
         int Street13Wanted=>street13Stars==0?0:street13Stars<=2?2:street13Stars+1;
 
         void Street13PoliceTick(float dt){
+            if(coop16On&&Coop16Police(dt))return;
             if(street13Stars==0){street13Alert=30;return;}
             int out_=0;
             foreach(var c in street13Cops)if(c.on){
