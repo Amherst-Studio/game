@@ -75,7 +75,12 @@ namespace Amherst
             string size=auditTarget!=null?auditTarget.width+"x"+auditTarget.height:Screen.width+"x"+Screen.height;
             Debug.Log(FormattableString.Invariant($"AMHERST shot tour {rows.Count} shots {size} classic={Valley.Classic} quality={Valley.Quality:F2} offscreen={auditTarget!=null}"));
             yield return Settle(20);
-            foreach(var row in rows)yield return TakeShot(row);
+            foreach(var row in rows){
+                yield return TakeShot(row);
+                if(Valley.Has("-plainMeasure")&&plainProps.Count>0)yield return PlainMeasure(row.name);
+                yield return PlainTime(row.name);
+                yield return PlainColours(row.name);
+            }
             ReleaseCamera();
             Debug.Log("AMHERST shot tour passed");
         }
@@ -142,6 +147,7 @@ namespace Amherst
                 else Place(row.eye,bearing);
                 HoldCamera(data.World(row.eye,row.height),data.World(row.aim,row.height*.35f),row.fov);
             }
+            PlainRow(row);
             yield return Settle(24);
             shotFrame.Clear();shotMain.Clear();shotGpu.Clear();
             float began=Valley.Time;
