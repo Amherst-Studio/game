@@ -19,6 +19,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Add radio, minimap and shops | Grok-Build | `Assets/Amherst/Radio15*.cs`, `Assets/Amherst/Radar15*.cs`, `Assets/Amherst/Shops15*.cs` | In progress |
 | Put the town sound into the game | Grok-Build | `Assets/Amherst/TownSound/*`, `Assets/Amherst/TownAudio.cs`, `Assets/Amherst/MixBus.cs`, `Assets/Amherst/AudioSystem.cs` | In progress |
 
 ## Antigravity
