@@ -36,7 +36,7 @@ namespace Amherst.Town
                 make.Invoke(null,new object[]{DataPath,RendererType.UniversalRenderer,false,"Renderer"});
                 data=AssetDatabase.LoadAssetAtPath<UniversalRendererData>(DataPath);
             }
-            data.renderingMode=RenderingMode.ForwardPlus;
+            data.renderingMode=RenderingMode.ForwardPlus;data.depthPrimingMode=DepthPrimingMode.Auto;     // why: Gfx15.cs
             Feature<SurfaceCacheGIRendererFeature>(data,"Surface Cache");Feature<ScreenSpaceReflectionRendererFeature>(data,"Screen Space Reflection");
             Feature<ScreenSpaceAmbientOcclusion>(data,"Screen Space Ambient Occlusion");   // its values: Contact18.cs
             Feature<DecalRendererFeature>(data,"Decal");

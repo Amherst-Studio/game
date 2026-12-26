@@ -144,6 +144,9 @@ namespace Amherst
             bool shade18=New18.On(New18.Shade);
             foreach(var part in gfx15Asset.rendererDataList)if(part!=null)foreach(var feature in part.rendererFeatures)
                 if(feature is SurfaceCacheGIRendererFeature)feature.SetActive(!shade18||bounceLight.enabled.value);
+            // The depth of everything solid is drawn first in any case, for contact shade and bounced light. With depth priming only
+            // the front surface is lit then: leaves lie in many layers, and each layer looked up the bounced light.
+            if(gfx15Asset.scriptableRenderer is UniversalRenderer drawer)drawer.depthPrimingMode=G15.Get("priming",1)>.5f?DepthPrimingMode.Auto:DepthPrimingMode.Disabled;
             RenderSettings.ambientIntensity=o.gi>0?1:G15.Get("ambient",shade18?1:2.2f);DynamicGI.UpdateEnvironment();
             bounceLight.volumeDistanceFallback.Override(G15.Get("giFar",1)>0);
             bounceLight.volumeSize.Override(G15.Get("giSize",256));bounceLight.volumeCascadeCount.Override((int)G15.Get("giCascades",4));
