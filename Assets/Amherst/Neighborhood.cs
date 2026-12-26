@@ -85,6 +85,7 @@ namespace Amherst
             }
             fronts[16].SetColor("_BaseColor",new Color(.55f,.50f,.56f));
             fronts[14].SetFloat("_House",1);
+            Glass18.Add(windows,Glass18.Town);Glass18.Add(fronts[9],Glass18.Market);Glass18.Add(fronts[10],Glass18.Classroom);Glass18.Add(fronts[14],Glass18.House);
             for(int k=12;k<=13;k++){
                 var texture=fronts[k].GetTexture("_BaseMap");
                 texture.filterMode=FilterMode.Trilinear;texture.anisoLevel=8;
@@ -226,18 +227,22 @@ namespace Amherst
         public void Sky(Texture sky,bool day,int weather,Vector3 sun){
             LampSky(day);
             if(hearthGlass){
-                hearthGlass.SetTexture("_SkyLayer",sky);
-                hearthGlass.SetFloat("_Grey",weather==0?0:1);
-                hearthGlass.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
-                hearthGlass.SetFloat("_Evening",day?0:1);
+                Glass18.Add(hearthGlass,Glass18.Cherry);
+                var old=Glass18.Old(hearthGlass);
+                old.SetTexture("_SkyLayer",sky);
+                old.SetFloat("_Grey",weather==0?0:1);
+                old.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
+                old.SetFloat("_Evening",day?0:1);
             }
             for(int i=9;i<=14;i++){
                 if(i>10&&i!=14)continue;
-                fronts[i].SetTexture("_SkyLayer",sky);
-                fronts[i].SetFloat("_Grey",weather==0?0:1);
-                fronts[i].SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
-                fronts[i].SetFloat("_Evening",day?0:1);
+                var old=Glass18.Old(fronts[i]);
+                old.SetTexture("_SkyLayer",sky);
+                old.SetFloat("_Grey",weather==0?0:1);
+                old.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
+                old.SetFloat("_Evening",day?0:1);
             }
+            Glass18.Tick();
         }
         int highResWood,highResLeaves;
         readonly List<Matrix4x4>[] closeTrees=new List<Matrix4x4>[18];
