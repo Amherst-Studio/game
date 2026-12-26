@@ -236,6 +236,7 @@ namespace Amherst
         // Each car on the street: in a hard left turn, from the driver's side, from the driver's seat and standing.
         IEnumerator Course18Pictures(){
             string folder=Path.Combine(TestFolder,"course18");Directory.CreateDirectory(folder);
+            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             for(int id=-2;id<Neighborhood.Shapes18;id++){
                 string key=id==-2?"coupe":id==-1?"gt":"street"+id;
@@ -250,14 +251,29 @@ namespace Amherst
                 yield return Course18Look(folder,key+"-driver",new Vector3(-2.6f,1.35f,1.0f),new Vector3(-.3f,.95f,-.1f));
                 hood=false;cockpit=true;seatFresh=true;
                 for(int i=0;i<40;i++){Motor(Step,0,0,true);if(i%2==1)yield return null;}
-                yield return Shot("course18/"+key+"-seat");
+                yield return Course18Draw(12);
+                Course18Save(folder,key+"-seat");
                 cockpit=false;
             }
             Course18Take(-2);
         }
         IEnumerator Course18Look(string folder,string name,Vector3 eye,Vector3 look){
             var p=chassis.position;var r=Quaternion.Euler(0,chassis.rotation.eulerAngles.y,0);
-            yield return Crash8Shot(folder,name,p+r*eye,p+r*look);
+            HoldCamera(p+r*eye,p+r*look,50);
+            yield return Course18Draw(12);
+            Course18Save(folder,name);
+            ReleaseCamera();
+        }
+        // Without a window nothing is drawn by itself. A few frames, so that shadows and smoothing settle.
+        IEnumerator Course18Draw(int frames){
+            for(int i=0;i<frames;i++){if(Application.isBatchMode)lens.Render();yield return null;}
+            if(Application.isBatchMode)lens.Render();else yield return new WaitForEndOfFrame();
+        }
+        void Course18Save(string folder,string name){
+            var image=CaptureView();
+            File.WriteAllBytes(Path.Combine(folder,name+".png"),image.EncodeToPNG());
+            Destroy(image);
+            Debug.Log("COURSE18 picture "+name);
         }
 
         sealed class Course18Seen {public Vector2 at,rear,forward;public float travel,steer,speed;public int frame,told=-999;}

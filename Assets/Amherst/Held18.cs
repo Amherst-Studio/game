@@ -27,5 +27,18 @@ namespace Amherst
             var up=chassis.rotation*Vector3.up;var v=chassis.linearVelocity;
             return $"wheels down {down}{ground}, upright {up.y:0.00}, {chassis.position.y-data.Height(player):0.00} m over the road, speed {v.magnitude:0.00}, throttle {throttle:0.00}; touching {(text.Length>0?text.ToString():"nothing")} | stars {street13Stars}, police within 12 m {cops}, loose cars {loose}, traffic {traffic.Count}, parked near {parkedNear.Count}";
         }
+        // Every fixed thing around a place.
+        string Near18(Vector2 at,float room){
+            var text=new System.Text.StringBuilder();
+            if(solid8!=null){
+                var near=new Solid8Shape[64];int n=solid8.Query(at,room,near);
+                for(int i=0;i<n;i++){
+                    var s=near[i];
+                    if(s.dead||(s.c-at).magnitude-s.Reach>room)continue;
+                    text.Append(text.Length>0?"; ":"").Append($"{s.source} at {s.c} {(s.circle?"radius "+s.r.ToString("0.00"):$"{s.hx*2:0.0} x {s.hz*2:0.0}")} height {s.y1-s.y0:0.0}{(s.strength>0?" breaks":"")}");
+                }
+            }
+            return text.Length>0?text.ToString():"nothing fixed";
+        }
     }
 }

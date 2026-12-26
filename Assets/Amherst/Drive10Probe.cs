@@ -286,6 +286,54 @@ namespace Amherst
         }
 
         // A lap of town streets in the right-hand lane.
+        // The test driver's eyes for fixed things. An arc of the rear axle is free when nothing fixed comes under the car.
+        readonly Solid8Shape[] way18Near=new Solid8Shape[96];int way18Count;
+        float way18Until,way18Steer;bool way18Back;
+        bool Way18Hits(Vector2 rear,float h){
+            var d=Direction(h);
+            for(int i=0;i<way18Count;i++){
+                var s=way18Near[i];
+                if(s.dead||s.strength>0||s.y1-s.y0<.25f)continue;
+                for(int k=0;k<4;k++){
+                    var p=rear+d*(k*1.15f-.3f)-s.c;float gap;
+                    if(s.circle)gap=p.magnitude-s.r;
+                    else gap=new Vector2(Mathf.Max(0,Mathf.Abs(Vector2.Dot(p,s.axis))-s.hx),Mathf.Max(0,Mathf.Abs(p.x*s.axis.y-p.y*s.axis.x)-s.hz)).magnitude;
+                    if(gap<1.05f)return true;
+                }
+            }
+            return false;
+        }
+        void Way18Fetch(){way18Count=solid8==null?0:solid8.Query(player,12,way18Near);}
+        // How far along an arc the car gets; where it ends.
+        float Way18Arc(float steer,float length,bool back,out Vector2 end,out float h){
+            end=player-Direction(heading)*1.38f;h=heading;
+            const float step=.3f;float went=0;bool began=Way18Hits(end,h);
+            for(;went<length;went+=step){
+                float ds=back?-step:step;h+=ds*Mathf.Tan(steer)/2.75f;end+=Direction(h)*ds;
+                bool hit=Way18Hits(end,h);
+                if(!hit)began=false;                // it may move out of a touch it starts in
+                else if(!began||went>1)break;
+            }
+            return went;
+        }
+        bool Way18Free(Vector2 aim){
+            Way18Fetch();
+            var from=player-Direction(heading)*1.38f;var to=aim-from;float far=Mathf.Min(8,to.magnitude),h=Heading(to);
+            for(float d=1;d<far;d+=.6f)if(Way18Hits(from+to.normalized*d,Mathf.LerpAngle(heading*Mathf.Rad2Deg,h*Mathf.Rad2Deg,d/far)*Mathf.Deg2Rad))return false;
+            return true;
+        }
+        void Way18Look(Vector2 aim,Vector2 along,bool nosed){
+            Way18Fetch();
+            float best=float.MaxValue;
+            for(int back=0;back<2;back++)for(int k=-3;k<=3;k++){
+                float steer=k*.17f,length=back==1?4:6,went=Way18Arc(steer,length,back==1,out var end,out float h);
+                float cost=(length-went)*2.5f+(back==1?3.5f:0)+(went<1.2f?40:0)+(nosed&&back==0?8:0);
+                var ray=aim-end;
+                cost+=ray.magnitude*.6f+Mathf.Abs(Angle(h,Heading(ray)))*2.2f+Mathf.Abs(Angle(h,Heading(along)))*.8f;
+                if(cost>=best)continue;
+                best=cost;way18Steer=steer;way18Back=back==1;way18Until=back==1?2.6f:.5f;
+            }
+        }
         IEnumerator Drive10Route(string title,bool busy){
             Vector2[] corners={new Vector2(-380,1420),new Vector2(-250,1900),new Vector2(-560,1800),new Vector2(-380,1420)};
             var line=new List<Vector2>();
@@ -315,7 +363,8 @@ namespace Amherst
             Place(lane[0],Heading(lane[4]-lane[0]));town.Stream(lane[0],true);
             yield return Settle(20);
             speed=0;Engage();SolidWorldLive=true;
-            int at=0;float t=0,worst=0,sum=0,top=0,lat=0;int count=0,hits=crash8Impacts,rules=crash8RuleHits;int seen=hits,backed=0;bool lost=false;float stuck=0,backing=0,heldFor=0,heldMost=0;int furthest=0;Vector2 worstAt=default;
+            if(busy)foreach(var spot in new[]{new Vector2(-407.34f,1647.12f),new Vector2(-337.62f,1742.21f)})Debug.Log($"DRIVEPROBE stands near {spot}: {Near18(spot,5.5f)}");
+            int at=0;float t=0,worst=0,sum=0,top=0,lat=0;int count=0,hits=crash8Impacts,rules=crash8RuleHits;int seen=hits,backed=0;bool lost=false;float stuck=0,heldFor=0,heldMost=0,backedLeast=99;int furthest=0,reversed=0;bool planning=false;way18Until=0;Vector2 from18=default;Vector2 worstAt=default;
             while(at<use-4&&t<420){
                 float near=float.MaxValue;
                 for(int i=at;i<Mathf.Min(use,at+15);i++){float g=(lane[i]-player).sqrMagnitude;if(g<near){near=g;at=i;}}
@@ -338,12 +387,26 @@ namespace Amherst
                 motoring=true;
                 // This is about driving: no arrest and no clinic on the way.
                 street13Health=Street13MaxHealth;if(street13Stars>0)StreetSetStars(0);
-                // Nosed into something: back off with the wheel turned the other way, as a person would.
+                // Off the lane, or something fixed between here and the lane: look for a free way back, forwards or backwards.
                 stuck=v<.4f?stuck+Step:0;
-                if(stuck>2.5f&&backing<=0){backing=1.8f;stuck=0;backed++;
-                    if(backed<=12)Debug.Log($"DRIVEPROBE route held {backed} at {player} after {D(t)} s by {Held18()}");}
-                if(backing>0){backing-=Step;Motor(Step,-1,-turn,false);}
-                else Motor(Step,v<limit-.3f?1:v>limit+1?-1:0,turn,false);
+                if(!planning&&(stuck>2.5f||cross>.8f&&!Way18Free(lane[Mathf.Min(use-1,reach)])))planning=true;
+                else if(planning&&cross<.6f&&stuck<.1f&&Way18Free(lane[Mathf.Min(use-1,reach)])){planning=false;way18Until=0;}
+                if(planning){
+                    way18Until-=Step;
+                    if(way18Until<=0||stuck>1.2f&&Vector2.Distance(player,from18)<.3f){
+                        bool nosed=stuck>1.2f;
+                        if(nosed){backed++;if(backed<=12)Debug.Log($"DRIVEPROBE route held {backed} at {player} after {D(t)} s by {Held18()}");}
+                        Way18Look(lane[Mathf.Min(use-1,at+4)],lane[Mathf.Min(use-1,at+7)]-lane[Mathf.Min(use-1,at+3)],nosed);
+                        from18=player;stuck=0;
+                        if(way18Back)reversed++;
+                    }
+                    float want=way18Steer*Mathf.Rad2Deg;
+                    int wheel=want>steerDegrees+1.5f?1:want<steerDegrees-1.5f?-1:0;
+                    if(way18Back){
+                        Motor(Step,v>2.2f&&Vector2.Dot(SolidMap(chassis.linearVelocity),Direction(heading))<0?0:-1,wheel,false);
+                        if(way18Until-Step<=0)backedLeast=Mathf.Min(backedLeast,Vector2.Distance(player,from18));
+                    }else Motor(Step,v<3?.6f:v>4?-1:0,wheel,false);
+                }else Motor(Step,v<limit-.3f?1:v>limit+1?-1:0,turn,false);
                 t+=Step;
                 if(!motoring){lost=true;break;}
                 if(crash8Impacts!=seen&&seen-hits<14){seen=crash8Impacts;
@@ -353,7 +416,7 @@ namespace Amherst
                 if(Mathf.RoundToInt(t*100)%2==0)yield return null;
             }
             Drive10Check(title,!lost&&at>=use-4&&(busy?heldMost<20:worst<2.6f&&sum/Mathf.Max(1,count)<.6f),
-                $"{(use-1)*2} m of streets in {D(t)} s, reached point {at}/{use}, off the lane line mean {D(sum/Mathf.Max(1,count))} m worst {D(worst)} m at {worstAt}, top {D(top*3.6f)} km/h, cornering {D(lat/9.81f)} g, hits {crash8Impacts-hits}, backed off {backed} times, longest without getting on {D(heldMost)} s, pushed {shove18Count} cars, map pushes {crash8RuleHits-rules}");
+                $"{(use-1)*2} m of streets in {D(t)} s, reached point {at}/{use}, off the lane line mean {D(sum/Mathf.Max(1,count))} m worst {D(worst)} m at {worstAt}, top {D(top*3.6f)} km/h, cornering {D(lat/9.81f)} g, hits {crash8Impacts-hits}, nosed into something {backed} times, reversed {reversed} times{(reversed>0?$" (each at least {D(backedLeast)} m)":"")}, longest without getting on {D(heldMost)} s, pushed {shove18Count} cars, map pushes {crash8RuleHits-rules}");
         }
 
         // Pictures: body roll, braking dive, marks and smoke after a handbrake turn, tracks on grass.
