@@ -137,9 +137,9 @@ namespace Amherst
             int w=BitConverter.ToInt32(file,4),h=BitConverter.ToInt32(file,8),mips=BitConverter.ToInt32(file,12),at=16;
             var made=new Texture2D[4];
             for(int i=0;i<4;i++){
-                bool lamp=i>1;int small=lamp?2:i,x=w>>small,y=h>>small,levels=Mathf.Max(1,mips-small),size=0;
-                for(int k=0;k<levels;k++)size+=(Mathf.Max(1,x>>k)+3)/4*((Mathf.Max(1,y>>k)+3)/4)*(lamp?8:16);
-                var tex=made[i]=new Texture2D(x,y,lamp?TextureFormat.DXT1:TextureFormat.BC7,levels,i>0){
+                bool lamp=i>1,rich=i==1;int small=lamp?2:i,x=w>>small,y=h>>small,levels=Mathf.Max(1,mips-small),size=0;
+                for(int k=0;k<levels;k++)size+=(Mathf.Max(1,x>>k)+3)/4*((Mathf.Max(1,y>>k)+3)/4)*(rich?16:8);
+                var tex=made[i]=new Texture2D(x,y,rich?TextureFormat.BC7:TextureFormat.DXT1,levels,i>0){
                     name="Cars "+i,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=lamp?1:4};
                 var raw=new Unity.Collections.NativeArray<byte>(size,Unity.Collections.Allocator.Temp);
                 Unity.Collections.NativeArray<byte>.Copy(file,at,raw,0,size);at+=size;
