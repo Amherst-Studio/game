@@ -34,6 +34,20 @@ namespace Amherst
         internal bool Events16Resident(Vector2 map)=>town!=null&&town.Tile(map)!=null;
         internal bool Events16Clear(Vector2 at)=>town!=null&&!town.Blocked(at,.35f)&&!town.InBuilding(at);
         internal bool Events16Indoors(Vector2 at)=>town!=null&&town.InBuilding(at);
+        // The encounter's goals on the full map, in gold like the other goals.
+        readonly List<Vector2> events16MapSpots=new List<Vector2>(2);
+        internal int Events16MapDrawn;
+        void Events16Map(in Valley.MapView view){
+            Events16Host.Events16Marks(events16MapSpots);
+            int drawn=0;
+            foreach(var spot in events16MapSpots){
+                var p=view.Project(spot);
+                if(!view.Inside(p,-6))continue;
+                float r=view.small?4:7;
+                Circle(p,r+2,Ink,dot);Circle(p,r,Gold,dot);drawn++;
+            }
+            if(!view.small)Events16MapDrawn=drawn;
+        }
         internal void Events16OnFoot(){
             if(walking)return;
             speed=0;ToggleCar();
@@ -370,6 +384,7 @@ namespace Amherst
             Events16WatchPlace(game);
             float dt=Valley.Paused?0:Valley.Dt;
             if(events16SayLeft>0&&dt>0)events16SayLeft-=dt;
+            if(Pad16.Lost){events16HoldArmed=false;events16Hold=0;}      // an unplugged pad did not finish the press
             if(Valley.Paused||game.Events16Clean||Valley.Page!=0)return;
             if(!Valley.Testing||events16Probe||Pad16.Testing)Events16ReadKeys(game,dt);
             if(events16LiveOn)Events16LiveTick(game,dt);
