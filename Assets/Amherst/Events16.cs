@@ -518,7 +518,6 @@ namespace Amherst
         bool Events16KeyTaken(Homecoming game){
             if(game.Events16MissionWantsE)return true;
             if(Shops15Host.Events16ShopWantsE)return true;
-            if(game.Events16NearCar)return true;
             return false;
         }
 
@@ -1161,13 +1160,10 @@ namespace Amherst
             if(mesh==null||sub<0||sub>=mesh.subMeshCount)return false;
             var v=mesh.vertices;var t=mesh.GetTriangles(sub);
             if(t.Length<3)return false;
-            var a=v[t[0]];var b=v[t[1]];var c=v[t[2]];
-            var n=Vector3.Cross(b-a,c-a);
-            if(n.sqrMagnitude<1e-10f)return false;
-            var mid=(a+b+c)/3f;
-            var away=mid-mesh.bounds.center;
-            if(away.sqrMagnitude<1e-8f)away=n;
-            dot=Vector3.Dot(n.normalized,away.normalized);
+            // Volume with a sign: every closed part that is wound the wrong way takes away from it.
+            var mid=mesh.bounds.center;
+            for(int i=0;i<t.Length;i+=3)dot+=Vector3.Dot(v[t[i]]-mid,Vector3.Cross(v[t[i+1]]-mid,v[t[i+2]]-mid))/6;
+            var size=mesh.bounds.size;dot/=Mathf.Max(1e-6f,size.x*size.y*size.z);
             return dot>.02f;
         }
 
