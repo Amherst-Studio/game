@@ -198,6 +198,7 @@ namespace Amherst
         // ------------------------------------------------------------ knocked out, arrested
         void Street13Begin(int outcome){
             if(Coop16Arrested(outcome)||street13Outcome!=0)return;
+            Window16Shut();
             street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
             if(outcome==1)street13KnockOuts++;else street13Arrests++;
             if(!walking){speed=0;cruise=false;ParkPhysics();}

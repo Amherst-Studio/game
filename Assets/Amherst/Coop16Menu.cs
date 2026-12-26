@@ -62,7 +62,7 @@ namespace Amherst
             var r=new Rect(x,y,w,40);
             Fill(r.x,r.y,r.width,r.height,coop16Field==field?new Color(.2f,.29f,.33f):new Color(.09f,.14f,.17f));
             Text(coop16Field==field?value+"_":value,x+12,y,w-20,40,20,Milk,bold);
-            if(GUI.Button(r,GUIContent.none,GUIStyle.none))coop16Field=field;
+            if(GUI.Button(r,GUIContent.none,GUIStyle.none)||Pad16.Field(name,r))coop16Field=field;
         }
         bool Coop16PageDraw(){
             if(page!=Coop16PageId)return false;

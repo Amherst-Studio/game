@@ -355,7 +355,7 @@ namespace Amherst
             }else missions13Lean=0;
             missions13PrevSpeed=speed;missions13PrevHeading=heading;missions13Fresh=false;
             if(hit>0){var w=Coop16Begin16(C16Hit);w.F32(Mathf.Min(hit,100));Coop16Send(w);}
-            if(cleanFrame&&lens!=null){
+            if(cleanFrame&&!window16&&lens!=null){
                 var f=lens.transform.forward;
                 var w=Coop16Begin16(C16Act);w.Byte(C16Shot);
                 w.F32(Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg);

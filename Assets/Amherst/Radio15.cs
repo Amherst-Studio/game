@@ -138,12 +138,12 @@ namespace Amherst
             if(game.Radio15PhoneUp||game.Radio15Mask(Radio15Hold))return;
             var keys=Keyboard.current;
             var mouse=Mouse.current;
-            bool hold=keys!=null&&(keys[Radio15Hold].isPressed||keys[Key.RightAlt].isPressed);
+            bool hold=keys!=null&&(keys[Radio15Hold].isPressed||keys[Key.RightAlt].isPressed)||Pad16.RadioHold;
             if(hold&&!radio15WasHold)radio15Pick=radio15On?radio15Station+1:0;
             radio15Wheel=hold;
             if(hold){
-                bool left=keys!=null&&keys[Key.LeftArrow].wasPressedThisFrame;
-                bool right=keys!=null&&keys[Key.RightArrow].wasPressedThisFrame;
+                bool left=keys!=null&&keys[Key.LeftArrow].wasPressedThisFrame||Pad16.RadioLeft;
+                bool right=keys!=null&&keys[Key.RightArrow].wasPressedThisFrame||Pad16.RadioRight;
                 if(left&&!radio15WasLeft)radio15Pick=(radio15Pick+6)%7;
                 if(right&&!radio15WasRight)radio15Pick=(radio15Pick+1)%7;
                 radio15WasLeft=left;radio15WasRight=right;
