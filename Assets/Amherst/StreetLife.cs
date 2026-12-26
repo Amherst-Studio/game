@@ -125,10 +125,12 @@ namespace Amherst
             if(Has(f,StreetKit.Item.Backpack)&&!sitting){
                 // On the back and shoulders of this very body; the straps go round to the chest.
                 var who=people20.source.people[f.rig];
-                Vector3 top=chest+Vector3.up*(who.shoulder*f.scale),ahead=facing*Vector3.forward;
+                // Bodies measured before the straps existed have no shoulder yet: take an ordinary one.
+                bool known=who.shoulder>.05f&&who.shoulder<.4f;float shoulder=known?who.shoulder:.19f,chestward=known?who.front:.11f;
+                Vector3 top=chest+Vector3.up*(shoulder*f.scale),ahead=facing*Vector3.forward;
                 Put(StreetKit.Item.Backpack,top-ahead*(who.back*f.wide),f.trim);
-                float deep=who.back+who.front+.03f;
-                streetKit.Add(StreetKit.Item.Straps,f.trim,Matrix4x4.TRS(top+Vector3.up*.012f+ahead*((who.front-who.back)*.5f*f.wide),facing,new Vector3(f.wide,.36f*f.scale,deep*f.wide)));
+                float deep=who.back+chestward+.03f;
+                streetKit.Add(StreetKit.Item.Straps,f.trim,Matrix4x4.TRS(top+Vector3.up*.012f+ahead*((chestward-who.back)*.5f*f.wide),facing,new Vector3(f.wide,.36f*f.scale,deep*f.wide)));
             }
             if(Has(f,StreetKit.Item.Shoulder)&&!sitting)Put(StreetKit.Item.Shoulder,chest,f.trim);
             if(Has(f,StreetKit.Item.Tote)&&!sitting&&!Has(f,StreetKit.Item.Umbrella)&&frame!=FolkLooks.FirstPhone)Put(StreetKit.Item.Tote,hand,f.coat+3);
