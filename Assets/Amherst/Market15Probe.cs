@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 
@@ -127,6 +128,111 @@ namespace Amherst
                     Check(kept,"knock out leaves holdings",kept?"1":"0");
                     int div=0;for(int i=0;i<Market15Host.Market15Count;i++)if(host.Market15Div[i]>0)div++;
                     Check(div==4,"four dividends",div.ToString());
+
+                    var glass=Homecoming.Phone14GlassSheet;
+                    var bar=Homecoming.Phone14BarSheet;
+                    var rects=new List<Rect>(48);
+                    int badLayout=0;float worstY=0f;
+                    void VerifyRects(List<Rect> list){
+                        for(int k=0;k<list.Count;k++){
+                            var r=list[k];
+                            if(r.yMax>worstY)worstY=r.yMax;
+                            bool inside=r.xMin>=glass.xMin&&r.xMax<=glass.xMax&&r.yMin>=glass.yMin&&r.yMax<=glass.yMax;
+                            if(!inside||r.Overlaps(bar))badLayout++;
+                        }
+                    }
+                    Homecoming.Phone14HomeRects(false,rects);VerifyRects(rects);
+                    Homecoming.Phone14HomeRects(true,rects);VerifyRects(rects);
+                    Homecoming.Market15ListRects(rects);VerifyRects(rects);
+                    for(int mask=0;mask<16;mask++){
+                        Homecoming.Market15CoRects((mask&1)!=0,(mask&2)!=0,(mask&4)!=0,(mask&8)!=0,rects);
+                        VerifyRects(rects);
+                    }
+                    Check(badLayout==0,"phone home and market layout clear of bar",badLayout+" maxY="+worstY.ToString("0.0",CultureInfo.InvariantCulture)+" barY="+bar.yMin.ToString("0.0",CultureInfo.InvariantCulture));
+
+                    game.Market15ShowCompany(1);
+                    int baseRows=game.Market15Rows();
+                    float p0=host.market15Price[1];
+                    game.Market15Press(11);
+                    float expectDn=Mathf.Clamp((float)Math.Round(p0*.99f,2),4f,480f);
+                    bool dnOk=Mathf.Abs(game.Market15LimitTarget-expectDn)<.005f;
+                    game.Market15Press(9);
+                    bool confirmRowOk=game.Market15Rows()==baseRows+1;
+                    game.Market15Press(13);
+                    bool limBuyOk=host.market15LimSide[1]==1&&Mathf.Abs(host.market15LimPrice[1]-expectDn)<.005f&&Mathf.Abs(host.market15LimPrice[1]-p0)>.01f;
+                    game.Market15Press(13);
+                    bool cancelOk=host.market15LimSide[1]==0;
+                    host.Market15Buy(game,1,1,out _);
+                    game.Market15Press(12);
+                    game.Market15Press(12);
+                    float expectUp=Mathf.Clamp((float)Math.Round(Mathf.Clamp((float)Math.Round(expectDn*1.01f,2),4f,480f)*1.01f,2),4f,480f);
+                    bool upOk=Mathf.Abs(game.Market15LimitTarget-expectUp)<.005f&&game.Market15LimitTarget>p0;
+                    game.Market15Press(10);
+                    game.Market15Press(13);
+                    bool limSellOk=host.market15LimSide[1]==2&&Mathf.Abs(host.market15LimPrice[1]-expectUp)<.005f;
+                    host.Market15CancelLimit(1);
+                    host.Market15Sell(game,1,1,out _);
+                    Check(baseRows==13&&dnOk&&confirmRowOk&&limBuyOk&&cancelOk&&upOk&&limSellOk,"market limit 1% controls",
+                        baseRows+" "+expectDn.ToString("0.00",CultureInfo.InvariantCulture)+" "+expectUp.ToString("0.00",CultureInfo.InvariantCulture));
+
+                    // Max limit buy sized at max(spot, limit) including spread & fee, and recomputed on +1% while pending.
+                    game.Market15ShowCompany(1);
+                    float spot1=host.market15Price[1];
+                    int cashMax=game.StreetCash;
+                    game.Market15Press(6); // Max
+                    for(int k=0;k<5;k++)game.Market15Press(12); // +1%
+                    game.Market15Press(9); // Limit buy (pend 3)
+                    for(int k=0;k<3;k++)game.Market15Press(12); // +1% while pend 3
+                    float hiLim=game.Market15LimitTarget;
+                    game.Market15Press(13); // Confirm
+                    int hiShares=host.market15LimShares[1];
+                    int expectHi=host.Market15MaxBuyAt(hiLim,cashMax);
+                    bool hiSizedOk=hiLim>spot1&&host.market15LimSide[1]==1&&hiShares==expectHi
+                        &&hiShares>0&&host.Market15BuyCostAt(hiLim,hiShares)<=cashMax
+                        &&host.Market15BuyCostAt(hiLim,hiShares+1)>cashMax;
+                    host.Market15CancelLimit(1);
+
+                    // Below spot: Max limit buy still uses max(spot, limit) = spot.
+                    game.Market15ShowCompany(1);
+                    game.Market15Press(6);
+                    for(int k=0;k<5;k++)game.Market15Press(11); // -1%
+                    float loLim=game.Market15LimitTarget;
+                    game.Market15Press(9);
+                    game.Market15Press(13);
+                    int loShares=host.market15LimShares[1];
+                    int expectLo=host.Market15MaxBuyAt(spot1,cashMax);
+                    bool loSizedOk=loLim<spot1&&host.market15LimSide[1]==1&&loShares==expectLo;
+                    host.Market15CancelLimit(1);
+                    Check(hiSizedOk&&loSizedOk,"market max limit buy sizing",
+                        hiShares+"=="+expectHi+" "+loShares+"=="+expectLo);
+
+                    // A resting limit buy that fails for lack of cash stays active and notifies once, then fills when cash returns.
+                    int h2=host.market15Shares[2];
+                    int wantShares=10;
+                    int cashBefore=game.StreetCash;
+                    int drain=Mathf.Max(0,cashBefore-5);
+                    if(drain>0)game.StreetPay(-drain,"probe");
+                    host.Market15PlaceLimit(2,1,wantShares,480f,out _);
+                    host.market15FillNote=null;host.market15Banner=null;host.market15BannerWait=99f;
+                    host.Market15Advance(10f,14f,0);
+                    bool stayed1=host.market15LimSide[2]==1&&host.market15LimShares[2]==wantShares&&host.market15Shares[2]==h2;
+                    bool toldOnce=!string.IsNullOrEmpty(host.market15FillNote)
+                        &&host.market15FillNote.IndexOf("cash",StringComparison.OrdinalIgnoreCase)>=0
+                        &&host.market15Banner==host.market15FillNote;
+                    host.market15FillNote=null;host.market15Banner=null;host.market15BannerWait=99f;
+                    host.Market15Advance(10f,14f,0);
+                    bool stayed2=host.market15LimSide[2]==1&&host.market15LimShares[2]==wantShares&&host.market15Shares[2]==h2;
+                    bool silentAgain=host.market15FillNote==null&&host.market15Banner==null;
+                    if(drain>0)game.StreetPay(drain,"probe");
+                    int needNow=host.Market15BuyCost(2,wantShares);
+                    int extraTop=game.StreetCash<needNow?needNow-game.StreetCash+100:0;
+                    if(extraTop>0)game.StreetPay(extraTop,"probe");
+                    host.Market15Advance(10f,14f,0);
+                    bool filledAfter=host.market15LimSide[2]==0&&host.market15Shares[2]==h2+wantShares;
+                    if(filledAfter)host.Market15Sell(game,2,wantShares,out _);
+                    else host.Market15CancelLimit(2);
+                    Check(stayed1&&toldOnce&&stayed2&&silentAgain&&filledAfter,"market limit cash fail stays and tells once",
+                        $"{(stayed1?1:0)}{(toldOnce?1:0)}{(stayed2?1:0)}{(silentAgain?1:0)}{(filledAfter?1:0)}");
                 }else Check(false,"game for trade", "0");
 
                 Check(fails==0,"market15",fails.ToString());

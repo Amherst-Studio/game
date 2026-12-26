@@ -9,7 +9,7 @@ namespace Amherst
 {
     public sealed partial class Side15Host
     {
-        const int Side15RaceCount=6,Side15RivalCount=3,Side15GateMax=16;
+        const int Side15RaceCount=6,Side15RivalCount=3,Side15GateMax=16,Side15LookAhead=8;
         static readonly string[] Side15RaceName={
             "Mill River sprint","South East loop","Night lantern run","Russell Street dash","Campus ring","Pleasant Street sprint"
         };
@@ -27,6 +27,11 @@ namespace Amherst
         readonly float[] side15GateHead=new float[Side15GateMax];
         int side15GateCount;
         readonly Side15Rival[] side15Rival=new Side15Rival[Side15RivalCount];
+        float[] side15PathCum=new float[256];
+        float side15PathTotal;
+        int side15PlayerPathIndex;
+        float side15PlayerAlong;
+        Vector2 side15PlayerLast;
         string side15RaceLine="",side15RaceSub="";
         int side15RaceStamp=-1;
         Material side15ArchMat;
@@ -39,9 +44,9 @@ namespace Amherst
         sealed class Side15Rival
         {
             public Vector2 map,forward;
-            public float speed,travel,along,wasSpeed;
-            public int gate,shape,paint;
-            public bool done;
+            public float speed,travel,along,wasSpeed,finishClock;
+            public int gate,shape,paint,pathIndex;
+            public bool done,finished;
         }
 
         void Side15RacesStart(Homecoming game){
@@ -144,16 +149,20 @@ namespace Amherst
             if(side15RaceNight[race])Valley.RequestHour(21.4f,true);
             Side15LayGates(race);
             var path=side15RacePath[race];
+            Side15BuildPathCum(path);
             var ahead=WorldData.Direction(side15RaceHead[race]);
             var side=new Vector2(-ahead.y,ahead.x);
             // Chase camera looks forward, so the grid sits beside and ahead of the player.
             float[] gridAhead={7.4f,7.4f,12.2f};
             float[] gridSide={-2.7f,2.7f,0f};
             var stand=game.Side15Player;
+            side15PlayerPathIndex=0;side15PlayerAlong=0f;side15PlayerLast=stand;
+            Side15AdvanceAlong(path,side15PathCum,stand,60f,ref side15PlayerPathIndex,ref side15PlayerAlong);
             for(int i=0;i<Side15RivalCount;i++){
                 var r=side15Rival[i];
                 r.map=stand+ahead*gridAhead[i]+side*gridSide[i];
-                r.forward=ahead;r.speed=0;r.wasSpeed=0;r.travel=0;r.along=Side15Along(path,r.map);r.gate=1;r.done=false;
+                r.forward=ahead;r.speed=0;r.wasSpeed=0;r.travel=0;r.pathIndex=0;r.along=0f;r.gate=1;r.done=false;r.finished=false;r.finishClock=float.PositiveInfinity;
+                Side15AdvanceAlong(path,side15PathCum,r.map,60f,ref r.pathIndex,ref r.along);
                 r.shape=(race+i)%6;r.paint=i;
             }
             Side15ChimePlay(side15RaceClip,.5f);
@@ -195,6 +204,27 @@ namespace Amherst
             return 1+Side15RivalCount;
         }
 
+        internal static bool Radar15RaceGate(out Vector2 gate){
+            var s=side15Live;
+            if(s==null||!s.side15RaceOn||s.side15GateCount<=0){gate=default;return false;}
+            gate=s.side15Gate[Mathf.Clamp(s.side15RaceGate,0,s.side15GateCount-1)];
+            return true;
+        }
+
+        internal static void Radar15ProbeRace(bool on,Vector2 gate){
+            var s=side15Live;
+            if(s==null)return;
+            if(on){s.side15RaceOn=true;s.side15RaceGate=0;s.side15GateCount=1;s.side15Gate[0]=gate;}
+            else s.Side15RaceClear(false);
+        }
+
+        static bool Side15RivalAhead(Side15Rival r,float mine,bool playerDone,float playerClock){
+            if(r==null)return false;
+            if(r.finished)return !playerDone||r.finishClock<playerClock;
+            if(playerDone||r.done)return false;
+            return r.along>mine+2;
+        }
+
         void Side15RacesTick(Homecoming game,float dt){
             Side15NoteDay();
             side15NearRace=game.Side15Walking?-1:Side15NearestRace(game.Side15Player,28);
@@ -214,12 +244,26 @@ namespace Amherst
                 side15RaceGate++;
                 Side15ChimePlay(side15Chime,.3f);
             }
+            bool playerDone=side15RaceGate>=side15GateCount;
             side15RacePlace=1;
-            float mine=Side15Along(side15RacePath[side15Race],here);
-            for(int i=0;i<Side15RivalCount;i++)if(!side15Rival[i].done&&side15Rival[i].along>mine+2)side15RacePlace++;
+            float moved=Vector2.Distance(here,side15PlayerLast);
+            side15PlayerLast=here;
+            float maxPlayerStep=Mathf.Max(60f,moved*2.5f+20f);
+            Side15AdvanceAlong(side15RacePath[side15Race],side15PathCum,here,maxPlayerStep,ref side15PlayerPathIndex,ref side15PlayerAlong);
+            float mine=side15PlayerAlong;
+            if(!game.Coop16Racing(side15Race))
+                for(int i=0;i<Side15RivalCount;i++)
+                    if(Side15RivalAhead(side15Rival[i],mine,playerDone,side15RaceClock))side15RacePlace++;
             game.Coop16RacePlace(side15Race,side15RaceGate,mine,ref side15RacePlace);
-            if(side15RaceGate>=side15GateCount)Side15RaceFinish(game);
+            if(playerDone)Side15RaceFinish(game);
             Side15RaceText();
+        }
+
+        float Side15RivalTopSpeed(int race,int n){
+            float want=16f+n*1.1f;
+            if(race==3)want+=4f;
+            if(race>=0&&race<Side15RaceCount&&side15RaceNight[race])want-=1.5f;
+            return want;
         }
 
         void Side15DriveRivals(Homecoming game,float dt){
@@ -234,12 +278,10 @@ namespace Amherst
                     continue;
                 }
                 if(r.done)continue;
-                int look=Side15NearestIndex(path,r.map);
-                int aim=Mathf.Min(path.Count-1,look+2);
+                int aim=Mathf.Min(path.Count-1,r.pathIndex+1);
+                if(aim+1<path.Count&&(path[aim]-r.map).sqrMagnitude<14f*14f)aim++;
                 var target=path[aim];
-                float want=16+n*1.1f;
-                if(side15Race==3)want+=4;
-                if(side15RaceNight[side15Race])want-=1.5f;
+                float want=Side15RivalTopSpeed(side15Race,n);
                 if(data!=null&&data.controls!=null&&game.RoadNear(r.map,out var road)){
                     int mph=data.controls.Speed(road.id,r.map,r.forward);
                     if(mph>0)want=Mathf.Min(want,mph*.44704f*1.05f);
@@ -261,11 +303,13 @@ namespace Amherst
                 }
                 var next=r.map+r.forward*(r.speed*dt);
                 if(!game.Collide16RivalMove(n,r.map,ref next,r.forward,ref r.speed,r.shape))continue;
-                r.travel+=Vector2.Distance(r.map,next);
+                float stepDist=Vector2.Distance(r.map,next);
+                r.travel+=stepDist;
                 r.map=next;
-                r.along=Side15Along(path,r.map);
+                float maxStep=Mathf.Max(35f,stepDist*2.5f+15f);
+                Side15AdvanceAlong(path,side15PathCum,r.map,maxStep,ref r.pathIndex,ref r.along);
                 if(r.gate<side15GateCount&&(r.map-side15Gate[r.gate]).sqrMagnitude<16*16)r.gate++;
-                if(r.gate>=side15GateCount||r.along>Side15PathLength(path)-8){r.done=true;r.speed=r.wasSpeed=0;}
+                if(r.along>=side15PathTotal-6f){r.done=true;r.finished=true;r.finishClock=side15RaceClock;r.speed=r.wasSpeed=0;}
             }
         }
 
@@ -285,6 +329,42 @@ namespace Amherst
             Side15ChimePlay(side15RaceClip,.6f);
             game.Side15Tell((place==1?"Won  $":"Finished  $")+pay+"   "+Side15Clock(time));
             Side15RaceClear(false);
+        }
+
+        void Side15BuildPathCum(List<Vector2> path){
+            if(path==null||path.Count==0){side15PathTotal=0f;return;}
+            if(side15PathCum.Length<path.Count)side15PathCum=new float[path.Count];
+            side15PathCum[0]=0f;
+            for(int i=1;i<path.Count;i++)
+                side15PathCum[i]=side15PathCum[i-1]+Vector2.Distance(path[i-1],path[i]);
+            side15PathTotal=side15PathCum[path.Count-1];
+        }
+
+        // Searches only from the last segment index a few segments ahead and caps arc-length advance,
+        // so a loop or parallel leg never snaps progress to the finish line early.
+        static void Side15AdvanceAlong(List<Vector2> path,float[] cum,Vector2 map,float maxStep,ref int segIndex,ref float along){
+            if(path==null||path.Count<2)return;
+            int lastSeg=path.Count-2;
+            int from=Mathf.Clamp(segIndex,0,lastSeg);
+            int to=Mathf.Min(lastSeg,from+Side15LookAhead);
+            float baseAlong=Mathf.Min(along,cum[from+1]);
+            float limit=baseAlong+maxStep;
+            float best=float.PositiveInfinity;
+            int bestSeg=from;
+            float bestAlong=baseAlong;
+            for(int i=from;i<=to;i++){
+                if(i>from&&cum[i]>limit)break;
+                var a=path[i];var ab=path[i+1]-a;
+                float len=ab.magnitude;
+                float t=len>1e-4f?Mathf.Clamp01(Vector2.Dot(map-a,ab)/(len*len)):0f;
+                float cand=cum[i]+len*t;
+                if(i>from&&cand>limit)continue;
+                var q=a+ab*t;
+                float d=(q-map).sqrMagnitude;
+                if(d<best-1e-4f||(d<=best+1e-4f&&i>bestSeg)){best=d;bestSeg=i;bestAlong=cand;}
+            }
+            segIndex=bestSeg;
+            along=bestAlong;
         }
 
         static float Side15Along(List<Vector2> path,Vector2 map){
@@ -565,6 +645,8 @@ namespace Amherst
             Line(named==12,"jump names",named+" 12");
 
             game.StreetPay(4000,"probe");
+            yield return Side15ProbeRacePlace(game,Line);
+            yield return Side15ProbeRaceCourses(game,Line);
             yield return Side15ProbeFare(game,false,Line);
             yield return Side15ProbeFare(game,true,Line);
             yield return Side15ProbeRace(game,Line);
@@ -595,6 +677,113 @@ namespace Amherst
             line(paid,tag+" paid",game.StreetCash+" "+cash+" "+now);
             line(Time.time-began<limit,tag+" time",(int)((Time.time-began)*10)+" "+(int)(limit*10));
             if(side15JobOn)Side15JobsClear("probe");
+        }
+
+        IEnumerator Side15ProbeRacePlace(Homecoming game,System.Action<bool,string,string> line){
+            var savedPos=game.Side15Player;
+            float savedHead=game.Side15Heading;
+            var earlier=new Side15Rival{done=true,finished=true,finishClock=8f,along=0f};
+            var sameMoment=new Side15Rival{done=true,finished=true,finishClock=10.25f,along=0f};
+            var afterPlayer=new Side15Rival{done=true,finished=true,finishClock=12f,along=0f};
+            var unfinished=new Side15Rival{done=false,finished=false,finishClock=float.PositiveInfinity,along=200f};
+            var wrecked=new Side15Rival{done=true,finished=false,finishClock=float.PositiveInfinity,along=200f};
+            bool rules=Side15RivalAhead(earlier,100f,false,10.25f)
+                &&Side15RivalAhead(earlier,100f,true,10.25f)
+                &&!Side15RivalAhead(sameMoment,100f,true,10.25f)
+                &&!Side15RivalAhead(afterPlayer,100f,true,10.25f)
+                &&!Side15RivalAhead(unfinished,100f,true,10.25f)
+                &&Side15RivalAhead(unfinished,100f,false,10.25f)
+                &&!Side15RivalAhead(wrecked,100f,false,10.25f);
+            line(rules,"race rival ahead rules",rules?"1":"0");
+
+            int race=side15RacePath[0]!=null&&side15RacePath[0].Count>=2?0:1;
+            int paidWas=side15RacePaid[race],winsWas=side15RaceWins;
+            byte wonWas=side15RaceWon[race];
+            float bestWas=side15Best[race];
+            side15RacePaid[race]=0;
+            if(game.Side15Walking)game.Side15BoardCar();
+            game.Teleport(side15RaceStart[race],side15RaceHead[race]);
+            Side15RaceBegin(game,race);
+            side15RaceCount=0f;
+            side15RaceClock=10f;
+            // Rival 0 finished earlier, rival 1 at the exact same moment, rival 2 wrecked.
+            side15Rival[0].done=true;side15Rival[0].finished=true;side15Rival[0].finishClock=8f;side15Rival[0].along=0f;
+            side15Rival[1].done=true;side15Rival[1].finished=true;side15Rival[1].finishClock=10.25f;side15Rival[1].along=0f;
+            side15Rival[2].done=true;side15Rival[2].finished=false;side15Rival[2].finishClock=float.PositiveInfinity;side15Rival[2].along=500f;
+            side15RaceGate=Mathf.Max(1,side15GateCount-1);
+            game.Teleport(side15Gate[side15RaceGate],side15GateHead[side15RaceGate]);
+            int cash0=game.StreetCash;
+            Side15RacesTick(game,.25f);
+            int expectPay=Side15RacePrize[race]/2;
+            bool finishOk=!side15RaceOn&&side15RacePlace==2&&game.StreetCash==cash0+expectPay;
+            line(finishOk,"race finished rival counts ahead",side15RacePlace+" "+(game.StreetCash-cash0)+" "+expectPay);
+            if(side15RaceOn)Side15RaceClear(false);
+            side15RacePaid[race]=paidWas;side15RaceWon[race]=wonWas;side15RaceWins=winsWas;side15Best[race]=bestWas;
+            game.Teleport(savedPos,savedHead);
+            side15LastMap=game.Side15Player;
+            for(int w=0;w<3||game.Side15Loading;w++)yield return null;
+        }
+
+        // Runs the computer rivals to the end of all six courses with time sped up.
+        // None may finish earlier than course length divided by its top speed.
+        IEnumerator Side15ProbeRaceCourses(Homecoming game,System.Action<bool,string,string> line){
+            var savedPos=game.Side15Player;
+            float savedHead=game.Side15Heading;
+            float savedHour=Valley.Hour;
+            if(game.Side15Walking)game.Side15BoardCar();
+            const float stepDt=.05f;
+            for(int race=0;race<Side15RaceCount;race++){
+                var path=side15RacePath[race];
+                if(path==null||path.Count<2){line(false,"race "+race+" rivals plausible","no path");continue;}
+                float length=Side15PathLength(path);
+                game.Teleport(side15RaceStart[race],side15RaceHead[race]);
+                side15LastMap=game.Side15Player;
+                yield return null;
+                Side15RaceBegin(game,race);
+                side15RaceCount=0f;
+                bool playerStartOk=side15PlayerAlong<40f;
+                // Park the player car well off to the side so loop finishes stay clear without tripping the 90 m reset.
+                var ahead=WorldData.Direction(side15RaceHead[race]);
+                var aside=new Vector2(-ahead.y,ahead.x);
+                game.Teleport(side15RaceStart[race]+aside*45f,side15RaceHead[race]);
+                side15LastMap=game.Side15Player;
+                float maxSim=Mathf.Max(420f,length/2.5f);
+                int stepsThisFrame=0;
+                while(side15RaceClock<maxSim&&side15RaceOn){
+                    bool allDone=true;
+                    for(int n=0;n<Side15RivalCount;n++)if(!side15Rival[n].done){allDone=false;break;}
+                    if(allDone)break;
+                    side15RaceClock+=stepDt;
+                    Side15DriveRivals(game,stepDt);
+                    game.Side15ProbeCollideStep(stepDt);
+                    if(++stepsThisFrame>=24){
+                        stepsThisFrame=0;
+                        game.Side15ProbeEmpty();
+                        yield return null;
+                    }
+                }
+                bool raceOk=playerStartOk&&side15RaceOn;
+                int finishedCount=0;
+                float earliest=float.PositiveInfinity,worstRatio=float.PositiveInfinity;
+                for(int n=0;n<Side15RivalCount;n++){
+                    var r=side15Rival[n];
+                    float minTime=length/Side15RivalTopSpeed(race,n);
+                    if(r.finished){
+                        finishedCount++;
+                        if(r.finishClock<earliest)earliest=r.finishClock;
+                        float ratio=r.finishClock/Mathf.Max(1f,minTime);
+                        if(ratio<worstRatio)worstRatio=ratio;
+                        if(r.finishClock<minTime)raceOk=false;
+                    }else raceOk=false;
+                }
+                line(raceOk,"race "+race+" rivals finish plausibly",
+                    $"{finishedCount}/{Side15RivalCount} earliest={earliest:F1}s minRatio={worstRatio:F2} len={length:F0}m pAlong={side15PlayerAlong:F1}");
+                if(side15RaceOn)Side15RaceClear(false);
+            }
+            game.Teleport(savedPos,savedHead);
+            Valley.RequestHour(savedHour,true);
+            side15LastMap=game.Side15Player;
+            for(int w=0;w<3||game.Side15Loading;w++)yield return null;
         }
 
         IEnumerator Side15ProbeRace(Homecoming game,System.Action<bool,string,string> line){
@@ -764,6 +953,7 @@ namespace Amherst
     {
         // For the jump test: the car on that spot, at rest, facing that way.
         internal void Side15ProbeSet(Vector2 at,float bearing)=>Teleport(at,bearing);
+        internal void Side15ProbeCollideStep(float dt){collide16Stamp=-1;Collide16Frame(dt);}
         internal Solid8World Side15Solid=>solid8;
         internal bool Side15Loading=>town.Queued>0;
     }

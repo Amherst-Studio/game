@@ -60,6 +60,7 @@ namespace Amherst
         public readonly byte[] market15LimSide=new byte[Market15Count];
         public readonly int[] market15LimShares=new int[Market15Count];
         public readonly float[] market15LimPrice=new float[Market15Count];
+        readonly bool[] market15LimTold=new bool[Market15Count];
         public readonly float[] market15Day=new float[Market15Count*Market15DayN];
         public readonly float[] market15Week=new float[Market15Count*Market15WeekN];
         public readonly float[] market15Month=new float[Market15Count*Market15MonthN];
@@ -230,7 +231,7 @@ namespace Amherst
             for(int i=0;i<Market15Count;i++){
                 market15Price[i]=market15Open[i]=market15Prev[i]=Market15Base[i];
                 market15Shares[i]=0;market15Avg[i]=0;
-                market15LimSide[i]=0;market15LimShares[i]=0;market15LimPrice[i]=0;
+                market15LimSide[i]=0;market15LimShares[i]=0;market15LimPrice[i]=0;market15LimTold[i]=false;
                 market15DayHead[i]=market15WeekHead[i]=market15MonthHead[i]=0;
                 market15DayFill[i]=market15WeekFill[i]=market15MonthFill[i]=0;
                 Market15Push(i,Market15Base[i]);
@@ -391,10 +392,15 @@ namespace Amherst
             return v;
         }
 
+        public int Market15BuyCostAt(float price,int shares){
+            if(price<=0f||shares<=0)return 0;
+            float ask=price*(1f+Market15Spread);
+            return Mathf.Max(1,Mathf.CeilToInt(shares*ask*(1f+Market15Fee*Skills16.MarketFee)));
+        }
+
         public int Market15BuyCost(int i,int shares){
             if((uint)i>=Market15Count||shares<=0)return 0;
-            float ask=market15Price[i]*(1f+Market15Spread);
-            return Mathf.Max(1,Mathf.CeilToInt(shares*ask*(1f+Market15Fee*Skills16.MarketFee)));
+            return Market15BuyCostAt(market15Price[i],shares);
         }
 
         public int Market15SellGain(int i,int shares){
@@ -403,14 +409,19 @@ namespace Amherst
             return Mathf.Max(0,Mathf.FloorToInt(shares*bid*(1f-Market15Fee*Skills16.MarketFee)));
         }
 
-        public int Market15MaxBuy(int i,int cash){
-            if(cash<=0)return 0;
+        public int Market15MaxBuyAt(float price,int cash){
+            if(cash<=0||price<=0f)return 0;
             int hi=cash,lo=0;
             while(lo<hi){
                 int mid=(lo+hi+1)>>1;
-                if(Market15BuyCost(i,mid)<=cash)lo=mid;else hi=mid-1;
+                if(Market15BuyCostAt(price,mid)<=cash)lo=mid;else hi=mid-1;
             }
             return lo;
+        }
+
+        public int Market15MaxBuy(int i,int cash){
+            if((uint)i>=Market15Count)return 0;
+            return Market15MaxBuyAt(market15Price[i],cash);
         }
 
         public bool Market15Buy(Homecoming game,int i,int shares,out string why){
@@ -445,7 +456,7 @@ namespace Amherst
             why="";
             if((uint)i>=Market15Count||shares<=0||(side!=1&&side!=2)){why="No order";return false;}
             if(side==2&&market15Shares[i]<shares){why="Not enough shares";return false;}
-            market15LimSide[i]=(byte)side;market15LimShares[i]=shares;market15LimPrice[i]=price;
+            market15LimSide[i]=(byte)side;market15LimShares[i]=shares;market15LimPrice[i]=price;market15LimTold[i]=false;
             market15Serial++;
             why=(side==1?"Limit buy ":"Limit sell ")+shares+" "+Market15Symbol[i];
             return true;
@@ -453,7 +464,7 @@ namespace Amherst
 
         public void Market15CancelLimit(int i){
             if((uint)i>=Market15Count)return;
-            market15LimSide[i]=0;market15LimShares[i]=0;market15LimPrice[i]=0;
+            market15LimSide[i]=0;market15LimShares[i]=0;market15LimPrice[i]=0;market15LimTold[i]=false;
             market15Serial++;
         }
 
@@ -466,10 +477,20 @@ namespace Amherst
             int shares=market15LimShares[i];
             string why;
             bool ok=side==1?Market15Buy(market15Game,i,shares,out why):Market15Sell(market15Game,i,shares,out why);
-            market15LimSide[i]=0;market15LimShares[i]=0;market15LimPrice[i]=0;
             if(ok){
+                market15LimSide[i]=0;market15LimShares[i]=0;market15LimPrice[i]=0;market15LimTold[i]=false;
                 market15FillNote=why;
                 Market15OfferBanner(why+" filled");
+            }else if(side==1&&why=="Not enough cash"){
+                if(!market15LimTold[i]){
+                    market15LimTold[i]=true;
+                    string msg="Limit buy "+Market15Symbol[i]+" waiting: not enough cash";
+                    market15FillNote=msg;
+                    market15Game.Market15Tell(msg);
+                    Market15OfferBanner(msg);
+                }
+            }else{
+                market15LimSide[i]=0;market15LimShares[i]=0;market15LimPrice[i]=0;market15LimTold[i]=false;
             }
         }
 
@@ -643,6 +664,7 @@ namespace Amherst
                     byte.TryParse(c[4],NumberStyles.Integer,inv,out market15LimSide[i]);
                     int.TryParse(c[5],NumberStyles.Integer,inv,out market15LimShares[i]);
                     float.TryParse(c[6],NumberStyles.Float,inv,out market15LimPrice[i]);
+                    market15LimTold[i]=false;
                     market15Price[i]=Mathf.Clamp(market15Price[i],4f,480f);
                     market15Prev[i]=market15Price[i];
                     market15DayFill[i]=market15WeekFill[i]=market15MonthFill[i]=0;
@@ -695,6 +717,7 @@ namespace Amherst
             Market15OpenApp();
             Market15ShowCompany(i);
         }
+        internal void Market15Tell(string message)=>Tell(message,2.8f);
     }
 
     public sealed partial class Neighborhood

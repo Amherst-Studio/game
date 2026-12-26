@@ -23,13 +23,13 @@ namespace Amherst
 
         void Shops15DrawHud()
         {
-            if(shops15Near<0||Valley.Page!=0)return;
+            if(!Shops15HintOn())return;
             var shade=new Color(.018f,.03f,.044f,.88f);
             Shops15Fill(26f,92f,280f,36f,shade);
             Shops15Fill(26f,92f,3f,36f,Shops15Gold);
             shops15Prompt=Shops15Places.All[shops15Near].name;
-            Shops15Text(shops15Prompt,40f,92f,200f,36f,16,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
-            Shops15Text(Pad16.Text("E"),194f,92f,100f,36f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
+            Shops15Text(shops15Prompt,40f,92f,156f,36f,16,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
+            Shops15Text(Pad16.Text("E"),174f,92f,120f,36f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
             if(shops15Sprint>0f||shops15Calm>0f)
             {
                 Shops15Fill(26f,132f,280f,22f,shade);
@@ -98,16 +98,33 @@ namespace Amherst
             shops15Game.Shops15Tell(Shops15Places.FoodName[slot]);
         }
 
+        internal bool Shops15LookAdvance(int who,int row,bool charge)
+        {
+            who=Shops15WhoIndex(who);
+            if(row<0||row>=Shops15Places.LookPrice.Length)return false;
+            int price=Skills16.ShopPrice(Shops15Places.LookPrice[row]);
+            if(charge&&!Shops15Pay(price,"look"))return false;
+            if(row==0)shops15Hair[who]=(byte)((shops15Hair[who]+1)%Shops15Places.Hair.Length);
+            else if(row==1)shops15Coat[who]=(byte)((shops15Coat[who]+1)%Shops15Places.Cloth.Length);
+            else if(row==2)shops15Leg[who]=(byte)((shops15Leg[who]+1)%Shops15Places.Cloth.Length);
+            else if(row==3)shops15Band[who]=(byte)((shops15Band[who]+1)%Shops15Places.Cloth.Length);
+            else if(row==4)shops15Pin[who]=(byte)((shops15Pin[who]+1)%2);
+            else return false;
+            shops15Styled=true;
+            Shops15ApplyLook(who);
+            return true;
+        }
+
         void Shops15LookMenu(float left,float top,float wide)
         {
-            int who=Mathf.Clamp(shops15Game.Shops15Traveler,0,2);
-            Shops15Text("Traveler  "+(who+1)+" / 3     drag is the turn-table",left+28f,top+118f,wide-56f,24f,15,Shops15Muted,shops15Normal,TextAnchor.MiddleLeft);
-            Shops15LookRow(left,top,wide,0,"Hair",ref shops15Hair[who],Shops15Places.Hair.Length);
-            Shops15LookRow(left,top,wide,1,"Coat",ref shops15Coat[who],Shops15Places.Cloth.Length);
-            Shops15LookRow(left,top,wide,2,"Trousers",ref shops15Leg[who],Shops15Places.Cloth.Length);
-            Shops15LookRow(left,top,wide,3,"Cloth",ref shops15Band[who],Shops15Places.Cloth.Length);
-            Shops15LookRow(left,top,wide,4,"Band",ref shops15Band[who],Shops15Places.Cloth.Length);
-            Shops15LookRow(left,top,wide,5,"Pin",ref shops15Pin[who],2);
+            int count=Shops15TravelerCount();
+            int who=Shops15WhoIndex(shops15Game.Shops15Traveler);
+            Shops15Text("Traveler  "+(who+1)+" / "+count+"     drag is the turn-table",left+28f,top+118f,wide-56f,24f,15,Shops15Muted,shops15Normal,TextAnchor.MiddleLeft);
+            Shops15LookRow(left,top,wide,0,"Hair",who,shops15Hair[who],Shops15Places.Hair.Length);
+            Shops15LookRow(left,top,wide,1,"Coat",who,shops15Coat[who],Shops15Places.Cloth.Length);
+            Shops15LookRow(left,top,wide,2,"Trousers",who,shops15Leg[who],Shops15Places.Cloth.Length);
+            Shops15LookRow(left,top,wide,3,"Band",who,shops15Band[who],Shops15Places.Cloth.Length);
+            Shops15LookRow(left,top,wide,4,"Pin",who,shops15Pin[who],2);
             if(Shops15Button("WEAR",new Rect(left+28f,top+500f,160f,40f),true))
             {
                 shops15Styled=true;
@@ -117,7 +134,7 @@ namespace Amherst
             }
         }
 
-        void Shops15LookRow(float left,float top,float wide,int row,string label,ref byte value,int count)
+        void Shops15LookRow(float left,float top,float wide,int row,string label,int who,byte value,int count)
         {
             float y=top+154f+row*52f;
             int price=Skills16.ShopPrice(Shops15Places.LookPrice[Mathf.Min(row,Shops15Places.LookPrice.Length-1)]);
@@ -125,12 +142,7 @@ namespace Amherst
             Shops15Text((value+1)+" / "+count,left+170f,y,80f,44f,16,Shops15Muted,shops15Normal,TextAnchor.MiddleLeft);
             Shops15Text("$"+price,left+250f,y,60f,44f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleLeft);
             if(Shops15Button("NEXT",new Rect(left+wide-200f,y+4f,80f,36f),false))
-            {
-                if(!Shops15Pay(price,"look"))return;
-                value=(byte)((value+1)%count);
-                shops15Styled=true;
-                Shops15ApplyLook(shops15Game.Shops15Traveler);
-            }
+                Shops15LookAdvance(who,row,true);
         }
 
         void Shops15GarageMenu(float left,float top,float wide)
@@ -196,14 +208,7 @@ namespace Amherst
             if(Shops15Button("-",new Rect(left+170f,top+196f,40f,36f),false))shops15HourPick=(shops15HourPick+23)%24;
             Shops15Text(shops15HourPick.ToString("00")+":00",left+218f,top+196f,80f,36f,20,Shops15Gold,shops15Bold,TextAnchor.MiddleCenter);
             if(Shops15Button("+",new Rect(left+306f,top+196f,40f,36f),false))shops15HourPick=(shops15HourPick+1)%24;
-            if(Shops15Button("SLEEP",new Rect(left+360f,top+196f,120f,36f),true))
-            {
-                Valley.RequestHour(shops15HourPick,true);
-                shops15Game.Shops15Health=100f;
-                shops15Game.Shops15SaveGame();
-                Shops15Store();
-                shops15Game.Shops15Tell("Rested");
-            }
+            if(Shops15Button("SLEEP",new Rect(left+360f,top+196f,120f,36f),true))Shops15DoSleep();
             if(Shops15Button("SAVE",new Rect(left+28f,top+256f,140f,40f),false))
             {
                 shops15Game.Shops15SaveGame();
@@ -211,6 +216,25 @@ namespace Amherst
                 shops15Game.Shops15Tell("Saved");
             }
             if(Shops15Button("BRING CAR",new Rect(left+184f,top+256f,160f,40f),true))Shops15BringCar(place);
+        }
+
+        internal void Shops15DoSleep()
+        {
+            if(shops15Game!=null&&shops15Game.Shops15Guest)
+            {
+                shops15Game.Shops15Tell("Host sets the clock");
+                Shops15Close();
+                return;
+            }
+            if(Shops15SleepTo(shops15HourPick))
+            {
+                shops15Game.Shops15Health=100f;
+                shops15Game.Shops15SaveGame();
+                Shops15Store();
+                shops15Game.Shops15Tell("Rested");
+            }
+            else if(shops15Game!=null)shops15Game.Shops15Tell("Already that hour");
+            Shops15Close();
         }
 
         void Shops15BringCar(Shops15Places.Place place)
@@ -260,7 +284,7 @@ namespace Amherst
         internal void Shops15ApplyLook(int who)
         {
             if(shops15Game==null)return;
-            who=Mathf.Clamp(who,0,2);
+            who=Shops15WhoIndex(who);
             var body=shops15Game.Shops15Person();
             if(body==null)return;
             var skins=body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -277,7 +301,7 @@ namespace Amherst
                     bool hair=name.IndexOf("opacity",System.StringComparison.OrdinalIgnoreCase)>=0||name.IndexOf("hair",System.StringComparison.OrdinalIgnoreCase)>=0;
                     bool head=name.IndexOf("head",System.StringComparison.OrdinalIgnoreCase)>=0;
                     if(hair)mat.SetColor(Shops15Base,Shops15Places.Hair[shops15Hair[who]%Shops15Places.Hair.Length]);
-                    else if(head&&(shops15Pin[who]!=0||shops15Band[who]!=0))mat.SetColor(Shops15Base,Color.Lerp(mat.GetColor(Shops15Base),Shops15Places.Cloth[shops15Band[who]%Shops15Places.Cloth.Length],.35f));
+                    else if(head&&(shops15Pin[who]!=0||shops15Band[who]!=0))mat.SetColor(Shops15Base,Color.Lerp(mat.GetColor(Shops15Base),Shops15Places.Cloth[shops15Band[who]%Shops15Places.Cloth.Length],shops15Pin[who]!=0?.5f:.35f));
                     else if(!head)
                     {
                         var coat=Shops15Places.Cloth[shops15Coat[who]%Shops15Places.Cloth.Length];
