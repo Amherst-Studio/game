@@ -46,12 +46,13 @@ namespace Amherst
 
     public static class Cars18
     {
-        public const int Count=12;
-        public const int Sedan=0,Wagon=1,Hatchback=2,Pickup=3,Muscle=4,Suv=5,Van=6,Taxi=7,Police=8,Sedan2=9,Ambulance=10,BoxTruck=11;
+        public const int Count=13;
+        public const int Sedan=0,Wagon=1,Hatchback=2,Pickup=3,Muscle=4,Suv=5,Van=6,Taxi=7,Police=8,Sedan2=9,Ambulance=10,BoxTruck=11,
+            WhiteSedan=12;                          // a friend's; not in traffic, one stands in the town centre (Lots10.cs)
         // Of a hundred cars on a New England road, and of a hundred parked ones.
-        static readonly int[] Share={16,8,14,12,2,24,4,1,0,14,1,4},Resting={17,8,17,7,2,28,3,0,0,18,0,0},
+        static readonly int[] Share={16,8,14,12,2,24,4,1,0,14,1,4,0},Resting={17,8,17,7,2,28,3,0,0,18,0,0,0},
         // In the marked places of the map, which are 4.86 m long and so too short for the long ones.
-            Marked={24,0,24,0,0,32,0,0,0,20,0,0};
+            Marked={24,0,24,0,0,32,0,0,0,20,0,0,0};
         static int Draw(int[] share,int seed){
             // The seeds come in even steps; mixed first, or some cars would never be drawn.
             uint h=unchecked((uint)seed*2654435761u);h^=h>>15;h=unchecked(h*2246822519u);h^=h>>13;

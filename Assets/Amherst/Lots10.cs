@@ -57,6 +57,10 @@ namespace Amherst
         public readonly Dictionary<Vector2Int,Tile> built=new Dictionary<Vector2Int,Tile>();
         public static Vector2Int At(Vector2 p)=>new Vector2Int(Mathf.FloorToInt(p.x/Span),Mathf.FloorToInt(p.y/Span));
         public static Vector2 U(float a)=>new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+        // One bay of the car park in the town centre always holds the white sedan, so that it can be found and driven.
+        static readonly Vector2 whiteBay=new Vector2(18.41f,1606.04f);
+        static bool White(in Rec r)=>r.kind==Kind.Car&&(r.p-whiteBay).sqrMagnitude<.04f;
+        public static int Type(in Rec r)=>White(r)?Cars18.WhiteSedan:Cars18.PickParked((int)(Valley.Hash01(r.p.x,r.p.y,18)*1000));
         public static Lots10 Load(){
             if(Valley.Off("lots10"))return null;
             var path=Path.Combine(Application.streamingAssetsPath,"Amherst","lots10.bin");
@@ -75,6 +79,7 @@ namespace Amherst
                         var rec=new Rec{kind=(Kind)r.ReadByte(),v=r.ReadByte()};
                         rec.p=origin+new Vector2(r.ReadUInt16()/400f,r.ReadUInt16()/400f);
                         rec.a=r.ReadSingle();rec.b=r.ReadSingle();rec.c=r.ReadSingle();
+                        if(White(rec)){rec.v=0;rec.c=0;}        // there at every hour; the town's white, which cars further off take
                         int id=lots.records.Count;
                         lots.records.Add(rec);list.Add(id);count[(int)rec.kind]++;
                         if(rec.kind==Kind.Island)lots.IslandAdd(rec);
@@ -382,7 +387,7 @@ namespace Amherst
         }
 
         Lots10.Car Lots10Make(Lots10 lots,in Lots10.Rec r){
-            var car=new Lots10.Car{map=r.p,forward=Lots10.U(r.a),type=Cars18.PickParked((int)(Valley.Hash01(r.p.x,r.p.y,18)*1000)),paint=(int)r.c,roll=r.v/255f};
+            var car=new Lots10.Car{map=r.p,forward=Lots10.U(r.a),type=Lots10.Type(r),paint=(int)r.c,roll=r.v/255f};
             car.far=320+140*Valley.Hash01(r.p.x,r.p.y,11);
             car.length=Valley.CarLength[car.type];car.width=Valley.CarWidth[car.type];
             car.pose=Matrix4x4.TRS(Data.World(r.p,.012f),Data.Orientation(r.p,WorldData.Heading(car.forward)),Vector3.one);
@@ -732,7 +737,7 @@ namespace Amherst
                     Lots10.Car car=null;
                     if(lots.built.TryGetValue(tileKey,out var tile))foreach(var c in tile.cars)if((c.map-r.p).sqrMagnitude<.01f){car=c;break;}
                     if(car!=null&&car.gone)continue;
-                    int type=Cars18.PickParked((int)(Valley.Hash01(r.p.x,r.p.y,18)*1000));
+                    int type=Lots10.Type(r);
                     Solid8Rect(w,into,Solid8Source.Car,r.p,new Vector2(-u.y,u.x),Valley.CarWidth[type]*.5f-.04f,
                         Valley.CarLength[type]*.5f-.05f,g-.2f,g+1.5f,.24f);
                 }

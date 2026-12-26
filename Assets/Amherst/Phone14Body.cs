@@ -33,7 +33,7 @@ namespace Amherst
                 frontEye=new Vector3(.37f,1.46f,-.22f),rearEye=new Vector3(.10f,1.50f,-1.02f),
                 wheel=new Vector3(-.38f,.93f,.40f),frontDoor=new Vector3(1.55f,0,.1f),rearDoor=new Vector3(1.55f,0,-.85f),
                 turnFront=new Vector3(.86f,.85f,2.2f),turnRear=new Vector3(.89f,.93f,-2.36f)}),
-            Fill(new Body14{name="acura",shape=0,length=5.01f,width=1.89f,height=1.5f,wheelbase=2.98f,track=1.6f,wheelRadius=.345f,
+            Fill(new Body14{name="acura",shape=Cars18.WhiteSedan,length=5.01f,width=1.89f,height=1.5f,wheelbase=2.98f,track=1.6f,wheelRadius=.345f,
                 driverSeat=new Vector3(-.36f,.65f,-.17f),frontSeat=new Vector3(.36f,.65f,-.17f),rearSeat=new Vector3(.34f,.65f,-.97f),
                 frontEye=new Vector3(.35f,1.17f,-.24f),rearEye=new Vector3(.06f,1.17f,-.98f),driverSize=.85f,
                 wheel=new Vector3(-.36f,.80f,.41f),frontDoor=new Vector3(1.5f,0,.1f),rearDoor=new Vector3(1.5f,0,-.85f),
