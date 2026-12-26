@@ -105,7 +105,7 @@ namespace Amherst
                     else {strength=Mathf.Max(slid,speedOver>2?.14f:0);tint=new Color32(140,122,100,255);}
                     if(!soft&&strength<.06f)strength=0;
                 }
-                if(strength<=0){trail.live=false;continue;}
+                if(strength<=0){trail.live=false;Marks18.Lift(i);continue;}
                 var at=w.point+w.normal*.012f;
                 var side=w.right*.115f;
                 // Across the direction of travel, so a sideways slide lays a broad band.
@@ -114,6 +114,11 @@ namespace Amherst
                     var across=Vector3.Cross(w.normal,travel.normalized);
                     float wide=Mathf.Lerp(.115f,.19f,1-Mathf.Abs(Vector3.Dot(travel.normalized,w.forward)));
                     side=across*(Vector3.Dot(across,w.right)<0?-wide:wide);
+                }
+                if(Marks18.Live){
+                    trail.live=false;
+                    Marks18.Slide(i,w.point,w.normal,side.magnitude,w.surface==Drive10Surface.Asphalt?0:w.surface==Drive10Surface.Grass?1:2,strength);
+                    continue;
                 }
                 byte alpha=(byte)(255*Mathf.Clamp01(strength));
                 if(!trail.live||(at-trail.at).sqrMagnitude>4){
@@ -202,7 +207,7 @@ namespace Amherst
             var bounds=new Bounds(eye,Vector3.one*900);
             float fog=Valley.FogDensity*.6f;
             int marks=Mathf.Min(drive10Laid,Drive10Quads);
-            if(marks>0&&Valley.Time-drive10Fades[(drive10Head+Drive10Quads-1)%Drive10Quads].born<150){
+            if(!Marks18.Live&&marks>0&&Valley.Time-drive10Fades[(drive10Head+Drive10Quads-1)%Drive10Quads].born<150){
                 for(int q=0;q<marks;q++){
                     var fade=drive10Fades[q];
                     int v=q*4;

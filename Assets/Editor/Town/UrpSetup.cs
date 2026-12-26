@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 // The project settings the move to URP needs (URP.md): URP with Forward+, GPU Resident Drawer, Surface Cache,
-// Screen Space Reflection, Screen Space Ambient Occlusion.
+// Screen Space Reflection, Screen Space Ambient Occlusion, decals.
 // Safe to repeat. Run: tools/bake.sh <lab> --method Amherst.Town.UrpSetup.Run
 namespace Amherst.Town
 {
@@ -39,6 +39,12 @@ namespace Amherst.Town
             data.renderingMode=RenderingMode.ForwardPlus;
             Feature<SurfaceCacheGIRendererFeature>(data,"Surface Cache");Feature<ScreenSpaceReflectionRendererFeature>(data,"Screen Space Reflection");
             Feature<ScreenSpaceAmbientOcclusion>(data,"Screen Space Ambient Occlusion");   // its values: Contact18.cs
+            Feature<DecalRendererFeature>(data,"Decal");
+            // Left to itself URP picks the DBuffer on a Mac. Why not: Marks18.cs
+            var decals=new SerializedObject(data.rendererFeatures.OfType<DecalRendererFeature>().First());
+            Set(decals,"m_Settings.technique",p=>p.intValue=2);        // screen space
+            Set(decals,"m_Settings.screenSpaceSettings.normalBlend",p=>p.intValue=0);Set(decals,"m_Settings.maxDrawDistance",p=>p.floatValue=250);
+            decals.ApplyModifiedPropertiesWithoutUndo();
             var pipe=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipePath);
             if(!pipe){pipe=UniversalRenderPipelineAsset.Create(data);AssetDatabase.CreateAsset(pipe,PipePath);}
             pipe.supportsHDR=true;pipe.msaaSampleCount=1;pipe.useSRPBatcher=true;pipe.supportsCameraDepthTexture=true;
@@ -54,7 +60,7 @@ namespace Amherst.Town
             bool ok=GraphicsSettings.defaultRenderPipeline==pipe&&data.renderingMode==RenderingMode.ForwardPlus&&pipe.gpuResidentDrawerMode==GPUResidentDrawerMode.InstancedDrawing
                 &&EditorGraphicsSettings.batchRendererGroupShaderStrippingMode==BatchRendererGroupStrippingMode.KeepAll&&data.rendererFeatures.OfType<SurfaceCacheGIRendererFeature>().Any()
                 &&data.rendererFeatures.OfType<ScreenSpaceReflectionRendererFeature>().Any()
-                &&data.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().Any();
+                &&data.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().Any()&&data.rendererFeatures.OfType<DecalRendererFeature>().Any();
             Debug.Log($"AMHERST setup {(ok?"Succeeded":"INCOMPLETE")}: {pipe.name}, {data.renderingMode}, drawer {pipe.gpuResidentDrawerMode}, variants {EditorGraphicsSettings.batchRendererGroupShaderStrippingMode}, buffers {EditorGraphicsSettings.defaultMeshBufferTarget}, features {string.Join(", ",data.rendererFeatures.Select(f=>f.GetType().Name))}");
         }
         static void Set(SerializedObject o,string name,Action<SerializedProperty> how){
