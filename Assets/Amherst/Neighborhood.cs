@@ -85,6 +85,7 @@ namespace Amherst
             }
             fronts[16].SetColor("_BaseColor",new Color(.55f,.50f,.56f));
             fronts[14].SetFloat("_House",1);
+            Glass18.Add(windows,Glass18.Town);Glass18.Add(fronts[9],Glass18.Market);Glass18.Add(fronts[10],Glass18.Classroom);Glass18.Add(fronts[14],Glass18.House);
             for(int k=12;k<=13;k++){
                 var texture=fronts[k].GetTexture("_BaseMap");
                 texture.filterMode=FilterMode.Trilinear;texture.anisoLevel=8;
@@ -226,18 +227,22 @@ namespace Amherst
         public void Sky(Texture sky,bool day,int weather,Vector3 sun){
             LampSky(day);
             if(hearthGlass){
-                hearthGlass.SetTexture("_SkyLayer",sky);
-                hearthGlass.SetFloat("_Grey",weather==0?0:1);
-                hearthGlass.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
-                hearthGlass.SetFloat("_Evening",day?0:1);
+                Glass18.Add(hearthGlass,Glass18.Cherry);
+                var old=Glass18.Old(hearthGlass);
+                old.SetTexture("_SkyLayer",sky);
+                old.SetFloat("_Grey",weather==0?0:1);
+                old.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
+                old.SetFloat("_Evening",day?0:1);
             }
             for(int i=9;i<=14;i++){
                 if(i>10&&i!=14)continue;
-                fronts[i].SetTexture("_SkyLayer",sky);
-                fronts[i].SetFloat("_Grey",weather==0?0:1);
-                fronts[i].SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
-                fronts[i].SetFloat("_Evening",day?0:1);
+                var old=Glass18.Old(fronts[i]);
+                old.SetTexture("_SkyLayer",sky);
+                old.SetFloat("_Grey",weather==0?0:1);
+                old.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
+                old.SetFloat("_Evening",day?0:1);
             }
+            Glass18.Tick();
         }
         int highResWood,highResLeaves;
         readonly List<Matrix4x4>[] closeTrees=new List<Matrix4x4>[18];
@@ -305,6 +310,7 @@ namespace Amherst
             public GameObject surface;
             public MeshCollider contact;
             public readonly Dictionary<int,List<Matrix4x4>> elements=new Dictionary<int,List<Matrix4x4>>();
+            internal Dictionary<int,Solid18.Part> solid18;   // the kinds that stand as objects (issue 118)
             // Allocated only on tiles carrying explicit parked paint.
             public List<(int type,Matrix4x4 pose,int paint)> fixedCars;
             public List<Tree> grove;
@@ -569,7 +575,8 @@ namespace Amherst
             var go=new GameObject(title);
             go.transform.SetParent(parent,false);
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial=mat;
+            var view=go.AddComponent<MeshRenderer>();
+            view.sharedMaterial=mat;view.Bounce(mesh);
             return go;
         }
         Transform Label(string title,Transform parent,float width,float height){
@@ -591,7 +598,7 @@ namespace Amherst
             return sign.transform;
         }
         public void Plate(Transform parent){
-            var badge=Label("AMHERST",parent,.351f,.108f);
+            var badge=Label("AMHERST",parent,.351f,.108f);badge.GetComponent<MeshRenderer>().Unbounced();      // it moves with the car
             badge.localPosition=new Vector3(0,.313f,-1.924f);
         }
         public WorldData.Tile Tile(Vector2 p)=>active.TryGetValue(WorldData.Cell(p),out var b)?b.tile:null;
@@ -684,12 +691,12 @@ namespace Amherst
             mat.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet));
         }
         public void Rain(float wet){
-            // Lit samples its normal through the base map transform. Scroll even in dry weather.
+            // Lit samples its normal through the base map transform. Scroll even in dry weather. Water18.cs moves by itself.
             float time=Time.time;
-            lake.SetTextureOffset("_BaseMap",new Vector2(.009f,.027f)*time);
+            if(!Water18Frame(wet))lake.SetTextureOffset("_BaseMap",new Vector2(.009f,.027f)*time);
             MoveCascade(time);
             if(wet==damp)return;
-            lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet));
+            lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet)*(waterOn18?G15.Get("waterBump",1):1));
             damp=wet;
             foreach(var b in active.Values)SetWet(b.mat,wet);
             if(slope!=null){
@@ -923,7 +930,33 @@ namespace Amherst
             block.mat.SetTexture("_BaseMap",rt);
             ReturnPacket(tile);
             StandBlock(block);
+            StandProps18(block);
             AttachHooks(block);
+        }
+        // Issue 118: the small kit of a block (mailboxes, door steps and their footings) as ordinary renderers under the
+        // block's root, so that it goes with it. Houses, shops, cars and road hardware have their own ways.
+        static bool Stands18(int id)=>id>=0&&!SharedHouse(id)&&!StandsInBlock(id)&&(id<44||id>=50);
+        void StandProps18(Block block){
+            if(!Solid18.New)return;
+            foreach(var batch in block.elements){
+                int id=batch.Key;var poses=batch.Value;
+                if(!Stands18(id)||poses.Count==0)continue;
+                var mesh=models[id];var paint=walls;
+                // One material for the mailboxes from the start: the night shade (Rain9.cs) then only changes its colour.
+                if(id>=postKit&&id<postKit+3)paint=rainPost??=new Material(walls){name="Mailbox at night"};
+                (block.solid18??=new Dictionary<int,Solid18.Part>())[id]=Solid18.Load(block.root.transform,"Block kit",poses.Count,(home,i)=>{
+                    var pose=poses[i];
+                    var r=Solid18.Stand(home,"Kit "+id,mesh,paint,pose,ShadowCastingMode.On);
+                    // Only what is large enough to give light back, the measure of the record town's pieces.
+                    var s=Vector3.Scale(mesh.bounds.size,pose.lossyScale);s=new Vector3(Mathf.Abs(s.x),Mathf.Abs(s.y),Mathf.Abs(s.z));
+                    if(Mathf.Max(s.x,Mathf.Max(s.y,s.z))>=2&&Mathf.Min(s.x,Mathf.Min(s.y,s.z))>=.5f)r.Bounce(mesh);
+                    return r.gameObject;
+                });
+            }
+        }
+        // SolidWorld.cs took pose number "index" out of the block's list (a mailbox knocked off).
+        void PropGone18(Block block,int id,int index){
+            if(block.solid18!=null&&block.solid18.TryGetValue(id,out var part))part.Remove(index);
         }
         // In long: "previous" is int.MinValue until the player has a cell.
         static int Distance(Vector2Int a,Vector2Int b)=>(int)System.Math.Min(int.MaxValue,System.Math.Max(System.Math.Abs((long)a.x-b.x),System.Math.Abs((long)a.y-b.y)));
@@ -995,6 +1028,7 @@ namespace Amherst
             return Inside(objectPlanes,c.x,c.y,c.z,Mathf.Sqrt(x*x+y*y+z*z));
         }
         void GatherGrove(List<Tree> grove,Vector3 eye){
+            Street18Sweep(eye);
             foreach(var tree in grove){
                 var m=tree.pose;
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
@@ -1069,7 +1103,8 @@ namespace Amherst
                     if(batch.Key<0)elements.AddRange(batch.Value);
                     else{
                         var box=localBoxes[batch.Key];
-                        foreach(var m in batch.Value)if(InView(box,m))elements.Add(m);
+                        int stands=kv.Value.solid18!=null&&kv.Value.solid18.TryGetValue(batch.Key,out var part)?part.Made:0;
+                        for(int i=stands;i<batch.Value.Count;i++){var m=batch.Value[i];if(InView(box,m))elements.Add(m);}
                     }
                 }
             }
@@ -1080,6 +1115,7 @@ namespace Amherst
             FabricDraw(cam);
             HomesDraw(cam);
             WetDraw(cam);
+            LitMesh.Admit(cam.transform.position);
             Flora13Draw();
             foreach(var batch in visible){
                 int start=0;

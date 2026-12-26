@@ -645,6 +645,7 @@ namespace Amherst
                 Valley.Walkers[n++]=new Valley.Walker{pos=data.World(f.map,f.lift),map=f.map,vel=f.vel,
                     crossing=f.rag!=null||f.state==FolkState.Crossing&&folkWalks.Kind(f.map)!=FolkWalks.Walk};
             }
+            if(probeWalks&&n<Valley.Walkers.Length)Valley.Walkers[n++]=probeWalker;
             Valley.WalkerCount=n;
         }
         // Nobody walks through anybody, and the car stops short of people.

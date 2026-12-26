@@ -164,7 +164,7 @@ namespace Amherst
                                         Debug.Log(say);
                                         if(pace==10){
                                             yield return null;yield return new WaitForEndOfFrame();
-                                            var img=CaptureView();File.WriteAllBytes(Path.Combine(TestFolder,"lots10-crossing.png"),img.EncodeToPNG());Destroy(img);
+                                            SaveView("lots10-crossing.png");
                                         }
                                     }
                                     // Past the island: the same line in both runs.

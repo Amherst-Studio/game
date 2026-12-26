@@ -15,12 +15,30 @@ namespace Amherst {
             };
             const MeshUpdateFlags Flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
             readonly SubMeshDescriptor[] ranges=new SubMeshDescriptor[32];
+            Vector3[] point,normal;Vector2[] place;
+            // Puts the points in the order they are drawn in, material by material. Unity's bounced light copies, for each
+            // material, the points from the first to the last one it uses: scattered ones were stored once per material.
+            void Sort(SurfaceBuffers b,int n){
+                if(point==null||point.Length<n){int room=b.vertices.Length;point=new Vector3[room];normal=new Vector3[room];place=new Vector2[room];}
+                int at=0;
+                for(int k=0;k<b.groupCount;k++){
+                    var indices=b.groups[k];
+                    for(int j=0;j<indices.Count;j++){
+                        int i=indices[j];
+                        if((uint)i>=(uint)n||at>=n)throw new InvalidOperationException("Street vertex out of range");
+                        point[at]=b.vertices[i];normal[at]=b.normals[i];place[at]=b.uv[i];indices[j]=at++;
+                    }
+                }
+                if(at!=n)throw new InvalidOperationException("Incomplete street mesh");
+                Array.Copy(point,b.vertices,n);Array.Copy(normal,b.normals,n);Array.Copy(place,b.uv,n);
+            }
             int[] large;
             ushort[] small;
             Bounds bounds;
             public void Warm(int capacity){large=new int[capacity];}
             public void Collect(SurfaceBuffers b){
                 int n=b.vertexCount;
+                Sort(b,n);
                 bool wide=n>ushort.MaxValue;
                 if(wide){
                     if(large==null||large.Length<n)large=new int[b.vertices.Length];
