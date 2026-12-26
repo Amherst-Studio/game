@@ -11,7 +11,6 @@ namespace Amherst
             Shops15Muted=new Color(.68f,.765f,.77f),Shops15Glass=new Color(.025f,.055f,.082f,.82f);
         int shops15Pick,shops15HourPick=8,shops15BankPick=20;
         byte shops15Kind;
-        int shops15OpenFrame=-1;
         readonly Color[] shops15WheelTint=new Color[Shops15Places.Cloth.Length];
 
         void Shops15MenuOpen(int index)
@@ -45,7 +44,7 @@ namespace Amherst
 
         void Shops15DrawMenu()
         {
-            if(shops15Game.Shops15Tap(Key.Escape)||shops15Game.Shops15Tap(Key.E)&&shops15Kind!=Shops15Places.Look&&Time.frameCount!=shops15OpenFrame)
+            if(shops15Game.Window16Tap(Key.Escape)||shops15Game.Window16Tap(Key.E)&&shops15Kind!=Shops15Places.Look)
             {
                 Shops15Close();
                 return;

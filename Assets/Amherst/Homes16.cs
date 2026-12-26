@@ -18,7 +18,7 @@ namespace Amherst
         internal bool Homes16Walking=>walking;
         internal bool Homes16Ready=>ready;
         internal int Homes16Page{get=>page;set=>page=value;}
-        internal bool Homes16Clean{get=>cleanFrame;set=>cleanFrame=value;}
+        internal bool Homes16Clean=>cleanFrame;
         internal Vector2 Homes16Player=>player;
         internal float Homes16Health{get=>street13Health;set=>street13Health=Mathf.Clamp(value,0,Street13MaxHealth);}
         internal bool Homes16Testing=>testing;
@@ -42,7 +42,7 @@ namespace Amherst
         static readonly int Homes16Base=Shader.PropertyToID("_BaseColor");
 
         Homecoming homes16Game;
-        bool homes16On,homes16Ready,homes16Open,homes16HeldClean,homes16Logged,homes16Probe,homes16Probed;
+        bool homes16On,homes16Ready,homes16Open,homes16Logged,homes16Probe,homes16Probed;
         bool homes16Ask,homes16Sleeping,homes16LimpAny;
         int homes16Near=-1,homes16Owned,homes16CashShown=-1,homes16TillShown=-1;
         int homes16EventPlace=-1,homes16EventKind,homes16SleepPick=0;
@@ -54,7 +54,6 @@ namespace Amherst
         readonly int[] homes16Taken=new int[Homes16Places.Count];
         Material homes16PostMat,homes16SignHome,homes16SignShop,homes16MarkHome,homes16MarkShop,homes16Glow;
         Mesh homes16Post,homes16Sign,homes16Pad;
-        int homes16OpenFrame=-1;
         Font homes16Normal,homes16Bold,homes16Script;
         GUIStyle homes16Label;
         float homes16W,homes16H,homes16Scale;
@@ -340,11 +339,9 @@ namespace Amherst
         void Homes16Open(int index)
         {
             homes16Near=index;
+            homes16Game.Window16Open(Homes16Close);
             homes16Open=true;
-            homes16OpenFrame=Time.frameCount;
             homes16Ask=false;
-            homes16HeldClean=homes16Game.Homes16Clean;
-            homes16Game.Homes16Clean=true;
             Homes16MenuOpen(index);
         }
 
@@ -353,7 +350,7 @@ namespace Amherst
             if(!homes16Open)return;
             homes16Open=false;
             homes16Ask=false;
-            if(homes16Game!=null)homes16Game.Homes16Clean=homes16HeldClean;
+            if(homes16Game!=null)homes16Game.Window16Close();
             Homes16Store();
         }
 

@@ -289,7 +289,7 @@ namespace Amherst
         // Homecoming.Update, immediately after dt is known.
         void BeginHooks(float dt,float elapsed){
             Game=this;
-            bool paused=page!=0&&!Coop16Runs||cleanFrame;
+            bool paused=page!=0&&!Coop16Runs||World16Frozen;
             Valley.Page=page;Valley.Paused=paused;Valley.Muted=mute||page!=0;
             Valley.RealDt=elapsed;Valley.Dt=paused?0:dt;Valley.Time+=Valley.Dt;Valley.Frame++;
             if(Valley.TakeWeather(out int wanted,out bool jump)){

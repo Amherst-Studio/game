@@ -15,7 +15,6 @@ namespace Amherst
         internal bool Shops15Walking=>walking;
         internal bool Shops15Ready=>ready;
         internal int Shops15Page{get=>page;set=>page=value;}
-        internal bool Shops15Clean{get=>cleanFrame;set=>cleanFrame=value;}
         internal Vector2 Shops15Player=>player;
         internal float Shops15Speed=>speed;
         internal int Shops15Traveler=>traveler;
@@ -72,7 +71,7 @@ namespace Amherst
         static readonly int Shops15Smooth=Shader.PropertyToID("_Smoothness");
 
         Homecoming shops15Game;
-        bool shops15On,shops15Ready,shops15Open,shops15HeldClean,shops15Logged,shops15Probe,shops15Probed;
+        bool shops15On,shops15Ready,shops15Open,shops15Logged,shops15Probe,shops15Probed;
         int shops15Near=-1,shops15Bank,shops15Owned,shops15Day=-1,shops15CashShown=-1;
         float shops15Sprint,shops15Calm,shops15Hour=99f,shops15Turn;
         readonly byte[] shops15Hair=new byte[3],shops15Coat=new byte[3],shops15Leg=new byte[3],shops15Band=new byte[3],shops15Pin=new byte[3];
@@ -193,11 +192,7 @@ namespace Amherst
                 if(shops15Styled)Shops15ApplyLook(shops15Who);
             }
             if(shops15Painted)Shops15KeepPaint();
-            if(shops15Open)
-            {
-                if(Valley.Paused&&!shops15HeldClean){/* held by our own clean frame */}
-                return;
-            }
+            if(shops15Open)return;
             if(Valley.Paused||Valley.Testing&&!shops15Probe&&!Pad16.Testing)return;
             if(shops15Game.Shops15PhoneUp||shops15Game.Shops15Aboard)return;
             shops15Near=Shops15Find();
@@ -239,10 +234,8 @@ namespace Amherst
         void Shops15Open(int index)
         {
             shops15Near=index;
+            shops15Game.Window16Open(Shops15Close);
             shops15Open=true;
-            shops15OpenFrame=Time.frameCount;      // the press that opened it must not close it
-            shops15HeldClean=shops15Game.Shops15Clean;
-            shops15Game.Shops15Clean=true;
             shops15Turn=0f;
             Shops15MenuOpen(index);
             if(Shops15Places.All[index].kind==Shops15Places.Look)Shops15Preview();
@@ -255,7 +248,7 @@ namespace Amherst
             if(shops15Game!=null)
             {
                 shops15Game.ReleaseCamera();
-                shops15Game.Shops15Clean=shops15HeldClean;
+                shops15Game.Window16Close();
             }
             Shops15Store();
         }

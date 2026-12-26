@@ -122,7 +122,7 @@ namespace Amherst
             if(hit>w.Hit)w.Hit=hit;
             w.Lean=missions13Lean;
             // P took a picture this frame.
-            if(cleanFrame&&lens!=null){
+            if(cleanFrame&&!window16&&lens!=null){
                 var f=lens.transform.forward;
                 w.Shot=true;w.ShotHeading=Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg;
                 w.ShotWidth=2*Mathf.Atan(Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad)*lens.aspect)*Mathf.Rad2Deg;
