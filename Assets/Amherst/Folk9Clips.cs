@@ -160,10 +160,9 @@ namespace Amherst
                 }
             }
             float ground=Mathf.Min(heelClear,toeClear);
-            // Coming in to land, heel first: hold it from the moment it is nearly down.
-            // A toe that low is only swinging past.
-            if(!down&&!locked&&ground<.008f&&heelClear<toeClear-.03f)down=true;
             // Epic's walk swings the shoe past only 2 cm up, which scrapes on real ground: carry it higher.
+            // It stays up until the clip's own contact mark: landing it by height as well held and
+            // released the shoe on alternate frames, so it shook and skimmed the ground before every step.
             air=Mathf.MoveTowards(air,down?0:1,dt/.07f);
             lift=.03f*Mathf.SmoothStep(0,1,air);
             if(!down){
