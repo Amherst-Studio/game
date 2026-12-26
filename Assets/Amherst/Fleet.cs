@@ -170,9 +170,11 @@ namespace Amherst {
                 if(!q.paint.TryGetValue(finish,out var group))q.paint[finish]=group=new List<Car10Pose>();
                 // Where this car was one frame ago, so that temporal anti-aliasing follows it.
                 Matrix4x4 was=pose;float rolled=travel;
-                if(moving&&!car10Off){Car10Previous(id,color,pose,travel,ref was,ref rolled);q.moving=true;}
-                var at=new Car10Pose{objectToWorld=pose,prevObjectToWorld=was};
-                if(dent!=null)dented.Add((dent,colors[finish],pose,was));else group.Add(at);
+                Motion18 now=default,past=default;                     // steering and lean (Motion18.cs)
+                if(moving&&!car10Off){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now);q.moving=true;}
+                Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
+                var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
+                if(dent!=null)dented.Add((dent,colors[finish],body,bodyWas));else group.Add(at);
                 q.panes.Add(at);
                 var size=sizes[id];
                 if(lod<2)contact.Add(pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(size.width,1,size.length)));
@@ -183,8 +185,8 @@ namespace Amherst {
                     var center=new Vector3(right?size.track:-size.track,size.radius,wheel<2?-size.front:-size.back);
                     var spin=right?rotation:rotation*Quaternion.Euler(0,180,0);
                     var turned=right?before:before*Quaternion.Euler(0,180,0);
-                    q.tires.Add(new Car10Pose{objectToWorld=pose*Matrix4x4.TRS(center,spin,Vector3.one),
-                        prevObjectToWorld=was*Matrix4x4.TRS(center,turned,Vector3.one)});
+                    q.tires.Add(new Car10Pose{objectToWorld=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one),
+                        prevObjectToWorld=was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one)});
                 }
             }
             void Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows){
