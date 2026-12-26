@@ -46,10 +46,10 @@ namespace Amherst
             fronts=new[]{walls,brick,Lit(Resources.Load<Texture2D>("red_bricks_04"),.21f),
                 Lit(Resources.Load<Texture2D>("red_sandstone_wall"),.22f),Lit(Resources.Load<Texture2D>("roof_slates_03"),.3f),windows,
                 Lit(Resources.Load<Texture2D>("CampusConcrete"),.127f),siding,
-                Lit(Resources.Load<Texture2D>("ApronBitumen"),.18f),new Material(Resources.Load<Shader>("MarketGlass")),
-                new Material(Resources.Load<Shader>("MarketGlass")),Lit(Resources.Load<Texture2D>("PlaygroundBark"),.063f),
+                Lit(Resources.Load<Texture2D>("ApronBitumen"),.18f),Valley.NewMaterial("MarketGlass"),
+                Valley.NewMaterial("MarketGlass"),Lit(Resources.Load<Texture2D>("PlaygroundBark"),.063f),
                 Lit(Resources.Load<Texture2D>("ScoredConcrete"),.13f),Lit(Resources.Load<Texture2D>("CastWarning"),.27f),
-                new Material(Resources.Load<Shader>("MarketGlass")),
+                Valley.NewMaterial("MarketGlass"),
                 Lit(Resources.Load<Texture2D>("ChapelStone"),.16f),
                 Lit(Resources.Load<Texture2D>("roof_slates_03"),.28f),
                 Lit(Resources.Load<Texture2D>("LibraryPavers"),.22f),
@@ -1091,6 +1091,7 @@ namespace Amherst
         void OnDestroy(){
             Flora13Release();
             HomesRelease();
+            NightRelease();
             NightTownRelease();
             YardRelease();
             FabricRelease();

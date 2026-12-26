@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Shops12Glass
-  m_Shader: {fileID: 4800000, guid: 90c23444df33b4d308b845b450925537, type: 3}
+  m_Shader: {fileID: -6465566751694194690, guid: e75013fcae465239b6a8a76bad8d0128, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

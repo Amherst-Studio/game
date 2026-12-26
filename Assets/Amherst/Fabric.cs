@@ -30,7 +30,7 @@ namespace Amherst {
             internal FabricGroup[] groups;
             internal HomeLight[] lights;
             internal Vector3[] floors;
-            internal int[] nearGlass,farGlass;    // sub-meshes of painted glass
+            internal Mesh nearGlass,farGlass;    // Lit overlays with rank UVs
             internal int[] nearSlots,farSlots;    // material slot of every sub-mesh
             internal int[] nearPaints,farPaints;  // and its colour, -1: from the palette
             internal Bounds bounds;
@@ -207,7 +207,7 @@ namespace Amherst {
             fabricAsks.CompleteAdding();
             fabricThread.Join(500);
             while(fabricDone.TryDequeue(out var built))built.Dispose();
-            foreach(var live in fabricLive.Values){if(live.nearMesh)Destroy(live.nearMesh);if(live.farMesh)Destroy(live.farMesh);}
+            foreach(var live in fabricLive.Values){if(live.nearMesh)Destroy(live.nearMesh);Destroy(live.nearGlass);if(live.farMesh)Destroy(live.farMesh);Destroy(live.farGlass);}
             foreach(var kit in fabric.kits)kit.Release();
             foreach(var m in fabricMats)Destroy(m);
             foreach(var m in fabricPaints.Values)Destroy(m);
@@ -342,7 +342,7 @@ namespace Amherst {
                 int ring=Math.Max(Math.Abs(key.x-home.x),Math.Abs(key.y-home.y));
                 float gap=FabricGap(key,eye);
                 if(live.nearMesh&&gap>FabricNearOut){
-                    Destroy(live.near);Destroy(live.nearMesh);live.near=null;live.nearMesh=null;live.pieces.Clear();live.groups=null;live.lights=null;live.floors=null;live.nearAsked=false;live.nearShown=false;
+                    Destroy(live.near);Destroy(live.nearMesh);Destroy(live.nearGlass);live.near=null;live.nearMesh=null;live.pieces.Clear();live.groups=null;live.lights=null;live.floors=null;live.nearAsked=false;live.nearShown=false;
                 }
                 bool show=live.nearMesh&&gap<(live.nearShown?FabricNearOut:FabricNearIn+20);
                 if(show!=live.nearShown&&live.near){live.near.SetActive(show);live.nearShown=show;}
@@ -354,8 +354,8 @@ namespace Amherst {
             }
             foreach(var key in fabricDrop){
                 var live=fabricLive[key];
-                if(live.near){Destroy(live.near);Destroy(live.nearMesh);}
-                if(live.far){Destroy(live.far);Destroy(live.farMesh);}
+                if(live.near){Destroy(live.near);Destroy(live.nearMesh);Destroy(live.nearGlass);}
+                if(live.far){Destroy(live.far);Destroy(live.farMesh);Destroy(live.farGlass);}
                 fabricLive.Remove(key);
             }
             // Ask for what is missing, nearest first; detail before horizon.
@@ -410,9 +410,10 @@ namespace Amherst {
             }
             mesh.bounds=built.bounds;
             mesh.UploadMeshData(true);
-            var glazed=new List<int>();
-            for(int k=0;k<built.slots.Length;k++)if(fabric.slots[built.slots[k]].EndsWith("glass"))glazed.Add(k);
-            if(built.near)live.nearGlass=glazed.ToArray();else live.farGlass=glazed.ToArray();
+            if(homesOn&&homePanes!=null){
+                var overlay=HomeOverlay(built);
+                if(built.near)live.nearGlass=overlay;else live.farGlass=overlay;
+            }
             if(built.near){live.nearSlots=built.slots;live.nearPaints=built.paints;}else{live.farSlots=built.slots;live.farPaints=built.paints;}
             var go=Make(fabricRoot,mesh.name,mesh,mats[0]);
             go.transform.position=new Vector3(built.cell.x*144+72,0,-(built.cell.y*144+72));
@@ -459,7 +460,7 @@ namespace Amherst {
             fabricNight=night>.04f;
             // With night homes on the baked "always lit" panes stay dark and HomeGlass chooses by the hour instead.
             if(fabricGlow)LitGlow.Shown(fabricGlow,homesOn?Color.black:new Color(1f,.6f,.27f)*(Mathf.Clamp01((night-.04f)*5)*.55f));
-            bool homes=homesOn&&fabricNight;
+            bool homes=homesOn&&fabricNight&&homePanes!=null;
             if(homes)foreach(var entry in fabricLive)
                 if(GeometryUtility.TestPlanesAABB(planes,entry.Value.bounds)||!entry.Value.nearShown)HomeShellDraw(entry.Value,entry.Key);
             int made=0,pieces=0,calls=0;
@@ -495,13 +496,8 @@ namespace Amherst {
                             m.m02*=f;m.m12*=f;m.m22*=f;
                         }
                         if(!group.stands){batch.poses[batch.count++]=m;pieces++;}
-                        if(homes&&group.rank!=null&&HomeHours.Lit(group.rank[i],homeShare)){
-                            if(batch.litCount==batch.lit_.Length){
-                                if(batch.lit_.Length<1023)Array.Resize(ref batch.lit_,Math.Min(1023,batch.lit_.Length*2+16));
-                                else calls+=FabricFlush(batch);
-                            }
-                            if(batch.litCount<batch.lit_.Length)batch.lit_[batch.litCount++]=m;
-                        }
+                        if(homes&&group.rank!=null&&HomeHours.Lit(group.rank[i],homeShare))
+                            HomeKitLight(kit.lods[lod],m,eye);
                         if(batch.count==batch.poses.Length){
                             if(batch.poses.Length<1023){Array.Resize(ref batch.poses,Math.Min(1023,batch.poses.Length*2));}
                             else calls+=FabricFlush(batch);
@@ -512,6 +508,7 @@ namespace Amherst {
             foreach(var kit in fabric.kits){
                 foreach(var batch in kit.used)calls+=FabricFlush(batch);
             }
+            if(homes)homePanes.Draw(.47f*HomeDark);
             fabricPieces=pieces;fabricCalls=calls;
             double spent=fabricClock.Elapsed.TotalMilliseconds-from;
             fabricClock.Stop();
@@ -524,7 +521,7 @@ namespace Amherst {
             }
         }
         int FabricFlush(FabricBatch batch){
-            if(batch.count==0&&batch.litCount==0)return 0;
+            if(batch.count==0)return 0;
             var args=new RenderParams(fabricMats[0]){shadowCastingMode=batch.lod==0?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true};
             if(batch.count>0)for(int s=0;s<batch.slots.Length;s++){
                 int slot=batch.slots[s];
@@ -532,12 +529,6 @@ namespace Amherst {
                 else args.material=FabricMaterial(slot,batch.paints[s]);
                 args.matProps=batch.props!=null&&fabricShown==fabricDayMats&&fabric.slots[slot].EndsWith("glass")?batch.props:null;
                 Graphics.RenderMeshInstanced(args,batch.mesh,s,batch.poses,batch.count);
-            }
-            if(batch.litCount>0){
-                var lit=new RenderParams(homeGlass){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-                for(int s=0;s<batch.slots.Length;s++)if(fabric.slots[batch.slots[s]].EndsWith("glass"))
-                    Graphics.RenderMeshInstanced(lit,batch.mesh,s,batch.lit_,batch.litCount);
-                batch.litCount=0;
             }
             batch.count=0;
             return batch.slots.Length;
@@ -670,8 +661,6 @@ namespace Amherst {
         internal bool lit;
         internal int lod,count;
         internal Matrix4x4[] poses;
-        internal Matrix4x4[] lit_=Array.Empty<Matrix4x4>();   // poses whose glass is lit this frame
-        internal int litCount;
         internal MaterialPropertyBlock props;   // day glass, for pieces that have any
     }
     sealed class FabricKit {
