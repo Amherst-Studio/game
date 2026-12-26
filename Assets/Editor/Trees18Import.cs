@@ -45,7 +45,7 @@ static class Trees18Import
                 r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             }
             var group=go.GetComponent<LODGroup>();if(!group)group=go.AddComponent<LODGroup>();
-            group.fadeMode=LODFadeMode.CrossFade;group.animateCrossFading=false;
+            group.fadeMode=LODFadeMode.CrossFade;group.animateCrossFading=true;   // half a second at each change, wherever it happens: spans of distance this narrow would snap
             if(shrub){
                 LOD Level(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().ToArray()){fadeTransitionWidth=.12f};
                 group.SetLODs(new[]{Level(0,.35f),Level(1,.08f),Level(2,.012f)});group.RecalculateBounds();

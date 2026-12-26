@@ -108,6 +108,8 @@ namespace Amherst
             Course18Want(gap<.03f,"tyres off the ground");
             Course18Want(Mathf.Abs(arch)<.05f,"wheels off their arches");
             Course18Want(clear>.06f,"body on the ground");
+            float room=TravelerHeadroom();
+            if(street13Other)Course18Want(room>.01f,"head through the roof");
 
             // Start: 0 to 50 km/h, then steady at 50.
             float to50=-1,yaw0=Drive10Yaw,drift=0,slip=0,slips=0;t=0;
@@ -206,7 +208,7 @@ namespace Amherst
                 Course18Want(tip>.9f&&Drive10Sane,"tips over at "+what);
             }
             Course18Clear();
-            Course18Verdict(name,$"{tune18.Name} {D(chassis.mass)} kg; tyre gap {D(gap*1000)} mm, wheel in arch {D(arch*1000)} mm, clearance {D(clear)} m; 0-50 {D(to50)} s; at 50: shake {D(shake)} m/s2, rock {D(rock)} deg/s, slip {D(slip*100)} %; "+
+            Course18Verdict(name,$"{tune18.Name} {D(chassis.mass)} kg; tyre gap {D(gap*1000)} mm, wheel in arch {D(arch*1000)} mm, clearance {D(clear)} m, over the head {D(room)} m; 0-50 {D(to50)} s; at 50: shake {D(shake)} m/s2, rock {D(rock)} deg/s, slip {D(slip*100)} %; "+
                 $"50-0 {D(stop)} m, dive {D(-dive)} deg, then {D(creep*1000)} mm/s; circle {D(circle)} m; hard turn {D(side/9.81f)} g, roll {D(lean)} deg, slide {D(slide)} deg; kerb hop {D(hop)} m/s, tilt {D(Mathf.Acos(Mathf.Min(1,up))*Mathf.Rad2Deg)} deg; reverse {D(back)} m/s; seconds to get free: {free}");
         }
         // On the road: roll up to a car at the kerb at walking pace, touch it, and reverse away.
@@ -321,6 +323,16 @@ namespace Amherst
                 for(int i=0;i<120;i++){Motor(Step,0,0,false);if(i%2==1)yield return null;}
                 yield return Course18Look(folder,key+"-rest",new Vector3(-4.4f,1.2f,2.6f),new Vector3(0,.7f,0));
                 for(int i=0;i<330;i++){Motor(Step,i<150?.6f:.3f,i<200?0:-1,false);if(i%2==1)yield return null;}
+                if(id==-2){
+                    // Blotches on the red paint: with everything, without mirrors, without bounced light.
+                    var eye=new Vector3(-4.6f,1.7f,2.4f);
+                    yield return Course18Look(folder,"paint",eye,new Vector3(-.5f,.75f,-.1f));
+                    var was=gfx15Mirror.mode.value;gfx15Mirror.mode.Override(UnityEngine.Rendering.Universal.ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
+                    yield return Course18Look(folder,"paint-nomirrors",eye,new Vector3(-.5f,.75f,-.1f));
+                    gfx15Mirror.mode.Override(was);bool lit=bounceLight.enabled.value;bounceLight.enabled.Override(false);
+                    yield return Course18Look(folder,"paint-nobounce",eye,new Vector3(-.5f,.75f,-.1f));
+                    bounceLight.enabled.Override(lit);
+                }
                 yield return Course18Look(folder,key+"-turn",new Vector3(-3.2f,1.1f,4.6f),new Vector3(0,.6f,.4f));
                 yield return Course18Look(folder,key+"-driver",new Vector3(-2.6f,1.35f,1.0f),new Vector3(-.3f,.95f,-.1f));
                 hood=false;cockpit=true;seatFresh=true;

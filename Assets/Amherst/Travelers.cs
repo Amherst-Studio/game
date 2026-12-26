@@ -331,7 +331,7 @@ namespace Amherst {
             // The shoulder follows through on deep turns. Keep the head
             // facing into the corner as the driver leans toward the rim.
             float turn=CabinSteer/66f;
-            float pitch=(touring?(compact?-5:-7):-4)+8*turn*turn;
+            float pitch=(touring?(compact?-5:-7):-4)+8*turn*turn-(Taken18?Lean18:0);
             driver.localScale=Vector3.one*size;
             driver.SetLocalPositionAndRotation(seat,Quaternion.Euler(pitch,0,0));
             // Retain the breathing and gaze, attenuate large sideways
@@ -339,6 +339,8 @@ namespace Amherst {
             rig.seat.Apply(phase,1,.32f);
             // Keep the pelvis on its cushion even as the chair idle shifts.
             rig.body.position+=driver.position-rig.pelvis.position;
+            seatDrop18=Taken18?Over18(rig,car.position,car.up,TravelerCrown,Body18.roofInside):0;
+            if(seatDrop18>0){seat.y-=seatDrop18;driver.localPosition=seat;}
             rig.head.rotation=car.rotation*Quaternion.Euler(-pitch-2,steering*7,0)*
                 Quaternion.Inverse(car.rotation)*rig.head.rotation;
             var rim=(Taken18?Quaternion.LookRotation(-Cars18.V(Body18.wheelAxis)):Quaternion.Euler(20,0,0))*Quaternion.AngleAxis(CabinSteer,Vector3.forward);
@@ -381,10 +383,11 @@ namespace Amherst {
         // Native QA reads the same skeleton that drives the visible skin.
         Transform TravelerBone(string name)=>activePerson.named[name];
         Vector3 TravelerGrip(bool left)=>left?leftGrip:rightGrip;
+        // From the head joint to the top of the hair.
+        float TravelerCrown=>(traveler==1?.202f:traveler==2?.228f:.239f)*driver.localScale.y;
         float TravelerHeadroom(){
-            float crown=car.InverseTransformPoint(activePerson.head.position).y+
-                (traveler==1?.202f:traveler==2?.228f:.239f)*driver.localScale.y;
-            return (touring?1.14f:1.023f)-crown;
+            float crown=car.InverseTransformPoint(activePerson.head.position).y+TravelerCrown;
+            return (Taken18?Body18.roofInside:touring?1.14f:1.023f)-crown;
         }
         float TravelerSole(bool left){
             var side=left?activePerson.left:activePerson.right;
