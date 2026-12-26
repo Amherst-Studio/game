@@ -161,6 +161,7 @@ namespace Amherst {
             }
         }
         void WetDraw(Camera cam){
+            if(Wet18Frame(cam))return;     // Wet18.cs: reflection probes instead of painted streaks
             if(wetMissing||Valley.Off("wetstreets")||nightRig==null)return;
             float wet=Mathf.Clamp01(damp),lamps=NightRig.Lamps,shops=Valley.Off("shopfronts")?0:ShopDark;
             if(wet<=.02f||lamps<=0&&shops<=0)return;
