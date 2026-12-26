@@ -131,7 +131,7 @@ namespace Amherst
             }
             // All kept in the car's own space.
             board18From=Into18(board18From);board18Turn=Quaternion.Inverse(board18Car)*board18Turn;
-            board18Time=0;
+            board18Time=0;board18Into=board18In?0:1;
         }
         void Board18Tick(float dt){
             board18Own=street13Other;                    // was it a street car, for the frame in which they get out
@@ -157,11 +157,22 @@ namespace Amherst
             float shut=Open18Long+board18Climb*(board18In?.94f:.86f);
             o.door[board18Door]=Mathf.SmoothStep(0,1,(t+.12f)/Open18Long)*(1-Mathf.SmoothStep(0,1,(t-shut)/(Shut18Long+.02f)));
         }
+        // Where the soft shadow under the player lies: under the figure on its way in or out, none under the seat.
+        float board18Into;                              // 0 on the street, 1 in the seat
+        internal bool Board18Feet(out Vector3 feet,out Quaternion turned){
+            feet=walker.position+Vector3.up*.006f;turned=walker.rotation;
+            if(!Board18Busy)return walking;
+            if(board18Into>.4f||board18Rig==null)return false;
+            var hips=board18Rig.pelvis.position;
+            feet=new Vector3(hips.x,board18At.y+.018f,hips.z);turned=Quaternion.Euler(0,board18Rig.body.eulerAngles.y,0);
+            return true;
+        }
         // After the figure has its pose for this frame, standing or seated: on the way between the two.
         void Board18Pose(CastRig rig){
             if(!Board18Busy||rig!=board18Rig)return;
             float t=board18Time-board18Walk;
             float climb=Mathf.Clamp01((t-(board18In?Open18Long*.7f:Open18Long*.8f))/board18Climb);
+            board18Into=board18In?climb:1-climb;
             if(climb>=1){rig.body.localScale=board18Size;return;}
             if(board18In){board18At=car.position;board18Car=car.rotation;}
             // Where this frame's own pose has them, in the car's space.
@@ -172,7 +183,7 @@ namespace Amherst
             // Half turned to the seat: that is how one stands at an open door.
             var facing=Quaternion.Euler(0,board18Stand.x<0?38:-38,0);
             Vector3 at;Quaternion turn;
-            float into=board18In?climb:1-climb;                                     // 0 on the street, 1 in the seat
+            float into=board18Into;
             var seat=board18In?there:board18From;var seatTurn=board18In?thereTurn:board18Turn;
             if(board18In&&climb<=0){
                 float k=board18Walk<=0?1:Mathf.Clamp01(board18Time/board18Walk);

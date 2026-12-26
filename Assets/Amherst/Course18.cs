@@ -56,6 +56,7 @@ namespace Amherst
             if(Want("traffic"))yield return Course18Traffic();
             if(Want("doors"))yield return Course18Doors(only!=null);
             if(only!=null&&Want("pictures"))yield return Course18Pictures();
+            if(only!=null&&Want("cost"))yield return Course18Cost();
             Debug.Log($"COURSE18 done: {course18Pass} pass, {course18Fail} fail, {D((float)began.Elapsed.TotalSeconds)} s");
         }
         void Course18Take(int id){

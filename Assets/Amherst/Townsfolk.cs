@@ -721,9 +721,8 @@ namespace Amherst
             }
             Rag10Late();
             streetKit?.Draw();
-            if(walking&&walker){
-                Vector3 feet=walker.position+Vector3.up*.006f;
-                folkBlobs[blobs++]=Matrix4x4.TRS(feet,walker.rotation,new Vector3(.82f,1,.66f));
+            if(walker&&Board18Feet(out var feet,out var turned)){
+                folkBlobs[blobs++]=Matrix4x4.TRS(feet,turned,new Vector3(.82f,1,.66f));
             }
             if(blobs>0&&folkBlobMaterial){
                 var soft=new RenderParams(folkBlobMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
