@@ -1,47 +1,75 @@
-// Leaves and bark of the new plants. Vertex colour (sqrt stored, ambient occlusion already in it) times a tint
-// from the place; neighbouring levels of detail dissolve into each other in a screen-space dither; and, as with
-// the old leaves, what crowds the lens or hides the walking character dissolves too (TownLeafCut in TownUrp.hlsl).
-void TownBend(inout TownMesh input)
+#ifndef PLANT_LIT_INCLUDED
+#define PLANT_LIT_INCLUDED
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+float4 _PlantWind, _AmherstLeafCut;
+float _DisableNearFade;
+
+// The procedural cards have no SpeedTree branch weights. Anchor the base and
+// bend the crown in world metres, including in shadow and depth passes.
+void PlantPosition_float(float3 positionOS, float leaf, out float3 result)
 {
-    float3 origin = TransformObjectToWorld(float3(0, 0, 0));
-    float2 at = floor(origin.xz * 4.0);
-    float tint = lerp(0.85, 1.1, frac(sin(dot(at, float2(12.9898, 78.233))) * 43758.5453)) * (1.0 + _Flora13Lift);
-    input.color.rgb = input.color.rgb * input.color.rgb * tint;
-    // Alpha carries the dissolve: positive while coming in, negative while going out, 1 when whole.
-    float d = length(origin - GetCameraPositionWS()), keep = 1.0;
-    // The coming level fills in before the switch distance and the old one leaves after it, so that one of the two
-    // is always whole and the crown never thins to a speckle.
-    if (_Flora13Band.x > 0) keep = saturate((d - _Flora13Band.x) / max(_Flora13Band.z, 0.01) + 1.0);
-    if (_Flora13Band.y > 0)
-    {
-        float gone = saturate((d - _Flora13Band.y) / max(_Flora13Band.w, 0.01));
-        if (gone > 0) keep = -max(gone, 0.001);
-    }
-    input.color.a = keep;
+    float3 world = TransformObjectToWorld(positionOS);
+    float height = max(0, world.y - TransformObjectToWorld(float3(0,0,0)).y);
+    float phase = dot(world.xz, float2(.45,.32)) + _Time.y * 2.;
+    float sway = (.008 + .014 * _PlantWind.z) * sin(phase) + .004 * sin(phase * 2.7);
+    world.xz += _PlantWind.xy * sway * saturate(height) * leaf;
+    result = TransformWorldToObject(world);
 }
 
-TownSurf TownSurface(TownPixel input, bool front, float3 view)
+void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 bitangentWS,
+    float4 uv, float4 data, UnityTexture2D atlas, UnityTexture2D bump, float4 tint,
+    float scale, float gloss, float cutoff, float transmission, float flora,
+    float4 ceiling, float4 band, float lift,
+    out float3 albedo, out float3 n, out float smoothness, out float alpha,
+    out float threshold, out float3 through)
 {
-    // One still pattern in every pass, so that the depth passes and the lit pass keep the same pixels.
-    float fade = input.color.a;
-    if (fade < 0.999)
+    float4 texel = SAMPLE_TEXTURE2D(atlas.tex, atlas.samplerstate, uv.xy) * tint;
+    albedo = texel.rgb;
+    alpha = texel.a;
+    threshold = cutoff;
+    smoothness = gloss;
+    n = SafeNormalize(normalWS);
+    through = 0;
+    float3 p = world - GetCameraPositionWS();
+    float4 screen = ComputeScreenPos(TransformWorldToHClip(world));
+    float noise = InterleavedGradientNoise(floor(screen.xy / max(screen.w,.0001) * _ScreenParams.xy), 0);
+    if (flora > .5)
     {
-        float n = InterleavedGradientNoise(input.positionCS.xy, 0);
-        clip(fade >= 0 ? fade - n - 0.0001 : n + fade);
+        float3 origin = TransformObjectToWorld(float3(0,0,0));
+        float2 at = floor(origin.xz * 4.);
+        float variation = lerp(.85,1.1,frac(sin(dot(at,float2(12.9898,78.233))) * 43758.5453));
+        albedo *= data.rgb * data.rgb * variation * (1. + lift);
+        float lum = dot(albedo,float3(.2126,.7152,.0722)), room = ceiling.y - ceiling.x;
+        if (room > 0 && lum > ceiling.x)
+            albedo *= (ceiling.x + room * (1. - exp(-(lum - ceiling.x) / room))) / lum;
+        float d = distance(origin,GetCameraPositionWS());
+        if (band.x > 0 && noise >= saturate(1. + (d-band.x)/max(.01,band.z))) alpha = 0;
+        if (band.y > 0 && noise < saturate((d-band.y)/max(.01,band.w))) alpha = 0;
+        float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
+        n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + n * ts.z);
+        float3 view = SafeNormalize(-p);
+        n = SafeNormalize(n + view * max(0.,ceiling.w-dot(n,view)));
     }
-    TownLeafCut(input);
-    TownSurf s = TownStock(input, front);
-    s.albedo *= input.color.rgb;
-    float light = dot(s.albedo, float3(0.2126, 0.7152, 0.0722)), room = _Flora13Ceil.y - _Flora13Ceil.x;
-    if (room > 0 && light > _Flora13Ceil.x)
-        s.albedo *= (_Flora13Ceil.x + room * (1.0 - exp(-(light - _Flora13Ceil.x) / room))) / light;
-    s.mirror *= _Flora13Ceil.z;
-#if defined(TOWN_FORWARD)
-    // A card seen from the side its normal points away from would mirror the low sun at full strength and turn
-    // near white. Lean the normal to the viewer: against the sun it is then simply a backlit leaf.
-    float facing = dot(s.normal, view);
-    if (facing < _Flora13Ceil.w)
-        s.normal = normalize(s.normal + view * (_Flora13Ceil.w - facing));
+#if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
+    if (flora > .5 || _DisableNearFade < .5)
+    {
+        float keep = smoothstep(1.2,1.5,length(p));
+        if (_AmherstLeafCut.w > .5)
+        {
+            float3 to = _AmherstLeafCut.xyz - GetCameraPositionWS();
+            float along = dot(p,to) / max(dot(to,to),.01);
+            if (along > 0. && along < .93) keep = min(keep,smoothstep(.6,.95,length(p-to*along)));
+        }
+        if (keep <= noise) alpha = 0;
+    }
+    // Add only transmitted direct light to Lit. Never bake it as emission.
+    if (transmission > 0)
+    {
+        Light sun = GetMainLight(TransformWorldToShadowCoord(world));
+        through = .3 * transmission * albedo * sun.color * saturate(-dot(n,sun.direction))
+            * sun.shadowAttenuation * sun.distanceAttenuation;
+    }
 #endif
-    return s;
 }
+#endif

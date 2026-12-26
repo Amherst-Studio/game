@@ -355,7 +355,7 @@ namespace Amherst
             foreach(var data in geo.models)
                 models.Add(models.Count>=44&&models.Count<50?null:ToMesh(data,SmallLanding(models.Count)?models.Count-26:models.Count));
             foliage=LeafMaterial();
-            foreach(var tex in new[]{foliage.GetTexture("_BaseColorMap"),siding.GetTexture("_BaseColorMap"),enamel.GetTexture("_BaseColorMap")}){
+            foreach(var tex in new[]{foliage.GetTexture("_BaseMap"),siding.GetTexture("_BaseColorMap"),enamel.GetTexture("_BaseColorMap")}){
                 if(tex==null)continue;
                 tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;tex.mipMapBias=-.24f;
             }
@@ -386,8 +386,8 @@ namespace Amherst
             }
             frondStart=models.Count;
             fronds=new Material(foliage);
-            fronds.SetTexture("_BaseColorMap",Resources.Load<Texture2D>("Fronds"));
-            fronds.SetFloat("_AlphaCutoff",.38f);
+            fronds.SetTexture("_BaseMap",Resources.Load<Texture2D>("Fronds"));
+            fronds.SetFloat("_Cutoff",.38f);
             for(int i=0;i<6;i++){
                 models.Add(FrondGroup(i));visible[frondStart+i]=new List<Matrix4x4>();
             }

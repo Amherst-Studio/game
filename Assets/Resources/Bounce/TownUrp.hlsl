@@ -1,7 +1,4 @@
-// The one pass file of the town's own surface shaders (TownLit, GroundLit, Grass9, Flora13, YardCover, NearLeaf,
-// StillWater, Falls) in URP. A shader says what it is (SURF_LIT, SURF_GROUND, SURF_GRASS, SURF_FLORA, SURF_YARD,
-// SURF_LEAF, SURF_WATER, SURF_FALLS) and which pass (TOWN_FORWARD, TOWN_SHADOW, TOWN_DEPTH, TOWN_NORMAL, TOWN_META,
-// TOWN_MOTION), and includes this with include_with_pragmas. Its surface file fills a TownSurf.
+// Shared URP passes for TownLit, GroundLit, StillWater and Falls.
 #pragma target 4.5
 #pragma multi_compile_instancing
 #pragma instancing_options renderinglayer
@@ -72,13 +69,6 @@ CBUFFER_START(UnityPerMaterial)
     float _LinkDetailsWithBase, _AlphaCutoff, _EmissiveExposureWeight, _DoubleSidedEnable, _TransmissionMask;
     #if defined(SURF_GROUND)
         float4 _GroundCell;   // map origin x, y, has distance page, unused
-    #elif defined(SURF_GRASS) || defined(SURF_YARD)
-        float4 _YardCell;     // map origin of the ground page
-        float4 _YardWet;      // the ground material's own tint
-    #elif defined(SURF_FLORA)
-        float4 _Flora13Band;  // distance this level comes in, goes out (0: never), and half widths of the two dissolves
-        float4 _Flora13Ceil;  // albedo luminance knee and ceiling, share of the sky mirrored, least N.V
-        float _Flora13Lift;
     #endif
 #endif
 CBUFFER_END
@@ -156,37 +146,11 @@ TownSurf TownStock(TownPixel i, bool front) {
 }
 #endif
 
-// Leaf and needle cards that crowd the lens (under 1.5 m), or stand between it and the walking character,
-// dissolve in a screen-space dither. Shadows are left alone, so nothing else in the picture changes.
-#if defined(SURF_FLORA) || defined(SURF_LEAF)
-float4 _AmherstLeafCut; // xyz: the character's chest (world), w: 1 while the walking camera looks at it
-void TownLeafCut(TownPixel i) {
-    #if !defined(TOWN_SHADOW) && !defined(TOWN_META)
-        float3 p = i.world - GetCameraPositionWS();
-        float keep = smoothstep(1.2, 1.5, length(p));
-        if (_AmherstLeafCut.w > .5) {
-            float3 to = _AmherstLeafCut.xyz - GetCameraPositionWS();
-            float along = dot(p, to) / max(dot(to, to), .01);
-            if (along > 0. && along < .93) keep = min(keep, smoothstep(.6, .95, length(p - to * along)));
-        }
-        if (keep < 1. && keep <= InterleavedGradientNoise(i.positionCS.xy, 0)) clip(-1.);
-    #endif
-}
-#endif
-
 #include "Assets/Resources/Bounce/ValleyBounce.hlsl"
 #if defined(SURF_LIT)
     #include "Assets/Resources/Bounce/TownLitData.hlsl"
 #elif defined(SURF_GROUND)
     #include "Assets/Resources/GroundLayers/GroundLayers.hlsl"
-#elif defined(SURF_GRASS)
-    #include "Assets/Resources/Grass9/Grass9.hlsl"
-#elif defined(SURF_FLORA)
-    #include "Assets/Resources/Flora13/Flora13Data.hlsl"
-#elif defined(SURF_YARD)
-    #include "Assets/Resources/Yard/YardCover.hlsl"
-#elif defined(SURF_LEAF)
-    #include "Assets/Resources/Fx/NearLeafData.hlsl"
 #elif defined(SURF_WATER) || defined(SURF_FALLS)
     #include "Assets/Resources/Bounce/TownWater.hlsl"
 #endif
@@ -197,9 +161,6 @@ TownPixel TownVertex(TownMesh a) {
     UNITY_SETUP_INSTANCE_ID(a);
     UNITY_TRANSFER_INSTANCE_ID(a, o);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-    #if defined(SURF_GRASS) || defined(SURF_FLORA)
-        TownBend(a);
-    #endif
     o.world = TransformObjectToWorld(a.positionOS);
     #if defined(SURF_WATER) || defined(SURF_FALLS)
         o.normal = float3(0, 1, 0);   // these meshes carry positions and flow only
