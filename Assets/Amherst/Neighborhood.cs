@@ -574,7 +574,8 @@ namespace Amherst
             var go=new GameObject(title);
             go.transform.SetParent(parent,false);
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial=mat;
+            var view=go.AddComponent<MeshRenderer>();
+            view.sharedMaterial=mat;view.Bounce(mesh);
             return go;
         }
         Transform Label(string title,Transform parent,float width,float height){
@@ -1086,6 +1087,7 @@ namespace Amherst
             FabricDraw(cam);
             HomesDraw(cam);
             WetDraw(cam);
+            LitMesh.Admit(cam.transform.position);
             Flora13Draw();
             foreach(var batch in visible){
                 int start=0;
