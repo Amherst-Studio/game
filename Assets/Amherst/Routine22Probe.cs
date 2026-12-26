@@ -36,11 +36,11 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
-        int failures22;
+        int routineFailures22;
         string pictures22;
         void Check22(bool pass,string label,string detail="")
         {
-            if (!pass) failures22++;
+            if (!pass) routineFailures22++;
             Debug.Log((pass?"PROBE PASS ":"PROBE FAIL ")+"routine22 "+label+" "+detail);
         }
         internal IEnumerator RunRoutineProbe22() => ShotGuard(RoutineProbe22());
@@ -81,7 +81,7 @@ namespace Amherst
         }
         // A camera cut greater than 45 m clears the walk simulation. Come
         // round to the subject in small steps so its actual identity survives.
-        IEnumerator Watch22(Vector2 eye,Vector2 target,float height=2.5f)
+        IEnumerator RoutineWatch22(Vector2 eye,Vector2 target,float height=2.5f)
         {
             for (int i=0;i<8;i++)
             {
@@ -109,7 +109,7 @@ namespace Amherst
                 foreach (var car in traffic) plain &= car.duty22==Duty22.None && !car.flash22;
                 Check22(plain && draw22==null && Count22(Special22)==0 && folkTarget==StreetWanted(FolkEye),
                     "disabled, original crowd target and no assignments");
-                Application.Quit(failures22==0?0:3); yield break;
+                Application.Quit(routineFailures22==0?0:3); yield break;
             }
             page=0; mute=true;
             float capture=Time.captureDeltaTime;
@@ -145,7 +145,7 @@ namespace Amherst
             Check22(runners>0 && dogs>0,"early exercise",$"runners={runners} dogs={dogs}");
             foreach (var f in folks) if (f.alive && (f.wear&Dog22)!=0)
             {
-                yield return Watch22(f.map+Direction(f.heading)*6+Vector2.right*2,f.map,1.6f);
+                yield return RoutineWatch22(f.map+Direction(f.heading)*6+Vector2.right*2,f.map,1.6f);
                 Check22(!FolkOnRoad(f.dog22) && !town.InBuilding(f.dog22) &&
                     (f.dog22-f.map).sqrMagnitude<2.5f*2.5f && (Valley.Headless || dogDrawn22>0),
                     "dog beside walker on clear ground");
@@ -165,7 +165,7 @@ namespace Amherst
             for (int k=0;k<75;k++) yield return null;
             int open=0;
             foreach (var stall in market22) if (stall.open && stall.vendor!=null && stall.vendor.alive) open++;
-            yield return Watch22(new Vector2(-365,1638),new Vector2(-354,1650));
+            yield return RoutineWatch22(new Vector2(-365,1638),new Vector2(-354,1650));
             Check22(open>=2 && (Valley.Headless || stallDrawn22>0),"Saturday market",$"staffed={open} drawn={stallDrawn22}");
             yield return Picture22("common");
             yield return SampleCost22("Saturday market");
@@ -188,8 +188,8 @@ namespace Amherst
                 owned.Release();
                 Destroy(owned);
             }
-            Check22(failures22==0,"complete",$"failures={failures22}");
-            Application.Quit(failures22==0?0:3);
+            Check22(routineFailures22==0,"complete",$"failures={routineFailures22}");
+            Application.Quit(routineFailures22==0?0:3);
         }
 
         IEnumerator Cost22(string place,Vector2 p,float hour)
@@ -312,8 +312,8 @@ namespace Amherst
                     }
                     if (!picture && r.parked && (!r.Driver || r.HasWorker))
                     {
-                        var eye=stop.centre-Right22(stop.forward)*10-stop.forward*10;
-                        yield return Watch22(eye,r.Driver?(stop.wait+stop.first)*.5f:stop.centre,3);
+                        var eye=stop.centre-RoutineRight22(stop.forward)*10-stop.forward*10;
+                        yield return RoutineWatch22(eye,r.Driver?(stop.wait+stop.first)*.5f:stop.centre,3);
                         yield return Picture22(r.duty.ToString());
                         picture=true;
                     }
@@ -334,7 +334,7 @@ namespace Amherst
                 }
                 if (success && r.duty==Duty22.Delivery)
                 {
-                    yield return Watch22(stop.first-Right22(stop.forward)*3+stop.forward*2,stop.box,1.45f);
+                    yield return RoutineWatch22(stop.first-RoutineRight22(stop.forward)*3+stop.forward*2,stop.box,1.45f);
                     yield return Picture22("doorstep");
                 }
                 if (r.car!=null) EndRound22(r);

@@ -112,7 +112,7 @@ namespace Amherst
             else foreach (char c in road.name) h = unchecked(h*31+c);
             return Valley.HashInt(h,5);
         }
-        static Vector2 Right22(Vector2 d) => new Vector2(-d.y,d.x);
+        static Vector2 RoutineRight22(Vector2 d) => new Vector2(-d.y,d.x);
 
         int Fixtures22(Vector2Int key)
         {
@@ -141,10 +141,10 @@ namespace Amherst
                 data.spans.At(r.point) != null || job == Duty22.Refuse &&
                 (CollectionDay22(r) != RoutineDay22 || Collected22(p))) return false;
             var along = Direction(r.heading);
-            int step = Vector2.Dot(Right22(along),p-r.point) > 0 ? 1 : -1;
+            int step = Vector2.Dot(RoutineRight22(along),p-r.point) > 0 ? 1 : -1;
             if (data.controls.direction[r.id] == -step) return false;
             var d = along*step;
-            var side = Right22(d);
+            var side = RoutineRight22(d);
             s.road=r.id; s.step=step; s.forward=d; s.target=p;
             s.centre=r.point-(job == Duty22.Bus ? d*3.3f : Vector2.zero);
             s.wait=r.point+side*(r.width+.85f);
@@ -183,7 +183,7 @@ namespace Amherst
 
         bool PostRoute22(ref Stop22 s)
         {
-            var side=Right22(s.forward);
+            var side=RoutineRight22(s.forward);
             // Walk along the garden side, where bins and the boxes themselves
             // won't be in the carrier's line. Stop within arm's reach of both.
             float best=28*28;
@@ -215,10 +215,10 @@ namespace Amherst
                 if (n==0) return false;
                 int i=pick%n;
                 var normal=normals22[i];
-                if (!Locate22(doors22[i],job,out s) || Vector2.Dot(normal,Right22(s.forward))>-.56f ||
+                if (!Locate22(doors22[i],job,out s) || Vector2.Dot(normal,RoutineRight22(s.forward))>-.56f ||
                     (s.wait-FolkEye).sqrMagnitude>88*88 || !Approach22(s,26,out _,out _)) return false;
                 s.first=s.target+normal*1.14f;
-                s.box=s.target+normal*.74f+Right22(normal)*.38f;
+                s.box=s.target+normal*.74f+RoutineRight22(normal)*.38f;
                 return Clear22(s.box,.21f) && WalkLine22(s.wait,s.first);
             }
             int bins=Fixtures22(key);
@@ -250,7 +250,7 @@ namespace Amherst
             var basePoint=s.wait;
             for (int i=0;i<20;i++)
             {
-                var p=basePoint+Right22(s.forward)*(-.35f+(i/2)*.58f)+s.forward*((i%2==0?1:-1)*1.17f);
+                var p=basePoint+RoutineRight22(s.forward)*(-.35f+(i/2)*.58f)+s.forward*((i%2==0?1:-1)*1.17f);
                 if (folkWalks.Kind(p)!=FolkWalks.Walk || !Clear22(p,.26f)) continue;
                 s.wait=p; return true;
             }
@@ -341,6 +341,7 @@ namespace Amherst
             }
             if (spare>=0) { traffic.RemoveAt(spare); retiredCars++; }
             car.duty22=duty;
+            car.manners22.job=Job22.Car;car.manners22.seeking=false; // One role per car.
             car.grow22=hidden?1:0;
             car.type=round.Driver ? Cars18.Van : Cars18.BoxTruck;
             car.color=duty==Duty22.Refuse ? 1 : duty==Duty22.Delivery ? 2 : 0;
@@ -541,10 +542,10 @@ namespace Amherst
             {
                 float left=Vector2.Dot(r.stop.centre-car.position,r.stop.forward);
                 want=r.stop.pull*Mathf.SmoothStep(0,1,1-left/16);
-                if (ParkedHitsCar(car.lane+Right22(car.forward)*want,car.forward,6,2.4f)) want=0;
+                if (ParkedHitsCar(car.lane+RoutineRight22(car.forward)*want,car.forward,6,2.4f)) want=0;
             }
             car.pull22=Mathf.MoveTowards(car.pull22,want,metres*.2f);
-            car.lane+=Right22(car.forward)*car.pull22;
+            car.lane+=RoutineRight22(car.forward)*car.pull22;
         }
 
         float RoutineGap22(Neighbor me,Neighbor other,float gap)
@@ -593,7 +594,7 @@ namespace Amherst
                 var delta=to-f.map;
                 float left=delta.magnitude;
                 bool halt=left<.06f;
-                Vector2 aim=halt ? (mail ? -Right22(s.forward) : (s.target-f.map).normalized) : delta.normalized;
+                Vector2 aim=halt ? (mail ? -RoutineRight22(s.forward) : (s.target-f.map).normalized) : delta.normalized;
                 f.heading=FolkTurn(f.heading,Heading(aim),dt*4);
                 float target=halt || Vector2.Dot(Direction(f.heading),aim)<.7f ? 0 :
                     Mathf.Min(mail?1.34f:2.92f,Mathf.Sqrt(6*left));

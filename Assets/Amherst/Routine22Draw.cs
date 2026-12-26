@@ -182,7 +182,7 @@ namespace Amherst
         }
 
         KitDraw22 draw22;
-        partial class Neighbor { internal Matrix4x4 pose22; internal float grow22; }
+        partial class Neighbor { internal Matrix4x4 routePose22; internal float grow22; }
         struct Stall22
         {
             public Vector2 map;
@@ -278,14 +278,14 @@ namespace Amherst
             float size=Mathf.SmoothStep(.01f,1,c.grow22);
             if (d2>235*235) size*=Mathf.SmoothStep(1,0,(Mathf.Sqrt(d2)-235)/48);
             if (size<1) pose*=Matrix4x4.Scale(Vector3.one*Mathf.Max(.001f,size));
-            c.pose22=pose;
+            c.routePose22=pose;
             return c.duty22==Duty22.Bus && draw22!=null && draw22.layers>0;
         }
 
         void LeadDog22(Folk f,float dt)
         {
             var forward=Direction(f.heading);
-            var goal=f.map+forward*.64f+Right22(forward)*.45f;
+            var goal=f.map+forward*.64f+RoutineRight22(forward)*.45f;
             float gap=(f.map-f.dog22).sqrMagnitude;
             if (f.dogOwner22!=f.id || gap>8*8 && Hidden22(f.dog22,2) && Hidden22(f.map,2))
             {
@@ -297,7 +297,7 @@ namespace Amherst
             for (int i=0;i<4;i++)
             {
                 Vector2 aim=i==0?goal:f.map;
-                if (i>=2) aim+=Right22((f.map-f.dog22).normalized)*(i==2?.52f:-.52f);
+                if (i>=2) aim+=RoutineRight22((f.map-f.dog22).normalized)*(i==2?.52f:-.52f);
                 var q=Vector2.MoveTowards(f.dog22,aim,dt*2.45f);
                 if (folkWalks.Kind(q)==FolkWalks.None || FolkOnRoad(q) || ParkedAt(q,.14f) ||
                     FolkBumps(f.dog22,q) || town.KerbsideBarrier(q,.14f) || town.InBuilding(q)) continue;
@@ -328,11 +328,11 @@ namespace Amherst
             if (!hiddenTraffic) foreach (var car in traffic)
             {
                 if (car.duty22!=Duty22.Bus && car.duty22!=Duty22.Refuse) continue;
-                if (!Valley.Visible(car.pose22.GetColumn(3),7)) continue;
-                if (car.duty22==Duty22.Refuse) draw22.Hopper(car.pose22,left);
+                if (!Valley.Visible(car.routePose22.GetColumn(3),7)) continue;
+                if (car.duty22==Duty22.Refuse) draw22.Hopper(car.routePose22,left);
                 else
                 {
-                    draw22.Coach(car.pose22,car.flash22,left);
+                    draw22.Coach(car.routePose22,car.flash22,left);
                     if (draw22.layers>0) drawnBuses22++;
                     if (car.flash22) blinkMask22|=left?1:2;
                 }
@@ -424,9 +424,9 @@ namespace Amherst
         }
         void MirrorCar22(Neighbor car,int flags,bool fresh)
         {
-            int kind=(flags>>2)&7;
+            int kind=flags&7;
             car.duty22=kind<=4?(Duty22)kind:Duty22.None;
-            car.flash22=car.duty22==Duty22.Bus && (flags&32)!=0;
+            car.flash22=car.duty22==Duty22.Bus && (flags&8)!=0;
             if (fresh) car.grow22=(car.lane-FolkEye).sqrMagnitude>65*65?0:1;
         }
     }

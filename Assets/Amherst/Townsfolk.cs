@@ -386,6 +386,7 @@ namespace Amherst
             if(season22!=null&&SeasonJump22(f,dt))return;
             if(Rag10On&&Rag10Step(f,dt))return;
             if(RoutineOn22&&RoutineFoot22(f,dt))return;
+            if(f.act==Doing.Bus&&MannersPassenger22(index,f,dt))return;
             if(f.state==FolkState.Sitting){f.pace=0;f.vel=default;return;}
             float aside=0;
             bool follows=StreetLife&&StreetFollow(f,ref wanted,ref aside,dt);

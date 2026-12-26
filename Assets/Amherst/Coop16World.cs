@@ -14,7 +14,7 @@ namespace Amherst
         const float Coop16CarReach=350,Coop16FolkReach=110,Coop16Shared=150;
         const int Coop16CarsMost=52,Coop16FolkMost=44;
 
-        struct Coop16Car { public int uid,type,color,road,flags;public Vector3 at;public float yaw,speed;public Quaternion turn; }
+        struct Coop16Car { public int uid,type,color,road,flags,duty;public Vector3 at;public float yaw,speed;public Quaternion turn; }
         readonly Coop16Car[] coop16Cars=new Coop16Car[Coop16CarsMost];
         int coop16CarCount,coop16CarStamp;bool coop16CarsHeard;
         readonly Dictionary<int,Coop16Track> coop16CarTracks=new Dictionary<int,Coop16Track>(128);
@@ -140,8 +140,8 @@ namespace Amherst
                 var car=traffic[i];
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0;
-                w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0));
-                if(RoutineOn22)w.Data[w.Length-1]|=(byte)(((int)car.duty22<<2)|(car.flash22?32:0));
+                w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
+                w.Byte(RoutineOn22?(int)car.duty22|(car.flash22?8:0):0);
                 w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
                 if(thrown){
                     var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
@@ -240,7 +240,7 @@ namespace Amherst
             int count=0;
             for(int i=0;i<n&&r.Ok;i++){
                 var c=new Coop16Car();
-                c.uid=r.U16();int look=r.Byte();c.type=look/16;c.color=look%16;c.flags=r.Byte();
+                c.uid=r.U16();int look=r.Byte();c.type=look/16;c.color=look%16;c.flags=r.Byte();c.duty=r.Byte();
                 c.road=r.U16();c.road|=r.Byte()<<16;
                 if((c.flags&2)!=0){
                     c.at=new Vector3(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
@@ -297,7 +297,8 @@ namespace Amherst
                 car.lane=new Vector2(p.x,p.z);car.position=car.lane;car.forward=Direction(yaw);
                 car.deck=data.spans.ForRoad(car.lane,car.road.id);
                 car.speed=car.startSpeed=s.speed;car.traveled+=s.speed*dt;car.braking=(s.flags&1)!=0;
-                if(RoutineOn22)MirrorCar22(car,s.flags,fresh);
+                if(RoutineOn22)MirrorCar22(car,s.duty,fresh);
+                Mirror22(car,s.flags,dt);
                 if(car.crash8!=0)Crash8Release(car.crash8-1);      // a blow to it is not ours to play out
                 traffic.Add(car);
             }
@@ -305,6 +306,7 @@ namespace Amherst
             SubmitCars(dt);
             for(int i=0;i<coop16CarCount;i++){
                 var s=coop16Cars[i];
+                if(LooseService22(s.flags))continue;
                 if((s.flags&2)!=0)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,pose=Matrix4x4.TRS(s.at,s.turn,Vector3.one)});
             }
             SolidStep(dt);
