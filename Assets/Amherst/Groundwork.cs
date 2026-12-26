@@ -49,10 +49,10 @@ namespace Amherst {
             // groundedge.bin ends with a 16 byte stamp.
             if(cursor!=source.Length&&cursor+16!=source.Length)throw new InvalidDataException("Incomplete ground index");
         }
-        internal bool Has(Vector2Int cell)=>directory.ContainsKey(cell);
+        internal bool Has(Vector2Int cell)=>directory.ContainsKey(cell)||Rally21.In(cell)!=null;
         // Tile worker: inflate into the loaned buffer. The directory is read only.
         internal byte[] Read(Vector2Int cell,byte[] reuse){
-            if(!directory.TryGetValue(cell,out var page))return null;
+            if(!directory.TryGetValue(cell,out var page))return Rally21Page.Blank(cell,reuse);
             var buffer=reuse??new byte[Aprons.Bytes];
             using var file=File.OpenRead(path);
             file.Seek(page.pos,SeekOrigin.Begin);
@@ -111,6 +111,7 @@ namespace Amherst {
             ClearModelled(cell,page,near,origin);
             TrimRims(page);
             KeepDowntown(page,origin);
+            Rally21Page.Stamp(cell,page,near,origin);
             return seal;
         }
 
@@ -224,6 +225,7 @@ namespace Amherst {
         void BindGroundwork(Block block){
             var page=block.tile.ground;
             groundMix.SetFloat("_HasGroundwork",page==null?0:1);
+            groundMix.SetFloat("_Rally21",Rally21.In(block.tile.cell)!=null?1:0);
             if(page==null)return;
             if(groundworkTexture==null){
                 groundworkTexture=new Texture2D(Aprons.Side,Aprons.Side,TextureFormat.RGBA32,false,true){
@@ -241,6 +243,7 @@ namespace Amherst {
         // A tree root deep inside a surveyed drive, lot or walk.
         static bool GroundworkRoot(byte[] page,Vector2 local)=>Groundwork.Owns(page,local,out int k)&&(page[k]>=146||page[k+1]>=146);
         void GroundworkTrees(Block block,Vector2 origin){
+            Rally21Attach(block,origin);
             var page=block.tile.ground;
             if(page==null)return;
             for(int i=block.grove.Count-1;i>=0;i--){

@@ -246,6 +246,7 @@ namespace Amherst
                    Mathf.Abs(gap.x*car.forward.y-gap.y*car.forward.x)<2.4f)return null;
             }
             foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-car.lane).sqrMagnitude<12*12)return null;
+            if(Rally21Closed(car.lane,6))return null;
             car.speed=car.startSpeed=streamed?10:7;
             car.deck=data.spans.ForRoad(car.lane,road.id);
             traffic.Add(car);spawnedCars++;
@@ -689,6 +690,7 @@ namespace Amherst
             }
             if(coop16On)Coop16Obstacles(car,lane,dir,level,ref following,ref wait);
             Collide16Traffic(car,lane,dir,level,ref following,ref wait);
+            Rally21Yield(lane,at,ref following,ref wait);
             // A car left standing by someone on foot is still an obstacle.
             if(walking&&parkFloor==level&&!coop16ServerOn&&car.crash8Past!=OwnUid16){
                 var rel=parkedMap-lane;

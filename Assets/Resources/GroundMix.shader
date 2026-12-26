@@ -27,6 +27,7 @@ Shader "Hidden/Amherst/GroundMix" {
     _GroundSeal ("Street edge distance and drive mouths", 2D)="black"{}
     _HasGroundwork ("Has public record ground", Float)=0
     _Layered ("Macro colour only", Float)=0
+    _Rally21 ("Rally track in this page", Float)=0
  }
  SubShader {
     Cull Off ZTest Always ZWrite Off
@@ -97,6 +98,7 @@ Shader "Hidden/Amherst/GroundMix" {
       sampler2D _BankDepth;
       float _HasBank;
       float _HasGroundwork;
+      float _Rally21;
       float2 _Tile;
       float4 _WallAxis[32];
       int _WallCount;
@@ -495,6 +497,13 @@ Shader "Hidden/Amherst/GroundMix" {
               float gravelIn=smoothstep(-aa-.04,aa+.04,gravelD);
               float3 gravel=lerp(stone*1.86,clay*1.32,.55)*float3(1.09,1.01,.91)*(.7+.34*grit+.3*fleck);
               gravel=lerp(gravel,clay*.8,.35*smoothstep(.55,.8,patchy));
+              // Rally track (Rally21Track.cs): A marks it, lower for mud; R wheel lines, G loose stones.
+              if(_Rally21>.5 && ground.a>.66 && ground.a<.945) {
+                  float ruts=saturate(ground.r*4.25), stones=saturate(ground.g*4.25), mud=1.-smoothstep(.79,.89,ground.a);
+                  gravel=lerp(gravel,stone*2.1*(.45+1.1*fleck),stones*.6);
+                  gravel*=1.-.27*ruts;
+                  gravel=lerp(gravel,clay*float3(.5,.4,.3)*(.75+.5*patchy)*(1.-.3*ruts),mud);
+              }
               c=lerp(c,gravel,gravelIn);
               // Asphalt with the street's own cracks and condition.
               float d=metres.r+rag;
@@ -653,6 +662,7 @@ Shader "Hidden/Amherst/GroundMix" {
       #include "UnityCG.cginc"
       sampler2D _MainTex,_BankDepth,_Condition,_Groundwork;
       float _HasGroundwork;
+      float _Rally21;
       float _HasVerge;
       sampler2D _Aprons;
       float _HasAprons;
@@ -692,6 +702,8 @@ Shader "Hidden/Amherst/GroundMix" {
               float3 metres=(ground.rgb*255.-128.)/60.;
               if(c.b<=c.r*1.65)gloss=.09;
               gloss=lerp(gloss,.17+.19*pool,smoothstep(-.1,.1,metres.b));
+              // Rally mud shines when it is wet.
+              if(_Rally21>.5 && ground.a>.66)gloss=lerp(gloss,.52+.4*pool,(1.-smoothstep(.79,.89,ground.a))*smoothstep(-.1,.1,metres.b));
               float black=.48+.37*pool+.14*track;
               if(_HasCondition>.5){
                   float4 profile=tex2D(_Condition,(i.uv*144.+1.)/146.);

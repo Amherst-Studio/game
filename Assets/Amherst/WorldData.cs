@@ -11,7 +11,7 @@ namespace Amherst
 {
     // Navigation, collision, and rendering all use one local projection.
     // (x,y) is east and south in meters. Unity's +Z faces north.
-    public sealed class WorldData
+    public sealed partial class WorldData
     {
         public const int Size = 144, Pixels = 288;
         public static readonly float[] HalfWidths = {2.85f, 4.3f, 5, 5.9f, 7};
@@ -295,6 +295,7 @@ namespace Amherst
                     list.Add((a,b));
                 }
             }
+            Build21();
             var destinations=(JArray)map["stops"];
             stops=new Stop[destinations.Count];
             for(int i=0;i<stops.Length;i++){
@@ -325,7 +326,7 @@ namespace Amherst
             int x=i*3-10800,z=j*3-9300;
             return controls.Bank(x,z,Winsor.Grade(x,z,lakes.Shape(i,j,y)));
         }
-        float Vertex(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j);
+        float Vertex(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j)+Height21(i,j);
         // Height() as it was before Site13 cut the corner block, for the paving baked on it.
         internal float Uncut(Vector2 p){
             float x=Mathf.Clamp((p.x+10800)/3f,0,10997.99f),z=Mathf.Clamp((p.y+9300)/3f,0,7797.99f);

@@ -1,0 +1,202 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// The rally stages in the ground itself: the half-metre page, trunks and undergrowth, the bed of the Power stage, and
+// the lane kept free of traffic and walkers during a run. All of it depends on data only, so co-op players see the same.
+// What stands beside the track is in Rally21Dress.cs.
+namespace Amherst
+{
+    public static partial class Rally21
+    {
+        // Addition to the contract: the soil at a map point, None off the tracks.
+        public static Rally21Soil Soil21(Vector2 map)=>At(map,out var g)?g.soil:Rally21Soil.None;
+    }
+
+    // The ground page. Red, green, blue and alpha of a sample on a track:
+    //   R  0..60  wheel lines (darker)          G  0..60  loose stones at the edges and between the lines
+    //   B  signed distance into the gravel      A  232 gravel, 196 mud (both "owned"; GroundMix.shader reads them)
+    // R and G stay far below 128, so no reader takes them for asphalt or a walk.
+    internal static class Rally21Page
+    {
+        // A cell without a page gets an empty one, with only the stage stamped into it later.
+        internal static byte[] Blank(Vector2Int cell,byte[] reuse){
+            if(Rally21.In(cell)==null)return null;
+            var page=reuse??new byte[Aprons.Bytes];
+            System.Array.Clear(page,0,page.Length);
+            return page;
+        }
+        // Tile worker, from Groundwork.Seal. road: signed distance of every sample into a carriageway.
+        internal static void Stamp(Vector2Int cell,byte[] page,float[] road,Vector2 origin){
+            var runs=Rally21.In(cell);
+            if(runs==null)return;
+            const int side=Aprons.Side;
+            var near=new float[side*side];
+            var at=new int[side*side];               // 1 + (stage<<16 | segment)
+            for(int k=0;k<near.Length;k++)near[k]=1e9f;
+            foreach(var run in runs){
+                var stage=Rally21.Stages[run.stage];
+                float reach=Mathf.Max(6,stage.half)+1;
+                for(int i=run.first;i<run.last;i++){
+                    Vector2 a=stage.line[i]-origin,b=stage.line[i+1]-origin,ab=b-a;
+                    int x0=Mathf.Max(0,Mathf.FloorToInt((Mathf.Min(a.x,b.x)-reach)*2)),x1=Mathf.Min(side-1,Mathf.CeilToInt((Mathf.Max(a.x,b.x)+reach)*2)+1);
+                    int z0=Mathf.Max(0,Mathf.FloorToInt((Mathf.Min(a.y,b.y)-reach)*2)),z1=Mathf.Min(side-1,Mathf.CeilToInt((Mathf.Max(a.y,b.y)+reach)*2)+1);
+                    float len=Mathf.Max(1e-6f,ab.sqrMagnitude);
+                    for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
+                        float px=(x-.5f)*.5f-a.x,pz=(z-.5f)*.5f-a.y;
+                        float t=Mathf.Clamp01((px*ab.x+pz*ab.y)/len);
+                        px-=ab.x*t;pz-=ab.y*t;
+                        float d=px*px+pz*pz;
+                        int k=z*side+x;
+                        if(d<near[k]){near[k]=d;at[k]=1+(run.stage<<16|i);}
+                    }
+                }
+            }
+            for(int k=0;k<near.Length;k++){
+                if(at[k]==0)continue;
+                var stage=Rally21.Stages[(at[k]-1)>>16];
+                float d=Mathf.Sqrt(near[k]),along=((at[k]-1)&65535)*Rally21.Step+1;
+                ref readonly var section=ref stage.Section(along);
+                if(section.soil==Rally21Soil.None)continue;
+                float wide=section.drive?Mathf.Max(6,stage.half):stage.half;
+                if(d>wide+1)continue;
+                // Existing roads stay as they are; only an unpaved drive loses the asphalt drawn on it.
+                if(!section.drive&&road[k]>-.15f)continue;
+                int p=4*k;
+                bool owned=page[p+3]>=128;
+                if(d>wide&&owned)continue;
+                byte gravel=(byte)Mathf.Clamp(128+(wide-d)*60,0,255);
+                if(!owned){page[p]=page[p+1]=0;page[p+2]=gravel;}
+                else page[p+2]=(byte)Mathf.Max(page[p+2],gravel);
+                if(d<=wide){
+                    // Two wheel lines 1.5 m apart; loose stones outside them and a low ridge between.
+                    float rut=Mathf.Clamp01((.5f-Mathf.Abs(d-.78f))*3);
+                    float loose=Mathf.Max(Mathf.SmoothStep(0,1,Mathf.InverseLerp(stage.half-1.1f,stage.half-.2f,d)),
+                        .45f*Mathf.Clamp01(1-d*3));
+                    page[p]=(byte)(60*rut);page[p+1]=(byte)(60*loose);
+                }
+                float mud=0;
+                for(int n=-1;n<=1;n++)if(stage.Section(along+n*3).soil==Rally21Soil.Mud)mud+=1f/3;
+                page[p+3]=(byte)Mathf.RoundToInt(232-36*mud);
+            }
+        }
+    }
+
+    public sealed partial class WorldData
+    {
+        Dictionary<int,float> rally21Lift;           // by grid vertex: metres added to the bed of the Power stage
+        float Height21(int i,int j)=>rally21Lift!=null&&rally21Lift.TryGetValue(j*16384+i,out float d)?d:0;
+
+        // Once, after survey and grading are loaded. The ravine of the Power stage is cut and filled until it can be driven.
+        void Build21(){
+            Rally21Stage stage=null;
+            foreach(var s in Rally21.Stages)if(s.key=="power")stage=s;
+            if(stage==null)return;
+            var line=stage.line;int n=line.Length;
+            var h=new float[n];
+            for(int i=0;i<n;i++){
+                float x=(line[i].x+10800)/3f,z=(line[i].y+9300)/3f;
+                int a=(int)x,b=(int)z;float u=x-a,v=z-b;
+                h[i]=u+v<=1?Surveyed(a+1,b)*u+Surveyed(a,b+1)*v+Surveyed(a,b)*(1-u-v)
+                    :Surveyed(a,b+1)*(1-u)+Surveyed(a+1,b)*(1-v)+Surveyed(a+1,b+1)*(u+v-1);
+            }
+            float[] smooth=h;
+            const int r=8;                           // 16 m each way, twice
+            for(int pass=0;pass<2;pass++){
+                var next=new float[n];
+                for(int i=0;i<n;i++){
+                    float sum=0;
+                    for(int k=-r;k<=r;k++)sum+=smooth[Mathf.Clamp(i+k,0,n-1)];
+                    next[i]=sum/(2*r+1);
+                }
+                smooth=next;
+            }
+            // Only where the ground is steeper than 23 % over 10 m, and 50 m round it: the crests elsewhere stay.
+            var weight=new float[n];
+            for(int i=0;i+5<n;i++){
+                float steep=Mathf.Clamp01((Mathf.Abs(h[i+5]-h[i])/(5*Rally21.Step)-.23f)/.05f);
+                if(steep<=0)continue;
+                for(int k=-25;k<=25;k++){
+                    int j=i+k;
+                    if(j>=0&&j<n)weight[j]=Mathf.Max(weight[j],steep*Mathf.Clamp01((25-Mathf.Abs(k))/12f));
+                }
+            }
+            var best=new Dictionary<int,Vector2>();  // vertex: distance, lift
+            float full=stage.half+2,edge=stage.half+9;
+            for(int p=0;p<n;p++){
+                float lift=Mathf.Clamp((smooth[p]-h[p])*weight[p],-1.7f,1.7f);
+                Vector2 q=line[p];
+                int i0=Mathf.FloorToInt((q.x-edge+10800)/3),i1=Mathf.CeilToInt((q.x+edge+10800)/3);
+                int j0=Mathf.FloorToInt((q.y-edge+9300)/3),j1=Mathf.CeilToInt((q.y+edge+9300)/3);
+                for(int i=i0;i<=i1;i++)for(int j=j0;j<=j1;j++){
+                    float d=Vector2.Distance(q,new Vector2(i*3-10800,j*3-9300));
+                    int key=j*16384+i;
+                    if(d<edge&&(!best.TryGetValue(key,out var old)||d<old.x))best[key]=new Vector2(d,lift);
+                }
+            }
+            var made=new Dictionary<int,float>();
+            foreach(var entry in best){
+                float d=entry.Value.y*Mathf.SmoothStep(1,0,Mathf.InverseLerp(full,edge,entry.Value.x));
+                if(Mathf.Abs(d)>.02f)made[entry.Key]=d;
+            }
+            rally21Lift=made;
+        }
+    }
+
+    public sealed partial class Neighborhood
+    {
+        // No trunk, shrub or footprint stays on a track, or where something of the club stands.
+        bool Rally21Root(Vector2 p){
+            if(!Rally21.On)return false;
+            if(Rally21.Near(p,Rally21.Margin,out var g)&&g.soil!=Rally21Soil.None&&Mathf.Abs(g.across)<=Rally21.Wide(in g)+Rally21.Clear)return true;
+            foreach(var c in Rally21Props.For(Data).clear)
+                if((p.x-c.x)*(p.x-c.x)+(p.y-c.y)*(p.y-c.y)<c.z*c.z)return true;
+            return false;
+        }
+        // Main thread, as a block is attached, before its collision bounds are taken.
+        void Rally21Attach(Block block,Vector2 origin){
+            if(!Rally21.On)return;
+            var cell=block.tile.cell;
+            if(Rally21.In(cell)==null)return;
+            // Saplings and shrubs go like the trunks; trees beside the lane are not moved.
+            for(int i=block.grove.Count-1;i>=0;i--){
+                var m=block.grove[i].pose;
+                if(Rally21Root(new Vector2(m.m03,-m.m23)))block.grove.RemoveAt(i);
+            }
+            var props=Rally21Props.For(Data);
+            foreach(var solid in props.solids)if(WorldData.Cell(solid.center)==cell)block.tile.houses.Add(solid);
+            foreach(var car in props.cars){
+                if(WorldData.Cell(car.map)!=cell)continue;
+                block.fixedCars??=new List<(int,Matrix4x4,int)>(4);
+                block.fixedCars.Add((car.type,car.pose,car.paint));
+            }
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        // True on the lane of the stage being driven, or within margin metres of it.
+        bool Rally21Closed(Vector2 map,float margin)=>Rally21.Running>=0&&Rally21.Near(map,margin,out var g)&&g.stage==Rally21.Running;
+        // A walker may leave a closed lane but not step on to it.
+        bool Rally21Bars(Vector2 from,Vector2 to)=>Rally21Closed(to,1.5f)&&!Rally21Closed(from,1.5f);
+        // Traffic waits before the lane, as it does for people on a crossing. A car already on it drives off.
+        void Rally21Yield(Vector2 lane,int at,ref float following,ref bool wait){
+            if(Rally21.Running<0||Rally21Closed(lane,3))return;
+            for(int k=1;k<PathSteps;k++){
+                if(!Rally21Closed(pathPoint[at+k],3))continue;
+                float gap=k*PathStep;
+                following=Mathf.Min(following,Mathf.Sqrt(6*Mathf.Max(0,gap-4.6f)));
+                if(gap<8)wait=true;
+                return;
+            }
+        }
+        // At the start of a run: walkers who already stand on the lane and are far or out of sight are taken off it.
+        void Rally21Sweep(){
+            if(folks==null)return;
+            for(int i=0;i<folks.Length;i++){
+                var f=folks[i];
+                if(f==null||!f.alive||!Rally21Closed(f.map,1.5f))continue;
+                if((f.map-player).sqrMagnitude>40*40||!Valley.Visible(data.World(f.map,1),1.5f))FolkRemove(i);
+            }
+        }
+    }
+}
