@@ -127,6 +127,7 @@ namespace Amherst {
             if(!feelReady)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             Tilt();
+            Doors18Late();
             SeatLate();
             Drive10Late(dt);
             feelTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;

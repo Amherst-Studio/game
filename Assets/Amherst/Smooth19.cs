@@ -46,7 +46,9 @@ namespace Amherst
             at=smooth19At+back*(at-chassis.position);turn=back*turn;
         }
 
+        // -shakeReal: in the window at the real pace of the screen (needs -gfxPace), with the car's own clock.
         IEnumerator Shake19Test(){
+            bool real=Valley.Has("-shakeReal");var shown=new List<float>();var moved=new List<float>();float before=0;int late=0;
             mute=true;yield return Settle(60);
             var stops=(Gfx15Word("-shakeStops")??"-385,1700;-300,300;900,250").Split(';');
             Vector2 Spot(int k){var w=stops[k].Split(',');return data.Snap(new Vector2(float.Parse(w[0],CultureInfo.InvariantCulture),float.Parse(w[1],CultureInfo.InvariantCulture)));}
@@ -60,11 +62,11 @@ namespace Amherst
             var road=new List<float>();var eye=new List<float>();var frame=new List<Vector2>();var apart=new List<float>();
             Vector3 carWas=default,eyeWas=default;float vWas=0;Vector2 seen1=default,seen2=default;int run=0;
             for(int i=0;i<1500;i++){
-                Time.captureDeltaTime=beats[i%beats.Length]/120f;
+                if(!real)Time.captureDeltaTime=beats[i%beats.Length]/120f;
                 yield return null;
-                float dt=Time.deltaTime,v=chassis.linearVelocity.magnitude;
+                float dt=real?ride19Dt:Time.deltaTime,v=chassis.linearVelocity.magnitude;
                 Vector3 at=car.position,look=lens.transform.position;Vector2 seen=lens.WorldToViewportPoint(at);seen=new Vector2(seen.x*1920,seen.y*1080);
-                bool good=motoring&&v>6&&Mathf.Abs(v-vWas)<.35f&&crash8Quake<.004f;
+                bool good=motoring&&v>6&&Mathf.Abs(v-vWas)<.35f;
                 run=good?run+1:0;
                 if(run>3){
                     float due=.5f*(v+vWas)*dt;Vector3 ahead=chassis.linearVelocity.normalized;
@@ -72,10 +74,13 @@ namespace Amherst
                     var jump=seen-2*seen1+seen2;frame.Add(new Vector2(Mathf.Abs(jump.x),Mathf.Abs(jump.y)));
                     apart.Add(Vector2.Distance(player,new Vector2(chassis.position.x,-chassis.position.z))*100);
                 }
-                carWas=at;eyeWas=look;vWas=v;seen2=seen1;seen1=seen;
+                float gone=(float)(updateStart-lastUpdate)*1000;
+                if(real&&i>600){shown.Add(gone);moved.Add(ride19Dt*1000);if(Mathf.Abs(gone-before)>4)late++;}
+                before=gone;carWas=at;eyeWas=look;vWas=v;seen2=seen1;seen1=seen;
             }
             Time.captureDeltaTime=0;testThrottle=false;
             float At(List<float> l,float q){if(l.Count==0)return -1;var c=new List<float>(l);c.Sort();return c[Mathf.Min(c.Count-1,(int)(c.Count*q))];}
+            if(real)Debug.Log(FormattableString.Invariant($"AMHERST shake pace: sync {QualitySettings.vSyncCount} at {pace17Hz:F0} Hz, picture every {At(shown,.05f):F1} {At(shown,.5f):F1} {At(shown,.95f):F1} {At(shown,1):F1} ms (5 %, half, 95 %, worst), {100f*late/Mathf.Max(1,shown.Count):F0} % uneven; the world moved by {At(moved,.05f):F1} {At(moved,.5f):F1} {At(moved,.95f):F1} ms, streets {Valley.Quality:F2}"));
             var x=frame.ConvertAll(p=>p.x);var y=frame.ConvertAll(p=>p.y);
             Debug.Log(FormattableString.Invariant($"AMHERST shake result: {road.Count} pictures, smoothing {(smooth19Off?"off":"on")}. Uneven steps, cm (half, 95 %, worst): car {At(road,.5f):F1} {At(road,.95f):F1} {At(road,1):F1}, camera {At(eye,.5f):F1} {At(eye,.95f):F1} {At(eye,1):F1}. Car on the screen, pixels: sideways {At(x,.5f):F1} {At(x,.95f):F1} {At(x,1):F1}, up and down {At(y,.5f):F1} {At(y,.95f):F1} {At(y,1):F1}. Map behind body, cm: {At(apart,.95f):F1} {At(apart,1):F1}"));
             Debug.Log("AMHERST shake "+(road.Count>300&&At(road,.95f)<4&&At(eye,.95f)<6?"PASS":"FAIL")+" even motion");

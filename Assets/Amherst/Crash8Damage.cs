@@ -87,7 +87,7 @@ namespace Amherst
                 if(source.TryGetValue(stock.name,out var fresh)){copy=fresh;source.Remove(stock.name);}
                 else if(stock.isReadable)copy=Instantiate(stock);
                 else return;
-                var part=new Crash8Part{filter=filter,view=view,stock=stock,copy=copy,rest=copy.vertices,flat=copy.normals,triangles=copy.triangles,
+                var part=new Crash8Part{filter=filter,view=view,stock=stock,copy=copy,rest=copy.vertices,flat=copy.normals,triangles=copy.GetTriangles(0),
                     toBody=body.worldToLocalMatrix*filter.transform.localToWorldMatrix,materials=view.sharedMaterials};
                 part.fromBody=part.toBody.inverse;
                 part.off=new Vector3[part.rest.Length];part.work=(Vector3[])part.rest.Clone();part.normals=(Vector3[])part.flat.Clone();
@@ -719,7 +719,7 @@ namespace Amherst
                     if(!part.moved)continue;
                     part.moved=false;
                     part.copy.subMeshCount=1;
-                    part.copy.vertices=part.rest;part.copy.triangles=part.triangles;part.copy.normals=part.flat;
+                    part.copy.vertices=part.rest;part.copy.triangles=part.triangles;Doors18.Split(part.copy,part.copy.name);part.copy.normals=part.flat;
                     part.copy.RecalculateBounds();part.local=part.copy.bounds;
                     part.filter.sharedMesh=part.stock;
                     part.view.sharedMaterials=part.materials;

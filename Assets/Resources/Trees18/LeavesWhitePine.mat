@@ -59,7 +59,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _BumpScale: 0.6
+    - _BumpScale: 0.8
     - _Cutoff: 0.45
     - _Flora: 0
     - _Flora13Lift: 0
@@ -73,6 +73,6 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Flora13Band: {r: 0, g: 0, b: 1, a: 1}
-    - _Flora13Ceil: {r: 0.3, g: 0.45, b: 1, a: 0}
+    - _Flora13Ceil: {r: 0, g: 0, b: 0.3, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -91,7 +91,7 @@ namespace Amherst
                                 float shift=(Valley.Hash01(hx,hy,2)-.5f)*.7f;
                                 var p=centre+along*shift+across*(side*(width+1.2f-inset-1.2f));
                                 if(!ParkedClear(p,forward,made))continue;
-                                var slot=new ParkedSlot{map=p,forward=forward,roll=roll,type=Valley.HashInt(hx*31+hy,6),paint=Valley.HashInt(hx+hy*17+3,12)};
+                                var slot=new ParkedSlot{map=p,forward=forward,roll=roll,type=Cars18.PickParked(Valley.HashInt(hx*31+hy,1000)),paint=Valley.HashInt(hx+hy*17+3,12)};
                                 slot.length=Valley.CarLength[slot.type];slot.width=Valley.CarWidth[slot.type];
                                 var deck=data.spans.ForRoad(p,id);
                                 float yaw=Heading(forward)+(Valley.Hash01(hx,hy,3)-.5f)*.05f;

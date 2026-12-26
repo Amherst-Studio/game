@@ -3,7 +3,7 @@ using UnityEngine.Rendering;
 
 namespace Amherst
 {
-    // Feel: camera shake by impulse, sparks on a scrape, dust and glass on a hard
+    // Feel: sparks on a scrape, dust and glass on a hard
     // hit, hazard lamps on a struck car. Small meshes, fixed pools.
     public sealed partial class Homecoming
     {
@@ -18,7 +18,6 @@ namespace Amherst
         Texture2D crash8Soft;
         float crash8Steam,crash8SteamNext;
         Vector3 crash8SteamAt;
-        float crash8Quake,crash8QuakeClock;
         int crash8Seed,crash8Alive;
         long crash8FrameTicks,crash8FrameWorst;int crash8FrameCount;
 
@@ -139,10 +138,8 @@ namespace Amherst
             crash8WatchLeft-=now;
             if(crash8WatchLeft<=0)UnityEngine.Debug.Log($"AMHERST crash frames: hit {crash8WatchDv:F1} m/s, usual {crash8FrameUsual*1000:F1} ms, worst {crash8WatchWorst*1000:F1} ms, slow {crash8WatchSlow}, collections {System.GC.CollectionCount(0)-crash8WatchGC}");
         }
-        void Crash8Shake(float dv){
+        void Crash8Watch(float dv){
             if(dv>4&&crash8WatchLeft<=0){crash8WatchLeft=.7f;crash8WatchWorst=0;crash8WatchSlow=0;crash8WatchDv=dv;crash8WatchGC=System.GC.CollectionCount(0);}
-            if(Valley.Off("shake"))return;
-            crash8Quake=Mathf.Max(crash8Quake,Mathf.Clamp01((dv-.8f)/13));
         }
         // LateUpdate, after Update has posed the camera and submitted the town.
         internal void Crash8Frame(){
@@ -154,14 +151,6 @@ namespace Amherst
             if(!paused){
                 Crash8Idle(dt);
                 Crash8CarsTick(dt);
-                if(crash8Quake>.004f&&lens!=null){
-                    crash8QuakeClock+=dt;
-                    float a=crash8Quake,t=crash8QuakeClock*37;
-                    var view=lens.transform;
-                    view.position+=view.right*(Mathf.Sin(t*1.7f)*.11f*a)+view.up*(Mathf.Sin(t*2.3f+1)*.09f*a);
-                    view.rotation*=Quaternion.Euler(Mathf.Sin(t*1.9f+2)*1.7f*a,Mathf.Sin(t*1.3f)*1.2f*a,Mathf.Sin(t*2.1f+4)*2.2f*a);
-                    crash8Quake*=Mathf.Exp(-dt*4.5f);
-                }
             }
             Crash8DamageTick();
             if(crash8Steam>0&&dt>0){
@@ -233,7 +222,7 @@ namespace Amherst
                 var s=crash8Cars[i];
                 if(s==null||!s.active||s.parked||!(s.waiting||s.wreck))continue;
                 var pose=Matrix4x4.TRS(s.body.position,s.body.rotation,Vector3.one);
-                var front=lampFleetHead[s.type%6];var rear=lampFleetTail[s.type%6];
+                var front=lampFleetHead[s.type];var rear=lampFleetTail[s.type];
                 for(int side=-1;side<=1&&n+2<=Crash8Pool;side+=2){
                     var one=Vector3.one*(glow?1:.17f);
                     crash8Poses[n++]=pose*Matrix4x4.TRS(new Vector3((front.x+.12f)*side,front.y,front.z-.02f),Quaternion.Euler(0,glow?35*side:0,0),one);

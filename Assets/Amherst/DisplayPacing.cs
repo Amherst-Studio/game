@@ -10,7 +10,7 @@ namespace Amherst {
         double lastActivity,nextRateCheck;
         Vector2 lastPacedPosition;
 
-        internal struct Pace17Cap { internal int sync,way;internal float load,shown,held,since,patience;internal bool rose; }
+        internal struct Pace17Cap { internal int sync,way;internal float load,shown,held,since,patience,calm;internal bool rose; }
         Pace17Cap pace17Cap;
         float pace17Hz,pace17Wait=3,pace17Work;
         int pace17Fastest=1,pace17Slowest=2,pace17Frame=-1;
@@ -20,12 +20,15 @@ namespace Amherst {
 
         // The longest interval vSync offers that still shows about 30 frames a second or more.
         internal static int Pace17Slowest(float hz)=>Mathf.Clamp(Mathf.FloorToInt((hz+.5f)/30),1,4);
-        // A Mac always plays at about 60: never faster, for its battery, and never slower. Its card reports more time
-        // than a frame takes (18 to 20 ms at a steady 60), which looks like a PC that cannot keep up.
+        // A Mac plays at about 60 where it can: never faster, for its battery. Its card reports more time than a frame
+        // takes (18 to 20 ms at a steady 60), so there only pictures that really come late count. Late ones come after
+        // 17, 25 or 33 ms by turns, which makes the car jerk back and forth: an even 40 a second looks far better.
+        // -nopace19 holds a Mac at 60, for comparison.
+        static readonly bool pace19Off=Valley.Has("-nopace19");
         static bool Pace17Mac=>Application.platform==RuntimePlatform.OSXPlayer||Application.platform==RuntimePlatform.OSXEditor;
         internal static void Pace17Range(float hz,bool mac,out int fastest,out int slowest){
             int even=Mathf.Clamp(Mathf.RoundToInt(hz/60),1,4);
-            fastest=mac?even:1;slowest=mac?even:Pace17Slowest(hz);
+            fastest=mac?even:1;slowest=mac&&pace19Off?even:Mathf.Max(even,Pace17Slowest(hz));
         }
         internal static float Pace17CardTime(float told,bool mac)=>mac?0:told;
         internal static int Pace17Fit(float hz,float busy,float share,int fastest,int slowest){
@@ -43,18 +46,21 @@ namespace Amherst {
             // Never a time for the work: keep the pace it started with.
             if(c.load<=0){c.way=0;return;}
             int way=0,to=c.sync;
-            bool missed=c.shown>1.15f*c.sync*frame;
+            // While driving on a Mac below 60 a late picture stays twice as long: one in fifteen is already too many.
+            bool missed=c.shown>(c.calm>0&&c.sync>fastest?1.06f:1.15f)*c.sync*frame;
             if(c.sync<slowest&&(missed||c.load>.85f*c.sync*frame)){
                 way=1;to=Mathf.Max(c.sync+1,Pace17Fit(hz,c.load,.8f,fastest,slowest));
             }else if(!missed){
                 // A little stricter than the way down, so that a PC on the edge stays where it is.
                 int fit=Pace17Fit(hz,c.load,.78f,fastest,slowest);
+                if(c.calm>0)fit=Mathf.Max(fit,c.sync-1);      // back to 40 soon, to 60 late
                 if(fit<c.sync){way=-1;to=fit;}
             }
             if(way!=c.way){c.way=way;c.held=0;}
             if(way==0)return;
             c.held+=dt;
-            if(c.held<(way>0?3:Mathf.Max(3,c.patience)))return;
+            // calm: seconds without late pictures before full pace. Below 40 only after a longer slow stretch.
+            if(c.held<(way>0?(c.calm>0&&c.sync>fastest?4:3):Mathf.Max(3,c.patience,c.calm>0?(to==fastest?c.calm:8):0)))return;
             if(way>0){
                 // A faster pace that had to be given up again is tried less and less often.
                 c.patience=c.rose&&c.since<15?Mathf.Min(120,Mathf.Max(3,c.patience)*2):3;
@@ -90,7 +96,32 @@ namespace Amherst {
             int even=Mathf.Clamp(Mathf.RoundToInt(hz/60),1,4);
             Pace17Range(hz,Pace17Mac,out pace17Fastest,out pace17Slowest);
             restSync=Mathf.Clamp(Mathf.FloorToInt((hz+.5f)/30),even,4);
-            if(hz!=pace17Hz){pace17Hz=hz;pace17Cap=new Pace17Cap{sync=even};driveSync=even;}
+            if(hz!=pace17Hz){
+                pace17Hz=hz;pace17Cap=new Pace17Cap{sync=even};pace19Foot=pace17Cap;pace19Walked=true;
+                // A drive starts at 40 where the screen can show it evenly, and tries 60 after two quiet minutes.
+                if(Pace17Mac&&!pace19Off)pace17Cap=new Pace17Cap{sync=hz>100?even+1:even,calm=120};
+                if(walking)(pace17Cap,pace19Foot)=(pace19Foot,pace17Cap);
+                pace19Walked=walking;driveSync=pace17Cap.sync;
+            }
+        }
+        // On a Mac driving and walking keep a pace each: driving through town needs more than walking there, and a
+        // pace that changes on the road is itself a jerk. So driving goes back to 60 only after a long quiet time.
+        Pace17Cap pace19Foot;bool pace19Walked;float pace19Debt;
+        void Pace19Switch(){
+            if(!Pace17Mac||pace19Off||walking==pace19Walked)return;
+            (pace17Cap,pace19Foot)=(pace19Foot,pace17Cap);pace19Walked=walking;
+            pace17Cap.way=0;pace17Cap.held=pace17Cap.shown=0;pace17Wait=.5f;
+        }
+        // A picture stays on the screen for whole refreshes, but the clock is read when the processor gets to it, some
+        // ms early or late. Moving the world by that time makes it jump. So the world moves by whole refreshes, and
+        // the difference is carried until it is a real refresh. Over time both clocks agree.
+        float Pace19Even(float elapsed){
+            if(pace19Off||!paceDisplay||pace17Hz<24||elapsed<=0||elapsed>.1f){pace19Debt=0;return elapsed;}
+            float one=1/pace17Hz,beat=Mathf.Max(1,lastSync)*one;
+            pace19Debt+=elapsed-beat;
+            if(Mathf.Abs(pace19Debt)<.75f*one)return beat;
+            float even=Mathf.Max(one,beat+Mathf.Round(pace19Debt/one)*one);
+            pace19Debt-=even-beat;return even;
         }
         static bool Pace17Pad(){
             var p=Gamepad.current;
@@ -102,7 +133,7 @@ namespace Amherst {
                 p.dpad.left.isPressed||p.dpad.right.isPressed);
         }
         void PaceDisplay(double now){
-            Pace17Screen(now);
+            Pace17Screen(now);Pace19Switch();
             if((lastPacedPosition-player).sqrMagnitude>.000001f||Mathf.Abs(speed)>.08f||cruise||
                (!testing&&((Keys!=null&&Keys.anyKey.isPressed)||Mouse.current?.leftButton.isPressed==true||
                            Mouse.current?.rightButton.isPressed==true||Pace17Pad())))lastActivity=now;
@@ -110,6 +141,7 @@ namespace Amherst {
             float dt=Mathf.Min((float)(now-pace17Last),.25f);pace17Last=now;
             pace17Resting=!(page==0&&now-lastActivity<6);
             float busy=Pace17Measure();
+            if(Pace17Mac&&busy<=0)busy=.1f;                 // unknown work: late pictures still count
             // Resting frames say nothing about the pace of play: play resumes at the interval it had.
             if(pace17Resting){pace17Cap.way=0;pace17Cap.held=pace17Cap.shown=0;pace17Wait=.5f;}
             else if(pace17Wait>0)pace17Wait-=dt;

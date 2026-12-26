@@ -11,6 +11,7 @@ namespace Amherst
     // -folkProbe9 (with -amherstTest -detail): foot slide, walls, roads,
     // overlap, timing and memory, with PASS or FAIL lines. Runs the same with
     // -nofolk9 for the numbers to compare against.
+    //   -folk9Hero     the hero from all sides, day and dusk; then with every material forced matte
     //   -folk9Gallery  close-ups of all twelve bodies, day and dusk
     //   -folk9Strip    the player walking, running and stopping, side on
     public sealed partial class Homecoming
@@ -54,7 +55,8 @@ namespace Amherst
             if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
             Directory.CreateDirectory(TestFolder);
             yield return Settle(20);
-            Debug.Log($"AMHERST folk9 probe start on={folk9On} crowd={folk9Crowd}");
+            Debug.Log($"AMHERST folk9 probe start on={folk9On}");
+            if(Valley.Has("-folk9Hero"))yield return Folk9Hero();
             if(Valley.Has("-folk9Gallery"))yield return Folk9Gallery();
             else if(Valley.Has("-folk9Strip"))yield return Folk9Strip();
             else{
@@ -97,6 +99,7 @@ namespace Amherst
                         bool going=f.pace>.6f&&f.vel.sqrMagnitude>.25f;
                         watch.Look(ankle,toe,heel,tip,going?walkingSteps:standing);
                         close.Look(ankle,toe,heel,tip,going?flat:rest);
+                        if(n<450&&Valley.Has("-folk9Debug"))Debug.Log(System.FormattableString.Invariant($"AMHERST folk9c {label} {f.id} {n} {k} h {heel:F3} t {tip:F3} heel {ankle.x:F3} {ankle.z:F3} toe {toe.x:F3} {toe.z:F3} c {folk9States[s].gait.contact} v {f.vel.magnitude:F2} {f.state}"));
                     }
                 }
                 if(n%30!=0)continue;
@@ -198,11 +201,60 @@ namespace Amherst
             Debug.Log(System.FormattableString.Invariant($"AMHERST folk9 timing downtown frames {n} cpu main {cpu/Mathf.Max(1,n):F2} ms gpu {gpu/Mathf.Max(1,n):F2} ms people {alive} rigs {folkNearCount} mid {folkDrawnMid} far {folkDrawnFar} folk script mean {folkCostSum/Mathf.Max(1,folkCostFrames):F3} ms peak {folkCostPeak:F2} ms"));
             long meshes=0;var seen=new HashSet<Mesh>();
             foreach(var m in folkLooks.meshes)if(m&&seen.Add(m))meshes+=UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(m);
-            Debug.Log($"AMHERST folk9 memory: pose meshes {seen.Count} = {meshes>>20} MB, motion library {(folk9Library!=null?folk9Library.Bytes>>20:0)} MB, textures in use {(long)Texture.currentTextureMemory>>20} MB, unity allocated {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()>>20} MB, graphics driver {UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver()>>20} MB");
+            Debug.Log($"AMHERST folk9 memory: pose meshes {seen.Count} = {meshes>>20} MB, motion library {folk9Library.source.clips.Length} clips, textures in use {(long)Texture.currentTextureMemory>>20} MB, unity allocated {UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong()>>20} MB, graphics driver {UnityEngine.Profiling.Profiler.GetAllocatedMemoryForGraphicsDriver()>>20} MB");
         }
         // One townsperson alone, in front of the camera.
+        IEnumerator Folk9Hero(){
+            float old=Time.captureDeltaTime;Time.captureFramerate=30;
+            foreach(var (name,hour) in new[]{("day",13f),("dusk",17.6f)}){
+                yield return Folk9Start();
+                Valley.RequestHour(hour,true);
+                FolkClear();folkCheck=1e9f;anchorClock=1e9f;folkTarget=0;
+                for(int i=0;i<90;i++)yield return null;
+                People20Rig hero=null;
+                foreach(var r in FindObjectsByType<People20Rig>(FindObjectsInactive.Exclude))if(r.cloth)hero=r;
+                if(!hero){Debug.LogError("AMHERST folk9 hero: no hero in the scene");break;}
+                var skins=hero.GetComponentsInChildren<SkinnedMeshRenderer>();
+                foreach(var k in skins)foreach(var m in k.sharedMaterials)
+                    Debug.Log($"AMHERST folk9 hero {k.name} on {k.enabled} {m.shader.name} smooth {m.GetFloat("_Smoothness"):F2} channel {m.GetFloat("_SmoothnessTextureChannel")} keys {string.Join(" ",m.shaderKeywords)} map {(m.mainTexture?m.mainTexture.graphicsFormat.ToString():"none")}");
+                var kept=System.Array.ConvertAll(skins,k=>k.sharedMaterials);
+                foreach(bool matte in new[]{false,true}){
+                    if(matte)foreach(var k in skins){
+                        var set=k.materials;
+                        foreach(var m in set){m.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");m.SetFloat("_Smoothness",.05f);}
+                    }
+                    string tail=matte?"-matte":"";
+                    foreach(var (side,turn) in new[]{("front",0f),("side",Mathf.PI/2),("back",Mathf.PI)}){
+                        HoldCamera(data.World(player+Direction(heading+turn+.25f)*2.7f,1.25f),data.World(player,.92f),42);
+                        for(int i=0;i<10;i++)yield return null;
+                        yield return Shot($"hero-{name}-{side}{tail}");
+                    }
+                    var head=hero.animator.GetBoneTransform(HumanBodyBones.Head).position+Vector3.up*.06f;
+                    var from=data.World(player+Direction(heading+.45f)*.85f,0);from.y=head.y+.02f;
+                    HoldCamera(from,head,34);
+                    for(int i=0;i<10;i++)yield return null;
+                    yield return Shot($"hero-{name}-face{tail}");
+                    if(matte)continue;
+                    float knee=0;
+                    foreach(var (a,b,c) in new[]{(HumanBodyBones.LeftUpperLeg,HumanBodyBones.LeftLowerLeg,HumanBodyBones.LeftFoot),(HumanBodyBones.RightUpperLeg,HumanBodyBones.RightLowerLeg,HumanBodyBones.RightFoot)}){
+                        Vector3 p=hero.animator.GetBoneTransform(a).position,q=hero.animator.GetBoneTransform(b).position,r=hero.animator.GetBoneTransform(c).position;
+                        knee=Vector3.Angle(q-p,r-q);Debug.Log($"AMHERST folk9 hero {name} {b} bend {knee:F1} degrees");
+                    }
+                }
+                for(int i=0;i<skins.Length;i++)skins[i].sharedMaterials=kept[i];
+                Debug.Log($"AMHERST folk9 hero {name} cloth was {(hero.cloth.enabled?"on":"off")} in the pictures so far, on in the two that follow");
+                hero.cloth.enabled=true;hero.cloth.ClearTransformMotion();
+                foreach(var (side,turn) in new[]{("front",0f),("side",Mathf.PI/2)}){
+                    HoldCamera(data.World(player+Direction(heading+turn+.25f)*2.7f,1.25f),data.World(player,.92f),42);
+                    for(int i=0;i<45;i++)yield return null;
+                    yield return Shot($"hero-{name}-{side}-cloth");
+                }
+                hero.cloth.enabled=false;
+                ReleaseCamera();folkCheck=0;anchorClock=0;
+            }
+            Time.captureDeltaTime=old;
+        }
         IEnumerator Folk9Gallery(){
-            if(!folk9Crowd){Debug.Log("AMHERST folk9 gallery needs folk9");yield break;}
             var spot=new Vector2(-389.5f,1575);
             float old=Time.captureDeltaTime;Time.captureFramerate=30;
             spot=new Vector2(-1021,113);
@@ -237,7 +289,7 @@ namespace Amherst
                 for(int k=0;k<12;k++){
                     var p=at+side*((k%6-2.5f)*.8f)-Direction(face)*(k/6*1.3f);
                     var g=FolkMake(k,p,face);
-                    g.rig=k%12;g.look=1+k%2;g.wear=0;g.state=FolkState.Standing;g.act=k%3==0?Doing.Phone:Doing.Bus;g.clock=1e6f;g.pace=0;g.jogger=false;g.lead=-1;g.face=p+Direction(face);
+                    g.rig=k%folk9Bodies;g.look=1+k%2;g.wear=0;g.state=FolkState.Standing;g.act=k%3==0?Doing.Phone:Doing.Bus;g.clock=1e6f;g.pace=0;g.jogger=false;g.lead=-1;g.face=p+Direction(face);
                 }
                 var back=at+Direction(face)*5.2f;
                 HoldCamera(data.World(back,1.9f),data.World(at,.9f),50);

@@ -59,20 +59,9 @@ namespace Amherst
             Folk9Sizes();
             int pooled=FolkLooks.Rigs*folkRigsPerPerson;
             folkPool=new CastRig[pooled];folkSkins=new SkinnedMeshRenderer[pooled];folkPoolUser=new int[pooled];folkPoolLook=new int[pooled];
-            if(folk9Crowd)Folk9Pool();else
-            for(int i=0;i<folkPool.Length;i++){
-                int rig=i/folkRigsPerPerson;
-                var person=folkPool[i]=new CastRig(rig,folkRoot,travelers[rig]);
-                folkSkins[i]=person.body.GetComponentInChildren<SkinnedMeshRenderer>(true);
-                folkPoolUser[i]=-1;folkPoolLook[i]=-1;
-            }
+            Folk9Pool();
             folkLooks=new FolkLooks();
-            if(folk9Crowd)Folk9Materials();
-            else{
-                var originals=new Material[3][];
-                for(int rig=0;rig<3;rig++)originals[rig]=folkSkins[rig*folkRigsPerPerson].sharedMaterials;
-                folkLooks.Build(originals,StreetLife?FolkLooks.PerRig:FolkLooks.Classic);
-            }
+            Folk9Materials();
             if(StreetLife){streetKit=new StreetKit();if(!streetKit.Build())streetKit=null;}
             FolkBake();
             FolkBlobAssets();
@@ -87,17 +76,15 @@ namespace Amherst
             var uvs=new List<Vector2>(20000);
             for(int rig=0;rig<FolkLooks.Rigs;rig++){
                 var person=folkPool[rig*folkRigsPerPerson];
-                var skin=folkSkins[rig*folkRigsPerPerson];
+                var skin=person.person.mid;
                 var shared=skin.sharedMesh;
                 shared.GetUVs(0,uvs);
                 var subs=new int[shared.subMeshCount][];
                 var coarse=new float[subs.Length];var rough=new float[subs.Length];
-                var set=skin.sharedMaterials;
                 for(int s=0;s<subs.Length;s++){
                     subs[s]=shared.GetTriangles(s);
-                    string name=s<set.Length?set[s].name:"";
-                    coarse[s]=name.Contains("opacity")?0:name.Contains("head")?.016f:.026f;
-                    rough[s]=name.Contains("opacity")?.025f:name.Contains("head")?.035f:.064f;
+                    // The middle mesh as it was made; the far one thinned from it.
+                    coarse[s]=0;rough[s]=.10f;
                 }
                 person.body.SetParent(folkRoot,false);
                 person.body.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
@@ -106,24 +93,13 @@ namespace Amherst
                 // Frame -1 is the standing pose that defines the clusters.
                 int frames=StreetLife?FolkLooks.Frames:FolkLooks.BaseFrames;
                 for(int f=-1;f<frames;f++){
-                    int frame=Mathf.Max(0,f);
-                    if(folk9Crowd){
-                        if(f>=0&&Folk9Share(f)!=f){
-                            int same=Folk9Share(f);
-                            folkLooks.meshes[rig,0,f]=folkLooks.meshes[rig,0,same];folkLooks.meshes[rig,1,f]=folkLooks.meshes[rig,1,same];
-                            wearChest[rig,f]=wearChest[rig,same];wearHead[rig,f]=wearHead[rig,same];wearHand[rig,f]=wearHand[rig,same];
-                            continue;
-                        }
-                        Folk9Frame(person,rig*folkRigsPerPerson,rig,f<0?FolkLooks.FirstIdle:f);
-                    }else if(frame>=FolkLooks.BaseFrames){
-                        StreetClip(person,frame,(frame-FolkLooks.FirstUmbrella)/(float)FolkLooks.WalkFrames);
-                        StreetPose(person,person.body,frame,1);
-                    }else if(frame>=FolkLooks.FirstIdle){
-                        person.idle.Apply(person.joints,(frame-FolkLooks.FirstIdle)/(float)FolkLooks.IdleFrames);
-                        person.left.RestArm(person.body.right,11,1);person.right.RestArm(person.body.right,11,1);
-                    }else if(frame>=FolkLooks.FirstRun)person.run.Apply(person.joints,(frame-FolkLooks.FirstRun)/(float)FolkLooks.RunFrames);
-                    else if(f>=0)person.walk.Apply(person.joints,frame/(float)FolkLooks.WalkFrames);
-                    else person.idle.Apply(person.joints,0);
+                    if(f>=0&&Folk9Share(f)!=f){
+                        int same=Folk9Share(f);
+                        folkLooks.meshes[rig,0,f]=folkLooks.meshes[rig,0,same];folkLooks.meshes[rig,1,f]=folkLooks.meshes[rig,1,same];
+                        wearChest[rig,f]=wearChest[rig,same];wearHead[rig,f]=wearHead[rig,same];wearHand[rig,f]=wearHand[rig,same];
+                        continue;
+                    }
+                    Folk9Frame(person,rig*folkRigsPerPerson,rig,f<0?FolkLooks.FirstIdle:f);
                     if(f>=0)WearAnchor(person,rig,f);
                     skin.BakeMesh(baked,true);
                     baked.GetVertices(vertices);baked.GetNormals(normals);baked.GetTangents(tangents);
@@ -147,7 +123,6 @@ namespace Amherst
                 folkLooks.Triangles0=Mathf.Max(folkLooks.Triangles0,fine.TriangleCount);
                 folkLooks.Triangles1=Mathf.Max(folkLooks.Triangles1,far.TriangleCount);
                 person.body.gameObject.SetActive(false);
-                if(!folk9Crowd)person.idle.Apply(person.joints,0);
             }
             Destroy(baked);
         }
@@ -317,7 +292,7 @@ namespace Amherst
                 if(Valley.Hash01(serial,31)>keep)continue;
                 if(!anywhere&&d<75&&Valley.Visible(data.World(p,1),1.5f))continue;
                 if(StreetLife&&(ParkedAt(p,.3f)||folkWalks.Kind(p)==FolkWalks.None))continue;
-                if(folk9Crowd&&!Folk9Roomy(p)||!FolkFree(p,folk9Crowd?2.3f:StreetLife?1.5f:2.2f)||FolkBestRun(p,out float bearing)<5||town.Blocked(p,.25f))continue;
+                if(!Folk9Roomy(p)||!FolkFree(p,2.3f)||FolkBestRun(p,out float bearing)<5||town.Blocked(p,.25f))continue;
                 if(Valley.Hash01(serial,5)<.5f)bearing+=Mathf.PI;
                 if(FolkRun(p,Direction(bearing),3)<1.5f)bearing+=Mathf.PI;
                 int slot=FolkSlot();
@@ -334,7 +309,7 @@ namespace Amherst
                         f.partner=other;g.partner=slot;
                         f.clock=g.clock=25+90*Valley.Hash01(f.id,12);
                         f.speed=g.speed=1.3f;f.pace=g.pace=0;
-                        if(g.rig==f.rig&&g.look==f.look)g.look=(g.look+1)%(folk9Crowd?FolkLooks.PerRig:FolkLooks.Classic);
+                        if(g.rig==f.rig&&g.look==f.look)g.look=(g.look+1)%(FolkLooks.PerRig);
                     }
                 }
                 return true;
@@ -346,7 +321,7 @@ namespace Amherst
             f.alive=true;folkAlive++;f.Rag10Fresh();
             f.id=++folkSerial;
             f.rig=(f.id+Valley.HashInt(f.id,2))%FolkLooks.Rigs;
-            f.look=Valley.HashInt(f.id*31+5,StreetLife||folk9Crowd?FolkLooks.PerRig:FolkLooks.Classic);
+            f.look=Valley.HashInt(f.id*31+5,FolkLooks.PerRig);
             f.scale=Mathf.Lerp(.94f,1.06f,Valley.Hash01(f.id,2));
             bool daylight=Valley.Hour>6&&Valley.Hour<20&&Valley.Weather!=2;
             f.jogger=daylight&&Valley.Hash01(f.id,3)<.08f;
@@ -355,7 +330,7 @@ namespace Amherst
             f.phase=Valley.Hash01(f.id,6);
             f.side=Mathf.Lerp(.4f,.75f,Valley.Hash01(f.id,7));
             f.map=f.from=f.goal=p;f.heading=f.want=bearing;f.vel=default;
-            if(folk9Crowd)Folk9Cast(f);
+            Folk9Cast(f);
             f.state=FolkState.Walking;f.pace=1;f.partner=-1;f.near=-1;
             f.lift=folkWalks.Lift(p);
             f.clock=0;f.think=Valley.Hash01(f.id,8)*.2f;f.hidden=0;f.look2=Valley.Hash01(f.id,9)*9;
@@ -521,7 +496,7 @@ namespace Amherst
                 var g=folks[j];
                 if(j==index||!g.alive||g.state==FolkState.Sitting)continue;
                 Vector2 d=f.map-g.map;float m=d.sqrMagnitude;
-                float room=folk9Crowd?.68f:.55f;
+                float room=.68f;
                 if(m>room*room)continue;
                 Vector2 push=m>1e-5f?d/Mathf.Sqrt(m):right;
                 Vector2 q=f.map+push*Mathf.Min(room-Mathf.Sqrt(m),1.2f*dt);
@@ -530,7 +505,7 @@ namespace Amherst
             f.vel=(f.map-before)/dt;
             float moved=(f.map-before).magnitude;
             // Gait follows the distance travelled, with the stride of this body.
-            float stride=folk9Crowd?Folk9Stride(f):(f.jogger?(f.rig==1?2.632f:2.357f):(f.rig==1?1.597f:1.496f))*f.scale;
+            float stride=Folk9Stride(f);
             if(f.pace>.05f)f.phase=Mathf.Repeat(f.phase+moved/stride,1);
             float lift=f.state==FolkState.Crossing&&folkWalks.Kind(f.map)==FolkWalks.None?0:folkWalks.Lift(f.map);
             f.lift=Mathf.MoveTowards(f.lift,lift,dt*.9f);
@@ -725,9 +700,8 @@ namespace Amherst
             }
             Rag10Late();
             streetKit?.Draw();
-            if(walking&&walker){
-                Vector3 feet=walker.position+Vector3.up*.006f;
-                folkBlobs[blobs++]=Matrix4x4.TRS(feet,walker.rotation,new Vector3(.82f,1,.66f));
+            if(walker&&Board18Feet(out var feet,out var turned)){
+                folkBlobs[blobs++]=Matrix4x4.TRS(feet,turned,new Vector3(.82f,1,.66f));
             }
             if(blobs>0&&folkBlobMaterial){
                 var soft=new RenderParams(folkBlobMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
@@ -797,50 +771,12 @@ namespace Amherst
             person.left.planted=person.right.planted=false;
             person.body.localScale=new Vector3(f.wide,f.scale,f.wide);
             person.body.gameObject.SetActive(true);
-            if(folk9Crowd)Folk9Assign(s,f);
+            Folk9Assign(s,f);
         }
         void FolkPose(Folk f,Vector3 at,float dt){
             if(f.rag!=null){Rag10Down(f,dt);return;}
-            if(folk9Crowd){
-                Folk9Near(f,at,dt);
-                if(Rag10On&&motoring&&Mathf.Abs(speed)>2&&(f.map-player).sqrMagnitude<22*22)Rag10Watch(folkPool[f.near]);
-                return;
-            }
-            var rig=folkPool[f.near];
-            var body=rig.body;
-            var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
-            body.SetPositionAndRotation(at,facing);
-            int posed=StreetLife?StreetFrame(f):-1;
-            if(f.state==FolkState.Sitting){
-                rig.idle.Apply(rig.joints,(f.look2*.93f)/rig.idle.duration);
-                StreetPose(rig,body,posed,f.scale);
-                rig.head.rotation=Quaternion.AngleAxis(Mathf.Sin(f.look2*.33f+f.id)*24,Vector3.up)*rig.head.rotation;
-                return;
-            }
-            float drive=Mathf.SmoothStep(0,1,Mathf.Clamp01(f.pace*1.4f));
-            if(drive<1)rig.idle.Apply(rig.joints,(f.look2*.93f)/rig.idle.duration);
-            if(drive>0)(f.jogger?rig.run:rig.walk).Apply(rig.joints,f.phase,drive);
-            Vector3 right=body.right,forward=body.forward;
-            if(drive<1){
-                float rest=1-drive,sway=Mathf.Sin(f.look2*.7f+f.id);
-                rig.pelvis.position+=right*(.025f*sway*rest);
-                rig.left.RestArm(right,12-6*sway,rest);rig.right.RestArm(right,12+6*sway,rest);
-            }
-            if(posed>=0)StreetPose(rig,body,posed,f.scale);
-            FolkFoot(rig.left,at.y,right,forward,f.scale,drive);
-            FolkFoot(rig.right,at.y,right,forward,f.scale,drive);
-            // Heads: chat, look both ways at the kerb, glance at the player.
-            float yaw=f.state==FolkState.Waiting?Mathf.Sin(f.look2*2.6f)*52
-                :f.state==FolkState.Standing?Mathf.Sin(f.look2*.9f+f.id*1.7f)*(f.act==Doing.Bus?34:9)
-                :Mathf.Sin(f.look2*.43f+f.id)*7;
-            // Side by side, one turns to the other now and then.
-            if(f.lead>=0&&folks[f.lead].alive&&Mathf.Sin(f.look2*.6f+f.id)>.1f)yaw=Mathf.Clamp(Angle(f.heading,Heading(folks[f.lead].map-f.map))*Mathf.Rad2Deg,-60,60);
-            Vector2 you=player-f.map;
-            if(walking&&you.sqrMagnitude<5*5&&f.state!=FolkState.Waiting){
-                float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
-                if(Mathf.Abs(to)<75)yaw=to*.8f;
-            }
-            rig.head.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*rig.head.rotation;
+            Folk9Near(f,at,dt);
+            if(Rag10On&&motoring&&Mathf.Abs(speed)>2&&(f.map-player).sqrMagnitude<22*22)Rag10Watch(folkPool[f.near]);
         }
         // Foot planting: each shoe keeps its spot on the walk surface while it
         // carries weight, and follows steps up and down the kerb.

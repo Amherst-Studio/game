@@ -104,31 +104,12 @@ namespace Amherst
                 !look.StartsWith("old_man",StringComparison.Ordinal)&&!look.StartsWith("man_",StringComparison.Ordinal)&&!look.StartsWith("cook",StringComparison.Ordinal)&&
                 look!="driver_cap"&&look!="pumpkin_suit"&&(hash&1)==0;
             if(folk9On&&folk9Library!=null){
-                // Even bodies are women, odd are men (Resources/Folk9/people).
-                int rig=(hash/2%6)*2+(woman?0:1);
+                int rig=People20Body(hash/2,woman);
                 body.rig=new CastRig(folk9Prefabs[rig],t,rig);
                 body.rig.body.gameObject.SetActive(true);
                 body.clips=folk9Library.sets[folk9Female[rig]];
                 body.skeleton=new Folk9Body(folk9Library,folk9Female[rig],body.rig.body,body.rig.named);
-                Color tint=Color.white;
-                if(look=="old_woman_raincoat")tint=new Color(1.9f,1.55f,.12f);
-                else if(look=="student_overalls")tint=new Color(.45f,.65f,1.25f);
-                else if(look=="student_bathrobe")tint=new Color(1.5f,.6f,.65f);
-                else if(look=="student_robe")tint=new Color(.55f,.3f,.9f);
-                else if(look=="professor_tweed")tint=new Color(.95f,.7f,.45f);
-                else if(look=="man_star_coat")tint=new Color(.3f,.35f,.9f);
-                else if(look=="cook_white")tint=new Color(1.8f,1.8f,1.75f);
-                else if(look=="pumpkin_suit")tint=new Color(1.7f,.7f,.1f);
-                if(tint!=Color.white){
-                    var skin=body.rig.body.GetComponentInChildren<SkinnedMeshRenderer>(true);
-                    var set=skin.sharedMaterials;
-                    for(int s=0;s<set.Length;s++){
-                        if(!set[s].name.Contains("_body"))continue;
-                        var copy=new Material(set[s]);copy.SetColor("_BaseColor",tint);
-                        set[s]=copy;body.own.Add(copy);
-                    }
-                    skin.sharedMaterials=set;
-                }
+                body.rig.person.Wear(Mathf.Abs(hash/3)%People20Rig.Outfits);
                 Missions13Pose(body,0,false,0);
                 Missions13Dress(body,look,body.rig.head,body.rig.spine,body.rig.pelvis);
             }else{

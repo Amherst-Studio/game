@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace Amherst
 {
-    // All trees: ready-made ones from Poly Haven (CC0) as ordinary Unity prefabs in Assets/Resources/Trees18, made by
+    // All trees and shrubs: ready-made ones from Poly Haven (CC0) as ordinary Unity prefabs in Assets/Resources/Trees18, made by
     // Trees18Import. Near trees are GameObjects: Unity's LOD Group picks the level and fades between levels, Unity culls
     // and casts the shadows. Trees farther away than that are the prefab's last level, drawn instanced.
     public sealed partial class Neighborhood
@@ -12,14 +12,16 @@ namespace Amherst
         sealed class Kind18{
             internal GameObject prefab;
             internal Mesh wood,leaves;internal Material trunk,leaf;   // the last level, for the far trees
-            internal float height;
+            internal float height,width;
+            internal float size,last;   // the LOD Group's size, and the share of the screen height where its last level is alone
             internal readonly List<Matrix4x4> far=new List<Matrix4x4>(1024);
         }
-        struct Stand18{public GameObject go;public float keep;}
+        struct Stand18{public GameObject go;public float keep,since;}
         Kind18[] kinds18;
+        Vector2[] oldBush18;       // height and width of the generated thickets the shrubs stand in for
         readonly Dictionary<Vector2,Stand18> stand18=new Dictionary<Vector2,Stand18>(1024);
         readonly List<Vector2> gone18=new List<Vector2>();
-        int made18Frame=-1,made18,told18;float sweep18;
+        int made18Frame=-1,made18,planted18Frame=-1,planted18,told18;float sweep18;
         Transform root18;
 
         // How far trees stand as objects, by the tree option (Low to Ultra). 1 is what was measured, the others are guesses.
@@ -30,18 +32,26 @@ namespace Amherst
         internal float Pace17TreeReach()=>kinds18==null?0:pace17Reach;
 
         void LoadTrees18(){
-            string[] names={"StreetTreeGold","StreetTreeAmber","StreetTreeGreen","StreetTreeRed","WhitePineTree","HemlockTree"};
+            string[] names={"StreetTreeGold","StreetTreeAmber","StreetTreeGreen","StreetTreeRed","WhitePineTree","HemlockTree",
+                "HedgePlant","EvergreenPlant","RhododendronPlant","BurningBushPlant","HydrangeaPlant","BareShrubPlant"};   // Hedge13..Bare13
             kinds18=new Kind18[names.Length];
             for(int i=0;i<names.Length;i++){
                 var k=kinds18[i]=new Kind18{prefab=Resources.Load<GameObject>("Trees18/"+names[i])};
                 if(!k.prefab)throw new System.IO.InvalidDataException("no tree "+names[i]);
+                string last=i<Shrubs18?"3":"2";
                 foreach(var r in k.prefab.GetComponentsInChildren<MeshRenderer>()){
                     var mesh=r.GetComponent<MeshFilter>().sharedMesh;
-                    if(r.name=="Crown_LOD0")k.height=mesh.bounds.max.y;
-                    if(r.name=="Wood_LOD3"){k.wood=mesh;k.trunk=r.sharedMaterials[0];}
-                    if(r.name=="Crown_LOD3"){k.leaves=mesh;k.leaf=r.sharedMaterials[0];}
+                    if(r.name=="Crown_LOD0"){k.height=mesh.bounds.max.y;k.width=Mathf.Max(mesh.bounds.size.x,mesh.bounds.size.z);}
+                    if(r.name=="Wood_LOD"+last){k.wood=mesh;k.trunk=r.sharedMaterials[0];}
+                    if(r.name=="Crown_LOD"+last){k.leaves=mesh;k.leaf=r.sharedMaterials[0];}
                 }
-                if(!k.wood||!k.leaves||k.height<1)throw new System.IO.InvalidDataException("tree without far level "+names[i]);
+                var group=k.prefab.GetComponent<LODGroup>();var lods=group.GetLODs();k.size=group.size;k.last=lods[lods.Length-2].screenRelativeTransitionHeight;
+                if(!k.wood||!k.leaves||k.height<.3f)throw new System.IO.InvalidDataException("tree without far level "+names[i]);
+            }
+            oldBush18=new Vector2[9];
+            for(int i=0;i<9;i++){
+                var size=models[i<3?brushStart+i:frondStart+i-3].bounds;
+                oldBush18[i]=new Vector2(size.max.y,Mathf.Max(size.size.x,size.size.z));
             }
             root18=new GameObject("Trees").transform;
         }
@@ -59,22 +69,72 @@ namespace Amherst
             float wide=s*(.92f+.2f*Valley.Hash01(m.m03,m.m23,1803));
             return Matrix4x4.TRS(new Vector3(m.m03,m.m13,m.m23),Quaternion.Euler(0,Valley.Hash01(m.m03,m.m23,1802)*360,0),new Vector3(wide,s,wide));
         }
+        // From how far on Unity's LOD Group shows the last level alone. The object must not appear or go nearer than that:
+        // it would jump between two models.
+        // A new object may fade in from nothing: the instanced tree stays that long, the same shape at the same place.
+        const float Settle18=.7f;
+        int lens18=-1;float lensFactor18;
+        float LastLevel18(Kind18 kind,in Matrix4x4 pose){
+            if(lens18!=Time.frameCount){
+                lens18=Time.frameCount;var cam=Camera.main;
+                lensFactor18=QualitySettings.lodBias/(2*Mathf.Tan((cam?cam.fieldOfView:50)*.5f*Mathf.Deg2Rad));
+            }
+            var s=pose.lossyScale;
+            return kind.size*Mathf.Max(s.x,s.y,s.z)*lensFactor18/kind.last*1.05f+3;
+        }
         // From GatherGrove: m is the record's pose, smaller where the far forest takes over.
         void Tree18(in Tree tree,in Matrix4x4 m,float range){
             var at=new Vector2(m.m03,m.m23);
-            if(stand18.ContainsKey(at))return;
+            bool stands=stand18.TryGetValue(at,out var there);
+            if(stands&&Time.time>there.since+Settle18)return;
             int which=Which18(tree.model13,at.x,at.y);var kind=kinds18[which];
             var pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out float tall);
-            float near=Mathf.Max(6*tall,60)*pace17Reach;      // at 1 the last level starts about there
-            if(range<near*near){
+            float near=Mathf.Max(60,LastLevel18(kind,pose))*Mathf.Max(1,pace17Reach);
+            if(!stands&&range<near*near){
                 if(made18Frame!=Time.frameCount){made18Frame=Time.frameCount;made18=0;}
                 if(made18++<(Time.timeSinceLevelLoad<20?60:3)){
                     var go=Instantiate(kind.prefab,pose.GetColumn(3),pose.rotation,root18);go.transform.localScale=pose.lossyScale;
-                    stand18.Add(at,new Stand18{go=go,keep=near+30});return;
+                    stand18.Add(at,new Stand18{go=go,keep=near+30,since=Time.time});
                 }
             }
             float taper=m.m11/Mathf.Max(.001f,tree.pose.m11);
             if(taper<.999f)pose*=Matrix4x4.Scale(Vector3.one*taper);
+            kind.far.Add(pose);
+        }
+        const int Shrubs18=6;      // the first shrub in kinds18
+        // A shrub the size of the generated thicket 'bush' (0..2 brush, 3..8 frond) at that place; m is the thicket's pose.
+        Matrix4x4 ShrubPose18(int model13,int bush,in Matrix4x4 m,out float tall){
+            float breadth=Mathf.Sqrt(m.m00*m.m00+m.m20*m.m20),high=Mathf.Sqrt(m.m01*m.m01+m.m11*m.m11+m.m21*m.m21);
+            var kind=kinds18[model13-Hedge13+Shrubs18];
+            Vector3 scale;
+            if(model13==Hedge13)scale=new Vector3(1,.8f,.85f);     // one clipped section for each of the old plants, 1.36 m apart
+            else{
+                float up=oldBush18[bush].x*high/kind.height;
+                float across=Mathf.Clamp(oldBush18[bush].y*breadth/kind.width,up*.6f,up*1.2f);
+                up=Mathf.Clamp(up,across*.85f,across*1.35f);
+                scale=new Vector3(across,up,across);
+            }
+            tall=scale.y*kind.height;
+            var at=(Vector3)m.GetColumn(3);
+            // Garden shrubs are leafy to the ground: their bare feet stand in the mulch.
+            if(model13==Rhodo13||model13==Hydrangea13||model13==Burning13)at.y-=.14f*tall;
+            return Matrix4x4.TRS(at,m.rotation,scale);
+        }
+        void Shrub18(int model13,int bush,in Matrix4x4 m,float grown,float d){
+            var at=new Vector2(m.m03,m.m23);
+            bool stands=stand18.TryGetValue(at,out var there);
+            if(stands&&Time.time>there.since+Settle18)return;
+            var kind=kinds18[model13-Hedge13+Shrubs18];
+            var pose=ShrubPose18(model13,bush,m,out float tall);
+            float near=LastLevel18(kind,pose);
+            if(!stands&&d<near*near){
+                if(planted18Frame!=Time.frameCount){planted18Frame=Time.frameCount;planted18=0;}
+                if(planted18++<(Time.timeSinceLevelLoad<20?60:4)){
+                    var go=Instantiate(kind.prefab,pose.GetColumn(3),pose.rotation,root18);go.transform.localScale=pose.lossyScale;
+                    stand18.Add(at,new Stand18{go=go,keep=near+8,since=Time.time});
+                }
+            }
+            if(grown<.999f)pose*=Matrix4x4.Scale(new Vector3(1,grown,1));
             kind.far.Add(pose);
         }
         void Trees18Sweep(Vector3 eye){

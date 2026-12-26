@@ -282,6 +282,7 @@ namespace Amherst
                 if(town.Blocked(player-side,.3f)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side)))side=-side;
                 if(town.Blocked(player-side,.3f)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side))){Tell("Find a little more room to park");return;}
                 ParkPhysics();player-=side;
+                Beside18(side);
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
                 if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and press P by the pond",6);
                 else Tell(Move10On?"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in":"WASD   Walk    /    Shift   Run    /    N   Traveler    /    F   Get in",5);
@@ -379,6 +380,7 @@ namespace Amherst
             eye.y+=weight*lift;
             aim.y+=weight*(rise+(rise-lift)*2.34f/Mathf.Max(.2f,range));
         }
+        float view19Speed;
         void Pose(float dt){
             Layer();
             LeafCutOff();
@@ -403,6 +405,7 @@ namespace Amherst
             if(Move10Active)Move10Lift(ref deck,porch);
             float rise=Mathf.Sin(stride)*pace;
             walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
+            Board18Start();
             PosePerson(dt);
             if(inspecting){InspectCamera();return;}
             float follow=heading+gaze;
@@ -413,7 +416,9 @@ namespace Amherst
                 lens.fieldOfView=View17?62:68;
                 return;
             }
-            float v=Mathf.Abs(speed);
+            // The distance of the view follows the speed gently: a crash must not throw the camera forward.
+            view19Speed=walking||dt>=.5f?Mathf.Abs(speed):Mathf.Lerp(view19Speed,Mathf.Abs(speed),1-Mathf.Exp(-dt*2.5f));
+            float v=view19Speed;
             float range=walking?3.12f:hood?-1.25f:6.32f+v*.049f;
             var offset=Direction(yaw);
             float civicLook=!walking&&!hood&&Mathf.Abs(player.x+329)<5&&Mathf.Abs(player.y-1609)<7?
@@ -499,7 +504,7 @@ namespace Amherst
             else FrameInterval(updateStart,elapsed);
             Ride18Frame(elapsed);
             // Keep the existing stall cap and the original film/QA clock.
-            float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:elapsed*Time.timeScale);
+            float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:Pace19Even(elapsed)*Time.timeScale);ride19Dt=dt;
             BeginHooks(dt,elapsed);
             Coop16Pre(dt);
             bool coop16Typed=typing&&Coop16Runs;
@@ -527,7 +532,8 @@ namespace Amherst
                     else {NextTraveler();Tell($"Traveler   {traveler+1} / {travelers.Length}");}
                 }
                 GarageControls();
-                if(Tap(Key.F))ToggleCar();
+                Board18Tick(dt);
+                if(Tap(Key.F)&&!Board18Busy){Board18Ask();ToggleCar();}
                 if(walking&&Tap(Key.X))CallWalk();
                 if(Tap(Key.H)&&!walking&&Near(0,65)){
                     ParkPhysics();speed=0;cruise=hood=false;
@@ -556,19 +562,19 @@ namespace Amherst
                 float turn=Pad16.Turn((Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0));
                 if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
                 InputHooks(dt,ref gas,ref turn);
+                Board18Hold(ref gas,ref turn);
                 if(coop16Menu)gas=turn=0;
                 if(walking){
                     if(!inspecting)heading+=dt*2*((Held(Key.E)?1:0)-(Held(Key.Q)?1:0));
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
                 }else if(!crash8Scripted)Drive(dt,gas,turn);
-                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);Smooth19Begin();try{Pose(dt);CameraHooks(dt);}finally{Smooth19End();}Move10After(dt);
+                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);Smooth19Begin();try{Pose(dt);Board18Doors();CameraHooks(dt);}finally{Smooth19End();}Move10After(dt);Board18Camera();
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
             coop16Menu=false;
             Window16Watch();
             bool live=page==0||Coop16Runs;
             long l13=Load13.Begin();LateHooks(live&&!World16Frozen?dt:0);Load13.End(Load13.Late,l13);
-            Move10Soften(live&&!World16Frozen?dt:0);   // after the rag doll has drawn itself
             Coop16Frame(dt);                             // the other players (Coop16.cs)
             double startStream=Time.realtimeSinceStartupAsDouble;
             long m13=Load13.Begin();town.Stream(player);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);

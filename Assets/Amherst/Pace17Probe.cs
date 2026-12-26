@@ -78,7 +78,7 @@ namespace Amherst
                 Pace17Line(both.sync<=start.sync&&q>.35f&&q<.99f&&late==0,$"pace17 weak pc keeps 60 {hz}",$"sync={both.sync}/{start.sync} quality={q:F2} changes={late}");
             }
             // Recorded on a Mac at a steady 60: 1 to 3 ms of processor, 19.9 ms told by the card, 16.7 ms a frame.
-            // Then a card that is late in earnest: the streets thin out, the pace stays.
+            // Then a card that is late in earnest: an even slower pace with full streets.
             foreach(float hz in new[]{60f,120f}){
                 Pace17Range(hz,true,out int fastest,out int slowest);
                 int even=Mathf.RoundToInt(hz/60);Pace17Aims(hz,out float aim,out float longest);
@@ -95,8 +95,9 @@ namespace Amherst
                 var mac=new Pace17Cap{sync=even};
                 float full=Play(ref mac,3,16.7f,120);
                 Pace17Line(mac.sync==even&&full>.999f,$"pace17 mac keeps 60 {hz}",$"sync={mac.sync}/{even} quality={full:F2}");
+                mac.calm=120;                                 // as while driving
                 float thin=Play(ref mac,3,25,60);
-                Pace17Line(mac.sync==even&&thin<.5f,$"pace17 mac late card {hz}",$"sync={mac.sync}/{even} quality={thin:F2}");
+                Pace17Line(mac.sync==even+1&&thin>.9f,$"pace17 mac slows down when late {hz}",$"sync={mac.sync}/{even} quality={thin:F2}");
             }
             foreach(float hz in screens){
                 Pace17Range(hz,false,out int fastest,out int slowest);
@@ -135,7 +136,7 @@ namespace Amherst
                 if(until-Time.realtimeSinceStartup<5){shownSum+=Time.unscaledDeltaTime*1000;shownCount++;}
             }
             int fits=Pace17Fit(pace17Hz,pace17Cap.load,.8f,pace17Fastest,pace17Slowest);
-            Pace17Line(driveSync<=fits,"pace17 game full pace",FormattableString.Invariant($"drive={driveSync} fits={fits} load={pace17Cap.load:F1} shown={shownSum/Mathf.Max(1,shownCount):F1} patience={pace17Cap.patience:F0} focus={Application.isFocused} background={Application.runInBackground}"));
+            Pace17Line(driveSync<=(pace17Cap.calm>0?fits+1:fits),"pace17 game full pace",FormattableString.Invariant($"drive={driveSync} fits={fits} load={pace17Cap.load:F1} shown={shownSum/Mathf.Max(1,shownCount):F1} patience={pace17Cap.patience:F0} focus={Application.isFocused} background={Application.runInBackground}"));
             Debug.Log(FormattableString.Invariant($"AMHERST pace17 screen {pace17Hz:F0} Hz drive {driveSync} rest {restSync} busy {pace17Work:F2} ms card {pace17Card}"));
             float[] want={.7f,1,1.25f,1.5f};
             for(int i=0;i<4;i++){

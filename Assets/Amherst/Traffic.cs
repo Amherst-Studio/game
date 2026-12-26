@@ -47,7 +47,7 @@ namespace Amherst
             int step=Vector2.Dot(road.points[to+1]-road.points[to-1],player-road.points[to])>0?1:-1;
             if(data.controls.direction[road.id]!=0)step=data.controls.direction[road.id];
             int seed=unchecked(road.id*8317+to*2381)&int.MaxValue;
-            traffic.Add(new Neighbor{type=seed%6,color=(seed/23)%12,road=road,to=to+step,step=step,position=road.points[to],speed=8});
+            traffic.Add(new Neighbor{type=Cars18.Pick(seed),color=(seed/23)%12,road=road,to=to+step,step=step,position=road.points[to],speed=8});
         }
         // OSM often splits a continuous road at each signal or change of
         // speed limit. Follow the best legal continuation at the shared node.
