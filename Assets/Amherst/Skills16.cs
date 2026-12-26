@@ -26,7 +26,7 @@ namespace Amherst
         internal bool Skills16Typing => typing;
         internal bool Skills16Inspecting => inspecting;
         internal int Skills16Page { get => page; set => page = value; }
-        internal bool Skills16Clean { get => cleanFrame; set => cleanFrame = value; }
+        internal bool Skills16Clean => cleanFrame;
         internal Vector2 Skills16Player => player;
         internal float Skills16Speed => speed;
         internal float Skills16RunWeight => runWeight;
@@ -258,7 +258,7 @@ namespace Amherst
 
         Homecoming skills16Game;
         bool skills16Ready, skills16Fault, skills16Probe, skills16Probed, skills16Logged;
-        bool skills16Open, skills16HeldClean, skills16HaveMap;
+        bool skills16Open, skills16HaveMap;
         bool skills16SideInit, skills16ShopsInit, skills16MarketInit, skills16PhotoInit;
         Vector2 skills16PhotoAt = new Vector2(99999, 99999);
 
@@ -945,12 +945,12 @@ namespace Amherst
             if (Valley.Testing && !skills16Probe) return;
             if (skills16Open)
             {
-                if (game.Skills16Page == 3 || game.Skills16Tap(Key.Escape))
+                if (game.Skills16Page == 3 || game.Window16Tap(Key.Escape))
                 {
                     if (game.Skills16Page == 3) game.Skills16Page = 0;
                     Skills16ClosePage();
                 }
-                else if (game.Skills16Page != 0 || game.Skills16Tap(Skills16PageKey))
+                else if (game.Skills16Page != 0 || game.Window16Tap(Skills16PageKey))
                 {
                     Skills16ClosePage();
                 }
@@ -966,9 +966,8 @@ namespace Amherst
         internal void Skills16OpenPage()
         {
             if (skills16Open || skills16Game == null) return;
+            skills16Game.Window16Open(Skills16ClosePage);
             skills16Open = true;
-            skills16HeldClean = skills16Game.Skills16Clean;
-            skills16Game.Skills16Clean = true;
             skills16UiDirty = true;
         }
 
@@ -976,7 +975,7 @@ namespace Amherst
         {
             if (!skills16Open) return;
             skills16Open = false;
-            if (skills16Game != null) skills16Game.Skills16Clean = skills16HeldClean;
+            if (skills16Game != null) skills16Game.Window16Close();
             if (Skills16CanSave()) Skills16SaveNow();
         }
 
