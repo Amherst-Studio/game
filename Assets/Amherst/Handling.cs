@@ -120,6 +120,7 @@ namespace Amherst
             return Mathf.Min(demand,capacity)*Mathf.SmoothStep(1,0,bleed);
         }
         void Motor(float dt,float gas,float turn,bool handbrake){
+            PedalsDrive21(ref gas);
             if(!motoring){
                 if(gas==0&&Mathf.Abs(speed)<.05f)return;
                 Engage();
@@ -135,15 +136,16 @@ namespace Amherst
                 if(opposite)reverseDelay=.21f;
                 else reverseDelay=Mathf.Max(0,reverseDelay-Step);
                 if(gas==0)reverseDelay=0;
-                braking=handbrake||opposite||reverseDelay>0;
+                braking=handbrake&&!tune18.Rally||opposite||reverseDelay>0;   // a rally car keeps its throttle on the handbrake
                 float input=braking?0:gas;
                 throttle=Mathf.MoveTowards(throttle,input,Step*(braking?22:tune18.ThrottleRate));
                 var row=tune18;
                 float torque=throttle*(throttle<0?row.ReverseTorque:row.Torque)*Mathf.Clamp01(1-v/(throttle<0?row.ReverseFade:row.Fade));
-                if(row.Power>0){float cap=row.Power*row.Radius[1]/(4*Mathf.Max(v,1));torque=Mathf.Clamp(torque,-cap,cap);}
+                if(row.Power>0){float cap=row.Power*row.Radius[1]/(4*Mathf.Max(DrivenDrive21(v),1));torque=Mathf.Clamp(torque,-cap,cap);}
                 float brake=opposite||reverseDelay>0?row.Brake*(row.AnalogBrake?Mathf.Abs(gas):1):gas==0?(v<.5f?row.Hold:92):0;
                 if(handbrake)brake=Mathf.Max(brake,row.HandAll);
                 TorqueHooks(gas,u,handbrake,ref torque,ref brake);
+                TorqueDrive21(handbrake,ref torque);
                 if(torque>0&&row.Governor>0)torque*=Mathf.Clamp01((row.Governor-v)/.6f);
                 if(row.Stability>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-row.Stability)/6);
                 // Leave the handbrake and final crawl/gear-change hold direct.
