@@ -1,0 +1,118 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+
+// -popin21Probe (with -amherstTest -detail, add -batchmode for steady frame times): what appears, vanishes or changes its
+// form in view, and how far away, on a fixed route at 50 and 110 km/h. It reuses the watchers of -streamProbe
+// (Watch13, Neighborhood.Watch, Stream13Watch), so it sees the street cells, Fabric houses and kit pieces, tree and
+// shrub levels of the generated groves, street props, cars and walkers inside 200 m.
+//   -popinSpeeds 13.9,30.6   speeds in m/s (default both)
+//   -popinLegs 0,1,2,3       stretches of the stream route: 0 Cherry Lane, 1 downtown, 2 the campus, 3 the outer road
+//   -popinStrip              one picture every 5 m along the downtown stretch (popin_strip_NNN.png, 960x540)
+//   -popinTag name           file name tag, so that before and after runs sit side by side
+// Writes popin_<tag>.csv (every pop), popin_<tag>_summary.csv (per kind) and prints "AMHERST popin" lines.
+// What this does not see: objects drawn in batches by their own code (grass, the far instanced trees, the far Fabric shells beyond
+// 200 m, parked cars, lamps, skyline); those are listed from the code in the report, not measured.
+namespace Amherst {
+    public sealed partial class Homecoming {
+        IEnumerator Popin21Probe(){
+            testing=true;page=0;crash8Scripted=true;mute=true;
+            Directory.CreateDirectory(TestFolder);
+            if(auditTarget==null){
+                auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+                lens.targetTexture=auditTarget;
+            }
+            string tag=Popin21Arg("-popinTag","run");
+            var speeds=Popin21Arg("-popinSpeeds","13.9,30.6").Split(',').Select(s=>float.Parse(s,CultureInfo.InvariantCulture)).ToArray();
+            var legSet=Popin21Arg("-popinLegs","0,1,2,3").Split(',').Select(int.Parse).ToArray();
+            bool strip=Valley.Has("-popinStrip");
+            QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;Time.captureDeltaTime=0;
+            clearDay=true;weather=0;rain=0;LightingPreset();Navigate(-1);
+            yield return Stream13Settle(60);
+            var route=Stream13Route(out var along,out var marks);
+            float total=along[along.Length-1];
+            var stretches=new[]{(0f,550f),(marks[0]-275,marks[0]+275),(marks[1]-275,marks[1]+275),(total-550,total)};
+            string[] names={"cherry","downtown","campus","outer"};
+            object end=Application.isBatchMode?null:(object)new WaitForEndOfFrame();
+            var csv=new StringBuilder("leg,speed,frame,kind,distance,size,areaPct,faded\n");
+            var summary=new StringBuilder("leg,speed,kind,count,distMin,distP10,distMedian,distMax,meanAreaPct,sumAreaPct,perKm,faded\n");
+            var frameLines=new List<string>();
+            foreach(float speedMs in speeds){
+                foreach(int leg in legSet){
+                    var watch=new Watch13();
+                    float s=Mathf.Max(0,stretches[leg].Item1),stop=Mathf.Min(total,stretches[leg].Item2),start=s;
+                    var a=Stream13At(route,along,s);
+                    float face=WorldData.Heading(Stream13At(route,along,s+8)-a);
+                    Place(a,face);
+                    yield return Stream13Settle(150);
+                    speed=speedMs;
+                    watch.prime=true;
+                    var ms=new List<float>(4096);
+                    int n=0;
+                    float nextStrip=s;
+                    while(s<stop){
+                        float dt=Mathf.Min(Time.unscaledDeltaTime,.05f);
+                        s+=speedMs*dt;
+                        var p=Stream13At(route,along,s);
+                        var to=Stream13At(route,along,s+7)-p;
+                        if(to.sqrMagnitude>.1f)face=WorldData.Heading(to);
+                        player=p;heading=face;bodyAngle=face;speed=speedMs;gaze=pitch=0;
+                        yield return end;
+                        if(Application.isBatchMode)lens.Render();
+                        watch.frame=n;watch.leg=leg;watch.Look(lens);
+                        town.Watch(watch);Stream13Watch(watch);
+                        if(n>3)ms.Add(Time.unscaledDeltaTime*1000);
+                        if(++n==3)watch.prime=false;
+                        if(strip&&leg==1&&speedMs<20&&s>=nextStrip){
+                            nextStrip+=5;
+                            Popin21Save(Path.Combine(TestFolder,"popin_strip_"+((int)(s-start)).ToString("D3",CultureInfo.InvariantCulture)+".png"));
+                        }
+                    }
+                    float km=(s-start)/1000f;
+                    ms.Sort();
+                    float worst=ms.Count>0?ms[ms.Count-1]:0,mean=ms.Count>0?ms.Average():0,p99=ms.Count>0?ms[Mathf.Min(ms.Count-1,(int)(ms.Count*.99f))]:0;
+                    int over=ms.Count(x=>x>25);
+                    frameLines.Add(FormattableString.Invariant($"{names[leg]} {speedMs:F1} m/s: {ms.Count} frames, mean {mean:F2} ms, p99 {p99:F2}, worst {worst:F1}, over 25 ms {over}"));
+                    Debug.Log(FormattableString.Invariant($"AMHERST popin frames {names[leg]} {speedMs:F1} m/s {ms.Count} frames mean {mean:F2} ms p99 {p99:F2} worst {worst:F1} over25 {over} route {s-start:F0} m memory {Stream13Memory().Primary:F0} MB"));
+                    foreach(var pop in watch.pops)
+                        csv.AppendLine(FormattableString.Invariant($"{names[leg]},{speedMs:F1},{pop.frame},{pop.kind},{pop.distance:F1},{pop.size:F3},{Watch13.Area(pop.size):F2},{(pop.faded?1:0)}"));
+                    foreach(var g in watch.pops.GroupBy(x=>x.kind).OrderByDescending(g=>g.Sum(x=>Watch13.Area(x.size)))){
+                        var d=g.Select(x=>x.distance).OrderBy(x=>x).ToList();
+                        float sum=g.Sum(x=>Watch13.Area(x.size));
+                        string line=FormattableString.Invariant($"{names[leg]},{speedMs:F1},{g.Key},{g.Count()},{d[0]:F0},{d[d.Count/10]:F0},{d[d.Count/2]:F0},{d[d.Count-1]:F0},{sum/g.Count():F2},{sum:F1},{g.Count()/Mathf.Max(.05f,km):F1},{g.Count(x=>x.faded)}");
+                        summary.AppendLine(line);
+                        Debug.Log("AMHERST popin "+line);
+                    }
+                }
+            }
+            speed=0;
+            File.WriteAllText(Path.Combine(TestFolder,"popin_"+tag+".csv"),csv.ToString());
+            File.WriteAllText(Path.Combine(TestFolder,"popin_"+tag+"_summary.csv"),summary.ToString());
+            File.WriteAllLines(Path.Combine(TestFolder,"popin_"+tag+"_frames.txt"),frameLines);
+            Debug.Log("AMHERST popin probe done");
+        }
+
+        static string Popin21Arg(string name,string fallback){
+            var args=Environment.GetCommandLineArgs();
+            int at=Array.FindIndex(args,a=>string.Equals(a,name,StringComparison.OrdinalIgnoreCase));
+            return at>=0&&at+1<args.Length?args[at+1]:fallback;
+        }
+
+        // The camera's picture, 960x540.
+        void Popin21Save(string path){
+            var small=RenderTexture.GetTemporary(960,540,0,RenderTextureFormat.ARGB32);
+            Graphics.Blit(auditTarget,small);
+            var old=RenderTexture.active;RenderTexture.active=small;
+            var read=new Texture2D(960,540,TextureFormat.RGB24,false);
+            read.ReadPixels(new Rect(0,0,960,540),0,0);
+            RenderTexture.active=old;RenderTexture.ReleaseTemporary(small);
+            File.WriteAllBytes(path,read.EncodeToPNG());
+            Destroy(read);
+        }
+    }
+}

@@ -662,7 +662,7 @@ namespace Amherst {
                     if(site.custom&&cherry.activeSelf)continue;
                     var m=site.matrix;
                     float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
-                    int state=dx*dx+dy*dy+dz*dz<site.radius2?2:1;
+                    int state=dx*dx+dy*dy+dz*dz<site.radius2*gfx15Near*gfx15Near?2:1;
                     var key=(pair.Key,i);
                     bool known=w.homes.TryGetValue(key,out int was);
                     if(known&&was==state)continue;
