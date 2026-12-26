@@ -5,7 +5,7 @@ using UnityEngine.Rendering.Universal;
 // Shade where things meet: under cars, along walls, below porches and plants. It is URP's own screen space
 // ambient occlusion, the feature in TownRenderer.asset, and this file only sets its volume (workspace issue 111).
 //   -gfxTune contact18=0            the game without it
-//   -gfxTry "none:@contact18=0|high:@contactHigh=1|old:@contactOld=1|unpainted:@contactPaint=0"   compared by the bench
+//   -gfxTry "none:@contact18=0|high:@contactHigh=1|gtao:@contactOld=0|unpainted:@contactPaint=0"   compared by the bench
 // DefaultVolumeProfile.asset turns the effect on for every camera as soon as the renderer has the feature.
 // So off means an intensity of 0 here, and URP then adds no pass at all.
 namespace Amherst

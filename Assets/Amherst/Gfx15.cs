@@ -151,7 +151,13 @@ namespace Amherst
             RenderSettings.ambientIntensity=o.gi>0?1:G15.Get("ambient",shade18?1:2.2f);DynamicGI.UpdateEnvironment();
             bounceLight.volumeDistanceFallback.Override(G15.Get("giFar",1)>0);
             bounceLight.volumeSize.Override(G15.Get("giSize",256));bounceLight.volumeCascadeCount.Override((int)G15.Get("giCascades",4));
-            float dial=G15.Get("giLook",0);if(dial>0)bounceLight.screenFilteringLookupSampleCount.Override((int)dial);
+            // Unity's manual (surface-cache-gi/troubleshoot) on black patches while the camera moves fast: raise the defrag count. At the preset's 2 to 4, a
+            // drive through town left walls, kerbs and people black; at 16 they are lit. giFree=0 is the preset's own value.
+            float dial=G15.Get("giFree",16);if(dial>0)bounceLight.lightTransportDefragCount.Override((int)dial);
+            dial=G15.Get("giWarm",0);if(dial>0)bounceLight.lightTransportWarmupSampleMultiplier.Override((int)dial);
+            dial=G15.Get("giSmooth",0);if(dial>0)bounceLight.patchFilteringTemporalSmoothing.Override(dial);
+            dial=G15.Get("giSpread",0);if(dial>0)bounceLight.patchFilteringSpatialEnabled.Override(true);
+            dial=G15.Get("giLook",0);if(dial>0)bounceLight.screenFilteringLookupSampleCount.Override((int)dial);
             dial=G15.Get("giClean",0);if(dial>0)bounceLight.screenFilteringDenoisingPassCount.Override((int)dial);
             dial=G15.Get("giRays",0);if(dial>0)bounceLight.lightTransportSampleCount.Override((int)dial);
             dial=G15.Get("giGrid",0);if(dial>0)bounceLight.volumeResolution.Override((int)dial);

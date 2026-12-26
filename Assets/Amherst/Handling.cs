@@ -86,6 +86,8 @@ namespace Amherst
             float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):Mathf.Lerp(rack[3],rack[4],rackAge*10);
             steering=Mathf.MoveTowards(steering,turn,Step*rate);
             float limit=Mathf.Clamp(Mathf.Atan(wheelbase*tune18.SteerGain/(v*v+tune18.SteerSoft))*Mathf.Rad2Deg+tune18.SteerExtra,tune18.SteerMin,tune18.SteerMax);
+            // At speed the lock above ends well short of what the tyres hold: let the wheels turn further.
+            limit=Mathf.Min(limit*Mathf.Lerp(1,drive10Turn,Mathf.SmoothStep(0,1,(v-12)/20)),tune18.SteerMax);
             steerDegrees=limit*steering;
             Drive10Assist(limit);
 
