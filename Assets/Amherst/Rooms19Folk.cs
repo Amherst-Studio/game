@@ -39,7 +39,8 @@ namespace Amherst
                 // Not where the player is to stand: at the spawn point or at something to do.
                 if((new Vector2(s.x,s.y)-new Vector2(r.spawnX,r.spawnY)).sqrMagnitude<1)continue;
                 bool taken=false;
-                foreach(var a in r.actions)if((new Vector2(s.x,s.y)-new Vector2(a.x,a.y)).sqrMagnitude<.55f*.55f)taken=true;
+                // A seat beside somebody one talks to stays: it is for them.
+                foreach(var a in r.actions)if((a.verb!="talk"||!s.sit)&&(new Vector2(s.x,s.y)-new Vector2(a.x,a.y)).sqrMagnitude<.55f*.55f)taken=true;
                 if(taken)continue;
                 (s.staff?staff:others).Add(i);
             }

@@ -9,6 +9,7 @@ namespace Amherst
     {
         Rooms19Live rooms19Room;                 // null outside
         float rooms19Range=1.7f;
+        internal int Rooms19RainFrame;           // the last frame rain could be drawn (Weather.cs)
 
         internal static bool Rooms19Inside=>Game!=null&&Game.rooms19Room!=null;
         internal bool Rooms19Ready=>ready&&town!=null&&data!=null;
@@ -16,7 +17,18 @@ namespace Amherst
         internal float Rooms19Heading{get=>heading;set=>heading=yaw=value;}
         internal bool Rooms19Walking=>walking&&!aboard14&&!Coop16Riding&&!TriumphRiding&&!Move10Limp;
         // Free to use a door: on their own feet, playing, nothing else on the screen.
-        internal bool Rooms19Free=>Rooms19Walking&&page==0&&!cleanFrame&&!up14&&!inspecting&&!Over14()&&!typing&&!window16&&!Events16MissionWantsE;
+        internal bool Rooms19Free=>Rooms19Walking&&page==0&&!cleanFrame&&!up14&&!inspecting&&!Over14()&&!typing&&!window16&&!Events16MissionWantsE&&missions13Offer<0&&street13Outcome==0;
+        // Somebody is speaking to the player, or waiting for an answer.
+        internal bool Rooms19Talking=>missions13SaidLeft>0||missions13Offer>=0;
+        internal bool Rooms19Clean=>cleanFrame||window16;
+        // How far above the bottom edge (of 720) the room's prompt goes, so that it covers nothing else there.
+        internal float Rooms19PromptHeight{get{
+            var question=missions13!=null&&missions13.State==Activities.State.Running?missions13.Question:null;
+            if(question!=null)return 204+question.Options.Length*34;          // above the answers
+            if(missions13SaidLeft>0)return 200;                               // above the words
+            if(ride14!=null&&!aboard14&&ride14.state==Ride14.Waiting&&Near14(out _))return 184;   // above "F  Get in"
+            return 150;
+        }}
         internal bool Rooms19Tap(Key key)=>Tap(key);
         internal void Rooms19Cast(Key key,bool down){if(down)castTaps.Add(key);else castTaps.Remove(key);}
         internal void Rooms19Hold(Key key,bool down){if(down)castHeld.Add(key);else castHeld.Remove(key);}
@@ -28,6 +40,9 @@ namespace Amherst
         // The way up to a room's door where the old map's footprint covers its porch or path (Rooms19.cs).
         bool Rooms19Apron(Vector2 map)=>Rooms19Host.Live!=null&&Rooms19Host.Live.Apron(map);
         internal bool Rooms19Solid(Vector2 map)=>town.Blocked(map,.24f);
+        internal void Rooms19Stream(Vector2 map)=>town.Stream(map,true);
+        // For a shop's preview in a room: the person is shown, whatever view they walk in.
+        internal void Rooms19ShowPerson()=>walker.gameObject.SetActive(true);
         internal Vector3 Rooms19Eye=>lens.transform.position;
         internal Vector3 Rooms19Feet=>walker.position;
         internal Camera Rooms19Lens=>lens;
@@ -61,7 +76,13 @@ namespace Amherst
             rooms19Range=1.7f;move10Live=false;
             lens.nearClipPlane=.05f;
             kitSpray18?.RainOff();
-            Street13PoliceClear();
+            // A host's police may be after a guest: they stay. Otherwise they are gone, and what they saw is remembered,
+            // so that a respray in front of them does not lose them.
+            if(!(coop16On&&!coop16Client&&Coop16GuestWanted())){
+                bool watched=street13Stars>0&&street13Seen;
+                Street13PoliceClear();
+                street13Seen=watched;
+            }
             CutHistory();
             Rooms19Pose(1);
         }
@@ -71,30 +92,31 @@ namespace Amherst
             walker.gameObject.SetActive(walking);
             CutHistory();
         }
-        // Out through the door: on free ground before it, facing the street. From a lift: facing its doors, because they
-        // stand in a recess and a camera behind someone facing outward would be squeezed into it.
-        internal void Rooms19Out(Vector2 door,float doorHeading,bool lift){
+        // Out through the door: at most 3 m before it, facing the street.
+        internal void Rooms19Out(Vector2 door,float doorHeading){
             Rooms19Shut();
-            Rooms19AtDoor(door,doorHeading,lift,true);
+            Rooms19AtDoor(door,doorHeading);
         }
-        internal void Rooms19AtDoor(Vector2 door,float doorHeading,bool lift=false,bool far=false){
+        internal void Rooms19AtDoor(Vector2 door,float doorHeading){
             float a=doorHeading*Mathf.Deg2Rad;
             var outward=-new Vector2(Mathf.Sin(a),-Mathf.Cos(a));
             var right=new Vector2(Mathf.Cos(a),Mathf.Sin(a));
             var at=door+outward*.8f;
             bool found=false;
-            // Open ground first. Someone stepping out (far) may go further to find it: inside the old map's footprint the town
-            // camera closes in over their head. Failing that, anywhere one can walk will do.
+            // Room for the camera first (some way from the wall, outside any footprint), then anywhere one can walk.
             for(int pass=0;pass<2&&!found;pass++)
-                for(float d=.7f;d<(far&&pass==0?9:4)&&!found;d+=.3f)
+                foreach(float d in new[]{2.4f,2.7f,2.1f,1.8f,1.5f,1.2f,.9f,.7f}){
+                    if(found)break;
                     foreach(float side in new[]{0f,.4f,-.4f,.8f,-.8f,1.2f,-1.2f}){
+                        if(d*d+side*side>9)continue;
                         var p=door+outward*d+right*side;
                         if(!Rooms19Clear(p)||pass==0&&town.InBuilding(p))continue;
                         at=p;found=true;break;
                     }
+                }
             if(!walking){ParkPhysics();parked=player;parkedHeading=heading;parkFloor=floor;walking=true;}
             player=lastPose=at;floor=null;
-            heading=bodyAngle=yaw=doorHeading*Mathf.Deg2Rad+(lift?0:Mathf.PI);
+            heading=bodyAngle=yaw=doorHeading*Mathf.Deg2Rad+Mathf.PI;
             gaze=pitch=speed=pace=runWeight=0;footDistance=3.12f;move10Live=false;
             CutHistory();
         }

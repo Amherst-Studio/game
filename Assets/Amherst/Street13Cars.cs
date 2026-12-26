@@ -129,9 +129,9 @@ namespace Amherst
             // Stepped out of a taken car (the stock F key did it).
             if(street13Other&&walking)Street13Leave(parked,parkedHeading,parkFloor);
             street13Look-=dt;
-            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
+            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
-            if(Feet13&&!TriumphDoor()&&street13WasWalking&&Tap(Key.F)&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
+            if(Feet13&&rooms19Room==null&&!TriumphDoor()&&street13WasWalking&&Tap(Key.F)&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
             Street13OtherSubmit(dt);
         }
         // The taken car, in place of the player's own body.

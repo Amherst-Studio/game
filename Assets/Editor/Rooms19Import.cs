@@ -42,11 +42,20 @@ sealed class Rooms19Templates : IPreprocessBuildWithReport
     static void Make(string name,string shader,string keyword,bool clear){
         const string folder="Assets/Resources/Rooms19";
         var path=folder+"/"+name+".mat";
-        if(AssetDatabase.LoadAssetAtPath<Material>(path))return;
+        var old=AssetDatabase.LoadAssetAtPath<Material>(path);
+        // Unity drops _NORMALMAP from a material that has no normal map: give it one, so the variant is in the build.
+        var bump=keyword=="_NORMALMAP"?AssetDatabase.LoadAssetAtPath<Texture2D>(folder+"/brick_normal.png"):null;
+        if(old){
+            if(bump&&!old.IsKeywordEnabled(keyword)){
+                old.SetTexture("_BumpMap",bump);old.EnableKeyword(keyword);EditorUtility.SetDirty(old);
+            }
+            return;
+        }
         var found=Shader.Find(shader);
         if(!found)throw new BuildFailedException("Rooms19: shader missing "+shader);
         var m=new Material(found){enableInstancing=true};
         m.SetFloat("_Cull",2);
+        if(bump)m.SetTexture("_BumpMap",bump);
         if(keyword!=null)m.EnableKeyword(keyword);
         if(clear){
             m.SetFloat("_Surface",1);m.SetFloat("_SrcBlend",5);m.SetFloat("_DstBlend",10);

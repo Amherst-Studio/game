@@ -21,6 +21,7 @@ namespace Amherst {
         // This is the normal game camera. Nothing gets teleported, spawned
         // or lit separately for inspection. Moving restores the chase view.
         void InspectControls(){
+            if(rooms19Room!=null){inspecting=false;return;}      // no orbit in a room (Rooms19Walk.cs)
             bool moving=cruise||Mathf.Abs(speed)>.2f;
             if(Tap(Key.Tab)){
                 if(moving)Tell("Stop to look around the car");

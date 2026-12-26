@@ -161,7 +161,7 @@ namespace Amherst
             }
             else WalkPrompt();
             DrawPondSkips();HudHooks();Coop16Hud();
-            string hint=Hint14??(walking?live14?"F   CAR     O   PHONE     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":"F   CAR     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":
+            string hint=Hint14??(rooms19Room!=null?"O   PHONE     C   VIEW     M   MAP":walking?live14?"F   CAR     O   PHONE     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":"F   CAR     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":
                 !cruise&&Mathf.Abs(speed)<.2f?"F   WALK     N   TRAVELER     B   CAR     K   PAINT     TAB   INSPECT     M   MAP":
                 "F   WALK     C   VIEW     M   MAP     J   JOURNAL     ESC   MENU");
             Right(Pad16.Text(hint),W-593,H-34,565,22,12,Milk,bold);

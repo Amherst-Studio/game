@@ -37,7 +37,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-rooms19Probe"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -130,7 +130,7 @@ namespace Amherst
         long m10TBase,m10TBlocked,m10THouse;int m10NBase,m10NBlocked,m10NHouse;
         bool Move10Blocked(Vector2 p,float margin){
             long began=Stopwatch.GetTimestamp();
-            bool hit=town.Blocked(p,margin);
+            bool hit=town.Blocked(p,margin)&&!Rooms19Apron(p);   // the way up to a room's door (Rooms19)
             m10TBlocked+=Stopwatch.GetTimestamp()-began;m10NBlocked++;
             return hit;
         }
@@ -150,7 +150,7 @@ namespace Amherst
                     // Trunk squares and parked cars share the list with the buildings.
                     if((f.poly==null||f.poly.Length==0)&&(f.half.x<.6f&&f.half.y<.6f||f.half.x<1.4f&&f.half.y>2&&f.half.y<3))continue;
                     if(Mathf.Abs(p.x-f.center.x)>40||Mathf.Abs(p.y-f.center.y)>40)continue;
-                    if(f.Contains(p,margin,true))return true;
+                    if(f.Contains(p,margin,true))return !Rooms19Apron(p);
                 }
             }
             return false;

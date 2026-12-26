@@ -22,6 +22,8 @@ namespace Amherst
         float[][] doorHeadings;
         Rooms19Live inside;
         int insideAt=-1,entryUsed,entering=-1;
+        Vector2 enteredFrom;
+        float closing=-1;               // seconds left once closing time has been said
         float look,ambience=-1;
         Rooms19Cut cut;                 // the outer building's walls, folded away while inside
         public Rooms19Cut Cut=>cut;
@@ -99,6 +101,10 @@ namespace Amherst
             }
             if(!on)return;                     // only the probe of the switch is here
             float dt=Time.unscaledDeltaTime;
+            // Moved away, in a car, or the room dropped while the screen was going black: not going in after all.
+            if(atBlack!=null&&inside==null&&entering>=0&&(live[entering]==null||!game.Rooms19Walking||(game.Rooms19Player-enteredFrom).sqrMagnitude>5*5)){
+                atBlack=null;entering=-1;Uncut();
+            }
             Fade(dt);
             // The walls are sorted out under the black of the fade, and written once the player is in.
             if(cut==null&&atBlack!=null&&inside==null&&entering>=0&&live[entering]!=null&&live[entering].ready)cut=new Rooms19Cut(game,live[entering]);
@@ -125,9 +131,19 @@ namespace Amherst
                 else{
                     Rooms19Look.Tend(inside);
                     Pose(inside,dt);
+                    Closing(dt);
                 }
             }
             Use();
+        }
+
+        // 16: said once, then ten seconds, and never while a shop window or somebody's words are up.
+        void Closing(float dt){
+            if(inside==null||inside.room.Open(Valley.Hour)){closing=-1;return;}
+            if(Fading||Shops15Host.Pad16MenuUp||game.Rooms19Talking)return;
+            if(closing<0){closing=10;game.Rooms19Tell("Closing time");return;}
+            closing-=dt;
+            if(closing<=0)Leave();
         }
 
         void Stream(){
@@ -153,6 +169,7 @@ namespace Amherst
             if(live[i]==null)return;
             Release(live[i]);
             Rooms19Look.Drop(live[i]);
+            planned.Remove(live[i]);
             live[i]=null;
         }
 
@@ -160,7 +177,7 @@ namespace Amherst
         public void Enter(int i,int door){
             if(atBlack!=null)return;
             Load(i);
-            entryUsed=door;entering=i;
+            entryUsed=door;entering=i;enteredFrom=game.Rooms19Player;
             if(planned[live[i]]!=Stamp(book.rooms[i]))Plan(live[i]);      // the hour has moved on since it was loaded
             Uncut();
             Through(book.rooms[i].lift?"Going up":"",book.rooms[i].lift?1.4f:0,
@@ -188,8 +205,8 @@ namespace Amherst
 
         void In(int i){
             var room=live[i];
-            if(room==null||room.failed||!game.Rooms19Walking){game?.Rooms19Tell("The door sticks");return;}
-            inside=room;insideAt=i;entering=-1;
+            if(room==null||room.failed||!game.Rooms19Walking||Valley.Has("-rooms19Break")){entering=-1;Uncut();game?.Rooms19Tell("The door sticks");return;}
+            inside=room;insideAt=i;entering=-1;closing=-1;
             room.root.gameObject.SetActive(true);
             game.Rooms19In(room);
             Dull(true);
@@ -206,7 +223,7 @@ namespace Amherst
             Shops15Host.Rooms19Close();
             if(toStreet){
                 int d=Mathf.Clamp(entryUsed,0,doors[IndexOf(room)].Length-1);
-                game.Rooms19Out(doors[IndexOf(room)][d],doorHeadings[IndexOf(room)][d],room.room.lift);
+                game.Rooms19Out(doors[IndexOf(room)][d],doorHeadings[IndexOf(room)][d]);
             }else game.Rooms19Gone();
             if(room.root)room.root.gameObject.SetActive(false);
             Dull(false);
@@ -233,14 +250,25 @@ namespace Amherst
             }
             return aprons[i][d];
         }
-        public bool Apron(Vector2 p){
+        public bool Apron(Vector2 p)=>Apron(p,out _,out _);
+        // For the town camera: from an apron it may come back as far as the door, as at any wall.
+        public bool Lens(Vector2 pivot,Vector2 back,ref float range){
+            if(!Apron(pivot,out float along,out Vector2 inward))return false;
+            float toward=Vector2.Dot(back,inward);
+            if(toward>.05f)range=Mathf.Min(range,Mathf.Max(.2f,(along-.2f)/toward));
+            return true;
+        }
+        bool Apron(Vector2 p,out float along,out Vector2 inward){
+            along=0;inward=default;
             if(!on||failed||game==null)return false;
-            for(int i=0;i<live.Length;i++){
-                if(live[i]==null)continue;
+            for(int i=0;i<doors.Length;i++){
                 for(int d=0;d<doors[i].Length;d++){
                     var from=p-doors[i][d];
+                    if(from.sqrMagnitude>32*32)continue;
                     float a=doorHeadings[i][d]*Mathf.Deg2Rad;
-                    float along=-(from.x*Mathf.Sin(a)-from.y*Mathf.Cos(a)),side=from.x*Mathf.Cos(a)+from.y*Mathf.Sin(a);
+                    inward=new Vector2(Mathf.Sin(a),-Mathf.Cos(a));
+                    along=-Vector2.Dot(from,inward);
+                    float side=from.x*Mathf.Cos(a)+from.y*Mathf.Sin(a);
                     if(Mathf.Abs(side)<1.3f&&along>-.2f&&along<ApronLength(i,d))return true;
                 }
             }
@@ -269,7 +297,8 @@ namespace Amherst
             for(int i=0;i<book.rooms.Length;i++){
                 if(book.rooms[i].name!=part[0])continue;
                 int d=part.Length>1&&int.TryParse(part[1],out var n)?Mathf.Clamp(n,0,doors[i].Length-1):0;
-                game.Rooms19AtDoor(doors[i][d],doorHeadings[i][d],book.rooms[i].lift);
+                game.Rooms19Stream(doors[i][d]);       // the ground at the door must be there to stand on
+                game.Rooms19AtDoor(doors[i][d],doorHeadings[i][d]);
             }
             Remember(-1);
         }

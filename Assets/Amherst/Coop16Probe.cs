@@ -193,6 +193,7 @@ namespace Amherst
 
         IEnumerator Coop16ProbeHost(){
             missions13Haste=5;mute=true;
+            if(Valley.Has("-rooms19Coop")){yield return Rooms19CoopHost();Coop16Done();yield break;}
             Coop16OnRoad(coop16Town,0);
             yield return Coop16Until(()=>coop16On&&coop16.Count==2&&coop16Guests[1].heard,240);
             Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
@@ -251,6 +252,7 @@ namespace Amherst
         }
         IEnumerator Coop16ProbeGuest(){
             missions13Haste=5;mute=true;
+            if(Valley.Has("-rooms19Coop")){yield return Rooms19CoopGuest();Coop16Done();yield break;}
             string right=coop16JoinCode;
             yield return Coop16Wait(5);
             coop16JoinCode=(right.Length==6&&right[0]=='Z'?"Y":"Z")+right.Substring(1);

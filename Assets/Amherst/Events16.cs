@@ -545,6 +545,7 @@ namespace Amherst
         bool Events16KeyTaken(Homecoming game){
             if(game.Events16MissionWantsE)return true;
             if(Shops15Host.Events16ShopWantsE)return true;
+            if(Rooms19Host.WantsE)return true;
             return false;
         }
 

@@ -178,7 +178,7 @@ namespace Amherst
 
         void Street13PoliceTick(float dt){
             if(coop16On&&Coop16Police(dt))return;
-            if(rooms19Room!=null)return;     // the police wait while the player is indoors (Rooms19)
+            if(rooms19Room!=null&&coop16PoliceFor<0){if(coop16On)Street13PoliceClear();return;}     // the police wait while the player is indoors (Rooms19); a guest's own chase goes on
             if(street13Stars==0){street13Alert=30;return;}
             int out_=0;
             for(int i=0;i<street13Cops.Length;i++){

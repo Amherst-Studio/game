@@ -19,6 +19,7 @@ namespace Amherst {
             rain=Mathf.MoveTowards(rain,weather==2?1:0,dt*.66f);
             town.Rain(testing && strollWetOnly ? 1f : rain);
             if(rooms19Room!=null)return;     // no rain falls indoors (Rooms19Walk.cs)
+            Rooms19RainFrame=Time.frameCount;
             if(RainSpray18(dt))return;       // Spray18.cs; the curtain below is the old way
             if(rain>0)drops.Draw(lens,rain,dt,data.shelter);
         }

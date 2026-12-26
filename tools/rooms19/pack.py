@@ -6,6 +6,9 @@ Writes Assets/StreamingAssets/Rooms19/<room>.bin and rooms.json, and the texture
 The axes are those of town/interiors/INTEGRATE.md: (x,y,z) -> (x,z,y). INTEGRATE.md also says to keep the triangle
 order; in Unity that shows every face from behind, so the order is turned round here.
 
+On the way the player's text is put into American English, hand-lettered notes with a British date are lettered anew,
+and things to do that would do nothing in the game are left out (see TEXT, SIGNS and kept).
+
 <room>.bin (little endian, gzip): magic "RM19", int32 version, int32 parts, then per part
   byte kind, int32 vertices, int32 indices, float32 pos[3v], int8 normal[4v], int8 tangent[4v], float32 uv[2v],
   uint16 colour[4v] (linear, ao multiplied in), uint32 index[i].
@@ -123,13 +126,33 @@ def pack_room(name):
     return info
 
 
+# Text the player reads, in American English. Applied to titles, labels, stories and goods, not to the workspace's files.
+TEXT = [('the lift down', 'the elevator down'), ('any colour', 'any color'), ('colour', 'color'), ('9 September', 'September 9'),
+        ('washing line', 'clothesline'), ('at the till', 'at the register'), ('step ladder', 'stepladder')]
+# Rooms whose counter opens a window of the game's shops (Rooms19Use.ShopOf).
+COUNTERS = {'antonios', 'lookout', 'diner', 'franklin', 'store'}
+
+
+def us(s):
+    for a, b in TEXT:
+        s = s.replace(a, b)
+    return s
+
+
+def kept(room, a):
+    """Only what does something: a card to read, somebody to answer, the elevator, time passing, or a shop window."""
+    if a.get('activity') or a['do'] in ('draw', 'play', 'pour', 'place', 'return', 'take'):
+        return False
+    return a['do'] != 'buy' or a.get('service') in ('car', 'looks') or room in COUNTERS
+
+
 def spot(s):
     return dict(x=s['x'], y=s['y'], z=s.get('z', 0), yaw=s['yaw'], sit=s['kind'] == 'sit', staff=s['who'] == 'staff', does=s.get('does') or '')
 
 
 def room_json(info):
     place_ = info['place']
-    r = dict(name=info['name'], title=info['title'], kind=info['kind'], record=info['record'],
+    r = dict(name=info['name'], title=us(info['title']), kind=info['kind'], record=info['record'],
              x=place_['x'], y=place_['y'], heading=place_['heading'], floor=place_['floor'],
              lift=info['access']['way'] == 'lift', hours=[dict(open=a, close=b) for a, b in info['hours']],
              height=info['height'], doorWidth=info['door']['width'], doorHeight=info['door'].get('height', 2.2),
@@ -139,12 +162,12 @@ def room_json(info):
              holes=[dict(p=[c for q in h for c in q]) for h in info['walk'].get('holes', [])],
              boxes=[dict(x=b['x'], y=b['y'], hx=b['hx'], hy=b['hy'], z0=b['z0'], z1=b['z1'], yaw=b['yaw']) for b in info['boxes']],
              spots=[spot(s) for s in info['spots']],
-             actions=[dict(verb=a['do'], x=a['x'], y=a['y'], yaw=a['yaw'], label=a['label'], service=a.get('service', ''),
+             actions=[dict(verb=a['do'], x=a['x'], y=a['y'], yaw=a['yaw'], label=us(a['label']), service=a.get('service', ''),
                            item=a.get('item', ''), activity=a.get('activity', ''),
-                           goods=[dict(name=g[0], price=g[1]) for g in a.get('goods', [])]) for a in info['actions']],
+                           goods=[dict(name=us(g[0]), price=g[1]) for g in a.get('goods', [])]) for a in info['actions'] if kept(info['name'], a)],
              lights=[dict(x=l['x'], y=l['y'], z=l['z'], r=l['color'][0], g=l['color'][1], b=l['color'][2], lumen=l['lumen'],
                           range=l['range'], cone=l.get('cone') or 0, aim=l.get('aim') or []) for l in info['lights']],
-             stories=[dict(x=s['x'], y=s['y'], z=s['z'], text=s['text']) for s in info['stories']],
+             stories=[dict(x=s['x'], y=s['y'], z=s['z'], text=us(s['text'])) for s in info['stories']],
              entries=[dict(name=e['name'], x=e['x'], y=e['y'], heading=e['heading'], floor=e['floor']) for e in info.get('entry', [])])
     return r
 
@@ -163,6 +186,44 @@ def surface(name, strength, folder, scale):
     Image.fromarray(np.uint8((n * .5 + .5) * 255 + .5)).resize((scale // 2, scale // 2), Image.LANCZOS).save(f'{TEX}/{name}_normal.png', optimize=True)
 
 
+def signs(name, sheet):
+    """Hand-lettered notes are lettered again with the room author's own strokes (tex/ink.py), so nothing else is needed.
+    The printed signs are set in fonts this packer does not have: sign_books 'COOKERY' and sign_garage 'Paint, any colour'
+    stay as painted."""
+    if name not in ('sign_books', 'sign_library', 'sign_lookout'):
+        return sheet
+    sys.path.insert(0, f'{SRC}/tex')
+    from ink import paper, hand
+    from PIL import ImageDraw
+    rects = json.load(open(f'{SRC}/tex/{name}.json'))
+
+    def lettered(w, h, ground, seed, rough, lines):
+        im = paper(w, h, ground, seed, rough)
+        d = ImageDraw.Draw(im)
+        for args in lines:
+            hand(d, *args)
+        return im
+    if name == 'sign_books':
+        key, note = 'chess', lettered(220, 120, '#f2e9c8', 21, 4, [(110, 12 + i * 27, t, s, '#23262e', 2, i, 'c') for i, (t, s) in
+                                      enumerate((('DO NOT TOUCH.', 17), ('IT IS HIS MOVE', 15), ('SINCE SEPT 9', 14), ('HE IS THINKING.', 13)))])
+    elif name == 'sign_library':
+        key, note = 'gap', lettered(110, 220, '#f2e9c8', 1, 3, [(55, 16 + i * 40, t, 17, '#24425a', 2, i, 'c')
+                                    for i, t in enumerate(('OUT', 'SINCE', 'OCT 14', '1987', 'STILL'))])
+    else:
+        key = 'goose'
+    u0, v0, u1, v1 = rects[key]
+    w, h = sheet.size
+    box = (round(u0 * w - .5), round((1 - v1) * h - .5), round(u1 * w + .5), round((1 - v0) * h + .5))
+    if key == 'goose':
+        # Only the hand-written last line: the rest of the card is printed. The same paper lies under it again.
+        note = sheet.crop(box).resize((230, 310), Image.BICUBIC).convert('RGB')
+        note.paste(paper(230, 310, '#ece4d0', 2, 5).crop((8, 278, 222, 302)), (8, 278))
+        hand(ImageDraw.Draw(note), 115, 284, 'HE CAME BACK OCT 14', 11, '#24425a', 2, 1, 'c')
+    out = sheet.convert('RGB')
+    out.paste(note.resize((box[2] - box[0], box[3] - box[1]), Image.LANCZOS), box[:2])
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(TEX, exist_ok=True)
@@ -175,7 +236,7 @@ def main():
         folder = f'{SRC}/tex' if os.path.exists(f'{SRC}/tex/{name}.png') else f'{GEO}/tex'
         surface(name, strength, folder, 512)
     for name in ['print', 'decal'] + ['sign_' + r['name'] for r in rooms]:
-        im = Image.open(f'{SRC}/tex/{name}.png')
+        im = signs(name, Image.open(f'{SRC}/tex/{name}.png'))
         im.save(f'{TEX}/{name}.png', optimize=True)
     total = sum(os.path.getsize(os.path.join(d, f)) for d in (OUT, TEX) for f in os.listdir(d) if not f.endswith('.meta'))
     print(f'total {total / 1e6:.1f} MB in {OUT} and {TEX}')

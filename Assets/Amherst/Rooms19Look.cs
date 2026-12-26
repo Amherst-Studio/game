@@ -67,6 +67,7 @@ namespace Amherst
             if(textured){
                 string name=Surfaces[kind-Rooms19File.Grain];
                 m.SetTexture("_BaseMap",pictures[name]);m.SetTexture("_BumpMap",pictures[name+"_normal"]);
+                m.EnableKeyword("_NORMALMAP");
                 m.SetColor("_BaseColor",Linear(2));          // the grey map is stored half as large (pack.py)
             }else m.SetColor("_BaseColor",Color.white);
             if(sheet)m.SetTexture("_BaseMap",sheet);

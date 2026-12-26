@@ -434,13 +434,20 @@ namespace Amherst
         bool Coop16Police(float dt){
             if(!coop16On||coop16PoliceFor>=0)return false;
             if(coop16Client){Street13PoliceSubmit();return true;}
-            int best=0,most=street13Stars;
+            int best=0,most=rooms19Room!=null?0:street13Stars;     // a host indoors does not outrank a guest
             for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(g.stars==0)coop16Heat[id]=0;
-                if(g.here&&g.heard&&g.stars>most){most=g.stars;best=id;}
+                if(g.here&&g.heard&&g.stars>most&&(g.flags&F16Indoors)==0){most=g.stars;best=id;}
             }
-            if(best==0)return false;
+            if(best==0){
+                // The only ones wanted are indoors: nobody waits for them at the wall.
+                if(street13Stars==0)for(int id=1;id<coop16Guests.Length;id++){
+                    var g=coop16Guests[id];
+                    if(g.here&&g.heard&&g.stars>0&&(g.flags&F16Indoors)!=0){Street13PoliceClear();break;}
+                }
+                return false;
+            }
             var target=coop16Guests[best];
             var keepMap=player;float keepHeading=heading,keepSpeed=speed,keepHeat=street13Heat;bool keepWalking=walking;int keepStars=street13Stars;
             string keepToast=toast;float keepUntil=toastUntil;
@@ -457,6 +464,13 @@ namespace Amherst
                 coop16PoliceFor=-1;
             }
             return true;
+        }
+        bool Coop16GuestWanted(){
+            for(int id=1;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(g.here&&g.heard&&g.stars>0&&(g.flags&F16Indoors)==0)return true;
+            }
+            return false;
         }
         // Harm meant for the guest the police are after.
         bool Coop16Harm(float amount){

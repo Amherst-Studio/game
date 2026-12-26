@@ -328,9 +328,9 @@ namespace Amherst
                 if(p!=player&&WalkBarred(p))for(int i=0;i<6;i++){
                     float turn=(i%2==0?1:-1)*(.6f+.55f*(i/2)),c=Mathf.Cos(turn),s=Mathf.Sin(turn);
                     var round=Solid8Step(player,player+new Vector2(dir.x*c-dir.y*s,dir.x*s+dir.y*c)*amount);
-                    if(round!=player&&!WalkBarred(round)&&(!town.Blocked(round,.24f)||Rooms19Apron(round))){p=round;break;}
+                    if(round!=player&&!WalkBarred(round)&&!town.Blocked(round,.24f)){p=round;break;}
                 }
-                if(p!=player&&!BridgeBarrier(p,.24f)&&(!town.Blocked(p,.24f)||Rooms19Apron(p))&&!InParkedCar(p)&&!GroveLedge(p)&&!WalkBarred(p)){
+                if(p!=player&&!BridgeBarrier(p,.24f)&&!town.Blocked(p,.24f)&&!InParkedCar(p)&&!GroveLedge(p)&&!WalkBarred(p)){
                     player=p;AdvanceStride(amount,running);moving=true;
                 }
             }

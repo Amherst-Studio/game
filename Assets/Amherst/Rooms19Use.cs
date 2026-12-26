@@ -17,9 +17,9 @@ namespace Amherst
             switch(r.name){
                 case "antonios":return 2;                          // Lantern Slice: the same door
                 case "lookout":return 0;                           // Hearth and Kettle: its door is the bookshop's
-                case "diner":return 7;                             // West Counter
+                case "diner":return 1;                             // Millstone Bowl: bun, broth, cocoa, stew, hash, roast
                 case "franklin":return 4;                          // Quad Oven
-                case "store":return 1;                             // Millstone Bowl
+                case "store":return 7;                             // West Counter: bagel, ramen, fizz, curry, steak, spread
                 default:return -1;
             }
         }
@@ -34,6 +34,8 @@ namespace Amherst
         float cardClock;
 
         // The street door a map point stands before, or -1. Metres from the door's middle come back in 'near'.
+        // For Events16: is E the room's just now? Not at a closed door, where it does nothing.
+        internal static bool WantsE=>Live!=null&&Live.on&&!Live.failed&&(Live.inside!=null||Live.Fading||Live.offer==Offer.GoIn);
         public int AtDoor(Vector2 map,out int door,out float near){
             door=0;near=float.MaxValue;int best=-1;
             for(int i=0;i<book.rooms.Length;i++){
@@ -43,7 +45,7 @@ namespace Amherst
                     if(rel.sqrMagnitude>16)continue;
                     float a=doorHeadings[i][d]*Mathf.Deg2Rad;
                     float y=Vector2.Dot(rel,new Vector2(Mathf.Sin(a),-Mathf.Cos(a))),x=Vector2.Dot(rel,new Vector2(Mathf.Cos(a),Mathf.Sin(a)));
-                    if(y<-2.7f||y>.6f||Mathf.Abs(x)>(r.lift?1.1f:r.doorWidth*.5f+.7f))continue;
+                    if(y<-3.2f||y>.6f||Mathf.Abs(x)>(r.lift?1.1f:r.doorWidth*.5f+.7f))continue;
                     float far=rel.magnitude;
                     if(far<near){near=far;best=i;door=d;}
                 }
@@ -55,12 +57,31 @@ namespace Amherst
         public int ShopFilter(int found){
             if(!on||found<0||book==null||game==null)return found;
             if(inside!=null)return -1;
-            var place=Shops15Places.All[found];
-            if(place.kind!=Shops15Places.Bank)
-                for(int i=0;i<book.rooms.Length;i++)
-                    foreach(var d in doors[i])if((d-place.door).sqrMagnitude<36)return -1;
-            // A machine beside a door stays: from anywhere but straight before the door.
-            return game.Rooms19Walking&&AtDoor(game.Rooms19Player,out _,out _)>=0?-1:found;
+            if(RoomOver(found)>=0)return -1;
+            // A machine beside a door stays: from anywhere but straight before the door. A closed room takes no window.
+            int at=game.Rooms19Walking?AtDoor(game.Rooms19Player,out _,out _):-1;
+            return at>=0&&book.rooms[at].Open(Valley.Hour)?-1:found;
+        }
+        // The open room whose door a shop of the street stands at, or -1. Closed, the street keeps its window.
+        int RoomOver(int shop){
+            var place=Shops15Places.All[shop];
+            if(place.kind==Shops15Places.Bank)return -1;
+            for(int i=0;i<book.rooms.Length;i++)
+                foreach(var d in doors[i])if((d-place.door).sqrMagnitude<36&&book.rooms[i].Open(Valley.Hour))return i;
+            return -1;
+        }
+        // No light over a window that is not there. Where the room's own counter is that shop, the light leads to it.
+        internal bool NoLight(int shop){
+            if(!on||failed||book==null||game==null)return false;
+            int i=RoomOver(shop);
+            if(i<0)return false;
+            foreach(var a in book.rooms[i].actions)if(ShopOf(book.rooms[i],a)==shop)return false;
+            return true;
+        }
+        // Somebody to answer, within reach of where one would speak to them.
+        bool Somebody(Rooms19Action a){
+            foreach(var g in inside.guests)if((new Vector2(g.spot.x,g.spot.y)-new Vector2(a.x,a.y)).sqrMagnitude<1.7f*1.7f)return true;
+            return false;
         }
 
         void Use(){
@@ -86,6 +107,7 @@ namespace Amherst
                 var p=r.Local(game.Rooms19Player);
                 float best=1f;
                 for(int i=0;i<r.actions.Length;i++){
+                    if(r.actions[i].verb=="talk"&&!Somebody(r.actions[i]))continue;
                     float far=Vector2.Distance(p,new Vector2(r.actions[i].x,r.actions[i].y));
                     if(far<best){best=far;offer=Offer.Act;offerAction=i;}
                 }
@@ -93,6 +115,8 @@ namespace Amherst
                     offer=Offer.GoOut;Prompt="Go out";
                 }else if(offer==Offer.Act)Prompt=Capital(r.actions[offerAction].label);
             }
+            // E held also turns the view on the street: given back where it does something here.
+            if(offer!=Offer.None&&offer!=Offer.Closed&&game.Events16Held(Key.E))game.Events16UndoTurn(Valley.Dt);
             if(offer==Offer.None||offer==Offer.Closed||!game.Rooms19Tap(Key.E))return;
             if(offer==Offer.GoIn)Enter(offerRoom,offerDoor);
             else if(offer==Offer.GoOut)Leave();
@@ -105,7 +129,7 @@ namespace Amherst
             var a=r.actions[index];
             if(a.verb=="ride"){Leave();return;}
             int shop=ShopOf(r,a);
-            if(shop>=0&&Shops15Host.Rooms19Open(shop)){CloseCard();return;}
+            if(shop>=0&&Shops15Host.Rooms19Open(shop,r.title,a.service=="looks")){CloseCard();return;}
             if(Card.Length>0){CloseCard();return;}
             Show(r.title,Words(r,a));
             // Reading a while, or an hour of study: time passes. A guest in another's town does not move its clock.
@@ -156,6 +180,7 @@ namespace Amherst
                 reach=t;
             }
             reach=Mathf.Max(reach,.35f);
+            game.Rooms19ShowPerson();
             game.HoldCamera(inside.World(at.x+way.x*reach,at.y+way.y*reach,1.5f),aim,Mathf.Lerp(66,42,Mathf.InverseLerp(.6f,2,reach)));
         }
         float lookTurn;
@@ -174,10 +199,11 @@ namespace Amherst
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
             var shade=new Color(.018f,.03f,.044f,.9f);
             var gold=new Color(1,.745f,.234f);var milk=new Color(1,.956f,.838f);
-            bool quiet=Valley.Page!=0||Shops15Host.Pad16MenuUp;
+            bool quiet=Valley.Page!=0||Shops15Host.Pad16MenuUp||game.Rooms19Clean;
+            float raised=game.Rooms19PromptHeight;
             if(!quiet&&Card.Length>0){
                 label.wordWrap=true;label.font=normal;label.fontSize=17;
-                float th=label.CalcHeight(new GUIContent(Card),520),tall=th+62,left=w*.5f-280,top=h-190-tall;
+                float th=label.CalcHeight(new GUIContent(Card),520),tall=th+62,left=w*.5f-280,top=h-raised-40-tall;
                 Fill(left,top,560,tall,shade);Fill(left,top,3,tall,gold);
                 Text(cardTitle,left+20,top+10,520,24,15,gold,bold,TextAnchor.MiddleLeft);
                 label.wordWrap=true;
@@ -187,7 +213,7 @@ namespace Amherst
                 label.wordWrap=false;label.font=bold;label.fontSize=17;
                 string key=offer==Offer.Closed?"":Pad16.Text("E");
                 float text=label.CalcSize(new GUIContent(Prompt)).x,keyWide=key.Length>0?label.CalcSize(new GUIContent(key)).x+22:0;
-                float wide=text+keyWide+36,left=w*.5f-wide*.5f,top=h-150;
+                float wide=text+keyWide+36,left=w*.5f-wide*.5f,top=h-raised;
                 Fill(left,top,wide,38,shade);Fill(left,top,3,38,gold);
                 if(key.Length>0)Text(key,left+16,top,keyWide,38,17,gold,bold,TextAnchor.MiddleLeft);
                 Text(Prompt,left+16+keyWide,top,text+8,38,17,milk,bold,TextAnchor.MiddleLeft);
@@ -212,11 +238,17 @@ namespace Amherst
     {
         // The one call in Shops15.cs: what it found at the player's feet, unless a room has the door.
         static int Rooms19ShopFilter(int found)=>Rooms19Host.Live!=null?Rooms19Host.Live.ShopFilter(found):found;
-        internal static bool Rooms19Open(int index){
+        // The counter of a room: the window of a shop of the street under the room's own name. A barber sells no clothes.
+        internal static bool Rooms19Open(int index,string title,bool barber){
             if(shops15Live==null||!shops15Live.shops15Ready||Valley.Off("shops"))return false;
             shops15Live.Shops15Open(index);
+            shops15Live.rooms19Title=title;shops15Live.rooms19Barber=barber;
             return true;
         }
+        string rooms19Title;bool rooms19Barber;
+        internal static string Rooms19Shown=>shops15Live!=null&&shops15Live.shops15Open?shops15Live.rooms19Title??Shops15Places.All[shops15Live.shops15Near].name:"";
+        // For the probe: what the street itself finds at the player's feet.
+        internal static int Rooms19Found=>shops15Live!=null?shops15Live.Shops15Find():-1;
         internal static bool Rooms19Looking=>shops15Live!=null&&shops15Live.shops15Open&&shops15Live.shops15Near>=0&&Shops15Places.All[shops15Live.shops15Near].kind==Shops15Places.Look;
         internal static void Rooms19Close(){if(shops15Live!=null)shops15Live.Shops15Close();}
     }

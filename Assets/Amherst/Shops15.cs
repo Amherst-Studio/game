@@ -244,7 +244,7 @@ namespace Amherst
         internal void Shops15Close()
         {
             if(!shops15Open)return;
-            shops15Open=false;
+            shops15Open=false;rooms19Title=null;rooms19Barber=false;
             if(shops15Game!=null)
             {
                 shops15Game.ReleaseCamera();
@@ -272,7 +272,7 @@ namespace Amherst
             for(int i=0;i<Shops15Places.All.Length&&used<shops15Marks.Length;i++)
             {
                 var door=Shops15Places.All[i].door;
-                if((door-player).sqrMagnitude>Shops15Mark*Shops15Mark)continue;
+                if((door-player).sqrMagnitude>Shops15Mark*Shops15Mark||Rooms19Host.Live!=null&&Rooms19Host.Live.NoLight(i))continue;
                 var world=shops15Game.TownData.World(door,1.35f);
                 if(!Valley.Visible(world,1.2f)&&used>0)continue;
                 var t=shops15Marks[used++];
