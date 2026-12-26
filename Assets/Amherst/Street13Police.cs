@@ -331,6 +331,7 @@ namespace Amherst
         }
         void Street13Dismiss(Street13Officer o){
             if(!o.on)return;
+            if(memory22!=null)TalkForget22(FolkCapacity+System.Array.IndexOf(street13Officers,o));
             if(o.rag!=null){Rag10End(o.rag);o.rag=null;}
             o.on=false;
             if(o.rig!=null&&o.rig.body!=null)o.rig.body.gameObject.SetActive(false);
@@ -359,6 +360,7 @@ namespace Amherst
             float d=to.magnitude,moved=0;
             if(!Feet13&&d<2.4f&&Mathf.Abs(Pace13)>4){
                 Street13Floor(o,Valley.PlayerForward*Pace13);
+                TalkDeed22(TalkWord22.ranover);
                 Street13Crime(Street13HeatOfficer,2);
                 return;
             }
@@ -386,6 +388,7 @@ namespace Amherst
                 var rel=o.map-player;
                 if(rel.sqrMagnitude>reach*reach||Vector2.Dot(rel.normalized,dir)<.2f)continue;
                 o.hits++;o.arrest=0;
+                TalkDeed22(TalkWord22.punched);
                 Street13Thump(o.map);
                 if(finisher||o.hits>=3)Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3);
                 Street13Crime(Street13HeatOfficer,2);
