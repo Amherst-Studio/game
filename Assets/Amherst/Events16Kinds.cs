@@ -28,16 +28,16 @@ namespace Amherst
 
         string Events16NearText(){
             switch(events16Kind){
-                case Events16Bag:return events16Joined?"0  chase    -  leave it":"0  help    a bag was taken";
-                case Events16Stranded:return events16Joined?"Drive them to a repair yard":"0  offer a ride to the yard";
-                case Events16Visitor:return events16Joined?"1  2  3  answer":"0  hear the visitor out";
-                case Events16Dog:return events16Joined?"0  whistle when close":"0  help find the dog";
-                case Events16Wallet:return events16Phase>=2?"0  return it    -  keep the cash":"0  pick up the wallet";
-                case Events16Music:return "0  leave a tip    -  walk on";
-                case Events16Sprint:return events16Joined?"Run to the marked corner":"0  take the bet    -  decline";
-                case Events16Crates:return events16Joined?"Walk over the crates":"0  help with the crates";
-                case Events16Student:return events16Joined?"Get them to the exam hall":"0  offer a fast ride";
-                default:return events16Joined?"They asked for a ride":"0  take the fare";
+                case Events16Bag:return events16Phase>=2?"E Give it back   hold E Keep it":events16Joined?"Chase them down":"E Help    a bag was taken";
+                case Events16Stranded:return events16Joined?"Drive them to a repair yard":"E Offer a ride to the yard";
+                case Events16Visitor:return events16Joined?"1  2  3  answer":"E Hear the visitor out";
+                case Events16Dog:return events16Joined?"E Whistle when close":"E Help find the dog";
+                case Events16Wallet:return events16Phase>=2?"E Give it back   hold E Keep it":"E Pick up the wallet";
+                case Events16Music:return events16Joined?"A crowd is gathering":"E Leave a tip   hold E Walk on";
+                case Events16Sprint:return events16Joined?"Run to the marked corner":"E Take the bet   hold E Decline";
+                case Events16Crates:return events16Joined?"Walk over the crates":"E Help with the crates";
+                case Events16Student:return events16Joined?"Get them to the exam hall":"E Offer a fast ride";
+                default:return events16Joined?"They asked for a ride":"E Take the fare";
             }
         }
 
@@ -49,6 +49,7 @@ namespace Amherst
                     Events16FolkAdd(1,at+side*2.2f+WorldData.Direction(face)*3f,face,new Color(.55f,.2f,.18f));
                     events16Folk[Events16FindFolk(1)].pace=3.6f;
                     events16Folk[Events16FindFolk(1)].goal=at+WorldData.Direction(face)*40f;
+                    Events16PropAdd(5,at+side*2.2f+WorldData.Direction(face)*3f,face);
                     break;
                 case Events16Stranded:
                     Events16FolkAdd(0,at,face,new Color(.25f,.4f,.55f));
@@ -341,7 +342,7 @@ namespace Amherst
                 events16Phase=2;
                 events16Goal=victim>=0?events16Folk[victim].at:events16Home;
                 events16Mark=events16Goal;
-                events16GoalLine="0  return the bag    -  keep it";
+                events16GoalLine="E Give it back   hold E Keep it";
                 Events16Say("Thief","Take it. I am done.",2.4f);
                 Events16Say("Passer-by","That is mine. Please.",2.8f);
             }
@@ -463,14 +464,14 @@ namespace Amherst
             events16Phase=2;
             events16Stake=12+Valley.HashInt(Valley.Frame,19);
             events16Mark=events16Goal;
-            events16GoalLine="0  return    -  keep $"+events16Stake;
+            events16GoalLine="E Give it back   hold E Keep it";
             Events16Say("Note","The card names a door not far from here. Cash: $"+events16Stake+".",3.2f);
         }
 
         void Events16TickWallet(Homecoming game){
             if(events16Phase<2||!events16Joined)return;
             if((game.Events16Player-events16Goal).sqrMagnitude<7f*7f)
-                events16Near="0  return the wallet    -  keep $"+events16Stake;
+                events16Near="E Give it back   hold E Keep it";
         }
 
         void Events16ReturnWallet(Homecoming game){
@@ -494,7 +495,7 @@ namespace Amherst
             events16Phase=1;events16Beat=0;
             Events16Say("Player",events16Rep>=20?"You always stop. Thank you.":"Stay a moment.",2.6f);
             var side=WorldData.Direction(events16Game.Events16Heading+1.2f);
-            for(int i=0;i<4;i++){
+            for(int i=0;i<3;i++){
                 var p=events16At+side*(2.2f+i*.7f)+WorldData.Direction(i*1.4f)*2.4f;
                 int id=Events16FolkAdd(3,p+WorldData.Direction(i)*6f,0,new Color(.35f+i*.05f,.4f,.38f));
                 if(id>=0){events16Folk[id].goal=events16At+side*(1.6f+i*.4f);events16Folk[id].pace=1.5f;}

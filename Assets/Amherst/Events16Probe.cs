@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // -events16Probe: plays four kinds with scripted hops, wins one way and fails another,
-// then checks cash, reputation, and that people and markers are gone.
+// then checks cash, reputation, prompts, bodies, meshes, and that people and markers are gone.
 namespace Amherst
 {
     [DefaultExecutionOrder(140)]
@@ -57,6 +57,26 @@ namespace Amherst
             int dryRide=Events16Host.Events16Weight(Events16Host.Events16Stranded,2,10f,0,0);
             Line(wetRide>dryRide,"stranded more in rain",wetRide+" "+dryRide);
 
+            Line(host.Events16FolkReadyNow,"folk bodies loaded",(host.Events16FolkReadyNow?1:0)+" 1");
+            int crateN=host.Events16CrateMesh!=null?host.Events16CrateMesh.vertexCount:0;
+            int bagN=host.Events16BagMesh!=null?host.Events16BagMesh.vertexCount:0;
+            int dogN=host.Events16DogMesh!=null?host.Events16DogMesh.vertexCount:0;
+            int legN=host.Events16DogLegMesh!=null?host.Events16DogLegMesh.vertexCount:0;
+            Line(crateN>80,"crate has slats and apples",crateN+" 80");
+            Line(bagN>60,"bag is rounded with a strap",bagN+" 60");
+            Line(dogN>80&&legN>20,"dog has a body and legs",dogN+" "+legN);
+            Line(host.Events16CrateMesh!=null&&host.Events16CrateMesh.subMeshCount>=2,"crate apples sit apart",
+                (host.Events16CrateMesh!=null?host.Events16CrateMesh.subMeshCount:0)+" 2");
+            Line(host.Events16DogMesh!=null&&host.Events16DogMesh.subMeshCount>=2,"dog has two coat colours",
+                (host.Events16DogMesh!=null?host.Events16DogMesh.subMeshCount:0)+" 2");
+            float crateDot=0,bagDot=0,dogDot=0;
+            bool crateOut=Events16Host.Events16Outward(host.Events16CrateMesh,0,out crateDot);
+            bool bagOut=Events16Host.Events16Outward(host.Events16BagMesh,0,out bagDot);
+            bool dogOut=Events16Host.Events16Outward(host.Events16DogMesh,0,out dogDot);
+            Line(crateOut,"crate faces out",crateDot.ToString("0.00")+" 0");
+            Line(bagOut,"bag faces out",bagDot.ToString("0.00")+" 0");
+            Line(dogOut,"dog faces out",dogDot.ToString("0.00")+" 0");
+
             yield return Events16ProbeBagWin(game,host,Line);
             yield return Events16ProbeBagFail(game,host,Line);
             yield return Events16ProbeWalletReturn(game,host,Line);
@@ -65,6 +85,7 @@ namespace Amherst
             yield return Events16ProbeCratesFail(game,host,Line);
             yield return Events16ProbeStudentWin(game,host,Line);
             yield return Events16ProbeStudentFail(game,host,Line);
+            yield return Events16ProbeDogBodies(game,host,Line);
 
             Line(fails==0,"events probe",fails+" 0");
             Application.Quit();
@@ -77,12 +98,32 @@ namespace Amherst
                 spot=game.Events16Player+WorldData.Direction(game.Events16Heading)*80f;
                 face=game.Events16Heading;
             }
-            host.Events16Begin(game,kind,spot,face,true);
+            bool began=host.Events16Begin(game,kind,spot,face,true);
             yield return null;
-            line(host.Events16Active&&host.Events16KindNow==kind,tag+" start",(host.Events16Active?1:0)+" "+host.Events16KindNow);
+            yield return null;
+            line(began&&host.Events16Active&&host.Events16KindNow==kind,tag+" start",(host.Events16Active?1:0)+" "+host.Events16KindNow);
             Events16Host.Events16Marks(events16ProbeMarks);
             line(events16ProbeMarks.Count>0,tag+" marker",events16ProbeMarks.Count+" 0");
             line(host.Events16PeopleLive>0,tag+" people",host.Events16PeopleLive+" 0");
+        }
+
+        IEnumerator Events16ProbeTap(Events16Host host){
+            host.Events16ProbeHold(true);
+            host.Events16ProbePress();
+            yield return null;
+            yield return null;
+            host.Events16ProbeHold(false);
+            yield return null;
+        }
+
+        IEnumerator Events16ProbeHoldAlt(Events16Host host){
+            host.Events16ProbeHold(true);
+            host.Events16ProbePress();
+            float began=Time.time;
+            while(Time.time-began<.75f)yield return null;
+            host.Events16ProbeHold(false);
+            yield return null;
+            yield return null;
         }
 
         IEnumerator Events16ProbeHop(Homecoming game,Vector2 to,bool foot,float limit){
@@ -108,6 +149,7 @@ namespace Amherst
             Events16Host.Events16Marks(events16ProbeMarks);
             line(!host.Events16Active,tag+" ended",(host.Events16Active?1:0)+" 0");
             line(host.Events16PeopleLive==0,tag+" people gone",host.Events16PeopleLive+" 0");
+            line(host.Events16BodiesShown==0,tag+" bodies gone",host.Events16BodiesShown+" 0");
             line(events16ProbeMarks.Count==0,tag+" markers gone",events16ProbeMarks.Count+" 0");
         }
 
@@ -115,7 +157,13 @@ namespace Amherst
             int cash=game.StreetCash,rep=host.Events16RepNow;
             yield return Events16ProbeStart(game,host,Events16Host.Events16Bag,line,"bag win");
             yield return Events16ProbeHop(game,host.Events16MarkNow,true,12f);
-            host.Events16Help(game);
+            yield return null;
+            yield return null;
+            string prompt=host.Events16NearNow??"";
+            line(prompt.IndexOf("E ",System.StringComparison.Ordinal)>=0,"bag prompt uses E",prompt.Length+" 0");
+            line(host.Events16BodiesShown>=2,"bag shows real bodies",host.Events16BodiesShown+" 2");
+            yield return Events16ProbeTap(host);
+            line(host.Events16JoinedNow,"bag joined with E",(host.Events16JoinedNow?1:0)+" 1");
             float began=Time.time;
             while(host.Events16Active&&host.Events16PhaseNow<2&&Time.time-began<16f){
                 int thief=host.Events16FindFolk(1);
@@ -125,7 +173,10 @@ namespace Amherst
             line(host.Events16PhaseNow>=2,"bag caught",host.Events16PhaseNow+" 2");
             int victim=host.Events16FindFolk(0);
             if(victim>=0)yield return Events16ProbeHop(game,host.Events16FolkAt(victim),true,10f);
-            host.Events16Help(game);
+            yield return null;
+            prompt=host.Events16NearNow??"";
+            line(prompt.IndexOf("hold E",System.StringComparison.Ordinal)>=0,"bag return prompt names hold E",prompt.Length+" 0");
+            yield return Events16ProbeTap(host);
             yield return null;
             line(game.StreetCash>cash,"bag returned cash",game.StreetCash+" "+cash);
             line(host.Events16RepNow>rep,"bag returned reputation",host.Events16RepNow+" "+rep);
@@ -136,7 +187,7 @@ namespace Amherst
             int cash=game.StreetCash,rep=host.Events16RepNow;
             yield return Events16ProbeStart(game,host,Events16Host.Events16Bag,line,"bag fail");
             yield return Events16ProbeHop(game,host.Events16MarkNow,true,10f);
-            host.Events16Help(game);
+            yield return Events16ProbeTap(host);
             var away=game.Events16Player+WorldData.Direction(game.Events16Heading)*270f;
             yield return Events16ProbeHop(game,away,true,16f);
             float began=Time.time;
@@ -150,11 +201,14 @@ namespace Amherst
             int cash=game.StreetCash,rep=host.Events16RepNow;
             yield return Events16ProbeStart(game,host,Events16Host.Events16Wallet,line,"wallet return");
             yield return Events16ProbeHop(game,host.Events16MarkNow,true,10f);
-            host.Events16Help(game);
+            yield return Events16ProbeTap(host);
             yield return null;
             line(host.Events16PhaseNow>=2,"wallet picked",host.Events16PhaseNow+" 2");
             yield return Events16ProbeHop(game,host.Events16GoalNow,true,14f);
-            host.Events16Help(game);
+            yield return null;
+            string prompt=host.Events16NearNow??"";
+            line(prompt.IndexOf("hold E",System.StringComparison.Ordinal)>=0,"wallet prompt names hold E",prompt.Length+" 0");
+            yield return Events16ProbeTap(host);
             yield return null;
             line(game.StreetCash>cash,"wallet returned cash",game.StreetCash+" "+cash);
             line(host.Events16RepNow>rep,"wallet returned reputation",host.Events16RepNow+" "+rep);
@@ -165,9 +219,9 @@ namespace Amherst
             int cash=game.StreetCash,rep=host.Events16RepNow;
             yield return Events16ProbeStart(game,host,Events16Host.Events16Wallet,line,"wallet keep");
             yield return Events16ProbeHop(game,host.Events16MarkNow,true,10f);
-            host.Events16Help(game);
+            yield return Events16ProbeTap(host);
             yield return null;
-            host.Events16Alt(game);
+            yield return Events16ProbeHoldAlt(host);
             yield return null;
             line(game.StreetCash>cash,"wallet kept cash",game.StreetCash+" "+cash);
             line(host.Events16RepNow<rep,"wallet kept reputation",host.Events16RepNow+" "+rep);
@@ -178,12 +232,15 @@ namespace Amherst
             int cash=game.StreetCash,rep=host.Events16RepNow;
             yield return Events16ProbeStart(game,host,Events16Host.Events16Crates,line,"crates win");
             yield return Events16ProbeHop(game,host.Events16MarkNow,true,10f);
-            host.Events16Help(game);
+            yield return null;
+            yield return null;
+            line(host.Events16BodiesShown>=1,"crates farmer is a real body",host.Events16BodiesShown+" 1");
+            yield return Events16ProbeTap(host);
             float began=Time.time;
             while(host.Events16Active&&host.Events16GotNow<6&&Time.time-began<18f){
                 if(!host.Events16NextCrate(out var crate))break;
                 yield return Events16ProbeHop(game,crate,true,4f);
-                host.Events16Help(game);
+                yield return Events16ProbeTap(host);
                 yield return null;
             }
             line(host.Events16GotNow>=6||!host.Events16Active&&game.StreetCash>cash,"crates picked",host.Events16GotNow+" 6");
@@ -197,7 +254,7 @@ namespace Amherst
             int cash=game.StreetCash;
             yield return Events16ProbeStart(game,host,Events16Host.Events16Crates,line,"crates fail");
             yield return Events16ProbeHop(game,host.Events16MarkNow,true,10f);
-            host.Events16Help(game);
+            yield return Events16ProbeTap(host);
             var away=game.Events16Player+WorldData.Direction(game.Events16Heading)*16f;
             yield return Events16ProbeHop(game,away,true,6f);
             host.Events16RushCars();
@@ -213,7 +270,7 @@ namespace Amherst
             yield return Events16ProbeStart(game,host,Events16Host.Events16Student,line,"student win");
             if(game.Events16Walking)game.Events16Board();
             yield return Events16ProbeHop(game,host.Events16MarkNow,false,10f);
-            host.Events16Help(game);
+            yield return Events16ProbeTap(host);
             yield return null;
             line(host.Events16JoinedNow,"student aboard",(host.Events16JoinedNow?1:0)+" 1");
             yield return Events16ProbeHop(game,host.Events16GoalNow,false,28f);
@@ -232,13 +289,25 @@ namespace Amherst
             yield return Events16ProbeStart(game,host,Events16Host.Events16Student,line,"student fail");
             if(game.Events16Walking)game.Events16Board();
             yield return Events16ProbeHop(game,host.Events16MarkNow,false,10f);
-            host.Events16Help(game);
+            yield return Events16ProbeTap(host);
             host.Events16CutClock(.4f);
             float began=Time.time;
             while(host.Events16Active&&Time.time-began<4f)yield return null;
             line(game.StreetCash==cash,"student late cash",game.StreetCash+" "+cash);
             line(host.Events16RepNow<=rep,"student late reputation",host.Events16RepNow+" "+rep);
             yield return Events16ProbeGone(host,line,"student fail");
+        }
+
+        IEnumerator Events16ProbeDogBodies(Homecoming game,Events16Host host,System.Action<bool,string,string> line){
+            yield return Events16ProbeStart(game,host,Events16Host.Events16Dog,line,"dog look");
+            yield return Events16ProbeHop(game,host.Events16HomeNow,true,10f);
+            yield return null;
+            yield return null;
+            line(host.Events16BodiesShown>=1,"dog owner is a real body",host.Events16BodiesShown+" 1");
+            int dog=host.Events16FindFolk(4);
+            line(dog>=0,"dog is present",dog+" 0");
+            host.Events16Clear("probe");
+            yield return Events16ProbeGone(host,line,"dog look");
         }
     }
 
