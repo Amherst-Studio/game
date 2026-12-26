@@ -124,15 +124,17 @@ void GroundApply(float3 world,float3 facing,float2 uv,UnityTexture2D page0,Unity
         float r=clamp(1.+(grit-1.)*.39+(fine-1.)*.48,.68,1.38)*clamp(1.+(broad-1.)*.92,.83,1.18);
         float age=GroundNoise(p*.11);
         float macro=.84+.32*age+.12*(GroundNoise(p*.43)-.5);
-        float dust=edged ? (1.-smoothstep(.05,.68,uni))*saturate(.75+(broad-1.)*2.) : 0.;
-        float3 binder=lerp(tint,GroundLum(tint).xxx,.64)*float3(.49,.55,.62);
+        float dust=edged ? .45*(1.-smoothstep(.05,.68,uni))*saturate(.75+(broad-1.)*2.) : 0.;
+        // Binder and dust share one hue: a bluish binder under yellow dust read as moss on the road.
+        float3 grey=lerp(tint,GroundLum(tint).xxx,.45);
+        float3 binder=grey*.66;
         if(_RoadStudy<.5){
             r=clamp(1.+(grit-1.)*.55+(fine-1.)*.75,.62,1.65)*clamp(1.+(broad-1.)*1.3,.8,1.25);
             macro=.9+.2*age+.1*(GroundNoise(p*.43)-.5);
             binder=tint*1.08;
             dust=0.;
         }
-        float3 base=lerp(binder,tint*float3(.88,.84,.77),dust)*r*macro;
+        float3 base=lerp(binder,_RoadStudy>.5?grey*.9:tint,dust)*r*macro;
         albedo=lerp(albedo,base,wA);
         slope+=GroundSlope(GROUND_P(_GroundAsphaltN,asphaltSize))*(lerp(.6,.41,_RoadStudy)*wA);
         cavity=lerp(cavity,saturate(.72+.28*r),wA);
