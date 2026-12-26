@@ -1,0 +1,20 @@
+#!/bin/sh
+# Blocks a push while an asset in it has no .meta file. The check on GitHub would fail
+# and send everyone on the pull request an email. Reads Git only and takes about a second.
+py=
+for name in python3 python; do
+  "$name" -c 'import sys; sys.exit(sys.version_info < (3, 6))' >/dev/null 2>&1 && { py=$name; break; }
+done
+[ -n "$py" ] || { echo "pre-push: no Python found, .meta files not checked" >&2; exit 0; }
+check=$(git rev-parse --show-toplevel)/scripts/check-meta.py
+[ -f "$check" ] || exit 0
+
+while read -r ref sha _ _; do
+  case "$ref" in refs/heads/*|HEAD) ;; *) continue ;; esac
+  case "$sha" in *[!0]*) ;; *) continue ;; esac   # a deleted branch
+  if ! found=$("$py" "$check" "$sha" 2>&1); then
+    printf '%s\n\nPUSH BLOCKED: %s has assets without their .meta files (list above).\n' "$found" "$ref" >&2
+    exit 1
+  fi
+done
+exit 0
