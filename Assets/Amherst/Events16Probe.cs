@@ -86,6 +86,11 @@ namespace Amherst
             yield return Events16ProbeStudentWin(game,host,Line);
             yield return Events16ProbeStudentFail(game,host,Line);
             yield return Events16ProbeDogBodies(game,host,Line);
+            yield return Events16ProbeTaxi(game,host,Line);
+            yield return Events16ProbeSprint(game,host,Line);
+            yield return Events16ProbeFarStudent(game,host,Line);
+            Events16ProbeQuiz(game,host,Line);
+            yield return Events16ProbeGuide(game,host,Line);
             Events16ProbeMoney(game,host,Line);
             yield return Events16ProbeWalls(game,host,Line);
             yield return Events16ProbeLeaks(host,Line);
@@ -192,9 +197,10 @@ namespace Amherst
             if(foot)game.Events16OnFoot();
         }
 
-        IEnumerator Events16ProbeGone(Events16Host host,System.Action<bool,string,string> line,string tag){
+        IEnumerator Events16ProbeGone(Events16Host host,System.Action<bool,string,string> line,string tag,bool said=true){
             yield return null;
             yield return null;
+            if(said)line(host.Events16SayShowing,tag+" says how it ended",(host.Events16SayShowing?1:0)+" '"+host.Events16SayNow+"'");
             Events16Host.Events16Marks(events16ProbeMarks);
             line(!host.Events16Active,tag+" ended",(host.Events16Active?1:0)+" 0");
             line(host.Events16PeopleLive==0,tag+" people gone",host.Events16PeopleLive+" 0");
@@ -229,6 +235,7 @@ namespace Amherst
             yield return null;
             line(game.StreetCash>cash,"bag returned cash",game.StreetCash+" "+cash);
             line(host.Events16RepNow>rep,"bag returned reputation",host.Events16RepNow+" "+rep);
+            yield return Events16ProbeShot("ending");
             yield return Events16ProbeGone(host,line,"bag win");
         }
 
@@ -356,7 +363,104 @@ namespace Amherst
             int dog=host.Events16FindFolk(4);
             line(dog>=0,"dog is present",dog+" 0");
             host.Events16Clear("probe");
-            yield return Events16ProbeGone(host,line,"dog look");
+            yield return Events16ProbeGone(host,line,"dog look",false);
+        }
+
+        IEnumerator Events16ProbeShot(string name){
+            yield return new WaitForEndOfFrame();
+            string dir=System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
+            if(!string.IsNullOrEmpty(dir))ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir,name+".png"));
+            yield return null;
+        }
+
+        IEnumerator Events16ProbeWait(float seconds){
+            float began=Time.time;
+            while(Time.time-began<seconds)yield return null;
+        }
+
+        // The fare gets out and runs. Sitting in the car must not count as catching them.
+        IEnumerator Events16ProbeTaxi(Homecoming game,Events16Host host,System.Action<bool,string,string> line){
+            yield return Events16ProbeStart(game,host,Events16Host.Events16Taxi,line,"taxi");
+            if(game.Events16Walking)game.Events16Board();
+            yield return Events16ProbeHop(game,host.Events16MarkNow,false,10f);
+            yield return Events16ProbeTap(host);
+            line(host.Events16JoinedNow,"taxi fare aboard",(host.Events16JoinedNow?1:0)+" 1");
+            int cash=game.StreetCash;
+            yield return Events16ProbeWait(12f);
+            float gap=Vector2.Distance(game.Events16Player,host.Events16MarkNow);
+            line(host.Events16Active&&host.Events16PhaseNow==2&&game.StreetCash==cash,"taxi runaway is not caught by sitting still",host.Events16PhaseNow+" cash "+(game.StreetCash-cash));
+            line(gap>8f,"taxi runaway gets away",gap+" 8");
+            float began=Time.time;
+            while(host.Events16Active&&Time.time-began<12f){
+                int fare=host.Events16FindFolk(0);
+                if(fare>=0)yield return Events16ProbeHop(game,host.Events16FolkAt(fare),true,1.2f);
+                else yield return null;
+            }
+            line(game.StreetCash>cash,"taxi fare caught on foot pays",game.StreetCash+" "+cash);
+            yield return Events16ProbeGone(host,line,"taxi");
+        }
+
+        // A foot race joined on foot and finished by car is forfeit.
+        IEnumerator Events16ProbeSprint(Homecoming game,Events16Host host,System.Action<bool,string,string> line){
+            game.Events16OnFoot();
+            yield return Events16ProbeStart(game,host,Events16Host.Events16Sprint,line,"sprint");
+            yield return Events16ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return Events16ProbeTap(host);
+            line(host.Events16JoinedNow&&host.Events16PhaseNow==1,"sprint bet taken",host.Events16PhaseNow+" 1");
+            int cash=game.StreetCash;
+            game.Events16Board();
+            line(!game.Events16Walking,"sprint got in the car",(game.Events16Walking?1:0)+" 0");
+            game.Teleport(host.Events16CornerNow,game.Events16Heading);
+            yield return null;
+            line(game.StreetCash==cash,"sprint cannot be driven",game.StreetCash+" "+cash);
+            yield return Events16ProbeGone(host,line,"sprint");
+        }
+
+        // The case that could not be won: a student picked up in the Commercial district.
+        IEnumerator Events16ProbeFarStudent(Homecoming game,Events16Host host,System.Action<bool,string,string> line){
+            var back=game.Events16Player;
+            var far=new Vector2(-2689f,3491f);
+            host.Events16Clear("probe");
+            game.Teleport(far,0);
+            for(float t=0;t<20f&&!game.Events16Resident(far);t+=Time.unscaledDeltaTime)yield return null;
+            if(game.Events16Walking)game.Events16Board();
+            bool began=host.Events16Begin(game,Events16Host.Events16Student,game.Events16Player,0,true);
+            host.Events16Help(game);
+            float way=Vector2.Distance(game.Events16Player,host.Events16GoalNow);
+            line(began&&way>2000f&&host.Events16LimitNow>=way/15f,"far student has time to get there",way+" m in "+host.Events16LimitNow+" s");
+            host.Events16Clear("probe");
+            game.Teleport(back,0);
+            for(float t=0;t<20f&&!game.Events16Resident(back);t+=Time.unscaledDeltaTime)yield return null;
+            yield return null;
+        }
+
+        void Events16ProbeQuiz(Homecoming game,Events16Host host,System.Action<bool,string,string> line){
+            int asked=host.Events16QuizCheck(game,out int bad);
+            host.Events16Clear("probe");
+            line(asked>20&&bad==0,"quiz offers three different directions",bad+" bad of "+asked);
+        }
+
+        // A far goal shows on the minimap, and the goal line says how far and which way.
+        IEnumerator Events16ProbeGuide(Homecoming game,Events16Host host,System.Action<bool,string,string> line){
+            if(game.Events16Walking)game.Events16Board();
+            yield return Events16ProbeStart(game,host,Events16Host.Events16Stranded,line,"guide");
+            yield return Events16ProbeHop(game,host.Events16MarkNow,false,10f);
+            yield return Events16ProbeTap(host);
+            yield return Events16ProbeWait(3f);
+            line(Radar15.Events16ProbeMarked(host.Events16MarkNow),"goal is on the minimap","0 1");
+            string goal=host.Events16GoalShown;
+            line(goal.StartsWith("Repair yard",System.StringComparison.Ordinal)&&(goal.Contains(" mi ")||goal.Contains(" ft ")),"goal line gives distance and direction",goal);
+            yield return Events16ProbeShot("goal");
+            host.Events16Clear("probe");
+            yield return null;
+        }
+    }
+
+    public sealed partial class Radar15
+    {
+        internal static bool Events16ProbeMarked(Vector2 at){
+            if(radar15Live!=null)foreach(var p in radar15Live.radar15Events)if((p-at).sqrMagnitude<1f)return true;
+            return false;
         }
     }
 
@@ -375,6 +479,23 @@ namespace Amherst
         internal void Events16RushCars(){
             events16Beat=0;
             for(int i=0;i<Events16PropMax;i++)if(events16Prop[i].on&&events16Prop[i].kind==3)events16Prop[i].speed=14f;
+        }
+        internal float Events16LimitNow=>events16Limit;
+        internal int Events16QuizCheck(Homecoming game,out int bad){
+            bad=0;int asked=0;
+            var data=game.TownData;
+            var here=game.Events16Player;
+            int n=data.stops.Length;
+            for(int k=0;k<n;k++)for(int q=0;q<3;q++){
+                events16Kind=Events16Visitor;events16Ask=q;
+                for(int i=0;i<3;i++)events16Stop[i]=(k+i)%n;
+                Events16AskNext(game);
+                asked++;
+                string[] shown={events16Ask0,events16Ask1,events16Ask2};
+                string want=Events16Where(here,data.stops[events16Stop[q]].position);
+                if(shown[0]==shown[1]||shown[0]==shown[2]||shown[1]==shown[2]||shown[events16Got]!=want)bad++;
+            }
+            return asked;
         }
         internal void Events16CutClock(float left){
             events16Limit=events16Play+Mathf.Max(.2f,left);

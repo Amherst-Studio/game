@@ -105,8 +105,9 @@ namespace Amherst
         {
             if(shops15Game==null)
             {
-                shops15Game=Homecoming.Game;
-                if(shops15Game==null||!shops15Game.Shops15Ready||shops15Game.TownData==null)return;
+                var game=Homecoming.Game;
+                if(game==null||!game.Shops15Ready||game.TownData==null)return;      // kept only once ready, or it would never start
+                shops15Game=game;
                 Shops15Start();
             }
             if(shops15Probe&&!shops15Probed){shops15Probed=true;StartCoroutine(Shops15ProbePlay());return;}
@@ -196,12 +197,15 @@ namespace Amherst
                 if(Valley.Paused&&!shops15HeldClean){/* held by our own clean frame */}
                 return;
             }
-            if(Valley.Paused||Valley.Testing&&!shops15Probe)return;
+            if(Valley.Paused||Valley.Testing&&!shops15Probe&&!Pad16.Testing)return;
             if(shops15Game.Shops15PhoneUp||shops15Game.Shops15Aboard)return;
             shops15Near=Shops15Find();
             if(shops15Near<0)return;
-            if((!Valley.Testing||shops15Probe)&&shops15Game.Shops15Tap(Key.E))Shops15Open(shops15Near);
+            if((!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.Shops15Tap(Key.E))Shops15Open(shops15Near);
         }
+
+        internal static bool Pad16MenuUp=>shops15Live!=null&&shops15Live.shops15Open;
+        internal static void Pad16CloseMenu(){if(shops15Live!=null)shops15Live.Shops15Close();}
 
         void Shops15Income()
         {
@@ -235,6 +239,7 @@ namespace Amherst
         {
             shops15Near=index;
             shops15Open=true;
+            shops15OpenFrame=Time.frameCount;      // the press that opened it must not close it
             shops15HeldClean=shops15Game.Shops15Clean;
             shops15Game.Shops15Clean=true;
             shops15Turn=0f;

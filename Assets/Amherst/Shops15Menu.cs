@@ -11,6 +11,7 @@ namespace Amherst
             Shops15Muted=new Color(.68f,.765f,.77f),Shops15Glass=new Color(.025f,.055f,.082f,.82f);
         int shops15Pick,shops15HourPick=8,shops15BankPick=20;
         byte shops15Kind;
+        int shops15OpenFrame=-1;
         readonly Color[] shops15WheelTint=new Color[Shops15Places.Cloth.Length];
 
         void Shops15MenuOpen(int index)
@@ -29,7 +30,7 @@ namespace Amherst
             Shops15Fill(26f,92f,3f,36f,Shops15Gold);
             shops15Prompt=Shops15Places.All[shops15Near].name;
             Shops15Text(shops15Prompt,40f,92f,200f,36f,16,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
-            Shops15Text(Pad16.Text("E"),250f,92f,44f,36f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
+            Shops15Text(Pad16.Text("E"),194f,92f,100f,36f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
             if(shops15Sprint>0f||shops15Calm>0f)
             {
                 Shops15Fill(26f,132f,280f,22f,shade);
@@ -44,7 +45,7 @@ namespace Amherst
 
         void Shops15DrawMenu()
         {
-            if(shops15Game.Shops15Tap(Key.Escape)||shops15Game.Shops15Tap(Key.E)&&shops15Kind!=Shops15Places.Look)
+            if(shops15Game.Shops15Tap(Key.Escape)||shops15Game.Shops15Tap(Key.E)&&shops15Kind!=Shops15Places.Look&&Time.frameCount!=shops15OpenFrame)
             {
                 Shops15Close();
                 return;
@@ -58,7 +59,7 @@ namespace Amherst
             Shops15Fill(left,top,wide,tall,Shops15Ink);
             var place=Shops15Places.All[shops15Near];
             Shops15Text(place.name,left+28f,top+8f,wide-160f,64f,42,Shops15Gold,shops15Script,TextAnchor.MiddleLeft);
-            Shops15Text("ESC   CLOSE",left+wide-150f,top+28f,122f,28f,14,Shops15Muted,shops15Bold,TextAnchor.MiddleRight);
+            Shops15Text(Pad16.Text("ESC   CLOSE"),left+wide-150f,top+28f,122f,28f,14,Shops15Muted,shops15Bold,TextAnchor.MiddleRight);
             Shops15Fill(left+28f,top+78f,wide-56f,1f,Shops15Muted);
             int cash=shops15Game.StreetCash;
             Shops15Text("Cash  $"+cash,left+28f,top+86f,240f,28f,16,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
@@ -147,7 +148,7 @@ namespace Amherst
                 var r=new Rect(left+28f+col*90f,top+214f+row*36f,82f,30f);
                 Shops15Fill(r.x,r.y,r.width,r.height,Shops15Places.Paint[i]);
                 if(i==shops15Paint)Shops15Fill(r.x,r.y+26f,r.width,4f,Shops15Gold);
-                if(GUI.Button(r,GUIContent.none,GUIStyle.none))shops15Paint=i;
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none)||Pad16.Press("paint "+i,r))shops15Paint=i;
             }
             if(Shops15Button(Shops15Places.FinishName[shops15Finish],new Rect(left+28f,top+332f,140f,40f),false))
                 shops15Finish=(shops15Finish+1)%3;

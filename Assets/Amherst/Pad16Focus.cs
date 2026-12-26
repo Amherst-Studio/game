@@ -46,13 +46,13 @@ namespace Amherst
         public bool Press(string label,Rect rect){
             Note(label,rect);
             if(!pad16South||!pad16HasHot||pad16Keyboard||!Same(pad16HotRect,rect)||pad16Host.pad16Settings&&!pad16Host.pad16InSettings)return false;
-            pad16South=false;
+            pad16South=false;pad16Click=false;      // used: the hidden map cursor must not take it as a click too
             return true;
         }
 
         public bool Field(string label,Rect rect){
             bool pressed=Press(label,rect);      // notes the box, too
-            if(pad16Keyboard||!pressed&&!(pad16Click&&rect.Contains(pad16Cursor)))return false;
+            if(pad16Keyboard||!pressed&&!(pad16Page==1&&pad16Click&&rect.Contains(pad16Cursor)))return false;      // the cursor exists on the map only
             pad16Keyboard=true;pad16FieldName=label??"";
             pad16KeyRow=0;pad16KeyCol=0;
             pad16FieldKind=label!=null&&(label.IndexOf("NAME",System.StringComparison.OrdinalIgnoreCase)>=0||label.IndexOf("CODE",System.StringComparison.OrdinalIgnoreCase)>=0||label.IndexOf("ADDRESS",System.StringComparison.OrdinalIgnoreCase)>=0)?2:1;
@@ -90,10 +90,12 @@ namespace Amherst
                 return;
             }
             if(pad16Page==1)TickCursor(game,dt);
+            else if(pad16HasHot&&pad16LastCount>0&&Find(pad16HotRect)<0)Choose(Nearest(pad16HotRect.center));      // its button has gone
             TickFocus(dt);
             if(pad16East){
                 pad16East=false;
                 if(pad16Host.pad16Settings){pad16Host.pad16Settings=false;pad16Host.Pad16Save();}
+                else if(Pad16.OverMenu){Shops15Host.Pad16CloseMenu();Homes16Host.Pad16CloseMenu();}
                 else if(game!=null){
                     if(game.Pad16Typing)game.Pad16Typing=false;
                     else if(game.Pad16Page==1)game.Pad16Page=0;
@@ -146,6 +148,11 @@ namespace Amherst
                 if(score<bestScore){bestScore=score;best=i;}
             }
             if(best>=0)Choose(best);
+        }
+        int Nearest(Vector2 to){
+            int best=0;
+            for(int i=1;i<pad16LastCount;i++)if((pad16LastRect[i].center-to).sqrMagnitude<(pad16LastRect[best].center-to).sqrMagnitude)best=i;
+            return best;
         }
         static bool Same(Rect a,Rect b)=>Mathf.Abs(a.x-b.x)<=1&&Mathf.Abs(a.y-b.y)<=1;
         int Find(Rect r){for(int i=0;i<pad16LastCount;i++)if(Same(pad16LastRect[i],r))return i;return -1;}
@@ -245,6 +252,7 @@ namespace Amherst
         internal void Pad16ClearSouth(){pad16South=false;}
         internal Vector2 Pad16Cursor{get=>pad16Cursor;set=>pad16Cursor=value;}
         internal bool Pad16Click=>pad16Click;
+        internal bool Pad16HotStands=>!pad16HasHot||Find(pad16HotRect)>=0;
         internal string Pad16HotLabel=>pad16HasHot?pad16HotName:"";
     }
 
