@@ -468,7 +468,8 @@ namespace Amherst
             var road=car.road;var line=road.points;
             int to=car.to,step=car.step;
             var p=car.position;
-            float side=(car.lane-car.position).magnitude;
+            var parking=data.parking17;
+            float side=parking!=null&&parking.On(road.id)?data.RightLane(road.id,p,car.forward.x):(car.lane-car.position).magnitude;
             float travelled=0,curveAt=car.along;
             bool curve=car.curving,turned=false;
             if(curve){road=car.exit;line=road.points;to=car.exitTo;step=car.exitStep;p=car.exitPosition;}
@@ -497,7 +498,7 @@ namespace Amherst
                     to+=step;
                 }
                 pathDir[at+k]=dir;
-                pathPoint[at+k]=p+new Vector2(-dir.y,dir.x)*side;
+                pathPoint[at+k]=parking!=null&&parking.On(road.id)?data.LanePoint(road.id,p,dir):p+new Vector2(-dir.y,dir.x)*side;
             }
         }
 

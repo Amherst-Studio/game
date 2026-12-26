@@ -1001,7 +1001,7 @@ namespace Amherst
         }
 #endif
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
-        static readonly string[] ownTests={"-missions13Probe","-sidejobs15Probe","-homes16Probe","-events16Probe","-pad16Probe","-skills16Probe","-collide16Probe",
+        static readonly string[] ownTests={"-missions13Probe","-sidejobs15Probe","-homes16Probe","-events16Probe","-pad16Probe","-skills16Probe","-collide16Probe","-parking17Probe",
             "-market15Probe","-radar15Probe","-radio15Probe","-shops15Probe"};
         IEnumerator DriveTest(){
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
