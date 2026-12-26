@@ -43,7 +43,7 @@ namespace Amherst
         // Lip of each ramp and the way it is driven, in degrees: quiet streets that run straight and clear for 150 m.
         // Each was driven in the game from a standstill (57 mph, about 1.2 s in the air, landed on its wheels).
         static readonly (float x,float y,float turn,string road)[] Side15JumpTable={
-            (-1104.7f,1897.0f,-15.0f,"Blue Hills Road"),
+            (-1105.4f,1897.2f,-15.0f,"Blue Hills Road"),   // 0.7 m in from the kerb: a post stands 38 m on
             (352.5f,1038.5f,-173.4f,"Gray Street"),
             (-808.1f,2586.0f,72.2f,"Snell Street"),
             (428.6f,343.0f,152.8f,"Hills Road"),
@@ -120,6 +120,7 @@ namespace Amherst
                 side15WasAir=false;side15JumpFlying=false;side15JumpLive=-1;side15JumpAir=0;
                 Side15LineFade(Valley.RealDt);return;
             }
+            if(side15PlayProbe&&side15JumpFlying&&Side15HitHard(game))Debug.Log($"AMHERST sidejobs flight {side15JumpLive} broken by a hit: dv {game.Side15LastDv:F1}, up {(Valley.CarRot*Vector3.up).y:F2}, air {side15JumpAir:F2} s");
             if(Side15HitHard(game)){Side15StuntBreak(true);Side15LineFade(dt);return;}
 
             int grounded=0,left=0,right=0;
@@ -271,6 +272,7 @@ namespace Amherst
                 int i=side15JumpLive;
                 bool near=i>=0&&i<Side15JumpCount&&(me-side15JumpAt[i]).sqrMagnitude<52*52;
                 bool landed=side15JumpAir>=.26f&&near&&speed>8;
+                if(side15PlayProbe)Debug.Log($"AMHERST sidejobs landing {i}: {(landed?"counts":"NOT counted")}, air {side15JumpAir:F2} s, {Mathf.Sqrt((me-side15JumpAt[Mathf.Max(0,i)]).sqrMagnitude):F1} m from the lip, {speed:F1} m/s");
                 side15JumpFlying=false;side15JumpLive=-1;side15JumpAir=0;side15JumpSettle=0;
                 if(!landed||side15JumpBit[i]!=0)return;
                 side15JumpBit[i]=1;side15JumpsFound=Side15Count(side15JumpBit);
@@ -328,6 +330,31 @@ namespace Amherst
             for(int i=traffic.Count-1;i>=0;i--)if(traffic[i].crash8==0&&(traffic[i].lane-player).sqrMagnitude<220*220)traffic.RemoveAt(i);
         }
         internal float StreetHealthNow=>street13Health;
+        int side15SeenHit,side15SeenRule;float side15SeenHealth;
+        internal float Side15ProbeLost;
+        // A spin is logged even when no crash was counted: what is round the car, and under its wheels.
+        float side15ProbeTold;
+        internal void Side15ProbeSpin(int n,Vector2 lip,Vector2 dir){
+            float spin=chassis.angularVelocity.y;
+            if(Mathf.Abs(spin)<2.5f||Time.time-side15ProbeTold<.15f)return;
+            side15ProbeTold=Time.time;
+            var me=player-lip;var text=new System.Text.StringBuilder();
+            foreach(var c in Physics.OverlapBox(chassis.position+Vector3.up*.6f,new Vector3(1.5f,1f,3f),chassis.rotation))
+                if(!c.transform.IsChildOf(chassis.transform))text.Append($" near [{Crash16Name(c)}]");
+            for(int i=0;i<4;i++)if(tires[i].GetGroundHit(out var w))
+                text.Append($" wheel {i} on [{Crash16Name(w.collider)}] {w.point.y-data.Height(new Vector2(w.point.x,-w.point.z)):F2} m up");
+            Debug.Log($"AMHERST sidejobs spin jump {n}: {spin:F1} rad/s at along {Vector2.Dot(me,dir):F1} aside {me.x*dir.y-me.y*dir.x:F1}, speed {speed:F1}{text}");
+        }
+        internal void Side15ProbeWatch(){side15SeenHit=crash8Impacts;side15SeenRule=crash8RuleHits;side15SeenHealth=street13Health;crash16Lines=0;crash16Last=null;}
+        internal void Side15ProbeLog(int n,Vector2 lip,Vector2 dir,string phase){
+            if(crash8Impacts==side15SeenHit&&street13Health>side15SeenHealth-.01f)return;
+            var off=new Vector2(crash8Point.x,-crash8Point.z)-lip;var me=player-lip;
+            Side15ProbeLost+=Mathf.Max(0,side15SeenHealth-street13Health);
+            var near=new System.Text.StringBuilder();
+            foreach(var c in Physics.OverlapSphere(crash8Point,.6f))if(!c.transform.IsChildOf(chassis.transform))near.Append(Crash16Name(c)).Append("; ");
+            Debug.Log($"AMHERST sidejobs crash jump {n} {phase}: {crash8Impacts-side15SeenHit} hit(s), dv {crash8LastDv:F1} m/s, normal y {crash8Normal.y:F2}, at along {Vector2.Dot(off,dir):F1} aside {off.x*dir.y-off.y*dir.x:F1} above road {crash8Point.y-data.Height(new Vector2(crash8Point.x,-crash8Point.z)):F2}, car along {Vector2.Dot(me,dir):F1} aside {me.x*dir.y-me.y*dir.x:F1} turned {Mathf.DeltaAngle(Mathf.Atan2(dir.x,-dir.y)*Mathf.Rad2Deg,heading*Mathf.Rad2Deg):F0} speed {speed:F1}, rule hits {crash8RuleHits-side15SeenRule}, health {side15SeenHealth:F0} to {street13Health:F0}, near [{near}]");
+            side15SeenHit=crash8Impacts;side15SeenRule=crash8RuleHits;side15SeenHealth=street13Health;
+        }
         internal bool Side15MissionFree(Vector2 p)=>Missions13Free(p);
         internal bool Side15ParkedNear(Vector2 p)=>InParkedCar(p)||ParkedAt(p,.45f);
         internal bool Side15BridgeRail(Vector2 p)=>BridgeBarrier(p,.94f);

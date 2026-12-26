@@ -629,6 +629,7 @@ namespace Amherst
             var scout=string.IsNullOrEmpty(file)?null:System.IO.File.ReadAllLines(file);
             int total=scout!=null?scout.Length:Side15JumpCount,good=0,cash=game.StreetCash,had=side15JumpsFound;
             float hurt=game.StreetHealthNow;
+            game.Side15ProbeLost=0;
             if(game.Side15Walking)game.Side15BoardCar();
             line(side15JumpsReady,"jump start",total+" "+had);
             for(int n=0;n<total;n++){
@@ -642,7 +643,9 @@ namespace Amherst
                 game.Side15ProbeSet(at-dir*(Side15RampLen+80f),side15JumpHead[k]);
                 for(int w=0;w<20||game.Side15Loading;w++)yield return null;
                 float from=Time.time,top=0,closest=999,air=0,aside=0,told=0;bool shot=false;
+                game.Side15ProbeWatch();
                 while(Time.time-from<each){
+                    game.Side15ProbeLog(n,at,dir,"run");game.Side15ProbeSpin(n,at,dir);
                     game.Side15ProbeEmpty();           // this measures the ramp, not who comes the other way
                     Side15ProbeJumpDrive(game,at,dir);
                     var off=game.Side15Player-at;float along=Vector2.Dot(off,dir);
@@ -658,7 +661,13 @@ namespace Amherst
                     yield return null;
                 }
                 Side15ProbeJumpKeys(game,false,false,false);
-                for(float t=0;t<1.2f;t+=Time.deltaTime)yield return null;
+                // On down the line with the foot off, as a driver would, not with the wheel let go.
+                for(float t=0;t<1.2f;t+=Time.deltaTime){
+                    game.Side15ProbeEmpty();
+                    Side15ProbeJumpSteer(game,at,dir,false);
+                    yield return null;game.Side15ProbeLog(n,at,dir,"roll-out");game.Side15ProbeSpin(n,at,dir);
+                }
+                Side15ProbeJumpKeys(game,false,false,false);
                 float up=(Valley.CarRot*Vector3.up).y;
                 bool ok=side15JumpBit[k]!=0&&up>.8f;if(ok)good++;
                 Debug.Log($"AMHERST sidejobs jump {n} {(ok?"GOOD":"BAD")} {side15JumpName[k]} at {at.x:F1},{at.y:F1} closest {closest:F1} m, aside {aside:F1}, {top:F0} mph, {air:F2} s in the air, paid {side15JumpBit[k]!=0}, upright {up:F2}");
@@ -667,26 +676,35 @@ namespace Amherst
             // Traffic has to get past a ramp without touching it, both ways.
             for(int k=0,done=0;scout==null&&k<Side15JumpCount&&done<3;k++){
                 var dir=WorldData.Direction(side15JumpHead[k]);
-                game.Side15ProbeSet(side15JumpAt[k]+dir*70f,side15JumpHead[k]);
+                // Facing the ramp: a car behind the player's back is out of sight, and traffic takes it away again.
+                game.Side15ProbeSet(side15JumpAt[k]+dir*70f,side15JumpHead[k]+Mathf.PI);
                 for(int w=0;w<20||game.Side15Loading;w++)yield return null;
                 if(!game.Side15ProbeCar(side15JumpAt[k]-dir*62f,dir))continue;
                 done++;float gap=99,past=-99;
-                for(float t=0;t<22&&past<12;t+=Time.deltaTime){yield return null;if(!game.Side15ProbeCarSee(side15JumpAt[k],dir,ref gap,ref past))break;}
+                for(float t=0;t<22&&past<12;t+=Time.deltaTime){
+                    yield return null;
+                    if(!game.Side15ProbeCarSee(side15JumpAt[k],dir,ref gap,ref past)){Debug.Log($"AMHERST sidejobs ramp car {k}: taken out of traffic at {past:F1} m");break;}
+                }
                 line(gap>.1f&&past>0,"traffic goes round ramp "+k,$"gap {gap:F2} m, past {past:F1} m");
             }
-            line(game.StreetHealthNow>hurt-15,"jumps do not hurt",$"health {hurt:F0} to {game.StreetHealthNow:F0}");
+            // Every loss counts: waking at the clinic fills the health up again.
+            line(game.Side15ProbeLost<15,"jumps do not hurt",$"health {hurt:F0} to {game.StreetHealthNow:F0}, lost {game.Side15ProbeLost:F0}");
             line(game.StreetCash>cash,"jump paid",game.StreetCash+" "+cash+" "+side15JumpsFound);
         }
 
         void Side15ProbeJumpDrive(Homecoming game,Vector2 at,Vector2 dir){
+            float along=Vector2.Dot(game.Side15Player-at,dir);
+            float mph=Mathf.Abs(game.Side15Speed)*2.236936f;
+            Side15ProbeJumpSteer(game,at,dir,along<36f&&mph<57f||along>=-12f&&along<28f&&mph<45f);
+        }
+
+        void Side15ProbeJumpSteer(Homecoming game,Vector2 at,Vector2 dir,bool gas){
             var me=game.Side15Player;
             float along=Vector2.Dot(me-at,dir);
-            float mph=Mathf.Abs(game.Side15Speed)*2.236936f;
-            var aim=at+dir*Mathf.Clamp(along+16f,-110f,36f);
+            // The aim stays 16 m ahead on the ramp's line. Capped, it ended up beside the car and steered it off the road.
+            var aim=at+dir*Mathf.Max(along+16f,-110f);
             float want=WorldData.Heading(aim-me);
             float err=Mathf.DeltaAngle(game.Side15Heading*Mathf.Rad2Deg,want*Mathf.Rad2Deg);
-            bool gas=along<36f&&mph<57f;
-            if(along>=-12f&&along<28f&&mph<45f)gas=true;
             Side15ProbeJumpKeys(game,gas,err< -2.4f,err>2.4f);
         }
 
