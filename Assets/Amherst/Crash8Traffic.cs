@@ -291,11 +291,25 @@ namespace Amherst
                 if(Mathf.Abs(Vector2.Dot(rel,right))>.5f*(length*across+width*along+BodyWidth(car))+.2f)continue;
                 float room=Mathf.Max(0,ahead-.5f*(length*along+width*across+BodyLength(car))-.9f);
                 if(room>=meters+car.speed*car.speed/12)continue;
+                if(car.curving&&CurveClears18(car,new Vector2(p.x,-p.z),flat,length,width))continue;
                 meters=Mathf.Min(meters,room);
                 car.speed=Mathf.Min(car.speed,Mathf.Sqrt(12*room));
                 car.braking=true;
             }
             return RampRoom(car,meters);
+        }
+        // Halfway round a corner "straight ahead" is not where a car goes, and it cannot swerve there either: a wreck
+        // beside the bend held it, and everyone behind it, for good. Does its own path lead past that box?
+        static bool CurveClears18(Neighbor car,Vector2 at,Vector2 facing,float length,float width){
+            var off=car.lane-OnCurve(car,car.along,out _);                  // a swerve or a rejoin still running out
+            float end=car.arc[CurveSteps];
+            for(int k=0;k<=8;k++){
+                float s=Mathf.Min(car.along+k,end);
+                var here=OnCurve(car,s,out var dir)+off;
+                if(BoxGap(here,dir,BodyLength(car),BodyWidth(car),at,facing,length,width,out _)<.08f)return false;
+                if(s>=end)break;
+            }
+            return true;
         }
         // A stunt ramp on this car's side of the street: how far off, and how far left to pass it.
         const int RampPast=-77;

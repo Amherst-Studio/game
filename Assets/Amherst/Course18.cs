@@ -57,6 +57,7 @@ namespace Amherst
             if(Want("doors"))yield return Course18Doors(only!=null);
             if(only!=null&&Want("pictures"))yield return Course18Pictures();
             if(only!=null&&Want("cost"))yield return Course18Cost();
+            if(only!=null&&Want("night"))yield return Course18Night();
             Debug.Log($"COURSE18 done: {course18Pass} pass, {course18Fail} fail, {D((float)began.Elapsed.TotalSeconds)} s");
         }
         void Course18Take(int id){
@@ -321,6 +322,25 @@ namespace Amherst
                 cockpit=false;
             }
             Course18Take(-2);
+        }
+        // Every car after dark, from the front and from behind with the brakes on; and a police car on call.
+        IEnumerator Course18Night(){
+            string folder=Path.Combine(TestFolder,"night18");Directory.CreateDirectory(folder);
+            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            trafficNone=true;ResetTraffic();SolidClear();
+            float hour=Valley.Hour;Valley.RequestHour(21.5f,true);
+            for(int id=-2;id<Neighborhood.Shapes18;id++){
+                string key=id==-2?"coupe":id==-1?"gt":"street"+id;
+                Course18Take(id);
+                Place(Crash8At(20,0),Heading(crash8Along));town.Stream(player,true);
+                yield return Settle(id==-2?90:20);
+                speed=0;Engage();
+                for(int i=0;i<120;i++){Motor(Step,0,0,false);if(i%2==1)yield return null;}
+                yield return Course18Look(folder,key+"-front",new Vector3(-3.4f,1.3f,6.2f),new Vector3(0,.7f,1));
+                for(int i=0;i<300;i++){Motor(Step,i<260?.6f:-1,0,false);if(i%2==1)yield return null;}
+                yield return Course18Look(folder,key+"-brakes",new Vector3(-3.4f,1.4f,-6.2f),new Vector3(0,.7f,-1));
+            }
+            Course18Take(-2);Valley.RequestHour(hour,true);
         }
         // Out of every car with the F key and in again, in steps of a thirtieth of a second: does the door open and shut,
         // does the figure move without a jump, and is the player where the key should have put them?

@@ -22,7 +22,7 @@ namespace Amherst
                 foreach(int id in cell){var r=town.lots10.records[id];if(r.kind==Lots10.Kind.Car){n++;sum+=r.p;}}
                 if(n>most){most=n;lot=sum/n;}
             }
-            var views=new (string name,Vector2 at,float back,float up)[]{("street",new Vector2(-380,1420),9,3),("main street",new Vector2(-390,1640),14,5),("car park",lot,26,7)};
+            var views=new (string name,Vector2 at,float back,float up)[]{("main street",new Vector2(-390,1640),14,5),("car park",lot,26,7)};
             foreach(var v in views){
                 trafficNone=false;ResetTraffic();
                 Place(v.at,0);town.Stream(player,true);
