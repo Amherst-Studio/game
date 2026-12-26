@@ -242,7 +242,7 @@ public static class People20Build
         // How far the back reaches behind the chest bone: bags hang there.
         float back=0,front=0,shoulder=0;var chest=bones["spine_03"].position;var points=new Mesh();rig.mid.BakeMesh(points,true);
         foreach(var v in points.vertices){var p=rig.mid.transform.TransformPoint(v);if(Mathf.Abs(p.y-chest.y)<.08f&&Mathf.Abs(p.x-chest.x)<.12f)back=Mathf.Max(back,chest.z-p.z);
-            if(Mathf.Abs(Mathf.Abs(p.x-chest.x)-.105f)<.03f&&p.y>chest.y-.1f){front=Mathf.Max(front,p.z-chest.z);shoulder=Mathf.Max(shoulder,p.y-chest.y);}}
+            if(Mathf.Abs(Mathf.Abs(p.x-chest.x)-.105f)<.03f&&p.y>chest.y-.1f&&p.y<bones["neck_01"].position.y+.02f){front=Mathf.Max(front,p.z-chest.z);shoulder=Mathf.Max(shoulder,p.y-chest.y);}}
         UnityEngine.Object.DestroyImmediate(points);Debug.Log($"PEOPLE20 {name} back {back:F3} m behind the chest bone, front {front:F3}, shoulder {shoulder:F3} above it");
         string at=Out+name+".prefab";
         var prefab=PrefabUtility.SaveAsPrefabAsset(body,at);UnityEngine.Object.DestroyImmediate(body);
@@ -253,13 +253,7 @@ public static class People20Build
     static void Coat(People20Rig rig,SkinnedMeshRenderer top,Dictionary<string,Transform> bones){
         if(!top)return;
         var cloth=top.gameObject.AddComponent<Cloth>();
-        CapsuleCollider Limb(string a,string b,float radius){
-            var go=new GameObject("Cloth "+a);go.transform.SetParent(bones[a],false);go.layer=2;
-            Vector3 along=bones[b].position-bones[a].position;
-            go.transform.SetPositionAndRotation(bones[a].position+along*.5f,Quaternion.FromToRotation(Vector3.up,along));
-            var c=go.AddComponent<CapsuleCollider>();c.isTrigger=true;c.radius=radius;c.height=along.magnitude+radius*2;return c;
-        }
-        cloth.capsuleColliders=new[]{Limb("thigh_l","calf_l",.085f),Limb("thigh_r","calf_r",.085f),Limb("pelvis","spine_03",.115f)};
+        // No colliders: a lifted thigh pushed single points of the hem far out. The short leash below keeps it off the body.
         float waist=bones["spine_03"].position.y,hem=bones["thigh_l"].position.y;
         var points=cloth.vertices;var set=cloth.coefficients;int loose=0;
         // Cloth keeps its points in the space of the root bone.
@@ -268,7 +262,7 @@ public static class People20Build
             var p=space.MultiplyPoint3x4(points[i]);
             bool arm=Mathf.Abs(p.x-bones["pelvis"].position.x)>.24f;
             float free=arm?0:Mathf.InverseLerp(waist,hem,p.y);
-            set[i].maxDistance=free*free*.045f;set[i].collisionSphereDistance=free>0?.012f:0;
+            set[i].maxDistance=free*free*.025f;
             if(set[i].maxDistance>.002f)loose++;
         }
         cloth.coefficients=set;
