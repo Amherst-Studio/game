@@ -93,7 +93,7 @@ namespace Amherst
         internal static void Gfx15Preset(Gfx15Options o,int preset){
             o.preset=preset;
             o.mode=preset==0?4:preset==3?1:2;
-            o.gi=preset<2?0:preset-1;
+            o.gi=preset<2?1:2;                                      // never off by itself: the shade is still black without it
             o.reflect=preset<1?0:preset<3?1:2;
             o.shadow=preset;
             o.aa=preset==0?1:2;
