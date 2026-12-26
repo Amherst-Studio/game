@@ -22,6 +22,10 @@ namespace Amherst
         internal bool Mugger20PhoneUsable=>!live14||CanHold14;
         internal float Mugger20PlayerHealth=>street13Health;
         internal void Mugger20SetHealth(float hp){street13Health=Mathf.Clamp(hp,0,Street13MaxHealth);}
+        internal bool Mugger20WindowJustOpened=>window16&&window16Frame==Time.frameCount;
+        internal void Mugger20ShutWindow(){Window16Shut();}
+        internal void Mugger20DismissOffer(){if(missions13Offer>=0)missions13Offer=-1;}
+        internal void Events20ProbeSetSpeed(float v){speed=v;}
 
         internal int Mugger20NearbyCrowd(float radius){
             if(!folkReady)return 0;
@@ -87,8 +91,10 @@ namespace Amherst
         internal const int Events20Mugger=19;
         internal const byte Events20RoleMugger=17;
         internal const float Mugger20Cooldown=2400f;          // at most once in 40 minutes of play
+        internal const float Mugger20ApproachTime=30f;
         internal const float Mugger20HoldupTime=6f;
         internal const float Mugger20ChaseTime=60f;
+        internal const float Mugger20FightTime=60f;
         internal const float Mugger20OutrunDist=60f;
         internal const float Mugger20StabInterval=1.6f;
         internal const float Mugger20WindupTime=.4f;
@@ -96,6 +102,7 @@ namespace Amherst
         internal const int Mugger20MaxHp=5;
         internal const int Mugger20RepeatCash=12;
         internal const string Mugger20ForceSwitch="-forceMugger20";
+        static readonly string Mugger20DropCashPrompt="E Pick up $"+Mugger20RepeatCash;
 
         // Mugger states: 0 Approach, 1 Holdup, 2 FleeingWithCash, 3 Fighting, 4 DownLoot.
         internal const int Mugger20Approach=0,Mugger20Holdup=1,Mugger20Flee=2,Mugger20Fight=3,Mugger20Down=4;
@@ -104,7 +111,7 @@ namespace Amherst
             "Keep the phone. Screen's cracked worse than Pleasant Street.",
             "Keep it—214 unread messages from Candido? I'm not touching that.",
             "Three percent battery and a spiderweb screen? Nah, you keep it.",
-            "Wait, is that a flip-era ringtone? Take it back, I have standards."
+            "Keep the phone. Half your contacts are 'Do Not Answer'—I'm not inheriting that."
         };
         static readonly string[] Mugger20WheezeLines={
             "*wheeze*... keep it... cardio is a scam...",
@@ -115,7 +122,7 @@ namespace Amherst
         internal bool mugger20ProbeOff;
         bool mugger20ForcedDone;
         float mugger20LastAt=-9999f;
-        int mugger20State,mugger20Folk=-1,mugger20Hp,mugger20Stolen,mugger20Interrupts,mugger20Stabs;
+        int mugger20State,mugger20Folk=-1,mugger20Hp,mugger20Stolen,mugger20Interrupts,mugger20Stabs,mugger20GoalSec=-1;
         float mugger20Clock,mugger20AttackCool,mugger20Windup,mugger20Lunge,mugger20Stagger,mugger20StepClock,mugger20HoldLeft;
         Vector2 mugger20DropAt;
         bool mugger20DropIsKnife,mugger20DropTaken;
@@ -210,7 +217,7 @@ namespace Amherst
 
         // Called in Events16Director before picking a normal encounter.
         // Returns true if the mugger encounter was started.
-        bool Mugger20DirectorTry(Homecoming game,bool normalRollDue){
+        internal bool Mugger20DirectorTry(Homecoming game,bool normalRollDue,int probeRoll=-1){
             if(Mugger20Disabled||game==null||events16LiveOn)return false;
             // Forced test switch: -forceMugger20 triggers as soon as player is on foot and resident.
             if(!mugger20ForcedDone&&Valley.Has(Mugger20ForceSwitch)&&game.Events16Afoot&&!game.Events16Guest
@@ -225,7 +232,7 @@ namespace Amherst
             bool night=hour>=20f||hour<5f;
             // About 1 in 25 of all encounters overall, heavily weighted to night (20:00..05:00).
             int chance=night?20:120;
-            int roll=Valley.HashInt(Valley.Frame*31+events16Rep*7+97,chance);
+            int roll=probeRoll>=0?probeRoll:Valley.HashInt(Valley.Frame*31+events16Rep*7+97,chance);
             if(roll!=0)return false;
             if(!Mugger20FindSpotBehind(game,out var spot,out float facing))return false;
             return Events16Begin(game,Events20Mugger,spot,facing,false);
@@ -261,7 +268,8 @@ namespace Amherst
             mugger20Folk=-1;
             mugger20Hp=Mugger20MaxHp;
             mugger20Stolen=0;
-            mugger20Clock=0;
+            mugger20Clock=Mugger20ApproachTime;
+            mugger20GoalSec=-1;
             mugger20AttackCool=.65f;
             mugger20Windup=0;
             mugger20Lunge=0;
@@ -289,15 +297,21 @@ namespace Amherst
             events16Joined=true;             // active from the moment footsteps start
             events16MarkOn=false;            // surprise from behind until close/chasing
             events16Phase=Mugger20Approach;
+            mugger20Clock=Mugger20ApproachTime;
         }
 
-        void Mugger20Clear(){
+        void Mugger20Clear(string why){
+            if(mugger20Stolen>0&&events16Game!=null
+                &&why!="mugger escaped"&&why!="player lost"&&why!="fled fight"){
+                events16Game.StreetPay(mugger20Stolen,"recovered");
+            }
             mugger20Folk=-1;
             mugger20State=Mugger20Approach;
             mugger20Windup=0;
             mugger20Lunge=0;
             mugger20Stagger=0;
             mugger20Stolen=0;
+            mugger20GoalSec=-1;
             mugger20DropTaken=false;
             if(mugger20StepSrc!=null&&mugger20StepSrc.isPlaying)mugger20StepSrc.Stop();
         }
@@ -308,7 +322,7 @@ namespace Amherst
         string Mugger20NearText(){
             if(mugger20State==Mugger20Holdup)return "Wallet and phone.";
             if(mugger20State==Mugger20Down&&!mugger20DropTaken)
-                return mugger20DropIsKnife?"E Pick up knife":"E Pick up $"+Mugger20RepeatCash;
+                return mugger20DropIsKnife?"E Pick up knife":Mugger20DropCashPrompt;
             return "";
         }
 
@@ -363,6 +377,7 @@ namespace Amherst
                 mugger20State=Mugger20Flee;
                 events16Phase=Mugger20Flee;
                 mugger20Clock=Mugger20ChaseTime;
+                mugger20GoalSec=Mathf.CeilToInt(Mugger20ChaseTime);
                 events16MarkOn=true;
                 events16GoalLine="Chase the mugger for your cash (60 s)";
             }else{
@@ -375,6 +390,7 @@ namespace Amherst
             events16AskQ="";events16Ask0=events16Ask1=events16Ask2="";
             mugger20State=Mugger20Fight;
             events16Phase=Mugger20Fight;
+            mugger20Clock=Mugger20FightTime;
             mugger20AttackCool=.6f;
             mugger20Windup=0;
             mugger20Lunge=0;
@@ -421,6 +437,7 @@ namespace Amherst
                 // Caught up during the 60 s chase: turns to fight (or goes down if low HP).
                 mugger20State=Mugger20Fight;
                 events16Phase=Mugger20Fight;
+                mugger20Clock=Mugger20FightTime;
                 mugger20AttackCool=.9f;
                 mugger20Stagger=.35f;
             }
@@ -491,7 +508,7 @@ namespace Amherst
             events16Mark=mugger20State==Mugger20Down?mugger20DropAt:m.at;
 
             // Car or bike ramming him down at speed knocks him out in any active state!
-            if(mugger20State!=Mugger20Down&&!game.Events16Afoot&&Mathf.Abs(game.Events16Speed)>3.5f&&dist<2.6f){
+            if(mugger20State!=Mugger20Down&&!game.Events16Afoot&&Mathf.Abs(game.Events16Speed)>3.5f&&dist<1.9f){
                 game.Events20CrashSound(m.at);
                 Mugger20KnockDown(game);
                 return;
@@ -499,10 +516,11 @@ namespace Amherst
 
             switch(mugger20State){
                 case Mugger20Approach:{
-                    if(dist>Mugger20OutrunDist){
+                    mugger20Clock-=dt;
+                    if(dist>Mugger20OutrunDist||mugger20Clock<=0){
                         string insult=Mugger20WheezeLines[Valley.HashInt(Valley.Frame+7,Mugger20WheezeLines.Length)];
                         Events16Say("Mugger",insult,3.6f);
-                        Events16Clear("outrun");
+                        Events16Clear(dist>Mugger20OutrunDist?"outrun":"mugger gave up");
                         return;
                     }
                     // Run up behind the player with audible spatial quick footsteps.
@@ -519,6 +537,7 @@ namespace Amherst
                         if(dist>.01f&&dist<1.25f)m.at=me-toMe/dist*1.3f;
                         m.pace=0;
                         m.face=WorldData.Heading(me-m.at);
+                        game.Mugger20DismissOffer();
                         mugger20State=Mugger20Holdup;
                         events16Phase=Mugger20Holdup;
                         mugger20HoldLeft=Mugger20HoldupTime;
@@ -545,7 +564,11 @@ namespace Amherst
                 }
                 case Mugger20Flee:{
                     mugger20Clock-=dt;
-                    events16GoalLine="Chase the mugger for your cash ("+Mathf.Max(0,Mathf.CeilToInt(mugger20Clock))+" s)";
+                    int left=Mathf.Max(0,Mathf.CeilToInt(mugger20Clock));
+                    if(left!=mugger20GoalSec){
+                        mugger20GoalSec=left;
+                        events16GoalLine="Chase the mugger for your cash ("+left+" s)";
+                    }
                     var away=m.at-me;
                     if(away.sqrMagnitude<.1f)away=WorldData.Direction(m.face);
                     m.goal=m.at+away.normalized*20f;
@@ -557,9 +580,16 @@ namespace Amherst
                     break;
                 }
                 case Mugger20Fight:{
+                    mugger20Clock-=dt;
                     if(dist>75f){
                         Events16Say("Mugger","Yeah, keep running!",2.8f);
                         Events16Clear("fled fight");
+                        return;
+                    }
+                    if(mugger20Clock<=0){
+                        string insult=Mugger20WheezeLines[Valley.HashInt(Valley.Frame+11,Mugger20WheezeLines.Length)];
+                        Events16Say("Mugger",insult,3.6f);
+                        Events16Clear("mugger gave up");
                         return;
                     }
                     if(mugger20Stagger>0){
@@ -582,8 +612,7 @@ namespace Amherst
                                 mugger20Stabs++;
                                 game.Mugger20StabPlayer(dmg);
                                 if(game.Mugger20PlayerHealth<=0){
-                                    // Losing the fight: cash is gone, normal clinic outcome handles KO.
-                                    if(game.StreetCash>0)game.StreetPay(-game.StreetCash,"mugged");
+                                    // Losing the fight: normal clinic outcome handles KO; any cash already taken stays lost.
                                     Events16Say("Mugger","Should've just handed it over.",3.4f);
                                     Events16Clear("player lost");
                                     return;
@@ -645,6 +674,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ probe helpers
         internal void Mugger20ProbeAdvanceWindup(float sec){mugger20Windup=Mathf.Max(0,mugger20Windup-sec);}
+        internal void Mugger20ProbeAdvanceClock(float sec){mugger20Clock-=sec;}
         internal void Mugger20ProbeStartWindup(){mugger20AttackCool=0;mugger20Windup=Mugger20WindupTime;}
         internal void Mugger20ProbeExpireHoldup(){mugger20HoldLeft=.01f;}
         internal void Mugger20ProbeResetCooldown(){mugger20LastAt=-9999f;}
@@ -661,5 +691,6 @@ namespace Amherst
     {
         internal static int Mugger20BankNow=>shops15Live!=null?shops15Live.shops15Bank:0;
         internal static void Mugger20SetBankForProbe(int v){if(shops15Live!=null)shops15Live.shops15Bank=v;}
+        internal static void Mugger20SetNearForProbe(int near){if(shops15Live!=null)shops15Live.shops15Near=near;}
     }
 }

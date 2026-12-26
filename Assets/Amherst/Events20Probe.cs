@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // -events20Probe: verifies The Protest and all 8 new street encounters:
 // every kind starts, both/all outcomes, ignored endings, police stars suppression,
@@ -216,6 +217,15 @@ namespace Amherst
             yield return ProbeWait(1.2f);
             line(host.Events20BubbleLiveCount>0,"protest chants overhead",host.Events20BubbleLiveCount+" 1");
 
+            // Driving past 2.2 m from a protester at 8 m/s with no contact must not start a fight (F3).
+            var folk0=host.Events16FolkAt(0);
+            var outDir=(folk0-common).sqrMagnitude>.01f?(folk0-common).normalized:Vector2.right;
+            yield return ProbeHop(game,folk0+outDir*2.2f,false,8f);
+            game.Events20ProbeSetSpeed(8f);
+            yield return null;
+            game.Events20ProbeSetSpeed(0f);
+            line(host.Events16Active&&game.StreetStars==0,"protest passing car does not start fight",(host.Events16Active?1:0)+" "+game.StreetStars);
+
             // Outcome A: Honk from car -> cheers (+rep).
             int rep0=host.Events16RepNow;
             if(game.Events16Walking)game.Events16Board();
@@ -285,6 +295,15 @@ namespace Amherst
             yield return ProbeHoldAlt(host);
             line(game.StreetCash>cash0&&host.Events16RepNow<rep0,"dent egg outcome",game.StreetCash+" "+host.Events16RepNow);
             yield return ProbeGone(host,line,"dent egg");
+
+            // Asking times out cleanly instead of stranding Events16Asking (F6).
+            yield return ProbeStart(game,host,Events16Host.Events20Dent,line,"dent timeout");
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeTap(host);
+            bool dentAsked=host.Events16Asking;
+            host.Events20ProbeAdvancePlay(26f);
+            yield return null;yield return null;
+            line(dentAsked&&!host.Events16Asking&&!host.Events16Active,"dent asking times out",(dentAsked?1:0)+" "+(host.Events16Asking?1:0));
 
             yield return ProbeIgnored(game,host,Events16Host.Events20Dent,line,"dent");
         }
@@ -464,60 +483,115 @@ namespace Amherst
             line(host.Events16RepNow>rep0,"prophet watch outcome",host.Events16RepNow+" "+rep0);
             yield return ProbeGone(host,line,"prophet watch");
 
+            // Outcome C: Broke player (< $20) watches for free; warning pays $0 but earns respect (F1).
+            int savedCash=game.StreetCash;
+            if(savedCash>0)game.StreetPay(-savedCash,"probe zero");
+            game.StreetPay(10,"probe broke");
+            yield return ProbeStart(game,host,Events16Host.Events20Prophet,line,"prophet broke");
+            rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,false,10f);
+            yield return ProbeTap(host);
+            host.Events20ProbeSetHorn();
+            yield return null;yield return null;
+            line(game.StreetCash==10&&host.Events16RepNow>rep0,"prophet broke warn pays nothing earns rep",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"prophet broke");
+            if(savedCash>10)game.StreetPay(savedCash-10,"probe restore");
+
             yield return ProbeIgnored(game,host,Events16Host.Events20Prophet,line,"prophet");
         }
 
         // ------------------------------------------------------------ 10. Mugger easter egg & knife weapon
         IEnumerator ProbeMuggerAndKnife(Homecoming game,Events16Host host,Action<bool,string,string> line){
-            // Prepare clean on-foot state with known cash and bank balance.
+            // Move to Home/Residential (band 2, quiet) so the live mugger director path is genuinely eligible.
+            var quiet=new Vector2(662f,-1000f);
+            game.Teleport(quiet,0);
+            for(float t=0;t<20f&&!game.Events16Resident(quiet);t+=Time.unscaledDeltaTime)yield return null;
+            if(game.SidewalkNear(quiet,out var walkSpot))game.Teleport(walkSpot,0);
             game.Events16OnFoot();
             game.StreetSetStars(0);
             game.Mugger20SetHealth(100f);
             game.Knife20SetOwned(false);
+            host.Events16Clear("probe");
             host.Mugger20ProbeResetCooldown();
             if(game.StreetCash>0)game.StreetPay(-game.StreetCash,"probe zero");
             game.StreetPay(137,"probe wallet");
             int bankBefore=Shops15Host.Mugger20BankNow;
             Shops15Host.Mugger20SetBankForProbe(250);
-            yield return null;
+            yield return null;yield return null;
 
-            // A. Comply takes exact wallet cash, leaves phone usable and bank untouched.
-            host.Events16Clear("probe");
+            // A. Live director path (force:false), cooldown, holdup E beside a shop (F4/F7), save & refund (F5).
+            bool eligLive=host.Mugger20Eligible(game);
+            bool liveBegan=host.Mugger20DirectorTry(game,true,0);
             yield return null;
-            bool began=host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
-            yield return null;
-            line(began&&host.Events16Active&&host.Events16KindNow==Events16Host.Events20Mugger&&host.Mugger20StateNow==Events16Host.Mugger20Approach,
-                "mugger start approach",(began?1:0)+" "+host.Mugger20StateNow);
+            line(eligLive&&liveBegan&&host.Events16Active&&host.Events16KindNow==Events16Host.Events20Mugger
+                &&host.Events16JoinedNow&&host.Mugger20StateNow==Events16Host.Mugger20Approach,
+                "mugger live director start",(eligLive?1:0)+" "+(liveBegan?1:0)+" "+(host.Events16JoinedNow?1:0)+" "+host.Mugger20StateNow);
             host.Mugger20ProbeSnapToHoldup(game);
             yield return null;yield return null;
-            line(host.Mugger20StateNow==Events16Host.Mugger20Holdup&&host.Events16NearNow=="Wallet and phone.",
-                "mugger holdup prompt",host.Mugger20StateNow+" '"+host.Events16NearNow+"'");
+            Shops15Host.Mugger20SetNearForProbe(0);
+            yield return null;
+            line(Shops15Host.Events16ShopWantsE&&host.Mugger20StateNow==Events16Host.Mugger20Holdup&&host.Events16NearNow=="Wallet and phone.",
+                "mugger holdup prompt beside shop",host.Mugger20StateNow+" '"+host.Events16NearNow+"'");
 
-            host.Events20ProbeSetChoice(0);
+            // Drive real Key.E while a shop wants E.
+            game.Events16CastClear();
+            game.Events16CastTap(Key.E);
             yield return null;yield return null;
-            line(game.StreetCash==0&&host.Mugger20StolenNow==137,"mugger comply takes exact wallet",game.StreetCash+" "+host.Mugger20StolenNow);
+            game.Events16CastClear();
+            Shops15Host.Mugger20SetNearForProbe(-1);
+            line(game.StreetCash==0&&host.Mugger20StolenNow==137&&host.Mugger20StateNow==Events16Host.Mugger20Flee,
+                "mugger comply takes exact wallet via E beside shop",game.StreetCash+" "+host.Mugger20StolenNow+" "+host.Mugger20StateNow);
             line(Shops15Host.Mugger20BankNow==250&&game.Mugger20PhoneUsable&&host.Mugger20LastPhoneLine.Length>0,
                 "mugger comply keeps bank and phone",Shops15Host.Mugger20BankNow+" "+(game.Mugger20PhoneUsable?1:0));
-            line(host.Mugger20StateNow==Events16Host.Mugger20Flee,"mugger flees after comply",host.Mugger20StateNow+" 2");
 
-            // B. Chase knocks him down and gets the money back with 0 stars, dropping the knife once.
-            var dirToMug=(host.Mugger20FolkPos-game.Events16Player).normalized;
-            game.Teleport(host.Mugger20FolkPos-dirToMug*1.1f,WorldData.Heading(dirToMug));
-            game.Events16OnFoot();
+            // Save during chase preserves wallet cash; non-escape clear refunds it (F5); cooldown blocks repeat (F7).
+            var chaseStore=new Valley.Store();
+            game.Knife20Save(chaseStore);
+            int savedChaseCash=chaseStore.GetInt("street13.cash",-1);
+            line(savedChaseCash==137,"mugger chase save keeps cash",savedChaseCash+" 137");
+            host.Events16Clear("mission");
             yield return null;
-            for(int hit=0;hit<Events16Host.Mugger20MaxHp&&host.Mugger20StateNow!=Events16Host.Mugger20Down;hit++){
-                host.Mugger20OnPlayerHit(game,dirToMug,false,1,out _);
+            line(game.StreetCash==137&&host.Mugger20StolenNow==0,"mugger mission clear refunds cash",game.StreetCash+" "+host.Mugger20StolenNow);
+            line(!host.Mugger20Eligible(game),"mugger cooldown blocks repeat",(host.Mugger20Eligible(game)?1:0)+" 0");
+
+            // B. Forced path keeps Joined=true (F7), real Key.Z punches return money with 0 stars (F8), knife drops once.
+            bool began=host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
+            yield return null;
+            line(began&&host.Events16Active&&host.Events16KindNow==Events16Host.Events20Mugger&&host.Events16JoinedNow&&host.Mugger20StateNow==Events16Host.Mugger20Approach,
+                "mugger forced start joined",(began?1:0)+" "+(host.Events16JoinedNow?1:0)+" "+host.Mugger20StateNow);
+            host.Mugger20ProbeSnapToHoldup(game);
+            yield return null;yield return null;
+            game.Events16CastClear();
+            game.Events16CastTap(Key.Digit1);
+            yield return null;yield return null;
+            game.Events16CastClear();
+            line(host.Mugger20StateNow==Events16Host.Mugger20Flee&&game.StreetCash==0,"mugger flees after digit 1",host.Mugger20StateNow+" "+game.StreetCash);
+
+            float chaseStart=events20ProbeClock;
+            while(host.Events16Active&&host.Mugger20StateNow!=Events16Host.Mugger20Down&&events20ProbeClock-chaseStart<6f){
+                var toM=host.Mugger20FolkPos-game.Events16Player;
+                if(toM.sqrMagnitude>1.2f*1.2f){
+                    var dirM=toM.sqrMagnitude>.01f?toM.normalized:Vector2.up;
+                    game.Pad16JumpTo(host.Mugger20FolkPos-dirM*.9f,WorldData.Heading(dirM));
+                    yield return null;
+                }
+                game.Events16CastClear();
+                game.Events16CastTap(Key.Z);
+                yield return null;
+                game.Events16CastClear();
+                yield return ProbeWait(.36f);
             }
-            yield return null;
             line(host.Mugger20StateNow==Events16Host.Mugger20Down&&game.StreetCash==137&&game.StreetStars==0,
                 "mugger chase returns money no stars",host.Mugger20StateNow+" "+game.StreetCash+" "+game.StreetStars);
             line(host.Mugger20DropIsKnifeNow,"mugger first defeat drops knife",(host.Mugger20DropIsKnifeNow?1:0)+" 1");
 
-            // Pick up dropped knife with E.
-            game.Teleport(host.Mugger20DropAtNow,0);
-            game.Events16OnFoot();
+            // Pick up dropped knife with real Key.E.
+            game.Pad16JumpTo(host.Mugger20DropAtNow,0);
             yield return null;
-            yield return ProbeTap(host);
+            game.Events16CastClear();
+            game.Events16CastTap(Key.E);
+            yield return null;yield return null;
+            game.Events16CastClear();
             line(game.Knife20Owned&&!host.Events16Active,"mugger knife pickup grants knife",(game.Knife20Owned?1:0)+" "+(host.Events16Active?1:0));
 
             // Second defeat drops $12 cash instead of a second knife.
@@ -527,39 +601,110 @@ namespace Amherst
             host.Mugger20KnockDown(game);
             yield return null;
             line(!host.Mugger20DropIsKnifeNow,"mugger second defeat drops cash not knife",(host.Mugger20DropIsKnifeNow?1:0)+" 0");
-            game.Teleport(host.Mugger20DropAtNow,0);
-            game.Events16OnFoot();
+            game.Pad16JumpTo(host.Mugger20DropAtNow,0);
             yield return null;
-            yield return ProbeTap(host);
+            game.Events16CastClear();
+            game.Events16CastTap(Key.E);
+            yield return null;yield return null;
+            game.Events16CastClear();
             line(game.StreetCash==cashBeforeRepeat+Events16Host.Mugger20RepeatCash,"mugger second defeat gives 12 cash",game.StreetCash+" "+(cashBeforeRepeat+Events16Host.Mugger20RepeatCash));
 
-            // C. Refusing starts the fight + interrupting the 0.4 s wind-up prevents stab damage.
+            // F2: Approach 30 s cap leaves with an insult, and mugger can step across a road.
+            host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
+            yield return null;
+            host.Mugger20ProbeAdvanceClock(31f);
+            yield return null;yield return null;
+            line(!host.Events16Active&&host.Events16SayShowing,"mugger approach timeout leaves",(host.Events16Active?1:0)+" '"+host.Events16SayNow+"'");
+            bool crossedRoad=false;
+            if(game.RoadNear(game.Events16Player,out var testRoad)&&host.Events20SafeFootSpot(game,testRoad.point,testRoad.point,out var curbWalk)){
+                var pWalk=curbWalk;float fWalk=WorldData.Heading(testRoad.point-curbWalk);
+                for(int step=0;step<24&&!crossedRoad;step++){
+                    host.Events20WalkFoot(game,ref pWalk,ref fWalk,testRoad.point,4.9f,.15f,true);
+                    if(host.Events20OnRoad(game,pWalk))crossedRoad=true;
+                }
+            }
+            line(crossedRoad,"mugger can cross road",(crossedRoad?1:0)+" 1");
+
+            // C. Refusing via real Key.Digit2 starts fight; uninterrupted stab hurts; interrupt prevents stab (F8); real Key.Z knife slash (F7).
             game.Mugger20SetHealth(100f);
+            host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
+            yield return null;
+            host.Mugger20ProbeSnapToHoldup(game);
+            yield return null;yield return null;
+            game.Events16CastClear();
+            game.Events16CastTap(Key.Digit2);
+            yield return null;yield return null;
+            game.Events16CastClear();
+            line(host.Mugger20StateNow==Events16Host.Mugger20Fight,"mugger refuse starts fight",host.Mugger20StateNow+" 3");
+
+            // First verify an uninterrupted windup actually lands and drops player health.
+            var toFight=(host.Mugger20FolkPos-game.Events16Player).normalized;
+            game.Pad16JumpTo(host.Mugger20FolkPos-toFight*1.1f,WorldData.Heading(toFight));
+            yield return null;
+            float hpBeforeStab=game.Mugger20PlayerHealth;
+            int stabsBefore=host.Mugger20StabsNow;
+            host.Mugger20ProbeStartWindup();
+            yield return ProbeWait(.55f);
+            line(host.Mugger20StabsNow>stabsBefore&&game.Mugger20PlayerHealth<hpBeforeStab,
+                "mugger windup lands stab",host.Mugger20StabsNow+" "+game.Mugger20PlayerHealth.ToString("0"));
+
+            // Now repeat with an interrupt hit and wait past windup end to verify no stab landed.
+            game.Mugger20SetHealth(100f);
+            float hpBeforeInterrupt=game.Mugger20PlayerHealth;
+            int stabsBeforeInterrupt=host.Mugger20StabsNow;
+            host.Mugger20ProbeStartWindup();
+            bool windupActive=host.Mugger20WindupNow>0f;
+            var faceMug=(host.Mugger20FolkPos-game.Events16Player).normalized;
+            host.Mugger20OnPlayerHit(game,faceMug,false,1,out _);
+            yield return ProbeWait(.55f);
+            line(windupActive&&host.Mugger20WindupNow<=0f&&host.Mugger20InterruptsNow>0
+                &&host.Mugger20StabsNow==stabsBeforeInterrupt&&game.Mugger20PlayerHealth==hpBeforeInterrupt,
+                "mugger interrupt windup",host.Mugger20InterruptsNow+" "+game.Mugger20PlayerHealth.ToString("0"));
+
+            // D. Real knife slash via Key.Z (Street13Land -> Knife20Land -> Mugger20OnPlayerHit), 3x strength, faster recovery.
+            game.Knife20SetOwned(true);
+            game.Knife20SetDrawn(true);
+            yield return null;
+            var faceKnife=(host.Mugger20FolkPos-game.Events16Player).normalized;
+            game.Pad16JumpTo(host.Mugger20FolkPos-faceKnife*1.0f,WorldData.Heading(faceKnife));
+            yield return null;
+            int hpBeforeSlash=host.Mugger20HpNow;
+            game.Events16CastClear();
+            game.Events16CastTap(Key.Z);
+            yield return null;
+            game.Events16CastClear();
+            yield return ProbeWait(.28f);
+            int dealt=hpBeforeSlash-host.Mugger20HpNow;
+            line(dealt==3&&Homecoming.Knife20Strength==3&&Homecoming.Knife20SlashTime<game.Knife20PunchDuration,
+                "knife slash 3x strength and faster",dealt+" "+Homecoming.Knife20SlashTime.ToString("0.00"));
+            game.Knife20SetDrawn(false);
+
+            // F2: Fight 60 s cap leaves with an insult.
+            host.Mugger20ProbeAdvanceClock(61f);
+            yield return null;yield return null;
+            line(!host.Events16Active&&host.Events16SayShowing,"mugger fight timeout leaves",(host.Events16Active?1:0)+" '"+host.Events16SayNow+"'");
+
+            // F11: Lethal mugger stab leaves cash for normal clinic KO instead of stripping the wallet to 0.
+            if(game.StreetCash>0)game.StreetPay(-game.StreetCash,"probe zero");
+            game.StreetPay(500,"probe f11");
             host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
             yield return null;
             host.Mugger20ProbeSnapToHoldup(game);
             yield return null;yield return null;
             host.Events20ProbeSetChoice(1);
             yield return null;yield return null;
-            line(host.Mugger20StateNow==Events16Host.Mugger20Fight,"mugger refuse starts fight",host.Mugger20StateNow+" 3");
-
-            float hpBeforeInterrupt=game.Mugger20PlayerHealth;
+            var toLoss=(host.Mugger20FolkPos-game.Events16Player).normalized;
+            game.Pad16JumpTo(host.Mugger20FolkPos-toLoss*1.1f,WorldData.Heading(toLoss));
+            yield return null;
+            game.Mugger20SetHealth(15f);
             host.Mugger20ProbeStartWindup();
-            bool windupActive=host.Mugger20WindupNow>0f;
-            var faceMug=(host.Mugger20FolkPos-game.Events16Player).normalized;
-            host.Mugger20OnPlayerHit(game,faceMug,false,1,out _);
-            yield return null;
-            line(windupActive&&host.Mugger20WindupNow<=0f&&host.Mugger20InterruptsNow>0&&game.Mugger20PlayerHealth>=hpBeforeInterrupt,
-                "mugger interrupt windup",host.Mugger20InterruptsNow+" "+game.Mugger20PlayerHealth.ToString("0"));
-
-            // D. Knife slash strength (3x punch), mesh < 300 tris, faster recovery, save & load round-trip.
-            int hpBeforeSlash=host.Mugger20HpNow;
-            host.Mugger20OnPlayerHit(game,faceMug,true,Homecoming.Knife20Strength,out _);
-            int dealt=hpBeforeSlash-host.Mugger20HpNow;
-            line(dealt==3&&Homecoming.Knife20Strength==3&&Homecoming.Knife20SlashTime<game.Knife20PunchDuration,
-                "knife slash 3x strength and faster",dealt+" "+Homecoming.Knife20SlashTime.ToString("0.00"));
-            host.Events16Clear("probe");
-            yield return null;
+            float lossWait=events20ProbeClock;
+            while(host.Events16Active&&events20ProbeClock-lossWait<.8f)yield return null;
+            bool lostEnded=!host.Events16Active;
+            float hpAfterLoss=game.Mugger20PlayerHealth;
+            int cashAfterLoss=game.StreetCash;
+            game.Mugger20SetHealth(100f);
+            line(lostEnded&&hpAfterLoss<=0f&&cashAfterLoss==500,"mugger lost fight keeps cash for clinic",cashAfterLoss+" "+hpAfterLoss.ToString("0"));
 
             var kMesh=game.Knife20Mesh;
             int kTris=kMesh!=null?kMesh.triangles.Length/3:999;
@@ -581,36 +726,56 @@ namespace Amherst
             game.Knife20Load(storeIn);
             line(cleared&&game.Knife20Owned,"knife save and load",(cleared?1:0)+" "+(game.Knife20Owned?1:0));
 
-            // E. Knife stars: witnessed passer-by = 2 stars (armed +1 over punch); attacker = 0 stars.
+            // F10: Tire flat mask resets when a rebuilt car stands upright again, and dictionary is capped.
+            var flatMaskTest=new Dictionary<Vector2Int,byte>();
+            var flatBaseTest=new Dictionary<Vector2Int,Matrix4x4>();
+            var basePose=Matrix4x4.TRS(new Vector3(10f,1f,20f),Quaternion.identity,Vector3.one);
+            var carKey=Homecoming.Knife20CarKey(new Vector2(10f,-20f));
+            Homecoming.Knife20StoreFlat(flatMaskTest,flatBaseTest,carKey,1,basePose);
+            var tiltedPose=Homecoming.Knife20TiltPose(basePose,1);
+            byte maskTilted=Homecoming.Knife20LiveMask(flatMaskTest,flatBaseTest,carKey,tiltedPose);
+            byte maskRebuilt=Homecoming.Knife20LiveMask(flatMaskTest,flatBaseTest,carKey,basePose);
+            for(int k=0;k<Homecoming.Knife20FlatCap+20;k++)
+                Homecoming.Knife20StoreFlat(flatMaskTest,flatBaseTest,new Vector2Int(k,0),1,basePose);
+            line(maskTilted==1&&maskRebuilt==0&&flatMaskTest.Count<=Homecoming.Knife20FlatCap,
+                "knife flat tire stale reset and cap",maskTilted+" "+maskRebuilt+" "+flatMaskTest.Count);
+
+            // E. Knife stars (F8: non-vacuous; false from Knife20ProbeSlashFolk is a FAIL).
             game.Knife20SetDrawn(true);
             game.StreetSetStars(0);
             int bursts0=game.knife20RedBursts;
             bool slashedInnocent=game.Knife20ProbeSlashFolk(false,out bool downA,out int starsInnocent);
-            line(!slashedInnocent||(downA&&starsInnocent==2&&game.knife20RedBursts>bursts0),
-                "knife armed attack stars",starsInnocent+" "+(downA?1:0)+" "+(game.knife20RedBursts-bursts0));
+            line(slashedInnocent&&downA&&starsInnocent==2&&game.knife20RedBursts>bursts0,
+                "knife armed attack stars",(slashedInnocent?1:0)+" "+starsInnocent+" "+(downA?1:0)+" "+(game.knife20RedBursts-bursts0));
             game.StreetSetStars(0);
             bool slashedAttacker=game.Knife20ProbeSlashFolk(true,out bool downB,out int starsAttacker);
-            line(!slashedAttacker||(downB&&starsAttacker==0),
-                "knife self defence no stars",starsAttacker+" "+(downB?1:0));
+            line(slashedAttacker&&downB&&starsAttacker==0,
+                "knife self defence no stars",(slashedAttacker?1:0)+" "+starsAttacker+" "+(downB?1:0));
             game.StreetSetStars(0);
             game.Knife20SetDrawn(false);
 
-            // F. Switches (-nomugger20, -noknife20, -forceMugger20) & co-op guest suppression.
+            // F. Switches (-nomugger20, -noknife20, -forceMugger20): assert true BEFORE asserting false (F8).
+            host.Mugger20ProbeResetCooldown();
+            bool eligBefore=host.Mugger20Eligible(game);
             host.mugger20ProbeOff=true;
             bool mugOff=host.Mugger20Disabled&&!host.Mugger20Eligible(game);
             host.mugger20ProbeOff=false;
+            game.Knife20SetOwned(true);
+            game.Knife20SetDrawn(true);
+            bool knifeBefore=game.Knife20Owned&&game.Knife20Drawn;
             game.knife20ProbeOff=true;
             bool knifeOff=game.Knife20Off&&!game.Knife20Owned&&!game.Knife20Drawn;
             game.knife20ProbeOff=false;
-            line(mugOff&&knifeOff&&Events16Host.Mugger20ForceSwitch=="-forceMugger20",
-                "mugger and knife switches",(mugOff?1:0)+" "+(knifeOff?1:0));
+            game.Knife20SetDrawn(false);
+            line(eligBefore&&mugOff&&knifeBefore&&knifeOff&&Events16Host.Mugger20ForceSwitch=="-forceMugger20",
+                "mugger and knife switches",(eligBefore?1:0)+" "+(mugOff?1:0)+" "+(knifeBefore?1:0)+" "+(knifeOff?1:0));
 
             // Co-op guest gets no mugger event.
-            host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
+            bool guestBegan=host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
             game.events20ProbeGuest=true;
             bool guestIneligible=!host.Mugger20Eligible(game);
             yield return null;yield return null;
-            line(guestIneligible&&!host.Events16Active,"mugger guest gets no event",(guestIneligible?1:0)+" "+(host.Events16Active?1:0));
+            line(guestBegan&&guestIneligible&&!host.Events16Active,"mugger guest gets no event",(guestBegan?1:0)+" "+(guestIneligible?1:0)+" "+(host.Events16Active?1:0));
             game.events20ProbeGuest=false;
 
             // Restore bank balance & clean state.

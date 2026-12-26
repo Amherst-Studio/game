@@ -122,7 +122,10 @@ namespace Amherst
         }
 
         internal void Knife20Save(Valley.Store store){
-            if(store!=null)store.SetBool("knife20.owned",knife20Owned);
+            if(store==null)return;
+            store.SetBool("knife20.owned",knife20Owned);
+            int held=Events16Host.Live!=null?Events16Host.Live.Mugger20StolenNow:0;
+            if(held>0)store.SetInt("street13.cash",(int)Mathf.Clamp((long)street13Cash+held,0,999999999));
         }
         internal void Knife20Load(Valley.Store store){
             knife20Owned=store!=null&&store.GetBool("knife20.owned",false);
@@ -298,7 +301,32 @@ namespace Amherst
         }
 
         // ---- parked car tire flattening
+        internal const int Knife20FlatCap=128;
         internal static Vector2Int Knife20CarKey(Vector2 map)=>new Vector2Int(Mathf.RoundToInt(map.x*10),Mathf.RoundToInt(map.y*10));
+
+        internal static bool Knife20SamePose(in Matrix4x4 a,in Matrix4x4 b){
+            return Mathf.Abs(a.m03-b.m03)+Mathf.Abs(a.m13-b.m13)+Mathf.Abs(a.m23-b.m23)<.005f
+                &&Mathf.Abs(a.m01-b.m01)+Mathf.Abs(a.m11-b.m11)+Mathf.Abs(a.m21-b.m21)<.005f;
+        }
+
+        // If a streamed-out car rebuilt upright, its pose equals flatBase: drop the stale mask.
+        internal static byte Knife20LiveMask(Dictionary<Vector2Int,byte> flatMask,Dictionary<Vector2Int,Matrix4x4> flatBase,Vector2Int key,in Matrix4x4 pose){
+            if(!flatMask.TryGetValue(key,out byte mask)||mask==0)return 0;
+            if(flatBase.TryGetValue(key,out var basePose)&&Knife20SamePose(pose,basePose)){
+                flatMask.Remove(key);
+                flatBase.Remove(key);
+                return 0;
+            }
+            return mask;
+        }
+
+        internal static void Knife20StoreFlat(Dictionary<Vector2Int,byte> flatMask,Dictionary<Vector2Int,Matrix4x4> flatBase,Vector2Int key,byte mask,in Matrix4x4 pose){
+            if(!flatBase.ContainsKey(key)){
+                if(flatMask.Count>=Knife20FlatCap){flatMask.Clear();flatBase.Clear();}
+                flatBase[key]=pose;
+            }
+            flatMask[key]=mask;
+        }
 
         // 0=FL, 1=FR, 2=RL, 3=RR. Tilts the car down toward the flattened corners.
         internal static Matrix4x4 Knife20TiltPose(Matrix4x4 basePose,byte mask){
@@ -340,12 +368,11 @@ namespace Amherst
                 var s=parkedNear[i];
                 if((s.map-player).sqrMagnitude>25f)continue;
                 var key=Knife20CarKey(s.map);
-                knife20FlatMask.TryGetValue(key,out byte mask);
+                byte mask=Knife20LiveMask(knife20FlatMask,knife20FlatBase,key,s.pose);
                 int corner=Knife20HitWheel(player,dir,s.map,s.forward,s.length,s.width,mask,reach,out var wMap);
                 if(corner<0)continue;
-                if(!knife20FlatBase.ContainsKey(key))knife20FlatBase[key]=s.pose;
                 byte next=(byte)(mask|(1<<corner));
-                knife20FlatMask[key]=next;
+                Knife20StoreFlat(knife20FlatMask,knife20FlatBase,key,next,s.pose);
                 var tilted=Knife20TiltPose(knife20FlatBase[key],next);
                 s.pose=tilted;
                 parkedNear[i]=s;
@@ -362,14 +389,14 @@ namespace Amherst
                     var lot=town.lots10Near[i];
                     if(lot.gone||(lot.map-player).sqrMagnitude>25f)continue;
                     var key=Knife20CarKey(lot.map);
-                    knife20FlatMask.TryGetValue(key,out byte mask);
+                    byte mask=Knife20LiveMask(knife20FlatMask,knife20FlatBase,key,lot.pose);
                     int corner=Knife20HitWheel(player,dir,lot.map,lot.forward,lot.length,lot.width,mask,reach,out var wMap);
                     if(corner<0)continue;
-                    if(!knife20FlatBase.ContainsKey(key))knife20FlatBase[key]=lot.pose;
                     byte next=(byte)(mask|(1<<corner));
-                    knife20FlatMask[key]=next;
-                    var delta=Knife20TiltPose(knife20FlatBase[key],next)*lot.pose.inverse;
-                    lot.pose=Knife20TiltPose(knife20FlatBase[key],next);
+                    Knife20StoreFlat(knife20FlatMask,knife20FlatBase,key,next,lot.pose);
+                    var tilted=Knife20TiltPose(knife20FlatBase[key],next);
+                    var delta=tilted*lot.pose.inverse;
+                    lot.pose=tilted;
                     if(lot.wheels!=null)for(int w=0;w<lot.wheels.Length;w++)lot.wheels[w]=delta*lot.wheels[w];
                     town.Knife20LotStale();
                     Knife20OnTireFlat(wMap);
@@ -748,12 +775,11 @@ namespace Amherst
                         if((at-p).sqrMagnitude>25f)continue;
                         var fwd=new Vector2(c.pose.m02,-c.pose.m22).normalized;
                         var key=Homecoming.Knife20CarKey(at);
-                        flatMask.TryGetValue(key,out byte mask);
+                        byte mask=Homecoming.Knife20LiveMask(flatMask,flatBase,key,c.pose);
                         int corner=Homecoming.Knife20HitWheel(p,dir,at,fwd,Valley.CarLength[c.type],Valley.CarWidth[c.type],mask,reach,out wheelMap);
                         if(corner<0)continue;
-                        if(!flatBase.ContainsKey(key))flatBase[key]=c.pose;
                         byte next=(byte)(mask|(1<<corner));
-                        flatMask[key]=next;
+                        Homecoming.Knife20StoreFlat(flatMask,flatBase,key,next,c.pose);
                         block.fixedCars[i]=(c.type,Homecoming.Knife20TiltPose(flatBase[key],next),c.paint);
                         return true;
                     }
@@ -767,12 +793,11 @@ namespace Amherst
                         if((at-p).sqrMagnitude>25f)continue;
                         var fwd=new Vector2(m.m02,-m.m22).normalized;
                         var key=Homecoming.Knife20CarKey(at);
-                        flatMask.TryGetValue(key,out byte mask);
+                        byte mask=Homecoming.Knife20LiveMask(flatMask,flatBase,key,m);
                         int corner=Homecoming.Knife20HitWheel(p,dir,at,fwd,Valley.CarLength[type],Valley.CarWidth[type],mask,reach,out wheelMap);
                         if(corner<0)continue;
-                        if(!flatBase.ContainsKey(key))flatBase[key]=m;
                         byte next=(byte)(mask|(1<<corner));
-                        flatMask[key]=next;
+                        Homecoming.Knife20StoreFlat(flatMask,flatBase,key,next,m);
                         list[i]=Homecoming.Knife20TiltPose(flatBase[key],next);
                         return true;
                     }

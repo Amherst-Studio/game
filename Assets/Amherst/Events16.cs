@@ -395,8 +395,14 @@ namespace Amherst
             float dt=Valley.Paused?0:Valley.Dt;
             if(events16SayLeft>0&&dt>0)events16SayLeft-=dt;
             if(Pad16.Lost){events16HoldArmed=false;events16Hold=0;}      // an unplugged pad did not finish the press
-            if(Valley.Paused||game.Events16Clean||Valley.Page!=0)return;
+            bool muggerPreempted=false;
+            if(Mugger20IsAsking()&&Valley.Page==0&&!game.Events16PhoneUp&&!game.Events16Aboard&&!game.Events16PhoneOver){
+                if(game.Mugger20WindowJustOpened){game.Mugger20ShutWindow();muggerPreempted=true;}
+                if(game.Events16Tap(Events16UseKey))game.Mugger20DismissOffer();
+            }
+            if((Valley.Paused&&!muggerPreempted)||game.Events16Clean||Valley.Page!=0)return;
             if(!Valley.Testing||events16Probe||Pad16.Testing)Events16ReadKeys(game,dt);
+            if(Valley.Paused)return;
             if(events16LiveOn)Events16LiveTick(game,dt);
             else if(!events16Probe&&!Pad16.Testing)Events16Director(game,dt);
         }
@@ -551,18 +557,19 @@ namespace Amherst
         }
 
         bool Events16KeyTaken(Homecoming game){
+            if(Mugger20IsAsking())return false;
             if(game.Events16MissionWantsE)return true;
             if(Shops15Host.Events16ShopWantsE)return true;
             return false;
         }
 
         bool Events16TapUse(Homecoming game){
-            if(events16Probe){bool tap=events16ProbeTap;events16ProbeTap=false;return tap;}
+            if(events16Probe&&events16ProbeTap){events16ProbeTap=false;return true;}
             return !game.Events16Mask(Events16UseKey)&&game.Events16Tap(Events16UseKey);
         }
 
         bool Events16HeldUse(Homecoming game){
-            if(events16Probe)return events16ProbeHold;
+            if(events16Probe&&events16ProbeHold)return true;
             return !game.Events16Mask(Events16UseKey)&&game.Events16Held(Events16UseKey);
         }
 
@@ -587,6 +594,8 @@ namespace Amherst
         void Events16ReadKeys(Homecoming game,float dt){
             if(game.Events16PhoneUp||game.Events16Aboard||game.Events16PhoneOver)return;
             if(!events16LiveOn)return;
+            if(events16Kind==Events20Mugger&&Mugger20IsAsking()&&Mugger20ReadInput(game,dt))return;
+            if(events20Asking&&!Shops15Host.Pad16MenuUp&&!game.Mugger20InConversation&&Events20ReadSpecial(game,dt))return;
             if(Events16KeyTaken(game)){events16HoldArmed=false;events16Hold=0;return;}
             if(Events20ReadSpecial(game,dt))return;
             if(events16Kind==Events16Visitor&&events16Phase==2){
@@ -628,7 +637,7 @@ namespace Amherst
             if(Events16NeedsPeople(kind)&&!game.Events16FolkReady)return false;
             Events16Clear("fresh");
             events16Kind=kind;events16Last=kind;events16LiveOn=true;events16Joined=false;
-            events16Phase=0;events16Age=0;events16Play=0;events16Got=0;events16Hits=0;events16Ask=0;events16AskRight=0;
+            events16Phase=0;events16Age=0;events16Play=0;events16Got=0;events16Hits=0;events16Ask=0;events16AskRight=0;events16Stake=0;
             events16At=at;events16Home=at;events16Mark=at;events16Goal=at;events16MarkOn=true;
             events16Cash0=game.StreetCash;
             events16Near="";events16GoalLine="";
@@ -636,7 +645,7 @@ namespace Amherst
             Events20OnBegin(kind,force);
             Events16SpawnKind(game,kind,at,face);
             Events16Greet(game,kind);
-            if(force)events16Joined=false;
+            if(force&&kind!=Events20Mugger)events16Joined=false;
             return true;
         }
 
@@ -748,7 +757,7 @@ namespace Amherst
                     continue;
                 }
                 var was=events16Folk[i].at;
-                if(events16Kind>=Events16KindCount)Events20WalkFoot(game,ref events16Folk[i].at,ref events16Folk[i].face,to,pace,dt);
+                if(events16Kind>=Events16KindCount)Events20WalkFoot(game,ref events16Folk[i].at,ref events16Folk[i].face,to,pace,dt,events16Kind==Events20Mugger);
                 else Events16Walk(game,ref events16Folk[i].at,ref events16Folk[i].face,to,pace,dt);
                 events16Folk[i].travel+=(events16Folk[i].at-was).magnitude;
             }
