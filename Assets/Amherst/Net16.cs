@@ -54,7 +54,11 @@ namespace Amherst.Net16 {
         public int Port{get;private set;}
         public readonly Peer[] Peers=new Peer[MaxPeers];
         public bool Dedicated;
-        int Seats=>Dedicated?MaxPeers:MaxPlayers;
+        /// <summary>A dedicated host takes seat 0 and is not one of the players.</summary>
+        public int Limit=MaxPlayers;
+        int Seats=>Dedicated?Math.Min(MaxPeers,Limit+1):MaxPlayers;
+        /// <summary>Everything received and sent over this session, in bytes.</summary>
+        public long TotalIn{get;private set;}public long TotalOut{get;private set;}
         public readonly List<Net16Found> Found=new List<Net16Found>();
         public Action<int,Net16Reader> Message;
         public Action<int> Joined;
@@ -167,7 +171,7 @@ namespace Amherst.Net16 {
         }
         void Ship(Peer p){
             if(p.pack.Length==0)return;
-            link.Send(p.Address,p.pack.Data,p.pack.Length);p.BytesOut+=p.pack.Length;p.Sent=Now;p.pack.Reset();p.owesAck=false;
+            link.Send(p.Address,p.pack.Data,p.pack.Length);p.BytesOut+=p.pack.Length;TotalOut+=p.pack.Length;p.Sent=Now;p.pack.Reset();p.owesAck=false;
         }
         /// <summary>Sends what is queued. Call once a frame, after Send.</summary>
         public void Flush(){
@@ -352,7 +356,7 @@ namespace Amherst.Net16 {
                     p.seenMask|=1ul<<back;
                 }
             }else{p.seenAny=true;p.seenSeq=seq;p.seenMask=1;}
-            p.Heard=Now;p.BytesIn+=size;p.echo=(ushort)stamp;p.echoAt=Now;p.hasEcho=true;
+            p.Heard=Now;p.BytesIn+=size;TotalIn+=size;p.echo=(ushort)stamp;p.echoAt=Now;p.hasEcho=true;
             if(hasEcho){
                 int ms=(((int)((long)(Now*1000)&0xffff)-echo)&0xffff)-held;
                 if(ms>=0&&ms<8000)p.Ping=p.Ping<=0?ms:p.Ping+(ms-p.Ping)*.1f;

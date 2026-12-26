@@ -13,6 +13,7 @@ namespace Amherst
         int coop16Field;                                   // 1 name, 2 address, 3 code
 
         void Coop16Boot(){
+            if(coop16ServerOn){Coop16ServerBoot();return;}
             if(Valley.Off("coop"))return;
             coop16MyName=Coop16UserName();
             coop16JoinAddress=PlayerPrefs.GetString("coop16.address","");
@@ -20,7 +21,9 @@ namespace Amherst
             int host=Array.IndexOf(args,"-coop16Host"),join=Array.IndexOf(args,"-coop16Join");
             if(host>=0&&host+2<args.Length&&int.TryParse(args[host+1],out int port)){coop16MyName="Host";Coop16Host(port,args[host+2].ToUpperInvariant());}
             else if(join>=0&&join+2<args.Length){
-                coop16MyName="Guest";coop16JoinAddress=args[join+1];coop16JoinCode=args[join+2].ToUpperInvariant();
+                int duo=Array.IndexOf(args,"-coop16Duo");
+                if(duo>=0&&duo+1<args.Length)int.TryParse(args[duo+1],out coop16Duo);
+                coop16MyName="Guest"+(coop16Duo>0?coop16Duo.ToString():"");coop16JoinAddress=args[join+1];coop16JoinCode=args[join+2].ToUpperInvariant();
                 // The probe tries a wrong code itself before the right one.
                 if(!Valley.Has("-coop16Probe"))Coop16JoinTyped();
             }
@@ -78,7 +81,7 @@ namespace Amherst
                 Coop16Players(left,top+224,true);
                 if(Button("END THE GAME",new Rect(left+522,top+520,223,48)))Coop16Stop();
             }else if(state==Net16State.Joined){
-                Text("In "+coop16Guests[0].name+"'s game",left+44,top+120,700,40,26,Milk,bold);
+                Text("In "+coop16.Peers[0].Name+"'s game",left+44,top+120,700,40,26,Milk,bold);
                 Coop16Players(left,top+200,false);
                 if(Button("LEAVE",new Rect(left+522,top+520,223,48))){Coop16Stop();Coop16Say("You left the game");}
             }else if(state==Net16State.Joining){
@@ -119,7 +122,7 @@ namespace Amherst
         void Coop16Players(float left,float top,bool host){
             Text("PLAYERS",left+44,top,300,22,14,Mint,bold);
             int row=0;
-            for(int id=0;id<Net16Session.MaxPlayers;id++){
+            for(int id=0;id<Net16Session.MaxPeers;id++){
                 string name;float ping;
                 if(host){var p=coop16.Peers[id];if(!p.Live)continue;name=p.Name;ping=p.Ping;}
                 else{var g=coop16Guests[id];if(!g.here&&id!=Coop16Me)continue;name=id==Coop16Me?coop16MyName:g.name;ping=id==Coop16Me?coop16.Peers[0].Ping:g.ping;}

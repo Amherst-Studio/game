@@ -13,8 +13,6 @@ namespace Amherst
     {
         public WorldData Data {get; private set;}
         public int LiveCount=>active.Count;
-        internal readonly Vector2[] streamFoci=new Vector2[4];
-        internal int streamFocusCount;
         public int Queued=>unfilled+retiring.Count;
         readonly Dictionary<Vector2Int,Block> active=new Dictionary<Vector2Int,Block>();
         readonly Dictionary<Vector2Int,Task<WorldData.Tile>> jobs=new Dictionary<Vector2Int,Task<WorldData.Tile>>();
@@ -911,7 +909,6 @@ namespace Amherst
         }
         static int Distance(Vector2Int a,Vector2Int b)=>Mathf.Max(Mathf.Abs(a.x-b.x),Mathf.Abs(a.y-b.y));
         public void Stream(Vector2 player,bool immediate=false){
-            if(streamFocusCount>0)player=streamFoci[0];
             CollegeRange(player);FieldRange(player);ShoreRange(player);
             bool showRiver=(player-new Vector2(-296,-2851)).sqrMagnitude<785*785;
             if(river.activeSelf!=showRiver)river.SetActive(showRiver);

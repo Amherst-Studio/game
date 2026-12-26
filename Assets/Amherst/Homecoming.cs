@@ -54,6 +54,8 @@ namespace Amherst
         }
         IEnumerator Start(){
             testing=Array.IndexOf(Environment.GetCommandLineArgs(),"-amherstTest")>=0;
+            coop16ServerOn=Coop16ServerArgs();              // no player of this computer is read or saved
+            Valley.ReadHeadless();                          // before anything is streamed
             showStats=testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-timingOverlay")>=0;
             Application.runInBackground=testing;
             Application.targetFrameRate=-1;QualitySettings.vSyncCount=1;
@@ -87,7 +89,7 @@ namespace Amherst
             town=gameObject.AddComponent<Neighborhood>();town.Initialize(data);LightingPreset();
             BuildGarage();
             CreateTravelers();
-            if(!testing&&PlayerPrefs.HasKey(AppearanceKey)){
+            if(!testing&&!coop16ServerOn&&PlayerPrefs.HasKey(AppearanceKey)){
                 var style=JsonUtility.FromJson<Appearance>(PlayerPrefs.GetString(AppearanceKey));
                 if(style!=null){
                     ChooseTraveler(Mathf.Clamp(style.person,0,travelers.Length-1));
@@ -98,7 +100,7 @@ namespace Amherst
             }
             sound=gameObject.AddComponent<Soundscape>();
             Progress save=null;
-            if(!testing&&PlayerPrefs.HasKey(SaveKey))save=JsonUtility.FromJson<Progress>(PlayerPrefs.GetString(SaveKey));
+            if(!testing&&!coop16ServerOn&&PlayerPrefs.HasKey(SaveKey))save=JsonUtility.FromJson<Progress>(PlayerPrefs.GetString(SaveKey));
             if(save==null){
                 Jump(0);Navigate(1);Tell("F   Step out    /    N   Traveler    /    B   Car    /    K   Paint",9);
             }else{
@@ -135,7 +137,7 @@ namespace Amherst
             public bool concept;
         }
         void Save(){
-            if(testing||!ready)return;
+            if(testing||!ready||coop16ServerOn)return;
             var p=walking?parked:player;
             var save=new Progress{x=p.x,z=p.y,layer=(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=clearDay,weather=weather};
             PlayerPrefs.SetString(SaveKey,JsonUtility.ToJson(save));
@@ -483,6 +485,7 @@ namespace Amherst
             float elapsed=lastUpdate>0&&!fixedCapture
                 ?Mathf.Max(0,(float)(updateStart-lastUpdate)):Time.unscaledDeltaTime;
             if(!ready)return;
+            if(coop16ServerOn){Coop16ServerUpdate(elapsed);return;}
             if(paceDisplay)PaceDisplay(updateStart);
             if(!TimingActive)trackingInterval=false;
             else FrameInterval(updateStart,elapsed);

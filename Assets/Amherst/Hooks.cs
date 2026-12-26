@@ -446,7 +446,7 @@ namespace Amherst
             if(Valley.Classic)return;
             governorOff=testing||Valley.Has("-quality")||Valley.Off("governor");
             town.host=this;
-            if(!testing&&PlayerPrefs.HasKey(ExtrasKey)){
+            if(!testing&&!coop16ServerOn&&PlayerPrefs.HasKey(ExtrasKey)){
                 try{extras.FromJson(PlayerPrefs.GetString(ExtrasKey));}
                 catch(Exception e){Debug.LogWarning("AMHERST valley save unreadable: "+e.Message);}
             }

@@ -69,7 +69,7 @@ namespace Amherst
         void Coop16HearRace(int from,Net16Reader r){
             int sub=r.Byte(),race=r.Byte(),who=r.Byte();
             if(!coop16Client)who=from;
-            if(!r.Ok||sub>1||race>=6||who>=Net16Session.MaxPlayers){r.Ok=false;return;}
+            if(!r.Ok||sub>1||race>=6||who>=Net16Session.MaxPeers){r.Ok=false;return;}
             if(!coop16Client){var w=Coop16Begin16(C16Race);w.Byte(sub);w.Byte(race);w.Byte(who);coop16.SendAll(w.Data,w.Length,true,from);}
             if(sub==1){if(race==coop16Race)coop16Finished|=1<<who;return;}
             string name=coop16Guests[who].name,title=Side15Host.Coop16RaceTitle(race);

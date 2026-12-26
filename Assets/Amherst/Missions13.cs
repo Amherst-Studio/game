@@ -251,7 +251,7 @@ namespace Amherst
                     missions13Day=(int)Math.Floor(e.Clock/24);missions13Hour=missions13AskedHour=to;missions13ClockWait=4;
                     Valley.RequestHour(to,true);Missions13Fade();
                 }break;
-                case A13.EventKind.PutPlayer:Missions13PutPlayer(in e);break;
+                case A13.EventKind.PutPlayer:if(!coop16ServerOn)Missions13PutPlayer(in e);break;
                 case A13.EventKind.PutActor:Missions13PutActor(in e);break;
                 case A13.EventKind.Release:Missions13Release(e.A);break;
                 case A13.EventKind.Checkpoint:Missions13Sign("CHECKPOINT");Missions13Chime();break;
