@@ -146,8 +146,9 @@ namespace Amherst
             drive10Owed[slot]=Mathf.Min(drive10Owed[slot]+rate*dt,3);
             while(drive10Owed[slot]>=1){
                 drive10Owed[slot]-=1;
-                int i=kind*Drive10Puffs+(drive10NextPuff[kind]=(drive10NextPuff[kind]+1)%Drive10Puffs);
                 var scatter=new Vector3(Drive10Random()-.5f,Drive10Random()*.6f,Drive10Random()-.5f);
+                if(OnSpray18){kitSpray18.Tyre(kind,at+scatter*.2f,velocity+scatter*1.3f,size*(.7f+.6f*Drive10Random()),life,alpha);continue;}
+                int i=kind*Drive10Puffs+(drive10NextPuff[kind]=(drive10NextPuff[kind]+1)%Drive10Puffs);
                 drive10Bits[i]=new Drive10Puff{at=at+scatter*.2f,velocity=velocity+scatter*1.3f,life=life,span=life,
                     size=size*(.7f+.6f*Drive10Random()),alpha=alpha};
             }
@@ -218,6 +219,7 @@ namespace Amherst
                 }
                 Drive10Upload(drive10Marks,drive10Skid,drive10Verts,marks,bounds);
             }
+            if(TyreFrameSpray18(dt))return;       // Spray18.cs; the cards below are the old way
             var right=lens.transform.right;
             var up=lens.transform.up;
             float night=Mathf.Clamp01(Valley.Night);
