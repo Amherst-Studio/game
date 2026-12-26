@@ -44,7 +44,7 @@ namespace Amherst
 
         void Shops15DrawMenu()
         {
-            if(shops15Game.Shops15Tap(Key.Escape)||shops15Game.Shops15Tap(Key.E)&&shops15Kind!=Shops15Places.Look)
+            if(shops15Game.Window16Tap(Key.Escape)||shops15Game.Window16Tap(Key.E)&&shops15Kind!=Shops15Places.Look)
             {
                 Shops15Close();
                 return;

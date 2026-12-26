@@ -16,7 +16,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const byte C16AtStage=0,C16Where=1,C16Sky=2,C16Traffic=3,C16Punched=4,C16Fell=5;
+        const byte C16AtStage=0,C16Where=1,C16Sky=2,C16Traffic=3,C16Punched=4,C16Fell=5,C16Window=6;
+        int coop16PeerWindow;
         bool coop16Probing,coop16Claim,coop16Waited;
         int coop16Duo;                                     // 1 or 2 against a server, else 0
         // The other one in the script.
@@ -113,6 +114,7 @@ namespace Amherst
                     int id=r.U16();if(r.Ok&&(!coop16Client||coop16Duo==2))StartCoroutine(Coop16SawFall(id));
                 }break;
                 case C16Fell:coop16Fell=r.Byte();break;
+                case C16Window:coop16PeerWindow=Mathf.Max(coop16PeerWindow,r.Byte());break;
             }
         }
         IEnumerator Coop16SawFall(int id){
@@ -142,6 +144,46 @@ namespace Amherst
             yield return Coop16Wait(1);
             Coop16Check(coop16Seen>5&&coop16Close==coop16Seen,"sees the other driving within 0.5 m",$"{coop16Close}/{coop16Seen} worst {coop16Error:F2}");
         }
+        // A shop open on one side, then on the other: that side's world goes on.
+        void Coop16WindowAt(int step){var w=Coop16Begin16(C16Probe);w.Byte(C16Window);w.Byte(step);Coop16Send(w);}
+        bool Coop16OpenShop(){
+            var shops=Shops15Host.Show15Live;
+            if(shops!=null)shops.Show15Open(0);
+            return window16;
+        }
+        IEnumerator Coop16Windows(){
+            bool host=!coop16Client;
+            int other=Coop16Other(),mine=host?3:1,theirs=host?1:3;
+            Missions13StepOut();
+            yield return Coop16Wait(2);
+            for(int turn=1;turn<=3;turn+=2){
+                if(turn==mine){
+                    Coop16Check(Coop16OpenShop(),"shop window opens");
+                    Vector2 from=player;float clock=Valley.Time;
+                    castHeld.Add(Key.W);
+                    Coop16Check(Coop16Mask(Key.W)&&Coop16Mask(Key.Escape)&&Coop16Mask(Key.M),"keys are held back behind a window");
+                    Coop16WindowAt(turn);
+                    yield return Coop16Until(()=>coop16PeerWindow>=turn+1,30);
+                    castHeld.Clear();
+                    Coop16Check(window16&&!Valley.Paused&&Valley.Time-clock>1,"the world goes on behind a window",$"seconds {Valley.Time-clock:F1}");
+                    Coop16Check((player-from).magnitude<.5f,"the player stands still behind a window",$"metres {(player-from).magnitude:F1}");
+                    if(!host){
+                        Teleport(player+new Vector2(30,0),heading);
+                        Coop16Check(!window16&&!cleanFrame,"a window closes when the player is moved");
+                    }else{
+                        var shops=Shops15Host.Show15Live;
+                        if(shops!=null)shops.Shops15Close();
+                        Coop16Check(!window16&&!cleanFrame,"a closed window leaves nothing behind");
+                    }
+                }else{
+                    yield return Coop16Until(()=>coop16PeerWindow>=turn,60);
+                    var g=coop16Guests[other];int stamp=g.stamp;
+                    yield return Coop16Wait(2);
+                    Coop16Check(coop16Waited&&g.stamp-stamp>1000,"the other with a shop open keeps sending",$"ms {g.stamp-stamp}");
+                    Coop16WindowAt(theirs+1);
+                }
+            }
+        }
         void Coop16OnRoad(Vector2 near,float back){
             if(!LaneNear(near,near+Vector2.up*30,out var lane,out float bearing)){lane=near;bearing=0;}
             Teleport(lane-Direction(bearing)*back,bearing);
@@ -155,6 +197,7 @@ namespace Amherst
             Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
             yield return Coop16Stage(1);
             yield return Coop16Move();
+            yield return Coop16Windows();
             yield return Coop16Stage(2);
             // Sky and clock.
             ChangeWeather((weather+1)%conditions.Length);
@@ -225,6 +268,7 @@ namespace Amherst
             if(!coop16On){Coop16Done();yield break;}
             yield return Coop16Stage(1);
             yield return Coop16Move();
+            yield return Coop16Windows();
             yield return Coop16Stage(2);
             yield return Coop16Until(()=>coop16SkyWeather>=0,30);
             yield return Coop16Wait(1);
@@ -257,8 +301,11 @@ namespace Amherst
             Coop16JoinTyped();
             yield return Coop16Until(()=>coop16On&&coop16Guests[0].heard,30);
             Coop16Check(coop16Waited,"rejoin",coop16Why);
+            Missions13StepOut();
+            Coop16Check(Coop16OpenShop(),"shop window open as the host leaves");
             Coop16Reached(13);
             yield return Coop16Until(()=>coop16==null,60);
+            Coop16Check(!window16&&!cleanFrame,"a window closes when the session ends");
             yield return Coop16Wait(4);
             Coop16Check(coop16Waited&&!coop16On&&!coop16Client&&traffic.Count>0&&!Coop16Riding,"host left, back in single player","cars "+traffic.Count);
             Coop16Done();
