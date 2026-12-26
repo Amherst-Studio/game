@@ -58,6 +58,7 @@ namespace Amherst
             if(only!=null&&Want("pictures"))yield return Course18Pictures();
             if(only!=null&&Want("cost"))yield return Course18Cost();
             if(only!=null&&Want("night"))yield return Course18Night();
+            if(only!=null&&Want("shade"))yield return Course18Shade();
             Debug.Log($"COURSE18 done: {course18Pass} pass, {course18Fail} fail, {D((float)began.Elapsed.TotalSeconds)} s");
         }
         void Course18Take(int id){
@@ -322,6 +323,37 @@ namespace Amherst
                 cockpit=false;
             }
             Course18Take(-2);
+        }
+        // Tyres and undersides from behind at sunrise and in the afternoon, driving either way along the road;
+        // the player's two cars also as they were before their dark finishes stopped mirroring the hidden sky.
+        IEnumerator Course18Shade(){
+            string folder=Path.Combine(TestFolder,"shade18");Directory.CreateDirectory(folder);
+            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            trafficNone=true;ResetTraffic();SolidClear();
+            var dark=new List<(Material m,float hidden)>();
+            foreach(var all in new[]{coachwork.Values,finish.Values,(IEnumerable<Material>)carTrim.Values})foreach(var m in all)
+                if(m&&m.IsKeywordEnabled("_OCCLUSIONMAP"))dark.Add((m,m.GetFloat("_OcclusionStrength")));
+            Course18Want(dark.Count>=8,"only "+dark.Count+" dark finishes");
+            float hour=Valley.Hour;
+            foreach(var (time,label) in new[]{(7.1667f,"0710"),(14f,"1400")}){
+                Valley.RequestHour(time,true);
+                for(int id=-2;id<Neighborhood.Shapes18;id++){
+                    string key=id==-2?"coupe":id==-1?"gt":"street"+id;
+                    Course18Take(id);
+                    for(int way=0;way<(id<0?2:1);way++){
+                        Place(Crash8At(20,0),Heading(crash8Along)+way*Mathf.PI);town.Stream(player,true);
+                        yield return Settle(id==-2&&way==0?90:20);
+                        speed=0;Engage();
+                        for(int i=0;i<90;i++){Motor(Step,0,0,false);if(i%2==1)yield return null;}
+                        for(int old=id<0?1:0;old>=0;old--){
+                            foreach(var (m,hidden) in dark)m.SetFloat("_OcclusionStrength",old>0?0:hidden);
+                            yield return Course18Look(folder,key+"-"+label+(way>0?"-back":"")+(old>0?"-before":""),new Vector3(-1.7f,.75f,-4.6f),new Vector3(0,.45f,-1));
+                        }
+                    }
+                }
+            }
+            Course18Take(-2);Valley.RequestHour(hour,true);
+            Course18Verdict("shade",dark.Count+" dark finishes");
         }
         // Every car after dark, from the front and from behind with the brakes on; and a police car on call.
         IEnumerator Course18Night(){
