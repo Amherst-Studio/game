@@ -14,7 +14,7 @@ namespace Amherst
             public int crash8Past;        // uid of a wreck being driven round
             public float crash8Want,crash8Swerve;
             public Vector2 crash8Blend;   // decaying offset after rejoining
-            public void Crash8Fresh(){crash8=crash8Past=0;crash8Want=crash8Swerve=0;crash8Blend=default;}
+            public void Crash8Fresh(){crash8=crash8Past=0;crash8Want=crash8Swerve=0;crash8Blend=facing18=default;}
         }
         const int Crash8Slots=16;
         sealed class Crash8Car {
@@ -80,7 +80,7 @@ namespace Amherst
         // A lane car becomes a loose body.
         bool Crash8Wake(Neighbor c){
             if(c.crash8!=0)return true;
-            var turn=data.spans.Rotation(c.lane,Heading(c.forward),c.deck);
+            var turn=data.spans.Rotation(c.lane,Heading(c.Facing),c.deck);
             var s=Crash8Spawn(c.type,data.spans.Position(c.lane,c.deck,0),turn,turn*Vector3.forward*c.speed);
             if(s==null)return false;
             s.car=c;s.uid=c.uid;s.color=c.color;s.travel=c.traveled;
@@ -109,6 +109,7 @@ namespace Amherst
         void Crash8Watch(){
             SolidShell();
             Collide16Watch();
+            Shove18();
             var v=chassis.linearVelocity;
             var mine=new Vector2(v.x,-v.z);
             if(solidLive)for(int i=0;i<SolidCount;i++){
@@ -160,7 +161,9 @@ namespace Amherst
                 float across=Vector3.Dot(v,right),along=Vector3.Dot(v,ahead);
                 // Only on the ground.
                 if(v.y>1.5f)continue;
-                body.AddForce(-right*Mathf.Clamp(across,-7*Step,7*Step)-ahead*Mathf.Clamp(along,-(s.parked?5f:3.5f)*Step,(s.parked?5f:3.5f)*Step),ForceMode.VelocityChange);
+                bool eased=Shove18Eases(body.position);
+                float hold=(eased?1.2f:7)*Step,roll=(eased?1:s.parked?5f:3.5f)*Step;
+                body.AddForce(-right*Mathf.Clamp(across,-hold,hold)-ahead*Mathf.Clamp(along,-roll,roll),ForceMode.VelocityChange);
                 var spin=body.angularVelocity;
                 spin.y*=1-1.6f*Step;
                 body.angularVelocity=spin;
@@ -374,11 +377,12 @@ namespace Amherst
         // After the lane pose is set: the swerve round a wreck and the rejoin offset.
         void Crash8Offset(Neighbor car,float meters,float dt){
             if(car.crash8Swerve!=0||car.crash8Want!=0){
-                car.crash8Swerve=Mathf.MoveTowards(car.crash8Swerve,car.crash8Want,Mathf.Max(meters*.7f,car.crash8Past!=0?dt*.9f:0));
+                car.crash8Swerve=Mathf.MoveTowards(car.crash8Swerve,car.crash8Want,
+                    meters*(car.crash8Past!=0?.7f:Mathf.Min(.42f,.1f+.3f*Mathf.Abs(car.crash8Swerve-car.crash8Want))));   // only while rolling
                 car.lane+=new Vector2(-car.forward.y,car.forward.x)*car.crash8Swerve;
             }
             if(car.crash8Blend!=default){
-                car.crash8Blend=Vector2.MoveTowards(car.crash8Blend,default,meters*.35f+dt*.1f);
+                car.crash8Blend=Vector2.MoveTowards(car.crash8Blend,default,meters*.35f);
                 car.lane+=car.crash8Blend;
             }
         }

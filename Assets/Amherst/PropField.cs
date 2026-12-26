@@ -8,6 +8,8 @@ namespace Amherst
     // once, instances are added per streamed cell and dropped when it retires.
     // Draw() culls by cell, distance and frustum and submits one batch per type and
     // level of detail. Nothing is allocated while drawing.
+    // With New18.Solid every placement of a cell becomes an ordinary renderer instead, and Unity's GPU Resident Drawer
+    // does all of that; Draw() then only covers what is not made yet. The switch is read once for each bucket.
     internal sealed class PropField
     {
         sealed class Kind{
@@ -20,8 +22,18 @@ namespace Amherst
             public Vector3 center;
             public int type;
         }
+        // The placements of a cell. Taking one out takes its object away in the same frame (SolidWorld, a struck prop).
+        public sealed class Items{
+            readonly List<Item> list=new List<Item>(64);
+            internal Solid18.Part solid18;
+            public int Count=>list.Count;
+            public Item this[int i]=>list[i];
+            public void Add(Item item)=>list.Add(item);
+            public void RemoveAt(int i){list.RemoveAt(i);solid18?.Remove(i);}
+        }
         public sealed class Bucket{
-            public readonly List<Item> items=new List<Item>(64);
+            public readonly Items items=new Items();
+            internal bool seen18;
             public Bounds bounds;
             public bool empty=true;
             public void Add(int type,Matrix4x4 pose,float height,float radius){
@@ -50,7 +62,35 @@ namespace Amherst
             return kinds.Count-1;
         }
         // One type drawn with its own material (the mailbox, Rain9.cs).
-        public void Own(int type,Material m)=>kinds[type].own=m;
+        public void Own(int type,Material m){
+            kinds[type].own=m;
+            foreach(var bucket in cells.Values){
+                var part=bucket.items.solid18;
+                if(part!=null)for(int i=0;i<part.Made;i++)if(bucket.items[i].type==type)Paint18(part[i],m);
+            }
+        }
+        static void Paint18(GameObject go,Material m){
+            go.GetComponent<MeshRenderer>().sharedMaterial=m;
+            go.transform.GetChild(0).GetComponent<MeshRenderer>().sharedMaterial=m;
+        }
+        // Starts the objects of a bucket, or adds what was placed since. A bucket built ahead of its porch floors stays
+        // hidden until Replace13, and gets its objects only then.
+        void Stand18(Bucket bucket,float scale){
+            var items=bucket.items;
+            if(!bucket.seen18){
+                bucket.seen18=true;
+                if(Solid18.New)items.solid18=Load18(items,scale);
+            }else if(items.solid18!=null&&items.solid18.Count!=items.Count)items.solid18.Grow(items.Count);
+        }
+        // Apart from Stand18, which runs every frame: a method with a lambda allocates each time it is called.
+        Solid18.Part Load18(Items items,float scale)=>Solid18.Load(null,"Street furniture",items.Count,(home,i)=>{
+            var item=items[i];var k=kinds[item.type];
+            var m=k.own!=null?k.own:material;
+            var near=Solid18.Stand(home,"Prop "+item.type,k.near,m,item.pose,ShadowCastingMode.On);
+            var far=Solid18.Stand(near.transform,"Far",k.far,m,item.pose,ShadowCastingMode.Off);
+            Solid18.Reach(near.gameObject,near.transform.InverseTransformPoint(item.center),NearRange*scale,near,k.reach*scale,far);
+            return near.gameObject;
+        });
         public float Height(int type)=>kinds[type].height;
         public Mesh Near(int type)=>kinds[type].near;
         public Bucket Cell(Vector2Int key){
@@ -76,9 +116,15 @@ namespace Amherst
                 }
             }
         }
-        public void Drop(Vector2Int key)=>cells.Remove(key);
-        internal void Replace13(Vector2Int key,Bucket bucket)=>cells[key]=bucket;
-        public void Clear()=>cells.Clear();
+        public void Drop(Vector2Int key){
+            if(cells.TryGetValue(key,out var old))old.items.solid18?.Release();
+            cells.Remove(key);
+        }
+        internal void Replace13(Vector2Int key,Bucket bucket){Drop(key);cells[key]=bucket;}
+        public void Clear(){
+            foreach(var bucket in cells.Values)bucket.items.solid18?.Release();
+            cells.Clear();
+        }
 
         public void Draw(Plane[] planes,Vector3 eye,float quality){
             if(material==null||planes==null)return;
@@ -92,10 +138,13 @@ namespace Amherst
             foreach(var pair in cells){
                 var bucket=pair.Value;
                 if(bucket.empty)continue;
+                Stand18(bucket,scale);
+                int stands=bucket.items.solid18!=null?bucket.items.solid18.Made:0;
+                if(stands==bucket.items.Count)continue;
                 if(bucket.bounds.SqrDistance(eye)>140*140)continue;
                 if(!GeometryUtility.TestPlanesAABB(planes,bucket.bounds))continue;
                 var items=bucket.items;
-                for(int i=0,n=items.Count;i<n;i++){
+                for(int i=stands,n=items.Count;i<n;i++){
                     var item=items[i];
                     var k=kinds[item.type];
                     float dx=item.center.x-eye.x,dy=item.center.y-eye.y,dz=item.center.z-eye.z;
@@ -130,7 +179,7 @@ namespace Amherst
                 if(k.near!=null)Object.Destroy(k.near);
                 if(k.far!=null)Object.Destroy(k.far);
             }
-            kinds.Clear();cells.Clear();
+            kinds.Clear();Clear();
         }
     }
 }

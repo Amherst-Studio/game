@@ -575,6 +575,15 @@ namespace Amherst
             missions13Lent=missions13LoanDone=false;missions13LoanActor=-1;
             parked=missions13Own;parkedHeading=missions13OwnHeading;parkFloor=null;
         }
+        // Where the player last stood: the coupe may move them in the same frame as F.
+        Vector2 missions13Stood;
+        // A vehicle to borrow is in reach of F: no kerbside car is taken instead (Street13Cars.cs).
+        bool Missions13Claims(){
+            if(missions13==null||missions13.State!=A13.State.Running||missions13LoanActor>=0||aboard14)return false;
+            for(int k=0;k<missions13.CastCount;k++)
+                if(Missions13Borrowable(k)&&!Coop16Loaned(k)&&Vector2.Distance(player,missions13Actors[k].at)<=5)return true;
+            return false;
+        }
         void Missions13Loaning(float dt){
             if(aboard14){missions13WasWalking=walking;return;}
             // F beside a borrowable vehicle gets into it.
@@ -582,11 +591,19 @@ namespace Amherst
                 for(int k=0;k<missions13.CastCount;k++){
                     if(!Missions13Borrowable(k)||Coop16Loaned(k))continue;
                     var at=missions13Actors[k].at;
-                    if(Vector2.Distance(player,at)>5)continue;
-                    // The coupe may have answered the same key: the nearer one wins.
+                    // Measured from where F was pressed, not from the seat the coupe may have put them in.
+                    var from=!walking&&missions13WasWalking?missions13Stood:player;
+                    if(Vector2.Distance(from,at)>5)continue;
+                    // F at the wheel of the coupe steps out; it does not carry them on into the other one.
+                    if(!missions13WasWalking)break;
+                    // The coupe may have answered the same key. Right beside the wanted vehicle it wins;
+                    // from further off, whichever body is nearer.
                     if(!walking){
-                        if(!missions13WasWalking||Vector2.Distance(player,at)>3)break;
+                        int shape=missions13Actors[k].shape;
+                        float theirs=Street13BoxGap(from,at,WorldData.Direction(missions13Actors[k].facing),Valley.CarLength[shape],Valley.CarWidth[shape]);
+                        if(theirs>1.5f&&theirs>Street13BoxGap(from,parked,WorldData.Direction(parkedHeading),4.22f,2.03f))break;
                         Missions13StepOut();
+                        player=lastPose=from;
                     }
                     Missions13LendAt(k);
                     if(walking)ToggleCar();
@@ -595,6 +612,7 @@ namespace Amherst
                 }
             }
             missions13WasWalking=walking;
+            if(walking)missions13Stood=player;
             // Given back: out first, then it drives itself away once unseen.
             if(missions13LoanActor>=0&&missions13LoanDone&&(walking||Mathf.Abs(speed)<1))Missions13GiveBack();
             if(missions13Wrapping&&missions13LoanActor<0){

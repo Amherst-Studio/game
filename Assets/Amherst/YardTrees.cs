@@ -164,7 +164,7 @@ namespace Amherst {
                 grove[i]=new Tree(variety+6,m,false,LiftSlot(variety,tree.trim!=0,level));
                 if(front)byHouse++;else byRoad++;
             }
-            Debug.Log($"AMHERST yard cell {tile.cell.x},{tile.cell.y} trees {grove.Count+gone+shrubs} shrubs-cleared {shrubs} conifers {conifers} lifted-front {byHouse} lifted-road {byRoad} removed-wall {gone} ms {clock.Elapsed.TotalMilliseconds:F1} saw-meshes {liftSlots.Count}");
+            if(Valley.Testing)Debug.Log($"AMHERST yard cell {tile.cell.x},{tile.cell.y} trees {grove.Count+gone+shrubs} shrubs-cleared {shrubs} conifers {conifers} lifted-front {byHouse} lifted-road {byRoad} removed-wall {gone} ms {clock.Elapsed.TotalMilliseconds:F1} saw-meshes {liftSlots.Count}");
         }
     }
 }

@@ -17,7 +17,7 @@ namespace Amherst {
             // Test switches: draw every car by the old rules, or at one detail level.
             public bool car10Off=Valley.Has("-nocar10");
             public int car10Level=-1;
-            struct Car10Seen { public int shape,color;public float travel;public bool taken;public Matrix4x4 pose; }
+            struct Car10Seen { public int shape,color;public float travel;public bool taken;public Matrix4x4 pose;public Motion18 motion; }
             Car10Seen[] car10Was=new Car10Seen[192],car10Now=new Car10Seen[192];
             int car10Before,car10Count,car10Frame=-1;
             public int car10Draws,car10Triangles;
@@ -35,7 +35,7 @@ namespace Amherst {
                 car10Count=0;
             }
             // The fleet list carries no identity: the nearest car of the same body and colour a moment ago is the same car.
-            void Car10Previous(int shape,int color,Matrix4x4 pose,float travel,ref Matrix4x4 was,ref float rolled){
+            void Car10Previous(int shape,int color,Matrix4x4 pose,float travel,ref Matrix4x4 was,ref float rolled,ref Motion18 before,ref Motion18 motion){
                 long began=System.Diagnostics.Stopwatch.GetTimestamp();
                 int best=-1;float nearest=9;
                 for(int i=0;i<car10Before;i++){
@@ -44,8 +44,10 @@ namespace Amherst {
                     float d=x*x+y*y+z*z;
                     if(d<nearest){nearest=d;best=i;}
                 }
-                if(best>=0){car10Was[best].taken=true;was=car10Was[best].pose;rolled=car10Was[best].travel;}
-                if(car10Count<car10Now.Length)car10Now[car10Count++]=new Car10Seen{shape=shape,color=color,pose=pose,travel=travel};
+                if(best>=0){car10Was[best].taken=true;was=car10Was[best].pose;rolled=car10Was[best].travel;before=motion=car10Was[best].motion;}
+                Motion18Now(shape,in pose,ref motion);
+                if(best<0)before=motion;
+                if(car10Count<car10Now.Length)car10Now[car10Count++]=new Car10Seen{shape=shape,color=color,pose=pose,travel=travel,motion=motion};
                 car10Ticks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;
             }
             // The paint material ships with its motion vector pass switched off.

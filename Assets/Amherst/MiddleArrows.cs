@@ -78,6 +78,7 @@ namespace Amherst {
             middleArrows=mesh;
         }
         void DrawMiddleArrows(Vector3 eye,RenderParams args){
+            if(Marks18.Live)return;
             var bounds=middleArrows.bounds;
             if(bounds.SqrDistance(eye)>148*148||!GeometryUtility.TestPlanesAABB(planes,bounds))return;
             if(!active.ContainsKey(new Vector2Int(1,4))||!active.ContainsKey(new Vector2Int(2,4)))return;
