@@ -77,6 +77,31 @@ namespace Amherst
                 }
                 Pace17Line(both.sync<=start.sync&&q>.35f&&q<.99f&&late==0,$"pace17 weak pc keeps 60 {hz}",$"sync={both.sync}/{start.sync} quality={q:F2} changes={late}");
             }
+            // Recorded on a Mac at a steady 60: 1 to 3 ms of processor, 19.9 ms told by the card, 16.7 ms a frame.
+            // Then a card that is late in earnest: the streets thin out, the pace stays.
+            foreach(float hz in new[]{60f,120f}){
+                Pace17Range(hz,true,out int fastest,out int slowest);
+                int even=Mathf.RoundToInt(hz/60);Pace17Aims(hz,out float aim,out float longest);
+                float Play(ref Pace17Cap c,float cpu,float shown,float seconds){
+                    float load=0,clock=0,q=1;
+                    for(float t=0;t<seconds;t+=shown/1000){
+                        float work=Pace17Busy(cpu,0,1,Pace17CardTime(19.9f,true),out bool card);
+                        Pace17Step(ref c,hz,work,shown,fastest,slowest,shown/1000);
+                        if(!card&&shown>1.25f*c.sync*1000/hz)work=Mathf.Max(work,shown);      // as in Govern
+                        q=Mathf.Clamp(q+Pace17Governor(ref load,ref clock,false,work,aim,longest,shown/1000),.35f,1);
+                    }
+                    return q;
+                }
+                var mac=new Pace17Cap{sync=even};
+                float full=Play(ref mac,3,16.7f,120);
+                Pace17Line(mac.sync==even&&full>.999f,$"pace17 mac keeps 60 {hz}",$"sync={mac.sync}/{even} quality={full:F2}");
+                float thin=Play(ref mac,3,25,60);
+                Pace17Line(mac.sync==even&&thin<.5f,$"pace17 mac late card {hz}",$"sync={mac.sync}/{even} quality={thin:F2}");
+            }
+            foreach(float hz in screens){
+                Pace17Range(hz,false,out int fastest,out int slowest);
+                Pace17Line(fastest==1&&slowest==Pace17Slowest(hz)&&Pace17CardTime(19.9f,false)==19.9f,$"pace17 other systems unchanged {hz}",$"{fastest} to {slowest}");
+            }
             float busy=Pace17Busy(33,27,2,.01f,out bool known);
             Pace17Line(Mathf.Abs(busy-6)<.01f&&!known,"pace17 waiting is not work",$"busy={busy} card={known}");
             busy=Pace17Busy(14,0,3,.01f,out known);
