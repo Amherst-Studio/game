@@ -22,7 +22,7 @@ namespace Amherst
         static readonly Color Radar15Mute=new Color(.68f,.765f,.77f);
         static readonly Color Radar15Shade=new Color(.018f,.03f,.044f,.88f);
         static readonly string[] Radar15District={
-            "Open country","Houses","Home streets","Town centre","College streets","Campus","Shops","Woods","Waterside"
+            "Open country","Houses","Home streets","Town center","College streets","Campus","Shops","Woods","Waterside"
         };
         readonly Radar15Map radar15Map=new Radar15Map();
         readonly List<Vector2> radar15WayRoute=new List<Vector2>(64);
