@@ -61,7 +61,7 @@ namespace Amherst
             if(over<=0)return;
             // The player's own correction gets the lock the slide needs.
             if(steering*slide>0)steerDegrees=steering*Mathf.Max(limit,Mathf.Min(Mathf.Abs(slide)*1.1f,32));
-            steerDegrees=Mathf.Clamp(steerDegrees+Mathf.Sign(slide)*Mathf.Min(over*Drive10Counter,24),-37,37);
+            steerDegrees=Mathf.Clamp(steerDegrees+Mathf.Sign(slide)*Mathf.Min(over*Drive10Counter*Skills16.SteerHelp,24),-37,37);
         }
         void Drive10Rest(){
             drive10Fresh=true;

@@ -263,8 +263,8 @@ namespace Amherst
                     missions13LastDone=e.A;
                     Missions13DoneCard(e.Text,e.B,e.Seconds);missions13Wrapping=true;missions13RouteDirty=true;break;
                 case A13.EventKind.Cash:
-                    Missions13CardCash(e.A,missions13.Cash);
-                    Missions13Pay(e.A,missions13Book.Activities[missions13.Last.Activity].Id);break;
+                    int paid=Skills16.MissionPay(e.A,missions13Book.Activities[missions13.Last.Activity]);Missions13CardCash(paid,missions13.Cash);
+                    Missions13Pay(paid,missions13Book.Activities[missions13.Last.Activity].Id);break;
                 case A13.EventKind.Unlock:Missions13CardUnlock(e.Text);break;
                 case A13.EventKind.Quit:Missions13ClearCard();missions13Wrapping=true;missions13RouteDirty=true;Tell("Left: "+e.Text);break;
             }
