@@ -64,7 +64,7 @@ namespace Amherst
             page=0;Navigate(-1);
             yield return Move10Visit(move10Areas[0]);
             FolkClear();folkCheck=1e9f;anchorClock=1e9f;folkTarget=0;
-            Debug.Log($"AMHERST move10 probe start on={Move10On} folk9={folk9On} clips={Move10Clip("crouch_in")!=null}");
+            Debug.Log($"AMHERST move10 probe start on={Move10On} folk9={folk9On} clips={folk9Library.sets[0].clips.ContainsKey("crouch_in")}");
             // The longest clear line for the speed and jump tests.
             Vector2 lane=default,way=default;float best=0;
             foreach(int a in new[]{0,2,4,1}){

@@ -94,9 +94,9 @@ namespace Amherst
             if(host!=null&&host.kerbside!=null)Add(host.kerbside.field.Near((int)KerbsideKit.Kind.Mailbox),host.kerbside.field.material);
             if(!plants13)return;
             var seen=new HashSet<Material>();
-            for(int k=0;k<Trees13;k++){
-                if(seen.Add(flora[k].bark))Add(flora[k].wood[0],flora[k].bark);
-                if(seen.Add(flora[k].leaf))Add(flora[k].leaves[0],flora[k].leaf);
+            foreach(var k in kinds18){
+                if(seen.Add(k.trunk))Add(k.wood,k.trunk);
+                if(seen.Add(k.leaf))Add(k.leaves,k.leaf);
             }
         }
         internal void Crash16Fleet(Mesh shell,Matrix4x4 now,Matrix4x4 was)=>fleet.Dented(shell,fleet.Paints[0],now,was);

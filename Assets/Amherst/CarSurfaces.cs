@@ -7,6 +7,16 @@ namespace Amherst {
         readonly Dictionary<CarSkin,Texture2D> carGrain=new();
         readonly Dictionary<int,Material> carTrim=new();
 
+        // Rubber, wheel arches and the plastic under a car mirrored the bright sky at sunrise, although the body and the
+        // road stand in front of it. Lit takes that away with an occlusion map: black, so that its strength is the part of
+        // the sky a finish does not see. Direct sun stays. (Lit's switch for reflections is no use here: it puts in the
+        // average colour of the sky, which stays at the hour it was last read.)
+        static Material CarSurfaceTemplate(float hidden){
+            var shaded=hidden>0?Resources.Load<Material>("CarShade"):null;       // absent in a player built before it
+            var m=new Material(shaded?shaded:Resources.Load<Material>("TownSurface"));
+            if(shaded){m.SetTexture("_OcclusionMap",Texture2D.blackTexture);m.SetFloat("_OcclusionStrength",hidden);}
+            return m;
+        }
         // Paint each small surface once at garage construction. A circular
         // projection keeps radial details continuous without a seam. Mips
         // suppress shimmer as the tread edge moves across the screen.

@@ -77,6 +77,32 @@ namespace Amherst
                 }
                 Pace17Line(both.sync<=start.sync&&q>.35f&&q<.99f&&late==0,$"pace17 weak pc keeps 60 {hz}",$"sync={both.sync}/{start.sync} quality={q:F2} changes={late}");
             }
+            // Recorded on a Mac at a steady 60: 1 to 3 ms of processor, 19.9 ms told by the card, 16.7 ms a frame.
+            // Then a card that is late in earnest: an even slower pace with full streets.
+            foreach(float hz in new[]{60f,120f}){
+                Pace17Range(hz,true,out int fastest,out int slowest);
+                int even=Mathf.RoundToInt(hz/60);Pace17Aims(hz,out float aim,out float longest);
+                float Play(ref Pace17Cap c,float cpu,float shown,float seconds){
+                    float load=0,clock=0,q=1;
+                    for(float t=0;t<seconds;t+=shown/1000){
+                        float work=Pace17Busy(cpu,0,1,Pace17CardTime(19.9f,true),out bool card);
+                        Pace17Step(ref c,hz,work,shown,fastest,slowest,shown/1000);
+                        if(!card&&shown>1.25f*c.sync*1000/hz)work=Mathf.Max(work,shown);      // as in Govern
+                        q=Mathf.Clamp(q+Pace17Governor(ref load,ref clock,false,work,aim,longest,shown/1000),.35f,1);
+                    }
+                    return q;
+                }
+                var mac=new Pace17Cap{sync=even};
+                float full=Play(ref mac,3,16.7f,120);
+                Pace17Line(mac.sync==even&&full>.999f,$"pace17 mac keeps 60 {hz}",$"sync={mac.sync}/{even} quality={full:F2}");
+                mac.calm=120;                                 // as while driving
+                float thin=Play(ref mac,3,25,60);
+                Pace17Line(mac.sync==even+1&&thin>.9f,$"pace17 mac slows down when late {hz}",$"sync={mac.sync}/{even} quality={thin:F2}");
+            }
+            foreach(float hz in screens){
+                Pace17Range(hz,false,out int fastest,out int slowest);
+                Pace17Line(fastest==1&&slowest==Pace17Slowest(hz)&&Pace17CardTime(19.9f,false)==19.9f,$"pace17 other systems unchanged {hz}",$"{fastest} to {slowest}");
+            }
             float busy=Pace17Busy(33,27,2,.01f,out bool known);
             Pace17Line(Mathf.Abs(busy-6)<.01f&&!known,"pace17 waiting is not work",$"busy={busy} card={known}");
             busy=Pace17Busy(14,0,3,.01f,out known);
@@ -110,18 +136,15 @@ namespace Amherst
                 if(until-Time.realtimeSinceStartup<5){shownSum+=Time.unscaledDeltaTime*1000;shownCount++;}
             }
             int fits=Pace17Fit(pace17Hz,pace17Cap.load,.8f,pace17Fastest,pace17Slowest);
-            Pace17Line(driveSync<=fits,"pace17 game full pace",FormattableString.Invariant($"drive={driveSync} fits={fits} load={pace17Cap.load:F1} shown={shownSum/Mathf.Max(1,shownCount):F1} patience={pace17Cap.patience:F0} focus={Application.isFocused} background={Application.runInBackground}"));
+            Pace17Line(driveSync<=(pace17Cap.calm>0?fits+1:fits),"pace17 game full pace",FormattableString.Invariant($"drive={driveSync} fits={fits} load={pace17Cap.load:F1} shown={shownSum/Mathf.Max(1,shownCount):F1} patience={pace17Cap.patience:F0} focus={Application.isFocused} background={Application.runInBackground}"));
             Debug.Log(FormattableString.Invariant($"AMHERST pace17 screen {pace17Hz:F0} Hz drive {driveSync} rest {restSync} busy {pace17Work:F2} ms card {pace17Card}"));
-            var args=Environment.GetCommandLineArgs();
-            if(Array.IndexOf(args,"-f13near")<0&&Array.IndexOf(args,"-f13mid")<0&&Array.IndexOf(args,"-f13far")<0){
-                Vector3[] want={new Vector3(12,24,32),new Vector3(20,38,48),new Vector3(30,56,72),new Vector3(40,76,96)};
-                for(int i=0;i<4;i++){
-                    Gfx15Preset(gfx15,i);Gfx15Apply();
-                    yield return null;
-                    var got=town.Pace17TreeBands();
-                    // Without the new plants there are no bands to check.
-                    if(got!=Vector3.zero)Pace17Line(gfx15On&&got==want[i],"pace17 trees "+Gfx15Presets[i],got.ToString());
-                }
+            float[] want={.7f,1,1.25f,1.5f};
+            for(int i=0;i<4;i++){
+                Gfx15Preset(gfx15,i);Gfx15Apply();
+                yield return null;
+                float got=town.Pace17TreeReach();
+                // Without the new trees there is no distance to check.
+                if(got>0)Pace17Line(gfx15On&&got==want[i],"pace17 trees "+Gfx15Presets[i],FormattableString.Invariant($"{got}"));
             }
             Debug.Log($"AMHERST pace17 probe done: {pace17Fails} failed");
             Application.Quit(pace17Fails==0?0:3);

@@ -301,7 +301,7 @@ namespace Amherst
             if(driver14==null||driverId14!=want){
                 CabinDispose14();
                 driverSeat14=new GameObject("Friend at the wheel").transform;
-                driver14=new CastRig(want,driverSeat14,travelers[want]);driver14.body.gameObject.SetActive(true);driverId14=want;
+                driver14=new CastRig(want,driverSeat14);driver14.body.gameObject.SetActive(true);driverId14=want;
             }
             if(!driverSeat14.gameObject.activeSelf)driverSeat14.gameObject.SetActive(true);
             var rig=driver14;
@@ -311,7 +311,7 @@ namespace Amherst
             driverSeat14.SetPositionAndRotation(pose.MultiplyPoint3x4(body14.driverSeat),turn*Quaternion.Euler(-6,0,0));
             driverTime14=Mathf.Repeat(driverTime14+dt,rig.seat.duration);
             rig.body.localPosition=Vector3.zero;
-            rig.seat.Apply(rig.joints,driverTime14/rig.seat.duration,1,.32f);
+            rig.seat.Apply(driverTime14/rig.seat.duration,1,.32f);
             rig.body.position+=driverSeat14.position-rig.pelvis.position;
             // Eyes on the road; a glance across when there is something to say.
             glance14=Mathf.MoveTowards(glance14,aboard14&&sayTime14<Mathf.Min(1.6f,sayLong14)&&!rear14?1:0,dt*2.6f);

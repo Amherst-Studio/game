@@ -46,35 +46,13 @@ namespace Amherst
                     var foot=o+f*(.40f*scale)+r*(side.sign*.12f*scale)+u*(side.heelHeight*scale);
                     Reach(side.thigh,side.knee,side.ankle,foot,f+u);
                     side.ankle.rotation=body.rotation*side.restFoot;
-                    // The seated clips rest their own arms.
-                    if(!folk9Crowd)ArmTo(side,o+f*(.23f*scale)+r*(side.sign*.13f*scale)+u*(.69f*scale),r*side.sign-f);
-                }
-                // The new bodies sit as the clip has them: hands in the lap, no phone.
-                if(frame==FolkLooks.FirstSit+1&&!folk9Crowd){
-                    ArmTo(right,o+f*((folk9Crowd?.23f:.27f)*scale)+r*((folk9Crowd?.09f:.06f)*scale)+u*((folk9Crowd?.83f:.92f)*scale),r-u);
-                    person.head.rotation=Quaternion.AngleAxis(20,r)*person.head.rotation;
                 }
                 return;
             }
-            var chest=person.spine.position;
-            // Phone and talk are clips of their own now.
-            if(folk9Crowd&&frame<FolkLooks.FirstUmbrella)return;
-            if(frame==FolkLooks.FirstPhone){
-                ArmTo(right,chest+f*(.26f*scale)+r*(.07f*scale)+u*(.02f*scale),r-u-f*.4f);
-                person.head.rotation=Quaternion.AngleAxis(22,r)*person.head.rotation;
-            }else if(frame>=FolkLooks.FirstTalk&&frame<FolkLooks.FirstSit){
-                float a=(frame-FolkLooks.FirstTalk)*Mathf.PI*2/3;
-                ArmTo(right,o+u*((1.10f+.09f*Mathf.Sin(a))*scale)+f*((.29f+.05f*Mathf.Cos(a))*scale)+r*(.2f*scale),r-u-f*.5f);
-                if(frame==FolkLooks.FirstTalk+1)ArmTo(person.left,o+u*(1.02f*scale)+f*(.24f*scale)-r*(.21f*scale),-r-u-f*.5f);
-            }else if(frame>=FolkLooks.FirstUmbrella){
+            // Phone and talk are clips of their own.
+            if(frame>=FolkLooks.FirstUmbrella){
                 ArmTo(right,o+u*(1.19f*scale)+f*(.21f*scale)+r*(.17f*scale),r-u-f*.3f);
             }
-        }
-        // The clip under a pose, then the pose.
-        static void StreetClip(CastRig person,int frame,float walkPhase){
-            if(frame>=FolkLooks.FirstUmbrella&&frame<FolkLooks.FirstUmbrella+FolkLooks.WalkFrames)
-                person.walk.Apply(person.joints,walkPhase);
-            else person.idle.Apply(person.joints,0);
         }
         void WearAnchor(CastRig person,int rig,int frame){
             wearChest[rig,frame]=person.spine.position;
@@ -121,7 +99,7 @@ namespace Amherst
             bool rain=Valley.Weather==2,cold=Valley.Hour<10||Valley.Hour>17;
             float Roll(int salt)=>Valley.Hash01(f.id,salt);
             void Put(StreetKit.Item item)=>f.wear|=1<<(int)item;
-            if(f.jogger){if(Roll(22)<.35f&&!folk9Crowd)Put(StreetKit.Item.Beanie);return;}
+            if(f.jogger)return;
             if(Roll(23)<(campus?.55f:district==Valley.District.Downtown?.25f:.12f))Put(StreetKit.Item.Backpack);
             else if(Roll(24)<.2f)Put(StreetKit.Item.Shoulder);
             else if(Roll(25)<(district==Valley.District.Commercial?.45f:.13f))Put(StreetKit.Item.Tote);
@@ -131,7 +109,7 @@ namespace Amherst
                 else if(Roll(28)<.75f)Put(StreetKit.Item.Hood);
             }else if(Roll(28)<(cold?.3f:.15f))Put(StreetKit.Item.Beanie);
             // These bodies bring their own collars and hair: add-ons would cut through them.
-            if(folk9Crowd)f.wear&=~((1<<(int)StreetKit.Item.Scarf)|(1<<(int)StreetKit.Item.Hood)|(1<<(int)StreetKit.Item.Beanie));
+            f.wear&=~((1<<(int)StreetKit.Item.Scarf)|(1<<(int)StreetKit.Item.Hood)|(1<<(int)StreetKit.Item.Beanie));
         }
         void StreetWear(Folk f,Vector3 at,int frame,Quaternion facing,CastRig rig){
             var size=new Vector3(f.wide,f.scale,f.wide);
@@ -144,14 +122,15 @@ namespace Amherst
             }
             void Put(StreetKit.Item item,Vector3 p,int colour)=>streetKit.Add(item,colour,Matrix4x4.TRS(p,facing,size));
             bool sitting=f.state==FolkState.Sitting;
-            if(Has(f,StreetKit.Item.Backpack)&&!sitting)Put(StreetKit.Item.Backpack,chest,f.trim);
+            // The pack was drawn 9 cm behind the chest bone; these backs reach further, each its own way.
+            if(Has(f,StreetKit.Item.Backpack)&&!sitting)Put(StreetKit.Item.Backpack,chest-facing*Vector3.forward*Mathf.Max(0,people20.source.people[f.rig].back-.09f)*f.wide,f.trim);
             if(Has(f,StreetKit.Item.Shoulder)&&!sitting)Put(StreetKit.Item.Shoulder,chest,f.trim);
             if(Has(f,StreetKit.Item.Tote)&&!sitting&&!Has(f,StreetKit.Item.Umbrella)&&frame!=FolkLooks.FirstPhone)Put(StreetKit.Item.Tote,hand,f.coat+3);
             if(Has(f,StreetKit.Item.Scarf))Put(StreetKit.Item.Scarf,head+Vector3.down*.015f,f.coat);
             if(Has(f,StreetKit.Item.Beanie))Put(StreetKit.Item.Beanie,head,f.coat+5);
             if(Has(f,StreetKit.Item.Hood))Put(StreetKit.Item.Hood,head,f.coat);
             if(Has(f,StreetKit.Item.Umbrella))Put(StreetKit.Item.Umbrella,hand,f.trim);
-            else if(folk9Crowd){
+            else {
                 // Held in the fingers and turned with the hand; too small to matter further off.
                 if(rig!=null&&f.act==Doing.Phone&&f.pace<.3f){
                     var finger=rig.right.digits[2,0].position;var thumb=rig.right.digits[0,1].position;
@@ -162,7 +141,6 @@ namespace Amherst
                     streetKit.Add(StreetKit.Item.Phone,0,Matrix4x4.TRS(grip-turn*new Vector3(0,.035f,.035f),turn,Vector3.one));
                 }
             }
-            else if(frame==FolkLooks.FirstPhone||frame==FolkLooks.FirstSit+1)Put(StreetKit.Item.Phone,hand,0);
         }
 
         // ------------------------------------------------------------ groups
@@ -191,13 +169,13 @@ namespace Amherst
                     g.jogger=false;g.lead=slot;g.leadId=f.id;g.beside=way*.68f;g.speed=f.speed;g.phase=Mathf.Repeat(f.phase+.37f,1);
                     break;
                 }
-            }else if(roll<(folk9Crowd?.31f:rain?.28f:.40f)){
+            }else if(roll<(.31f)){
                 // Two to four talking, facing in.
                 float pick=Valley.Hash01(f.id,32);
                 int size=Mathf.Min(pick<.55f?2:pick<.85f?3:4,folkTarget-folkAlive+1);
-                if(folk9Crowd)size=Mathf.Min(size,pick<.8f?2:3);
+                size=Mathf.Min(size,pick<.8f?2:3);
                 if(size<2)return;
-                float radius=(size==2?.52f:size==3?.66f:.78f)*(folk9Crowd?1.18f:1),turn=bearing;
+                float radius=(size==2?.52f:size==3?.66f:.78f)*(1.18f),turn=bearing;
                 var centre=p+Direction(turn)*radius;
                 for(int k=1;k<size;k++)if(!StreetRoom(centre+Direction(turn+Mathf.PI+k*2*Mathf.PI/size)*radius))return;
                 int group=++groupSerial;
@@ -269,11 +247,11 @@ namespace Amherst
                 away.Normalize();
                 var along=new Vector2(-away.y,away.x);
                 int want=Mathf.RoundToInt(busy*(1+3*Valley.Hash01(stop.pole.x,stop.pole.y,(int)h+5)));
-                if(folk9Crowd)want=Mathf.Min(want,2);
+                want=Mathf.Min(want,2);
                 int here=0;
                 for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].act==Doing.Bus&&(folks[i].map-stop.pole).sqrMagnitude<30)here++;
                 for(int k=0;k<9&&here<want;k++){
-                    var p=stop.pole+away*(.55f+k/3*.7f)+along*((k%3-1)*(folk9Crowd?1.4f:.85f)+(Valley.Hash01(stop.pole.x,stop.pole.y,k)-.5f)*.3f);
+                    var p=stop.pole+away*(.55f+k/3*.7f)+along*((k%3-1)*(1.4f)+(Valley.Hash01(stop.pole.x,stop.pole.y,k)-.5f)*.3f);
                     if(!Hidden(p)||!StreetRoom(p)||FolkOnRoad(p))continue;
                     int slot=StreetNewAt(p,Heading(-away));
                     if(slot<0)return;

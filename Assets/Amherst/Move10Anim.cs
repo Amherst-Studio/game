@@ -1,166 +1,131 @@
 using System;
-using System.IO;
 using UnityEngine;
 using static Amherst.WorldData;
 
-// The traversal poses: the clips we have (crouch in, run start and stop, the
-// sprint stride) under two-bone IK for hands and feet. Hands go to the real
-// edge the mover found.
+// What the player's body does off the ordinary walk. Jumping, falling, landing, being
+// hit and vaulting are Epic's clips. Epic ships no climbing with the MetaHumans, so
+// pulling up onto a ledge, hanging and letting down place the hands and feet on the real
+// edge the mover found, over a clip.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        Folk9Library move10Clips;
-        bool move10ClipsAsked;
+        // The pose last shown, and the one a change of clip blends from.
         readonly Quaternion[] m10Entry=new Quaternion[128],m10Shown=new Quaternion[128];
         readonly Quaternion[] m10RestTurn=new Quaternion[4];
         readonly bool[] m10RestKnown=new bool[4];
         M10 m10Posed=M10.Ground;
-        float m10PoseTime,m10HandError,m10HandWorst;
+        float m10HandError,m10HandWorst,m10EaseTime=9,m10EaseLong=.2f,m10LandTime=9,m10LandWeight;
         Vector3 m10PelvisEntry,m10PelvisShown;
-        bool m10HasShown;
+        bool m10HasShown,m10Leapt;
+        int m10EaseKey=-1;
 
-        void Move10LoadClips(){
-            move10ClipsAsked=true;
-            var asset=Resources.Load<TextAsset>("Move10/clips");
-            if(!asset){Debug.LogWarning("AMHERST move10 no baked clips: poses without them");return;}
-            var library=new Folk9Library();
-            using(var r=new BinaryReader(new MemoryStream(asset.bytes,false)))
-                for(int g=0;g<2;g++){
-                    var set=library.sets[g]=new Folk9Library.Set();
-                    set.bones=new string[r.ReadInt32()];
-                    for(int i=0;i<set.bones.Length;i++)set.bones[i]=r.ReadString();
-                    set.hip=r.ReadSingle();
-                    int clips=r.ReadInt32();
-                    for(int c=0;c<clips;c++){
-                        var clip=new Folk9Clip{name=r.ReadString(),fps=r.ReadSingle(),length=r.ReadSingle(),cycle=r.ReadSingle(),count=r.ReadInt32()};
-                        int n=set.bones.Length;
-                        clip.turn=new short[clip.count*n*4];clip.root=new Vector3[clip.count];clip.hips=new Vector3[clip.count];clip.contact=new byte[clip.count];
-                        for(int k=0;k<clip.count;k++){
-                            for(int i=0;i<n*4;i++)clip.turn[k*n*4+i]=r.ReadInt16();
-                            clip.root[k]=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
-                            clip.hips[k]=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
-                            clip.contact[k]=r.ReadByte();
-                        }
-                        set.clips[clip.name]=clip;
-                    }
+        // A small hop or a rolled-out landing taken at speed: the stride carries on through it.
+        bool Move10Running=>m10State==M10.Roll||m10State==M10.Land&&m10Impact<.5f&&m10InDir.sqrMagnitude>.01f&&m10Vel.sqrMagnitude>4;
+
+        // Call after posing: when the clip changes, the body turns from the old pose into the new one.
+        void Move10Ease(Folk9Body body,int key,float seconds,float dt){
+            var joints=body.joints;
+            if(key!=m10EaseKey){
+                if(m10HasShown&&m10EaseKey>=0){
+                    Array.Copy(m10Shown,m10Entry,m10Entry.Length);m10PelvisEntry=m10PelvisShown;
+                    m10EaseTime=0;m10EaseLong=seconds;
                 }
-            Resources.UnloadAsset(asset);
-            move10Clips=library;
+                m10EaseKey=key;
+            }
+            if(m10EaseTime<m10EaseLong){
+                m10EaseTime+=dt;
+                float w=Move10Ease(0,m10EaseLong,m10EaseTime);
+                for(int i=0;i<joints.Length&&i<m10Entry.Length;i++)
+                    if(joints[i]!=body.rig.transform)joints[i].localRotation=Quaternion.Slerp(m10Entry[i],joints[i].localRotation,w);
+                body.pelvis.localPosition=Vector3.Lerp(m10PelvisEntry,body.pelvis.localPosition,w);
+            }
+            for(int i=0;i<joints.Length&&i<m10Shown.Length;i++)m10Shown[i]=joints[i].localRotation;
+            m10PelvisShown=body.pelvis.localPosition;m10HasShown=true;
         }
-        Folk9Clip Move10Clip(string name){
-            if(!move10ClipsAsked)Move10LoadClips();
-            if(move10Clips==null)return null;
-            move10Clips.sets[traveler==1?1:0].clips.TryGetValue(name,out var clip);
-            return clip;
-        }
-        static void Move10Layer(Folk9Pose pose,Folk9Clip clip,float phase,float weight){
-            if(clip!=null)pose.Add(clip,Mathf.Clamp(phase,0,.999f),weight);
-        }
-        // Under the walk cycle: the push off into a run and the braking out of it, then the lean.
-        void Move10Stride(Folk9Pose pose){
-            if(!Move10Active)return;
-            if(m10StartT<.62f)Move10Layer(pose,Move10Clip("run_start"),.08f+m10StartT*.8f,
-                Move10Ease(0,.08f,m10StartT)*(1-Move10Ease(.3f,.62f,m10StartT))*1.6f);
-            if(m10StopT<.75f)Move10Layer(pose,Move10Clip("run_stop"),.12f+m10StopT*.75f,
-                Move10Ease(0,.1f,m10StopT)*(1-Move10Ease(.45f,.75f,m10StopT))*2.2f);
-        }
-        void Move10Lean(CastRig rig){
-            if(!Move10Active||m10State!=M10.Ground)return;
-            var right=walker.right;var forward=walker.forward;
-            rig.spine.rotation=Quaternion.AngleAxis(m10Lean*.75f,right)*Quaternion.AngleAxis(m10Bank*.5f,forward)*rig.spine.rotation;
-            rig.pelvis.rotation=Quaternion.AngleAxis(m10Lean*.2f,right)*rig.pelvis.rotation;
-            rig.head.rotation=Quaternion.AngleAxis(-m10Lean*.55f,right)*Quaternion.AngleAxis(-m10Bank*.4f,forward)*rig.head.rotation;
-        }
-
-        // A roll cut short (R, a map jump) must not leave the body turned.
+        // A move cut short (R, a map jump) must not leave the body turned.
         void Move10Upright(){
             if(activePerson!=null&&m10RestKnown[traveler])activePerson.body.localRotation=m10RestTurn[traveler];
         }
+        // The landing laid over the walk or run that follows it.
+        void Move10OverStride(Folk9Library.Set set,Folk9Pose pose,float dt){
+            if(m10LandTime>=.6f)return;
+            m10LandTime+=dt;
+            var land=set["land"];
+            float w=m10LandWeight*(1-Move10Ease(.12f,.6f,m10LandTime));
+            pose.Over(land,Mathf.Min(.95f,m10LandTime*1.3f/land.length),w);
+        }
         // ---------------------------------------------------------------- the set pieces
-        // True when the whole body is posed here; false leaves the walk to the stroll.
+        // True when the whole body is posed here; false leaves it to the stroll.
         bool Move10PoseBody(CastRig rig,float dt){
             if(!m10RestKnown[traveler]){m10RestKnown[traveler]=true;m10RestTurn[traveler]=rig.body.localRotation;}
             rig.body.localRotation=m10RestTurn[traveler];
+            var was=m10Posed;
             if(m10State==M10.Ground||Move10Running){
-                if(move10Fluid&&m10HasShown)Move10PoseLanded();
-                m10Posed=M10.Ground;m10HasShown=false;
+                if(was==M10.Air){m10LandTime=0;m10LandWeight=m10State==M10.Roll?1:Mathf.Clamp(.3f+m10LastLandFall*.3f,.3f,1);}
+                m10Posed=M10.Ground;
                 return false;
             }
-            var body=folk9Library==null?null:folk9Travelers[traveler]??=new Folk9Body(folk9Library,traveler==1?1:0,rig.body,rig.named);
-            bool enter=m10State!=m10Posed||move10Fluid&&m10State==M10.Air&&m10Jumps!=m10PoseJumps;
-            if(enter&&move10Fluid)Move10PoseBegin(rig);
-            if(enter){
-                m10Posed=m10State;m10PoseTime=0;
-                if(body!=null){
-                    for(int i=0;i<body.joints.Length&&i<m10Entry.Length;i++)
-                        if(body.joints[i])m10Entry[i]=m10HasShown?m10Shown[i]:body.joints[i].localRotation;
-                    m10PelvisEntry=m10HasShown?m10PelvisShown:rig.pelvis.localPosition;
-                    if(!m10HasShown)Array.Copy(m10Entry,m10Shown,m10Shown.Length);
-                }
-                // A new fall or climb is a new plant of the feet.
-                folk9Left.Clear();folk9Right.Clear();
-            }
-            m10PoseTime+=dt;
-            rig.idle.Apply(rig.joints,idleTime/rig.idle.duration);
+            var body=folk9Travelers[traveler]??=new Folk9Body(folk9Library,rig.person.female?1:0,rig.body,rig.named);
+            var set=folk9Library.sets[body.gender];
+            if(m10State!=was){
+                m10Leapt=m10State==M10.Air&&m10Vy>1;
+                folk9Left.Clear();folk9Right.Clear();     // a new plant of the feet
+            }else if(m10State==M10.Air&&m10Time<=dt&&m10Vy>1)m10Leapt=true;
+            m10Posed=m10State;
+            m10LandTime=9;
             float t=Mathf.Clamp01(m10Time/Mathf.Max(.05f,m10Length));
-            float speed=m10Vel.magnitude;
             var F=walker.forward;var R=walker.right;var U=Vector3.up;var O=walker.position;
-            float crouch=0,run=0,stridePhase=.12f,crouchAt=.9f;
-            switch(m10State){
-                case M10.Air:run=Mathf.InverseLerp(1.5f,4.5f,speed);crouch=.3f*(1-run);crouchAt=.55f;break;
-                case M10.Land:crouch=Move10Dip(t)*m10Impact;break;
-                case M10.Stagger:crouch=(1-t)*.6f;break;
-                case M10.Roll:crouch=Move10Ease(0,.16f,t)*(1-Move10Ease(.74f,1,t));break;
-                case M10.Vault:run=.6f;stridePhase=.1f+t*.5f;break;
-            }
-            if(body!=null){
-                var pose=folk9Me;pose.Begin();
-                var set=folk9Library.sets[traveler==1?1:0];
-                var idle=set["idle_neutral_01"];
-                float rest=Mathf.Max(0,1-run-crouch);
-                pose.Add(idle,idleTime/idle.length,Mathf.Max(.05f,rest));
-                if(run>0)pose.Add(set["run_fast_01"],stridePhase,run);
-                if(crouch>0)Move10Layer(pose,Move10Clip("crouch_in"),crouchAt,crouch);
-                pose.Apply(body);
-            }
-            rig.body.localPosition=Vector3.zero;
-            float hip=(traveler==1?.90f:.96f);
+            var pose=folk9Me;pose.Begin();
+            float rise=0,seconds=.16f;int key=(int)m10State;
+            var fall=set["fall_loop"];
             switch(m10State){
                 case M10.Air:
-                    if(!move10Fluid){Move10InAir(rig,O,F,R,U,hip,run);break;}
-                    Move10Fly(rig,O,F,R,U,hip,run,m10Vy,m10Y-Move10Top(player,m10Y,m10Y+.12f,.1f),dt);break;
-                case M10.Land:Move10Landing(rig,O,F,R,U,hip,t);break;
-                case M10.Stagger:Move10Staggering(rig,O,F,R,U,hip,t);break;
-                case M10.Roll:Move10Rolling(rig,O,F,R,U,hip,t);break;
-                case M10.Vault:
-                    if(m10Over&&t>.62f){
-                        if(move10Fluid)Move10Fly(rig,O,F,R,U,hip,0,-(t-.62f)*m10Length*M10Gravity*.7f,Mathf.Max(0,m10Y-m10ToY),dt);
-                        else Move10InAir(rig,O,F,R,U,hip,0);
-                    }else if(m10Over)Move10Climbing(rig,O,F,R,U,hip,t*1.2f);
-                    else if(move10Fluid)Move10Spring(rig,O,F,R,U,hip,t);
-                    else Move10Vaulting(rig,O,F,R,U,hip,t);
+                    seconds=.1f;
+                    var jump=set["jump"];
+                    // The clip starts with the knees already bent; the push is under way.
+                    float up=.12f+m10Time/jump.length;
+                    float over=m10Leapt?Move10Ease(.62f,.95f,up):1;
+                    if(m10Leapt)pose.Add(jump,Mathf.Min(up,.98f),1-over);
+                    pose.Add(fall,m10Time/fall.length,over);
                     break;
-                case M10.Mantle:Move10Climbing(rig,O,F,R,U,hip,t);break;
-                case M10.Lower:case M10.Hang:Move10Hung(rig,O,F,R,U,hip,m10State==M10.Hang?1:t);break;
+                case M10.Land:
+                    seconds=.08f;
+                    pose.Add(set["land"],Mathf.Lerp(.04f,.95f,t),1);
+                    pose.Over(set["crouch_idle"],0,Mathf.Clamp01(m10Impact-.45f)*Mathf.Sin(Mathf.PI*Mathf.Pow(t,.6f)));
+                    break;
+                case M10.Stagger:
+                    seconds=.12f;
+                    pose.Add(set["hit"],Mathf.Min(.97f,m10Time/Mathf.Max(set["hit"].length,m10Length)),1);
+                    pose.Over(set["crouch_idle"],0,.7f*(1-Move10Ease(.15f,.8f,t)));
+                    break;
+                case M10.Vault:
+                    if(!m10Over){
+                        var vault=set["vault"];
+                        float at=Mathf.Lerp(M10VaultFrom,M10VaultTo,t);
+                        pose.Add(vault,at,1);
+                        // The clip goes over a wall of its own height, then hops higher still on the way
+                        // off. Bring the wall to this one's height and take the extra hop out.
+                        float ground=Mathf.Lerp(m10FromY,m10ToY,t);
+                        float wall=Move10Ease(.04f,.16f,at)*(1-Move10Ease(.5f,.74f,at));
+                        float hop=Move10Ease(.36f,.5f,at)*(1-Move10Ease(.6f,.74f,at));
+                        rise=ground-O.y+(m10TopY-ground-M10VaultHeight)*wall-M10VaultHop*hop;
+                        break;
+                    }
+                    goto default;
+                default:
+                    pose.Add(fall,m10Time/fall.length,1);
+                    break;
             }
-            if(move10Fluid&&(m10State==M10.Air||m10State==M10.Vault))Move10Alive(rig);
-            // Ease in from the pose before, so no move starts with a snap.
-            if(body!=null){
-                float w=Move10Ease(0,m10State==M10.Land?.07f:move10Fluid&&m10State==M10.Air?.1f:.16f,m10PoseTime);
-                for(int i=0;i<body.joints.Length&&i<m10Entry.Length;i++){
-                    var joint=body.joints[i];
-                    if(!joint)continue;
-                    if(w<1)joint.localRotation=Quaternion.Slerp(m10Entry[i],joint.localRotation,w);
-                    if(move10Fluid&&dt>0){Move10Turn(m10Shown[i],joint.localRotation,M10JointRate*dt,out var held);joint.localRotation=held;}
-                    m10Shown[i]=joint.localRotation;
-                }
-                m10PelvisShown=rig.pelvis.localPosition;
-                m10HasShown=true;
-            }
+            pose.Apply(body);
+            rig.body.localPosition=Vector3.zero;
+            rig.body.position+=U*rise;
+            if(m10State==M10.Mantle||m10State==M10.Vault&&m10Over)Move10Climbing(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Vault?t*1.2f:t);
+            else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Hang?1:t);
+            Move10Ease(body,key,seconds,dt);
             return true;
         }
-        static float Move10Dip(float t)=>t<.28f?Mathf.SmoothStep(0,1,t/.28f):1-Move10Ease(.34f,1,t);
+        const float M10VaultFrom=.05f,M10VaultTo=.75f,M10VaultHeight=1.24f,M10VaultHop=.4f;   // measured on the clip
         static void Move10Pelvis(CastRig rig,Vector3 to)=>rig.body.position+=to-rig.pelvis.position;
         void Move10Bend(CastRig rig,Vector3 right,float degrees){
             rig.spine.rotation=Quaternion.AngleAxis(degrees,right)*rig.spine.rotation;
@@ -210,107 +175,6 @@ namespace Amherst
         void Move10Measure(float error){
             m10HandError=error;
             if(error>m10HandWorst)m10HandWorst=error;
-        }
-        void Move10InAir(CastRig rig,Vector3 O,Vector3 F,Vector3 R,Vector3 U,float hip,float run){
-            float rise=Move10Ease(-3.2f,1.5f,m10State==M10.Air?m10Vy:-2);
-            float tuck=1-Mathf.Clamp01(Mathf.Abs(m10State==M10.Air?m10Vy:2)/4.5f);
-            Move10Pelvis(rig,O+U*(hip-.04f*tuck));
-            Move10Bend(rig,R,6+run*9+tuck*5);
-            float ankle=rig.left.heelHeight;
-            var lead=O+F*Mathf.Lerp(Mathf.Lerp(.06f,.14f,rise),Mathf.Lerp(.42f,.5f,rise),run)
-                +U*(ankle+Mathf.Lerp(Mathf.Lerp(.03f,.2f+.2f*tuck,rise),Mathf.Lerp(.07f,.4f,rise),run))-R*.11f;
-            var trail=O+F*Mathf.Lerp(Mathf.Lerp(.02f,-.12f,rise),Mathf.Lerp(-.16f,-.48f,rise),run)
-                +U*(ankle+Mathf.Lerp(Mathf.Lerp(.02f,.16f+.18f*tuck,rise),Mathf.Lerp(.16f,.34f,rise),run))+R*.11f;
-            Move10Foot(rig,rig.left,lead,-8*run);
-            Move10Foot(rig,rig.right,trail,35*run*rise+10);
-            float wild=m10State==M10.Air?Mathf.Clamp01((m10Peak-m10Y-1.2f)/1.5f):0;
-            for(int i=0;i<2;i++){
-                var side=i==0?rig.left:rig.right;
-                float s=side.sign;
-                // The arm opposite the leading leg swings through.
-                float swing=s>0?1:-1;
-                var up=Move10Shoulder(side)+F*Mathf.Lerp(.2f,.02f+.3f*swing,run)+U*Mathf.Lerp(-.2f,-.17f+.14f*swing,run)+R*(s*.2f);
-                var down=Move10Shoulder(side)+F*.08f-U*.3f+R*(s*.36f);
-                var goal=Vector3.Lerp(down,up,rise);
-                if(wild>0){
-                    float a=Time.time*10+s*1.7f;
-                    goal=Vector3.Lerp(goal,Move10Shoulder(side)+R*(s*.46f)+U*(.14f+.2f*Mathf.Sin(a))+F*(.16f*Mathf.Cos(a)),wild);
-                }
-                Move10Hand(rig,side,goal,1,0,wild<.5f);
-            }
-        }
-        void Move10Landing(CastRig rig,Vector3 O,Vector3 F,Vector3 R,Vector3 U,float hip,float t){
-            float k=Move10Dip(t)*m10Impact;
-            Move10Pelvis(rig,O+U*(hip-.46f*k)-F*(.08f*k));
-            Move10Bend(rig,R,38*k);
-            float ankle=rig.left.heelHeight;
-            Move10Foot(rig,rig.left,O+F*.12f-R*.14f+U*ankle,0);
-            Move10Foot(rig,rig.right,O-F*.1f+R*.14f+U*ankle,8*k);
-            for(int i=0;i<2;i++){
-                var side=i==0?rig.left:rig.right;
-                Move10Hand(rig,side,Move10Shoulder(side)+F*(.12f+.28f*k)-U*(.45f-.12f*k)+R*(side.sign*(.12f+.14f*k)),Mathf.Clamp01(k*2));
-            }
-        }
-        void Move10Staggering(CastRig rig,Vector3 O,Vector3 F,Vector3 R,Vector3 U,float hip,float t){
-            float k=(1-Move10Ease(.3f,1,t));
-            float a=m10Time*9;
-            Move10Pelvis(rig,O+U*(hip-.34f*k)+F*(.05f*k)+R*(.05f*Mathf.Sin(a*.5f)*k));
-            Move10Bend(rig,R,44*k);
-            float ankle=rig.left.heelHeight;
-            Move10Foot(rig,rig.left,O+F*(.16f*k*Mathf.Max(0,Mathf.Sin(a*.6f))+.08f)-R*.16f+U*(ankle+.07f*k*Mathf.Max(0,Mathf.Cos(a*.6f))),0);
-            Move10Foot(rig,rig.right,O-F*.14f*k+R*.17f+U*ankle,10*k);
-            for(int i=0;i<2;i++){
-                var side=i==0?rig.left:rig.right;
-                Move10Hand(rig,side,Move10Shoulder(side)+F*(.2f+.1f*Mathf.Sin(a+side.sign))-U*(.42f-.2f*k)+R*(side.sign*(.18f+.2f*k)),k);
-            }
-        }
-        void Move10Rolling(CastRig rig,Vector3 O,Vector3 F,Vector3 R,Vector3 U,float hip,float t){
-            float k=Move10Ease(0,.18f,t)*(1-Move10Ease(.74f,1,t));
-            float ball=Mathf.Lerp(hip,.4f,k);
-            Move10Pelvis(rig,O+U*ball);
-            Move10Bend(rig,R,62*k);
-            rig.head.rotation=Quaternion.AngleAxis(45*k,R)*rig.head.rotation;
-            float ankle=rig.left.heelHeight;
-            var centre=O+U*Mathf.Lerp(hip,.46f,k);
-            Move10Foot(rig,rig.left,Vector3.Lerp(O+F*.1f-R*.13f+U*ankle,centre+F*.24f-R*.12f-U*.22f,k),20*k);
-            Move10Foot(rig,rig.right,Vector3.Lerp(O-F*.1f+R*.13f+U*ankle,centre+F*.16f+R*.12f-U*.26f,k),30*k);
-            for(int i=0;i<2;i++){
-                var side=i==0?rig.left:rig.right;
-                Move10Hand(rig,side,centre+F*.4f+R*(side.sign*.2f)-U*.05f,k);
-            }
-            // Over one shoulder, head tucked, and up onto the feet.
-            var turn=Quaternion.AngleAxis(360*Move10Ease(.08f,.8f,t),walk12Lands?(R+F*.38f).normalized:R);
-            rig.body.SetPositionAndRotation(centre+turn*(rig.body.position-centre),turn*rig.body.rotation);
-        }
-        // One hand on the top, hips over beside it, legs swung through.
-        void Move10Vaulting(CastRig rig,Vector3 O,Vector3 F,Vector3 R,Vector3 U,float hip,float t){
-            var edge=new Vector2(m10Edge.x,-m10Edge.z);
-            float total=Mathf.Max(.1f,(m10To-m10From).magnitude);
-            float a=Vector2.Dot(edge-m10From,m10Dir),b=a+m10Depth,x=Vector2.Dot(player-m10From,m10Dir);
-            float k=Move10Ease(a-.75f,a,x)*(1-Move10Ease(b,Mathf.Min(total,b+.65f),x));
-            float ground=Mathf.Lerp(m10FromY,m10ToY,x/total);
-            float high=m10TopY+.26f;
-            var pelvis=new Vector3(O.x,Mathf.Lerp(ground+hip,high,k),O.z)+R*(.1f*k);
-            Move10Pelvis(rig,pelvis);
-            rig.pelvis.rotation=Quaternion.AngleAxis(16*k,F)*rig.pelvis.rotation;
-            rig.spine.rotation=Quaternion.AngleAxis(24*k,F)*rig.spine.rotation;
-            Move10Bend(rig,R,36*k);
-            float plant=Move10Ease(a-.65f,a-.3f,x)*(1-Move10Ease(a+.2f,a+.6f,x));
-            var hold=m10Edge-R*.32f+F*Mathf.Min(.12f,m10Depth*.5f)+U*.05f;
-            Move10Draw(rig,rig.left,hold,plant,.3f);
-            pelvis=rig.pelvis.position;
-            float floorY=ground+rig.left.heelHeight,clear=m10TopY+.13f;
-            float swing=Move10Ease(a-.35f,b+.45f,x);
-            var lead=pelvis+R*(.4f+.16f*Mathf.Sin(Mathf.PI*swing))+F*Mathf.Lerp(.02f,.62f,swing)-U*(.36f-.14f*Mathf.Sin(Mathf.PI*swing));
-            var trail=pelvis+R*(.28f+.18f*Mathf.Sin(Mathf.PI*swing))+F*Mathf.Lerp(-.48f,.3f,swing)-U*.34f;
-            lead.y=Mathf.Max(lead.y,clear);trail.y=Mathf.Max(trail.y,clear+.03f);
-            var run0=rig.left.ankle.position;var run1=rig.right.ankle.position;
-            run0.y=Mathf.Max(run0.y,floorY);run1.y=Mathf.Max(run1.y,floorY);
-            Move10Foot(rig,rig.left,Vector3.Lerp(run0,lead,k),15*k);
-            Move10Foot(rig,rig.right,Vector3.Lerp(run1,trail,k),30*k);
-            Move10Hand(rig,rig.left,hold,plant,1);
-            if(plant>.98f&&Mathf.Abs(x-a)<.15f)Move10Measure(Vector3.Distance(rig.left.wrist.position,hold));
-            Move10Hand(rig,rig.right,Move10Shoulder(rig.right)+R*.34f-U*.22f-F*Mathf.Lerp(-.12f,.26f,swing),k,0,true);
         }
         // Reach, pull, knee up, stand.
         void Move10Climbing(CastRig rig,Vector3 O,Vector3 F,Vector3 R,Vector3 U,float hip,float t){
