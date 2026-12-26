@@ -16,12 +16,13 @@ namespace Amherst
             public Vector2 crash8Blend;   // decaying offset after rejoining
             public void Crash8Fresh(){crash8=crash8Past=0;crash8Want=crash8Swerve=0;crash8Blend=default;}
         }
-        const int Crash8Slots=8;
+        const int Crash8Slots=16;
         sealed class Crash8Car {
             public GameObject go;public Rigidbody body;public BoxCollider box;public readonly SphereCollider[] wheels=new SphereCollider[4];
             public Neighbor car;public int uid,type,color;
             public bool active,parked,wreck,waiting;
             public float age,still,unseen,wait,travel,damage;
+            public int collide16Owner;     // police car or opponent + 1 (Collide16.cs)
             public Mesh dent;
         }
         readonly Crash8Car[] crash8Cars=new Crash8Car[Crash8Slots];
@@ -70,6 +71,7 @@ namespace Amherst
             s.body.centerOfMass=new Vector3(0,.55f,0);
             s.body.inertiaTensor=new Vector3(2400,2700,800);s.body.inertiaTensorRotation=Quaternion.identity;
             s.body.linearVelocity=velocity;s.body.angularVelocity=Vector3.zero;
+            Collide16Spawned(s,length,width);
             s.active=true;s.parked=s.wreck=s.waiting=false;s.age=s.still=s.unseen=s.wait=s.damage=0;
             s.type=type;s.car=null;
             crash8Woken++;
@@ -106,6 +108,7 @@ namespace Amherst
         // so that the solver shares the momentum.
         void Crash8Watch(){
             SolidShell();
+            Collide16Watch();
             var v=chassis.linearVelocity;
             var mine=new Vector2(v.x,-v.z);
             if(solidLive)for(int i=0;i<SolidCount;i++){
@@ -187,7 +190,7 @@ namespace Amherst
         void Crash8CarsTick(float dt){
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
-                if(s==null||!s.active)continue;
+                if(s==null||!s.active||s.collide16Owner!=0)continue;
                 var body=s.body;
                 var p=body.position;
                 var map=new Vector2(p.x,-p.z);
@@ -229,6 +232,7 @@ namespace Amherst
         }
         void Crash8Release(int i){
             var s=crash8Cars[i];
+            if(s.collide16Owner!=0)Collide16Released(s);
             if(s.car!=null&&s.car.crash8==i+1)s.car.crash8=0;
             s.car=null;s.active=false;
             // Quitting tears the cars down in any order: this one may already be gone.

@@ -179,8 +179,10 @@ namespace Amherst
             if(coop16On&&Coop16Police(dt))return;
             if(street13Stars==0){street13Alert=30;return;}
             int out_=0;
-            foreach(var c in street13Cops)if(c.on){
-                out_++;
+            for(int i=0;i<street13Cops.Length;i++){
+                var c=street13Cops[i];
+                if(!c.on)continue;
+                if(!Collide16Wrecked(i))out_++;       // a wreck is out of the chase
                 if((c.map-player).sqrMagnitude>330*330&&!Valley.Visible(c.at,3)){c.on=c.sent=false;c.go.SetActive(false);}
             }
             street13Spawn-=dt;
@@ -209,8 +211,9 @@ namespace Amherst
             if((street13Look_-=dt)>0)return;
             const float step=.25f;street13Look_=step;
             bool seen=false,near=false;
-            foreach(var c in street13Cops){
-                if(!c.on||(c.map-player).sqrMagnitude>Street13Sight*Street13Sight)continue;
+            for(int i=0;i<street13Cops.Length;i++){
+                var c=street13Cops[i];
+                if(!c.on||Collide16Wrecked(i)||(c.map-player).sqrMagnitude>Street13Sight*Street13Sight)continue;
                 near=true;
                 if(Street13Line(c.map,player)){seen=true;break;}
             }
@@ -254,6 +257,7 @@ namespace Amherst
                 if(taken){street13Crowded++;continue;}
                 street13Dry=0;
                 free.on=true;free.sent=false;free.map=q;free.speed=8;free.travel=free.stuck=free.rammed=free.repath=0;free.route=null;
+                Collide16Drop(System.Array.IndexOf(street13Cops,free));
                 free.goal=street13LastSeen;
                 free.forward=(player-q).normalized;
                 Street13Plan(free);
@@ -287,6 +291,9 @@ namespace Amherst
             if(close){c.body.position=c.at;c.body.rotation=c.turn;}
         }
         void Street13Drive(Street13Cop c,int index,float dt,ref bool planned){
+            c.rammed-=dt;
+            // Knocked loose: the body has it until it is back on its wheels (Collide16.cs).
+            if(Collide16Down(index))return;
             float d=(player-c.map).magnitude;
             if(street13Searching){
                 // Looking: to where they were last seen, then round about it.
@@ -296,7 +303,7 @@ namespace Amherst
                     c.repath=0;
                 }
             }else c.goal=street13Seen?player:street13LastSeen;
-            c.repath-=dt;c.rammed-=dt;
+            c.repath-=dt;
             if(c.repath<=0&&!planned){planned=true;Street13Plan(c);}
             while(c.route!=null&&c.next<c.route.Count&&(c.route[c.next]-c.map).sqrMagnitude<5*5)c.next++;
             bool direct=!street13Searching&&d<(c.route==null||c.next>=c.route.Count?60:28)&&Street13Line(c.map,player);
@@ -312,6 +319,7 @@ namespace Amherst
             if(street13Searching)want*=.6f;
             else if(direct&&!ram)want=Mathf.Min(want,Mathf.Max(0,(d-(Feet13?11:9))*.9f));
             if(c.sent)want=0;
+            else if(Collide16Live&&want>0)Collide16Steer(index,c.map,c.forward,c.speed,Collide16CopLength,Collide16CopWidth,false,20,ref want,ref target);
             var to=target-c.map;
             float facing=Heading(c.forward),turn=to.sqrMagnitude>.04f?Angle(facing,Heading(to)):0;
             if(Mathf.Abs(turn)>.8f)want=Mathf.Min(want,6);
@@ -320,7 +328,7 @@ namespace Amherst
             c.forward=Direction(facing);
             // Not through each other.
             foreach(var o in street13Cops){
-                if(o==c||!o.on)continue;
+                if(Collide16Live||o==c||!o.on)continue;
                 var rel=o.map-c.map;
                 if(rel.sqrMagnitude<30&&Vector2.Dot(rel,c.forward)>0&&Mathf.Abs(rel.x*c.forward.y-rel.y*c.forward.x)<1.9f)
                     c.speed=Mathf.Min(c.speed,o.speed*.7f);
@@ -336,6 +344,7 @@ namespace Amherst
             }else if(d<3.2f&&Vector2.Dot(player-c.map,c.forward)>0)c.speed=0;
             var next=c.map+c.forward*(c.speed*dt);
             if(c.speed>.1f&&town.InBuilding(next+c.forward*2.4f)){c.speed=0;next=c.map-c.forward*(2*dt);c.repath=Mathf.Min(c.repath,.3f);}
+            if(Collide16Live&&!Collide16Move(index,c.map,ref next,c.forward,ref c.speed,Collide16CopLength,Collide16CopWidth))return;
             c.travel+=(next-c.map).magnitude;
             c.map=next;
             c.stuck=c.speed<.5f&&d>30&&!c.sent?c.stuck+dt:0;
@@ -432,7 +441,7 @@ namespace Amherst
             bool flash=Mathf.Repeat(Valley.Time*3.2f,1)<.5f;
             foreach(var c in street13Cops){
                 if(c==null||!c.on)continue;
-                nearest=Mathf.Min(nearest,(c.map-player).magnitude);
+                if(!Collide16Wrecked(System.Array.IndexOf(street13Cops,c)))nearest=Mathf.Min(nearest,(c.map-player).magnitude);
                 if(!Valley.Visible(c.at+Vector3.up,3.5f))continue;
                 var pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one);
                 Street13Put(street13Black,street13Dark,pose);

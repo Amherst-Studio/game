@@ -686,6 +686,7 @@ namespace Amherst
                 }
             }
             if(coop16On)Coop16Obstacles(car,lane,dir,level,ref following,ref wait);
+            Collide16Traffic(car,lane,dir,level,ref following,ref wait);
             // A car left standing by someone on foot is still an obstacle.
             if(walking&&parkFloor==level){
                 var rel=parkedMap-lane;
@@ -747,6 +748,8 @@ namespace Amherst
                 }
                 // Nor into the player's car, driven or parked.
                 if(meters>0&&SolidBlocks(car,next,dir,level)){meters=car.speed=0;car.braking=true;car.playerAhead=true;}
+                // Nor into a police car or an opponent: unless too fast to stop, when it is a crash.
+                if(meters>0&&Collide16Blocks(car,next,dir)){meters=car.speed=0;car.braking=true;}
             }
             car.stuck=car.speed<.1f?car.stuck+dt:0;
             if(Crash8On&&meters>0)meters=Crash8Limit(car,meters);
