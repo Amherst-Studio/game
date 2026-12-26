@@ -183,25 +183,30 @@ namespace Amherst {
         void DrawPondSkips(){
             if(shoreSide==0||!walking||inspecting||Event.current.type!=EventType.Repaint)return;
             int best=RecordAt(skipRecords,shoreSide-1);
-            float x=(W-364)*.5f,y=H-135;
             string side=shoreSide==1?"SOUTH BEACH":"NORTH BEACH";
             bool aim=stone.phase==SkipPhase.Aim;
-            Fill(x,y,364,aim?84:64,Ink);Fill(x,y,3,aim?84:64,Gold);
-            Text(side+"   /   SKIPPING STONES",x+15,y+4,256,25,14,Mint,bold);
-            Right("BEST    "+best,x+263,y+4,85,25,14,Gold,bold);
             string caption;
-            if(aim){
-                caption="Press U when the marker hits green";
-                Fill(x+16,y+63,332,6,Muted);Fill(x+16+.56f*332,y+61,.22f*332,10,Mint);
-                Fill(x+14+stone.Mark*332,y+57,4,18,Gold);
-            }else if(stone.phase==SkipPhase.Flight){
+            if(aim)caption="Press U when the marker hits green";
+            else if(stone.phase==SkipPhase.Flight){
                 int n=DrawStoneFlight();
                 caption=n==0?"Watch the water":n==1?"1 skip":n+" skips";
             }else if(stone.phase==SkipPhase.Result){
                 caption=(stone.count==0?"Splash":stone.count==1?"1 skip":stone.count+" skips")+
                     (BothBeaches?"  /  Both beaches done":newSkipBest?"  /  New best":"")+"  /  U retry";
             }else caption=best>=5?"U   Skip again    /    J   See both scores":"U   Line up a stone    /    Try for 5 skips";
-            Text(Pad16.Text(caption),x+15,y+27,336,31,18,Milk,bold);
+            string line=Pad16.Text(caption);
+            int capSize=Fitted(line,336,18,13,bold);
+            float boxW=fit17Width>336?Mathf.Min(520,Mathf.Ceil(fit17Width)+30):364;
+            float x=(W-boxW)*.5f,y=H-135;
+            Fill(x,y,boxW,aim?84:64,Ink);Fill(x,y,3,aim?84:64,Gold);
+            Text(side+"   /   SKIPPING STONES",x+15,y+4,256,25,14,Mint,bold);
+            Right("BEST    "+best,x+boxW-101,y+4,85,25,14,Gold,bold);
+            if(aim){
+                float bar=boxW-32;
+                Fill(x+16,y+63,bar,6,Muted);Fill(x+16+.56f*bar,y+61,.22f*bar,10,Mint);
+                Fill(x+14+stone.Mark*bar,y+57,4,18,Gold);
+            }
+            Text(line,x+15,y+27,boxW-28,31,capSize,Milk,bold);
         }
         void CheckPondSkips(){
             for(int beach=1;beach<=2;beach++){
