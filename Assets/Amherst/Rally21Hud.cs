@@ -90,7 +90,8 @@ namespace Amherst
                 start="E   Start";
                 if(Pad16.UsingPad){keys="D-pad left car      right mode"+(e.First?"":"      X conditions");start="Left stick click   Start";}
             }
-            float x=(width-520)*.5f,y=height-372;
+            // On the right, so that the car and the start stay in view.
+            float x=width-546,y=height*.5f-180;
             Fill(x,y,520,300,Ink);Fill(x,y,520,3,Rally21Event.Orange);
             Text(title,x+24,y+12,472,30,23,Gold,bold);
             Text(about,x+24,y+44,472,22,15,Mute,normal);
@@ -118,7 +119,7 @@ namespace Amherst
             Fill(x-90,14,180,46,Shade);
             Text(clock,x-90,14,110,46,30,Milk,bold,TextAnchor.MiddleRight);
             Text(tenth,x+20,14,50,46,30,Milk,bold);
-            if(p>0)Text(penalty,x+96,20,90,34,18,Red,bold);
+            if(p>0){Fill(x+92,14,74,46,Shade);Text(penalty,x+92,14,74,46,18,Red,bold,TextAnchor.MiddleCenter);}
             if(e.SplitShown>0&&e.Gate>0){
                 int g2=e.HasGap?Mathf.RoundToInt(e.Gap*100):int.MaxValue;
                 int key=g2==int.MaxValue?g2-e.Gate:g2*16+e.Gate*4+e.Place;
@@ -160,7 +161,7 @@ namespace Amherst
             offerWas=e.Offer;
             int d=Mathf.RoundToInt(e.Damage*100);
             if(d!=damageStamp){damageStamp=d;damage="Damage: "+d+" % less power";}
-            if(d>0)Text(damage,width-330,height-176,300,22,14,Red,bold,TextAnchor.MiddleRight);
+            if(d>0){Fill(width-229,height-172,203,24,Shade);Text(damage,width-229,height-172,196,24,13,Red,bold,TextAnchor.MiddleRight);}
             if(e.RemarkLeft>0){
                 Fill(x-330,height-150,660,48,Shade);
                 Text("MARGE",x-316,height-146,70,40,13,Mint,bold);
@@ -201,7 +202,7 @@ namespace Amherst
                 }
                 result[8]=Context()+"   Continue";
             }
-            float x=(width-520)*.5f,y=height-372;
+            float x=width-546,y=height*.5f-180;
             Fill(x,y,520,300,Ink);Fill(x,y,520,3,Gold);
             Text(result[0],x+24,y+12,472,28,20,Gold,bold);
             Text(result[1],x+24,y+44,472,40,32,Milk,bold);
@@ -209,7 +210,7 @@ namespace Amherst
             Text(result[3],x+24,y+116,472,24,18,Mint,bold);
             for(int i=4;i<8;i++)Text(result[i],x+24,y+148+(i-4)*24,472,22,15,Milk,normal);
             Text(result[8],x+24,y+262,472,28,17,Gold,bold);
-            if(e.RemarkLeft>0)Text(e.Remark,x-60,y-34,640,28,16,Milk,normal,TextAnchor.MiddleCenter);
+            if(e.RemarkLeft>0){Fill(x,y+304,520,34,Shade);Text("MARGE",x+14,y+304,60,34,13,Mint,bold);Text(e.Remark,x+78,y+304,432,34,15,Milk,normal);}
         }
 
         static void Fill(float x,float y,float w,float h,Color c,float round=0){

@@ -495,10 +495,13 @@ Shader "Hidden/Amherst/GroundMix" {
               // Gravel and dirt tracks.
               float gravelD=metres.b+rag*1.8;
               float gravelIn=smoothstep(-aa-.04,aa+.04,gravelD);
+              // A rally track has no kept edge: earth and grass creep in, stones lie outside.
+              bool rally=_Rally21>.5 && ground.a>.66 && ground.a<.945;
+              if(rally)gravelIn=smoothstep(-.34,.3,metres.b+(grit-.5)*.55+(noise(p*1.3)-.5)*.5+(fleck-.5)*.3);
               float3 gravel=lerp(stone*1.86,clay*1.32,.55)*float3(1.09,1.01,.91)*(.7+.34*grit+.3*fleck);
               gravel=lerp(gravel,clay*.8,.35*smoothstep(.55,.8,patchy));
               // Rally track (Rally21Track.cs): A marks it, lower for mud; R wheel lines, G loose stones.
-              if(_Rally21>.5 && ground.a>.66 && ground.a<.945) {
+              if(rally) {
                   float ruts=saturate(ground.r*4.25), stones=saturate(ground.g*4.25), mud=1.-smoothstep(.79,.89,ground.a);
                   gravel=lerp(gravel,stone*2.1*(.45+1.1*fleck),stones*.6);
                   gravel*=1.-.27*ruts;

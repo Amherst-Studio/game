@@ -475,7 +475,8 @@ namespace Amherst
         void Radar15DrawMarks(Homecoming game,float x,float y,float w,float h){
             var player=Valley.PlayerMap;
             float heading=radar15ViewHeading;
-            Radar15Route(game.Radar15Route,game.Radar15Next,player,heading,x,y,w,h,Radar15Gold,3.2f);
+            if(Rally21.Running>=0)Radar15RouteList(game.Line21(),player,heading,x,y,w,h,Rally21Event.Orange,3.4f);      // the stage itself
+            else Radar15Route(game.Radar15Route,game.Radar15Next,player,heading,x,y,w,h,Radar15Gold,3.2f);
             Radar15Route(game.Radar15MissionRoute,0,player,heading,x,y,w,h,Radar15Mint,3f);
             if(radar15HasWay)Radar15RouteList(radar15WayRoute,player,heading,x,y,w,h,new Color(.95f,.55f,.28f),2.6f);
 

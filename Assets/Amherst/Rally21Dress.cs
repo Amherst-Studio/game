@@ -39,7 +39,8 @@ namespace Amherst
             Shapes();
             Roads();
             foreach(var stage in Rally21.Stages){
-                Arch(stage,stage.start,"START");Arch(stage,stage.finish,"FINISH");
+                Arch(stage,stage.start,"START",Ink.Green);Arch(stage,stage.finish,"FINISH",Ink.Green);
+                for(int k=0;k<stage.splits.Length;k++)Arch(stage,stage.splits[k],"SPLIT "+(k+1),Ink.Blue);
                 StartArea(stage);
                 Boards(stage);
                 Corners(stage);
@@ -112,22 +113,22 @@ namespace Amherst
             solids.Add(new WorldData.Footprint{low=true,rally=true,tall=tall,center=p,half=new Vector2(halfAcross,halfAlong),cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=System.Array.Empty<Vector2>()});
         }
 
-        void Arch(Rally21Stage s,float along,string word){
+        void Arch(Rally21Stage s,float along,string word,Ink beam){
             Vector2 p=s.Point(along),way=s.Way(along);
             float post=Edge(s,along)+1;
             var m=new Build();
             foreach(int side in new[]{-1,1}){
-                m.Box(new Vector3(side*post-.14f,-.4f,-.14f),new Vector3(side*post+.14f,4.6f,.14f),Ink.White);
+                m.Box(new Vector3(side*post-.14f,-.4f,-.14f),new Vector3(side*post+.14f,4.75f,.14f),Ink.White);
                 for(int k=0;k<4;k++)m.Box(new Vector3(side*post-.15f,.3f+k*1.1f,-.15f),new Vector3(side*post+.15f,.85f+k*1.1f,.15f),Ink.Red);
                 var at=s.Beside(along,side*post);
                 Solid(at,way,.2f,.2f);clear.Add(new Vector3(at.x,at.y,1.5f));
             }
-            m.Box(new Vector3(-post,3.7f,-.1f),new Vector3(post,4.7f,.1f),Ink.Green);
+            m.Box(new Vector3(-post,3.55f,-.1f),new Vector3(post,4.85f,.1f),beam);
             float wide=post*2-.5f;
-            m.Words("QUABBIN RALLY CLUB",new Vector3(0,4.22f,-.11f),wide,.5f,Ink.White,false);
-            m.Words("QUABBIN RALLY CLUB",new Vector3(0,4.22f,.11f),wide,.5f,Ink.White,true);
-            m.Words(word,new Vector3(0,3.8f,-.11f),wide,.32f,Ink.Yellow,false);
-            m.Words(word,new Vector3(0,3.8f,.11f),wide,.32f,Ink.Yellow,true);
+            m.Words("QUABBIN RALLY CLUB",new Vector3(0,4.48f,-.11f),wide,.5f,Ink.White,false);
+            m.Words("QUABBIN RALLY CLUB",new Vector3(0,4.48f,.11f),wide,.5f,Ink.White,true);
+            m.Words(word,new Vector3(0,3.88f,-.11f),wide,.42f,Ink.Yellow,false);
+            m.Words(word,new Vector3(0,3.88f,.11f),wide,.42f,Ink.Yellow,true);
             Put(Single,s,p,way).mesh=Keep(m.Mesh("rally arch"));
         }
 
@@ -313,7 +314,8 @@ namespace Amherst
             shapes[Barrier]=Keep(bar.Mesh("rally barrier"));
         }
 
-        internal enum Ink { White,Black,Red,Yellow,Orange,Straw,Wood,Green }
+        internal enum Ink { White,Black,Red,Yellow,Orange,Straw,Wood,Green,Blue }
+        internal const int Inks=9;
 
         // Boxes and flat faces coloured from a palette of one row, so that every shape needs one material.
         sealed class Build
@@ -324,7 +326,7 @@ namespace Amherst
             // Corners clockwise as seen from the front.
             public void Flat(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Ink ink){
                 int n=v.Count;v.Add(a);v.Add(b);v.Add(c);v.Add(d);
-                var at=new Vector2(((int)ink+.5f)/8,.5f);
+                var at=new Vector2(((int)ink+.5f)/Inks,.5f);
                 for(int i=0;i<4;i++)uv.Add(at);
                 t.Add(n);t.Add(n+1);t.Add(n+2);t.Add(n);t.Add(n+2);t.Add(n+3);
             }
@@ -386,10 +388,10 @@ namespace Amherst
         partial void TrackStart21(){
             rally21Props=Rally21Props.For(data);
             rally21Paint=Valley.NewMaterial("Lit");
-            rally21Ink=new Texture2D(8,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
+            rally21Ink=new Texture2D(Rally21Props.Inks,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
             rally21Ink.SetPixels32(new[]{
                 new Color32(225,225,218,255),new Color32(24,24,26,255),new Color32(184,36,30,255),new Color32(238,190,26,255),
-                new Color32(235,98,16,255),new Color32(196,160,82,255),new Color32(112,82,52,255),new Color32(34,84,58,255)});
+                new Color32(235,98,16,255),new Color32(196,160,82,255),new Color32(112,82,52,255),new Color32(34,84,58,255),new Color32(28,66,128,255)});
             rally21Ink.Apply(false,true);
             if(rally21Paint!=null){
                 rally21Paint.SetTexture("_BaseMap",rally21Ink);rally21Paint.SetColor("_BaseColor",Color.white);

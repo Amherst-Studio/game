@@ -382,7 +382,10 @@ namespace Amherst
         // The car back on the track, on its wheels, facing along it, rolling at this speed: a rewind, a reset, the start line.
         // Damage stays. across: metres to the right of the line.
         internal void PutBack21(int stage,float along,float speed,float across=0){
-            var s=Rally21.Stages[stage];Vector2 map=s.Beside(along,across);float bearing=s.Bearing(along);
+            var s=Rally21.Stages[stage];Set21(s.Beside(along,across),s.Bearing(along),speed);
+        }
+        internal void SetPlace21(Vector2 map,float bearing)=>Set21(map,bearing,0);
+        void Set21(Vector2 map,float bearing,float speed){
             bool done=false,far=(map-player).sqrMagnitude>150*150;
             PutBack21Drive(map,bearing,speed,ref done);
             if(!done){

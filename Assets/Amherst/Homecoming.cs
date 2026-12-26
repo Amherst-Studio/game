@@ -485,6 +485,7 @@ namespace Amherst
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=View17?walking?53:hood?63:48.5f+v*.25f:walking?58:hood?69:54+v*.26f;
             if(walking)FinishWalkCamera(dt);
+            else if(hood)Cabin21(dt);
         }
         // A narrower, slightly lower view makes streets close in and houses stand taller. -noview17 is the view before.
         static readonly bool View17=!Valley.Off("view17");

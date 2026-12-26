@@ -25,6 +25,17 @@ namespace Amherst
         partial void EventLate21(float dt){if(event21!=null)event21.Late(dt);}
         partial void EventReset21(){if(event21!=null)event21.Jumped();}
         partial void EventDispose21(){if(event21!=null){event21.Dispose();event21=null;}}
+        // The stage ahead of the car, for the radar.
+        readonly List<Vector2> line21=new List<Vector2>(48);int line21At=-1;
+        internal List<Vector2> Line21(){
+            int from=event21==null?0:(int)(event21.Along/5);
+            if(from!=line21At||line21.Count==0){
+                line21At=from;line21.Clear();
+                var s=Rally21.Stages[Rally21.Running];
+                for(int k=1;k<40&&(from+k)*5<s.finish+5;k++)line21.Add(s.Point((from+k)*5));
+            }
+            return line21;
+        }
         internal bool Showing21=>event21!=null&&!down21[3]&&(event21.Now!=Rally21Event.State.Idle||event21.Fade>0);
         // A crash or a hole during a run ends beside the track, not on the nearest road.
         bool Recover21()=>event21!=null&&!down21[3]&&event21.Rescue();
@@ -607,8 +618,7 @@ namespace Amherst
                 if(live&&s.index!=Stage)continue;
                 if(bare)Arch(s,s.start,p,0);
                 if(!live)continue;
-                for(int k=0;k<2;k++)Arch(s,s.splits[k],p,Gate>k?2:1);
-                if(bare)Arch(s,s.finish,p,3);
+                if(bare){for(int k=0;k<2;k++)Arch(s,s.splits[k],p,Gate>k?2:1);Arch(s,s.finish,p,3);}
                 Lights(s);
             }
         }
@@ -632,7 +642,7 @@ namespace Amherst
             if(Now==State.Run&&Rally21.Clock>3)return;
             Looks();
             var at=g.GroundPoint(s.Point(s.start));var turn=Quaternion.Euler(0,s.Bearing(s.start)*Mathf.Rad2Deg,0);
-            for(int i=0;i<3;i++)Box(Now==State.Run?green:i<lamps?red:white,at+turn*new Vector3(i*.7f-.7f,3.45f,0),turn,new Vector3(.42f,.42f,.12f));
+            for(int i=0;i<3;i++)Box(Now==State.Run?green:i<lamps?red:white,at+turn*new Vector3(i*.7f-.7f,3.3f,0),turn,new Vector3(.42f,.42f,.12f));
         }
         void Box(Material m,Vector3 at,Quaternion turn,Vector3 size){
             if(!m||!cube)return;

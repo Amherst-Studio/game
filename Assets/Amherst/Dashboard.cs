@@ -127,9 +127,12 @@ namespace Amherst
             string obj=Pad16.Text(Objective());
             int objSize=Fitted(obj,260,17,13,bold);
             float boxW=fit17Width>260?Mathf.Min(420,Mathf.Ceil(fit17Width)+22):280;
+            bool rally=Rally21.Running>=0;       // a stage is on: no other goal, no way there
+            if(!rally){
             Fill(26,23,boxW,59,shade);Fill(26,23,3,59,Gold);
             Text(Act<5?$"{Act+1:00}   /   "+chapters[Act].ToUpperInvariant():"FREE ROAM",42,26,256,22,12,Gold,bold);
             Text(obj,42,43,boxW-20,30,objSize,Milk,bold);
+            }
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
@@ -139,7 +142,7 @@ namespace Amherst
             Center("N",208,H-183,24,20,12,Milk,bold);
             Text(StreetName(),36,H-55,194,28,16,Milk,bold);
             Text("© OpenStreetMap contributors  ·  ODbL",27,H-21,287,16,11,Milk);}
-            if(target>=0){
+            if(target>=0&&!rally){
                 var to=Destination(target);
                 Fill(25,H-238,214,49,shade);
                 Text(to.name,36,H-238,194,25,16,Milk,bold);

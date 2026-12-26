@@ -59,7 +59,6 @@ namespace Amherst
                 if(!section.drive&&road[k]>-.15f)continue;
                 int p=4*k;
                 bool owned=page[p+3]>=128;
-                if(d>wide&&owned)continue;
                 byte gravel=(byte)Mathf.Clamp(128+(wide-d)*60,0,255);
                 if(!owned){page[p]=page[p+1]=0;page[p+2]=gravel;}
                 else page[p+2]=(byte)Mathf.Max(page[p+2],gravel);
