@@ -16,6 +16,7 @@ public static class People20Build
     static string Source=>Environment.GetEnvironmentVariable("PEOPLE20_SOURCE")??"/Volumes/2TB_SFP/Amherst-Studio/MetaHuman-Test/Export";
 
     // game2 holds the people in Epic's own clothes and hair (wear.py); the others still come from game (dress.py).
+    static string Fine=>$"{Source}/{Hero}/epic";
     static string Dressed(string n)=>Directory.Exists($"{Source}/{n}/game2")?$"{Source}/{n}/game2":$"{Source}/{n}/game";
 
     // ------------------------------------------------------------------ who
@@ -76,6 +77,8 @@ public static class People20Build
             }
             foreach(var n in names)foreach(var f in Directory.GetFiles(Dressed(n),n+"_*").Where(f=>!f.Contains("picture")&&!f.EndsWith(".blend")))
                 Copy(f,$"{Work}People/{n}/{Path.GetFileName(f)}");
+            // The hero close by is Epic's High quality build with every map as Epic made it (hero1_build.py to hero5_deliver.py).
+            if(Directory.Exists(Fine))foreach(var f in Directory.GetFiles(Fine,Hero+"_*"))File.Copy(f,$"{Work}People/{Hero}/{Path.GetFileName(f)}",true);
         }finally{AssetDatabase.StopAssetEditing();}
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
@@ -198,6 +201,39 @@ public static class People20Build
         m.enableInstancing=true;EditorUtility.SetDirty(m);
         return m;
     }
+    // One part of the High quality hero with URP's own Lit shader: colour, bumps and shine from Epic's maps, fine pores or weave on top.
+    static Material Epic(string kind){
+        string dir=$"{Work}People/{Hero}/",at=$"{dir}{kind}.mat";
+        string part=kind switch{"head"=>"face","headbody"=>"body","headeyeL"=>"eyeL","headeyeR"=>"eyeR","headteeth"=>"teeth","headshoes"=>"shoes","hairlashes"=>"lashes","hairbrows"=>"brows","coat"=>"shirt","trousers"=>"shorts",_=>kind};
+        bool strands=kind.StartsWith("hair");
+        Texture2D Map(string what,bool colour,bool bump=false){
+            string file=$"{dir}{Hero}_{what}.png";if(!File.Exists(file))return null;
+            var t=(TextureImporter)AssetImporter.GetAtPath(file);
+            t.textureType=bump?TextureImporterType.NormalMap:TextureImporterType.Default;t.sRGBTexture=colour;t.maxTextureSize=4096;t.anisoLevel=4;t.filterMode=FilterMode.Trilinear;
+            t.mipmapEnabled=true;t.streamingMipmaps=true;t.textureCompression=TextureImporterCompression.CompressedHQ;
+            if(colour&&strands){t.alphaIsTransparency=true;t.mipMapsPreserveCoverage=true;t.alphaTestReferenceValue=.35f;}
+            t.SaveAndReimport();return AssetDatabase.LoadAssetAtPath<Texture2D>(file);
+        }
+        // Written into the same file, so its id and everything that points at it stay.
+        var m=AssetDatabase.LoadAssetAtPath<Material>(at);
+        if(!m){m=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(m,at);}
+        else{var fresh=new Material(Shader.Find("Universal Render Pipeline/Lit"));m.shader=fresh.shader;m.CopyPropertiesFromMaterial(fresh);m.shaderKeywords=new string[0];UnityEngine.Object.DestroyImmediate(fresh);}
+        m.name=kind;var look=Map(part+"_color",true);if(look)m.SetTexture("_BaseMap",look);
+        m.SetColor("_BaseColor",part=="shirt"?new Color32(0x5b,0x6b,0x5a,255):part=="shorts"?new Color32(0x3a,0x46,0x57,255):Color.white);
+        m.SetFloat("_Metallic",0);
+        var bumps=Map(part+"_normal",false,true);if(bumps){m.SetTexture("_BumpMap",bumps);m.EnableKeyword("_NORMALMAP");}
+        var mask=Map(part+"_mask",false);
+        if(mask){m.SetTexture("_MetallicGlossMap",mask);m.SetTexture("_OcclusionMap",mask);m.EnableKeyword("_METALLICSPECGLOSSMAP");m.EnableKeyword("_OCCLUSIONMAP");m.SetFloat("_Smoothness",1);}
+        else m.SetFloat("_Smoothness",part.StartsWith("eye")?.92f:part=="teeth"?.6f:part=="body"?.35f:part=="lashes"?.2f:.3f);   // the body's shine is the middle of the face's: Epic's map of it comes out blank
+        var (fine,times,much)=part=="face"||part=="body"?("pores",44f,.7f):part=="shirt"?("knit",40f,.6f):part=="shorts"?("weave",40f,.6f):("",0f,0f);
+        if(fine!=""){m.SetTexture("_DetailNormalMap",Map(fine+"_normal",false,true));m.SetTextureScale("_DetailAlbedoMap",Vector2.one*times);m.SetFloat("_DetailNormalMapScale",much);m.EnableKeyword("_DETAIL_MULX2");}
+        if(strands){
+            m.SetFloat("_AlphaClip",1);m.SetFloat("_Cutoff",.35f);m.EnableKeyword("_ALPHATEST_ON");m.SetOverrideTag("RenderType","TransparentCutout");m.renderQueue=2450;m.SetFloat("_Cull",0);m.doubleSidedGI=true;
+            // Strips would mirror the surroundings like one grey sheet; strands do not.
+            m.SetFloat("_EnvironmentReflections",0);m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+        }
+        m.enableInstancing=true;EditorUtility.SetDirty(m);return m;
+    }
     static People20Library.Person Person(string name){
         string dir=$"{Work}People/{name}/",near=$"{dir}{name}_near.fbx",mid=$"{dir}{name}_mid.fbx";
         foreach(var f in new[]{near,mid}){
@@ -211,7 +247,7 @@ public static class People20Build
         if(n.textureType!=TextureImporterType.NormalMap){n.textureType=TextureImporterType.NormalMap;n.maxTextureSize=name==Hero?2048:1024;n.SaveAndReimport();}
         var normal=AssetDatabase.LoadAssetAtPath<Texture2D>(bump);
         var sheets=Directory.GetFiles(dir,name+"_look*.png").OrderBy(f=>f).Select(f=>f.Replace('\\','/')).ToArray();
-        bool hero=name==Hero;
+        bool hero=name==Hero,epic=hero&&File.Exists(dir+name+"_face_color.png");
 
         var body=new GameObject(name);
         var model=(GameObject)UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(near),body.transform,false);
@@ -222,7 +258,7 @@ public static class People20Build
         var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         foreach(var s in skins){
             string part=s.name.Contains("_near_")?s.name.Substring(s.name.LastIndexOf('_')+1):"head";
-            s.sharedMaterials=new[]{part=="hair"&&File.Exists($"{dir}{name}_hair.png")?Strands(name):Sheet(name,sheets[0],normal,hero?(part=="top"?"coat":part):"look0")};
+            s.sharedMaterials=new[]{epic?Epic(part=="top"?"coat":part):part=="hair"&&File.Exists($"{dir}{name}_hair.png")?Strands(name):Sheet(name,sheets[0],normal,hero?(part=="top"?"coat":part):"look0")};
             s.quality=SkinQuality.Bone4;s.updateWhenOffscreen=false;
             if(part=="head"){rig.skin=s;s.transform.SetAsFirstSibling();}
         }
@@ -236,7 +272,7 @@ public static class People20Build
         holder.transform.SetLocalPositionAndRotation(rig.skin.transform.localPosition,rig.skin.transform.localRotation);holder.transform.localScale=rig.skin.transform.localScale;
         var to=holder.AddComponent<SkinnedMeshRenderer>();
         to.sharedMesh=from.sharedMesh;to.bones=from.bones.Select(b=>bones[b.name]).ToArray();to.rootBone=from.rootBone?bones[from.rootBone.name]:null;
-        to.sharedMaterials=rig.skin.sharedMaterials;to.enabled=false;rig.mid=to;
+        to.sharedMaterials=epic?new[]{Sheet(name,sheets[0],normal,"middle")}:rig.skin.sharedMaterials;to.enabled=false;rig.mid=to;
         UnityEngine.Object.DestroyImmediate(other);
         if(hero)Coat(rig,skins.FirstOrDefault(s=>s.name.EndsWith("_top")),bones);
         // How far the back reaches behind the chest bone: bags hang there.
