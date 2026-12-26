@@ -1,0 +1,256 @@
+using System;
+using UnityEngine;
+using static Amherst.WorldData;
+using RoutineTimer22 = System.Diagnostics.Stopwatch;
+
+namespace Amherst
+{
+    internal sealed partial class KerbsideProps
+    {
+        internal bool RoutineSolid22(Vector2 p) => Solid(p);
+    }
+
+    public sealed partial class Homecoming
+    {
+        // The activities calendar already persists the number of midnights, including
+        // time skipped during a job. Monday is zero. No wall clock or extra save.
+        bool? routineEnabled22;
+        bool RoutineOn22 => routineEnabled22 ??= StreetLife && !Valley.Off("routine22");
+        internal bool CpuKerbs22 => RoutineOn22 && (coop16ServerOn || Valley.Headless);
+        static float Range22(float d2) => d2<78*78 ? 1 : Mathf.SmoothStep(1,0,(Mathf.Sqrt(d2)-78)/17);
+        int routineGuestDay22, routineFallbackDay22;
+        float routineLastHour22 = -1;
+        int RoutineDay22 => coop16Client ? routineGuestDay22 :
+            (missions13 != null ? missions13Day : routineFallbackDay22) % 7;
+
+        readonly struct Day22
+        {
+            public readonly int day, minute;
+            public readonly bool wet;
+            public Day22(int day, float hour, bool wet)
+            {
+                this.day = day;
+                minute = Mathf.FloorToInt(hour * 60 + .0001f);
+                this.wet = wet;
+            }
+            public bool At(int start, int end) => minute >= start && minute < end;
+            public bool School => day < 5 && (At(405,530) || At(855,975));
+            public bool Pickup => day < 5 && At(360,600);
+            public bool Mail => day < 6 && At(545,950);
+            public bool Delivery => At(600,1110);
+            public bool Market => day == 5 && At(480,780);
+            public bool Night => minute < 330;
+            public bool Exercise => !wet && (At(330,535) || At(990,1170));
+            public bool Stroll => !wet && At(1035,1280);
+            public bool Lunch => At(690,825);
+            public bool Change => day < 5 && At(470,1026) && (minute % 60 >= 50 && minute % 60 < 55 || minute % 60 < 6);
+            public int Salt => day * 48 + minute / 30;
+        }
+
+        Day22 Now22 => new Day22(RoutineDay22, Valley.Hour, Valley.Weather == 2 || Valley.Rain > .25f);
+
+        // Spares above StreetKit.Item.Straps in the existing replicated U16 wardrobe.
+        const int Dog22 = 1 << 9, Parcel22 = 1 << 10, Student22 = 1 << 11,
+                  Lunch22 = 1 << 12, Child22 = 1 << 13, Stroll22 = 1 << 14, Worker22 = 1 << 15;
+        const int Pack22 = 1 << (int)StreetKit.Item.Backpack, Bag22 = 1 << (int)StreetKit.Item.Shoulder;
+        const int Kit22 = Pack22 | Bag22 | (1 << (int)StreetKit.Item.Tote);
+        const int Special22 = Dog22 | Parcel22 | Student22 | Lunch22 | Child22 | Stroll22 | Worker22;
+
+        // Sum disjoint call sites, including the extra draw submissions, only while
+        // the probe samples. No frame timer or GC queries in ordinary play.
+        bool routineMeasuring22;
+        long routineTicks22, routineBytes22;
+        readonly struct Sample22 : IDisposable
+        {
+            readonly Homecoming game;
+            readonly long start, bytes;
+            public Sample22(Homecoming g)
+            {
+                game = g;
+                bytes = GC.GetAllocatedBytesForCurrentThread();
+                start = RoutineTimer22.GetTimestamp();
+            }
+            public void Dispose()
+            {
+                if (ReferenceEquals(game,null)) return;
+                game.routineTicks22 += RoutineTimer22.GetTimestamp() - start;
+                game.routineBytes22 += GC.GetAllocatedBytesForCurrentThread() - bytes;
+            }
+        }
+        Sample22 Measure22() => routineMeasuring22 ? new Sample22(this) : default;
+
+        static bool Campus22(Valley.District d) => d == Valley.District.Campus || d == Valley.District.College;
+
+        // Spend the usual peak number of walkers in pulses. Between bells leave
+        // space, so a stationary spectator sees fresh walkers arriving twice.
+        int RoutineTarget22(Vector2 p, int normal)
+        {
+            using var sample = Measure22();
+            var t = Now22;
+            if (t.Night) return Mathf.Min(2,normal);
+            var d = DistrictOf(p);
+            if (Campus22(d) && t.At(450,1080))
+                return t.Change ? Mathf.Min(FolkCapacity-16, Mathf.RoundToInt(normal * 1.18f)) :
+                    Mathf.RoundToInt(normal * .52f);
+            if (d == Valley.District.Downtown && t.At(570,990))
+                return t.Market || t.Lunch ? Mathf.Min(FolkCapacity-16, Mathf.RoundToInt(normal * 1.12f)) :
+                    Mathf.RoundToInt(normal * .68f);
+            return normal;
+        }
+
+        bool RoutineCompany22(Folk f)
+        {
+            using var sample = Measure22();
+            var p = f.map;
+            var t = Now22;
+            var district = DistrictOf(p);
+            float roll = Valley.Hash01(p.x,p.y,t.Salt);
+            // Replace the all-day random jogging choice on the normal walk spawner.
+            if (f.jogger) { f.jogger = false; f.speed = 1.35f; }
+            if (folkWalks.Kind(p) != FolkWalks.Walk || FolkOnRoad(p)) return false;
+            if (Campus22(district) && t.Change && roll < .86f)
+            {
+                f.wear = (f.wear & ~Kit22) | Pack22 | Student22;
+                f.speed = 1.48f + roll * .42f;
+                return true;
+            }
+            if (district == Valley.District.Downtown && t.Lunch && roll < .57f)
+            {
+                f.wear = (f.wear & ~Kit22) | Lunch22 | (roll < .26f ? Bag22 : 1 << (int)StreetKit.Item.Tote);
+                f.speed = 1.12f + roll * .65f;
+                // Some head down the walk together. The others keep their ordinary
+                // StreetLife meetings, phones and seats.
+                return roll < .32f;
+            }
+            if (t.Exercise && roll < .19f)
+            {
+                f.jogger = true;
+                f.speed = 2.55f + roll * 3.1f;
+                f.wear = 0;
+                return true;
+            }
+            if (t.Exercise && roll < .31f && DogStart22(f))
+            {
+                f.wear = Dog22;
+                f.speed = 1.12f;
+                return true;
+            }
+            if (t.Stroll && roll < .67f)
+            {
+                f.wear |= Stroll22;
+                f.speed = .87f + .27f * roll;
+                return true;
+            }
+            return false;
+        }
+
+        // Dog poses follow the last valid patch of path. Never place a dog in the
+        // carriageway when a walker rounds a kerb or a thin corner.
+        sealed partial class Folk
+        {
+            internal Vector2 dog22;
+            internal float dogYaw22, dogStride22;
+            internal int dogOwner22;
+            internal float grow22, height22, width22;
+        }
+        bool DogStart22(Folk f)
+        {
+            int count = 0;
+            foreach (var other in folks)
+                if (other.alive && (other.wear & Dog22) != 0 && ++count >= 3) return false;
+            var d = Direction(f.heading);
+            var p = f.map + d*.62f + new Vector2(-d.y,d.x)*.46f;
+            if (folkWalks.Kind(p) != FolkWalks.Walk || !Clear22(p,.18f)) return false;
+            f.dog22 = p;
+            f.dogYaw22 = f.heading;
+            f.dogStride22 = 0;
+            f.dogOwner22 = f.id;
+            return true;
+        }
+
+        bool Hidden22(Vector2 p, float radius)
+        {
+            if (coop16On && !coop16Client && Coop16Nearest2(p) < 65*65) return false;
+            return !Valley.Visible(data.World(p,1),radius);
+        }
+
+        // One clear patch, including the surveyed walls which the walk raster
+        // alone cannot see, and the rendered furniture of the resident cell.
+        bool Clear22(Vector2 p, float radius)
+        {
+            if (!town.Resident(Cell(p)) || town.KerbsideBarrier(p,radius) ||
+                (RoadNear(p,out var r) && r.distance <= r.width + radius) ||
+                town.Blocked(p,radius) || town.InBuilding(p) || ParkedAt(p,radius) ||
+                town.KerbsideTrunk(p,radius+.18f) || (kerbside != null && kerbside.RoutineSolid22(p))) return false;
+            propScratch.Clear();
+            KerbsideProps.Near(p,radius,propScratch);
+            return propScratch.Count == 0;
+        }
+        float Lift22(Vector2 p) => Mathf.Max(folkWalks.Lift(p),town.WalkLift(p));
+
+        // Exchange one unseen ordinary pedestrian for a stop, courier or stall
+        // assignment. Leave the same co-op reserve as StreetNewAt.
+        Folk PlaceFolk22(Vector2 p, Vector2 face, int wear, float scale = 1)
+        {
+            if (!folkReady || folkPrefill != 0 || !folkWalks.Built(Cell(p)) ||
+                !FolkFree(p,.85f) || !Clear22(p,.24f)) return null;
+            bool hidden = Hidden22(p,2.5f);
+            if (!hidden && (coop16On && !coop16Client ? Coop16Nearest2(p) : (p-FolkEye).sqrMagnitude) < 65*65) return null;
+            if (folkAlive >= Mathf.Min(FolkCapacity-2,folkTarget+coop16FarFolk))
+            {
+                int take = -1;
+                float far = 22*22;
+                for (int i=0; i<folks.Length; i++)
+                {
+                    var f = folks[i];
+                    if (!f.alive || f.rag != null || f.pinned || f.lead >= 0 || f.partner >= 0 ||
+                        f.state != FolkState.Walking || (f.wear & Special22) != 0) continue;
+                    float d = (f.map-FolkEye).sqrMagnitude;
+                    if (d > far && Hidden22(f.map,3)) { far = d; take = i; }
+                }
+                // A server has no frustum. The 16 StreetLife reserve slots
+                // are also used for ordinary bus stops and bench occupants.
+                if (take>=0) FolkRemove(take);
+                else if (folkAlive>=FolkCapacity-6) return null;
+            }
+            int slot = StreetNewAt(p,Heading(face-p));
+            if (slot < 0) return null;
+            var person = folks[slot];
+            person.wear = wear;
+            person.face = face;
+            person.state = FolkState.Standing;
+            person.act = Doing.Bus;
+            person.clock = 1e6f;
+            person.lift = Lift22(p);
+            person.height22 = person.scale * scale;
+            person.width22 = person.wide * scale;
+            person.grow22 = hidden ? 1 : 0;
+            Size22(person);
+            return person;
+        }
+        static void Size22(Folk f)
+        {
+            float size = Mathf.SmoothStep(.01f,1,f.grow22);
+            f.scale = f.height22 * size;
+            f.wide = f.width22 * size;
+        }
+
+        void WeatherStep22(Folk f,float dt)
+        {
+            if ((f.wear & (Worker22|Child22)) != 0 && f.grow22 < 1)
+            {
+                f.grow22 = Mathf.Min(1, f.grow22+dt*1.8f);
+                Size22(f);
+            }
+            if ((f.wear & Student22)!=0 && !Now22.Change) f.wear &= ~Student22;
+            if ((f.wear & Lunch22)!=0 && !Now22.Lunch) f.wear &= ~Lunch22;
+            if (!f.jogger && (f.wear & Stroll22) == 0) return;
+            if (f.sprinted || f.flee > 0 || f.hurt) return;
+            var t = Now22;
+            if (f.jogger ? t.Exercise : t.Stroll) return;
+            f.speed = Mathf.MoveTowards(f.speed, t.wet ? 1.64f : 1.32f, 1.8f*dt);
+            if (f.speed < 1.85f) f.jogger = false;
+            if (f.speed >= 1.30f) f.wear &= ~Stroll22;
+        }
+    }
+}

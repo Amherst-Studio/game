@@ -322,6 +322,7 @@ namespace Amherst
                 for(int k=0;k<folks.Length;k++){
                     var f=folks[k];
                     if(!f.alive||f.state!=FolkState.Standing||folkWalks.Kind(f.map)!=FolkWalks.None||Cell(f.map)!=key)continue;
+                    if(RoutineOn22&&(f.wear&Worker22)!=0&&f.act==Doing.Bus)continue;
                     if(!Valley.Visible(data.World(f.map,1),1.5f)||(f.map-eye).sqrMagnitude>40*40)FolkRemove(k);
                     else{f.state=FolkState.Walking;f.act=Doing.None;f.pace=0;f.think=0;}
                 }
