@@ -799,6 +799,7 @@ namespace Amherst
             if(On(Valley.Sys.Errands))try{ErrandsMap(in view);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(On(Valley.Sys.Missions))try{MissionsMap(in view);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
             Events16Map(in view);      // the encounters start themselves and need no system
+            Tuning20Map(in view);
         }
     }
 }

@@ -9,7 +9,9 @@ namespace Amherst
     static class Shops15Places
     {
         internal const int Food=0,Look=1,Garage=2,Home=3,Bank=4;
-        internal const int Count=24;
+        internal const int Count=25;
+        // The tuning shop (Upgrades20Shop.cs). Last in the list, so that the homes keep their numbers.
+        internal static readonly Vector2 Tuning=new Vector2(-422.6f,1447f),TuningStreet=new Vector2(-402.8f,1449f);
         internal const int FoodPlaces=8,FoodItems=6,Paints=24,Looks=3,Homes=4;
 
         internal struct Place
@@ -57,7 +59,8 @@ namespace Amherst
             new Place{name="Campus machine",door=new Vector2(-1079f,16f),park=new Vector2(-1105f,48f),kind=Bank},
             new Place{name="North machine",door=new Vector2(-719f,-2302f),park=new Vector2(-713f,-2309f),kind=Bank},
             new Place{name="Mall machine",door=Shops15Mall(-5f,224f),park=Shops15Mall(-5f,224f),kind=Bank},
-            new Place{name="College machine",door=new Vector2(-171.1f,2034f),park=new Vector2(-169.6f,2053f),kind=Bank}
+            new Place{name="College machine",door=new Vector2(-171.1f,2034f),park=new Vector2(-169.6f,2053f),kind=Bank},
+            new Place{name=Homecoming.Tuning20Name,door=Tuning,park=TuningStreet,kind=Garage}
         };
 
         // One price table. Food is 8 places by 6 items, dollars.
@@ -152,7 +155,7 @@ namespace Amherst
                     if(All[i].price>hi)hi=All[i].price;
                 }
             }
-            return All.Length==Count&&food==8&&look==3&&garage==3&&homes==4&&bank==6&&lo==2500&&hi==45000;
+            return All.Length==Count&&food==8&&look==3&&garage==4&&homes==4&&bank==6&&lo==2500&&hi==45000;
         }
     }
 }

@@ -15,7 +15,7 @@ namespace Amherst {
 
         void ResetSway(){
             Untilt();
-            swayPitch=swayRoll=pitchRate=rollRate=swayAccel=swaySide=0;
+            swayPitch=swayRoll=pitchRate=rollRate=swayAccel=swaySide=0;Lean20Reset();
             swayFresh=true;swayHeading=heading;
         }
         static void Spring(ref float value,ref float rate,float target,float step){
@@ -30,6 +30,7 @@ namespace Amherst {
             swayAccel=Mathf.Lerp(swayAccel,Mathf.Clamp((u-swaySpeed)/step,-11,11),blend);
             swaySide=Mathf.Lerp(swaySide,Mathf.Clamp(u*yawRate,-10,10),blend);
             swaySpeed=u;
+            if(!Lean20.Off){Lean20Step(step,u);return;}
             Spring(ref swayPitch,ref pitchRate,Mathf.Clamp(swayAccel*.19f,Valley.Off("divecap")?-1.55f:-.6f,1.35f),step);
             Spring(ref swayRoll,ref rollRate,Mathf.Clamp(swaySide*.36f,-1.9f,1.9f),step);
         }
@@ -38,6 +39,7 @@ namespace Amherst {
         // (the tail settles a little), nose-down about the front axle (the tail lifts).
         // Roll gets a few millimetres of lift so the low side clears its arches.
         Vector3 Swayed(Vector3 local,Quaternion lean){
+            if(!Lean20.Off)return Car10Raised(Lean20Place(local));
             var pivot=new Vector3(0,.37f,Mathf.Lerp(-1.05f,1.3f,Mathf.InverseLerp(.35f,-.35f,swayPitch)));
             return Car10Raised(pivot+SwayRotation*(local-pivot)+Vector3.up*(Mathf.Abs(swayRoll)*.0065f));
         }
@@ -46,7 +48,7 @@ namespace Amherst {
         }
         void Tilt(){
             if(tilted||!concept||!coupe)return;
-            if(Mathf.Abs(swayPitch)<.02f&&Mathf.Abs(swayRoll)<.02f)return;
+            if(Mathf.Abs(swayPitch)<.02f&&Mathf.Abs(swayRoll)<.02f&&!Upgrades20Raised)return;
             var body=touring?coupe:concept;
             if(!body.gameObject.activeSelf)return;
             for(int i=0;i<4;i++){

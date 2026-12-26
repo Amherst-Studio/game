@@ -301,6 +301,7 @@ namespace Amherst
                 return;
             }
 
+            Pad20Shoulders(game,ref lb,ref rb,right);
             if(lb&&!pad16LbWas)pad16WheelPick=-1;
             pad16Wheel=lb&&!inspect;
             if(pad16Wheel){

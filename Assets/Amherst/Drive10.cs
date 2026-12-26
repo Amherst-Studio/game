@@ -144,10 +144,11 @@ namespace Amherst
                 if(hit.collider.attachedRigidbody!=null)under-=hit.collider.attachedRigidbody.GetPointVelocity(hit.point);
                 w.surface=Drive10Under(hit.point);
                 Drive10Grip(w.surface,drive10Wetness,out float grip,out float peak,out float shape,out float rolling);
+                grip*=Upgrades20Grip(w.surface);
                 float loaded=grip*Mathf.Clamp(1-row.LoadFall*(w.load/row.LoadRef[i>>1]-1),.75f,1.15f);
                 var patch=new Drive10Patch{
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,
-                    muX=loaded*row.GripX,muY=loaded*row.GripY[i>>1]*kicked,
+                    muX=loaded*row.GripX*Upgrades20Bite,muY=loaded*row.GripY[i>>1]*kicked,
                     peakX=row.PeakX*peak,peakY=row.PeakY*peak,shape=shape};
                 float allowed=(Mathf.Abs(turn)>.5f&&gas>0?row.Traction[1]:row.Traction[0])*peak;
                 bool locking=handbrake&&row.Hand[i>>1]>0;

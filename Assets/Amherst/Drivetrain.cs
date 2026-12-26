@@ -28,6 +28,7 @@ namespace Amherst {
             return Mathf.Max(.8f,set.peak-set.fall*x*x);
         }
         void GearboxStep(float step,float u,float pedal,bool brakes){
+            if(Manual20Step(step,u,pedal,brakes))return;
             var set=Gears;
             float v=Mathf.Abs(u),press=Mathf.Abs(pedal);
             gear=Mathf.Min(gear,set.top.Length);
@@ -84,7 +85,8 @@ namespace Amherst {
             if(!feelReady)return;
             var set=Gears;
             float v=Mathf.Abs(forwardSpeed);
-            if(torque>0&&gear>0){
+            if(Manual20Torque(v,ref torque)){}
+            else if(torque>0&&gear>0){
                 float pull=Curve(set,rpm);
                 pull*=Mathf.Lerp(set.launch,1,Mathf.Clamp01(v/7));
                 if(shiftCut>0)pull*=.3f;
@@ -107,6 +109,7 @@ namespace Amherst {
             if(!feelReady)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             ViewKeys();
+            Upgrades20Tick(dt);
             Untilt();
             if(!motoring){
                 float pedal=cruise&&!walking?.3f:0;
@@ -127,6 +130,7 @@ namespace Amherst {
             if(!feelReady)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             Tilt();
+            Lean20CameraRoll(dt);
             SeatLate();
             Drive10Late(dt);
             feelTicks+=System.Diagnostics.Stopwatch.GetTimestamp()-began;

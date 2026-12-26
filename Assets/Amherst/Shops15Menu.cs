@@ -16,6 +16,7 @@ namespace Amherst
         void Shops15MenuOpen(int index)
         {
             shops15Pick=0;
+            Upgrades20Reset();
             shops15Kind=Shops15Places.All[index].kind;
             shops15HourPick=Mathf.Clamp(Mathf.RoundToInt(Valley.Hour)+1,0,23);
             if(shops15Kind==Shops15Places.Look)Shops15ApplyLook(shops15Game.Shops15Traveler);
@@ -65,7 +66,7 @@ namespace Amherst
             if(shops15Kind==Shops15Places.Bank)Shops15Text("Stored  $"+shops15Bank,left+280f,top+86f,220f,28f,16,Shops15Mint,shops15Bold,TextAnchor.MiddleLeft);
             if(shops15Kind==Shops15Places.Food)Shops15FoodMenu(left,top,wide);
             else if(shops15Kind==Shops15Places.Look)Shops15LookMenu(left,top,wide);
-            else if(shops15Kind==Shops15Places.Garage)Shops15GarageMenu(left,top,wide);
+            else if(shops15Kind==Shops15Places.Garage){if(!Upgrades20Draw(left,top,wide)){Shops15GarageMenu(left,top,wide);Upgrades20Buttons(left,top);}}
             else if(shops15Kind==Shops15Places.Home)Shops15HomeMenu(left,top,wide);
             else Shops15BankMenu(left,top,wide);
             if(Shops15Button("CLOSE",new Rect(left+wide-168f,top+tall-58f,140f,40f),false))Shops15Close();

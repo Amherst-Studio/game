@@ -11,6 +11,7 @@ namespace Amherst
         public float steer,roll,pitch;           // degrees: right, roof to the left, nose up
         public Vector4 lift;                     // wheel centres above where the model has them, m
         public Vector4 slip;                     // degrees each wheel has turned beyond the distance rolled
+        public Lean20 lean;                      // how far this body leans (Lean20.cs); unset: a sedan
         float rollRate,pitchRate,speed,accel,side;
         Vector3 at,ahead;bool live;
         public static readonly bool Off=Valley.Has("-nomotion18");
@@ -19,7 +20,7 @@ namespace Amherst
         public void Step(in Matrix4x4 pose,float wheelbase,float dt){
             Vector3 p=pose.GetColumn(3),f=pose.GetColumn(2);
             if(Off)return;
-            if(!live||(p-at).sqrMagnitude>64){this=default;at=p;ahead=f;live=true;return;}
+            if(!live||(p-at).sqrMagnitude>64){var keep=lean;this=default;lean=keep;at=p;ahead=f;live=true;return;}
             if(dt<=1e-4f)return;
             var move=p-at;
             float go=Vector3.Dot(move,f)/dt,slip=Mathf.Abs(Vector3.Dot(move,pose.GetColumn(0)))/dt;
@@ -35,6 +36,12 @@ namespace Amherst
             speed=go;
             for(float left=Mathf.Min(dt,.1f);left>0;left-=.01f){
                 float h=Mathf.Min(.01f,left);
+                if(!Lean20.Off){
+                    if(!lean.Known)lean=Lean20.Of(VehicleTables.Sedan);
+                    Lean20.Spring(ref pitch,ref pitchRate,lean.PitchFor(accel),h);
+                    Lean20.Spring(ref roll,ref rollRate,lean.RollFor(side,speed),h);
+                    continue;
+                }
                 Spring(ref pitch,ref pitchRate,Mathf.Clamp(accel*.26f,-1.5f,1.5f),h);
                 Spring(ref roll,ref rollRate,Mathf.Clamp(side*.5f,-2.6f,2.6f),h);
             }
@@ -46,6 +53,10 @@ namespace Amherst
         // least, and rises a little in a roll, so that no arch sinks over its tyre.
         public Matrix4x4 Body(in Matrix4x4 pose){
             if(roll==0&&pitch==0)return pose;
+            if(!Lean20.Off&&lean.Known){
+                var q=Quaternion.Euler(-pitch,0,roll);
+                return pose*Matrix4x4.TRS(lean.Place(Vector3.zero,pitch,roll),q,Vector3.one);
+            }
             var turn=Quaternion.Euler(-pitch,0,roll);
             var pivot=new Vector3(0,.37f,Mathf.Lerp(-1.05f,1.3f,Mathf.InverseLerp(.35f,-.35f,pitch)));
             return pose*Matrix4x4.TRS(pivot-turn*pivot+Vector3.up*(Mathf.Abs(roll)*.0065f),turn,Vector3.one);
@@ -72,6 +83,7 @@ namespace Amherst
                 if(motion18Frame==Time.frameCount)
                     for(int i=0;i<motion18Given.Count;i++)
                         if((motion18Given[i].at-(Vector3)pose.GetColumn(3)).sqrMagnitude<1e-6f){motion=motion18Given[i].motion;return;}
+                motion.lean=Homecoming.Lean20Shape(shape);
                 motion.Step(in pose,sizes[shape].back-sizes[shape].front,Valley.Dt);
             }
             // Radius, half track, front and back axle as the model has them.

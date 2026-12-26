@@ -95,7 +95,7 @@ namespace Amherst
                 tires[i].GetWorldPose(out var hub,out _);
                 gap=Mathf.Max(gap,Mathf.Abs(hub.y-tires[i].radius-ground));
                 float model=street13Other?town.Axles18(street13Type).x:touring?sockets[i].y:Original(i).y;
-                float off=chassis.transform.InverseTransformPoint(hub).y-model;
+                float off=chassis.transform.InverseTransformPoint(hub).y-model+Upgrades20Lift;
                 if(Mathf.Abs(off)>Mathf.Abs(arch))arch=off;
             }
             var shell=street13Other?town.Street13Shell(street13Type).bounds:chassis.GetComponent<BoxCollider>().bounds;

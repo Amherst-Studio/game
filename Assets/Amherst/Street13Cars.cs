@@ -129,7 +129,7 @@ namespace Amherst
             // Stepped out of a taken car (the stock F key did it).
             if(street13Other&&walking)Street13Leave(parked,parkedHeading,parkFloor);
             street13Look-=dt;
-            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
+            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Manual20Near(Street13Nearby());}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
             if(Feet13&&!TriumphDoor()&&street13WasWalking&&Tap(Key.F)&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
             Street13OtherSubmit(dt);
@@ -189,6 +189,7 @@ namespace Amherst
             walking=onFootView=cruise=hood=false;
             player=lastPose=at;floor=deck;heading=bodyAngle=yaw=facing;speed=gaze=pitch=0;
             street13Other=true;street13Type=type;street13Paint=paint;street13Travel=0;
+            Upgrades20Entered(at,type,paint);
             Street13BoxFit();
             Navigate(target);
             Street13Watch();
@@ -206,6 +207,7 @@ namespace Amherst
             parkedNear.Add(slot);
             parked=street13OwnMap;parkedHeading=street13OwnHeading;parkFloor=street13OwnDeck;
             street13Other=false;
+            Upgrades20Left(at,facing);
             Street13Show();
             Street13BoxRestore();
         }

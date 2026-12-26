@@ -360,6 +360,7 @@ namespace Amherst
                 bool braking=r.speed+0.35f<r.wasSpeed||r.speed<1.2f;
                 var body=side15FleetPaint[paint+(braking?3:0)];
                 if(body==null)body=side15Paint[paint];
+                r.motion.lean=Homecoming.Lean20Shape(shape);
                 r.motion.Step(in pose,side15FleetBack[shape]-side15FleetFront[shape],Valley.Dt);
                 var leaning=r.motion.Body(in pose);
                 if(shell!=null)Side15Put(shell,body,leaning);
