@@ -94,7 +94,7 @@ namespace Amherst
                 _=>"Wait"
             };
             Fill(W-257,H-87,228,40,Glass);
-            Center(cue,W-257,H-87,228,40,16,state==Streets.Indication.Walk?Mint:Gold,bold);
+            Center(Pad16.Text(cue),W-257,H-87,228,40,16,state==Streets.Indication.Walk?Mint:Gold,bold);
         }
     }
 }

@@ -157,10 +157,10 @@ namespace Amherst
             Side15SlowClock();
             if(side15Stats){
                 if(Valley.Page!=0||game.Side15Clean)side15Stats=false;
-                else if(!Valley.Testing&&!game.Side15PhoneUp&&game.Side15Tap(Side15StatsKey))side15Stats=false;
+                else if((!Valley.Testing||Pad16.Testing)&&!game.Side15PhoneUp&&game.Side15Tap(Side15StatsKey))side15Stats=false;
                 return;
             }
-            if(!Valley.Testing&&Valley.Page==0&&!game.Side15Clean&&!game.Side15PhoneUp&&!game.Side15Aboard&&!game.Side15PhoneOver
+            if((!Valley.Testing||Pad16.Testing)&&Valley.Page==0&&!game.Side15Clean&&!game.Side15PhoneUp&&!game.Side15Aboard&&!game.Side15PhoneOver
                 &&!game.Side15Mask(Side15StatsKey)&&game.Side15Tap(Side15StatsKey)){
                 side15Stats=true;
                 return;
@@ -208,7 +208,7 @@ namespace Amherst
         }
 
         void Side15ReadKeys(Homecoming game,float dt){
-            if(Valley.Testing||game.Side15PhoneUp||game.Side15Aboard||game.Side15PhoneOver)return;
+            if(Valley.Testing&&!Pad16.Testing||game.Side15PhoneUp||game.Side15Aboard||game.Side15PhoneOver)return;
             bool driving=!game.Side15Walking;
             if(driving&&!game.Side15Mask(Side15TaxiKey)&&game.Side15Held(Side15TaxiKey)){
                 side15TaxiHold+=Valley.RealDt;

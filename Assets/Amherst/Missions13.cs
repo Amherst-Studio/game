@@ -23,7 +23,7 @@ namespace Amherst
         readonly int[] missions13Serial=new int[A13.Book.MaxActors];
         Vector2[] missions13Starts;
         bool[] missions13HasStart;
-        int missions13Offer=-1,missions13Near=-1,missions13Tracked=-1;
+        int missions13Offer=-1,missions13Near=-1,missions13Tracked=-1,missions13Declined=-1;
         float missions13OfferLeft,missions13PrevSpeed,missions13PrevHeading,missions13Lean;
         bool missions13Fresh=true,missions13WasWalking,missions13RouteDirty,missions13PaceTaken,missions13Wrapping;
         int missions13Day,missions13ClockWait,missions13SkyAsked=-1,missions13SkyBefore=-1,missions13LastDone=-1;
@@ -122,7 +122,7 @@ namespace Amherst
             if(hit>w.Hit)w.Hit=hit;
             w.Lean=missions13Lean;
             // P took a picture this frame.
-            if(cleanFrame&&lens!=null){
+            if(cleanFrame&&!window16&&lens!=null){
                 var f=lens.transform.forward;
                 w.Shot=true;w.ShotHeading=Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg;
                 w.ShotWidth=2*Mathf.Atan(Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad)*lens.aspect)*Mathf.Rad2Deg;
@@ -181,13 +181,16 @@ namespace Amherst
             // The nearest start point within reach.
             missions13Near=-1;
             if(e.State==A13.State.Idle){
-                float best=walking?4.5f:11;
+                float reach=walking?4.5f:11,best=reach;
+                int rank=int.MaxValue;
                 for(int i=0;i<missions13HasStart.Length;i++){
                     if(!missions13HasStart[i]||!Missions13Waiting(i)||Mathf.Abs(speed)>1.5f&&!walking)continue;
                     float d=Vector2.Distance(player,missions13Starts[i]);
-                    if(d<best){best=d;missions13Near=i;}
+                    // Where two begin: not the one just turned down, then the one done less often.
+                    int r=i==missions13Declined?int.MaxValue-1:e.Times[i];
+                    if(d<reach&&(r<rank||r==rank&&d<best)){best=d;rank=r;missions13Near=i;}
                 }
-                if(e.Reach>=0)missions13Near=e.Reach;
+                if(e.Reach>=0&&missions13Near<0)missions13Near=e.Reach;
                 if(aboard14)missions13Near=-1;
             }
             // E also turns the view on foot: give that turn back when E means talk.
@@ -202,7 +205,7 @@ namespace Amherst
             if(missions13Offer>=0){
                 missions13OfferLeft-=Time.deltaTime;
                 if(Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
-                else if(Missions13Digit(1)||missions13OfferLeft<=0)missions13Offer=-1;
+                else if(Missions13Digit(1)||missions13OfferLeft<=0){missions13Declined=missions13Offer;missions13Offer=-1;}
                 return;
             }
             if(e.Question!=null){
@@ -263,8 +266,8 @@ namespace Amherst
                     missions13LastDone=e.A;
                     Missions13DoneCard(e.Text,e.B,e.Seconds);missions13Wrapping=true;missions13RouteDirty=true;break;
                 case A13.EventKind.Cash:
-                    Missions13CardCash(e.A,missions13.Cash);
-                    Missions13Pay(e.A,missions13Book.Activities[missions13.Last.Activity].Id);break;
+                    int paid=Skills16.MissionPay(e.A,missions13Book.Activities[missions13.Last.Activity]);Missions13CardCash(paid,missions13.Cash);
+                    Missions13Pay(paid,missions13Book.Activities[missions13.Last.Activity].Id);break;
                 case A13.EventKind.Unlock:Missions13CardUnlock(e.Text);break;
                 case A13.EventKind.Quit:Missions13ClearCard();missions13Wrapping=true;missions13RouteDirty=true;Tell("Left: "+e.Text);break;
             }

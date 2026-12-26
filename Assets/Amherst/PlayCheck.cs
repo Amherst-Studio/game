@@ -1000,8 +1000,13 @@ namespace Amherst
             Debug.Log($"AMHERST trace saved {saved} {name} {routeTrace.totalGraphicsStateCount} states {routeTrace.variantCount} variants");
         }
 #endif
+        // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
+        static readonly string[] ownTests={"-missions13Probe","-sidejobs15Probe","-homes16Probe","-events16Probe","-pad16Probe","-skills16Probe","-collide16Probe",
+            "-market15Probe","-radar15Probe","-radio15Probe","-shops15Probe"};
         IEnumerator DriveTest(){
+            foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
+            if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
             if(Valley.Has("-dayProbe")){yield return DayProbe();Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-feelProbe")>=0){yield return ShotGuard(FeelProbe());Application.Quit();yield break;}
             if(Valley.Has("-audioProbe")){yield return AudioProbe();Application.Quit();yield break;}

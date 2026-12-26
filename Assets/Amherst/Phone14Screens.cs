@@ -54,7 +54,7 @@ namespace Amherst
         }
         void Shut14(float x,float y){GUI.EndGroup();base14-=new Vector2(Mathf.Round(x*u14),Mathf.Round(y*u14));}
         void Touch14(int row,float x,float y,float w,float h){
-            if(hits14<HitLimit14){hit14[hits14]=new Rect(base14.x+x*u14,base14.y+y*u14,w*u14,h*u14);hitRow14[hits14++]=row;}
+            if(hits14<HitLimit14){hit14[hits14]=new Rect(base14.x+x*u14,base14.y+y*u14,w*u14,h*u14);hitRow14[hits14++]=row;Pad16.Note("phone",hit14[hits14-1]);}
         }
 
         partial void ErrandsHud(){

@@ -1,0 +1,382 @@
+{
+ "id": "vega_calendar",
+ "rank": 25,
+ "kind": "job",
+ "title": "Twelve Months, No Parole",
+ "blurb": "The garage needs four hundred dollars to fight at Town Hall, so Candido is selling a charity calendar. Get four photographs, break nothing, and don't get caught between the Puddifoots.",
+ "giver": "candido",
+ "hours": [
+  8,
+  16
+ ],
+ "hour": 12.5,
+ "weather": "fair",
+ "cash": 110,
+ "tip": 60,
+ "unlock": [
+  "calendar_garage"
+ ],
+ "offer": {
+  "by": "phone",
+  "after": [
+   "vega_parts_dash"
+  ],
+  "weather": [
+   "fair",
+   "overcast"
+  ],
+  "message": "Candido. We need four hundred bucks for the hearing, so I sold the Puddifoots on a charity calendar. We shoot today. Tomas is in it. Don't tell Tomas. Meet us on the common.",
+  "yes": "Get my good side.",
+  "no": "Put me down for zero copies."
+ },
+ "actors": [
+  {
+   "id": "wilma",
+   "person": "wilma",
+   "at": "common_walk"
+  },
+  {
+   "id": "ambrose",
+   "person": "ambrose",
+   "at": "common_walk"
+  },
+  {
+   "id": "candido",
+   "person": "candido",
+   "at": "common_walk"
+  },
+  {
+   "id": "dob",
+   "person": "dob",
+   "at": "pies_walk"
+  },
+  {
+   "id": "tomas",
+   "person": "tomas",
+   "at": "cover"
+  }
+ ],
+ "cargo": {
+  "id": "plate_cam",
+  "name": "Brass plate camera",
+  "bump": [
+   2.0,
+   0.08
+  ],
+  "lean": [
+   0.42,
+   0.25
+  ]
+ },
+ "barks": {
+  "hit": [
+   [
+    "wilma",
+    "That camera is irreplaceable, dear. You are not."
+   ],
+   [
+    "ambrose",
+    "I felt that in my teeth, and they're rented."
+   ]
+  ],
+  "lean": [
+   [
+    "wilma",
+    "Keep it level. In my photographs the hills stay where God put them."
+   ]
+  ],
+  "found": [
+   [
+    "candido",
+    "That's the shot. I'd hang that in my house. If I... yeah. That's the shot."
+   ],
+   [
+    "ambrose",
+    "Adequate. My 1997 portrait ended two marriages. Adequate."
+   ]
+  ],
+  "again": [
+   [
+    "wilma",
+    "A fresh plate, dear. I'm adding it to what you owe me."
+   ]
+  ]
+ },
+ "steps": [
+  {
+   "id": "borrow",
+   "goal": "Meet Candido and the Puddifoots on the common",
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "talk",
+     "actor": "wilma"
+    }
+   ]
+  },
+  {
+   "id": "puffer",
+   "goal": "Drive up and photograph Puffer's Pond from the south beach",
+   "checkpoint": true,
+   "cargo": "load",
+   "say": [
+    [
+     "wilma",
+     "Two landscapes, two portraits. That camera has photographed General Grant, and he sat up straighter than you do."
+    ],
+    [
+     "candido",
+     "Puffer's Pond, south beach. I jumped off that bank every July till I left. Everybody clapped. Okay, Tomas clapped.",
+     8
+    ],
+    [
+     "ambrose",
+     "Keep your thumb out of the frame. When I do it, it's art. When you do it, it's a thumb.",
+     26
+    ],
+    [
+     "candido",
+     "Filing fee's four hundred bucks. That plus twelve signatures, Quillon says, and Blaine's 1954 loophole bites his own ass. I've got nine dollars.",
+     50,
+     "vega_survey"
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "photo",
+     "place": "sight_puffer"
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "You wrecked the camera. Wilhelmina isn't shouting, which is worse."
+    }
+   ]
+  },
+  {
+   "id": "range",
+   "goal": "Drive south to Memorial Hill and photograph the Holyoke Range",
+   "checkpoint": true,
+   "say": [
+    [
+     "candido",
+     "Good. Now the Holyoke Range, from Memorial Hill. Easy on the potholes. If a plate breaks, she's pricing my kidneys."
+    ],
+    [
+     "candido",
+     "I worked a calendar shoot in L.A. Labradoodles in sunglasses. Okay, I paid forty bucks to park next to it. The dogs had catering. One of them shared.",
+     22
+    ],
+    [
+     "wilma",
+     "Wait for the cloud to pass. Ambrose never waits, and you can see it in his work.",
+     54
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "photo",
+     "place": "sight_range"
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "You drove too hard and cracked the Holyoke plate."
+    }
+   ]
+  },
+  {
+   "id": "dob_pose",
+   "goal": "Go to Kendrick Park and photograph Dob by his pie truck",
+   "checkpoint": true,
+   "say": [
+    [
+     "candido",
+     "Kendrick Park. Dob's our November. Don't touch the pie, don't rush the pie, and don't ask what happened to October."
+    ],
+    [
+     "dob",
+     "I baked nine to get this one. The other eight know what they did. Shoot.",
+     24
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "photo",
+     "actor": "dob",
+     "range": 22
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "You drove too hard and shook the camera to pieces."
+    }
+   ]
+  },
+  {
+   "id": "garage_pose",
+   "goal": "Photograph Tomas outside the Boltwood Walk garage",
+   "checkpoint": true,
+   "set": {
+    "candido": "stand:cover"
+   },
+   "say": [
+    [
+     "dob",
+     "Ten copies. One for each bastard who said my crust was store-bought."
+    ],
+    [
+     "candido",
+     "I'm at Boltwood Walk. I told Tomas the photo's for the insurance. Shoot him by the bay doors before he asks what insurance.",
+     10
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "photo",
+     "actor": "tomas",
+     "range": 22
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "One bump too many. The lens fell out. No Tomas, no calendar."
+    }
+   ]
+  },
+  {
+   "id": "return_common",
+   "goal": "Drive the finished plates gently back to the town common",
+   "checkpoint": true,
+   "set": {
+    "candido": "stand:common_walk"
+   },
+   "say": [
+    [
+     "tomas",
+     "Insurance, huh? One person draws a mustache on me at the post office, and Candido sweeps the pit till he's sixty. Did you at least get the sign in?"
+    ],
+    [
+     "candido",
+     "He combed his hair. You see that? He combed it. Back to the common, easy.",
+     10
+    ]
+   ],
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "common_east",
+     "radius": 11,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "You drove too hard and broke the plates. Amherst is in shards."
+    }
+   ]
+  },
+  {
+   "id": "hand_over",
+   "goal": "Carry the brass camera on foot to Wilhelmina on the common",
+   "checkpoint": true,
+   "cargo": "unload",
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "wilma",
+     "max": 6
+    }
+   ]
+  },
+  {
+   "id": "cover_pick",
+   "goal": "Choose which photograph goes on the January page",
+   "checkpoint": true,
+   "say": [
+    [
+     "wilma",
+     "Four plates, none broken. I had a speech prepared. The printer can run two hundred."
+    ],
+    [
+     "ambrose",
+     "January should be the ridge. My sister wants the mechanic. Candido wants himself, and nobody photographed him."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "wilma",
+     "max": 8
+    },
+    {
+     "is": "heard"
+    },
+    {
+     "is": "answer",
+     "options": [
+      "Tomas, holding a wrench like a threat",
+      "Dob and a pie, both unstable",
+      "The Holyoke Range. It won't talk."
+     ]
+    }
+   ]
+  }
+ ],
+ "ending": [
+  [
+   "wilma",
+   "Four hundred dollars, all pre-sold. The knitting circle asked twice which month was the mechanic."
+  ],
+  [
+   "candido",
+   "Twelve years in L.A., nobody bought a thing I was selling. Here, four hundred bucks before supper. Shut up. Take your money and the first copy. I'm not in it."
+  ]
+ ],
+ "bonus": [
+  {
+   "text": "Brass camera above 85 percent",
+   "cargo": 0.85
+  },
+  {
+   "text": "Done in fourteen minutes",
+   "seconds": 840
+  }
+ ]
+}

@@ -1,0 +1,333 @@
+{
+ "id": "vega_parts_dash",
+ "rank": 24,
+ "kind": "race",
+ "title": "Stock Up or Shut Down",
+ "blurb": "Sterling wants Tomas's last crate of brake rotors so he can report the shop for having none. Get to the Hadley depot first, then beat him back to Town Hall.",
+ "giver": "tomas",
+ "hours": [
+  9,
+  16
+ ],
+ "hour": 14.5,
+ "weather": "overcast",
+ "cash": 155,
+ "needs": [
+  "driver"
+ ],
+ "offer": {
+  "by": "phone",
+  "after": [
+   "vega_shuttle"
+  ],
+  "message": "It's Tomas. Agnes heard Blaine's buying my brake rotors out of the Hadley depot so he can report me for having none. Somebody has to get there in four minutes. Candido volunteered you. Boltwood Walk. Now.",
+  "yes": "Engine's running.",
+  "no": "Take the bus."
+ },
+ "actors": [
+  {
+   "id": "tomas",
+   "person": "tomas",
+   "at": "cover"
+  },
+  {
+   "id": "candido",
+   "person": "candido",
+   "at": "common_walk"
+  },
+  {
+   "id": "rival",
+   "vehicle": "hatchback",
+   "driver": "sterling",
+   "at": "mall",
+   "gone": true
+  }
+ ],
+ "barks": {
+  "hit": [
+   [
+    "tomas",
+    "That's a dent. I fix dents for a living. Nobody's paying me for that one."
+   ],
+   [
+    "sterling",
+    "Keep hitting things. I'll buy the wreckage."
+   ]
+  ],
+  "late": [
+   [
+    "candido",
+    "The clerk's got her coat on and I'm out of compliments. Drive."
+   ]
+  ],
+  "again": [
+   [
+    "tomas",
+    "Again. Same road, same clock. Try being good at it."
+   ]
+  ]
+ },
+ "wreck": "The car's wrecked and the radiator's pissing steam. Sterling slowed down to take a picture.",
+ "timer": "Too late. The shutter's down, and Sterling's writing it up with a very expensive pen.",
+ "steps": [
+  {
+   "id": "start_garage",
+   "goal": "Pull up outside Tomas's garage on Boltwood Walk",
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "cover",
+     "radius": 11,
+     "stop": true
+    }
+   ]
+  },
+  {
+   "id": "brief",
+   "goal": "Get the depot voucher from Tomas",
+   "checkpoint": true,
+   "say": [
+    [
+     "tomas",
+     "Voucher. Four minutes to the mall drive in Hadley or Blaine gets my rotors. I've seen you park. I try not to think about it."
+    ]
+   ],
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "cover",
+     "radius": 11,
+     "stop": true
+    },
+    {
+     "is": "heard"
+    }
+   ]
+  },
+  {
+   "id": "sprint_hadley",
+   "goal": "Race to the mall drive in Hadley before the depot sells the crate",
+   "checkpoint": true,
+   "timer": 390,
+   "set": {
+    "rival": "stand:mall"
+   },
+   "say": [
+    [
+     "candido",
+     "I'm at Town Hall, stalling the clerk. Route 9, straight west. I told her you're my attorney, so drive like one."
+    ],
+    [
+     "tomas",
+     "The turn into the mall's tighter than it looks. Everybody finds out once.",
+     35
+    ],
+    [
+     "candido",
+     "Jasper says don't floor it and you'll catch every green. He also says the lights are listening.",
+     80,
+     "shortcut"
+    ]
+   ],
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "mall",
+     "radius": 15,
+     "stop": true
+    }
+   ]
+  },
+  {
+   "id": "invoice",
+   "goal": "Wait at the loading curb for the stamped receipt",
+   "checkpoint": true,
+   "timer": 0,
+   "say": [
+    [
+     "tomas",
+     "It's stamped. Good. Who's that pulling in? Leased hatchback... Ah, shit. It's Blaine."
+    ],
+    [
+     "sterling",
+     "You got the rotors. Adorable. The Town Hall inspection desk closes in under four minutes, and whoever gets there first decides if your friend has a shop."
+    ]
+   ],
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "mall",
+     "radius": 15,
+     "stop": true,
+     "hold": 4
+    },
+    {
+     "is": "heard"
+    }
+   ]
+  },
+  {
+   "id": "race_back",
+   "goal": "Beat Sterling back to Town Hall, and stay under 60 mph",
+   "checkpoint": true,
+   "timer": 405,
+   "set": {
+    "rival": "drive:show_hall:0.9"
+   },
+   "say": [
+    [
+     "candido",
+     "He's coming here? Then beat him here. And stay under sixty, the constable's bored and he already knows my name."
+    ],
+    [
+     "sterling",
+     "I learned to drive in Aspen for nine thousand dollars. You learned in a parking lot.",
+     18
+    ],
+    [
+     "candido",
+     "What's wrong with parking lots? I mean... pass him. Pass the asshole.",
+     52
+    ],
+    [
+     "tomas",
+     "Don't lift on the hill. He will. The car's leased and so's the nerve.",
+     95
+    ]
+   ],
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "show_hall",
+     "radius": 14,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "arrived",
+     "actor": "rival",
+     "text": "Sterling got to Town Hall first. He brought the clerk a scone and a story about Tomas."
+    },
+    {
+     "is": "speed",
+     "min": 60,
+     "hold": 4,
+     "warn": "Slow down, stay under 60 mph",
+     "text": "You broke 60 in town. Hattie took down your plate and called you something the constable had to look up."
+    }
+   ]
+  },
+  {
+   "id": "clerk_run",
+   "goal": "Run the stamped receipt to Candido on the common, on foot",
+   "checkpoint": true,
+   "timer": 90,
+   "set": {
+    "rival": "gone"
+   },
+   "say": [
+    [
+     "candido",
+     "I'm on the common. Run. The clerk's showing me her hydrangeas. There's an album. There's a second album."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "talk",
+     "actor": "candido"
+    }
+   ]
+  },
+  {
+   "id": "gloat",
+   "goal": "Pick a note for the bottom of the garage's passed inspection slip",
+   "checkpoint": true,
+   "timer": 0,
+   "say": [
+    [
+     "candido",
+     "Stamped and filed. Blaine's boxed in behind a delivery truck, explaining who he is to a guy wearing headphones."
+    ],
+    [
+     "candido",
+     "There's room at the bottom of our inspection slip. Tomas says leave it blank. So what are we writing?"
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "candido",
+     "max": 8
+    },
+    {
+     "is": "heard"
+    },
+    {
+     "is": "answer",
+     "options": [
+      "Passed. Choke on it, Blaine.",
+      "Thanks to Agnes, who heard everything",
+      "Aspen came in second"
+     ]
+    }
+   ]
+  }
+ ],
+ "ending": [
+  [
+   "candido",
+   "Look at him, back and forth behind that squash truck. That's an eleven-point turn. Aspen."
+  ],
+  [
+   "tomas",
+   "Rotors on the shelf, inspection on the window. Here's your cut. You drive better than my cousin lies, and he practices."
+  ]
+ ],
+ "bonus": [
+  {
+   "text": "Nothing was hit",
+   "hits": 0
+  },
+  {
+   "text": "First try",
+   "fails": 0
+  }
+ ]
+}

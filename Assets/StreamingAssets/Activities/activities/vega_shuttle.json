@@ -1,0 +1,414 @@
+{
+ "id": "vega_shuttle",
+ "rank": 22,
+ "kind": "job",
+ "title": "Three Fares and a Rat",
+ "blurb": "Candido promised a free ride to every customer with a car on Tomas's lift, and you're the one driving. Three passengers, three grudges, and one of them knows what Blaine does next.",
+ "giver": "candido",
+ "hours": [
+  8,
+  18
+ ],
+ "hour": 10.5,
+ "cash": 80,
+ "tip": 45,
+ "pick": {
+  "stop": {
+   "from": [
+    "fare_mullins",
+    "fare_haigis",
+    "fare_post",
+    "fare_college",
+    "fare_east",
+    "fare_amity"
+   ],
+   "count": 4
+  }
+ },
+ "offer": {
+  "by": "phone",
+  "after": [
+   "vega_tow"
+  ],
+  "message": "Blaine's telling Town Hall nobody would miss our garage. So everybody with a car on Tomas's lift gets a free ride today. Beverly Hills service. I already promised, and I don't have a driver. First one's a chef and he's crying. Please.",
+  "yes": "Fine. I'm not wearing a hat.",
+  "no": "Call them a cab."
+ },
+ "actors": [
+  {
+   "id": "basil",
+   "person": "basil",
+   "at": "@stop.1"
+  },
+  {
+   "id": "wilma",
+   "person": "wilma",
+   "at": "@stop.2"
+  },
+  {
+   "id": "agnes",
+   "person": "agnes",
+   "at": "@stop.3"
+  },
+  {
+   "id": "candido",
+   "person": "candido",
+   "at": "cover"
+  }
+ ],
+ "cargo": {
+  "id": "courtesy",
+  "name": "Passenger comfort",
+  "bump": [
+   2.1,
+   0.08
+  ],
+  "lean": [
+   0.44,
+   0.25
+  ]
+ },
+ "barks": {
+  "hit": [
+   [
+    "candido",
+    "It's a courtesy car! You know what that word means? Me neither, but slow down!"
+   ],
+   [
+    "wilma",
+    "I have buried better drivers than you."
+   ]
+  ],
+  "lean": [
+   [
+    "basil",
+    "There's stock on my good pants! That's nine hours of veal bones, you animal!"
+   ]
+  ],
+  "again": [
+   [
+    "candido",
+    "Go again. I told them the first one was a safety demonstration."
+   ]
+  ]
+ },
+ "steps": [
+  {
+   "id": "one_pick",
+   "goal": "Pick up Basil Butterknuckle at {stop.1}",
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "@stop.1",
+     "radius": 9,
+     "stop": true
+    }
+   ]
+  },
+  {
+   "id": "one_board",
+   "goal": "Wait for Basil to get in",
+   "set": {
+    "basil": "ride"
+   },
+   "say": [
+    [
+     "basil",
+     "Tomas has my van on the lift and the health inspector's coming. Don't ask what's in the bag. I said don't ask!"
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "basil"
+    }
+   ]
+  },
+  {
+   "id": "one_drop",
+   "goal": "Drive Basil gently to {stop.2}",
+   "checkpoint": true,
+   "cargo": "load",
+   "say": [
+    [
+     "candido",
+     "Dispatch. Chef Basil goes to {stop.2}. Drive soft. If he cries, let him, he tells you things."
+    ],
+    [
+     "basil",
+     "Blaine walked into my kitchen and offered me a broth kiosk in a parking pod. He said 'scalable'. I threw a ladle. Then I cried. Then I threw the pot.",
+     14
+    ],
+    [
+     "basil",
+     "Tomas welded my soup kettle at midnight, for free. He said my soup tastes like the kettle. I'd die for that man.",
+     38
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "basil"
+    },
+    {
+     "is": "at",
+     "place": "@stop.2",
+     "radius": 9,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "You shook Basil up so badly he got out. He took it personally."
+    },
+    {
+     "is": "near",
+     "actor": "basil",
+     "min": 80,
+     "hold": 10,
+     "warn": "Go back, you left Basil",
+     "text": "You left Basil behind. He's telling everybody."
+    }
+   ]
+  },
+  {
+   "id": "two_board",
+   "goal": "Drop Basil off, pick up Wilhelmina",
+   "checkpoint": true,
+   "set": {
+    "basil": "gone",
+    "wilma": "ride"
+   },
+   "say": [
+    [
+     "wilma",
+     "Tomas has Ambrose's car. You will not drive like Ambrose. Ambrose drives like a divorce."
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "wilma"
+    }
+   ]
+  },
+  {
+   "id": "two_drop",
+   "goal": "Take Wilhelmina gently to {stop.3}",
+   "checkpoint": true,
+   "say": [
+    [
+     "wilma",
+     "{stop.3}. Your Candido gave me a bottle of sparkling water. I believe it was tap water and he shook it.",
+     6
+    ],
+    [
+     "wilma",
+     "He left for California with bleached hair, owing my garden club eleven dollars. I have not mentioned it. Neither has he.",
+     28
+    ],
+    [
+     "wilma",
+     "If he needs money to bury that man in the sneakers, the Puddifoot Calendar has moved more paper than the bank. He is to wear a tie.",
+     52,
+     "leaves"
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "wilma"
+    },
+    {
+     "is": "at",
+     "place": "@stop.3",
+     "radius": 9,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "Too rough. Wilhelmina got out to walk. She is eighty and she meant it."
+    },
+    {
+     "is": "near",
+     "actor": "wilma",
+     "min": 80,
+     "hold": 10,
+     "warn": "Go back, you left Wilhelmina",
+     "text": "You drove off without Wilhelmina. She saw."
+    }
+   ]
+  },
+  {
+   "id": "three_board",
+   "goal": "Drop Wilhelmina off, pick up Agnes",
+   "checkpoint": true,
+   "set": {
+    "wilma": "gone",
+    "agnes": "ride"
+   },
+   "say": [
+    [
+     "agnes",
+     "Don't mind the needles, dear. They're only for yarn, so far. I've got something for your Candido."
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "agnes"
+    }
+   ]
+  },
+  {
+   "id": "three_drop",
+   "goal": "Drive Agnes to {stop.4} and hear her out",
+   "checkpoint": true,
+   "say": [
+    [
+     "agnes",
+     "{stop.4}, dear, and turn the radio off. You'll want to hear this.",
+     5
+    ],
+    [
+     "agnes",
+     "Sterling Blaine sat by me on a bench in Hadley this morning, yelling into his earpiece. He thinks a woman knitting is furniture. So did the bank manager.",
+     24
+    ],
+    [
+     "agnes",
+     "He's on the Hadley mall drive this afternoon, buying every winter brake rotor, so Tomas fails his shop inspection. Nasty little boy.",
+     48
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "agnes"
+    },
+    {
+     "is": "at",
+     "place": "@stop.4",
+     "radius": 9,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "Too rough. Agnes dropped a stitch. The last driver left the state."
+    },
+    {
+     "is": "near",
+     "actor": "agnes",
+     "min": 80,
+     "hold": 10,
+     "warn": "Go back, you left Agnes",
+     "text": "You left Agnes behind, and she knew everything."
+    }
+   ]
+  },
+  {
+   "id": "report",
+   "goal": "Get back to Candido at the Boltwood Walk garage",
+   "checkpoint": true,
+   "cargo": "unload",
+   "set": {
+    "agnes": "gone"
+   },
+   "say": [
+    [
+     "agnes",
+     "Run along and tell the Vega boys. I was never in this car, dear. And I wrote down your plate number."
+    ],
+    [
+     "candido",
+     "Three happy customers! Fine, one cried and one called me a fraud. Get back here. What did Agnes say?",
+     12
+    ]
+   ],
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "cover",
+     "radius": 10,
+     "stop": true
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "goal": "Get out and pick the next move with Candido",
+   "checkpoint": true,
+   "say": [
+    [
+     "candido",
+     "Brake rotors? What kind of sick fuck hoards brake rotors? In L.A. they at least steal the whole car."
+    ],
+    [
+     "candido",
+     "All right. How do we hurt him?"
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "candido",
+     "max": 8
+    },
+    {
+     "is": "heard"
+    },
+    {
+     "is": "answer",
+     "options": [
+      "Get to Hadley first and buy them all",
+      "Tail him on foot and hear the whole plan",
+      "Both. Then mail him a thank-you card"
+     ]
+    }
+   ]
+  }
+ ],
+ "ending": [
+  [
+   "candido",
+   "See, this is why I like you, you're worse than me. And now we've got the chef, the calendar lady and Agnes. I'd take Agnes over a lawyer."
+  ],
+  [
+   "candido",
+   "Here's your tip. Tomas thinks the free rides were free for us, too. Let him have that."
+  ]
+ ],
+ "bonus": [
+  {
+   "text": "Passenger comfort over 85 percent",
+   "cargo": 0.85
+  },
+  {
+   "text": "Nothing got hit",
+   "hits": 0
+  }
+ ]
+}

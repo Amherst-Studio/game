@@ -137,7 +137,7 @@ namespace Amherst
             int basePay=side15JobFood?18:22;
             int tip=Mathf.RoundToInt(6+10*early+(side15JobHits==0?8:side15JobHits<3?3:0));
             int steps=streak<10?streak:10;
-            int pay=basePay+tip+steps*2;
+            int pay=Mathf.RoundToInt((basePay+tip+steps*2)*Skills16.FareBonus);
             side15JobPay=pay;
             Side15Pay(game,pay,side15JobFood?"supper":"fare");
             if(side15JobFood){side15Foods++;side15FoodStreak++;}

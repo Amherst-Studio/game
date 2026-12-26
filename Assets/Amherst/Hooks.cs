@@ -160,7 +160,7 @@ namespace Amherst
         // started: the system's Start hook was entered (it gets a Dispose). live: its Start and Load returned.
         readonly bool[] started=new bool[Valley.SystemCount],live=new bool[Valley.SystemCount];
         bool valleyOn;
-        float hourChoice=-1,regionClock,governClock,governLoad=16.7f;
+        float hourChoice=-1,regionClock,governClock,governLoad;
         bool governorOff;
         bool handbrakeInput,runInput;
         Vector3 safePosition;Quaternion safeRotation=Quaternion.identity;float safeStamp=-9;
@@ -289,7 +289,7 @@ namespace Amherst
         // Homecoming.Update, immediately after dt is known.
         void BeginHooks(float dt,float elapsed){
             Game=this;
-            bool paused=page!=0&&!Coop16Runs||cleanFrame;
+            bool paused=page!=0&&!Coop16Runs||World16Frozen;
             Valley.Page=page;Valley.Paused=paused;Valley.Muted=mute||page!=0;
             Valley.RealDt=elapsed;Valley.Dt=paused?0:dt;Valley.Time+=Valley.Dt;Valley.Frame++;
             if(Valley.TakeWeather(out int wanted,out bool jump)){
@@ -343,13 +343,42 @@ namespace Amherst
                 Valley.Wind=new Vector3(Mathf.Sin(bearing),0,Mathf.Cos(bearing))*strength;
             }
         }
-        // The frame governor. Lowers Valley.Quality when frames run long and restores it slowly.
+        // The frame governor. Lowers Valley.Quality when the work of a frame outlasts the pace and restores
+        // it slowly. Resting, menus and pause are slow on purpose and are not judged at all.
+        internal static void Pace17Aims(float hz,out float aim,out float longest){
+            float frame=Mathf.Clamp(Mathf.RoundToInt(hz/60),1,4)*1000/hz;
+            aim=.73f*frame;longest=.73f*frame;   // thins above .77 of the frame, fills again below .62
+        }
+        internal static float Pace17Governor(ref float load,ref float clock,bool idle,float busy,float aim,float longest,float dt){
+            if(idle){load=clock=0;return 0;}
+            busy=Mathf.Min(busy,4*longest);
+            load=load>0?Mathf.Lerp(load,busy,.05f):Mathf.Min(busy,.9f*aim);
+            clock+=dt;
+            if(load>1.05f*longest&&clock>1.5f){clock=0;return -.08f;}
+            if(load<.85f*aim&&clock>6){clock=0;return .04f;}
+            return 0;
+        }
         void Govern(float elapsed){
             if(elapsed<=0||elapsed>.25f)return;
-            governLoad=Mathf.Lerp(governLoad,elapsed*1000,.05f);
-            governClock+=elapsed;
-            if(governLoad>19.5f&&governClock>1.5f){Valley.Quality-=.08f;governClock=0;}
-            else if(governLoad<17.3f&&governClock>6){Valley.Quality+=.04f;governClock=0;}
+            Pace17Screen(updateStart);
+            // Thinner streets at about 60 are better than full ones at 30, so the streets give way first: before
+            // the pacing steps down (.85 of the frame), and far enough for it to step up again (.78).
+            float aim,longest,shown;
+            if(paceDisplay){
+                Pace17Aims(pace17Hz,out aim,out longest);
+                shown=driveSync*1000/pace17Hz;
+            }
+            else{
+                aim=Mathf.Max(1000f/60,QualitySettings.vSyncCount*1000/pace17Hz);
+                if(Application.targetFrameRate>0)aim=Mathf.Max(aim,1000f/Application.targetFrameRate);
+                longest=shown=aim;
+            }
+            float ms=elapsed*1000,busy=Pace17Measure();
+            // With no time from the card, a frame far past the pace is the only sign that it is behind.
+            if(!pace17Card&&ms>1.25f*shown)busy=Mathf.Max(busy,ms);
+            else if(busy<=0)busy=QualitySettings.vSyncCount==0&&Application.targetFrameRate<=0?ms:.7f*aim;
+            float change=Pace17Governor(ref governLoad,ref governClock,page!=0||cleanFrame||paceDisplay&&pace17Resting,busy,aim,longest,elapsed);
+            if(change!=0)Valley.Quality+=change;
         }
         void ReadPlayer(){
             if(lens==null||car==null||walker==null)return;
@@ -628,13 +657,13 @@ namespace Amherst
             gas=float.IsNaN(gas)?0:Mathf.Clamp(gas,-1,1);turn=float.IsNaN(turn)?0:Mathf.Clamp(turn,-1,1);
         }
         bool ExtraTap(Key key){
-            if(!valleyOn||testing||!On(Valley.Sys.Play))return false;
+            if(!valleyOn||testing&&!Pad16.Testing)return false;
             bool pressed=false;
             try{PlayTap(key,ref pressed);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return pressed;
         }
         bool ExtraHeld(Key key){
-            if(!valleyOn||testing||!On(Valley.Sys.Play))return false;
+            if(!valleyOn||testing&&!Pad16.Testing)return false;
             bool held=false;
             try{PlayHeld(key,ref held);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return held;

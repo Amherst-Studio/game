@@ -238,23 +238,23 @@ namespace Amherst
                     }
                     prompt=missions13Prompt;
                 }else if(Missions13Listener()>=0)prompt="E     Talk";
-                if(prompt!=null){Fill(W*.5f-170,H-104,340,34,missions13Shade);Center(prompt,W*.5f-170,H-104,340,34,16,Gold,bold);}
+                if(prompt!=null){Fill(W*.5f-170,H-104,340,34,missions13Shade);Center(Pad16.Text(prompt),W*.5f-170,H-104,340,34,16,Gold,bold);}
             }
             if(missions13Offer>=0){
                 float x=W*.5f-300,top=low-312;
                 Fill(x,top,600,254,Ink);Fill(x,top,600,3,Gold);
                 Text(missions13OfferWho,x+22,top+10,556,28,17,Mint,bold);
                 Text(missions13OfferBody,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
-                Text(missions13Yes,x+22,top+178,556,30,17,Gold,bold);
-                Text(missions13No,x+22,top+212,556,30,17,Milk,bold);
+                Text(Pad16.Text(missions13Yes),x+22,top+178,556,30,17,Gold,bold);
+                Text(Pad16.Text(missions13No),x+22,top+212,556,30,17,Milk,bold);
             }
             if(e.State==A13.State.Stopped){
                 float x=W*.5f-280,top=200;
                 Fill(x,top,560,230,Ink);Fill(x,top,560,3,Gold);
                 Center(e.Resumed?"Go on where you were?":"That did not work",x,top+14,560,48,32,Gold,bold);
                 Text(e.Resumed?e.GoalText:missions13Why,x+28,top+72,504,76,18,Milk,normal,TextAnchor.MiddleCenter,true);
-                Fill(x+40,top+166,220,44,Gold);Center("1     Again",x+40,top+166,220,44,18,Ink,bold);
-                Fill(x+300,top+166,220,44,new Color(.16f,.232f,.26f));Center("2     Leave it",x+300,top+166,220,44,18,Milk,bold);
+                Fill(x+40,top+166,220,44,Gold);Center(Pad16.Text("1     Again"),x+40,top+166,220,44,18,Ink,bold);
+                Fill(x+300,top+166,220,44,new Color(.16f,.232f,.26f));Center(Pad16.Text("2     Leave it"),x+300,top+166,220,44,18,Milk,bold);
             }
             if(missions13DoneUp){
                 float x=W*.5f-300,top=120;
@@ -308,6 +308,7 @@ namespace Amherst
                 missions13States[i]=state;
             }
         }
+        const int Missions13PerPage=17;int missions13ListPage;
         partial void MissionsPage(int index){
             if(missions13==null||index!=Valley.PageMissions){page=0;return;}
             var e=missions13;
@@ -318,9 +319,13 @@ namespace Amherst
             Text("Around town",x+30,top+4,500,70,46,Gold,script);
             Right("I  /  ESC    CLOSE",x+700,top+26,350,26,14,Muted,bold);
             Text("$"+e.Cash,x+420,top+22,220,34,22,Mint,bold);
-            for(int i=0;i<missions13Book.Activities.Length;i++){
+            int all=missions13Book.Activities.Length,pages=(all+Missions13PerPage-1)/Missions13PerPage;
+            missions13ListPage=Mathf.Clamp(missions13ListPage,0,Mathf.Max(0,pages-1));
+            if(Event.current.type==EventType.ScrollWheel&&pages>1){missions13ListPage=Mathf.Clamp(missions13ListPage+(Event.current.delta.y>0?1:-1),0,pages-1);Event.current.Use();}
+            if(pages>1&&Button("PAGE "+(missions13ListPage+1)+" / "+pages,new Rect(x+660,top+24,120,30)))missions13ListPage=(missions13ListPage+1)%pages;
+            for(int i=missions13ListPage*Missions13PerPage;i<Mathf.Min(all,(missions13ListPage+1)*Missions13PerPage);i++){
                 var a=missions13Book.Activities[i];
-                float y=top+80+i*32;
+                float y=top+80+(i-missions13ListPage*Missions13PerPage)*32;
                 bool open=e.State==A13.State.Idle&&e.CanStart(i);
                 var row=new Rect(x+20,y,1040,30);
                 if(row.Contains(Event.current.mousePosition)||missions13Tracked==i)Fill(row.x,row.y,row.width,row.height,Glass);
