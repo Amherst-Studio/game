@@ -117,5 +117,8 @@ from the Town of Amherst 2009 basemap (CC BY 4.0), 2015 USGS lidar and 2025
 MassGIS imagery. Road data © OpenStreetMap contributors, ODbL. Openings,
 finishes and partly obscured paint are estimates.
 
+Radio songs and background music
+Made with Google Flow Music, an AI music tool. Artists, stations and hosts are invented.
+
 Additional characters, animations, vehicle models and adaptations
 See CastNotices.txt in this folder for the complete credits and licenses.
