@@ -46,7 +46,8 @@ namespace Amherst {
             // Never a time for the work: keep the pace it started with.
             if(c.load<=0){c.way=0;return;}
             int way=0,to=c.sync;
-            bool missed=c.shown>1.15f*c.sync*frame;
+            // While driving on a Mac below 60 a late picture stays twice as long: one in fifteen is already too many.
+            bool missed=c.shown>(c.calm>0&&c.sync>fastest?1.06f:1.15f)*c.sync*frame;
             if(c.sync<slowest&&(missed||c.load>.85f*c.sync*frame)){
                 way=1;to=Mathf.Max(c.sync+1,Pace17Fit(hz,c.load,.8f,fastest,slowest));
             }else if(!missed){
@@ -59,7 +60,7 @@ namespace Amherst {
             if(way==0)return;
             c.held+=dt;
             // calm: seconds without late pictures before full pace. Below 40 only after a longer slow stretch.
-            if(c.held<(way>0?(c.calm>0&&c.sync>fastest?6:3):Mathf.Max(3,c.patience,c.calm>0?(to==fastest?c.calm:8):0)))return;
+            if(c.held<(way>0?(c.calm>0&&c.sync>fastest?4:3):Mathf.Max(3,c.patience,c.calm>0?(to==fastest?c.calm:8):0)))return;
             if(way>0){
                 // A faster pace that had to be given up again is tried less and less often.
                 c.patience=c.rose&&c.since<15?Mathf.Min(120,Mathf.Max(3,c.patience)*2):3;
