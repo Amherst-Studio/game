@@ -40,6 +40,8 @@ namespace Amherst
             while(!ready)yield return null;
             yield return null;
             testThrottle=false;
+            // The mission test's driver, which plays the shared missions here, waits by this clock.
+            StartCoroutine(Missions13Clock());
             bool host=Valley.Has("-coop16Host");
             StartCoroutine(coop16Duo>0?Coop16ProbeDuo():host?Coop16ProbeHost():Coop16ProbeGuest());
         }
