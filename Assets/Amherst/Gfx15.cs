@@ -139,8 +139,12 @@ namespace Amherst
             var o=gfx15;
             bounceLight.enabled.Override(!Valley.Off("bounce")&&o.gi>0);
             bounceLight.ApplyPreset(o.gi==2?SurfaceCacheGIVolumeOverride.PresetQuality.Medium:SurfaceCacheGIVolumeOverride.PresetQuality.Low);
-            // Without bounced light the sky alone fills the shade.
-            RenderSettings.ambientIntensity=o.gi>0?1:G15.Get("ambient",2.2f);DynamicGI.UpdateEnvironment();
+            // With the volume off and the feature still active, URP hands every surface a black light map (SurfaceCacheZeroGIPass).
+            // With the feature off as well, the ordinary sky light fills the shade.
+            bool shade18=New18.On(New18.Shade);
+            foreach(var part in gfx15Asset.rendererDataList)if(part!=null)foreach(var feature in part.rendererFeatures)
+                if(feature is SurfaceCacheGIRendererFeature)feature.SetActive(!shade18||bounceLight.enabled.value);
+            RenderSettings.ambientIntensity=o.gi>0?1:G15.Get("ambient",shade18?1:2.2f);DynamicGI.UpdateEnvironment();
             bounceLight.volumeDistanceFallback.Override(true);
             gfx15Mirror.mode.Override(o.reflect==0||Valley.Off("mirrors")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 Valley.Off("townglass")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly:

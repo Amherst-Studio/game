@@ -1,0 +1,68 @@
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+// The street tree: Poly Haven's "Tree Small 02" (CC0), its leaves baked onto cards (tools: trees18). Makes the prefab
+// with Unity's LOD Group from the FBX, one for each autumn colour.
+static class Trees18Import
+{
+    const string Home="Assets/Resources/Trees18/";
+    static readonly (string name,Color leaf)[] Colours={
+        ("Gold",new Color(1f,.93f,.82f)),("Amber",new Color(1f,.93f,.82f)),("Green",Color.white)};
+    [MenuItem("Amherst/Make street trees")]
+    public static void Make(){
+        var fbx=AssetDatabase.LoadAssetAtPath<GameObject>(Home+"StreetTree.fbx");
+        var plant=Resources.Load<Material>("Flora13/Flora13Leaf");
+        Material Wood(string n){
+            var m=new Material(Shader.Find("Universal Render Pipeline/Lit")){name=n,enableInstancing=true};
+            m.SetTexture("_BaseMap",Map(n+"_albedo"));m.SetTexture("_BumpMap",Map(n+"_normal"));m.EnableKeyword("_NORMALMAP");m.SetFloat("_Smoothness",.12f);
+            return Save(m);
+        }
+        var trunk=Wood("Trunk");var limbs=Wood("Limbs");
+        foreach(var (name,leaf) in Colours){
+            var m=new Material(plant){name="Leaves"+name};
+            m.SetTexture("_BaseMap",Map("Leaves"+name+"_albedo"));m.SetTexture("_BumpMap",Map("Leaves_normal"));
+            m.SetFloat("_Flora",0);m.SetFloat("_Transmission",1);m.SetFloat("_Cutoff",.45f);m.SetFloat("_BumpScale",.6f);m.SetFloat("_Smoothness",.2f);m.SetColor("_BaseColor",leaf);
+            m=Save(m);
+            var go=(GameObject)Object.Instantiate(fbx);go.name="StreetTree"+name;
+            var all=go.GetComponentsInChildren<MeshRenderer>();
+            foreach(var r in all){
+                bool crown=r.name.StartsWith("Crown");
+                r.sharedMaterials=r.sharedMaterials.Select(x=>crown?m:x&&x.name.StartsWith("Limbs")?limbs:trunk).ToArray();
+                // Bounced light would take the leaf cards for solid boards: crowns receive it, trunks also give it back.
+                if(crown)r.renderingLayerMask=1u<<6;
+                r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+            LOD At(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).ToArray()){fadeTransitionWidth=.12f};
+            var group=go.GetComponent<LODGroup>();if(!group)group=go.AddComponent<LODGroup>();
+            group.fadeMode=LODFadeMode.CrossFade;group.animateCrossFading=false;
+            group.SetLODs(new[]{At(0,.34f),At(1,.13f),At(2,.055f),At(3,.012f)});group.RecalculateBounds();
+            PrefabUtility.SaveAsPrefabAsset(go,Home+go.name+".prefab");Object.DestroyImmediate(go);
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("AMHERST street trees made");if(Application.isBatchMode)EditorApplication.Exit(0);
+    }
+    static Texture2D Map(string n)=>AssetDatabase.LoadAssetAtPath<Texture2D>(Home+n+".png")??AssetDatabase.LoadAssetAtPath<Texture2D>(Home+n+".jpg");
+    static Material Save(Material m){
+        string at=Home+m.name+".mat";var old=AssetDatabase.LoadAssetAtPath<Material>(at);
+        if(old){EditorUtility.CopySerialized(m,old);return old;}
+        AssetDatabase.CreateAsset(m,at);return m;
+    }
+}
+sealed class Trees18Assets : AssetPostprocessor
+{
+    bool Ours=>assetPath.StartsWith("Assets/Resources/Trees18/");
+    void OnPreprocessTexture(){
+        if(!Ours)return;
+        var t=(TextureImporter)assetImporter;bool normal=assetPath.Contains("_normal"),leaf=assetPath.Contains("Leaves");
+        t.textureType=normal?TextureImporterType.NormalMap:TextureImporterType.Default;t.sRGBTexture=!normal;t.mipmapEnabled=true;
+        t.wrapMode=leaf?TextureWrapMode.Clamp:TextureWrapMode.Repeat;t.filterMode=FilterMode.Trilinear;t.anisoLevel=4;
+        t.textureCompression=TextureImporterCompression.CompressedHQ;t.maxTextureSize=leaf&&!normal?2048:1024;
+        if(leaf&&!normal){t.alphaSource=TextureImporterAlphaSource.FromInput;t.alphaIsTransparency=true;t.mipMapsPreserveCoverage=true;t.alphaTestReferenceValue=.45f;}
+    }
+    void OnPreprocessModel(){
+        if(!Ours)return;
+        var m=(ModelImporter)assetImporter;m.importNormals=ModelImporterNormals.Import;m.importTangents=ModelImporterTangents.CalculateMikk;
+        m.importAnimation=false;m.importCameras=m.importLights=false;m.isReadable=false;m.meshCompression=ModelImporterMeshCompression.Low;m.materialImportMode=ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+    }
+}

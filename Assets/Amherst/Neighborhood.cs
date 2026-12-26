@@ -995,6 +995,7 @@ namespace Amherst
             return Inside(objectPlanes,c.x,c.y,c.z,Mathf.Sqrt(x*x+y*y+z*z));
         }
         void GatherGrove(List<Tree> grove,Vector3 eye){
+            Street18Sweep(eye);
             foreach(var tree in grove){
                 var m=tree.pose;
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
