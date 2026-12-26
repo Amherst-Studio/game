@@ -260,6 +260,7 @@ namespace Amherst
         bool skills16Ready, skills16Fault, skills16Probe, skills16Probed, skills16Logged;
         bool skills16Open, skills16HeldClean, skills16HaveMap;
         bool skills16SideInit, skills16ShopsInit, skills16MarketInit, skills16PhotoInit;
+        Vector2 skills16PhotoAt = new Vector2(99999, 99999);
 
         readonly byte[] skills16PeakTier = new byte[Skills16Count];
         readonly double[] skills16LastUsed = new double[2];   // 0 stamina, 1 strength
@@ -878,7 +879,13 @@ namespace Amherst
             {
                 skills16DayPhotos++;
                 skills16UiDirty = true;
-                Skills16AddRaw(Skills16Photo, newLandmark ? 10.5f : 4.5f);
+                // The same view again teaches nothing.
+                var here = game.Skills16Player;
+                if (newLandmark || (here - skills16PhotoAt).sqrMagnitude > 60f * 60f)
+                {
+                    skills16PhotoAt = here;
+                    Skills16AddRaw(Skills16Photo, newLandmark ? 10.5f : 4.5f);
+                }
             }
             skills16SeenPhotosMask = mask;
             skills16SeenToastUntil = until;
