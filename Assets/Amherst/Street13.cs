@@ -13,7 +13,7 @@ namespace Amherst
     {
         // ------------------------------------------------------------ tuning
         const float Street13MaxHealth=100,Street13RecoverTo=50,Street13RecoverRate=2,Street13RecoverAfter=6;
-        const int Street13StartCash=0,Street13KoMost=500,Street13ArrestPerStar=100,Street13DropLeast=5,Street13DropMost=60;
+        const int Street13StartCash=0,Street13KoMost=500,Street13ArrestPerStar=100,Street13DropLeast=5,Street13DropMost=25;
         const float Street13KoShare=.1f;
         const float Street13CarHitPerSpeed=4,Street13FallFree=3.5f,Street13FallPerMetre=9,Street13FallKnockOut=40,
             Street13CrashFree=6,Street13CrashPerSpeed=4,Street13FighterPunch=6,Street13OfficerPunch=6;
