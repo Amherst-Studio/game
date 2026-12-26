@@ -684,12 +684,12 @@ namespace Amherst
             mat.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet));
         }
         public void Rain(float wet){
-            // Lit samples its normal through the base map transform. Scroll even in dry weather.
+            // Lit samples its normal through the base map transform. Scroll even in dry weather. Water18.cs moves by itself.
             float time=Time.time;
-            lake.SetTextureOffset("_BaseMap",new Vector2(.009f,.027f)*time);
+            if(!Water18Frame(wet))lake.SetTextureOffset("_BaseMap",new Vector2(.009f,.027f)*time);
             MoveCascade(time);
             if(wet==damp)return;
-            lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet));
+            lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet)*(waterOn18?G15.Get("waterBump",1):1));
             damp=wet;
             foreach(var b in active.Values)SetWet(b.mat,wet);
             if(slope!=null){
