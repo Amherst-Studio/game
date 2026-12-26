@@ -1157,7 +1157,7 @@ namespace Amherst
             yield return Wait(.3f);
             if(game.Events16Walking){game.Teleport(game.Events16Player,game.Events16Heading);yield return Wait(.3f);}
             // It stands between trees here. Against one, turn away as a driver would.
-            for(int way=0;way<4&&host.Stage!=Echo17Stage.Off;way++){
+            for(int way=0;way<10&&host.Stage!=Echo17Stage.Off;way++){
                 var stood=game.Events16Player;
                 for(float t=0;t<3&&host.Stage!=Echo17Stage.Off;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,rt:1);yield return null;}
                 if(host.Stage==Echo17Stage.Off)break;
