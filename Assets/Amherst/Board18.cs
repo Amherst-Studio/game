@@ -71,7 +71,7 @@ namespace Amherst
     {
         const float Open18Long=.34f,Climb18Long=.72f,Shut18Long=.30f,Pace18=1.9f;
         static readonly bool board18Off=Valley.Has("-noboard18");
-        bool board18Asked,board18In,board18Own;
+        bool board18Asked,board18In,board18Own,board18Shown;   // shown: a check wants to see it
         float board18Time=-1,board18Walk;                // seconds since the key; seconds of steps to the door
         int board18Door=-1;
         Vector3 board18From,board18Stand,board18Eye;Quaternion board18Turn,board18Look;float board18Fov;
@@ -88,7 +88,7 @@ namespace Amherst
         // F was pressed: remember where everything is, before the game changes over.
         void Board18Ask(){
             board18Asked=false;
-            if(board18Off||testing||Board18Busy||car==null||activePerson==null||inspecting||aboard14||Move10Limp)return;
+            if(board18Off||testing&&!board18Shown||Board18Busy||car==null||activePerson==null||inspecting||aboard14||Move10Limp)return;
             if(walking&&!walker.gameObject.activeSelf||!walking&&hood)return;      // through their own eyes: at once
             board18In=walking;
             board18Rig=activePerson;

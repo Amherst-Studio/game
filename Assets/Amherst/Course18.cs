@@ -3,11 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using static Amherst.WorldData;
 
 namespace Amherst
 {
-    // -amherstTest -detail -course18Probe [-course18 coupe,gt,street3,traffic]: every car on one short course
+    // -amherstTest -detail -course18Probe [-course18 coupe,gt,street3,traffic,doors,pictures]: every car on one short course
     // on the test pad (start, brake, turn, kerb, reverse, hit, get free), then the town's traffic as it moves.
     // One line of numbers and PASS or FAIL per car. -noride18 gives every car the player's numbers, as before.
     public sealed partial class Homecoming
@@ -52,6 +53,7 @@ namespace Amherst
             Physics.SyncTransforms();
             if(Want("parked"))yield return Course18Parked();
             if(Want("traffic"))yield return Course18Traffic();
+            if(Want("doors"))yield return Course18Doors(only!=null);
             if(only!=null&&Want("pictures"))yield return Course18Pictures();
             Debug.Log($"COURSE18 done: {course18Pass} pass, {course18Fail} fail, {D((float)began.Elapsed.TotalSeconds)} s");
         }
@@ -256,6 +258,67 @@ namespace Amherst
                 cockpit=false;
             }
             Course18Take(-2);
+        }
+        // Out of every car with the F key and in again, in steps of a thirtieth of a second: does the door open and shut,
+        // does the figure move without a jump, and is the player where the key should have put them?
+        IEnumerator Course18Doors(bool pictures){
+            string folder=Path.Combine(TestFolder,"doors18");
+            if(pictures)Directory.CreateDirectory(folder);
+            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            trafficNone=true;ResetTraffic();SolidClear();
+            crash8Scripted=false;board18Shown=true;
+            for(int id=-2;id<Neighborhood.Shapes18;id++){
+                string key=id==-2?"coupe":id==-1?"gt":"street"+id;
+                Course18Take(id);
+                Place(Crash8At(20,0),Heading(crash8Along));town.Stream(player,true);
+                yield return Settle(20);
+                speed=0;hood=cockpit=false;
+                float before=Time.captureDeltaTime;Time.captureDeltaTime=1/30f;
+                for(int i=0;i<30;i++)yield return null;
+                var home=player;
+                string numbers="";
+                for(int way=0;way<2;way++){
+                    string name=way==0?"out":"in";
+                    var p=car.position;var r=Quaternion.Euler(0,car.rotation.eulerAngles.y,0);
+                    HoldCamera(p+r*new Vector3(-4.6f,1.7f,2.4f),p+r*new Vector3(-.5f,.75f,-.1f),50);
+                    castTaps.Add(Key.F);yield return null;castTaps.Remove(Key.F);
+                    bool started=Board18Busy;
+                    float open=0,left=0,most=0,time=0;int frames=0;Vector3 last=default;
+                    while(Board18Busy&&frames<120){
+                        var hips=activePerson.pelvis.position;
+                        if(frames>0)most=Mathf.Max(most,(hips-last).magnitude*30);
+                        last=hips;left=Neighborhood.Player18.Wide;open=Mathf.Max(open,left);
+                        if(pictures&&frames%5==2){
+                            yield return Course18Freeze();
+                            Course18Save(folder,$"{key}-{name}-{frames:00}");
+                        }
+                        frames++;yield return null;
+                    }
+                    time=frames/30f;
+                    float step=(activePerson.pelvis.position-last).magnitude;
+                    numbers+=$"{(way==0?"":"; ")}{name} {D(time)} s, door {D(open)}, left open {D(left)}, hips {D(most)} m/s, last step {D(step)} m";
+                    Course18Want(started,"no animation "+name);
+                    Course18Want(id<0||open>.95f,"door stays shut "+name);
+                    Course18Want(id<0||left<.1f,"door left open "+name);
+                    Course18Want(most<4.5f,"figure jumps "+name);
+                    Course18Want(step<.12f,"figure jumps at the end "+name);
+                    Course18Want(walking==(way==0),way==0?"still in the car":"not in the car");
+                    if(way==1){
+                        Course18Want(street13Other==id>=0&&(id<0||street13Type==id),"another car");
+                        Course18Want((player-home).magnitude<.3f,"car moved");
+                    }
+                    for(int i=0;i<30;i++)yield return null;
+                }
+                ReleaseCamera();
+                Time.captureDeltaTime=before;
+                Course18Verdict("doors "+key,numbers);
+            }
+            board18Shown=false;crash8Scripted=true;
+            Course18Take(-2);
+        }
+        // One picture of this very moment: without a window the view is drawn by hand, and the clock stands still for it.
+        IEnumerator Course18Freeze(){
+            if(Application.isBatchMode)lens.Render();else yield return new WaitForEndOfFrame();
         }
         IEnumerator Course18Look(string folder,string name,Vector3 eye,Vector3 look){
             var p=chassis.position;var r=Quaternion.Euler(0,chassis.rotation.eulerAngles.y,0);
