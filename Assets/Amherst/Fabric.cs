@@ -564,6 +564,7 @@ namespace Amherst {
             Shops12Publish(built);
             if(built.near){
                 FabricWearAttach(go,mesh,built);
+                SeasonRoofRead22(built,mesh,go.transform.position);
                 live.near=go;live.nearMesh=mesh;live.groups=built.groups;live.lights=built.lights;live.floors=FabricFloors(built);live.bounds=box;
                 FabricStand(live);
                 live.nearShown=FabricGap(built.cell,fabricEye)<FabricNearIn+20;
