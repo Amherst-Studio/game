@@ -1,0 +1,505 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+// -events20Probe: verifies The Protest and all 8 new street encounters:
+// every kind starts, both/all outcomes, ignored endings, police stars suppression,
+// co-op guest suppression, 12-figure cap & 1-per-frame build, signs & meshes,
+// 1-hour repeat cooldown, and that figures are never inside walls or vehicle lanes.
+namespace Amherst
+{
+    [DefaultExecutionOrder(142)]
+    public sealed class Events20Probe:MonoBehaviour
+    {
+        static Events20Probe events20ProbeLive;
+        bool events20ProbeDone;
+        float events20ProbeWait;
+        static float events20ProbeClock;
+        readonly List<Vector2> events20ProbeMarks=new List<Vector2>(8);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Events20ProbeBoot(){
+            if(!Valley.Has("-events20Probe")||events20ProbeLive!=null)return;
+            var go=new GameObject("events20 probe");
+            DontDestroyOnLoad(go);
+            events20ProbeLive=go.AddComponent<Events20Probe>();
+        }
+
+        void Update(){
+            events20ProbeClock+=Valley.Dt>0?Valley.Dt:Time.unscaledDeltaTime;
+            if(events20ProbeDone)return;
+            events20ProbeWait+=Time.unscaledDeltaTime;
+            var game=Homecoming.Game;
+            var host=Events16Host.Live;
+            if((game==null||!game.Events16Alive||host==null||!host.Events16ReadyNow)&&events20ProbeWait<24f)return;
+            events20ProbeDone=true;
+            StartCoroutine(Events20ProbeRun(game,host));
+        }
+
+        IEnumerator Events20ProbeRun(Homecoming game,Events16Host host){
+            int fails=0;
+            void Line(bool pass,string what,string numbers){
+                if(pass)Debug.Log("PROBE PASS events20 "+what);
+                else{fails++;Debug.Log("PROBE FAIL events20 "+what+" "+numbers);}
+            }
+            if(game==null||host==null){
+                Debug.Log("PROBE FAIL events20 boot 0 1");
+                Application.Quit();
+                yield break;
+            }
+            // Stream Downtown / Town Hall / Common so protest and town streets are resident.
+            var downtown=new Vector2(-385f,1620f);
+            game.Teleport(downtown,0);
+            for(float t=0;t<20f&&!game.Events16Resident(downtown);t+=Time.unscaledDeltaTime)yield return null;
+            yield return null;
+
+            game.StreetPay(500,"events20 probe");
+            host.Events16SetRep(0);
+            host.Events20ResetHistory();
+
+            // Static & data checks.
+            Line(Events16Host.Events20KindCount==9&&Events16Host.Events20TotalKinds==19,"nine new kinds",Events16Host.Events20KindCount+" "+Events16Host.Events20TotalKinds);
+            Line(Events16Host.Events20Causes.Length>=8,"at least eight protest causes",Events16Host.Events20Causes.Length+" 8");
+            bool causesOk=true;
+            foreach(var c in Events16Host.Events20Causes){
+                if(string.IsNullOrEmpty(c.title)||c.chants==null||c.chants.Length<3||c.signs==null||c.signs.Length<4
+                    ||string.IsNullOrEmpty(c.counterSign)||string.IsNullOrEmpty(c.suitPitch))causesOk=false;
+            }
+            Line(causesOk,"each cause has 3 chants and 4 signs",(causesOk?1:0)+" 1");
+            Line(Events16Host.Events16WaitMin>=180f&&Events16Host.Events16WaitMax<=300f,"3 to 5 minute wait",Events16Host.Events16WaitMin+" "+Events16Host.Events16WaitMax);
+
+            // 1-hour repeat cooldown check.
+            host.Events20MarkPlayed(Events16Host.Events20Dent);
+            Line(host.Events20TooSoon(Events16Host.Events20Dent),"repeat blocked within an hour","1 1");
+            host.Events20ResetHistory();
+
+            // Mesh outward checks.
+            bool signOut=Events16Host.Events16Outward(host.Events20SignMesh,0,out float signDot);
+            bool turkeyOut=Events16Host.Events16Outward(host.Events20TurkeyMesh,0,out float turkeyDot);
+            bool rampOut=Events16Host.Events16Outward(host.Events20RampMesh,0,out float rampDot);
+            Line(host.Events20SignMesh!=null&&host.Events20SignMesh.subMeshCount>=2&&signOut,"sign mesh valid",signDot.ToString("0.00")+" 0");
+            Line(turkeyOut,"turkey mesh valid",turkeyDot.ToString("0.00")+" 0");
+            Line(rampOut,"ramp mesh valid",rampDot.ToString("0.00")+" 0");
+
+            // All 9 encounters: start, safe spots (not walls/lanes), outcomes, ignored.
+            yield return ProbeProtest(game,host,Line);
+            yield return ProbeDent(game,host,Line);
+            yield return ProbeInfluencer(game,host,Line);
+            yield return ProbeTurkey(game,host,Line);
+            yield return ProbeTow(game,host,Line);
+            yield return ProbeLostStudent(game,host,Line);
+            yield return ProbeCousin(game,host,Line);
+            yield return ProbeProposal(game,host,Line);
+            yield return ProbeProphet(game,host,Line);
+
+            // Police stars & co-op guest checks.
+            yield return ProbePoliceStars(game,host,Line);
+            yield return ProbeCoopGuest(game,host,Line);
+            yield return ProbeLeaks(host,Line);
+
+            Line(fails==0,"summary",fails+" 0");
+            Application.Quit();
+        }
+
+        // ------------------------------------------------------------ helpers
+        IEnumerator ProbeStart(Homecoming game,Events16Host host,int kind,Action<bool,string,string> line,string tag,Vector2? customSpot=null){
+            host.Events16Clear("probe");
+            yield return null;
+            Vector2 spot;float face;
+            if(customSpot.HasValue){spot=customSpot.Value;face=0;}
+            else if(!host.Events16ForceSpot(game,out spot,out face)){
+                spot=game.Events16Player+WorldData.Direction(game.Events16Heading)*70f;
+                face=game.Events16Heading;
+            }
+            bool began=host.Events16Begin(game,kind,spot,face,true);
+            yield return null;
+            yield return null;
+            line(began&&host.Events16Active&&host.Events16KindNow==kind,tag+" start",(host.Events16Active?1:0)+" "+host.Events16KindNow);
+            Events16Host.Events16Marks(events20ProbeMarks);
+            line(events20ProbeMarks.Count>0,tag+" marker",events20ProbeMarks.Count+" 0");
+            line(host.Events20FolkCountNow>0&&host.Events20FolkCountNow<=Events16Host.Events16FolkMax,tag+" folk count",host.Events20FolkCountNow+" 12");
+            CheckSafeSpots(game,host,line,tag);
+        }
+
+        void CheckSafeSpots(Homecoming game,Events16Host host,Action<bool,string,string> line,string tag){
+            int walls=0,lanes=0,total=0;
+            for(int i=0;i<Events16Host.Events16FolkMax;i++){
+                if(!host.Events20FolkOn(i))continue;
+                total++;
+                var at=host.Events16FolkAt(i);
+                if(game.Events16Indoors(at)||!game.Events16Clear(at))walls++;
+                if(host.Events20OnRoad(game,at))lanes++;
+            }
+            line(total>0&&walls==0&&lanes==0,tag+" figures not in walls or lanes","walls "+walls+" lanes "+lanes+" of "+total);
+        }
+
+        IEnumerator ProbeTap(Events16Host host){
+            host.Events16ProbeHold(true);
+            host.Events16ProbePress();
+            yield return null;
+            yield return null;
+            host.Events16ProbeHold(false);
+            yield return null;
+        }
+
+        IEnumerator ProbeHoldAlt(Events16Host host){
+            host.Events16ProbeHold(true);
+            host.Events16ProbePress();
+            float began=events20ProbeClock;
+            while(events20ProbeClock-began<.75f)yield return null;
+            host.Events16ProbeHold(false);
+            yield return null;
+            yield return null;
+        }
+
+        IEnumerator ProbeHop(Homecoming game,Vector2 to,bool foot,float limit){
+            float began=events20ProbeClock;
+            while((game.Events16Player-to).sqrMagnitude>1.8f*1.8f&&events20ProbeClock-began<limit){
+                var from=game.Events16Player;
+                var d=to-from;float dist=d.magnitude;
+                float h=dist>.05f?WorldData.Heading(d):game.Events16Heading;
+                if(dist>18f)game.Teleport(from+d*(18f/dist),h);
+                else game.Teleport(to,h);
+                if((game.Events16Player-to).sqrMagnitude<=1.8f*1.8f)break;
+                if(foot)game.Events16OnFoot();
+                else if(game.Events16Walking)game.Events16Board();
+                yield return null;
+            }
+            if(foot)game.Events16OnFoot();
+            else if(game.Events16Walking)game.Teleport(to,game.Events16Heading);
+            yield return null;
+        }
+
+        IEnumerator ProbeWait(float seconds){
+            float began=events20ProbeClock;
+            while(events20ProbeClock-began<seconds)yield return null;
+        }
+
+        IEnumerator ProbeGone(Events16Host host,Action<bool,string,string> line,string tag,bool expectSaid=true){
+            yield return null;
+            yield return null;
+            if(expectSaid)line(host.Events16SayShowing,tag+" closing line",(host.Events16SayShowing?1:0)+" '"+host.Events16SayNow+"'");
+            Events16Host.Events16Marks(events20ProbeMarks);
+            line(!host.Events16Active,tag+" ended",(host.Events16Active?1:0)+" 0");
+            line(host.Events16PeopleLive==0,tag+" people gone",host.Events16PeopleLive+" 0");
+            line(host.Events16BodiesShown==0,tag+" bodies gone",host.Events16BodiesShown+" 0");
+            line(events20ProbeMarks.Count==0,tag+" markers gone",events20ProbeMarks.Count+" 0");
+        }
+
+        IEnumerator ProbeIgnored(Homecoming game,Events16Host host,int kind,Action<bool,string,string> line,string tag,Vector2? customSpot=null){
+            yield return ProbeStart(game,host,kind,line,tag+" ignored",customSpot);
+            host.Events20ProbeAdvanceAge(140f);
+            yield return null;
+            yield return null;
+            yield return ProbeGone(host,line,tag+" ignored",true);
+        }
+
+        // ------------------------------------------------------------ 1. The Protest
+        IEnumerator ProbeProtest(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            var common=new Vector2(-355f,1648f);
+            // Fresh cast to test 1-figure-per-frame ramp up.
+            game.Events16CastDispose();
+            game.Events16CastStart();
+            yield return ProbeHop(game,common+new Vector2(-12f,0),true,12f);
+            host.Events16Clear("probe");
+            yield return null;
+            bool began=host.Events16Begin(game,Events16Host.Events20Protest,common,0,true);
+            yield return null;
+            int firstFrame=host.Events16BodiesShown;
+            line(began&&firstFrame<=1,"protest builds at most 1 figure per frame",firstFrame+" 1");
+            for(int f=0;f<16;f++)yield return null;
+            line(host.Events16BodiesShown==12,"protest shows 12 figures",host.Events16BodiesShown+" 12");
+            line(host.Events20ProtestSignsReady,"protest signs textured",(host.Events20ProtestSignsReady?1:0)+" 1");
+            CheckSafeSpots(game,host,line,"protest");
+            yield return ProbeWait(1.2f);
+            line(host.Events20BubbleLiveCount>0,"protest chants overhead",host.Events20BubbleLiveCount+" 1");
+
+            // Outcome A: Honk from car -> cheers (+rep).
+            int rep0=host.Events16RepNow;
+            if(game.Events16Walking)game.Events16Board();
+            host.Events20ProbeSetHorn();
+            yield return null;
+            yield return null;
+            line(host.Events16RepNow>rep0,"protest honk raises rep",host.Events16RepNow+" "+rep0);
+
+            // Outcome B: Join and carry sign -> +rep & clean end.
+            rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeTap(host);
+            host.Events20ProbeAdvanceMarch(12.5f);
+            yield return null;
+            yield return null;
+            line(host.Events16RepNow>rep0,"protest march raises rep",host.Events16RepNow+" "+rep0);
+            yield return ProbeGone(host,line,"protest march");
+
+            // Outcome C: Heckle -> -$0/+10 cash & -rep.
+            yield return ProbeStart(game,host,Events16Host.Events20Protest,line,"protest heckle",common);
+            int cash0=game.StreetCash;rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeHoldAlt(host);
+            line(game.StreetCash>cash0&&host.Events16RepNow<rep0,"protest heckle outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"protest heckle");
+
+            // Outcome D: Bribe from man in a suit -> +$60 & -rep.
+            yield return ProbeStart(game,host,Events16Host.Events20Protest,line,"protest bribe",common);
+            cash0=game.StreetCash;rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events20SuitAt,true,10f);
+            yield return ProbeTap(host);
+            line(game.StreetCash>=cash0+60&&host.Events16RepNow<rep0,"protest bribe outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"protest bribe");
+
+            // Outcome E: Start a fight -> police stars raised, -rep, ends cleanly.
+            yield return ProbeStart(game,host,Events16Host.Events20Protest,line,"protest fight",common);
+            rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            host.Events20ProbeSetFight();
+            yield return null;
+            yield return null;
+            line(game.StreetStars>=2&&host.Events16RepNow<rep0,"protest fight calls police",game.StreetStars+" "+host.Events16RepNow);
+            yield return ProbeWait(3.6f);
+            yield return ProbeGone(host,line,"protest fight",false);
+            game.StreetSetStars(0);
+
+            // Ignored.
+            yield return ProbeIgnored(game,host,Events16Host.Events20Protest,line,"protest",common);
+        }
+
+        // ------------------------------------------------------------ 2. Two drivers screaming about a dent
+        IEnumerator ProbeDent(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            // Outcome A: Mediate (E -> choice 2).
+            yield return ProbeStart(game,host,Events16Host.Events20Dent,line,"dent calm");
+            int cash0=game.StreetCash,rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeTap(host);
+            host.Events20ProbeSetChoice(2);
+            yield return null;yield return null;
+            line(game.StreetCash>cash0&&host.Events16RepNow>rep0,"dent calm outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"dent calm");
+
+            // Outcome B: Egg them on (hold E).
+            yield return ProbeStart(game,host,Events16Host.Events20Dent,line,"dent egg");
+            cash0=game.StreetCash;rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeHoldAlt(host);
+            line(game.StreetCash>cash0&&host.Events16RepNow<rep0,"dent egg outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"dent egg");
+
+            yield return ProbeIgnored(game,host,Events16Host.Events20Dent,line,"dent");
+        }
+
+        // ------------------------------------------------------------ 3. Influencer car jump
+        IEnumerator ProbeInfluencer(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            // Outcome A: Do the jump.
+            yield return ProbeStart(game,host,Events16Host.Events20Influencer,line,"influencer jump");
+            line(host.Events20HasRamp,"influencer placed ramp","1 1");
+            int cash0=game.StreetCash,rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,false,10f);
+            yield return ProbeTap(host);
+            host.Events20ProbeSetAir();
+            yield return null;yield return null;
+            line(game.StreetCash>cash0&&host.Events16RepNow>rep0&&!host.Events20HasRamp,"influencer jump outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"influencer jump");
+
+            // Outcome B: Ruin the take.
+            yield return ProbeStart(game,host,Events16Host.Events20Influencer,line,"influencer ruin");
+            rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeHoldAlt(host);
+            line(host.Events16RepNow>rep0&&!host.Events20HasRamp,"influencer ruin outcome",host.Events16RepNow+" "+rep0);
+            yield return ProbeGone(host,line,"influencer ruin");
+
+            yield return ProbeIgnored(game,host,Events16Host.Events20Influencer,line,"influencer");
+        }
+
+        // ------------------------------------------------------------ 4. Shoplifter with frozen turkey
+        IEnumerator ProbeTurkey(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            // Outcome A: Catch thief & return turkey.
+            yield return ProbeStart(game,host,Events16Host.Events20Turkey,line,"turkey return");
+            int cash0=game.StreetCash,rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeTap(host);
+            float began=events20ProbeClock;
+            while(host.Events16Active&&host.Events16PhaseNow<2&&events20ProbeClock-began<12f){
+                int thief=host.Events16FindFolk(1);
+                if(thief>=0)yield return ProbeHop(game,host.Events16FolkAt(thief),true,1f);
+                else yield return null;
+            }
+            line(host.Events16PhaseNow>=2,"turkey thief caught",host.Events16PhaseNow+" 2");
+            int clerk=host.Events16FindFolk(0);
+            if(clerk>=0)yield return ProbeHop(game,host.Events16FolkAt(clerk),true,10f);
+            yield return ProbeTap(host);
+            line(game.StreetCash>cash0&&host.Events16RepNow>rep0,"turkey returned outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"turkey return");
+
+            // Outcome B: Tip off thief (hold E).
+            yield return ProbeStart(game,host,Events16Host.Events20Turkey,line,"turkey tipoff");
+            cash0=game.StreetCash;rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeHoldAlt(host);
+            line(game.StreetCash>cash0&&host.Events16RepNow<rep0,"turkey tipoff outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"turkey tipoff");
+
+            yield return ProbeIgnored(game,host,Events16Host.Events20Turkey,line,"turkey");
+        }
+
+        // ------------------------------------------------------------ 5. Wrong-car tow truck
+        IEnumerator ProbeTow(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            // Outcome A: Back up owner.
+            yield return ProbeStart(game,host,Events16Host.Events20Tow,line,"tow save");
+            int cash0=game.StreetCash,rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeTap(host);
+            line(game.StreetCash>cash0&&host.Events16RepNow>rep0,"tow save outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"tow save");
+
+            // Outcome B: Side with tow guy.
+            yield return ProbeStart(game,host,Events16Host.Events20Tow,line,"tow side");
+            cash0=game.StreetCash;rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeHoldAlt(host);
+            line(game.StreetCash>cash0&&host.Events16RepNow<rep0,"tow side outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"tow side");
+
+            yield return ProbeIgnored(game,host,Events16Host.Events20Tow,line,"tow");
+        }
+
+        // ------------------------------------------------------------ 6. Clueless lost student
+        IEnumerator ProbeLostStudent(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            // Outcome A: Drive through all 3 guesses.
+            yield return ProbeStart(game,host,Events16Host.Events20LostStudent,line,"lost student ride");
+            int cash0=game.StreetCash,rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,false,10f);
+            yield return ProbeTap(host);
+            line(host.Events16JoinedNow,"lost student aboard",(host.Events16JoinedNow?1:0)+" 1");
+            for(int stop=0;stop<3&&host.Events16Active;stop++){
+                yield return ProbeHop(game,host.Events16GoalNow,false,16f);
+                yield return null;
+            }
+            line(game.StreetCash>cash0&&host.Events16RepNow>rep0,"lost student found home",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"lost student ride");
+
+            // Outcome B: Point them to the bus (hold E).
+            yield return ProbeStart(game,host,Events16Host.Events20LostStudent,line,"lost student bus");
+            rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeHoldAlt(host);
+            line(host.Events16RepNow>rep0,"lost student bus outcome",host.Events16RepNow+" "+rep0);
+            yield return ProbeGone(host,line,"lost student bus");
+
+            yield return ProbeIgnored(game,host,Events16Host.Events20LostStudent,line,"lost student");
+        }
+
+        // ------------------------------------------------------------ 7. "Cousin Donny"
+        IEnumerator ProbeCousin(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            // Outcome A: Reverse-hustle $20 (choice 1).
+            yield return ProbeStart(game,host,Events16Host.Events20Cousin,line,"cousin hustle");
+            int cash0=game.StreetCash,rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeTap(host);
+            host.Events20ProbeSetChoice(1);
+            yield return null;yield return null;
+            line(game.StreetCash>cash0&&host.Events16RepNow<rep0,"cousin hustle outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"cousin hustle");
+
+            // Outcome B: Pay him $35 for huge rep (choice 0).
+            yield return ProbeStart(game,host,Events16Host.Events20Cousin,line,"cousin pay");
+            cash0=game.StreetCash;rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeTap(host);
+            host.Events20ProbeSetChoice(0);
+            yield return null;yield return null;
+            line(game.StreetCash<cash0&&host.Events16RepNow>rep0,"cousin pay outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"cousin pay");
+
+            yield return ProbeIgnored(game,host,Events16Host.Events20Cousin,line,"cousin");
+        }
+
+        // ------------------------------------------------------------ 8. Car-horn proposal
+        IEnumerator ProbeProposal(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            // Outcome A: Perfect horn cue on kneel.
+            yield return ProbeStart(game,host,Events16Host.Events20Proposal,line,"proposal hit");
+            int cash0=game.StreetCash,rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,false,10f);
+            yield return ProbeTap(host);
+            host.Events20ProbeAdvanceTimer(4.7f);
+            yield return null;yield return null;
+            line(host.Events16PhaseNow==2,"proposal knelt",host.Events16PhaseNow+" 2");
+            host.Events20ProbeSetHorn();
+            yield return null;yield return null;
+            line(game.StreetCash>cash0&&host.Events16RepNow>rep0,"proposal hit outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"proposal hit");
+
+            // Outcome B: Ruin the vibe (hold E).
+            yield return ProbeStart(game,host,Events16Host.Events20Proposal,line,"proposal ruin");
+            rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeHoldAlt(host);
+            line(host.Events16RepNow<rep0,"proposal ruin outcome",host.Events16RepNow+" "+rep0);
+            yield return ProbeGone(host,line,"proposal ruin");
+
+            yield return ProbeIgnored(game,host,Events16Host.Events20Proposal,line,"proposal");
+        }
+
+        // ------------------------------------------------------------ 9. Street crash prophet
+        IEnumerator ProbeProphet(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            // Outcome A: Bet $20 and prevent the crash by warning!
+            yield return ProbeStart(game,host,Events16Host.Events20Prophet,line,"prophet prevent");
+            int cash0=game.StreetCash,rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,false,10f);
+            yield return ProbeTap(host);
+            host.Events20ProbeSetHorn();
+            yield return null;yield return null;
+            line(game.StreetCash>cash0&&host.Events16RepNow>rep0,"prophet prevent outcome",game.StreetCash+" "+host.Events16RepNow);
+            yield return ProbeGone(host,line,"prophet prevent");
+
+            // Outcome B: Tip $10 & watch the crash happen on cue.
+            yield return ProbeStart(game,host,Events16Host.Events20Prophet,line,"prophet watch");
+            rep0=host.Events16RepNow;
+            yield return ProbeHop(game,host.Events16MarkNow,true,10f);
+            yield return ProbeHoldAlt(host);
+            host.Events20ProbeAdvanceTimer(4.0f);
+            yield return ProbeWait(2.8f);
+            line(host.Events16RepNow>rep0,"prophet watch outcome",host.Events16RepNow+" "+rep0);
+            yield return ProbeGone(host,line,"prophet watch");
+
+            yield return ProbeIgnored(game,host,Events16Host.Events20Prophet,line,"prophet");
+        }
+
+        // ------------------------------------------------------------ police stars & co-op guest & leaks
+        IEnumerator ProbePoliceStars(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            yield return ProbeStart(game,host,Events16Host.Events20Dent,line,"stars");
+            game.StreetSetStars(2);
+            yield return null;yield return null;
+            line(!host.Events16Active,"unjoined encounter clears with police stars",(host.Events16Active?1:0)+" 0");
+            game.StreetSetStars(0);
+            yield return null;
+        }
+
+        IEnumerator ProbeCoopGuest(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            yield return ProbeStart(game,host,Events16Host.Events20Tow,line,"coop guest");
+            game.events20ProbeGuest=true;
+            yield return null;yield return null;
+            Events16Host.Events16Marks(events20ProbeMarks);
+            line(!host.Events16Active&&host.Events16BodiesShown==0&&events20ProbeMarks.Count==0,
+                "co-op guest clears encounter, bodies and markers",(host.Events16Active?1:0)+" "+host.Events16BodiesShown+" "+events20ProbeMarks.Count);
+            game.events20ProbeGuest=false;
+            yield return null;
+        }
+
+        IEnumerator ProbeLeaks(Events16Host host,Action<bool,string,string> line){
+            int Count(){int n=0;foreach(var m in Resources.FindObjectsOfTypeAll<Mesh>())if(m.name.StartsWith("events20",StringComparison.Ordinal))n++;return n;}
+            yield return null;
+            int before=Count();
+            host.Events16Restart();
+            yield return null;yield return null;yield return null;
+            int after=Count();
+            line(before>0&&after==before,"restart leaks no events20 meshes",before+" "+after);
+        }
+    }
+
+    public sealed partial class Events16Host
+    {
+        internal bool Events20FolkOn(int i)=>(uint)i<Events16FolkMax&&events16Folk[i].on;
+    }
+}

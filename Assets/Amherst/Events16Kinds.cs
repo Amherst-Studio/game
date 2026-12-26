@@ -11,37 +11,40 @@ namespace Amherst
         };
 
         void Events16Greet(Homecoming game,int kind){
-            string hi=events16Rep>=30?"Good to see a familiar face. ":events16Rep<=-30?"You. Of all people. ":"";
+            if(kind>=Events16KindCount){Events20Greet(game,kind);return;}
+            string hi=events16Rep>=30?"Oh, thank god, you! ":events16Rep<=-30?"Great, this asshole. ":"";
             switch(kind){
-                case Events16Bag:Events16Say("Passer-by",hi+"They took my bag!",3.2f);break;
-                case Events16Stranded:Events16Say("Driver",hi+"The engine died. Can you get me to a yard?",3.4f);break;
-                case Events16Visitor:Events16Say("Visitor",hi+"I am turned around. Three things, if you know them.",3.4f);break;
-                case Events16Dog:Events16Say("Owner",hi+"The dog slipped the lead. Whistle if you see it.",3.4f);break;
-                case Events16Wallet:Events16Say("Note",hi+"A wallet on the stones. An address is inside.",3.2f);break;
-                case Events16Music:Events16Say("Player",hi+"A few coins, if the tune sits well.",3.2f);break;
-                case Events16Sprint:Events16Say("Runner",hi+"Ten dollars says I reach that corner first.",3.2f);break;
-                case Events16Crates:Events16Say("Farmer",hi+"The crates came off. Six of them, before the cars.",3.4f);break;
-                case Events16Student:Events16Say("Student",hi+"Exam in a few minutes. I need a fast ride.",3.4f);break;
-                default:Events16Say("Fare",hi+"Town side, please. I have the fare.",3.2f);break;
+                case Events16Bag:Events16Say("Passer-by",hi+"Hey! That prick just grabbed my bag!",3.2f);break;
+                case Events16Stranded:Events16Say("Driver",hi+"Piece of junk died. Lift to a repair shop?",3.4f);break;
+                case Events16Visitor:Events16Say("Visitor",hi+"Lost as hell. Three places, you local?",3.4f);break;
+                case Events16Dog:Events16Say("Owner",hi+"Biscuit bolted! Whistle if you see him!",3.4f);break;
+                case Events16Wallet:Events16Say("Note",hi+"Fat wallet on the ground. ID's inside.",3.2f);break;
+                case Events16Music:Events16Say("Player",hi+"Spare a few bucks? Rent hates acoustic.",3.2f);break;
+                case Events16Sprint:Events16Say("Runner",hi+"Ten bucks says I beat you to that corner.",3.2f);break;
+                case Events16Crates:Events16Say("Farmer",hi+"Tailgate popped! Grab my six crates!",3.4f);break;
+                case Events16Student:Events16Say("Student",hi+"Exam in five! Drive me or I fail out!",3.4f);break;
+                default:Events16Say("Fare",hi+"Yo, lift downtown! Yeah, I got the fare!",3.2f);break;
             }
         }
 
         string Events16NearText(){
+            if(events16Kind>=Events16KindCount)return Events20NearText(events16Game);
             switch(events16Kind){
-                case Events16Bag:return events16Phase>=2?"E Give it back   hold E Keep it":events16Joined?"Chase them down":"E Help    a bag was taken";
-                case Events16Stranded:return events16Joined?"Drive them to a repair yard":"E Offer a ride to the yard";
-                case Events16Visitor:return events16Joined?"1  2  3  answer":"E Hear the visitor out";
-                case Events16Dog:return events16Joined?"E Whistle when close":"E Help find the dog";
-                case Events16Wallet:return events16Phase>=2?"E Give it back   hold E Keep it":"E Pick up the wallet";
-                case Events16Music:return events16Joined?"A crowd is gathering":"E Leave a tip   hold E Walk on";
-                case Events16Sprint:return events16Joined?"Run to the marked corner":"E Take the bet   hold E Decline";
-                case Events16Crates:return events16Joined?"Walk over the crates":"E Help with the crates";
-                case Events16Student:return events16Joined?"Get them to the exam hall":"E Offer a fast ride";
-                default:return events16Joined?"They asked for a ride":"E Take the fare";
+                case Events16Bag:return events16Phase>=2?"E Give it back   hold E Keep it":events16Joined?"Chase the jerk down":"E Help    bag snatcher";
+                case Events16Stranded:return events16Joined?"Drive them to a repair yard":"E Offer a lift to the yard";
+                case Events16Visitor:return events16Joined?"1  2  3  answer":"E Help the lost tourist";
+                case Events16Dog:return events16Joined?"E Whistle when close":"E Chase down Biscuit";
+                case Events16Wallet:return events16Phase>=2?"E Give it back   hold E Keep it":"E Grab the wallet";
+                case Events16Music:return events16Joined?"Crowd's digging it":"E Drop a tip   hold E Keep walking";
+                case Events16Sprint:return events16Joined?"Beat 'em to the corner":"E Take the bet   hold E Pass";
+                case Events16Crates:return events16Joined?"Grab the crates":"E Save the apple crates";
+                case Events16Student:return events16Joined?"Get 'em to the exam hall":"E Give 'em a fast ride";
+                default:return events16Joined?"Drive 'em downtown":"E Take the shady fare";
             }
         }
 
         void Events16SpawnKind(Homecoming game,int kind,Vector2 at,float face){
+            if(kind>=Events16KindCount){Events20SpawnKind(game,kind,at,face);return;}
             var side=WorldData.Direction(face+Mathf.PI*.5f);
             switch(kind){
                 case Events16Bag:
@@ -200,15 +203,16 @@ namespace Amherst
         }
 
         void Events16JoinKind(Homecoming game){
+            if(events16Kind>=Events16KindCount){Events20JoinKind(game);return;}
             switch(events16Kind){
                 case Events16Bag:
-                    Events16Say("Passer-by","Catch them. The bag is brown, with a brass clasp.",3f);
+                    Events16Say("Passer-by","Get him! Brown leather, my meds are in there!",3f);
                     events16GoalLine="Catch the thief";
                     events16Phase=1;
                     break;
                 case Events16Stranded:
-                    if(game.Events16Walking){Events16Say("Driver","I need a car, not a walk.",2.6f);events16Joined=false;return;}
-                    Events16Say("Driver","Yard on the far side. I will sit quiet.",2.8f);
+                    if(game.Events16Walking){Events16Say("Driver","On foot? What, a piggyback? Bring a car!",2.6f);events16Joined=false;return;}
+                    Events16Say("Driver","Nearest repair yard. Ignore the swearing.",2.8f);
                     Events16BoardFolk(0);
                     events16Goal=Events16NearestYard(game.Events16Player);
                     events16Mark=events16Goal;events16GoalLine="Repair yard";
@@ -220,8 +224,8 @@ namespace Amherst
                     Events16AskNext(game);
                     break;
                 case Events16Dog:
-                    Events16Say("Owner","It answers a whistle. Stay close.",2.8f);
-                    events16GoalLine="Follow the dog";
+                    Events16Say("Owner","He comes to a whistle. And trash. Mostly trash.",2.8f);
+                    events16GoalLine="Follow Biscuit";
                     events16Phase=1;
                     break;
                 case Events16Wallet:
@@ -234,30 +238,31 @@ namespace Amherst
                     Events16StartSprint(game);
                     break;
                 case Events16Crates:
-                    Events16Say("Farmer","Six crates. Cars will not wait.",2.6f);
+                    Events16Say("Farmer","Six crates! These idiots don't own brakes!",2.6f);
                     events16GoalLine="Crates  0 / 6";
                     events16Phase=1;events16Beat=16f;
                     break;
                 case Events16Student:
-                    if(game.Events16Walking){Events16Say("Student","I cannot run it. A car.",2.4f);events16Joined=false;return;}
+                    if(game.Events16Walking){Events16Say("Student","Do I look like I jog?! Get a car!",2.4f);events16Joined=false;return;}
                     Events16BoardFolk(0);
                     events16Hits=game.Events16Impacts;
                     events16Limit=Events16RideLimit(game.Events16Player,events16Goal,48f);events16Play=0;
                     events16Mark=events16Goal;events16GoalLine="Exam hall";
-                    Events16Say("Student","No scrapes. Just get me there.",2.6f);
+                    Events16Say("Student","Floor it! Just don't dent me on the way!",2.6f);
                     events16Phase=1;
                     break;
                 default:
-                    if(game.Events16Walking){Events16Say("Fare","I asked for a car.",2.4f);events16Joined=false;return;}
+                    if(game.Events16Walking){Events16Say("Fare","Not walking with you, weirdo. Bring a car.",2.4f);events16Joined=false;return;}
                     Events16BoardFolk(0);
                     events16Phase=1;events16Beat=0;
-                    Events16Say("Fare","Straight on, then the next corner.",2.6f);
+                    Events16Say("Fare","Straight on, hit the next corner. Step on it.",2.6f);
                     events16GoalLine="Fare aboard";
                     break;
             }
         }
 
         void Events16HelpKind(Homecoming game){
+            if(events16Kind>=Events16KindCount){Events20HelpKind(game);return;}
             switch(events16Kind){
                 case Events16Bag:
                     if(events16Phase==2)Events16ReturnBag(game);
@@ -275,6 +280,7 @@ namespace Amherst
         }
 
         void Events16AltKind(Homecoming game){
+            if(events16Kind>=Events16KindCount){Events20AltKind(game);return;}
             switch(events16Kind){
                 case Events16Bag:
                     if(events16Phase==2)Events16KeepBag(game);
@@ -283,17 +289,18 @@ namespace Amherst
                     if(events16Phase==2)Events16KeepWallet(game);
                     break;
                 case Events16Music:
-                    Events16Say("Player","Fair enough.",2f);
+                    Events16Say("Player","Yeah, keep walking, philistine.",2f);
                     Events16Finish(game,0,0,"walked on");
                     break;
                 case Events16Sprint:
-                    Events16Say("Runner","Another time.",2f);
+                    Events16Say("Runner","Smart. Wouldn't wanna pull a hammy.",2f);
                     Events16Finish(game,0,0,"declined");
                     break;
             }
         }
 
         void Events16KindTick(Homecoming game,float dt){
+            if(events16Kind>=Events16KindCount){Events20KindTick(game,dt);return;}
             switch(events16Kind){
                 case Events16Bag:Events16TickBag(game,dt);break;
                 case Events16Stranded:Events16TickRide(game,dt,Events16NearestYard(game.Events16Player),Events16Tip(28),"yard");break;
@@ -309,17 +316,18 @@ namespace Amherst
         }
 
         void Events16FailKind(Homecoming game,string why){
+            if(events16Kind>=Events16KindCount){Events20FailKind(game,why);return;}
             switch(events16Kind){
-                case Events16Bag:Events16Say("Passer-by",events16Phase<2?"They got clean away.":"I cannot wait any longer.",2.8f);break;
-                case Events16Stranded:Events16Say("Driver","Too long. I will call a truck.",2.8f);break;
-                case Events16Visitor:Events16Say("Visitor","Never mind. I will ask someone else.",2.8f);break;
-                case Events16Dog:Events16Say("Owner","It is gone. I will keep looking.",2.8f);break;
-                case Events16Wallet:Events16Say("Note","The address is far behind you now.",2.8f);break;
-                case Events16Music:Events16Say("Player","Another day, then.",2.4f);break;
-                case Events16Sprint:Events16Say("Runner","You wandered off. The stake is mine.",2.8f);break;
-                case Events16Crates:Events16Say("Farmer","Too late for this load.",2.8f);break;
-                case Events16Student:Events16Say("Student","Too late. I will walk the rest.",2.4f);break;
-                default:Events16Say("Fare","I will walk from here.",2.4f);break;
+                case Events16Bag:Events16Say("Passer-by",events16Phase<2?"Great. He's gone and I'm totally screwed.":"Forget it, I'm canceling my cards.",2.8f);break;
+                case Events16Stranded:Events16Say("Driver","Too slow, man. Calling a tow truck.",2.8f);break;
+                case Events16Visitor:Events16Say("Visitor","Fine, I'll ask a squirrel. Jerk.",2.8f);break;
+                case Events16Dog:Events16Say("Owner","He's gone. Somebody else's problem now.",2.8f);break;
+                case Events16Wallet:Events16Say("Note","Left that address in the dust. Oh well.",2.8f);break;
+                case Events16Music:Events16Say("Player","Tough crowd today. Whatever.",2.4f);break;
+                case Events16Sprint:Events16Say("Runner","Bailed mid-race? Keeping the ten, coward.",2.8f);break;
+                case Events16Crates:Events16Say("Farmer","Too late, they're applesauce now.",2.8f);break;
+                case Events16Student:Events16Say("Student","I'm cooked. Might as well hit the bar.",2.4f);break;
+                default:Events16Say("Fare","Forget it, I'll bum a ride off somebody faster.",2.4f);break;
             }
             Events16AddRep(events16Joined?-2:0);
             Events16Clear(why);
@@ -361,8 +369,8 @@ namespace Amherst
                 events16Goal=victim>=0?events16Folk[victim].at:events16Home;
                 events16Mark=events16Goal;
                 events16GoalLine="Take the bag back";
-                Events16Say("Thief","Take it. I am done.",2.4f);
-                Events16Say("Passer-by","That is mine. Please.",2.8f);
+                Events16Say("Thief","Alright, chill! Take the damn bag!",2.4f);
+                Events16Say("Passer-by","Hey, that's mine! Bring it back here!",2.8f);
             }
             if(events16Play>70f)Events16FailKind(game,"thief gone");
         }
@@ -370,15 +378,15 @@ namespace Amherst
         void Events16ReturnBag(Homecoming game){
             int victim=Events16FindFolk(0);
             var at=victim>=0?events16Folk[victim].at:events16Home;
-            if((game.Events16Player-at).sqrMagnitude>5.5f*5.5f){Events16Say("Passer-by","Over here.",2f);return;}
+            if((game.Events16Player-at).sqrMagnitude>5.5f*5.5f){Events16Say("Passer-by","Over here! Don't run off with it too!",2f);return;}
             int pay=Events16Tip(24);
-            Events16Say("Passer-by",events16Rep>=20?"You did not have to. Thank you.":"Thank you. I mean that.",2.8f);
+            Events16Say("Passer-by",events16Rep>=20?"You're a lifesaver. Seriously, take this.":"Oh thank god. Here, grab yourself lunch.",2.8f);
             Events16Finish(game,pay,8,"bag");
         }
 
         void Events16KeepBag(Homecoming game){
             int cash=Events16Tip(36);
-            Events16Say("Passer-by","I saw that.",2.4f);
+            Events16Say("Passer-by","Are you shitting me?! I'm right here!",2.4f);
             Events16Finish(game,cash,-12,"kept bag");
         }
 
@@ -386,7 +394,7 @@ namespace Amherst
             if(!events16Joined||events16Phase<1)return;
             events16Goal=yard;events16Mark=yard;
             if(!game.Events16Walking&&(game.Events16Player-yard).sqrMagnitude<12f*12f&&Mathf.Abs(game.Events16Speed)<3.2f){
-                Events16Say("Driver",events16Rep>=15?"You drive like you mean it.":"That is the yard. Thank you.",2.8f);
+                Events16Say("Driver",events16Rep>=15?"Damn good driving. Appreciate the save.":"Finally! Here's cash. Burn that car for me.",2.8f);
                 Events16Finish(game,pay,7,why);
                 return;
             }
@@ -397,7 +405,7 @@ namespace Amherst
             var data=game.TownData;
             if(data==null||data.stops==null||events16Ask>=3){
                 int pay=Events16Tip(10+events16AskRight*8);
-                Events16Say("Visitor",events16AskRight>=2?"You know this town.":"I will find the rest.",2.8f);
+                Events16Say("Visitor",events16AskRight>=2?"You actually know this town. Coffee's on me.":"Cool, I'll just wander into traffic. Thanks.",2.8f);
                 Events16Finish(game,pay,events16AskRight>=2?7:2,"visitor");
                 return;
             }
@@ -405,7 +413,7 @@ namespace Amherst
             if(want<0||want>=data.stops.Length){events16Ask++;Events16AskNext(game);return;}
             var here=game.Events16Player;
             var target=data.stops[want].position;
-            events16AskQ="Where is "+data.stops[want].name+"?";
+            events16AskQ="Alright, which way to "+data.stops[want].name+"?";
             int right=Valley.HashInt(want+events16Ask,3);
             string[] line=new string[3];
             line[right]=Events16Where(here,target);
@@ -438,8 +446,8 @@ namespace Amherst
 
         internal void Events16Answer(Homecoming game,int pick){
             if(events16Kind!=Events16Visitor||events16Phase!=2)return;
-            if(pick==events16Got){events16AskRight++;Events16Say("Visitor","That matches the sign I missed.",2.2f);}
-            else Events16Say("Visitor","I will look again.",2.2f);
+            if(pick==events16Got){events16AskRight++;Events16Say("Visitor","Ha! Knew it! Okay, didn't know it. Next!",2.2f);}
+            else Events16Say("Visitor","Wait, really? That sounds super wrong.",2.2f);
             events16Ask++;
             Events16AskNext(game);
         }
@@ -461,7 +469,7 @@ namespace Amherst
                 events16Goal=events16Mark;
                 if(owner>=0&&(events16Folk[dog].at-events16Folk[owner].at).sqrMagnitude<4.5f*4.5f
                     &&(game.Events16Player-events16Folk[owner].at).sqrMagnitude<8f*8f){
-                    Events16Say("Owner",events16Rep>=10?"It likes you already.":"There you are. Thank you.",2.8f);
+                    Events16Say("Owner",events16Rep>=10?"Look at that, he likes you better than me!":"Biscuit, you little shit! Thanks, take this.",2.8f);
                     Events16Finish(game,Events16Tip(18),7,"dog");
                 }
             }
@@ -472,12 +480,12 @@ namespace Amherst
             int dog=Events16FindFolk(4);
             if(dog<0||events16Phase>=2)return;
             if((game.Events16Player-events16Folk[dog].at).sqrMagnitude>18f*18f){
-                Events16Say("Owner","Closer. Then whistle.",2.2f);return;
+                Events16Say("Owner","Closer! He goes deaf in felony mode!",2.2f);return;
             }
             events16Phase=2;
             events16Folk[dog].pace=2.6f;
-            events16GoalLine="Bring the dog back";
-            Events16Say("Owner","It heard you.",2.2f);
+            events16GoalLine="Walk Biscuit back";
+            Events16Say("Owner","Yes! He heard you! Walk the little felon back!",2.2f);
         }
 
         void Events16TakeWallet(Homecoming game){
@@ -485,8 +493,8 @@ namespace Amherst
             events16Phase=2;
             events16Stake=12+Valley.HashInt(Valley.Frame,19);
             events16Mark=events16Goal;
-            events16GoalLine="The address on the card";
-            Events16Say("Note","The card names a door not far from here. Cash: $"+events16Stake+".",3.2f);
+            events16GoalLine="Address on the ID";
+            Events16Say("Note","Door's nearby. Got $"+events16Stake+" in crisp bills.",3.2f);
         }
 
         void Events16TickWallet(Homecoming game){
@@ -497,59 +505,59 @@ namespace Amherst
 
         void Events16ReturnWallet(Homecoming game){
             if((game.Events16Player-events16Goal).sqrMagnitude>8f*8f){
-                Events16Say("Note","The address is still ahead.",2.2f);return;
+                Events16Say("Note","Not even close to the door yet, chief.",2.2f);return;
             }
-            Events16Say("Resident",events16Rep>=20?"People still do this.":"You brought it back. Thank you.",2.8f);
+            Events16Say("Resident",events16Rep>=20?"No way—you again? Best person in Amherst.":"Holy crap, you returned it! Take a cut!",2.8f);
             Events16Finish(game,Events16Tip(12),8,"wallet");
         }
 
         void Events16KeepWallet(Homecoming game){
-            Events16Say("Note","The cash is yours. The name is not.",2.4f);
+            Events16Say("Note","Finders keepers. Sorry, whoever Kevin is.",2.4f);
             Events16Finish(game,events16Stake,-10,"kept wallet");
         }
 
         void Events16TipMusic(Homecoming game){
             int tip=events16Rep>=25?3:events16Rep<=-25?6:4;
-            if(game.StreetCash<tip){Events16Say("Player","Keep your last coins.",2.2f);events16Joined=false;return;}
+            if(game.StreetCash<tip){Events16Say("Player","Yikes. Keep your coins, you need 'em more.",2.2f);events16Joined=false;return;}
             if(!Events16Pay(game,-tip,"tip"))return;
             Events16AddRep(4);
             events16Phase=1;events16Beat=0;
-            Events16Say("Player",events16Rep>=20?"You always stop. Thank you.":"Stay a moment.",2.6f);
+            Events16Say("Player",events16Rep>=20?"My favorite patron! Stick around for this.":"Hell yeah! Hang on, this chorus slaps.",2.6f);
             var side=WorldData.Direction(events16Game.Events16Heading+1.2f);
             for(int i=0;i<3;i++){
                 var p=events16At+side*(2.2f+i*.7f)+WorldData.Direction(i*1.4f)*2.4f;
                 int id=Events16FolkAdd(3,p+WorldData.Direction(i)*6f,0,new Color(.35f+i*.05f,.4f,.38f));
                 if(id>=0){events16Folk[id].goal=events16At+side*(1.6f+i*.4f);events16Folk[id].pace=1.5f;}
             }
-            events16GoalLine="A crowd is gathering";
+            events16GoalLine="Crowd's digging it";
         }
 
         void Events16TickMusic(Homecoming game,float dt){
             if(events16Phase<1)return;
             events16Beat+=dt;
             if(events16Beat>6.5f){
-                Events16Say("Player","That is the set.",2.2f);
+                Events16Say("Player","That's the set! Tip your local weirdos.",2.2f);
                 Events16Finish(game,0,2,"music");
             }
         }
 
         void Events16StartSprint(Homecoming game){
             events16Stake=10;
-            if(game.StreetCash<events16Stake){Events16Say("Runner","The bet is ten dollars.",2.2f);events16Joined=false;return;}
-            if(!game.Events16Afoot){Events16Say("Runner","On foot. That is the point.",2.2f);events16Joined=false;return;}
+            if(game.StreetCash<events16Stake){Events16Say("Runner","Ten bucks up front, champ. No IOUs.",2.2f);events16Joined=false;return;}
+            if(!game.Events16Afoot){Events16Say("Runner","On foot, genius. No engines allowed.",2.2f);events16Joined=false;return;}
             if(!Events16Pay(game,-events16Stake,"bet")){events16Joined=false;return;}
             events16Phase=1;events16Play=0;
             events16Mark=events16Corner;events16Goal=events16Corner;
             events16GoalLine="Corner ahead";
             int me=Events16FindFolk(0);
             if(me>=0){events16Folk[me].goal=events16Corner;events16Folk[me].pace=3.7f;}
-            Events16Say("Runner","Go.",1.6f);
+            Events16Say("Runner","Eat my dust—GO!",1.6f);
         }
 
         void Events16TickSprint(Homecoming game,float dt){
             if(events16Phase<1)return;
             if(!game.Events16Afoot){
-                Events16Say("Runner","Wheels? The stake is mine.",2.4f);
+                Events16Say("Runner","A car?! What a scam. Keeping your tenner.",2.4f);
                 Events16Finish(game,0,-1,"sprint drove");
                 return;
             }
@@ -557,17 +565,17 @@ namespace Amherst
             bool playerThere=(game.Events16Player-events16Corner).sqrMagnitude<5.5f*5.5f;
             bool theyThere=me>=0&&(events16Folk[me].at-events16Corner).sqrMagnitude<4.5f*4.5f;
             if(playerThere&&!theyThere){
-                Events16Say("Runner","You had the legs. Here.",2.4f);
+                Events16Say("Runner","Damn, okay! Fast legs. Here's your twenty.",2.4f);
                 Events16Finish(game,events16Stake*2,5,"sprint");
                 return;
             }
             if(theyThere){
-                Events16Say("Runner","Corner is mine.",2.2f);
+                Events16Say("Runner","Too slow! Thanks for the smoothie money!",2.2f);
                 Events16Finish(game,0,-1,"sprint lost");
                 return;
             }
             if(events16Play>28f){
-                Events16Say("Runner","Too slow.",2f);
+                Events16Say("Runner","Stop for a nap? Cash is mine.",2f);
                 Events16Finish(game,0,-1,"sprint late");
             }
         }
@@ -604,12 +612,12 @@ namespace Amherst
             int left=0;
             for(int i=0;i<Events16PropMax;i++)if(events16Prop[i].on&&events16Prop[i].kind==1)left++;
             if(events16Got>=6){
-                Events16Say("Farmer",events16Rep>=10?"You work like you have done this.":"All six. You saved the load.",2.8f);
+                Events16Say("Farmer",events16Rep>=10?"Fast hands! Ever need orchard work, call me.":"All six! Saved my ass. Here's your cut.",2.8f);
                 Events16Finish(game,Events16Tip(22),7,"crates");
                 return;
             }
             if(left==0&&events16Got<6){
-                Events16Say("Farmer","The cars took the rest.",2.4f);
+                Events16Say("Farmer","Traffic turned my apples into cider. Damn it.",2.4f);
                 Events16Finish(game,events16Got*2,-2,"crates lost");
                 return;
             }
@@ -622,16 +630,16 @@ namespace Amherst
             int left=Mathf.CeilToInt(Mathf.Max(0,events16Limit-events16Play));
             if(left!=events16AskRight){events16AskRight=left;events16GoalLine="Exam  "+left+" s";}
             if(game.Events16Impacts!=events16Hits&&game.Events16LastDv>4.5f){
-                Events16Say("Student","That scrape cost the minute I had.",2.6f);
+                Events16Say("Student","Dude! You just wrecked my GPA! I'm out!",2.6f);
                 Events16Finish(game,0,-3,"crash");
                 return;
             }
             if(!game.Events16Walking&&(game.Events16Player-events16Goal).sqrMagnitude<12f*12f&&Mathf.Abs(game.Events16Speed)<3.4f){
                 if(events16Play<=events16Limit){
-                    Events16Say("Student","On time. I owe you.",2.6f);
+                    Events16Say("Student","Made it! You're in my speech, legend!",2.6f);
                     Events16Finish(game,Events16Tip(26),6,"exam");
                 }else{
-                    Events16Say("Student","The door is already shut.",2.4f);
+                    Events16Say("Student","Doors are shut. Guess I'm selling art.",2.4f);
                     Events16Finish(game,0,-2,"late");
                 }
                 return;
@@ -647,8 +655,8 @@ namespace Amherst
                 if(events16Beat>7.5f||(game.Events16Player-events16Home).sqrMagnitude>55f*55f){
                     if(fare>=0){events16Folk[fare].aboard=false;events16Folk[fare].at=Events16Bolt(game);}
                     events16Phase=2;events16Beat=0;
-                    events16GoalLine="They ran without paying";
-                    Events16Say("Fare","Keep the change. There is none.",2.4f);
+                    events16GoalLine="Runner bolted on the fare";
+                    Events16Say("Fare","Sucker! Thanks for the free ride!",2.4f);
                     if(fare>=0){events16Folk[fare].pace=4.3f;}
                 }
             }else if(events16Phase==2&&fare>=0){
@@ -661,12 +669,12 @@ namespace Amherst
                 float reach=game.Events16Walking?2.4f:4.4f;
                 if(events16Beat>1.5f&&(game.Events16Walking||Mathf.Abs(game.Events16Speed)<2f)&&(game.Events16Player-events16Folk[fare].at).sqrMagnitude<reach*reach){
                     events16Folk[fare].pace=0;events16Folk[fare].down=true;
-                    Events16Say("Fare","Fine. Take the fare.",2.2f);
+                    Events16Say("Fare","Ow, alright! Here's your stupid sixteen bucks!",2.2f);
                     Events16Finish(game,Events16Tip(16),4,"fare");
                     return;
                 }
                 if(events16Play>55f){
-                    Events16Say("Fare","Gone. No fare this time.",2.4f);
+                    Events16Say("Fare","Gone. Should've made him pay up front.",2.4f);
                     Events16Finish(game,0,-2,"fare gone");
                 }
             }
@@ -694,7 +702,7 @@ namespace Amherst
                 case Events16Crates:
                     events16Got=6;
                     for(int i=0;i<Events16PropMax;i++)if(events16Prop[i].on&&events16Prop[i].kind==1)Events16PropDrop(i);
-                    Events16Say("Farmer","All six.",2f);
+                    Events16Say("Farmer","All six! Saved my ass.",2f);
                     Events16Finish(game,Events16Tip(22),7,"crates");
                     break;
                 case Events16Student:
