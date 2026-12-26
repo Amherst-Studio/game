@@ -110,7 +110,12 @@ namespace Amherst
             drive10Forced=-1;drive10OnPad=false;
             if(drive10Pad)Destroy(drive10Pad);
             Physics.SyncTransforms();
-            if(Drive10Part("route"))yield return Drive10Route();
+            // An empty street for the line-holding numbers; Valley.TrafficCap alone is written over every second.
+            if(Drive10Part("route")){trafficNone=true;ResetTraffic();SolidClear();yield return Drive10Route("route lap",false);trafficNone=false;}
+            // Then the same lap among traffic it does not look out for: it may be held up, never held for good.
+            // "busy" drives it three times: what stands in the way differs from lap to lap.
+            int busy18=Array.IndexOf((Crash8Argument("-drivePart")??"").Split(','),"busy")>=0?3:Drive10Part("route")?1:0;
+            for(int lap=0;lap<busy18;lap++){ResetTraffic();yield return Drive10Route("route in traffic",true);}
             if(Drive10Part("shots"))yield return Drive10Shots();
             if(drive10Count>0){
                 double ms=1000.0/System.Diagnostics.Stopwatch.Frequency;
@@ -281,7 +286,7 @@ namespace Amherst
         }
 
         // A lap of town streets in the right-hand lane.
-        IEnumerator Drive10Route(){
+        IEnumerator Drive10Route(string title,bool busy){
             Vector2[] corners={new Vector2(-380,1420),new Vector2(-250,1900),new Vector2(-560,1800),new Vector2(-380,1420)};
             var line=new List<Vector2>();
             for(int c=0;c+1<corners.Length;c++){
@@ -305,15 +310,17 @@ namespace Amherst
             // Doubling back (a turn-around in the router's path) is not a lap: stop there.
             int use=lane.Length;
             for(int i=6;i+6<lane.Length;i++)if(Vector2.Dot((lane[i]-lane[i-5]).normalized,(lane[i+5]-lane[i]).normalized)<-.5f){use=i;break;}
-            if(use<60){Drive10Check("route lap",false,$"route only {use*2} m");yield break;}
+            if(use<60){Drive10Check(title,false,$"route only {use*2} m");yield break;}
             drive10OnPad=false;
             Place(lane[0],Heading(lane[4]-lane[0]));town.Stream(lane[0],true);
             yield return Settle(20);
             speed=0;Engage();SolidWorldLive=true;
-            int at=0;float t=0,worst=0,sum=0,top=0,lat=0;int count=0,hits=crash8Impacts,rules=crash8RuleHits;int seen=hits,backed=0;bool lost=false;float stuck=0,backing=0;Vector2 worstAt=default;
+            int at=0;float t=0,worst=0,sum=0,top=0,lat=0;int count=0,hits=crash8Impacts,rules=crash8RuleHits;int seen=hits,backed=0;bool lost=false;float stuck=0,backing=0,heldFor=0,heldMost=0;int furthest=0;Vector2 worstAt=default;
             while(at<use-4&&t<420){
                 float near=float.MaxValue;
                 for(int i=at;i<Mathf.Min(use,at+15);i++){float g=(lane[i]-player).sqrMagnitude;if(g<near){near=g;at=i;}}
+                heldFor=at>furthest?0:heldFor+Step;furthest=Mathf.Max(furthest,at);heldMost=Mathf.Max(heldMost,heldFor);
+                if(heldFor>45){Debug.Log($"DRIVEPROBE route wedged at {player}: {Held18()}");break;}
                 var a=lane[Mathf.Max(0,at-1)];var b=lane[Mathf.Min(use-1,at+1)];
                 var ab=b-a;float cross=Mathf.Abs((player.x-a.x)*ab.y-(player.y-a.y)*ab.x)/Mathf.Max(.01f,ab.magnitude);
                 if(cross>worst){worst=cross;worstAt=player;}
@@ -329,21 +336,24 @@ namespace Amherst
                 int turn=Drive10Toward(lane[Mathf.Min(use-1,reach)]);
                 float v=Drive10Flat;
                 motoring=true;
+                // This is about driving: no arrest and no clinic on the way.
+                street13Health=Street13MaxHealth;if(street13Stars>0)StreetSetStars(0);
                 // Nosed into something: back off with the wheel turned the other way, as a person would.
                 stuck=v<.4f?stuck+Step:0;
-                if(stuck>2.5f&&backing<=0){backing=1.8f;stuck=0;backed++;}
+                if(stuck>2.5f&&backing<=0){backing=1.8f;stuck=0;backed++;
+                    if(backed<=12)Debug.Log($"DRIVEPROBE route held {backed} at {player} after {D(t)} s by {Held18()}");}
                 if(backing>0){backing-=Step;Motor(Step,-1,-turn,false);}
                 else Motor(Step,v<limit-.3f?1:v>limit+1?-1:0,turn,false);
                 t+=Step;
                 if(!motoring){lost=true;break;}
-                if(crash8Impacts!=seen&&seen-hits<6){seen=crash8Impacts;
-                    UnityEngine.Debug.Log($"DRIVEPROBE route hit at {player} point {crash8Point} with {(crash8Other!=null?crash8Other.name+" "+crash8Other.bounds.size:"?")}, speed {D(v)}, off line {D(cross)} m, limit {D(limit)}, path point {at} at {lane[at]}");}
+                if(crash8Impacts!=seen&&seen-hits<14){seen=crash8Impacts;
+                    UnityEngine.Debug.Log($"DRIVEPROBE route hit at {player} point {crash8Point} with {(crash8Other!=null?crash8Other.name+" "+crash8Other.bounds.size:"?")}, {Held18()}, speed {D(v)}, off line {D(cross)} m, limit {D(limit)}, path point {at} at {lane[at]}");}
                 top=Mathf.Max(top,v);lat=Mathf.Max(lat,Mathf.Abs(chassis.angularVelocity.y)*v);
                 if(!Drive10Sane){lost=true;break;}
                 if(Mathf.RoundToInt(t*100)%2==0)yield return null;
             }
-            Drive10Check("route lap",!lost&&at>=use-4&&worst<2.6f&&sum/Mathf.Max(1,count)<.6f,
-                $"{(use-1)*2} m of streets in {D(t)} s, reached point {at}/{use}, off the lane line mean {D(sum/Mathf.Max(1,count))} m worst {D(worst)} m at {worstAt}, top {D(top*3.6f)} km/h, cornering {D(lat/9.81f)} g, hits {crash8Impacts-hits}, backed off {backed} times, map pushes {crash8RuleHits-rules}");
+            Drive10Check(title,!lost&&at>=use-4&&(busy?heldMost<20:worst<2.6f&&sum/Mathf.Max(1,count)<.6f),
+                $"{(use-1)*2} m of streets in {D(t)} s, reached point {at}/{use}, off the lane line mean {D(sum/Mathf.Max(1,count))} m worst {D(worst)} m at {worstAt}, top {D(top*3.6f)} km/h, cornering {D(lat/9.81f)} g, hits {crash8Impacts-hits}, backed off {backed} times, longest without getting on {D(heldMost)} s, pushed {shove18Count} cars, map pushes {crash8RuleHits-rules}");
         }
 
         // Pictures: body roll, braking dive, marks and smoke after a handbrake turn, tracks on grass.
