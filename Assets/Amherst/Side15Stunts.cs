@@ -56,6 +56,17 @@ namespace Amherst
             (-641.7f,4091.4f,28.7f,"East Hadley Road"),
             (-1142.8f,3996.5f,90.3f,"Columbia Drive"),
         };
+        // On the run-up, the ramp or the landing of a jump: no car may be parked there (Parking17Plan).
+        internal static bool Side15OnRun(Vector2 p){
+            foreach(var jump in Side15JumpTable){
+                var off=p-new Vector2(jump.x,jump.y);
+                if(off.sqrMagnitude>130*130)continue;
+                var way=WorldData.Direction(jump.turn*Mathf.Deg2Rad);
+                float along=Vector2.Dot(off,way);
+                if(along>-120&&along<80&&Mathf.Abs(off.x*way.y-off.y*way.x)<9)return true;
+            }
+            return false;
+        }
         // Where the ramps stand, for traffic that has to go round them.
         internal static readonly Vector2[] Side15RampAt=new Vector2[Side15JumpCount],Side15RampWay=new Vector2[Side15JumpCount];
         internal static bool Side15RampsUp;

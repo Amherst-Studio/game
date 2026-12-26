@@ -199,7 +199,8 @@ namespace Amherst
                 for(int i=0;i<points.Length;i++)if(legs.TryGetValue(points[i],out int n)&&n>=3)bad.Add(street.along[i]);
                 for(float s=0;s<=length;s+=Step){
                     var p=street.At(s,out _,out float width);
-                    bool no=width<Narrowest||!data.walks.Has(Cell(p))||(p-Centre).sqrMagnitude<450*450||data.spans.At(p)!=null;
+                    bool no=width<Narrowest||!data.walks.Has(Cell(p))||(p-Centre).sqrMagnitude<450*450||data.spans.At(p)!=null||
+                        Side15Host.Side15OnRun(p);
                     if(!no&&s>=8&&s<=length-8){
                         var a=p-street.At(s-8,out _,out _);var b=street.At(s+8,out _,out _)-p;
                         no=Vector2.Angle(a,b)>11.5f;          // tighter than about 40 m
