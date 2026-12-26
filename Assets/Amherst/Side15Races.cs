@@ -42,6 +42,7 @@ namespace Amherst
             public float speed,travel,along,wasSpeed;
             public int gate,shape,paint;
             public bool done;
+            public Motion18 motion;
         }
 
         void Side15RacesStart(Homecoming game){
@@ -359,14 +360,16 @@ namespace Amherst
                 bool braking=r.speed+0.35f<r.wasSpeed||r.speed<1.2f;
                 var body=side15FleetPaint[paint+(braking?3:0)];
                 if(body==null)body=side15Paint[paint];
-                if(shell!=null)Side15Put(shell,body,pose);
+                r.motion.Step(in pose,side15FleetBack[shape]-side15FleetFront[shape],Valley.Dt);
+                var leaning=r.motion.Body(in pose);
+                if(shell!=null)Side15Put(shell,body,leaning);
                 else Side15Put(side15Cube,side15Paint[paint],Matrix4x4.TRS(pos+Vector3.up*.6f,rot,new Vector3(1.8f,1.1f,4.4f)));
-                if(side15FleetGlass!=null&&side15FleetPane[shape]!=null)Side15Put(side15FleetPane[shape],side15FleetGlass,pose);
-                Side15FleetWheels(shape,pose,rot,r.travel);
+                if(side15FleetGlass!=null&&side15FleetPane[shape]!=null)Side15Put(side15FleetPane[shape],side15FleetGlass,leaning);
+                Side15FleetWheels(shape,pose,rot,r.travel,in r.motion);
             }
         }
 
-        void Side15FleetWheels(int shape,Matrix4x4 pose,Quaternion rot,float travel){
+        void Side15FleetWheels(int shape,Matrix4x4 pose,Quaternion rot,float travel,in Motion18 motion){
             var tire=side15FleetTire[shape];
             var alloy=side15FleetAlloy!=null?side15FleetAlloy:side15WheelMat;
             if(tire==null||alloy==null){
@@ -383,7 +386,7 @@ namespace Amherst
                 bool right=wheel%2==0;
                 var center=new Vector3(right?side15FleetTrack[shape]:-side15FleetTrack[shape],radius,wheel<2?-side15FleetFront[shape]:-side15FleetBack[shape]);
                 var turn=right?spin:spin*Quaternion.Euler(0,180,0);
-                Side15Put(tire,alloy,pose*Matrix4x4.TRS(center,turn,Vector3.one));
+                Side15Put(tire,alloy,pose*Matrix4x4.TRS(center,motion.Lead(wheel)*turn,Vector3.one));
             }
         }
 

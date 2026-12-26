@@ -145,7 +145,7 @@ namespace Amherst {
             if(parent)go.transform.SetParent(parent,false);
             go.transform.localPosition=local;
             go.transform.localRotation=Quaternion.Euler(LampPitch,0,0);
-            var light=go.AddComponent<Light>();light.type=LightType.Spot;
+            var light=go.AddComponent<Light>().Unbounced();light.type=LightType.Spot;
             light.shadows=LightShadows.None;light.useColorTemperature=false;
             light.spotAngle=LampCone;light.innerSpotAngle=LampCone*.86f;
             light.range=range;

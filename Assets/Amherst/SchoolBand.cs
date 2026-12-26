@@ -82,6 +82,7 @@ namespace Amherst {
             schoolBand=mesh;
         }
         void DrawSchoolBand(Vector3 eye,RenderParams args){
+            if(Marks18.Live)return;
             var bounds=schoolBand.bounds;
             if(bounds.SqrDistance(eye)>148*148||!GeometryUtility.TestPlanesAABB(planes,bounds))return;
             if(!active.ContainsKey(new Vector2Int(1,6))||!active.ContainsKey(new Vector2Int(2,6)))return;

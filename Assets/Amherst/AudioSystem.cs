@@ -24,7 +24,7 @@ namespace Amherst
             .5f,.9f,.1f,0f,1f,1f};       // waterside
         readonly float[] placeNow={.55f,.9f,.36f,0f,.6f,.85f};
         float canopy,canopyClock,birdClock=1.5f,owlClock=6,gearShift,lastHour=-1;
-        int audioGear=1,birdDraw,wasFoot=-1;
+        int audioGear=1,birdDraw,wasFoot=-1,wasRide;
         public long audioMainTicks,audioMainWorst,audioMainCalls,audioMainSlow;
 
         partial void AudioStart(){
@@ -52,7 +52,7 @@ namespace Amherst
             if(townAudio!=null){townAudio.Dispose();townAudio=null;}
             if(sound!=null)sound.Attach(null);mix=null;
         }
-        partial void AudioReset(){canopyClock=0;audioGear=1;gearShift=0;if(townAudio!=null)townAudio.Reset();}
+        partial void AudioReset(){canopyClock=0;audioGear=1;gearShift=0;wasRide=0;if(townAudio!=null)townAudio.Reset();}
         partial void AudioImpact(in Valley.Impact impact){
             if(mix==null)return;
             mix.state.thudStrength=Mathf.Clamp(.25f+Mathf.Abs(impact.forwardSpeed)/14,0,1);
@@ -61,6 +61,7 @@ namespace Amherst
         }
         partial void AudioFootfall(int side,Vector3 position,Valley.Ground ground,float pace){
             if(townAudio==null||!townAudio.Live)return;
+            if(TriumphRiding)return;
             if(m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger)return;
             townAudio.Footfall(side,ground,pace,canopy>.45f||ground==Valley.Ground.Forest);
         }
@@ -82,20 +83,24 @@ namespace Amherst
         void TownAudioDrive(float dt){
             if(townAudio==null||mix==null||!townAudio.Ready(mix))return;
             var s=mix.state;
-            s.wind=s.leaves=s.traffic=s.murmur=s.lap=s.falls=s.rain=s.rainNear=0;
+            s.wind=s.leaves=s.traffic=s.murmur=s.lap=s.falls=s.rain=s.rainNear=s.crickets=0;
             if(hornVoice!=null)hornVoice.enabled=false;
             if(townAudioArmed==0){townAudioArmed=1;townAudioJumps=m10Jumps;townAudioAir=m10State==M10.Air?1:0;}
             bool trees=canopy>.45f;
-            if(m10Jumps!=townAudioJumps){townAudioJumps=m10Jumps;if(Valley.OnFoot)townAudio.Jump(Valley.OnSurface,trees);}
+            bool afoot=Valley.OnFoot&&!TriumphRiding;
+            if(m10Jumps!=townAudioJumps){townAudioJumps=m10Jumps;if(afoot)townAudio.Jump(Valley.OnSurface,trees);}
             bool air=m10State==M10.Air;
-            if(townAudioAir!=0&&!air&&Valley.OnFoot)townAudio.Land(Valley.OnSurface,trees);
+            if(townAudioAir!=0&&!air&&afoot)townAudio.Land(Valley.OnSurface,trees);
             townAudioAir=air?1:0;
             if(!Valley.Paused&&Rag10On&&!walking&&!inspecting&&Tap(UnityEngine.InputSystem.Key.E))townAudio.OwnHorn();
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];if(c==null)continue;
                 townAudio.WatchHorn(TownAudioId(c,i),c.hornIn);
             }
-            townAudio.Late(dt,touring?"coupe":"roadster",touring,canopy,crash8ScrapeWait>0?1f:0f);
+            // TownAudio.Late and EngineKind.For know "motorcycle"; keep a car name only when not on the bike.
+            if(TriumphRiding&&triumphBike!=null&&triumphBike.Box!=null)
+                townAudio.Late(dt,"motorcycle",false,canopy,crash8ScrapeWait>0?1f:0f,triumphBike.Box.Rpm,Mathf.Clamp01(triumphBike.Box.Demand),triumphBike.Speed);
+            else townAudio.Late(dt,touring?"coupe":"roadster",touring,canopy,crash8ScrapeWait>0?1f:0f);
         }
         int TownAudioId(Neighbor c,int i){
             if(Valley.CarsOwned)return c.uid;
@@ -106,21 +111,45 @@ namespace Amherst
         void Listen(float dt){
             var s=mix.state;
             s.master=Valley.Muted?0:.9f;
-            bool foot=Valley.OnFoot;
-            float v=foot?0:Mathf.Abs(Valley.Speed);
+            bool riding=TriumphRiding&&triumphBike!=null&&triumphBike.Box!=null;
+            bool foot=Valley.OnFoot&&!riding;
+            float v=riding?triumphBike.Speed:foot?0:Mathf.Abs(Valley.Speed);
             // Engine
-            if(wasFoot==1&&!foot)s.starts++;
-            wasFoot=foot?1:0;
-            s.engineOn=foot?0:1;
-            s.cylinders=touring?6:8;
-            float pedal=Mathf.Clamp01(Mathf.Abs(Valley.Throttle));
-            if(Valley.EngineOwned){
-                s.rpm=Valley.Rpm;s.load=Mathf.Clamp01(Valley.Load);s.throttle=pedal;
-            }else Gearbox(v,pedal,dt,foot);
+            if(riding){
+                if(wasRide==0)s.starts++;
+                wasRide=1;wasFoot=1;
+                s.engineOn=1;
+                s.cylinders=TownSound.EngineKind.For(triumphBike.T.Name).Fire.Length;
+                s.rpm=triumphBike.Box.Rpm;
+                s.load=Mathf.Clamp01(triumphBike.Box.Demand);
+                s.throttle=Mathf.Clamp01(triumphBike.Throttle);
+                audioGear=triumphBike.Box.Gear;
+            }else{
+                wasRide=0;
+                if(wasFoot==1&&!foot)s.starts++;
+                wasFoot=foot?1:0;
+                s.engineOn=foot?0:1;
+                s.cylinders=touring?6:8;
+                float pedal=Mathf.Clamp01(Mathf.Abs(Valley.Throttle));
+                if(Valley.EngineOwned){
+                    s.rpm=Valley.Rpm;s.load=Mathf.Clamp01(Valley.Load);s.throttle=pedal;
+                }else Gearbox(v,pedal,dt,foot);
+            }
             // Tyres
             float looseL=0,looseR=0,wood=0,water=0,slip=0,slipLoose=0;
             bool rolling=!foot;
-            for(int i=0;i<4;i++){
+            if(riding){
+                for(int i=0;i<2;i++){
+                    var w=triumphBike.Wheels[i];
+                    bool loose=w.Surface==Ground.Gravel||w.Surface==Ground.Grass||w.Surface==Ground.Sand;
+                    if(loose){looseL+=.5f;looseR+=.5f;}
+                    if(w.Grounded){
+                        float over=Mathf.Max(Mathf.Abs(w.SlipY)-.17f,Mathf.Abs(w.SlipX)-.3f);
+                        float amount=Mathf.Clamp01(over*3.2f)*Mathf.Clamp01((v-2)/4);
+                        if(loose)slipLoose=Mathf.Max(slipLoose,amount);else slip=Mathf.Max(slip,amount);
+                    }
+                }
+            }else for(int i=0;i<4;i++){
                 var ground=Valley.Motoring?Valley.WheelSurface[i]:Valley.OnSurface;
                 bool loose=ground==Valley.Ground.Grass||ground==Valley.Ground.Dirt||ground==Valley.Ground.Sand||ground==Valley.Ground.Forest;
                 bool leftSide=(i&1)==1;
@@ -137,11 +166,11 @@ namespace Amherst
             s.looseLeft=looseL;s.looseRight=looseR;s.hardLeft=1-looseL;s.hardRight=1-looseR;
             s.wood=wood;s.water=water;s.skid=slip;s.skidLoose=slipLoose;
             s.wet=foot?0:Mathf.Clamp01(Valley.Wet);
-            s.openTop=touring?0:1;
+            s.openTop=riding||!touring?1:0;
             float windy=Mathf.Clamp01(v/42);
-            s.windNoise=windy*windy*(Valley.FirstPerson&&touring?.6f:1);
+            s.windNoise=windy*windy*(!riding&&Valley.FirstPerson&&touring?.6f:1);
             float rainNow=Mathf.Clamp01(Valley.Rain);
-            s.roofRain=foot?0:rainNow;
+            s.roofRain=foot||riding?0:rainNow;
 
             // Place
             canopyClock-=Valley.RealDt;
@@ -177,7 +206,7 @@ namespace Amherst
             s.murmur=placeNow[3]*Span(hour,8,11)*(1-.9f*Span(hour,18,22))*(1-.75f*rainNow);
             s.crickets=crickets*placeNow[5]*(1-.9f*rainNow);
             s.cricketCount=Mathf.RoundToInt(Mathf.Lerp(3,7,Valley.Quality));
-            s.rain=rainNow;s.rainNear=rainNow*(foot?1:.25f);
+            s.rain=rainNow;s.rainNear=rainNow*(foot||riding?1:.25f);
 
             // Water
             var ear=Valley.CamPos;
@@ -192,7 +221,7 @@ namespace Amherst
 
             // Indoors or out: the open GT lets the world in, the coupe shuts it away.
             float quiet=1-.45f*Mathf.Clamp01(v/25);
-            if(foot){s.air=1;s.cutoff=15000;}
+            if(foot||riding){s.air=1;s.cutoff=15000;}
             else if(touring){s.air=(Valley.FirstPerson?.42f:.55f)*quiet;s.cutoff=Valley.FirstPerson?1700:3200;}
             else {s.air=.75f*quiet;s.cutoff=8000;}
 

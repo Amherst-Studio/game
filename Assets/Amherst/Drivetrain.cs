@@ -17,7 +17,7 @@ namespace Amherst {
         static readonly GearSet gtGears=new GearSet{idle=950,redline=7600,cruiseUp=3000,cut=.11f,
             peak=1.13f,peakAt=.72f,fall=.78f,launch=.80f,top=new[]{16.5f,24.5f,31.5f,37.5f,43f,49f,56f},reverse=13};
         const float ShiftGap=1.5f;
-        GearSet Gears=>touring?coupeGears:gtGears;
+        GearSet Gears=>tune18Gears??(touring?coupeGears:gtGears);
         int gear=1,shifts;
         float rpm=780,shiftAge=9,shiftCut,demand;
         bool feelReady;
@@ -92,7 +92,7 @@ namespace Amherst {
             }
             // Lift-off: the engine holds the car back harder the faster it spins.
             if(gas==0&&!handbrake&&v>=.5f)
-                brake=Mathf.Lerp(58,190,Mathf.InverseLerp(set.idle,set.redline*.85f,rpm));
+                brake=Mathf.Lerp(tune18.Coast[0],tune18.Coast[1],Mathf.InverseLerp(set.idle,set.redline*.85f,rpm));
         }
         partial void CarFeelStep(float step){
             if(!feelReady)return;

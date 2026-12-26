@@ -64,7 +64,7 @@ namespace Amherst {
             homeLights=new Light[HomeRealLights];
             for(int i=0;i<HomeRealLights;i++){
                 var go=new GameObject("Porch lamp "+i);go.transform.SetParent(homeRoot.transform,false);
-                var light=go.AddComponent<Light>();light.type=LightType.Spot;
+                var light=go.AddComponent<Light>().Unbounced();light.type=LightType.Spot;
                 light.spotAngle=165;light.innerSpotAngle=80;light.range=6.5f;
                 light.color=new Color(1,.68f,.36f);light.useColorTemperature=false;light.shadows=LightShadows.None;
                 light.intensity=0;light.enabled=false;
