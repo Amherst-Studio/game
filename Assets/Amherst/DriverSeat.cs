@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Rendering.HighDefinition;
 
 namespace Amherst {
     // Carfeel: the living chase camera, look back, the driver's seat view and the gear readout.
@@ -25,7 +24,7 @@ namespace Amherst {
             }
             hoodBefore=hood;
         }
-        void CutCamera(){if(lens)HDCamera.GetOrCreate(lens).Reset();}
+        void CutCamera(){CutHistory();}
         bool SeatView=>cockpit&&!walking&&!hood&&!inspecting;
         void ShowHead(){
             if(hiddenHead){hiddenHead.localScale=headScale;hiddenHead=null;}

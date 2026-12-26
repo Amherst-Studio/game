@@ -21,7 +21,7 @@ namespace Amherst
                         uv[i]=new Vector2(reader.ReadSingle(),reader.ReadSingle());
                     }
                     System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);
-                    var mesh=new Mesh{name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
+                    var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
                     mesh.RecalculateBounds();mesh.RecalculateTangents();
                     yield return (id,mesh);
                 }
@@ -45,8 +45,8 @@ namespace Amherst
             Material m;
             switch(key){
                 case 1:
-                    m=windshield=new Material(Resources.Load<Material>("AutoGlass"));
-                    m.SetFloat("_Cabin",1);break;
+                    m=windshield=TownPane.Clear();
+                    m.SetColor("_BaseColor",new Color(.14f,.2f,.22f,.36f));break;
                 case 2:case 4:m=Paint(.142f,.15f,.154f,.025f,.28f);break;
                 case 3:case 7:case 28:m=Paint(.258f,.233f,.205f,.04f,.38f);break;
                 case 5:m=Paint(.42f,.445f,.461f,.66f,.67f);break;
@@ -65,8 +65,8 @@ namespace Amherst
                 case 18:case 19:m=Paint(.081f,.079f,.073f,0,.24f);break;
                 default:m=Paint(.075f,.081f,.089f,.3f,.57f);break;
             }
-            if(key==13)m.SetColor("_EmissiveColor",new Color(1250,5,1));
-            if(key==14)m.SetColor("_EmissiveColor",new Color(1310,1240,1100));
+            if(key==13)LitGlow.Set(m,new Color(1250,5,1));
+            if(key==14)LitGlow.Set(m,new Color(1310,1240,1100));
             finish[key]=m;return m;
         }
         Transform BuildRoadster(){
@@ -115,8 +115,8 @@ namespace Amherst
                 gtCarriers[i].SetLocalPositionAndRotation(Original(i),steer*rest);
             }
             float tail=braking?12000:1390;
-            reverse.SetColor("_EmissiveColor",speed<-.18f?new Color(4200,4100,3800):Color.black);
-            finish[13].SetColor("_EmissiveColor",new Color(tail,tail*.004f,tail*.001f));
+            LitGlow.Set(reverse,speed<-.18f?new Color(4200,4100,3800):Color.black);
+            LitGlow.Set(finish[13],new Color(tail,tail*.004f,tail*.001f));
         }
     }
 }

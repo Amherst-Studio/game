@@ -49,9 +49,9 @@ namespace Amherst {
                 HomeNearest(new HomeLight{at=at,ahead=HandOut},focus);
                 // The two lanterns beside the door.
                 for(int side=-1;side<=1;side+=2){
-                    if(homeCoronaCount>=homeCoronas.Length)break;
-                    NightInstance(ref homeCoronas[homeCoronaCount++],HandDoor+HandAlong*(1.2f*side)+Vector3.up*.62f+HandOut*.22f,
-                        .13f,.2f,0,1.9f*porch,1.15f*porch,.48f*porch,0);
+                    if(homeCoronaCount>=HomeSpills||nightRig==null)break;
+                    homeCoronaCount++;nightRig.porches.Night(HandDoor+HandAlong*(1.2f*side)+Vector3.up*.62f+HandOut*.22f,
+                        .13f,.2f,0,1.9f*porch,1.15f*porch,.48f*porch);
                 }
                 homePorchesLit++;
             }
@@ -112,17 +112,19 @@ namespace Amherst {
         }
 
         // ---- wet streets ----
-        // There is no screen space reflection in this project's pipeline asset, so lamps and shop windows are
-        // mirrored by hand: a box laid from the light toward the camera, shaded where its mirror image falls.
-        const int WetStreaks=160;
-        readonly Matrix4x4[] wetPoses=new Matrix4x4[WetStreaks];
+        // Batch additive glints into one terrain-following ribbon mesh.
+        const int WetStreaks=160,WetSteps=10;
+        readonly List<Vector3> wetPoints=new List<Vector3>(WetStreaks*(WetSteps+1)*2);
+        readonly List<Color> wetColors=new List<Color>(WetStreaks*(WetSteps+1)*2);
+        readonly List<Vector2> wetUV=new List<Vector2>(WetStreaks*(WetSteps+1)*2);
+        readonly List<int> wetIndices=new List<int>(WetStreaks*WetSteps*6);
         int wetCount;
         Material wetSheen;
-        Mesh wetBox;
+        Mesh wetMesh;
         bool wetAnnounced,wetMissing;
         void NightTownRelease(){
             Shader.SetGlobalVector(ValleyHomesId,Vector4.zero);Shader.SetGlobalVector(ValleyShopsId,Vector4.zero);
-            if(wetSheen)Destroy(wetSheen);if(wetBox)Destroy(wetBox);
+            if(wetMesh)Destroy(wetMesh);
         }
         void WetAdd(Vector3 eye,Vector3 source,float ground,Vector3 colour,float halfWidth){
             float x=source.x-eye.x,z=source.z-eye.z,far=Mathf.Sqrt(x*x+z*z);
@@ -135,28 +137,43 @@ namespace Amherst {
             var centre=new Vector3(eye.x,ground+.05f,eye.z)+along*((from+to)*.5f);
             var half=new Vector3(halfWidth*2.2f,1.1f,(to-from)*.5f);
             if(!Valley.Visible(centre,half.z+half.x))return;
-            ref var m=ref wetPoses[wetCount++];
-            m.m00=source.x;m.m10=source.y;m.m20=source.z;m.m30=0;
-            m.m01=colour.x;m.m11=colour.y;m.m21=colour.z;m.m31=0;
-            m.m02=half.x;m.m12=half.z;m.m22=halfWidth;m.m32=0;
-            m.m03=centre.x;m.m13=centre.y;m.m23=centre.z;m.m33=1;
+            wetCount++;
+            var side=new Vector3(-along.z,0,along.x)*half.x;
+            var tint=new Color(colour.x,colour.y,colour.z,1);
+            for(int row=0;row<=WetSteps;row++){
+                float t=(float)row/WetSteps;
+                float distance=Mathf.Lerp(from,to,t);
+                var point=eye+along*distance;
+                int start=wetPoints.Count;
+                for(int edge=0;edge<2;edge++){
+                    var p=point+side*(edge*2-1);
+                    p.y=Data.Height(new Vector2(p.x,-p.z))+.035f;
+                    wetPoints.Add(p);
+                    wetColors.Add(tint);
+                    float peak=far*share;
+                    float v=distance<peak?.5f*Mathf.InverseLerp(from,peak,distance):
+                        .5f+.5f*Mathf.InverseLerp(peak,to,distance);
+                    wetUV.Add(new Vector2(edge,v));
+                }
+                if(row==0)continue;
+                wetIndices.Add(start-2);wetIndices.Add(start);wetIndices.Add(start-1);
+                wetIndices.Add(start-1);wetIndices.Add(start);wetIndices.Add(start+1);
+            }
         }
         void WetDraw(Camera cam){
             if(wetMissing||Valley.Off("wetstreets")||nightRig==null)return;
             float wet=Mathf.Clamp01(damp),lamps=NightRig.Lamps,shops=Valley.Off("shopfronts")?0:ShopDark;
             if(wet<=.02f||lamps<=0&&shops<=0)return;
             if(wetSheen==null){
-                wetSheen=Valley.NewMaterial("WetSheen");
-                if(wetSheen==null||wetSheen.shader.name!="Amherst/Fx/WetSheen"){
+                wetSheen=Resources.Load<Material>("Fx/WetSheen");
+                if(!wetSheen||wetSheen.shader.name!="Universal Render Pipeline/Particles/Unlit"){
                     Debug.LogWarning("AMHERST wet streets: shader material missing, staying off");wetMissing=true;return;
                 }
-                var v=new Vector3[8];
-                for(int i=0;i<8;i++)v[i]=new Vector3((i&1)*2-1,(i>>1&1)*2-1,(i>>2&1)*2-1);
-                wetBox=new Mesh{name="Wet streak box",vertices=v,triangles=new[]{
-                    0,2,3,0,3,1, 4,5,7,4,7,6, 0,1,5,0,5,4, 2,6,7,2,7,3, 0,4,6,0,6,2, 1,3,7,1,7,5}};
-                wetBox.bounds=new Bounds(Vector3.zero,Vector3.one*2);
+                wetMesh=new Mesh{name="Wet reflections"};
+                wetMesh.MarkDynamic();
             }
             wetCount=0;
+            wetPoints.Clear();wetColors.Clear();wetUV.Clear();wetIndices.Clear();
             var eye=cam.transform.position;
             if(lamps>0)foreach(var pair in nightRig.lamps)foreach(var lamp in pair.Value)
                 WetAdd(eye,lamp.lens,lamp.ground.y,new Vector3(.62f,.43f,.21f)*(lamps*wet),.32f);
@@ -173,7 +190,10 @@ namespace Amherst {
             if(wetCount==0)return;
             var args=new RenderParams(wetSheen){camera=cam,shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,
                 worldBounds=new Bounds(eye,Vector3.one*600)};
-            Graphics.RenderMeshInstanced(args,wetBox,0,wetPoses,wetCount);
+            wetMesh.Clear();
+            wetMesh.SetVertices(wetPoints);wetMesh.SetColors(wetColors);wetMesh.SetUVs(0,wetUV);
+            wetMesh.SetTriangles(wetIndices,0);
+            Graphics.RenderMesh(args,wetMesh,0,Matrix4x4.identity);
             if(!wetAnnounced&&wet>.9f){
                 wetAnnounced=true;
                 Debug.Log($"AMHERST wet streets: {wetCount} reflected lights");

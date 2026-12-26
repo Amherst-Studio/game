@@ -1,12 +1,12 @@
 using UnityEditor;
 
-// Detail maps for the record-built town: linear data (HDRP detail map layout), tiled, mipmapped.
+// The town's grayscale wall gains are linear. Import tangent normals for Lit's _BumpMap.
 sealed class FabricImport : AssetPostprocessor
 {
     void OnPreprocessTexture(){
         if(!assetPath.StartsWith("Assets/Resources/Fabric/"))return;
         var t=(TextureImporter)assetImporter;
-        t.textureType=TextureImporterType.Default;
+        t.textureType=assetPath.EndsWith("_normal.png")?TextureImporterType.NormalMap:TextureImporterType.Default;
         t.sRGBTexture=false;
         t.alphaSource=TextureImporterAlphaSource.FromInput;
         t.alphaIsTransparency=false;

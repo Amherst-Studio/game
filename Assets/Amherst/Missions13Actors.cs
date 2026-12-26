@@ -70,7 +70,7 @@ namespace Amherst
             if(missions13Inks.TryGetValue(key,out var m))return m;
             m=Valley.NewMaterial(glow?"LitEmissive":"Lit");
             m.SetColor("_BaseColor",c);m.SetFloat("_Smoothness",.2f);
-            if(glow)m.SetColor("_EmissiveColor",c*900);
+            if(glow)LitGlow.Set(m,c*900);
             missions13Inks[key]=m;return m;
         }
         // One block of a thing or a piece of clothing, in its parent's own metres.

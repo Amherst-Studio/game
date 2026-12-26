@@ -317,6 +317,7 @@ namespace Amherst
         }
         // Held up behind a wreck: go round on the left when that side is free.
         void Crash8Round(Neighbor car){
+            if(!coop16ServerOn&&OwnRound16(car))return;
             if(RampAhead(car,0,out float near,out float round)){           // just posed on its lane, not yet offset
                 if(car.crash8Past==RampPast)return;
                 // Only into a free lane; until then the car waits in front of the ramp (see RampRoom).

@@ -29,7 +29,7 @@ namespace Amherst
         Material street13Wood,street13Green;
 
         static Mesh Street13Box(){
-            var cube=new Mesh{name="Street13 box"};
+            var cube=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Street13 box"};
             var v=new List<Vector3>(24);var t=new List<int>(36);
             for(int face=0;face<6;face++){
                 Vector3 n=face<2?Vector3.right:face<4?Vector3.up:Vector3.forward;
@@ -56,7 +56,7 @@ namespace Amherst
                 int a=i*(sides+1)+s,b=a+sides+1;
                 t[n++]=a;t[n++]=b;t[n++]=a+1;t[n++]=a+1;t[n++]=b;t[n++]=b+1;
             }
-            var m=new Mesh{name="Street13 bat",vertices=v,triangles=t};
+            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Street13 bat",vertices=v,triangles=t};
             m.RecalculateNormals();m.RecalculateBounds();
             return m;
         }

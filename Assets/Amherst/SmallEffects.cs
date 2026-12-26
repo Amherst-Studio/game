@@ -1,0 +1,110 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Amherst
+{
+    // A batch owns its mesh because Unity submits RenderMesh later in the frame.
+    // Keep the HDR tint in float vertex colours, independent of the shape's alpha.
+    internal sealed class EffectCards
+    {
+        public enum Shape { Lamp, Beam, Tail, Halo, Pool }
+        readonly List<Vector3> positions=new List<Vector3>();
+        readonly List<Vector2> uv=new List<Vector2>();
+        readonly List<Color> colours=new List<Color>();
+        readonly List<int> indices=new List<int>();
+        readonly Mesh mesh;
+        readonly Texture2D mask;
+        readonly Material material;
+        Vector3 eye,right,up;
+        float pixel;
+
+        public EffectCards(Material ink,Shape shape){
+            material=ink;
+            mesh=new Mesh{name=ink.name,indexFormat=IndexFormat.UInt32};
+            mesh.MarkDynamic();
+            const int n=128;
+            mask=new Texture2D(n,n,TextureFormat.RGBA32,true,true){name=ink.name,wrapMode=TextureWrapMode.Clamp};
+            var pixels=new Color32[n*n];
+            for(int j=0;j<n;j++)for(int i=0;i<n;i++){
+                float x=(i+.5f)*2/n-1,v=(j+.5f)/n;
+                float a=Coverage(shape,x,v);
+                pixels[j*n+i]=new Color(1,1,1,Mathf.Clamp01(a));
+            }
+            mask.SetPixels32(pixels);mask.Apply(true,true);
+            material.SetTexture("_BaseMap",mask);
+        }
+        static float Coverage(Shape shape,float x,float v){
+            float y=v*2-1,d=x*x+y*y,k=Mathf.Max(0,1-d);
+            float Ramp(float a,float b,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,t));
+            switch(shape){
+                case Shape.Lamp:return (Mathf.Exp(-26*d)+.13f*Mathf.Exp(-4.5f*d))*k/1.13f;
+                case Shape.Halo:return (Mathf.Exp(-26*d)+.2f*Mathf.Pow(Mathf.Max(0,1-Mathf.Sqrt(d)),3))/1.2f;
+                case Shape.Beam:
+                    float u=x/Mathf.Lerp(.34f,1,v*1.6f);
+                    return Mathf.Exp(-3.6f*u*u)*Ramp(0,.2f,v)*(1-Ramp(.3f,1,v))*(1-Ramp(.5f,1,Mathf.Abs(x)));
+                case Shape.Tail:
+                    y=(v-.3f)*1.7f;
+                    return Mathf.Exp(-2.8f*(x*x+y*y))*Ramp(0,.08f,v)*(1-Ramp(.6f,1,v))*(1-Ramp(.55f,1,Mathf.Abs(x)));
+                default:return k*k;
+            }
+        }
+        public void Begin(Camera cam){
+            positions.Clear();uv.Clear();indices.Clear();colours.Clear();
+            var t=cam.transform;
+            eye=t.position;right=t.right;up=t.up;
+            pixel=2/(Mathf.Abs(cam.projectionMatrix.m11)*Mathf.Max(1,cam.scaledPixelHeight));
+        }
+        public void Quad(Vector3 at,Vector3 x,Vector3 y,Color tint,float v0=0,float v1=1){
+            int i=positions.Count;
+            positions.Add(at-x-y);positions.Add(at+x-y);positions.Add(at+x+y);positions.Add(at-x+y);
+            uv.Add(new Vector2(0,v0));uv.Add(new Vector2(1,v0));uv.Add(new Vector2(1,v1));uv.Add(new Vector2(0,v1));
+            for(int j=0;j<4;j++)colours.Add(tint);
+            indices.Add(i);indices.Add(i+1);indices.Add(i+2);indices.Add(i);indices.Add(i+2);indices.Add(i+3);
+        }
+        public void Car(Matrix4x4 pose,float size,Color tint){
+            Vector3 at=pose.GetColumn(3),toEye=eye-at;
+            float d=Mathf.Max(.01f,toEye.magnitude);
+            toEye/=d;
+            float facing=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.02f,.5f,Vector3.Dot(pose.MultiplyVector(Vector3.forward).normalized,toEye)));
+            if(facing<=0)return;
+            size*=pose.MultiplyVector(Vector3.right).magnitude;
+            float shown=Mathf.Max(size,d*.0045f),push=Mathf.Min(.32f,d*.4f);
+            tint.a=1.13f*facing*Mathf.Sqrt(size/shown)*Mathf.Exp(-d*Valley.FogDensity*.7f);
+            shown*=1-push/d;
+            Quad(at+toEye*push,right*shown,up*shown,tint);
+        }
+        public void Slice(Matrix4x4 pose,Color tint){
+            Vector3 at=pose.GetColumn(3);
+            // Multiply by 1 + gain so lane markings and road grain show through.
+            tint+=Color.white;
+            tint.a=pose.m21*Mathf.Exp(-Vector3.Distance(at,eye)*Valley.FogDensity*1.6f);
+            Quad(at,pose.MultiplyVector(Vector3.right)*.5f,pose.MultiplyVector(Vector3.forward)*.5f,tint,pose.m01,pose.m11);
+        }
+        public void Night(Vector3 at,float radius,float a,float b,float r,float g,float blue,bool pool=false){
+            Vector3 delta=eye-at;
+            float d=Mathf.Max(.05f,delta.magnitude);
+            var tint=new Color(r,g,blue,Mathf.Exp(-d*Valley.FogDensity));
+            if(pool){
+                var normal=new Vector3(a,1,b).normalized;
+                var axis=Vector3.Cross(normal,Vector3.forward).normalized;
+                Quad(at,axis*radius,Vector3.Cross(axis,normal)*radius,tint);
+            }else{
+                float shown=Mathf.Max(radius,pixel*d*3.2f);
+                tint.a*=1.2f*Mathf.Max(radius/shown,.22f);
+                Quad(at+delta*Mathf.Min(a/d,.5f),right*shown,up*(shown*(1+b)),tint);
+            }
+        }
+        public void Draw(Camera cam){
+            if(positions.Count==0)return;
+            mesh.Clear();
+            mesh.SetVertices(positions);mesh.SetUVs(0,uv);mesh.SetColors(colours);
+            mesh.SetTriangles(indices,0);
+            var args=new RenderParams(material){camera=cam,shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
+            Graphics.RenderMesh(args,mesh,0,Matrix4x4.identity);
+        }
+        public void Release(){
+            Object.Destroy(mesh);Object.Destroy(mask);Object.Destroy(material);
+        }
+    }
+}

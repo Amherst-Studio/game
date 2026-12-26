@@ -135,7 +135,7 @@ namespace Amherst {
             auditStand=test&&System.Array.IndexOf(args,"-checkGrowth")>=0;
             testDelay=test&&System.Array.IndexOf(args,"-delayTerrain")>=0;
             checkGrid=test&&System.Array.IndexOf(args,"-checkGrid")>=0;
-            weatherbed=Resources.Load<Material>("Weatherbed");
+            weatherbed=Resources.Load<Material>("GroundLayers/Ground");
             int k=0;
             for(int j=0;j<49;j++)for(int i=0;i<49;i++){
                 int u=j*49+i;
@@ -225,7 +225,7 @@ namespace Amherst {
                 }else Graphics.Blit(b.baked,rt);
             }
             RenderTexture.active=old;
-            b.mat.SetTexture("_BaseColorMap",rt);
+            b.mat.SetTexture("_BaseMap",rt);
             ReturnPage(b.baked);b.baked=rt;
             StreamEvents|=full?4:8;
         }
