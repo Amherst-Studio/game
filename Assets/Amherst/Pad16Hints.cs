@@ -11,11 +11,14 @@ namespace Amherst
         public static string Text(string s){
             if(string.IsNullOrEmpty(s)||!Pad16.UsingPad)return s;
             var game=Homecoming.Game;
-            bool foot=game==null||game.Pad16Walking;      // E is another button in a car
-            if(foot!=pad16Foot){pad16Foot=foot;pad16Cache.Clear();}
+            bool foot=game==null||game.Pad16Walking&&!game.Pad16Riding;      // E and C are other buttons in a car or on the bike
+            int kind=Kind();
+            if(foot!=pad16Foot||kind!=pad16Named){pad16Foot=foot;pad16Named=kind;pad16Cache.Clear();}
             string talk=foot?Name("D-right"):"L-stick click";
             if(pad16Cache.TryGetValue(s,out string hit))return hit;
             string made=s;
+            for(int i=0;i<pad16Phrases.GetLength(0);i++)
+                if(made.IndexOf(pad16Phrases[i,0],System.StringComparison.Ordinal)>=0)made=made.Replace(pad16Phrases[i,0],Buttons(pad16Phrases[i,1]));
             made=made.Replace("ESC TO RESUME",Pad16Hints.Name("Menu")+"  RESUME");
             made=made.Replace("ESC   MENU",Pad16Hints.Name("Menu")+"   MENU");
             made=made.Replace("ESC   CLOSE",Pad16Hints.Name("B")+"   CLOSE");
@@ -33,7 +36,7 @@ namespace Amherst
             made=Word(made,"N   TRAVELER","LB   TRAVELER");
             made=made.Replace("TAB   INSPECT","LB   INSPECT");
             made=made.Replace("TAB   BACK",Pad16Hints.Name("B")+"   BACK");
-            made=Word(made,"C   VIEW",Pad16Hints.Name("B")+"   VIEW");
+            made=Word(made,"C   VIEW",foot?"LB   VIEW":Name("B")+"   VIEW");      // on foot B is the menu
             made=Word(made,"M   MAP",Pad16Hints.Name("View")+"   MAP");
             made=Word(made,"J   JOURNAL","LB   JOURNAL");
             made=Word(made,"B   CAR","LB   CAR");
@@ -59,6 +62,48 @@ namespace Amherst
         }
 
         static bool pad16Foot=true;
+        static int pad16Named=-1;
+
+        // Whole messages and parts of them, longest first where one holds another. {Y} is the button's own name.
+        static readonly string[,] pad16Phrases={
+            {"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in","Left stick Walk  /  {A} Run  /  LB + stick: Jump  /  {Y} Get in"},
+            {"WASD   Walk    /    Shift   Run    /    N   Traveler    /    F   Get in","Left stick   Walk    /    {A}   Run    /    LB + stick: Traveler    /    {Y}   Get in"},
+            {"WASD Drive  /  F Step out","{RT} Drive  /  Left stick Steer  /  {Y} Step out"},
+            {"W Throttle  /  S Brake  /  A D Lean  /  Space Rear brake  /  Shift Edge  /  C View  /  F Get off",
+                "{RT} Throttle / {LT} Brake / Left stick Lean / {A} Rear brake / LB Push / {B} View / {Y} Get off"},
+            {"N   Traveler    /    B   Car    /    K   Paint","LB + stick: Traveler, Swap car, Paint"},
+            {"F   Step out","{Y}   Step out"},{"F   ENTER","{Y}   ENTER"},{"F   STEP OUT","{Y}   STEP OUT"},
+            {"press F to pick it up","press {Y} to pick it up"},{"press F to step out","press {Y} to step out"},
+            {"Press F to step out","Press {Y} to step out"},{"Press F to get out","Press {Y} to get out"},{"Step out with F.","Step out with {Y}."},
+            {"F to get on","{Y} to get on"},{"F to get out","{Y} to get out"},{"F to step out","{Y} to step out"},
+            {"press X.","use Crossing on the LB wheel."},
+            {"R   Right the car","LB + stick: Recover, to right the car"},
+            {"Reverse out or press R to return to the road","Reverse out, or use Recover on the LB wheel"},
+            {"Press R to return to the road first","Use Recover on the LB wheel to reach the road first"},
+            {"or press R to bring it here","or use Recover on the LB wheel to bring it"},
+            {"press P by the pond","use Postcard on the LB wheel by the pond"},
+            {"press P to keep a postcard","use Postcard on the LB wheel to keep a postcard"},
+            {"Press P for postcards","Use Postcard on the LB wheel for postcards"},
+            {"then press U","then use Stones on the LB wheel"},
+            {"Y   Weather     T   Time of day","LB + stick: Weather, Time of day"},
+            {"C   Third person    /    P   Photo","LB + stick: View (third person), Postcard"},
+            {"C   First person    /    P   Photo","LB + stick: View (first person), Postcard"},
+            {"DRAG OR Q E","RIGHT STICK"},{"SCROLL OR Z","TRIGGERS"},
+            {"M opens","{View} opens"},{"O  phone","{D-up}  phone"},
+            {"I     All activities","LB + stick: Activities"},
+            {"0  /  ESC   CLOSE","{Menu}   CLOSE"},
+            {"Drag to pan    /    Scroll to zoom    /    Right-click to pin","Left stick to move    /    Triggers to zoom    /    {X} to pin"},
+            {"Right-click the map to move the pin","On the map, {X} moves the pin"},
+            {"Click to swing","{X} to swing"},
+            {"Hold 5 again to stop the fare shift","Hold Taxi on the LB wheel again to stop the fare shift"},
+            {"Hold 6 again to stop the supper run","Hold Supper on the LB wheel again to stop the supper run"},
+            {"Hold 5 taxi    Hold 6 supper    8 race    7 this page","LB wheel: Taxi, Supper (hold), Race, Side stats"},
+            {"    9 leaves","    LB: Leave race"},{"8 starts the race","Race on the LB wheel starts it"},{"8 starts    best","LB: Race    best"},
+        };
+        static string Buttons(string s){
+            foreach(string b in new[]{"A","B","X","Y","RT","LT","View","Menu","D-up"})s=s.Replace("{"+b+"}",Name(b));
+            return s;
+        }
         static readonly System.Text.RegularExpressions.Regex pad16Wheeled=new System.Text.RegularExpressions.Regex(@"\bLB   ([A-Z]+(?: [A-Z]+)*)(\s{2,}|$)");
 
         // A row of hints says how the wheel is worked once, followed by what is in it.
@@ -87,6 +132,8 @@ namespace Amherst
             if(which=="View")return "View";
             if(which=="D-up")return "D-up";
             if(which=="D-right")return "D-right";
+            if(which=="RT")return kind==1?"R2":kind==2?"ZR":"RT";
+            if(which=="LT")return kind==1?"L2":kind==2?"ZL":"LT";
             if(kind==1){
                 if(which=="A")return "Cross";
                 if(which=="B")return "Circle";

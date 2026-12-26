@@ -70,6 +70,8 @@ namespace Amherst
         public static bool On=>Host!=null&&Host.pad16Live;
         public static bool UsingPad=>On&&Host.pad16UsingPad;
         public static bool Probe=>Host!=null&&Host.pad16Probe;
+        // The pad in use was unplugged and nobody has gone on yet.
+        public static bool Lost=>On&&Host.pad16Lost;
 
         // The skills page lives on another branch; switched on once it is merged.
         public static bool Skills;
@@ -110,7 +112,7 @@ namespace Amherst
         bool pad16Logged,pad16SouthWas,pad16EastWas,pad16WestWas,pad16NorthWas;
         bool pad16ViewWas,pad16MenuWas,pad16LsWas,pad16RsWas,pad16LbWas,pad16RbWas;
         bool pad16DpadLWas,pad16DpadRWas,pad16DpadUWas,pad16DpadDWas;
-        int pad16PhoneDir,pad16RadioDir;
+        int pad16PhoneDir,pad16RadioDir,pad16ReadId=-1;
         float pad16PhoneWait;
         readonly bool[] pad16Tap=new bool[256];
         readonly bool[] pad16Hold=new bool[256];
@@ -223,6 +225,11 @@ namespace Amherst
             if(keys!=null&&keys.anyKey.wasPressedThisFrame)keyUsed=true;
             if(mouse!=null&&(mouse.delta.ReadValue().sqrMagnitude>4||mouse.leftButton.wasPressedThisFrame||mouse.rightButton.wasPressedThisFrame))keyUsed=true;
             var pad=pad16Virtual!=null&&pad16Virtual.added?pad16Virtual:Gamepad.current;
+            if(pad16ReadId>=0){
+                var old=InputSystem.GetDeviceById(pad16ReadId);
+                if(old==null||!old.added){Pad16LetGo();pad16ReadId=-1;}
+            }
+            if(pad!=null)pad16ReadId=pad.deviceId;
             bool padUsed=false;
             if(pad!=null){
                 padUsed=pad.leftStick.ReadValue().sqrMagnitude>.04f||pad.rightStick.ReadValue().sqrMagnitude>.04f
@@ -363,6 +370,17 @@ namespace Amherst
             pad16DpadLWas=dL;pad16DpadRWas=dR;pad16DpadDWas=dD;
             pad16SouthWas=south;pad16EastWas=east;pad16WestWas=west;pad16NorthWas=north;
             pad16LsWas=ls;pad16RsWas=rs;pad16MenuWas=menuHeld;pad16ViewWas=viewHeld;
+        }
+
+        // A pad that has gone releases nothing: whatever it held is dropped, not fired.
+        void Pad16LetGo(){
+            pad16Wheel=false;pad16WheelPick=-1;pad16WheelRing=0;pad16WheelPulse=false;pad16WheelFire=Key.None;
+            pad16LbWas=pad16RbWas=pad16LsWas=pad16RsWas=false;
+            pad16SouthWas=pad16EastWas=pad16WestWas=pad16NorthWas=false;
+            pad16MenuWas=pad16ViewWas=false;
+            pad16DpadLWas=pad16DpadRWas=pad16DpadUWas=pad16DpadDWas=false;
+            pad16PhoneDir=pad16RadioDir=0;pad16Radio=pad16RadioLeft=pad16RadioRight=false;
+            pad16Focus.Pad16LetGo();
         }
 
         Key Pad16WheelAimed(){
@@ -679,8 +697,6 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
-        partial void PlayTap(Key key,ref bool pressed){if(Pad16.Tap(key))pressed=true;}
-        partial void PlayHeld(Key key,ref bool held){if(Pad16.Held(key))held=true;}
         internal bool Pad16Walking=>walking;
         internal bool Pad16Riding=>TriumphRiding;
         internal bool Pad16Aboard=>aboard14||Coop16Riding;
