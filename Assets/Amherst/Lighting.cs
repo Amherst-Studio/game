@@ -32,8 +32,8 @@ namespace Amherst
             var profile=volume.profile;
             bounceLight=profile.Add<SurfaceCacheGIVolumeOverride>();
             bounceLight.enabled.Override(!Valley.Off("bounce"));bounceLight.ApplyPreset(SurfaceCacheGIVolumeOverride.PresetQuality.Medium);
-            bounceLight.volumeSize.Override(G15.Get("giSize",512));bounceLight.volumeCascadeCount.Override((int)G15.Get("giCascades",6));bounceLight.volumeDistanceFallback.Override(true);
-            bounceLight.lightTransportRenderingLayerMask.Override(~(Town.TownLight.CrownLayer|LitMesh.Receives));
+            bounceLight.volumeSize.Override(G15.Get("giSize",256));bounceLight.volumeCascadeCount.Override((int)G15.Get("giCascades",4));bounceLight.volumeDistanceFallback.Override(true);
+            bounceLight.lightTransportRenderingLayerMask.Override(~(Town.TownLight.CrownLayer|LitMesh.Out));
             // lightTransportBouncePatchAllocation stays off, as Unity ships it: it is meant for small interiors
             // and doubled the graphics time of the town. The graphics menu (Gfx15.cs) turns bounced light on or off.
             var mirrors=profile.Add<ScreenSpaceReflectionVolumeSettings>();Town.TownLight.Mirrors(mirrors);

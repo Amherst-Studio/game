@@ -58,7 +58,7 @@ namespace Amherst
             for(int i=0;i<MaxLights;i++){
                 var go=new GameObject("Night lamp "+i);
                 go.transform.SetParent(root.transform,false);
-                var light=go.AddComponent<Light>();light.type=LightType.Spot;
+                var light=go.AddComponent<Light>().Unbounced();light.type=LightType.Spot;
                 light.spotAngle=152;light.innerSpotAngle=70;light.range=23;
                 light.color=new Color(1,.76f,.49f);light.useColorTemperature=false;
                 light.shadows=LightShadows.None;light.intensity=0;
