@@ -336,6 +336,7 @@ namespace Amherst
             if(Want("house"))yield return Crash8Houses();
             if(Want("map"))yield return Crash8Rules();
             if(Want("traffic"))yield return Crash8TrafficRuns();
+            else if(only=="flow")yield return Crash8Flow();
             if(Want("repair")){
                 Crash8Clear();
                 var run=new Crash8Run{name="damage and repair"};
@@ -600,13 +601,21 @@ namespace Amherst
             }
             testing=true;
             var run=new Crash8Run{name="traffic flow after four crashes"};
-            int end=0;foreach(var c in traffic)if(c.crash8==0&&c.stuck>30)end++;
+            int end=0;foreach(var c in traffic)if(c.crash8==0&&c.stuck>30){end++;Crash8Stands(c);}
             Crash8Check(run,hits>=2,"too few real cars struck");
             Crash8Check(run,end<=1,"jammed");
             run.drivable=10;
             Crash8Log(run);
             UnityEngine.Debug.Log($"CRASHPROBE flow: struck {hits}/4, woken {crash8Woken}, rejoined {crash8Rejoined-rejoined}, retired {crash8Retired-retired}, held over 30 s now {end}, most {most}");
             Valley.TrafficCap=0;trafficNone=!Valley.Has("-crashTraffic");ResetTraffic();SolidClear();
+        }
+        // What stands round a car that waits: itself, the player, and every car within 14 m.
+        void Crash8Stands(Neighbor c){
+            var text=new System.Text.StringBuilder();
+            string Where(Vector2 at){var r=at-c.lane;return $"{Crash8F(Vector2.Dot(r,c.forward))} ahead {Crash8F(r.x*-c.forward.y+r.y*c.forward.x)} right";}
+            foreach(var o in traffic)if(o!=c&&(o.lane-c.lane).sqrMagnitude<14*14)
+                text.Append($"; car {o.uid} body {o.type} {Where(o.lane)} facing {Crash8F(Vector2.Dot(o.forward,c.forward))} speed {Crash8F(o.speed)} stuck {Crash8F(o.stuck)}{(o.crash8!=0?" loose":"")}{(o.curving?" turning":"")}");
+            UnityEngine.Debug.Log($"CRASHPROBE flow stands: car {c.uid} body {c.type} at {c.lane} for {Crash8F(c.stuck)} s, road {c.road.id}, holding {c.holding}, want {c.want}, held {c.held}, planned {c.planned}, turning {c.curving}, gone {c.gone}, player ahead {c.playerAhead}, own car {Where(player)}, near the end {Crash8F(ToNode(c))} m, near: {Near18(c.lane,3)}{text}");
         }
         void Crash8CarsClearFar(){
             for(int i=0;i<Crash8Slots;i++)if(crash8Cars[i]!=null&&crash8Cars[i].active&&crash8Cars[i].age>25)Crash8Retire(i);
