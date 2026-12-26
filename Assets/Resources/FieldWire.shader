@@ -1,17 +1,16 @@
 Shader "Amherst/FieldWire" {
  SubShader {
-  Tags {"RenderPipeline"="HDRenderPipeline" "Queue"="Transparent-24" "RenderType"="Transparent"}
+  Tags {"RenderPipeline"="UniversalPipeline" "Queue"="Transparent-24" "RenderType"="Transparent"}
   Pass {
-   Name "ForwardOnly"
-   Tags { "LightMode"="ForwardOnly" }
+   Name "Forward"
+   Tags { "LightMode"="UniversalForwardOnly" }
    ZWrite Off ZTest LEqual Cull Off
    Blend Zero OneMinusSrcAlpha
    HLSLPROGRAM
    #pragma target 4.5
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    struct A {float3 p:POSITION; float2 uv:TEXCOORD0;};
    struct V {float4 pos:SV_POSITION; float2 uv:TEXCOORD0;};
    V Vert(A p){

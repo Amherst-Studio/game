@@ -129,17 +129,17 @@ namespace Amherst
         // No hit-stop: holding the world for a moment read as a stutter to the owner (24 Dec).
         // What a player can feel instead is a slow frame, so the frames after a hit are watched.
         float crash8WatchLeft,crash8WatchWorst,crash8WatchDv,crash8FrameUsual=.0167f;
-        int crash8WatchSlow;
+        int crash8WatchSlow,crash8WatchGC;
         void Crash8WatchFrames(){
             float now=Time.unscaledDeltaTime;
             if(crash8WatchLeft<=0){crash8FrameUsual=Mathf.Lerp(crash8FrameUsual,Mathf.Min(now,.05f),.05f);return;}
             crash8WatchWorst=Mathf.Max(crash8WatchWorst,now);
             if(now>crash8FrameUsual*1.6f)crash8WatchSlow++;
             crash8WatchLeft-=now;
-            if(crash8WatchLeft<=0)UnityEngine.Debug.Log($"AMHERST crash frames: hit {crash8WatchDv:F1} m/s, usual {crash8FrameUsual*1000:F1} ms, worst {crash8WatchWorst*1000:F1} ms, slow {crash8WatchSlow}");
+            if(crash8WatchLeft<=0)UnityEngine.Debug.Log($"AMHERST crash frames: hit {crash8WatchDv:F1} m/s, usual {crash8FrameUsual*1000:F1} ms, worst {crash8WatchWorst*1000:F1} ms, slow {crash8WatchSlow}, collections {System.GC.CollectionCount(0)-crash8WatchGC}");
         }
         void Crash8Shake(float dv){
-            if(dv>4&&crash8WatchLeft<=0){crash8WatchLeft=.7f;crash8WatchWorst=0;crash8WatchSlow=0;crash8WatchDv=dv;}
+            if(dv>4&&crash8WatchLeft<=0){crash8WatchLeft=.7f;crash8WatchWorst=0;crash8WatchSlow=0;crash8WatchDv=dv;crash8WatchGC=System.GC.CollectionCount(0);}
             if(Valley.Off("shake"))return;
             crash8Quake=Mathf.Max(crash8Quake,Mathf.Clamp01((dv-.8f)/13));
         }
@@ -223,13 +223,15 @@ namespace Amherst
         // Struck cars flash their own amber lamps (the same glow the indicators use).
         // -nohazardfix brings the old solid markers back.
         Material crash8Blinker;
+        void Crash8Blinking(){
+            if(crash8Blinker!=null)return;
+            crash8Blinker=Valley.NewMaterial("CarLampGlow");
+            crash8Blinker.SetFloat("_Size",.3f);crash8Blinker.enableInstancing=true;
+        }
         void Crash8Hazards(){
             if(Mathf.Repeat(Valley.Time*1.5f,1)>.55f)return;
             bool glow=!Valley.Off("hazardfix")&&lampQuad!=null;
-            if(glow&&crash8Blinker==null){
-                crash8Blinker=Valley.NewMaterial("CarLampGlow");
-                crash8Blinker.SetFloat("_Size",.3f);crash8Blinker.enableInstancing=true;
-            }
+            if(glow)Crash8Blinking();
             int n=0;
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];

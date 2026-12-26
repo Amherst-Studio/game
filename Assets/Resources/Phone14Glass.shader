@@ -3,18 +3,17 @@ Shader "Amherst/Phone14Glass" {
  // reflection at a flat angle. Colour and strength of each kind of pane stand in the car's own table.
  Properties { _Colours("Colours",2D)="black"{} }
  SubShader {
-  Tags { "RenderPipeline"="HDRenderPipeline" "Queue"="Transparent-14" "RenderType"="Transparent" }
+  Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent-14" "RenderType"="Transparent" }
   Pass {
-   Name "ForwardOnly"
-   Tags { "LightMode"="ForwardOnly" }
+   Name "Forward"
+   Tags { "LightMode"="UniversalForwardOnly" }
    ZWrite Off ZTest LEqual Cull Off
    Blend SrcAlpha OneMinusSrcAlpha
    HLSLPROGRAM
    #pragma target 4.5
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    TEXTURE2D(_Colours);
    SAMPLER(sampler_Colours);
    float4 _ValleyClimate;
@@ -24,7 +23,7 @@ Shader "Amherst/Phone14Glass" {
      V o;
      float3 world=TransformObjectToWorld(p.p);
      o.pos=TransformWorldToHClip(world);
-     o.toEye=_WorldSpaceCameraPos-GetAbsolutePositionWS(world);
+     o.toEye=_WorldSpaceCameraPos-world;
      o.normal=TransformObjectToWorldNormal(p.n);
      o.uv=p.uv;
      return o;

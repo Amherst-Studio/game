@@ -3,18 +3,18 @@
 Shader "Amherst/Fx/Drive10Puff" {
  Properties{_Tint("Tint",Color)=(1,1,1,1)}
  SubShader{
-  Tags{"RenderPipeline"="HDRenderPipeline" "Queue"="Transparent+8" "RenderType"="Transparent"}
+  Tags{"RenderPipeline"="UniversalPipeline" "Queue"="Transparent+8" "RenderType"="Transparent"}
   Pass{
-   Name "ForwardOnly" Tags{"LightMode"="ForwardOnly"}
+   Name "Forward" Tags{"LightMode"="UniversalForwardOnly"}
    ZWrite Off ZTest LEqual Cull Off Blend One OneMinusSrcAlpha
    HLSLPROGRAM
    #pragma target 4.5
    #pragma multi_compile_instancing
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
-   float4 _Tint,_ValleyFog;
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   CBUFFER_START(UnityPerMaterial) float4 _Tint; CBUFFER_END
+float4 _ValleyFog;
    struct A{float3 p:POSITION;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float2 uv:TEXCOORD0;float alpha:TEXCOORD1;float seed:TEXCOORD2;};
    V Vert(A a){
@@ -25,7 +25,7 @@ Shader "Amherst/Fx/Drive10Puff" {
      float3 w=c+(UNITY_MATRIX_V[0].xyz*a.p.x+UNITY_MATRIX_V[1].xyz*a.p.y)*size;
      o.pos=TransformWorldToHClip(w);o.uv=a.p.xy;
      o.seed=frac(o.alpha*913.7)*7+size*3.1;
-     o.alpha*=saturate((length(c)-1.2)*.6)*exp(-length(c)*_ValleyFog.a*.6);
+     o.alpha*=saturate((distance(c,_WorldSpaceCameraPos)-1.2)*.6)*exp(-distance(c,_WorldSpaceCameraPos)*_ValleyFog.a*.6);
      return o;
    }
    float Hash(float2 p){return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453);}

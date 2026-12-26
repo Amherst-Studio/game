@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
 
 // Homes after dark: which record-built houses and windows are lit as the evening goes on, the porch lamp beside
 // each front door, and the warm light both throw on wall, porch, steps and ground. -nonighthomes turns it off
@@ -77,10 +76,9 @@ namespace Amherst {
             for(int i=0;i<HomeRealLights;i++){
                 var go=new GameObject("Porch lamp "+i);go.transform.SetParent(homeRoot.transform,false);
                 var light=go.AddComponent<Light>();light.type=LightType.Spot;
-                var hd=go.AddComponent<HDAdditionalLightData>();
-                light.lightUnit=LightUnit.Candela;light.spotAngle=165;light.innerSpotAngle=80;light.range=6.5f;
+                light.spotAngle=165;light.innerSpotAngle=80;light.range=6.5f;
                 light.color=new Color(1,.68f,.36f);light.useColorTemperature=false;light.shadows=LightShadows.None;
-                light.intensity=0;hd.volumetricDimmer=0;hd.affectsVolumetric=false;light.enabled=false;
+                light.intensity=0;light.enabled=false;
                 homeLights[i]=light;
             }
         }
@@ -176,7 +174,7 @@ namespace Amherst {
                     if(level>.002f){
                         light.transform.SetPositionAndRotation(source.at+source.ahead*.12f,
                             Quaternion.LookRotation((source.ahead*.55f+Vector3.down).normalized,Vector3.up));
-                        light.intensity=2600*level;
+                        light.intensity=Homecoming.LampLight(2600)*level;
                     }
                 }
                 light.enabled=level>.002f;

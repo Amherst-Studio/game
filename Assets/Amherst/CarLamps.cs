@@ -3,7 +3,6 @@ using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
 using static Amherst.WorldData;
 using Debug=UnityEngine.Debug;
 
@@ -152,12 +151,9 @@ namespace Amherst {
             go.transform.localPosition=local;
             go.transform.localRotation=Quaternion.Euler(LampPitch,0,0);
             var light=go.AddComponent<Light>();light.type=LightType.Spot;
-            var data=go.AddComponent<HDAdditionalLightData>();
-            data.affectsVolumetric=false;
             light.shadows=LightShadows.None;light.useColorTemperature=false;
             light.spotAngle=LampCone;light.innerSpotAngle=LampCone*.86f;
             light.range=range;
-            light.lightUnit=LightUnit.Candela;
             light.color=new Color(1,.93f,.82f);
             light.cookie=lampCookie;
             light.intensity=0;light.enabled=false;
@@ -305,7 +301,7 @@ namespace Amherst {
             var beam=lampPlayerBeam.light;
             bool shine=lampHeadOn&&Valley.Night>.02f&&drawn&&(lampProbeCut<2||lampProbeCut==4);
             beam.enabled=shine;
-            if(shine)beam.intensity=LampRoadLux*lampBeamCandela*Mathf.Lerp(.35f,1,night)*Crash8BeamShare;
+            if(shine)beam.intensity=LampLight(LampRoadLux*lampBeamCandela)*Mathf.Lerp(.35f,1,night)*Crash8BeamShare;
 
             lampGlare=shine;
             TrafficLamps(night,foul,camera);
@@ -442,7 +438,7 @@ namespace Amherst {
                 var pose=cars[at].pose;
                 var h=lampFleetHead[Mathf.Clamp(cars[at].type,0,lampFleetHead.Length-1)];
                 beam.light.transform.SetPositionAndRotation(pose.MultiplyPoint3x4(new Vector3(0,LampHeight,h.z+.1f)),pose.rotation*Quaternion.Euler(LampPitch,0,0));
-                beam.light.intensity=LampRoadLux*lampBeamCandela*.35f*night*beam.weight;
+                beam.light.intensity=LampLight(LampRoadLux*lampBeamCandela)*.35f*night*beam.weight;
                 lampRealLights++;
             }
             if(lampProbeCut!=4)return;
@@ -452,7 +448,7 @@ namespace Amherst {
                 var at=car.TransformPoint(new Vector3(k==0?-3.2f:-6.4f,LampHeight,k==0?16:27));
                 lampBeams[k].light.enabled=true;
                 lampBeams[k].light.transform.SetPositionAndRotation(at,car.rotation*Quaternion.Euler(LampPitch,180,0));
-                lampBeams[k].light.intensity=LampRoadLux*lampBeamCandela*.35f;
+                lampBeams[k].light.intensity=LampLight(LampRoadLux*lampBeamCandela)*.35f;
                 lampRealLights++;
             }
         }

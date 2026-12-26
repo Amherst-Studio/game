@@ -1,15 +1,9 @@
-// The stock Lit surface, then true-scale ground layers over the baked page.
+// The stock surface (TownUrp.hlsl), then true-scale ground layers over the baked page.
 // The page stays the large-scale tint; signed distances give the edges.
-#define GetSurfaceAndBuiltinData GroundStockSurface
-#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
-#undef GetSurfaceAndBuiltinData
-#include "Assets/Resources/Bounce/ValleyBounce.hlsl"
-
 TEXTURE2D(_GroundAsphalt); TEXTURE2D(_GroundAsphaltN); TEXTURE2D(_GroundGrit);
 TEXTURE2D(_GroundGrass); TEXTURE2D(_GroundGrassN); TEXTURE2D(_GroundSoil); TEXTURE2D(_GroundConcrete);
 SAMPLER(sampler_GroundGrass);
 TEXTURE2D(_GroundDist);
-float4 _GroundCell; // map origin x, y, has distance page, unused
 float _Grass9;   // 1: real blades stand on the turf (Grass9.cs)
 #include "Grass9Turf.hlsl"
 float _Seam13Old; // -noseam13: the glossy, unbroken seal lines
@@ -32,7 +26,7 @@ float2 GroundSlope(float4 texel){ // the normal maps are imported as colour
     float3 n=LinearToSRGB(texel.rgb)*2.-1.; return n.xy/max(n.z,.35);
 }
 float3 GroundDistances(float2 local){
-    return (SAMPLE_TEXTURE2D_LOD(_GroundDist,s_linear_clamp_sampler,(local*2.+1.)/290.,0).rgb*255.-128.)/60.;
+    return (SAMPLE_TEXTURE2D_LOD(_GroundDist,sampler_LinearClamp,(local*2.+1.)/290.,0).rgb*255.-128.)/60.;
 }
 
 float _Rain9Pool;
@@ -44,11 +38,11 @@ float Rain9Pool(inout float smooth){
     return smoothstep(.36,.66,s)*(1.-.5*smoothstep(.8,1.,s));
 }
 
-void GroundApply(FragInputs input, inout SurfaceData surfaceData){
-    float3 world=GetAbsolutePositionWS(input.positionRWS);
+void GroundApply(TownPixel input, inout TownSurf s){
+    float3 world=input.world;
     float2 p=float2(world.x,-world.z);
     float2 local=p-_GroundCell.xy;
-    float2 uv=input.texCoord0.xy;
+    float2 uv=input.uv.xy;
     float2 groundDx=ddx(p),groundDy=ddy(p),pageDx=ddx(uv),pageDy=ddy(uv);
     float aa=clamp(max(fwidth(p.x),fwidth(p.y))*.5,.006,.5);
     bool edged=false;
@@ -59,7 +53,7 @@ void GroundApply(FragInputs input, inout SurfaceData surfaceData){
     // they took the unsurveyed look and drew a dotted pale line straight across drives and lawns.
     if(_EdgeSoft>.5 && all(local>=-.6) && all(local<=144.6)) local=clamp(local,0.,144.);
     if(_GroundCell.z>.5 && all(local>=0.) && all(local<=144.)){
-        float4 page=SAMPLE_TEXTURE2D_LOD(_GroundDist,s_linear_clamp_sampler,(local*2.+1.)/290.,0);
+        float4 page=SAMPLE_TEXTURE2D_LOD(_GroundDist,sampler_LinearClamp,(local*2.+1.)/290.,0);
         if(page.a>.5+(GroundNoise(p*2.3)-.5)*.4){
             edged=true;
             float3 m=(page.rgb*255.-128.)/60.;
@@ -181,10 +175,10 @@ void GroundApply(FragInputs input, inout SurfaceData surfaceData){
         smooth=lerp(smooth,.07,wG);
     }
     UNITY_BRANCH if(wS>.004){
-        float3 s=GROUND_P(_GroundSoil,2.4).rgb/max(GROUND_MEAN(_GroundSoil),.01);
+        float3 soil=GROUND_P(_GroundSoil,2.4).rgb/max(GROUND_MEAN(_GroundSoil),.01);
         // Pale ground is sand or trodden grit: far less stone than the woods floor.
         float sandy=smoothstep(.09,.17,GroundLum(tint));
-        float3 r=lerp(1.,s,.85-.55*sandy);
+        float3 r=lerp(1.,soil,.85-.55*sandy);
         albedo=lerp(albedo,tint*clamp(r,.35,2.2),wS);
         slope+=GroundSlope(GROUND_Q(_GroundGrassN,2.4))*(.55*wS*(1.-.6*sandy));
         cavity=lerp(cavity,saturate(.55+.45*GroundLum(r)),wS);
@@ -209,28 +203,27 @@ void GroundApply(FragInputs input, inout SurfaceData surfaceData){
     }
     weight=saturate(wA+wC+wG+wS);
     float wet=saturate((_SmoothnessRemapMax-.32)/.62);
-    float3 n=input.tangentToWorld[2];
+    float3 n=SafeNormalize(input.normal);
     float flatness=saturate((n.y-.7)*5.);
-    surfaceData.baseColor=max(albedo,0.);
-    surfaceData.normalWS=normalize(n+float3(slope.x,0,-slope.y)*(.85*flatness*(1.-.55*wet)));
-    surfaceData.perceptualSmoothness=lerp(surfaceData.perceptualSmoothness,lerp(smooth,max(smooth,surfaceData.perceptualSmoothness),wet),weight);
-    surfaceData.ambientOcclusion=cavity;
-    surfaceData.specularOcclusion=cavity*cavity;
-    surfaceData.metallic=0;
+    s.albedo=max(albedo,0.);
+    s.normal=normalize(n+float3(slope.x,0,-slope.y)*(.85*flatness*(1.-.55*wet)));
+    s.smoothness=lerp(s.smoothness,lerp(smooth,max(smooth,s.smoothness),wet),weight);
+    s.occlusion=cavity;
+    s.mirror=cavity*cavity;
+    s.metallic=0;
 }
 
-void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
+TownSurf TownSurface(TownPixel input, bool front, float3 view)
 {
-    GroundStockSurface(input,V,posInput,surfaceData,builtinData);
-    // Forward only: the depth and normal prepass would run the layers a second
-    // time for a roughness that only screen space effects read.
-    // Sprint 9 (Rain9.cs): both passes, so the reflection trace and the lighting agree.
-    float rain9Damp=Rain9Pool(surfaceData.perceptualSmoothness);
-#if (SHADERPASS == SHADERPASS_FORWARD)
-    GroundApply(input,surfaceData);
-    surfaceData.baseColor*=1.-.3*rain9Damp;
-#else
-    if(_SmoothnessRemapMax<.34) surfaceData.perceptualSmoothness=.1;
+    TownSurf s=TownStock(input,true);
+    // Forward only: the depth and normal passes would run the layers a second time for nothing.
+    float rain9Damp=Rain9Pool(s.smoothness);
+#if defined(TOWN_FORWARD)
+    GroundApply(input,s);
+    s.albedo*=1.-.3*rain9Damp;
+#elif !defined(TOWN_META)
+    s.normal=SafeNormalize(input.normal);
+    if(_SmoothnessRemapMax<.34) s.smoothness=.1;
 #endif
-    ValleyBounceApply(input,surfaceData,builtinData);
+    return s;
 }

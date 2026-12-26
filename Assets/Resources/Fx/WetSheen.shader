@@ -6,9 +6,9 @@
 // source half width), column 3 box centre.
 Shader "Amherst/Fx/WetSheen" {
  SubShader{
-  Tags{"RenderPipeline"="HDRenderPipeline" "Queue"="Transparent-28" "RenderType"="Transparent"}
+  Tags{"RenderPipeline"="UniversalPipeline" "Queue"="Transparent-28" "RenderType"="Transparent"}
   Pass{
-   Name "ForwardOnly" Tags{"LightMode"="ForwardOnly"}
+   Name "Forward" Tags{"LightMode"="UniversalForwardOnly"}
    ZWrite Off ZTest GEqual Cull Front Blend One One, Zero One
    HLSLPROGRAM
    #pragma target 4.5
@@ -16,21 +16,21 @@ Shader "Amherst/Fx/WetSheen" {
    #pragma instancing_options assumeuniformscaling nolightprobe nolightmap nolodfade
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
    float4 _ValleyFog;
    struct A{float3 p:POSITION;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;nointerpolation float3 source:TEXCOORD0;nointerpolation float3 tint:TEXCOORD1;
             nointerpolation float wide:TEXCOORD2;};
    V Vert(A a){
      UNITY_SETUP_INSTANCE_ID(a);V o;
-     float4x4 m=GetObjectToWorldMatrix();                 // translation is camera relative
-     float3 centre=m._m03_m13_m23,half3=float3(m._m02,1.1,m._m12);
-     o.source=GetCameraRelativePositionWS(m._m00_m10_m20);
+     float4x4 m=GetObjectToWorldMatrix();                 // columns 0 and 3 are world positions
+     float3 centre=m._m03_m13_m23-_WorldSpaceCameraPos,extent=float3(m._m02,1.1,m._m12);
+     o.source=m._m00_m10_m20-_WorldSpaceCameraPos;
      o.tint=float3(m._m01,m._m11,m._m21);o.wide=m._m22;
      float2 along=normalize(o.source.xz+float2(1e-5,0)),across=float2(along.y,-along.x);
-     float3 p=centre+float3(across.x*a.p.x*half3.x+along.x*a.p.z*half3.z,a.p.y*half3.y,across.y*a.p.x*half3.x+along.y*a.p.z*half3.z);
-     o.pos=TransformWorldToHClip(p);
+     float3 p=centre+float3(across.x*a.p.x*extent.x+along.x*a.p.z*extent.z,a.p.y*extent.y,across.y*a.p.x*extent.x+along.y*a.p.z*extent.z);
+     o.pos=TransformWorldToHClip(p+_WorldSpaceCameraPos);
      return o;
    }
    float Hash(float2 p){
@@ -43,10 +43,10 @@ Shader "Amherst/Fx/WetSheen" {
      return lerp(lerp(Hash(a),Hash(a+float2(1,0)),b.x),lerp(Hash(a+float2(0,1)),Hash(a+1),b.x),b.y);
    }
    float4 Frag(V i):SV_Target{
-     float depth=LoadCameraDepth(i.pos.xy);
+     float2 screen=i.pos.xy/_ScaledScreenParams.xy;
+     float depth=SampleSceneDepth(screen);
      if(depth==UNITY_RAW_FAR_CLIP_VALUE)discard;
-     PositionInputs at=GetPositionInput(i.pos.xy,_ScreenSize.zw,depth,UNITY_MATRIX_I_VP,UNITY_MATRIX_V);
-     float3 p=at.positionWS;
+     float3 p=ComputeWorldSpacePosition(screen,depth,UNITY_MATRIX_I_VP)-_WorldSpaceCameraPos;
      float3 n=normalize(cross(ddy(p),ddx(p)));
      if(dot(n,p)>0.)n=-n;
      float up=smoothstep(.93,.98,n.y);
@@ -59,7 +59,7 @@ Shader "Amherst/Fx/WetSheen" {
      float2 r=ray.xz/seen,l=to.xz/run;
      if(dot(r,l)<=0.)discard;
      // The same patches of standing water the ground bake uses, in map metres.
-     float3 site=GetAbsolutePositionWS(p);
+     float3 site=p+_WorldSpaceCameraPos;
      float2 map=float2(site.x,-site.z);
      float pool=smoothstep(.46,.68,.57*Noise(map*.43)+.3*Noise(map*1.16)+.13*Noise(map*2.8));
      // Ripples break the image, more on the rough asphalt between puddles.

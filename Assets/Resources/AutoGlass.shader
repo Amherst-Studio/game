@@ -9,10 +9,10 @@ Shader "Amherst/AutoGlass" {
    _SunVector("Light direction",Vector)=(0,1,0,0)
  }
  SubShader {
-  Tags { "RenderPipeline"="HDRenderPipeline" "Queue"="Transparent-14" "RenderType"="Transparent" }
+  Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent-14" "RenderType"="Transparent" }
   Pass {
-   Name "ForwardOnly"
-   Tags { "LightMode"="ForwardOnly" }
+   Name "Forward"
+   Tags { "LightMode"="UniversalForwardOnly" }
    ZWrite On ZTest LEqual Cull Back
    Blend SrcAlpha OneMinusSrcAlpha
    HLSLPROGRAM
@@ -20,14 +20,12 @@ Shader "Amherst/AutoGlass" {
    #pragma multi_compile_instancing
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    TEXTURECUBE(_SkyLayer);
    SAMPLER(sampler_SkyLayer);
-   float _Grey,_Mist,_Evening;
-   float4 _SunVector,_CarCenter;
+   CBUFFER_START(UnityPerMaterial) float4 _SunVector;float _Grey,_Mist,_Evening,_Cabin,_Drops; CBUFFER_END
+   float4 _CarCenter;
    float4 _TreeCaps[24];
-   float _Cabin,_Drops;
    float4 _ValleyClimate;float _AmherstCycle;
    struct A{float3 p:POSITION;float3 n:NORMAL;float2 uv:TEXCOORD0;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float3 toEye:TEXCOORD0;float3 normal:TEXCOORD1;float2 pane:TEXCOORD2;float3 local:TEXCOORD3;};
@@ -36,7 +34,7 @@ Shader "Amherst/AutoGlass" {
      V o;
      float3 world=TransformObjectToWorld(p.p);
      o.pos=TransformWorldToHClip(world);
-     o.toEye=_WorldSpaceCameraPos-GetAbsolutePositionWS(world);
+     o.toEye=_WorldSpaceCameraPos-world;
      o.normal=TransformObjectToWorldNormal(p.n);
      o.pane=p.uv;o.local=p.p;
      return o;

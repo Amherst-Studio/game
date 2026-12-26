@@ -1,48 +1,65 @@
 // Shop glass with a room behind it (interior mapping), day and night. Opaque, unlit, display referred like
-// FabricGlass; HDRP adds the fog. Written for the shopfront sub-meshes Shops12Data.cs builds:
+// FabricGlass; URP fog. Written for the shopfront sub-meshes Shops12Data.cs builds:
 //   uv0  x = (kind*16 + seed)/256, y = half the shop's width in decimetres/256
 //   uv1  metres: along from the shop's middle, up from its floor
 // kind: 0 grocery, 1 clothing, 2 beauty and pharmacy, 3 food, 4 books and gifts, 5 bank phone office,
 //       6 home and furniture, 7 shoes and sport.
 Shader "Amherst/Fx/Shops12Glass" {
  SubShader{
-  Tags{"RenderPipeline"="HDRenderPipeline" "Queue"="Geometry" "RenderType"="Opaque"}
+  Tags{"RenderPipeline"="UniversalPipeline" "Queue"="Geometry" "RenderType"="Opaque"}
   HLSLINCLUDE
    #pragma target 4.5
    #pragma multi_compile_instancing
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
   ENDHLSL
   Pass{
-   Name "DepthForwardOnly" Tags{"LightMode"="DepthForwardOnly"}
+   Name "DepthOnly" Tags{"LightMode"="DepthOnly"}
+   ZWrite On Cull Back ColorMask R
+   HLSLPROGRAM
+   #pragma vertex Vert
+   #pragma fragment Frag
+   struct A{float3 p:POSITION;UNITY_VERTEX_INPUT_INSTANCE_ID};
+   float4 Vert(A a):SV_POSITION{UNITY_SETUP_INSTANCE_ID(a);return TransformObjectToHClip(a.p);}
+   float Frag(float4 pos:SV_POSITION):SV_Target{return pos.z;}
+   ENDHLSL
+  }
+  Pass{
+   Name "DepthNormals" Tags{"LightMode"="DepthNormals"}
    ZWrite On Cull Back
    HLSLPROGRAM
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/NormalBuffer.hlsl"
+   #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
    struct A{float3 p:POSITION;float3 n:NORMAL;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float3 n:TEXCOORD0;};
    V Vert(A a){
      UNITY_SETUP_INSTANCE_ID(a);V o;
-     o.pos=TransformWorldToHClip(TransformObjectToWorld(a.p));o.n=TransformObjectToWorldNormal(a.n);return o;
+     o.pos=TransformObjectToHClip(a.p);o.n=TransformObjectToWorldNormal(a.n);return o;
    }
-   void Frag(V i,out float4 normal:SV_Target0){
-     NormalData d;d.normalWS=normalize(i.n);d.perceptualRoughness=1.;
-     EncodeIntoNormalBuffer(d,normal);
+   half4 Frag(V i):SV_Target{
+     float3 n=normalize(i.n);
+     #if defined(_GBUFFER_NORMALS_OCT)
+     float2 oct=saturate(PackNormalOctQuadEncode(n)*.5+.5);
+     return half4(PackFloat2To888(oct),0);
+     #else
+     return half4(n,0);
+     #endif
    }
    ENDHLSL
   }
   Pass{
-   Name "ForwardOnly" Tags{"LightMode"="ForwardOnly"}
+   Name "Forward" Tags{"LightMode"="UniversalForwardOnly"}
    ZWrite On ZTest LEqual Cull Back
    HLSLPROGRAM
    #pragma vertex Vert
    #pragma fragment Frag
+   #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
    float4 _ValleyClimate,_ValleySun,_ValleyShops;   // night, dusk, wet, rain; sun; hour 12..36
    struct A{float3 p:POSITION;float3 n:NORMAL;float2 code:TEXCOORD0;float2 uv:TEXCOORD1;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{
      float4 pos:SV_POSITION;
-     float3 world:TEXCOORD0;                      // camera relative
+     float3 world:TEXCOORD0;                      // from the camera
      float2 at:TEXCOORD1;
      nointerpolation float3 n:TEXCOORD2;
      nointerpolation float3 shop:TEXCOORD3;       // kind, seed, half width
@@ -50,7 +67,7 @@ Shader "Amherst/Fx/Shops12Glass" {
    V Vert(A a){
      UNITY_SETUP_INSTANCE_ID(a);V o;
      float3 w=TransformObjectToWorld(a.p);
-     o.pos=TransformWorldToHClip(w);o.world=w;o.at=a.uv;
+     o.pos=TransformWorldToHClip(w);o.world=w-_WorldSpaceCameraPos;o.at=a.uv;
      o.n=normalize(TransformObjectToWorldNormal(a.n));
      float code=floor(a.code.x*256.);
      o.shop=float3(floor(code/16.),fmod(code,16.),floor(a.code.y*256.)*.1);
@@ -316,7 +333,7 @@ Shader "Amherst/Fx/Shops12Glass" {
      float cloud=saturate(sin(R.x*7.+R.y*13.)+sin(R.z*9.-R.y*17.)-.7);
      sky=lerp(sky,float3(.66,.68,.71),cloud*.55*saturate(R.y*5.));
      sky=lerp(sky,float3(.36,.39,.43),saturate(rain*1.4));
-     float3 world=GetAbsolutePositionWS(i.world);
+     float3 world=i.world+_WorldSpaceCameraPos;
      float station=dot(world,T)+dot(R,T)*19./max(.35,dot(R,N));
      float ridge=.11+.06*sin(station*.33)+.04*sin(station*.87+2.)+.02*sin(station*2.6);
      float edge=fwidth(R.y)+.02;
@@ -326,7 +343,7 @@ Shader "Amherst/Fx/Shops12Glass" {
      float F=.13+.72*g*g*g;
      float3 mirror=env*(1.-smoothstep(.0,.35,_ValleyClimate.x)*.93);
      F*=1.-.65*night*open;
-     return float4(inside*(1.-F)+mirror*F,1);
+     return float4(BlendDistanceFog(inside*(1.-F)+mirror*F,i.pos),1);
    }
    ENDHLSL
   }

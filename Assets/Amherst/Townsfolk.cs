@@ -462,6 +462,7 @@ namespace Amherst
                     f.heading=FolkTurn(f.heading,f.want,(f.jogger?3.2f:4.2f)*dt);
                     break;
             }
+            if(f.state==FolkState.Crossing)FolkRound(f,ref wanted,dt);      // FolkCars.cs
             // Manners: the player and other people.
             Vector2 forward=Direction(f.heading),right=new Vector2(-forward.y,forward.x);
             float nudge=aside;
@@ -499,7 +500,7 @@ namespace Amherst
             if(speed>.02f){
                 Vector2 move=forward*speed+right*Mathf.Clamp(nudge,-.8f,.8f)*Mathf.Min(1,speed);
                 Vector2 next=f.map+move*dt;
-                if(f.state==FolkState.Crossing)f.map=next;
+                if(f.state==FolkState.Crossing){if(!FolkCarStep(f.map,next))f.map=next;}
                 else if(folkWalks.Kind(next)!=FolkWalks.None&&!FolkBumps(f.map,next))f.map=next;
                 else if(folkWalks.Kind(f.map+forward*speed*dt)!=FolkWalks.None&&!FolkBumps(f.map,f.map+forward*speed*dt))f.map+=forward*speed*dt;
                 else{
@@ -632,7 +633,7 @@ namespace Amherst
                 Vector2 d=mid-player;
                 if(d.sqrMagnitude<30*30&&(d.sqrMagnitude<6*6||Vector2.Dot(Direction(heading)*speed,d.normalized)>1))return false;
             }
-            return true;
+            return !FolkCarAcross(from,to);
         }
         void FolkPublish(){
             int n=0;
@@ -721,7 +722,7 @@ namespace Amherst
                 Vector3 feet=walker.position+Vector3.up*.006f;
                 folkBlobs[blobs++]=Matrix4x4.TRS(feet,walker.rotation,new Vector3(.82f,1,.66f));
             }
-            if(blobs>0&&folkBlobMaterial&&!ContactFolk14(folkBlobs,blobs)){
+            if(blobs>0&&folkBlobMaterial){
                 var soft=new RenderParams(folkBlobMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
                 Graphics.RenderMeshInstanced(soft,folkQuad,0,folkBlobs,blobs);
             }

@@ -98,7 +98,7 @@ namespace Amherst {
             if(s==null)return;
             block.tile.repairs=null;
             if(s.vertices==null)return;
-            var m=block.repairs=new Mesh{name="Asphalt overlay",vertices=s.vertices,triangles=s.index,
+            var m=block.repairs=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Asphalt overlay",vertices=s.vertices,triangles=s.index,
                 uv=s.uv,uv2=s.detail,tangents=s.tangents};
             m.RecalculateNormals();m.RecalculateBounds();m.UploadMeshData(true);
             var shape=Make(block.root.transform,"Surface repairs",m,asphaltWork);

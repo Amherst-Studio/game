@@ -123,7 +123,7 @@ namespace Amherst
         readonly List<Mesh> openWater=new List<Mesh>();
         void ReservoirSurfaces(){
             foreach(var data in Data.lakes.sectors){
-                var wet=new Mesh{vertices=data.points,uv=data.depths,triangles=data.indices};
+                var wet=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=data.points,uv=data.depths,triangles=data.indices};
                 wet.RecalculateBounds();wet.UploadMeshData(true);
                 var face=Make(transform,"Reservoir · open water",wet,lake);
                 face.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;

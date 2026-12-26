@@ -124,7 +124,7 @@ namespace Amherst
             return made;
         }
         void Crash8Cover(Crash8Layer layer,Transform root,string name,Material ink){
-            layer.mesh=new Mesh{name=name,indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
+            layer.mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
             layer.mesh.MarkDynamic();
             layer.go=new GameObject(name){layer=8};
             layer.go.transform.SetParent(root,false);

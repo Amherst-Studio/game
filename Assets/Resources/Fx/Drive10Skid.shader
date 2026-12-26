@@ -3,25 +3,25 @@
 Shader "Amherst/Fx/Drive10Skid" {
  Properties{_Drive10Now("Now",Float)=0}
  SubShader{
-  Tags{"RenderPipeline"="HDRenderPipeline" "Queue"="Transparent-20" "RenderType"="Transparent"}
+  Tags{"RenderPipeline"="UniversalPipeline" "Queue"="Transparent-20" "RenderType"="Transparent"}
   Pass{
-   Name "ForwardOnly" Tags{"LightMode"="ForwardOnly"}
+   Name "Forward" Tags{"LightMode"="UniversalForwardOnly"}
    ZWrite Off ZTest LEqual Cull Off Blend DstColor Zero
    Offset -1,-2
    HLSLPROGRAM
    #pragma target 4.5
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
-   float _Drive10Now;float4 _ValleyFog;
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   CBUFFER_START(UnityPerMaterial) float _Drive10Now; CBUFFER_END
+float4 _ValleyFog;
    struct A{float3 p:POSITION;float4 c:COLOR;float2 uv:TEXCOORD0;float born:TEXCOORD1;};
    struct V{float4 pos:SV_POSITION;float4 c:COLOR;float2 uv:TEXCOORD0;float fade:TEXCOORD1;};
    V Vert(A a){
      V o;
      float3 w=TransformObjectToWorld(a.p);
      o.pos=TransformWorldToHClip(w);o.c=a.c;o.uv=a.uv;
-     o.fade=(1-smoothstep(60,150,_Drive10Now-a.born))*exp(-length(w)*_ValleyFog.a*.6);
+     o.fade=(1-smoothstep(60,150,_Drive10Now-a.born))*exp(-length(w-_WorldSpaceCameraPos)*_ValleyFog.a*.6);
      return o;
    }
    float Hash(float2 p){return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453);}

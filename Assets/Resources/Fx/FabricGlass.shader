@@ -1,5 +1,5 @@
 // The town's window glass by day (Fabric.cs swaps it in while it is light; after dark the mirror glass and
-// HomeGlass are used as before). Opaque, unlit, display referred like MarketGlass; HDRP adds the fog.
+// HomeGlass are used as before). Opaque, unlit, display referred like MarketGlass; URP fog.
 //   _Kit 1: a kit piece, instanced. The window is the piece's own SIZE (_Pane), bars by kind (_Style, _Bars).
 //   _Kit 0: the painted glass of the shell meshes. uv = where on the pane (0..1) + twice its size in cm
 //           (NightHomes.cs, HomePanes).
@@ -13,45 +13,62 @@ Shader "Amherst/Fx/FabricGlass" {
   _Sash("Bar colour (linear)",Vector)=(.72,.71,.66,1)
  }
  SubShader{
-  Tags{"RenderPipeline"="HDRenderPipeline" "Queue"="Geometry" "RenderType"="Opaque"}
+  Tags{"RenderPipeline"="UniversalPipeline" "Queue"="Geometry" "RenderType"="Opaque"}
   HLSLINCLUDE
    #pragma target 4.5
    #pragma multi_compile_instancing
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   CBUFFER_START(UnityPerMaterial) float4 _Pane,_Bars,_Sash;float _Kit; CBUFFER_END
   ENDHLSL
   Pass{
-   Name "DepthForwardOnly" Tags{"LightMode"="DepthForwardOnly"}
+   Name "DepthOnly" Tags{"LightMode"="DepthOnly"}
+   ZWrite On Cull Back ColorMask R
+   HLSLPROGRAM
+   #pragma vertex Vert
+   #pragma fragment Frag
+   struct A{float3 p:POSITION;UNITY_VERTEX_INPUT_INSTANCE_ID};
+   float4 Vert(A a):SV_POSITION{UNITY_SETUP_INSTANCE_ID(a);return TransformObjectToHClip(a.p);}
+   float Frag(float4 pos:SV_POSITION):SV_Target{return pos.z;}
+   ENDHLSL
+  }
+  Pass{
+   Name "DepthNormals" Tags{"LightMode"="DepthNormals"}
    ZWrite On Cull Back
    HLSLPROGRAM
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/NormalBuffer.hlsl"
+   #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
    struct A{float3 p:POSITION;float3 n:NORMAL;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float3 n:TEXCOORD0;};
    V Vert(A a){
      UNITY_SETUP_INSTANCE_ID(a);V o;
-     o.pos=TransformWorldToHClip(TransformObjectToWorld(a.p));o.n=TransformObjectToWorldNormal(a.n);return o;
+     o.pos=TransformObjectToHClip(a.p);o.n=TransformObjectToWorldNormal(a.n);return o;
    }
-   void Frag(V i,out float4 normal:SV_Target0){
-     NormalData d;d.normalWS=normalize(i.n);d.perceptualRoughness=1.;
-     EncodeIntoNormalBuffer(d,normal);
+   half4 Frag(V i):SV_Target{
+     float3 n=normalize(i.n);
+     #if defined(_GBUFFER_NORMALS_OCT)
+     float2 oct=saturate(PackNormalOctQuadEncode(n)*.5+.5);
+     return half4(PackFloat2To888(oct),0);
+     #else
+     return half4(n,0);
+     #endif
    }
    ENDHLSL
   }
   Pass{
-   Name "ForwardOnly" Tags{"LightMode"="ForwardOnly"}
+   Name "Forward" Tags{"LightMode"="UniversalForwardOnly"}
    ZWrite On ZTest LEqual Cull Back
    HLSLPROGRAM
    #pragma vertex Vert
    #pragma fragment Frag
-   float _Kit;
-   float4 _Pane,_Bars,_Sash;
+   #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
+   
    float4 _ValleyClimate,_ValleySun;   // night, dusk, wet, rain; sun direction, hour
    struct A{float3 p:POSITION;float3 n:NORMAL;float2 uv:TEXCOORD1;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{
      float4 pos:SV_POSITION;
-     float3 world:TEXCOORD0;                      // camera relative
+     float3 world:TEXCOORD0;                      // from the camera
      float2 at:TEXCOORD1;                         // metres from the foot of the window, x from its middle
      nointerpolation float3 n:TEXCOORD2;
      nointerpolation float4 size:TEXCOORD3;       // width, height, kind, painted bars
@@ -68,21 +85,21 @@ Shader "Amherst/Fx/FabricGlass" {
        float2 scale=float2(length(TransformObjectToWorldDir(float3(1,0,0),false)),length(TransformObjectToWorldDir(float3(0,1,0),false)));
        o.at=a.p.xy*scale;
        o.size=float4(_Pane.xy*scale,_Pane.zw);o.bars=_Bars.xyz;
-       foot=GetAbsolutePositionWS(TransformObjectToWorld(float3(0,0,0)));
+       foot=TransformObjectToWorld(float3(0,0,0));
      }else{
        float2 cm=floor(a.uv*.5+.001),q=a.uv-cm*2.;
        float2 size=max(cm*.01,.05);
        o.at=(q-float2(.5,0))*size;
        float large=max(step(2.3,size.x),step(2.3,size.y));
-       o.size=float4(size,abs(n.y)>.6||cm.x<1.?2.:large,large>.5?0.:1.);
+       o.size=float4(size,abs(n.y)>.6||cm.x<1.?2.:large,(large>.5?0.:1.)*(1.-_Bars.w));
        o.bars=float3(size.x>1.15?2:1,size.x>1.15?2:1,2);
        float3 t=normalize(float3(-n.z,0,n.x)+float3(1e-5,0,0));
-       foot=GetAbsolutePositionWS(w)-t*o.at.x-float3(0,o.at.y,0)-n*.014;
+       foot=w-t*o.at.x-float3(0,o.at.y,0)-n*.014;
      }
      float3 key=floor(foot*4.+.5);
      float3 house=floor(foot/17.);
      o.seed=float4(Hash(key.zxy+17.),Hash(key),Hash(key.yzx+5.),Hash(house+3.));
-     o.pos=TransformWorldToHClip(w);o.world=w;o.n=n;
+     o.pos=TransformWorldToHClip(w);o.world=w-_WorldSpaceCameraPos;o.n=n;
      return o;
    }
    // 0 below the edge .. 1 above it, one pixel wide
@@ -197,7 +214,7 @@ Shader "Amherst/Fx/FabricGlass" {
      float cloud=saturate(sin(R.x*7.+R.y*13.)+sin(R.z*9.-R.y*17.)-.7);
      sky=lerp(sky,float3(.66,.68,.71),cloud*.55*saturate(R.y*5.));
      sky=lerp(sky,float3(.36,.39,.43),saturate(rain*1.4));
-     float3 world=GetAbsolutePositionWS(i.world);
+     float3 world=i.world+_WorldSpaceCameraPos;
      float station=dot(world,T)+dot(R,T)*19./max(.35,dot(R,N));
      float ridge=.13+.075*sin(station*.33)+.048*sin(station*.87+2.)+.022*sin(station*2.6);
      float edge=fwidth(R.y)+.02;
@@ -220,7 +237,7 @@ Shader "Amherst/Fx/FabricGlass" {
        if(rows>1.5)bar=max(bar,Line(abs(y-H*.5),.034,fw.y));
        color=lerp(color,_Sash.rgb*.62*day*(.9+.2*saturate(dot(N,_ValleySun.xyz))),bar);
      }
-     return float4(color,1);
+     return float4(BlendDistanceFog(color,i.pos),1);
    }
    ENDHLSL
   }

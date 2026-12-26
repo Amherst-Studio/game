@@ -16,9 +16,9 @@ Shader "Amherst/Fx/NightPane" {
   _World("Town building glass: one room per cell of space",Float)=0
  }
  SubShader{
-  Tags{"RenderPipeline"="HDRenderPipeline" "Queue"="Transparent+30" "RenderType"="Transparent"}
+  Tags{"RenderPipeline"="UniversalPipeline" "Queue"="Transparent+30" "RenderType"="Transparent"}
   Pass{
-   Name "ForwardOnly" Tags{"LightMode"="ForwardOnly"}
+   Name "Forward" Tags{"LightMode"="UniversalForwardOnly"}
    ZWrite Off ZTest LEqual Cull Off Blend One One
    HLSLPROGRAM
    #pragma target 4.5
@@ -26,11 +26,9 @@ Shader "Amherst/Fx/NightPane" {
    #pragma instancing_options nolightprobe nolightmap nolodfade
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    TEXTURE2D(_MainTex);SAMPLER(sampler_MainTex);
-   float4 _Lit;
-   float _Plain,_World;
+   CBUFFER_START(UnityPerMaterial) float4 _Lit;float _Plain,_World; CBUFFER_END
    float4 _ValleyTime,_ValleyFog;
    struct A{float3 p:POSITION;float2 uv:TEXCOORD0;float2 win:TEXCOORD1;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float2 uv:TEXCOORD0;float3 glow:TEXCOORD1;float3 site:TEXCOORD2;};
@@ -43,7 +41,7 @@ Shader "Amherst/Fx/NightPane" {
      UNITY_SETUP_INSTANCE_ID(a);
      V o;
      // A number for this building from its own axes (turn and size). Those do not move with the camera,
-     // unlike its camera-relative position, so it is the same every frame and every run.
+     // unlike its place seen from the camera, so it is the same every frame and every run.
      float3 across=TransformObjectToWorldDir(float3(1.,0.,0.),false);
      float tall=TransformObjectToWorldDir(float3(0.,1.,0.),false).y;
      float house=Hash(float2(across.x*613.7+tall*71.3,across.z*419.9));
@@ -62,11 +60,12 @@ Shader "Amherst/Fx/NightPane" {
      float flick=.38+.62*Hash(float2(tick,house*91.+alt*17.));
      tone=lerp(tone,float3(.4,.55,1.)*flick,tv);
      float3 w=TransformObjectToWorld(a.p);
-     o.site=GetAbsolutePositionWS(w);
+     o.site=w;
      if(_World>.5){tone=float3(1.,.72,.44);on=step(.0001,_Lit.w);}
-     float dist=max(length(w),.05);
+     float3 rel=w-_WorldSpaceCameraPos;
+     float dist=max(length(rel),.05);
      // Step toward the eye along the view ray: no change on screen, clear of the pane underneath.
-     w-=w/dist*min(.04+.004*dist,dist*.5);
+     w-=rel/dist*min(.04+.004*dist,dist*.5);
      o.pos=on>.5?TransformWorldToHClip(w):float4(0.,0.,0.,0.);
      o.uv=a.uv;
      o.glow=tone*(_Lit.w*(_World>.5?1.:.7+.55*frac(alt*3.7))*exp(-dist*_ValleyFog.a*.7));

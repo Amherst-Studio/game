@@ -1,19 +1,12 @@
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
 namespace Amherst {
     public sealed partial class Homecoming {
-        readonly Cubemap[] skies=new Cubemap[3];
         readonly string[] conditions={"Fair","Overcast","Rain","Valley fog"};
         int weather;
-        Fog atmosphere;
-        ColorAdjustments grading;
         WeatherCurtain drops;
         float rain;
         void InitWeather(){
-            skies[0]=Resources.Load<Cubemap>("qwantani_sunset_puresky");
-            skies[1]=Resources.Load<Cubemap>("kloofendal_48d_partly_cloudy_puresky");
-            skies[2]=Resources.Load<Cubemap>("kloofendal_overcast_puresky");
             drops=new WeatherCurtain();
         }
         void ChangeWeather(int n){

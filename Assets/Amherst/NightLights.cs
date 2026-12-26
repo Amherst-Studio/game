@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
 using Debug=UnityEngine.Debug;
 
 namespace Amherst
@@ -60,12 +59,9 @@ namespace Amherst
                 var go=new GameObject("Night lamp "+i);
                 go.transform.SetParent(root.transform,false);
                 var light=go.AddComponent<Light>();light.type=LightType.Spot;
-                var hd=go.AddComponent<HDAdditionalLightData>();
-                light.lightUnit=LightUnit.Candela;
                 light.spotAngle=152;light.innerSpotAngle=70;light.range=23;
                 light.color=new Color(1,.76f,.49f);light.useColorTemperature=false;
                 light.shadows=LightShadows.None;light.intensity=0;
-                hd.volumetricDimmer=0;hd.affectsVolumetric=false;
                 go.transform.rotation=Quaternion.LookRotation(Vector3.down,Vector3.forward);
                 light.enabled=false;
                 slots[i]=new Slot{light=light};
@@ -149,7 +145,7 @@ namespace Amherst
                 bool on=level>.002f;
                 if(on)activeLights++;
                 if(s.light.enabled!=on)s.light.enabled=on;
-                if(on&&Mathf.Abs(level-s.shown)>.001f){s.shown=level;s.light.intensity=candela*level*s.lamp.power;}
+                if(on){s.shown=level;s.light.intensity=Homecoming.LampLight(candela)*level*s.lamp.power;}
             }
             if(activeLights>0||lamps.Count>0)snap=false;
             stepMs=clock.Elapsed.TotalMilliseconds;

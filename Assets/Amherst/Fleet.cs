@@ -67,7 +67,7 @@ namespace Amherst {
                     uv[i]=new Vector2((data[j+6]+.5f)/entries,pane?data[j+7]:.5f);
                 }
                 var ids=new ushort[len];Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
-                var mesh=Keep(new Mesh{name=name,vertices=p,normals=normals,uv=uv});
+                var mesh=Keep(new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv});
                 mesh.SetIndices(ids,MeshTopology.Triangles,0);mesh.UploadMeshData(!keep);
                 return mesh;
             }
@@ -121,7 +121,7 @@ namespace Amherst {
                 glass=Keep(new Material(Resources.Load<Material>("AutoGlass")));
                 shade=Keep(new Material(Resources.Load<Material>("TireShade")));
                 const float w=1.49f,l=1.19f;
-                ground=Keep(new Mesh{name="Contact",vertices=new[]{new Vector3(-w,0,-l),new Vector3(-w,0,l),
+                ground=Keep(new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Contact",vertices=new[]{new Vector3(-w,0,-l),new Vector3(-w,0,l),
                     new Vector3(w,0,l),new Vector3(w,0,-l)},
                     uv=new[]{new Vector2(-w,-l),new Vector2(-w,l),new Vector2(w,l),new Vector2(w,-l)},triangles=new[]{0,1,2,2,3,0}});
                 ground.UploadMeshData(true);
@@ -196,6 +196,9 @@ namespace Amherst {
                     Graphics.RenderMeshInstanced(rp,mesh,0,poses,count);
                 }
             }
+            public void Dented(Mesh shell,Material paint,in Matrix4x4 now,in Matrix4x4 was)=>
+                Graphics.RenderMesh(new RenderParams(paint){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
+                    motionVectorMode=car10Off?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object},shell,0,now,was);
             public void Draw(Matrix4x4 playerContact){
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
@@ -208,12 +211,8 @@ namespace Amherst {
                     Render(q.tires,colors[0],q.tire,shadows,q.moving);
                     Render(q.panes,glass,q.windows,false,false);
                 }
-                foreach(var car in dented){
-                    Car10Count(car.shell,1);
-                    Graphics.RenderMesh(new RenderParams(car.paint){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
-                        motionVectorMode=car10Off?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object},car.shell,0,car.pose,car.was);
-                }
-                if(ContactCars14==null||!ContactCars14(contact))Render(contact,shade,ground,false);
+                foreach(var car in dented){Car10Count(car.shell,1);Dented(car.shell,car.paint,car.pose,car.was);}
+                Render(contact,shade,ground,false);
             }
             public void Release(){foreach(var obj in owned)Object.Destroy(obj);}
         }

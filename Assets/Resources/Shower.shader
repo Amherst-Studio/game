@@ -1,19 +1,18 @@
 Shader "Amherst/Shower" {
  Properties { _Rain("Rain", Range(0,1))=0 }
  SubShader {
-   Tags { "RenderPipeline"="HDRenderPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
+   Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
    Pass {
-    Name "ForwardOnly"
-    Tags { "LightMode"="ForwardOnly" }
+    Name "Forward"
+    Tags { "LightMode"="UniversalForwardOnly" }
     ZWrite Off ZTest LEqual Cull Off
     Blend SrcAlpha OneMinusSrcAlpha
     HLSLPROGRAM
     #pragma target 4.5
     #pragma vertex Vert
     #pragma fragment Frag
-    #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-    #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
-    float _Rain;
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+    CBUFFER_START(UnityPerMaterial) float _Rain; CBUFFER_END
     float _Boost;   // 0 the old faint rain, 1 rain that can be seen
     float4 _ValleyClimate;
     struct V{float4 pos:SV_POSITION;float3 data:TEXCOORD0;};

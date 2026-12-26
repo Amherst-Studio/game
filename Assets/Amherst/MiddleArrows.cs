@@ -69,7 +69,7 @@ namespace Amherst {
                 18,17,10,19,20,21,10,9,22,21,20,23,10,22,23,10,23,20,4,24,2,
             });
             if(n!=marks.p.Length)throw new System.InvalidOperationException("Middle School arrows");
-            var mesh=new Mesh{name="Middle School bus loop arrows"};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Middle School bus loop arrows"};
             mesh.SetVertices(marks.p);mesh.SetUVs(0,marks.uv);mesh.SetUVs(1,marks.grit);
             mesh.SetTriangles(marks.faces,0,true);
             mesh.RecalculateNormals();mesh.SetTangents(marks.tangents);

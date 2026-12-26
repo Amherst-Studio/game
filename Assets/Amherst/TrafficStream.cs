@@ -153,8 +153,10 @@ namespace Amherst
                 travelled+=length;id=nextRoad;previous=nextFrom;index=nextTo;
             }
         }
+        bool trafficNone;   // probe only: Valley.TrafficCap is written over every second
         int StreamTarget(int density){
             streamWantOwn=streamWantOncoming=0;
+            if(trafficNone)return 0;
             if(streamCount>0&&streamType>=2){
                 float f=HourFactor(Valley.Hour)*Mathf.Clamp01(Valley.Quality);
                 f*=Rush(Valley.Hour);

@@ -226,7 +226,7 @@ namespace Amherst
                     tris[r]=k;tris[r+1]=k+2;tris[r+2]=k+1;
                     tris[r+3]=k+1;tris[r+4]=k+2;tris[r+5]=k+3;
                 }
-                var contact=new Mesh{vertices=verts,triangles=tris};
+                var contact=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=verts,triangles=tris};
                 contact.RecalculateBounds();
                 var surface=new GameObject("Travel deck "+b.id);
                 surface.transform.SetParent(go.transform,false);

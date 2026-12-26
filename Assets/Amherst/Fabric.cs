@@ -348,7 +348,7 @@ namespace Amherst {
         void FabricPublish(FabricBuilt built){
             if(!fabricLive.TryGetValue(built.cell,out var live)||built.slots==null){built.Dispose();return;}
             if(built.near?live.nearMesh!=null:live.farMesh!=null){built.Dispose();return;}
-            var mesh=new Mesh{name=(built.near?"Fabric near ":"Fabric far ")+built.cell};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=(built.near?"Fabric near ":"Fabric far ")+built.cell};
             mesh.SetVertexBufferParams(built.vertexCount,fabricLayout);
             mesh.SetVertexBufferData(built.vertices,0,0,built.vertexCount,0,FabricQuiet);
             mesh.SetIndexBufferParams(built.indexCount,IndexFormat.UInt32);
@@ -414,7 +414,8 @@ namespace Amherst {
             if(homes)foreach(var entry in fabricLive)
                 if(GeometryUtility.TestPlanesAABB(planes,entry.Value.bounds)||!entry.Value.nearShown)HomeShellDraw(entry.Value,entry.Key);
             int made=0,pieces=0,calls=0;
-            foreach(var live in fabricLive.Values){
+            foreach(var pair in fabricLive){
+                var live=pair.Value;
                 if(!live.nearShown||live.groups==null)continue;
                 if(!GeometryUtility.TestPlanesAABB(planes,live.bounds))continue;
                 float near2=live.bounds.SqrDistance(eye);
@@ -503,7 +504,7 @@ namespace Amherst {
                     if(c>=65532)c=fabric.schemes[colour*4+c-65532];
                     verts[i]=FabricVertex.Make(shape.position[i],shape.normal[i*3],shape.normal[i*3+1],shape.normal[i*3+2],c,shape.uv[i]);
                 }
-                mesh=new Mesh{name=$"Fabric {kit.name} {lod} {colour}"};
+                mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=$"Fabric {kit.name} {lod} {colour}"};
                 mesh.SetVertexBufferParams(count,fabricLayout);
                 mesh.SetVertexBufferData(verts,0,0,count);
                 mesh.SetIndexBufferParams(shape.index.Length,IndexFormat.UInt32);

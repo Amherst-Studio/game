@@ -28,7 +28,7 @@ namespace Amherst {
                     order[j]=j+(j%3==0?0:j%3==1?1:-1);
                 }
                 for(int j=0;j<n;j++)st[j]=new Vector2(input.ReadSingle(),input.ReadSingle());
-                var mesh=riverMeshes[k]=new Mesh{indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=st};
+                var mesh=riverMeshes[k]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=st};
                 mesh.SetTriangles(order,0);
                 mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
                 mesh.UploadMeshData(true);
@@ -39,7 +39,7 @@ namespace Amherst {
             Resources.UnloadAsset(file);
             // Separate tailwater levels below the falls. The bed clips the edges.
             void Pool(int i,float x,float z,float X,float Z,float h){
-                var mesh=riverMeshes[i]=new Mesh{
+                var mesh=riverMeshes[i]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,
                     vertices=new[]{new Vector3(x,h,-z),new Vector3(x,h,-Z),new Vector3(X,h,-Z),new Vector3(X,h,-z)},
                     uv=new[]{Vector2.right*3,Vector2.right*3,Vector2.right*3,Vector2.right*3}};
                 mesh.SetTriangles(new[]{0,1,2,2,3,0},0);
@@ -55,7 +55,7 @@ namespace Amherst {
         // remains the tyre collider and the baked deck uses identical triangles.
         void BridgeBed(Block block,Vector3[] vertices,int[] triangles){
             if(block.tile.cell!=new Vector2Int(-3,-20))return;
-            block.bridgeContact=new Mesh{vertices=vertices,triangles=triangles};
+            block.bridgeContact=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=vertices,triangles=triangles};
             for(int j=0;j<vertices.Length;j++){
                 var p=vertices[j];
                 if(p.x>=-396&&p.x<=-384&&p.z>=2838&&p.z<=2856)vertices[j].y=-35.57f;

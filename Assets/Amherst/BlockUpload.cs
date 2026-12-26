@@ -53,7 +53,7 @@ namespace Amherst {
                 bounds.SetMinMax(low,high);
             }
             public Mesh Publish(SurfaceBuffers b){
-                var m=new Mesh();
+                var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 int n=b.vertexCount;
                 bool wide=n>ushort.MaxValue;
                 m.SetVertexBufferParams(n,layout);

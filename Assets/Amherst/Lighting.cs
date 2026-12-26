@@ -1,83 +1,63 @@
+using System;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.Rendering.Universal;
+
+// The camera, the one directional light and the volume profile, with URP's own parts. DayCycle.cs sets their values.
+// -nobounce leaves the bounced light (Surface Cache) out.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
         Light sun;
-        // Use the fixed HDR sky for reflections. A moving HDRP probe caused
-        // repeated flashes as its time-sliced cubemap refreshed along the road.
-        Exposure cameraExposure;
-        HDRISky sky;
-        IndirectLightingController indirect;
+        UniversalAdditionalCameraData lensData;
+        SurfaceCacheGIVolumeOverride bounceLight;
+        ColorAdjustments grading;
+        WhiteBalance whiteBalance;
         void SetLighting(){
             var cameraObject=new GameObject("Chase camera");
             cameraObject.tag="MainCamera";lens=cameraObject.AddComponent<Camera>();
-            lens.nearClipPlane=.11f;lens.farClipPlane=7000;
+            lens.nearClipPlane=.11f;lens.farClipPlane=7000;lens.allowHDR=true;lens.clearFlags=CameraClearFlags.Skybox;
             cameraObject.AddComponent<AudioListener>();
-            var hd=cameraObject.AddComponent<HDAdditionalCameraData>();
-            hd.antialiasing=HDAdditionalCameraData.AntialiasingMode.TemporalAntialiasing;
-            hd.taaSharpenStrength=.45f;
-            hd.volumeLayerMask=1;
+            lensData=lens.GetUniversalAdditionalCameraData();
+            lensData.renderPostProcessing=true;lensData.renderShadows=true;lensData.volumeLayerMask=1;
+            // Cars and people are drawn without motion vectors, so temporal smoothing would leave trails behind them.
+            lensData.antialiasing=AntialiasingMode.SubpixelMorphologicalAntiAliasing;lensData.antialiasingQuality=AntialiasingQuality.High;
             var lightObject=new GameObject("Autumn sun");
             sun=lightObject.AddComponent<Light>();sun.type=LightType.Directional;
-            var lamp=lightObject.AddComponent<HDAdditionalLightData>();
-            // Four 1280px depth maps keep the full sun reach. At the pond
-            // most shadow fragments are alpha-tested through several crowns.
-            lamp.SetShadowResolution(1280);lamp.SetShadowResolutionOverride(true);
-            sun.shadowStrength=1;sun.useColorTemperature=false;
+            sun.useColorTemperature=false;sun.shadows=LightShadows.Soft;sun.shadowStrength=1;
             RenderSettings.sun=sun;
-            sun.shadows=LightShadows.Soft;sun.lightUnit=LightUnit.Lux;
             var volume=gameObject.AddComponent<Volume>();volume.isGlobal=true;volume.priority=100;
             var profile=volume.profile;
-            var world=profile.Add<VisualEnvironment>();
-            world.skyType.Override((int)SkyType.HDRI);
-            world.skyAmbientMode.Override(SkyAmbientMode.Dynamic);
-            sky=profile.Add<HDRISky>();
-            indirect=profile.Add<IndirectLightingController>();
+            bounceLight=profile.Add<SurfaceCacheGIVolumeOverride>();
+            bounceLight.enabled.Override(!Valley.Off("bounce"));bounceLight.ApplyPreset(SurfaceCacheGIVolumeOverride.PresetQuality.Medium);
+            bounceLight.volumeSize.Override(512);bounceLight.volumeCascadeCount.Override(6);bounceLight.volumeDistanceFallback.Override(true);
+            bounceLight.lightTransportRenderingLayerMask.Override(~Town.TownLight.CrownLayer);
+            profile.Add<Tonemapping>().mode.Override(TonemappingMode.Neutral);
+            whiteBalance=profile.Add<WhiteBalance>();grading=profile.Add<ColorAdjustments>();
+            var bloom=profile.Add<Bloom>();bloom.intensity.Override(.14f);bloom.scatter.Override(.62f);bloom.threshold.Override(1.1f);
+            profile.Add<Vignette>().intensity.Override(.12f);
+            // The old bounce field and the old far shadow are gone; the shaders that ask for them get nothing.
+            Shader.SetGlobalVector("_BounceFrame",Vector4.zero);Shader.SetGlobalVector("_BounceGain",Vector4.zero);
+            Shader.SetGlobalVector("_L14FarFrame",Vector4.zero);
             InitWeather();
-            sky.rotation.Override(65);
-            cameraExposure=profile.Add<Exposure>();
-            cameraExposure.mode.Override(ExposureMode.Fixed);
-            var tonemap=profile.Add<Tonemapping>();tonemap.mode.Override(TonemappingMode.ACES);
-            var fog=atmosphere=profile.Add<Fog>();fog.enabled.Override(true);fog.enableVolumetricFog.Override(false);
-            fog.baseHeight.Override(310);fog.maximumHeight.Override(650);fog.meanFreePath.Override(1910);
-            fog.mipFogNear.Override(80);fog.mipFogFar.Override(1150);
-            var blur=profile.Add<MotionBlur>();blur.intensity.Override(0);
-            var shadows=profile.Add<HDShadowSettings>();shadows.maxShadowDistance.Override(108);
-            shadows.cascadeShadowSplitCount.Override(4);
-            shadows.cascadeShadowSplit2.Override(.43f);
-            shadows.cascadeShadowSplit1.Override(.19f);
-            shadows.cascadeShadowSplit0.Override(.07f);
-            var ao=profile.Add<ScreenSpaceAmbientOcclusion>();ao.intensity.Override(1.22f);ao.radius.Override(.68f);
-            var grade=grading=profile.Add<ColorAdjustments>();grade.saturation.Override(1);grade.contrast.Override(8);
-            var vignette=profile.Add<Vignette>();vignette.intensity.Override(.153f);
-            var bloom=profile.Add<Bloom>();bloom.intensity.Override(.09f);
             RigHooks();
             LightingPreset();
         }
         void LightingPreset(){
+            // DayCycle.cs answers this. It fails only when the sky is missing, and then the sun alone stays.
             if(PresetTaken())return;
-            bool grey=weather>0,shower=weather==2,mist=weather==3;
-            sky.hdriSky.Override(skies[grey?2:clearDay?1:0]);
-            sun.transform.rotation=Quaternion.Euler(clearDay?48:27,clearDay?65:19,0);
-            sun.color=grey?new Color(.87f,.927f,1):clearDay?new Color(1,.968f,.91f):new Color(1,.834f,.64f);
-            sun.intensity=grey?(clearDay?3570:1760):clearDay?27400:13900;
-            sun.shadowStrength=grey?.28f:1;
-            cameraExposure.fixedExposure.Override(clearDay?12.1f:10.78f);
-            sky.exposure.Override((clearDay?(grey?11.9f:12.93f):grey?10.51f:10.03f)+(grey?(shower?-.91f:-.63f):0));
-            // Keep blue skylight in the shadows when taming the bright western sky.
-            indirect.indirectDiffuseLightingMultiplier.Override(grey?1.13f:clearDay?1.32f:1.81f);
-            indirect.reflectionLightingMultiplier.Override(grey?1.08f:clearDay?1.15f:1.39f);
-            CabinSky();
-            atmosphere.meanFreePath.Override(mist?113:shower?375:grey?1060:2260);
-            atmosphere.mipFogNear.Override(mist?11:55);
-            atmosphere.mipFogFar.Override(mist?132:shower?420:1150);
-            grading.saturation.Override(shower?-10:mist?-13:clearDay?-7:-5);
-            grading.contrast.Override(mist?1:grey?3:2);
+            sun.transform.rotation=Quaternion.Euler(48,65,0);sun.color=Color.white;sun.intensity=1.2f;
+            Shader.SetGlobalFloat(Town.TownLight.NitsId,1);
             PresetHooks();
-            if(town!=null)town.Sky(sky.hdriSky.value,clearDay,weather,-sun.transform.forward);
+        }
+        // Lamps are given in candela. URP's Lit leaves out the 1/pi, and like the sun they are divided by what shows as white.
+        internal static float LampLight(float candela)=>candela/Mathf.PI/Mathf.Max(1,Shader.GetGlobalFloat(Town.TownLight.NitsId));
+        // A hard cut: forget what the last frames looked like.
+        void CutHistory(){if(lensData)lensData.resetHistory=true;}
+        static string LineWord(string flag){
+            var line=Environment.GetCommandLineArgs();int at=Array.IndexOf(line,flag);
+            return at>=0&&at+1<line.Length?line[at+1]:null;
         }
     }
 }

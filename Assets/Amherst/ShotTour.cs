@@ -77,9 +77,6 @@ namespace Amherst
             yield return Settle(20);
             foreach(var row in rows){
                 yield return TakeShot(row);
-                if(Valley.Has("-plainMeasure")&&plainProps.Count>0)yield return PlainMeasure(row.name);
-                yield return PlainTime(row.name);
-                yield return PlainColours(row.name);
             }
             ReleaseCamera();
             Debug.Log("AMHERST shot tour passed");
@@ -147,7 +144,6 @@ namespace Amherst
                 else Place(row.eye,bearing);
                 HoldCamera(data.World(row.eye,row.height),data.World(row.aim,row.height*.35f),row.fov);
             }
-            PlainRow(row);
             yield return Settle(24);
             shotFrame.Clear();shotMain.Clear();shotGpu.Clear();
             float began=Valley.Time;

@@ -1,15 +1,8 @@
 // The stock Lit surface, then the colour of one piece of yard cover: a grass blade takes the colour of the
 // baked ground page under it (matched to GroundLayers.hlsl), leaves and litter carry their own.
 // uv.x is the kind, uv.y its height or shade (YardCover.cs).
-#define GetSurfaceAndBuiltinData YardStockSurface
-#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
-#undef GetSurfaceAndBuiltinData
-#include "Assets/Resources/Bounce/ValleyBounce.hlsl"
-
 TEXTURE2D(_YardPage); TEXTURE2D(_GroundGrass);
 SAMPLER(sampler_GroundGrass);
-float4 _YardCell; // map origin of the ground page
-float4 _YardWet;  // the ground material's own tint
 
 float YardHash(float2 p){ float3 a=frac(float3(p.xyx)*.1031); a+=dot(a,a.yzx+33.33); return frac((a.x+a.y)*a.z); }
 float YardNoise(float2 p){
@@ -17,15 +10,15 @@ float YardNoise(float2 p){
     return lerp(lerp(YardHash(a),YardHash(a+float2(1,0)),b.x),lerp(YardHash(a+float2(0,1)),YardHash(a+1),b.x),b.y);
 }
 
-void YardApply(FragInputs input, inout SurfaceData surfaceData){
-    float3 world=GetAbsolutePositionWS(input.positionRWS);
+void YardApply(TownPixel input, inout TownSurf s){
+    float3 world=input.world;
     float2 p=float2(world.x,-world.z);
-    float kind=floor(input.texCoord0.x+.5);
-    float value=input.texCoord0.y;
+    float kind=floor(input.uv.x+.5);
+    float value=input.uv.y;
     float wet=saturate((1.-_YardWet.r)*3.);
     float3 albedo=0; float occlusion=1., smooth=.07;
     if(kind<.5){
-        float3 tint=SAMPLE_TEXTURE2D_LOD(_YardPage,s_linear_clamp_sampler,(p-_YardCell.xy)/144.,1.).rgb*_YardWet.rgb;
+        float3 tint=SAMPLE_TEXTURE2D_LOD(_YardPage,sampler_LinearClamp,(p-_YardCell.xy)/144.,1.).rgb*_YardWet.rgb;
         float green=smoothstep(1.25,1.65,tint.g/(tint.b+.001))*smoothstep(.8,.95,tint.g/(tint.r+.001));
         float3 mean=max(SAMPLE_TEXTURE2D_LOD(_GroundGrass,sampler_GroundGrass,float2(.5,.5),12).rgb,.01);
         float3 near=SAMPLE_TEXTURE2D_LOD(_GroundGrass,sampler_GroundGrass,p/1.7,3.).rgb;
@@ -51,7 +44,7 @@ void YardApply(FragInputs input, inout SurfaceData surfaceData){
         float blotch=YardNoise(p*38.+shade*91.);
         // Brown spots coming through the colour.
         c=lerp(c,float3(.09,.045,.018),smoothstep(.52,.8,blotch)*saturate(shade*1.6-.2));
-        float rib=saturate(1.-(input.texCoord0.x-1.)*14.), rim=saturate((input.texCoord0.x-1.)*3.4);
+        float rib=saturate(1.-(input.uv.x-1.)*14.), rim=saturate((input.uv.x-1.)*3.4);
         albedo=c*(.72+.5*frac(shade*7.31))*(.84+.32*YardNoise(p*75.));
         albedo=lerp(albedo,albedo*1.35+.025,rib*.6)*(1.-.28*rim*frac(shade*3.7));
         smooth=.14;
@@ -77,16 +70,16 @@ void YardApply(FragInputs input, inout SurfaceData surfaceData){
         albedo=float3(.085,.062,.042)*(.6+.8*n)*(.8+.4*value);
         albedo=lerp(albedo,float3(.05,.085,.02),.6*smoothstep(.55,.8,YardNoise(p*3.3+5.)));
     }
-    surfaceData.baseColor=max(albedo,0.);
-    surfaceData.perceptualSmoothness=lerp(smooth,.45,wet);
-    surfaceData.ambientOcclusion=occlusion;
-    surfaceData.specularOcclusion=occlusion*occlusion*.6;
-    surfaceData.metallic=0;
+    s.albedo=max(albedo,0.);
+    s.smoothness=lerp(smooth,.45,wet);
+    s.occlusion=occlusion;
+    s.mirror=occlusion*occlusion*.6;
+    s.metallic=0;
 }
 
-void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
+TownSurf TownSurface(TownPixel input, bool front, float3 view)
 {
-    YardStockSurface(input,V,posInput,surfaceData,builtinData);
-    YardApply(input,surfaceData);
-    ValleyBounceApply(input,surfaceData,builtinData);
+    TownSurf s=TownStock(input,front);
+    YardApply(input,s);
+    return s;
 }

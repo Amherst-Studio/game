@@ -6,9 +6,9 @@
 //   result = added warm wash + what was there * (1 + gain)
 Shader "Amherst/Fx/HomeSpill" {
  SubShader{
-  Tags{"RenderPipeline"="HDRenderPipeline" "Queue"="Transparent-30" "RenderType"="Transparent"}
+  Tags{"RenderPipeline"="UniversalPipeline" "Queue"="Transparent-30" "RenderType"="Transparent"}
   Pass{
-   Name "ForwardOnly" Tags{"LightMode"="ForwardOnly"}
+   Name "Forward" Tags{"LightMode"="UniversalForwardOnly"}
    ZWrite Off ZTest GEqual Cull Front Blend One SrcAlpha, Zero One
    HLSLPROGRAM
    #pragma target 4.5
@@ -16,25 +16,25 @@ Shader "Amherst/Fx/HomeSpill" {
    #pragma instancing_options assumeuniformscaling nolightprobe nolightmap nolodfade
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
    float4 _ValleyFog;
    struct A{float3 p:POSITION;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;nointerpolation float3 lamp:TEXCOORD0;nointerpolation float3 ahead:TEXCOORD1;
             nointerpolation float3 tint:TEXCOORD2;nointerpolation float3 shape:TEXCOORD3;};
    V Vert(A a){
      UNITY_SETUP_INSTANCE_ID(a);V o;
-     float4x4 m=GetObjectToWorldMatrix();                 // translation is camera relative
-     o.lamp=m._m03_m13_m23;o.ahead=float3(m._m00,m._m10,m._m20);
+     float4x4 m=GetObjectToWorldMatrix();                 // column 3 is a world position
+     o.lamp=m._m03_m13_m23-_WorldSpaceCameraPos;          // from the camerao.ahead=float3(m._m00,m._m10,m._m20);
      o.tint=float3(m._m01,m._m11,m._m21);o.shape=float3(m._m02,m._m12,m._m22);
-     o.pos=TransformWorldToHClip(o.lamp+a.p*o.shape.x);
+     o.pos=TransformWorldToHClip(o.lamp+_WorldSpaceCameraPos+a.p*o.shape.x);
      return o;
    }
    float4 Frag(V i):SV_Target{
-     float depth=LoadCameraDepth(i.pos.xy);
+     float2 screen=i.pos.xy/_ScaledScreenParams.xy;
+     float depth=SampleSceneDepth(screen);
      if(depth==UNITY_RAW_FAR_CLIP_VALUE)discard;
-     PositionInputs at=GetPositionInput(i.pos.xy,_ScreenSize.zw,depth,UNITY_MATRIX_I_VP,UNITY_MATRIX_V);
-     float3 p=at.positionWS;
+     float3 p=ComputeWorldSpacePosition(screen,depth,UNITY_MATRIX_I_VP)-_WorldSpaceCameraPos;
      float3 d=p-i.lamp;
      float radius=i.shape.x,dist2=dot(d,d);
      float reach=saturate(1.-dist2/(radius*radius));

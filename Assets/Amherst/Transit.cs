@@ -28,7 +28,7 @@ namespace Amherst {
                 uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
                 order[i]=FlipIndex(i-i%3,i);
             }
-            var m=new Mesh{vertices=vs,uv=uv,triangles=order};
+            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=vs,uv=uv,triangles=order};
             m.RecalculateNormals();m.RecalculateTangents();m.UploadMeshData(true);
             return m;
         }

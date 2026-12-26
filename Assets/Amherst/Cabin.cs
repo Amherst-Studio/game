@@ -41,7 +41,7 @@ namespace Amherst {
         float glassWet=-1;
         void CabinSky(){
             if(!windshield)return;
-            windshield.SetTexture("_SkyLayer",sky.hdriSky.value);
+            windshield.SetTexture("_SkyLayer",skyCube);
             windshield.SetFloat("_Grey",weather==0?0:1);
             windshield.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
             windshield.SetFloat("_Evening",clearDay?0:1);

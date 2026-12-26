@@ -8,9 +8,9 @@ Shader "Amherst/Fx/CarLampPool" {
   _Add("Flat lift",Float)=0
  }
  SubShader{
-  Tags{"RenderPipeline"="HDRenderPipeline" "Queue"="Transparent-20" "RenderType"="Transparent"}
+  Tags{"RenderPipeline"="UniversalPipeline" "Queue"="Transparent-20" "RenderType"="Transparent"}
   Pass{
-   Name "ForwardOnly" Tags{"LightMode"="ForwardOnly"}
+   Name "Forward" Tags{"LightMode"="UniversalForwardOnly"}
    ZWrite Off ZTest LEqual Cull Off Blend DstColor One
    Offset -1,-1
    HLSLPROGRAM
@@ -18,10 +18,9 @@ Shader "Amherst/Fx/CarLampPool" {
    #pragma multi_compile_instancing
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
-   float4 _Tint,_ValleyFog;
-   float _Shape;
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   CBUFFER_START(UnityPerMaterial) float4 _Tint;float _Shape,_Add; CBUFFER_END
+   float4 _ValleyFog;
    struct A{float3 p:POSITION;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float2 pool:TEXCOORD0;float power:TEXCOORD1;};
    V Vert(A a){
@@ -31,15 +30,15 @@ Shader "Amherst/Fx/CarLampPool" {
      float3 w=TransformObjectToWorld(float3(a.p.x,0,a.p.z));
      o.pos=TransformWorldToHClip(w);
      o.pool=float2(a.p.x*2,lerp(data.x,data.y,a.p.z+.5));
-     o.power=data.z*exp(-length(w)*_ValleyFog.a*1.6);
+     o.power=data.z*exp(-length(w-_WorldSpaceCameraPos)*_ValleyFog.a*1.6);
      return o;
    }
    float4 Frag(V i):SV_Target{
      float u=i.pool.x,v=saturate(i.pool.y);
      float a;
      if(_Shape<.5){
-       float half=lerp(.34,1,saturate(v*1.6));
-       float x=u/half;
+       float spread=lerp(.34,1,saturate(v*1.6));
+       float x=u/spread;
        a=exp(-x*x*3.6)*smoothstep(0,.2,v)*(1-smoothstep(.3,1,v))*(1-smoothstep(.5,1,abs(u)));
      }else{
        float2 q=float2(u,(v-.3)*1.7);

@@ -61,7 +61,7 @@ namespace Amherst {
                         uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
                         order[i]=FlipIndex(i-i%3,i);
                     }
-                    var m=new Mesh{vertices=pos,uv=uv,triangles=order};
+                    var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=pos,uv=uv,triangles=order};
                     m.RecalculateNormals();m.RecalculateBounds();m.UploadMeshData(true);
                     houseShell[slot]=m;shellFaces[slot]=faces;
                     var detail=models[HomeModel(slot)];

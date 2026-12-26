@@ -3,24 +3,23 @@
 Shader "Amherst/Fx/FabricWear" {
  Properties{_Kind("0 wall, 1 roof, 2 none, 3 sill streak",Float)=0 _Strength("Strength",Float)=1}
  SubShader{
-  Tags{"RenderPipeline"="HDRenderPipeline" "Queue"="Transparent" "RenderType"="Transparent"}
+  Tags{"RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent"}
   Pass{
-   Name "ForwardOnly" Tags{"LightMode"="ForwardOnly"}
+   Name "Forward" Tags{"LightMode"="UniversalForwardOnly"}
    ZWrite Off ZTest LEqual Cull Back Offset -1,-1 Blend DstColor SrcColor
    HLSLPROGRAM
    #pragma target 4.5
    #pragma multi_compile_instancing
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
-   float _Kind,_Strength;
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   CBUFFER_START(UnityPerMaterial) float _Kind,_Strength; CBUFFER_END
    struct A{float3 p:POSITION;float4 n:NORMAL;float2 uv:TEXCOORD1;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float3 uvh:TEXCOORD2;float dist:TEXCOORD3;};
    V Vert(A a){UNITY_SETUP_INSTANCE_ID(a);V o;
      float3 w=TransformObjectToWorld(a.p);
-     o.pos=TransformWorldToHClip(w);o.world=GetAbsolutePositionWS(w);o.n=TransformObjectToWorldDir(a.n.xyz);
-     o.uvh=float3(a.uv,a.uv.y+a.n.w*4);o.dist=length(w);
+     o.pos=TransformWorldToHClip(w);o.world=w;o.n=TransformObjectToWorldDir(a.n.xyz);
+     o.uvh=float3(a.uv,a.uv.y+a.n.w*4);o.dist=length(w-_WorldSpaceCameraPos);
      if(_Kind>1.5&&_Kind<2.5)o.pos=float4(0,0,0,0);
      return o;}
    float Hash(float3 p){p=frac(p*.1031);p+=dot(p,p.zyx+31.32);return frac((p.x+p.y)*p.z);}

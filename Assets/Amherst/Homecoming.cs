@@ -124,6 +124,7 @@ namespace Amherst
                 }
             }
             StartHooks();
+            yield return Crash16Warm();
             if(Keys!=null)Keys.onTextInput+=Listen;
             ready=true;
             if(testing)StartCoroutine(lightCheck?CheckLight():DriveTest());

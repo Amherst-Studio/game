@@ -66,7 +66,7 @@ namespace Amherst {
                     indices[i]=i+(i%3==0?0:i%3==1?1:-1);
                 }
                 for(int i=0;i<n;i++)uv[i]=new Vector2(reader.ReadSingle(),reader.ReadSingle());
-                var mesh=new Mesh{indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=uv};
+                var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=uv};
                 mesh.SetTriangles(indices,0);
                 mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
                 mesh.UploadMeshData(true);

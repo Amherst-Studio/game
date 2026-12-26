@@ -116,7 +116,7 @@ namespace Amherst {
                 var along=radial*Vector3.Dot(n,radial);
                 normals[i]=(axial/1.4f+along/(.90f-28*t)+(n-axial-along)*(radius/fitted)).normalized;
             }
-            var mesh=new Mesh{name="Touring brake",vertices=v,normals=normals,uv=source.uv,triangles=source.triangles};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Touring brake",vertices=v,normals=normals,uv=source.uv,triangles=source.triangles};
             mesh.RecalculateBounds();mesh.RecalculateTangents();
             mesh.UploadMeshData(true);fascia.Add(mesh);
             return mesh;

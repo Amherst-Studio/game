@@ -8,7 +8,7 @@ namespace Amherst {
         Material lapFinish;
         byte[] lapIndex;
 
-        // Called once after InitRoads. Reuse the existing opaque HDRP Lit
+        // Called once after InitRoads. Reuse the existing opaque lit
         // swatch variant, which already samples its linear detail in UV1.
         void LoadSiding(byte[] section){
             using var r=new BinaryReader(new MemoryStream(section));
@@ -84,7 +84,7 @@ namespace Amherst {
             while(s<swatch.Count)keep.Add(swatch[s++]);
             if(swatch.Count-keep.Count!=count)throw new InvalidDataException("Cherry clapboard count");
             buffers.groups[0]=keep;
-            var mesh=new Mesh{name="175 exposed boards",vertices=points,normals=normals,
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="175 exposed boards",vertices=points,normals=normals,
                 tangents=tangent,uv=uv0,uv2=uv1,triangles=order};
             mesh.UploadMeshData(true);
             loopMeshes.Add(mesh);

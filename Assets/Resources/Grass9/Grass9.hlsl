@@ -2,15 +2,9 @@
 // ground, with their own vertex movement and colour.
 // Mesh: POSITION the blade's centre line, uv2 half the width (x,z), uv1 the root (x,z), uv0 (kind, height 0..1),
 // colour (random, fade distance / 32, dryness, unused). kind: 0 mown, 1 verge, 2 field, 3 woods, 4 broad leaf.
-#define GetSurfaceAndBuiltinData Grass9StockSurface
-#include "Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/LitData.hlsl"
-#undef GetSurfaceAndBuiltinData
-#include "Assets/Resources/Bounce/ValleyBounce.hlsl"
 #include "Assets/Resources/GroundLayers/Grass9Turf.hlsl"
 
 TEXTURE2D(_YardPage);
-float4 _YardCell; // map origin of the ground page
-float4 _YardWet;  // the ground material's own tint
 float4 _Grass9Feet;    // world position of the walker's feet, reach
 float4 _Grass9Car;     // world x, z of the car, its forward x, z
 float4 _Grass9CarSize; // half length, half width, ground height, on
@@ -18,26 +12,22 @@ float4 _Grass9Wind;    // world x, z, gust
 float4 _ValleySun;     // sun direction, hour (Valley)
 
 float3 Grass9Page(float2 p){
-    return SAMPLE_TEXTURE2D_LOD(_YardPage,s_linear_clamp_sampler,(p-_YardCell.xy)/144.,1.).rgb*_YardWet.rgb;
+    return SAMPLE_TEXTURE2D_LOD(_YardPage,sampler_LinearClamp,(p-_YardCell.xy)/144.,1.).rgb*_YardWet.rgb;
 }
 float Grass9Green(float3 tint){
     return smoothstep(1.2,1.55,tint.g/(tint.b+.001))*smoothstep(.77,.92,tint.g/(tint.r+.001));
 }
 
-AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
-#ifdef USE_CUSTOMINTERP_SUBSTRUCT
-    , inout VaryingsMeshToDS varyings
-#endif
-)
+void TownBend(inout TownMesh input)
 {
-    float4x4 M=GetObjectToWorldMatrix(); // camera-relative
+    float4x4 M=GetObjectToWorldMatrix();
     float3 rootOS=float3(input.uv1.x,0,input.uv1.y);
     float3 root=mul(M,float4(rootOS,1)).xyz;
-    float3 rootAbs=GetAbsolutePositionWS(root);
+    float3 rootAbs=root;
     float2 p=float2(rootAbs.x,-rootAbs.z);
     float kind=floor(input.uv0.x+.5), t=input.uv0.y;
-    float fade=input.color.g*32.;
-    float d=length(root.xz);
+    float fade=max(input.color.g*32.,.01);
+    float d=length(root.xz-GetCameraPositionWS().xz);
     float alive=saturate((fade-d)/(fade*.22+.4));
     // No blade where the page under its root is painted as drive, walk or bare soil.
     if(alive>0. && kind!=3.) alive*=step(.3,Grass9Green(Grass9Page(p)));
@@ -60,7 +50,7 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     float speed=length(wind);
     float2 dir=speed>.01?wind/speed:float2(1,0);
     float2 pw=rootAbs.xz;
-    float time=timeParameters.x;
+    float time=_Time.y;
     float roll=Grass9Noise((pw-dir*time*(1.2+speed*.5))*.45);
     float flutter=sin(time*(2.6+input.color.r*2.2)+input.color.r*39.+dot(pw,dir)*1.7);
     float bend=(.05+.09*speed*(.35+_Grass9Wind.z))*(roll*1.6-.35)+flutter*(.03+.012*speed);
@@ -89,13 +79,12 @@ AttributesMesh ApplyMeshModification(AttributesMesh input, float3 timeParameters
     // For the colour: how far this blade has gone over to the ground's own colour.
     input.color.g=saturate((d-fade*.62)/(fade*.38));
     input.color.a=Grass9Noise(p*.19+41.);
-    return input;
 }
 
-void Grass9Apply(FragInputs input, float3 V, inout SurfaceData surfaceData){
-    float3 world=GetAbsolutePositionWS(input.positionRWS);
+void Grass9Apply(TownPixel input, float3 V, inout TownSurf s){
+    float3 world=input.world;
     float2 p=float2(world.x,-world.z);
-    float kind=floor(input.texCoord0.x+.5), t=saturate(input.texCoord0.y);
+    float kind=floor(input.uv.x+.5), t=saturate(input.uv.y);
     float rand=input.color.r, far=input.color.g, dry=input.color.b, clump=input.color.a;
     float wet=saturate((1.-_YardWet.r)*3.);
     float3 tint=Grass9Page(p);
@@ -122,7 +111,7 @@ void Grass9Apply(FragInputs input, float3 V, inout SurfaceData surfaceData){
     albedo*=1.+back*float3(.9,.95,.2);
 
     // Mesh normals lean from straight up; keep the upper side whichever face is seen.
-    float3 n=input.tangentToWorld[2];
+    float3 n=SafeNormalize(input.normal);
     if(n.y<0.) n=-n;
     // The clump is sheared to the slope: its floor gives the lawn's own normal. By lamp and headlight,
     // which come in low, blades take that normal almost whole; otherwise half of them go black.
@@ -132,22 +121,22 @@ void Grass9Apply(FragInputs input, float3 V, inout SurfaceData surfaceData){
     n=normalize(lerp(n,slope,max(.35+.6*far,.88*lamps)));
     n=normalize(lerp(n,sun,back*.45));
     float occlusion=lerp(lerp(.42,.75,far),1.,saturate(t*1.3));
-    surfaceData.baseColor=max(albedo,0.);
-    surfaceData.normalWS=n;
-    surfaceData.geomNormalWS=n;
-    surfaceData.perceptualSmoothness=lerp(.1,.34,wet);
-    surfaceData.ambientOcclusion=occlusion;
-    surfaceData.specularOcclusion=occlusion*occlusion*.2;
-    surfaceData.metallic=0;
+    s.albedo=max(albedo,0.);
+    s.normal=n;
+    s.smoothness=lerp(.1,.34,wet);
+    s.occlusion=occlusion;
+    s.mirror=occlusion*occlusion*.2;
+    s.metallic=0;
 }
 
-void GetSurfaceAndBuiltinData(FragInputs input, float3 V, inout PositionInputs posInput, out SurfaceData surfaceData, out BuiltinData builtinData)
+TownSurf TownSurface(TownPixel input, bool front, float3 view)
 {
-    Grass9StockSurface(input,V,posInput,surfaceData,builtinData);
-#if (SHADERPASS == SHADERPASS_FORWARD)
-    Grass9Apply(input,V,surfaceData);
+    TownSurf s=TownStock(input,front);
+#if defined(TOWN_FORWARD)
+    Grass9Apply(input,view,s);
 #else
-    surfaceData.perceptualSmoothness=.1;
+    s.smoothness=.1;
+    if(s.normal.y<0.) s.normal=-s.normal;
 #endif
-    ValleyBounceApply(input,surfaceData,builtinData);
+    return s;
 }

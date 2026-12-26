@@ -1,9 +1,9 @@
 Shader "Amherst/TireShade" {
  SubShader {
-  Tags {"RenderPipeline"="HDRenderPipeline" "Queue"="Transparent-29" "RenderType"="Transparent"}
+  Tags {"RenderPipeline"="UniversalPipeline" "Queue"="Transparent-29" "RenderType"="Transparent"}
   Pass {
-   Name "ForwardOnly"
-   Tags { "LightMode"="ForwardOnly" }
+   Name "Forward"
+   Tags { "LightMode"="UniversalForwardOnly" }
    ZWrite Off ZTest LEqual Cull Off
    Blend Zero OneMinusSrcAlpha
    HLSLPROGRAM
@@ -11,8 +11,7 @@ Shader "Amherst/TireShade" {
    #pragma multi_compile_instancing
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    struct A{float3 p:POSITION;float2 uv:TEXCOORD0;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float2 local:TEXCOORD0;};
    V Vert(A p){

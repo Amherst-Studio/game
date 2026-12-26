@@ -134,7 +134,7 @@ namespace Amherst {
             int triangles=0;
             foreach(var pair in cells){
                 var m=pair.Value;
-                var mesh=new Mesh{indexFormat=m.v.Count>65535?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16};
+                var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=m.v.Count>65535?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16};
                 mesh.SetVertices(m.v);mesh.SetUVs(0,m.uv);
                 mesh.subMeshCount=3;
                 for(int i=0;i<3;i++){mesh.SetTriangles(m.tris[i],i);triangles+=m.tris[i].Count/3;}

@@ -34,7 +34,7 @@ namespace Amherst {
             }
             FabricWearChild(near,mesh,mats);
             if(built.sillPosition==null||built.sillPosition.Length==0)return;
-            var runs=new Mesh{name="Fabric sill runs "+built.cell};
+            var runs=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Fabric sill runs "+built.cell};
             if(built.sillPosition.Length>65000)runs.indexFormat=IndexFormat.UInt32;
             runs.vertices=built.sillPosition;runs.normals=built.sillNormal;runs.tangents=null;
             runs.SetUVs(1,built.sillUv);

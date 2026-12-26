@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
 
 using Object=UnityEngine.Object;
 
@@ -527,7 +526,7 @@ namespace Amherst
         static Mesh ToMesh(byte[] raw,int id=-1)=>UploadSurface(DecodeSurface(raw,id),id);
         static Mesh UploadSurface(SurfaceBuffers buffers,int id){
             var vertices=buffers.vertices;var uv=buffers.uv;int n=buffers.vertexCount;
-            var mesh=new Mesh{indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
             mesh.SetVertices(vertices,0,n);
             if(buffers.groups!=null){
                 mesh.subMeshCount=buffers.groupCount;
@@ -563,7 +562,7 @@ namespace Amherst
                 int index=signIndex[title];
                 float x=(index%16)/16f,y=1-(index/16+1)/64f;
                 float l=x+.00055f,r=x+1/16f-.00055f,b=y+.00055f,t=y+1/64f-.00055f;
-                mesh=new Mesh{
+                mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,
                     vertices=new[]{new Vector3(-.5f,-.5f,0),new Vector3(-.5f,.5f,0),new Vector3(.5f,.5f,0),new Vector3(.5f,-.5f,0)},
                     uv=new[]{new Vector2(l,b),new Vector2(l,t),new Vector2(r,t),new Vector2(r,b)},
                     triangles=new[]{0,1,2,0,2,3}
@@ -761,7 +760,7 @@ namespace Amherst
                     tris.Add(a);tris.Add(b);tris.Add(c);
                 }
                 if(tris.Count>0){
-                    block.water=new Mesh{vertices=bed,uv=depths};block.water.SetTriangles(tris,0);
+                    block.water=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=bed,uv=depths};block.water.SetTriangles(tris,0);
                     block.water.RecalculateBounds();
                     var pond=Make(block.root.transform,origin.x< -860?"Campus Pond · surface":"Puffer’s Pond · surface",block.water,lake);
                     pond.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
@@ -900,7 +899,8 @@ namespace Amherst
             ReturnPacket(tile);
             AttachHooks(block);
         }
-        static int Distance(Vector2Int a,Vector2Int b)=>Mathf.Max(Mathf.Abs(a.x-b.x),Mathf.Abs(a.y-b.y));
+        // In long: "previous" is int.MinValue until the player has a cell.
+        static int Distance(Vector2Int a,Vector2Int b)=>(int)System.Math.Min(int.MaxValue,System.Math.Max(System.Math.Abs((long)a.x-b.x),System.Math.Abs((long)a.y-b.y)));
         public void Stream(Vector2 player,bool immediate=false){
             CollegeRange(player);FieldRange(player);ShoreRange(player);
             bool showRiver=(player-new Vector2(-296,-2851)).sqrMagnitude<785*785;
@@ -1007,7 +1007,6 @@ namespace Amherst
         internal bool testHideTrees,testHideDistance;
         public void Draw(Camera cam){
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
-            if(Plain16.AllRound)Plain16.Around(planes);
             PrepareGrove();RenderPlants(cam);
             if(!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
             DrawNorth(cam.transform.position);

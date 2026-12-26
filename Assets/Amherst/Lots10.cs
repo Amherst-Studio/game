@@ -163,7 +163,7 @@ namespace Amherst
         }
         public Mesh Take(string name){
             if(v.Count==0)return null;
-            var mesh=new Mesh{name=name,indexFormat=v.Count>65000?IndexFormat.UInt32:IndexFormat.UInt16};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,indexFormat=v.Count>65000?IndexFormat.UInt32:IndexFormat.UInt16};
             mesh.SetVertices(v);mesh.SetNormals(n);mesh.SetUVs(0,uv);mesh.SetUVs(1,uv1);
             mesh.SetTriangles(t,0,true);mesh.RecalculateTangents();
             mesh.UploadMeshData(true);
@@ -670,13 +670,13 @@ namespace Amherst
                 float dx=tile.centre.x-eye.x,dz=tile.centre.z-eye.z;
                 float d=Mathf.Sqrt(dx*dx+dz*dz)-34;
                 if(d>Lots10.PoleFar)continue;
+                if(tile.poles)Lots10Mesh1(d<110?near:plain,tile.poles);
                 if(d<tile.paintFar&&tile.paint)Lots10Mesh1(paint,tile.paint);
                 if(d<Lots10.DetailFar&&tile.detail){
                     Lots10Mesh1(d<70?near:plain,tile.detail);
                     if(tile.soil)Lots10Mesh1(new RenderParams(lots10Mulch){receiveShadows=true},tile.soil);
                     if(tile.turf)Lots10Mesh1(new RenderParams(lots10Grass){receiveShadows=true},tile.turf);
                 }else if(tile.slab)Lots10Mesh1(plain,tile.slab);
-                if(tile.poles)Lots10Mesh1(d<110?near:plain,tile.poles);
             }
             foreach(var car in lots10Near)
                 if(!car.gone)fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);

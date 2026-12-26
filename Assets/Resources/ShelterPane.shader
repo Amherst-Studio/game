@@ -5,21 +5,20 @@ Shader "Amherst/ShelterPane" {
    _Evening("Evening",float)=0
  }
  SubShader {
-   Tags { "RenderPipeline"="HDRenderPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
+   Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
    Pass {
-    Name "ForwardOnly"
-    Tags { "LightMode"="ForwardOnly" }
+    Name "Forward"
+    Tags { "LightMode"="UniversalForwardOnly" }
     Blend SrcAlpha OneMinusSrcAlpha
     ZWrite Off ZTest LEqual Cull Off
     HLSLPROGRAM
     #pragma target 4.5
     #pragma vertex Vert
     #pragma fragment Frag
-    #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-    #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
     TEXTURECUBE(_SkyLayer);
     SAMPLER(sampler_SkyLayer);
-    float _Grey,_Evening;
+    CBUFFER_START(UnityPerMaterial) float _Grey,_Evening; CBUFFER_END
     float4 _ValleyClimate;float _AmherstCycle;
     struct V {float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float2 pane:TEXCOORD2;};
     V Vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0){

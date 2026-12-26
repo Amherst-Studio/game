@@ -9,21 +9,19 @@ Shader "Amherst/ShopWindows" {
    _Cherry("Cherry Lane",float)=0
  }
  SubShader {
-   Tags { "RenderPipeline"="HDRenderPipeline" "Queue"="Transparent-25" "RenderType"="Transparent" }
+   Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent-25" "RenderType"="Transparent" }
    Pass {
-    Name "ForwardOnly"
-    Tags { "LightMode"="ForwardOnly" }
+    Name "Forward"
+    Tags { "LightMode"="UniversalForwardOnly" }
     ZWrite On ZTest LEqual Cull Back
     HLSLPROGRAM
     #pragma target 4.5
     #pragma vertex Vert
     #pragma fragment Frag
-    #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-    #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
     TEXTURECUBE(_SkyLayer);
     SAMPLER(sampler_SkyLayer);
-    float _Grey,_Mist,_Evening,_Classroom,_House;
-    float _Cherry;
+    CBUFFER_START(UnityPerMaterial) float _Grey,_Mist,_Evening,_Classroom,_House,_Cherry; CBUFFER_END
     float4 _ValleyClimate;float _AmherstCycle;
     // Set by NightTown.cs. Zero (feature off) keeps the old fixed choice.
     float4 _ValleyHomes;   // share of homes awake, share of their windows lit, -, on
@@ -31,7 +29,7 @@ Shader "Amherst/ShopWindows" {
     struct V {float4 pos:SV_POSITION;float3 world:TEXCOORD0;float3 n:TEXCOORD1;float2 pane:TEXCOORD2;};
     // The static site vertices are already absolute, with their own normals.
     V Vert(float3 p:POSITION,float3 n:NORMAL,float2 uv:TEXCOORD0) {
-      V o;o.pos=TransformObjectToHClip(p);o.world=p;o.n=n;o.pane=uv;return o;
+      V o;o.pos=TransformObjectToHClip(p);o.world=TransformObjectToWorld(p);o.n=TransformObjectToWorldNormal(n);o.pane=uv;return o;
     }
     float noise1(float a){return frac(29.75*frac(a*.131)*frac(a*.257));}
     float band(float a,float w){

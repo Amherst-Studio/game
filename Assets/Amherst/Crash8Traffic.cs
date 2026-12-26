@@ -292,6 +292,7 @@ namespace Amherst
         }
         // Held up behind a wreck: go round on the left when that side is free.
         void Crash8Round(Neighbor car){
+            if(OwnRound16(car))return;
             if(car.crash8Past!=0){
                 bool keep=false;
                 for(int j=0;j<traffic.Count;j++){

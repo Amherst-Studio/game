@@ -10,19 +10,18 @@ Shader "Amherst/Fx/HomeGlass" {
   _Homes("Home share, window share, brightness",Vector)=(0,0,0,0)
  }
  SubShader{
-  Tags{"RenderPipeline"="HDRenderPipeline" "Queue"="Transparent+30" "RenderType"="Transparent"}
+  Tags{"RenderPipeline"="UniversalPipeline" "Queue"="Transparent+30" "RenderType"="Transparent"}
   Pass{
-   Name "ForwardOnly" Tags{"LightMode"="ForwardOnly"}
+   Name "Forward" Tags{"LightMode"="UniversalForwardOnly"}
    ZWrite Off ZTest LEqual Cull Back Offset -1,-1 Blend One One
    HLSLPROGRAM
    #pragma target 4.5
    #pragma multi_compile_instancing
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
-   float _Shell;
-   float4 _Homes,_ValleyFog;
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+   CBUFFER_START(UnityPerMaterial) float4 _Homes;float _Shell; CBUFFER_END
+   float4 _ValleyFog;
    struct A{float3 p:POSITION;float4 n:NORMAL;UNITY_VERTEX_INPUT_INSTANCE_ID};
    struct V{float4 pos:SV_POSITION;float2 local:TEXCOORD0;float3 glow:TEXCOORD1;nointerpolation float style:TEXCOORD2;};
    float Hash(float3 p){p=frac(p*.1031);p+=dot(p,p.zyx+31.32);return frac((p.x+p.y)*p.z);}
@@ -36,7 +35,7 @@ Shader "Amherst/Fx/HomeGlass" {
        on=step((house+.5)/16.,_Homes.x)*step((window+.5)/16.,_Homes.y);
        seed=Hash(float3(rank,rank*.37,7.));style=0.;
      }else{
-       float3 origin=GetAbsolutePositionWS(TransformObjectToWorld(float3(0,0,0)));
+       float3 origin=TransformObjectToWorld(float3(0,0,0));
        float3 key=floor(origin*4.+.5);
        seed=Hash(key);style=Hash(key.zxy+17.);
      }
@@ -44,8 +43,9 @@ Shader "Amherst/Fx/HomeGlass" {
      tone=lerp(tone,float3(1.,.72,.42),step(.8,seed));
      tone=lerp(tone,float3(.46,.6,.95),step(.95,seed));
      float bright=.5+.62*frac(seed*13.7);
-     float dist=max(length(w),.05);
-     o.pos=on>.5?TransformWorldToHClip(w-w/dist*min(.006+.0007*dist,.12)):float4(0,0,0,0);
+     float3 rel=w-_WorldSpaceCameraPos;
+     float dist=max(length(rel),.05);
+     o.pos=on>.5?TransformWorldToHClip(w-rel/dist*min(.006+.0007*dist,.12)):float4(0,0,0,0);
      o.local=a.p.xy;o.style=style;
      o.glow=tone*(bright*_Homes.z*exp(-dist*_ValleyFog.a*.7));
      return o;
