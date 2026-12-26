@@ -65,7 +65,7 @@ namespace Amherst
             info = default;
             if (!folkReady || folks == null || slot < 0 || slot >= folks.Length) return false;
             var f = folks[slot];
-            if (!f.alive || f.rag != null) return false;
+            if (!f.alive || f.rag != null || f.life21 != 0) return false;
             Vector3 head;
             if (f.near >= 0 && folkPool != null && f.near < folkPool.Length && folkPool[f.near] != null && folkPool[f.near].head != null)
                 head = folkPool[f.near].head.position + Vector3.up * 0.34f;
@@ -110,6 +110,7 @@ namespace Amherst
             if (blend <= 0.01f || !folkReady || folks == null || folkPool == null || slot < 0 || slot >= folks.Length) return false;
             var f = folks[slot];
             if (!f.alive || f.id != folkId || f.near < 0 || f.near >= folkPool.Length || f.rag != null) return false;
+            if (f.life21 != 0) return false;
             if (f.state == FolkState.Waiting || f.act == Doing.Phone) return false;
             var rig = folkPool[f.near];
             if (rig == null || rig.head == null) return false;
@@ -123,6 +124,7 @@ namespace Amherst
                 if (Mathf.Abs(toDeg) < 70f) alreadyDeg = toDeg * 0.7f;
 
             }
+            if (Life21On) alreadyDeg = f.life21Yaw;
             float extra = wantDeg - alreadyDeg;
             if (Mathf.Abs(extra) > 0.5f)
                 rig.head.rotation = Quaternion.AngleAxis(extra, Vector3.up) * rig.head.rotation;
@@ -825,6 +827,27 @@ namespace Amherst
                 return Talk16Category.Hurry;
 
             return Talk16Category.Calm;
+        }
+
+        internal bool Life21Speak(int slot, int id, string line)
+        {
+            var game = talk16Game;
+            if (game == null || talk16Active || string.IsNullOrEmpty(line) || Talk16TooFast(game)
+                || Talk16Suppressed(game) || !game.Talk16ReadHead(slot, id, out var head, out var map)
+                || (map - game.Talk16Player).sqrMagnitude > 16 * 16) return false;
+            talk16Active = true;
+            talk16SpeakerSlot = slot;
+            talk16SpeakerId = id;
+            talk16ActiveCat = Talk16Category.Calm;
+            talk16ActiveUrgent = false;
+            talk16ActiveRaw = line;
+            talk16ActiveWrapped = Talk16Wrap(line, Talk16MaxLineChars);
+            talk16Elapsed = talk16Alpha = 0f;
+            talk16Duration = Talk16DurationFor(line.Length);
+            talk16HeadWorld = head;
+            talk16BubbleSerial++;
+            talk16TotalSpoken++;
+            return true;
         }
 
         void Talk16Speak(in Talk16FolkInfo info, Talk16Category cat, bool urgent, float now)

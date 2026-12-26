@@ -348,7 +348,7 @@ namespace Amherst
                     int extra=folkAlive-coop16FarFolk-folkTarget;
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
-                        if(!f.alive||f.rag!=null)continue;
+                        if(!f.alive||f.rag!=null||f.life21!=0)continue;
                         float d=coop16On&&!coop16Client?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
                         bool seen=d<95&&Valley.Visible(data.World(f.map,1),1.5f);
                         f.hidden=seen?0:f.hidden+.25f;
@@ -594,7 +594,7 @@ namespace Amherst
                 var f=folks[i];
                 if(!f.alive)continue;
                 Valley.Walkers[n++]=new Valley.Walker{pos=data.World(f.map,f.lift),map=f.map,vel=f.vel,
-                    crossing=f.rag!=null||f.state==FolkState.Crossing&&folkWalks.Kind(f.map)!=FolkWalks.Walk};
+                    crossing=f.rag!=null||f.life21Road||f.state==FolkState.Crossing&&folkWalks.Kind(f.map)!=FolkWalks.Walk};
             }
             if(probeWalks&&n<Valley.Walkers.Length)Valley.Walkers[n++]=probeWalker;
             Valley.WalkerCount=n;
@@ -696,6 +696,7 @@ namespace Amherst
                 float d=Mathf.Sqrt(Valley.CamDistance2(at));
                 if(d>FolkNearRange+3||(d>7&&!Valley.Visible(at+Vector3.up*.9f,1.6f)))continue;
                 if(f.near>=0)d-=3;else if(d>FolkNearRange)continue;
+                d-=f.life21First;
                 // insertion into the short list, at most FolkRigsPerPerson of one body
                 int same=0,worst=-1;
                 for(int k=0;k<count;k++)if(folks[folkNearPick[k]].rig==f.rig){same++;if(worst<0||folkNearDistance[k]>folkNearDistance[worst])worst=k;}
@@ -740,6 +741,7 @@ namespace Amherst
         void FolkPose(Folk f,Vector3 at,float dt){
             if(f.rag!=null){Rag10Down(f,dt);return;}
             Folk9Near(f,at,dt);
+            if(Life21On)Life21Body(f,folkPool[f.near],dt);
             if(Rag10On&&motoring&&Mathf.Abs(speed)>2&&(f.map-player).sqrMagnitude<22*22)Rag10Watch(folkPool[f.near]);
         }
         // Foot planting: each shoe keeps its spot on the walk surface while it
