@@ -639,6 +639,14 @@ namespace Amherst
             }
             if(radio15DialCount!=6||songs<18)fails++;
             Debug.Log((radio15DialCount==6&&songs>=18?"PROBE PASS ":"PROBE FAIL ")+radio15DialCount+" stations, "+songs+" songs");
+            // The wheel over the game, once on a station and once on "Radio off".
+            string shots=Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
+            for(int n=0;n<2&&!string.IsNullOrEmpty(shots);n++){
+                radio15Wheel=true;radio15Pick=n==0?2:0;
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(shots,n==0?"wheel.png":"wheel-off.png"));
+                yield return null;
+            }
             Application.Quit(fails==0?0:3);
         }
 
