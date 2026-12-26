@@ -397,7 +397,7 @@ namespace Amherst
                         bool nosed=stuck>1.2f;
                         if(nosed){backed++;if(backed<=12)Debug.Log($"DRIVEPROBE route held {backed} at {player} after {D(t)} s by {Held18()}");}
                         Way18Look(lane[Mathf.Min(use-1,at+4)],lane[Mathf.Min(use-1,at+7)]-lane[Mathf.Min(use-1,at+3)],nosed,heldFor>7);
-                        from18=player;stuck=0;
+                        from18=player;if(nosed)stuck=0;            // short plans must not hide that it stands still
                         if(way18Back)reversed++;
                     }
                     float want=way18Steer*Mathf.Rad2Deg;
