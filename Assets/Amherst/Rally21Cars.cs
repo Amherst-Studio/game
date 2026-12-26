@@ -176,14 +176,14 @@ namespace Amherst
             length=Valley.CarLength[type],width=Valley.CarWidth[type],
             pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,facing,null),Vector3.one)};
 
-        // ---- the view from inside: behind the windscreen, moving with the body
+        // ---- the view from inside: the driver's eyes, moving with the body
         Quaternion cabinTurn21=Quaternion.identity;
         void Cabin21(float dt){
             if(!Rally21.CarsReady||!Rally21.Is(Body21)||car==null)return;
             var body=Cars18.Body(street13Type);
             cabinTurn21=Quaternion.Angle(cabinTurn21,car.rotation)>40?car.rotation:Quaternion.Slerp(cabinTurn21,car.rotation,1-Mathf.Exp(-dt*20));
-            lens.transform.SetPositionAndRotation(car.TransformPoint(new Vector3(0,body.roofInside-.2f,body.wheel[2]-.05f)),
-                cabinTurn21*Quaternion.Euler(4-pitch*20,Angle(heading,yaw)*Mathf.Rad2Deg,0));
+            lens.transform.SetPositionAndRotation(car.TransformPoint(new Vector3(body.seat[0],Mathf.Min(body.seat[1]+.7f,body.roofInside-.16f),body.seat[2]+.14f)),
+                cabinTurn21*Quaternion.Euler(3-pitch*20,Angle(heading,yaw)*Mathf.Rad2Deg,0));
         }
 
         // ---- the car on loan

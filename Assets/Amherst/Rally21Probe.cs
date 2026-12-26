@@ -57,6 +57,8 @@ namespace Amherst
             }
             return null;
         }
+        // What was struck last, and how: for the probe's list of hits.
+        internal string Struck21=>(crash8Other?crash8Other.name+(crash8Other.attachedRigidbody?"*":""):"rule")+" n"+crash8Normal.ToString("0.0")+" "+(crash8Point.y-data.Height(new Vector2(crash8Point.x,-crash8Point.z))).ToString("0.0")+"m up";
         internal void Clean21Set(bool on)=>cleanFrame=on;
         internal void Map21Open()=>OpenMap();
         // Lowest wheel over the drawn ground, and how far the drawn wheels stand off their arches, in metres.
@@ -92,7 +94,7 @@ namespace Amherst
                 since+=Time.deltaTime;top=Mathf.Max(top,g.Speed21);
                 if(g.Impacts21!=impacts){
                     impacts=g.Impacts21;
-                    if(g.Dv21>1){hits++;worst=Mathf.Max(worst,g.Dv21);if(since<.5f)airHits++;if(Where.Length<90)Where+=" "+along.ToString("0")+"m/"+g.Dv21.ToString("0.0");}
+                    if(g.Dv21>1){hits++;worst=Mathf.Max(worst,g.Dv21);if(since<.5f)airHits++;if(Where.Length<330)Where+=" "+along.ToString("0")+"m/"+g.Dv21.ToString("0.0")+" "+g.Struck21+" at "+(g.Speed21*3.6f).ToString("0")+";";}
                 }
                 if(gas>.3f&&g.Speed21>8){slides[Mathf.Min(90,(int)Mathf.Abs(g.Slide21))]++;all++;}
             }
@@ -339,7 +341,7 @@ namespace Amherst
                         var v1=g.Velocity21;v0.y=v1.y=0;
                         float turned=Vector3.SignedAngle(v0,v1,Vector3.up),road=(g.Player21-p0).magnitude;
                         string text=Rally21.Cars[car].name+" on "+soil+" at "+on.name+" "+at.ToString("0")+": from "+(v0.magnitude*3.6f).ToString("0")+" km/h";
-                        if(way==0)Line(road>20&&road<50,"keys stop "+text,"in "+road.ToString("0.0")+" m");
+                        if(way==0)Line(road>20&&road<50,"keys stop "+text,"in "+road.ToString("0.0")+" m, last struck "+g.Struck21);
                         else Line(turned*way>7,"keys brake and steer "+(way<0?"left ":"right ")+text,"course "+turned.ToString("0.0")+" deg at "+(v1.magnitude*3.6f).ToString("0")+" km/h");
                         yield return Wait(pad,.6f);
                     }

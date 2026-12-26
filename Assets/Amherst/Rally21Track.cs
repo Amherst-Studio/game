@@ -88,12 +88,13 @@ namespace Amherst
             if(stage==null)return;
             var line=stage.line;int n=line.Length;
             var h=new float[n];
-            for(int i=0;i<n;i++){
-                float x=(line[i].x+10800)/3f,z=(line[i].y+9300)/3f;
+            float Ground(Vector2 q){
+                float x=(q.x+10800)/3f,z=(q.y+9300)/3f;
                 int a=(int)x,b=(int)z;float u=x-a,v=z-b;
-                h[i]=u+v<=1?Surveyed(a+1,b)*u+Surveyed(a,b+1)*v+Surveyed(a,b)*(1-u-v)
+                return u+v<=1?Surveyed(a+1,b)*u+Surveyed(a,b+1)*v+Surveyed(a,b)*(1-u-v)
                     :Surveyed(a,b+1)*(1-u)+Surveyed(a+1,b)*(1-v)+Surveyed(a+1,b+1)*(u+v-1);
             }
+            for(int i=0;i<n;i++)h[i]=Ground(line[i]);
             float[] smooth=h;
             const int r=8;                           // 16 m each way, twice
             for(int pass=0;pass<2;pass++){
@@ -115,6 +116,17 @@ namespace Amherst
                     if(j>=0&&j<n)weight[j]=Mathf.Max(weight[j],steep*Mathf.Clamp01((25-Mathf.Abs(k))/12f));
                 }
             }
+            // Along a hillside the bed is cut level: more than 10 % across tips a tall car into the ravine.
+            var bank=new float[n];
+            for(int i=0;i<n;i++){
+                float along=i*Rally21.Step,across=Mathf.Abs(Ground(stage.Beside(along,stage.half))-Ground(stage.Beside(along,-stage.half)))/(2*stage.half);
+                float level=Mathf.Clamp01((across-.1f)/.08f);
+                if(level<=0)continue;
+                for(int k=-10;k<=10;k++){
+                    int j=i+k;
+                    if(j>=0&&j<n)bank[j]=Mathf.Max(bank[j],level*Mathf.Clamp01((11-Mathf.Abs(k))/8f));
+                }
+            }
             var best=new Dictionary<int,Vector2>();  // vertex: distance, lift
             float full=stage.half+2,edge=stage.half+9;
             for(int p=0;p<n;p++){
@@ -125,7 +137,8 @@ namespace Amherst
                 for(int i=i0;i<=i1;i++)for(int j=j0;j<=j1;j++){
                     float d=Vector2.Distance(q,new Vector2(i*3-10800,j*3-9300));
                     int key=j*16384+i;
-                    if(d<edge&&(!best.TryGetValue(key,out var old)||d<old.x))best[key]=new Vector2(d,lift);
+                    if(d>=edge||best.TryGetValue(key,out var old)&&d>=old.x)continue;
+                    best[key]=new Vector2(d,Mathf.Lerp(lift,Mathf.Clamp(h[p]+lift-Surveyed(i,j),-3,3),bank[p]*.9f));
                 }
             }
             var made=new Dictionary<int,float>();
