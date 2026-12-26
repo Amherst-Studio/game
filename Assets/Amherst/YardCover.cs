@@ -31,7 +31,6 @@ namespace Amherst {
 
         Mesh[] coverMeshes;
         FolkWalks pondPaving;
-        readonly List<Vector3> nearWalks=new List<Vector3>(512);
         Material coverMaterial;
         bool yardReady,yardFailed,tufts,leafFall,groundLitter,houseBeds;
         readonly Dictionary<Vector2Int,YardPatch> yardPatches=new Dictionary<Vector2Int,YardPatch>(256);
@@ -40,10 +39,7 @@ namespace Amherst {
         readonly Dictionary<Vector2Int,CellBeds> cellBeds=new Dictionary<Vector2Int,CellBeds>();
         readonly List<Vector2Int> yardGone=new List<Vector2Int>(128);
         readonly List<Cover> grassMade=new List<Cover>(256),litterMade=new List<Cover>(128);
-        readonly List<WorldData.Footprint> nearHouses=new List<WorldData.Footprint>(64);
-        readonly List<Vector3> nearFloors=new List<Vector3>(512);
-        readonly List<Trunk> nearTrunks=new List<Trunk>(64);
-        readonly List<Planting> nearBeds=new List<Planting>(64);
+        // nearHouses, nearFloors, nearWalks, nearTrunks and nearBeds: one set for each thread, in Patches21.cs.
         readonly System.Diagnostics.Stopwatch yardClock=new System.Diagnostics.Stopwatch();
         Vector2 yardEye=new Vector2(1e9f,0);
         int yardHurry,yardFrames,yardBuilt,yardDrawn,yardDrawCalls,yardTufts;
@@ -325,6 +321,7 @@ namespace Amherst {
         }
         // Walks drawn as their own triangles, raised or laid on the lawn.
         bool YardWalk(Vector2 p,float margin){
+            var nearWalks=Near21.walks;
             for(int i=0;i<nearWalks.Count;i+=3){
                 var a=nearWalks[i];
                 float dx=p.x-a.x,dz=-p.y-a.z;
@@ -390,6 +387,7 @@ namespace Amherst {
         }
         // A porch, deck, step or raised walk over this point.
         bool YardFloored(Vector2 p,float ground){
+            var nearFloors=Near21.floors;
             for(int i=0;i<nearFloors.Count;i+=3){
                 var a=nearFloors[i];
                 float dx=p.x-a.x,dz=-p.y-a.z;
@@ -411,6 +409,7 @@ namespace Amherst {
             to.Add(a);to.Add(b);to.Add(c);
         }
         void GatherSolid(Vector2Int cell,Vector2 lo,Vector2 hi){
+            var near21=Near21;var nearHouses=near21.houses;var nearFloors=near21.floors;var nearBeds=near21.beds;var nearWalks=near21.walks;
             nearHouses.Clear();nearFloors.Clear();nearBeds.Clear();nearWalks.Clear();
             var wide=Vector2.one*.8f;
             for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
@@ -437,7 +436,9 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ trees
-        TrunkGrid Trunks(Vector2Int cell){
+        // Several workers may ask at once (Patches21.cs).
+        TrunkGrid Trunks(Vector2Int cell){lock(trunkGrids)return Trunks21(cell);}
+        TrunkGrid Trunks21(Vector2Int cell){
             if(!active.TryGetValue(cell,out var block))return null;
             if(trunkGrids.TryGetValue(cell,out var grid)&&grid.tile==block.tile&&grid.count==block.grove.Count)return grid;
             grid=new TrunkGrid{tile=block.tile,count=block.grove.Count};
@@ -458,6 +459,7 @@ namespace Amherst {
             return grid;
         }
         void GatherTrunks(Vector2 centre){
+            var nearTrunks=Near21.trunks;
             nearTrunks.Clear();
             const float reach=13;
             var a=WorldData.Cell(centre-Vector2.one*reach);var b=WorldData.Cell(centre+Vector2.one*reach);
@@ -483,6 +485,7 @@ namespace Amherst {
             if(fabric==null||!fabric.cells.ContainsKey(cell)||FabricGap(cell,eye)>FabricNearIn*.7f)return true;
             return fabricLive.TryGetValue(cell,out var live)&&live.floors!=null&&(!houseBeds||cellBeds.ContainsKey(cell));
         }
+        static readonly bool noGrass21=Valley.Off("grass9");
         YardPatch MakePatch(Vector2Int key,Vector2Int cell){
             var block=active[cell];
             var tile=block.tile;
@@ -582,7 +585,7 @@ namespace Amherst {
                 if(shade>.45f&&!against&&!step&&!edge){
                     bool woods=c.a==9||c.a==10||c.a==13;
                     // With real grass, ferns stay in the woods: on lawns they read as planted spikes.
-                    if((Valley.Off("grass9")||woods&&!Grass9Lived(block,p))&&trunkGap>.35f&&trunkGap<(woods?3.6f:1.7f)&&Valley.Hash01(gx,gy,18)<(woods?.11f:.07f)&&!YardHouse(p,2.2f)&&!YardPaved(tile,p,local,1.2f,road))
+                    if((noGrass21||woods&&!Grass9Lived(block,p))&&trunkGap>.35f&&trunkGap<(woods?3.6f:1.7f)&&Valley.Hash01(gx,gy,18)<(woods?.11f:.07f)&&!YardHouse(p,2.2f)&&!YardPaved(tile,p,local,1.2f,road))
                         litterMade.Add(new Cover{m=Matrix4x4.TRS(at+Vector3.up*-.02f,Quaternion.Euler(0,turn,0),Vector3.one*(.045f+.04f*pick)),mesh=FernId+(int)(pick*2.999f),pick=pick*.5f});
                 }
             }
@@ -630,6 +633,7 @@ namespace Amherst {
         partial void NatureDraw(Camera cam){
             if(!yardReady)YardInit();
             Shader.SetGlobalVector("_PlantWind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
+            Patches21Take();
             Grass9Draw(cam);
             bool under=New18.On(New18.Under)&&Under18Draw(cam);   // one switch: the plants of Under18.cs, or the old ferns below
             if(yardFailed||!(tufts||leafFall||groundLitter||houseBeds))return;
@@ -650,6 +654,7 @@ namespace Amherst {
             // Make the missing patches, nearest first, within a time budget.
             yardClock.Restart();
             float budget=yardHurry>0?5f:.45f;
+            bool workers=patches21&&yardHurry==0&&(yardCrew21==null||yardCrew21.missed<3);
             if(yardHurry>0)yardHurry--;
             int rings=Mathf.CeilToInt(litterFar/4);
             var home=Vector2Int.FloorToInt(focus/4);
@@ -664,6 +669,7 @@ namespace Amherst {
                 yardPatches.TryGetValue(key,out var patch);
                 if(patch!=null&&(!active.TryGetValue(cell,out var now)||now.tile!=patch.tile)){yardPatches.Remove(key);patch=null;}
                 if(patch==null){
+                    if(workers){if(yardAsks21.Count<16&&YardCellReady(cell,eye))yardAsks21.Add((key,cell));continue;}
                     if(yardClock.Elapsed.TotalMilliseconds>budget||!YardCellReady(cell,eye))continue;
                     patch=yardPatches[key]=MakePatch(key,cell);
                 }

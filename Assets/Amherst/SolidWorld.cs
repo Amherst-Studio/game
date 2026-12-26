@@ -541,9 +541,12 @@ namespace Amherst
                 Solid8Rect(w,into,Solid8Source.Transit,c+new Vector2(0,bike?.677f:.004f),Vector2.right,bike?.19f:.122f,bike?.88f:.21f,g-.2f,g+1.1f,.2f);
             }
             // Drawn geometry: the landmark mesh of the cell, the hand built scenery and the record town's pieces.
+            long t21=Load13.Begin();
             Solid8Segments(w,into,Solid8Source.Mesh,tile.solid8,solid);
             if(solid8Baked.TryGetValue(key,out var baked))Solid8Segments(w,into,Solid8Source.Mesh,baked,solid);
+            Load13.Next(Load13.SolidFaces,ref t21);
             Solid8Pieces(w,into,key,solid);
+            Load13.Next(Load13.SolidPieces,ref t21);
             Lots10Solid(w,key,into);
         }
 
@@ -561,6 +564,7 @@ namespace Amherst
         // Take a breakable's drawn original away and hand back what a loose copy is made of.
         internal bool Solid8Hide(Solid8Shape s,out Mesh mesh,out Material material,out Mesh crown,out Material leaves,out Matrix4x4 pose,out GameObject whole){
             whole=null;mesh=crown=null;material=leaves=null;pose=s.pose;
+            Patches21Stop();
             if(s.source==Solid8Source.Prop){
                 var kerb=host.kerbside;
                 if(kerb==null)return false;
@@ -680,12 +684,14 @@ namespace Amherst
             int props=kerbside!=null&&kerbside.cells.TryGetValue(key,out var yard)&&yard.done?yard.placed.Count+1:0;
             object fabricPieces=town.Solid8Fabric(key);
             if(solid8.cells.TryGetValue(key,out var have)&&have.block==block&&have.props==props&&have.fabric==fabricPieces&&have.parts==town.Solid8Parts(key))return;
-            long began=Stopwatch.GetTimestamp();
+            long began=Stopwatch.GetTimestamp(),t21=Load13.Begin();
+            town.Patches21Stop();                    // things broken before are taken out of the block's lists here
             solid8.Drop(key);
             var cell=new Solid8World.CellShapes{block=block,props=props,fabric=fabricPieces};
             solid8.cells[key]=cell;
             town.Solid8Gather(solid8,key,cell);
             cell.parts=town.Solid8Parts(key);
+            Load13.End(Load13.SolidCell,t21);
             double ms=(Stopwatch.GetTimestamp()-began)*1000.0/Stopwatch.Frequency;
             solid8.worstBuild=Math.Max(solid8.worstBuild,ms);solid8.buildTotal+=ms;solid8.builds++;
         }
@@ -1030,7 +1036,8 @@ namespace Amherst
         void LateUpdate(){
             var game=Homecoming.Game;
             if(game==null||failed)return;
-            try{game.Solid8Frame();}
+            long t21=Load13.Begin();
+            try{game.Solid8Frame();Load13.End(Load13.SolidFrame,t21);}
             catch(Exception e){failed=true;Debug.LogException(e);Debug.Log("AMHERST solid disabled: "+e.Message);game.Solid8End();}
         }
         void OnDestroy(){if(Homecoming.Game!=null)Homecoming.Game.Solid8End();}

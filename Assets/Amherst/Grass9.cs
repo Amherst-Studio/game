@@ -39,8 +39,6 @@ namespace Amherst {
         readonly Stack<Grass9Patch> grass9Spare=new Stack<Grass9Patch>(256);
         readonly Dictionary<Vector2Int,Grass9Cell> grass9Cells=new Dictionary<Vector2Int,Grass9Cell>();
         readonly List<Vector2Int> grass9Gone=new List<Vector2Int>(256);
-        readonly byte[] grass9Grid=new byte[81];
-        readonly List<Vector2> grass9Houses=new List<Vector2>(64);
         internal float grass9Late=1e9f;              // nearest patch still unbuilt, metres
         readonly System.Diagnostics.Stopwatch grass9Clock=new System.Diagnostics.Stopwatch();
         Vector2 grass9Eye=new Vector2(1e9f,0);
@@ -285,6 +283,7 @@ namespace Amherst {
         // The kind at a point, once Grass9Around has gathered the houses. The undergrowth asks the same (Under18.cs).
         int Grass9Look(WorldData.Tile tile,Vector2 p,bool road,bool wild){
             float house=1e9f;
+            var grass9Houses=Near21.homes;
             for(int i=0;i<grass9Houses.Count;i++)house=Mathf.Min(house,(grass9Houses[i]-p).sqrMagnitude);
             // Ragged boundaries: a meadow does not stop on a ruled line.
             float ragged=(Mathf.PerlinNoise(p.x*.17f+3,p.y*.17f+9)-.5f)*16+(Valley.Hash01(p.x,p.y,73)-.5f)*5;

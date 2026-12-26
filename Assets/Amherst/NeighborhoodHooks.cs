@@ -60,13 +60,14 @@ namespace Amherst
         }
         void DrawHooks(Camera cam){
             if(host==null)return;
-            if(!Valley.Off(Valley.Sys.Night))try{NightDraw(cam);}catch(Exception e){Fault(Valley.Sys.Night,e);}
-            if(!Valley.Off(Valley.Sys.Folk))try{FolkDraw(cam);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            if(!Valley.Off(Valley.Sys.Traffic))try{TrafficDraw(cam);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
-            if(!Valley.Off(Valley.Sys.Kerbside))try{KerbsideDraw(cam);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
-            if(!Valley.Off(Valley.Sys.Roadwear))try{RoadwearDraw(cam);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}
-            if(!Valley.Off(Valley.Sys.Nature))try{NatureDraw(cam);}catch(Exception e){Fault(Valley.Sys.Nature,e);}
-            if(!Valley.Off(Valley.Sys.Errands))try{ErrandsDraw(cam);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            long t21=Load13.Begin();
+            if(!Valley.Off(Valley.Sys.Night))try{NightDraw(cam);}catch(Exception e){Fault(Valley.Sys.Night,e);}Load13.Next(Load13.DrawNight,ref t21);
+            if(!Valley.Off(Valley.Sys.Folk))try{FolkDraw(cam);}catch(Exception e){Fault(Valley.Sys.Folk,e);}Load13.Next(Load13.DrawFolk,ref t21);
+            if(!Valley.Off(Valley.Sys.Traffic))try{TrafficDraw(cam);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.Next(Load13.DrawTraffic,ref t21);
+            if(!Valley.Off(Valley.Sys.Kerbside))try{KerbsideDraw(cam);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.Next(Load13.DrawKerbside,ref t21);
+            if(!Valley.Off(Valley.Sys.Roadwear))try{RoadwearDraw(cam);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}Load13.Next(Load13.DrawRoadwear,ref t21);
+            if(!Valley.Off(Valley.Sys.Nature))try{NatureDraw(cam);}catch(Exception e){Fault(Valley.Sys.Nature,e);}Load13.Next(Load13.DrawNature,ref t21);
+            if(!Valley.Off(Valley.Sys.Errands))try{ErrandsDraw(cam);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.Next(Load13.DrawErrands,ref t21);
         }
         readonly List<Block> replay=new List<Block>();
         // Announce every resident cell to the hooks. Returns how many there were.

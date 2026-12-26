@@ -7,21 +7,61 @@ namespace Amherst {
         internal const int Ring=0,Retire=1,Attach=2,Detail=3,Horizon=4,Night=5,Folk=6,Traffic=7,Kerbside=8,Roadwear=9,
             Nature=10,Errands=11,CellHooks=12,FabricStream=13,FabricPublish=14,FabricKit=15,Stream=16,Draw=17,Tick=18,Late=19,SysTick=20,SysLate=32,
             FolkRaster=44,FolkCrowd=45,FolkFurnish=46,FolkAnchors=47,FolkRag=48,FolkStep=49,FolkPublish=50,
-            ColliderGround=51,ColliderDeck=52,Count=53;
+            ColliderGround=51,ColliderDeck=52,
+            // The parts of draw-total, in the order of Neighborhood.Draw.
+            DrawPlants=53,DrawForest=54,DrawHomes=55,DrawSkyline=56,DrawCars=57,DrawLots=58,DrawGrove=59,DrawWayside=60,DrawKit=61,DrawFleet=62,
+            DrawShadows=63,DrawNight=64,DrawFolk=65,DrawTraffic=66,DrawKerbside=67,DrawRoadwear=68,DrawNature=69,DrawErrands=70,
+            DrawFabric=71,DrawHomeLight=72,DrawBounce=73,DrawTrees=74,DrawBatches=75,PatchWait=76,
+            // The parts of attach, in the order of Neighborhood.Attach, and of a cell of SolidWorld.
+            AttachGround=77,AttachShore=78,AttachRoads=79,AttachMesh=80,AttachThings=81,AttachTrees=82,AttachPages=83,AttachBlit=84,
+            AttachStand=85,SolidCell=86,SolidPieces=87,SolidFaces=88,SolidFrame=89,Count=90;
         internal static readonly string[] Names={"ring","retire","attach","ground-page","horizon","night-cell","folk-cell","traffic-cell",
             "kerbside-cell","roadwear-cell","nature-cell","errands-cell","cell-hooks","fabric-stream","fabric-publish","fabric-kitmesh",
             "stream-total","draw-total","tick-total","late-total",
             "tick-light","tick-night","tick-folk","tick-traffic","tick-carfeel","tick-audio","tick-kerbside","tick-roadwear","tick-nature","tick-play","tick-errands","tick-missions",
             "late-light","late-night","late-folk","late-traffic","late-carfeel","late-audio","late-kerbside","late-roadwear","late-nature","late-play","late-errands","late-missions",
-            "folk-raster","folk-crowd","folk-furnish","folk-anchors","folk-rag","folk-step","folk-publish","collider-ground","collider-deck"};
+            "folk-raster","folk-crowd","folk-furnish","folk-anchors","folk-rag","folk-step","folk-publish","collider-ground","collider-deck",
+            "draw-plants","draw-forest","draw-homes","draw-skyline","draw-cars","draw-lots","draw-grove","draw-wayside","draw-kit","draw-fleet",
+            "draw-shadows","draw-night","draw-folk","draw-traffic","draw-kerbside","draw-roadwear","draw-nature","draw-errands",
+            "draw-fabric","draw-homelight","draw-bounce","draw-trees","draw-batches","patch-wait",
+            "attach-ground","attach-shore","attach-roads","attach-mesh","attach-things","attach-trees","attach-pages","attach-blit",
+            "attach-stand","solid-cell","solid-pieces","solid-faces","solid-frame"};
         internal static bool On;
         internal static readonly double[] Ms=new double[Count];
         internal static readonly int[] Calls=new int[Count];
         static readonly double Scale=1000.0/Stopwatch.Frequency;
-        internal static long Begin()=>On?Stopwatch.GetTimestamp():0;
+        // Busy: count only the time this thread really had a processor, so that other programs on the computer do not
+        // show up as our own work (-threads21Probe). Windows only; elsewhere the ordinary clock.
+        internal static bool Busy;
+        static double busyScale;
+#if UNITY_STANDALONE_WIN
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern bool QueryThreadCycleTime(IntPtr thread,out ulong cycles);
+        internal static long Cycles()=>QueryThreadCycleTime(GetCurrentThread(),out ulong c)?(long)c:0;
+        // How many cycles a millisecond has: the best of some short loops that were not interrupted.
+        internal static double CyclesToMs(){
+            if(busyScale>0)return busyScale;
+            double most=0;
+            for(int i=0;i<40;i++){
+                long t=Stopwatch.GetTimestamp(),c=Cycles(),end=t+Stopwatch.Frequency/1000;
+                while(Stopwatch.GetTimestamp()<end){}
+                most=Math.Max(most,(Cycles()-c)/((Stopwatch.GetTimestamp()-t)*Scale));
+            }
+            return busyScale=1/most;
+        }
+#else
+        internal static long Cycles()=>Stopwatch.GetTimestamp();
+        internal static double CyclesToMs()=>busyScale=Scale;
+#endif
+        internal static long Begin()=>On?Busy?Cycles():Stopwatch.GetTimestamp():0;
+        // For steps that follow each other: ends one and begins the next.
+        internal static void Next(int k,ref long from){
+            if(from==0)return;
+            End(k,from);from=Begin();
+        }
         internal static void End(int k,long from){
             if(from==0)return;
-            Ms[k]+=(Stopwatch.GetTimestamp()-from)*Scale;Calls[k]++;
+            Ms[k]+=Busy?(Cycles()-from)*CyclesToMs():(Stopwatch.GetTimestamp()-from)*Scale;Calls[k]++;
         }
         internal static void Clear(){Array.Clear(Ms,0,Count);Array.Clear(Calls,0,Count);}
     }
