@@ -36,6 +36,7 @@
     ["candido", "Look at these canvas overalls, partner. Pockets for three wrenches and a handkerchief! Hop in, Posy's farm stand first!"]],
    "need": [{"is": "in", "actor": "truck"}, {"is": "aboard", "actor": "candido"}]},
   {"id": "to_farm", "goal": "Drive south to Posy's farm stand on South East Street", "checkpoint": true,
+   "set": {"tomas": "gone"},
    "say": [["candido", "Head down South East Street to Posy's stand. Look at the evening light on those orchards."],
     ["candido", "Funny how twelve years in California I kept telling people I was from 'outside Boston'. Never again. I'm from Amherst, right off Boltwood Walk.", 18],
     ["candido", "Tomas even cleared half the workbench for my espresso machine. Said so long as I never say the word 'artisanal' near a socket set, I'm a full partner.", 44]],

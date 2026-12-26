@@ -3,7 +3,7 @@
  "blurb": "Chapter Two begins. To win the town over while Tomas fixes engines, Candido launches a free courtesy car for garage customers. Three passengers, three sets of opinions, one juicy rumour.",
  "giver": "candido", "hours": [8, 18], "hour": 10.5, "cash": 80, "tip": 45,
  "pick": {"stop": {"from": ["fare_mullins", "fare_haigis", "fare_post", "fare_college", "fare_east", "fare_amity"], "count": 4}},
- "offer": {"by": "phone", "after": ["vega_tow"], "message": "Chapter Two of the Vega comeback, partner! Sterling is telling Town Hall nobody in Amherst cares about our little garage. So today we offer free Beverly Hills Courtesy Rides to every customer with a car on Tomas's lift! First pickup is at {stop.1}. Game?", "yes": "Put the chauffeur cap on me.", "no": "Off duty right now."},
+ "offer": {"by": "phone", "after": ["vega_tow"], "message": "Chapter Two of the Vega comeback, partner! Sterling is telling Town Hall nobody in Amherst cares about our little garage. So today we offer free Beverly Hills Courtesy Rides to every customer with a car on Tomas's lift! The first guest is already waiting. Game?", "yes": "Put the chauffeur cap on me.", "no": "Off duty right now."},
  "actors": [
   {"id": "basil", "person": "basil", "at": "@stop.1"},
   {"id": "wilma", "person": "wilma", "at": "@stop.2"},

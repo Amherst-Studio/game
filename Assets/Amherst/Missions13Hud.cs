@@ -308,6 +308,7 @@ namespace Amherst
                 missions13States[i]=state;
             }
         }
+        const int Missions13PerPage=17;int missions13ListPage;
         partial void MissionsPage(int index){
             if(missions13==null||index!=Valley.PageMissions){page=0;return;}
             var e=missions13;
@@ -318,9 +319,13 @@ namespace Amherst
             Text("Around town",x+30,top+4,500,70,46,Gold,script);
             Right("I  /  ESC    CLOSE",x+700,top+26,350,26,14,Muted,bold);
             Text("$"+e.Cash,x+420,top+22,220,34,22,Mint,bold);
-            for(int i=0;i<missions13Book.Activities.Length;i++){
+            int all=missions13Book.Activities.Length,pages=(all+Missions13PerPage-1)/Missions13PerPage;
+            missions13ListPage=Mathf.Clamp(missions13ListPage,0,Mathf.Max(0,pages-1));
+            if(Event.current.type==EventType.ScrollWheel&&pages>1){missions13ListPage=Mathf.Clamp(missions13ListPage+(Event.current.delta.y>0?1:-1),0,pages-1);Event.current.Use();}
+            if(pages>1&&Button("PAGE "+(missions13ListPage+1)+" / "+pages,new Rect(x+660,top+24,120,30)))missions13ListPage=(missions13ListPage+1)%pages;
+            for(int i=missions13ListPage*Missions13PerPage;i<Mathf.Min(all,(missions13ListPage+1)*Missions13PerPage);i++){
                 var a=missions13Book.Activities[i];
-                float y=top+80+i*32;
+                float y=top+80+(i-missions13ListPage*Missions13PerPage)*32;
                 bool open=e.State==A13.State.Idle&&e.CanStart(i);
                 var row=new Rect(x+20,y,1040,30);
                 if(row.Contains(Event.current.mousePosition)||missions13Tracked==i)Fill(row.x,row.y,row.width,row.height,Glass);
