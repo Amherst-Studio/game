@@ -21,15 +21,17 @@ static class Trees18Import
         var fbx=AssetDatabase.LoadAssetAtPath<GameObject>(Home+model+".fbx");
         var plant=Resources.Load<Material>("Flora13/Flora13Leaf");
         Material Wood(string n){
-            var m=new Material(Shader.Find("Universal Render Pipeline/Lit")){name=n,enableInstancing=true};
-            m.SetTexture("_BaseMap",Map(n+"_albedo"));m.SetTexture("_BumpMap",Map(n+"_normal"));m.EnableKeyword("_NORMALMAP");m.SetFloat("_Smoothness",.12f);
+            // A Shader Graph (Lit) with the sway of the plants, so that the wood moves with its leaves; looks as URP Lit did.
+            var m=new Material(Shader.Find("Plants/WoodLit")){name=n,enableInstancing=true};
+            m.SetTexture("_BaseMap",Map(n+"_albedo"));m.SetTexture("_BumpMap",Map(n+"_normal"));m.SetColor("_BaseColor",Color.white);
+            m.SetFloat("_Smoothness",.12f);m.SetFloat("_Tree",1);m.SetFloat("_Transmission",0);m.SetFloat("_BumpScale",1);
             return Save(m);
         }
         var trunk=Wood(trunkName);var limbs=Wood(limbsName);
         {
             var m=new Material(plant){name=leafName,enableInstancing=true};
             m.SetTexture("_BaseMap",Map(leafName+"_albedo"));m.SetTexture("_BumpMap",Map(leafNormal));
-            m.SetFloat("_Flora",0);m.SetFloat("_Transmission",1);m.SetFloat("_Cutoff",.45f);m.SetFloat("_BumpScale",.6f);m.SetFloat("_Smoothness",.05f);m.SetColor("_BaseColor",leaf);
+            m.SetFloat("_Flora",0);m.SetFloat("_Tree",1);m.SetFloat("_Transmission",1);m.SetFloat("_Cutoff",.45f);m.SetFloat("_BumpScale",.6f);m.SetFloat("_Smoothness",.05f);m.SetColor("_BaseColor",leaf);
             m=Save(m);
             var go=(GameObject)Object.Instantiate(fbx);go.name=name;
             var all=go.GetComponentsInChildren<MeshRenderer>();
