@@ -234,7 +234,7 @@ namespace Amherst
         // Six tiers per skill: 0-19, 20-39, 40-59, 60-79, 80-99, 100.
         static readonly string[,] Skills16Titles =
         {
-            { "Mailbox Magnet", "Kerb Whisperer", "Rotary Survivor", "Apex Accountant", "Silk-Glove Wheelman", "Grand Chancellor of Asphalt" },
+            { "Mailbox Magnet", "Curb Whisperer", "Rotary Survivor", "Apex Accountant", "Silk-Glove Wheelman", "Grand Chancellor of Asphalt" },
             { "Training-Wheel Tourist", "Wobbly Pedaller", "Two-Wheel Commuter", "Lean-Angle Poet", "Gravel-Proof Ghost", "Baron of the Saddle" },
             { "Winded by Stairs", "Bus-Chasing Amateur", "Steady Jogger", "Pond-to-Pond Strider", "Tireless Courier", "Perpetual Motion Citizen" },
             { "Stuck-Jar Victim", "Heavy-Groceries Carrier", "Alley Scuffler", "Iron-Knuckle Regular", "Bouncer's Worst Shift", "Unmovable Town Pillar" },
@@ -1226,7 +1226,7 @@ namespace Amherst
             bool heldForSubs = skills16NoticeLeft <= 0f && skills16QueueCount >= 2;
             skills16ProbeSubs = false;
             Skills16TickNotice(game, 0.1f);
-            bool firstShown = skills16NoticeLeft > 0f && skills16NoticeText.IndexOf("Kerb Whisperer", StringComparison.Ordinal) >= 0;
+            bool firstShown = skills16NoticeLeft > 0f && skills16NoticeText.IndexOf("Curb Whisperer", StringComparison.Ordinal) >= 0;
             // Let first banner finish, still inside 30s cooldown: second must wait.
             Skills16TickNotice(game, 5f);
             Skills16TickNotice(game, 10f);

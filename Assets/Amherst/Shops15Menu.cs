@@ -89,8 +89,14 @@ namespace Amherst
             }
         }
 
-        void Shops15BuyFood(int slot)
+        internal void Shops15BuyFood(int slot)
         {
+            if(shops15Game==null)return;
+            if(shops15Game.Shops15Health>=100f&&Shops15Places.FoodFx[slot]==0)
+            {
+                shops15Game.Shops15Tell("Not hungry");
+                return;
+            }
             if(!Shops15Pay(Skills16.ShopPrice(Shops15Places.FoodPrice[slot]),"meal"))return;
             shops15Game.Shops15Health=shops15Game.Shops15Health+Shops15Places.FoodHeal[slot];
             if(Shops15Places.FoodFx[slot]==1)shops15Sprint=60f;
@@ -147,11 +153,9 @@ namespace Amherst
 
         void Shops15GarageMenu(float left,float top,float wide)
         {
-            Shops15Text("Repair, colour, glass and wheels. A respray out of sight clears the stars.",left+28f,top+118f,wide-56f,24f,15,Shops15Muted,shops15Normal,TextAnchor.MiddleLeft);
+            Shops15Text("Repair, color, glass and wheels. A respray out of sight clears the stars.",left+28f,top+118f,wide-56f,24f,15,Shops15Muted,shops15Normal,TextAnchor.MiddleLeft);
             if(Shops15Button("REPAIR   $"+Skills16.RepairPrice(Shops15Places.RepairPrice),new Rect(left+28f,top+156f,220f,40f),true))
-            {
-                if(Shops15Pay(Skills16.RepairPrice(Shops15Places.RepairPrice),"repair")){shops15Game.Shops15Repair();shops15Game.Shops15Tell("Panels set");}
-            }
+                Shops15DoRepair();
             Shops15Text(Shops15Places.PaintName[shops15Paint]+"   "+Shops15Places.FinishName[shops15Finish],left+270f,top+156f,300f,40f,18,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
             for(int i=0;i<Shops15Places.Paints;i++)
             {
@@ -175,6 +179,13 @@ namespace Amherst
             }
         }
 
+        internal void Shops15DoRepair()
+        {
+            if(shops15Game==null)return;
+            if(!shops15Game.Shops15NeedsRepair()){shops15Game.Shops15Tell("Nothing to repair");return;}
+            if(Shops15Pay(Skills16.RepairPrice(Shops15Places.RepairPrice),"repair")){shops15Game.Shops15Repair();shops15Game.Shops15Tell("Panels set");}
+        }
+
         void Shops15Respray()
         {
             if(!Shops15Pay(Shops15Places.ResprayPrice,"respray"))return;
@@ -183,7 +194,7 @@ namespace Amherst
             if(shops15Game.StreetStars>0&&!shops15Game.Shops15SeenByPolice())
             {
                 shops15Game.StreetSetStars(0);
-                shops15Game.Shops15Tell("New colour, and they lost you");
+                shops15Game.Shops15Tell("New color, and they lost you");
             }
             else shops15Game.Shops15Tell(Shops15Places.PaintName[shops15Paint]);
         }
@@ -220,20 +231,15 @@ namespace Amherst
 
         internal void Shops15DoSleep()
         {
-            if(shops15Game!=null&&shops15Game.Shops15Guest)
-            {
-                shops15Game.Shops15Tell("Host sets the clock");
-                Shops15Close();
-                return;
-            }
-            if(Shops15SleepTo(shops15HourPick))
+            Shops15SleepTo(shops15HourPick);
+            if(shops15Game!=null)
             {
                 shops15Game.Shops15Health=100f;
                 shops15Game.Shops15SaveGame();
                 Shops15Store();
-                shops15Game.Shops15Tell("Rested");
+                shops15Game.Shops15Tell(shops15Game.Shops15Guest?"Rested. The host sets the clock":"Rested");
             }
-            else if(shops15Game!=null)shops15Game.Shops15Tell("Already that hour");
+            else Shops15Store();
             Shops15Close();
         }
 
@@ -262,6 +268,7 @@ namespace Amherst
                 if(!Shops15Pay(n,"stored"))return;
                 shops15Bank+=n;
                 Shops15Store();
+                shops15Game.Shops15SaveGame();
             }
             if(Shops15Button("TAKE",new Rect(left+204f,top+240f,160f,44f),false))
             {
@@ -270,6 +277,7 @@ namespace Amherst
                 shops15Bank-=n;
                 shops15Game.StreetPay(n,"taken");
                 Shops15Store();
+                shops15Game.Shops15SaveGame();
             }
             if(Shops15Button("STORE ALL",new Rect(left+28f,top+300f,160f,40f),false))
             {
@@ -278,6 +286,7 @@ namespace Amherst
                 if(!Shops15Pay(n,"stored"))return;
                 shops15Bank+=n;
                 Shops15Store();
+                shops15Game.Shops15SaveGame();
             }
         }
 

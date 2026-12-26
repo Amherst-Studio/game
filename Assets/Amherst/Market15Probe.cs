@@ -233,6 +233,54 @@ namespace Amherst
                     else host.Market15CancelLimit(2);
                     Check(stayed1&&toldOnce&&stayed2&&silentAgain&&filledAfter,"market limit cash fail stays and tells once",
                         $"{(stayed1?1:0)}{(toldOnce?1:0)}{(stayed2?1:0)}{(silentAgain?1:0)}{(filledAfter?1:0)}");
+
+                    // Buy Max then price tick up before Confirm: clamps shares in both confirm text and Confirm.
+                    game.Market15ShowCompany(1);
+                    float maxTickPx=host.market15Price[1];
+                    int maxHeld0=host.market15Shares[1];
+                    game.Market15Press(6); // Max
+                    game.Market15Press(7); // Buy
+                    int nBeforeTick=host.Market15MaxBuy(1,game.StreetCash);
+                    host.market15Price[1]=Mathf.Min(480f,maxTickPx*1.25f);
+                    host.market15Serial++;
+                    int nAfterTick=host.Market15MaxBuy(1,game.StreetCash);
+                    game.Market15BakeNow(host);
+                    string expectConfirm="Buy "+nAfterTick+"  $"+host.Market15BuyCost(1,nAfterTick);
+                    bool confirmTextOk=nAfterTick>0&&nAfterTick<nBeforeTick&&game.Market15ConfirmText==expectConfirm;
+                    game.Market15Press(13); // Confirm
+                    bool buyClampedOk=host.market15Shares[1]==maxHeld0+nAfterTick;
+                    if(host.market15Shares[1]>maxHeld0)host.Market15Sell(game,1,host.market15Shares[1]-maxHeld0,out _);
+                    host.market15Price[1]=maxTickPx;host.market15Serial++;
+                    Check(confirmTextOk&&buyClampedOk,"market buy max clamps after tick",
+                        nBeforeTick+"->"+nAfterTick+" text="+(confirmTextOk?1:0)+" bought="+(buyClampedOk?1:0));
+
+                    // Resting limit order shown next to Cancel limit, and "Limit @ $x" hidden while it rests.
+                    game.Market15ShowCompany(1);
+                    host.Market15PlaceLimit(1,1,10,84.10f,out _);
+                    game.Market15BakeNow(host);
+                    bool restTextOk=game.Market15RestingText=="Limit buy 10 @ $84.10";
+                    var lRest=Homecoming.Market15ComputeCoLayout(true,true,false,false);
+                    bool restLayoutOk=lRest.showCancel&&!lRest.showLimLabel&&lRest.limRest.width>0f&&!lRest.limRest.Overlaps(lRest.cancel);
+                    host.Market15CancelLimit(1);
+                    game.Market15BakeNow(host);
+                    var lFree=Homecoming.Market15ComputeCoLayout(true,false,false,false);
+                    bool clearedLayoutOk=game.Market15RestingText==""&&!lFree.showCancel&&lFree.showLimLabel;
+                    Check(restTextOk&&restLayoutOk&&clearedLayoutOk,"market resting limit visible and hides draft line",
+                        $"{(restTextOk?1:0)}{(restLayoutOk?1:0)}{(clearedLayoutOk?1:0)}");
+
+                    // Unfillable limit sell notifies the player once when cleared.
+                    host.Market15Buy(game,3,2,out _);
+                    host.Market15PlaceLimit(3,2,2,4f,out _);
+                    host.Market15Sell(game,3,2,out _);
+                    host.market15FillNote=null;host.market15Banner=null;host.market15BannerWait=99f;
+                    host.Market15Advance(10f,14f,0);
+                    bool deadCleared=host.market15LimSide[3]==0;
+                    bool deadTold=!string.IsNullOrEmpty(host.market15FillNote)&&host.market15Banner==host.market15FillNote;
+                    host.market15FillNote=null;host.market15Banner=null;host.market15BannerWait=99f;
+                    host.Market15Advance(10f,14f,0);
+                    bool deadSilent=host.market15FillNote==null&&host.market15Banner==null;
+                    Check(deadCleared&&deadTold&&deadSilent,"market unfillable limit notifies once",
+                        $"{(deadCleared?1:0)}{(deadTold?1:0)}{(deadSilent?1:0)}");
                 }else Check(false,"game for trade", "0");
 
                 Check(fails==0,"market15",fails.ToString());

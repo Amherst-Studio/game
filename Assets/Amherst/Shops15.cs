@@ -24,7 +24,8 @@ namespace Amherst
         internal int Shops15Travelers=>travelers!=null&&travelers.Length>0?travelers.Length:3;
         // Stops repeated SLEEP clicks or T-key laps from farming rent, while still paying a midnight soon after a sleep.
         internal static float Shops15RentGap=>300f;
-        internal bool Shops15Guest=>coop16Client;
+        internal bool Shops15Guest{get=>coop16Client;set=>coop16Client=value;}
+        internal string Shops15Toast=>toast;
         internal bool Shops15HourBlending=>hourBlend<1f;
         internal void Shops15PressT(){clearDay=!clearDay;LightingPreset();}
         internal int Shops15MissionOffer{get=>missions13Offer;set=>missions13Offer=value;}
@@ -71,6 +72,30 @@ namespace Amherst
         internal bool Shops15Touring=>touring;
         internal Vector2 Shops15Parked{get=>parked;set=>parked=value;}
         internal float Shops15ParkedHeading{get=>parkedHeading;set=>parkedHeading=value;}
+        internal bool Shops15NeedsRepair()
+        {
+            if(crash8Bodies!=null)
+                for(int i=0;i<crash8Bodies.Length;i++)
+                    if(crash8Bodies[i]!=null&&(crash8Bodies[i].hits>0||crash8Bodies[i].deepest>0f))return true;
+            if(car10Sheets!=null)
+                for(int i=0;i<car10Sheets.Length;i++)
+                    if(car10Sheets[i]!=null&&car10Sheets[i].strokes>0)return true;
+            return false;
+        }
+        internal bool Shops15TestDamage(bool dent,bool scrape)
+        {
+            int which=touring?1:0;
+            var body=Crash8Prepare(which);
+            if(body==null)return false;
+            if(dent)body.hits=Mathf.Max(1,body.hits+1);
+            if(scrape)
+            {
+                var sheet=car10Sheets[which];
+                if(sheet==null)return false;
+                sheet.strokes=Mathf.Max(1,sheet.strokes+1);
+            }
+            return true;
+        }
         internal void Shops15Repair()=>Crash8Repair();
         internal void Shops15SaveGame()=>Save();
         internal void Shops15Tell(string message)=>Tell(message);
@@ -597,6 +622,8 @@ namespace Amherst
 
             if(shops15Game!=null)shops15Game.StreetPay(60000,"probe");
             yield return Shops15ProbeRent(Line);
+            yield return Shops15ProbeSleepHeal(Line);
+            Shops15ProbeRepairAndMeals(Line);
             Shops15ProbeCandido(Line);
             Shops15ProbeLookRows(Line);
             yield return Shops15ProbeCouchDoor(Line);
@@ -764,6 +791,96 @@ namespace Amherst
             shops15TestClock=-1f;
             shops15LastRentTime=lastRentWas;
             yield return SetHour(hourWas);
+        }
+
+        System.Collections.IEnumerator Shops15ProbeSleepHeal(System.Action<bool,string,int,int> line)
+        {
+            if(shops15Game==null){line(false,"sleep heal guest and same hour",0,0);yield break;}
+            const int homeIdx=16;
+            float hourWas=Valley.Hour,healthWas=shops15Game.Shops15Health;
+            bool guestWas=shops15Game.Shops15Guest;
+
+            Valley.RequestHour(14f,true);
+            for(int k=0;k<3;k++)yield return null;
+            shops15Game.Shops15Guest=true;
+            shops15Game.Shops15Health=50f;
+            Shops15Open(homeIdx);
+            shops15HourPick=8;
+            Shops15DoSleep();
+            bool guestClosed=!shops15Open;
+            bool guestHealed=shops15Game.Shops15Health>=99.9f;
+            bool guestMsg=shops15Game.Shops15Toast=="Rested. The host sets the clock";
+            for(int k=0;k<3;k++)yield return null;
+            bool guestClockKept=Mathf.Abs(Valley.Hour-14f)<.2f;
+
+            shops15Game.Shops15Guest=false;
+            Valley.RequestHour(8f,true);
+            for(int k=0;k<3;k++)yield return null;
+            shops15Game.Shops15Health=50f;
+            Shops15Open(homeIdx);
+            shops15HourPick=8;
+            Shops15DoSleep();
+            bool sameClosed=!shops15Open;
+            bool sameHealed=shops15Game.Shops15Health>=99.9f;
+            bool sameMsg=shops15Game.Shops15Toast=="Rested";
+
+            int mask=(guestClosed?1:0)|(guestHealed?2:0)|(guestMsg?4:0)|(guestClockKept?8:0)
+                |(sameClosed?16:0)|(sameHealed?32:0)|(sameMsg?64:0);
+            line(mask==127,"sleep heals guest and same hour",mask,127);
+
+            shops15Game.Shops15Guest=guestWas;
+            shops15Game.Shops15Health=healthWas;
+            Valley.RequestHour(hourWas,true);
+            for(int k=0;k<3;k++)yield return null;
+        }
+
+        void Shops15ProbeRepairAndMeals(System.Action<bool,string,int,int> line)
+        {
+            if(shops15Game==null){line(false,"repair and meal guards",0,0);return;}
+            float healthWas=shops15Game.Shops15Health,sprintWas=shops15Sprint,calmWas=shops15Calm;
+            int repPrice=Skills16.RepairPrice(Shops15Places.RepairPrice);
+
+            shops15Game.Shops15Repair();
+            int c0=shops15Game.StreetCash;
+            bool cleanBefore=!shops15Game.Shops15NeedsRepair();
+            Shops15DoRepair();
+            bool cleanNoCharge=shops15Game.StreetCash==c0&&shops15Game.Shops15Toast=="Nothing to repair";
+
+            bool dented=shops15Game.Shops15TestDamage(true,false)&&shops15Game.Shops15NeedsRepair();
+            Shops15DoRepair();
+            bool dentRepaired=shops15Game.StreetCash==c0-repPrice&&!shops15Game.Shops15NeedsRepair();
+
+            bool scrapeOk=true;
+            if(shops15Game.Shops15TestDamage(false,true))
+            {
+                int cScrape=shops15Game.StreetCash;
+                bool scraped=shops15Game.Shops15NeedsRepair();
+                Shops15DoRepair();
+                scrapeOk=scraped&&shops15Game.StreetCash==cScrape-repPrice&&!shops15Game.Shops15NeedsRepair();
+            }
+
+            shops15Game.Shops15Health=100f;
+            shops15Sprint=0f;shops15Calm=0f;
+            int cPlain=shops15Game.StreetCash;
+            Shops15BuyFood(0); // Roll, FoodFx==0
+            bool plainRefused=shops15Game.StreetCash==cPlain&&shops15Game.Shops15Toast=="Not hungry";
+
+            int stridePrice=Skills16.ShopPrice(Shops15Places.FoodPrice[2]);
+            Shops15BuyFood(2); // Tea, FoodFx==1 (stride)
+            bool strideAllowed=shops15Game.StreetCash==cPlain-stridePrice&&shops15Sprint>0f;
+
+            int cCalm=shops15Game.StreetCash;
+            int calmPrice=Skills16.ShopPrice(Shops15Places.FoodPrice[5]);
+            Shops15BuyFood(5); // Supper, FoodFx==2 (calm)
+            bool calmAllowed=shops15Game.StreetCash==cCalm-calmPrice&&shops15Calm>0f;
+
+            int mask=(cleanBefore?1:0)|(cleanNoCharge?2:0)|(dented?4:0)|(dentRepaired?8:0)
+                |(scrapeOk?16:0)|(plainRefused?32:0)|(strideAllowed?64:0)|(calmAllowed?128:0);
+            line(mask==255,"repair and meal guards",mask,255);
+
+            shops15Game.Shops15Health=healthWas;
+            shops15Sprint=sprintWas;
+            shops15Calm=calmWas;
         }
 
         void Shops15ProbeCandido(System.Action<bool,string,int,int> line)

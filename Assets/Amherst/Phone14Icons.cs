@@ -103,10 +103,12 @@ namespace Amherst
                 return Mathf.Min(d,Mathf.Min(Bar(x,y,-.66f,.06f,.66f,.06f,.075f),Bar(x,y,0,0,0,-.66f,.075f)));
             });
             Market=Draw("market",(x,y)=>{
-                float d=Bar(x,y,-.62f,.42f,-.22f,.08f,.09f);
-                d=Mathf.Min(d,Bar(x,y,-.22f,.08f,.18f,.28f,.09f));
-                d=Mathf.Min(d,Bar(x,y,.18f,.28f,.62f,-.38f,.09f));
-                d=Mathf.Min(d,Bar(x,y,-.70f,.58f,.70f,.58f,.07f));
+                float d=Bar(x,y,-.62f,-.34f,-.20f,.04f,.085f);
+                d=Mathf.Min(d,Bar(x,y,-.20f,.04f,.08f,-.14f,.085f));
+                d=Mathf.Min(d,Bar(x,y,.08f,-.14f,.62f,.46f,.085f));
+                d=Mathf.Min(d,Bar(x,y,.30f,.46f,.62f,.46f,.085f));
+                d=Mathf.Min(d,Bar(x,y,.62f,.14f,.62f,.46f,.085f));
+                d=Mathf.Min(d,Bar(x,y,-.70f,-.58f,.70f,-.58f,.07f));
                 return d;
             });
             // Light from above on tiles and cards.

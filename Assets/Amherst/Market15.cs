@@ -23,7 +23,7 @@ namespace Amherst
             "KETL","LOAF","ORCH","PIER","QUAR","FERN","MILL","VALE"};
         public readonly string[] Market15Name={
             "Harbrook Mutual","Northshade Cover","Baywell Repair","Ironwell Parts",
-            "Wardline Watch","Latchlamp Guard","Trackmill Tyres","Haulhail Rides",
+            "Wardline Watch","Latchlamp Guard","Trackmill Tires","Haulhail Rides",
             "Kettle Row","Loaf and Ladle","Orchard Bell","Pierglass Works",
             "Quarry Hill","Fernbank Paper","Millrace Power","Valebrook Lending"};
         public readonly string[] Market15About={
@@ -33,8 +33,8 @@ namespace Amherst
             "Axles, lamps and used panels by the mill.",
             "Night watch and alarm boxes for shops.",
             "Door locks, cameras and a desk that answers.",
-            "Tyres and wheels for valley roads.",
-            "Hired cars that wait at the kerb.",
+            "Tires and wheels for valley roads.",
+            "Hired cars that wait at the curb.",
             "Soup, bread and a long counter downtown.",
             "Loaves for the morning walk to work.",
             "Milk and butter from the east orchards.",
@@ -97,7 +97,7 @@ namespace Amherst
             "Ironwell sells a crate of lamps before noon.",
             "Wardline adds a second desk for after-dark calls.",
             "Latchlamp fits new cameras on the mill lane.",
-            "Trackmill rolls a softer tyre for wet leaves.",
+            "Trackmill rolls a softer tire for wet leaves.",
             "Haulhail puts two more cars on the evening rank.",
             "Kettle Row runs out of the thick soup by two.",
             "Loaf and Ladle sends extra trays to the campus.",
@@ -121,7 +121,7 @@ namespace Amherst
             "Lenders see more shopkeepers asking for spring stock.",
             "Repair bays fill after a clumsy parking hour.",
             "Insurance desks take a stack of cracked-lamp claims.",
-            "A race on the east road sells a set of tyres.",
+            "A race on the east road sells a set of tires.",
             "Hired cars wait in a line by the common.",
             "Dairy carts reach the shops before the frost.",
             "A locksmith rush follows a lost-key morning.",
@@ -135,7 +135,7 @@ namespace Amherst
             "A wrecked sedan fills the Baywell bay.",
             "Blue lamps on the avenue keep Wardline awake.",
             "A won race sends Trackmill a fresh order.",
-            "A clean jump over the rail lifts the tyre talk.",
+            "A clean jump over the rail lifts the tire talk.",
             "A bought meal fills the Kettle Row till.",
             "A paid fare keeps Haulhail on the rank.",
             "A finished town job moves the firm that fits it."};
@@ -491,6 +491,11 @@ namespace Amherst
                 }
             }else{
                 market15LimSide[i]=0;market15LimShares[i]=0;market15LimPrice[i]=0;market15LimTold[i]=false;
+                string kind=side==1?"Limit buy ":"Limit sell ";
+                string msg=why.Length>0?kind+Market15Symbol[i]+" canceled: "+why.ToLowerInvariant():kind+Market15Symbol[i]+" canceled";
+                market15FillNote=msg;
+                market15Game.Market15Tell(msg);
+                Market15OfferBanner(msg);
             }
         }
 
@@ -530,7 +535,7 @@ namespace Amherst
             if(side!=null){
                 if(side.Market15RaceWins>market15SeenRace)Market15Player(3,6,-1,.042f,"A won race sends Trackmill a fresh order.");
                 market15SeenRace=side.Market15RaceWins;
-                if(side.Market15Stunts>market15SeenStunt)Market15Player(4,6,-1,.028f,"A clean stunt lifts the tyre talk.");
+                if(side.Market15Stunts>market15SeenStunt)Market15Player(4,6,-1,.028f,"A clean stunt lifts the tire talk.");
                 market15SeenStunt=side.Market15Stunts;
                 if(side.Market15Fares>market15SeenFares)Market15Player(6,7,-1,.032f,"A paid fare keeps Haulhail on the rank.");
                 market15SeenFares=side.Market15Fares;

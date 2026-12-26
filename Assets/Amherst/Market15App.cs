@@ -18,14 +18,17 @@ namespace Amherst
         readonly string[] market15Arr=new string[Market15Host.Market15Count];
         readonly Texture2D[] market15Spark=new Texture2D[Market15Host.Market15Count];
         Texture2D market15Chart;
-        string market15Port="",market15PortCh="",market15Hold="",market15Avg="",market15Pl="",market15Note="";
-        string market15Hi="",market15Lo="",market15Last="",market15LimLine="",market15Confirm="",market15Cash="",market15CashLine="Cash $0";
+        string market15Port="",market15PortCh="",market15Hold="",market15Avg="",market15HoldLine="",market15Pl="",market15Note="";
+        string market15Hi="",market15Lo="",market15Last="",market15LimLine="",market15LimRest="",market15Confirm="",market15Cash="",market15CashLine="Cash $0";
         int market15CashN=-1;
         float market15BannerLeft=99;
         string market15BannerShown;
         Color32[] market15PixSpark,market15PixChart;
 
         internal float Market15LimitTarget=>market15LimTarget;
+        internal string Market15ConfirmText=>market15Confirm;
+        internal string Market15RestingText=>market15LimRest;
+        internal void Market15BakeNow(Market15Host m){if(m==null)return;market15Stamp=-1;Market15Bake(m);}
 
         internal int Market15Rows(){
             var m=Market15Host.Live;
@@ -93,7 +96,7 @@ namespace Amherst
             if(row==12){Market15NudgeLimit(m,1.01f);return;}
             int extra=Market15CoBaseRows;
             if(m.market15LimSide[market15Co]!=0){
-                if(row==extra){m.Market15CancelLimit(market15Co);market15Note="Limit cancelled";market15Stamp=-1;return;}
+                if(row==extra){m.Market15CancelLimit(market15Co);market15Note="Limit canceled";market15Stamp=-1;return;}
                 extra++;
             }
             if(market15Pend!=0&&row==extra)Market15Confirm(m);
@@ -111,17 +114,27 @@ namespace Amherst
             return m.Market15MaxBuyAt(Mathf.Max(spot,lim),StreetCash);
         }
 
+        int Market15ConfirmN(Market15Host m){
+            int n=market15PendN;
+            if(market15Pend==1&&market15Amt==0)n=Mathf.Min(n,m.Market15MaxBuy(market15Co,StreetCash));
+            return n;
+        }
+
         void Market15Confirm(Market15Host m){
             string why="";
             bool ok=false;
-            int n=market15PendN;
+            int n=Market15ConfirmN(m);
             float limPx=market15LimTarget>0f?market15LimTarget:m.market15Price[market15Co];
             if(market15Pend==1)ok=m.Market15Buy(this,market15Co,n,out why);
             else if(market15Pend==2)ok=m.Market15Sell(this,market15Co,n,out why);
             else if(market15Pend==3)ok=m.Market15PlaceLimit(market15Co,1,n,limPx,out why);
             else if(market15Pend==4)ok=m.Market15PlaceLimit(market15Co,2,n,limPx,out why);
             market15Note=why;
-            if(ok)Tell(why,2.4f);
+            if(ok){
+                m.Market15SaveNow();
+                Save();
+                Tell(why,2.4f);
+            }
             else if(why.Length>0)Tell(why,2.2f);
             market15Pend=0;market15PendN=0;market15Stamp=-1;
         }
@@ -156,25 +169,30 @@ namespace Amherst
             for(int i=0;i<Market15Host.Market15Count;i++){
                 market15Px[i]=m.market15Price[i].ToString("0.00",inv);
                 float ch=m.Market15Change(i)*100f;
-                market15Ch[i]=(ch>=0?"+":"")+ch.ToString("0.0",inv)+"%";
-                market15Arr[i]=(ch>=0?"▲ ":"▼ ")+market15Ch[i];
+                market15Ch[i]=(ch>0?"+":"")+ch.ToString("0.0",inv)+"%";
+                market15Arr[i]=(ch>0?"▲ ":ch<0?"▼ ":"")+market15Ch[i];
             }
             float val=m.Market15PortValue(),open=m.Market15PortOpen();
             float d=val-open,pct=open>1e-3f?d/open*100f:0;
             market15Port="$"+val.ToString("0.00",inv);
-            market15PortCh=(d>=0?"+":"")+d.ToString("0.00",inv)+"   "+(pct>=0?"+":"")+pct.ToString("0.0",inv)+"%";
+            market15PortCh=(d>0?"+":"")+d.ToString("0.00",inv)+"   "+(pct>0?"+":"")+pct.ToString("0.0",inv)+"%";
             int sh=m.market15Shares[market15Co];
             market15Hold=sh+" shares";
             market15Avg=sh>0?"avg $"+m.market15Avg[market15Co].ToString("0.00",inv):"none held";
-            float pl=sh>0?(m.market15Price[market15Co]-m.market15Avg[market15Co])*sh:0;
-            float plp=sh>0&&m.market15Avg[market15Co]>0?(m.market15Price[market15Co]-m.market15Avg[market15Co])/m.market15Avg[market15Co]*100f:0;
-            market15Pl=(pl>=0?"+":"")+"$"+pl.ToString("0.00",inv)+"   "+(plp>=0?"+":"")+plp.ToString("0.0",inv)+"%";
+            market15HoldLine=market15Hold+"   "+market15Avg;
+            if(sh>0){
+                float pl=(m.market15Price[market15Co]-m.market15Avg[market15Co])*sh;
+                float plp=m.market15Avg[market15Co]>0?(m.market15Price[market15Co]-m.market15Avg[market15Co])/m.market15Avg[market15Co]*100f:0;
+                market15Pl=(pl>0?"+":pl<0?"-":"")+"$"+Mathf.Abs(pl).ToString("0.00",inv)+"   "+(plp>0?"+":"")+plp.ToString("0.0",inv)+"%";
+            }else market15Pl="";
             Market15HiLo(m);
             market15Last="$"+m.market15Price[market15Co].ToString("0.00",inv);
             if(market15LimTarget<=0f)market15LimTarget=m.market15Price[market15Co];
             market15LimLine="Limit @ $"+market15LimTarget.ToString("0.00",inv);
+            int ls=m.market15LimSide[market15Co];
+            market15LimRest=ls!=0?(ls==1?"Limit buy ":"Limit sell ")+m.market15LimShares[market15Co]+" @ $"+m.market15LimPrice[market15Co].ToString("0.00",inv):"";
             if(market15Pend!=0){
-                int n=market15PendN;
+                int n=Market15ConfirmN(m);
                 string verb=market15Pend==1?"Buy":market15Pend==2?"Sell":market15Pend==3?"Limit buy":"Limit sell";
                 if(market15Pend==3||market15Pend==4)market15Confirm=verb+" "+n+" @ $"+market15LimTarget.ToString("0.00",inv);
                 else{
@@ -222,7 +240,8 @@ namespace Amherst
         }
 
         static readonly Color Market15Mute=new Color(.82f,.85f,.88f);
-        const float Market15ChartW=204,Market15ChartH=90;
+        static Color Market15MoveColor(float delta)=>delta>0f?Green14:delta<0f?Red14:Dim14;
+        const float Market15ChartW=204,Market15ChartH=78;
         static readonly Color32 Market15Clear=new Color32(0,0,0,0);
         static readonly Color32 Market15Up=new Color32(51,189,107,255);
         static readonly Color32 Market15Dn=new Color32(230,69,64,255);
@@ -302,7 +321,7 @@ namespace Amherst
             var L=Market15ComputeListLayout();
             float val=m.Market15PortValue(),open=m.Market15PortOpen();
             Word14(market15Port,L.port.x,L.port.y,L.port.width,L.port.height,16,White14,true);
-            Word14(market15PortCh,L.portCh.x,L.portCh.y,L.portCh.width,L.portCh.height,11,val>=open?Green14:Red14,true,TextAnchor.MiddleRight);
+            Word14(market15PortCh,L.portCh.x,L.portCh.y,L.portCh.width,L.portCh.height,11,Market15MoveColor(val-open),true,TextAnchor.MiddleRight);
             Word14(market15CashLine,L.cash.x,L.cash.y,L.cash.width,L.cash.height,11,Dim14);
             int f=focus14[(int)Screen14.Market];
             Market15Tab(0,L.tab0,f==0);Market15Tab(1,L.tab1,f==1);Market15Tab(2,L.tab2,f==2);
@@ -335,7 +354,7 @@ namespace Amherst
                     if(market15Spark[i]!=null)GUI.DrawTexture(new Rect(Mathf.Round(66*u14),Mathf.Round((y+9)*u14),Mathf.Round(40*u14),Mathf.Round(14*u14)),market15Spark[i]);
                     Word14(market15Px[i],108,y,50,32,11,White14,true,TextAnchor.MiddleRight);
                     float ch=m.Market15Change(i);
-                    Word14(market15Arr[i],158,y,62,32,10.5f,ch>=0?Green14:Red14,true,TextAnchor.MiddleRight);
+                    Word14(market15Arr[i],158,y,62,32,11f,Market15MoveColor(ch),true,TextAnchor.MiddleRight);
                 }
             }
             Shut14(L.viewport.x,L.viewport.y);
@@ -352,16 +371,16 @@ namespace Amherst
             public Rect name,about,chart,axis,hi,lo,last,hold,pl;
             public Rect r1D,r1W,r1M,a1,a10,a100,aMax;
             public Rect buy,sell,limLabel,limBuy,limSell,limDn,limUp;
-            public bool showNoCash,showCancel,showConfirm,showNote;
-            public Rect noCash,cancel,confirmBox,confirmBtn,note;
+            public bool showLimLabel,showNoCash,showCancel,showConfirm,showNote;
+            public Rect noCash,limRest,cancel,confirmBox,confirmBtn,note;
         }
 
         internal static Market15CoLayout Market15ComputeCoLayout(bool canBuy,bool hasLimit,bool hasPending,bool hasNote){
             float w=SheetWide14-32f;
             var L=new Market15CoLayout{
-                name=new Rect(16,66,w,18),
-                about=new Rect(16,84,w,15),
-                chart=new Rect(16,102,Market15ChartW,Market15ChartH),
+                name=new Rect(16,63,w,17),
+                about=new Rect(16,80,w,30),
+                chart=new Rect(16,113,Market15ChartW,Market15ChartH),
                 axis=new Rect(16,193,Market15ChartW,14),
                 hi=new Rect(16,208,70,16),
                 lo=new Rect(88,208,66,16),
@@ -377,6 +396,7 @@ namespace Amherst
                 aMax=new Rect(172,289,48,24),
                 buy=new Rect(16,317,100,26),
                 sell=new Rect(120,317,100,26),
+                showLimLabel=!hasLimit,
                 limLabel=new Rect(16,346,w,15),
                 limBuy=new Rect(16,362,66,26),
                 limSell=new Rect(86,362,66,26),
@@ -385,7 +405,7 @@ namespace Amherst
             };
             float y=392;
             if(!canBuy){L.showNoCash=true;L.noCash=new Rect(16,y,w,15);y+=17;}
-            if(hasLimit){L.showCancel=true;L.cancel=new Rect(16,y,w,24);y+=27;}
+            if(hasLimit){L.showCancel=true;L.limRest=new Rect(16,y,124,24);L.cancel=new Rect(144,y,76,24);y+=27;}
             if(hasPending){
                 L.showConfirm=true;
                 L.confirmBox=new Rect(16,y,w,22);y+=25;
@@ -404,10 +424,11 @@ namespace Amherst
             into.Add(L.hi);into.Add(L.lo);into.Add(L.last);into.Add(L.hold);into.Add(L.pl);
             into.Add(L.r1D);into.Add(L.r1W);into.Add(L.r1M);
             into.Add(L.a1);into.Add(L.a10);into.Add(L.a100);into.Add(L.aMax);
-            into.Add(L.buy);into.Add(L.sell);into.Add(L.limLabel);
+            into.Add(L.buy);into.Add(L.sell);
+            if(L.showLimLabel)into.Add(L.limLabel);
             into.Add(L.limBuy);into.Add(L.limSell);into.Add(L.limDn);into.Add(L.limUp);
             if(L.showNoCash)into.Add(L.noCash);
-            if(L.showCancel)into.Add(L.cancel);
+            if(L.showCancel){into.Add(L.limRest);into.Add(L.cancel);}
             if(L.showConfirm){into.Add(L.confirmBox);into.Add(L.confirmBtn);}
             if(L.showNote)into.Add(L.note);
         }
@@ -422,7 +443,7 @@ namespace Amherst
             var L=Market15ComputeCoLayout(canBuy,hasLimit,hasPending,hasNote);
 
             Word14(m.Market15Name[i],L.name.x,L.name.y,L.name.width,L.name.height,14,White14,true);
-            Word14(m.Market15About[i],L.about.x,L.about.y,L.about.width,L.about.height,11,Market15Mute);
+            Word14(m.Market15About[i],L.about.x,L.about.y,L.about.width,L.about.height,11,Market15Mute,false,TextAnchor.UpperLeft,true);
             if(market15Chart!=null)GUI.DrawTexture(new Rect(Mathf.Round(L.chart.x*u14),Mathf.Round(L.chart.y*u14),Mathf.Round(L.chart.width*u14),Mathf.Round(L.chart.height*u14)),market15Chart);
             string t0=market15Range==1?"1w":market15Range==2?"1m":"1d";
             string t1=market15Range==1?"3d":market15Range==2?"2w":"12h";
@@ -432,8 +453,11 @@ namespace Amherst
             Word14(market15Hi,L.hi.x,L.hi.y,L.hi.width,L.hi.height,11.5f,Market15Mute);
             Word14(market15Lo,L.lo.x,L.lo.y,L.lo.width,L.lo.height,11.5f,Market15Mute);
             Word14(market15Last,L.last.x,L.last.y,L.last.width,L.last.height,13.5f,White14,true,TextAnchor.MiddleRight);
-            Word14(market15Hold+"   "+market15Avg,L.hold.x,L.hold.y,L.hold.width,L.hold.height,12,Market15Mute);
-            Word14(market15Pl,L.pl.x,L.pl.y,L.pl.width,L.pl.height,12,m.market15Shares[i]>0&&m.market15Price[i]>=m.market15Avg[i]?Green14:Red14,true);
+            Word14(market15HoldLine,L.hold.x,L.hold.y,L.hold.width,L.hold.height,12,Market15Mute);
+            if(m.market15Shares[i]>0){
+                float pl=(m.market15Price[i]-m.market15Avg[i])*m.market15Shares[i];
+                Word14(market15Pl,L.pl.x,L.pl.y,L.pl.width,L.pl.height,12,Market15MoveColor(pl),true);
+            }
             Market15Chip(0,L.r1D,"1D",f==0,market15Range==0);
             Market15Chip(1,L.r1W,"1W",f==1,market15Range==1);
             Market15Chip(2,L.r1M,"1M",f==2,market15Range==2);
@@ -443,7 +467,7 @@ namespace Amherst
             Market15Chip(6,L.aMax,"Max",f==6,market15Amt==0);
             Market15Act(7,L.buy,"Buy",f==7,canBuy?Green14:Card14);
             Market15Act(8,L.sell,"Sell",f==8,Red14);
-            Word14(market15LimLine,L.limLabel.x,L.limLabel.y,L.limLabel.width,L.limLabel.height,11.5f,Market15Mute);
+            if(L.showLimLabel)Word14(market15LimLine,L.limLabel.x,L.limLabel.y,L.limLabel.width,L.limLabel.height,11.5f,Market15Mute);
             Market15Act(9,L.limBuy,"Limit buy",f==9,Blue14,11.5f);
             Market15Act(10,L.limSell,"Limit sell",f==10,Blue14,11.5f);
             Market15Act(11,L.limDn,"-1%",f==11,Card14,11f);
@@ -451,7 +475,8 @@ namespace Amherst
             int extra=Market15CoBaseRows;
             if(L.showNoCash)Word14("No cash for this buy",L.noCash.x,L.noCash.y,L.noCash.width,L.noCash.height,11,Market15Mute,false,TextAnchor.MiddleCenter);
             if(L.showCancel){
-                Market15Act(extra,L.cancel,"Cancel limit",f==extra,Lit14,12f);
+                Word14(market15LimRest,L.limRest.x,L.limRest.y,L.limRest.width,L.limRest.height,11f,White14,false,TextAnchor.MiddleLeft,true);
+                Market15Act(extra,L.cancel,"Cancel limit",f==extra,Lit14,11f);
                 extra++;
             }
             if(L.showConfirm){
