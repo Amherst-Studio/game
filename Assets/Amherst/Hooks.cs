@@ -548,9 +548,11 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayLate(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysLate+9,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsLate(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysLate+10,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsLate(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysLate+11,t13);
+            WildLate22(dt);
         }
         // Homecoming.Place, after the new position is streamed and posed.
         void ResetHooks(){
+            WildReset22();
             lastPlayerKnown=false;safeStamp=-9;surfaceAt=new Vector2(1e9f,1e9f);regionClock=0;
             if(!valleyOn)return;
             FillPlayer();
@@ -569,6 +571,7 @@ namespace Amherst
         }
         // Homecoming.OnDestroy. Runs for every system that was started, even one that faulted later.
         void DisposeHooks(){
+            WildDispose22();
             if(!valleyOn)return;
             valleyOn=false;
             if(town!=null)town.host=null;
