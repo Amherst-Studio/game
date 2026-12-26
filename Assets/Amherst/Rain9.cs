@@ -9,28 +9,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        bool rainPaintDone;
         float rainMail=1;
-        // The reflections are traced for the ground. On curved paint the same pass lands as
-        // grey and pink patches, so paint is left out of it and keeps the sky probe.
-        void RainPaint(){
-            if(rainPaintDone||Valley.Off("paintfix"))return;
-            rainPaintDone=true;
-            int count=0;
-            foreach(var m in coachwork.Values)if(RainNoTrace(m))count++;
-            foreach(var m in finish.Values)if(RainNoTrace(m))count++;
-            count+=town.RainFleetPaint();
-            Debug.Log($"AMHERST rain9: {count} paint materials left out of wet reflections");
-        }
-        static bool RainNoTrace(Material m){
-            // HDRP marks pixels for the trace with bit 8 of the prepass stencil.
-            if(!m||m.renderQueue>=2900||!m.HasProperty("_StencilRefDepth"))return false;
-            m.SetFloat("_ReceivesSSR",0);
-            m.SetFloat("_StencilRefDepth",(int)m.GetFloat("_StencilRefDepth")&~8);
-            m.SetFloat("_StencilRefMV",(int)m.GetFloat("_StencilRefMV")&~8);
-            m.SetFloat("_StencilRefGBuffer",(int)m.GetFloat("_StencilRefGBuffer")&~8);
-            return true;
-        }
         // A mailbox faces the headlights square on while the lawn beside it takes them at a
         // glance, so it came out several times brighter and looked lit from inside.
         void RainMailShade(){
@@ -55,15 +34,6 @@ namespace Amherst
             if(wet<=0||rainWalkCap>=1)return;
             foreach(int k in new[]{8,12,13,17,19,22,29,30})
                 fronts[k].SetFloat("_Smoothness",Mathf.Min(rainWalkCap,fronts[k].GetFloat("_Smoothness")));
-        }
-        internal int RainFleetPaint(){
-            int count=0;
-            foreach(var m in fleet.Paints)if(m){
-                m.SetFloat("_ReceivesSSR",0);
-                foreach(var n in new[]{"_StencilRefDepth","_StencilRefMV","_StencilRefGBuffer"})m.SetFloat(n,(int)m.GetFloat(n)&~8);
-                count++;
-            }
-            return count;
         }
         internal void RainMailShade(float shade){
             var tint=new Color(shade,shade,shade,1);

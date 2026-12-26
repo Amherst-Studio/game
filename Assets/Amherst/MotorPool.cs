@@ -67,8 +67,8 @@ namespace Amherst {
             var m=new Material(Resources.Load<Material>("TownSurface")){name="Coupe finish "+k};
             ColorUtility.TryParseHtmlString("#"+color,out var albedo);
             m.SetColor("_BaseColor",albedo);m.SetFloat("_Metallic",metal);m.SetFloat("_Smoothness",smooth);
-            if(k==4)m.SetColor("_EmissiveColor",new Color(1540,1570,1630));
-            if(k==5)m.SetColor("_EmissiveColor",new Color(680,704,755));
+            if(k==4)LitGlow.Set(m,new Color(1540,1570,1630));
+            if(k==5)LitGlow.Set(m,new Color(680,704,755));
             coachwork.Add(k,m);return m;
         }
         static Transform GarageNode(string label, Transform parent){
@@ -116,7 +116,7 @@ namespace Amherst {
                 var along=radial*Vector3.Dot(n,radial);
                 normals[i]=(axial/1.4f+along/(.90f-28*t)+(n-axial-along)*(radius/fitted)).normalized;
             }
-            var mesh=new Mesh{name="Touring brake",vertices=v,normals=normals,uv=source.uv,triangles=source.triangles};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Touring brake",vertices=v,normals=normals,uv=source.uv,triangles=source.triangles};
             mesh.RecalculateBounds();mesh.RecalculateTangents();
             mesh.UploadMeshData(true);fascia.Add(mesh);
             return mesh;
@@ -218,8 +218,8 @@ namespace Amherst {
                 }
             }
             steeringRim.localRotation=Quaternion.AngleAxis(CabinSteer,columnAxis);
-            coachwork[20].SetColor("_EmissiveColor",braking?new Color(11200,86,8):new Color(810,8,2));
-            coachwork[21].SetColor("_EmissiveColor",speed<-.18f?new Color(4200,4100,3800):Color.black);
+            LitGlow.Set(coachwork[20],braking?new Color(11200,86,8):new Color(810,8,2));
+            LitGlow.Set(coachwork[21],speed<-.18f?new Color(4200,4100,3800):Color.black);
         }
         void ReleaseGarage(){ReleaseCarSurfaces();foreach(var m in coachwork.Values)Destroy(m);}
     }

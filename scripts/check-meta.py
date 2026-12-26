@@ -16,7 +16,7 @@ How to fix this, on ONE computer only so there is one set of IDs:
   2. Otherwise run scripts/restore-assets, then open the project once in Unity 6000.7.0f1.
      Unity creates the missing files. Never write a .meta file by hand.
   3. git add only the .meta files listed above, commit and push.
-     Leave out other files Unity rewrites, such as HDRenderPipelineGlobalSettings.asset.
+     Leave out other files Unity rewrites, such as UniversalRenderPipelineGlobalSettings.asset.
 Do not merge until this check passes."""
 
 

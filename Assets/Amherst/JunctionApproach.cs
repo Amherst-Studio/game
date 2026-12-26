@@ -35,7 +35,7 @@ namespace Amherst {
                         if(t>=count)throw new InvalidDataException("Junction walk index");
                         index[p]=t;
                     }
-                    var mesh=junctionSurfaces[row,variant]=new Mesh{
+                    var mesh=junctionSurfaces[row,variant]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,
                         name=$"Main walks {west}/{east} grid {grid}",
                         vertices=points,uv=tex,triangles=index
                     };

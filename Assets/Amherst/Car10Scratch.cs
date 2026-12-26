@@ -40,7 +40,7 @@ namespace Amherst
                     wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=4};
                 sheet.picture.SetPixels32(sheet.pixels);sheet.picture.Apply(true,false);sheet.fresh=false;
                 sheet.ink=Valley.NewMaterial("LitTransparent");
-                sheet.ink.SetTexture("_BaseColorMap",sheet.picture);sheet.ink.SetColor("_BaseColor",Color.white);
+                sheet.ink.SetTexture("_BaseMap",sheet.picture);sheet.ink.SetColor("_BaseColor",Color.white);
                 sheet.ink.SetFloat("_Smoothness",.34f);sheet.ink.SetFloat("_Metallic",.2f);
             }
             body.scratch.go.GetComponent<MeshRenderer>().sharedMaterial=sheet.ink;

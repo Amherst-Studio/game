@@ -191,7 +191,7 @@ namespace Amherst
             yield return Settle(8);
             if(!Crash8On){yield return Crash8Handling(folder);yield break;}
             SolidWorldLive=true;
-            Valley.TrafficCap=0;crash8NoParked=true;
+            Valley.TrafficCap=0;crash8NoParked=true;trafficNone=!Valley.Has("-crashTraffic");ResetTraffic();SolidClear();
             if(!ProbeRoad()){UnityEngine.Debug.Log("CRASHPROBE FAIL no straight road");yield break;}
             Crash8Straight();
             crash8Probing=Valley.NewMaterial("Lit");crash8Probing.SetColor("_BaseColor",new Color(.36f,.2f,.15f));
@@ -229,7 +229,33 @@ namespace Amherst
                 Crash8Check(run,crash8Scrapes>0,"no scrape seen");
                 Crash8Log(run);
             }
-            if(Want("flank"))yield return Crash8Flank(folder);
+            if(Want("flank"))for(int i=0;i<Mathf.Max(1,Valley.Has("-crashAgain")?5:1);i++)yield return Crash8Flank(folder);
+            if(Want("roof")){
+                // Left on its roof, and left leaning on a wall: both must be put right without a key.
+                foreach(float roll in new[]{180f,58f}){
+                    Crash8Clear();
+                    var run=new Crash8Run{name=roll>90?"left on its roof":"left leaning on a wall"};
+                    Crash8Start(40,0,0,2);
+                    if(roll<90)Crash8Box(Crash8World(40,-1.55f,1.2f),Crash8Turn(0),new Vector3(.8f,2.6f,14));
+                    chassis.position+=Vector3.up*(roll>90?1.3f:.8f);
+                    chassis.rotation=chassis.rotation*Quaternion.Euler(0,0,roll);
+                    Physics.SyncTransforms();
+                    int righted=crash8Righted;float took=0;
+                    for(int i=0;i<1200&&crash8Righted==righted;i++){
+                        motoring=true;Motor(Step,0,0,false);took+=Step;
+                        run.upMin=Mathf.Min(run.upMin,(chassis.rotation*Vector3.up).y);
+                        if(i%10==9)yield return null;
+                    }
+                    run.recovered=crash8Righted>righted;
+                    float left=(chassis.rotation*Vector3.up).y;
+                    UnityEngine.Debug.Log($"CRASHPROBE {run.name}: righted {run.recovered} after {Crash8F(took)} s, up now {Crash8F(left)}");
+                    Crash8Check(run,run.recovered&&left>.9f||roll<90&&left>.6f,"not put right");
+                    Crash8Clear();
+                    yield return Crash8Away(run);
+                    Crash8Check(run,run.drivable>2,"cannot drive away");
+                    Crash8Log(run);
+                }
+            }
             if(Want("corner")){
                 Crash8Clear();
                 var run=new Crash8Run{name="corner hit 15"};
@@ -361,6 +387,7 @@ namespace Amherst
             }
             Crash8Start(20,0,0,0);
             for(int i=0;i<150;i++){Motor(Step,0,0,false);if(!motoring)Engage();}
+            crash16Lines=0;
             float t=0,to60=-1,top=0;var from=chassis.position;
             crash8RuleHits=0;
             while(t<6.5f){
@@ -503,7 +530,7 @@ namespace Amherst
         // Real lane traffic: hit cars in it, then watch for jams for a minute.
         IEnumerator Crash8Flow(){
             Crash8Clear();
-            Valley.TrafficCap=80;
+            Valley.TrafficCap=80;trafficNone=false;
             var start=Crash8At(60,0);
             Place(start,Mathf.Atan2(crash8Along.x,-crash8Along.y),0);town.Stream(start,true);
             testing=false;
@@ -576,7 +603,7 @@ namespace Amherst
             run.drivable=10;
             Crash8Log(run);
             UnityEngine.Debug.Log($"CRASHPROBE flow: struck {hits}/4, woken {crash8Woken}, rejoined {crash8Rejoined-rejoined}, retired {crash8Retired-retired}, held over 30 s now {end}, most {most}");
-            Valley.TrafficCap=0;ResetTraffic();
+            Valley.TrafficCap=0;trafficNone=!Valley.Has("-crashTraffic");ResetTraffic();SolidClear();
         }
         void Crash8CarsClearFar(){
             for(int i=0;i<Crash8Slots;i++)if(crash8Cars[i]!=null&&crash8Cars[i].active&&crash8Cars[i].age>25)Crash8Retire(i);
@@ -588,19 +615,27 @@ namespace Amherst
         IEnumerator Crash8Flank(string folder){
             Crash8Clear();Crash8CarsClear();Recover();
             var run=new Crash8Run{name="three wall scrapes"};
-            float first=0,again=0,deep=0,drop=0;int crowded=0;
-            for(int pass=0;pass<3;pass++){
+            float first=0,again=0,deep=0,drop=0;int crowded=0,over=0;
+            for(int pass=0;pass<4;pass++){
                 Crash8Clear();
                 // Heading 16 degrees into a wall that runs beside the road, so the flank takes it.
                 float angle=pass<2?16:32;
                 if(pass==0)Crash8Start(40,0,-angle,20);
                 else Crash8Teleport(Crash8At(40,0),Mathf.Atan2(crash8Along.x,-crash8Along.y)-angle*Mathf.Deg2Rad,20);
-                Crash8Box(Crash8World(66,-3.2f,1.2f),Crash8Turn(0),new Vector3(.8f,2.6f,44));
+                // At 32 degrees the third pass meets the end of the wall; for the fourth it starts beside the car.
+                Crash8Box(Crash8World(pass<3?66:62,-3.2f,1.2f),Crash8Turn(0),new Vector3(.8f,2.6f,pass<3?44:52));
                 yield return Crash8Crash(run,2.4f,0,0);
+                if((chassis.rotation*Vector3.up).y<.6f){
+                    over++;int righted=crash8Righted;
+                    for(int i=0;i<900&&crash8Righted==righted;i++){motoring=true;Motor(Step,0,0,false);if(i%10==9)yield return null;}
+                    run.recovered=crash8Righted>righted;
+                    Crash8Check(run,run.recovered,"stayed on its roof");
+                }
                 for(int i=0;i<40;i++)yield return null;
                 Crash8FlankMeasure(out deep,out drop,out crowded);
                 if(pass==0)first=deep;
                 if(pass==1)again=deep;
+                if(crash16Trace){UnityEngine.Debug.Log($"CRASHTRACE pass {pass+1} ends at {Crash16Road(chassis.position)} up {Crash8F((chassis.rotation*Vector3.up).y)}");crash16Lines=0;crash16Last=null;}
                 UnityEngine.Debug.Log($"CRASHPROBE flank pass {pass+1}: depth {Crash8F(deep)} m, door lift or drop {Crash8F(drop)} m, vertices inside the wheel room {crowded}, scrapes {crash8Scrapes}, impacts {crash8Impacts} (peak dv {Crash8F(crash8PeakDv)})");
             }
             Crash8Clear();
@@ -609,6 +644,7 @@ namespace Amherst
             yield return Crash8Shot(folder,"flank-side",p+r*new Vector3(-4.6f,1.1f,0),p+r*new Vector3(0,.55f,0));
             yield return Crash8Shot(folder,"flank-close",p+r*new Vector3(-3.4f,1.7f,2.6f),p+r*new Vector3(-.6f,.5f,.2f));
             run.depth=deep;run.drivable=10;run.penetration=0;run.gain=0;run.nan=false;
+            Crash8Check(run,over==0&&run.upMin>.6f,"went over");
             Crash8Check(run,first>.008f,"no crease");
             Crash8Check(run,deep<=Crash8FlankMost+.005f,"flank too deep");
             Crash8Check(run,again<=first+.012f,"a repeated scrape keeps adding");

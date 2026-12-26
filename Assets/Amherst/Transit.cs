@@ -8,6 +8,7 @@ namespace Amherst {
         // a stop neither decodes a tile nor uploads glass on the main thread.
         sealed class Stop {
             public Mesh body,board,glass;
+            public GameObject shown;
             public Vector2 pole,c,t;
             public float height;
             public int style;
@@ -28,9 +29,24 @@ namespace Amherst {
                 uv[i]=new Vector2(r.ReadSingle(),r.ReadSingle());
                 order[i]=FlipIndex(i-i%3,i);
             }
-            var m=new Mesh{vertices=vs,uv=uv,triangles=order};
+            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=vs,uv=uv,triangles=order};
             m.RecalculateNormals();m.RecalculateTangents();m.UploadMeshData(true);
             return m;
+        }
+        // Four columns per repeat, four metres high. Mips merge distant dots.
+        static Texture2D ShelterDots(){
+            var map=new Texture2D(64,1280,TextureFormat.RGBA32,true);
+            var pixels=new Color32[64*1280];
+            for(int y=0;y<1280;y++){
+                float h=(y+.5f)/320;
+                float r=.095f+.21f*Mathf.InverseLerp(1.67f,1.34f,h);
+                for(int x=0;x<64;x++){
+                    var d=new Vector2(x%16-7.5f,y%16-7.5f)/16;
+                    pixels[y*64+x]=h>1.08f&&h<1.65f&&d.sqrMagnitude<r*r
+                        ?new Color32(207,216,212,175):new Color32(60,90,91,62);
+                }
+            }
+            map.SetPixels32(pixels);map.Apply(true,true);return map;
         }
         void LoadTransit(){
             var file=Resources.Load<TextAsset>("Transit");
@@ -52,27 +68,27 @@ namespace Amherst {
                 if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException("Trailing transit geometry");
             }
             Resources.UnloadAsset(file);
-            shelterPane=new Material(Resources.Load<Shader>("ShelterPane"));
+            // Alpha-blend the sky reflection with the dots instead of preserving full windshield highlights.
+            shelterPane=Valley.Off("shelterglass")||Valley.Off("townglass")
+                ?TownPane.Clear():new Material(Resources.Load<Material>("ShelterGlass"));
+            shelterPane.SetFloat("_Cull",0);
+            shelterPane.SetColor("_BaseColor",Color.white);
+            shelterPane.SetTexture("_BaseMap",ShelterDots());
+            shelterPane.SetTextureScale("_BaseMap",new Vector2(5,.25f));
             var cards=Resources.Load<Texture2D>("TransitCards");
             cards.filterMode=FilterMode.Trilinear;cards.anisoLevel=4;
             stopBoard=Lit(cards,.23f);
         }
+        // Normal renderers, so that a shelter stops and bounces light; shown within 210 m.
         void DrawTransit(Vector3 eye){
-            var solid=new RenderParams(walls){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true};
-            var panels=new RenderParams(shelterPane){shadowCastingMode=ShadowCastingMode.Off};
-            var cards=new RenderParams(stopBoard){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
             foreach(var s in stops){
-                var bounds=s.body.bounds;
-                if(bounds.SqrDistance(eye)>210*210)continue;
-                // Include the sign face and keep the shadow when a nearby
-                // shelter is just outside the view.
-                bounds.Expand(1.1f);
-                bool visible=GeometryUtility.TestPlanesAABB(planes,bounds);
-                if(!visible&&bounds.SqrDistance(eye)>80*80)continue;
-                Graphics.RenderMesh(solid,s.body,0,Matrix4x4.identity);
-                if(!visible)continue;
-                Graphics.RenderMesh(cards,s.board,0,Matrix4x4.identity);
-                if(s.glass!=null)Graphics.RenderMesh(panels,s.glass,0,Matrix4x4.identity);
+                bool show=s.body.bounds.SqrDistance(eye)<=210*210;
+                if(show&&s.shown==null){
+                    s.shown=Make(transform,"Bus stop",s.body,walls);
+                    if(s.board!=null)Make(s.shown.transform,"Cards",s.board,stopBoard).GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+                    if(s.glass!=null)Make(s.shown.transform,"Panes",s.glass,shelterPane).GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+                }
+                if(s.shown!=null&&s.shown.activeSelf!=show)s.shown.SetActive(show);
             }
         }
         float ShelterFloor(Vector2 p,float top){
@@ -109,6 +125,7 @@ namespace Amherst {
                 if(s==null)continue;
                 Destroy(s.body);Destroy(s.glass);Destroy(s.board);
             }
+            if(shelterPane)Destroy(shelterPane.GetTexture("_BaseMap"));
             Destroy(shelterPane);Destroy(stopBoard);
         }
     }

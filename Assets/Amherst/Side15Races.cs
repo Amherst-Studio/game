@@ -387,7 +387,7 @@ namespace Amherst
             side15ArchMat=Valley.NewMaterial("LitEmissive");
             if(side15ArchMat==null)return;
             side15ArchMat.SetColor("_BaseColor",new Color(.16f,.38f,.36f));
-            side15ArchMat.SetColor("_EmissiveColor",new Color(.18f,.52f,.48f)*36f);
+            LitGlow.Set(side15ArchMat,new Color(.18f,.52f,.48f)*36f);
             side15ArchMat.SetFloat("_Smoothness",.28f);
         }
 
@@ -469,10 +469,11 @@ namespace Amherst
 
         static Material Side15FleetPaintMat(Material template,Texture2D palette,Texture2D mask,Texture2D lamps){
             var paint=new Material(template){enableInstancing=true};
-            paint.SetTexture("_BaseColorMap",palette);
-            paint.SetTexture("_MaskMap",mask);
-            paint.SetTexture("_EmissiveColorMap",lamps);
-            paint.SetColor("_EmissiveColor",Color.white*6200);
+            paint.SetTexture("_BaseMap",palette);
+            paint.SetTexture("_MetallicGlossMap",mask);
+            paint.SetTexture("_OcclusionMap",mask);
+            paint.SetTexture("_EmissionMap",lamps);
+            LitGlow.Set(paint,Color.white*6200);
             return paint;
         }
 
@@ -496,7 +497,7 @@ namespace Amherst
             }
             var ids=new ushort[len];
             System.Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
-            var mesh=new Mesh{name=name,vertices=p,normals=normals,uv=uv};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
             mesh.SetIndices(ids,MeshTopology.Triangles,0);mesh.RecalculateBounds();
             return mesh;
         }

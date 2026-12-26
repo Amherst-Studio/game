@@ -50,7 +50,7 @@ namespace Amherst {
                 new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.SNorm8,4),
                 new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.UNorm16,2)};
             for(int i=0;i<PaintTiles;i++){
-                var mesh=approach[i]=new Mesh{name="Approach markings"};
+                var mesh=approach[i]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Approach markings"};
                 mesh.MarkDynamic();
                 mesh.SetVertexBufferParams(TileVertices,layout);
                 mesh.SetIndexBufferParams(TileVertices,IndexFormat.UInt16);

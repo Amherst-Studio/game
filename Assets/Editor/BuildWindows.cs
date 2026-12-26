@@ -16,22 +16,23 @@ public static class BuildWindows
 
     [MenuItem("Amherst/Build for Windows")]
     public static void Player(){
+        bool staticBatching=PlayerSettings.GetStaticBatchingForPlatform(Target);
         bool defaultApis=PlayerSettings.GetUseDefaultGraphicsAPIs(Target);
         var apis=PlayerSettings.GetGraphicsAPIs(Target);
         var backend=PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
         BuildReport report;
         try{
-            BuildAmherst.contentOnly=true;
-            BuildAmherst.Mac();
+            var scenes=BuildAmherst.Ready();
+            PlayerSettings.SetStaticBatchingForPlatform(Target,false);
             PlayerSettings.SetUseDefaultGraphicsAPIs(Target,false);
             PlayerSettings.SetGraphicsAPIs(Target,new[]{GraphicsDeviceType.Direct3D12,GraphicsDeviceType.Direct3D11});
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,ScriptingImplementation.Mono2x);
             report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
-                scenes=new[]{"Assets/Amherst.unity"},locationPathName=Path.GetFullPath(Output),
+                scenes=scenes,locationPathName=Path.GetFullPath(Output),
                 target=Target,options=BuildOptions.CompressWithLz4
             });
         }finally{
-            BuildAmherst.contentOnly=false;
+            PlayerSettings.SetStaticBatchingForPlatform(Target,staticBatching);
             PlayerSettings.SetGraphicsAPIs(Target,apis);
             PlayerSettings.SetUseDefaultGraphicsAPIs(Target,defaultApis);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,backend);

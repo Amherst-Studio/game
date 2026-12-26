@@ -14,7 +14,6 @@ namespace Amherst
         const int Width=218,Height=150,Side=48;
         internal sealed class Sector {
             public Vector3[] points;
-            public Vector2[] depths;
             public int[] indices;
         }
         sealed class Page {
@@ -52,12 +51,11 @@ namespace Amherst
                 int body=r.ReadByte(),v=r.ReadInt32(),n=r.ReadInt32();
                 if(body<1||body>bodies||v<3||v>65535||n%3!=0||n<3||n>v*9)
                     throw new InvalidDataException("Lake patch");
-                var mesh=new Sector{points=new Vector3[v],depths=new Vector2[v],indices=new int[n]};
+                var mesh=new Sector{points=new Vector3[v],indices=new int[n]};
                 var data=r.ReadBytes(12*v);var ix=r.ReadBytes(2*n);
                 if(data.Length!=12*v||ix.Length!=2*n)throw new EndOfStreamException("Lake geometry");
                 for(int j=0;j<v;j++){
                     mesh.points[j]=new Vector3(BitConverter.ToSingle(data,j*12),levels[body],-BitConverter.ToSingle(data,j*12+4));
-                    mesh.depths[j]=new Vector2(BitConverter.ToSingle(data,j*12+8),body==5?2:1);
                 }
                 for(int j=0;j<n;j++){
                     int id=ix[j*2]|ix[j*2+1]<<8;
@@ -121,9 +119,22 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         readonly List<Mesh> openWater=new List<Mesh>();
+        // Shared world-space mapping keeps ripples continuous across streamed tile seams.
+        static void WaterFrame(Mesh mesh,IList<Vector3> points){
+            var uv=new Vector2[points.Count];
+            var normals=new Vector3[points.Count];
+            var tangents=new Vector4[points.Count];
+            for(int i=0;i<points.Count;i++){
+                uv[i]=new Vector2(points[i].x,points[i].z)/6;
+                normals[i]=Vector3.up;
+                tangents[i]=new Vector4(1,0,0,-1);
+            }
+            mesh.uv=uv;mesh.normals=normals;mesh.tangents=tangents;
+        }
         void ReservoirSurfaces(){
             foreach(var data in Data.lakes.sectors){
-                var wet=new Mesh{vertices=data.points,uv=data.depths,triangles=data.indices};
+                var wet=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=data.points,triangles=data.indices};
+                WaterFrame(wet,data.points);
                 wet.RecalculateBounds();wet.UploadMeshData(true);
                 var face=Make(transform,"Reservoir · open water",wet,lake);
                 face.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;

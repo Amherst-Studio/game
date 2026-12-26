@@ -6,24 +6,26 @@ using UnityEngine.Rendering;
 namespace Amherst
 {
     // Skid marks, tyre smoke, dust and spray from the real slip of each wheel. Fixed pools:
-    // one ring mesh for the marks, three instanced billboard sets. -nomarks and -nopuffs.
+    // one ring mesh for the marks, one dynamic billboard mesh. -nomarks and -nopuffs.
     public sealed partial class Homecoming
     {
         const int Drive10Quads=3072,Drive10Puffs=220;
         [StructLayout(LayoutKind.Sequential)]
-        struct Drive10Vertex { public Vector3 at;public Color32 tint;public Vector2 uv;public float born; }
+        struct Drive10Vertex { public Vector3 at;public Color32 tint;public Vector2 uv; }
+        struct Drive10MarkFade { public float born;public byte start,end; }
         struct Drive10Trail { public Vector3 left,right,at;public float run;public byte strength;public bool live; }
         struct Drive10Puff { public Vector3 at,velocity;public float life,span,size,alpha; }
         Drive10Vertex[] drive10Verts;
-        Mesh drive10Marks,drive10Quad;
-        Material drive10Skid;
-        readonly Material[] drive10Inks=new Material[3];   // smoke, dust, spray
+        Mesh drive10Marks,drive10Cards;
+        Texture2D drive10Tread,drive10Smoke;
+        Material drive10Skid,drive10Ink;
+        readonly Drive10MarkFade[] drive10Fades=new Drive10MarkFade[Drive10Quads];
         readonly Drive10Trail[] drive10Trails=new Drive10Trail[4];
         readonly Drive10Puff[] drive10Bits=new Drive10Puff[3*Drive10Puffs];
-        readonly Matrix4x4[] drive10Poses=new Matrix4x4[Drive10Puffs];
+        readonly Drive10Vertex[] drive10Sprites=new Drive10Vertex[3*Drive10Puffs*4];
         readonly int[] drive10NextPuff=new int[3];
         readonly float[] drive10Owed=new float[12];
-        int drive10Head,drive10From,drive10Dirty,drive10Laid,drive10Seed,drive10Alive;
+        int drive10Head,drive10Laid,drive10Seed,drive10Alive;
         bool drive10FxBuilt,drive10FxFailed;
         long drive10LateTicks,drive10LateWorst;int drive10LateCount;
 
@@ -31,33 +33,60 @@ namespace Amherst
             if(drive10FxBuilt)return !drive10FxFailed;
             drive10FxBuilt=true;
             drive10Skid=Valley.NewMaterial("Drive10Skid");
-            for(int i=0;i<3;i++){drive10Inks[i]=Valley.NewMaterial("Drive10Puff");drive10Inks[i].enableInstancing=true;}
-            if(!drive10Skid||drive10Skid.shader.name!="Amherst/Fx/Drive10Skid"||drive10Inks[0].shader.name!="Amherst/Fx/Drive10Puff"){
+            drive10Ink=Valley.NewMaterial("Drive10Puff");
+            if(!drive10Skid||!drive10Ink||!drive10Skid.shader.isSupported||!drive10Ink.shader.isSupported){
                 UnityEngine.Debug.LogWarning("AMHERST drive10 effects missing their shaders");drive10FxFailed=true;return false;
             }
+            drive10Skid.SetTexture("_BaseMap",drive10Tread=Drive10Mask(true));
+            drive10Ink.SetTexture("_BaseMap",drive10Smoke=Drive10Mask(false));
             drive10Verts=new Drive10Vertex[Drive10Quads*4];
-            drive10Marks=new Mesh{name="Skid marks"};
-            drive10Marks.MarkDynamic();
-            drive10Marks.SetVertexBufferParams(drive10Verts.Length,
+            drive10Marks=Drive10Mesh("Skid marks",Drive10Quads);
+            drive10Cards=Drive10Mesh("Smoke, dust and spray",3*Drive10Puffs);
+            return true;
+        }
+        // Bake the cross-section and grain once. The ribbon repeats every four metres.
+        static Texture2D Drive10Mask(bool tread){
+            const int size=128;
+            var map=new Texture2D(size,size,TextureFormat.RGBA32,true,true){
+                name=tread?"Tyre tread":"Puff falloff",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+            if(tread)map.wrapModeV=TextureWrapMode.Repeat;
+            var pixels=new Color32[size*size];
+            for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+                float u=(x+.5f)/size,v=(y+.5f)/size,a,lit=1;
+                if(tread){
+                    float edge=Mathf.SmoothStep(0,1,Mathf.Min(u,1-u)/.16f);
+                    float groove=1-.45f*Mathf.SmoothStep(0,1,(Mathf.Cos(u*25.13f)-.55f)/.35f);
+                    float grain=.72f+.55f*Valley.Hash01((int)(u*14),(int)(v*88));
+                    a=edge*groove*grain*.92f;
+                }else{
+                    u=u*2-1;v=v*2-1;
+                    float lump=.65f*Mathf.PerlinNoise(7+u*2.3f,7+v*2.3f)+.35f*Mathf.PerlinNoise(14+u*5.1f,14+v*5.1f);
+                    float edge=Mathf.Clamp01((1-Mathf.Sqrt(u*u+v*v))*1.5f);
+                    a=edge*edge*(lump*1.5f+.15f);
+                    lit=.86f+.24f*lump+.1f*v;
+                }
+                pixels[y*size+x]=new Color(lit,lit,lit,Mathf.Clamp01(a));
+            }
+            map.SetPixels32(pixels);map.Apply(true,true);
+            return map;
+        }
+        static Mesh Drive10Mesh(string name,int capacity){
+            var mesh=new Mesh{name=name};
+            mesh.MarkDynamic();
+            mesh.SetVertexBufferParams(capacity*4,
                 new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3),
                 new VertexAttributeDescriptor(VertexAttribute.Color,VertexAttributeFormat.UNorm8,4),
-                new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2),
-                new VertexAttributeDescriptor(VertexAttribute.TexCoord1,VertexAttributeFormat.Float32,1));
-            drive10Marks.SetVertexBufferData(drive10Verts,0,0,drive10Verts.Length);
-            var index=new int[Drive10Quads*6];
-            for(int q=0;q<Drive10Quads;q++){
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
+            var index=new int[capacity*6];
+            for(int q=0;q<capacity;q++){
                 int v=q*4,n=q*6;
                 index[n]=v;index[n+1]=v+2;index[n+2]=v+1;index[n+3]=v+1;index[n+4]=v+2;index[n+5]=v+3;
             }
-            drive10Marks.SetIndexBufferParams(index.Length,IndexFormat.UInt32);
-            drive10Marks.SetIndexBufferData(index,0,0,index.Length);
-            drive10Marks.subMeshCount=1;
-            drive10Marks.SetSubMesh(0,new SubMeshDescriptor(0,index.Length),MeshUpdateFlags.DontRecalculateBounds);
-            drive10Marks.bounds=new Bounds(Vector3.zero,Vector3.one*90000);
-            drive10Quad=new Mesh{name="Puff card",vertices=new[]{new Vector3(-1,-1,0),new Vector3(-1,1,0),new Vector3(1,1,0),new Vector3(1,-1,0)},
-                triangles=new[]{0,1,2,0,2,3}};
-            drive10Quad.bounds=new Bounds(Vector3.zero,Vector3.one*4);
-            return true;
+            mesh.SetIndexBufferParams(index.Length,IndexFormat.UInt32);
+            mesh.SetIndexBufferData(index,0,0,index.Length);
+            mesh.subMeshCount=1;
+            mesh.bounds=new Bounds(Vector3.zero,Vector3.one*90000);
+            return mesh;
         }
         // Lays a ribbon behind each sliding wheel. Called at the physics rate; a quad every 30 cm.
         void Drive10Mark(){
@@ -95,15 +124,15 @@ namespace Amherst
                 if(far<.3f)continue;
                 int v=drive10Head*4;
                 float born=Valley.Time,run=trail.run+far;
-                var from=tint;from.a=trail.strength;var to=tint;to.a=alpha;
+                drive10Fades[drive10Head]=new Drive10MarkFade{born=born,start=trail.strength,end=alpha};
                 Vector3 left=at-side,right=at+side;
-                drive10Verts[v]=new Drive10Vertex{at=trail.left,tint=from,uv=new Vector2(0,trail.run),born=born};
-                drive10Verts[v+1]=new Drive10Vertex{at=trail.right,tint=from,uv=new Vector2(1,trail.run),born=born};
-                drive10Verts[v+2]=new Drive10Vertex{at=left,tint=to,uv=new Vector2(0,run),born=born};
-                drive10Verts[v+3]=new Drive10Vertex{at=right,tint=to,uv=new Vector2(1,run),born=born};
+                drive10Verts[v]=new Drive10Vertex{at=trail.left,tint=tint,uv=new Vector2(0,trail.run*.25f)};
+                drive10Verts[v+1]=new Drive10Vertex{at=trail.right,tint=tint,uv=new Vector2(1,trail.run*.25f)};
+                drive10Verts[v+2]=new Drive10Vertex{at=left,tint=tint,uv=new Vector2(0,run*.25f)};
+                drive10Verts[v+3]=new Drive10Vertex{at=right,tint=tint,uv=new Vector2(1,run*.25f)};
                 trail.at=at;trail.left=left;trail.right=right;trail.strength=alpha;trail.run=run;
                 drive10Head=(drive10Head+1)%Drive10Quads;
-                drive10Dirty=Mathf.Min(drive10Dirty+1,Drive10Quads);drive10Laid++;
+                drive10Laid++;
             }
         }
         float Drive10Random()=>Valley.Hash01(++drive10Seed,41);
@@ -132,7 +161,6 @@ namespace Amherst
             }else for(int i=0;i<4;i++)drive10Trails[i].live=false;
             if(Drive10FxReady()){
                 if(live&&dt>0&&!Valley.Off("puffs"))Drive10Sources(dt);
-                Drive10Upload();
                 Drive10Draw(dt);
             }
             long spent=Stopwatch.GetTimestamp()-began;
@@ -161,31 +189,37 @@ namespace Amherst
                 }
             }
         }
-        void Drive10Upload(){
-            if(drive10Dirty>0){
-                const MeshUpdateFlags keep=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
-                int count=drive10Dirty,first=drive10From;
-                if(count>=Drive10Quads)drive10Marks.SetVertexBufferData(drive10Verts,0,0,drive10Verts.Length,0,keep);
-                else{
-                    int head=Mathf.Min(count,Drive10Quads-first);
-                    drive10Marks.SetVertexBufferData(drive10Verts,first*4,first*4,head*4,0,keep);
-                    if(count>head)drive10Marks.SetVertexBufferData(drive10Verts,0,0,(count-head)*4,0,keep);
-                }
-                drive10Dirty=0;
-            }
-            drive10From=drive10Head;
+        static void Drive10Upload(Mesh mesh,Material ink,Drive10Vertex[] verts,int count,Bounds bounds){
+            if(count==0)return;
+            const MeshUpdateFlags keep=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
+            mesh.SetVertexBufferData(verts,0,0,count*4,0,keep);
+            mesh.SetSubMesh(0,new SubMeshDescriptor(0,count*6){vertexCount=count*4,bounds=bounds},keep);
+            var rp=new RenderParams(ink){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,worldBounds=bounds};
+            Graphics.RenderMesh(rp,mesh,0,Matrix4x4.identity);
         }
         void Drive10Draw(float dt){
-            var bounds=new Bounds(lens.transform.position,Vector3.one*900);
-            if(drive10Laid>0){
-                drive10Skid.SetFloat("_Drive10Now",Valley.Time);
-                var marks=new RenderParams(drive10Skid){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,worldBounds=bounds};
-                Graphics.RenderMesh(marks,drive10Marks,0,Matrix4x4.identity);
+            var eye=lens.transform.position;
+            var bounds=new Bounds(eye,Vector3.one*900);
+            float fog=Valley.FogDensity*.6f;
+            int marks=Mathf.Min(drive10Laid,Drive10Quads);
+            if(marks>0&&Valley.Time-drive10Fades[(drive10Head+Drive10Quads-1)%Drive10Quads].born<150){
+                for(int q=0;q<marks;q++){
+                    var fade=drive10Fades[q];
+                    int v=q*4;
+                    float factor=Mathf.SmoothStep(1,0,(Valley.Time-fade.born-60)/90);
+                    if(factor>0)factor*=Mathf.Exp(-Vector3.Distance(eye,drive10Verts[v].at)*fog);
+                    drive10Verts[v].tint.a=drive10Verts[v+1].tint.a=(byte)(fade.start*factor);
+                    drive10Verts[v+2].tint.a=drive10Verts[v+3].tint.a=(byte)(fade.end*factor);
+                }
+                Drive10Upload(drive10Marks,drive10Skid,drive10Verts,marks,bounds);
             }
+            var right=lens.transform.right;
+            var up=lens.transform.up;
             float night=Mathf.Clamp01(Valley.Night);
             drive10Alive=0;
             for(int kind=0;kind<3;kind++){
-                int n=0;
+                var tint=kind==0?new Color(.62f,.62f,.64f):kind==1?new Color(.36f,.29f,.2f):new Color(.5f,.56f,.62f);
+                tint*=Mathf.Lerp(1,.1f,night);
                 for(int k=0;k<Drive10Puffs;k++){
                     ref var bit=ref drive10Bits[kind*Drive10Puffs+k];
                     if(bit.life<=0)continue;
@@ -197,24 +231,28 @@ namespace Amherst
                     float age=1-bit.life/bit.span;
                     float size=bit.size*(1+age*(kind==2?1.6f:3.2f));
                     float alpha=bit.alpha*Mathf.Clamp01(age*7)*(1-age)*(1-age*.3f);
-                    var pose=Matrix4x4.identity;
-                    pose.m00=size;pose.m11=alpha+.0001f;pose.m22=1;
-                    pose.m03=bit.at.x;pose.m13=bit.at.y;pose.m23=bit.at.z;
-                    drive10Poses[n++]=pose;
+                    float distance=Vector3.Distance(eye,bit.at);
+                    tint.a=alpha*Mathf.Clamp01((distance-1.2f)*.6f)*Mathf.Exp(-distance*fog);
+                    // Vary orientation without disturbing the wheel simulation's random stream.
+                    float angle=k*2.4f;
+                    var x=(right*Mathf.Cos(angle)+up*Mathf.Sin(angle))*size;
+                    var y=(up*Mathf.Cos(angle)-right*Mathf.Sin(angle))*size;
+                    int v=drive10Alive++*4;
+                    drive10Sprites[v]=new Drive10Vertex{at=bit.at-x-y,tint=tint,uv=Vector2.zero};
+                    drive10Sprites[v+1]=new Drive10Vertex{at=bit.at+x-y,tint=tint,uv=Vector2.right};
+                    drive10Sprites[v+2]=new Drive10Vertex{at=bit.at-x+y,tint=tint,uv=Vector2.up};
+                    drive10Sprites[v+3]=new Drive10Vertex{at=bit.at+x+y,tint=tint,uv=Vector2.one};
                 }
-                if(n==0)continue;
-                drive10Alive+=n;
-                var tint=kind==0?new Color(.62f,.62f,.64f):kind==1?new Color(.36f,.29f,.2f):new Color(.5f,.56f,.62f);
-                drive10Inks[kind].SetColor("_Tint",tint*Mathf.Lerp(1,.1f,night));
-                var rp=new RenderParams(drive10Inks[kind]){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,worldBounds=bounds};
-                Graphics.RenderMeshInstanced(rp,drive10Quad,0,drive10Poses,n);
             }
+            Drive10Upload(drive10Cards,drive10Ink,drive10Sprites,drive10Alive,bounds);
         }
         void Drive10Dispose(){
             if(drive10Marks)Destroy(drive10Marks);
-            if(drive10Quad)Destroy(drive10Quad);
+            if(drive10Cards)Destroy(drive10Cards);
+            if(drive10Tread)Destroy(drive10Tread);
+            if(drive10Smoke)Destroy(drive10Smoke);
             if(drive10Skid)Destroy(drive10Skid);
-            foreach(var m in drive10Inks)if(m)Destroy(m);
+            if(drive10Ink)Destroy(drive10Ink);
         }
     }
 }

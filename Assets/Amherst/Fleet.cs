@@ -67,7 +67,7 @@ namespace Amherst {
                     uv[i]=new Vector2((data[j+6]+.5f)/entries,pane?data[j+7]:.5f);
                 }
                 var ids=new ushort[len];Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
-                var mesh=Keep(new Mesh{name=name,vertices=p,normals=normals,uv=uv});
+                var mesh=Keep(new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv});
                 mesh.SetIndices(ids,MeshTopology.Triangles,0);mesh.UploadMeshData(!keep);
                 return mesh;
             }
@@ -96,10 +96,10 @@ namespace Amherst {
                         var palette=Table(baseColors,false);
                         for(int k=0;k<3;k++){
                             var paint=colors[k*liveries+j]=Keep(new Material(template){enableInstancing=true});
-                            paint.SetTexture("_BaseColorMap",palette);
-                            paint.SetTexture("_MaskMap",finish);
-                            paint.SetTexture("_EmissiveColorMap",k==2?stopped:lamps);
-                            paint.SetColor("_EmissiveColor",k==0?Color.black:Color.white*6200);
+                            paint.SetTexture("_BaseMap",palette);
+                            paint.SetTexture("_MetallicGlossMap",finish);paint.SetTexture("_OcclusionMap",finish);
+                            paint.SetTexture("_EmissionMap",k==2?stopped:lamps);
+                            LitGlow.Set(paint,k==0?Color.black:Color.white*6200);
                         }
                     }
                     for(int i=0;i<Shapes;i++){
@@ -118,10 +118,26 @@ namespace Amherst {
                 }
                 Resources.UnloadAsset(src);
                 Car10Motion();
-                glass=Keep(new Material(Resources.Load<Material>("AutoGlass")));
+                glass=Keep(TownPane.Clear());
                 shade=Keep(new Material(Resources.Load<Material>("TireShade")));
                 const float w=1.49f,l=1.19f;
-                ground=Keep(new Mesh{name="Contact",vertices=new[]{new Vector3(-w,0,-l),new Vector3(-w,0,l),
+                // All contacts, including the school buses, use signed local UVs.
+                const int side=128;
+                var contactMask=Keep(new Texture2D(side,side,TextureFormat.RGBA32,true,true){
+                    wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear});
+                var pixels=new Color32[side*side];
+                for(int i=0;i<pixels.Length;i++){
+                    float x=w*Mathf.Abs(2*((i%side+.5f)/side)-1),y=l*Mathf.Abs(2*((i/side+.5f)/side)-1);
+                    float body=new Vector2(Mathf.Max(x-.51f,0)*1.1f,Mathf.Max(y-.69f,0)*2.1f).magnitude;
+                    float wheel=new Vector2(x-.849f,(y-.595f)*1.61f).magnitude;
+                    float alpha=.48f*Mathf.SmoothStep(1,0,(body-.11f)/.78f)+.42f*Mathf.SmoothStep(1,0,(wheel-.052f)/.192f);
+                    pixels[i]=new Color(0,0,0,alpha);
+                }
+                contactMask.SetPixels32(pixels);contactMask.Apply(true,true);
+                shade.SetTexture("_BaseMap",contactMask);
+                shade.SetTextureScale("_BaseMap",new Vector2(.5f/w,.5f/l));
+                shade.SetTextureOffset("_BaseMap",new Vector2(.5f,.5f));
+                ground=Keep(new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Contact",vertices=new[]{new Vector3(-w,0,-l),new Vector3(-w,0,l),
                     new Vector3(w,0,l),new Vector3(w,0,-l)},
                     uv=new[]{new Vector2(-w,-l),new Vector2(-w,l),new Vector2(w,l),new Vector2(w,-l)},triangles=new[]{0,1,2,2,3,0}});
                 ground.UploadMeshData(true);
@@ -130,13 +146,6 @@ namespace Amherst {
             public void Sizes(float[] length,float[] width){
                 // The file stores half extents; callers want whole body sizes.
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
-            }
-            public void Sky(Texture sky,bool day,int weather,Vector3 sun){
-                glass.SetTexture("_SkyLayer",sky);
-                glass.SetFloat("_Grey",weather==0?0:1);
-                glass.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
-                glass.SetFloat("_Evening",day?0:1);
-                glass.SetVector("_SunVector",sun);
             }
             public void Reset(){
                 near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();Car10Turn();
@@ -196,6 +205,9 @@ namespace Amherst {
                     Graphics.RenderMeshInstanced(rp,mesh,0,poses,count);
                 }
             }
+            public void Dented(Mesh shell,Material paint,in Matrix4x4 now,in Matrix4x4 was)=>
+                Graphics.RenderMesh(new RenderParams(paint){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
+                    motionVectorMode=car10Off?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object},shell,0,now,was);
             public void Draw(Matrix4x4 playerContact){
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
@@ -208,12 +220,8 @@ namespace Amherst {
                     Render(q.tires,colors[0],q.tire,shadows,q.moving);
                     Render(q.panes,glass,q.windows,false,false);
                 }
-                foreach(var car in dented){
-                    Car10Count(car.shell,1);
-                    Graphics.RenderMesh(new RenderParams(car.paint){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
-                        motionVectorMode=car10Off?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object},car.shell,0,car.pose,car.was);
-                }
-                if(ContactCars14==null||!ContactCars14(contact))Render(contact,shade,ground,false);
+                foreach(var car in dented){Car10Count(car.shell,1);Dented(car.shell,car.paint,car.pose,car.was);}
+                Render(contact,shade,ground,false);
             }
             public void Release(){foreach(var obj in owned)Object.Destroy(obj);}
         }

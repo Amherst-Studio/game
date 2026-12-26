@@ -46,10 +46,10 @@ namespace Amherst
             crash8Soft=new Texture2D(n,n,TextureFormat.RGBA32,true,false){name="Crash8 puff",wrapMode=TextureWrapMode.Clamp};
             crash8Soft.SetPixels32(pixels);crash8Soft.Apply(true,true);
             crash8Meshes[Crash8Warn]=Crash8Tetra("Hazard",new Vector3(0,.6f,0),new Vector3(.8f,-.3f,.25f),new Vector3(-.8f,-.3f,.25f),new Vector3(0,-.1f,-.6f));
-            var spark=Valley.NewMaterial("Unlit");spark.SetColor("_UnlitColor",new Color(9,4.2f,.9f));
+            var spark=Valley.NewMaterial("Unlit");spark.SetColor("_BaseColor",new Color(9,4.2f,.9f));
             Material Puff(Color tint){
-                var m=Valley.NewMaterial("LitTransparent");m.SetTexture("_BaseColorMap",crash8Soft);m.SetColor("_BaseColor",tint);
-                m.SetFloat("_Smoothness",0);m.SetFloat("_DoubleSidedEnable",1);m.SetFloat("_CullMode",0);m.SetFloat("_CullModeForward",0);
+                var m=Valley.NewMaterial("LitTransparent");m.SetTexture("_BaseMap",crash8Soft);m.SetColor("_BaseColor",tint);
+                m.SetFloat("_Smoothness",0);m.SetFloat("_Cull",0);
                 return m;
             }
             Material glass;
@@ -61,9 +61,9 @@ namespace Amherst
                 crash8Meshes[Crash8Glassy]=Crash8Chips();
                 glass=Valley.NewMaterial("LitTransparent");glass.SetColor("_BaseColor",new Color(.78f,.86f,.84f,.26f));
                 glass.SetFloat("_Smoothness",.97f);glass.SetFloat("_Metallic",0);
-                glass.SetFloat("_DoubleSidedEnable",1);glass.SetFloat("_CullMode",0);glass.SetFloat("_CullModeForward",0);
+                glass.SetFloat("_Cull",0);
             }
-            var amber=Valley.NewMaterial("Unlit");amber.SetColor("_UnlitColor",new Color(4.5f,1.7f,.04f));
+            var amber=Valley.NewMaterial("Unlit");amber.SetColor("_BaseColor",new Color(4.5f,1.7f,.04f));
             crash8Inks[Crash8Sparky]=spark;crash8Inks[Crash8Dusty]=Puff(new Color(.46f,.41f,.34f,.5f));crash8Inks[Crash8Glassy]=glass;
             crash8Inks[Crash8Steamy]=Puff(new Color(.8f,.82f,.85f,.36f));crash8Inks[Crash8Warn]=amber;
             foreach(var m in crash8Inks)m.enableInstancing=true;
@@ -129,17 +129,17 @@ namespace Amherst
         // No hit-stop: holding the world for a moment read as a stutter to the owner (24 Dec).
         // What a player can feel instead is a slow frame, so the frames after a hit are watched.
         float crash8WatchLeft,crash8WatchWorst,crash8WatchDv,crash8FrameUsual=.0167f;
-        int crash8WatchSlow;
+        int crash8WatchSlow,crash8WatchGC;
         void Crash8WatchFrames(){
             float now=Time.unscaledDeltaTime;
             if(crash8WatchLeft<=0){crash8FrameUsual=Mathf.Lerp(crash8FrameUsual,Mathf.Min(now,.05f),.05f);return;}
             crash8WatchWorst=Mathf.Max(crash8WatchWorst,now);
             if(now>crash8FrameUsual*1.6f)crash8WatchSlow++;
             crash8WatchLeft-=now;
-            if(crash8WatchLeft<=0)UnityEngine.Debug.Log($"AMHERST crash frames: hit {crash8WatchDv:F1} m/s, usual {crash8FrameUsual*1000:F1} ms, worst {crash8WatchWorst*1000:F1} ms, slow {crash8WatchSlow}");
+            if(crash8WatchLeft<=0)UnityEngine.Debug.Log($"AMHERST crash frames: hit {crash8WatchDv:F1} m/s, usual {crash8FrameUsual*1000:F1} ms, worst {crash8WatchWorst*1000:F1} ms, slow {crash8WatchSlow}, collections {System.GC.CollectionCount(0)-crash8WatchGC}");
         }
         void Crash8Shake(float dv){
-            if(dv>4&&crash8WatchLeft<=0){crash8WatchLeft=.7f;crash8WatchWorst=0;crash8WatchSlow=0;crash8WatchDv=dv;}
+            if(dv>4&&crash8WatchLeft<=0){crash8WatchLeft=.7f;crash8WatchWorst=0;crash8WatchSlow=0;crash8WatchDv=dv;crash8WatchGC=System.GC.CollectionCount(0);}
             if(Valley.Off("shake"))return;
             crash8Quake=Mathf.Max(crash8Quake,Mathf.Clamp01((dv-.8f)/13));
         }
@@ -222,14 +222,10 @@ namespace Amherst
         }
         // Struck cars flash their own amber lamps (the same glow the indicators use).
         // -nohazardfix brings the old solid markers back.
-        Material crash8Blinker;
+        EffectCards crash8Blinker;
         void Crash8Hazards(){
             if(Mathf.Repeat(Valley.Time*1.5f,1)>.55f)return;
-            bool glow=!Valley.Off("hazardfix")&&lampQuad!=null;
-            if(glow&&crash8Blinker==null){
-                crash8Blinker=Valley.NewMaterial("CarLampGlow");
-                crash8Blinker.SetFloat("_Size",.3f);crash8Blinker.enableInstancing=true;
-            }
+            bool glow=!Valley.Off("hazardfix")&&lampReady;
             int n=0;
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
@@ -243,10 +239,17 @@ namespace Amherst
                 }
             }
             if(n==0)return;
-            if(glow)crash8Blinker.SetColor("_Tint",new Color(1,.42f,.01f)*Mathf.Lerp(2.6f,5,Valley.Night));
-            var rp=new RenderParams(glow?crash8Blinker:crash8Inks[Crash8Warn]){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,
+            if(glow){
+                crash8Blinker??=new EffectCards(Valley.NewMaterial("CarLampGlow"),EffectCards.Shape.Lamp);
+                crash8Blinker.Begin(lens);
+                var tint=new Color(1,.42f,.01f)*Mathf.Lerp(2.6f,5,Valley.Night);
+                for(int i=0;i<n;i++)crash8Blinker.Car(crash8Poses[i],.3f,tint);
+                crash8Blinker.Draw(lens);
+                return;
+            }
+            var rp=new RenderParams(crash8Inks[Crash8Warn]){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,
                 worldBounds=new Bounds(lens.transform.position,Vector3.one*800)};
-            Graphics.RenderMeshInstanced(rp,glow?lampQuad:crash8Meshes[Crash8Warn],0,crash8Poses,n);
+            Graphics.RenderMeshInstanced(rp,crash8Meshes[Crash8Warn],0,crash8Poses,n);
         }
         void Crash8Dispose(){
             Crash8CarsDispose();Crash8DamageDispose();
@@ -254,7 +257,7 @@ namespace Amherst
             if(crash8Soft)Destroy(crash8Soft);
             foreach(var m in crash8Inks)if(m)Destroy(m);
             if(crash8Skin)Destroy(crash8Skin);
-            if(crash8Blinker)Destroy(crash8Blinker);
+            crash8Blinker?.Release();crash8Blinker=null;
         }
     }
 }
