@@ -49,6 +49,13 @@ namespace Amherst
                 }
                 break;
             }
+            // The player's own car, left standing somewhere: it hides a figure as well as a wall does.
+            if(car!=null&&car.gameObject.activeInHierarchy){
+                var at=car.position;var ahead=car.forward;
+                var c=new Vector2(at.x,-at.z);
+                if((c-mid).sqrMagnitude<(radius+3)*(radius+3))
+                    into.Add(new Echo17Block{c=c,axis=new Vector2(ahead.x,-ahead.z).normalized,hx=2.3f,hz=1.05f,y0=at.y-.5f,y1=at.y+1.4f});
+            }
             yield return true;
             foreach(var step in town.Echo17Plants(mid,radius,into))yield return step;
         }
@@ -392,7 +399,7 @@ namespace Amherst
         internal float DriftFar;
         Light keyLight,rimLight;
         internal double WorstSlice,SliceTotal;
-        internal int Slices,Refused,AsideSteps,Over,OverWithGc;
+        internal int Slices,Refused,RefusedRoad,AsideSteps,Over,OverWithGc;
         internal string Chosen="",WorstAt="";
         string phase="";
 
@@ -430,12 +437,19 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot(){
             if(live!=null||Valley.Headless)return;
-            bool probe=Valley.Has("-echo17Probe");
-            if(!probe&&(Valley.Testing||Valley.Off("echo17")||Valley.Off("events")))return;
+            if(!Wanted(Valley.Has,Valley.Testing,Valley.Off("echo17")||Valley.Off("events"),out bool probe))return;
             var go=new GameObject("The Echo");
             DontDestroyOnLoad(go);
             live=go.AddComponent<Echo17Host>();
             live.probe=probe;
+        }
+
+        // The self-test only under -amherstTest: without it there is a real microphone and a real save.
+        // Never on a dedicated server: nobody plays at that computer.
+        internal static bool Wanted(Func<string,bool> has,bool testing,bool off,out bool probe){
+            probe=testing&&has("-echo17Probe");
+            if(has("-coop16Server")||has("-coop16ServerProbe"))return false;
+            return probe||!testing&&!off;
         }
 
         void Awake(){
@@ -473,7 +487,8 @@ namespace Amherst
         }
 
         void Release(){
-            if(listening&&mic!=null)mic.Stop();
+            // Whatever the reason: the sentence it was in the middle of does not stay behind.
+            if(listening){mic?.Stop();ears?.Drop();}
             listening=false;
         }
 
@@ -535,6 +550,7 @@ namespace Amherst
             // Another question takes the card away, unanswered; it comes again another time.
             if(asking&&game.Echo17OtherQuestion)asking=false;
             askSeen=asking&&askFrame>=Time.frameCount-1?askSeen+Time.unscaledDeltaTime:0;
+            if(askSeen<=0)press=0;
             if(!open)return;
             // Before the answer: a key that has just taken a job answers nothing here.
             if(stage!=Echo17Stage.Gone&&stage!=Echo17Stage.Keepsake&&game.Echo17Busy){End("busy");return;}
@@ -588,8 +604,13 @@ namespace Amherst
                     yield return true;
                     phase="ground";
                     if(!game.Echo17Ground(p))continue;
+                    yield return true;
+                    phase="wooded";
+                    float wooded=Wooded(p);
+                    yield return true;
+                    phase="open";
                     // The voice goes among trees: where it leads decides where the figure can stand.
-                    float score=Vector2.Dot(dir,lean)*2+Wooded(p)*(seen?2:6)+(Open(from,p)?1:0)+UnityEngine.Random.value;
+                    float score=Vector2.Dot(dir,lean)*2+wooded*(seen?2:6)+(Open(from,p)?1:0)+UnityEngine.Random.value;
                     spots.Add((score,p));
                 }
                 if(seen){
@@ -711,7 +732,16 @@ namespace Amherst
             work?.Dispose();work=null;job=Job.None;jobDone=false;aside=null;
             shy=null;drifting=hasHome=false;hiddenFor=0;
         }
+        // For the probe: what every step cost, by kind.
+        internal readonly Dictionary<string,List<float>> Costs=new Dictionary<string,List<float>>();
+        bool measuring;
+        void Note(string kind,double ms){
+            if(!probe||measuring)return;
+            if(!Costs.TryGetValue(kind,out var all))Costs[kind]=all=new List<float>(4096);
+            all.Add((float)ms);
+        }
         void Cost(double ms,string at){
+            Note("slice",ms);
             if(ms>WorstSlice){WorstSlice=ms;WorstAt=at;}
             // Every piece of work is a few hundredths of a millisecond to 0.2. A frame above 0.5 is the machine
             // holding up one of them (0.82 ms seen in a single ground check, no garbage collection), so the
@@ -752,6 +782,7 @@ namespace Amherst
                 phase="gather";
                 bool more=work.MoveNext();
                 double now=Since(began);
+                Note(phase,now-then);
                 if(now-then>slow){slow=now-then;slowest=phase;}
                 then=now;
                 if(more)continue;
@@ -763,7 +794,7 @@ namespace Amherst
             bool gc=GC.CollectionCount(0)!=collected;
             if(ms>.5&&gc)OverWithGc++;
             // The text only when it is read: the search itself leaves no garbage.
-            Cost(ms,ms>WorstSlice||probe&&ms>.5?doing+" "+slowest+" "+slow.ToString("0.000")+(gc?" with a garbage collection":""):"search");
+            Cost(ms,!measuring&&(ms>WorstSlice||probe&&ms>.5)?doing+" "+slowest+" "+slow.ToString("0.000")+(gc?" with a garbage collection":""):"search");
         }
 
         // The share of the figure a player standing at 'me' and looking at it would see.
@@ -890,7 +921,7 @@ namespace Amherst
                         mirrorNormal=(figureAt-me).normalized;
                         aside=Aside(me);
                         shy=null;drifting=hasHome=false;hiddenFor=0;
-                        pastCount=0;
+                        pastCount=0;passing=0;passClock=passBan=0;hiddenClock=0;inSight=true;openAt=figureAt;
                     }
                     break;
                 case Echo17Stage.Facing:
@@ -898,7 +929,7 @@ namespace Amherst
                     if(aside!=null){
                         long timed=System.Diagnostics.Stopwatch.GetTimestamp();
                         if(!aside.MoveNext())aside=null;
-                        Cost(Since(timed),"aside");
+                        double took=Since(timed);Note("aside",took);Cost(took,"aside");
                     }
                     Shy(me,dt);
                     Follow(me,dt);
@@ -981,36 +1012,104 @@ namespace Amherst
                 want=toPlayer;
                 if((figureAt-driftTo).sqrMagnitude<.0001f){drifting=false;Rebase(me);}
             }
-            int found=-1;
+            int found=-1,age=0;
             for(int i=0;i<pastCount&&!drifting;i++){
                 int k=(pastHead-1-i+past.Length*2)%past.Length;
-                if(past[k].time<=clock-Lag){found=k;break;}
+                if(past[k].time<=clock-Lag){found=k;age=i;break;}
             }
             if(found>=0){
-                var moved=past[found].at-playerAnchor;
-                var to=figureAnchor+Reflect(moved,mirrorNormal);
-                var step=Vector2.MoveTowards(figureAt,to,6*dt);
-                if((step-figureAt).sqrMagnitude>1e-8f&&(step-me).sqrMagnitude>2.6f*2.6f&&game.Events16Clear(step)&&game.Echo17OffRoad(step)){
-                    // Nor behind a trunk: a step that hides it is not taken.
-                    long timed=System.Diagnostics.Stopwatch.GetTimestamp();
-                    float then=Echo17Viewed(step,me);
-                    if(then>=Enough||then>=Echo17Viewed(figureAt,me))figureAt=step;
-                    else Refused++;
-                    Cost(Since(timed),"mirror step");
+                // Between the two records on either side of a second ago, so that it moves every frame.
+                var then=past[found];
+                if(age>0){
+                    var next=past[(found+1)%past.Length];
+                    float t=Mathf.Clamp01((clock-Lag-then.time)/Mathf.Max(1e-5f,next.time-then.time));
+                    then.at=Vector2.Lerp(then.at,next.at,t);
+                    then.body=Mathf.LerpAngle(then.body*Mathf.Rad2Deg,next.body*Mathf.Rad2Deg,t)*Mathf.Deg2Rad;
                 }
-                want=WorldData.Heading(Reflect(WorldData.Direction(past[found].body),mirrorNormal));
+                long timed=System.Diagnostics.Stopwatch.GetTimestamp();
+                if(Walk(Mirrored(then.at),me,found,age,dt)){double took=Since(timed);Note("mirror step",took);Cost(took,"mirror step");}
+                want=WorldData.Heading(Reflect(WorldData.Direction(then.body),mirrorNormal));
             }
             figureFace=Mathf.MoveTowardsAngle(figureFace*Mathf.Rad2Deg,want*Mathf.Rad2Deg,230*dt)*Mathf.Deg2Rad;
             float speed=(figureAt-was).magnitude/dt;
             moveSpeed=Mathf.MoveTowards(moveSpeed,speed,dt*9);
         }
         static Vector2 Reflect(Vector2 v,Vector2 n)=>v-2*Vector2.Dot(v,n)*n;
+        Vector2 Mirrored(Vector2 player)=>figureAnchor+Reflect(player-playerAnchor,mirrorNormal);
+
+        // One step of the mirroring. It does not walk behind a trunk to stay there. It may pass behind one,
+        // for under a second, when the way it is about to go comes out again close by; if that turns out
+        // otherwise it goes back to where it was last seen.
+        const float PassTime=.8f,PassReach=1.5f;
+        Vector2 openAt,exitAt,lookedFrom;
+        bool inSight=true;
+        float hiddenClock;
+        int passing;      // 0 in the open, 1 going behind a trunk, 2 going back
+        float passClock,passBan;
+        bool Stand(Vector2 at,Vector2 me){
+            if((at-me).sqrMagnitude<=2.6f*2.6f||!game.Events16Clear(at))return false;
+            if(game.Echo17OffRoad(at))return true;
+            RefusedRoad++;return false;
+        }
+        // True when it looked at anything, for the cost.
+        bool Walk(Vector2 to,Vector2 me,int found,int age,float dt){
+            passBan-=dt;
+            bool wants=(to-figureAt).sqrMagnitude>1e-8f,looked=false;
+            if(passing==0){
+                if(wants||(me-lookedFrom).sqrMagnitude>.0025f){lookedFrom=me;inSight=Echo17Viewed(figureAt,me)>=Enough;looked=true;}
+                // The player's own steps can put a trunk in front of it. It does not stay there, or walk on there:
+                // back to where it could be seen, or a small step out to one side.
+                if(inSight){openAt=figureAt;hiddenClock=0;}
+                else if((hiddenClock+=dt)>=PassTime*.5f){
+                    hiddenClock=0;
+                    if(Echo17Viewed(openAt,me)>=Enough||OutToASide(me))passing=2;
+                }
+            }
+            if(passing==1){
+                passClock+=dt;
+                if(Echo17Viewed(figureAt,me)>=Enough)passing=0;
+                else if(passClock>=PassTime||!wants||Echo17Viewed(exitAt,me)<Enough)passing=2;
+            }
+            if(passing==2){
+                // It never comes to rest behind a trunk.
+                figureAt=Vector2.MoveTowards(figureAt,openAt,6*dt);
+                if((figureAt-openAt).sqrMagnitude<1e-6f){passing=0;passBan=1;}
+                return true;
+            }
+            if(!wants)return passing==1||looked;
+            var step=Vector2.MoveTowards(figureAt,to,6*dt);
+            if(!Stand(step,me)){Refused++;return true;}
+            float then=Echo17Viewed(step,me);
+            if(then>=Enough||passing==1){figureAt=step;return true;}
+            float now=Echo17Viewed(figureAt,me);
+            if(then>=now)figureAt=step;
+            else if(passBan<=0&&now>=Enough&&Comes(me,found,age)){openAt=figureAt;passing=1;passClock=0;figureAt=step;}
+            else{Refused++;if(passBan<=0)passBan=.2f;}
+            return true;
+        }
+        bool OutToASide(Vector2 me){
+            var across=new Vector2(me.y-figureAt.y,figureAt.x-me.x).normalized;
+            for(int i=1;i<=4;i++)for(int side=-1;side<=1;side+=2){
+                var q=figureAt+across*(.4f*i*side);
+                if(Stand(q,me)&&Echo17Viewed(q,me)>=Enough){openAt=q;return true;}
+            }
+            return false;
+        }
+        // Whether the walk it is about to mirror is in the open again within reach; where, in exitAt.
+        bool Comes(Vector2 me,int found,int age){
+            for(int i=age;;i-=6){
+                var q=Mirrored(i<0?me:past[(found+age-i)%past.Length].at);
+                float far=(q-figureAt).sqrMagnitude;
+                if(far<=PassReach*PassReach&&far>.04f&&Stand(q,me)&&Echo17Viewed(q,me)>=Enough){exitAt=q;return true;}
+                if(i<0)return false;
+            }
+        }
 
         // The mirror stands anew between the two of them, wherever they are now.
         void Rebase(Vector2 me){
             playerAnchor=me;figureAnchor=figureAt;
             mirrorNormal=(figureAt-me).normalized;
-            pastCount=0;
+            pastCount=0;passing=0;passClock=passBan=0;hiddenClock=0;inSight=true;openAt=figureAt;
         }
         // Looked at straight, with the player's own back in the way: it does not want to be looked at, and
         // steps quietly aside, once, only far enough to show beside that back. Never while the player walks,
@@ -1025,7 +1124,7 @@ namespace Amherst
             if(shy!=null){
                 long timed=System.Diagnostics.Stopwatch.GetTimestamp();
                 if(!shy.MoveNext())shy=null;
-                Cost(Since(timed),"drift");
+                double took=Since(timed);Note("drift",took);Cost(took,"drift");
                 return;
             }
             var cam=Valley.Cam;
@@ -1207,7 +1306,7 @@ namespace Amherst
 
         // Let it go, forget the sentence it was in the middle of, and try again in a while.
         void Lost(){
-            Release();ears.Drop();micRetry=10;
+            Release();micRetry=10;
         }
 
         // What there is to imitate without a microphone: the horn's rhythm and the footsteps.
@@ -1319,8 +1418,8 @@ namespace Amherst
 
         void OnGUI(){
             if(fault||game==null||Event.current==null)return;
-            bool click=Event.current.type==EventType.MouseDown;
-            if(Event.current.type!=EventType.Repaint&&!click&&Event.current.type!=EventType.MouseUp)return;
+            var kind=Event.current.type;
+            if(kind!=EventType.Repaint&&kind!=EventType.MouseDown&&kind!=EventType.MouseDrag&&kind!=EventType.MouseUp)return;
             if(game.Events16Clean){
                 if(game.Echo17Photo)signFrame=Time.frameCount;      // the postcard's one frame is allowed to be without it
                 return;
@@ -1358,7 +1457,6 @@ namespace Amherst
                 }
                 if(asking&&!game.Echo17Covered&&!game.Echo17OtherQuestion){
                     askFrame=Time.frameCount;
-                    click&=askSeen>=Read;
                     float x=W*.5f-290,y=92;
                     Fill(x,y,580,158,Ink);
                     Fill(x,y,580,3,Gold);
@@ -1371,11 +1469,68 @@ namespace Amherst
                     Text("2   Not now",no.x,no.y,no.width,no.height,16,Milk,bold,TextAnchor.MiddleCenter);
                     if(Pad16.UsingPad)Text("LB + stick: Answer 1 or 2",x+372,y+96,190,34,13,Mint,bold);
                     Text("It can be changed under the pause card at any time.",x+22,y+134,536,18,12,Muted,normal);
-                    if(click&&yes.Contains(Event.current.mousePosition)){Echo17Listen(true);Event.current.Use();}
-                    else if(click&&no.Contains(Event.current.mousePosition)){Echo17Listen(false);Event.current.Use();}
+                    YesBox=yes;NoBox=no;boxScale=scale;
+                    if(Clicked(Event.current.type,Event.current.button,Event.current.mousePosition))Event.current.Use();
                 }
             }
             GUI.matrix=keep;
+        }
+
+        // A click: the left button, down and up in the same box, hardly moved, on a card that has been up for
+        // a while before the press. The other buttons and a drag turn the view; they answer nothing.
+        int press;
+        float boxScale=1;
+        Vector2 pressAt;
+        internal bool Clicked(EventType type,int button,Vector2 at){
+            if(!asking)return false;
+            int box=YesBox.Contains(at)?1:NoBox.Contains(at)?2:0;
+            bool moved=(at-pressAt).magnitude*boxScale>=14;
+            if(type==EventType.MouseDown){if(button==0){press=askSeen>=Read?box:0;pressAt=at;}}
+            else if(type==EventType.MouseDrag){if(moved)press=0;}
+            else if(type==EventType.MouseUp&&button==0){
+                int was=press;press=0;
+                if(was>0&&was==box&&!moved){Echo17Listen(was==1);return true;}
+            }
+            return false;
+        }
+
+        // ---- probe only ----
+        internal Rect YesBox,NoBox;
+        internal float MoveSpeed=>moveSpeed;
+        internal Vector2 Normal=>mirrorNormal;
+        internal bool AroundReady=>aroundReady;
+        internal float BoxScale=>boxScale;
+        internal string Card=>"asking "+asking+", seen "+askSeen.ToString("0.00")+" s, covered "+game.Echo17Covered+", stage "+stage;
+        // What stands round a place, gathered at once.
+        internal void ProbeGather(Vector2 at,float radius){
+            Stop_();
+            foreach(var step in game.Echo17Gather(at,radius,around)){}
+            aroundReady=true;
+        }
+        // The figure put down somewhere else.
+        internal Vector2? probeTrunk;
+        internal float probeRadius=.1f;
+        internal void ProbeAt(Vector2 at){
+            figureAt=figureAnchor=at;ProbeGather(at,24);
+            if(probeTrunk!=null)ProbeTrunk(probeTrunk.Value,probeRadius);
+            ProbeRebase();      // or it mirrors the jump that brought the player here
+        }
+        internal void ProbeRebase(){Rebase(game.Events16Player);turnClock=Mathf.Max(turnClock,Lag+1);}
+        internal void ProbeTrunk(Vector2 at,float radius)=>around.Add(new Echo17Block{round=true,c=at,hx=radius,y0=-1000,y1=1000});
+        internal void ProbeNoTrunk()=>around.RemoveAt(around.Count-1);
+        // What calls of the search leave for the garbage collector, by the meter handed in.
+        internal long ProbeGarbage(Func<long> meter,int calls,out int done){
+            measuring=true;
+            // Once through first, so that the lists have their size.
+            Start_(Job.Next,Seek(game.Events16Player,WorldData.Direction(game.Events16Heading),true));
+            for(int i=0;i<4000&&work!=null;i++)Work();
+            Start_(Job.Next,Seek(game.Events16Player,WorldData.Direction(game.Events16Heading),true));
+            Work();
+            long before=meter();
+            for(done=0;done<calls&&work!=null;done++)Work();
+            long left=meter()-before;
+            measuring=false;Stop_();
+            return left;
         }
 
         // Probe only: a fresh night and a player who has never met it.

@@ -77,7 +77,7 @@ namespace Amherst
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot(){
-            if(!Valley.Has("-echo17Probe")||live!=null)return;
+            if(live!=null||!Echo17Host.Wanted(Valley.Has,Valley.Testing,false,out bool probing)||!probing)return;
             var go=new GameObject("echo probe");
             DontDestroyOnLoad(go);
             live=go.AddComponent<Echo17Probe>();
@@ -228,7 +228,7 @@ namespace Amherst
             float x=(Screen.width/scale-364)*.5f*scale+1.5f*scale,y=(135-30)*scale;
             return label||Gold_(picture.GetPixel((int)x,(int)y));
         }
-        string Seen_()=>seenShare.ToString("0.00")+" of "+seenPixels+" px, "+Vector2.Distance(game.Events16Player,host.FigureAt).ToString("0.0")+" m";
+        string Seen_()=>seenShare.ToString("0.00")+" of "+seenPixels+" px, by rays "+host.Echo17Share(host.FigureAt).ToString("0.00")+", beside the body "+host.Echo17Beside(host.FigureAt).ToString("0.00")+", "+Vector2.Distance(game.Events16Player,host.FigureAt).ToString("0.0")+" m";
 
         // ---- the gamepad ----
         IEnumerator Still(float seconds=.1f){
@@ -272,7 +272,7 @@ namespace Amherst
             yield return Still();
             // The test walks a straight line, and a jump can be put down elsewhere behind a fence or among
             // trunks: a player would go round. Try the same distance from a few sides.
-            for(int k=0;k<12&&(to-game.Events16Player).magnitude>stop+.8f;k++){
+            for(int k=0;k<12&&(to-game.Events16Player).magnitude>stop+.4f;k++){
                 var side=to+WorldData.Direction(WorldData.Heading(game.Events16Player-to)+((k+1)/2)*.45f*(k%2==0?1:-1))*(stop-.4f);
                 if(!game.Echo17Ground(side))continue;
                 Debug.Log("AMHERST echo17 probe: walk stopped "+Vector2.Distance(game.Events16Player,to).ToString("0.0")+" m off, put down nearer");
@@ -303,7 +303,9 @@ namespace Amherst
             for(int hop=1;hop<=2;hop++){
                 var was=host.VoiceAt;
                 yield return Walk(was,11);
-                yield return Until(()=>host.Hops>=hop,3);
+                float asked=clock;
+                yield return Until(()=>host.Hops>=hop,12);      // the last search looks until the view is open
+                Debug.Log("AMHERST echo17 probe: "+tag+" hop "+hop+" came after "+(clock-asked).ToString("0.0")+" s at the spot");
                 float far=Vector2.Distance(game.Events16Player,host.VoiceAt);
                 Line(host.Hops==hop&&(host.VoiceAt-was).magnitude>12&&far>=24&&far<=45.5f,tag+" voice moves on, "+hop,
                     "hops "+host.Hops+", moved "+(host.VoiceAt-was).magnitude.ToString("0.0")+" m, now "+far.ToString("0.0")+" m off");
@@ -410,13 +412,224 @@ namespace Amherst
             Line(one>dry*.05f&&two>0&&two<one,"sound: a short echo, then a weaker one",(one/dry).ToString("0.000")+" and "+(two/dry).ToString("0.000")+" of the voice");
         }
 
+        // ---- the mirroring ----
+        const float WalkFar=2.4f,WalkPace=1.63f;
+        float mirrorSpeed,mirrorHidden,mirrorRest,mirrorErr,mirrorLag,mirrorRestMoved;
+        int mirrorBad,mirrorRefused,mirrorRoad;
+        bool mirrorOff;
+        struct Way{internal Vector2 player,figure,walk;}
+        static Vector2 Image(Vector2 walk,Vector2 normal)=>walk-2*Vector2.Dot(walk,normal)*normal;
+        // The pairs that really occur: the player now, the figure where the player was a second ago.
+        // Gives the least share, the longest hidden stretch and the share at the end.
+        bool Predict(Way w,out float least,out float hidden,out float end){
+            var n=(w.figure-w.player).normalized;
+            float run=0;least=1;hidden=0;end=0;
+            for(float t=0;t<=WalkFar/WalkPace+1.05f;t+=.1f){
+                var p=w.player+w.walk*Mathf.Min(1,t*WalkPace/WalkFar);
+                var f=w.figure+Image(w.walk*Mathf.Clamp01((t-1)*WalkPace/WalkFar),n);
+                if(!game.Echo17Ground(f)||!game.Events16Clear(f)||!game.Events16Clear(p)||(p-f).sqrMagnitude<2.8f*2.8f)return false;
+                end=host.Echo17Viewed(f,p);
+                least=Mathf.Min(least,end);
+                run=end<.75f?run+.1f:0;hidden=Mathf.Max(hidden,run);
+            }
+            return true;
+        }
+        IEnumerable<Way> Ways(Vector2 player,Vector2 figure){
+            var toward=(figure-player).normalized;
+            var sideways=new Vector2(-toward.y,toward.x);
+            foreach(float side in new[]{1f,-1f})foreach(float deep in new[]{0,-.4f,.4f})
+                yield return new Way{player=player,figure=figure,walk=(sideways*side+toward*deep).normalized*WalkFar};
+        }
+        // Where it stands now if a clear route leads from there, else another pair of places.
+        bool ClearRoute(out Way way){
+            var here=host.FigureAt;
+            host.ProbeGather(here,45);
+            foreach(var w in Ways(game.Events16Player,here))if(Predict(w,out float least,out _,out _)&&least>=.75f){way=w;return true;}
+            for(int r=1;r<=6;r++)for(int i=0;i<12;i++){
+                var f=here+WorldData.Direction(i*Mathf.PI/6)*(r*3);
+                for(int k=0;k<8;k++)foreach(var w in Ways(f-WorldData.Direction(k*Mathf.PI/4)*6,f))
+                    if(Predict(w,out float least,out _,out _)&&least>=.75f){way=w;return true;}
+            }
+            way=default;return false;
+        }
+        // Put both down, walk, stop, and watch every frame.
+        IEnumerator Mirror(Way w,float frame){
+            var toward=(w.figure-w.player).normalized;
+            game.Pad16JumpTo(w.player,WorldData.Heading(toward));
+            yield return Wait(.3f);
+            game.Pad16Face(WorldData.Heading(toward));
+            host.ProbeAt(w.figure);
+            yield return Wait(1.5f);
+            host.ProbeRebase();
+            var normal=host.Normal;
+            var playerWas=game.Events16Player;var figureWas=host.FigureAt;
+            int refused=host.Refused,road=host.RefusedRoad;
+            mirrorSpeed=9;mirrorHidden=0;mirrorBad=0;mirrorOff=false;
+            Time.captureDeltaTime=frame;
+            float began=clock,playerMoved=-1,figureMoved=-1,run=0;
+            var target=playerWas+w.walk*3;
+            bool walking=true;
+            float stopped=0;
+            var last=figureWas;
+            while(walking||clock-stopped<2.2f){
+                pad.Echo17Send(walking?Stick(target):Vector2.zero,Vector2.zero);
+                yield return null;
+                var me=game.Events16Player;var at=host.FigureAt;
+                if(walking&&((me-playerWas).magnitude>=WalkFar-.12f||clock-began>4)){walking=false;stopped=clock;}
+                if(playerMoved<0&&(me-playerWas).magnitude>.3f)playerMoved=clock;
+                if(figureMoved<0&&(at-figureWas).magnitude>.3f)figureMoved=clock;
+                if(figureMoved>0&&clock-figureMoved>.3f&&clock-figureMoved<.8f)mirrorSpeed=Mathf.Min(mirrorSpeed,host.MoveSpeed);
+                float share=host.Echo17Viewed(at,me);
+                if((at-last).sqrMagnitude>1e-10f&&share<.75f&&share<host.Echo17Viewed(last,me))mirrorBad++;
+                run=share<.75f?run+step:0;mirrorHidden=Mathf.Max(mirrorHidden,run);
+                if(!game.Echo17OffRoad(at))mirrorOff=true;
+                last=at;
+            }
+            Time.captureDeltaTime=0;
+            var d=game.Events16Player-playerWas;
+            mirrorErr=(host.FigureAt-figureWas-Image(d,normal)).magnitude;
+            mirrorRest=host.Echo17Viewed(host.FigureAt,game.Events16Player);
+            var rest=host.FigureAt;
+            yield return Wait(.6f);
+            mirrorRestMoved=(host.FigureAt-rest).magnitude;
+            mirrorLag=figureMoved-playerMoved;
+            mirrorRefused=host.Refused-refused;mirrorRoad=host.RefusedRoad-road;
+        }
+        string Mirrored_()=>"off the mirror "+mirrorErr.ToString("0.00")+" m, lag "+mirrorLag.ToString("0.00")+" s, least speed "+mirrorSpeed.ToString("0.00")+", longest hidden "+mirrorHidden.ToString("0.00")+" s, at rest "+mirrorRest.ToString("0.00")+", refused "+mirrorRefused+" (road "+mirrorRoad+"), moves to a worse place "+mirrorBad;
+
+        IEnumerator Mirroring(){
+            host.probeNoShy=true;
+            bool clear=ClearRoute(out var way);
+            Line(clear,"a clear route for the mirror walk",clear?way.figure+" "+way.walk:"none within 18 m");
+            if(!clear){host.probeNoShy=false;yield break;}
+            foreach(int rate in new[]{0,144,300}){
+                yield return Mirror(way,rate==0?0:1f/rate);
+                string at=rate==0?"":" at "+rate+" frames a second";
+                Line(mirrorErr<.15f&&mirrorRefused==0&&mirrorBad==0,"walks mirrored"+at,Mirrored_());
+                Line(mirrorLag>.7f&&mirrorLag<1.5f,"walks a second late"+at,mirrorLag.ToString("0.00")+" s");
+                Line(mirrorSpeed>1.2f&&mirrorSpeed<9,"its legs move"+at,mirrorSpeed.ToString("0.00"));
+                Line(mirrorRestMoved<.15f,"stops when the player stops"+at,mirrorRestMoved.ToString("0.00")+" m");
+            }
+
+            // A trunk put there on purpose: once one it can pass, once one over the end of the way.
+            foreach(bool blocking in new[]{false,true}){
+                Way with=default;Vector2 trunk=default;bool placed=false;float predicted=0;
+                host.ProbeGather(way.figure,45);
+                foreach(var w in Ways(way.player,way.figure)){
+                    var image=Image(w.walk,(w.figure-w.player).normalized);
+                    foreach(float x in new[]{.5f,.4f,.6f,.3f,.7f,.85f,1f})foreach(float u in new[]{.5f,.6f,.4f,.7f,.8f}){
+                        if(placed)break;
+                        var t=Vector2.Lerp(w.player+w.walk*x,w.figure+image*x,u);
+                        host.probeRadius=blocking?.2f:.1f;
+                        host.ProbeTrunk(t,host.probeRadius);
+                        if(Predict(w,out _,out float hidden,out float end)&&host.Echo17Viewed(w.figure,w.player)>=.75f
+                            &&(blocking?end<.5f:end>=.75f&&hidden>=.15f&&hidden<=.6f)){placed=true;with=w;trunk=t;predicted=hidden;}
+                        host.ProbeNoTrunk();
+                    }
+                    if(placed)break;
+                }
+                Line(placed,blocking?"a trunk can be put over the end of the way":"a trunk can be put across the way",predicted.ToString("0.0")+" s hidden if walked through");
+                if(!placed)continue;
+                var toward=(with.figure-with.player).normalized;
+                game.Pad16JumpTo(with.player,WorldData.Heading(toward));
+                yield return Wait(.3f);
+                // The place is gathered anew by Mirror, so the trunk goes in once that is done.
+                host.probeTrunk=trunk;
+                yield return Mirror(with,0);
+                host.probeTrunk=null;
+                if(blocking)Line(mirrorRefused>0&&mirrorRest>=.75f&&mirrorHidden<=1,"it does not come to rest behind a trunk",Mirrored_());
+                else Line(mirrorErr<.15f&&mirrorHidden>0&&mirrorHidden<=1&&mirrorRest>=.75f,"it passes behind one trunk for under a second",Mirrored_());
+            }
+            host.probeNoShy=false;
+        }
+        // Beside a road, so that the mirror image of the walk leads onto it.
+        IEnumerator OntoRoad(){
+            host.probeNoShy=true;
+            Way way=default;bool found=false;
+            foreach(var near in new[]{game.Events16Player,home,game.TownData.stops[1].position}){
+                if(found)break;
+                var road=game.Echo17ProbeOnRoad(near);
+                host.ProbeGather(road,45);
+                for(int i=0;i<16&&!found;i++){
+                    var out_=WorldData.Direction(i*Mathf.PI/8);
+                    var f=road;
+                    for(float d=1;d<14;d+=.1f){f=road+out_*d;if(game.Echo17Road(f)>=1.45f)break;}
+                    if(game.Echo17Road(f)<1.45f||game.Echo17Road(f)>1.8f||!game.Echo17Ground(f))continue;
+                    var sideways=new Vector2(-out_.y,out_.x);
+                    foreach(float side in new[]{1f,-1f}){
+                        var p=f+sideways*(6*side);
+                        if(found||!game.Events16Clear(p)||!game.Events16Clear(p-out_*WalkFar)||!game.Events16Clear(f-out_*.6f))continue;
+                        if(host.Echo17Viewed(f,p)<.75f||game.Echo17Road(f-out_*.8f)>1)continue;
+                        way=new Way{player=p,figure=f,walk=-out_*WalkFar};found=true;
+                    }
+                }
+            }
+            Line(found,"a place beside a road for the mirror walk",found?game.Echo17Road(way.figure).ToString("0.00")+" m from the edge":"none");
+            if(found){
+                yield return Mirror(way,0);
+                Debug.Log("AMHERST echo17 probe: road case, player put at "+way.player+", is at "+game.Events16Player+", figure "+way.figure+" now "+host.FigureAt+", walk "+way.walk);
+                Line(mirrorRoad>0&&!mirrorOff,"it does not mirror onto the road",Mirrored_()+", now "+game.Echo17Road(host.FigureAt).ToString("0.00")+" m from the edge");
+            }
+            host.probeNoShy=false;
+        }
+
+        // ---- the mouse on the question card ----
+        bool Click(int button,Vector2 from,Vector2 to){
+            host.Clicked(EventType.MouseDown,button,from);
+            if((to-from).sqrMagnitude>0)host.Clicked(EventType.MouseDrag,button,to);
+            host.Clicked(EventType.MouseUp,button,to);
+            return !host.Echo17Answered&&!host.Echo17Listens;
+        }
+        IEnumerator Mouse_(){
+            host.Forget();host.probeHold=false;
+            yield return Until(()=>host.Stage==Echo17Stage.Calling&&host.Asking,8);
+            yield return Frames(3);
+            Line(host.Asking&&host.YesBox.width>0,"the card is up for the mouse",host.Card);
+            var yes=host.YesBox.center;var no=host.NoBox.center;var far=new Vector2(40/host.BoxScale,0);
+            Line(yes!=no&&Click(0,yes,yes),"a click in the card's first moment answers nothing");
+            yield return Wait(.8f);
+            Line(Click(1,yes,yes)&&Click(1,no,no)&&Click(2,yes,yes),"the right and middle buttons answer nothing");
+            Line(Click(0,yes,yes+far)&&Click(1,yes,yes+far),"a drag that starts on Yes answers nothing");
+            Line(Click(0,yes-far,yes),"a drag that ends on Yes answers nothing");
+            host.Clicked(EventType.MouseDown,0,yes);host.Clicked(EventType.MouseDrag,0,yes+far);host.Clicked(EventType.MouseDrag,0,yes);host.Clicked(EventType.MouseUp,0,yes);
+            Line(!host.Echo17Answered,"nor one that leaves Yes and comes back");
+            Line(Click(0,no,no+far)&&Click(0,no-far,no)&&Click(0,yes,no),"and the same for Not now");
+            Click(0,no,no);
+            Line(host.Echo17Answered&&!host.Echo17Listens,"a left click on Not now answers no",host.Card);
+            host.Forget();
+            yield return Until(()=>host.Stage==Echo17Stage.Calling&&host.Asking,8);
+            yield return Wait(.8f);
+            Click(0,host.YesBox.center,host.YesBox.center+new Vector2(5/host.BoxScale,0));
+            Line(host.Echo17Listens,"a left click on Yes answers yes",host.Card);
+            host.Forget();
+            yield return Wait(.3f);
+        }
+
+        // What the search leaves for the garbage collector.
+        void Garbage(){
+            Func<long> meter=GC.GetAllocatedBytesForCurrentThread;
+            string by="thread";
+            long a=meter();var probe_=new byte[10000];long saw=meter()-a;
+            if(saw<10000){meter=()=>GC.GetTotalMemory(false);by="heap";a=meter();probe_=new byte[100000];saw=meter()-a;}
+            long left=host.ProbeGarbage(meter,200,out int done);
+            Line(saw>0&&probe_.Length>0&&done>=40&&left<=done*64L,"the search leaves next to no garbage",left+" B over "+done+" calls, measured by the "+by+" meter, which saw "+saw);
+        }
+
         IEnumerator Run(){
+            int seed=Environment.TickCount;
+            var args=Environment.GetCommandLineArgs();
+            for(int i=0;i+1<args.Length;i++)if(args[i]=="-echo17Seed"&&int.TryParse(args[i+1],out int given))seed=given;
+            UnityEngine.Random.InitState(seed);
+            Debug.Log("AMHERST echo17 probe: seed "+seed);
             pad.Echo17Arm();
             yield return Wait(.5f);
             yield return Until(()=>game.Pad16Queued==0,40);
             if(game.Pad16Page!=0){game.Pad16Page=0;yield return Wait(.3f);}
             host.probeHold=true;
             Line(host.mic==null&&Echo17RealMic.Opened==0,"a test has no real microphone",Echo17RealMic.Opened+" opened");
+            bool Start(string flags,bool testing,out bool probing)=>Echo17Host.Wanted(f=>flags.Contains(f+" "),testing,false,out probing);
+            Line(Start("-echo17Probe ",false,out bool p1)&&!p1&&Start("-echo17Probe ",true,out bool p2)&&p2,"the self-test runs only under -amherstTest");
+            Line(!Start("-coop16Server ",false,out _)&&!Start("-coop16ServerProbe ",false,out _)&&!Start("-coop16Server -echo17Probe ",true,out _)&&Start("",false,out _),"a dedicated server never has the Echo");
             Ears();
             Sound();
             string prefsBefore=PlayerPrefs.GetString("amherst.echo.v1","");
@@ -494,6 +707,10 @@ namespace Amherst
                 var on=game.Echo17ProbeOnRoad(road);
                 Line(!game.Echo17Ground(on),"the carriageway is no place to stand",on.ToString());
             }
+
+            yield return Mouse_();
+            host.probeHold=true;host.Again();
+            Garbage();
 
             // ---- course 1: fog, a microphone, the camera ----
             yield return Night(14,3);
@@ -582,50 +799,7 @@ namespace Amherst
             yield return Wheel(Pad16Host.Echo17Aim(2,8,false));
 
             // A second late, and as in a mirror: a step to the side and back.
-            var playerWas=game.Events16Player;var figureWas=host.FigureAt;
-            var toward=(figureWas-playerWas).normalized;
-            var sideways=new Vector2(-toward.y,toward.x);
-            // Step the way the figure's mirrored walk is clearest: off the road, no fence, no trunk before it.
-            var target=playerWas;float clearest=-1;
-            foreach(float s in new[]{1f,-1f})foreach(float deep in new[]{-1.5f,0,1.5f}){
-                var walk=sideways*(4*s)+toward*deep;
-                var image=walk-2*Vector2.Dot(walk,toward)*toward;
-                float open=1;
-                for(int k=1;k<=4;k++){
-                    var q=figureWas+image*(k/4f);
-                    open=Mathf.Min(open,game.Echo17Ground(q)?host.Echo17Viewed(q,playerWas+walk*(k/4f)):0);
-                    if(!game.Events16Clear(playerWas+walk*(k/4f)))open=0;
-                }
-                if(open>clearest){clearest=open;target=playerWas+walk;}
-            }
-            host.probeNoShy=true;
-            float least=1;
-            float began=clock,playerMoved=-1,figureMoved=-1;
-            while(clock-began<1.5f){
-                pad.Echo17Send(Stick(target),Vector2.zero);
-                yield return null;
-                if(playerMoved<0&&(game.Events16Player-playerWas).magnitude>.3f)playerMoved=clock;
-                if(figureMoved<0&&(host.FigureAt-figureWas).magnitude>.3f)figureMoved=clock;
-                if(host.Echo17Viewed(figureWas,game.Events16Player)>=.75f)least=Mathf.Min(least,host.Echo17Viewed(host.FigureAt,game.Events16Player));
-            }
-            pad.Echo17Send(Vector2.zero,Vector2.zero);
-            float wait=clock;
-            while(clock-wait<2){
-                yield return null;
-                if(figureMoved<0&&(host.FigureAt-figureWas).magnitude>.3f)figureMoved=clock;
-                if(host.Echo17Viewed(figureWas,game.Events16Player)>=.75f)least=Mathf.Min(least,host.Echo17Viewed(host.FigureAt,game.Events16Player));
-            }
-            Line(least>=.66f,"never walks behind a trunk","least share from behind the player, by the game's own rays, "+least.ToString("0.00")+", steps refused "+host.Refused);
-            var d=game.Events16Player-playerWas;var f=host.FigureAt-figureWas;
-            var mirrored=d-2*Vector2.Dot(d,toward)*toward;
-            Line(figureMoved>0&&figureMoved-playerMoved>.7f&&figureMoved-playerMoved<1.5f,"walks a second late",(figureMoved-playerMoved).ToString("0.00")+" s");
-            Line(d.magnitude>1&&(f-mirrored).magnitude<Mathf.Max(.8f,d.magnitude*.3f),"walks mirrored","player "+d+", figure "+f+", mirror "+mirrored);
-            var rest=host.FigureAt;
-            yield return Wait(.6f);
-            Line((host.FigureAt-rest).magnitude<.15f,"stops when the player stops",(host.FigureAt-rest).magnitude.ToString("0.00")+" m");
-
-            host.probeNoShy=false;
-            Line(game.Echo17OffRoad(host.FigureAt),"off the road after mirroring",game.Echo17Road(host.FigureAt).ToString("0.0")+" m from the edge");
+            yield return Mirroring();
 
             // A window over the screen: it is not a picture, and the microphone is let go.
             yield return Wait(.3f);
@@ -639,6 +813,18 @@ namespace Amherst
             Line(fake.open&&host.SignShown,"and it is open again afterwards","open "+fake.open);
 
             // The device goes away in the middle of a sentence.
+            yield return Until(()=>!host.Voice.isPlaying,12);
+            float before0=host.Ears.Held;
+            fake.Say(Echo17FakeMic.Talk(3,.2f,5,.3f));
+            yield return Until(()=>host.Ears.Speaking,2);
+            bool mid=host.Ears.Speaking;
+            game.Window16Open(null);
+            yield return Wait(.4f);
+            Line(mid&&!host.Ears.Speaking&&host.Ears.Held<=before0+.01f&&!fake.open,"released in mid-sentence, nothing unfinished stays","was speaking "+mid+", held "+before0.ToString("0.00")+" then "+host.Ears.Held.ToString("0.00")+" s");
+            game.Window16Close();
+            fake.waiting.Clear();
+            yield return Wait(.6f);
+
             yield return Until(()=>!host.Voice.isPlaying,12);
             int held0=host.Ears.Count;
             fake.Say(Echo17FakeMic.Talk(3,.2f,5,.3f));
@@ -658,6 +844,8 @@ namespace Amherst
             Line(host.FigureShown&&game.Echo17SameLook(),"the double changes with the player",host.Stage.ToString());
             game.Echo17Choose(0);
             yield return Wait(.6f);
+
+            yield return OntoRoad();
 
             yield return Until(()=>!host.Voice.isPlaying,12);
             int cash=game.StreetCash,rep=events.Events16RepNow;
@@ -742,10 +930,21 @@ namespace Amherst
             Line(host.Ears.Count==1&&fake.open,"listening again",host.Ears.Count+" pieces, open "+fake.open+", listening "+host.Listening+", own voice "+host.Voice.isPlaying+", waiting "+fake.waiting.Count+", speaking "+host.Ears.Speaking+", stage "+host.Stage+", page "+Valley.Page+", starts "+fake.starts);
 
             // The row under the pause card, by pad only; also with the phone's errands out of order.
+            yield return Until(()=>host.Voice.isPlaying,14);
+            bool playing=host.Voice.isPlaying,was0=host.Voice.mute;
+            game.Events16CastTap(Key.V);yield return null;game.Events16CastClear();
+            yield return Frames(2);
+            bool muted=host.Voice.mute;
+            game.Events16CastTap(Key.V);yield return null;game.Events16CastClear();
+            yield return Frames(2);
+            Line(playing&&!was0&&muted&&!host.Voice.mute,"mute acts at once on a line that plays","playing "+playing+", muted "+was0+" "+muted+" "+host.Voice.mute);
+            yield return Until(()=>host.Voice.isPlaying,14);
+            playing=host.Voice.isPlaying;
             Valley.Disable(Valley.Sys.Errands,"echo probe");
             for(float t=0;t<.15f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,menu:true);yield return null;}
             yield return Still(.5f);
             Line(Valley.Page==3&&!fake.open,"the pause card releases the microphone","page "+Valley.Page+", open "+fake.open);
+            Line(playing&&host.Voice.mute,"and the pause card silences a line that plays","playing "+playing+", muted "+host.Voice.mute);
             for(int i=0;i<16&&pad.Echo17Hot!="ON"&&pad.Echo17Hot!="OFF";i++){
                 float up=i%5<4?1:0,right=1-up;
                 for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,dx:right,dy:up);yield return null;}
@@ -855,9 +1054,23 @@ namespace Amherst
             Line(marker.Length>200&&holding==0,"no file grew by audio data",before.Count+" files before, "+after.Count+" after, "+added+" other than pictures and logs grew by "+grown+" B, "+holding+" with sound");
             Line(PlayerPrefs.GetString("amherst.echo.v1","")==prefsBefore,"no preference written by a test");
             Line(labelsOver==0&&labelsSeen>0,"no label or card over the figure","in "+labelsOver+" measured pictures; before the encounter one was there: "+(labelsSeen>0));
-            // One frame a run may be over (Echo17Host.Cost says why), if the mean stays low.
-            Line(host.Over<=1&&host.SliceTotal/Mathf.Max(1,host.Slices)<.15&&host.Slices>0,"looking for a place takes no more than half a millisecond of a frame",
-                "worst "+host.WorstSlice.ToString("0.000")+" ms, mean "+(host.SliceTotal/Mathf.Max(1,host.Slices)).ToString("0.000")+" ms over "+host.Slices+" frames, steps aside "+host.AsideSteps+", worst at "+host.WorstAt+", over 0.5 ms "+host.Over+", of those with a garbage collection "+host.OverWithGc);
+            // Judged by the spread, not by one stall of the PC: a step that has become slow is slow every time.
+            string slow="",table="";
+            var slices=host.Costs.TryGetValue("slice",out var every)?every:new List<float>();
+            slices.Sort();
+            // The mean without the worst hundredth, which are the PC's stalls.
+            int counted=slices.Count-slices.Count/100;float sum=0;for(int i=0;i<counted;i++)sum+=slices[i];
+            float mean=sum/Mathf.Max(1,counted);
+            foreach(var kind in host.Costs){
+                if(kind.Key=="slice")continue;
+                var all=kind.Value;all.Sort();
+                int over=0,half=0;foreach(var ms in all){if(ms>.3f)over++;if(ms>.5f)half++;}
+                table+=kind.Key+" "+all.Count+"x median "+all[all.Count/2].ToString("0.000")+" worst "+all[all.Count-1].ToString("0.000")+", over .3: "+over+", over .5: "+half+"; ";
+                if(over>1&&over>all.Count*.2f)slow+=kind.Key+" ";
+            }
+            Debug.Log("AMHERST echo17 probe: cost by step, ms: "+table);
+            Line(slow==""&&mean<.15f&&counted>0,"looking for a place takes no more than half a millisecond of a frame",
+                (slow==""?"":"slow: "+slow+", ")+"mean "+mean.ToString("0.000")+" ms without the worst hundredth, "+(host.SliceTotal/Mathf.Max(1,host.Slices)).ToString("0.000")+" with, over "+host.Slices+" frames, worst "+host.WorstSlice.ToString("0.000")+" at "+host.WorstAt+", over 0.5 ms "+host.Over+", of those with a garbage collection "+host.OverWithGc);
             Line(Echo17RealMic.Opened==0,"no real microphone was ever opened",Echo17RealMic.Opened+" opened");
 
             Debug.Log($"AMHERST echo17 probe: {clock:F0} s in the game, {Time.realtimeSinceStartup:F0} s in the world, {Time.frameCount} frames");
