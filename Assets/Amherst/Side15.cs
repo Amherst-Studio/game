@@ -147,10 +147,6 @@ namespace Amherst
                 Side15Start(game);
                 return;
             }
-            if(!side15JumpsReady){
-                Side15JumpSearchTick(game);
-                if(!side15JumpsReady)return;
-            }
             if(side15Probe&&!side15Probed){side15Probed=true;Side15Probe(game);return;}
             if(Valley.Off("sidejobs"))return;
 
@@ -478,7 +474,7 @@ namespace Amherst
                 v[o]=new Vector3(-hw,y,z);v[o+1]=new Vector3(hw,y,z);
                 v[o+2]=new Vector3(-hw,0,z);v[o+3]=new Vector3(hw,0,z);
             }
-            void Quad(int a,int b,int c,int d){t.Add(a);t.Add(b);t.Add(c);t.Add(a);t.Add(c);t.Add(d);}
+            void Quad(int a,int b,int c,int d){t.Add(a);t.Add(c);t.Add(b);t.Add(a);t.Add(d);t.Add(c);}   // clockwise from outside: seen and driven on from there
             for(int i=0;i<slices;i++){
                 int a=i*4,b=a+4;
                 Quad(a,a+1,b+1,b);
