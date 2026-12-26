@@ -641,6 +641,8 @@ namespace Amherst
             Debug.Log((radio15DialCount==6&&songs>=18?"PROBE PASS ":"PROBE FAIL ")+radio15DialCount+" stations, "+songs+" songs");
             // The wheel over the game, once on a station and once on "Radio off".
             string shots=Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
+            // The listening above ran without the game: let the radio find it again, or it draws nothing.
+            radio15Hearing=false;for(int n=0;n<5;n++)yield return null;
             for(int n=0;n<2&&!string.IsNullOrEmpty(shots);n++){
                 radio15Wheel=true;radio15Pick=n==0?2:0;
                 yield return new WaitForEndOfFrame();
