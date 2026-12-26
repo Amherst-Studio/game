@@ -213,6 +213,7 @@ namespace Amherst
 
         void Side15ReadKeys(Homecoming game,float dt){
             if(Valley.Testing&&!Pad16.Testing||game.Side15PhoneUp||game.Side15Aboard||game.Side15PhoneOver)return;
+            if(Rally21.Running>=0)return;      // no jobs or street races during a rally stage
             bool driving=!game.Side15Walking;
             if(driving&&!game.Side15Mask(Side15TaxiKey)&&game.Side15Held(Side15TaxiKey)){
                 side15TaxiHold+=Valley.RealDt;

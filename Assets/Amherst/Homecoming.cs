@@ -563,6 +563,7 @@ namespace Amherst
                 if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
                 InputHooks(dt,ref gas,ref turn);
                 Board18Hold(ref gas,ref turn);
+                Pedals21(ref gas,ref turn);      // the rally: countdown, damage (Rally21Event.cs)
                 if(coop16Menu)gas=turn=0;
                 if(walking){
                     if(!inspecting)heading+=dt*2*((Held(Key.E)?1:0)-(Held(Key.Q)?1:0));

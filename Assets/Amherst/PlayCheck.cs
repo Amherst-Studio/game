@@ -1012,6 +1012,7 @@ namespace Amherst
         static readonly string[] ownTests={
             "-collide16Probe",
             "-coop16Probe",
+            "-rally21Probe",
             "-events16Probe",
             "-homes16Probe",
             "-market15Probe",
