@@ -153,6 +153,7 @@ namespace Amherst {
         }
         void PlaceWayside(Block b){
             TrimRightOfWay(b);
+            StandSignals18(b);
             var parts=b.tile.roadside;
             if(parts==null)return;
             waysideSolid18.Set(b.tile.cell,Solid18.New?StandWayside18(b,parts):null);
