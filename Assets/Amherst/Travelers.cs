@@ -12,7 +12,7 @@ namespace Amherst {
         float stride,pace,runWeight,idleTime,seatTime;
         float gaitBlend,landingLift;
         int landingSide;
-        readonly CastRig[] travelers=new CastRig[3];
+        CastRig[] travelers;
         CastRig activePerson;
 
         readonly struct JointPose {
@@ -172,6 +172,7 @@ namespace Amherst {
             castStore=new GameObject("Travelers at rest").transform;
             castStore.gameObject.SetActive(false);
             Folk9Load();
+            travelers=new CastRig[CandidoTravelers()];
             for(int i=0;i<travelers.Length;i++)travelers[i]=new CastRig(i,castStore);
             ChooseTraveler(0);
         }
@@ -182,6 +183,7 @@ namespace Amherst {
                 activePerson.body.SetParent(castStore,false);
             }
             traveler=index;
+            CandidoChosen();
             activePerson=travelers[traveler];
             PosePerson(0);
             activePerson.body.gameObject.SetActive(true);
@@ -200,6 +202,7 @@ namespace Amherst {
         }
         void PosePerson(float dt){
             skipPoseWeight=0;
+            CandidoGreet(dt);
             var rig=activePerson;
             float stair=0;
             var mount=walking?walker:driver;

@@ -63,7 +63,7 @@ namespace Amherst {
                System.BitConverter.ToUInt16(woodland,4)!=218||System.BitConverter.ToUInt16(woodland,6)!=150)
                 throw new System.IO.InvalidDataException("Invalid valley woodland atlas");
             ridgeLeaves=new Material(LeafMaterial());
-            ridgeLeaves.SetTexture("_BaseColorMap",Resources.Load<Texture2D>("Woodline"));
+            ridgeLeaves.SetTexture("_BaseMap",Resources.Load<Texture2D>("Woodline"));
             ridgeLeaves.SetFloat("_Smoothness",.072f);
             for(int i=0;i<8;i++){
                 profiles[i]=Profile(i);
@@ -143,7 +143,7 @@ namespace Amherst {
                 float x=Mathf.Abs(delta.x),z=Mathf.Abs(delta.z);
                 float tx=Mathf.Max(0,x-72),tz=Mathf.Max(0,z-72);
                 float near=tx*tx+tz*tz,far=(x+72)*(x+72)+(z+72)*(z+72);
-                if(near>=LastWood*LastWood||far<FirstWood*FirstWood)continue;
+                if(near>=LastWood*LastWood*gfx15Far||far<FirstWood*FirstWood)continue;
                 bool full=near>=FullWood*FullWood&&far<=ThinWood*ThinWood;
                 for(int i=0;i<8;i++){
                     var source=g.groups[i];

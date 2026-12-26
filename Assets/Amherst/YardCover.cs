@@ -628,6 +628,7 @@ namespace Amherst {
         // ------------------------------------------------------------ drawing
         partial void NatureDraw(Camera cam){
             if(!yardReady)YardInit();
+            Shader.SetGlobalVector("_PlantWind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
             Grass9Draw(cam);
             if(yardFailed||!(tufts||leafFall||groundLitter||houseBeds))return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();

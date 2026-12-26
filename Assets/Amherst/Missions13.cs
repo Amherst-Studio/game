@@ -1,0 +1,305 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using A13=Amherst.Activities;
+
+// The sixteen written activities (town/activities) played in the game. The engine in
+// Activities/ decides everything; this file feeds it the world and carries out what it
+// says. Actors and vehicles: Missions13Actors.cs. Screen and map: Missions13Hud.cs.
+// Off with -noactivities (and in classic mode). I opens the list, E talks, 1-4 answer.
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        // Another system owns the wallet. It implements this in its own file.
+        partial void Missions13Pay(int dollars,string why);
+
+        const Key missions13ListKey=Key.I;
+        static readonly Key[] missions13Digits={Key.Digit1,Key.Digit2,Key.Digit3,Key.Digit4};
+        A13.Book missions13Book;
+        A13.Engine missions13;
+        readonly int[] missions13Serial=new int[A13.Book.MaxActors];
+        Vector2[] missions13Starts;
+        bool[] missions13HasStart;
+        int missions13Offer=-1,missions13Near=-1,missions13Tracked=-1;
+        float missions13OfferLeft,missions13PrevSpeed,missions13PrevHeading,missions13Lean;
+        bool missions13Fresh=true,missions13WasWalking,missions13RouteDirty,missions13PaceTaken,missions13Wrapping;
+        int missions13Day,missions13ClockWait,missions13SkyAsked=-1,missions13SkyBefore=-1,missions13LastDone=-1;
+        float missions13Hour,missions13AskedHour;
+
+        partial void MissionsStart(){
+            if(Valley.Off("activities"))return;
+            try{
+                string folder=Path.Combine(Application.streamingAssetsPath,"Activities");
+                var files=Directory.GetFiles(Path.Combine(folder,"activities"),"*.json");
+                Array.Sort(files,StringComparer.Ordinal);
+                var texts=new string[files.Length];var names=new string[files.Length];
+                for(int i=0;i<files.Length;i++){texts[i]=File.ReadAllText(files[i]);names[i]=Path.GetFileName(files[i]);}
+                missions13Book=A13.Book.Load(File.ReadAllText(Path.Combine(folder,"places.json")),File.ReadAllText(Path.Combine(folder,"ways.json")),
+                    File.ReadAllText(Path.Combine(folder,"cast.json")),texts,names);
+            }catch(Exception e){Debug.LogWarning("AMHERST activities unavailable: "+e.Message);return;}
+            missions13=new A13.Engine(missions13Book,testing?1u:(uint)Environment.TickCount);
+            // There is no bus and no bicycle in this town yet.
+            missions13.Can.Remove("bus");missions13.Can.Remove("bicycle");
+            Missions13FindStarts();
+            Missions13ActorsStart();
+            Missions13HudStart();
+            missions13Hour=Valley.Hour;missions13Fresh=true;
+            int offered=0;for(int i=0;i<missions13Book.Activities.Length;i++)if(Missions13Offered(i))offered++;
+            Debug.Log($"AMHERST errands ready: {missions13Book.Activities.Length} activities, {offered} offered, {missions13Book.Places.Count} places, {missions13Book.People.Count} people");
+            Missions13ProbeStart();
+        }
+        bool Missions13Offered(int i){
+            foreach(var need in missions13Book.Activities[i].Needs)if(!missions13.Can.Contains(need))return false;
+            return true;
+        }
+        static Vector2 Missions13Kerb(A13.Place p){
+            var at=new Vector2(p.X,p.Y);
+            if(p.Kind=="road"){float a=p.Heading*Mathf.Deg2Rad;at+=new Vector2(Mathf.Cos(a),Mathf.Sin(a))*A13.Engine.Kerb;}
+            return at;
+        }
+        // Where an activity begins: the giver's fixed place, or where the giver first stands.
+        void Missions13FindStarts(){
+            int n=missions13Book.Activities.Length;
+            missions13Starts=new Vector2[n];missions13HasStart=new bool[n];
+            for(int i=0;i<n;i++){
+                var a=missions13Book.Activities[i];
+                int place=a.OfferPlace;
+                foreach(var d in a.Actors)if(place<0&&d.Who==a.Giver&&d.Place>=0)place=d.Place;
+                foreach(var d in a.Actors)if(place<0&&d.Place>=0)place=d.Place;
+                if(place<0&&a.Picks.Length>0)place=a.Picks[0].From[0];
+                if(place<0)continue;
+                missions13Starts[i]=Missions13Kerb(missions13Book.Places[place]);missions13HasStart[i]=true;
+            }
+        }
+
+        // ---------------------------------------------------------------- save
+        partial void MissionsSave(Valley.Store store){
+            if(missions13==null||coop16Client)return;
+            store.SetString("missions13.save",missions13.Save());
+            store.SetInt("missions13.day",missions13Day);
+        }
+        partial void MissionsLoad(Valley.Store store){
+            if(missions13==null||!store.Has("missions13.save"))return;
+            missions13Day=store.GetInt("missions13.day");
+            string trouble=missions13.Load(store.GetString("missions13.save"));
+            if(trouble!=null)Debug.LogWarning("AMHERST activities save: "+trouble);
+        }
+
+        // ---------------------------------------------------------------- each frame
+        partial void MissionsTick(float dt){
+            if(missions13==null)return;
+            var e=missions13;var w=e.In;
+            if(coop16Client){Coop16MissionTick(dt);return;}
+            Missions13Riding();
+            Missions13Buttons();
+            Missions13Loaning(dt);
+            // The clock: hours since the first midnight.
+            float hour=Valley.Hour;
+            if(missions13ClockWait>0){missions13ClockWait--;hour=missions13AskedHour;}
+            else{if(hour<missions13Hour-12)missions13Day++;}
+            missions13Hour=hour;
+
+            float hit=0;
+            if(!walking&&!missions13Fresh&&dt>0){
+                float change=Mathf.Abs(speed-missions13PrevSpeed);
+                // Far harder than any brake: something was struck.
+                if(change>2&&change/dt>18)hit=change;
+                float g=Mathf.Abs(speed*Angle(missions13PrevHeading,heading)/dt)/9.81f;
+                missions13Lean=Mathf.Lerp(missions13Lean,Mathf.Min(g,2),1-Mathf.Exp(-dt/.2f));
+            }else missions13Lean=0;
+            missions13PrevSpeed=speed;missions13PrevHeading=heading;missions13Fresh=false;
+
+            w.X=player.x;w.Y=player.y;w.Heading=heading*Mathf.Rad2Deg;w.Speed=walking?pace*FootSpeed(runWeight>.5f):Mathf.Abs(speed);
+            w.Clock=missions13Day*24.0+hour;w.Weather=weather;
+            w.Vehicle=walking?-1:missions13LoanActor>=0?missions13LoanKind:0;
+            w.Car=walking?-1:missions13LoanActor;
+            w.Driving=!walking;
+            // In a friend's car: nobody's foot and nobody's wheel.
+            if(aboard14){w.Speed=rideCar14!=null?Mathf.Abs(rideCar14.speed):0;w.Vehicle=A13.Book.Vehicle("suv");w.Car=-1;w.Driving=false;}
+            if(hit>w.Hit)w.Hit=hit;
+            w.Lean=missions13Lean;
+            // P took a picture this frame.
+            if(cleanFrame&&lens!=null){
+                var f=lens.transform.forward;
+                w.Shot=true;w.ShotHeading=Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg;
+                w.ShotWidth=2*Mathf.Atan(Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad)*lens.aspect)*Mathf.Rad2Deg;
+            }
+            Coop16Fill(e);
+            Missions13Report();
+            e.Step(dt);
+            Missions13Drain();
+            Missions13ActorsTick(dt);
+            Missions13World(dt);
+        }
+        bool missions13Rode;
+        bool missions13Skipping;
+        Vector2 missions13SkipFrom;
+        // A skipped ride still takes its time. Set down again, whatever the activity relies on is brought along.
+        void Missions13Riding(){
+            if(skipping14&&!missions13Skipping)missions13SkipFrom=player;
+            // The phone drives at about 10.5 m/s of the player's time.
+            else if(!skipping14&&missions13Skipping)missions13.Skip(Vector2.Distance(player,missions13SkipFrom)/10.5f);
+            missions13Skipping=skipping14;
+            if(missions13Rode&&!aboard14&&missions13.State==A13.State.Running&&Vector2.Distance(player,parked)>30){
+                bool needed=missions13LoanActor>=0;
+                for(int k=0;k<missions13.CastCount;k++)needed|=missions13Actors[k].here&&missions13Actors[k].aboard;
+                if(needed)Missions13FetchCar();
+            }
+            missions13Rode=aboard14;
+        }
+        // What the engine said, then the new orders.
+        void Missions13Drain(){
+            while(missions13.Take(out var happened))Missions13Event(in happened);
+            for(int k=0;k<missions13.CastCount;k++)
+                if(missions13Serial[k]!=missions13.Cast[k].Serial){
+                    missions13Serial[k]=missions13.Cast[k].Serial;
+                    Missions13Order(k,missions13.Now.Actors[k],missions13.Cast[k]);
+                }
+        }
+        // Speed of the day and the sky while something runs.
+        void Missions13World(float dt){
+            var e=missions13;
+            bool busy=e.State!=A13.State.Idle;
+            if(busy){
+                if(dayReady){dayRate=testing?0:HoursPerSecond*e.DayPace;missions13PaceTaken=true;}
+                if(e.Sky>=0&&e.Sky!=missions13SkyAsked){
+                    if(missions13SkyBefore<0)missions13SkyBefore=weather;
+                    missions13SkyAsked=e.Sky;Valley.RequestWeather(e.Sky);
+                }
+            }else{
+                if(missions13PaceTaken){dayRate=testing?0:HoursPerSecond;missions13PaceTaken=false;}
+                if(missions13SkyBefore>=0){Valley.RequestWeather(missions13SkyBefore);missions13SkyBefore=-1;}
+                missions13SkyAsked=-1;
+            }
+        }
+        bool Missions13Digit(int n)=>Tap(missions13Digits[n]);
+        void Missions13Buttons(){
+            var e=missions13;
+            // The nearest start point within reach.
+            missions13Near=-1;
+            if(e.State==A13.State.Idle){
+                float best=walking?4.5f:11;
+                for(int i=0;i<missions13HasStart.Length;i++){
+                    if(!missions13HasStart[i]||!Missions13Waiting(i)||Mathf.Abs(speed)>1.5f&&!walking)continue;
+                    float d=Vector2.Distance(player,missions13Starts[i]);
+                    if(d<best){best=d;missions13Near=i;}
+                }
+                if(e.Reach>=0)missions13Near=e.Reach;
+                if(aboard14)missions13Near=-1;
+            }
+            // E also turns the view on foot: give that turn back when E means talk.
+            bool talkable=missions13Near>=0||Missions13Listener()>=0;
+            if(talkable&&walking&&!inspecting&&Held(Key.E))heading-=Time.deltaTime*2;
+            if(e.State==A13.State.Stopped){
+                if(Missions13Digit(0))Missions13Retry();
+                else if(Missions13Digit(1)&&!Coop16Ask(C16Quit,0))e.Quit();
+                return;
+            }
+            if(e.State!=A13.State.Idle)missions13Offer=-1;
+            if(missions13Offer>=0){
+                missions13OfferLeft-=Time.deltaTime;
+                if(Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
+                else if(Missions13Digit(1)||missions13OfferLeft<=0)missions13Offer=-1;
+                return;
+            }
+            if(e.Question!=null){
+                for(int n=0;n<e.Question.Options.Length&&n<4;n++)if(Missions13Digit(n))e.In.Answer=n;
+            }
+            if(!Tap(Key.E))return;
+            if(missions13Near>=0)Missions13Ask(missions13Near);
+            else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;}
+        }
+        // Open to the player, and its weather suits.
+        bool Missions13Waiting(int i){
+            var a=missions13Book.Activities[i];
+            return missions13.State==A13.State.Idle&&missions13.Open[i]&&(a.OfferWeather>>weather&1)!=0;
+        }
+        void Missions13Ask(int i){
+            var a=missions13Book.Activities[i];
+            missions13Offer=i;missions13OfferLeft=30;
+            Missions13OfferText(a.Texts[a.Message],missions13Book.People[a.Giver].Name,a.Texts[a.Yes],a.Texts[a.No]);
+        }
+        bool Missions13Begin(int i){
+            if(Coop16Ask(C16Begin,i)){missions13Offer=-1;return true;}
+            if(!missions13.CanStart(i)){Tell("Not just now");return false;}
+            // A borrowed vehicle still on loan goes back first.
+            Missions13GiveBack();
+            if(!missions13.Start(i)){Tell("Not just now");return false;}
+            missions13Offer=-1;missions13Tracked=-1;missions13LastDone=-1;missions13SkyAsked=-1;
+            Missions13ClearGivers();
+            Missions13ClearCard();
+            Missions13Drain();
+            return true;
+        }
+        void Missions13Retry(){
+            if(Coop16Ask(C16Retry,0))return;
+            if(missions13.Retry()){Missions13ClearCard();Missions13Drain();}
+        }
+        void Missions13Event(in A13.Event e){
+            Coop16MissionEvent(in e);
+            switch(e.Kind){
+                case A13.EventKind.Message:
+                    if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;Missions13Chime();}
+                    break;
+                case A13.EventKind.Say:Missions13Said(e.Who,e.Text,e.Seconds);break;
+                case A13.EventKind.Goal:Missions13GoalChanged();missions13RouteDirty=true;break;
+                case A13.EventKind.Clock:{
+                    float to=(float)(e.Clock-Math.Floor(e.Clock/24)*24);
+                    missions13Day=(int)Math.Floor(e.Clock/24);missions13Hour=missions13AskedHour=to;missions13ClockWait=4;
+                    Valley.RequestHour(to,true);Missions13Fade();
+                }break;
+                case A13.EventKind.PutPlayer:if(!coop16ServerOn)Missions13PutPlayer(in e);break;
+                case A13.EventKind.PutActor:Missions13PutActor(in e);break;
+                case A13.EventKind.Release:Missions13Release(e.A);break;
+                case A13.EventKind.Checkpoint:Missions13Sign("CHECKPOINT");Missions13Chime();break;
+                case A13.EventKind.Found:Missions13Sign($"{e.B} OF {e.C}");Missions13Chime();break;
+                case A13.EventKind.Wrong:Missions13Sign("NOT THAT ONE");Missions13Chime();break;
+                case A13.EventKind.Failed:Missions13FailCard(e.Text);break;
+                case A13.EventKind.Star:Missions13CardStar(e.Text);break;
+                case A13.EventKind.Done:
+                    missions13LastDone=e.A;
+                    Missions13DoneCard(e.Text,e.B,e.Seconds);missions13Wrapping=true;missions13RouteDirty=true;break;
+                case A13.EventKind.Cash:
+                    Missions13CardCash(e.A,missions13.Cash);
+                    Missions13Pay(e.A,missions13Book.Activities[missions13.Last.Activity].Id);break;
+                case A13.EventKind.Unlock:Missions13CardUnlock(e.Text);break;
+                case A13.EventKind.Quit:Missions13ClearCard();missions13Wrapping=true;missions13RouteDirty=true;Tell("Left: "+e.Text);break;
+            }
+        }
+        void Missions13Chime(){if(mix!=null)mix.chime++;}
+        void Missions13PutPlayer(in A13.Event e){
+            var at=new Vector2(e.X,e.Y);
+            Missions13DropLoan();
+            Teleport(at,e.Heading*Mathf.Deg2Rad);
+            if(e.A>=0){
+                if(e.B>=0)Missions13TakeWheel(e.B);
+                return;
+            }
+            Missions13StepOut();
+            player=at;lastPose=at;
+            // A borrowed vehicle stays where it was left.
+            for(int k=0;k<missions13.CastCount;k++)if(Missions13Borrowable(k)){Missions13LendAt(k);break;}
+        }
+        // Out of the car, whatever the room.
+        void Missions13StepOut(){
+            if(walking)return;
+            speed=0;ToggleCar();
+            if(!walking){ParkPhysics();parked=player;parkedHeading=heading;walking=true;bodyAngle=heading;}
+        }
+
+        partial void MissionsReset(){
+            if(missions13==null)return;
+            missions13Fresh=true;missions13RouteDirty=true;
+        }
+        partial void MissionsDispose(){
+            if(missions13==null)return;
+            Missions13ActorsDispose();
+            Missions13HudDispose();
+            if(missions13PaceTaken){dayRate=testing?0:HoursPerSecond;missions13PaceTaken=false;}
+            missions13=null;missions13Book=null;
+        }
+    }
+}

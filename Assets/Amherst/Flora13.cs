@@ -93,7 +93,7 @@ namespace Amherst {
                 var normal=Resources.Load<Texture2D>("Flora13/"+name+"_normal");
                 if(!albedo||!normal)throw new InvalidDataException("no texture "+name);
                 mat=new Material(isLeaf?leafBase:barkBase){name="Flora13 "+name,enableInstancing=true};
-                mat.SetTexture("_BaseColorMap",albedo);mat.SetTexture("_NormalMap",normal);
+                mat.SetTexture("_BaseMap",albedo);mat.SetTexture("_BumpMap",normal);
                 // Albedo stays in the range of real leaves (soft ceiling), and little sky is mirrored in the cards:
                 // their backs keep the front's normal, so they would otherwise gleam near white.
                 float turn13=isLeaf?Arg13("-f13turn",.6f):0;

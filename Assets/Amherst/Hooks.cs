@@ -138,6 +138,11 @@ namespace Amherst
         // Esc returns to play. Called for every IMGUI event, so Button(...) works.
         partial void PlayPage(int page);
         partial void ErrandsPage(int page);
+        // The twelfth system, after errands: the written activities (Missions13*.cs).
+        partial void MissionsStart();partial void MissionsTick(float dt);partial void MissionsLate(float dt);partial void MissionsReset();partial void MissionsDispose();
+        partial void MissionsSave(Valley.Store store);partial void MissionsLoad(Valley.Store store);partial void MissionsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run);
+        partial void MissionsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);partial void MissionsCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled);
+        partial void MissionsHud();partial void MissionsPage(int page);partial void MissionsPause(Rect panel);partial void MissionsMap(in Valley.MapView view);
         // Inside PauseMenu(), after the three stock buttons. panel is the 788x594 dark card.
         partial void PlayPause(Rect panel);
         partial void ErrandsPause(Rect panel);
@@ -269,7 +274,7 @@ namespace Amherst
         // Move the player (and the car) to a map point, facing 'bearing' radians. Streams the destination at once.
         internal void Teleport(Vector2 map,float bearing)=>Place(map,bearing);
         // Open one of the extra pages (Valley.PagePlay.., Valley.PageErrands..) or return to play with 0.
-        internal void OpenPage(int index){page=Mathf.Clamp(index,0,11);}
+        internal void OpenPage(int index){page=Mathf.Clamp(index,0,15);}
         // Fix the camera at a world pose until ReleaseCamera. The simulation keeps running.
         internal void HoldCamera(Vector3 eye,Vector3 aim,float fov){
             if((aim-eye).sqrMagnitude<1e-6f)return;
@@ -284,7 +289,7 @@ namespace Amherst
         // Homecoming.Update, immediately after dt is known.
         void BeginHooks(float dt,float elapsed){
             Game=this;
-            bool paused=page!=0||cleanFrame;
+            bool paused=page!=0&&!Coop16Runs||cleanFrame;
             Valley.Page=page;Valley.Paused=paused;Valley.Muted=mute||page!=0;
             Valley.RealDt=elapsed;Valley.Dt=paused?0:dt;Valley.Time+=Valley.Dt;Valley.Frame++;
             if(Valley.TakeWeather(out int wanted,out bool jump)){
@@ -440,7 +445,7 @@ namespace Amherst
             if(Valley.Classic)return;
             governorOff=testing||Valley.Has("-quality")||Valley.Off("governor");
             town.host=this;
-            if(!testing&&PlayerPrefs.HasKey(ExtrasKey)){
+            if(!testing&&!coop16ServerOn&&PlayerPrefs.HasKey(ExtrasKey)){
                 try{extras.FromJson(PlayerPrefs.GetString(ExtrasKey));}
                 catch(Exception e){Debug.LogWarning("AMHERST valley save unreadable: "+e.Message);}
             }
@@ -461,6 +466,7 @@ namespace Amherst
                         case Valley.Sys.Nature:NatureStart();NatureLoad(extras);break;
                         case Valley.Sys.Play:PlayStart();PlayLoad(extras);break;
                         case Valley.Sys.Errands:ErrandsStart();ErrandsLoad(extras);break;
+                        case Valley.Sys.Missions:MissionsStart();MissionsLoad(extras);break;
                     }
                     live[i]=true;
                 }catch(Exception e){Fault(i,e);}
@@ -485,6 +491,7 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Nature))try{NatureTick(dt);}catch(Exception e){Fault(Valley.Sys.Nature,e);}Load13.End(Load13.SysTick+8,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayTick(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysTick+9,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsTick(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysTick+10,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsTick(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysTick+11,t13);
         }
         // Homecoming.Update, every frame, after the play block and before streaming and drawing.
         void LateHooks(float dt){
@@ -509,6 +516,7 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Nature))try{NatureLate(dt);}catch(Exception e){Fault(Valley.Sys.Nature,e);}Load13.End(Load13.SysLate+8,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayLate(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysLate+9,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsLate(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysLate+10,t13);
+            t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsLate(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysLate+11,t13);
         }
         // Homecoming.Place, after the new position is streamed and posed.
         void ResetHooks(){
@@ -526,6 +534,7 @@ namespace Amherst
             if(On(Valley.Sys.Nature))try{NatureReset();}catch(Exception e){Fault(Valley.Sys.Nature,e);}
             if(On(Valley.Sys.Play))try{PlayReset();}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsReset();}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            if(On(Valley.Sys.Missions))try{MissionsReset();}catch(Exception e){Fault(Valley.Sys.Missions,e);}
         }
         // Homecoming.OnDestroy. Runs for every system that was started, even one that faulted later.
         void DisposeHooks(){
@@ -544,6 +553,7 @@ namespace Amherst
             if(started[Valley.Sys.Nature])try{NatureDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Play])try{PlayDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Errands])try{ErrandsDispose();}catch(Exception e){Debug.LogException(e);}
+            if(started[Valley.Sys.Missions])try{MissionsDispose();}catch(Exception e){Debug.LogException(e);}
             if(Game==this)Game=null;
         }
         // Homecoming.Save, just before PlayerPrefs.Save().
@@ -560,6 +570,7 @@ namespace Amherst
             if(On(Valley.Sys.Nature))try{NatureSave(extras);}catch(Exception e){Fault(Valley.Sys.Nature,e);}
             if(On(Valley.Sys.Play))try{PlaySave(extras);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsSave(extras);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            if(On(Valley.Sys.Missions))try{MissionsSave(extras);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
             try{PlayerPrefs.SetString(ExtrasKey,extras.ToJson());}
             catch(Exception e){Debug.LogWarning("AMHERST valley save skipped: "+e.Message);}
         }
@@ -613,6 +624,7 @@ namespace Amherst
             if(!valleyOn)return;
             if(On(Valley.Sys.Play))try{PlayInput(dt,ref gas,ref turn,ref handbrakeInput,ref runInput);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsInput(dt,ref gas,ref turn,ref handbrakeInput,ref runInput);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            if(On(Valley.Sys.Missions))try{MissionsInput(dt,ref gas,ref turn,ref handbrakeInput,ref runInput);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
             gas=float.IsNaN(gas)?0:Mathf.Clamp(gas,-1,1);turn=float.IsNaN(turn)?0:Mathf.Clamp(turn,-1,1);
         }
         bool ExtraTap(Key key){
@@ -677,6 +689,7 @@ namespace Amherst
             if(On(Valley.Sys.Kerbside))try{KerbsideWalkBlocked(player,to,ref blocked);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
             if(!blocked&&On(Valley.Sys.Folk))try{FolkWalkBlocked(player,to,ref blocked);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
             if(!blocked&&On(Valley.Sys.Errands))try{ErrandsWalkBlocked(player,to,ref blocked);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            if(!blocked&&On(Valley.Sys.Missions))try{MissionsWalkBlocked(player,to,ref blocked);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
             return blocked;
         }
 
@@ -691,6 +704,7 @@ namespace Amherst
             if(On(Valley.Sys.CarFeel))try{CarFeelCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
             if(On(Valley.Sys.Play))try{PlayCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            if(On(Valley.Sys.Missions))try{MissionsCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
             if(!handled)return;
             var gaze3=aim-eye;
             if(gaze3.sqrMagnitude<1e-6f||float.IsNaN(gaze3.x+gaze3.y+gaze3.z+eye.x+eye.y+eye.z))return;
@@ -721,12 +735,13 @@ namespace Amherst
             if(On(Valley.Sys.CarFeel))try{CarFeelHud();}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
             if(On(Valley.Sys.Play))try{PlayHud();}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsHud();}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            if(On(Valley.Sys.Missions))try{MissionsHud();}catch(Exception e){Fault(Valley.Sys.Missions,e);}
         }
         bool ExtraPage(){
             if(page<Valley.PagePlay)return false;
-            int system=page<Valley.PageErrands?Valley.Sys.Play:Valley.Sys.Errands;
+            int system=page<Valley.PageErrands?Valley.Sys.Play:page<Valley.PageMissions?Valley.Sys.Errands:Valley.Sys.Missions;
             if(!valleyOn||!On(system)){page=0;return false;}
-            try{if(system==Valley.Sys.Play)PlayPage(page);else ErrandsPage(page);}
+            try{if(system==Valley.Sys.Play)PlayPage(page);else if(system==Valley.Sys.Errands)ErrandsPage(page);else MissionsPage(page);}
             catch(Exception e){
                 // IMGUI ends a layout pass with an ExitGUIException: that is not a fault.
                 if(e is ExitGUIException)throw;
@@ -738,12 +753,14 @@ namespace Amherst
             if(!valleyOn)return;
             if(On(Valley.Sys.Play))try{PlayPause(panel);}catch(Exception e){if(e is ExitGUIException)throw;Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsPause(panel);}catch(Exception e){if(e is ExitGUIException)throw;Fault(Valley.Sys.Errands,e);}
+            if(On(Valley.Sys.Missions))try{MissionsPause(panel);}catch(Exception e){if(e is ExitGUIException)throw;Fault(Valley.Sys.Missions,e);}
         }
         void MapHooks(Vector2 mid,Vector2 center,float zoom,float width,float height,bool small){
             if(!valleyOn||Event.current==null||Event.current.type!=EventType.Repaint)return;
             var view=new Valley.MapView(mid,center,zoom,width,height,small);
             if(On(Valley.Sys.Play))try{PlayMap(in view);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsMap(in view);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            if(On(Valley.Sys.Missions))try{MissionsMap(in view);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
         }
     }
 }

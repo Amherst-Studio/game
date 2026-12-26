@@ -351,7 +351,7 @@ namespace Amherst {
                     ref var item=ref patch.clumps[n];
                     float dx=item.at.x-eye.x,dz=item.at.y-eye.z;
                     float d=Mathf.Sqrt(dx*dx+dz*dz)-item.reach;
-                    if(d>=Grass9Far)continue;
+                    if(d>=Grass9Far*gfx15Reach||(n&3)>=gfx15Thin)continue;
                     int lod=grass9Full?0:d>=grass9From[3]?3:d>=grass9From[2]?2:d>=grass9From[1]?1:0;
                     int id=item.mesh*Grass9Lods+lod;
                     (cover.lists[id]??=new List<Matrix4x4>(64)).Add(item.m);
@@ -402,7 +402,6 @@ namespace Amherst {
             var car=Valley.CarPos;
             Shader.SetGlobalVector("_Grass9Car",new Vector4(car.x,car.z,f.x,f.y));
             Shader.SetGlobalVector("_Grass9CarSize",new Vector4(2.25f,.98f,car.y,1));
-            Shader.SetGlobalVector("_Grass9Wind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
         }
         // Everything built around the camera, for the probe: the map position of every sampled blade root.
         internal void Grass9Sample(List<Vector2> into,List<int> kinds,int every){

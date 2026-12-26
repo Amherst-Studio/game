@@ -4,10 +4,13 @@ using UnityEngine;
 namespace Amherst {
     // Owners keep their front yards: a trunk hard against a house wall is gone, and pines near a house front
     // or beside a road or walk have their lower boughs sawn off to head height. Woods are left as they grew.
-    // Also the foliage material that dissolves near the lens (-noleaffade keeps the plain one).
+    // Also the foliage material that dissolves near the lens (-noleaffade disables the dissolve).
     public sealed partial class Neighborhood {
         static readonly bool noYardTrim=Valley.Off("yardtrim");
-        static Material LeafMaterial()=>Resources.Load<Material>(Valley.Off("leaffade")?"Canopy":"Fx/CanopyNear");
+        static Material LeafMaterial(){
+            Shader.SetGlobalFloat("_DisableNearFade",Valley.Off("leaffade")?1f:0f);
+            return Resources.Load<Material>("Fx/CanopyNear");
+        }
 
         // Saw heights in the unscaled mesh. A tree takes the one nearest 2.6 m at its own scale.
         static readonly float[] liftLevels={1.4f,1.9f,2.4f,3f,3.7f};

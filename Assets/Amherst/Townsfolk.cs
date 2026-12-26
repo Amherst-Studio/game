@@ -29,7 +29,7 @@ namespace Amherst
         CastRig[] folkPool;
         SkinnedMeshRenderer[] folkSkins;
         int[] folkPoolUser,folkPoolLook;
-        readonly Matrix4x4[] folkOne=new Matrix4x4[1];
+        readonly Neighborhood.Car10Pose[] folkOne=new Neighborhood.Car10Pose[1];
         readonly Matrix4x4[] folkBlobs=new Matrix4x4[FolkCapacity+1];
         readonly List<Vector2> folkSpotScratch=new List<Vector2>();
         readonly float[] folkNearDistance=new float[8];
@@ -162,8 +162,8 @@ namespace Amherst
             folkBlobTexture.SetPixels32(pixels);folkBlobTexture.Apply(true,true);
             folkBlobMaterial=Valley.NewMaterial("UnlitTransparent");
             if(folkBlobMaterial){
-                folkBlobMaterial.SetColor("_UnlitColor",new Color(0,0,0,.62f));
-                folkBlobMaterial.SetTexture("_UnlitColorMap",folkBlobTexture);
+                folkBlobMaterial.SetColor("_BaseColor",new Color(0,0,0,.62f));
+                folkBlobMaterial.SetTexture("_BaseMap",folkBlobTexture);
             }
             folkQuad=new Mesh{name="Folk contact"};
             folkQuad.vertices=new[]{new Vector3(-.5f,0,-.5f),new Vector3(-.5f,0,.5f),new Vector3(.5f,0,.5f),new Vector3(.5f,0,-.5f)};
@@ -377,6 +377,7 @@ namespace Amherst
         partial void FolkTick(float dt){
             if(!folkReady||dt<=0)return;
             folkWatch.Restart();
+            if(coop16Client&&Coop16MirrorFolk(dt))return;
             Vector2 eye=FolkEye;
             if((eye-folkCentre).sqrMagnitude>45*45){FolkClear();folkPrefill=Mathf.Max(folkPrefill,1);}
             folkCentre=eye;
@@ -395,22 +396,23 @@ namespace Amherst
                 if(folkCheck<=0){
                     folkCheck=.25f;
                     folkTarget=FolkWanted(eye);
-                    int extra=folkAlive-folkTarget;
+                    int extra=folkAlive-coop16FarFolk-folkTarget;
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
                         if(!f.alive||f.rag!=null)continue;
-                        float d=(f.map-eye).magnitude;
+                        float d=coop16On&&!coop16Client?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
                         bool seen=d<95&&Valley.Visible(data.World(f.map,1),1.5f);
                         f.hidden=seen?0:f.hidden+.25f;
                         if(d>FolkRetire||(extra>0&&!seen&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15)){FolkRemove(i);extra--;}
                     }
-                    for(int n=0;n<(StreetLife?4:3)&&folkAlive<folkTarget;n++)if(!FolkSpawn(eye,false))break;
+                    for(int n=0;n<(StreetLife?4:3)&&folkAlive-coop16FarFolk<folkTarget;n++)if(!FolkSpawn(eye,false))break;
                 }
             }
             if(StreetLife&&folkPrefill==0){
                 StreetTick(eye,dt,streetFill);streetFill=false;
             }
             folkSpawnMs=folkWatch.Elapsed.TotalMilliseconds;
+            if(coop16On&&!coop16Client&&folkPrefill==0)Coop16FolkAround();
             Rag10Tick(dt);
             for(int i=0;i<folks.Length;i++)if(folks[i].alive)FolkStep(i,folks[i],dt);
             FolkPublish();
@@ -462,6 +464,7 @@ namespace Amherst
                     f.heading=FolkTurn(f.heading,f.want,(f.jogger?3.2f:4.2f)*dt);
                     break;
             }
+            if(f.state==FolkState.Crossing)FolkRound(f,ref wanted,dt);      // FolkCars.cs
             // Manners: the player and other people.
             Vector2 forward=Direction(f.heading),right=new Vector2(-forward.y,forward.x);
             float nudge=aside;
@@ -499,7 +502,7 @@ namespace Amherst
             if(speed>.02f){
                 Vector2 move=forward*speed+right*Mathf.Clamp(nudge,-.8f,.8f)*Mathf.Min(1,speed);
                 Vector2 next=f.map+move*dt;
-                if(f.state==FolkState.Crossing)f.map=next;
+                if(f.state==FolkState.Crossing){if(!FolkCarStep(f.map,next))f.map=next;}
                 else if(folkWalks.Kind(next)!=FolkWalks.None&&!FolkBumps(f.map,next))f.map=next;
                 else if(folkWalks.Kind(f.map+forward*speed*dt)!=FolkWalks.None&&!FolkBumps(f.map,f.map+forward*speed*dt))f.map+=forward*speed*dt;
                 else{
@@ -632,7 +635,7 @@ namespace Amherst
                 Vector2 d=mid-player;
                 if(d.sqrMagnitude<30*30&&(d.sqrMagnitude<6*6||Vector2.Dot(Direction(heading)*speed,d.normalized)>1))return false;
             }
-            return true;
+            return !FolkCarAcross(from,to);
         }
         void FolkPublish(){
             int n=0;
@@ -679,7 +682,7 @@ namespace Amherst
             folkWatch.Restart();
             FolkAssignRigs();
             var caster=new RenderParams{receiveShadows=true,shadowCastingMode=ShadowCastingMode.Off,
-                renderingLayerMask=RenderingLayerMask.defaultRenderingLayerMask,motionVectorMode=MotionVectorGenerationMode.Camera};
+                renderingLayerMask=RenderingLayerMask.defaultRenderingLayerMask,motionVectorMode=MotionVectorGenerationMode.Object};
             int blobs=0;
             folkDrawnMid=folkDrawnFar=0;
             streetKit?.Begin();
@@ -709,7 +712,7 @@ namespace Amherst
                 }
                 var mesh=folkLooks.meshes[f.rig,tier,frame];
                 var set=folkLooks.materials[f.rig*FolkLooks.PerRig+f.look];
-                folkOne[0]=Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide));
+                folkOne[0]=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)));
                 for(int s=0;s<set.Length&&s<mesh.subMeshCount;s++){
                     caster.material=set[s];
                     Graphics.RenderMeshInstanced(caster,mesh,s,folkOne,1);
@@ -721,7 +724,7 @@ namespace Amherst
                 Vector3 feet=walker.position+Vector3.up*.006f;
                 folkBlobs[blobs++]=Matrix4x4.TRS(feet,walker.rotation,new Vector3(.82f,1,.66f));
             }
-            if(blobs>0&&folkBlobMaterial&&!ContactFolk14(folkBlobs,blobs)){
+            if(blobs>0&&folkBlobMaterial){
                 var soft=new RenderParams(folkBlobMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
                 Graphics.RenderMeshInstanced(soft,folkQuad,0,folkBlobs,blobs);
             }

@@ -76,22 +76,15 @@ namespace Amherst
             string[] names={"W. E. B. Du Bois Library","Old Chapel","Pond walks and masonry details","Bromery Center for the Arts"};
             using(var input=new BinaryReader(new MemoryStream(asset.bytes))){
                 for(int i=0;i<names.Length;i++){
-                    var model=ToMesh(input.ReadBytes(input.ReadInt32()),-3);
-                    var item=Make(transform,names[i],model,walls);
-                    var materials=new Material[model.subMeshCount];
-                    Array.Copy(fronts,materials,materials.Length);
-                    item.GetComponent<MeshRenderer>().sharedMaterials=materials;
-                    collegeLayers[i]=item;collegeMeshes[i]=model;
+                    var buffers=DecodeSurface(input.ReadBytes(input.ReadInt32()),-3);
+                    collegeLayers[i]=MakeLandmark(transform,names[i],buffers,out collegeMeshes[i],out _);
                 }
                 if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("College model length");
             }
             Resources.UnloadAsset(asset);
-            var garage=ToMesh(File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath,"Amherst","garage.bin")),-3);
-            var layer=Make(transform,"Campus Center Parking Garage",garage,walls);
-            var finishes=new Material[garage.subMeshCount];
-            Array.Copy(fronts,finishes,finishes.Length);
-            layer.GetComponent<MeshRenderer>().sharedMaterials=finishes;
-            collegeLayers[4]=layer;collegeMeshes[4]=garage;LoadCampus10();
+            var garage=DecodeSurface(File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath,"Amherst","garage.bin")),-3);
+            collegeLayers[4]=MakeLandmark(transform,"Campus Center Parking Garage",garage,out collegeMeshes[4],out _);
+            LoadCampus10();
         }
         // The roof is a closed exterior set. Submit parked car instances
         // directly so that neither a ground collider nor a second tile is

@@ -1010,11 +1010,8 @@ namespace Amherst
             if(Valley.Has("-solidProbe")){yield return ShotGuard(SolidProbe());Application.Quit();yield break;}
             if(Valley.Has("-driveProbe")){yield return ShotGuard(Drive10Probe());Application.Quit();yield break;}
             if(Valley.Has("-car10Probe")){yield return ShotGuard(Car10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-crashFirst")){yield return ShotGuard(Crash16First());Application.Quit();yield break;}
             if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
-            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-lightProbe")>=0){yield return ShotGuard(BounceProbe());Application.Quit();yield break;}
-            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-lightLab")>=0){yield return ShotGuard(ScatterLab());Application.Quit();yield break;}
-            if(Valley.Has("-light14Lab")){yield return ShotGuard(Light14Lab());Application.Quit();yield break;}
-            if(Valley.Has("-light14Ride")){yield return ShotGuard(Light14Ride());Application.Quit();yield break;}
             if(Valley.Has("-lots10Probe")){yield return ShotGuard(Lots10Probe());Application.Quit();yield break;}
             if(Valley.Has("-grassProbe")){yield return ShotGuard(Grass9Probe());Application.Quit();yield break;}
             if(Valley.Has("-campus10probe")){yield return ShotGuard(Campus10Probe());Application.Quit();yield break;}
@@ -1022,6 +1019,7 @@ namespace Amherst
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
+            if(Valley.Has("-gfxBench")||Valley.Has("-gfxDrive")){yield return ShotGuard(Valley.Has("-gfxDrive")?Gfx15Drive():Gfx15Bench());Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-shotTour")>=0){yield return ShotTour();Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-gpuStudy")>=0){
                 yield return GpuStudy();Application.Quit();yield break;

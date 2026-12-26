@@ -270,7 +270,7 @@ namespace Amherst
             for(int i=traffic.Count-1;i>=0;i--){
                 var car=traffic[i];
                 if(car.ride14)continue;
-                float d=(car.lane-player).sqrMagnitude;
+                float d=coop16On?Coop16Nearest2(car.lane):(car.lane-player).sqrMagnitude;
                 bool seen=d<300*300&&Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),4);
                 if(car.gone&&(!seen||car.stuck>7)||d>400*400||d>300*300&&!seen||
                    car.stuck>35&&(!seen&&d>30*30||car.stuck>90)){
@@ -600,22 +600,24 @@ namespace Amherst
         partial void TrafficTick(float dt){
             if(StreetLife&&Living)ParkedStep(dt);
             if(!trafficLive)return;
+            if(coop16Client&&coop16CarsHeard){Coop16MirrorCars(dt);return;}
             long bytes=probing?System.GC.GetTotalMemory(false):0,began=System.Diagnostics.Stopwatch.GetTimestamp();
             trafficClock+=dt;
             if(probing){markMine=System.GC.GetAllocatedBytesForCurrentThread();markBytes=bytes;markTime=began;markCollections=System.GC.CollectionCount(0);}
             if(frozenTraffic){SubmitCars(0);return;}
-            if((densityClock-=dt)<=0){densityClock=1;trafficTarget=StreamTarget(DensityTarget());Valley.TrafficCap=trafficTarget;}
+            if((densityClock-=dt)<=0){densityClock=1;trafficTarget=StreamTarget(DensityTarget());if(coop16On){Coop16CountCars();trafficTarget=Mathf.Min(PoolCars-2,trafficTarget+coop16FarWant);}Valley.TrafficCap=trafficTarget;}
             Mark(0);
             if((retireClock-=dt)<=0){retireClock=.4f;RetireCars();}
             Mark(1);
             StreamStep(dt);
             if((spawnClock-=dt)<=0){
                 spawnClock=.3f;
-                if(traffic.Count<trafficTarget-streamShort){
+                if(traffic.Count-coop16FarCars<trafficTarget-coop16FarWant-streamShort){
                     int count=GatherSites(75,285);
                     for(int i=0;i<12;i++)if(TrySpawn(count,false))break;
                 }
             }
+            if(coop16On&&spawnClock>=.3f)Coop16SpawnAround();
             Mark(2);
             for(int i=0;i<traffic.Count;i++){
                 var car=traffic[i];
@@ -675,7 +677,7 @@ namespace Amherst
             }
             // The player's car, or the player on foot in the lane.
             car.playerAhead=false;
-            if(level==floor&&!aboard14){
+            if(level==floor&&!aboard14&&!Coop16Riding&&!coop16ServerOn){
                 var rel=player-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){
@@ -683,8 +685,9 @@ namespace Amherst
                     if(ahead<9){wait=true;car.playerAhead=true;}
                 }
             }
+            if(coop16On)Coop16Obstacles(car,lane,dir,level,ref following,ref wait);
             // A car left standing by someone on foot is still an obstacle.
-            if(walking&&parkFloor==level){
+            if(walking&&parkFloor==level&&!coop16ServerOn&&car.crash8Past!=OwnUid16){
                 var rel=parkedMap-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f)following=Mathf.Min(following,QueueSpeed(ahead,0));
@@ -747,6 +750,7 @@ namespace Amherst
             }
             car.stuck=car.speed<.1f?car.stuck+dt:0;
             if(Crash8On&&meters>0)meters=Crash8Limit(car,meters);
+            if(meters>0)meters=Street13Limit(car,meters);
             MoveCar(car,meters);
             PoseCar(car);
             if(Crash8On){Crash8Round(car);Crash8Offset(car,meters,dt);}

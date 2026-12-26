@@ -1,0 +1,258 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using static Amherst.WorldData;
+
+// The open-world crime loop: health and money, other people's cars, fists and a bat,
+// a wanted level with police, and being knocked out or arrested. Arcade tone, no gore.
+// This file: tuning, state, hooks, damage, money, crimes and the two outcomes.
+// Street13Cars / Fight / Police / Hud / Probe hold the rest.
+// Off switch: -nostreet. Test switch: -street13Probe (with -amherstTest -detail).
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        // ------------------------------------------------------------ tuning
+        const float Street13MaxHealth=100,Street13RecoverTo=50,Street13RecoverRate=2,Street13RecoverAfter=6;
+        const int Street13StartCash=0,Street13KoMost=500,Street13ArrestPerStar=100,Street13DropLeast=5,Street13DropMost=60;
+        const float Street13KoShare=.1f;
+        const float Street13CarHitPerSpeed=4,Street13FallFree=3.5f,Street13FallPerMetre=9,Street13FallKnockOut=40,
+            Street13CrashFree=6,Street13CrashPerSpeed=4,Street13FighterPunch=6,Street13OfficerPunch=6;
+        const float Street13TakeSpeed=3,Street13TakeReach=1.4f;
+        const float Street13PunchReach=1.7f,Street13PunchTime=.34f,Street13PunchAt=.13f,Street13ComboWindow=.8f;
+        const float Street13WitnessPerson=40,Street13WitnessPolice=80;
+        const float Street13HeatPunch=.5f,Street13HeatRunOver=.7f,Street13HeatTake=.5f,Street13HeatRam=1,Street13HeatOfficer=1;
+        const float Street13Sight=150,Street13SearchBase=15,Street13SearchPerStar=8;
+        const float Street13SpawnLeast=120,Street13SpawnMost=250,Street13CopSpeed=16,Street13CopSpeedPerStar=2;
+        const float Street13ExitReach=16,Street13ArrestReach=1.5f,Street13ArrestTime=2,Street13OfficerRun=4.3f;
+        const float Street13MoveAt=1.6f,Street13OutcomeTime=3.8f;
+        // Fixed public places (map metres): where people wake up, and where the bat lies.
+        static readonly Vector2[] street13Clinics={new Vector2(-1100,-120),new Vector2(-330,1520)};
+        static readonly Vector2[] street13Stations={new Vector2(-230,1610),new Vector2(-1000,260)};
+        static readonly Vector2[] street13BatSpots={new Vector2(662,-1000),new Vector2(-380,1560),new Vector2(-1155,83)};
+
+        // ------------------------------------------------------------ state
+        bool street13On,street13WasWalking,street13Aboard,street13Probing;
+        float street13Health=Street13MaxHealth,street13Calm=99;
+        int street13Cash=Street13StartCash,street13Stars;
+        float street13Heat;
+        int street13Outcome;float street13OutcomeClock;bool street13Moved;
+        int street13Arrests,street13KnockOuts,street13Serial;
+        int street13SeenImpacts,street13SeenKnocks,street13SeenStaggers;
+        float street13SeenFall,street13LastSpeed;
+
+        // ------------------------------------------------------------ for the missions agent
+        internal int StreetCash{get{return street13Cash;}}
+        internal void StreetPay(int dollars,string why){
+            int before=street13Cash;
+            street13Cash=(int)Mathf.Clamp((long)street13Cash+dollars,0,999999999);
+            int moved=street13Cash-before;
+            if(moved!=0)Street13Ticker(moved,why);
+        }
+        internal int StreetStars{get{return street13Stars;}}
+        internal void StreetSetStars(int stars){
+            int was=street13Stars;
+            street13Stars=Mathf.Clamp(stars,0,5);street13Heat=street13Stars;
+            street13Hidden=0;street13Changed=false;
+            if(street13Stars==0){street13Searching=false;Street13PoliceClear();Coop16Cleared();}
+            else if(was==0){street13LastSeen=player;street13Searching=false;}
+        }
+        internal bool StreetInOtherCar{get{return street13Other;}}
+
+        // ------------------------------------------------------------ hooks
+        partial void PlayStart(){
+            Gfx15PlayStart();              // a hook has one owner; Gfx15.cs needs this one too
+            street13On=!Valley.Off("street");
+            if(!street13On)return;
+            street13Probing=Valley.Has("-street13Probe");
+            Street13CarsStart();
+            Street13FightStart();
+            Street13PoliceStart();
+            Street13HudStart();
+            street13WasWalking=walking;
+            Street13Watch();
+            Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers, {street13BatSpots.Length} bat places");
+            if(street13Probing)gameObject.AddComponent<Street13Runner>().Begin(this);
+        }
+        partial void PlayLoad(Valley.Store store){
+            if(!street13On)return;
+            street13Health=Mathf.Clamp(store.GetFloat("street13.health",Street13MaxHealth),1,Street13MaxHealth);
+            street13Cash=Mathf.Max(0,store.GetInt("street13.cash",Street13StartCash));
+            if(store.GetBool("street13.away"))Street13LoadOwnCar(store);
+        }
+        partial void PlaySave(Valley.Store store){
+            if(!street13On)return;
+            store.SetFloat("street13.health",street13Health);
+            store.SetInt("street13.cash",street13Cash);
+            Street13SaveOwnCar(store);
+        }
+        partial void PlayTick(float dt){
+            if(!street13On||dt<=0)return;
+            // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
+            if(aboard14){
+                if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();}
+                street13WasWalking=false;return;
+            }
+            if(street13Aboard){street13Aboard=false;Street13Watch();}
+            if(street13Outcome!=0){
+                Street13OutcomeStep(dt);
+                // The world holds still around the fade: keep what is ours on the road.
+                Street13OtherSubmit(0);Street13PoliceSubmit();
+                street13WasWalking=walking;return;
+            }
+            Street13CarsTick(dt);
+            Street13FightTick(dt);
+            Street13PoliceTick(dt);
+            Street13Damage(dt);
+            street13WasWalking=walking;
+        }
+        partial void PlayLate(float dt){
+            Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
+            if(!street13On||aboard14)return;
+            Street13HideOwnCar();
+            Street13FightLate(dt);
+            Street13PoliceLate(dt);
+            Street13HudClock(dt);
+        }
+        partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
+            if(!street13On||aboard14||street13Outcome==0)return;
+            gas=turn=0;handbrake=true;run=false;
+        }
+        partial void PlayReset(){
+            if(!street13On)return;
+            // Any teleport: whoever was around is gone. The wanted level stays.
+            Street13PoliceClear();
+            Street13FightClear();
+            Street13Watch();
+            street13WasWalking=walking;
+            street13LastSeen=player;
+        }
+        partial void PlayDispose(){
+            Gfx15PlayDispose();              // a hook has one owner; Gfx15.cs needs this one too
+            Street13CarsDispose();
+            Street13FightDispose();
+            Street13PoliceDispose();
+            Street13HudDispose();
+            street13On=false;
+        }
+
+        // ------------------------------------------------------------ harm
+        // Forget everything that happened before now.
+        void Street13Watch(){
+            street13SeenImpacts=crash8Impacts;street13SeenKnocks=m10Knocks;street13SeenStaggers=m10Staggers;
+            street13SeenFall=m10LastLandFall;street13LastSpeed=speed;
+        }
+        void Street13Hurt(float amount){
+            if(amount<=0||Coop16Harm(amount)||street13Outcome!=0)return;
+            street13Health=Mathf.Max(0,street13Health-amount);
+            street13Calm=0;street13Flash=.5f;
+        }
+        void Street13Damage(float dt){
+            // Hard crashes, at the wheel.
+            if(Crash8On){
+                if(crash8Impacts!=street13SeenImpacts&&!walking&&crash8LastDv>Street13CrashFree)
+                    Street13Hurt((crash8LastDv-Street13CrashFree)*Street13CrashPerSpeed);
+            }else if(!walking&&Mathf.Abs(street13LastSpeed)-Mathf.Abs(speed)>9)
+                Street13Hurt((Mathf.Abs(street13LastSpeed)-Mathf.Abs(speed)-Street13CrashFree)*Street13CrashPerSpeed);
+            // On foot: cars and falls, read off the walker (Move10).
+            if(walking){
+                if(m10Knocks>street13SeenKnocks)
+                    Street13Hurt(m10LastKnock=="car"?Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60):
+                        m10LastKnock=="fall"?Street13FallKnockOut:0);
+                if(m10Staggers>street13SeenStaggers)Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60));
+                if(m10LastLandFall!=street13SeenFall&&m10LastLandFall>Street13FallFree)
+                    Street13Hurt((m10LastLandFall-Street13FallFree)*Street13FallPerMetre);
+            }
+            Street13Watch();
+            street13Calm+=dt;
+            if(street13Calm>Street13RecoverAfter&&street13Health<Street13RecoverTo&&street13Health>0)
+                street13Health=Mathf.Min(Street13RecoverTo,street13Health+Street13RecoverRate*dt);
+            if(street13Health<=0)Street13Begin(1);
+        }
+
+        // ------------------------------------------------------------ crimes
+        bool Street13Witnessed(Vector2 at,int victim){
+            if(Street13PoliceWithin(at,Street13WitnessPolice))return true;
+            const float near=Street13WitnessPerson*Street13WitnessPerson;
+            if(folkReady){
+                for(int i=0;i<folks.Length;i++){
+                    var f=folks[i];
+                    if(f.alive&&f.id!=victim&&f.rag==null&&(f.map-at).sqrMagnitude<near)return true;
+                }
+                return false;
+            }
+            for(int i=0;i<Valley.WalkerCount;i++)if((Valley.Walkers[i].map-at).sqrMagnitude<near)return true;
+            return false;
+        }
+        // weight: how much it adds. least: the level it raises to at once. victim: a folk id that cannot be its own witness.
+        void Street13Crime(float weight,float least,int victim=-1){
+            if(Coop16Crime(weight,least,victim)||street13Outcome!=0||!Street13Witnessed(player,victim))return;
+            street13Heat=Mathf.Min(5.5f,Mathf.Max(street13Heat+weight,least));
+            int stars=Mathf.Min(5,Mathf.FloorToInt(street13Heat));
+            street13Hidden=0;street13Changed=false;
+            if(stars>street13Stars){
+                if(street13Stars==0){street13LastSeen=player;street13Searching=false;}
+                street13Stars=stars;
+            }
+        }
+
+        // ------------------------------------------------------------ knocked out, arrested
+        void Street13Begin(int outcome){
+            if(Coop16Arrested(outcome)||street13Outcome!=0)return;
+            street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
+            if(outcome==1)street13KnockOuts++;else street13Arrests++;
+            if(!walking){speed=0;cruise=false;ParkPhysics();}
+        }
+        void Street13OutcomeStep(float dt){
+            street13OutcomeClock+=dt;
+            if(!street13Moved&&street13OutcomeClock>=Street13MoveAt){
+                street13Moved=true;
+                if(street13Outcome==1){
+                    int lost=Mathf.Min(Street13KoMost,Mathf.RoundToInt(street13Cash*Street13KoShare));
+                    StreetPay(-lost,"clinic");
+                    Street13Wake(Street13Nearest(street13Clinics));
+                    street13Health=Street13MaxHealth;
+                }else{
+                    StreetPay(-Street13ArrestPerStar*Mathf.Max(1,street13Stars),"fine");
+                    Street13Wake(Street13Nearest(street13Stations));
+                    street13Health=Mathf.Max(street13Health,Street13RecoverTo);
+                }
+                StreetSetStars(0);
+            }
+            if(street13OutcomeClock>=Street13OutcomeTime)street13Outcome=0;
+        }
+        Vector2 Street13Nearest(Vector2[] places){
+            var best=places[0];
+            foreach(var p in places)if((p-player).sqrMagnitude<(best-player).sqrMagnitude)best=p;
+            return best;
+        }
+        // On foot outside a place. The player's own car stays where it was.
+        void Street13Wake(Vector2 place){
+            Move10LimpDrop();
+            Vector2 own;float ownFacing;Overpasses.Deck ownDeck;
+            if(street13Other){
+                if(walking)Street13Leave(parked,parkedHeading,parkFloor);
+                else Street13Leave(player,heading,floor);
+                own=parked;ownFacing=parkedHeading;ownDeck=parkFloor;
+            }else if(walking){own=parked;ownFacing=parkedHeading;ownDeck=parkFloor;}
+            else{own=player;ownFacing=heading;ownDeck=floor;}
+            street13Bat=false;
+            var road=data.Snap(place);
+            Place(road,0);
+            if(SidewalkNear(player,out var walk)&&!town.Blocked(walk,.3f))player=walk;
+            else if(RoadNear(player,out var match)){
+                var across=Direction(match.heading+Mathf.PI*.5f)*(match.width+.8f);
+                if(!town.Blocked(player+across,.3f))player+=across;
+            }
+            walking=true;lastPose=player;speed=gaze=pitch=0;
+            parked=own;parkedHeading=ownFacing;parkFloor=ownDeck;
+            Pose(1);
+            street13WasWalking=true;
+            Street13Watch();
+        }
+
+        // The probe runs on its own object, so that stopping the stock test drive does not stop it.
+        sealed class Street13Runner:MonoBehaviour{
+            public void Begin(Homecoming game)=>StartCoroutine(game.Street13Probe());
+        }
+    }
+}

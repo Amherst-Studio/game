@@ -74,7 +74,7 @@ namespace Amherst {
                 // Mill Street cuts the visible bed below a separate road
                 // deck after the read. Its near-vertical faces require the
                 // original tangent solver on the actual post-cut positions.
-                var bed=new Mesh{vertices=b.terrain,uv=gridUV,triangles=gridIndices};
+                var bed=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=b.terrain,uv=gridUV,triangles=gridIndices};
                 bed.RecalculateNormals();bed.RecalculateTangents();bed.RecalculateBounds();
                 if(checkGrid){
                     VerifyGrid(bed,b.terrain);
@@ -83,7 +83,7 @@ namespace Amherst {
                 return bed;
             }
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
-            var m=new Mesh();
+            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
             m.SetVertexBufferParams(b.grid.Length,groundLayout);
             m.SetVertexBufferData(b.grid,0,0,b.grid.Length,0,flags);
             m.SetTriangles(gridIndices,0,false);
@@ -94,7 +94,7 @@ namespace Amherst {
             return m;
         }
         void VerifyGrid(Mesh mesh,Vector3[] source){
-            var original=new Mesh{vertices=source,uv=gridUV,triangles=gridIndices};
+            var original=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=source,uv=gridUV,triangles=gridIndices};
             original.RecalculateNormals();original.RecalculateTangents();original.RecalculateBounds();
             var p=mesh.vertices;var uv=mesh.uv;var tri=mesh.triangles;
             var n=mesh.normals;var t=mesh.tangents;

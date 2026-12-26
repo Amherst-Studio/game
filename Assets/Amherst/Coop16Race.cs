@@ -1,0 +1,79 @@
+using UnityEngine;
+using Amherst.Net16;
+
+// Street races with up to four people in them. Whoever starts one brings in every player who is
+// driving near its gate; if anybody comes, the computer rivals stay away.
+namespace Amherst
+{
+    public sealed partial class Side15Host
+    {
+        internal static int Coop16Race(out int gate){
+            gate=0;
+            var s=side15Live;
+            if(s==null||!s.side15RaceOn||s.side15Race<0)return -1;
+            gate=Mathf.Min(255,s.side15RaceGate);return s.side15Race;
+        }
+        // Line up for a race somebody else started. False when not at the gate in a car.
+        internal static Vector2 Coop16Gate(int race)=>side15Live==null?default:side15Live.side15RaceStart[race];
+        internal static bool Coop16LineUp(Homecoming game,int race,bool joining=true){
+            var s=side15Live;
+            if(s==null||!s.side15Ready||s.side15RaceOn||s.side15JobOn||game.Side15Walking||race<0||race>=Side15RaceCount)return false;
+            if(s.side15RacePath[race]==null||(game.Side15Player-s.side15RaceStart[race]).sqrMagnitude>60*60)return false;
+            game.Coop16RaceJoining=joining;
+            try{s.Side15RaceBegin(game,race);}finally{game.Coop16RaceJoining=false;}
+            return true;
+        }
+        internal static string Coop16RaceTitle(int race)=>race>=0&&race<Side15RaceCount?Side15RaceName[race]:"a race";
+        // How far round the race a point is.
+        internal static float Coop16Along(int race,Vector2 map){
+            var s=side15Live;
+            return s==null||race<0||race>=Side15RaceCount?0:Side15Along(s.side15RacePath[race],map);
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        internal bool Coop16RaceJoining;
+        int coop16Race=-1,coop16Finished;bool coop16Humans;
+
+        int Coop16RaceNow(out int gate){
+            int race=Side15Host.Coop16Race(out gate);
+            if(race!=coop16Race){coop16Race=race;coop16Humans=false;if(race>=0)coop16Finished=0;}
+            return race;
+        }
+        internal void Coop16RaceStarted(int race){
+            coop16Race=race;coop16Finished=0;coop16Humans=false;
+            if(!coop16On||Coop16RaceJoining)return;
+            var w=Coop16Begin16(C16Race);w.Byte(0);w.Byte(race);w.Byte(Coop16Me);Coop16Send(w);
+        }
+        internal void Coop16RaceFinished(int race){
+            if(!coop16On)return;
+            var w=Coop16Begin16(C16Race);w.Byte(1);w.Byte(race);w.Byte(Coop16Me);Coop16Send(w);
+        }
+        internal bool Coop16Racing(int race){
+            if(!coop16On||race<0)return false;
+            for(int id=0;id<coop16Guests.Length&&!coop16Humans;id++){
+                var g=coop16Guests[id];
+                if(id!=Coop16Me&&g.here&&g.heard&&g.race==race)coop16Humans=true;
+            }
+            return coop16Humans;
+        }
+        internal void Coop16RacePlace(int race,int gate,float along,ref int place){
+            if(!coop16On)return;
+            for(int id=0;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(id==Coop16Me||!g.here||!g.heard)continue;
+                if((coop16Finished>>id&1)!=0||g.race==race&&(g.gate>gate||g.gate==gate&&Side15Host.Coop16Along(race,g.map)>along+2))place++;
+            }
+        }
+        void Coop16HearRace(int from,Net16Reader r){
+            int sub=r.Byte(),race=r.Byte(),who=r.Byte();
+            if(!coop16Client)who=from;
+            if(!r.Ok||sub>1||race>=6||who>=Net16Session.MaxPeers){r.Ok=false;return;}
+            if(!coop16Client){var w=Coop16Begin16(C16Race);w.Byte(sub);w.Byte(race);w.Byte(who);coop16.SendAll(w.Data,w.Length,true,from);}
+            if(sub==1){if(race==coop16Race)coop16Finished|=1<<who;return;}
+            string name=coop16Guests[who].name,title=Side15Host.Coop16RaceTitle(race);
+            if(!Side15Host.Coop16LineUp(this,race))Coop16Say(name+" is starting the "+title);
+        }
+    }
+}

@@ -135,7 +135,7 @@ namespace Amherst {
             auditStand=test&&System.Array.IndexOf(args,"-checkGrowth")>=0;
             testDelay=test&&System.Array.IndexOf(args,"-delayTerrain")>=0;
             checkGrid=test&&System.Array.IndexOf(args,"-checkGrid")>=0;
-            weatherbed=Resources.Load<Material>("Weatherbed");
+            weatherbed=Resources.Load<Material>("GroundLayers/Ground");
             int k=0;
             for(int j=0;j<49;j++)for(int i=0;i<49;i++){
                 int u=j*49+i;
@@ -174,6 +174,7 @@ namespace Amherst {
             };
         }
         void ReturnPage(RenderTexture page){
+            if(page==null)return;           // a block made without a graphics card has none
             if(page.width==1024)DetailPages--;
             var pool=Pages(page.width);
             if(pool.Count<2)pool.Push(page);
@@ -224,7 +225,7 @@ namespace Amherst {
                 }else Graphics.Blit(b.baked,rt);
             }
             RenderTexture.active=old;
-            b.mat.SetTexture("_BaseColorMap",rt);
+            b.mat.SetTexture("_BaseMap",rt);
             ReturnPage(b.baked);b.baked=rt;
             StreamEvents|=full?4:8;
         }
@@ -234,7 +235,8 @@ namespace Amherst {
             b.contact.sharedMesh=b.bridgeContact!=null?b.bridgeContact:b.ground;
             StreamEvents|=16;
         }
-        void RefreshDetail(Vector2 player){
+        void RefreshDetail(Vector2 player){if(Valley.Headless)return;          // no ground pages without a graphics card
+
             Block raise=null,drop=null,collider=null;
             float closest=185*185,furthest=258*258,contactRange=115*115;
             foreach(var pair in active){

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
 
 using Object=UnityEngine.Object;
 
@@ -35,6 +34,7 @@ namespace Amherst
         readonly Matrix4x4[] buffer=new Matrix4x4[1023];
         readonly HashSet<Vector2Int> loopHomes=new HashSet<Vector2Int>();
         readonly Mesh[] localDetails=new Mesh[4];
+        readonly int[] localGlass=new int[4];
         readonly GameObject[] sites=new GameObject[4];
         readonly GameObject[] schoolDistance=new GameObject[3];
         readonly Mesh[] schoolWings=new Mesh[3];
@@ -47,10 +47,10 @@ namespace Amherst
             fronts=new[]{walls,brick,Lit(Resources.Load<Texture2D>("red_bricks_04"),.21f),
                 Lit(Resources.Load<Texture2D>("red_sandstone_wall"),.22f),Lit(Resources.Load<Texture2D>("roof_slates_03"),.3f),windows,
                 Lit(Resources.Load<Texture2D>("CampusConcrete"),.127f),siding,
-                Lit(Resources.Load<Texture2D>("ApronBitumen"),.18f),new Material(Resources.Load<Shader>("MarketGlass")),
-                new Material(Resources.Load<Shader>("MarketGlass")),Lit(Resources.Load<Texture2D>("PlaygroundBark"),.063f),
+                Lit(Resources.Load<Texture2D>("ApronBitumen"),.18f),Valley.NewMaterial("MarketGlass"),
+                Valley.NewMaterial("MarketGlass"),Lit(Resources.Load<Texture2D>("PlaygroundBark"),.063f),
                 Lit(Resources.Load<Texture2D>("ScoredConcrete"),.13f),Lit(Resources.Load<Texture2D>("CastWarning"),.27f),
-                new Material(Resources.Load<Shader>("MarketGlass")),
+                Valley.NewMaterial("MarketGlass"),
                 Lit(Resources.Load<Texture2D>("ChapelStone"),.16f),
                 Lit(Resources.Load<Texture2D>("roof_slates_03"),.28f),
                 Lit(Resources.Load<Texture2D>("LibraryPavers"),.22f),
@@ -67,38 +67,38 @@ namespace Amherst
                 Lit(Resources.Load<Texture2D>("GraniteBand"),.21f),
                 Lit(Resources.Load<Texture2D>("CommonBitumen"),.22f),
                 Lit(Resources.Load<Texture2D>("SchoolRoute"),.26f)};
-            var schoolSigns=fronts[31].GetTexture("_BaseColorMap");
+            var schoolSigns=fronts[31].GetTexture("_BaseMap");
             schoolSigns.wrapMode=TextureWrapMode.Clamp;
             schoolSigns.filterMode=FilterMode.Trilinear;schoolSigns.anisoLevel=8;
             fronts[27].SetColor("_BaseColor",new Color(.753f,.763f,.782f));
             fronts[28].SetColor("_BaseColor",new Color(.403f,.428f,.457f));
             fronts[25].SetColor("_BaseColor",new Color(.75f,.68f,.60f));
-            var lettering=fronts[23].GetTexture("_BaseColorMap");
+            var lettering=fronts[23].GetTexture("_BaseMap");
             lettering.wrapMode=TextureWrapMode.Clamp;
             lettering.filterMode=FilterMode.Trilinear;lettering.anisoLevel=8;
-            var stone=fronts[19].GetTexture("_BaseColorMap");
+            var stone=fronts[19].GetTexture("_BaseMap");
             stone.wrapMode=TextureWrapMode.Clamp;stone.filterMode=FilterMode.Trilinear;stone.anisoLevel=8;
             fronts[18].SetColor("_BaseColor",new Color(.81f,.91f,.76f));
             foreach(int i in new[]{15,16,17,20,21,22,24,26,29,30}){
-                var t=fronts[i].GetTexture("_BaseColorMap");t.wrapMode=TextureWrapMode.Repeat;
+                var t=fronts[i].GetTexture("_BaseMap");t.wrapMode=TextureWrapMode.Repeat;
                 t.filterMode=FilterMode.Trilinear;t.anisoLevel=8;
             }
             fronts[16].SetColor("_BaseColor",new Color(.55f,.50f,.56f));
             fronts[14].SetFloat("_House",1);
             for(int k=12;k<=13;k++){
-                var texture=fronts[k].GetTexture("_BaseColorMap");
+                var texture=fronts[k].GetTexture("_BaseMap");
                 texture.filterMode=FilterMode.Trilinear;texture.anisoLevel=8;
             }
             fronts[10].SetFloat("_Classroom",1);
-            var mulch=fronts[11].GetTexture("_BaseColorMap");
+            var mulch=fronts[11].GetTexture("_BaseMap");
             mulch.wrapMode=TextureWrapMode.Repeat;mulch.filterMode=FilterMode.Trilinear;mulch.anisoLevel=8;
             fronts[4].SetColor("_BaseColor",new Color(.92f,.54f,.435f));
             fronts[3].SetColor("_BaseColor",new Color(.95f,.86f,.78f));
             for(int t=2;t<=4;t++){
-                var tex=fronts[t].GetTexture("_BaseColorMap");
+                var tex=fronts[t].GetTexture("_BaseMap");
                 tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;
             }
-            var walkTexture=fronts[6].GetTexture("_BaseColorMap");
+            var walkTexture=fronts[6].GetTexture("_BaseMap");
             walkTexture.filterMode=FilterMode.Trilinear;walkTexture.anisoLevel=8;
             bark=Lit(Resources.Load<Texture2D>("Bark"),.098f);
             var file=Resources.Load<TextAsset>("Places");
@@ -131,14 +131,10 @@ namespace Amherst
                         Array.Resize(ref packed,2*remain);
                     }
                     Solid8Raw(packed);
-                    localDetails[j]=j==0?FieldCampus(packed):ToMesh(packed,j<3?-4:-1);
-                    sites[j]=Make(transform,"Local scenery",localDetails[j],walls);
+                    var buffers=j==0?FieldCampus(packed):DecodeSurface(packed,j<3?-4:-1);
+                    sites[j]=MakeLandmark(transform,"Local scenery",buffers,out localDetails[j],out var slots);
+                    localGlass[j]=Array.IndexOf(slots,5);
                     if(j==0)AttachFieldLines();
-                    if(localDetails[j].subMeshCount>1){
-                        var mats=new Material[localDetails[j].subMeshCount];
-                        Array.Copy(fronts,mats,mats.Length);
-                        sites[j].GetComponent<MeshRenderer>().sharedMaterials=mats;
-                    }
                 }
             }
             Resources.UnloadAsset(file);
@@ -228,18 +224,7 @@ namespace Amherst
         Vector2Int previous=new Vector2Int(int.MaxValue,0);
         Material walls,groundMix,foliage,lake;
         public void Sky(Texture sky,bool day,int weather,Vector3 sun){
-            fleet.Sky(sky,day,weather,sun);
             LampSky(day);
-            shelterPane.SetTexture("_SkyLayer",sky);
-            shelterPane.SetFloat("_Grey",weather==0?0:1);
-            shelterPane.SetFloat("_Evening",day?0:1);
-            lake.SetTexture("_SkyLayer",sky);
-            lake.SetFloat("_Grey",weather==0?0:1);lake.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
-            lake.SetFloat("_Gust",weather==2?1:0);lake.SetFloat("_Evening",day?0:1);
-            lake.SetVector("_SunVector",sun);
-            cascade.SetFloat("_Grey",weather==0?0:1);
-            cascade.SetFloat("_Evening",day?0:1);
-            cascade.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
             if(hearthGlass){
                 hearthGlass.SetTexture("_SkyLayer",sky);
                 hearthGlass.SetFloat("_Grey",weather==0?0:1);
@@ -303,6 +288,12 @@ namespace Amherst
             public WorldData.Tile tile;
             public Material mat;
             public Mesh ground,details,striping,water,bridgeContact,repairs;
+            public int[] detailSlots;
+            public int glassIndex=-1;
+            public uint DetailIndexCount(int slot){
+                int index=Array.IndexOf(detailSlots,slot);
+                return index<0?0:details.GetIndexCount(index);
+            }
             public List<Mesh> bridgeMeshes;
             public List<(int shape,Matrix4x4[] poses)> shingle;
             public List<Vector3> walks;
@@ -339,7 +330,7 @@ namespace Amherst
         }
         public void Initialize(WorldData geo)
         {
-            InitStream();Data=geo;FabricInit();HomesInit();lake=new Material(Resources.Load<Shader>("StillWater"));Plants();InitHorizon();ReservoirSurfaces();
+            InitStream();Data=geo;FabricInit();HomesInit();lake=new Material(Resources.Load<Material>("Fx/StillWater"));Plants();InitHorizon();ReservoirSurfaces();
             signIndex=Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string,int>>(Resources.Load<TextAsset>("streetSignsIndex").text);
             enamel=Lit(Resources.Load<Texture2D>("streetSigns"),.27f);
             var palette=new Color32[256*128];
@@ -353,10 +344,16 @@ namespace Amherst
             groundMix.SetTexture("_Asphalt",Resources.Load<Texture2D>("worn_asphalt_Diffuse"));
             siding=Lit(Resources.Load<Texture2D>("facades"),.13f);
             sashGlass=Lit(Resources.Load<Texture2D>("Sashes"),.59f);
-            foreach(var data in geo.models)
-                models.Add(models.Count>=44&&models.Count<50?null:ToMesh(data,SmallLanding(models.Count)?models.Count-26:models.Count));
+            foreach(var data in geo.models){
+                int id=models.Count;
+                if(id>=40&&id<=43){
+                    var shop=DecodeSurface(data,id);
+                    var slots=shopSlots[id-40]=UsedSlots(shop.groups,shop.groupCount);
+                    models.Add(UploadSurface(shop,id,slots));
+                }else models.Add(id>=44&&id<50?null:ToMesh(data,SmallLanding(id)?id-26:id));
+            }
             foliage=LeafMaterial();
-            foreach(var tex in new[]{foliage.GetTexture("_BaseColorMap"),siding.GetTexture("_BaseColorMap"),enamel.GetTexture("_BaseColorMap")}){
+            foreach(var tex in new[]{foliage.GetTexture("_BaseMap"),siding.GetTexture("_BaseMap"),enamel.GetTexture("_BaseMap")}){
                 if(tex==null)continue;
                 tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;tex.mipMapBias=-.24f;
             }
@@ -387,8 +384,8 @@ namespace Amherst
             }
             frondStart=models.Count;
             fronds=new Material(foliage);
-            fronds.SetTexture("_BaseColorMap",Resources.Load<Texture2D>("Fronds"));
-            fronds.SetFloat("_AlphaCutoff",.38f);
+            fronds.SetTexture("_BaseMap",Resources.Load<Texture2D>("Fronds"));
+            fronds.SetFloat("_Cutoff",.38f);
             for(int i=0;i<6;i++){
                 models.Add(FrondGroup(i));visible[frondStart+i]=new List<Matrix4x4>();
             }
@@ -400,7 +397,7 @@ namespace Amherst
         static Material Lit(Texture tex,float smoothness)
         {
             var mat=new Material(Resources.Load<Material>("TownSurface")){enableInstancing=true};
-            mat.SetTexture("_BaseColorMap",tex);
+            mat.SetTexture("_BaseMap",tex);
             mat.SetFloat("_Smoothness",smoothness);
             mat.SetColor("_BaseColor",Color.white);
             return mat;
@@ -524,14 +521,31 @@ namespace Amherst
             }else result.order=order;
             return result;
         }
+        // Sparse source slots are material IDs. Only publish slots with triangles to Surface Cache.
+        static int[] UsedSlots(List<int>[] groups,int length){
+            if(groups==null)return new[]{0};
+            int count=0;
+            for(int i=0;i<length;i++)if(groups[i].Count>0)count++;
+            var slots=new int[count];
+            for(int i=0,j=0;i<length;i++)if(groups[i].Count>0)slots[j++]=i;
+            return slots;
+        }
+        GameObject MakeLandmark(Transform parent,string label,SurfaceBuffers b,out Mesh mesh,out int[] slots){
+            slots=UsedSlots(b.groups,b.groupCount);
+            mesh=b.upload!=null?b.upload.Publish(b,slots):UploadSurface(b,-3,slots);
+            var materials=Array.ConvertAll(slots,slot=>fronts[slot]);
+            var go=Make(parent,label,mesh,materials[0]);
+            if(materials.Length>1)go.GetComponent<MeshRenderer>().sharedMaterials=materials;
+            return go;
+        }
         static Mesh ToMesh(byte[] raw,int id=-1)=>UploadSurface(DecodeSurface(raw,id),id);
-        static Mesh UploadSurface(SurfaceBuffers buffers,int id){
+        static Mesh UploadSurface(SurfaceBuffers buffers,int id,int[] slots=null){
             var vertices=buffers.vertices;var uv=buffers.uv;int n=buffers.vertexCount;
-            var mesh=new Mesh{indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
             mesh.SetVertices(vertices,0,n);
             if(buffers.groups!=null){
-                mesh.subMeshCount=buffers.groupCount;
-                for(int k=0;k<buffers.groupCount;k++)mesh.SetTriangles(buffers.groups[k],k,false);
+                mesh.subMeshCount=slots?.Length??buffers.groupCount;
+                for(int k=0;k<mesh.subMeshCount;k++)mesh.SetTriangles(buffers.groups[slots==null?k:slots[k]],k,false);
             }else mesh.SetTriangles(buffers.order,0,false);
             mesh.SetUVs(0,uv,0,n);
             if(buffers.normals==null)mesh.RecalculateNormals();
@@ -563,7 +577,7 @@ namespace Amherst
                 int index=signIndex[title];
                 float x=(index%16)/16f,y=1-(index/16+1)/64f;
                 float l=x+.00055f,r=x+1/16f-.00055f,b=y+.00055f,t=y+1/64f-.00055f;
-                mesh=new Mesh{
+                mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,
                     vertices=new[]{new Vector3(-.5f,-.5f,0),new Vector3(-.5f,.5f,0),new Vector3(.5f,.5f,0),new Vector3(.5f,-.5f,0)},
                     uv=new[]{new Vector2(l,b),new Vector2(l,t),new Vector2(r,t),new Vector2(r,b)},
                     triangles=new[]{0,1,2,0,2,3}
@@ -667,11 +681,15 @@ namespace Amherst
             bool streets=!Valley.Off("wetstreets");
             mat.SetFloat("_SmoothnessRemapMin",.29f-wet*(streets?.6f:.17f));
             mat.SetFloat("_SmoothnessRemapMax",.32f+wet*(streets?.95f:.62f));
-            mat.SetFloat("_DetailNormalScale",.95f-.51f*wet);
             mat.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet));
         }
         public void Rain(float wet){
+            // Lit samples its normal through the base map transform. Scroll even in dry weather.
+            float time=Time.time;
+            lake.SetTextureOffset("_BaseMap",new Vector2(.009f,.027f)*time);
+            MoveCascade(time);
             if(wet==damp)return;
+            lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet));
             damp=wet;
             foreach(var b in active.Values)SetWet(b.mat,wet);
             if(slope!=null){
@@ -729,13 +747,13 @@ namespace Amherst
             var origin=WorldData.Origin(cell);
             block.bounds=new Bounds(Data.World(origin+Vector2.one*72),new Vector3(248,230,248));
             BankPlants(block,origin);PlantGreen(block);PlantNorth(block);
-            var texture=UploadTile(tile);
-            var rt=TakePage(DetailNeeded(tile,player)?1024:512);
+            var texture=Valley.Headless?null:UploadTile(tile);
+            var rt=Valley.Headless?null:TakePage(DetailNeeded(tile,player)?1024:512);
             groundMix.SetVector("_Tile",new Vector4(cell.x,cell.y,0,0));
             WallProfile(origin);
             var depths=tile.bank;
             var bankTex=BankMask(depths);
-            block.mat=new Material(weatherbed);GroundLayerAttach(block,origin);
+            block.mat=new Material(weatherbed);
             var vertices=tile.scratch.terrain;
             var indices=gridIndices;
             BridgeBed(block,vertices,indices);
@@ -748,20 +766,23 @@ namespace Amherst
             bool reservoir=depths!=null&&depths[0].y>0;
             if(reservoir){Lakeside(block,origin,depths);RockBank(block,origin,depths);}
             else if(depths!=null){
-                var bed=new Vector3[vertices.Length];
+                var bed=new List<Vector3>(vertices.Length);
                 Shoreline(block,origin,depths);
                 var tris=new List<int>();
                 for(int k=0;k<vertices.Length;k++){
                     var pt=vertices[k];
-                    bed[k]=new Vector3(pt.x,origin.x< -860?-29.08f:-28.96f,pt.z);
+                    bed.Add(new Vector3(pt.x,origin.x< -860?-29.08f:-28.96f,pt.z));
                 }
                 for(int k=0;k<indices.Length;k+=3){
                     int a=indices[k],b=indices[k+1],c=indices[k+2];
                     if(depths[a].x<0&&depths[b].x<0&&depths[c].x<0)continue;
-                    tris.Add(a);tris.Add(b);tris.Add(c);
+                    WaterTriangle(bed,tris,a,b,c);
                 }
                 if(tris.Count>0){
-                    block.water=new Mesh{vertices=bed,uv=depths};block.water.SetTriangles(tris,0);
+                    block.water=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                    block.water.SetVertices(bed);
+                    block.water.SetTriangles(tris,0);
+                    WaterFrame(block.water,bed);
                     block.water.RecalculateBounds();
                     var pond=Make(block.root.transform,origin.x< -860?"Campus Pond · surface":"Puffer’s Pond · surface",block.water,lake);
                     pond.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
@@ -772,12 +793,8 @@ namespace Amherst
             if(tile.surfaces!=null){
                 block.walks=tile.surfaces.walks;
                 ShopsRead(block,tile.surfaces);
-                block.details=tile.surfaces.upload.Publish(tile.surfaces);
-                var landmark=Make(block.root.transform,"Landmarks",block.details,walls);
-                if(block.details.subMeshCount>1){
-                    var mats=new Material[block.details.subMeshCount];Array.Copy(fronts,mats,mats.Length);
-                    landmark.GetComponent<MeshRenderer>().sharedMaterials=mats;
-                }
+                MakeLandmark(block.root.transform,"Landmarks",tile.surfaces,out block.details,out block.detailSlots);
+                block.glassIndex=Array.IndexOf(block.detailSlots,5);
                 tile.surfaces=null;
             }
             if(cell==new Vector2Int(1,7)){
@@ -810,6 +827,7 @@ namespace Amherst
                 if(id>=44&&id<50){
                     float a=(float)entry[4];
                     var center=new Vector2((float)entry[1],(float)entry[3]);
+                    if(Street13Gone(center))continue;   // taken (Street13Cars.cs)
                     tile.houses.Add(CarFootprint(entry,id,center,a));
                     var carSeat=Data.World(center,.012f);
                     // The 3528 lot packs four-tire fits on its sloped asphalt.
@@ -874,7 +892,7 @@ namespace Amherst
             // the orchard footprints appended above, after all filtering.
             for(int i=orchardEnd-1;i>=orchardStart;--i){
                 var p=tile.houses[i].center;
-                
+
                 var local=(p-origin)*2;
                 int at=4*(1+Mathf.FloorToInt(local.x)+290*(1+Mathf.FloorToInt(local.y)));
                 var mask=tile.walkField;
@@ -887,6 +905,12 @@ namespace Amherst
                 if(!present)tile.houses.RemoveAt(i);
             }
             IndexCollisions(block);GroundLayerPage(block,origin);
+            if(Valley.Headless){
+                if(bankTex!=null)Destroy(bankTex);
+                ReturnPacket(tile);
+                AttachHooks(block);
+                return;
+            }
             var old=RenderTexture.active;
             Graphics.Blit(texture,rt,groundMix,0);
             block.mask=TakePage(288);
@@ -896,11 +920,13 @@ namespace Amherst
             block.baked=rt;
             block.mat.SetTexture("_MaskMap",block.mask);
             SetWet(block.mat,Mathf.Max(0,damp));
-            block.mat.SetTexture("_BaseColorMap",rt);
+            block.mat.SetTexture("_BaseMap",rt);
             ReturnPacket(tile);
+            StandBlock(block);
             AttachHooks(block);
         }
-        static int Distance(Vector2Int a,Vector2Int b)=>Mathf.Max(Mathf.Abs(a.x-b.x),Mathf.Abs(a.y-b.y));
+        // In long: "previous" is int.MinValue until the player has a cell.
+        static int Distance(Vector2Int a,Vector2Int b)=>(int)System.Math.Min(int.MaxValue,System.Math.Max(System.Math.Abs((long)a.x-b.x),System.Math.Abs((long)a.y-b.y)));
         public void Stream(Vector2 player,bool immediate=false){
             CollegeRange(player);FieldRange(player);ShoreRange(player);
             bool showRiver=(player-new Vector2(-296,-2851)).sqrMagnitude<785*785;
@@ -972,7 +998,7 @@ namespace Amherst
             foreach(var tree in grove){
                 var m=tree.pose;
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
-                float range=dx*dx+dz*dz,d=range+dy*dy;
+                float range=dx*dx+dz*dz,d=range+dy*dy,level=d*gfx15Leaf;
                 if(range>=FullWood*FullWood||tree.brushRange>0&&d>=tree.brushRange*tree.brushRange)continue;
                 // Retain nearby off-camera shadow casters.
                 if(!Inside(d>105*105?canopyPlanes:shadePlanes,m.m03,m.m13,m.m23))continue;
@@ -988,30 +1014,33 @@ namespace Amherst
                 }
                 int id=tree.species;
                 if(tree.model13!=0){
-                    Flora13Add(tree,m,d,dx,dz,range);
+                    Flora13Add(tree,m,level,dx,dz,range);
                 }else if(tree.brushRange>0){
                     m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
                     visible[id>=18?frondStart+id-18:brushStart+id%3].Add(m);
                 }else if(tree.trim!=0){
-                    int slot=trimStart+6*(tree.trim-1)+(d<tree.close2?0:d<tree.middle2?2:4);
+                    int slot=trimStart+6*(tree.trim-1)+(level<tree.close2?0:level<tree.middle2?2:4);
                     visible[slot].Add(m);
                 }else{
-                    if(d<tree.middle2)AddCaster(id,m,dx,dz,range);
+                    if(level<tree.middle2)AddCaster(id,m,dx,dz,range);
                     if(!Inside(canopyPlanes,m.m03,m.m13,m.m23))continue;
-                    if(d<tree.close2)closeTrees[id].Add(m);
-                    else visible[d<tree.middle2?6+id:highResLeaves+36+id].Add(m);
+                    if(level<tree.close2)closeTrees[id].Add(m);
+                    else visible[level<tree.middle2?6+id:highResLeaves+36+id].Add(m);
                 }
             }
         }
         public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
         public void Draw(Camera cam){
+            if(Valley.Headless)return;
+            LitGlow.Tick();
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
             PrepareGrove();RenderPlants(cam);
             if(!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
             DrawNorth(cam.transform.position);
             foreach(var batch in visible.Values)batch.Clear();
             var eye=cam.transform.position;
+            StandHomes(eye);
             if(!testHideDistance)DrawSkyline(eye);
             fleet.Reset();
             DrawGarageParking(eye);
@@ -1031,7 +1060,7 @@ namespace Amherst
                     foreach(var car in kv.Value.fixedCars)
                         fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
                 foreach(var batch in kv.Value.elements){
-                    if(SharedHouse(batch.Key))continue;
+                    if(SharedHouse(batch.Key)||StandsInBlock(batch.Key))continue;
                     if(batch.Key>=44&&batch.Key<50){
                         foreach(var pose in batch.Value)Parked(batch.Key-44,pose,eye);
                         continue;
@@ -1065,14 +1094,13 @@ namespace Amherst
                     bool canopy=(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<brushStart);
                     var args=new RenderParams(trunk?bark:batch.Key>=frondStart?fronds:batch.Key>=highResLeaves?foliage:walls){shadowCastingMode=canopy?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
                     if(batch.Key>=postKit&&batch.Key<postKit+3&&rainPost!=null)args.material=rainPost;
-                    Graphics.RenderMeshInstanced(args,models[batch.Key],0,buffer,count);
                     if(batch.Key>=40&&batch.Key<=43){
-                        for(int k=1;k<models[batch.Key].subMeshCount;k++){
-                            if(models[batch.Key].GetIndexCount(k)==0)continue;
-                            args.material=fronts[k];
+                        var slots=shopSlots[batch.Key-40];
+                        for(int k=0;k<slots.Length;k++){
+                            args.material=fronts[slots[k]];
                             Graphics.RenderMeshInstanced(args,models[batch.Key],k,buffer,count);
                         }
-                    }
+                    }else Graphics.RenderMeshInstanced(args,models[batch.Key],0,buffer,count);
                     if((batch.Key>=24&&batch.Key<40)||SmallLanding(batch.Key)){
                         args.material=siding;
                         Graphics.RenderMeshInstanced(args,models[batch.Key],1,buffer,count);
@@ -1088,6 +1116,7 @@ namespace Amherst
         void OnDestroy(){
             Flora13Release();
             HomesRelease();
+            NightRelease();
             NightTownRelease();
             YardRelease();
             FabricRelease();

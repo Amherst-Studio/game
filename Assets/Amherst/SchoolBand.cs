@@ -70,7 +70,7 @@ namespace Amherst {
             Patch(19, 292.74f,974.953f, 292.7672f,975f, 292.74f,975f);
             Patch(19, 292.7672f,975f, 292.78f,975.022f, 292.78f,975.105f, 292.74f,975.182f, 292.74f,975f);
             if(n!=band.p.Length)throw new System.InvalidOperationException("Regional drive paint extent");
-            var mesh=new Mesh{name="Regional High School Drive, worn transverse strip"};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Regional High School Drive, worn transverse strip"};
             mesh.SetVertices(band.p);
             mesh.SetUVs(0,band.uv);
             mesh.SetUVs(1,band.grit);

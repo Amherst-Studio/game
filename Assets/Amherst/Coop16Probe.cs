@@ -1,0 +1,453 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Amherst.Net16;
+using A13=Amherst.Activities;
+using static Amherst.WorldData;
+
+// Two players on one PC playing a script, because nobody can sit at two:
+//   -amherstTest -detail -coop16Probe -coop16Host 47616 ABC234
+//   -amherstTest -detail -coop16Probe -coop16Join 127.0.0.1:47616 ABC234
+// Each logs PROBE PASS or PROBE FAIL for what it can see itself. The two keep step by message.
+// Against a dedicated server, two guests (the server passes their messages on):
+//   -amherstTest -detail -coop16Probe -coop16Duo 1|2 -coop16Join 127.0.0.1:47616 ABC234
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        const byte C16AtStage=0,C16Where=1,C16Sky=2,C16Traffic=3,C16Punched=4,C16Fell=5;
+        bool coop16Probing,coop16Claim,coop16Waited;
+        int coop16Duo;                                     // 1 or 2 against a server, else 0
+        // The other one in the script.
+        int Coop16Other(){
+            if(coop16Duo==0)return coop16Client?0:1;
+            for(int id=1;id<coop16Guests.Length;id++)if(id!=Coop16Me&&coop16Guests[id].here&&coop16Guests[id].heard)return id;
+            return 0;
+        }
+        int coop16PeerStage=-1,coop16Fails,coop16Fell=-1,coop16Seen,coop16Close,coop16SkyWeather=-1;
+        float coop16SkyHour,coop16Error,coop16CarError;int coop16CarsSeen,coop16CarsClose;
+        double coop16ClaimAt=-1;Vector2 coop16ClaimPoint;int coop16ClaimTick;
+        // The host's cars at one moment, judged when the guest's copies have got that far.
+        readonly int[] coop16ClaimCar=new int[40];readonly Vector2[] coop16ClaimAtCar=new Vector2[40];int coop16ClaimCars;double coop16CarsAt;float coop16CarsDue;
+
+        void Coop16ProbeStart(){
+            coop16Probing=testing&&Valley.Has("-coop16Probe");
+            if(coop16Probing)StartCoroutine(Coop16ProbeTake());
+        }
+        IEnumerator Coop16ProbeTake(){
+            yield return null;
+            StopAllCoroutines();testThrottle=false;
+            bool host=Valley.Has("-coop16Host");
+            StartCoroutine(coop16Duo>0?Coop16ProbeDuo():host?Coop16ProbeHost():Coop16ProbeGuest());
+        }
+        void Coop16Check(bool ok,string what,string numbers=""){
+            if(ok)Debug.Log("PROBE PASS coop16 "+what+" "+numbers);
+            else{coop16Fails++;Debug.Log("PROBE FAIL coop16 "+what+" "+numbers);}
+        }
+        IEnumerator Coop16Until(Func<bool> done,float seconds){
+            float end=Time.realtimeSinceStartup+seconds;
+            while(!done()&&Time.realtimeSinceStartup<end)yield return null;
+            coop16Waited=done();
+        }
+        IEnumerator Coop16Wait(float seconds){yield return new WaitForSecondsRealtime(seconds);}
+        // Both wait here for the other.
+        IEnumerator Coop16Stage(int stage,float seconds=240){
+            float end=Time.realtimeSinceStartup+seconds,again=0;
+            while((coop16PeerStage<stage)&&Time.realtimeSinceStartup<end){
+                if(Time.realtimeSinceStartup>again){again=Time.realtimeSinceStartup+.5f;Coop16Reached(stage);}
+                yield return null;
+            }
+            Coop16Reached(stage);
+            if(coop16PeerStage<stage)Coop16Check(false,"keep step","the other never reached stage "+stage);
+            Debug.Log("AMHERST coop16 stage "+stage);
+        }
+        void Coop16Reached(int stage){var w=Coop16Begin16(C16Probe);w.Byte(C16AtStage);w.Byte(stage);Coop16Send(w);}
+
+        void Coop16ProbeFrame(){
+            if(!coop16Probing||!coop16On)return;
+            if(coop16Claim&&coop16Tick%5==0&&coop16Tick!=coop16ClaimTick){
+                coop16ClaimTick=coop16Tick;
+                var w=Coop16Begin16(C16Probe);w.Byte(C16Where);w.I32(Coop16Stamp);
+                var body=walking?walker.position:car.position;var at=new Vector2(body.x,-body.z);
+                w.F32(at.x);w.F32(at.y);Coop16Send(w);
+            }
+            if(coop16ClaimCars>0&&Time.realtimeSinceStartup>coop16CarsDue){
+                for(int i=0;i<coop16ClaimCars;i++){
+                    if(!coop16CarTracks.TryGetValue(coop16ClaimCar[i],out var track)||!track.At(coop16CarsAt,out var q))continue;
+                    float error=Vector2.Distance(new Vector2(q.x,q.z),coop16ClaimAtCar[i]);
+                    coop16CarsSeen++;if(error<=1.5f)coop16CarsClose++;coop16CarError=Mathf.Max(coop16CarError,error);
+                }
+                coop16ClaimCars=0;
+            }
+            // A claim is judged once what was shown has caught up with it.
+            if(coop16ClaimAt>=0){
+                var g=coop16Guests[Coop16Other()];
+                if(g.heard&&g.track.Shown>=coop16ClaimAt){
+                    if(g.track.At(coop16ClaimAt,out var p)){
+                        float error=Vector2.Distance(new Vector2(p.x,-p.z),coop16ClaimPoint);
+                        coop16Seen++;if(error<=.5f)coop16Close++;coop16Error=Mathf.Max(coop16Error,error);
+                    }
+                    coop16ClaimAt=-1;
+                }
+            }
+        }
+        void Coop16HearProbe(int from,Net16Reader r){
+            int what=r.Byte();
+            if(!coop16Probing)return;
+            switch(what){
+                case C16AtStage:coop16PeerStage=Mathf.Max(coop16PeerStage,r.Byte());break;
+                case C16Where:{
+                    int stamp=r.I32();var p=new Vector2(r.F32(),r.F32());
+                    if(r.Ok&&coop16ClaimAt<0){coop16ClaimAt=stamp*.001;coop16ClaimPoint=p;}
+                }break;
+                case C16Sky:coop16SkyHour=r.F32();coop16SkyWeather=r.Byte();break;
+                case C16Traffic:{
+                    double t=r.I32()*.001;int n=r.Byte();
+                    if(n>coop16ClaimCar.Length||coop16ClaimCars>0)break;
+                    for(int i=0;i<n;i++){coop16ClaimCar[i]=r.U16();coop16ClaimAtCar[i]=new Vector2(r.F32(),r.F32());}
+                    if(r.Ok){coop16ClaimCars=n;coop16CarsAt=t;coop16CarsDue=Time.realtimeSinceStartup+(coop16Duo>0?.02f:.2f);}    // relayed claims are older already
+                }break;
+                case C16Punched:{
+                    // Host: the person the guest hit must be down here too.
+                    int id=r.U16();if(r.Ok&&(!coop16Client||coop16Duo==2))StartCoroutine(Coop16SawFall(id));
+                }break;
+                case C16Fell:coop16Fell=r.Byte();break;
+            }
+        }
+        IEnumerator Coop16SawFall(int id){
+            yield return Coop16Until(()=>{foreach(var f in folks)if(f.alive&&(f.id&0xffff)==id&&f.rag!=null)return true;return false;},5);
+            Coop16Check(coop16Waited,coop16Duo>0?"sees the other's punched person fall":"punched person falls on the host");
+            var w=Coop16Begin16(C16Probe);w.Byte(C16Fell);w.Byte(coop16Waited?1:0);Coop16Send(w);
+        }
+
+        // Walk, then drive, while the other checks where we are seen.
+        IEnumerator Coop16Move(){
+            coop16Seen=coop16Close=0;coop16Error=0;
+            yield return Coop16Wait(1);
+            Missions13StepOut();
+            coop16Claim=true;castHeld.Add(Key.W);
+            yield return Coop16Wait(5);
+            castHeld.Clear();coop16Claim=false;
+            yield return Coop16Wait(1);
+            Coop16Check(coop16Seen>5&&coop16Close==coop16Seen,"sees the other walking within 0.5 m",$"{coop16Close}/{coop16Seen} worst {coop16Error:F2}");
+            coop16Seen=coop16Close=0;coop16Error=0;
+            if(walking)Teleport(parked,parkedHeading);
+            yield return Coop16Wait(2);
+            coop16Claim=true;castHeld.Add(Key.W);
+            yield return Coop16Wait(3);
+            castHeld.Clear();castHeld.Add(Key.Space);
+            yield return Coop16Wait(3);
+            castHeld.Clear();coop16Claim=false;
+            yield return Coop16Wait(1);
+            Coop16Check(coop16Seen>5&&coop16Close==coop16Seen,"sees the other driving within 0.5 m",$"{coop16Close}/{coop16Seen} worst {coop16Error:F2}");
+        }
+        void Coop16OnRoad(Vector2 near,float back){
+            if(!LaneNear(near,near+Vector2.up*30,out var lane,out float bearing)){lane=near;bearing=0;}
+            Teleport(lane-Direction(bearing)*back,bearing);
+        }
+        static readonly Vector2 coop16Town=new Vector2(-399,1590);
+
+        IEnumerator Coop16ProbeHost(){
+            missions13Haste=5;mute=true;
+            Coop16OnRoad(coop16Town,0);
+            yield return Coop16Until(()=>coop16On&&coop16.Count==2&&coop16Guests[1].heard,240);
+            Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
+            yield return Coop16Stage(1);
+            yield return Coop16Move();
+            yield return Coop16Stage(2);
+            // Sky and clock.
+            ChangeWeather((weather+1)%conditions.Length);
+            yield return Coop16Wait(3);
+            {var w=Coop16Begin16(C16Probe);w.Byte(C16Sky);w.F32(Valley.Hour);w.Byte(weather);Coop16Send(w);}
+            yield return Coop16Stage(3);
+            // Traffic, with both standing in town, and what it costs.
+            Coop16OnRoad(coop16Town,0);
+            long sent=coop16.Peers[1].BytesOut,got=coop16.Peers[1].BytesIn;float began=Time.realtimeSinceStartup;
+            yield return Coop16Wait(5);
+            for(int n=0;n<20;n++){
+                var w=Coop16Begin16(C16Probe);w.Byte(C16Traffic);w.I32(Coop16Stamp);
+                int count=Mathf.Min(40,traffic.Count);w.Byte(count);
+                for(int i=0;i<count;i++){var c=traffic[i];w.U16(c.uid&0xffff);w.F32(c.lane.x);w.F32(c.lane.y);}
+                Coop16Send(w);
+                yield return Coop16Wait(.25f);
+            }
+            float span=Time.realtimeSinceStartup-began;
+            float down=(coop16.Peers[1].BytesOut-sent)/span/1000,up=(coop16.Peers[1].BytesIn-got)/span/1000;
+            Coop16Check(down<60&&up<60,"bandwidth under 60 kB/s",$"to the guest {down:F1}, from the guest {up:F1} (probe messages included)");
+            yield return Coop16Stage(4);
+            yield return Coop16Stage(5);
+            // Police: stand well away so that the pursuit is the guest's.
+            Coop16OnRoad(coop16Guests[1].map+new Vector2(260,0),0);
+            yield return Coop16Until(()=>coop16Guests[1].stars>0&&Street13PoliceWithin(coop16Guests[1].map,60),60);
+            Coop16Check(coop16Waited,"police chase the guest","stars "+coop16Guests[1].stars);
+            yield return Coop16Stage(6);
+            yield return Coop16Mission("professor",6);
+            yield return Coop16Mission("overdue",8);
+            yield return Coop16Stage(10);
+            // Race.
+            Coop16OnRoad(Side15Host.Coop16Gate(0),0);
+            Teleport(Side15Host.Coop16Gate(0),heading);
+            yield return Coop16Wait(5);
+            yield return Coop16Stage(11);
+            bool began16=Side15Host.Coop16LineUp(this,0,false);
+            yield return Coop16Wait(2);
+            Coop16Check(began16&&coop16Guests[1].race==0,"race start","host "+began16+" guest race "+coop16Guests[1].race);
+            yield return Coop16Stage(12);
+            yield return Coop16Until(()=>coop16.Count==1,40);
+            Coop16Check(coop16Waited,"guest leaves");
+            yield return Coop16Until(()=>coop16.Count==2&&coop16Guests[1].heard,60);
+            Coop16Check(coop16Waited,"guest rejoins");
+            yield return Coop16Stage(13,60);
+            yield return Coop16Wait(1);
+            Coop16Stop();
+            yield return Coop16Wait(4);
+            Coop16Check(coop16==null&&!coop16On,"host ends the game");
+            Coop16Done();
+        }
+        IEnumerator Coop16ProbeGuest(){
+            missions13Haste=5;mute=true;
+            string right=coop16JoinCode;
+            yield return Coop16Wait(5);
+            coop16JoinCode=(right.Length==6&&right[0]=='Z'?"Y":"Z")+right.Substring(1);
+            coop16Why="";Coop16JoinTyped();
+            yield return Coop16Until(()=>coop16==null,20);
+            Coop16Check(coop16Waited&&!coop16On&&coop16Why==Coop16ReasonText(Net16Reason.WrongCode),"wrong code refused",coop16Why);
+            coop16JoinCode=right;
+            // The host may still be loading.
+            for(int attempt=0;attempt<12&&!coop16On;attempt++){
+                Coop16JoinTyped();
+                yield return Coop16Until(()=>coop16On||coop16==null,20);
+                if(!coop16On)yield return Coop16Wait(3);
+            }
+            yield return Coop16Until(()=>coop16On&&coop16Guests[0].heard,20);
+            Coop16Check(coop16Waited,"connect",coop16Why);
+            if(!coop16On){Coop16Done();yield break;}
+            yield return Coop16Stage(1);
+            yield return Coop16Move();
+            yield return Coop16Stage(2);
+            yield return Coop16Until(()=>coop16SkyWeather>=0,30);
+            yield return Coop16Wait(1);
+            Coop16Check(coop16Waited&&weather==coop16SkyWeather&&Mathf.Abs(Mathf.DeltaAngle(Valley.Hour*15,coop16SkyHour*15))<1.5f,
+                "same clock and weather",$"hour {Valley.Hour:F2}/{coop16SkyHour:F2} weather {weather}/{coop16SkyWeather}");
+            yield return Coop16Stage(3);
+            Coop16OnRoad(coop16Town,9);
+            coop16CarsSeen=coop16CarsClose=0;coop16CarError=0;
+            yield return Coop16Stage(4);
+            Coop16Check(coop16CarsSeen>10&&coop16CarsClose>=coop16CarsSeen*.95f,"same traffic cars within 1.5 m",$"{coop16CarsClose}/{coop16CarsSeen} worst {coop16CarError:F2}");
+            yield return Coop16Punch();
+            yield return Coop16Stage(5);
+            yield return Coop16Chase();
+            yield return Coop16Stage(6);
+            yield return Coop16Mission("professor",6);
+            yield return Coop16Mission("overdue",8);
+            yield return Coop16Stage(10);
+            Coop16OnRoad(Side15Host.Coop16Gate(0),0);
+            Teleport(Side15Host.Coop16Gate(0)+Direction(heading+Mathf.PI*.5f)*3,heading);
+            yield return Coop16Wait(5);
+            yield return Coop16Stage(11);
+            yield return Coop16Until(()=>Side15Host.Coop16Race(out _)==0,10);
+            Coop16Check(coop16Waited,"race start reaches the guest");
+            yield return Coop16Stage(12);
+            // Leave and come back.
+            Coop16Stop();
+            yield return Coop16Wait(5);
+            Coop16Check(!coop16On&&!coop16Client,"leave");
+            coop16PeerStage=-1;
+            Coop16JoinTyped();
+            yield return Coop16Until(()=>coop16On&&coop16Guests[0].heard,30);
+            Coop16Check(coop16Waited,"rejoin",coop16Why);
+            Coop16Reached(13);
+            yield return Coop16Until(()=>coop16==null,60);
+            yield return Coop16Wait(4);
+            Coop16Check(coop16Waited&&!coop16On&&!coop16Client&&traffic.Count>0&&!Coop16Riding,"host left, back in single player","cars "+traffic.Count);
+            Coop16Done();
+        }
+        IEnumerator Coop16Punch(){
+            // Punch somebody.
+            Missions13StepOut();
+            Folk victim=null;
+            for(int attempt=0;attempt<30&&victim==null;attempt++){
+                float best=80*80;
+                foreach(var f in folks){
+                    if(!f.alive||f.rag!=null||f.state==FolkState.Sitting)continue;
+                    float d=(f.map-player).sqrMagnitude;
+                    if(d<best){best=d;victim=f;}
+                }
+                if(victim==null)yield return Coop16Wait(1);
+            }
+            if(victim!=null){
+                int id=victim.id&0xffff;
+                for(int swing=0;swing<6&&victim.rag==null;swing++){
+                    var dir=Direction(victim.heading);
+                    player=lastPose=victim.map-dir*.8f;
+                    heading=bodyAngle=Heading(dir);
+                    yield return Coop16Wait(.3f);
+                    bodyAngle=heading=Heading(victim.map-player);
+                    yield return Missions13Press(Key.Z);
+                    yield return Coop16Wait(.6f);
+                }
+                Coop16Check(victim.rag!=null,"punched person falls here",victim.rag!=null?"":
+                    $"walking {walking} limp {Move10Limp} busy {Move10Busy} metres {(victim.map-player).magnitude:F1} alive {victim.alive} stars {street13Stars} health {street13Health:F0}");
+                coop16Fell=-1;
+                var w=Coop16Begin16(C16Probe);w.Byte(C16Punched);w.U16(id);Coop16Send(w);
+                yield return Coop16Until(()=>coop16Fell>=0,15);
+                Coop16Check(coop16Fell==1,"both see it fall");
+            }else Coop16Check(false,"both see it fall","nobody to punch");
+        }
+        IEnumerator Coop16Chase(){
+            StreetSetStars(0);
+            yield return Coop16Wait(2);
+            Street13Crime(1,2);
+            yield return Coop16Until(()=>street13Stars>0&&Street13PoliceWithin(player,60),60);
+            Coop16Check(coop16Waited,"chased by police","stars "+street13Stars);
+            StreetSetStars(0);
+        }
+
+        // Two guests of a dedicated server. 1 starts things and answers; 2 watches, leaves and rejoins.
+        IEnumerator Coop16ProbeDuo(){
+            missions13Haste=5;mute=true;
+            bool one=coop16Duo==1;
+            string right=coop16JoinCode;
+            yield return Coop16Wait(5);
+            if(one){
+                coop16JoinCode=(right.Length==6&&right[0]=='Z'?"Y":"Z")+right.Substring(1);
+                coop16Why="";Coop16JoinTyped();
+                yield return Coop16Until(()=>coop16==null,20);
+                Coop16Check(coop16Waited&&!coop16On&&coop16Why==Coop16ReasonText(Net16Reason.WrongCode),"wrong code refused",coop16Why);
+                coop16JoinCode=right;
+            }
+            for(int attempt=0;attempt<20&&!coop16On;attempt++){
+                Coop16JoinTyped();
+                yield return Coop16Until(()=>coop16On||coop16==null,20);
+                if(!coop16On)yield return Coop16Wait(3);
+            }
+            yield return Coop16Until(()=>coop16On&&Coop16Other()>0,240);
+            Coop16Check(coop16Waited,"two guests on the server see each other","me "+Coop16Me+" other "+(coop16On?Coop16Other():0));
+            if(!coop16On){Coop16Done();yield break;}
+            yield return Coop16Stage(1);
+            Coop16Check(!coop16Guests[0].here,"the server is not a player");
+            Coop16OnRoad(coop16Town,one?0:12);
+            yield return Coop16Move();
+            yield return Coop16Stage(2);
+            if(one){
+                yield return Coop16Wait(1);
+                var w=Coop16Begin16(C16Probe);w.Byte(C16Sky);w.F32(Valley.Hour);w.Byte(weather);Coop16Send(w);
+            }else{
+                yield return Coop16Until(()=>coop16SkyWeather>=0,30);
+                Coop16Check(coop16Waited&&weather==coop16SkyWeather&&Mathf.Abs(Mathf.DeltaAngle(Valley.Hour*15,coop16SkyHour*15))<1.5f,
+                    "same clock and weather",$"hour {Valley.Hour:F2}/{coop16SkyHour:F2} weather {weather}/{coop16SkyWeather}");
+            }
+            yield return Coop16Stage(3);
+            Coop16OnRoad(coop16Town,one?0:9);
+            coop16CarsSeen=coop16CarsClose=0;coop16CarError=0;
+            yield return Coop16Wait(8);
+            long sent=coop16.Peers[0].BytesOut,got=coop16.Peers[0].BytesIn;float began=Time.realtimeSinceStartup;
+            for(int n=0;n<20;n++){
+                if(one){
+                    double t=coop16CarStamp*.001;
+                    var w=Coop16Begin16(C16Probe);w.Byte(C16Traffic);w.I32(coop16CarStamp);
+                    int countAt=w.Length,count=0;w.Byte(0);
+                    for(int i=0;i<coop16CarCount&&count<40;i++){
+                        if(!coop16CarTracks.TryGetValue(coop16Cars[i].uid,out var track)||!track.At(t,out var q))continue;
+                        w.U16(coop16Cars[i].uid);w.F32(q.x);w.F32(q.z);count++;
+                    }
+                    w.Data[countAt]=(byte)count;Coop16Send(w);
+                }
+                yield return Coop16Wait(.5f);
+            }
+            float span=Time.realtimeSinceStartup-began;
+            float down=(coop16.Peers[0].BytesIn-got)/span/1000,up=(coop16.Peers[0].BytesOut-sent)/span/1000;
+            Coop16Check(down<60&&up<60,"bandwidth under 60 kB/s",$"from the server {down:F1}, to the server {up:F1}");
+            yield return Coop16Stage(4);
+            if(one)Coop16Check(traffic.Count>5,"the server's traffic is here","cars "+traffic.Count);
+            else Coop16Check(coop16CarsSeen>10&&coop16CarsClose>=coop16CarsSeen*.95f,"same traffic cars within 1.5 m",$"{coop16CarsClose}/{coop16CarsSeen} worst {coop16CarError:F2}");
+            if(one)yield return Coop16Punch();
+            yield return Coop16Stage(5);
+            if(one){
+                yield return Coop16Chase();
+            }else{
+                yield return Coop16Until(()=>street13Stars>0,75);
+                Coop16Check(coop16Waited,"wanted is shared with the one nearby","stars "+street13Stars);
+                yield return Coop16Wait(3);
+                StreetSetStars(0);
+            }
+            yield return Coop16Stage(6);
+            yield return Coop16Mission("professor",6);
+            yield return Coop16Mission("overdue",8);
+            yield return Coop16Stage(10);
+            Coop16OnRoad(Side15Host.Coop16Gate(0),0);
+            Teleport(Side15Host.Coop16Gate(0)+Direction(heading+Mathf.PI*.5f)*(one?0:3),heading);
+            yield return Coop16Wait(5);
+            yield return Coop16Stage(11);
+            if(one){
+                bool lined=Side15Host.Coop16LineUp(this,0,false);
+                yield return Coop16Wait(2);
+                Coop16Check(lined&&coop16Guests[Coop16Other()].race==0,"race start","mine "+lined+" the other's race "+coop16Guests[Coop16Other()].race);
+            }else{
+                yield return Coop16Until(()=>Side15Host.Coop16Race(out _)==0,10);
+                Coop16Check(coop16Waited,"race start reaches the other");
+            }
+            yield return Coop16Stage(12);
+            if(one){
+                yield return Coop16Until(()=>Coop16Other()==0,40);
+                Coop16Check(coop16Waited,"the other leaves");
+                yield return Coop16Until(()=>Coop16Other()>0,60);
+                Coop16Check(coop16Waited,"the other rejoins");
+            }else{
+                Coop16Stop();
+                yield return Coop16Wait(5);
+                Coop16Check(!coop16On&&!coop16Client,"leave");
+                coop16PeerStage=-1;
+                Coop16JoinTyped();
+                yield return Coop16Until(()=>coop16On&&Coop16Other()>0,30);
+                Coop16Check(coop16Waited,"rejoin",coop16Why);
+            }
+            yield return Coop16Stage(13,60);
+            Debug.Log("AMHERST coop16 waiting for the server to stop");
+            yield return Coop16Until(()=>coop16==null,120);
+            yield return Coop16Wait(4);
+            Coop16Check(coop16Waited&&!coop16On&&!coop16Client&&traffic.Count>0,"server gone, back in single player","cars "+traffic.Count+" "+coop16Why);
+            Coop16Done();
+        }
+        void Coop16Done(){
+            Debug.Log($"AMHERST coop16 probe done: {coop16Fails} failed");
+            Application.Quit(coop16Fails==0?0:3);
+        }
+
+        // One activity, its steps shared: the guest starts it; the two take turns, the host answers
+        // questions, and whoever fetched the passenger in "overdue" is the guest, who drives them.
+        IEnumerator Coop16Mission(string id,int stage){
+            var e=missions13;int at=missions13Book.Find(id);
+            bool starter=coop16Duo>0?coop16Duo==1:coop16Client;       // starts it and takes the guest's steps
+            yield return Coop16Stage(stage);
+            missions13LastDone=-1;
+            if(!starter){
+                if(e.State!=A13.State.Idle&&!coop16Client){e.Quit();Missions13Drain();}
+                // Out of the way, parked, so that the passenger does not pick this car.
+                Coop16OnRoad(coop16Town+new Vector2(0,400),0);
+                Missions13StepOut();
+            }else{
+                yield return Coop16Wait(3);
+                Missions13Begin(at);
+            }
+            yield return Coop16Until(()=>e.State==A13.State.Running,30);
+            Coop16Check(coop16Waited,"guest starts "+id);
+            int mine=0,last=-1;float end=Time.realtimeSinceStartup+200;
+            while(e.State==A13.State.Running&&Time.realtimeSinceStartup<end){
+                int step=e.StepIndex,count=e.Now.Steps.Length;
+                bool guest=id=="overdue"?step<count-1:step%2==0;    // the passenger rides with whoever fetched them
+                bool turn=e.Question!=null?(coop16Duo>0?starter:!coop16Client):guest==starter;
+                if(turn){
+                    if(step!=last){mine++;last=step;}
+                    yield return Missions13Act13();
+                }else yield return null;
+            }
+            yield return Coop16Wait(3);
+            Coop16Check(e.State==A13.State.Idle&&missions13LastDone==at&&mine>0,id+" completed, steps by both",
+                $"state {e.State} step {e.StepIndex} mine {mine} {e.Why}");
+            if(!coop16Client&&e.State!=A13.State.Idle){e.Quit();Missions13Drain();}
+            yield return Coop16Stage(stage+1);
+        }
+    }
+}

@@ -347,8 +347,7 @@ namespace Amherst {
                     landmark.GetComponent<MeshFilter>().sharedMesh==tile.details&&
                     GeometryUtility.TestPlanesAABB(planes,renderer.bounds),"Grove live renderer "+view+" at "+key);
             }
-            if(live)check(body!=null&&body.poly.Length==24&&block.details.subMeshCount>16&&
-                block.details.GetIndexCount(16)>=648,"Grove live roof and wall "+view);
+            if(live)check(body!=null&&body.poly.Length==24&&block.DetailIndexCount(16)>=648,"Grove live roof and wall "+view);
             check(roofs==1&&paths==1&&shops==0&&draws==(pathFar?2:far?1:0),"Grove duplicate/missing silhouette "+view);
             Debug.Log($"AMHERST Court 3515 {view} cells={cells} live={live} distanceEligible={draws} shared={shops} approachLive={pathLive}");
             return body;

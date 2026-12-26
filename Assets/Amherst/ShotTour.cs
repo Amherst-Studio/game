@@ -75,7 +75,9 @@ namespace Amherst
             string size=auditTarget!=null?auditTarget.width+"x"+auditTarget.height:Screen.width+"x"+Screen.height;
             Debug.Log(FormattableString.Invariant($"AMHERST shot tour {rows.Count} shots {size} classic={Valley.Classic} quality={Valley.Quality:F2} offscreen={auditTarget!=null}"));
             yield return Settle(20);
-            foreach(var row in rows)yield return TakeShot(row);
+            foreach(var row in rows){
+                yield return TakeShot(row);
+            }
             ReleaseCamera();
             Debug.Log("AMHERST shot tour passed");
         }

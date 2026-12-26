@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEditor;
-using UnityEngine.Rendering.HighDefinition;
 using System.Linq;
 using System.IO;
 using System.Collections.Generic;
@@ -16,34 +15,25 @@ public static class TravelBake {
     static Material Fabric(int id,string kind){
         string file=Source+"person"+id+"/"+kind;
         bool cut=kind=="opacity";
-        var m=new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/TownSurface.mat"));
+        // Reuse the checked-in Lit variants, including the double-sided cutout
+        // queue, keywords, render tags and per-surface bump strength.
+        var template=AssetDatabase.LoadAssetAtPath<Material>(Out+"p0"+kind+".mat");
+        if(!template||template.shader.name!="Universal Render Pipeline/Lit")
+            throw new System.Exception("Missing Lit traveler template for "+kind);
+        var m=new Material(template){name="p"+id+kind};
         var color=AssetDatabase.LoadAssetAtPath<Texture2D>(file+"_color.tga");
-        if(color==null)throw new System.Exception(file);
-        m.name="Traveler"+id+" "+kind;
-        m.SetTexture("_BaseColorMap",color);m.SetColor("_BaseColor",Color.white);
-        m.SetFloat("_DoubleSidedEnable",cut?1:0);
-        m.SetFloat("_CullMode",cut?0:2);m.SetFloat("_CullModeForward",cut?0:2);
-        m.SetFloat("_Metallic",0);m.SetFloat("_Smoothness",kind=="head"?.32f:.235f);
-        if(!cut){
+        if(!color)throw new System.Exception(file);
+        m.SetTexture("_BaseMap",color);m.SetTexture("_MainTex",color);
+        m.SetColor("_BaseColor",Color.white);
+        if(cut)m.SetFloat("_Cutoff",TravelImport.Cutoff);
+        else{
             var normal=AssetDatabase.LoadAssetAtPath<Texture2D>(file+"_normal.tga");
-            var mask=AssetDatabase.LoadAssetAtPath<Texture2D>(file+"_specular.tga");
-            if(!normal||!mask)throw new System.Exception("Missing surface textures at "+file);
-            m.SetTexture("_NormalMap",normal);m.SetTexture("_MaskMap",mask);
-            m.SetFloat("_NormalScale",kind=="head"?.68f:.92f);
-            m.SetFloat("_MetallicRemapMin",0);m.SetFloat("_MetallicRemapMax",0);
-            m.SetFloat("_AORemapMin",1);m.SetFloat("_AORemapMax",1);
-            m.SetFloat("_SmoothnessRemapMin",kind=="head"?.276f:.187f);
-            m.SetFloat("_SmoothnessRemapMax",kind=="head"?.87f:.81f);
-        }else{
-            m.SetFloat("_AlphaCutoffEnable",1);m.SetFloat("_AlphaCutoff",TravelImport.Cutoff);
-            m.SetFloat("_AlphaCutoffShadow",TravelImport.Cutoff);
-            m.SetFloat("_Smoothness",.14f);
-            m.SetFloat("_DoubleSidedNormalMode",1);
+            var gloss=AssetDatabase.LoadAssetAtPath<Texture2D>(file+(id==3?"_specular.tga":"_gloss.png"));
+            if(!normal||!gloss)throw new System.Exception("Missing surface textures at "+file);
+            m.SetTexture("_BumpMap",normal);m.SetTexture("_MetallicGlossMap",gloss);
         }
-        m.renderQueue=cut?2450:2000;
-        HDMaterial.ValidateMaterial(m);
-        if(cut?!m.IsKeywordEnabled("_ALPHATEST_ON"):(!m.IsKeywordEnabled("_NORMALMAP")||!m.IsKeywordEnabled("_MASKMAP")))
-            throw new System.Exception("HDRP material state "+file+" "+string.Join(",",m.shaderKeywords));
+        if(cut?!m.IsKeywordEnabled("_ALPHATEST_ON"):(!m.IsKeywordEnabled("_NORMALMAP")||!m.IsKeywordEnabled("_METALLICSPECGLOSSMAP")))
+            throw new System.Exception("Lit material state "+file+" "+string.Join(",",m.shaderKeywords));
         Debug.Log($"CAST fabric {id} {kind} queue {m.renderQueue} {string.Join(",",m.shaderKeywords)}");
         return Keep(m,Out+"p"+id+kind+".mat");
     }
@@ -96,10 +86,13 @@ public static class TravelBake {
         }
         Obj.DestroyImmediate(mesh);
     }
-    public static void Cook(){
+    public static void Cook()=>CookPeople(0,3);
+    // Rebuild the fourth traveler independently of the original three.
+    public static void CookCandido()=>CookPeople(3,4);
+    static void CookPeople(int first,int end){
         Directory.CreateDirectory(Out);
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-        for(int id=0;id<3;id++){
+        for(int id=first;id<end;id++){
             string file=Directory.GetFiles(Source+"person"+id,"*.fbx").Single();
             var source=AssetDatabase.LoadAssetAtPath<GameObject>(file);
             var a=Obj.Instantiate(source);a.name="Traveler"+id;

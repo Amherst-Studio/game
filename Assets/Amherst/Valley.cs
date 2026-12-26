@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Amherst
 {
@@ -17,11 +18,11 @@ namespace Amherst
         // ---------------------------------------------------------------
         // The eleven systems of the detail pass. Use these ids with Off(int).
         public static class Sys {
-            public const int Light=0,Night=1,Folk=2,Traffic=3,CarFeel=4,Audio=5,Kerbside=6,Roadwear=7,Nature=8,Play=9,Errands=10;
+            public const int Light=0,Night=1,Folk=2,Traffic=3,CarFeel=4,Audio=5,Kerbside=6,Roadwear=7,Nature=8,Play=9,Errands=10,Missions=11;
         }
-        public const int SystemCount=11;
+        public const int SystemCount=12;
         // Lower-case system names, indexed by the Sys constants. "-no<name>" on the command line turns one off.
-        public static readonly string[] SystemNames={"light","night","folk","traffic","carfeel","audio","kerbside","roadwear","nature","play","errands"};
+        public static readonly string[] SystemNames={"light","night","folk","traffic","carfeel","audio","kerbside","roadwear","nature","play","errands","missions"};
         static readonly string[] args=Environment.GetCommandLineArgs();
         static readonly bool[] systemOff=new bool[SystemCount];
         static readonly Dictionary<string,bool> named=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);
@@ -31,6 +32,12 @@ namespace Amherst
         public static readonly bool Testing;
         // True when every new system must stay off: -classic, or any -amherstTest harness that passes neither -shotTour nor -detail.
         public static readonly bool Classic;
+        // True when there is no graphics device: a dedicated server, or -batchmode -nographics.
+        // Read once, when the game starts (not in a static constructor: Unity forbids that). Drawing passes return at the top when this is true. A normal game leaves it false.
+        public static bool Headless{get;private set;}
+        // Not in the static constructor: a worker thread can run that one, and asking for the device there crashes the player.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        public static void ReadHeadless(){Headless=SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null;}
         // Density and detail scalar, .35 (lowest) to 1 (full). A frame governor drives it; "-quality x" pins the start value.
         public static float Quality{get=>quality;set=>quality=Mathf.Clamp(value,.35f,1);}
 
@@ -149,9 +156,9 @@ namespace Amherst
         public static bool Paused;
         // True when sound must be silent (player mute, or paused).
         public static bool Muted;
-        // The open page: 0 play, 1 map, 2 journal, 3 pause, 4..7 play builder pages, 8..11 errands pages.
+        // The open page: 0 play, 1 map, 2 journal, 3 pause, 4..7 play builder pages, 8..11 errands, 12..15 missions.
         public static int Page;
-        public const int PagePlay=4,PageErrands=8;
+        public const int PagePlay=4,PageErrands=8,PageMissions=12;
 
         // ---------------------------------------------------------------
         // Player and camera (written after the simulation step)
@@ -191,7 +198,14 @@ namespace Amherst
         public static readonly Plane[] Planes=new Plane[6];
         // True when a world-space box or sphere may be on screen. Use it before every instanced batch.
         public static bool Visible(in Bounds box)=>GeometryUtility.TestPlanesAABB(Planes,box);
+        // A dedicated server has no camera: what is near one of its players counts as seen.
+        static Vector2[] watchers;static int watching;
+        public static void Watch(Vector2[] maps,int count){watchers=maps;watching=count;}
         public static bool Visible(Vector3 center,float radius){
+            if(watchers!=null){
+                for(int i=0;i<watching;i++){float x=center.x-watchers[i].x,z=-center.z-watchers[i].y;if(x*x+z*z<150*150)return true;}
+                return false;
+            }
             for(int i=0;i<6;i++)if(Planes[i].GetDistanceToPoint(center)<-radius)return false;
             return true;
         }
