@@ -309,7 +309,7 @@ namespace Amherst
             // Allocated only on tiles carrying explicit parked paint.
             public List<(int type,Matrix4x4 pose,int paint)> fixedCars;
             public List<Tree> grove;
-            public Texture2D groundLayerPage,waterColour;
+            public Texture2D groundLayerPage;
             public Bounds bounds;
             public void Frond(int variant,Matrix4x4 pose){
                 grove.Add(new Tree(24+variant,pose));
@@ -324,7 +324,6 @@ namespace Amherst
                 if(bridgeContact!=null)Object.Destroy(bridgeContact);
                 if(mask!=null){mask.Release();Object.Destroy(mask);}
                 if(groundLayerPage!=null)Object.Destroy(groundLayerPage);
-                Object.Destroy(waterColour);
                 if(baked!=null){baked.Release();Object.Destroy(baked);}
                 if(bridgeMeshes!=null)foreach(var piece in bridgeMeshes)Object.Destroy(piece);
                 Object.Destroy(mat);Object.Destroy(ground);Object.Destroy(details);Object.Destroy(striping);Object.Destroy(water);Object.Destroy(root);
@@ -660,7 +659,6 @@ namespace Amherst
             bool streets=!Valley.Off("wetstreets");
             mat.SetFloat("_SmoothnessRemapMin",.29f-wet*(streets?.6f:.17f));
             mat.SetFloat("_SmoothnessRemapMax",.32f+wet*(streets?.95f:.62f));
-            mat.SetFloat("_DetailNormalScale",.95f-.51f*wet);
             mat.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet));
         }
         public void Rain(float wet){
@@ -733,7 +731,7 @@ namespace Amherst
             WallProfile(origin);
             var depths=tile.bank;
             var bankTex=BankMask(depths);
-            block.mat=new Material(weatherbed);GroundLayerAttach(block,origin);
+            block.mat=new Material(weatherbed);
             var vertices=tile.scratch.terrain;
             var indices=gridIndices;
             BridgeBed(block,vertices,indices);
@@ -765,11 +763,6 @@ namespace Amherst
                     WaterFrame(block.water,bed);
                     block.water.RecalculateBounds();
                     var pond=Make(block.root.transform,origin.x< -860?"Campus Pond · surface":"Puffer’s Pond · surface",block.water,lake);
-                    block.waterColour=PondColour(depths);
-                    var properties=new MaterialPropertyBlock();
-                    properties.SetTexture("_BaseMap",block.waterColour);
-                    properties.SetVector("_BaseColor",Vector4.one);
-                    pond.GetComponent<MeshRenderer>().SetPropertyBlock(properties);
                     pond.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
                 }
             }
@@ -902,7 +895,7 @@ namespace Amherst
             block.baked=rt;
             block.mat.SetTexture("_MaskMap",block.mask);
             SetWet(block.mat,Mathf.Max(0,damp));
-            block.mat.SetTexture("_BaseColorMap",rt);
+            block.mat.SetTexture("_BaseMap",rt);
             ReturnPacket(tile);
             StandBlock(block);
             AttachHooks(block);
@@ -1123,7 +1116,7 @@ namespace Amherst
             foreach(var mesh in wallParts)Destroy(mesh);
             foreach(var mesh in stones)Destroy(mesh);
             Destroy(mineral);
-            Destroy(fronds);Destroy(brick);Destroy(bark);Destroy(waterRipples);Destroy(lake);if(fronts!=null)for(int k=2;k<fronts.Length;k++)Destroy(fronts[k]);
+            Destroy(fronds);Destroy(brick);Destroy(bark);Destroy(lake);if(fronts!=null)for(int k=2;k<fronts.Length;k++)Destroy(fronts[k]);
             foreach(var mesh in labels.Values)Destroy(mesh);
             foreach(var mesh in loopMeshes)Destroy(mesh);
             foreach(var mesh in strollMeshes)Destroy(mesh);

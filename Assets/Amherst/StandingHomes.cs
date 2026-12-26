@@ -14,7 +14,7 @@ namespace Amherst {
             for(int k=0;k<mats.Length;k++)mats[k]=k==0?walls:id>=40&&id<=43?fronts[k]:k==1?siding:sashGlass;
             return standCoats[id]=mats;
         }
-        GameObject Stand(Transform parent,int id,Matrix4x4 pose){
+        GameObject StandHouse(Transform parent,int id,Matrix4x4 pose){
             var go=Make(parent,"House "+id,models[id],walls);
             go.GetComponent<MeshRenderer>().sharedMaterials=StandCoat(id);
             go.transform.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);
@@ -25,7 +25,7 @@ namespace Amherst {
         static bool StandsInBlock(int id)=>id>=38&&id<44;
         void StandBlock(Block block){
             foreach(var batch in block.elements)
-                if(StandsInBlock(batch.Key))foreach(var pose in batch.Value)Stand(block.root.transform,batch.Key,pose);
+                if(StandsInBlock(batch.Key))foreach(var pose in batch.Value)StandHouse(block.root.transform,batch.Key,pose);
         }
         void StandHomes(Vector3 eye){
             var home=WorldData.Cell(new Vector2(eye.x,-eye.z));
@@ -46,7 +46,7 @@ namespace Amherst {
                     bool want=((Vector3)site.matrix.GetColumn(3)-eye).sqrMagnitude<site.radius2&&!(site.custom&&cherry.activeSelf);
                     if(go){if(go.activeSelf!=want)go.SetActive(want);}
                     // Until its turn comes a house is drawn the old way (GatherHomes).
-                    else if(want&&made<StandBudget){group.near[n]=Stand(transform,HomeModel(site.slot),site.matrix);made++;}
+                    else if(want&&made<StandBudget){group.near[n]=StandHouse(transform,HomeModel(site.slot),site.matrix);made++;}
                 }
             }
         }
