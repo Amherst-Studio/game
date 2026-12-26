@@ -78,7 +78,11 @@ namespace Amherst
             live=go.AddComponent<Echo17Probe>();
         }
 
+        // The game's own seconds: on a busy PC they are longer than real ones, and the Echo counts in them. Real ones while a page is open.
+        static float clock,step;
+
         void Update(){
+            step=Valley.Dt>0?Valley.Dt:Time.unscaledDeltaTime;clock+=step;
             if(started)return;
             waited+=Time.unscaledDeltaTime;
             var g=Homecoming.Game;
@@ -96,12 +100,12 @@ namespace Amherst
         }
 
         static IEnumerator Wait(float seconds){
-            float began=Time.unscaledTime;
-            while(Time.unscaledTime-began<seconds)yield return null;
+            float began=clock;
+            while(clock-began<seconds)yield return null;
         }
         IEnumerator Until(Func<bool> done,float limit){
-            float began=Time.unscaledTime;
-            while(!done()&&Time.unscaledTime-began<limit)yield return null;
+            float began=clock;
+            while(!done()&&clock-began<limit)yield return null;
         }
         IEnumerator Picture(string name){
             yield return new WaitForEndOfFrame();
@@ -116,11 +120,11 @@ namespace Amherst
             yield return Wait(seconds);
         }
         IEnumerator Wheel(Vector2 aim){
-            for(float t=0;t<.35f;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,aim,lb:true);yield return null;}
+            for(float t=0;t<.35f;t+=step){pad.Echo17Send(Vector2.zero,aim,lb:true);yield return null;}
             yield return Still(.15f);
         }
         IEnumerator West(){
-            for(float t=0;t<.1f;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,Vector2.zero,west:true);yield return null;}
+            for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,west:true);yield return null;}
             yield return Still();
         }
         Vector2 Stick(Vector2 to){
@@ -136,16 +140,16 @@ namespace Amherst
                 var near=to-from.normalized*(stop+4);
                 if(game.Echo17Ground(near)){game.Pad16JumpTo(near,WorldData.Heading(to-near));yield return Wait(.5f);}
             }
-            float began=Time.unscaledTime,lastFar=1e9f,check=Time.unscaledTime;
-            while((to-game.Events16Player).magnitude>stop&&Time.unscaledTime-began<limit){
+            float began=clock,lastFar=1e9f,check=clock;
+            while((to-game.Events16Player).magnitude>stop&&clock-began<limit){
                 pad.Echo17Send(Stick(to),Vector2.zero);
-                if(Time.unscaledTime-check>2){
+                if(clock-check>2){
                     float far=(to-game.Events16Player).magnitude;
                     if(far>lastFar-.6f){
                         var near=to+(game.Events16Player-to).normalized*(stop-.4f);
                         game.Pad16JumpTo(near,WorldData.Heading(to-near));walkJumps++;
                     }
-                    lastFar=far;check=Time.unscaledTime;
+                    lastFar=far;check=clock;
                 }
                 yield return null;
             }
@@ -365,18 +369,18 @@ namespace Amherst
             var toward=(figureWas-playerWas).normalized;
             var sideways=new Vector2(-toward.y,toward.x);
             var target=playerWas+sideways*4-toward*1.5f;
-            float began=Time.unscaledTime,playerMoved=-1,figureMoved=-1;
-            while(Time.unscaledTime-began<1.5f){
+            float began=clock,playerMoved=-1,figureMoved=-1;
+            while(clock-began<1.5f){
                 pad.Echo17Send(Stick(target),Vector2.zero);
                 yield return null;
-                if(playerMoved<0&&(game.Events16Player-playerWas).magnitude>.3f)playerMoved=Time.unscaledTime;
-                if(figureMoved<0&&(host.FigureAt-figureWas).magnitude>.3f)figureMoved=Time.unscaledTime;
+                if(playerMoved<0&&(game.Events16Player-playerWas).magnitude>.3f)playerMoved=clock;
+                if(figureMoved<0&&(host.FigureAt-figureWas).magnitude>.3f)figureMoved=clock;
             }
             pad.Echo17Send(Vector2.zero,Vector2.zero);
-            float wait=Time.unscaledTime;
-            while(Time.unscaledTime-wait<2){
+            float wait=clock;
+            while(clock-wait<2){
                 yield return null;
-                if(figureMoved<0&&(host.FigureAt-figureWas).magnitude>.3f)figureMoved=Time.unscaledTime;
+                if(figureMoved<0&&(host.FigureAt-figureWas).magnitude>.3f)figureMoved=clock;
             }
             var d=game.Events16Player-playerWas;var f=host.FigureAt-figureWas;
             var mirrored=d-2*Vector2.Dot(d,toward)*toward;
@@ -452,19 +456,19 @@ namespace Amherst
             Line(host.Ears.Count==1&&fake.open,"listening again",host.Ears.Count+" pieces, open "+fake.open+", listening "+host.Listening+", own voice "+host.Voice.isPlaying+", waiting "+fake.waiting.Count+", speaking "+host.Ears.Speaking+", stage "+host.Stage+", page "+Valley.Page+", starts "+fake.starts);
 
             // The row under the pause card, by pad only.
-            for(float t=0;t<.15f;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,Vector2.zero,menu:true);yield return null;}
+            for(float t=0;t<.15f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,menu:true);yield return null;}
             yield return Still(.5f);
             Line(Valley.Page==3&&!fake.open,"the pause card releases the microphone","page "+Valley.Page+", open "+fake.open);
             for(int i=0;i<16&&pad.Echo17Hot!="ON"&&pad.Echo17Hot!="OFF";i++){
                 float up=i%5<4?1:0,right=1-up;
-                for(float t=0;t<.1f;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,Vector2.zero,dx:right,dy:up);yield return null;}
+                for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,dx:right,dy:up);yield return null;}
                 yield return Still(.12f);
             }
             yield return Picture("pause-row");
             bool onRow=pad.Echo17Hot=="ON";
             Line(onRow,"the pad reaches the Echo listens row",pad.Echo17Hot);
             if(onRow){
-                for(float t=0;t<.1f;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,Vector2.zero,south:true);yield return null;}
+                for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,south:true);yield return null;}
                 yield return Still(.3f);
             }else host.Echo17Listen(false);
             wiped=true;if(held!=null)foreach(var v in held)if(v!=0)wiped=false;
@@ -511,7 +515,7 @@ namespace Amherst
             game.Events16Board();
             yield return Wait(.3f);
             if(game.Events16Walking){game.Teleport(game.Events16Player,game.Events16Heading);yield return Wait(.3f);}
-            for(float t=0;t<5&&host.Stage!=Echo17Stage.Off;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,Vector2.zero,rt:1);yield return null;}
+            for(float t=0;t<5&&host.Stage!=Echo17Stage.Off;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,rt:1);yield return null;}
             yield return Still(.3f);
             Line(host.Ended=="drove off"&&game.StreetCash==cash,"driving off ends it with no reward",host.Ended+", speed "+game.Events16Speed.ToString("0.0"));
 
@@ -557,6 +561,7 @@ namespace Amherst
             Line(PlayerPrefs.GetString("amherst.echo.v1","")==prefsBefore,"no preference written by a test");
             Line(Echo17RealMic.Opened==0,"no real microphone was ever opened",Echo17RealMic.Opened+" opened");
 
+            Debug.Log($"AMHERST echo17 probe: {clock:F0} s in the game, {Time.realtimeSinceStartup:F0} s in the world, {Time.frameCount} frames");
             Debug.Log("AMHERST echo17 probe: "+passes+" passed, "+fails+" failed, "+walkJumps+" hops over obstacles");
             Line(fails==0,"echo probe",fails+" failed");
             Application.Quit();
