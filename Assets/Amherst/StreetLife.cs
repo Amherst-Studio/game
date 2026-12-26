@@ -126,7 +126,7 @@ namespace Amherst
                 // On the back and shoulders of this very body; the straps go round to the chest.
                 var who=people20.source.people[f.rig];
                 // Bodies measured before the straps existed have no shoulder yet: take an ordinary one.
-                bool known=who.shoulder>.05f&&who.shoulder<.4f;float shoulder=known?who.shoulder:.19f,chestward=known?who.front:.11f;
+                bool known=who.shoulder>.05f&&who.shoulder<.5f;float shoulder=known?who.shoulder:.19f,chestward=known?who.front:.11f;
                 Vector3 top=chest+Vector3.up*(shoulder*f.scale),ahead=facing*Vector3.forward;
                 Put(StreetKit.Item.Backpack,top-ahead*(who.back*f.wide),f.trim);
                 float deep=who.back+chestward+.03f;

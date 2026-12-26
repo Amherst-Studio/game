@@ -10,13 +10,10 @@ namespace Amherst {
             return t;
         }
 
-        internal static bool Particle(Material ink,string material){
-            string source=material switch {
-                "TyreSmoke" or "Steam"=>"SmokePuff",
-                "TyreDust" or "CrashDust"=>"DustPuffSmall",
-                "Splash"=>"ImpactSplashParticle",
-                _=>null
-            };
+        // Puffs of the Store pack. Each picture is a sheet of frames, one puff growing and dissolving: 'across' by 'down'.
+        internal static bool Puff(Material ink,string material,out int across,out int down){
+            string source=material is "TyreSmoke" or "Steam"?"SmokePuff":material is "TyreDust" or "CrashDust"?"DustPuffSmall":null;
+            across=down=source=="SmokePuff"?5:2;
             if(source==null||!ink.HasProperty("_BaseMap"))return false;
             var image=Load<Texture2D>(source);
             if(image==null)return false;
