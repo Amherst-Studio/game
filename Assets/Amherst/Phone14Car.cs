@@ -558,7 +558,7 @@ namespace Amherst
             if(car.holdFor>0){car.holdFor-=dt;wait=true;}
             if(car.walk12Hit>0){car.walk12Hit-=dt;wait=true;}
             // Backed up for another car: stand until it has driven past, or they meet in the same place again.
-            bool yields=yield14!=null&&(yieldFor14-=dt)>0&&traffic.Contains(yield14)&&(yield14.lane-lane).sqrMagnitude<14*14&&Vector2.Dot(yield14.lane-lane,dir)>-2;
+            bool yields=yield14!=null&&pass14==0&&passWant14==0&&(yieldFor14-=dt)>0&&traffic.Contains(yield14)&&(yield14.lane-lane).sqrMagnitude<14*14&&Vector2.Dot(yield14.lane-lane,dir)>-2;
             if(!yields)yield14=null;else if(retreat14<=0)wait=true;
             float desired=wait?0:Mathf.Min(Mathf.Min(signal,free),Mathf.Min(pace,stop));
             SolidWaiting(car,signal,dt);
@@ -679,10 +679,13 @@ namespace Amherst
         // Straight back the way it came, at a walk, as far as nothing stands behind.
         // Turning across somebody's way: let them past first, for once nose to nose neither gets out.
         // Only while the way is still clear for them, and not for ever.
-        float gaveWay14;
+        // Not while it goes round a standing car in the other lane: there it has to get on.
+        float gaveWay14;bool waited14;
         float GiveWay14(Neighbor car,Overpasses.Deck level,float dt){
             track14.Sample(s14,out float now,out _,out _);track14.Sample(s14+9,out float then,out _,out _);
-            if(Mathf.Abs(Angle(now,then))<.45f||gaveWay14>9||Valley.Has("-nogiveway18")){gaveWay14=Mathf.Max(0,gaveWay14-dt*.5f);return float.PositiveInfinity;}
+            // Waited long enough: go, and do not begin again before the turn is done.
+            if(gaveWay14>9)waited14=true;else if(gaveWay14<=1)waited14=false;
+            if(Mathf.Abs(Angle(now,then))<.45f||waited14||pass14!=0||passWant14!=0||Valley.Has("-nogiveway18")){gaveWay14=Mathf.Max(0,gaveWay14-dt*.5f);return float.PositiveInfinity;}
             float first=float.PositiveInfinity;
             for(int j=0;j<traffic.Count;j++){
                 var o=traffic[j];

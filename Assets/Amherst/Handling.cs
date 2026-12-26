@@ -126,7 +126,7 @@ namespace Amherst
             }
             bankedTime+=dt;
             while(bankedTime>=Step){
-                bankedTime-=Step;
+                bankedTime-=Step;Smooth19Keep();
                 var rot=chassis.rotation;
                 Vector3 velocity=chassis.linearVelocity;
                 float u=Vector3.Dot(velocity,rot*Vector3.forward),v=Mathf.Abs(u);
