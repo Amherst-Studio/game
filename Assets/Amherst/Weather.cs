@@ -8,6 +8,7 @@ namespace Amherst {
         float rain;
         void InitWeather(){
             drops=new WeatherCurtain();
+            InitSpray18();
         }
         void ChangeWeather(int n){
             weather=Mathf.Clamp(n,0,3);
@@ -17,6 +18,7 @@ namespace Amherst {
         void Climate(float dt){
             rain=Mathf.MoveTowards(rain,weather==2?1:0,dt*.66f);
             town.Rain(testing && strollWetOnly ? 1f : rain);
+            if(RainSpray18(dt))return;       // Spray18.cs; the curtain below is the old way
             if(rain>0)drops.Draw(lens,rain,dt,data.shelter);
         }
         // A moving volume of wind-driven rain. Each drop has a fixed world-space

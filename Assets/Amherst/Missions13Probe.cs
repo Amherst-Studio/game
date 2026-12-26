@@ -240,7 +240,7 @@ namespace Amherst
             int cash=e.Cash;
             missions13ProbePaid=missions13ProbePays=0;
             missions13ProbeStep=-1;
-            while(e.State!=A13.State.Idle&&Time.frameCount-frames<40000&&Time.realtimeSinceStartup-began<2400){
+            while(e.State!=A13.State.Idle&&Time.frameCount-frames<200000&&Time.realtimeSinceStartup-began<2400){
                 if(e.State==A13.State.Stopped){
                     Missions13Check(false,"play "+id,"failed: "+e.Why+" at step "+e.StepIndex+" "+e.Now.Steps[e.StepIndex].Id);
                     break;

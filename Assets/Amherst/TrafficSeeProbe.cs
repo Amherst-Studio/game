@@ -14,9 +14,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         void TrafficPicture(string name){
-            var image=CaptureView();
-            try{File.WriteAllBytes(Path.Combine(TestFolder,name+".png"),image.EncodeToPNG());}
-            finally{Destroy(image);}
+            SaveView(name+".png");
         }
         void ProbeOffscreen(){
             if(auditTarget!=null)return;

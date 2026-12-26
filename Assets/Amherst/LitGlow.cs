@@ -19,7 +19,7 @@ namespace Amherst {
         internal static void Shown(Material m,Color c){
             if(m.GetColor(Colour)==c&&m.IsKeywordEnabled("_EMISSION"))return;
             m.EnableKeyword("_EMISSION");
-            m.globalIlluminationFlags=Lamp;
+            m.globalIlluminationFlags=G15.Get("giGlow",1)<1?MaterialGlobalIlluminationFlags.EmissiveIsBlack:Lamp;
             m.SetColor(Colour,c);
         }
         // Once a frame. A change below two per cent cannot be seen and would only redo the bounced light.

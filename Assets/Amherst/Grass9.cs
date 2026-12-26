@@ -74,6 +74,7 @@ namespace Amherst {
         internal void Grass9Release(){
             if(grass9Meshes!=null)foreach(var m in grass9Meshes)if(m)Destroy(m);
             if(grass9Material)Destroy(grass9Material);
+            Grass18Release();
         }
 
         // ------------------------------------------------------------ meshes
@@ -236,14 +237,8 @@ namespace Amherst {
             // A rough strip where nobody lives near.
             return !homely&&wander>.66f?Grass9Verge:Grass9Mown;
         }
-        void Grass9Make(Grass9Patch patch,Vector2Int key,Vector2Int cell){
-            var block=active[cell];
-            var tile=block.tile;
-            var lo=(Vector2)key*4;var hi=lo+Vector2.one*4;var centre=lo+Vector2.one*2;
-            GatherSolid(cell,lo,hi);
-            GatherTrunks(centre);
-            var nearest=Data.Nearest(tile,centre);
-            bool road=nearest.distance-nearest.width<9;
+        // Gathers the houses about a square for Grass9Look, and says whether this is open country.
+        bool Grass9Around(Vector2Int cell,Vector2 centre){
             // Houses about: lawns are mown near them, open country is not.
             grass9Houses.Clear();
             for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
@@ -252,7 +247,17 @@ namespace Amherst {
                 for(int k=0;k<list.Count;k++)if((list[k].center-centre).sqrMagnitude<52*52)grass9Houses.Add(list[k].center);
             }
             var district=Homecoming.Game!=null?Homecoming.Game.DistrictOf(centre):Valley.District.Residential;
-            bool wild=district==Valley.District.Rural||district==Valley.District.Woods||district==Valley.District.Waterside;
+            return district==Valley.District.Rural||district==Valley.District.Woods||district==Valley.District.Waterside;
+        }
+        void Grass9Make(Grass9Patch patch,Vector2Int key,Vector2Int cell){
+            var block=active[cell];
+            var tile=block.tile;
+            var lo=(Vector2)key*4;var hi=lo+Vector2.one*4;var centre=lo+Vector2.one*2;
+            GatherSolid(cell,lo,hi);
+            GatherTrunks(centre);
+            var nearest=Data.Nearest(tile,centre);
+            bool road=nearest.distance-nearest.width<9;
+            bool wild=Grass9Around(cell,centre);
             patch.key=key;patch.cell=cell;patch.tile=tile;patch.count=0;
             Array.Clear(grass9Grid,0,grass9Grid.Length);
             for(int j=0;j<4;j++)for(int i=0;i<4;i++){
@@ -277,14 +282,18 @@ namespace Amherst {
             patch.centre=YardPoint(centre,out _);
             grass9Built++;
         }
-        void Grass9Put(Grass9Patch patch,Vector2 p,float size,bool road,bool wild){
-            if(patch.count>=patch.clumps.Length)return;
+        // The kind at a point, once Grass9Around has gathered the houses. The undergrowth asks the same (Under18.cs).
+        int Grass9Look(WorldData.Tile tile,Vector2 p,bool road,bool wild){
             float house=1e9f;
             for(int i=0;i<grass9Houses.Count;i++)house=Mathf.Min(house,(grass9Houses[i]-p).sqrMagnitude);
             // Ragged boundaries: a meadow does not stop on a ruled line.
             float ragged=(Mathf.PerlinNoise(p.x*.17f+3,p.y*.17f+9)-.5f)*16+(Valley.Hash01(p.x,p.y,73)-.5f)*5;
             float far=Mathf.Sqrt(house)+ragged;
-            int kind=Grass9Kind(patch.tile,p,road,far<22,wild&&far>24);
+            return Grass9Kind(tile,p,road,far<22,wild&&far>24);
+        }
+        void Grass9Put(Grass9Patch patch,Vector2 p,float size,bool road,bool wild){
+            if(patch.count>=patch.clumps.Length)return;
+            int kind=Grass9Look(patch.tile,p,road,wild);
             int hash=(int)(Valley.Hash01(p.x,p.y,71)*95.999f);
             int shape=size>.9f?hash%3:size>.4f?3+hash%2:5;
             // Short right against walls and trunks.
@@ -311,6 +320,7 @@ namespace Amherst {
         void Grass9Draw(Camera cam){
             if(!grass9Ready&&!Grass9Init())return;
             if(grass9Failed)return;
+            if(New18.On(New18.Grass)&&Grass18Draw(cam))return;   // one switch: Grass18.cs draws, or this does
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             var eye=cam.transform.position;
             var look=cam.transform.forward;
@@ -408,6 +418,7 @@ namespace Amherst {
         }
         // Everything built around the camera, for the probe: the map position of every sampled blade root.
         internal void Grass9Sample(List<Vector2> into,List<int> kinds,int every){
+            if(New18.On(New18.Grass)&&grass18!=null){Grass18Sample(into,kinds,every);return;}
             foreach(var patch in grass9Patches.Values)for(int n=0;n<patch.count;n++){
                 ref var item=ref patch.clumps[n];
                 var roots=grass9Roots[item.mesh];
@@ -418,6 +429,7 @@ namespace Amherst {
             }
         }
         internal void Grass9Clear9(){
+            grass18?.Clear();
             foreach(var p in grass9Patches.Values)grass9Spare.Push(p);
             grass9Patches.Clear();
         }
