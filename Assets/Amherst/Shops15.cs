@@ -29,7 +29,8 @@ namespace Amherst
         internal void Shops15PressT(){clearDay=!clearDay;LightingPreset();}
         internal int Shops15MissionOffer{get=>missions13Offer;set=>missions13Offer=value;}
         internal int Shops15MissionDeclined{get=>missions13Declined;set=>missions13Declined=value;}
-        internal bool Shops15MissionWantsE=>missions13Offer>=0||Events16MissionWantsE&&!(missions13Near>=0&&missions13Near==missions13Declined);
+        // A job offered by phone is answered with 1 and 2 wherever the player is: E stays the shop's.
+        internal bool Shops15MissionWantsE=>Events16MissionWantsE&&!(missions13Near>=0&&missions13Near==missions13Declined);
         internal int Shops15CouchIndex=>missions13Book!=null?missions13Book.Find("couch"):-1;
         internal bool Shops15PrepCouch(out int couchIdx,out int[] timesSaved,out bool openSaved,out int declinedSaved)
         {
@@ -793,6 +794,23 @@ namespace Amherst
             {
                 line(false,"hobart couch mission E",shops15Game!=null?shops15Game.Shops15CouchIndex:-1,0);
                 yield break;
+            }
+            // A job offered by phone is answered with 1 and 2: with one on screen, E still opens the shop at the door.
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Teleport(Shops15Places.All[0].door,0f);
+                shops15Game.Shops15OnFoot();
+                for(int k=0;k<3;k++)yield return null;
+                shops15Game.Shops15MissionOffer=couchIdx;
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.E);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                yield return null;
+                line(shops15Open&&shops15Near==0,"a phone offer leaves E to the shop",shops15Open?shops15Near:-1,0);
+                Shops15Close();
+                shops15Game.Shops15MissionOffer=-1;shops15Game.Shops15MissionDeclined=-1;
+                yield return null;
             }
             // Stand on foot at Hobart house door (index 16), which is also the couch mission start (hobart_walk).
             var door=Shops15Places.All[16].door;

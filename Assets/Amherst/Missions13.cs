@@ -175,7 +175,7 @@ namespace Amherst
                 missions13SkyAsked=-1;
             }
         }
-        bool Missions13Digit(int n)=>Tap(missions13Digits[n]);
+        bool Missions13Digit(int n)=>!window16&&Tap(missions13Digits[n]);     // in a shop or home the keys are the window's
         void Missions13Buttons(){
             var e=missions13;
             if(missions13Declined>=0&&missions13HasStart!=null&&missions13Declined<missions13HasStart.Length
