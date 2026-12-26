@@ -82,7 +82,14 @@ namespace Amherst
         Vector3 board18At;Quaternion board18Car;
         Vector3 Out18(Vector3 p)=>board18At+board18Car*p;
         Vector3 Into18(Vector3 p)=>Quaternion.Inverse(board18Car)*(p-board18At);
-        float Board18End=>board18Walk+Open18Long+Climb18Long+Shut18Long;
+        float board18Climb=Climb18Long;                  // longer where the way is longer: a van's high seat, a low sports car
+        float Board18End=>board18Walk+Open18Long+board18Climb+Shut18Long;
+        // Out of a street car one stands beside the door, not beside the middle of the car, if there is room.
+        void Beside18(Vector2 side){
+            if(!street13Other)return;
+            var p=player+Direction(heading)*Cars18.Body(street13Type).Stand.z;
+            if(!town.Blocked(p,.3f)&&!BridgeBarrier(p,.3f)&&(floor==null||floor.Contains(p)))player=p;
+        }
         bool Board18Busy=>board18Time>=0;
 
         // F was pressed: remember where everything is, before the game changes over.
@@ -117,6 +124,11 @@ namespace Amherst
             if(pieces!=null)for(int i=0;i<pieces.Length;i++)if(pieces[i].part==(stand.x<0?"door_fl":"door_fr"))board18Door=i;
             var way=Out18(stand)-end;way.y=0;
             board18Walk=board18In?Mathf.Min(1.4f,way.magnitude/Pace18):0;
+            board18Climb=Climb18Long;
+            if(!board18In){
+                var foot=Into18(end);foot.y=.95f;        // where the hips will be when they stand
+                board18Climb*=Mathf.Clamp((foot-Into18(board18From)).magnitude/1.25f,1,1.7f);
+            }
             // All kept in the car's own space.
             board18From=Into18(board18From);board18Turn=Quaternion.Inverse(board18Car)*board18Turn;
             board18Time=0;
@@ -131,7 +143,7 @@ namespace Amherst
         // No driving off with the door open, no walking away from the seat.
         void Board18Hold(ref float gas,ref float turn){
             if(!Board18Busy)return;
-            if(board18In||board18Time<Open18Long+Climb18Long*.8f)gas=turn=0;
+            if(board18In||board18Time<Open18Long+board18Climb*.8f)gas=turn=0;
         }
         void Board18Doors(){
             var o=Neighborhood.Player18;
@@ -142,14 +154,14 @@ namespace Amherst
             for(int i=0;i<o.door.Length;i++)o.door[i]=0;
             if(!Board18Busy||board18Door<0)return;
             float t=board18Time-board18Walk;
-            float shut=board18In?Open18Long+Climb18Long*.94f:Open18Long+Climb18Long*.86f;
+            float shut=Open18Long+board18Climb*(board18In?.94f:.86f);
             o.door[board18Door]=Mathf.SmoothStep(0,1,(t+.12f)/Open18Long)*(1-Mathf.SmoothStep(0,1,(t-shut)/(Shut18Long+.02f)));
         }
         // After the figure has its pose for this frame, standing or seated: on the way between the two.
         void Board18Pose(CastRig rig){
             if(!Board18Busy||rig!=board18Rig)return;
             float t=board18Time-board18Walk;
-            float climb=Mathf.Clamp01((t-(board18In?Open18Long*.7f:Open18Long*.8f))/Climb18Long);
+            float climb=Mathf.Clamp01((t-(board18In?Open18Long*.7f:Open18Long*.8f))/board18Climb);
             if(climb>=1){rig.body.localScale=board18Size;return;}
             if(board18In){board18At=car.position;board18Car=car.rotation;}
             // Where this frame's own pose has them, in the car's space.

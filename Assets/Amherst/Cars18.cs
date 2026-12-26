@@ -57,7 +57,8 @@ namespace Amherst
             for(int i=0;i<share.Length;i++)if((n-=share[i])<0)return i;
             return 0;
         }
-        public static int Pick(int seed)=>Draw(Share,seed);
+        internal static bool Every;                     // a check wants to see each of them in traffic
+        public static int Pick(int seed)=>Every?(int)((uint)seed*2654435761u>>8)%Count:Draw(Share,seed);
         public static int PickParked(int seed)=>Draw(Resting,seed);
         // Cars standing on the map: their place decides which car and which paint, wherever that is asked.
         static int Key(in Matrix4x4 pose)=>

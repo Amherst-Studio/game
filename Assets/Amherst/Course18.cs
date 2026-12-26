@@ -342,7 +342,7 @@ namespace Amherst
         sealed class Course18Seen {public Vector2 at,rear,forward;public float travel,steer,speed;public int frame,told=-999;}
         // Traffic by body: steps that do not fit the speed, turns tighter than a car can make, wheels not at road speed.
         IEnumerator Course18Traffic(){
-            trafficNone=false;ResetTraffic();
+            trafficNone=false;Cars18.Every=true;ResetTraffic();      // the rare ones too, in equal numbers
             Place(new Vector2(-380,1420),0);town.Stream(player,true);
             yield return Settle(60);
             float dt=1/60f;Time.captureDeltaTime=dt;
@@ -380,7 +380,7 @@ namespace Amherst
                     s.at=c.lane;s.rear=rear;s.forward=ahead;s.travel=c.traveled;s.speed=c.speed;s.frame=f;
                 }
             }
-            Time.captureDeltaTime=0;
+            Time.captureDeltaTime=0;Cars18.Every=false;
             for(int k=0;k<shapes;k++){
                 float all=Mathf.Max(1,samples[k]);
                 Course18Want(samples[k]>300,"hardly seen");
