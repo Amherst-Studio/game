@@ -94,6 +94,12 @@ namespace Amherst
             float stops=Mathf.Log(Mathf.Max(1e-4f,Shader.GetGlobalFloat(TownLight.NitsId)),2),wet=Valley.Wet;
             bool steady=Mathf.Abs(wet-lastWet)<.002f&&Mathf.Abs(stops-lastStops)<.01f;
             lastWet=wet;lastStops=stops;
+            // On a dry street the pictures would only take the sky off the cars and the windows.
+            if(wet<.05f){
+                current=-1;
+                foreach(var p in places){p.filled=false;if(p.open)Open(p,false);}
+                return;
+            }
             // Much too bright or too dark, and the player has been driving on: better the sky than that.
             foreach(var p in places)if(p.open&&Mathf.Abs(p.stops-stops)>2)Open(p,false);
             if(current>=0){

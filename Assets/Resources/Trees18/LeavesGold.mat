@@ -67,7 +67,7 @@ Material:
     - _QueueOffset: 25
     - _ScreenSpaceReflections: 1
     - _ScreenSpaceReflectionsContributeTransparent: 1
-    - _Smoothness: 0.2
+    - _Smoothness: 0.05
     - _Transmission: 1
     m_Colors:
     - _BaseColor: {r: 1, g: 0.93, b: 0.82, a: 1}

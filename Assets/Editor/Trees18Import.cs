@@ -22,7 +22,7 @@ static class Trees18Import
         foreach(var (name,leaf) in Colours){
             var m=new Material(plant){name="Leaves"+name};
             m.SetTexture("_BaseMap",Map("Leaves"+name+"_albedo"));m.SetTexture("_BumpMap",Map("Leaves_normal"));
-            m.SetFloat("_Flora",0);m.SetFloat("_Transmission",1);m.SetFloat("_Cutoff",.45f);m.SetFloat("_BumpScale",.6f);m.SetFloat("_Smoothness",.2f);m.SetColor("_BaseColor",leaf);
+            m.SetFloat("_Flora",0);m.SetFloat("_Transmission",1);m.SetFloat("_Cutoff",.45f);m.SetFloat("_BumpScale",.6f);m.SetFloat("_Smoothness",.05f);m.SetColor("_BaseColor",leaf);
             m=Save(m);
             var go=(GameObject)Object.Instantiate(fbx);go.name="StreetTree"+name;
             var all=go.GetComponentsInChildren<MeshRenderer>();
