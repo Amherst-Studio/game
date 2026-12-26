@@ -3,8 +3,8 @@
 // One tuft or small plant of a patch, looked up by its instance number (Grass18.cs, Under18.cs).
 // Why a custom function: Shader Graph has the Instance ID node but no node that reads a buffer. This is the way
 // Unity documents for Graphics.RenderMeshPrimitives, whose instances have no matrix of their own.
-// A buffer in the vertex stage needs shader model 4.5; URP raises its own passes the same way (RenderingLayers.hlsl).
-#pragma target 4.5
+// Reading a buffer in the vertex stage needs shader model 4.5. Unity ignores pragmas in a file that is only #included,
+// so the file named in the graph's custom function must say it: see the first line of Grass18.hlsl.
 #include "Assets/Resources/GroundLayers/Grass9Turf.hlsl"
 
 struct Tuft18
