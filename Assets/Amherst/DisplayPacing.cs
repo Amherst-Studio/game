@@ -52,12 +52,14 @@ namespace Amherst {
             }else if(!missed){
                 // A little stricter than the way down, so that a PC on the edge stays where it is.
                 int fit=Pace17Fit(hz,c.load,.78f,fastest,slowest);
+                if(c.calm>0)fit=Mathf.Max(fit,c.sync-1);      // back to 40 soon, to 60 late
                 if(fit<c.sync){way=-1;to=fit;}
             }
             if(way!=c.way){c.way=way;c.held=0;}
             if(way==0)return;
             c.held+=dt;
-            if(c.held<(way>0?3:Mathf.Max(3,c.patience,to==fastest?c.calm:0)))return;   // calm: s without a late picture before full pace
+            // calm: seconds without late pictures before full pace. Below 40 only after a longer slow stretch.
+            if(c.held<(way>0?(c.calm>0&&c.sync>fastest?6:3):Mathf.Max(3,c.patience,c.calm>0?(to==fastest?c.calm:8):0)))return;
             if(way>0){
                 // A faster pace that had to be given up again is tried less and less often.
                 c.patience=c.rose&&c.since<15?Mathf.Min(120,Mathf.Max(3,c.patience)*2):3;
