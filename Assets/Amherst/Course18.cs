@@ -202,7 +202,7 @@ namespace Amherst
                 Course18Want(tip>.9f&&Drive10Sane,"tips over at "+what);
             }
             Course18Clear();
-            Course18Verdict(name,$"{ride18.Name} {D(chassis.mass)} kg; tyre gap {D(gap*1000)} mm, wheel in arch {D(arch*1000)} mm, clearance {D(clear)} m; 0-50 {D(to50)} s; at 50: shake {D(shake)} m/s2, rock {D(rock)} deg/s, slip {D(slip*100)} %; "+
+            Course18Verdict(name,$"{tune18.Name} {D(chassis.mass)} kg; tyre gap {D(gap*1000)} mm, wheel in arch {D(arch*1000)} mm, clearance {D(clear)} m; 0-50 {D(to50)} s; at 50: shake {D(shake)} m/s2, rock {D(rock)} deg/s, slip {D(slip*100)} %; "+
                 $"50-0 {D(stop)} m, dive {D(-dive)} deg, then {D(creep*1000)} mm/s; circle {D(circle)} m; hard turn {D(side/9.81f)} g, roll {D(lean)} deg, slide {D(slide)} deg; kerb hop {D(hop)} m/s, tilt {D(Mathf.Acos(Mathf.Min(1,up))*Mathf.Rad2Deg)} deg; reverse {D(back)} m/s; seconds to get free: {free}");
         }
         // On the road: roll up to a car at the kerb at walking pace, touch it, and reverse away.

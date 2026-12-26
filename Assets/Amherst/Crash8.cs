@@ -62,17 +62,17 @@ namespace Amherst
         }
         // Cabin and rounded nose follow the selected car.
         void Crash8Shape(){
-            if(crash8Touring==touring&&crash8Ride==ride18Key)return;
-            crash8Touring=touring;crash8Ride=ride18Key;
+            if(crash8Touring==touring&&crash8Ride==tune18Key)return;
+            crash8Touring=touring;crash8Ride=tune18Key;
             // Read this car's dentable meshes now, not in the middle of the first hit.
             if(!Valley.Off("dents"))Crash8Prepare(touring?1:0);
             var shell=chassis.GetComponent<BoxCollider>();
             float top=touring?1.23f:1.17f;
             crash8CabinBox.size=new Vector3(1.46f,top-.94f,touring?1.65f:1.45f);
             crash8CabinBox.center=new Vector3(0,(top+.94f)*.5f,touring?-.18f:-.12f);
-            if(ride18Key>=0&&town.Street13Shell(ride18Key)!=null){
+            if(tune18Key>=0&&town.Street13Shell(tune18Key)!=null){
                 // A street car: its own roof and width.
-                var body=town.Street13Shell(ride18Key).bounds;
+                var body=town.Street13Shell(tune18Key).bounds;
                 top=Mathf.Max(1.2f,body.max.y-.06f);
                 crash8CabinBox.size=new Vector3(body.size.x*.74f,top-.94f,body.size.z*.42f);
                 crash8CabinBox.center=new Vector3(0,(top+.94f)*.5f,body.center.z-.2f);
@@ -81,7 +81,7 @@ namespace Amherst
             crash8NoseShape.radius=.2f;crash8NoseShape.height=shell.size.x-.06f;
             crash8NoseShape.center=new Vector3(0,.55f,front-.16f);
             // The explicit mass properties survive added colliders; set them again to be certain.
-            Ride18Weigh();
+            Tune18Weigh();
         }
         // Before Physics.Simulate, every 10 ms step.
         void Crash8PreStep(){

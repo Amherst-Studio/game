@@ -51,7 +51,7 @@ namespace Amherst
             motoring=braking=false;bankedTime=steerDegrees=steering=throttle=reverseDelay=0;
         }
         void Engage(){
-            Ride18Fit();
+            Tune18Fit();
             // SelectVehicle places the four contact sockets before engagement.
             // Derive the rack from those hard points for each car.
             var right=tires[0].transform.localPosition;
@@ -82,10 +82,10 @@ namespace Amherst
             float command=turn==0?0:Mathf.Sign(turn);
             rackAge=command==rackDirection?Mathf.Min(.1f,rackAge+Step):Step;
             rackDirection=command;
-            var rack=ride18.Rack;
+            var rack=tune18.Rack;
             float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):Mathf.Lerp(rack[3],rack[4],rackAge*10);
             steering=Mathf.MoveTowards(steering,turn,Step*rate);
-            float limit=Mathf.Clamp(Mathf.Atan(wheelbase*ride18.SteerGain/(v*v+ride18.SteerSoft))*Mathf.Rad2Deg+ride18.SteerExtra,ride18.SteerMin,ride18.SteerMax);
+            float limit=Mathf.Clamp(Mathf.Atan(wheelbase*tune18.SteerGain/(v*v+tune18.SteerSoft))*Mathf.Rad2Deg+tune18.SteerExtra,tune18.SteerMin,tune18.SteerMax);
             steerDegrees=limit*steering;
             Drive10Assist(limit);
 
@@ -137,8 +137,8 @@ namespace Amherst
                 if(gas==0)reverseDelay=0;
                 braking=handbrake||opposite||reverseDelay>0;
                 float input=braking?0:gas;
-                throttle=Mathf.MoveTowards(throttle,input,Step*(braking?22:ride18.ThrottleRate));
-                var row=ride18;
+                throttle=Mathf.MoveTowards(throttle,input,Step*(braking?22:tune18.ThrottleRate));
+                var row=tune18;
                 float torque=throttle*(throttle<0?row.ReverseTorque:row.Torque)*Mathf.Clamp01(1-v/(throttle<0?row.ReverseFade:row.Fade));
                 if(row.Power>0){float cap=row.Power*row.Radius[1]/(4*Mathf.Max(v,1));torque=Mathf.Clamp(torque,-cap,cap);}
                 float brake=opposite||reverseDelay>0?row.Brake*(row.AnalogBrake?Mathf.Abs(gas):1):gas==0?(v<.5f?row.Hold:92):0;

@@ -6,8 +6,8 @@ What drives in the game, what moves on it, and how it is checked. December 26, 2
 
 | Vehicle | Triangles, near | Used as | Physics | Moves |
 | --- | ---: | --- | --- | --- |
-| Touring coupe | 186,591 | player | `Ride18` row coupe | wheels turn, steer and spring, body leans, steering wheel, driver, brake lights, indicators |
-| Valley GT roadster | 213,169 | player | `Ride18` row GT | same |
+| Touring coupe | 186,591 | player | `Tune18` row coupe | wheels turn, steer and spring, body leans, steering wheel, driver, brake lights, indicators |
+| Valley GT roadster | 213,169 | player | `Tune18` row GT | same |
 | Body 0, sedan | 24,139 | traffic, parked, missions, police, player when taken | row 0 | same; no indicators |
 | Body 1, low sedan | 23,516 | traffic, parked, missions, player when taken | row 1 | same |
 | Body 2, hatchback | 24,883 | same | row 2 | same |
@@ -28,7 +28,7 @@ steering wheel, seat points and lamp points.
 
 ## One physics setup
 
-`Ride18.cs` holds one row for each car: weight, gears, grip, springs, brakes, steering, seat. Everything
+`Tune18.cs` holds one row for each car: weight, gears, grip, springs, brakes, steering, seat. Everything
 else is shared. A new car is a new row and its wheel positions from the model.
 
 Traffic follows lanes. `Facing18.cs` makes the body follow its rear axle, `Motion18.cs` gives front

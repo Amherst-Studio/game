@@ -8,7 +8,7 @@ namespace Amherst
 {
     // The cars of the town: nine models of our own, packed by town/vehicles/fleet.py of the workspace into
     // StreamingAssets/Cars18/fleet.bytes, with everything the game must know about each: axles, lamps, seats,
-    // steering wheel, doors. Adding a car: add it to CARS there, to Count and Share here, and to ride18Kind (Ride18.cs).
+    // steering wheel, doors. Adding a car: add it to CARS there, to Count and Share here, and to tune18Kind (Tune18.cs).
     [Serializable] public sealed class Cars18Piece
     {
         public string part,seat,kind;            // door_fl, driver, turn or slide; the last piece is the steering wheel

@@ -172,7 +172,7 @@ namespace Amherst {
             gtLamps.gameObject.SetActive(!touring);
             concept.gameObject.SetActive(!touring);coupe.gameObject.SetActive(touring);
             parkedModel.gameObject.SetActive(false);parkedGT.gameObject.SetActive(false);
-            ride18Key=int.MinValue;Ride18Fit();           // wheels, springs and weight of this car (Ride18.cs)
+            tune18Key=int.MinValue;Tune18Fit();           // wheels, springs and weight of this car (Tune18.cs)
             var shell=chassis.GetComponent<BoxCollider>();
             shell.size=touring?new Vector3(1.93f,.76f,4.32f):new Vector3(1.98f,.74f,4.09f);
             shell.center=new Vector3(0,.64f,touring?.17f:.075f);

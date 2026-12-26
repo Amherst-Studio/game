@@ -237,6 +237,9 @@ namespace Amherst
                 int i=collide16Found[k];
                 ref var e=ref collide16List[i];
                 if(e.key==10+m||e.deck!=null)continue;
+                // Traffic may have moved since the list was made this frame: a car made loose from its old place
+                // would be born inside the other.
+                if(e.kind==Collide16IsTraffic&&e.car.crash8==0){e.map=e.car.lane;e.forward=e.car.forward;}
                 float gap=BoxGap(next,forward,length,width,e.map,e.forward,e.length,e.width,out var normal);
                 if(gap>.05f||gap>=BoxGap(map,forward,length,width,e.map,e.forward,e.length,e.width,out _)-.001f)continue;
                 float closing=Vector2.Dot(forward*pace-e.velocity,normal);
@@ -265,6 +268,7 @@ namespace Amherst
                 case Collide16IsTraffic:
                     if(e.car.crash8==0&&Crash8Wake(e.car)){
                         var s=crash8Cars[e.car.crash8-1];
+                        Collide16Apart(mine,s,normal);
                         s.damage=Mathf.Max(s.damage,closing*.25f);
                         e.car.holdFor=1.5f;
                     }
@@ -287,6 +291,15 @@ namespace Amherst
             Collide16Effects(mine.body.position,normal,closing);
             Physics.SyncTransforms();
             return true;
+        }
+        // Two bodies that start inside each other only squeeze and wedge: the first one back to the point of touching.
+        void Collide16Apart(Crash8Car a,Crash8Car b,Vector2 normal){
+            int i=a.type%Valley.CarLength.Length,j=b.type%Valley.CarLength.Length;
+            float gap=BoxGap(SolidMap(a.body.position),Collide16Flat(a.body.rotation,normal),Valley.CarLength[i],Valley.CarWidth[i],
+                SolidMap(b.body.position),Collide16Flat(b.body.rotation,normal),Valley.CarLength[j],Valley.CarWidth[j],out var way);
+            if(gap>=0)return;
+            var to=a.body.position+new Vector3(way.x,0,-way.y)*(gap-.02f);
+            a.body.position=to;a.go.transform.position=to;
         }
         // Sparks, sound and a dent for a blow the player had no part in.
         void Collide16Effects(Vector3 at,Vector2 normal,float closing){
