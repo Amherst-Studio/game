@@ -175,7 +175,7 @@ namespace Amherst
         // Skidpad, lane change, handbrake turn, power slide.
         // Full steering at speed: how fast the car comes round, whether it stays on its wheels and runs straight again.
         IEnumerator Drive10FastTurns(){
-            foreach(int car in new[]{-1,-2,0,3,5,6,10}){
+            for(int car=-2;car<Neighborhood.Shapes18;car++){
                 Course18Take(car);
                 foreach(float v in new[]{15f,22f,30f,36f}){
                     yield return Drive10Start(v);
