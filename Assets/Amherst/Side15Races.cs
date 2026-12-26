@@ -552,6 +552,13 @@ namespace Amherst
             float clock=Side15LimitSeconds(game,sample);
             Line(clock>=28&&clock<=240,"fare clock",(int)clock+" 28");
             Line(Side15SaveKey=="amherst.sidejobs.v1","save key",Side15SaveKey.Length+" 18");
+            // Through the save and back: what a race paid today must survive loading the game again.
+            string kept=Side15SaveText();
+            side15RacePaid[2]=340;string mine=Side15SaveText();side15RacePaid[2]=0;
+            Side15LoadText(mine);
+            Line(side15RacePaid[2]==340&&Side15SaveText()==mine,"race prize of the day is saved",side15RacePaid[2]+" 340");
+            Side15LoadText(kept);
+            Line(Side15SaveText()==kept,"save goes there and back",kept.Length+" "+Side15SaveText().Length);
             Line(!side15Stats,"stats closed",(side15Stats?1:0)+" 0");
             int named=0;
             for(int i=0;i<Side15JumpCount;i++)if(!string.IsNullOrEmpty(side15JumpName[i]))named++;
