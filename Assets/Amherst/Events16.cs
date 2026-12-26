@@ -942,7 +942,7 @@ namespace Amherst
         void Events16MakeMeshes(){
             events16Lit=Valley.NewMaterial("Lit");
             events16Glow=Valley.NewMaterial("LitEmissive");
-            if(events16Glow!=null){events16Glow.SetColor("_BaseColor",new Color(.85f,.62f,.18f));events16Glow.SetColor("_EmissiveColor",new Color(.9f,.62f,.16f)*900);}
+            if(events16Glow!=null){events16Glow.SetColor("_BaseColor",new Color(.85f,.62f,.18f));LitGlow.Set(events16Glow,new Color(.9f,.62f,.16f)*900);}
             events16Dark=Valley.NewMaterial("Lit");
             if(events16Dark!=null){events16Dark.SetColor("_BaseColor",new Color(.08f,.07f,.06f));events16Dark.SetFloat("_Smoothness",.25f);}
             events16Wood=Valley.NewMaterial("Lit");
