@@ -72,7 +72,7 @@ namespace Amherst
                 Vector2 Spot(int k){var w=stops[k].Split(',');return data.Snap(new Vector2(float.Parse(w[0],CultureInfo.InvariantCulture),float.Parse(w[1],CultureInfo.InvariantCulture)));}
                 path.Clear();float clock=0,v=8;var here=Spot(0);
                 for(int s=1;s<stops.Length;s++){
-                    var way=data.Route(here,new WorldData.Stop{name="ride",area="",position=Spot(s),a=-1,b=-1},null);if(way.Count==0)continue;
+                    var way=data.Route(here,data.Pin(Spot(s),"ride"));if(way.Count==0)continue;
                     var guided=new GuidedPath(here,way);int k=0;
                     for(int guard=0;k<guided.points.Count&&guard<20000;guard++){
                         float left=v*.1f;

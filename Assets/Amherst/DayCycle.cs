@@ -206,17 +206,17 @@ namespace Amherst
             bounceLight.intensity.Override(Mathf.Lerp(1,tuneNightFill,dark));
 
             float density=fair/1300+skyMix.y/1060+shower/375+mist/113;
-            density+=dawnMist*(1f/520-1f/1300);
+            density+=dawnMist*(1f/520-1f/1300);density*=G15.Get("fog",1);
 
             // The eye takes the light of the hour as white, most of it by day; a low sun stays warm.
-            float warmth=Valley.Off("autumnlight")?Mathf.Lerp(-21,2,low):Mathf.Lerp(3,30,low);
+            float warmth=(Valley.Off("autumnlight")?Mathf.Lerp(-21,2,low):Mathf.Lerp(3,30,low))+G15.Get("warm",0);
             whiteBalance.temperature.Override(Mathf.Lerp(warmth,0,Mathf.Max(dark,grey)));
             whiteBalance.tint.Override(Mathf.Lerp(-6.1f,0,Mathf.Max(low,Mathf.Max(dark,grey))));
             // Compensate after lighting so the sky, lamps and Surface Cache stay in the same units.
             float daylightEV=Mathf.Lerp(.95f,.7f,low)*fair*Ramp(-4,6,el);
-            grading.postExposure.Override(Valley.Off("hourexposure")?0:daylightEV-1.15f*dark);
-            grading.contrast.Override(Valley.Off("streetcontrast")?0:Mathf.Lerp(18*fair,9,dark));
-            grading.saturation.Override(Mathf.Lerp(-6*shower-8*mist,softNight?-30:-18,dark));
+            grading.postExposure.Override(Valley.Off("hourexposure")?0:daylightEV-1.15f*dark+G15.Get("evday",0));
+            grading.contrast.Override(Valley.Off("streetcontrast")?0:Mathf.Lerp(18*fair,9,dark)+G15.Get("contrast",0));
+            grading.saturation.Override(Mathf.Lerp(-6*shower-8*mist,softNight?-30:-18,dark)+G15.Get("satur",0));
 
             shade.shadows.Override(new Vector4(1,1,1,Valley.Off("shadecontrast")?.16f*(1-dark):0));
 
@@ -261,8 +261,8 @@ namespace Amherst
         void SkyRecipe(float el,Vector3 sunAt,float fair,float grey,float shower,float mist,float night,float dusk,float light){
             // light: what the sky gives level ground, on the picture's own scale. Each photograph is set to give that much.
             float golden=1-Ramp(14,26,el);
-            bake[0]=Vector4.one*(.8f*light*fair*(1-golden)/TownLight.HighLight);
-            bake[1]=Vector4.one*(.6f*light*fair*golden/TownLight.LowLight);
+            bake[0]=Vector4.one*(G15.Get("skyphoto",.8f)*light*fair*(1-golden)/TownLight.HighLight);
+            bake[1]=Vector4.one*(G15.Get("skylow",.6f)*light*fair*golden/TownLight.LowLight);
             bake[2]=Vector4.one*(light*grey/TownLight.GreyLight);
             // Each clear sky stands where its hours need the sun: the high one south, the low one east or west.
             bool morning=dayHour<SolarNoon;
@@ -277,7 +277,7 @@ namespace Amherst
             var flatZenith=new Vector3(.09f,.1f,.13f)*blue+new Vector3(.027f,.030f,.038f)*(deep*tuneNightSky);
             var flatHorizon=new Vector3(.14f,.145f,.17f)*blue+new Vector3(.040f,.042f,.048f)*(deep*tuneNightSky);
             // Clear air in front of the photograph: it is nearly black away from its sun.
-            float air=light*fair;
+            float air=light*fair*G15.Get("skyair",1);
             bake[3]=Vector3.Lerp(zenith,flatZenith,grey)*.7f+new Vector3(.07f,.12f,.2f)*air;
             bake[4]=Vector3.Lerp(horizon,flatHorizon,grey)*.7f+Vector3.Lerp(new Vector3(.15f,.21f,.27f),new Vector3(.3f,.22f,.16f),golden)*air;
             float glow=(1-Ramp(2,11,Mathf.Abs(el+1.5f)))*(1-grey*.9f);
