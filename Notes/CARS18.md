@@ -8,23 +8,27 @@ What drives in the game, what moves on it, and how it is checked. December 26, 2
 | --- | ---: | --- | --- | --- |
 | Touring coupe | 186,591 | player | `Tune18` row coupe | wheels turn, steer and spring, body leans, steering wheel, driver, brake lights, indicators |
 | Valley GT roadster | 213,169 | player | `Tune18` row GT | same |
-| Body 0, sedan | 24,139 | traffic, parked, missions, police, player when taken | row 0 | same; no indicators |
-| Body 1, low sedan | 23,516 | traffic, parked, missions, player when taken | row 1 | same |
-| Body 2, hatchback | 24,883 | same | row 2 | same |
-| Body 3, off-roader | 29,614 | same | row 3 | same |
-| Body 4, coupe | 22,768 | same | row 4 | same |
-| Body 5, large SUV | 29,627 | same | row 5 | same |
+| Body 0, sedan | 44,675 | traffic, parked, missions, player when taken | row 0 | wheels turn, steer and spring, body leans, doors, steering wheel, driver, brake lights |
+| Body 1, wagon | 44,556 | same | row 1 | same |
+| Body 2, hatchback | 44,558 | same | row 2 | same |
+| Body 3, pickup | 36,980 | same | row 3 | same |
+| Body 4, muscle car | 40,216 | same; rare in traffic | row 4 | same |
+| Body 5, SUV | 43,162 | same | row 5 | same |
+| Body 6, van | 38,960 | traffic, player when taken | row 6 | same |
+| Body 7, taxi | 44,134 | traffic, player when taken; rare | row 7 | same |
+| Body 8, police car | 44,255 | police | row 8 | same |
 | Maroon SUV | 57,900 | ride from a friend | follows the road like traffic | wheels, steering, lean, three doors, steering wheel, driver, brake lights, indicators |
 | Motorcycle | 33,277 | player | `TriumphRide.cs` | wheels, fork, lean, rider |
 
-No car but the maroon SUV has doors that open. Getting in and out is a cut, except on the motorcycle.
+The nine bodies come from `town/vehicles` in the workspace: `fleet.py` packs them, with three levels of
+detail each, into `Assets/StreamingAssets/Cars18/fleet.bytes`. A new car is a line in `CARS` there, a share in
+`Cars18.cs` and a row in `Tune18.cs`. The player walks to the door, it opens, and they climb in or out
+(`Board18.cs`). The coupe and the GT are single shells: there the figure climbs in without a door that opens.
 
 ## Made, not in the game
 
-White sedan 43,467 and boat 13,435, and in the workspace under `town/vehicles`: sedan, wagon,
-hatchback, SUV, muscle car, pickup, van, taxi, police, ambulance, fire engine, town bus, school bus,
-motorcycle, dirt bike, scooter and three bicycles. The cars among these have separate doors, hood,
-steering wheel, seat points and lamp points.
+White sedan 43,467 and boat 13,435, and in the workspace under `town/vehicles`: ambulance, fire engine,
+town bus, school bus, motorcycle, dirt bike, scooter and three bicycles.
 
 ## One physics setup
 
@@ -43,6 +47,7 @@ One game at a time, without a window (`-batchmode`):
 | `-course18Probe` | every car on one course: rest, start, 50 km/h, braking, circle, hard turn, kerb, reverse, and getting free from a wall, a trunk, a car and between two cars; then parked cars and traffic |
 | `-course18Probe -course18 street2,traffic` | only those |
 | `-course18Probe -course18 pictures` | four pictures of each car, to look at |
+| `-course18Probe -course18 doors` | getting out of and into every car, with pictures |
 | `-driveProbe -drivePart busy` | the downtown lap in traffic, three times |
 | `-triumphProbe` | the motorcycle |
 

@@ -34,6 +34,7 @@ namespace Amherst
         internal void Side15Tell(string message,float seconds=3)=>Tell(message,seconds);
         internal void Side15Hold(Vector3 eye,Vector3 aim,float fov)=>HoldCamera(eye,aim,fov);
         internal void Side15FreeCam()=>ReleaseCamera();
+        internal Neighborhood Side15Town=>town;
         internal Mesh Side15Shell(int type)=>town!=null?town.Street13Shell(type):null;
         internal bool Side15Resident(Vector2 map)=>town!=null&&town.Tile(map)!=null;
     }
@@ -69,6 +70,8 @@ namespace Amherst
 
         int side15Fares,side15Foods,side15RaceWins,side15JumpsFound,side15FindsFound,side15StuntPays,side15BestCombo;
         int side15TaxiStreak,side15FoodStreak;
+        float side15DayHour=-1f;
+        readonly int[] side15RacePaid=new int[6];            // what each race has paid today
         readonly float[] side15Best=new float[6];
         readonly byte[] side15JumpBit=new byte[12];
         readonly byte[] side15FindBit=new byte[40];
@@ -332,9 +335,9 @@ namespace Amherst
             Side15DrawRamps();
         }
 
-        static void Side15Put(Mesh mesh,Material material,Matrix4x4 pose){
+        static void Side15Put(Mesh mesh,Material material,Matrix4x4 pose,int part=0){
             if(mesh==null||material==null)return;
-            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,0,pose);
+            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,part,pose);
         }
 
         void Side15Dispose(){
@@ -360,6 +363,10 @@ namespace Amherst
 
         void Side15Save(){
             if(Valley.Testing||!side15Ready)return;
+            PlayerPrefs.SetString(Side15SaveKey,Side15SaveText());
+            PlayerPrefs.Save();
+        }
+        string Side15SaveText(){
             var inv=CultureInfo.InvariantCulture;
             var bits=new char[40];
             for(int i=0;i<40;i++)bits[i]=side15FindBit[i]!=0?'1':'0';
@@ -369,16 +376,17 @@ namespace Amherst
             for(int i=0;i<6;i++)won[i]=side15RaceWon[i]!=0?'1':'0';
             string best="";
             for(int i=0;i<6;i++){if(i>0)best+=",";best+=side15Best[i].ToString("0.###",inv);}
-            string text=side15Fares+"|"+side15Foods+"|"+side15RaceWins+"|"+side15JumpsFound+"|"+side15FindsFound+"|"+side15StuntPays+"|"+side15BestCombo
+            return side15Fares+"|"+side15Foods+"|"+side15RaceWins+"|"+side15JumpsFound+"|"+side15FindsFound+"|"+side15StuntPays+"|"+side15BestCombo
                 +"|"+side15TaxiStreak+"|"+side15FoodStreak+"|"+new string(bits)+"|"+new string(jumps)+"|"+new string(won)+"|"+best
-                +"|"+side15SetPaid[0]+side15SetPaid[1]+side15SetPaid[2]+side15SetPaid[3]+side15SetPaid[4];
-            PlayerPrefs.SetString(Side15SaveKey,text);
-            PlayerPrefs.Save();
+                +"|"+side15SetPaid[0]+side15SetPaid[1]+side15SetPaid[2]+side15SetPaid[3]+side15SetPaid[4]
+                +"|"+string.Join(",",side15RacePaid);        // or loading again would pay the full prize twice in a day
         }
 
         void Side15Load(){
             if(!PlayerPrefs.HasKey(Side15SaveKey))return;
-            string text=PlayerPrefs.GetString(Side15SaveKey,"");
+            Side15LoadText(PlayerPrefs.GetString(Side15SaveKey,""));
+        }
+        void Side15LoadText(string text){
             if(string.IsNullOrEmpty(text))return;
             var p=text.Split('|');
             if(p.Length<13)return;
@@ -389,6 +397,10 @@ namespace Amherst
             var times=p[12].Split(',');
             for(int i=0;i<6&&i<times.Length;i++)float.TryParse(times[i],NumberStyles.Float,CultureInfo.InvariantCulture,out side15Best[i]);
             if(p.Length>13&&p[13].Length>=5)for(int i=0;i<5;i++)side15SetPaid[i]=(byte)(p[13][i]=='1'?1:0);
+            if(p.Length>14){
+                var paid=p[14].Split(',');
+                for(int i=0;i<6&&i<paid.Length;i++)int.TryParse(paid[i],out side15RacePaid[i]);
+            }
             side15JumpsFound=Side15Count(side15JumpBit);
             side15FindsFound=Side15Count(side15FindBit);
         }

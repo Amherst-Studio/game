@@ -65,7 +65,7 @@ namespace Amherst
             Own(ref o.plants,Gfx15Row(ref y,left,"Vegetation density",new[]{"Low","Medium","High"}[o.plants]),3);
             if(o.mode==0||Gfx15UpscalerId()!="amd.fsr1")Gfx15Row(ref y,left,"Sharpness","FSR 1 only",true);
             else if((s=Gfx15Row(ref y,left,"Sharpness",Mathf.RoundToInt(o.sharp*100)+" %"))!=0){o.sharp=Mathf.Clamp01(Mathf.Round(o.sharp*20+s)/20);changed=true;}
-            s=Gfx15Row(ref y,left,"V-Sync",new[]{"Off","On, even pace","On, every refresh"}[o.sync]);
+            s=Gfx15Row(ref y,left,"V-Sync",new[]{"Off","On, even pace","Full refresh"}[o.sync]);
             if(s!=0){o.sync=Turn(o.sync,s,3);changed=true;}
             if(o.sync!=0)Gfx15Row(ref y,left,"Frame limit","Set by V-Sync",true);
             else if((s=Gfx15Row(ref y,left,"Frame limit",o.limit==0?"None":o.limit+" per second"))!=0){

@@ -42,6 +42,7 @@ namespace Amherst
             float wobble=1+idle*(.017f*Dsp.Sin(time*1.35f)+.006f*noise.White());
             float turn=rpm*wobble/120f;
             int fire=(int)s.cylinders;
+            int half=fire/2;
             float bright=.3f+.7f*load;
             float cut=380+1500*load+rpm*.14f;
             float f1=fire==8?170:135,f2=fire==8?620:470;
@@ -52,8 +53,8 @@ namespace Amherst
                 else if(k==fire*2)a=.6f*bright;
                 else if(k==fire*3)a=.34f*bright*bright;
                 else if(k==fire*4)a=.2f*bright*bright;
-                else if(k==fire/2)a=.30f+.12f*idle;
-                else if(k%(fire/2)==0)a=.16f*bright;
+                else if(k==half)a=.30f+.12f*idle;
+                else if(half>1&&k%half==0)a=.16f*bright;
                 else if(k%2==0)a=(.09f+.07f*idle)*colour[k];
                 else a=(.035f+.07f*idle)*colour[k];
                 float d1=(hz-f1)/90,d2=(hz-f2)/230,x=hz/cut;

@@ -3,67 +3,126 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
-    // Sprint 9 player motion: walk, jog and sprint blended by speed, a relaxed
-    // idle, turning on the spot, and shoes that stay where they land. Movement
-    // and collision are untouched; this only poses the body. Off with -nofolk9.
+    // The player on foot: Epic's standing, starting, walking, running and stopping clips.
+    // The keys and collision move the player; each clip is played at the moment that
+    // matches the metres covered, so the feet stay with the ground.
     public sealed partial class Homecoming
     {
         readonly Folk9Body[] folk9Travelers=new Folk9Body[4];
         readonly Folk9Pose folk9Me=new Folk9Pose();
         Folk9Gait folk9Gait;
         Folk9Foot folk9Left,folk9Right;
-        float folk9Metres,folk9Clock,folk9Fade=1,folk9Dt,folk9TurnWait;
-        int folk9Idle,folk9Was,folk9Traveler=-1;
+        float folk9Metres,folk9Clock,folk9Dt,folk9TurnWait;
+        int folk9Traveler=-1;
         bool folk9Turning;
-        static readonly string[] folk9Rests={"idle_neutral_01","idle_neutral_02","idle_breathe_01","idle_neutral_01","idle_look_around_01","idle_neutral_03"};
+        enum Step20{Rest,Start,Move,Stop}
+        Step20 step20;
+        Folk9Clip step20Clip;
+        float step20Metres,step20Phase,step20Rest;
+        int step20Count;                       // a new clip is a new blend
+        // Read by the probe.
+        internal string Step20Name=>step20+(step20Clip==null?"":" "+step20Clip.name);
 
-        // Step 2, still being tuned: today's player unless asked for.
-        bool folk9Walker;   // the new player motion
+        void Step20Go(Step20 next,Folk9Clip clip){step20=next;step20Clip=clip;step20Metres=0;step20Phase=0;step20Rest=0;step20Count++;}
+        // The stop, and the moment in it, whose feet and remaining metres match now.
+        void Step20Brake(Folk9Library.Set set,float feet,float left){
+            Folk9Clip best=null;float at=0,least=1e9f;
+            for(int k=0;k<4;k++){
+                var clip=set[(k<2?"run_stop":"walk_stop")+(k%2==0?"":"_other")];
+                float whole=clip.Travelled(1);
+                for(int i=0;i<=60;i++){
+                    float p=i/60f,rest=whole-clip.Travelled(p);
+                    if(rest<.02f)break;
+                    float off=Mathf.Abs(Mathf.Repeat(clip.StrideAt(p)-feet+.5f,1)-.5f);
+                    float cost=off+Mathf.Abs(rest-left)*3;
+                    if(cost<least){least=cost;best=clip;at=p;}
+                }
+            }
+            if(best==null){Step20Go(Step20.Rest,null);return;}
+            Step20Go(Step20.Stop,best);
+            step20Phase=at;step20Metres=best.Travelled(at);
+        }
         // Returns the stair blend the rest of the posing needs.
         float Folk9Stroll(CastRig rig,float dt){
-            int gender=traveler==1?1:0;
-            var set=folk9Library.sets[gender];
-            // The baked idle resets every bone, the face included.
-            rig.idle.Apply(rig.joints,idleTime/rig.idle.duration);
-            var body=folk9Travelers[traveler]??=new Folk9Body(folk9Library,gender,rig.body,rig.named);
+            var body=folk9Travelers[traveler]??=new Folk9Body(folk9Library,rig.person.female?1:0,rig.body,rig.named);
+            var set=folk9Library.sets[body.gender];
             bool snap=dt>.25f||folk9Traveler!=traveler;
             if(snap){
-                folk9Traveler=traveler;folk9Left.Clear();folk9Right.Clear();folk9Metres=0;
-                folk9Gait=new Folk9Gait{move=pace,speed=pace>0?FootSpeed(runWeight>.5f):0};folk9Fade=1;folk9Turning=false;
+                folk9Traveler=traveler;folk9Left.Clear();folk9Right.Clear();folk9Metres=0;m10HasShown=false;m10EaseKey=-1;
+                folk9Gait=new Folk9Gait{move=pace,speed=pace>0?FootSpeed(runWeight>.5f):0};folk9Turning=false;
+                Step20Go(pace>.5f?Step20.Move:Step20.Rest,null);
             }
             folk9Dt=snap?0:dt;
             float metres=0;
             if(folk9Dt>0){metres=folk9Metres;folk9Metres=0;}
-            float actual=folk9Dt>0?metres/folk9Dt:pace*folk9Gait.speed;
-            var mix=folk9Gait.Step(set,set["walk_neutral"],actual,metres,body.ratio,folk9Dt);
-            gaitBlend=folk9Gait.move;landingSide=0;landingLift=0;
-            // Standing rests change every so often.
-            folk9Clock+=folk9Dt;
-            int rest=(int)(folk9Clock/13)%folk9Rests.Length;
-            if(rest!=folk9Idle&&folk9Fade>=1){folk9Was=folk9Idle;folk9Idle=rest;folk9Fade=0;}
-            folk9Fade=Mathf.Min(1,folk9Fade+folk9Dt*1.4f);
-            float w=Mathf.SmoothStep(0,1,folk9Gait.move),t=Mathf.SmoothStep(0,1,folk9Fade);
+            float actual=folk9Dt>0?metres/folk9Dt:pace*folk9Gait.speed,size=body.ratio;
+            bool wants=Move10Active?m10InDir.sqrMagnitude>.01f:actual>.2f;
+            bool fast=actual>2.4f||Move10Active&&wants&&(m10InRun||m10InJog);
+            folk9Clock+=folk9Dt;step20Rest+=folk9Dt;
+            var mix=folk9Gait.Step(set,set["walk_neutral"],actual,step20==Step20.Move?metres:0,size,folk9Dt);
+            switch(step20){
+                case Step20.Rest:
+                    if(wants&&actual>.1f)Step20Go(Step20.Start,set[fast?"run_start":"walk_start"]);
+                    else if(!wants&&actual>.8f)Step20Go(Step20.Move,null);      // carried along (a landing, a script)
+                    break;
+                case Step20.Start:
+                    step20Metres+=metres/size;
+                    step20Phase=Mathf.Max(step20Phase,step20Clip.PhaseAt(step20Metres));
+                    float feet=step20Clip.StrideAt(step20Phase);
+                    if(!wants){
+                        if(Step20Left(actual)/size<=Step20Room)Step20Brake(set,feet,Step20Left(actual)/size);
+                        else{folk9Gait.phase=Mathf.Repeat(feet,60);Step20Go(Step20.Move,null);}
+                        break;
+                    }
+                    // Into the loop once a stride and a half is done, or when the pace asked for is another.
+                    if(feet>1.45f||step20Phase>.93f||fast!=step20Clip.name.StartsWith("run",System.StringComparison.Ordinal)&&step20Metres>.3f){
+                        folk9Gait.phase=Mathf.Repeat(feet,60);Step20Go(Step20.Move,null);
+                    }
+                    break;
+                case Step20.Move:
+                    if(!wants&&actual<.05f&&step20Rest>.3f)Step20Go(Step20.Rest,null);
+                    else if(!wants&&Move10Active&&Step20Left(actual)/size<=Step20Room)Step20Brake(set,folk9Gait.phase,Step20Left(actual)/size);
+                    else if(!wants&&actual<.2f)Step20Go(Step20.Rest,null);
+                    break;
+                case Step20.Stop:
+                    step20Metres+=metres/size;
+                    if(actual>.05f)step20Phase=Mathf.Max(step20Phase,step20Clip.PhaseAt(step20Metres));
+                    else step20Phase+=folk9Dt/step20Clip.length;
+                    if(wants&&actual>.1f){
+                        if(actual>1){folk9Gait.phase=Mathf.Repeat(step20Clip.StrideAt(step20Phase),60);Step20Go(Step20.Move,null);}
+                        else Step20Go(Step20.Start,set[fast?"run_start":"walk_start"]);
+                    }else if(step20Phase>=.97f)Step20Go(Step20.Rest,null);
+                    break;
+            }
             var pose=folk9Me;pose.Begin();
-            var now=set[folk9Rests[folk9Idle]];
-            if(t<1){var was=set[folk9Rests[folk9Was]];pose.Add(was,folk9Clock/was.length,(1-w)*(1-t));}
-            pose.Add(now,folk9Clock/now.length,(1-w)*t);
-            pose.Add(mix.walk,folk9Gait.phase,w*mix.w);pose.Add(mix.jog,folk9Gait.phase,w*mix.j);pose.Add(mix.sprint,folk9Gait.phase,w*mix.s);
-            Move10Stride(pose);
+            var idle=set["idle_neutral_01"];
+            gaitBlend=step20==Step20.Rest?0:step20==Step20.Stop?Mathf.Clamp01(actual):1;landingSide=0;landingLift=0;
+            if(step20==Step20.Rest){pose.Add(idle,folk9Clock/idle.length,1);folk9Gait.contact=3;}
+            else if(step20==Step20.Move){
+                pose.Stride(mix.walk,folk9Gait.phase,mix.w);pose.Stride(mix.jog,folk9Gait.phase,mix.j);pose.Stride(mix.sprint,folk9Gait.phase,mix.s);
+            }else{
+                pose.Add(step20Clip,Mathf.Min(step20Phase,.999f),1);
+                folk9Gait.contact=actual<.05f&&step20==Step20.Stop&&step20Phase>.8f?(byte)3:step20Clip.Contact(step20Phase);
+            }
+            Move10OverStride(set,pose,folk9Dt);
             pose.Apply(body);
-            Move10Lean(rig);
-            float stair=0;
-            float sprint=Mathf.SmoothStep(0,1,runWeight),drive=Mathf.SmoothStep(0,1,gaitBlend);
-            if(drive>0&&floor==null&&sprint<1){
+            float stair=0,sprint=Mathf.SmoothStep(0,1,runWeight);
+            if(gaitBlend>0&&floor==null&&sprint<1){
                 float stairs=town.HawthornCadence(walker.position,walker.forward,out float cycle,out float grade);
                 if(stairs>0){
-                    float blend=drive*(1-sprint)*stairs;
-                    rig.walk.Apply(rig.joints,cycle,blend);
+                    float blend=gaitBlend*(1-sprint)*stairs;
+                    rig.walk.Apply(cycle,blend);
                     stair=blend*grade;
                 }
             }
+            Move10Ease(body,100+step20Count,step20==Step20.Rest?.35f:.22f,folk9Dt);
             Folk9Turn(folk9Dt);
             return stair;
         }
+        // Epic's stops cover less than half a metre: until then the running legs carry the braking.
+        const float Step20Room=.5f;
+        // Metres until standing, at the rate the mover brakes.
+        static float Step20Left(float speed)=>speed*speed/(2*M10Brake);
         // Standing with the view swung well behind: step round to face it.
         void Folk9Turn(float dt){
             if(pace>0||inspecting||floor!=null){folk9Turning=false;folk9TurnWait=0;return;}

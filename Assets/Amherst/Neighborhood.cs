@@ -284,7 +284,7 @@ namespace Amherst
                 // A short surveyed tree (e.g. 7327 at 5.03 m) still needs
                 // its trunk mesh. The brush substitution has no trunk.
                 brushRange=(id>=24||(!yardRoot&&m.m11<.35f))?(bank?355:157):0;
-                model13=shrub>0?Shrub13(shrub,m.m03,m.m23):brushRange==0?Street13(Pick13(species,m.m03,m.m23,trim),species,planted):(byte)0;
+                model13=shrub>0?Shrub13(shrub,m.m03,m.m23):brushRange==0?Pick13(species,m.m03,m.m23,trim):(byte)0;
             }
         }
         class Block {
@@ -424,7 +424,7 @@ namespace Amherst
         // The world-to-Unity Z reflection changes winding from 012 to 021.
         static int FlipIndex(int first,int v)=>v==first?first:v==first+1?first+2:first+1;
         internal static SurfaceBuffers DecodeSurface(byte[] raw,int id)=>DecodeSurface(raw,id,raw.Length,null);
-        internal static SurfaceBuffers DecodeSurface(byte[] raw,int id,int bytes,MeshStaging staging){
+        internal static SurfaceBuffers DecodeSurface(byte[] raw,int id,int bytes,MeshStaging staging,Action<Vector3[],int> shape=null){
             if(bytes%72!=0||bytes>raw.Length)throw new System.IO.InvalidDataException("Incomplete surface triangle");
             // Slice to the actual payload. A previous, larger tile may still
             // occupy the rest of these arrays. Walk surfaces outlive the loan.
@@ -444,7 +444,7 @@ namespace Amherst
                 }
                 if(!grouped){order[i]=i;order[i+1]=i+2;order[i+2]=i+1;}
             }
-            Site13.Settle(vertices,n);
+            Site13.Settle(vertices,n);shape?.Invoke(vertices,n);
             var result=new SurfaceBuffers{vertices=vertices,uv=uv,vertexCount=n};
             if(id==-3)result.normals=staging?.normals??new Vector3[n];
             if(grouped){
@@ -1028,7 +1028,7 @@ namespace Amherst
             return Inside(objectPlanes,c.x,c.y,c.z,Mathf.Sqrt(x*x+y*y+z*z));
         }
         void GatherGrove(List<Tree> grove,Vector3 eye){
-            Street18Sweep(eye);
+            Trees18Sweep(eye);
             foreach(var tree in grove){
                 var m=tree.pose;
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;

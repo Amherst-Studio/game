@@ -141,7 +141,7 @@ namespace Amherst
                 for(int i=0;i<SolidCount;i++){
                     var c=solids[i].car;
                     if(c==null||c.crash8!=0||(c.lane-at).sqrMagnitude>7*7)continue;
-                    float gap=BoxGap(at,lf,Valley.CarLength[l.type%6],Valley.CarWidth[l.type%6],c.lane,c.forward,BodyLength(c),BodyWidth(c),out var normal);
+                    float gap=BoxGap(at,lf,Valley.CarLength[l.type],Valley.CarWidth[l.type],c.lane,c.forward,BodyLength(c),BodyWidth(c),out var normal);
                     float closing=Vector2.Dot(lv-c.forward*c.speed,normal);
                     if(closing>1.5f&&gap<.1f+closing*Step*3)Crash8Wake(c);
                 }

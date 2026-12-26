@@ -40,7 +40,6 @@ namespace Amherst
         static readonly string[] collide16KindName={"player","traffic","police","rival","parked"};
 
         internal void Collide16BeginProbe(){
-            StopAllCoroutines();          // the stock drive test would end the run
             StartCoroutine(Collide16Probe());
         }
         void Collide16Line(bool pass,string what,string numbers){

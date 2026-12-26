@@ -58,6 +58,16 @@ namespace Amherst
             }
             return coop16Humans;
         }
+        internal int Coop16RaceOthers(int race){
+            if(!coop16On||race<0)return 0;
+            int n=0;
+            for(int id=0;id<coop16Guests.Length;id++){
+                if(id==Coop16Me)continue;
+                var g=coop16Guests[id];
+                if(g.here&&g.heard&&g.race==race)n++;
+            }
+            return n;
+        }
         internal void Coop16RacePlace(int race,int gate,float along,ref int place){
             if(!coop16On)return;
             for(int id=0;id<coop16Guests.Length;id++){

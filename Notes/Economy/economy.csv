@@ -1,0 +1,89 @@
+name,kind,amount,least,most,minutes,cooldown,limit,source
+start cash,earn,0,0,0,0,none,wallet 0..999999999,Assets/Amherst/Street13.cs:16
+wallet clamp,earn,clamp to 0..999999999,0,999999999,0,none,999999999,Assets/Amherst/Street13.cs:47
+mission overdue,earn,25+round(25*cargo),28,50,not found,once,cargo fail below 0.12,Assets/StreamingAssets/Activities/activities/overdue.json:4
+mission couch,earn,40+round(40*cargo),45,80,7.0 from timer 420s,once,needs pickup; after overdue,Assets/StreamingAssets/Activities/activities/couch.json:4
+mission slice,earn,20+round(45*cargo),27,65,8.0 from bonus 480s,again 12 game hours,hours 19-2,Assets/StreamingAssets/Activities/activities/slice.json:4
+mission leaves,earn,50+round(30*cargo),53,80,12.0 from bonus 720s,once,after overdue,Assets/StreamingAssets/Activities/activities/leaves.json:4
+mission railtrail,earn,30,30,30,6.5 from bonus 390s,again 4 game hours,needs bicycle; removed in game,Assets/StreamingAssets/Activities/activities/railtrail.json:4
+mission gameday,earn,35,35,35,7.0 from bonus 420s,again 24 game hours,hours 9-15,Assets/StreamingAssets/Activities/activities/gameday.json:4
+mission squash,earn,45+round(45*cargo),50,90,10.0 from bonus 600s,again 24 game hours,after overdue,Assets/StreamingAssets/Activities/activities/squash.json:4
+mission shine,earn,20+round(40*cargo),26,60,not found; rain timer 100s only,once,hours 10-16,Assets/StreamingAssets/Activities/activities/shine.json:4
+mission stuck,earn,45,45,45,not found,once,needs driver,Assets/StreamingAssets/Activities/activities/stuck.json:4
+mission professor,earn,30,30,30,7.0 from bonus 420s,once,hours 8-18,Assets/StreamingAssets/Activities/activities/professor.json:4
+mission rides,earn,30+round(45*cargo),34,75,not found,again 6 game hours,cargo fail below 0.1,Assets/StreamingAssets/Activities/activities/rides.json:4
+mission shortcut,earn,50,50,50,not found,again 6 game hours,needs driver,Assets/StreamingAssets/Activities/activities/shortcut.json:4
+mission nightbus,earn,120+round(80*cargo),128,200,not found,once,needs bus; removed in game,Assets/StreamingAssets/Activities/activities/nightbus.json:4
+mission gourd,earn,150+round(100*cargo),165,250,19.0 from timers 720+420,once,needs pickup; after squash,Assets/StreamingAssets/Activities/activities/gourd.json:4
+mission hunt,earn,100,100,100,15.0 from bonus 900s,once,hours 15-16,Assets/StreamingAssets/Activities/activities/hunt.json:4
+mission longtable,earn,200,200,200,5.0 from timer 300s,once,count 12 finishes,Assets/StreamingAssets/Activities/activities/longtable.json:4
+mission pay formula,earn,Cash+round(Tip*cargo); cargo starts 1,not found,not found,0,none,tip needs cargo,Assets/Amherst/Activities/Engine.cs:286
+game day,earn,48 real minutes,48,48,48,none,none,Assets/Amherst/DayCycle.cs:17
+taxi fare,earn,22+tip+streak*4; tip round(6+10*early+hit),28,46+4*streak,0.76 to 3.37 from 400-1760 m,none,3 misses; streak uncapped,Assets/Amherst/Side15Jobs.cs:139
+supper run,earn,18+tip+streak*4,24,42+4*streak,0.76 to 3.37 from 400-1760 m,none,3 misses; streak uncapped,Assets/Amherst/Side15Jobs.cs:137
+fare distance,earn,pick 180-780 m then drop 220-980 m,400,1760,not found,none,none,Assets/Amherst/Side15Jobs.cs:95
+fare pace,earn,max(6 mph*0.44704*0.78); default mph 25,6,not found,clock 28-240 s,none,none,Assets/Amherst/Side15.cs:534
+race prize,earn,180 220 260 300 240 200,180,300,not found; probe limit 80s,none,6 races repeatable,Assets/Amherst/Side15Races.cs:16
+race place pay,earn,1st prize; 2nd /2; 3rd /4; else 20,20,300,not found,none,repeatable,Assets/Amherst/Side15Races.cs:257
+named jump,earn,70+index*8,70,158,26 from probe each,none,12 once,Assets/Amherst/Side15Stunts.cs:277
+find set,earn,80 120 100 140 160,80,160,40 from probe 8 finds,none,5 sets once,Assets/Amherst/Side15Finds.cs:10
+stunt bank,earn,comboCash*mul; mul min(8 1+combo/40),1,not found,banks after 2.4s,none,crash clears,Assets/Amherst/Side15Stunts.cs:236
+near miss,earn,points 25 add max(1 points/8)=3,3,3,cool 0.8s,0.8s,none,Assets/Amherst/Side15Stunts.cs:199
+fight drop,earn,5+HashInt range 56 so 5..60,5,60,punch 0.34s; drop 60s,none,10 ground drops,Assets/Amherst/Street13Fight.cs:201
+event bag return,earn,Tip(24),16,42,fail 70s,wait 240-540s,none,Assets/Amherst/Events16Kinds.cs:355
+event bag keep,earn,Tip(36),28,54,fail 70s,wait 240-540s,none,Assets/Amherst/Events16Kinds.cs:361
+event stranded,earn,Tip(28),20,46,fail 110s,wait 240-540s,none,Assets/Amherst/Events16Kinds.cs:296
+event visitor,earn,Tip(10+right*8),4,52,not found,wait 240-540s,3 questions,Assets/Amherst/Events16Kinds.cs:380
+event dog,earn,Tip(18),10,36,fail 80s,wait 240-540s,none,Assets/Amherst/Events16Kinds.cs:443
+event wallet return,earn,Tip(12),4,30,not found,wait 240-540s,none,Assets/Amherst/Events16Kinds.cs:481
+event wallet keep,earn,12+HashInt(frame 19)=12..30,12,30,not found,wait 240-540s,none,Assets/Amherst/Events16Kinds.cs:464
+event music,spend,3 or 4 or 6,3,6,set 6.5s,wait 240-540s,pays 0,Assets/Amherst/Events16Kinds.cs:490
+event sprint stake,spend,10,10,10,fail 28s,wait 240-540s,on foot,Assets/Amherst/Events16Kinds.cs:515
+event sprint win,earn,stake*2=20,20,20,fail 28s,wait 240-540s,net +10,Assets/Amherst/Events16Kinds.cs:534
+event crates,earn,Tip(22); lost got*2,0,40,fail 55s,wait 240-540s,6 crates,Assets/Amherst/Events16Kinds.cs:581
+event student,earn,Tip(26),18,44,limit 48s,wait 240-540s,none,Assets/Amherst/Events16Kinds.cs:605
+event taxi,earn,Tip(16),8,34,fail 55s,wait 240-540s,none,Assets/Amherst/Events16Kinds.cs:637
+event wait,earn,240 to 540 seconds,4,9,4 to 9,240-540s,none,Assets/Amherst/Events16.cs:238
+event tip,earn,clamp(base+rep/12 max(4 base-8) base+18),4,not found,0,none,rep -100..100,Assets/Amherst/Events16.cs:633
+home Kettle Rooms,spend,1500,1500,1500,not found,once,none,Assets/Amherst/Homes16Places.cs:36
+home Churchill Loft,spend,8000,8000,8000,not found,once,none,Assets/Amherst/Homes16Places.cs:38
+home Mill Porch,spend,22000,22000,22000,not found,once,none,Assets/Amherst/Homes16Places.cs:40
+home Russell Cottage,spend,48000,48000,48000,not found,once,none,Assets/Amherst/Homes16Places.cs:42
+home Triangle House,spend,95000,95000,95000,not found,once,none,Assets/Amherst/Homes16Places.cs:44
+home East Field Farmhouse,spend,180000,180000,180000,not found,once,none,Assets/Amherst/Homes16Places.cs:46
+business Basin Street Wash,spend,8000,8000,8000,not found,once,none,Assets/Amherst/Homes16Places.cs:49
+business Spoke and Bell,spend,18000,18000,18000,not found,once,none,Assets/Amherst/Homes16Places.cs:51
+business Willow Oven,spend,28000,28000,28000,not found,once,none,Assets/Amherst/Homes16Places.cs:53
+business Needle and Sleeve,spend,42000,42000,42000,not found,once,none,Assets/Amherst/Homes16Places.cs:55
+business South Acre Stand,spend,65000,65000,65000,not found,once,none,Assets/Amherst/Homes16Places.cs:57
+business Pine Drum Laundry,spend,95000,95000,95000,not found,once,none,Assets/Amherst/Homes16Places.cs:59
+business Hadley Wheel School,spend,150000,150000,150000,not found,once,none,Assets/Amherst/Homes16Places.cs:61
+business Bolt Yard,spend,250000,250000,250000,not found,once,none,Assets/Amherst/Homes16Places.cs:63
+business day pay,earn,round(price/1.875); limp half,4267,133333,48,once per day wrap,till holds one day,Assets/Amherst/Homes16Places.cs:95
+business wash day,earn,round(8000/1.875)=4267,4267,4267,48,once per day wrap,till cap 4267,Assets/Amherst/Homes16Places.cs:49
+business upgrade share,spend,0.18 then 0.28 then 0.42 of price,1440,105000,not found,3 steps,none,Assets/Amherst/Homes16Places.cs:67
+business courier,spend,max(20 price/200),40,1250,event gap 1200s,none,none,Assets/Amherst/Homes16Places.cs:115
+business repair,spend,max(40 price/120),66,2083,event gap 1200s,none,none,Assets/Amherst/Homes16Places.cs:120
+business rush,earn,dayPay*40/100 integer,1706,53333,event gap 1200s,none,till cap,Assets/Amherst/Homes16.cs:289
+business late loss,spend,till*30/100,1,not found,event gap 1200s,none,none,Assets/Amherst/Homes16.cs:280
+shop home Lincoln,spend,2500,2500,2500,not found,once,income 0,Assets/Amherst/Shops15Places.cs:50
+shop home Fearing,spend,8000,8000,8000,not found,once,income 0,Assets/Amherst/Shops15Places.cs:51
+shop home Hobart,spend,18000,18000,18000,not found,once,rent 40/day,Assets/Amherst/Shops15Places.cs:52
+shop home Cherry,spend,45000,45000,45000,not found,once,rent 90/day,Assets/Amherst/Shops15Places.cs:53
+shop rent,earn,40 and/or 90,40,130,48,once per day wrap,none,Assets/Amherst/Shops15.cs:213
+food,spend,FoodPrice 3..24,3,24,not found,none,48 items,Assets/Amherst/Shops15Places.cs:65
+clothes,spend,18 22 16 28 14 20,14,28,not found,none,none,Assets/Amherst/Shops15Places.cs:106
+garage repair,spend,85,85,85,not found,none,none,Assets/Amherst/Shops15Places.cs:109
+garage respray,spend,140,140,140,not found,none,clears stars if unseen,Assets/Amherst/Shops15Places.cs:109
+garage glass,spend,45,45,45,not found,none,none,Assets/Amherst/Shops15Places.cs:109
+garage wheels,spend,35,35,35,not found,none,none,Assets/Amherst/Shops15Places.cs:109
+bank store,spend,pick step 5 max 500 or all cash,1,cash,not found,none,survives KO and arrest,Assets/Amherst/Shops15Menu.cs:232
+bank take,earn,min(pick stored),1,stored,not found,none,none,Assets/Amherst/Shops15Menu.cs:243
+market buy,spend,ceil(shares*price*1.003*1.005),not found,not found,step 10s,none,16 firms base 9..312,Assets/Amherst/Market15.cs:397
+market sell,earn,floor(shares*price*0.997*0.995),0,not found,step 10s,none,none,Assets/Amherst/Market15.cs:403
+market dividend,earn,max(1 round(div*shares)); div .12 .08 .06 .18,1,not found,48,once per day wrap,4 firms,Assets/Amherst/Market15.cs:286
+market costs,spend,spread 0.003 fee 0.005,0.003,0.005,0,none,none,Assets/Amherst/Market15.cs:14
+hospital,spend,min(500 round(cash*0.1)),0,500,3.8s,none,none,Assets/Amherst/Street13.cs:210
+police fine,spend,100*max(1 stars),100,500,3.8s,none,stars 0..5,Assets/Amherst/Street13.cs:215
+walk speed,earn,1.6 3.6 6.5 m/s,1.6,6.5,0,none,none,Assets/Amherst/Move10.cs:21
+car torque fade,earn,forward fade at 47,0,47,0,none,none,Assets/Amherst/Handling.cs:139

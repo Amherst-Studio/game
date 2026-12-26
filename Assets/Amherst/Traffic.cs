@@ -47,7 +47,7 @@ namespace Amherst
             int step=Vector2.Dot(road.points[to+1]-road.points[to-1],player-road.points[to])>0?1:-1;
             if(data.controls.direction[road.id]!=0)step=data.controls.direction[road.id];
             int seed=unchecked(road.id*8317+to*2381)&int.MaxValue;
-            traffic.Add(new Neighbor{type=seed%6,color=(seed/23)%12,road=road,to=to+step,step=step,position=road.points[to],speed=8});
+            traffic.Add(new Neighbor{type=Cars18.Pick(seed),color=(seed/23)%12,road=road,to=to+step,step=step,position=road.points[to],speed=8});
         }
         // OSM often splits a continuous road at each signal or change of
         // speed limit. Follow the best legal continuation at the shared node.
@@ -137,6 +137,8 @@ namespace Amherst
                 }
             }
             var result=data.LanePoint(id,p,dir);
+            float slant=0;
+            if(data.parking17!=null&&data.parking17.On(id))data.parking17.Delta(id,p,dir,data.RightLane(id,p,dir.x),out slant);
             // Living traffic runs both ways, so split one-lane streets.
             if(Living&&car.offset>0)result+=new Vector2(-dir.y,dir.x)*car.offset;
             if(to==car.joinTarget){
@@ -149,6 +151,8 @@ namespace Amherst
                     dir=(dir-(6*t*tail/JoinLength)*car.joinOffset+tail*(1-3*t)*car.joinSlope).normalized;
                 }
             }
+            // The body follows the slant of the move round parked cars.
+            if(slant!=0)dir=(dir+new Vector2(-dir.y,dir.x)*slant).normalized;
             return result;
         }
         // For the moving-average curve, slope at the midpoint is cos(a/2)

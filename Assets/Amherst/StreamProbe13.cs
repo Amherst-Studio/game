@@ -18,8 +18,12 @@ using Debug=UnityEngine.Debug;
 // downtown. Writes stream_frames.csv, stream_pops.csv, stream_textures.csv and before/after pairs of the five
 // largest pops into AMHERST_OUTPUT, and prints one "AMHERST stream" line per measure.
 // ADD -batchmode FOR FRAME TIMES. With the screen locked (or the window hidden) macOS slows window presentation
-// about 20 s after launch: 17 ms frames become 50-80 ms. Under -batchmode there is no window; the probe then
-// renders the camera itself into the same 1920x1080 texture. GPU timings read 0 there.
+// about 20 s after launch: 17 ms frames become 50-80 ms. Windows also throttles a hidden or unfocused window.
+// Under -batchmode there is no window; the probe then renders the camera itself into the same 1920x1080
+// offscreen texture used by -offscreenTour on every platform, not the desktop size. GPU timings read 0 there.
+// Memory: Mac uses libproc physical footprint and resident size. Elsewhere the probe prints Unity Profiler
+// reserved, allocated and Mono used, and on Windows the process working set. Those numbers are not the Mac
+// footprint, so Mac footprint limits are not applied off the Mac.
 namespace Amherst {
     // One thing that appeared, vanished or changed detail on screen inside 200 m.
     struct Pop13 {
@@ -67,14 +71,61 @@ namespace Amherst {
     }
 
     public sealed partial class Homecoming {
+        // Memory of this process in MB. Figures from different systems are not comparable.
+        struct Stream13Mem {
+            internal double resident,footprint,reserved,allocated,mono,working;
+            internal double Primary=>
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+                footprint;
+#elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+                working;
+#else
+                reserved;
+#endif
+        }
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
         [DllImport("/usr/lib/libproc.dylib")] static extern int proc_pid_rusage(int pid,int flavor,[Out] byte[] info);
         readonly byte[] stream13Usage=new byte[512];
         int stream13Pid;
-        // (resident, physical footprint) of the whole process in MB, graphics allocations included.
-        (double,double) Stream13Memory(){
+#endif
+#if UNITY_STANDALONE_WIN
+        // Process.WorkingSet64 is 0 under Unity's Mono. PROCESS_MEMORY_COUNTERS, 64 bit: WorkingSetSize at byte 16.
+        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+        [DllImport("kernel32.dll")] static extern int K32GetProcessMemoryInfo(IntPtr process,[Out] byte[] info,int size);
+        readonly byte[] hitch17Usage=new byte[72];
+#endif
+        static string Stream13MemoryMeasure=>
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+            "mac process footprint";
+#elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            "windows working set";
+#else
+            "unity reserved";
+#endif
+        static bool Stream13MacFootprint=>
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+            true;
+#else
+            false;
+#endif
+        Stream13Mem Stream13Memory(){
+            var m=new Stream13Mem{
+                reserved=Profiler.GetTotalReservedMemoryLong()/1048576.0,
+                allocated=Profiler.GetTotalAllocatedMemoryLong()/1048576.0,
+                mono=Profiler.GetMonoUsedSizeLong()/1048576.0
+            };
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+            // (resident, physical footprint) of the whole process, graphics allocations included.
             if(stream13Pid==0)stream13Pid=System.Diagnostics.Process.GetCurrentProcess().Id;
-            if(proc_pid_rusage(stream13Pid,2,stream13Usage)!=0)return (0,0);
-            return (BitConverter.ToUInt64(stream13Usage,64)/1048576.0,BitConverter.ToUInt64(stream13Usage,72)/1048576.0);
+            if(proc_pid_rusage(stream13Pid,2,stream13Usage)==0){
+                m.resident=BitConverter.ToUInt64(stream13Usage,64)/1048576.0;
+                m.footprint=BitConverter.ToUInt64(stream13Usage,72)/1048576.0;
+            }
+#elif UNITY_STANDALONE_WIN
+            if(K32GetProcessMemoryInfo(GetCurrentProcess(),hitch17Usage,hitch17Usage.Length)!=0)
+                m.working=BitConverter.ToUInt64(hitch17Usage,16)/1048576.0;
+#endif
+            return m;
         }
 
         sealed class Stream13Frame {
@@ -131,9 +182,11 @@ namespace Amherst {
             testing=true;page=0;crash8Scripted=true;mute=true;
             Directory.CreateDirectory(TestFolder);
             if(auditTarget==null){
+                // Same 1920x1080 offscreen target as -offscreenTour; Windows desktop size is not used.
                 auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
                 lens.targetTexture=auditTarget;
             }
+            Debug.Log($"AMHERST stream camera {lens.pixelWidth}x{lens.pixelHeight} offscreen={(auditTarget!=null?1:0)} folder {TestFolder}");
             // Frame cap, for finding where slow frames come from: -streamNoCap13 none, -streamSync13 as the tour runs.
             bool sync13=Valley.Has("-streamSync13"),still13=Valley.Has("-streamStill13"),blind13=Valley.Has("-streamNoWatch13");
             QualitySettings.vSyncCount=sync13?1:0;Application.targetFrameRate=sync13||Valley.Has("-streamNoCap13")?-1:60;Time.captureDeltaTime=0;
@@ -155,6 +208,7 @@ namespace Amherst {
             var gfx=ProfilerRecorder.StartNew(ProfilerCategory.Memory,"Gfx Used Memory");
             var unity=ProfilerRecorder.StartNew(ProfilerCategory.Memory,"Total Used Memory");
             double footStart=0,footPeak=0,residentStart=0,residentPeak=0,gfxPeak=0,unityPeak=0,driverPeak=0;
+            double reservedStart=0,reservedPeak=0,allocatedStart=0,allocatedPeak=0,monoStart=0,monoPeak=0,workingStart=0,workingPeak=0;
             var shots=new Stream13Pairs();
             var began=Time.realtimeSinceStartupAsDouble;
             var probeClock=new System.Diagnostics.Stopwatch();
@@ -188,10 +242,15 @@ namespace Amherst {
                     shots.Frame(auditTarget,lens,watch.pops,before,frames.Count);
                 }
                 if(frames.Count%6==0){
-                    var (resident,foot)=Stream13Memory();
-                    f.footprint=foot;
-                    if(footStart==0){footStart=foot;residentStart=resident;}
-                    footPeak=Math.Max(footPeak,foot);residentPeak=Math.Max(residentPeak,resident);
+                    var mem=Stream13Memory();
+                    f.footprint=mem.Primary;
+                    if(footStart==0){
+                        footStart=mem.Primary;residentStart=Stream13MacFootprint?mem.resident:mem.Primary;
+                        reservedStart=mem.reserved;allocatedStart=mem.allocated;monoStart=mem.mono;workingStart=mem.working;
+                    }
+                    footPeak=Math.Max(footPeak,mem.Primary);residentPeak=Math.Max(residentPeak,Stream13MacFootprint?mem.resident:mem.Primary);
+                    reservedPeak=Math.Max(reservedPeak,mem.reserved);allocatedPeak=Math.Max(allocatedPeak,mem.allocated);
+                    monoPeak=Math.Max(monoPeak,mem.mono);workingPeak=Math.Max(workingPeak,mem.working);
                     gfxPeak=Math.Max(gfxPeak,gfx.LastValue/1048576.0);
                     unityPeak=Math.Max(unityPeak,unity.LastValue/1048576.0);
                     driverPeak=Math.Max(driverPeak,Profiler.GetAllocatedMemoryForGraphicsDriver()/1048576.0);
@@ -268,12 +327,11 @@ namespace Amherst {
                 Load13.On=false;
                 Debug.Log($"AMHERST stream foot turn {n} frames, walking {walking}");
             }
-            var (residentEnd,footEnd)=Stream13Memory();
+            var endMemory=Stream13Memory();
             yield return null;
             Application.targetFrameRate=-1;
             Stream13Report(frames,watch,shots,turns);
-            Debug.Log(FormattableString.Invariant($"AMHERST stream memory MB process footprint start {footStart:F0} peak {footPeak:F0} end {footEnd:F0} (before settle {startMemory.Item2:F0}), resident start {residentStart:F0} peak {residentPeak:F0} end {residentEnd:F0}"));
-            Debug.Log(FormattableString.Invariant($"AMHERST stream memory MB peak Unity total used {unityPeak:F0}, Gfx used {gfxPeak:F0}, graphics driver {driverPeak:F0}"));
+            Stream13MemoryReport(startMemory,endMemory,footStart,footPeak,residentStart,residentPeak,reservedStart,reservedPeak,allocatedStart,allocatedPeak,monoStart,monoPeak,workingStart,workingPeak,unityPeak,gfxPeak,driverPeak);
             gfx.Dispose();unity.Dispose();
             Stream13Textures();
             shots.Save(TestFolder);
@@ -375,6 +433,25 @@ namespace Amherst {
             }
         }
 
+        void Stream13MemoryReport(Stream13Mem startMemory,Stream13Mem endMemory,double footStart,double footPeak,double residentStart,double residentPeak,
+            double reservedStart,double reservedPeak,double allocatedStart,double allocatedPeak,double monoStart,double monoPeak,
+            double workingStart,double workingPeak,double unityPeak,double gfxPeak,double driverPeak){
+            if(Stream13MacFootprint){
+                // Same wording as the Mac gate: process footprint and resident size from libproc.
+                Debug.Log(FormattableString.Invariant($"AMHERST stream memory MB process footprint start {footStart:F0} peak {footPeak:F0} end {endMemory.footprint:F0} (before settle {startMemory.footprint:F0}), resident start {residentStart:F0} peak {residentPeak:F0} end {endMemory.resident:F0}"));
+            }else{
+                Debug.Log("AMHERST stream memory gate: mac process footprint limits not applied; printed measures are not the mac footprint");
+            }
+            Debug.Log(FormattableString.Invariant($"AMHERST stream memory MB measure unity reserved start {reservedStart:F0} peak {reservedPeak:F0} end {endMemory.reserved:F0} (before settle {startMemory.reserved:F0})"));
+            Debug.Log(FormattableString.Invariant($"AMHERST stream memory MB measure unity allocated start {allocatedStart:F0} peak {allocatedPeak:F0} end {endMemory.allocated:F0} (before settle {startMemory.allocated:F0})"));
+            Debug.Log(FormattableString.Invariant($"AMHERST stream memory MB measure mono used start {monoStart:F0} peak {monoPeak:F0} end {endMemory.mono:F0} (before settle {startMemory.mono:F0})"));
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            Debug.Log(FormattableString.Invariant($"AMHERST stream memory MB measure windows working set start {workingStart:F0} peak {workingPeak:F0} end {endMemory.working:F0} (before settle {startMemory.working:F0})"));
+#endif
+            Debug.Log(FormattableString.Invariant($"AMHERST stream memory MB peak Unity total used {unityPeak:F0}, Gfx used {gfxPeak:F0}, graphics driver {driverPeak:F0}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST stream memory comparable MB unity allocated peak {allocatedPeak:F0}, unity reserved peak {reservedPeak:F0}, mono used peak {monoPeak:F0}, Unity total used peak {unityPeak:F0}, Gfx used peak {gfxPeak:F0}, graphics driver peak {driverPeak:F0}"));
+        }
+
         void Stream13Report(List<Stream13Frame> frames,Watch13 watch,Stream13Pairs shots,int turns){
             var inv=CultureInfo.InvariantCulture;
             int n=frames.Count;
@@ -392,6 +469,19 @@ namespace Amherst {
             Debug.Log(string.Format(inv,"AMHERST stream frames {0}: median {1:F1} ms, p99 {2:F1}, worst {3:F1}; over 25 ms {4}, over 33 ms {5} (less the probe's own time: p99 {6:F1}, worst {7:F1}, over 25 ms {8}); probe mean {9:F2} ms; sharp turns {10}",
                 usable.Count,Pct(sorted,.5f),Pct(sorted,.99f),sorted[sorted.Count-1],usable.Count(i=>ms[i]>25),usable.Count(i=>ms[i]>33.4f),
                 Pct(lean,.99f),lean[lean.Count-1],usable.Count(i=>work[i]>25),frames.Average(f=>f.probe),turns));
+            // One parseable line per hitch. Load13 is the project's Stopwatch timer for our own steps.
+            for(int i=0;i<n;i++){
+                if(ms[i]<=25)continue;
+                var steps=new StringBuilder();
+                for(int k=0;k<Load13.Count;k++){
+                    float v=frames[i].load[k];
+                    if(v<=0)continue;
+                    if(steps.Length>0)steps.Append(' ');
+                    steps.Append(Load13.Names[k]).Append('=').Append(v.ToString("F2",inv));
+                }
+                Debug.Log(string.Format(inv,"AMHERST stream hitch frame={0} ms={1:F2} at={2:F1},{3:F1} probe={4:F2} gc={5}{6}{7}",
+                    i,ms[i],frames[i].at.x,frames[i].at.y,frames[i].probe,frames[i].collections,steps.Length>0?" ":"",steps));
+            }
             // What was being loaded in the slow frames (that frame and the one before it).
             var blame=new Dictionary<string,int>();
             foreach(int i in usable.Where(i=>work[i]>25).OrderByDescending(i=>work[i])){
@@ -428,6 +518,7 @@ namespace Amherst {
             Debug.Log(string.Format(inv,"AMHERST stream pop total (trees and ground page apart): {0} one-frame changes, area {1:F0}%, {2} beyond 2% of screen height, worst single frame {3:F1}%",
                 hard.Count,hard.Sum(p=>Watch13.Area(p.size)),hard.Count(p=>p.size>.02f),
                 hard.Count==0?0:hard.GroupBy(p=>p.frame).Max(g=>g.Sum(p=>Watch13.Area(p.size)))));
+            Debug.Log("AMHERST stream csv footprint_mb measure "+Stream13MemoryMeasure);
             using(var o=new StreamWriter(Path.Combine(TestFolder,"stream_frames.csv"))){
                 o.WriteLine("frame,leg,time,ms,probe_ms,east,south,collections,attached,published,footprint_mb,cpu_main,cpu_present_wait,cpu_render,gpu,focused,"+string.Join(",",Load13.Names));
                 for(int i=0;i<n;i++){

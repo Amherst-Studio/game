@@ -74,19 +74,27 @@ namespace Amherst
             return mix.town!=null;
         }
 
-        public void Late(float dt,string vehicle,bool closed,float canopy,float scrape){
+        float carIdle,carRedline;
+        public void Late(float dt,string vehicle,bool closed,float canopy,float scrape,float rpm=-1,float load=-1,float speed=-1){
             if(!Live)return;
-            var w=d.world;var ride=Valley.OnFoot?null:T.EngineKind.For(vehicle);
+            var w=d.world;
+            // Valley.OnFoot stays true on the Triumph; the name still decides the ride.
+            bool bike=vehicle=="motorcycle"||vehicle=="scooter";
+            var ride=Valley.OnFoot&&!bike?null:T.EngineKind.For(vehicle);
             w.X=Valley.PlayerMap.x;w.Y=Valley.PlayerMap.y;
-            w.Heading=Valley.OnFoot&&Valley.Cam!=null?Heading(new Vector2(Valley.CamForward.x,-Valley.CamForward.z)):Valley.PlayerHeading;
+            w.Heading=Valley.OnFoot&&!bike&&Valley.Cam!=null?Heading(new Vector2(Valley.CamForward.x,-Valley.CamForward.z)):Valley.PlayerHeading;
             w.Hour=Valley.Hour;w.Wind=new Vector2(Valley.Wind.x,Valley.Wind.z).magnitude;w.Gust=Valley.Gust;w.Rain=Valley.Rain;w.Wet=Valley.Wet;
             int region=Mathf.Clamp((int)Valley.Region,0,places.Length-1);
             w.District=places[region];w.Canopy=canopy;
-            w.Ear=ride==null?T.Ear.Outside:vehicle=="motorcycle"||vehicle=="scooter"?T.Ear.Bike:closed&&Valley.FirstPerson?T.Ear.Car:T.Ear.CarOpen;
-            w.Kind=ride;w.EngineOn=ride!=null;w.Rpm=Valley.Rpm;w.Load=Mathf.Clamp01(Valley.Load);w.Speed=Mathf.Abs(Valley.Speed);
+            w.Ear=ride==null?T.Ear.Outside:bike?T.Ear.Bike:closed&&Valley.FirstPerson?T.Ear.Car:T.Ear.CarOpen;
+            w.Kind=ride;w.EngineOn=ride!=null;
+            w.Rpm=rpm>=0?rpm:Valley.Rpm;w.Load=load>=0?Mathf.Clamp01(load):Mathf.Clamp01(Valley.Load);w.Speed=speed>=0?speed:Mathf.Abs(Valley.Speed);
+            if(carRedline<=0){carIdle=w.Idle;carRedline=w.Redline;}       // what the mixer has for cars, back again after a ride
+            bool twin=vehicle=="motorcycle";
+            w.Idle=twin?VehicleTables.Motorcycle.Idle:carIdle;w.Redline=twin?VehicleTables.Motorcycle.Redline:carRedline;
             w.SlipFront=Slip(0);w.SlipRear=Slip(2);w.GroundRight=Under(Valley.WheelSurface[0]);w.GroundLeft=Under(Valley.WheelSurface[1]);
             w.Grounded=Valley.WheelGrounded[0]||Valley.WheelGrounded[1]||Valley.WheelGrounded[2]||Valley.WheelGrounded[3];
-            w.Horn=ownHorn>0;w.HornType=vehicle=="coupe"?"car":"big";w.Scrape=ride!=null?scrape:0;w.Hedge=false;
+            w.Horn=ownHorn>0;w.HornType=vehicle=="coupe"?"car":vehicle=="motorcycle"?"motorcycle":vehicle=="scooter"?"scooter":"big";w.Scrape=ride!=null?scrape:0;w.Hedge=false;
             int near=0;for(int i=0;i<Valley.WalkerCount;i++)if((Valley.Walkers[i].map-Valley.PlayerMap).sqrMagnitude<1600)near++;
             w.People=near;w.Talk=.6f;
             if(dt>0){ownHorn=Mathf.Max(0,ownHorn-dt);for(int i=0;i<hornLeft.Length;i++)if(hornLeft[i]>0)hornLeft[i]-=dt;}

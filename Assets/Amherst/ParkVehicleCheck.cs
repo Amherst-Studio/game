@@ -35,7 +35,7 @@ namespace Amherst {
             var shell=chassis.GetComponent<BoxCollider>();
             var boxes=new[]{Shell(concept),Shell(coupe),new Bounds(shell.center,shell.size)};
             // Separating axes in map coordinates. Bound every parked shell
-            // by the widest mirror and longest overhang in Traffic.bytes.
+            // by the widest mirror and longest overhang of the town's cars.
             float Gap(Vector2 p,float angle,Bounds box,WorldData.Footprint parkedCar,bool collision){
                 Vector2 f=WorldData.Direction(angle),r=new Vector2(-f.y,f.x);
                 var u=new Vector2(parkedCar.cos,parkedCar.sin);

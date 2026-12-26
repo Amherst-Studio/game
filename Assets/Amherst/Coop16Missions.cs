@@ -196,8 +196,12 @@ namespace Amherst
         // Where somebody getting out appears: beside the vehicle that carried them.
         Vector2 Coop16Out(Missions13Actor a){
             if(!coop16On||!coop16Client&&coop16Carrier[a.id]==0)return Missions13Door();
-            var side=a.at+Vector2.right*1.5f;
-            return town.Blocked(side,.3f)?a.at-Vector2.right*1.5f:side;
+            // Where the car is now, not where the passenger was last moved with it: the order can come in the frame
+            // in which the car arrived, or after a jump, and a.at is then one tick or many metres behind.
+            var at=a.at;var turn=Vector2.right;
+            if(!coop16Client&&Coop16Read(coop16Carrier[a.id],out var c)){at=c.walking?c.parked:c.map;turn=WorldData.Direction(c.heading+Mathf.PI*.5f);}
+            var side=at+turn*1.5f;
+            return Missions13Spot(town.Blocked(side,.3f)?at-turn*1.5f:side);
         }
         // True when co-op has moved the actor itself.
         bool coop16Acting;

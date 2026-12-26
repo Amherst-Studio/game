@@ -13,10 +13,11 @@ namespace Amherst
     {
         // ------------------------------------------------------------ tuning
         const float Street13MaxHealth=100,Street13RecoverTo=50,Street13RecoverRate=2,Street13RecoverAfter=6;
-        const int Street13StartCash=0,Street13KoMost=500,Street13ArrestPerStar=100,Street13DropLeast=5,Street13DropMost=60;
+        const int Street13StartCash=0,Street13KoMost=500,Street13ArrestPerStar=100,Street13DropLeast=5,Street13DropMost=25;
         const float Street13KoShare=.1f;
         const float Street13CarHitPerSpeed=4,Street13FallFree=3.5f,Street13FallPerMetre=9,Street13FallKnockOut=40,
-            Street13CrashFree=6,Street13CrashPerSpeed=4,Street13FighterPunch=6,Street13OfficerPunch=6;
+            Street13CrashFree=10,Street13CrashPerSpeed=2,Street13FighterPunch=6,Street13OfficerPunch=6,
+            Street13Tough=.4f;       // every harm counts this much: a hit at 50 m/s costs a third of the health
         const float Street13TakeSpeed=3,Street13TakeReach=1.4f;
         const float Street13PunchReach=1.7f,Street13PunchTime=.34f,Street13PunchAt=.13f,Street13ComboWindow=.8f;
         const float Street13WitnessPerson=40,Street13WitnessPolice=80;
@@ -143,7 +144,7 @@ namespace Amherst
         }
         void Street13Hurt(float amount){
             if(amount<=0||Coop16Harm(amount)||street13Outcome!=0)return;
-            street13Health=Mathf.Max(0,street13Health-amount);
+            street13Health=Mathf.Max(0,street13Health-amount*Street13Tough);
             street13Calm=0;street13Flash=.5f;
         }
         void Street13Damage(float dt){
