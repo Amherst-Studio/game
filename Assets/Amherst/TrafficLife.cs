@@ -187,7 +187,18 @@ namespace Amherst
             for(int i=0;i<PoolCars;i++)if(!traffic.Contains(carPool[i]))return carPool[i];
             return null;
         }
-        float SideOffset(Road road)=>data.controls.direction[road.id]==0&&data.controls.lanes[road.id]<2?OneLaneOffset:0;
+        // On a narrow road with one lane for both ways a car keeps its wheels just inside the edge of the pavement.
+        // Taken from the narrow end of the road's widths, so it stays the same along the road.
+        float SideOffset(Road road){
+            if(data.controls.direction[road.id]!=0||data.controls.lanes[road.id]>=2)return 0;
+            if(road.widths==null)return OneLaneOffset;
+            if(!sideOffsets.TryGetValue(road.id,out float side)){
+                var widths=(float[])road.widths.Clone();System.Array.Sort(widths);
+                sideOffsets[road.id]=side=Mathf.Clamp(widths[widths.Length/10]*.5f-1.05f,.6f,OneLaneOffset);
+            }
+            return side;
+        }
+        readonly Dictionary<int,float> sideOffsets=new Dictionary<int,float>();
         bool TrySpawn(int count,bool prefill){
             if(count==0||traffic.Count>=PoolCars)return false;
             int serial=++spawnSerial;
@@ -481,7 +492,7 @@ namespace Amherst
                         pathPoint[at+k]=OnCurve(car,curveAt,out pathDir[at+k]);continue;
                     }
                     curve=false;travelled=curveAt-car.arc[CurveSteps];
-                    side=data.controls.direction[road.id]!=0?(data.controls.lanes[road.id]>1?1.56f:0):car.offset>0||data.controls.lanes[road.id]<2?OneLaneOffset:1.7f;
+                    side=data.controls.direction[road.id]!=0?(data.controls.lanes[road.id]>1?1.56f:0):data.controls.lanes[road.id]<2?SideOffset(road):1.7f;
                 }else travelled=PathStep;
                 var dir=pathDir[at+k-1];
                 for(int guard=0;guard<24;guard++){
