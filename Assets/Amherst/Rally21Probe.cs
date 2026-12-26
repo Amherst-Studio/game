@@ -30,16 +30,64 @@ namespace Amherst
         }
     }
 
+    public sealed partial class Homecoming
+    {
+        // What the probe reads and presses besides the pad.
+        internal float Slide21=>motoring&&chassis!=null?Drive10Slide():0;
+        internal Vector3 Velocity21=>motoring&&chassis!=null?chassis.linearVelocity:Vector3.zero;
+        internal Transform Body21At=>chassis!=null?chassis.transform:null;
+        internal void Keys21(params Key[] keys){castHeld.Clear();foreach(var k in keys)castHeld.Add(k);}
+        internal void Cabin21(bool on){hood=on;gaze=pitch=0;}
+        // Lowest wheel over the drawn ground, and how far the drawn wheels stand off their arches, in metres.
+        internal Vector2 Stance21(){
+            float gap=-9,arch=0;
+            for(int i=0;i<4;i++){
+                tires[i].GetWorldPose(out var hub,out _);
+                gap=Mathf.Max(gap,hub.y-tires[i].radius-data.World(new Vector2(hub.x,-hub.z)).y);
+                float off=chassis.transform.InverseTransformPoint(hub).y-(street13Other?town.Axles18(street13Type).x:tires[i].radius);
+                if(Mathf.Abs(off)>Mathf.Abs(arch))arch=off;
+            }
+            return new Vector2(gap,arch);
+        }
+    }
+
     public static class Rally21Probe
     {
-        static int fails;
+        static int fails,picture;
+        // -rally21Fast: the driver uses most of what the car has, to see whether three stars can be reached.
+        static float push=.72f;
+        static void Shot(string name){
+            var folder=System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
+            if(!string.IsNullOrEmpty(folder))ScreenCapture.CaptureScreenshot(folder+"/"+(picture++).ToString("00")+"-"+name.Replace(' ','-')+".png");
+        }
+        // One run in numbers: slides with the throttle down, hits, jumps, wheels at rest.
+        static class Seen
+        {
+            static readonly int[] slides=new int[91];static int all,hits,jumps,airHits;static float worst,air,fall,top,since,hitAt;static int impacts;
+            public static float Along;public static string Where;
+            public static void Begin(Homecoming g){System.Array.Clear(slides,0,91);all=hits=jumps=airHits=0;worst=air=fall=top=0;since=9;impacts=g.Impacts21;Where="";}
+            public static void Landed(float a,float f){jumps++;air=Mathf.Max(air,a);fall=Mathf.Max(fall,f);since=0;}
+            public static void Frame(Homecoming g,float along,float gas){
+                since+=Time.deltaTime;top=Mathf.Max(top,g.Speed21);
+                if(g.Impacts21!=impacts){
+                    impacts=g.Impacts21;
+                    if(g.Dv21>1){hits++;worst=Mathf.Max(worst,g.Dv21);if(since<.5f)airHits++;if(Where.Length<90)Where+=" "+along.ToString("0")+"m/"+g.Dv21.ToString("0.0");}
+                }
+                if(gas>.3f&&g.Speed21>8){slides[Mathf.Min(90,(int)Mathf.Abs(g.Slide21))]++;all++;}
+            }
+            static int Part(float share){int n=0;for(int i=0;i<91;i++){n+=slides[i];if(n>=share*all)return i;}return 90;}
+            static float Over(int from,int to){int n=0;for(int i=from;i<=to;i++)n+=slides[i];return all>0?100f*n/all:0;}
+            public static string Text=>"slip on throttle median "+Part(.5f)+" p90 "+Part(.9f)+" max "+Part(1)+" deg, 15-25 deg "+Over(15,25).ToString("0")+" %, over 40 "+Over(41,90).ToString("0")+" %; top "+(top*3.6f).ToString("0")
+                +" km/h; hits "+hits+" worst "+worst.ToString("0.0")+" m/s"+Where+"; jumps "+jumps+" air "+air.ToString("0.00")+" s fall "+fall.ToString("0.0")+", hits on landing "+airHits;
+            public static int LandingHits=>airHits;
+        }
         static void Line(bool pass,string what,string numbers=""){
             if(!pass)fails++;
             Debug.Log((pass?"PROBE PASS rally ":"PROBE FAIL rally ")+what+(numbers.Length>0?"  "+numbers:""));
         }
 
         public static IEnumerator Run(Homecoming g,Rally21Event e){
-            fails=0;
+            fails=picture=0;
             float began=Time.realtimeSinceStartup;
             while((Pad16.Host==null||!Pad16.On&&Time.realtimeSinceStartup-began<60||g.Town21==null||g.Town21.Tile(g.Player21)==null)&&Time.realtimeSinceStartup-began<120)yield return null;
             if(Pad16.Host==null){Line(false,"pad");Application.Quit();yield break;}
@@ -52,6 +100,8 @@ namespace Amherst
             // a wanted level keeps the card away
             var first=Rally21.Stages[0];
             bool quick=Valley.Has("-rally21Quick");
+            push=Valley.Has("-rally21Fast")?.93f:.72f;
+            Rally21.Landed+=Seen.Landed;
             g.Pad16Board();
             Line(e.Icons()==0,"no icon before the player has been near",e.Icons().ToString());
             g.StreetSetStars(1);
@@ -63,8 +113,10 @@ namespace Amherst
             Line(e.Now==Rally21Event.State.Card&&e.Stage==0,"card at the arch",e.Now+" stage "+e.Stage);
 
             yield return Faults(g,pad,e);
+            yield return Keys(g,pad);
+            if(Valley.Has("-rally21Shots"))yield return Looks(g,pad,e);
 
-            for(int s=0;s<Rally21.Stages.Length;s++){
+            for(int s=0;s<Rally21.Stages.Length&&!Valley.Has("-rally21NoRuns");s++){
                 int runs=quick?1:3;
                 for(int k=0;k<runs;k++){
                     int car=quick?Rally21.Stages[s].body-Rally21.Pippin+1:k+1;
@@ -75,7 +127,7 @@ namespace Amherst
             double mean=e.CostSum/Mathf.Max(1,e.CostFrames);
             Line(mean<.5,"frame cost","mean "+mean.ToString("0.000")+" ms, worst in a run "+e.CostMost.ToString("0.00")+" ms, "+e.CostFrames+" frames");
             Line(fails==0,"probe",fails+" failed, own cars "+Rally21.CarsReady+", drive part "+Rally21.WheelsOwned);
-            pad.Drive21(0,0,false,false,0);
+            pad.Drive21(0,0,false,false,0);Rally21.Landed-=Seen.Landed;
             Application.Quit();
         }
 
@@ -123,17 +175,20 @@ namespace Amherst
             yield return Wait(pad,2);
         }
 
+        static float Gas;
         // Hands on the wheel for one frame: aim at the line ahead, hold the pace a sensible driver would.
         static void Steer(Homecoming g,Pad16Host pad,Rally21Stage s,float along,float across,bool context){
             float v=g.Speed21;
             var aim=s.Beside(along+6+Mathf.Abs(v)*.45f,across)-g.Player21;
             float angle=Mathf.DeltaAngle(g.Heading21*Mathf.Rad2Deg,WorldData.Heading(aim)*Mathf.Rad2Deg)*Mathf.Deg2Rad;
-            float want=22;
+            float want=push>.8f?36:22;
             for(float d=0;d<=60;d+=6){
-                float there=Mathf.Max(5,s.Pace(Mathf.Max(s.start+20,along+d))*.72f);
+                float there=Mathf.Max(5,s.Pace(Mathf.Max(s.start+20,along+d))*push);
                 want=Mathf.Min(want,Mathf.Sqrt(there*there+2*4*d));
             }
             float gas=v<want?Mathf.Clamp((want-v)*.4f,.25f,1):v>want+2&&v>4?-.6f:0;
+            if(gas>0&&Mathf.Abs(g.Slide21)>28)gas=Mathf.Min(gas,.35f);       // deep in a slide: less gas
+            Gas=gas;
             pad.Drive21(gas,Mathf.Clamp(angle*2.4f,-1,1),context,false,0);
         }
 
@@ -170,6 +225,102 @@ namespace Amherst
             g.Pad16Board();
         }
 
+        // The keyboard on gravel and mud: brake from 80 km/h, then steer as well. The course has to turn.
+        static IEnumerator Keys(Homecoming g,Pad16Host pad){
+            foreach(var soil in new[]{Rally21Soil.Gravel,Rally21Soil.Mud}){
+                // the straightest, flattest 70 m of it
+                int stage=0;float at=0,best=9;
+                foreach(var s in Rally21.Stages)for(float a=s.start+30;a<s.finish-80;a+=10){
+                    float bent=0;
+                    for(float d=-10;d<=70;d+=5)bent=Mathf.Max(bent,s.Section(a+d).soil!=soil?9:Mathf.Abs(s.Bend(a+d))*30+Mathf.Abs(g.GroundHeight(s.Point(a+d))-g.GroundHeight(s.Point(a+d+5)))*.5f);
+                    if(bent<best){best=bent;stage=s.index;at=a;}
+                }
+                var on=Rally21.Stages[stage];
+                for(int car=0;car<3;car++){
+                    g.PutBack21(stage,at,0);yield return Wait(pad,2);
+                    if(!g.Lend21(Rally21.Pippin+car,on.Point(at),on.Bearing(at))){Line(false,"keys: no car");yield break;}
+                    yield return Wait(pad,1.5f);
+                    for(int way=-1;way<=1;way++){
+                        g.PutBack21(stage,at,22.5f);
+                        g.Keys21(Key.W);yield return null;yield return null;
+                        var v0=g.Velocity21;var p0=g.Player21;float t=0;
+                        while(t<.15f){t+=Time.deltaTime;g.Keys21(Key.S);yield return null;}
+                        while(way!=0?t<1.35f:t<8&&g.Speed21>.6f){
+                            t+=Time.deltaTime;
+                            if(way==0)g.Keys21(Key.S);else g.Keys21(Key.S,way<0?Key.A:Key.D);
+                            yield return null;
+                        }
+                        g.Keys21();
+                        var v1=g.Velocity21;v0.y=v1.y=0;
+                        float turned=Vector3.SignedAngle(v0,v1,Vector3.up),road=(g.Player21-p0).magnitude;
+                        string text=Rally21.Cars[car].name+" on "+soil+" at "+on.name+" "+at.ToString("0")+": from "+(v0.magnitude*3.6f).ToString("0")+" km/h";
+                        if(way==0)Line(road>20&&road<50,"keys stop "+text,"in "+road.ToString("0.0")+" m");
+                        else Line(turned*way>7,"keys brake and steer "+(way<0?"left ":"right ")+text,"course "+turned.ToString("0.0")+" deg at "+(v1.magnitude*3.6f).ToString("0")+" km/h");
+                        yield return Wait(pad,.6f);
+                    }
+                    g.GiveBack21(on.Point(at),on.Bearing(at));
+                    yield return Wait(pad,1);
+                }
+            }
+        }
+
+        // Pictures for people: the cars, the starts by day, in rain and in the evening, the card and the map.
+        static IEnumerator Around(Homecoming g,Pad16Host pad,string name,Vector3 at,Quaternion turn,float far){
+            Vector3[] eyes={new Vector3(-.72f,.34f,.95f),new Vector3(.95f,.3f,-.85f),new Vector3(1.25f,.22f,0)};
+            string[] names={" front"," rear"," side"};
+            for(int i=0;i<3;i++){
+                g.HoldCamera(at+turn*(eyes[i]*far)+Vector3.up*.2f,at+Vector3.up*.65f,42);
+                yield return Wait(pad,1.2f);Shot(name+names[i]);yield return Wait(pad,.2f);
+            }
+            g.ReleaseCamera();
+        }
+        static IEnumerator Looks(Homecoming g,Pad16Host pad,Rally21Event e){
+            foreach(var s in Rally21.Stages){
+                Valley.RequestWeather(0,true);Valley.RequestHour(s.index==3?17.6f:s.index==1?15:11,true);
+                g.PutBack21(s.index,s.start+70,0);yield return Wait(pad,1);
+                yield return Stand(g,pad,s.index);
+                yield return Wait(pad,4);Shot(s.name+" card");
+                var arch=g.GroundPoint(s.Point(s.start));var turn=Quaternion.Euler(0,s.Bearing(s.start)*Mathf.Rad2Deg,0);
+                g.HoldCamera(arch+turn*new Vector3(-7,3.2f,-20),arch+turn*new Vector3(1,1.6f,4),55);yield return Wait(pad,1.5f);Shot(s.name+" start");yield return Wait(pad,.2f);
+                g.HoldCamera(arch+turn*new Vector3(6,2.4f,17),arch+turn*new Vector3(-1,1.8f,-4),55);yield return Wait(pad,1.5f);Shot(s.name+" start back");yield return Wait(pad,.2f);
+                var yard=g.GroundPoint(Homecoming.Bay21At(s.index,1));
+                g.HoldCamera(yard+(arch-yard).normalized*9+Vector3.up*3,yard+Vector3.up*.7f,60);yield return Wait(pad,1.5f);Shot(s.name+" yard");yield return Wait(pad,.2f);
+                g.HoldCamera(arch+turn*new Vector3(0,45,-25),arch+turn*new Vector3(0,0,25),60);yield return Wait(pad,1.5f);Shot(s.name+" above");yield return Wait(pad,.2f);
+                g.ReleaseCamera();
+                if(s.index==2){Valley.RequestWeather(2,true);yield return Wait(pad,5);Shot(s.name+" rain");yield return Wait(pad,.2f);}
+                if(s.index==3){Valley.RequestHour(19,true);yield return Wait(pad,3);Shot(s.name+" evening");yield return Wait(pad,.2f);}
+                // close to the ground: edges, wheel lines, stones; one look per section
+                foreach(var part in s.sections){
+                    float a=Mathf.Clamp(part.from+30,s.start+20,s.finish-20);
+                    if(part.soil==Rally21Soil.None)a=part.from+8;
+                    g.PutBack21(s.index,a,0);yield return Wait(pad,2);
+                    var p=g.GroundPoint(s.Point(a+7));var way=Quaternion.Euler(0,s.Bearing(a+7)*Mathf.Rad2Deg,0);
+                    g.HoldCamera(p+way*new Vector3(3.5f,2.2f,-3),p+way*new Vector3(-1,0,9),58);
+                    yield return Wait(pad,1.5f);Shot(s.name+" ground "+a.ToString("0")+" "+part.soil);yield return Wait(pad,.2f);
+                    g.ReleaseCamera();
+                }
+            }
+            var farm=Rally21.Stages[0];
+            Valley.RequestWeather(0,true);Valley.RequestHour(14.5f,true);
+            for(int car=0;car<3;car++){
+                g.PutBack21(0,300,0);yield return Wait(pad,2);
+                if(!g.Lend21(Rally21.Pippin+car,farm.Point(300),farm.Bearing(300)))break;
+                yield return Wait(pad,.4f);pad.Drive21(.3f,0,false,false,0);yield return null;yield return Wait(pad,2.5f);
+                var body=g.Body21At;var stand=g.Stance21();
+                Debug.Log("PROBE NUMBERS stance "+Rally21.Cars[car].name+" gap "+(stand.x*1000).ToString("0")+" mm, wheels off arches "+(stand.y*1000).ToString("0")+" mm");
+                yield return Around(g,pad,Rally21.Cars[car].name,Valley.CarPos,Valley.CarRot,car==2?5.2f:4.4f);
+                Shot(Rally21.Cars[car].name+" chase");yield return Wait(pad,.2f);
+                g.Cabin21(true);yield return Wait(pad,1);Shot(Rally21.Cars[car].name+" cabin");yield return Wait(pad,.2f);g.Cabin21(false);
+                Valley.RequestHour(20.5f,true);yield return Wait(pad,2);
+                g.HoldCamera(Valley.CarPos+Valley.CarRot*new Vector3(3,1.5f,5),Valley.CarPos+Vector3.up*.6f,45);yield return Wait(pad,1);Shot(Rally21.Cars[car].name+" night");yield return Wait(pad,.2f);g.ReleaseCamera();
+                Valley.RequestHour(14.5f,true);
+                g.GiveBack21(farm.Point(300),farm.Bearing(300));yield return Wait(pad,1);
+            }
+            g.PutBack21(0,farm.start-3,0);yield return Wait(pad,2);
+            g.OpenPage(1);yield return Wait(pad,1.5f);Shot("map");yield return Wait(pad,.3f);g.OpenPage(0);
+            yield return Wait(pad,1);
+        }
+
         static IEnumerator Stage(Homecoming g,Pad16Host pad,Rally21Event e,int index,int car,bool versus){
             var s=Rally21.Stages[index];
             string name=s.name+" in "+Rally21.Cars[car-1].name;
@@ -198,13 +349,23 @@ namespace Amherst
             Line(moved<1,name+" held on the countdown",moved.ToString("0.00")+" m");
 
             float limit=(s.finish-s.start)/5+90;t=0;
+            Seen.Begin(g);int shots=0;var stand=g.Stance21();
+            Line(Mathf.Abs(stand.x)<.05f&&Mathf.Abs(stand.y)<.05f,name+" stands on its wheels","gap "+(stand.x*1000).ToString("0")+" mm, wheels off the arches "+(stand.y*1000).ToString("0")+" mm");
             while(t<limit&&e.Now==Rally21Event.State.Run){
                 t+=Time.deltaTime;
                 Steer(g,pad,s,e.Along,0,e.Offer);
+                Seen.Frame(g,e.Along,Gas);
+                float part=(e.Along-s.start)/(s.finish-s.start);
+                if(Valley.Has("-rally21Quick")||Valley.Has("-rally21Shots")){
+                    if(shots<8&&part>.06f+shots*.12f){Shot(s.name+" "+(int)(part*100)+(shots%4==2?" cabin":""));shots++;}
+                    g.Cabin21(part>.27f&&part<.31f);
+                }
                 yield return null;
             }
             bool done=e.Now==Rally21Event.State.Results&&e.Ended.Length==0;
-            var record=e.Records[index];
+            var record=e.Records[index];g.Cabin21(false);
+            Debug.Log("PROBE NUMBERS "+name+": "+(done?Rally21Hud.Time(e.FinishTime):"not finished")+", gold "+Rally21Hud.Time(s.gold)+" silver "+Rally21Hud.Time(s.silver)+" bronze "+Rally21Hud.Time(s.bronze)+"; "+Seen.Text);
+            Line(Seen.LandingHits==0,name+" lands without a crash");
             Line(done,name+" finished",done?"time "+Rally21Hud.Time(e.FinishTime)+" stars "+e.Stars+" (gold "+Rally21Hud.Time(s.gold)+")":
                 "at "+e.Along.ToString("0")+" of "+s.finish.ToString("0")+" m "+e.Ended);
             Line(!done||e.GatesPassed>=2,name+" split gates",e.GatesPassed+" at "+Rally21Hud.Time(e.Split[0])+" "+Rally21Hud.Time(e.Split[1]));
@@ -219,7 +380,8 @@ namespace Amherst
                 Line(e.Money>0&&g.StreetCash==cash+e.Money,name+" paid","$"+e.Money);
                 if(versus)Line(e.Place>=1&&e.Place<=4&&e.RivalSplit[0,0]<e.RivalSplit[0,1]&&e.RivalSplit[0,1]<e.RivalTime[0],name+" rivals",
                     "place "+e.Place+" against "+Rally21Hud.Time(e.RivalTime[0])+" "+Rally21Hud.Time(e.RivalTime[1])+" "+Rally21Hud.Time(e.RivalTime[2]));
-                yield return Wait(pad,1.5f);
+                yield return Wait(pad,1);Shot(s.name+" result");
+                yield return Wait(pad,.5f);
                 yield return Press(pad,true,false,0);
             }else{
                 // brake and get out: the run is over
