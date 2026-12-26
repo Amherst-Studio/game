@@ -106,8 +106,8 @@ namespace Amherst {
             head.localScale=headScale*.001f;
             // Eyes sit a little above and ahead of the head joint, under the roof lining.
             // The GT's cowl is high and its canopy long, so its driver is seated taller.
-            Vector3 eyes=headSeat+(touring?new Vector3(0,.085f,.075f):new Vector3(0,.19f,-.01f));
-            eyes.y=Mathf.Min(eyes.y,touring?1.085f:1.065f);
+            Vector3 eyes=headSeat+(touring||Taken18?new Vector3(0,.085f,.075f):new Vector3(0,.19f,-.01f));
+            eyes.y=Mathf.Min(eyes.y,Taken18?eye18[Body18]:touring?1.085f:1.065f);
             seatTurn=Mathf.Lerp(seatTurn,Mathf.Clamp(turning*.24f,-.16f,.16f),1-Mathf.Exp(-dt*4));
             eyes.x+=Mathf.Clamp(camLean*.004f,-.03f,.03f);
             float yawLook=gaze+seatTurn;

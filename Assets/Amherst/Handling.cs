@@ -51,6 +51,7 @@ namespace Amherst
             motoring=braking=false;bankedTime=steerDegrees=steering=throttle=reverseDelay=0;
         }
         void Engage(){
+            Ride18Fit();
             // SelectVehicle places the four contact sockets before engagement.
             // Derive the rack from those hard points for each car.
             var right=tires[0].transform.localPosition;
@@ -81,9 +82,10 @@ namespace Amherst
             float command=turn==0?0:Mathf.Sign(turn);
             rackAge=command==rackDirection?Mathf.Min(.1f,rackAge+Step):Step;
             rackDirection=command;
-            float rate=turn*steering<0?5.2f:turn==0?Mathf.Lerp(2.1f,6.55f,rackAge*10):Mathf.Lerp(1.44f,3.92f,rackAge*10);
+            var rack=ride18.Rack;
+            float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):Mathf.Lerp(rack[3],rack[4],rackAge*10);
             steering=Mathf.MoveTowards(steering,turn,Step*rate);
-            float limit=Mathf.Clamp(Mathf.Atan(wheelbase*10.4f/(v*v+28))*Mathf.Rad2Deg+2.1f,4.6f,35);
+            float limit=Mathf.Clamp(Mathf.Atan(wheelbase*ride18.SteerGain/(v*v+ride18.SteerSoft))*Mathf.Rad2Deg+ride18.SteerExtra,ride18.SteerMin,ride18.SteerMax);
             steerDegrees=limit*steering;
             Drive10Assist(limit);
 
@@ -135,11 +137,15 @@ namespace Amherst
                 if(gas==0)reverseDelay=0;
                 braking=handbrake||opposite||reverseDelay>0;
                 float input=braking?0:gas;
-                throttle=Mathf.MoveTowards(throttle,input,Step*(braking?22:5.4f));
-                float torque=throttle*(throttle<0?510f:1070f)*Mathf.Clamp01(1-v/(throttle<0?10:47));
-                float brake=opposite||reverseDelay>0?1930:gas==0?(v<.5f?1200:92):0;
-                if(handbrake)brake=Mathf.Max(brake,890);
+                throttle=Mathf.MoveTowards(throttle,input,Step*(braking?22:ride18.ThrottleRate));
+                var row=ride18;
+                float torque=throttle*(throttle<0?row.ReverseTorque:row.Torque)*Mathf.Clamp01(1-v/(throttle<0?row.ReverseFade:row.Fade));
+                if(row.Power>0){float cap=row.Power*row.Radius[1]/(4*Mathf.Max(v,1));torque=Mathf.Clamp(torque,-cap,cap);}
+                float brake=opposite||reverseDelay>0?row.Brake*(row.AnalogBrake?Mathf.Abs(gas):1):gas==0?(v<.5f?row.Hold:92):0;
+                if(handbrake)brake=Mathf.Max(brake,row.HandAll);
                 TorqueHooks(gas,u,handbrake,ref torque,ref brake);
+                if(torque>0&&row.Governor>0)torque*=Mathf.Clamp01((row.Governor-v)/.6f);
+                if(row.Stability>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-row.Stability)/6);
                 // Leave the handbrake and final crawl/gear-change hold direct.
                 bool service=opposite&&!handbrake&&v>.65f;
                 SetServiceSteps(service&&!Drive10On);
@@ -158,7 +164,7 @@ namespace Amherst
                     tire.brakeTorque=service?ServiceTorque(tire,longitudinal,demand):demand;
                     tire.motorTorque=braking?0:torque*(front?.87f:1.13f);
                 }
-                chassis.AddForce(-velocity*(.56f*velocity.magnitude),ForceMode.Force);
+                chassis.AddForce(-velocity*(row.Drag*velocity.magnitude),ForceMode.Force);
                 Crash8PreStep();
                 if(Drive10On)Drive10Step(torque,brake,handbrake,opposite,gas,turn);
                 Physics.Simulate(Step);
