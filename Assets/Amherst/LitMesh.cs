@@ -40,7 +40,8 @@ namespace Amherst
         }
         // Once a frame.
         public static void Admit(Vector3 eye){
-            float reach=G15.Get("giReach",300);
+            // Wider behind the opening card, so the buffers have grown before the drive starts.
+            float reach=G15.Get("giReach",300)*(Time.timeSinceLevelLoad<4?1.6f:1);
             // A few of those inside are looked at in every frame; the margin keeps a part from going in and out at the edge.
             float gone=reach*1.25f+20;gone*=gone;
             for(int i=Mathf.Min(24,inside.Count);i>0&&inside.Count>0;i--){
