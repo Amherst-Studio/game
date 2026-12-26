@@ -77,20 +77,20 @@ namespace Amherst
         static Material Lit(Material original){
             if(original.shader.name=="Universal Render Pipeline/Lit")return new Material(original);
             // Keep both shader variants in player builds via Resources.
-            bool cutout=original.GetFloat("_AlphaCutoffEnable")>.5f;
+            bool cutout=original.GetFloat("_AlphaClip")>.5f;
             var m=Valley.NewMaterial(cutout?"FolkTintHair":"FolkTint");
             m.mainTexture=original.mainTexture;
             m.color=original.color;
             m.SetFloat("_Smoothness",original.GetFloat("_Smoothness"));
-            m.SetFloat("_Cull",original.GetFloat("_CullMode"));
-            var normal=original.GetTexture("_NormalMap");
+            m.SetFloat("_Cull",original.GetFloat("_Cull"));
+            var normal=original.GetTexture("_BumpMap");
             m.SetTexture("_BumpMap",normal);
             if(normal){
-                m.SetFloat("_BumpScale",original.GetFloat("_NormalScale"));
+                m.SetFloat("_BumpScale",original.GetFloat("_BumpScale"));
                 m.EnableKeyword("_NORMALMAP");
             }
             else m.DisableKeyword("_NORMALMAP");
-            if(cutout)m.SetFloat("_Cutoff",original.GetFloat("_AlphaCutoff"));
+            if(cutout)m.SetFloat("_Cutoff",original.GetFloat("_Cutoff"));
             return m;
         }
         static bool Inside(float u,float v,Vector4[] regions){
