@@ -184,7 +184,19 @@ namespace Amherst
             side15RaceLine="";side15RaceStamp=-1;
         }
 
+        void Side15NoteDay(){
+            float hour=Valley.Hour;
+            if(side15DayHour>=0f&&Homes16Host.Homes16CrossedMidnight(side15DayHour,hour))System.Array.Clear(side15RacePaid,0,side15RacePaid.Length);
+            side15DayHour=hour;
+        }
+
+        int Side15RaceRacers(Homecoming game,int race){
+            if(game.Coop16Racing(race))return 1+game.Coop16RaceOthers(race);
+            return 1+Side15RivalCount;
+        }
+
         void Side15RacesTick(Homecoming game,float dt){
+            Side15NoteDay();
             side15NearRace=game.Side15Walking?-1:Side15NearestRace(game.Side15Player,28);
             if(!side15RaceOn||side15Race<0||dt<=0){Side15RaceText();return;}
             if(game.Side15Walking){Side15RaceClear(true);return;}
@@ -262,7 +274,12 @@ namespace Amherst
             int race=side15Race;
             float time=side15RaceClock;
             if(side15Best[race]<=0||time<side15Best[race])side15Best[race]=time;
-            int pay=place==1?Side15RacePrize[race]:place==2?Side15RacePrize[race]/2:place==3?Side15RacePrize[race]/4:20;
+            int racers=Side15RaceRacers(game,race);
+            int last=racers>1?0:20;
+            int pay=place==1?Side15RacePrize[race]:place==2?Side15RacePrize[race]/2:place==3?Side15RacePrize[race]/4:last;
+            // A day is worth the full prize once: a better place later that day is topped up, a repeat pays a quarter.
+            int full=pay;pay=Mathf.Max(full-side15RacePaid[race],full/4);
+            side15RacePaid[race]=Mathf.Max(side15RacePaid[race],full);
             Side15Pay(game,pay,"race");game.Coop16RaceFinished(race);
             if(place==1&&side15RaceWon[race]==0){side15RaceWon[race]=1;side15RaceWins++;}
             Side15ChimePlay(side15RaceClip,.6f);
