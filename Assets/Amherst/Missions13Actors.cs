@@ -21,7 +21,7 @@ namespace Amherst
             public readonly List<Material> own=new List<Material>();
         }
         sealed class Missions13Actor {
-            public bool here,aboard,arrived,down,snap;
+            public bool here,aboard,arrived,down,snap,settled;
             public A13.Stuff kind;
             public string model="",name="";
             public A13.Order order;
@@ -243,6 +243,7 @@ namespace Amherst
             a.name=def.Who>=0?missions13Book.People[def.Who].Name:"";
             a.facing=a.endFacing=facing;
             a.at=a.target=def.Is==A13.Stuff.Vehicle?at:Missions13Spot(at);
+            a.settled=town.Tile(at)!=null;
             if(def.Is==A13.Stuff.Person)a.body=Missions13Person(def.Model,missions13Book.People[def.Who].Id);
             else if(def.Is==A13.Stuff.Thing)a.body=Missions13Thing(def.Model);
             else{a.shape=Missions13ShapeOf(def.Model);a.paint=(a.id*5+a.shape*3+1)%12;}
@@ -257,9 +258,10 @@ namespace Amherst
             switch(told.Order){
                 case A13.Order.Stand:
                     a.endFacing=facing;
-                    if(was==A13.Order.Ride&&a.aboard){a.aboard=false;a.at=Missions13Door();}
+                    if(was==A13.Order.Ride&&a.aboard){a.aboard=false;a.at=Coop16Out(a);}
                     if(told.Place>=0){
                         a.target=a.kind==A13.Stuff.Vehicle?goal:Missions13Spot(goal);
+                        a.settled=town.Tile(goal)!=null;
                         if(a.kind!=A13.Stuff.Person){a.at=a.target;a.facing=facing;a.liftIn=0;}
                     }else a.target=a.at;
                     break;
@@ -292,7 +294,7 @@ namespace Amherst
             a.here=false;
             if(a.kind==A13.Stuff.Thing||a.aboard&&a.kind!=A13.Stuff.Person){Missions13Destroy(a.body);a.body=null;return;}
             // People walk off; they and vehicles go once nobody is looking.
-            if(a.aboard){a.at=Missions13Door();a.aboard=false;}
+            if(a.aboard){a.at=Coop16Out(a);a.aboard=false;}
             var left=new Missions13Actor{id=a.id+16,kind=a.kind,at=a.at,facing=a.facing,body=a.body,shape=a.shape,paint=a.paint,travel=a.travel,wait=0};
             a.body=null;
             missions13Leaving.Add(left);
@@ -313,12 +315,19 @@ namespace Amherst
                 // From a friend's seat nothing is left behind, and nothing is delivered either.
                 if(k==missions13LoanActor){at=aboard14?player:walking?parked:player;facing=walking?parkedHeading:heading;}
                 else if(a.aboard){at=walking&&!aboard14?parked:player;}
+                Coop16ActorAt(k,a,ref at,ref facing);
                 w.Actors[k]=new A13.Seen{Here=true,Aboard=a.aboard&&!aboard14,Arrived=a.arrived,Down=a.down,X=at.x,Y=at.y,Heading=facing*Mathf.Rad2Deg};
             }
         }
         // The person close enough to speak to.
         int Missions13Listener(){
             if(missions13.State!=A13.State.Running||aboard14)return -1;
+            // Whoever the step wants spoken to comes before whoever merely stands nearer.
+            foreach(var c in missions13.Now.Steps[missions13.StepIndex].Need){
+                if(c.Is!=A13.Is.Talk)continue;
+                var a=missions13Actors[c.Actor];
+                if(a.here&&!a.aboard&&Vector2.Distance(player,a.at)<=4)return c.Actor;
+            }
             int best=-1;float near=4;
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
@@ -332,8 +341,9 @@ namespace Amherst
         // ---------------------------------------------------------------- movement
         void Missions13ActorsTick(float dt){
             // Where the player has driven, for those who follow.
-            if(!walking&&(missions13TrailCount==0||(player-missions13Trail[(missions13TrailCount-1)&255]).sqrMagnitude>4)){
-                missions13Trail[missions13TrailCount&255]=player;missions13TrailCount++;
+            var lead=Coop16Lead(out bool drives);
+            if(drives&&(missions13TrailCount==0||(lead-missions13Trail[(missions13TrailCount-1)&255]).sqrMagnitude>4)){
+                missions13Trail[missions13TrailCount&255]=lead;missions13TrailCount++;
             }
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
@@ -357,6 +367,7 @@ namespace Amherst
         }
         void Missions13Act(Missions13Actor a,int k,float dt){
             if(k==missions13LoanActor){a.at=walking?parked:player;a.facing=walking?parkedHeading:heading;return;}
+            if(Coop16Act(a,k,dt))return;
             a.speed=0;
             // Struck by the player's car.
             if(a.kind==A13.Stuff.Person&&!a.aboard&&!walking&&Mathf.Abs(speed)>4){
@@ -364,6 +375,12 @@ namespace Amherst
                 if(Mathf.Abs(Vector2.Dot(v,f))<2.2f&&Mathf.Abs(v.x*f.y-v.y*f.x)<1)a.down=true;
             }
             if(a.down)return;
+            // Placed where nothing was loaded yet: nothing could say whether that was inside a wall. Ask again.
+            if(!a.settled&&a.order==A13.Order.Stand&&a.kind!=A13.Stuff.Vehicle&&town.Tile(a.target)!=null){
+                bool there=a.at==a.target;
+                a.target=Missions13Spot(a.target);if(there)a.at=a.target;
+                a.settled=true;a.liftIn=0;
+            }
             switch(a.order){
                 case A13.Order.Stand:
                     if(a.kind==A13.Stuff.Person&&(a.target-a.at).sqrMagnitude>.3f){
@@ -502,7 +519,7 @@ namespace Amherst
             for(int i=list.Count-1;i>=0;i--)if(list[i].paint>=12000)list.RemoveAt(i);
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
-                if(a.here&&!a.aboard&&a.kind==A13.Stuff.Vehicle&&k!=missions13LoanActor)Missions13Car(a);
+                if(a.here&&!a.aboard&&a.kind==A13.Stuff.Vehicle&&k!=missions13LoanActor&&!Coop16Loaned(k))Missions13Car(a);
             }
             foreach(var a in missions13Leaving)if(a.kind==A13.Stuff.Vehicle)Missions13Car(a);
             if(missions13LoanActor>=0&&car!=null)
@@ -526,10 +543,11 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- the borrowed vehicle
-        // A vehicle with no driver of its own is the player's to take.
+        // A vehicle some step asks the player to be in is theirs to take. A rival or a stuck car is not.
         bool Missions13Borrowable(int k){
-            var def=missions13.Now.Actors[k];
-            return missions13Actors[k].here&&def.Is==A13.Stuff.Vehicle&&def.Who<0;
+            if(!missions13Actors[k].here||missions13.Now.Actors[k].Is!=A13.Stuff.Vehicle)return false;
+            foreach(var step in missions13.Now.Steps)foreach(var c in step.Need)if(c.Is==A13.Is.In&&c.Actor==k)return true;
+            return false;
         }
         // The player's car becomes the borrowed one, where that one stands. Only on foot.
         void Missions13LendAt(int k){
@@ -562,7 +580,7 @@ namespace Amherst
             // F beside a borrowable vehicle gets into it.
             if(missions13.State==A13.State.Running&&missions13LoanActor<0&&Tap(missions13CarKey)){
                 for(int k=0;k<missions13.CastCount;k++){
-                    if(!Missions13Borrowable(k))continue;
+                    if(!Missions13Borrowable(k)||Coop16Loaned(k))continue;
                     var at=missions13Actors[k].at;
                     if(Vector2.Distance(player,at)>5)continue;
                     // The coupe may have answered the same key: the nearer one wins.

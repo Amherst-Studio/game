@@ -116,6 +116,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ input and swing
         bool Street13PunchPressed(){
+            if(coop16Menu)return false;            // a click in a menu over a running world
             if(testing)return castTaps.Contains(Key.Z);
             var pad=Gamepad.current;
             if(pad!=null&&pad.buttonWest.wasPressedThisFrame)return true;
@@ -129,7 +130,7 @@ namespace Amherst
         }
         void Street13FightTick(float dt){
             street13SinceSwing+=dt;
-            bool can=walking&&!inspecting&&!Move10Busy&&!Move10Limp;
+            bool can=Feet13&&!inspecting&&!Move10Busy&&!Move10Limp;
             if(Street13PunchPressed()&&can&&street13Swing<0){
                 street13Combo=street13SinceSwing<Street13ComboWindow?street13Combo%3+1:1;
                 street13Swing=0;street13Landed=false;
@@ -137,7 +138,7 @@ namespace Amherst
             }
             if(street13Swing>=0){
                 street13Swing+=dt;
-                if(!street13Landed&&street13Swing>=Street13PunchAt){street13Landed=true;if(walking)Street13Land();}
+                if(!street13Landed&&street13Swing>=Street13PunchAt){street13Landed=true;if(Feet13)Street13Land();}
                 if(street13Swing>=Street13PunchTime+(street13Bat?.16f:0)){street13Swing=-1;street13SinceSwing=0;}
             }
             Street13PeopleTick(dt);
@@ -211,14 +212,14 @@ namespace Amherst
                 p.clock+=dt;p.swing=Mathf.Max(0,p.swing-dt);
                 if(p.mode==1&&p.clock>6)p.mode=0;
                 else if(p.mode==2&&f.rag==null){
-                    if(Valley.Hash01(f.id,881)<.3f&&walking&&(f.map-player).sqrMagnitude<100){
+                    if(Valley.Hash01(f.id,881)<.3f&&Feet13&&(f.map-player).sqrMagnitude<100){
                         p.mode=3;p.clock=0;f.pinned=true;f.flee=f.gawk=0;
                     }else{p.mode=0;Street13Flee(f,f.map-player,player);}
                 }else if(p.mode==3){
                     var to=player-f.map;
                     float d=to.magnitude;
                     if(f.rag!=null){p.mode=2;f.pinned=false;}
-                    else if(!walking||d>18||p.clock>25){p.mode=0;Street13Flee(f,-to,player);}
+                    else if(!Feet13||d>18||p.clock>25){p.mode=0;Street13Flee(f,-to,player);}
                     else{
                         f.heading=FolkTurn(f.heading,Heading(to),8*dt);
                         Rag10Walk(f,d>1.15f?to/d*2.6f:default,dt,false);
@@ -238,7 +239,7 @@ namespace Amherst
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive||f.rag==null||f.rag.rising||street13Counted[i]==f.id)continue;
-                if(walking||Mathf.Abs(speed)<2.5f||(f.map-player).sqrMagnitude>36)continue;
+                if(Feet13||Mathf.Abs(Pace13)<2.5f||(f.map-player).sqrMagnitude>36)continue;
                 street13Counted[i]=f.id;
                 Street13Crime(Street13HeatRunOver,1,f.id);
             }
@@ -248,7 +249,7 @@ namespace Amherst
                 if(!street13Drops[i].on)continue;
                 street13Drops[i].age+=dt;
                 if(street13Drops[i].age>60){street13Drops[i].on=false;continue;}
-                if(walking&&!Move10Limp&&(street13Drops[i].map-player).sqrMagnitude<1.3f*1.3f){
+                if(Feet13&&!Move10Limp&&(street13Drops[i].map-player).sqrMagnitude<1.3f*1.3f){
                     street13Drops[i].on=false;
                     StreetPay(street13Drops[i].amount,"picked up");
                 }
@@ -261,7 +262,7 @@ namespace Amherst
                     street13BatSet[i]=true;
                     street13BatAt[i]=SidewalkNear(spot,out var walk)&&!town.Blocked(walk,.3f)?walk:spot;
                 }
-                if(walking&&!street13Bat&&!Move10Limp&&(street13BatAt[i]-player).sqrMagnitude<1.3f*1.3f){
+                if(Feet13&&!street13Bat&&!Move10Limp&&(street13BatAt[i]-player).sqrMagnitude<1.3f*1.3f){
                     street13Bat=true;street13BatAway[i]=90;
                     Tell("You picked up a bat  /  Click to swing",3);
                 }
@@ -301,7 +302,7 @@ namespace Amherst
                     Matrix4x4.TRS(street13Drops[i].at,Quaternion.Euler(0,i*47,0),new Vector3(.17f,.04f,.085f)));
             }
             // Additive on a freshly posed skeleton: never while time stands still.
-            bool mine=walking&&walker.gameObject.activeSelf&&!Move10Limp;
+            bool mine=Feet13&&walker.gameObject.activeSelf&&!Move10Limp;
             if(dt>0&&mine&&street13Swing>=0)
                 Street13Arm(activePerson,street13Bat?4:street13Combo,street13Swing/(Street13PunchTime+(street13Bat?.16f:0)));
             if(dt>0&&folkReady)for(int i=0;i<street13People.Length;i++){

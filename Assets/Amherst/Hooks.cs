@@ -289,7 +289,7 @@ namespace Amherst
         // Homecoming.Update, immediately after dt is known.
         void BeginHooks(float dt,float elapsed){
             Game=this;
-            bool paused=page!=0||cleanFrame;
+            bool paused=page!=0&&!Coop16Runs||cleanFrame;
             Valley.Page=page;Valley.Paused=paused;Valley.Muted=mute||page!=0;
             Valley.RealDt=elapsed;Valley.Dt=paused?0:dt;Valley.Time+=Valley.Dt;Valley.Frame++;
             if(Valley.TakeWeather(out int wanted,out bool jump)){
@@ -374,6 +374,7 @@ namespace Amherst
             Valley.CarPos=car.position;Valley.CarRot=car.rotation;Valley.CarBody=car;
             if(Valley.Classic)return;
             GeometryUtility.CalculateFrustumPlanes(lens,Valley.Planes);
+            if(Plain16.AllRound)Plain16.Around(Valley.Planes);
             if((player-surfaceAt).sqrMagnitude>.09f){
                 surfaceAt=player;
                 Valley.OnSurface=floor!=null?Valley.Ground.Concrete:
@@ -445,7 +446,7 @@ namespace Amherst
             if(Valley.Classic)return;
             governorOff=testing||Valley.Has("-quality")||Valley.Off("governor");
             town.host=this;
-            if(!testing&&PlayerPrefs.HasKey(ExtrasKey)){
+            if(!testing&&!coop16ServerOn&&PlayerPrefs.HasKey(ExtrasKey)){
                 try{extras.FromJson(PlayerPrefs.GetString(ExtrasKey));}
                 catch(Exception e){Debug.LogWarning("AMHERST valley save unreadable: "+e.Message);}
             }

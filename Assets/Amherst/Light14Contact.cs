@@ -57,6 +57,7 @@ namespace Amherst
         }
         // The townsfolk's blobs: origin at the feet, x and z scaled by the person's size.
         bool ContactFolk14(Matrix4x4[] blobs,int count){
+            if(plainLight)return true;
             if(!light14Shown||!contactMaterial||L14.Get("contact",1)<=0)return false;
             int n=Mathf.Min(count,ContactMost);
             for(int i=0;i<n;i++){

@@ -31,7 +31,7 @@ namespace Amherst
         static readonly Vector2[] street13BatSpots={new Vector2(662,-1000),new Vector2(-380,1560),new Vector2(-1155,83)};
 
         // ------------------------------------------------------------ state
-        bool street13On,street13WasWalking;
+        bool street13On,street13WasWalking,street13Aboard,street13Probing;
         float street13Health=Street13MaxHealth,street13Calm=99;
         int street13Cash=Street13StartCash,street13Stars;
         float street13Heat;
@@ -53,15 +53,17 @@ namespace Amherst
             int was=street13Stars;
             street13Stars=Mathf.Clamp(stars,0,5);street13Heat=street13Stars;
             street13Hidden=0;street13Changed=false;
-            if(street13Stars==0){street13Searching=false;Street13PoliceClear();}
+            if(street13Stars==0){street13Searching=false;Street13PoliceClear();Coop16Cleared();}
             else if(was==0){street13LastSeen=player;street13Searching=false;}
         }
         internal bool StreetInOtherCar{get{return street13Other;}}
 
         // ------------------------------------------------------------ hooks
         partial void PlayStart(){
+            Gfx15PlayStart();              // a hook has one owner; Gfx15.cs needs this one too
             street13On=!Valley.Off("street");
             if(!street13On)return;
+            street13Probing=Valley.Has("-street13Probe");
             Street13CarsStart();
             Street13FightStart();
             Street13PoliceStart();
@@ -69,7 +71,7 @@ namespace Amherst
             street13WasWalking=walking;
             Street13Watch();
             Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers, {street13BatSpots.Length} bat places");
-            if(Valley.Has("-street13Probe"))gameObject.AddComponent<Street13Runner>().Begin(this);
+            if(street13Probing)gameObject.AddComponent<Street13Runner>().Begin(this);
         }
         partial void PlayLoad(Valley.Store store){
             if(!street13On)return;
@@ -85,6 +87,12 @@ namespace Amherst
         }
         partial void PlayTick(float dt){
             if(!street13On||dt<=0)return;
+            // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
+            if(aboard14){
+                if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();}
+                street13WasWalking=false;return;
+            }
+            if(street13Aboard){street13Aboard=false;Street13Watch();}
             if(street13Outcome!=0){
                 Street13OutcomeStep(dt);
                 // The world holds still around the fade: keep what is ours on the road.
@@ -98,14 +106,15 @@ namespace Amherst
             street13WasWalking=walking;
         }
         partial void PlayLate(float dt){
-            if(!street13On)return;
+            Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
+            if(!street13On||aboard14)return;
             Street13HideOwnCar();
             Street13FightLate(dt);
             Street13PoliceLate(dt);
             Street13HudClock(dt);
         }
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
-            if(!street13On||street13Outcome==0)return;
+            if(!street13On||aboard14||street13Outcome==0)return;
             gas=turn=0;handbrake=true;run=false;
         }
         partial void PlayReset(){
@@ -118,6 +127,7 @@ namespace Amherst
             street13LastSeen=player;
         }
         partial void PlayDispose(){
+            Gfx15PlayDispose();              // a hook has one owner; Gfx15.cs needs this one too
             Street13CarsDispose();
             Street13FightDispose();
             Street13PoliceDispose();
@@ -132,7 +142,7 @@ namespace Amherst
             street13SeenFall=m10LastLandFall;street13LastSpeed=speed;
         }
         void Street13Hurt(float amount){
-            if(amount<=0||street13Outcome!=0)return;
+            if(amount<=0||Coop16Harm(amount)||street13Outcome!=0)return;
             street13Health=Mathf.Max(0,street13Health-amount);
             street13Calm=0;street13Flash=.5f;
         }
@@ -175,7 +185,7 @@ namespace Amherst
         }
         // weight: how much it adds. least: the level it raises to at once. victim: a folk id that cannot be its own witness.
         void Street13Crime(float weight,float least,int victim=-1){
-            if(street13Outcome!=0||!Street13Witnessed(player,victim))return;
+            if(Coop16Crime(weight,least,victim)||street13Outcome!=0||!Street13Witnessed(player,victim))return;
             street13Heat=Mathf.Min(5.5f,Mathf.Max(street13Heat+weight,least));
             int stars=Mathf.Min(5,Mathf.FloorToInt(street13Heat));
             street13Hidden=0;street13Changed=false;
@@ -187,7 +197,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ knocked out, arrested
         void Street13Begin(int outcome){
-            if(street13Outcome!=0)return;
+            if(Coop16Arrested(outcome)||street13Outcome!=0)return;
             street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
             if(outcome==1)street13KnockOuts++;else street13Arrests++;
             if(!walking){speed=0;cruise=false;ParkPhysics();}

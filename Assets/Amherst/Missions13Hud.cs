@@ -144,11 +144,17 @@ namespace Amherst
             if(e.Of>0&&e.Count*100+e.Of!=missions13CountWas){missions13CountWas=e.Count*100+e.Of;missions13Counted=e.Count+" of "+e.Of;}
             Missions13Columns();
         }
+        MaterialPropertyBlock missions13Ink;
         void Missions13Column(Material ink,Vector2 at,float lift,float radius,float height){
             var foot=data.World(at,lift);
             float far=Valley.CamDistance2(foot);
             if(far>135*135||!Valley.Visible(foot+Vector3.up*height*.5f,height*.5f+radius))return;
-            var rp=new RenderParams(ink){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
+            // Fades out as the camera comes near or stands inside: from there it would cover the screen.
+            float near=Mathf.Clamp01((new Vector2(foot.x-Valley.CamPos.x,foot.z-Valley.CamPos.z).magnitude-radius-2.5f)/9);
+            if(near<=0)return;
+            missions13Ink??=new MaterialPropertyBlock();
+            missions13Ink.SetColor("_UnlitColor",ink.GetColor("_UnlitColor")*(.6f*near));
+            var rp=new RenderParams(ink){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,matProps=missions13Ink};
             Graphics.RenderMesh(rp,missions13Tube,0,Matrix4x4.TRS(foot,Quaternion.identity,new Vector3(radius,height,radius)));
         }
         void Missions13Columns(){

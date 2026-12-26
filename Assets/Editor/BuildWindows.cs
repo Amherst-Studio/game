@@ -11,7 +11,8 @@ using UnityEngine.Rendering;
 public static class BuildWindows
 {
     const BuildTarget Target=BuildTarget.StandaloneWindows64;
-    const string Output="../_builds/windows/Amherst.exe"; // relative to the project: outside the repository
+    // Relative to the project and outside the repository. AMHERST_BUILD names another folder, for a second build at the same time.
+    static string Output=>(System.Environment.GetEnvironmentVariable("AMHERST_BUILD")??"../_builds/windows")+"/Amherst.exe";
 
     [MenuItem("Amherst/Build for Windows")]
     public static void Player(){

@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Amherst.Net16;
+using static Amherst.WorldData;
+
+// Co-op for two to four players (transport: Net16*.cs). The host has authority over the shared
+// world, each player over their own body and vehicle. This file: the session, what it sends and
+// hears, and the few questions the rest of the game asks. Coop16Players/World/Missions/Menu/Probe
+// hold the rest. Off with -nocoop. Nothing here runs, and no socket is open, until somebody
+// hosts, searches or joins.
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        // Message kinds. S: from the host only. C: from a guest only.
+        const byte C16Player=1,C16Start=2,C16Roster=3,C16Clock=4,C16Cars=5,C16Folk=6,C16Police=7,C16Mission=8,C16Event=9,
+            C16Punch=20,C16Crime=21,C16Outcome=22,C16TookCar=23,C16MapCar=24,C16Act=25,C16Hit=26,C16Hurt=27,C16Arrest=28,C16Race=30,C16Probe=31;
+        const float Coop16Edge=40000,Coop16Full=350;
+
+        Net16Session coop16;
+        bool coop16On,coop16Client,coop16Menu;
+        readonly Net16Writer coop16Out=new Net16Writer(Net16Session.MaxMessage);
+        float coop16SendClock;int coop16Tick;
+        string coop16Line="",coop16Why="";float coop16LineUntil;
+        bool coop16Background;
+
+        internal bool Coop16Runs=>coop16On;
+        int Coop16Me=>coop16==null?0:coop16.MyId;
+        static double Coop16Now=>Time.realtimeSinceStartupAsDouble;
+        static int Coop16Stamp=>(int)((long)(Time.realtimeSinceStartupAsDouble*1000)&0x7fffffff);
+
+        // ------------------------------------------------------------ what the rest of the game asks
+        // Keys that must not reach the game: everything typed into the menu, everything while a
+        // menu is open over a running world, and the clock and weather keys of a guest.
+        bool Coop16Mask(Key key){
+            if(coop16==null)return false;
+            if(key==Key.Escape||key==Key.Enter&&page!=Coop16PageId)return false;
+            if(page==Coop16PageId||coop16On&&typing||coop16Menu)return true;
+            return coop16Client&&(key==Key.T||key==Key.Y);
+        }
+
+        // ------------------------------------------------------------ starting and stopping
+        uint coop16Content;
+        uint Coop16Hash(){
+            if(coop16Content!=0)return coop16Content;
+            uint h=2166136261u;
+            void Mix(string s){foreach(char c in s){if(c=='\r')continue;h=(h^c)*16777619u;}}
+            Mix(Application.version);Mix("coop16/1 roads "+data.roads.Length+" stops "+data.stops.Length);
+            try{
+                string folder=Path.Combine(Application.streamingAssetsPath,"Activities");
+                var files=Directory.GetFiles(folder,"*.json",SearchOption.AllDirectories);
+                Array.Sort(files,StringComparer.Ordinal);
+                foreach(var f in files){Mix(Path.GetFileName(f));Mix(File.ReadAllText(f));}
+            }catch(Exception e){Debug.LogWarning("AMHERST coop content: "+e.Message);}
+            return coop16Content=h==0?1u:h;
+        }
+        static string Coop16UserName(){
+            var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-coop16Name");
+            if(at>=0&&at+1<args.Length)return Net16Session.CleanName(args[at+1]);
+            return Net16Session.CleanName(PlayerPrefs.GetString("coop16.name","Player"));
+        }
+        Net16Session Coop16Session(){
+            Coop16Stop();
+            var s=new Net16Session(new Net16Udp{Bind=coop16Bind});
+            s.Message=Coop16Hear;s.Joined=Coop16Joined;s.Left=Coop16Left;
+            return coop16=s;
+        }
+        bool Coop16Host(int port,string code=null){
+            if(Valley.Off("coop"))return false;
+            var s=Coop16Session();
+            if(!s.Host(port,coop16MyName,Coop16Hash(),code,out string error)){coop16Why="Could not host: "+error;Coop16Stop();return false;}
+            coop16Address=Net16Udp.LocalAddress();
+            Coop16Begin(false);
+            Debug.Log($"AMHERST coop hosting port {port}");
+            return true;
+        }
+        bool Coop16Join(Net16Address address,string code){
+            if(Valley.Off("coop"))return false;
+            var s=Coop16Session();
+            if(!s.Join(address,code,coop16MyName,Coop16Hash(),out string error)){coop16Why=error;Coop16Stop();return false;}
+            coop16Why="Calling "+address.Host+" ...";
+            return true;
+        }
+        void Coop16Search(){
+            if(Valley.Off("coop"))return;
+            var s=Coop16Session();
+            if(!s.Search(Net16Session.DefaultPort,Coop16Hash(),out string error)){coop16Why="Could not look: "+error;Coop16Stop();}
+        }
+        void Coop16Begin(bool client){
+            coop16On=true;coop16Client=client;coop16Why="";
+            coop16Background=Application.runInBackground;Application.runInBackground=true;
+            coop16SendClock=0;coop16Tick=0;
+            Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();
+        }
+        // Leaves the session, if any, and gives single player back its own world.
+        void Coop16Stop(){
+            if(coop16==null)return;
+            bool was=coop16On,guest=coop16Client;
+            var s=coop16;coop16=null;s.Message=null;s.Joined=null;s.Left=null;s.Close();
+            coop16On=coop16Client=coop16Menu=false;
+            if(!was)return;
+            Application.runInBackground=coop16Background;
+            Coop16MissionEnd(guest);
+            Coop16WorldEnd(guest);
+            Coop16PlayersEnd();
+        }
+        void Coop16Dispose(){
+            if(coop16==null)return;
+            var s=coop16;coop16=null;coop16On=coop16Client=false;s.Message=null;s.Left=null;s.Close();
+        }
+        void Coop16Say(string line){coop16Line=line;coop16LineUntil=Time.unscaledTime+4;Debug.Log("AMHERST coop: "+line);}
+
+        static string Coop16ReasonText(Net16Reason why){
+            switch(why){
+                case Net16Reason.WrongCode:return "Wrong session code";
+                case Net16Reason.Full:return "That game is full (four players)";
+                case Net16Reason.Version:return "The other game speaks a different version";
+                case Net16Reason.Content:return "The other game has different content";
+                case Net16Reason.TooManyTries:return "Too many wrong codes; wait a minute";
+                case Net16Reason.NoAnswer:return "No answer at that address";
+                case Net16Reason.Kicked:return "The host removed you";
+                case Net16Reason.HostClosed:return "The host ended the game";
+                case Net16Reason.TimedOut:return "Connection lost";
+                case Net16Reason.BadPackets:return "Connection dropped: bad packets";
+                default:return "Left the game";
+            }
+        }
+
+        // ------------------------------------------------------------ session events
+        void Coop16Joined(int id){
+            if(coop16.State==Net16State.Joined){Coop16Begin(true);return;}
+            var peer=coop16.Peers[id];coop16Gen[id]++;
+            Coop16Say(peer.Name+" joined");
+            var w=Coop16Begin16(C16Start);
+            var at=walking?parked:player;
+            float bearing=walking?bodyAngle:heading;
+            if(walking)at=player;
+            if(coop16ServerOn){
+                // Beside whoever is here already, else where the town begins.
+                int first=Coop16ServerFirst();
+                at=first>0?coop16Guests[first].map:coop16ServerSpawn;bearing=first>0?coop16Guests[first].heading:coop16ServerSpawnHeading;
+                Coop16ServerJoined(id);
+            }
+            w.F32(at.x);w.F32(at.y);w.F32(bearing);
+            w.F32(Valley.Hour);w.Byte(weather);w.F32(rain);
+            coop16.Send(id,w.Data,w.Length,true);
+            Coop16SendMapCars(id);
+            coop16RosterClock=0;
+        }
+        void Coop16Left(int id,Net16Reason why){
+            if(coop16Client){
+                coop16Why=Coop16ReasonText(why);
+                Coop16Stop();Coop16Say(coop16Why);Tell(coop16Why,6);
+                return;
+            }
+            if(coop16ServerOn)Coop16ServerLeft(id,why);
+            var g=coop16Guests[id];
+            Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));
+            Coop16Forget(id);coop16RosterClock=0;
+        }
+        Net16Writer Coop16Begin16(byte kind){var w=coop16Out.Reset();w.Byte(kind);return w;}
+        // To the host from a guest, to everybody from the host.
+        void Coop16Send(Net16Writer w,bool reliable=true){
+            if(!coop16On||!w.Ok)return;
+            if(coop16Client)coop16.Send(0,w.Data,w.Length,reliable);else coop16.SendAll(w.Data,w.Length,reliable);
+        }
+
+        void Coop16Hear(int from,Net16Reader r){
+            try{
+                int kind=r.Byte();
+                bool fromHost=coop16Client;
+                if(!coop16On)return;
+                switch(kind){
+                    case C16Player:Coop16HearPlayer(from,r);break;
+                    case C16Start:if(fromHost)Coop16HearStart(r);break;
+                    case C16Roster:if(fromHost)Coop16HearRoster(r);break;
+                    case C16Clock:if(fromHost)Coop16HearClock(r);break;
+                    case C16Cars:if(fromHost)Coop16HearCars(r);break;
+                    case C16Folk:if(fromHost)Coop16HearFolk(r);break;
+                    case C16Police:if(fromHost)Coop16HearPolice(r);break;
+                    case C16Mission:if(fromHost)Coop16HearMission(r);break;
+                    case C16Event:if(fromHost)Coop16HearEvent(r);break;
+                    case C16Punch:if(!fromHost)Coop16HearPunch(from,r);break;
+                    case C16Crime:if(!fromHost)Coop16HearCrime(from,r);break;
+                    case C16Outcome:if(!fromHost)coop16Guests[from].stars=0;break;
+                    case C16TookCar:if(fromHost)Coop16HearTaken(r);else Coop16HearTook(from,r);break;
+                    case C16MapCar:Coop16HearMapCar(from,r);break;
+                    case C16Act:if(!fromHost)Coop16HearAct(from,r);break;
+                    case C16Hit:if(!fromHost){float h=r.F32(0,100);if(r.Ok)coop16Guests[from].hit=Mathf.Max(coop16Guests[from].hit,h);}break;
+                    case C16Hurt:if(fromHost){float h=r.F32(0,100);if(r.Ok)Street13Hurt(h);}break;
+                    case C16Arrest:if(fromHost)Street13Begin(2);break;
+                    case C16Race:Coop16HearRace(from,r);break;
+                    case C16Probe:if(coop16ServerOn)Coop16Relay(from,r);else Coop16HearProbe(from,r);break;
+                    default:r.Ok=false;break;
+                }
+                if(!r.Ok&&coop16ServerOn&&coop16On)Coop16ServerBad(from);
+                if(!r.Ok&&coop16!=null&&coop16On&&++coop16.Peers[from].Bad>24){
+                    if(coop16Client){coop16Why="Connection dropped: bad packets";Coop16Stop();}else coop16.Kick(from);
+                }
+            }catch(Exception e){
+                Debug.LogException(e);
+            }
+        }
+
+        // A server passes what the two-guest probe says on to the others.
+        void Coop16Relay(int from,Net16Reader r){
+            var w=coop16Out.Reset();w.Bytes(r.Data,r.At-1,r.End-r.At+1);
+            coop16.SendAll(w.Data,w.Length,true,from);
+        }
+
+        // ------------------------------------------------------------ each frame
+        // Before the play block: what arrived is taken in.
+        void Coop16Pre(float dt){
+            if(coop16==null)return;
+            coop16.Update(Coop16Now);
+            if(coop16==null)return;
+            if(coop16.State==Net16State.Searching&&page!=Coop16PageId){Coop16Stop();return;}
+            if(coop16.State==Net16State.Failed){coop16Why=Coop16ReasonText(coop16.Reason);Debug.Log("AMHERST coop: "+coop16Why);Coop16Stop();}
+        }
+        // After the camera: show the others, and send.
+        void Coop16Frame(float dt){
+            if(coop16==null)return;
+            if(coop16On){
+                Coop16PlayersFrame(dt);
+                coop16SendClock-=Time.unscaledDeltaTime;
+                if(coop16SendClock<=0){
+                    coop16SendClock=Mathf.Max(0,coop16SendClock+.05f);coop16Tick++;
+                    Coop16SendPlayers();
+                    if(!coop16Client){Coop16SendRoster();Coop16SendWorld();Coop16SendMission();}
+                }
+                Coop16ProbeFrame();
+            }
+            coop16.Flush();
+        }
+    }
+}
