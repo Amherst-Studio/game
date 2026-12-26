@@ -168,6 +168,70 @@ namespace Amherst
             return false;
         }
 
+        static void HoldCameraAtEdge(Homecoming game, Vector3 headW, Vector3 backDirXZ, float dist, float fovDeg, float aspect, float wantVpX)
+        {
+            Vector3 eye = new Vector3(headW.x, headW.y - 0.12f, headW.z) + backDirXZ * dist;
+            Vector3 dirToHead = new Vector3(headW.x - eye.x, 0f, headW.z - eye.z);
+            if (dirToHead.sqrMagnitude < 1e-4f) dirToHead = Vector3.forward;
+            else dirToHead.Normalize();
+
+            float tanHalfH = Mathf.Tan(fovDeg * 0.5f * Mathf.Deg2Rad) * aspect;
+            // Positive rotation around +Y turns the camera clockwise (right), moving the head left in the viewport.
+            // With level pitch, vp.x = 0.5 + 0.5 * (-tan(deltaYaw) / tanHalfH) == wantVpX.
+            float deltaRad = Mathf.Atan((1f - 2f * wantVpX) * tanHalfH);
+            Vector3 forward = Quaternion.AngleAxis(deltaRad * Mathf.Rad2Deg, Vector3.up) * dirToHead;
+            game.HoldCamera(eye, eye + forward * 10f, fovDeg);
+        }
+
+        static IEnumerator EnsureActiveBubble(Homecoming game, Talk16Host host, HashSet<int> tried, float deadline)
+        {
+            if (host.Active) yield break;
+            game.ReleaseCamera();
+            game.Talk16ProbeClearKeys();
+
+            // Try bumping a nearby speakable pedestrian first (urgent trigger, same as check 4).
+            for (int go = 0; go < 6 && !host.Active && Valley.Time < deadline; go++)
+            {
+                if (!FindNearbyFolk(game, host, true, true, out var target, tried))
+                    break;
+                tried.Add(target.id);
+                if (!PlaceBesideFolk(game, target, 1.45f)) continue;
+                yield return null;
+                yield return null;
+                game.Talk16ProbeHold(Key.W, true);
+                game.Talk16ProbeHold(Key.LeftShift, true);
+                float approachStart = Valley.Time;
+                while (!host.Active && Valley.Time - approachStart < 3.5f && Valley.Time < deadline)
+                {
+                    if (!game.Talk16ReadFolk(target.slot, out var cur) || cur.id != target.id) break;
+                    game.Talk16ProbeAim(Heading(cur.map - game.Talk16Player));
+                    yield return null;
+                }
+                game.Talk16ProbeClearKeys();
+            }
+
+            // Fallback: wait beside a nearby speakable pedestrian for an ordinary remark (same as check 3).
+            Talk16FolkInfo watch = default;
+            bool haveWatch = false;
+            while (!host.Active && Valley.Time < deadline)
+            {
+                if (!haveWatch || !game.Talk16ReadFolk(watch.slot, out watch)
+                    || (watch.map - game.Talk16Player).sqrMagnitude > 6.5f * 6.5f)
+                {
+                    if (FindNearbyFolk(game, host, true, false, out watch))
+                    {
+                        haveWatch = true;
+                        PlaceBesideFolk(game, watch, 3.6f);
+                    }
+                }
+                else
+                {
+                    game.Talk16ProbeAim(Heading(watch.map - game.Talk16Player));
+                }
+                yield return null;
+            }
+        }
+
         IEnumerator Talk16Run()
         {
             float startWall = Time.unscaledTime;
@@ -346,45 +410,72 @@ namespace Amherst
 
             // 5. Bubble stays inside the screen when its person is at the edge.
             bool edgeOk = false;
-            string edgeInfo = "no active bubble";
-            if (host.Active)
+            string edgeInfo = "no camera";
+            var cam = Valley.Cam != null ? Valley.Cam : game.GameCamera;
+            if (cam != null)
             {
-                var cam = Valley.Cam != null ? Valley.Cam : game.GameCamera;
-                if (cam != null)
-                {
-                    int testedEdges = 0;
-                    int nearEdgeConfirmed = 0;
-                    int edgeViolations = 0;
-                    float worstOut = 0f;
-                    int hudOverlaps = 0;
-                    float vFovRad = cam.fieldOfView * Mathf.Deg2Rad;
-                    float hHalfFov = Mathf.Atan(Mathf.Tan(vFovRad * 0.5f) * cam.aspect);
+                int testedEdges = 0;
+                int nearEdgeConfirmed = 0;
+                int edgeViolations = 0;
+                float worstOut = 0f;
+                int hudOverlaps = 0;
+                float leftVpX = -1f, rightVpX = -1f;
+                float realFov = cam.fieldOfView > 1f ? cam.fieldOfView : 53f;
+                var edgeTried = new HashSet<int>();
+                float edgeDeadline = Valley.Time + 45f;
 
-                    for (int side = -1; side <= 1; side += 2)
+                for (int sideIdx = 0; sideIdx < 2; sideIdx++)
+                {
+                    bool wantLeft = sideIdx == 0;
+                    float wantVpX = wantLeft ? 0.06f : 0.94f;
+                    bool measured = false;
+
+                    for (int attempt = 0; attempt < 5 && !measured && Valley.Time < edgeDeadline; attempt++)
                     {
+                        if (!host.Active)
+                            yield return EnsureActiveBubble(game, host, edgeTried, edgeDeadline);
                         if (!host.Active) break;
-                        Vector3 headW = host.ActiveHeadWorld;
-                        Vector2 speakerMap = new Vector2(headW.x, -headW.z);
-                        float toSpeaker = Heading(speakerMap - game.Talk16Player);
-                        float offset = side * hHalfFov * 0.88f;
-                        float wantVpX = side > 0 ? 0.05f : 0.95f;
+
+                        Vector3 headStart = host.ActiveHeadWorld;
+                        Vector3 backDirXZ = new Vector3(cam.transform.position.x - headStart.x, 0f, cam.transform.position.z - headStart.z);
+                        if (backDirXZ.sqrMagnitude < 0.01f)
+                            backDirXZ = new Vector3(-cam.transform.forward.x, 0f, -cam.transform.forward.z);
+                        if (backDirXZ.sqrMagnitude < 0.01f)
+                            backDirXZ = Vector3.back;
+                        backDirXZ.Normalize();
+
+                        int poseStartFrame = Time.frameCount;
+                        float aspect = cam.aspect > 0.1f ? cam.aspect : (float)Screen.width / Mathf.Max(1, Screen.height);
                         Vector3 lastVp = default;
-                        // Fine-tune aim so speaker sits near the left or right edge of the viewport.
-                        for (int step = 0; step < 45; step++)
+                        bool readyToMeasure = false;
+
+                        // Hold the camera using Valley.Cam's real FOV so the speaker sits at ~6% or ~94%
+                        // of the screen width, wait for LateHooks and OnGUI to draw at that pose, then measure.
+                        for (int f = 0; f < 10; f++)
                         {
-                            game.Talk16ProbeAim(toSpeaker + offset);
+                            if (!host.Active) break;
+                            HoldCameraAtEdge(game, host.ActiveHeadWorld, backDirXZ, 3.8f, realFov, aspect, wantVpX);
                             yield return null;
                             if (!host.Active) break;
+
                             lastVp = cam.WorldToViewportPoint(host.ActiveHeadWorld);
-                            if (lastVp.z > 0.2f && Mathf.Abs(lastVp.x - wantVpX) < 0.05f) break;
-                            offset += (lastVp.x - wantVpX) * hHalfFov * 0.16f;   // small steps: the camera follows with a delay
+                            bool freshDraw = host.LastDrawnFrame > poseStartFrame && host.LastDrawnFrame >= Time.frameCount - 2;
+                            bool onTargetEdge = lastVp.z > 0.2f && (wantLeft ? (lastVp.x >= 0f && lastVp.x <= 0.18f) : (lastVp.x >= 0.82f && lastVp.x <= 1f));
+                            if (f >= 2 && freshDraw && onTargetEdge)
+                            {
+                                readyToMeasure = true;
+                                break;
+                            }
                         }
-                        yield return null;
-                        if (host.Active && host.LastDrawnFrame >= Time.frameCount - 2)
+
+                        // Only measure a bubble drawn after the held camera took effect; if the line ended first, retry.
+                        bool hasFreshDraw = host.Active && host.LastDrawnFrame > poseStartFrame && host.LastDrawnFrame >= Time.frameCount - 2;
+                        if (readyToMeasure || hasFreshDraw)
                         {
                             testedEdges++;
                             lastVp = cam.WorldToViewportPoint(host.ActiveHeadWorld);
-                            if (lastVp.z > 0.2f && (side > 0 ? lastVp.x <= 0.18f : lastVp.x >= 0.82f))
+                            if (wantLeft) leftVpX = lastVp.x; else rightVpX = lastVp.x;
+                            if (lastVp.z > 0.2f && (wantLeft ? (lastVp.x >= 0f && lastVp.x <= 0.18f) : (lastVp.x >= 0.82f && lastVp.x <= 1f)))
                                 nearEdgeConfirmed++;
                             Rect r = host.LastDrawnRect;
                             float W = host.LastCanvasW, H = host.LastCanvasH;
@@ -392,11 +483,22 @@ namespace Amherst
                             if (outAmt > worstOut) worstOut = outAmt;
                             if (outAmt > 0.5f) edgeViolations++;
                             if (host.LastOverlappedHud) hudOverlaps++;
+                            measured = true;
+                        }
+                        else
+                        {
+                            game.ReleaseCamera();
+                            yield return null;
                         }
                     }
-                    edgeOk = testedEdges == 2 && nearEdgeConfirmed == 2 && edgeViolations == 0 && hudOverlaps == 0;
-                    edgeInfo = "tested=" + testedEdges + " nearEdge=" + nearEdgeConfirmed + " out=" + worstOut.ToString("F1") + " violations=" + edgeViolations + " hudOverlap=" + hudOverlaps;
                 }
+
+                game.ReleaseCamera();
+                edgeOk = testedEdges == 2 && nearEdgeConfirmed == 2 && edgeViolations == 0 && hudOverlaps == 0;
+                edgeInfo = "tested=" + testedEdges + " nearEdge=" + nearEdgeConfirmed
+                    + " out=" + worstOut.ToString("F1") + " violations=" + edgeViolations
+                    + " hudOverlap=" + hudOverlaps
+                    + " vpX=" + leftVpX.ToString("F2") + "/" + rightVpX.ToString("F2");
             }
             Check(edgeOk, "bubble stays inside screen at edge", edgeInfo);
 
