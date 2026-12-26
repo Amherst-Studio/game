@@ -138,6 +138,7 @@ namespace Amherst
         internal bool probe;
         internal IEcho17Mic mic;                  // null: there is none
         internal bool probeHold;                  // the probe holds the encounter back while it sets the stage
+        internal bool probePose;                  // the probe takes its pictures: that is not standing still
         Homecoming game;
         Echo17Stage stage=Echo17Stage.Off;
         Echo17Ears ears;
@@ -457,7 +458,7 @@ namespace Amherst
 
         void Stillness(Vector2 me,float dt){
             bool quiet=!(listening&&ears.Speaking);
-            if(game.Echo17Pace>0||(me-stillAt).sqrMagnitude>.2f*.2f||!quiet||game.Echo17Fighting||(me-figureAt).sqrMagnitude>16*16){
+            if(probePose||game.Echo17Pace>0||(me-stillAt).sqrMagnitude>.2f*.2f||!quiet||game.Echo17Fighting||(me-figureAt).sqrMagnitude>16*16){
                 still=0;stillAt=me;return;
             }
             still+=dt;

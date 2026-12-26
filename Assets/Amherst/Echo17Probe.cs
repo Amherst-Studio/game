@@ -344,6 +344,7 @@ namespace Amherst
             game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player)+.16f);
             yield return Wait(1.8f);
             yield return Picture("behind");
+            host.probePose=true;         // however long the pictures take on a busy PC
             yield return Turn("photo course:");
             yield return Wait(2.2f);
             float gap=Vector2.Distance(game.Events16Player,host.FigureAt);
@@ -389,8 +390,9 @@ namespace Amherst
             int cash=game.StreetCash,rep=events.Events16RepNow;
             game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player));
             yield return Wait(.9f);
-            if(host.Stage==Echo17Stage.Facing)yield return Wheel(Pad16Host.Echo17Aim(5,8,false));      // standing may have done it already
+            yield return Wheel(Pad16Host.Echo17Aim(5,8,false));
             yield return Wait(.5f);
+            host.probePose=false;
             Line(host.Ended=="photographed","the postcard camera solves it",host.Ended);
             Line(game.StreetCash-cash>=22&&events.Events16RepNow==rep+8,"money and reputation","$"+(game.StreetCash-cash)+", rep +"+(events.Events16RepNow-rep));
             Line(!host.FigureShown,"gone",host.Stage.ToString());
