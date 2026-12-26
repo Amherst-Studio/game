@@ -130,6 +130,11 @@ namespace Amherst
         Homecoming pad16Game;
         GUIStyle pad16Style;
         Texture2D pad16Dot;
+        Font pad17Normal,pad17Bold;
+        int pad17KeysKind=-1;
+        string[] pad17PadKeys;
+        static readonly string[] Pad17PadDoes={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone",
+            "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Pad16Boot(){
@@ -145,6 +150,8 @@ namespace Amherst
         void Awake(){
             pad16Focus=new Pad16Focus(this);
             pad16Dot=Pad16Hints.Dot();
+            pad17Normal=Resources.Load<Font>("barlow600");
+            pad17Bold=Resources.Load<Font>("barlow800");
             Pad16Load();
         }
 
@@ -558,7 +565,7 @@ namespace Amherst
             float W=Screen.width/scale,H=Screen.height/scale;
             var keep=GUI.matrix;
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-            if(pad16Style==null)pad16Style=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset(),alignment=TextAnchor.MiddleCenter};
+            if(pad16Style==null)pad16Style=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset(),alignment=TextAnchor.MiddleCenter,font=pad17Normal};
             var real=Event.current;
             bool paint=real.type==EventType.Repaint;
             Event fake=null;
@@ -569,13 +576,13 @@ namespace Amherst
             }
             if(paint){
                 if(Valley.Page==3&&!pad16Settings&&Pad16.UsingPad)Pad16DrawPadKeys(W,H);
-                pad16Focus.Draw(W,H,pad16Dot,pad16Style);
-                if(pad16Wheel)Pad16Hints.Wheel(W,H,pad16WheelA,pad16WheelNA,pad16WheelB,pad16WheelNB,pad16WheelPick,pad16WheelRing,pad16Dot,pad16Style);
+                pad16Focus.Draw(W,H,pad16Dot,pad16Style,pad17Bold);
+                if(pad16Wheel)Pad16Hints.Wheel(W,H,pad16WheelA,pad16WheelNA,pad16WheelB,pad16WheelNB,pad16WheelPick,pad16WheelRing,pad16Dot,pad16Style,pad17Bold);
             }
             if(Valley.Page==3&&!pad16Settings){
                 var r=new Rect((W-200f)*.5f,(H+594f)*.5f+12f,200f,36f);      // under the pause card
                 GUI.color=new Color(.16f,.232f,.26f);GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;
-                pad16Style.fontSize=14;pad16Style.normal.textColor=new Color(1,.956f,.838f);
+                pad16Style.font=pad17Bold;pad16Style.alignment=TextAnchor.MiddleCenter;pad16Style.fontSize=14;pad16Style.normal.textColor=new Color(1,.956f,.838f);
                 GUI.Label(r,"CONTROLS",pad16Style);
                 pad16ControlsRect=r;
                 if(Pad16.Press("CONTROLS",r)|Pad16Clicked(r,fake))pad16Settings=true;
@@ -586,9 +593,10 @@ namespace Amherst
             }
             if(pad16Lost){
                 GUI.color=new Color(.02f,.04f,.06f,.72f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=Color.white;
-                pad16Style.fontSize=28;pad16Style.normal.textColor=new Color(1,.745f,.234f);
+                pad16Style.alignment=TextAnchor.MiddleCenter;
+                pad16Style.font=pad17Bold;pad16Style.fontSize=28;pad16Style.normal.textColor=new Color(1,.745f,.234f);
                 GUI.Label(new Rect(0,H*.5f-40,W,40),"Controller disconnected",pad16Style);
-                pad16Style.fontSize=16;pad16Style.normal.textColor=new Color(1,.956f,.838f);
+                pad16Style.font=pad17Normal;pad16Style.fontSize=16;pad16Style.normal.textColor=new Color(1,.956f,.838f);
                 GUI.Label(new Rect(0,H*.5f+8,W,28),"Plug it back in, or use the keyboard.",pad16Style);
             }
             GUI.matrix=keep;
@@ -607,18 +615,20 @@ namespace Amherst
             float left=(W-788)*.5f,top=(H-594)*.5f;
             GUI.color=new Color(.045f,.092f,.136f,1);
             GUI.DrawTexture(new Rect(left+30,top+100,728,372),Texture2D.whiteTexture);GUI.color=Color.white;
-            string a=Pad16Hints.Name("A"),b=Pad16Hints.Name("B"),x=Pad16Hints.Name("X"),y=Pad16Hints.Name("Y");
-            string[] keys={"Left stick   /   triggers",a,y,"Right stick","D-pad right   /   L-stick click","View   /   D-pad up",x+"   /   "+b,"LB + stick","RB + stick"};
-            string[] does={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone",
-                "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
+            int kind=Pad16Hints.Kind();
+            if(pad17PadKeys==null||pad17KeysKind!=kind){
+                pad17KeysKind=kind;
+                string a=Pad16Hints.Name("A"),b=Pad16Hints.Name("B"),x=Pad16Hints.Name("X"),y=Pad16Hints.Name("Y");
+                pad17PadKeys=new[]{"Left stick   /   triggers",a,y,"Right stick","D-pad right   /   L-stick click","View   /   D-pad up",x+"   /   "+b,"LB + stick","RB + stick"};
+            }
             pad16Style.alignment=TextAnchor.MiddleLeft;
-            for(int i=0;i<keys.Length;i++){
+            for(int i=0;i<pad17PadKeys.Length;i++){
                 float row=top+101+i*41;
                 GUI.color=new Color(.4f,.5f,.6f,.27f);GUI.DrawTexture(new Rect(left+42,row,705,1),Texture2D.whiteTexture);GUI.color=Color.white;
-                pad16Style.fontSize=17;pad16Style.normal.textColor=new Color(.34f,.906f,.814f);
-                GUI.Label(new Rect(left+45,row,288,41),keys[i],pad16Style);
-                pad16Style.fontSize=18;pad16Style.normal.textColor=new Color(1,.956f,.838f);
-                GUI.Label(new Rect(left+333,row,418,41),does[i],pad16Style);
+                pad16Style.font=pad17Bold;pad16Style.fontSize=17;pad16Style.normal.textColor=new Color(.34f,.906f,.814f);
+                GUI.Label(new Rect(left+45,row,288,41),pad17PadKeys[i],pad16Style);
+                pad16Style.font=pad17Normal;pad16Style.fontSize=18;pad16Style.normal.textColor=new Color(1,.956f,.838f);
+                GUI.Label(new Rect(left+333,row,418,41),Pad17PadDoes[i],pad16Style);
             }
             pad16Style.alignment=TextAnchor.MiddleCenter;
             pad16PadKeysFrame=Time.frameCount;
@@ -628,7 +638,7 @@ namespace Amherst
             float left=(W-520)*.5f,top=(H-420)*.5f;
             GUI.color=new Color(.045f,.092f,.136f,1);      // as large as the pause card, so none of it shows round the edges
             GUI.DrawTexture(new Rect((W-788)*.5f,(H-594)*.5f,788,594),Texture2D.whiteTexture);GUI.color=Color.white;
-            pad16Style.fontSize=26;pad16Style.normal.textColor=new Color(1,.745f,.234f);
+            pad16Style.font=pad17Bold;pad16Style.alignment=TextAnchor.MiddleCenter;pad16Style.fontSize=26;pad16Style.normal.textColor=new Color(1,.745f,.234f);
             GUI.Label(new Rect(left,top+12,520,36),"Controller",pad16Style);
             pad16Dead=Pad16Slider(left,top+64,"Dead zone",pad16Dead,.05f,.4f,fake);
             pad16Curve=Pad16Slider(left,top+104,"Response",pad16Curve,.7f,2.2f,fake);
@@ -639,13 +649,13 @@ namespace Amherst
             pad16Southpaw=Pad16Toggle(left,top+304,"Left-handed sticks","Left-handed sticks    on","Left-handed sticks    off",pad16Southpaw,fake);
             var back=new Rect(left+160,top+360,200,40);
             GUI.color=new Color(1,.745f,.234f);GUI.DrawTexture(back,Texture2D.whiteTexture);GUI.color=Color.white;
-            pad16Style.fontSize=16;pad16Style.normal.textColor=new Color(.045f,.092f,.136f);
+            pad16Style.font=pad17Bold;pad16Style.alignment=TextAnchor.MiddleCenter;pad16Style.fontSize=16;pad16Style.normal.textColor=new Color(.045f,.092f,.136f);
             GUI.Label(back,"BACK",pad16Style);
             pad16BackRect=back;
             if(Pad16.Press("BACK",back)|Pad16Clicked(back,fake)||PadTap(Key.Escape)){pad16Settings=false;Pad16Save();}
         }
         float Pad16Slider(float left,float y,string name,float value,float min,float max,Event fake){
-            pad16Style.alignment=TextAnchor.MiddleLeft;pad16Style.fontSize=15;pad16Style.normal.textColor=new Color(1,.956f,.838f);
+            pad16Style.font=pad17Normal;pad16Style.alignment=TextAnchor.MiddleLeft;pad16Style.fontSize=15;pad16Style.normal.textColor=new Color(1,.956f,.838f);
             GUI.Label(new Rect(left+28,y,200,28),name,pad16Style);
             var r=new Rect(left+230,y+8,240,12);
             GUI.color=new Color(.16f,.232f,.26f);GUI.DrawTexture(r,Texture2D.whiteTexture);
@@ -660,7 +670,7 @@ namespace Amherst
         }
         bool Pad16Toggle(float left,float y,string name,string yes,string no,bool on,Event fake){
             var r=new Rect(left+28,y,460,28);
-            pad16Style.alignment=TextAnchor.MiddleLeft;pad16Style.fontSize=15;pad16Style.normal.textColor=on?new Color(.34f,.906f,.814f):new Color(1,.956f,.838f);
+            pad16Style.font=pad17Normal;pad16Style.alignment=TextAnchor.MiddleLeft;pad16Style.fontSize=15;pad16Style.normal.textColor=on?new Color(.34f,.906f,.814f):new Color(1,.956f,.838f);
             GUI.Label(r,on?yes:no,pad16Style);
             pad16Style.alignment=TextAnchor.MiddleCenter;
             if(Pad16.Press(name,r)|Pad16Clicked(r,fake))on=!on;

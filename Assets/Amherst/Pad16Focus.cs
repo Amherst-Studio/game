@@ -225,7 +225,7 @@ namespace Amherst
             else game.Pad16Listen(c);
         }
 
-        public void Draw(float W,float H,Texture2D dot,GUIStyle style){
+        public void Draw(float W,float H,Texture2D dot,GUIStyle style,Font bold=null){
             if(pad16HasHot&&pad16MenuPage&&!pad16Keyboard){
                 var r=pad16HotRect;
                 GUI.color=new Color(1,.745f,.234f,.95f);
@@ -243,7 +243,8 @@ namespace Amherst
             if(!pad16Keyboard)return;
             float left=(W-640)*.5f,top=H-280;
             GUI.color=new Color(.045f,.092f,.136f,.96f);GUI.DrawTexture(new Rect(left,top,640,260),Texture2D.whiteTexture);GUI.color=Color.white;
-            style.fontSize=14;style.normal.textColor=new Color(1,.956f,.838f);
+            if(bold!=null)style.font=bold;
+            style.alignment=TextAnchor.MiddleCenter;style.fontSize=14;style.normal.textColor=new Color(1,.956f,.838f);
             for(int i=0;i<Pad16Keys.Length;i++){
                 int row=i/10,col=i%10;
                 var r=new Rect(left+16+col*62,top+16+row*48,56,40);

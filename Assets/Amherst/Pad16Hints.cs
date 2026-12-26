@@ -84,6 +84,7 @@ namespace Amherst
             {"press P by the pond","use Postcard on the LB wheel by the pond"},
             {"press P to keep a postcard","use Postcard on the LB wheel to keep a postcard"},
             {"Press P for postcards","Use Postcard on the LB wheel for postcards"},
+            {"Press U when the marker hits green","Stones on the LB wheel when the marker is green"},
             {"then press U","then use Stones on the LB wheel"},
             {"Y   Weather     T   Time of day","LB + stick: Weather, Time of day"},
             {"C   Third person    /    P   Photo","LB + stick: View (third person), Postcard"},
@@ -167,23 +168,27 @@ namespace Amherst
             tex.Apply();return tex;
         }
 
-        public static void Wheel(float W,float H,string[] a,int na,string[] b,int nb,int pick,int ring,Texture2D dot,GUIStyle style){
+        static readonly Color Pad17Gold=new Color(1,.745f,.234f),Pad17Ink=new Color(.045f,.092f,.136f,.95f),
+            Pad17Glass=new Color(.025f,.055f,.082f,.82f),Pad17Milk=new Color(1,.956f,.838f);
+
+        public static void Wheel(float W,float H,string[] a,int na,string[] b,int nb,int pick,int ring,Texture2D dot,GUIStyle style,Font bold=null){
             float cx=W*.5f,cy=H*.5f;
-            GUI.color=new Color(.02f,.04f,.06f,.55f);GUI.DrawTexture(new Rect(cx-330,cy-220,660,440),dot);GUI.color=Color.white;
-            DrawRing(cx,cy,118,a,na,ring==0?pick:-1,style);
-            if(nb>0)DrawRing(cx,cy,176,b,nb,ring==1?pick:-1,style);
+            GUI.color=new Color(.02f,.04f,.06f,.55f);GUI.DrawTexture(new Rect(cx-392,cy-256,784,512),dot);GUI.color=Color.white;
+            DrawRing(cx,cy,120,a,na,ring==0?pick:-1,style,bold);
+            if(nb>0)DrawRing(cx,cy,210,b,nb,ring==1?pick:-1,style,bold);
         }
-        static void DrawRing(float cx,float cy,float radius,string[] names,int n,int pick,GUIStyle style){
+        static void DrawRing(float cx,float cy,float radius,string[] names,int n,int pick,GUIStyle style,Font bold){
             if(n<=0)return;
-            style.fontSize=13;style.alignment=TextAnchor.MiddleCenter;
+            if(bold!=null)style.font=bold;
+            style.fontSize=14;style.alignment=TextAnchor.MiddleCenter;
             for(int i=0;i<n;i++){
                 float ang=i/(float)n*Mathf.PI*2;
                 float x=cx+Mathf.Sin(ang)*(radius*1.7f-50f),y=cy-Mathf.Cos(ang)*radius;
                 bool hot=i==pick;
-                GUI.color=hot?new Color(1,.745f,.234f):new Color(.1f,.16f,.2f,.92f);
-                GUI.DrawTexture(new Rect(x-46,y-14,92,28),Texture2D.whiteTexture);GUI.color=Color.white;
-                style.normal.textColor=hot?new Color(.045f,.092f,.136f):new Color(1,.956f,.838f);
-                GUI.Label(new Rect(x-46,y-14,92,28),names[i],style);
+                GUI.color=hot?Pad17Gold:Pad17Glass;
+                GUI.DrawTexture(new Rect(x-50,y-14,100,28),Texture2D.whiteTexture);GUI.color=Color.white;
+                style.normal.textColor=hot?Pad17Ink:Pad17Milk;
+                GUI.Label(new Rect(x-50,y-14,100,28),names[i],style);
             }
         }
     }
