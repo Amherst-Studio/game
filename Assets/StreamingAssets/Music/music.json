@@ -4,78 +4,240 @@
       "id": "golden-pier",
       "name": "Golden Pier",
       "tag": "west coast funk",
-      "dial": [0.93, 0.62, 0.18],
-      "tracks": [],
+      "dial": [
+        0.93,
+        0.62,
+        0.18
+      ],
+      "tracks": [
+        {
+          "file": "golden-pier/lowrider-in-the-bike-lane.ogg",
+          "title": "Lowrider in the Bike Lane",
+          "by": "Nine Mile Marv",
+          "seconds": 160.8
+        },
+        {
+          "file": "golden-pier/security-deposit.ogg",
+          "title": "Security Deposit",
+          "by": "Lamar Leasehold",
+          "seconds": 161.7
+        },
+        {
+          "file": "golden-pier/candy-paint-hatchback.ogg",
+          "title": "Candy Paint Hatchback",
+          "by": "Big Coupon",
+          "seconds": 161.2
+        }
+      ],
       "host": [
-        "Golden Pier, rolling slow past the harbour lights.",
-        "Keep the windows down. That was Lowrider Sunday.",
-        "Chrome still warm. Palm and Chrome, just now.",
-        "Night market bounce, then we ease into the next one."
+        "Golden Pier. We are ninety miles from a pier.",
+        "That one goes out to my landlord. You know what you did, Lamar.",
+        "If you're driving slow to this, good. If you're driving slow in front of me, move your ass.",
+        "Our sponsor pulled out. Turns out he was a guy in a van.",
+        "I left California for my health. A man named Dutch was bad for it.",
+        "West coast sound, western Massachusetts rent. Pray for me.",
+        "Caller says we only own nine records. Caller, it's eight. One's a plate.",
+        "Coming up: more bass than your suspension is insured for."
       ]
     },
     {
       "id": "brickline",
       "name": "Brickline",
       "tag": "boom bap",
-      "dial": [0.78, 0.36, 0.24],
-      "tracks": [],
+      "dial": [
+        0.78,
+        0.36,
+        0.24
+      ],
+      "tracks": [
+        {
+          "file": "brickline/adjunct.ogg",
+          "title": "Adjunct",
+          "by": "Prof. Parttime",
+          "seconds": 157.1
+        },
+        {
+          "file": "brickline/town-meeting.ogg",
+          "title": "Town Meeting",
+          "by": "Second Motion",
+          "seconds": 164.8
+        },
+        {
+          "file": "brickline/catalytic.ogg",
+          "title": "Catalytic",
+          "by": "Jack Stands",
+          "seconds": 163.5
+        }
+      ],
       "host": [
-        "Brickline. Dust on the needle, and we are not wiping it off.",
-        "Fourth floor cipher, coming back around.",
-        "Cardboard kings hold the corner. Stay with us.",
-        "Last bus already gone. Brickline keeps the light on."
+        "Brickline. Real hip-hop, recorded in my mother's laundry room.",
+        "The last rapper has a doctorate and no dental. That's the culture now.",
+        "If your car sounds like a helicopter this morning, we just played the reason.",
+        "I was there when rap started. I was in the other room.",
+        "Respect the classics. I don't get paid if you don't.",
+        "No requests. Last guy requested his bike back.",
+        "My ex says I love this station more than her. The station never keyed my car.",
+        "Brickline. The dust on the needle is mostly dust."
       ]
     },
     {
       "id": "violet-grid",
       "name": "Violet Grid",
       "tag": "night drive synth",
-      "dial": [0.70, 0.48, 0.98],
-      "tracks": [],
+      "dial": [
+        0.7,
+        0.48,
+        0.98
+      ],
+      "tracks": [
+        {
+          "file": "violet-grid/still-warm.ogg",
+          "title": "Still Warm",
+          "by": "Vera Fence",
+          "seconds": 163.9
+        },
+        {
+          "file": "violet-grid/six-stars.ogg",
+          "title": "Six Stars Out of Five",
+          "by": "Returns & Refunds",
+          "seconds": 164.2
+        },
+        {
+          "file": "violet-grid/second-exit.ogg",
+          "title": "Second Exit",
+          "by": "Nadia Yield",
+          "seconds": 160.0
+        }
+      ],
       "host": [
-        "Violet Grid. Neon overpass, no destination required.",
-        "Midnight toll paid. The grid stays open.",
-        "Glass highway, long and empty. Drive it.",
-        "Static on the horizon. Violet Grid, still transmitting."
+        "Violet Grid. For people who wear sunglasses at night and hit things.",
+        "Everyone here is dead inside, but the lighting is incredible.",
+        "You're not lonely, you're cinematic. Keep telling yourself that.",
+        "That song was about love. The police think it was about a truck.",
+        "It's always 1986 in here. The carbon monoxide helps.",
+        "If you're parked outside her house, that's not romance, that's a hearing.",
+        "The drum machine has asked for a raise. We've bought a cheaper drum machine.",
+        "Violet Grid. Drive like nobody's waiting up."
       ]
     },
     {
       "id": "elm-porch",
       "name": "Elm Porch",
       "tag": "indie porch rock",
-      "dial": [0.36, 0.78, 0.62],
-      "tracks": [],
+      "dial": [
+        0.36,
+        0.78,
+        0.62
+      ],
+      "tracks": [
+        {
+          "file": "elm-porch/broke-on-a-boat.ogg",
+          "title": "Broke On A Boat",
+          "by": "The Allowance",
+          "seconds": 160.0
+        },
+        {
+          "file": "elm-porch/four-roommates-one-fork.ogg",
+          "title": "Four Roommates One Fork",
+          "by": "Sink Full",
+          "seconds": 162.2
+        },
+        {
+          "file": "elm-porch/leaf-season.ogg",
+          "title": "Leaf Season",
+          "by": "Townie Dave",
+          "seconds": 164.3
+        }
+      ],
       "host": [
-        "Elm Porch. Screen door summer, one more time.",
-        "Borrowed amp, still humming. Thanks for sitting with it.",
-        "County line kids, heading home the long way.",
-        "Two coats of rain, then something drier."
+        "Elm Porch, listener supported. The listener is named Carol and she's tired.",
+        "We're recording live from a porch. The owner has asked us to leave.",
+        "This next band broke up during the last band.",
+        "Donate now and get a tote bag. Donate more and we'll stop sending tote bags.",
+        "The singer grew up poor. His father told us so, from the yacht.",
+        "I liked this song before it was finished.",
+        "My banjo's in rehab. Long story. It's the pawn shop.",
+        "Tourists, the leaves are free. The parking is going to destroy you."
       ]
     },
     {
       "id": "low-tide",
       "name": "Low Tide",
       "tag": "slow soul",
-      "dial": [0.86, 0.64, 0.42],
-      "tracks": [],
+      "dial": [
+        0.86,
+        0.64,
+        0.42
+      ],
+      "tracks": [
+        {
+          "file": "low-tide/zoning-board.ogg",
+          "title": "Zoning Board",
+          "by": "Clarence Variance",
+          "seconds": 162.2
+        },
+        {
+          "file": "low-tide/keep-the-dog.ogg",
+          "title": "You Can Keep the Dog",
+          "by": "Otis Settlement",
+          "seconds": 162.8
+        },
+        {
+          "file": "low-tide/emotional-support-lizard.ogg",
+          "title": "Emotional Support Lizard",
+          "by": "Bobby Tender",
+          "seconds": 163.9
+        }
+      ],
       "host": [
-        "Low Tide. Slow room, lights low.",
-        "Honey in the key. Let it settle.",
-        "After closing, the floor is ours.",
-        "Velvet stair, one step at a time."
+        "Low Tide. Put the kids to bed. Put yourself to bed. Look at yourself.",
+        "That song has been cited in eleven divorces. Two of them mine.",
+        "Lower the lights, baby. They cut my power, so I went first.",
+        "This one's for the lovers, and for the one paying for the hotel.",
+        "I've been married four times. I'm not a quitter. They were.",
+        "Bob the lizard could not be reached for comment.",
+        "Ladies, he's not mysterious. He's on probation.",
+        "Low Tide. Smooth as a lie at two in the morning."
       ]
     },
     {
       "id": "quad-drift",
       "name": "Quad Drift",
       "tag": "campus ambient and jungle",
-      "dial": [0.48, 0.70, 0.96],
-      "tracks": [],
+      "dial": [
+        0.48,
+        0.7,
+        0.96
+      ],
+      "tracks": [
+        {
+          "file": "quad-drift/edible-before-office-hours.ogg",
+          "title": "Edible Before Office Hours",
+          "by": "Snack Study",
+          "seconds": 160.3
+        },
+        {
+          "file": "quad-drift/wi-fi-password.ogg",
+          "title": "Wi-Fi Password",
+          "by": "Guest Network",
+          "seconds": 160.0
+        },
+        {
+          "file": "quad-drift/third-shift.ogg",
+          "title": "Third Shift",
+          "by": "Hold Please",
+          "seconds": 163.0
+        }
+      ],
       "host": [
-        "Quad Drift. Library after hours, keep it quiet.",
-        "Stairwell jungle, then back to the fog.",
-        "Fog on the quad. Walk it slow.",
-        "Basement break, then the stacks again."
+        "Quad Drift, student radio. I need this credit to graduate.",
+        "I've been on the air for nine hours. My replacement graduated.",
+        "If you can hear this, the dean can't. Say whatever you want.",
+        "That was either music or the vending machine. Both slap.",
+        "Shout out to whoever's asleep in the booth. Sir, please.",
+        "The station manager's away. He's been away since spring. Should we call someone?",
+        "My thesis is on this show. My adviser is not.",
+        "Quad Drift. It's four in the morning and I can taste the bass."
       ]
     }
   ]

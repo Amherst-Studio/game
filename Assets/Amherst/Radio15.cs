@@ -469,7 +469,7 @@ namespace Amherst
             if(radio15Station!=radio15HeardStation||track!=radio15HeardTrack||slot!=radio15HeardSlot){
                 radio15HeardStation=radio15Station;radio15HeardTrack=track;radio15HeardSlot=slot;
                 radio15HostCap=songChanged;
-                radio15Show=4;Radio15RefreshText(radio15HostCap);
+                radio15Show=radio15HostCap?Radio15Talk.Radio15HostSeconds:4;Radio15RefreshText(radio15HostCap);
             }else if(radio15HostCap&&local>=Radio15Talk.Radio15HostSeconds){
                 radio15HostCap=false;radio15Show=4;Radio15RefreshText(false);
             }
@@ -514,7 +514,7 @@ namespace Amherst
         void Radio15DrawCard(){
             float a=radio15Fade;
             var shade=new Color(.018f,.03f,.044f,.88f*a);
-            float x=26,y=radio15H-292,w=300,h=radio15HostCap?58:50;
+            float x=26,y=radio15H-292,w=radio15HostCap?372:300,h=radio15HostCap?66:50;
             Radio15Fill(x,y,w,h,shade);
             Color dial=new Color(.68f,.765f,.77f);
             if(radio15On&&Radio15LiveIndex(radio15Station)>=0)dial=radio15Book[radio15Station].Dial;
@@ -522,7 +522,7 @@ namespace Amherst
             Radio15Fill(x,y,3,h,dial);
             Radio15Text(radio15Title,x+14,y+4,w-22,22,15,dial,radio15Bold);
             var milk=new Color(1,.956f,.838f,a);
-            Radio15Text(radio15Sub,x+14,y+26,w-22,radio15HostCap?28:20,13,milk,radio15Normal);
+            Radio15Text(radio15Sub,x+14,y+26,w-22,radio15HostCap?36:20,13,milk,radio15Normal,radio15HostCap?TextAnchor.UpperLeft:TextAnchor.MiddleLeft);
         }
 
         void Radio15DrawWheel(){
@@ -554,7 +554,7 @@ namespace Amherst
         }
         void Radio15Text(string s,float x,float y,float w,float h,int size,Color color,Font font,TextAnchor align=TextAnchor.MiddleLeft){
             if(radio15Label==null)return;
-            radio15Label.font=font??radio15Normal;radio15Label.fontSize=size;radio15Label.alignment=align;radio15Label.normal.textColor=color;
+            radio15Label.font=font??radio15Normal;radio15Label.fontSize=size;radio15Label.alignment=align;radio15Label.wordWrap=align==TextAnchor.UpperLeft;radio15Label.normal.textColor=color;
             GUI.Label(new Rect(x,y,w,h),s??"",radio15Label);
         }
 

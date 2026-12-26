@@ -8,7 +8,7 @@ namespace Amherst
     // Station book, daily order, and the clock that finds the song under a given second.
     static class Radio15Talk
     {
-        public const float Radio15HostSeconds=4f;
+        public const float Radio15HostSeconds=6f;
         public const uint Radio15Seed=0x51A71E15u;
 
         public sealed class Radio15Track
