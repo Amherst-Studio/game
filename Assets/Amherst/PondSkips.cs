@@ -181,7 +181,7 @@ namespace Amherst {
             return contacts;
         }
         void DrawPondSkips(){
-            if(shoreSide==0||!walking||inspecting||Event.current.type!=EventType.Repaint)return;
+            if(shoreSide==0||!walking||inspecting||Echo17Host.Staged||Event.current.type!=EventType.Repaint)return;
             int best=RecordAt(skipRecords,shoreSide-1);
             string side=shoreSide==1?"SOUTH BEACH":"NORTH BEACH";
             bool aim=stone.phase==SkipPhase.Aim;

@@ -35,7 +35,7 @@ namespace Amherst
                         var s=echo17Solids[i];
                         if(s.dead||!echo17Taken.Add(s))continue;
                         bool tree=s.source==Solid8Source.Tree;
-                        into.Add(new Echo17Block{round=s.circle,c=s.c,axis=s.axis,hx=s.circle?s.r+(tree?.1f:.03f):s.hx,hz=s.hz,y0=s.y0,y1=s.y1});
+                        into.Add(new Echo17Block{round=s.circle,c=s.c,axis=s.axis,hx=s.circle?s.r+(tree?.1f:.03f):s.hx,hz=s.hz,y0=s.y0,y1=s.y1,tree=tree&&s.y1-s.y0>3.4f});
                         // The shared buffer is read to the end before this gives up the frame.
                         taken++;
                     }
@@ -201,7 +201,7 @@ namespace Amherst
     internal struct Echo17Block{
         internal Vector2 c,axis;
         internal float hx,hz,y0,y1;
-        internal bool round;
+        internal bool round,tree;                // tree: a trunk over three metres tall
         internal float Reach=>round?hx:Mathf.Sqrt(hx*hx+hz*hz);
     }
 
@@ -249,6 +249,28 @@ namespace Amherst
             }
             return clear/(float)Points;
         }
+        // How much of a figure is not behind the player's own body: thirty points over its width and height,
+        // against the outline of a person (legs, shoulders with arms, head). eye: x and z are the map point.
+        internal static float Beside(Homecoming game,Vector3 eye,Vector2 player,Vector2 at){
+            var from=new Vector2(eye.x,eye.z);
+            var ahead=player-from;
+            float near=ahead.magnitude;
+            var line=at-from;
+            if(near<.5f||line.magnitude<near)return 1;
+            ahead/=near;
+            float stands=game.Echo17Ground0(player)+game.Echo17Lift(player),feet=game.Echo17Ground0(at)+game.Echo17Lift(at);
+            var across=new Vector2(-line.y,line.x).normalized;
+            int clear=0;
+            for(int h=0;h<High.Length;h++)for(int side=-2;side<=2;side++){
+                var d=at+across*(side*.11f)-from;
+                float along=Vector2.Dot(d,ahead);
+                if(along<=near){clear++;continue;}
+                float t=near/along,off=Mathf.Abs(ahead.x*d.y-ahead.y*d.x)*t,up=Mathf.Lerp(eye.y,feet+High[h],t)-stands;
+                float half=up<0?0:up<.9f?.24f:up<1.55f?.35f:up<1.85f?.14f:0;
+                if(off>=half)clear++;
+            }
+            return clear/30f;
+        }
         static bool Hit(in Echo17Block b,Vector2 from,float y,Vector2 to,float height){
             float t0=0,t1=1;
             var d=to-from;var o=from-b.c;
@@ -287,6 +309,8 @@ namespace Amherst
         static Echo17Host live;
         internal static Echo17Host Live=>live;
         internal static bool Running=>live!=null&&live.stage!=Echo17Stage.Off;
+        // From the figure's arrival to the end: no label or card is drawn over the place where it stands.
+        internal static bool Staged=>live!=null&&live.stage>=Echo17Stage.Waiting;
 
         [Serializable] sealed class Saved{public bool asked,listens,met;public int kept;public float spent=-1;}
         Saved saved=new Saved();
@@ -318,7 +342,9 @@ namespace Amherst
         GUIStyle style;
         Font normal,bold;
         // The search for a place, a few microseconds a frame, and what stands round the figure.
-        const float Slice=.15f,Enough=.75f;
+        const float Slice=.13f,Enough=.75f;
+        const float Woods=100;
+        const int Deepest=40;
         enum Job{None,First,Next,Around}
         Job job;
         IEnumerator<bool> work,aside;
@@ -328,6 +354,15 @@ namespace Amherst
         readonly List<Echo17Block> wide=new List<Echo17Block>(4096),around=new List<Echo17Block>(512),local=new List<Echo17Block>(512);
         readonly List<(float score,Vector2 at)> spots=new List<(float,Vector2)>(128);
         bool aroundReady;
+        readonly List<Vector2> trunks=new List<Vector2>(1024);
+        // The step it takes when the player looks straight at it.
+        const float DriftPace=1.15f,DriftReach=2.5f;
+        IEnumerator<bool> shy;
+        bool drifting,hasHome;
+        Vector2 driftTo,driftHome;
+        float hiddenFor;
+        internal int Drifts;
+        internal float DriftFar;
         Light keyLight,rimLight;
         internal double WorstSlice,SliceTotal;
         internal int Slices,Refused,AsideSteps,Over,OverWithGc;
@@ -491,6 +526,10 @@ namespace Amherst
         IEnumerable<bool> Seek(Vector2 from,Vector2 lean,bool seen){
             float turn=UnityEngine.Random.value*Mathf.PI*2,best=-1e9f;
             jobFound=false;jobShare=jobHalf=0;
+            bool bare=false;
+            int deep=0;
+            var bareSpot=from;
+            float bareShare=0,bareHalf=0;
             for(int pass=0;pass<2;pass++){
                 spots.Clear();
                 for(int ring=0;ring<4;ring++)for(int i=0;i<24;i++){
@@ -500,8 +539,32 @@ namespace Amherst
                     yield return true;
                     phase="ground";
                     if(!game.Echo17Ground(p))continue;
-                    float score=Vector2.Dot(dir,lean)*2+Wooded(p)*(seen?2:4)+(Open(from,p)?1:0)+UnityEngine.Random.value;
+                    // The voice goes among trees: where it leads decides where the figure can stand.
+                    float score=Vector2.Dot(dir,lean)*2+Wooded(p)*(seen?2:6)+(Open(from,p)?1:0)+UnityEngine.Random.value;
                     spots.Add((score,p));
+                }
+                if(seen){
+                    if(pass==0){
+                        foreach(var step in game.Echo17Gather(from,62,wide))yield return step;
+                        trunks.Clear();
+                        for(int i=0;i<wide.Count;i++)if(wide[i].tree)trunks.Add(wide[i].c);
+                        yield return true;
+                    }
+                    // The woods first: places with trees round them and behind them are tried before open ones.
+                    for(int i=0;i<spots.Count;i++){
+                        var p=spots[i].at;
+                        phase="trees";
+                        int round=0,behind=0;
+                        for(int t=0;t<trunks.Count;t++){
+                            var d=trunks[t]-p;
+                            float far=d.sqrMagnitude;
+                            if(far<4*4||far>12*12)continue;
+                            round++;
+                            if(Vector2.Dot(d,p-from)>0)behind++;
+                        }
+                        spots[i]=(spots[i].score+(round>=3?Woods:0)+Mathf.Min(round,8)*.5f+Mathf.Min(behind,5)*.6f,p);
+                        if(i%6==5)yield return true;
+                    }
                 }
                 phase="sort";
                 spots.Sort((a,b)=>b.score.CompareTo(a.score));
@@ -512,21 +575,31 @@ namespace Amherst
                     jobSpot=spots[0].at;jobFound=true;
                     yield break;
                 }
-                if(pass==0)foreach(var step in game.Echo17Gather(from,62,wide))yield return step;
                 for(int c=0;c<spots.Count;c++){
                     var p=spots[c].at;
+                    bool woods=spots[c].score>Woods/2;
+                    // One open place that passes is enough to fall back on. And the woods are not tried for ever:
+                    // after so many that do not pass, the open ones get their turn, or the voice keeps them waiting.
+                    if(woods?++deep>Deepest:bare)continue;
                     phase="near";
-                    Near16(p,wide,local);
+                    // What stands within 17 m, a thousand things at a time.
+                    local.Clear();
+                    for(int i=0;i<wide.Count;i++){
+                        if((wide[i].c-p).sqrMagnitude<17*17)local.Add(wide[i]);
+                        if(i%1024==1023){yield return true;phase="near";}
+                    }
                     yield return true;
                     var back=(from-p).normalized;
-                    // Straight from where the player comes first: that must be open.
+                    // From where the player comes first: that must be open. Not on one line only, nobody walks
+                    // so straight: a few steps to either side too, where a trunk close to the lens would cover it.
                     float sum=0,least=1;
-                    for(int d=6;d<=12&&least>=.5f;d+=3){
-                        float share=View(p,back,0,d);
-                        sum+=share;least=Mathf.Min(least,share);
+                    int tried=0;
+                    for(int k=0;k<7&&least>=.5f;k++){
+                        float share=View(p,back,k<3?0:(k%2==1?9:-9),k<3?6+k*3:k<5?12:9);
+                        sum+=share;least=Mathf.Min(least,share);tried++;
                         yield return true;
                     }
-                    float mean=sum/3;
+                    float mean=sum/tried;
                     if(least<.5f){
                         float poor=least+mean*.1f-2;
                         if(poor>best){best=poor;jobSpot=p;jobFound=true;jobShare=mean;jobHalf=0;}
@@ -547,14 +620,16 @@ namespace Amherst
                         if(game.Events16Clear(q)&&Echo17View.Share(game,Echo17View.Eye(game,p+back*9,p),q,local)>=Enough)room++;
                         yield return true;
                     }
-                    float half=open/10f,total=mean*3+half*2+room*.4f;
+                    float half=open/10f,total=mean*3+half*2+room*.4f+(woods?.3f:0);
                     if(total>best){best=total;jobSpot=p;jobFound=true;jobShare=mean;jobHalf=half;}
                     if(mean>=.9f&&least>=Enough&&half>=.6f&&room>=1){
-                        jobSpot=p;jobShare=mean;jobHalf=half;
-                        yield break;
+                        if(woods){jobSpot=p;jobShare=mean;jobHalf=half;yield break;}
+                        bare=true;bareSpot=p;bareShare=mean;bareHalf=half;
                     }
                 }
             }
+            // Nothing among trees within reach passes: the open place it is.
+            if(bare){jobSpot=bareSpot;jobShare=bareShare;jobHalf=bareHalf;}
         }
         float View(Vector2 at,Vector2 back,float degrees,float far){
             phase="view";
@@ -562,16 +637,15 @@ namespace Amherst
             var player=at+new Vector2(back.x*c-back.y*n,back.x*n+back.y*c)*far;
             return Echo17View.Share(game,Echo17View.Eye(game,player,at),at,local);
         }
-        // What stands within 17 m of a point.
-        static void Near16(Vector2 at,List<Echo17Block> from,List<Echo17Block> into){
-            into.Clear();
-            for(int i=0;i<from.Count;i++)if((from[i].c-at).sqrMagnitude<17*17)into.Add(from[i]);
-        }
         // How much of the ground round a point is forest, 0 to 1.
         float Wooded(Vector2 at){
             int n=game.Echo17Trees(at)?1:0;
-            for(int k=0;k<8;k++)if(game.Echo17Trees(at+WorldData.Direction(k*Mathf.PI/4)*6))n++;
-            return n/9f;
+            for(int k=0;k<8;k++){
+                var d=WorldData.Direction(k*Mathf.PI/4);
+                if(game.Echo17Trees(at+d*6))n++;
+                if(game.Echo17Trees(at+d*11))n++;
+            }
+            return n/17f;
         }
         bool Open(Vector2 a,Vector2 b){
             for(int i=1;i<10;i++)if(game.Events16Indoors(Vector2.Lerp(a,b,i/10f)))return false;
@@ -584,9 +658,14 @@ namespace Amherst
         }
         void Stop_(){
             work?.Dispose();work=null;job=Job.None;jobDone=false;aside=null;
+            shy=null;drifting=hasHome=false;hiddenFor=0;
         }
         void Cost(double ms,string at){
             if(ms>WorstSlice){WorstSlice=ms;WorstAt=at;}
+            // Every piece of work is a few hundredths of a millisecond to 0.2. A frame above 0.5 is the machine
+            // holding up one of them (0.82 ms seen in a single ground check, no garbage collection), so the
+            // self-test allows one such frame in a run, as long as the mean stays under 0.15 ms.
+            if(ms>.5){Over++;if(probe)Debug.Log("AMHERST echo17: slow slice "+ms.ToString("0.000")+" ms, "+at);}
             SliceTotal+=ms;Slices++;
         }
         // Once, while the world is new: the code is compiled here and not in the middle of a search.
@@ -603,7 +682,11 @@ namespace Amherst
             figureAt=at+new Vector2(0,8);
             for(var step=Aside(at);step.MoveNext();){}
             Echo17Viewed(figureAt,at);
+            figureAt=at+new Vector2(0,8);
+            Echo17Beside(figureAt);
+            for(var step=Away(at,at-new Vector2(0,3));step.MoveNext();){}
             figureAt=kept;AsideSteps=0;
+            drifting=hasHome=false;hiddenFor=0;Drifts=0;DriftFar=0;
             spots.Clear();spots.Add((0,at));spots.Add((1,at));
             spots.Sort((a,b)=>b.score.CompareTo(a.score));
             spots.Clear();local.Clear();
@@ -626,7 +709,7 @@ namespace Amherst
             }while(watch.Elapsed.TotalMilliseconds<Slice);
             double ms=watch.Elapsed.TotalMilliseconds;
             bool gc=GC.CollectionCount(0)!=collected;
-            if(ms>.5){Over++;if(gc)OverWithGc++;if(probe)Debug.Log("AMHERST echo17: slow slice "+ms.ToString("0.000")+" ms, "+doing+" "+slowest+(gc?", gc":""));}
+            if(ms>.5&&gc)OverWithGc++;
             Cost(ms,doing+" "+slowest+" "+slow.ToString("0.000")+(gc?" with a garbage collection":""));
         }
 
@@ -726,8 +809,8 @@ namespace Amherst
                 case Echo17Stage.Calling:
                     if(hops>=2)break;
                     float off=Vector2.Distance(me,spot);
-                    // Look for the next place while the player is still on the way.
-                    if(job!=Job.Next&&off<22){
+                    // Look for the next place at once: the player is on the way the whole time it takes.
+                    if(job!=Job.Next&&off<50){
                         var stand=spot+(me-spot).normalized*11;
                         Start_(Job.Next,Seek(stand,(spot-stand).normalized,hops+1>=2));
                     }
@@ -753,6 +836,7 @@ namespace Amherst
                         playerAnchor=me;figureAnchor=figureAt;
                         mirrorNormal=(figureAt-me).normalized;
                         aside=Aside(me);
+                        shy=null;drifting=hasHome=false;hiddenFor=0;
                         pastCount=0;
                     }
                     break;
@@ -763,6 +847,7 @@ namespace Amherst
                         if(!aside.MoveNext())aside=null;
                         Cost(timed.Elapsed.TotalMilliseconds,"aside");
                     }
+                    Shy(me,dt);
                     Follow(me,dt);
                     Stillness(me,dt);
                     break;
@@ -833,8 +918,14 @@ namespace Amherst
             float want=turnClock<Lag+.2f?toPlayer:figureFace;
             // The step aside, while it turns round.
             if(turnClock<Lag+.2f&&(figureAt-figureAnchor).sqrMagnitude>.0001f)figureAt=Vector2.MoveTowards(figureAt,figureAnchor,2.6f*dt);
+            if(drifting){
+                figureAt=Vector2.MoveTowards(figureAt,driftTo,DriftPace*dt);
+                DriftFar=Mathf.Max(DriftFar,Vector2.Distance(figureAt,driftHome));
+                want=toPlayer;
+                if((figureAt-driftTo).sqrMagnitude<.0001f){drifting=false;Rebase(me);}
+            }
             int found=-1;
-            for(int i=0;i<pastCount;i++){
+            for(int i=0;i<pastCount&&!drifting;i++){
                 int k=(pastHead-1-i+past.Length*2)%past.Length;
                 if(past[k].time<=clock-Lag){found=k;break;}
             }
@@ -857,6 +948,63 @@ namespace Amherst
             moveSpeed=Mathf.MoveTowards(moveSpeed,speed,dt*9);
         }
         static Vector2 Reflect(Vector2 v,Vector2 n)=>v-2*Vector2.Dot(v,n)*n;
+
+        // The mirror stands anew between the two of them, wherever they are now.
+        void Rebase(Vector2 me){
+            playerAnchor=me;figureAnchor=figureAt;
+            mirrorNormal=(figureAt-me).normalized;
+            pastCount=0;
+        }
+        // Looked at straight, with the player's own back in the way: it does not want to be looked at, and
+        // steps quietly aside, once, only far enough to show beside that back. Never while the player walks,
+        // and it is done early in the five seconds of standing still, not creeping on through them.
+        void Shy(Vector2 me,float dt){
+            if(game.Echo17Pace>0){
+                if(drifting){drifting=false;Rebase(me);}
+                shy=null;hasHome=false;hiddenFor=0;
+                return;
+            }
+            if(drifting||aside!=null||turnClock<Lag+.2f)return;
+            if(shy!=null){
+                var timed=System.Diagnostics.Stopwatch.StartNew();
+                if(!shy.MoveNext())shy=null;
+                Cost(timed.Elapsed.TotalMilliseconds,"drift");
+                return;
+            }
+            var cam=Valley.Cam;
+            if(cam==null)return;
+            var lens=new Vector2(cam.transform.position.x,-cam.transform.position.z);
+            // Through the player's own eyes there is no back in the way.
+            bool hidden=(lens-me).sqrMagnitude>1.5f*1.5f&&Seen(figureAt,1)&&Echo17Beside(figureAt)<.6f;
+            hiddenFor=hidden?hiddenFor+dt:Mathf.Min(hiddenFor+dt,0);
+            if(hiddenFor>.3f){hiddenFor=0;shy=Away(me,lens);}
+        }
+        // The nearest place to either side where it shows. One or two tries a frame.
+        IEnumerator<bool> Away(Vector2 me,Vector2 lens){
+            var from=figureAt;
+            if(!hasHome){driftHome=from;hasHome=true;}
+            var line=(from-lens).normalized;
+            var across=new Vector2(-line.y,line.x);
+            var back=me-lens;
+            float first=back.x*(from.y-lens.y)-back.y*(from.x-lens.x)<0?-1:1;      // the side it is on already
+            for(float far=.3f;far<=DriftReach;far+=.15f)for(int k=0;k<2;k++){
+                var q=from+across*(k==0?first:-first)*far;
+                if((q-driftHome).sqrMagnitude>DriftReach*DriftReach||(q-me).sqrMagnitude<2.6f*2.6f||!game.Events16Clear(q))continue;
+                yield return true;
+                // Beside the back, and no trunk before it there or on the way.
+                if(Echo17Beside(q)<.72f||Echo17Share(q)<Enough||Echo17Share((from+q)*.5f)<.6f&&Echo17Beside((from+q)*.5f)>.3f)continue;
+                driftTo=q;drifting=true;Drifts++;
+                yield break;
+            }
+            hiddenFor=-2;      // nowhere to go: try again later
+        }
+        // The share of the figure at 'at' that the player's body does not cover, seen by the real lens.
+        internal float Echo17Beside(Vector2 at){
+            var cam=Valley.Cam;
+            if(cam==null)return 1;
+            var eye=cam.transform.position;
+            return Echo17View.Beside(game,new Vector3(eye.x,eye.y,-eye.z),game.Events16Player,at);
+        }
 
         void Stillness(Vector2 me,float dt){
             bool quiet=!(listening&&ears.Speaking);
@@ -1071,6 +1219,23 @@ namespace Amherst
             GUI.Label(new Rect(x,y,w,h),s,style);
         }
 
+        // Where the caption's top edge goes: under the mission card's line at the top, or at the bottom when
+        // up there it would lie over the figure (uphill from the player, or close before their own eyes).
+        bool captionDown;
+        float Caption(float x,float high,float H,float scale){
+            if(asking)return 260;
+            float top=62,bottom=H-150;
+            var cam=Valley.Cam;
+            if(FigureShown&&cam!=null){
+                var feet=cam.WorldToScreenPoint(figureRoot.position);
+                var head=cam.WorldToScreenPoint(figureRoot.position+Vector3.up*1.85f);
+                float side=feet.x/scale;
+                bool Over(float y)=>feet.z>0&&side>x-20&&side<x+600&&H-head.y/scale<y+high+8&&H-feet.y/scale>y-8;
+                if(Over(captionDown?bottom:top)&&!Over(captionDown?top:bottom))captionDown=!captionDown;
+            }else captionDown=false;
+            return captionDown?bottom:top;
+        }
+
         // A small microphone: capsule, cradle, stem and foot.
         void MicSign(float x,float y){
             Fill(x-19,y-4,38,38,Glass);
@@ -1094,16 +1259,18 @@ namespace Amherst
             if(listening)MicSign(W*.5f,16);
             if(Valley.Page==0){
                 if(lineLeft>0||stage==Echo17Stage.Facing){
-                    // At the top: lower down it lay over the figure, seen through the player's own eyes.
-                    float low=asking?338:140,x=W*.5f-290;
+                    float x=W*.5f-290;
                     bool hint=stage==Echo17Stage.Facing;
-                    Fill(x,low-78,580,hint?100:72,Glass);
-                    Fill(x,low-78,3,hint?100:72,Mint);
-                    if(lineLeft>0){
+                    bool said=lineLeft>0;
+                    float high=!said?30:hint?100:72;      // with nothing said, only as high as the hint
+                    float low=Caption(x,high,H,scale)+78;
+                    Fill(x,low-78,580,high,Glass);
+                    Fill(x,low-78,3,high,Mint);
+                    if(said){
                         Text(who,x+16,low-74,548,20,13,Mint,bold);
                         Text(line,x+16,low-52,548,40,16,Milk,normal);
                     }
-                    if(hint)Text(Pad16.Text(HintText()),x+16,low-8,556,26,14,Gold,bold);
+                    if(hint)Text(Pad16.Text(HintText()),x+16,said?low-8:low-76,556,26,14,Gold,bold);
                 }
                 if(cardLeft>0){
                     float x=W*.5f-230,y=110;

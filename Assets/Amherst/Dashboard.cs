@@ -170,7 +170,7 @@ namespace Amherst
                 float width=Mathf.Clamp(9*told.Length+46,285,646);
                 Fill((W-width)/2,24,width,35,shade);Center(told,0,23,W,36,15,Milk);
             }
-            if(chapter==0&&walking&&Near(1,102)&&!AtBeach){
+            if(chapter==0&&walking&&Near(1,102)&&!AtBeach&&!Echo17Host.Staged){
                 var pt=lens.WorldToScreenPoint(data.World(Beach,2));
                 if(pt.z>0){
                     var p=new Vector2(pt.x/scale,H-pt.y/scale);

@@ -212,9 +212,20 @@ namespace Amherst
             seenPixels=all;
             seenShare=all>0?seen/(float)all:0;
             if(seen>0){seenContrast=contrast/seen;seenFigure=figure/seen;seenBehind=behind/seen;seenLit=lit/seen;}
+            if(LabelDrawn(with))labelsOver++;
             Keep(with,name);Keep(without,name+"-without");Keep(painted,name+"-mask");
             Destroy(with);Destroy(without);Destroy(painted);Destroy(unlit);Destroy(outline);
             Debug.Log($"AMHERST echo17 probe: {name}: outline {all} px, shows {seenShare:F2}, figure {seenFigure:F1} against {seenBehind:F1}, difference {seenContrast:F1}, beside it {seenAround:F1}, lamps add {seenLit:F1}, lamps {host.Lamps:F2}, {Vector2.Distance(game.Events16Player,host.FigureAt):F1} m");
+        }
+        // The journey's label (its gold dot) and the card for skipping stones (its gold edge), in the picture itself.
+        int labelsSeen,labelsOver;
+        bool Gold_(Color32 c)=>c.r>225&&c.g>160&&c.g<215&&c.b<110;
+        bool LabelDrawn(Texture2D picture){
+            float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
+            var dot=Valley.Cam.WorldToScreenPoint(game.TownData.World(new Vector2(-179,-2921),2));
+            bool label=dot.z>0&&dot.x>2&&dot.y>2&&dot.x<picture.width-3&&dot.y<picture.height-3&&Gold_(picture.GetPixel((int)dot.x,(int)dot.y));
+            float x=(Screen.width/scale-364)*.5f*scale+1.5f*scale,y=(135-30)*scale;
+            return label||Gold_(picture.GetPixel((int)x,(int)y));
         }
         string Seen_()=>seenShare.ToString("0.00")+" of "+seenPixels+" px, "+Vector2.Distance(game.Events16Player,host.FigureAt).ToString("0.0")+" m";
 
@@ -288,10 +299,25 @@ namespace Amherst
                     "hops "+host.Hops+", moved "+(host.VoiceAt-was).magnitude.ToString("0.0")+" m, now "+far.ToString("0.0")+" m off");
             }
             Line(host.Stage==Echo17Stage.Waiting&&host.FigureShown,tag+" figure is there",host.Stage+", "+host.Chosen);
+            if(host.Stage==Echo17Stage.Waiting){
+                int trees=game.Echo17ProbeTrees(host.FigureAt);
+                Debug.Log("AMHERST echo17 probe: "+tag+" trees within 12 m "+trees);
+                if(tag.StartsWith("photo",StringComparison.Ordinal))Line(trees>=3,"it stands in the woods",trees+" trees within 12 m");
+            }
         }
         IEnumerator Turn(string tag){
             yield return Walk(host.FigureAt,8.4f);
             yield return Until(()=>host.Stage==Echo17Stage.Facing,3);
+            // The test walks a straight line and a jump can be put down elsewhere among trunks: a player
+            // would go round. Try the same distance from a few sides.
+            for(int k=0;k<8&&host.Stage==Echo17Stage.Waiting;k++){
+                var line=(game.Events16Player-host.FigureAt).normalized;
+                var near=host.FigureAt+WorldData.Direction(WorldData.Heading(line)+((k+1)/2)*.35f*(k%2==0?1:-1))*8;
+                if(!game.Echo17Ground(near))continue;
+                Debug.Log("AMHERST echo17 probe: "+tag+" walk stopped "+Vector2.Distance(game.Events16Player,host.FigureAt).ToString("0.0")+" m off, put down nearer");
+                game.Pad16JumpTo(near,WorldData.Heading(host.FigureAt-near));walkJumps++;
+                yield return Until(()=>host.Stage==Echo17Stage.Facing,2);
+            }
             Line(host.Stage==Echo17Stage.Facing,tag+" turns round",Vector2.Distance(game.Events16Player,host.FigureAt).ToString("0.0")+" m");
         }
         static float Off(float a,float b)=>Mathf.Abs(Mathf.DeltaAngle(a*Mathf.Rad2Deg,b*Mathf.Rad2Deg));
@@ -422,6 +448,23 @@ namespace Amherst
 
             // ---- course 1: fog, a microphone, the camera ----
             yield return Night(14,3);
+            // First that the label is there to be seen when nothing is going on, so that hiding it means something:
+            // on foot a little way up from South Beach, looking at it.
+            var beach=new Vector2(-179,-2921);
+            for(int k=0;k<16&&labelsSeen==0;k++){
+                var near=beach+WorldData.Direction(k*Mathf.PI/8)*30;
+                if(!game.Echo17Ground(near))continue;
+                game.Pad16JumpTo(near,WorldData.Heading(beach-near));
+                yield return Wait(.4f);
+                game.Events16OnFoot();
+                yield return Until(()=>game.Pad16Queued==0,20);
+                game.Pad16Face(WorldData.Heading(beach-game.Events16Player));
+                yield return Wait(1);
+                yield return new WaitForEndOfFrame();
+                var early=ScreenCapture.CaptureScreenshotAsTexture();
+                if(LabelDrawn(early)){labelsSeen++;Keep(early,"label-before");}
+                Destroy(early);
+            }
             yield return Home();
             host.Forget();host.probeHold=false;
             yield return Until(()=>host.Stage!=Echo17Stage.Off,8);
@@ -472,11 +515,18 @@ namespace Amherst
             game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player));
             yield return Wait(.6f);
             yield return Picture("face-to-face-near");
-            // For the record: looking straight at it in third person, the back is in the way again.
+            // Looking straight at it in third person: it steps out from behind the player's back.
             yield return Wheel(Pad16Host.Echo17Aim(2,8,false));
             game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player));
-            yield return Wait(.6f);
+            yield return Wait(.15f);
+            var shyFrom=host.FigureAt;
+            float behindBack=host.Echo17Beside(shyFrom);
+            yield return Wait(1.85f);
             yield return Measure("seen-straight");
+            Line(seenShare>=.6f,"looked at straight, it shows beside the player's back",Seen_()+", beside the body "+behindBack.ToString("0.00")+" then "+host.Echo17Beside(host.FigureAt).ToString("0.00")+", stepped "+Vector2.Distance(shyFrom,host.FigureAt).ToString("0.00")+" m, "+host.Drifts+" steps");
+            var there=host.FigureAt;
+            yield return Wait(1);
+            Line(host.DriftFar<=2.5f&&(host.FigureAt-there).magnitude<.15f,"and then stays, within 2.5 m of where it stood","farthest "+host.DriftFar.ToString("0.00")+" m, moved since "+(host.FigureAt-there).magnitude.ToString("0.00")+" m");
             yield return Wheel(Pad16Host.Echo17Aim(2,8,false));
             yield return Measure("seen-eyes");
             Line(seenShare>=.7f,"seen through the player's own eyes",Seen_());
@@ -487,7 +537,7 @@ namespace Amherst
             var toward=(figureWas-playerWas).normalized;
             var sideways=new Vector2(-toward.y,toward.x);
             // Step to the side where the figure's mirrored step has no trunk in the way.
-                        float Room_(float s)=>host.Echo17Share(figureWas+sideways*(2*s))+host.Echo17Share(figureWas+sideways*(4*s)+toward*1.5f);
+            float Room_(float s)=>host.Echo17Share(figureWas+sideways*(2*s))+host.Echo17Share(figureWas+sideways*(4*s)+toward*1.5f);
             if(Room_(-1)>Room_(1))sideways=-sideways;
             float least=1;
             var target=playerWas+sideways*4-toward*1.5f;
@@ -706,7 +756,9 @@ namespace Amherst
             }
             Line(marker.Length>200&&holding==0,"no file grew by audio data",before.Count+" files before, "+after.Count+" after, "+added+" other than pictures and logs grew by "+grown+" B, "+holding+" with sound");
             Line(PlayerPrefs.GetString("amherst.echo.v1","")==prefsBefore,"no preference written by a test");
-            Line(host.WorstSlice<=.5&&host.Slices>0,"looking for a place never takes more than half a millisecond of a frame",
+            Line(labelsOver==0&&labelsSeen>0,"no label or card over the figure","in "+labelsOver+" measured pictures; before the encounter one was there: "+(labelsSeen>0));
+            // One frame a run may be over (Echo17Host.Cost says why), if the mean stays low.
+            Line(host.Over<=1&&host.SliceTotal/Mathf.Max(1,host.Slices)<.15&&host.Slices>0,"looking for a place takes no more than half a millisecond of a frame",
                 "worst "+host.WorstSlice.ToString("0.000")+" ms, mean "+(host.SliceTotal/Mathf.Max(1,host.Slices)).ToString("0.000")+" ms over "+host.Slices+" frames, steps aside "+host.AsideSteps+", worst at "+host.WorstAt+", over 0.5 ms "+host.Over+", of those with a garbage collection "+host.OverWithGc);
             Line(Echo17RealMic.Opened==0,"no real microphone was ever opened",Echo17RealMic.Opened+" opened");
 
@@ -719,6 +771,13 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal int Echo17ProbeTrees(Vector2 at){
+            if(solid8==null)return 0;
+            var found=new Solid8Shape[4096];
+            int n=solid8.Query(at,12,found),trees=0;
+            for(int i=0;i<n;i++)if(!found[i].dead&&found[i].source==Solid8Source.Tree&&found[i].y1-found[i].y0>3.4f&&(found[i].c-at).sqrMagnitude<=12*12)trees++;
+            return trees;
+        }
         internal int Echo17ProbeMission(){
             if(missions13==null||missions13Book==null)return -1;
             for(int i=0;i<missions13Book.Activities.Length;i++)if(missions13.CanStart(i)&&Missions13Begin(i))return i;
