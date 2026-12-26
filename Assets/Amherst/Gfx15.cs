@@ -3,24 +3,24 @@ using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.Rendering.Universal;
 
 // Graphics options: presets, the parts they switch, saving, the first choice by graphics card.
 //   -gfx low|medium|high|ultra    a preset for one run (nothing is saved)
-//   -gfxSet upscaler=nvidia.dlss4,mode=2,gi=1    single options on top of it
+//   -gfxSet upscaler=unity.stp,mode=2,gi=1    single options on top of it
 //   -gfxTune key=v,key=v          any number of the look (Gfx15Look.cs) for one run
 //   -nogfx15                      the game as it was before
-// Gfx15Upscale.cs holds the upscalers, Gfx15FrameGen.cs the frame generation hook, Gfx15Look.cs the light and
+// Gfx15Upscale.cs holds the upscalers, Gfx15Look.cs the light and
 // colour, Gfx15Menu.cs the page in the pause menu, Gfx15Bench.cs the measuring.
 namespace Amherst
 {
     [Serializable] sealed class Gfx15Options
     {
         public int preset=2;            // 0 low .. 3 ultra, 4 own mix
-        public string upscaler="";      // id of Gfx15Upscalers, "" the best one this computer has
+        public string upscaler="";      // id of Gfx15Upscalers, "" uses automatic spatial filtering
         public int mode=2;              // 0 off, 1 native AA, 2 quality, 3 balanced, 4 performance, 5 ultra performance
-        public bool frameGen;
-        public int gi=1,reflect=1,shadow=2,fog=1,plants=2;
+        public int aa=2;
+        public int gi=1,reflect=1,shadow=2,plants=2;
         public float crowd=1;           // most traffic, people and small detail (Valley.Quality), set by the preset
         public float sharp=.45f,fov;
         public int sync=1,limit;        // sync: 0 off, 1 the game's own pacing, 2 every refresh. limit: frames per second, 0 none
@@ -46,38 +46,41 @@ namespace Amherst
         Gfx15Options gfx15=new Gfx15Options();
         bool gfx15On,gfx15Pinned;       // pinned: from the command line, not to be saved
         Volume gfx15Volume;
-        HDAdditionalCameraData gfx15Lens;
-        GlobalIllumination gfx15Gi;ScreenSpaceReflection gfx15Mirror;HDShadowSettings gfx15Shadow;
-        ScreenSpaceAmbientOcclusion gfx15Ao;Bloom gfx15Bloom;DepthOfField gfx15Focus;
+        ScreenSpaceReflectionVolumeSettings gfx15Mirror;
+        Bloom gfx15Bloom;
+        DepthOfField gfx15Focus;
+        ColorAdjustments gfx15Grade;
+        ShadowsMidtonesHighlights gfx15Shade;
 
         void Gfx15PlayStart(){
-            if(Valley.Off("gfx15")||lens==null)return;
+            if(Valley.Headless||Valley.Off("gfx15")||lens==null)return;
             G15.Read(Gfx15Word("-gfxTune"));
-            gfx15Lens=lens.GetComponent<HDAdditionalCameraData>();
+            gfx15Asset=GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if(!gfx15Asset||!lensData)return;
             Gfx15FindUpscalers();
             Gfx15Choose();
             var go=new GameObject("Graphics options");go.transform.SetParent(transform,false);
             gfx15Volume=go.AddComponent<Volume>();gfx15Volume.isGlobal=true;gfx15Volume.priority=200;
             var profile=gfx15Volume.profile;
-            gfx15Gi=profile.Add<GlobalIllumination>(true);
-            gfx15Mirror=profile.Add<ScreenSpaceReflection>(true);
-            gfx15Ao=profile.Add<ScreenSpaceAmbientOcclusion>(true);
-            gfx15Bloom=profile.Add<Bloom>(true);
-            gfx15Focus=profile.Add<DepthOfField>(true);gfx15Focus.focusMode.value=DepthOfFieldMode.Off;
-            gfx15Shadow=profile.Add<HDShadowSettings>();
+            gfx15Mirror=profile.Add<ScreenSpaceReflectionVolumeSettings>();
+            Town.TownLight.Mirrors(gfx15Mirror);
+            gfx15Bloom=profile.Add<Bloom>();
+            gfx15Focus=profile.Add<DepthOfField>();
+            gfx15Grade=profile.Add<ColorAdjustments>();
+            gfx15Shade=profile.Add<ShadowsMidtonesHighlights>();
             gfx15On=true;
             Gfx15LookStart();
             Gfx15Apply();
-            Debug.Log($"AMHERST gfx ready: {Gfx15Line()}, upscalers {string.Join(", ",gfx15Upscalers.ConvertAll(u=>u.name+" ("+u.id+")"))}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB, {SystemInfo.graphicsDeviceType}, frame generation {(Gfx15FrameGen.Ready?Gfx15FrameGen.Plugin.Name:"needs plugin")}");
+            Debug.Log($"AMHERST gfx ready: {Gfx15Line()}, upscalers {string.Join(", ",gfx15Upscalers.ConvertAll(u=>u.name+" ("+u.id+")"))}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB, {SystemInfo.graphicsDeviceType}");
         }
         void Gfx15PlayDispose(){
             if(!gfx15On)return;
             gfx15On=false;
-            Gfx15UpscaleEnd();
+            gfx15Restore?.Invoke();gfx15Restore=null;
             Neighborhood.gfx15Thin=4;Neighborhood.gfx15Reach=Neighborhood.gfx15Leaf=Neighborhood.gfx15Far=1;
             if(gfx15Volume!=null)Destroy(gfx15Volume.gameObject);
         }
-        string Gfx15Line()=>FormattableString.Invariant($"preset {Gfx15Presets[gfx15.preset]}, upscaler {Gfx15UpscalerName()} {Gfx15Modes[gfx15.mode]}, gi {gfx15.gi}, reflections {gfx15.reflect}, shadows {gfx15.shadow}, fog {gfx15.fog}, plants {gfx15.plants}");
+        string Gfx15Line()=>FormattableString.Invariant($"preset {Gfx15Presets[gfx15.preset]}, upscaler {Gfx15UpscalerName()} {Gfx15Modes[gfx15.mode]}, gi {gfx15.gi}, reflections {gfx15.reflect}, shadows {gfx15.shadow}, AA {Gfx15AA[gfx15.aa]}, plants {gfx15.plants}");
 
         // The card's memory and family, no benchmark: a wrong guess is one click away from right.
         static int Gfx15Guess(){
@@ -90,11 +93,11 @@ namespace Amherst
         internal static void Gfx15Preset(Gfx15Options o,int preset){
             o.preset=preset;
             o.mode=preset==0?4:preset==3?1:2;
-            o.gi=preset<2?0:preset-1;
+            o.gi=preset<2?1:2;                                      // never off by itself: the shade is still black without it
             o.reflect=preset<1?0:preset<3?1:2;
             o.shadow=preset;
-            o.fog=preset<1?0:preset<3?1:2;
-            o.plants=Mathf.Min(preset,2);
+            o.aa=preset==0?1:2;
+            o.plants=preset==0?0:2;
             o.crowd=preset==0?.5f:preset==1?.8f:1;
         }
         void Gfx15Choose(){
@@ -119,7 +122,7 @@ namespace Amherst
             }
             gfx15.preset=Mathf.Clamp(gfx15.preset,0,4);gfx15.mode=Mathf.Clamp(gfx15.mode,0,5);
             gfx15.gi=Mathf.Clamp(gfx15.gi,0,2);gfx15.reflect=Mathf.Clamp(gfx15.reflect,0,2);gfx15.shadow=Mathf.Clamp(gfx15.shadow,0,3);
-            gfx15.fog=Mathf.Clamp(gfx15.fog,0,2);gfx15.plants=Mathf.Clamp(gfx15.plants,0,2);gfx15.sharp=Mathf.Clamp01(gfx15.sharp);
+            gfx15.sync=Mathf.Clamp(gfx15.sync,0,2);gfx15.aa=Mathf.Clamp(gfx15.aa,0,3);gfx15.plants=Mathf.Clamp(gfx15.plants,0,2);gfx15.sharp=Mathf.Clamp01(gfx15.sharp);
             gfx15.fov=Mathf.Clamp(gfx15.fov,-10,20);gfx15.crowd=Mathf.Clamp(gfx15.crowd,.35f,1);
         }
         void Gfx15Store(){
@@ -127,36 +130,26 @@ namespace Amherst
             PlayerPrefs.SetString(Gfx15Save,JsonUtility.ToJson(gfx15));PlayerPrefs.Save();
         }
 
-        static readonly int[] Gfx15ShadowSize={1024,1280,2048,2048};
+        static readonly int[] Gfx15ShadowSize={1024,2048,4096,4096};
         static readonly float[] Gfx15ShadowFar={80,118,165,230};
         // Everything takes effect with the next frame; nothing here needs a restart.
         void Gfx15Apply(){
             if(!gfx15On)return;
             var o=gfx15;
-            gfx15Gi.enable.value=o.gi>0;
-            gfx15Gi.quality.value=o.gi>1?1:0;
-            gfx15Gi.fullResolutionSS.value=o.gi>1;
-            gfx15Gi.depthBufferThickness.value=G15.Get("giThick",.12f);
-            gfx15Gi.rayMiss.value=RayMarchingFallbackHierarchy.Sky;   // the project has no reflection probes
-            gfx15Mirror.enabled.value=o.reflect>0;
-            gfx15Mirror.enabledTransparent.value=false;
-            gfx15Mirror.usedAlgorithm.value=ScreenSpaceReflectionAlgorithm.PBRAccumulation;
-            gfx15Mirror.quality.value=o.reflect>1?2:1;
-            gfx15Mirror.minSmoothness=o.reflect>1?.35f:.5f;gfx15Mirror.smoothnessFadeStart=o.reflect>1?.5f:.65f;
-            gfx15Mirror.depthBufferThickness.value=.02f;
-            gfx15Ao.rayTracing.value=false;
-            gfx15Ao.quality.value=o.preset==0?0:o.shadow>2?2:1;
-            gfx15Ao.intensity.value=G15.Get("ao",1.9f);gfx15Ao.radius.value=G15.Get("aoRadius",1.9f);
-            gfx15Ao.directLightingStrength.value=G15.Get("aoDirect",.22f);
-            gfx15Bloom.quality.value=o.preset==0?0:1;
-            gfx15Shadow.maxShadowDistance.Override(Gfx15ShadowFar[o.shadow]);
-            gfx15Shadow.cascadeShadowSplit0.Override(o.shadow<2?.062f:.045f);
-            gfx15Shadow.cascadeShadowSplit1.Override(o.shadow<2?.165f:.13f);
-            gfx15Shadow.cascadeShadowSplit2.Override(o.shadow<2?.42f:.38f);
-            var lamp=sun.GetComponent<HDAdditionalLightData>();
-            lamp.SetShadowResolution(Gfx15ShadowSize[o.shadow]);
-            gfx15Shadow.cascadeShadowSplitCount.Override(o.shadow==0?2:4);
-            if(o.shadow==0)gfx15Shadow.cascadeShadowSplit0.Override(.22f);
+            bounceLight.enabled.Override(!Valley.Off("bounce")&&o.gi>0);
+            bounceLight.ApplyPreset(o.gi==2?SurfaceCacheGIVolumeOverride.PresetQuality.Medium:SurfaceCacheGIVolumeOverride.PresetQuality.Low);
+            // Without bounced light the sky alone fills the shade.
+            RenderSettings.ambientIntensity=o.gi>0?1:G15.Get("ambient",2.2f);DynamicGI.UpdateEnvironment();
+            bounceLight.volumeDistanceFallback.Override(true);
+            gfx15Mirror.mode.Override(o.reflect==0||Valley.Off("mirrors")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
+                Valley.Off("townglass")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly:
+                ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
+            gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);
+            gfx15Asset.shadowDistance=Gfx15ShadowFar[o.shadow];
+            gfx15Asset.mainLightShadowmapResolution=Gfx15ShadowSize[o.shadow];
+            gfx15Asset.shadowCascadeCount=o.shadow==0?2:4;
+            gfx15Asset.cascade2Split=.22f;
+            gfx15Asset.cascade4Split=o.shadow<2?new Vector3(.062f,.165f,.42f):new Vector3(.045f,.13f,.38f);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;
             Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;
             Neighborhood.gfx15Far=o.plants==0?.4f:1;
@@ -165,7 +158,6 @@ namespace Amherst
             Gfx15LookApply();
             Gfx15Upscale();
             Gfx15Pace();
-            if(!Gfx15FrameGen.Ready)o.frameGen=false;
         }
         // The screen's pace. Test harnesses keep their own.
         void Gfx15Pace(){
@@ -184,7 +176,7 @@ namespace Amherst
             if(!gfx15On)return;
             if(Valley.Quality>gfx15.crowd&&!Valley.Has("-quality"))Valley.Quality=gfx15.crowd;
             Gfx15LookFrame();
-            Gfx15FrameGen.Tick(gfx15.frameGen&&page==0,Valley.RealDt);
+            if(gfx15Pipeline!=RenderPipelineManager.currentPipeline){Gfx15BindPipeline();Gfx15Upscale();}
         }
     }
     public sealed partial class Homecoming

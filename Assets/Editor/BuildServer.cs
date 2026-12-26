@@ -16,15 +16,13 @@ public static class BuildServer
         var backend=PlayerSettings.GetScriptingBackend(NamedBuildTarget.Server);
         BuildReport report;
         try{
-            BuildAmherst.contentOnly=true;
-            BuildAmherst.Mac();
+            var scenes=BuildAmherst.Ready();
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Server,ScriptingImplementation.Mono2x);
             report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
-                scenes=new[]{"Assets/Amherst.unity"},locationPathName=Path.Combine(to,"game","AmherstServer.x86_64"),
+                scenes=scenes,locationPathName=Path.Combine(to,"game","AmherstServer.x86_64"),
                 target=BuildTarget.StandaloneLinux64,subtarget=(int)StandaloneBuildSubtarget.Server,options=BuildOptions.CompressWithLz4
             });
         }finally{
-            BuildAmherst.contentOnly=false;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Server,backend);
             AssetDatabase.SaveAssets();
         }

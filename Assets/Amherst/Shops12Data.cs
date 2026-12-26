@@ -91,10 +91,6 @@ namespace Amherst {
             }
             return shops12Colours[key]=best;
         }
-        static int Shops12Palette(uint packed){
-            int u=(int)((packed&0xffff)/65535f*256f),v=(int)((packed>>16)/65535f*128f);
-            return v*256+u;
-        }
         void Shops12Apply(FabricBuilt built,Vector2Int cell,float[] datum){
             if(Shops12Book.First<0||shops12Runs.Count==0){return;}
             var first=set.cells[cell].first;
@@ -155,7 +151,7 @@ namespace Amherst {
                             inside=Mathf.Abs(u)<=sign.width*.5f+.12f&&d>0&&d<.24f&&q.y>-.4f*sign.height&&q.y<1.25f*sign.height;
                         }
                         if(!inside)continue;
-                        if(hits[s]==null){hits[s]=new List<int>();colour[s]=Shops12Palette(vertex[(int)index[t]].palette);}
+                        if(hits[s]==null){hits[s]=new List<int>();colour[s]=FabricVertex.Colour(vertex[(int)index[t]].at);}
                         hits[s].Add(t/3);break;
                     }
                 }
@@ -240,14 +236,14 @@ namespace Amherst {
                 last=kind;
                 int seed=(int)(Valley.Hash01(Mathf.RoundToInt((mid.x+b.origin.x)/3),Mathf.RoundToInt((mid.y-b.origin.y)/3))*16)&15;
                 int half=Mathf.Clamp(Mathf.RoundToInt((g.b-g.a)*5),8,255);
-                uint code=(uint)((kind*16+seed+.5f)/256f*65535f+.5f)|(uint)((half+.5f)/256f*65535f+.5f)<<16;
+                var code=new Vector2((kind*16+seed+.5f)/256f,(half+.5f)/256f);
                 float centreAt=(g.a+g.b)*.5f,floor=g.low-.25f;
                 foreach(var p in g.panes){
                     for(int k=0;k<p.tris;k++)tag[p.from/3+k]=(byte)(1+Shops12Book.Glass);
                     for(int k=0;k<p.tris*3;k++){
                         var v=vertex[(int)index[p.from+k]];
                         var at=v.position+shift;
-                        v.palette=code;v.uv=new Vector2(at.x*g.t.x+at.z*g.t.y-centreAt,at.y-floor);
+                        v.at=code;v.uv=new Vector2(at.x*g.t.x+at.z*g.t.y-centreAt,at.y-floor);
                         vertex[(int)index[p.from+k]]=v;
                     }
                     built.shops12Rooms++;
@@ -284,7 +280,6 @@ namespace Amherst {
                 for(int i=0;i<4;i++){
                     var p=c+a*(i==1||i==2?ha:-ha)+b*(i>=2?hb:-hb);
                     var v=FabricVertex.Make(p,(sbyte)Mathf.RoundToInt(n.x*127),(sbyte)Mathf.RoundToInt(n.y*127),(sbyte)Mathf.RoundToInt(n.z*127),colour,new Vector2(i==1||i==2?ha*2:0,i>=2?hb*2:0));
-                    FabricWearGround(ref v,cell);
                     verts.Add(v);
                 }
                 bool flip=Vector3.Dot(Vector3.Cross(a*ha*2,b*hb*2),n)<0;     // clockwise seen from n

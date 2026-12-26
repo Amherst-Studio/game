@@ -32,8 +32,8 @@ namespace Amherst {
             atlas.wrapMode=TextureWrapMode.Clamp;atlas.filterMode=FilterMode.Trilinear;atlas.anisoLevel=14;
             boards=Lit(atlas,.175f);
             reeds=new Material(foliage);
-            reeds.SetTexture("_BaseColorMap",Resources.Load<Texture2D>("TrailGrass"));
-            reeds.SetFloat("_AlphaCutoff",.38f);
+            reeds.SetTexture("_BaseMap",Resources.Load<Texture2D>("TrailGrass"));
+            reeds.SetFloat("_Cutoff",.38f);
             granite=Lit(Resources.Load<Texture2D>("BankGranite"),.157f);
             var list=(JArray)info["inventory"];
             shores=new FieldLayer[list.Count];

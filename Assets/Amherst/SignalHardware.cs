@@ -49,14 +49,13 @@ namespace Amherst {
             unlitLens=Lit(lensGrid,.51f);
             unlitLens.SetColor("_BaseColor",new Color(.029f,.043f,.047f));
             for(int i=0;i<3;i++){
-                var m=lamps[i]=new Material(Resources.Load<Material>("AutoFinish")){enableInstancing=true};
+                var m=lamps[i]=Valley.NewMaterial("LitEmissive");
                 var c=i==0?new Color(1,.008f,.002f):i==1?new Color(1,.48f,.008f):new Color(.008f,1,.26f);
-                m.SetTexture("_BaseColorMap",lensGrid);
-                m.SetTexture("_MaskMap",Texture2D.whiteTexture);
-                m.SetFloat("_MetallicRemapMax",.07f);m.SetFloat("_SmoothnessRemapMax",.45f);
+                m.SetTexture("_BaseMap",lensGrid);
+                m.SetFloat("_Metallic",.07f);m.SetFloat("_Smoothness",.45f);
                 m.SetColor("_BaseColor",new Color(.093f,.09f,.084f));
-                m.SetTexture("_EmissiveColorMap",lensGrid);
-                m.SetColor("_EmissiveColor",c*(i==2?13500:20000));
+                m.SetTexture("_EmissionMap",lensGrid);
+                LitGlow.Set(m,c*(i==2?13500:20000));
             }
         }
         void LoadSignals(){
@@ -71,8 +70,8 @@ namespace Amherst {
                 }
             }
             amber=Solid(new Color(1,.42f,.02f));
-            amber.SetColor("_EmissiveColor",new Color(1,.162f,.004f)*7900);
-            white=Solid(Color.white);white.SetColor("_EmissiveColor",new Color(.93f,.982f,1)*6900);
+            LitGlow.Set(amber,new Color(1,.162f,.004f)*7900);
+            white=Solid(Color.white);LitGlow.Set(white,new Color(.93f,.982f,1)*6900);
         }
         void ReleaseSignals(){
             Destroy(amber);Destroy(white);

@@ -33,7 +33,7 @@ namespace Amherst
         // True when every new system must stay off: -classic, or any -amherstTest harness that passes neither -shotTour nor -detail.
         public static readonly bool Classic;
         // True when there is no graphics device: a dedicated server, or -batchmode -nographics.
-        // Set once. Drawing passes return at the top when this is true. A normal game leaves it false.
+        // Read once, when the game starts (not in a static constructor: Unity forbids that). Drawing passes return at the top when this is true. A normal game leaves it false.
         public static bool Headless{get;private set;}
         // Not in the static constructor: a worker thread can run that one, and asking for the device there crashes the player.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -198,7 +198,14 @@ namespace Amherst
         public static readonly Plane[] Planes=new Plane[6];
         // True when a world-space box or sphere may be on screen. Use it before every instanced batch.
         public static bool Visible(in Bounds box)=>GeometryUtility.TestPlanesAABB(Planes,box);
+        // A dedicated server has no camera: what is near one of its players counts as seen.
+        static Vector2[] watchers;static int watching;
+        public static void Watch(Vector2[] maps,int count){watchers=maps;watching=count;}
         public static bool Visible(Vector3 center,float radius){
+            if(watchers!=null){
+                for(int i=0;i<watching;i++){float x=center.x-watchers[i].x,z=-center.z-watchers[i].y;if(x*x+z*z<150*150)return true;}
+                return false;
+            }
             for(int i=0;i<6;i++)if(Planes[i].GetDistanceToPoint(center)<-radius)return false;
             return true;
         }

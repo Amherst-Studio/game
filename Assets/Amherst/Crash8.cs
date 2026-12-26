@@ -18,7 +18,7 @@ namespace Amherst
         PhysicsMaterial crash8Skin;
         Vector3 crash8PreVelocity,crash8PreSpin,crash8Safe;
         Quaternion crash8SafeTurn;
-        float crash8Hot,crash8Flipped,crash8Window,crash8Sum,crash8Best,crash8SoundWait,crash8ScrapeWait;
+        float crash8Hot,crash8Flipped,crash8Window,crash8Sum,crash8Best,crash8Reach,crash8SoundWait,crash8ScrapeWait;
         Vector3 crash8Point,crash8Normal;
         int crash8Stuck;
         bool crash8Told,crash8Kicked;
@@ -117,8 +117,11 @@ namespace Amherst
             // A hit can never take more speed than the two brought to it.
             dv=Mathf.Min(dv,hit.relativeVelocity.magnitude*1.5f+.12f);
             if(normal.y>.8f&&up.y>.7f&&dv<3)return;
+            if(crash16Trace)Crash16Touch(hit,point,normal,dv,other);
             float closing=Mathf.Max(0,-Vector3.Dot(crash8PreVelocity+Vector3.Cross(crash8PreSpin,point-chassis.worldCenterOfMass),normal));
-            if(dv>.025f&&(enter||dv>.12f))Crash8Report(point,normal,dv,other);
+            // A jump landed on the wheels is not a crash either: up to a fall of 5 m it is a thump that hurts nobody.
+            if(normal.y>.8f&&up.y>.7f&&closing<10)dv=Mathf.Min(dv,.6f);
+            if(dv>.025f&&(enter||dv>.12f))Crash8Report(point,normal,dv,other,Mathf.Max(closing,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal))));
             if(!enter||dv<=.025f){
                 var slide=crash8PreVelocity-normal*Vector3.Dot(crash8PreVelocity,normal);
                 if(slide.sqrMagnitude>6&&dv>.004f)Crash8Scrape(point,slide,normal);
@@ -131,9 +134,12 @@ namespace Amherst
                 crash8Break=fragile;crash8BreakPoint=point;crash8BreakImpulse=hit.impulse;
             }
         }
-        void Crash8Report(Vector3 point,Vector3 normal,float dv,Collider other){
-            if(crash8Window<=0){crash8Window=.05f;crash8Sum=crash8Best=0;crash8Kicked=false;}
+        void Crash8Report(Vector3 point,Vector3 normal,float dv,Collider other,float closing){
+            if(crash8Window<=0){crash8Window=.05f;crash8Sum=crash8Best=crash8Reach=0;crash8Kicked=false;}
             crash8Sum+=dv;
+            // Several steps and several panels report one hit: together no more than its speed and the bounce.
+            crash8Reach=Mathf.Max(crash8Reach,closing);
+            if(!crash16Old)crash8Sum=Mathf.Min(crash8Sum,crash8Reach*1.25f+.5f);
             if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;if(other!=null)crash8Other=other;Crash8Struck(other);}
         }
         // Right after Physics.Simulate.

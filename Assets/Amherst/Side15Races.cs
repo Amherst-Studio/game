@@ -396,7 +396,7 @@ namespace Amherst
             side15ArchMat=Valley.NewMaterial("LitEmissive");
             if(side15ArchMat==null)return;
             side15ArchMat.SetColor("_BaseColor",new Color(.16f,.38f,.36f));
-            side15ArchMat.SetColor("_EmissiveColor",new Color(.18f,.52f,.48f)*36f);
+            LitGlow.Set(side15ArchMat,new Color(.18f,.52f,.48f)*36f);
             side15ArchMat.SetFloat("_Smoothness",.28f);
         }
 
@@ -478,10 +478,11 @@ namespace Amherst
 
         static Material Side15FleetPaintMat(Material template,Texture2D palette,Texture2D mask,Texture2D lamps){
             var paint=new Material(template){enableInstancing=true};
-            paint.SetTexture("_BaseColorMap",palette);
-            paint.SetTexture("_MaskMap",mask);
-            paint.SetTexture("_EmissiveColorMap",lamps);
-            paint.SetColor("_EmissiveColor",Color.white*6200);
+            paint.SetTexture("_BaseMap",palette);
+            paint.SetTexture("_MetallicGlossMap",mask);
+            paint.SetTexture("_OcclusionMap",mask);
+            paint.SetTexture("_EmissionMap",lamps);
+            LitGlow.Set(paint,Color.white*6200);
             return paint;
         }
 
@@ -505,7 +506,7 @@ namespace Amherst
             }
             var ids=new ushort[len];
             System.Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
-            var mesh=new Mesh{name=name,vertices=p,normals=normals,uv=uv};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
             mesh.SetIndices(ids,MeshTopology.Triangles,0);mesh.RecalculateBounds();
             return mesh;
         }
@@ -603,6 +604,7 @@ namespace Amherst
             string file=System.Environment.GetEnvironmentVariable("AMHERST_RAMPS");
             var scout=string.IsNullOrEmpty(file)?null:System.IO.File.ReadAllLines(file);
             int total=scout!=null?scout.Length:Side15JumpCount,good=0,cash=game.StreetCash,had=side15JumpsFound;
+            float hurt=game.StreetHealthNow;
             if(game.Side15Walking)game.Side15BoardCar();
             line(side15JumpsReady,"jump start",total+" "+had);
             for(int n=0;n<total;n++){
@@ -617,6 +619,7 @@ namespace Amherst
                 for(int w=0;w<20||game.Side15Loading;w++)yield return null;
                 float from=Time.time,top=0,closest=999,air=0,aside=0,told=0;bool shot=false;
                 while(Time.time-from<each){
+                    game.Side15ProbeEmpty();           // this measures the ramp, not who comes the other way
                     Side15ProbeJumpDrive(game,at,dir);
                     var off=game.Side15Player-at;float along=Vector2.Dot(off,dir);
                     if(Mathf.Abs(along)<30){top=Mathf.Max(top,game.Side15Speed*2.237f);air=Mathf.Max(air,side15AirTime);}
@@ -637,6 +640,17 @@ namespace Amherst
                 Debug.Log($"AMHERST sidejobs jump {n} {(ok?"GOOD":"BAD")} {side15JumpName[k]} at {at.x:F1},{at.y:F1} closest {closest:F1} m, aside {aside:F1}, {top:F0} mph, {air:F2} s in the air, paid {side15JumpBit[k]!=0}, upright {up:F2}");
             }
             line(good==total,"every jump pays and lands upright",good+" of "+total);
+            // Traffic has to get past a ramp without touching it, both ways.
+            for(int k=0,done=0;scout==null&&k<Side15JumpCount&&done<3;k++){
+                var dir=WorldData.Direction(side15JumpHead[k]);
+                game.Side15ProbeSet(side15JumpAt[k]+dir*70f,side15JumpHead[k]);
+                for(int w=0;w<20||game.Side15Loading;w++)yield return null;
+                if(!game.Side15ProbeCar(side15JumpAt[k]-dir*62f,dir))continue;
+                done++;float gap=99,past=-99;
+                for(float t=0;t<22&&past<12;t+=Time.deltaTime){yield return null;if(!game.Side15ProbeCarSee(side15JumpAt[k],dir,ref gap,ref past))break;}
+                line(gap>.1f&&past>0,"traffic goes round ramp "+k,$"gap {gap:F2} m, past {past:F1} m");
+            }
+            line(game.StreetHealthNow>hurt-15,"jumps do not hurt",$"health {hurt:F0} to {game.StreetHealthNow:F0}");
             line(game.StreetCash>cash,"jump paid",game.StreetCash+" "+cash+" "+side15JumpsFound);
         }
 

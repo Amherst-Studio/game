@@ -70,11 +70,13 @@ namespace Amherst
             if(car==null)return;
             if(shellBox==null&&chassis!=null)shellBox=chassis.GetComponent<BoxCollider>();
             if(shellBox!=null){shellLength=shellBox.size.z;shellWidth=shellBox.size.x;shellShift=shellBox.center.z;}
-            var f=car.forward;
+            // The drawn car is a frame behind: on slow frames a traffic car was met before it could be made loose.
+            bool live=motoring&&chassis!=null&&!crash16Old;
+            var f=live?chassis.rotation*Vector3.forward:car.forward;
             var flat=new Vector2(f.x,-f.z);
             if(flat.sqrMagnitude<.01f)return;
             shellForward=flat.normalized;
-            var p=car.position;
+            var p=live?chassis.position:car.position;
             parkedMap=new Vector2(p.x,-p.z);
             shellMap=parkedMap+shellForward*shellShift;
         }

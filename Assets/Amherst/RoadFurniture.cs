@@ -25,15 +25,8 @@ namespace Amherst
         }
         void InitRoads(){
             LoadSignals();
-            // Keep the pigment color in UV0, with the road's continuous
-            // aggregate detail in UV1. This keeps painted lines from looking
-            // like polished plastic strips glued to the street.
-            stripeFinish=new Material(Resources.Load<Material>("Roadbed"));
-            stripeFinish.SetTexture("_BaseColorMap",swatches);
-            stripeFinish.SetFloat("_UVDetail",1);
-            stripeFinish.SetVector("_UVDetailsMappingMask",new Vector4(0,1,0,0));
-            stripeFinish.SetFloat("_DetailAlbedoScale",1.89f);
-            stripeFinish.SetFloat("_DetailNormalScale",.75f);
+            // Pigment colour from the palette in UV0.
+            stripeFinish=Lit(swatches,.3f);
             print=Lit(Resources.Load<Texture2D>("RoadPlates"),.21f);
             metal=Solid(new Color(.51f,.52f,.51f),.5f);
             black=Solid(new Color(.087f,.094f,.088f));

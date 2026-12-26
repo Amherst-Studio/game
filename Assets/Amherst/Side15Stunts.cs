@@ -40,22 +40,25 @@ namespace Amherst
             side15BestSpeed=0;
         }
 
-        // Lip of each ramp and the way it is driven, in degrees. Worked out from the map data (open ground with 80 m of
-        // free run-up beside a road) and then driven in the game: only spots that gave a clean jump are here.
+        // Lip of each ramp and the way it is driven, in degrees: quiet streets that run straight and clear for 150 m.
+        // Each was driven in the game from a standstill (57 mph, about 1.2 s in the air, landed on its wheels).
         static readonly (float x,float y,float turn,string road)[] Side15JumpTable={
-            (81.3f,1272.6f,174.9f,"Mattoon Street"),
-            (73.1f,1194.1f,15.8f,"Regional High School Drive"),
-            (-170.4f,2399.0f,10.8f,"Norwottuck Rail Trail"),
-            (-758.2f,2343.9f,103.9f,"Norwottuck Rail Trail"),
-            (50.5f,2419.8f,85.0f,"Norwottuck Rail Trail"),
-            (143.8f,2396.5f,40.9f,"East Drive"),
-            (-1690.0f,1741.5f,41.7f,"Stadium Drive"),
-            (-1731.6f,1613.1f,96.4f,"Stadium Drive"),
-            (-1734.1f,1785.5f,109.7f,"Rocky Hill Road"),
-            (-1471.5f,515.1f,-119.0f,"Massachusetts Avenue"),
-            (-1451.9f,456.4f,-101.1f,"Massachusetts Avenue"),
-            (-1539.8f,470.9f,20.0f,"Massachusetts Avenue"),
+            (-1104.7f,1897.0f,-15.0f,"Blue Hills Road"),
+            (352.5f,1038.5f,-173.4f,"Gray Street"),
+            (-808.1f,2586.0f,72.2f,"Snell Street"),
+            (428.6f,343.0f,152.8f,"Hills Road"),
+            (-2053.7f,1436.4f,3.9f,"Stadium Drive"),
+            (-722.4f,3298.0f,77.9f,"Jeffrey Lane"),
+            (-1783.5f,409.3f,162.9f,"Mullins Way"),
+            (1018.5f,2918.3f,-74.8f,"Stanley Street"),
+            (-204.1f,3708.6f,-90.5f,"Mill Lane"),
+            (-2669.9f,1918.5f,66.7f,"Rocky Hill Road"),
+            (-641.7f,4091.4f,28.7f,"East Hadley Road"),
+            (-1142.8f,3996.5f,90.3f,"Columbia Drive"),
         };
+        // Where the ramps stand, for traffic that has to go round them.
+        internal static readonly Vector2[] Side15RampAt=new Vector2[Side15JumpCount],Side15RampWay=new Vector2[Side15JumpCount];
+        internal static bool Side15RampsUp;
         void Side15JumpSearchBegin(Homecoming game){
             for(int i=0;i<Side15JumpCount;i++)Side15JumpSet(i,Side15JumpTable[i].x,Side15JumpTable[i].y,Side15JumpTable[i].turn,Side15JumpTable[i].road);
             Side15PlaceRamps(game);
@@ -65,6 +68,7 @@ namespace Amherst
             side15JumpAt[i]=new Vector2(x,y);side15JumpHead[i]=turn*Mathf.Deg2Rad;side15JumpName[i]=road+" jump";side15JumpRamp[i]=true;
         }
 
+        PhysicsMaterial side15RampSkin;       // a scraping nose slides, wheels have their own grip
         void Side15PlaceRamps(Homecoming game){
             Side15DropRamps();
             var data=game!=null?game.TownData:null;
@@ -72,17 +76,18 @@ namespace Amherst
             for(int i=0;i<Side15JumpCount;i++){
                 if(!side15JumpRamp[i])continue;
                 var dir=WorldData.Direction(side15JumpHead[i]);
-                var centre=side15JumpAt[i]-dir*(Side15RampLen*.5f);
-                var rot=Quaternion.LookRotation(new Vector3(dir.x,0,-dir.y),Vector3.up);
+                Side15RampPose(data,side15JumpAt[i],dir,out var at,out var rot);
                 var go=new GameObject("side15 ramp "+i);
-                go.transform.SetPositionAndRotation(data.World(centre,.01f),rot);
+                go.transform.SetPositionAndRotation(at,rot);
+                Side15RampAt[i]=side15JumpAt[i]-dir*(Side15RampLen*.5f);Side15RampWay[i]=dir;Side15RampsUp=true;
                 var hit=go.AddComponent<MeshCollider>();
-                hit.sharedMesh=side15Ramp;
+                hit.sharedMesh=side15Ramp;hit.sharedMaterial=side15RampSkin??=new PhysicsMaterial("side15 ramp"){dynamicFriction=0,staticFriction=0,bounciness=0,frictionCombine=PhysicsMaterialCombine.Minimum,bounceCombine=PhysicsMaterialCombine.Minimum};
                 side15RampGo[i]=go;
             }
         }
 
         void Side15DropRamps(){
+            Side15RampsUp=false;
             for(int i=0;i<side15RampGo.Length;i++){
                 if(side15RampGo[i]!=null){Object.Destroy(side15RampGo[i]);side15RampGo[i]=null;}
             }
@@ -99,8 +104,8 @@ namespace Amherst
                 var lat=new Vector2(-dir.y,dir.x);
                 var centre=side15JumpAt[i]-dir*(Side15RampLen*.5f);
                 if((Valley.PlayerMap-centre).sqrMagnitude>220*220)continue;
-                var rot=Quaternion.LookRotation(new Vector3(dir.x,0,-dir.y),Vector3.up);
-                Side15Put(side15Ramp,wood,Matrix4x4.TRS(data.World(centre,.01f),rot,Vector3.one));
+                Side15RampPose(data,side15JumpAt[i],dir,out var at,out var rot);
+                Side15Put(side15Ramp,wood,Matrix4x4.TRS(at,rot,Vector3.one));
                 if(side15Arrow!=null){
                     var post=centre+lat*(Side15RampWide*.5f+1.1f);
                     Side15Put(side15Arrow,board,Matrix4x4.TRS(data.World(post,0),rot,Vector3.one));
@@ -297,6 +302,32 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        // Tests: one traffic car on the street here, driving that way; and how close it comes to the ramp.
+        Neighbor side15ProbeCar;int side15ProbeCarUid;
+        internal bool Side15ProbeCar(Vector2 at,Vector2 way){
+            WorldData.Road best=null;int from=0,to=0;float near=7*7;Vector2 spot=at;
+            foreach(var road in data.roads){
+                if(road.type<1)continue;
+                for(int i=1;i<road.points.Length;i++){
+                    var a=road.points[i-1];var d=road.points[i]-a;float l=d.sqrMagnitude;if(l<1)continue;
+                    var q=a+d*Mathf.Clamp01(Vector2.Dot(at-a,d)/l);float far=(q-at).sqrMagnitude;
+                    if(far>=near)continue;
+                    near=far;best=road;spot=q;bool up=Vector2.Dot(d,way)>0;from=up?1:-1;to=up?i:i-1;
+                }
+            }
+            side15ProbeCar=best==null?null:SpawnAt(best,from,to,spot,true,true);
+            side15ProbeCarUid=side15ProbeCar?.uid??0;
+            return side15ProbeCar!=null;
+        }
+        internal bool Side15ProbeCarSee(Vector2 lip,Vector2 way,ref float gap,ref float past){
+            var c=side15ProbeCar;if(c==null||c.uid!=side15ProbeCarUid||!traffic.Contains(c))return false;
+            gap=Mathf.Min(gap,BoxGap(c.lane,c.forward,BodyLength(c),BodyWidth(c),lip-way*(Side15Host.Side15RampLen*.5f),way,Side15Host.Side15RampLen,Side15Host.Side15RampWide,out _));
+            past=Vector2.Dot(c.lane-lip,way);return true;
+        }
+        internal void Side15ProbeEmpty(){
+            for(int i=traffic.Count-1;i>=0;i--)if(traffic[i].crash8==0&&(traffic[i].lane-player).sqrMagnitude<220*220)traffic.RemoveAt(i);
+        }
+        internal float StreetHealthNow=>street13Health;
         internal bool Side15MissionFree(Vector2 p)=>Missions13Free(p);
         internal bool Side15ParkedNear(Vector2 p)=>InParkedCar(p)||ParkedAt(p,.45f);
         internal bool Side15BridgeRail(Vector2 p)=>BridgeBarrier(p,.94f);

@@ -106,7 +106,7 @@ namespace Amherst
             var v=new List<Vector3>();var uv=new List<Vector2>();var tris=new List<int>();
             void Put(string name,Material m){
                 if(v.Count==0)return;
-                var mesh=new Mesh{vertices=v.ToArray(),uv=uv.ToArray(),triangles=tris.ToArray()};
+                var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=v.ToArray(),uv=uv.ToArray(),triangles=tris.ToArray()};
                 mesh.RecalculateNormals();mesh.RecalculateBounds();mesh.UploadMeshData(true);
                 wallParts.Add(mesh);
                 var go=Make(transform,name,mesh,m);

@@ -60,7 +60,7 @@ namespace Amherst
         }
         static Material Street13Glow(Color color,float nits){
             var m=Valley.NewMaterial("LitEmissive");
-            if(m!=null){m.SetColor("_BaseColor",color*.3f);m.SetColor("_EmissiveColor",color*nits);}
+            if(m!=null){m.SetColor("_BaseColor",color*.3f);LitGlow.Set(m,color*nits);}
             return m;
         }
         // The fleet's sedan with its paint cut out, and the paint again in two colours:
@@ -83,7 +83,7 @@ namespace Amherst
                 list.Add(a);list.Add(b);list.Add(c);
             }
             Mesh Part(List<int> ids,string name){
-                var m=new Mesh{name=name,vertices=v,normals=shell.normals,uv=uv};
+                var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=v,normals=shell.normals,uv=uv};
                 m.SetTriangles(ids,0);m.RecalculateBounds();
                 return m;
             }

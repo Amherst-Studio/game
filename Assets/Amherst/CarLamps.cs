@@ -3,7 +3,6 @@ using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
 using static Amherst.WorldData;
 using Debug=UnityEngine.Debug;
 
@@ -32,17 +31,26 @@ namespace Amherst {
             new Vector3(.851f,1.008f,-2.097f),new Vector3(.714f,.822f,-2.361f),new Vector3(.853f,.996f,-2.384f)};
 
         sealed class LampBatch {
-            public Material material;
+            readonly EffectCards cards;
+            readonly float size;
+            public Color tint;
             public readonly Matrix4x4[] poses;
             public bool shared;   // traffic pools, which give way to the player's beam
             public int count;
-            public LampBatch(int cap){poses=new Matrix4x4[cap];}
+            public LampBatch(int cap,float size,EffectCards.Shape shape){
+                poses=new Matrix4x4[cap];this.size=size;
+                cards=new EffectCards(Valley.NewMaterial(size>0?"CarLampGlow":"CarLampPool"),shape);
+            }
+            public void Release()=>cards.Release();
             public void Add(in Matrix4x4 pose){if(count<poses.Length)poses[count++]=pose;}
-            public void Draw(Mesh mesh,Camera camera){
-                if(count==0||material==null)return;
-                var rp=new RenderParams(material){camera=camera,shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,
-                    worldBounds=new Bounds(camera.transform.position,Vector3.one*1600)};
-                Graphics.RenderMeshInstanced(rp,mesh,0,poses,count);
+            public void Draw(Camera camera){
+                if(count==0)return;
+                cards.Begin(camera);
+                for(int i=0;i<count;i++){
+                    if(size>0)cards.Car(poses[i],size,tint);
+                    else cards.Slice(poses[i],tint);
+                }
+                cards.Draw(camera);
             }
         }
         sealed class LampBeam {
@@ -57,11 +65,10 @@ namespace Amherst {
         int lampProbeCut;   // cost probe only: 0 everything, 1 no oncoming beam, 2 no beams at all, 3 nothing, 4 the player's beam plus an oncoming beam forced on
         int lampMode,lampTurn;
         bool lampTurnArmed,lampHeadOn,lampAutoNight,lampTailOn,lampBrakeOn,lampReverseOn;
-        float lampBlinkFrom,lampBeamCandela;
+        float lampBlinkFrom,lampBeamCandela,lampCookieMean=1;
         int lampTrafficDrawn,lampRealLights,lampPoolsDrawn,lampCulled;
         long lampTicks;
         int lampFrames;
-        Mesh lampQuad,lampGround;
         Texture2D lampCookie;
         LampBeam lampPlayerBeam;
         readonly LampBeam[] lampBeams=new LampBeam[LampTrafficBeams];
@@ -103,21 +110,8 @@ namespace Amherst {
 
         // ---- build ----
         void BuildLamps(){
-            lampQuad=new Mesh{name="Lamp glow",vertices=new[]{new Vector3(-1,-1,0),new Vector3(-1,1,0),new Vector3(1,1,0),new Vector3(1,-1,0)},
-                triangles=new[]{0,1,2,0,2,3},bounds=new Bounds(Vector3.zero,Vector3.one*4)};
-            lampGround=new Mesh{name="Lamp pool",vertices=new[]{new Vector3(-.5f,0,-.5f),new Vector3(-.5f,0,.5f),new Vector3(0,0,-.5f),
-                new Vector3(0,0,.5f),new Vector3(.5f,0,-.5f),new Vector3(.5f,0,.5f)},
-                triangles=new[]{0,1,2,2,1,3,2,3,4,4,3,5},bounds=new Bounds(Vector3.zero,Vector3.one*2)};
-            LampBatch Glow(int cap,float size){
-                var batch=new LampBatch(cap){material=Valley.NewMaterial("CarLampGlow")};
-                batch.material.SetFloat("_Size",size);
-                return batch;
-            }
-            LampBatch Pool(int cap,float shape){
-                var batch=new LampBatch(cap){material=Valley.NewMaterial("CarLampPool")};
-                batch.material.SetFloat("_Shape",shape);
-                return batch;
-            }
+            LampBatch Glow(int cap,float size)=>new LampBatch(cap,size,EffectCards.Shape.Lamp);
+            LampBatch Pool(int cap,int shape)=>new LampBatch(cap,0,shape==0?EffectCards.Shape.Beam:EffectCards.Shape.Tail);
             lampGlowHead=Glow(LampGlowCap,.31f);lampGlowTail=Glow(LampGlowCap,.30f);lampGlowBrake=Glow(LampGlowCap,.44f);
             lampGlowReverse=Glow(8,.19f);lampGlowAmber=Glow(Valley.Off("phone14")?8:16,.32f);
             lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(16,1);
@@ -129,10 +123,10 @@ namespace Amherst {
             lampPlayerBeam=MakeBeam("Player headlights",car,new Vector3(0,LampHeight,2.3f),60);
             for(int i=0;i<lampBeams.Length;i++)lampBeams[i]=MakeBeam("Oncoming headlights "+i,null,Vector3.zero,32);
             void Lens(int slot,System.Collections.Generic.Dictionary<int,Material> from,int key){
-                if(from.TryGetValue(key,out var m)&&m)lampLens[slot]=new LampLensState{material=m,stock=m.GetColor("_EmissiveColor")};
+                if(from.TryGetValue(key,out var m)&&m)lampLens[slot]=new LampLensState{material=m,stock=LitGlow.Get(m)};
             }
             Lens(0,finish,14);Lens(2,finish,13);
-            if(running)lampLens[1]=new LampLensState{material=running,stock=running.GetColor("_EmissiveColor")};
+            if(running)lampLens[1]=new LampLensState{material=running,stock=LitGlow.Get(running)};
             if(reverse)lampLens[3]=new LampLensState{material=reverse,stock=Color.black};
             Lens(4,coachwork,4);Lens(5,coachwork,5);Lens(6,coachwork,20);Lens(7,coachwork,21);
             var host=gameObject.AddComponent<CarLampDriver>();host.game=this;
@@ -152,14 +146,11 @@ namespace Amherst {
             go.transform.localPosition=local;
             go.transform.localRotation=Quaternion.Euler(LampPitch,0,0);
             var light=go.AddComponent<Light>();light.type=LightType.Spot;
-            var data=go.AddComponent<HDAdditionalLightData>();
-            data.affectsVolumetric=false;
             light.shadows=LightShadows.None;light.useColorTemperature=false;
             light.spotAngle=LampCone;light.innerSpotAngle=LampCone*.86f;
             light.range=range;
-            light.lightUnit=LightUnit.Candela;
             light.color=new Color(1,.93f,.82f);
-            light.cookie=lampCookie;
+            light.cookie=lampCookie;light.bounceIntensity=lampCookieMean;     // the bounced light does not see cookies
             light.intensity=0;light.enabled=false;
             return new LampBeam{light=light};
         }
@@ -197,6 +188,14 @@ namespace Amherst {
                 values[j*size+i]=candela;
                 if(candela>peak)peak=candela;
             }
+            // What the whole cone gives, as a share of the peak.
+            float sum=0,all=0;
+            for(int j=0;j<size;j++)for(int i=0;i<size;i++){
+                float u=((i+.5f)/size*2-1)*t,v=((j+.5f)/size*2-1)*t,q=u*u+v*v;
+                if(q>t*t)continue;
+                float w=Mathf.Pow(1+q,-1.5f);sum+=values[j*size+i]*w;all+=w;
+            }
+            lampCookieMean=sum/all/peak;
             var pixels=new Color[size*size];
             for(int i=0;i<pixels.Length;i++){
                 int x=i%size,y=i/size;
@@ -214,9 +213,7 @@ namespace Amherst {
             if(!lampReady)return;
             lampReady=false;
             foreach(var batch in new[]{lampGlowHead,lampGlowTail,lampGlowBrake,lampGlowReverse,lampGlowAmber,lampPoolAhead,lampPoolTail,lampPoolBrake,lampPoolReverse})
-                if(batch!=null&&batch.material)Destroy(batch.material);
-            if(lampQuad)Destroy(lampQuad);
-            if(lampGround)Destroy(lampGround);
+                batch?.Release();
             if(lampCookie)Destroy(lampCookie);
         }
 
@@ -240,8 +237,8 @@ namespace Amherst {
         void Lens(int slot,bool take,Color value){
             ref var lens_=ref lampLens[slot];
             if(!lens_.material)return;
-            if(take){lens_.material.SetColor("_EmissiveColor",value);lens_.held=true;}
-            else if(lens_.held){lens_.material.SetColor("_EmissiveColor",lens_.stock);lens_.held=false;}
+            if(take){LitGlow.Set(lens_.material,value);lens_.held=true;}
+            else if(lens_.held){LitGlow.Set(lens_.material,lens_.stock);lens_.held=false;}
         }
         void DrawLamps(){
             lampGlowHead.count=lampGlowTail.count=lampGlowBrake.count=lampGlowReverse.count=lampGlowAmber.count=0;
@@ -305,7 +302,7 @@ namespace Amherst {
             var beam=lampPlayerBeam.light;
             bool shine=lampHeadOn&&Valley.Night>.02f&&drawn&&(lampProbeCut<2||lampProbeCut==4);
             beam.enabled=shine;
-            if(shine)beam.intensity=LampRoadLux*lampBeamCandela*Mathf.Lerp(.35f,1,night)*Crash8BeamShare;
+            if(shine)beam.intensity=LampLight(LampRoadLux*lampBeamCandela)*Mathf.Lerp(.35f,1,night)*Crash8BeamShare;
 
             lampGlare=shine;
             TrafficLamps(night,foul,camera);
@@ -313,22 +310,22 @@ namespace Amherst {
 
             float level=Mathf.Max(night,foul?.45f:0);
             var lampTint=new Color(1,.93f,.8f);
-            lampGlowHead.material.SetColor("_Tint",lampTint*(4.8f*Mathf.Max(level,.2f)));
-            lampGlowTail.material.SetColor("_Tint",new Color(1,.035f,.012f)*(2.4f*tailLevel));
-            lampGlowBrake.material.SetColor("_Tint",new Color(1,.05f,.015f)*(6.5f*Mathf.Lerp(.35f,1,night)));
-            lampGlowReverse.material.SetColor("_Tint",lampTint*(2.2f*Mathf.Lerp(.3f,1,night)));
-            lampGlowAmber.material.SetColor("_Tint",new Color(1,.42f,.01f)*(5*Mathf.Lerp(.45f,1,night)));
-            lampPoolAhead.material.SetColor("_Tint",new Color(1,.86f,.62f)*(6.5f*night));
-            lampPoolTail.material.SetColor("_Tint",new Color(1,.05f,.025f)*(3.5f*night));
-            lampPoolBrake.material.SetColor("_Tint",new Color(1,.05f,.025f)*(8*night));
-            lampPoolReverse.material.SetColor("_Tint",new Color(.9f,.92f,1)*(3.5f*night));
+            lampGlowHead.tint=lampTint*(4.8f*Mathf.Max(level,.2f));
+            lampGlowTail.tint=new Color(1,.035f,.012f)*(2.4f*tailLevel);
+            lampGlowBrake.tint=new Color(1,.05f,.015f)*(6.5f*Mathf.Lerp(.35f,1,night));
+            lampGlowReverse.tint=lampTint*(2.2f*Mathf.Lerp(.3f,1,night));
+            lampGlowAmber.tint=new Color(1,.42f,.01f)*(5*Mathf.Lerp(.45f,1,night));
+            lampPoolAhead.tint=new Color(1,.86f,.62f)*(6.5f*night);
+            lampPoolTail.tint=new Color(1,.05f,.025f)*(3.5f*night);
+            lampPoolBrake.tint=new Color(1,.05f,.025f)*(8*night);
+            lampPoolReverse.tint=new Color(.9f,.92f,1)*(3.5f*night);
             lampPoolsDrawn=lampPoolAhead.count+lampPoolTail.count+lampPoolBrake.count+lampPoolReverse.count;
 
-            lampGlowHead.Draw(lampQuad,camera);lampGlowTail.Draw(lampQuad,camera);lampGlowBrake.Draw(lampQuad,camera);
-            lampGlowReverse.Draw(lampQuad,camera);lampGlowAmber.Draw(lampQuad,camera);
+            lampGlowHead.Draw(camera);lampGlowTail.Draw(camera);lampGlowBrake.Draw(camera);
+            lampGlowReverse.Draw(camera);lampGlowAmber.Draw(camera);
             if(night>.01f){
-                lampPoolAhead.Draw(lampGround,camera);lampPoolTail.Draw(lampGround,camera);
-                lampPoolBrake.Draw(lampGround,camera);lampPoolReverse.Draw(lampGround,camera);
+                lampPoolAhead.Draw(camera);lampPoolTail.Draw(camera);
+                lampPoolBrake.Draw(camera);lampPoolReverse.Draw(camera);
             }
         }
         // A pool from 'from' to 'to' metres along the car, laid on the road in short slices that follow the ground.
@@ -442,7 +439,7 @@ namespace Amherst {
                 var pose=cars[at].pose;
                 var h=lampFleetHead[Mathf.Clamp(cars[at].type,0,lampFleetHead.Length-1)];
                 beam.light.transform.SetPositionAndRotation(pose.MultiplyPoint3x4(new Vector3(0,LampHeight,h.z+.1f)),pose.rotation*Quaternion.Euler(LampPitch,0,0));
-                beam.light.intensity=LampRoadLux*lampBeamCandela*.35f*night*beam.weight;
+                beam.light.intensity=LampLight(LampRoadLux*lampBeamCandela)*.35f*night*beam.weight;
                 lampRealLights++;
             }
             if(lampProbeCut!=4)return;
@@ -452,7 +449,7 @@ namespace Amherst {
                 var at=car.TransformPoint(new Vector3(k==0?-3.2f:-6.4f,LampHeight,k==0?16:27));
                 lampBeams[k].light.enabled=true;
                 lampBeams[k].light.transform.SetPositionAndRotation(at,car.rotation*Quaternion.Euler(LampPitch,180,0));
-                lampBeams[k].light.intensity=LampRoadLux*lampBeamCandela*.35f;
+                lampBeams[k].light.intensity=LampLight(LampRoadLux*lampBeamCandela)*.35f;
                 lampRealLights++;
             }
         }

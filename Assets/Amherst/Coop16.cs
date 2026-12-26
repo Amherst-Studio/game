@@ -64,7 +64,7 @@ namespace Amherst
         }
         Net16Session Coop16Session(){
             Coop16Stop();
-            var s=new Net16Session(new Net16Udp());
+            var s=new Net16Session(new Net16Udp{Bind=coop16Bind});
             s.Message=Coop16Hear;s.Joined=Coop16Joined;s.Left=Coop16Left;
             return coop16=s;
         }
@@ -136,7 +136,15 @@ namespace Amherst
             Coop16Say(peer.Name+" joined");
             var w=Coop16Begin16(C16Start);
             var at=walking?parked:player;
-            w.F32(walking?player.x:at.x);w.F32(walking?player.y:at.y);w.F32(walking?bodyAngle:heading);
+            float bearing=walking?bodyAngle:heading;
+            if(walking)at=player;
+            if(coop16ServerOn){
+                // Beside whoever is here already, else where the town begins.
+                int first=Coop16ServerFirst();
+                at=first>0?coop16Guests[first].map:coop16ServerSpawn;bearing=first>0?coop16Guests[first].heading:coop16ServerSpawnHeading;
+                Coop16ServerJoined(id);
+            }
+            w.F32(at.x);w.F32(at.y);w.F32(bearing);
             w.F32(Valley.Hour);w.Byte(weather);w.F32(rain);
             coop16.Send(id,w.Data,w.Length,true);
             Coop16SendMapCars(id);
@@ -148,6 +156,7 @@ namespace Amherst
                 Coop16Stop();Coop16Say(coop16Why);Tell(coop16Why,6);
                 return;
             }
+            if(coop16ServerOn)Coop16ServerLeft(id,why);
             var g=coop16Guests[id];
             Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));
             Coop16Forget(id);coop16RosterClock=0;
@@ -184,15 +193,22 @@ namespace Amherst
                     case C16Hurt:if(fromHost){float h=r.F32(0,100);if(r.Ok)Street13Hurt(h);}break;
                     case C16Arrest:if(fromHost)Street13Begin(2);break;
                     case C16Race:Coop16HearRace(from,r);break;
-                    case C16Probe:Coop16HearProbe(from,r);break;
+                    case C16Probe:if(coop16ServerOn)Coop16Relay(from,r);else Coop16HearProbe(from,r);break;
                     default:r.Ok=false;break;
                 }
+                if(!r.Ok&&coop16ServerOn&&coop16On)Coop16ServerBad(from);
                 if(!r.Ok&&coop16!=null&&coop16On&&++coop16.Peers[from].Bad>24){
                     if(coop16Client){coop16Why="Connection dropped: bad packets";Coop16Stop();}else coop16.Kick(from);
                 }
             }catch(Exception e){
                 Debug.LogException(e);
             }
+        }
+
+        // A server passes what the two-guest probe says on to the others.
+        void Coop16Relay(int from,Net16Reader r){
+            var w=coop16Out.Reset();w.Bytes(r.Data,r.At-1,r.End-r.At+1);
+            coop16.SendAll(w.Data,w.Length,true,from);
         }
 
         // ------------------------------------------------------------ each frame

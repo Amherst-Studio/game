@@ -51,19 +51,17 @@ namespace Amherst
 
             int s=Gfx15Row(ref y,left,"Preset",Gfx15Presets[o.preset]);
             if(s!=0){Gfx15Preset(o,o.preset>3?(s>0?0:3):Turn(o.preset,s,4));changed=true;}
-            int at=gfx15Upscalers.FindIndex(u=>u.id==Gfx15UpscalerId());
+            int at=Gfx15Index();
             s=Gfx15Row(ref y,left,"Upscaler",Gfx15UpscalerName());
             if(s!=0){o.upscaler=gfx15Upscalers[Turn(at,s,gfx15Upscalers.Count)].id;changed=true;}
             Own(ref o.mode,Gfx15Row(ref y,left,"Upscaler mode",Gfx15Modes[o.mode]),6);
-            if(!Gfx15FrameGen.Ready)Gfx15Row(ref y,left,"Frame generation","Needs plugin",true);
-            else if(Gfx15Row(ref y,left,"Frame generation",!o.frameGen?"Off":Gfx15FrameGen.TooSlow?"Waiting for 45 real frames":Gfx15FrameGen.Plugin.Name)!=0){o.frameGen=!o.frameGen;changed=true;}
+            if(o.mode>0&&Gfx15UpscalerId()=="unity.stp")Gfx15Row(ref y,left,"Anti-aliasing","Set by STP",true);
+            else Own(ref o.aa,Gfx15Row(ref y,left,"Anti-aliasing",Gfx15AA[o.aa]),Gfx15AA.Length);
             Own(ref o.gi,Gfx15Row(ref y,left,"Global illumination",new[]{"Off","On","High"}[o.gi]),3);
             Own(ref o.reflect,Gfx15Row(ref y,left,"Reflections",new[]{"Off","On","High"}[o.reflect]),3);
             Own(ref o.shadow,Gfx15Row(ref y,left,"Shadows",new[]{"Low","Medium","High","Ultra"}[o.shadow]),4);
-            Own(ref o.fog,Gfx15Row(ref y,left,"Volumetric light",new[]{"Off","On","High"}[o.fog]),3);
             Own(ref o.plants,Gfx15Row(ref y,left,"Vegetation density",new[]{"Low","Medium","High"}[o.plants]),3);
-            string id=Gfx15UpscalerId();
-            if(o.mode>0&&(id.StartsWith("nvidia",StringComparison.Ordinal)||id=="unity.stp"))Gfx15Row(ref y,left,"Sharpness","Set by "+Gfx15UpscalerName(),true);
+            if(o.mode==0||Gfx15UpscalerId()!="amd.fsr1")Gfx15Row(ref y,left,"Sharpness","FSR 1 only",true);
             else if((s=Gfx15Row(ref y,left,"Sharpness",Mathf.RoundToInt(o.sharp*100)+" %"))!=0){o.sharp=Mathf.Clamp01(Mathf.Round(o.sharp*20+s)/20);changed=true;}
             s=Gfx15Row(ref y,left,"V-Sync",new[]{"Off","On, even pace","On, every refresh"}[o.sync]);
             if(s!=0){o.sync=Turn(o.sync,s,3);changed=true;}
