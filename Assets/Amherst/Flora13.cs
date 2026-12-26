@@ -19,6 +19,23 @@ namespace Amherst {
         static bool plants13;
         // Level switches in metres: trees near|middle|far|horizon, shrubs near|middle|far.
         float treeNear13=20,treeMid13=38,treeFar13=48,shrubNear13=6,shrubMid13=22;
+        // The tree switches by graphics preset, Low to Ultra. The command line still wins.
+        static readonly Vector3[] Pace17Reach={new Vector3(12,24,32),new Vector3(20,38,48),new Vector3(30,56,72),new Vector3(40,76,96)};
+        internal void Pace17Trees(int level){
+            var reach=Pace17Reach[Mathf.Clamp(level,0,3)];
+            float near=Arg13("-f13near",reach.x),mid=Arg13("-f13mid",reach.y),far=Mathf.Max(mid,Arg13("-f13far",reach.z));
+            if(near==treeNear13&&mid==treeMid13&&far==treeFar13)return;
+            treeNear13=near;treeMid13=mid;treeFar13=far;
+            if(band13==null)return;
+            // The cross-fade in the shader reads the same distances.
+            void Band(MaterialPropertyBlock b,float inAt,float outAt){
+                var v=b.GetVector("_Flora13Band");v.x=inAt;v.y=outAt;b.SetVector("_Flora13Band",v);
+            }
+            Band(band13[0],0,near);Band(band13[1],near,mid);Band(band13[2],mid,far);Band(band13[3],far,0);
+            Band(lift13[0],mid,far);Band(lift13[1],far,0);
+        }
+        internal Vector3 Pace17TreeBands()=>band13==null?Vector3.zero:new Vector3(
+            band13[0].GetVector("_Flora13Band").y,band13[1].GetVector("_Flora13Band").y,band13[2].GetVector("_Flora13Band").y);
         // The horizon level is made at load: one leaf card in thinKeep13 of the far level, made that much larger.
         int thinKeep13=4;
         float thinGrow13=1.7f;
@@ -332,7 +349,8 @@ namespace Amherst {
                         cast13[2*k+(range>limit*limit?1:0)].Add(pose);
                     }
                 }
-                if(Inside(canopyPlanes,m.m03,m.m13,m.m23))Levels13(k,pose,d);
+                // By the true distance, as the shader fades: the vegetation option's stretch would leave gaps.
+                if(Inside(canopyPlanes,m.m03,m.m13,m.m23))Levels13(k,pose,d/gfx15Leaf);
             }else{
                 if(tree.brushRange>0){
                     float grown=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/(k==Bare13-1?25:49));
@@ -345,7 +363,7 @@ namespace Amherst {
                 if(tree.species<18)m.m13+=.06f;
                 if(Valley.Testing&&d<300*300&&told13[k-Trees13].Count<6&&told13[k-Trees13].Add(new Vector2(m.m03,m.m23)))
                     Debug.Log($"AMHERST plants13 shrub {k+1} at {m.m03:F1} {-m.m23:F1} pose {m.m13:F1}");
-                Levels13(k,ShrubPose13(k,bush,m),d);
+                Levels13(k,ShrubPose13(k,bush,m),d/gfx15Leaf);
             }
         }
         // Foundation beds (YardCover.cs): kind 0..2 is the house's own shrub.

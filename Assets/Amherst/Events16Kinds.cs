@@ -341,6 +341,11 @@ namespace Amherst
             int thief=Events16FindFolk(1);
             int victim=Events16FindFolk(0);
             if(thief<0)return;
+            if(events16Phase>=2){      // caught: they stay down, and the arrow keeps to the owner
+                events16Mark=events16Goal;
+                if(events16Play>70f)Events16FailKind(game,"thief gone");
+                return;
+            }
             var away=events16Folk[thief].at-game.Events16Player;
             if(away.sqrMagnitude<1f)away=WorldData.Direction(events16Folk[thief].face);
             events16Folk[thief].goal=events16Folk[thief].at+away.normalized*18f;
@@ -380,8 +385,7 @@ namespace Amherst
         void Events16TickRide(Homecoming game,float dt,Vector2 yard,int pay,string why){
             if(!events16Joined||events16Phase<1)return;
             events16Goal=yard;events16Mark=yard;
-            if(game.Events16Walking)return;
-            if((game.Events16Player-yard).sqrMagnitude<12f*12f&&Mathf.Abs(game.Events16Speed)<3.2f){
+            if(!game.Events16Walking&&(game.Events16Player-yard).sqrMagnitude<12f*12f&&Mathf.Abs(game.Events16Speed)<3.2f){
                 Events16Say("Driver",events16Rep>=15?"You drive like you mean it.":"That is the yard. Thank you.",2.8f);
                 Events16Finish(game,pay,7,why);
                 return;

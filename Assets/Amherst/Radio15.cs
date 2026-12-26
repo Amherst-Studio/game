@@ -190,6 +190,7 @@ namespace Amherst
 
         void Radio15Input(Homecoming game,bool cabin){
             radio15Wheel=false;
+            if(Pad16.Lost)radio15WasHold=false;      // an unplugged pad did not let go of the wheel: tune nothing
             if(Valley.Testing||Valley.Paused||Valley.Page!=0||game.Radio15Clean)return;
             if(!cabin)return;
             if(game.Radio15PhoneUp||game.Radio15Mask(Radio15Hold))return;

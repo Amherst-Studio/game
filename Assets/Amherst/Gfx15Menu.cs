@@ -43,7 +43,7 @@ namespace Amherst
             float left=(W-788)/2,top=(H-624)/2;
             Fill(left,top,788,624,Ink);
             Text("Graphics",left+42,top+4,440,84,56,Gold,script);
-            Right("ESC TO RESUME",left+354,top+34,393,37,17,Muted,bold);
+            Right(Pad16.Text("ESC TO RESUME"),left+354,top+34,393,37,17,Muted,bold);
             float y=top+92;
             var o=gfx15;bool own=false,changed=false;
             int Turn(int value,int step,int count)=>(value+step+count)%count;
@@ -65,7 +65,7 @@ namespace Amherst
             Own(ref o.plants,Gfx15Row(ref y,left,"Vegetation density",new[]{"Low","Medium","High"}[o.plants]),3);
             if(o.mode==0||Gfx15UpscalerId()!="amd.fsr1")Gfx15Row(ref y,left,"Sharpness","FSR 1 only",true);
             else if((s=Gfx15Row(ref y,left,"Sharpness",Mathf.RoundToInt(o.sharp*100)+" %"))!=0){o.sharp=Mathf.Clamp01(Mathf.Round(o.sharp*20+s)/20);changed=true;}
-            s=Gfx15Row(ref y,left,"V-Sync",new[]{"Off","On, even pace","On, every refresh"}[o.sync]);
+            s=Gfx15Row(ref y,left,"V-Sync",new[]{"Off","On, even pace","Full refresh"}[o.sync]);
             if(s!=0){o.sync=Turn(o.sync,s,3);changed=true;}
             if(o.sync!=0)Gfx15Row(ref y,left,"Frame limit","Set by V-Sync",true);
             else if((s=Gfx15Row(ref y,left,"Frame limit",o.limit==0?"None":o.limit+" per second"))!=0){

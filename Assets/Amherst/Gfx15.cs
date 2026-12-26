@@ -24,6 +24,7 @@ namespace Amherst
         public int gi=1,reflect=1,shadow=2,plants=2;
         public float crowd=1;           // most traffic, people and small detail (Valley.Quality), set by the preset
         public float sharp=.45f,fov;
+        public int trees;               // tree detail: the last preset chosen plus one, 0 not yet known
         public int sync=1,limit;        // sync: 0 off, 1 the game's own pacing, 2 every refresh. limit: frames per second, 0 none
         public Gfx15Options Copy()=>(Gfx15Options)MemberwiseClone();
     }
@@ -92,7 +93,7 @@ namespace Amherst
             return memory<9500?1:2;
         }
         internal static void Gfx15Preset(Gfx15Options o,int preset){
-            o.preset=preset;
+            o.preset=preset;o.trees=preset+1;
             o.mode=preset==0?4:1;
             o.gi=preset<2?1:2;                                      // never off by itself: the shade is still black without it
             o.reflect=preset<1?0:preset<3?1:2;
@@ -156,6 +157,7 @@ namespace Amherst
             Neighborhood.gfx15Far=o.plants==0?.4f:1;
             Neighborhood.gfx15Thin=o.plants==0?2:o.plants==1?3:4;
             Neighborhood.gfx15Reach=o.plants==0?.6f:o.plants==1?.8f:1;
+            town.Pace17Trees(o.trees>0?o.trees-1:o.preset<4?o.preset:Gfx15Guess());
             Gfx15LookApply();
             Gfx15Size();
             Gfx15Upscale();
@@ -181,8 +183,7 @@ namespace Amherst
             paceDisplay=gfx15.sync==1;
             if(paceDisplay)lastSync=0;else QualitySettings.vSyncCount=gfx15.sync==2?1:0;
             Application.targetFrameRate=gfx15.sync==0&&gfx15.limit>0?gfx15.limit:-1;
-            // The governor reads long frames as a slow computer: a chosen low limit is not one.
-            governorOff=Valley.Has("-quality")||Valley.Off("governor")||gfx15.sync==0&&gfx15.limit>0&&gfx15.limit<58;
+            governorOff=Valley.Has("-quality")||Valley.Off("governor");
         }
         partial void PlayCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled){
             if(!gfx15On||view>3||Mathf.Abs(gfx15.fov)<.5f)return;
