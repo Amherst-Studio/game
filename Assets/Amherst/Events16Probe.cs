@@ -89,6 +89,7 @@ namespace Amherst
             yield return Events16ProbeTaxi(game,host,Line);
             yield return Events16ProbeSprint(game,host,Line);
             yield return Events16ProbeFarStudent(game,host,Line);
+            yield return Events16ProbeLateOnFoot(game,host,Line);
             Events16ProbeQuiz(game,host,Line);
             yield return Events16ProbeGuide(game,host,Line);
             Events16ProbeMoney(game,host,Line);
@@ -226,6 +227,10 @@ namespace Amherst
                 else yield return null;
             }
             line(host.Events16PhaseNow>=2,"bag caught",host.Events16PhaseNow+" 2");
+            yield return Events16ProbeWait(4f);      // standing over the thief, past the last catch line
+            line(!host.Events16SayShowing,"catch lines are not repeated",host.Events16SayNow);
+            float off=Vector2.Distance(host.Events16MarkNow,host.Events16GoalNow);
+            line(host.Events16PhaseNow==2&&off<.1f,"the arrow points at the owner after the catch",off+" 0");
             int victim=host.Events16FindFolk(0);
             if(victim>=0)yield return Events16ProbeHop(game,host.Events16FolkAt(victim),true,10f);
             yield return null;
@@ -440,10 +445,32 @@ namespace Amherst
             line(asked>20&&bad==0,"quiz offers three different directions",bad+" bad of "+asked);
         }
 
+        // A driver waiting for a ride gives up also while the player is out of the car.
+        IEnumerator Events16ProbeLateOnFoot(Homecoming game,Events16Host host,System.Action<bool,string,string> line){
+            if(game.Events16Walking)game.Events16Board();
+            yield return Events16ProbeStart(game,host,Events16Host.Events16Stranded,line,"stranded late");
+            yield return Events16ProbeHop(game,host.Events16MarkNow,false,10f);
+            yield return Events16ProbeTap(host);
+            line(host.Events16JoinedNow,"stranded driver aboard",(host.Events16JoinedNow?1:0)+" 1");
+            game.Events16OnFoot();
+            host.Events16CutClock(.4f);
+            float began=Time.time;
+            while(host.Events16Active&&Time.time-began<4f)yield return null;
+            line(game.Events16Walking&&!host.Events16Active,"a ride runs out of time on foot",(host.Events16Active?1:0)+" 0");
+            yield return Events16ProbeGone(host,line,"stranded late");
+        }
+
         // A far goal shows on the minimap, and the goal line says how far and which way.
         IEnumerator Events16ProbeGuide(Homecoming game,Events16Host host,System.Action<bool,string,string> line){
             if(game.Events16Walking)game.Events16Board();
             yield return Events16ProbeStart(game,host,Events16Host.Events16Stranded,line,"guide");
+            game.Events16MapDrawn=0;
+            game.Events16ProbeMap(host.Events16MarkNow);
+            yield return Events16ProbeWait(.6f);
+            line(game.Events16MapDrawn>0,"goal is on the full map",game.Events16MapDrawn+" 1");
+            yield return Events16ProbeShot("map-goal");
+            game.Events16ProbeMap(null);
+            yield return null;
             yield return Events16ProbeHop(game,host.Events16MarkNow,false,10f);
             yield return Events16ProbeTap(host);
             yield return Events16ProbeWait(3f);
@@ -453,6 +480,13 @@ namespace Amherst
             yield return Events16ProbeShot("goal");
             host.Events16Clear("probe");
             yield return null;
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        internal void Events16ProbeMap(Vector2? at){
+            if(at.HasValue){OpenMap();mapCenter=at.Value;}else page=0;
         }
     }
 

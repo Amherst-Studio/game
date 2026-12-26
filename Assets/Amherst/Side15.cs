@@ -15,6 +15,9 @@ namespace Amherst
         internal bool Side15Alive=>ready&&data!=null&&town!=null;
         internal bool Side15Walking=>walking;
         internal bool Side15Clean=>cleanFrame;
+        // Alone a page or a window stops the world, and the timers with it. A session goes on behind them.
+        internal bool Side15Stopped=>page!=0&&!Coop16Runs||World16Frozen;
+        internal bool Side15InSession=>Coop16Runs;
         internal int Side15Page=>page;
         internal bool Side15PhoneUp=>up14;
         internal bool Side15Aboard=>aboard14;
@@ -156,15 +159,15 @@ namespace Amherst
             if(side15Stats){
                 if(Valley.Page!=0||game.Side15Clean)side15Stats=false;
                 else if((!Valley.Testing||Pad16.Testing)&&!game.Side15PhoneUp&&game.Side15Tap(Side15StatsKey))side15Stats=false;
-                return;
-            }
-            if((!Valley.Testing||Pad16.Testing)&&Valley.Page==0&&!game.Side15Clean&&!game.Side15PhoneUp&&!game.Side15Aboard&&!game.Side15PhoneOver
+                if(!game.Side15InSession)return;      // alone the list holds the timers; a session goes on
+            }else if((!Valley.Testing||Pad16.Testing)&&Valley.Page==0&&!game.Side15Clean&&!game.Side15PhoneUp&&!game.Side15Aboard&&!game.Side15PhoneOver
                 &&!game.Side15Mask(Side15StatsKey)&&game.Side15Tap(Side15StatsKey)){
                 side15Stats=true;
-                return;
+                if(!game.Side15InSession)return;
             }
-            if(Valley.Paused||game.Side15Clean||Valley.Page!=0)return;
-            Side15ReadKeys(game,dt);
+            if(Valley.Paused||game.Side15Stopped)return;
+            if(!side15Stats&&!game.Side15Clean&&Valley.Page==0)Side15ReadKeys(game,dt);
+            else side15TaxiHold=side15FoodHold=0;
             Side15JobsTick(game,dt);
             Side15RacesTick(game,dt);
             Side15StuntsTick(game,dt);
@@ -229,11 +232,14 @@ namespace Amherst
                 if(side.sqrMagnitude<.1f)side=Vector3.right;
                 side15Game.Side15Hold(car+side*7.5f+Vector3.up*2.4f-Valley.PlayerForward*1.5f,car+Vector3.up*.8f,48);
             }
-            if(side15SlowLeft<=0||Valley.Paused)Side15EndSlow();
+            if(side15SlowLeft<=0||Valley.Paused||Side15Away(side15Game))Side15EndSlow();
         }
 
+        // A page or a window is up, whether or not the world has stopped for it.
+        static bool Side15Away(Homecoming game)=>Valley.Page!=0||game!=null&&game.Side15Clean;
+
         void Side15BeginSlow(Homecoming game){
-            if(side15SlowLeft>0)return;
+            if(side15SlowLeft>0||Side15Away(game))return;
             side15SlowWas=Time.timeScale>0?Time.timeScale:1;
             Time.timeScale=.32f;
             side15SlowLeft=1.15f;

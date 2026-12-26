@@ -35,7 +35,7 @@ namespace Amherst
                 Side15Fill(x,y,w,52,Side15Shade);
                 Side15Fill(x,y,3,52,Side15Gold);
                 Side15Text(side15RaceLine,x+14,y+4,w-22,22,16,Side15Gold,side15Bold);
-                Side15Text(side15RaceSub,x+14,y+26,w-22,20,13,Side15Milk,side15Normal);
+                Side15Text(Pad16.Text(side15RaceSub),x+14,y+26,w-22,20,13,Side15Milk,side15Normal);
             }
             // Stunt line, centre, above the hint and clear of the subtitle band.
             if(side15LineLeft>0&&side15Line.Length>0){
@@ -80,7 +80,7 @@ namespace Amherst
             for(int i=0;i<6;i++)Side15Text(side15Stat[i],x+24,y+104+i*28,w-48,26,16,Side15Milk,side15Normal);
             Side15Text("Best times",x+24,y+278,w-48,20,13,Side15Mute,side15Bold);
             Side15Text(side15Stat[7],x+24,y+298,w-48,22,14,Side15Milk,side15Normal);
-            Side15Text(side15Stat[6],x+24,y+340,w-48,22,13,Side15Mute,side15Normal);
+            Side15Text(Pad16.Text(side15Stat[6]),x+24,y+340,w-48,22,13,Side15Mute,side15Normal);
         }
 
         void Side15Fill(float x,float y,float w,float h,Color c){

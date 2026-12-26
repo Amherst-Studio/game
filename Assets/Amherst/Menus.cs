@@ -57,13 +57,13 @@ namespace Amherst
             if(Button("−",new Rect(W-131,22,44,42)))zoom=Mathf.Max(.019f,zoom/1.45f);
             if(Button("+",new Rect(W-79,22,44,42)))zoom=Mathf.Min(1.25f,zoom*1.45f);
             if(Button("FIT ROUTE",new Rect(W-267,22,128,42)))Select(selection,true);
-            Fill(414,22,422,42,Glass);Center("Drag to pan    /    Scroll to zoom    /    Right-click to pin",414,22,422,42,16,Milk);
+            Fill(414,22,422,42,Glass);Center(Pad16.Text("Drag to pan    /    Scroll to zoom    /    Right-click to pin"),414,22,422,42,16,Milk);
             var s=selection==PinId?previewPin:data.stops[selection];
             float left=414,top=H-166,width=W-left-32;
             Fill(left,top,width,136,Ink);
             Text(s.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength),left+22,top+9,width-387,28,15,Mint,bold);
             Text(s.name,left+22,top+30,width-387,44,s.name.Length>31?21:29,Milk,bold);
-            Text(s.note,left+22,top+70,width-393,57,17,Muted,normal,TextAnchor.MiddleLeft,true);
+            Text(Pad16.Text(s.note),left+22,top+70,width-393,57,17,Muted,normal,TextAnchor.MiddleLeft,true);
             if(Button("SET ROUTE",new Rect(W-380,top+20,154,43),true)){pin=previewPin;Navigate(selection);page=0;}
             if(Button("GO THERE",new Rect(W-215,top+20,160,43))){pin=previewPin;Jump(selection);Save();}
             if(Button("GUIDED RIDE",new Rect(W-380,top+73,325,42))){
@@ -79,7 +79,7 @@ namespace Amherst
             float left=(W-980)*.5f,top=(H-591)*.5f;
             Fill(left,top,980,591,Ink);
             Text("The long way home",left+40,top+12,590,78,54,Gold,script);
-            Right("J    CLOSE",left+710,top+42,226,31,16,Muted,bold);
+            Right(Pad16.Text("J    CLOSE"),left+710,top+42,226,31,16,Muted,bold);
             Fill(left+40,top+100,896,1,Muted);
             Text("YOUR TRIPS",left+44,top+119,400,34,15,Mint,bold);
             for(int i=0;i<chapters.Length;i++){
@@ -90,12 +90,12 @@ namespace Amherst
                 Right(Act>i?"DONE":Act==i?"NOW":"",left+334,y,100,54,15,Act==i?Ink:Mint,bold);
             }
             Text("NEXT MEMORY",left+497,top+119,400,33,15,Mint,bold);
-            Text(Objective(),left+497,top+157,420,65,26,Milk,bold,TextAnchor.MiddleLeft,true);
+            Text(Pad16.Text(Objective()),left+497,top+157,420,65,26,Milk,bold,TextAnchor.MiddleLeft,true);
             string copy=chapter==0&&walking&&AtBeach?
                 "Frame the pond and press P to keep a postcard. Skipping stones is optional. Your postcard unlocks School days.":
                 chapter==0?"Head north to State Street. Park near the Puffer’s Pond sign. Walk to the water, then press P to keep a postcard.":chapter==tour.Length?
                 "Try a photo tour. Take a picture within 100 m of every stop. Your postcards are in Pictures / Amherst.":data.stops[tour[chapter]].note;
-            Text(copy,left+497,top+225,401,110,21,Muted,normal,TextAnchor.UpperLeft,true);
+            Text(Pad16.Text(copy),left+497,top+225,401,110,21,Muted,normal,TextAnchor.UpperLeft,true);
             if(Button("SHOW ON MAP",new Rect(left+497,top+355,402,48),true)){
                 page=1;Select(chapter<tour.Length?tour[chapter]:SuggestedStop(),true);
             }

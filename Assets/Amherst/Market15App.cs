@@ -368,7 +368,7 @@ namespace Amherst
             Block14(x+12,y+12,38,38,10,new Color(.18f,.42f,.34f),Icons14.Shade);
             if(Icons14.Market!=null)Mark14(Icons14.Market,x+17,y+17,28,Color.white);
             Word14("Market",x+60,y+7,170,18,13,White14,true);
-            Word14("O  phone",x+w-86,y+7,72,18,10.5f,Dim14,true,TextAnchor.MiddleRight);
+            Word14(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,true,TextAnchor.MiddleRight);
             Word14(market15BannerShown,x+60,y+23,w-74,35,12.5f,White14,false,TextAnchor.UpperLeft,true);
         }
     }

@@ -268,7 +268,7 @@ namespace Amherst
                 for(int i=0;i<missions13CardLines.Count&&i<2;i++)Center(missions13CardLines[i],x+20,top+142+i*30,560,28,16,Mint);
                 Center(missions13CardMoney,x,top+210,600,30,19,Milk,bold);
                 Center(missions13Unlocks,x+20,top+246,560,26,15,Muted);
-                Center("I     All activities",x,top+278,600,24,13,Muted,bold);
+                Center(Pad16.Text("I     All activities"),x,top+278,600,24,13,Muted,bold);
             }
             if(missions13FadeLeft>0)Fill(0,0,W,H,new Color(0,0,0,Mathf.Clamp01(missions13FadeLeft)));
         }
@@ -316,7 +316,7 @@ namespace Amherst
             float x=(W-1080)*.5f,top=(H-656)*.5f;
             Fill(x,top,1080,656,Ink);
             Text("Around town",x+30,top+4,500,70,46,Gold,script);
-            Right("I  /  ESC    CLOSE",x+700,top+26,350,26,14,Muted,bold);
+            Right(Pad16.Text("I  /  ESC    CLOSE"),x+700,top+26,350,26,14,Muted,bold);
             Text("$"+e.Cash,x+420,top+22,220,34,22,Mint,bold);
             for(int i=0;i<missions13Book.Activities.Length;i++){
                 var a=missions13Book.Activities[i];
