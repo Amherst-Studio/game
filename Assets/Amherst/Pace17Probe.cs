@@ -103,6 +103,14 @@ namespace Amherst
             yield return null;yield return null;
             Pace17Line(!pace17Resting&&QualitySettings.vSyncCount==driveSync,"pace17 game resumes",
                 $"sync={QualitySettings.vSyncCount} drive={driveSync}");
+            // Playing on, it must come to the interval that its work allows.
+            float shownSum=0;int shownCount=0;
+            for(float until=Time.realtimeSinceStartup+20;Time.realtimeSinceStartup<until;){
+                lastActivity=Time.realtimeSinceStartupAsDouble;yield return null;
+                if(until-Time.realtimeSinceStartup<5){shownSum+=Time.unscaledDeltaTime*1000;shownCount++;}
+            }
+            int fits=Pace17Fit(pace17Hz,pace17Cap.load,.8f,pace17Fastest,pace17Slowest);
+            Pace17Line(driveSync<=fits,"pace17 game full pace",FormattableString.Invariant($"drive={driveSync} fits={fits} load={pace17Cap.load:F1} shown={shownSum/Mathf.Max(1,shownCount):F1} patience={pace17Cap.patience:F0} focus={Application.isFocused} background={Application.runInBackground}"));
             Debug.Log(FormattableString.Invariant($"AMHERST pace17 screen {pace17Hz:F0} Hz drive {driveSync} rest {restSync} busy {pace17Work:F2} ms card {pace17Card}"));
             var args=Environment.GetCommandLineArgs();
             if(Array.IndexOf(args,"-f13near")<0&&Array.IndexOf(args,"-f13mid")<0&&Array.IndexOf(args,"-f13far")<0){
