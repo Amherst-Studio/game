@@ -761,12 +761,15 @@ namespace Amherst
             }
         }
         // A lot car about to be hit hard goes loose, like a kerbside one.
-        bool Lots10Watch(Vector2 mine){
+        bool Lots10Watch(Vector2 mine,bool pinned18=false){
             if(town.lots10==null)return false;
             foreach(var car in town.lots10Near){
                 if(car.gone||(car.map-shellMap).sqrMagnitude>8*8)continue;
                 float gap=BoxGap(shellMap,shellForward,shellLength+.8f,shellWidth+.12f,car.map,car.forward,car.length,car.width,out var normal);
-                if(!(Vector2.Dot(mine,normal)>1&&gap<.12f+mine.magnitude*Step*3))continue;
+                if(pinned18){
+                    gap=BoxGap(shellMap,shellForward,shellLength,shellWidth,car.map,car.forward,car.length,car.width,out normal);
+                    if(gap>=Shove18Gap||Vector2.Dot(mine.normalized,normal)<=Pin18Side)continue;
+                }else if(!(Vector2.Dot(mine,normal)>1&&gap<.12f+mine.magnitude*Step*3))continue;
                 var slot=new ParkedSlot{map=car.map,forward=car.forward,type=car.type,paint=car.paint,pose=car.pose,length=car.length,width=car.width};
                 Solid8Shape shape=null;
                 int found=solid8.Query(car.map,.5f,solid8Found);

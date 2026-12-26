@@ -5,19 +5,26 @@ namespace Amherst
     // Nose to tail with a stopped car and the pedal down: after half a second it gives way and can be
     // pushed aside, forwards or in reverse. A hit always did this; leaning on a car did not, and a player
     // between two stopped cars could never leave. -noshove18 switches it off.
+    // Held still for longer, a car against the flank gives way as well: reversing with the wheel turned swings
+    // the nose into the car alongside, and steering into it forwards does the same. -nopin18 switches that off.
     public sealed partial class Homecoming
     {
-        const float Shove18After=.5f,Shove18Gap=.22f;
+        const float Shove18After=.5f,Shove18Gap=.22f,Pin18After=1.2f;
         static readonly bool shove18Off=Valley.Has("-noshove18");
-        float shove18;int shove18Count;
+        static readonly bool pin18Off=Valley.Has("-nopin18");
+        float shove18,pin18;int shove18Count;
+        // How far off the way of the push a car may stand to be moved, as a cosine.
+        float Pin18Side=>pin18>Pin18After?-.5f:.3f;
         // Called before each physics step.
         void Shove18(){
-            if(shove18Off||Mathf.Abs(throttle)<.4f||chassis.linearVelocity.sqrMagnitude>1){shove18=0;return;}
+            float v18=chassis.linearVelocity.sqrMagnitude;
+            if(shove18Off||Mathf.Abs(throttle)<.4f||v18>1){shove18=pin18=0;return;}
+            pin18=pin18Off||v18>.04f?0:pin18+Step;
             if((shove18+=Step)<Shove18After)return;
             shove18=Shove18After-.2f;                    // look again a little later
             var way=shellForward*Mathf.Sign(throttle);
             int done=0;
-            if(!crash8NoParked&&Lots10Watch(way*1.5f))shove18Count++;
+            if(!crash8NoParked&&Lots10Watch(way*1.5f,pin18>Pin18After))shove18Count++;
             else Shove18On(shellMap,shellForward,shellLength,shellWidth,way,ref done,0);
         }
         // Whatever stands against this box in the way of the push goes loose. A loose car may itself be up against
@@ -26,17 +33,17 @@ namespace Amherst
             if(solidLive)for(int i=0;i<SolidCount;i++){
                 var c=solids[i].car;
                 if(c==null||c.uid!=solids[i].uid||c.deck!=floor||c.crash8!=0||(c.lane-at).sqrMagnitude>8*8)continue;
-                if(BoxGap(at,forward,length,width,c.lane,c.Facing,BodyLength(c),BodyWidth(c),out var to)<Shove18Gap&&Vector2.Dot(way,to)>.3f&&Crash8Wake(c))shove18Count++;
+                if(BoxGap(at,forward,length,width,c.lane,c.Facing,BodyLength(c),BodyWidth(c),out var to)<Shove18Gap&&Vector2.Dot(way,to)>Pin18Side&&Crash8Wake(c))shove18Count++;
             }
             for(int m=0;m<street13Cops.Length&&m<6;m++){
                 var c=street13Cops[m];
                 if(c==null||!c.on||collide16Slot[m]!=0||(c.map-at).sqrMagnitude>8*8)continue;
-                if(BoxGap(at,forward,length,width,c.map,c.forward,Valley.CarLength[Street13PoliceType],Valley.CarWidth[Street13PoliceType],out var to)<Shove18Gap&&Vector2.Dot(way,to)>.3f&&Collide16Loosen(m)!=null)shove18Count++;
+                if(BoxGap(at,forward,length,width,c.map,c.forward,Valley.CarLength[Street13PoliceType],Valley.CarWidth[Street13PoliceType],out var to)<Shove18Gap&&Vector2.Dot(way,to)>Pin18Side&&Collide16Loosen(m)!=null)shove18Count++;
             }
             if(!crash8NoParked)for(int i=0;i<parkedNear.Count;i++){
                 var p=parkedNear[i];
                 if((p.map-at).sqrMagnitude>8*8)continue;
-                if(BoxGap(at,forward,length,width,p.map,p.forward,p.length,p.width,out var to)<Shove18Gap&&Vector2.Dot(way,to)>.3f&&Crash8WakeParked(in p)){shove18Count++;break;}
+                if(BoxGap(at,forward,length,width,p.map,p.forward,p.length,p.width,out var to)<Shove18Gap&&Vector2.Dot(way,to)>Pin18Side&&Crash8WakeParked(in p)){shove18Count++;break;}
             }
             if(depth>=2)return;
             for(int k=0;k<Crash8Slots;k++){
@@ -46,7 +53,7 @@ namespace Amherst
                 if((map-at).sqrMagnitude>8*8)continue;
                 var facing=Collide16Flat(s.body.rotation,Vector2.up);
                 float l=Valley.CarLength[s.type%Valley.CarLength.Length],w=Valley.CarWidth[s.type%Valley.CarWidth.Length];
-                if(BoxGap(at,forward,length,width,map,facing,l,w,out var to)>=Shove18Gap||Vector2.Dot(way,to)<=.3f)continue;
+                if(BoxGap(at,forward,length,width,map,facing,l,w,out var to)>=Shove18Gap||Vector2.Dot(way,to)<=Pin18Side)continue;
                 done|=1<<k;
                 Shove18On(map,facing,l,w,way,ref done,depth+1);
             }
