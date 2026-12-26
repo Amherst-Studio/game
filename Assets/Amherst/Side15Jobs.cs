@@ -136,7 +136,8 @@ namespace Amherst
             float early=side15JobLimit>1?Mathf.Clamp01(side15JobLeft/side15JobLimit):0;
             int basePay=side15JobFood?18:22;
             int tip=Mathf.RoundToInt(6+10*early+(side15JobHits==0?8:side15JobHits<3?3:0));
-            int pay=Mathf.RoundToInt((basePay+tip+streak*4)*Skills16.FareBonus);
+            int steps=streak<10?streak:10;
+            int pay=Mathf.RoundToInt((basePay+tip+steps*2)*Skills16.FareBonus);
             side15JobPay=pay;
             Side15Pay(game,pay,side15JobFood?"supper":"fare");
             if(side15JobFood){side15Foods++;side15FoodStreak++;}
