@@ -51,6 +51,7 @@ namespace Amherst
             if(drive10Pad)Destroy(drive10Pad);
             Physics.SyncTransforms();
             if(Want("parked"))yield return Course18Parked();
+            if(Want("pinned"))yield return Course18Pinned();
             if(Want("traffic"))yield return Course18Traffic();
             if(only!=null&&Want("pictures"))yield return Course18Pictures();
             Debug.Log($"COURSE18 done: {course18Pass} pass, {course18Fail} fail, {D((float)began.Elapsed.TotalSeconds)} s");
@@ -231,6 +232,67 @@ namespace Amherst
             }
             Course18Want(worst<4,"stuck at a parked car");
             Course18Verdict("parked",$"seconds to get free after touching it at 0.25 and 0.7 m/s: {free}");
+        }
+
+        // Flank to flank with a parked car and the wheel held towards it, which swings a corner into the car.
+        // Nobody straightens the wheel here: the car alongside has to give way. First the place on the busy
+        // route where the car once stood for 45 s, then cars along the same street.
+        IEnumerator Course18Pinned(){
+            bool noParked=crash8NoParked;crash8NoParked=false;
+            var spot=new Vector2(-406.75f,1656.83f);
+            Place(spot,-177*Mathf.Deg2Rad);town.Stream(spot,true);
+            for(int k=0;k<90;k++)yield return null;
+            var cars=new List<(Vector2 map,Vector2 forward,float width)>();
+            if(town.lots10!=null)foreach(var c in town.lots10Near)if(!c.gone)cars.Add((c.map,c.forward,c.width));
+            foreach(var c in parkedNear)cars.Add((c.map,c.forward,c.width));
+            cars.Sort((x,y)=>(x.map-spot).sqrMagnitude.CompareTo((y.map-spot).sqrMagnitude));
+            string all="";int tried=0,next=0;float worst=0;
+            // Which pedal, and which corner goes into the car: nose or tail.
+            var ways=new (string name,float gas,bool nose)[]{("spot, back",-1,true),("back, nose in",-1,true),("back, tail in",-1,false),("forwards, nose in",.6f,true)};
+            foreach(var way in ways){
+                Vector2 at=spot,other=default;float h=-177*Mathf.Deg2Rad,side=-1;bool found=tried==0;
+                if(found){
+                    // The car there is part of the map, in no list of cars that come and go.
+                    float near=3;
+                    if(town.Street13MapCar(spot,Valley.CarLength,Valley.CarWidth,ref near,out _,out _,out var pose))other=new Vector2(pose.m03,-pose.m23);
+                    else Course18Want(false,"no car beside the spot");
+                }
+                // The street cars: a side of the car with room to stand on.
+                for(;tried>0&&next<cars.Count&&!found;next++){
+                    var c=cars[next];
+                    if((c.map-spot).sqrMagnitude<9||(c.map-spot).sqrMagnitude>250*250)continue;
+                    var right=new Vector2(-c.forward.y,c.forward.x);
+                    for(int k=0;k<2&&!found;k++){
+                        side=k==0?-1:1;h=Heading(c.forward);
+                        at=c.map-right*(side*(c.width*.5f+shellWidth*.5f+.08f));
+                        Place(at,h);town.Stream(at,true);
+                        yield return Settle(6);
+                        Way18Fetch();
+                        found=!town.Blocked(at,.9f)&&!Way18Hits(at-Direction(h)*1.38f,h);
+                    }
+                    other=c.map;
+                }
+                if(!found){Course18Want(false,"no place for "+way.name);continue;}
+                tried++;
+                Place(at,h);town.Stream(at,true);
+                yield return Settle(6);
+                speed=0;Engage();SolidWorldLive=true;
+                int n=0,shoved=shove18Count;float t=0,free=-1;var from=chassis.position;
+                // Nose in: towards the car when driving forwards, away from it in reverse.
+                float turn=(way.nose?side:-side)*Mathf.Sign(way.gas);
+                for(;t<5;t+=Step){
+                    Motor(Step,way.gas,turn,false);
+                    var d=chassis.position-from;d.y=0;
+                    if(d.magnitude>1.5f){free=t;break;}
+                    if(n++%4==0)yield return null;
+                }
+                all+=(all.Length>0?", ":"")+way.name+" "+D(free)+(shove18Count>shoved?" (it gave way)":"");
+                worst=Mathf.Max(worst,free<0?99:free);
+                Course18Want(motoring&&Drive10Sane,"lost the car at "+way.name);
+                if(free<0){Course18Want(false,"pinned at "+way.name);Debug.Log($"COURSE18 pinned at {way.name}, {player}, heading {D(heading*Mathf.Rad2Deg)}, car at {other}: {Held18(.1f)}");}
+            }
+            crash8NoParked=noParked;
+            Course18Verdict("pinned",$"seconds to get 1.5 m away with the wheel held into a parked car: {all}");
         }
 
         // Each car on the street: in a hard left turn, from the driver's side, from the driver's seat and standing.
