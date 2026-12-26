@@ -1,5 +1,8 @@
 {
  "people": {
+  "candido": {"name": "Candido Vega", "look": "man_cardigan", "about": "Back in Amherst after twelve years in Los Angeles with two linen suits, indoor sunglasses and a habit of calling Main Street 'the boulevard'."},
+  "tomas": {"name": "Tomas Vega", "look": "driver_cap", "about": "Candido's cousin. Keeps a two-wrench garage off Boltwood Walk and knows every engine in town by its cough."},
+  "sterling": {"name": "Sterling Blaine", "look": "man_suit_sneakers", "about": "Developer of 'boutique parking concepts'. Wears crisp white sneakers with a three-piece suit and smiles like a lease with small print."},
   "hattie":    {"name": "Hattie Crumhorn", "look": "old_woman_raincoat", "about": "Retired crossing guard, eighty-one, yellow raincoat in any weather. Still raises one hand at cars. They still stop."},
   "marnie":    {"name": "Marnie Quillfeather", "look": "student_overalls", "about": "Fifth-year student of furniture, or possibly philosophy. Owns one couch and no plan."},
   "roomie":    {"name": "Osgood Pell", "look": "student_bathrobe", "about": "Marnie's almost-roommate. Has measured the door. Has measured everything."},
