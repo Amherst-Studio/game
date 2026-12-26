@@ -201,7 +201,7 @@ namespace Amherst {
                 caption=(stone.count==0?"Splash":stone.count==1?"1 skip":stone.count+" skips")+
                     (BothBeaches?"  /  Both beaches done":newSkipBest?"  /  New best":"")+"  /  U retry";
             }else caption=best>=5?"U   Skip again    /    J   See both scores":"U   Line up a stone    /    Try for 5 skips";
-            Text(caption,x+15,y+27,336,31,18,Milk,bold);
+            Text(Pad16.Text(caption),x+15,y+27,336,31,18,Milk,bold);
         }
         void CheckPondSkips(){
             for(int beach=1;beach<=2;beach++){

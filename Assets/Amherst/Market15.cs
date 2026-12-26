@@ -394,13 +394,13 @@ namespace Amherst
         public int Market15BuyCost(int i,int shares){
             if((uint)i>=Market15Count||shares<=0)return 0;
             float ask=market15Price[i]*(1f+Market15Spread);
-            return Mathf.Max(1,Mathf.CeilToInt(shares*ask*(1f+Market15Fee)));
+            return Mathf.Max(1,Mathf.CeilToInt(shares*ask*(1f+Market15Fee*Skills16.MarketFee)));
         }
 
         public int Market15SellGain(int i,int shares){
             if((uint)i>=Market15Count||shares<=0)return 0;
             float bid=market15Price[i]*(1f-Market15Spread);
-            return Mathf.Max(0,Mathf.FloorToInt(shares*bid*(1f-Market15Fee)));
+            return Mathf.Max(0,Mathf.FloorToInt(shares*bid*(1f-Market15Fee*Skills16.MarketFee)));
         }
 
         public int Market15MaxBuy(int i,int cash){

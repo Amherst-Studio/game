@@ -250,7 +250,7 @@ namespace Amherst
                 GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);GUI.color=Color.white;
             }
             float high=Screen.height/u14,wide=Screen.width/u14;
-            if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(behind?"F   Get in, back seat":"F   Get in, front seat",high-132,true);
+            if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(behind?"F   Get in, back seat":"F   Get in, front seat"),high-132,true);
             if(sayTime14<sayLong14&&fade14<.6f){
                 float t=Mathf.Clamp01(sayTime14*5)*Mathf.Clamp01((sayLong14-sayTime14)*3);
                 float w=Mathf.Clamp(say14.Length*8.6f+60,240,640),x=(wide-w)*.5f,y=high-(aboard14?118:92);
@@ -259,16 +259,16 @@ namespace Amherst
                 Word14(say14,x+12,y+20,w-24,25,16,new Color(1,.97f,.90f,t),false,TextAnchor.MiddleCenter);
             }
             if(!aboard14||fade14>.6f)return;
-            if(ride14.state==Ride14.Arriving||stand14&&!pending14)Pill14("F   Get out",high-54,true);
+            if(ride14.state==Ride14.Arriving||stand14&&!pending14)Pill14(Pad16.Text("F   Get out"),high-54,true);
             else{
-                Pill14(ride14.state==Ride14.Riding&&(roam14||remain14>170)&&!soon14?"F   Let me out        C   View        hold SPACE   Skip ahead":"F   Let me out        C   View",high-54,false);
+                Pill14(Pad16.Text(ride14.state==Ride14.Riding&&(roam14||remain14>170)&&!soon14?"F   Let me out        C   View        hold SPACE   Skip ahead":"F   Let me out        C   View"),high-54,false);
                 if(skipHeld14>.06f){
                     float w=220,x=(wide-w)*.5f;
                     Block14(x,high-64,w,4,2,new Color(1,1,1,.25f));Block14(x,high-64,Mathf.Max(4,w*skipHeld14/SkipHold14),4,2,Gold);
                 }
             }
         }
-        string Hint14=>!live14?null:up14?"":aboard14?"O   PHONE     M   MAP     ESC   MENU":null;
+        string Hint14=>!live14?null:up14?"":aboard14?Pad16.Text("O   PHONE     M   MAP     ESC   MENU"):null;
 
         // ------------------------------------------------------------ lamps
         // Hazards while standing, and the indicator when it pulls in or out. Called while the lamps are gathered.
