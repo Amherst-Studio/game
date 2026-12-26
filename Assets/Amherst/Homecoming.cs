@@ -403,6 +403,7 @@ namespace Amherst
             if(Move10Active)Move10Lift(ref deck,porch);
             float rise=Mathf.Sin(stride)*pace;
             walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
+            Board18Start();
             PosePerson(dt);
             if(inspecting){InspectCamera();return;}
             float follow=heading+gaze;
@@ -524,7 +525,8 @@ namespace Amherst
                     else {NextTraveler();Tell($"Traveler   {traveler+1} / {travelers.Length}");}
                 }
                 GarageControls();
-                if(Tap(Key.F))ToggleCar();
+                Board18Tick(dt);
+                if(Tap(Key.F)&&!Board18Busy){Board18Ask();ToggleCar();}
                 if(walking&&Tap(Key.X))CallWalk();
                 if(Tap(Key.H)&&!walking&&Near(0,65)){
                     ParkPhysics();speed=0;cruise=hood=false;
@@ -553,12 +555,13 @@ namespace Amherst
                 float turn=Pad16.Turn((Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0));
                 if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
                 InputHooks(dt,ref gas,ref turn);
+                Board18Hold(ref gas,ref turn);
                 if(coop16Menu)gas=turn=0;
                 if(walking){
                     if(!inspecting)heading+=dt*2*((Held(Key.E)?1:0)-(Held(Key.Q)?1:0));
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
                 }else if(!crash8Scripted)Drive(dt,gas,turn);
-                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);Pose(dt);CameraHooks(dt);Move10After(dt);
+                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);Pose(dt);Board18Doors();CameraHooks(dt);Move10After(dt);Board18Camera();
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
             coop16Menu=false;

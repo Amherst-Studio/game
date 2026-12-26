@@ -329,6 +329,6 @@ namespace Amherst
     }
     public sealed partial class Neighborhood
     {
-        internal const int Shapes18=6;
+        internal const int Shapes18=Cars18.Count;
     }
 }

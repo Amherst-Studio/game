@@ -42,8 +42,19 @@ namespace Amherst
             try{
                 var path=Path.Combine(Application.streamingAssetsPath,"Amherst",b.name+".car.json");
                 if(File.Exists(path))JsonUtility.FromJsonOverwrite(File.ReadAllText(path),b);
+                else if(Model14.Off||!File.Exists(Path.Combine(Application.streamingAssetsPath,"Amherst/cars",b.name+".bin")))StandIn18(b);
             }catch(Exception e){Debug.LogWarning("AMHERST phone14: "+b.name+".car.json not used, "+e.Message);}
             return b;
+        }
+        // No model of its own yet: the measures of the street body that stands in.
+        static void StandIn18(Body14 b){
+            var c=Cars18.Body(b.shape);var up=new Vector3(0,.13f,-.04f);
+            b.length=c.length*2;b.width=c.width*2;b.height=c.height;b.wheelbase=c.front-c.back;b.track=c.track*2;b.wheelRadius=c.radius;
+            b.driverSeat=c.Seat+up;b.frontSeat=Cars18.V(c.passenger)+up;b.rearSeat=b.frontSeat+new Vector3(-.02f,0,-.82f);
+            b.frontEye=new Vector3(b.frontSeat.x,c.roofInside-.14f,b.frontSeat.z-.05f);b.rearEye=new Vector3(.08f,c.roofInside-.15f,b.rearSeat.z);
+            b.wheel=c.Wheel;b.wheelSize=c.wheelSize;
+            b.frontDoor=new Vector3(-c.Stand.x,0,c.Stand.z);b.rearDoor=b.frontDoor+new Vector3(0,0,-.95f);
+            b.turnFront=Cars18.V(c.head);b.turnRear=Cars18.V(c.tail);
         }
         public static Body14 Named(string name){
             foreach(var b in Table)if(string.Equals(b.name,name,StringComparison.OrdinalIgnoreCase))return b;

@@ -264,6 +264,7 @@ namespace Amherst {
             }
             Attention(rig,dt,stair);
             if(walking){SkipGesture(rig);Hold14(rig,dt);}
+            Board18Pose(rig);
         }
 
         // Yaw, pitch and seconds to hold. Eyes lead a change of attention,
@@ -440,7 +441,7 @@ namespace Amherst {
             rig.body.position+=driver.position-rig.pelvis.position;
             rig.head.rotation=car.rotation*Quaternion.Euler(-pitch-2,steering*7,0)*
                 Quaternion.Inverse(car.rotation)*rig.head.rotation;
-            var rim=Quaternion.Euler(20,0,0)*Quaternion.AngleAxis(CabinSteer,Vector3.forward);
+            var rim=(Taken18?Quaternion.LookRotation(-Cars18.V(Body18.wheelAxis)):Quaternion.Euler(20,0,0))*Quaternion.AngleAxis(CabinSteer,Vector3.forward);
             Vector3 midpoint=car.TransformPoint(wheel);
             var frame=car.rotation*rim;
             var x=radius*(frame*Vector3.right);
@@ -471,7 +472,7 @@ namespace Amherst {
         }
         void Pedal(BodySide side,Vector3 seat){
             bool touring=this.touring||Taken18;
-            Vector3 foot=new Vector3(seat.x+side.sign*(touring?.123f:.104f),Taken18?floor18[Body18]+.11f:touring?.254f:.209f,
+            Vector3 foot=new Vector3(seat.x+side.sign*(touring?.123f:.104f),Taken18?Floor18+.11f:touring?.254f:.209f,
                 seat.z+(touring?.633f:.596f)+(side.sign<0?-.037f:0));
             Reach(side.thigh,side.knee,side.ankle,car.TransformPoint(foot),car.up+.1f*side.sign*car.right);
             side.ankle.rotation=car.rotation*Quaternion.Euler(-32,side.sign*4,0)*side.restFoot;

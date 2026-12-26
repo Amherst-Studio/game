@@ -224,7 +224,7 @@ namespace Amherst
             car.uid=++carSerial;
             car.road=road;car.step=step;car.to=to;car.position=p;
             int seed=unchecked(road.id*8317+carSerial*2381)&int.MaxValue;
-            car.type=seed%6;car.color=(seed/23)%12;
+            car.type=Cars18.Pick(seed);car.color=(seed/23)%12;
             car.factor=.9f+.17f*Valley.Hash01(carSerial,31);
             car.offset=SideOffset(road);
             car.stream=streamed;

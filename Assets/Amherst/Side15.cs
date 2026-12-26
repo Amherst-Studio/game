@@ -31,6 +31,7 @@ namespace Amherst
         internal void Side15Tell(string message,float seconds=3)=>Tell(message,seconds);
         internal void Side15Hold(Vector3 eye,Vector3 aim,float fov)=>HoldCamera(eye,aim,fov);
         internal void Side15FreeCam()=>ReleaseCamera();
+        internal Neighborhood Side15Town=>town;
         internal Mesh Side15Shell(int type)=>town!=null?town.Street13Shell(type):null;
         internal bool Side15Resident(Vector2 map)=>town!=null&&town.Tile(map)!=null;
     }

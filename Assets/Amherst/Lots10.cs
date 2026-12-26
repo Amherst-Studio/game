@@ -381,7 +381,7 @@ namespace Amherst
         }
 
         Lots10.Car Lots10Make(Lots10 lots,in Lots10.Rec r){
-            var car=new Lots10.Car{map=r.p,forward=Lots10.U(r.a),type=Mathf.Clamp((int)r.b,0,5),paint=(int)r.c,roll=r.v/255f};
+            var car=new Lots10.Car{map=r.p,forward=Lots10.U(r.a),type=Cars18.PickParked((int)(Valley.Hash01(r.p.x,r.p.y,18)*1000)),paint=(int)r.c,roll=r.v/255f};
             car.far=320+140*Valley.Hash01(r.p.x,r.p.y,11);
             car.length=Valley.CarLength[car.type];car.width=Valley.CarWidth[car.type];
             car.pose=Matrix4x4.TRS(Data.World(r.p,.012f),Data.Orientation(r.p,WorldData.Heading(car.forward)),Vector3.one);
@@ -586,8 +586,8 @@ namespace Amherst
             lots10Mulch=Bed(false);lots10Grass=Bed(true);
             lots10Slab=new Lots10Mesh{data=Data};lots10Soil=new Lots10Mesh{data=Data};lots10Turf=new Lots10Mesh{data=Data};
             lots10Kit=new Lots10Mesh{data=Data};lots10Flat=new Lots10Mesh{data=Data};
-            lots10Batches=new Lots10Batch[12];
-            for(int i=0;i<12;i++)lots10Batches[i]=new Lots10Batch();
+            lots10Batches=new Lots10Batch[Cars18.Count*2];
+            for(int i=0;i<lots10Batches.Length;i++)lots10Batches[i]=new Lots10Batch();
         }
         // Sort the cars round the eye into the near list (drawn one by one) and the ready batches.
         void Lots10Gather(Vector2 eye){
@@ -727,7 +727,7 @@ namespace Amherst
                     Lots10.Car car=null;
                     if(lots.built.TryGetValue(tileKey,out var tile))foreach(var c in tile.cars)if((c.map-r.p).sqrMagnitude<.01f){car=c;break;}
                     if(car!=null&&car.gone)continue;
-                    int type=Mathf.Clamp((int)r.b,0,5);
+                    int type=Cars18.PickParked((int)(Valley.Hash01(r.p.x,r.p.y,18)*1000));
                     Solid8Rect(w,into,Solid8Source.Car,r.p,new Vector2(-u.y,u.x),Valley.CarWidth[type]*.5f-.04f,
                         Valley.CarLength[type]*.5f-.05f,g-.2f,g+1.5f,.24f);
                 }

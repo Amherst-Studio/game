@@ -24,7 +24,7 @@ namespace Amherst {
         static Vector3 Original(int i)=>new Vector3((i%2==0?1:-1)*.975f,.3837f,i<2?1.4857f:-1.313f);
         static readonly string[] finishes={"bf211d","1c4265","d0cfc7","414144","e5a12b","375948"};
         static readonly string[] paintNames={"Garnet","Midnight blue","Pearl","Graphite","Amber","Pine"};
-        float CabinSteer=>Taken18?0:-Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
+        float CabinSteer=>-Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
         void TravelerCabin(out Vector3 pelvis,out Vector3 wheel,out float radius,out float scale){
             if(Taken18){Cabin18(out pelvis,out wheel,out radius,out scale);return;}
             pelvis=touring?new Vector3(-.355f,.386f,.111f):new Vector3(0,.266f,.499f);

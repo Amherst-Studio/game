@@ -231,7 +231,7 @@ namespace Amherst
                 var s=crash8Cars[i];
                 if(s==null||!s.active||s.parked||!(s.waiting||s.wreck))continue;
                 var pose=Matrix4x4.TRS(s.body.position,s.body.rotation,Vector3.one);
-                var front=lampFleetHead[s.type%6];var rear=lampFleetTail[s.type%6];
+                var front=lampFleetHead[s.type];var rear=lampFleetTail[s.type];
                 for(int side=-1;side<=1&&n+2<=Crash8Pool;side+=2){
                     var one=Vector3.one*(glow?1:.17f);
                     crash8Poses[n++]=pose*Matrix4x4.TRS(new Vector3((front.x+.12f)*side,front.y,front.z-.02f),Quaternion.Euler(0,glow?35*side:0,0),one);

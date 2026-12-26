@@ -1,0 +1,215 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    // Getting into a car and out of it: the figure steps to the door, the door opens, they sit down and pull it
+    // shut. The game itself changes over at once, as before; this is what is seen of it, and for that second
+    // the car does not answer the pedals. Doors and steering wheel are pieces of the town's own cars (Cars18.cs).
+    // -noboard18 switches it off.
+    public sealed partial class Neighborhood
+    {
+        // One street car near the eye that is drawn in pieces.
+        internal sealed class Open18
+        {
+            public bool on;
+            public Vector3 at;
+            public float steer;                          // degrees, clockwise for the driver
+            public readonly float[] door=new float[8];   // 0 shut, 1 wide open, in the order of Cars18Body.pieces
+            public float Wide{get{float w=0;foreach(var d in door)w=Mathf.Max(w,d);return w;}}
+        }
+        internal static readonly Open18 Player18=new Open18();
+
+        sealed partial class StreetFleet
+        {
+            readonly Mesh[] cut18=new Mesh[Shapes*2];
+            readonly List<(int id,Material paint,Matrix4x4 now,Matrix4x4 was)> opened18=new List<(int,Material,Matrix4x4,Matrix4x4)>();
+            // The near mesh once more, with the body and every piece as a submesh of its own.
+            Mesh Cut18(int id,bool pane){
+                ref var made=ref cut18[id*2+(pane?1:0)];
+                if(made)return made;
+                var q=parts[id*Levels];var b=Cars18.Body(id);
+                made=Keep(Object.Instantiate(pane?q.windows:q.shell));
+                var cuts=new SubMeshDescriptor[b.pieces.Length+1];
+                int at=0;
+                for(int i=0;i<cuts.Length;i++){
+                    int n=i==0?pane?b.glassIndices:b.bodyIndices:pane?b.pieces[i-1].glass:b.pieces[i-1].shell;
+                    cuts[i]=new SubMeshDescriptor(at,n);at+=n;
+                }
+                made.SetSubMeshes(cuts);
+                return made;
+            }
+            void Pieces18(){
+                foreach(var car in opened18){
+                    var b=Cars18.Body(car.id);var shell=Cut18(car.id,false);var pane=Cut18(car.id,true);
+                    var how=new RenderParams(car.paint){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,motionVectorMode=MotionVectorGenerationMode.Object};
+                    var clear=new RenderParams(glass){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
+                    Graphics.RenderMesh(how,shell,0,car.now,car.was);
+                    if(b.glassIndices>0)Graphics.RenderMesh(clear,pane,0,car.now);
+                    for(int i=0;i<b.pieces.Length;i++){
+                        var p=b.pieces[i];
+                        bool rim=i==b.pieces.Length-1;
+                        var turn=Matrix4x4.identity;
+                        if(rim)turn=Matrix4x4.TRS(p.Pivot,Quaternion.AngleAxis(Player18.steer,-Cars18.V(b.wheelAxis)),Vector3.one)*Matrix4x4.Translate(-p.Pivot);
+                        else if(Player18.door[i]>0){
+                            float open=p.open*Player18.door[i];
+                            // Hinge pins stand upright: a door swings away from the car, whichever side it is on.
+                            turn=p.kind=="slide"?Matrix4x4.Translate(p.Axis*open)
+                                :Matrix4x4.TRS(p.Pivot,Quaternion.AngleAxis(p.Pivot.x<0?open:-open,Vector3.up),Vector3.one)*Matrix4x4.Translate(-p.Pivot);
+                        }
+                        if(p.shell>0)Graphics.RenderMesh(how,shell,i+1,car.now*turn,car.was*turn);
+                        if(p.glass>0)Graphics.RenderMesh(clear,pane,i+1,car.now*turn);
+                    }
+                }
+            }
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        const float Open18Long=.34f,Climb18Long=.72f,Shut18Long=.30f,Pace18=1.9f;
+        static readonly bool board18Off=Valley.Has("-noboard18");
+        bool board18Asked,board18In,board18Own;
+        float board18Time=-1,board18Walk;                // seconds since the key; seconds of steps to the door
+        int board18Door=-1;
+        Vector3 board18From,board18Stand,board18Eye;Quaternion board18Turn,board18Look;float board18Fov;
+        readonly List<Transform> board18Bones=new List<Transform>();
+        readonly List<Quaternion> board18Rest=new List<Quaternion>();
+        CastRig board18Rig;Vector3 board18Size;
+        // The car they came out of: 'car' is their own again once they stand beside a street car.
+        Vector3 board18At;Quaternion board18Car;
+        Vector3 Out18(Vector3 p)=>board18At+board18Car*p;
+        Vector3 Into18(Vector3 p)=>Quaternion.Inverse(board18Car)*(p-board18At);
+        float Board18End=>board18Walk+Open18Long+Climb18Long+Shut18Long;
+        bool Board18Busy=>board18Time>=0;
+
+        // F was pressed: remember where everything is, before the game changes over.
+        void Board18Ask(){
+            board18Asked=false;
+            if(board18Off||testing||Board18Busy||car==null||activePerson==null||inspecting||aboard14||Move10Limp)return;
+            if(walking&&!walker.gameObject.activeSelf||!walking&&hood)return;      // through their own eyes: at once
+            board18In=walking;
+            board18Rig=activePerson;
+            board18Bones.Clear();board18Rest.Clear();
+            foreach(var bone in board18Rig.named.Values){board18Bones.Add(bone);board18Rest.Add(bone.localRotation);}
+            board18At=car.position;board18Car=car.rotation;board18Size=board18Rig.body.localScale;
+            board18From=board18Rig.pelvis.position;board18Turn=board18Rig.body.rotation;
+            board18Eye=lens.transform.position;board18Look=lens.transform.rotation;board18Fov=lens.fieldOfView;
+            board18Asked=true;
+        }
+        // Did the key put them in a car, or out of one? The car stands where it will be drawn.
+        void Board18Start(){
+            if(!board18Asked)return;
+            board18Asked=false;
+            if(walking==board18In||board18Rig!=activePerson)return;
+            if(board18In){board18At=car.position;board18Car=car.rotation;}
+            if((board18From-board18At).sqrMagnitude>49)return;
+            // The place beside the door: the door of the side they are on, else the driver's.
+            var pieces=street13Other||!board18In&&board18Own?Cars18.Body(street13Type).pieces:null;
+            var body=pieces!=null?Cars18.Body(street13Type):null;
+            Vector3 stand=body!=null?body.Stand:new Vector3(-1.42f,0,.12f);
+            var end=board18In?board18From:walker.position;
+            if(!board18In&&Into18(end).x>0)stand.x=-stand.x;
+            board18Stand=stand;
+            board18Door=-1;
+            if(pieces!=null)for(int i=0;i<pieces.Length;i++)if(pieces[i].part==(stand.x<0?"door_fl":"door_fr"))board18Door=i;
+            var way=Out18(stand)-end;way.y=0;
+            board18Walk=board18In?Mathf.Min(1.4f,way.magnitude/Pace18):0;
+            // All kept in the car's own space.
+            board18From=Into18(board18From);board18Turn=Quaternion.Inverse(board18Car)*board18Turn;
+            board18Time=0;
+        }
+        void Board18Tick(float dt){
+            board18Own=street13Other;                    // was it a street car, for the frame in which they get out
+            if(!Board18Busy)return;
+            board18Time+=dt;
+            if(board18Time>=Board18End||walking==board18In||Move10Limp){board18Time=-1;board18Rig.body.localScale=board18Size;}
+            else if(board18In){board18At=car.position;board18Car=car.rotation;}
+        }
+        // No driving off with the door open, no walking away from the seat.
+        void Board18Hold(ref float gas,ref float turn){
+            if(!Board18Busy)return;
+            if(board18In||board18Time<Open18Long+Climb18Long*.8f)gas=turn=0;
+        }
+        void Board18Doors(){
+            var o=Neighborhood.Player18;
+            bool street=street13Other&&!walking;
+            o.on=street||Board18Busy&&board18Door>=0;
+            if(!o.on)return;
+            o.at=street?car.position:board18At;o.steer=street?CabinSteer:0;
+            for(int i=0;i<o.door.Length;i++)o.door[i]=0;
+            if(!Board18Busy||board18Door<0)return;
+            float t=board18Time-board18Walk;
+            float shut=board18In?Open18Long+Climb18Long*.94f:Open18Long+Climb18Long*.86f;
+            o.door[board18Door]=Mathf.SmoothStep(0,1,(t+.12f)/Open18Long)*(1-Mathf.SmoothStep(0,1,(t-shut)/(Shut18Long+.02f)));
+        }
+        // After the figure has its pose for this frame, standing or seated: on the way between the two.
+        void Board18Pose(CastRig rig){
+            if(!Board18Busy||rig!=board18Rig)return;
+            float t=board18Time-board18Walk;
+            float climb=Mathf.Clamp01((t-(board18In?Open18Long*.7f:Open18Long*.8f))/Climb18Long);
+            if(climb>=1){rig.body.localScale=board18Size;return;}
+            if(board18In){board18At=car.position;board18Car=car.rotation;}
+            // Where this frame's own pose has them, in the car's space.
+            Vector3 there=Into18(rig.pelvis.position);
+            Quaternion thereTurn=Quaternion.Inverse(board18Car)*rig.body.rotation;
+            float hip=board18In?board18From.y:there.y;                              // standing height of the hips
+            var beside=new Vector3(board18Stand.x,hip,board18Stand.z);
+            // Half turned to the seat: that is how one stands at an open door.
+            var facing=Quaternion.Euler(0,board18Stand.x<0?38:-38,0);
+            Vector3 at;Quaternion turn;
+            float into=board18In?climb:1-climb;                                     // 0 on the street, 1 in the seat
+            var seat=board18In?there:board18From;var seatTurn=board18In?thereTurn:board18Turn;
+            if(board18In&&climb<=0){
+                float k=board18Walk<=0?1:Mathf.Clamp01(board18Time/board18Walk);
+                at=Vector3.Lerp(board18From,beside,Mathf.SmoothStep(0,1,k));
+                var way=beside-board18From;way.y=0;
+                var ahead=way.sqrMagnitude>.04f?Quaternion.LookRotation(way):facing;
+                turn=Quaternion.Slerp(Quaternion.Slerp(board18Turn,ahead,Mathf.Clamp01(k*4)),facing,Mathf.Clamp01(k*3-2));
+            }else{
+                // Hips go down first and then across, so that the head passes under the roof.
+                float across=Mathf.SmoothStep(0,1,Mathf.Clamp01(into*1.25f-.15f)),down=Mathf.SmoothStep(0,1,Mathf.Clamp01(into*1.35f));
+                var street=board18In?beside:Vector3.Lerp(beside,there,Mathf.SmoothStep(0,1,Mathf.Clamp01(climb*2-1)));
+                at=new Vector3(Mathf.Lerp(street.x,seat.x,across),Mathf.Lerp(street.y,seat.y,down),Mathf.Lerp(street.z,seat.z,across));
+                turn=Quaternion.Slerp(board18In?facing:Quaternion.Slerp(facing,thereTurn,Mathf.Clamp01(climb*2-1)),seatTurn,Mathf.SmoothStep(0,1,into*1.2f));
+            }
+            // The limbs: the leg on the car's side goes in first and comes out last.
+            bool rightFirst=board18Stand.x<0;
+            float goal=board18In?climb:1-into;
+            for(int i=0;i<board18Bones.Count;i++){
+                var bone=board18Bones[i];
+                bool leg=bone.IsChildOf(rig.left.thigh)||bone.IsChildOf(rig.right.thigh);
+                float w=goal;
+                if(leg){
+                    bool first=bone.IsChildOf(rig.right.thigh)==rightFirst;
+                    w=board18In==first?Mathf.Clamp01(goal*1.7f):Mathf.Clamp01(goal*1.7f-.7f);
+                }
+                bone.localRotation=Quaternion.Slerp(board18Rest[i],bone.localRotation,Mathf.SmoothStep(0,1,w));
+            }
+            if(board18In&&climb<=0&&board18Walk>.12f&&rig.walk!=null){
+                float k=board18Time/board18Walk,weight=Mathf.Clamp01(k*5)*Mathf.Clamp01((1-k)*5+.15f);
+                rig.walk.Apply(rig.joints,board18Time*Pace18/1.52f,weight);
+            }
+            // The seated figure is a little smaller than the walking one: grow or shrink on the way.
+            rig.body.localScale=board18Size*(board18In?Mathf.Lerp(1/driver.localScale.x,1,into):Mathf.Lerp(1,driver.localScale.x,into));
+            rig.body.rotation=board18Car*turn;
+            // Bent forward and towards the seat halfway.
+            float bend=Mathf.Sin(Mathf.PI*into);
+            rig.spine.rotation=Quaternion.AngleAxis(24*bend,board18Car*turn*Vector3.right)*
+                Quaternion.AngleAxis((board18Stand.x<0?-15:15)*bend,board18Car*Vector3.forward)*rig.spine.rotation;
+            rig.body.position+=Out18(at)-rig.pelvis.position;
+        }
+        void Board18Camera(){
+            if(!Board18Busy)return;
+            float k=Mathf.SmoothStep(0,1,board18Time/(board18In?Mathf.Max(.8f,board18Walk+.75f):.75f));
+            if(k>=1)return;
+            var now=lens.transform;
+            // Around the car, not through it: the distance and the direction are blended apart.
+            Vector3 centre=board18At+Vector3.up*1.2f,a=board18Eye-centre,b=now.position-centre;
+            now.SetPositionAndRotation(centre+Vector3.Slerp(a,b,k),Quaternion.Slerp(board18Look,now.rotation,k));
+            lens.fieldOfView=Mathf.Lerp(board18Fov,lens.fieldOfView,k);
+        }
+    }
+}

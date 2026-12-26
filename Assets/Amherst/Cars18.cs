@@ -1,0 +1,126 @@
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using UnityEngine;
+
+namespace Amherst
+{
+    // The cars of the town: nine models of our own, packed by town/vehicles/fleet.py of the workspace into
+    // StreamingAssets/Cars18/fleet.bytes, with everything the game must know about each: axles, lamps, seats,
+    // steering wheel, doors. Adding a car: add it to CARS there, to Count and Share here, and to ride18Kind (Ride18.cs).
+    [Serializable] public sealed class Cars18Piece
+    {
+        public string part,seat,kind;            // door_fl, driver, turn or slide; the last piece is the steering wheel
+        public float[] pivot,axis;
+        public float open;                       // degrees, or metres for a sliding door
+        public int shell,glass;                  // indices it takes in the near shell and in the near glass
+        public Vector3 Pivot=>Cars18.V(pivot);
+        public Vector3 Axis=>Cars18.V(axis);
+    }
+    [Serializable] public sealed class Cars18Lamp { public string kind;public float[] at; }
+    [Serializable] public sealed class Cars18Body
+    {
+        public string name;
+        public float width,length;               // half sizes, without the mirrors
+        public float height,radius,tread,track,front,back,wheelSize,floor,roofInside;
+        public bool own;                         // a livery of its own: taxi, police
+        public int bodyIndices,glassIndices;
+        public Cars18Piece[] pieces;
+        public Cars18Lamp[] flash;
+        public float[] seat,passenger,wheel,wheelAxis,stand,head,tail;
+        public Vector3 Seat=>Cars18.V(seat);
+        public Vector3 Wheel=>Cars18.V(wheel);
+        public Vector3 Stand=>Cars18.V(stand);
+    }
+    [Serializable] public sealed class Cars18Livery { public int body;public int[] paint,second; }
+    [Serializable] public sealed class Cars18Head
+    {
+        public int cells;
+        public int[] color,surface,paints;
+        public Cars18Livery[] own;
+        public Cars18Body[] bodies;
+    }
+
+    public static class Cars18
+    {
+        public const int Count=9;
+        public const int Sedan=0,Wagon=1,Hatchback=2,Pickup=3,Muscle=4,Suv=5,Van=6,Taxi=7,Police=8;
+        // Of a hundred cars on a New England road, and of a hundred parked ones.
+        static readonly int[] Share={27,14,14,13,2,26,3,1,0},Resting={28,16,17,8,2,29,0,0,0},
+        // In the marked places of the map, which are 4.86 m long and so too short for a pickup.
+            Marked={31,18,19,0,2,30,0,0,0};
+        static int Draw(int[] share,int seed){
+            // The seeds come in even steps; mixed first, or some cars would never be drawn.
+            uint h=unchecked((uint)seed*2654435761u);h^=h>>15;h=unchecked(h*2246822519u);h^=h>>13;
+            int n=(int)(h%100);
+            for(int i=0;i<share.Length;i++)if((n-=share[i])<0)return i;
+            return 0;
+        }
+        public static int Pick(int seed)=>Draw(Share,seed);
+        public static int PickParked(int seed)=>Draw(Resting,seed);
+        // Cars standing on the map: their place decides which car and which paint, wherever that is asked.
+        static int Key(in Matrix4x4 pose)=>
+            unchecked(Mathf.RoundToInt(pose.m03*10)*73856093^Mathf.RoundToInt(pose.m23*10)*19349663)&int.MaxValue;
+        public static int Stand(in Matrix4x4 pose)=>Draw(Marked,Key(pose));
+        public static int StandPaint(int id,in Matrix4x4 pose){
+            int key=Key(pose);
+            return key%3==0?6+key%5:key%3==1?id:(id+6)%12;
+        }
+
+        static Cars18Head head;
+        static Vector3[] heads,tails;
+        public static Cars18Body Body(int type){
+            if(head==null)Open(out _).Dispose();
+            return head.bodies[Mathf.Clamp(type,0,Count-1)];
+        }
+        static Vector3[] Places(Func<Cars18Body,float[]> of){
+            var all=new Vector3[Count];
+            for(int i=0;i<Count;i++){all[i]=V(of(Body(i)));all[i].x=Mathf.Abs(all[i].x);}
+            return all;
+        }
+        public static Vector3[] Heads=>heads??=Places(b=>b.head);
+        public static Vector3[] Tails=>tails??=Places(b=>b.tail);
+        internal static Vector3 V(float[] a)=>a!=null&&a.Length==3?new Vector3(a[0],a[1],a[2]):default;
+
+        // Leaves the reader at the first mesh.
+        public static BinaryReader Open(out Cars18Head found){
+            var input=new BinaryReader(new MemoryStream(File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath,"Cars18/fleet.bytes"))));
+            if(input.ReadUInt32()!=0x46383143)throw new InvalidDataException("Unknown car file");
+            var text=Encoding.UTF8.GetString(input.ReadBytes(input.ReadInt32()));
+            if(head==null){
+                head=JsonUtility.FromJson<Cars18Head>(text);
+                if(head.bodies==null||head.bodies.Length!=Count)throw new InvalidDataException("The car file does not hold "+Count+" cars");
+            }
+            found=head;return input;
+        }
+        // The first three cells of the palette: paint, second colour, and a colour that stands out from the paint.
+        public static void Coat(Color32[] cells,Color32 paint,Color32? second){
+            cells[0]=paint;cells[1]=second??paint;
+            float light=paint.r*.3f+paint.g*.59f+paint.b*.11f;
+            cells[2]=light>105?new Color32(23,24,26,255):new Color32(222,220,210,255);
+        }
+
+        [StructLayout(LayoutKind.Sequential,Pack=1)] struct Corner { public ushort x,y,z;public short a,b;public byte cell,pad; }
+        public static Mesh Import(BinaryReader input,int cells,string name,bool keep){
+            int n=input.ReadInt32(),len=input.ReadInt32();
+            if(n<3||n>65535||len<3||len%3!=0||len>500000)throw new InvalidDataException("Car mesh "+name);
+            var lo=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
+            var size=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle())/65535f;
+            var data=MemoryMarshal.Cast<byte,Corner>(input.ReadBytes(n*12));
+            var p=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];
+            for(int i=0;i<n;i++){
+                var c=data[i];
+                p[i]=new Vector3(lo.x+c.x*size.x,lo.y+c.y*size.y,lo.z+c.z*size.z);
+                float x=c.a/32767f,y=c.b/32767f,z=1-Mathf.Abs(x)-Mathf.Abs(y);
+                if(z<0){float t=x;x=(1-Mathf.Abs(y))*(t>=0?1:-1);y=(1-Mathf.Abs(t))*(y>=0?1:-1);}
+                normals[i]=new Vector3(x,y,z).normalized;
+                uv[i]=new Vector2((c.cell+.5f)/cells,.5f);
+            }
+            var ids=new ushort[len];Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
+            mesh.SetIndices(ids,MeshTopology.Triangles,0);mesh.UploadMeshData(!keep);
+            return mesh;
+        }
+    }
+}

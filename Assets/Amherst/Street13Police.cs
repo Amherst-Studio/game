@@ -9,7 +9,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const int Street13CopCount=6,Street13OfficerCount=4,Street13PoliceType=0;
+        const int Street13CopCount=6,Street13OfficerCount=4,Street13PoliceType=Cars18.Police;
         const float Street13CopLength=4.6f,Street13CopWidth=1.86f;
         sealed class Street13Cop {
             public bool on,sent;
@@ -32,11 +32,10 @@ namespace Amherst
         readonly Street13Officer[] street13Officers=new Street13Officer[Street13OfficerCount];
         readonly List<Material> street13Cloth=new List<Material>();
         Transform street13Root;
-        Mesh street13Body,street13Black,street13White;
-        Material street13Dark,street13Light,street13Red,street13Blue,street13Dim;
+        Material street13Dark,street13Red,street13Blue;
         AudioSource street13Siren;AudioClip street13Wail;
         bool street13Seen,street13Searching,street13Changed;
-        float street13Hidden,street13Look_,street13Spawn,street13Alert,street13RoofY=1.5f;
+        float street13Hidden,street13Look_,street13Spawn,street13Alert;
         Vector2 street13LastSeen;
 
         void Street13PoliceStart(){
@@ -51,11 +50,8 @@ namespace Amherst
                 c.go.SetActive(false);
             }
             street13Dark=Street13Paint(new Color(.012f,.012f,.016f),.85f);
-            street13Light=Street13Paint(new Color(.82f,.82f,.8f),.85f);
             street13Red=Street13Glow(new Color(1,.04f,.02f),9000);
             street13Blue=Street13Glow(new Color(.03f,.12f,1),9000);
-            street13Dim=Street13Paint(new Color(.06f,.06f,.08f),.8f);
-            Street13Livery();
             Street13Uniforms();
             Street13SirenStart();
         }
@@ -63,32 +59,6 @@ namespace Amherst
             var m=Valley.NewMaterial("LitEmissive");
             if(m!=null){m.SetColor("_BaseColor",color*.3f);LitGlow.Set(m,color*nits);}
             return m;
-        }
-        // The fleet's sedan with its paint cut out, and the paint again in two colours:
-        // white doors and roof, black nose and tail. The fleet draws the rest of the car.
-        void Street13Livery(){
-            var shell=town.Street13Shell(Street13PoliceType);
-            if(shell==null||!shell.isReadable)return;
-            var v=shell.vertices;var uv=shell.uv;var t=shell.triangles;
-            street13RoofY=shell.bounds.max.y+.06f;
-            float paint=float.MaxValue;
-            foreach(var p in uv)paint=Mathf.Min(paint,p.x);
-            var rest=new List<int>(t.Length);var black=new List<int>();var white=new List<int>();
-            for(int i=0;i<t.Length;i+=3){
-                int a=t[i],b=t[i+1],c=t[i+2];
-                var list=rest;
-                if(uv[a].x<paint+1e-4f){
-                    var mid=(v[a]+v[b]+v[c])/3;
-                    list=Mathf.Abs(mid.z)<1.02f&&mid.y>.45f?white:black;
-                }
-                list.Add(a);list.Add(b);list.Add(c);
-            }
-            Mesh Part(List<int> ids,string name){
-                var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=v,normals=shell.normals,uv=uv};
-                m.SetTriangles(ids,0);m.RecalculateBounds();
-                return m;
-            }
-            street13Body=Part(rest,"Street13 trim");street13Black=Part(black,"Street13 black");street13White=Part(white,"Street13 white");
         }
         void Street13Uniforms(){
             var navy=new Color(.1f,.13f,.26f);
@@ -139,11 +109,8 @@ namespace Amherst
             if(street13Root)Destroy(street13Root.gameObject);
             foreach(var m in street13Cloth)if(m)Destroy(m);
             street13Cloth.Clear();
-            Material[] mine={street13Dark,street13Light,street13Red,street13Blue,street13Dim};
+            Material[] mine={street13Dark,street13Red,street13Blue};
             foreach(var m in mine)if(m)Destroy(m);
-            if(street13Body)Destroy(street13Body);
-            if(street13Black)Destroy(street13Black);
-            if(street13White)Destroy(street13White);
             if(street13Wail)Destroy(street13Wail);
         }
 
@@ -201,13 +168,13 @@ namespace Amherst
             if(moved)Physics.SyncTransforms();
             for(int i=0;i<street13Officers.Length;i++)if(street13Officers[i].on)Street13Walk(street13Officers[i],dt);
         }
-        // Wheels, glass and trim are drawn by the fleet; the two-colour paint in PlayLate.
+        // The fleet draws the car; its flashing lights come on in PlayLate.
         void Street13PoliceSubmit(){
             var axles=town.Axles18(Street13PoliceType);
             foreach(var c in street13Cops)if(c.on){
                 var pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one);
                 c.motion.Step(in pose,axles.z-axles.w,Valley.Dt);Neighborhood.Motion18Give(in pose,in c.motion);
-                town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,travel=c.travel,dent=street13Body,pose=pose});
+                town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,travel=c.travel,pose=pose});
             }
         }
         void Street13Evasion(float dt){
@@ -448,11 +415,12 @@ namespace Amherst
                 if(!Collide16Wrecked(System.Array.IndexOf(street13Cops,c)))nearest=Mathf.Min(nearest,(c.map-player).magnitude);
                 if(!Valley.Visible(c.at+Vector3.up,3.5f))continue;
                 var pose=c.motion.Body(Matrix4x4.TRS(c.at,c.turn,Vector3.one));
-                Street13Put(street13Black,street13Dark,pose);
-                Street13Put(street13White,street13Light,pose);
-                Street13Put(street13BoxMesh,street13Dim,pose*Matrix4x4.TRS(new Vector3(0,street13RoofY,-.1f),Quaternion.identity,new Vector3(1.1f,.06f,.3f)));
-                Street13Put(street13BoxMesh,flash?street13Red:street13Dim,pose*Matrix4x4.TRS(new Vector3(-.32f,street13RoofY+.09f,-.1f),Quaternion.identity,new Vector3(.42f,.12f,.24f)));
-                Street13Put(street13BoxMesh,flash?street13Dim:street13Blue,pose*Matrix4x4.TRS(new Vector3(.32f,street13RoofY+.09f,-.1f),Quaternion.identity,new Vector3(.42f,.12f,.24f)));
+                // Over the lenses of the model's own light bar: one side, then the other.
+                foreach(var lens in Cars18.Body(Street13PoliceType).flash){
+                    bool red=lens.kind=="red";
+                    if(lens.kind!="white"&&red==flash)Street13Put(street13BoxMesh,red?street13Red:street13Blue,
+                        pose*Matrix4x4.TRS(Cars18.V(lens.at),Quaternion.identity,new Vector3(.20f,.07f,.265f)));
+                }
             }
             // Caps.
             foreach(var o in street13Officers){
