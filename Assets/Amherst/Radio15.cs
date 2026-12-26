@@ -14,6 +14,7 @@ namespace Amherst
         const float Radio15Cross=0.4f;
         static Radio15 radio15Live;
         static bool radio15Probing;
+        bool radio15Hearing;
 
         Homecoming radio15Game;
         AudioSource radio15Speaker,radio15CrossSrc;
@@ -123,6 +124,7 @@ namespace Amherst
         }
 
         void Radio15Tick(){
+            if(radio15Hearing)return;
             if(radio15Probing){Radio15Probe();return;}
             var game=Homecoming.Game;
             if(game==null||!game.Radio15Ready){
@@ -606,6 +608,41 @@ namespace Amherst
             Radio15DropAudio();
         }
 
+        // Plays every song of every station the way the car does, first its start, then the change to the next one.
+        System.Collections.IEnumerator Radio15Hear(int fails){
+            if(radio15Speaker==null)Radio15MakeAudio();
+            int songs=0;
+            for(int d=0;d<radio15DialCount;d++){
+                int at=radio15Dial[d];var st=radio15Book[at];double start=0;
+                for(int k=0;k<st.LiveCount;k++){
+                    int track=st.Order[k];st.Clock=start+1;
+                    float until=Time.realtimeSinceStartup+6;bool plays=false;
+                    while(!plays&&Time.realtimeSinceStartup<until){
+                        Radio15PumpLoads();Radio15Follow(at,true,false);radio15Gain=.3f;Radio15ApplyGain(false);
+                        var src=Radio15Src(radio15Cur);
+                        plays=radio15SlotTrack[radio15Cur]==track&&radio15SlotStation[radio15Cur]==at&&src.clip!=null&&src.isPlaying&&src.time>1.3f&&src.volume>.1f;
+                        st.Clock+=Time.unscaledDeltaTime;yield return null;
+                    }
+                    if(!plays)fails++;else songs++;
+                    Debug.Log((plays?"PROBE PASS plays ":"PROBE FAIL plays ")+st.Tracks[track].File);
+                    start+=st.Tracks[track].Seconds;
+                }
+                // over the end of the first song into the second
+                if(st.LiveCount<2)continue;
+                st.Clock=st.Tracks[st.Order[0]].Seconds-1.5;float end=Time.realtimeSinceStartup+7;bool next=false;
+                while(!next&&Time.realtimeSinceStartup<end){
+                    Radio15PumpLoads();Radio15Follow(at,true,false);Radio15ApplyGain(false);
+                    next=st.Clock>st.Tracks[st.Order[0]].Seconds&&radio15SlotTrack[radio15Cur]==st.Order[1]&&Radio15Src(radio15Cur).time>.3f&&!radio15Crossing;
+                    st.Clock+=Time.unscaledDeltaTime;yield return null;
+                }
+                if(!next)fails++;
+                Debug.Log((next?"PROBE PASS next song on ":"PROBE FAIL next song on ")+st.Name);
+            }
+            if(radio15DialCount!=6||songs<18)fails++;
+            Debug.Log((radio15DialCount==6&&songs>=18?"PROBE PASS ":"PROBE FAIL ")+radio15DialCount+" stations, "+songs+" songs");
+            Application.Quit(fails==0?0:3);
+        }
+
         void Radio15Probe(){
             radio15Probing=false;
             int fails=0;
@@ -692,7 +729,7 @@ namespace Amherst
             }catch(Exception e){
                 Debug.Log("PROBE FAIL radio15 exception "+e.GetType().Name);
             }
-            Application.Quit();
+            radio15Hearing=true;StartCoroutine(Radio15Hear(fails));
         }
     }
 
