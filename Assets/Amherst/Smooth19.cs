@@ -66,7 +66,7 @@ namespace Amherst
                 yield return null;
                 float dt=real?ride19Dt:Time.deltaTime,v=chassis.linearVelocity.magnitude;
                 Vector3 at=car.position,look=lens.transform.position;Vector2 seen=lens.WorldToViewportPoint(at);seen=new Vector2(seen.x*1920,seen.y*1080);
-                bool good=motoring&&v>6&&Mathf.Abs(v-vWas)<.35f&&crash8Quake<.004f;
+                bool good=motoring&&v>6&&Mathf.Abs(v-vWas)<.35f;
                 run=good?run+1:0;
                 if(run>3){
                     float due=.5f*(v+vWas)*dt;Vector3 ahead=chassis.linearVelocity.normalized;

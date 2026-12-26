@@ -380,6 +380,7 @@ namespace Amherst
             eye.y+=weight*lift;
             aim.y+=weight*(rise+(rise-lift)*2.34f/Mathf.Max(.2f,range));
         }
+        float view19Speed;
         void Pose(float dt){
             Layer();
             LeafCutOff();
@@ -415,7 +416,9 @@ namespace Amherst
                 lens.fieldOfView=View17?62:68;
                 return;
             }
-            float v=Mathf.Abs(speed);
+            // The distance of the view follows the speed gently: a crash must not throw the camera forward.
+            view19Speed=walking||dt>=.5f?Mathf.Abs(speed):Mathf.Lerp(view19Speed,Mathf.Abs(speed),1-Mathf.Exp(-dt*2.5f));
+            float v=view19Speed;
             float range=walking?3.12f:hood?-1.25f:6.32f+v*.049f;
             var offset=Direction(yaw);
             float civicLook=!walking&&!hood&&Mathf.Abs(player.x+329)<5&&Mathf.Abs(player.y-1609)<7?
