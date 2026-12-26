@@ -153,13 +153,13 @@ namespace Amherst
         // GroundMix uses to draw them: campus paths, park paths).
         public static bool Footpath(Color32 c){
             // The shader compares in linear light.
-            float r=Hitch17Linear[c.r],g=Hitch17Linear[c.g],b=Hitch17Linear[c.b];
+            float r=Folk17Linear[c.r],g=Folk17Linear[c.g],b=Folk17Linear[c.b];
             float a=(r-.61f)*(r-.61f)+(g-.462f)*(g-.462f)+(b-.266f)*(b-.266f);
             float d=(r-.395f)*(r-.395f)+(g-.318f)*(g-.318f)+(b-.201f)*(b-.201f);
             return a<.122f*.122f||d<.089f*.089f;
         }
-        static readonly float[] Hitch17Linear=Hitch17Table();
-        static float[] Hitch17Table(){
+        static readonly float[] Folk17Linear=Folk17Table();
+        static float[] Folk17Table(){
             var table=new float[256];
             for(int i=0;i<256;i++)table[i]=Mathf.GammaToLinearSpace(i/255f);
             return table;

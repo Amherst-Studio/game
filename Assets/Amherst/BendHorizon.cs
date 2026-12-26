@@ -28,7 +28,7 @@ namespace Amherst {
             ridge.SetIndexBufferData(ridgeOrder,0,0,ridgeOrder.Length,BendUpload);
             ridge.subMeshCount=2;
             PublishBendBounds(new Bounds(),0);
-            ridgeRenderer=Make(transform,"Pioneer Valley ridgelines",ridge,slope).GetComponent<MeshRenderer>();
+            ridgeRenderer=Make(transform,"Pioneer Valley ridgelines",ridge,slope).GetComponent<MeshRenderer>().Unbounced();
             ridgeRenderer.sharedMaterials=new[]{slope,slope};
             ridgeRenderer.shadowCastingMode=ShadowCastingMode.Off;
         }

@@ -387,8 +387,9 @@ namespace Amherst {
                 bool show=live.nearMesh&&gap<(live.nearShown?FabricNearOut:FabricNearIn+20);
                 if(show!=live.nearShown&&live.near){live.near.SetActive(show);live.nearShown=show;}
                 if(live.far){
-                    bool far=!live.nearShown&&(ring<=FarCells||ring<=TallCells&&fabric.tall.Contains(key));
+                    bool far=ring<=FarCells||ring<=TallCells&&fabric.tall.Contains(key);
                     if(live.far.activeSelf!=far)live.far.SetActive(far);
+                    FabricFarDrawn(live);
                 }
                 if(ring>(fabric.tall.Contains(key)?TallCells:FarCells)+2&&!(live.nearAsked&&!live.nearMesh)&&!(live.farAsked&&!live.farMesh))fabricDrop.Add(key);
             }
@@ -458,6 +459,8 @@ namespace Amherst {
             renderer.sharedMaterials=mats;
             renderer.shadowCastingMode=built.near?ShadowCastingMode.On:ShadowCastingMode.Off;
             renderer.receiveShadows=built.near;
+            // Bounced light keeps the simple block for good, so it has nothing to take in when the detailed one comes.
+            if(built.near&&G15.Get("giNear",0)<1)renderer.Unbounced();
             var box=new Bounds(built.bounds.center+go.transform.position,built.bounds.size);
             Shops12Publish(built);
             if(built.near){
@@ -466,12 +469,18 @@ namespace Amherst {
                 FabricStand(live);
                 live.nearShown=FabricGap(built.cell,fabricEye)<FabricNearIn+20;
                 go.SetActive(live.nearShown);
-                if(live.far&&live.nearShown)live.far.SetActive(false);
+                FabricFarDrawn(live);
             }else{
                 live.far=go;live.farMesh=mesh;
-                go.SetActive(!live.nearShown);
+                FabricFarDrawn(live);
             }
             built.Dispose();
+        }
+        // Not drawn while the detailed block stands there, yet still in Unity's ray structure.
+        static void FabricFarDrawn(FabricLive live){
+            if(!live.far)return;
+            var r=live.far.GetComponent<MeshRenderer>();
+            if(r.forceRenderingOff!=live.nearShown)r.forceRenderingOff=live.nearShown;
         }
 
         // ---------------------------------------------------------------- kit pieces

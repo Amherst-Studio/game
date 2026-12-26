@@ -41,7 +41,7 @@ namespace Amherst
             slabMesh14.RecalculateTangents();slabMesh14.RecalculateBounds();
             var go=new GameObject("Phone in hand");
             go.AddComponent<MeshFilter>().sharedMesh=slabMesh14;
-            go.AddComponent<MeshRenderer>().sharedMaterials=new[]{slabBody14,slabGlass14};
+            go.AddComponent<MeshRenderer>().Unbounced().sharedMaterials=new[]{slabBody14,slabGlass14};
             slab14=go.transform;go.SetActive(false);
         }
         void HandDispose14(){

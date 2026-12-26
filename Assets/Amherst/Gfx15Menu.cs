@@ -51,6 +51,8 @@ namespace Amherst
 
             int s=Gfx15Row(ref y,left,"Preset",Gfx15Presets[o.preset]);
             if(s!=0){Gfx15Preset(o,o.preset>3?(s>0?0:3):Turn(o.preset,s,4));changed=true;}
+            s=Gfx15Row(ref y,left,"Resolution",Gfx15SizeNames[Gfx15SizeIndex()]);
+            if(s!=0){o.size=Turn(Gfx15SizeIndex(),s,4);changed=true;}
             int at=Gfx15Index();
             s=Gfx15Row(ref y,left,"Upscaler",Gfx15UpscalerName());
             if(s!=0){o.upscaler=gfx15Upscalers[Turn(at,s,gfx15Upscalers.Count)].id;changed=true;}

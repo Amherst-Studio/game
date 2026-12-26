@@ -68,7 +68,7 @@ namespace Amherst {
         static GameObject FabricWearChild(GameObject parent,Mesh mesh,Material[] mats){
             var go=new GameObject("Wear");go.transform.SetParent(parent.transform,false);
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
-            var r=go.AddComponent<MeshRenderer>();r.sharedMaterials=mats;
+            var r=go.AddComponent<MeshRenderer>().Unbounced();r.sharedMaterials=mats;
             r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
             r.lightProbeUsage=LightProbeUsage.Off;r.reflectionProbeUsage=ReflectionProbeUsage.Off;
             return go;

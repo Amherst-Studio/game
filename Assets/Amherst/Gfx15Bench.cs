@@ -103,6 +103,23 @@ namespace Amherst
             if(Valley.Has("-gfxParts"))Debug.Log("AMHERST gfx parts "+label+": "+string.Join(", ",parts));
             Debug.Log(FormattableString.Invariant($"AMHERST gfx {label}: frame {Gfx15At(gfx15Frame,.5f):F2} p95 {Gfx15At(gfx15Frame,.95f):F2} | gpu {Gfx15At(gfx15Gpu,.5f):F2} p95 {Gfx15At(gfx15Gpu,.95f):F2} | main {Gfx15At(gfx15Cpu,.5f):F2} render {Gfx15At(gfx15Thread,.5f):F2} | {(gfx15On?Gfx15Running():"old picture")}"));
         }
+        readonly HashSet<EntityId> gfx15Seen=new HashSet<EntityId>(),gfx15Shapes=new HashSet<EntityId>();
+        // -gfxArrivals: which objects bounced light has to take in, frame by frame.
+        void Gfx15Arrivals(double at){
+            var names=new Dictionary<string,Vector3Int>();int many=0;long shapes=0,triangles=0;bool first=gfx15Seen.Count==0;
+            foreach(var r in FindObjectsByType<MeshRenderer>()){
+                if(!r.enabled||!gfx15Seen.Add(r.GetEntityId())||!r.TryGetComponent<MeshFilter>(out var f)||f.sharedMesh==null)continue;
+                long n=0;bool fresh=gfx15Shapes.Add(f.sharedMesh.GetEntityId());
+                if(fresh)for(int k=0;k<f.sharedMesh.subMeshCount;k++)n+=f.sharedMesh.GetIndexCount(k)/3;
+                many++;if(fresh)shapes++;triangles+=n;
+                string name=r.name.Split(' ','_','(','-')[0];names.TryGetValue(name,out var had);names[name]=had+new Vector3Int(1,fresh?1:0,(int)n);
+            }
+            if(!first&&triangles<20000&&many<60)return;
+            var top=new List<string>();foreach(var kv in names)top.Add(kv.Key+" "+kv.Value.x+"/"+kv.Value.y+"/"+kv.Value.z);
+            top.Sort((p,q)=>int.Parse(q.Substring(q.LastIndexOf('/')+1)).CompareTo(int.Parse(p.Substring(p.LastIndexOf('/')+1))));
+            if(top.Count>9)top.RemoveRange(9,top.Count-9);
+            Debug.Log(FormattableString.Invariant($"AMHERST arrivals {at:F2}s objects {many} shapes {shapes} triangles {triangles}: ")+string.Join(", ",top));
+        }
         IEnumerator Gfx15Drive(){
             Directory.CreateDirectory(TestFolder);
             mute=true;Gfx15Uncap();Gfx15Target();
@@ -116,7 +133,7 @@ namespace Amherst
             var start=data.Snap(new Vector2(float.Parse(line[0],CultureInfo.InvariantCulture),float.Parse(line[1],CultureInfo.InvariantCulture)));
             Place(start,WorldData.Heading(new Vector2(0,-1)));
             yield return Settle(90);
-            page=0;Navigate(goal);GuidedRide();
+            page=0;if(!Valley.Has("-gfxStill")){Navigate(goal);GuidedRide();}
             Debug.Log($"AMHERST gfx drive {seconds:F0} s, {lens.pixelWidth}x{lens.pixelHeight}, riding {cruise}");
             for(int i=0;i<120;i++)yield return null;
             Gfx15Clear();
@@ -125,16 +142,17 @@ namespace Amherst
             while(gone<seconds){
                 yield return null;Gfx15Sample();
                 gone=Time.realtimeSinceStartupAsDouble-from;
+                if(Valley.Has("-gfxArrivals"))Gfx15Arrivals(gone);
                 float ms=Time.unscaledDeltaTime*1000;
                 metres+=Vector2.Distance(was,player);was=player;
                 if(ms>16.7f)over16++;
                 if(ms>25){
                     over++;
-                    if(bad.Count<20)bad.Add(FormattableString.Invariant($"{gone:F1}s {ms:F0}ms at {player.x:F0},{player.y:F0} collections {GC.CollectionCount(0)-swept}"));
+                    if(bad.Count<20)bad.Add(FormattableString.Invariant($"{gone:F1}s {ms:F0}ms at {player.x:F0},{player.y:F0} clock {Time.realtimeSinceStartupAsDouble:F2} collections {GC.CollectionCount(0)-swept}"));
                 }
                 worst=Mathf.Max(worst,ms);
                 if(Valley.Has("-gfxDriveShots")&&gone>picture*10+5){picture++;yield return Gfx15Picture("ride"+picture);yield return null;}
-                if(!cruise&&page==0){Navigate(goal);GuidedRide();}
+                if(!cruise&&page==0&&!Valley.Has("-gfxStill")){Navigate(goal);GuidedRide();}
             }
             float mean=0;foreach(float v in gfx15Frame)mean+=v;mean/=gfx15Frame.Count;
             Debug.Log(FormattableString.Invariant($"AMHERST gfx drive result: {gfx15Frame.Count} frames, {metres:F0} m, {1000/mean:F1} fps, frame {Gfx15At(gfx15Frame,.5f):F2} p95 {Gfx15At(gfx15Frame,.95f):F2} p99 {Gfx15At(gfx15Frame,.99f):F2} worst {worst:F1} | gpu {Gfx15At(gfx15Gpu,.5f):F2} p95 {Gfx15At(gfx15Gpu,.95f):F2} | main {Gfx15At(gfx15Cpu,.5f):F2} render {Gfx15At(gfx15Thread,.5f):F2} | over 16.7 ms {over16}, over 25 ms {over}"));
@@ -146,6 +164,7 @@ namespace Amherst
             float old;
             int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
             switch(key){
+                case "size":return Turn(ref gfx15.size,Mathf.Clamp((int)v,-1,3));
                 case "mode":return Turn(ref gfx15.mode,Mathf.Clamp((int)v,0,5));
                 case "gi":return Turn(ref gfx15.gi,Mathf.Clamp((int)v,0,2));
                 case "reflect":return Turn(ref gfx15.reflect,Mathf.Clamp((int)v,0,2));
