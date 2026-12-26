@@ -19,6 +19,20 @@ namespace Amherst
                 var rel=Quaternion.Inverse(turn)*(at-chassis.position);
                 text.Append(text.Length>0?"; ":"").Append(Crash16Name(c)).Append($" [{(c.attachedRigidbody==null?"fixed":c.attachedRigidbody.isKinematic?"kinematic":"loose")}, {rel.x:0.0} right {rel.z:0.0} ahead]");
             }
+            // What the loose cars round it are up against in their turn.
+            foreach(var s in crash8Cars){
+                if(s==null||!s.active||(SolidMap(s.body.position)-player).sqrMagnitude>64)continue;
+                int m=Physics.OverlapBoxNonAlloc(s.body.position+s.body.rotation*s.box.center,s.box.size*.5f+Vector3.one*room,held18Found,s.body.rotation,~0,QueryTriggerInteraction.Ignore);
+                text.Append($" {{{s.go.name}, car {s.uid}, damage {s.damage:0.0}, still {s.still:0.0} s, wait {s.wait:0.0}{(s.wreck?", wreck":"")}, against");
+                for(int i=0;i<m;i++){
+                    var c=held18Found[i];
+                    if(c.attachedRigidbody==s.body||c.transform.IsChildOf(chassis.transform)||c is MeshCollider)continue;
+                    text.Append(" "+Crash16Name(c));
+                    for(int k=0;k<SolidCount;k++)if(solids[k]!=null&&solids[k].car!=null&&c.transform.IsChildOf(solids[k].go.transform)){
+                        var o=solids[k].car;text.Append($"(car {o.uid} speed {o.speed:0.0} stuck {o.stuck:0} s braking {o.braking})");}
+                }
+                text.Append('}');
+            }
             int cops=0,loose=0;
             foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-player).sqrMagnitude<144)cops++;
             foreach(var s in crash8Cars)if(s!=null&&s.active&&(SolidMap(s.body.position)-player).sqrMagnitude<144)loose++;

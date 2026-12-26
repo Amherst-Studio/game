@@ -16,29 +16,46 @@ namespace Amherst
             if((shove18+=Step)<Shove18After)return;
             shove18=Shove18After-.2f;                    // look again a little later
             var way=shellForward*Mathf.Sign(throttle);
+            int done=0;
+            if(!crash8NoParked&&Lots10Watch(way*1.5f))shove18Count++;
+            else Shove18On(shellMap,shellForward,shellLength,shellWidth,way,ref done,0);
+        }
+        // Whatever stands against this box in the way of the push goes loose. A loose car may itself be up against
+        // the next in a queue: then that one gives way too, up to three cars on.
+        void Shove18On(Vector2 at,Vector2 forward,float length,float width,Vector2 way,ref int done,int depth){
             if(solidLive)for(int i=0;i<SolidCount;i++){
                 var c=solids[i].car;
-                if(c==null||c.uid!=solids[i].uid||c.deck!=floor||c.crash8!=0||(c.lane-shellMap).sqrMagnitude>8*8)continue;
-                if(BoxGap(shellMap,shellForward,shellLength,shellWidth,c.lane,c.Facing,BodyLength(c),BodyWidth(c),out var to)<Shove18Gap&&Vector2.Dot(way,to)>.3f&&Crash8Wake(c))shove18Count++;
+                if(c==null||c.uid!=solids[i].uid||c.deck!=floor||c.crash8!=0||(c.lane-at).sqrMagnitude>8*8)continue;
+                if(BoxGap(at,forward,length,width,c.lane,c.Facing,BodyLength(c),BodyWidth(c),out var to)<Shove18Gap&&Vector2.Dot(way,to)>.3f&&Crash8Wake(c))shove18Count++;
             }
             for(int m=0;m<street13Cops.Length&&m<6;m++){
                 var c=street13Cops[m];
-                if(c==null||!c.on||collide16Slot[m]!=0||(c.map-shellMap).sqrMagnitude>8*8)continue;
-                if(BoxGap(shellMap,shellForward,shellLength,shellWidth,c.map,c.forward,Valley.CarLength[Street13PoliceType],Valley.CarWidth[Street13PoliceType],out var to)<Shove18Gap&&Vector2.Dot(way,to)>.3f&&Collide16Loosen(m)!=null)shove18Count++;
+                if(c==null||!c.on||collide16Slot[m]!=0||(c.map-at).sqrMagnitude>8*8)continue;
+                if(BoxGap(at,forward,length,width,c.map,c.forward,Valley.CarLength[Street13PoliceType],Valley.CarWidth[Street13PoliceType],out var to)<Shove18Gap&&Vector2.Dot(way,to)>.3f&&Collide16Loosen(m)!=null)shove18Count++;
             }
-            if(crash8NoParked)return;
-            if(Lots10Watch(way*1.5f)){shove18Count++;return;}
-            for(int i=0;i<parkedNear.Count;i++){
+            if(!crash8NoParked)for(int i=0;i<parkedNear.Count;i++){
                 var p=parkedNear[i];
-                if((p.map-shellMap).sqrMagnitude>8*8)continue;
-                if(BoxGap(shellMap,shellForward,shellLength,shellWidth,p.map,p.forward,p.length,p.width,out var to)<Shove18Gap&&Vector2.Dot(way,to)>.3f&&Crash8WakeParked(in p)){shove18Count++;break;}
+                if((p.map-at).sqrMagnitude>8*8)continue;
+                if(BoxGap(at,forward,length,width,p.map,p.forward,p.length,p.width,out var to)<Shove18Gap&&Vector2.Dot(way,to)>.3f&&Crash8WakeParked(in p)){shove18Count++;break;}
+            }
+            if(depth>=2)return;
+            for(int k=0;k<Crash8Slots;k++){
+                var s=crash8Cars[k];
+                if(s==null||!s.active||(done&1<<k)!=0)continue;
+                var map=SolidMap(s.body.position);
+                if((map-at).sqrMagnitude>8*8)continue;
+                var facing=Collide16Flat(s.body.rotation,Vector2.up);
+                float l=Valley.CarLength[s.type%Valley.CarLength.Length],w=Valley.CarWidth[s.type%Valley.CarWidth.Length];
+                if(BoxGap(at,forward,length,width,map,facing,l,w,out var to)>=Shove18Gap||Vector2.Dot(way,to)<=.3f)continue;
+                done|=1<<k;
+                Shove18On(map,facing,l,w,way,ref done,depth+1);
             }
         }
         // A loose car the player is leaning on rolls more easily than one with its brakes locked.
         bool Shove18Eases(Vector3 at){
             if(shove18Off||Mathf.Abs(throttle)<.4f||!motoring||chassis.linearVelocity.sqrMagnitude>9)return false;
             var d=at-chassis.position;d.y=0;
-            return d.sqrMagnitude<6.5f*6.5f;
+            return d.sqrMagnitude<11*11;
         }
     }
 }
