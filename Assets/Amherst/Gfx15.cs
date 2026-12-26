@@ -97,7 +97,7 @@ namespace Amherst
             o.reflect=preset<1?0:preset<3?1:2;
             o.shadow=preset;
             o.aa=preset==0?1:2;
-            o.plants=Mathf.Min(preset,2);
+            o.plants=preset==0?0:2;
             o.crowd=preset==0?.5f:preset==1?.8f:1;
         }
         void Gfx15Choose(){
@@ -137,7 +137,9 @@ namespace Amherst
             if(!gfx15On)return;
             var o=gfx15;
             bounceLight.enabled.Override(!Valley.Off("bounce")&&o.gi>0);
-            bounceLight.ApplyPreset(o.gi==2?SurfaceCacheGIVolumeOverride.PresetQuality.High:SurfaceCacheGIVolumeOverride.PresetQuality.Medium);
+            bounceLight.ApplyPreset(o.gi==2?SurfaceCacheGIVolumeOverride.PresetQuality.Medium:SurfaceCacheGIVolumeOverride.PresetQuality.Low);
+            // Without bounced light the sky alone fills the shade.
+            RenderSettings.ambientIntensity=o.gi>0?1:G15.Get("ambient",2.2f);DynamicGI.UpdateEnvironment();
             bounceLight.volumeDistanceFallback.Override(true);
             gfx15Mirror.mode.Override(o.reflect==0||Valley.Off("mirrors")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 Valley.Off("townglass")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly:

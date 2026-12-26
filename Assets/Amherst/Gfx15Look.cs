@@ -11,7 +11,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        bool gfx15Look=true,gfx15BloomOn=true;
+        bool gfx15Look=false,gfx15BloomOn=true;
         Light[] gfx15Lamps;
         float gfx15Candela,gfx15Pool,gfx15Glow,gfx15Window;
 
