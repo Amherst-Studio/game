@@ -143,6 +143,7 @@ namespace Amherst
         }
         void FolkRemove(int i){
             var f=folks[i];
+            f.seasonWet22=f.seasonJump22=f.seasonLift22=0;
             if(f.rag!=null){Rag10End(f.rag);f.rag=null;}
             if(f.near>=0)FolkRelease(f.near);
             if(f.partner>=0&&folks[f.partner].partner==i)folks[f.partner].partner=-1;
@@ -377,6 +378,7 @@ namespace Amherst
             Vector2 before=f.map;
             float wanted=1;
             f.clock-=dt;f.think-=dt;f.look2+=dt;
+            if(season22!=null&&SeasonJump22(f,dt))return;
             if(Rag10On&&Rag10Step(f,dt))return;
             if(f.state==FolkState.Sitting){f.pace=0;f.vel=default;return;}
             float aside=0;

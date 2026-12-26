@@ -127,6 +127,7 @@ namespace Amherst
         void Coop16SendClock(int id){
             var w=Coop16Begin16(C16Clock);
             w.F32(Valley.Hour);w.Byte(weather);w.Bool(clearDay);w.F32(rain);w.F32(town.RoadTime);
+            season22?.WriteFilm(w);
             coop16.Send(id,w.Data,w.Length,false);
         }
         void Coop16SendCars(int id,Vector2 map){
@@ -227,6 +228,7 @@ namespace Amherst
             if(sky!=weather||day!=clearDay){weather=sky;clearDay=day;rain=wet;LightingPreset();}
             rain=wet;
             if(Mathf.Abs(road-town.RoadTime)>.25f)town.TickRoads(road-town.RoadTime);
+            season22?.ReadFilm(r);
         }
         void Coop16HearCars(Net16Reader r){
             int stamp=r.I32(),n=r.Byte();

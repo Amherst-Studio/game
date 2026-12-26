@@ -149,6 +149,7 @@ namespace Amherst
                 if(On(Valley.Sys.Folk))try{FolkTick(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
                 if(On(Valley.Sys.Play))try{Coop16ServerPolice(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}
                 if(On(Valley.Sys.Missions))try{Coop16ServerMissions(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
+                SeasonFrame22(dt);
                 town.TickRoads(dt);
             }
             rain=Mathf.MoveTowards(rain,weather==2?1:0,dt*.66f);
