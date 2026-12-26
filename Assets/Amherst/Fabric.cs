@@ -206,7 +206,7 @@ namespace Amherst {
                     FabricDress(piece);live.pieces.Add(piece);
                 }
             }
-            if(Solid18.New)FabricStand18(live);
+            if(Solid18.New&&G15.Get("kit18",1)>.5f)FabricStand18(live);        // -gfxTune kit18=0   these pieces alone the old way
         }
         // ---- Issue 118: the small kit pieces of a near cell as ordinary renderers, made a few each frame (Solid18). The by-hand
         // drawing in FabricDraw covers those not made yet. Unity's LODGroup gives the two shapes the same metres as before;
