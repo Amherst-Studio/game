@@ -263,6 +263,12 @@ namespace Amherst
             who=Mathf.Clamp(who,0,2);
             var body=shops15Game.Shops15Person();
             if(body==null)return;
+            var person=body.GetComponentInChildren<People20Rig>(true);
+            if(person!=null&&person.looks!=null&&person.looks.Length>0)
+            {
+                person.Wear(shops15Coat[who]%People20Rig.Outfits);
+                return;
+            }
             var skins=body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
             for(int s=0;s<skins.Length;s++)
             {
@@ -282,7 +288,7 @@ namespace Amherst
                     {
                         var coat=Shops15Places.Cloth[shops15Coat[who]%Shops15Places.Cloth.Length];
                         var leg=Shops15Places.Cloth[shops15Leg[who]%Shops15Places.Cloth.Length];
-                        mat.SetColor(Shops15Base,Color.Lerp(coat,leg,.35f));
+                        mat.SetColor(Shops15Base,name.IndexOf("trousers",System.StringComparison.OrdinalIgnoreCase)>=0?leg:coat);
                     }
                 }
                 skin.materials=mats;

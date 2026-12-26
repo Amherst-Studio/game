@@ -284,7 +284,7 @@ namespace Amherst
         void Coop16Body(Coop16Guest g,bool foot,bool triumph,bool riding,Quaternion turn,bool near,float dt){
             if(g.rig==null||g.rigPerson!=g.person){
                 if(g.rig!=null&&g.rig.body)Destroy(g.rig.body.gameObject);
-                g.rig=new CastRig(g.person,coop16Root,travelers[g.person]);g.rigPerson=g.person;
+                g.rig=new CastRig(g.person,coop16Root);g.rigPerson=g.person;
             }
             var rig=g.rig;
             // Whose seat are they in?
@@ -307,7 +307,7 @@ namespace Amherst
                 var seat=triumph?new Vector3(0,.8f,-.25f):riding?new Vector3(0,.39f,.11f):gt?new Vector3(0,.266f,.499f):new Vector3(-.355f,.386f,.111f);
                 if(!triumph)rig.body.localScale=Vector3.one*(gt?.85f:.9f);
                 rig.body.SetPositionAndRotation(at,facing);
-                rig.seat.Apply(rig.joints,g.seatClock/rig.seat.duration,1,.32f);
+                rig.seat.Apply(g.seatClock/rig.seat.duration,1,.32f);
                 rig.body.position+=at+facing*seat-rig.pelvis.position;
                 return;
             }
@@ -316,11 +316,11 @@ namespace Amherst
             float drive=Mathf.SmoothStep(0,1,g.pace),sprint=Mathf.SmoothStep(0,1,g.run);
             // between two snapshots the step carries on at its own pace
             g.stride=Mathf.Repeat(g.stride+Mathf.Abs(g.speed)*dt/Mathf.Lerp(1.5f,2.36f,sprint),1);
-            if(drive<1)rig.idle.Apply(rig.joints,g.idle/rig.idle.duration);
+            if(drive<1)rig.idle.Apply(g.idle/rig.idle.duration);
             if(drive>0){
                 float running=drive*sprint;
-                if(running<1)rig.walk.Apply(rig.joints,g.stride,(drive-running)/(1-running));
-                rig.run.Apply(rig.joints,g.stride,running);
+                if(running<1)rig.walk.Apply(g.stride,(drive-running)/(1-running));
+                rig.run.Apply(g.stride,running);
             }
             if((g.flags&F16Down)!=0){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
         }

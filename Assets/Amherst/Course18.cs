@@ -3,11 +3,12 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using static Amherst.WorldData;
 
 namespace Amherst
 {
-    // -amherstTest -detail -course18Probe [-course18 coupe,gt,street3,traffic]: every car on one short course
+    // -amherstTest -detail -course18Probe [-course18 coupe,gt,street3,traffic,doors,pictures]: every car on one short course
     // on the test pad (start, brake, turn, kerb, reverse, hit, get free), then the town's traffic as it moves.
     // One line of numbers and PASS or FAIL per car. -noride18 gives every car the player's numbers, as before.
     public sealed partial class Homecoming
@@ -53,7 +54,11 @@ namespace Amherst
             if(Want("parked"))yield return Course18Parked();
             if(Want("pinned"))yield return Course18Pinned();
             if(Want("traffic"))yield return Course18Traffic();
+            if(Want("doors"))yield return Course18Doors(only!=null);
             if(only!=null&&Want("pictures"))yield return Course18Pictures();
+            if(only!=null&&Want("cost"))yield return Course18Cost();
+            if(only!=null&&Want("night"))yield return Course18Night();
+            if(only!=null&&Want("shade"))yield return Course18Shade();
             Debug.Log($"COURSE18 done: {course18Pass} pass, {course18Fail} fail, {D((float)began.Elapsed.TotalSeconds)} s");
         }
         void Course18Take(int id){
@@ -326,6 +331,131 @@ namespace Amherst
             }
             Course18Take(-2);
         }
+        // Tyres and undersides from behind at sunrise and in the afternoon, driving either way along the road;
+        // the player's two cars also as they were before their dark finishes stopped mirroring the hidden sky.
+        IEnumerator Course18Shade(){
+            string folder=Path.Combine(TestFolder,"shade18");Directory.CreateDirectory(folder);
+            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            trafficNone=true;ResetTraffic();SolidClear();
+            var dark=new List<(Material m,float hidden)>();
+            foreach(var all in new[]{coachwork.Values,finish.Values,(IEnumerable<Material>)carTrim.Values})foreach(var m in all)
+                if(m&&m.IsKeywordEnabled("_OCCLUSIONMAP"))dark.Add((m,m.GetFloat("_OcclusionStrength")));
+            Course18Want(dark.Count>=8,"only "+dark.Count+" dark finishes");
+            float hour=Valley.Hour;
+            foreach(var (time,label) in new[]{(7.1667f,"0710"),(14f,"1400")}){
+                Valley.RequestHour(time,true);
+                for(int id=-2;id<Neighborhood.Shapes18;id++){
+                    string key=id==-2?"coupe":id==-1?"gt":"street"+id;
+                    Course18Take(id);
+                    for(int way=0;way<(id<0?2:1);way++){
+                        Place(Crash8At(20,0),Heading(crash8Along)+way*Mathf.PI);town.Stream(player,true);
+                        yield return Settle(id==-2&&way==0?90:20);
+                        speed=0;Engage();
+                        for(int i=0;i<90;i++){Motor(Step,0,0,false);if(i%2==1)yield return null;}
+                        for(int old=id<0?1:0;old>=0;old--){
+                            foreach(var (m,hidden) in dark)m.SetFloat("_OcclusionStrength",old>0?0:hidden);
+                            yield return Course18Look(folder,key+"-"+label+(way>0?"-back":"")+(old>0?"-before":""),new Vector3(-1.7f,.75f,-4.6f),new Vector3(0,.45f,-1));
+                        }
+                    }
+                }
+            }
+            Course18Take(-2);Valley.RequestHour(hour,true);
+            Course18Verdict("shade",dark.Count+" dark finishes");
+        }
+        // Every car after dark, from the front and from behind with the brakes on; and a police car on call.
+        IEnumerator Course18Night(){
+            string folder=Path.Combine(TestFolder,"night18");Directory.CreateDirectory(folder);
+            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            trafficNone=true;ResetTraffic();SolidClear();
+            float hour=Valley.Hour;Valley.RequestHour(21.5f,true);
+            for(int id=-2;id<Neighborhood.Shapes18;id++){
+                string key=id==-2?"coupe":id==-1?"gt":"street"+id;
+                Course18Take(id);
+                Place(Crash8At(20,0),Heading(crash8Along));town.Stream(player,true);
+                yield return Settle(id==-2?90:20);
+                speed=0;Engage();
+                for(int i=0;i<120;i++){Motor(Step,0,0,false);if(i%2==1)yield return null;}
+                yield return Course18Look(folder,key+"-front",new Vector3(-3.4f,1.3f,6.2f),new Vector3(0,.7f,1));
+                for(int i=0;i<300;i++){Motor(Step,i<260?.6f:-1,0,false);if(i%2==1)yield return null;}
+                yield return Course18Look(folder,key+"-brakes",new Vector3(-3.4f,1.4f,-6.2f),new Vector3(0,.7f,-1));
+            }
+            Course18Take(-2);Valley.RequestHour(hour,true);
+        }
+        // Out of every car with the F key and in again, in steps of a thirtieth of a second: does the door open and shut,
+        // does the figure move without a jump, and is the player where the key should have put them?
+        IEnumerator Course18Doors(bool pictures){
+            string folder=Path.Combine(TestFolder,"doors18");
+            if(pictures)Directory.CreateDirectory(folder);
+            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            trafficNone=true;ResetTraffic();SolidClear();
+            crash8Scripted=false;board18Shown=true;
+            for(int id=-2;id<Neighborhood.Shapes18;id++){
+                string key=id==-2?"coupe":id==-1?"gt":"street"+id;
+                Course18Take(id);
+                Place(Crash8At(20,0),Heading(crash8Along));town.Stream(player,true);
+                yield return Settle(20);
+                speed=0;hood=cockpit=false;
+                float before=Time.captureDeltaTime;Time.captureDeltaTime=1/30f;
+                for(int i=0;i<30;i++)yield return null;
+                var home=player;
+                // Taken once: after stepping out of a street car, car is the player's own again, parked elsewhere.
+                var p=car.position;var r=Quaternion.Euler(0,car.rotation.eulerAngles.y,0);
+                string numbers="";
+                for(int way=0;way<2;way++){
+                    string name=way==0?"out":"in";
+                    if(way==1){
+                        // From a few steps away, so that the walk to the door is seen too.
+                        var off=player-new Vector2(p.x,-p.z);off.Normalize();
+                        Move10Put(player+off*(id<0?1.5f:.7f),Heading(-off));      // a street car opens within Street13TakeReach
+                        for(int i=0;i<15;i++)yield return null;
+                    }
+                    HoldCamera(p+r*new Vector3(-4.6f,1.7f,2.4f),p+r*new Vector3(-.5f,.75f,-.1f),50);
+                    castTaps.Add(Key.F);yield return null;castTaps.Remove(Key.F);
+                    bool started=Board18Busy;
+                    float open=0,left=0,most=0,time=0,limb=0,limbAt=0;int frames=0;Vector3 last=default;
+                    var sides=new[]{activePerson.left,activePerson.right};var bent=new Quaternion[8];
+                    while(Board18Busy&&frames<120){
+                        var hips=activePerson.pelvis.position;
+                        if(frames>0)most=Mathf.Max(most,(hips-last).magnitude*30);
+                        last=hips;left=id<0?doors18.On?doors18Open:0:Neighborhood.Player18.Wide;open=Mathf.Max(open,left);
+                        // An arm or a leg that takes on another pose at once: the largest turn of a joint in one step.
+                        for(int j=0;j<8;j++){
+                            var side=sides[j/4];var now=(j%4==0?side.upper:j%4==1?side.lower:j%4==2?side.thigh:side.knee).localRotation;
+                            float turned=frames>0?Quaternion.Angle(bent[j],now):0;bent[j]=now;
+                            if(turned>limb){limb=turned;limbAt=frames/30f;}
+                        }
+                        if(pictures&&frames%5==2){
+                            yield return Course18Freeze();
+                            Course18Save(folder,$"{key}-{name}-{frames:00}");
+                        }
+                        frames++;yield return null;
+                    }
+                    time=frames/30f;
+                    float step=(activePerson.pelvis.position-last).magnitude;
+                    numbers+=$"{(way==0?"":"; ")}{name} {D(time)} s, door {D(open)}, left open {D(left)}, hips {D(most)} m/s, last step {D(step)} m, joint {D(limb)} deg a step at {D(limbAt)} s, walk {D(board18Walk)} s";
+                    Course18Want(started,"no animation "+name);
+                    Course18Want(open>.95f,"door stays shut "+name);
+                    Course18Want(left<.1f,"door left open "+name);
+                    Course18Want(most<4.5f,"figure jumps "+name);
+                    Course18Want(step<.12f,"figure jumps at the end "+name);
+                    Course18Want(walking==(way==0),way==0?"still in the car":"not in the car");
+                    if(way==1){
+                        Course18Want(street13Other==id>=0&&(id<0||street13Type==id),"another car");
+                        Course18Want((player-home).magnitude<.3f,"car moved");
+                    }
+                    for(int i=0;i<30;i++)yield return null;
+                }
+                ReleaseCamera();
+                Time.captureDeltaTime=before;
+                Course18Verdict("doors "+key,numbers);
+            }
+            board18Shown=false;crash8Scripted=true;
+            Course18Take(-2);
+        }
+        // One picture of this very moment: without a window the view is drawn by hand, and the clock stands still for it.
+        IEnumerator Course18Freeze(){
+            if(Application.isBatchMode)lens.Render();else yield return new WaitForEndOfFrame();
+        }
         IEnumerator Course18Look(string folder,string name,Vector3 eye,Vector3 look){
             var p=chassis.position;var r=Quaternion.Euler(0,chassis.rotation.eulerAngles.y,0);
             HoldCamera(p+r*eye,p+r*look,50);
@@ -348,7 +478,7 @@ namespace Amherst
         sealed class Course18Seen {public Vector2 at,rear,forward;public float travel,steer,speed;public int frame,told=-999;}
         // Traffic by body: steps that do not fit the speed, turns tighter than a car can make, wheels not at road speed.
         IEnumerator Course18Traffic(){
-            trafficNone=false;ResetTraffic();
+            trafficNone=false;Cars18.Every=true;ResetTraffic();      // the rare ones too, in equal numbers
             Place(new Vector2(-380,1420),0);town.Stream(player,true);
             yield return Settle(60);
             float dt=1/60f;Time.captureDeltaTime=dt;
@@ -386,7 +516,7 @@ namespace Amherst
                     s.at=c.lane;s.rear=rear;s.forward=ahead;s.travel=c.traveled;s.speed=c.speed;s.frame=f;
                 }
             }
-            Time.captureDeltaTime=0;
+            Time.captureDeltaTime=0;Cars18.Every=false;
             for(int k=0;k<shapes;k++){
                 float all=Mathf.Max(1,samples[k]);
                 Course18Want(samples[k]>300,"hardly seen");
@@ -398,6 +528,6 @@ namespace Amherst
     }
     public sealed partial class Neighborhood
     {
-        internal const int Shapes18=6;
+        internal const int Shapes18=Cars18.Count;
     }
 }

@@ -343,7 +343,7 @@ namespace Amherst
             Directory.CreateDirectory(TestFolder);
             if(auditTarget==null){auditTarget=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
             yield return Settle(20);
-            Debug.Log($"AMHERST rag10 probe start on={Rag10On} crash={Crash8On} folk9={folk9Crowd}");
+            Debug.Log($"AMHERST rag10 probe start on={Rag10On} crash={Crash8On}");
             if(!Rag10On){Debug.Log("AMHERST rag10 off: nothing to probe");yield break;}
             SolidWorldLive=true;
             Valley.TrafficCap=0;crash8NoParked=true;

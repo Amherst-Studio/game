@@ -54,24 +54,6 @@ namespace Amherst {
             void Car10Motion(){
                 if(!car10Off||Valley.Has("-car10Probe"))foreach(var paint in colors)paint.SetShaderPassEnabled("MOTIONVECTORS",true);
             }
-            // Repaired body shells (StreamingAssets/Car10/shells.bytes): trim tucked under the paint and unholed far bodies.
-            void Car10Shells(int entries){
-                bool probe=Valley.Has("-car10Probe");
-                string path=Path.Combine(Application.streamingAssetsPath,"Car10/shells.bytes");
-                if((car10Off&&!probe)||!File.Exists(path))return;
-                using(var input=new BinaryReader(File.OpenRead(path))){
-                    if(input.ReadUInt32()!=0x30314143||input.ReadInt32()!=entries)throw new InvalidDataException("Unknown car shell file");
-                    for(int count=input.ReadInt32();count>0;count--){
-                        int shape=input.ReadInt32(),level=input.ReadInt32();
-                        var made=Import(input,entries,false,"Car10 "+shape+" / "+level,level==0);
-                        for(int set=0;set<2;set++){
-                            var q=parts[set*Shapes*Levels+shape*Levels+level];
-                            if(probe)q.was=q.shell;
-                            q.shell=made;
-                        }
-                    }
-                }
-            }
         }
     }
 }

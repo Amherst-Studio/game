@@ -264,8 +264,8 @@ namespace Amherst
         // Largest number of moving cars the spawner may keep. 6 is the original game; scale it with Quality.
         public static int TrafficCap=6;
         // Fleet body sizes by shape. Nominal until the traffic builder writes the real ones.
-        public static readonly float[] CarLength={4.6f,4.7f,4.5f,5.06f,4.8f,4.6f};
-        public static readonly float[] CarWidth={1.85f,1.86f,1.8f,1.98f,1.9f,1.84f};
+        public static readonly float[] CarLength=new float[Cars18.Count];
+        public static readonly float[] CarWidth=new float[Cars18.Count];
         public struct Walker {
             public Vector3 pos;      // world position at the feet
             public Vector2 map,vel;  // map position and velocity (m/s)

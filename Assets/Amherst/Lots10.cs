@@ -57,6 +57,10 @@ namespace Amherst
         public readonly Dictionary<Vector2Int,Tile> built=new Dictionary<Vector2Int,Tile>();
         public static Vector2Int At(Vector2 p)=>new Vector2Int(Mathf.FloorToInt(p.x/Span),Mathf.FloorToInt(p.y/Span));
         public static Vector2 U(float a)=>new Vector2(Mathf.Cos(a),Mathf.Sin(a));
+        // One bay of the car park in the town centre always holds the white sedan, so that it can be found and driven.
+        static readonly Vector2 whiteBay=new Vector2(18.41f,1606.04f);
+        static bool White(in Rec r)=>r.kind==Kind.Car&&(r.p-whiteBay).sqrMagnitude<.04f;
+        public static int Type(in Rec r)=>White(r)?Cars18.WhiteSedan:Cars18.PickParked((int)(Valley.Hash01(r.p.x,r.p.y,18)*1000));
         public static Lots10 Load(){
             if(Valley.Off("lots10"))return null;
             var path=Path.Combine(Application.streamingAssetsPath,"Amherst","lots10.bin");
@@ -75,6 +79,7 @@ namespace Amherst
                         var rec=new Rec{kind=(Kind)r.ReadByte(),v=r.ReadByte()};
                         rec.p=origin+new Vector2(r.ReadUInt16()/400f,r.ReadUInt16()/400f);
                         rec.a=r.ReadSingle();rec.b=r.ReadSingle();rec.c=r.ReadSingle();
+                        if(White(rec)){rec.v=0;rec.c=0;}        // there at every hour; the town's white, which cars further off take
                         int id=lots.records.Count;
                         lots.records.Add(rec);list.Add(id);count[(int)rec.kind]++;
                         if(rec.kind==Kind.Island)lots.IslandAdd(rec);
@@ -309,7 +314,8 @@ namespace Amherst
             public Mesh Lots10Ground=>ground;
             public void Lots10Tris(int type,out int shell,out int glass,out int wheel){
                 var q=parts[type*Levels+2];
-                shell=(int)q.shell.GetIndexCount(0)/3;glass=(int)q.windows.GetIndexCount(0)/3;wheel=(int)q.tire.GetIndexCount(0)/3;
+                shell=(int)q.shell.GetIndexCount(0)/3;if(q.shell.subMeshCount>1)shell+=(int)q.shell.GetIndexCount(1)/3;
+                glass=(int)q.windows.GetIndexCount(0)/3;wheel=(int)q.tire.GetIndexCount(0)/3;
             }
             public void Lots10Seat(int id,Matrix4x4 pose,out Matrix4x4[] wheels,out Matrix4x4 contact){
                 var size=sizes[id];
@@ -321,7 +327,7 @@ namespace Amherst
                 }
                 contact=pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(size.width,1,size.length));
             }
-            public void Lots10Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows){if(batch.Count>0)Render(batch,material,mesh,shadows);}
+            public void Lots10Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0){if(batch.Count>0)Render(batch,material,mesh,shadows,part);}
         }
 
         internal Lots10 lots10;
@@ -381,7 +387,7 @@ namespace Amherst
         }
 
         Lots10.Car Lots10Make(Lots10 lots,in Lots10.Rec r){
-            var car=new Lots10.Car{map=r.p,forward=Lots10.U(r.a),type=Mathf.Clamp((int)r.b,0,5),paint=(int)r.c,roll=r.v/255f};
+            var car=new Lots10.Car{map=r.p,forward=Lots10.U(r.a),type=Lots10.Type(r),paint=(int)r.c,roll=r.v/255f};
             car.far=320+140*Valley.Hash01(r.p.x,r.p.y,11);
             car.length=Valley.CarLength[car.type];car.width=Valley.CarWidth[car.type];
             car.pose=Matrix4x4.TRS(Data.World(r.p,.012f),Data.Orientation(r.p,WorldData.Heading(car.forward)),Vector3.one);
@@ -587,8 +593,8 @@ namespace Amherst
             lots10Mulch=Bed(false);lots10Grass=Bed(true);
             lots10Slab=new Lots10Mesh{data=Data};lots10Soil=new Lots10Mesh{data=Data};lots10Turf=new Lots10Mesh{data=Data};
             lots10Kit=new Lots10Mesh{data=Data};lots10Flat=new Lots10Mesh{data=Data};lotsMarks18=new Lots10Mesh{data=Data};
-            lots10Batches=new Lots10Batch[12];
-            for(int i=0;i<12;i++)lots10Batches[i]=new Lots10Batch();
+            lots10Batches=new Lots10Batch[Cars18.Count*2];
+            for(int i=0;i<lots10Batches.Length;i++)lots10Batches[i]=new Lots10Batch();
         }
         // Sort the cars round the eye into the near list (drawn one by one) and the ready batches.
         void Lots10Gather(Vector2 eye){
@@ -691,7 +697,8 @@ namespace Amherst
                 bool middle=(i&1)==0;
                 fleet.Lots10Parts(i/2,middle?1:2,out var shell,out var windows,out var tire);
                 foreach(var entry in batch.paint)fleet.Lots10Render(entry.Value,fleet.Paints[entry.Key],shell,middle);
-                fleet.Lots10Render(batch.wheels,alloy,tire,middle);
+                if(shell.subMeshCount>1)fleet.Lots10Render(batch.panes,fleet.Trim18(0),shell,middle,1);
+                fleet.Lots10Render(batch.wheels,fleet.Sheet18(i/2)?fleet.Trim18(0):alloy,tire,middle);
                 fleet.Lots10Render(batch.panes,fleet.WindowMaterial,windows,false);
             }
             fleet.Lots10Render(lots10Contact,fleet.ShadeMaterial,fleet.Lots10Ground,false);
@@ -730,7 +737,7 @@ namespace Amherst
                     Lots10.Car car=null;
                     if(lots.built.TryGetValue(tileKey,out var tile))foreach(var c in tile.cars)if((c.map-r.p).sqrMagnitude<.01f){car=c;break;}
                     if(car!=null&&car.gone)continue;
-                    int type=Mathf.Clamp((int)r.b,0,5);
+                    int type=Lots10.Type(r);
                     Solid8Rect(w,into,Solid8Source.Car,r.p,new Vector2(-u.y,u.x),Valley.CarWidth[type]*.5f-.04f,
                         Valley.CarLength[type]*.5f-.05f,g-.2f,g+1.5f,.24f);
                 }

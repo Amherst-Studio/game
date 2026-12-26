@@ -1,0 +1,100 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+namespace Amherst
+{
+    // One Animator played by hand, so the game can go on to place hands, feet and heads.
+    [DisallowMultipleComponent]
+    public sealed class People20Rig : MonoBehaviour
+    {
+        public Animator animator;
+        public SkinnedMeshRenderer skin,mid;
+        public Cloth cloth;
+        public bool female;
+        public Material[] looks;       // whole outfits, the last one the police uniform; none for the hero
+        internal Folk9Pose last;
+        public const int Outfits=3;
+        public void Wear(int look){
+            if(looks==null||looks.Length==0)return;
+            var set=skin.sharedMaterials;
+            for(int i=0;i<set.Length;i++)set[i]=looks[Mathf.Clamp(look,0,looks.Length-1)];
+            skin.sharedMaterials=set;
+        }
+        // Off until it is safe: on Epic's shirt a point of the hem shoots 25 cm forward. The shirt then
+        // follows the bones like all other clothes. The hero test (Folk9Probe.cs) takes pictures of both.
+        void Awake(){if(cloth)cloth.enabled=false;}
+        // Bones no clip moves (eyes, lids) go back to rest before every pose.
+        Transform[] still;Quaternion[] stillTurn;Vector3[] stillAt;
+        PlayableGraph graph;
+        AnimationMixerPlayable mixer;
+        struct Port { public Folk9Clip clip;public AnimationClipPlayable play;public float weight; }
+        readonly List<Port> ports=new List<Port>(16);
+        void Ready(){
+            if(graph.IsValid())return;
+            ports.Clear();
+            animator.applyRootMotion=false;animator.cullingMode=AnimatorCullingMode.AlwaysAnimate;
+            animator.keepAnimatorStateOnDisable=true;
+            var extra=new List<Transform>();
+            foreach(var t in animator.GetComponentsInChildren<Transform>(true))if(t.name.StartsWith("FACIAL_",System.StringComparison.Ordinal))extra.Add(t);
+            still=extra.ToArray();stillTurn=new Quaternion[still.Length];stillAt=new Vector3[still.Length];
+            for(int i=0;i<still.Length;i++){stillTurn[i]=still[i].localRotation;stillAt[i]=still[i].localPosition;}
+            graph=PlayableGraph.Create("People20");
+            graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+            mixer=AnimationMixerPlayable.Create(graph,0);
+            AnimationPlayableOutput.Create(graph,"Body",animator).SetSourcePlayable(mixer);
+            graph.Play();
+        }
+        internal void Play(Folk9Pose pose){
+            if(pose.count==0)return;
+            Ready();
+            last=pose;
+            for(int i=0;i<still.Length;i++)still[i].SetLocalPositionAndRotation(stillAt[i],stillTurn[i]);
+            float total=0;
+            for(int i=0;i<pose.count;i++)total+=pose.layers[i].weight;
+            for(int i=0;i<ports.Count;i++){var p=ports[i];p.weight=0;ports[i]=p;}
+            for(int i=0;i<pose.count;i++){
+                ref var layer=ref pose.layers[i];
+                int at=-1;
+                for(int k=0;k<ports.Count&&at<0;k++)if(ports[k].clip==layer.clip&&ports[k].weight==0)at=k;
+                Port port;
+                if(at<0){
+                    port=new Port{clip=layer.clip,play=AnimationClipPlayable.Create(graph,layer.clip.clip)};
+                    port.play.SetApplyFootIK(true);
+                    at=ports.Count;ports.Add(port);
+                    mixer.AddInput(port.play,0,0);
+                }else port=ports[at];
+                port.weight=layer.weight/total;
+                port.play.SetTime(layer.phase*layer.clip.length);
+                ports[at]=port;
+            }
+            for(int i=0;i<ports.Count;i++)mixer.SetInputWeight(i,ports[i].weight);
+            graph.Evaluate(0);
+        }
+        // For the editor script that measures the clips.
+        public void Sample(AnimationClip clip,float time){
+            var pose=new Folk9Pose();
+            pose.Add(new Folk9Clip{clip=clip,length=clip.length},Mathf.Min(time/clip.length,.9999f),1);
+            Play(pose);
+        }
+        void OnDestroy(){if(graph.IsValid())graph.Destroy();}
+
+        // The rest of the game asks for bones by the names of the first people it had.
+        static readonly string[] names={"","root"," Pelvis","pelvis"," Spine","spine_01"," Spine1","spine_03"," Spine2","spine_05"," Neck","neck_01"," Head","head"};
+        static readonly string[] sides={"Clavicle","clavicle","UpperArm","upperarm","Forearm","lowerarm","Hand","hand","Thigh","thigh","Calf","calf","Foot","foot","Toe0","ball"};
+        static readonly string[] fingers={"thumb","index","middle","ring","pinky"};
+        public void Name(Dictionary<string,Transform> named){
+            var own=new Dictionary<string,Transform>();
+            foreach(var t in animator.GetComponentsInChildren<Transform>(true))own[t.name]=t;
+            void Put(string name,string bone){if(own.TryGetValue(bone,out var t))named["Bip01"+name]=t;}
+            for(int i=0;i<names.Length;i+=2)Put(names[i],names[i+1]);
+            for(int s=0;s<2;s++){
+                string S=s==0?" L":" R",e=s==0?"_l":"_r";
+                for(int i=0;i<sides.Length;i+=2)Put(S+" "+sides[i],sides[i+1]+e);
+                for(int f=0;f<5;f++)for(int j=0;j<3;j++)Put(S+" Finger"+f+(j==0?"":j.ToString()),fingers[f]+"_0"+(j+1)+e);
+                Put(S+"Eye","FACIAL"+S.Replace(' ','_')+"_Eye");
+            }
+        }
+    }
+}

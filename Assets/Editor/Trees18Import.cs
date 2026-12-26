@@ -2,7 +2,8 @@ using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
-// The trees: Poly Haven's "Tree Small 02", "Pine Tree 01" and "Fir Sapling Medium" (CC0), their leaves and needles baked onto
+// The trees: Poly Haven's "Tree Small 02", "Pine Tree 01" and "Fir Sapling Medium" (CC0); the shrubs: its "Othonna Cerarioides",
+// "Didelta Spinosa", "Searsia Lucida" and "Wild Rooibos Bush" (CC0). Their leaves and needles are baked onto
 // cards (town/flora/ready). Makes the prefabs with Unity's LOD Group from the FBX files, the leafy one in four autumn colours.
 static class Trees18Import
 {
@@ -13,26 +14,29 @@ static class Trees18Import
     public static void Make(){
         foreach(var (name,leaf) in Colours)One("StreetTree","StreetTree"+name,"Trunk","Limbs","Leaves"+name,"Leaves_normal",leaf);
         foreach(var name in new[]{"WhitePine","Hemlock"})One(name,name+"Tree","Trunk"+name,name=="Hemlock"?"TrunkHemlock":"Limbs"+name,"Leaves"+name,"Leaves"+name+"_normal",Color.white);
+        foreach(var (name,source) in new[]{("Hedge","Searsia"),("BurningBush","Searsia"),("Evergreen","Othonna"),("Rhododendron","Didelta"),("Hydrangea","Didelta"),("BareShrub","Rooibos")})
+            One(name,name+"Plant","Stems"+source,"Stems"+source,"Leaves"+name,"Leaves"+source+"_normal",Color.white,true);
         AssetDatabase.SaveAssets();
         Debug.Log("AMHERST trees made");if(Application.isBatchMode)EditorApplication.Exit(0);
     }
     // The prefab needs another name than its FBX: both are GameObjects, and Resources.Load would find either.
-    static void One(string model,string name,string trunkName,string limbsName,string leafName,string leafNormal,Color leaf){
+    static void One(string model,string name,string trunkName,string limbsName,string leafName,string leafNormal,Color leaf,bool shrub=false){
         var fbx=AssetDatabase.LoadAssetAtPath<GameObject>(Home+model+".fbx");
         var plant=Resources.Load<Material>("Flora13/Flora13Leaf");
         Material Wood(string n){
             var m=new Material(Shader.Find("Universal Render Pipeline/Lit")){name=n,enableInstancing=true};
-            m.SetTexture("_BaseMap",Map(n+"_albedo"));m.SetTexture("_BumpMap",Map(n+"_normal"));m.EnableKeyword("_NORMALMAP");m.SetFloat("_Smoothness",.12f);
+            m.SetTexture("_BaseMap",Map(n+"_albedo"));if(Map(n+"_normal")){m.SetTexture("_BumpMap",Map(n+"_normal"));m.EnableKeyword("_NORMALMAP");}m.SetFloat("_Smoothness",.12f);
             return Save(m);
         }
         var trunk=Wood(trunkName);var limbs=Wood(limbsName);
         {
             var m=new Material(plant){name=leafName,enableInstancing=true};
             m.SetTexture("_BaseMap",Map(leafName+"_albedo"));m.SetTexture("_BumpMap",Map(leafNormal));
-            m.SetFloat("_Flora",0);m.SetFloat("_Transmission",1);m.SetFloat("_Cutoff",.45f);m.SetFloat("_BumpScale",.6f);m.SetFloat("_Smoothness",.05f);m.SetColor("_BaseColor",leaf);
+            m.SetFloat("_Flora",0);m.SetVector("_Flora13Ceil",new Vector4(0,0,.3f,0));m.SetFloat("_Transmission",1);m.SetFloat("_Cutoff",.45f);m.SetFloat("_BumpScale",.8f);m.SetFloat("_Smoothness",.05f);m.SetColor("_BaseColor",leaf);
             m=Save(m);
             var go=(GameObject)Object.Instantiate(fbx);go.name=name;
             var all=go.GetComponentsInChildren<MeshRenderer>();
+            if(shrub)foreach(var r in all)r.name=r.name.Substring(model.Length);
             foreach(var r in all){
                 bool crown=r.name.StartsWith("Crown");
                 r.sharedMaterials=r.sharedMaterials.Select(x=>crown?m:x&&x.name.StartsWith("Limbs")?limbs:trunk).ToArray();
@@ -40,14 +44,19 @@ static class Trees18Import
                 r.renderingLayerMask=1u<<6;
                 r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             }
+            var group=go.GetComponent<LODGroup>();if(!group)group=go.AddComponent<LODGroup>();
+            group.fadeMode=LODFadeMode.CrossFade;group.animateCrossFading=false;
+            if(shrub){
+                LOD Level(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().ToArray()){fadeTransitionWidth=.12f};
+                group.SetLODs(new[]{Level(0,.35f),Level(1,.08f),Level(2,.012f)});group.RecalculateBounds();
+                PrefabUtility.SaveAsPrefabAsset(go,Home+go.name+".prefab");Object.DestroyImmediate(go);return;
+            }
             // The near trees would draw every leaf card again for each shadow range. A simpler level casts for them.
             var casters=all.Where(r=>r.name.EndsWith("_LOD2")).Select(r=>{
                 var c=(MeshRenderer)Object.Instantiate(r,r.transform.parent);c.name=r.name.Replace("_LOD2","_Shadow");
                 c.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;c.renderingLayerMask=1u<<6;return (Renderer)c;}).ToArray();
             foreach(var r in all)if(r.name.EndsWith("_LOD0")||r.name.EndsWith("_LOD1"))r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             LOD At(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().Concat(i<2?casters:new Renderer[0]).ToArray()){fadeTransitionWidth=.12f};
-            var group=go.GetComponent<LODGroup>();if(!group)group=go.AddComponent<LODGroup>();
-            group.fadeMode=LODFadeMode.CrossFade;group.animateCrossFading=false;
             // Shares of the screen height at the quality level the game runs with (Ultra, LOD bias 2): really half of these.
             group.SetLODs(new[]{At(0,.99f),At(1,.8f),At(2,.34f),At(3,.012f)});group.RecalculateBounds();
             PrefabUtility.SaveAsPrefabAsset(go,Home+go.name+".prefab");Object.DestroyImmediate(go);
