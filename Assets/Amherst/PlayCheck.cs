@@ -1013,6 +1013,7 @@ namespace Amherst
             "-collide16Probe",
             "-coop16Probe",
             "-events16Probe",
+            "-front22Probe",
             "-homes16Probe",
             "-market15Probe",
             "-missions13Probe",
