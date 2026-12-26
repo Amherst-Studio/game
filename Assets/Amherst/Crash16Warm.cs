@@ -58,8 +58,6 @@ namespace Amherst
             }
             double ready=clock.Elapsed.TotalMilliseconds;
             // Something that moves is also drawn into the motion picture, so everything shifts a little each frame.
-            var quad=new Mesh{name="Warm lamp",vertices=new[]{new Vector3(-1,-1,0),new Vector3(-1,1,0),new Vector3(1,1,0),new Vector3(1,-1,0)},triangles=new[]{0,1,2,0,2,3}};
-            spare.Add(quad);
             for(int frame=0;frame<4;frame++){
                 var step=Vector3.up*(.01f*frame);
                 car.position=carAt+step*.5f;
@@ -67,10 +65,10 @@ namespace Amherst
                 for(int kind=0;kind<Crash8Kinds&&frame==0;kind++)
                     for(int i=0;i<3;i++)Crash8Emit(kind,at+Crash8Scatter()*.3f,Vector3.up,.1f,5);
                 Crash8Particles(.01f);
-                Crash8Blinking();
-                var one=new[]{Matrix4x4.TRS(at,lens.transform.rotation,Vector3.one*.1f)};
-                Graphics.RenderMeshInstanced(new RenderParams(crash8Blinker){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,
-                    worldBounds=new Bounds(at,Vector3.one*800)},quad,0,one,1);
+                crash8Blinker??=new EffectCards(Valley.NewMaterial("CarLampGlow"),EffectCards.Shape.Lamp);
+                crash8Blinker.Begin(lens);
+                crash8Blinker.Quad(at,lens.transform.right*.03f,lens.transform.up*.03f,Color.white);
+                crash8Blinker.Draw(lens);
                 if(bent!=null)town.Crash16Fleet(bent,Matrix4x4.TRS(at+step,Quaternion.identity,Vector3.one*.02f),Matrix4x4.TRS(at,Quaternion.identity,Vector3.one*.02f));
                 yield return null;
                 if(Application.isBatchMode)lens.Render();      // no window: nothing is drawn by itself

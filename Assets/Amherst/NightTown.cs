@@ -49,9 +49,9 @@ namespace Amherst {
                 HomeNearest(new HomeLight{at=at,ahead=HandOut},focus);
                 // The two lanterns beside the door.
                 for(int side=-1;side<=1;side+=2){
-                    if(homeCoronaCount>=homeCoronas.Length)break;
-                    NightInstance(ref homeCoronas[homeCoronaCount++],HandDoor+HandAlong*(1.2f*side)+Vector3.up*.62f+HandOut*.22f,
-                        .13f,.2f,0,1.9f*porch,1.15f*porch,.48f*porch,0);
+                    if(homeCoronaCount>=HomeSpills||nightRig==null)break;
+                    homeCoronaCount++;nightRig.porches.Night(HandDoor+HandAlong*(1.2f*side)+Vector3.up*.62f+HandOut*.22f,
+                        .13f,.2f,0,1.9f*porch,1.15f*porch,.48f*porch);
                 }
                 homePorchesLit++;
             }

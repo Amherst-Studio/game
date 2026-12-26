@@ -17,7 +17,6 @@ namespace Amherst {
         Texture2D shops12Palette;
         readonly float[] shops12Level={-1,-1,-1,-1};
         readonly Dictionary<Vector2Int,Shops12Mark[]> shops12Marks=new Dictionary<Vector2Int,Shops12Mark[]>(64);
-        readonly Matrix4x4[] shops12Batch=new Matrix4x4[Shops12Glows];
         readonly Stopwatch shops12Watch=new Stopwatch();
         double shops12Sum,shops12Worst;
         int shops12Frames,shops12Washes,shops12Lamps,shops12Still;
@@ -112,6 +111,7 @@ namespace Amherst {
             shops12Lamps=0;
             float lamps=Shops12Lit(Shops12Book.Lamp);
             if(lamps>0&&nightRig!=null){
+                nightRig.shops.Begin(cam);
                 var eye=cam.transform.position;
                 foreach(var pair in shops12Marks){
                     if(!fabricLive.TryGetValue(pair.Key,out var live)||!live.nearShown)continue;
@@ -119,8 +119,10 @@ namespace Amherst {
                     for(int i=0;i<marks.Length;i++){
                         var m=marks[i];
                         if(m.cls==Shops12Book.WallPack){
-                            if(shops12Lamps<Shops12Glows&&(m.at-eye).sqrMagnitude<150*150&&Valley.Visible(m.at,.4f))
-                                NightInstance(ref shops12Batch[shops12Lamps++],m.at+m.ahead*.14f,.11f,.3f,0,2.4f*lamps,1.9f*lamps,1.05f*lamps,0);
+                            if(shops12Lamps<Shops12Glows&&(m.at-eye).sqrMagnitude<150*150&&Valley.Visible(m.at,.4f)){
+                                nightRig.shops.Night(m.at+m.ahead*.14f,.11f,.3f,0,2.4f*lamps,1.9f*lamps,1.05f*lamps);
+                                shops12Lamps++;
+                            }
                             continue;
                         }
                         if(m.cls!=Shops12Book.Lamp||m.height<.24f||(m.at-eye).sqrMagnitude>Shops12Reach*Shops12Reach)continue;
@@ -128,14 +130,12 @@ namespace Amherst {
                         for(int j=0;j<n&&shops12Lamps<Shops12Glows;j++){
                             var at=m.at+m.along*(-m.width*.5f+m.width*(j+.5f)/n)+m.ahead*.38f+Vector3.up*(m.height*1.22f+.06f);
                             if(!Valley.Visible(at,.3f))continue;
-                            NightInstance(ref shops12Batch[shops12Lamps++],at,.07f,.12f,0,2.2f*lamps,1.5f*lamps,.72f*lamps,0);
+                            nightRig.shops.Night(at,.07f,.12f,0,2.2f*lamps,1.5f*lamps,.72f*lamps);
+                            shops12Lamps++;
                         }
                     }
                 }
-                if(shops12Lamps>0){
-                    var args=NightArgs(nightRig.glow);args.worldBounds=new Bounds(eye,Vector3.one*400);
-                    Graphics.RenderMeshInstanced(args,nightRig.quad,0,shops12Batch,shops12Lamps);
-                }
+                nightRig.shops.Draw(cam);
             }
             double ms=shops12Watch.Elapsed.TotalMilliseconds;
             shops12Sum+=ms;shops12Frames++;shops12Worst=Math.Max(shops12Worst,ms);

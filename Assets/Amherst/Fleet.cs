@@ -121,6 +121,22 @@ namespace Amherst {
                 glass=Keep(new Material(Resources.Load<Material>("AutoGlass")));
                 shade=Keep(new Material(Resources.Load<Material>("TireShade")));
                 const float w=1.49f,l=1.19f;
+                // All contacts, including the school buses, use signed local UVs.
+                const int side=128;
+                var contactMask=Keep(new Texture2D(side,side,TextureFormat.RGBA32,true,true){
+                    wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear});
+                var pixels=new Color32[side*side];
+                for(int i=0;i<pixels.Length;i++){
+                    float x=w*Mathf.Abs(2*((i%side+.5f)/side)-1),y=l*Mathf.Abs(2*((i/side+.5f)/side)-1);
+                    float body=new Vector2(Mathf.Max(x-.51f,0)*1.1f,Mathf.Max(y-.69f,0)*2.1f).magnitude;
+                    float wheel=new Vector2(x-.849f,(y-.595f)*1.61f).magnitude;
+                    float alpha=.48f*Mathf.SmoothStep(1,0,(body-.11f)/.78f)+.42f*Mathf.SmoothStep(1,0,(wheel-.052f)/.192f);
+                    pixels[i]=new Color(0,0,0,alpha);
+                }
+                contactMask.SetPixels32(pixels);contactMask.Apply(true,true);
+                shade.SetTexture("_BaseMap",contactMask);
+                shade.SetTextureScale("_BaseMap",new Vector2(.5f/w,.5f/l));
+                shade.SetTextureOffset("_BaseMap",new Vector2(.5f,.5f));
                 ground=Keep(new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Contact",vertices=new[]{new Vector3(-w,0,-l),new Vector3(-w,0,l),
                     new Vector3(w,0,l),new Vector3(w,0,-l)},
                     uv=new[]{new Vector2(-w,-l),new Vector2(-w,l),new Vector2(w,l),new Vector2(w,-l)},triangles=new[]{0,1,2,2,3,0}});

@@ -41,11 +41,9 @@ namespace Amherst {
         const int HomeSpills=384,HomeRealLights=3;
         const float HomeSpillRange=85;
         bool homesOn;
-        Material homeGlass,homeShell,homeSpill,homeSpillSoft;
-        Mesh homeBox;
-        readonly Matrix4x4[] homePoses=new Matrix4x4[HomeSpills];
+        Material homeGlass,homeShell;
+        EffectCards homeWashes;
         int homeCount;
-        readonly Matrix4x4[] homeCoronas=new Matrix4x4[HomeSpills];
         int homeCoronaCount;
         readonly List<Vector4> homeOldPorches=new List<Vector4>(64);   // porch lamps of the older house kit
         readonly List<Vector3> homeOldAhead=new List<Vector3>(64);
@@ -60,17 +58,12 @@ namespace Amherst {
         void HomesInit(){
             homesOn=!Valley.Off("nighthomes")&&!Valley.Off(Valley.Sys.Night);
             if(!homesOn)return;
-            homeGlass=Valley.NewMaterial("HomeGlass");homeShell=Valley.NewMaterial("HomeGlass");homeSpill=Valley.NewMaterial("HomeSpill");
-            if(homeGlass==null||homeSpill==null||homeGlass.shader.name!="Amherst/Fx/HomeGlass"||homeSpill.shader.name!="Amherst/Fx/HomeSpill"){
+            homeGlass=Valley.NewMaterial("HomeGlass");homeShell=Valley.NewMaterial("HomeGlass");var homeSpill=Valley.NewMaterial("HomeSpill");
+            if(homeGlass==null||homeSpill==null||homeGlass.shader.name!="Amherst/Fx/HomeGlass"||!homeSpill.shader.isSupported){
                 Debug.LogWarning("AMHERST night homes: shader materials missing, staying off");homesOn=false;return;
             }
             homeShell.SetFloat("_Shell",1);
-            var v=new Vector3[8];
-            for(int i=0;i<8;i++)v[i]=new Vector3((i&1)*2-1,(i>>1&1)*2-1,(i>>2&1)*2-1);
-            // Faces wound to look outward, so that Cull Front leaves the far side.
-            homeBox=new Mesh{name="Home light box",vertices=v,triangles=new[]{
-                0,2,3,0,3,1, 4,5,7,4,7,6, 0,1,5,0,5,4, 2,6,7,2,7,3, 0,4,6,0,6,2, 1,3,7,1,7,5}};
-            homeBox.bounds=new Bounds(Vector3.zero,Vector3.one*2);
+            homeWashes=new EffectCards(homeSpill,EffectCards.Shape.Pool);
             homeRoot=new GameObject("Porch lamps");
             homeLights=new Light[HomeRealLights];
             for(int i=0;i<HomeRealLights;i++){
@@ -83,8 +76,8 @@ namespace Amherst {
             }
         }
         void HomesRelease(){
-            if(homeGlass)Destroy(homeGlass);if(homeShell)Destroy(homeShell);if(homeSpill)Destroy(homeSpill);
-            if(homeBox)Destroy(homeBox);if(homeRoot)Destroy(homeRoot);
+            if(homeGlass)Destroy(homeGlass);if(homeShell)Destroy(homeShell);homeWashes?.Release();
+            if(homeRoot)Destroy(homeRoot);
         }
         // 0 by day .. 1 in the dark, continuous with the clock.
         static float HomeDark=>NightRig.Ramp(.02f,.55f,Valley.Night);
@@ -100,20 +93,38 @@ namespace Amherst {
         // Colour, radius and strength of one light, into the spill batch.
         void HomeSpillAdd(Vector3 at,Vector3 ahead,Vector3 colour,float radius,float back,float gain){
             if(homeCount>=HomeSpills||!Valley.Visible(at,radius*1.75f))return;
-            ref var m=ref homePoses[homeCount++];
-            m.m00=ahead.x;m.m10=ahead.y;m.m20=ahead.z;m.m30=0;
-            m.m01=colour.x;m.m11=colour.y;m.m21=colour.z;m.m31=0;
-            m.m02=radius;m.m12=back;m.m22=gain;m.m32=0;
-            m.m03=at.x;m.m13=at.y;m.m23=at.z;m.m33=1;
+            homeCount++;
+            // Approximate the two receivers separately. The wall wash is narrower
+            // than the outer pool so it stays close to the window or porch.
+            var side=Vector3.Cross(Vector3.up,ahead).normalized;
+            float fog=Mathf.Exp(-Vector3.Distance(at,Valley.CamPos)*Valley.FogDensity);
+            var tint=new Color(colour.x,colour.y,colour.z,fog*Mathf.Min(back,1)*1.6f);
+            float width=radius*.55f;
+            homeWashes.Quad(at,side*width,Vector3.up*width,tint);
+            var centre=at+ahead*(radius*.34f);
+            float Height(Vector3 pos)=>Data.Height(new Vector2(pos.x,-pos.z));
+            centre.y=Height(centre)+.06f;
+            float h=Mathf.Abs(at.y-centre.y);
+            if(h>=radius)return;
+            float reach=Mathf.Sqrt(radius*radius-h*h);
+            var x=side*(reach*.78f);
+            var z=ahead*(reach*.65f);
+            x.y=(Height(centre+x)-Height(centre-x))*.5f;
+            z.y=(Height(centre+z)-Height(centre-z))*.5f;
+            float fall=1-h*h/(radius*radius);
+            tint.a=fog*fall*fall*1.6f/(1+.22f*h*h);
+            // Estimate the old destination gain against a dim neutral surface.
+            tint.r+=gain*.012f;tint.g+=gain*.012f;tint.b+=gain*.012f;
+            homeWashes.Quad(centre,x,z,tint);
         }
         void HomePorch(Vector3 at,Vector3 ahead,float fade,float power){
             float wet=1+.25f*Valley.Rain;
             // the wash on wall, floor and step close by, then the wider, weaker spread onto lawn and walk
             HomeSpillAdd(at,ahead,new Vector3(.17f,.08f,.024f)*(fade*power*wet),3.6f,.75f,6.5f*fade*power);
             HomeSpillAdd(at+ahead*1.3f+Vector3.down*.55f,ahead,new Vector3(.052f,.028f,.009f)*(fade*power*wet),5.4f,.6f,2.8f*fade*power);
-            if(homeCoronaCount<homeCoronas.Length&&Valley.Visible(at,1)){
+            if(nightRig!=null&&homeCoronaCount<HomeSpills&&Valley.Visible(at,1)){
                 float g=fade*power;
-                NightInstance(ref homeCoronas[homeCoronaCount++],at,.17f,.22f,0,2.1f*g,1.3f*g,.56f*g,0);
+                homeCoronaCount++;nightRig.porches.Night(at,.17f,.22f,0,2.1f*g,1.3f*g,.56f*g);
             }
         }
         // After NightDraw and FabricDraw: gather and draw everything that lands.
@@ -123,6 +134,7 @@ namespace Amherst {
             homeCount=homeCoronaCount=0;homeWindowsLit=homePorchesLit=0;
             for(int i=0;i<HomeRealLights;i++)homeNearest[i]=float.MaxValue;
             if(dark>0){
+                homeWashes.Begin(cam);nightRig?.porches.Begin(cam);
                 var eye=cam.transform.position;
                 var forward=cam.transform.forward;forward.y=0;
                 var focus=eye+forward.normalized*8;
@@ -153,15 +165,8 @@ namespace Amherst {
                 }
                 HandMadeHome(eye,focus,dark);
                 ShopSpill(eye);
-                if(homeCount>0){
-                    var args=new RenderParams(homeSpill){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,
-                        worldBounds=new Bounds(eye,Vector3.one*600)};
-                    Graphics.RenderMeshInstanced(args,homeBox,0,homePoses,homeCount);
-                }
-                if(homeCoronaCount>0&&nightRig!=null){
-                    var args=NightArgs(nightRig.glow);args.worldBounds=new Bounds(eye,Vector3.one*600);
-                    Graphics.RenderMeshInstanced(args,nightRig.quad,0,homeCoronas,homeCoronaCount);
-                }
+                homeWashes.Draw(cam);
+                if(homeCoronaCount>0)nightRig.porches.Draw(cam);
             }
             homeOldPorches.Clear();homeOldAhead.Clear();
             // Real light for the nearest few porches only, faded by distance so a change of porch is not seen.
@@ -181,7 +186,7 @@ namespace Amherst {
             }
             if(!homeAnnounced&&dark>.5f&&Queued==0&&homePorchesLit+homeWindowsLit>0){
                 homeAnnounced=true;
-                Debug.Log(FormattableString.Invariant($"AMHERST night homes: hour {Valley.Hour:F1}, homes {homeShare.x:F2}, windows {homeShare.y:F2}, porches {homeShare.z:F2}; near the camera {homeWindowsLit} lit ground windows, {homePorchesLit} porch lamps, {homeCount} light volumes"));
+                Debug.Log(FormattableString.Invariant($"AMHERST night homes: hour {Valley.Hour:F1}, homes {homeShare.x:F2}, windows {homeShare.y:F2}, porches {homeShare.z:F2}; near the camera {homeWindowsLit} lit ground windows, {homePorchesLit} porch lamps, {homeCount} light washes"));
             }
         }
         void HomeNearest(in HomeLight light,Vector3 focus){

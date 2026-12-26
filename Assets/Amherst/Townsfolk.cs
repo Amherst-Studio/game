@@ -162,8 +162,8 @@ namespace Amherst
             folkBlobTexture.SetPixels32(pixels);folkBlobTexture.Apply(true,true);
             folkBlobMaterial=Valley.NewMaterial("UnlitTransparent");
             if(folkBlobMaterial){
-                folkBlobMaterial.SetColor("_UnlitColor",new Color(0,0,0,.62f));
-                folkBlobMaterial.SetTexture("_UnlitColorMap",folkBlobTexture);
+                folkBlobMaterial.SetColor("_BaseColor",new Color(0,0,0,.62f));
+                folkBlobMaterial.SetTexture("_BaseMap",folkBlobTexture);
             }
             folkQuad=new Mesh{name="Folk contact"};
             folkQuad.vertices=new[]{new Vector3(-.5f,0,-.5f),new Vector3(-.5f,0,.5f),new Vector3(.5f,0,.5f),new Vector3(.5f,0,-.5f)};
