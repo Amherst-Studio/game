@@ -57,8 +57,8 @@ namespace Amherst
         internal void Tell21(string message,float seconds=3)=>Tell(message,seconds);
         internal string Ride21=>Rally21.Is(Body21)?Rally21.Name(Body21):Radar15RideName();
         internal bool Tap21(Key key)=>Tap(key);
-        internal bool Held21(Key key)=>Held(key);
-        // The card's own keys, which the rest of the game does not hear while the card is up.
+        // Keys that belong to the event for the moment (Masks): the rest of the game does not hear them.
+        internal bool Hold21(Key key)=>RawHeld14(key);
         internal bool Card21(Key key)=>(testing?castTaps.Contains(key):Keys!=null&&Keys[key].wasPressedThisFrame)||ExtraTap(key);
         // Why an event cannot be run now, or null.
         internal string Busy21(){
@@ -138,7 +138,7 @@ namespace Amherst
         public int Body {get;private set;}
         float lastAlong,goodAlong,spin,resultsAge,runStamp,splitAge,wasSpeed;
         int seenImpacts,lamps,runs;
-        bool blocked;Vector2 blockedAt;
+        bool blocked,toldBusy;Vector2 blockedAt;
 
         // ---- remarks and notes
         public int Called,Shown;                     // notes spoken for; the group on screen
@@ -149,7 +149,7 @@ namespace Amherst
 
         // ---- fades
         enum Act { None, Start, PutBack, Close }
-        Act act;float fade;bool fadingOut;
+        Act act;float fade,black;bool fadingOut;
         public float Fade=>fade;
         float savedHour;int savedWeather;bool weatherHeld;
 
@@ -188,7 +188,7 @@ namespace Amherst
         // A jump the rally did not order: map, garage, load.
         public void Jumped(){
             if(Now==State.Idle)return;
-            act=Act.None;fade=0;fadingOut=false;
+            act=Act.None;fade=black=0;fadingOut=false;
             Stop("You left the stage",false);
         }
 
@@ -234,7 +234,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ before the start
         void Look(){
-            var p=g.Player21;
+            var p=g.Player21;bool here=false;
             foreach(var s in Rally21.Stages){
                 var arch=s.Point(s.start);
                 float far=(p-arch).sqrMagnitude;
@@ -242,13 +242,18 @@ namespace Amherst
                     Records[s.index].seen=true;Save();
                     g.Tell21("Rally stage found: "+s.name,4);
                 }
-                if(far<ArchReach*ArchReach&&!g.Walking21&&Mathf.Abs(g.Speed21)<1.5f&&act==Act.None&&!blocked)Open(s.index);
+                if(far<ArchReach*ArchReach){
+                    here=true;
+                    if(!g.Walking21&&Mathf.Abs(g.Speed21)<1.5f&&act==Act.None&&!blocked)Open(s.index);
+                }
             }
             if(blocked&&(p-blockedAt).sqrMagnitude>20*20)blocked=false;
+            if(!here)toldBusy=false;
         }
 
         void Open(int stage){
-            if(g.Busy21()!=null)return;
+            var busy=g.Busy21();
+            if(busy!=null){if(!toldBusy){toldBusy=true;g.Tell21(busy,3);}return;}
             Stage=stage;Now=State.Card;
             var s=Rally21.Stages[stage];
             Choice=Rally21.Is(g.Body21)?0:s.body-Rally21.Pippin+1;
@@ -264,18 +269,24 @@ namespace Amherst
             if(g.Card21(Key.Comma)){Choice=(Choice+1)%4;if(Choice==0&&!OwnAllowed)Choice=1;CardStamp++;}
             if(g.Card21(Key.Period)){Versus=!Versus;CardStamp++;}
             if(!First&&g.Card21(Key.L)){Sky=(Sky+1)%Skies.Length;CardStamp++;}
-            if(g.Tap21(Key.E))Begin(Act.Start);
+            if(g.Card21(Key.E))Begin(Act.Start);
         }
 
-        public bool Masks(Key k)=>Now==State.Card&&(k==Key.Comma||k==Key.Period||k==Key.L);
+        // The card's keys; the button that starts, continues and puts back does not sound the horn as well; R, which would
+        // take the car to the nearest road, puts it back on the stage.
+        public bool Masks(Key k)=>k==Key.E?Now==State.Card||Now==State.Results||Offer:
+            k==Key.R?Now==State.Count||Now==State.Run:
+            Now==State.Card&&(k==Key.Comma||k==Key.Period||k==Key.L);
 
         void Begin(Act next){act=next;fadingOut=true;}
 
         void Fading(float dt){
+            // Black a moment longer: the ground is loaded and the camera has settled before anything is seen.
+            if(black>0){black-=Mathf.Min(dt,.05f);return;}
             if(act==Act.None){fade=Mathf.MoveTowards(fade,0,dt*4);return;}
             fade=Mathf.MoveTowards(fade,fadingOut?1:0,dt*4);
             if(!fadingOut||fade<1)return;
-            var what=act;act=Act.None;fadingOut=false;
+            var what=act;act=Act.None;fadingOut=false;black=.3f;
             if(what==Act.Start)Ready();
             else if(what==Act.PutBack)PutBack();
             else Close();
@@ -340,7 +351,7 @@ namespace Amherst
         // ------------------------------------------------------------ the run
         // Leaving the car, or a chase, ends the event. Crashing does not.
         bool Left(){
-            if(g.Walking21||Loaned&&g.Lent21<0){Stop("You left the car",true);return true;}
+            if(g.Walking21||Loaned&&g.Lent21<0){Stop(Loaned?"You left the car. Yours waits at the start":"You left the car",true);return true;}
             if(g.Tap21(Key.Digit9)){Stop("Event left",true);return true;}
             var busy=g.Busy21();
             if(busy!=null){Stop(busy,true);return true;}
@@ -386,7 +397,8 @@ namespace Amherst
             }else OffTime=0;
             StuckTime=Mathf.Abs(speed)<1.2f&&Rally21.Clock>3?StuckTime+dt:0;
             Offer=Missed||OffTime>=OffFor||StuckTime>2.5f;
-            if(Offer&&act==Act.None&&g.Held21(Key.E)){
+            if(act==Act.None&&g.Card21(Key.R)){HoldTime=0;Begin(Act.PutBack);}
+            else if(Offer&&act==Act.None&&g.Hold21(Key.E)){
                 HoldTime+=dt;
                 if(HoldTime>=HoldFor){HoldTime=0;Begin(Act.PutBack);}
             }else HoldTime=0;
@@ -515,7 +527,7 @@ namespace Amherst
             resultsAge+=dt;
             if(act!=Act.None)return;
             // A loaned car is only taken back on the button, or after a long wait; with their own the player may just drive on.
-            if(resultsAge>1&&(g.Tap21(Key.E)||resultsAge>(Loaned?60:25))||g.Walking21||!Loaned&&Mathf.Abs(g.Speed21)>12&&resultsAge>4){
+            if(resultsAge>1&&(g.Card21(Key.E)||resultsAge>(Loaned?60:25))||g.Walking21||!Loaned&&Mathf.Abs(g.Speed21)>12&&resultsAge>4){
                 if(Loaned||weatherHeld)Begin(Act.Close);else Close();
             }
         }
@@ -529,13 +541,15 @@ namespace Amherst
             blocked=true;blockedAt=g.Player21;
         }
 
+        // fadeBack: end behind the short fade, for the sky and the car on loan both change.
         void Stop(string why,bool fadeBack){
             Ended=why;
             Rally21.Running=-1;Rally21.Held=false;Rally21.Swept=.5f;
             if(why.Length>0)g.Tell21(why,4);
             Offer=false;HoldTime=0;
             blocked=true;blockedAt=g.Player21;
-            if(Stage>=0&&fadeBack&&(Loaned&&g.Lent21>=0&&!g.Walking21)){Now=State.Results;Ended=why;Begin(Act.Close);return;}
+            if(Loaned&&g.StreetStars>0)Loaned=false;                 // no way out of a chase: they keep the car
+            if(Stage>=0&&fadeBack&&weatherHeld){Now=State.Results;Begin(Act.Close);return;}
             act=Act.None;fadingOut=false;
             RestoreSky();
             Loaned=false;Now=State.Idle;Stage=-1;CardStamp++;
@@ -570,31 +584,40 @@ namespace Amherst
 
         // ------------------------------------------------------------ gates on the ground
         void Arches(){
+            // The arches at start and finish are the track's (Rally21Dress.cs); these stand in if that part is down.
             var p=g.Player21;
-            bool live=Now==State.Count||Now==State.Run;
+            bool live=Now==State.Count||Now==State.Run,bare=!g.Up21(2);
+            if(!live&&!bare)return;
             foreach(var s in Rally21.Stages){
                 if(live&&s.index!=Stage)continue;
-                Arch(s,s.start,p,0);
+                if(bare)Arch(s,s.start,p,0);
                 if(!live)continue;
                 for(int k=0;k<2;k++)Arch(s,s.splits[k],p,Gate>k?2:1);
-                Arch(s,s.finish,p,3);
+                if(bare)Arch(s,s.finish,p,3);
+                Lights(s);
             }
         }
         // kind: 0 start, 1 split to come, 2 split passed, 3 finish
         void Arch(Rally21Stage s,float along,Vector2 player,int kind){
             var map=s.Point(along);
-            if((map-player).sqrMagnitude>260*260)return;
+            float size=Mathf.Clamp01((260-(map-player).magnitude)/60);      // grows in, does not appear
+            if(size<=0)return;
             var at=g.GroundPoint(map);
             if(!Valley.Visible(at+Vector3.up*2,8))return;
             Looks();
             var turn=Quaternion.Euler(0,s.Bearing(along)*Mathf.Rad2Deg,0);
             var glow=kind==0?orange:kind==1?blue:kind==2?green:white;
             float half=Mathf.Max(s.half,3)+.6f;
-            Box(glow,at+turn*new Vector3(-half,1.9f,0),turn,new Vector3(.18f,3.8f,.18f));
-            Box(glow,at+turn*new Vector3(half,1.9f,0),turn,new Vector3(.18f,3.8f,.18f));
-            Box(glow,at+turn*new Vector3(0,3.75f,0),turn,new Vector3(half*2+.18f,kind==0||kind==3?.6f:.22f,.14f));
-            if(kind!=0||Stage!=s.index||Now!=State.Count)return;
-            for(int i=0;i<3;i++)Box(Count<=0?green:i<lamps?red:white,at+turn*new Vector3(i*.7f-.7f,3.1f,-.1f),turn,new Vector3(.42f,.42f,.12f));
+            Box(glow,at+turn*new Vector3(-half,1.9f*size,0),turn,new Vector3(.18f,3.8f,.18f)*size);
+            Box(glow,at+turn*new Vector3(half,1.9f*size,0),turn,new Vector3(.18f,3.8f,.18f)*size);
+            Box(glow,at+turn*new Vector3(0,3.75f*size,0),turn,new Vector3((half*2+.18f)*size,(kind==0||kind==3?.6f:.22f)*size,.14f*size));
+        }
+        // Three lamps under the beam of the start arch: red one by one, green for the first seconds.
+        void Lights(Rally21Stage s){
+            if(Now==State.Run&&Rally21.Clock>3)return;
+            Looks();
+            var at=g.GroundPoint(s.Point(s.start));var turn=Quaternion.Euler(0,s.Bearing(s.start)*Mathf.Rad2Deg,0);
+            for(int i=0;i<3;i++)Box(Now==State.Run?green:i<lamps?red:white,at+turn*new Vector3(i*.7f-.7f,3.45f,0),turn,new Vector3(.42f,.42f,.12f));
         }
         void Box(Material m,Vector3 at,Quaternion turn,Vector3 size){
             if(!m||!cube)return;

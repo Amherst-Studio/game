@@ -41,10 +41,15 @@ namespace Amherst
         float footDrive21,boostDrive21;
         void PedalsDrive21(ref float gas){
             footDrive21=0;
-            if(!RallyDrive21)return;
+            if(!RallyDrive21||coop16Menu)return;
             float u=motoring?Vector3.Dot(chassis.linearVelocity,chassis.rotation*Vector3.forward):0;
             if(u<-.5f)return;
             if((Held(Key.W)||Held(Key.UpArrow))&&(Held(Key.S)||Held(Key.DownArrow))){gas=1;footDrive21=1;}
+            else FootDrive21(ref gas);
+            // The damage and the fades of the rally count for this throttle too.
+            if(footDrive21>0){float none=0;Pedals21(ref gas,ref none);}
+        }
+        void FootDrive21(ref float gas){
             var pad=Pad16.On?Pad16.Host.PadDrive21:null;
             if(pad==null||!pad.added)return;
             float left=pad.leftTrigger.ReadValue(),right=pad.rightTrigger.ReadValue();
@@ -134,7 +139,7 @@ namespace Amherst
         readonly Rally21Ground[] groundDrive21=new Rally21Ground[4];
         bool UnderDrive21(Vector3 at,out Drive10Surface surface){
             surface=Drive10Surface.Gravel;
-            if(!Rally21.On||!Rally21.At(new Vector2(at.x,-at.z),out underDrive21)){underDrive21=default;underDrive21.stage=-1;return false;}
+            if(!Rally21.On||!town.Rally21Drawn(new Vector2(at.x,-at.z),out underDrive21)){underDrive21=default;underDrive21.stage=-1;return false;}
             if(underDrive21.soil==Rally21Soil.Mud)surface=Drive10Surface.Mud;
             return true;
         }
@@ -323,7 +328,7 @@ namespace Amherst
             if(meshDrive21)Destroy(meshDrive21);
             meshDrive21=null;cardsDrive21=null;rowsDrive21=null;
         }
-        // Move a car that is being driven without parking it first. Far away the stand-in does it: the ground there has to
+        // Move a car that is being driven without parking it first. Far away PutBack21 parks it instead: the ground there has to
         // be streamed before the wheels can stand on it.
         partial void PutBack21Drive(Vector2 map,float bearing,float speed,ref bool done){
             boostDrive21=footDrive21=0;LiftedDrive21();

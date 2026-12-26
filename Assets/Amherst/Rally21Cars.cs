@@ -132,7 +132,7 @@ namespace Amherst
         bool came21;                       // they came in a street car: it waits at wait21
         int cameShape21,camePaint21;Vector2 wait21;
 
-        // Why a car cannot be lent right now; Lend21 itself cannot say no once it asks (Rally21.cs).
+        // Whether a car can be lent right now.
         internal bool CanLend21=>chassis!=null&&!aboard14&&!Coop16Riding&&!TriumphRiding&&!Move10Limp&&street13Outcome==0&&street13Stars==0;
 
         partial void CarsStart21(){
@@ -151,7 +151,8 @@ namespace Amherst
             if(Rally21.CarsReady)Yards21();
         }
 
-        static Vector2 Bay21At(int y,int bay)=>yard21[y].at+yard21[y].row*((bay-1)*Bay21);
+        // Bay 3 is the spare one, for the car they came in.
+        internal static Vector2 Bay21At(int y,int bay)=>yard21[y].at+yard21[y].row*((bay-1)*Bay21);
         // One of each in every yard. A car taken from there is replaced once the player is far away.
         void Yards21(){
             for(int y=0;y<yard21.Length&&y<Rally21.Stages.Length;y++)for(int b=0;b<3;b++){
@@ -206,22 +207,24 @@ namespace Amherst
             var found=Rally21.Stages[stage];
             for(int k=0;k<4;k++)for(int side=1;side>=-1;side-=2){
                 float along=Mathf.Max(3,found.start-4-k*5);
-                var p=found.Beside(along,side*(found.half+3.2f));
-                if(!Room21(p))continue;
+                var p=found.Beside(along,side*((found.Section(along).drive?Mathf.Max(6,found.half):found.half)+3.2f));   // behind the fence
+                if(!Room21(p)||stage<yard21.Length&&Yard21Near(stage,p,5,3))continue;
                 at=p;facing=found.Bearing(along);return true;
             }
             if(stage>=yard21.Length)return false;
-            at=yard21[stage].at+yard21[stage].row*(2*Bay21);facing=Heading(yard21[stage].face);
+            at=Bay21At(stage,3);facing=Heading(yard21[stage].face);
             return Room21(at);
+        }
+        internal static bool Yard21Near(int stage,Vector2 p,float near,int bays){
+            for(int b=0;b<bays;b++)if((Bay21At(stage,b)-p).sqrMagnitude<near*near)return true;
+            return false;
         }
         bool Room21(Vector2 p){
             if(town.InBuilding(p)||town.Blocked(p,1.3f)||town.Paving(p)==1||(p-player).sqrMagnitude<4*4)return false;
             return solid8==null||solid8.Query(p,1.7f,solid8Found)==0;
         }
 
-        partial void Lend21Cars(int body,Vector2 map,float bearing,ref bool done){
-            done=true;
-            if(!CanLend21){Debug.LogWarning("AMHERST rally: no car can be lent now");return;}
+        partial void Lend21Cars(int body,Vector2 map,float bearing){
             Unboard21();
             bool inLoan=lent21>=0&&InLoan21;
             if(lent21>=0&&!inLoan)Unpark21(loanAt21);          // stood beside it: it goes back before the fresh one
@@ -249,8 +252,7 @@ namespace Amherst
             Crash8Repair();Pose(1);
             Physics.SyncTransforms();
         }
-        partial void GiveBack21Cars(Vector2 map,float bearing,ref bool done){
-            done=true;
+        partial void GiveBack21Cars(Vector2 map,float bearing){
             Unboard21();
             if(InLoan21){street13Other=false;Street13Show();Street13BoxRestore();}
             else if(walking)Unpark21(loanAt21);

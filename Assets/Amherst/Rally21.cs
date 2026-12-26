@@ -10,9 +10,9 @@ using UnityEngine;
 //   cars   Rally21Cars.cs, StreamingAssets/Rally21/rally.bytes, Cars18, Fleet, Lots10, Radar15FleetNames, Course18:
 //          bodies 13 to 15, their parked places, Lend21Cars, GiveBack21Cars, CarsReady.
 //   drive  Rally21Drive.cs, Rally21Rows.cs, Drive10, Drive10Tyre, Drive10Fx, Handling, Drivetrain, Tune18, Vehicles13:
-//          tyres on gravel and mud, SurfaceFor, PutBack21Drive, Wheels, Held.
-//   track  Rally21Track.cs, Rally21Dress.cs, Groundwork, NeighborhoodHooks (Paving), GroundKind in Hooks, GroundMix.shader,
-//          Ground.hlsl, WorldData height, tree removal: draws exactly what At() answers, and decides what it should answer.
+//          tyres on gravel and mud, PutBack21Drive, Wheels, Held.
+//   track  Rally21Track.cs, Rally21Dress.cs, Groundwork, GroundKind in Hooks, GroundMix.shader, WorldData height, tree
+//          removal, arches and what else stands beside the track. Rally21Drawn: At(), less what stays asphalt.
 //   event  Rally21Event.cs, Rally21Notes.cs, Rally21Ghost.cs, Rally21Hud.cs, Rally21Probe.cs, map, radar, saving:
 //          Running, Clock, Swept, Held on and off.
 // A part never edits another part's file. Members added to Homecoming, Neighborhood and other old partial classes end in
@@ -69,7 +69,7 @@ namespace Amherst
     // What lies at a map point. across: metres to the right of the line.
     public struct Rally21Ground { public Rally21Soil soil;public float loose,along,across;public int stage; }
 
-    // One wheel, filled by drive (WheelsOwned) or by the stand-in below. wheel as in Valley: right front, left front, right
+    // One wheel, filled by drive while WheelsOwned; else grounded stays false. wheel as in Valley: right front, left front, right
     // rear, left rear. slide: m/s of tread over ground; power: W burnt there; spin: m/s of tread less road speed.
     public struct Rally21Contact
     {
@@ -177,7 +177,7 @@ namespace Amherst
         public static Run[] In(Vector2Int cell)=>cells.TryGetValue(cell,out var runs)?runs:null;
 
         // ---- tyres. Rally cars get the loose-surface curve; other cars keep the numbers Drive10Grip has for gravel, and mud
-        // is new for all. wet 0..1. drive may replace all of it in SurfaceFor.
+        // is new for all. wet 0..1.
         public static Rally21Surface Surface(int body,Rally21Soil soil,float loose,float wet){
             var s=new Rally21Surface{grip=1,peak=1,shape=1.35f,rolling=.013f};
             if(soil==Rally21Soil.Mud)s=new Rally21Surface{grip=Mathf.Lerp(.52f,.40f,wet),peak=3,shape=1.6f,tail=.02f,rolling=Mathf.Lerp(.06f,.085f,wet),plough=.12f};
@@ -185,10 +185,8 @@ namespace Amherst
                 new Rally21Surface{grip=Mathf.Lerp(.72f,.60f,loose)*(1-.06f*wet),peak=Mathf.Lerp(2,2.8f,loose),shape=1.65f,
                     tail=Mathf.Lerp(.12f,.04f,loose),rolling=Mathf.Lerp(.025f,.045f,loose),plough=.14f*loose}:
                 new Rally21Surface{grip=Mathf.Lerp(.66f,.6f,wet),peak=2.2f,shape=1.22f,rolling=.035f};
-            SurfaceFor(body,soil,loose,wet,ref s);
             return s;
         }
-        static partial void SurfaceFor(int body,Rally21Soil soil,float loose,float wet,ref Rally21Surface s);
 
         // Seconds from start to finish at the fastest speed on flat ground, and that speed at every point (into may be null).
         public static float Ideal(Rally21Stage s,Rally21Car car,float[] into){
@@ -346,9 +344,9 @@ namespace Amherst
         partial void TrackStart21();partial void TrackTick21(float dt);partial void TrackLate21(float dt);partial void TrackReset21();partial void TrackDispose21();
         partial void EventStart21();partial void EventTick21(float dt);partial void EventLate21(float dt);partial void EventReset21();partial void EventDispose21();
         partial void EventHud21();               // every OnGUI event
-        // Set done=true to replace the stand-in below.
-        partial void Lend21Cars(int body,Vector2 map,float bearing,ref bool done);
-        partial void GiveBack21Cars(Vector2 map,float bearing,ref bool done);
+        partial void Lend21Cars(int body,Vector2 map,float bearing);
+        partial void GiveBack21Cars(Vector2 map,float bearing);
+        // done: moved while rolling. Else (standing, or far away) PutBack21 parks the car there.
         partial void PutBack21Drive(Vector2 map,float bearing,float speed,ref bool done);
 
         // ---- for all parts, mostly for event. These three move the car at once: event calls them only behind its own short
@@ -356,33 +354,19 @@ namespace Amherst
         // Sit in a rally car on loan, standing at this place. The car they came in is kept and GiveBack21 puts them in it
         // again. A second call changes the car on loan. False: not possible now.
         internal bool Lend21(int body,Vector2 map,float bearing){
-            if(!Rally21.On||!Rally21.Is(body)||chassis==null)return false;
-            bool done=false;Lend21Cars(body,map,bearing,ref done);
-            if(!done){
-                // This stand-in gives back the player's own car only; a street car they came in stays where it is.
-                if(street13Other&&!walking&&lent21<0)Street13Leave(player,heading,floor);
-                else if(!street13Other&&!walking){parked=player;parkedHeading=heading;parkFloor=floor;}
-                if(!street13Other)Street13KeepOwn();
-                walking=false;
-                Street13Enter(map,bearing,null,Rally21.Shown(body),0);
-                Physics.SyncTransforms();
-            }
+            if(!Rally21.On||!Rally21.Is(body)||down21[0]||!CanLend21)return false;
+            Lend21Cars(body,map,bearing);
             lent21=body;seen21=player;return true;
         }
         internal bool GiveBack21(Vector2 map,float bearing){
             if(lent21<0)return false;
-            bool done=false;GiveBack21Cars(map,bearing,ref done);
-            if(!done){
-                ParkPhysics();
-                if(street13Other){street13Other=false;Street13Show();Street13BoxRestore();}
-                Teleport(map,bearing);
-            }
+            GiveBack21Cars(map,bearing);
             lent21=-1;seen21=player;return true;
         }
         int lent21=-1;                           // cars sets it to -1 when the player walks away from the car
         internal int Lent21=>lent21;             // body on loan, or -1
         // The body being driven: 0 and up a street body, -1 the coupe, -2 the GT. For Surface() and the card.
-        internal int Body21=>street13Other&&!walking?lent21>=0?lent21:street13Type:touring?-1:-2;
+        internal int Body21=>street13Other&&!walking?lent21>=0&&street13Type==Rally21.Shown(lent21)?lent21:street13Type:touring?-1:-2;
         // The car back on the track, on its wheels, facing along it, rolling at this speed: a rewind, a reset, the start line.
         // Damage stays. across: metres to the right of the line.
         internal void PutBack21(int stage,float along,float speed,float across=0){
@@ -401,13 +385,13 @@ namespace Amherst
         // ---- run by Rally21Host
         readonly bool[] down21=new bool[4];
         static readonly string[] part21={"cars","drive","track","event"};
-        Vector2 seen21;float air21;
+        Vector2 seen21;
         internal bool Up21(int part)=>Rally21.On&&!down21[part];      // 0 cars, 1 drive, 2 track, 3 event
         void Fault21(int part,Exception e){
             if(down21[part])return;
             down21[part]=true;
             Debug.LogWarning("AMHERST rally "+part21[part]+" disabled: "+e.Message);Debug.LogException(e);
-            if(part==1)Rally21.WheelsOwned=false;
+            if(part==1){Rally21.WheelsOwned=false;for(int i=0;i<4;i++)Rally21.Wheels[i].grounded=false;}
             if(part==3){Rally21.Running=-1;Rally21.Held=false;}
         }
         internal void Begin21(){
@@ -427,7 +411,6 @@ namespace Amherst
                 if(!down21[3])try{EventReset21();}catch(Exception e){Fault21(3,e);}
             }
             seen21=player;
-            if(!Rally21.WheelsOwned)Wheels21(dt);
             if(!down21[0])try{CarsTick21(dt);}catch(Exception e){Fault21(0,e);}
             if(!down21[1])try{DriveTick21(dt);}catch(Exception e){Fault21(1,e);}
             if(!down21[2])try{TrackTick21(dt);}catch(Exception e){Fault21(2,e);}
@@ -446,23 +429,6 @@ namespace Amherst
             try{DriveDispose21();}catch(Exception e){Debug.LogException(e);}
             try{CarsDispose21();}catch(Exception e){Debug.LogException(e);}
             Rally21.Running=-1;Rally21.Held=Rally21.WheelsOwned=false;Rally21.Swept=.5f;lent21=-1;
-        }
-        // Stand-in for drive: the wheels once a frame.
-        void Wheels21(float dt){
-            bool rolling=motoring&&!walking,all=rolling,none=rolling;
-            for(int i=0;i<4;i++){
-                ref var w=ref drive10Wheels[i];ref var c=ref Rally21.Wheels[i];
-                bool was=c.grounded;var soil=c.ground.soil;
-                c.wheel=i;c.grounded=rolling&&w.grounded;
-                if(c.grounded){
-                    c.point=w.point;c.normal=w.normal;c.forward=w.forward;c.load=w.load;c.slide=w.slideSpeed;c.power=w.power;
-                    c.spin=w.omega*tires[i].radius-w.vx;none=false;
-                    if(floor!=null||!Rally21.At(new Vector2(w.point.x,-w.point.z),out c.ground)){c.ground=default;c.ground.stage=-1;}
-                    if(!was||c.ground.soil!=soil)Rally21.Touch(in c);
-                }else{c.load=c.slide=c.spin=c.power=0;all=false;}
-            }
-            if(none)air21+=dt;
-            else if(all||!rolling){if(rolling&&air21>.2f)Rally21.Land(air21,air21*4.9f);air21=0;}
         }
     }
 }

@@ -134,7 +134,10 @@ namespace Amherst
         // Orange snow fence along both sides, the farm stand on the left, cars of spectators behind the fence.
         void StartArea(Rally21Stage s){
             float from=s.start-20,to=s.start+18;
-            Run(Fence,s,from,to,-1,1.6f);Run(Fence,s,from,to,1,1.6f);
+            // Open towards the yard (Rally21Cars.cs), whose cars drive out there.
+            for(int side=-1;side<=1;side+=2)for(float a=Mathf.Max(0,from);a+4<=to;a+=4)
+                if(!Homecoming.Yard21Near(s.index,s.Beside(a+2,side*(Edge(s,a+2)+1.6f)),6.5f,3))Run(Fence,s,a,a+4,side,1.6f);
+            for(int b=0;b<4;b++){var bay=Homecoming.Bay21At(s.index,b);clear.Add(new Vector3(bay.x,bay.y,3));}
             float d=Mathf.Max(2,s.start-8);
             Vector2 way=s.Way(d),right=new Vector2(-way.y,way.x);
             Vector2 table=s.Beside(d,-(Edge(s,d)+3.4f));
@@ -146,7 +149,7 @@ namespace Amherst
                 Vector2 w=s.Way(along),p=s.Beside(along,side*(Edge(s,along)+5.6f));
                 Vector2 across=new Vector2(-w.y,w.x)*side;
                 // The table's side starts further on.
-                if(side<0&&(p-table).sqrMagnitude<25)continue;
+                if(side<0&&(p-table).sqrMagnitude<25||Homecoming.Yard21Near(s.index,p,4.2f,4))continue;
                 if(!Free(p,3)||!Free(p+across*2.3f,1)||!Free(p-across*2.3f,.6f))continue;
                 if(Mathf.Abs(data.Height(p+across*2)-data.Height(p-across*2))>.7f)continue;
                 float a=WorldData.Heading(across);

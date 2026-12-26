@@ -6,12 +6,6 @@ using UnityEngine;
 // What stands beside the track is in Rally21Dress.cs.
 namespace Amherst
 {
-    public static partial class Rally21
-    {
-        // Addition to the contract: the soil at a map point, None off the tracks.
-        public static Rally21Soil Soil21(Vector2 map)=>At(map,out var g)?g.soil:Rally21Soil.None;
-    }
-
     // The ground page. Red, green, blue and alpha of a sample on a track:
     //   R  0..60  wheel lines (darker)          G  0..60  loose stones at the edges and between the lines
     //   B  signed distance into the gravel      A  232 gravel, 196 mud (both "owned"; GroundMix.shader reads them)
@@ -144,6 +138,14 @@ namespace Amherst
 
     public sealed partial class Neighborhood
     {
+        // The track as it is drawn: At(), but not where the stage crosses a road that keeps its asphalt. Wheels and feet
+        // ask this one, so that a tyre never finds gravel on tarmac. Two array reads more than At().
+        internal bool Rally21Drawn(Vector2 map,out Rally21Ground g){
+            if(!Rally21.At(map,out g))return false;
+            if(Rally21.Stages[g.stage].Section(g.along).drive||!active.TryGetValue(WorldData.Cell(map),out var block))return true;
+            var page=block.tile?.ground;
+            return page==null||Groundwork.Owns(page,map-WorldData.Origin(block.tile.cell),out int k)&&page[k+2]>=128;
+        }
         // No trunk, shrub or footprint stays on a track, or where something of the club stands.
         bool Rally21Root(Vector2 p){
             if(!Rally21.On)return false;

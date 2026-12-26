@@ -49,12 +49,14 @@ namespace Amherst
             f-=i;
             ref var a=ref best.samples[i];ref var b=ref best.samples[i+1];
             var at=Vector3.LerpUnclamped(a.at,b.at,f);
-            if(!Valley.Visible(at,8))return;
+            // Not over the player's own car, and gone softly at the end.
+            float seen=Mathf.Clamp01((new Vector2(at.x-game.Player21.x,at.z+game.Player21.y).magnitude-3)/7)*Mathf.Clamp01((best.count-1-time*Rate)/Rate);
+            if(seen<=0||!Valley.Visible(at,8))return;
             if(!see){
                 see=Valley.NewMaterial("LitTransparent");
                 if(!see)return;
-                see.SetColor("_BaseColor",new Color(.62f,.82f,1,.34f));
             }
+            see.SetColor("_BaseColor",new Color(.62f,.82f,1,.34f*seen));
             int body=best.body<0?0:Rally21.Shown(best.body);     // the player's own coupe and GT: a sedan stands in
             if(body!=shown){
                 shown=body;
