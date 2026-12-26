@@ -350,7 +350,7 @@ namespace Amherst
             var game=pad16Game;
             float heading=game!=null?game.Pad16Heading:0;
             Vector3 cam=Valley.CamForward;cam.y=0;
-            float camHead=cam.sqrMagnitude>.01f?Mathf.Atan2(cam.x,-cam.z):heading;
+            float camHead=cam.sqrMagnitude>.01f?Mathf.Atan2(cam.x,cam.z):heading;      // as WorldData.Heading of (x,-z)
             float stickHead=camHead+Mathf.Atan2(left.x,left.y);
             float rel=Mathf.DeltaAngle(heading*Mathf.Rad2Deg,stickHead*Mathf.Rad2Deg)*Mathf.Deg2Rad;
             pad16Gas=Mathf.Cos(rel)*mag;
