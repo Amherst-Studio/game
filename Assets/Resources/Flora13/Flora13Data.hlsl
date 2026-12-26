@@ -42,15 +42,21 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
     float scale, float gloss, float cutoff, float transmission, float flora,
     float4 ceiling, float4 band, float lift,
     out float3 albedo, out float3 n, out float smoothness, out float alpha,
-    out float threshold, out float3 through)
+    out float threshold, out float3 through, out float3 specular)
 {
     float4 texel = SAMPLE_TEXTURE2D(atlas.tex, atlas.samplerstate, uv.xy) * tint;
     albedo = texel.rgb;
     alpha = texel.a;
     threshold = cutoff;
-    smoothness = gloss;
+    smoothness = gloss * saturate(ceiling.z);
     n = SafeNormalize(normalWS);
     through = 0;
+    // Rough cards and bark mirror only a share of the sky (ceiling.z). URP Lit has no such factor, but the reflected sky is
+    // reflectivity (the Specular colour) at the front and smoothness + reflectivity at a slant, so the share goes into both.
+    // The same inputs also feed the direct highlight of sun and lamps, so that is cut too (the old shader kept it).
+    // Adding the sun part back changed the mean brightness by under 1 % at 10:00 and 16:00, and where it showed it paled the
+    // sunlit rim of a yellow crown. So it stays out.
+    specular = .04 * saturate(ceiling.z);
     float3 p = world - GetCameraPositionWS();
     float4 screen = ComputeScreenPos(TransformWorldToHClip(world));
     float noise = InterleavedGradientNoise(floor(screen.xy / max(screen.w,.0001) * _ScreenParams.xy), 0);
