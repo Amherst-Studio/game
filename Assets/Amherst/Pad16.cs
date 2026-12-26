@@ -108,10 +108,10 @@ namespace Amherst
         bool pad16DpadLWas,pad16DpadRWas,pad16DpadUWas,pad16DpadDWas;
         readonly bool[] pad16Tap=new bool[256];
         readonly bool[] pad16Hold=new bool[256];
-        readonly string[] pad16WheelA=new string[10];
-        readonly string[] pad16WheelB=new string[10];
-        readonly Key[] pad16WheelKeyA=new Key[10];
-        readonly Key[] pad16WheelKeyB=new Key[10];
+        readonly string[] pad16WheelA=new string[14];
+        readonly string[] pad16WheelB=new string[14];
+        readonly Key[] pad16WheelKeyA=new Key[14];
+        readonly Key[] pad16WheelKeyB=new Key[14];
         internal int pad16WheelUsed;
         int pad16WheelNA,pad16WheelNB;
         Key pad16WheelFire;
@@ -148,7 +148,7 @@ namespace Amherst
             catch(Exception e){Pad16Fail(e);}
         }
 
-        void OnApplicationFocus(bool focus){if(!focus)Pad16Silence();}
+        void OnApplicationFocus(bool focus){if(!focus&&!pad16Probe)Pad16Silence();}
         void OnApplicationPause(bool pause){if(pause)Pad16Silence();}
         void OnApplicationQuit(){Pad16Silence();Pad16Save();}
         void OnDestroy(){
@@ -232,12 +232,13 @@ namespace Amherst
             float lt=Pad16Trigger(pad.leftTrigger.ReadValue());
             float rt=Pad16Trigger(pad.rightTrigger.ReadValue());
             bool south=pad.buttonSouth.isPressed,east=pad.buttonEast.isPressed,west=pad.buttonWest.isPressed,north=pad.buttonNorth.isPressed;
-            bool southTap=pad.buttonSouth.wasPressedThisFrame,eastTap=pad.buttonEast.wasPressedThisFrame;
-            bool westTap=pad.buttonWest.wasPressedThisFrame,northTap=pad.buttonNorth.wasPressedThisFrame;
-            bool menu=pad.startButton.wasPressedThisFrame,view=pad.selectButton.wasPressedThisFrame;
+            bool southTap=south&&!pad16SouthWas,eastTap=east&&!pad16EastWas;
+            bool westTap=west&&!pad16WestWas,northTap=north&&!pad16NorthWas;
+            bool menuHeld=pad.startButton.isPressed,viewHeld=pad.selectButton.isPressed;
+            bool menu=menuHeld&&!pad16MenuWas,view=viewHeld&&!pad16ViewWas;
             bool lb=pad.leftShoulder.isPressed,rb=pad.rightShoulder.isPressed;
             bool ls=pad.leftStickButton.isPressed,rs=pad.rightStickButton.isPressed;
-            bool lsTap=pad.leftStickButton.wasPressedThisFrame,rsTap=pad.rightStickButton.wasPressedThisFrame;
+            bool lsTap=ls&&!pad16LsWas,rsTap=rs&&!pad16RsWas;
             Vector2 dpad=pad.dpad.ReadValue();
             bool dL=dpad.x<-.5f,dR=dpad.x>.5f,dU=dpad.y>.5f,dD=dpad.y<-.5f;
             var game=pad16Game;
@@ -248,10 +249,10 @@ namespace Amherst
             bool inspect=game!=null&&game.Pad16Inspect;
             int page=Valley.Page;
             bool menuPage=page!=0||pad16Settings||pad16Focus.pad16Keyboard;
-            pad16Focus.Pad16Pad(left,right,southTap,eastTap,westTap,menu||eastTap&&menuPage,pad.leftShoulder.wasPressedThisFrame,pad.rightShoulder.wasPressedThisFrame,lt,rt,menuPage,page);
+            pad16Focus.Pad16Pad(left,right,southTap,eastTap,westTap,menu||eastTap&&menuPage,lb&&!pad16LbWas,rb&&!pad16RbWas,lt,rt,menuPage,page);
 
             if(menu)Pad16Mark(Key.Escape,true);
-            if(view&&!menuPage)Pad16Mark(Key.M,true);
+            if(view&&(!menuPage||page==1))Pad16Mark(Key.M,true);
             if(dU&&!pad16DpadUWas&&!menuPage)Pad16Mark(Key.O,true);
             pad16DpadUWas=dU;
 
@@ -263,13 +264,15 @@ namespace Amherst
                 if(southTap)Pad16Mark(Key.Enter,true);
                 if(eastTap)Pad16Mark(Key.Backspace,true);
                 pad16DpadDWas=dD;pad16DpadLWas=dL;pad16DpadRWas=dR;
-                pad16SouthWas=south;pad16EastWas=east;
+                pad16SouthWas=south;pad16EastWas=east;pad16WestWas=west;pad16NorthWas=north;
+                pad16MenuWas=menuHeld;pad16ViewWas=viewHeld;pad16LbWas=lb;pad16RbWas=rb;pad16LsWas=ls;pad16RsWas=rs;
                 return;
             }
 
             if(menuPage){
                 pad16SouthWas=south;pad16EastWas=east;pad16WestWas=west;pad16NorthWas=north;
-                pad16MenuWas=menu;pad16ViewWas=view;
+                pad16MenuWas=menuHeld;pad16ViewWas=viewHeld;pad16LbWas=lb;pad16RbWas=rb;pad16LsWas=ls;pad16RsWas=rs;
+                pad16DpadLWas=dL;pad16DpadRWas=dR;pad16DpadDWas=dD;
                 return;
             }
 
@@ -284,10 +287,14 @@ namespace Amherst
                     int n=pad16WheelRing==0?pad16WheelNA:pad16WheelNB;
                     if(n>0)pad16WheelPick=Mathf.Clamp((int)(ang/(Mathf.PI*2)*n),0,n-1);
                 }
+                Key aim=pad16WheelRing==0?(pad16WheelPick<pad16WheelNA?pad16WheelKeyA[pad16WheelPick]:Key.None)
+                    :(pad16WheelPick<pad16WheelNB?pad16WheelKeyB[pad16WheelPick]:Key.None);
+                if(aim==Key.Digit5||aim==Key.Digit6)Pad16HoldKey(aim);
             }else if(pad16LbWas&&pad16WheelFire==Key.None){
                 Key fire=pad16WheelRing==0?(pad16WheelPick<pad16WheelNA?pad16WheelKeyA[pad16WheelPick]:Key.None)
                     :(pad16WheelPick<pad16WheelNB?pad16WheelKeyB[pad16WheelPick]:Key.None);
-                if(fire!=Key.None){pad16WheelFire=fire;pad16WheelPulse=true;pad16WheelUsed++;Pad16Mark(fire,true);Pad16HoldKey(fire);}
+                if(fire!=Key.None&&fire!=Key.Digit5&&fire!=Key.Digit6){pad16WheelFire=fire;pad16WheelPulse=true;pad16WheelUsed++;Pad16Mark(fire,true);Pad16HoldKey(fire);}
+                else if(fire==Key.Digit5||fire==Key.Digit6)pad16WheelUsed++;
             }
             pad16LbWas=lb;
             if(pad16WheelPulse&&pad16WheelFire!=Key.None)Pad16HoldKey(pad16WheelFire);
@@ -333,6 +340,7 @@ namespace Amherst
                 if(northTap)Pad16Mark(Key.F,true);
                 if(eastTap)Pad16Mark(Key.C,true);
                 if(westTap)Pad16Mark(Key.L,true);
+                if(lsTap)Pad16Mark(Key.E,true);
                 if(ls)Pad16HoldKey(Key.E);
                 if(rs)Pad16HoldKey(Key.Q);
                 if(dL&&!pad16DpadLWas)Pad16Mark(Key.Comma,true);
@@ -341,7 +349,7 @@ namespace Amherst
             }
             pad16DpadLWas=dL;pad16DpadRWas=dR;pad16DpadDWas=dD;
             pad16SouthWas=south;pad16EastWas=east;pad16WestWas=west;pad16NorthWas=north;
-            pad16LsWas=ls;pad16RsWas=rs;pad16MenuWas=menu;pad16ViewWas=view;
+            pad16LsWas=ls;pad16RsWas=rs;pad16MenuWas=menuHeld;pad16ViewWas=viewHeld;
         }
 
         void Pad16WalkAxes(Vector2 left){
@@ -355,7 +363,7 @@ namespace Amherst
             float rel=Mathf.DeltaAngle(heading*Mathf.Rad2Deg,stickHead*Mathf.Rad2Deg)*Mathf.Deg2Rad;
             pad16Gas=Mathf.Cos(rel)*mag;
             pad16Turn=Mathf.Sin(rel)*mag;
-            pad16Jog=mag>.42f&&mag<.92f;
+            pad16Jog=mag>.42f;
         }
 
         Vector2 Pad16Stick(Vector2 v){
@@ -416,17 +424,18 @@ namespace Amherst
                 Pad16WheelA("Traveler",Key.N);Pad16WheelA("Postcard",Key.P);Pad16WheelA("Recover",Key.R);Pad16WheelA("Guided",Key.G);
                 Pad16WheelB("Time",Key.T);Pad16WheelB("Weather",Key.Y);Pad16WheelB("Mute",Key.V);Pad16WheelB("Stones",Key.U);
                 Pad16WheelB("Activities",Key.I);Pad16WheelB("Crossing",Key.X);Pad16WheelB("Stats",Key.F3);Pad16WheelB("Drop",Key.S);
-                Pad16WheelB("Answer 1",Key.Digit1);Pad16WheelB("Answer 2",Key.Digit2);
+                Pad16WheelB("Answer 1",Key.Digit1);Pad16WheelB("Answer 2",Key.Digit2);Pad16WheelB("Answer 3",Key.Digit3);Pad16WheelB("Answer 4",Key.Digit4);
                 return;
             }
             Pad16WheelA("Guided",Key.G);Pad16WheelA("Recover",Key.R);Pad16WheelA("Home",Key.H);Pad16WheelA("Inspect",Key.Tab);
             Pad16WheelA("Journal",Key.J);Pad16WheelA("Postcard",Key.P);Pad16WheelA("Swap car",Key.B);Pad16WheelA("Paint",Key.K);
             Pad16WheelB("Time",Key.T);Pad16WheelB("Weather",Key.Y);Pad16WheelB("Mute",Key.V);Pad16WheelB("Hazards",Key.Slash);
-            Pad16WheelB("Activities",Key.I);Pad16WheelB("Traveler",Key.N);Pad16WheelB("Taxi",Key.Digit5);Pad16WheelB("Race",Key.Digit8);
-            Pad16WheelB("Stats",Key.F3);Pad16WheelB("Push",Key.LeftShift);
+            Pad16WheelB("Activities",Key.I);Pad16WheelB("Traveler",Key.N);Pad16WheelB("Taxi",Key.Digit5);Pad16WheelB("Supper",Key.Digit6);
+            Pad16WheelB("Side stats",Key.Digit7);Pad16WheelB("Race",Key.Digit8);Pad16WheelB("Leave race",Key.Digit9);Pad16WheelB("Stats",Key.F3);
+            Pad16WheelB("Push",Key.LeftShift);
         }
-        void Pad16WheelA(string name,Key key){if(pad16WheelNA>=10)return;pad16WheelA[pad16WheelNA]=name;pad16WheelKeyA[pad16WheelNA]=key;pad16WheelNA++;}
-        void Pad16WheelB(string name,Key key){if(pad16WheelNB>=10)return;pad16WheelB[pad16WheelNB]=name;pad16WheelKeyB[pad16WheelNB]=key;pad16WheelNB++;}
+        void Pad16WheelA(string name,Key key){if(pad16WheelNA>=14)return;pad16WheelA[pad16WheelNA]=name;pad16WheelKeyA[pad16WheelNA]=key;pad16WheelNA++;}
+        void Pad16WheelB(string name,Key key){if(pad16WheelNB>=14)return;pad16WheelB[pad16WheelNB]=name;pad16WheelKeyB[pad16WheelNB]=key;pad16WheelNB++;}
 
         void Pad16WatchLost(Homecoming game){
             if(pad16Probe&&pad16Virtual!=null&&!pad16Virtual.added){
@@ -594,6 +603,36 @@ namespace Amherst
         internal bool Pad16Phone=>up14;
         internal bool Pad16Inspect=>inspecting;
         internal float Pad16Heading=>heading;
+        internal float Pad16Body=>bodyAngle;
+        internal Vector2 Pad16Parked=>parked;
+        internal int Pad16Queued=>town!=null?town.Queued:99;
+        internal bool Pad16Resident(Vector2 map)=>town!=null&&town.Tile(map)!=null;
+        internal bool Pad16Clear(Vector2 map)=>town!=null&&!town.Blocked(map,.35f)&&!town.InBuilding(map);
+        internal bool Pad16Mute=>mute;
+        internal int Pad16Weather=>weather;
+        internal bool Pad16Day=>clearDay;
+        internal bool Pad16Stats=>showStats;
+        internal int Pad16Traveler=>traveler;
+        internal bool Pad16Cruise=>cruise;
+        internal int Pad16LampTurn=>lampTurn;
+        internal bool Pad16Hazards=>lampHazards;
+        internal int Pad16LampMode=>lampMode;
+        internal Vector2 Pad16Bike=>triumphPlaced?new Vector2(triumphBike.Place.X,-triumphBike.Place.Z):player;
+        internal bool Pad16BikeReady=>triumphPlaced;
+        internal float Pad16Pitch=>pitch;
+        internal void Pad16JumpTo(Vector2 map,float bearing){bool foot=walking;Teleport(map,bearing);if(foot){walking=true;speed=0;}}      // Teleport puts the player into the car
+        internal int Pad16Jumps=>m10Jumps;
+        internal float Pad16HornWait=>rag10HornWait;
+        internal int Pad16Paint=>enamel;
+        internal bool Pad16Touring=>touring;
+        internal bool Pad16Chase=>chase14;
+        internal bool Pad16Skipping=>skipping14;
+        internal float Pad16Gaze=>gaze;
+        internal bool Pad16Clean=>cleanFrame;
+        internal bool Pad16LookingBack=>lookingBack;
+        internal int Pad16SkipPhase=>(int)stone.phase;
+        internal bool Pad16AtCrossing=>data!=null&&data.controls!=null&&data.controls.Button(player)!=null;
+        internal bool Pad16NearTalk=>missions13Near>=0;
         internal int Pad16Impacts=>crash8Impacts;
         internal float Pad16LastDv=>crash8LastDv;
         internal int Pad16Knocks=>m10Knocks;

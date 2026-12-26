@@ -188,7 +188,7 @@ namespace Amherst
             yield return Events16ProbeStart(game,host,Events16Host.Events16Bag,line,"bag fail");
             yield return Events16ProbeHop(game,host.Events16MarkNow,true,10f);
             yield return Events16ProbeTap(host);
-            var away=game.Events16Player+WorldData.Direction(game.Events16Heading)*270f;
+            var away=game.Events16Player+WorldData.Direction(game.Events16Heading)*340f;
             yield return Events16ProbeHop(game,away,true,16f);
             float began=Time.time;
             while(host.Events16Active&&Time.time-began<4f)yield return null;
