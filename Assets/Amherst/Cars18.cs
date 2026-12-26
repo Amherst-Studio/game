@@ -53,12 +53,13 @@ namespace Amherst
         static int Draw(int[] share,int seed){
             // The seeds come in even steps; mixed first, or some cars would never be drawn.
             uint h=unchecked((uint)seed*2654435761u);h^=h>>15;h=unchecked(h*2246822519u);h^=h>>13;
+            if(Every&&share==Share)return (int)(h%Count);
             int n=(int)(h%100);
             for(int i=0;i<share.Length;i++)if((n-=share[i])<0)return i;
             return 0;
         }
         internal static bool Every;                     // a check wants to see each of them in traffic
-        public static int Pick(int seed)=>Every?(int)((uint)seed*2654435761u>>8)%Count:Draw(Share,seed);
+        public static int Pick(int seed)=>Draw(Share,seed);
         public static int PickParked(int seed)=>Draw(Resting,seed);
         // Cars standing on the map: their place decides which car and which paint, wherever that is asked.
         static int Key(in Matrix4x4 pose)=>

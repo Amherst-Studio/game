@@ -225,6 +225,8 @@ namespace Amherst
                 if((!wide||d<180)&&Valley.Visible(data.World(q,1),3)&&Street13Line(player,q)){street13InView++;continue;}
                 bool taken=false;
                 foreach(var c in street13Cops)if(c.on&&(c.map-q).sqrMagnitude<100)taken=true;
+                // Nor on top of anything that drives here.
+                foreach(var c in traffic)if((c.lane-q).sqrMagnitude<12*12){taken=true;break;}
                 if(taken){street13Crowded++;continue;}
                 street13Dry=0;
                 free.on=true;free.sent=false;free.map=q;free.speed=8;free.travel=free.stuck=free.rammed=free.repath=0;free.route=null;
