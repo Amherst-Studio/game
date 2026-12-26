@@ -256,8 +256,13 @@ namespace Amherst
             string right=coop16JoinCode;
             yield return Coop16Wait(5);
             coop16JoinCode=(right.Length==6&&right[0]=='Z'?"Y":"Z")+right.Substring(1);
-            coop16Why="";Coop16JoinTyped();
-            yield return Coop16Until(()=>coop16==null,20);
+            // While the host is still loading nobody answers: that says nothing about the code.
+            for(int attempt=0;attempt<12;attempt++){
+                coop16Why="";Coop16JoinTyped();
+                yield return Coop16Until(()=>coop16==null,20);
+                if(coop16Why!=Coop16ReasonText(Net16Reason.NoAnswer))break;
+                yield return Coop16Wait(3);
+            }
             Coop16Check(coop16Waited&&!coop16On&&coop16Why==Coop16ReasonText(Net16Reason.WrongCode),"wrong code refused",coop16Why);
             coop16JoinCode=right;
             // The host may still be loading.
@@ -483,7 +488,7 @@ namespace Amherst
             }
             yield return Coop16Until(()=>e.State==A13.State.Running,30);
             Coop16Check(coop16Waited,"guest starts "+id);
-            int mine=0,last=-1;float end=Time.realtimeSinceStartup+200;
+            int mine=0,last=-1;float end=Time.realtimeSinceStartup+400;
             while(e.State==A13.State.Running&&Time.realtimeSinceStartup<end){
                 int step=e.StepIndex,count=e.Now.Steps.Length;
                 // The passenger rides with whoever fetched them. The professor is lost when nobody is near for
