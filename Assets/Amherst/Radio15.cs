@@ -612,6 +612,8 @@ namespace Amherst
         System.Collections.IEnumerator Radio15Hear(int fails){
             if(radio15Speaker==null)Radio15MakeAudio();
             int songs=0;
+            float ready=Time.realtimeSinceStartup+90;
+            while((Homecoming.Game==null||!Homecoming.Game.Radio15Ready||Time.unscaledDeltaTime>.1f)&&Time.realtimeSinceStartup<ready)yield return null;
             for(int d=0;d<radio15DialCount;d++){
                 int at=radio15Dial[d];var st=radio15Book[at];double start=0;
                 for(int k=0;k<st.LiveCount;k++){
