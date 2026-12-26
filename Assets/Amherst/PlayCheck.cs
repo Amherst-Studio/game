@@ -130,6 +130,13 @@ namespace Amherst
         }
         // Opt-in local acceptance run. Never change the player's save or photo library.
         string TestFolder=>Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??Path.Combine(Application.temporaryCachePath,"AmherstPlayCheck");
+        // A test's picture as a file. Without a window there is no screen to copy: say so and go on with the test.
+        void SaveView(string file){
+            var image=CaptureView();
+            if(image==null){Debug.Log("AMHERST no picture without a window: "+file);return;}
+            try{File.WriteAllBytes(Path.Combine(TestFolder,file),image.EncodeToPNG());}
+            finally{Destroy(image);}
+        }
         Texture2D CaptureView(){
             if(auditTarget==null)return ScreenCapture.CaptureScreenshotAsTexture();
             var restore=RenderTexture.active;
@@ -1001,8 +1008,28 @@ namespace Amherst
         }
 #endif
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
-        static readonly string[] ownTests={"-sidejobs15Probe","-homes16Probe","-events16Probe","-pad16Probe","-skills16Probe","-collide16Probe",
-            "-market15Probe","-radar15Probe","-radio15Probe","-shops15Probe"};
+        // One a line, in alphabetical order, so that two branches can each add one.
+        static readonly string[] ownTests={
+            "-collide16Probe",
+            "-coop16Probe",
+            "-events16Probe",
+            "-homes16Probe",
+            "-market15Probe",
+            "-missions13Probe",
+            "-pad16Probe",
+            "-parking17Probe",
+            "-radar15Probe",
+            "-radio15Probe",
+            "-score17Probe",
+            "-shops15Probe",
+            "-show15",
+            "-sidejobs15Probe",
+            "-skills16Probe",
+            "-street13Probe",
+            "-talk16Probe",
+            "-triumphProbe",
+            "triumphProbe",
+        };
         IEnumerator DriveTest(){
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
@@ -1018,6 +1045,7 @@ namespace Amherst
             if(Valley.Has("-nightProbe")){yield return ShotGuard(NightProbe());Application.Quit();yield break;}
             if(Valley.Has("-solidProbe")){yield return ShotGuard(SolidProbe());Application.Quit();yield break;}
             if(Valley.Has("-driveProbe")){yield return ShotGuard(Drive10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-course18Probe")){yield return ShotGuard(Course18Probe());Application.Quit();yield break;}
             if(Valley.Has("-car10Probe")){yield return ShotGuard(Car10Probe());Application.Quit();yield break;}
             if(Valley.Has("-crashFirst")){yield return ShotGuard(Crash16First());Application.Quit();yield break;}
             if(Valley.Has("-crashProbe")){yield return ShotGuard(Crash8Probe());Application.Quit();yield break;}
@@ -1028,6 +1056,9 @@ namespace Amherst
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
+            if(Valley.Has("-live18")){yield return ShotGuard(Live18());Application.Quit();yield break;}
+            if(Valley.Has("-shakeTest")){yield return ShotGuard(Shake19Test());Application.Quit();yield break;}
+            if(Valley.Has("-rideTest")){yield return ShotGuard(Ride18Test());Application.Quit();yield break;}
             if(Valley.Has("-gfxBench")||Valley.Has("-gfxDrive")){yield return ShotGuard(Valley.Has("-gfxDrive")?Gfx15Drive():Gfx15Bench());Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-shotTour")>=0){yield return ShotTour();Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-gpuStudy")>=0){

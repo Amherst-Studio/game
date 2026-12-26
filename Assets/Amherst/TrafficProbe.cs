@@ -74,6 +74,8 @@ namespace Amherst
             }
         }
         // Put a person on the road ahead of a moving car, then take them away.
+        // The people are published anew every frame, so the test's person goes in with them (FolkPublish).
+        Valley.Walker probeWalker;bool probeWalks;
         IEnumerator ProbeWalker(){
             Valley.RequestHour(12,true);
             yield return Settle(3);
@@ -99,8 +101,7 @@ namespace Amherst
                 TracePath(car,slot);
                 var at=pathPoint[slot*PathSteps+8];
                 float from=car.speed;
-                Valley.Walkers[0]=new Valley.Walker{map=at,pos=data.World(at),crossing=true};
-                Valley.WalkerCount=1;
+                probeWalker=new Valley.Walker{map=at,pos=data.World(at),crossing=true};probeWalks=true;
                 float closest=float.PositiveInfinity,stoppedAt=-1;
                 for(int f=0;f<30*7&&car.uid==uid&&traffic.Contains(car);f++){
                     yield return null;
@@ -108,7 +109,7 @@ namespace Amherst
                     closest=Mathf.Min(closest,d);
                     if(car.speed<.1f&&stoppedAt<0)stoppedAt=d;
                 }
-                Valley.WalkerCount=0;
+                probeWalks=false;
                 for(int f=0;f<30*4;f++)yield return null;
                 if(stoppedAt>0&&closest>3&&car.speed>1)passed++;
                 Debug.Log(FormattableString.Invariant($"AMHERST traffic probe walker {tried} from {from:F1} m/s placed {Vector2.Distance(at,at-car.forward*24):F0} m ahead stopped at {stoppedAt:F2} m closest {closest:F2} m speed 4 s after leaving {car.speed:F1}"));
@@ -151,9 +152,7 @@ namespace Amherst
                 together=Mathf.Max(together,inside);
                 if(f==seconds*15){
                     yield return new WaitForEndOfFrame();
-                    var image=CaptureView();
-                    try{File.WriteAllBytes(Path.Combine(TestFolder,"probe-allway.png"),image.EncodeToPNG());}
-                    finally{Destroy(image);}
+                    SaveView("probe-allway.png");
                 }
             }
             Debug.Log(FormattableString.Invariant($"AMHERST traffic probe all-way {centre.x:F0} {centre.y:F0} seconds {seconds} entered {entered} came-to-rest-first {rested} most-within-6m {together}"));
@@ -226,9 +225,7 @@ namespace Amherst
                 Debug.Log(FormattableString.Invariant($"AMHERST traffic probe {name} t {second} hour {Valley.Hour:F1} cars {traffic.Count} within300 {within} target {trafficTarget} junction40 {near} mingap {(float.IsInfinity(gap)?-1:gap):F2} overlaps {pairsNow} stopped {stopped} mean {mean:F1} straight {wentStraight} left {wentLeft} right {wentRight}"));
                 if(second==20||second==seconds){
                     yield return new WaitForEndOfFrame();
-                    var image=CaptureView();
-                    try{File.WriteAllBytes(Path.Combine(TestFolder,"probe-"+name+"-"+second+".png"),image.EncodeToPNG());}
-                    finally{Destroy(image);}
+                    SaveView("probe-"+name+"-"+second+".png");
                 }
                 // A car standing for a long time points at a deadlock.
                 if(second%15==0)for(int i=0;i<traffic.Count;i++){

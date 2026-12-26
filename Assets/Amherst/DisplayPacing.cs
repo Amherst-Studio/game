@@ -20,6 +20,14 @@ namespace Amherst {
 
         // The longest interval vSync offers that still shows about 30 frames a second or more.
         internal static int Pace17Slowest(float hz)=>Mathf.Clamp(Mathf.FloorToInt((hz+.5f)/30),1,4);
+        // A Mac always plays at about 60: never faster, for its battery, and never slower. Its card reports more time
+        // than a frame takes (18 to 20 ms at a steady 60), which looks like a PC that cannot keep up.
+        static bool Pace17Mac=>Application.platform==RuntimePlatform.OSXPlayer||Application.platform==RuntimePlatform.OSXEditor;
+        internal static void Pace17Range(float hz,bool mac,out int fastest,out int slowest){
+            int even=Mathf.Clamp(Mathf.RoundToInt(hz/60),1,4);
+            fastest=mac?even:1;slowest=mac?even:Pace17Slowest(hz);
+        }
+        internal static float Pace17CardTime(float told,bool mac)=>mac?0:told;
         internal static int Pace17Fit(float hz,float busy,float share,int fastest,int slowest){
             for(int i=fastest;i<slowest;i++)if(busy<=share*i*1000/hz)return i;
             return slowest;
@@ -70,7 +78,7 @@ namespace Amherst {
             if(FrameTimingManager.GetLatestTimings(1,pace17Timing)>0){
                 var t=pace17Timing[0];
                 pace17Work=Pace17Busy((float)t.cpuMainThreadFrameTime,(float)t.cpuMainThreadPresentWaitTime,
-                    (float)t.cpuRenderThreadFrameTime,(float)t.gpuFrameTime,out pace17Card);
+                    (float)t.cpuRenderThreadFrameTime,Pace17CardTime((float)t.gpuFrameTime,Pace17Mac),out pace17Card);
             }
             return pace17Work;
         }
@@ -80,9 +88,7 @@ namespace Amherst {
             float hz=(float)Screen.currentResolution.refreshRateRatio.value;
             if(hz<24||!float.IsFinite(hz))hz=60;
             int even=Mathf.Clamp(Mathf.RoundToInt(hz/60),1,4);
-            pace17Slowest=Pace17Slowest(hz);
-            // A Mac is paced for its battery: never faster than about 60.
-            pace17Fastest=Application.platform==RuntimePlatform.OSXPlayer||Application.platform==RuntimePlatform.OSXEditor?even:1;
+            Pace17Range(hz,Pace17Mac,out pace17Fastest,out pace17Slowest);
             restSync=Mathf.Clamp(Mathf.FloorToInt((hz+.5f)/30),even,4);
             if(hz!=pace17Hz){pace17Hz=hz;pace17Cap=new Pace17Cap{sync=even};driveSync=even;}
         }

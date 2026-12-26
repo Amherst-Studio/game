@@ -9,7 +9,11 @@ namespace Amherst {
         static readonly bool noYardTrim=Valley.Off("yardtrim");
         static Material LeafMaterial(){
             Shader.SetGlobalFloat("_DisableNearFade",Valley.Off("leaffade")?1f:0f);
-            return Resources.Load<Material>("Fx/CanopyNear");
+            var leaf=Resources.Load<Material>("Fx/CanopyNear");
+            // -f13mirror reaches the old crowns and the Flora13 plants, not the Trees18 street trees (LeavesGold, LeavesAmber, LeavesGreen): they keep the share stored in their materials.
+            float mirror=Arg13("-f13mirror",-1);   // as for the new plants: the share of the sky mirrored
+            if(mirror>=0){leaf=new Material(leaf);var c=leaf.GetVector("_Flora13Ceil");c.z=mirror;leaf.SetVector("_Flora13Ceil",c);}
+            return leaf;
         }
 
         // Saw heights in the unscaled mesh. A tree takes the one nearest 2.6 m at its own scale.
@@ -164,7 +168,7 @@ namespace Amherst {
                 grove[i]=new Tree(variety+6,m,false,LiftSlot(variety,tree.trim!=0,level));
                 if(front)byHouse++;else byRoad++;
             }
-            Debug.Log($"AMHERST yard cell {tile.cell.x},{tile.cell.y} trees {grove.Count+gone+shrubs} shrubs-cleared {shrubs} conifers {conifers} lifted-front {byHouse} lifted-road {byRoad} removed-wall {gone} ms {clock.Elapsed.TotalMilliseconds:F1} saw-meshes {liftSlots.Count}");
+            if(Valley.Testing)Debug.Log($"AMHERST yard cell {tile.cell.x},{tile.cell.y} trees {grove.Count+gone+shrubs} shrubs-cleared {shrubs} conifers {conifers} lifted-front {byHouse} lifted-road {byRoad} removed-wall {gone} ms {clock.Elapsed.TotalMilliseconds:F1} saw-meshes {liftSlots.Count}");
         }
     }
 }

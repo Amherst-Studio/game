@@ -1,0 +1,417 @@
+{
+ "id": "vega_breakdown",
+ "rank": 28,
+ "kind": "job",
+ "title": "Mercy Costs Extra",
+ "blurb": "Sterling Blaine's sedan snapped a coupling in Hadley, in the rain, and his luxury roadside app hung up on him. Tomas wants him rescued, and Candido wants pictures.",
+ "giver": "tomas",
+ "hours": [
+  11,
+  17
+ ],
+ "hour": 13.5,
+ "weather": "rain",
+ "cash": 150,
+ "tip": 80,
+ "needs": [
+  "pickup",
+  "driver"
+ ],
+ "offer": {
+  "by": "phone",
+  "after": [
+   "vega_pie_rescue"
+  ],
+  "message": "It's Tomas. Blaine called. From a payphone. Axle coupling broke off Russell Street in Hadley. He's standing in a puddle in white sneakers. Nobody else will come. Ride out with Candido and the spare. Keep him from laughing.",
+  "yes": "I'd pay to see this. On my way.",
+  "no": "Let him soak a while."
+ },
+ "actors": [
+  {
+   "id": "tomas",
+   "person": "tomas",
+   "at": "cover"
+  },
+  {
+   "id": "candido",
+   "person": "candido",
+   "at": "cover"
+  },
+  {
+   "id": "truck",
+   "vehicle": "pickup",
+   "at": "cover"
+  },
+  {
+   "id": "sterling",
+   "person": "sterling",
+   "at": "bram_stop"
+  },
+  {
+   "id": "bram",
+   "person": "bram",
+   "at": "bram_stop"
+  },
+  {
+   "id": "broken",
+   "vehicle": "sedan",
+   "driver": "sterling",
+   "at": "bram_stop"
+  }
+ ],
+ "cargo": {
+  "id": "coupling",
+  "name": "Axle coupling",
+  "bump": [
+   1.8,
+   0.085
+  ],
+  "lean": [
+   0.38,
+   0.28
+  ]
+ },
+ "always": [
+  {
+   "since": "to_hadley",
+   "is": "near",
+   "actor": "truck",
+   "min": 180,
+   "hold": 12,
+   "warn": "Go back to Tomas's pickup",
+   "text": "You abandoned Tomas's pickup and the coupling in the rain."
+  }
+ ],
+ "barks": {
+  "hit": [
+   [
+    "candido",
+    "That's a precision part back there! And I'm up here!"
+   ],
+   [
+    "sterling",
+    "Was that my bumper? That's a lease!"
+   ]
+  ],
+  "lean": [
+   [
+    "candido",
+    "Easy! Tomas shimmed that thing to a thousandth of an inch, and he'll measure!"
+   ]
+  ],
+  "again": [
+   [
+    "tomas",
+    "Again. Wipers on. Brake early. Drive like you're paying."
+   ]
+  ]
+ },
+ "wreck": "You wrecked the pickup. Now nobody's coming for Sterling, or for you.",
+ "steps": [
+  {
+   "id": "garage_call",
+   "goal": "Talk to Tomas outside the Boltwood Walk garage",
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "talk",
+     "actor": "tomas"
+    }
+   ]
+  },
+  {
+   "id": "board",
+   "goal": "Get into the shop pickup with Candido",
+   "checkpoint": true,
+   "set": {
+    "candido": "ride"
+   },
+   "say": [
+    [
+     "tomas",
+     "Candido wanted to let him drown. But Grandfather had a rule. A car breaks in this valley, we bring a wrench. Even for a bastard."
+    ],
+    [
+     "candido",
+     "I'm bringing the wrench. I'm also bringing the camera. Grandfather never said a thing about cameras. Get in."
+    ]
+   ],
+   "need": [
+    {
+     "is": "in",
+     "actor": "truck"
+    },
+    {
+     "is": "aboard",
+     "actor": "candido"
+    }
+   ]
+  },
+  {
+   "id": "to_hadley",
+   "goal": "Drive the coupling carefully through the rain to Russell Street in Hadley",
+   "checkpoint": true,
+   "cargo": "load",
+   "say": [
+    [
+     "candido",
+     "He's off Russell Street, next to Bram's soup van. Take the corners easy. Tomas did that part by hand. He'd forgive me dying before he'd forgive a dent."
+    ],
+    [
+     "candido",
+     "His luxury roadside app offered him a helicopter. Thursday. Then it asked him to rate the call.",
+     18
+    ],
+    [
+     "candido",
+     "Twelve years I babied cars for guys who wouldn't lend you an umbrella in a flood. And Tomas just hand-fitted a part for the guy evicting him. What the hell is wrong with my family?",
+     42
+    ],
+    [
+     "candido",
+     "He's better at this than me. The business. The being a person. Repeat that and you're walking home.",
+     68
+    ]
+   ],
+   "need": [
+    {
+     "is": "in",
+     "actor": "truck"
+    },
+    {
+     "is": "aboard",
+     "actor": "candido"
+    },
+    {
+     "is": "at",
+     "place": "bram_stop",
+     "radius": 12,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "You knocked the coupling out of alignment. It won't fit anything now."
+    }
+   ]
+  },
+  {
+   "id": "bram_laugh",
+   "goal": "Get out and greet Bram Thimblewick by the soup van",
+   "checkpoint": true,
+   "cargo": "unload",
+   "set": {
+    "candido": "stand:bram_stop"
+   },
+   "say": [
+    [
+     "bram",
+     "About time. I gave him chowder, he asked where I sourced the parsnips. I don't even ask that about the pot."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "talk",
+     "actor": "bram"
+    }
+   ]
+  },
+  {
+   "id": "sterling_plea",
+   "goal": "Hear what Sterling Blaine has to say",
+   "checkpoint": true,
+   "say": [
+    [
+     "bram",
+     "Go easy. Those sneakers weigh four pounds apiece now. I made him an offer."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "talk",
+     "actor": "sterling"
+    }
+   ]
+  },
+  {
+   "id": "quote_choice",
+   "goal": "Help Candido set the price for rescuing Sterling",
+   "checkpoint": true,
+   "say": [
+    [
+     "sterling",
+     "Say it, Vega. Three tow companies hung up on me. One was busy buying your calendar. So name a number and enjoy yourself. I would."
+    ],
+    [
+     "candido",
+     "I had a number ready, Sterling. It had a comma in it. But my associate here does the billing. Go ahead."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "sterling",
+     "max": 8
+    },
+    {
+     "is": "heard"
+    },
+    {
+     "is": "answer",
+     "options": [
+      "Neighbor rate. Forty-eight dollars, same as anyone.",
+      "Boutique puddle rate. Waived if you say please.",
+      "Nothing, until it's on our lift back in town."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wrench_it",
+   "goal": "Stay on foot and hold the jack while Candido bolts the coupling in",
+   "checkpoint": true,
+   "say": [
+    [
+     "sterling",
+     "That's it? What's the angle? If I had you stranded in the rain, I'd own your house by now."
+    ],
+    [
+     "candido",
+     "You tried that when it was sunny. Hold the jack still. Tomas showed me this once. I told him I wasn't listening."
+    ],
+    [
+     "candido",
+     "Pin's in. Thirty miles an hour, Sterling, right behind us to Boltwood Walk. You pass me, you'll see your own wheel pass you."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "broken",
+     "max": 5,
+     "hold": 6
+    },
+    {
+     "is": "heard"
+    }
+   ]
+  },
+  {
+   "id": "reboard",
+   "goal": "Get back into the pickup with Candido",
+   "checkpoint": true,
+   "set": {
+    "sterling": "gone",
+    "bram": "gone",
+    "candido": "ride"
+   },
+   "say": [
+    [
+     "bram",
+     "Bring him back alive! He's got my jar on the passenger seat, and I want the jar!"
+    ]
+   ],
+   "need": [
+    {
+     "is": "in",
+     "actor": "truck"
+    },
+    {
+     "is": "aboard",
+     "actor": "candido"
+    }
+   ]
+  },
+  {
+   "id": "lead_home",
+   "goal": "Lead Sterling's sedan back through the rain to Boltwood Walk",
+   "checkpoint": true,
+   "set": {
+    "broken": "follow"
+   },
+   "say": [
+    [
+     "candido",
+     "Keep him in the mirror. His defroster's dead, he can't see a thing, and he's still honking at us."
+    ],
+    [
+     "candido",
+     "Grease to the elbows. Twelve years of clean shirts, and this is the first one I'd keep. Shut up and drive.",
+     24
+    ],
+    [
+     "candido",
+     "Almost downtown. That pin's holding on spite, so don't give it ideas.",
+     58
+    ]
+   ],
+   "need": [
+    {
+     "is": "in",
+     "actor": "truck"
+    },
+    {
+     "is": "aboard",
+     "actor": "candido"
+    },
+    {
+     "is": "at",
+     "place": "cover",
+     "radius": 14,
+     "stop": true
+    },
+    {
+     "is": "near",
+     "actor": "broken",
+     "max": 42
+    }
+   ],
+   "fail": [
+    {
+     "is": "near",
+     "actor": "broken",
+     "min": 95,
+     "hold": 7,
+     "warn": "Slow down! Sterling is falling behind",
+     "text": "You lost Sterling in the rain and his temporary pin popped on Route 9."
+    }
+   ]
+  }
+ ],
+ "ending": [
+  [
+   "sterling",
+   "Forty-eight dollars and a dry towel. My partners in Boston haven't asked if I'm alive. They did confirm the traffic hearing goes ahead at five, with or without me."
+  ],
+  [
+   "tomas",
+   "Let it go ahead. Keep the towel. Driver, you brought him back in one piece. I'd have accepted two. Five o'clock, we finish this."
+  ]
+ ],
+ "bonus": [
+  {
+   "text": "Coupling stayed above 80 percent",
+   "cargo": 0.8
+  },
+  {
+   "text": "First try",
+   "fails": 0
+  }
+ ]
+}

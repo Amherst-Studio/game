@@ -34,6 +34,20 @@ namespace Amherst
         internal bool Events16Resident(Vector2 map)=>town!=null&&town.Tile(map)!=null;
         internal bool Events16Clear(Vector2 at)=>town!=null&&!town.Blocked(at,.35f)&&!town.InBuilding(at);
         internal bool Events16Indoors(Vector2 at)=>town!=null&&town.InBuilding(at);
+        // The encounter's goals on the full map, in gold like the other goals.
+        readonly List<Vector2> events16MapSpots=new List<Vector2>(2);
+        internal int Events16MapDrawn;
+        void Events16Map(in Valley.MapView view){
+            Events16Host.Events16Marks(events16MapSpots);
+            int drawn=0;
+            foreach(var spot in events16MapSpots){
+                var p=view.Project(spot);
+                if(!view.Inside(p,-6))continue;
+                float r=view.small?4:7;
+                Circle(p,r+2,Ink,dot);Circle(p,r,Gold,dot);drawn++;
+            }
+            if(!view.small)Events16MapDrawn=drawn;
+        }
         internal void Events16OnFoot(){
             if(walking)return;
             speed=0;ToggleCar();
@@ -46,7 +60,14 @@ namespace Amherst
         internal void Events16CastTap(Key key){castTaps.Add(key);}
         internal void Events16CastClear(){castTaps.Clear();}
         internal bool Events16Testing=>testing;
-        internal Mesh Events16Shell(int type)=>town!=null?town.Street13Shell(type):null;
+        // The encounters' cars (the farmer's and the one that broke down) are drawn with the traffic, by the fleet's own models.
+        void Events16SubmitCars(){
+            var host=Events16Host.Live;
+            if(host==null)return;
+            for(int i=0;host.Events16Car(i,out bool car,out bool stranded,out var at,out float face,out float travel);i++)
+                if(car)town.passing.Add(new Neighborhood.PassingCar{type=stranded?1:3,paint=stranded?7:2,parked=stranded,travel=travel,
+                    pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,face,null),Vector3.one)});
+        }
         internal bool Events16FolkReady=>folk9On&&folk9Library!=null&&folk9Prefabs!=null&&folk9Prefabs[0]!=null;
         internal bool Events16MissionWantsE{
             get{
@@ -266,8 +287,7 @@ namespace Amherst
         Font events16Normal,events16Bold;
         Material events16Lit,events16Glow,events16Dark,events16Wood,events16Apple,events16Leather,events16Strap;
         Material events16CoatA,events16CoatB,events16CoatC,events16CoatD;
-        readonly Material[] events16Paint=new Material[6];
-        Mesh events16Cube,events16Ball,events16Ring,events16Crate,events16Bag,events16Dog,events16DogLeg,events16Wallet;
+        Mesh events16Ball,events16Ring,events16Crate,events16Bag,events16Dog,events16DogLeg,events16Wallet;
         readonly Events16Folk[] events16Folk=new Events16Folk[Events16FolkMax];
         readonly Events16Prop[] events16Prop=new Events16Prop[Events16PropMax];
         readonly List<Vector2> events16Marks=new List<Vector2>(8);
@@ -370,6 +390,7 @@ namespace Amherst
             Events16WatchPlace(game);
             float dt=Valley.Paused?0:Valley.Dt;
             if(events16SayLeft>0&&dt>0)events16SayLeft-=dt;
+            if(Pad16.Lost){events16HoldArmed=false;events16Hold=0;}      // an unplugged pad did not finish the press
             if(Valley.Paused||game.Events16Clean||Valley.Page!=0)return;
             if(!Valley.Testing||events16Probe||Pad16.Testing)Events16ReadKeys(game,dt);
             if(events16LiveOn)Events16LiveTick(game,dt);
@@ -681,6 +702,15 @@ namespace Amherst
             events16FolkN=Mathf.Max(0,events16FolkN-1);
         }
 
+        // False past the last prop.
+        internal bool Events16Car(int i,out bool car,out bool stranded,out Vector2 at,out float face,out float travel){
+            car=stranded=false;at=default;face=travel=0;
+            if(i>=Events16PropMax)return false;
+            ref var p=ref events16Prop[i];
+            stranded=p.kind==4;car=p.on&&(stranded||p.kind==3);at=p.at;face=p.face;travel=p.travel;
+            return true;
+        }
+
         internal void Events16PropDrop(int i){
             if((uint)i>=Events16PropMax||!events16Prop[i].on)return;
             events16Prop[i]=default;
@@ -900,12 +930,6 @@ namespace Amherst
                 Events16Put(events16Crate,events16Apple,pose,1);
             }else if(p.kind==2){
                 Events16Put(events16Wallet,events16Dark,Matrix4x4.TRS(foot+Vector3.up*.03f,turn,Vector3.one));
-            }else if(p.kind==3){
-                var shell=events16Game!=null?events16Game.Events16Shell(0):null;
-                if(shell!=null)Events16Put(shell,events16Paint[1],Matrix4x4.TRS(foot,turn,Vector3.one));
-                else Events16Put(events16Cube,events16Paint[1],Matrix4x4.TRS(foot+Vector3.up*.55f,turn,new Vector3(1.7f,.7f,3.6f)));
-            }else if(p.kind==4){
-                Events16Put(events16Cube,events16Paint[4],Matrix4x4.TRS(foot+Vector3.up*.5f,turn,new Vector3(1.6f,.65f,3.4f)));
             }else if(p.kind==5){
                 var pose=Matrix4x4.TRS(foot,turn,Vector3.one);
                 Events16Put(events16Bag,events16Leather,pose,0);
@@ -1015,15 +1039,6 @@ namespace Amherst
             if(events16CoatC!=null){events16CoatC.SetColor("_BaseColor",new Color(.18f,.16f,.14f));events16CoatC.SetFloat("_Smoothness",.2f);}
             events16CoatD=Valley.NewMaterial("Lit");
             if(events16CoatD!=null){events16CoatD.SetColor("_BaseColor",new Color(.72f,.7f,.64f));events16CoatD.SetFloat("_Smoothness",.18f);}
-            Color[] paints={
-                new Color(.28f,.42f,.62f),new Color(.62f,.28f,.22f),new Color(.72f,.58f,.22f),
-                new Color(.42f,.28f,.16f),new Color(.18f,.2f,.24f),new Color(.55f,.38f,.28f)
-            };
-            for(int i=0;i<6;i++){
-                events16Paint[i]=Valley.NewMaterial("Lit");
-                if(events16Paint[i]!=null){events16Paint[i].SetColor("_BaseColor",paints[i]);events16Paint[i].SetFloat("_Smoothness",.28f);}
-            }
-            events16Cube=Events16BoxMesh();
             events16Ball=Events16BallMesh();
             events16Ring=Events16RingMesh();
             events16Crate=Events16CrateMeshMake();
@@ -1031,14 +1046,6 @@ namespace Amherst
             events16Dog=Events16DogMeshMake();
             events16DogLeg=Events16DogLegMeshMake();
             events16Wallet=Events16WalletMeshMake();
-        }
-
-        static Mesh Events16BoxMesh(){
-            var m=new Mesh{name="events16 box"};
-            var v=new Vector3[8];var t=new int[36];
-            Events16BoxInto(v,t,0,new Vector3(-.5f,-.5f,-.5f),new Vector3(.5f,.5f,.5f));
-            m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();
-            return m;
         }
 
         static void Events16BoxInto(Vector3[] v,int[] t,int vo,Vector3 a,Vector3 b){
@@ -1238,8 +1245,7 @@ namespace Amherst
             Events16Drop(ref events16Lit);Events16Drop(ref events16Glow);Events16Drop(ref events16Dark);
             Events16Drop(ref events16Wood);Events16Drop(ref events16Apple);Events16Drop(ref events16Leather);Events16Drop(ref events16Strap);
             Events16Drop(ref events16CoatA);Events16Drop(ref events16CoatB);Events16Drop(ref events16CoatC);Events16Drop(ref events16CoatD);
-            for(int i=0;i<events16Paint.Length;i++)Events16Drop(ref events16Paint[i]);
-            Events16DropMesh(ref events16Cube);Events16DropMesh(ref events16Ball);
+            Events16DropMesh(ref events16Ball);
             Events16DropMesh(ref events16Ring);Events16DropMesh(ref events16Crate);
             Events16DropMesh(ref events16Bag);Events16DropMesh(ref events16Dog);
             Events16DropMesh(ref events16DogLeg);Events16DropMesh(ref events16Wallet);

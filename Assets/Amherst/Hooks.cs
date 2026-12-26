@@ -504,7 +504,7 @@ namespace Amherst
             LightingChanged(false);
             int running=0;
             for(int i=0;i<Valley.SystemCount;i++)if(On(i))running++;
-            Debug.Log($"AMHERST valley ready: {running} systems, {cells} cells, quality {Valley.Quality:F2}, hour {Valley.Hour:F2}, weather {Valley.Weather}");
+            Debug.Log($"AMHERST valley ready: {running} systems, {cells} cells, quality {Valley.Quality:F2}, hour {Valley.Hour:F2}, weather {Valley.Weather}");if(Valley.Testing)Debug.Log(Kerb17.Line());
         }
         // Homecoming.Update, playing frames only, between UpdateTraffic and Pose.
         void TickHooks(float dt){
@@ -658,15 +658,23 @@ namespace Amherst
         }
         bool ExtraTap(Key key){
             if(!valleyOn||testing&&!Pad16.Testing)return false;
-            bool pressed=false;
-            try{PlayTap(key,ref pressed);}catch(Exception e){Fault(Valley.Sys.Play,e);}
+            bool pressed=PadKey(key,false);      // the pad is not part of play: it works with play off
+            if(On(Valley.Sys.Play))try{PlayTap(key,ref pressed);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return pressed;
         }
         bool ExtraHeld(Key key){
             if(!valleyOn||testing&&!Pad16.Testing)return false;
-            bool held=false;
-            try{PlayHeld(key,ref held);}catch(Exception e){Fault(Valley.Sys.Play,e);}
+            bool held=PadKey(key,true);
+            if(On(Valley.Sys.Play))try{PlayHeld(key,ref held);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return held;
+        }
+        static bool PadKey(Key key,bool held){
+            try{return held?Pad16.Held(key):Pad16.Tap(key);}
+            catch(Exception e){
+                Valley.Disable("pad",e.GetType().Name+": "+e.Message);Debug.LogException(e);
+                Pad16.Host.pad16Live=false;Pad16.Host.Pad16Silence();
+                return false;
+            }
         }
 
         // ---- driving ----
@@ -790,6 +798,7 @@ namespace Amherst
             if(On(Valley.Sys.Play))try{PlayMap(in view);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsMap(in view);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(On(Valley.Sys.Missions))try{MissionsMap(in view);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
+            Events16Map(in view);      // the encounters start themselves and need no system
         }
     }
 }

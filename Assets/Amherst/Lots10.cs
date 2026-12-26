@@ -32,7 +32,7 @@ namespace Amherst
             public Vector2Int key;
             public Vector3 centre;
             public bool full;           // far tiles carry cars, poles and plain island slabs only
-            public Mesh paint,detail,poles,slab,soil,turf;
+            public Mesh paint,marks,detail,poles,slab,soil,turf;   // marks: what Marks18 draws as decals
             public float paintFar;
             public readonly List<Car> cars=new List<Car>();
         }
@@ -394,7 +394,7 @@ namespace Amherst
             public int at,stage;
         }
         Lots10Job lots10Job;
-        Lots10Mesh lots10Slab,lots10Soil,lots10Turf;
+        Lots10Mesh lots10Slab,lots10Soil,lots10Turf,lotsMarks18;
         Material lots10Mulch,lots10Grass;
         readonly Stopwatch lots10Slice=new Stopwatch();
         void Lots10Start(Vector2Int key,bool full){
@@ -404,7 +404,7 @@ namespace Amherst
         // Carry the job on for about 'budget' milliseconds; true when the tile is standing.
         bool Lots10Step(double budget){
             var job=lots10Job;var lots=lots10;var tile=job.tile;
-            var flat=lots10Flat;var kit=lots10Kit;
+            var flat=lotsMarks18;var kit=lots10Kit;
             lots10Slice.Restart();
             while(job.stage==0&&job.at<job.list.Count){
                 int id=job.list[job.at++];
@@ -415,7 +415,7 @@ namespace Amherst
                 else if(tile.full)
                 switch(r.kind){
                     case Lots10.Kind.Line:
-                        flat.Strip(r.p-u*(r.b*.5f),r.p+u*(r.b*.5f),r.c,.015f,(Lots10Mesh.C)(r.v&3));break;
+                        lots10Flat.Strip(r.p-u*(r.b*.5f),r.p+u*(r.b*.5f),r.c,.015f,(Lots10Mesh.C)(r.v&3));break;
                     case Lots10.Kind.StopBar:
                         flat.Strip(r.p-u*(r.b*.5f),r.p+u*(r.b*.5f),r.c,.015f,Lots10Mesh.C.White0);break;
                     case Lots10.Kind.Arrow:
@@ -468,8 +468,8 @@ namespace Amherst
             // One mesh upload a step.
             while(job.stage<4){
                 switch(job.stage++){
-                    case 0:break;
-                    case 1:tile.paint=flat.Take("Lots10 paint");break;
+                    case 0:tile.marks=flat.Take("Lots10 marks");break;
+                    case 1:tile.paint=lots10Flat.Take("Lots10 paint");break;
                     case 2:tile.detail=kit.Take("Lots10 kerbs");break;
                     case 3:
                         tile.soil=lots10Soil.Take("Lots10 mulch");tile.turf=lots10Turf.Take("Lots10 turf");
@@ -492,7 +492,7 @@ namespace Amherst
         // Full tiles round the eye first, then the far ones; a slice a frame, everything close at once after a jump.
         void Lots10Stream(Vector2Int centre,bool jumped){
             var lots=lots10;
-            if(jumped){lots10Job=null;lots10Flat.Clear();lots10Kit.Clear();lots10Slab.Clear();lots10Soil.Clear();lots10Turf.Clear();}
+            if(jumped){lots10Job=null;lots10Flat.Clear();lotsMarks18.Clear();lots10Kit.Clear();lots10Slab.Clear();lots10Soil.Clear();lots10Turf.Clear();}
             long began=Stopwatch.GetTimestamp();
             double Spent()=>(Stopwatch.GetTimestamp()-began)*1000.0/Stopwatch.Frequency;
             while(jumped||Spent()<.8){
@@ -516,6 +516,7 @@ namespace Amherst
         }
         static void Lots10Free(Lots10.Tile tile){
             if(tile.paint)Destroy(tile.paint);
+            if(tile.marks)Destroy(tile.marks);
             if(tile.detail)Destroy(tile.detail);
             if(tile.poles)Destroy(tile.poles);
             if(tile.slab)Destroy(tile.slab);
@@ -585,7 +586,7 @@ namespace Amherst
             Physics.ContactModifyEvent-=Lots10NoContact;Physics.ContactModifyEvent+=Lots10NoContact;
             lots10Mulch=Bed(false);lots10Grass=Bed(true);
             lots10Slab=new Lots10Mesh{data=Data};lots10Soil=new Lots10Mesh{data=Data};lots10Turf=new Lots10Mesh{data=Data};
-            lots10Kit=new Lots10Mesh{data=Data};lots10Flat=new Lots10Mesh{data=Data};
+            lots10Kit=new Lots10Mesh{data=Data};lots10Flat=new Lots10Mesh{data=Data};lotsMarks18=new Lots10Mesh{data=Data};
             lots10Batches=new Lots10Batch[12];
             for(int i=0;i<12;i++)lots10Batches[i]=new Lots10Batch();
         }
@@ -645,6 +646,7 @@ namespace Amherst
         }
         void Lots10Draw(Vector3 eye){
             var lots=Lots10Data();
+            if(stripeFinish!=null)FollowMarks18(eye);
             if(lots==null||stripeFinish==null)return;
             lots10Watch.Restart();
             if(lots10Surface==null)Lots10Init();
@@ -672,6 +674,7 @@ namespace Amherst
                 if(d>Lots10.PoleFar)continue;
                 if(tile.poles)Lots10Mesh1(d<110?near:plain,tile.poles);
                 if(d<tile.paintFar&&tile.paint)Lots10Mesh1(paint,tile.paint);
+                if(d<tile.paintFar&&tile.marks&&!Marks18.Live)Lots10Mesh1(paint,tile.marks);
                 if(d<Lots10.DetailFar&&tile.detail){
                     Lots10Mesh1(d<70?near:plain,tile.detail);
                     if(tile.soil)Lots10Mesh1(new RenderParams(lots10Mulch){receiveShadows=true},tile.soil);
@@ -761,12 +764,15 @@ namespace Amherst
             }
         }
         // A lot car about to be hit hard goes loose, like a kerbside one.
-        bool Lots10Watch(Vector2 mine){
+        bool Lots10Watch(Vector2 mine,bool pinned18=false){
             if(town.lots10==null)return false;
             foreach(var car in town.lots10Near){
                 if(car.gone||(car.map-shellMap).sqrMagnitude>8*8)continue;
                 float gap=BoxGap(shellMap,shellForward,shellLength+.8f,shellWidth+.12f,car.map,car.forward,car.length,car.width,out var normal);
-                if(!(Vector2.Dot(mine,normal)>1&&gap<.12f+mine.magnitude*Step*3))continue;
+                if(pinned18){
+                    gap=BoxGap(shellMap,shellForward,shellLength,shellWidth,car.map,car.forward,car.length,car.width,out normal);
+                    if(gap>=Shove18Gap||Vector2.Dot(mine.normalized,normal)<=Pin18Side)continue;
+                }else if(!(Vector2.Dot(mine,normal)>1&&gap<.12f+mine.magnitude*Step*3))continue;
                 var slot=new ParkedSlot{map=car.map,forward=car.forward,type=car.type,paint=car.paint,pose=car.pose,length=car.length,width=car.width};
                 Solid8Shape shape=null;
                 int found=solid8.Query(car.map,.5f,solid8Found);

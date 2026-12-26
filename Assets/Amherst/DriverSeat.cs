@@ -106,8 +106,8 @@ namespace Amherst {
             head.localScale=headScale*.001f;
             // Eyes sit a little above and ahead of the head joint, under the roof lining.
             // The GT's cowl is high and its canopy long, so its driver is seated taller.
-            Vector3 eyes=headSeat+(touring?new Vector3(0,.085f,.075f):new Vector3(0,.19f,-.01f));
-            eyes.y=Mathf.Min(eyes.y,touring?1.085f:1.065f);
+            Vector3 eyes=headSeat+(touring||Taken18?new Vector3(0,.085f,.075f):new Vector3(0,.19f,-.01f));
+            eyes.y=Mathf.Min(eyes.y,Taken18?eye18[Body18]:touring?1.085f:1.065f);
             seatTurn=Mathf.Lerp(seatTurn,Mathf.Clamp(turning*.24f,-.16f,.16f),1-Mathf.Exp(-dt*4));
             eyes.x+=Mathf.Clamp(camLean*.004f,-.03f,.03f);
             float yawLook=gaze+seatTurn;
@@ -119,7 +119,7 @@ namespace Amherst {
             var ahead=new Vector3(Mathf.Sin(yawLook)*Mathf.Cos(down),-Mathf.Sin(down),Mathf.Cos(yawLook)*Mathf.Cos(down));
             // Follow the body a little; the camera itself never rolls, so the horizon stays level.
             aim=eye+(car.rotation*Quaternion.Slerp(Quaternion.identity,lean,.6f))*ahead*12;
-            fov=(touring?62:66)+Mathf.Min(v,42)*.14f;
+            fov=(touring?62:66)-(View17?5:0)+Mathf.Min(v,42)*.14f;
         }
         partial void CarFeelHud(){
             if(!feelReady||walking)return;

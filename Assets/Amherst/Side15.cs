@@ -15,6 +15,9 @@ namespace Amherst
         internal bool Side15Alive=>ready&&data!=null&&town!=null;
         internal bool Side15Walking=>walking;
         internal bool Side15Clean=>cleanFrame;
+        // Alone a page or a window stops the world, and the timers with it. A session goes on behind them.
+        internal bool Side15Stopped=>page!=0&&!Coop16Runs||World16Frozen;
+        internal bool Side15InSession=>Coop16Runs;
         internal int Side15Page=>page;
         internal bool Side15PhoneUp=>up14;
         internal bool Side15Aboard=>aboard14;
@@ -66,6 +69,8 @@ namespace Amherst
 
         int side15Fares,side15Foods,side15RaceWins,side15JumpsFound,side15FindsFound,side15StuntPays,side15BestCombo;
         int side15TaxiStreak,side15FoodStreak;
+        float side15DayHour=-1f;
+        readonly int[] side15RacePaid=new int[6];            // what each race has paid today
         readonly float[] side15Best=new float[6];
         readonly byte[] side15JumpBit=new byte[12];
         readonly byte[] side15FindBit=new byte[40];
@@ -156,15 +161,15 @@ namespace Amherst
             if(side15Stats){
                 if(Valley.Page!=0||game.Side15Clean)side15Stats=false;
                 else if((!Valley.Testing||Pad16.Testing)&&!game.Side15PhoneUp&&game.Side15Tap(Side15StatsKey))side15Stats=false;
-                return;
-            }
-            if((!Valley.Testing||Pad16.Testing)&&Valley.Page==0&&!game.Side15Clean&&!game.Side15PhoneUp&&!game.Side15Aboard&&!game.Side15PhoneOver
+                if(!game.Side15InSession)return;      // alone the list holds the timers; a session goes on
+            }else if((!Valley.Testing||Pad16.Testing)&&Valley.Page==0&&!game.Side15Clean&&!game.Side15PhoneUp&&!game.Side15Aboard&&!game.Side15PhoneOver
                 &&!game.Side15Mask(Side15StatsKey)&&game.Side15Tap(Side15StatsKey)){
                 side15Stats=true;
-                return;
+                if(!game.Side15InSession)return;
             }
-            if(Valley.Paused||game.Side15Clean||Valley.Page!=0)return;
-            Side15ReadKeys(game,dt);
+            if(Valley.Paused||game.Side15Stopped)return;
+            if(!side15Stats&&!game.Side15Clean&&Valley.Page==0)Side15ReadKeys(game,dt);
+            else side15TaxiHold=side15FoodHold=0;
             Side15JobsTick(game,dt);
             Side15RacesTick(game,dt);
             Side15StuntsTick(game,dt);
@@ -229,11 +234,14 @@ namespace Amherst
                 if(side.sqrMagnitude<.1f)side=Vector3.right;
                 side15Game.Side15Hold(car+side*7.5f+Vector3.up*2.4f-Valley.PlayerForward*1.5f,car+Vector3.up*.8f,48);
             }
-            if(side15SlowLeft<=0||Valley.Paused)Side15EndSlow();
+            if(side15SlowLeft<=0||Valley.Paused||Side15Away(side15Game))Side15EndSlow();
         }
 
+        // A page or a window is up, whether or not the world has stopped for it.
+        static bool Side15Away(Homecoming game)=>Valley.Page!=0||game!=null&&game.Side15Clean;
+
         void Side15BeginSlow(Homecoming game){
-            if(side15SlowLeft>0)return;
+            if(side15SlowLeft>0||Side15Away(game))return;
             side15SlowWas=Time.timeScale>0?Time.timeScale:1;
             Time.timeScale=.32f;
             side15SlowLeft=1.15f;
@@ -354,6 +362,10 @@ namespace Amherst
 
         void Side15Save(){
             if(Valley.Testing||!side15Ready)return;
+            PlayerPrefs.SetString(Side15SaveKey,Side15SaveText());
+            PlayerPrefs.Save();
+        }
+        string Side15SaveText(){
             var inv=CultureInfo.InvariantCulture;
             var bits=new char[40];
             for(int i=0;i<40;i++)bits[i]=side15FindBit[i]!=0?'1':'0';
@@ -363,16 +375,17 @@ namespace Amherst
             for(int i=0;i<6;i++)won[i]=side15RaceWon[i]!=0?'1':'0';
             string best="";
             for(int i=0;i<6;i++){if(i>0)best+=",";best+=side15Best[i].ToString("0.###",inv);}
-            string text=side15Fares+"|"+side15Foods+"|"+side15RaceWins+"|"+side15JumpsFound+"|"+side15FindsFound+"|"+side15StuntPays+"|"+side15BestCombo
+            return side15Fares+"|"+side15Foods+"|"+side15RaceWins+"|"+side15JumpsFound+"|"+side15FindsFound+"|"+side15StuntPays+"|"+side15BestCombo
                 +"|"+side15TaxiStreak+"|"+side15FoodStreak+"|"+new string(bits)+"|"+new string(jumps)+"|"+new string(won)+"|"+best
-                +"|"+side15SetPaid[0]+side15SetPaid[1]+side15SetPaid[2]+side15SetPaid[3]+side15SetPaid[4];
-            PlayerPrefs.SetString(Side15SaveKey,text);
-            PlayerPrefs.Save();
+                +"|"+side15SetPaid[0]+side15SetPaid[1]+side15SetPaid[2]+side15SetPaid[3]+side15SetPaid[4]
+                +"|"+string.Join(",",side15RacePaid);        // or loading again would pay the full prize twice in a day
         }
 
         void Side15Load(){
             if(!PlayerPrefs.HasKey(Side15SaveKey))return;
-            string text=PlayerPrefs.GetString(Side15SaveKey,"");
+            Side15LoadText(PlayerPrefs.GetString(Side15SaveKey,""));
+        }
+        void Side15LoadText(string text){
             if(string.IsNullOrEmpty(text))return;
             var p=text.Split('|');
             if(p.Length<13)return;
@@ -383,6 +396,10 @@ namespace Amherst
             var times=p[12].Split(',');
             for(int i=0;i<6&&i<times.Length;i++)float.TryParse(times[i],NumberStyles.Float,CultureInfo.InvariantCulture,out side15Best[i]);
             if(p.Length>13&&p[13].Length>=5)for(int i=0;i<5;i++)side15SetPaid[i]=(byte)(p[13][i]=='1'?1:0);
+            if(p.Length>14){
+                var paid=p[14].Split(',');
+                for(int i=0;i<6&&i<paid.Length;i++)int.TryParse(paid[i],out side15RacePaid[i]);
+            }
             side15JumpsFound=Side15Count(side15JumpBit);
             side15FindsFound=Side15Count(side15FindBit);
         }

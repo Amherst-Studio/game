@@ -71,6 +71,7 @@ namespace Amherst {
             if(coverMeshes!=null)foreach(var m in coverMeshes)if(m)Destroy(m);
             if(coverMaterial)Destroy(coverMaterial);
             Grass9Release();
+            Under18Release();
             if(shrubLeaves)Destroy(shrubLeaves);
         }
 
@@ -450,7 +451,7 @@ namespace Amherst {
                 var p=new Vector2(m.m03,-m.m23);
                 int x=Mathf.Clamp((int)((p.x-origin.x)/12),0,11),y=Mathf.Clamp((int)((p.y-origin.y)/12),0,11);
                 // Fallen leaves in the colours of the tree that now stands here.
-                int kind=tree.model13&127;
+                int kind=tree.model13;
                 int leaves=kind>0&&kind<=Trees13?LeafFamily13[kind-1]:tree.species;
                 (grid.bins[y*12+x]??=new List<Trunk>(4)).Add(new Trunk{p=p,crown=Mathf.Min(8.5f,breadth*(tree.species>=15?3.9f:5.2f)),girth=breadth*.25f,variety=leaves});
             }
@@ -630,6 +631,7 @@ namespace Amherst {
             if(!yardReady)YardInit();
             Shader.SetGlobalVector("_PlantWind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
             Grass9Draw(cam);
+            bool under=New18.On(New18.Under)&&Under18Draw(cam);   // one switch: the plants of Under18.cs, or the old ferns below
             if(yardFailed||!(tufts||leafFall||groundLitter||houseBeds))return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             var eye=cam.transform.position;
@@ -681,6 +683,7 @@ namespace Amherst {
                 }
                 for(int n=0;n<patch.litter.Length;n++){
                     ref var item=ref patch.litter[n];
+                    if(under&&item.mesh>=FernId&&item.mesh<ShrubId)continue;
                     float dx=item.m.m03-focus.x,dz=-item.m.m23-focus.y,d=Mathf.Sqrt(dx*dx+dz*dz);
                     if(d>litterFar)continue;
                     // Fewer pieces with distance, each shrinking as it goes.

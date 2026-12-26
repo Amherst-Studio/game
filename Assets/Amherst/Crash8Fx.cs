@@ -88,6 +88,7 @@ namespace Amherst
         float Crash8Random()=>Valley.Hash01(++crash8Seed,17);
         Vector3 Crash8Scatter()=>new Vector3(Crash8Random()-.5f,Crash8Random()-.5f,Crash8Random()-.5f)*2;
         void Crash8Emit(int kind,Vector3 at,Vector3 velocity,float size,float life){
+            if(CrashSpray18(kind,at,velocity,size,life)&&ready)return;       // Spray18.cs; behind the opening card both ways are drawn once
             int i=kind*Crash8Pool+(crash8Next[kind]=(crash8Next[kind]+1)%Crash8Pool);
             float ground=data.Height(new Vector2(at.x,-at.z))+.02f;
             crash8Bits[i]=new Crash8Bit{at=at,velocity=velocity,spin=Crash8Scatter()*400,life=life,span=life,size=size,floor=ground};
@@ -178,6 +179,7 @@ namespace Amherst
         }
         void Crash8Particles(float dt){
             crash8Alive=0;
+            if(CrashFrameSpray18(dt)&&ready)return;
             var bounds=new Bounds(lens.transform.position,Vector3.one*800);
             for(int kind=0;kind<Crash8Kinds;kind++){
                 int n=0;
@@ -252,7 +254,7 @@ namespace Amherst
             Graphics.RenderMeshInstanced(rp,crash8Meshes[Crash8Warn],0,crash8Poses,n);
         }
         void Crash8Dispose(){
-            Crash8CarsDispose();Crash8DamageDispose();
+            Crash8CarsDispose();Crash8DamageDispose();DisposeSpray18();
             foreach(var m in crash8Meshes)if(m)Destroy(m);
             if(crash8Soft)Destroy(crash8Soft);
             foreach(var m in crash8Inks)if(m)Destroy(m);

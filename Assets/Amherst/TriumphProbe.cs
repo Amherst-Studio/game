@@ -210,7 +210,7 @@ namespace Amherst
         }
     }
 
-    // Takes over from the stock test run once the game is up.
+    // Starts the probe once the game is up.
     sealed class TriumphProbeDriver:MonoBehaviour{
         bool begun;
         internal static bool Wanted=>Valley.Testing&&(Valley.Has("triumphProbe")||Valley.Has("-triumphProbe"));
@@ -218,7 +218,6 @@ namespace Amherst
             var game=Homecoming.Game;
             if(begun||game==null||!game.TriumphReady)return;
             begun=true;
-            game.StopAllCoroutines();
             game.StartCoroutine(Guard(game.TriumphProbe()));
         }
         // An exception anywhere in the run is a failure, not a hang.

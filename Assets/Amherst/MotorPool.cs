@@ -24,8 +24,9 @@ namespace Amherst {
         static Vector3 Original(int i)=>new Vector3((i%2==0?1:-1)*.975f,.3837f,i<2?1.4857f:-1.313f);
         static readonly string[] finishes={"bf211d","1c4265","d0cfc7","414144","e5a12b","375948"};
         static readonly string[] paintNames={"Garnet","Midnight blue","Pearl","Graphite","Amber","Pine"};
-        float CabinSteer=>-Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
+        float CabinSteer=>Taken18?0:-Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
         void TravelerCabin(out Vector3 pelvis,out Vector3 wheel,out float radius,out float scale){
+            if(Taken18){Cabin18(out pelvis,out wheel,out radius,out scale);return;}
             pelvis=touring?new Vector3(-.355f,.386f,.111f):new Vector3(0,.266f,.499f);
             wheel=touring?coupeColumn:new Vector3(.001f,.653f,.934f);
             radius=touring?.177f:.144f;
@@ -171,10 +172,7 @@ namespace Amherst {
             gtLamps.gameObject.SetActive(!touring);
             concept.gameObject.SetActive(!touring);coupe.gameObject.SetActive(touring);
             parkedModel.gameObject.SetActive(false);parkedGT.gameObject.SetActive(false);
-            for(int i=0;i<4;i++){
-                tires[i].transform.localPosition=(touring?sockets[i]:Original(i))+Vector3.up*.155f;
-                tires[i].radius=touring?.359f:.3837f;
-            }
+            tune18Key=int.MinValue;Tune18Fit();           // wheels, springs and weight of this car (Tune18.cs)
             var shell=chassis.GetComponent<BoxCollider>();
             shell.size=touring?new Vector3(1.93f,.76f,4.32f):new Vector3(1.98f,.74f,4.09f);
             shell.center=new Vector3(0,.64f,touring?.17f:.075f);
@@ -205,7 +203,7 @@ namespace Amherst {
             for(int i=0;i<4;i++){
                 var hub=coupeWheels[i];
                 if(motoring){
-                    tires[i].GetWorldPose(out var wheel,out var rotation);hub.SetPositionAndRotation(wheel,rotation);
+                    tires[i].GetWorldPose(out var wheel,out var rotation);Smooth19Wheel(ref wheel,ref rotation);hub.SetPositionAndRotation(wheel,rotation);
                     if(coupeCarriers[i]){
                         var up=car.up;
                         var forward=Vector3.Cross(rotation*Vector3.right,up);

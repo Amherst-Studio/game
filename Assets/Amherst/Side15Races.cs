@@ -42,6 +42,7 @@ namespace Amherst
             public float speed,travel,along,wasSpeed;
             public int gate,shape,paint;
             public bool done;
+            public Motion18 motion;
         }
 
         void Side15RacesStart(Homecoming game){
@@ -184,7 +185,19 @@ namespace Amherst
             side15RaceLine="";side15RaceStamp=-1;
         }
 
+        void Side15NoteDay(){
+            float hour=Valley.Hour;
+            if(side15DayHour>=0f&&Homes16Host.Homes16CrossedMidnight(side15DayHour,hour))System.Array.Clear(side15RacePaid,0,side15RacePaid.Length);
+            side15DayHour=hour;
+        }
+
+        int Side15RaceRacers(Homecoming game,int race){
+            if(game.Coop16Racing(race))return 1+game.Coop16RaceOthers(race);
+            return 1+Side15RivalCount;
+        }
+
         void Side15RacesTick(Homecoming game,float dt){
+            Side15NoteDay();
             side15NearRace=game.Side15Walking?-1:Side15NearestRace(game.Side15Player,28);
             if(!side15RaceOn||side15Race<0||dt<=0){Side15RaceText();return;}
             if(game.Side15Walking){Side15RaceClear(true);return;}
@@ -262,7 +275,12 @@ namespace Amherst
             int race=side15Race;
             float time=side15RaceClock;
             if(side15Best[race]<=0||time<side15Best[race])side15Best[race]=time;
-            int pay=place==1?Side15RacePrize[race]:place==2?Side15RacePrize[race]/2:place==3?Side15RacePrize[race]/4:20;
+            int racers=Side15RaceRacers(game,race);
+            int last=racers>1?0:20;
+            int pay=place==1?Side15RacePrize[race]:place==2?Side15RacePrize[race]/2:place==3?Side15RacePrize[race]/4:last;
+            // A day is worth the full prize once: a better place later that day is topped up, a repeat pays a quarter.
+            int full=pay;pay=Mathf.Max(full-side15RacePaid[race],full/4);
+            side15RacePaid[race]=Mathf.Max(side15RacePaid[race],full);
             Side15Pay(game,pay,"race");game.Coop16RaceFinished(race);
             if(place==1&&side15RaceWon[race]==0){side15RaceWon[race]=1;side15RaceWins++;}
             Side15ChimePlay(side15RaceClip,.6f);
@@ -342,14 +360,16 @@ namespace Amherst
                 bool braking=r.speed+0.35f<r.wasSpeed||r.speed<1.2f;
                 var body=side15FleetPaint[paint+(braking?3:0)];
                 if(body==null)body=side15Paint[paint];
-                if(shell!=null)Side15Put(shell,body,pose);
+                r.motion.Step(in pose,side15FleetBack[shape]-side15FleetFront[shape],Valley.Dt);
+                var leaning=r.motion.Body(in pose);
+                if(shell!=null)Side15Put(shell,body,leaning);
                 else Side15Put(side15Cube,side15Paint[paint],Matrix4x4.TRS(pos+Vector3.up*.6f,rot,new Vector3(1.8f,1.1f,4.4f)));
-                if(side15FleetGlass!=null&&side15FleetPane[shape]!=null)Side15Put(side15FleetPane[shape],side15FleetGlass,pose);
-                Side15FleetWheels(shape,pose,rot,r.travel);
+                if(side15FleetGlass!=null&&side15FleetPane[shape]!=null)Side15Put(side15FleetPane[shape],side15FleetGlass,leaning);
+                Side15FleetWheels(shape,pose,rot,r.travel,in r.motion);
             }
         }
 
-        void Side15FleetWheels(int shape,Matrix4x4 pose,Quaternion rot,float travel){
+        void Side15FleetWheels(int shape,Matrix4x4 pose,Quaternion rot,float travel,in Motion18 motion){
             var tire=side15FleetTire[shape];
             var alloy=side15FleetAlloy!=null?side15FleetAlloy:side15WheelMat;
             if(tire==null||alloy==null){
@@ -366,7 +386,7 @@ namespace Amherst
                 bool right=wheel%2==0;
                 var center=new Vector3(right?side15FleetTrack[shape]:-side15FleetTrack[shape],radius,wheel<2?-side15FleetFront[shape]:-side15FleetBack[shape]);
                 var turn=right?spin:spin*Quaternion.Euler(0,180,0);
-                Side15Put(tire,alloy,pose*Matrix4x4.TRS(center,turn,Vector3.one));
+                Side15Put(tire,alloy,pose*Matrix4x4.TRS(center,motion.Lead(wheel)*turn,Vector3.one));
             }
         }
 
@@ -535,6 +555,13 @@ namespace Amherst
             float clock=Side15LimitSeconds(game,sample);
             Line(clock>=28&&clock<=240,"fare clock",(int)clock+" 28");
             Line(Side15SaveKey=="amherst.sidejobs.v1","save key",Side15SaveKey.Length+" 18");
+            // Through the save and back: what a race paid today must survive loading the game again.
+            string kept=Side15SaveText();
+            side15RacePaid[2]=340;string mine=Side15SaveText();side15RacePaid[2]=0;
+            Side15LoadText(mine);
+            Line(side15RacePaid[2]==340&&Side15SaveText()==mine,"race prize of the day is saved",side15RacePaid[2]+" 340");
+            Side15LoadText(kept);
+            Line(Side15SaveText()==kept,"save goes there and back",kept.Length+" "+Side15SaveText().Length);
             Line(!side15Stats,"stats closed",(side15Stats?1:0)+" 0");
             int named=0;
             for(int i=0;i<Side15JumpCount;i++)if(!string.IsNullOrEmpty(side15JumpName[i]))named++;
@@ -605,6 +632,7 @@ namespace Amherst
             var scout=string.IsNullOrEmpty(file)?null:System.IO.File.ReadAllLines(file);
             int total=scout!=null?scout.Length:Side15JumpCount,good=0,cash=game.StreetCash,had=side15JumpsFound;
             float hurt=game.StreetHealthNow;
+            game.Side15ProbeLost=0;
             if(game.Side15Walking)game.Side15BoardCar();
             line(side15JumpsReady,"jump start",total+" "+had);
             for(int n=0;n<total;n++){
@@ -618,7 +646,9 @@ namespace Amherst
                 game.Side15ProbeSet(at-dir*(Side15RampLen+80f),side15JumpHead[k]);
                 for(int w=0;w<20||game.Side15Loading;w++)yield return null;
                 float from=Time.time,top=0,closest=999,air=0,aside=0,told=0;bool shot=false;
+                game.Side15ProbeWatch();
                 while(Time.time-from<each){
+                    game.Side15ProbeLog(n,at,dir,"run");game.Side15ProbeSpin(n,at,dir);
                     game.Side15ProbeEmpty();           // this measures the ramp, not who comes the other way
                     Side15ProbeJumpDrive(game,at,dir);
                     var off=game.Side15Player-at;float along=Vector2.Dot(off,dir);
@@ -634,7 +664,13 @@ namespace Amherst
                     yield return null;
                 }
                 Side15ProbeJumpKeys(game,false,false,false);
-                for(float t=0;t<1.2f;t+=Time.deltaTime)yield return null;
+                // On down the line with the foot off, as a driver would, not with the wheel let go.
+                for(float t=0;t<1.2f;t+=Time.deltaTime){
+                    game.Side15ProbeEmpty();
+                    Side15ProbeJumpSteer(game,at,dir,false);
+                    yield return null;game.Side15ProbeLog(n,at,dir,"roll-out");game.Side15ProbeSpin(n,at,dir);
+                }
+                Side15ProbeJumpKeys(game,false,false,false);
                 float up=(Valley.CarRot*Vector3.up).y;
                 bool ok=side15JumpBit[k]!=0&&up>.8f;if(ok)good++;
                 Debug.Log($"AMHERST sidejobs jump {n} {(ok?"GOOD":"BAD")} {side15JumpName[k]} at {at.x:F1},{at.y:F1} closest {closest:F1} m, aside {aside:F1}, {top:F0} mph, {air:F2} s in the air, paid {side15JumpBit[k]!=0}, upright {up:F2}");
@@ -643,26 +679,35 @@ namespace Amherst
             // Traffic has to get past a ramp without touching it, both ways.
             for(int k=0,done=0;scout==null&&k<Side15JumpCount&&done<3;k++){
                 var dir=WorldData.Direction(side15JumpHead[k]);
-                game.Side15ProbeSet(side15JumpAt[k]+dir*70f,side15JumpHead[k]);
+                // Facing the ramp: a car behind the player's back is out of sight, and traffic takes it away again.
+                game.Side15ProbeSet(side15JumpAt[k]+dir*70f,side15JumpHead[k]+Mathf.PI);
                 for(int w=0;w<20||game.Side15Loading;w++)yield return null;
                 if(!game.Side15ProbeCar(side15JumpAt[k]-dir*62f,dir))continue;
                 done++;float gap=99,past=-99;
-                for(float t=0;t<22&&past<12;t+=Time.deltaTime){yield return null;if(!game.Side15ProbeCarSee(side15JumpAt[k],dir,ref gap,ref past))break;}
+                for(float t=0;t<22&&past<12;t+=Time.deltaTime){
+                    yield return null;
+                    if(!game.Side15ProbeCarSee(side15JumpAt[k],dir,ref gap,ref past)){Debug.Log($"AMHERST sidejobs ramp car {k}: taken out of traffic at {past:F1} m");break;}
+                }
                 line(gap>.1f&&past>0,"traffic goes round ramp "+k,$"gap {gap:F2} m, past {past:F1} m");
             }
-            line(game.StreetHealthNow>hurt-15,"jumps do not hurt",$"health {hurt:F0} to {game.StreetHealthNow:F0}");
+            // Every loss counts: waking at the clinic fills the health up again.
+            line(game.Side15ProbeLost<15,"jumps do not hurt",$"health {hurt:F0} to {game.StreetHealthNow:F0}, lost {game.Side15ProbeLost:F0}");
             line(game.StreetCash>cash,"jump paid",game.StreetCash+" "+cash+" "+side15JumpsFound);
         }
 
         void Side15ProbeJumpDrive(Homecoming game,Vector2 at,Vector2 dir){
+            float along=Vector2.Dot(game.Side15Player-at,dir);
+            float mph=Mathf.Abs(game.Side15Speed)*2.236936f;
+            Side15ProbeJumpSteer(game,at,dir,along<36f&&mph<57f||along>=-12f&&along<28f&&mph<45f);
+        }
+
+        void Side15ProbeJumpSteer(Homecoming game,Vector2 at,Vector2 dir,bool gas){
             var me=game.Side15Player;
             float along=Vector2.Dot(me-at,dir);
-            float mph=Mathf.Abs(game.Side15Speed)*2.236936f;
-            var aim=at+dir*Mathf.Clamp(along+16f,-110f,36f);
+            // The aim stays 16 m ahead on the ramp's line. Capped, it ended up beside the car and steered it off the road.
+            var aim=at+dir*Mathf.Max(along+16f,-110f);
             float want=WorldData.Heading(aim-me);
             float err=Mathf.DeltaAngle(game.Side15Heading*Mathf.Rad2Deg,want*Mathf.Rad2Deg);
-            bool gas=along<36f&&mph<57f;
-            if(along>=-12f&&along<28f&&mph<45f)gas=true;
             Side15ProbeJumpKeys(game,gas,err< -2.4f,err>2.4f);
         }
 
@@ -747,14 +792,13 @@ namespace Amherst
             if((host==null||game==null||!game.Side15Alive)&&side15PlayWait<25f)return;
             if(host!=null&&game!=null&&game.Side15Alive&&side15PlayWait<2f)return;
             if(host!=null&&!host.Side15JumpsReady&&side15PlayWait<60f)return;
-            if(host==null||game==null){
+            if(host==null||game==null||!game.Side15Alive){
                 Debug.Log("PROBE FAIL sidejobs play host 0 0");
                 Application.Quit();
                 enabled=false;
                 return;
             }
             enabled=false;
-            game.StopAllCoroutines();          // the stock drive test would end the run
             host.Side15BeginPlayProbe();
         }
     }

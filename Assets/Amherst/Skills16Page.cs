@@ -116,7 +116,7 @@ namespace Amherst
                 // Header
                 Skills16Text("Skills", left + 30f, top + 6f, 260f, 66f, 48, Skills16Gold, skills16Script, TextAnchor.MiddleLeft);
                 Skills16Text(skills16HeaderSub, left + 220f, top + 30f, 440f, 28f, 14, Skills16Mint, skills16Bold, TextAnchor.MiddleLeft);
-                Skills16Text("0  /  ESC   CLOSE", left + wide - 210f, top + 30f, 180f, 28f, 14, Skills16Muted, skills16Bold, TextAnchor.MiddleRight);
+                Skills16Text(Pad16.Text("0  /  ESC   CLOSE"), left + wide - 210f, top + 30f, 180f, 28f, 14, Skills16Muted, skills16Bold, TextAnchor.MiddleRight);
                 Skills16Fill(left + 28f, top + 76f, wide - 56f, 1f, Skills16Muted);
 
                 // Left column: eight skill bars
@@ -170,7 +170,7 @@ namespace Amherst
                 if (skills16GoalFill > 0f)
                     Skills16Fill(rightX + 14f, goalY + 86f, (rightW - 28f) * Mathf.Clamp01(skills16GoalFill), 7f, Skills16Gold);
                 Skills16Text(skills16GoalBody, rightX + 14f, goalY + 100f, rightW - 24f, 44f, 13, Skills16Mint, skills16Bold, TextAnchor.UpperLeft, true);
-                Skills16Text(skills16GoalHint, rightX + 14f, goalY + 144f, rightW - 24f, 48f, 13, Skills16Muted, skills16Normal, TextAnchor.UpperLeft, true);
+                Skills16Text(Pad16.Text(skills16GoalHint), rightX + 14f, goalY + 144f, rightW - 24f, 48f, 13, Skills16Muted, skills16Normal, TextAnchor.UpperLeft, true);
 
                 // Footer
                 Skills16Fill(left + 28f, top + tall - 62f, wide - 56f, 1f, Skills16Muted);

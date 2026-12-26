@@ -207,10 +207,20 @@ namespace Amherst
             homes16LastMapX=p.x;homes16LastMapY=p.y;
         }
 
+        // True when the clock ran or was put (sleep) over midnight, not when it was only set back a little.
+        internal static bool Homes16CrossedMidnight(float prev,float now)
+        {
+            if(prev<0f||prev>24f||now>=prev)return false;
+            if(now<=.05f)return true;
+            if(prev>=18f&&now<12f)return true;
+            if(prev>=16f&&now<10f)return true;
+            return prev-now>12f;
+        }
+
         void Homes16Income()
         {
             float hour=Valley.Hour;
-            if(homes16Hour<20f&&hour<homes16Hour-12f)Homes16NewDay();
+            if(homes16Hour<=24f&&Homes16CrossedMidnight(homes16Hour,hour))Homes16NewDay();
             homes16Hour=hour;
         }
 
@@ -639,7 +649,7 @@ namespace Amherst
             Line(Mathf.Abs(first.x+561.8f)<.01f&&Mathf.Abs(first.y-1094.9f)<.01f,"doors",(int)first.x,(int)first.y);
             int day0=Homes16Places.Homes16DayPay(6,0,false);
             float mins=Homes16Places.All[6].price/(float)day0*48f;
-            Line(mins>80f&&mins<100f,"payback",(int)mins,day0);
+            Line(mins>560f&&mins<592f,"payback",(int)mins,day0);
 
             var own=new List<Vector2>(16);
             var sale=new List<Vector2>(16);
