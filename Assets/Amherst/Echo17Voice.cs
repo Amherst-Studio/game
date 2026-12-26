@@ -224,6 +224,7 @@ namespace Amherst
                 if(i>=d2&&i-d2<dry)v+=.14f*mid[i-d2];
                 made[i]=v;
             }
+            Array.Clear(mid,0,mid.Length);      // a copy of what was said
             Level(made);
             return made;
         }
@@ -294,26 +295,9 @@ namespace Amherst
             return s;
         }
 
-        // Laughter. Out of a remembered piece when there is one, otherwise made at the character's pitch.
-        internal static float[] Laugh(float[] piece,int pieceRate,bool high){
-            if(piece!=null&&piece.Length>pieceRate/4){
-                int n=(int)(pieceRate*.13f),best=0;float most=-1;
-                for(int from=0;from+n<piece.Length;from+=n/2){
-                    float sum=0;
-                    for(int i=0;i<n;i++)sum+=piece[from+i]*piece[from+i];
-                    if(sum>most){most=sum;best=from;}
-                }
-                int gap=(int)(pieceRate*.07f);
-                var s=new float[(n+gap)*5];
-                for(int k=0;k<5;k++){
-                    float speed=1.16f-.04f*k;
-                    for(int i=0;i<n;i++){
-                        int src=Mathf.Min(piece.Length-1,best+(int)(i*speed));
-                        s[k*(n+gap)+i]=piece[src]*Mathf.Sin(Mathf.PI*i/n)*(1-.1f*k);
-                    }
-                }
-                return s;
-            }
+        // Laughter, at the character's pitch. Never out of a remembered piece: it outlasts the encounter,
+        // and nothing of the player's does.
+        internal static float[] Laugh(bool high){
             var made=new float[(int)(Rate*1.25f)];
             float phase=0;
             for(int k=0;k<5;k++){

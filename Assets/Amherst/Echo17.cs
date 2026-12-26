@@ -169,13 +169,17 @@ namespace Amherst
         // The row above the pause card (under it is the pad's CONTROLS button).
         void Echo17Pause(Rect panel){
             var host=Echo17Host.Live;
-            if(host==null)return;
+            if(host==null||host.Faulted)return;
+            // Its own guard: whatever goes wrong here must not take the pause card with it.
+            var tint=GUI.color;
+            try{
             var row=new Rect(panel.x,panel.y-48,panel.width,40);
             Fill(row.x,row.y,row.width,row.height,Ink);
             Text("Echo listens",row.x+42,row.y,190,40,19,Milk,bold);
             Text(host.Echo17WillAsk?"The Echo will ask you the next time it comes.":"Your microphone, only for the Echo. Nothing is saved or sent.",row.x+222,row.y,400,40,14,Muted);
             if(Button(host.Echo17Listens?"ON":"OFF",new Rect(row.x+row.width-150,row.y+5,106,30),host.Echo17Listens))
                 host.Echo17Switch();
+            }catch(System.Exception e){GUI.color=tint;host.Echo17Fail(e);}
         }
     }
 
@@ -340,7 +344,7 @@ namespace Amherst
         // micAsked, micYes: answered on the question card, and said yes there. New names: an answer saved by an
         // earlier build may have been a key meant for something else, so everybody is asked again.
         [Serializable] sealed class Saved{public bool micAsked,micYes,micOff,met;public int kept;public float spent=-1;}
-        bool Listens=>saved.micYes&&!saved.micOff;
+        bool Listens=>saved.micAsked&&saved.micYes&&!saved.micOff;      // half a save says nothing
         Saved saved=new Saved();
 
         internal bool probe;
@@ -348,6 +352,7 @@ namespace Amherst
         internal bool probeHold;                  // the probe holds the encounter back while it sets the stage
         internal bool probeDark;                  // the probe takes one picture without the lamps
         internal bool probePose;                  // the probe takes its pictures: that is not standing still
+        internal bool probeBreakSave,probeBreakDraw;      // the probe makes saving or drawing throw
         internal bool probeNoShy;                 // the probe measures the mirroring: no step aside on top of it
         Homecoming game;
         Echo17Stage stage=Echo17Stage.Off;
@@ -463,6 +468,7 @@ namespace Amherst
         }
 
         void Save(){
+            if(probeBreakSave)throw new InvalidOperationException("probe: the save fails");
             if(Valley.Testing)return;
             PlayerPrefs.SetString(SaveKey,JsonUtility.ToJson(saved));      // flags and numbers only
             PlayerPrefs.Save();
@@ -471,14 +477,20 @@ namespace Amherst
         // The answer on the question card. Nothing else ever says yes.
         internal void Echo17Listen(bool on){
             saved.micAsked=true;saved.micYes=on;saved.micOff=false;asking=false;
+            if(stage!=Echo17Stage.Off)Meet();
             Mind(on);
         }
         // The row under the pause card: off and on again for somebody who has said yes. For somebody who
         // has not, it cannot say it for them; the Echo asks again.
         internal void Echo17Switch(){
             if(Listens){saved.micOff=true;Mind(false);}
-            else if(saved.micYes){saved.micOff=false;Mind(true);}
-            else{saved.micAsked=false;Save();}
+            else if(saved.micAsked&&saved.micYes){saved.micOff=false;micTries=0;Mind(true);}
+            else{saved.micAsked=false;micTries=0;Save();}
+        }
+        // The night is used up only once the two have really met: the card answered, or the figure come up to.
+        void Meet(){
+            if(saved.spent<0)saved.spent=Mathf.Repeat(Valley.Hour-5,24);
+            saved.met=true;Save();
         }
         void Mind(bool on){
             micFailed=false;micRetry=0;
@@ -500,21 +512,26 @@ namespace Amherst
             if(fault||game==null)return;
             try{Late();}catch(Exception e){Fail(e);}
         }
-        void OnApplicationFocus(bool focus){if(!focus&&!probe)Release();}
-        void OnApplicationPause(bool pause){if(pause)Release();}
-        void OnApplicationQuit(){quitting=true;Release();ears?.Clear();}
+        void OnApplicationFocus(bool focus){if(!focus&&!probe)Echo17Silence();}
+        void OnApplicationPause(bool pause){if(pause)Echo17Silence();}
+        void OnApplicationQuit(){quitting=true;Echo17Silence();}
+        // Another window in front, or the end: nothing heard is kept.
+        internal void Echo17Silence(){Release();ears?.Clear();DropSound();}
         void OnDestroy(){
             Release();ears?.Clear();End("unload");
             if(root!=null)Destroy(root.gameObject);
             foreach(var m in inks)if(m)Destroy(m);
             if(live==this)live=null;
         }
+        internal bool Faulted=>fault;
+        internal void Echo17Fail(Exception e)=>Fail(e);
         void Fail(Exception e){
             fault=true;
             Valley.Disable("echo17",e.GetType().Name+": "+e.Message);
             Debug.LogException(e);
-            try{End("fault");Release();}catch(Exception){}
-            if(probe){Debug.Log("PROBE FAIL echo17 boot "+e.Message);Application.Quit();}
+            try{End("fault");}catch(Exception){}
+            try{Echo17Silence();}catch(Exception){}
+            if(probe&&!probeBreakSave&&!probeBreakDraw){Debug.Log("PROBE FAIL echo17 boot "+e.Message);Application.Quit();}
         }
 
         static bool NightOrFog=>Valley.Hour>=22||Valley.Hour<5||Valley.Weather==3;
@@ -550,7 +567,7 @@ namespace Amherst
             // Another question takes the card away, unanswered; it comes again another time.
             if(asking&&game.Echo17OtherQuestion)asking=false;
             askSeen=asking&&askFrame>=Time.frameCount-1?askSeen+Time.unscaledDeltaTime:0;
-            if(askSeen<=0)press=0;
+            if(askSeen<=0){press=0;free1=free2=false;}
             if(!open)return;
             // Before the answer: a key that has just taken a job answers nothing here.
             if(stage!=Echo17Stage.Gone&&stage!=Echo17Stage.Keepsake&&game.Echo17Busy){End("busy");return;}
@@ -816,8 +833,7 @@ namespace Amherst
         }
         void Call(){
             spot=jobSpot;Stop_();aroundReady=false;
-            saved.spent=Mathf.Repeat(Valley.Hour-5,24);
-            saved.met=true;Save();askSeen=0;
+            askSeen=0;press=0;free1=free2=false;      // a new card: nothing from before counts
             stage=Echo17Stage.Calling;hops=0;utter=0;sayClock=.3f;clock=0;still=0;keepTaken=false;waitLeft=-1;Ended="";
             asking=!saved.micAsked&&!game.Echo17OtherQuestion;
             MakeRoot();
@@ -899,14 +915,19 @@ namespace Amherst
                         Start_(Job.Next,Seek(stand,(spot-stand).normalized,hops+1>=2));
                     }
                     if(job!=Job.Next)break;
+                    if(off<Near&&!jobDone)hopWait+=Time.unscaledDeltaTime;
+                    hopFrames++;
                     Work();
                     if(!jobDone||off>=Near)break;
                     float to=Vector2.Distance(me,jobSpot);
                     if(!jobFound||to<24.5f||to>45||(jobSpot-spot).sqrMagnitude<13*13){
                         // The player came another way: look again from where they are.
+                        if(probe)Debug.Log("AMHERST echo17 probe: looked again after "+hopFrames+" frames, found "+jobFound+", "+to.ToString("0.0")+" m off, "+(jobSpot-spot).magnitude.ToString("0.0")+" m on");
                         Start_(Job.Next,Seek(me,(spot-me).normalized,hops+1>=2));
                         break;
                     }
+                    if(probe)Debug.Log("AMHERST echo17 probe: hop search "+hopFrames+" frames, "+hopWait.ToString("0.00")+" s of them with the player waiting");
+                    hopFrames=0;hopWait=0;
                     spot=jobSpot;hops++;sayClock=1.2f;
                     Chosen=hops>=2?"straight "+jobShare.ToString("0.00")+", half circle "+jobHalf.ToString("0.0"):"";
                     Stop_();
@@ -917,6 +938,7 @@ namespace Amherst
                     Work();
                     if((me-figureAt).sqrMagnitude<Turn*Turn){
                         stage=Echo17Stage.Facing;turnClock=0;sayClock=2;still=0;stillAt=me;
+                        Meet();
                         playerAnchor=me;figureAnchor=figureAt;
                         mirrorNormal=(figureAt-me).normalized;
                         aside=Aside(me);
@@ -1192,6 +1214,7 @@ namespace Amherst
             if(events!=null){events.Events16Pay(game,rewardCash,"echo");events.Events16AddRep(8);}
             Ended=how;
             asking=false;
+            Meet();
             stage=Echo17Stage.Gone;goneClock=how=="photographed"?2.1f:0;keepAt=figureAt;
             lineLeft=0;
             if(voice!=null)voice.Stop();
@@ -1206,11 +1229,10 @@ namespace Amherst
         }
 
         void Laugh(string why){
+            var raw=Echo17Sound.Laugh(game.Echo17Traveler==1);
             Debug.Log("AMHERST echo17: "+why);
             var at=stage==Echo17Stage.Calling?spot:figureAt;
-            var piece=ears.Count>0?ears.Piece(ears.Count-1):null;
-            var raw=Echo17Sound.Laugh(piece,ears.Rate,game.Echo17Traveler==1);
-            Play(Echo17Sound.Voice(raw,piece!=null&&piece.Length>ears.Rate/4?ears.Rate:Echo17Sound.Rate,.94f),at);
+            Play(Echo17Sound.Voice(raw,Echo17Sound.Rate,.94f),at,false);
             End(why);
         }
 
@@ -1219,7 +1241,8 @@ namespace Amherst
             var at=stage==Echo17Stage.Calling?spot:figureAt;
             float pitch=UnityEngine.Random.Range(.92f,.97f);
             float[] sound=null;
-            if(Listens&&ears.Count>0){
+            bool theirs=Listens&&ears.Count>0;
+            if(theirs){
                 // The newest thing first once it faces you; before that they take turns.
                 int i=stage==Echo17Stage.Facing?ears.Count-1:utter%ears.Count;
                 sound=Echo17Sound.Voice(ears.Piece(i),ears.Rate,pitch);
@@ -1233,13 +1256,15 @@ namespace Amherst
                 who="Your voice";line="“"+game.Echo17LastSaid+"”";
             }
             utter++;lineLeft=3.6f;
-            Play(sound,at);
+            Play(sound,at,theirs);
         }
 
-        void Play(float[] sound,Vector2 at){
+        bool copy;      // what is playing was made from the player's own sound
+        internal bool CopyPlaying=>copy&&voice!=null&&voice.isPlaying;
+        void Play(float[] sound,Vector2 at,bool theirs){
             MakeRoot();
             DropSound();
-            LastSound=sound;
+            LastSound=sound;copy=theirs;
             clip=AudioClip.Create("Echo17",sound.Length,1,Echo17Sound.Rate,false);
             clip.SetData(sound,0);
             voice.transform.position=game.TownData.World(at,1.6f);
@@ -1249,6 +1274,7 @@ namespace Amherst
             spoke++;
         }
         void DropSound(){
+            copy=false;
             if(voice!=null){voice.Stop();voice.clip=null;}
             if(clip!=null){clip.SetData(new float[clip.samples],0);Destroy(clip);clip=null;}
             if(LastSound!=null){Array.Clear(LastSound,0,LastSound.Length);LastSound=null;}
@@ -1273,41 +1299,55 @@ namespace Amherst
             bool about=stage==Echo17Stage.Calling||stage==Echo17Stage.Waiting||stage==Echo17Stage.Facing;
             // On a night it will not come there is nothing to listen for.
             bool near=stage==Echo17Stage.Off&&atSpot&&saved.spent<0&&rolled&&willCome;
-            bool want=Listens&&mic!=null&&!quitting&&(about||near)&&!game.Echo17Window&&(Application.isFocused||probe);
+            bool want=Listens&&mic!=null&&!quitting&&(about||near)&&!game.Echo17Window&&!game.Events16Clean&&(Application.isFocused||probe);
             if(stage==Echo17Stage.Off&&!near&&Valley.Page==0){
                 if(ears.Count>0)ears.Clear();
-                if(clip!=null&&(voice==null||!voice.isPlaying))DropSound();
+                if(copy||clip!=null&&(voice==null||!voice.isPlaying))DropSound();
             }
             if(!want){Release();return;}
             // No open microphone without its sign: if that has not been drawn, close it.
             if(listening&&!SignShown&&Time.frameCount>openFrame+2){Lost();return;}
             if(!listening){
-                if(micRetry>0||micFailed)return;
+                if(micRetry>0||micFailed||micTries>=Tries)return;
                 bool opened=false;
                 try{opened=mic.Start();}catch(Exception e){micFailed=true;Debug.LogWarning("AMHERST echo17: no microphone ("+e.GetType().Name+")");}
-                if(!opened){micRetry=10;return;}
-                listening=true;openFrame=Time.frameCount;
+                if(!opened){Strike();return;}
+                listening=true;openFrame=Time.frameCount;silentFor=0;
                 if(ears.Rate!=mic.Rate)ears.Reset(mic.Rate);
             }
             try{
+                bool heard=false;
                 for(int i=0;i<60;i++){
                     int n=mic.Read(chunk);
-                    if(n<0){Debug.LogWarning("AMHERST echo17: microphone lost");Lost();break;}
+                    if(n<0){Debug.LogWarning("AMHERST echo17: microphone lost");Lost();Strike();break;}
                     if(n==0)break;
+                    heard=true;
                     // Not while its own voice is out, or it would learn from itself.
                     if(voice==null||!voice.isPlaying)ears.Feed(chunk,n);
                 }
+                // A device that records and delivers nothing is gone too. A long frame counts as a short one.
+                silentFor=heard?0:silentFor+Mathf.Min(.25f,Time.unscaledDeltaTime);
+                if(listening&&silentFor>=Stalled){Debug.LogWarning("AMHERST echo17: microphone stands still");Lost();Strike();}
             }catch(Exception e){
-                micFailed=true;Release();
+                micFailed=true;Lost();
                 Debug.LogWarning("AMHERST echo17: microphone lost ("+e.GetType().Name+")");
             }
             Array.Clear(chunk,0,chunk.Length);
         }
 
-        // Let it go, forget the sentence it was in the middle of, and try again in a while.
+        // Let it go, forget all it heard, and try again in a while.
         void Lost(){
-            Release();micRetry=10;
+            Release();ears.Clear();if(copy)DropSound();micRetry=10;
         }
+        // Looking for a device and starting it can stall the game: three failures, then not again until the
+        // next start of the game, or until the player switches it on under the pause card.
+        const int Tries=3;
+        int hopFrames;
+        float hopWait;
+        const float Stalled=3;
+        int micTries;
+        float silentFor;
+        void Strike(){micTries++;micRetry=micTries>1?60:10;}
 
         // What there is to imitate without a microphone: the horn's rhythm and the footsteps.
         void Record(){
@@ -1325,10 +1365,18 @@ namespace Amherst
             }
         }
 
+        // A key or a wheel choice answers only if it was made anew while the card could be read: something
+        // held since before, and let go now, says nothing. Both at once is "Not now".
+        bool free1,free2;
         void Answer(){
             if(!asking||askSeen<Read||game.Echo17Covered)return;
-            if(game.Events16Tap(Key.Digit1))Echo17Listen(true);
-            else if(game.Events16Tap(Key.Digit2))Echo17Listen(false);
+            bool one=game.Events16Tap(Key.Digit1),two=game.Events16Tap(Key.Digit2);
+            if(probe&&(one||two))Debug.Log("AMHERST echo17 probe: keys "+one+" "+two+", anew "+free1+" "+free2+", card seen "+askSeen.ToString("0.00")+" s, frame "+Time.frameCount);
+            if(two&&(free2||one&&free1)){Echo17Listen(false);return;}
+            if(one&&!two&&free1){Echo17Listen(true);return;}
+            var aim=Pad16.Host!=null?Pad16.Host.Pad16WheelAim():Key.None;
+            free1|=!one&&!game.Events16Held(Key.Digit1)&&aim!=Key.Digit1;
+            free2|=!two&&!game.Events16Held(Key.Digit2)&&aim!=Key.Digit2;
         }
 
         void Late(){
@@ -1418,12 +1466,16 @@ namespace Amherst
 
         void OnGUI(){
             if(fault||game==null||Event.current==null)return;
+            var matrix=GUI.matrix;
+            try{Draw();}catch(Exception e){GUI.color=Color.white;Fail(e);}
+            GUI.matrix=matrix;
+        }
+        void Draw(){
+            if(probeBreakDraw)throw new InvalidOperationException("probe: the screen text fails");
             var kind=Event.current.type;
             if(kind!=EventType.Repaint&&kind!=EventType.MouseDown&&kind!=EventType.MouseDrag&&kind!=EventType.MouseUp)return;
-            if(game.Events16Clean){
-                if(game.Echo17Photo)signFrame=Time.frameCount;      // the postcard's one frame is allowed to be without it
-                return;
-            }
+            // A clean frame has no sign on it, so it has no open microphone either.
+            if(game.Events16Clean){Release();return;}
             if(!listening&&(stage==Echo17Stage.Off&&cardLeft<=0||Valley.Page!=0))return;
             style??=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -1533,10 +1585,15 @@ namespace Amherst
             return left;
         }
 
+        // Probe only: a save as it might be found on disk, the wait between two tries skipped, and life after a fault.
+        internal void Echo17Load(string json){Forget();JsonUtility.FromJsonOverwrite(json,saved);}
+        internal void ProbeSoon()=>micRetry=0;
+        internal void ProbeRevive(){probeBreakSave=probeBreakDraw=false;fault=false;}
+
         // Probe only: a fresh night and a player who has never met it.
         internal void Forget(){
             End("probe");
-            saved=new Saved();rolled=false;phaseSeen=-1;waitLeft=-1;micRetry=0;micFailed=false;
+            saved=new Saved();rolled=false;phaseSeen=-1;waitLeft=-1;micRetry=0;micFailed=false;micTries=0;
             Release();ears.Clear();DropSound();
         }
         // Probe only: the same player, another night on which it comes.

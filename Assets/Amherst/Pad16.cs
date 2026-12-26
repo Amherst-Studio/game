@@ -390,6 +390,8 @@ namespace Amherst
             pad16Focus.Pad16LetGo();
         }
 
+        // The key the open wheel points at now; none while it is closed. For a question that must be answered afresh.
+        internal Key Pad16WheelAim(){Pad16Sample();return pad16Wheel?Pad16WheelAimed():Key.None;}
         Key Pad16WheelAimed(){
             if(pad16WheelPick<0)return Key.None;
             if(pad16WheelRing==0)return pad16WheelPick<pad16WheelNA?pad16WheelKeyA[pad16WheelPick]:Key.None;

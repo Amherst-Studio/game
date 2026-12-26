@@ -28,14 +28,21 @@ namespace Amherst
     internal sealed class Echo17FakeMic:IEcho17Mic
     {
         internal readonly Queue<float> waiting=new Queue<float>();
-        internal bool works=true,open,lost;
-        internal int starts,stops;
+        internal bool works=true,open,lost,stalled;
+        internal int starts,stops,asked;
+        int silent;
         public int Rate=>16000;
-        public bool Start(){if(!works||lost)return false;open=true;starts++;return true;}
+        public bool Start(){asked++;if(!works||lost)return false;open=true;starts++;return true;}
         public void Stop(){if(open)stops++;open=false;waiting.Clear();}
         public int Read(float[] into){
             if(open&&lost)return -1;
-            if(!open||waiting.Count<into.Length)return 0;
+            if(!open||stalled)return 0;
+            // A real device never stops delivering: silence, once a frame, when nothing is being said.
+            if(waiting.Count<into.Length){
+                if(silent==Time.frameCount)return 0;
+                silent=Time.frameCount;Array.Clear(into,0,into.Length);
+                return into.Length;
+            }
             for(int i=0;i<into.Length;i++)into[i]=waiting.Dequeue();
             return into.Length;
         }
@@ -304,7 +311,7 @@ namespace Amherst
                 var was=host.VoiceAt;
                 yield return Walk(was,11);
                 float asked=clock;
-                yield return Until(()=>host.Hops>=hop,12);      // the last search looks until the view is open
+                yield return Until(()=>host.Hops>=hop,5);
                 Debug.Log("AMHERST echo17 probe: "+tag+" hop "+hop+" came after "+(clock-asked).ToString("0.0")+" s at the spot");
                 float far=Vector2.Distance(game.Events16Player,host.VoiceAt);
                 Line(host.Hops==hop&&(host.VoiceAt-was).magnitude>12&&far>=24&&far<=45.5f,tag+" voice moves on, "+hop,
@@ -580,6 +587,150 @@ namespace Amherst
             host.Clicked(EventType.MouseUp,button,to);
             return !host.Echo17Answered&&!host.Echo17Listens;
         }
+        static bool Zero(float[] s){if(s==null)return false;foreach(var v in s)if(v!=0)return false;return true;}
+        IEnumerator Keys_(int frames,params Key[] keys){
+            foreach(var key in keys)game.Events16CastTap(key);
+            for(int i=0;i<frames;i++)yield return null;
+            game.Events16CastClear();
+        }
+        // A new night and nobody asked yet; 'ready' once the card could be read.
+        IEnumerator Card(bool ready){
+            host.Forget();host.probeHold=false;
+            yield return Until(()=>host.Stage==Echo17Stage.Calling&&host.Asking,8);
+            if(ready)yield return Wait(.9f);
+        }
+
+        // ---- the promises about the microphone, one by one ----
+        IEnumerator Promises(){
+            var answer=Pad16Host.Echo17Aim(8,Pad16.Skills?13:12,true);
+
+            // 1. Held since before the card, let go after it could be read.
+            host.Forget();host.probeHold=true;
+            for(float t=0;t<.3f;t+=step){pad.Echo17Send(Vector2.zero,answer,lb:true);yield return null;}
+            host.probeHold=false;
+            for(float t=0;t<3&&!(host.Asking&&t>1.8f);t+=step){pad.Echo17Send(Vector2.zero,answer,lb:true);yield return null;}
+            yield return Still(.3f);
+            bool wheel=!host.Echo17Answered&&!host.Echo17Listens&&host.Asking;
+            yield return Card(false);
+            game.Events16CastTap(Key.Digit1);
+            yield return Wait(1.2f);
+            game.Events16CastClear();
+            bool heldKey=!host.Echo17Answered&&host.Asking;
+            Debug.Log("AMHERST echo17 probe: after the held key "+host.Card+", answered "+host.Echo17Answered+", listens "+host.Echo17Listens);
+            yield return Keys_(1,Key.Digit1,Key.Digit2);
+            yield return Frames(2);
+            Line(wheel&&heldKey&&host.Echo17Answered&&!host.Echo17Listens,"only an answer given anew counts, and Not now wins over Yes",
+                "held wheel "+wheel+", held key "+heldKey+", both keys: answered "+host.Echo17Answered+", listens "+host.Echo17Listens);
+            yield return Card(true);
+            yield return Wheel(answer);
+            yield return Wait(.2f);
+            Line(host.Echo17Listens,"a wheel opened on the card says yes",host.Card);
+
+            // 2. The postcard's clean frame has no sign, so no open microphone.
+            yield return Wait(.5f);
+            bool was=fake.open;int clean=0,openClean=0;
+            var shot=Pad16Host.Echo17Aim(5,8,false);
+            for(float t=0;t<1.2f;t+=step){
+                if(t<.35f)pad.Echo17Send(Vector2.zero,shot,lb:true);else pad.Echo17Send(Vector2.zero,Vector2.zero);
+                yield return null;
+                bool bare=game.Events16Clean;           // the postcard takes it back when the frame ends
+                yield return new WaitForEndOfFrame();
+                if(bare){clean++;if(fake.open)openClean++;}
+            }
+            yield return Wait(.3f);
+            Line(was&&clean>0&&openClean==0&&fake.open&&host.SignShown,"no open microphone in a postcard's frame","open before "+was+", clean frames "+clean+", of them open "+openClean+", open after "+fake.open);
+
+            // 3. Another window takes the focus; then the encounter ends by running away.
+            yield return Until(()=>!host.Voice.isPlaying,12);
+            fake.Say(Echo17FakeMic.Talk(1.2f,.2f,2));
+            yield return Wait(.6f);
+            var piece=host.Ears.Count>0?host.Ears.Piece(0):null;
+            yield return Until(()=>host.CopyPlaying,14);
+            bool playing=host.CopyPlaying;
+            var sound=host.LastSound;
+            host.Echo17Silence();      // what losing the focus calls
+            Line(playing&&!host.Voice.isPlaying&&host.Ears.Count==0&&Zero(piece)&&Zero(sound),"losing the focus: the copy stops and everything is wiped",
+                "was playing "+playing+", pieces "+host.Ears.Count);
+            yield return Wait(.3f);
+            yield return Until(()=>!host.Voice.isPlaying,12);
+            fake.Say(Echo17FakeMic.Talk(1.4f,.2f,6));
+            yield return Wait(.6f);
+            piece=host.Ears.Count>0?host.Ears.Piece(0):null;
+            game.Pad16JumpTo(host.VoiceAt+new Vector2(135,0),0);
+            yield return Wait(.5f);
+            Line(piece!=null&&host.Ended=="ran away"&&host.Ears.Count==0&&Zero(piece)&&!host.CopyPlaying&&host.LastSound!=null&&host.LastSound.Length>25000,
+                "after the encounter nothing of the player's is kept or played: the laugh is made",
+                "ended "+host.Ended+", pieces "+host.Ears.Count+", copy playing "+host.CopyPlaying+", laugh "+(host.LastSound!=null?host.LastSound.Length:0)+" samples");
+            yield return Home();
+
+            // 5. Half a save.
+            host.probeHold=true;
+            yield return Wait(.3f);
+            int before=fake.asked;
+            host.Echo17Load("{\"micYes\":true,\"spent\":-1}");host.Again();
+            yield return Wait(1.5f);
+            Line(!host.Echo17Listens&&!fake.open&&fake.asked==before,"a yes without an answered question does not open the microphone","listens "+host.Echo17Listens+", tried "+(fake.asked-before));
+
+            // 6. A device that does not start, and one that stands still.
+            host.Forget();host.Echo17Listen(true);fake.works=false;before=fake.asked;host.Again();
+            for(float t=0;t<2;t+=step){host.ProbeSoon();yield return null;}
+            int tried=fake.asked-before;
+            fake.works=true;
+            for(float t=0;t<.5f;t+=step){host.ProbeSoon();yield return null;}
+            bool off=!fake.open&&fake.asked-before==tried;
+            host.Echo17Switch();host.Echo17Switch();
+            yield return Wait(.5f);
+            bool back=fake.open;
+            fake.stalled=true;
+            yield return Wait(4.5f);
+            bool noticed=!fake.open&&!host.Listening;
+            fake.stalled=false;
+            Line(tried==3&&off&&back&&noticed,"three tries, then off until switched on; a standing position counts as lost",
+                "tried "+tried+", stayed off "+off+", on again by the row "+back+", standing still noticed "+noticed);
+
+            // 8. Placed is not met.
+            yield return Card(true);
+            bool unused=host.Spent<0;
+            int job=game.Echo17ProbeMission();
+            yield return Wait(.5f);
+            bool still_=job>=0&&host.Stage==Echo17Stage.Off&&host.Spent<0;
+            game.Echo17ProbeQuit();
+            yield return Card(true);
+            host.Echo17Listen(false);
+            Line(unused&&still_&&host.Spent>=0,"the night counts only once the two have met","at the call "+unused+", after a job took over "+still_+", after the answer "+host.Spent.ToString("0.0"));
+
+            // 7. An error in the screen text.
+            host.probeHold=true;host.Forget();host.Echo17Listen(true);host.probeHold=false;
+            yield return Until(()=>host.Stage==Echo17Stage.Calling,8);
+            yield return Wait(.5f);
+            host.probeBreakDraw=true;
+            yield return Frames(4);
+            bool screen=host.Faulted&&!fake.open&&host.Stage==Echo17Stage.Off;
+            host.ProbeRevive();
+            // And one in the row under the pause card.
+            host.Forget();host.Echo17Listen(true);host.probeHold=true;
+            for(float t=0;t<.15f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,menu:true);yield return null;}
+            yield return Still(.5f);
+            yield return RowHot();
+            bool hot=pad.Echo17Hot=="ON";
+            host.probeBreakSave=true;
+            for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,south:true);yield return null;}
+            yield return Still(.3f);
+            bool row=hot&&host.Faulted&&Valley.Page==3;
+            host.ProbeRevive();
+            game.Pad16Page=0;
+            yield return Wait(.5f);
+            Line(screen&&row,"an error in its texts or its pause row switches the Echo off and no more","texts "+screen+", row "+row+" (reached "+hot+")");
+            host.probeHold=true;host.Forget();
+        }
+        IEnumerator RowHot(){
+            for(int i=0;i<16&&pad.Echo17Hot!="ON"&&pad.Echo17Hot!="OFF";i++){
+                float up=i%5<4?1:0,right=1-up;
+                for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,dx:right,dy:up);yield return null;}
+                yield return Still(.12f);
+            }
+        }
+
         IEnumerator Mouse_(){
             host.Forget();host.probeHold=false;
             yield return Until(()=>host.Stage==Echo17Stage.Calling&&host.Asking,8);
@@ -814,25 +965,29 @@ namespace Amherst
 
             // The device goes away in the middle of a sentence.
             yield return Until(()=>!host.Voice.isPlaying,12);
-            float before0=host.Ears.Held;
+            float before0=0;for(int i=0;i<host.Ears.Count;i++)before0+=host.Ears.Seconds(i);      // finished pieces may stay behind a window
             fake.Say(Echo17FakeMic.Talk(3,.2f,5,.3f));
             yield return Until(()=>host.Ears.Speaking,2);
             bool mid=host.Ears.Speaking;
             game.Window16Open(null);
             yield return Wait(.4f);
-            Line(mid&&!host.Ears.Speaking&&host.Ears.Held<=before0+.01f&&!fake.open,"released in mid-sentence, nothing unfinished stays","was speaking "+mid+", held "+before0.ToString("0.00")+" then "+host.Ears.Held.ToString("0.00")+" s");
+            float finished=0;for(int i=0;i<host.Ears.Count;i++)finished+=host.Ears.Seconds(i);
+            Line(mid&&!host.Ears.Speaking&&Mathf.Abs(host.Ears.Held-finished)<.001f&&finished<=before0+.01f&&!fake.open,"released in mid-sentence, nothing unfinished stays","was speaking "+mid+", held "+before0.ToString("0.00")+" then "+host.Ears.Held.ToString("0.00")+" s");
             game.Window16Close();
             fake.waiting.Clear();
             yield return Wait(.6f);
 
             yield return Until(()=>!host.Voice.isPlaying,12);
+            fake.Say(Echo17FakeMic.Talk(1.2f,.2f,3));
+            yield return Wait(.6f);
             int held0=host.Ears.Count;
+            var kept0=held0>0?host.Ears.Piece(0):null;
             fake.Say(Echo17FakeMic.Talk(3,.2f,5,.3f));
             yield return Until(()=>host.Ears.Speaking,2);
             bool spoke0=host.Ears.Speaking;
             fake.lost=true;
             yield return Wait(.3f);
-            Line(spoke0&&!host.Ears.Speaking&&!host.Listening&&!fake.open&&!host.SignShown&&host.Ears.Count<=held0,"a lost microphone is noticed and the sentence dropped",
+            Line(spoke0&&!host.Ears.Speaking&&!host.Listening&&!fake.open&&!host.SignShown&&held0>0&&host.Ears.Count==0&&host.Ears.Held==0&&Zero(kept0)&&!host.CopyPlaying,"a lost microphone is noticed and nothing it heard is kept",
                 "was speaking "+spoke0+", speaking "+host.Ears.Speaking+", listening "+host.Listening+", sign "+host.SignShown+", pieces "+held0+" then "+host.Ears.Count);
             fake.lost=false;
             yield return Until(()=>fake.open,14);
@@ -1071,6 +1226,10 @@ namespace Amherst
             Debug.Log("AMHERST echo17 probe: cost by step, ms: "+table);
             Line(slow==""&&mean<.15f&&counted>0,"looking for a place takes no more than half a millisecond of a frame",
                 (slow==""?"":"slow: "+slow+", ")+"mean "+mean.ToString("0.000")+" ms without the worst hundredth, "+(host.SliceTotal/Mathf.Max(1,host.Slices)).ToString("0.000")+" with, over "+host.Slices+" frames, worst "+host.WorstSlice.ToString("0.000")+" at "+host.WorstAt+", over 0.5 ms "+host.Over+", of those with a garbage collection "+host.OverWithGc);
+            yield return Home();
+            yield return Night(23,0);
+            yield return Promises();
+
             Line(Echo17RealMic.Opened==0,"no real microphone was ever opened",Echo17RealMic.Opened+" opened");
 
             Debug.Log($"AMHERST echo17 probe: {clock:F0} s in the game, {Time.realtimeSinceStartup:F0} s in the world, {Time.frameCount} frames");
