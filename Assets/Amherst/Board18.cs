@@ -126,7 +126,7 @@ namespace Amherst
             var end=board18In?board18From:walker.position;
             if(!board18In&&Into18(end).x>0)stand.x=-stand.x;
             board18Stand=stand;
-            board18Door=-1;
+            board18Door=-1;doors18Side=pieces!=null?-1:stand.x<0?0:1;
             if(pieces!=null)for(int i=0;i<pieces.Length;i++)if(pieces[i].part==(stand.x<0?"door_fl":"door_fr"))board18Door=i;
             var way=Out18(stand)-end;way.y=0;
             board18Walk=board18In?Mathf.Min(1.4f,way.magnitude/Pace18):0;
@@ -153,16 +153,21 @@ namespace Amherst
         }
         void Board18Doors(){
             var o=Neighborhood.Player18;
+            doors18Open=Board18Busy&&doors18Side>=0?Board18Swing:0;
             bool street=street13Other&&!walking;
             o.on=street||Board18Busy&&board18Door>=0;
             if(!o.on)return;
             o.at=street?car.position:board18At;o.steer=street?CabinSteer:0;
             for(int i=0;i<o.door.Length;i++)o.door[i]=0;
             if(!Board18Busy||board18Door<0)return;
+            o.door[board18Door]=Board18Swing;
+        }
+        // How wide the door in use stands open.
+        float Board18Swing{get{
             float t=board18Time-board18Walk;
             float shut=Open18Long+board18Climb*(board18In?.94f:.86f);
-            o.door[board18Door]=Mathf.SmoothStep(0,1,(t+.12f)/Open18Long)*(1-Mathf.SmoothStep(0,1,(t-shut)/(Shut18Long+.02f)));
-        }
+            return Mathf.SmoothStep(0,1,(t+.12f)/Open18Long)*(1-Mathf.SmoothStep(0,1,(t-shut)/(Shut18Long+.02f)));
+        }}
         // Where the soft shadow under the player lies: under the figure on its way in or out, none under the seat.
         float board18Into;                              // 0 on the street, 1 in the seat
         internal bool Board18Feet(out Vector3 feet,out Quaternion turned){

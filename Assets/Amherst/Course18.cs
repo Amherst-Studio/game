@@ -371,7 +371,7 @@ namespace Amherst
                     while(Board18Busy&&frames<120){
                         var hips=activePerson.pelvis.position;
                         if(frames>0)most=Mathf.Max(most,(hips-last).magnitude*30);
-                        last=hips;left=Neighborhood.Player18.Wide;open=Mathf.Max(open,left);
+                        last=hips;left=id<0?doors18.On?doors18Open:0:Neighborhood.Player18.Wide;open=Mathf.Max(open,left);
                         if(pictures&&frames%5==2){
                             yield return Course18Freeze();
                             Course18Save(folder,$"{key}-{name}-{frames:00}");
@@ -382,8 +382,8 @@ namespace Amherst
                     float step=(activePerson.pelvis.position-last).magnitude;
                     numbers+=$"{(way==0?"":"; ")}{name} {D(time)} s, door {D(open)}, left open {D(left)}, hips {D(most)} m/s, last step {D(step)} m";
                     Course18Want(started,"no animation "+name);
-                    Course18Want(id<0||open>.95f,"door stays shut "+name);
-                    Course18Want(id<0||left<.1f,"door left open "+name);
+                    Course18Want(open>.95f,"door stays shut "+name);
+                    Course18Want(left<.1f,"door left open "+name);
                     Course18Want(most<4.5f,"figure jumps "+name);
                     Course18Want(step<.12f,"figure jumps at the end "+name);
                     Course18Want(walking==(way==0),way==0?"still in the car":"not in the car");

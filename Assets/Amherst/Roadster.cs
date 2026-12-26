@@ -20,9 +20,9 @@ namespace Amherst
                         pos[i]=Get();norm[i]=Get();
                         uv[i]=new Vector2(reader.ReadSingle(),reader.ReadSingle());
                     }
-                    System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);
+                    System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);Doors18.Sort(name+" "+id,indices);
                     var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
-                    mesh.RecalculateBounds();mesh.RecalculateTangents();
+                    mesh.RecalculateBounds();mesh.RecalculateTangents();Doors18.Split(mesh,name+" "+id);
                     yield return (id,mesh);
                 }
             }
