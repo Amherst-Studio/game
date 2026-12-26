@@ -47,7 +47,7 @@ static class Trees18Import
             var group=go.GetComponent<LODGroup>();if(!group)group=go.AddComponent<LODGroup>();
             group.fadeMode=LODFadeMode.CrossFade;group.animateCrossFading=false;
             if(shrub){
-                LOD Level(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().ToArray()){fadeTransitionWidth=.12f};
+                LOD Level(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().ToArray()){fadeTransitionWidth=i<2?.6f:.12f};
                 group.SetLODs(new[]{Level(0,.35f),Level(1,.08f),Level(2,.012f)});group.RecalculateBounds();
                 PrefabUtility.SaveAsPrefabAsset(go,Home+go.name+".prefab");Object.DestroyImmediate(go);return;
             }
@@ -56,9 +56,10 @@ static class Trees18Import
                 var c=(MeshRenderer)Object.Instantiate(r,r.transform.parent);c.name=r.name.Replace("_LOD2","_Shadow");
                 c.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;c.renderingLayerMask=1u<<6;return (Renderer)c;}).ToArray();
             foreach(var r in all)if(r.name.EndsWith("_LOD0")||r.name.EndsWith("_LOD1"))r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            LOD At(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().Concat(i<2?casters:new Renderer[0]).ToArray()){fadeTransitionWidth=.12f};
+            // The fade is a share of a level's own span of heights (the first one's starts at 1): narrow spans change at a stroke.
+            LOD At(int i,float height,float fade)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().Concat(i<2?casters:new Renderer[0]).ToArray()){fadeTransitionWidth=fade};
             // Shares of the screen height at the quality level the game runs with (Ultra, LOD bias 2): really half of these.
-            group.SetLODs(new[]{At(0,.99f),At(1,.8f),At(2,.34f),At(3,.012f)});group.RecalculateBounds();
+            group.SetLODs(new[]{At(0,.72f,.9f),At(1,.5f,.8f),At(2,.3f,.6f),At(3,.012f,.12f)});group.RecalculateBounds();
             PrefabUtility.SaveAsPrefabAsset(go,Home+go.name+".prefab");Object.DestroyImmediate(go);
         }
     }

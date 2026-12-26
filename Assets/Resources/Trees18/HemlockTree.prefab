@@ -506,22 +506,22 @@ LODGroup:
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
   m_LODs:
-  - screenRelativeHeight: 0.99
-    fadeTransitionWidth: 0.12
+  - screenRelativeHeight: 0.72
+    fadeTransitionWidth: 0.9
     renderers:
     - renderer: {fileID: 4447258153708455109}
     - renderer: {fileID: 7427247982833980869}
     - renderer: {fileID: 48977845553332112}
     - renderer: {fileID: 2729797675913815531}
-  - screenRelativeHeight: 0.8
-    fadeTransitionWidth: 0.12
+  - screenRelativeHeight: 0.5
+    fadeTransitionWidth: 0.8
     renderers:
     - renderer: {fileID: 1276410751737251209}
     - renderer: {fileID: 2971615389963360604}
     - renderer: {fileID: 48977845553332112}
     - renderer: {fileID: 2729797675913815531}
-  - screenRelativeHeight: 0.34
-    fadeTransitionWidth: 0.12
+  - screenRelativeHeight: 0.3
+    fadeTransitionWidth: 0.6
     renderers:
     - renderer: {fileID: 4012021049154209625}
     - renderer: {fileID: 758296452178236160}
