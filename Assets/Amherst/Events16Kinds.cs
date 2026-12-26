@@ -306,7 +306,6 @@ namespace Amherst
         }
 
         void Events16FailKind(Homecoming game,string why){
-            if(events16Kind==Events16Sprint&&events16Joined)Events16Pay(game,-events16Stake,"bet");
             if(events16Kind==Events16Student)Events16Say("Student","Too late. I will walk the rest.",2.4f);
             Events16AddRep(events16Joined?-2:0);
             Events16Clear(why);
@@ -490,7 +489,7 @@ namespace Amherst
         void Events16TipMusic(Homecoming game){
             int tip=events16Rep>=25?3:events16Rep<=-25?6:4;
             if(game.StreetCash<tip){Events16Say("Player","Keep your last coins.",2.2f);events16Joined=false;return;}
-            Events16Pay(game,-tip,"tip");
+            if(!Events16Pay(game,-tip,"tip"))return;
             Events16AddRep(4);
             events16Phase=1;events16Beat=0;
             Events16Say("Player",events16Rep>=20?"You always stop. Thank you.":"Stay a moment.",2.6f);
@@ -516,7 +515,7 @@ namespace Amherst
             events16Stake=10;
             if(game.StreetCash<events16Stake){Events16Say("Runner","The bet is ten dollars.",2.2f);events16Joined=false;return;}
             if(!game.Events16Walking){Events16Say("Runner","On foot. That is the point.",2.2f);events16Joined=false;return;}
-            Events16Pay(game,-events16Stake,"bet");
+            if(!Events16Pay(game,-events16Stake,"bet")){events16Joined=false;return;}
             events16Phase=1;events16Play=0;
             events16Mark=events16Corner;events16Goal=events16Corner;
             events16GoalLine="Corner ahead";
