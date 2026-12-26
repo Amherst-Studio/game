@@ -30,6 +30,7 @@ namespace Amherst {
         void GearboxStep(float step,float u,float pedal,bool brakes){
             var set=Gears;
             float v=Mathf.Abs(u),press=Mathf.Abs(pedal);
+            float wait=ShiftGap;ShiftDrive21(ref v,ref wait);
             gear=Mathf.Min(gear,set.top.Length);
             shiftAge+=step;shiftCut=Mathf.Max(0,shiftCut-step);
             // The box listens to a settled pedal, so feathering the key does not make it hunt.
@@ -40,7 +41,7 @@ namespace Amherst {
                 // At a standstill the box simply waits in first: not a shift.
                 if(gear!=1&&v<1)gear=1;
                 else if(gear<1)gear=1;
-            }else if(shiftAge>=ShiftGap){
+            }else if(shiftAge>=wait){
                 float drive=demand;
                 float up=Mathf.Lerp(set.cruiseUp,set.redline*.91f,drive);
                 float now=set.redline*v/set.top[gear-1];

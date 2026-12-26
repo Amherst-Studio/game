@@ -203,6 +203,7 @@ namespace Amherst
         internal Valley.Ground GroundKind(Vector2 map,bool precise=true){
             var tile=town!=null?town.Tile(map):null;
             if(tile==null)return Valley.Ground.Asphalt;
+            if(town.Rally21Drawn(map,out _))return Valley.Ground.Dirt;   // rally track
             int paving=town.Paving(map);
             if(paving==2)return Valley.Ground.Concrete;
             if(paving==1)return Valley.Ground.Asphalt;
@@ -801,6 +802,7 @@ namespace Amherst
             if(On(Valley.Sys.Errands))try{ErrandsMap(in view);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(On(Valley.Sys.Missions))try{MissionsMap(in view);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
             Events16Map(in view);      // the encounters start themselves and need no system
+            Map21(in view);            // rally stages (Rally21Event.cs)
         }
     }
 }

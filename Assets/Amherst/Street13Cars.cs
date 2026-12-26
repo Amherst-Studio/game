@@ -138,7 +138,7 @@ namespace Amherst
             Street13BoxFit();
             var pose=Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
             Neighborhood.Motion18Give(in pose,Tune18Motion(dt));
-            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking,pose=pose});
+            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking||footDrive21>0,pose=pose});
         }
         bool Street13Take(){
             var found=Street13Nearby();

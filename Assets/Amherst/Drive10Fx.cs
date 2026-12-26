@@ -102,6 +102,7 @@ namespace Amherst
                     float slid=Mathf.Clamp01((w.slideSpeed-1.4f)/5)*Mathf.Clamp01(w.load/2500);
                     if(w.surface==Drive10Surface.Asphalt){strength=slid*(1-.7f*drive10Wetness);tint=new Color32(38,37,40,255);}
                     else if(w.surface==Drive10Surface.Grass){strength=Mathf.Max(slid*1.4f,speedOver>2?.16f:0);tint=new Color32(96,66,40,255);}
+                    else if(w.surface==Drive10Surface.Mud){strength=Mathf.Max(slid*1.6f,speedOver>1?.3f:0);tint=new Color32(62,44,28,255);}
                     else {strength=Mathf.Max(slid,speedOver>2?.14f:0);tint=new Color32(140,122,100,255);}
                     if(!soft&&strength<.06f)strength=0;
                 }
@@ -187,7 +188,7 @@ namespace Amherst
                     if(heat>0)Drive10Emit(0,i,12+30*heat,dt,at,thrown,.3f+.2f*heat,1.1f+heat,.16f+.2f*heat);
                     if(drive10Wetness>.3f&&v>7&&i>=2)
                         Drive10Emit(2,i,Mathf.Min(34,v*1.4f),dt,at-w.forward*.35f,carried*.45f+Vector3.up*(.6f+v*.04f),.22f,.55f,.2f*drive10Wetness);
-                }else{
+                }else if(w.surface!=Drive10Surface.Mud){          // mud raises no dust (Rally21Drive throws clods)
                     float stir=Mathf.Clamp01((v-3)/15)+Mathf.Clamp01((w.slideSpeed-1)/5);
                     float dry=1-.85f*drive10Wetness;
                     if(stir>.05f)Drive10Emit(1,i,(w.surface==Drive10Surface.Grass?5:16)*stir,dt,at,thrown+carried*.15f,.35f,1.2f,

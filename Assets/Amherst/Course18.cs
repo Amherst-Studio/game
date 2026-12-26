@@ -502,7 +502,7 @@ namespace Amherst
             yield return Settle(60);
             float dt=1/60f;Time.captureDeltaTime=dt;
             var seen=new Dictionary<int,Course18Seen>();
-            int shapes=Neighborhood.Shapes18,told=0;
+            int shapes=Cars18.Town,told=0;                    // the rally cars are never in traffic
             var samples=new int[shapes];var jumps=new int[shapes];var spins=new int[shapes];var rolls=new int[shapes];var crabs=new int[shapes];
             var jump=new float[shapes];var tight=new float[shapes];var jerk=new int[shapes];
             for(int i=0;i<shapes;i++)tight[i]=99;
@@ -547,6 +547,6 @@ namespace Amherst
     }
     public sealed partial class Neighborhood
     {
-        internal const int Shapes18=Cars18.Count;
+        internal static int Shapes18=>Cars18.Loaded;
     }
 }

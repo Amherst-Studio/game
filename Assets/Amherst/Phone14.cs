@@ -45,6 +45,7 @@ namespace Amherst
         bool RawHeld14(Key k)=>!Window16InSession&&((testing?castHeld.Contains(k):Keys!=null&&Keys[k].isPressed)||Pad16.Held(k));
         // Keys the rest of the game must not hear: the phone's own while it is up, and what makes no sense from a passenger seat.
         bool Mask14(Key k){
+            if(Mask21(k))return true;         // the rally card's own keys (Rally21Event.cs)
             if(!live14)return false;
             if(up14&&(k==Key.UpArrow||k==Key.DownArrow||k==Key.LeftArrow||k==Key.RightArrow||k==Key.Enter||k==Key.Backspace||k==Key.Escape))return true;
             return aboard14&&(k==Key.C||k==Key.G||k==Key.N||k==Key.B||k==Key.K||k==Key.R||k==Key.X||k==Key.H||k==Key.Tab||k==Key.Space);

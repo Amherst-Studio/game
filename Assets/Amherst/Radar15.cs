@@ -512,6 +512,7 @@ namespace Amherst
             for(int i=0;i<radar15Shop.Count;i++)
                 Radar15Mark(radar15Shop[i],player,heading,x,y,w,h,new Color(.86f,.78f,.52f),3.4f,false);
             for(int i=0;i<4;i++)if(game.Coop16Player(i,out var at,out var colour))Radar15Mark(at,player,heading,x,y,w,h,colour,5.5f,true);
+            for(int i=0,n=game.Icons21;i<n;i++)Radar15Mark(game.Icon21(i),player,heading,x,y,w,h,Rally21Event.Orange,5.5f,false);      // rally stages
             Events16Host.Events16Marks(radar15Events);
             for(int i=0;i<radar15Events.Count;i++)Radar15Mark(radar15Events[i],player,heading,x,y,w,h,Radar15Mint,5.5f,true);
 
@@ -763,7 +764,7 @@ namespace Amherst
             }
             return touring?"Touring coupe":"Valley GT";
         }
-        static readonly string[] Radar15FleetNames={"Sedan","Station wagon","Hatchback","Pickup","Muscle car","SUV","Van","Taxi","Police car","Sedan","Ambulance","Box truck","White sedan"};
+        static readonly string[] Radar15FleetNames={"Sedan","Station wagon","Hatchback","Pickup","Muscle car","SUV","Van","Taxi","Police car","Sedan","Ambulance","Box truck","White sedan","Pippin","Vetta","Quabbin"};
         internal bool Radar15CopMap(int i,out Vector2 map){
             map=default;
             if(street13Cops==null||(uint)i>=(uint)street13Cops.Length)return false;
