@@ -66,6 +66,7 @@ namespace Amherst
                 Require(routeTrace.BeginTrace(),"Metal state trace unavailable");
             }
 #endif
+            Hitch17TraceStart();
             PrepareUI();
             SetLighting();
             bool lightCheck=testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-lightCheck")>=0;
@@ -125,6 +126,7 @@ namespace Amherst
                     if(testing)Debug.Log($"AMHERST Metal ready {collection.completedWarmupCount}/{collection.totalGraphicsStateCount} states {collection.variantCount} variants in {Time.realtimeSinceStartupAsDouble-began:F3}s");
                 }
             }
+            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Direct3D12)yield return Hitch17Warm();
             StartHooks();
             yield return Crash16Warm();
             if(Keys!=null)Keys.onTextInput+=Listen;

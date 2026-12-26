@@ -231,8 +231,10 @@ namespace Amherst {
         }
         void EnableContact(Block b){
             if(b.contact!=null)return;
+            long h17=Load13.Begin();
             b.contact=b.surface.AddComponent<MeshCollider>();
             b.contact.sharedMesh=b.bridgeContact!=null?b.bridgeContact:b.ground;
+            Load13.End(Load13.ColliderGround,h17);
             StreamEvents|=16;
         }
         void RefreshDetail(Vector2 player){if(Valley.Headless)return;          // no ground pages without a graphics card

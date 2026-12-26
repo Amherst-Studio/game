@@ -64,7 +64,7 @@ namespace Amherst
         public Cell Get(Vector2Int key)=>cells.TryGetValue(key,out var c)?c:null;
         public bool Busy=>pending!=null;
         public void Retire(Vector2Int key){
-            if(pending!=null&&pending.key==key){spare.Push(pending);pending=null;cutting=null;}
+            if(pending!=null&&pending.key==key){spare.Push(pending);pending=null;job=null;}
             if(!cells.TryGetValue(key,out var c))return;
             cells.Remove(key);if(spare.Count<12)spare.Push(c);last=null;
         }
@@ -73,7 +73,7 @@ namespace Amherst
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
                 if(cells.TryGetValue(key+new Vector2Int(i,j),out var c))c.dirty=true;
         }
-        public void Clear(){cells.Clear();spare.Clear();last=null;pending=null;cutting=null;}
+        public void Clear(){cells.Clear();spare.Clear();last=null;pending=null;job=null;}
 
         Cell Lookup(Vector2 p,out int index){
             int x=Mathf.FloorToInt(p.x*2),y=Mathf.FloorToInt(p.y*2);
@@ -86,49 +86,24 @@ namespace Amherst
         public int Kind(Vector2 p){var c=Lookup(p,out int i);return c==null?None:c.kind[i];}
         public float Lift(Vector2 p){var c=Lookup(p,out int i);return c==null?0:c.lift[i]*.01f;}
 
-        // A cell is made in eleven small steps (surveys, nine neighbours of
-        // sidewalk triangles, buildings) so no single frame pays for it all.
+        // A cell is made by one job that stops as soon as this frame's 1.5 ms are spent (-nofolkslice13: all at once).
+        // The survey raster alone is 83,000 squares, and in one frame it took 12 to 24 ms (the tick-folk hitches).
+        // The half-made cell is not in use: the old one serves until the new one is finished.
         Cell pending;
+        System.Collections.IEnumerator job;
         readonly List<Vector3> campus10Steps=new List<Vector3>(2048);
-        int step;
         public bool Begin(Vector2Int key){
             if(pending!=null||!game.TownView.Resident(key))return false;
             pending=spare.Count>0?spare.Pop():new Cell();
-            pending.key=key;pending.dirty=false;pending.furnished=0;step=0;
+            pending.key=key;pending.dirty=false;pending.furnished=0;job=Build(pending);
             return true;
         }
         public void Step(){
             if(pending==null)return;
-            var town=game.TownView;var data=game.TownData;
-            var cell=pending;var key=cell.key;
-            Vector2 origin=WorldData.Origin(key);
-            var tile=town.Tile(origin+Vector2.one*72);
-            if(tile==null||!town.Resident(key)){spare.Push(cell);pending=null;cutting=null;return;}
-            if(step==0){
-                System.Array.Clear(cell.kind,0,cell.kind.Length);
-                System.Array.Clear(cell.lift,0,cell.lift.Length);
-                Surveys(cell,origin,tile,data);
-                var pond=PondWalks(key);
-                if(pond!=null)for(int k=0;k+2<pond.Count;k+=3)Triangle(cell,origin,data,pond[k],pond[k+1],pond[k+2]);
-                var steps=Campus10.Walks(data,key,campus10Steps);for(int k=0;k+2<steps.Count;k+=3)Triangle(cell,origin,data,steps[k],steps[k+1],steps[k+2]);
-            }else if(step<=9){
-                var tris=town.WalkTriangles(key+new Vector2Int((step-1)%3-1,(step-1)/3-1));
-                if(tris!=null)for(int k=0;k+2<tris.Count;k+=3)Triangle(cell,origin,data,tris[k],tris[k+1],tris[k+2]);
-            }else{
-                // Cutting out buildings and walking the big shop fronts took up to 180 ms at the
-                // malls: it is now done in 2 ms slices (-nofolkslice13: all at once, as before).
-                if(cutting==null){cutting=Buildings(cell,origin,town);sliceStart=Time.realtimeSinceStartupAsDouble;}
-                else sliceStart=Time.realtimeSinceStartupAsDouble;
-                if(cutting.MoveNext())return;
-                cutting=null;
-                cell.spots.Clear();
-                for(int y=1;y<Side;y+=3)for(int x=1;x<Side;x+=3)
-                    if(cell.kind[y*Side+x]!=None)cell.spots.Add(origin+new Vector2(x+.5f,y+.5f)*.5f);
-                if(cells.TryGetValue(key,out var old)&&spare.Count<12)spare.Push(old);
-                cells[key]=cell;pending=null;last=null;
-                return;
-            }
-            step++;
+            var town=game.TownView;var key=pending.key;
+            if(town.Tile(WorldData.Origin(key)+Vector2.one*72)==null||!town.Resident(key)){spare.Push(pending);pending=null;job=null;return;}
+            sliceStart=Time.realtimeSinceStartupAsDouble;
+            if(!job.MoveNext())job=null;
         }
         public void BuildNow(Vector2Int key){
             whole13=true;
@@ -136,70 +111,124 @@ namespace Amherst
             if(Begin(key))while(pending!=null)Step();
             whole13=false;
         }
+        System.Collections.IEnumerator Build(Cell cell){
+            var town=game.TownView;var data=game.TownData;
+            var key=cell.key;
+            Vector2 origin=WorldData.Origin(key);
+            var tile=town.Tile(origin+Vector2.one*72);
+            System.Array.Clear(cell.kind,0,cell.kind.Length);
+            System.Array.Clear(cell.lift,0,cell.lift.Length);
+            var surveys=Surveys(cell,origin,tile,data);
+            while(surveys.MoveNext())yield return null;
+            var pond=PondWalks(key);
+            if(pond!=null)for(int k=0;k+2<pond.Count;k+=3){
+                Triangle(cell,origin,data,pond[k],pond[k+1],pond[k+2]);
+                if((k&31)==0&&Spent13)yield return null;
+            }
+            var steps=Campus10.Walks(data,key,campus10Steps);
+            for(int k=0;k+2<steps.Count;k+=3){
+                Triangle(cell,origin,data,steps[k],steps[k+1],steps[k+2]);
+                if((k&31)==0&&Spent13)yield return null;
+            }
+            for(int n=0;n<9;n++){
+                var near=key+new Vector2Int(n%3-1,n/3-1);
+                var tris=town.WalkTriangles(near);
+                for(int k=0;tris!=null&&k+2<tris.Count;k+=3){
+                    Triangle(cell,origin,data,tris[k],tris[k+1],tris[k+2]);
+                    // Asked for again after a pause: the neighbour may have gone.
+                    if((k&31)==0&&Spent13){yield return null;tris=town.WalkTriangles(near);}
+                }
+                if(Spent13)yield return null;
+            }
+            // Cutting out buildings and walking the big shop fronts took up to 180 ms at the malls.
+            var buildings=Buildings(cell,origin,town);
+            while(buildings.MoveNext())yield return null;
+            cell.spots.Clear();
+            for(int y=1;y<Side;y+=3)for(int x=1;x<Side;x+=3)
+                if(cell.kind[y*Side+x]!=None)cell.spots.Add(origin+new Vector2(x+.5f,y+.5f)*.5f);
+            if(cells.TryGetValue(key,out var old)&&spare.Count<12)spare.Push(old);
+            cells[key]=cell;pending=null;last=null;
+        }
         // The land raster paints walking paths as a tan stroke (the same test
         // GroundMix uses to draw them: campus paths, park paths).
         public static bool Footpath(Color32 c){
             // The shader compares in linear light.
-            float r=Mathf.GammaToLinearSpace(c.r/255f),g=Mathf.GammaToLinearSpace(c.g/255f),b=Mathf.GammaToLinearSpace(c.b/255f);
+            float r=Hitch17Linear[c.r],g=Hitch17Linear[c.g],b=Hitch17Linear[c.b];
             float a=(r-.61f)*(r-.61f)+(g-.462f)*(g-.462f)+(b-.266f)*(b-.266f);
             float d=(r-.395f)*(r-.395f)+(g-.318f)*(g-.318f)+(b-.201f)*(b-.201f);
             return a<.122f*.122f||d<.089f*.089f;
         }
-        void Surveys(Cell cell,Vector2 origin,WorldData.Tile tile,WorldData data){
+        static readonly float[] Hitch17Linear=Hitch17Table();
+        static float[] Hitch17Table(){
+            var table=new float[256];
+            for(int i=0;i<256;i++)table[i]=Mathf.GammaToLinearSpace(i/255f);
+            return table;
+        }
+        System.Collections.IEnumerator Surveys(Cell cell,Vector2 origin,WorldData.Tile tile,WorldData data){
             var field=tile.walkField;
             bool surveyed=field!=null&&field.Length>=4*290*290;
             var land=tile.pixels;
             bool raster=land!=null&&land.Length>=4*Side*Side;
-            for(int y=0;y<Side;y++)for(int x=0;x<Side;x++){
-                int at=y*Side+x;
-                if(surveyed){
-                    int k=4*(290*(y+1)+x+1);
-                    if(field[k+3]>=124||field[k+2]>=124){cell.kind[at]=Walk;continue;}
+            for(int y=0;y<Side;y++){
+                if(Spent13)yield return null;
+                for(int x=0;x<Side;x++){
+                    int at=y*Side+x;
+                    if(surveyed){
+                        int k=4*(290*(y+1)+x+1);
+                        if(field[k+3]>=124||field[k+2]>=124){cell.kind[at]=Walk;continue;}
+                    }
+                    if(!raster)continue;
+                    int i=at*4;
+                    if(Footpath(new Color32(land[i],land[i+1],land[i+2],255)))cell.kind[at]=Walk;
                 }
-                if(!raster)continue;
-                int i=at*4;
-                if(Footpath(new Color32(land[i],land[i+1],land[i+2],255)))cell.kind[at]=Walk;
             }
             var district=game.DistrictOf(origin+Vector2.one*72);
             bool campus=district==Valley.District.Campus||district==Valley.District.College;
             // The plaza has no sidewalk survey either: the service drives between
             // the shops serve, edge and verge only, like the campus ones.
             if(!Valley.Off("streetlife")&&district==Valley.District.Commercial)campus=true;
-            if(!campus||tile.roadIds==null)return;
+            if(!campus||tile.roadIds==null)yield break;
             bool verge=!Valley.Has("-noFolkVerge");
             foreach(int id in tile.roadIds){
                 var road=data.roads[id];
                 if(road.type>1)continue;
                 for(int s=1;s<road.points.Length;s++){
+                    if(Spent13)yield return null;
                     if(!verge){Capsule(cell,origin,road.points[s-1],road.points[s],road.type==0?2.2f:2.6f);continue;}
                     // The road edge and verge only; the core is cleared below.
                     float half=Half(road,s);
                     Capsule(cell,origin,road.points[s-1],road.points[s],half+1.15f);
                 }
             }
-            if(!verge)return;
+            if(!verge)yield break;
             // After every band is down, take the lanes of every street out again,
             // so junctions and bends do not leave walkers a way up the middle.
             foreach(int id in tile.roadIds){
                 var road=data.roads[id];
                 for(int s=1;s<road.points.Length;s++){
+                    if(Spent13)yield return null;
                     float half=Half(road,s);
                     Capsule(cell,origin,road.points[s-1],road.points[s],Mathf.Max(half-.35f,half*.7f),true);
                 }
             }
-            if(!Valley.Off("streetlife"))KeepToWalks(cell);
+            if(Valley.Off("streetlife"))yield break;
+            var walks=KeepToWalks(cell);
+            while(walks.MoveNext())yield return null;
         }
         // Where a street has a real walk within 8 m, nobody uses its edge: take that band out again.
-        static void KeepToWalks(Cell cell){
+        readonly bool[] hitch17Row=new bool[Side*Side];
+        System.Collections.IEnumerator KeepToWalks(Cell cell){
             const int reach=16;
-            var row=new bool[Side*Side];
+            var row=hitch17Row;System.Array.Clear(row,0,row.Length);
             for(int y=0;y<Side;y++){
+                if(Spent13)yield return null;
                 int last=-reach-1;
                 for(int x=0;x<Side;x++){if(cell.kind[y*Side+x]==Walk)last=x;if(x-last<=reach)row[y*Side+x]=true;}
                 last=Side+reach+1;
                 for(int x=Side-1;x>=0;x--){if(cell.kind[y*Side+x]==Walk)last=x;if(last-x<=reach)row[y*Side+x]=true;}
             }
             for(int x=0;x<Side;x++){
+                if(Spent13)yield return null;
                 int last=-reach-1;
                 for(int y=0;y<Side;y++){if(row[y*Side+x])last=y;if(y-last<=reach&&cell.kind[y*Side+x]==Drive)cell.kind[y*Side+x]=None;}
                 last=Side+reach+1;
@@ -209,10 +238,9 @@ namespace Amherst
         static float Half(WorldData.Road road,int s)=>road.widths==null?WorldData.HalfWidths[road.type]:.25f*(road.widths[s-1]+road.widths[s]);
         // Buildings, parked cars and trunks.
         static readonly bool slice13=!Valley.Has("-nofolkslice13");
-        System.Collections.IEnumerator cutting;
         double sliceStart;
         bool whole13;
-        bool Spent13=>slice13&&!whole13&&Time.realtimeSinceStartupAsDouble-sliceStart>.002;
+        bool Spent13=>slice13&&!whole13&&Time.realtimeSinceStartupAsDouble-sliceStart>.0015;
         System.Collections.IEnumerator Buildings(Cell cell,Vector2 origin,Neighborhood town){
             if(!Valley.Off("streetlife")&&game.DistrictOf(origin+Vector2.one*72)==Valley.District.Commercial){
                 var fronts=Storefronts(cell,origin,town);
@@ -226,11 +254,10 @@ namespace Amherst
                     float reach=h.half.magnitude+.5f;
                     int x0=Mathf.Max(0,Mathf.FloorToInt((h.center.x-reach-origin.x)*2)),x1=Mathf.Min(Side-1,Mathf.FloorToInt((h.center.x+reach-origin.x)*2));
                     int y0=Mathf.Max(0,Mathf.FloorToInt((h.center.y-reach-origin.y)*2)),y1=Mathf.Min(Side-1,Mathf.FloorToInt((h.center.y+reach-origin.y)*2));
-                    for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
+                    for(int y=y0;y<=y1;y++){if(Spent13)yield return null;for(int x=x0;x<=x1;x++){
                         if(cell.kind[y*Side+x]==None)continue;
                         if(h.Contains(origin+new Vector2(x+.5f,y+.5f)*.5f,.4f,true))cell.kind[y*Side+x]=None;
-                    }
-                    if(Spent13)yield return null;
+                    }}
                 }
             }
         }

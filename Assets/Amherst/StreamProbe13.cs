@@ -88,6 +88,12 @@ namespace Amherst {
         readonly byte[] stream13Usage=new byte[512];
         int stream13Pid;
 #endif
+#if UNITY_STANDALONE_WIN
+        // Process.WorkingSet64 is 0 under Unity's Mono. PROCESS_MEMORY_COUNTERS, 64 bit: WorkingSetSize at byte 16.
+        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+        [DllImport("kernel32.dll")] static extern int K32GetProcessMemoryInfo(IntPtr process,[Out] byte[] info,int size);
+        readonly byte[] hitch17Usage=new byte[72];
+#endif
         static string Stream13MemoryMeasure=>
 #if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
             "mac process footprint";
@@ -115,8 +121,9 @@ namespace Amherst {
                 m.resident=BitConverter.ToUInt64(stream13Usage,64)/1048576.0;
                 m.footprint=BitConverter.ToUInt64(stream13Usage,72)/1048576.0;
             }
-#elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-            m.working=System.Diagnostics.Process.GetCurrentProcess().WorkingSet64/1048576.0;
+#elif UNITY_STANDALONE_WIN
+            if(K32GetProcessMemoryInfo(GetCurrentProcess(),hitch17Usage,hitch17Usage.Length)!=0)
+                m.working=BitConverter.ToUInt64(hitch17Usage,16)/1048576.0;
 #endif
             return m;
         }

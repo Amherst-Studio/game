@@ -227,7 +227,7 @@ namespace Amherst
                 contact.RecalculateBounds();
                 var surface=new GameObject("Travel deck "+b.id);
                 surface.transform.SetParent(go.transform,false);
-                surface.AddComponent<MeshCollider>().sharedMesh=contact;
+                long h17=Load13.Begin();surface.AddComponent<MeshCollider>().sharedMesh=contact;Load13.End(Load13.ColliderDeck,h17);
                 block.bridgeMeshes.Add(contact);
             }
             tile.bridges=null;
