@@ -16,7 +16,7 @@ namespace Amherst {
         }
         sealed class Stand {
             public Bounds box;
-            public int count;
+            public int count,slot21=-1;      // slot21: its place in the arrays of the job (Burst21Trees.cs)
             public Matrix4x4[][] groups;
         }
         sealed class Forest {
@@ -179,7 +179,7 @@ namespace Amherst {
             if(pendingRidge!=null||ridgeCell!=previous||forest.pages.Count!=709)
                 throw new InvalidOperationException("Forest not settled at "+view);
             int visited=0,submitted=0,far=0;
-            foreach(var list in canopyDraw)submitted+=list.Count;
+            submitted=Forest21Drawn();
             var focus=WorldData.Origin(previous)+Vector2.one*72;
             foreach(var pair in forest.pages){
                 var stand=pair.Value;

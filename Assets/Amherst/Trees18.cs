@@ -74,22 +74,28 @@ namespace Amherst
         // A new object may fade in from nothing: the instanced tree stays that long, the same shape at the same place.
         const float Settle18=.7f;
         int lens18=-1;float lensFactor18;
-        float LastLevel18(Kind18 kind,in Matrix4x4 pose){
+        static float Widest18(in Matrix4x4 pose){var s=pose.lossyScale;return Mathf.Max(s.x,s.y,s.z);}
+        float LastLevel18(Kind18 kind,float widest){
             if(lens18!=Time.frameCount){
                 lens18=Time.frameCount;var cam=Camera.main;
                 lensFactor18=QualitySettings.lodBias/(2*Mathf.Tan((cam?cam.fieldOfView:50)*.5f*Mathf.Deg2Rad));
             }
-            var s=pose.lossyScale;
-            return kind.size*Mathf.Max(s.x,s.y,s.z)*lensFactor18/kind.last*1.05f+3;
+            return kind.size*widest*lensFactor18/kind.last*1.05f+3;
         }
         // From GatherGrove: m is the record's pose, smaller where the far forest takes over.
-        void Tree18(in Tree tree,in Matrix4x4 m,float range){
+        // kept, n: where the finished pose of this tree is remembered (Burst21Trees.cs); none in the old loop.
+        void Tree18(in Tree tree,in Matrix4x4 m,float range,Grove21 kept=null,int n=0){
             var at=new Vector2(m.m03,m.m23);
             bool stands=stand18.TryGetValue(at,out var there);
             if(stands&&Time.time>there.since+Settle18)return;
-            int which=Which18(tree.model13,at.x,at.y);var kind=kinds18[which];
-            var pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out float tall);
-            float near=Mathf.Max(60,LastLevel18(kind,pose))*Mathf.Max(1,pace17Reach);
+            int which;Matrix4x4 pose;float widest;
+            if(kept!=null&&kept.Has(n)){which=kept.which[n];pose=kept.pose[n];widest=kept.widest[n];}
+            else{
+                which=Which18(tree.model13,at.x,at.y);pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out _);widest=Widest18(pose);
+                kept?.Keep(n,which,pose,widest);
+            }
+            var kind=kinds18[which];
+            float near=Mathf.Max(60,LastLevel18(kind,widest))*Mathf.Max(1,pace17Reach);
             if(!stands&&range<near*near){
                 if(made18Frame!=Time.frameCount){made18Frame=Time.frameCount;made18=0;}
                 if(made18++<(Time.timeSinceLevelLoad<20?60:3)){
@@ -120,13 +126,15 @@ namespace Amherst
             if(model13==Rhodo13||model13==Hydrangea13||model13==Burning13)at.y-=.14f*tall;
             return Matrix4x4.TRS(at,m.rotation,scale);
         }
-        void Shrub18(int model13,int bush,in Matrix4x4 m,float grown,float d){
+        void Shrub18(int model13,int bush,in Matrix4x4 m,float grown,float d,Grove21 kept=null,int n=0){
             var at=new Vector2(m.m03,m.m23);
             bool stands=stand18.TryGetValue(at,out var there);
             if(stands&&Time.time>there.since+Settle18)return;
             var kind=kinds18[model13-Hedge13+Shrubs18];
-            var pose=ShrubPose18(model13,bush,m,out float tall);
-            float near=LastLevel18(kind,pose);
+            Matrix4x4 pose;float widest;
+            if(kept!=null&&kept.Has(n)){pose=kept.pose[n];widest=kept.widest[n];}
+            else{pose=ShrubPose18(model13,bush,m,out _);widest=Widest18(pose);kept?.Keep(n,0,pose,widest);}
+            float near=LastLevel18(kind,widest);
             if(!stands&&d<near*near){
                 if(planted18Frame!=Time.frameCount){planted18Frame=Time.frameCount;planted18=0;}
                 if(planted18++<(Time.timeSinceLevelLoad<20?60:4)){
