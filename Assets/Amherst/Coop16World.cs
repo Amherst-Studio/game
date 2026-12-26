@@ -138,7 +138,7 @@ namespace Amherst
                 var car=traffic[i];
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0;
-                w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0));
+                w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
                 w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
                 if(thrown){
                     var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
@@ -292,6 +292,7 @@ namespace Amherst
                 car.lane=new Vector2(p.x,p.z);car.position=car.lane;car.forward=Direction(yaw);
                 car.deck=data.spans.ForRoad(car.lane,car.road.id);
                 car.speed=car.startSpeed=s.speed;car.traveled+=s.speed*dt;car.braking=(s.flags&1)!=0;
+                Mirror22(car,s.flags,dt);
                 if(car.crash8!=0)Crash8Release(car.crash8-1);      // a blow to it is not ours to play out
                 traffic.Add(car);
             }
@@ -299,6 +300,7 @@ namespace Amherst
             SubmitCars(dt);
             for(int i=0;i<coop16CarCount;i++){
                 var s=coop16Cars[i];
+                if(LooseService22(s.flags))continue;
                 if((s.flags&2)!=0)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,pose=Matrix4x4.TRS(s.at,s.turn,Vector3.one)});
             }
             SolidStep(dt);

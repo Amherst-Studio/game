@@ -58,6 +58,7 @@ namespace Amherst
             }
         }
         void SolidDispose(){
+            ReleaseManners22();
             if(!solidLive)return;
             solidLive=false;
             Crash8CarsDispose();
@@ -220,6 +221,7 @@ namespace Amherst
             }
         }
         partial void TrafficLate(float dt){
+            LateManners22(dt);
             if(hornVoice!=null)hornVoice.master=Valley.Muted?0:.9f;
         }
     }
