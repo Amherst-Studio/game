@@ -117,10 +117,15 @@ namespace Amherst
             list.Add(slot);
             Debug.Log(FormattableString.Invariant($"AMHERST phone14 car left at {at.x:F1},{at.y:F1}, {Vector2.Distance(rideCar14.lane,at):F0} m ahead"));
             bool held=false;float began=Time.time;
-            yield return Wait14(()=>{held|=halt14=="parked car";return rideCar14==null||stand14||held&&Vector2.Distance(rideCar14.lane,at)>40;},150);
-            Check14("it ran up to the car",held);
-            Check14("and is not held by it for good",rideCar14!=null&&(stand14||Vector2.Distance(rideCar14.lane,at)>40),
-                rideCar14==null?"no car":FormattableString.Invariant($"after {Time.time-began:F0} s {Vector2.Distance(rideCar14.lane,at):F0} m from it, {ride14.state}{(stand14?", stands":"")}"));
+            float nearest=999;
+            // Past it or away from it by 40 m. To stand still is to give up: driving around, there is no goal to reach.
+            yield return Wait14(()=>{
+                if(rideCar14==null)return true;
+                held|=halt14=="parked car";float d=Vector2.Distance(rideCar14.lane,at);nearest=Mathf.Min(nearest,d);
+                return stand14||nearest<25&&d>40;},150);
+            Check14("it came up to the car",nearest<25,F14(nearest)+" m");
+            Check14("and got past it or away from it",rideCar14!=null&&!stand14&&nearest<25&&Vector2.Distance(rideCar14.lane,at)>40,
+                rideCar14==null?"no car":FormattableString.Invariant($"after {Time.time-began:F0} s {Vector2.Distance(rideCar14.lane,at):F0} m from it, nearest {nearest:F1}, {ride14.state}{(stand14?", stands":"")}{(held?", was halted against it":"")}, pass {pass14:F1} {passWhy14}"));
             Clean14();
             Street13Unlist(at);
             Leave14();aboard14=false;ride14.Clear();
@@ -326,7 +331,7 @@ namespace Amherst
                 yield return GetIn14();yield return Wait14(()=>Seen(!pending14&&s14>150),60);
                 var asked=player;float metres=s14;yield return Key14(Key.F);
                 yield return Wait14(()=>Seen(ride14.state==Ride14.Arriving),60);
-                Check14("stops at the next good spot",ride14.state==Ride14.Arriving&&Vector2.Distance(asked,player)<170,ride14.state+", "+F14(metres)+" m driven, then "+F14(Vector2.Distance(asked,player))+" m on");
+                Check14("stops at the next good spot",ride14.state==Ride14.Arriving&&Vector2.Distance(asked,player)<170,ride14.state+", "+F14(metres)+" m driven, then "+F14(Vector2.Distance(asked,player))+" m on"+(metres<150&&rideCar14!=null?"; slow: "+passWhy14+" "+Why14():""));
                 yield return GetOut14();
             }else yield return Wait14(()=>Seen(ride14.state!=Ride14.Waiting),200);
             yield return Wait14(()=>Seen(rideCar14==null),n%2==0?1:120);

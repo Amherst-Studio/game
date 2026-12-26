@@ -276,8 +276,9 @@ namespace Amherst
             }
 
             // shift moves the place of a turn in three moves farther from the end of the street.
-            // lead: a turn right at the start is made this much farther on.
-            internal static Track14 Build(Homecoming game,Roads14 roads,Vector2 from,List<Leg14> legs,Vector2 goal,float shift=0,float lead=0){
+            // lead: a turn right at the start is made this much farther on, along the road, but never past its end.
+            // atOnce: that turn is made where the car is.
+            internal static Track14 Build(Homecoming game,Roads14 roads,Vector2 from,List<Leg14> legs,Vector2 goal,float shift=0,float lead=0,bool atOnce=false){
                 var t=new Track14{goal=goal};
                 t.legs.AddRange(legs);
                 int a=0;var begin=from;
@@ -296,7 +297,17 @@ namespace Amherst
                         if(m==a||twin>=legs.Count||legs[twin].road!=legs[m-1].road||legs[twin].step!=-legs[m-1].step){x=Vector2.Lerp(foot,end,.25f);break;}
                         left-=size;m--;
                     }
-                    if(a==0&&m==0)x+=roads.Dir(legs[0])*lead;
+                    if(a==0&&m==0){
+                        var way=roads.Dir(legs[0]);
+                        if(atOnce)x=from+way*Mathf.Clamp(Vector2.Dot(roads.End(legs[0])-from,way),0,1.5f);
+                        else{
+                            var points=game.data.roads[legs[0].road].points;float more=lead;
+                            for(int i=legs[0].to;more>0&&i>=0&&i<points.Length;i+=legs[0].step){
+                                float d=Vector2.Distance(x,points[i]);
+                                x=Vector2.MoveTowards(x,points[i],more);more-=d;
+                            }
+                        }
+                    }
                     t.Lay(game,roads,begin,a,m,x,false);
                     t.About(game,legs[m],x,m);
                     begin=x;a=j+1+(j-m);j=a-1;
