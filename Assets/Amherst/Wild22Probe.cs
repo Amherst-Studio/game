@@ -1,0 +1,435 @@
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using static Amherst.WorldData;
+using K22 = Amherst.WildKind22;
+using Watch22 = System.Diagnostics.Stopwatch;
+
+namespace Amherst
+{
+    // -amherstTest -detail -wild22Probe. Independent of the ordinary drive
+    // harness so that it cannot steer or jump the car in the middle of a test.
+    public sealed class Wild22Probe : MonoBehaviour
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            if (Valley.Has("-wild22Probe")) new GameObject("Wildlife probe").AddComponent<Wild22Probe>();
+        }
+
+        IEnumerator Start()
+        {
+            float until = Time.realtimeSinceStartup + 180;
+            while ((Homecoming.Game == null || !Homecoming.Game.WildReady22) && Time.realtimeSinceStartup < until)
+                yield return null;
+            var game = Homecoming.Game;
+            if (game == null || !game.WildReady22)
+            {
+                Debug.Log("PROBE FAIL wild22 startup");
+                Application.Quit(2);
+                yield break;
+            }
+            var run = game.WildProbe22();
+            while (true)
+            {
+                bool more;
+                try { more = run.MoveNext(); }
+                catch (Exception e)
+                {
+                    Debug.Log("PROBE FAIL wild22 " + e);
+                    game.ReleaseCamera();
+                    Application.Quit(2);
+                    yield break;
+                }
+                if (!more) yield break;
+                yield return run.Current;
+            }
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        internal bool WildReady22 => ready;
+        int wildFails22;
+        string wildShots22;
+
+        void WildCheck22(bool ok, string label)
+        {
+            if (!ok) wildFails22++;
+            Debug.Log((ok ? "PROBE PASS wild22 " : "PROBE FAIL wild22 ") + label);
+        }
+
+        void WildVisitProbe22(Vector2 p, float hour = 13, int weatherNow = 0)
+        {
+            Valley.RequestHour(hour, true);
+            Valley.RequestWeather(weatherNow, true);
+            Teleport(p, 0);
+            // The normal off-camera admission rule still applies. Watch the
+            // sky during streaming and only turn to a group once it is live.
+            var eye = data.World(p, 3);
+            HoldCamera(eye, eye + Vector3.up * 6 + Vector3.forward, 45);
+        }
+
+        WildGroup22 WildPick22(K22 kind, bool crossing = false)
+        {
+            WildGroup22 best = null;
+            float range = 118 * 118;
+            foreach (var cell in wildCells22)
+            {
+                if (cell.tile == null) continue;
+                foreach (var g in cell.groups)
+                {
+                    if (!g.shown || g.count == 0 || g.kind != kind || g.site.crossing != crossing) continue;
+                    float d = (WildMap22(g.bodies[0].feet) - player).sqrMagnitude;
+                    if (d >= range) continue;
+                    range = d;
+                    best = g;
+                }
+            }
+            return best;
+        }
+
+        void WildLook22(WildGroup22 g, float range)
+        {
+            var b = g.bodies[0];
+            var aim = b.feet + Vector3.up * (g.kind == K22.Deer ? .82f : .27f);
+            var side = b.facing * new Vector3(.84f, 0, .54f);
+            if (g.kind == K22.Squirrel)
+            {
+                var radial = (WildMap22(b.feet) - g.site.root).normalized;
+                if (g.state != WildState22.Perched) radial = (radial * .35f + WildRight22(radial)).normalized;
+                side = WildWorld22(radial, 0);
+            }
+            var eye = aim + side * range + Vector3.up * (.25f * range);
+            eye.y = Mathf.Max(eye.y, data.Height(WildMap22(eye)) + .72f);
+            HoldCamera(eye, aim, g.count == 1 ? 33 : 49);
+        }
+
+        void WildPicture22(string name)
+        {
+            if (string.IsNullOrEmpty(wildShots22) || Valley.Headless) return;
+            var shot = CaptureView();
+            if (!shot) { WildCheck22(false, "capture " + name); return; }
+            try
+            {
+                File.WriteAllBytes(Path.Combine(wildShots22, "wild22-" + name + ".png"), shot.EncodeToPNG());
+            }
+            finally { Destroy(shot); }
+        }
+
+        bool WildGrounded22(WildGroup22 g)
+        {
+            if (g == null || g.count == 0) return false;
+            for (int i = 0; i < g.count; i++)
+            {
+                var feet = g.bodies[i].feet;
+                var p = WildMap22(feet);
+                var tile = town.Tile(p);
+                if (tile == null || WildBank22(tile, p) > -.65f || town.Paving(p) == 1 || WildWall22(p, .12f)) return false;
+                float y = data.Height(p);
+                if (g.kind == K22.Cat) y = town.FabricFloor(p, y + FrontDeck(p));
+                else if (town.Paving(p) == 2) y += town.WalkLift(p);
+                var road = data.Nearest(tile, p);
+                if (road.distance < road.width || Mathf.Abs(feet.y - y) > .05f) return false;
+            }
+            return true;
+        }
+
+        internal IEnumerator WildProbe22()
+        {
+            testing = true;
+            mute = true; page = 0;
+            float oldStep = Time.captureDeltaTime;
+            Time.captureDeltaTime = 1f / 30;
+            wildShots22 = Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
+            if (!string.IsNullOrEmpty(wildShots22)) Directory.CreateDirectory(wildShots22);
+            var end = new WaitForEndOfFrame();
+            yield return null;
+            yield return null;
+            if (Valley.Has("-nowild22"))
+            {
+                WildCheck22(wildCells22 == null && wildModels22 == null && wildSignals22 == null && wildFrames22 == 0,
+                    "disabled without resources or updates");
+                Time.captureDeltaTime = oldStep;
+                Application.Quit(wildFails22 == 0 ? 0 : 2);
+                yield break;
+            }
+            WildCheck22(!Valley.Classic && wildModels22 != null && (Valley.Headless || wildModels22.Ready),
+                "startup and instancing (use -detail with -amherstTest)");
+            if (wildCells22 == null) { Time.captureDeltaTime = oldStep; Application.Quit(2); yield break; }
+
+            WildVisitProbe22(new Vector2(662, -1016));
+            for (int i = 0; i < 330; i++)
+            {
+                yield return null;
+                if (i > 80 && WildPick22(K22.Squirrel) != null && WildPick22(K22.Cat) != null && WildPick22(K22.Crow) != null) break;
+            }
+            var cat = WildPick22(K22.Cat);
+            WildCheck22(WildGrounded22(cat) && cat.site.deck > data.Height(cat.site.a) + .14f, "porch cat above grade");
+            if (cat != null)
+            {
+                WildLook22(cat, 3);
+                yield return null;
+                if (!Valley.Headless) { yield return end; WildPicture22("porch"); }
+            }
+            var squirrel = WildPick22(K22.Squirrel);
+            if (squirrel != null && squirrel.state != WildState22.Feeding)
+            {
+                foreach (var area in wildCells22)
+                    if (area.tile != null)
+                        foreach (var group in area.groups)
+                            if (group.kind == K22.Squirrel && group.shown && group.count > 0 &&
+                                group.state == WildState22.Feeding && group.cool <= 0) squirrel = group;
+            }
+            WildCheck22(WildGrounded22(squirrel), "squirrel lawn");
+            if (squirrel != null)
+            {
+                WildLook22(squirrel, 3.5f);
+                yield return null;
+                if (!Valley.Headless) { yield return end; WildPicture22("lawn"); }
+                bool calmSquirrel = squirrel.state == WildState22.Feeding && squirrel.cool <= 0;
+                WildShot22(squirrel.site.a);
+                bool froze = false, ran = false, curled = false;
+                float first = 0;
+                for (int i = 0; i < 165; i++)
+                {
+                    yield return null;
+                    var b = squirrel.bodies[0];
+                    if (squirrel.state == WildState22.Freeze) froze = true;
+                    if (b.speed > 2) ran = true;
+                    if (b.feet.y > b.b.y + .6f && (WildMap22(b.feet) - squirrel.site.root).magnitude < squirrel.site.radius + .1f)
+                    {
+                        float angle = Heading(WildMap22(b.feet) - squirrel.site.root) * Mathf.Rad2Deg;
+                        if (first == 0) first = angle;
+                        if (Mathf.Abs(Mathf.DeltaAngle(first, angle)) > 90) curled = true;
+                    }
+                    if (squirrel.state == WildState22.Perched) break;
+                }
+                WildCheck22(calmSquirrel && froze && ran && curled && squirrel.state == WildState22.Perched, "freeze, dash and spiral");
+                WildLook22(squirrel, 3);
+                yield return null;
+                if (!Valley.Headless) { yield return end; WildPicture22("trunk"); }
+            }
+            WildCheck22(WildPick22(K22.Crow) != null, "crow flock");
+            WildVisitProbe22(new Vector2(-398, 1650));
+            for (int i = 0; i < 280; i++)
+            {
+                yield return null;
+                if (i > 90 && WildPick22(K22.Pigeon) != null && Array.Exists(wildDogs22, dog => dog.active)) break;
+            }
+            bool retired = true;
+            foreach (var area in wildCells22)
+                if (area.tile != null && town.Tile(Origin(area.tile.cell) + Vector2.one * 72) != area.tile) retired = false;
+            WildCheck22(retired && WildPick22(K22.Deer) == null && WildPick22(K22.Deer, true) == null,
+                "teleport retains only resident habitat, no noon deer");
+            int walker = -1;
+            for (int i = 0; i < wildDogs22.Length; i++)
+            {
+                var dog = wildDogs22[i];
+                if (!dog.active || !folks[dog.owner].alive || dog.id != folks[dog.owner].id) continue;
+                if ((WildHand22(folks[dog.owner]) - dog.feet).sqrMagnitude < 5 && folkWalks.Kind(WildMap22(dog.feet)) == FolkWalks.Walk)
+                { walker = i; break; }
+            }
+            WildCheck22(walker >= 0, "dog and owner's wrist on a public walk");
+            if (walker >= 0)
+            {
+                var dog = wildDogs22[walker];
+                HoldCamera(dog.feet + dog.facing * new Vector3(3, 1.2f, 2), dog.feet + Vector3.up * .85f, 44);
+                yield return null;
+                if (!Valley.Headless) { yield return end; WildPicture22("lead"); }
+            }
+            var flock = WildPick22(K22.Pigeon);
+            if (flock == null)
+            {
+                WildVisitProbe22(new Vector2(-380, 1770));
+                for (int i = 0; i < 230 && (i < 30 || WildPick22(K22.Pigeon) == null); i++) yield return null;
+                flock = WildPick22(K22.Pigeon);
+            }
+            WildCheck22(flock != null && flock.count >= 3, "downtown pigeons");
+            if (flock != null)
+            {
+                for (int i = 0; i < 390 && (flock.state != WildState22.Feeding || flock.cool > 0); i++) yield return null;
+                var from = flock.bodies[0].feet;
+                var originalSite = flock.site;
+                int originalSeed = flock.seed;
+                WildLook22(flock, 5);
+                yield return null;
+                if (!Valley.Headless) { yield return end; WildPicture22("common"); }
+                bool settled = flock.state == WildState22.Feeding && flock.cool <= 0 && flock.count >= 3;
+                WildShot22(WildMap22(from));
+                bool tookOff = false, glide = false, banked = false, pictured = false;
+                for (int i = 0; i < 280; i++)
+                {
+                    yield return null;
+                    int airborne = 0;
+                    for (int j = 0; j < flock.count; j++) if (flock.bodies[j].flight > .95f) airborne++;
+                    if (airborne == flock.count) tookOff = true;
+                    var b = flock.bodies[0];
+                    if (b.flight > .95f && b.flap < .15f) glide = true;
+                    if (b.feet.y > from.y + 10 && Mathf.Abs((b.facing * Vector3.right).y) > .2f) banked = true;
+                    if (tookOff && !pictured && b.feet.y > from.y + 9)
+                    {
+                        WildLook22(flock, 8); pictured = true;
+                        yield return null;
+                        if (!Valley.Headless) { yield return end; WildPicture22("flight"); }
+                    }
+                    if (tookOff && flock.state == WildState22.Feeding) break;
+                }
+                WildCheck22(settled && tookOff && glide && banked, "shot flushes the whole flock, banking and gliding");
+                WildCheck22(WildGrounded22(flock) && (flock.bodies[0].feet - from).magnitude > 10, "landing on a different dry patch");
+                WildLook22(flock, 5);
+                for (int i = 0; i < 30; i++) yield return null;
+                long bytes = wildBytes22, ticks = wildTicks22;
+                int frames = wildFrames22, calls = 0;
+                for (int i = 0; i < 150; i++) { yield return null; calls += wildModels22.Calls; }
+                double mean = (wildTicks22 - ticks) * 1000.0 / Watch22.Frequency / Math.Max(1, wildFrames22 - frames);
+                WildCheck22(Valley.Headless || calls > 0, "instanced draws " + calls);
+                WildCheck22(wildBytes22 == bytes, "steady managed bytes " + (wildBytes22 - bytes));
+                WildCheck22(wildFrames22 - frames >= 149 && mean < .2, $"steady mean {mean:F4} ms");
+                var returnTo = player;
+                WildVisitProbe22(new Vector2(662, -1016));
+                yield return null;
+                WildVisitProbe22(returnTo);
+                bool replayed = false;
+                for (int i = 0; i < 280 && !replayed; i++)
+                {
+                    yield return null;
+                    var area = wildCells22[WildIndex22(Cell(originalSite.a))];
+                    var same = area.groups[2];
+                    if (area.tile == null || same.count == 0 || same.seed != originalSeed) continue;
+                    replayed = same.site.a == originalSite.a && same.site.b == originalSite.b;
+                    break;
+                }
+                WildCheck22(replayed, "same takeoff and landing sites after reloading");
+            }
+
+            WildVisitProbe22(new Vector2(121, -933), 12, 2);
+            for (int i = 0; i < 180 && (i < 20 || WildPick22(K22.Chicken) == null); i++) yield return null;
+            var hens = WildPick22(K22.Chicken);
+            WildCheck22(WildGrounded22(hens) && WildFarm22(hens.site.a) && WildFarm22(hens.site.b) && Valley.Rain > 0,
+                "Tillson poultry yard in rain");
+            if (hens != null)
+            {
+                WildLook22(hens, 4);
+                yield return null;
+                if (!Valley.Headless) { yield return end; WildPicture22("yard"); }
+            }
+            WildVisitProbe22(new Vector2(153, 548));
+            for (int i = 0; i < 220 && (i < 30 || WildPick22(K22.Goose) == null); i++) yield return null;
+            var geese = WildPick22(K22.Goose);
+            if (geese == null)
+            {
+                WildVisitProbe22(new Vector2(-3421, 5566));
+                for (int i = 0; i < 220 && (i < 30 || WildPick22(K22.Goose) == null); i++) yield return null;
+                geese = WildPick22(K22.Goose);
+            }
+            WildCheck22(geese != null && WildMeadow22(town.Tile(geese.site.a), geese.site.a), "geese at field or shore");
+            if (geese != null)
+            {
+                for (int i = 0; i < 510 && (geese.state != WildState22.Feeding || geese.cool > 0); i++) yield return null;
+                WildLook22(geese, 9);
+                yield return null;
+                if (!Valley.Headless) { yield return end; WildPicture22("geese"); }
+                // Move the parked car near the flock without rebuilding it.
+                player = parked = WildMap22(geese.bodies[0].feet) - Vector2.right * 25;
+                heading = parkedHeading = Mathf.PI * .5f;
+                bool onGround = geese.count >= 3 && geese.state == WildState22.Feeding && geese.cool <= 0;
+                castTaps.Add(Key.E);
+                yield return null;
+                castTaps.Remove(Key.E);
+                bool horn = rag10HornWait > 0 && geese.bodies[0].flight == 0;
+                for (int i = 0; i < 55 && geese.bodies[0].flight < .8f; i++) yield return null;
+                WildCheck22(onGround && horn && geese.bodies[0].flight >= .8f, "parked horn flushes geese");
+            }
+
+            var notice = new WildNotice22 { closest = float.PositiveInfinity };
+            WildApproach22(ref notice, Vector2.right * 10, 1.5f, Vector2.right, true, false, false, false);
+            bool calm = !notice.alarm;
+            WildApproach22(ref notice, Vector2.right * 10, 3.8f, Vector2.right, true, false, false, false);
+            WildCheck22(calm && notice.alarm, "runner at ten metres, walker only watched");
+            notice = default;
+            WildApproach22(ref notice, Vector2.right * 30, 24, Vector2.right, false, false, true, true);
+            WildCheck22(notice.beam && notice.unsafeRoad, "late approach is unsafe for crossing");
+
+            WildGroup22 doe = null;
+            var approaches = new[] { new Vector2(-2029.37f, 4580.90f), new Vector2(-4561.39f, -4486.34f),
+                new Vector2(-3473.59f, -839.59f) };
+            foreach (var at in approaches)
+            {
+                WildVisitProbe22(at, 21);
+                for (int i = 0; i < 350; i++)
+                {
+                    yield return null;
+                    doe = WildPick22(K22.Deer, true);
+                    if (doe != null && doe.state == WildState22.Feeding && doe.cool <= 0) break;
+                    doe = null;
+                }
+                if (doe != null) break;
+            }
+            WildCheck22(WildGrounded22(doe) && Valley.Night > .5f, "night deer at a rural crossing");
+            if (doe != null)
+            {
+                WildLook22(doe, 6);
+                yield return null;
+                if (!Valley.Headless) { yield return end; WildPicture22("verge"); }
+                var tile = town.Tile(doe.site.a);
+                var road = data.Nearest(tile, (doe.site.a + doe.site.b) * .5f);
+                var axis = Direction(road.heading);
+                var approach = data.Nearest(town.Tile(road.point - axis * 52), road.point - axis * 52);
+                ParkPhysics();
+                player = parked = approach.point;
+                heading = parkedHeading = Heading(road.point - player);
+                speed = 11;
+                Engage();
+                bool lit = false, froze = false, bounded = false, entered = false;
+                float warning = 0;
+                for (int i = 0; i < 140; i++)
+                {
+                    yield return null;
+                    var b = doe.bodies[0];
+                    if (doe.notice.beam) lit = true;
+                    if (doe.state == WildState22.Freeze && b.alert > .85f && b.speed < .12f) froze = true;
+                    if (doe.state == WildState22.Moving && b.speed > 4) bounded = true;
+                    if (!entered) warning += Valley.Dt;
+                    var lane = data.Nearest(tile, WildMap22(b.feet));
+                    if (lane.distance < lane.width) { entered = true; break; }
+                }
+                WildCheck22(lit && froze && bounded, "headlight freeze and bound");
+                WildCheck22(entered && warning > 1.2f, $"crossing warning {warning:F2} s");
+                if (entered)
+                {
+                    // A controlled intercept with the real driven chassis,
+                    // at a known speed and bearing. No synthetic damage call.
+                    ParkPhysics();
+                    var hit = WildMap22(doe.bodies[0].feet);
+                    player = parked = hit - axis * (shellShift + shellLength * .5f);
+                    heading = parkedHeading = road.heading;
+                    speed = 14;
+                    Engage();
+                    int dents = crash8DentHits;
+                    float depth = Crash8Deepest;
+                    WildLook22(doe, 6);
+                    yield return null;
+                    WildCheck22(doe.struck > 0 && speed < 13.5f && crash8DentHits > dents, "impact slows the chassis and queues a dent");
+                    for (int i = 0; i < 3; i++) yield return null;
+                    WildCheck22(doe.bodies[0].impact > .5f, "brief stumble");
+                    if (!Valley.Headless) { yield return end; WildPicture22("crossing"); }
+                    ParkPhysics();
+                    speed = 0;
+                    for (int i = 0; i < 40; i++) yield return null;
+                    WildCheck22(Crash8Deepest > depth, $"panel deformation {Crash8Deepest:F4} m");
+                    WildCheck22(doe.bodies[0].impact == 0 && crash8DentHits == dents + 1, "one brief impact");
+                }
+            }
+            double average = wildTicks22 * 1000.0 / Watch22.Frequency / Math.Max(1, wildFrames22);
+            WildCheck22(!wildFault22 && wildFrames22 > 200 && average < .2,
+                $"whole tour {average:F4} ms mean over {wildFrames22} frames, {wildBytes22} managed bytes");
+            ReleaseCamera();
+            Time.captureDeltaTime = oldStep;
+            Debug.Log(wildFails22 == 0 ? "PROBE PASS wild22 complete" : "PROBE FAIL wild22 total " + wildFails22);
+            Application.Quit(wildFails22 == 0 ? 0 : 2);
+        }
+    }
+}

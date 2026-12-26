@@ -1028,6 +1028,7 @@ namespace Amherst
             "-street13Probe",
             "-talk16Probe",
             "-triumphProbe",
+            "-wild22Probe",
             "triumphProbe",
         };
         IEnumerator DriveTest(){
