@@ -40,10 +40,10 @@ namespace Amherst
                 yield return null;
             }
         }
-        // The stock drive check starts in the same frame as the hooks: stop it, then run.
+        // The stock drive check stays out of the way (ownTests in PlayCheck.cs). Never StopAllCoroutines here:
+        // the game is still starting, and it would never get ready.
         IEnumerator Missions13ProbeTake(){
-            yield return null;
-            StopAllCoroutines();
+            while(!ready)yield return null;
             StartCoroutine(Missions13Clock());
             StartCoroutine(Missions13Probe());
         }
