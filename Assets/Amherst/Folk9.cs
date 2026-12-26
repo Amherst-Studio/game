@@ -144,6 +144,7 @@ namespace Amherst
             s.left.Clear();s.right.Clear();
         }
         Folk9Clip Folk9Idle(Folk f,Folk9Library.Set set){
+            if(memory22!=null && TalkClip22(f,set) is Folk9Clip clip22)return clip22;
             bool odd=(f.id&1)==1;
             if(f.state==FolkState.Waiting)return set[odd?"idle_waiting_01":"idle_look_around_01"];
             if(f.act==Doing.Phone)return set[(f.id%3)==0?"cell_phone_talk_01":"cell_phone_textmessage"];
@@ -211,6 +212,7 @@ namespace Amherst
                 float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
                 if(Mathf.Abs(to)<70){yaw=to*.7f;weight=1;}
             }
+            TalkLook22(f,ref yaw,ref weight,dt);
             if(weight>0)rig.head.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*rig.head.rotation;
             float limit=s.gait.move>.5f?.24f:.12f;
             byte down=s.gait.contact;

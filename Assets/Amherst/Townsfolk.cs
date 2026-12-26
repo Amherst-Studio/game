@@ -147,6 +147,7 @@ namespace Amherst
         void FolkRemove(int i){
             var f=folks[i];
             f.seasonWet22=f.seasonJump22=f.seasonLift22=0;
+            if(memory22!=null){TalkForget22(i);f.glanceUntil22=f.glanceYaw22=f.gestureUntil22=0;}
             if(f.rag!=null){Rag10End(f.rag);f.rag=null;}
             if(f.near>=0)FolkRelease(f.near);
             if(f.partner>=0&&folks[f.partner].partner==i)folks[f.partner].partner=-1;
@@ -387,6 +388,7 @@ namespace Amherst
             if(Rag10On&&Rag10Step(f,dt))return;
             if(RoutineOn22&&RoutineFoot22(f,dt))return;
             if(f.act==Doing.Bus&&MannersPassenger22(index,f,dt))return;
+            if(TalkStand22(index,f,dt))return;
             if(f.state==FolkState.Sitting){f.pace=0;f.vel=default;return;}
             float aside=0;
             bool follows=StreetLife&&StreetFollow(f,ref wanted,ref aside,dt);

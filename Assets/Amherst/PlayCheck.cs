@@ -1031,6 +1031,7 @@ namespace Amherst
             "-skills16Probe",
             "-street13Probe",
             "-talk16Probe",
+            "-talk22Probe",
             "-triumphProbe",
             "-wild22Probe",
             "triumphProbe",

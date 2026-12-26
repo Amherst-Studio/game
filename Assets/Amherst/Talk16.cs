@@ -131,7 +131,7 @@ namespace Amherst
     }
 
     [DefaultExecutionOrder(85)]
-    public sealed class Talk16Host : MonoBehaviour
+    public sealed partial class Talk16Host : MonoBehaviour
     {
         internal const int Talk16Categories = 9;
         internal const int Talk16MaxLineChars = 46;
@@ -288,6 +288,7 @@ namespace Amherst
 
         void Update()
         {
+            if (TalkUpdate22()) return;
             if (talk16Failed) return;
             try
             {
@@ -348,6 +349,7 @@ namespace Amherst
 
         void OnGUI()
         {
+            if (TalkGui22()) return;
             if (talk16Failed || !talk16Ready || !talk16Active || talk16Game == null || Valley.Headless) return;
             if (UnityEngine.Event.current == null || UnityEngine.Event.current.type != EventType.Repaint) return;
             if (!talk16ProbeMode && Valley.Off("talk")) return;
