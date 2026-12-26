@@ -134,7 +134,7 @@ Each has a `.sh` and a `.ps1` version with the same options. In PowerShell, if s
 | --- | --- |
 | `scripts/bootstrap-worktrees` | Creates `../game-claude`, `-codex`, `-grok` and `-antigravity`, and turns on the hook. Safe to re-run. |
 | `scripts/restore-assets` | Copies the art and map files that are not in Git from `../workspace/Unity`, and brings back any `.meta` files Unity deleted. |
-| `scripts/check-meta.py` | Fails if an asset or folder is in Git without its `.meta` file, and lists them. One Python file for every system. Runs on every pull request; the commit hook warns earlier. |
+| `scripts/check-meta.py` | Fails if an asset or folder is in Git without its `.meta` file, and lists them. One Python file for every system. Runs on every pull request. The commit hook warns earlier, and the push hook blocks. |
 | `scripts/locks` | Shows what each agent has claimed. |
 | `scripts/fast-merge` | Rebases every `agent/*` branch onto the default branch, pushes them and lists conflicts, including between two agents. `--dry-run` pushes nothing. |
 
