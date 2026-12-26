@@ -98,7 +98,7 @@ namespace Amherst {
                 Cull(body,pelvis);
             }
             // Traveler 0 is the hero, the others are townspeople.
-            public CastRig(int id,Transform store):this(People20Traveler(id),store,id){}
+            public CastRig(int id,Transform store):this(People20Traveler(id),store,id){if(id==3)person.Wear(0);}   // Candido: white shirt, jeans
             static void Cull(Transform body,Transform pelvis){
                 foreach(var skin in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
                 skin.updateWhenOffscreen=false;

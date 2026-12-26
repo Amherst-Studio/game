@@ -38,6 +38,7 @@ namespace Amherst
         // The one the player is: the hero, or a townsperson (1 is a woman, as the seats and strides expect).
         static GameObject People20Traveler(int id){
             var source=people20.source;
+            if(id==3)foreach(var one in source.people)if(one.prefab.name=="Omari")return one.prefab;   // Candido
             return id==0?source.hero.prefab:source.people[People20Body(id*7+1,id==1)].prefab;
         }
         static int People20Body(int hash,bool female){

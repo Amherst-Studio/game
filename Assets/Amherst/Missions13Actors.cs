@@ -105,8 +105,8 @@ namespace Amherst
                 if(!Missions13PlayerIsCandido()){
                     // The same man the player can be.
                     body.candido=true;
-                    body.rig=new CastRig(3,t,travelers[3]);body.rig.body.gameObject.SetActive(true);
-                    body.rig.idle.Apply(body.rig.joints,0);
+                    body.rig=new CastRig(3,t);body.rig.body.gameObject.SetActive(true);
+                    body.rig.idle.Apply(0);
                     Missions13Wear13(body,wear);
                     return body;
                 }
@@ -232,8 +232,8 @@ namespace Amherst
                 body.clock+=dt;
                 body.move=Mathf.MoveTowards(body.move,speed>.15f?1:0,dt*3);
                 var own=body.rig;
-                if(body.move<.5f)own.idle.Apply(own.joints,Mathf.Repeat(body.clock/own.idle.duration,1));
-                else{body.phase=Mathf.Repeat(body.phase+speed*dt/1.5f,1);own.walk.Apply(own.joints,body.phase);}
+                if(body.move<.5f)own.idle.Apply(Mathf.Repeat(body.clock/own.idle.duration,1));
+                else{body.phase=Mathf.Repeat(body.phase+speed*dt/1.5f,1);own.walk.Apply(body.phase);}
                 // He talks with his whole head.
                 if(talking)own.head.localRotation*=Quaternion.Euler(Mathf.Sin(body.clock*7)*6,Mathf.Sin(body.clock*3.1f)*9,0);
                 return;

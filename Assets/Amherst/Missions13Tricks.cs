@@ -366,7 +366,7 @@ namespace Amherst
             rig.body.localPosition=Vector3.zero;rig.body.localRotation=Quaternion.identity;
             if(body.candido){
                 var track=sits?rig.seat:rig.idle;
-                track.Apply(rig.joints,Mathf.Repeat(body.clock/track.duration,1));
+                track.Apply(Mathf.Repeat(body.clock/track.duration,1));
                 if(sits)rig.body.position+=root.position-rig.pelvis.position;
             }else{
                 Missions13Pose(body,0,Missions13Speaking(a.name),dt);

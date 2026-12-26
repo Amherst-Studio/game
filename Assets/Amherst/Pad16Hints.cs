@@ -33,6 +33,12 @@ namespace Amherst
             made=Word(made,"F   Get out",Pad16Hints.Name("Y")+"   Get out");
             made=Word(made,"F   Let me out",Pad16Hints.Name("Y")+"   Let me out");
             made=Word(made,"O   PHONE",Pad16Hints.Name("D-up")+"   PHONE");
+            made=Word(made,"H DRAW",Pad16Hints.Name("D-down")+" DRAW");
+            made=Word(made,"H SHEATH",Pad16Hints.Name("D-down")+" SHEATH");
+            made=made.Replace("H to draw",Pad16Hints.Name("D-down")+" to draw");
+            made=made.Replace("Press H","Press "+Pad16Hints.Name("D-down"));
+            made=made.Replace("(E / 1)","("+talk+" / LB+1)");
+            made=made.Replace("(2 / Click)","(LB+2 / "+Name("X")+")");
             made=Word(made,"N   TRAVELER","LB   TRAVELER");
             made=made.Replace("TAB   INSPECT","LB   INSPECT");
             made=made.Replace("TAB   BACK",Pad16Hints.Name("B")+"   BACK");
@@ -132,6 +138,7 @@ namespace Amherst
             if(which=="Menu")return "Menu";
             if(which=="View")return "View";
             if(which=="D-up")return "D-up";
+            if(which=="D-down")return "D-down";
             if(which=="D-right")return "D-right";
             if(which=="RT")return kind==1?"R2":kind==2?"ZR":"RT";
             if(which=="LT")return kind==1?"L2":kind==2?"ZL":"LT";

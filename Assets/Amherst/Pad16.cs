@@ -19,7 +19,7 @@ using UnityEngine.InputSystem.LowLevel;
 // E            D-pad right                     hold left stick click horn       —                         shop close uses E
 // F            Y                               Y get out                        Y                         —
 // G            wheel Guided                    wheel Guided                     —                         —
-// H            —                               wheel Home                       —                         —
+// H            D-pad down knife                wheel Home                       —                         —
 // I            wheel Activities                wheel Activities                 —                         —
 // J            wheel Journal                   wheel Journal                    —                         —
 // K            —                               wheel Paint                      —                         —
@@ -133,7 +133,7 @@ namespace Amherst
         Font pad17Normal,pad17Bold;
         int pad17KeysKind=-1;
         string[] pad17PadKeys;
-        static readonly string[] Pad17PadDoes={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone",
+        static readonly string[] Pad17PadDoes={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone   /   knife",
             "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -346,6 +346,7 @@ namespace Amherst
                 if(eastTap)Pad16Mark(Key.Escape,true);
                 if(dR&&!pad16DpadRWas)Pad16Mark(Key.E,true);
                 if(dR)Pad16HoldKey(Key.E);      // the second choices are "hold E"
+                if(dD&&!pad16DpadDWas)Pad16Mark(Key.H,true);      // draw / put away knife
                 if(rs)Pad16HoldKey(Key.Q);
                 if(lsTap)Pad16Mark(Key.Space,true);
                 pad16LookYaw=right.x;pad16LookPitch=right.y;
@@ -619,7 +620,7 @@ namespace Amherst
             if(pad17PadKeys==null||pad17KeysKind!=kind){
                 pad17KeysKind=kind;
                 string a=Pad16Hints.Name("A"),b=Pad16Hints.Name("B"),x=Pad16Hints.Name("X"),y=Pad16Hints.Name("Y");
-                pad17PadKeys=new[]{"Left stick   /   triggers",a,y,"Right stick","D-pad right   /   L-stick click","View   /   D-pad up",x+"   /   "+b,"LB + stick","RB + stick"};
+                pad17PadKeys=new[]{"Left stick   /   triggers",a,y,"Right stick","D-pad right   /   L-stick click","View   /   D-pad up   /   down",x+"   /   "+b,"LB + stick","RB + stick"};
             }
             pad16Style.alignment=TextAnchor.MiddleLeft;
             for(int i=0;i<pad17PadKeys.Length;i++){
@@ -787,7 +788,7 @@ namespace Amherst
                 if(missions13Offer>=0||missions13!=null&&missions13.State==Activities.State.Stopped)return 2;
                 if(missions13!=null&&missions13.Question!=null)return Mathf.Min(4,missions13.Question.Options.Length);
                 var events=Events16Host.Live;
-                return events!=null&&events.Events16Asking?3:0;
+                return events!=null&&events.Events16Asking?events.Events16AskCount:0;
             }
         }
         internal Vector2 Pad16Player=>player;
