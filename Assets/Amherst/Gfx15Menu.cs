@@ -58,7 +58,7 @@ namespace Amherst
             s=Gfx15Row(ref y,left,"Upscaler",active==Gfx15UpscalerId()?Gfx15UpscalerName():"Auto, "+gfx15Upscalers.Find(u=>u.id==active).name);
             if(s!=0){o.upscaler=gfx15Upscalers[Turn(at,s,gfx15Upscalers.Count)].id;changed=true;}
             Own(ref o.mode,Gfx15Row(ref y,left,"Upscaler mode",Gfx15Modes[o.mode]),6);
-            if(o.mode>0&&Gfx15Temporal(active))Gfx15Row(ref y,left,"Anti-aliasing",active=="unity.stp"?"Set by STP":"Set by MetalFX",true);
+            if(o.mode>0&&Gfx15Temporal(active))Gfx15Row(ref y,left,"Anti-aliasing",active=="unity.stp"?"Set by STP":active==Dlss?"Set by DLSS":"Set by MetalFX",true);
             else Own(ref o.aa,Gfx15Row(ref y,left,"Anti-aliasing",Gfx15AA[o.aa]),Gfx15AA.Length);
             Own(ref o.gi,Gfx15Row(ref y,left,"Global illumination",new[]{"Off","On","High"}[o.gi]),3);
             Own(ref o.reflect,Gfx15Row(ref y,left,"Reflections",new[]{"Off","On","High"}[o.reflect]),3);

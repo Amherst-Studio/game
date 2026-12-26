@@ -50,6 +50,7 @@ namespace Amherst
                     case "unity.point":gfx15Upscalers.Add((id,"Nearest"));break;
                     case "amd.fsr1":if(FSRUtils.IsSupported())gfx15Upscalers.Add((id,"FSR 1"));break;
                     case "unity.stp":if(STP.IsSupported())gfx15Upscalers.Add((id,"STP"));break;
+                    case Dlss:if(Dlss20())gfx15Upscalers.Add((id,"NVIDIA DLSS"));break;
                     case MetalTemporal:if(MetalFX18(true))gfx15Upscalers.Add((id,"MetalFX Temporal"));break;
                     case MetalSpatial:if(MetalFX18(false))gfx15Upscalers.Add((id,"MetalFX Spatial"));break;
                 }
@@ -67,14 +68,34 @@ namespace Amherst
             return false;
 #endif
         }
-        // "Auto" on a Mac: a picture drawn smaller than the screen goes through MetalFX and is not just stretched.
+        // NVIDIA's upscaler, which Unity brings along for Windows (com.unity.modules.nvidia); RTX cards only. At native
+        // resolution it only smooths edges (DLAA). Off with -nodlss.
+        const string Dlss="nvidia.dlss4";
+        static bool Dlss20(){
+#if ENABLE_NVIDIA
+            return !Valley.Off("dlss")&&SystemInfo.graphicsDeviceVendor.IndexOf("nvidia",StringComparison.OrdinalIgnoreCase)>=0&&
+                new DLSSIUpscaler().isSupportedOnDevice;
+#else
+            return false;
+#endif
+        }
+        // DLSS sets the size it draws at by its own quality level, not by the render scale. The pipeline makes the options
+        // object itself and hands it to nobody, hence the search.
+        void Dlss20Quality(){
+#if ENABLE_NVIDIA
+            var level=new[]{UnityEngine.NVIDIA.DLSSQuality.DLAA,UnityEngine.NVIDIA.DLSSQuality.DLAA,UnityEngine.NVIDIA.DLSSQuality.MaximumQuality,
+                UnityEngine.NVIDIA.DLSSQuality.Balanced,UnityEngine.NVIDIA.DLSSQuality.MaximumPerformance,UnityEngine.NVIDIA.DLSSQuality.UltraPerformance}[gfx15.mode];
+            foreach(var options in Resources.FindObjectsOfTypeAll<DLSSOptions>())options.dlssQualityMode=level;
+#endif
+        }
+        // "Auto": a picture drawn smaller than the screen goes through DLSS or MetalFX where the computer has it and is not just stretched.
         string Gfx15Active(){
             string id=Gfx15UpscalerId();
             if(id!="unity.auto"||gfx15.mode<2)return id;
-            foreach(var best in new[]{MetalTemporal,MetalSpatial})if(gfx15Upscalers.Exists(u=>u.id==best))return best;
+            foreach(var best in new[]{Dlss,MetalTemporal,MetalSpatial})if(gfx15Upscalers.Exists(u=>u.id==best))return best;
             return id;
         }
-        static bool Gfx15Temporal(string id)=>id=="unity.stp"||id==MetalTemporal;
+        static bool Gfx15Temporal(string id)=>id=="unity.stp"||id==MetalTemporal||id==Dlss;
         int Gfx15Index()=>Mathf.Max(0,gfx15Upscalers.FindIndex(u=>u.id==gfx15.upscaler));
         string Gfx15UpscalerId()=>gfx15Upscalers[Gfx15Index()].id;
         string Gfx15UpscalerName()=>gfx15Upscalers[Gfx15Index()].name;
@@ -85,6 +106,7 @@ namespace Amherst
                 gfx15.upscaler=id="unity.auto";
                 gfx15Pipeline.SetUpscaler(id);
             }
+            if(id==Dlss)Dlss20Quality();
             gfx15Asset.renderScale=Gfx15Scale[gfx15.mode];
             gfx15Asset.fsrOverrideSharpness=id=="amd.fsr1";
             gfx15Asset.fsrSharpness=gfx15.sharp;
