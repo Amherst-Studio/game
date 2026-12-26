@@ -343,10 +343,10 @@ namespace Amherst
             }
         }
         void StreetTick(Vector2 eye,float dt,bool filled){
-            StreetFurnish(eye);
+            long h17=Load13.Begin();StreetFurnish(eye);Load13.End(Load13.FolkFurnish,h17);
             if((anchorClock-=dt)>0&&!filled)return;
             anchorClock=.6f;
-            StreetAnchors(eye,filled);
+            h17=Load13.Begin();StreetAnchors(eye,filled);Load13.End(Load13.FolkAnchors,h17);
         }
 
         // ------------------------------------------------------------ side by side

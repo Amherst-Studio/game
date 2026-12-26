@@ -22,6 +22,13 @@ namespace Amherst
         int made18Frame=-1,made18,told18;float sweep18;
         Transform root18;
 
+        // How far trees stand as objects, by the tree option (Low to Ultra). 1 is what was measured, the others are guesses.
+        static readonly float[] Pace17Reach={.7f,1,1.25f,1.5f};
+        float pace17Reach=1;
+        internal void Pace17Trees(int level)=>pace17Reach=Pace17Reach[Mathf.Clamp(level,0,3)];
+        // 0 without the new trees.
+        internal float Pace17TreeReach()=>kinds18==null?0:pace17Reach;
+
         void LoadTrees18(){
             string[] names={"StreetTreeGold","StreetTreeAmber","StreetTreeGreen","StreetTreeRed","WhitePineTree","HemlockTree"};
             kinds18=new Kind18[names.Length];
@@ -58,7 +65,7 @@ namespace Amherst
             if(stand18.ContainsKey(at))return;
             int which=Which18(tree.model13,at.x,at.y);var kind=kinds18[which];
             var pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out float tall);
-            float near=Mathf.Max(6*tall,60);      // the last level starts about there
+            float near=Mathf.Max(6*tall,60)*pace17Reach;      // at 1 the last level starts about there
             if(range<near*near){
                 if(made18Frame!=Time.frameCount){made18Frame=Time.frameCount;made18=0;}
                 if(made18++<(Time.timeSinceLevelLoad<20?60:3)){

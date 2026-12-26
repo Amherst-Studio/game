@@ -128,8 +128,12 @@ namespace Amherst
         public Vector2 LanePoint(int road,Vector2 p,Vector2 dir,bool turn=false){
             if(OnMain(road)&&Mathf.Abs(dir.x)>.65f)
                 return new Vector2(p.x,controls.MainLane(p.x,dir.x>0,turn));
-            return p+new Vector2(-dir.y,dir.x)*RightLane(road,p,dir.x);
+            float offset=RightLane(road,p,dir.x);
+            // Beside parked cars both directions move to the free side (Parking17Plan.cs).
+            if(parking17!=null)offset+=parking17.Delta(road,p,dir,offset);
+            return p+new Vector2(-dir.y,dir.x)*offset;
         }
+        internal Parking17Plan parking17;
         public float RightLane(int i,Vector2 position,float east=0){
             // The quad road has one clear travel path. Its wider bays
             // are clustered on the library and chapel sides of the loop.
@@ -298,6 +302,7 @@ namespace Amherst
                 stops[i]=new Stop{position=new Vector2((float)s[0],(float)s[1]),heading=(float)s[2],
                     name=(string)s[3],area=(string)s[4],note=(string)s[5],a=(int)s[6],b=(int)s[7]};
             }
+            if(!Valley.Has("-noparking17")&&!Valley.Off("streetlife")&&!Valley.Off(Valley.Sys.Traffic))parking17=new Parking17Plan(this);
             using(var br=new BinaryReader(File.OpenRead(Path.Combine(root,"kit.bin"))))
                 while(br.BaseStream.Position<br.BaseStream.Length)models.Add(br.ReadBytes(br.ReadInt32()));
         }
@@ -420,7 +425,7 @@ namespace Amherst
                             if(n==0)throw new EndOfStreamException("Truncated tile geometry");
                             pos+=n;
                         }
-                        tile.surfaces=Neighborhood.DecodeSurface(mesh,-3,size,staging);
+                        tile.surfaces=Neighborhood.DecodeSurface(mesh,-3,size,staging,(v,n)=>Kerb17.Raise(v,n,this,cell));
                     }
                 }
             }
@@ -669,7 +674,7 @@ namespace Amherst
                         end=id;id=from;
                     }
                     if((p-point).sqrMagnitude>12)path.Add(point);
-                    path.Reverse();return path;
+                    path.Reverse();parking17?.Bend(path);return path;
                 }
                 foreach(int next in links[id]){
                     if(banned.Contains((id,next)))continue;

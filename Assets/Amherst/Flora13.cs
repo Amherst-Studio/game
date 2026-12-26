@@ -67,6 +67,7 @@ namespace Amherst {
         }
         void ReadFlora13(){
             var clock=System.Diagnostics.Stopwatch.StartNew();
+            Shader.SetGlobalFloat("_TreeSway",Arg13("-f13sway",Valley.Off("treesway")?0:1));
             var leafBase=Resources.Load<Material>("Flora13/Flora13Leaf");
             var barkBase=Resources.Load<Material>("Flora13/Flora13Bark");
             if(!leafBase||!barkBase||!leafBase.shader.isSupported)throw new InvalidDataException("no plant material");
@@ -82,8 +83,11 @@ namespace Amherst {
                 // their backs keep the front's normal, so they would otherwise gleam near white.
                 float turn13=isLeaf?Arg13("-f13turn",.6f):0;
                 float smooth13=Arg13("-f13smooth",-1);if(isLeaf&&smooth13>=0)mat.SetFloat("_Smoothness",smooth13);
-                mat.SetVector("_Flora13Ceil",!isLeaf?new Vector4(.30f,.45f,.3f,turn13):name.StartsWith("conifer",StringComparison.Ordinal)?new Vector4(.09f,.16f,.08f,turn13):
-                    name.StartsWith("shrub",StringComparison.Ordinal)?new Vector4(.22f,.40f,.2f,turn13):new Vector4(.34f,.55f,.2f,turn13));
+                // z is the share of the sky mirrored (PlantSurface turns it into the Specular colour); -f13mirror 1 gives every card and trunk the full share.
+                var ceil13=!isLeaf?new Vector4(.30f,.45f,.3f,turn13):name.StartsWith("conifer",StringComparison.Ordinal)?new Vector4(.09f,.16f,.08f,turn13):
+                    name.StartsWith("shrub",StringComparison.Ordinal)?new Vector4(.22f,.40f,.2f,turn13):new Vector4(.34f,.55f,.2f,turn13);
+                float mirror13=Arg13("-f13mirror",-1);if(mirror13>=0)ceil13.z=mirror13;
+                mat.SetVector("_Flora13Ceil",ceil13);
                 sets.Add(name,mat);made13.Add(mat);
                 return mat;
             }
@@ -207,7 +211,8 @@ namespace Amherst {
                 if(tree.species<18)m.m13+=.06f;
                 if(Valley.Testing&&d<300*300&&told13[k-Trees13].Count<6&&told13[k-Trees13].Add(new Vector2(m.m03,m.m23)))
                     Debug.Log($"AMHERST plants13 shrub {k+1} at {m.m03:F1} {-m.m23:F1} pose {m.m13:F1}");
-                Levels13(k,ShrubPose13(k,bush,m),d);
+                // By the true distance, as the shader fades: the vegetation option's stretch would leave gaps.
+                Levels13(k,ShrubPose13(k,bush,m),d/gfx15Leaf);
             }
         }
         // Foundation beds (YardCover.cs): kind 0..2 is the house's own shrub.

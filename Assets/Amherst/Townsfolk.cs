@@ -383,18 +383,20 @@ namespace Amherst
             folkCentre=eye;
             if(folkPrefill>0){
                 if(--folkPrefill==0){
-                    FolkCells(eye,true);
+                    long h17=Load13.Begin();FolkCells(eye,true);Load13.End(Load13.FolkRaster,h17);
                     streetFill=true;
                     folkCellsMs=folkWatch.Elapsed.TotalMilliseconds;
-                    folkTarget=FolkWanted(eye);
+                    h17=Load13.Begin();folkTarget=FolkWanted(eye);
                     for(int tries=0;tries<FolkCapacity*2&&folkAlive<folkTarget;tries++)if(!FolkSpawn(eye,true))break;
+                    Load13.End(Load13.FolkCrowd,h17);
                 }
             }else{
-                FolkCells(eye,false);
+                long h17=Load13.Begin();FolkCells(eye,false);Load13.End(Load13.FolkRaster,h17);
                 folkCellsMs=folkWatch.Elapsed.TotalMilliseconds;
                 folkCheck-=dt;
                 if(folkCheck<=0){
                     folkCheck=.25f;
+                    h17=Load13.Begin();
                     folkTarget=FolkWanted(eye);
                     int extra=folkAlive-coop16FarFolk-folkTarget;
                     for(int i=0;i<folks.Length;i++){
@@ -406,6 +408,7 @@ namespace Amherst
                         if(d>FolkRetire||(extra>0&&!seen&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15)){FolkRemove(i);extra--;}
                     }
                     for(int n=0;n<(StreetLife?4:3)&&folkAlive-coop16FarFolk<folkTarget;n++)if(!FolkSpawn(eye,false))break;
+                    Load13.End(Load13.FolkCrowd,h17);
                 }
             }
             if(StreetLife&&folkPrefill==0){
@@ -413,9 +416,10 @@ namespace Amherst
             }
             folkSpawnMs=folkWatch.Elapsed.TotalMilliseconds;
             if(coop16On&&!coop16Client&&folkPrefill==0)Coop16FolkAround();
-            Rag10Tick(dt);
+            long r17=Load13.Begin();Rag10Tick(dt);Load13.End(Load13.FolkRag,r17);r17=Load13.Begin();
             for(int i=0;i<folks.Length;i++)if(folks[i].alive)FolkStep(i,folks[i],dt);
-            FolkPublish();
+            Load13.End(Load13.FolkStep,r17);r17=Load13.Begin();
+            FolkPublish();Load13.End(Load13.FolkPublish,r17);
             folkTickCost=folkWatch.Elapsed.TotalMilliseconds;
         }
         static float FolkTurn(float from,float to,float step){

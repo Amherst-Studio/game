@@ -219,6 +219,8 @@ namespace Amherst {
             if(grass9Grid[k]==0)grass9Grid[k]=Grass9Clear(block,cell,lo+new Vector2(i,j)*.5f,road,.08f)?(byte)1:(byte)2;
             return grass9Grid[k]==1;
         }
+        static readonly bool grassTall17=!Valley.Off("verge17");
+        float Verge17(WorldData.Tile tile,Vector2 p){var near=Data.Nearest(tile,p);return near.distance-near.width;}
         // Which of the four looks belongs at a point.
         int Grass9Kind(WorldData.Tile tile,Vector2 p,bool road,bool homely,bool open){
             Color32 c=tile.At(p);
@@ -227,9 +229,8 @@ namespace Amherst {
             if(Campus10.Lawn(Data,p))return Grass9Mown;
             float wander=Mathf.PerlinNoise(p.x*.31f+11,p.y*.31f+5);
             if(road){
-                var near=Data.Nearest(tile,p);
-                float gap=near.distance-near.width;
-                if(gap<(homely?.35f:1.6f)+wander*(homely?.5f:2.2f))return Grass9Verge;
+                float gap=Verge17(tile,p);
+                if(gap<(!grassTall17?homely?.35f:1.6f:homely?.9f:2.2f)+wander*(homely?.5f:2.2f))return Grass9Verge;
             }
             // Open country is meadow, in broad stands with rough grass between.
             if(open&&!MownField(p))return Mathf.PerlinNoise(p.x*.045f+61,p.y*.045f+23)>.22f?Grass9Field:Grass9Verge;
@@ -300,6 +301,8 @@ namespace Amherst {
             if(!edge)foreach(var t in nearTrunks)if((t.p-p).sqrMagnitude<(t.girth+size*.5f+.2f)*(t.girth+size*.5f+.2f)){edge=true;break;}
             var at=YardPoint(p,out var normal);
             float high=edge?(kind==Grass9Field?.3f:.55f):1;
+            // Tallest right behind the curb, where no mower gets: the street ends at a soft wall.
+            if(road&&grassTall17&&kind==Grass9Verge)high*=1+.55f*Mathf.Clamp01(1.4f-Verge17(patch.tile,p));
             if(kind==Grass9Field)high*=.55f+.9f*Mathf.PerlinNoise(p.x*.13f+27,p.y*.13f+1);
             var m=Matrix4x4.TRS(at,Quaternion.Euler(0,90*(hash/24),0),new Vector3(1,high,1));
             // Sheared to the slope, so blades stay upright with their roots on the ground.
