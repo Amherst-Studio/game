@@ -112,16 +112,13 @@ namespace Amherst
             int fits=Pace17Fit(pace17Hz,pace17Cap.load,.8f,pace17Fastest,pace17Slowest);
             Pace17Line(driveSync<=fits,"pace17 game full pace",FormattableString.Invariant($"drive={driveSync} fits={fits} load={pace17Cap.load:F1} shown={shownSum/Mathf.Max(1,shownCount):F1} patience={pace17Cap.patience:F0} focus={Application.isFocused} background={Application.runInBackground}"));
             Debug.Log(FormattableString.Invariant($"AMHERST pace17 screen {pace17Hz:F0} Hz drive {driveSync} rest {restSync} busy {pace17Work:F2} ms card {pace17Card}"));
-            var args=Environment.GetCommandLineArgs();
-            if(Array.IndexOf(args,"-f13near")<0&&Array.IndexOf(args,"-f13mid")<0&&Array.IndexOf(args,"-f13far")<0){
-                Vector3[] want={new Vector3(12,24,32),new Vector3(20,38,48),new Vector3(30,56,72),new Vector3(40,76,96)};
-                for(int i=0;i<4;i++){
-                    Gfx15Preset(gfx15,i);Gfx15Apply();
-                    yield return null;
-                    var got=town.Pace17TreeBands();
-                    // Without the new plants there are no bands to check.
-                    if(got!=Vector3.zero)Pace17Line(gfx15On&&got==want[i],"pace17 trees "+Gfx15Presets[i],got.ToString());
-                }
+            float[] want={.7f,1,1.25f,1.5f};
+            for(int i=0;i<4;i++){
+                Gfx15Preset(gfx15,i);Gfx15Apply();
+                yield return null;
+                float got=town.Pace17TreeReach();
+                // Without the new trees there is no distance to check.
+                if(got>0)Pace17Line(gfx15On&&got==want[i],"pace17 trees "+Gfx15Presets[i],FormattableString.Invariant($"{got}"));
             }
             Debug.Log($"AMHERST pace17 probe done: {pace17Fails} failed");
             Application.Quit(pace17Fails==0?0:3);
