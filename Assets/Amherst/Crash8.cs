@@ -185,7 +185,7 @@ namespace Amherst
             crash8LastDv=dv;crash8PeakDv=Mathf.Max(crash8PeakDv,dv);
             crash8Impacts++;
             crash8Hot=2.5f;
-            Crash8Shake(dv);
+            Crash8Watch(dv);
             Crash8Burst(point,normal,dv);
             Crash8Dent(point,normal,dv);
             if(crash8SoundWait<=0){crash8SoundWait=.14f;Crash8Sound(point,normal,dv);}
