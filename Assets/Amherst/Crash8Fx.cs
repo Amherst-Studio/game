@@ -148,7 +148,7 @@ namespace Amherst
             if(!ready||!crash8Built||!Crash8On)return;
             Crash8WatchFrames();
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
-            bool paused=page!=0&&!Coop16Runs||cleanFrame;
+            bool paused=page!=0&&!Coop16Runs||World16Frozen;
             float dt=paused?0:Mathf.Min(.066f,Time.deltaTime);
             if(!paused){
                 Crash8Idle(dt);
