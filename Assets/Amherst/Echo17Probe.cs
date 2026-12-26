@@ -63,6 +63,10 @@ namespace Amherst
         bool started;
         float waited;
         int fails,passes,walkJumps;
+        // Of 255, over the figure's own pixels, against the same picture without it. Looked at: at 12.5, in the darkest
+        // place met (deep woods, 12 m, back turned), head, jacket and legs still read as a person at first sight over the
+        // pale ground. Beside the figure the two pictures differ by 0.2 to 2.3, so 10 is well clear of that.
+        const float NightDifference=10,LampsAdd=4;
         Homecoming game;
         Echo17Host host;
         Events16Host events;
@@ -113,6 +117,106 @@ namespace Amherst
             if(!string.IsNullOrEmpty(dir))ScreenCapture.CaptureScreenshot(Path.Combine(dir,name+".png"));
             yield return null;yield return null;
         }
+
+        // ---- what the picture shows ----
+        float seenShare,seenContrast,seenFigure,seenBehind,seenAround,seenLit;
+        int seenPixels;
+        static float Luma(Color32 c)=>.299f*c.r+.587f*c.g+.114f*c.b;
+        static IEnumerator Frames(int n){for(int i=0;i<n;i++)yield return null;}
+        static void Keep(Texture2D picture,string name){
+            string dir=Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
+            if(!string.IsNullOrEmpty(dir))File.WriteAllBytes(Path.Combine(dir,name+".png"),picture.EncodeToPNG());
+        }
+        // The same view three times: as the player has it, with the figure not drawn, and with the figure
+        // painted flat magenta (the depth of everything else still hides it). Its whole outline comes from a
+        // second camera that draws nothing but the figure. Screen text over it counts as hiding it.
+        IEnumerator Measure(string name){
+            seenShare=seenContrast=seenFigure=seenBehind=seenAround=seenLit=0;seenPixels=0;
+            var parts=host.FigureRoot.GetComponentsInChildren<Renderer>(false);
+            if(parts.Length==0||Valley.Cam==null)yield break;
+            yield return Frames(3);
+            yield return new WaitForEndOfFrame();
+            var with=ScreenCapture.CaptureScreenshotAsTexture();
+            yield return null;
+            // Once more without its lamps, to see what they add.
+            host.probeDark=true;
+            yield return Frames(4);
+            yield return new WaitForEndOfFrame();
+            var unlit=ScreenCapture.CaptureScreenshotAsTexture();
+            host.probeDark=false;
+            yield return null;
+            foreach(var r in parts)r.forceRenderingOff=true;
+            yield return Frames(4);
+            yield return new WaitForEndOfFrame();
+            var without=ScreenCapture.CaptureScreenshotAsTexture();
+            yield return null;
+            var paint=Valley.NewMaterial("LitEmissive");
+            paint.SetColor("_BaseColor",Color.black);LitGlow.Shown(paint,new Color(1.6f,0,1.6f));
+            var own=new Material[parts.Length][];
+            for(int i=0;i<parts.Length;i++){
+                parts[i].forceRenderingOff=false;
+                own[i]=parts[i].sharedMaterials;
+                var flat=new Material[own[i].Length];
+                for(int m=0;m<flat.Length;m++)flat[m]=paint;
+                parts[i].sharedMaterials=flat;
+            }
+            yield return Frames(4);
+            yield return new WaitForEndOfFrame();
+            var painted=ScreenCapture.CaptureScreenshotAsTexture();
+            // The outline: the figure alone, drawn by hand on black with nothing in front of it.
+            var plain=new Material(Shader.Find("Hidden/Internal-Colored"));
+            plain.SetColor("_Color",Color.white);plain.SetInt("_ZTest",(int)UnityEngine.Rendering.CompareFunction.Always);
+            plain.SetInt("_ZWrite",0);plain.SetInt("_Cull",0);
+            var sheet=new RenderTexture(painted.width,painted.height,24);
+            var draw=new UnityEngine.Rendering.CommandBuffer();
+            draw.SetRenderTarget(sheet);draw.ClearRenderTarget(true,true,Color.black);
+            draw.SetViewProjectionMatrices(Valley.Cam.worldToCameraMatrix,Valley.Cam.projectionMatrix);
+            foreach(var r in parts)for(int m=0;m<r.sharedMaterials.Length;m++)draw.DrawRenderer(r,plain,m,0);
+            Graphics.ExecuteCommandBuffer(draw);draw.Release();
+            var was=RenderTexture.active;RenderTexture.active=sheet;
+            var outline=new Texture2D(sheet.width,sheet.height,TextureFormat.RGB24,false);
+            outline.ReadPixels(new Rect(0,0,sheet.width,sheet.height),0,0);outline.Apply();
+            RenderTexture.active=was;
+            yield return null;
+            for(int i=0;i<parts.Length;i++)parts[i].sharedMaterials=own[i];
+            sheet.Release();Destroy(sheet);Destroy(paint);Destroy(plain);
+
+            var a=with.GetPixels32();var b=without.GetPixels32();var c=painted.GetPixels32();var u=unlit.GetPixels32();var o=outline.GetPixels32();
+            int wide=outline.width,all=0,seen=0,left=wide,right=0,low=outline.height,high=0;
+            float contrast=0,figure=0,behind=0,lit=0;
+            if(a.Length==o.Length){
+                for(int i=0;i<o.Length;i++){
+                    if(o[i].r+o[i].b<80)continue;
+                    all++;
+                    int x=i%wide,y=i/wide;
+                    left=Mathf.Min(left,x);right=Mathf.Max(right,x);low=Mathf.Min(low,y);high=Mathf.Max(high,y);
+                    var m=c[i];
+                    if(!(m.r>90&&m.b>90&&m.g<Mathf.Min(m.r,m.b)*.7f))continue;
+                    seen++;
+                    float la=Luma(a[i]),lb=Luma(b[i]);
+                    contrast+=Mathf.Abs(la-lb);figure+=la;behind+=lb;lit+=la-Luma(u[i]);
+                }
+                // What changes beside it between the same two pictures: the noise to compare with.
+                int beside=0;float noise=0;
+                for(int y=low;y<=high;y++)for(int x=Mathf.Max(0,left-40);x<=Mathf.Min(wide-1,right+40);x++){
+                    if(x>=left-4&&x<=right+4)continue;
+                    int i=y*wide+x;
+                    beside++;noise+=Mathf.Abs(Luma(a[i])-Luma(b[i]));
+                }
+                seenAround=beside>0?noise/beside:0;
+            }
+            // The outline and the paint must be the same picture: a figure that shows has its paint inside it.
+            int pink=0;
+            foreach(var m in c)if(m.r>90&&m.b>90&&m.g<Mathf.Min(m.r,m.b)*.7f)pink++;
+            if(pink>seen*1.15f+60)Debug.Log($"AMHERST echo17 probe: {name}: {pink} painted pixels, only {seen} inside the outline");
+            seenPixels=all;
+            seenShare=all>0?seen/(float)all:0;
+            if(seen>0){seenContrast=contrast/seen;seenFigure=figure/seen;seenBehind=behind/seen;seenLit=lit/seen;}
+            Keep(with,name);Keep(without,name+"-without");Keep(painted,name+"-mask");
+            Destroy(with);Destroy(without);Destroy(painted);Destroy(unlit);Destroy(outline);
+            Debug.Log($"AMHERST echo17 probe: {name}: outline {all} px, shows {seenShare:F2}, figure {seenFigure:F1} against {seenBehind:F1}, difference {seenContrast:F1}, beside it {seenAround:F1}, lamps add {seenLit:F1}, lamps {host.Lamps:F2}, {Vector2.Distance(game.Events16Player,host.FigureAt):F1} m");
+        }
+        string Seen_()=>seenShare.ToString("0.00")+" of "+seenPixels+" px, "+Vector2.Distance(game.Events16Player,host.FigureAt).ToString("0.0")+" m";
 
         // ---- the gamepad ----
         IEnumerator Still(float seconds=.1f){
@@ -183,7 +287,7 @@ namespace Amherst
                 Line(host.Hops==hop&&(host.VoiceAt-was).magnitude>12&&far>=24&&far<=45.5f,tag+" voice moves on, "+hop,
                     "hops "+host.Hops+", moved "+(host.VoiceAt-was).magnitude.ToString("0.0")+" m, now "+far.ToString("0.0")+" m off");
             }
-            Line(host.Stage==Echo17Stage.Waiting&&host.FigureShown,tag+" figure is there",host.Stage.ToString());
+            Line(host.Stage==Echo17Stage.Waiting&&host.FigureShown,tag+" figure is there",host.Stage+", "+host.Chosen);
         }
         IEnumerator Turn(string tag){
             yield return Walk(host.FigureAt,8.4f);
@@ -355,19 +459,37 @@ namespace Amherst
             Line(Off(host.FigureFace,WorldData.Heading(game.Events16Player-host.FigureAt))<35,"face to face",
                 Off(host.FigureFace,WorldData.Heading(game.Events16Player-host.FigureAt)).ToString("0")+" deg, "+gap.ToString("0.0")+" m");
             Line(host.Hint.Length>0&&host.Hint.Contains("Postcard"),"a hint in the pad's words",host.Hint);
+            // As the player arrives, the camera untouched: it stands beside the player's back, not behind it.
+            yield return Measure("seen-arrived");
+            Line(seenShare>=.7f,"seen as the player arrives",Seen_());
+            Line(host.Lamps==0,"by day and in fog no light of its own",host.Lamps.ToString("0.00"));
             game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player)+.2f);
             yield return Wait(1.2f);
             yield return Picture("face-to-face");
+            yield return Measure("seen-face");
+            Line(seenShare>=.7f,"seen face to face",Seen_());
             yield return Wheel(Pad16Host.Echo17Aim(2,8,false));      // first person, for a clear look
             game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player));
             yield return Wait(.6f);
             yield return Picture("face-to-face-near");
+            // For the record: looking straight at it in third person, the back is in the way again.
+            yield return Wheel(Pad16Host.Echo17Aim(2,8,false));
+            game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player));
+            yield return Wait(.6f);
+            yield return Measure("seen-straight");
+            yield return Wheel(Pad16Host.Echo17Aim(2,8,false));
+            yield return Measure("seen-eyes");
+            Line(seenShare>=.7f,"seen through the player's own eyes",Seen_());
             yield return Wheel(Pad16Host.Echo17Aim(2,8,false));
 
             // A second late, and as in a mirror: a step to the side and back.
             var playerWas=game.Events16Player;var figureWas=host.FigureAt;
             var toward=(figureWas-playerWas).normalized;
             var sideways=new Vector2(-toward.y,toward.x);
+            // Step to the side where the figure's mirrored step has no trunk in the way.
+                        float Room_(float s)=>host.Echo17Share(figureWas+sideways*(2*s))+host.Echo17Share(figureWas+sideways*(4*s)+toward*1.5f);
+            if(Room_(-1)>Room_(1))sideways=-sideways;
+            float least=1;
             var target=playerWas+sideways*4-toward*1.5f;
             float began=clock,playerMoved=-1,figureMoved=-1;
             while(clock-began<1.5f){
@@ -375,13 +497,16 @@ namespace Amherst
                 yield return null;
                 if(playerMoved<0&&(game.Events16Player-playerWas).magnitude>.3f)playerMoved=clock;
                 if(figureMoved<0&&(host.FigureAt-figureWas).magnitude>.3f)figureMoved=clock;
+                if(host.Echo17Viewed(figureWas,game.Events16Player)>=.75f)least=Mathf.Min(least,host.Echo17Viewed(host.FigureAt,game.Events16Player));
             }
             pad.Echo17Send(Vector2.zero,Vector2.zero);
             float wait=clock;
             while(clock-wait<2){
                 yield return null;
                 if(figureMoved<0&&(host.FigureAt-figureWas).magnitude>.3f)figureMoved=clock;
+                if(host.Echo17Viewed(figureWas,game.Events16Player)>=.75f)least=Mathf.Min(least,host.Echo17Viewed(host.FigureAt,game.Events16Player));
             }
+            Line(least>=.66f,"never walks behind a trunk","least share from behind the player, by the game's own rays, "+least.ToString("0.00")+", steps refused "+host.Refused);
             var d=game.Events16Player-playerWas;var f=host.FigureAt-figureWas;
             var mirrored=d-2*Vector2.Dot(d,toward)*toward;
             Line(figureMoved>0&&figureMoved-playerMoved>.7f&&figureMoved-playerMoved<1.5f,"walks a second late",(figureMoved-playerMoved).ToString("0.00")+" s");
@@ -434,10 +559,24 @@ namespace Amherst
             Line(host.Asking,"asked again when never answered");
             yield return Wheel(Pad16Host.Echo17Aim(8,Pad16.Skills?13:12,true));
             Line(host.Echo17Listens&&!host.Listening,"yes, but no microphone: quietly without",host.Listening.ToString());
+            host.probePose=true;
+            // Farther off first, its back still turned: a person at twelve metres.
+            yield return Walk(host.FigureAt,11.6f);
+            game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player)+.2f);
+            yield return Wait(1.5f);
+            yield return Measure("seen-night-far");
+            Line(seenShare>=.7f&&seenContrast>=NightDifference,"seen at night from about twelve metres",Seen_()+", difference "+seenContrast.ToString("0.0"));
             yield return Turn("standing course:");
+            yield return Wait(2);
+            yield return Measure("seen-night");
+            Line(seenShare>=.7f,"seen at night",Seen_());
+            Line(host.Lamps>0&&seenLit>=LampsAdd,"in the dark it has a pale light of its own","lamps "+host.Lamps.ToString("0.00")+", they make the figure "+seenLit.ToString("0.0")+" of 255 brighter");
+            Line(seenContrast>=NightDifference&&seenContrast>seenAround*2,"at night it stands out from what is behind it",
+                "difference "+seenContrast.ToString("0.0")+" of 255, figure "+seenFigure.ToString("0.0")+" against "+seenBehind.ToString("0.0")+", beside it "+seenAround.ToString("0.0"));
             yield return Until(()=>host.Line.Length>0,8);
             Line(host.Line.StartsWith("“",StringComparison.Ordinal)&&host.LastSound!=null&&host.LastSound.Length>1,"the last line in quotes, with a sound",host.Line);
             yield return Picture("night");
+            host.probePose=false;
             yield return Until(()=>host.Ended.Length>0,14);
             Line(host.Ended=="stood still","standing still and silent solves it",host.Ended);
             yield return Wait(3);
@@ -567,6 +706,8 @@ namespace Amherst
             }
             Line(marker.Length>200&&holding==0,"no file grew by audio data",before.Count+" files before, "+after.Count+" after, "+added+" other than pictures and logs grew by "+grown+" B, "+holding+" with sound");
             Line(PlayerPrefs.GetString("amherst.echo.v1","")==prefsBefore,"no preference written by a test");
+            Line(host.WorstSlice<=.5&&host.Slices>0,"looking for a place never takes more than half a millisecond of a frame",
+                "worst "+host.WorstSlice.ToString("0.000")+" ms, mean "+(host.SliceTotal/Mathf.Max(1,host.Slices)).ToString("0.000")+" ms over "+host.Slices+" frames, steps aside "+host.AsideSteps+", worst at "+host.WorstAt+", over 0.5 ms "+host.Over+", of those with a garbage collection "+host.OverWithGc);
             Line(Echo17RealMic.Opened==0,"no real microphone was ever opened",Echo17RealMic.Opened+" opened");
 
             Debug.Log($"AMHERST echo17 probe: {clock:F0} s in the game, {Time.realtimeSinceStartup:F0} s in the world, {Time.frameCount} frames");
