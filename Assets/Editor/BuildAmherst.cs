@@ -12,22 +12,28 @@ public static class BuildAmherst {
     const string MainScene="Assets/Amherst.unity";
     [MenuItem("Amherst/Build for Apple Silicon")]
     public static void Mac(){
-        Ready();
+        var scenes=Ready();
         bool preview=Environment.GetEnvironmentVariable("AMHERST_PREVIEW")=="bridges";
+        var options=BuildOptions.CompressWithLz4;
+        if(Environment.GetEnvironmentVariable("AMHERST_TRACE")=="1"){
+            if(!preview)throw new BuildFailedException("Use a preview player for the state trace");
+            options|=BuildOptions.Development;
+        }
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
-            scenes=EditorBuildSettings.scenes.Select(s=>s.path).ToArray(),
+            scenes=scenes,
             locationPathName=Path.GetFullPath(preview?"../Amherst Bridges.app":"../Amherst.app"),
-            target=BuildTarget.StandaloneOSX,options=BuildOptions.CompressWithLz4
+            target=BuildTarget.StandaloneOSX,options=options
         });
         Debug.Log($"AMHERST build {report.summary.result}, {report.summary.totalSize/1048576} MiB, {report.summary.totalTime.TotalSeconds:F1} s");
         if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Mac build failed");
     }
-    static void Ready(){
+    internal static string[] Ready(){
         Amherst.Town.UrpSetup.Apply();
         if(!File.Exists("Assets/Town/Light/Light.unity"))Amherst.Town.LightSetup.Apply();
         PlayerSettings.defaultScreenWidth=1920;PlayerSettings.defaultScreenHeight=1080;PlayerSettings.enableFrameTimingStats=true;
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(MainScene,true)};
         AssetDatabase.SaveAssets();
+        return EditorBuildSettings.scenes.Where(s=>s.enabled).Select(s=>s.path).ToArray();
     }
     // For the build queue (tools/bake.sh): builds and closes Unity.
     public static void Lab(){

@@ -721,8 +721,8 @@ namespace Amherst
             var origin=WorldData.Origin(cell);
             block.bounds=new Bounds(Data.World(origin+Vector2.one*72),new Vector3(248,230,248));
             BankPlants(block,origin);PlantGreen(block);PlantNorth(block);
-            var texture=UploadTile(tile);
-            var rt=TakePage(DetailNeeded(tile,player)?1024:512);
+            var texture=Valley.Headless?null:UploadTile(tile);
+            var rt=Valley.Headless?null:TakePage(DetailNeeded(tile,player)?1024:512);
             groundMix.SetVector("_Tile",new Vector4(cell.x,cell.y,0,0));
             WallProfile(origin);
             var depths=tile.bank;
@@ -805,6 +805,7 @@ namespace Amherst
                 if(id>=44&&id<50){
                     float a=(float)entry[4];
                     var center=new Vector2((float)entry[1],(float)entry[3]);
+                    if(Street13Gone(center))continue;   // taken (Street13Cars.cs)
                     tile.houses.Add(CarFootprint(entry,id,center,a));
                     var carSeat=Data.World(center,.012f);
                     // The 3528 lot packs four-tire fits on its sloped asphalt.
@@ -869,7 +870,7 @@ namespace Amherst
             // the orchard footprints appended above, after all filtering.
             for(int i=orchardEnd-1;i>=orchardStart;--i){
                 var p=tile.houses[i].center;
-                
+
                 var local=(p-origin)*2;
                 int at=4*(1+Mathf.FloorToInt(local.x)+290*(1+Mathf.FloorToInt(local.y)));
                 var mask=tile.walkField;
@@ -882,6 +883,12 @@ namespace Amherst
                 if(!present)tile.houses.RemoveAt(i);
             }
             IndexCollisions(block);GroundLayerPage(block,origin);
+            if(Valley.Headless){
+                if(bankTex!=null)Destroy(bankTex);
+                ReturnPacket(tile);
+                AttachHooks(block);
+                return;
+            }
             var old=RenderTexture.active;
             Graphics.Blit(texture,rt,groundMix,0);
             block.mask=TakePage(288);
@@ -969,7 +976,7 @@ namespace Amherst
             foreach(var tree in grove){
                 var m=tree.pose;
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
-                float range=dx*dx+dz*dz,d=range+dy*dy;
+                float range=dx*dx+dz*dz,d=range+dy*dy,level=d*gfx15Leaf;
                 if(range>=FullWood*FullWood||tree.brushRange>0&&d>=tree.brushRange*tree.brushRange)continue;
                 // Retain nearby off-camera shadow casters.
                 if(!Inside(d>105*105?canopyPlanes:shadePlanes,m.m03,m.m13,m.m23))continue;
@@ -985,24 +992,25 @@ namespace Amherst
                 }
                 int id=tree.species;
                 if(tree.model13!=0){
-                    Flora13Add(tree,m,d,dx,dz,range);
+                    Flora13Add(tree,m,level,dx,dz,range);
                 }else if(tree.brushRange>0){
                     m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
                     visible[id>=18?frondStart+id-18:brushStart+id%3].Add(m);
                 }else if(tree.trim!=0){
-                    int slot=trimStart+6*(tree.trim-1)+(d<tree.close2?0:d<tree.middle2?2:4);
+                    int slot=trimStart+6*(tree.trim-1)+(level<tree.close2?0:level<tree.middle2?2:4);
                     visible[slot].Add(m);
                 }else{
-                    if(d<tree.middle2)AddCaster(id,m,dx,dz,range);
+                    if(level<tree.middle2)AddCaster(id,m,dx,dz,range);
                     if(!Inside(canopyPlanes,m.m03,m.m13,m.m23))continue;
-                    if(d<tree.close2)closeTrees[id].Add(m);
-                    else visible[d<tree.middle2?6+id:highResLeaves+36+id].Add(m);
+                    if(level<tree.close2)closeTrees[id].Add(m);
+                    else visible[level<tree.middle2?6+id:highResLeaves+36+id].Add(m);
                 }
             }
         }
         public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
         public void Draw(Camera cam){
+            if(Valley.Headless)return;
             LitGlow.Tick();
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
             PrepareGrove();RenderPlants(cam);

@@ -20,12 +20,12 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         public const Key PhoneKey14=Key.O;
-        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles}
+        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market}
         bool live14,up14;
         float lift14;                       // 0 in the pocket, 1 up
         readonly Screen14[] stack14=new Screen14[8];int depth14;
-        readonly int[] focus14=new int[10];
-        readonly float[] scroll14=new float[10];
+        readonly int[] focus14=new int[11];
+        readonly float[] scroll14=new float[11];
         int chosen14;                       // friend on the Friend, Call and Thread screens
         bool asking14;                      // the call is about a ride from the start
         Goal14 wish14;bool wished14;        // where to, chosen before he picked up
@@ -66,7 +66,7 @@ namespace Amherst
             if(GetComponent<AudioSource>()!=null)voice14=gameObject.AddComponent<Phone14Sound>();
             HandStart14();
         }
-        partial void ErrandsDispose(){if(voice14!=null)Destroy(voice14);CabinDispose14();HandDispose14();ModelDispose14();}
+        partial void ErrandsDispose(){if(voice14!=null)Destroy(voice14);CabinDispose14();HandDispose14();ModelDispose14();Market15DropArt();}
         partial void ErrandsSave(Valley.Store store){
             if(!live14)return;
             store.SetInt("errands.ring14",ring14Kind);store.SetInt("errands.paper14",paper14);store.SetBool("errands.silent14",silent14);
@@ -108,6 +108,7 @@ namespace Amherst
         }
         void Back14(){
             if(Showing14==Screen14.Call&&ride14.OnCall){HangUp14();return;}
+            if(Showing14==Screen14.Market&&Market15Back())return;
             if(depth14>0)depth14--;else Lower14();
         }
 
@@ -131,7 +132,7 @@ namespace Amherst
             if(!home&&Raw14(Key.LeftArrow)){Back14();return;}
             f=n==0?0:home?f<0||f>=n?was:f:Mathf.Clamp(f,0,n-1);
             if(f!=was)Click14(.35f);
-            if(Raw14(Key.Enter)||!home&&Raw14(Key.RightArrow)&&Showing14!=Screen14.Settings){Click14(.7f);Press14(f);return;}
+            if(Raw14(Key.Enter)||!home&&Raw14(Key.RightArrow)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market){Click14(.7f);Press14(f);return;}
             if(!testing&&Mouse.current!=null)Point14(Mouse.current);
         }
         // Where the pointer is on the glass. The rectangles were left by the last drawing.
@@ -154,7 +155,7 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ what the rows of a screen do
-        const int Apps14=6;
+        const int Apps14=7;
         bool Mine14=>friend14!=null&&Friends14.All.IndexOf(friend14)==chosen14;
         bool Riding14=>ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving;
         int Rows14(){
@@ -167,6 +168,7 @@ namespace Amherst
                 case Screen14.Map:return ride14.Wanted?1:0;
                 case Screen14.Settings:return 3;
                 case Screen14.Vehicles:return 2;
+                case Screen14.Market:return Market15Rows();
                 default:return 0;
             }
         }
@@ -184,6 +186,7 @@ namespace Amherst
                         case 3:up14=false;lift14=0;StartCoroutine(Postcard());break;
                         case 4:Go14(Screen14.Vehicles);break;
                         case 5:Go14(Screen14.Settings);break;
+                        case 6:Go14(Screen14.Market);break;
                     }
                     break;
                 case Screen14.Contacts:Pick14(row);Go14(Screen14.Friend);break;
@@ -210,6 +213,7 @@ namespace Amherst
                     else if(row==1)paper14=(paper14+1)%Icons14.Papers.Length;
                     else silent14=!silent14;
                     break;
+                case Screen14.Market:Market15Press(row);break;
             }
         }
         void Where14(int row){

@@ -119,6 +119,8 @@ namespace Amherst
             if(normal.y>.8f&&up.y>.7f&&dv<3)return;
             if(crash16Trace)Crash16Touch(hit,point,normal,dv,other);
             float closing=Mathf.Max(0,-Vector3.Dot(crash8PreVelocity+Vector3.Cross(crash8PreSpin,point-chassis.worldCenterOfMass),normal));
+            // A jump landed on the wheels is not a crash either: up to a fall of 5 m it is a thump that hurts nobody.
+            if(normal.y>.8f&&up.y>.7f&&closing<10)dv=Mathf.Min(dv,.6f);
             if(dv>.025f&&(enter||dv>.12f))Crash8Report(point,normal,dv,other,Mathf.Max(closing,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal))));
             if(!enter||dv<=.025f){
                 var slide=crash8PreVelocity-normal*Vector3.Dot(crash8PreVelocity,normal);

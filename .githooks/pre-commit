@@ -3,6 +3,28 @@
 # Unity deletes these by itself when the asset has not been downloaded, and
 # losing them breaks every scene and prefab that uses the asset.
 
+# Warn, but do not block, when a new asset comes without its .meta file.
+new=$({
+  git -c core.quotePath=false ls-files -- 'Assets/*.meta'
+  echo ==
+  git -c core.quotePath=false diff --cached --name-only --no-renames --diff-filter=A -- Assets
+} | awk '
+  $0 == "==" { listed = 1; next }
+  !listed { have[$0] = 1; next }
+  /\.meta$/ || /(^|\/)\./ || /~\// || /~$/ { next }
+  !(($0 ".meta") in have) { print "  " $0 ".meta" }')
+if [ -n "$new" ]; then
+  cat >&2 <<MSG
+WARNING: this commit adds assets without their .meta files:
+$(printf '%s\n' "$new" | head -n 20)
+  ($(printf '%s\n' "$new" | wc -l | tr -d ' ') in total)
+The commit goes through, but a pull request with these missing will fail.
+Open the project in Unity once so it creates them, then commit them.
+Full list and steps: python3 scripts/check-meta.py
+
+MSG
+fi
+
 lost=$(git diff --cached --name-only --no-renames --diff-filter=D -- '*.meta' | while IFS= read -r meta; do
   # If the asset was tracked, or its folder had tracked files, this is a normal deletion.
   [ -n "$(git ls-tree HEAD -- "${meta%.meta}")" ] || printf '  %s\n' "$meta"

@@ -230,7 +230,7 @@ namespace Amherst
             for(int i=traffic.Count-1;i>=0&&traffic.Count+streamShort>trafficTarget;i--){
                 var car=traffic[i];
                 if(car.ride14||car.inStream&&!(car.corridorAt<-45))continue;
-                if((car.lane-player).sqrMagnitude<70*70||Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),5))continue;
+                if((car.lane-player).sqrMagnitude<70*70||coop16On&&Coop16Nearest2(car.lane)<290*290||Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),5))continue;
                 traffic.RemoveAt(i);retiredCars++;
             }
             for(int side=0;side<2;side++){

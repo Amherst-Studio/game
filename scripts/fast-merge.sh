@@ -4,7 +4,8 @@
 #
 #   fast-merge.sh                    rebase and push all agent branches
 #   fast-merge.sh claude codex       only these agents
-#   fast-merge.sh --land [agents]    also fast-forward the default branch to each clean result
+#   fast-merge.sh --land [agents]    also fast-forward the default branch to each clean result;
+#                                    refuses a branch that fails check-meta.py
 #   fast-merge.sh --dry-run          report what would happen and push nothing
 #
 # Work happens in a temporary worktree, so no agent's files are touched.
@@ -16,7 +17,7 @@ for arg in "$@"; do
   case $arg in
     --land) land=1 ;;
     --dry-run) dry=1 ;;
-    -*) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 2 ;;
+    -*) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 2 ;;
     *) only+=("agent/${arg#agent/}") ;;
   esac
 done
@@ -36,6 +37,19 @@ fi
 [ ${#branches[@]} -gt 0 ] || { echo "No agent/* branches on origin yet."; exit 0; }
 
 indent() { sed 's/^/            /'; }
+
+# Windows can have a "python3" that only opens the Store, so try each one.
+python=()
+if [ $land -eq 1 ]; then
+  for try in python3 python "py -3"; do
+    # shellcheck disable=SC2086
+    if $try -c 'import sys; sys.exit(sys.version_info < (3, 7))' >/dev/null 2>&1; then
+      read -r -a python <<< "$try"
+      break
+    fi
+  done
+  [ ${#python[@]} -gt 0 ] || { echo "--land needs Python 3 to run scripts/check-meta.py. Nothing was changed."; exit 1; }
+fi
 
 scratch="" failed=0
 close_tree() { [ -z "$scratch" ] || git worktree remove --force "$scratch" || true; }
@@ -108,7 +122,11 @@ for branch in "${branches[@]}"; do
   fi
 
   if [ $land -eq 1 ] && [ "$count" -gt 0 ]; then
-    if [ $dry -eq 1 ]; then
+    if ! output=$("${python[@]}" scripts/check-meta.py "$new" 2>&1); then
+      echo "REFUSED   $branch fails scripts/check-meta.py and was not landed:"
+      printf '%s\n' "$output" | indent
+      failed=1
+    elif [ $dry -eq 1 ]; then
       echo "WOULD LAND    $branch on $default"
       base=$new
     elif git push --quiet origin "$new:refs/heads/$default"; then

@@ -1,0 +1,294 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using static Amherst.WorldData;
+
+// Other people's cars. The game drives one physical car, so a taken car borrows it:
+// the player's own body is hidden, the other car's fleet body is drawn on the same
+// chassis, and the chassis box takes its length and width. Handling, wheels and the
+// cabin camera stay the coupe's. A car that is left joins the kerbside list, so it is
+// drawn, solid to walkers and can be taken again. Own car position is kept aside.
+namespace Amherst
+{
+    public sealed partial class Neighborhood
+    {
+        internal Mesh Street13Shell(int type)=>fleet.Crash8Shell(type);
+        // Cars parked by the map. A taken one is remembered, so that streaming does not bring it back.
+        readonly HashSet<Vector2Int> street13Taken=new HashSet<Vector2Int>();
+        static Vector2Int Street13Key(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(p.x*10),Mathf.RoundToInt(p.y*10));
+        internal bool Street13Gone(Vector2 center)=>street13Taken.Contains(Street13Key(center));
+        // The nearest one within 'gap' metres of a point.
+        internal bool Street13MapCar(Vector2 p,float[] length,float[] width,ref float gap,out int type,out int paint,out Matrix4x4 pose){
+            type=paint=0;pose=default;bool found=false;
+            foreach(var block in active.Values){
+                if(block.fixedCars!=null)foreach(var car in block.fixedCars)
+                    if(Homecoming.Street13Closer(p,car.pose,length[car.type],width[car.type],ref gap)){type=car.type;paint=car.paint;pose=car.pose;found=true;}
+                for(int id=44;id<50;id++){
+                    if(!block.elements.TryGetValue(id,out var list))continue;
+                    foreach(var at in list)if(Homecoming.Street13Closer(p,at,length[id-44],width[id-44],ref gap)){
+                        type=id-44;pose=at;found=true;
+                        // The colour Parked() in Fleet.cs gives it.
+                        int key=unchecked(Mathf.RoundToInt(at.m03*10)*73856093^Mathf.RoundToInt(at.m23*10)*19349663)&int.MaxValue;
+                        paint=key%3==0?6+key%5:key%3==1?type:(type+6)%12;
+                    }
+                }
+            }
+            return found;
+        }
+        // Out of the drawn lists and the footprints that block cars and walkers.
+        internal void Street13RemoveMapCar(Matrix4x4 pose){
+            var center=new Vector2(pose.m03,-pose.m23);
+            street13Taken.Add(Street13Key(center));
+            foreach(var block in active.Values){
+                if(block.fixedCars!=null)for(int i=block.fixedCars.Count-1;i>=0;i--)
+                    if(block.fixedCars[i].pose==pose)block.fixedCars.RemoveAt(i);
+                for(int id=44;id<50;id++)if(block.elements.TryGetValue(id,out var list))
+                    for(int i=list.Count-1;i>=0;i--)if(list[i]==pose)list.RemoveAt(i);
+                var houses=block.tile.houses;
+                for(int i=houses.Count-1;i>=0;i--)if(houses[i].low&&(houses[i].center-center).sqrMagnitude<.04f)houses.RemoveAt(i);
+            }
+        }
+    }
+    public sealed partial class Homecoming
+    {
+        bool street13Other;
+        int street13Type,street13Paint;
+        readonly List<ParkedSlot> street13Left=new List<ParkedSlot>(16);
+        Renderer[] street13Veiled;
+        Vector3 street13BoxSize,street13BoxCentre;
+        bool street13BoxKept,street13CarNear;
+        float street13Travel,street13Look;
+
+        // A car found beside the walker.
+        struct Street13Find {
+            public int kind;                 // 0 none, 1 traffic, 2 kerbside, 3 lot, 4 parked by the map
+            public int type,paint;
+            public Matrix4x4 pose;
+            public float gap;
+            public Neighbor car;
+            public ParkedSlot slot;
+            public Lots10.Car lot;
+        }
+
+        void Street13CarsStart(){street13Left.Clear();}
+        void Street13CarsDispose(){
+            Street13Show();
+            Street13BoxRestore();
+            foreach(var slot in street13Left)Street13Unlist(slot.map);
+            street13Left.Clear();
+            street13Other=false;
+        }
+
+        static float Street13BoxGap(Vector2 p,Vector2 at,Vector2 forward,float length,float width){
+            var d=p-at;
+            float x=Mathf.Max(0,Mathf.Abs(d.x*forward.y-d.y*forward.x)-width*.5f);
+            float z=Mathf.Max(0,Mathf.Abs(Vector2.Dot(d,forward))-length*.5f);
+            return Mathf.Sqrt(x*x+z*z);
+        }
+        Street13Find Street13Nearby(){
+            var best=new Street13Find{gap=Street13TakeReach};
+            for(int i=0;i<traffic.Count;i++){
+                var c=traffic[i];
+                if(c.ride14||c.speed>Street13TakeSpeed||c.road==null||(c.lane-player).sqrMagnitude>36)continue;
+                float gap=Street13BoxGap(player,c.lane,c.forward.normalized,BodyLength(c),BodyWidth(c));
+                if(gap<best.gap)best=new Street13Find{kind=1,gap=gap,car=c};
+            }
+            for(int i=0;i<parkedNear.Count;i++){
+                var s=parkedNear[i];
+                if((s.map-player).sqrMagnitude>36)continue;
+                float gap=Street13BoxGap(player,s.map,s.forward,s.length,s.width);
+                if(gap<best.gap)best=new Street13Find{kind=2,gap=gap,slot=s};
+            }
+            // Cars left by the player, also where the kerbside list is not drawn.
+            for(int i=0;i<street13Left.Count;i++){
+                var s=street13Left[i];
+                if((s.map-player).sqrMagnitude>36)continue;
+                float gap=Street13BoxGap(player,s.map,s.forward,s.length,s.width);
+                if(gap<best.gap)best=new Street13Find{kind=2,gap=gap,slot=s};
+            }
+            if(town.lots10!=null)foreach(var lot in town.lots10Near){
+                if(lot.gone||(lot.map-player).sqrMagnitude>36)continue;
+                float gap=Street13BoxGap(player,lot.map,lot.forward,lot.length,lot.width);
+                if(gap<best.gap)best=new Street13Find{kind=3,gap=gap,lot=lot};
+            }
+            float near=best.gap;
+            if(town.Street13MapCar(player,Valley.CarLength,Valley.CarWidth,ref near,out int type,out int paint,out var pose))
+                best=new Street13Find{kind=4,gap=near,type=type,paint=paint,pose=pose};
+            return best;
+        }
+        // Is a map-parked car closer than 'gap'? Its front is along the pose's z, as for every fleet car.
+        internal static bool Street13Closer(Vector2 p,Matrix4x4 pose,float length,float width,ref float gap){
+            var at=new Vector2(pose.m03,-pose.m23);
+            if((at-p).sqrMagnitude>36)return false;
+            float d=Street13BoxGap(p,at,new Vector2(pose.m02,-pose.m22).normalized,length,width);
+            if(d>=gap)return false;
+            gap=d;return true;
+        }
+
+        void Street13CarsTick(float dt){
+            // Stepped out of a taken car (the stock F key did it).
+            if(street13Other&&walking)Street13Leave(parked,parkedHeading,parkFloor);
+            street13Look-=dt;
+            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
+            // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
+            if(Feet13&&!TriumphDoor()&&street13WasWalking&&Tap(Key.F)&&!Move10Busy&&!Move10Limp&&!Near14(out _))Street13Take();
+            Street13OtherSubmit(dt);
+        }
+        // The taken car, in place of the player's own body.
+        void Street13OtherSubmit(float dt){
+            if(!street13Other||walking)return;
+            street13Travel+=speed*dt;
+            Street13BoxFit();
+            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking,
+                pose=Matrix4x4.TRS(car.position,car.rotation,Vector3.one)});
+        }
+        bool Street13Take(){
+            var found=Street13Nearby();
+            if(found.kind==0)return false;
+            Vector2 at;float facing;Overpasses.Deck deck;int type,paint;bool occupied=false;
+            if(found.kind==1){
+                var c=found.car;
+                if(Coop16AskCar(c))return true;
+                at=c.lane;facing=Heading(c.forward);deck=c.deck;type=c.type;paint=c.color;occupied=true;
+                if(c.crash8!=0)Crash8Release(c.crash8-1);
+                for(int i=0;i<SolidCount;i++)if(solids[i]!=null&&solids[i].car==c){solids[i].car=null;solids[i].go.SetActive(false);}
+                traffic.Remove(c);
+            }else if(found.kind==2){
+                var s=found.slot;
+                at=s.map;facing=Heading(s.forward);deck=null;type=s.type;paint=s.paint;
+                Street13Unlist(s.map);
+                for(int i=street13Left.Count-1;i>=0;i--)if((street13Left[i].map-s.map).sqrMagnitude<.01f)street13Left.RemoveAt(i);
+                Street13Unsolid(s.map);
+            }else if(found.kind==4){
+                at=new Vector2(found.pose.m03,-found.pose.m23);facing=Heading(new Vector2(found.pose.m02,-found.pose.m22));
+                deck=null;type=found.type;paint=found.paint;
+                town.Street13RemoveMapCar(found.pose);Coop16TookMap(new Vector3(found.pose.m03,found.pose.m13,found.pose.m23));
+                Street13Unsolid(at);
+            }else{
+                var lot=found.lot;
+                at=lot.map;facing=Heading(lot.forward);deck=null;type=lot.type;paint=lot.paint;
+                Street13Unsolid(lot.map);
+                lot.gone=true;town.lots10.gone.Add(lot.id);
+            }
+            var side=Direction(facing+Mathf.PI*.5f);
+            Street13Enter(at,facing,deck,type,paint);
+            if(occupied){
+                Street13Driver(at-side*1.9f,at);
+                Street13Crime(Street13HeatTake,1,street13LastDriver);
+                Tell("You took the car",2.5f);
+            }else Tell("WASD Drive  /  F Step out",3);
+            Physics.SyncTransforms();
+            return true;
+        }
+        void Street13Enter(Vector2 at,float facing,Overpasses.Deck deck,int type,int paint){
+            // Not seen doing it: the police are looking for the wrong car.
+            if(street13Stars>0&&!street13Seen)street13Changed=true;
+            if(walking)Street13KeepOwn();
+            ParkPhysics();Move10LimpDrop();
+            walking=onFootView=cruise=hood=false;
+            player=lastPose=at;floor=deck;heading=bodyAngle=yaw=facing;speed=gaze=pitch=0;
+            street13Other=true;street13Type=type;street13Paint=paint;street13Travel=0;
+            Street13BoxFit();
+            Navigate(target);
+            Street13Watch();
+        }
+        // The taken car stays where it is. Own car back to being "the parked car".
+        void Street13Leave(Vector2 at,float facing,Overpasses.Deck deck){
+            var slot=new ParkedSlot{map=at,forward=Direction(facing),type=street13Type,paint=street13Paint,roll=0,
+                length=Valley.CarLength[street13Type],width=Valley.CarWidth[street13Type],
+                pose=Matrix4x4.TRS(data.spans.Position(at,deck,.012f),data.spans.Rotation(at,facing,deck),Vector3.one)};
+            if(street13Left.Count>=12){Street13Unlist(street13Left[0].map);street13Left.RemoveAt(0);}
+            street13Left.Add(slot);
+            var key=WorldData.Cell(at);
+            if(!parkedCells.TryGetValue(key,out var list))parkedCells[key]=list=new List<ParkedSlot>();
+            list.Add(slot);
+            parkedNear.Add(slot);
+            parked=street13OwnMap;parkedHeading=street13OwnHeading;parkFloor=street13OwnDeck;
+            street13Other=false;
+            Street13Show();
+            Street13BoxRestore();
+        }
+        void Street13Unlist(Vector2 at){
+            if(parkedCells.TryGetValue(WorldData.Cell(at),out var list))
+                for(int i=list.Count-1;i>=0;i--)if((list[i].map-at).sqrMagnitude<.01f)list.RemoveAt(i);
+            for(int i=parkedNear.Count-1;i>=0;i--)if((parkedNear[i].map-at).sqrMagnitude<.01f)parkedNear.RemoveAt(i);
+        }
+        // Its static box, as in Lots10Watch.
+        void Street13Unsolid(Vector2 at){
+            if(solid8==null)return;
+            Solid8Shape shape=null;
+            int found=solid8.Query(at,.5f,solid8Found);
+            for(int i=0;i<found;i++)if(solid8Found[i].source==Solid8Source.Car&&(solid8Found[i].c-at).sqrMagnitude<.01f){shape=solid8Found[i];break;}
+            if(shape==null)return;
+            if(shape.slot>=0&&shape.slot<solid8Pool[0].Count&&solid8Pool[0][shape.slot].shape==shape)Solid8Release(solid8Pool[0][shape.slot],0);
+            solid8.Kill(shape);
+        }
+
+        // ---- where the player's own car is while they are in another
+        Vector2 street13OwnMap;float street13OwnHeading;Overpasses.Deck street13OwnDeck;
+        // Called before Street13Enter changes anything: on foot, "parked" is always the own car.
+        void Street13KeepOwn(){street13OwnMap=parked;street13OwnHeading=parkedHeading;street13OwnDeck=parkFloor;}
+
+        void Street13SaveOwnCar(Valley.Store store){
+            store.SetBool("street13.away",street13Other&&!walking);
+            if(!street13Other)return;
+            store.SetFloat("street13.ownx",street13OwnMap.x);store.SetFloat("street13.owny",street13OwnMap.y);
+            store.SetFloat("street13.ownh",street13OwnHeading);
+        }
+        // Quit at the wheel of a taken car: start on foot there, own car where it was.
+        void Street13LoadOwnCar(Valley.Store store){
+            var own=new Vector2(store.GetFloat("street13.ownx",parked.x),store.GetFloat("street13.owny",parked.y));
+            walking=true;speed=0;
+            parked=own;parkedHeading=store.GetFloat("street13.ownh",parkedHeading);
+            parkFloor=data.spans.Enter(own,Direction(parkedHeading));
+            Pose(1);
+            street13WasWalking=true;
+        }
+
+        // ---- looks and size
+        void Street13HideOwnCar(){
+            if(!street13Other||walking||street13Veiled!=null||car==null)return;
+            // After the first posed frame: the seated driver is a child of the car by then.
+            street13Veiled=car.GetComponentsInChildren<Renderer>(true);
+            foreach(var r in street13Veiled)r.forceRenderingOff=true;
+        }
+        void Street13Show(){
+            if(street13Veiled==null)return;
+            foreach(var r in street13Veiled)if(r!=null)r.forceRenderingOff=false;
+            street13Veiled=null;
+        }
+        void Street13BoxFit(){
+            if(chassis==null)return;
+            var box=chassis.GetComponent<BoxCollider>();
+            var size=new Vector3(Valley.CarWidth[street13Type],.76f,Valley.CarLength[street13Type]);
+            if(box.size==size)return;
+            // Whatever it is now is the own car's (B may have swapped bodies).
+            street13BoxSize=box.size;street13BoxCentre=box.center;street13BoxKept=true;
+            box.size=size;box.center=new Vector3(0,.64f,0);
+        }
+        void Street13BoxRestore(){
+            if(!street13BoxKept||chassis==null)return;
+            var box=chassis.GetComponent<BoxCollider>();
+            box.size=street13BoxSize;box.center=street13BoxCentre;street13BoxKept=false;
+        }
+
+        // ---- the driver who was in it
+        int street13LastDriver=-1;
+        void Street13Driver(Vector2 at,Vector2 carAt){
+            street13LastDriver=-1;
+            if(!folkReady)return;
+            if(town.InBuilding(at))at=carAt+(carAt-at);
+            int slot=FolkSlot();
+            if(slot<0){
+                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].rag==null&&(folks[i].map-player).sqrMagnitude>60*60){FolkRemove(i);slot=i;break;}
+                if(slot<0)return;
+            }
+            var away=(at-carAt).normalized;
+            var f=FolkMake(slot,at,Heading(away));
+            f.jogger=false;
+            street13LastDriver=f.id;
+            if(Valley.Hash01(++street13Serial,977)<.2f)Street13Fighter(slot,f);
+            else Street13Flee(f,away,carAt);
+        }
+    }
+}

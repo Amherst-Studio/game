@@ -90,6 +90,7 @@ git push -u origin HEAD
 - Push only to your own `agent/*` branch. Never push to another agent's branch or straight to the default branch.
 - Never merge into your branch. `scripts/fast-merge` rebases it for you, and the `git pull --rebase` above picks that up.
 - If a check fails, fix it or say so in the commit body. Never report a check you did not run.
+- Never merge a pull request while a check on it is failing or still running, and never push straight to the default branch by hand. `--land` refuses a branch that fails `scripts/check-meta.py`, but GitHub does not block a merge for you. Fix the cause and push first.
 
 **Fastest checks**
 
@@ -133,6 +134,7 @@ Each has a `.sh` and a `.ps1` version with the same options. In PowerShell, if s
 | --- | --- |
 | `scripts/bootstrap-worktrees` | Creates `../game-claude`, `-codex`, `-grok` and `-antigravity`, and turns on the hook. Safe to re-run. |
 | `scripts/restore-assets` | Copies the art and map files that are not in Git from `../workspace/Unity`, and brings back any `.meta` files Unity deleted. |
+| `scripts/check-meta.py` | Fails if an asset or folder is in Git without its `.meta` file, and lists them. One Python file for every system. Runs on every pull request; the commit hook warns earlier. |
 | `scripts/locks` | Shows what each agent has claimed. |
 | `scripts/fast-merge` | Rebases every `agent/*` branch onto the default branch, pushes them and lists conflicts, including between two agents. `--dry-run` pushes nothing. |
 

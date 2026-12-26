@@ -25,7 +25,8 @@ namespace Amherst
             public Lamp lamp;
             public float weight,shown=-1;
         }
-        public const int MaxLights=10;
+        public const int MaxLights=24;
+        public int more;           // real lights on top of the usual eight (Gfx15Look.cs)
         public readonly Dictionary<Vector2Int,Lamp[]> lamps=new Dictionary<Vector2Int,Lamp[]>(64);
         public Material pane,glass;
         public EffectCards halos,pools,shops,porches;
@@ -92,7 +93,7 @@ namespace Amherst
             float up=Lamps;
             if(up<=0||muted){Sleep();return;}
             clock.Restart();
-            int want=Mathf.Clamp(Mathf.RoundToInt(8*Valley.Quality),4,MaxLights);
+            int want=Mathf.Clamp(Mathf.RoundToInt(8*Valley.Quality)+more,4,MaxLights);
             var flat=new Vector3(forward.x,0,forward.z);
             flat=flat.sqrMagnitude>1e-4f?flat.normalized:Vector3.zero;
             var focus=eye+flat*15;
