@@ -1,0 +1,502 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// -rooms19Probe   walks into every room as a player would and checks what must hold; pictures go to AMHERST_OUTPUT.
+// -rooms19Only <name,name>   only those rooms.   -rooms19Pictures   only the pictures.   -rooms19NoPictures.
+// With -norooms19 it checks instead that the switch leaves the game as it was.
+namespace Amherst
+{
+    sealed partial class Rooms19Host
+    {
+        static string Word(string flag){
+            var line=Environment.GetCommandLineArgs();int at=Array.IndexOf(line,flag);
+            return at>=0&&at+1<line.Length?line[at+1]:null;
+        }
+        int probeFails;
+        void Check(bool pass,string what,string numbers=""){
+            if(!pass)probeFails++;
+            Debug.Log("PROBE "+(pass?"PASS ":"FAIL ")+what+(numbers.Length>0?" "+numbers:""));
+        }
+        string Folder=>Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??Path.Combine(Application.temporaryCachePath,"Rooms19");
+        IEnumerator Shot(string name){
+            yield return new WaitForEndOfFrame();
+            var image=ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(Folder,name+".png"),image.EncodeToPNG());
+            Destroy(image);
+        }
+        IEnumerator Seconds(float s){
+            float end=Time.realtimeSinceStartup+s;
+            while(Time.realtimeSinceStartup<end)yield return null;
+        }
+        // A real key press: down for one frame of the game.
+        IEnumerator Press(Key key){
+            game.Rooms19Cast(key,true);
+            yield return null;
+            game.Rooms19Cast(key,false);
+            yield return null;
+        }
+        Vector2 Out(int i,int door,float far){
+            float a=doorHeadings[i][door]*Mathf.Deg2Rad;
+            return doors[i][door]-new Vector2(Mathf.Sin(a),-Mathf.Cos(a))*far;
+        }
+        // Stand on foot before a door and wait for the room.
+        IEnumerator Arrive(int i,int door){
+            game.Teleport(Out(i,door,3),doorHeadings[i][door]*Mathf.Deg2Rad);
+            yield return null;
+            game.Rooms19AtDoor(doors[i][door],doorHeadings[i][door]);
+            float end=Time.realtimeSinceStartup+20;
+            while(Time.realtimeSinceStartup<end&&(live[i]==null||!live[i].ready&&!live[i].failed||live[i].seats.Count>0))yield return null;
+        }
+        IEnumerator StepIn(int i,int door){
+            Enter(i,door);
+            float end=Time.realtimeSinceStartup+20;
+            while(Time.realtimeSinceStartup<end&&(inside==null||Fading))yield return null;
+        }
+        IEnumerator Settle(){
+            float end=Time.realtimeSinceStartup+10;
+            while(Time.realtimeSinceStartup<end&&Fading)yield return null;
+            yield return null;
+        }
+
+        IEnumerator Pictures(int i){
+            var r=book.rooms[i];
+            foreach(var hour in new[]{13f,22f}){
+                string when=hour<18?"day":"night";
+                Valley.RequestHour(r.Open(hour)?hour:hour<18?r.hours[0].open+.5f:Mathf.Max(19.2f,r.hours[0].close-.3f),true);
+                yield return Arrive(i,0);
+                // The street door, from the street.
+                float a=doorHeadings[i][0]*Mathf.Deg2Rad;
+                var into=new Vector3(Mathf.Sin(a),0,Mathf.Cos(a));
+                var door=game.GroundPoint(doors[i][0],0);
+                game.HoldCamera(door-into*8+Vector3.up*2.8f,door+Vector3.up*1.7f,62);
+                yield return Seconds(2f);
+                yield return Press(Key.Digit2);                     // a phone call may be up: later
+                yield return Seconds(.4f);
+                yield return Shot(r.name+"-"+when+"-0street");
+                game.ReleaseCamera();
+                yield return Seconds(.3f);
+                yield return StepIn(i,0);
+                if(inside==null){Check(false,"pictures enter "+r.name);yield break;}
+                yield return Seconds(2.5f);
+                var room=inside;
+                var see=room.root.InverseTransformPoint(game.Rooms19Lens.transform.position);var me=r.Local(game.Rooms19Player);
+                Debug.Log($"AMHERST rooms19 view {r.name} player {me.x:F2},{me.y:F2} camera {see.x:F2},{see.z:F2},{see.y:F2} heading {r.spawnYaw} floor {room.floorY:F2}");
+                Debug.Log("AMHERST rooms19 cut "+r.name+" "+Cut?.Report());
+                if(Valley.Has("-rooms19Block")){
+                    // What stands where the room is: every other thing drawn whose bounds reach into it.
+                    var about=new Bounds(room.World(r.spawnX,r.spawnY,1.2f),new Vector3(4,1.5f,4));
+                    foreach(var mr in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)){
+                        if(mr.transform.IsChildOf(room.root)||!mr.enabled||!mr.bounds.Intersects(about))continue;
+                        var mf=mr.GetComponent<MeshFilter>();
+                        string path=mr.name;for(var t=mr.transform.parent;t;t=t.parent)path=t.name+"/"+path;
+                        Debug.Log($"AMHERST rooms19 block {r.name} {path} top {mr.bounds.max.y:F0} floor {room.floorY:F0} raw {(mf&&mf.sharedMesh?((mf.sharedMesh.indexBufferTarget&GraphicsBuffer.Target.Raw)!=0).ToString():"-")}");
+                    }
+                }
+                yield return Shot(r.name+"-"+when+"-1door");
+                // From the two far corners back and from deep inside out: what stands where, and the street through the glass.
+                float x0=1e9f,x1=-1e9f,y1=-1e9f;
+                for(int k=0;k<r.outline.Length;k+=2){x0=Mathf.Min(x0,r.outline[k]);x1=Mathf.Max(x1,r.outline[k]);y1=Mathf.Max(y1,r.outline[k+1]);}
+                float up=r.height-.45f;
+                var views=new List<(Vector3,Vector3,string,float)>{
+                    (new Vector3(x0+.35f,.7f,up),new Vector3(x1*.6f,y1*.75f,.7f),"2left",80),
+                    (new Vector3(x1-.35f,Mathf.Min(y1-.35f,6),up),new Vector3(x0*.5f,.8f,.8f),"3back",80),
+                    (new Vector3(.3f,Mathf.Min(3.2f,y1-.5f),1.5f),new Vector3(0,0,1.35f),"4window",72)};
+                if(r.lift)views[2]=(new Vector3(0,2.4f,1.55f),new Vector3(-1,-6,.6f),"4window",70);
+                foreach(var (eye,aim,word,fov) in views){
+                    // A room need not be a rectangle: bring the camera in toward the spawn until it is in the room's air.
+                    var at=eye;
+                    for(int k=1;k<=20&&!r.Airy(at.x,at.y,at.z);k++)at=Vector3.Lerp(eye,new Vector3(r.spawnX,r.spawnY,eye.z),k/20f);
+                    game.HoldCamera(room.World(at.x,at.y,at.z),room.World(aim.x,aim.y,aim.z),fov);
+                    yield return Seconds(.6f);
+                    yield return Shot(r.name+"-"+when+"-"+word);
+                }
+                game.ReleaseCamera();
+                var walls=Cut?.Written();int folded=Cut?.Triangles??0;
+                Leave();
+                yield return Settle();
+                yield return Seconds(.8f);
+                yield return Shot(r.name+"-"+when+"-5out");
+                walls?.Run();
+                Check(walls!=null&&walls.wrong==0,$"outer walls put back {r.name} folded {folded} parts {walls?.parts} wrong {walls?.wrong}");
+            }
+        }
+
+        // ---------------------------------------------------------------- walking
+        const float Cell=.06f;
+        static List<Rooms19Guest> standing;
+        static bool Someone(float x,float y,Vector2 from){
+            if(standing!=null)foreach(var g in standing)
+                {
+                    var at=new Vector2(g.spot.x,g.spot.y);
+                    float near=(at-new Vector2(x,y)).sqrMagnitude;
+                    if(!g.spot.sit&&near<.31f*.31f&&near<(at-from).sqrMagnitude)return true;
+                }
+            return false;
+        }
+        // The way over the walk outline from one point to near another, as points to steer to.
+        static List<Vector2> Way(Rooms19Room r,Vector2 from,Vector2 to,float near){
+            var start=new Vector2Int(Mathf.RoundToInt(from.x/Cell),Mathf.RoundToInt(from.y/Cell));
+            var came=new Dictionary<Vector2Int,Vector2Int>{[start]=start};
+            var open=new Queue<Vector2Int>();open.Enqueue(start);
+            Vector2Int best=start;float bestFar=(from-to).magnitude;
+            while(open.Count>0&&came.Count<250000){
+                var at=open.Dequeue();
+                float far=((Vector2)at*Cell-to).magnitude;
+                if(far<bestFar){bestFar=far;best=at;}
+                if(far<.08f)break;
+                for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++){
+                    var next=at+new Vector2Int(dx,dy);
+                    if(came.ContainsKey(next)||!r.Walkable(next.x*Cell,next.y*Cell)||Someone(next.x*Cell,next.y*Cell,from))continue;
+                    came[next]=at;open.Enqueue(next);
+                }
+            }
+            if(bestFar>near)return null;
+            var path=new List<Vector2>();
+            for(var at=best;at!=start;at=came[at])path.Add((Vector2)at*Cell);
+            path.Reverse();
+            return path;
+        }
+        int outside,inBox,frames;
+        // The camera and the feet must be where a person could be.
+        void Watch(Rooms19Live room){
+            if(inside!=room)return;
+            var r=room.room;
+            var p=r.Local(game.Rooms19Player);
+            frames++;
+            if(!r.Walkable(p.x,p.y))outside++;
+            var e=room.root.InverseTransformPoint(game.Rooms19Eye);    // (x, up, y)
+            bool bad=!Rooms19Room.InRing(r.outline,e.x,e.z)||e.y<0||e.y>r.height;
+            foreach(var b in r.boxes)if(e.y>b.z0+.01f&&e.y<b.z1-.01f&&Rooms19Room.InBox(b,e.x,e.z,0)){
+                // In first person the eye is where the person is; boxes it may overlap are those the walk map allows.
+                if(!game.Rooms19FirstPerson)bad=true;
+                break;
+            }
+            if(bad)inBox++;
+        }
+        IEnumerator WalkPath(Rooms19Live room,List<Vector2> path){
+            var r=room.room;
+            int k=0;
+            float end=Time.realtimeSinceStartup+path.Count*Cell/1.1f+6;
+            while(k<path.Count&&Time.realtimeSinceStartup<end&&inside==room){
+                var p=r.Local(game.Rooms19Player);
+                // Far enough ahead that the step of one frame does not circle the point.
+                while(k<path.Count-1&&(path[k]-p).magnitude<.22f)k++;
+                var want=path[k]-p;
+                if(k==path.Count-1&&want.magnitude<.14f)break;
+                var map=r.Map(path[k].x,path[k].y)-game.Rooms19Player;
+                game.Rooms19Heading=WorldData.Heading(map);
+                game.Rooms19Hold(Key.W,true);
+                yield return null;
+                Watch(room);
+            }
+            game.Rooms19Hold(Key.W,false);
+            yield return null;
+        }
+
+        IEnumerator WalkRoom(int i){
+            var r=book.rooms[i];
+            Valley.RequestHour(r.Open(13)?13:r.hours[0].open+.5f,true);
+            // From the street, on foot, with the keys.
+            // The car is left well to one side: the walk to the door is on foot and must not end at its bumper.
+            float turn=doorHeadings[i][0]*Mathf.Deg2Rad;
+            game.Teleport(Out(i,0,3)+new Vector2(Mathf.Cos(turn),Mathf.Sin(turn))*9,turn);
+            yield return null;
+            game.Rooms19AtDoor(doors[i][0],doorHeadings[i][0]);
+            float wait=Time.realtimeSinceStartup+20;
+            while(Time.realtimeSinceStartup<wait&&(live[i]==null||!live[i].ready||live[i].seats.Count>0))yield return null;
+            Check(live[i]!=null&&live[i].ready,"loaded "+r.name);
+            if(live[i]==null||!live[i].ready)yield break;
+            if(Valley.Has("-rooms19Block"))for(float d=.4f;d<6;d+=.4f)Debug.Log($"AMHERST rooms19 front {r.name} {d:F1} m {game.Rooms19Front(Out(i,0,d))}");
+            // A way up of some length: the check is nothing if the walk begins at the door.
+            var start=game.Rooms19Player;
+            foreach(float far in new[]{5.5f,4.5f,3.5f,2.5f}){
+                if(!game.Rooms19Clear(Out(i,0,far)))continue;
+                start=Out(i,0,far);game.Rooms19Put(start);
+                break;
+            }
+            float began=(start-doors[i][0]).magnitude;
+            float end=Time.realtimeSinceStartup+12;
+            while(Time.realtimeSinceStartup<end&&AtDoor(game.Rooms19Player,out _,out _)!=i){
+                game.Rooms19Heading=WorldData.Heading(doors[i][0]-game.Rooms19Player);
+                game.Rooms19Hold(Key.W,true);
+                yield return null;
+            }
+            // Up to the step itself.
+            end=Time.realtimeSinceStartup+2;
+            while(Time.realtimeSinceStartup<end&&(game.Rooms19Player-doors[i][0]).magnitude>.9f){
+                game.Rooms19Heading=WorldData.Heading(doors[i][0]-game.Rooms19Player);
+                game.Rooms19Hold(Key.W,true);
+                yield return null;
+            }
+            game.Rooms19Hold(Key.W,false);
+            yield return null;yield return null;
+            float left=(game.Rooms19Player-doors[i][0]).magnitude;
+            Check(began>2&&AtDoor(game.Rooms19Player,out _,out _)==i&&Prompt.Contains(r.title),"walk to door "+r.name,$"from {began:F1} m to {left:F2} m prompt '{Prompt}' apron {ApronLength(i,0):F1}");
+            yield return Press(Key.E);
+            yield return Settle();
+            Check(inside==live[i],"go in "+r.name);
+            if(inside!=live[i]){yield return StepIn(i,0);if(inside!=live[i])yield break;}
+            var room=inside;
+            var spawn=new Vector2(r.spawnX,r.spawnY);
+            standing=room.guests;
+            Check(Cut!=null&&Cut.Worst<4,"walls folded frame "+r.name,$"{Cut?.Worst:F2} ms ({Cut?.WorstStep}), {Cut?.Triangles} triangles");
+            Check(r.Walkable(spawn.x,spawn.y),"spawn on walk "+r.name);
+            Check(!RainHere(),"dulled and dry "+r.name,$"ambience {MixBus.AmbienceVolume:F2}");
+            yield return Seconds(.5f);
+            outside=inBox=frames=0;
+            int reached=0,asked=0,prompted=0;
+            string missed="";
+            for(int k=0;k<r.actions.Length;k++){
+                var a=r.actions[k];
+                var to=new Vector2(a.x,a.y);
+                var path=Way(r,r.Local(game.Rooms19Player),to,.45f);
+                asked++;
+                if(path==null){missed+=" no-way:"+a.label;continue;}
+                yield return WalkPath(room,path);
+                float far=(r.Local(game.Rooms19Player)-to).magnitude;
+                if(far<.6f)reached++;else missed+=$" {a.label}:{far:F2}m";
+                yield return null;
+                if(Prompt.Length>0&&Prompt!="Go out")prompted++;
+            }
+            Check(reached==asked,"actions reached "+r.name,$"{reached}/{asked}{missed}");
+            Check(prompted>=asked-1,"actions prompted "+r.name,$"{prompted}/{asked}");
+            int seats=0,near=0;missed="";
+            for(int k=0;k<r.spots.Length;k++){
+                var s=r.spots[k];
+                if(s.staff||s.sit&&s.z>.6f)continue;          // behind the counter, or a perch
+                var to=new Vector2(s.x,s.y);
+                var path=Way(r,r.Local(game.Rooms19Player),to,s.sit?1.25f:.55f);
+                seats++;
+                if(path!=null){near++;if(k%5==0)yield return WalkPath(room,path);}
+                else missed+=$" spot{k}({s.x:F1},{s.y:F1})";
+            }
+            Check(near==seats,"spots reachable "+r.name,$"{near}/{seats}{missed}");
+            // Straight at walls and counters from where one stands: nothing gives way.
+            for(int k=0;k<8;k++){
+                game.Rooms19Heading=k*Mathf.PI/4;
+                game.Rooms19Hold(Key.W,true);
+                float until=Time.realtimeSinceStartup+1.6f;
+                while(Time.realtimeSinceStartup<until){yield return null;Watch(room);}
+                game.Rooms19Hold(Key.W,false);
+            }
+            // And looking all round in both views.
+            for(int view=0;view<2;view++){
+                for(int k=0;k<24;k++){game.Rooms19Heading=k*Mathf.PI/12;yield return null;yield return null;Watch(room);}
+                yield return Press(Key.C);
+            }
+            Check(outside==0,"stayed on the outline "+r.name,$"{outside} of {frames} frames");
+            Check(inBox==0,"camera clear "+r.name,$"{inBox} of {frames} frames");
+            Check(room.guests.Count>0&&room.guests.Count<=8,"people "+r.name,room.guests.Count.ToString());
+            // One action: the counter's window where there is one, else the card.
+            int use=0;
+            for(int k=0;k<r.actions.Length;k++)if(ShopOf(r,r.actions[k])>=0){use=k;break;}
+            if(ShopOf(r,r.actions[use])<0)for(int k=0;k<r.actions.Length;k++)if(r.actions[k].verb=="read"||r.actions[k].verb=="look"){use=k;break;}
+            var way=Way(r,r.Local(game.Rooms19Player),new Vector2(r.actions[use].x,r.actions[use].y),.45f);
+            if(way!=null)yield return WalkPath(room,way);
+            yield return null;
+            int shop=ShopOf(r,r.actions[use]);
+            yield return Press(Key.Digit2);                     // a phone call may be up: later
+            yield return Seconds(.4f);
+            float off=(r.Local(game.Rooms19Player)-new Vector2(r.actions[use].x,r.actions[use].y)).magnitude;
+            var me=r.Local(game.Rooms19Player);
+            string round="";
+            foreach(var g in room.guests)if(!g.spot.sit&&(new Vector2(g.spot.x,g.spot.y)-me).magnitude<1.2f)round+=$" guest {g.spot.x:F2},{g.spot.y:F2}";
+            string said=$"{(way==null?"no way":"walked")}, {off:F2} m from it, at {me.x:F2},{me.y:F2} walkable {r.Walkable(me.x,me.y)}{round} target {r.actions[use].x:F2},{r.actions[use].y:F2} prompt '{Prompt}'";
+            yield return Press(Key.E);
+            yield return Seconds(.6f);
+            if(shop>=0){
+                Check(Shops15Host.Pad16MenuUp,"shop window "+r.name,Shops15Places.All[shop].name+": "+said);
+                yield return Shot(r.name+"-action");
+                Shops15Host.Rooms19Close();
+                yield return Seconds(.3f);
+                Check(!Shops15Host.Pad16MenuUp&&inside==room,"window shut, still inside "+r.name);
+            }else{
+                Check(Card.Length>0,"card "+r.name,$"{Card.Length} letters");
+                yield return Shot(r.name+"-action");
+            }
+            // Out, by the door or the lift.
+            if(r.lift){
+                int ride=Array.FindIndex(r.actions,a=>a.verb=="ride");
+                way=Way(r,r.Local(game.Rooms19Player),new Vector2(r.actions[ride].x,r.actions[ride].y),.45f);
+                if(way!=null)yield return WalkPath(room,way);
+            }else{
+                way=Way(r,r.Local(game.Rooms19Player),spawn,.2f);
+                if(way!=null)yield return WalkPath(room,way);
+            }
+            CloseCard();
+            yield return Press(Key.Digit2);                     // a phone call may be up: later
+            yield return Seconds(.4f);
+            bool offered=r.lift?Prompt.Length>0:Prompt=="Go out";
+            string shown=Prompt;var stood=r.Local(game.Rooms19Player);
+            yield return Press(Key.E);
+            yield return Settle();
+            Check(offered&&inside==null,"go out "+r.name,$"prompt '{shown}' at {stood.x:F2},{stood.y:F2} way {(way!=null)}");
+            if(inside!=null){Leave();yield return Settle();}
+            Check(game.Rooms19Walking&&game.Rooms19Clear(game.Rooms19Player)&&!room.root.gameObject.activeSelf&&game.Rooms19Lens.nearClipPlane>.1f,
+                "stands outside on free ground "+r.name,$"{(game.Rooms19Player-doors[i][0]).magnitude:F2} m from the door");
+            // Free to walk off.
+            var from=game.Rooms19Player;
+            game.Rooms19Heading=doorHeadings[i][0]*Mathf.Deg2Rad+Mathf.PI;
+            game.Rooms19Hold(Key.W,true);
+            yield return Seconds(1.5f);
+            game.Rooms19Hold(Key.W,false);
+            Check((game.Rooms19Player-from).magnitude>.5f,"walks off "+r.name,$"{(game.Rooms19Player-from).magnitude:F2} m");
+        }
+        bool RainHere()=>MixBus.AmbienceVolume>ambienceFull*.5f;
+        float ambienceFull=1;
+
+        int Index(string name){for(int i=0;i<book.rooms.Length;i++)if(book.rooms[i].name==name)return i;return -1;}
+
+        IEnumerator Rest(){
+            int i=Index("diner"),lib=Index("library"),bar=Index("barber");
+            var r=book.rooms[bar];
+            // Closed.
+            Valley.RequestHour(3,true);
+            yield return Arrive(bar,0);
+            yield return Seconds(.3f);
+            Check(Prompt.Contains("closed")&&Prompt.Contains("9:00"),"closed says when","'"+Prompt+"'");
+            yield return Press(Key.E);
+            yield return Settle();
+            Check(inside==null,"closed stays shut");
+            Valley.RequestHour(13,true);
+            // Rain.
+            Valley.RequestWeather(2,true);
+            yield return Arrive(i,0);
+            yield return StepIn(i,0);
+            yield return Seconds(1);
+            yield return Shot("diner-rain-window");
+            Check(inside!=null&&!RainHere(),"rain dulled inside",$"ambience {MixBus.AmbienceVolume:F2}");
+            // Teleported while inside, as a mission or a call would.
+            var away=Out(lib,0,4);
+            game.Teleport(away,0);
+            yield return Seconds(.5f);
+            Check(inside==null&&!live[i].root.gameObject.activeSelf&&(game.Rooms19Player-away).magnitude<1&&Mathf.Abs(MixBus.AmbienceVolume-ambienceFull)<.01f&&game.Rooms19Lens.nearClipPlane>.1f,
+                "teleport while inside",$"moved {(game.Rooms19Player-away).magnitude:F2} m, ambience {MixBus.AmbienceVolume:F2}");
+            Valley.RequestWeather(0,true);
+            // A call: the phone comes up and goes away again inside.
+            yield return Arrive(i,0);
+            yield return StepIn(i,0);
+            yield return Press(Key.O);
+            yield return Seconds(1);
+            bool up=game.Shops15PhoneUp;
+            yield return Shot("diner-phone");
+            yield return Press(Key.O);
+            yield return Seconds(1);
+            Check(up&&inside!=null&&!game.Shops15PhoneUp,"phone inside",$"up {up}");
+            // F does not put the player into the car from in here.
+            yield return Press(Key.F);
+            yield return Seconds(.3f);
+            Check(inside!=null&&game.Rooms19Walking,"no car from inside");
+            // Save and load.
+            string kept=Remembered;
+            game.Teleport(Out(lib,0,4),0);
+            yield return Seconds(.5f);
+            Remembered=kept;
+            Restore();
+            yield return Seconds(.5f);
+            float at=(game.Rooms19Player-doors[i][0]).magnitude;
+            Check(kept.StartsWith("diner")&&at<4&&game.Rooms19Walking&&inside==null&&game.Rooms19Clear(game.Rooms19Player),"load stands at the door","'"+kept+"' "+at.ToString("F2")+" m");
+            // Twenty times in and out.
+            yield return Arrive(i,0);
+            yield return StepIn(i,0);Leave();yield return Settle();
+            GC.Collect();
+            yield return Resources.UnloadUnusedAssets();
+            int meshes=Resources.FindObjectsOfTypeAll<Mesh>().Length,mats=Resources.FindObjectsOfTypeAll<Material>().Length,objects=GetComponentsInChildren<Transform>(true).Length;
+            for(int k=0;k<20;k++){
+                yield return StepIn(i,0);
+                if(inside==null)break;
+                Leave();yield return Settle();
+                // Every fifth time the room is also dropped and loaded anew.
+                if(k%5==4){Drop(i);yield return Arrive(i,0);}
+            }
+            GC.Collect();
+            yield return Resources.UnloadUnusedAssets();
+            int meshes2=Resources.FindObjectsOfTypeAll<Mesh>().Length,mats2=Resources.FindObjectsOfTypeAll<Material>().Length,objects2=GetComponentsInChildren<Transform>(true).Length;
+            Check(meshes2<=meshes+3&&mats2<=mats+3&&objects2<=objects+10,"20 times in and out",$"meshes {meshes}->{meshes2} materials {mats}->{mats2} objects {objects}->{objects2}");
+            // Far away nothing is kept.
+            game.Teleport(new Vector2(662,-1000),0);
+            yield return Seconds(1.5f);
+            int kept2=0;
+            for(int k=0;k<live.Length;k++)if(live[k]!=null)kept2++;
+            Check(kept2==0,"dropped far away",kept2+" rooms");
+        }
+
+        // What the game costs while the player walks up to a door and the room is loaded: the longest frames of five seconds,
+        // and the longest single piece of work of a room.
+        IEnumerator Cost(int i){
+            var r=book.rooms[i];
+            Valley.RequestHour(r.Open(13)?13:r.hours[0].open+.5f,true);
+            game.Teleport(Out(i,0,50),doorHeadings[i][0]*Mathf.Deg2Rad);   // past loading, short of dropping
+            yield return Seconds(3);
+            Drop(i);
+            yield return Seconds(1);
+            Rooms19Look.Worst=0;guestWorst=0;
+            float began=Time.realtimeSinceStartup;
+            Load(i);
+            while(Time.realtimeSinceStartup-began<10&&live[i]!=null&&(!live[i].ready||live[i].seats.Count>0))yield return null;
+            Check(live[i]!=null&&live[i].ready&&Rooms19Look.Worst<4&&guestWorst<4,"load cost "+r.name,
+                $"worst piece {Rooms19Look.Worst:F2} ms ({Rooms19Look.WorstStep}), worst person {guestWorst:F2} ms, done in {(Time.realtimeSinceStartup-began)*1000:F0} ms");
+        }
+        public double guestWorst;
+
+        IEnumerator Probe(){
+            Directory.CreateDirectory(Folder);
+            yield return Seconds(3);
+            var only=Word("-rooms19Only");
+            bool Wanted(int i)=>only==null||Array.IndexOf(only.Split(','),book.rooms[i].name)>=0;
+            ambienceFull=MixBus.AmbienceVolume;
+            if(Valley.Off("rooms19")){yield return SwitchedOff();}
+            else{
+                if(!Valley.Has("-rooms19Pictures")){
+                    for(int i=0;i<book.rooms.Length;i++)if(Wanted(i))yield return Cost(i);
+                    for(int i=0;i<book.rooms.Length;i++)if(Wanted(i)){
+                        probeRoom=i;
+                        yield return WalkRoom(i);
+                        game.Rooms19Hold(Key.W,false);
+                        if(inside!=null){Leave();yield return Settle();}
+                    }
+                    if(only==null||Valley.Has("-rooms19Rest"))yield return Rest();
+                }
+                if(!Valley.Has("-rooms19NoPictures"))
+                    for(int i=0;i<book.rooms.Length;i++)if(Wanted(i))yield return Pictures(i);
+            }
+            Debug.Log("PROBE DONE rooms19 fails "+probeFails);
+            Application.Quit();
+        }
+        int probeRoom;
+
+        // -norooms19: no room is loaded, no prompt is shown, the street's own shop is back at the bookshop's door.
+        IEnumerator SwitchedOff(){
+            int i=Index("books");
+            game.Teleport(Out(i,0,3),doorHeadings[i][0]*Mathf.Deg2Rad);
+            yield return Seconds(.5f);
+            game.Rooms19AtDoor(doors[i][0],doorHeadings[i][0]);
+            game.Rooms19Put(Out(i,0,.8f));
+            yield return Seconds(1.5f);
+            int loaded=0;
+            foreach(var l in live)if(l!=null)loaded++;
+            Check(loaded==0&&Prompt.Length==0&&ShopFilter(0)==0,"switch off: nothing loaded, shop not filtered",$"loaded {loaded} prompt '{Prompt}'");
+            yield return Press(Key.E);
+            yield return Seconds(.5f);
+            Check(inside==null&&!Homecoming.Rooms19Inside,"switch off: E goes nowhere");
+        }
+    }
+
+    public sealed partial class Neighborhood
+    {
+        internal string Rooms19Who(Vector2 p){
+            foreach(var b in active.Values)foreach(var h in b.tile.houses)if(h.Contains(p,.24f))
+                return $"house at {h.center.x:F1},{h.center.y:F1} half {h.half.x:F1},{h.half.y:F1} corners {h.poly.Length} fabric {(fabric!=null&&fabric.Covers(h.center))}";
+            return "no house";
+        }
+    }
+    public sealed partial class Homecoming
+    {
+        internal void Rooms19Put(Vector2 at){player=lastPose=at;}
+        internal string Rooms19Front(Vector2 p)=>town.Rooms19Who(p)+$" blocked {town.Blocked(p,.24f)} building {town.InBuilding(p)} car {InParkedCar(p)} barred {WalkBarred(p)} grove {GroveLedge(p)} bridge {BridgeBarrier(p,.24f)}";
+    }
+}

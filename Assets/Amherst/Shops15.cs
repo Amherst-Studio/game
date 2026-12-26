@@ -195,7 +195,7 @@ namespace Amherst
             if(shops15Open)return;
             if(Valley.Paused||Valley.Testing&&!shops15Probe&&!Pad16.Testing)return;
             if(shops15Game.Shops15PhoneUp||shops15Game.Shops15Aboard)return;
-            shops15Near=Shops15Find();
+            shops15Near=Rooms19ShopFilter(Shops15Find());
             if(shops15Near<0)return;
             if((!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.Shops15Tap(Key.E))Shops15Open(shops15Near);
         }

@@ -1,0 +1,227 @@
+using System.Text;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// What can be done: the prompt at a door and at the things inside, the card with what is read there, the shop windows of
+// Shops15 opened at a room's counter, and the fade between street and room.
+namespace Amherst
+{
+    sealed partial class Rooms19Host
+    {
+        // Which window of Shops15Places a room's counter opens. A shop whose own door is this room's door is the same shop;
+        // the others are matched by kind and keep their own street window.
+        static int ShopOf(Rooms19Room r,Rooms19Action a){
+            if(a.service=="looks")return 8;                        // Comb and Collar
+            if(a.service=="car")return 11;                         // Bay Street Motors
+            if(a.verb!="buy")return -1;
+            switch(r.name){
+                case "antonios":return 2;                          // Lantern Slice: the same door
+                case "lookout":return 0;                           // Hearth and Kettle: its door is the bookshop's
+                case "diner":return 7;                             // West Counter
+                case "franklin":return 4;                          // Quad Oven
+                case "store":return 1;                             // Millstone Bowl
+                default:return -1;
+            }
+        }
+
+        public string Prompt { get; private set; }="";
+        public string Card { get; private set; }="";
+        int offerRoom=-1,offerDoor,offerAction=-1;
+        enum Offer{None,GoIn,Closed,GoOut,Act}
+        Offer offer;
+        string cardTitle="";
+        Vector2 cardAt;
+        float cardClock;
+
+        // The street door a map point stands before, or -1. Metres from the door's middle come back in 'near'.
+        public int AtDoor(Vector2 map,out int door,out float near){
+            door=0;near=float.MaxValue;int best=-1;
+            for(int i=0;i<book.rooms.Length;i++){
+                var r=book.rooms[i];
+                for(int d=0;d<doors[i].Length;d++){
+                    var rel=map-doors[i][d];
+                    if(rel.sqrMagnitude>16)continue;
+                    float a=doorHeadings[i][d]*Mathf.Deg2Rad;
+                    float y=Vector2.Dot(rel,new Vector2(Mathf.Sin(a),-Mathf.Cos(a))),x=Vector2.Dot(rel,new Vector2(Mathf.Cos(a),Mathf.Sin(a)));
+                    if(y<-2.7f||y>.6f||Mathf.Abs(x)>(r.lift?1.1f:r.doorWidth*.5f+.7f))continue;
+                    float far=rel.magnitude;
+                    if(far<near){near=far;best=i;door=d;}
+                }
+            }
+            return best;
+        }
+
+        // Shops15 asks before it offers a window: not inside a room, not on top of a room's door.
+        public int ShopFilter(int found){
+            if(!on||found<0||book==null||game==null)return found;
+            if(inside!=null)return -1;
+            var place=Shops15Places.All[found];
+            if(place.kind!=Shops15Places.Bank)
+                for(int i=0;i<book.rooms.Length;i++)
+                    foreach(var d in doors[i])if((d-place.door).sqrMagnitude<36)return -1;
+            // A machine beside a door stays: from anywhere but straight before the door.
+            return game.Rooms19Walking&&AtDoor(game.Rooms19Player,out _,out _)>=0?-1:found;
+        }
+
+        void Use(){
+            offer=Offer.None;Prompt="";
+            cardClock-=Time.unscaledDeltaTime;
+            if(Card.Length>0&&(cardClock<=0||(game.Rooms19Player-cardAt).sqrMagnitude>1.5f*1.5f))CloseCard();
+            if(Fading||Shops15Host.Pad16MenuUp||!game.Rooms19Free)return;
+            if(inside==null){
+                int i=AtDoor(game.Rooms19Player,out int d,out _);
+                if(i<0)return;
+                var r=book.rooms[i];
+                offerRoom=i;offerDoor=d;
+                if(r.Open(Valley.Hour)){
+                    offer=Offer.GoIn;
+                    Prompt=(r.lift?"Go up  ":"Go in  ")+r.title;
+                }else{
+                    offer=Offer.Closed;
+                    float at=r.OpensAt(Valley.Hour);
+                    Prompt=r.title+"  closed, opens "+(int)at+":"+((int)(at%1*60)).ToString("00");
+                }
+            }else{
+                var r=inside.room;
+                var p=r.Local(game.Rooms19Player);
+                float best=1f;
+                for(int i=0;i<r.actions.Length;i++){
+                    float far=Vector2.Distance(p,new Vector2(r.actions[i].x,r.actions[i].y));
+                    if(far<best){best=far;offer=Offer.Act;offerAction=i;}
+                }
+                if(!r.lift&&Mathf.Abs(p.x)<r.doorWidth*.5f+.5f&&p.y<Mathf.Max(r.spawnY,.9f)+.3f&&(offer!=Offer.Act||Vector2.Distance(p,new Vector2(r.spawnX,r.spawnY))<.35f||Mathf.Abs(p.y-.5f)<best)){
+                    offer=Offer.GoOut;Prompt="Go out";
+                }else if(offer==Offer.Act)Prompt=Capital(r.actions[offerAction].label);
+            }
+            if(offer==Offer.None||offer==Offer.Closed||!game.Rooms19Tap(Key.E))return;
+            if(offer==Offer.GoIn)Enter(offerRoom,offerDoor);
+            else if(offer==Offer.GoOut)Leave();
+            else Act(offerAction);
+        }
+
+        public void Act(int index){
+            if(inside==null)return;
+            var r=inside.room;
+            var a=r.actions[index];
+            if(a.verb=="ride"){Leave();return;}
+            int shop=ShopOf(r,a);
+            if(shop>=0&&Shops15Host.Rooms19Open(shop)){CloseCard();return;}
+            if(Card.Length>0){CloseCard();return;}
+            Show(r.title,Words(r,a));
+            // Reading a while, or an hour of study: time passes. A guest in another's town does not move its clock.
+            if(a.label.Contains("time passes")&&!game.Rooms19Guest_)Valley.RequestHour(Mathf.Repeat(Valley.Hour+1,24),true);
+        }
+        static string Capital(string s)=>s.Length==0?s:char.ToUpperInvariant(s[0])+s.Substring(1);
+        static string Words(Rooms19Room r,Rooms19Action a){
+            if(a.goods!=null&&a.goods.Length>0){
+                var list=new StringBuilder(Capital(a.label));
+                foreach(var g in a.goods)list.Append('\n').Append(g.name).Append("    $").Append(g.price.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture));
+                return list.ToString();
+            }
+            if(a.verb=="talk")return Said[Valley.HashInt(Mathf.RoundToInt(Valley.Hour*3)+r.name.Length*17,Said.Length)];
+            if(a.verb=="take")return "You take "+a.label+".";
+            if(a.verb=="read"||a.verb=="look"){
+                float best=2.2f*2.2f;string found=null;
+                foreach(var s in r.stories){
+                    float far=(new Vector2(s.x,s.y)-new Vector2(a.x,a.y)).sqrMagnitude;
+                    if(far<best){best=far;found=s.text;}
+                }
+                if(found!=null)return found;
+            }
+            return Capital(a.label)+".";
+        }
+        static readonly string[] Said={
+            "\"Stay as long as you like. The chair has had worse.\"",
+            "\"You drove here? Somebody still has to.\"",
+            "\"It was quieter this morning. It is always quieter this morning.\"",
+            "\"If you see a glove, it is probably not yours.\"",
+            "\"The hills turned early this year. Or I looked late.\""};
+
+        void Show(string title,string words){
+            cardTitle=title;Card=words;cardAt=game.Rooms19Player;cardClock=14;
+        }
+        void CloseCard(){Card="";}
+
+        void LateUpdate(){
+            if(failed||inside==null||game==null||!Shops15Host.Rooms19Looking)return;
+            // Shops15 circles the traveler at 2.3 m; in a room the same turn stays inside the walls.
+            var r=inside.room;
+            var at=r.Local(game.Rooms19Player);
+            var aim=inside.World(at.x,at.y,1.15f);
+            lookTurn+=Valley.RealDt*.7f;
+            var way=new Vector2(Mathf.Sin(lookTurn),Mathf.Cos(lookTurn));
+            float reach=0;
+            for(float t=.1f;t<=2.3f;t+=.05f){
+                if(!r.Airy(at.x+way.x*t,at.y+way.y*t,1.5f))break;
+                reach=t;
+            }
+            reach=Mathf.Max(reach,.35f);
+            game.HoldCamera(inside.World(at.x+way.x*reach,at.y+way.y*reach,1.5f),aim,Mathf.Lerp(66,42,Mathf.InverseLerp(.6f,2,reach)));
+        }
+        float lookTurn;
+
+        // ---------------------------------------------------------------- on the screen
+        GUIStyle label;
+        Font normal,bold;
+        void OnGUI(){
+            if(failed||game==null||Event.current.type!=EventType.Repaint)return;
+            if(label==null){
+                normal=Resources.Load<Font>("barlow600");bold=Resources.Load<Font>("barlow800");
+                label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
+            }
+            float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f),w=Screen.width/scale,h=Screen.height/scale;
+            GUI.depth=-20;
+            GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+            var shade=new Color(.018f,.03f,.044f,.9f);
+            var gold=new Color(1,.745f,.234f);var milk=new Color(1,.956f,.838f);
+            bool quiet=Valley.Page!=0||Shops15Host.Pad16MenuUp;
+            if(!quiet&&Card.Length>0){
+                label.wordWrap=true;label.font=normal;label.fontSize=17;
+                float th=label.CalcHeight(new GUIContent(Card),520),tall=th+62,left=w*.5f-280,top=h-190-tall;
+                Fill(left,top,560,tall,shade);Fill(left,top,3,tall,gold);
+                Text(cardTitle,left+20,top+10,520,24,15,gold,bold,TextAnchor.MiddleLeft);
+                label.wordWrap=true;
+                Text(Card,left+20,top+42,520,th+4,17,milk,normal,TextAnchor.UpperLeft);
+            }
+            if(!quiet&&Prompt.Length>0&&black<=0){
+                label.wordWrap=false;label.font=bold;label.fontSize=17;
+                string key=offer==Offer.Closed?"":Pad16.Text("E");
+                float text=label.CalcSize(new GUIContent(Prompt)).x,keyWide=key.Length>0?label.CalcSize(new GUIContent(key)).x+22:0;
+                float wide=text+keyWide+36,left=w*.5f-wide*.5f,top=h-150;
+                Fill(left,top,wide,38,shade);Fill(left,top,3,38,gold);
+                if(key.Length>0)Text(key,left+16,top,keyWide,38,17,gold,bold,TextAnchor.MiddleLeft);
+                Text(Prompt,left+16+keyWide,top,text+8,38,17,milk,bold,TextAnchor.MiddleLeft);
+            }
+            if(black>0){
+                GUI.depth=-30;
+                Fill(0,0,w+2,h+2,new Color(0,0,0,black));
+                if(blackWord.Length>0&&black>.9f)Text(blackWord,0,h*.5f-20,w,40,22,milk,bold,TextAnchor.MiddleCenter);
+            }
+        }
+        static void Fill(float x,float y,float w,float h,Color c){
+            GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
+        }
+        void Text(string s,float x,float y,float w,float h,int size,Color color,Font font,TextAnchor align){
+            label.font=font;label.fontSize=size;label.alignment=align;label.normal.textColor=color;
+            GUI.Label(new Rect(x,y,w,h),s,label);
+            label.wordWrap=false;
+        }
+    }
+
+    public sealed partial class Shops15Host
+    {
+        // The one call in Shops15.cs: what it found at the player's feet, unless a room has the door.
+        static int Rooms19ShopFilter(int found)=>Rooms19Host.Live!=null?Rooms19Host.Live.ShopFilter(found):found;
+        internal static bool Rooms19Open(int index){
+            if(shops15Live==null||!shops15Live.shops15Ready||Valley.Off("shops"))return false;
+            shops15Live.Shops15Open(index);
+            return true;
+        }
+        internal static bool Rooms19Looking=>shops15Live!=null&&shops15Live.shops15Open&&shops15Live.shops15Near>=0&&Shops15Places.All[shops15Live.shops15Near].kind==Shops15Places.Look;
+        internal static void Rooms19Close(){if(shops15Live!=null)shops15Live.Shops15Close();}
+    }
+    public sealed partial class Homecoming
+    {
+        internal bool Rooms19Guest_=>coop16Client;
+    }
+}
