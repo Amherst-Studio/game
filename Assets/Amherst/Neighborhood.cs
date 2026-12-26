@@ -598,7 +598,7 @@ namespace Amherst
             return sign.transform;
         }
         public void Plate(Transform parent){
-            var badge=Label("AMHERST",parent,.351f,.108f);
+            var badge=Label("AMHERST",parent,.351f,.108f);badge.GetComponent<MeshRenderer>().Unbounced();      // it moves with the car
             badge.localPosition=new Vector3(0,.313f,-1.924f);
         }
         public WorldData.Tile Tile(Vector2 p)=>active.TryGetValue(WorldData.Cell(p),out var b)?b.tile:null;

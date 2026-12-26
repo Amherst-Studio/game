@@ -164,7 +164,7 @@ namespace Amherst
             gfx15Asset.cascade2Split=.22f;
             gfx15Asset.cascade4Split=o.shadow<2?new Vector3(.062f,.165f,.42f):new Vector3(.045f,.13f,.38f);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;
-            Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;
+            Neighborhood.gfx15Leaf=(o.plants==0?3.5f:o.plants==1?1.6f:1)*G15.Get("leafNear",1);      // 2: trees change to simpler shapes at 70 % of the distance
             Neighborhood.gfx15Far=o.plants==0?.4f:1;
             Neighborhood.gfx15Thin=o.plants==0?2:o.plants==1?3:4;
             Neighborhood.gfx15Reach=o.plants==0?.6f:o.plants==1?.8f:1;

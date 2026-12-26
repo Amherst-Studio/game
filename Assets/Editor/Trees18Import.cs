@@ -29,8 +29,8 @@ static class Trees18Import
             foreach(var r in all){
                 bool crown=r.name.StartsWith("Crown");
                 r.sharedMaterials=r.sharedMaterials.Select(x=>crown?m:x&&x.name.StartsWith("Limbs")?limbs:trunk).ToArray();
-                // Bounced light would take the leaf cards for solid boards: crowns receive it, trunks also give it back.
-                if(crown)r.renderingLayerMask=1u<<6;
+                // All of it only receives bounced light. The light would take the leaf cards for solid boards, and trace the wood of all four levels at once.
+                r.renderingLayerMask=1u<<6;
                 r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             }
             // The near trees would draw every leaf card again for each shadow range. A simpler level casts for them.
