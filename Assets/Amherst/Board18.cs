@@ -168,16 +168,8 @@ namespace Amherst
             float shut=Open18Long+board18Climb*(board18In?.94f:.86f);
             return Mathf.SmoothStep(0,1,(t+.12f)/Open18Long)*(1-Mathf.SmoothStep(0,1,(t-shut)/(Shut18Long+.02f)));
         }}
-        // Where the soft shadow under the player lies: under the figure on its way in or out, none under the seat.
+        // How far the figure is on its way in or out.
         float board18Into;                              // 0 on the street, 1 in the seat
-        internal bool Board18Feet(out Vector3 feet,out Quaternion turned){
-            feet=walker.position+Vector3.up*.006f;turned=walker.rotation;
-            if(!Board18Busy)return walking;
-            if(board18Into>.4f||board18Rig==null)return false;
-            var hips=board18Rig.pelvis.position;
-            feet=new Vector3(hips.x,board18At.y+.018f,hips.z);turned=Quaternion.Euler(0,board18Rig.body.eulerAngles.y,0);
-            return true;
-        }
         // After the figure has its pose for this frame, standing or seated: on the way between the two.
         void Board18Pose(CastRig rig){
             if(!Board18Busy||rig!=board18Rig)return;
