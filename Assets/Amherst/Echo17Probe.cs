@@ -1,0 +1,576 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// -echo17Probe (with -amherstTest -detail): the whole course with a virtual gamepad and a made-up
+// microphone. A real microphone is never opened: under -amherstTest the game has none.
+namespace Amherst
+{
+    public sealed partial class Pad16Host
+    {
+        // The virtual pad without the pad's own self-test.
+        internal void Echo17Arm(){
+            pad16ProbeStarted=true;pad16Probe=true;
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            pad16Virtual=InputSystem.AddDevice<Gamepad>();
+            pad16UsingPad=true;
+        }
+        internal void Echo17Send(Vector2 left,Vector2 right,float rt=0,bool south=false,bool west=false,bool menu=false,float dx=0,float dy=0,bool lb=false)
+            =>Pad16Queue(left,right,0,rt,south,false,west,false,menu,false,dx,dy,lb);
+        internal static Vector2 Echo17Aim(int i,int n,bool outer)=>Pad16Aim(i,n,outer);
+        internal string Echo17Hot=>typeof(Pad16Focus).GetField("pad16HotName",BindingFlags.NonPublic|BindingFlags.Instance)?.GetValue(pad16Focus) as string??"";
+    }
+
+    internal sealed class Echo17FakeMic:IEcho17Mic
+    {
+        internal readonly Queue<float> waiting=new Queue<float>();
+        internal bool works=true,open;
+        internal int starts,stops;
+        public int Rate=>16000;
+        public bool Start(){if(!works)return false;open=true;starts++;return true;}
+        public void Stop(){if(open)stops++;open=false;waiting.Clear();}
+        public int Read(float[] into){
+            if(!open||waiting.Count<into.Length)return 0;
+            for(int i=0;i<into.Length;i++)into[i]=waiting.Dequeue();
+            return into.Length;
+        }
+        internal void Say(float[] s){foreach(var v in s)waiting.Enqueue(v);}
+
+        // A tone with syllables, between two silences. It stands in for speech.
+        internal static float[] Talk(float seconds,float loud=.2f,int seed=1,float silence=.6f){
+            var random=new System.Random(seed);
+            int pad=(int)(16000*silence),n=(int)(16000*seconds);
+            var s=new float[n+pad*2];
+            for(int i=0;i<s.Length;i++)s[i]=(float)(random.NextDouble()*2-1)*.002f;
+            for(int i=0;i<n;i++){
+                float t=i/16000f;
+                float syllable=.15f+.85f*Mathf.Abs(Mathf.Sin(Mathf.PI*t*3.7f));
+                float v=(Mathf.Sin(2*Mathf.PI*(180+seed*7)*t)+.5f*Mathf.Sin(2*Mathf.PI*(540+seed*13)*t))*.66f;
+                s[pad+i]+=Mathf.Clamp(v*syllable*loud,-1,1);
+            }
+            return s;
+        }
+    }
+
+    [DefaultExecutionOrder(150)]
+    public sealed class Echo17Probe:MonoBehaviour
+    {
+        static Echo17Probe live;
+        bool started;
+        float waited;
+        int fails,passes,walkJumps;
+        Homecoming game;
+        Echo17Host host;
+        Events16Host events;
+        Pad16Host pad;
+        Vector2 home;
+        readonly Echo17FakeMic fake=new Echo17FakeMic();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot(){
+            if(!Valley.Has("-echo17Probe")||live!=null)return;
+            var go=new GameObject("echo probe");
+            DontDestroyOnLoad(go);
+            live=go.AddComponent<Echo17Probe>();
+        }
+
+        void Update(){
+            if(started)return;
+            waited+=Time.unscaledDeltaTime;
+            var g=Homecoming.Game;
+            bool ready=g!=null&&g.Events16Alive&&g.Events16FolkReady&&g.Pad16Ready&&Echo17Host.Live!=null&&Events16Host.Live!=null&&Pad16.Host!=null;
+            if(!ready&&waited<60)return;
+            started=true;
+            if(!ready){Debug.Log("PROBE FAIL echo17 boot 0 1");Application.Quit();return;}
+            game=g;host=Echo17Host.Live;events=Events16Host.Live;pad=Pad16.Host;
+            StartCoroutine(Run());
+        }
+
+        void Line(bool pass,string what,string numbers=""){
+            if(pass){passes++;Debug.Log("PROBE PASS "+what+"  "+numbers);}
+            else{fails++;Debug.Log("PROBE FAIL "+what+"  "+numbers);}
+        }
+
+        static IEnumerator Wait(float seconds){
+            float began=Time.unscaledTime;
+            while(Time.unscaledTime-began<seconds)yield return null;
+        }
+        IEnumerator Until(Func<bool> done,float limit){
+            float began=Time.unscaledTime;
+            while(!done()&&Time.unscaledTime-began<limit)yield return null;
+        }
+        IEnumerator Picture(string name){
+            yield return new WaitForEndOfFrame();
+            string dir=Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
+            if(!string.IsNullOrEmpty(dir))ScreenCapture.CaptureScreenshot(Path.Combine(dir,name+".png"));
+            yield return null;yield return null;
+        }
+
+        // ---- the gamepad ----
+        IEnumerator Still(float seconds=.1f){
+            pad.Echo17Send(Vector2.zero,Vector2.zero);
+            yield return Wait(seconds);
+        }
+        IEnumerator Wheel(Vector2 aim){
+            for(float t=0;t<.35f;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,aim,lb:true);yield return null;}
+            yield return Still(.15f);
+        }
+        IEnumerator West(){
+            for(float t=0;t<.1f;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,Vector2.zero,west:true);yield return null;}
+            yield return Still();
+        }
+        Vector2 Stick(Vector2 to){
+            var cam=Valley.CamForward;
+            float camHead=Mathf.Atan2(cam.x,cam.z);
+            float a=WorldData.Heading(to-game.Events16Player)-camHead;
+            return new Vector2(Mathf.Sin(a),Mathf.Cos(a));
+        }
+        // Walk there with the left stick. If a fence or a bank is in the way, a short hop helps.
+        IEnumerator Walk(Vector2 to,float stop,float limit=14){
+            var from=to-game.Events16Player;
+            if(from.magnitude>stop+7){
+                var near=to-from.normalized*(stop+4);
+                if(game.Echo17Ground(near)){game.Pad16JumpTo(near,WorldData.Heading(to-near));yield return Wait(.5f);}
+            }
+            float began=Time.unscaledTime,lastFar=1e9f,check=Time.unscaledTime;
+            while((to-game.Events16Player).magnitude>stop&&Time.unscaledTime-began<limit){
+                pad.Echo17Send(Stick(to),Vector2.zero);
+                if(Time.unscaledTime-check>2){
+                    float far=(to-game.Events16Player).magnitude;
+                    if(far>lastFar-.6f){
+                        var near=to+(game.Events16Player-to).normalized*(stop-.4f);
+                        game.Pad16JumpTo(near,WorldData.Heading(to-near));walkJumps++;
+                    }
+                    lastFar=far;check=Time.unscaledTime;
+                }
+                yield return null;
+            }
+            yield return Still();
+        }
+
+        IEnumerator Night(float hour,int weather){
+            Valley.RequestHour(hour,true);Valley.RequestWeather(weather,true);
+            yield return Wait(1.2f);
+        }
+        IEnumerator Home(){
+            game.Pad16JumpTo(home,game.Events16Heading);
+            yield return Wait(.4f);
+            game.Events16OnFoot();
+            yield return Until(()=>game.Pad16Queued==0,20);
+            yield return Wait(.5f);
+        }
+
+        // From nothing to the figure with its back turned.
+        IEnumerator Find(string tag){
+            yield return Until(()=>host.Stage==Echo17Stage.Calling,8);
+            Line(host.Stage==Echo17Stage.Calling,tag+" begins by itself",host.Stage.ToString());
+            if(host.Stage!=Echo17Stage.Calling)yield break;
+            float first=Vector2.Distance(game.Events16Player,host.VoiceAt);
+            Line(first>=25&&first<=45,tag+" first voice 25 to 45 m off",first.ToString("0.0")+" m");
+            for(int hop=1;hop<=2;hop++){
+                var was=host.VoiceAt;
+                yield return Walk(was,11);
+                yield return Until(()=>host.Hops>=hop,3);
+                float far=Vector2.Distance(game.Events16Player,host.VoiceAt);
+                Line(host.Hops==hop&&(host.VoiceAt-was).magnitude>12&&far>=24&&far<=45.5f,tag+" voice moves on, "+hop,
+                    "hops "+host.Hops+", moved "+(host.VoiceAt-was).magnitude.ToString("0.0")+" m, now "+far.ToString("0.0")+" m off");
+            }
+            Line(host.Stage==Echo17Stage.Waiting&&host.FigureShown,tag+" figure is there",host.Stage.ToString());
+        }
+        IEnumerator Turn(string tag){
+            yield return Walk(host.FigureAt,8.4f);
+            yield return Until(()=>host.Stage==Echo17Stage.Facing,3);
+            Line(host.Stage==Echo17Stage.Facing,tag+" turns round",Vector2.Distance(game.Events16Player,host.FigureAt).ToString("0.0")+" m");
+        }
+        static float Off(float a,float b)=>Mathf.Abs(Mathf.DeltaAngle(a*Mathf.Rad2Deg,b*Mathf.Rad2Deg));
+
+        Dictionary<string,long> Files(){
+            var found=new Dictionary<string,long>();
+            foreach(var dir in new[]{Application.persistentDataPath,Application.temporaryCachePath,Environment.GetEnvironmentVariable("AMHERST_OUTPUT")}){
+                if(string.IsNullOrEmpty(dir)||!Directory.Exists(dir))continue;
+                foreach(var f in Directory.GetFiles(dir,"*",SearchOption.AllDirectories))
+                    try{found[f]=new FileInfo(f).Length;}catch(Exception){}
+            }
+            return found;
+        }
+        static bool Holds(byte[] all,byte[] part){
+            for(int i=0;i+part.Length<=all.Length;i++){
+                int k=0;while(k<part.Length&&all[i+k]==part[k])k++;
+                if(k==part.Length)return true;
+            }
+            return false;
+        }
+
+        void Ears(){
+            var ears=new Echo17Ears(16000);
+            ears.Feed(new float[16000*5],16000*5);
+            Line(ears.Count==0,"ears: silence",ears.Count+" pieces");
+            var random=new System.Random(3);
+            var noise=new float[16000*8];
+            for(int i=0;i<noise.Length;i++)noise[i]=(float)(random.NextDouble()*2-1)*.004f;
+            ears.Feed(noise,noise.Length);
+            for(int i=0;i<noise.Length;i++)noise[i]=(float)(random.NextDouble()*2-1)*.09f;
+            ears.Feed(noise,noise.Length);
+            Line(ears.Count==0,"ears: quiet noise then loud steady noise",ears.Count+" pieces");
+            ears.Clear();ears.Reset(16000);
+            for(int i=0;i<3;i++){var s=Echo17FakeMic.Talk(1.4f,.2f,i+1);ears.Feed(s,s.Length);}
+            string lengths="";for(int i=0;i<ears.Count;i++)lengths+=ears.Seconds(i).ToString("0.00")+" ";
+            Line(ears.Count==3&&ears.Seconds(0)>1.2f&&ears.Seconds(0)<1.9f,"ears: three bursts of speech",ears.Count+" pieces, s "+lengths);
+            ears.Reset(16000);
+            var brief=Echo17FakeMic.Talk(.25f);ears.Feed(brief,brief.Length);
+            Line(ears.Count==0,"ears: a cough is too short",ears.Count+" pieces");
+            ears.Reset(16000);
+            var lengthy=Echo17FakeMic.Talk(9);ears.Feed(lengthy,lengthy.Length);
+            Line(ears.Count==1&&ears.Seconds(0)<=3.5f,"ears: a very long one is cut",ears.Count+" pieces, "+(ears.Count>0?ears.Seconds(0).ToString("0.00"):"0")+" s");
+            ears.Reset(16000);
+            var clipped=Echo17FakeMic.Talk(1.5f,8);ears.Feed(clipped,clipped.Length);
+            Line(ears.Count==0,"ears: a clipped one is dropped",ears.Count+" pieces");
+            ears.Reset(16000);
+            float[] oldest=null;
+            for(int i=0;i<9;i++){var s=Echo17FakeMic.Talk(1,.2f,i+1);ears.Feed(s,s.Length);if(i==0)oldest=ears.Piece(0);}
+            bool zeroed=true;foreach(var v in oldest)if(v!=0)zeroed=false;
+            Line(ears.Count==6&&zeroed,"ears: never more than six, the oldest wiped",ears.Count+" pieces");
+            var kept=ears.Piece(3);
+            ears.Clear();
+            bool gone=true;foreach(var v in kept)if(v!=0)gone=false;
+            Line(ears.Count==0&&gone,"ears: cleared",ears.Count+" pieces");
+        }
+
+        static float Pitch(float[] s,int from,int to){
+            int n=0,first=-1,last=-1;
+            for(int i=from+1;i<to;i++)if(s[i-1]<0&&s[i]>=0){if(first<0)first=i;else n++;last=i;}
+            return n>0?n*(float)Echo17Sound.Rate/(last-first):0;
+        }
+        void Sound(){
+            var tone=new float[16000];
+            for(int i=0;i<tone.Length;i++)tone[i]=Mathf.Sin(2*Mathf.PI*600*i/16000f)*.8f;
+            foreach(float p in new[]{.92f,.97f}){
+                var made=Echo17Sound.Voice(tone,16000,p);
+                float hz=Pitch(made,8000,14000),top=0;
+                foreach(var v in made)top=Mathf.Max(top,Mathf.Abs(v));
+                Line(Mathf.Abs(hz-600*p)<4,"sound: pitch lowered",hz.ToString("0.0")+" Hz from 600, factor "+p);
+                Line(top<=Echo17Sound.Peak+.001f&&Echo17Sound.Rms(made)<=Echo17Sound.Loudness+.002f,"sound: no louder than talk",
+                    "peak "+top.ToString("0.000")+", rms "+Echo17Sound.Rms(made).ToString("0.000"));
+            }
+            var click=new float[1600];
+            for(int i=0;i<click.Length;i++)click[i]=Mathf.Sin(2*Mathf.PI*700*i/16000f)*.5f;
+            var echo=Echo17Sound.Voice(click,16000,.95f);
+            float Energy(float a,float b){float e=0;for(int i=(int)(a*16000);i<(int)(b*16000)&&i<echo.Length;i++)e+=echo[i]*echo[i];return e;}
+            float dry=Energy(0,.12f),one=Energy(.17f,.29f),two=Energy(.34f,.46f);
+            Line(one>dry*.05f&&two>0&&two<one,"sound: a short echo, then a weaker one",(one/dry).ToString("0.000")+" and "+(two/dry).ToString("0.000")+" of the voice");
+        }
+
+        IEnumerator Run(){
+            pad.Echo17Arm();
+            yield return Wait(.5f);
+            yield return Until(()=>game.Pad16Queued==0,40);
+            if(game.Pad16Page!=0){game.Pad16Page=0;yield return Wait(.3f);}
+            host.probeHold=true;
+            Line(host.mic==null&&Echo17RealMic.Opened==0,"a test has no real microphone",Echo17RealMic.Opened+" opened");
+            Ears();
+            Sound();
+            string prefsBefore=PlayerPrefs.GetString("amherst.echo.v1","");
+            var before=Files();
+
+            // A dry, quiet spot by Puffer's Pond.
+            var pond=game.TownData.stops[1].position;
+            game.Pad16JumpTo(pond,0);
+            yield return Wait(1);
+            yield return Until(()=>game.Pad16Queued==0,40);
+            home=pond;bool found=false;int most=-1;
+            for(int r=0;r<18;r++)for(int k=0;k<16;k++){
+                var p=pond+WorldData.Direction(k*Mathf.PI/8)*r*9;
+                if(!(game.Echo17Ground(p)&&game.Echo17Ground(p+new Vector2(3,0))&&game.Echo17Ground(p-new Vector2(3,0))&&game.Echo17Lonely(p)))continue;
+                int trees=0;
+                for(int i=0;i<24;i++){
+                    var q=p+WorldData.Direction(i*Mathf.PI/12)*(i%2==0?22:36);
+                    if(game.Echo17Ground(q)&&game.Echo17Trees(q))trees++;
+                }
+                if(trees>most){most=trees;home=p;found=true;}
+            }
+            yield return Home();
+            Line(found&&game.Events16Afoot&&game.Echo17Lonely(game.Events16Player),"on foot at a lonely spot by the pond",home.ToString());
+            Line(!game.Echo17Lonely(new Vector2(-380,1560)),"downtown is not a lonely spot");
+
+            // Never by day, never during a mission.
+            host.Forget();host.mic=fake;host.probeHold=false;
+            yield return Night(13,0);
+            yield return Wait(2.5f);
+            Line(host.Stage==Echo17Stage.Off&&!host.Begin(),"never in daylight","hour "+Valley.Hour.ToString("0.0"));
+            host.probeHold=true;
+            yield return Night(23,0);
+            int mission=game.Echo17ProbeMission();
+            yield return Wait(.3f);
+            host.probeHold=false;
+            yield return Wait(2);
+            Line(mission>=0&&host.Stage==Echo17Stage.Off&&!host.Begin(),"never during a mission","mission "+mission);
+            host.probeHold=true;
+            game.Echo17ProbeQuit();
+            yield return Wait(.5f);
+
+            // ---- course 1: fog, a microphone, the camera ----
+            yield return Night(14,3);
+            yield return Home();
+            host.Forget();host.probeHold=false;
+            yield return Until(()=>host.Stage!=Echo17Stage.Off,8);
+            Line(host.Asking,"the question at the first meeting",host.Asking.ToString());
+            Line(!host.Listening&&fake.starts==0,"no listening before a yes",fake.starts+" starts");
+            Line(!Valley.Paused,"the question does not stop the world",Valley.Paused.ToString());
+            yield return Wait(.8f);
+            yield return Picture("question");
+            yield return Wheel(Pad16Host.Echo17Aim(8,Pad16.Skills?13:12,true));
+            yield return Wait(.4f);
+            Line(!host.Asking&&host.Echo17Listens&&host.Listening&&fake.open,"yes by the wheel starts listening",host.Echo17Listens+" "+host.Listening);
+            yield return Picture("listening");
+            yield return Until(()=>!host.Voice.isPlaying,12);
+            var spoken=Echo17FakeMic.Talk(1.5f,.2f,4);
+            fake.Say(spoken);
+            yield return Wait(.6f);
+            Line(host.Ears.Count==1,"a sentence is remembered",host.Ears.Count+" pieces");
+            var marker=host.Ears.Count>0?(float[])host.Ears.Piece(0).Clone():new float[0];
+            var held=host.Ears.Count>0?host.Ears.Piece(0):null;
+            yield return Find("photo course:");
+            var voice=host.Voice;
+            Line(voice!=null&&voice.spatialBlend==1&&voice.volume<=.9f&&host.Spoke>0,"the voice comes from a place",
+                "spatial "+voice.spatialBlend+", volume "+voice.volume+", said "+host.Spoke);
+            var me=game.Events16Player;
+            Line(Off(host.BackFace,WorldData.Heading(me-host.FigureAt))>140,"its back is turned",Off(host.BackFace,WorldData.Heading(me-host.FigureAt)).ToString("0")+" deg");
+            var behind=host.FigureAt-WorldData.Direction(host.BackFace)*11.5f;
+            if(game.Echo17Ground(behind)){game.Pad16JumpTo(behind,host.BackFace);yield return Wait(.3f);}
+            game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player)+.16f);
+            yield return Wait(1.8f);
+            yield return Picture("behind");
+            yield return Turn("photo course:");
+            yield return Wait(2.2f);
+            float gap=Vector2.Distance(game.Events16Player,host.FigureAt);
+            Line(Off(host.FigureFace,WorldData.Heading(game.Events16Player-host.FigureAt))<35,"face to face",
+                Off(host.FigureFace,WorldData.Heading(game.Events16Player-host.FigureAt)).ToString("0")+" deg, "+gap.ToString("0.0")+" m");
+            Line(host.Hint.Length>0&&host.Hint.Contains("Postcard"),"a hint in the pad's words",host.Hint);
+            game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player)+.2f);
+            yield return Wait(1.2f);
+            yield return Picture("face-to-face");
+            yield return Wheel(Pad16Host.Echo17Aim(2,8,false));      // first person, for a clear look
+            game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player));
+            yield return Wait(.6f);
+            yield return Picture("face-to-face-near");
+            yield return Wheel(Pad16Host.Echo17Aim(2,8,false));
+
+            // A second late, and as in a mirror: a step to the side and back.
+            var playerWas=game.Events16Player;var figureWas=host.FigureAt;
+            var toward=(figureWas-playerWas).normalized;
+            var sideways=new Vector2(-toward.y,toward.x);
+            var target=playerWas+sideways*4-toward*1.5f;
+            float began=Time.unscaledTime,playerMoved=-1,figureMoved=-1;
+            while(Time.unscaledTime-began<1.5f){
+                pad.Echo17Send(Stick(target),Vector2.zero);
+                yield return null;
+                if(playerMoved<0&&(game.Events16Player-playerWas).magnitude>.3f)playerMoved=Time.unscaledTime;
+                if(figureMoved<0&&(host.FigureAt-figureWas).magnitude>.3f)figureMoved=Time.unscaledTime;
+            }
+            pad.Echo17Send(Vector2.zero,Vector2.zero);
+            float wait=Time.unscaledTime;
+            while(Time.unscaledTime-wait<2){
+                yield return null;
+                if(figureMoved<0&&(host.FigureAt-figureWas).magnitude>.3f)figureMoved=Time.unscaledTime;
+            }
+            var d=game.Events16Player-playerWas;var f=host.FigureAt-figureWas;
+            var mirrored=d-2*Vector2.Dot(d,toward)*toward;
+            Line(figureMoved>0&&figureMoved-playerMoved>.7f&&figureMoved-playerMoved<1.5f,"walks a second late",(figureMoved-playerMoved).ToString("0.00")+" s");
+            Line(d.magnitude>1&&(f-mirrored).magnitude<Mathf.Max(.8f,d.magnitude*.3f),"walks mirrored","player "+d+", figure "+f+", mirror "+mirrored);
+            var rest=host.FigureAt;
+            yield return Wait(.6f);
+            Line((host.FigureAt-rest).magnitude<.15f,"stops when the player stops",(host.FigureAt-rest).magnitude.ToString("0.00")+" m");
+
+            yield return Until(()=>!host.Voice.isPlaying,12);
+            int cash=game.StreetCash,rep=events.Events16RepNow;
+            game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player));
+            yield return Wait(.9f);
+            if(host.Stage==Echo17Stage.Facing)yield return Wheel(Pad16Host.Echo17Aim(5,8,false));      // standing may have done it already
+            yield return Wait(.5f);
+            Line(host.Ended=="photographed","the postcard camera solves it",host.Ended);
+            Line(game.StreetCash-cash>=22&&events.Events16RepNow==rep+8,"money and reputation","$"+(game.StreetCash-cash)+", rep +"+(events.Events16RepNow-rep));
+            Line(!host.FigureShown,"gone",host.Stage.ToString());
+            bool wiped=true;if(held!=null)foreach(var v in held)if(v!=0)wiped=false;
+            Line(host.Ears.Count==0&&wiped&&!fake.open&&!host.Listening,"afterwards nothing is kept and the microphone is free",
+                host.Ears.Count+" pieces, open "+fake.open);
+            game.Pad16Face(WorldData.Heading(host.KeepAt-game.Events16Player)+.15f);
+            yield return Wait(1.2f);
+            yield return Picture("reward");
+            yield return Walk(host.KeepAt,2.6f);
+            var foot=game.TownData.World(host.KeepAt,game.Echo17Lift(host.KeepAt));
+            var side=game.TownData.World(game.Events16Player,game.Echo17Lift(game.Events16Player))-foot;side.y=0;
+            game.HoldCamera(foot+side.normalized*.75f+Vector3.up*.6f,foot,45);
+            yield return Wait(.6f);
+            yield return Picture("cassette");
+            game.ReleaseCamera();
+            yield return Walk(host.KeepAt,1.2f);
+            yield return Wait(.5f);
+            Line(host.Kept==1,"something small to keep",host.Kept+" kept");
+            yield return Picture("kept");
+            yield return Wait(5.5f);
+            Line(host.Stage==Echo17Stage.Off,"over",host.Stage.ToString());
+            yield return Home();
+            yield return Wait(2);
+            Line(host.Stage==Echo17Stage.Off&&!host.Begin(),"not twice in one night","spent "+host.Spent.ToString("0.0"));
+
+            // ---- course 2: night, no microphone, standing still ----
+            host.probeHold=true;
+            yield return Night(4,0);
+            yield return Night(6,0);
+            yield return Night(23,0);
+            Line(host.Spent<0,"a new night after five",host.Spent.ToString("0.0"));
+            host.Forget();fake.works=false;host.probeHold=false;
+            yield return Find("standing course:");
+            Line(host.Asking,"asked again when never answered");
+            yield return Wheel(Pad16Host.Echo17Aim(8,Pad16.Skills?13:12,true));
+            Line(host.Echo17Listens&&!host.Listening,"yes, but no microphone: quietly without",host.Listening.ToString());
+            yield return Turn("standing course:");
+            yield return Until(()=>host.Line.Length>0,8);
+            Line(host.Line.StartsWith("“",StringComparison.Ordinal)&&host.LastSound!=null&&host.LastSound.Length>1,"the last line in quotes, with a sound",host.Line);
+            yield return Picture("night");
+            yield return Until(()=>host.Ended.Length>0,14);
+            Line(host.Ended=="stood still","standing still and silent solves it",host.Ended);
+            yield return Wait(3);
+
+            // ---- course 3: switched off in the middle, then running away ----
+            host.probeHold=true;fake.works=true;
+            yield return Home();
+            host.Forget();host.probeHold=false;
+            yield return Until(()=>host.Stage!=Echo17Stage.Off,8);
+            host.Echo17Listen(true);
+            int soFar=host.Spoke;      // speak in the quiet after its next sound, not into the start of it
+            yield return Until(()=>host.Spoke>soFar&&!host.Voice.isPlaying,14);
+            fake.Say(Echo17FakeMic.Talk(1.2f,.2f,6));
+            yield return Wait(.5f);
+            held=host.Ears.Count>0?host.Ears.Piece(0):null;
+            Line(host.Ears.Count==1&&fake.open,"listening again",host.Ears.Count+" pieces, open "+fake.open+", listening "+host.Listening+", own voice "+host.Voice.isPlaying+", waiting "+fake.waiting.Count+", speaking "+host.Ears.Speaking+", stage "+host.Stage+", page "+Valley.Page+", starts "+fake.starts);
+
+            // The row under the pause card, by pad only.
+            for(float t=0;t<.15f;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,Vector2.zero,menu:true);yield return null;}
+            yield return Still(.5f);
+            Line(Valley.Page==3&&!fake.open,"the pause card releases the microphone","page "+Valley.Page+", open "+fake.open);
+            for(int i=0;i<16&&pad.Echo17Hot!="ON"&&pad.Echo17Hot!="OFF";i++){
+                float up=i%5<4?1:0,right=1-up;
+                for(float t=0;t<.1f;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,Vector2.zero,dx:right,dy:up);yield return null;}
+                yield return Still(.12f);
+            }
+            yield return Picture("pause-row");
+            bool onRow=pad.Echo17Hot=="ON";
+            Line(onRow,"the pad reaches the Echo listens row",pad.Echo17Hot);
+            if(onRow){
+                for(float t=0;t<.1f;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,Vector2.zero,south:true);yield return null;}
+                yield return Still(.3f);
+            }else host.Echo17Listen(false);
+            wiped=true;if(held!=null)foreach(var v in held)if(v!=0)wiped=false;
+            Line(!host.Echo17Listens&&host.Ears.Count==0&&wiped&&!fake.open,"switched off: all pieces cleared, device released",
+                host.Ears.Count+" pieces, open "+fake.open+", stops "+fake.stops);
+            game.Pad16Page=0;
+            yield return Wait(.5f);
+            yield return Find("running course:");
+            yield return Turn("running course:");
+            cash=game.StreetCash;rep=events.Events16RepNow;int said=host.Spoke;
+            game.Pad16JumpTo(host.FigureAt+new Vector2(135,0),0);
+            yield return Wait(.4f);
+            Line(host.Ended=="ran away"&&host.Stage==Echo17Stage.Off&&!host.FigureShown,"running away ends it",host.Ended);
+            Line(game.StreetCash==cash&&events.Events16RepNow==rep,"with no reward",(game.StreetCash-cash)+" "+(events.Events16RepNow-rep));
+            Line(host.LastSound!=null&&host.LastSound.Length>8000&&Echo17Sound.Rms(host.LastSound)<=Echo17Sound.Loudness+.002f,"and it laughs, quietly",
+                host.LastSound!=null?(host.LastSound.Length/16000f).ToString("0.00")+" s, rms "+Echo17Sound.Rms(host.LastSound).ToString("0.000"):"none");
+
+            // ---- course 4: attacking ----
+            host.probeHold=true;
+            yield return Home();
+            host.Forget();host.probeHold=false;
+            yield return Find("attack course:");
+            yield return Turn("attack course:");
+            cash=game.StreetCash;
+            // Under -amherstTest the game takes a punch from its test key only (Street13Fight), so it is given both.
+            for(int i=0;i<6&&host.Stage==Echo17Stage.Facing;i++){
+                if(Vector2.Distance(game.Events16Player,host.FigureAt)>3.2f)yield return Walk(host.FigureAt,3,8);
+                pad.Echo17Send(Stick(host.FigureAt)*.3f,Vector2.zero);
+                yield return Wait(.15f);
+                game.Events16CastTap(UnityEngine.InputSystem.Key.Z);
+                yield return West();
+                game.Events16CastClear();
+                yield return Wait(.3f);
+            }
+            Line(host.Ended=="attacked"&&game.StreetCash<=cash,"hitting it ends it with no reward",host.Ended);
+
+            // ---- course 5: driving off ----
+            host.probeHold=true;
+            yield return Wait(1);
+            yield return Home();
+            host.Forget();host.probeHold=false;
+            yield return Find("driving course:");
+            cash=game.StreetCash;
+            game.Events16Board();
+            yield return Wait(.3f);
+            if(game.Events16Walking){game.Teleport(game.Events16Player,game.Events16Heading);yield return Wait(.3f);}
+            for(float t=0;t<5&&host.Stage!=Echo17Stage.Off;t+=Time.unscaledDeltaTime){pad.Echo17Send(Vector2.zero,Vector2.zero,rt:1);yield return null;}
+            yield return Still(.3f);
+            Line(host.Ended=="drove off"&&game.StreetCash==cash,"driving off ends it with no reward",host.Ended+", speed "+game.Events16Speed.ToString("0.0"));
+
+            // ---- the figure looks like whoever is played ----
+            host.probeHold=true;
+            yield return Home();
+            var stage=new GameObject("echo look").transform;
+            var looks=new HashSet<Mesh>();int same=0,count=game.Echo17Travelers;
+            for(int i=0;i<count;i++){
+                game.Echo17Choose(i);
+                yield return Wait(.3f);
+                var body=game.Echo17Figure(stage);
+                if(game.Echo17SameLook())same++;
+                if(body!=null)looks.Add(body.GetComponentInChildren<SkinnedMeshRenderer>(true).sharedMesh);
+                yield return null;
+            }
+            game.Echo17FigureDrop();Destroy(stage.gameObject);game.Echo17Choose(0);
+            Line(count>=3&&same==count&&looks.Count>=3,"looks like the character played",same+" of "+count+" the same, "+looks.Count+" different bodies");
+
+            // ---- nothing on disk ----
+            var after=Files();
+            int added=0,holding=0;long grown=0;
+            var asFloat=new byte[64*4];var asShort=new byte[64*2];
+            int from=marker.Length/2;
+            for(int i=0;i<64&&marker.Length>200;i++){
+                Buffer.BlockCopy(BitConverter.GetBytes(marker[from+i]),0,asFloat,i*4,4);
+                Buffer.BlockCopy(BitConverter.GetBytes((short)(marker[from+i]*32767)),0,asShort,i*2,2);
+            }
+            foreach(var file in after){
+                before.TryGetValue(file.Key,out long was);
+                string ext=Path.GetExtension(file.Key).ToLowerInvariant();
+                if(file.Value<=was)continue;
+                if(ext!=".png"&&ext!=".log"){added++;grown+=file.Value-was;Debug.Log("AMHERST echo17 probe: file grew "+Path.GetFileName(file.Key)+" +"+(file.Value-was));}
+                if(ext==".wav"||ext==".ogg"||ext==".raw"||ext==".pcm"){holding++;continue;}
+                try{
+                    using var stream=new FileStream(file.Key,FileMode.Open,FileAccess.Read,FileShare.ReadWrite);
+                    var bytes=new byte[stream.Length];int read=0,n;
+                    while((n=stream.Read(bytes,read,bytes.Length-read))>0)read+=n;
+                    if(Holds(bytes,asFloat)||Holds(bytes,asShort))holding++;
+                }catch(Exception e){Debug.Log("AMHERST echo17 probe: unread "+Path.GetFileName(file.Key)+" "+e.GetType().Name);}
+            }
+            Line(marker.Length>200&&holding==0,"no file grew by audio data",before.Count+" files before, "+after.Count+" after, "+added+" other than pictures and logs grew by "+grown+" B, "+holding+" with sound");
+            Line(PlayerPrefs.GetString("amherst.echo.v1","")==prefsBefore,"no preference written by a test");
+            Line(Echo17RealMic.Opened==0,"no real microphone was ever opened",Echo17RealMic.Opened+" opened");
+
+            Debug.Log("AMHERST echo17 probe: "+passes+" passed, "+fails+" failed, "+walkJumps+" hops over obstacles");
+            Line(fails==0,"echo probe",fails+" failed");
+            Application.Quit();
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        internal int Echo17ProbeMission(){
+            if(missions13==null||missions13Book==null)return -1;
+            for(int i=0;i<missions13Book.Activities.Length;i++)if(missions13.CanStart(i)&&Missions13Begin(i))return i;
+            return -1;
+        }
+        internal void Echo17ProbeQuit(){
+            if(missions13==null)return;
+            missions13.Quit();Missions13Drain();Missions13ClearCard();
+        }
+    }
+}
