@@ -74,6 +74,7 @@ namespace Amherst {
         internal void Grass9Release(){
             if(grass9Meshes!=null)foreach(var m in grass9Meshes)if(m)Destroy(m);
             if(grass9Material)Destroy(grass9Material);
+            Grass18Release();
         }
 
         // ------------------------------------------------------------ meshes
@@ -308,6 +309,7 @@ namespace Amherst {
         void Grass9Draw(Camera cam){
             if(!grass9Ready&&!Grass9Init())return;
             if(grass9Failed)return;
+            if(New18.On(New18.Grass)&&Grass18Draw(cam))return;   // one switch: Grass18.cs draws, or this does
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             var eye=cam.transform.position;
             var look=cam.transform.forward;
@@ -405,6 +407,7 @@ namespace Amherst {
         }
         // Everything built around the camera, for the probe: the map position of every sampled blade root.
         internal void Grass9Sample(List<Vector2> into,List<int> kinds,int every){
+            if(New18.On(New18.Grass)&&grass18!=null){Grass18Sample(into,kinds,every);return;}
             foreach(var patch in grass9Patches.Values)for(int n=0;n<patch.count;n++){
                 ref var item=ref patch.clumps[n];
                 var roots=grass9Roots[item.mesh];
@@ -415,6 +418,7 @@ namespace Amherst {
             }
         }
         internal void Grass9Clear9(){
+            grass18?.Clear();
             foreach(var p in grass9Patches.Values)grass9Spare.Push(p);
             grass9Patches.Clear();
         }
