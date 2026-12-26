@@ -140,7 +140,7 @@ namespace Amherst
             street13Travel+=speed*dt;
             Street13BoxFit();
             var pose=Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
-            Neighborhood.Motion18Give(in pose,Ride18Motion(dt));
+            Neighborhood.Motion18Give(in pose,Tune18Motion(dt));
             town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking,pose=pose});
         }
         bool Street13Take(){
@@ -251,7 +251,7 @@ namespace Amherst
             if(!street13Other||walking||street13Veiled!=null||car==null)return;
             // After the first posed frame: the seated driver is a child of the car by then.
             street13Veiled=car.GetComponentsInChildren<Renderer>(true);
-            // They stay in sight, on this car's own seat (Ride18.cs).
+            // They stay in sight, on this car's own seat (Tune18.cs).
             foreach(var r in street13Veiled)if(!r.transform.IsChildOf(driver))r.forceRenderingOff=true;
         }
         void Street13Show(){

@@ -11,7 +11,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         // ---- tune by hand ----
-        // The numbers of the car itself are in its row (Ride18.cs, Vehicles13/VehicleTables.cs).
+        // The numbers of the car itself are in its row (Tune18.cs, Vehicles13/VehicleTables.cs).
         const float Drive10WetGrip=.66f;
         const float Drive10CounterFrom=4;       // degrees of slide past which the wheels lean into it
         const float Drive10LongHeight=0;        // where the drive acts above the road
@@ -51,15 +51,15 @@ namespace Amherst
             if(over<=0)return;
             // The player's own correction gets the lock the slide needs.
             if(steering*slide>0)steerDegrees=steering*Mathf.Max(limit,Mathf.Min(Mathf.Abs(slide)*1.1f,32));
-            float most=Mathf.Max(37,ride18.SteerMax+2);
-            steerDegrees=Mathf.Clamp(steerDegrees+Mathf.Sign(slide)*Mathf.Min(over*ride18.Counter*Skills16.SteerHelp,24),-most,most);
+            float most=Mathf.Max(37,tune18.SteerMax+2);
+            steerDegrees=Mathf.Clamp(steerDegrees+Mathf.Sign(slide)*Mathf.Min(over*tune18.Counter*Skills16.SteerHelp,24),-most,most);
         }
         void Drive10Rest(){
             drive10Fresh=true;
             for(int i=0;i<4;i++)drive10Wheels[i]=default;
         }
         void Drive10Grip(Drive10Surface surface,float wet,out float grip,out float peak,out float shape,out float rolling){
-            peak=1;shape=ride18.Shape;
+            peak=1;shape=tune18.Shape;
             switch(surface){
                 case Drive10Surface.Gravel:grip=Mathf.Lerp(.66f,.6f,wet);peak=2.2f;shape=1.22f;rolling=.035f;break;
                 case Drive10Surface.Grass:grip=Mathf.Lerp(.56f,.42f,wet);peak=1.9f;shape=1.26f;rolling=.06f;break;
@@ -93,7 +93,7 @@ namespace Amherst
         // Before Physics.Simulate, every 10 ms step: find the contacts and apply the ground forces.
         void Drive10Step(float torque,float brake,bool handbrake,bool opposite,float gas,float turn){
             long began=Stopwatch.GetTimestamp();
-            var row=ride18;
+            var row=tune18;
             if(!drive10Ready)Drive10Prepare();
             var rot=chassis.rotation;
             Vector3 up=rot*Vector3.up,ahead=rot*Vector3.forward,velocity=chassis.linearVelocity;
