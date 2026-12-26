@@ -238,6 +238,7 @@ namespace Amherst {
                 int half=Mathf.Clamp(Mathf.RoundToInt((g.b-g.a)*5),8,255);
                 var code=new Vector2((kind*16+seed+.5f)/256f,(half+.5f)/256f);
                 float centreAt=(g.a+g.b)*.5f,floor=g.low-.25f;
+                if(FrontSite22.Enabled)FrontRoom22(built,g,kind,seed,shift);
                 foreach(var p in g.panes){
                     for(int k=0;k<p.tris;k++)tag[p.from/3+k]=(byte)(1+Shops12Book.Glass);
                     for(int k=0;k<p.tris*3;k++){
