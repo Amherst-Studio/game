@@ -28,6 +28,7 @@ namespace Amherst
         Vector3 townSun;
 
         RenderTexture skyCube;
+        float ambientRead;
         Material skyBlend,skyBox,starMaterial,moonMaterial;
         Mesh starMesh,moonMesh;
         CommandBuffer skyCommands;
@@ -322,10 +323,17 @@ namespace Amherst
                 Graphics.ExecuteCommandBuffer(skyCommands);
             }
             // Ambient light and reflections are re-convolved only when the sky has really moved.
+            // On Metal the re-convolution reads the sky back and halts the card, so while time passes
+            // reflections take the live sky cube itself; bounced light looks at the sky on its own.
+            bool live=G15.Get("skyLive",1)>0;
+            if(live&&RenderSettings.customReflectionTexture!=skyCube){
+                RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=skyCube;
+            }
             if(all||(faceNext<0&&ambientDrift>.04f&&ambientClock>1.5f)){
                 // Surface Cache looks at the sky again when its material changes, not when the cube in it does.
-                skyBox.SetFloat(SkyExposureId,skyBox.GetFloat(SkyExposureId)>1?1:1.0001f);
-                DynamicGI.UpdateEnvironment();
+                if(all||G15.Get("skyAgain",1)>0)skyBox.SetFloat(SkyExposureId,skyBox.GetFloat(SkyExposureId)>1?1:1.0001f);
+                if(Valley.Testing)Debug.Log($"AMHERST sky read again at {Time.realtimeSinceStartupAsDouble:F2} drift {ambientDrift:F3}");
+                if(!live||all||gfx15.gi==0&&Time.unscaledTime-ambientRead>20){ambientRead=Time.unscaledTime;DynamicGI.UpdateEnvironment();}
                 ambientDrift=0;ambientClock=0;
             }
             skyDirty=false;

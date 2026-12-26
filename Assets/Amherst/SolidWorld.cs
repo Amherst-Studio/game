@@ -951,7 +951,7 @@ namespace Amherst
                 var child=new GameObject("Part"){layer=Solid8DebrisLayer};
                 child.transform.SetParent(go.transform,false);
                 child.AddComponent<MeshFilter>().sharedMesh=part;
-                var renderer=child.AddComponent<MeshRenderer>();
+                var renderer=child.AddComponent<MeshRenderer>().Unbounced();
                 var all=new Material[part.subMeshCount];
                 for(int i=0;i<all.Length;i++)all[i]=paint;
                 renderer.sharedMaterials=all;

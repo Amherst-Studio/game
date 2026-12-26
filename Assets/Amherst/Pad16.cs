@@ -44,13 +44,13 @@ using UnityEngine.InputSystem.LowLevel;
 // Enter        —                               —                                —                         A
 // Esc          Menu; B cancel                  Menu                             Menu                      B / Menu
 // Backspace    —                               —                                —                         B on the phone
-// 1 2 3 4      wheel Answer 1-4                wheel Answer 1-4                 —                         —
+// 1 2 3 4      wheel Answer 1-4                wheel: answers while asked       wheel: answers while asked —
 // 5            —                               wheel Taxi (held)                —                         —
 // 6            —                               wheel Supper (held)              —                         —
 // 7            —                               wheel Side stats                 —                         —
 // 8            —                               wheel Race                       —                         —
 // 9            —                               wheel Leave race                 —                         —
-// 0            unused in play                  unused                           —                         on-screen keyboard
+// 0            wheel Skills (Pad16.Skills)     wheel Skills (Pad16.Skills)      —                         on-screen keyboard
 // Minus        —                               —                                —                         map zoom out, trigger
 // F3           wheel Stats                     wheel Stats                      —                         —
 // Alt          —                               hold right bumper radio          hold right bumper         radio stick chooses
@@ -71,6 +71,10 @@ namespace Amherst
         public static bool UsingPad=>On&&Host.pad16UsingPad;
         public static bool Probe=>Host!=null&&Host.pad16Probe;
 
+        // The skills page lives on another branch; switched on once it is merged.
+        public static bool Skills;
+        // True while a shop or home menu is up: they leave Valley.Page at 0.
+        public static bool OverMenu=>Shops15Host.Pad16MenuUp||Homes16Host.Pad16MenuUp;
         public static bool Press(string label,Rect rect)=>On&&Host.pad16Focus.Press(label,rect);
         public static bool Field(string label,Rect rect)=>On&&Host.pad16Focus.Field(label,rect);
         public static string Text(string s)=>Pad16Hints.Text(s);
@@ -117,7 +121,10 @@ namespace Amherst
         internal int pad16WheelUsed;
         int pad16WheelNA,pad16WheelNB;
         Key pad16WheelFire;
-        bool pad16WheelPulse;
+        bool pad16WheelPulse,pad16AtStop;
+        internal int pad16StopPulses,pad16LayoutFrame,pad16PadKeysFrame;
+        internal Vector2? pad16FakeClick;
+        internal Rect pad16ControlsRect,pad16BackRect;
         Homecoming pad16Game;
         GUIStyle pad16Style;
         Texture2D pad16Dot;
@@ -146,8 +153,8 @@ namespace Amherst
 
         void OnGUI(){
             if(!pad16Live||Event.current==null)return;
-            GUI.depth=-100;      // set on every event, or the game's own screens cover the wheel and the keyboard
-            if(Event.current.type!=EventType.Repaint)return;
+            GUI.depth=-100;      // set on every event: it draws over the game's screens and hears the mouse before them
+            if(Event.current.type==EventType.Layout)pad16LayoutFrame=Time.frameCount;
             try{Pad16Draw();}
             catch(Exception e){Pad16Fail(e);}
         }
@@ -196,6 +203,7 @@ namespace Amherst
             }
             Pad16Sample();
             pad16Focus.Tick(game,Time.unscaledDeltaTime);
+            if(pad16Settings&&Valley.Page!=3){pad16Settings=false;Pad16Save();}      // the panel goes with the pause card
             Pad16WatchLost(game);
             Pad16RumbleTick(game);
             pad16SaveWait-=Time.unscaledDeltaTime;
@@ -253,7 +261,7 @@ namespace Amherst
             bool phone=game!=null&&game.Pad16Phone;
             bool inspect=game!=null&&game.Pad16Inspect;
             int page=Valley.Page;
-            bool menuPage=page!=0||pad16Settings||pad16Focus.pad16Keyboard;
+            bool menuPage=page!=0||pad16Settings||pad16Focus.pad16Keyboard||Pad16.OverMenu;
             pad16Focus.Pad16Pad(left,right,southTap,eastTap&&menuPage,westTap,lt,rt,menuPage,page);      // Menu is Escape, which the game handles
             pad16Wheel=pad16Wheel&&!menuPage&&!phone;
 
@@ -323,6 +331,7 @@ namespace Amherst
                 if(northTap)Pad16Mark(Key.F,true);
                 if(eastTap)Pad16Mark(Key.Escape,true);
                 if(dR&&!pad16DpadRWas)Pad16Mark(Key.E,true);
+                if(dR)Pad16HoldKey(Key.E);      // the second choices are "hold E"
                 if(rs)Pad16HoldKey(Key.Q);
                 if(lsTap)Pad16Mark(Key.Space,true);
                 pad16LookYaw=right.x;pad16LookPitch=right.y;
@@ -436,6 +445,13 @@ namespace Amherst
 
         void Pad16FillWheel(bool walking,bool riding,bool aboard){
             pad16WheelNA=pad16WheelNB=0;
+            // A question in a vehicle: the ring is just the answers. On foot the full wheel already has them.
+            int answers=pad16Game!=null&&(aboard||!walking||riding)?pad16Game.Pad16Answers:0;
+            if(answers>0){
+                for(int i=0;i<answers;i++)Pad16WheelA("Answer "+(i+1),Key.Digit1+i);
+                Pad16WheelA("Map",Key.M);Pad16WheelA("Pause",Key.Escape);
+                return;
+            }
             if(aboard){
                 Pad16WheelA("View",Key.C);Pad16WheelA("Skip",Key.Space);Pad16WheelA("Phone",Key.O);Pad16WheelA("Map",Key.M);
                 Pad16WheelA("Pause",Key.Escape);Pad16WheelA("Journal",Key.J);Pad16WheelA("Mute",Key.V);Pad16WheelA("Stats",Key.F3);
@@ -447,6 +463,7 @@ namespace Amherst
                 Pad16WheelB("Time",Key.T);Pad16WheelB("Weather",Key.Y);Pad16WheelB("Mute",Key.V);Pad16WheelB("Stones",Key.U);
                 Pad16WheelB("Activities",Key.I);Pad16WheelB("Crossing",Key.X);Pad16WheelB("Stats",Key.F3);Pad16WheelB("Drop",Key.S);
                 Pad16WheelB("Answer 1",Key.Digit1);Pad16WheelB("Answer 2",Key.Digit2);Pad16WheelB("Answer 3",Key.Digit3);Pad16WheelB("Answer 4",Key.Digit4);
+                if(Pad16.Skills)Pad16WheelB("Skills",Key.Digit0);
                 return;
             }
             Pad16WheelA("Guided",Key.G);Pad16WheelA("Recover",Key.R);Pad16WheelA("Home",Key.H);Pad16WheelA("Inspect",Key.Tab);
@@ -455,6 +472,7 @@ namespace Amherst
             Pad16WheelB("Activities",Key.I);Pad16WheelB("Traveler",Key.N);Pad16WheelB("Taxi",Key.Digit5);Pad16WheelB("Supper",Key.Digit6);
             Pad16WheelB("Side stats",Key.Digit7);Pad16WheelB("Race",Key.Digit8);Pad16WheelB("Leave race",Key.Digit9);Pad16WheelB("Stats",Key.F3);
             Pad16WheelB("Push",Key.LeftShift);
+            if(Pad16.Skills)Pad16WheelB("Skills",Key.Digit0);
         }
         void Pad16WheelA(string name,Key key){if(pad16WheelNA>=14)return;pad16WheelA[pad16WheelNA]=name;pad16WheelKeyA[pad16WheelNA]=key;pad16WheelNA++;}
         void Pad16WheelB(string name,Key key){if(pad16WheelNB>=14)return;pad16WheelB[pad16WheelNB]=name;pad16WheelKeyB[pad16WheelNB]=key;pad16WheelNB++;}
@@ -473,9 +491,9 @@ namespace Amherst
         }
 
         void Pad16RumbleTick(Homecoming game){
-            if(!pad16Rumble||Valley.Paused||Valley.Muted||!Application.isFocused||pad16Lost){Pad16Silence();return;}
-            var pad=Gamepad.current;
-            if(pad==null||pad16Virtual!=null&&pad==pad16Virtual){Pad16Silence();return;}
+            if(!pad16Rumble||Valley.Paused||!pad16Probe&&(Valley.Muted||!Application.isFocused)||pad16Lost||!pad16UsingPad){Pad16Silence();return;}
+            var pad=pad16Probe?pad16Virtual:Gamepad.current;
+            if(pad==null||!pad16Probe&&pad==pad16Virtual){Pad16Silence();return;}
             float dt=Time.unscaledDeltaTime;
             int impacts=game.Pad16Impacts;
             if(impacts!=pad16SeenImpacts){
@@ -497,7 +515,9 @@ namespace Amherst
                         Pad16Pulse(.1f,.05f,.06f);
                 }
             }
-            if(game.Pad16NearStop)Pad16Pulse(.12f,.08f,.08f);
+            bool atStop=game.Pad16NearStop;
+            if(atStop&&!pad16AtStop){Pad16Pulse(.12f,.08f,.12f);pad16StopPulses++;}      // once on arriving
+            pad16AtStop=atStop;
             if(game.Pad16SirenNear)Pad16Pulse(.06f,.18f,.1f);
             if(pad16RumbleLeft>0){
                 pad16RumbleLeft-=dt;
@@ -521,16 +541,31 @@ namespace Amherst
             var keep=GUI.matrix;
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
             if(pad16Style==null)pad16Style=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset(),alignment=TextAnchor.MiddleCenter};
-            pad16Focus.Draw(W,H,pad16Dot,pad16Style);
-            if(pad16Wheel)Pad16Hints.Wheel(W,H,pad16WheelA,pad16WheelNA,pad16WheelB,pad16WheelNB,pad16WheelPick,pad16WheelRing,pad16Dot,pad16Style);
+            var real=Event.current;
+            bool paint=real.type==EventType.Repaint;
+            Event fake=null;
+            if(paint&&pad16FakeClick.HasValue){      // the self-test's mouse: the same handler as a real click
+                fake=new Event{type=EventType.MouseDown,button=0};
+                fake.mousePosition=pad16FakeClick.Value;
+                pad16FakeClick=null;
+            }
+            if(paint){
+                if(Valley.Page==3&&!pad16Settings&&Pad16.UsingPad)Pad16DrawPadKeys(W,H);
+                pad16Focus.Draw(W,H,pad16Dot,pad16Style);
+                if(pad16Wheel)Pad16Hints.Wheel(W,H,pad16WheelA,pad16WheelNA,pad16WheelB,pad16WheelNB,pad16WheelPick,pad16WheelRing,pad16Dot,pad16Style);
+            }
             if(Valley.Page==3&&!pad16Settings){
                 var r=new Rect((W-200f)*.5f,(H+594f)*.5f+12f,200f,36f);      // under the pause card
                 GUI.color=new Color(.16f,.232f,.26f);GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=Color.white;
                 pad16Style.fontSize=14;pad16Style.normal.textColor=new Color(1,.956f,.838f);
                 GUI.Label(r,"CONTROLS",pad16Style);
-                if(Pad16.Press("CONTROLS",r))pad16Settings=true;
+                pad16ControlsRect=r;
+                if(Pad16.Press("CONTROLS",r)|Pad16Clicked(r,fake))pad16Settings=true;
+            }else if(pad16Settings){
+                pad16InSettings=true;Pad16DrawSettings(W,H,fake);pad16InSettings=false;
+                // Nothing behind the panel hears the mouse.
+                if(real.type==EventType.MouseDown||real.type==EventType.MouseUp||real.type==EventType.MouseDrag)real.Use();
             }
-            if(pad16Settings){pad16InSettings=true;Pad16DrawSettings(W,H);pad16InSettings=false;}
             if(pad16Lost){
                 GUI.color=new Color(.02f,.04f,.06f,.72f);GUI.DrawTexture(new Rect(0,0,W,H),Texture2D.whiteTexture);GUI.color=Color.white;
                 pad16Style.fontSize=28;pad16Style.normal.textColor=new Color(1,.745f,.234f);
@@ -541,44 +576,76 @@ namespace Amherst
             GUI.matrix=keep;
         }
 
-        void Pad16DrawSettings(float W,float H){
+        // A left click in the box, taken so that nothing under it gets it too.
+        bool Pad16Clicked(Rect r,Event fake){
+            var e=fake??Event.current;
+            if(e.type!=EventType.MouseDown||e.button!=0||!r.Contains(e.mousePosition))return false;
+            e.Use();
+            return true;
+        }
+
+        // Over the pause card's list of keys, while a pad is in use.
+        void Pad16DrawPadKeys(float W,float H){
+            float left=(W-788)*.5f,top=(H-594)*.5f;
+            GUI.color=new Color(.045f,.092f,.136f,1);
+            GUI.DrawTexture(new Rect(left+30,top+100,728,372),Texture2D.whiteTexture);GUI.color=Color.white;
+            string a=Pad16Hints.Name("A"),b=Pad16Hints.Name("B"),x=Pad16Hints.Name("X"),y=Pad16Hints.Name("Y");
+            string[] keys={"Left stick   /   triggers",a,y,"Right stick","D-pad right   /   L-stick click","View   /   D-pad up",x+"   /   "+b,"LB + stick","RB + stick"};
+            string[] does={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone",
+                "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
+            pad16Style.alignment=TextAnchor.MiddleLeft;
+            for(int i=0;i<keys.Length;i++){
+                float row=top+101+i*41;
+                GUI.color=new Color(.4f,.5f,.6f,.27f);GUI.DrawTexture(new Rect(left+42,row,705,1),Texture2D.whiteTexture);GUI.color=Color.white;
+                pad16Style.fontSize=17;pad16Style.normal.textColor=new Color(.34f,.906f,.814f);
+                GUI.Label(new Rect(left+45,row,288,41),keys[i],pad16Style);
+                pad16Style.fontSize=18;pad16Style.normal.textColor=new Color(1,.956f,.838f);
+                GUI.Label(new Rect(left+333,row,418,41),does[i],pad16Style);
+            }
+            pad16Style.alignment=TextAnchor.MiddleCenter;
+            pad16PadKeysFrame=Time.frameCount;
+        }
+
+        void Pad16DrawSettings(float W,float H,Event fake){
             float left=(W-520)*.5f,top=(H-420)*.5f;
             GUI.color=new Color(.045f,.092f,.136f,1);      // as large as the pause card, so none of it shows round the edges
             GUI.DrawTexture(new Rect((W-788)*.5f,(H-594)*.5f,788,594),Texture2D.whiteTexture);GUI.color=Color.white;
             pad16Style.fontSize=26;pad16Style.normal.textColor=new Color(1,.745f,.234f);
             GUI.Label(new Rect(left,top+12,520,36),"Controller",pad16Style);
-            pad16Dead=Pad16Slider(left,top+64,"Dead zone",pad16Dead,.05f,.4f);
-            pad16Curve=Pad16Slider(left,top+104,"Response",pad16Curve,.7f,2.2f);
-            pad16LookX=Pad16Slider(left,top+144,"Look left-right",pad16LookX,.6f,5f);
-            pad16LookY=Pad16Slider(left,top+184,"Look up-down",pad16LookY,.6f,5f);
-            pad16Invert=Pad16Toggle(left,top+224,"Invert look","Invert look    on","Invert look    off",pad16Invert);
-            pad16Rumble=Pad16Toggle(left,top+264,"Vibration","Vibration    on","Vibration    off",pad16Rumble);
-            pad16Southpaw=Pad16Toggle(left,top+304,"Left-handed sticks","Left-handed sticks    on","Left-handed sticks    off",pad16Southpaw);
+            pad16Dead=Pad16Slider(left,top+64,"Dead zone",pad16Dead,.05f,.4f,fake);
+            pad16Curve=Pad16Slider(left,top+104,"Response",pad16Curve,.7f,2.2f,fake);
+            pad16LookX=Pad16Slider(left,top+144,"Look left-right",pad16LookX,.6f,5f,fake);
+            pad16LookY=Pad16Slider(left,top+184,"Look up-down",pad16LookY,.6f,5f,fake);
+            pad16Invert=Pad16Toggle(left,top+224,"Invert look","Invert look    on","Invert look    off",pad16Invert,fake);
+            pad16Rumble=Pad16Toggle(left,top+264,"Vibration","Vibration    on","Vibration    off",pad16Rumble,fake);
+            pad16Southpaw=Pad16Toggle(left,top+304,"Left-handed sticks","Left-handed sticks    on","Left-handed sticks    off",pad16Southpaw,fake);
             var back=new Rect(left+160,top+360,200,40);
             GUI.color=new Color(1,.745f,.234f);GUI.DrawTexture(back,Texture2D.whiteTexture);GUI.color=Color.white;
             pad16Style.fontSize=16;pad16Style.normal.textColor=new Color(.045f,.092f,.136f);
             GUI.Label(back,"BACK",pad16Style);
-            if(Pad16.Press("BACK",back)||PadTap(Key.Escape)){pad16Settings=false;Pad16Save();}
+            pad16BackRect=back;
+            if(Pad16.Press("BACK",back)|Pad16Clicked(back,fake)||PadTap(Key.Escape)){pad16Settings=false;Pad16Save();}
         }
-        float Pad16Slider(float left,float y,string name,float value,float min,float max){
+        float Pad16Slider(float left,float y,string name,float value,float min,float max,Event fake){
             pad16Style.alignment=TextAnchor.MiddleLeft;pad16Style.fontSize=15;pad16Style.normal.textColor=new Color(1,.956f,.838f);
             GUI.Label(new Rect(left+28,y,200,28),name,pad16Style);
             var r=new Rect(left+230,y+8,240,12);
             GUI.color=new Color(.16f,.232f,.26f);GUI.DrawTexture(r,Texture2D.whiteTexture);
             float t=Mathf.InverseLerp(min,max,value);
             GUI.color=new Color(.34f,.906f,.814f);GUI.DrawTexture(new Rect(r.x,r.y,r.width*t,r.height),Texture2D.whiteTexture);GUI.color=Color.white;
-            if(Pad16.Press(name,new Rect(left+28,y,460,28))){
+            var row=new Rect(left+28,y,460,28);
+            if(Pad16.Press(name,row)|Pad16Clicked(row,fake)){
                 value+= (max-min)*.08f;if(value>max)value=min;
             }
             pad16Style.alignment=TextAnchor.MiddleCenter;
             return value;
         }
-        bool Pad16Toggle(float left,float y,string name,string yes,string no,bool on){
+        bool Pad16Toggle(float left,float y,string name,string yes,string no,bool on,Event fake){
             var r=new Rect(left+28,y,460,28);
             pad16Style.alignment=TextAnchor.MiddleLeft;pad16Style.fontSize=15;pad16Style.normal.textColor=on?new Color(.34f,.906f,.814f):new Color(1,.956f,.838f);
             GUI.Label(r,on?yes:no,pad16Style);
             pad16Style.alignment=TextAnchor.MiddleCenter;
-            if(Pad16.Press(name,r))on=!on;
+            if(Pad16.Press(name,r)|Pad16Clicked(r,fake))on=!on;
             return on;
         }
 
@@ -688,6 +755,15 @@ namespace Amherst
             orbit+=yaw;tilt=Mathf.Clamp(tilt+tiltAdd,-.12f,.98f);detail=Mathf.Clamp01(detail+zoom);
         }
         internal void Pad16PauseLost(){if(page==0)page=3;}
+        // How many numbered answers the screen is asking for.
+        internal int Pad16Answers{
+            get{
+                if(missions13Offer>=0||missions13!=null&&missions13.State==Activities.State.Stopped)return 2;
+                if(missions13!=null&&missions13.Question!=null)return Mathf.Min(4,missions13.Question.Options.Length);
+                var events=Events16Host.Live;
+                return events!=null&&events.Events16Asking?3:0;
+            }
+        }
         internal Vector2 Pad16Player=>player;
         internal float Pad16Speed=>speed;
         internal int Pad16Page{get=>page;set=>page=value;}

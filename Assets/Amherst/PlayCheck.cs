@@ -990,10 +990,14 @@ namespace Amherst
                 Jump(stop);yield return Settle(12);
             }
             OpenMap();yield return Settle(12);page=0;
+        }
+        // Any test run with -traceAmherst leaves its states behind; copy the file to Resources/Warmup.
+        void SaveRouteStates(){
+            if(routeTrace==null||!routeTrace.isTracing)return;
             routeTrace.EndTrace();
-            Require(routeTrace.totalGraphicsStateCount>0,"empty graphics trace");
-            Require(routeTrace.SaveToFile(Path.Combine(TestFolder,"ValleyDrive.graphicsstate")),"could not save graphics trace");
-            Debug.Log($"AMHERST Metal captured {routeTrace.totalGraphicsStateCount} states {routeTrace.variantCount} variants");
+            string name=Path.GetFileName(TestFolder.TrimEnd('/','\\'));
+            bool saved=routeTrace.totalGraphicsStateCount>0&&routeTrace.SaveToFile(Path.Combine(TestFolder,name+".graphicsstate"));
+            Debug.Log($"AMHERST trace saved {saved} {name} {routeTrace.totalGraphicsStateCount} states {routeTrace.variantCount} variants");
         }
 #endif
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.

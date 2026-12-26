@@ -41,8 +41,8 @@ namespace Amherst
         Phone14Sound voice14;
 
         Screen14 Showing14=>stack14[depth14];
-        bool Raw14(Key k)=>(testing?castTaps.Contains(k):Keys!=null&&Keys[k].wasPressedThisFrame)||Pad16.Tap(k);
-        bool RawHeld14(Key k)=>(testing?castHeld.Contains(k):Keys!=null&&Keys[k].isPressed)||Pad16.Held(k);
+        bool Raw14(Key k)=>!Window16InSession&&((testing?castTaps.Contains(k):Keys!=null&&Keys[k].wasPressedThisFrame)||Pad16.Tap(k));
+        bool RawHeld14(Key k)=>!Window16InSession&&((testing?castHeld.Contains(k):Keys!=null&&Keys[k].isPressed)||Pad16.Held(k));
         // Keys the rest of the game must not hear: the phone's own while it is up, and what makes no sense from a passenger seat.
         bool Mask14(Key k){
             if(!live14)return false;

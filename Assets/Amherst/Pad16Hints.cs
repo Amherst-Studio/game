@@ -10,6 +10,10 @@ namespace Amherst
 
         public static string Text(string s){
             if(string.IsNullOrEmpty(s)||!Pad16.UsingPad)return s;
+            var game=Homecoming.Game;
+            bool foot=game==null||game.Pad16Walking;      // E is another button in a car
+            if(foot!=pad16Foot){pad16Foot=foot;pad16Cache.Clear();}
+            string talk=foot?Name("D-right"):"L-stick click";
             if(pad16Cache.TryGetValue(s,out string hit))return hit;
             string made=s;
             made=made.Replace("ESC TO RESUME",Pad16Hints.Name("Menu")+"  RESUME");
@@ -26,7 +30,7 @@ namespace Amherst
             made=Word(made,"F   Get out",Pad16Hints.Name("Y")+"   Get out");
             made=Word(made,"F   Let me out",Pad16Hints.Name("Y")+"   Let me out");
             made=Word(made,"O   PHONE",Pad16Hints.Name("D-up")+"   PHONE");
-            made=Word(made,"N   TRAVELER", "LB   TRAVELER");
+            made=Word(made,"N   TRAVELER","LB   TRAVELER");
             made=made.Replace("TAB   INSPECT","LB   INSPECT");
             made=made.Replace("TAB   BACK",Pad16Hints.Name("B")+"   BACK");
             made=Word(made,"C   VIEW",Pad16Hints.Name("B")+"   VIEW");
@@ -34,22 +38,38 @@ namespace Amherst
             made=Word(made,"J   JOURNAL","LB   JOURNAL");
             made=Word(made,"B   CAR","LB   CAR");
             made=Word(made,"K   PAINT","LB   PAINT");
-            made=Word(made,"G   GUIDED RIDE","LB   GUIDED RIDE");
-            made=Word(made,"G   TAKE OVER","LB   TAKE OVER");
-            made=Word(made,"E     Talk","D-pad right     Talk");
-            made=Word(made,"E   ","D-pad right   ");
-            made=Word(made,"X     Request crossing","LB     Request crossing");
-            made=made.Replace("Press U","Use the wheel");
-            made=Word(made,"U retry","wheel retry");
-            made=Word(made,"U   Skip","LB   Skip");
-            made=Word(made,"U   Line","LB   Line");
+            made=Word(made,"G   GUIDED RIDE","LB + stick: GUIDED");
+            made=Word(made,"G   TAKE OVER","LB + stick: TAKE OVER");
+            made=Word(made,"E     Talk",talk+"     Talk");
+            made=Word(made,"E   ",talk+"   ");
+            made=Word(made,"X     Request crossing","LB + stick: Request crossing");
+            made=made.Replace("Press U","Hold LB, aim the stick");
+            made=Word(made,"U retry","LB + stick: retry");
+            made=Word(made,"U   Skip","LB + stick: Skip");
+            made=Word(made,"U   Line","LB + stick: Line");
+            made=Word(made,"J   See","LB + stick: See");
             made=made.Replace("hold SPACE","hold A");
-            made=Word(made,"1     ","LB 1     ");
-            made=Word(made,"2     ","LB 2     ");
-            if(made=="E")made=Pad16Hints.Name("D-right");
+            made=Word(made,"1     ","LB + stick 1     ");
+            made=Word(made,"2     ","LB + stick 2     ");
+            made=Gather(made);
+            if(made=="E")made=talk;
             if(pad16Cache.Count>=256)pad16Cache.Clear();      // captions with distances change all the time
             pad16Cache[s]=made;
             return made;
+        }
+
+        static bool pad16Foot=true;
+        static readonly System.Text.RegularExpressions.Regex pad16Wheeled=new System.Text.RegularExpressions.Regex(@"\bLB   ([A-Z]+(?: [A-Z]+)*)(\s{2,}|$)");
+
+        // A row of hints says how the wheel is worked once, followed by what is in it.
+        static string Gather(string s){
+            var found=pad16Wheeled.Matches(s);
+            if(found.Count==0)return s;
+            var names=new List<string>();
+            foreach(System.Text.RegularExpressions.Match m in found)names.Add(m.Groups[1].Value);
+            string rest=pad16Wheeled.Replace(s,"").Trim();
+            string wheel="LB + stick: "+string.Join(", ",names);
+            return rest.Length==0?wheel:wheel+"     "+rest;
         }
 
         // Replace a key's name only where it does not continue a word.

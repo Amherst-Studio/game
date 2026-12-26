@@ -37,9 +37,45 @@ namespace Amherst
         // menu is open over a running world, and the clock and weather keys of a guest.
         bool Coop16Mask(Key key){
             if(coop16==null)return false;
+            if(Window16InSession)return true;       // the window reads its own keys (Window16Tap)
             if(key==Key.Escape||key==Key.Enter&&page!=Coop16PageId)return false;
             if(page==Coop16PageId||coop16On&&typing||coop16Menu)return true;
             return coop16Client&&(key==Key.T||key==Key.Y);
+        }
+
+        // ------------------------------------------------------------ windows (shops, homes, later ones)
+        // A window calls Window16Open when it opens and Window16Close when it closes. Alone it stops
+        // the world (cleanFrame). In a session the world goes on and only the player's input is held,
+        // as for a page. 'shut' is the window's own close, for when the game takes it away.
+        bool window16,window16WasClean,window16Walking;
+        Action window16Shut;
+        int window16Frame,window16Knocks,window16Staggers;
+        Vector2 window16At;
+        internal void Window16Open(Action shut){
+            Window16Shut();                         // one at a time
+            window16=true;window16Shut=shut;window16WasClean=cleanFrame;cleanFrame=true;
+            window16Frame=Time.frameCount;window16Walking=walking;window16At=player;
+            window16Knocks=m10Knocks;window16Staggers=m10Staggers;
+        }
+        internal void Window16Close(){
+            if(!window16)return;
+            window16=false;window16Shut=null;cleanFrame=window16WasClean;
+        }
+        void Window16Shut(){
+            var shut=window16Shut;
+            Window16Close();
+            shut?.Invoke();
+        }
+        // A key meant for the open window. Not on the frame it opened: that E is still down.
+        internal bool Window16Tap(Key key)=>window16&&Time.frameCount!=window16Frame&&!Mask14(key)&&
+            ((testing?castTaps.Contains(key):Keys!=null&&Keys[key].wasPressedThisFrame)||ExtraTap(key));
+        bool Window16InSession=>window16&&coop16On;
+        // The one place that says whether the world stands still behind a clean frame.
+        bool World16Frozen=>cleanFrame&&!Window16InSession;
+        // Alone nothing can happen to a player behind a window. In a session it can.
+        void Window16Watch(){
+            if(Window16InSession&&(Move10Limp||street13Outcome!=0||m10Knocks!=window16Knocks||m10Staggers!=window16Staggers||
+               walking!=window16Walking||(player-window16At).sqrMagnitude>6*6))Window16Shut();
         }
 
         // ------------------------------------------------------------ starting and stopping
@@ -102,6 +138,7 @@ namespace Amherst
             var s=coop16;coop16=null;s.Message=null;s.Joined=null;s.Left=null;s.Close();
             coop16On=coop16Client=coop16Menu=false;
             if(!was)return;
+            Window16Shut();
             Application.runInBackground=coop16Background;
             Coop16MissionEnd(guest);
             Coop16WorldEnd(guest);

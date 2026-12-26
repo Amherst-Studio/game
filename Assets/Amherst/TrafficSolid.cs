@@ -50,6 +50,7 @@ namespace Amherst
         }
         void SolidClear(){
             Crash8CarsClear();
+            Collide16Reset();
             for(int i=0;i<SolidCount;i++){
                 var s=solids[i];
                 if(s==null||s.go==null)continue;

@@ -29,7 +29,7 @@ namespace Amherst
             Shops15Fill(26f,92f,3f,36f,Shops15Gold);
             shops15Prompt=Shops15Places.All[shops15Near].name;
             Shops15Text(shops15Prompt,40f,92f,200f,36f,16,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
-            Shops15Text(Pad16.Text("E"),250f,92f,44f,36f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
+            Shops15Text(Pad16.Text("E"),194f,92f,100f,36f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
             if(shops15Sprint>0f||shops15Calm>0f)
             {
                 Shops15Fill(26f,132f,280f,22f,shade);
@@ -44,7 +44,7 @@ namespace Amherst
 
         void Shops15DrawMenu()
         {
-            if(shops15Game.Shops15Tap(Key.Escape)||shops15Game.Shops15Tap(Key.E)&&shops15Kind!=Shops15Places.Look)
+            if(shops15Game.Window16Tap(Key.Escape)||shops15Game.Window16Tap(Key.E)&&shops15Kind!=Shops15Places.Look)
             {
                 Shops15Close();
                 return;
@@ -58,7 +58,7 @@ namespace Amherst
             Shops15Fill(left,top,wide,tall,Shops15Ink);
             var place=Shops15Places.All[shops15Near];
             Shops15Text(place.name,left+28f,top+8f,wide-160f,64f,42,Shops15Gold,shops15Script,TextAnchor.MiddleLeft);
-            Shops15Text("ESC   CLOSE",left+wide-150f,top+28f,122f,28f,14,Shops15Muted,shops15Bold,TextAnchor.MiddleRight);
+            Shops15Text(Pad16.Text("ESC   CLOSE"),left+wide-150f,top+28f,122f,28f,14,Shops15Muted,shops15Bold,TextAnchor.MiddleRight);
             Shops15Fill(left+28f,top+78f,wide-56f,1f,Shops15Muted);
             int cash=shops15Game.StreetCash;
             Shops15Text("Cash  $"+cash,left+28f,top+86f,240f,28f,16,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
@@ -84,14 +84,14 @@ namespace Amherst
                 Shops15Text(Shops15Places.FoodName[slot],left+44f,y,240f,52f,20,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
                 string fx=Shops15Places.FoodFx[slot]==1?"stride":Shops15Places.FoodFx[slot]==2?"calm":"";
                 Shops15Text(fx,left+280f,y,120f,52f,14,Shops15Mint,shops15Normal,TextAnchor.MiddleLeft);
-                Shops15Text("$"+Shops15Places.FoodPrice[slot],left+wide-200f,y,70f,52f,18,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
+                Shops15Text("$"+Skills16.ShopPrice(Shops15Places.FoodPrice[slot]),left+wide-200f,y,70f,52f,18,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
                 if(Shops15Button("BUY",new Rect(left+wide-118f,y+8f,74f,36f),true))Shops15BuyFood(slot);
             }
         }
 
         void Shops15BuyFood(int slot)
         {
-            if(!Shops15Pay(Shops15Places.FoodPrice[slot],"meal"))return;
+            if(!Shops15Pay(Skills16.ShopPrice(Shops15Places.FoodPrice[slot]),"meal"))return;
             shops15Game.Shops15Health=shops15Game.Shops15Health+Shops15Places.FoodHeal[slot];
             if(Shops15Places.FoodFx[slot]==1)shops15Sprint=60f;
             if(Shops15Places.FoodFx[slot]==2)shops15Calm=60f;
@@ -120,7 +120,7 @@ namespace Amherst
         void Shops15LookRow(float left,float top,float wide,int row,string label,ref byte value,int count)
         {
             float y=top+154f+row*52f;
-            int price=Shops15Places.LookPrice[Mathf.Min(row,Shops15Places.LookPrice.Length-1)];
+            int price=Skills16.ShopPrice(Shops15Places.LookPrice[Mathf.Min(row,Shops15Places.LookPrice.Length-1)]);
             Shops15Text(label,left+28f,y,140f,44f,18,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
             Shops15Text((value+1)+" / "+count,left+170f,y,80f,44f,16,Shops15Muted,shops15Normal,TextAnchor.MiddleLeft);
             Shops15Text("$"+price,left+250f,y,60f,44f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleLeft);
@@ -136,9 +136,9 @@ namespace Amherst
         void Shops15GarageMenu(float left,float top,float wide)
         {
             Shops15Text("Repair, colour, glass and wheels. A respray out of sight clears the stars.",left+28f,top+118f,wide-56f,24f,15,Shops15Muted,shops15Normal,TextAnchor.MiddleLeft);
-            if(Shops15Button("REPAIR   $"+Shops15Places.RepairPrice,new Rect(left+28f,top+156f,220f,40f),true))
+            if(Shops15Button("REPAIR   $"+Skills16.RepairPrice(Shops15Places.RepairPrice),new Rect(left+28f,top+156f,220f,40f),true))
             {
-                if(Shops15Pay(Shops15Places.RepairPrice,"repair")){shops15Game.Shops15Repair();shops15Game.Shops15Tell("Panels set");}
+                if(Shops15Pay(Skills16.RepairPrice(Shops15Places.RepairPrice),"repair")){shops15Game.Shops15Repair();shops15Game.Shops15Tell("Panels set");}
             }
             Shops15Text(Shops15Places.PaintName[shops15Paint]+"   "+Shops15Places.FinishName[shops15Finish],left+270f,top+156f,300f,40f,18,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
             for(int i=0;i<Shops15Places.Paints;i++)
@@ -147,7 +147,7 @@ namespace Amherst
                 var r=new Rect(left+28f+col*90f,top+214f+row*36f,82f,30f);
                 Shops15Fill(r.x,r.y,r.width,r.height,Shops15Places.Paint[i]);
                 if(i==shops15Paint)Shops15Fill(r.x,r.y+26f,r.width,4f,Shops15Gold);
-                if(GUI.Button(r,GUIContent.none,GUIStyle.none))shops15Paint=i;
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none)||Pad16.Press("paint "+i,r))shops15Paint=i;
             }
             if(Shops15Button(Shops15Places.FinishName[shops15Finish],new Rect(left+28f,top+332f,140f,40f),false))
                 shops15Finish=(shops15Finish+1)%3;

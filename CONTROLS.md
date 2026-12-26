@@ -14,7 +14,9 @@ Pad is on by default. `-nopad` turns it off. Settings live on the pause menu and
 | Punch | Left click | X |
 | Get in / out | F | Y |
 | Back / cancel | Esc | B |
-| Talk / shop / home / horn-as-E | E | D-pad right |
+| Talk / shop / home / encounter | E | D-pad right |
+| Second choice (walk on, decline, keep) | Hold E | Hold D-pad right |
+| Skills (only when the game has them) | 0 | Wheel: Skills |
 | Phone | O | D-pad up |
 | Map | M | View |
 | Pause | Esc | Menu |
@@ -76,6 +78,7 @@ Pad is on by default. `-nopad` turns it off. Settings live on the pause menu and
 | Race start | 8 | Wheel: Race |
 | Leave race | 9 | Wheel: Leave race |
 | Performance display | F3 | Wheel: Stats |
+| Answer a question (mission, visitor) | 1 2 3 4 | Wheel: while a question is up it shows the answers, Map and Pause |
 
 ## Riding the motorcycle
 
@@ -147,9 +150,12 @@ The phone offers the same keys. Pad uses those same actions.
 | Tabs | — | Bumpers |
 | Scroll | Wheel | Right stick |
 | Text fields | Type | On-screen keyboard |
-| Pause settings | — | CONTROLS on the pause card |
+| Pause settings | Click CONTROLS | CONTROLS on the pause card |
+| Shop and home menus | Click | D-pad or left stick, A to press, B to close |
 | Quit | SAVE AND QUIT | Focus that button, A |
 | Pad pulled out | — | The game pauses; a key, a click or a pad clears the message |
+
+Vibration marks arriving at a map stop once. The pause card lists the pad's controls while a pad is in use.
 
 ## Action wheel
 

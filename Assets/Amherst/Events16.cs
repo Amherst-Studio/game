@@ -14,6 +14,7 @@ namespace Amherst
     {
         internal bool Events16Alive=>ready&&data!=null&&town!=null;
         internal bool Events16Walking=>walking;
+        internal bool Events16Afoot=>walking&&!TriumphRiding&&!aboard14&&!Coop16Riding;      // on their own two feet
         internal bool Events16Clean=>cleanFrame;
         internal int Events16Page=>page;
         internal bool Events16PhoneUp=>up14;
@@ -370,9 +371,9 @@ namespace Amherst
             float dt=Valley.Paused?0:Valley.Dt;
             if(events16SayLeft>0&&dt>0)events16SayLeft-=dt;
             if(Valley.Paused||game.Events16Clean||Valley.Page!=0)return;
-            if(!Valley.Testing||events16Probe)Events16ReadKeys(game,dt);
+            if(!Valley.Testing||events16Probe||Pad16.Testing)Events16ReadKeys(game,dt);
             if(events16LiveOn)Events16LiveTick(game,dt);
-            else if(!events16Probe)Events16Director(game,dt);
+            else if(!events16Probe&&!Pad16.Testing)Events16Director(game,dt);
         }
 
         void Events16Start(Homecoming game){
@@ -535,13 +536,31 @@ namespace Amherst
             return !game.Events16Mask(Events16UseKey)&&game.Events16Held(Events16UseKey);
         }
 
+        // Whether E, tapped or held, does anything here. Elsewhere it stays the key that turns the view.
+        internal bool Events16Reach(Homecoming game){
+            if(!events16LiveOn)return false;
+            var me=game.Events16Player;
+            bool Within(Vector2 at,float r)=>(me-at).sqrMagnitude<r*r;
+            if(!events16Joined)return Within(events16At,Events16Near);
+            switch(events16Kind){
+                case Events16Bag:return events16Phase==2&&(Within(events16Goal,Events16Near)||Within(events16At,8f));
+                case Events16Wallet:return events16Phase==2&&(Within(events16Goal,Events16Near)||Within(events16Home,8f));
+                case Events16Dog:{int dog=Events16FindFolk(4);return events16Phase<2&&dog>=0&&Within(events16Folk[dog].at,30f);}
+                case Events16Crates:
+                    for(int i=0;i<Events16PropMax;i++)if(events16Prop[i].on&&events16Prop[i].kind==1&&Within(events16Prop[i].at,4f))return true;
+                    return false;
+                default:return false;
+            }
+        }
+
         void Events16ReadKeys(Homecoming game,float dt){
             if(game.Events16PhoneUp||game.Events16Aboard||game.Events16PhoneOver)return;
             if(!events16LiveOn)return;
-            float dist=Vector2.Distance(game.Events16Player,events16At);
-            bool near=dist<Events16Near||events16Joined;
-            if(!near){events16HoldArmed=false;events16Hold=0;return;}
             if(Events16KeyTaken(game)){events16HoldArmed=false;events16Hold=0;return;}
+            if(events16Kind==Events16Visitor&&events16Phase==2){
+                for(int i=0;i<3;i++)if(!game.Events16Mask(Events16AskKeys[i])&&game.Events16Tap(Events16AskKeys[i])){Events16Answer(game,i);return;}
+            }
+            if(!Events16Reach(game)){events16HoldArmed=false;events16Hold=0;return;}
             bool held=Events16HeldUse(game);
             bool tap=Events16TapUse(game);
             if(held)game.Events16UndoTurn(dt);
@@ -561,9 +580,6 @@ namespace Amherst
                 if(!events16HoldFired&&events16Hold<Events16HoldNeed)Events16Help(game);
                 events16HoldArmed=false;events16Hold=0;
             }
-            if(events16Kind==Events16Visitor&&events16Phase==2){
-                for(int i=0;i<3;i++)if(!game.Events16Mask(Events16AskKeys[i])&&game.Events16Tap(Events16AskKeys[i]))Events16Answer(game,i);
-            }
         }
 
         internal bool Events16HasAlt(){
@@ -582,7 +598,7 @@ namespace Amherst
             events16Phase=0;events16Age=0;events16Play=0;events16Got=0;events16Hits=0;events16Ask=0;events16AskRight=0;
             events16At=at;events16Home=at;events16Mark=at;events16Goal=at;events16MarkOn=true;
             events16Cash0=game.StreetCash;
-            events16Near="";events16GoalLine="";events16Say="";events16Who="";
+            events16Near="";events16GoalLine="";
             events16HoldArmed=false;events16Hold=0;events16HoldFired=false;
             Events16SpawnKind(game,kind,at,face);
             Events16Greet(game,kind);
@@ -613,6 +629,8 @@ namespace Amherst
             if(d>Events16Near&&!events16Joined){events16Near="";return;}
             if(Events16KeyTaken(game)){events16Near="";return;}
             events16Near=Events16NearText();
+            if(events16Phase>=2&&(events16Kind==Events16Bag||events16Kind==Events16Wallet)&&!Events16Reach(game))
+                events16Near=events16Kind==Events16Bag?"Take the bag back to them":"Take the wallet to the address";
         }
 
         internal void Events16Say(string who,string line,float seconds){
@@ -733,10 +751,11 @@ namespace Amherst
             for(int i=0;i<Events16PropMax;i++)events16Prop[i]=default;
             events16FolkN=0;events16PropN=0;
             events16LiveOn=false;events16Joined=false;events16MarkOn=false;
-            events16Kind=-1;events16Phase=0;events16Near="";events16Say="";events16Who="";events16GoalLine="";
+            events16Kind=-1;events16Phase=0;events16Near="";events16GoalLine="";
             events16AskQ="";events16Ask0=events16Ask1=events16Ask2="";
             events16Marks.Clear();
-            events16SayLeft=0;
+            // The closing line outlives the encounter. It goes only when the scene it was said in does.
+            if(why=="unload"||why=="guest"||why=="fault"||why=="fresh"||why=="left the place"){events16Say="";events16Who="";events16SayLeft=0;}
             events16HoldArmed=false;events16Hold=0;events16HoldFired=false;
             if(events16Game!=null)events16Game.Events16CastHide();
         }
@@ -759,6 +778,9 @@ namespace Amherst
         internal bool Events16JoinedNow=>events16Joined;
         internal string Events16NearNow=>events16Near;
         internal string Events16SayNow=>events16Say;
+        internal bool Events16SayShowing=>events16SayLeft>0&&events16Say.Length>0;
+        internal string Events16GoalShown=>events16GoalShown;
+        internal bool Events16Asking=>events16LiveOn&&events16Kind==Events16Visitor&&events16Phase==2;
         internal int Events16AskNow=>events16Ask;
         internal int Events16GotNow=>events16Got;
         internal Vector2 Events16CornerNow=>events16Corner;
@@ -908,25 +930,47 @@ namespace Amherst
             GUI.matrix=keep;
         }
 
+        string events16GoalShown="";
+
+        // A prompt names the control in use.
+        internal string Events16Keys(string s){
+            if(!Pad16.UsingPad||events16Game==null)return s;
+            string e=events16Game.Events16Walking?"D-pad right":"L-stick click";
+            s=s.Replace("hold E ","hold "+e+": ");
+            s=s.Replace("1  2  3  answer","LB + stick: answer 1, 2 or 3");
+            if(s.StartsWith("E ",StringComparison.Ordinal))s=e+": "+s.Substring(2).TrimStart();
+            return s;
+        }
+
+        string Events16GoalText(){
+            string line=Events16Keys(events16GoalLine);
+            float far=Vector2.Distance(events16Game.Events16Player,events16Mark);
+            if(events16MarkOn&&far>16f)
+                line+="   "+(far<152?Mathf.RoundToInt(far*3.28084f)+" ft ":(far/1609.344f).ToString("0.00",CultureInfo.InvariantCulture)+" mi ")+Events16Where(events16Game.Events16Player,events16Mark);
+            return line;
+        }
+
         void Events16DrawPlay(){
+            bool asking=events16Kind==Events16Visitor&&events16Phase==2&&events16AskQ.Length>0;
             if(events16LiveOn&&events16Near.Length>0){
                 float x=26,y=228,w=420;
                 Events16Fill(x,y,w,36,Events16Shade);
                 Events16Fill(x,y,3,36,Events16Gold);
-                Events16Text(events16Near,x+12,y+4,w-20,28,14,Events16Milk,events16Bold);
+                Events16Text(Events16Keys(events16Near),x+12,y+4,w-20,28,14,Events16Milk,events16Bold);
             }
             if(events16LiveOn&&events16Joined&&events16GoalLine.Length>0){
                 float x=26,y=268,w=420;
                 Events16Fill(x,y,w,28,Events16Shade);
-                Events16Text(events16GoalLine,x+12,y+2,w-20,24,13,Events16Mint,events16Normal);
+                events16GoalShown=Events16GoalText();
+                Events16Text(events16GoalShown,x+12,y+2,w-20,24,13,Events16Mint,events16Normal);
             }
-            if(events16SayLeft>0&&events16Say.Length>0){
+            if(!asking&&events16SayLeft>0&&events16Say.Length>0){
                 float low=events16H-168;
                 Events16Fill(events16W*.5f-290,low-78,580,72,Events16Shade);
                 Events16Text(events16Who,events16W*.5f-274,low-74,548,20,13,Events16Mint,events16Bold);
                 Events16Text(events16Say,events16W*.5f-274,low-52,548,40,16,Events16Milk,events16Normal);
             }
-            if(events16Kind==Events16Visitor&&events16Phase==2&&events16AskQ.Length>0){
+            if(asking){
                 float top=events16H-268;
                 Events16Fill(events16W*.5f-290,top,580,28,Events16Shade);
                 Events16Text(events16AskQ,events16W*.5f-278,top,556,28,15,Events16Gold,events16Bold);

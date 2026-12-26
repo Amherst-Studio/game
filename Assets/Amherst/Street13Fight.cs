@@ -179,7 +179,7 @@ namespace Amherst
             street13Counted[i]=f.id;
             Street13Thump(f.map);
             if(down){
-                var push=new Vector3(dir.x,0,-dir.y)*(street13Bat?4.5f:2.8f)+Vector3.up*.8f;
+                var push=new Vector3(dir.x,0,-dir.y)*(street13Bat?4.5f:2.8f)*Skills16.PunchBoost+Vector3.up*.8f;
                 f.pinned=false;
                 if(Rag10On&&Rag10Hit(i,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,i);}
                 else{p.mode=0;Street13Flee(f,f.map-player,player);}
