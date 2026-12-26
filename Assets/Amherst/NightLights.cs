@@ -426,22 +426,23 @@ namespace Amherst
                     }else if(gain>0&&id>=40&&id<=43){
                         // Shop fronts: their dark upper glass.
                         var mesh=models[id];
-                        if(mesh.subMeshCount<=5||mesh.GetIndexCount(5)==0)continue;
+                        int glass=System.Array.IndexOf(shopSlots[id-40],5);
+                        if(glass<0)continue;
                         int n=0;
                         foreach(var pose in batch.Value)if(n<1023&&InView(localBoxes[id],pose))rig.batch[n++]=pose;
-                        if(n>0)Graphics.RenderMeshInstanced(NightArgs(rig.glass),mesh,5,rig.batch,n);
+                        if(n>0)Graphics.RenderMeshInstanced(NightArgs(rig.glass),mesh,glass,rig.batch,n);
                     }
                 }
-                if(gain>0)NightGlass(rig,block.details);
+                if(gain>0)NightGlass(rig,block.details,block.glassIndex);
             }
-            if(gain>0)for(int j=0;j<sites.Length;j++)if(sites[j].activeSelf)NightGlass(rig,localDetails[j]);
+            if(gain>0)for(int j=0;j<sites.Length;j++)if(sites[j].activeSelf)NightGlass(rig,localDetails[j],localGlass[j]);
             return porches;
         }
         static RenderParams NightArgs(Material mat)=>new RenderParams(mat){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-        // Sub-mesh 5 of the town's building meshes is their plain dark glass.
-        void NightGlass(NightRig rig,Mesh mesh){
-            if(mesh==null||mesh.subMeshCount<=5||mesh.GetIndexCount(5)==0||!Valley.Visible(mesh.bounds))return;
-            Graphics.RenderMesh(NightArgs(rig.glass),mesh,5,Matrix4x4.identity);
+        // Source slot 5 is plain glass. Its draw index depends on which materials are present.
+        void NightGlass(NightRig rig,Mesh mesh,int glass){
+            if(mesh==null||glass<0||!Valley.Visible(mesh.bounds))return;
+            Graphics.RenderMesh(NightArgs(rig.glass),mesh,glass,Matrix4x4.identity);
         }
         void NightHouse(NightRig rig,int id,in Matrix4x4 m,Vector3 share,Vector3 eye,float gain,ref int porches){
             var kit=nightKits[id];

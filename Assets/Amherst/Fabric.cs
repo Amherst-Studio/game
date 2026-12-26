@@ -444,7 +444,8 @@ namespace Amherst {
             mesh.subMeshCount=built.slots.Length;
             var mats=new Material[built.slots.Length];
             for(int k=0,at=0;k<built.slots.Length;k++){
-                mesh.SetSubMesh(k,new SubMeshDescriptor(at,built.counts[k]){bounds=built.bounds},FabricQuiet);
+                // Unity also derives firstVertex and vertexCount here. Surface Cache needs both for each paint.
+                mesh.SetSubMesh(k,new SubMeshDescriptor(at,built.counts[k]),FabricQuiet & ~MeshUpdateFlags.DontRecalculateBounds);
                 at+=built.counts[k];
                 mats[k]=FabricMaterial(built.slots[k],built.paints[k]);
             }
@@ -641,6 +642,7 @@ namespace Amherst {
             var slot=new List<int>();var paint=new List<int>();var count=new List<int>();
             var by=new Dictionary<int,List<uint>>();
             for(int s=0,from=0;s<slots.Length;from+=counts[s],s++){
+                if(counts[s]==0)continue;
                 float period=periods[slots[s]];
                 if(period<=0){slot.Add(slots[s]);paint.Add(-1);count.Add(counts[s]);continue;}
                 by.Clear();
@@ -935,7 +937,15 @@ namespace Amherst {
             if(nv==0){lo=hi=Vector3.zero;}
             Shops12Apply(built,key,datum);
             if(near)built.paints=FabricVertex.Group(set.periods,built.vertices,built.indices,ref built.slots,ref built.counts);
-            else{built.paints=new int[built.slots.Length];Array.Fill(built.paints,-1);}
+            else{
+                // Far shells also have source slots whose triangles were reassigned.
+                int used=0;
+                for(int s=0;s<built.slots.Length;s++)if(built.counts[s]>0){
+                    built.slots[used]=built.slots[s];built.counts[used++]=built.counts[s];
+                }
+                Array.Resize(ref built.slots,used);Array.Resize(ref built.counts,used);
+                built.paints=new int[used];Array.Fill(built.paints,-1);
+            }
             built.bounds=new Bounds((lo+hi)*.5f,hi-lo);
             int np=BitConverter.ToInt32(raw,o);o+=4;
             if(np>0){

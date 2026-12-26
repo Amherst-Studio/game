@@ -68,7 +68,9 @@ namespace Amherst {
                 if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException("Trailing transit geometry");
             }
             Resources.UnloadAsset(file);
-            shelterPane=TownPane.Clear();
+            // Alpha-blend the sky reflection with the dots instead of preserving full windshield highlights.
+            shelterPane=Valley.Off("shelterglass")||Valley.Off("townglass")
+                ?TownPane.Clear():new Material(Resources.Load<Material>("ShelterGlass"));
             shelterPane.SetFloat("_Cull",0);
             shelterPane.SetColor("_BaseColor",Color.white);
             shelterPane.SetTexture("_BaseMap",ShelterDots());

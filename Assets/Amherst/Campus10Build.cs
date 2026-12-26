@@ -136,11 +136,15 @@ namespace Amherst {
                 var m=pair.Value;
                 var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=m.v.Count>65535?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16};
                 mesh.SetVertices(m.v);mesh.SetUVs(0,m.uv);
-                mesh.subMeshCount=3;
-                for(int i=0;i<3;i++){mesh.SetTriangles(m.tris[i],i);triangles+=m.tris[i].Count/3;}
+                var slots=UsedSlots(m.tris,m.tris.Length);
+                mesh.subMeshCount=slots.Length;
+                for(int i=0;i<slots.Length;i++){
+                    var faces=m.tris[slots[i]];
+                    mesh.SetTriangles(faces,i);triangles+=faces.Count/3;
+                }
                 mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
-                var go=Make(transform,"Campus steps "+pair.Key,mesh,mats[0]);
-                go.GetComponent<MeshRenderer>().sharedMaterials=mats;
+                var go=Make(transform,"Campus steps "+pair.Key,mesh,mats[slots[0]]);
+                go.GetComponent<MeshRenderer>().sharedMaterials=System.Array.ConvertAll(slots,i=>mats[i]);
                 campus10Meshes.Add(mesh);
             }
             Debug.Log($"AMHERST campus10 ready: {Campus10.Flights.Count} flights, {treads} steps, {posts} rail posts, {cells.Count} cells, {triangles} triangles, {watch.Elapsed.TotalMilliseconds:F1} ms");

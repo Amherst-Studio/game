@@ -205,10 +205,7 @@ namespace Amherst
             block.bridgeMeshes=new List<Mesh>();
             foreach(var loaded in tile.bridges){
                 var b=loaded.span;
-                var m=UploadSurface(loaded.buffers,-3);
-                var go=Make(block.root.transform,b.name+" · "+b.number,m,walls);
-                var mats=new Material[m.subMeshCount];Array.Copy(fronts,mats,mats.Length);
-                go.GetComponent<MeshRenderer>().sharedMaterials=mats;
+                var go=MakeLandmark(block.root.transform,b.name+" · "+b.number,loaded.buffers,out var m,out _);
                 block.bridgeMeshes.Add(m);
                 var stops=new List<float>{-b.end};
                 for(int i=2;i<b.trace.Length-2;i+=2)if(Mathf.Abs(b.trace[i])<b.end)stops.Add(b.trace[i]);
