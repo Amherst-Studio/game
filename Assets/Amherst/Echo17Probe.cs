@@ -28,12 +28,13 @@ namespace Amherst
     internal sealed class Echo17FakeMic:IEcho17Mic
     {
         internal readonly Queue<float> waiting=new Queue<float>();
-        internal bool works=true,open;
+        internal bool works=true,open,lost;
         internal int starts,stops;
         public int Rate=>16000;
-        public bool Start(){if(!works)return false;open=true;starts++;return true;}
+        public bool Start(){if(!works||lost)return false;open=true;starts++;return true;}
         public void Stop(){if(open)stops++;open=false;waiting.Clear();}
         public int Read(float[] into){
+            if(open&&lost)return -1;
             if(!open||waiting.Count<into.Length)return 0;
             for(int i=0;i<into.Length;i++)into[i]=waiting.Dequeue();
             return into.Length;
@@ -269,6 +270,15 @@ namespace Amherst
                 yield return null;
             }
             yield return Still();
+            // The test walks a straight line, and a jump can be put down elsewhere behind a fence or among
+            // trunks: a player would go round. Try the same distance from a few sides.
+            for(int k=0;k<12&&(to-game.Events16Player).magnitude>stop+.8f;k++){
+                var side=to+WorldData.Direction(WorldData.Heading(game.Events16Player-to)+((k+1)/2)*.45f*(k%2==0?1:-1))*(stop-.4f);
+                if(!game.Echo17Ground(side))continue;
+                Debug.Log("AMHERST echo17 probe: walk stopped "+Vector2.Distance(game.Events16Player,to).ToString("0.0")+" m off, put down nearer");
+                game.Pad16JumpTo(side,WorldData.Heading(to-side));walkJumps++;
+                yield return Wait(.4f);
+            }
         }
 
         IEnumerator Night(float hour,int weather){
@@ -302,22 +312,13 @@ namespace Amherst
             if(host.Stage==Echo17Stage.Waiting){
                 int trees=game.Echo17ProbeTrees(host.FigureAt);
                 Debug.Log("AMHERST echo17 probe: "+tag+" trees within 12 m "+trees);
+                Line(game.Echo17OffRoad(host.FigureAt),tag+" off the road",game.Echo17Road(host.FigureAt).ToString("0.0")+" m from the edge");
                 if(tag.StartsWith("photo",StringComparison.Ordinal))Line(trees>=3,"it stands in the woods",trees+" trees within 12 m");
             }
         }
         IEnumerator Turn(string tag){
             yield return Walk(host.FigureAt,8.4f);
             yield return Until(()=>host.Stage==Echo17Stage.Facing,3);
-            // The test walks a straight line and a jump can be put down elsewhere among trunks: a player
-            // would go round. Try the same distance from a few sides.
-            for(int k=0;k<8&&host.Stage==Echo17Stage.Waiting;k++){
-                var line=(game.Events16Player-host.FigureAt).normalized;
-                var near=host.FigureAt+WorldData.Direction(WorldData.Heading(line)+((k+1)/2)*.35f*(k%2==0?1:-1))*8;
-                if(!game.Echo17Ground(near))continue;
-                Debug.Log("AMHERST echo17 probe: "+tag+" walk stopped "+Vector2.Distance(game.Events16Player,host.FigureAt).ToString("0.0")+" m off, put down nearer");
-                game.Pad16JumpTo(near,WorldData.Heading(host.FigureAt-near));walkJumps++;
-                yield return Until(()=>host.Stage==Echo17Stage.Facing,2);
-            }
             Line(host.Stage==Echo17Stage.Facing,tag+" turns round",Vector2.Distance(game.Events16Player,host.FigureAt).ToString("0.0")+" m");
         }
         static float Off(float a,float b)=>Mathf.Abs(Mathf.DeltaAngle(a*Mathf.Rad2Deg,b*Mathf.Rad2Deg));
@@ -365,10 +366,21 @@ namespace Amherst
             Line(ears.Count==0,"ears: a clipped one is dropped",ears.Count+" pieces");
             ears.Reset(16000);
             float[] oldest=null;
-            for(int i=0;i<9;i++){var s=Echo17FakeMic.Talk(1,.2f,i+1);ears.Feed(s,s.Length);if(i==0)oldest=ears.Piece(0);}
-            bool zeroed=true;foreach(var v in oldest)if(v!=0)zeroed=false;
-            Line(ears.Count==6&&zeroed,"ears: never more than six, the oldest wiped",ears.Count+" pieces");
-            var kept=ears.Piece(3);
+            // Ten sentences, short and long, and measured in the middle of them too.
+            float most=0;
+            for(int i=0;i<10;i++){
+                var s=Echo17FakeMic.Talk(i%3==2?3.2f:1.2f,.2f,i%7+1);
+                for(int at=0;at<s.Length;at+=1600){
+                    var part=new float[Mathf.Min(1600,s.Length-at)];Array.Copy(s,at,part,0,part.Length);
+                    ears.Feed(part,part.Length);
+                    float held=ears.Held;most=Mathf.Max(most,held+Echo17RealMic.Loop);
+                }
+                if(i==0&&ears.Count>0)oldest=ears.Piece(0);
+            }
+            bool zeroed=oldest!=null;if(zeroed)foreach(var v in oldest)if(v!=0)zeroed=false;
+            Line(ears.Count>=1&&most<=8&&zeroed,"ears: ten sentences, never more than eight seconds with the ring, the oldest wiped",
+                "most "+most.ToString("0.00")+" s, "+ears.Count+" pieces at the end");
+            var kept=ears.Piece(ears.Count-1);
             ears.Clear();
             bool gone=true;foreach(var v in kept)if(v!=0)gone=false;
             Line(ears.Count==0&&gone,"ears: cleared",ears.Count+" pieces");
@@ -445,6 +457,43 @@ namespace Amherst
             host.probeHold=true;
             game.Echo17ProbeQuit();
             yield return Wait(.5f);
+
+            // ---- the question and the other cards that take 1 and 2 ----
+            Line(!Echo17Host.Echo17OldSave("{\"asked\":true,\"listens\":true,\"met\":true}"),"a yes saved by an earlier build does not count");
+            host.Forget();host.probeHold=false;
+            yield return Until(()=>host.Stage==Echo17Stage.Calling,8);
+            game.Events16CastTap(Key.Digit1);
+            yield return Wait(.15f);
+            game.Events16CastClear();
+            Line(host.Asking&&!host.Echo17Listens&&!host.Echo17Answered,"a key in the first moment of the question answers nothing","asking "+host.Asking+", listens "+host.Echo17Listens);
+            for(int key=1;key<=2;key++){
+                if(key==2){host.Again();yield return Until(()=>host.Stage==Echo17Stage.Calling,8);}
+                yield return Wait(.8f);
+                Line(host.Asking,"the question is up before offer "+key,host.Asking.ToString());
+                int offer=game.Echo17ProbeOffer();
+                yield return Wait(.8f);
+                Line(offer>=0&&!host.Asking,"a job offer takes the question away","offer "+offer+", asking "+host.Asking);
+                // 1 by the pad's wheel, 2 by its key.
+                if(key==1)yield return Wheel(Pad16Host.Echo17Aim(8,Pad16.Skills?13:12,true));
+                else{game.Events16CastTap(Key.Digit2);yield return null;yield return null;game.Events16CastClear();}
+                yield return Wait(.3f);
+                if(key==1)Line(game.Events16MissionBusy,"1 starts the job",game.Events16MissionBusy.ToString());
+                else Line(!game.Echo17OtherQuestion&&!game.Events16MissionBusy,"2 declines the job",game.Echo17OtherQuestion.ToString());
+                Line(!host.Echo17Listens&&!host.Echo17Answered&&!host.Listening&&fake.starts==0,"and says nothing about the microphone, "+key,
+                    "listens "+host.Echo17Listens+", answered "+host.Echo17Answered);
+                game.Echo17ProbeQuit();
+                yield return Wait(.3f);
+            }
+            host.Again();
+            yield return Until(()=>host.Stage==Echo17Stage.Calling,8);
+            Line(host.Asking,"asked again at the next encounter",host.Asking.ToString());
+            host.Echo17Listen(false);host.Echo17Switch();
+            Line(!host.Echo17Listens&&!host.Echo17Answered,"the pause row cannot say yes for the player","listens "+host.Echo17Listens+", will ask "+!host.Echo17Answered);
+            host.probeHold=true;host.Again();
+            foreach(var road in new[]{home,game.TownData.stops[1].position}){
+                var on=game.Echo17ProbeOnRoad(road);
+                Line(!game.Echo17Ground(on),"the carriageway is no place to stand",on.ToString());
+            }
 
             // ---- course 1: fog, a microphone, the camera ----
             yield return Night(14,3);
@@ -536,11 +585,21 @@ namespace Amherst
             var playerWas=game.Events16Player;var figureWas=host.FigureAt;
             var toward=(figureWas-playerWas).normalized;
             var sideways=new Vector2(-toward.y,toward.x);
-            // Step to the side where the figure's mirrored step has no trunk in the way.
-            float Room_(float s)=>host.Echo17Share(figureWas+sideways*(2*s))+host.Echo17Share(figureWas+sideways*(4*s)+toward*1.5f);
-            if(Room_(-1)>Room_(1))sideways=-sideways;
+            // Step the way the figure's mirrored walk is clearest: off the road, no fence, no trunk before it.
+            var target=playerWas;float clearest=-1;
+            foreach(float s in new[]{1f,-1f})foreach(float deep in new[]{-1.5f,0,1.5f}){
+                var walk=sideways*(4*s)+toward*deep;
+                var image=walk-2*Vector2.Dot(walk,toward)*toward;
+                float open=1;
+                for(int k=1;k<=4;k++){
+                    var q=figureWas+image*(k/4f);
+                    open=Mathf.Min(open,game.Echo17Ground(q)?host.Echo17Viewed(q,playerWas+walk*(k/4f)):0);
+                    if(!game.Events16Clear(playerWas+walk*(k/4f)))open=0;
+                }
+                if(open>clearest){clearest=open;target=playerWas+walk;}
+            }
+            host.probeNoShy=true;
             float least=1;
-            var target=playerWas+sideways*4-toward*1.5f;
             float began=clock,playerMoved=-1,figureMoved=-1;
             while(clock-began<1.5f){
                 pad.Echo17Send(Stick(target),Vector2.zero);
@@ -565,6 +624,41 @@ namespace Amherst
             yield return Wait(.6f);
             Line((host.FigureAt-rest).magnitude<.15f,"stops when the player stops",(host.FigureAt-rest).magnitude.ToString("0.00")+" m");
 
+            host.probeNoShy=false;
+            Line(game.Echo17OffRoad(host.FigureAt),"off the road after mirroring",game.Echo17Road(host.FigureAt).ToString("0.0")+" m from the edge");
+
+            // A window over the screen: it is not a picture, and the microphone is let go.
+            yield return Wait(.3f);
+            Line(fake.open&&host.SignShown,"open, with its sign on the screen","open "+fake.open+", sign "+host.SignShown);
+            game.Window16Open(null);
+            yield return Wait(.6f);
+            Line(host.Stage==Echo17Stage.Facing&&host.Ended=="","a window in front of it does not solve it",host.Stage+" "+host.Ended);
+            Line(!fake.open&&!host.Listening,"a window releases the microphone","open "+fake.open);
+            game.Window16Close();
+            yield return Wait(.6f);
+            Line(fake.open&&host.SignShown,"and it is open again afterwards","open "+fake.open);
+
+            // The device goes away in the middle of a sentence.
+            yield return Until(()=>!host.Voice.isPlaying,12);
+            int held0=host.Ears.Count;
+            fake.Say(Echo17FakeMic.Talk(3,.2f,5,.3f));
+            yield return Until(()=>host.Ears.Speaking,2);
+            bool spoke0=host.Ears.Speaking;
+            fake.lost=true;
+            yield return Wait(.3f);
+            Line(spoke0&&!host.Ears.Speaking&&!host.Listening&&!fake.open&&!host.SignShown&&host.Ears.Count<=held0,"a lost microphone is noticed and the sentence dropped",
+                "was speaking "+spoke0+", speaking "+host.Ears.Speaking+", listening "+host.Listening+", sign "+host.SignShown+", pieces "+held0+" then "+host.Ears.Count);
+            fake.lost=false;
+            yield return Until(()=>fake.open,14);
+            Line(fake.open&&host.Listening,"and tried again","open "+fake.open);
+
+            // Another character while it stands there.
+            game.Echo17Choose(1);
+            yield return Wait(.6f);
+            Line(host.FigureShown&&game.Echo17SameLook(),"the double changes with the player",host.Stage.ToString());
+            game.Echo17Choose(0);
+            yield return Wait(.6f);
+
             yield return Until(()=>!host.Voice.isPlaying,12);
             int cash=game.StreetCash,rep=events.Events16RepNow;
             game.Pad16Face(WorldData.Heading(host.FigureAt-game.Events16Player));
@@ -575,6 +669,9 @@ namespace Amherst
             Line(host.Ended=="photographed","the postcard camera solves it",host.Ended);
             Line(game.StreetCash-cash>=22&&events.Events16RepNow==rep+8,"money and reputation","$"+(game.StreetCash-cash)+", rep +"+(events.Events16RepNow-rep));
             Line(!host.FigureShown,"gone",host.Stage.ToString());
+            Line(game.Echo17OffRoad(host.KeepAt),"the cassette is off the road",game.Echo17Road(host.KeepAt).ToString("0.0")+" m from the edge");
+            yield return Until(()=>host.Stage==Echo17Stage.Keepsake,4);
+            Line(!Echo17Host.Staged,"with the figure gone nothing is held back",host.Stage.ToString());
             bool wiped=true;if(held!=null)foreach(var v in held)if(v!=0)wiped=false;
             Line(host.Ears.Count==0&&wiped&&!fake.open&&!host.Listening,"afterwards nothing is kept and the microphone is free",
                 host.Ears.Count+" pieces, open "+fake.open);
@@ -644,7 +741,8 @@ namespace Amherst
             held=host.Ears.Count>0?host.Ears.Piece(0):null;
             Line(host.Ears.Count==1&&fake.open,"listening again",host.Ears.Count+" pieces, open "+fake.open+", listening "+host.Listening+", own voice "+host.Voice.isPlaying+", waiting "+fake.waiting.Count+", speaking "+host.Ears.Speaking+", stage "+host.Stage+", page "+Valley.Page+", starts "+fake.starts);
 
-            // The row under the pause card, by pad only.
+            // The row under the pause card, by pad only; also with the phone's errands out of order.
+            Valley.Disable(Valley.Sys.Errands,"echo probe");
             for(float t=0;t<.15f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,menu:true);yield return null;}
             yield return Still(.5f);
             Line(Valley.Page==3&&!fake.open,"the pause card releases the microphone","page "+Valley.Page+", open "+fake.open);
@@ -777,6 +875,12 @@ namespace Amherst
             int n=solid8.Query(at,12,found),trees=0;
             for(int i=0;i<n;i++)if(!found[i].dead&&found[i].source==Solid8Source.Tree&&found[i].y1-found[i].y0>3.4f&&(found[i].c-at).sqrMagnitude<=12*12)trees++;
             return trees;
+        }
+        internal Vector2 Echo17ProbeOnRoad(Vector2 near)=>data.Nearest(town.Tile(near),near).point;
+        internal int Echo17ProbeOffer(){
+            if(missions13==null||missions13Book==null)return -1;
+            for(int i=0;i<missions13Book.Activities.Length;i++)if(missions13.CanStart(i)){Missions13Ask(i);return i;}
+            return -1;
         }
         internal int Echo17ProbeMission(){
             if(missions13==null||missions13Book==null)return -1;

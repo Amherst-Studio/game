@@ -12,13 +12,13 @@ namespace Amherst
         bool Start();                        // false: none, refused or broken
         void Stop();
         int Rate{get;}
-        int Read(float[] into);              // fills the whole array or returns 0
+        int Read(float[] into);              // fills the whole array, returns 0, or -1 when the device is gone
     }
 
     internal sealed class Echo17RealMic:IEcho17Mic
     {
         internal static int Opened;          // how often a real device was opened in this run
-        const int Loop=4;                    // seconds Unity's own ring holds
+        internal const int Loop=1;           // seconds Unity's own ring holds
         AudioClip clip;
         string device;
         int rate=16000,at;
@@ -52,12 +52,14 @@ namespace Amherst
         public int Read(float[] into){
             if(clip==null)return 0;
             try{
+                // An unplugged device does not throw: its position just stays at nought.
+                if(!Microphone.IsRecording(device)){Stop();return -1;}
                 int head=Microphone.GetPosition(device);
                 int ready=head-at;if(ready<0)ready+=clip.samples;
                 if(ready<into.Length||!clip.GetData(into,at))return 0;
                 at=(at+into.Length)%clip.samples;
                 return into.Length;
-            }catch(Exception){Stop();return 0;}
+            }catch(Exception){Stop();return -1;}
         }
 
         public void Stop(){
@@ -71,11 +73,24 @@ namespace Amherst
         }
     }
 
-    // Loudness over the noise floor, with hysteresis. Keeps at most six short pieces of speech.
+    // Loudness over the noise floor, with hysteresis. Keeps a few short pieces of speech: with the sentence it
+    // is in and the microphone's own ring never more than eight seconds of what was said.
     internal sealed class Echo17Ears
     {
         internal const int Most=6;
-        internal const float Shortest=.6f,Longest=3.5f;
+        internal const float Shortest=.6f,Longest=3.5f,Total=8;
+        // The speech held here, in seconds: the pieces and the sentence being built.
+        internal float Held{get{int n=filled;for(int i=0;i<pieces.Count;i++)n+=pieces[i].Length;return n/(float)rate;}}
+        // The oldest go first. .12 s are the lead-in and the frame in hand.
+        void Trim(){
+            while(pieces.Count>0&&Held>Total-Echo17RealMic.Loop-.12f){Array.Clear(pieces[0],0,pieces[0].Length);pieces.RemoveAt(0);}
+        }
+        // Forget the sentence in hand: the microphone is gone.
+        internal void Drop(){
+            Wipe(building);Wipe(before);Wipe(pending);
+            filled=pendingN=beforeAt=loud=quiet=frames=clipped=0;
+            speaking=waitQuiet=false;
+        }
         readonly List<float[]> pieces=new List<float[]>(Most);
         float[] building,before,pending,level;
         int rate,frame,filled,pendingN,beforeAt,loud,quiet,frames,clipped;
@@ -149,6 +164,7 @@ namespace Amherst
             Array.Copy(pending,0,building,filled,take);filled+=take;
             if(frames<level.Length)level[frames++]=rms;
             clipped+=hot;
+            Trim();
             quiet=below?quiet+1:0;
             if(quiet>=15)Finish(filled-quiet*frame+frame*3);
             else if(filled>=building.Length){Finish(filled);waitQuiet=true;quiet=0;}
@@ -174,6 +190,7 @@ namespace Amherst
             }
             Array.Clear(building,0,building.Length);
             filled=0;quiet=0;
+            Trim();
         }
     }
 
