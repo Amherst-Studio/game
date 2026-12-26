@@ -19,6 +19,7 @@ namespace Amherst
             public int next;
             public GameObject go;public Rigidbody body;
             public Vector3 at;public Quaternion turn;
+            public Motion18 motion;
         }
         sealed class Street13Officer {
             public bool on;
@@ -202,9 +203,12 @@ namespace Amherst
         }
         // Wheels, glass and trim are drawn by the fleet; the two-colour paint in PlayLate.
         void Street13PoliceSubmit(){
-            foreach(var c in street13Cops)if(c.on)
-                town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,travel=c.travel,dent=street13Body,
-                    pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one)});
+            var axles=town.Axles18(Street13PoliceType);
+            foreach(var c in street13Cops)if(c.on){
+                var pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one);
+                c.motion.Step(in pose,axles.z-axles.w,Valley.Dt);Neighborhood.Motion18Give(in pose,in c.motion);
+                town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,travel=c.travel,dent=street13Body,pose=pose});
+            }
         }
         void Street13Evasion(float dt){
             street13Alert-=dt;
@@ -443,7 +447,7 @@ namespace Amherst
                 if(c==null||!c.on)continue;
                 if(!Collide16Wrecked(System.Array.IndexOf(street13Cops,c)))nearest=Mathf.Min(nearest,(c.map-player).magnitude);
                 if(!Valley.Visible(c.at+Vector3.up,3.5f))continue;
-                var pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one);
+                var pose=c.motion.Body(Matrix4x4.TRS(c.at,c.turn,Vector3.one));
                 Street13Put(street13Black,street13Dark,pose);
                 Street13Put(street13White,street13Light,pose);
                 Street13Put(street13BoxMesh,street13Dim,pose*Matrix4x4.TRS(new Vector3(0,street13RoofY,-.1f),Quaternion.identity,new Vector3(1.1f,.06f,.3f)));
