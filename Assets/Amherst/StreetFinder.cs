@@ -247,7 +247,7 @@ namespace Amherst
             string tail=query.Length>32?"…"+query.Substring(query.Length-31):query;
             Text(typing?tail+"|":"Find a place, street or intersection",34,box.y,315,box.height,
                 typing&&tail.Length<26?17:15,typing?Ink:Muted);
-            if(GUI.Button(box,GUIContent.none,GUIStyle.none))typing=true;
+            if(GUI.Button(box,GUIContent.none,GUIStyle.none)||Pad16.Field("Find a place",box))typing=true;
             if(!typing)return;
             if(Button("×",new Rect(320,72,41,37)))CloseSearch();
             if(!typing||query.Length==0)return;
@@ -261,7 +261,7 @@ namespace Amherst
                 Text(r.name,35,line.y,316,25,r.name.Length>33?15:17,over?Ink:Milk,bold);
                 Text((QuadStop(r.name)!=null?"Amherst College":ParkingStop(r.name)?.area??(r.name==JeffreyName?"Jeffrey Lane":r.name==CrossName?"East Pleasant St":r.name==HallName?"North Common":r.name==MarketName?"491 Pine Street":r.name==RotaryName||r.name==KendrickName?"East Pleasant St":r.name==Waterfall?"Mill Street bridge":FrontByName(r.name)?.street??(r.approach.sqrMagnitude>1?"Intersection":"Street")))+"    ·    "+DistanceText(r.meters)+" away",
                     35,line.y+22,310,20,14,over?Ink:Mint);
-                if(GUI.Button(line,GUIContent.none,GUIStyle.none)){FindStreet(r);break;}
+                if(GUI.Button(line,GUIContent.none,GUIStyle.none)||Pad16.Press(r.name,line)){FindStreet(r);break;}
             }
         }
     }

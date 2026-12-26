@@ -295,7 +295,7 @@ namespace Amherst
                 var dir=Direction(heading)*forward+Direction(heading+Mathf.PI/2)*strafe;
                 m10InDir=dir.sqrMagnitude>.01f?dir.normalized:default;
                 m10InRun=Held(Key.LeftShift)||Held(Key.RightShift)||runInput;
-                m10InJog=false;
+                m10InJog=Pad16.Jog;
                 m10InJump=Tap(Key.Space);
                 m10InDrop=Tap(Key.S)||Tap(Key.DownArrow);
             }
