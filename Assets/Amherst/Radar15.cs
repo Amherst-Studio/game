@@ -398,8 +398,8 @@ namespace Amherst
             GL.PushMatrix();
             GL.LoadPixelMatrix(0,rw,0,rh);
             GL.Clear(true,true,Radar15Ink);
-            radar15Blit.SetTexture("_MainTex",tex);
-            radar15Blit.SetColor("_Color",Color.white);
+            radar15Blit.SetTexture("_BaseMap",tex);
+            radar15Blit.SetColor("_BaseColor",Color.white);
             bool drew=radar15Blit.SetPass(0);
             if(drew)Graphics.DrawMeshNow(radar15Quad,Matrix4x4.identity);
             Radar15BakeArrow(pivotX*sx,(rh-pivotY*sy),sx);
@@ -431,8 +431,8 @@ namespace Amherst
             radar15Quad.vertices=v;
             radar15Quad.uv=uv;
             radar15Quad.RecalculateBounds();
-            radar15Blit.SetTexture("_MainTex",tex);
-            radar15Blit.SetColor("_Color",tint);
+            radar15Blit.SetTexture("_BaseMap",tex);
+            radar15Blit.SetColor("_BaseColor",tint);
             if(radar15Blit.SetPass(0))Graphics.DrawMeshNow(radar15Quad,Matrix4x4.identity);
         }
 
@@ -456,14 +456,13 @@ namespace Amherst
 
         static Material Radar15MakeBlit(){
             // Not the GUI shader: it clips to the current GUI group, so nothing would reach the texture.
-            var shader=Shader.Find("Sprites/Default");
-            if(shader==null)shader=Shader.Find("Unlit/Texture");
-            if(shader==null)return null;
-            return new Material(shader){hideFlags=HideFlags.HideAndDontSave};
+            var blit=Valley.NewMaterial("UnlitTransparent");
+            if(blit)blit.hideFlags=HideFlags.HideAndDontSave;
+            return blit;
         }
 
         static Mesh Radar15MakeQuad(){
-            var mesh=new Mesh{name="Radar15 quad",hideFlags=HideFlags.HideAndDontSave};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Radar15 quad",hideFlags=HideFlags.HideAndDontSave};
             mesh.vertices=new Vector3[4];
             mesh.uv=new Vector2[4];
             mesh.colors=new[]{Color.white,Color.white,Color.white,Color.white};

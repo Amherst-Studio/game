@@ -32,6 +32,7 @@ namespace Amherst
         internal void Events16Tell(string message,float seconds=3)=>Tell(message,seconds);
         internal bool Events16Resident(Vector2 map)=>town!=null&&town.Tile(map)!=null;
         internal bool Events16Clear(Vector2 at)=>town!=null&&!town.Blocked(at,.35f)&&!town.InBuilding(at);
+        internal bool Events16Indoors(Vector2 at)=>town!=null&&town.InBuilding(at);
         internal void Events16OnFoot(){
             if(walking)return;
             speed=0;ToggleCar();
@@ -248,7 +249,7 @@ namespace Amherst
 
         internal static Events16Host Live=>events16Live;
 
-        Homecoming events16Game;
+        Homecoming events16Game,events16Owner;
         bool events16On,events16Ready,events16Fault,events16Probe,events16Logged,events16Held;
         bool events16LiveOn,events16Joined,events16MarkOn,events16HoldArmed,events16HoldFired;
         bool events16ProbeTap,events16ProbeHold;
@@ -358,6 +359,7 @@ namespace Amherst
                 return;
             }
             if(events16Game!=game){events16Game=game;events16Ready=false;}
+            if(!ReferenceEquals(events16Owner,null)&&!ReferenceEquals(events16Owner,game))Events16Unload();
             if(!events16Ready){Events16Start(game);return;}
             if(Valley.Off("events")&&!events16Probe)return;
             if(game.Events16Guest){
@@ -376,6 +378,8 @@ namespace Amherst
         void Events16Start(Homecoming game){
             events16On=!Valley.Off("events")||events16Probe;
             if(!events16On)return;
+            Events16DropAssets();
+            events16Owner=game;
             Events16MakeMeshes();
             game.Events16CastStart();
             events16Wait=Events16NextWait(3);
@@ -590,7 +594,10 @@ namespace Amherst
             if(dt<=0)return;
             events16Age+=dt;
             if(events16Joined)events16Play+=dt;
+            if(events16Joined)for(int i=0;i<Events16FolkMax;i++)
+                if(events16Folk[i].on&&events16Folk[i].aboard){events16At=game.Events16Player;break;}      // they came along
             float far=Vector2.Distance(game.Events16Player,events16At);
+            if(events16Joined)far=Mathf.Min(far,Vector2.Distance(game.Events16Player,events16Mark));      // the way to the goal counts as staying
             if(!events16Joined){
                 if(events16Age>=Events16Ignore||far>=Events16Leave){Events16Clear("ignored");return;}
             }else if(far>=Events16Leave+40f){Events16FailKind(game,"left");return;}
@@ -614,10 +621,12 @@ namespace Amherst
             events16SayLeft=seconds;
         }
 
-        internal void Events16Pay(Homecoming game,int dollars,string why){
-            if(dollars==0||game==null)return;
-            if(dollars<0&&game.StreetCash<-dollars)return;
-            game.StreetPay(dollars,why);
+        // False, and nothing moves, when the player has less than is asked for.
+        internal bool Events16Pay(Homecoming game,int dollars,string why){
+            if(game==null)return false;
+            if(dollars<0&&game.StreetCash<-dollars)return false;
+            if(dollars!=0)game.StreetPay(dollars,why);
+            return true;
         }
 
         internal int Events16Tip(int basePay){
@@ -705,15 +714,16 @@ namespace Amherst
             var v=to-at;float left=v.magnitude;
             if(left<.4f)return true;
             float step=Mathf.Min(left,pace*dt),want=WorldData.Heading(v);
-            for(int i=0;i<5;i++){
+            bool stuck=!game.Events16Clear(at);      // set down in something: any step that is not into a house gets out
+            for(int i=0;i<9;i++){
                 float turn=want+(i==0?0:(i+1)/2*((i&1)==1?.75f:-.75f));
                 var next=at+WorldData.Direction(turn)*step;
-                if(game.Events16Clear(next)||i==4){
+                if(game.Events16Clear(next)||stuck&&!game.Events16Indoors(next)){
                     at=next;face+=Mathf.Clamp(Events16Angle(face,turn),-8f*dt,8f*dt);
                     return false;
                 }
             }
-            return false;
+            return false;      // boxed in: wait
         }
 
         static float Events16Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
@@ -942,7 +952,7 @@ namespace Amherst
         void Events16MakeMeshes(){
             events16Lit=Valley.NewMaterial("Lit");
             events16Glow=Valley.NewMaterial("LitEmissive");
-            if(events16Glow!=null){events16Glow.SetColor("_BaseColor",new Color(.85f,.62f,.18f));events16Glow.SetColor("_EmissiveColor",new Color(.9f,.62f,.16f)*900);}
+            if(events16Glow!=null){events16Glow.SetColor("_BaseColor",new Color(.85f,.62f,.18f));LitGlow.Set(events16Glow,new Color(.9f,.62f,.16f)*900);}
             events16Dark=Valley.NewMaterial("Lit");
             if(events16Dark!=null){events16Dark.SetColor("_BaseColor",new Color(.08f,.07f,.06f));events16Dark.SetFloat("_Smoothness",.25f);}
             events16Wood=Valley.NewMaterial("Lit");
@@ -1168,9 +1178,19 @@ namespace Amherst
         }
 
         void Events16Dispose(){
-            Events16Clear("dispose");
-            if(events16Game!=null)events16Game.Events16CastDispose();
             if(!Valley.Testing)Events16Save();
+            Events16Unload();
+            events16Ready=false;events16Game=null;
+        }
+
+        // The people, meshes and materials made for one load of the game.
+        void Events16Unload(){
+            Events16Clear("unload");
+            if(!ReferenceEquals(events16Owner,null))events16Owner.Events16CastDispose();      // also when Unity has destroyed it
+            events16Owner=null;
+            Events16DropAssets();
+        }
+        void Events16DropAssets(){
             Events16Drop(ref events16Lit);Events16Drop(ref events16Glow);Events16Drop(ref events16Dark);
             Events16Drop(ref events16Wood);Events16Drop(ref events16Apple);Events16Drop(ref events16Leather);Events16Drop(ref events16Strap);
             Events16Drop(ref events16CoatA);Events16Drop(ref events16CoatB);Events16Drop(ref events16CoatC);Events16Drop(ref events16CoatD);
@@ -1179,7 +1199,6 @@ namespace Amherst
             Events16DropMesh(ref events16Ring);Events16DropMesh(ref events16Crate);
             Events16DropMesh(ref events16Bag);Events16DropMesh(ref events16Dog);
             Events16DropMesh(ref events16DogLeg);Events16DropMesh(ref events16Wallet);
-            events16Ready=false;events16Game=null;
         }
         static void Events16Drop(ref Material m){if(m){Object.Destroy(m);m=null;}}
         static void Events16DropMesh(ref Mesh m){if(m){Object.Destroy(m);m=null;}}

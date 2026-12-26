@@ -201,19 +201,16 @@ namespace Amherst {
             if(mat==null)mat=Valley.NewMaterial("Lit");
             TriumphKeep(mat);
             mat.name="Triumph "+slot.name;
-            mat.SetTexture("_BaseColorMap",color);
+            mat.SetTexture("_BaseMap",color);
             mat.SetColor("_BaseColor",glass?new Color(.78f,.86f,.84f,.28f):Color.white);
             mat.SetFloat("_Metallic",slot.metallic);
             mat.SetFloat("_Smoothness",slot.smoothness);
-            if(mat.HasProperty("_NormalMap")){
-                mat.SetTexture("_NormalMap",normal);
-                mat.SetFloat("_NormalScale",slot.normal);
+            if(slot.normal!=0){
+                mat.SetTexture("_BumpMap",normal);
+                mat.SetFloat("_BumpScale",slot.normal);
+                mat.EnableKeyword("_NORMALMAP");
             }
-            if(glass){
-                mat.SetFloat("_DoubleSidedEnable",1);
-                mat.SetFloat("_CullMode",0);
-                mat.SetFloat("_CullModeForward",0);
-            }
+            if(glass)mat.SetFloat("_Cull",(float)CullMode.Off);
             return mat;
         }
 
@@ -233,7 +230,7 @@ namespace Amherst {
             Color sum=Color.black;
             for(int i=0;i<piece.vertexCount;i++)sum+=lod.col[piece.vertexStart+i];
             var avg=sum/Mathf.Max(1,piece.vertexCount);
-            mat.SetTexture("_BaseColorMap",Texture2D.whiteTexture);
+            mat.SetTexture("_BaseMap",Texture2D.whiteTexture);
             mat.SetColor("_BaseColor",avg);
             return mat;
         }
@@ -256,7 +253,7 @@ namespace Amherst {
                 // (x,z,y) mirrors the source space, so the winding is reversed.
                 idx[i]=a;idx[i+1]=c;idx[i+2]=b;
             }
-            var mesh=new Mesh{name=name,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
             mesh.vertices=pos;mesh.normals=nrm;mesh.uv=uv;mesh.colors=col;mesh.triangles=idx;
             mesh.RecalculateBounds();mesh.RecalculateTangents();
             return mesh;

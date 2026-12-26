@@ -205,10 +205,7 @@ namespace Amherst
             block.bridgeMeshes=new List<Mesh>();
             foreach(var loaded in tile.bridges){
                 var b=loaded.span;
-                var m=UploadSurface(loaded.buffers,-3);
-                var go=Make(block.root.transform,b.name+" · "+b.number,m,walls);
-                var mats=new Material[m.subMeshCount];Array.Copy(fronts,mats,mats.Length);
-                go.GetComponent<MeshRenderer>().sharedMaterials=mats;
+                var go=MakeLandmark(block.root.transform,b.name+" · "+b.number,loaded.buffers,out var m,out _);
                 block.bridgeMeshes.Add(m);
                 var stops=new List<float>{-b.end};
                 for(int i=2;i<b.trace.Length-2;i+=2)if(Mathf.Abs(b.trace[i])<b.end)stops.Add(b.trace[i]);
@@ -226,7 +223,7 @@ namespace Amherst
                     tris[r]=k;tris[r+1]=k+2;tris[r+2]=k+1;
                     tris[r+3]=k+1;tris[r+4]=k+2;tris[r+5]=k+3;
                 }
-                var contact=new Mesh{vertices=verts,triangles=tris};
+                var contact=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=verts,triangles=tris};
                 contact.RecalculateBounds();
                 var surface=new GameObject("Travel deck "+b.id);
                 surface.transform.SetParent(go.transform,false);

@@ -1005,7 +1005,7 @@ namespace Amherst
                 for(int i=0;i<colors.Length;i++){
                     solid8Paint[i]=Valley.NewMaterial("UnlitTransparent");
                     colors[i].a=.42f;
-                    solid8Paint[i].SetColor("_UnlitColor",colors[i]);
+                    solid8Paint[i].SetColor("_BaseColor",colors[i]);
                 }
             }
             int n=solid8.Query(walking?player:player+WorldData.Direction(heading)*10,34,solid8Found);

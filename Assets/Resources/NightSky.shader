@@ -2,27 +2,26 @@
 Shader "Amherst/NightSky" {
  Properties { _Fade("Fade",Float)=0 _Moon("Moon",Float)=0 }
  SubShader {
-  Tags { "RenderPipeline"="HDRenderPipeline" "Queue"="Transparent-100" "RenderType"="Transparent" }
+  Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent-100" "RenderType"="Transparent" }
   Pass {
    Name "ForwardOnly"
-   Tags { "LightMode"="ForwardOnly" }
+   Tags { "LightMode"="UniversalForwardOnly" }
    ZWrite Off ZTest LEqual Cull Off
    Blend One OneMinusSrcAlpha
    HLSLPROGRAM
    #pragma target 4.5
    #pragma vertex Vert
    #pragma fragment Frag
-   #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
-   #include "Packages/com.unity.render-pipelines.high-definition/Runtime/ShaderLibrary/ShaderVariables.hlsl"
+   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    float _Fade,_Moon;
    struct A{float3 p:POSITION;float2 uv:TEXCOORD0;float4 col:COLOR;float2 size:TEXCOORD1;};
    struct V{float4 pos:SV_POSITION;float2 uv:TEXCOORD0;float4 col:COLOR;};
    V Vert(A a){
      V o;
      float3 w=TransformObjectToWorld(a.p);
-     float up=normalize(GetAbsolutePositionWS(w)-_WorldSpaceCameraPos).y;
+     float up=normalize(w-_WorldSpaceCameraPos).y;
      o.pos=TransformWorldToHClip(w);
-     o.pos.xy+=a.uv*a.size.x*(_ScreenSize.y/1080.)*2.*_ScreenSize.zw*o.pos.w;
+     o.pos.xy+=a.uv*a.size.x*(_ScreenParams.y/1080.)*2.*(_ScreenParams.zw-1.)*o.pos.w;
      o.uv=a.uv;o.col=a.col;
      o.col.a*=smoothstep(.015,.14,up)*_Fade;
      return o;

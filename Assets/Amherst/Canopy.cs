@@ -56,7 +56,7 @@ namespace Amherst
                         vertices[j]=p-across*(keep*reach*reach/(.58f+reach));
                     }
                 }
-                var m=new Mesh();m.SetVertices(vertices);m.SetUVs(0,uv);m.SetTriangles(indices,0);
+                var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};m.SetVertices(vertices);m.SetUVs(0,uv);m.SetTriangles(indices,0);
                 m.SetNormals(normals);m.RecalculateBounds();m.UploadMeshData(true);
                 vertices.Clear();uv.Clear();normals.Clear();indices.Clear();
                 return m;

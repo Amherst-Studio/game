@@ -5,7 +5,8 @@ using System.IO;
 public class TravelImport : AssetPostprocessor{
     public const float Cutoff=.405f;
     bool Person=>assetPath.StartsWith("Assets/Afterhours/person0/")||
-        assetPath.StartsWith("Assets/Afterhours/person1/")||assetPath.StartsWith("Assets/Afterhours/person2/");
+        assetPath.StartsWith("Assets/Afterhours/person1/")||assetPath.StartsWith("Assets/Afterhours/person2/")||
+        assetPath.StartsWith("Assets/Afterhours/person3/");
     void OnPreprocessModel(){
         if(!Person&&!assetPath.StartsWith("Assets/Afterhours/moves/"))return;
         var m=(ModelImporter)assetImporter;
@@ -24,8 +25,7 @@ public class TravelImport : AssetPostprocessor{
         t.filterMode=FilterMode.Trilinear;
         t.textureCompression=TextureImporterCompression.CompressedHQ;
         if(assetPath.EndsWith("_specular.tga")){
-            // Reuse the grayscale specular detail for HDRP perceptual
-            // smoothness. Ignore the other three channels in the material.
+            // Reserve alpha for Lit smoothness, derived from the grayscale source.
             t.sRGBTexture=false;t.alphaSource=TextureImporterAlphaSource.FromGrayScale;
             t.maxTextureSize=1024;
         }
@@ -38,6 +38,18 @@ public class TravelImport : AssetPostprocessor{
     // uncompressed. Coordinates are in Rocketbox body atlas UVs, bottom up.
     // Preserve the source files, skin, heads, jeans and specular textures.
     void OnPostprocessTexture(Texture2D image){
+        // The first three travelers already ship packed gloss maps. Pack the
+        // fourth at import time, preserving the source and its texture GUID.
+        if(assetPath.StartsWith("Assets/Afterhours/person3/")&&assetPath.EndsWith("_specular.tga")){
+            bool head=assetPath.EndsWith("head_specular.tga");
+            var packed=image.GetPixels32();
+            for(int i=0;i<packed.Length;i++){
+                float gloss=Mathf.Lerp(head?.276f:.187f,head?.87f:.81f,packed[i].r/255f);
+                packed[i]=new Color32(0,255,0,(byte)Mathf.RoundToInt(255*gloss));
+            }
+            image.SetPixels32(packed);image.Apply(true,false);
+            return;
+        }
         bool brown=assetPath=="Assets/Afterhours/person1/body_color.tga";
         if(!brown&&assetPath!="Assets/Afterhours/person0/body_color.tga")return;
         Color32[] pixels=image.GetPixels32();

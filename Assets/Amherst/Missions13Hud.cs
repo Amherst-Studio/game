@@ -50,13 +50,13 @@ namespace Amherst
                 int[] quad={b,b+1,b+2,b+2,b+1,b+3,b,b+2,b+1,b+2,b+3,b+1};
                 quad.CopyTo(tri,t);
             }
-            missions13Tube=new Mesh{name="Activity column",vertices=v,uv=uv,triangles=tri};
+            missions13Tube=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Activity column",vertices=v,uv=uv,triangles=tri};
             missions13Fall=new Texture2D(1,32,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
             for(int y=0;y<32;y++){float f=Mathf.Pow(1-y/31f,1.6f);missions13Fall.SetPixel(0,y,new Color(f,f,f,f));}
             missions13Fall.Apply();
             Material Column(Color c){
                 var m=Valley.NewMaterial("UnlitAdditive");
-                m.SetColor("_UnlitColor",c);m.SetTexture("_UnlitColorMap",missions13Fall);
+                m.SetColor("_BaseColor",c);m.SetTexture("_BaseMap",missions13Fall);
                 return m;
             }
             missions13Warm=Column(new Color(.5f,.34f,.08f));
@@ -153,7 +153,7 @@ namespace Amherst
             float near=Mathf.Clamp01((new Vector2(foot.x-Valley.CamPos.x,foot.z-Valley.CamPos.z).magnitude-radius-2.5f)/9);
             if(near<=0)return;
             missions13Ink??=new MaterialPropertyBlock();
-            missions13Ink.SetColor("_UnlitColor",ink.GetColor("_UnlitColor")*(.6f*near));
+            missions13Ink.SetColor("_BaseColor",ink.GetColor("_BaseColor")*(.6f*near));
             var rp=new RenderParams(ink){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,matProps=missions13Ink};
             Graphics.RenderMesh(rp,missions13Tube,0,Matrix4x4.TRS(foot,Quaternion.identity,new Vector3(radius,height,radius)));
         }

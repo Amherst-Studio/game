@@ -5,12 +5,12 @@ using System.Globalization;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.Rendering.Universal;
 
 // Measuring for the graphics pass, uncapped, at a chosen size.
 //   -amherstTest -detail -gfxBench      the shot list in AMHERST_SHOTS: one picture and one timing line per row
 //     -gfxSize 2560x1440                size of the picture (default 2560x1440, offscreen; -shotHud draws to the window)
-//     -gfxTry "a:ao=0|b:shadow=0;ao=0"  after each row, the same view again with these keys changed (Gfx15Key)
+//     -gfxTry "a:gi=0|b:shadow=0;gi=0"  after each row, the same view again with these keys changed (Gfx15Key)
 //     -gfxTryShots                      a picture of every variant too
 //   -amherstTest -detail -gfxDrive 60   a guided ride through town for so many seconds: frame times and hitches
 namespace Amherst
@@ -110,7 +110,7 @@ namespace Amherst
             if(seconds<=0)seconds=60;
             float.TryParse(Gfx15Word("-gfxHour")??"16.5",NumberStyles.Float,CultureInfo.InvariantCulture,out float hour);
             Valley.RequestHour(hour,true);Valley.RequestWeather(0,true);
-            // From the south end of downtown up North Pleasant Street towards the pond.
+            // From the south end of downtown north towards the pond.
             // -gfxFrom x,z,stop: another start and goal.
             var line=(Gfx15Word("-gfxFrom")??"-385,1700,1").Split(',');int goal=int.Parse(line[2]);
             var start=data.Snap(new Vector2(float.Parse(line[0],CultureInfo.InvariantCulture),float.Parse(line[1],CultureInfo.InvariantCulture)));
@@ -143,38 +143,38 @@ namespace Amherst
 
         // Changes one thing by name and returns what it was. Used by the bench and by -gfxTune.
         float Gfx15Key(string key,float v){
-            var profile=GetComponent<Volume>().profile;
-            float Swap(VolumeComponent part){float was=part.active?1:0;part.active=v>.5f;return was;}
             float old;
             int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
             switch(key){
-                case "mode":return Turn(ref gfx15.mode,(int)v);
-                case "gi":return Turn(ref gfx15.gi,(int)v);
-                case "reflect":return Turn(ref gfx15.reflect,(int)v);
-                case "shadows":return Turn(ref gfx15.shadow,(int)v);
-                case "fog":return Turn(ref gfx15.fog,(int)v);
-                case "plants":return Turn(ref gfx15.plants,(int)v);
-                case "sharp":old=gfx15.sharp;gfx15.sharp=v;Gfx15Apply();return old;
+                case "mode":return Turn(ref gfx15.mode,Mathf.Clamp((int)v,0,5));
+                case "gi":return Turn(ref gfx15.gi,Mathf.Clamp((int)v,0,2));
+                case "reflect":return Turn(ref gfx15.reflect,Mathf.Clamp((int)v,0,2));
+                case "shadows":return Turn(ref gfx15.shadow,Mathf.Clamp((int)v,0,3));
+                case "plants":return Turn(ref gfx15.plants,Mathf.Clamp((int)v,0,2));
+                case "sharp":old=gfx15.sharp;gfx15.sharp=Mathf.Clamp01(v);Gfx15Apply();return old;
                 case "fov":old=gfx15.fov;gfx15.fov=v;return old;
                 case "up":{                        // number in the list of upscalers this computer has
-                    old=gfx15Upscalers.FindIndex(u=>u.id==Gfx15UpscalerId());
-                    if(v<gfx15Upscalers.Count)gfx15.upscaler=gfx15Upscalers[(int)v].id;
+                    old=Gfx15Index();
+                    if(v>=0&&v<gfx15Upscalers.Count)gfx15.upscaler=gfx15Upscalers[(int)v].id;
                     Gfx15Apply();return old;}
                 case "gfx":{                       // a whole preset; undone by the preset number only
-                    old=gfx15.preset;if(v<4)Gfx15Preset(gfx15,(int)v);Gfx15Apply();return old;}
-                case "sync":return Turn(ref gfx15.sync,(int)v);
+                    old=gfx15.preset;if(v>=0&&v<4)Gfx15Preset(gfx15,(int)v);Gfx15Apply();return old;}
+                case "sync":return Turn(ref gfx15.sync,Mathf.Clamp((int)v,0,2));
                 case "limit":return Turn(ref gfx15.limit,(int)v);
                 case "photo":old=cleanFrame?1:0;cleanFrame=v>.5f;return old;
                 case "look":old=gfx15Look?1:0;gfx15Look=v>.5f;Gfx15Apply();return old;
-                case "ao":return profile.TryGet<ScreenSpaceAmbientOcclusion>(out var ao)?Swap(ao):0;
-                case "bloom":return profile.TryGet<Bloom>(out var bloom)?Swap(bloom):0;
-                case "contact":return profile.TryGet<ContactShadows>(out var contact)?Swap(contact):0;
+                case "bloom":{
+                    var profile=GetComponent<Volume>().profile;
+                    if(!profile.TryGet<Bloom>(out var bloom))return 0;
+                    old=bloom.active?1:0;
+                    bloom.active=gfx15BloomOn=v>.5f;
+                    if(gfx15Bloom)gfx15Bloom.active=gfx15Look&&gfx15BloomOn;
+                    return old;}
                 case "shadow":old=sun.shadows==LightShadows.None?0:1;sun.shadows=v>.5f?LightShadows.Soft:LightShadows.None;return old;
                 case "trees":old=town.testHideTrees?0:1;town.testHideTrees=v<.5f;return old;
                 case "distance":old=town.testHideDistance?0:1;town.testHideDistance=v<.5f;return old;
-                case "taa":{
-                    var hd=lens.GetComponent<HDAdditionalCameraData>();old=(int)hd.antialiasing;
-                    hd.antialiasing=(HDAdditionalCameraData.AntialiasingMode)(int)v;return old;}
+                case "aa":
+                case "taa":return Turn(ref gfx15.aa,Mathf.Clamp((int)v,0,Gfx15AA.Length-1));
                 case "quality":old=Valley.Quality;Valley.Quality=v;return old;
             }
             // Any number of the look: @name.

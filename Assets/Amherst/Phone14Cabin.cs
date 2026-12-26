@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Rendering.HighDefinition;
 using static Amherst.WorldData;
 
 namespace Amherst
@@ -131,7 +130,7 @@ namespace Amherst
             pace=runWeight=0;speed=0;move10Live=false;
         }
         void SeatKeys14(float dt){
-            if(Raw14(Key.C)){chase14=!chase14;look14=pitch=0;HDCamera.GetOrCreate(lens).Reset();blend14=1;}
+            if(Raw14(Key.C)){chase14=!chase14;look14=pitch=0;CutHistory();blend14=1;}
             bool may=ride14.state==Ride14.Riding&&!skipping14&&!pending14&&!soon14&&(roam14||stop14-s14>170);
             skipHeld14=may&&RawHeld14(Key.Space)?skipHeld14+dt:0;
             if(skipHeld14>SkipHold14){skipHeld14=0;StartCoroutine(Skip14());}
@@ -230,7 +229,7 @@ namespace Amherst
                 ResetTraffic();Pose(1);ResetHooks();
                 float until=Time.realtimeSinceStartup+8;int calm=0;
                 while(calm<6&&Time.realtimeSinceStartup<until){calm=town.Queued>0?0:calm+1;yield return null;}
-                HDCamera.GetOrCreate(lens).Reset();
+                CutHistory();
                 skips14++;
                 Speak14(L=>L.skip);
             }

@@ -11,7 +11,7 @@ namespace Amherst {
             int view=inspecting?4:walking?(eyes?2:1):hood?3:0;
             if(walking)view|=8;
             if(previousView>=0&&(previousView!=view||(inspecting&&Tap(Key.Z))))
-                UnityEngine.Rendering.HighDefinition.HDCamera.GetOrCreate(lens).Reset();
+                CutHistory();
             previousView=view;
         }
         float orbit,tilt,detail;

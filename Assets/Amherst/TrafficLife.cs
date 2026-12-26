@@ -687,7 +687,7 @@ namespace Amherst
             }
             if(coop16On)Coop16Obstacles(car,lane,dir,level,ref following,ref wait);
             // A car left standing by someone on foot is still an obstacle.
-            if(walking&&parkFloor==level&&!coop16ServerOn){
+            if(walking&&parkFloor==level&&!coop16ServerOn&&car.crash8Past!=OwnUid16){
                 var rel=parkedMap-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f)following=Mathf.Min(following,QueueSpeed(ahead,0));

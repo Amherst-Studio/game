@@ -86,9 +86,58 @@ namespace Amherst
             yield return Events16ProbeStudentWin(game,host,Line);
             yield return Events16ProbeStudentFail(game,host,Line);
             yield return Events16ProbeDogBodies(game,host,Line);
+            Events16ProbeMoney(game,host,Line);
+            yield return Events16ProbeWalls(game,host,Line);
+            yield return Events16ProbeLeaks(host,Line);
 
             Line(fails==0,"events probe",fails+" 0");
             Application.Quit();
+        }
+
+        void Events16ProbeMoney(Homecoming game,Events16Host host,System.Action<bool,string,string> line){
+            game.StreetPay(-game.StreetCash,"probe");
+            game.StreetPay(3,"probe");
+            bool paid=host.Events16Pay(game,-4,"probe");
+            line(!paid&&game.StreetCash==3,"no paying with too little",(paid?1:0)+" "+game.StreetCash);
+        }
+
+        // A walker sent straight at a house must never get inside it.
+        IEnumerator Events16ProbeWalls(Homecoming game,Events16Host host,System.Action<bool,string,string> line){
+            var cell=WorldData.Cell(game.Events16Player);
+            int tried=0,inside=0;
+            for(int ox=-1;ox<=1;ox++)for(int oy=-1;oy<=1;oy++){
+                var houses=game.TownView.Houses(cell+new Vector2Int(ox,oy));
+                if(houses==null)continue;
+                for(int h=0;h<houses.Count&&tried<12;h++){
+                    var to=houses[h].center;
+                    if(!game.Events16Indoors(to))continue;
+                    for(int k=0;k<8;k++){
+                        var at=to+WorldData.Direction(k*Mathf.PI*.25f)*22f;
+                        if(!game.Events16Resident(at)||!game.Events16Clear(at))continue;
+                        float face=0;tried++;
+                        for(int step=0;step<300;step++){
+                            host.Events16Walk(game,ref at,ref face,to,3.6f,.05f);
+                            if(game.Events16Indoors(at)){inside++;break;}
+                        }
+                        break;
+                    }
+                }
+                yield return null;
+            }
+            line(tried>0&&inside==0,"nobody walks into a house",tried+" "+inside);
+        }
+
+        // Starting over, as a reload does, must not leave meshes behind.
+        IEnumerator Events16ProbeLeaks(Events16Host host,System.Action<bool,string,string> line){
+            int Count(){int n=0;foreach(var m in Resources.FindObjectsOfTypeAll<Mesh>())if(m.name.StartsWith("events16",System.StringComparison.Ordinal))n++;return n;}
+            yield return null;
+            int before=Count();
+            host.Events16Restart();
+            yield return null;
+            yield return null;
+            yield return null;
+            int after=Count();
+            line(before>0&&after==before,"a restart leaks no meshes",before+" "+after);
         }
 
         IEnumerator Events16ProbeStart(Homecoming game,Events16Host host,int kind,System.Action<bool,string,string> line,string tag){
@@ -314,6 +363,7 @@ namespace Amherst
     public sealed partial class Events16Host
     {
         internal bool Events16ReadyNow=>events16Ready;
+        internal void Events16Restart(){events16Ready=false;}
         internal bool Events16NextCrate(out Vector2 at){
             at=events16At;
             for(int i=0;i<Events16PropMax;i++){

@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using UnityEngine;
-using UnityEngine.Rendering.HighDefinition;
 
 namespace Amherst {
     public sealed partial class Homecoming {
@@ -67,12 +66,9 @@ namespace Amherst {
             town.testHideDistance=true;
             yield return MeasureScene("without-distance",24,105);
             town.testHideDistance=false;
-            var ao=GetComponent<UnityEngine.Rendering.Volume>().profile;
-            if(ao.TryGet<ScreenSpaceAmbientOcclusion>(out var occlusion)){
-                occlusion.active=false;
-                yield return MeasureScene("without-ao",24,105);
-                occlusion.active=true;
-            }
+            bounceLight.enabled.Override(false);
+            yield return MeasureScene("without-bounce",24,105);
+            bounceLight.enabled.Override(!Valley.Off("bounce"));
             yield return MeasureScene("restored",30,105);
         }
     }

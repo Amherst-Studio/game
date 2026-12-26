@@ -296,7 +296,7 @@ namespace Amherst
 
         void Side15MakeMeshes(){
             side15Glow=Valley.NewMaterial("LitEmissive");
-            if(side15Glow!=null){side15Glow.SetColor("_BaseColor",new Color(.2f,.7f,.65f));side15Glow.SetColor("_EmissiveColor",new Color(.25f,.85f,.75f)*1400);}
+            if(side15Glow!=null){side15Glow.SetColor("_BaseColor",new Color(.2f,.7f,.65f));LitGlow.Set(side15Glow,new Color(.25f,.85f,.75f)*1400);}
             side15Body=Valley.NewMaterial("Lit");
             side15WheelMat=Valley.NewMaterial("Lit");
             if(side15WheelMat!=null){side15WheelMat.SetColor("_BaseColor",new Color(.04f,.04f,.045f));side15WheelMat.SetFloat("_Smoothness",.2f);}
@@ -339,7 +339,8 @@ namespace Amherst
             Side15Drop(ref side15Glow);Side15Drop(ref side15Body);Side15Drop(ref side15WheelMat);Side15Drop(ref side15Wood);
             for(int i=0;i<side15Paint.Length;i++)Side15Drop(ref side15Paint[i]);
             Side15DropMesh(ref side15Arch);Side15DropMesh(ref side15Wheel);Side15DropMesh(ref side15Cube);
-            Side15DropMesh(ref side15Ball);Side15DropMesh(ref side15Spike);Side15DropMesh(ref side15Ramp);Side15DropMesh(ref side15Arrow);
+            side15Ball=null; // Unity owns the shared sphere.
+            Side15DropMesh(ref side15Spike);Side15DropMesh(ref side15Ramp);Side15DropMesh(ref side15Arrow);
             if(side15Dot){Object.Destroy(side15Dot);side15Dot=null;}
             if(side15Chime){Object.Destroy(side15Chime);side15Chime=null;}
             if(side15FindClip){Object.Destroy(side15FindClip);side15FindClip=null;}
@@ -409,7 +410,7 @@ namespace Amherst
         }
 
         static Mesh Side15ArchMesh(){
-            var m=new Mesh{name="side15 arch"};
+            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 arch"};
             var v=new Vector3[24];
             var t=new int[108];
             Side15BoxInto(v,t,0,new Vector3(-3.4f,0,-.12f),new Vector3(-3.05f,4.2f,.12f));
@@ -428,7 +429,7 @@ namespace Amherst
         }
 
         static Mesh Side15BoxMesh(){
-            var m=new Mesh{name="side15 box"};
+            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 box"};
             var v=new Vector3[8];var t=new int[36];
             Side15BoxInto(v,t,0,new Vector3(-.5f,-.5f,-.5f),new Vector3(.5f,.5f,.5f));
             m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();return m;
@@ -472,13 +473,13 @@ namespace Amherst
             int last=slices*4;
             Quad(0,2,3,1);
             Quad(last,last+1,last+3,last+2);
-            var m=new Mesh{name="side15 ramp",vertices=v,triangles=t.ToArray()};
+            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 ramp",vertices=v,triangles=t.ToArray()};
             m.RecalculateNormals();m.RecalculateBounds();
             return m;
         }
 
         static Mesh Side15ArrowMesh(){
-            var m=new Mesh{name="side15 arrow"};
+            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 arrow"};
             var v=new Vector3[16];var t=new int[72];
             Side15BoxInto(v,t,0,new Vector3(-.04f,0,-.04f),new Vector3(.04f,1.15f,.04f));
             Side15BoxInto(v,t,8,new Vector3(-.38f,1.05f,-.03f),new Vector3(.38f,1.55f,.03f));
@@ -487,7 +488,7 @@ namespace Amherst
         }
 
         static Mesh Side15WheelMesh(){
-            var m=new Mesh{name="side15 wheel"};
+            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 wheel"};
             const int n=10;
             var v=new Vector3[n*2];var t=new int[n*6];
             for(int i=0;i<n;i++){
@@ -503,14 +504,14 @@ namespace Amherst
 
         static Mesh Side15BallMesh(){
             var src=GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            var mesh=Object.Instantiate(src.GetComponent<MeshFilter>().sharedMesh);
-            mesh.name="side15 ball";
+            var mesh=src.GetComponent<MeshFilter>().sharedMesh;
+            src.SetActive(false);
             Object.Destroy(src);
             return mesh;
         }
 
         static Mesh Side15SpikeMesh(){
-            var m=new Mesh{name="side15 spike"};
+            var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="side15 spike"};
             m.vertices=new[]{new Vector3(0,.7f,0),new Vector3(.45f,-.3f,.45f),new Vector3(.45f,-.3f,-.45f),new Vector3(-.45f,-.3f,-.45f),new Vector3(-.45f,-.3f,.45f)};
             m.triangles=new[]{0,1,2,0,2,3,0,3,4,0,4,1,1,4,3,1,3,2};
             m.RecalculateNormals();m.RecalculateBounds();return m;

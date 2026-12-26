@@ -142,7 +142,7 @@ namespace Amherst
         // The shared material of every house window pane and of every street-lamp lens. Changing one changes them all.
         internal Material WindowGlass=>sashGlass;
         internal Material LampLens=>streetLens;
-        // A new opaque HDRP/Lit material cloned from the serialized TownSurface material (instanced, double sided).
+        // A new opaque lit material cloned from the serialized TownSurface material (instanced, double sided).
         // The caller owns it and must Destroy it.
         internal static Material NewLit(Texture texture,float smoothness)=>Lit(texture,smoothness);
         // This frame's frustum planes and a 1023-matrix scratch array, valid inside the Draw hooks.
