@@ -294,7 +294,7 @@ namespace Amherst
                 string under=row==-1?"next good spot":row==0?target<0?"M opens the big map":Destination(target).name:row==1?"no plan, see the valley":data.stops[row-2].area;
                 float room14=row>=2||row==0&&target>=0?SheetWide14-122:SheetWide14-70;
                 Word14(Cut14(title,room14,12.5f,true),54,y+4,room14,19,12.5f,dull?Dim14:White14,true);
-                Word14(Cut14(under,SheetWide14-122,10.5f,false),54,y+21,SheetWide14-122,16,10.5f,Dim14);
+                Word14(Cut14(Pad16.Text(under),SheetWide14-122,10.5f,false),54,y+21,SheetWide14-122,16,10.5f,Dim14);
                 if(row>=2||row==0&&target>=0)Word14(far14[row>=2?row-2:data.stops.Length],SheetWide14-74,y,54,42,10.5f,Dim14,true,TextAnchor.MiddleRight);
             }
             Shut14(0,70);
@@ -449,7 +449,7 @@ namespace Amherst
             Block14(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
             Face14(f,x+12,y+12,38,15);
             Word14(f.nickname,x+60,y+7,170,18,13,White14,true);
-            Word14("O  phone",x+w-86,y+7,72,18,10.5f,Dim14,true,TextAnchor.MiddleRight);
+            Word14(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,true,TextAnchor.MiddleRight);
             Word14(banner14.text,x+60,y+23,w-74,35,12.5f,White14,false,TextAnchor.UpperLeft,true);
         }
         // The friend's car on the town's own maps.

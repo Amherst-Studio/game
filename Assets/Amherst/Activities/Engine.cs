@@ -43,6 +43,8 @@ namespace Amherst.Activities {
         public Result Last{get;private set;}
         // what the player has done
         public int Cash{get;private set;}public readonly int[] Times,Stars;public readonly float[] Best;public readonly double[] When;public readonly bool[] Offered,Open,Here;readonly List<string> unlocked=new List<string>();
+        /// <summary>Pay on top of the activity's own, so that the total counts what was paid out.</summary>
+        public void Extra(int dollars){if(dollars>0)Cash+=dollars;}
         public IReadOnlyList<string> Unlocked=>unlocked;public readonly HashSet<string> Can=new HashSet<string>();
         /// <summary>The activity whose giver stands within reach, or -1.</summary>
         public int Reach{get;private set;}=-1;
