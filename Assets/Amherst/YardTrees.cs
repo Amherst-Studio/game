@@ -9,7 +9,10 @@ namespace Amherst {
         static readonly bool noYardTrim=Valley.Off("yardtrim");
         static Material LeafMaterial(){
             Shader.SetGlobalFloat("_DisableNearFade",Valley.Off("leaffade")?1f:0f);
-            return Resources.Load<Material>("Fx/CanopyNear");
+            var leaf=Resources.Load<Material>("Fx/CanopyNear");
+            float mirror=Arg13("-f13mirror",-1);   // as for the new plants: the share of the sky mirrored
+            if(mirror>=0){leaf=new Material(leaf);var c=leaf.GetVector("_Flora13Ceil");c.z=mirror;leaf.SetVector("_Flora13Ceil",c);}
+            return leaf;
         }
 
         // Saw heights in the unscaled mesh. A tree takes the one nearest 2.6 m at its own scale.
