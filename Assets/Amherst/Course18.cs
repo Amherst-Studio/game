@@ -250,17 +250,24 @@ namespace Amherst
             // Which pedal, and which corner goes into the car: nose or tail.
             var ways=new (string name,float gas,bool nose)[]{("spot, back",-1,true),("back, nose in",-1,true),("back, tail in",-1,false),("forwards, nose in",.6f,true)};
             foreach(var way in ways){
-                Vector2 at=spot,other=default;float h=-177*Mathf.Deg2Rad,side=-1;bool found=tried==0&&cars.Count>0;
-                if(found)other=cars[0].map;
+                Vector2 at=spot,other=default;float h=-177*Mathf.Deg2Rad,side=-1;bool found=tried==0;
+                if(found){
+                    // The car there is part of the map, in no list of cars that come and go.
+                    float near=3;
+                    if(town.Street13MapCar(spot,Valley.CarLength,Valley.CarWidth,ref near,out _,out _,out var pose))other=new Vector2(pose.m03,-pose.m23);
+                    else Course18Want(false,"no car beside the spot");
+                }
                 // The street cars: a side of the car with room to stand on.
                 for(;tried>0&&next<cars.Count&&!found;next++){
                     var c=cars[next];
-                    if((c.map-spot).sqrMagnitude<9||(c.map-spot).sqrMagnitude>70*70)continue;
+                    if((c.map-spot).sqrMagnitude<9||(c.map-spot).sqrMagnitude>250*250)continue;
                     var right=new Vector2(-c.forward.y,c.forward.x);
                     for(int k=0;k<2&&!found;k++){
                         side=k==0?-1:1;h=Heading(c.forward);
                         at=c.map-right*(side*(c.width*.5f+shellWidth*.5f+.08f));
-                        Place(at,h);town.Stream(at,true);Way18Fetch();
+                        Place(at,h);town.Stream(at,true);
+                        yield return Settle(6);
+                        Way18Fetch();
                         found=!town.Blocked(at,.9f)&&!Way18Hits(at-Direction(h)*1.38f,h);
                     }
                     other=c.map;
