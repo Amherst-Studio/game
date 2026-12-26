@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
 // The camera, the one directional light and the volume profile, with URP's own parts. DayCycle.cs sets their values.
-// -nobounce leaves the bounced light (Surface Cache) out.
+// -nobounce leaves the bounced light (Surface Cache) out, -nomirrors the reflections of what is on screen.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -14,6 +14,7 @@ namespace Amherst
         SurfaceCacheGIVolumeOverride bounceLight;
         ColorAdjustments grading;
         WhiteBalance whiteBalance;
+        ShadowsMidtonesHighlights shade;
         void SetLighting(){
             var cameraObject=new GameObject("Chase camera");
             cameraObject.tag="MainCamera";lens=cameraObject.AddComponent<Camera>();
@@ -33,13 +34,16 @@ namespace Amherst
             bounceLight.enabled.Override(!Valley.Off("bounce"));bounceLight.ApplyPreset(SurfaceCacheGIVolumeOverride.PresetQuality.Medium);
             bounceLight.volumeSize.Override(512);bounceLight.volumeCascadeCount.Override(6);bounceLight.volumeDistanceFallback.Override(true);
             bounceLight.lightTransportRenderingLayerMask.Override(~Town.TownLight.CrownLayer);
+            // Light goes on from walls that are off screen too: an alley is lit by its other wall.
+            bounceLight.lightTransportBouncePatchAllocation.Override(true);
+            var mirrors=profile.Add<ScreenSpaceReflectionVolumeSettings>();Town.TownLight.Mirrors(mirrors);
+            if(Valley.Off("mirrors"))mirrors.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
+            // URP has no eye adaptation, and an eye opens in deep shade. DayCycle.cs sets how much by the hour.
+            shade=profile.Add<ShadowsMidtonesHighlights>();shade.shadowsStart.Override(0);shade.shadowsEnd.Override(.05f);
             profile.Add<Tonemapping>().mode.Override(TonemappingMode.Neutral);
             whiteBalance=profile.Add<WhiteBalance>();grading=profile.Add<ColorAdjustments>();
             var bloom=profile.Add<Bloom>();bloom.intensity.Override(.14f);bloom.scatter.Override(.62f);bloom.threshold.Override(1.1f);
             profile.Add<Vignette>().intensity.Override(.12f);
-            // The old bounce field and the old far shadow are gone; the shaders that ask for them get nothing.
-            Shader.SetGlobalVector("_BounceFrame",Vector4.zero);Shader.SetGlobalVector("_BounceGain",Vector4.zero);
-            Shader.SetGlobalVector("_L14FarFrame",Vector4.zero);
             InitWeather();
             RigHooks();
             LightingPreset();

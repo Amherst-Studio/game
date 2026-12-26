@@ -66,38 +66,38 @@ namespace Amherst
                 Lit(Resources.Load<Texture2D>("GraniteBand"),.21f),
                 Lit(Resources.Load<Texture2D>("CommonBitumen"),.22f),
                 Lit(Resources.Load<Texture2D>("SchoolRoute"),.26f)};
-            var schoolSigns=fronts[31].GetTexture("_BaseColorMap");
+            var schoolSigns=fronts[31].GetTexture("_BaseMap");
             schoolSigns.wrapMode=TextureWrapMode.Clamp;
             schoolSigns.filterMode=FilterMode.Trilinear;schoolSigns.anisoLevel=8;
             fronts[27].SetColor("_BaseColor",new Color(.753f,.763f,.782f));
             fronts[28].SetColor("_BaseColor",new Color(.403f,.428f,.457f));
             fronts[25].SetColor("_BaseColor",new Color(.75f,.68f,.60f));
-            var lettering=fronts[23].GetTexture("_BaseColorMap");
+            var lettering=fronts[23].GetTexture("_BaseMap");
             lettering.wrapMode=TextureWrapMode.Clamp;
             lettering.filterMode=FilterMode.Trilinear;lettering.anisoLevel=8;
-            var stone=fronts[19].GetTexture("_BaseColorMap");
+            var stone=fronts[19].GetTexture("_BaseMap");
             stone.wrapMode=TextureWrapMode.Clamp;stone.filterMode=FilterMode.Trilinear;stone.anisoLevel=8;
             fronts[18].SetColor("_BaseColor",new Color(.81f,.91f,.76f));
             foreach(int i in new[]{15,16,17,20,21,22,24,26,29,30}){
-                var t=fronts[i].GetTexture("_BaseColorMap");t.wrapMode=TextureWrapMode.Repeat;
+                var t=fronts[i].GetTexture("_BaseMap");t.wrapMode=TextureWrapMode.Repeat;
                 t.filterMode=FilterMode.Trilinear;t.anisoLevel=8;
             }
             fronts[16].SetColor("_BaseColor",new Color(.55f,.50f,.56f));
             fronts[14].SetFloat("_House",1);
             for(int k=12;k<=13;k++){
-                var texture=fronts[k].GetTexture("_BaseColorMap");
+                var texture=fronts[k].GetTexture("_BaseMap");
                 texture.filterMode=FilterMode.Trilinear;texture.anisoLevel=8;
             }
             fronts[10].SetFloat("_Classroom",1);
-            var mulch=fronts[11].GetTexture("_BaseColorMap");
+            var mulch=fronts[11].GetTexture("_BaseMap");
             mulch.wrapMode=TextureWrapMode.Repeat;mulch.filterMode=FilterMode.Trilinear;mulch.anisoLevel=8;
             fronts[4].SetColor("_BaseColor",new Color(.92f,.54f,.435f));
             fronts[3].SetColor("_BaseColor",new Color(.95f,.86f,.78f));
             for(int t=2;t<=4;t++){
-                var tex=fronts[t].GetTexture("_BaseColorMap");
+                var tex=fronts[t].GetTexture("_BaseMap");
                 tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;
             }
-            var walkTexture=fronts[6].GetTexture("_BaseColorMap");
+            var walkTexture=fronts[6].GetTexture("_BaseMap");
             walkTexture.filterMode=FilterMode.Trilinear;walkTexture.anisoLevel=8;
             bark=Lit(Resources.Load<Texture2D>("Bark"),.098f);
             var file=Resources.Load<TextAsset>("Places");
@@ -355,7 +355,7 @@ namespace Amherst
             foreach(var data in geo.models)
                 models.Add(models.Count>=44&&models.Count<50?null:ToMesh(data,SmallLanding(models.Count)?models.Count-26:models.Count));
             foliage=LeafMaterial();
-            foreach(var tex in new[]{foliage.GetTexture("_BaseColorMap"),siding.GetTexture("_BaseColorMap"),enamel.GetTexture("_BaseColorMap")}){
+            foreach(var tex in new[]{foliage.GetTexture("_BaseColorMap"),siding.GetTexture("_BaseMap"),enamel.GetTexture("_BaseMap")}){
                 if(tex==null)continue;
                 tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;tex.mipMapBias=-.24f;
             }
@@ -399,7 +399,7 @@ namespace Amherst
         static Material Lit(Texture tex,float smoothness)
         {
             var mat=new Material(Resources.Load<Material>("TownSurface")){enableInstancing=true};
-            mat.SetTexture("_BaseColorMap",tex);
+            mat.SetTexture("_BaseMap",tex);
             mat.SetFloat("_Smoothness",smoothness);
             mat.SetColor("_BaseColor",Color.white);
             return mat;
@@ -897,6 +897,7 @@ namespace Amherst
             SetWet(block.mat,Mathf.Max(0,damp));
             block.mat.SetTexture("_BaseColorMap",rt);
             ReturnPacket(tile);
+            StandBlock(block);
             AttachHooks(block);
         }
         // In long: "previous" is int.MinValue until the player has a cell.
@@ -1006,12 +1007,14 @@ namespace Amherst
         public Matrix4x4 Contact;
         internal bool testHideTrees,testHideDistance;
         public void Draw(Camera cam){
+            LitGlow.Tick();
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
             PrepareGrove();RenderPlants(cam);
             if(!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
             DrawNorth(cam.transform.position);
             foreach(var batch in visible.Values)batch.Clear();
             var eye=cam.transform.position;
+            StandHomes(eye);
             if(!testHideDistance)DrawSkyline(eye);
             fleet.Reset();
             DrawGarageParking(eye);
@@ -1031,7 +1034,7 @@ namespace Amherst
                     foreach(var car in kv.Value.fixedCars)
                         fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
                 foreach(var batch in kv.Value.elements){
-                    if(SharedHouse(batch.Key))continue;
+                    if(SharedHouse(batch.Key)||StandsInBlock(batch.Key))continue;
                     if(batch.Key>=44&&batch.Key<50){
                         foreach(var pose in batch.Value)Parked(batch.Key-44,pose,eye);
                         continue;

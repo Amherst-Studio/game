@@ -41,12 +41,11 @@ namespace Amherst {
             Resources.UnloadAsset(file);
             AddStreetLamps();
             ReadClearances();
-            streetLens=new Material(Resources.Load<Material>("AutoFinish")){enableInstancing=true};
-            streetLens.SetTexture("_BaseColorMap",Texture2D.whiteTexture);
-            streetLens.SetTexture("_MaskMap",Texture2D.whiteTexture);
-            streetLens.SetFloat("_MetallicRemapMax",.03f);streetLens.SetFloat("_SmoothnessRemapMax",.46f);
+            streetLens=Valley.NewMaterial("LitEmissive");
+            streetLens.SetTexture("_BaseMap",Texture2D.whiteTexture);
+            streetLens.SetFloat("_Metallic",.03f);streetLens.SetFloat("_Smoothness",.46f);
             streetLens.SetColor("_BaseColor",new Color(.66f,.625f,.526f));
-            streetLens.SetTexture("_EmissiveColorMap",Texture2D.whiteTexture);
+            streetLens.SetTexture("_EmissionMap",Texture2D.whiteTexture);
         }
         // Extra cobra heads: a plain wooden pole on a residential street gets the arm and lamp the other poles
         // already have, unless one is within 45 m. Houses must stand near, so none go in woods or fields.
@@ -104,7 +103,7 @@ namespace Amherst {
         void LampSky(bool day){
             // The lens has no probe or shadow refresh. Surroundings still use
             // the sun, sky, weather and reflected environment.
-            streetLens.SetColor("_EmissiveColor",day?Color.black:new Color(4400,2980,1570));
+            LitGlow.Set(streetLens,day?Color.black:new Color(4400,2980,1570));
         }
         static Vector3 Connection(Vector3 p,Vector3 across,int i)=>
             p+across*(i==3?0:(i-1)*.911f)+Vector3.up*(i==3?6.572f:10.045f);

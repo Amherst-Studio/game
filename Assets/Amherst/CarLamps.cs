@@ -56,7 +56,7 @@ namespace Amherst {
         int lampProbeCut;   // cost probe only: 0 everything, 1 no oncoming beam, 2 no beams at all, 3 nothing, 4 the player's beam plus an oncoming beam forced on
         int lampMode,lampTurn;
         bool lampTurnArmed,lampHeadOn,lampAutoNight,lampTailOn,lampBrakeOn,lampReverseOn;
-        float lampBlinkFrom,lampBeamCandela;
+        float lampBlinkFrom,lampBeamCandela,lampCookieMean=1;
         int lampTrafficDrawn,lampRealLights,lampPoolsDrawn,lampCulled;
         long lampTicks;
         int lampFrames;
@@ -128,10 +128,10 @@ namespace Amherst {
             lampPlayerBeam=MakeBeam("Player headlights",car,new Vector3(0,LampHeight,2.3f),60);
             for(int i=0;i<lampBeams.Length;i++)lampBeams[i]=MakeBeam("Oncoming headlights "+i,null,Vector3.zero,32);
             void Lens(int slot,System.Collections.Generic.Dictionary<int,Material> from,int key){
-                if(from.TryGetValue(key,out var m)&&m)lampLens[slot]=new LampLensState{material=m,stock=m.GetColor("_EmissiveColor")};
+                if(from.TryGetValue(key,out var m)&&m)lampLens[slot]=new LampLensState{material=m,stock=LitGlow.Get(m)};
             }
             Lens(0,finish,14);Lens(2,finish,13);
-            if(running)lampLens[1]=new LampLensState{material=running,stock=running.GetColor("_EmissiveColor")};
+            if(running)lampLens[1]=new LampLensState{material=running,stock=LitGlow.Get(running)};
             if(reverse)lampLens[3]=new LampLensState{material=reverse,stock=Color.black};
             Lens(4,coachwork,4);Lens(5,coachwork,5);Lens(6,coachwork,20);Lens(7,coachwork,21);
             var host=gameObject.AddComponent<CarLampDriver>();host.game=this;
@@ -155,7 +155,7 @@ namespace Amherst {
             light.spotAngle=LampCone;light.innerSpotAngle=LampCone*.86f;
             light.range=range;
             light.color=new Color(1,.93f,.82f);
-            light.cookie=lampCookie;
+            light.cookie=lampCookie;light.bounceIntensity=lampCookieMean;     // the bounced light does not see cookies
             light.intensity=0;light.enabled=false;
             return new LampBeam{light=light};
         }
@@ -193,6 +193,14 @@ namespace Amherst {
                 values[j*size+i]=candela;
                 if(candela>peak)peak=candela;
             }
+            // What the whole cone gives, as a share of the peak.
+            float sum=0,all=0;
+            for(int j=0;j<size;j++)for(int i=0;i<size;i++){
+                float u=((i+.5f)/size*2-1)*t,v=((j+.5f)/size*2-1)*t,q=u*u+v*v;
+                if(q>t*t)continue;
+                float w=Mathf.Pow(1+q,-1.5f);sum+=values[j*size+i]*w;all+=w;
+            }
+            lampCookieMean=sum/all/peak;
             var pixels=new Color[size*size];
             for(int i=0;i<pixels.Length;i++){
                 int x=i%size,y=i/size;
@@ -236,8 +244,8 @@ namespace Amherst {
         void Lens(int slot,bool take,Color value){
             ref var lens_=ref lampLens[slot];
             if(!lens_.material)return;
-            if(take){lens_.material.SetColor("_EmissiveColor",value);lens_.held=true;}
-            else if(lens_.held){lens_.material.SetColor("_EmissiveColor",lens_.stock);lens_.held=false;}
+            if(take){LitGlow.Set(lens_.material,value);lens_.held=true;}
+            else if(lens_.held){LitGlow.Set(lens_.material,lens_.stock);lens_.held=false;}
         }
         void DrawLamps(){
             lampGlowHead.count=lampGlowTail.count=lampGlowBrake.count=lampGlowReverse.count=lampGlowAmber.count=0;

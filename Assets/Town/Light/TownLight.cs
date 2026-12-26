@@ -13,7 +13,7 @@ namespace Amherst.Town
         public const uint CrownLayer=1u<<1;                 // Rendering Layer 1, as Pieces.FoliageLayer: tree crowns, left out of the bounced light
         public static readonly int NitsId=Shader.PropertyToID("_TownNits");
         // Where the photographed sun stands across each picture, and the light the picture gives level ground without its sun.
-        public const float HighSunAt=.595f,LowSunAt=.599f,HighLight=1.46f,LowLight=.53f,GreyLight=4.04f;
+        public const float HighSunAt=.595f,LowSunAt=.599f,HighLight=1.46f,LowLight=2.313f,GreyLight=4.04f;
         const float SunAboveAir=128000,FairClouds=.2f,Dust=.12f,Latitude=42.37f*Mathf.Deg2Rad,Declination=-8.5f*Mathf.Deg2Rad,SolarNoon=12.6f;
         public const float NightEv=8;                       // the eye does not open further than this
 
@@ -34,6 +34,12 @@ namespace Amherst.Town
             float level=(.2126729f*lux.x+.7151522f*lux.y+.072175f*lux.z)*rise+sky,nits=.18f*level/Mathf.PI;
             return new Day{SunColor=most>0?new Color(lux.x/most,lux.y/most,lux.z/most).gamma:Color.white,SunLux=most,SkyLux=sky,
                 Nits=nits/(.18f*Mathf.Max(Adapt(nits),.01f))+Mathf.Pow(2,NightEv)};
+        }
+        // Unity's Screen Space Reflection: wet roads and glass mirror what is on screen, the sky cube fills in the rest.
+        public static void Mirrors(ScreenSpaceReflectionVolumeSettings mirrors){
+            mirrors.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
+            mirrors.clampReflectedColor.Override(true);mirrors.maxColorValue.Override(20);
+            mirrors.minimumSmoothness.Override(.3f);mirrors.smoothnessFadeStart.Override(.45f);mirrors.maxRayLength.Override(60);
         }
         static float Adapt(float nits)=>(1.03f-2/(2+Mathf.Log10(nits+1)))/(1.03f-2/(2+Mathf.Log10(4101)));
         public static Vector3 SunAt(float hour){               // world: x east, y up, z north

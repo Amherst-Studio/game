@@ -65,8 +65,8 @@ namespace Amherst
                 case 18:case 19:m=Paint(.081f,.079f,.073f,0,.24f);break;
                 default:m=Paint(.075f,.081f,.089f,.3f,.57f);break;
             }
-            if(key==13)m.SetColor("_EmissiveColor",new Color(1250,5,1));
-            if(key==14)m.SetColor("_EmissiveColor",new Color(1310,1240,1100));
+            if(key==13)LitGlow.Set(m,new Color(1250,5,1));
+            if(key==14)LitGlow.Set(m,new Color(1310,1240,1100));
             finish[key]=m;return m;
         }
         Transform BuildRoadster(){
@@ -115,8 +115,8 @@ namespace Amherst
                 gtCarriers[i].SetLocalPositionAndRotation(Original(i),steer*rest);
             }
             float tail=braking?12000:1390;
-            reverse.SetColor("_EmissiveColor",speed<-.18f?new Color(4200,4100,3800):Color.black);
-            finish[13].SetColor("_EmissiveColor",new Color(tail,tail*.004f,tail*.001f));
+            LitGlow.Set(reverse,speed<-.18f?new Color(4200,4100,3800):Color.black);
+            LitGlow.Set(finish[13],new Color(tail,tail*.004f,tail*.001f));
         }
     }
 }

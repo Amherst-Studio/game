@@ -19,7 +19,7 @@ namespace Amherst {
                 filteredFinish=Resources.Load<Material>("FilteredPaint");
                 if(!filteredFinish||!filteredFinish.shader.isSupported||
                     !filteredFinish.IsKeywordEnabled("_SURFACE_TYPE_TRANSPARENT")||
-                    filteredFinish.GetFloat("_ZWrite")!=0||!filteredFinish.GetTexture("_BaseColorMap"))
+                    filteredFinish.GetFloat("_ZWrite")!=0||!filteredFinish.GetTexture("_BaseMap"))
                     throw new InvalidDataException("Missing filtered paint material");
                 var bytes=source.bytes;
                 using var rd=new BinaryReader(new MemoryStream(bytes));

@@ -41,9 +41,9 @@ namespace Amherst {
                 for(int k=0;k<4;k++){
                     var m=Valley.NewMaterial("FabricGlow");
                     m.name="Fabric "+Shops12Book.SlotNames[k];m.enableInstancing=true;
-                    m.SetTexture("_BaseColorMap",fabricPalette);m.SetColor("_BaseColor",Color.white);
-                    m.SetTexture("_EmissiveColorMap",k==Shops12Book.Lamp?fabricPalette:shops12Palette);
-                    m.SetColor("_EmissiveColor",Color.black);
+                    m.SetTexture("_BaseMap",fabricPalette);m.SetColor("_BaseColor",Color.white);
+                    m.SetTexture("_EmissionMap",k==Shops12Book.Lamp?fabricPalette:shops12Palette);
+                    LitGlow.Shown(m,Color.black);
                     m.SetFloat("_Smoothness",.42f);m.SetFloat("_Metallic",0);
                     shops12Signs[k]=m;slots[first+k]=Shops12Book.SlotNames[k];mats[first+k]=m;
                 }
@@ -106,7 +106,7 @@ namespace Amherst {
                 float level=Shops12Lit(k)*(k==Shops12Book.Lamp?.55f:k==Shops12Book.Night?1.15f:1.2f);
                 if(Mathf.Abs(level-shops12Level[k])<.004f)continue;
                 shops12Level[k]=level;
-                shops12Signs[k].SetColor("_EmissiveColor",new Color(level,level,level));
+                LitGlow.Shown(shops12Signs[k],new Color(level,level,level));
             }
             // The little lamps over painted names.
             shops12Lamps=0;

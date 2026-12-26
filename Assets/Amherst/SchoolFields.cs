@@ -45,9 +45,8 @@ namespace Amherst
                 tex.anisoLevel=14;tex.filterMode=FilterMode.Trilinear;tex.wrapMode=TextureWrapMode.Clamp;
                 tex.mipMapBias=-.28f;
                 var mat=new Material(source);
-                mat.SetTexture("_BaseColorMap",tex);
-                mat.SetTextureScale("_DetailMap",j==0?new Vector2(36,18):j==1?new Vector2(7,8):new Vector2(12,12));
-                mat.SetFloat("_DetailAlbedoScale",.84f);mat.SetFloat("_DetailNormalScale",.56f);
+                mat.SetTexture("_BaseMap",tex);
+                mat.SetTextureScale("_DetailAlbedoMap",j==0?new Vector2(36,18):j==1?new Vector2(7,8):new Vector2(12,12));
                 fieldMats[j+1]=mat;
             }
             fieldMats[5]=new Material(Resources.Load<Shader>("FieldWire"));

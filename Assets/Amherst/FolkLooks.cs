@@ -58,7 +58,7 @@ namespace Amherst
                 var source=originals[rig];
                 Color mean=Color.gray;float meanA=.05f,meanB=.05f;
                 if(tint)foreach(var m in source)if(m.name.Contains("body")){
-                    var tex=m.GetTexture("_BaseColorMap");
+                    var tex=m.GetTexture("_BaseMap");
                     meanA=Mean(tex,jacket[rig]);meanB=Mean(tex,trousers[rig]);
                 }
                 for(int look=0;look<count;look++){
@@ -80,7 +80,7 @@ namespace Amherst
                             copy.SetColor("_BaseColor",new Color(Mathf.Min(hair.r,3),Mathf.Min(hair.g,3),Mathf.Min(hair.b,3),1));
                             continue;
                         }
-                        var atlas=original.GetTexture("_BaseColorMap");
+                        var atlas=original.GetTexture("_BaseMap");
                         if(!atlas)continue;
                         bool head=original.name.Contains("head");
                         blit.SetFloat("_Head",head?1:0);
@@ -100,7 +100,7 @@ namespace Amherst
                         Graphics.Blit(atlas,rt,blit,0);
                         rt.GenerateMips();
                         RenderTexture.active=active;
-                        copy.SetTexture("_BaseColorMap",rt);
+                        copy.SetTexture("_BaseMap",rt);
                     }
                 }
             }

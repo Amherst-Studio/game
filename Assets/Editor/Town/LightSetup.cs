@@ -20,7 +20,7 @@ namespace Amherst.Town
         [MenuItem("Amherst/Town light")]
         public static void Apply(){
             UrpSetup.Folder(Home);UrpSetup.Folder(Skies);
-            var high=Sky("HighSky","kloofendal_48d_partly_cloudy_puresky",8);var low=Sky("LowSky","kloppenheim_02_puresky",8);
+            var high=Sky("HighSky","kloofendal_48d_partly_cloudy_puresky",8);var low=Sky("LowSky","qwantani_sunset_puresky",8);
             var profile=Profile();
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             var root=new GameObject("Town light");
@@ -44,6 +44,8 @@ namespace Amherst.Town
             gi.volumeSize.Override(512);gi.volumeCascadeCount.Override(6);gi.volumeDistanceFallback.Override(true);
             // Tree crowns stand on their own Rendering Layer and stay out of the bounced light (they would block it like a solid).
             gi.lightTransportRenderingLayerMask.Override(~TownLight.CrownLayer);
+            gi.lightTransportBouncePatchAllocation.Override(true);
+            TownLight.Mirrors(Get<ScreenSpaceReflectionVolumeSettings>());
             if(p.TryGet(out ExposureVolume old)){p.Remove<ExposureVolume>();UnityEngine.Object.DestroyImmediate(old,true);}     // TownLight divides the light itself
             Get<Tonemapping>().mode.Override(TonemappingMode.Neutral);
             var white=Get<WhiteBalance>();white.temperature.Override(-21);white.tint.Override(-6.1f);

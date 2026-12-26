@@ -572,14 +572,14 @@ namespace Amherst
         void Lots10Init(){
             lots10Surface=Valley.NewMaterial("Lit");
             var palette=Lots10Mesh.Palette();
-            lots10Surface.SetTexture("_BaseColorMap",palette);
+            lots10Surface.SetTexture("_BaseMap",palette);
             lots10Surface.SetColor("_BaseColor",Color.white);
             lots10Surface.SetFloat("_Smoothness",.18f);
             lots10Paint=new Material(stripeFinish){name="Lots10 paint",enableInstancing=true};
-            lots10Paint.SetTexture("_BaseColorMap",palette);
+            lots10Paint.SetTexture("_BaseMap",palette);
             Material Bed(bool grass){
                 var m=Valley.NewMaterial("Lit");
-                m.SetTexture("_BaseColorMap",Lots10Mesh.Ground(grass));m.SetColor("_BaseColor",Color.white);m.SetFloat("_Smoothness",.08f);
+                m.SetTexture("_BaseMap",Lots10Mesh.Ground(grass));m.SetColor("_BaseColor",Color.white);m.SetFloat("_Smoothness",.08f);
                 return m;
             }
             Physics.ContactModifyEvent-=Lots10NoContact;Physics.ContactModifyEvent+=Lots10NoContact;

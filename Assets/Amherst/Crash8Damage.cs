@@ -647,8 +647,8 @@ namespace Amherst
             crash8Cracks.SetPixels32(web);crash8Cracks.Apply(false,true);
             Material Cut(Texture2D map,float smooth,float metal){
                 var m=Valley.NewMaterial("LitCutout");
-                m.SetTexture("_BaseColorMap",map);m.SetColor("_BaseColor",Color.white);
-                m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",metal);m.SetFloat("_AlphaCutoff",.5f);
+                m.SetTexture("_BaseMap",map);m.SetColor("_BaseColor",Color.white);
+                m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",metal);m.SetFloat("_Cutoff",.5f);
                 return m;
             }
             crash8ScratchInk=Cut(crash8Streaks,.35f,.25f);

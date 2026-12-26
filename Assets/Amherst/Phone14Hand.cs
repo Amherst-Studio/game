@@ -10,13 +10,13 @@ namespace Amherst
         float hold14;int glassPaper14=-1;
 
         void HandStart14(){
-            var template=Resources.Load<Material>("AutoFinish");
+            var template=Valley.Template("LitEmissive");
             if(template==null)return;
             slabBody14=new Material(template){name="Phone14 body"};
             slabGlass14=new Material(template){name="Phone14 glass"};
-            slabBody14.SetTexture("_BaseColorMap",Texture2D.whiteTexture);slabBody14.SetColor("_BaseColor",new Color(.03f,.03f,.035f));
-            slabBody14.SetTexture("_EmissiveColorMap",Texture2D.blackTexture);slabBody14.SetColor("_EmissiveColor",Color.black);
-            slabGlass14.SetTexture("_BaseColorMap",Texture2D.blackTexture);
+            slabBody14.SetTexture("_BaseMap",Texture2D.whiteTexture);slabBody14.SetColor("_BaseColor",new Color(.03f,.03f,.035f));
+            slabBody14.SetTexture("_EmissionMap",Texture2D.blackTexture);LitGlow.Set(slabBody14,Color.black);
+            slabGlass14.SetTexture("_BaseMap",Texture2D.blackTexture);
             const float w=.0365f,h=.0765f,d=.0042f,e=.002f;
             slabMesh14=new Mesh{name="Phone14"};
             var p=new Vector3[24+4];var n=new Vector3[28];var uv=new Vector2[28];var body=new int[36];
@@ -56,9 +56,9 @@ namespace Amherst
             if(slab14.gameObject.activeSelf!=show)slab14.gameObject.SetActive(show);
             if(hold14<=0)return;
             if(show&&glassPaper14!=paper14){
-                glassPaper14=paper14;slabGlass14.SetTexture("_EmissiveColorMap",Icons14.Papers[paper14]);
+                glassPaper14=paper14;slabGlass14.SetTexture("_EmissionMap",Icons14.Papers[paper14]);
             }
-            if(show)slabGlass14.SetColor("_EmissiveColor",Color.white*Mathf.Lerp(1500,170,Valley.Night));
+            if(show)LitGlow.Set(slabGlass14,Color.white*Mathf.Lerp(1500,170,Valley.Night));
             float w=hold14*hold14*(3-2*hold14);
             var arm=rig.right;
             Vector3 right=walker.right,up=Vector3.up,ahead=walker.forward;
