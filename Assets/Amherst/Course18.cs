@@ -213,9 +213,16 @@ namespace Amherst
                 yield return null;
                 if(k<60)continue;
                 float near=float.PositiveInfinity;
-                foreach(var s in parkedNear){float d=(s.map-player).sqrMagnitude;if(d<near){near=d;slot=s;found=true;}}
+                foreach(var s in parkedNear){
+                    float d=(s.map-player).sqrMagnitude;
+                    if(d>=near)continue;
+                    // Only one with room behind it: in a full row the test would start inside the next parked car.
+                    var from=s.map-s.forward*(s.length*.5f+3.6f);bool room=true;
+                    foreach(var other in parkedNear)room&=(other.map-s.map).sqrMagnitude<.01f||(other.map-from).sqrMagnitude>7*7;
+                    if(room){near=d;slot=s;found=true;}
+                }
             }
-            if(!found){Course18Want(false,"no parked car near the test road");Course18Verdict("parked","none");yield break;}
+            if(!found){Course18Want(false,"no parked car with room behind it near the test road");Course18Verdict("parked","none");yield break;}
             float worst=0;string free="";
             foreach(float pace in new[]{.25f,.7f}){
                 var start=slot.map-slot.forward*(slot.length*.5f+3.6f);
