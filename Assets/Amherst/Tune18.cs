@@ -9,12 +9,14 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         VehicleTable tune18=VehicleTables.Coupe;
-        int tune18Key=int.MinValue;              // -1 coupe, -2 GT, 0..5 a street body
+        int tune18Key=int.MinValue;              // -1 coupe, -2 GT, 0 and up: a street body (Cars18.cs)
         GearSet tune18Gears;
         static readonly bool tune18Off=Valley.Has("-noride18");
         static VehicleTable[] tune18Street;
-        static readonly VehicleTable[] tune18Kind={VehicleTables.Sedan,VehicleTables.Sedan,VehicleTables.Hatchback,
-            VehicleTables.Suv,VehicleTables.Muscle,VehicleTables.Suv};
+        // In the order of Cars18.
+        static readonly VehicleTable[] tune18Kind={VehicleTables.Sedan,VehicleTables.Wagon,VehicleTables.Hatchback,VehicleTables.Pickup,
+            VehicleTables.Muscle,VehicleTables.Suv,VehicleTables.Van,VehicleTables.Taxi,VehicleTables.Police,
+            VehicleTables.Sedan,VehicleTables.Ambulance,VehicleTables.Ambulance,VehicleTables.Sedan3};
         static Vector3 Tune18V(Vec v)=>new Vector3(v.X,v.Y,v.Z);
 
         // The kind's row, with the axles and wheels of the street body itself.
@@ -33,19 +35,22 @@ namespace Amherst
             row.Com=new Vec(0,kind.Com.Y,Mathf.Lerp(axle.w,axle.z,share));
             return tune18Street[shape]=row;
         }
-        // The driver's place in each street body, measured on the model: hips, middle and radius of the
+        // The driver's place in each street body, from the model's own data: hips, middle and radius of the
         // steering wheel, floor under the pedals, and how high the eyes may be under the roof.
         bool Taken18=>street13Other&&!walking;
-        static readonly Vector3[] seat18={new Vector3(-.37f,.63f,-.12f),new Vector3(-.37f,.62f,-.12f),new Vector3(-.37f,.60f,-.17f),
-            new Vector3(-.37f,.94f,-.09f),new Vector3(-.37f,.52f,-.26f),new Vector3(-.37f,.85f,-.09f)};
-        static readonly Vector4[] wheel18={new Vector4(-.37f,.80f,.42f,.18f),new Vector4(-.37f,.78f,.425f,.175f),new Vector4(-.37f,.78f,.245f,.175f),
-            new Vector4(-.37f,1.0f,.357f,.184f),new Vector4(-.37f,.755f,.22f,.175f),new Vector4(-.37f,.925f,.395f,.19f)};
-        static readonly float[] floor18={.24f,.22f,.19f,.50f,.18f,.40f},eye18={1.29f,1.24f,1.27f,1.62f,1.17f,1.52f};
-        int Body18=>street13Type%seat18.Length;
+        Cars18Body Body18=>Cars18.Body(street13Type);
+        float Floor18=>Body18.floor;
+        float Eye18=>Body18.roofInside-.10f;
         void Cabin18(out Vector3 pelvis,out Vector3 wheel,out float radius,out float scale){
-            var w=wheel18[Body18];
-            pelvis=seat18[Body18];wheel=w;radius=w.w;scale=.90f;
+            var b=Body18;
+            pelvis=b.Seat+new Vector3(0,.11f,-.04f);wheel=b.Wheel;radius=b.wheelSize;scale=.90f;
         }
+        // Room between the seat and the lining differs a lot from car to car: lean back where it is short, and what is
+        // still missing the figure sits lower. Otherwise the head stands out of the roof.
+        float Lean18=>Mathf.Clamp((.80f-(Body18.roofInside-Body18.Seat.y))*40,0,6);
+        float seatDrop18;
+        static float Over18(CastRig rig,Vector3 origin,Vector3 up,float crown,float roof)=>
+            Mathf.Max(0,Vector3.Dot(rig.head.position-origin,up)+crown-(roof-.03f));
         // Fit the chassis to the car about to be driven. Cheap when nothing changed.
         void Tune18Fit(){
             int key=street13Other&&!walking&&!tune18Off?street13Type%tune18Kind.Length:touring?-1:-2;

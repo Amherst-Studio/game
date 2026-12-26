@@ -34,7 +34,7 @@ namespace Amherst
         string side15RaceLine="",side15RaceSub="";
         int side15RaceStamp=-1;
         Material side15ArchMat;
-        Material side15FleetGlass,side15FleetAlloy;
+        Material side15FleetGlass;
         readonly Material[] side15FleetPaint=new Material[6];
         readonly Mesh[] side15FleetPane=new Mesh[6],side15FleetTire=new Mesh[6];
         readonly float[] side15FleetRadius=new float[6],side15FleetTrack=new float[6],side15FleetFront=new float[6],side15FleetBack=new float[6];
@@ -642,7 +642,10 @@ namespace Amherst
                 if(body==null)body=side15Paint[paint];
                 r.motion.Step(in pose,side15FleetBack[shape]-side15FleetFront[shape],Valley.Dt);
                 var leaning=r.motion.Body(in pose);
-                if(shell!=null)Side15Put(shell,body,leaning);
+                if(shell!=null){
+                    Side15Put(shell,body,leaning);
+                    if(shell.subMeshCount>1)Side15Put(shell,side15Game.Side15Town.Rival18Trim(braking),leaning,1);
+                }
                 else Side15Put(side15Cube,side15Paint[paint],Matrix4x4.TRS(pos+Vector3.up*.6f,rot,new Vector3(1.8f,1.1f,4.4f)));
                 if(side15FleetGlass!=null&&side15FleetPane[shape]!=null)Side15Put(side15FleetPane[shape],side15FleetGlass,leaning);
                 Side15FleetWheels(shape,pose,rot,r.travel,in r.motion);
@@ -651,7 +654,7 @@ namespace Amherst
 
         void Side15FleetWheels(int shape,Matrix4x4 pose,Quaternion rot,float travel,in Motion18 motion){
             var tire=side15FleetTire[shape];
-            var alloy=side15FleetAlloy!=null?side15FleetAlloy:side15WheelMat;
+            var alloy=side15FleetReady&&side15Game.Side15Town.Rival18Sheet(shape)?side15Game.Side15Town.Rival18Trim(false):side15FleetPaint[0]!=null?side15FleetPaint[0]:side15WheelMat;
             if(tire==null||alloy==null){
                 var pos=pose.GetColumn(3);
                 Side15WheelAt(pos,rot,new Vector3(.78f,.34f,1.35f),travel);
@@ -718,97 +721,18 @@ namespace Amherst
         }
 
         void Side15MakeFleetLook(){
-            if(side15FleetReady)return;
+            if(side15FleetReady||side15Game==null)return;
             side15FleetReady=true;
-            var glassSrc=Resources.Load<Material>("AutoGlass");
-            if(glassSrc!=null)side15FleetGlass=new Material(glassSrc){name="side15 race glass"};
-            side15FleetAlloy=Valley.NewMaterial("Lit");
-            if(side15FleetAlloy!=null){side15FleetAlloy.SetColor("_BaseColor",new Color(.07f,.07f,.075f));side15FleetAlloy.SetFloat("_Smoothness",.35f);}
-            var src=Resources.Load<TextAsset>("Afterhours/Cars/Traffic");
-            var finish=Resources.Load<Material>("AutoFinish");
-            if(src==null||finish==null)return;
-            try{
-                using(var input=new BinaryReader(new MemoryStream(src.bytes))){
-                    if(input.ReadUInt32()!=0x32524143)return;
-                    int entries=input.ReadInt32(),stock=input.ReadInt32();
-                    if(entries<4||stock<1)return;
-                    var baseColors=new Color32[entries];
-                    var mask=new Color32[entries];
-                    for(int i=0;i<entries;i++){
-                        baseColors[i]=new Color32(input.ReadByte(),input.ReadByte(),input.ReadByte(),255);
-                        mask[i]=new Color32(input.ReadByte(),input.ReadByte(),0,input.ReadByte());
-                    }
-                    var lights=new Color32[entries];var brakes=new Color32[entries];
-                    for(int i=0;i<entries;i++)lights[i]=brakes[i]=new Color32(0,0,0,255);
-                    lights[entries-2]=brakes[entries-2]=new Color32(168,160,146,255);
-                    lights[entries-1]=new Color32(19,0,0,255);brakes[entries-1]=new Color32(255,3,1,255);
-                    for(int j=0;j<stock;j++){input.ReadByte();input.ReadByte();input.ReadByte();}
-                    Color[] rival={new Color(.72f,.18f,.14f),new Color(.16f,.28f,.62f),new Color(.82f,.74f,.28f)};
-                    var maskTex=Side15FleetTable(mask,true);
-                    var lampTex=Side15FleetTable(lights,true);
-                    var brakeTex=Side15FleetTable(brakes,true);
-                    for(int p=0;p<3;p++){
-                        var cells=(Color32[])baseColors.Clone();
-                        cells[0]=rival[p];
-                        var palette=Side15FleetTable(cells,false);
-                        side15FleetPaint[p]=Side15FleetPaintMat(finish,palette,maskTex,lampTex);
-                        side15FleetPaint[p+3]=Side15FleetPaintMat(finish,palette,maskTex,brakeTex);
-                    }
-                    for(int i=0;i<6;i++){
-                        input.ReadSingle();input.ReadSingle();
-                        side15FleetRadius[i]=input.ReadSingle();
-                        side15FleetTrack[i]=input.ReadSingle();
-                        side15FleetFront[i]=input.ReadSingle();
-                        side15FleetBack[i]=input.ReadSingle();
-                        for(int k=0;k<3;k++){
-                            Side15FleetSkip(input);
-                            var pane=Side15FleetMesh(input,entries,true,"side15 pane "+i+"/"+k,k==0);
-                            var tire=Side15FleetMesh(input,entries,false,"side15 tire "+i+"/"+k,k==0);
-                            if(k==0){side15FleetPane[i]=pane;side15FleetTire[i]=tire;}
-                        }
-                    }
-                }
-            }catch(System.Exception){}
-        }
-
-        static Texture2D Side15FleetTable(Color32[] cells,bool linear){
-            var tex=new Texture2D(cells.Length,1,TextureFormat.RGBA32,false,linear){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
-            tex.SetPixels32(cells);tex.Apply(false,true);return tex;
-        }
-
-        static Material Side15FleetPaintMat(Material template,Texture2D palette,Texture2D mask,Texture2D lamps){
-            var paint=new Material(template){enableInstancing=true};
-            paint.SetTexture("_BaseMap",palette);
-            paint.SetTexture("_MetallicGlossMap",mask);
-            paint.SetTexture("_OcclusionMap",mask);
-            paint.SetTexture("_EmissionMap",lamps);
-            LitGlow.Set(paint,Color.white*6200);
-            return paint;
-        }
-
-        static void Side15FleetSkip(BinaryReader input){
-            int n=input.ReadInt32(),len=input.ReadInt32();
-            input.BaseStream.Position+=n*32+len*2;
-        }
-
-        static Mesh Side15FleetMesh(BinaryReader input,int entries,bool pane,string name,bool keep){
-            int n=input.ReadInt32(),len=input.ReadInt32();
-            if(!keep){input.BaseStream.Position+=n*32+len*2;return null;}
-            if(n<3||len<3)return null;
-            var data=new float[n*8];
-            System.Buffer.BlockCopy(input.ReadBytes(n*32),0,data,0,n*32);
-            var p=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];
-            for(int i=0;i<n;i++){
-                int j=i*8;
-                p[i]=new Vector3(data[j],data[j+1],data[j+2]);
-                normals[i]=new Vector3(data[j+3],data[j+4],data[j+5]);
-                uv[i]=new Vector2((data[j+6]+.5f)/entries,pane?data[j+7]:.5f);
+            // Body, glass, wheels and finish are those of the town's own cars.
+            var town=side15Game.Side15Town;
+            side15FleetGlass=town.Rival18Glass;
+            for(int i=0;i<6;i++){
+                town.Rival18(i,out side15FleetPane[i],out side15FleetTire[i]);
+                var axles=town.Axles18(i);
+                side15FleetRadius[i]=axles.x;side15FleetTrack[i]=axles.y;side15FleetFront[i]=-axles.z;side15FleetBack[i]=-axles.w;
             }
-            var ids=new ushort[len];
-            System.Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
-            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
-            mesh.SetIndices(ids,MeshTopology.Triangles,0);mesh.RecalculateBounds();
-            return mesh;
+            Color[] rival={new Color(.72f,.18f,.14f),new Color(.16f,.28f,.62f),new Color(.82f,.74f,.28f)};
+            for(int p=0;p<6;p++)side15FleetPaint[p]=town.Rival18Paint(rival[p%3],p>=3);
         }
 
         internal void Side15BeginPlayProbe(){

@@ -237,6 +237,15 @@ namespace Amherst
             sheet.animation=ParticleSystemAnimationType.SingleRow;sheet.rowMode=ParticleSystemAnimationRowMode.Random;
             sheet.timeMode=ParticleSystemAnimationTimeMode.Lifetime;sheet.frameOverTime=0;sheet.startFrame=0;sheet.cycleCount=1;
             sheet.uvChannelMask=UVChannelFlags.UV0;
+            if(Store22.Puff(ink,material,out int across,out int down)){
+                // One puff over its whole life. The first frames are a hard little ball, so it starts a little later.
+                bool smoke=across==5;
+                sheet.numTilesX=across;sheet.numTilesY=down;sheet.animation=ParticleSystemAnimationType.WholeSheet;
+                sheet.frameOverTime=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,smoke?.24f:0,1,smoke?.86f:.99f));
+                // It dissolves by itself: only soften the start and the end. A frame leaves room around the puff.
+                colour.color=smoke?Fade(0,0, .08f,1, .6f,1, 1,0):Fade(0,0, .08f,1, .5f,.8f, 1,0);
+                size.size=Over(t=>1.5f*(1+(grow-1)*Mathf.Sqrt(t)));
+            }
             if(curl>0){
                 var noise=ps.noise;
                 noise.enabled=true;noise.separateAxes=false;noise.strength=curl;noise.frequency=.6f;noise.scrollSpeed=.2f;noise.damping=true;

@@ -25,11 +25,8 @@ namespace Amherst
                     if(Homecoming.Street13Closer(p,car.pose,length[car.type],width[car.type],ref gap)){type=car.type;paint=car.paint;pose=car.pose;found=true;}
                 for(int id=44;id<50;id++){
                     if(!block.elements.TryGetValue(id,out var list))continue;
-                    foreach(var at in list)if(Homecoming.Street13Closer(p,at,length[id-44],width[id-44],ref gap)){
-                        type=id-44;pose=at;found=true;
-                        // The colour Parked() in Fleet.cs gives it.
-                        int key=unchecked(Mathf.RoundToInt(at.m03*10)*73856093^Mathf.RoundToInt(at.m23*10)*19349663)&int.MaxValue;
-                        paint=key%3==0?6+key%5:key%3==1?type:(type+6)%12;
+                    foreach(var at in list)if(Homecoming.Street13Closer(p,at,length[Cars18.Stand(at)],width[Cars18.Stand(at)],ref gap)){
+                        type=Cars18.Stand(at);paint=Cars18.StandPaint(id-44,at);pose=at;found=true;
                     }
                 }
             }
@@ -131,7 +128,7 @@ namespace Amherst
             street13Look-=dt;
             if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
-            if(Feet13&&!TriumphDoor()&&street13WasWalking&&Tap(Key.F)&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
+            if(Feet13&&!TriumphDoor()&&street13WasWalking&&Tap(Key.F)&&!Board18Busy&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
             Street13OtherSubmit(dt);
         }
         // The taken car, in place of the player's own body.

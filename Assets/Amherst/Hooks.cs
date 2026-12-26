@@ -375,9 +375,11 @@ namespace Amherst
             }
             float ms=elapsed*1000,busy=Pace17Measure();
             // With no time from the card, a frame far past the pace is the only sign that it is behind.
-            if(!pace17Card&&ms>1.25f*shown)busy=Mathf.Max(busy,ms);
+            if(!pace17Card&&ms>1.25f*shown)busy=Mathf.Max(busy,Pace17Mac&&!pace19Off?3*ms:ms);
             else if(busy<=0)busy=QualitySettings.vSyncCount==0&&Application.targetFrameRate<=0?ms:.7f*aim;
             float change=Pace17Governor(ref governLoad,ref governClock,page!=0||cleanFrame||paceDisplay&&pace17Resting,busy,aim,longest,elapsed);
+            // On a Mac streets fill up again on foot only: more of them on the way would make pictures late again.
+            if(change>0&&Pace17Mac&&!walking&&!pace19Off)return;
             if(change!=0)Valley.Quality+=change;
         }
         void ReadPlayer(){

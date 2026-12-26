@@ -284,7 +284,7 @@ namespace Amherst
                 // A short surveyed tree (e.g. 7327 at 5.03 m) still needs
                 // its trunk mesh. The brush substitution has no trunk.
                 brushRange=(id>=24||(!yardRoot&&m.m11<.35f))?(bank?355:157):0;
-                model13=shrub>0?Shrub13(shrub,m.m03,m.m23):brushRange==0?Street13(Pick13(species,m.m03,m.m23,trim),species,planted):(byte)0;
+                model13=shrub>0?Shrub13(shrub,m.m03,m.m23):brushRange==0?Pick13(species,m.m03,m.m23,trim):(byte)0;
             }
         }
         class Block {
@@ -1028,7 +1028,7 @@ namespace Amherst
             return Inside(objectPlanes,c.x,c.y,c.z,Mathf.Sqrt(x*x+y*y+z*z));
         }
         void GatherGrove(List<Tree> grove,Vector3 eye){
-            Street18Sweep(eye);
+            Trees18Sweep(eye);
             foreach(var tree in grove){
                 var m=tree.pose;
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;

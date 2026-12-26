@@ -30,6 +30,7 @@ namespace Amherst
         RenderTexture skyCube;
         float ambientRead;
         Material skyBlend,skyBox,starMaterial,moonMaterial;
+        bool storeOvercast;
         Mesh starMesh,moonMesh;
         CommandBuffer skyCommands;
         MaterialPropertyBlock faceBlock;
@@ -49,7 +50,9 @@ namespace Amherst
             var starShader=Resources.Load<Shader>("NightSky");
             var box=Resources.Load<Material>("TownLight/SkyCube");   // Unity's Skybox/Cubemap, turned as SkyBlend.shader writes the cube
             var high=Resources.Load<Texture2D>("TownLight/HighSky");var low=Resources.Load<Texture2D>("TownLight/LowSky");
-            var grey=Resources.Load<Cubemap>("kloofendal_overcast_puresky");
+            var grey=Store22.Load<Cubemap>("TreasureIslandWhiteBalancedNoSun");
+            storeOvercast=grey!=null;
+            if(!storeOvercast)grey=Resources.Load<Cubemap>("kloofendal_overcast_puresky");
             if(blendShader==null||starShader==null||box==null||high==null||low==null||grey==null){
                 Debug.LogError("AMHERST light: sky resources missing");return;
             }
@@ -263,7 +266,9 @@ namespace Amherst
             float golden=1-Ramp(14,26,el);
             bake[0]=Vector4.one*(G15.Get("skyphoto",.8f)*light*fair*(1-golden)/TownLight.HighLight);
             bake[1]=Vector4.one*(G15.Get("skylow",.6f)*light*fair*golden/TownLight.LowLight);
-            bake[2]=Vector4.one*(light*grey/TownLight.GreyLight);
+            // Cosine-weighted integral of the visible cap of the sunless EXR, in linear Rec.709.
+            bake[2]=Vector4.one*(light*grey/(storeOvercast?1.787f:TownLight.GreyLight));
+            bake[2].w=storeOvercast?1.05f:0;
             // Each clear sky stands where its hours need the sun: the high one south, the low one east or west.
             bool morning=dayHour<SolarNoon;
             var side=TownLight.SunAt(morning?8.4f:16.8f);
