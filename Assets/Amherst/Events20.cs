@@ -123,7 +123,7 @@ namespace Amherst
         GUIContent events20BubbleContent;
 
         // Per-encounter scratch state for Events20 kinds.
-        int events20Cause,events20ChantTurn,events20SubStep,events20Honks,events20SuitFolk=-1,events20CounterFolk=-1;
+        int events20Cause,events20ChantTurn,events20SubStep,events20Honks,events20SuitFolk=-1,events20CounterFolk=-1,events20MarchSec=-1;
         bool events20PlayerSign,events20Honked,events20Fought,events20Crashed,events20Prevented,events20Asking;
         float events20Timer,events20ChantClock,events20AirClock,events20MarchClock,events20EndClock;
         Vector2 events20Center,events20RampAt,events20CrashAt;
@@ -160,16 +160,16 @@ namespace Amherst
             events20Crashed=false;events20Prevented=false;events20Asking=false;
             events20Timer=0;events20ChantClock=1.2f;events20AirClock=0;events20MarchClock=0;events20EndClock=0;
             events20ProbeHorn=false;events20ProbeFight=false;events20ProbeAir=false;events20ProbeChoice=-1;
-            events20ChantTurn=0;
+            events20ChantTurn=0;events20MarchSec=-1;
             if(kind==Events20Mugger)Mugger20ResetState(force);
         }
 
         void Events20Clear(string why){
-            Mugger20Clear();
+            Mugger20Clear(why);
             for(int i=0;i<Events20CarMax;i++)events20Cars[i]=default;
             for(int i=0;i<Events20BubbleMax;i++)events20Bubbles[i]=default;
             events20PlayerSign=false;events20Asking=false;events20Fought=false;events20Honked=false;
-            events20Crashed=false;events20Prevented=false;events20EndClock=0;
+            events20Crashed=false;events20Prevented=false;events20EndClock=0;events20MarchSec=-1;
             events20SuitFolk=-1;events20CounterFolk=-1;
             events20ProbeHorn=false;events20ProbeFight=false;events20ProbeAir=false;events20ProbeChoice=-1;
             Events20DropRamp();
@@ -232,26 +232,28 @@ namespace Amherst
             if(Events20FootSafe(game,fallback)){safe=fallback;return true;}
             return false;
         }
-        // Walk while avoiding buildings and vehicle lanes.
-        internal bool Events20WalkFoot(Homecoming game,ref Vector2 at,ref float face,Vector2 to,float pace,float dt){
+        // Walk while avoiding buildings and (unless allowRoad) vehicle lanes.
+        internal bool Events20WalkFoot(Homecoming game,ref Vector2 at,ref float face,Vector2 to,float pace,float dt,bool allowRoad=false){
             var v=to-at;float left=v.magnitude;
             if(left<.4f)return true;
             float step=Mathf.Min(left,pace*dt),want=WorldData.Heading(v);
             bool onRoad=Events20OnRoad(game,at);
             bool stuck=!game.Events16Clear(at);
-            for(int i=0;i<9;i++){
-                float turn=want+(i==0?0:(i+1)/2*((i&1)==1?.75f:-.75f));
-                var next=at+WorldData.Direction(turn)*step;
-                if(Events20FootSafe(game,next)){
-                    at=next;face+=Mathf.Clamp(Events16Angle(face,turn),-8f*dt,8f*dt);
-                    return false;
-                }
-            }
-            if(onRoad||stuck){
+            if(!allowRoad){
                 for(int i=0;i<9;i++){
                     float turn=want+(i==0?0:(i+1)/2*((i&1)==1?.75f:-.75f));
                     var next=at+WorldData.Direction(turn)*step;
-                    if(game.Events16Clear(next)||stuck&&!game.Events16Indoors(next)){
+                    if(Events20FootSafe(game,next)){
+                        at=next;face+=Mathf.Clamp(Events16Angle(face,turn),-8f*dt,8f*dt);
+                        return false;
+                    }
+                }
+            }
+            if(allowRoad||onRoad||stuck){
+                for(int i=0;i<9;i++){
+                    float turn=want+(i==0?0:(i+1)/2*((i&1)==1?.75f:-.75f));
+                    var next=at+WorldData.Direction(turn)*step;
+                    if(game.Events16Resident(next)&&(game.Events16Clear(next)||stuck&&!game.Events16Indoors(next))){
                         at=next;face+=Mathf.Clamp(Events16Angle(face,turn),-8f*dt,8f*dt);
                         return false;
                     }

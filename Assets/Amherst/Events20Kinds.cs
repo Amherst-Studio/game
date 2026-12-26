@@ -271,7 +271,11 @@ namespace Amherst
             if(events16Kind==Events20Protest&&!events20Fought){
                 // Punch on foot or plow into the crowd -> starts a fight everyone regrets.
                 bool punched=events20ProbeFight||(game.Events16Walking&&game.Events20PunchedNow&&Events20NearProtester(game,3.2f));
-                bool rammed=!game.Events16Walking&&Mathf.Abs(game.Events16Speed)>3.5f&&Events20NearProtester(game,2.6f);
+                bool hit=game.Events16Impacts!=events16Hits;
+                if(hit)events16Hits=game.Events16Impacts;
+                bool rammed=!game.Events16Walking&&(
+                    (hit&&game.Events16LastDv>3f&&Events20NearProtester(game,3.5f))
+                    ||(Mathf.Abs(game.Events16Speed)>3.5f&&!Events20OnRoad(game,game.Events16Player)&&Events20NearProtester(game,1.4f)));
                 if(punched||rammed){events20ProbeFight=false;Events20StartProtestFight(game);return true;}
                 // Honk from car -> cheers!
                 bool honk=events20ProbeHorn||(!game.Events16Walking&&Events16TapUse(game)&&(game.Events16Player-events16At).sqrMagnitude<30f*30f);
@@ -291,7 +295,12 @@ namespace Amherst
         bool Events20NearProtester(Homecoming game,float rad){
             float r2=rad*rad;
             var me=game.Events16Player;
-            for(int i=0;i<Events16FolkMax;i++)if(events16Folk[i].on&&(events16Folk[i].at-me).sqrMagnitude<r2)return true;
+            for(int i=0;i<Events16FolkMax;i++){
+                if(!events16Folk[i].on||events16Folk[i].down)continue;
+                byte r=events16Folk[i].role;
+                if(r!=Events20RoleProtester&&r!=Events20RoleCounter)continue;
+                if((events16Folk[i].at-me).sqrMagnitude<r2)return true;
+            }
             return false;
         }
 
@@ -351,6 +360,7 @@ namespace Amherst
             Events16FolkAdd(Events20RoleOfficer,copA,WorldData.Heading(center-copA),copTint);
             Events16FolkAdd(Events20RoleOfficer,copB,WorldData.Heading(center-copB),copTint);
             events16At=center;events16Mark=center;events16Goal=center;
+            events16Hits=game.Events16Impacts;
             events20ChantClock=.6f;
         }
 
@@ -502,7 +512,7 @@ namespace Amherst
                     if(!game.Events16Walking){Events20ProtestHonk(game);events16Joined=false;return;}
                     if(Events20NearSuit(game)){Events20ProtestBribe(game);return;}
                     // Join the protest and carry a sign!
-                    events20PlayerSign=true;events20MarchClock=0;events16Phase=1;
+                    events20PlayerSign=true;events20MarchClock=0;events20MarchSec=12;events16Phase=1;
                     events16GoalLine="March with the sign  12 s";
                     Events16Say("Protester","Hell yeah! Grab a sign and stay loud!",3f);
                     break;
@@ -809,14 +819,18 @@ namespace Amherst
                 if((game.Events16Player-events20Center).sqrMagnitude<18f*18f){
                     events20MarchClock+=dt;
                     int left=Mathf.CeilToInt(Mathf.Max(0,12f-events20MarchClock));
-                    events16GoalLine="March with the sign  "+left+" s";
+                    if(left!=events20MarchSec){
+                        events20MarchSec=left;
+                        events16GoalLine="March with the sign  "+left+" s";
+                    }
                     if(events20MarchClock>=12f){
                         events20PlayerSign=false;
                         Events16Say("Protester","You've got lungs, pal! Best marcher out here.",3f);
                         Events16Finish(game,0,12,"protest march");
                     }
                 }else{
-                    events16GoalLine="Stay near the march!";
+                    if(events20MarchSec!=-2){events20MarchSec=-2;events16GoalLine="Stay near the march!";}
+                    if(events16Play>60f){Events20FailKind(game,"protest left");return;}
                 }
             }
         }
@@ -825,6 +839,11 @@ namespace Amherst
             "YOU BACKED RIGHT INTO ME!","IT'S A LEASE, KEVIN!","THAT DENT WAS ALREADY THERE!","I HAVE DASHCAM, YOU PSYCHOPATH!"
         };
         void Events20TickDent(Homecoming game,float dt){
+            if(events20Asking&&((game.Events16Player-events16At).sqrMagnitude>30f*30f||events16Play>25f)){
+                Events16Say("Driver A","Forget it! You're as useless as this guy's blinker!",2.8f);
+                Events16Clear("no answer");
+                return;
+            }
             events20ChantClock-=dt;
             if(events20ChantClock<=0&&!events20Asking){
                 events20ChantClock=2.9f;
@@ -943,6 +962,11 @@ namespace Amherst
         void Events20TickCousin(Homecoming game,float dt){
             int c=Events16FindFolk(Events20RoleOther);
             if(c<0)return;
+            if(events20Asking&&((game.Events16Player-events16Folk[c].at).sqrMagnitude>30f*30f||events16Play>25f)){
+                Events16Say("Cousin","Silent treatment, Donny?! Fine, I'm telling Aunt Linda!",2.8f);
+                Events16Clear("no answer");
+                return;
+            }
             var to=game.Events16Player-events16Folk[c].at;
             if(to.sqrMagnitude>3.4f*3.4f&&to.sqrMagnitude<24f*24f&&!events20Asking){
                 events16Folk[c].goal=game.Events16Player;
@@ -1007,8 +1031,9 @@ namespace Amherst
             events20Prevented=true;
             for(int i=0;i<2;i++)if(events20Cars[i].on){events20Cars[i].speed=0;events20Cars[i].braking=true;events20Cars[i].parked=true;}
             Events20BubbleSay(0,"IMPOSSIBLE! YOU BROKE THE TIMELINE!",3f);
-            Events16Say("Prophet","You stopped the crash?! Take forty bucks, time-witch!",3.2f);
-            Events16Finish(game,40,10,"prophet prevented");
+            int payout=events16Stake>0?events16Stake*2:0;
+            Events16Say("Prophet",payout>0?"You stopped the crash?! Take forty bucks, time-witch!":"You stopped the crash?! No bet, no cash—still, respect, time-witch.",3.2f);
+            Events16Finish(game,payout,10,"prophet prevented");
         }
 
         void Events20TickProphet(Homecoming game,float dt){
@@ -1033,7 +1058,7 @@ namespace Amherst
                     game.Events20CrashSound(events20CrashAt);
                     Events20BubbleSay(0,"BEHOLD! THE TRAFFIC ORACLE NEVER MISSES!",3f);
                     if(events16Phase==1){
-                        Events16Say("Prophet","HAHA! Told you! Thanks for the twenty, skeptic!",4.2f);
+                        Events16Say("Prophet",events16Stake>0?"HAHA! Told you! Thanks for the twenty, skeptic!":"HAHA! Told you! Good thing you had no twenty to lose!",4.2f);
                     }else{
                         Events16Say("Prophet","Next Tuesday: a wagon hits a mailbox. Remember me.",4.2f);
                     }
@@ -1089,6 +1114,7 @@ namespace Amherst
         internal void Events20ProbeAdvanceMarch(float sec){events20MarchClock+=sec;}
         internal void Events20ProbeAdvanceTimer(float sec){events20Timer+=sec;}
         internal void Events20ProbeAdvanceAge(float sec){events16Age+=sec;}
+        internal void Events20ProbeAdvancePlay(float sec){events16Play+=sec;}
         internal Vector2 Events20SuitAt=>events20SuitFolk>=0&&events16Folk[events20SuitFolk].on?events16Folk[events20SuitFolk].at:events16At;
         internal bool Events20HasRamp=>events20RampGo!=null;
         internal int Events20FolkCountNow{
