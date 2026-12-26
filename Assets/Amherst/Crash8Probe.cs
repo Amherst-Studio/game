@@ -37,7 +37,7 @@ namespace Amherst
         Material crash8Probing;
         // One step of driving. The bill for the hits is not part of these checks: at zero the player
         // is taken to the clinic, on foot, in the middle of a test.
-        void Crash8Motor(float gas,float turn,bool hand){street13Health=Street13MaxHealth;Motor(Step,gas,turn,hand);}
+        void Crash8Motor(float gas,float turn,bool hand){street13Health=1e6f;Motor(Step,gas,turn,hand);street13Health=Mathf.Min(street13Health,Street13MaxHealth);}
         void Crash8Clear(){
             foreach(var go in crash8Props)if(go)DestroyImmediate(go);
             crash8Props.Clear();crash8Walls.Clear();
