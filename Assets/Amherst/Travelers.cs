@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -15,41 +14,18 @@ namespace Amherst {
         CastRig[] travelers;
         CastRig activePerson;
 
-        readonly struct JointPose {
-            public readonly Vector3 p;
-            public readonly Quaternion q;
-            public JointPose(BinaryReader r){
-                p=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
-                q=new Quaternion(r.ReadSingle(),r.ReadSingle(),r.ReadSingle(),r.ReadSingle()).normalized;
-            }
-            public JointPose(JointPose a,JointPose b,float t){
-                p=Vector3.LerpUnclamped(a.p,b.p,t);
-                q=Quaternion.LerpUnclamped(a.q,b.q,t);
-            }
-        }
+        // One of the library's clips on one body, for the places that lay clips over each other.
         sealed class MotionTrack {
             public readonly float duration;
-            readonly int joints,count;
-            public readonly JointPose[] samples;
-            public MotionTrack(BinaryReader reader,int size){
-                joints=size;count=reader.ReadInt32();duration=reader.ReadSingle();
-                if(count<1||count>4096||!(duration>0))throw new InvalidDataException("Traveler track length");
-                samples=new JointPose[joints*count];
-                for(int i=0;i<samples.Length;i++)samples[i]=new JointPose(reader);
-            }
-            public void Apply(Transform[] skeleton,float phase,float weight=1,float amplitude=1){
+            readonly People20Rig rig;readonly Folk9Clip clip;
+            readonly Folk9Pose pose=new Folk9Pose();
+            public MotionTrack(People20Rig rig,Folk9Clip clip){this.rig=rig;this.clip=clip;duration=clip.length;}
+            // weight: over the pose that is there. amplitude under 1: only a quiet stretch of the clip.
+            public void Apply(float phase,float weight=1,float amplitude=1){
                 if(weight<=0)return;
-                float f=Mathf.Repeat(phase,1)*count;
-                int k=Mathf.Min(count-1,(int)f),a=k*joints,b=((k+1)%count)*joints;
-                for(int j=0;j<joints;j++){
-                    JointPose pose=new JointPose(samples[a+j],samples[b+j],f-k);
-                    if(amplitude<1)pose=new JointPose(samples[j],pose,amplitude);
-                    Transform bone=skeleton[j];
-                    if(weight>=1)bone.SetLocalPositionAndRotation(pose.p,pose.q);
-                    else bone.SetLocalPositionAndRotation(
-                        Vector3.LerpUnclamped(bone.localPosition,pose.p,weight),
-                        Quaternion.LerpUnclamped(bone.localRotation,pose.q,weight));
-                }
+                float at=amplitude<1?.2f+.02f*Mathf.Sin(phase*2*Mathf.PI):clip.cycle>0?clip.Phase(phase):phase;
+                if(weight>=1||rig.last==null){pose.Begin();pose.Add(clip,at,1);pose.Apply(rig);}
+                else{var under=rig.last;under.Over(clip,at,weight);under.Apply(rig);}
             }
         }
         sealed class BodySide {
@@ -104,22 +80,27 @@ namespace Amherst {
             public int glance,blink;
             public float lookTime,blinkTime,posture;
             public Vector2 eyes,nod;
-            public readonly Transform[] joints;
             public readonly MotionTrack idle,walk,run,seat;
             public readonly Dictionary<string,Transform> named=new Dictionary<string,Transform>();
             public readonly BodySide left,right;
-            // A townsperson (Folk9.cs): no sampled tracks of its own.
+            public readonly People20Rig person;
             public CastRig(GameObject prefab,Transform store,int id){
                 body=UnityEngine.Object.Instantiate(prefab,store,false).transform;
                 body.gameObject.SetActive(false);
-                foreach(var joint in body.GetComponentsInChildren<Transform>(true))
-                    if(joint.name.StartsWith("Bip01",StringComparison.Ordinal))named.Add(joint.name,joint);
+                person=body.GetComponent<People20Rig>();
+                person.Name(named);
                 pelvis=named["Bip01 Pelvis"];head=named["Bip01 Head"];spine=named["Bip01 Spine1"];
+                glance=Mathf.Abs(id)*2%glances.Length;blink=Mathf.Abs(id)%blinkGaps.Length;blinkTime=2.27f+blink*.85f;posture=id*2.1f;
                 left=new BodySide(named,body,-1);right=new BodySide(named,body,1);
+                var set=people20.sets[person.female?1:0];
+                idle=new MotionTrack(person,set["idle_neutral_01"]);walk=new MotionTrack(person,set["walk_neutral"]);
+                run=new MotionTrack(person,set["run_neutral"]);seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
                 Cull(body,pelvis);
             }
+            // Traveler 0 is the hero, the others are townspeople.
+            public CastRig(int id,Transform store):this(People20Traveler(id),store,id){}
             static void Cull(Transform body,Transform pelvis){
-                var skin=body.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                foreach(var skin in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
                 skin.updateWhenOffscreen=false;
                 skin.skinnedMotionVectors=true;
                 skin.motionVectorGenerationMode=MotionVectorGenerationMode.Object;
@@ -129,40 +110,7 @@ namespace Amherst {
                 var size=boundRoot.lossyScale;
                 var extent=new Vector3(2.9f/Mathf.Abs(size.x),2.9f/Mathf.Abs(size.y),2.9f/Mathf.Abs(size.z));
                 skin.localBounds=new Bounds(boundRoot.InverseTransformPoint(pelvis.position),extent);
-            }
-            // 'source' (an already loaded rig of the same person) lends its sampled
-            // tracks, so pedestrians do not parse the pose files again.
-            public CastRig(int id,Transform store,CastRig source=null){
-                const string path="Afterhours/People/";
-                var prefab=Resources.Load<GameObject>(path+"Traveler"+id);
-                var file=source==null?Resources.Load<TextAsset>(path+"poses"+id):null;
-                if(!prefab||(source==null&&!file))throw new InvalidDataException("Missing baked Traveler "+id);
-                body=UnityEngine.Object.Instantiate(prefab,store,false).transform;
-                body.gameObject.SetActive(false);
-                foreach(var joint in body.GetComponentsInChildren<Transform>(true))
-                    if(joint.name.StartsWith("Bip01",StringComparison.Ordinal))named.Add(joint.name,joint);
-                if(source!=null){
-                    joints=new Transform[source.joints.Length];
-                    for(int j=0;j<joints.Length;j++)joints[j]=named[source.joints[j].name];
-                    idle=source.idle;walk=source.walk;run=source.run;seat=source.seat;
-                }else using(var reader=new BinaryReader(new MemoryStream(file.bytes,false))){
-                    int n=reader.ReadInt32();
-                    if(n!=named.Count)throw new InvalidDataException("Traveler skeleton mismatch "+id);
-                    joints=new Transform[n];
-                    for(int j=0;j<n;j++)joints[j]=named[reader.ReadString()];
-                    idle=new MotionTrack(reader,n);walk=new MotionTrack(reader,n);
-                    run=new MotionTrack(reader,n);seat=new MotionTrack(reader,n);
-                    if(reader.BaseStream.Position!=reader.BaseStream.Length)
-                        throw new InvalidDataException("Unexpected data after Traveler "+id);
                 }
-                if(file)Resources.UnloadAsset(file);
-                idle.Apply(joints,0);
-                pelvis=named["Bip01 Pelvis"];head=named["Bip01 Head"];
-                spine=named["Bip01 Spine1"];
-                glance=id*2;blink=id;blinkTime=2.27f+id*.85f;
-                posture=id*2.1f;
-                left=new BodySide(named,body,-1);right=new BodySide(named,body,1);
-                Cull(body,pelvis);
             }
         }
         void CreateTravelers(){
@@ -223,47 +171,15 @@ namespace Amherst {
                     return;
                 }
                 if(Move10Active&&Move10PoseBody(rig,dt)){Attention(rig,dt,0);Hold14(rig,dt);return;}
-                if(folk9Walker)stair=Folk9Stroll(rig,dt);else{
-                // The collision body stops immediately. Let the swing leg
-                // finish its arc before returning to a planted idle.
-                if(pace<gaitBlend&&landingSide==0&&gaitBlend>.55f){
-                    Vector3 diff=rig.left.ankle.position-rig.right.ankle.position;
-                    landingSide=diff.y-.12f*Vector3.Dot(walker.forward,diff)>0?-1:1;
-                }
-                gaitBlend=Mathf.Max(pace,gaitBlend-dt*5);
-                if(gaitBlend<=pace)landingSide=0;
-                float arc=landingSide==0?0:Mathf.Sin(Mathf.PI*gaitBlend);
-                landingLift=.078f*arc*arc;
-                float phase=stride/(2*Mathf.PI);
-                float drive=Mathf.SmoothStep(0,1,gaitBlend);
-                float sprint=Mathf.SmoothStep(0,1,runWeight);
-                if(drive<1)rig.idle.Apply(rig.joints,idleTime/rig.idle.duration);
-                if(drive>0){
-                    // Weights after the two successive interpolations are
-                    // 1-drive, drive*(1-sprint), drive*sprint.
-                    float running=drive*sprint;
-                    if(running<1)rig.walk.Apply(rig.joints,phase,(drive-running)/(1-running));
-                    rig.run.Apply(rig.joints,phase,running);
-                    // Keep the opposite arm forward when the stair solver
-                    // plants each shoe. Ordinary stride keeps advancing.
-                    if(floor==null&&sprint<1){
-                        float stairs=town.HawthornCadence(walker.position,walker.forward,out float cycle,out float grade);
-                        if(stairs>0){
-                            float blend=drive*(1-sprint)*stairs;
-                            rig.walk.Apply(rig.joints,cycle,blend);
-                            stair=blend*grade;
-                        }
-                    }
-                }
-                }
+                stair=Folk9Stroll(rig,dt);
                 PlantFeet(rig,dt);
-                Move10Settle(rig,dt);
             }else{
                 seatTime=Mathf.Repeat(seatTime+dt,rig.seat.duration);
                 SeatTraveler(rig,seatTime/rig.seat.duration);
             }
             Attention(rig,dt,stair);
             if(walking){SkipGesture(rig);Hold14(rig,dt);}
+            Board18Pose(rig);
         }
 
         // Yaw, pitch and seconds to hold. Eyes lead a change of attention,
@@ -351,7 +267,7 @@ namespace Amherst {
                 float baseY=game.walker.position.y;
                 float lift=game.landingSide==side.sign?game.landingLift:0;
                 bool down=false;
-                var pin=game.folk9Walker?game.Folk9Pin(side,a,b,baseY,out lift,out down):side.PinToe(b,Mathf.Max(lift,b.y-side.toeHeight-baseY));
+                var pin=game.Folk9Pin(side,a,b,baseY,out lift,out down);
                 a+=pin;b+=pin;
                 float floor=game.FootSurface(a),toeFloor=game.FootSurface(b);
                 var sole=Vector3.ProjectOnPlane(b-a,Vector3.up);
@@ -393,28 +309,13 @@ namespace Amherst {
         void PlantFeet(CastRig rig,float dt){
             var left=new FootTarget(this,rig.left);
             var right=new FootTarget(this,rig.right);
-            // Shift the hips over a supporting foot and let the spine and
-            // elbows settle. Do this between measuring and solving the feet.
-            if(gaitBlend<1&&!folk9Walker){
-                rig.posture=Mathf.Repeat(rig.posture+dt*.74f,Mathf.PI*2);
-                float rest=1-Mathf.SmoothStep(0,1,gaitBlend);
-                float bias=traveler==0?-.48f:traveler==1?.24f:.58f;
-                float weight=bias+.41f*Mathf.Sin(rig.posture);
-                var rightAxis=walker.right;
-                rig.pelvis.position+=rest*(rightAxis*(.035f*weight)-Vector3.up*.009f);
-                rig.pelvis.rotation=Quaternion.AngleAxis(weight*rest*5,Vector3.up)*rig.pelvis.rotation;
-                rig.spine.rotation=Quaternion.AngleAxis(weight*rest*-8,Vector3.up)*
-                    Quaternion.AngleAxis(weight*rest*2,walker.forward)*rig.spine.rotation;
-                rig.left.RestArm(rightAxis,12-10*weight,rest);
-                rig.right.RestArm(rightAxis,12+10*weight,rest);
-            }
             // The lower planted foot limits how far down the hips can sit
             // before reaching the leg extension limit.
             float low=Mathf.Min(left.bodyRise,right.bodyRise);
             float high=Mathf.Max(left.bodyRise,right.bodyRise);
             float rise=Mathf.Clamp((low+high)*.39f,-.155f,.155f);
             rig.body.position+=Vector3.up*rise;
-            if(folk9Walker)rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,left.goal),Folk9Drop(rig.right,right.goal));
+            rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,left.goal),Folk9Drop(rig.right,right.goal));
             SetFoot(rig.left,left);SetFoot(rig.right,right);FootHooks(rig);
         }
 
@@ -435,12 +336,12 @@ namespace Amherst {
             driver.SetLocalPositionAndRotation(seat,Quaternion.Euler(pitch,0,0));
             // Retain the breathing and gaze, attenuate large sideways
             // gestures from the original freely seated chair performance.
-            rig.seat.Apply(rig.joints,phase,1,.32f);
+            rig.seat.Apply(phase,1,.32f);
             // Keep the pelvis on its cushion even as the chair idle shifts.
             rig.body.position+=driver.position-rig.pelvis.position;
             rig.head.rotation=car.rotation*Quaternion.Euler(-pitch-2,steering*7,0)*
                 Quaternion.Inverse(car.rotation)*rig.head.rotation;
-            var rim=Quaternion.Euler(20,0,0)*Quaternion.AngleAxis(CabinSteer,Vector3.forward);
+            var rim=(Taken18?Quaternion.LookRotation(-Cars18.V(Body18.wheelAxis)):Quaternion.Euler(20,0,0))*Quaternion.AngleAxis(CabinSteer,Vector3.forward);
             Vector3 midpoint=car.TransformPoint(wheel);
             var frame=car.rotation*rim;
             var x=radius*(frame*Vector3.right);
@@ -471,7 +372,7 @@ namespace Amherst {
         }
         void Pedal(BodySide side,Vector3 seat){
             bool touring=this.touring||Taken18;
-            Vector3 foot=new Vector3(seat.x+side.sign*(touring?.123f:.104f),Taken18?floor18[Body18]+.11f:touring?.254f:.209f,
+            Vector3 foot=new Vector3(seat.x+side.sign*(touring?.123f:.104f),Taken18?Floor18+.11f:touring?.254f:.209f,
                 seat.z+(touring?.633f:.596f)+(side.sign<0?-.037f:0));
             Reach(side.thigh,side.knee,side.ankle,car.TransformPoint(foot),car.up+.1f*side.sign*car.right);
             side.ankle.rotation=car.rotation*Quaternion.Euler(-32,side.sign*4,0)*side.restFoot;

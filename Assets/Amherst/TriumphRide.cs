@@ -449,7 +449,7 @@ namespace Amherst
             if(onFootView)return;
             if(rig.body.parent!=walker)rig.body.SetParent(walker,false);
             rig.body.localPosition=Vector3.zero;rig.body.localRotation=Quaternion.identity;
-            rig.seat.Apply(rig.joints,0);
+            rig.seat.Apply(0);
             Vector3 up=turn*Vector3.up,right=turn*Vector3.right,ahead=turn*Vector3.forward;
             rig.pelvis.position+=walker.TransformPoint(new Vector3(0,.87f,-.38f))-rig.pelvis.position;
             var chest=rig.head.position-rig.pelvis.position;

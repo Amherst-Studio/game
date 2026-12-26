@@ -1,137 +1,117 @@
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
 
 namespace Amherst
 {
-    // The Rocketbox motion library cooked by Editor/Folk9Bake.cs, a pose buffer
-    // that blends clips without touching transforms, and the body it drives.
+    // Epic's animations on MetaHuman bodies through Unity's Humanoid system. A pose is a
+    // weighted set of clips; a body plays it with an Animator and an animation mixer.
     internal sealed class Folk9Clip
     {
         public string name;
-        public float fps,length,cycle;   // cycle: metres travelled per loop, 0 for in-place clips
-        public int count;
-        public short[] turn;             // count * bones * 4
-        public Vector3[] root,hips;
+        public AnimationClip clip;
+        public float length,cycle;       // cycle: metres per stride (two steps), 0 for clips that stay put
+        public int strides=1;            // how many strides one pass of a loop holds
+        public float offset;             // where in the clip the left foot first lands
+        public float[] stride;           // which stride the feet are in, at the same moments as travel
+        public float Speed=>cycle*strides/length;
+        public float Phase(float strideCount)=>Mathf.Repeat(strideCount/strides+offset,1);
         public byte[] contact;           // bit 0 left foot down, bit 1 right
-        public byte Contact(float phase)=>contact[Mathf.Min(count-1,(int)(Mathf.Repeat(phase,1)*count))];
+        public float[] travel;
+        public byte Contact(float phase)=>contact.Length==0?(byte)3:contact[Mathf.Min(contact.Length-1,(int)(Mathf.Repeat(phase,1)*contact.Length))];
+        static float At(float[] line,float phase){
+            if(line==null||line.Length<2)return 0;
+            float at=Mathf.Clamp01(phase)*(line.Length-1);
+            int a=Mathf.Min(line.Length-2,(int)at);
+            return Mathf.Lerp(line[a],line[a+1],at-a);
+        }
+        // Metres covered from the start of the clip to a moment in it (0..1), and the reverse.
+        public float Travelled(float phase)=>At(travel,phase);
+        public float StrideAt(float phase)=>At(stride,phase);
+        public float PhaseAt(float metres){
+            int a=0,b=travel.Length-1;
+            if(b<1||metres>=travel[b])return 1;
+            while(b-a>1){int m=(a+b)/2;if(travel[m]<=metres)a=m;else b=m;}
+            return (a+Mathf.InverseLerp(travel[a],travel[b],metres))/(travel.Length-1);
+        }
     }
     internal sealed class Folk9Library
     {
         public sealed class Set {
-            public string[] bones;
-            public float hip;
             public readonly Dictionary<string,Folk9Clip> clips=new Dictionary<string,Folk9Clip>();
             public Folk9Clip this[string name]=>clips.TryGetValue(name,out var c)?c:clips["idle_neutral_01"];
         }
-        public readonly Set[] sets=new Set[2];   // 0 male, 1 female
-        public long Bytes;
+        public readonly Set[] sets={new Set(),new Set()};   // 0 male, 1 female
+        public People20Library source;
         public static Folk9Library Load(){
-            var asset=Resources.Load<TextAsset>("Folk9/clips");
-            if(!asset)return null;
-            var library=new Folk9Library();
-            using(var r=new BinaryReader(new MemoryStream(asset.bytes,false)))
-                for(int g=0;g<2;g++){
-                    var set=library.sets[g]=new Set();
-                    set.bones=new string[r.ReadInt32()];
-                    for(int i=0;i<set.bones.Length;i++)set.bones[i]=r.ReadString();
-                    set.hip=r.ReadSingle();
-                    int clips=r.ReadInt32();
-                    for(int c=0;c<clips;c++){
-                        var clip=new Folk9Clip{name=r.ReadString(),fps=r.ReadSingle(),length=r.ReadSingle(),cycle=r.ReadSingle(),count=r.ReadInt32()};
-                        int n=set.bones.Length;
-                        clip.turn=new short[clip.count*n*4];clip.root=new Vector3[clip.count];clip.hips=new Vector3[clip.count];clip.contact=new byte[clip.count];
-                        for(int k=0;k<clip.count;k++){
-                            for(int i=0;i<n*4;i++)clip.turn[k*n*4+i]=r.ReadInt16();
-                            clip.root[k]=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
-                            clip.hips[k]=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
-                            clip.contact[k]=r.ReadByte();
-                        }
-                        library.Bytes+=clip.turn.Length*2+clip.count*25;
-                        set.clips[clip.name]=clip;
-                    }
-                }
-            Resources.UnloadAsset(asset);
+            var source=Resources.Load<People20Library>("People20/library");
+            if(!source||source.hero==null||!source.hero.prefab||source.people.Length==0)return null;
+            var library=new Folk9Library{source=source};
+            foreach(var c in source.clips){
+                if(!c.clip)continue;
+                var clip=new Folk9Clip{name=c.name,clip=c.clip,length=c.clip.length,cycle=c.cycle,contact=c.contact,travel=c.travel,strides=Mathf.Max(1,c.strides),offset=c.offset,stride=c.stride};
+                if(c.gender!=1)library.sets[0].clips[c.name]=clip;
+                if(c.gender!=0)library.sets[1].clips[c.name]=clip;
+            }
             return library;
         }
     }
-    // A running weighted blend: Begin, Add each layer, then Apply to a body.
+    // A weighted blend: Begin, Add each layer, then Apply to a body.
     internal sealed class Folk9Pose
     {
-        readonly Quaternion[] q=new Quaternion[128];
-        Vector3 root,hips;
-        float total;
-        int bones;
-        public void Begin(){total=0;bones=0;root=hips=default;}
-        public bool Empty=>total<=0;
+        public struct Layer { public Folk9Clip clip;public float phase,weight; }
+        public readonly Layer[] layers=new Layer[12];
+        public int count;
+        public void Begin()=>count=0;
+        public bool Empty=>count==0;
         // phase is 0..1 round the clip.
         public void Add(Folk9Clip clip,float phase,float weight){
+            if(weight<=.001f||clip==null||count==layers.Length)return;
+            layers[count++]=new Layer{clip=clip,phase=Mathf.Repeat(phase,1),weight=weight};
+        }
+        // A walk or run, by the number of strides taken.
+        public void Stride(Folk9Clip clip,float strides,float weight)=>Add(clip,clip.Phase(strides),weight);
+        // Lay one more clip over what is there: the rest keeps 1-weight.
+        public void Over(Folk9Clip clip,float phase,float weight){
+            if(weight>=1)count=0;
             if(weight<=.001f)return;
-            int n=clip.turn.Length/(clip.count*4);
-            float at=Mathf.Repeat(phase,1)*clip.count;
-            int a=Mathf.Min(clip.count-1,(int)at),b=(a+1)%clip.count;
-            float t=at-a;
-            total+=weight;
-            float mix=weight/total;
-            const float k=1f/32767;
-            var data=clip.turn;
-            for(int i=0,x=a*n*4,y=b*n*4;i<n;i++,x+=4,y+=4){
-                float ax=data[x],ay=data[x+1],az=data[x+2],aw=data[x+3];
-                float bx=data[y],by=data[y+1],bz=data[y+2],bw=data[y+3];
-                float s=ax*bx+ay*by+az*bz+aw*bw<0?-t:t,u=1-t;
-                var v=new Quaternion((ax*u+bx*s)*k,(ay*u+by*s)*k,(az*u+bz*s)*k,(aw*u+bw*s)*k);
-                if(bones==0){q[i]=v;continue;}
-                var o=q[i];
-                float m=o.x*v.x+o.y*v.y+o.z*v.z+o.w*v.w<0?-mix:mix,l=1-mix;
-                q[i]=new Quaternion(o.x*l+v.x*m,o.y*l+v.y*m,o.z*l+v.z*m,o.w*l+v.w*m);
-            }
-            bones=n;
-            root=Vector3.LerpUnclamped(root,Vector3.LerpUnclamped(clip.root[a],clip.root[b],t),mix);
-            hips=Vector3.LerpUnclamped(hips,Vector3.LerpUnclamped(clip.hips[a],clip.hips[b],t),mix);
+            float total=0;
+            for(int i=0;i<count;i++)total+=layers[i].weight;
+            if(total>0)for(int i=0;i<count;i++)layers[i].weight*=(1-weight)/total;
+            Add(clip,phase,weight);
         }
-        public void Apply(Folk9Body body){
-            if(bones==0)return;
-            var joint=body.joints;
-            for(int i=0;i<bones&&i<joint.Length;i++){
-                if(joint[i]==null)continue;
-                var v=q[i];
-                float d=1/Mathf.Sqrt(v.x*v.x+v.y*v.y+v.z*v.z+v.w*v.w);
-                joint[i].localRotation=new Quaternion(v.x*d,v.y*d,v.z*d,v.w*d);
-            }
-            if(body.root!=null)body.root.localPosition=body.toRootParent.MultiplyPoint3x4(root*body.ratio);
-            if(body.pelvis!=null)body.pelvis.localPosition=hips*body.ratio;
-        }
+        public void Apply(Folk9Body body)=>body.rig.Play(this);
+        public void Apply(People20Rig rig)=>rig.Play(this);
     }
-    // The joints of one skeleton in the library's order.
+    // One person's skeleton as the pose and the rag doll use it.
     internal sealed class Folk9Body
     {
+        public readonly People20Rig rig;
         public readonly Transform[] joints;
-        public readonly Transform root,pelvis;
-        public readonly Matrix4x4 toRootParent;
-        public readonly float ratio;    // hip height against the clip's own body
+        public readonly Transform pelvis;
+        public readonly float ratio;    // size against the body the clips were measured on
         public readonly int gender;
         public Folk9Body(Folk9Library library,int gender,Transform body,Dictionary<string,Transform> named){
             this.gender=gender;
-            var set=library.sets[gender];
-            joints=new Transform[set.bones.Length];
-            for(int i=0;i<joints.Length;i++)named.TryGetValue(set.bones[i],out joints[i]);
-            named.TryGetValue("Bip01",out root);named.TryGetValue("Bip01 Pelvis",out pelvis);
-            toRootParent=root.parent.worldToLocalMatrix*body.localToWorldMatrix;
-            ratio=Mathf.Clamp(body.InverseTransformPoint(pelvis.position).y/set.hip,.8f,1.2f);
+            rig=body.GetComponentInChildren<People20Rig>(true);
+            joints=new Transform[named.Count];named.Values.CopyTo(joints,0);
+            pelvis=named["Bip01 Pelvis"];
+            ratio=Mathf.Clamp(rig.animator.avatar.isHuman?rig.animator.humanScale/library.source.humanScale:1,.8f,1.2f);
         }
     }
     // Walk-to-sprint blending for one person, driven by the distance covered,
     // so the planted foot keeps pace with the ground at any speed.
     internal struct Folk9Gait
     {
-        public float phase,move;   // cycle position 0..1, idle-to-moving weight
+        public float phase,move;   // strides taken (0..60), idle-to-moving weight
         public float speed;        // smoothed, picks the clips
         public byte contact;
         public struct Mix { public Folk9Clip walk,jog,sprint;public float w,j,s,cycle; }
         public static Mix Choose(Folk9Library.Set set,Folk9Clip walk,float speed){
             var m=new Mix{walk=walk,jog=set["run_neutral"],sprint=set["run_fast_01"]};
             float run=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.9f,2.9f,speed));
-            float fast=Mathf.InverseLerp(m.jog.cycle/m.jog.length,m.sprint.cycle/m.sprint.length,speed);
+            float fast=Mathf.InverseLerp(m.jog.Speed,m.sprint.Speed,speed);
             m.w=1-run;m.j=run*(1-fast);m.s=run*fast;
             m.cycle=m.w*walk.cycle+m.j*m.jog.cycle+m.s*m.sprint.cycle;
             return m;
@@ -142,15 +122,15 @@ namespace Amherst
             // The body moves off at once, so the legs must be quick to follow.
             move=Mathf.MoveTowards(move,Mathf.Clamp01(actual/.45f),dt*(actual>.05f?9f:3.2f));
             var m=Choose(set,walk,speed);
-            if(metres>0)phase=Mathf.Repeat(phase+metres/Mathf.Max(.3f,m.cycle*size),1);
+            if(metres>0)phase=Mathf.Repeat(phase+metres/Mathf.Max(.3f,m.cycle*size),60);
             var lead=m.w>=m.j&&m.w>=m.s?m.walk:m.j>=m.s?m.jog:m.sprint;
-            contact=move<.35f&&actual<.3f?(byte)3:lead.Contact(phase);
+            contact=move<.35f&&actual<.3f?(byte)3:lead.Contact(lead.Phase(phase));
             return m;
         }
         public void Add(Folk9Pose pose,in Mix m,Folk9Clip idle,float idlePhase){
             float w=Mathf.SmoothStep(0,1,move);
             pose.Add(idle,idlePhase,1-w);
-            pose.Add(m.walk,phase,w*m.w);pose.Add(m.jog,phase,w*m.j);pose.Add(m.sprint,phase,w*m.s);
+            pose.Stride(m.walk,phase,w*m.w);pose.Stride(m.jog,phase,w*m.j);pose.Stride(m.sprint,phase,w*m.s);
         }
     }
     // One shoe. While the clip has it on the ground its heel or toe is held to
@@ -160,10 +140,11 @@ namespace Amherst
         Vector3 anchor,offset,from;
         bool locked,heel;
         float step;       // 0 when not stepping
+        float air;        // 1 while the shoe swings past
         public float lift;
         public bool Planted=>locked&&step<=0;
         public bool Stepping=>step>0;
-        public void Clear(){locked=false;step=0;offset=default;lift=0;}
+        public void Clear(){locked=false;step=air=0;offset=default;lift=0;}
         // ankle and toe: where the animation puts them (world), clearance above
         // ground of each. Returns the flat correction to add to the leg target.
         public Vector3 Solve(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,bool down,float limit,bool mayStep,float dt){
@@ -174,18 +155,20 @@ namespace Amherst
                 else{
                     // Up first, across, then down: no scuffing.
                     float s=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.2f,.8f,step));
-                    offset=from*(1-s);lift=Mathf.Sin(Mathf.PI*step)*.075f;
+                    air=0;offset=from*(1-s);lift=Mathf.Sin(Mathf.PI*step)*.075f;
                     return offset;
                 }
             }
             float ground=Mathf.Min(heelClear,toeClear);
-            // Held until the shoe has really left the ground.
-            if(!down&&locked&&ground<.022f)down=true;
-            // Coming in to land: hold it from the moment it is nearly down.
-            if(!down&&!locked&&ground<.018f)down=true;
+            // Coming in to land, heel first: hold it from the moment it is nearly down.
+            // A toe that low is only swinging past.
+            if(!down&&!locked&&ground<.008f&&heelClear<toeClear-.03f)down=true;
+            // Epic's walk swings the shoe past only 2 cm up, which scrapes on real ground: carry it higher.
+            air=Mathf.MoveTowards(air,down?0:1,dt/.07f);
+            lift=.03f*Mathf.SmoothStep(0,1,air);
             if(!down){
                 locked=false;
-                float free=Mathf.InverseLerp(.012f,.045f,ground);
+                float free=Mathf.InverseLerp(.004f,.03f,ground+lift);
                 offset=Vector3.MoveTowards(offset,Vector3.zero,dt*(.6f+offset.magnitude*9)*free);
                 return offset;
             }

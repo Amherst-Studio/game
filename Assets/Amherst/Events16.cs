@@ -68,6 +68,8 @@ namespace Amherst
                 if(car)town.passing.Add(new Neighborhood.PassingCar{type=stranded?1:3,paint=stranded?7:2,parked=stranded,travel=travel,
                     pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,face,null),Vector3.one)});
         }
+        internal Mesh Events16Shell(int type)=>town!=null?town.Street13Shell(type):null;
+        internal int Events16Body(int hash,bool woman)=>People20Body(hash/2,woman);
         internal bool Events16FolkReady=>folk9On&&folk9Library!=null&&folk9Prefabs!=null&&folk9Prefabs[0]!=null;
         internal bool Events16MissionWantsE{
             get{
@@ -194,26 +196,15 @@ namespace Amherst
             slot.clips=folk9Library.sets[gender];
             slot.skeleton=new Folk9Body(folk9Library,gender,((CastRig)slot.held).body,((CastRig)slot.held).named);
             slot.body=body;slot.clock=slot.phase=slot.move=0;
-            var skin=((CastRig)slot.held).body.GetComponentInChildren<SkinnedMeshRenderer>(true);
-            slot.shared=skin!=null?skin.sharedMaterials:null;
             Events16CastTint(slot,tint);
             Events16CastPose(slot,0,0);
         }
 
         static void Events16CastTint(Events16Rig slot,Color tint){
             if(slot.held==null||((CastRig)slot.held).body==null)return;
-            var skin=((CastRig)slot.held).body.GetComponentInChildren<SkinnedMeshRenderer>(true);
-            if(skin==null)return;
-            for(int i=0;i<slot.own.Count;i++)if(slot.own[i])Object.Destroy(slot.own[i]);
-            slot.own.Clear();
-            var set=slot.shared!=null?(Material[])slot.shared.Clone():skin.sharedMaterials;
-            for(int s=0;s<set.Length;s++){
-                if(set[s]==null||!set[s].name.Contains("_body"))continue;
-                var copy=new Material(set[s]);
-                copy.SetColor("_BaseColor",tint);
-                set[s]=copy;slot.own.Add(copy);
-            }
-            skin.sharedMaterials=set;
+            // The tint picks one of the outfits.
+            Color.RGBToHSV(tint,out float hue,out _,out _);
+            ((CastRig)slot.held).person.Wear((int)(hue*17)%People20Rig.Outfits);
             slot.tint=tint;
         }
 
@@ -897,7 +888,7 @@ namespace Amherst
                 var f=events16Folk[i];
                 int hash=i*17+f.role*31+events16Kind*13;
                 bool woman=f.role==0||f.role==3?(hash&1)==0:f.role==5;
-                int body=(Mathf.Abs(hash)/2%6)*2+(woman?0:1);
+                int body=events16Game.Events16Body(hash,woman);
                 Color tint=Color.Lerp(Color.white,f.tint*1.85f,.72f);
                 events16Game.Events16CastShow(i,body,tint,f.at,f.face,f.pace,f.down,dt);
             }

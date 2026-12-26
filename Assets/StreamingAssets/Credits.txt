@@ -18,6 +18,35 @@ https://creativecommons.org/licenses/by/4.0/
 Adapted exterior geometry, custom materials, license plate, and animated wheels.
 Original logos, licensed marks, and image textures are omitted.
 
+Cars of the town by Daniel Zhabotinsky, CC BY 4.0
+https://sketchfab.com/DanielZhabotinsky
+https://creativecommons.org/licenses/by/4.0/
+Kiri '10 - Low poly model
+https://sketchfab.com/3d-models/kiri-10-low-poly-model-7fd6e15785fa4aa9bfd6e31eb7c97ba6
+Fairheaven SW '84 - Low poly model
+https://sketchfab.com/3d-models/fairheaven-sw-84-low-poly-model-aa0becb6e854422596cac6b21bf79787
+Ace '11 - Low Poly model
+https://sketchfab.com/3d-models/ace-11-low-poly-model-055ff8a21b8d4d279debca089e2fafcd
+Lightbody '90 MD Pickup - Low poly model
+https://sketchfab.com/3d-models/lightbody-90-md-pickup-low-poly-model-3b3ac59245c44872b06ad85673be9643
+Phoenix 455 '71 - Low poly model
+https://sketchfab.com/3d-models/phoenix-455-71-low-poly-model-955edc733c6d44fabc0ad7c246a15896
+Urban '10 - Low poly model
+https://sketchfab.com/3d-models/urban-10-low-poly-model-2866efdfa943484391ef8313768e074d
+Shvan '92 - Low poly model
+https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f
+Illinois '90 Taxi #1 - Low poly model
+https://sketchfab.com/3d-models/illinois-90-taxi-1-low-poly-model-72d91f4bce814818b3cd1f2de60f8ef2
+Trinity '03 Cop Interceptor - Low poly model
+https://sketchfab.com/3d-models/trinity-03-cop-interceptor-low-poly-model-6a5c6c8a75764eea905541fd5b05e9bf
+Trinity '03 - Low Poly model
+https://sketchfab.com/3d-models/trinity-03-low-poly-model-32ac065960334899afc8ff6fbb2d79ee
+Shvan '92 Ambulance - Low Poly model
+https://sketchfab.com/3d-models/shvan-92-ambulance-low-poly-model-2856dd3c61f940909dced9a5c0379484
+LCT 3000 '07- Low poly model
+https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052
+Adapted: front doors cut out, simpler versions for the distance, one shared texture. Badges and number plates replaced.
+
 Poly Haven artwork released under CC0
 https://polyhaven.com/license
 Qwantani Sunset Pure Sky by Greg Zaal and Jarod Guest
@@ -122,3 +151,10 @@ Made with Google Flow Music, an AI music tool. Artists, stations and hosts are i
 
 Additional characters, animations, vehicle models and adaptations
 See CastNotices.txt in this folder for the complete credits and licenses.
+
+People and their movement
+The people are MetaHumans by Epic Games, dressed for this game, and most of their movement is Epic's own animation.
+Amherst Bridges uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
+Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
+Sitting, phoning, chatting, waiting and limping use motion from Microsoft Rocketbox, MIT License.
+The people and animations come to you as they are, without any warranty from Epic Games. To the extent the law allows, Epic Games is not liable for damages from using them. You may play the game with them; you may not take them out to use elsewhere except under Epic's own terms, https://www.unrealengine.com/eula

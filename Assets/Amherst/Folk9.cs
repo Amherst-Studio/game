@@ -3,17 +3,18 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
-    // Sprint 9 townspeople: twelve Rocketbox bodies, the Rocketbox motion
-    // library, varied walks and idles, shoes that stay where they land.
-    // Off switch -nofolk9 brings back the three travelers and their loops.
+    // The people of the town: MetaHuman bodies in simple clothes, moved by Epic's
+    // animations (People20Library, Folk9Clips.cs), shoes that stay where they land.
     public sealed partial class Homecoming
     {
-        const int folk9Bodies=12,folk9Looks=3,folk9PerBody=2;
-        Folk9Library folk9Library;
+        const int folk9Looks=3,folk9PerBody=3;
+        int folk9Bodies;
+        static Folk9Library people20;
+        Folk9Library folk9Library=>people20;
         readonly Folk9Pose folk9Blend=new Folk9Pose();
-        readonly GameObject[] folk9Prefabs=new GameObject[folk9Bodies];
-        readonly int[] folk9Female=new int[folk9Bodies];
-        bool folk9On,folk9Crowd;
+        GameObject[] folk9Prefabs;
+        int[] folk9Female;
+        bool folk9On;
 
         sealed class Folk9State {
             public Folk9Body body;
@@ -27,41 +28,41 @@ namespace Amherst
 
         // Called from CreateTravelers, before anything is posed.
         void Folk9Load(){
-            if(Valley.Off("folk9"))return;
-            folk9Library=Folk9Library.Load();
-            var list=Resources.Load<TextAsset>("Folk9/people");
-            if(folk9Library==null||!list){Debug.LogWarning("AMHERST folk9 missing baked assets: today's people");folk9Library=null;return;}
-            var lines=list.text.Split('\n');
-            for(int i=0;i<folk9Bodies;i++){
-                var part=lines[i].Trim().Split(' ');
-                folk9Female[i]=int.Parse(part[1]);
-                folk9Prefabs[i]=Resources.Load<GameObject>("Folk9/"+part[0]);
-                if(!folk9Prefabs[i]){Debug.LogWarning("AMHERST folk9 missing "+part[0]);folk9Library=null;return;}
-            }
+            people20=Folk9Library.Load();
+            if(people20==null)throw new System.IO.FileNotFoundException("The people are missing: Assets/Resources/People20 is not in Git. See PEOPLE.md.");
+            var all=people20.source.people;
+            folk9Bodies=all.Length;folk9Prefabs=new GameObject[all.Length];folk9Female=new int[all.Length];
+            for(int i=0;i<all.Length;i++){folk9Prefabs[i]=all[i].prefab;folk9Female[i]=all[i].female?1:0;}
             folk9On=true;
-            folk9Walker=Valley.Has("-folk9Player");
+        }
+        // The one the player is: the hero, or a townsperson (1 is a woman, as the seats and strides expect).
+        static GameObject People20Traveler(int id){
+            var source=people20.source;
+            return id==0?source.hero.prefab:source.people[People20Body(id*7+1,id==1)].prefab;
+        }
+        static int People20Body(int hash,bool female){
+            var all=people20.source.people;
+            for(int i=0;i<all.Length;i++){int k=(Mathf.Abs(hash)+i)%all.Length;if(all[k].female==female)return k;}
+            return Mathf.Abs(hash)%all.Length;
         }
         // ---------------------------------------------------------- set up
         // Before the pool is made: switch the sizes over to twelve bodies.
         void Folk9Sizes(){
-            folk9Crowd=folk9On;
-            FolkLooks.Rigs=folk9Crowd?folk9Bodies:3;
-            FolkLooks.PerRig=folk9Crowd?folk9Looks:11;
-            folkRigsPerPerson=folk9Crowd?folk9PerBody:3;
+            FolkLooks.Rigs=folk9Bodies;
+            FolkLooks.PerRig=folk9Looks;
+            folkRigsPerPerson=folk9PerBody;
         }
         void Folk9Pool(){
             folk9States=new Folk9State[folkPool.Length];
             for(int i=0;i<folkPool.Length;i++){
                 int rig=i/folkRigsPerPerson;
                 var person=folkPool[i]=new CastRig(folk9Prefabs[rig],folkRoot,i);
-                folkSkins[i]=person.body.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                folkSkins[i]=person.person.skin;
                 folkPoolUser[i]=-1;folkPoolLook[i]=-1;
                 folk9States[i]=new Folk9State{body=new Folk9Body(folk9Library,folk9Female[rig],person.body,person.named)};
             }
         }
-        // Who turns up: campus and fall clothes most often, the two office outfits
-        // least, and whichever body and colour are rarest around that spot.
-        static readonly float[] folk9Weight={3,3,2.5f,1.5f,3,3,1.5f,3,3,3,1,3};
+        // Who turns up: whichever body and colour are rarest around that spot.
         void Folk9Cast(Folk f){
             float best=float.MaxValue;
             int from=Valley.HashInt(f.id*7+3,folk9Bodies);
@@ -73,7 +74,7 @@ namespace Amherst
                     float d=(g.map-f.map).sqrMagnitude;
                     if(d<40*40)seen+=d<10*10?3:1;
                 }
-                float score=seen/folk9Weight[r];
+                float score=seen;
                 if(score<best){best=score;f.rig=r;}
             }
             best=float.MaxValue;
@@ -85,37 +86,31 @@ namespace Amherst
                 if(seen<best){best=seen;f.look=look;}
             }
         }
-        // Looks 1 and 2 wear the baked recoloured tops.
+        // Every look is another outfit on the same sheet.
         void Folk9Materials(){
             for(int rig=0;rig<folk9Bodies;rig++){
                 var source=folkSkins[rig*folkRigsPerPerson].sharedMaterials;
+                var looks=people20.source.people[rig].looks;
                 for(int look=0;look<folk9Looks;look++){
                     var set=(Material[])source.Clone();
-                    if(look>0)for(int s=0;s<set.Length;s++){
-                        if(!set[s].name.EndsWith("_body"))continue;
-                        var other=Resources.Load<Material>("Folk9/p"+rig.ToString("D2")+"_look"+look);
-                        if(other)set[s]=other;
-                    }
+                    for(int s=0;s<set.Length;s++)if(looks.Length>0)set[s]=looks[Mathf.Min(look,looks.Length-1)];
                     folkLooks.materials[rig*folk9Looks+look]=set;
                 }
             }
         }
-        static readonly string[] folk9Styles={"walk_neutral","walk_neutral_01","walk_neutral_02"};
         Folk9Clip Folk9Walk(int rig,float pace){
             var set=folk9Library.sets[folk9Female[rig]];
             if(pace<.8f&&set.clips.TryGetValue("walk_injured",out var limp))return limp;   // hurt (Rag10Folk.cs)
-            if(pace<1.02f)return set[rig%2==0?"walk_stroll_01":"walk_slow_01"];
-            if(pace>1.58f)return set["walk_fast_01"];
-            return set[folk9Styles[rig%3]];
+            return set["walk_neutral"];
         }
         // The pose behind one frame of the mid and far meshes (same layout as before).
         void Folk9Frame(CastRig person,int slot,int rig,int frame){
             var set=folk9Library.sets[folk9Female[rig]];
-            var walk=set[folk9Styles[rig%3]];
+            var walk=set["walk_neutral"];
             var pose=folk9Blend;pose.Begin();
             if(frame>=FolkLooks.FirstUmbrella){
                 int k=frame-FolkLooks.FirstUmbrella;
-                if(k<FolkLooks.WalkFrames)pose.Add(walk,k/(float)FolkLooks.WalkFrames,1);
+                if(k<FolkLooks.WalkFrames)pose.Stride(walk,k/(float)FolkLooks.WalkFrames,1);
                 else pose.Add(set["idle_neutral_02"],.2f,1);
             }else if(frame>=FolkLooks.FirstSit)pose.Add(set[rig%2==0?"sit_chair_idle_neutral_01":"sit_chair_idle_relaxed_01"],.2f,1);
             else if(frame>=FolkLooks.FirstTalk)pose.Add(set[rig%2==0?"gestic_talk_neutral_01":"gestic_talk_relaxed_01"],.22f+.27f*(frame-FolkLooks.FirstTalk),1);
@@ -123,8 +118,8 @@ namespace Amherst
             else if(frame>=FolkLooks.FirstIdle){
                 int k=frame-FolkLooks.FirstIdle;
                 pose.Add(set[k==0?"idle_neutral_01":k==1?"idle_breathe_01":"idle_waiting_01"],.15f+.3f*k,1);
-            }else if(frame>=FolkLooks.FirstRun)pose.Add(set["run_neutral"],(frame-FolkLooks.FirstRun)/(float)FolkLooks.RunFrames,1);
-            else pose.Add(walk,frame/(float)FolkLooks.WalkFrames,1);
+            }else if(frame>=FolkLooks.FirstRun)pose.Stride(set["run_neutral"],(frame-FolkLooks.FirstRun)/(float)FolkLooks.RunFrames,1);
+            else pose.Stride(walk,frame/(float)FolkLooks.WalkFrames,1);
             pose.Apply(folk9States[slot].body);
             StreetPose(person,person.body,frame,1);
         }
@@ -187,7 +182,10 @@ namespace Amherst
             if(idle!=s.idle&&s.blend>=1){s.was=s.idle;s.idle=idle;s.blend=0;}
             s.blend=Mathf.Min(1,s.blend+dt*1.6f);
             float speed=f.vel.magnitude;
-            s.gait.phase=f.phase;
+            // The crowd counts one stride at a time; the clip holds several different ones.
+            float whole=Mathf.Floor(s.gait.phase);
+            if(f.phase<s.gait.phase-whole-.5f)whole=(whole+1)%60;
+            s.gait.phase=whole+f.phase;
             var mix=s.gait.Step(set,Folk9Walk(f.rig,f.speed),speed,0,s.body.ratio*f.wide,dt);
             var walking9=Mathf.SmoothStep(0,1,s.gait.move);
             float rest=1-walking9;
@@ -195,7 +193,7 @@ namespace Amherst
             float t=Mathf.SmoothStep(0,1,s.blend),own=f.id*.37f;
             if(t<1)pose.Add(s.was,s.clock/s.was.length+own,rest*(1-t));
             pose.Add(s.idle,s.clock/s.idle.length+own,rest*t);
-            pose.Add(mix.walk,s.gait.phase,walking9*mix.w);pose.Add(mix.jog,s.gait.phase,walking9*mix.j);pose.Add(mix.sprint,s.gait.phase,walking9*mix.s);
+            pose.Stride(mix.walk,s.gait.phase,walking9*mix.w);pose.Stride(mix.jog,s.gait.phase,walking9*mix.j);pose.Stride(mix.sprint,s.gait.phase,walking9*mix.s);
             pose.Apply(s.body);
             Vector3 right=body.right,forward=body.forward;
             // Knocked but not down: thrown back from the waist, then recovering.

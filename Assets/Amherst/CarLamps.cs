@@ -22,13 +22,9 @@ namespace Amherst {
         const int LampGlowCap=256,LampPoolCap=512,LampTrafficBeams=1;
         static readonly string[] lampModeNames={"Headlights: auto","Headlights: on","Headlights: off"};
 
-        // Lamp centres per fleet shape, measured from the lamp vertices of Afterhours/Cars/Traffic: half spread, height, along.
-        static readonly Vector3[] lampFleetHead={
-            new Vector3(.712f,.672f,2.372f),new Vector3(.667f,.657f,2.098f),new Vector3(.705f,.663f,1.934f),
-            new Vector3(.635f,.891f,2.167f),new Vector3(.736f,.667f,2.277f),new Vector3(.780f,.871f,2.347f)};
-        static readonly Vector3[] lampFleetTail={
-            new Vector3(.705f,.900f,-2.374f),new Vector3(.742f,.868f,-2.212f),new Vector3(.756f,.858f,-1.999f),
-            new Vector3(.851f,1.008f,-2.097f),new Vector3(.714f,.822f,-2.361f),new Vector3(.853f,.996f,-2.384f)};
+        // Lamp centres per fleet body, from its model: half spread, height, along.
+        static Vector3[] lampFleetHead=>Cars18.Heads;
+        static Vector3[] lampFleetTail=>Cars18.Tails;
 
         sealed class LampBatch {
             readonly EffectCards cards;
