@@ -133,7 +133,185 @@ namespace Amherst
             double heavy=(Stopwatch.GetTimestamp()-start)*toUs/400;
             long audioBytes=GC.GetAllocatedBytesForCurrentThread()-before;
             UnityEngine.Debug.Log(FormattableString.Invariant($"AMHERST audio probe allocation main 600 calls {mainBytes} bytes, render 400 buffers {audioBytes} bytes; all layers at once {heavy:F0} us per 1024 frames ({100*heavy/(1024e6/m.sampleRate):F1} percent)"));
+            AudioProbeEngineChecks(m.sampleRate);
             UnityEngine.Debug.Log("AMHERST audio probe passed");
+        }
+        // Old partial rule, kept here so 6 and 8 can be hashed against the formula from before the twin fix.
+        static void AudioProbeOldEngine(int rate,AudioState s,int seed,float[] left,float[] right,int frames){
+            const int Partials=32,Block=64;
+            var noise=new Noise(seed);
+            var amp=new float[Partials+1];var step=new float[Partials+1];var colour=new float[Partials+1];
+            for(int k=1;k<=Partials;k++)colour[k]=.35f+.65f*Valley.Hash01(k,seed);
+            float phase=0,rpm=850,load=0,throttle=0,on=0,time=0,exhaust=0,exhaust2=0,level=0,intakeGain=0,exhaustGain=0;
+            Svf intake=default;int startsSeen=0;float starter=9,starterPhase=0;
+            for(int at=0;at<frames;at+=Block){
+                int n=Math.Min(Block,frames-at);
+                float dt=(float)n/rate;
+                if(s.starts!=startsSeen){startsSeen=s.starts;starter=0;}
+                float fast=1-(float)Math.Exp(-dt/.045f),slow=1-(float)Math.Exp(-dt/.09f);
+                float wantedOn=starter<.4f?0:s.engineOn;
+                rpm+=(Math.Max(600,s.rpm)-rpm)*fast;
+                load+=(s.load-load)*slow;throttle+=(s.throttle-throttle)*slow;
+                on+=(wantedOn-on)*(1-(float)Math.Exp(-dt/(wantedOn>on?.08f:.14f)));
+                time+=dt;
+                bool audible=on>.001f||level>.0001f;
+                if(starter<.5f){
+                    for(int i=0;i<n;i++){
+                        starter+=1f/rate;starterPhase+=165f/rate;
+                        float e=Math.Min(1,starter*40)*Math.Max(0,Math.Min(1,(.5f-starter)*12));
+                        float churn=.6f+.4f*Dsp.Sin(starter*11);
+                        float v=e*churn*(.035f*Dsp.Sin(starterPhase)+.018f*Dsp.Sin(starterPhase*3.02f)+.012f*noise.White());
+                        left[at+i]+=v;right[at+i]+=v;
+                    }
+                }
+                if(!audible){level=0;continue;}
+                float idle=Math.Max(0,Math.Min(1,(1500-rpm)/600));
+                float wobble=1+idle*(.017f*Dsp.Sin(time*1.35f)+.006f*noise.White());
+                float turn=rpm*wobble/120f;
+                int fire=(int)s.cylinders;
+                float bright=.3f+.7f*load;
+                float cut=380+1500*load+rpm*.14f;
+                float f1=fire==8?170:135,f2=fire==8?620:470;
+                float sum=0;
+                for(int k=1;k<=Partials;k++){
+                    float hz=k*turn,a;
+                    if(k==fire)a=1;
+                    else if(k==fire*2)a=.6f*bright;
+                    else if(k==fire*3)a=.34f*bright*bright;
+                    else if(k==fire*4)a=.2f*bright*bright;
+                    else if(k==fire/2)a=.30f+.12f*idle;
+                    else if(k%(fire/2)==0)a=.16f*bright;
+                    else if(k%2==0)a=(.09f+.07f*idle)*colour[k];
+                    else a=(.035f+.07f*idle)*colour[k];
+                    float d1=(hz-f1)/90,d2=(hz-f2)/230,x=hz/cut;
+                    a*=(1+1.1f/(1+d1*d1*d1*d1)+.8f/(1+d2*d2*d2*d2))/(1+x*x);
+                    a*=Math.Min(1,hz/45f);
+                    if(hz>rate*.4f)a=0;
+                    step[k]=(a-amp[k])/n;
+                    sum+=a*a;
+                }
+                float target=on*(.064f+.075f*load+.030f*Math.Min(1,rpm/5000))/(float)Math.Sqrt(Math.Max(.6f,sum*.5f));
+                float levelStep=(target-level)/n;
+                float exhaustTo=on*(.05f+.13f*load),intakeTo=on*.16f*throttle*throttle*Math.Min(1,rpm/3500);
+                float exhaustStep=(exhaustTo-exhaustGain)/n,intakeStep=(intakeTo-intakeGain)/n;
+                float a1=Dsp.Coef(260+rpm*.22f+600*load,rate);
+                intake.Set(320+rpm*.26f,1.4f,rate);
+                float advance=turn/rate;
+                for(int i=0;i<n;i++){
+                    phase+=advance;if(phase>=1)phase-=1;
+                    level+=levelStep;exhaustGain+=exhaustStep;intakeGain+=intakeStep;
+                    float v=0;
+                    for(int k=1;k<=Partials;k++){
+                        amp[k]+=step[k];
+                        if(amp[k]>.004f)v+=amp[k]*Dsp.Sin(k*phase);
+                    }
+                    float pulse=Math.Max(0,Dsp.Sin(fire*phase));pulse*=pulse;pulse*=pulse;
+                    float white=noise.White();
+                    exhaust+=(white-exhaust)*a1;exhaust2+=(exhaust-exhaust2)*a1;
+                    float rasp=exhaust2*(.3f+1.7f*pulse)*exhaustGain;
+                    float suck=intake.Band(noise.White())*intakeGain;
+                    float tone=v*level;
+                    left[at+i]+=tone+rasp+suck*1.12f;
+                    right[at+i]+=tone+rasp*.92f+suck*.82f;
+                }
+            }
+        }
+        static void AudioProbeNewEngine(int rate,AudioState s,int seed,float[] left,float[] right,int frames){
+            var voice=new EngineVoice(rate,s,seed);
+            const int Block=64;
+            var l=new float[Block];var r=new float[Block];
+            for(int at=0;at<frames;at+=Block){
+                int n=Math.Min(Block,frames-at);
+                Array.Clear(l,0,n);Array.Clear(r,0,n);
+                voice.Render(l,r,n);
+                Array.Copy(l,0,left,at,n);Array.Copy(r,0,right,at,n);
+            }
+        }
+        static uint AudioProbeHash(float[] left,float[] right,int frames){
+            uint h=2166136261;
+            for(int i=0;i<frames;i++){
+                h=(h^(uint)BitConverter.ToInt32(BitConverter.GetBytes(left[i]),0))*16777619;
+                h=(h^(uint)BitConverter.ToInt32(BitConverter.GetBytes(right[i]),0))*16777619;
+            }
+            return h;
+        }
+        static float AudioProbeGoertzel(float[] x,int n,float hz,int rate){
+            float w=2*(float)Math.PI*hz/rate,coeff=2*(float)Math.Cos(w),s1=0,s2=0;
+            for(int i=0;i<n;i++){float s0=x[i]+coeff*s1-s2;s2=s1;s1=s0;}
+            return s1*s1+s2*s2-coeff*s1*s2;
+        }
+        void AudioProbeEngineChecks(int rate){
+            const int seed=4207;float rpmHold=3000,loadHold=.55f,throttleHold=.55f;
+            int frames=rate*2;
+            var nowL=new float[frames];var nowR=new float[frames];var oldL=new float[frames];var oldR=new float[frames];
+            foreach(int cyl in new[]{6,8}){
+                var state=new AudioState{master=1,engineOn=1,rpm=rpmHold,load=loadHold,throttle=throttleHold,cylinders=cyl};
+                Array.Clear(nowL,0,frames);Array.Clear(nowR,0,frames);Array.Clear(oldL,0,frames);Array.Clear(oldR,0,frames);
+                AudioProbeNewEngine(rate,state,seed,nowL,nowR,frames);
+                var oldState=new AudioState{master=1,engineOn=1,rpm=rpmHold,load=loadHold,throttle=throttleHold,cylinders=cyl};
+                AudioProbeOldEngine(rate,oldState,seed,oldL,oldR,frames);
+                uint now=AudioProbeHash(nowL,nowR,frames),was=AudioProbeHash(oldL,oldR,frames);
+                UnityEngine.Debug.Log(FormattableString.Invariant($"AMHERST audio probe cylinders {cyl} rpm {rpmHold:F0} load {loadHold:F2} seed {seed} frames {frames} hash {now:X8} old {was:X8} same {now==was}"));
+                Require(now==was,"engine hash changed for "+cyl+" cylinders");
+            }
+            int bikeCyl=TownSound.EngineKind.For(VehicleTables.Motorcycle.Name).Fire.Length;
+            foreach(float rpm in new[]{1500f,4000f,7000f}){
+                var state=new AudioState{master=1,engineOn=1,rpm=rpm,load=loadHold,throttle=throttleHold,cylinders=bikeCyl};
+                Array.Clear(nowL,0,frames);Array.Clear(nowR,0,frames);
+                // Let the voice settle on the asked rpm, then take the two seconds that are hashed and measured.
+                var warm=new EngineVoice(rate,state,seed);
+                var skipL=new float[MixBus.Block];var skipR=new float[MixBus.Block];
+                for(int t=0;t<rate/2;t+=MixBus.Block){Array.Clear(skipL,0,MixBus.Block);Array.Clear(skipR,0,MixBus.Block);warm.Render(skipL,skipR,MixBus.Block);}
+                const int Block=64;
+                var l=new float[Block];var r=new float[Block];
+                for(int at=0;at<frames;at+=Block){
+                    int n=Math.Min(Block,frames-at);
+                    Array.Clear(l,0,n);Array.Clear(r,0,n);
+                    warm.Render(l,r,n);
+                    Array.Copy(l,0,nowL,at,n);Array.Copy(r,0,nowR,at,n);
+                }
+                double sq=0;float peak=0;int nans=0,over=0;
+                for(int i=0;i<frames;i++){
+                    float a=nowL[i],b=nowR[i];
+                    if(float.IsNaN(a)||float.IsNaN(b)||float.IsInfinity(a)||float.IsInfinity(b))nans++;
+                    float m=Math.Max(Math.Abs(a),Math.Abs(b));if(m>peak)peak=m;if(m>1)over++;
+                    sq+=a*a+b*b;
+                }
+                float rms=(float)Math.Sqrt(sq/(frames*2));
+                float fireHz=rpm/120f*bikeCyl,bestHz=0,bestPow=-1;
+                float cam=rpm/120f;
+                for(int k=1;k<=32;k++){
+                    float hz=k*cam;if(hz>rate*.4f)break;
+                    float p=AudioProbeGoertzel(nowL,frames,hz,rate);
+                    if(p>bestPow){bestPow=p;bestHz=hz;}
+                }
+                float err=fireHz>0?Math.Abs(bestHz-fireHz)/fireHz:1;
+                UnityEngine.Debug.Log(FormattableString.Invariant($"AMHERST audio probe motorcycle rpm {rpm:F0} cylinders {bikeCyl} fire {fireHz:F2} Hz strongest {bestHz:F2} Hz err {100*err:F2} percent rms {rms:F4} peak {peak:F4} nans {nans} over1 {over}"));
+                Require(nans==0&&over==0&&peak<=1,"motorcycle engine sample fault at "+rpm+" rpm");
+                Require(rms>=.02f&&rms<=.25f,"motorcycle rms "+rms+" at "+rpm+" rpm");
+                Require(err<=.03f,"motorcycle strongest partial "+bestHz+" Hz, firing "+fireHz+" Hz at "+rpm+" rpm");
+            }
+            var rideWas=triumphState;var bikeWas=triumphBike;
+            if(triumphBike==null)triumphBike=new Bike(VehicleTables.Motorcycle,new TriumphGround{game=this},player.x,-player.y,heading);
+            int starts0=mix.state.starts;
+            triumphState=TriumphState.Riding;
+            Listen(.016f);
+            float onMounted=mix.state.engineOn;int startsMounted=mix.state.starts;float rpmMounted=mix.state.rpm;float cylMounted=mix.state.cylinders;
+            Listen(.016f);
+            int startsHeld=mix.state.starts;
+            triumphState=TriumphState.Parked;
+            Listen(.016f);
+            float onParked=mix.state.engineOn;
+            triumphState=TriumphState.Riding;
+            Listen(.016f);
+            triumphState=TriumphState.Down;
+            Listen(.016f);
+            float onDown=mix.state.engineOn;
+            triumphState=rideWas;triumphBike=bikeWas;
+            Listen(.016f);
+            UnityEngine.Debug.Log(FormattableString.Invariant($"AMHERST audio probe motorcycle mount engineOn {onMounted:F0} rpm {rpmMounted:F0} cylinders {cylMounted:F0} starts {starts0}->{startsMounted} held {startsHeld} dismount engineOn {onParked:F0} crash engineOn {onDown:F0}"));
+            Require(onMounted==1&&onParked==0&&onDown==0,"motorcycle engineOn mounted "+onMounted+" dismounted "+onParked+" crash "+onDown);
+            Require(startsMounted==starts0+1&&startsHeld==startsMounted,"motorcycle starter counted "+(startsMounted-starts0)+" then "+(startsHeld-startsMounted));
         }
         // The most wooded dry spot on rings round a point (the tiles there must be loaded first).
         Vector2 DeepWoods(Vector2 near){
