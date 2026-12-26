@@ -219,6 +219,7 @@ namespace Amherst
 
         void Homes16Income()
         {
+            if(Rally21.SkyHeld)return;
             float hour=Valley.Hour;
             if(homes16Hour<=24f&&Homes16CrossedMidnight(homes16Hour,hour))Homes16NewDay();
             homes16Hour=hour;

@@ -148,6 +148,7 @@ namespace Amherst
                 if(handbrake)brake=Mathf.Max(brake,row.HandAll);
                 TorqueHooks(gas,u,handbrake,ref torque,ref brake);
                 TorqueDrive21(handbrake,ref torque);
+                BrakeDrive21(opposite&&u>0,turn,ref brake);
                 if(torque>0&&row.Governor>0)torque*=Mathf.Clamp01((row.Governor-v)/.6f);
                 if(row.Stability>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-row.Stability)/6);
                 // Leave the handbrake and final crawl/gear-change hold direct.

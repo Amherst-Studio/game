@@ -215,7 +215,7 @@ namespace Amherst
             }
             Color32 c=tile.At(map);
             if(c.a==2)return Valley.Ground.Asphalt;
-            if(c.g>c.b*1.35f&&c.g>=c.r)return paving<0&&tile.houses.Count==0?Valley.Ground.Forest:Valley.Ground.Grass;
+            if(c.g>c.b*1.35f&&c.g>=c.r)return paving<0&&tile.Homes==0?Valley.Ground.Forest:Valley.Ground.Grass;
             if(c.r>c.b*1.46f)return Valley.Ground.Dirt;
             return Valley.Ground.Asphalt;
         }
@@ -268,7 +268,7 @@ namespace Amherst
             var tile=town!=null?town.Tile(map):null;
             if(tile==null)return Valley.District.Rural;
             if(data.lakes.Nearby(tile.cell)&&data.lakes.Distance(map)>-40)return Valley.District.Waterside;
-            int homes=tile.houses.Count;
+            int homes=tile.Homes;
             if(homes>=5)return Valley.District.Residential;
             return homes==0&&town.Paving(map)<0?Valley.District.Woods:Valley.District.Rural;
         }

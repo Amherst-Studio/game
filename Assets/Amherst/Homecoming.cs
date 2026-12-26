@@ -208,6 +208,7 @@ namespace Amherst
             gaze=Angle(heading,Heading(new Vector2(-351,-2853)-player));pitch=.8f;
         }
         void Recover(){
+            if(Recover21())return;
             var p=street.distance<32?street.point:data.Snap(player);
             float a=street.distance<32?street.heading:heading;
             if(Mathf.Abs(Angle(heading,a))>Mathf.PI*.5f)a+=Mathf.PI;

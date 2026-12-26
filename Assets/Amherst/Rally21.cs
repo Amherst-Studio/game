@@ -111,6 +111,7 @@ namespace Amherst
         public static int Running=-1;            // stage being driven, from the countdown until the finish; else -1
         public static float Clock;               // seconds since the start, penalties not included
         public static bool Held;                 // countdown: drive keeps the car in place, the engine may rev
+        public static bool SkyHeld;              // the stage's own hour is on: it is no new day for shops, races and incomes
         public static float Swept=.5f;           // 0 first car on the road, all gravel still there .. 1 many went before
 
         // ---- wheels: written by drive every physics step
@@ -316,6 +317,7 @@ namespace Amherst
     public sealed class Rally21Host:MonoBehaviour
     {
         Homecoming live;
+        Rally21Screen screen;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot(){
             if(!Rally21.On)return;
@@ -327,11 +329,21 @@ namespace Amherst
             if(live!=game){End();live=game;live.Begin21();}
             live.Tick21(Valley.Paused?0:Valley.Dt);
         }
-        void LateUpdate(){if(live!=null)live.Late21(Valley.Paused?0:Valley.Dt);}
-        void OnGUI(){if(live!=null&&Event.current!=null)live.Hud21();}
+        void LateUpdate(){
+            if(live!=null)live.Late21(Valley.Paused?0:Valley.Dt);
+            if(!screen){screen=gameObject.AddComponent<Rally21Screen>();screen.useGUILayout=false;}
+            screen.live=live;screen.enabled=live!=null&&live.Showing21;
+        }
         void OnDestroy()=>End();
         // The old game may be destroyed already: its plain fields still answer.
         void End(){if(live is null)return;var old=live;live=null;old.End21();}
+    }
+
+    // Drawn only while there is something to show: an OnGUI costs a little in every frame.
+    public sealed class Rally21Screen:MonoBehaviour
+    {
+        internal Homecoming live;
+        void OnGUI(){if(live!=null&&Event.current!=null)live.Hud21();}
     }
 
     public sealed partial class Homecoming
@@ -392,7 +404,7 @@ namespace Amherst
             down21[part]=true;
             Debug.LogWarning("AMHERST rally "+part21[part]+" disabled: "+e.Message);Debug.LogException(e);
             if(part==1){Rally21.WheelsOwned=false;for(int i=0;i<4;i++)Rally21.Wheels[i].grounded=false;}
-            if(part==3){Rally21.Running=-1;Rally21.Held=false;}
+            if(part==3){Rally21.Running=-1;Rally21.Held=Rally21.SkyHeld=false;}
         }
         internal void Begin21(){
             seen21=player;
@@ -428,7 +440,7 @@ namespace Amherst
             try{TrackDispose21();}catch(Exception e){Debug.LogException(e);}
             try{DriveDispose21();}catch(Exception e){Debug.LogException(e);}
             try{CarsDispose21();}catch(Exception e){Debug.LogException(e);}
-            Rally21.Running=-1;Rally21.Held=Rally21.WheelsOwned=false;Rally21.Swept=.5f;lent21=-1;
+            Rally21.Running=-1;Rally21.Held=Rally21.WheelsOwned=Rally21.SkyHeld=false;Rally21.Swept=.5f;lent21=-1;
         }
     }
 }

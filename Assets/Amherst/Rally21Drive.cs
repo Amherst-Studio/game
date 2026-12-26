@@ -82,6 +82,19 @@ namespace Amherst
             if(handbrake)torque*=row.Drive[0]>0?row.Drive[1]>0?.6f:1:.5f;
         }
 
+        // Keys: the foot eases while they steer (Rally21Rows.Press). The pad's trigger stays as it is pressed.
+        float easeDrive21=1;
+        readonly float[] peakDrive21={1,1,1,1};
+        void BrakeDrive21(bool slowing,float turn,ref float brake){
+            bool keys=Held(Key.S)||Held(Key.DownArrow);
+            if(!RallyDrive21||!keys){easeDrive21=1;return;}
+            if(!slowing&&footDrive21<=0){easeDrive21=.3f;return;}
+            float front=0;
+            for(int i=0;i<2;i++)front=Mathf.Max(front,-drive10Wheels[i].slip.x/Mathf.Max(.01f,peakDrive21[i]));
+            easeDrive21=Rally21Rows.Press(easeDrive21,front,turn,Step);
+            if(slowing)brake*=easeDrive21;
+        }
+
         // ---- per wheel ----
         readonly float[] diffDrive21=new float[4],extDrive21={-1,-1,-1,-1};
         // How far the car is in a slide, for the centre differential that opens to the rear.
@@ -114,7 +127,7 @@ namespace Amherst
         void WheelDrive21(int i,ref float drive,ref float demand){
             if(!RallyDrive21)return;
             drive+=diffDrive21[i];
-            demand+=footDrive21*tune18.Brake*tune18.BrakeShare[i>>1];
+            demand+=footDrive21*easeDrive21*tune18.Brake*tune18.BrakeShare[i>>1];
         }
         // The countdown: the car stays where it is, the engine may rev.
         void HeldDrive21(ref float drive,ref float demand){
@@ -161,6 +174,7 @@ namespace Amherst
                 Tyre.Knob((Ground)(int)w.surface,drive10Wetness,loose,v,out grip,out peak,out shape,out rolling,out plough);
                 tail=w.surface==Drive10Surface.Asphalt?.22f:w.surface==Drive10Surface.Mud?.02f:Mathf.Lerp(.12f,.04f,loose);
             }
+            peakDrive21[i]=tune18.PeakX*peak;
         }
         // The earth in front of a wheel that slides sideways or is slowed pushes back.
         void PloughDrive21(float plough,in Drive10Wheel w,float radius,Vector3 forward,Vector3 right,Vector3 at,float height){
@@ -242,6 +256,8 @@ namespace Amherst
         }
         void SprayDrive21(float dt){
             var carried=chassis.linearVelocity;float v=carried.magnitude,dry=1-.85f*drive10Wetness;
+            // Everyone throws stones on gravel; the long plume belongs to the rally.
+            bool rally=RallyDrive21||Rally21.Running>=0;
             int rear=-1;
             for(int i=0;i<4;i++){
                 ref var w=ref drive10Wheels[i];
@@ -250,7 +266,7 @@ namespace Amherst
                 if(i>=2&&!mud)rear=i;
                 float spin=w.omega*tires[i].radius-w.vx;
                 float stir=Mathf.Clamp01((Mathf.Abs(spin)-1)/6)+Mathf.Clamp01((w.slideSpeed-2)/8)+Mathf.Clamp01((v-6)/30)*(mud?.6f:.3f);
-                owedDrive21[i]=Mathf.Min(owedDrive21[i]+38*stir*dt,3);
+                owedDrive21[i]=Mathf.Min(owedDrive21[i]+(rally?38:16)*stir*dt,3);
                 while(owedDrive21[i]>=1){
                     owedDrive21[i]-=1;
                     var scatter=new Vector3(Drive10Random()-.5f,Drive10Random(),Drive10Random()-.5f);
@@ -267,8 +283,8 @@ namespace Amherst
                 var at=(drive10Wheels[2].grounded&&drive10Wheels[3].grounded?(drive10Wheels[2].point+drive10Wheels[3].point)*.5f:drive10Wheels[rear].point)
                     -carried*(owedDrive21[4]*1.6f/Mathf.Max(v,1));
                 var scatter=new Vector3(Drive10Random()-.5f,Drive10Random()*.5f,Drive10Random()-.5f);
-                AddBitDrive21(true,at+Vector3.up*.35f+scatter,carried*.07f+Vector3.up*.35f+scatter,.7f+.4f*Drive10Random(),8,
-                    .2f*dry*Mathf.Clamp01((v-4)/12),false);
+                AddBitDrive21(true,at+Vector3.up*.35f+scatter,carried*.07f+Vector3.up*.35f+scatter,.7f+.4f*Drive10Random(),rally?8:2.2f,
+                    (rally?.2f:.12f)*dry*Mathf.Clamp01((v-4)/12),false);
             }
         }
         void DrawDrive21(float dt){

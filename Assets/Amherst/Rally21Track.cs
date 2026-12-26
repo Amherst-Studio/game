@@ -19,14 +19,16 @@ namespace Amherst
             System.Array.Clear(page,0,page.Length);
             return page;
         }
+        [System.ThreadStatic] static float[] nearest;
+        [System.ThreadStatic] static int[] owner;
         // Tile worker, from Groundwork.Seal. road: signed distance of every sample into a carriageway.
         internal static void Stamp(Vector2Int cell,byte[] page,float[] road,Vector2 origin){
             var runs=Rally21.In(cell);
             if(runs==null)return;
             const int side=Aprons.Side;
-            var near=new float[side*side];
-            var at=new int[side*side];               // 1 + (stage<<16 | segment)
-            for(int k=0;k<near.Length;k++)near[k]=1e9f;
+            var near=nearest??=new float[side*side];
+            var at=owner??=new int[side*side];       // 1 + (stage<<16 | segment)
+            for(int k=0;k<near.Length;k++){near[k]=1e9f;at[k]=0;}
             foreach(var run in runs){
                 var stage=Rally21.Stages[run.stage];
                 float reach=Mathf.Max(6,stage.half)+1;

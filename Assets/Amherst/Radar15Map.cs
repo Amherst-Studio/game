@@ -264,7 +264,7 @@ namespace Amherst
             if(tile==null)return Radar15Land;
             Color32 c=tile.At(new Vector2(mx,my));
             if(c.a==2)return Radar15Land;
-            if(c.g>c.b*1.35f&&c.g>=c.r)return tile.houses.Count==0?Radar15Wood:Radar15Park;
+            if(c.g>c.b*1.35f&&c.g>=c.r)return tile.Homes==0?Radar15Wood:Radar15Park;
             return Radar15Land;
         }
 

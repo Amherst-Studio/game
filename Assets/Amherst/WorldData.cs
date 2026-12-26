@@ -43,6 +43,9 @@ namespace Amherst
             internal bool radiusAware;
             // A parked car: the walking camera looks over it.
             internal bool low;
+            // Height above the ground of a small thing, 0: as tall as a post. rally: stands beside a stage, is no house.
+            internal float tall;
+            internal bool rally;
             public bool Contains(Vector2 point, float margin,bool camera=false)
             {
                 var d=point-center;
@@ -80,6 +83,12 @@ namespace Amherst
             public int[] roadIds;
             internal Link[][] roadSearch;
             public List<Footprint> houses=new List<Footprint>();
+            // houses without the arches, barriers and cars beside a rally stage: what makes a street residential.
+            internal int Homes{get{
+                int n=houses.Count;
+                if(Rally21.In(cell)!=null)foreach(var f in houses)if(f.rally)n--;
+                return n;
+            }}
             public JArray instances, signs;
             public Color32 At(Vector2 point)
             {

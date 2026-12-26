@@ -110,7 +110,7 @@ namespace Amherst {
         // from the last step of the body
         public bool Grounded;public Vec Point,Normal=new Vec(0,1,0),GroundSpeed;public float Force;public Ground Surface;
         // state and results
-        public float Travel,Steer,Omega,Load,SlipX,SlipY,Fx,Fy,Slide,Power;internal float Ext;internal bool Touched;
+        public float Travel,Steer,Omega,Load,SlipX,SlipY,Fx,Fy,Slide,Power,Peak;internal float Ext;internal bool Touched;
         public void Rest(){Omega=Load=SlipX=SlipY=Fx=Fy=Slide=Power=0;}
     }
     public sealed class Body {
@@ -121,7 +121,7 @@ namespace Amherst {
     /// <summary>Keys and wheel contacts in, forces out. gas and way are -1..1 (S and A negative); hand is the handbrake.</summary>
     public sealed class Drive {
         const int Sub=8;public readonly VehicleTable T;public readonly Wheel[] Wheels;public readonly Gearbox Box;
-        public float Steering,Throttle,SteerAngle;public bool Braking;readonly float wheelbase,half;float delay,rackWay,rackAge;bool fresh;public float Loose=.5f,Foot,Boost;readonly float[] extra=new float[8];
+        public float Steering,Throttle,SteerAngle;public bool Braking;readonly float wheelbase,half;float delay,rackWay,rackAge;bool fresh;public float Loose=.5f,Foot,Boost,Ease;public bool Keys;readonly float[] extra=new float[8];
         public Drive(VehicleTable t){
             T=t;Wheels=new Wheel[t.Radius.Length*2];for(int i=0;i<Wheels.Length;i++)Wheels[i]=new Wheel();Box=new Gearbox(t);
             var S=t.Sockets;int n=S.Length;wheelbase=.5f*(S[0].Z+S[1].Z-S[n-2].Z-S[n-1].Z);half=.5f*(S[0].X-S[1].X)/wheelbase;Reset();
@@ -148,6 +148,9 @@ namespace Amherst {
             float vd=v;if(T.Rally){vd=0;float share=0;for(int i=0;i<Wheels.Length;i++){vd+=MathF.Abs(Wheels[i].Omega)*T.Radius[i>>1]*T.Drive[i>>1];share+=T.Drive[i>>1];}vd/=share;Box.Vd=vd;}
             if(T.Power>0){float cap=T.Power*T.Radius[T.Radius.Length-1]/(4*MathF.Max(vd,1));torque=Num.Clamp(torque,-cap,cap);}
             float brake=opposite||delay>0?T.Brake*(T.AnalogBrake?MathF.Abs(gas):1):gas==0?(v<.5f?T.Hold:92):0;
+            if(T.Rally&&Keys){
+                if(opposite&&u>0||Foot>0){float front=0;for(int i=0;i<2;i++)front=MathF.Max(front,-Wheels[i].SlipX/MathF.Max(.01f,Wheels[i].Peak));Ease=Rally21Rows.Press(Ease,front,way,dt);if(opposite)brake*=Ease;}else Ease=.3f;
+            }else Ease=1;
             if(hand)brake=MathF.Max(brake,T.HandAll);
             if(torque>0&&Box.Gear>0)torque*=Box.Pull(v);
             if(T.TurboShare>0){float to=Num.Sat(Throttle)*Num.Unlerp(T.TurboFrom,T.TurboFull,Box.Rpm/T.Redline);Boost+=(to-Boost)*Num.Sat(dt/(to>Boost?T.TurboUp:T.TurboDown));if(torque>0)torque*=1-T.TurboShare*(1-Boost);}
@@ -176,7 +179,7 @@ namespace Amherst {
                 float R=T.Radius[a];Vec dir=w.Steer!=0?b.Rotation*new Vec(MathF.Sin(w.Steer),0,MathF.Cos(w.Steer)):ahead;
                 if(fresh)w.Omega=Vec.Dot(b.Velocity,dir)/R;
                 float share=T.Drive[a];if(T.SlideFront>0){float to=a==0?T.SlideFront:T.Drive[0]+T.Drive[1]-T.SlideFront;share=Num.Lerp(share,to,(MathF.Abs(slide)-4)/8);}
-                float drive=Braking?0:torque*share,demand=(brake+(T.Rally?Foot*T.Brake:0))*T.BrakeShare[a];if(T.Rally)drive+=extra[i];
+                float drive=Braking?0:torque*share,demand=(brake+(T.Rally?Foot*Ease*T.Brake:0))*T.BrakeShare[a];if(T.Rally)drive+=extra[i];
                 if(hand){if(T.Hand[a]>0)demand+=T.Hand[a];else if(!opposite&&v>1)demand=0;}
                 float I=.5f*T.WheelMass[a]*R*R+T.AxleInertia[a],stop;
                 if(!w.Grounded){
@@ -187,7 +190,7 @@ namespace Amherst {
                 Vec pv=b.Velocity+Vec.Cross(b.Turning,w.Point-com)-w.GroundSpeed;float vx=Vec.Dot(pv,f),vy=Vec.Dot(pv,r);
                 float grip,peak,shape,rolling,plough=0,tail=w.Surface==Ground.Asphalt?.22f:w.Surface==Ground.Mud?.02f:Num.Lerp(.12f,.04f,Loose);if(T.Rally)Tyre.Knob(w.Surface,wet,Loose,v,out grip,out peak,out shape,out rolling,out plough);else Tyre.On(w.Surface,wet,T.Shape,out grip,out peak,out shape,out rolling);
                 float loaded=grip*Num.Clamp(1-T.LoadFall*(w.Load/T.LoadRef[a]-1),.75f,1.15f),mux=loaded*T.GripX,muy=loaded*T.GripY[a]*gripScale;
-                float px=T.PeakX*peak,py=T.PeakY*peak,allowed=T.Traction[MathF.Abs(way)>.5f&&gas>0?1:0]*peak,sx=0,sy=0;bool locking=hand&&T.Hand[a]>0;
+                float px=w.Peak=T.PeakX*peak,py=T.PeakY*peak,allowed=T.Traction[MathF.Abs(way)>.5f&&gas>0?1:0]*peak,sx=0,sy=0;bool locking=hand&&T.Hand[a]>0;
                 for(int j=0;j<Sub;j++){
                     Tyre.Force(T,vx,vy,w.Omega,R,w.Load,mux,muy,px,py,shape,ref w.SlipX,ref w.SlipY,h,out float fx,out float fy,0,T.Rally?tail:-1);sx+=fx;sy+=fy;float engine=drive;
                     if(engine!=0&&!hand&&T.TractionControl){float spin=w.SlipX*Num.Sign(engine);if(spin>allowed)engine*=Num.Sat(1-(spin-allowed)/.12f);}

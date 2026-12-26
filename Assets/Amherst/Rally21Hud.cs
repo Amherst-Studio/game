@@ -21,8 +21,9 @@ namespace Amherst
         string title="",about="",facts="",times="",best="",car="",mode="",sky="",keys="",start="",busyKeys="";
         // the run
         int clockStamp=-1,penaltyStamp=-1,gapStamp=int.MinValue,damageStamp=-1;
-        string clock="",penalty="",gap="",splitName="",damage="",offer="";
-        bool offerWas;
+        string clock="",tenth="",penalty="",gap="",splitName="",damage="",offer="";
+        bool offerWas;int secondStamp=-1;
+        static readonly string[] Tenths={".0",".1",".2",".3",".4",".5",".6",".7",".8",".9"};
         // the result
         int resultStamp=-1;
         readonly string[] result=new string[9];
@@ -107,12 +108,16 @@ namespace Amherst
         void Run(){
             // the clock
             int stamp=Mathf.FloorToInt(Rally21.Clock*10);
-            if(stamp!=clockStamp){clockStamp=stamp;clock=Time(stamp*.1f);clock=clock.Substring(0,clock.Length-1);}
+            if(stamp!=clockStamp){
+                clockStamp=stamp;tenth=Tenths[stamp%10];
+                if(stamp/10!=secondStamp){secondStamp=stamp/10;clock=(secondStamp/60)+":"+(secondStamp%60).ToString("00");}
+            }
             int p=Mathf.RoundToInt(e.Penalties);
             if(p!=penaltyStamp){penaltyStamp=p;penalty=p>0?"+"+p+" s":"";}
             float x=width*.5f;
             Fill(x-90,14,180,46,Shade);
-            Text(clock,x-90,14,180,46,30,Milk,bold,TextAnchor.MiddleCenter);
+            Text(clock,x-90,14,110,46,30,Milk,bold,TextAnchor.MiddleRight);
+            Text(tenth,x+20,14,50,46,30,Milk,bold);
             if(p>0)Text(penalty,x+96,20,90,34,18,Red,bold);
             if(e.SplitShown>0&&e.Gate>0){
                 int g2=e.HasGap?Mathf.RoundToInt(e.Gap*100):int.MaxValue;
@@ -178,7 +183,7 @@ namespace Amherst
                 resultStamp=e.CardStamp;
                 var s=Rally21.Stages[e.Stage];
                 result[0]=s.name.ToUpperInvariant()+" STAGE    "+e.Stars+" of 3 stars";
-                result[1]=Time(e.FinishTime)+(e.NewBest?"    new best":"");
+                result[1]=Time(e.FinishTime)+(e.NewBest?"    new best":e.MissedGates>0?"    missed gate, no record":"");
                 result[2]="Splits  "+Time(e.Split[0])+"    "+Time(e.Split[1])+(e.Penalties>0?"    penalties "+Mathf.RoundToInt(e.Penalties)+" s":"");
                 result[3]="Paid  $"+e.Money;
                 for(int i=4;i<8;i++)result[i]="";

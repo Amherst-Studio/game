@@ -25,6 +25,9 @@ namespace Amherst
         partial void EventLate21(float dt){if(event21!=null)event21.Late(dt);}
         partial void EventReset21(){if(event21!=null)event21.Jumped();}
         partial void EventDispose21(){if(event21!=null){event21.Dispose();event21=null;}}
+        internal bool Showing21=>event21!=null&&!down21[3]&&(event21.Now!=Rally21Event.State.Idle||event21.Fade>0);
+        // A crash or a hole during a run ends beside the track, not on the nearest road.
+        bool Recover21()=>event21!=null&&!down21[3]&&event21.Rescue();
         partial void EventHud21(){if(event21!=null)event21.Hud.Draw();}
 
         // ---- hooks in older files
@@ -151,7 +154,7 @@ namespace Amherst
         enum Act { None, Start, PutBack, Close }
         Act act;float fade,black;bool fadingOut;
         public float Fade=>fade;
-        float savedHour;int savedWeather;bool weatherHeld;
+        float savedHour;int savedWeather,skyBack;bool weatherHeld;
 
         // ---- drawing and sound
         Mesh cube;Material orange,white,blue,red,green;
@@ -195,6 +198,7 @@ namespace Amherst
         // ------------------------------------------------------------ each frame
         public void Tick(float dt){
             Cost.Restart();
+            if(Rally21.SkyHeld&&!weatherHeld&&Time.frameCount>skyBack)Rally21.SkyHeld=false;
             if(dt>0&&Rally21.Stages.Length>0){
                 NewDay();
                 Prizes(dt);
@@ -228,8 +232,8 @@ namespace Amherst
         void NewDay(){
             float hour=Valley.Hour;
             // The stage's own hour is not a new day.
-            if(!weatherHeld&&day>=0&&Homes16Host.Homes16CrossedMidnight(day,hour))foreach(var r in Records)r.paid=0;
-            if(!weatherHeld)day=hour;
+            if(!Rally21.SkyHeld&&day>=0&&Homes16Host.Homes16CrossedMidnight(day,hour))foreach(var r in Records)r.paid=0;
+            if(!Rally21.SkyHeld)day=hour;
         }
 
         // ------------------------------------------------------------ before the start
@@ -278,6 +282,11 @@ namespace Amherst
             k==Key.R?Now==State.Count||Now==State.Run:
             Now==State.Card&&(k==Key.Comma||k==Key.Period||k==Key.L);
 
+        public bool Rescue(){
+            if(Now!=State.Count&&Now!=State.Run)return false;
+            if(Now==State.Run&&act==Act.None){HoldTime=0;Begin(Act.PutBack);}
+            return true;
+        }
         void Begin(Act next){act=next;fadingOut=true;}
 
         void Fading(float dt){
@@ -296,7 +305,7 @@ namespace Amherst
             var s=Rally21.Stages[Stage];
             if(Now!=State.Card||g.Walking21){Now=State.Idle;Stage=-1;return;}
             int weather=Sky==1?2:s.weather;float hour=Sky==2?23:s.hour;
-            savedWeather=Valley.Weather;savedHour=Valley.Hour;weatherHeld=true;
+            savedWeather=Valley.Weather;savedHour=Valley.Hour;weatherHeld=Rally21.SkyHeld=true;
             Valley.RequestWeather(weather,true);Valley.RequestHour(hour,true);
             Loaned=Choice>0;
             if(Loaned&&!g.Lend21(Rally21.Pippin+Choice-1,s.Point(s.start),s.Bearing(s.start))){
@@ -439,6 +448,10 @@ namespace Amherst
             Along=lastAlong=goodAlong=at;Across=0;
             Penalties+=Penalty;PutBacks++;
             Missed=Offer=false;OffTime=StuckTime=0;
+            // The corners from here on are called again.
+            var notes=Notes[Stage];int first=0;
+            while(first<notes.Length&&notes[Mathf.Min(notes.Length-1,first+Mathf.Max(1,notes[first].covers)-1)].end<=at)first+=Mathf.Max(1,notes[first].covers);
+            Called=Mathf.Min(Called,first);Shown=-1;Calls(at,0);
             Say(Lines.Back);
         }
 
@@ -476,9 +489,11 @@ namespace Amherst
             FinishTime=clock+Penalties;Rally21.Clock=clock;
             Rally21.Running=-1;Rally21.Held=false;
             Stars=FinishTime<=s.gold?3:FinishTime<=s.silver?2:FinishTime<=s.bronze?1:0;
+            // A missed gate: the run counts as finished, but it is no record and earns no more than bronze.
+            if(MissedGates>0)Stars=Mathf.Min(Stars,1);
             Place=1;
             if(Versus)for(int i=0;i<3;i++)if(RivalTime[i]<FinishTime)Place++;
-            NewBest=r.best<=0||FinishTime<r.best;
+            NewBest=MissedGates==0&&(r.best<=0||FinishTime<r.best);
             if(NewBest){r.best=FinishTime;r.split1=Split[0];r.split2=Split[1];Ghosts[Stage].Keep();}
             r.stars=Mathf.Max(r.stars,Stars);
             Money=Worth(Stage,Stars,Versus?Place:0,r.paid);
@@ -557,7 +572,7 @@ namespace Amherst
 
         void RestoreSky(){
             if(!weatherHeld)return;
-            weatherHeld=false;Rally21.Swept=.5f;
+            weatherHeld=false;skyBack=Time.frameCount+2;Rally21.Swept=.5f;
             Valley.RequestWeather(savedWeather,true);Valley.RequestHour(savedHour,true);
         }
 

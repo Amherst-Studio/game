@@ -186,6 +186,7 @@ namespace Amherst
         }
 
         void Side15NoteDay(){
+            if(Rally21.SkyHeld)return;
             float hour=Valley.Hour;
             if(side15DayHour>=0f&&Homes16Host.Homes16CrossedMidnight(side15DayHour,hour))System.Array.Clear(side15RacePaid,0,side15RacePaid.Length);
             side15DayHour=hour;

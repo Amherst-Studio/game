@@ -107,9 +107,9 @@ namespace Amherst
             from=Mathf.Max(0,from);to=Mathf.Min(s.length,to);
             for(float d=from;d+4<=to;d+=4)Span(kind,s,s.Beside(d,side*(Edge(s,d)+off)),s.Beside(d+4,side*(Edge(s,d+4)+off)));
         }
-        void Solid(Vector2 p,Vector2 way,float halfAcross,float halfAlong){
+        void Solid(Vector2 p,Vector2 way,float halfAcross,float halfAlong,float tall=0){
             float a=WorldData.Heading(way);
-            solids.Add(new WorldData.Footprint{low=true,center=p,half=new Vector2(halfAcross,halfAlong),cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=System.Array.Empty<Vector2>()});
+            solids.Add(new WorldData.Footprint{low=true,rally=true,tall=tall,center=p,half=new Vector2(halfAcross,halfAlong),cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=System.Array.Empty<Vector2>()});
         }
 
         void Arch(Rally21Stage s,float along,string word){
@@ -260,7 +260,7 @@ namespace Amherst
                 Span(Barrier,s,a,b);
                 if(items.Count==before)continue;
                 Vector2 way=(b-a).normalized;
-                for(int k=0;k<4;k++){var p=Vector2.Lerp(a,b,(k+.5f)/4);Solid(p,way,.18f,.56f);}
+                for(int k=0;k<4;k++){var p=Vector2.Lerp(a,b,(k+.5f)/4);Solid(p,way,.18f,.56f,.8f);}
                 clear.Add(new Vector3((a.x+b.x)*.5f,(a.y+b.y)*.5f,2));
             }
         }
