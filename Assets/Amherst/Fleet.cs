@@ -39,6 +39,7 @@ namespace Amherst {
             readonly List<Object> owned=new List<Object>();
             readonly Material[] colors;
             readonly Material glass,shade;
+            float shadeContact18=1;
             public Material WindowMaterial=>glass;
             public Material ShadeMaterial=>shade;
             readonly Texture2D lamps,stopped;
@@ -221,7 +222,9 @@ namespace Amherst {
                     Render(q.panes,glass,q.windows,false,false);
                 }
                 foreach(var car in dented){Car10Count(car.shell,1);Dented(car.shell,car.paint,car.pose,car.was);}
-                Render(contact,shade,ground,false);
+                // Weaker while URP's ambient occlusion does part of the work (Contact18.cs). Also counts for parked cars and buses.
+                if(shadeContact18!=Contact18.Painted)shade.SetColor("_BaseColor",new Color(0,0,0,shadeContact18=Contact18.Painted));
+                if(shadeContact18>0)Render(contact,shade,ground,false);
             }
             public void Release(){foreach(var obj in owned)Object.Destroy(obj);}
         }

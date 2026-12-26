@@ -45,7 +45,7 @@ namespace Amherst
             whiteBalance=profile.Add<WhiteBalance>();grading=profile.Add<ColorAdjustments>();
             var bloom=profile.Add<Bloom>();bloom.intensity.Override(.14f);bloom.scatter.Override(.62f);bloom.threshold.Override(1.1f);
             profile.Add<Vignette>().intensity.Override(.12f);
-            InitWeather();
+            InitWeather();Contact18.Begin(this);
             RigHooks();
             LightingPreset();
         }
