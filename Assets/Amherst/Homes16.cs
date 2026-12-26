@@ -40,7 +40,6 @@ namespace Amherst
         const float Homes16EventGap=1200f,Homes16BannerGap=60f,Homes16FadeTime=2.4f;
         static Homes16Host homes16Live;
         static readonly int Homes16Base=Shader.PropertyToID("_BaseColor");
-        static readonly int Homes16Emit=Shader.PropertyToID("_EmissiveColor");
 
         Homecoming homes16Game;
         bool homes16On,homes16Ready,homes16Open,homes16HeldClean,homes16Logged,homes16Probe,homes16Probed;
@@ -428,7 +427,7 @@ namespace Amherst
             if(homes16Glow!=null)
             {
                 homes16Glow.SetColor(Homes16Base,new Color(.9f,.75f,.3f));
-                homes16Glow.SetColor(Homes16Emit,new Color(.7f,.55f,.18f)*400f);
+                LitGlow.Set(homes16Glow,new Color(.7f,.55f,.18f)*400f);
             }
             homes16Post=Homes16PostMesh();
             homes16Sign=Homes16SignMesh();
@@ -438,7 +437,7 @@ namespace Amherst
         // Box winding is the Side15 pattern: clockwise from outside.
         static Mesh Homes16PostMesh()
         {
-            var mesh=new Mesh{name="homes16 post"};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="homes16 post"};
             var v=new Vector3[8];
             var t=new int[36];
             Homes16BoxInto(v,t,0,new Vector3(-.06f,0f,-.06f),new Vector3(.06f,1.55f,.06f));
@@ -448,7 +447,7 @@ namespace Amherst
 
         static Mesh Homes16SignMesh()
         {
-            var mesh=new Mesh{name="homes16 sign"};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="homes16 sign"};
             var v=new Vector3[8];
             var t=new int[36];
             Homes16BoxInto(v,t,0,new Vector3(-.42f,1.22f,-.04f),new Vector3(.42f,1.72f,.04f));
@@ -461,7 +460,7 @@ namespace Amherst
         // seen from outside (above), which is the winding this project draws.
         static Mesh Homes16PadMesh()
         {
-            var mesh=new Mesh{name="homes16 pad"};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="homes16 pad"};
             const float s=.55f;
             mesh.vertices=new[]{
                 new Vector3(-s,0f,-s),new Vector3(s,0f,-s),new Vector3(s,0f,s),new Vector3(-s,0f,s)

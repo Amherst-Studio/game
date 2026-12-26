@@ -49,17 +49,69 @@ namespace Amherst
         static readonly Color[] hairs={
             new Color(.9f,.75f,.6f),new Color(5.5f,3.9f,1.7f),new Color(.45f,.45f,.5f),new Color(3.6f,1.4f,.55f),new Color(2.8f,2.8f,2.9f),new Color(2,1.3f,.75f)};
 
-        public bool Build(Material[][] originals,int count=Classic){
-            var shader=Valley.Template("FolkTint");
-            bool tint=shader!=null&&shader.shader!=null&&shader.shader.name=="Amherst/Fx/FolkTint"&&shader.shader.isSupported;
-            if(!tint)Debug.LogWarning("AMHERST folk tint shader unavailable: original clothes only");
-            var blit=tint?new Material(shader){hideFlags=HideFlags.HideAndDontSave}:null;
+        // Read imported (possibly non-readable) textures only once per rig.
+        sealed class Atlas {
+            public readonly int size;
+            public readonly Color32[] pixels;
+            public readonly TextureWrapMode wrap;
+            public Atlas(Texture source,bool head){
+                size=Mathf.Min(source.width,head?512:1024);
+                wrap=source.wrapMode;
+                var active=RenderTexture.active;
+                var rt=RenderTexture.GetTemporary(size,size,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+                var read=new Texture2D(size,size,TextureFormat.RGBA32,false);
+                try{
+                    Graphics.Blit(source,rt);
+                    RenderTexture.active=rt;
+                    read.ReadPixels(new Rect(0,0,size,size),0,0,false);
+                    pixels=read.GetPixels32();
+                }finally{
+                    RenderTexture.active=active;
+                    RenderTexture.ReleaseTemporary(rt);
+                    Object.Destroy(read);
+                }
+            }
+        }
+
+        // Traveller prefabs still use TownLit. Copy their inputs without changing the player.
+        static Material Lit(Material original){
+            if(original.shader.name=="Universal Render Pipeline/Lit")return new Material(original);
+            // Keep both shader variants in player builds via Resources.
+            bool cutout=original.GetFloat("_AlphaClip")>.5f;
+            var m=Valley.NewMaterial(cutout?"FolkTintHair":"FolkTint");
+            m.mainTexture=original.mainTexture;
+            m.color=original.color;
+            m.SetFloat("_Smoothness",original.GetFloat("_Smoothness"));
+            m.SetFloat("_Cull",original.GetFloat("_Cull"));
+            var normal=original.GetTexture("_BumpMap");
+            m.SetTexture("_BumpMap",normal);
+            if(normal){
+                m.SetFloat("_BumpScale",original.GetFloat("_BumpScale"));
+                m.EnableKeyword("_NORMALMAP");
+            }
+            else m.DisableKeyword("_NORMALMAP");
+            if(cutout)m.SetFloat("_Cutoff",original.GetFloat("_Cutoff"));
+            return m;
+        }
+        static bool Inside(float u,float v,Vector4[] regions){
+            foreach(var r in regions)if(u>=r.x&&u<=r.z&&v>=r.y&&v<=r.w)return true;
+            return false;
+        }
+
+        public void Build(Material[][] originals,int count=Classic){
             for(int rig=0;rig<Rigs;rig++){
                 var source=originals[rig];
-                Color mean=Color.gray;float meanA=.05f,meanB=.05f;
-                if(tint)foreach(var m in source)if(m.name.Contains("body")){
-                    var tex=m.GetTexture("_BaseColorMap");
-                    meanA=Mean(tex,jacket[rig]);meanB=Mean(tex,trousers[rig]);
+                float meanA=.05f,meanB=.05f;
+                var atlases=new Atlas[source.Length];
+                for(int s=0;s<source.Length;s++){
+                    var m=source[s];
+                    var tex=m.mainTexture;
+                    if(!tex||m.name.Contains("opacity"))continue;
+                    atlases[s]=new Atlas(tex,m.name.Contains("head"));
+                    if(m.name.Contains("body")){
+                        meanA=Mathf.Max(.01f,Mean(tex,jacket[rig]));
+                        meanB=Mathf.Max(.01f,Mean(tex,trousers[rig]));
+                    }
                 }
                 for(int look=0;look<count;look++){
                     int id=rig*PerRig+look;
@@ -73,39 +125,54 @@ namespace Amherst
                     var hair=hairs[(look*5+rig)%hairs.Length];
                     for(int s=0;s<source.Length;s++){
                         var original=source[s];
-                        if(look==0||!tint){set[s]=original;continue;}
-                        var copy=new Material(original){enableInstancing=true,name=original.name+" folk "+look};
+                        var copy=look==0?Lit(original):new Material(materials[rig*PerRig][s]);
+                        copy.name=original.name+" folk "+look;
+                        copy.enableInstancing=true;
                         owned.Add(copy);set[s]=copy;
+                        if(look==0)continue;
                         if(original.name.Contains("opacity")){
-                            copy.SetColor("_BaseColor",new Color(Mathf.Min(hair.r,3),Mathf.Min(hair.g,3),Mathf.Min(hair.b,3),1));
+                            copy.color=new Color(Mathf.Min(hair.r,3),Mathf.Min(hair.g,3),Mathf.Min(hair.b,3),1);
                             continue;
                         }
-                        var atlas=original.GetTexture("_BaseColorMap");
-                        if(!atlas)continue;
+                        var atlas=atlases[s];
+                        if(atlas==null)continue;
                         bool head=original.name.Contains("head");
-                        blit.SetFloat("_Head",head?1:0);
-                        blit.SetVector("_A0",jacket[rig][0]);blit.SetVector("_A1",jacket[rig][1]);blit.SetVector("_A2",jacket[rig][2]);
-                        blit.SetVector("_B0",trousers[rig][0]);blit.SetVector("_B1",trousers[rig][1]);
-                        blit.SetVector("_S0",hands[rig][0]);blit.SetVector("_S1",hands[rig][1]);blit.SetVector("_S2",hands[rig][2]);
-                        blit.SetVector("_X0",head?R(0,0,.36f,.44f):rig==2?R(.29f,.89f,.71f,1):R(0,0,0,0));
-                        blit.SetVector("_TintA",new Vector4(coat.r,coat.g,coat.b,1/Mathf.Max(.01f,meanA)));
-                        blit.SetVector("_TintB",newLegs?new Vector4(leg.r,leg.g,leg.b,1/Mathf.Max(.01f,meanB)):Vector4.zero);
-                        blit.SetVector("_Tone",new Vector4(tone.r,tone.g,tone.b,1));
-                        blit.SetVector("_Hair",new Vector4(hair.r,hair.g,hair.b,1));
-                        int size=head?512:1024;
-                        var rt=new RenderTexture(size,size,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB){
-                            useMipMap=true,autoGenerateMips=false,filterMode=FilterMode.Trilinear,anisoLevel=4,wrapMode=atlas.wrapMode,name=copy.name};
-                        rt.Create();owned.Add(rt);
-                        var active=RenderTexture.active;
-                        Graphics.Blit(atlas,rt,blit,0);
-                        rt.GenerateMips();
-                        RenderTexture.active=active;
-                        copy.SetTexture("_BaseColorMap",rt);
+                        int size=atlas.size;
+                        var map=new Texture2D(size,size,TextureFormat.RGBA32,true){
+                            filterMode=FilterMode.Trilinear,anisoLevel=4,wrapMode=atlas.wrap,name=copy.name};
+                        owned.Add(map);
+                        var pixels=map.GetPixelData<Color32>(0);
+                        // Apply the old atlas masks in linear space, leaving face details and gutters alone.
+                        System.Threading.Tasks.Parallel.For(0,size,y=>{
+                            float v=(y+.5f)/size;
+                            for(int x=0;x<size;x++){
+                                float u=(x+.5f)/size;
+                                int i=y*size+x;
+                                var src=atlas.pixels[i];
+                                Color c=((Color)src).linear;
+                                float lum=.2126f*c.r+.7152f*c.g+.0722f*c.b;
+                                if(head){
+                                    if(u<=.36f&&v<=.44f){pixels[i]=src;continue;}
+                                    bool scalp=v>=.45f&&(v>=.74f||u<=.17f||u>=.83f);
+                                    float h=scalp?Mathf.SmoothStep(1,0,(lum-.03f)/.055f):0;
+                                    c=Color.Lerp(c*tone,hair*lum,h);
+                                }else if(Inside(u,v,hands[rig]))c*=tone;
+                                else if(Inside(u,v,trousers[rig])){
+                                    if(!newLegs){pixels[i]=src;continue;}
+                                    c=leg*Mathf.Min(lum/meanB,3);
+                                }else if(Inside(u,v,jacket[rig])&&!(rig==2&&u>=.29f&&u<=.71f&&v>=.89f))
+                                    c=coat*Mathf.Min(lum/meanA,3);
+                                else{pixels[i]=src;continue;}
+                                Color32 tinted=c.gamma;
+                                tinted.a=src.a;
+                                pixels[i]=tinted;
+                            }
+                        });
+                        map.Apply(true,true);
+                        copy.mainTexture=map;
                     }
                 }
             }
-            if(blit)Object.Destroy(blit);
-            return tint;
         }
         // Mean linear luminance of the atlas inside some rectangles.
         static float Mean(Texture tex,Vector4[] rects){

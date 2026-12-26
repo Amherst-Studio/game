@@ -307,8 +307,8 @@ namespace Amherst {
             var back=touring?coachwork[21]:reverse;
             var model=touring?coupe:concept;
             var paint=body.GetColor("_BaseColor");
-            var baseBrake=brake.GetColor("_EmissiveColor").r;
-            var baseReverse=back.GetColor("_EmissiveColor").g;
+            var baseBrake=LitGlow.Get(brake).r;
+            var baseReverse=LitGlow.Get(back).g;
             var start=player;
             var previous=new Quaternion[4];
             var rotation=new float[4];
@@ -381,7 +381,7 @@ namespace Amherst {
             }
             castHeld.Add(Key.S);yield return null;yield return null;
             CheckBrakes();
-            CastExpect(braking&&brake.GetColor("_EmissiveColor").r>baseBrake,tag+" brake lights");
+            CastExpect(braking&&LitGlow.Get(brake).r>baseBrake,tag+" brake lights");
             yield return Shot("brake-"+tag);
             float minSpeed=speed;
             for(int i=0;i<162&&speed>-.6f;i++){
@@ -390,7 +390,7 @@ namespace Amherst {
                 minSpeed=Mathf.Min(minSpeed,speed);
             }
             castHeld.Clear();
-            CastExpect(minSpeed<-.18f&&back.GetColor("_EmissiveColor").g>baseReverse,tag+" reverse lights");
+            CastExpect(minSpeed<-.18f&&LitGlow.Get(back).g>baseReverse,tag+" reverse lights");
             {
                 Debug.Log(FormattableString.Invariant($"AMHERST cast calipers {tag} frames={brakeFrames} pivot={pivot:F6} angle={angle:F3} roll={roll:F3} disc={disc:F3} minTurn={Mathf.Min(sweep):F2} minSplit={Mathf.Min(split):F2}"));
                 CastExpect(brakeFrames>=87&&pivot<.0015f,tag+" calipers follow wheel centers into reverse");

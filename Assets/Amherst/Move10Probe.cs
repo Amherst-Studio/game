@@ -396,7 +396,7 @@ namespace Amherst
                 Quaternion.LookRotation(new Vector3(m10Block.axis.y,0,m10Block.axis.x)));
             cube.transform.localScale=new Vector3(m10Block.hx*2,m10Block.y1-m10Block.y0,m10Block.hz*2);
             var like=walker.GetComponentInChildren<Renderer>();
-            if(like){var paint=new Material(Shader.Find("HDRP/Lit"));if(paint.shader){paint.SetColor("_BaseColor",new Color(.45f,.45f,.47f));cube.GetComponent<Renderer>().sharedMaterial=paint;}}
+            if(like){var paint=new Material(Shader.Find("Universal Render Pipeline/Lit"));if(paint.shader){paint.SetColor("_BaseColor",new Color(.45f,.45f,.47f));cube.GetComponent<Renderer>().sharedMaterial=paint;}}
             return cube;
         }
         IEnumerator Move10Hang(Move10Spot high,bool up,bool[] ok,bool[] hung){

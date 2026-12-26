@@ -11,6 +11,7 @@ namespace Amherst {
         // buildings. Only the bins touched by the moving body are tested.
         readonly Dictionary<Vector2Int,List<WorldData.Footprint>> northBins=new();
         readonly List<(Mesh mesh,Bounds box,Matrix4x4[] transforms)> northDraw=new();
+        readonly List<(MeshRenderer view,Bounds box)> northWalls=new();      // the large single shapes: normal renderers
         Material northStone;
         float[][] northTrees;
 
@@ -66,11 +67,14 @@ namespace Amherst {
                     indices[i]=i+(i%3==0?0:i%3==1?1:-1);
                 }
                 for(int i=0;i<n;i++)uv[i]=new Vector2(reader.ReadSingle(),reader.ReadSingle());
-                var mesh=new Mesh{indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=uv};
+                var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=uv};
                 mesh.SetTriangles(indices,0);
                 mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
                 mesh.UploadMeshData(true);
-                if(shapes.Count>=12)northDraw.Add((mesh,mesh.bounds,new[]{Matrix4x4.identity}));
+                if(shapes.Count>=12){
+                    var view=Make(transform,"North walls",mesh,northStone).GetComponent<MeshRenderer>();
+                    view.gameObject.SetActive(false);northWalls.Add((view,mesh.bounds));
+                }
                 shapes.Add(mesh);
             }
             Resources.UnloadAsset(file);
@@ -104,7 +108,15 @@ namespace Amherst {
             }
         }
         void DrawNorth(Vector3 eye){
-            if((new Vector2(eye.x-148,eye.z-2058)).sqrMagnitude>650*650)return;
+            bool around=(new Vector2(eye.x-148,eye.z-2058)).sqrMagnitude<=650*650;
+            foreach(var wall in northWalls){
+                float d=wall.box.SqrDistance(eye);
+                bool show=around&&d<=505*505;
+                if(wall.view.gameObject.activeSelf!=show)wall.view.gameObject.SetActive(show);
+                var shade=d>144*144?ShadowCastingMode.Off:ShadowCastingMode.On;
+                if(show&&wall.view.shadowCastingMode!=shade)wall.view.shadowCastingMode=shade;
+            }
+            if(!around)return;
             var draw=new RenderParams(northStone){receiveShadows=true};
             foreach(var batch in northDraw){
                 if(!GeometryUtility.TestPlanesAABB(planes,batch.box))continue;

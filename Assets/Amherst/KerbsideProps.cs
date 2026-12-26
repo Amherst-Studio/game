@@ -76,7 +76,7 @@ namespace Amherst
             game=owner;data=world;town=view;current=this;
             var material=Valley.NewMaterial("Lit");
             atlas=KerbsideKit.Atlas();
-            material.SetTexture("_BaseColorMap",atlas);
+            material.SetTexture("_BaseMap",atlas);
             material.SetColor("_BaseColor",Color.white);
             material.SetFloat("_Smoothness",.34f);
             material.enableInstancing=true;

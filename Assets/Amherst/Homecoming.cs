@@ -126,6 +126,7 @@ namespace Amherst
                 }
             }
             StartHooks();
+            yield return Crash16Warm();
             if(Keys!=null)Keys.onTextInput+=Listen;
             ready=true;
             Coop16Boot();
