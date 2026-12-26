@@ -194,7 +194,8 @@ namespace Amherst
         static readonly Vector2 coop16Town=new Vector2(-399,1590);
 
         IEnumerator Coop16ProbeHost(){
-            missions13Haste=5;mute=true;
+            // Actors hurry, but not faster than the test can walk: at five times her pace nobody keeps up with the professor.
+            missions13Haste=2;mute=true;
             Coop16OnRoad(coop16Town,0);
             yield return Coop16Until(()=>coop16On&&coop16.Count==2&&coop16Guests[1].heard,240);
             Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
@@ -252,7 +253,7 @@ namespace Amherst
             Coop16Done();
         }
         IEnumerator Coop16ProbeGuest(){
-            missions13Haste=5;mute=true;
+            missions13Haste=2;mute=true;
             string right=coop16JoinCode;
             yield return Coop16Wait(5);
             coop16JoinCode=(right.Length==6&&right[0]=='Z'?"Y":"Z")+right.Substring(1);
@@ -361,7 +362,7 @@ namespace Amherst
 
         // Two guests of a dedicated server. 1 starts things and answers; 2 watches, leaves and rejoins.
         IEnumerator Coop16ProbeDuo(){
-            missions13Haste=5;mute=true;
+            missions13Haste=2;mute=true;
             bool one=coop16Duo==1;
             string right=coop16JoinCode;
             yield return Coop16Wait(5);
