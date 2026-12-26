@@ -75,6 +75,13 @@ namespace Amherst
             pad16Wheel=rt-lt;
         }
 
+        // The pad has gone: the stick stops moving things, and the on-screen keyboard goes with it.
+        internal void Pad16LetGo(){
+            pad16Left=pad16Right=Vector2.zero;pad16Lt=pad16Rt=pad16Wheel=0;
+            pad16South=pad16East=pad16Click=pad16RightClick=pad16ClickWas=pad16RightWas=false;
+            pad16Dir=0;pad16HoldDir=pad16Repeat=0;pad16Keyboard=false;
+        }
+
         public void Tick(Homecoming game,float dt){
             if(pad16Drawn!=Time.frameCount){
                 if(pad16Count>0){

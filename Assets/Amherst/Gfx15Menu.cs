@@ -43,7 +43,7 @@ namespace Amherst
             float left=(W-788)/2,top=(H-624)/2;
             Fill(left,top,788,624,Ink);
             Text("Graphics",left+42,top+4,440,84,56,Gold,script);
-            Right("ESC TO RESUME",left+354,top+34,393,37,17,Muted,bold);
+            Right(Pad16.Text("ESC TO RESUME"),left+354,top+34,393,37,17,Muted,bold);
             float y=top+92;
             var o=gfx15;bool own=false,changed=false;
             int Turn(int value,int step,int count)=>(value+step+count)%count;
