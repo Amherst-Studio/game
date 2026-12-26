@@ -557,7 +557,8 @@ namespace Amherst
         // Only with the player's yes, only while it is night or fog at a quiet spot or the Echo is about.
         void Listen(){
             bool about=stage==Echo17Stage.Calling||stage==Echo17Stage.Waiting||stage==Echo17Stage.Facing;
-            bool near=stage==Echo17Stage.Off&&atSpot&&saved.spent<0;
+            // On a night it will not come there is nothing to listen for.
+            bool near=stage==Echo17Stage.Off&&atSpot&&saved.spent<0&&rolled&&willCome;
             bool want=saved.listens&&mic!=null&&!quitting&&(about||near)&&Valley.Page==0&&(Application.isFocused||probe);
             if(stage==Echo17Stage.Off&&!near&&Valley.Page==0){
                 if(ears.Count>0)ears.Clear();
