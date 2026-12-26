@@ -425,7 +425,7 @@ namespace Amherst
                             if(n==0)throw new EndOfStreamException("Truncated tile geometry");
                             pos+=n;
                         }
-                        tile.surfaces=Neighborhood.DecodeSurface(mesh,-3,size,staging);
+                        tile.surfaces=Neighborhood.DecodeSurface(mesh,-3,size,staging,(v,n)=>Kerb17.Raise(v,n,this,cell));
                     }
                 }
             }

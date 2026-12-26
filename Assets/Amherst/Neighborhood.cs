@@ -418,7 +418,7 @@ namespace Amherst
         // The world-to-Unity Z reflection changes winding from 012 to 021.
         static int FlipIndex(int first,int v)=>v==first?first:v==first+1?first+2:first+1;
         internal static SurfaceBuffers DecodeSurface(byte[] raw,int id)=>DecodeSurface(raw,id,raw.Length,null);
-        internal static SurfaceBuffers DecodeSurface(byte[] raw,int id,int bytes,MeshStaging staging){
+        internal static SurfaceBuffers DecodeSurface(byte[] raw,int id,int bytes,MeshStaging staging,Action<Vector3[],int> shape=null){
             if(bytes%72!=0||bytes>raw.Length)throw new System.IO.InvalidDataException("Incomplete surface triangle");
             // Slice to the actual payload. A previous, larger tile may still
             // occupy the rest of these arrays. Walk surfaces outlive the loan.
@@ -438,7 +438,7 @@ namespace Amherst
                 }
                 if(!grouped){order[i]=i;order[i+1]=i+2;order[i+2]=i+1;}
             }
-            Site13.Settle(vertices,n);
+            Site13.Settle(vertices,n);shape?.Invoke(vertices,n);
             var result=new SurfaceBuffers{vertices=vertices,uv=uv,vertexCount=n};
             if(id==-3)result.normals=staging?.normals??new Vector3[n];
             if(grouped){

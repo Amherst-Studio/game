@@ -39,6 +39,7 @@ namespace Amherst.Activities {
     }
     public sealed class Book {
         public const int MaxActors=12,MaxConditions=8,MaxPlaces=16,MaxPicks=12,MaxSteps=48;
+        public const int MissionPay13=5;
         public static readonly string[] Vehicles={"coupe","roadster","sedan","hatchback","suv","pickup","van","taxi","police","ambulance","fire_engine","bus","bicycle","motorcycle","scooter"};
         public static readonly string[] Skies={"fair","overcast","rain","fog"};
         const uint Cars=(1u<<12)-1-(1u<<11);
@@ -239,6 +240,7 @@ namespace Amherst.Activities {
                 var bonus=L(root,"bonus");if(bonus.Count!=2)throw Bad(root,"exactly two \"bonus\" goals: they are the second and third star");A.Bonus=new Bonus[2];
                 for(int i=0;i<2;i++){var j=bonus[i];Known(j,"text seconds cargo hits fails");A.Bonus[i]=new Bonus{Text=Words(j,"text",true),Seconds=F(j,"seconds",-1),Cargo=F(j,"cargo",-1),Hits=(int)F(j,"hits",-1),Fails=(int)F(j,"fails",-1)};if(j.Map.Count!=2)throw Bad(j,"a bonus has a text and one measure");if(A.Bonus[i].Cargo>=0&&A.Cargo==null)throw Bad(j,"this activity has no cargo");}
                 A.Cash=(int)F(root,"cash",0);A.Tip=(int)F(root,"tip",0);if(A.Cash<0||A.Tip<0||A.Tip>0&&A.Cargo==null)throw Bad(root,"\"tip\" is paid by the state of the cargo, so it needs one");
+                A.Cash*=MissionPay13;A.Tip*=MissionPay13;
                 var unlock=L(root,"unlock");A.Unlock=new string[unlock.Count];for(int i=0;i<unlock.Count;i++){A.Unlock[i]=unlock[i].Text;if(string.IsNullOrEmpty(A.Unlock[i])||A.Unlock[i].IndexOf(' ')>=0)throw Bad(unlock[i],"an unlock is one word");}
                 A.Ending=Lines(L(root,"ending"));foreach(var l in A.Ending)if(l.After>=0)throw Bad(root,"the ending has no seconds");
                 A.Texts=texts.ToArray();

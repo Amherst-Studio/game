@@ -69,6 +69,8 @@ namespace Amherst
 
         int side15Fares,side15Foods,side15RaceWins,side15JumpsFound,side15FindsFound,side15StuntPays,side15BestCombo;
         int side15TaxiStreak,side15FoodStreak;
+        float side15DayHour=-1f;
+        readonly int[] side15RacePaid=new int[6];            // what each race has paid today
         readonly float[] side15Best=new float[6];
         readonly byte[] side15JumpBit=new byte[12];
         readonly byte[] side15FindBit=new byte[40];
