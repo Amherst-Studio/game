@@ -50,14 +50,36 @@ namespace Amherst
                     case "unity.point":gfx15Upscalers.Add((id,"Nearest"));break;
                     case "amd.fsr1":if(FSRUtils.IsSupported())gfx15Upscalers.Add((id,"FSR 1"));break;
                     case "unity.stp":if(STP.IsSupported())gfx15Upscalers.Add((id,"STP"));break;
+                    case MetalTemporal:if(MetalFX18(true))gfx15Upscalers.Add((id,"MetalFX Temporal"));break;
+                    case MetalSpatial:if(MetalFX18(false))gfx15Upscalers.Add((id,"MetalFX Spatial"));break;
                 }
             }
         }
+        // Apple's upscalers, which Unity brings along (com.unity.modules.metalfx) and compiles for a Mac only. The temporal one
+        // needs an Apple silicon Mac; it smooths edges itself, also at native resolution. The spatial one is the fallback.
+        const string MetalTemporal="apple.metalfx-temporal",MetalSpatial="apple.metalfx-spatial";
+        static bool MetalFX18(bool temporal){
+#if UNITY_STANDALONE_OSX
+            if(Valley.Off("metalfx"))return false;
+            return temporal?new UnityEngine.Rendering.MetalFX.MetalFXTemporalUpscaler().isSupportedOnDevice:
+                new UnityEngine.Rendering.MetalFX.MetalFXSpatialUpscaler().isSupportedOnDevice;
+#else
+            return false;
+#endif
+        }
+        // "Auto" on a Mac: a picture drawn smaller than the screen goes through MetalFX and is not just stretched.
+        string Gfx15Active(){
+            string id=Gfx15UpscalerId();
+            if(id!="unity.auto"||gfx15.mode<2)return id;
+            foreach(var best in new[]{MetalTemporal,MetalSpatial})if(gfx15Upscalers.Exists(u=>u.id==best))return best;
+            return id;
+        }
+        static bool Gfx15Temporal(string id)=>id=="unity.stp"||id==MetalTemporal;
         int Gfx15Index()=>Mathf.Max(0,gfx15Upscalers.FindIndex(u=>u.id==gfx15.upscaler));
         string Gfx15UpscalerId()=>gfx15Upscalers[Gfx15Index()].id;
         string Gfx15UpscalerName()=>gfx15Upscalers[Gfx15Index()].name;
         void Gfx15Upscale(){
-            string id=gfx15.mode==0?"unity.auto":Gfx15UpscalerId();
+            string id=gfx15.mode==0?"unity.auto":Gfx15Active();
             if(gfx15Pipeline!=null&&!gfx15Pipeline.SetUpscaler(id)){
                 Debug.LogWarning("AMHERST gfx: unavailable upscaler "+id);
                 gfx15.upscaler=id="unity.auto";
@@ -66,7 +88,7 @@ namespace Amherst
             gfx15Asset.renderScale=Gfx15Scale[gfx15.mode];
             gfx15Asset.fsrOverrideSharpness=id=="amd.fsr1";
             gfx15Asset.fsrSharpness=gfx15.sharp;
-            lensData.antialiasing=id=="unity.stp"?AntialiasingMode.TemporalAntiAliasing:Gfx15Filters[gfx15.aa];
+            lensData.antialiasing=Gfx15Temporal(id)?AntialiasingMode.TemporalAntiAliasing:Gfx15Filters[gfx15.aa];
             CutHistory();
         }
         string Gfx15Running(){
