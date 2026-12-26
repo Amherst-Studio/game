@@ -24,9 +24,7 @@ namespace Amherst
         IEnumerator Street13Probe(){
             float t;
             while(!ready)yield return null;
-            // The stock test drive was started beside us: stop it, this run has the controls.
             yield return null;
-            StopAllCoroutines();
             castHeld.Clear();castTaps.Clear();testThrottle=false;page=0;mute=true;
 
             // The longest straight stretch of a through road, level and off the bridges.
