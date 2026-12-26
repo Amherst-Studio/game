@@ -1,0 +1,82 @@
+{
+  "stations": [
+    {
+      "id": "golden-pier",
+      "name": "Golden Pier",
+      "tag": "west coast funk",
+      "dial": [0.93, 0.62, 0.18],
+      "tracks": [],
+      "host": [
+        "Golden Pier, rolling slow past the harbour lights.",
+        "Keep the windows down. That was Lowrider Sunday.",
+        "Chrome still warm. Palm and Chrome, just now.",
+        "Night market bounce, then we ease into the next one."
+      ]
+    },
+    {
+      "id": "brickline",
+      "name": "Brickline",
+      "tag": "boom bap",
+      "dial": [0.78, 0.36, 0.24],
+      "tracks": [],
+      "host": [
+        "Brickline. Dust on the needle, and we are not wiping it off.",
+        "Fourth floor cipher, coming back around.",
+        "Cardboard kings hold the corner. Stay with us.",
+        "Last bus already gone. Brickline keeps the light on."
+      ]
+    },
+    {
+      "id": "violet-grid",
+      "name": "Violet Grid",
+      "tag": "night drive synth",
+      "dial": [0.70, 0.48, 0.98],
+      "tracks": [],
+      "host": [
+        "Violet Grid. Neon overpass, no destination required.",
+        "Midnight toll paid. The grid stays open.",
+        "Glass highway, long and empty. Drive it.",
+        "Static on the horizon. Violet Grid, still transmitting."
+      ]
+    },
+    {
+      "id": "elm-porch",
+      "name": "Elm Porch",
+      "tag": "indie porch rock",
+      "dial": [0.36, 0.78, 0.62],
+      "tracks": [],
+      "host": [
+        "Elm Porch. Screen door summer, one more time.",
+        "Borrowed amp, still humming. Thanks for sitting with it.",
+        "County line kids, heading home the long way.",
+        "Two coats of rain, then something drier."
+      ]
+    },
+    {
+      "id": "low-tide",
+      "name": "Low Tide",
+      "tag": "slow soul",
+      "dial": [0.86, 0.64, 0.42],
+      "tracks": [],
+      "host": [
+        "Low Tide. Slow room, lights low.",
+        "Honey in the key. Let it settle.",
+        "After closing, the floor is ours.",
+        "Velvet stair, one step at a time."
+      ]
+    },
+    {
+      "id": "quad-drift",
+      "name": "Quad Drift",
+      "tag": "campus ambient and jungle",
+      "dial": [0.48, 0.70, 0.96],
+      "tracks": [],
+      "host": [
+        "Quad Drift. Library after hours, keep it quiet.",
+        "Stairwell jungle, then back to the fog.",
+        "Fog on the quad. Walk it slow.",
+        "Basement break, then the stacks again."
+      ]
+    }
+  ]
+}
