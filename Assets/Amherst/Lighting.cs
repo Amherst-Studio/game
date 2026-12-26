@@ -38,6 +38,7 @@ namespace Amherst
             bounceLight.lightTransportBouncePatchAllocation.Override(true);
             var mirrors=profile.Add<ScreenSpaceReflectionVolumeSettings>();Town.TownLight.Mirrors(mirrors);
             if(Valley.Off("mirrors"))mirrors.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
+            else if(!Valley.Off("townglass"))mirrors.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             // URP has no eye adaptation, and an eye opens in deep shade. DayCycle.cs sets how much by the hour.
             shade=profile.Add<ShadowsMidtonesHighlights>();shade.shadowsStart.Override(0);shade.shadowsEnd.Override(.05f);
             profile.Add<Tonemapping>().mode.Override(TonemappingMode.Neutral);

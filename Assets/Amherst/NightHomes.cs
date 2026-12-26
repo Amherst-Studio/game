@@ -26,7 +26,7 @@ namespace Amherst {
             float t=Mathf.Clamp01((h-Hour[i-1])/(Hour[i]-Hour[i-1]));
             return new Vector3(Mathf.Lerp(Home[i-1],Home[i],t),Mathf.Lerp(Window[i-1],Window[i],t),Mathf.Lerp(Porch[i-1],Porch[i],t));
         }
-        // High nibble: the house. Low nibble: the window within it. Painted glass looks up these two ranks in a 16 by 16 emission map.
+        // High nibble: the house. Low nibble: the window within it.
         // 255 is a shop window: lit while shops are open, not by the house's hours.
         internal static bool Lit(byte rank,in Vector3 share)=>rank==Shop?ShopsOpen:((rank>>4)+.5f)/16<share.x&&((rank&15)+.5f)/16<share.y;
         internal const byte Shop=255;
@@ -41,11 +41,6 @@ namespace Amherst {
         const int HomeSpills=384,HomeRealLights=3;
         const float HomeSpillRange=85;
         bool homesOn;
-        Material homeGlass,homeShell;
-        PaneBatch homePanes;
-        Texture2D homeRanks;
-        readonly Color32[] homePixels=new Color32[256];
-        int homeMask=-1;
         EffectCards homeWashes;
         int homeCount;
         int homeCoronaCount;
@@ -62,17 +57,8 @@ namespace Amherst {
         void HomesInit(){
             homesOn=!Valley.Off("nighthomes")&&!Valley.Off(Valley.Sys.Night);
             if(!homesOn)return;
-            homeGlass=Valley.NewMaterial("HomeGlass");homeShell=Valley.NewMaterial("HomeGlass");var homeSpill=Valley.NewMaterial("HomeSpill");
-            if(homeGlass==null||homeShell==null||homeSpill==null||!homeGlass.shader.isSupported||homeGlass.shader.name!="Universal Render Pipeline/Lit"||!homeSpill.shader.isSupported){
-                Debug.LogWarning("AMHERST night homes: shader materials missing, staying off");homesOn=false;return;
-            }
-            if(!Valley.Off("paneglow")){
-                homePanes=new PaneBatch(homeGlass,false);
-                homeRanks=new Texture2D(16,16,TextureFormat.RGBA32,false,true){name="House ranks",filterMode=FilterMode.Point};
-                homeShell.SetTexture("_BaseMap",homeRanks);
-                homeShell.SetTexture("_EmissionMap",homeRanks);
-                homeMask=-1;
-            }
+            var homeSpill=Valley.NewMaterial("HomeSpill");
+            if(!homeSpill||!homeSpill.shader.isSupported){homesOn=false;return;}
             homeWashes=new EffectCards(homeSpill,EffectCards.Shape.Pool);
             homeRoot=new GameObject("Porch lamps");
             homeLights=new Light[HomeRealLights];
@@ -86,8 +72,7 @@ namespace Amherst {
             }
         }
         void HomesRelease(){
-            homePanes?.Release();homePanes=null;if(homeRanks)Destroy(homeRanks);
-            if(homeGlass)Destroy(homeGlass);if(homeShell)Destroy(homeShell);homeWashes?.Release();
+            homeWashes?.Release();
             if(homeRoot)Destroy(homeRoot);
         }
         // 0 by day .. 1 in the dark, continuous with the clock.
@@ -97,7 +82,6 @@ namespace Amherst {
         void HomesBegin(){
             if(!homesOn)return;
             homeShare=HomeHours.At(Valley.Hour);
-            if(homePanes!=null&&HomeDark>0)HomeRankMap();
             NightTownShares();
         }
         // Colour, radius and strength of one light, into the spill batch.
@@ -208,75 +192,6 @@ namespace Amherst {
                 return;
             }
         }
-        static float HomeSeed(float x,float y,float z){
-            x=Mathf.Repeat(x*.1031f,1);y=Mathf.Repeat(y*.1031f,1);z=Mathf.Repeat(z*.1031f,1);
-            float d=x*(z+31.32f)+y*(y+31.32f)+z*(x+31.32f);
-            x+=d;y+=d;z+=d;
-            return Mathf.Repeat((x+y)*z,1);
-        }
-        void HomeKitLight(FabricShape shape,in Matrix4x4 m,Vector3 eye){
-            float x=Mathf.Floor(m.m03*4+.5f),y=Mathf.Floor(m.m13*4+.5f),z=Mathf.Floor(m.m23*4+.5f);
-            float seed=HomeSeed(x,y,z),style=HomeSeed(z+17,x+17,y+17);
-            int tint=seed>=.95f?3:seed>=.8f?2:seed>.275f?1:0;
-            int cloth=style<.34f?0:style<.56f?1:style<.72f?2:3;
-            float level=Mathf.Repeat(seed*13.7f,1);
-            for(int s=0,start=0;s<shape.slots.Length;start+=shape.counts[s],s++){
-                if(!fabric.slots[shape.slots[s]].EndsWith("glass"))continue;
-                for(int j=start;j<start+shape.counts[s];j++){
-                    var p=shape.position[shape.index[j]];
-                    homePanes.Add(m.MultiplyPoint3x4(p),new Vector2(p.x+.5f,p.y/1.45f),tint,cloth,level,eye);
-                }
-            }
-        }
-        // The shader used inclusive half-bin thresholds for painted panes. Update
-        // the tiny lookup only when a row or column actually switches.
-        void HomeRankMap(){
-            int rows=Mathf.FloorToInt(homeShare.x*16+.5f),cols=Mathf.FloorToInt(homeShare.y*16+.5f);
-            LitGlow.Shown(homeShell,Color.white*(.47f*HomeDark*1.12f));
-            if(homeMask==rows*17+cols)return;
-            homeMask=rows*17+cols;
-            for(int r=0;r<256;r++){
-                float seed=HomeSeed(r,r*.37f,7);
-                var tone=Color.Lerp(new Color(1,.38f,.07f),new Color(1,.55f,.2f),NightRig.Ramp(0,.55f,seed));
-                if(seed>=.8f)tone=seed>=.95f?new Color(.46f,.6f,.95f):new Color(1,.72f,.42f);
-                tone*=(.5f+.62f*Mathf.Repeat(seed*13.7f,1))/1.12f;
-                tone.a=1;
-                homePixels[r]=(r>>4)<rows&&(r&15)<cols?tone:Color.clear;
-            }
-            homeRanks.SetPixels32(homePixels);homeRanks.Apply(false,false);
-        }
-        // Keep the daytime palette and day-glass UVs untouched. Build just the
-        // painted triangles once at stream-in, slightly clear of the wall.
-        Mesh HomeOverlay(FabricBuilt built){
-            var positions=new List<Vector3>();
-            var normals=new List<Vector3>();
-            var uv=new List<Vector2>();
-            for(int s=0,start=0;s<built.slots.Length;start+=built.counts[s],s++){
-                if(!fabric.slots[built.slots[s]].EndsWith("glass"))continue;
-                for(int j=start;j<start+built.counts[s];j++){
-                    var v=built.vertices[(int)built.indices[j]];
-                    uint packed=v.normal;
-                    var normal=new Vector3((sbyte)packed,(sbyte)(packed>>8),(sbyte)(packed>>16)).normalized;
-                    int rank=127+(sbyte)(packed>>24);
-                    positions.Add(v.position+normal*.014f);normals.Add(normal);
-                    uv.Add(new Vector2(((rank&15)+.5f)/16,((rank>>4)+.5f)/16));
-                }
-            }
-            if(positions.Count==0)return null;
-            var mesh=new Mesh{name="Painted window light",indexFormat=IndexFormat.UInt32};
-            mesh.SetVertices(positions);mesh.SetNormals(normals);mesh.SetUVs(0,uv);
-            var indices=new int[positions.Count];
-            for(int i=0;i<indices.Length;i++)indices[i]=i;
-            mesh.SetTriangles(indices,0);mesh.UploadMeshData(true);
-            return mesh;
-        }
-        void HomeShellDraw(FabricLive live,Vector2Int cell){
-            var mesh=live.nearShown?live.nearGlass:live.farGlass;
-            if(!mesh||(!live.nearShown&&(live.far==null||!live.far.activeSelf)))return;
-            var args=new RenderParams(homeShell){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-            var at=Matrix4x4.Translate(new Vector3(cell.x*144+72,0,-(cell.y*144+72)));
-            Graphics.RenderMesh(args,mesh,0,at);
-        }
     }
 
     // Worker side: rank every pane and note where light should land.
@@ -305,18 +220,12 @@ namespace Amherst {
                 for(int i=0;i<n;i++)centre+=vertex[(int)index[t+i]].position;
                 centre/=n;
                 byte rank=HomeHours.Rank(house,HomeWindow(cell,centre,centre.y-ground));
-                if(set.paneUv)HomePaneUv(built,t,n);
-                for(int i=0;i<n;i++){
-                    var v=vertex[(int)index[t+i]];
-                    v.normal=(v.normal&0x00ffffffu)|(uint)(byte)(sbyte)(rank-127)<<24;
-                    vertex[(int)index[t+i]]=v;
-                }
+                HomePaneUv(built,t,n,rank);
                 t+=n;
             }
         }
-        // For the day glass (FabricGlass.shader): where on its pane each corner is, 0..1 along and up, plus twice
-        // the pane's size in centimetres. Along is the same direction as the vertex tangent.
-        void HomePaneUv(FabricBuilt built,int from,int count){
+        // Each rank has one tile in the Lit base map and one texel in the emission mask.
+        void HomePaneUv(FabricBuilt built,int from,int count,byte rank){
             var index=built.indices;var vertex=built.vertices;
             uint packed=vertex[(int)index[from]].normal;
             var along=new Vector3(-(sbyte)(packed>>16),0,(sbyte)packed).normalized;
@@ -326,11 +235,10 @@ namespace Amherst {
                 float s=Vector3.Dot(p,along);
                 left=Mathf.Min(left,s);right=Mathf.Max(right,s);low=Mathf.Min(low,p.y);high=Mathf.Max(high,p.y);
             }
-            float wide=Mathf.Round((right-left)*100),tall=Mathf.Round((high-low)*100);
-            if(wide<1||tall<1)return;   // lying flat: the shader reads it as plain glass
+            float width=Mathf.Max(right-left,.01f),height=Mathf.Max(high-low,.01f);
             for(int i=0;i<count;i++){
                 var v=vertex[(int)index[from+i]];
-                v.uv=new Vector2((Vector3.Dot(v.position,along)-left)/(right-left)+wide*2,(v.position.y-low)/(high-low)+tall*2);
+                v.at=FabricVertex.Pane(rank,(Vector3.Dot(v.position,along)-left)/width,(v.position.y-low)/height);
                 vertex[(int)index[from+i]]=v;
             }
         }

@@ -280,7 +280,6 @@ namespace Amherst {
                 for(int i=0;i<4;i++){
                     var p=c+a*(i==1||i==2?ha:-ha)+b*(i>=2?hb:-hb);
                     var v=FabricVertex.Make(p,(sbyte)Mathf.RoundToInt(n.x*127),(sbyte)Mathf.RoundToInt(n.y*127),(sbyte)Mathf.RoundToInt(n.z*127),colour,new Vector2(i==1||i==2?ha*2:0,i>=2?hb*2:0));
-                    FabricWearGround(ref v,cell);
                     verts.Add(v);
                 }
                 bool flip=Vector3.Dot(Vector3.Cross(a*ha*2,b*hb*2),n)<0;     // clockwise seen from n

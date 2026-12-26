@@ -45,8 +45,8 @@ namespace Amherst
             Material m;
             switch(key){
                 case 1:
-                    m=windshield=new Material(Resources.Load<Material>("AutoGlass"));
-                    m.SetFloat("_Cabin",1);break;
+                    m=windshield=TownPane.Clear();
+                    m.SetColor("_BaseColor",new Color(.14f,.2f,.22f,.36f));break;
                 case 2:case 4:m=Paint(.142f,.15f,.154f,.025f,.28f);break;
                 case 3:case 7:case 28:m=Paint(.258f,.233f,.205f,.04f,.38f);break;
                 case 5:m=Paint(.42f,.445f,.461f,.66f,.67f);break;

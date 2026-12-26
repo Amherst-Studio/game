@@ -118,7 +118,7 @@ namespace Amherst {
                 }
                 Resources.UnloadAsset(src);
                 Car10Motion();
-                glass=Keep(new Material(Resources.Load<Material>("AutoGlass")));
+                glass=Keep(TownPane.Clear());
                 shade=Keep(new Material(Resources.Load<Material>("TireShade")));
                 const float w=1.49f,l=1.19f;
                 // All contacts, including the school buses, use signed local UVs.
@@ -146,13 +146,6 @@ namespace Amherst {
             public void Sizes(float[] length,float[] width){
                 // The file stores half extents; callers want whole body sizes.
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
-            }
-            public void Sky(Texture sky,bool day,int weather,Vector3 sun){
-                glass.SetTexture("_SkyLayer",sky);
-                glass.SetFloat("_Grey",weather==0?0:1);
-                glass.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
-                glass.SetFloat("_Evening",day?0:1);
-                glass.SetVector("_SunVector",sun);
             }
             public void Reset(){
                 near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();Car10Turn();

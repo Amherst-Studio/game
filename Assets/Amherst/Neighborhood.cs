@@ -227,11 +227,7 @@ namespace Amherst
         Vector2Int previous=new Vector2Int(int.MaxValue,0);
         Material walls,groundMix,foliage,lake;
         public void Sky(Texture sky,bool day,int weather,Vector3 sun){
-            fleet.Sky(sky,day,weather,sun);
             LampSky(day);
-            shelterPane.SetTexture("_SkyLayer",sky);
-            shelterPane.SetFloat("_Grey",weather==0?0:1);
-            shelterPane.SetFloat("_Evening",day?0:1);
             if(hearthGlass){
                 hearthGlass.SetTexture("_SkyLayer",sky);
                 hearthGlass.SetFloat("_Grey",weather==0?0:1);

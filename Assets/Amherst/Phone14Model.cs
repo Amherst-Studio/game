@@ -276,7 +276,10 @@ namespace Amherst
                 m.SetTexture("_BaseMap",colours);m.SetTexture("_MetallicGlossMap",finish);m.SetTexture("_OcclusionMap",finish);m.SetTexture("_EmissionMap",glow);LitGlow.Set(m,Color.black);
                 return m;
             }
-            clear=new Material(Resources.Load<Shader>("Phone14Glass"));clear.SetTexture("_Colours",colours);
+            clear=TownPane.Clear();
+            clear.SetFloat("_Cull",0);
+            clear.SetColor("_BaseColor",Color.white);
+            clear.SetTexture("_BaseMap",colours);
             plain=Make();running=Make();brake=Make();left=Make();right=Make();
             about=$"{triangles} triangles near, {palette.Count} colours";
         }

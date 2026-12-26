@@ -3,8 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// Weathering for the record-built shells (Fabric.cs): splash and moss at the foot of walls, rain runs, streaks
-// under every window sill, faded south faces, patched and stained roofs. -noweathering (and -classic) turn it off.
+// Roof patches, rain runs and sill stains on near shells. -noweathering disables them.
 namespace Amherst {
     public sealed partial class Neighborhood {
         Material fabricWearWall,fabricWearRoof,fabricWearNone,fabricWearSill;
@@ -16,11 +15,34 @@ namespace Amherst {
             fabricWearOn=true;
             Debug.Log($"AMHERST weathering ready: {fabric.slots.Length} slots, walls, roofs and sill runs");
         }
-        static Material FabricWearMaterial(float kind){
-            var m=Valley.NewMaterial("FabricWear");m.name="Fabric wear "+kind;m.SetFloat("_Kind",kind);return m;
+        // Lit alpha overlays. UV0 already tiles on textured walls and roofs.
+        static Material FabricWearMaterial(int kind){
+            var m=Valley.NewMaterial("FabricWear");m.name="Fabric wear "+kind;
+            if(kind==2){
+                m.SetColor("_BaseColor",Color.clear);
+                m.SetShaderPassEnabled("UniversalForward",false);
+                return m;
+            }
+            var map=new Texture2D(128,128,TextureFormat.RGBA32,true);
+            var pixels=new Color32[128*128];
+            for(int y=0;y<128;y++)for(int x=0;x<128;x++){
+                float u=x/128f,v=y/128f;
+                float runs=Mathf.PerlinNoise(u*32,v*2);
+                float patches=Mathf.PerlinNoise(u*5,v*5);
+                float alpha=kind==3?(1-v)*runs*.48f:
+                    Mathf.Max(0,runs+patches-.85f)*(kind==1?.26f:.19f);
+                pixels[y*128+x]=new Color(.14f,.15f,.09f,alpha);
+            }
+            if(kind==3)map.wrapModeV=TextureWrapMode.Clamp;
+            map.SetPixels32(pixels);map.Apply(true,true);
+            m.SetTexture("_BaseMap",map);
+            return m;
         }
         void FabricWearRelease(){
             if(!fabricWearOn)return;
+            Destroy(fabricWearWall.GetTexture("_BaseMap"));
+            Destroy(fabricWearRoof.GetTexture("_BaseMap"));
+            Destroy(fabricWearSill.GetTexture("_BaseMap"));
             Destroy(fabricWearWall);Destroy(fabricWearRoof);Destroy(fabricWearNone);Destroy(fabricWearSill);
             fabricWearOn=false;
         }
@@ -37,8 +59,7 @@ namespace Amherst {
             var runs=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Fabric sill runs "+built.cell};
             if(built.sillPosition.Length>65000)runs.indexFormat=IndexFormat.UInt32;
             runs.vertices=built.sillPosition;runs.normals=built.sillNormal;runs.tangents=null;
-            runs.SetUVs(1,built.sillUv);
-            // the shader reads height in normal.w, which a plain mesh leaves at zero
+            runs.SetUVs(0,built.sillUv);
             runs.triangles=built.sillIndex;
             runs.RecalculateBounds();runs.UploadMeshData(true);
             var child=FabricWearChild(near,runs,new[]{fabricWearSill});
@@ -63,12 +84,6 @@ namespace Amherst {
         readonly List<Vector3> wearPosition=new List<Vector3>(),wearNormal=new List<Vector3>();
         readonly List<Vector2> wearUv=new List<Vector2>();
         readonly List<int> wearIndex=new List<int>();
-        // Height of this vertex above the real ground, less its face v, kept in the spare byte of the normal.
-        void FabricWearGround(ref FabricVertex v,Vector2Int cell){
-            float ground=data.Height(new Vector2(cell.x*144+72+v.position.x,cell.y*144+72-v.position.z));
-            float off=Mathf.Clamp((v.position.y-ground-v.uv.y)/4,-1,1);
-            v.normal=(v.normal&0x00ffffffu)|(uint)(byte)(sbyte)Mathf.RoundToInt(off*127)<<24;
-        }
         void FabricWearSills(FabricBuilt built){
             wearPosition.Clear();wearNormal.Clear();wearUv.Clear();wearIndex.Clear();
             if(built.groups==null)return;

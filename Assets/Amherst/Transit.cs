@@ -33,6 +33,21 @@ namespace Amherst {
             m.RecalculateNormals();m.RecalculateTangents();m.UploadMeshData(true);
             return m;
         }
+        // Four columns per repeat, four metres high. Mips merge distant dots.
+        static Texture2D ShelterDots(){
+            var map=new Texture2D(64,1280,TextureFormat.RGBA32,true);
+            var pixels=new Color32[64*1280];
+            for(int y=0;y<1280;y++){
+                float h=(y+.5f)/320;
+                float r=.095f+.21f*Mathf.InverseLerp(1.67f,1.34f,h);
+                for(int x=0;x<64;x++){
+                    var d=new Vector2(x%16-7.5f,y%16-7.5f)/16;
+                    pixels[y*64+x]=h>1.08f&&h<1.65f&&d.sqrMagnitude<r*r
+                        ?new Color32(207,216,212,175):new Color32(60,90,91,62);
+                }
+            }
+            map.SetPixels32(pixels);map.Apply(true,true);return map;
+        }
         void LoadTransit(){
             var file=Resources.Load<TextAsset>("Transit");
             using(var r=new BinaryReader(new MemoryStream(file.bytes))){
@@ -53,7 +68,11 @@ namespace Amherst {
                 if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException("Trailing transit geometry");
             }
             Resources.UnloadAsset(file);
-            shelterPane=new Material(Resources.Load<Shader>("ShelterPane"));
+            shelterPane=TownPane.Clear();
+            shelterPane.SetFloat("_Cull",0);
+            shelterPane.SetColor("_BaseColor",Color.white);
+            shelterPane.SetTexture("_BaseMap",ShelterDots());
+            shelterPane.SetTextureScale("_BaseMap",new Vector2(5,.25f));
             var cards=Resources.Load<Texture2D>("TransitCards");
             cards.filterMode=FilterMode.Trilinear;cards.anisoLevel=4;
             stopBoard=Lit(cards,.23f);
@@ -104,6 +123,7 @@ namespace Amherst {
                 if(s==null)continue;
                 Destroy(s.body);Destroy(s.glass);Destroy(s.board);
             }
+            if(shelterPane)Destroy(shelterPane.GetTexture("_BaseMap"));
             Destroy(shelterPane);Destroy(stopBoard);
         }
     }
