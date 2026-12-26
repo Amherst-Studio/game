@@ -188,7 +188,8 @@ namespace Amherst
             side15NearRace=game.Side15Walking?-1:Side15NearestRace(game.Side15Player,28);
             if(!side15RaceOn||side15Race<0||dt<=0){Side15RaceText();return;}
             if(game.Side15Walking){Side15RaceClear(true);return;}
-            if(Side15HitHard(game)){Side15RaceClear(false);game.Side15Tell("The race ends with the wreck");return;}
+            // Trading paint with an opponent is racing, not a wreck.
+            if(Side15HitHard(game)&&!game.Collide16RivalStruck){Side15RaceClear(false);game.Side15Tell("The race ends with the wreck");return;}
             if(side15RaceCount>0){
                 side15RaceCount-=dt;
                 Side15RaceText();
@@ -215,11 +216,15 @@ namespace Amherst
             var data=game.TownData;
             for(int n=0;n<Side15RivalCount;n++){
                 var r=side15Rival[n];
+                // Knocked loose: the body has it (Collide16.cs).
+                if(game.Collide16RivalDown(n)){
+                    if(r.gate<side15GateCount&&(r.map-side15Gate[r.gate]).sqrMagnitude<16*16)r.gate++;
+                    continue;
+                }
                 if(r.done)continue;
                 int look=Side15NearestIndex(path,r.map);
                 int aim=Mathf.Min(path.Count-1,look+2);
                 var target=path[aim];
-                var to=target-r.map;
                 float want=16+n*1.1f;
                 if(side15Race==3)want+=4;
                 if(side15RaceNight[side15Race])want-=1.5f;
@@ -231,6 +236,8 @@ namespace Amherst
                     float bend=Mathf.Abs(Mathf.DeltaAngle(WorldData.Heading(path[aim]-r.map)*Mathf.Rad2Deg,WorldData.Heading(path[aim+1]-path[aim])*Mathf.Rad2Deg))*Mathf.Deg2Rad;
                     if(bend>.28f)want=Mathf.Min(want,7.5f+Vector2.Distance(r.map,path[aim])*.35f);
                 }
+                game.Collide16RivalSteer(n,r.map,r.forward,r.speed,r.shape,ref want,ref target);
+                var to=target-r.map;
                 r.wasSpeed=r.speed;
                 r.speed=Mathf.MoveTowards(r.speed,want,(want<r.speed?14:7)*dt);
                 if(to.sqrMagnitude>.04f){
@@ -241,11 +248,12 @@ namespace Amherst
                     r.forward=WorldData.Direction(facing);
                 }
                 var next=r.map+r.forward*(r.speed*dt);
+                if(!game.Collide16RivalMove(n,r.map,ref next,r.forward,ref r.speed,r.shape))continue;
                 r.travel+=Vector2.Distance(r.map,next);
                 r.map=next;
                 r.along=Side15Along(path,r.map);
                 if(r.gate<side15GateCount&&(r.map-side15Gate[r.gate]).sqrMagnitude<16*16)r.gate++;
-                if(r.gate>=side15GateCount||r.along>Side15PathLength(path)-8)r.done=true;
+                if(r.gate>=side15GateCount||r.along>Side15PathLength(path)-8){r.done=true;r.speed=r.wasSpeed=0;}
             }
         }
 
@@ -327,6 +335,7 @@ namespace Amherst
                 var pos=data.World(r.map,.02f);
                 if(!Valley.Visible(pos,8))continue;
                 var rot=data.Orientation(r.map,WorldData.Heading(r.forward));
+                side15Game.Collide16RivalPose(i,ref pos,ref rot);
                 var pose=Matrix4x4.TRS(pos,rot,Vector3.one);
                 int shape=r.shape%6,paint=r.paint%3;
                 var shell=side15Game.Side15Shell(shape);

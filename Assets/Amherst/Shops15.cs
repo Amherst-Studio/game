@@ -105,8 +105,9 @@ namespace Amherst
         {
             if(shops15Game==null)
             {
+                // Keep the game only once it has loaded: remembering it earlier would skip the start for good.
                 var game=Homecoming.Game;
-                if(game==null||!game.Shops15Ready||game.TownData==null)return;      // kept only once ready, or it would never start
+                if(game==null||!game.Shops15Ready||game.TownData==null)return;
                 shops15Game=game;
                 Shops15Start();
             }

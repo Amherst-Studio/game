@@ -1,0 +1,625 @@
+using Stopwatch=System.Diagnostics.Stopwatch;
+using UnityEngine;
+using A13=Amherst.Activities;
+using static Amherst.WorldData;
+
+// Every vehicle collides with every other. Police and race opponents look ahead, brake and
+// steer round; what still meets hard goes loose in a Crash8 slot and shares its momentum;
+// what meets softly stops or slides. Off with -nocollide16. Probe: -collide16Probe.
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        const int Collide16Most=256,Collide16Buckets=256,Collide16Movers=9;
+        const int Collide16IsPlayer=0,Collide16IsTraffic=1,Collide16IsLoose=2,Collide16IsPolice=3,
+            Collide16IsRival=4,Collide16IsOther=5,Collide16IsParked=6;
+        const float Collide16Cell=16,Collide16Hard=2.5f;
+        struct Collide16V {
+            public Vector2 map,forward,velocity;
+            public float length,width;
+            public Overpasses.Deck deck;
+            public Neighbor car;
+            public int kind,index,key,next,cx,cy;
+        }
+        readonly Collide16V[] collide16List=new Collide16V[Collide16Most];
+        readonly int[] collide16Head=new int[Collide16Buckets];
+        readonly int[] collide16Found=new int[Collide16Most];
+        // Movers: police cars 0..5, race opponents 6..8.
+        readonly int[] collide16Slot=new int[Collide16Movers],collide16PassKey=new int[Collide16Movers],collide16PassSide=new int[Collide16Movers];
+        readonly float[] collide16Still=new float[Collide16Movers],collide16Age=new float[Collide16Movers],
+            collide16Jam=new float[Collide16Movers],collide16Back=new float[Collide16Movers];
+        int collide16Count,collide16Stamp=-1;
+        float collide16RivalHit=-99;
+        long collide16Spent;
+
+        bool Collide16On=>!Valley.Off("collide16");
+        bool Collide16Live=>Collide16On&&!coop16Client;
+        bool collide16NoAvoid;                       // probe: police and rivals drive straight on
+        double collide16CostSum,collide16CostWorst;int collide16CostFrames,collide16CostOver;
+        int collide16Crashes;
+        internal bool Collide16RivalStruck=>Collide16On&&Time.time-collide16RivalHit<1.5f;
+
+        // The police car as it is drawn and as its loose body is built.
+        static float Collide16CopLength=>Valley.CarLength[Street13PoliceType];
+        static float Collide16CopWidth=>Valley.CarWidth[Street13PoliceType];
+        static float Collide16Mass(float length,float width)=>Mathf.Clamp(1500*length*width/(4.5f*1.85f),1150,2600);
+
+        // The player's car where the physics has it now. The drawn car is posed once a frame,
+        // which is up to a metre behind at speed.
+        void Collide16Self(out Vector2 map,out Vector2 forward){
+            SolidShell();
+            map=shellMap;forward=shellForward;
+            if(!motoring)return;
+            forward=Collide16Flat(chassis.rotation,shellForward);
+            map=SolidMap(chassis.position)+forward*shellShift;
+        }
+
+        // ------------------------------------------------------------ the list
+        void Collide16Add(int kind,int index,int key,Vector2 map,Vector2 forward,Vector2 velocity,float length,float width,Overpasses.Deck deck,Neighbor car){
+            if(collide16Count>=Collide16Most)return;
+            int i=collide16Count++;
+            ref var v=ref collide16List[i];
+            v.kind=kind;v.index=index;v.key=key;v.map=map;v.forward=forward;v.velocity=velocity;
+            v.length=length;v.width=width;v.deck=deck;v.car=car;
+            v.cx=Mathf.FloorToInt(map.x/Collide16Cell);v.cy=Mathf.FloorToInt(map.y/Collide16Cell);
+            int bucket=Collide16Bucket(v.cx,v.cy);
+            v.next=collide16Head[bucket];collide16Head[bucket]=i;
+        }
+        static int Collide16Bucket(int x,int y)=>unchecked(x*73856093^y*19349663)&(Collide16Buckets-1);
+        // Entries whose centres lie within reach of p.
+        int Collide16Near(Vector2 p,float reach){
+            int n=0;
+            int x0=Mathf.FloorToInt((p.x-reach)/Collide16Cell),x1=Mathf.FloorToInt((p.x+reach)/Collide16Cell);
+            int y0=Mathf.FloorToInt((p.y-reach)/Collide16Cell),y1=Mathf.FloorToInt((p.y+reach)/Collide16Cell);
+            float r2=reach*reach;
+            for(int x=x0;x<=x1;x++)for(int y=y0;y<=y1;y++)
+                for(int i=collide16Head[Collide16Bucket(x,y)];i>=0;i=collide16List[i].next){
+                    ref var v=ref collide16List[i];
+                    if(v.cx==x&&v.cy==y&&(v.map-p).sqrMagnitude<=r2&&n<Collide16Most)collide16Found[n++]=i;
+                }
+            return n;
+        }
+        static Vector2 Collide16Flat(Quaternion turn,Vector2 fallback){
+            var f=turn*Vector3.forward;
+            var flat=new Vector2(f.x,-f.z);
+            return flat.sqrMagnitude>.01f?flat.normalized:fallback;
+        }
+        void Collide16Build(){
+            if(collide16Stamp!=Time.frameCount)Collide16Rebuild();
+        }
+        void Collide16Rebuild(){
+            collide16Stamp=Time.frameCount;collide16Count=0;
+            for(int i=0;i<Collide16Buckets;i++)collide16Head[i]=-1;
+            if(car!=null){
+                Collide16Self(out var me,out var nose);
+                var v=motoring?SolidMap(chassis.linearVelocity):default;
+                Collide16Add(Collide16IsPlayer,0,1,me,nose,v,shellLength,shellWidth,walking?parkFloor:floor,null);
+            }
+            for(int i=0;i<traffic.Count;i++){
+                var c=traffic[i];
+                if(c.crash8!=0)continue;
+                Collide16Add(Collide16IsTraffic,i,1000+c.uid,c.lane,c.forward,c.forward*c.speed,BodyLength(c),BodyWidth(c),c.deck,c);
+            }
+            for(int k=0;k<Crash8Slots;k++){
+                var s=crash8Cars[k];
+                if(s==null||!s.active)continue;
+                Collide16Add(Collide16IsLoose,k,100+k,SolidMap(s.body.position),Collide16Flat(s.body.rotation,Vector2.up),SolidMap(s.body.linearVelocity),
+                    Valley.CarLength[s.type%Valley.CarLength.Length],Valley.CarWidth[s.type%Valley.CarWidth.Length],s.car?.deck,s.car);
+            }
+            for(int m=0;m<Collide16Movers;m++){
+                if(collide16Slot[m]!=0||!Collide16State(m,out var map,out var forward,out float pace,out float length,out float width))continue;
+                Collide16Add(m<6?Collide16IsPolice:Collide16IsRival,m,10+m,map,forward,forward*pace,length,width,null,null);
+            }
+            if(missions13!=null){
+                for(int k=0;k<missions13.CastCount;k++){
+                    var a=missions13Actors[k];
+                    if(a!=null&&a.here&&!a.aboard&&a.kind==A13.Stuff.Vehicle&&k!=missions13LoanActor&&!Coop16Loaned(k))Collide16Actor(a,200+k);
+                }
+                for(int k=0;k<missions13Leaving.Count;k++)if(missions13Leaving[k].kind==A13.Stuff.Vehicle)Collide16Actor(missions13Leaving[k],260+k);
+            }
+            if(coop16On)for(int id=1;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(g==null||!g.here||!g.heard||(g.flags&(F16Walking|F16Riding))!=0)continue;
+                var f=Direction(g.heading);
+                Collide16Add(Collide16IsOther,id,300+id,g.map,f,f*g.speed,4.3f,1.93f,data.spans.At(g.map),null);
+            }
+            for(int i=0;i<parkedNear.Count;i++){
+                var p=parkedNear[i];
+                Collide16Add(Collide16IsParked,i,400+i,p.map,p.forward,default,p.length,p.width,null,null);
+            }
+        }
+        void Collide16Actor(Missions13Actor a,int key){
+            var f=Direction(a.facing);
+            Collide16Add(Collide16IsOther,0,key,a.at,f,f*a.speed,Valley.CarLength[a.shape%Valley.CarLength.Length],
+                Valley.CarWidth[a.shape%Valley.CarWidth.Length],null,null);
+        }
+        // A police car or an opponent as it stands now.
+        bool Collide16State(int m,out Vector2 map,out Vector2 forward,out float pace,out float length,out float width){
+            map=default;forward=Vector2.up;pace=0;length=Collide16CopLength;width=Collide16CopWidth;
+            if(m<6){
+                var c=street13Cops[m];
+                if(c==null||!c.on)return false;
+                map=c.map;forward=c.forward;pace=c.speed;
+                return true;
+            }
+            var side=Side15Host.Market15Live;
+            if(side==null||!side.Collide16Rival(m-6,out map,out forward,out pace,out int shape))return false;
+            length=Valley.CarLength[shape];width=Valley.CarWidth[shape];
+            return true;
+        }
+
+        // ------------------------------------------------------------ avoid first
+        // Looking a second or two along the way wanted: slow behind what is slower, and aim
+        // beside it when that side is free and still on the road.
+        void Collide16Steer(int m,Vector2 map,Vector2 forward,float pace,float length,float width,bool minds,float braking,
+                ref float want,ref Vector2 target){
+            if(collide16NoAvoid)return;
+            long began=Stopwatch.GetTimestamp();
+            Collide16Build();
+            var dir=target-map;
+            dir=dir.sqrMagnitude>1?dir.normalized:forward;
+            var right=new Vector2(-dir.y,dir.x);
+            float look=4+Mathf.Max(pace,5)*1.7f;
+            int n=Collide16Near(map,Mathf.Min(80,look+30));
+            int blocker=-1,own=10+m;
+            float nearest=float.PositiveInfinity,atSide=0,need=0,gapAt=0,lead=0;
+            for(int k=0;k<n;k++){
+                ref var e=ref collide16List[collide16Found[k]];
+                if(e.key==own||e.deck!=null||!minds&&Collide16Quarry(in e))continue;
+                var rel=e.map-map;
+                float along=Vector2.Dot(rel,dir),side=Vector2.Dot(rel,right);
+                float c=Mathf.Abs(Vector2.Dot(e.forward,dir)),s=Mathf.Abs(Vector2.Dot(e.forward,right));
+                float room=.5f*(width+e.width*c+e.length*s)+.45f;
+                float reach=.5f*(length+e.length*c+e.width*s);
+                float speedAlong=Vector2.Dot(e.velocity,dir);
+                bool passing=collide16PassKey[m]==e.key;
+                if(passing?along<-reach-1:along<=0||Mathf.Abs(side)>=room)continue;
+                if(along-reach>look+Mathf.Max(0,-speedAlong)*1.5f||!passing&&speedAlong>Mathf.Max(pace,want)+1)continue;
+                if(along<nearest){nearest=along;blocker=collide16Found[k];atSide=side;need=room;gapAt=along-reach;lead=Mathf.Max(0,speedAlong);}
+            }
+            if(blocker<0){collide16PassKey[m]=0;collide16Spent+=Stopwatch.GetTimestamp()-began;return;}
+            int key=collide16List[blocker].key;
+            // The left first, as one passes here, unless already going the other way.
+            int first=collide16PassKey[m]==key?collide16PassSide[m]:-1;
+            int chosen=0;float shift=0;
+            for(int attempt=0;attempt<2&&chosen==0;attempt++){
+                int s=attempt==0?first:-first;
+                float lateral=s<0?Mathf.Min(0,atSide-need-.3f):Mathf.Max(0,atSide+need+.3f);
+                if(Mathf.Abs(lateral)>6||!Collide16Free(own,key,map,dir,right,lateral,nearest,length,width,minds,n))continue;
+                chosen=s;shift=lateral;
+            }
+            bool inWay=Mathf.Abs(atSide)<need-.2f;
+            if(chosen!=0){
+                collide16PassKey[m]=key;collide16PassSide[m]=chosen;
+                target=map+dir*Mathf.Clamp(gapAt+2,6,11)+right*shift;
+                if(inWay){
+                    float safe=Mathf.Sqrt(lead*lead+braking*Mathf.Max(0,gapAt-1.5f));
+                    // Creep while there is room to turn the nose out.
+                    want=Mathf.Min(want,Mathf.Max(safe,gapAt>1.2f?3.5f:0));
+                }else want=Mathf.Min(want,lead+9);
+            }else{
+                collide16PassKey[m]=0;
+                want=Mathf.Min(want,gapAt<1.6f?lead*.8f:Mathf.Sqrt(lead*lead+braking*(gapAt-1.6f)));
+            }
+            collide16Spent+=Stopwatch.GetTimestamp()-began;
+        }
+        // Whom the police are after: this player, or in a session the guest they are chasing now.
+        bool Collide16Quarry(in Collide16V e)=>coop16PoliceFor>0?e.key==300+coop16PoliceFor:e.kind==Collide16IsPlayer;
+        bool Collide16Free(int own,int skip,Vector2 map,Vector2 dir,Vector2 right,float lateral,float ahead,float length,float width,bool minds,int n){
+            for(int k=0;k<n;k++){
+                ref var e=ref collide16List[collide16Found[k]];
+                if(e.key==own||e.key==skip||e.deck!=null||!minds&&Collide16Quarry(in e))continue;
+                var rel=e.map-map;
+                float along=Vector2.Dot(rel,dir);
+                float c=Mathf.Abs(Vector2.Dot(e.forward,dir)),s=Mathf.Abs(Vector2.Dot(e.forward,right));
+                float reach=.5f*(length+e.length*c+e.width*s);
+                if(along<-reach||along>ahead+12+Mathf.Max(0,-Vector2.Dot(e.velocity,dir))*2.5f)continue;
+                if(Mathf.Abs(Vector2.Dot(rel,right)-lateral)<.5f*(width+e.width*c+e.length*s)+.25f)return false;
+            }
+            var at=map+dir*Mathf.Max(6,ahead)+right*lateral;
+            if(town.InBuilding(at))return false;
+            return !RoadNear(at,out var road)||(road.point-at).magnitude<=road.width+.6f;
+        }
+
+        // ------------------------------------------------------------ then collide
+        // A police car's or opponent's step. False: it has gone loose and the body has it now.
+        bool Collide16Move(int m,Vector2 map,ref Vector2 next,Vector2 forward,ref float pace,float length,float width){
+            long began=Stopwatch.GetTimestamp();
+            Collide16Build();
+            float dt=Valley.Dt;
+            if(collide16Back[m]>0){
+                // Wedged nose first: back off to get room to turn.
+                collide16Back[m]-=dt;next=map-forward*(3*dt);pace=0;
+            }
+            int n=Collide16Near(next,9);
+            bool held=false,whole=true;
+            for(int k=0;k<n&&whole;k++){
+                int i=collide16Found[k];
+                ref var e=ref collide16List[i];
+                if(e.key==10+m||e.deck!=null)continue;
+                float gap=BoxGap(next,forward,length,width,e.map,e.forward,e.length,e.width,out var normal);
+                if(gap>.05f||gap>=BoxGap(map,forward,length,width,e.map,e.forward,e.length,e.width,out _)-.001f)continue;
+                float closing=Vector2.Dot(forward*pace-e.velocity,normal);
+                if(closing>Collide16Hard&&Collide16Crash(m,i,normal,closing)){whole=false;break;}
+                // Softly: stop against it, or slide along.
+                var step=next-map;
+                float into=Vector2.Dot(step,normal);
+                if(into>0)step-=normal*into;
+                next=map+step;
+                pace=Mathf.Min(pace,Mathf.Max(0,Vector2.Dot(e.velocity,forward)));
+                held=true;
+            }
+            collide16Jam[m]=held&&pace<.5f?collide16Jam[m]+dt:Mathf.Max(0,collide16Jam[m]-dt*.5f);
+            if(collide16Jam[m]>1.2f){collide16Jam[m]=0;collide16Back[m]=.8f;}
+            // The list shows where it went, for whoever moves next.
+            if(whole)for(int i=0;i<collide16Count;i++)if(collide16List[i].key==10+m){collide16List[i].map=next;collide16List[i].velocity=forward*pace;break;}
+            collide16Spent+=Stopwatch.GetTimestamp()-began;
+            return whole;
+        }
+        // Two that meet hard: whatever can move goes loose with its own speed, and the solver shares it.
+        bool Collide16Crash(int m,int other,Vector2 normal,float closing){
+            var mine=Collide16Loosen(m);
+            if(mine==null)return false;
+            var e=collide16List[other];
+            switch(e.kind){
+                case Collide16IsTraffic:
+                    if(e.car.crash8==0&&Crash8Wake(e.car)){
+                        var s=crash8Cars[e.car.crash8-1];
+                        s.damage=Mathf.Max(s.damage,closing*.25f);
+                        e.car.holdFor=1.5f;
+                    }
+                    break;
+                case Collide16IsPolice:
+                case Collide16IsRival:Collide16Loosen(e.index);break;
+                case Collide16IsParked:Collide16WakeParked(e.map);break;
+                case Collide16IsPlayer:
+                    if(!walking&&!motoring&&!cruise){speed=0;Engage();}
+                    break;
+                case Collide16IsOther:{
+                    // Nothing there for the solver to push against: bounce off it.
+                    var v=mine.body.linearVelocity;
+                    var n=new Vector3(normal.x,0,-normal.y);
+                    mine.body.linearVelocity=v-n*(Mathf.Max(0,Vector3.Dot(v,n))*1.25f);
+                    break;
+                }
+            }
+            if(m>=6&&e.kind==Collide16IsPlayer)collide16RivalHit=Time.time;
+            Collide16Effects(mine.body.position,normal,closing);
+            Physics.SyncTransforms();
+            return true;
+        }
+        // Sparks, sound and a dent for a blow the player had no part in.
+        void Collide16Effects(Vector3 at,Vector2 normal,float closing){
+            collide16Crashes++;
+            float far=(SolidMap(at)-shellMap).magnitude;
+            if(!crash8Built||far>70)return;
+            var n=new Vector3(normal.x,0,-normal.y);
+            var point=at+n*1.6f+Vector3.up*.7f;
+            Crash8Sparks(point,new Vector3(-n.z,0,n.x)*closing,-n);
+            Crash8Sound(point,-n,closing*.55f*(1-far/80));
+            crash8Other=null;
+            Crash8DentOther(point,-n,closing*.55f);
+        }
+        // Leaning on an opponent that is still loose counts as the same scuffle.
+        void Collide16Touched(Collider other){
+            if(other==null||!Collide16On)return;
+            var body=other.attachedRigidbody;
+            if(body==null)return;
+            for(int m=6;m<Collide16Movers;m++)if(collide16Slot[m]!=0&&crash8Cars[collide16Slot[m]-1].body==body){collide16RivalHit=Time.time;return;}
+        }
+        void Collide16WakeParked(Vector2 map){
+            for(int i=0;i<parkedNear.Count;i++){
+                if((parkedNear[i].map-map).sqrMagnitude>.01f)continue;
+                var slot=parkedNear[i];
+                Crash8WakeParked(in slot);
+                return;
+            }
+        }
+        Crash8Car Collide16Loosen(int m){
+            if(collide16Slot[m]!=0)return crash8Cars[collide16Slot[m]-1];
+            if(!Crash8On)return null;
+            if(!crash8Built)Crash8Build();
+            Vector3 at;Quaternion turn;int type;float pace,kg;
+            if(m<6){
+                var c=street13Cops[m];
+                if(c==null||!c.on)return null;
+                at=data.spans.Position(c.map,null,0);turn=data.spans.Rotation(c.map,Heading(c.forward),null);
+                type=Street13PoliceType;pace=c.speed;kg=1750;
+            }else{
+                var side=Side15Host.Market15Live;
+                if(side==null||!side.Collide16Rival(m-6,out var map,out var forward,out pace,out type))return null;
+                at=data.World(map,0);turn=data.Orientation(map,Heading(forward));kg=1400;
+            }
+            var s=Crash8Spawn(type,at,turn,turn*Vector3.forward*pace);
+            if(s==null)return null;
+            Collide16Weigh(s,kg);
+            s.collide16Owner=m+1;
+            collide16Slot[m]=System.Array.IndexOf(crash8Cars,s)+1;
+            collide16Still[m]=collide16Age[m]=collide16Jam[m]=collide16Back[m]=0;collide16PassKey[m]=0;
+            if(m<6)street13Cops[m].go.SetActive(false);
+            return s;
+        }
+        void Collide16Weigh(Crash8Car s,float kg){
+            s.body.mass=kg;
+            s.body.inertiaTensor=new Vector3(2400,2700,800)*(kg/1500);
+        }
+        // Called by Crash8Spawn for every body: its own mass, and nobody's.
+        void Collide16Spawned(Crash8Car s,float length,float width){
+            s.collide16Owner=0;
+            Collide16Weigh(s,Collide16On?Collide16Mass(length,width):1500);
+        }
+        // Called by Crash8Release: the pool or a teleport has taken the body away.
+        void Collide16Released(Crash8Car s){
+            int m=s.collide16Owner-1;
+            s.collide16Owner=0;
+            if(m<0||m>=Collide16Movers)return;
+            collide16Slot[m]=0;
+            if(m<6&&s.wreck){var c=street13Cops[m];if(c!=null){c.on=false;c.go.SetActive(false);}}
+        }
+        void Collide16Drop(int m){
+            if(collide16Slot[m]==0)return;
+            int k=collide16Slot[m]-1;
+            crash8Cars[k].collide16Owner=0;collide16Slot[m]=0;
+            Crash8Release(k);
+        }
+        // Just before a physics step: whatever the player is about to hit goes loose first.
+        void Collide16Watch(){
+            if(!Collide16Live||!Crash8On)return;
+            var v=chassis.linearVelocity;
+            var mine=new Vector2(v.x,-v.z);
+            Collide16Self(out var me,out var nose);
+            for(int m=0;m<Collide16Movers;m++){
+                if(collide16Slot[m]!=0||!Collide16State(m,out var map,out var forward,out float pace,out float length,out float width))continue;
+                if((map-me).sqrMagnitude>8*8||floor!=null)continue;
+                float gap=BoxGap(me,nose,shellLength,shellWidth,map,forward,length,width,out var normal);
+                float closing=Vector2.Dot(mine-forward*pace,normal);
+                // A police car near by has a solid box to lean on; an opponent has nothing until it is loose.
+                if(closing<=(m<6?1:.2f)||gap>.12f+closing*Step*3)continue;
+                if(m<6){
+                    var c=street13Cops[m];
+                    // Driving into them is a crime; their driving into us is not.
+                    if(Vector2.Dot(mine,normal)>4&&c.rammed<=0){c.rammed=3;Street13Crime(Street13HeatRam,2);}
+                }else collide16RivalHit=Time.time;
+                Collide16Loosen(m);
+                Physics.SyncTransforms();
+            }
+        }
+
+        // ------------------------------------------------------------ loose, then driving on
+        // True while a body has this car: the lane figures follow it.
+        bool Collide16Down(int m){
+            if(collide16Slot[m]==0)return false;
+            var s=crash8Cars[collide16Slot[m]-1];
+            var p=s.body.position;
+            var turn=s.body.rotation;
+            var v=s.body.linearVelocity;
+            if(m<6){
+                var c=street13Cops[m];
+                var map=new Vector2(p.x,-p.z);
+                c.travel+=(map-c.map).magnitude;c.map=map;
+                c.forward=Collide16Flat(turn,c.forward);
+                c.speed=Mathf.Max(0,v.x*c.forward.x-v.z*c.forward.y);
+                c.at=p+Vector3.up*.012f;c.turn=turn;
+            }
+            return true;
+        }
+        void Collide16Recover(float dt){
+            for(int m=0;m<Collide16Movers;m++){
+                if(collide16Slot[m]==0)continue;
+                int k=collide16Slot[m]-1;
+                var s=crash8Cars[k];
+                bool gone=m<6?street13Cops[m]==null||!street13Cops[m].on:
+                    Side15Host.Market15Live==null||!Side15Host.Market15Live.Collide16Rival(m-6,out _,out _,out _,out _);
+                if(gone){Collide16Drop(m);continue;}
+                var p=s.body.position;
+                if(float.IsNaN(p.x+p.y+p.z)||p.y<data.Height(new Vector2(p.x,-p.z))-2){
+                    if(m<6){street13Cops[m].on=false;street13Cops[m].go.SetActive(false);}
+                    Collide16Drop(m);continue;
+                }
+                Collide16Down(m);
+                if(m>=6)Side15Host.Market15Live.Collide16RivalPlace(m-6,new Vector2(p.x,-p.z),
+                    Collide16Flat(s.body.rotation,Vector2.up),SolidMap(s.body.linearVelocity).magnitude,s.wreck);
+                s.unseen=0;
+                if(s.wreck){
+                    // A wreck police car is out of it, and goes when nobody is looking.
+                    if(m<6&&(SolidMap(p)-shellMap).sqrMagnitude>200*200&&!Valley.Visible(p+Vector3.up,3.5f)){
+                        street13Cops[m].on=false;street13Cops[m].go.SetActive(false);Collide16Drop(m);
+                    }
+                    continue;
+                }
+                float up=(s.body.rotation*Vector3.up).y;
+                bool still=s.body.linearVelocity.sqrMagnitude<.5f&&s.body.angularVelocity.sqrMagnitude<.2f;
+                collide16Still[m]=still?collide16Still[m]+dt:0;
+                collide16Age[m]+=dt;
+                if(up<.5f){
+                    if(collide16Still[m]>1){s.wreck=true;if(m<6){street13Cops[m].speed=0;street13Cops[m].sent=false;}}
+                    continue;
+                }
+                if(!(up>.85f&&(collide16Still[m]>1||collide16Age[m]>7)||collide16Still[m]>3))continue;
+                Collide16Drop(m);
+                if(m<6){
+                    var c=street13Cops[m];
+                    c.speed=c.stuck=0;c.repath=Mathf.Min(c.repath,0);
+                    Street13Place(c);
+                }else Side15Host.Market15Live.Collide16RivalPlace(m-6,new Vector2(p.x,-p.z),Collide16Flat(s.body.rotation,Vector2.up),0,false);
+            }
+        }
+        bool Collide16Wrecked(int m)=>collide16Slot[m]!=0&&crash8Cars[collide16Slot[m]-1].wreck;
+
+        // ------------------------------------------------------------ nobody stays inside anybody
+        bool Collide16Movable(in Collide16V v)=>v.kind==Collide16IsPolice||v.kind==Collide16IsRival||v.kind==Collide16IsTraffic&&Crash8On&&!v.car.ride14;
+        void Collide16Part(float dt){
+            Collide16Rebuild();
+            float most=7*dt+.01f;
+            for(int i=0;i<collide16Count;i++){
+                ref var a=ref collide16List[i];
+                if(!Collide16Movable(in a))continue;
+                int n=Collide16Near(a.map,7);
+                for(int k=0;k<n;k++){
+                    int j=collide16Found[k];
+                    ref var b=ref collide16List[j];
+                    bool both=Collide16Movable(in b);
+                    // Each pair once; traffic is laid out clear of the kerbside cars.
+                    if(j==i||both&&j<i||a.deck!=b.deck||a.kind==Collide16IsTraffic&&b.kind==Collide16IsParked)continue;
+                    float gap=BoxGap(a.map,a.forward,a.length,a.width,b.map,b.forward,b.length,b.width,out var normal);
+                    if(gap>-.07f)continue;
+                    if(a.kind==Collide16IsTraffic&&b.kind==Collide16IsTraffic&&gap<-.25f&&Vector2.Dot(a.velocity-b.velocity,normal)>Collide16Hard
+                            &&a.car.crash8==0&&b.car.crash8==0){
+                        // Apart first: two bodies born inside each other only squeeze and wedge.
+                        Collide16Shove(ref a,normal*(gap*.5f));Collide16Shove(ref b,-normal*(gap*.5f));
+                        float closing=Vector2.Dot(a.velocity-b.velocity,normal);
+                        a.car.speed=a.velocity.magnitude;b.car.speed=b.velocity.magnitude;   // the shove slowed them
+                        if(Crash8Wake(a.car)&&Crash8Wake(b.car))Collide16Effects(crash8Cars[a.car.crash8-1].body.position,normal,closing);
+                        continue;
+                    }
+                    float push=Mathf.Min(-gap-.04f,most);
+                    Collide16Shove(ref a,-normal*(both?push*.5f:push));
+                    if(both)Collide16Shove(ref b,normal*(push*.5f));
+                }
+            }
+        }
+        void Collide16Shove(ref Collide16V v,Vector2 by){
+            v.map+=by;
+            if(v.kind==Collide16IsTraffic){
+                if(v.car.crash8!=0)return;
+                v.car.crash8Blend=Vector2.ClampMagnitude(v.car.crash8Blend+by,5);
+                v.car.lane+=by;v.car.speed=Mathf.Min(v.car.speed,1);
+            }else if(v.kind==Collide16IsPolice)street13Cops[v.index].map+=by;
+            else Side15Host.Market15Live?.Collide16RivalShove(v.index-6,by);
+        }
+
+        // Once a frame, after everyone has moved.
+        internal void Collide16Frame(float dt){
+            if(car==null||data==null)return;
+            if(Collide16Live&&dt>0){
+                long began=Stopwatch.GetTimestamp();
+                Collide16Recover(dt);
+                Collide16Part(dt);
+                collide16Spent+=Stopwatch.GetTimestamp()-began;
+                double ms=collide16Spent*1000.0/Stopwatch.Frequency;
+                collide16CostSum+=ms;collide16CostFrames++;
+                if(ms>collide16CostWorst)collide16CostWorst=ms;
+                if(ms>.4)collide16CostOver++;
+            }
+            collide16Spent=0;
+        }
+        void Collide16Reset(){
+            for(int m=0;m<Collide16Movers;m++){
+                collide16Slot[m]=0;collide16PassKey[m]=0;collide16Still[m]=collide16Age[m]=collide16Jam[m]=collide16Back[m]=0;
+            }
+            collide16Stamp=-1;collide16RivalHit=-99;
+        }
+
+        // ------------------------------------------------------------ traffic
+        // Police cars, opponents and mission cars ahead: brake as for a guest.
+        void Collide16Traffic(Neighbor self,Vector2 lane,Vector2 dir,Overpasses.Deck level,ref float following,ref bool wait){
+            if(!Collide16Live||level!=null)return;
+            long began=Stopwatch.GetTimestamp();
+            Collide16Build();
+            for(int i=0;i<collide16Count;i++){
+                ref var e=ref collide16List[i];
+                if(e.kind!=Collide16IsPolice&&e.kind!=Collide16IsRival&&!(e.kind==Collide16IsOther&&e.key<300))continue;
+                var rel=e.map-lane;
+                float ahead=Vector2.Dot(rel,dir);
+                if(ahead<=0||ahead>30||Mathf.Abs(rel.x*dir.y-rel.y*dir.x)>2.1f)continue;
+                float lead=Mathf.Max(0,Vector2.Dot(e.velocity,dir));
+                following=Mathf.Min(following,QueueSpeed(ahead,lead));
+                if(ahead<9&&lead<1)wait=true;
+            }
+            collide16Spent+=Stopwatch.GetTimestamp()-began;
+        }
+        // A traffic car's step into one of them: stop short, or if it comes too fast, hit.
+        bool Collide16Blocks(Neighbor self,Vector2 next,Vector2 dir){
+            if(!Collide16Live||self.deck!=null)return false;
+            Collide16Build();
+            int n=Collide16Near(next,8);
+            for(int k=0;k<n;k++){
+                int i=collide16Found[k];
+                ref var e=ref collide16List[i];
+                if(e.kind!=Collide16IsPolice&&e.kind!=Collide16IsRival&&e.kind!=Collide16IsOther)continue;
+                float length=BodyLength(self),width=BodyWidth(self);
+                float gap=BoxGap(next,dir,length,width,e.map,e.forward,e.length,e.width,out var normal);
+                if(gap>.15f||gap>=BoxGap(self.lane,dir,length,width,e.map,e.forward,e.length,e.width,out _)-.0002f)continue;
+                float closing=Vector2.Dot(dir*self.speed-e.velocity,normal);
+                if(closing>Collide16Hard&&e.kind!=Collide16IsOther&&Collide16Loosen(e.index)!=null&&Crash8Wake(self))
+                    Collide16Effects(crash8Cars[self.crash8-1].body.position,normal,closing);
+                return true;
+            }
+            return false;
+        }
+    }
+
+    public sealed partial class Side15Host
+    {
+        // A race opponent, while there is one that this game drives.
+        internal bool Collide16Rival(int i,out Vector2 map,out Vector2 forward,out float pace,out int shape){
+            var r=side15Rival[i];
+            bool on=side15RaceOn&&r!=null&&side15Game!=null&&!side15Game.Coop16Racing(side15Race);
+            map=on?r.map:default;forward=on?r.forward:Vector2.up;pace=on?r.speed:0;shape=on?r.shape%6:0;
+            return on;
+        }
+        internal void Collide16RivalPlace(int i,Vector2 map,Vector2 forward,float pace,bool wreck){
+            var r=side15Rival[i];
+            r.travel+=(map-r.map).magnitude;
+            r.map=map;r.forward=forward;r.speed=r.wasSpeed=pace;
+            if(wreck)r.done=true;
+            var path=side15Race>=0?side15RacePath[side15Race]:null;
+            if(path!=null&&path.Count>1&&!wreck)r.along=Side15Along(path,map);
+        }
+        internal void Collide16RivalShove(int i,Vector2 by){side15Rival[i].map+=by;}
+        internal bool Collide16ProbeRival(int i,out Vector2 map,out Vector2 forward,out int shape)=>Collide16Rival(i,out map,out forward,out _,out shape);
+    }
+
+    public sealed partial class Homecoming
+    {
+        // The opponents' side of it (Side15Races.cs).
+        internal bool Collide16RivalDown(int i)=>Collide16Live&&collide16Slot[6+i]!=0;
+        internal void Collide16RivalSteer(int i,Vector2 map,Vector2 forward,float pace,int shape,ref float want,ref Vector2 target){
+            if(!Collide16Live)return;
+            Collide16Steer(6+i,map,forward,pace,Valley.CarLength[shape%6],Valley.CarWidth[shape%6],true,14,ref want,ref target);
+        }
+        internal bool Collide16RivalMove(int i,Vector2 map,ref Vector2 next,Vector2 forward,ref float pace,int shape)=>
+            !Collide16Live||Collide16Move(6+i,map,ref next,forward,ref pace,Valley.CarLength[shape%6],Valley.CarWidth[shape%6]);
+        internal void Collide16RivalPose(int i,ref Vector3 position,ref Quaternion turn){
+            if(!Collide16RivalDown(i))return;
+            var body=crash8Cars[collide16Slot[6+i]-1].body;
+            position=body.position+Vector3.up*.012f;turn=body.rotation;
+        }
+    }
+
+    [DefaultExecutionOrder(90)]
+    public sealed class Collide16Host:MonoBehaviour
+    {
+        static Collide16Host collide16Live;
+        bool collide16Probed,collide16Fault;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Collide16Boot(){
+            if(collide16Live!=null)return;
+            if(Valley.Off("collide16")&&!Valley.Has("-collide16Probe"))return;
+            var go=new GameObject("Collide16");
+            DontDestroyOnLoad(go);
+            collide16Live=go.AddComponent<Collide16Host>();
+            if(!Valley.Off("collide16"))Debug.Log("AMHERST collide16 ready: police, rivals, traffic");
+        }
+
+        void Update(){
+            var game=Homecoming.Game;
+            if(game==null||!game.Side15Alive)return;
+            if(!collide16Probed&&Valley.Has("-collide16Probe")){
+                var side=Side15Host.Market15Live;
+                if(side==null||!side.Side15JumpsReady)return;
+                collide16Probed=true;
+                game.Collide16BeginProbe();
+            }
+            if(collide16Fault)return;
+            try{game.Collide16Frame(Valley.Paused?0:Valley.Dt);}
+            catch(System.Exception e){
+                collide16Fault=true;
+                Debug.LogException(e);
+                Valley.Disable("collide16",e.GetType().Name+": "+e.Message);
+            }
+        }
+        void OnDestroy(){if(collide16Live==this)collide16Live=null;}
+    }
+}
