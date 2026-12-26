@@ -3,17 +3,37 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
 float4 _PlantWind, _AmherstLeafCut;
-float _DisableNearFade;
+float _DisableNearFade, _TreeSway;
 
-// The procedural cards have no SpeedTree branch weights. Anchor the base and
-// bend the crown in world metres, including in shadow and depth passes.
+// A gentle sway without any branch data in the models: everything follows from the place in the tree.
+//   trunk   the whole tree leans with the wind, more with height, each tree in its own time
+//   boughs  parts far from the trunk rise and fall in slow waves
+//   leaves  a small flutter on top
+// Wood and leaves of the new trees (_Flora) share the first two, so no leaf leaves its branch, and shadows and
+// depth use the same function. The old trees' wood is on another shader and stands still: they only flutter.
 void PlantPosition_float(float3 positionOS, float leaf, out float3 result)
 {
     float3 world = TransformObjectToWorld(positionOS);
-    float height = max(0, world.y - TransformObjectToWorld(float3(0,0,0)).y);
-    float phase = dot(world.xz, float2(.45,.32)) + _Time.y * 2.;
-    float sway = (.008 + .014 * _PlantWind.z) * sin(phase) + .004 * sin(phase * 2.7);
-    world.xz += _PlantWind.xy * sway * saturate(height) * leaf;
+    if (_TreeSway > 0)
+    {
+        float3 root = TransformObjectToWorld(float3(0,0,0)), off = world - root;
+        float height = max(0, off.y), wind = min(length(_PlantWind.xy), 4.), t = _Time.y;
+        float2 dir = _PlantWind.xy / max(length(_PlantWind.xy), .01);
+        float3 move = 0;
+        if (_Flora > .5)
+        {
+            float own = dot(root.xz, float2(.31,.23));
+            float lean = wind * (.006 + .008 * _PlantWind.z) * height * height / (height + 6.);
+            move.xz = lean * (dir * (.4 + .6 * sin(t * 1.1 + own)) + float2(-dir.y,dir.x) * .35 * sin(t * .83 + own * 1.7));
+            float bough = wind * (.004 + .005 * _PlantWind.z) * length(off.xz) * saturate(height * .5);
+            float wave = t * 1.9 + own * 2. + dot(off, float3(.9,.55,.8));
+            move.y += bough * sin(wave);
+            move.xz += dir * bough * .5 * sin(wave * .73 + 1.);
+        }
+        float flutter = wind * (.004 + .006 * _PlantWind.z) * saturate(height) * leaf;
+        move.xz += dir * flutter * sin(t * 4.7 + dot(world, float3(2.1,1.3,1.7)));
+        world += move * _TreeSway;
+    }
     result = TransformWorldToObject(world);
 }
 

@@ -100,6 +100,7 @@ namespace Amherst {
         }
         void ReadFlora13(){
             var clock=System.Diagnostics.Stopwatch.StartNew();
+            Shader.SetGlobalFloat("_TreeSway",Arg13("-f13sway",Valley.Off("treesway")?0:1));
             var leafBase=Resources.Load<Material>("Flora13/Flora13Leaf");
             var barkBase=Resources.Load<Material>("Flora13/Flora13Bark");
             if(!leafBase||!barkBase||!leafBase.shader.isSupported)throw new InvalidDataException("no plant material");
