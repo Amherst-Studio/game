@@ -188,18 +188,18 @@ namespace Amherst
                 if(Mathf.Abs(lateral)>6||!Collide16Free(own,key,map,dir,right,lateral,nearest,length,width,minds,n))continue;
                 chosen=s;shift=lateral;
             }
-            bool inWay=Mathf.Abs(atSide)<need-.2f;
+            bool inWay=Mathf.Abs(atSide)<need-.2f&&(m<6||nearest>0);
             if(chosen!=0){
                 collide16PassKey[m]=key;collide16PassSide[m]=chosen;
                 target=map+dir*Mathf.Clamp(gapAt+2,6,11)+right*shift;
                 if(inWay){
                     float safe=Mathf.Sqrt(lead*lead+braking*Mathf.Max(0,gapAt-1.5f));
-                    // Creep while there is room to turn the nose out.
-                    want=Mathf.Min(want,Mathf.Max(safe,gapAt>1.2f?3.5f:0));
+                    // Creep while there is room to turn the nose out; race rivals keep creeping so jam/back-off can run.
+                    want=Mathf.Min(want,Mathf.Max(safe,gapAt>1.2f?3.5f:m>=6?2f:0f));
                 }else want=Mathf.Min(want,lead+9);
             }else{
                 collide16PassKey[m]=0;
-                want=Mathf.Min(want,gapAt<1.6f?lead*.8f:Mathf.Sqrt(lead*lead+braking*(gapAt-1.6f)));
+                if(m<6||nearest>0)want=Mathf.Min(want,gapAt<1.6f?lead*.8f:Mathf.Sqrt(lead*lead+braking*(gapAt-1.6f)));
             }
             collide16Spent+=Stopwatch.GetTimestamp()-began;
         }
