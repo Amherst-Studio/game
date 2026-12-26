@@ -38,7 +38,7 @@ namespace Amherst {
         }
 
         internal static void Load(string root){
-            On=false;Shader.SetGlobalFloat("_Campus10",0);delta=null;packed.Clear();masks.Clear();near.Clear();Flights.Clear();
+            On=false;delta=null;packed.Clear();masks.Clear();near.Clear();Flights.Clear();
             var file=Path.Combine(root,"campus10.bin");
             if(Valley.Off("campus10")||!File.Exists(file))return;
             using var r=new BinaryReader(File.OpenRead(file));
@@ -82,7 +82,7 @@ namespace Amherst {
                     list.Add(f);
                 }
             }
-            delta=d;On=true;Shader.SetGlobalFloat("_Campus10",1);
+            delta=d;On=true;
         }
 
         // Metres added to terrain vertex (i,j) of the 3 m grid.

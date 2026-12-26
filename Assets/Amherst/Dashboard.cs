@@ -43,7 +43,7 @@ namespace Amherst
             bool hover=r.Contains(Event.current.mousePosition);
             Fill(r.x,r.y,r.width,r.height,hover?Milk:bright?Gold:new Color(.16f,.232f,.26f));
             Center(s,r.x,r.y,r.width,r.height,16,hover||bright?Ink:Milk,bold);
-            return GUI.Button(r,GUIContent.none,GUIStyle.none);
+            return GUI.Button(r,GUIContent.none,GUIStyle.none)||Pad16.Press(s,r);
         }
         void OnGUI(){
             if(auditTarget!=null)return;
@@ -99,7 +99,7 @@ namespace Amherst
                 Fill(25,H-238,214,49,shade);
                 Text(to.name,36,H-238,194,25,16,Milk,bold);
                 Text(DistanceText(remaining),36,H-217,89,23,15,Gold,bold);
-                Right(cruise?"G   TAKE OVER":"G   GUIDED RIDE",119,H-217,108,23,11,Mint,bold);
+                Right(Pad16.Text(cruise?"G   TAKE OVER":"G   GUIDED RIDE"),119,H-217,108,23,11,Mint,bold);
             }
             if(!walking){
                 int speedTag=data.controls.Speed(street.id,player,WorldData.Direction(heading));
@@ -119,7 +119,7 @@ namespace Amherst
             string hint=Hint14??(walking?live14?"F   CAR     O   PHONE     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":"F   CAR     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":
                 !cruise&&Mathf.Abs(speed)<.2f?"F   WALK     N   TRAVELER     B   CAR     K   PAINT     TAB   INSPECT     M   MAP":
                 "F   WALK     C   VIEW     M   MAP     J   JOURNAL     ESC   MENU");
-            Right(hint,W-593,H-34,565,22,12,Milk,bold);
+            Right(Pad16.Text(hint),W-593,H-34,565,22,12,Milk,bold);
             if(Time.unscaledTime<toastUntil){
                 float width=Mathf.Clamp(9*toast.Length+46,285,646);
                 Fill((W-width)/2,24,width,35,shade);Center(toast,0,23,W,36,15,Milk);

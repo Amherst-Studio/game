@@ -80,7 +80,7 @@ namespace Amherst {
                 var t=GarageNode(part.mesh.name,body);
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh=part.mesh;
                 var finish=classic?CarFinish(key):CoupeFinish(key);
-                t.gameObject.AddComponent<MeshRenderer>().sharedMaterial=file=="Coupe"?
+                t.gameObject.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=file=="Coupe"?
                     CarSurface(part.mesh,assembly,key,false,finish):finish;
                 part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
                 if(assembly!=0)t.SetParent(assembly==5?steeringRim:coupeWheels[assembly-1],true);
@@ -131,7 +131,7 @@ namespace Amherst {
             clamp.localRotation=Quaternion.AngleAxis(i<2?-78:78,Vector3.right)*Quaternion.Euler(0,i%2==0?0:180,0);
             clamp.localScale=Vector3.one*(i<2?1:.944f);
             clamp.gameObject.AddComponent<MeshFilter>().sharedMesh=coupeBrake;
-            clamp.gameObject.AddComponent<MeshRenderer>().sharedMaterial=CarFinish(16);
+            clamp.gameObject.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=CarFinish(16);
         }
         // Only the two parts containing the center steering wheel are replaced
         // by seam-separated meshes. The original CC BY vehicle stays intact.

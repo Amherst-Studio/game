@@ -36,7 +36,7 @@ namespace Amherst
                 var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};mesh.SetVertices(vertices);mesh.SetTriangles(indices,0);
                 mesh.RecalculateNormals();mesh.RecalculateBounds();fascia.Add(mesh);
                 var piece=new GameObject("Rear lamp");piece.transform.SetParent(parent,false);
-                piece.AddComponent<MeshFilter>().sharedMesh=mesh;piece.AddComponent<MeshRenderer>().sharedMaterial=mat;
+                piece.AddComponent<MeshFilter>().sharedMesh=mesh;piece.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=mat;
             }
             foreach(int side in new[]{-1,1}){
                 Rib(side,0,.94f,.705f,.155f,.079f,.011f,CarFinish(0));

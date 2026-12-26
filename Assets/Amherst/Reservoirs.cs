@@ -136,7 +136,7 @@ namespace Amherst
                 var wet=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=data.points,triangles=data.indices};
                 WaterFrame(wet,data.points);
                 wet.RecalculateBounds();wet.UploadMeshData(true);
-                var face=Make(transform,"Reservoir · open water",wet,lake);
+                var face=Make(transform,"Reservoir · open water",wet,lake);face.GetComponent<MeshRenderer>().Unbounced();
                 face.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
                 openWater.Add(wet);
             }

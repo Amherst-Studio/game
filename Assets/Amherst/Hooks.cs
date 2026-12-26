@@ -289,7 +289,7 @@ namespace Amherst
         // Homecoming.Update, immediately after dt is known.
         void BeginHooks(float dt,float elapsed){
             Game=this;
-            bool paused=page!=0&&!Coop16Runs||cleanFrame;
+            bool paused=page!=0&&!Coop16Runs||World16Frozen;
             Valley.Page=page;Valley.Paused=paused;Valley.Muted=mute||page!=0;
             Valley.RealDt=elapsed;Valley.Dt=paused?0:dt;Valley.Time+=Valley.Dt;Valley.Frame++;
             if(Valley.TakeWeather(out int wanted,out bool jump)){
@@ -628,13 +628,13 @@ namespace Amherst
             gas=float.IsNaN(gas)?0:Mathf.Clamp(gas,-1,1);turn=float.IsNaN(turn)?0:Mathf.Clamp(turn,-1,1);
         }
         bool ExtraTap(Key key){
-            if(!valleyOn||testing||!On(Valley.Sys.Play))return false;
+            if(!valleyOn||testing&&!Pad16.Testing)return false;
             bool pressed=false;
             try{PlayTap(key,ref pressed);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return pressed;
         }
         bool ExtraHeld(Key key){
-            if(!valleyOn||testing||!On(Valley.Sys.Play))return false;
+            if(!valleyOn||testing&&!Pad16.Testing)return false;
             bool held=false;
             try{PlayHeld(key,ref held);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return held;

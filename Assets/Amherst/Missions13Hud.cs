@@ -238,23 +238,23 @@ namespace Amherst
                     }
                     prompt=missions13Prompt;
                 }else if(Missions13Listener()>=0)prompt="E     Talk";
-                if(prompt!=null){Fill(W*.5f-170,H-104,340,34,missions13Shade);Center(prompt,W*.5f-170,H-104,340,34,16,Gold,bold);}
+                if(prompt!=null){Fill(W*.5f-170,H-104,340,34,missions13Shade);Center(Pad16.Text(prompt),W*.5f-170,H-104,340,34,16,Gold,bold);}
             }
             if(missions13Offer>=0){
                 float x=W*.5f-300,top=low-312;
                 Fill(x,top,600,254,Ink);Fill(x,top,600,3,Gold);
                 Text(missions13OfferWho,x+22,top+10,556,28,17,Mint,bold);
                 Text(missions13OfferBody,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
-                Text(missions13Yes,x+22,top+178,556,30,17,Gold,bold);
-                Text(missions13No,x+22,top+212,556,30,17,Milk,bold);
+                Text(Pad16.Text(missions13Yes),x+22,top+178,556,30,17,Gold,bold);
+                Text(Pad16.Text(missions13No),x+22,top+212,556,30,17,Milk,bold);
             }
             if(e.State==A13.State.Stopped){
                 float x=W*.5f-280,top=200;
                 Fill(x,top,560,230,Ink);Fill(x,top,560,3,Gold);
                 Center(e.Resumed?"Go on where you were?":"That did not work",x,top+14,560,48,32,Gold,bold);
                 Text(e.Resumed?e.GoalText:missions13Why,x+28,top+72,504,76,18,Milk,normal,TextAnchor.MiddleCenter,true);
-                Fill(x+40,top+166,220,44,Gold);Center("1     Again",x+40,top+166,220,44,18,Ink,bold);
-                Fill(x+300,top+166,220,44,new Color(.16f,.232f,.26f));Center("2     Leave it",x+300,top+166,220,44,18,Milk,bold);
+                Fill(x+40,top+166,220,44,Gold);Center(Pad16.Text("1     Again"),x+40,top+166,220,44,18,Ink,bold);
+                Fill(x+300,top+166,220,44,new Color(.16f,.232f,.26f));Center(Pad16.Text("2     Leave it"),x+300,top+166,220,44,18,Milk,bold);
             }
             if(missions13DoneUp){
                 float x=W*.5f-300,top=120;
