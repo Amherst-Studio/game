@@ -1,0 +1,368 @@
+{
+ "id": "vega_parts",
+ "rank": 18,
+ "kind": "job",
+ "title": "Paid in Beets",
+ "blurb": "Tomas fixes everything in town and gets paid in vegetables. Take the shop pickup, grab his copper radiators from the mill and collect a debt in fan belts.",
+ "giver": "tomas",
+ "hours": [
+  8,
+  17
+ ],
+ "hour": 10,
+ "cash": 40,
+ "tip": 25,
+ "needs": [
+  "pickup"
+ ],
+ "offer": {
+  "by": "phone",
+  "after": [
+   "vega_arrival"
+  ],
+  "message": "Tomas Vega, Boltwood garage. Candido says you can drive. He also says he knows movie stars. My shelves are empty and people owe me. Take my pickup and collect. He's coming too. Sorry.",
+  "yes": "Apology accepted. Coming.",
+  "no": "Not with him. Later."
+ },
+ "actors": [
+  {
+   "id": "tomas",
+   "person": "tomas",
+   "at": "cover"
+  },
+  {
+   "id": "candido",
+   "person": "candido",
+   "at": "cover"
+  },
+  {
+   "id": "truck",
+   "vehicle": "pickup",
+   "at": "cover"
+  },
+  {
+   "id": "crates",
+   "thing": "board_stack",
+   "at": "mill_boards"
+  },
+  {
+   "id": "gil",
+   "person": "gil",
+   "at": "hobart_walk"
+  }
+ ],
+ "cargo": {
+  "id": "radiators",
+  "name": "Copper radiators",
+  "bump": [
+   2.5,
+   0.07
+  ],
+  "lean": [
+   0.5,
+   0.22
+  ]
+ },
+ "always": [
+  {
+   "since": "mill",
+   "is": "near",
+   "actor": "truck",
+   "min": 180,
+   "hold": 12,
+   "warn": "Get back to Tomas's truck",
+   "text": "You ditched the pickup. It's the only thing Tomas has paid off."
+  }
+ ],
+ "barks": {
+  "hit": [
+   [
+    "candido",
+    "That's copper! You know what copper costs? I don't! Tomas does!"
+   ],
+   [
+    "tomas",
+    "I heard that from here. It's going on your bill."
+   ]
+  ],
+  "lean": [
+   [
+    "candido",
+    "Slow down! If that crate tips over, he'll make me pay in cash!"
+   ]
+  ],
+  "again": [
+   [
+    "tomas",
+    "Do it again. Pretend the truck belongs to somebody you like."
+   ]
+  ]
+ },
+ "wreck": "You killed Tomas's only pickup. Candido is breaking the news by phone, from a safe distance.",
+ "steps": [
+  {
+   "id": "meet",
+   "goal": "See Tomas at the garage on Boltwood Walk",
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "talk",
+     "actor": "tomas"
+    }
+   ]
+  },
+  {
+   "id": "board",
+   "goal": "Get in the shop pickup with Candido",
+   "checkpoint": true,
+   "set": {
+    "candido": "ride"
+   },
+   "say": [
+    [
+     "tomas",
+     "Three winters I fixed tractors on credit. Friday the bank wants money. Real money, Hollywood. Not the kind you talk about."
+    ],
+    [
+     "candido",
+     "Relax. I've turned around bigger dumps than this. Step one, inventory. No, you stay, Tomas. You look like you need it."
+    ]
+   ],
+   "need": [
+    {
+     "is": "in",
+     "actor": "truck"
+    },
+    {
+     "is": "aboard",
+     "actor": "candido"
+    }
+   ]
+  },
+  {
+   "id": "mill",
+   "goal": "Head to the supply yard in the Mill District",
+   "checkpoint": true,
+   "say": [
+    [
+     "candido",
+     "Mill District. Old Arthur left a crate of rebuilt radiator cores in the yard for Tomas. Let's go before he remembers to bill him."
+    ],
+    [
+     "candido",
+     "I read Tomas's books. Alternator, one jar of pickled beets. Brake job, two cords of birch. That's not a garage, that's a medieval village.",
+     16
+    ],
+    [
+     "candido",
+     "You can't pay rent in beets. I tried it once with headshots. The landlord had his own.",
+     38
+    ],
+    [
+     "candido",
+     "Nineteen years old, this truck, and listen to it. Not a tick. The man's a genius. It makes me sick.",
+     64
+    ]
+   ],
+   "need": [
+    {
+     "is": "in",
+     "actor": "truck"
+    },
+    {
+     "is": "aboard",
+     "actor": "candido"
+    },
+    {
+     "is": "at",
+     "place": "mill",
+     "radius": 11,
+     "stop": true
+    }
+   ]
+  },
+  {
+   "id": "crates",
+   "goal": "Get out and load the radiator crate in back",
+   "checkpoint": true,
+   "say": [
+    [
+     "candido",
+     "There it is. You take that end. And the other end. I've got a back thing. And a cashmere thing."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "crates",
+     "max": 4,
+     "hold": 3.5
+    },
+    {
+     "is": "heard"
+    }
+   ]
+  },
+  {
+   "id": "hobart",
+   "goal": "Drive the radiators to Gil on Hobart Lane",
+   "checkpoint": true,
+   "cargo": "load",
+   "set": {
+    "crates": "gone"
+   },
+   "say": [
+    [
+     "candido",
+     "Hobart Lane next. Gil Fiddlestick owes Tomas forty bucks or a box of fan belts. He'll say rough month. He's said that since kindergarten."
+    ],
+    [
+     "candido",
+     "If Gil offers you a shortcut, say no. The last one put us in a cranberry bog. Then he charged us for the tow.",
+     20
+    ],
+    [
+     "candido",
+     "I heard you already dragged him out of a cow pasture. Did he pay you? Exactly.",
+     44,
+     "stuck"
+    ]
+   ],
+   "need": [
+    {
+     "is": "in",
+     "actor": "truck"
+    },
+    {
+     "is": "aboard",
+     "actor": "candido"
+    },
+    {
+     "is": "at",
+     "place": "hobart",
+     "radius": 10,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "The radiators are scrap. Tomas asked for copper parts, not a copper rug."
+    }
+   ]
+  },
+  {
+   "id": "return",
+   "goal": "Drive the radiators and fan belts back to Boltwood Walk",
+   "checkpoint": true,
+   "set": {
+    "gil": "gone"
+   },
+   "say": [
+    [
+     "gil",
+     "Belts are in the back. Tell Tomas we're square. And don't read the label on the box. Actually, burn the box."
+    ],
+    [
+     "candido",
+     "Always a pleasure, Gil. Go, go, before somebody comes looking for that box. Back to Boltwood. And easy, copper bends.",
+     8
+    ],
+    [
+     "candido",
+     "Hey. Who's the asshole in white sneakers outside our garage? Is he measuring the doors? With a laser?",
+     38
+    ]
+   ],
+   "need": [
+    {
+     "is": "in",
+     "actor": "truck"
+    },
+    {
+     "is": "aboard",
+     "actor": "candido"
+    },
+    {
+     "is": "at",
+     "place": "cover",
+     "radius": 10,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "The radiators are wrecked. They sound like a drawer full of forks."
+    }
+   ]
+  },
+  {
+   "id": "slogan",
+   "goal": "Unload with Tomas and choose a new garage sign",
+   "checkpoint": true,
+   "cargo": "unload",
+   "set": {
+    "candido": "stand:cover"
+   },
+   "say": [
+    [
+     "tomas",
+     "Not one bent fin. I had a whole speech ready. That developer in the sneakers left a card. Says the block needs 'curated energy.'"
+    ],
+    [
+     "candido",
+     "I know the type. Big smile, tips in advice. First thing, we put a sign out front. You, driver. What's it say?"
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "tomas",
+     "max": 8
+    },
+    {
+     "is": "heard"
+    },
+    {
+     "is": "answer",
+     "options": [
+      "Honest Work, No Valet",
+      "We Fix What Gil Broke",
+      "Beverly Hills Shine, Farm Prices"
+     ]
+    }
+   ]
+  }
+ ],
+ "ending": [
+  [
+   "tomas",
+   "Fine. I've hated other signs more. If the sneakers come back, point at it. Then charge him for reading."
+  ],
+  [
+   "candido",
+   "From him, that's a standing ovation. Stick around. Sneakers thinks Vega & Cousin sells for pocket change. He's never seen our pockets."
+  ]
+ ],
+ "bonus": [
+  {
+   "text": "Radiators above 85 percent",
+   "cargo": 0.85
+  },
+  {
+   "text": "Done on the first try",
+   "fails": 0
+  }
+ ]
+}
