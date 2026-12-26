@@ -12,7 +12,7 @@ namespace Amherst
         internal const int Count=14,Homes=6,Shops=8;
         internal const int Wash=0,Bike=1,Bakery=2,Records=3,Stand=4,Laundry=5,School=6,Yard=7;
         internal const int Late=1,Rush=2,Broken=3;
-        internal const float PaybackDays=1.875f;
+        internal const float PaybackDays=12f;
 
         internal struct Place
         {
@@ -142,7 +142,7 @@ namespace Amherst
                     if(p.price>shopHi)shopHi=p.price;
                     int day=Homes16DayPay(i,0,false);
                     float minutes=p.price/(float)day*48f;
-                    if(minutes<80f||minutes>100f)return false;
+                    if(minutes<560f||minutes>592f)return false;
                 }
                 else return false;
             }

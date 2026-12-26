@@ -504,7 +504,7 @@ namespace Amherst
             LightingChanged(false);
             int running=0;
             for(int i=0;i<Valley.SystemCount;i++)if(On(i))running++;
-            Debug.Log($"AMHERST valley ready: {running} systems, {cells} cells, quality {Valley.Quality:F2}, hour {Valley.Hour:F2}, weather {Valley.Weather}");
+            Debug.Log($"AMHERST valley ready: {running} systems, {cells} cells, quality {Valley.Quality:F2}, hour {Valley.Hour:F2}, weather {Valley.Weather}");if(Valley.Testing)Debug.Log(Kerb17.Line());
         }
         // Homecoming.Update, playing frames only, between UpdateTraffic and Pose.
         void TickHooks(float dt){

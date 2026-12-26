@@ -137,6 +137,8 @@ namespace Amherst
                 }
             }
             var result=data.LanePoint(id,p,dir);
+            float slant=0;
+            if(data.parking17!=null&&data.parking17.On(id))data.parking17.Delta(id,p,dir,data.RightLane(id,p,dir.x),out slant);
             // Living traffic runs both ways, so split one-lane streets.
             if(Living&&car.offset>0)result+=new Vector2(-dir.y,dir.x)*car.offset;
             if(to==car.joinTarget){
@@ -149,6 +151,8 @@ namespace Amherst
                     dir=(dir-(6*t*tail/JoinLength)*car.joinOffset+tail*(1-3*t)*car.joinSlope).normalized;
                 }
             }
+            // The body follows the slant of the move round parked cars.
+            if(slant!=0)dir=(dir+new Vector2(-dir.y,dir.x)*slant).normalized;
             return result;
         }
         // For the moving-average curve, slope at the midpoint is cos(a/2)

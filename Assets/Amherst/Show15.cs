@@ -50,7 +50,6 @@ namespace Amherst
                 if(Time.realtimeSinceStartup-wait>60f){Application.Quit();yield break;}
                 yield return null;
             }
-            game.StopAllCoroutines();
             game.Show15Mute=true;
             game.Show15Page=0;
             game.Show15Clean=false;
