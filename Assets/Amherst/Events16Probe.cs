@@ -22,7 +22,11 @@ namespace Amherst
             events16ProbeLive=go.AddComponent<Events16Probe>();
         }
 
+        // The game's own seconds, which are longer than real ones on a busy PC. Real ones while a page is open.
+        static float events16ProbeClock;
+
         void Update(){
+            events16ProbeClock+=Valley.Dt>0?Valley.Dt:Time.unscaledDeltaTime;
             if(events16ProbeDone)return;
             events16ProbeWait+=Time.unscaledDeltaTime;
             var game=Homecoming.Game;
@@ -174,16 +178,16 @@ namespace Amherst
         IEnumerator Events16ProbeHoldAlt(Events16Host host){
             host.Events16ProbeHold(true);
             host.Events16ProbePress();
-            float began=Time.time;
-            while(Time.time-began<.75f)yield return null;
+            float began=events16ProbeClock;
+            while(events16ProbeClock-began<.75f)yield return null;
             host.Events16ProbeHold(false);
             yield return null;
             yield return null;
         }
 
         IEnumerator Events16ProbeHop(Homecoming game,Vector2 to,bool foot,float limit){
-            float began=Time.time;
-            while((game.Events16Player-to).sqrMagnitude>1.6f*1.6f&&Time.time-began<limit){
+            float began=events16ProbeClock;
+            while((game.Events16Player-to).sqrMagnitude>1.6f*1.6f&&events16ProbeClock-began<limit){
                 var from=game.Events16Player;
                 var d=to-from;
                 float dist=d.magnitude;
@@ -220,8 +224,8 @@ namespace Amherst
             line(host.Events16BodiesShown>=2,"bag shows real bodies",host.Events16BodiesShown+" 2");
             yield return Events16ProbeTap(host);
             line(host.Events16JoinedNow,"bag joined with E",(host.Events16JoinedNow?1:0)+" 1");
-            float began=Time.time;
-            while(host.Events16Active&&host.Events16PhaseNow<2&&Time.time-began<16f){
+            float began=events16ProbeClock;
+            while(host.Events16Active&&host.Events16PhaseNow<2&&events16ProbeClock-began<16f){
                 int thief=host.Events16FindFolk(1);
                 if(thief>=0)yield return Events16ProbeHop(game,host.Events16FolkAt(thief),true,1.2f);
                 else yield return null;
@@ -251,8 +255,8 @@ namespace Amherst
             yield return Events16ProbeTap(host);
             var away=game.Events16Player+WorldData.Direction(game.Events16Heading)*340f;
             yield return Events16ProbeHop(game,away,true,16f);
-            float began=Time.time;
-            while(host.Events16Active&&Time.time-began<4f)yield return null;
+            float began=events16ProbeClock;
+            while(host.Events16Active&&events16ProbeClock-began<4f)yield return null;
             line(game.StreetCash==cash,"bag left cash",game.StreetCash+" "+cash);
             line(host.Events16RepNow<=rep,"bag left reputation",host.Events16RepNow+" "+rep);
             yield return Events16ProbeGone(host,line,"bag fail");
@@ -297,8 +301,8 @@ namespace Amherst
             yield return null;
             line(host.Events16BodiesShown>=1,"crates farmer is a real body",host.Events16BodiesShown+" 1");
             yield return Events16ProbeTap(host);
-            float began=Time.time;
-            while(host.Events16Active&&host.Events16GotNow<6&&Time.time-began<18f){
+            float began=events16ProbeClock;
+            while(host.Events16Active&&host.Events16GotNow<6&&events16ProbeClock-began<18f){
                 if(!host.Events16NextCrate(out var crate))break;
                 yield return Events16ProbeHop(game,crate,true,4f);
                 yield return Events16ProbeTap(host);
@@ -319,8 +323,8 @@ namespace Amherst
             var away=game.Events16Player+WorldData.Direction(game.Events16Heading)*16f;
             yield return Events16ProbeHop(game,away,true,6f);
             host.Events16RushCars();
-            float began=Time.time;
-            while(host.Events16Active&&Time.time-began<12f)yield return null;
+            float began=events16ProbeClock;
+            while(host.Events16Active&&events16ProbeClock-began<12f)yield return null;
             line(game.StreetCash<=cash+12,"crates lost cash",game.StreetCash+" "+cash);
             line(host.Events16GotNow<6,"crates not all saved",host.Events16GotNow+" 6");
             yield return Events16ProbeGone(host,line,"crates fail");
@@ -335,8 +339,8 @@ namespace Amherst
             yield return null;
             line(host.Events16JoinedNow,"student aboard",(host.Events16JoinedNow?1:0)+" 1");
             yield return Events16ProbeHop(game,host.Events16GoalNow,false,28f);
-            float began=Time.time;
-            while(host.Events16Active&&Time.time-began<3f){
+            float began=events16ProbeClock;
+            while(host.Events16Active&&events16ProbeClock-began<3f){
                 if(game.Events16Walking)game.Events16Board();
                 yield return Events16ProbeHop(game,host.Events16GoalNow,false,1f);
             }
@@ -352,8 +356,8 @@ namespace Amherst
             yield return Events16ProbeHop(game,host.Events16MarkNow,false,10f);
             yield return Events16ProbeTap(host);
             host.Events16CutClock(.4f);
-            float began=Time.time;
-            while(host.Events16Active&&Time.time-began<4f)yield return null;
+            float began=events16ProbeClock;
+            while(host.Events16Active&&events16ProbeClock-began<4f)yield return null;
             line(game.StreetCash==cash,"student late cash",game.StreetCash+" "+cash);
             line(host.Events16RepNow<=rep,"student late reputation",host.Events16RepNow+" "+rep);
             yield return Events16ProbeGone(host,line,"student fail");
@@ -379,8 +383,8 @@ namespace Amherst
         }
 
         IEnumerator Events16ProbeWait(float seconds){
-            float began=Time.time;
-            while(Time.time-began<seconds)yield return null;
+            float began=events16ProbeClock;
+            while(events16ProbeClock-began<seconds)yield return null;
         }
 
         // The fare gets out and runs. Sitting in the car must not count as catching them.
@@ -395,8 +399,8 @@ namespace Amherst
             float gap=Vector2.Distance(game.Events16Player,host.Events16MarkNow);
             line(host.Events16Active&&host.Events16PhaseNow==2&&game.StreetCash==cash,"taxi runaway is not caught by sitting still",host.Events16PhaseNow+" cash "+(game.StreetCash-cash));
             line(gap>8f,"taxi runaway gets away",gap+" 8");
-            float began=Time.time;
-            while(host.Events16Active&&Time.time-began<12f){
+            float began=events16ProbeClock;
+            while(host.Events16Active&&events16ProbeClock-began<12f){
                 int fare=host.Events16FindFolk(0);
                 if(fare>=0)yield return Events16ProbeHop(game,host.Events16FolkAt(fare),true,1.2f);
                 else yield return null;
@@ -454,8 +458,8 @@ namespace Amherst
             line(host.Events16JoinedNow,"stranded driver aboard",(host.Events16JoinedNow?1:0)+" 1");
             game.Events16OnFoot();
             host.Events16CutClock(.4f);
-            float began=Time.time;
-            while(host.Events16Active&&Time.time-began<4f)yield return null;
+            float began=events16ProbeClock;
+            while(host.Events16Active&&events16ProbeClock-began<4f)yield return null;
             line(game.Events16Walking&&!host.Events16Active,"a ride runs out of time on foot",(host.Events16Active?1:0)+" 0");
             yield return Events16ProbeGone(host,line,"stranded late");
         }
