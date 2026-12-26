@@ -24,7 +24,7 @@ namespace Amherst
         }
         void RearLighting(Transform parent){
             running=new Material(CarFinish(13));reverse=new Material(CarFinish(14));
-            running.SetColor("_EmissiveColor",new Color(1100,8,1));
+            LitGlow.Set(running,new Color(1100,8,1));
             void Rib(float sign,float start,float end,float height,float thickness,float rise,float depth,Material mat){
                 var vertices=new List<Vector3>();var indices=new List<int>();
                 for(int k=0;k<=32;k++){

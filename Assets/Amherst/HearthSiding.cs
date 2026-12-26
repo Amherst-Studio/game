@@ -4,12 +4,11 @@ using UnityEngine;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
-        Texture2D lapRelief;
-        Material lapFinish;
+        Texture2D lapShade,lapRelief;
+        readonly List<Material> lapPaints=new List<Material>();
         byte[] lapIndex;
 
-        // Called once after InitRoads. Reuse the existing opaque lit
-        // swatch variant, which already samples its linear detail in UV1.
+        // Boards for Unity's Lit: their shade in the base map, their edges in the normal map, the paint in the base colour.
         void LoadSiding(byte[] section){
             using var r=new BinaryReader(new MemoryStream(section));
             if(r.ReadUInt32()!=0x3150414c||r.ReadInt32()!=688||
@@ -17,26 +16,25 @@ namespace Amherst {
                section.Length!=16+688*44+2048*512*4)
                 throw new InvalidDataException("Expected 175 Cherry LAP1");
             lapIndex=r.ReadBytes(688*44);
-            lapRelief=new Texture2D(2048,512,TextureFormat.RGBA32,true,true){
-                name="175 painted clapboards",wrapMode=TextureWrapMode.Repeat,
-                filterMode=FilterMode.Trilinear,anisoLevel=4
-            };
-            lapRelief.SetPixelData(section,0,16+lapIndex.Length);
-            lapRelief.Apply(true,true);
-            lapFinish=new Material(stripeFinish){name="175 painted pine"};
-            lapFinish.SetTexture("_BaseColorMap",swatches);
-            lapFinish.SetTextureScale("_BaseColorMap",Vector2.one);
-            lapFinish.SetTextureOffset("_BaseColorMap",Vector2.zero);
-            lapFinish.SetColor("_BaseColor",Color.white);
-            lapFinish.SetFloat("_Smoothness",.23f);
-            lapFinish.SetFloat("_NormalScale",0);
-            lapFinish.SetTexture("_DetailMap",lapRelief);
-            lapFinish.SetTextureScale("_DetailMap",Vector2.one);
-            lapFinish.SetTextureOffset("_DetailMap",Vector2.zero);
-            lapFinish.SetFloat("_LinkDetailsWithBase",0);
-            lapFinish.SetFloat("_DetailAlbedoScale",1.23f);
-            lapFinish.SetFloat("_DetailNormalScale",1);
-            lapFinish.SetFloat("_DetailSmoothnessScale",.94f);
+            const int n=2048*512;
+            int from=16+lapIndex.Length;
+            var tone=new byte[256];
+            for(int i=0;i<256;i++){
+                float d=i/255f*2-1,s=Mathf.Clamp01(Mathf.Abs(d)*1.23f);s*=s;
+                float o=d<0?.548f*(1-s):.548f+.452f*s;       // the old overlay, on a mid paint
+                tone[i]=(byte)Mathf.RoundToInt(Mathf.LinearToGammaSpace(Mathf.Clamp01(o*o/.3f/WallGain))*255);
+            }
+            var shade=new Color32[n];var relief=new Color32[n];
+            for(int i=0,at=from;i<n;i++,at+=4){
+                byte v=tone[section[at]];
+                shade[i]=new Color32(v,v,v,255);relief[i]=new Color32(section[at+3],section[at+1],255,255);
+            }
+            Texture2D Board(string name,Color32[] pixels,bool linear){
+                var made=new Texture2D(2048,512,TextureFormat.RGBA32,true,linear){
+                    name=name,wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=4};
+                made.SetPixels32(pixels);made.Apply(true,true);return made;
+            }
+            lapShade=Board("Painted clapboards",shade,false);lapRelief=Board("Painted clapboards, relief",relief,true);
         }
 
         void DressSiding(int i,SurfaceBuffers buffers){
@@ -46,9 +44,8 @@ namespace Amherst {
             var points=new Vector3[count];
             var normals=new Vector3[count];
             var tangent=new Vector4[count];
-            var uv0=new Vector2[count];
             var uv1=new Vector2[count];
-            var order=new int[count];
+            var order=new Dictionary<int,List<int>>();     // triangles by paint
             var swatch=buffers.groups[0];
             var keep=new List<int>(swatch.Count-count);
             int s=0;
@@ -62,13 +59,14 @@ namespace Amherst {
                    swatch[s+1]!=f+2||swatch[s+2]!=f+1||!buffers.vertices[f].Equals(check))
                    throw new InvalidDataException("Stale 175 Cherry board "+f);
                 s+=3;
+                int paint=(int)(buffers.uv[f].y*128)*256+(int)(buffers.uv[f].x*256);
+                if(!order.TryGetValue(paint,out var into))order[paint]=into=new List<int>();
                 for(int j=0;j<3;j++){
                     int p=k+j;
                     points[p]=buffers.vertices[f+j];
                     normals[p]=buffers.normals[f+j];
-                    uv0[p]=buffers.uv[f+j];
                     uv1[p]=new Vector2(r.ReadSingle(),r.ReadSingle());
-                    order[p]=FlipIndex(k,p);
+                    into.Add(FlipIndex(k,p));
                 }
                 // Match positive U to the physical board length. Every
                 // triangle contains a complete horizontal edge, V is up.
@@ -85,12 +83,19 @@ namespace Amherst {
             if(swatch.Count-keep.Count!=count)throw new InvalidDataException("Cherry clapboard count");
             buffers.groups[0]=keep;
             var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="175 exposed boards",vertices=points,normals=normals,
-                tangents=tangent,uv=uv0,uv2=uv1,triangles=order};
+                tangents=tangent,uv=uv1,subMeshCount=order.Count};
+            int sub=0;
+            foreach(var pair in order){
+                mesh.SetTriangles(pair.Value,sub++);
+                int i5=pair.Key;
+                var m=WallMaterial(lapShade,lapRelief,1,new Color32((byte)((i5&31)*255/31),(byte)((i5>>5&31)*255/31),(byte)((i5>>10&31)*255/31),255),.23f,0);
+                m.SetFloat("_Cull",0);m.name="Painted pine";lapPaints.Add(m);
+            }
             mesh.UploadMeshData(true);
             loopMeshes.Add(mesh);
-            Make(porchHome.transform,mesh.name,mesh,lapFinish);
+            Make(porchHome.transform,mesh.name,mesh,lapPaints[0]).GetComponent<MeshRenderer>().sharedMaterials=lapPaints.ToArray();
             lapIndex=null;
         }
-        void ReleaseSiding(){Destroy(lapFinish);Destroy(lapRelief);}
+        void ReleaseSiding(){foreach(var m in lapPaints)Destroy(m);Destroy(lapShade);Destroy(lapRelief);}
     }
 }

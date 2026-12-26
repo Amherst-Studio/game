@@ -273,7 +273,7 @@ namespace Amherst
             var template=Resources.Load<Material>("AutoFinish");
             Material Make(){
                 var m=new Material(template);
-                m.SetTexture("_BaseColorMap",colours);m.SetTexture("_MaskMap",finish);m.SetTexture("_EmissiveColorMap",glow);m.SetColor("_EmissiveColor",Color.black);
+                m.SetTexture("_BaseMap",colours);m.SetTexture("_MetallicGlossMap",finish);m.SetTexture("_OcclusionMap",finish);m.SetTexture("_EmissionMap",glow);LitGlow.Set(m,Color.black);
                 return m;
             }
             clear=new Material(Resources.Load<Shader>("Phone14Glass"));clear.SetTexture("_Colours",colours);
@@ -282,7 +282,7 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ drawing
-        static void Glow(Material m,float level){m.SetColor("_EmissiveColor",Color.white*level);}
+        static void Glow(Material m,float level){LitGlow.Set(m,Color.white*level);}
         public void Draw(Camera cam,Plane[] planes,Material glass){
             submitted=0;
             if(!shown){had=false;return;}

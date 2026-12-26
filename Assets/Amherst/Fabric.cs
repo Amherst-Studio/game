@@ -32,8 +32,10 @@ namespace Amherst {
             internal Vector3[] floors;
             internal int[] nearGlass,farGlass;    // sub-meshes of painted glass
             internal int[] nearSlots,farSlots;    // material slot of every sub-mesh
+            internal int[] nearPaints,farPaints;  // and its colour, -1: from the palette
             internal Bounds bounds;
             internal bool nearAsked,farAsked,nearShown;
+            internal readonly List<FabricPiece> pieces=new List<FabricPiece>();
         }
         readonly Dictionary<Vector2Int,FabricLive> fabricLive=new Dictionary<Vector2Int,FabricLive>();
         readonly List<Vector2Int> fabricDrop=new List<Vector2Int>(64);
@@ -70,43 +72,61 @@ namespace Amherst {
                 Valley.Disable("fabric",e.Message);
             }
         }
+        // Unity's Lit, one material for each kind of wall in each paint, made when first seen and shared by the whole town:
+        // the paint is the base colour, the wall texture the base map and normal map. Slots without a wall texture (paint,
+        // metal, glass), and every far shape, take their colours from one palette texture as the base map.
+        const float WallGain=1.25f;      // the wall textures are stored 1.25 times darker, to have room above the mean
+        readonly Dictionary<int,Material> fabricPaints=new Dictionary<int,Material>();
+        Texture2D[] fabricShade,fabricRelief;
+        static Material WallMaterial(Texture shade,Texture relief,float bump,Color32 paint,float smooth,float metal){
+            var m=Valley.NewMaterial("FabricLit");
+            m.SetTexture("_BaseMap",shade);m.SetTexture("_BumpMap",relief);m.SetFloat("_BumpScale",bump);
+            var c=((Color)paint).linear*WallGain;c.a=1;
+            m.SetColor("_BaseColor",c.gamma);
+            m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",metal);
+            return m;
+        }
+        static float FabricSmooth(string slot)=>slot switch{"paint"=>.36f,"clapboard"=>.3f,"wall_shingle"=>.14f,"board_batten"=>.28f,
+            "brick"=>.17f,"stone"=>.2f,"stucco"=>.14f,"concrete"=>.18f,"block"=>.15f,"metal_panel"=>.46f,
+            "roof_asphalt"=>.11f,"roof_slate"=>.32f,"roof_seam"=>.5f,"roof_membrane"=>.24f,"metal"=>.55f,"wood"=>.22f,_=>.92f};
+        static float FabricMetal(string slot)=>slot=="metal"?.55f:slot=="roof_seam"?.35f:slot=="metal_panel"?.2f:0;
         void FabricMaterials(){
             var pixels=new Color32[256*128];
             for(int i=0;i<fabric.palette.Length&&i<pixels.Length;i++)pixels[i]=fabric.palette[i];
             fabricPalette=new Texture2D(256,128,TextureFormat.RGBA32,false,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
             fabricPalette.SetPixels32(pixels);fabricPalette.Apply(false,true);
-            fabricMats=new Material[fabric.slots.Length];
-            for(int i=0;i<fabricMats.Length;i++){
-                string slot=fabric.slots[i];float period=fabric.periods[i];
-                var detail=period>0?Resources.Load<Texture2D>("Fabric/"+slot+"_detail"):null;
+            int n=fabric.slots.Length;
+            fabricMats=new Material[n];fabricShade=new Texture2D[n];fabricRelief=new Texture2D[n];
+            for(int i=0;i<n;i++){
+                string slot=fabric.slots[i];
                 bool glow=slot=="lit_glass",glass=glow||slot=="glass";
-                var m=Valley.NewMaterial(glow?"FabricGlow":detail!=null?"FabricLit":"FabricPlain");
-                m.name="Fabric "+slot;m.enableInstancing=true;
-                m.SetTexture("_BaseColorMap",fabricPalette);
-                m.SetColor("_BaseColor",Color.white);
-                if(detail!=null){
-                    m.SetTexture("_DetailMap",detail);
-                    m.SetTextureScale("_DetailMap",Vector2.one/period);
-                    m.SetFloat("_DetailAlbedoScale",1.25f);
-                    m.SetFloat("_DetailNormalScale",.9f);
-                    m.SetFloat("_DetailSmoothnessScale",.6f);
+                if(fabric.periods[i]>0&&!glass){
+                    fabricShade[i]=Resources.Load<Texture2D>("Fabric/"+slot+"_base");
+                    fabricRelief[i]=Resources.Load<Texture2D>("Fabric/"+slot+"_normal");
                 }
-                float smooth=slot switch{"paint"=>.36f,"clapboard"=>.3f,"wall_shingle"=>.14f,"board_batten"=>.28f,
-                    "brick"=>.17f,"stone"=>.2f,"stucco"=>.14f,"concrete"=>.18f,"block"=>.15f,"metal_panel"=>.46f,
-                    "roof_asphalt"=>.11f,"roof_slate"=>.32f,"roof_seam"=>.5f,"roof_membrane"=>.24f,"metal"=>.55f,"wood"=>.22f,_=>.92f};
-                m.SetFloat("_Smoothness",smooth);
-                m.SetFloat("_Metallic",glass?.9f:slot=="metal"?.55f:slot=="roof_seam"?.35f:slot=="metal_panel"?.2f:0);
+                if(!fabricShade[i]||!fabricRelief[i])fabric.periods[i]=0;
+                var m=Valley.NewMaterial(glow?"FabricGlow":"FabricPlain");
+                m.name="Fabric "+slot;
+                m.SetTexture("_BaseMap",fabricPalette);
                 // Glass: neutral, about 12% reflective (two panes) over a nearly black room, so it mirrors sky and trees.
-                // Slightly wavy panes keep neighbouring windows from mirroring one flat colour.
-                if(glass){
-                    m.SetColor("_BaseColor",new Color(2.22f,1.86f,1.65f));
-                    if(detail!=null){m.SetFloat("_DetailNormalScale",.35f);m.SetFloat("_DetailSmoothnessScale",0);m.SetFloat("_DetailAlbedoScale",0);}
-                }
+                m.SetColor("_BaseColor",glass?new Color(2.22f,1.86f,1.65f):Color.white);
+                m.SetFloat("_Smoothness",FabricSmooth(slot));
+                m.SetFloat("_Metallic",glass?.9f:FabricMetal(slot));
                 fabricMats[i]=m;
                 if(glow)fabricGlow=m;
             }
             FabricGlassDay();
             Shops12Materials();
+        }
+        // The material of one sub-mesh; paint -1: the colours are in the palette.
+        Material FabricMaterial(int slot,int paint){
+            if(paint<0)return fabricShown[slot];
+            int key=slot<<16|paint;
+            if(fabricPaints.TryGetValue(key,out var m))return m;
+            string kind=fabric.slots[slot];
+            m=WallMaterial(fabricShade[slot],fabricRelief[slot],.9f,fabric.palette[Mathf.Min(paint,fabric.palette.Length-1)],FabricSmooth(kind),FabricMetal(kind));
+            m.name="Fabric "+kind+" "+paint;
+            return fabricPaints[key]=m;
         }
         // Daytime windows (FabricGlass.shader): pale curtains and blinds, dim rooms, sky and trees at a slant.
         // Swapped in by the hour; after dark the materials above are used, unchanged. -noglassday turns it off.
@@ -128,13 +148,39 @@ namespace Amherst {
             if(want==fabricShown)return;
             fabricShown=want;
             foreach(var live in fabricLive.Values){
-                if(live.near)FabricDress(live.near,live.nearSlots);
-                if(live.far)FabricDress(live.far,live.farSlots);
+                if(live.near)FabricDress(live.near,live.nearSlots,live.nearPaints);
+                foreach(var piece in live.pieces)FabricDress(piece);
+                if(live.far)FabricDress(live.far,live.farSlots,live.farPaints);
             }
         }
-        void FabricDress(GameObject go,int[] slots){
+        // The large kit pieces of a near cell, as normal renderers: children of the shell, so they hide and go with it.
+        void FabricStand(FabricLive live){
+            live.pieces.Clear();
+            if(live.groups==null)return;
+            foreach(var group in live.groups){
+                var kit=fabric.kits[group.kit];
+                if(!(group.stands=kit.Large))continue;
+                var batch=kit.Batch(group.scheme,group.lit,0)??FabricMake(kit,group.scheme,group.lit,0);
+                foreach(var pose in group.poses){
+                    var go=Make(live.near.transform,kit.name,batch.mesh,fabricMats[0]);
+                    go.transform.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);
+                    go.transform.localScale=pose.lossyScale;
+                    var piece=new FabricPiece{view=go.GetComponent<MeshRenderer>(),batch=batch};
+                    if(batch.props!=null)for(int s=0;s<batch.slots.Length;s++)
+                        if(fabric.slots[batch.slots[s]].EndsWith("glass"))piece.view.SetPropertyBlock(batch.props,s);
+                    FabricDress(piece);live.pieces.Add(piece);
+                }
+            }
+        }
+        void FabricDress(FabricPiece piece){
+            var batch=piece.batch;var mats=new Material[batch.slots.Length];
+            for(int s=0;s<mats.Length;s++)
+                mats[s]=!homesOn&&batch.lit&&fabricShown==fabricMats&&fabric.slots[batch.slots[s]]=="glass"?fabricGlow:FabricMaterial(batch.slots[s],batch.paints[s]);
+            piece.view.sharedMaterials=mats;
+        }
+        void FabricDress(GameObject go,int[] slots,int[] paints){
             var mats=new Material[slots.Length];
-            for(int k=0;k<slots.Length;k++)mats[k]=fabricShown[slots[k]];
+            for(int k=0;k<slots.Length;k++)mats[k]=FabricMaterial(slots[k],paints[k]);
             go.GetComponent<MeshRenderer>().sharedMaterials=mats;
         }
         // What the day glass needs to know about a kit piece: its size, its kind and the bars its far shape lacks.
@@ -164,6 +210,8 @@ namespace Amherst {
             foreach(var live in fabricLive.Values){if(live.nearMesh)Destroy(live.nearMesh);if(live.farMesh)Destroy(live.farMesh);}
             foreach(var kit in fabric.kits)kit.Release();
             foreach(var m in fabricMats)Destroy(m);
+            foreach(var m in fabricPaints.Values)Destroy(m);
+            fabricPaints.Clear();
             if(fabricDayMats!=null)for(int i=0;i<fabricDayMats.Length;i++)
                 if(fabric.slots[i].EndsWith("glass")){Destroy(fabricDayMats[i]);break;}
             FabricWearRelease();
@@ -294,7 +342,7 @@ namespace Amherst {
                 int ring=Math.Max(Math.Abs(key.x-home.x),Math.Abs(key.y-home.y));
                 float gap=FabricGap(key,eye);
                 if(live.nearMesh&&gap>FabricNearOut){
-                    Destroy(live.near);Destroy(live.nearMesh);live.near=null;live.nearMesh=null;live.groups=null;live.lights=null;live.floors=null;live.nearAsked=false;live.nearShown=false;
+                    Destroy(live.near);Destroy(live.nearMesh);live.near=null;live.nearMesh=null;live.pieces.Clear();live.groups=null;live.lights=null;live.floors=null;live.nearAsked=false;live.nearShown=false;
                 }
                 bool show=live.nearMesh&&gap<(live.nearShown?FabricNearOut:FabricNearIn+20);
                 if(show!=live.nearShown&&live.near){live.near.SetActive(show);live.nearShown=show;}
@@ -342,7 +390,7 @@ namespace Amherst {
             new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3),
             new VertexAttributeDescriptor(VertexAttribute.Normal,VertexAttributeFormat.SNorm8,4),
             new VertexAttributeDescriptor(VertexAttribute.Tangent,VertexAttributeFormat.SNorm8,4),
-            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.UNorm16,2),
+            new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2),
             new VertexAttributeDescriptor(VertexAttribute.TexCoord1,VertexAttributeFormat.Float32,2)};
         const MeshUpdateFlags FabricQuiet=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices|MeshUpdateFlags.DontNotifyMeshUsers|MeshUpdateFlags.DontResetBoneBounds;
         void FabricPublish(FabricBuilt built){
@@ -358,14 +406,14 @@ namespace Amherst {
             for(int k=0,at=0;k<built.slots.Length;k++){
                 mesh.SetSubMesh(k,new SubMeshDescriptor(at,built.counts[k]){bounds=built.bounds},FabricQuiet);
                 at+=built.counts[k];
-                mats[k]=fabricShown[built.slots[k]];
+                mats[k]=FabricMaterial(built.slots[k],built.paints[k]);
             }
             mesh.bounds=built.bounds;
             mesh.UploadMeshData(true);
             var glazed=new List<int>();
             for(int k=0;k<built.slots.Length;k++)if(fabric.slots[built.slots[k]].EndsWith("glass"))glazed.Add(k);
             if(built.near)live.nearGlass=glazed.ToArray();else live.farGlass=glazed.ToArray();
-            if(built.near)live.nearSlots=built.slots;else live.farSlots=built.slots;
+            if(built.near){live.nearSlots=built.slots;live.nearPaints=built.paints;}else{live.farSlots=built.slots;live.farPaints=built.paints;}
             var go=Make(fabricRoot,mesh.name,mesh,mats[0]);
             go.transform.position=new Vector3(built.cell.x*144+72,0,-(built.cell.y*144+72));
             var renderer=go.GetComponent<MeshRenderer>();
@@ -377,6 +425,7 @@ namespace Amherst {
             if(built.near){
                 FabricWearAttach(go,mesh,built);
                 live.near=go;live.nearMesh=mesh;live.groups=built.groups;live.lights=built.lights;live.floors=FabricFloors(built);live.bounds=box;
+                FabricStand(live);
                 live.nearShown=FabricGap(built.cell,fabricEye)<FabricNearIn+20;
                 go.SetActive(live.nearShown);
                 if(live.far&&live.nearShown)live.far.SetActive(false);
@@ -409,7 +458,7 @@ namespace Amherst {
             // Lamps come on through dusk. The template ignores exposure, so this is the brightness on screen.
             fabricNight=night>.04f;
             // With night homes on the baked "always lit" panes stay dark and HomeGlass chooses by the hour instead.
-            if(fabricGlow)fabricGlow.SetColor("_EmissiveColor",homesOn?Color.black:new Color(1f,.6f,.27f)*(Mathf.Clamp01((night-.04f)*5)*.55f));
+            if(fabricGlow)LitGlow.Shown(fabricGlow,homesOn?Color.black:new Color(1f,.6f,.27f)*(Mathf.Clamp01((night-.04f)*5)*.55f));
             bool homes=homesOn&&fabricNight;
             if(homes)foreach(var entry in fabricLive)
                 if(GeometryUtility.TestPlanesAABB(planes,entry.Value.bounds)||!entry.Value.nearShown)HomeShellDraw(entry.Value,entry.Key);
@@ -422,7 +471,8 @@ namespace Amherst {
                 if(near2>FabricKitDistant*FabricKitDistant)continue;
                 foreach(var group in live.groups){
                     var kit=fabric.kits[group.kit];
-                    float range=FabricRange13(kit),full=FabricFull13(kit);
+                    if(group.stands&&(!homes||group.rank==null))continue;
+                    float range=group.stands?FabricNearOut:FabricRange13(kit),full=group.stands?range:FabricFull13(kit);
                     if(near2>range*range)continue;
                     var poses=group.poses;
                     for(int i=0;i<poses.Length;i++){
@@ -439,12 +489,12 @@ namespace Amherst {
                         }
                         var m=poses[i];
                         float sink=range-12;
-                        if(kit.wall&&!kit.distant&&d2>sink*sink){
+                        if(!group.stands&&kit.wall&&!kit.distant&&d2>sink*sink){
                             // Sink the depth of a wall piece into the wall before it goes.
                             float f=Mathf.Lerp(1,.4f,(Mathf.Sqrt(d2)-sink)/(range-sink));
                             m.m02*=f;m.m12*=f;m.m22*=f;
                         }
-                        batch.poses[batch.count++]=m;pieces++;
+                        if(!group.stands){batch.poses[batch.count++]=m;pieces++;}
                         if(homes&&group.rank!=null&&HomeHours.Lit(group.rank[i],homeShare)){
                             if(batch.litCount==batch.lit_.Length){
                                 if(batch.lit_.Length<1023)Array.Resize(ref batch.lit_,Math.Min(1023,batch.lit_.Length*2+16));
@@ -474,12 +524,12 @@ namespace Amherst {
             }
         }
         int FabricFlush(FabricBatch batch){
-            if(batch.count==0)return 0;
+            if(batch.count==0&&batch.litCount==0)return 0;
             var args=new RenderParams(fabricMats[0]){shadowCastingMode=batch.lod==0?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true};
-            for(int s=0;s<batch.slots.Length;s++){
+            if(batch.count>0)for(int s=0;s<batch.slots.Length;s++){
                 int slot=batch.slots[s];
                 if(!homesOn&&batch.lit&&fabricNight&&fabric.slots[slot]=="glass")args.material=fabricGlow;
-                else args.material=fabricShown[slot];
+                else args.material=FabricMaterial(slot,batch.paints[s]);
                 args.matProps=batch.props!=null&&fabricShown==fabricDayMats&&fabric.slots[slot].EndsWith("glass")?batch.props:null;
                 Graphics.RenderMeshInstanced(args,batch.mesh,s,batch.poses,batch.count);
             }
@@ -506,19 +556,23 @@ namespace Amherst {
                 }
                 mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=$"Fabric {kit.name} {lod} {colour}"};
                 mesh.SetVertexBufferParams(count,fabricLayout);
+                var order=new NativeArray<uint>(shape.index,Allocator.Temp);
+                int[] slots=shape.slots,counts=shape.counts;
+                kit.paints[lod*12+colour]=FabricVertex.Group(fabric.periods,verts,order,ref slots,ref counts);
+                kit.slots[lod*12+colour]=slots;
                 mesh.SetVertexBufferData(verts,0,0,count);
-                mesh.SetIndexBufferParams(shape.index.Length,IndexFormat.UInt32);
-                mesh.SetIndexBufferData(shape.index,0,0,shape.index.Length);
-                verts.Dispose();
-                mesh.subMeshCount=shape.slots.Length;
-                for(int k=0,at=0;k<shape.slots.Length;k++){
-                    mesh.SetSubMesh(k,new SubMeshDescriptor(at,shape.counts[k]));at+=shape.counts[k];
+                mesh.SetIndexBufferParams(order.Length,IndexFormat.UInt32);
+                mesh.SetIndexBufferData(order,0,0,order.Length);
+                verts.Dispose();order.Dispose();
+                mesh.subMeshCount=slots.Length;
+                for(int k=0,at=0;k<slots.Length;k++){
+                    mesh.SetSubMesh(k,new SubMeshDescriptor(at,counts[k]));at+=counts[k];
                 }
                 mesh.RecalculateBounds();
                 mesh.UploadMeshData(true);
                 kit.meshes[lod*12+colour]=mesh;
             }
-            var batch=new FabricBatch{mesh=mesh,slots=shape.slots,lit=lit,lod=lod,poses=new Matrix4x4[32]};
+            var batch=new FabricBatch{mesh=mesh,slots=kit.slots[lod*12+colour],paints=kit.paints[lod*12+colour],lit=lit,lod=lod,poses=new Matrix4x4[32]};
             if(fabricDayMats!=null)foreach(int slot in shape.slots)
                 if(fabric.slots[slot].EndsWith("glass")){batch.props=FabricGlassProps(kit,scheme,lod);break;}
             kit.batches[FabricKit.Key(scheme,lit,lod)]=batch;
@@ -529,15 +583,40 @@ namespace Amherst {
 
     struct FabricVertex {
         internal Vector3 position;
-        internal uint normal,tangent,palette;
-        internal Vector2 uv;
+        internal uint normal,tangent;
+        internal Vector2 at;     // UV0: the wall texture's tiles, or the colour's place in the palette
+        internal Vector2 uv;     // UV1: metres on the face
         static uint Pack(int x,int y,int z,int w)=>(uint)((byte)x|(byte)y<<8|(byte)z<<16|(byte)w<<24);
         // Tangent follows u on the face (see mesh.py): level, to the right of the normal.
         internal static FabricVertex Make(Vector3 p,sbyte nx,sbyte ny,sbyte nz,int colour,Vector2 uv){
             float x=-nz,z=nx,length=Mathf.Sqrt(x*x+z*z);
             if(length<2.5f){x=127;z=0;}else{x*=127/length;z*=127/length;}
-            uint u=(uint)(((colour&255)+.5f)/256f*65535f+.5f),v=(uint)(((colour>>8)+.5f)/128f*65535f+.5f);
-            return new FabricVertex{position=p,normal=Pack(nx,ny,nz,0),tangent=Pack((int)x,0,(int)z,-127),palette=u|v<<16,uv=uv};
+            return new FabricVertex{position=p,normal=Pack(nx,ny,nz,0),tangent=Pack((int)x,0,(int)z,-127),at=new Vector2(((colour&255)+.5f)/256f,((colour>>8)+.5f)/128f),uv=uv};
+        }
+        internal static int Colour(Vector2 at)=>(int)(at.y*128)*256+(int)(at.x*256);
+        // One sub-mesh for each paint of a textured wall, and its vertices take the wall texture's tiles in UV0.
+        internal static int[] Group(float[] periods,NativeArray<FabricVertex> vertices,NativeArray<uint> indices,ref int[] slots,ref int[] counts){
+            var slot=new List<int>();var paint=new List<int>();var count=new List<int>();
+            var by=new Dictionary<int,List<uint>>();
+            for(int s=0,from=0;s<slots.Length;from+=counts[s],s++){
+                float period=periods[slots[s]];
+                if(period<=0){slot.Add(slots[s]);paint.Add(-1);count.Add(counts[s]);continue;}
+                by.Clear();
+                for(int t=from;t+2<from+counts[s];t+=3){
+                    int c=Colour(vertices[(int)indices[t]].at);
+                    if(!by.TryGetValue(c,out var list))by[c]=list=new List<uint>();
+                    list.Add(indices[t]);list.Add(indices[t+1]);list.Add(indices[t+2]);
+                }
+                int o=from;
+                foreach(var pair in by){
+                    slot.Add(slots[s]);paint.Add(pair.Key);count.Add(pair.Value.Count);
+                    foreach(uint i in pair.Value){
+                        indices[o++]=i;
+                        var v=vertices[(int)i];v.at=v.uv/period;vertices[(int)i]=v;
+                    }
+                }
+            }
+            slots=slot.ToArray();counts=count.ToArray();return paint.ToArray();
         }
     }
     sealed class FabricBuilding {
@@ -584,9 +663,10 @@ namespace Amherst {
         internal int[] slots,counts;
         internal bool roles;
     }
+    struct FabricPiece {internal MeshRenderer view;internal FabricBatch batch;}
     sealed class FabricBatch {
         internal Mesh mesh;
-        internal int[] slots;
+        internal int[] slots,paints;
         internal bool lit;
         internal int lod,count;
         internal Matrix4x4[] poses;
@@ -598,8 +678,19 @@ namespace Amherst {
         internal string name;
         internal float width,height;
         internal bool wall,distant;
+        // Bays, dormers, porticos, chimneys, roof plant: big enough to stop light, unlike a window flat on its wall.
+        internal bool Large{get{
+            if(large==0){
+                Vector3 lo=Vector3.positiveInfinity,hi=Vector3.negativeInfinity;
+                foreach(var p in lods[0].position){lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);}
+                var s=hi-lo;large=Mathf.Max(s.x,Mathf.Max(s.y,s.z))>=2&&Mathf.Min(s.x,Mathf.Min(s.y,s.z))>=.5f?1:2;
+            }
+            return large==1;
+        }}
+        int large;
         internal readonly FabricShape[] lods=new FabricShape[2];
         internal readonly Mesh[] meshes=new Mesh[24];
+        internal readonly int[][] slots=new int[24][],paints=new int[24][];     // of every sub-mesh
         internal readonly FabricBatch[] batches=new FabricBatch[48];
         internal readonly List<FabricBatch> used=new List<FabricBatch>();
         internal static int Key(int scheme,bool lit,int lod)=>scheme*4+(lit?2:0)+lod;
@@ -610,6 +701,7 @@ namespace Amherst {
         internal int kit,scheme;
         internal bool lit;
         internal Matrix4x4[] poses;
+        internal bool stands;    // large pieces: objects of their own (FabricStand)
         internal byte[] rank;    // glazed pieces: which of them are lit at what hour (HomeHours.Lit)
     }
     struct FabricCell {internal int first,count;internal uint nearAt,nearPacked,nearRaw,farAt,farPacked,farRaw;}
@@ -729,7 +821,7 @@ namespace Amherst {
         internal NativeArray<FabricVertex> vertices;
         internal NativeArray<uint> indices;
         internal int vertexCount,indexCount;
-        internal int[] slots,counts;
+        internal int[] slots,counts,paints;
         internal Bounds bounds;
         internal FabricGroup[] groups;
         public void Dispose(){
@@ -804,6 +896,8 @@ namespace Amherst {
             }
             if(nv==0){lo=hi=Vector3.zero;}
             Shops12Apply(built,key,datum);
+            if(near)built.paints=FabricVertex.Group(set.periods,built.vertices,built.indices,ref built.slots,ref built.counts);
+            else{built.paints=new int[built.slots.Length];Array.Fill(built.paints,-1);}
             built.bounds=new Bounds((lo+hi)*.5f,hi-lo);
             int np=BitConverter.ToInt32(raw,o);o+=4;
             if(np>0){

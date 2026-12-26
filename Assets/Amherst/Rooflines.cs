@@ -32,6 +32,7 @@ namespace Amherst {
         }
         sealed class ResidentialCell {
             internal readonly List<HouseSite> sites=new();
+            internal GameObject[] near;      // StandingHomes: the ones that stand as objects
             internal Bounds bounds;
         }
         static int HomeModel(int slot)=>slot+(slot<14?24:36);
@@ -134,7 +135,8 @@ namespace Amherst {
         }
         void GatherHomes(Vector2Int key,bool live,Vector3 eye){
             if(!streetHomes.TryGetValue(key,out var group)||!GeometryUtility.TestPlanesAABB(planes,group.bounds))return;
-            foreach(var site in group.sites){
+            for(int n=0;n<group.sites.Count;n++){
+                var site=group.sites[n];
                 if(site.custom&&cherry.activeSelf)continue;
                 int slot=site.slot,id=HomeModel(slot);
                 var m=site.matrix;
@@ -144,7 +146,7 @@ namespace Amherst {
                 if(!Inside(close?objectPlanes:homePlanes,c.x,c.y,c.z,site.reach))continue;
                 oldFaces+=live?fullFaces[slot]:14;
                 if(close){
-                    visible[id].Add(m);
+                    if(group.near==null||!group.near[n])visible[id].Add(m);
                     closeCount++;skinFaces+=fullFaces[slot];
                 }else{
                     streetBatch[slot].Add(m);

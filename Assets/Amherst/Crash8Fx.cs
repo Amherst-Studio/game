@@ -48,8 +48,8 @@ namespace Amherst
             crash8Meshes[Crash8Warn]=Crash8Tetra("Hazard",new Vector3(0,.6f,0),new Vector3(.8f,-.3f,.25f),new Vector3(-.8f,-.3f,.25f),new Vector3(0,-.1f,-.6f));
             var spark=Valley.NewMaterial("Unlit");spark.SetColor("_BaseColor",new Color(9,4.2f,.9f));
             Material Puff(Color tint){
-                var m=Valley.NewMaterial("LitTransparent");m.SetTexture("_BaseColorMap",crash8Soft);m.SetColor("_BaseColor",tint);
-                m.SetFloat("_Smoothness",0);m.SetFloat("_DoubleSidedEnable",1);m.SetFloat("_CullMode",0);m.SetFloat("_CullModeForward",0);
+                var m=Valley.NewMaterial("LitTransparent");m.SetTexture("_BaseMap",crash8Soft);m.SetColor("_BaseColor",tint);
+                m.SetFloat("_Smoothness",0);m.SetFloat("_Cull",0);
                 return m;
             }
             Material glass;
@@ -61,7 +61,7 @@ namespace Amherst
                 crash8Meshes[Crash8Glassy]=Crash8Chips();
                 glass=Valley.NewMaterial("LitTransparent");glass.SetColor("_BaseColor",new Color(.78f,.86f,.84f,.26f));
                 glass.SetFloat("_Smoothness",.97f);glass.SetFloat("_Metallic",0);
-                glass.SetFloat("_DoubleSidedEnable",1);glass.SetFloat("_CullMode",0);glass.SetFloat("_CullModeForward",0);
+                glass.SetFloat("_Cull",0);
             }
             var amber=Valley.NewMaterial("Unlit");amber.SetColor("_BaseColor",new Color(4.5f,1.7f,.04f));
             crash8Inks[Crash8Sparky]=spark;crash8Inks[Crash8Dusty]=Puff(new Color(.46f,.41f,.34f,.5f));crash8Inks[Crash8Glassy]=glass;

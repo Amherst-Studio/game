@@ -20,8 +20,8 @@ namespace Amherst {
             image.wrapMode=TextureWrapMode.Clamp;
             image.anisoLevel=4;
             bendSlope=Lit(image,.08f);
-            bendSlope.SetTextureScale("_BaseColorMap",new Vector2(64,64));
-            bendSlope.SetTextureOffset("_BaseColorMap",new Vector2(-32.5f,-23.25f));
+            bendSlope.SetTextureScale("_BaseMap",new Vector2(64,64));
+            bendSlope.SetTextureOffset("_BaseMap",new Vector2(-32.5f,-23.25f));
             ridge.SetIndexBufferParams(ridgeOrder.Length+bendElements.Length,IndexFormat.UInt32);
             ridge.SetIndexBufferData(ridgeOrder,0,0,ridgeOrder.Length,BendUpload);
             ridge.subMeshCount=2;

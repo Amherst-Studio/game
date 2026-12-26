@@ -8,6 +8,7 @@ namespace Amherst {
         // a stop neither decodes a tile nor uploads glass on the main thread.
         sealed class Stop {
             public Mesh body,board,glass;
+            public GameObject shown;
             public Vector2 pole,c,t;
             public float height;
             public int style;
@@ -57,22 +58,16 @@ namespace Amherst {
             cards.filterMode=FilterMode.Trilinear;cards.anisoLevel=4;
             stopBoard=Lit(cards,.23f);
         }
+        // Normal renderers, so that a shelter stops and bounces light; shown within 210 m.
         void DrawTransit(Vector3 eye){
-            var solid=new RenderParams(walls){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true};
-            var panels=new RenderParams(shelterPane){shadowCastingMode=ShadowCastingMode.Off};
-            var cards=new RenderParams(stopBoard){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
             foreach(var s in stops){
-                var bounds=s.body.bounds;
-                if(bounds.SqrDistance(eye)>210*210)continue;
-                // Include the sign face and keep the shadow when a nearby
-                // shelter is just outside the view.
-                bounds.Expand(1.1f);
-                bool visible=GeometryUtility.TestPlanesAABB(planes,bounds);
-                if(!visible&&bounds.SqrDistance(eye)>80*80)continue;
-                Graphics.RenderMesh(solid,s.body,0,Matrix4x4.identity);
-                if(!visible)continue;
-                Graphics.RenderMesh(cards,s.board,0,Matrix4x4.identity);
-                if(s.glass!=null)Graphics.RenderMesh(panels,s.glass,0,Matrix4x4.identity);
+                bool show=s.body.bounds.SqrDistance(eye)<=210*210;
+                if(show&&s.shown==null){
+                    s.shown=Make(transform,"Bus stop",s.body,walls);
+                    if(s.board!=null)Make(s.shown.transform,"Cards",s.board,stopBoard).GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+                    if(s.glass!=null)Make(s.shown.transform,"Panes",s.glass,shelterPane).GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+                }
+                if(s.shown!=null&&s.shown.activeSelf!=show)s.shown.SetActive(show);
             }
         }
         float ShelterFloor(Vector2 p,float top){

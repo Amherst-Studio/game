@@ -7,7 +7,8 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-// The project settings the move to URP needs (URP.md): URP with Forward+, GPU Resident Drawer, Surface Cache.
+// The project settings the move to URP needs (URP.md): URP with Forward+, GPU Resident Drawer, Surface Cache,
+// Screen Space Reflection.
 // Safe to repeat. Run: tools/bake.sh <lab> --method Amherst.Town.UrpSetup.Run
 namespace Amherst.Town
 {
@@ -36,7 +37,7 @@ namespace Amherst.Town
                 data=AssetDatabase.LoadAssetAtPath<UniversalRendererData>(DataPath);
             }
             data.renderingMode=RenderingMode.ForwardPlus;
-            Feature<SurfaceCacheGIRendererFeature>(data,"Surface Cache");
+            Feature<SurfaceCacheGIRendererFeature>(data,"Surface Cache");Feature<ScreenSpaceReflectionRendererFeature>(data,"Screen Space Reflection");
             var pipe=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipePath);
             if(!pipe){pipe=UniversalRenderPipelineAsset.Create(data);AssetDatabase.CreateAsset(pipe,PipePath);}
             pipe.supportsHDR=true;pipe.msaaSampleCount=1;pipe.useSRPBatcher=true;pipe.supportsCameraDepthTexture=true;
@@ -50,7 +51,8 @@ namespace Amherst.Town
                 .GetMethod("Ensure",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).Invoke(null,new object[]{true});
             AssetDatabase.SaveAssets();
             bool ok=GraphicsSettings.defaultRenderPipeline==pipe&&data.renderingMode==RenderingMode.ForwardPlus&&pipe.gpuResidentDrawerMode==GPUResidentDrawerMode.InstancedDrawing
-                &&EditorGraphicsSettings.batchRendererGroupShaderStrippingMode==BatchRendererGroupStrippingMode.KeepAll&&data.rendererFeatures.OfType<SurfaceCacheGIRendererFeature>().Any();
+                &&EditorGraphicsSettings.batchRendererGroupShaderStrippingMode==BatchRendererGroupStrippingMode.KeepAll&&data.rendererFeatures.OfType<SurfaceCacheGIRendererFeature>().Any()
+                &&data.rendererFeatures.OfType<ScreenSpaceReflectionRendererFeature>().Any();
             Debug.Log($"AMHERST setup {(ok?"Succeeded":"INCOMPLETE")}: {pipe.name}, {data.renderingMode}, drawer {pipe.gpuResidentDrawerMode}, variants {EditorGraphicsSettings.batchRendererGroupShaderStrippingMode}, buffers {EditorGraphicsSettings.defaultMeshBufferTarget}, features {string.Join(", ",data.rendererFeatures.Select(f=>f.GetType().Name))}");
         }
         static void Set(SerializedObject o,string name,Action<SerializedProperty> how){

@@ -96,10 +96,10 @@ namespace Amherst {
                         var palette=Table(baseColors,false);
                         for(int k=0;k<3;k++){
                             var paint=colors[k*liveries+j]=Keep(new Material(template){enableInstancing=true});
-                            paint.SetTexture("_BaseColorMap",palette);
-                            paint.SetTexture("_MaskMap",finish);
-                            paint.SetTexture("_EmissiveColorMap",k==2?stopped:lamps);
-                            paint.SetColor("_EmissiveColor",k==0?Color.black:Color.white*6200);
+                            paint.SetTexture("_BaseMap",palette);
+                            paint.SetTexture("_MetallicGlossMap",finish);paint.SetTexture("_OcclusionMap",finish);
+                            paint.SetTexture("_EmissionMap",k==2?stopped:lamps);
+                            LitGlow.Set(paint,k==0?Color.black:Color.white*6200);
                         }
                     }
                     for(int i=0;i<Shapes;i++){
