@@ -406,7 +406,14 @@ namespace Amherst
                     if(way==1){
                         // From a few steps away, so that the walk to the door is seen too.
                         var off=player-new Vector2(p.x,-p.z);off.Normalize();
-                        Move10Put(player+off*(id<0?1.5f:.7f),Heading(-off));      // a street car opens within Street13TakeReach
+                        var beside=player;float back=1.5f;
+                        // A street car opens only within Street13TakeReach: as far away as that allows.
+                        if(id>=0)for(back=0;back<1.5f;back+=.1f){
+                            Move10Put(beside+off*(back+.2f),Heading(-off));
+                            if(Street13Nearby().kind==0)break;
+                        }
+                        Move10Put(beside+off*back,Heading(-off));
+                        if(id>=0){var near=Street13Nearby();Debug.Log($"COURSE18 {key} from {D(back)} m further, gap {D(near.gap)} m, kind {near.kind}");}
                         for(int i=0;i<15;i++)yield return null;
                     }
                     HoldCamera(p+r*new Vector3(-4.6f,1.7f,2.4f),p+r*new Vector3(-.5f,.75f,-.1f),50);
