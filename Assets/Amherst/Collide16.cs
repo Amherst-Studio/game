@@ -165,7 +165,7 @@ namespace Amherst
             float nearest=float.PositiveInfinity,atSide=0,need=0,gapAt=0,lead=0;
             for(int k=0;k<n;k++){
                 ref var e=ref collide16List[collide16Found[k]];
-                if(e.key==own||e.deck!=null||e.kind==Collide16IsPlayer&&!minds)continue;
+                if(e.key==own||e.deck!=null||!minds&&Collide16Quarry(in e))continue;
                 var rel=e.map-map;
                 float along=Vector2.Dot(rel,dir),side=Vector2.Dot(rel,right);
                 float c=Mathf.Abs(Vector2.Dot(e.forward,dir)),s=Mathf.Abs(Vector2.Dot(e.forward,right));
@@ -203,10 +203,12 @@ namespace Amherst
             }
             collide16Spent+=Stopwatch.GetTimestamp()-began;
         }
+        // Whom the police are after: this player, or in a session the guest they are chasing now.
+        bool Collide16Quarry(in Collide16V e)=>coop16PoliceFor>0?e.key==300+coop16PoliceFor:e.kind==Collide16IsPlayer;
         bool Collide16Free(int own,int skip,Vector2 map,Vector2 dir,Vector2 right,float lateral,float ahead,float length,float width,bool minds,int n){
             for(int k=0;k<n;k++){
                 ref var e=ref collide16List[collide16Found[k]];
-                if(e.key==own||e.key==skip||e.deck!=null||e.kind==Collide16IsPlayer&&!minds)continue;
+                if(e.key==own||e.key==skip||e.deck!=null||!minds&&Collide16Quarry(in e))continue;
                 var rel=e.map-map;
                 float along=Vector2.Dot(rel,dir);
                 float c=Mathf.Abs(Vector2.Dot(e.forward,dir)),s=Mathf.Abs(Vector2.Dot(e.forward,right));
@@ -297,6 +299,13 @@ namespace Amherst
             Crash8Sound(point,-n,closing*.55f*(1-far/80));
             crash8Other=null;
             Crash8DentOther(point,-n,closing*.55f);
+        }
+        // Leaning on an opponent that is still loose counts as the same scuffle.
+        void Collide16Touched(Collider other){
+            if(other==null||!Collide16On)return;
+            var body=other.attachedRigidbody;
+            if(body==null)return;
+            for(int m=6;m<Collide16Movers;m++)if(collide16Slot[m]!=0&&crash8Cars[collide16Slot[m]-1].body==body){collide16RivalHit=Time.time;return;}
         }
         void Collide16WakeParked(Vector2 map){
             for(int i=0;i<parkedNear.Count;i++){

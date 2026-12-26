@@ -253,7 +253,7 @@ namespace Amherst
                 r.map=next;
                 r.along=Side15Along(path,r.map);
                 if(r.gate<side15GateCount&&(r.map-side15Gate[r.gate]).sqrMagnitude<16*16)r.gate++;
-                if(r.gate>=side15GateCount||r.along>Side15PathLength(path)-8)r.done=true;
+                if(r.gate>=side15GateCount||r.along>Side15PathLength(path)-8){r.done=true;r.speed=r.wasSpeed=0;}
             }
         }
 
