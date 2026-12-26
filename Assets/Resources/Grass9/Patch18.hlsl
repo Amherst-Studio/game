@@ -14,7 +14,7 @@ struct Tuft18
 };
 StructuredBuffer<Tuft18> _Tufts18;
 float4 _Range18;     // first tuft of this draw, how many this kind has in the patch, grown 0..1, reach in metres
-float4 _Plants18;    // share of the plants kept by the plants setting
+float4 _Plants18;    // share of the plants kept by the plants setting, share of the reach where all of them stand
 
 float4 _Grass9Feet;    // world position of the walker's feet, reach
 float4 _Grass9Car;     // world x, z of the car, its forward x, z
@@ -32,7 +32,8 @@ Tuft18 Read18(float instance){ return _Tufts18[(uint)(_Range18.x+instance+.5)]; 
 float Alive18(float instance,float d)
 {
     float rank=(instance+.5)/max(_Range18.y,1.);
-    float keep=Keep18(d/max(_Range18.w,.1))*_Plants18.x;
+    float x=d/max(_Range18.w,.1);
+    float keep=Keep18(max(0.,x-_Plants18.y)/(1.-_Plants18.y))*_Plants18.x;
     return saturate((keep*1.12-rank)/.12)*_Range18.z;
 }
 // Unity's own sense of turning about the vertical.
