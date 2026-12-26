@@ -10,6 +10,7 @@ namespace Amherst {
         GameObject porchHome,porchNear;
         readonly Mesh[] porchGround=new Mesh[9];
         Mesh porchSupport;
+        readonly Mesh[] porchCompact18=new Mesh[9];
 
         void InitPorch(){
             porchHome=new GameObject("175 Cherry Lane");
@@ -87,7 +88,9 @@ namespace Amherst {
                 Part(porchHome.transform,"House, retaining walls and rear deck",shell);
                 Part(porchNear.transform,"Drive 1077 and walk 2428",near);
                 for(int i=0;i<porchGround.Length;i++){
-                    var p=porchGround[i]=ToMesh(HearthSection(r),-3);
+                    var paving=DecodeSurface(HearthSection(r),-3);
+                    var p=porchGround[i]=UploadSurface(paving,-3);
+                    porchCompact18[i]=Compact18(paving,FarPaving18);
                     loopMeshes.Add(p);
                     if(p.subMeshCount!=23||p.GetIndexCount(8)==0||p.GetIndexCount(22)==0||
                        p.GetIndexCount(8)+p.GetIndexCount(22)!=p.vertexCount)

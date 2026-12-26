@@ -10,6 +10,8 @@ namespace Amherst {
         GameObject eastShell,eastNear;
         readonly Mesh[] eastPaving=new Mesh[9];
         int eastGrid;
+        static readonly int[] FarPaving18={8,22};
+        readonly Mesh[] eastCompact18=new Mesh[9];
 
         // Read the surveyed geometry once, including the original glass,
         // doorknobs, stepped porch and deck. It is no longer tied to the
@@ -52,7 +54,9 @@ namespace Amherst {
                 eastShell=Part("Cherry Lane 4571 and deck 6009",Select(0,end,deck,after));
                 eastNear=Part("Cherry Lane 1078 and walk 2427",Select(end,deck,after,site));
                 for(int grid=0;grid<9;grid++){
-                    var mesh=eastPaving[grid]=ToMesh(HearthSection(r),-3);
+                    var paving=DecodeSurface(HearthSection(r),-3);
+                    var mesh=eastPaving[grid]=UploadSurface(paving,-3);
+                    eastCompact18[grid]=Compact18(paving,FarPaving18);
                     if(mesh.subMeshCount!=23||mesh.GetIndexCount(8)==0||mesh.GetIndexCount(22)==0)
                         throw new InvalidDataException("Missing East ground layer");
                     mesh.name="Cherry Lane 1078 + 2427 grid "+grid;
