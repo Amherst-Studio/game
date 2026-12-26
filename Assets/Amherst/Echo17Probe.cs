@@ -515,7 +515,15 @@ namespace Amherst
             game.Events16Board();
             yield return Wait(.3f);
             if(game.Events16Walking){game.Teleport(game.Events16Player,game.Events16Heading);yield return Wait(.3f);}
-            for(float t=0;t<5&&host.Stage!=Echo17Stage.Off;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,rt:1);yield return null;}
+            // It stands between trees here. Against one, turn away as a driver would.
+            for(int way=0;way<4&&host.Stage!=Echo17Stage.Off;way++){
+                var stood=game.Events16Player;
+                for(float t=0;t<3&&host.Stage!=Echo17Stage.Off;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,rt:1);yield return null;}
+                if(host.Stage==Echo17Stage.Off)break;
+                Debug.Log($"AMHERST echo17 probe: car stuck at {stood}, moved {(game.Events16Player-stood).magnitude:F1} m, walking {game.Events16Walking}, heading {game.Events16Heading:F2}, speed {game.Events16Speed:F1}");
+                yield return Still(.2f);
+                game.Teleport(game.Events16Player,game.Events16Heading+1.75f);yield return Wait(.3f);
+            }
             yield return Still(.3f);
             Line(host.Ended=="drove off"&&game.StreetCash==cash,"driving off ends it with no reward",host.Ended+", speed "+game.Events16Speed.ToString("0.0"));
 
