@@ -33,10 +33,15 @@ static class Trees18Import
                 if(crown)r.renderingLayerMask=1u<<6;
                 r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             }
-            LOD At(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).ToArray()){fadeTransitionWidth=.12f};
+            // The near trees would draw every leaf card again for each shadow range. A simpler level casts for them.
+            var casters=all.Where(r=>r.name.EndsWith("_LOD2")).Select(r=>{
+                var c=(MeshRenderer)Object.Instantiate(r,r.transform.parent);c.name=r.name.Replace("_LOD2","_Shadow");
+                c.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;c.renderingLayerMask=1u<<6;return (Renderer)c;}).ToArray();
+            foreach(var r in all)if(r.name.EndsWith("_LOD0")||r.name.EndsWith("_LOD1"))r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            LOD At(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().Concat(i<2?casters:new Renderer[0]).ToArray()){fadeTransitionWidth=.12f};
             var group=go.GetComponent<LODGroup>();if(!group)group=go.AddComponent<LODGroup>();
             group.fadeMode=LODFadeMode.CrossFade;group.animateCrossFading=false;
-            group.SetLODs(new[]{At(0,.34f),At(1,.13f),At(2,.055f),At(3,.012f)});group.RecalculateBounds();
+            group.SetLODs(new[]{At(0,.45f),At(1,.18f),At(2,.075f),At(3,.012f)});group.RecalculateBounds();
             PrefabUtility.SaveAsPrefabAsset(go,Home+go.name+".prefab");Object.DestroyImmediate(go);
         }
         AssetDatabase.SaveAssets();

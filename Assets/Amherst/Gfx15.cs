@@ -145,14 +145,19 @@ namespace Amherst
             foreach(var part in gfx15Asset.rendererDataList)if(part!=null)foreach(var feature in part.rendererFeatures)
                 if(feature is SurfaceCacheGIRendererFeature)feature.SetActive(!shade18||bounceLight.enabled.value);
             RenderSettings.ambientIntensity=o.gi>0?1:G15.Get("ambient",shade18?1:2.2f);DynamicGI.UpdateEnvironment();
-            bounceLight.volumeDistanceFallback.Override(true);
+            bounceLight.volumeDistanceFallback.Override(G15.Get("giFar",1)>0);
+            bounceLight.volumeSize.Override(G15.Get("giSize",512));bounceLight.volumeCascadeCount.Override((int)G15.Get("giCascades",6));
+            float dial=G15.Get("giLook",0);if(dial>0)bounceLight.screenFilteringLookupSampleCount.Override((int)dial);
+            dial=G15.Get("giClean",0);if(dial>0)bounceLight.screenFilteringDenoisingPassCount.Override((int)dial);
+            dial=G15.Get("giRays",0);if(dial>0)bounceLight.lightTransportSampleCount.Override((int)dial);
+            dial=G15.Get("giGrid",0);if(dial>0)bounceLight.volumeResolution.Override((int)dial);
             gfx15Mirror.mode.Override(o.reflect==0||Valley.Off("mirrors")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 Valley.Off("townglass")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly:
                 ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);
-            gfx15Asset.shadowDistance=Gfx15ShadowFar[o.shadow];
+            gfx15Asset.shadowDistance=G15.Get("shadowFar",Gfx15ShadowFar[o.shadow]);
             gfx15Asset.mainLightShadowmapResolution=Gfx15ShadowSize[o.shadow];
-            gfx15Asset.shadowCascadeCount=o.shadow==0?2:4;
+            gfx15Asset.shadowCascadeCount=(int)G15.Get("cascades",o.shadow==0?2:4);
             gfx15Asset.cascade2Split=.22f;
             gfx15Asset.cascade4Split=o.shadow<2?new Vector3(.062f,.165f,.42f):new Vector3(.045f,.13f,.38f);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;

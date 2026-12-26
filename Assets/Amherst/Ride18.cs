@@ -92,6 +92,7 @@ namespace Amherst
             Debug.Log(FormattableString.Invariant($"AMHERST ride {seconds:F0} s, {lens.pixelWidth}x{lens.pixelHeight}, {path.Count} points {(file!=null?"recorded":"tour")}"));
             Gfx15Clear();Load13.Clear();Load13.On=true;
             var before=new double[Load13.Count];var bad=new List<(float ms,string what)>();
+            var times=new FrameTiming[9];int ask=-1,asked=0;            // timings of a frame arrive some frames later
             float gone=0,metres=0,first=path[0].x;int index=1,swept=GC.CollectionCount(0),over=0,far=0,picture=0;
             while(gone<seconds&&index<path.Count){
                 float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);gone+=dt;
@@ -102,9 +103,14 @@ namespace Amherst
                 if(step>60)Place(to,b.w);
                 metres+=step;speed=step/Mathf.Max(.001f,dt);player=to;heading=a.w+Angle(a.w,b.w)*t;
                 yield return null;
+                if(ask>=0&&--ask<0){
+                    int got=(int)FrameTimingManager.GetLatestTimings((uint)times.Length,times);double main=0,wait=0,render=0,gpu=0;
+                    for(int k=0;k<got;k++){main=Math.Max(main,times[k].cpuMainThreadFrameTime);wait=Math.Max(wait,times[k].cpuMainThreadPresentWaitTime);render=Math.Max(render,times[k].cpuRenderThreadFrameTime);gpu=Math.Max(gpu,times[k].gpuFrameTime);}
+                    bad[asked]=(bad[asked].ms,bad[asked].what+FormattableString.Invariant($" | main {main:F0} waited {wait:F0} render thread {render:F0} gpu {gpu:F0}"));
+                }
                 Gfx15Sample();float ms=Time.unscaledDeltaTime*1000;int now=GC.CollectionCount(0);
                 if(ms>25){
-                    over++;if(ms>50)far++;
+                    over++;if(ms>50)far++;if(ms>40&&ask<0){ask=6;asked=bad.Count;}
                     int most=Load13.Stream;for(int k=0;k<Load13.Count;k++)if((k<Load13.Stream||k>Load13.Late)&&Load13.Ms[k]-before[k]>Load13.Ms[most]-before[most])most=k;
                     bad.Add((ms,FormattableString.Invariant($"{ms:F0}ms at {gone:F1}s {player.x:F0},{player.y:F0} events {town.StreamEvents} sweeps {now-swept} most {Load13.Names[most]} {Load13.Ms[most]-before[most]:F1} stream {Load13.Ms[Load13.Stream]-before[Load13.Stream]:F1} draw {Load13.Ms[Load13.Draw]-before[Load13.Draw]:F1}")));
                 }
