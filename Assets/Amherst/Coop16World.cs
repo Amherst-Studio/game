@@ -128,6 +128,7 @@ namespace Amherst
             var w=Coop16Begin16(C16Clock);
             w.F32(Valley.Hour);w.Byte(weather);w.Bool(clearDay);w.F32(rain);w.F32(town.RoadTime);
             season22?.WriteFilm(w);
+            if(RoutineOn22)SendClock22(w);
             coop16.Send(id,w.Data,w.Length,false);
         }
         void Coop16SendCars(int id,Vector2 map){
@@ -140,6 +141,7 @@ namespace Amherst
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0;
                 w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0));
+                if(RoutineOn22)w.Data[w.Length-1]|=(byte)(((int)car.duty22<<2)|(car.flash22?32:0));
                 w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
                 if(thrown){
                     var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
@@ -229,6 +231,7 @@ namespace Amherst
             rain=wet;
             if(Mathf.Abs(road-town.RoadTime)>.25f)town.TickRoads(road-town.RoadTime);
             season22?.ReadFilm(r);
+            if(RoutineOn22)HearClock22(r);
         }
         void Coop16HearCars(Net16Reader r){
             int stamp=r.I32(),n=r.Byte();
@@ -294,6 +297,7 @@ namespace Amherst
                 car.lane=new Vector2(p.x,p.z);car.position=car.lane;car.forward=Direction(yaw);
                 car.deck=data.spans.ForRoad(car.lane,car.road.id);
                 car.speed=car.startSpeed=s.speed;car.traveled+=s.speed*dt;car.braking=(s.flags&1)!=0;
+                if(RoutineOn22)MirrorCar22(car,s.flags,fresh);
                 if(car.crash8!=0)Crash8Release(car.crash8-1);      // a blow to it is not ours to play out
                 traffic.Add(car);
             }

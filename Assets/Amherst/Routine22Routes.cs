@@ -1,0 +1,639 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using static Amherst.WorldData;
+using Kind = Amherst.KerbsideKit.Kind;
+
+namespace Amherst
+{
+    public sealed partial class Neighborhood
+    {
+        // Door kit -Z faces the street. Convert both the translation and the
+        // normal back to east/south. Never retain a streamed group's poses.
+        internal int RoutineDoors22(Vector2Int key, Vector2[] doors, Vector2[] normals)
+        {
+            if (fabric == null || !active.ContainsKey(key) || !fabricLive.TryGetValue(key,out var live) ||
+                live.groups == null) return 0;
+            int n=0;
+            foreach (var group in live.groups)
+            {
+                string name = fabric.kits[group.kit].name;
+                if (!name.StartsWith("door_",StringComparison.Ordinal) || name == "door_patio") continue;
+                foreach (var m in group.poses)
+                {
+                    Vector2 p = new Vector2(m.m03,-m.m23);
+                    if (m.m13 - Data.Height(p) > 2.6f) continue;
+                    doors[n] = p;
+                    normals[n] = new Vector2(-m.m02,m.m22).normalized;
+                    if (++n == doors.Length) return n;
+                }
+            }
+            return n;
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        enum Duty22 : byte { None, Refuse, Bus, Mail, Delivery }
+        static readonly bool allowCoach22=!Valley.Has("-noroutine22");
+        partial class Neighbor
+        {
+            internal Duty22 duty22;
+            internal bool flash22;
+            internal float pull22;
+        }
+        struct Stop22
+        {
+            public Vector2 target, centre, forward, wait, first, second, box;
+            public int road, step;
+            public float pull;
+        }
+        sealed class Round22
+        {
+            public readonly Duty22 duty;
+            public Neighbor car;
+            public Folk worker, friend;
+            public int uid, person, companion, leg, pick;
+            public Stop22 stop;
+            public float elapsed, dwell, pause, cooldown;
+            public bool parked, finished;
+            public Round22(Duty22 kind) { duty=kind; }
+            public bool Driver => duty == Duty22.Mail || duty == Duty22.Delivery;
+            public bool HasCar => car != null && car.uid == uid && car.duty22 == duty;
+            public bool HasWorker => worker != null && worker.alive && worker.id == person &&
+                (worker.wear & (Driver ? Worker22 : Child22)) != 0;
+        }
+        readonly Round22[] rounds22 = {new Round22(Duty22.Refuse),new Round22(Duty22.Bus),
+            new Round22(Duty22.Mail),new Round22(Duty22.Delivery)};
+        readonly Vector2[] doors22 = new Vector2[96], normals22 = new Vector2[96];
+        readonly List<Vector2> posts22 = new List<Vector2>(192);
+        readonly Vector2[] bins22 = new Vector2[128];
+        int routeCursor22, pickupStops22, schoolStops22, mailboxVisits22, deliveries22, queueStops22;
+        // Do not collect the same bin twice when a truck recirculates. One
+        // weekday's local working set goes away with the session.
+        readonly Vector2[] collected22=new Vector2[256];
+        int collectedCount22, collectedDay22=-1;
+        bool Collected22(Vector2 p)
+        {
+            for (int i=0;i<collectedCount22;i++) if ((collected22[i]-p).sqrMagnitude<2.25f) return true;
+            return false;
+        }
+        float search22;
+        struct Drop22 { public Vector2 map; public float lift, until; }
+        readonly Drop22[] drops22 = new Drop22[8];
+        int nextDrop22;
+        // Only one delivery route can be active. TownStep22 releases expired
+        // parcels out of sight. Leave a visible doorstep alone even on a long stay.
+        bool ReserveDoor22(Vector2 at)
+        {
+            int slot=-1;
+            for (int i=0;i<drops22.Length;i++)
+            {
+                int index=(nextDrop22+i)%drops22.Length;
+                var drop=drops22[index];
+                if (drop.until<=0) { if (slot<0) slot=index; }
+                else if ((drop.map-at).sqrMagnitude<4) return false;
+            }
+            if (slot<0) return false;
+            nextDrop22=slot;
+            return true;
+        }
+
+        static bool Due22(Duty22 job, Day22 t) => job switch {
+            Duty22.Refuse => t.Pickup, Duty22.Bus => t.School, Duty22.Mail => t.Mail,
+            Duty22.Delivery => t.Delivery, _ => false
+        };
+        // Consecutive OSM ways with the same street name get the same weekly
+        // round. String.GetHashCode is not stable across players.
+        static int CollectionDay22(Match road)
+        {
+            int h = 17;
+            if (string.IsNullOrEmpty(road.name)) h = road.id;
+            else foreach (char c in road.name) h = unchecked(h*31+c);
+            return Valley.HashInt(h,5);
+        }
+        static Vector2 Right22(Vector2 d) => new Vector2(-d.y,d.x);
+
+        int Fixtures22(Vector2Int key)
+        {
+            posts22.Clear();
+            town.KerbsideMailboxes(key,posts22);
+            int n = 0;
+            if (kerbside != null && kerbside.cells.TryGetValue(key,out var cell) && cell.done)
+            {
+                foreach (var prop in cell.placed)
+                {
+                    if (prop.kind == Kind.Mailbox && posts22.Count < 192) posts22.Add(prop.position);
+                    if ((prop.kind == Kind.BinBlue || prop.kind == Kind.BinGrey) && n < bins22.Length)
+                        bins22[n++] = prop.position;
+                }
+            }
+            return n;
+        }
+
+        // Service the right side only. Approach and stop must lie on the same
+        // way. Avoid intersections, overpasses, parking bays and highway lanes.
+        bool Locate22(Vector2 p,Duty22 job,out Stop22 s)
+        {
+            s=default;
+            if (!RoadNear(p,out var r) || r.type < 1 || r.type > (job == Duty22.Bus ? 3 : 2) ||
+                r.distance < r.width-.25f || r.distance > r.width + (job == Duty22.Delivery ? 29 : 8) ||
+                data.spans.At(r.point) != null || job == Duty22.Refuse &&
+                (CollectionDay22(r) != RoutineDay22 || Collected22(p))) return false;
+            var along = Direction(r.heading);
+            int step = Vector2.Dot(Right22(along),p-r.point) > 0 ? 1 : -1;
+            if (data.controls.direction[r.id] == -step) return false;
+            var d = along*step;
+            var side = Right22(d);
+            s.road=r.id; s.step=step; s.forward=d; s.target=p;
+            s.centre=r.point-(job == Duty22.Bus ? d*3.3f : Vector2.zero);
+            s.wait=r.point+side*(r.width+.85f);
+            var street = data.roads[r.id];
+            float nearest=12*12;
+            for (int i=0;i<street.points.Length;i++)
+            {
+                var point=street.points[i];
+                if ((point-s.centre).sqrMagnitude >= nearest) continue;
+                int node=NodeAt(point);
+                if (i==0 || i==street.points.Length-1 || node>=0 && roadNodes[node].legs>=3) return false;
+            }
+            var lane=data.LanePoint(r.id,s.centre,d)+side*SideOffset(street);
+            if (job == Duty22.Mail || job == Duty22.Delivery)
+                s.pull=Mathf.Clamp(r.width-Vector2.Dot(lane-s.centre,side)-1.27f,0,1.65f);
+            if (ParkedHitsCar(lane+side*s.pull,d,job == Duty22.Bus ? 12 : 6,2.65f)) return false;
+            return true;
+        }
+
+        bool WalkLine22(Vector2 from,Vector2 to)
+        {
+            float length=(to-from).magnitude;
+            if (length > 32) return false;
+            int count=Mathf.Max(1,Mathf.CeilToInt(length/.49f));
+            float last=0;
+            for (int k=0;k<=count;k++)
+            {
+                var p=Vector2.Lerp(from,to,k/(float)count);
+                if (!Clear22(p,.24f)) return false;
+                float y=data.Height(p)+Lift22(p);
+                if (k>0 && Mathf.Abs(y-last)>.34f) return false;
+                last=y;
+            }
+            return true;
+        }
+
+        bool PostRoute22(ref Stop22 s)
+        {
+            var side=Right22(s.forward);
+            // Walk along the garden side, where bins and the boxes themselves
+            // won't be in the carrier's line. Stop within arm's reach of both.
+            float best=28*28;
+            Vector2 other=default;
+            foreach (var p in posts22)
+            {
+                var delta=p-s.target;
+                float d=delta.sqrMagnitude;
+                if (d<3*3 || d>=best || Mathf.Abs(Vector2.Dot(delta,side))>2.5f ||
+                    !RoadNear(p,out var r) || r.id!=s.road) continue;
+                best=d;other=p;
+            }
+            if (best>=28*28) return false;
+            s.first=s.target+side*.88f;
+            s.second=other+side*.88f;
+            s.wait=s.first-s.forward*(Vector2.Dot(other-s.target,s.forward)>0 ? 1.65f : -1.65f);
+            return WalkLine22(s.wait,s.first) && WalkLine22(s.first,s.second);
+        }
+
+        bool Candidate22(Round22 round,Vector2Int key,out Stop22 s)
+        {
+            s=default;
+            if (!town.Resident(key)) return false;
+            var job=round.duty;
+            int pick=round.pick/9+Valley.HashInt(unchecked(key.x*73856093^key.y*19349663^Now22.Salt),97);
+            if (job == Duty22.Delivery)
+            {
+                int n=town.RoutineDoors22(key,doors22,normals22);
+                if (n==0) return false;
+                int i=pick%n;
+                var normal=normals22[i];
+                if (!Locate22(doors22[i],job,out s) || Vector2.Dot(normal,Right22(s.forward))>-.56f ||
+                    (s.wait-FolkEye).sqrMagnitude>88*88 || !Approach22(s,26,out _,out _)) return false;
+                s.first=s.target+normal*1.14f;
+                s.box=s.target+normal*.74f+Right22(normal)*.38f;
+                return Clear22(s.box,.21f) && WalkLine22(s.wait,s.first);
+            }
+            int bins=Fixtures22(key);
+            if (job == Duty22.Refuse)
+            {
+                for (int i=0;i<bins && i<16;i++)
+                {
+                    var p=bins22[(pick+i)%bins];
+                    if (Locate22(p,job,out s) && (s.centre-player).sqrMagnitude<135*135 &&
+                        Approach22(s,26,out _,out _)) return true;
+                }
+                return false;
+            }
+            if (job == Duty22.Mail)
+                return posts22.Count>1 && Locate22(posts22[pick%posts22.Count],job,out s) &&
+                    (s.target-FolkEye).sqrMagnitude<90*90 && Approach22(s,26,out _,out _) && PostRoute22(ref s);
+            // Use the actual stop poles. A residential street without a transit
+            // stop gets a school pickup on a clear stretch by a mailbox.
+            for (int i=0;i<lifeStops.Count;i++)
+            {
+                var pole=lifeStops[(pick+i)%lifeStops.Count].pole;
+                if (Cell(pole)==key && Locate22(pole,job,out s) && WaitSpot22(ref s)) return true;
+            }
+            return posts22.Count>0 && Locate22(posts22[pick%posts22.Count],job,out s) && WaitSpot22(ref s);
+        }
+
+        bool WaitSpot22(ref Stop22 s)
+        {
+            var basePoint=s.wait;
+            for (int i=0;i<20;i++)
+            {
+                var p=basePoint+Right22(s.forward)*(-.35f+(i/2)*.58f)+s.forward*((i%2==0?1:-1)*1.17f);
+                if (folkWalks.Kind(p)!=FolkWalks.Walk || !Clear22(p,.26f)) continue;
+                s.wait=p; return true;
+            }
+            return false;
+        }
+
+        // Project the start backwards along the measured way. Reject a bend
+        // or junction that could make the traffic planner turn before the call.
+        bool Approach22(in Stop22 s,float setback,out int to,out Vector2 start)
+        {
+            to=-1; start=default;
+            var points=data.roads[s.road].points;
+            float best=4;
+            for (int i=1;i<points.Length;i++)
+            {
+                var d=points[i]-points[i-1];
+                if (d.sqrMagnitude<.01f) continue;
+                var q=points[i-1]+d*Mathf.Clamp01(Vector2.Dot(s.centre-points[i-1],d)/d.sqrMagnitude);
+                float e=(q-s.centre).sqrMagnitude;
+                if (e>=best) continue;
+                best=e; start=q; to=s.step>0?i:i-1;
+            }
+            if (to<0) return false;
+            for (int k=0;k<40;k++)
+            {
+                int prev=to-s.step;
+                if ((uint)prev >= points.Length) return false;
+                var back=points[prev]-start;
+                float len=back.magnitude;
+                if (Vector2.Dot(back,s.forward)>-.88f*len) return false;
+                if (len>setback+.2f)
+                {
+                    start+=back*(setback/len);
+                    return true;
+                }
+                int node=NodeAt(points[prev]);
+                if (node>=0 && roadNodes[node].legs>=3) return false;
+                setback=Mathf.Max(.25f,setback-len);
+                start=points[prev]; to=prev;
+            }
+            return false;
+        }
+
+        int Spare22()
+        {
+            if (traffic.Count<trafficTarget) return -1;
+            int spare=-2; float far=65*65;
+            for (int i=0;i<traffic.Count;i++)
+            {
+                var c=traffic[i];
+                if (c.ride14 || c.crash8!=0 || c.inStream || c.duty22!=Duty22.None) continue;
+                float d=(c.lane-player).sqrMagnitude;
+                if (d>far && Hidden22(c.lane,9)) { far=d; spare=i; }
+            }
+            return spare;
+        }
+
+        bool Dispatch22(Round22 round,in Stop22 s)
+        {
+            if (trafficTarget<=0 || traffic.Count>=PoolCars ||
+                round.duty!=Duty22.Refuse && (s.wait-FolkEye).sqrMagnitude>88*88 ||
+                round.Driver && (!Hidden22(s.wait,3) && (s.wait-FolkEye).sqrMagnitude<65*65 ||
+                    ((round.duty==Duty22.Mail?s.second:s.first)-FolkEye).sqrMagnitude>90*90) ||
+                (s.centre-player).sqrMagnitude>135*135 || !Approach22(s,26,out int to,out var start) ||
+                !town.Resident(Cell(start))) return false;
+            if (round.duty==Duty22.Delivery && !ReserveDoor22(s.box)) return false;
+            bool hidden=Hidden22(start,15);
+            if (!hidden && (coop16On ? Coop16Nearest2(start) : (start-FolkEye).sqrMagnitude)<78*78) return false;
+            int spare=Spare22();
+            if (spare == -2) return false;
+            // prefill skips only the distance/view restriction (already checked
+            // above), retaining TrafficLife's lane, junction and spacing tests.
+            var car=SpawnAt(data.roads[s.road],s.step,to,start,true,false);
+            if (car==null) return false;
+            var duty=round.duty;
+            Folk primary=null, companion=null;
+            if (duty==Duty22.Bus)
+            {
+                int wear=Pack22|Child22;
+                primary=PlaceFolk22(s.wait,s.centre,wear,.78f);
+                if (primary==null)
+                {
+                    traffic.RemoveAt(traffic.Count-1); spawnedCars--; return false;
+                }
+                var p=s.wait+s.forward*1.16f;
+                if (folkWalks.Kind(p)==FolkWalks.Walk)
+                    companion=PlaceFolk22(p,s.centre,wear,.82f);
+            }
+            if (spare>=0) { traffic.RemoveAt(spare); retiredCars++; }
+            car.duty22=duty;
+            car.grow22=hidden?1:0;
+            car.type=round.Driver ? Cars18.Van : Cars18.BoxTruck;
+            car.color=duty==Duty22.Refuse ? 1 : duty==Duty22.Delivery ? 2 : 0;
+            car.speed=car.startSpeed=6;
+            round.car=car; round.uid=car.uid; round.stop=s;
+            round.worker=primary; round.person=primary?.id??0;
+            round.friend=companion; round.companion=companion?.id??0;
+            round.leg=0; round.elapsed=round.pause=round.dwell=0;
+            round.finished=round.parked=false;
+            return true;
+        }
+
+        void Release22(Folk f,int id)
+        {
+            if (f==null || !f.alive || f.id!=id || (f.wear & (Child22|Worker22))==0) return;
+            f.wear &= ~(Worker22|Parcel22);
+            if (f.act==Doing.Bus) f.act=Doing.None;
+            if (f.rag!=null || f.hurt) return;
+            f.clock=0; f.jogger=false; f.speed=1.25f;
+            if (f.state==FolkState.Standing) { f.act=Doing.None; f.state=FolkState.Walking; f.think=0; }
+        }
+        // Never let a pre-teleport actor reference bind to a newly cast walker.
+        // FolkClear resets both the serial and all the slots.
+        void Unlink22()
+        {
+            foreach (var r in rounds22) if (r.car!=null) EndRound22(r);
+            for (int i=0;i<market22.Length;i++)
+                market22[i].vendor=market22[i].buyer=null;
+        }
+        void EndRound22(Round22 round)
+        {
+            if (round.HasCar) round.car.flash22=false;
+            Release22(round.worker,round.person);
+            Release22(round.friend,round.companion);
+            round.car=null; round.worker=round.friend=null;
+            round.cooldown=6;
+        }
+
+        // Follow the fixtures in street order. A diagonal 80 metre look-ahead
+        // can touch the corner of a third cell. Bound the scan to the 2x2 box.
+        bool NextStop22(Round22 r)
+        {
+            var s=r.stop;
+            var next=s;
+            bool school=r.duty==Duty22.Bus;
+            float best=school?80:65;
+            var first=Cell(s.target);
+            var last=Cell(s.target+s.forward*best);
+            bool found=false;
+            for (int x=Mathf.Min(first.x,last.x);x<=Mathf.Max(first.x,last.x);x++)
+            for (int y=Mathf.Min(first.y,last.y);y<=Mathf.Max(first.y,last.y);y++)
+            {
+                var key=new Vector2Int(x,y);
+                int n=Fixtures22(key);
+                if (school) n=posts22.Count+lifeStops.Count;
+                for (int i=0;i<n;i++)
+                {
+                    var p=!school?bins22[i]:i<posts22.Count?posts22[i]:lifeStops[i-posts22.Count].pole;
+                    if (school && Cell(p)!=key) continue;
+                    float ahead=Vector2.Dot(p-s.target,s.forward);
+                    if (ahead<(school?34:4) || ahead>=best || !Locate22(p,r.duty,out var t) ||
+                        t.road!=s.road || t.step!=s.step || Vector2.Dot(t.forward,s.forward)<.92f) continue;
+                    if (school && (!WaitSpot22(ref t) || (t.wait-FolkEye).sqrMagnitude>88*88)) continue;
+                    best=ahead; next=t; found=true;
+                }
+            }
+            if (!found) return false;
+            if (school)
+            {
+                var child=PlaceFolk22(next.wait,next.centre,Child22|Pack22,.8f);
+                if (child==null) return false;
+                Release22(r.worker,r.person); Release22(r.friend,r.companion);
+                r.worker=child; r.person=child.id; r.friend=null;
+                r.car.flash22=false;
+                changedFolk22=true;
+            }
+            r.stop=next; r.parked=false; r.dwell=0;
+            return true;
+        }
+
+        void RoutineTraffic22(float dt)
+        {
+            using var sample=Measure22();
+            int before=folkAlive;
+            Services22(dt);
+            // On desktop the normal publication has already happened. A new
+            // worker may have exchanged a slot without changing the count.
+            if (folkReady && !coop16Client && (before!=folkAlive || changedFolk22)) FolkPublish();
+            changedFolk22=false;
+        }
+        bool changedFolk22;
+        void Services22(float dt)
+        {
+            if (missions13==null && routineLastHour22-Valley.Hour>12) routineFallbackDay22++;
+            routineLastHour22=Valley.Hour;
+            if (coop16Client) return;
+            var now=Now22;
+            if (collectedDay22!=now.day) { collectedDay22=now.day; collectedCount22=0; }
+            // Dedicated servers skip all Late hooks. Advance the same CPU
+            // placement job in bounded slices instead of inventing bin sites.
+            if (coop16ServerOn && kerbside!=null && Valley.Frame%24==0 && now.At(300,950))
+                kerbside.Work(player);
+            foreach (var r in rounds22)
+            {
+                if (r.car==null) { r.cooldown-=dt; continue; }
+                r.elapsed+=dt;
+                if (!r.HasCar || !traffic.Contains(r.car) || r.car.crash8!=0 || r.car.gone ||
+                    r.car.road.id!=r.stop.road || r.car.curving || !town.Resident(Cell(r.stop.centre)) ||
+                    ((r.worker!=null || r.duty==Duty22.Bus) && (!r.HasWorker || r.worker.rag!=null || r.worker.hurt)) ||
+                    (!r.parked && (r.elapsed>80 || !Due22(r.duty,now))))
+                {
+                    EndRound22(r); continue;
+                }
+                if (!r.parked) continue;
+                r.dwell+=dt;
+                if (r.Driver && r.worker==null)
+                {
+                    // The driver first appears on the kerb after the van has
+                    // come to rest, and only on an unwatched stretch of walk.
+                    if (r.dwell<.32f) continue;
+                    int wear=Worker22|(r.duty==Duty22.Mail ? Bag22 : Parcel22);
+                    r.worker=PlaceFolk22(r.stop.wait,r.stop.first,wear);
+                    if (r.worker==null)
+                    {
+                        // A passing camera can keep the kerb in sight briefly.
+                        // Leave the van stopped, never reveal a new near actor.
+                        if (r.dwell>4) EndRound22(r);
+                        continue;
+                    }
+                    changedFolk22=true;
+                    r.person=r.worker.id;
+                }
+                if (r.duty==Duty22.Refuse && r.dwell>3.8f)
+                {
+                    if (!now.Pickup || !NextStop22(r)) EndRound22(r);
+                }
+                else if (r.duty==Duty22.Bus && r.dwell>8)
+                {
+                    if (!now.School || !NextStop22(r)) EndRound22(r);
+                }
+                else if (r.Driver && (r.finished || r.dwell>40))
+                {
+                    if (Hidden22(r.worker.map,2))
+                    {
+                        int index=Array.IndexOf(folks,r.worker);
+                        if (index>=0) FolkRemove(index);
+                    }
+                    else if (r.finished && r.dwell<32 && !coop16ServerOn) continue;
+                    EndRound22(r);
+                }
+            }
+            if ((search22-=dt)>0 || !folkReady || folkPrefill!=0 || trafficTarget<1) return;
+            search22=.115f;
+            for (int i=0;i<rounds22.Length;i++)
+            {
+                var r=rounds22[routeCursor22];
+                routeCursor22=(routeCursor22+1)%rounds22.Length;
+                if (r.car!=null || r.cooldown>0 || !Due22(r.duty,now)) continue;
+                bool nearby=false;
+                foreach (var c in traffic)
+                    if (c.duty22==r.duty && (c.lane-player).sqrMagnitude<160*160) { nearby=true; break; }
+                if (nearby) continue;
+                int k=r.pick++%9;
+                var key=Cell(player)+new Vector2Int(k%3-1,k/3-1);
+                if (Candidate22(r,key,out var stop) && Dispatch22(r,stop) && r.HasWorker) changedFolk22=true;
+                break;
+            }
+        }
+
+        void RoutinePace22(Neighbor car,ref float pace)
+        {
+            using var sample=Measure22();
+            var r=rounds22[(int)car.duty22-1];
+            if (car!=r.car || !r.HasCar) return;
+            float distance=Vector2.Dot(r.stop.centre-car.position,r.stop.forward);
+            if (distance< -1.5f) { EndRound22(r); return; }
+            if (!r.parked && distance<.28f && car.speed<.18f)
+            {
+                r.parked=true;
+                if (r.duty==Duty22.Bus) { car.flash22=true; schoolStops22++; }
+                if (r.duty==Duty22.Refuse)
+                {
+                    pickupStops22++;
+                    if (collectedCount22<collected22.Length) collected22[collectedCount22++]=r.stop.target;
+                }
+            }
+            float limit=r.parked || distance<.17f ? 0 : Mathf.Sqrt(4.6f*(distance-.14f));
+            pace=Mathf.Min(pace,Mathf.Min(r.duty==Duty22.Refuse?5:7,limit));
+        }
+
+        // Offset only while rolling, and only within the existing lane edge.
+        void PullOver22(Neighbor car,float metres)
+        {
+            using var sample=Measure22();
+            var r=rounds22[(int)car.duty22-1];
+            float want=0;
+            if (r.car==car && r.HasCar && r.Driver)
+            {
+                float left=Vector2.Dot(r.stop.centre-car.position,r.stop.forward);
+                want=r.stop.pull*Mathf.SmoothStep(0,1,1-left/16);
+                if (ParkedHitsCar(car.lane+Right22(car.forward)*want,car.forward,6,2.4f)) want=0;
+            }
+            car.pull22=Mathf.MoveTowards(car.pull22,want,metres*.2f);
+            car.lane+=Right22(car.forward)*car.pull22;
+        }
+
+        float RoutineGap22(Neighbor me,Neighbor other,float gap)
+        {
+            using var sample=Measure22();
+            if (other.flash22 && gap<=12 && me.speed<.15f) queueStops22++;
+            return gap-(me.duty22==Duty22.Bus?3.5f:0)-(other.duty22==Duty22.Bus?3.5f:0);
+        }
+
+        bool RoutineFoot22(Folk f,float dt)
+        {
+            using var sample=Measure22();
+            if ((f.wear & Worker22)==0 || f.grow22<1) WeatherStep22(f,dt);
+            if ((f.wear & Dog22)!=0)
+            {
+                // Simulate the lead even on a server with no Late pass. Slow
+                // the walker before the line goes taut, then turn back to meet it.
+                LeadDog22(f,dt);
+                var back=f.dog22-f.map;
+                float separation=back.magnitude;
+                f.speed=Mathf.MoveTowards(f.speed,Mathf.Lerp(1.12f,.42f,
+                    Mathf.InverseLerp(1.06f,1.55f,separation)),dt*2);
+                if (separation>1.55f)
+                {
+                    f.want=Heading(back);
+                    f.think=.35f;
+                }
+            }
+            if (f.state==FolkState.Standing && (f.wear & Child22)!=0 && f.act==Doing.Bus)
+                return true;
+            if ((f.wear & Worker22)==0 || coop16Client) return false;
+            for (int i=2;i<rounds22.Length;i++)
+            {
+                var r=rounds22[i];
+                if (r.worker!=f || !r.HasWorker || !r.HasCar) continue;
+                if (!r.parked) return false;
+                if (r.finished)
+                {
+                    f.vel=default; f.pace=0; f.jogger=false;
+                    f.heading=FolkTurn(f.heading,Heading(r.car.lane-f.map),dt*3);
+                    return true;
+                }
+                var s=r.stop;
+                bool mail=r.duty==Duty22.Mail;
+                var to=r.leg==0 ? s.first : r.leg==1 ? s.second : r.leg==2 ? s.first : s.wait;
+                var delta=to-f.map;
+                float left=delta.magnitude;
+                bool halt=left<.06f;
+                Vector2 aim=halt ? (mail ? -Right22(s.forward) : (s.target-f.map).normalized) : delta.normalized;
+                f.heading=FolkTurn(f.heading,Heading(aim),dt*4);
+                float target=halt || Vector2.Dot(Direction(f.heading),aim)<.7f ? 0 :
+                    Mathf.Min(mail?1.34f:2.92f,Mathf.Sqrt(6*left));
+                float speed=Mathf.MoveTowards(f.vel.magnitude,target,dt*3.6f);
+                var move=Vector2.ClampMagnitude(delta,speed*dt);
+                var p=f.map+move;
+                bool blocked=false;
+                foreach (var other in folks)
+                    if (other!=f && other.alive && (other.map-p).sqrMagnitude<.58f*.58f &&
+                        (other.map-p).sqrMagnitude<(other.map-f.map).sqrMagnitude) { blocked=true; break; }
+                if (move.sqrMagnitude>0 && (blocked || !Clear22(p,.22f) || (player-p).sqrMagnitude<.45f*.45f))
+                {
+                    move=default;
+                    if ((r.pause+=dt)>2.5f) r.finished=true;
+                }
+                else if (!halt) r.pause=0;
+                f.speed=mail?1.34f:2.92f; f.jogger=!mail && !halt;
+                f.state=FolkState.Walking;
+                Rag10Walk(f,move/dt,dt,false);
+                f.lift=Lift22(f.map);
+                if (halt && (r.pause+=dt)>.95f)
+                {
+                    r.pause=0;
+                    if (r.leg==3) r.finished=true;
+                    else if (mail)
+                    {
+                        if (r.leg<2) mailboxVisits22++;
+                        r.leg++;
+                    }
+                    else
+                    {
+                        drops22[nextDrop22]=new Drop22{map=s.box,lift=Lift22(s.box),until=Valley.Time+150};
+                        nextDrop22=(nextDrop22+1)%drops22.Length;
+                        deliveries22++; f.wear &= ~Parcel22;
+                        r.leg=3;
+                    }
+                }
+                return true;
+            }
+            return f.state==FolkState.Standing && f.act==Doing.Bus;
+        }
+    }
+}

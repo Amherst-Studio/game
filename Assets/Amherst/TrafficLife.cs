@@ -26,6 +26,7 @@ namespace Amherst
                 planAt=planNode=holding=want=-1;exit=null;planned=curving=braking=gone=false;
                 along=stuck=waited=0;traveled=0;onLane=false;joinTarget=-1;speed=0;startSpeed=0;deck=null;driver.Reset();
                 StreamFresh();SolidFresh();
+                duty22=Duty22.None;flash22=false;pull22=0;grow22=1;
             }
         }
         const int PoolCars=52,CurveSteps=16,PathSteps=13;
@@ -580,7 +581,7 @@ namespace Amherst
         }
         static bool Overlap(Vector2 a,Vector2 af,float al,float aw,Vector2 b,Vector2 bf,float bl,float bw){
             var d=b-a;
-            if(d.sqrMagnitude>64)return false;
+            if(d.sqrMagnitude>64&&(!allowCoach22||al<10&&bl<10))return false;
             var ar=new Vector2(-af.y,af.x);var br=new Vector2(-bf.y,bf.x);
             al*=.5f;aw*=.5f;bl*=.5f;bw*=.5f;
             return !Apart(af,d,al,af,ar,aw,bl,bf,br,bw)&&!Apart(ar,d,al,af,ar,aw,bl,bf,br,bw)&&
@@ -589,8 +590,8 @@ namespace Amherst
         static bool Apart(Vector2 axis,Vector2 d,float al,Vector2 af,Vector2 ar,float aw,float bl,Vector2 bf,Vector2 br,float bw)=>
             Mathf.Abs(Vector2.Dot(d,axis))>al*Mathf.Abs(Vector2.Dot(af,axis))+aw*Mathf.Abs(Vector2.Dot(ar,axis))+
                 bl*Mathf.Abs(Vector2.Dot(bf,axis))+bw*Mathf.Abs(Vector2.Dot(br,axis));
-        static float BodyLength(Neighbor car)=>Valley.CarLength[car.type%Valley.CarLength.Length];
-        static float BodyWidth(Neighbor car)=>Valley.CarWidth[car.type%Valley.CarWidth.Length];
+        static float BodyLength(Neighbor car)=>car.duty22==Duty22.Bus?11.42f:Valley.CarLength[car.type%Valley.CarLength.Length];
+        static float BodyWidth(Neighbor car)=>car.duty22==Duty22.Bus?2.51f:Valley.CarWidth[car.type%Valley.CarWidth.Length];
 
         // ------------------------------------------------------------ the step
         // Probe only: heap growth and worst time of each part of the step.
@@ -621,6 +622,7 @@ namespace Amherst
             if((densityClock-=dt)<=0){densityClock=1;trafficTarget=StreamTarget(DensityTarget());if(coop16On){Coop16CountCars();trafficTarget=Mathf.Min(PoolCars-2,trafficTarget+coop16FarWant);}Valley.TrafficCap=trafficTarget;}
             Mark(0);
             if((retireClock-=dt)<=0){retireClock=.4f;RetireCars();}
+            if(RoutineOn22)RoutineTraffic22(dt);
             Mark(1);
             StreamStep(dt);
             if((spawnClock-=dt)<=0){
@@ -683,6 +685,7 @@ namespace Amherst
                     // tangle is resolved by whoever has waited longest.
                     if(facing<.5f&&(gap>14||car.stuck>8&&car.uid<other.uid))break;
                     float lead=Mathf.Max(0,other.speed*facing);
+                    if(car.duty22==Duty22.Bus||other.duty22==Duty22.Bus)gap=RoutineGap22(car,other,gap);
                     following=Mathf.Min(following,QueueSpeed(gap,lead));
                     if(gap<11&&car.speed*car.speed>lead*lead+14*Mathf.Max(0,gap-5.6f))wait=true;
                     break;
@@ -742,6 +745,7 @@ namespace Amherst
             // Just struck: stand a moment before driving on.
             if(car.holdFor>0){car.holdFor-=dt;wait=true;}
             if(car.walk12Hit>0){car.walk12Hit-=dt;wait=true;}   // Walk12Hit.cs
+            if(car.duty22!=Duty22.None)RoutinePace22(car,ref pace);
             desired=wait||car.gone?0:Mathf.Min(desired,pace);
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||pace<car.speed-.005f;
@@ -777,6 +781,7 @@ namespace Amherst
             if(meters>0)meters=Street13Limit(car,meters);
             MoveCar(car,meters);
             PoseCar(car);
+            if(car.duty22==Duty22.Mail||car.duty22==Duty22.Delivery)PullOver22(car,meters);
             if(Crash8On){Crash8Round(car);Crash8Offset(car,meters,dt);}
         }
         void PoseCar(Neighbor car){
@@ -792,6 +797,7 @@ namespace Amherst
                 var car=traffic[i];
                 Facing18(car);
                 var pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.Facing),car.deck),Vector3.one);
+                if(car.duty22!=Duty22.None&&Vehicle22(car,ref pose,dt))continue;
                 town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,dent=Crash8Shell(car),pose=pose,own=ModelOwn14(car,pose)});
             }
         }

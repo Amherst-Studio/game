@@ -198,6 +198,7 @@ namespace Amherst
             cells[k]=record;
             // ---- baked landmark geometry, read back without stalling the frame
             var mesh=town.KerbsideDetails(k);
+            if(game.CpuKerbs22)mesh=null; // No graphics readback on the routine server.
             if(mesh!=null&&mesh.vertexCount>0){
                 GraphicsBuffer vertexBuffer=null,indexBuffer=null;
                 try{
