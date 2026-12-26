@@ -18,50 +18,241 @@ namespace Amherst {
             internal Vector3 at;internal float turn;
             internal float slopeX,slopeZ,high,own;
         }
-        const int Grass18Kinds=5,Grass18Weed=4;           // the four kinds of Grass9.cs, then broad-leaved weeds
-        const float Grass18Size=8;                        // metres along a patch: 2 x 2 squares of Grass9Make
-        const float Grass18Disc=.141f;                    // a tuft covers a disc with the area of a quarter-metre square
-        const float Grass18FarMesh=22;                    // beyond this, blades of three points instead of five
-        const int Grass18Most=4*16*16+4*16*3,Grass18Keepers=260;
-        static readonly int[] grass18Roots={13,7,6,3};    // plants of three blades in a tuft
-        // How far each kind is drawn. Lawns are too short to see further; tall grass is not.
-        static readonly float[] grass18Reach={35,60,60,35,20};
-        const float Grass18Far=60;
+        // Patches of small plants around the camera: made a few at a time, kept in one buffer each, drawn by kind.
+        // The grass uses it, and so does the undergrowth (Under18.cs): one drawing method for both.
+        sealed class Plants18 {
+            internal const float Size=8;                  // metres along a patch, placed as 2 x 2 squares of 4 m
+            sealed class Patch {
+                internal Vector2Int key,cell;
+                internal WorldData.Tile tile;
+                internal GraphicsBuffer tufts;            // none where nothing grows
+                internal Bounds bounds;
+                internal int[] first,count;
+                internal readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
+                internal float born;
+                internal int squares;                     // of the four, how many are placed so far
+            }
+            static readonly int tuftsId=Shader.PropertyToID("_Tufts18"),rangeId=Shader.PropertyToID("_Range18"),
+                plantsId=Shader.PropertyToID("_Plants18"),pageId=Shader.PropertyToID("_YardPage"),
+                cellId=Shader.PropertyToID("_YardCell"),wetId=Shader.PropertyToID("_YardWet"),baseId=Shader.PropertyToID("_BaseColor");
 
-        sealed class Grass18Patch {
-            internal Vector2Int key,cell;
-            internal WorldData.Tile tile;
-            internal GraphicsBuffer tufts;                // none where nothing grows
-            internal Bounds bounds;
-            internal readonly int[] first=new int[Grass18Kinds],count=new int[Grass18Kinds];
-            internal readonly MaterialPropertyBlock props=new MaterialPropertyBlock();
-            internal float born;
-            internal int squares;                         // of the four, how many are placed so far
+            readonly Neighborhood town;
+            readonly string name;
+            readonly Material material;
+            readonly float[] reach;                       // how far each kind is drawn
+            readonly float far,farMesh,above;             // the longest reach; simpler meshes beyond; nothing from higher up
+            readonly double budget;                       // milliseconds a frame for making patches
+            readonly int kinds,most,keepers;
+            readonly Action<Vector2Int,Vector2Int> place; // puts the plants of one 4 m square (its key, its cell) with Add
+            internal readonly Mesh[] meshes;              // near and far of each kind
+            internal readonly int[] weight;               // blades or triangles in each mesh, for the log
+            internal bool full,bare;                      // test: near meshes everywhere, no drawing
+            internal int waiting;                         // patches still to make
+            internal float late=1e9f;                     // the nearest of them, metres
+
+            readonly Vector2Int[] order;                  // patches around the camera, nearest first
+            readonly Dictionary<Vector2Int,Patch> patches=new Dictionary<Vector2Int,Patch>(256);
+            readonly Stack<Patch> spare=new Stack<Patch>(64);
+            // Oldest first, so a buffer is not written while the graphics card may still be drawing it.
+            readonly Queue<GraphicsBuffer> buffers=new Queue<GraphicsBuffer>(64);
+            readonly List<Vector2Int> wanted=new List<Vector2Int>(256),gone=new List<Vector2Int>(64);
+            readonly Tuft18[][] made;
+            readonly int[] count;
+            readonly Tuft18[] upload;
+            readonly System.Diagnostics.Stopwatch clock=new System.Diagnostics.Stopwatch();
+            Patch now;                                    // the one being made
+            Vector2 eyeMap=new Vector2(1e9f,0);
+            int hurry,frames,built,calls;
+            long sent,weightSum;
+            double msSum,worst,buildWorst;
+
+            // caps: the most plants of each kind in a patch.
+            internal Plants18(Neighborhood town,string name,Material material,float[] reach,int[] caps,float farMesh,float above,double budget,Action<Vector2Int,Vector2Int> place){
+                this.town=town;this.name=name;this.material=material;this.reach=reach;this.farMesh=farMesh;this.above=above;this.budget=budget;this.place=place;
+                kinds=reach.Length;far=Mathf.Max(reach);
+                made=new Tuft18[kinds][];count=new int[kinds];
+                for(int kind=0;kind<kinds;kind++){made[kind]=new Tuft18[caps[kind]];most+=caps[kind];}
+                upload=new Tuft18[most];
+                meshes=new Mesh[kinds*2];weight=new int[kinds*2];
+                int rings=Mathf.CeilToInt(far/Size)+1;
+                var steps=new List<Vector2Int>();
+                for(int j=-rings;j<=rings;j++)for(int i=-rings;i<=rings;i++)steps.Add(new Vector2Int(i,j));
+                steps.Sort((a,b)=>a.sqrMagnitude.CompareTo(b.sqrMagnitude));
+                order=steps.ToArray();
+                // All that can be in reach, and some that were just passed.
+                keepers=(int)(Mathf.PI*(far+Size)*(far+Size)/(Size*Size)*1.15f)+8;
+            }
+            internal void Release(){
+                Clear();
+                while(buffers.Count>0)buffers.Dequeue().Dispose();
+            }
+            internal void Clear(){
+                foreach(var p in patches.Values)Drop(p);
+                patches.Clear();
+                if(now!=null){Drop(now);now=null;}
+            }
+            void Drop(Patch patch){
+                if(patch.tufts!=null)buffers.Enqueue(patch.tufts);
+                patch.tufts=null;patch.tile=null;
+                spare.Push(patch);
+            }
+            internal bool Full(int kind)=>count[kind]>=made[kind].Length;
+            internal int Count(int kind)=>count[kind];
+            internal void Add(int kind,in Tuft18 tuft){
+                if(!Full(kind))made[kind][count[kind]++]=tuft;
+            }
+            // The same curve as Keep18 in Patch18.hlsl: the share of the plants still standing at distance / reach.
+            static float Keep(float x)=>x<.2f?1:x<.43f?Mathf.Lerp(1,.5f,(x-.2f)/.23f):x<.714f?Mathf.Lerp(.5f,.2f,(x-.43f)/.284f):Mathf.Lerp(.2f,0,(x-.714f)/.286f);
+            static float Gap(Vector2Int key,Vector2 eye){
+                var lo=(Vector2)key*Size;
+                float x=Mathf.Max(0,Mathf.Max(lo.x-eye.x,eye.x-lo.x-Size)),y=Mathf.Max(0,Mathf.Max(lo.y-eye.y,eye.y-lo.y-Size));
+                return Mathf.Sqrt(x*x+y*y);
+            }
+
+            internal void Draw(Camera cam){
+                long began=System.Diagnostics.Stopwatch.GetTimestamp();
+                var eye=cam.transform.position;
+                var look=cam.transform.forward;
+                var map=new Vector2(eye.x,-eye.z);
+                if((map-eyeMap).sqrMagnitude>8*8)hurry=40;
+                eyeMap=map;
+                // From high up there is nothing to see of it.
+                if(eye.y-town.Data.Height(eyeMap)>above){waiting=0;late=1e9f;return;}
+                Shader.SetGlobalVector(plantsId,new Vector4(gfx15Thin/4f,0,0,0));
+                var flat=new Vector2(look.x,-look.z);
+                if(flat.sqrMagnitude>.01f)flat.Normalize();
+                var home=Vector2Int.FloorToInt(eyeMap/Size);
+                float limit=far*gfx15Reach;
+                wanted.Clear();late=1e9f;
+                foreach(var step in order){
+                    var key=home+step;
+                    float gap=Gap(key,eyeMap);
+                    if(gap>limit)continue;
+                    var middle=((Vector2)key+Vector2.one*.5f)*Size;
+                    var cell=WorldData.Cell(middle);
+                    patches.TryGetValue(key,out var patch);
+                    if(patch!=null&&(!town.active.TryGetValue(cell,out var live)||live.tile!=patch.tile)){patches.Remove(key);Drop(patch);patch=null;}
+                    if(patch==null){
+                        // Nothing to make behind the camera.
+                        if(gap>11&&Vector2.Dot(middle-eyeMap,flat)<-6)continue;
+                        wanted.Add(key);late=Mathf.Min(late,gap);
+                        continue;
+                    }
+                    if(patch.tufts!=null)Show(patch,gap,cam);
+                }
+                double build=Build(eye);
+                if(patches.Count>keepers){
+                    gone.Clear();
+                    foreach(var p in patches)if(Gap(p.Key,eyeMap)>far+12)gone.Add(p.Key);
+                    foreach(var key in gone){Drop(patches[key]);patches.Remove(key);}
+                }
+                double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                msSum+=ms;
+                // The first frames after a jump build in a hurry behind a settling picture; report the rest.
+                if(hurry>0)hurry--;
+                else{worst=Math.Max(worst,ms);buildWorst=Math.Max(buildWorst,build);}
+                if(Valley.Testing&&++frames==240){
+                    Debug.Log(FormattableString.Invariant($"AMHERST {name} cpu mean {msSum/frames:F3} ms worst {worst:F2} ms (build {buildWorst:F2}) patches {patches.Count} made {built} waiting {waiting} plants {sent/frames} parts {weightSum/frames} calls {calls/frames}"));
+                    frames=built=calls=0;sent=weightSum=0;msSum=worst=buildWorst=0;
+                }
+            }
+            // A few squares a frame, nearest patch first: at least one, then more while there is time.
+            double Build(Vector3 eye){
+                clock.Restart();
+                double time=hurry>0?6:budget;
+                int next=0;bool any=false;
+                while(!any||clock.Elapsed.TotalMilliseconds<time){
+                    if(now!=null&&(!town.YardCellReady(now.cell,eye)||town.active[now.cell].tile!=now.tile||Gap(now.key,eyeMap)>far+12)){Drop(now);now=null;}
+                    if(now==null){
+                        if(next>=wanted.Count)break;
+                        var key=wanted[next++];
+                        var cell=WorldData.Cell(((Vector2)key+Vector2.one*.5f)*Size);
+                        if(patches.ContainsKey(key)||!town.YardCellReady(cell,eye))continue;
+                        now=spare.Count>0?spare.Pop():new Patch{first=new int[kinds],count=new int[kinds]};
+                        now.key=key;now.cell=cell;now.tile=town.active[cell].tile;now.squares=0;
+                        Array.Clear(count,0,kinds);
+                    }
+                    place(now.key*2+new Vector2Int(now.squares&1,now.squares>>1),now.cell);
+                    any=true;
+                    if(++now.squares==4){Finish(now);now=null;}
+                }
+                waiting=0;
+                foreach(var key in wanted)if(!patches.ContainsKey(key))waiting++;
+                return clock.Elapsed.TotalMilliseconds;
+            }
+            // All four squares are placed: into random order and onto the graphics card, once.
+            void Finish(Patch patch){
+                int total=0;
+                uint roll=unchecked((uint)(patch.key.x*73856093^patch.key.y*19349663))|1u;
+                Vector3 low=Vector3.one*1e9f,high=Vector3.one*-1e9f;
+                for(int kind=0;kind<kinds;kind++){
+                    var list=made[kind];int n=count[kind];
+                    patch.first[kind]=total;patch.count[kind]=n;
+                    for(int i=n-1;i>0;i--){
+                        roll^=roll<<13;roll^=roll>>17;roll^=roll<<5;
+                        int other=(int)(roll%(uint)(i+1));
+                        (list[i],list[other])=(list[other],list[i]);
+                    }
+                    for(int i=0;i<n;i++){low=Vector3.Min(low,list[i].at);high=Vector3.Max(high,list[i].at);}
+                    Array.Copy(list,0,upload,total,n);
+                    total+=n;
+                }
+                if(total>0){
+                    // Room for a blade blown sideways, and for the tallest plants.
+                    patch.bounds.SetMinMax(low-new Vector3(.8f,.3f,.8f),high+new Vector3(.8f,1.6f,.8f));
+                    patch.tufts=buffers.Count>0?buffers.Dequeue():new GraphicsBuffer(GraphicsBuffer.Target.Structured,most,32);
+                    patch.tufts.SetData(upload,0,0,total);
+                    var origin=WorldData.Origin(patch.cell);
+                    patch.props.SetBuffer(tuftsId,patch.tufts);
+                    patch.props.SetVector(cellId,new Vector4(origin.x,origin.y,0,0));
+                }
+                patch.born=hurry>0?-10:Time.time;
+                patches[patch.key]=patch;
+                built++;
+            }
+            void Show(Patch patch,float gap,Camera cam){
+                if(!Valley.Visible(patch.bounds))return;
+                if(!town.active.TryGetValue(patch.cell,out var block)||block.baked==null)return;
+                patch.props.SetTexture(pageId,block.baked);
+                patch.props.SetColor(wetId,block.mat.GetColor(baseId));
+                var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,
+                    worldBounds=patch.bounds,matProps=patch.props,camera=cam};
+                float grown=Mathf.Clamp01((Time.time-patch.born)/.7f);
+                for(int kind=0;kind<kinds;kind++){
+                    int all=patch.count[kind];
+                    float limit=reach[kind]*gfx15Reach;
+                    if(all==0||gap>=limit)continue;
+                    // Enough for the patch's nearest plant; the shader sinks the last ones by each plant's own distance.
+                    int n=Mathf.Min(all,Mathf.CeilToInt(Keep(gap/limit)*gfx15Thin/4f*1.12f*all));
+                    if(n<=0)continue;
+                    int id=kind*2+(gap>farMesh&&!full?1:0);
+                    patch.props.SetVector(rangeId,new Vector4(patch.first[kind],all,grown,limit));
+                    if(!bare)Graphics.RenderMeshPrimitives(args,meshes[id],0,n);
+                    calls++;sent+=n;weightSum+=(long)n*weight[id];
+                }
+            }
+            // For the probe: every plant that is made, read back from its buffer.
+            internal void Each(Action<int,int,Tuft18> what){
+                foreach(var patch in patches.Values){
+                    if(patch.tufts==null)continue;
+                    int total=0;
+                    foreach(int n in patch.count)total+=n;
+                    patch.tufts.GetData(upload,0,0,total);
+                    for(int kind=0;kind<kinds;kind++)for(int n=0;n<patch.count[kind];n++)what(kind,n,upload[patch.first[kind]+n]);
+                }
+            }
         }
+
+        const int Grass18Kinds=5,Grass18Weed=4;           // the four kinds of Grass9.cs, then broad-leaved weeds
+        const float Grass18Disc=.141f;                    // a tuft covers a disc with the area of a quarter-metre square
+        static readonly int[] grass18Roots={13,7,6,3};    // plants of three blades in a tuft
+        // Lawns are too short to see further; tall grass is not.
+        static readonly float[] grass18Reach={35,60,60,35,20};
         bool grass18Ready,grass18Failed;
         Material grass18Material;
-        readonly Mesh[] grass18Meshes=new Mesh[Grass18Kinds*2];   // near and far
-        readonly int[] grass18Blades=new int[Grass18Kinds*2];
+        Plants18 grass18;
         Vector2[][] grass18Feet;                          // the roots of each kind's tuft, for the probe
-        Vector2Int[] grass18Order;                        // patches around the camera, nearest first
-        readonly Dictionary<Vector2Int,Grass18Patch> grass18Patches=new Dictionary<Vector2Int,Grass18Patch>(Grass18Keepers+32);
-        readonly Stack<Grass18Patch> grass18Spare=new Stack<Grass18Patch>(64);
-        // Oldest first, so a buffer is not written while the graphics card may still be drawing it.
-        readonly Queue<GraphicsBuffer> grass18Buffers=new Queue<GraphicsBuffer>(64);
-        readonly List<Vector2Int> grass18Wanted=new List<Vector2Int>(256),grass18Gone=new List<Vector2Int>(64);
         readonly Grass9Patch grass18Square=new Grass9Patch();
-        readonly Tuft18[][] grass18Made=new Tuft18[Grass18Kinds][];
-        readonly int[] grass18Count=new int[Grass18Kinds];
-        readonly Tuft18[] grass18Upload=new Tuft18[Grass18Most];
-        Grass18Patch grass18Now;                          // the one being made
-        Vector2 grass18Eye=new Vector2(1e9f,0);
-        int grass18Hurry,grass18Frames,grass18Built,grass18Calls;
-        long grass18Sent,grass18BladeSum;
-        double grass18Ms,grass18Worst,grass18BuildWorst;
-        static readonly int grass18TuftsId=Shader.PropertyToID("_Tufts18"),grass18RangeId=Shader.PropertyToID("_Range18"),
-            grass18PlantsId=Shader.PropertyToID("_Plants18"),grass18PageId=Shader.PropertyToID("_YardPage"),
-            grass18CellId=Shader.PropertyToID("_YardCell"),grass18WetId=Shader.PropertyToID("_YardWet"),
-            grass18BaseId=Shader.PropertyToID("_BaseColor");
 
         bool Grass18Init(){
             grass18Ready=true;
@@ -74,27 +265,18 @@ namespace Amherst {
             var args=Environment.GetCommandLineArgs();
             int flag=Array.IndexOf(args,"-grass9d");
             if(flag>=0&&flag+1<args.Length)float.TryParse(args[flag+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out density);
+            // Up to 16 tufts on each square metre, and three weeds.
+            grass18=new Plants18(this,"grass18",grass18Material,grass18Reach,new[]{1024,1024,1024,1024,192},22,14,.35,Grass18Place){
+                full=grass9Full,bare=grass9Bare};
             grass18Feet=new Vector2[Grass18Kinds][];
-            for(int kind=0;kind<Grass18Kinds;kind++){
-                grass18Made[kind]=new Tuft18[kind==Grass18Weed?4*16*3:4*16*16];
-                Grass18Mesh(kind,false,density);Grass18Mesh(kind,true,density);
-            }
-            // A patch counts by its nearest edge, which is at most half a diagonal nearer than its middle.
-            int rings=Mathf.CeilToInt(Grass18Far/Grass18Size)+1;
-            var order=new List<Vector2Int>();
-            for(int j=-rings;j<=rings;j++)for(int i=-rings;i<=rings;i++)order.Add(new Vector2Int(i,j));
-            order.Sort((a,b)=>a.sqrMagnitude.CompareTo(b.sqrMagnitude));
-            grass18Order=order.ToArray();
-            Debug.Log(FormattableString.Invariant($"AMHERST grass18 ready: density {density:F2}, blades in a tuft {grass18Blades[0]} {grass18Blades[2]} {grass18Blades[4]} {grass18Blades[6]}"));
+            for(int kind=0;kind<Grass18Kinds;kind++){Grass18Mesh(kind,false,density);Grass18Mesh(kind,true,density);}
+            Debug.Log(FormattableString.Invariant($"AMHERST grass18 ready: density {density:F2}, blades in a tuft {grass18.weight[0]} {grass18.weight[2]} {grass18.weight[4]} {grass18.weight[6]}"));
             return true;
         }
         void Grass18Release(){
-            foreach(var m in grass18Meshes)if(m)Destroy(m);
+            if(grass18!=null){grass18.Release();foreach(var m in grass18.meshes)if(m)Destroy(m);}
             if(grass18Material)Destroy(grass18Material);
-            foreach(var p in grass18Patches.Values)p.tufts?.Dispose();
-            grass18Patches.Clear();
-            while(grass18Buffers.Count>0)grass18Buffers.Dequeue().Dispose();
-            grass18Now=null;grass18Failed=true;
+            grass18=null;grass18Failed=true;
         }
 
         // ------------------------------------------------------------ meshes
@@ -187,30 +369,20 @@ namespace Amherst {
             mesh.tangents=tangents;
             mesh.bounds=new Bounds(new Vector3(0,.3f,0),new Vector3(1,1.2f,1));
             mesh.UploadMeshData(true);
-            grass18Meshes[id]=mesh;grass18Blades[id]=blades;grass18Feet[kind]=feet.ToArray();
+            grass18.meshes[id]=mesh;grass18.weight[id]=blades;grass18Feet[kind]=feet.ToArray();
         }
 
-        // ------------------------------------------------------------ patches
-        void Grass18Start(Vector2Int key,Vector2Int cell){
-            var patch=grass18Spare.Count>0?grass18Spare.Pop():new Grass18Patch();
-            patch.key=key;patch.cell=cell;patch.tile=active[cell].tile;patch.squares=0;patch.tufts=null;
-            Array.Clear(grass18Count,0,Grass18Kinds);
-            grass18Now=patch;
-        }
+        // ------------------------------------------------------------ placing
         void Grass18Add(int kind,in Matrix4x4 m,Vector3 local,float slopeX,float slopeZ,float high){
-            var list=grass18Made[kind];
-            if(grass18Count[kind]>=list.Length)return;
             var at=m.MultiplyPoint3x4(local);
-            float own=Valley.Hash01(at.x,at.z,181);
             // Meadow stands in tufts of unequal height.
             high*=kind==Grass9Field?.6f+.8f*Valley.Hash01(at.x,at.z,182):.88f+.24f*Valley.Hash01(at.x,at.z,182);
-            list[grass18Count[kind]++]=new Tuft18{at=at,turn=6.28318f*Valley.Hash01(at.x,at.z,183),slopeX=slopeX,slopeZ=slopeZ,high=high,own=own};
+            grass18.Add(kind,new Tuft18{at=at,turn=6.28318f*Valley.Hash01(at.x,at.z,183),slopeX=slopeX,slopeZ=slopeZ,high=high,own=Valley.Hash01(at.x,at.z,181)});
         }
-        // One of the four 4 m squares: placed by the old rules, then cut into tufts a quarter of a metre wide.
-        void Grass18Place(Grass18Patch patch){
+        // A 4 m square: placed by the old rules, then cut into tufts a quarter of a metre wide.
+        void Grass18Place(Vector2Int key,Vector2Int cell){
             var square=grass18Square;
-            Grass9Make(square,patch.key*2+new Vector2Int(patch.squares&1,patch.squares>>1),patch.cell);
-            patch.squares++;
+            Grass9Make(square,key,cell);
             for(int n=0;n<square.count;n++){
                 ref var clump=ref square.clumps[n];
                 var m=clump.m;
@@ -229,173 +401,29 @@ namespace Amherst {
                     Grass18Add(Grass18Weed,m,new Vector3(Valley.Hash01(m.m03+w,m.m23,186)-.5f,0,Valley.Hash01(m.m03,m.m23+w,187)-.5f)*.8f,slopeX,slopeZ,1);
             }
         }
-        // All four squares are placed: into random order and onto the graphics card, once.
-        void Grass18Finish(Grass18Patch patch){
-            int total=0;
-            uint roll=(uint)(patch.key.x*73856093^patch.key.y*19349663)|1u;
-            Vector3 low=Vector3.one*1e9f,high=Vector3.one*-1e9f;
-            for(int kind=0;kind<Grass18Kinds;kind++){
-                var list=grass18Made[kind];int count=grass18Count[kind];
-                patch.first[kind]=total;patch.count[kind]=count;
-                for(int i=count-1;i>0;i--){
-                    roll^=roll<<13;roll^=roll>>17;roll^=roll<<5;
-                    int other=(int)(roll%(uint)(i+1));
-                    (list[i],list[other])=(list[other],list[i]);
-                }
-                for(int i=0;i<count;i++){low=Vector3.Min(low,list[i].at);high=Vector3.Max(high,list[i].at);}
-                Array.Copy(list,0,grass18Upload,total,count);
-                total+=count;
-            }
-            if(total>0){
-                // Room for a blade blown sideways, and for the tallest meadow.
-                patch.bounds.SetMinMax(low-new Vector3(.6f,.3f,.6f),high+new Vector3(.6f,1.6f,.6f));
-                patch.tufts=grass18Buffers.Count>0?grass18Buffers.Dequeue():new GraphicsBuffer(GraphicsBuffer.Target.Structured,Grass18Most,32);
-                patch.tufts.SetData(grass18Upload,0,0,total);
-                var origin=WorldData.Origin(patch.cell);
-                patch.props.SetBuffer(grass18TuftsId,patch.tufts);
-                patch.props.SetVector(grass18CellId,new Vector4(origin.x,origin.y,0,0));
-            }
-            patch.born=grass18Hurry>0?-10:Time.time;
-            grass18Patches[patch.key]=patch;
-            grass18Built++;
-        }
-        void Grass18Drop(Grass18Patch patch){
-            if(patch.tufts!=null)grass18Buffers.Enqueue(patch.tufts);
-            patch.tufts=null;patch.tile=null;
-            grass18Spare.Push(patch);
-        }
-        // The same curve as Keep18 in Patch18.hlsl: the share of the tufts still standing at distance / reach.
-        static float Grass18Keep(float x)=>x<.2f?1:x<.43f?Mathf.Lerp(1,.5f,(x-.2f)/.23f):x<.714f?Mathf.Lerp(.5f,.2f,(x-.43f)/.284f):Mathf.Lerp(.2f,0,(x-.714f)/.286f);
-        static float Grass18Gap(Vector2Int key,Vector2 eye){
-            var lo=(Vector2)key*Grass18Size;
-            float x=Mathf.Max(0,Mathf.Max(lo.x-eye.x,eye.x-lo.x-Grass18Size)),y=Mathf.Max(0,Mathf.Max(lo.y-eye.y,eye.y-lo.y-Grass18Size));
-            return Mathf.Sqrt(x*x+y*y);
-        }
 
         // ------------------------------------------------------------ drawing
         // False when this machine cannot draw it: then the old grass does.
         bool Grass18Draw(Camera cam){
             if(!grass18Ready)Grass18Init();
             if(grass18Failed)return false;
-            long began=System.Diagnostics.Stopwatch.GetTimestamp();
-            var eye=cam.transform.position;
-            var look=cam.transform.forward;
-            var eyeMap=new Vector2(eye.x,-eye.z);
-            if((eyeMap-grass18Eye).sqrMagnitude>8*8)grass18Hurry=40;
-            grass18Eye=eyeMap;
             Grass9Globals();
-            float kept=gfx15Thin/4f;
-            Shader.SetGlobalVector(grass18PlantsId,new Vector4(kept,0,0,0));
-            // From high up a blade is nothing to see.
-            if(eye.y-Data.Height(eyeMap)>14){grass9Waiting=0;grass9Late=1e9f;return true;}
-            var flat=new Vector2(look.x,-look.z);
-            if(flat.sqrMagnitude>.01f)flat.Normalize();
-            var home=Vector2Int.FloorToInt(eyeMap/Grass18Size);
-            float most=Grass18Far*gfx15Reach;
-            grass18Wanted.Clear();grass9Late=1e9f;
-            foreach(var step in grass18Order){
-                var key=home+step;
-                float gap=Grass18Gap(key,eyeMap);
-                if(gap>most)continue;
-                var middle=((Vector2)key+Vector2.one*.5f)*Grass18Size;
-                var cell=WorldData.Cell(middle);
-                grass18Patches.TryGetValue(key,out var patch);
-                if(patch!=null&&(!active.TryGetValue(cell,out var now)||now.tile!=patch.tile)){grass18Patches.Remove(key);Grass18Drop(patch);patch=null;}
-                if(patch==null){
-                    // Nothing to make behind the camera.
-                    if(gap>11&&Vector2.Dot(middle-eyeMap,flat)<-6)continue;
-                    grass18Wanted.Add(key);grass9Late=Mathf.Min(grass9Late,gap);
-                    continue;
-                }
-                if(patch.tufts!=null)Grass18Show(patch,gap,cam);
-            }
-            double build=Grass18Build(eye);
-            if(grass18Patches.Count>Grass18Keepers){
-                grass18Gone.Clear();
-                foreach(var p in grass18Patches)if(Grass18Gap(p.Key,eyeMap)>Grass18Far+12)grass18Gone.Add(p.Key);
-                foreach(var key in grass18Gone){Grass18Drop(grass18Patches[key]);grass18Patches.Remove(key);}
-            }
-            double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
-            grass18Ms+=ms;
-            // The first frames after a jump build in a hurry behind a settling picture; report the rest.
-            if(grass18Hurry>0)grass18Hurry--;
-            else{grass18Worst=Math.Max(grass18Worst,ms);grass18BuildWorst=Math.Max(grass18BuildWorst,build);}
-            if(Valley.Testing&&++grass18Frames==240){
-                Debug.Log(FormattableString.Invariant($"AMHERST grass18 cpu mean {grass18Ms/grass18Frames:F3} ms worst {grass18Worst:F2} ms (build {grass18BuildWorst:F2}) patches {grass18Patches.Count} made {grass18Built} waiting {grass9Waiting} tufts {grass18Sent/grass18Frames} blades {grass18BladeSum/grass18Frames} calls {grass18Calls/grass18Frames}"));
-                grass18Frames=grass18Built=grass18Calls=0;grass18Sent=grass18BladeSum=0;grass18Ms=grass18Worst=grass18BuildWorst=0;
-            }
+            grass18.Draw(cam);
+            grass9Waiting=grass18.waiting;grass9Late=grass18.late;
             return true;
-        }
-        // A few squares a frame, nearest patch first: at least one, then more while there is time.
-        double Grass18Build(Vector3 eye){
-            grass9Clock.Restart();
-            double budget=grass18Hurry>0?6:.35;
-            int next=0;bool made=false;
-            while(!made||grass9Clock.Elapsed.TotalMilliseconds<budget){
-                var patch=grass18Now;
-                if(patch!=null&&(!YardCellReady(patch.cell,eye)||active[patch.cell].tile!=patch.tile||
-                    Grass18Gap(patch.key,grass18Eye)>Grass18Far+12)){Grass18Drop(patch);grass18Now=patch=null;}
-                if(patch==null){
-                    if(next>=grass18Wanted.Count)break;
-                    var key=grass18Wanted[next++];
-                    if(grass18Patches.ContainsKey(key))continue;
-                    var cell=WorldData.Cell(((Vector2)key+Vector2.one*.5f)*Grass18Size);
-                    if(!YardCellReady(cell,eye))continue;
-                    Grass18Start(key,cell);patch=grass18Now;
-                }
-                Grass18Place(patch);made=true;
-                if(patch.squares==4){Grass18Finish(patch);grass18Now=null;}
-            }
-            int waiting=0;
-            foreach(var key in grass18Wanted)if(!grass18Patches.ContainsKey(key))waiting++;
-            grass9Waiting=waiting;
-            return grass9Clock.Elapsed.TotalMilliseconds;
-        }
-        void Grass18Show(Grass18Patch patch,float gap,Camera cam){
-            if(!Valley.Visible(patch.bounds))return;
-            if(!active.TryGetValue(patch.cell,out var block)||block.baked==null)return;
-            patch.props.SetTexture(grass18PageId,block.baked);
-            patch.props.SetColor(grass18WetId,block.mat.GetColor(grass18BaseId));
-            var args=new RenderParams(grass18Material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,
-                worldBounds=patch.bounds,matProps=patch.props,camera=cam};
-            float grown=Mathf.Clamp01((Time.time-patch.born)/.7f);
-            for(int kind=0;kind<Grass18Kinds;kind++){
-                int all=patch.count[kind];
-                float reach=grass18Reach[kind]*gfx15Reach;
-                if(all==0||gap>=reach)continue;
-                // Enough for the patch's nearest tuft; the shader sinks the last ones by each tuft's own distance.
-                int count=Mathf.Min(all,Mathf.CeilToInt(Grass18Keep(gap/reach)*gfx15Thin/4f*1.12f*all));
-                if(count<=0)continue;
-                int id=kind*2+(gap>Grass18FarMesh&&!grass9Full?1:0);
-                patch.props.SetVector(grass18RangeId,new Vector4(patch.first[kind],all,grown,reach));
-                if(!grass9Bare)Graphics.RenderMeshPrimitives(args,grass18Meshes[id],0,count);
-                grass18Calls++;grass18Sent+=count;grass18BladeSum+=(long)count*grass18Blades[id];
-            }
         }
 
         // ------------------------------------------------------------ for the probe (Grass9Probe.cs)
         void Grass18Sample(List<Vector2> into,List<int> kinds,int every){
-            foreach(var patch in grass18Patches.Values){
-                if(patch.tufts==null)continue;
-                int total=0;
-                foreach(int count in patch.count)total+=count;
-                patch.tufts.GetData(grass18Upload,0,0,total);
-                for(int kind=0;kind<Grass18Kinds;kind++)for(int n=0;n<patch.count[kind];n++){
-                    ref var tuft=ref grass18Upload[patch.first[kind]+n];
-                    float s=Mathf.Sin(tuft.turn),c=Mathf.Cos(tuft.turn);
-                    var feet=grass18Feet[kind];
-                    for(int i=n%every;i<feet.Length;i+=every){
-                        // As Turn18 in Patch18.hlsl.
-                        into.Add(new Vector2(tuft.at.x+c*feet[i].x+s*feet[i].y,-(tuft.at.z+c*feet[i].y-s*feet[i].x)));
-                        kinds.Add(kind==Grass18Weed?Grass9Mown:kind);
-                    }
+            grass18.Each((kind,n,tuft)=>{
+                float s=Mathf.Sin(tuft.turn),c=Mathf.Cos(tuft.turn);
+                var feet=grass18Feet[kind];
+                for(int i=n%every;i<feet.Length;i+=every){
+                    // As Turn18 in Patch18.hlsl.
+                    into.Add(new Vector2(tuft.at.x+c*feet[i].x+s*feet[i].y,-(tuft.at.z+c*feet[i].y-s*feet[i].x)));
+                    kinds.Add(kind==Grass18Weed?Grass9Mown:kind);
                 }
-            }
-        }
-        void Grass18Clear(){
-            foreach(var p in grass18Patches.Values)Grass18Drop(p);
-            grass18Patches.Clear();
-            if(grass18Now!=null){Grass18Drop(grass18Now);grass18Now=null;}
+            });
         }
     }
 }

@@ -22,7 +22,7 @@ float4 _Grass9CarSize; // half length, half width, ground height, on
 float4 _PlantWind;     // world x, z, gust
 float4 _ValleySun;     // sun direction, hour (Valley)
 
-// The share of the plants still standing at a distance, x = distance / reach. Grass18Keep in Grass18.cs is the same curve.
+// The share of the plants still standing at a distance, x = distance / reach. Plants18.Keep in Grass18.cs is the same curve.
 float Keep18(float x)
 {
     return x<.2?1.:x<.43?lerp(1.,.5,(x-.2)/.23):x<.714?lerp(.5,.2,(x-.43)/.284):lerp(.2,0.,saturate((x-.714)/.286));
