@@ -1,4 +1,4 @@
-// Shared URP passes for TownLit, GroundLit, StillWater and Falls.
+// Shared URP passes for TownLit and GroundLit.
 #pragma target 4.5
 #pragma multi_compile_instancing
 #pragma instancing_options renderinglayer
@@ -60,9 +60,6 @@ struct TownSurf {
 
 // The same content in every pass and in every shader of the family that has these properties.
 CBUFFER_START(UnityPerMaterial)
-#if defined(SURF_WATER) || defined(SURF_FALLS)
-    float _Gust;
-#else
     float4 _BaseColorMap_ST, _DetailMap_ST, _BaseColor, _EmissiveColor, _DoubleSidedConstants, _UVDetailsMappingMask;
     float _Metallic, _Smoothness, _MetallicRemapMin, _MetallicRemapMax, _SmoothnessRemapMin, _SmoothnessRemapMax;
     float _AORemapMin, _AORemapMax, _NormalScale, _DetailAlbedoScale, _DetailNormalScale, _DetailSmoothnessScale;
@@ -70,14 +67,12 @@ CBUFFER_START(UnityPerMaterial)
     #if defined(SURF_GROUND)
         float4 _GroundCell;   // map origin x, y, has distance page, unused
     #endif
-#endif
 CBUFFER_END
 
 // Lamps and the bounce field are still given in nits. _TownNits is how many of them make 1 (light code), 0 or 1: none.
 float _TownNits;
 float TownNits(){ return _TownNits>0. ? 1./_TownNits : 1.; }
 
-#if !defined(SURF_WATER) && !defined(SURF_FALLS)
 TEXTURE2D(_BaseColorMap); SAMPLER(sampler_BaseColorMap);
 TEXTURE2D(_NormalMap); SAMPLER(sampler_NormalMap);
 TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
@@ -144,15 +139,12 @@ TownSurf TownStock(TownPixel i, bool front) {
     #endif
     return s;
 }
-#endif
 
 #include "Assets/Resources/Bounce/ValleyBounce.hlsl"
 #if defined(SURF_LIT)
     #include "Assets/Resources/Bounce/TownLitData.hlsl"
 #elif defined(SURF_GROUND)
     #include "Assets/Resources/GroundLayers/GroundLayers.hlsl"
-#elif defined(SURF_WATER) || defined(SURF_FALLS)
-    #include "Assets/Resources/Bounce/TownWater.hlsl"
 #endif
 
 float3 _LightDirection, _LightPosition;
@@ -162,13 +154,8 @@ TownPixel TownVertex(TownMesh a) {
     UNITY_TRANSFER_INSTANCE_ID(a, o);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
     o.world = TransformObjectToWorld(a.positionOS);
-    #if defined(SURF_WATER) || defined(SURF_FALLS)
-        o.normal = float3(0, 1, 0);   // these meshes carry positions and flow only
-        o.tangent = float4(1, 0, 0, 1);
-    #else
-        o.normal = TransformObjectToWorldNormal(a.normalOS);
-        o.tangent = float4(TransformObjectToWorldDir(a.tangentOS.xyz), a.tangentOS.w * GetOddNegativeScale());
-    #endif
+    o.normal = TransformObjectToWorldNormal(a.normalOS);
+    o.tangent = float4(TransformObjectToWorldDir(a.tangentOS.xyz), a.tangentOS.w * GetOddNegativeScale());
     o.uv = float4(a.uv0, a.uv1);
     o.color = a.color;
     #if defined(TOWN_SHADOW)
@@ -274,7 +261,7 @@ half4 TownFragment(TownPixel i, FRONT_FACE_TYPE face : FRONT_FACE_SEMANTIC
         return MetaFragment(meta);
     #else
         bool transparent = false;
-        #if defined(_SURFACE_TYPE_TRANSPARENT) || defined(SURF_FALLS)
+        #if defined(_SURFACE_TYPE_TRANSPARENT)
             transparent = true;
         #endif
         ValleyBounceApply(i.world, s);

@@ -232,13 +232,6 @@ namespace Amherst
             shelterPane.SetTexture("_SkyLayer",sky);
             shelterPane.SetFloat("_Grey",weather==0?0:1);
             shelterPane.SetFloat("_Evening",day?0:1);
-            lake.SetTexture("_SkyLayer",sky);
-            lake.SetFloat("_Grey",weather==0?0:1);lake.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
-            lake.SetFloat("_Gust",weather==2?1:0);lake.SetFloat("_Evening",day?0:1);
-            lake.SetVector("_SunVector",sun);
-            cascade.SetFloat("_Grey",weather==0?0:1);
-            cascade.SetFloat("_Evening",day?0:1);
-            cascade.SetFloat("_Mist",weather==3?1:weather==2?.31f:0);
             if(hearthGlass){
                 hearthGlass.SetTexture("_SkyLayer",sky);
                 hearthGlass.SetFloat("_Grey",weather==0?0:1);
@@ -338,7 +331,7 @@ namespace Amherst
         }
         public void Initialize(WorldData geo)
         {
-            InitStream();Data=geo;FabricInit();HomesInit();lake=new Material(Resources.Load<Shader>("StillWater"));Plants();InitHorizon();ReservoirSurfaces();
+            InitStream();Data=geo;FabricInit();HomesInit();lake=new Material(Resources.Load<Material>("Fx/StillWater"));Plants();InitHorizon();ReservoirSurfaces();
             signIndex=Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string,int>>(Resources.Load<TextAsset>("streetSignsIndex").text);
             enamel=Lit(Resources.Load<Texture2D>("streetSigns"),.27f);
             var palette=new Color32[256*128];
@@ -670,7 +663,12 @@ namespace Amherst
             mat.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet));
         }
         public void Rain(float wet){
+            // Lit samples its normal through the base map transform. Scroll even in dry weather.
+            float time=Time.time;
+            lake.SetTextureOffset("_BaseMap",new Vector2(.009f,.027f)*time);
+            MoveCascade(time);
             if(wet==damp)return;
+            lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet));
             damp=wet;
             foreach(var b in active.Values)SetWet(b.mat,wet);
             if(slope!=null){
@@ -747,20 +745,23 @@ namespace Amherst
             bool reservoir=depths!=null&&depths[0].y>0;
             if(reservoir){Lakeside(block,origin,depths);RockBank(block,origin,depths);}
             else if(depths!=null){
-                var bed=new Vector3[vertices.Length];
+                var bed=new List<Vector3>(vertices.Length);
                 Shoreline(block,origin,depths);
                 var tris=new List<int>();
                 for(int k=0;k<vertices.Length;k++){
                     var pt=vertices[k];
-                    bed[k]=new Vector3(pt.x,origin.x< -860?-29.08f:-28.96f,pt.z);
+                    bed.Add(new Vector3(pt.x,origin.x< -860?-29.08f:-28.96f,pt.z));
                 }
                 for(int k=0;k<indices.Length;k+=3){
                     int a=indices[k],b=indices[k+1],c=indices[k+2];
                     if(depths[a].x<0&&depths[b].x<0&&depths[c].x<0)continue;
-                    tris.Add(a);tris.Add(b);tris.Add(c);
+                    WaterTriangle(bed,tris,a,b,c);
                 }
                 if(tris.Count>0){
-                    block.water=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=bed,uv=depths};block.water.SetTriangles(tris,0);
+                    block.water=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                    block.water.SetVertices(bed);
+                    block.water.SetTriangles(tris,0);
+                    WaterFrame(block.water,bed);
                     block.water.RecalculateBounds();
                     var pond=Make(block.root.transform,origin.x< -860?"Campus Pond · surface":"Puffer’s Pond · surface",block.water,lake);
                     pond.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;

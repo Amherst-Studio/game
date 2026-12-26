@@ -1,4 +1,5 @@
 using System.IO;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -7,6 +8,62 @@ namespace Amherst {
         GameObject river;
         Material masonry,cascade;
         readonly Mesh[] riverMeshes=new Mesh[7];
+        // Clip the upper pond to the weir so it cannot cover the lower reach.
+        static void WaterTriangle(List<Vector3> bed,List<int> indices,int a,int b,int c){
+            float Side(Vector3 p)=>p.x+352.3f-(2866.1f-p.z)*.08276f;
+            if(bed[a].z<=2832||bed[a].z>=2867||Mathf.Min(Side(bed[a]),Mathf.Min(Side(bed[b]),Side(bed[c])))>=0){
+                indices.Add(a);indices.Add(b);indices.Add(c);return;
+            }
+            int first=-1,last=-1;
+            void Emit(int i){
+                if(first<0)first=i;
+                else if(last!=first){indices.Add(first);indices.Add(last);indices.Add(i);}
+                last=i;
+            }
+            void Edge(int i,int j){
+                float x=Side(bed[i]),y=Side(bed[j]);
+                if(x>=0)Emit(i);
+                if(x*y<0){
+                    bed.Add(Vector3.Lerp(bed[i],bed[j],x/(x-y)));
+                    Emit(bed.Count-1);
+                }
+            }
+            Edge(a,b);Edge(b,c);Edge(c,a);
+        }
+
+        // The survey encodes travel time on the sheet and negative downstream distance on spray.
+        Vector2[] cascadeUV,sprayUV;
+        int[] sprayIndices;
+        void MoveCascade(float time){
+            if(!river||!river.activeInHierarchy||cascadeUV==null)return;
+            cascade.SetTextureOffset("_BaseMap",Vector2.down*time);
+            // Particles/Unlit reads UV0 directly, without Lit's base-map transform.
+            var drift=new Vector2(.04f,-.26f)*time;
+            for(int i=0;i<sprayIndices.Length;i++)cascadeUV[sprayIndices[i]]=sprayUV[i]+drift;
+            riverMeshes[3].uv=cascadeUV;
+        }
+        void CascadeFaces(Mesh mesh,int[] order,Vector2[] flow){
+            var sheet=new List<int>();var spray=new List<int>();
+            var colors=new Color[flow.Length];
+            for(int i=0;i<order.Length;i+=3){
+                bool foam=flow[i].y+flow[i+1].y+flow[i+2].y<0;
+                for(int j=i;j<i+3;j++){
+                    (foam?spray:sheet).Add(order[j]);
+                    float u=flow[j].x,d=-flow[j].y;
+                    float fade=Mathf.Clamp01((d-1)/1.1f)*Mathf.Clamp01((11-d)/6)
+                        *Mathf.Clamp01((u+1.8f)/2.65f)*Mathf.Clamp01((17.6f-u)/3.3f);
+                    colors[j]=new Color(1,1,1,foam?Mathf.Lerp(.12f,1,fade):1);
+                    flow[j]=new Vector2(u/3,foam?d/3:-d);
+                }
+            }
+            cascadeUV=flow;
+            sprayIndices=spray.ToArray();
+            sprayUV=new Vector2[sprayIndices.Length];
+            for(int i=0;i<sprayIndices.Length;i++)sprayUV[i]=flow[sprayIndices[i]];
+            mesh.MarkDynamic();
+            mesh.uv=flow;mesh.colors=colors;mesh.subMeshCount=2;
+            mesh.SetTriangles(sheet,0);mesh.SetTriangles(spray,1);
+        }
         void LoadRiver(){
             course=Way("mill280487388");path=Way("beach545329497");
             river=new GameObject("Mill River · Puffer’s Pond");
@@ -14,7 +71,7 @@ namespace Amherst {
             var tex=Resources.Load<Texture2D>("MillMaterials");
             tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;
             masonry=Lit(tex,.217f);
-            cascade=new Material(Resources.Load<Shader>("Falls"));
+            cascade=new Material(Resources.Load<Material>("Fx/Falls"));
             var file=Resources.Load<TextAsset>("MillRiver");
             using var input=new BinaryReader(new MemoryStream(file.bytes));
             string[] names={"Dressed stone and footbridge","Mill Street crossing","South Beach","Cascade","Mill River · lower reach","Deck"};
@@ -29,11 +86,15 @@ namespace Amherst {
                 }
                 for(int j=0;j<n;j++)st[j]=new Vector2(input.ReadSingle(),input.ReadSingle());
                 var mesh=riverMeshes[k]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=st};
-                mesh.SetTriangles(order,0);
-                mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
-                mesh.UploadMeshData(true);
+                if(k==3)CascadeFaces(mesh,order,st);
+                else mesh.SetTriangles(order,0);
+                if(k==4)WaterFrame(mesh,v);
+                else {mesh.RecalculateNormals();mesh.RecalculateTangents();}
+                mesh.RecalculateBounds();
+                if(k!=3)mesh.UploadMeshData(true);
                 if(k==5)continue;
                 var part=Make(river.transform,names[k],mesh,k==4?lake:k==3?cascade:masonry);
+                if(k==3)part.GetComponent<MeshRenderer>().sharedMaterials=new[]{cascade,Resources.Load<Material>("Fx/Spray")};
                 if(k>=3)part.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
             }
             Resources.UnloadAsset(file);
@@ -41,7 +102,8 @@ namespace Amherst {
             void Pool(int i,float x,float z,float X,float Z,float h){
                 var mesh=riverMeshes[i]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,
                     vertices=new[]{new Vector3(x,h,-z),new Vector3(x,h,-Z),new Vector3(X,h,-Z),new Vector3(X,h,-z)},
-                    uv=new[]{Vector2.right*3,Vector2.right*3,Vector2.right*3,Vector2.right*3}};
+                };
+                WaterFrame(mesh,mesh.vertices);
                 mesh.SetTriangles(new[]{0,1,2,2,3,0},0);
                 mesh.RecalculateBounds();
                 var water=Make(river.transform,"Mill River",mesh,lake);

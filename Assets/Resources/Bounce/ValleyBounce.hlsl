@@ -39,7 +39,6 @@ float TownFarShade(float3 world, float3 n) {
 
 void ValleyBounceApply(float3 world, inout TownSurf s) {
     float3 n = s.normal;
-    #if !defined(SURF_WATER) && !defined(SURF_FALLS)
     if (_BounceGain.w > 0.) {
         // Roughness varies over a metre or so, and matte things mirror little of the sky at a slant.
         float vary = ValleyNoise(world.xz * 1.7 + world.y * 1.3) - .5;
@@ -48,7 +47,6 @@ void ValleyBounceApply(float3 world, inout TownSurf s) {
         float matte = 1. - saturate((smooth - .12) / .48);
         s.mirror *= lerp(1., .4, matte * _BounceGain.w * (1. - s.metallic));
     }
-    #endif
     if (_BounceFrame.w <= 0.) return;
     // Sampled a little out along the normal, so a wall reads the air in front of it and not its own footprint.
     float3 at = world + float3(n.x, 0, n.z) * 1.3;

@@ -25,8 +25,9 @@ namespace Amherst {
         sealed class WeatherCurtain {
             const int Count=4608;
             readonly Mesh mesh=new Mesh{name="Pioneer Valley · shower"};
-            readonly Material glass=new Material(Resources.Load<Shader>("Shower"));
+            readonly Material glass=new Material(Resources.Load<Material>("Fx/Shower"));
             readonly Vector3[] points=new Vector3[Count*3],seeds=new Vector3[Count];
+            readonly Color32[] tint=new Color32[Count*3];
             float seconds;
             public WeatherCurtain(){
                 var random=new System.Random(748513);
@@ -34,7 +35,7 @@ namespace Amherst {
                 for(int i=0;i<Count;i++){
                     seeds[i]=new Vector3((float)random.NextDouble()*34,(float)random.NextDouble()*14,(float)random.NextDouble()*34);
                     int k=i*3;idx[k]=k;idx[k+1]=k+1;idx[k+2]=k+2;
-                    uv[k]=new Vector2(-1,0);uv[k+1]=new Vector2(1,0);uv[k+2]=new Vector2(0,1);
+                    uv[k]=Vector2.zero;uv[k+1]=Vector2.right;uv[k+2]=new Vector2(.5f,1);
                 }
                 mesh.MarkDynamic();mesh.vertices=points;mesh.triangles=idx;mesh.uv=uv;
                 mesh.bounds=new Bounds(Vector3.zero,new Vector3(40,20,40));
@@ -55,13 +56,20 @@ namespace Amherst {
                         points[i*3]=points[i*3+1]=points[i*3+2]=Vector3.zero;
                         continue;
                     }
-                    var side=right*(.008f+.00065f*v.magnitude);
+                    float distance=v.magnitude;
+                    float fade=NightRig.Ramp(.85f,3,distance)*(1-NightRig.Ramp(10,17,distance));
+                    tint[i*3]=tint[i*3+1]=tint[i*3+2]=new Color32(255,255,255,(byte)(255*fade));
+                    var side=right*(.008f+.00065f*distance);
                     var tail=new Vector3(-.034f,.212f,-.009f)*(.67f+.092f*(i%7));
                     int k=i*3;points[k]=v-side;points[k+1]=v+side;points[k+2]=v+tail;
                 }
                 mesh.vertices=points;
-                glass.SetFloat("_Rain",wet);
-                glass.SetFloat("_Boost",Valley.Off("wetstreets")?0:1);
+                mesh.colors32=tint;
+                bool boost=!Valley.Off("wetstreets");
+                float night=Valley.Night;
+                Color color=new Color(.61f,.73f,.88f)*Mathf.Lerp(1,boost?.3f:.13f,night);
+                color.a=wet*Mathf.Lerp(.65f,.42f,night)*(boost?1.7f:1);
+                glass.SetColor("_BaseColor",color.gamma);
                 var args=new RenderParams(glass){camera=camera,shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
                 Graphics.RenderMesh(args,mesh,0,Matrix4x4.Translate(eye));
             }
