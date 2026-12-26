@@ -134,7 +134,7 @@ namespace Amherst
             // The own car stands where it was left.
             bool left=walking&&!missions13Lent&&!riding;
             if(left)flags|=F16Parked;
-            type=Mathf.Clamp(type,0,Valley.CarLength.Length-1);paint=(paint%12+12)%12;     // what the reader allows
+            type=Mathf.Clamp(type,0,Cars18.Loaded-1);paint=(paint%12+12)%12;     // what the reader allows
             w.U16(flags);w.Byte(traveler);w.Byte(enamel);w.Byte(type);w.Byte(paint);
             w.Byte(missions13LoanActor+1);w.Byte(coop16Seat+1);
             w.Fixed32(at.x,200);w.Fixed32(at.y,200);w.Fixed32(at.z,200);
@@ -162,7 +162,7 @@ namespace Amherst
             float paceNow=r.Byte()/255f,runNow=r.Byte()/255f,strideNow=r.Byte()/255f;
             var parkAt=new Vector2(r.Fixed32(200,far),r.Fixed32(200,far));float parkYaw=r.Fixed16(10000);
             float lean=r.Byte()/255f*2;int race=r.Byte()-1,gate=r.Byte();
-            if(!r.Ok||person>=travelers.Length||finishNow>=finishes.Length||type>=Valley.CarLength.Length||paint>=12||
+            if(!r.Ok||person>=travelers.Length||finishNow>=finishes.Length||type>=Cars18.Loaded||paint>=12||
                loan>=Activities.Book.MaxActors||seat>=Net16Session.MaxPeers||race>=6){r.Ok=false;return;}
             var g=coop16Guests[id];
             // Overtaken on the way: nothing of it counts. (Far older means a new clock in the slot.)
