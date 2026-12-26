@@ -105,8 +105,10 @@ namespace Amherst
         {
             if(shops15Game==null)
             {
-                shops15Game=Homecoming.Game;
-                if(shops15Game==null||!shops15Game.Shops15Ready||shops15Game.TownData==null)return;
+                // Keep the game only once it has loaded: remembering it earlier would skip the start for good.
+                var game=Homecoming.Game;
+                if(game==null||!game.Shops15Ready||game.TownData==null)return;
+                shops15Game=game;
                 Shops15Start();
             }
             if(shops15Probe&&!shops15Probed){shops15Probed=true;StartCoroutine(Shops15ProbePlay());return;}
