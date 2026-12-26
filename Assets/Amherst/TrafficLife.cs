@@ -245,6 +245,7 @@ namespace Amherst
                 if(Vector2.Dot(other.forward,car.forward)>.7f&&gap.sqrMagnitude<28*28&&
                    Mathf.Abs(gap.x*car.forward.y-gap.y*car.forward.x)<2.4f)return null;
             }
+            foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-car.lane).sqrMagnitude<12*12)return null;
             car.speed=car.startSpeed=streamed?10:7;
             car.deck=data.spans.ForRoad(car.lane,road.id);
             traffic.Add(car);spawnedCars++;
