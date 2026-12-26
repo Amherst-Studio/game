@@ -218,7 +218,7 @@ namespace Amherst {
                 var renderer=landmark==null?null:landmark.GetComponent<MeshRenderer>();
                 check(renderer!=null&&renderer.enabled&&renderer.gameObject.activeInHierarchy&&
                     landmark.GetComponent<MeshFilter>().sharedMesh==block.details&&
-                    block.details.subMeshCount>16&&block.details.GetIndexCount(16)>=642&&
+                    block.DetailIndexCount(16)>=642&&
                     GeometryUtility.TestPlanesAABB(planes,renderer.bounds),"East court live renderer "+view);
             }
             check(roofs==1&&shops==0&&draws==(far?1:0),"East court duplicate/missing silhouette "+view);

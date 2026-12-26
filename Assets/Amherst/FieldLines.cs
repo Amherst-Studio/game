@@ -11,8 +11,8 @@ namespace Amherst {
 
         // Retain the original campus upload as an A/B control. The source
         // remains authoritative. Any mismatch retains all opaque triangles.
-        Mesh FieldCampus(byte[] packed){
-            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-solidLines")>=0)return ToMesh(packed,-4);
+        SurfaceBuffers FieldCampus(byte[] packed){
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-solidLines")>=0)return DecodeSurface(packed,-4);
             var source=Resources.Load<TextAsset>("FieldLines");
             try{
                 if(!source)throw new InvalidDataException("No support geometry");
@@ -59,14 +59,13 @@ namespace Amherst {
                 filteredLines.RecalculateTangents();
                 filteredLines.UploadMeshData(true);
                 flat.RemoveRange(start,count*3);
-                var school=UploadSurface(buffered,-4);
                 Debug.Log($"AMHERST FilteredPaint original={count} support={n/3}");
-                return school;
+                return buffered;
             }catch(Exception e){
                 if(filteredLines)Destroy(filteredLines);
                 filteredLines=null;
                 Debug.LogWarning("AMHERST FilteredPaint fallback "+e.Message);
-                return ToMesh(packed,-4);
+                return DecodeSurface(packed,-4);
             }finally{
                 if(source)Resources.UnloadAsset(source);
             }

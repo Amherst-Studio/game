@@ -218,7 +218,8 @@ void Ground_float(float3 World,float3 Normal,float4 UV,UnityTexture2D Page,Unity
 #if defined(SHADERGRAPH_PREVIEW) || SHADERPASS==SHADERPASS_META
     s.albedo=SAMPLE_TEXTURE2D(Page.tex,Page.samplerstate,UV.xy).rgb*Tint.rgb;
 #else
-    s.smoothness=lerp(SmoothFrom,SmoothTo,SAMPLE_TEXTURE2D(Mask.tex,Page.samplerstate,UV.xy).a);
+    // DepthNormals reads only the mask. Metal strips the unused base map and its sampler.
+    s.smoothness=lerp(SmoothFrom,SmoothTo,SAMPLE_TEXTURE2D(Mask.tex,Mask.samplerstate,UV.xy).a);
     float damp=Rain9Pool(s.smoothness,SmoothTo);
     #if SHADERPASS==SHADERPASS_FORWARD || SHADERPASS==SHADERPASS_GBUFFER
     GroundApply(World,Normal,UV.xy,Page,Dist,Cell,Tint.rgb,SmoothTo,s);

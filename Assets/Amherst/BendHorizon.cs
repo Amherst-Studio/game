@@ -6,6 +6,8 @@ namespace Amherst {
         // One material per 4,-8 triangle, reusing the actual valley vertices.
         // Never retain a pooled active page. No overlay or depth offset.
         Material bendSlope;
+        MeshRenderer ridgeRenderer;
+        bool ridgePatch;
         const MeshUpdateFlags BendUpload=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
         const int BendWidth=24;
         readonly int[] bendBlank=new int[BendWidth*6],bendElements=new int[BendWidth*BendWidth*6];
@@ -26,13 +28,22 @@ namespace Amherst {
             ridge.SetIndexBufferData(ridgeOrder,0,0,ridgeOrder.Length,BendUpload);
             ridge.subMeshCount=2;
             PublishBendBounds(new Bounds(),0);
-            var renderer=Make(transform,"Pioneer Valley ridgelines",ridge,slope).GetComponent<MeshRenderer>();
-            renderer.sharedMaterials=new[]{slope,bendSlope};
-            renderer.shadowCastingMode=ShadowCastingMode.Off;
+            ridgeRenderer=Make(transform,"Pioneer Valley ridgelines",ridge,slope).GetComponent<MeshRenderer>();
+            ridgeRenderer.sharedMaterials=new[]{slope,slope};
+            ridgeRenderer.shadowCastingMode=ShadowCastingMode.Off;
         }
         void PublishBendBounds(Bounds bounds,int count){
-            ridge.SetSubMesh(0,new SubMeshDescriptor(0,ridgeOrder.Length){bounds=bounds,firstVertex=0,vertexCount=samples.Length},BendUpload);
-            ridge.SetSubMesh(1,new SubMeshDescriptor(ridgeOrder.Length,count){bounds=bounds,firstVertex=0,vertexCount=samples.Length},BendUpload);
+            // Surface Cache tracks a fixed number of material slots per renderer. When the
+            // patch is absent, the second slot draws the last row of the ordinary grid.
+            bool patch=count>0;
+            int split=patch?ridgeOrder.Length:ridgeRow[steps.Length-2];
+            int tail=patch?count:ridgeOrder.Length-split;
+            ridge.SetSubMesh(0,new SubMeshDescriptor(0,split){bounds=bounds,firstVertex=0,vertexCount=samples.Length},BendUpload);
+            ridge.SetSubMesh(1,new SubMeshDescriptor(split,tail){bounds=bounds,firstVertex=0,vertexCount=samples.Length},BendUpload);
+            if(ridgePatch!=patch){
+                ridgePatch=patch;
+                ridgeRenderer.sharedMaterials=new[]{slope,patch?bendSlope:slope};
+            }
         }
         void PublishBendRidge(Vector2Int cell,Bounds bounds){
             // Restore only the previously published rows. A discarded async

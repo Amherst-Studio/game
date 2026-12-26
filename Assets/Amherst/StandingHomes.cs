@@ -8,10 +8,11 @@ namespace Amherst {
         const int StandRing=2,StandBudget=6;
         readonly List<Vector2Int> standing=new List<Vector2Int>();
         readonly Dictionary<int,Material[]> standCoats=new Dictionary<int,Material[]>();
+        readonly int[][] shopSlots=new int[4][];
         Material[] StandCoat(int id){
             if(standCoats.TryGetValue(id,out var mats))return mats;
             mats=new Material[models[id].subMeshCount];
-            for(int k=0;k<mats.Length;k++)mats[k]=k==0?walls:id>=40&&id<=43?fronts[k]:k==1?siding:sashGlass;
+            for(int k=0;k<mats.Length;k++)mats[k]=id>=40&&id<=43?fronts[shopSlots[id-40][k]]:k==0?walls:k==1?siding:sashGlass;
             return standCoats[id]=mats;
         }
         GameObject StandHouse(Transform parent,int id,Matrix4x4 pose){

@@ -208,11 +208,16 @@ namespace Amherst
             density+=dawnMist*(1f/520-1f/1300);
 
             // The eye takes the light of the hour as white, most of it by day; a low sun stays warm.
-            whiteBalance.temperature.Override(Mathf.Lerp(Mathf.Lerp(-21,2,low),0,Mathf.Max(dark,grey)));
+            float warmth=Valley.Off("autumnlight")?Mathf.Lerp(-21,2,low):Mathf.Lerp(3,30,low);
+            whiteBalance.temperature.Override(Mathf.Lerp(warmth,0,Mathf.Max(dark,grey)));
             whiteBalance.tint.Override(Mathf.Lerp(-6.1f,0,Mathf.Max(low,Mathf.Max(dark,grey))));
+            // Compensate after lighting so the sky, lamps and Surface Cache stay in the same units.
+            float daylightEV=Mathf.Lerp(.95f,1.45f,low)*fair*Ramp(-4,6,el);
+            grading.postExposure.Override(Valley.Off("hourexposure")?0:daylightEV-1.15f*dark);
+            grading.contrast.Override(Valley.Off("streetcontrast")?0:Mathf.Lerp(18*fair,9,dark));
             grading.saturation.Override(Mathf.Lerp(-6*shower-8*mist,softNight?-30:-18,dark));
 
-            shade.shadows.Override(new Vector4(1,1,1,.16f*(1-dark)));
+            shade.shadows.Override(new Vector4(1,1,1,Valley.Off("shadecontrast")?.16f*(1-dark):0));
 
             var haze=Color.Lerp(new Color(.62f,.72f,.84f),new Color(.78f,.62f,.5f),low);
             haze=haze*fair+new Color(.6f,.64f,.69f)*skyMix.y+new Color(.47f,.51f,.55f)*shower+new Color(.66f,.69f,.71f)*mist;

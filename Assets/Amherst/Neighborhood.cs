@@ -34,6 +34,7 @@ namespace Amherst
         readonly Matrix4x4[] buffer=new Matrix4x4[1023];
         readonly HashSet<Vector2Int> loopHomes=new HashSet<Vector2Int>();
         readonly Mesh[] localDetails=new Mesh[4];
+        readonly int[] localGlass=new int[4];
         readonly GameObject[] sites=new GameObject[4];
         readonly GameObject[] schoolDistance=new GameObject[3];
         readonly Mesh[] schoolWings=new Mesh[3];
@@ -130,14 +131,10 @@ namespace Amherst
                         Array.Resize(ref packed,2*remain);
                     }
                     Solid8Raw(packed);
-                    localDetails[j]=j==0?FieldCampus(packed):ToMesh(packed,j<3?-4:-1);
-                    sites[j]=Make(transform,"Local scenery",localDetails[j],walls);
+                    var buffers=j==0?FieldCampus(packed):DecodeSurface(packed,j<3?-4:-1);
+                    sites[j]=MakeLandmark(transform,"Local scenery",buffers,out localDetails[j],out var slots);
+                    localGlass[j]=Array.IndexOf(slots,5);
                     if(j==0)AttachFieldLines();
-                    if(localDetails[j].subMeshCount>1){
-                        var mats=new Material[localDetails[j].subMeshCount];
-                        Array.Copy(fronts,mats,mats.Length);
-                        sites[j].GetComponent<MeshRenderer>().sharedMaterials=mats;
-                    }
                 }
             }
             Resources.UnloadAsset(file);
@@ -291,6 +288,12 @@ namespace Amherst
             public WorldData.Tile tile;
             public Material mat;
             public Mesh ground,details,striping,water,bridgeContact,repairs;
+            public int[] detailSlots;
+            public int glassIndex=-1;
+            public uint DetailIndexCount(int slot){
+                int index=Array.IndexOf(detailSlots,slot);
+                return index<0?0:details.GetIndexCount(index);
+            }
             public List<Mesh> bridgeMeshes;
             public List<(int shape,Matrix4x4[] poses)> shingle;
             public List<Vector3> walks;
@@ -341,8 +344,14 @@ namespace Amherst
             groundMix.SetTexture("_Asphalt",Resources.Load<Texture2D>("worn_asphalt_Diffuse"));
             siding=Lit(Resources.Load<Texture2D>("facades"),.13f);
             sashGlass=Lit(Resources.Load<Texture2D>("Sashes"),.59f);
-            foreach(var data in geo.models)
-                models.Add(models.Count>=44&&models.Count<50?null:ToMesh(data,SmallLanding(models.Count)?models.Count-26:models.Count));
+            foreach(var data in geo.models){
+                int id=models.Count;
+                if(id>=40&&id<=43){
+                    var shop=DecodeSurface(data,id);
+                    var slots=shopSlots[id-40]=UsedSlots(shop.groups,shop.groupCount);
+                    models.Add(UploadSurface(shop,id,slots));
+                }else models.Add(id>=44&&id<50?null:ToMesh(data,SmallLanding(id)?id-26:id));
+            }
             foliage=LeafMaterial();
             foreach(var tex in new[]{foliage.GetTexture("_BaseMap"),siding.GetTexture("_BaseMap"),enamel.GetTexture("_BaseMap")}){
                 if(tex==null)continue;
@@ -512,14 +521,31 @@ namespace Amherst
             }else result.order=order;
             return result;
         }
+        // Sparse source slots are material IDs. Only publish slots with triangles to Surface Cache.
+        static int[] UsedSlots(List<int>[] groups,int length){
+            if(groups==null)return new[]{0};
+            int count=0;
+            for(int i=0;i<length;i++)if(groups[i].Count>0)count++;
+            var slots=new int[count];
+            for(int i=0,j=0;i<length;i++)if(groups[i].Count>0)slots[j++]=i;
+            return slots;
+        }
+        GameObject MakeLandmark(Transform parent,string label,SurfaceBuffers b,out Mesh mesh,out int[] slots){
+            slots=UsedSlots(b.groups,b.groupCount);
+            mesh=b.upload!=null?b.upload.Publish(b,slots):UploadSurface(b,-3,slots);
+            var materials=Array.ConvertAll(slots,slot=>fronts[slot]);
+            var go=Make(parent,label,mesh,materials[0]);
+            if(materials.Length>1)go.GetComponent<MeshRenderer>().sharedMaterials=materials;
+            return go;
+        }
         static Mesh ToMesh(byte[] raw,int id=-1)=>UploadSurface(DecodeSurface(raw,id),id);
-        static Mesh UploadSurface(SurfaceBuffers buffers,int id){
+        static Mesh UploadSurface(SurfaceBuffers buffers,int id,int[] slots=null){
             var vertices=buffers.vertices;var uv=buffers.uv;int n=buffers.vertexCount;
             var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16};
             mesh.SetVertices(vertices,0,n);
             if(buffers.groups!=null){
-                mesh.subMeshCount=buffers.groupCount;
-                for(int k=0;k<buffers.groupCount;k++)mesh.SetTriangles(buffers.groups[k],k,false);
+                mesh.subMeshCount=slots?.Length??buffers.groupCount;
+                for(int k=0;k<mesh.subMeshCount;k++)mesh.SetTriangles(buffers.groups[slots==null?k:slots[k]],k,false);
             }else mesh.SetTriangles(buffers.order,0,false);
             mesh.SetUVs(0,uv,0,n);
             if(buffers.normals==null)mesh.RecalculateNormals();
@@ -767,12 +793,8 @@ namespace Amherst
             if(tile.surfaces!=null){
                 block.walks=tile.surfaces.walks;
                 ShopsRead(block,tile.surfaces);
-                block.details=tile.surfaces.upload.Publish(tile.surfaces);
-                var landmark=Make(block.root.transform,"Landmarks",block.details,walls);
-                if(block.details.subMeshCount>1){
-                    var mats=new Material[block.details.subMeshCount];Array.Copy(fronts,mats,mats.Length);
-                    landmark.GetComponent<MeshRenderer>().sharedMaterials=mats;
-                }
+                MakeLandmark(block.root.transform,"Landmarks",tile.surfaces,out block.details,out block.detailSlots);
+                block.glassIndex=Array.IndexOf(block.detailSlots,5);
                 tile.surfaces=null;
             }
             if(cell==new Vector2Int(1,7)){
@@ -1064,14 +1086,13 @@ namespace Amherst
                     bool canopy=(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<brushStart);
                     var args=new RenderParams(trunk?bark:batch.Key>=frondStart?fronds:batch.Key>=highResLeaves?foliage:walls){shadowCastingMode=canopy?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
                     if(batch.Key>=postKit&&batch.Key<postKit+3&&rainPost!=null)args.material=rainPost;
-                    Graphics.RenderMeshInstanced(args,models[batch.Key],0,buffer,count);
                     if(batch.Key>=40&&batch.Key<=43){
-                        for(int k=1;k<models[batch.Key].subMeshCount;k++){
-                            if(models[batch.Key].GetIndexCount(k)==0)continue;
-                            args.material=fronts[k];
+                        var slots=shopSlots[batch.Key-40];
+                        for(int k=0;k<slots.Length;k++){
+                            args.material=fronts[slots[k]];
                             Graphics.RenderMeshInstanced(args,models[batch.Key],k,buffer,count);
                         }
-                    }
+                    }else Graphics.RenderMeshInstanced(args,models[batch.Key],0,buffer,count);
                     if((batch.Key>=24&&batch.Key<40)||SmallLanding(batch.Key)){
                         args.material=siding;
                         Graphics.RenderMeshInstanced(args,models[batch.Key],1,buffer,count);

@@ -36,6 +36,12 @@ namespace Amherst
             bounceLight.lightTransportRenderingLayerMask.Override(~Town.TownLight.CrownLayer);
             // Light goes on from walls that are off screen too: an alley is lit by its other wall.
             bounceLight.lightTransportBouncePatchAllocation.Override(true);
+            // Measuring only: "-giTune noalloc,near,single" switches off one costly part each.
+            var tune=","+LineWord("-giTune")+",";
+            if(tune.Contains(",noalloc,"))bounceLight.lightTransportBouncePatchAllocation.Override(false);
+            if(tune.Contains(",near,")){bounceLight.volumeSize.Override(128);bounceLight.volumeCascadeCount.Override(4);}
+            if(tune.Contains(",single,"))bounceLight.lightTransportMultiBounce.Override(false);
+            if(tune.Contains(",nofar,"))bounceLight.volumeDistanceFallback.Override(false);
             var mirrors=profile.Add<ScreenSpaceReflectionVolumeSettings>();Town.TownLight.Mirrors(mirrors);
             if(Valley.Off("mirrors"))mirrors.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
             else if(!Valley.Off("townglass"))mirrors.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
