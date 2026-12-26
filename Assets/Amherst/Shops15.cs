@@ -292,7 +292,6 @@ namespace Amherst
             if(shops15Glow==null)shops15Glow=Valley.NewMaterial("Unlit");
             if(shops15Glow!=null)
             {
-                shops15Glow.SetColor("_UnlitColor",new Color(1.6f,1.15f,.45f,1f));
                 shops15Glow.SetColor("_BaseColor",new Color(1.6f,1.15f,.45f,1f));
             }
             shops15Blob=Shops15Sphere();
@@ -311,7 +310,7 @@ namespace Amherst
 
         static Mesh Shops15Sphere()
         {
-            var mesh=new Mesh{name="Shop glow"};
+            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="Shop glow"};
             const int seg=8,ring=6;
             var v=new Vector3[(ring+1)*(seg+1)];
             var n=new Vector3[v.Length];

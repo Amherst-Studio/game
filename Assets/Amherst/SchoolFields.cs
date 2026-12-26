@@ -35,6 +35,23 @@ namespace Amherst
             block.grove.RemoveAll(t=>OverSchoolWalk(new Vector2(t.pose.m03,-t.pose.m23)));
         }
         Material[] fieldMats;
+        Texture2D fieldWireMask;
+        Material FieldWireMaterial(){
+            // Sample one diamond repeat. Mips converge to the average wire coverage.
+            const int size=128;
+            fieldWireMask=new Texture2D(size,size,TextureFormat.RGBA32,true,true){
+                wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Trilinear,anisoLevel=8};
+            var pixels=new Color32[size*size];
+            for(int i=0;i<pixels.Length;i++){
+                int x=i%size,y=i/size;
+                bool wire=(x+y+1)%size<12||(x-y+size)%size<12;
+                pixels[i]=new Color32(0,0,0,wire?(byte)240:(byte)0);
+            }
+            fieldWireMask.SetPixels32(pixels);fieldWireMask.Apply(true,true);
+            var wireMat=new Material(Resources.Load<Material>("FieldWire"));
+            wireMat.SetTexture("_BaseMap",fieldWireMask);
+            return wireMat;
+        }
         static readonly string[] fieldSkin={"Cinder","CourtPair","Infield","Softball"};
         void LoadFields(){
             var file=Resources.Load<TextAsset>("SchoolFields");
@@ -45,12 +62,11 @@ namespace Amherst
                 tex.anisoLevel=14;tex.filterMode=FilterMode.Trilinear;tex.wrapMode=TextureWrapMode.Clamp;
                 tex.mipMapBias=-.28f;
                 var mat=new Material(source);
-                mat.SetTexture("_BaseColorMap",tex);
-                mat.SetTextureScale("_DetailMap",j==0?new Vector2(36,18):j==1?new Vector2(7,8):new Vector2(12,12));
-                mat.SetFloat("_DetailAlbedoScale",.84f);mat.SetFloat("_DetailNormalScale",.56f);
+                mat.SetTexture("_BaseMap",tex);
+                mat.SetTextureScale("_DetailAlbedoMap",j==0?new Vector2(36,18):j==1?new Vector2(7,8):new Vector2(12,12));
                 fieldMats[j+1]=mat;
             }
-            fieldMats[5]=new Material(Resources.Load<Shader>("FieldWire"));
+            fieldMats[5]=FieldWireMaterial();
             fieldMats[6]=fleet.WindowMaterial;fieldMats[8]=fleet.ShadeMaterial;
             fieldMats[7]=Lit(Resources.Load<Texture2D>("SchoolLettering"),.34f);
             fieldMats[9]=Lit(swatches,.37f);
@@ -137,6 +153,7 @@ namespace Amherst
             return p.y<941?p.x> -16&&p.x<225:p.x<66;
         }
         void ReleaseFields(){
+            Destroy(fieldWireMask);
             if(fields!=null)foreach(var f in fields)Destroy(f.surface);
             if(fieldMats!=null)for(int j=1;j<fieldMats.Length;j++)if(j!=6&&j!=8)Destroy(fieldMats[j]);
         }

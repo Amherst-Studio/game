@@ -124,7 +124,7 @@ namespace Amherst
             return made;
         }
         void Crash8Cover(Crash8Layer layer,Transform root,string name,Material ink){
-            layer.mesh=new Mesh{name=name,indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
+            layer.mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
             layer.mesh.MarkDynamic();
             layer.go=new GameObject(name){layer=8};
             layer.go.transform.SetParent(root,false);
@@ -647,8 +647,8 @@ namespace Amherst
             crash8Cracks.SetPixels32(web);crash8Cracks.Apply(false,true);
             Material Cut(Texture2D map,float smooth,float metal){
                 var m=Valley.NewMaterial("LitCutout");
-                m.SetTexture("_BaseColorMap",map);m.SetColor("_BaseColor",Color.white);
-                m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",metal);m.SetFloat("_AlphaCutoff",.5f);
+                m.SetTexture("_BaseMap",map);m.SetColor("_BaseColor",Color.white);
+                m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",metal);m.SetFloat("_Cutoff",.5f);
                 return m;
             }
             crash8ScratchInk=Cut(crash8Streaks,.35f,.25f);

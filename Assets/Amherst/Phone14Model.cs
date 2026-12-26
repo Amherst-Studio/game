@@ -55,7 +55,7 @@ namespace Amherst
         static Vector3 V(float[] a)=>new Vector3(a[0],a[2],a[1]);
 
         // Null when there is no model of that name, or it cannot be read.
-        public static Model14 Load(Body14 body){
+        public static Model14 Load(Body14 body,Color paint){
             if(Off)return null;
             string bin=Path.Combine(Folder,body.name+".bin"),text=Path.Combine(Folder,body.name+".json");
             if(!File.Exists(bin)||!File.Exists(text))return null;
@@ -65,7 +65,7 @@ namespace Amherst
                 var data=File.ReadAllBytes(bin);
                 if(data.Length<16||data[0]!='A'||data[1]!='C'||data[2]!='A'||data[3]!='R'||BitConverter.ToUInt32(data,4)!=1||sheet.vertexStride!=Stride*4)
                     throw new InvalidDataException("not a car file of version 1");
-                m.Build(sheet,data);
+                m.Build(sheet,data,paint);
                 m.Fill(sheet,body);
                 return m;
             }catch(Exception e){
@@ -151,7 +151,35 @@ namespace Amherst
             public readonly List<Vector3> p=new List<Vector3>(),n=new List<Vector3>();public readonly List<Vector2> uv=new List<Vector2>();
             public readonly List<int> ids=new List<int>();public readonly Dictionary<long,int> seen=new Dictionary<long,int>();
         }
-        void Build(Sheet sheet,byte[] data){
+        // The colour most of the bodywork has in the file: the friend's own paint takes its place.
+        static Color FilePaint(Sheet sheet,byte[] data){
+            var count=new Dictionary<Color,int>();var most=Color.clear;int top=0;
+            var lod=sheet.lods[0];
+            foreach(var piece in lod.submeshes){
+                if(piece.slot!="paint")continue;
+                for(int i=piece.vertexStart;i<piece.vertexStart+piece.vertexCount;i++){
+                    int at=lod.vertexOffset+(i*Stride+8)*4;
+                    var c=new Color(BitConverter.ToSingle(data,at),BitConverter.ToSingle(data,at+4),BitConverter.ToSingle(data,at+8));
+                    count.TryGetValue(c,out int n);count[c]=++n;
+                    if(n>top){top=n;most=c;}
+                }
+            }
+            return most;
+        }
+        // Read by the probe: the paint as it stands in the palette on the graphics card.
+        int paintCell=-1;
+        internal Color32 PaintNow(){
+            var small=RenderTexture.GetTemporary(Entries,1,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
+            var was=RenderTexture.active;Graphics.Blit(colours,small);RenderTexture.active=small;
+            var t=new Texture2D(Entries,1,TextureFormat.RGBA32,false);t.ReadPixels(new Rect(0,0,Entries,1),0,0);
+            var c=paintCell<0?default(Color32):t.GetPixels32()[paintCell];
+            RenderTexture.active=was;RenderTexture.ReleaseTemporary(small);UnityEngine.Object.Destroy(t);
+            return c;
+        }
+        void Build(Sheet sheet,byte[] data,Color paint){
+            // In linear light, like the colours in the file. Darker shades of the paint stay darker by the same share.
+            Color own=FilePaint(sheet,data),mine=paint.linear;
+            var tint=new Color(mine.r/Mathf.Max(own.r,.0005f),mine.g/Mathf.Max(own.g,.0005f),mine.b/Mathf.Max(own.b,.0005f));
             var parts=new Dictionary<string,Part>();
             foreach(var p in sheet.parts)parts[p.name]=p;
             for(int i=0;i<4;i++)hubs[i]=V(parts[wheelNames[i]].pivot);
@@ -166,6 +194,8 @@ namespace Amherst
             var palette=new Dictionary<(string,int),int>();
             var dust=new Color(.36f,.32f,.27f);
             int Cell(string slot,Color c,float dirt){
+                bool main=slot=="paint"&&dirt<.01f&&Mathf.Abs(c.r-own.r)+Mathf.Abs(c.g-own.g)+Mathf.Abs(c.b-own.b)<.001f;
+                if(slot=="paint")c=new Color(c.r*tint.r,c.g*tint.g,c.b*tint.b,c.a);
                 c=Color.Lerp(c,dust,Mathf.Clamp01(dirt)*.55f);
                 int Q(float v)=>Mathf.Clamp(Mathf.RoundToInt(Mathf.LinearToGammaSpace(Mathf.Clamp01(v))*63),0,63);
                 int r=Q(c.r),g=Q(c.g),b=Q(c.b);
@@ -180,6 +210,7 @@ namespace Amherst
                     return best;
                 }
                 at=palette.Count;palette[(slot,r<<12|g<<6|b)]=at;
+                if(main&&paintCell<0)paintCell=at;
                 if(slot=="glass_band"){int g3=(r+g+b)/9;r=(r+6*g3)/8;g=(g+6*g3)/8;b=(b+6*g3)/8;}     // a dark strip, only just blue
                 baseCells[at]=new Color32((byte)(r*255/63),(byte)(g*255/63),(byte)(b*255/63),(byte)(slot=="glass"?14:slot=="glass_dark"?70:slot=="glass_band"?105:255));
                 var f=Finish(slot);
@@ -228,7 +259,7 @@ namespace Amherst
                 levels[q]=new Level();
                 for(int g=0;g<made.Length;g++){
                     var b=made[g];if(b==null)continue;
-                    var mesh=new Mesh{name=name+" "+q+" "+(Group)g};
+                    var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+q+" "+(Group)g};
                     if(b.p.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
                     mesh.SetVertices(b.p);mesh.SetNormals(b.n);mesh.SetUVs(0,b.uv);mesh.SetTriangles(b.ids,0,true);
                     mesh.UploadMeshData(true);levels[q].mesh[g]=mesh;
@@ -242,16 +273,19 @@ namespace Amherst
             var template=Resources.Load<Material>("AutoFinish");
             Material Make(){
                 var m=new Material(template);
-                m.SetTexture("_BaseColorMap",colours);m.SetTexture("_MaskMap",finish);m.SetTexture("_EmissiveColorMap",glow);m.SetColor("_EmissiveColor",Color.black);
+                m.SetTexture("_BaseMap",colours);m.SetTexture("_MetallicGlossMap",finish);m.SetTexture("_OcclusionMap",finish);m.SetTexture("_EmissionMap",glow);LitGlow.Set(m,Color.black);
                 return m;
             }
-            clear=new Material(Resources.Load<Shader>("Phone14Glass"));clear.SetTexture("_Colours",colours);
+            clear=TownPane.Clear();
+            clear.SetFloat("_Cull",0);
+            clear.SetColor("_BaseColor",Color.white);
+            clear.SetTexture("_BaseMap",colours);
             plain=Make();running=Make();brake=Make();left=Make();right=Make();
             about=$"{triangles} triangles near, {palette.Count} colours";
         }
 
         // ------------------------------------------------------------ drawing
-        static void Glow(Material m,float level){m.SetColor("_EmissiveColor",Color.white*level);}
+        static void Glow(Material m,float level){LitGlow.Set(m,Color.white*level);}
         public void Draw(Camera cam,Plane[] planes,Material glass){
             submitted=0;
             if(!shown){had=false;return;}
@@ -337,11 +371,14 @@ namespace Amherst
         const float DoorLong14=1.35f;
         float Swing14=>Mathf.SmoothStep(0,1,doorTime14/.42f)*(1-Mathf.SmoothStep(0,1,(doorTime14-.78f)/(DoorLong14-.78f)));
         void Swing14Start(int side){doorSide14=side;doorTime14=0;if(rideCar14!=null)rideCar14.holdFor=Mathf.Max(rideCar14.holdFor,DoorLong14+.1f);}
+        // Two friends may drive the same car in different colours.
+        static string ModelKey14(Body14 b,Friends14.Friend14 f)=>b.name+" "+ColorUtility.ToHtmlStringRGB(f.paint);
+        int modelFor14;string modelKey14;
         void ModelStart14(){
             foreach(var f in Friends14.All){
                 var b=Body14.Named(f.drives.car);
-                if(b==null||models14.ContainsKey(b.name))continue;
-                var m=models14[b.name]=Model14.Load(b);
+                if(b==null||models14.ContainsKey(ModelKey14(b,f)))continue;
+                var m=models14[ModelKey14(b,f)]=Model14.Load(b,f.paint);
                 if(m!=null)Debug.Log("AMHERST phone14 model "+b.name+": "+m.about);
             }
         }
@@ -349,7 +386,10 @@ namespace Amherst
         // Asked while the cars of this frame are gathered. True when the friend's car draws itself.
         bool plainCar14;                        // for the test: the town's own body instead, to tell what the model costs
         bool ModelOwn14(Neighbor car,in Matrix4x4 pose){
-            if(plainCar14||!car.ride14||car!=rideCar14||!models14.TryGetValue(body14.name,out var m)||m==null)return false;
+            if(plainCar14||!car.ride14||car!=rideCar14||car.color>=0)return false;
+            // By the car's own paint, not by who is called: a car that is only leaving keeps its colour.
+            if(modelFor14!=car.color){modelFor14=car.color;modelKey14=ModelKey14(body14,Friends14.All[-1-car.color]);}
+            if(!models14.TryGetValue(modelKey14,out var m)||m==null)return false;
             Blink14(out m.blinkRight,out m.blinkLeft);
             m.shown=true;m.inside=aboard14;m.pose=pose;m.travel=car.traveled;m.braking=car.braking;
             m.night=Mathf.Max(Valley.Night,Valley.Rain>.3f?.45f:0);

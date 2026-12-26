@@ -52,8 +52,8 @@ namespace Amherst {
                 if(at!=n||n==0)throw new InvalidOperationException("Incomplete street mesh");
                 bounds.SetMinMax(low,high);
             }
-            public Mesh Publish(SurfaceBuffers b){
-                var m=new Mesh();
+            public Mesh Publish(SurfaceBuffers b,int[] slots){
+                var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 int n=b.vertexCount;
                 bool wide=n>ushort.MaxValue;
                 m.SetVertexBufferParams(n,layout);
@@ -63,7 +63,9 @@ namespace Amherst {
                 m.SetIndexBufferParams(n,wide?IndexFormat.UInt32:IndexFormat.UInt16);
                 if(wide)m.SetIndexBufferData(large,0,0,n,Flags);
                 else m.SetIndexBufferData(small,0,0,n,Flags);
-                m.SetSubMeshes(ranges,0,b.groupCount,Flags);
+                // The packed index buffer already skips empty groups. Match its nonempty ranges.
+                for(int i=0;i<slots.Length;i++)ranges[i]=ranges[slots[i]];
+                m.SetSubMeshes(ranges,0,slots.Length,Flags);
                 m.bounds=bounds;
                 m.UploadMeshData(true);
                 return m;

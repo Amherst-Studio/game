@@ -1,20 +1,14 @@
 using UnityEngine;
 
 namespace Amherst {
-    // True-scale material layers on the town ground (Resources/GroundLayers).
-    // The baked 1024 page stays the large-scale tint. Off with -nogroundlayers
-    // and in classic runs.
+    // True-scale material layers on the town ground (Resources/GroundLayers/Ground.shadergraph, URP Lit).
+    // The baked 1024 page stays the large-scale tint. Each square has a material of its own with its page in it,
+    // so the bounced light sees its real colours.
     public sealed partial class Neighborhood {
-        Shader groundLayerShader;
-        MaterialPropertyBlock groundLayerProps;
+        static readonly int GroundCellId=Shader.PropertyToID("_GroundCell"),GroundDistId=Shader.PropertyToID("_GroundDist");
         void InitGroundLayers(){
             // Leaf mould and moss under trees in place of bare dirt (GroundMix).
             Shader.SetGlobalFloat("_YardLitter",Valley.Off("litter")?0:1);
-            if(Valley.Off("groundlayers"))return;
-            var template=Resources.Load<Material>("GroundLayers/GroundLit");
-            if(template==null||!template.shader.isSupported){Debug.LogWarning("AMHERST groundlayers disabled: no shader");return;}
-            groundLayerShader=template.shader;
-            groundLayerProps=new MaterialPropertyBlock();
             GroundLayerTexture("_GroundAsphalt","worn_asphalt_Diffuse");
             GroundLayerTexture("_GroundAsphaltN","worn_asphalt_nor_gl");
             GroundLayerTexture("_GroundGrit","clean_asphalt");
@@ -34,12 +28,8 @@ namespace Amherst {
             texture.anisoLevel=4;
             Shader.SetGlobalTexture(name,texture);
         }
-        void GroundLayerAttach(Block block,Vector2 origin){
-            if(groundLayerShader!=null)block.mat.shader=groundLayerShader;
-        }
         // After every generator has finished with the distance page.
         void GroundLayerPage(Block block,Vector2 origin){
-            if(groundLayerShader==null)return;
             var page=block.tile.ground;
             if(page!=null){
                 block.groundLayerPage=new Texture2D(Aprons.Side,Aprons.Side,TextureFormat.RGBA32,false,true){
@@ -47,10 +37,8 @@ namespace Amherst {
                 };
                 block.groundLayerPage.LoadRawTextureData(page);block.groundLayerPage.Apply(false,true);
             }
-            groundLayerProps.Clear();
-            groundLayerProps.SetVector("_GroundCell",new Vector4(origin.x,origin.y,page!=null?1:0,0));
-            groundLayerProps.SetTexture("_GroundDist",page!=null?block.groundLayerPage:Texture2D.blackTexture);
-            block.surface.GetComponent<MeshRenderer>().SetPropertyBlock(groundLayerProps);
+            block.mat.SetVector(GroundCellId,new Vector4(origin.x,origin.y,page!=null?1:0,0));
+            block.mat.SetTexture(GroundDistId,page!=null?block.groundLayerPage:Texture2D.blackTexture);
         }
     }
 }

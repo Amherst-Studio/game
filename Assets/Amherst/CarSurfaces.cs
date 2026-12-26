@@ -91,7 +91,7 @@ namespace Amherst {
             int index=(gt?100:0)+key;
             if(carTrim.TryGetValue(index,out var result))return result;
             result=new Material(source){name="Motor pool "+skin};
-            result.SetTexture("_BaseColorMap",SurfaceGrain(skin));
+            result.SetTexture("_BaseMap",SurfaceGrain(skin));
             if(skin!=CarSkin.Hide){
                 result.SetColor("_BaseColor",skin==CarSkin.Rim?new Color(.82f,.84f,.87f):Color.white);
                 result.SetFloat("_Metallic",skin==CarSkin.Sidewall?0:skin==CarSkin.Brake?.61f:.77f);

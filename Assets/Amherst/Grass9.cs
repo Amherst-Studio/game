@@ -402,7 +402,6 @@ namespace Amherst {
             var car=Valley.CarPos;
             Shader.SetGlobalVector("_Grass9Car",new Vector4(car.x,car.z,f.x,f.y));
             Shader.SetGlobalVector("_Grass9CarSize",new Vector4(2.25f,.98f,car.y,1));
-            Shader.SetGlobalVector("_Grass9Wind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
         }
         // Everything built around the camera, for the probe: the map position of every sampled blade root.
         internal void Grass9Sample(List<Vector2> into,List<int> kinds,int every){

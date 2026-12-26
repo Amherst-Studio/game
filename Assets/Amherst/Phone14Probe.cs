@@ -18,14 +18,15 @@ namespace Amherst
             Debug.Log("AMHERST phone14 "+(ok?"PASS":"FAIL")+"  "+place14+": "+what+(detail.Length>0?"  ("+detail+")":""));
         }
         static string F14(float v)=>v.ToString("F1",System.Globalization.CultureInfo.InvariantCulture);
-        IEnumerator Key14(Key k){castTaps.Add(k);yield return null;castTaps.Remove(k);yield return null;}
-        IEnumerator Hold14(Key k,float seconds){castHeld.Add(k);for(float t=0;t<seconds;t+=Time.deltaTime)yield return null;castHeld.Remove(k);}
+        // The car drives on while a key goes down: those frames are looked at too.
+        IEnumerator Key14(Key k){Watch14();castTaps.Add(k);yield return null;Watch14();castTaps.Remove(k);yield return null;Watch14();}
+        IEnumerator Hold14(Key k,float seconds){Watch14();castHeld.Add(k);for(float t=0;t<seconds;t+=Time.deltaTime){yield return null;Watch14();}castHeld.Remove(k);}
         IEnumerator Wait14(Func<bool> until,float seconds){
             for(float t=0;t<seconds&&!until();t+=Time.deltaTime){Watch14();yield return null;while(town.Queued>12){Watch14();yield return null;}}
         }
         // Looked at every frame of a ride.
         int hitCar14,hitParked14,hitWall14,hitWalker14,jump14;Vector2 lastLane14;int lastUid14;string firstHit14="";
-        void Fresh14(){hitCar14=hitParked14=hitWall14=hitWalker14=jump14=0;firstHit14="";lastUid14=0;spawnSeen14=vanishSeen14=0;vanished14="";}
+        void Fresh14(){hitCar14=hitParked14=hitWall14=hitWalker14=jump14=0;firstHit14="";locked14="";lastUid14=0;spawnSeen14=vanishSeen14=0;vanished14="";}
         void Watch14(){
             var c=rideCar14;
             if(c==null){lastUid14=0;return;}
@@ -38,7 +39,9 @@ namespace Amherst
             for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)if(town.Tile(c.lane)!=null&&town.InBuilding(c.lane+right*(x*width*.5f)+c.forward*(z*length*.5f))){Hit(ref hitWall14,"building");x=z=2;}
             for(int i=0;i<Valley.WalkerCount&&i<Valley.Walkers.Length;i++){
                 var d=Valley.Walkers[i].map-c.lane;
-                if(Mathf.Abs(Vector2.Dot(d,right))<width*.5f&&Mathf.Abs(Vector2.Dot(d,c.forward))<length*.5f){Hit(ref hitWalker14,"person");break;}
+                if(Mathf.Abs(Vector2.Dot(d,right))<width*.5f&&Mathf.Abs(Vector2.Dot(d,c.forward))<length*.5f){
+                    if(hitWalker14==0||hitWalker14%10==0)Debug.Log(FormattableString.Invariant($"AMHERST phone14 person {Vector2.Dot(d,c.forward):F2} ahead {Vector2.Dot(d,right):F2} right, walks {Valley.Walkers[i].vel.magnitude:F2} m/s, on the road {Valley.Walkers[i].crossing}; car {c.speed:F2} m/s, still for {block14:F1} s"));
+                    Hit(ref hitWalker14,"person");break;}
             }
             if(!aboard14&&walking){
                 var d=player-c.lane;
@@ -70,6 +73,7 @@ namespace Amherst
             if(exact){player=lastPose=at;floor=null;town.Stream(player,true);}
             yield return Settle(20);
             Fresh14();
+            Debug.Log(FormattableString.Invariant($"AMHERST phone14 {name}: own car at {shellMap.x:F1},{shellMap.y:F1}, player at {player.x:F1},{player.y:F1}"));
             for(int i=0;i<10;i++)yield return null;
         }
         // A point on a proper street between 'least' and 'most' metres off, as the pin.
@@ -120,6 +124,7 @@ namespace Amherst
         void Clean14(){
             Check14("no overlap with cars, people or buildings",hitCar14+hitParked14+hitWall14+hitWalker14==0,$"frames: cars {hitCar14}, parked {hitParked14}, buildings {hitWall14}, people {hitWalker14}. {firstHit14}");
             Check14("moves without jumps",jump14==0,jump14+" frames");
+            Check14("never locked with another car",locked14=="",locked14);
         }
         IEnumerator Fetched14(float seconds=240){
             var from=player;float began=Time.time;
@@ -171,7 +176,12 @@ namespace Amherst
             if(ride14.state!=Ride14.Waiting)yield break;
             yield return GetIn14();
             float began=Time.time;gripWorst14=0;gripTurn14=0;
-            yield return Wait14(()=>{Grip14();return ride14.state!=Ride14.Riding;},320);
+            float told=0,least=Mathf.Infinity;
+            yield return Wait14(()=>{
+                Grip14();
+                if(Time.time-told>30&&rideCar14!=null){told=Time.time;least=Mathf.Min(least,remain14);Debug.Log(FormattableString.Invariant($"AMHERST phone14 {name}: after {Time.time-began:F0} s at {rideCar14.lane.x:F0},{rideCar14.lane.y:F0}, {remain14:F0} m of way left, {Vector2.Distance(rideCar14.lane,goal):F0} m from the pin, {rideCar14.speed:F1} m/s, still for {block14:F1} s, {rideCar14.road.name}{(block14>.5f?" "+passWhy14:"")}"));}
+                return ride14.state!=Ride14.Riding;
+            },320);
             Check14("the friend's hands stay on the turning wheel",driver14!=null&&gripWorst14<.07f,"at most "+F14(gripWorst14*100)+" cm off the rim, wheel turned up to "+F14(gripTurn14)+" degrees");
             float d=rideCar14!=null?Vector2.Distance(rideCar14.lane,goal):-1;
             Check14("it reaches the pin",ride14.state==Ride14.Arriving&&d<75,$"{ride14.state}, {F14(d)} m from the pin after {Time.time-began:F0} s"+(doubled14?", stands in the lane":""));
@@ -188,8 +198,9 @@ namespace Amherst
             if(Valley.Has("-phoneShots")){yield return Shots14();yield break;}
             QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;Time.captureDeltaTime=1/20f;
             clearDay=true;weather=0;rain=0;LightingPreset();Valley.RequestHour(12.5f,true);
-            Files14();
-            string only=Environment.GetEnvironmentVariable("PHONE14_ONLY");
+            Files14();Paint14Check();
+            var args=Environment.GetCommandLineArgs();int named=Array.IndexOf(args,"-phoneOnly");
+            string only=named>=0&&named+1<args.Length?args[named+1]:null;    // e.g. -phoneOnly mall,lot
             bool Want(string n)=>string.IsNullOrEmpty(only)||only.Contains(n);
             if(Want("downtown"))yield return Ride14Whole("downtown",new Vector2(-380,1560),false);
             if(Want("umass"))yield return Ride14Whole("UMass",new Vector2(-1155,83),false);
@@ -220,8 +231,42 @@ namespace Amherst
                 yield return Ride14Whole("far from a road",wild,true);
             }
             if(Want("extra")){yield return Extras14();}
+            if(Want("corner"))for(int i=0;i<12;i++)yield return Corner14(i);
             if(Want("cost"))yield return Cost14();
             Debug.Log($"AMHERST phone14 result: {passed14} passed, {failed14} failed");
+        }
+        // The corner where the friend's car and a town car once stood body against body. That hangs on the moment, so again
+        // and again, a few seconds later each time: by turns getting out on the way and letting the car wait for nobody.
+        IEnumerator Corner14(int n){
+            string name="corner "+(n+1)+(n%2==0?", let me out here":", walking away");
+            var at=new Vector2(-399,1592);float near=999;
+            yield return Stand14(name,new Vector2(-380,1560),false);
+            yield return Wait14(()=>false,n*3.7f);
+            yield return Ask14(1);yield return Wait14(()=>ride14.state==Ride14.Waiting||ride14.state==Ride14.Failed,260);
+            if(ride14.state!=Ride14.Waiting){Check14("the car came",false,ride14.state.ToString());yield break;}
+            bool Seen(bool done){if(rideCar14!=null&&!stand14)near=Mathf.Min(near,Vector2.Distance(rideCar14.lane,at));return done;}
+            if(n%2==0){
+                yield return GetIn14();yield return Wait14(()=>Seen(!pending14&&s14>150),60);
+                var asked=player;float metres=s14;yield return Key14(Key.F);
+                yield return Wait14(()=>Seen(ride14.state==Ride14.Arriving),60);
+                Check14("stops at the next good spot",ride14.state==Ride14.Arriving&&Vector2.Distance(asked,player)<170,ride14.state+", "+F14(metres)+" m driven, then "+F14(Vector2.Distance(asked,player))+" m on");
+                yield return GetOut14();
+            }else yield return Wait14(()=>Seen(ride14.state!=Ride14.Waiting),200);
+            yield return Wait14(()=>Seen(rideCar14==null),n%2==0?1:120);
+            yield return Leaves14();Clean14();
+            Debug.Log(FormattableString.Invariant($"AMHERST phone14 {name}: came within {near:F1} m of the corner, backed up {backedUp14} times so far"));
+        }
+        // The paint of friends.json on the model itself, read back from the graphics card; and that another colour would take.
+        void Paint14Check(){
+            place14="paint";
+            void Look(string what,Model14 m,Color want){
+                if(m==null){Check14(what,false,"no model");return;}
+                Color32 a=m.PaintNow(),b=want;
+                Check14(what,Mathf.Abs(a.r-b.r)<=4&&Mathf.Abs(a.g-b.g)<=4&&Mathf.Abs(a.b-b.b)<=4,$"#{ColorUtility.ToHtmlStringRGB(a)} on the car, #{ColorUtility.ToHtmlStringRGB(b)} asked for");
+            }
+            var f=Friends14.All[0];var body=Body14.Named(f.drives.car);
+            models14.TryGetValue(ModelKey14(body,f),out var own);Look("the car has the colour of friends.json",own,f.paint);
+            Color other=new Color32(40,70,120,255);var second=Model14.Load(body,other);Look("another friend's colour takes as well",second,other);second?.Release();
         }
         void Files14(){
             place14="friends.json";

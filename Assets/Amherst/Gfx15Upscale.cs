@@ -1,100 +1,77 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.HighDefinition;
+using UnityEngine.Rendering.Universal;
 
-// Upscalers through HDRP's own framework (IUpscaler). DLSS and FSR come with Unity's NVIDIA and AMD modules and are
-// registered by the render pipeline only where they can exist; everything here asks at run time and by name, so the
-// Mac build needs none of them. HDRP does the jitter, the texture sharpness bias and the resolution; the HUD is drawn
-// after it at full size.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        internal static readonly string[] Gfx15Modes={"Off","Native AA","Quality","Balanced","Performance","Ultra performance"};
-        static readonly float[] Gfx15Percent={100,100,66.7f,58.8f,50,33.4f};
-        const string Gfx15Taau="taau";
-        internal struct Gfx15Upscaler{public string id,name;}
-        readonly List<Gfx15Upscaler> gfx15Upscalers=new List<Gfx15Upscaler>();
-        static readonly (string id,string name)[] Gfx15Known={
-            ("nvidia.dlss4","DLSS"),("amd.fsr4","FSR 4"),("amd.fsr3","FSR 3"),("apple.metalfx-temporal","MetalFX"),("unity.stp","STP")};
-        List<string> gfx15Names,gfx15NamesWere;
-        static float gfx15Scale=100;
+        internal static readonly string[] Gfx15Modes={"Off","Native resolution","Quality","Balanced","Performance","Ultra performance"};
+        static readonly float[] Gfx15Scale={1,1,.667f,.588f,.5f,.334f};
+        static readonly string[] Gfx15AA={"Off","FXAA","SMAA","TAA"};
+        static readonly AntialiasingMode[] Gfx15Filters={
+            AntialiasingMode.None,AntialiasingMode.FastApproximateAntialiasing,
+            AntialiasingMode.SubpixelMorphologicalAntiAliasing,AntialiasingMode.TemporalAntiAliasing};
+        readonly List<(string id,string name)> gfx15Upscalers=new List<(string,string)>();
+        UniversalRenderPipeline gfx15Pipeline;
+        UniversalRenderPipelineAsset gfx15Asset;
+        Action gfx15Restore;
 
-        // The pipeline keeps its upscalers to itself: internal fields, read by reflection (Mono player).
-        static object Gfx15Framework(){
-            var pipeline=RenderPipelineManager.currentPipeline as HDRenderPipeline;
-            return pipeline==null?null:typeof(HDRenderPipeline).GetField("upscaling",BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public)?.GetValue(pipeline);
-        }
         void Gfx15FindUpscalers(){
+            // TownURP starts at native resolution with scaling disabled. Save shared asset values for editor play mode.
+            var asset=gfx15Asset;
+            float scale=asset.renderScale,sharp=asset.fsrSharpness,far=asset.shadowDistance,two=asset.cascade2Split;
+            bool sharpen=asset.fsrOverrideSharpness;
+            int resolution=asset.mainLightShadowmapResolution,cascades=asset.shadowCascadeCount;
+            var four=asset.cascade4Split;
+            var aa=lensData.antialiasing;
+            gfx15Restore=()=>{
+                if(asset){
+                    asset.renderScale=scale;asset.fsrOverrideSharpness=sharpen;asset.fsrSharpness=sharp;
+                    asset.shadowDistance=far;asset.mainLightShadowmapResolution=resolution;
+                    asset.shadowCascadeCount=cascades;asset.cascade2Split=two;asset.cascade4Split=four;
+                }
+                if(lensData)lensData.antialiasing=aa;
+                if(gfx15Pipeline!=null&&gfx15Pipeline==RenderPipelineManager.currentPipeline)gfx15Pipeline.SetUpscaler("unity.auto");
+            };
+            Gfx15BindPipeline();
+        }
+        void Gfx15BindPipeline(){
+            gfx15Pipeline=RenderPipelineManager.currentPipeline as UniversalRenderPipeline;
             gfx15Upscalers.Clear();
-            try{
-                if(Gfx15Framework() is Upscaling frame)foreach(var known in Gfx15Known){
-                    var one=frame.GetIUpscalerById(known.id);
-                    if(one!=null&&one.isSupportedOnDevice)gfx15Upscalers.Add(new Gfx15Upscaler{id=known.id,name=known.name});
-                    else if(testing)Debug.Log($"AMHERST gfx: {known.name} {(one==null?"is not in this build":"is not supported by this computer")}");
-                }else Debug.LogWarning("AMHERST gfx: the upscaling framework was not found");
-            }catch(Exception e){Debug.LogWarning("AMHERST gfx: upscalers unreadable: "+e.Message);}
-            gfx15Upscalers.Add(new Gfx15Upscaler{id=Gfx15Taau,name="TAA upscaling"});
-            var settings=((HDRenderPipelineAsset)GraphicsSettings.currentRenderPipeline).currentPlatformRenderPipelineSettings.dynamicResolutionSettings;
-            gfx15Names=settings.advancedUpscalerNames;            // the asset's own list, which the pipeline reads every frame
-            gfx15NamesWere=new List<string>(gfx15Names);
-            if(!settings.enabled)Debug.LogWarning("AMHERST gfx: dynamic resolution is off in the pipeline asset, no upscaler can run");
-            DynamicResolutionHandler.SetDynamicResScaler(()=>gfx15Scale,DynamicResScalePolicyType.ReturnsPercentage);
+            gfx15Upscalers.Add(("unity.auto","Auto"));
+            if(gfx15Pipeline==null)return; // first render may follow PlayStart
+            // Registration alone does not guarantee device support in Core's SetActiveUpscaler.
+            foreach(string id in gfx15Pipeline.availableUpscalerIds){
+                switch(id){
+                    case "unity.bilinear":gfx15Upscalers.Add((id,"Bilinear"));break;
+                    case "unity.point":gfx15Upscalers.Add((id,"Nearest"));break;
+                    case "amd.fsr1":if(FSRUtils.IsSupported())gfx15Upscalers.Add((id,"FSR 1"));break;
+                    case "unity.stp":if(STP.IsSupported())gfx15Upscalers.Add((id,"STP"));break;
+                }
+            }
         }
-        void Gfx15UpscaleEnd(){
-            if(gfx15Names!=null){gfx15Names.Clear();gfx15Names.AddRange(gfx15NamesWere);}
-            if(gfx15Lens!=null)gfx15Lens.allowDynamicResolution=false;
-        }
-        string Gfx15UpscalerId(){
-            foreach(var u in gfx15Upscalers)if(u.id==gfx15.upscaler)return u.id;
-            return gfx15Upscalers.Count>0?gfx15Upscalers[0].id:Gfx15Taau;
-        }
-        string Gfx15UpscalerName(){
-            string id=Gfx15UpscalerId();
-            foreach(var u in gfx15Upscalers)if(u.id==id)return u.name;
-            return id;
-        }
+        int Gfx15Index()=>Mathf.Max(0,gfx15Upscalers.FindIndex(u=>u.id==gfx15.upscaler));
+        string Gfx15UpscalerId()=>gfx15Upscalers[Gfx15Index()].id;
+        string Gfx15UpscalerName()=>gfx15Upscalers[Gfx15Index()].name;
         void Gfx15Upscale(){
-            string id=Gfx15UpscalerId();
-            bool on=gfx15.mode>0&&!(id==Gfx15Taau&&gfx15.mode==1);
-            gfx15Lens.taaSharpenStrength=gfx15.sharp;
-            gfx15Scale=Gfx15Percent[gfx15.mode];
-            gfx15Names.Clear();
-            if(on&&id!=Gfx15Taau){
-                gfx15Names.Add(id);
-                try{Gfx15Quality(id);}catch(Exception e){Debug.LogWarning("AMHERST gfx: "+id+" options: "+e.Message);}
+            string id=gfx15.mode==0?"unity.auto":Gfx15UpscalerId();
+            if(gfx15Pipeline!=null&&!gfx15Pipeline.SetUpscaler(id)){
+                Debug.LogWarning("AMHERST gfx: unavailable upscaler "+id);
+                gfx15.upscaler=id="unity.auto";
+                gfx15Pipeline.SetUpscaler(id);
             }
-            if(id==Gfx15Taau)DynamicResolutionHandler.SetUpscaleFilter(lens,DynamicResUpscaleFilter.TAAU);
-            gfx15Lens.allowDynamicResolution=on;
+            gfx15Asset.renderScale=Gfx15Scale[gfx15.mode];
+            gfx15Asset.fsrOverrideSharpness=id=="amd.fsr1";
+            gfx15Asset.fsrSharpness=gfx15.sharp;
+            lensData.antialiasing=id=="unity.stp"?AntialiasingMode.TemporalAntiAliasing:Gfx15Filters[gfx15.aa];
+            CutHistory();
         }
-        void Gfx15Quality(string id){
-            var frame=(Upscaling)Gfx15Framework();
-            var options=frame.GetGlobalOptions(frame.GetIUpscalerById(id));
-            if(options==null)return;
-            options.injectionPoint=DynamicResolutionHandler.UpsamplerScheduleType.BeforePost;
-            options.resolutionMode=UpscalerResolutionMode.QualityMode;
-            foreach(var part in options.GetType().GetProperties()){
-                if(part.PropertyType.IsEnum&&part.Name.EndsWith("QualityMode",StringComparison.Ordinal)){
-                    string want=id.StartsWith("nvidia",StringComparison.Ordinal)
-                        ?new[]{"","DLAA","MaximumQuality","Balanced","MaximumPerformance","UltraPerformance"}[gfx15.mode]
-                        :new[]{"","NativeAA","Quality","Balanced","Performance","UltraPerformance"}[gfx15.mode];
-                    part.SetValue(options,Enum.Parse(part.PropertyType,want));
-                }else if(part.Name=="enableSharpening")part.SetValue(options,gfx15.sharp>.01f);
-                else if(part.Name=="sharpness")part.SetValue(options,gfx15.sharp);
-            }
-        }
-        // What really ran in the last frame, from the pipeline itself: for the menu's live line and the log.
         string Gfx15Running(){
-            var handler=DynamicResolutionHandler.instance;
-            string active="none";
-            const BindingFlags inside=BindingFlags.Instance|BindingFlags.NonPublic;
-            if((bool)typeof(HDAdditionalCameraData).GetField("cameraCanRenderIUpscaler",inside).GetValue(gfx15Lens))active=((Upscaling)Gfx15Framework()).activeUpscaler?.name??"none";
-            else if(gfx15Lens.allowDynamicResolution)active="TAAU";
-            var hd=HDCamera.GetOrCreate(lens);
-            return FormattableString.Invariant($"{active}, {hd.actualWidth}x{hd.actualHeight} to {lens.pixelWidth}x{lens.pixelHeight}");
+            string active=gfx15.mode==0?"Native":gfx15Pipeline?.activeUpscalerName;
+            return FormattableString.Invariant($"{active} / {gfx15Asset.renderScale:P0} / output {lens.pixelWidth}x{lens.pixelHeight}");
         }
     }
 }

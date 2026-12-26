@@ -253,7 +253,8 @@ namespace Amherst
                 return lo;
             }
             internal Vector2 Sample(float d,out float heading,out int onLeg,out bool reverse){
-                if(d<=0||s.Count<2){heading=yaw.Count>0?yaw[0]:0;onLeg=leg.Count>0?leg[0]:0;reverse=false;return p.Count>0?p[0]:default;}
+                if(d<=0||s.Count<2){heading=yaw.Count>0?yaw[0]:0;onLeg=leg.Count>0?leg[0]:0;reverse=false;
+                    return p.Count>0?p[0]+(d<0?Direction(heading)*d:default):default;}     // before the start: straight back, for a car that backs up
                 int i=Slot(d);
                 float span=s[i+1]-s[i],t=span>.0001f?Mathf.Clamp01((d-s[i])/span):1;
                 heading=yaw[i]+Angle(yaw[i],yaw[i+1])*t;onLeg=leg[i+1];reverse=back[i+1];
