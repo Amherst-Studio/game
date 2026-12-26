@@ -185,13 +185,16 @@ namespace Amherst
                 return;
             }
             if(homes16Open)return;
-            if(Valley.Paused||Valley.Testing&&!homes16Probe)return;
+            if(Valley.Paused||Valley.Testing&&!homes16Probe&&!Pad16.Testing)return;
             if(homes16Game.Homes16PhoneUp||homes16Game.Homes16Aboard||homes16Game.Homes16PhoneOver)return;
             homes16Near=Homes16Find();
             if(homes16Near<0)return;
             if(homes16Game.Homes16Mask(Key.E))return;
-            if((!Valley.Testing||homes16Probe)&&homes16Game.Homes16Tap(Key.E))Homes16Open(homes16Near);
+            if((!Valley.Testing||homes16Probe||Pad16.Testing)&&homes16Game.Homes16Tap(Key.E))Homes16Open(homes16Near);
         }
+
+        internal static bool Pad16MenuUp=>homes16Live!=null&&homes16Live.homes16Open;
+        internal static void Pad16CloseMenu(){if(homes16Live!=null)homes16Live.Homes16Close();}
 
         void Homes16WatchJump()
         {

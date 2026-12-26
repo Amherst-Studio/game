@@ -34,7 +34,7 @@ namespace Amherst
                 Homes16Fill(26f,132f,3f,36f,Homes16Gold);
                 homes16Prompt=homes16NameLine[homes16Near];
                 Homes16Text(homes16Prompt,40f,132f,200f,36f,16,Homes16Milk,homes16Bold,TextAnchor.MiddleLeft);
-                Homes16Text("E",250f,132f,44f,36f,16,Homes16Gold,homes16Bold,TextAnchor.MiddleRight);
+                Homes16Text(Pad16.Text("E"),194f,132f,100f,36f,16,Homes16Gold,homes16Bold,TextAnchor.MiddleRight);
             }
             int till=Homes16TillSum();
             if(till>0)
@@ -86,7 +86,7 @@ namespace Amherst
             Homes16Fill(left,top,wide,tall,Homes16Ink);
             var place=Homes16Places.All[homes16Near];
             Homes16Text(place.name,left+28f,top+8f,wide-160f,64f,42,Homes16Gold,homes16Script,TextAnchor.MiddleLeft);
-            Homes16Text("ESC   CLOSE",left+wide-150f,top+28f,122f,28f,14,Homes16Muted,homes16Bold,TextAnchor.MiddleRight);
+            Homes16Text(Pad16.Text("ESC   CLOSE"),left+wide-150f,top+28f,122f,28f,14,Homes16Muted,homes16Bold,TextAnchor.MiddleRight);
             Homes16Fill(left+28f,top+78f,wide-56f,1f,Homes16Muted);
             int cash=homes16Game.StreetCash;
             if(homes16MenuCash!=cash){homes16MenuCash=cash;homes16MenuCashText="Cash  $"+cash;}
@@ -249,7 +249,7 @@ namespace Amherst
             bool hover=r.Contains(Event.current.mousePosition);
             Homes16Fill(r.x,r.y,r.width,r.height,hover?Homes16Milk:bright?Homes16Gold:new Color(.16f,.232f,.26f));
             Homes16Text(s,r.x,r.y,r.width,r.height,16,hover||bright?Homes16Ink:Homes16Milk,homes16Bold,TextAnchor.MiddleCenter);
-            return GUI.Button(r,GUIContent.none,GUIStyle.none);
+            return GUI.Button(r,GUIContent.none,GUIStyle.none)||Pad16.Press(s,r);
         }
     }
 }

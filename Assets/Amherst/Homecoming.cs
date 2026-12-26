@@ -548,9 +548,9 @@ namespace Amherst
                 }else if(!walking&&Mathf.Abs(speed)>1){
                     gaze+=Angle(gaze,0)*Mathf.Min(1,dt*3.2f);
                     pitch=Mathf.Lerp(pitch,0,dt*3);
-                }
-                float gas=(Held(Key.W)||Held(Key.UpArrow)?1:0)-(Held(Key.S)||Held(Key.DownArrow)?1:0);
-                float turn=(Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0);
+                } Pad16.Look(this,dt);
+                float gas=Pad16.Gas((Held(Key.W)||Held(Key.UpArrow)?1:0)-(Held(Key.S)||Held(Key.DownArrow)?1:0));
+                float turn=Pad16.Turn((Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0));
                 if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
                 InputHooks(dt,ref gas,ref turn);
                 if(coop16Menu)gas=turn=0;

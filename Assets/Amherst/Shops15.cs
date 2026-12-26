@@ -193,12 +193,15 @@ namespace Amherst
             }
             if(shops15Painted)Shops15KeepPaint();
             if(shops15Open)return;
-            if(Valley.Paused||Valley.Testing&&!shops15Probe)return;
+            if(Valley.Paused||Valley.Testing&&!shops15Probe&&!Pad16.Testing)return;
             if(shops15Game.Shops15PhoneUp||shops15Game.Shops15Aboard)return;
             shops15Near=Shops15Find();
             if(shops15Near<0)return;
-            if((!Valley.Testing||shops15Probe)&&shops15Game.Shops15Tap(Key.E))Shops15Open(shops15Near);
+            if((!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.Shops15Tap(Key.E))Shops15Open(shops15Near);
         }
+
+        internal static bool Pad16MenuUp=>shops15Live!=null&&shops15Live.shops15Open;
+        internal static void Pad16CloseMenu(){if(shops15Live!=null)shops15Live.Shops15Close();}
 
         void Shops15Income()
         {

@@ -27,6 +27,7 @@ namespace Amherst
         readonly Radar15Map radar15Map=new Radar15Map();
         readonly List<Vector2> radar15WayRoute=new List<Vector2>(64);
         readonly List<Vector2> radar15Shop=new List<Vector2>(48);
+        readonly List<Vector2> radar15Events=new List<Vector2>(4);
         GUIStyle radar15Label;
         Font radar15Normal,radar15Bold;
         Texture2D radar15Dot,radar15Arrow;
@@ -511,6 +512,8 @@ namespace Amherst
             for(int i=0;i<radar15Shop.Count;i++)
                 Radar15Mark(radar15Shop[i],player,heading,x,y,w,h,new Color(.86f,.78f,.52f),3.4f,false);
             for(int i=0;i<4;i++)if(game.Coop16Player(i,out var at,out var colour))Radar15Mark(at,player,heading,x,y,w,h,colour,5.5f,true);
+            Events16Host.Events16Marks(radar15Events);
+            for(int i=0;i<radar15Events.Count;i++)Radar15Mark(radar15Events[i],player,heading,x,y,w,h,Radar15Mint,5.5f,true);
 
         }
 

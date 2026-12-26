@@ -329,8 +329,8 @@ namespace Amherst
             if(triumphState==TriumphState.Riding&&up14&&triumphBike.Speed>=8)Lower14();
             float gas=0,way=0;bool rear=false,push=false;
             if(triumphState==TriumphState.Riding){
-                gas=(Held(Key.W)||Held(Key.UpArrow)?1:0)-(Held(Key.S)||Held(Key.DownArrow)?1:0);
-                way=(Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0);
+                gas=Pad16.Gas((Held(Key.W)||Held(Key.UpArrow)?1:0)-(Held(Key.S)||Held(Key.DownArrow)?1:0));
+                way=Pad16.Turn((Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0));
                 rear=Held(Key.Space);push=Held(Key.LeftShift)||Held(Key.RightShift);
                 pace=0;move10Live=false;
             }
