@@ -1,73 +1,415 @@
 {
- "id": "vega_tow", "rank": 21, "kind": "mission", "title": "The Valet of Russellville Road",
- "blurb": "Chapter One Finale. Sterling cut off the garage's credit line, due at sundown. Posy Marrowfat has a stalled sedan on Russellville Road and cash in her apron if Vega & Cousin can bring it home.",
- "giver": "candido", "hours": [14, 18], "hour": 16, "weather": "overcast", "cash": 75, "tip": 35, "unlock": ["wrench_brass"],
- "needs": ["driver"],
- "offer": {"by": "phone", "after": ["vega_pitch"], "message": "Partner, emergency! Sterling bought our parts supplier's note and wants cash by dusk or he locks our doors! Posy Marrowfat just rang: her uncle's sedan died out on Russellville Road and she's paying cash up front. Meet me at the garage!", "yes": "On my way to Boltwood.", "no": "Hold him off without me."},
- "actors": [
-  {"id": "candido", "person": "candido", "at": "cover"},
-  {"id": "tomas", "person": "tomas", "at": "field_walk"},
-  {"id": "posy", "person": "posy", "at": "field_walk"},
-  {"id": "broken", "vehicle": "sedan", "driver": "tomas", "at": "field_car"}
+ "id": "vega_tow",
+ "rank": 21,
+ "kind": "mission",
+ "title": "Dead on Russellville Road",
+ "blurb": "Sterling bought the garage's debt and wants it paid by five. Posy Marrowfat has a dead sedan on Russellville Road, a roll of cash, and no patience.",
+ "giver": "candido",
+ "hours": [
+  14,
+  18
  ],
- "cargo": {"id": "meter", "name": "Tomas's vacuum gauge", "bump": [2.2, 0.075], "lean": [0.46, 0.24]},
- "barks": {
-  "hit": [["candido", "Mind the glass on Tomas's gauge! It's from 1979!"], ["tomas", "Easy up there, my bumper is held on with baling twine!"]],
-  "lean": [["candido", "Too sharp! The little brass needle is doing cartwheels!"]],
-  "late": [["candido", "Look at the sky! Five o'clock is chasing us!"]],
-  "again": [["tomas", "Turn her over once more. We don't quit on Russellville Road."]]
+ "hour": 16,
+ "weather": "overcast",
+ "cash": 75,
+ "tip": 35,
+ "unlock": [
+  "wrench_brass"
+ ],
+ "needs": [
+  "driver"
+ ],
+ "offer": {
+  "by": "phone",
+  "after": [
+   "vega_pitch"
+  ],
+  "message": "Blaine bought our parts debt. Cash by five or he padlocks the shop. Posy Marrowfat's uncle's sedan died out on Russellville Road and she pays cash. Tomas just swept the floor. He never sweeps. Get to the garage.",
+  "yes": "On my way. Hide the pen.",
+  "no": "That's a family problem."
  },
- "wreck": "The rescue car needs rescuing. Posy is offering everybody a raw carrot for their nerves.",
- "timer": "Five o'clock struck before the coil arrived. Sterling is already measuring Boltwood Walk for decorative planters.",
+ "actors": [
+  {
+   "id": "candido",
+   "person": "candido",
+   "at": "cover"
+  },
+  {
+   "id": "tomas",
+   "person": "tomas",
+   "at": "field_walk"
+  },
+  {
+   "id": "posy",
+   "person": "posy",
+   "at": "field_walk"
+  },
+  {
+   "id": "broken",
+   "vehicle": "sedan",
+   "driver": "tomas",
+   "at": "field_car"
+  }
+ ],
+ "cargo": {
+  "id": "meter",
+  "name": "Tomas's vacuum gauge",
+  "bump": [
+   2.2,
+   0.075
+  ],
+  "lean": [
+   0.46,
+   0.24
+  ]
+ },
+ "barks": {
+  "hit": [
+   [
+    "candido",
+    "That gauge is from 1979! He loves it more than me!"
+   ],
+   [
+    "tomas",
+    "Hit one more thing and this bumper's yours. It's only twine."
+   ]
+  ],
+  "lean": [
+   [
+    "candido",
+    "Slower! I've got glass in my lap and no health insurance!"
+   ]
+  ],
+  "late": [
+   [
+    "candido",
+    "It's almost five! He's the type who shows up early!"
+   ]
+  ],
+  "again": [
+   [
+    "tomas",
+    "Do it again. Better, or with somebody else driving."
+   ]
+  ]
+ },
+ "wreck": "You wrecked the rescue car. Posy has two dead cars out here now and she's charging rent.",
+ "timer": "Too late, it's past five. Sterling padlocked the garage and had his picture taken with the lock.",
  "steps": [
-  {"id": "pickup_candido", "goal": "Pick up Candido outside the Boltwood Walk garage",
-   "need": [{"is": "drive", "types": ["car"]}, {"is": "at", "place": "cover", "radius": 10, "stop": true}]},
-  {"id": "board", "goal": "Wait for Candido and the diagnostic kit", "set": {"candido": "ride"},
-   "say": [["candido", "Tomas bicycled out ahead to look under the bonnet. I've got his glass vacuum gauge on my lap, so drive smooth!"]],
-   "need": [{"is": "aboard", "actor": "candido"}]},
-  {"id": "to_field", "goal": "Drive Candido and the gauge out to Russellville Road", "checkpoint": true, "cargo": "load",
-   "say": [["candido", "Russellville Road, west side of town. Sterling thinks because he wears Italian loafers he can squeeze a family shop out in an afternoon."],
-    ["candido", "You know what Posy said when Sterling's roadside app told her Russellville Road was 'outside their lifestyle zone'? I cannot repeat it, there were turnip metaphors.", 18],
-    ["candido", "Funny thing. Twelve years in L.A. I kept waiting to feel important. Out here, keeping one neighbour's car out of a ditch feels ten feet tall.", 42],
-    ["candido", "By the way, Posy said Hattie Crumhorn already recommended us from the library steps! Those plain-ink cards worked!", 64, "vega_stroll"],
-    ["candido", "Posy also mentioned you haul squash like an angel. High praise from a woman who names her butternuts.", 84, "squash"]],
-   "need": [{"is": "aboard", "actor": "candido"}, {"is": "at", "place": "field", "radius": 12, "stop": true}],
+  {
+   "id": "pickup_candido",
+   "goal": "Pick up Candido at the Boltwood Walk garage",
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "cover",
+     "radius": 10,
+     "stop": true
+    }
+   ]
+  },
+  {
+   "id": "board",
+   "goal": "Wait for Candido to load the gauge",
+   "set": {
+    "candido": "ride"
+   },
+   "say": [
+    [
+     "candido",
+     "Tomas went ahead on his bicycle. A mechanic, on a bicycle. That's how bad it is. His gauge is glass, drive nice."
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "candido"
+    }
+   ]
+  },
+  {
+   "id": "to_field",
+   "goal": "Drive Candido and the gauge to Russellville Road",
+   "checkpoint": true,
+   "cargo": "load",
+   "say": [
+    [
+     "candido",
+     "Russellville Road, west side of town. Blaine thinks he can sink that shop in one afternoon. Amateur. Give me the books, I'd do it by lunch."
+    ],
+    [
+     "candido",
+     "Posy tried Blaine's roadside app first. They said Russellville Road is 'outside our lifestyle zone'. She told them exactly where to park their zone. I took notes.",
+     18
+    ],
+    [
+     "candido",
+     "In L.A. this producer hands me his keys, says, 'You're the best, Kevin.' I was Kevin for two years. Out here, at least they hate me by name.",
+     42
+    ],
+    [
+     "candido",
+     "Hattie Crumhorn sent Posy our way. She's pushing our cards on the library steps. Says we're crooks, but we're her crooks.",
+     64,
+     "vega_stroll"
+    ],
+    [
+     "candido",
+     "Posy says you hauled her squash and didn't bruise it. From her that's a love letter. Everybody else she sues.",
+     84,
+     "squash"
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "candido"
+    },
+    {
+     "is": "at",
+     "place": "field",
+     "radius": 12,
+     "stop": true
+    }
+   ],
    "fail": [
-    {"is": "cargo", "below": 0.15, "text": "Tomas's 1979 vacuum gauge shattered in Candido's lap."},
-    {"is": "near", "actor": "candido", "min": 80, "hold": 10, "warn": "Candido is still back there", "text": "You left Candido and the toolbag back at the kerb."}
-   ]},
-  {"id": "posy", "goal": "Step out and check in with Posy by the stalled sedan", "checkpoint": true, "cargo": "unload", "set": {"candido": "stand:field_walk"},
-   "say": [["posy", "There you are! Tomas has his head under the bonnet. It coughed twice, smelled like wet hay and gave up."],
-    ["tomas", "Cracked ignition coil! Old Arthur at the Mill District yard is holding a dry one at the gate, if you can fetch it before five!"]],
-   "need": [{"is": "foot"}, {"is": "talk", "actor": "posy"}]},
-  {"id": "fetch_coil", "goal": "Race down to the Mill District for the spare coil", "checkpoint": true, "timer": 380,
-   "say": [["tomas", "Mill District gate and straight back! I'll file the points clean while you drive!"],
-    ["candido", "Fly, partner, fly! Metaphorically! Keep all four tyres on Massachusetts!", 14]],
-   "need": [{"is": "drive", "types": ["car"]}, {"is": "at", "place": "mill", "radius": 12, "stop": true}]},
-  {"id": "bring_coil", "goal": "Got the coil at the gate! Rush it back to Russellville Road", "checkpoint": true, "timer": 360,
-   "say": [["candido", "Old Arthur tossed it right through your window? Now that's Curbside Valley Service! Back to the field!"],
-    ["tomas", "Hurry it up! Sterling just texted me a picture of a padlock!", 25]],
-   "need": [{"is": "drive", "types": ["car"]}, {"is": "at", "place": "field", "radius": 12, "stop": true}]},
-  {"id": "fit_coil", "goal": "Hold the torch on foot while Tomas bolts in the coil", "checkpoint": true, "timer": 0,
-   "say": [["tomas", "Hand me that coil. Hold steady right over the distributor... one twist..."],
-    ["tomas", "Listen to that! Four cylinders! Well, three and a very enthusiastic fourth!"],
-    ["posy", "Cash on the wing, just as promised. Lead Tomas back to Boltwood Walk steady, his alternator belt is shy."]],
-   "need": [{"is": "foot"}, {"is": "near", "actor": "broken", "max": 5, "hold": 5}, {"is": "heard"}]},
-  {"id": "escort", "goal": "Lead Tomas in the rescued sedan back to the Boltwood Walk garage", "checkpoint": true,
-   "set": {"tomas": "gone", "posy": "gone", "candido": "ride", "broken": "follow"},
-   "say": [["candido", "Tomas is right on our tail! Keep an easy pace so third gear doesn't pop out."],
-    ["candido", "Wait till I slide Posy's cash across the counter at five to five. Sterling's sneakers are going to squeak!", 20],
-    ["tomas", "She's holding sixty! Barely! Don't lose me at the lights!", 52],
-    ["candido", "End of Chapter One, cousin: the doors stay open, and tomorrow we take this fight to the whole town.", 88]],
-   "need": [{"is": "drive", "types": ["car"]}, {"is": "aboard", "actor": "candido"}, {"is": "at", "place": "cover", "radius": 14, "stop": true}, {"is": "near", "actor": "broken", "max": 45}],
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "You broke Tomas's vacuum gauge. It outlived disco."
+    },
+    {
+     "is": "near",
+     "actor": "candido",
+     "min": 80,
+     "hold": 10,
+     "warn": "Go back, you left Candido",
+     "text": "You left Candido and the gauge on the curb."
+    }
+   ]
+  },
+  {
+   "id": "posy",
+   "goal": "Get out and talk to Posy by the dead sedan",
+   "checkpoint": true,
+   "cargo": "unload",
+   "set": {
+    "candido": "stand:field_walk"
+   },
+   "say": [
+    [
+     "posy",
+     "About time. Your mechanic's under the hood, swearing. It coughed, it stank, it quit, same as my uncle at harvest."
+    ],
+    [
+     "tomas",
+     "Ignition coil's cracked. Arthur's holding a dry one at the Mill District gate. Get it here before five. Candido stays. He'd sell it."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "talk",
+     "actor": "posy"
+    }
+   ]
+  },
+  {
+   "id": "fetch_coil",
+   "goal": "Race to the Mill District and grab the spare coil",
+   "checkpoint": true,
+   "timer": 380,
+   "say": [
+    [
+     "tomas",
+     "Mill District gate, then straight back. I'll be filing the points. Or Candido's teeth."
+    ],
+    [
+     "candido",
+     "Go! He can't yell at me while he's working! No, wait, he can! Go faster!",
+     14
+    ]
+   ],
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "mill",
+     "radius": 12,
+     "stop": true
+    }
+   ]
+  },
+  {
+   "id": "bring_coil",
+   "goal": "Rush Arthur's coil back to Tomas on Russellville Road",
+   "checkpoint": true,
+   "timer": 360,
+   "say": [
+    [
+     "candido",
+     "Arthur threw it in your window? He threw one at me once. No window. Get back here, Posy's asking about my career."
+    ],
+    [
+     "tomas",
+     "Blaine just texted me a photo of a padlock. He put a smiley face on it.",
+     25
+    ]
+   ],
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "field",
+     "radius": 12,
+     "stop": true
+    }
+   ]
+  },
+  {
+   "id": "fit_coil",
+   "goal": "Get out and hold the flashlight for Tomas",
+   "checkpoint": true,
+   "timer": 0,
+   "say": [
+    [
+     "tomas",
+     "Give me the coil. Light on the distributor. That's my eye. That's still my eye."
+    ],
+    [
+     "tomas",
+     "Hear that? Four cylinders. Three that work and one that shows up late, like the family."
+    ],
+    [
+     "posy",
+     "Cash is on the hood, count it. Lead him home slow, that belt's about to go. Then ruin that bastard's evening."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "broken",
+     "max": 5,
+     "hold": 5
+    },
+    {
+     "is": "heard"
+    }
+   ]
+  },
+  {
+   "id": "escort",
+   "goal": "Lead Tomas and the sedan back to the Boltwood Walk garage",
+   "checkpoint": true,
+   "set": {
+    "tomas": "gone",
+    "posy": "gone",
+    "candido": "ride",
+    "broken": "follow"
+   },
+   "say": [
+    [
+     "candido",
+     "He's right behind us. Go easy. If that thing pops out of third, he'll blame me."
+    ],
+    [
+     "candido",
+     "I'm gonna count it out in front of Blaine. Slow. In ones. I want to watch that asshole check his watch.",
+     20
+    ],
+    [
+     "tomas",
+     "She does sixty, shaking like Candido on tax day. Don't lose me.",
+     52
+    ],
+    [
+     "candido",
+     "The doors stay open, Tomas. Tomorrow we get the whole town behind us. I owe half of them money, they'll listen.",
+     88
+    ]
+   ],
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "aboard",
+     "actor": "candido"
+    },
+    {
+     "is": "at",
+     "place": "cover",
+     "radius": 14,
+     "stop": true
+    },
+    {
+     "is": "near",
+     "actor": "broken",
+     "max": 45
+    }
+   ],
    "fail": [
-    {"is": "near", "actor": "broken", "min": 105, "hold": 8, "warn": "Slow down, Tomas's sedan is falling behind", "text": "You left Tomas behind and the old sedan stalled at an intersection."},
-    {"is": "near", "actor": "candido", "min": 80, "hold": 10, "warn": "Wait for Candido to get in", "text": "You drove off and left Candido cheering in a pasture."}
-   ]}
+    {
+     "is": "near",
+     "actor": "broken",
+     "min": 105,
+     "hold": 8,
+     "warn": "Slow down, Tomas is falling behind",
+     "text": "You lost Tomas. The sedan stalled at a light and he's pushing it."
+    },
+    {
+     "is": "near",
+     "actor": "candido",
+     "min": 80,
+     "hold": 10,
+     "warn": "Wait, Candido isn't in yet",
+     "text": "You left Candido behind. He's Posy's problem now."
+    }
+   ]
+  }
  ],
  "ending": [
-  ["tomas", "Supplier paid with four minutes to spare! Did you see Sterling's face when the receipt printed?"],
-  ["candido", "Chapter One goes to Boltwood Walk, partner! Keep Tomas's lucky brass wrench. Next, we show this town what real service looks like."]
+  [
+   "tomas",
+   "Paid. Four minutes to spare. Blaine wanted a receipt, so I wrote it on his vest."
+  ],
+  [
+   "candido",
+   "Take this. It's his lucky brass wrench. I asked for it for ten years. He said I'd sell it. He's right. Tomorrow, we work on the town."
+  ]
  ],
- "bonus": [{"text": "Gauge stayed above 80 percent", "cargo": 0.8}, {"text": "No retry needed", "fails": 0}]
+ "bonus": [
+  {
+   "text": "Gauge kept above 80 percent",
+   "cargo": 0.8
+  },
+  {
+   "text": "Finished with no retries",
+   "fails": 0
+  }
+ ]
 }

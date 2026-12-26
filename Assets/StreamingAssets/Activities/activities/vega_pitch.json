@@ -1,57 +1,327 @@
 {
- "id": "vega_pitch", "rank": 20, "kind": "job", "title": "Location, Location, Lubrication",
- "blurb": "Slick developer Sterling Blaine wants glamour shots of town landmarks and Tomas's garage for what he calls a heritage brochure. Mind his pricey camera, and read the small print.",
- "giver": "candido", "hours": [9, 16], "hour": 11.5, "weather": "fair", "cash": 60, "tip": 30,
- "offer": {"by": "phone", "after": ["vega_parts"], "weather": ["fair", "overcast"], "message": "Candido here! Remember that guy in the three-piece suit and white sneakers? Sterling Blaine! Says he wants to feature our garage in an investor lookbook and he's paying! Come down to Boltwood Walk!", "yes": "Let's hear his pitch.", "no": "Never trust white sneakers in a garage."},
- "actors": [
-  {"id": "candido", "person": "candido", "at": "cover"},
-  {"id": "tomas", "person": "tomas", "at": "cover"},
-  {"id": "sterling", "person": "sterling", "at": "cover"}
+ "id": "vega_pitch",
+ "rank": 20,
+ "kind": "job",
+ "title": "Shoot the Developer",
+ "blurb": "Developer Sterling Blaine lends you a pricey camera and pays cash for pictures of downtown and the garage. The last man to photograph that garage was from the insurance company.",
+ "giver": "candido",
+ "hours": [
+  9,
+  16
  ],
- "cargo": {"id": "lens", "name": "Sterling's lookbook camera", "bump": [2.3, 0.075], "lean": [0.48, 0.22]},
+ "hour": 11.5,
+ "weather": "fair",
+ "cash": 60,
+ "tip": 30,
+ "offer": {
+  "by": "phone",
+  "after": [
+   "vega_parts"
+  ],
+  "weather": [
+   "fair",
+   "overcast"
+  ],
+  "message": "Guy in the suit and white sneakers? Sterling Blaine. He'll pay cash to put our garage in some investor book. Tomas says it stinks. Tomas also can't pay the electric. Get down to Boltwood Walk.",
+  "yes": "I'll hear the man lie.",
+  "no": "White sneakers in a garage? Hell no."
+ },
+ "actors": [
+  {
+   "id": "candido",
+   "person": "candido",
+   "at": "cover"
+  },
+  {
+   "id": "tomas",
+   "person": "tomas",
+   "at": "cover"
+  },
+  {
+   "id": "sterling",
+   "person": "sterling",
+   "at": "cover"
+  }
+ ],
+ "cargo": {
+  "id": "lens",
+  "name": "Sterling's camera",
+  "bump": [
+   2.3,
+   0.075
+  ],
+  "lean": [
+   0.48,
+   0.22
+  ]
+ },
  "barks": {
-  "hit": [["sterling", "Careful! That viewfinder was calibrated in Zurich!"], ["candido", "Easy, partner, if we scratch his camera we owe him a garage!"]],
-  "lean": [["sterling", "My tripod is rolling around in your boot. Unacceptable energy."]],
-  "found": [["candido", "Click! That's postcard gold right there!"]],
-  "again": [["candido", "Wipe the lens on your sleeve and let's shoot that take again."]]
+  "hit": [
+   [
+    "sterling",
+    "That camera costs more than you do. I've seen your credit."
+   ],
+   [
+    "candido",
+    "You break it, we bought it, and we can't even afford the strap!"
+   ]
+  ],
+  "lean": [
+   [
+    "sterling",
+    "My tripod's rolling around back there. So is my opinion of you."
+   ]
+  ],
+  "found": [
+   [
+    "candido",
+    "Got it. Almost makes this town look solvent."
+   ]
+  ],
+  "again": [
+   [
+    "candido",
+    "I told him it came like that. Go again, and drive like you're sober."
+   ]
+  ]
  },
  "steps": [
-  {"id": "meet", "goal": "Meet Sterling Blaine outside the Boltwood Walk garage",
-   "need": [{"is": "foot"}, {"is": "talk", "actor": "sterling"}]},
-  {"id": "common_shot", "goal": "Photograph Town Hall over the common with Sterling's camera", "checkpoint": true, "cargo": "load",
-   "say": [["sterling", "Charmed. Sterling Blaine, Blaine Lifestyle Concepts. I'm assembling a visual narrative of downtown's 'pre-artisanal bones'. Take my camera."],
-    ["candido", "Pre-artisanal bones! Hear that, Tomas? In L.A. that means we're vintage! First shot is right up on the common looking toward Town Hall.", 6],
-    ["tomas", "In Amherst, bones means somebody wants to pick you clean. Keep your eyes open out there.", 16]],
-   "need": [{"is": "foot"}, {"is": "photo", "place": "sight_common"}],
-   "fail": [{"is": "cargo", "below": 0.15, "text": "Sterling's Zurich-calibrated lens now rattles like a jar of bolts."}]},
-  {"id": "pond_shot", "goal": "Drive to campus and photograph Old Chapel across the pond", "checkpoint": true,
-   "say": [["candido", "Sharp framing! Next Sterling wants Old Chapel reflected across the campus pond. Hop in the car and baby that camera over the bumps."],
-    ["sterling", "Capture the heritage synergy! Investors love ducks. Ducks whisper stability.", 14],
-    ["candido", "You know, I valeted for a hundred guys like Sterling in Malibu. Same teeth, same cologne, same habit of calling a parking lot an ecosystem.", 34],
-    ["candido", "Still, ninety dollars is ninety dollars, and Tomas needs roof tar before the next rain.", 56]],
-   "need": [{"is": "foot"}, {"is": "photo", "place": "sight_pond"}],
-   "fail": [{"is": "cargo", "below": 0.15, "text": "One jolt too many. Sterling's camera shutter has jammed shut."}]},
-  {"id": "back", "goal": "Bring the camera gently back to the Boltwood Walk garage", "checkpoint": true,
-   "say": [["candido", "Got the chapel and two very photogenic ducks! Bring us smoothly back to Boltwood Walk for the hero shot of the garage."],
-    ["tomas", "Candido. Hurry back here. Your new friend left his leather binder open on my oil drum while he went for oat lattes.", 22],
-    ["candido", "Uh-oh. I know that tone of voice. Tomas used that voice when I backed his moped into a lilac bush in 2008.", 40]],
-   "need": [{"is": "drive", "types": ["car"]}, {"is": "at", "place": "cover", "radius": 10, "stop": true}],
-   "fail": [{"is": "cargo", "below": 0.15, "text": "You rattled the camera apart on the last turn into Boltwood Walk."}]},
-  {"id": "portrait", "goal": "Step out and take Sterling's picture in front of the garage", "checkpoint": true, "cargo": "unload",
-   "say": [["sterling", "Ah, back! Frame me right in front of these charmingly distressed doors. Chin high, visionary gaze."]],
-   "need": [{"is": "foot"}, {"is": "photo", "actor": "sterling", "range": 24}]},
-  {"id": "smallprint", "goal": "Ask Tomas what he found in Sterling's binder", "checkpoint": true,
-   "say": [["tomas", "Over here. Before you hand him that film, listen to page four."]],
-   "need": [{"is": "foot"}, {"is": "talk", "actor": "tomas"}]},
-  {"id": "fallout", "goal": "Help Candido send Sterling packing", "checkpoint": true,
-   "say": [["tomas", "'Phase One: acquire Boltwood garage debt, condemn structure as traffic blight, demolish for twelve luxury micro-parking pods at four hundred a month.'"],
-    ["sterling", "Oh, please. It's progress, gentlemen. Sign my buyout today and Tomas gets a lovely gift basket. Fight me, and I call in your parts supplier's note by five o'clock."],
-    ["candido", "A gift basket? For our grandfather's shop? Partner, tell Mr Lifestyle Concepts our official answer."]],
-   "need": [{"is": "foot"}, {"is": "near", "actor": "sterling", "max": 9}, {"is": "heard"}, {"is": "answer", "options": ["This garage isn't a pod, it's family", "Walk those white sneakers back up the turnpike", "Bring your lawyers, we know everyone in town"]}]}
+  {
+   "id": "meet",
+   "goal": "Meet Sterling Blaine outside the Boltwood Walk garage",
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "talk",
+     "actor": "sterling"
+    }
+   ]
+  },
+  {
+   "id": "common_shot",
+   "goal": "Photograph Town Hall from the common with Sterling's camera",
+   "checkpoint": true,
+   "cargo": "load",
+   "say": [
+    [
+     "sterling",
+     "Sterling Blaine, Blaine Lifestyle Concepts. I'm telling downtown's story before I fix it. Here's my camera. It's insured. You, I'm guessing, aren't."
+    ],
+    [
+     "candido",
+     "Before he fixes it. He's kidding, Tomas. Look at him, he's kidding. Town Hall first, from up on the common. Get its good side, if it's got one.",
+     6
+    ],
+    [
+     "tomas",
+     "He measured my doorway twice, Candido. Nobody measures a doorway they like.",
+     16
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "photo",
+     "place": "sight_common"
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "You broke the camera. The lens now comes in several pieces."
+    }
+   ]
+  },
+  {
+   "id": "pond_shot",
+   "goal": "Drive to campus and photograph Old Chapel across the pond",
+   "checkpoint": true,
+   "say": [
+    [
+     "candido",
+     "Town Hall. Looks like it takes bribes. Now Old Chapel, on campus, from across the pond. Go easy. I signed for that camera as Tomas."
+    ],
+    [
+     "sterling",
+     "Get ducks in it. Investors see ducks, they stop asking who used to live there.",
+     14
+    ],
+    [
+     "candido",
+     "I know his kind. I parked... I managed cars for a hundred of them in Malibu. One counted his ashtray change in front of me. Okay, I took a dime.",
+     34
+    ],
+    [
+     "candido",
+     "So he's a snake. He's a snake with ninety dollars, and Tomas's roof leaks right on the fuse box.",
+     56
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "photo",
+     "place": "sight_pond"
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "You hit something hard and the camera's shutter jammed shut."
+    }
+   ]
+  },
+  {
+   "id": "back",
+   "goal": "Take the camera back to the Boltwood Walk garage, gently",
+   "checkpoint": true,
+   "say": [
+    [
+     "candido",
+     "Chapel's done, and two ducks with better credit than me. Back to Boltwood Walk, smooth. Shoot the garage, he pays, we're rich."
+    ],
+    [
+     "tomas",
+     "Candido. Your friend went for oat lattes and left his binder on my oil drum. I read it. Get back here. Don't be charming.",
+     22
+    ],
+    [
+     "candido",
+     "That's his funeral voice. Last time I heard it was 2008. I'd killed his moped. He made me say a few words.",
+     40
+    ]
+   ],
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "cover",
+     "radius": 10,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "You broke the camera right outside the garage. Sterling heard it."
+    }
+   ]
+  },
+  {
+   "id": "portrait",
+   "goal": "Get out and take Sterling's picture in front of the garage",
+   "checkpoint": true,
+   "cargo": "unload",
+   "say": [
+    [
+     "sterling",
+     "There you are. Get me and the doors. Chin up, eyes on the future. Crop out the cousin, he tests poorly."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "photo",
+     "actor": "sterling",
+     "range": 24
+    }
+   ]
+  },
+  {
+   "id": "smallprint",
+   "goal": "Ask Tomas what he read in Sterling's binder",
+   "checkpoint": true,
+   "say": [
+    [
+     "tomas",
+     "Before he gets his pictures. Page four. I'll read slow, for Candido."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "talk",
+     "actor": "tomas"
+    }
+   ]
+  },
+  {
+   "id": "fallout",
+   "goal": "Help Candido throw Sterling out",
+   "checkpoint": true,
+   "say": [
+    [
+     "tomas",
+     "'Phase One. Buy the garage's debt. Condemn the building as blight. Demolish for twelve luxury parking pods, four hundred a month.' He spelled my name wrong, too."
+    ],
+    [
+     "sterling",
+     "Everybody has a number, Tomas. Yours is low. Sign today and there's a gift basket. Don't, and I call in your parts supplier's note by five. I'd take the basket."
+    ],
+    [
+     "candido",
+     "A basket. For our grandfather's shop. And I held the door for this bastard. You tell him. I'm too mad to lie."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "sterling",
+     "max": 9
+    },
+    {
+     "is": "heard"
+    },
+    {
+     "is": "answer",
+     "options": [
+      "This shop's family. You're a stain.",
+      "Take your white sneakers and start walking",
+      "Bring your lawyers. We know their mothers."
+     ]
+    }
+   ]
+  }
  ],
  "ending": [
-  ["sterling", "Charming. Truly rustic. Here's your photography fee, spend it on cardboard boxes. Your supplier calls in your credit line in one hour."],
-  ["candido", "Let him walk! Look at me, Tomas: I'm taking off the indoor sunglasses. Nobody bulldozes Vega & Cousin on my watch."]
+  [
+   "sterling",
+   "Adorable. Here's your photography fee. In one hour your supplier calls in your credit. I'd spend the money on cardboard boxes."
+  ],
+  [
+   "candido",
+   "Let him go. Okay. Sunglasses are off, Tomas, look. I've run from better crooks than him. I'm not running from this one."
+  ]
  ],
- "bonus": [{"text": "Camera stayed above 85 percent", "cargo": 0.85}, {"text": "Done in ten minutes", "seconds": 600}]
+ "bonus": [
+  {
+   "text": "Camera kept above 85 percent",
+   "cargo": 0.85
+  },
+  {
+   "text": "Done within ten minutes",
+   "seconds": 600
+  }
+ ]
 }
