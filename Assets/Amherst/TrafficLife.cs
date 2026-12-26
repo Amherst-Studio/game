@@ -245,6 +245,7 @@ namespace Amherst
                 if(Vector2.Dot(other.forward,car.forward)>.7f&&gap.sqrMagnitude<28*28&&
                    Mathf.Abs(gap.x*car.forward.y-gap.y*car.forward.x)<2.4f)return null;
             }
+            foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-car.lane).sqrMagnitude<12*12)return null;
             car.speed=car.startSpeed=streamed?10:7;
             car.deck=data.spans.ForRoad(car.lane,road.id);
             traffic.Add(car);spawnedCars++;
@@ -732,20 +733,28 @@ namespace Amherst
             desired=wait||car.gone?0:Mathf.Min(desired,pace);
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||pace<car.speed-.005f;
-            car.speed=Mathf.MoveTowards(car.speed,desired,dt*(car.walk12Hit>0?Walk12Brake:wait?16:desired<car.speed?7:2.6f));
+            car.speed=Mathf.MoveTowards(car.speed,desired,dt*(car.walk12Hit>0?Walk12Brake:wait?10:desired<car.speed?7:2.6f));
             float meters=car.speed*dt;
             if(meters>0){
                 // Never move closer into another body.
                 var next=lane+dir*(meters+.15f);
+                // A body standing or crossing within braking distance: brake now, not on contact.
+                float stopping=meters+.4f+car.speed*car.speed*.0625f;bool soon=false;var reachDir=dir;
+                var reach=car.curving?OnCurve(car,car.along+stopping,out reachDir):lane+dir*stopping;
                 for(int j=0;j<traffic.Count;j++){
                     var other=traffic[j];
                     if(other==car||other.deck!=level||(next-other.lane).sqrMagnitude>=(lane-other.lane).sqrMagnitude)continue;
+                    if(!soon&&car.speed>1.5f&&(other.lane-lane).sqrMagnitude<400&&other.speed*Vector2.Dot(dir,other.forward)<car.speed*.5f&&
+                       Overlap(reach,reachDir,BodyLength(car),BodyWidth(car),other.lane,other.Facing,BodyLength(other),BodyWidth(other)))soon=true;
                     // Leave a metre of daylight behind a car going our way.
                     float margin=Vector2.Dot(dir,other.forward)>.8f&&Vector2.Dot(other.lane-lane,dir)>2?2:.2f;
                     if(Overlap(next,dir,BodyLength(car)+margin,BodyWidth(car)+.1f,other.lane,other.forward,BodyLength(other),BodyWidth(other))){
+                        // Only the daylight is gone, not the last hand's width: brake for it.
+                        if(margin>1&&car.speed>.3f&&!Overlap(next,dir,BodyLength(car)+.2f,BodyWidth(car)+.1f,other.lane,other.forward,BodyLength(other),BodyWidth(other))){soon=true;continue;}
                         meters=car.speed=0;car.braking=true;break;
                     }
                 }
+                if(soon&&meters>0){car.speed=Mathf.Max(0,car.speed-dt*10);meters=Mathf.Min(meters,car.speed*dt);car.braking=true;}
                 // Nor into the player's car, driven or parked.
                 if(meters>0&&SolidBlocks(car,next,dir,level)){meters=car.speed=0;car.braking=true;car.playerAhead=true;}
                 // Nor into a police car or an opponent: unless too fast to stop, when it is a crash.
@@ -769,7 +778,8 @@ namespace Amherst
             Crash8SubmitParked();
             for(int i=0;i<traffic.Count&&!hiddenTraffic;i++){
                 var car=traffic[i];
-                var pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.forward),car.deck),Vector3.one);
+                Facing18(car);
+                var pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.Facing),car.deck),Vector3.one);
                 town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,dent=Crash8Shell(car),pose=pose,own=ModelOwn14(car,pose)});
             }
         }
@@ -778,9 +788,9 @@ namespace Amherst
             for(int i=0;i<traffic.Count&&n<Valley.Cars.Length;i++){
                 var car=traffic[i];
                 ref var c=ref Valley.Cars[n++];
-                c.map=car.lane;c.forward=new Vector3(car.forward.x,0,-car.forward.y);
+                c.map=car.lane;c.forward=new Vector3(car.Facing.x,0,-car.Facing.y);
                 c.pos=data.spans.Position(car.lane,car.deck,0);
-                c.heading=Heading(car.forward);c.speed=car.speed;
+                c.heading=Heading(car.Facing);c.speed=car.speed;
                 c.braking=car.braking;c.upper=car.deck!=null;c.type=car.type;c.id=car.uid;
                 c.length=BodyLength(car);c.width=BodyWidth(car);
             }

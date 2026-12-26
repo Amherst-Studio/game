@@ -58,7 +58,7 @@ namespace Amherst
             for(int i=0;i<MaxLights;i++){
                 var go=new GameObject("Night lamp "+i);
                 go.transform.SetParent(root.transform,false);
-                var light=go.AddComponent<Light>();light.type=LightType.Spot;
+                var light=go.AddComponent<Light>().Unbounced();light.type=LightType.Spot;
                 light.spotAngle=152;light.innerSpotAngle=70;light.range=23;
                 light.color=new Color(1,.76f,.49f);light.useColorTemperature=false;
                 light.shadows=LightShadows.None;light.intensity=0;
@@ -93,7 +93,7 @@ namespace Amherst
             float up=Lamps;
             if(up<=0||muted){Sleep();return;}
             clock.Restart();
-            int want=Mathf.Clamp(Mathf.RoundToInt(8*Valley.Quality)+more,4,MaxLights);
+            int want=Mathf.Clamp(Mathf.RoundToInt(8*Valley.Quality)+more+(int)G15.Get("lampMore",0),4,MaxLights);
             var flat=new Vector3(forward.x,0,forward.z);
             flat=flat.sqrMagnitude>1e-4f?flat.normalized:Vector3.zero;
             var focus=eye+flat*15;
@@ -145,7 +145,7 @@ namespace Amherst
                 bool on=level>.002f;
                 if(on)activeLights++;
                 if(s.light.enabled!=on)s.light.enabled=on;
-                if(on){s.shown=level;s.light.intensity=Homecoming.LampLight(candela)*level*s.lamp.power;}
+                if(on){s.shown=level;s.light.intensity=Homecoming.LampLight(candela*G15.Get("lampGain",2))*level*s.lamp.power;}
             }
             if(activeLights>0||lamps.Count>0)snap=false;
             stepMs=clock.Elapsed.TotalMilliseconds;
@@ -367,6 +367,7 @@ namespace Amherst
         }
 
         partial void NightDraw(Camera cam){
+            Glass18.Tick();
             var rig=nightRig;
             if(rig==null)return;
             float up=NightRig.Lamps;
@@ -379,6 +380,7 @@ namespace Amherst
             var share=NightShares(Valley.Hour);
             float gain=sashBatch==null?0:dark*rig.windowGain;
             rig.glass.SetVector(RoomLightId,new Vector4(share.y,.3f*gain,Valley.FogDensity,0));
+            Glass18.TownWindows(share.y,.3f*gain);
             int porches=NightWindows(rig,eye,share,gain);
             sashBatch?.Draw(.62f*gain);
             NightGlows(rig,cam,up,head,porches);
@@ -404,6 +406,7 @@ namespace Amherst
         int NightWindows(NightRig rig,Vector3 eye,Vector3 share,float gain){
             rig.drawnWindows=0;
             int porches=0;
+            bool overlay=gain>0&&!Glass18.Shown;       // Glass18 lights these windows itself, without a second layer
             var centre=WorldData.Cell(new Vector2(eye.x,-eye.z));
             int reach=Valley.Quality>.7f?3:2;
             for(int j=-reach;j<=reach;j++)for(int i=-reach;i<=reach;i++){
@@ -423,7 +426,7 @@ namespace Amherst
                     int id=batch.Key;
                     if(id>=38&&id<40){
                         foreach(var pose in batch.Value)if(InView(localBoxes[id],pose))NightHouse(rig,id,pose,share,eye,gain,ref porches);
-                    }else if(gain>0&&id>=40&&id<=43){
+                    }else if(overlay&&id>=40&&id<=43){
                         // Shop fronts: their dark upper glass.
                         var mesh=models[id];
                         int glass=System.Array.IndexOf(shopSlots[id-40],5);
@@ -433,9 +436,9 @@ namespace Amherst
                         if(n>0)Graphics.RenderMeshInstanced(NightArgs(rig.glass),mesh,glass,rig.batch,n);
                     }
                 }
-                if(gain>0)NightGlass(rig,block.details,block.glassIndex);
+                if(overlay)NightGlass(rig,block.details,block.glassIndex);
             }
-            if(gain>0)for(int j=0;j<sites.Length;j++)if(sites[j].activeSelf)NightGlass(rig,localDetails[j],localGlass[j]);
+            if(overlay)for(int j=0;j<sites.Length;j++)if(sites[j].activeSelf)NightGlass(rig,localDetails[j],localGlass[j]);
             return porches;
         }
         static RenderParams NightArgs(Material mat)=>new RenderParams(mat){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};

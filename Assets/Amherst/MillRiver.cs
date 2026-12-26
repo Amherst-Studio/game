@@ -36,7 +36,7 @@ namespace Amherst {
         int[] sprayIndices;
         void MoveCascade(float time){
             if(!river||!river.activeInHierarchy||cascadeUV==null)return;
-            cascade.SetTextureOffset("_BaseMap",Vector2.down*time);
+            if(!waterOn18)cascade.SetTextureOffset("_BaseMap",Vector2.down*time);
             // Particles/Unlit reads UV0 directly, without Lit's base-map transform.
             var drift=new Vector2(.04f,-.26f)*time;
             for(int i=0;i<sprayIndices.Length;i++)cascadeUV[sprayIndices[i]]=sprayUV[i]+drift;
@@ -72,6 +72,7 @@ namespace Amherst {
             tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;
             masonry=Lit(tex,.217f);
             cascade=new Material(Resources.Load<Material>("Fx/Falls"));
+            var stream=WaterStream18();     // looks like lake until Water18.cs gives it a current
             var file=Resources.Load<TextAsset>("MillRiver");
             using var input=new BinaryReader(new MemoryStream(file.bytes));
             string[] names={"Dressed stone and footbridge","Mill Street crossing","South Beach","Cascade","Mill River · lower reach","Deck"};
@@ -93,7 +94,7 @@ namespace Amherst {
                 mesh.RecalculateBounds();
                 if(k!=3)mesh.UploadMeshData(true);
                 if(k==5)continue;
-                var part=Make(river.transform,names[k],mesh,k==4?lake:k==3?cascade:masonry);
+                var part=Make(river.transform,names[k],mesh,k==4?stream:k==3?cascade:masonry);
                 if(k==3)part.GetComponent<MeshRenderer>().sharedMaterials=new[]{cascade,Resources.Load<Material>("Fx/Spray")};
                 if(k>=3)part.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
             }
@@ -106,7 +107,7 @@ namespace Amherst {
                 WaterFrame(mesh,mesh.vertices);
                 mesh.SetTriangles(new[]{0,1,2,2,3,0},0);
                 mesh.RecalculateBounds();
-                var water=Make(river.transform,"Mill River",mesh,lake);
+                var water=Make(river.transform,"Mill River",mesh,stream);
                 water.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
             }
             Pool(6,-386,-2870,-348,-2827,-34.09f);
@@ -126,7 +127,7 @@ namespace Amherst {
         }
         void ReleaseRiver(){
             foreach(var mesh in riverMeshes)Destroy(mesh);
-            Destroy(cascade);Destroy(masonry);
+            Destroy(cascade);Destroy(masonry);Destroy(stream18);
         }
         static float MillX(float z)=>-391.6f+(z+2859.7f)*(z< -2859.7f?3.6f/13.8f:3.3f/26.2f);
         // The geographic records contain centre lines. Sample them by axis

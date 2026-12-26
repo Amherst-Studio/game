@@ -95,8 +95,10 @@ namespace Amherst
                     block.shingle.Add((i,poses));
                 }
             }
+            BedStones18(block,origin);
         }
         void DrawRocks(Block block,Vector3 eye){
+            if(New18.On(New18.Solid))return;        // the stones are objects (Stones18)
             var o=WorldData.Origin(block.tile.cell);
             float dx=Mathf.Max(0,Mathf.Abs(o.x+72-eye.x)-72),dz=Mathf.Max(0,Mathf.Abs(o.y+72+eye.z)-72);
             if(dx*dx+dz*dz>308*308)return;

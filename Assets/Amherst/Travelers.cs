@@ -423,7 +423,7 @@ namespace Amherst {
             TravelerCabin(out Vector3 seat,out Vector3 wheel,out float radius,out float size);
             // Seat rails and cushion compression for each skeleton. The
             // chair clips have 0.91 m and 0.80 m of height above the hip.
-            bool compact=traveler==1;
+            bool compact=traveler==1,touring=this.touring||Taken18;
             seat.y+=touring?(compact?.005f:-.022f):(compact?.004f:-.013f);
             seat.z+=touring?(compact?.056f:.045f):(compact?.082f:.061f);
             size+=touring?(compact?.025f:-.065f):(compact?.05f:-.026f);
@@ -470,7 +470,8 @@ namespace Amherst {
             }
         }
         void Pedal(BodySide side,Vector3 seat){
-            Vector3 foot=new Vector3(seat.x+side.sign*(touring?.123f:.104f),touring?.254f:.209f,
+            bool touring=this.touring||Taken18;
+            Vector3 foot=new Vector3(seat.x+side.sign*(touring?.123f:.104f),Taken18?floor18[Body18]+.11f:touring?.254f:.209f,
                 seat.z+(touring?.633f:.596f)+(side.sign<0?-.037f:0));
             Reach(side.thigh,side.knee,side.ankle,car.TransformPoint(foot),car.up+.1f*side.sign*car.right);
             side.ankle.rotation=car.rotation*Quaternion.Euler(-32,side.sign*4,0)*side.restFoot;

@@ -110,14 +110,14 @@ namespace Amherst
                 box.car=c;box.uid=c.uid;
                 float length=BodyLength(c),width=BodyWidth(c);
                 box.box.size=new Vector3(width,1.17f,length);box.box.center=new Vector3(0,.87f,0);
-                box.go.transform.SetPositionAndRotation(data.spans.Position(c.lane,c.deck,0),data.spans.Rotation(c.lane,Heading(c.forward),c.deck));
+                box.go.transform.SetPositionAndRotation(data.spans.Position(c.lane,c.deck,0),data.spans.Rotation(c.lane,Heading(c.Facing),c.deck));
                 box.go.SetActive(true);moved=true;
             }
             for(int i=0;i<SolidCount;i++){
                 var s=solids[i];
                 if(s.car==null)continue;
                 var at=data.spans.Position(s.car.lane,s.car.deck,0);
-                var turn=data.spans.Rotation(s.car.lane,Heading(s.car.forward),s.car.deck);
+                var turn=data.spans.Rotation(s.car.lane,Heading(s.car.Facing),s.car.deck);
                 s.go.transform.SetPositionAndRotation(at,turn);
                 s.body.position=at;s.body.rotation=turn;
                 s.near=(s.car.lane-shellMap).sqrMagnitude<9*9;

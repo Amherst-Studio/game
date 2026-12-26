@@ -645,6 +645,7 @@ namespace Amherst
                 Valley.Walkers[n++]=new Valley.Walker{pos=data.World(f.map,f.lift),map=f.map,vel=f.vel,
                     crossing=f.rag!=null||f.state==FolkState.Crossing&&folkWalks.Kind(f.map)!=FolkWalks.Walk};
             }
+            if(probeWalks&&n<Valley.Walkers.Length)Valley.Walkers[n++]=probeWalker;
             Valley.WalkerCount=n;
         }
         // Nobody walks through anybody, and the car stops short of people.
@@ -662,8 +663,8 @@ namespace Amherst
             if(!folkReady)return;
             var right=new Vector2(-forward.y,forward.x);
             float way=forwardSpeed<0?-1:1;
-            // A car left at the kerb, ahead in the direction of travel.
-            if(StreetLife&&ParkedHitsCar(centre+forward*(way*.15f),forward,4.4f,1.9f)&&!ParkedHitsCar(centre-forward*(way*.3f),forward,4.4f,1.9f)){blocked=true;return;}
+            // A car left at the kerb, ahead in the direction of travel. With solid bodies the solver has that one (Crash8.cs).
+            if(StreetLife&&!(SolidWorldLive&&Crash8On)&&ParkedHitsCar(centre+forward*(way*.15f),forward,4.4f,1.9f)&&!ParkedHitsCar(centre-forward*(way*.3f),forward,4.4f,1.9f)){blocked=true;return;}
             // With ragdolls the car does not stop short of anyone (Rag10Folk.cs).
             if(!Rag10On)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];

@@ -44,6 +44,7 @@ namespace Amherst {
         public float StrutHeight,Torque,ReverseTorque,Fade,ReverseFade,ThrottleRate,Brake,HandAll,Hold,SteerGain,SteerSoft,SteerExtra,SteerMin,SteerMax,Counter,Catch,Spin,GripX,LoadFall,LoadMax,PeakX,PeakY,Shape,RelaxX,RelaxY,
             RestDamping,RestLoad,LatHeight,Abs,ShiftGap,Governor,Power,Stability,Idle,Redline,CruiseUp,ShiftCut,Peak,PeakAt,Fall,Launch,ReverseTop;
         public bool AnalogBrake,TractionControl;public Vec[] Sockets;
+        public VehicleTable Copy()=>(VehicleTable)MemberwiseClone();
     }
     public static class Tyre {
         /// <summary>Grip, width of the slip peak, shape and rolling resistance of a surface.</summary>

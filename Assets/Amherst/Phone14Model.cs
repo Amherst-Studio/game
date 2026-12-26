@@ -48,7 +48,8 @@ namespace Amherst
         public bool shown,inside,braking,blinkLeft,blinkRight;
         public float travel,steer,wheelTurn,night;
         public Matrix4x4 pose;
-        Matrix4x4 was;float travelWas,steerWas;bool had;
+        Matrix4x4 was,bodyWas;float travelWas,steerWas;bool had,leant;
+        public Motion18 motion;                 // lean, while nobody sits inside (Motion18.cs)
         public int submitted;
 
         Model14(string name){this.name=name;}
@@ -288,7 +289,7 @@ namespace Amherst
         static void Glow(Material m,float level){LitGlow.Set(m,Color.white*level);}
         public void Draw(Camera cam,Plane[] planes,Material glass){
             submitted=0;
-            if(!shown){had=false;return;}
+            if(!shown){had=leant=false;return;}
             if(!had){was=pose;travelWas=travel;steerWas=steer;had=true;}
             Vector3 at=pose.GetColumn(3);
             // The town's car glass is made to be seen from outside. With the eye in the cabin the panes are clear.
@@ -307,15 +308,17 @@ namespace Amherst
                 q=Mathf.Min(q,levels.Length-1);
                 var set=levels[q].mesh;
                 bool cast=q<2;
-                Put(set[(int)Group.Body],plain,cast,pose,was);
-                Put(set[(int)Group.Inside],plain,false,pose,was);
-                Put(set[(int)Group.Running],running,false,pose,was);
-                Put(set[(int)Group.Brake],brake,false,pose,was);
-                Put(set[(int)Group.Left],left,false,pose,was);
-                Put(set[(int)Group.Right],right,false,pose,was);
+                Matrix4x4 body=inside?pose:motion.Body(in pose);
+                if(!leant){bodyWas=body;leant=true;}
+                Put(set[(int)Group.Body],plain,cast,body,bodyWas);
+                Put(set[(int)Group.Inside],plain,false,body,bodyWas);
+                Put(set[(int)Group.Running],running,false,body,bodyWas);
+                Put(set[(int)Group.Brake],brake,false,body,bodyWas);
+                Put(set[(int)Group.Left],left,false,body,bodyWas);
+                Put(set[(int)Group.Right],right,false,body,bodyWas);
                 if(set[(int)Group.Steering]!=null){
                     var turn=Matrix4x4.TRS(steeringAt,Quaternion.AngleAxis(wheelTurn,steeringAxis),Vector3.one);
-                    Put(set[(int)Group.Steering],plain,false,pose*turn,was*turn);
+                    Put(set[(int)Group.Steering],plain,false,body*turn,bodyWas*turn);
                 }
                 for(int i=0;i<4;i++){
                     Quaternion lead=i<2?Quaternion.AngleAxis(steer,Vector3.up):Quaternion.identity,leadWas=i<2?Quaternion.AngleAxis(steerWas,Vector3.up):Quaternion.identity;
@@ -326,12 +329,12 @@ namespace Amherst
                 for(int i=0;i<3;i++){
                     var swing=Matrix4x4.TRS(hinge[i],Quaternion.AngleAxis(hingeAngle[i]*open[i],hingeAxis[i]),Vector3.one);
                     var swung=Matrix4x4.TRS(hinge[i],Quaternion.AngleAxis(hingeAngle[i]*openWas[i],hingeAxis[i]),Vector3.one);
-                    Put(set[(int)Group.Door0+i],plain,cast,pose*swing,was*swung);
-                    Pane(set[(int)Group.Pane0+i],glass,pose*swing);
+                    Put(set[(int)Group.Door0+i],plain,cast,body*swing,bodyWas*swung);
+                    Pane(set[(int)Group.Pane0+i],glass,body*swing);
                 }
-                Pane(set[(int)Group.Glass],glass,pose);
+                Pane(set[(int)Group.Glass],glass,body);
             }
-            was=pose;travelWas=travel;steerWas=steer;
+            bodyWas=inside?pose:motion.Body(in pose);was=pose;travelWas=travel;steerWas=steer;
             for(int i=0;i<3;i++)openWas[i]=open[i];
         }
         void Pane(Mesh mesh,Material glass,in Matrix4x4 now){
@@ -391,7 +394,7 @@ namespace Amherst
             if(modelFor14!=car.color){modelFor14=car.color;modelKey14=ModelKey14(body14,Friends14.All[-1-car.color]);}
             if(!models14.TryGetValue(modelKey14,out var m)||m==null)return false;
             Blink14(out m.blinkRight,out m.blinkLeft);
-            m.shown=true;m.inside=aboard14;m.pose=pose;m.travel=car.traveled;m.braking=car.braking;
+            m.shown=true;m.inside=aboard14;m.pose=pose;m.motion.Step(in pose,body14.wheelbase,Valley.Dt);m.travel=car.traveled;m.braking=car.braking;
             m.night=Mathf.Max(Valley.Night,Valley.Rain>.3f?.45f:0);
             m.wheelTurn=wheelTurn14;m.steer=Mathf.Clamp(wheelTurn14*.36f,-32,32);
             for(int i=0;i<3;i++)m.open[i]=i==doorSide14?Swing14:0;

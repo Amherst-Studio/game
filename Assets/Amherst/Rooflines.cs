@@ -183,6 +183,7 @@ namespace Amherst {
             Debug.Log($"AMHERST houses {name} sites={houseSites} aligned={tested} close={closeCount} shells={distantCount} inside={activeSwaps} beyond={farOnly} previous={oldFaces} submitted={skinFaces} ground={land.width} format={land.format} mips={land.mipmapCount}");
         }
         void ReleaseHomes(){
+            ReleaseFar18();
             foreach(var m in houseShell)Destroy(m);
             Destroy(skin);
         }
