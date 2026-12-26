@@ -464,7 +464,7 @@ namespace Amherst
                         float hx=e.x*new Vector3(m.m00,m.m10,m.m20).magnitude,hz=e.z*new Vector3(m.m02,m.m12,m.m22).magnitude;
                         var s=new Solid8Shape{c=p,axis=axis,hx=Mathf.Max(.05f,hx),hz=Mathf.Max(.05f,hz),y0=centre.y-ey,y1=centre.y+ey,walk=.2f,
                             source=mail?Solid8Source.Mailbox:Solid8Source.Post,strength=mail?700:0,cell=key,element=id,pose=m};
-                        if(mail&&w.broken.Contains(s.Key)){batch.Value.RemoveAt(i);tile.houses.RemoveAll(f=>(f.center-p).sqrMagnitude<.09f);continue;}
+                        if(mail&&w.broken.Contains(s.Key)){batch.Value.RemoveAt(i);PropGone18(block,id,i);tile.houses.RemoveAll(f=>(f.center-p).sqrMagnitude<.09f);continue;}
                         if(mail)stems.Add(p);
                         w.Add(into,s);
                     }
@@ -590,7 +590,7 @@ namespace Amherst
             if(!block.elements.TryGetValue(s.element,out var poses))return false;
             for(int i=0;i<poses.Count;i++){
                 if(poses[i].m03!=s.pose.m03||poses[i].m13!=s.pose.m13||poses[i].m23!=s.pose.m23)continue;
-                poses.RemoveAt(i);break;
+                poses.RemoveAt(i);PropGone18(block,s.element,i);break;
             }
             block.tile.houses.RemoveAll(f=>(f.center-s.c).sqrMagnitude<.09f&&f.half.x<.6f&&f.half.y<.6f);
             if(s.element<0){mesh=s.element==-1?solids[1]:solids[0];material=s.element==-3?black:metal;}

@@ -116,7 +116,7 @@ namespace Amherst {
                 var shade=d>144*144?ShadowCastingMode.Off:ShadowCastingMode.On;
                 if(show&&wall.view.shadowCastingMode!=shade)wall.view.shadowCastingMode=shade;
             }
-            if(!around)return;
+            if(Stones18(eye,around)||!around)return;
             var draw=new RenderParams(northStone){receiveShadows=true};
             foreach(var batch in northDraw){
                 if(!GeometryUtility.TestPlanesAABB(planes,batch.box))continue;

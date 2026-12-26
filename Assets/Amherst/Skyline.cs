@@ -15,6 +15,8 @@ namespace Amherst
         readonly Dictionary<Vector2Int,int> stackedShops=new Dictionary<Vector2Int,int>();
         // A single tile can contain both residential and civic silhouettes.
         readonly List<(Vector2Int Key,Mesh Value)> ridgeBlocks=new List<(Vector2Int,Mesh)>();
+        // One for one with ridgeBlocks: the same mesh without its empty slots.
+        readonly List<(Mesh mesh,int[] slots)> ridgeCompact18=new List<(Mesh,int[])>();
         int firstRidgeLot,visibleRidgeLot;
         // The driveway and entrance walk remain strictly in the southwest
         // quarter of 3,-10. Each Horizon boundary lies on a half-cell.
@@ -57,7 +59,11 @@ namespace Amherst
                 for(int i=0;i<count;i++)homes.Add(Address(reader.ReadSingle(),reader.ReadSingle()));
                 while(reader.BaseStream.Position<reader.BaseStream.Length){
                     var k=new Vector2Int(reader.ReadInt32(),reader.ReadInt32());
-                    ridgeBlocks.Add((k,ToMesh(reader.ReadBytes(reader.ReadInt32()),textured?-3:-1)));
+                    var roof=DecodeSurface(reader.ReadBytes(reader.ReadInt32()),textured?-3:-1);
+                    var mesh=UploadSurface(roof,textured?-3:-1);
+                    var slots=UsedSlots(roof.groups,roof.groupCount);
+                    ridgeBlocks.Add((k,mesh));
+                    ridgeCompact18.Add((roof.groups==null?mesh:Compact18(roof,slots),slots));
                 }
             }
             Resources.UnloadAsset(file);
@@ -211,11 +217,12 @@ namespace Amherst
                 skylineBounds[k]=new Bounds(Data.World(Origin(k)+Vector2.one*72),new Vector3(290,260,290));
             Resources.UnloadAsset(asset);
             silhouette[0]=Roof(false);silhouette[1]=Roof(true);
+            PlanFar18();
         }
         void DrawSkyline(Vector3 eye){
-            BeginHomes();
-            foreach(var list in distantBatch)list.Clear();
-            for(int j=-FarCells;j<=FarCells;j++)for(int i=-FarCells;i<=FarCells;i++){
+            bool solid=Far18();
+            if(!solid){BeginHomes();foreach(var list in distantBatch)list.Clear();}
+            if(!solid)for(int j=-FarCells;j<=FarCells;j++)for(int i=-FarCells;i<=FarCells;i++){
                 var k=previous+new Vector2Int(i,j);
                 bool live=active.ContainsKey(k);
                 GatherHomes(k,live,eye);
@@ -229,16 +236,16 @@ namespace Amherst
                     }else distantBatch[t].AddRange(group[t]);
                 }
             }
-            DrawHomes();
+            if(!solid)DrawHomes();
             var args=new RenderParams(walls){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
             DrawApproachPaint(args);
             DrawSchoolBand(eye,args);
             DrawMiddleArrows(eye,args);
-            DrawEastGround(args);
-            DrawPorchGround(args);
+            if(!solid){DrawEastGround(args);DrawPorchGround(args);}
             DrawStroll(args);
             DrawWalkMargins(eye,args);
             DrawBendLeaves(eye,args);
+            if(solid)return;
             int lotIndex=-firstRidgeLot;
             foreach(var block in ridgeBlocks){
                 int variant=lotIndex++;

@@ -71,6 +71,7 @@ namespace Amherst {
             if(coverMeshes!=null)foreach(var m in coverMeshes)if(m)Destroy(m);
             if(coverMaterial)Destroy(coverMaterial);
             Grass9Release();
+            Under18Release();
             if(shrubLeaves)Destroy(shrubLeaves);
         }
 
@@ -630,6 +631,7 @@ namespace Amherst {
             if(!yardReady)YardInit();
             Shader.SetGlobalVector("_PlantWind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
             Grass9Draw(cam);
+            bool under=New18.On(New18.Under)&&Under18Draw(cam);   // one switch: the plants of Under18.cs, or the old ferns below
             if(yardFailed||!(tufts||leafFall||groundLitter||houseBeds))return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             var eye=cam.transform.position;
@@ -681,6 +683,7 @@ namespace Amherst {
                 }
                 for(int n=0;n<patch.litter.Length;n++){
                     ref var item=ref patch.litter[n];
+                    if(under&&item.mesh>=FernId&&item.mesh<ShrubId)continue;
                     float dx=item.m.m03-focus.x,dz=-item.m.m23-focus.y,d=Mathf.Sqrt(dx*dx+dz*dz);
                     if(d>litterFar)continue;
                     // Fewer pieces with distance, each shrinking as it goes.

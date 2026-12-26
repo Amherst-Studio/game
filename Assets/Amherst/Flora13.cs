@@ -318,6 +318,7 @@ namespace Amherst {
         void Flora13Add(in Tree tree,Matrix4x4 m,float d,float dx,float dz,float range){
             int k=Index13(tree.model13);
             if(IsTree13(k)){
+                if(Street18(tree,k,range))return;
                 var pose=TreePose13(k,tree.species,m);
                 if(d<tree.middle2){
                     bool shades=true;

@@ -139,20 +139,32 @@ namespace Amherst
             var o=gfx15;
             bounceLight.enabled.Override(!Valley.Off("bounce")&&o.gi>0);
             bounceLight.ApplyPreset(o.gi==2?SurfaceCacheGIVolumeOverride.PresetQuality.Medium:SurfaceCacheGIVolumeOverride.PresetQuality.Low);
-            // Without bounced light the sky alone fills the shade.
-            RenderSettings.ambientIntensity=o.gi>0?1:G15.Get("ambient",2.2f);DynamicGI.UpdateEnvironment();
-            bounceLight.volumeDistanceFallback.Override(true);
+            // With the volume off and the feature still active, URP hands every surface a black light map (SurfaceCacheZeroGIPass).
+            // With the feature off as well, the ordinary sky light fills the shade.
+            bool shade18=New18.On(New18.Shade);
+            foreach(var part in gfx15Asset.rendererDataList)if(part!=null)foreach(var feature in part.rendererFeatures)
+                if(feature is SurfaceCacheGIRendererFeature)feature.SetActive(!shade18||bounceLight.enabled.value);
+            // The depth of everything solid is drawn first in any case, for contact shade and bounced light. With depth priming only
+            // the front surface is lit then: leaves lie in many layers, and each layer looked up the bounced light.
+            if(gfx15Asset.scriptableRenderer is UniversalRenderer drawer)drawer.depthPrimingMode=G15.Get("priming",1)>.5f?DepthPrimingMode.Auto:DepthPrimingMode.Disabled;
+            RenderSettings.ambientIntensity=o.gi>0?1:G15.Get("ambient",shade18?1:2.2f);DynamicGI.UpdateEnvironment();
+            bounceLight.volumeDistanceFallback.Override(G15.Get("giFar",1)>0);
+            bounceLight.volumeSize.Override(G15.Get("giSize",256));bounceLight.volumeCascadeCount.Override((int)G15.Get("giCascades",4));
+            float dial=G15.Get("giLook",0);if(dial>0)bounceLight.screenFilteringLookupSampleCount.Override((int)dial);
+            dial=G15.Get("giClean",0);if(dial>0)bounceLight.screenFilteringDenoisingPassCount.Override((int)dial);
+            dial=G15.Get("giRays",0);if(dial>0)bounceLight.lightTransportSampleCount.Override((int)dial);
+            dial=G15.Get("giGrid",0);if(dial>0)bounceLight.volumeResolution.Override((int)dial);
             gfx15Mirror.mode.Override(o.reflect==0||Valley.Off("mirrors")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 Valley.Off("townglass")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly:
                 ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);
-            gfx15Asset.shadowDistance=Gfx15ShadowFar[o.shadow];
+            gfx15Asset.shadowDistance=G15.Get("shadowFar",Gfx15ShadowFar[o.shadow]);
             gfx15Asset.mainLightShadowmapResolution=Gfx15ShadowSize[o.shadow];
-            gfx15Asset.shadowCascadeCount=o.shadow==0?2:4;
+            gfx15Asset.shadowCascadeCount=(int)G15.Get("cascades",o.shadow==0?2:4);
             gfx15Asset.cascade2Split=.22f;
             gfx15Asset.cascade4Split=o.shadow<2?new Vector3(.062f,.165f,.42f):new Vector3(.045f,.13f,.38f);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;
-            Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;
+            Neighborhood.gfx15Leaf=(o.plants==0?3.5f:o.plants==1?1.6f:1)*G15.Get("leafNear",1);      // 2: trees change to simpler shapes at 70 % of the distance
             Neighborhood.gfx15Far=o.plants==0?.4f:1;
             Neighborhood.gfx15Thin=o.plants==0?2:o.plants==1?3:4;
             Neighborhood.gfx15Reach=o.plants==0?.6f:o.plants==1?.8f:1;

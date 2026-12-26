@@ -497,6 +497,7 @@ namespace Amherst
             if(paceDisplay)PaceDisplay(updateStart);
             if(!TimingActive)trackingInterval=false;
             else FrameInterval(updateStart,elapsed);
+            Ride18Frame(elapsed);
             // Keep the existing stall cap and the original film/QA clock.
             float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:elapsed*Time.timeScale);
             BeginHooks(dt,elapsed);

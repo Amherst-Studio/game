@@ -192,6 +192,7 @@ namespace Amherst {
             }finally{Resources.UnloadAsset(asset);}
         }
         void UpdateStroll(){
+            if(testHideDistance&&strollSolid18!=null)SeeStroll18();
             int mask=0;
             for(int x=3;x<=5;x++)if(active.ContainsKey(new Vector2Int(x,-8)))mask|=1<<(x-3);
             if(mask==strollMask)return;
@@ -199,7 +200,49 @@ namespace Amherst {
             foreach(var item in stroll)if(item.close!=null)
                 item.close.SetActive((mask&(1<<(item.cell.x-3)))!=0);
         }
+        // The far fronts as ordinary renderers (issue 118): one for each part and one for each of the four ends. They stand
+        // for the whole game, like the near ones; only what they show follows the loaded cells and the horizon's grid. The
+        // old way draws until all are made. The switch is read once, at the first draw.
+        Solid18.Part strollSolid18;
+        bool strollAsked18;
+        MeshRenderer[] strollFar18;
+        Mesh[] strollShown18;
+        void StandStroll18(){
+            strollAsked18=true;
+            if(!Solid18.New)return;
+            int n=stroll.Count+4;
+            strollFar18=new MeshRenderer[n];strollShown18=new Mesh[n];
+            strollSolid18=Solid18.Load(transform,"Cherry far fronts",n,(home,i)=>{
+                int end=i-stroll.Count;
+                var paint=fronts[end<0?stroll[i].layer:end==0?19:end==2?22:8];
+                var r=strollFar18[i]=Solid18.Stand(home,"Cherry far front",null,paint,Matrix4x4.identity,UnityEngine.Rendering.ShadowCastingMode.Off);
+                r.receiveShadows=false;r.enabled=false;
+                return r.gameObject;
+            });
+        }
+        // Touches a renderer only when its mesh changes.
+        void SeeStroll18(){
+            for(int i=0;i<stroll.Count;i++){
+                var item=stroll[i];
+                bool show=!testHideDistance&&(strollMask&(1<<(item.cell.x-3)))==0&&Distance(previous,item.cell)<=FarCells;
+                PutStroll18(i,show?item.far[item.grid]:null);
+            }
+            int mixed=strollMask&6,side=testHideDistance?-1:mixed==2?0:mixed==4?1:-1,at=stroll.Count;
+            PutStroll18(at,side<0?null:strollEnds[side]);
+            PutStroll18(at+1,side<0?null:driveEnds[side]);
+            PutStroll18(at+2,side<0?null:bendEnds[side]);
+            PutStroll18(at+3,side<0?null:garageEnds[side]);
+        }
+        void PutStroll18(int i,Mesh mesh){
+            var r=strollFar18[i];
+            if(r==null||strollShown18[i]==mesh)return;
+            strollShown18[i]=mesh;
+            if(mesh!=null)r.GetComponent<MeshFilter>().sharedMesh=mesh;
+            r.enabled=mesh!=null;
+        }
         void DrawStroll(RenderParams args){
+            if(!strollAsked18)StandStroll18();
+            if(strollSolid18!=null&&strollSolid18.Done){SeeStroll18();return;}
             foreach(var item in stroll){
                 if((strollMask&(1<<(item.cell.x-3)))!=0||Distance(previous,item.cell)>FarCells)continue;
                 var part=item.far[item.grid];
