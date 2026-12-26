@@ -48,7 +48,7 @@ namespace Amherst
                     go.AddComponent<MeshFilter>().sharedMesh=mesh;
                     var all=new Material[mesh.subMeshCount];
                     for(int i=0;i<all.Length;i++)all[i]=material;
-                    go.AddComponent<MeshRenderer>().sharedMaterials=all;
+                    go.AddComponent<MeshRenderer>().Unbounced().sharedMaterials=all;
                     spare.Add(go);loose.Add(go.transform);
                 });
             }catch(Exception e){UnityEngine.Debug.LogWarning("AMHERST crashwarm disabled: "+e.Message);}

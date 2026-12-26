@@ -129,7 +129,7 @@ namespace Amherst
             layer.go=new GameObject(name){layer=8};
             layer.go.transform.SetParent(root,false);
             layer.go.AddComponent<MeshFilter>().sharedMesh=layer.mesh;
-            var view=layer.go.AddComponent<MeshRenderer>();
+            var view=layer.go.AddComponent<MeshRenderer>().Unbounced();
             view.sharedMaterial=ink;
             view.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             layer.go.SetActive(false);

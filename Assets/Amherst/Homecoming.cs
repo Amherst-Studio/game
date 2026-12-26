@@ -64,6 +64,7 @@ namespace Amherst
             if(testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-traceAmherst")>=0){
                 routeTrace=new UnityEngine.Rendering.GraphicsStateCollection();
                 Require(routeTrace.BeginTrace(),"Metal state trace unavailable");
+                Application.quitting+=SaveRouteStates;
             }
 #endif
             PrepareUI();
@@ -83,7 +84,7 @@ namespace Amherst
             var loader=Task.Run(()=>new WorldData(root,rules));
             while(!loader.IsCompleted)yield return null;
             if(loader.IsFaulted){status="Could not read town data";Debug.LogException(loader.Exception);yield break;}
-            data=loader.Result;
+            data=loader.Result;Shader.SetGlobalFloat("_Campus10",Campus10.On?1:0); // the loader runs off the main thread
             status="Opening Cherry Lane";
             yield return null;
             town=gameObject.AddComponent<Neighborhood>();town.Initialize(data);LightingPreset();
@@ -113,17 +114,19 @@ namespace Amherst
             // Start only after the shaders referenced by the world, car
             // and weather are resident. Keep driving and saving disabled
             // until the Metal jobs have completed behind the opening card.
-            if(SystemInfo.graphicsDeviceType==UnityEngine.Rendering.GraphicsDeviceType.Metal){
-                var collection=Resources.Load<UnityEngine.Rendering.GraphicsStateCollection>("ValleyDrive");
-                if(collection!=null&&collection.graphicsDeviceType==SystemInfo.graphicsDeviceType
-                        &&collection.runtimePlatform==Application.platform){
+            // Resources/Warmup holds what real rides asked of the card, recorded with -traceAmherst.
+            if(!Valley.Off("warmup")&&!Array.Exists(Environment.GetCommandLineArgs(),a=>a=="-traceAmherst")){
+                double began=Time.realtimeSinceStartupAsDouble;
+                foreach(var collection in Resources.LoadAll<UnityEngine.Rendering.GraphicsStateCollection>("Warmup")){
+                    if(collection.graphicsDeviceType!=SystemInfo.graphicsDeviceType||collection.runtimePlatform!=Application.platform)continue;
                     status="Preparing the drive";
-                    double began=Time.realtimeSinceStartupAsDouble;
-                    var handle=collection.WarmUp(default);
+                    var handle=collection.WarmUp(default,testing);
                     while(!handle.IsCompleted)yield return null;
                     handle.Complete();
-                    if(testing)Debug.Log($"AMHERST Metal ready {collection.completedWarmupCount}/{collection.totalGraphicsStateCount} states {collection.variantCount} variants in {Time.realtimeSinceStartupAsDouble-began:F3}s");
+                    warmed.Add(collection);
+                    Debug.Log($"AMHERST warmup {collection.name} {collection.completedWarmupCount}/{collection.totalGraphicsStateCount} states {collection.variantCount} variants, {Time.realtimeSinceStartupAsDouble-began:F2} s so far");
                 }
+                if(testing)Application.quitting+=()=>{foreach(var c in warmed)Debug.Log($"AMHERST warmup {c.name} missed {(c.cacheMissCollection!=null?c.cacheMissCollection.totalGraphicsStateCount:0)}");};
             }
             StartHooks();
             yield return Crash16Warm();
@@ -132,6 +135,7 @@ namespace Amherst
             Coop16Boot();
             if(testing)StartCoroutine(lightCheck?CheckLight():DriveTest());
         }
+        readonly System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection> warmed=new System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection>();
         const string AppearanceKey="amherst.appearance.v1";
         [Serializable] class Appearance {
             public int person,finish;

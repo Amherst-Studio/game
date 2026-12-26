@@ -20,6 +20,7 @@ namespace Amherst
         public string upscaler="";      // id of Gfx15Upscalers, "" uses automatic spatial filtering
         public int mode=2;              // 0 off, 1 native AA, 2 quality, 3 balanced, 4 performance, 5 ultra performance
         public int aa=2;
+        public int size=-1;             // picture height: index into Gfx15Heights, -1 chosen by computer
         public int gi=1,reflect=1,shadow=2,plants=2;
         public float crowd=1;           // most traffic, people and small detail (Valley.Quality), set by the preset
         public float sharp=.45f,fov;
@@ -92,7 +93,7 @@ namespace Amherst
         }
         internal static void Gfx15Preset(Gfx15Options o,int preset){
             o.preset=preset;
-            o.mode=preset==0?4:preset==3?1:2;
+            o.mode=preset==0?4:1;
             o.gi=preset<2?1:2;                                      // never off by itself: the shade is still black without it
             o.reflect=preset<1?0:preset<3?1:2;
             o.shadow=preset;
@@ -108,7 +109,7 @@ namespace Amherst
             if(!gfx15Pinned&&PlayerPrefs.HasKey(Gfx15Save)){
                 try{
                     var read=JsonUtility.FromJson<Gfx15Options>(PlayerPrefs.GetString(Gfx15Save));
-                    if(read!=null)gfx15=read;
+                    if(read!=null){gfx15=read;if(read.preset>=0&&read.preset<4)Gfx15Preset(gfx15,read.preset);}
                 }catch(Exception e){Debug.LogWarning("AMHERST gfx: options unreadable, starting fresh: "+e.Message);}
             }
             if(word!=null){
@@ -156,8 +157,23 @@ namespace Amherst
             Neighborhood.gfx15Thin=o.plants==0?2:o.plants==1?3:4;
             Neighborhood.gfx15Reach=o.plants==0?.6f:o.plants==1?.8f:1;
             Gfx15LookApply();
+            Gfx15Size();
             Gfx15Upscale();
             Gfx15Pace();
+        }
+        // The size of the picture, in the shape of the screen. A Mac draws every pixel of a Retina
+        // desktop otherwise, up to four times 1080p.
+        internal static readonly int[] Gfx15Heights={720,1080,1440,0};
+        internal static readonly string[] Gfx15SizeNames={"720p","1080p","1440p","Full screen"};
+        int Gfx15SizeIndex()=>gfx15.size>=0?Mathf.Min(gfx15.size,3):SystemInfo.graphicsDeviceType==GraphicsDeviceType.Metal?1:3;
+        void Gfx15Size(){
+            if(testing&&!Valley.Has("-gfxScreen")||Application.isBatchMode||Application.isEditor)return;
+            int wide=Display.main.systemWidth,high=Display.main.systemHeight,want=Gfx15Heights[Gfx15SizeIndex()];
+            if(wide<=0||high<=0)return;
+            if(want>0&&want<high){wide=Mathf.RoundToInt(wide*(float)want/high/2)*2;high=want;}
+            if(Screen.width==wide&&Screen.height==high||!Screen.fullScreen)return;
+            Screen.SetResolution(wide,high,FullScreenMode.FullScreenWindow);
+            Debug.Log($"AMHERST gfx screen {wide}x{high} of {Display.main.systemWidth}x{Display.main.systemHeight}");
         }
         // The screen's pace. Test harnesses keep their own.
         void Gfx15Pace(){
