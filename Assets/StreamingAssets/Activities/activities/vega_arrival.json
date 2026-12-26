@@ -1,0 +1,60 @@
+{
+ "id": "vega_arrival", "rank": 17, "kind": "favour", "title": "No Palm Trees on Pleasant Street",
+ "blurb": "Candido Vega is back from twelve years in Los Angeles with two linen suits, indoor sunglasses and a cup of tiny coffee. Give him a gentle ride back into Amherst life.",
+ "giver": "candido", "hours": [9, 17], "hour": 11, "weather": "fair", "cash": 30, "tip": 20, "unlock": ["shades_la"],
+ "offer": {"by": "phone", "count": 1, "message": "Hey, is this the local ride number? Candido Vega. Just hopped off the coach at Haigis Mall after twelve years in L.A. My cousin Tomas forgot me, it is fifty degrees out, and I am wearing linen. Rescue me?", "yes": "Hold on to your linen.", "no": "Walk faster, you'll warm up."},
+ "actors": [
+  {"id": "candido", "person": "candido", "at": "fare_haigis"},
+  {"id": "tomas", "person": "tomas", "at": "cover"}
+ ],
+ "cargo": {"id": "espresso", "name": "Candido's tiny coffee", "bump": [2.8, 0.06], "lean": [0.55, 0.18]},
+ "barks": {
+  "hit": [["candido", "Whoa! Easy on the bumper, my cousin probably has to hammer that out later!"], ["candido", "That nearly put oat milk on my lapel!"]],
+  "lean": [["candido", "Easy on the curves! This isn't Mulholland, it's Massachusetts!"]],
+  "again": [["candido", "Take two! Let's roll it from the top, nice and smooth."]]
+ },
+ "steps": [
+  {"id": "pickup", "goal": "Pick up Candido at the Haigis Mall loop",
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "at", "place": "fare_haigis", "radius": 10, "stop": true}]},
+  {"id": "board", "goal": "Wait for Candido and his suitcases", "set": {"candido": "ride"},
+   "say": [["candido", "Heater! You have a working heater! You are officially my favourite person on the East Coast."]],
+   "need": [{"is": "aboard", "actor": "candido"}]},
+  {"id": "common", "goal": "Drive Candido past the town common, and mind his coffee", "checkpoint": true, "cargo": "load",
+   "say": [["candido", "Take me past the common first, will you? Twelve years of parking convertibles in Santa Monica and all I dreamed about was a maple tree."],
+    ["candido", "Mind the little paper cup, though. Double espresso. Last souvenir of the airport.", 10],
+    ["candido", "Look at the bricks! Nothing in L.A. is brick. If you lean on a wall out there, an assistant asks you not to smudge the stucco.", 28],
+    ["candido", "I left at twenty-two telling my cousin Tomas I was going to manage luxury fleets. Truth is, I mostly moved other people's convertibles six feet to the left.", 50],
+    ["candido", "Hey, was that Hattie Crumhorn in the yellow coat? She still stops trucks with one mitten!", 74, "overdue"]],
+   "need": [{"is": "aboard", "actor": "candido"}, {"is": "at", "place": "common_east", "radius": 10, "stop": true}],
+   "fail": [
+    {"is": "cargo", "below": 0.15, "text": "Candido's linen jacket is now espresso-coloured. He needs twenty minutes to grieve."},
+    {"is": "near", "actor": "candido", "min": 80, "hold": 10, "warn": "Candido is still back there", "text": "You drove off without Candido. He is trying to hail a tractor."}
+   ]},
+  {"id": "pies", "goal": "Swing past the pie truck at Kendrick Park", "checkpoint": true,
+   "say": [["candido", "Wait, roll down the window. Do I smell pie crust? Kendrick Park! Go by Kendrick Park!"],
+    ["candido", "In Los Angeles they sell gluten-free air in a jar for nineteen dollars. Smell that butter. That's a real town.", 14],
+    ["candido", "Tomas wrote me last month saying the garage off Boltwood Walk was 'quiet'. When Tomas says quiet, it means the roof fell in.", 34]],
+   "need": [{"is": "aboard", "actor": "candido"}, {"is": "at", "place": "pies", "radius": 10, "stop": true}],
+   "fail": [
+    {"is": "cargo", "below": 0.15, "text": "The coffee went airborne right outside the park. Candido calls cut."},
+    {"is": "near", "actor": "candido", "min": 80, "hold": 10, "warn": "Candido is still back there", "text": "You left Candido behind in linen."}
+   ]},
+  {"id": "garage", "goal": "Drop Candido at Tomas's garage on Boltwood Walk", "checkpoint": true,
+   "say": [["candido", "All right, showtime. The garage on Boltwood Walk. Let's see how mad my cousin is that I missed eleven Thanksgivings."],
+    ["candido", "Act natural. Tell him I look tanned and prosperous.", 12]],
+   "need": [{"is": "aboard", "actor": "candido"}, {"is": "at", "place": "cover", "radius": 10, "stop": true}],
+   "fail": [
+    {"is": "cargo", "below": 0.15, "text": "So close to the garage, and now the dashboard smells like roasted beans."},
+    {"is": "near", "actor": "candido", "min": 80, "hold": 10, "warn": "Candido is still back there", "text": "Candido is still back down the block."}
+   ]},
+  {"id": "excuse", "goal": "Step out and help Candido break the ice with Tomas", "checkpoint": true, "cargo": "unload", "set": {"candido": "stand:cover"},
+   "say": [["tomas", "Well, well. Look what blew in off the boulevard. Nice sunglasses, Hollywood. Did you bring a wrench under them?"],
+    ["candido", "Cousin! Give me a hug! Actually watch the pocket square. Listen, my friend here was just explaining why it took me twelve years to get back."]],
+   "need": [{"is": "foot"}, {"is": "near", "actor": "tomas", "max": 8}, {"is": "heard"}, {"is": "answer", "options": ["Traffic on the freeway was really bad", "He was studying advanced bumper diplomacy", "He missed Amherst potholes"]}]}
+ ],
+ "ending": [
+  ["tomas", "Ha! Same old Candido. Come inside before you freeze, Hollywood. We have three unpaid bills, one leaky skylight and a developer sniffing around the lease."],
+  ["candido", "See? Family warmth! Keep my spare L.A. shades, partner. Something tells me we're going to be busy."]
+ ],
+ "bonus": [{"text": "Candido's coffee stayed above 80 percent", "cargo": 0.8}, {"text": "Nothing was hit", "hits": 0}]
+}

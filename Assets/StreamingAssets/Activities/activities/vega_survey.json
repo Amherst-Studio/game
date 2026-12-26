@@ -1,0 +1,64 @@
+{
+ "id": "vega_survey", "rank": 23, "kind": "favour", "title": "Measuring the Measurer",
+ "blurb": "Sterling Blaine is strolling past Old Chapel shouting into a wireless earpiece about his Town Hall zoning plot. Help Candido take notes on foot, neither too close nor too far.",
+ "giver": "candido", "hours": [9, 17], "hour": 14, "weather": "fair", "cash": 140,
+ "offer": {"by": "person", "at": "chapel", "after": ["vega_tow"], "weather": ["fair", "overcast"], "message": "Psst! Behind the tree! Look who's pacing by Old Chapel in brand-new suede sneakers, shouting at his lawyer on an earpiece. He knows my face, not yours. Grab my notepad off the bench and stroll behind him?", "yes": "Like a shadow in sensible shoes.", "no": "Eavesdropping gives me cramps."},
+ "actors": [
+  {"id": "candido", "person": "candido", "at": "chapel"},
+  {"id": "sterling", "person": "sterling", "at": "prof_start"},
+  {"id": "quill", "person": "quill", "at": "prof_bench"},
+  {"id": "pad", "thing": "paper_stack", "at": "prof_bench"},
+  {"id": "memo", "thing": "paper_stack", "at": "prof_end", "gone": true}
+ ],
+ "barks": {
+  "wrong": [["candido", "Wait, check your notes again! What was the exact phrase he used for the zoning board?"]],
+  "again": [["candido", "He's looping back to take another investor call. Keep four trees between you this time!"]]
+ },
+ "hurt": "You bumped a pedestrian while undercover. Sterling didn't even look up from his stock ticker, though.",
+ "steps": [
+  {"id": "talk_candido", "goal": "Get the quiet briefing from Candido at Old Chapel",
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "candido"}]},
+  {"id": "pad", "goal": "Pick up Candido's notepad from the bench by Old Chapel", "checkpoint": true,
+   "say": [["candido", "My notepad is on the bench by young Quillon there. Grab it, then follow Sterling at a polite campus stroll. Not closer than four paces!"]],
+   "need": [{"is": "foot"}, {"is": "near", "actor": "pad", "max": 2.8, "hold": 1.5}],
+   "fail": [{"is": "foot", "not": true, "hold": 2, "warn": "Stay on foot", "text": "You climbed into a car on the Old Chapel quad."}]},
+  {"id": "tail", "goal": "Follow Sterling on foot and write down every word", "checkpoint": true,
+   "set": {"pad": "gone", "sterling": "walk:professor"},
+   "say": [["candido", "Off he goes! Keep your distance, he checks his reflection in every window."],
+    ["sterling", "Listen to me, Arthur: file the petition under Section Twelve. Call the Boltwood garage an underutilized grease hazard.", 12],
+    ["sterling", "Once the zoning clerk stamps it, Tomas Vega has forty-eight hours before we reclassify the lane for valet pods.", 36],
+    ["sterling", "No, nobody in these college towns actually reads the grandfather clauses from 1954. They're too busy knitting.", 62],
+    ["sterling", "Hold on, a squirrel is looking at my oat biscotti. Disgusting. Where is my driver?", 90],
+    ["sterling", "Remember the wording: an underutilized grease hazard! Put it in bold! Investors adore bold!", 122],
+    ["sterling", "Wait, why does this campus have seventeen brick buildings that all look like libraries? Bah, toss this draft.", 152]],
+   "need": [{"is": "foot"}, {"is": "arrived", "actor": "sterling"}, {"is": "near", "actor": "sterling", "max": 42}],
+   "fail": [
+    {"is": "near", "actor": "sterling", "min": 46, "hold": 7, "warn": "Closer! You can't hear Sterling's earpiece from there", "text": "You lost Sterling among the maples and missed the legal clause."},
+    {"is": "near", "actor": "sterling", "max": 3.5, "hold": 2.5, "warn": "Too close! Sterling is checking his reflection", "text": "Sterling caught you in his selfie camera and pretended to be ordering dry cleaning."},
+    {"is": "foot", "not": true, "hold": 2, "warn": "Stay on foot", "text": "Subtlety died the moment you started an engine."}
+   ]},
+  {"id": "dropped_memo", "goal": "Grab the crumpled zoning draft Sterling dropped by the hall", "checkpoint": true,
+   "set": {"sterling": "gone", "memo": "stand:prof_end"},
+   "say": [["candido", "He tossed his rough draft right by the steps and hopped a cab! Scoop it up!"]],
+   "need": [{"is": "foot"}, {"is": "near", "actor": "memo", "max": 3, "hold": 1.5}],
+   "fail": [{"is": "foot", "not": true, "hold": 3, "warn": "Stay on foot", "text": "Keep on foot across the quad."}]},
+  {"id": "return_chapel", "goal": "Walk the draft back to Candido at Old Chapel", "checkpoint": true,
+   "set": {"memo": "gone"},
+   "say": [["candido", "Got it? Bring it back up to Old Chapel before the wind takes this paper too!"],
+    ["candido", "Wait till he learns Amherst people read nineteen-fifties footnotes for fun.", 14]],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "candido"}],
+   "fail": [{"is": "foot", "not": true, "hold": 3, "warn": "Walk back on foot", "text": "Stay on foot on the chapel path."}]},
+  {"id": "quiz_phrase", "goal": "Tell Candido the exact phrase Sterling used for his filing", "checkpoint": true,
+   "say": [["candido", "His handwriting looks like an electrocardiograph! Quick, while it's fresh: what did he tell his lawyer to call our garage?"]],
+   "need": [{"is": "foot"}, {"is": "near", "actor": "candido", "max": 8}, {"is": "heard"}, {"is": "answer", "options": ["An artisanal oil sanctuary", "An underutilized grease hazard", "A historic muffler monument"], "right": 2}]},
+  {"id": "archive_help", "goal": "Walk over to Quillon at the bench to check the 1954 clause", "checkpoint": true,
+   "set": {"candido": "walk:prof_bench"},
+   "say": [["candido", "'Underutilized grease hazard'! Wait, didn't he mention a 1954 grandfather clause? Let's ask Quillon on the bench, that kid lives in the archives!"]],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "quill"}]}
+ ],
+ "ending": [
+  ["quill", "Nineteen fifty-four? Oh, the Working Alleyways Charter! Any repair shop in continuous service cannot be rezoned if twelve townsfolk sign an active-use roll!"],
+  ["candido", "Twelve signatures! Quillon, if you ever buy a car, free oil changes for life! Partner, take your detective pay, we just found our shield."]
+ ],
+ "bonus": [{"text": "Never spotted and never wrong: first try", "fails": 0}, {"text": "Done in seven minutes", "seconds": 420}]
+}

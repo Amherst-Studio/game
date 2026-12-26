@@ -1,0 +1,72 @@
+{
+ "id": "vega_shuttle", "rank": 22, "kind": "job", "title": "Courtesy Car, Courtesy Candido",
+ "blurb": "Chapter Two begins. To win the town over while Tomas fixes engines, Candido launches a free courtesy car for garage customers. Three passengers, three sets of opinions, one juicy rumour.",
+ "giver": "candido", "hours": [8, 18], "hour": 10.5, "cash": 80, "tip": 45,
+ "pick": {"stop": {"from": ["fare_mullins", "fare_haigis", "fare_post", "fare_college", "fare_east", "fare_amity"], "count": 4}},
+ "offer": {"by": "phone", "after": ["vega_tow"], "message": "Chapter Two of the Vega comeback, partner! Sterling is telling Town Hall nobody in Amherst cares about our little garage. So today we offer free Beverly Hills Courtesy Rides to every customer with a car on Tomas's lift! First pickup is at {stop.1}. Game?", "yes": "Put the chauffeur cap on me.", "no": "Off duty right now."},
+ "actors": [
+  {"id": "basil", "person": "basil", "at": "@stop.1"},
+  {"id": "wilma", "person": "wilma", "at": "@stop.2"},
+  {"id": "agnes", "person": "agnes", "at": "@stop.3"},
+  {"id": "candido", "person": "candido", "at": "cover"}
+ ],
+ "cargo": {"id": "courtesy", "name": "Courtesy ride comfort", "bump": [2.1, 0.08], "lean": [0.44, 0.25]},
+ "barks": {
+  "hit": [["candido", "Easy! Free courtesy rides only win hearts if people keep their fillings!"], ["wilma", "My hat moved an inch to the west."]],
+  "lean": [["basil", "My vegetable stock is swirling clockwise! Counter-clockwise is for sauces!"]],
+  "again": [["candido", "Deep breath, polish the mirror, let's take that courtesy leg again."]]
+ },
+ "steps": [
+  {"id": "one_pick", "goal": "Pick up Basil Butterknuckle at {stop.1}",
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "at", "place": "@stop.1", "radius": 9, "stop": true}]},
+  {"id": "one_board", "goal": "Wait for Basil to climb in", "set": {"basil": "ride"},
+   "say": [["basil", "Tomas has my delivery van for brake shoes, and Candido sends a personal driver! Like royalty, with shallots!"]],
+   "need": [{"is": "aboard", "actor": "basil"}]},
+  {"id": "one_drop", "goal": "Drive Basil smoothly to {stop.2}", "checkpoint": true, "cargo": "load",
+   "say": [["candido", "Candido on dispatch! Treat Chef Basil like spun sugar, partner. Drop him at {stop.2}."],
+    ["basil", "That Sterling Blaine came into my kitchen yesterday asking if I wanted to open a 'broth kiosk' inside a parking pod. I nearly wept into the leeks.", 14],
+    ["basil", "Tomas once welded my soup kettle at midnight for no charge. You tell Candido the cooks of Boltwood Walk remember.", 38]],
+   "need": [{"is": "aboard", "actor": "basil"}, {"is": "at", "place": "@stop.2", "radius": 9, "stop": true}],
+   "fail": [
+    {"is": "cargo", "below": 0.15, "text": "Basil's pocket full of shallots has been bruised beyond forgiveness."},
+    {"is": "near", "actor": "basil", "min": 80, "hold": 10, "warn": "Basil is still back there", "text": "You left your courtesy passenger on the pavement."}
+   ]},
+  {"id": "two_board", "goal": "Swap Basil for Wilhelmina Puddifoot", "checkpoint": true, "set": {"basil": "gone", "wilma": "ride"},
+   "say": [["wilma", "Good morning. Tomas is rotating Ambrose's tyres. Do not accelerate like Ambrose."]],
+   "need": [{"is": "aboard", "actor": "wilma"}]},
+  {"id": "two_drop", "goal": "Take Wilhelmina gently to {stop.3}", "checkpoint": true,
+   "say": [["wilma", "To {stop.3}, please. Young Candido gave me a small bottle of sparkling water at the garage. Very theatrical.", 6],
+    ["wilma", "I remember when he left for California with bleached hair. He has grown back his manners, and his natural eyebrows.", 28],
+    ["wilma", "Tell him if he ever needs funds to fight that sneaker fellow, the Puddifoot Calendar committee knows how to move paper.", 52, "leaves"]],
+   "need": [{"is": "aboard", "actor": "wilma"}, {"is": "at", "place": "@stop.3", "radius": 9, "stop": true}],
+   "fail": [
+    {"is": "cargo", "below": 0.15, "text": "Wilhelmina has asked to get out and walk. At eighty, that is an indictment."},
+    {"is": "near", "actor": "wilma", "min": 80, "hold": 10, "warn": "Wilhelmina is waiting back there", "text": "You drove off without Wilhelmina Puddifoot."}
+   ]},
+  {"id": "three_board", "goal": "Swap Wilhelmina for Agnes Tumbledown", "checkpoint": true, "set": {"wilma": "gone", "agnes": "ride"},
+   "say": [["agnes", "Mind the knitting needles, dear. Two purl, one plain, and a secret for your friend Candido."]],
+   "need": [{"is": "aboard", "actor": "agnes"}]},
+  {"id": "three_drop", "goal": "Drive Agnes to {stop.4} and listen closely", "checkpoint": true,
+   "say": [["agnes", "Take me to {stop.4}, dear. Listen while I turn this heel.", 5],
+    ["agnes", "That Sterling Blaine sat on the bench beside me in Hadley this morning, shouting into an earpiece because he thought old women who knit are deaf.", 24],
+    ["agnes", "He's buying up the winter brake-rotor shipment at the Hadley mall drive this afternoon so Tomas fails his shop inspection!", 48]],
+   "need": [{"is": "aboard", "actor": "agnes"}, {"is": "at", "place": "@stop.4", "radius": 9, "stop": true}],
+   "fail": [
+    {"is": "cargo", "below": 0.15, "text": "You made Agnes drop a stitch. Agnes has not dropped a stitch since 1968."},
+    {"is": "near", "actor": "agnes", "min": 80, "hold": 10, "warn": "Agnes is still back there", "text": "You left Agnes and her intelligence report behind."}
+   ]},
+  {"id": "report", "goal": "Hurry back to Candido at the Boltwood Walk garage", "checkpoint": true, "cargo": "unload", "set": {"agnes": "gone"},
+   "say": [["agnes", "Off you go, dear. Warn those Vega boys before Sterling buys every brake rotor in the valley."],
+    ["candido", "Three happy neighbors already rang the shop! Come back to Boltwood Walk, what did Agnes tell you?", 12]],
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "at", "place": "cover", "radius": 10, "stop": true}]},
+  {"id": "plan", "goal": "Step out and choose your counter-move with Candido", "checkpoint": true,
+   "say": [["candido", "He's cornering the brake rotors in Hadley?! That's dirty pool even for Sunset Boulevard!"],
+    ["candido", "How do we hit back, partner?"]],
+   "need": [{"is": "foot"}, {"is": "near", "actor": "candido", "max": 8}, {"is": "heard"}, {"is": "answer", "options": ["Beat him to Hadley and buy them first", "Tail him on foot and hear the whole scheme", "Do both and send him a thank-you card"]}]}
+ ],
+ "ending": [
+  ["candido", "I love how you think. Three satisfied customers, Chef Basil in our corner, and Agnes running counter-intelligence with knitting needles."],
+  ["candido", "Take your courtesy tip, partner. Sterling has no idea what town he stepped into."]
+ ],
+ "bonus": [{"text": "Courtesy comfort above 85 percent", "cargo": 0.85}, {"text": "Nothing was hit", "hits": 0}]
+}

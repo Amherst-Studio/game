@@ -1,0 +1,58 @@
+{
+ "id": "vega_stroll", "rank": 19, "kind": "favour", "title": "Business Cards on the Wind",
+ "blurb": "Candido ordered five hundred embossed Los Angeles business cards for the garage. One New England breeze later, half the common is networking.",
+ "giver": "candido", "hours": [9, 17], "hour": 13, "weather": "fair", "cash": 75,
+ "offer": {"by": "person", "at": "common_walk", "after": ["vega_arrival"], "weather": ["fair", "overcast"], "message": "Partner! Thank goodness! I opened a box of five hundred gold-embossed business cards to hand out on the common and the wind took the whole deck! Help me round them up on foot before the squirrels incorporate?", "yes": "Point me downwind.", "no": "Let the squirrels network."},
+ "actors": [
+  {"id": "candido", "person": "candido", "at": "common_walk"},
+  {"id": "hattie", "person": "hattie", "at": "library_door"},
+  {"id": "cards1", "thing": "paper_stack", "at": "lantern_1"},
+  {"id": "cards2", "thing": "paper_stack", "at": "lantern_2"},
+  {"id": "cards3", "thing": "paper_stack", "at": "lantern_3"}
+ ],
+ "barks": {
+  "found": [["candido", "Got a bundle! Check the corners, gold foil costs extra!"], ["candido", "Nice catch! Only three hundred more out there somewhere!"]],
+  "again": [["candido", "Another gust! Back on two feet, let's sweep the grass again."]]
+ },
+ "hurt": "Watch your elbows on the footpath. In Amherst people apologize even when you bump into them.",
+ "steps": [
+  {"id": "gust", "goal": "Talk to Candido on the common",
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "candido"}]},
+  {"id": "gather", "goal": "Pick up the three blown stacks of cards across the common on foot", "checkpoint": true,
+   "say": [["candido", "Look across the lawn: by the big maple, out in the middle and down at the south end! Keep on foot, you can't drive across the common without Hattie appearing out of thin air."],
+    ["candido", "They say 'CANDIDO VEGA, VEHICULAR CONCIERGE'. Tomas took one look and asked if concierge was French for oil change.", 14],
+    ["candido", "In Beverly Hills nobody touches a carburettor unless your card feels heavy enough to butter toast.", 32]],
+   "need": [{"is": "foot"}, {"is": "collect", "places": ["lantern_1", "lantern_2", "lantern_3"], "radius": 3.5, "hold": 2, "keep": true}],
+   "fail": [
+    {"is": "foot", "not": true, "hold": 3, "warn": "Stay on foot across the common", "text": "You climbed into a vehicle during a stroll on the common. That will not endear the garage to anyone."},
+    {"is": "away", "place": "common_walk", "radius": 220, "hold": 10, "warn": "The cards blew across the common, not out of town", "text": "You wandered off while five hundred gold-foiled cards blew toward Hadley."}
+   ]},
+  {"id": "scales", "goal": "Check by the judges' table at the south end for stray cards", "checkpoint": true,
+   "set": {"cards1": "gone", "cards2": "gone", "cards3": "gone", "candido": "stand:weigh_walk"},
+   "say": [["candido", "Over here by the south end! Wait. There's a trail of gold foil heading west around the corner toward Jones Library!"]],
+   "need": [{"is": "foot"}, {"is": "at", "place": "weigh_walk", "radius": 5, "hold": 1.5}],
+   "fail": [{"is": "foot", "not": true, "hold": 3, "warn": "Stay on foot", "text": "No cars on the common walk."}]},
+  {"id": "library", "goal": "Walk over to Hattie on the Jones Library steps", "checkpoint": true,
+   "set": {"candido": "stand:library_door"},
+   "say": [["candido", "Uh-oh. Hattie Crumhorn has her rubber boot planted squarely on the last stack at the library steps. Come back me up.", 6],
+    ["candido", "She crossed me across Main Street in third grade. I still stand up straighter when I see yellow vinyl.", 24]],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "hattie"}],
+   "fail": [{"is": "foot", "not": true, "hold": 4, "warn": "Walk over on foot", "text": "Hattie does not approve of driving thirty yards to the library steps."}]},
+  {"id": "lesson", "goal": "Help Candido decide what the garage's cards should really say", "checkpoint": true,
+   "say": [["hattie", "Candido Vega. Twelve years away and you come back calling Tomas's shop a 'boutique mobility studio'. Does Tomas know?"],
+    ["candido", "Afternoon, Mrs Crumhorn! You're looking very crisp in the yellow!"],
+    ["hattie", "People here don't need a concierge, dear. They need their heater fixed before November. Tell him, driver."]],
+   "need": [{"is": "foot"}, {"is": "near", "actor": "hattie", "max": 8}, {"is": "heard"}, {"is": "answer", "options": ["Plain ink: Vega & Cousin, Honest Repairs", "Keep the gold foil, add free winter heater checks", "Put Hattie's Crossing-Guard Seal on the back"]}]},
+  {"id": "back", "goal": "Walk Candido back to the common", "checkpoint": true,
+   "set": {"candido": "walk:common_walk"},
+   "say": [["hattie", "Better. Bring my cousin's station wagon through inspection next month and I'll pin one to the library corkboard."],
+    ["candido", "Did you hear that? The library corkboard! That's bigger than a Sunset Boulevard billboard! Walk me back to the common, partner.", 6]],
+   "need": [{"is": "foot"}, {"is": "at", "place": "common_walk", "radius": 6}, {"is": "near", "actor": "candido", "max": 12}],
+   "fail": [{"is": "foot", "not": true, "hold": 4, "warn": "Finish the walk with Candido", "text": "You ditched Candido mid-stroll."}]}
+ ],
+ "ending": [
+  ["candido", "Four hundred and ninety-two cards recovered, and one pledged to the Jones Library corkboard."],
+  ["candido", "Maybe Hattie has a point. Less Sunset Strip, more socket wrench. Here, take your cut before the wind comes back."]
+ ],
+ "bonus": [{"text": "Done in six minutes", "seconds": 360}, {"text": "No retry needed", "fails": 0}]
+}
