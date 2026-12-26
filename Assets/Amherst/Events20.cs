@@ -81,7 +81,7 @@ namespace Amherst
 
     public sealed partial class Events16Host
     {
-        internal const int Events20KindCount=9;
+        internal const int Events20KindCount=10;
         internal const int Events20TotalKinds=Events16KindCount+Events20KindCount;
         internal const int Events20Protest=10,Events20Dent=11,Events20Influencer=12,Events20Turkey=13,Events20Tow=14;
         internal const int Events20LostStudent=15,Events20Cousin=16,Events20Proposal=17,Events20Prophet=18;
@@ -161,9 +161,11 @@ namespace Amherst
             events20Timer=0;events20ChantClock=1.2f;events20AirClock=0;events20MarchClock=0;events20EndClock=0;
             events20ProbeHorn=false;events20ProbeFight=false;events20ProbeAir=false;events20ProbeChoice=-1;
             events20ChantTurn=0;
+            if(kind==Events20Mugger)Mugger20ResetState(force);
         }
 
         void Events20Clear(string why){
+            Mugger20Clear();
             for(int i=0;i<Events20CarMax;i++)events20Cars[i]=default;
             for(int i=0;i<Events20BubbleMax;i++)events20Bubbles[i]=default;
             events20PlayerSign=false;events20Asking=false;events20Fought=false;events20Honked=false;
@@ -511,8 +513,10 @@ namespace Amherst
             events20PhoneMesh=Events20PhoneMeshMake();
             events20RingBoxMesh=Events20RingBoxMeshMake();
             events20RampMesh=Events20RampMeshMake();
+            Mugger20MakeAssets();
         }
         void Events20DropAssets(){
+            Mugger20DropAssets();
             Events20DropRamp();
             Events20DropProtestSigns();
             Events16Drop(ref events20TurkeyMat);Events16Drop(ref events20PhoneMat);
@@ -620,6 +624,7 @@ namespace Amherst
         // ------------------------------------------------------------ world prop & sign rendering
         void Events20DrawWorld(WorldData data){
             if(!events16LiveOn||events16Game==null||events16Kind<Events16KindCount)return;
+            if(events16Kind==Events20Mugger){Mugger20DrawWorld(data);return;}
             if(events16Kind==Events20Protest){
                 for(int i=0;i<Events16FolkMax;i++){
                     if(!events16Folk[i].on||events16Folk[i].aboard||events16Folk[i].down)continue;

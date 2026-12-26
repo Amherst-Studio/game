@@ -444,9 +444,11 @@ namespace Amherst
 
         void Events16Director(Homecoming game,float dt){
             if(dt<=0||Events16Busy(game)||Events16Menu(game))return;
+            if(Mugger20DirectorTry(game,false))return;
             events16Wait-=dt;
             if(events16Wait>0)return;
             events16Wait=Events16NextWait(Valley.Frame);
+            if(Mugger20DirectorTry(game,true))return;
             int kind=Events16PickKind(game);
             if(kind<0)return;
             if(Events16NeedsPeople(kind)&&!game.Events16FolkReady)return;
@@ -827,6 +829,7 @@ namespace Amherst
         internal bool Events16SayShowing=>events16SayLeft>0&&events16Say.Length>0;
         internal string Events16GoalShown=>events16GoalShown;
         internal bool Events16Asking=>events16LiveOn&&(events16Kind==Events16Visitor&&events16Phase==2||Events20IsAsking());
+        internal int Events16AskCount=>!Events16Asking?0:events16Ask2.Length>0?3:2;
         internal int Events16AskNow=>events16Ask;
         internal int Events16GotNow=>events16Got;
         internal Vector2 Events16CornerNow=>events16Corner;
@@ -1015,12 +1018,15 @@ namespace Amherst
                 float top=events16H-268;
                 Events16Fill(events16W*.5f-290,top,580,28,Events16Shade);
                 Events16Text(events16AskQ,events16W*.5f-278,top,556,28,15,Events16Gold,events16Bold);
+                Mugger20DrawHudBar(top);
                 Events16Fill(events16W*.5f-290,top+30,580,24,Events16Shade);
-                Events16Text("1  "+events16Ask0,events16W*.5f-278,top+30,556,24,14,Events16Milk,events16Normal);
+                Events16Text(Pad16.Text("1  "+events16Ask0),events16W*.5f-278,top+30,556,24,14,Events16Milk,events16Normal);
                 Events16Fill(events16W*.5f-290,top+54,580,24,Events16Shade);
-                Events16Text("2  "+events16Ask1,events16W*.5f-278,top+54,556,24,14,Events16Milk,events16Normal);
-                Events16Fill(events16W*.5f-290,top+78,580,24,Events16Shade);
-                Events16Text("3  "+events16Ask2,events16W*.5f-278,top+78,556,24,14,Events16Milk,events16Normal);
+                Events16Text(Pad16.Text("2  "+events16Ask1),events16W*.5f-278,top+54,556,24,14,Events16Milk,events16Normal);
+                if(events16Ask2.Length>0){
+                    Events16Fill(events16W*.5f-290,top+78,580,24,Events16Shade);
+                    Events16Text(Pad16.Text("3  "+events16Ask2),events16W*.5f-278,top+78,556,24,14,Events16Milk,events16Normal);
+                }
             }
         }
 

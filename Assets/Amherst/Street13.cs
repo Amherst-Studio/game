@@ -66,6 +66,7 @@ namespace Amherst
             street13Probing=Valley.Has("-street13Probe");
             Street13CarsStart();
             Street13FightStart();
+            Knife20Start();
             Street13PoliceStart();
             Street13HudStart();
             street13WasWalking=walking;
@@ -77,12 +78,14 @@ namespace Amherst
             if(!street13On)return;
             street13Health=Mathf.Clamp(store.GetFloat("street13.health",Street13MaxHealth),1,Street13MaxHealth);
             street13Cash=Mathf.Max(0,store.GetInt("street13.cash",Street13StartCash));
+            Knife20Load(store);
             if(store.GetBool("street13.away"))Street13LoadOwnCar(store);
         }
         partial void PlaySave(Valley.Store store){
             if(!street13On)return;
             store.SetFloat("street13.health",street13Health);
             store.SetInt("street13.cash",street13Cash);
+            Knife20Save(store);
             Street13SaveOwnCar(store);
         }
         partial void PlayTick(float dt){
@@ -100,6 +103,7 @@ namespace Amherst
                 street13WasWalking=walking;return;
             }
             Street13CarsTick(dt);
+            Knife20Tick(dt);
             Street13FightTick(dt);
             Street13PoliceTick(dt);
             Street13Damage(dt);
@@ -110,6 +114,7 @@ namespace Amherst
             if(!street13On||aboard14)return;
             Street13HideOwnCar();
             Street13FightLate(dt);
+            Knife20Late(dt);
             Street13PoliceLate(dt);
             Street13HudClock(dt);
         }
@@ -130,6 +135,7 @@ namespace Amherst
             Gfx15PlayDispose();              // a hook has one owner; Gfx15.cs needs this one too
             Street13CarsDispose();
             Street13FightDispose();
+            Knife20Dispose();
             Street13PoliceDispose();
             Street13HudDispose();
             street13On=false;
@@ -237,6 +243,7 @@ namespace Amherst
             }else if(walking){own=parked;ownFacing=parkedHeading;ownDeck=parkFloor;}
             else{own=player;ownFacing=heading;ownDeck=floor;}
             street13Bat=false;
+            Knife20Sheath();
             var road=data.Snap(place);
             Place(road,0);
             if(SidewalkNear(player,out var walk)&&!town.Blocked(walk,.3f))player=walk;

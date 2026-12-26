@@ -154,6 +154,7 @@ namespace Amherst
                 case Events20Cousin:Events16Say("Stranger","DONNY! Don't act brand new! Where's my fifty bucks?!",3.4f);break;
                 case Events20Proposal:Events16Say("Proposer","Psst! I'm proposing—HONK right when I kneel, please!",3.4f);break;
                 case Events20Prophet:Events16Say("Prophet","Wait! Two idiots crash right there in seconds. Bet $20?",3.4f);break;
+                case Events20Mugger:break;
             }
         }
 
@@ -192,13 +193,16 @@ namespace Amherst
                 case Events20Prophet:
                     if(events16Joined)return events16Phase==1?"Watch the road—or E honk to warn!":"Wait for the crash...";
                     return "E Bet $20 he's wrong   hold E Tip $10 & watch";
+                case Events20Mugger:return Mugger20NearText();
                 default:return "";
             }
         }
 
         void Events20RefreshNear(Homecoming game){
             if(events16Kind<Events16KindCount)return;
-            if(events16Kind==Events20Protest&&game!=null&&(game.Events16Player-events16At).sqrMagnitude<30f*30f&&!Events16KeyTaken(game))
+            if(events16Kind==Events20Mugger&&!Events16KeyTaken(game))
+                events16Near=Mugger20NearText();
+            else if(events16Kind==Events20Protest&&game!=null&&(game.Events16Player-events16At).sqrMagnitude<30f*30f&&!Events16KeyTaken(game))
                 events16Near=Events20NearText(game);
             else if(events16Kind==Events20Proposal&&events16Joined&&!Events16KeyTaken(game))
                 events16Near=Events20NearText(game);
@@ -206,10 +210,11 @@ namespace Amherst
                 events16Near=Events20NearText(game);
         }
 
-        bool Events20IsAsking()=>events16LiveOn&&events20Asking&&(events16Kind==Events20Dent||events16Kind==Events20Cousin);
+        bool Events20IsAsking()=>events16LiveOn&&events20Asking&&(events16Kind==Events20Dent||events16Kind==Events20Cousin)||Mugger20IsAsking();
 
         bool Events20Reach(Homecoming game){
             if(!events16LiveOn||game==null)return false;
+            if(events16Kind==Events20Mugger)return Mugger20Reach(game);
             var me=game.Events16Player;
             bool Within(Vector2 at,float r)=>(me-at).sqrMagnitude<r*r;
             switch(events16Kind){
@@ -257,6 +262,7 @@ namespace Amherst
         // Handles 1/2/3 choices, car honk triggers, and protest brawls before standard E/hold-E handling.
         bool Events20ReadSpecial(Homecoming game,float dt){
             if(events16Kind<Events16KindCount)return false;
+            if(events16Kind==Events20Mugger)return Mugger20ReadInput(game,dt);
             if(Events20IsAsking()){
                 if(events20ProbeChoice>=0){int c=events20ProbeChoice;events20ProbeChoice=-1;Events20Answer(game,c);return true;}
                 for(int i=0;i<3;i++)if(!game.Events16Mask(Events16AskKeys[i])&&game.Events16Tap(Events16AskKeys[i])){Events20Answer(game,i);return true;}
@@ -303,6 +309,7 @@ namespace Amherst
                 case Events20Cousin:Events20SpawnCousin(game,at,face);break;
                 case Events20Proposal:Events20SpawnProposal(game,at,face);break;
                 case Events20Prophet:Events20SpawnProphet(game,at,face);break;
+                case Events20Mugger:Mugger20Spawn(game,at,face);break;
             }
         }
 
@@ -751,6 +758,7 @@ namespace Amherst
                 case Events20Cousin:Events20TickCousin(game,dt);break;
                 case Events20Proposal:Events20TickProposal(game,dt);break;
                 case Events20Prophet:Events20TickProphet(game,dt);break;
+                case Events20Mugger:Mugger20Tick(game,dt);break;
             }
         }
 
