@@ -45,6 +45,7 @@ namespace Amherst
                 if((p.map-at).sqrMagnitude>8*8)continue;
                 if(BoxGap(at,forward,length,width,p.map,p.forward,p.length,p.width,out var to)<Shove18Gap&&Vector2.Dot(way,to)>Pin18Side&&Crash8WakeParked(in p)){shove18Count++;break;}
             }
+            if(!crash8NoParked&&Shove18Map(at,forward,length,width,way))shove18Count++;
             if(depth>=2)return;
             for(int k=0;k<Crash8Slots;k++){
                 var s=crash8Cars[k];
@@ -57,6 +58,21 @@ namespace Amherst
                 done|=1<<k;
                 Shove18On(map,facing,l,w,way,ref done,depth+1);
             }
+        }
+        // A car that is part of the map: out of the map as when the player gets into one, and loose in its place.
+        bool Shove18Map(Vector2 at,Vector2 forward,float length,float width,Vector2 way){
+            for(int k=-1;k<2;k++){
+                float near=width*.5f+Shove18Gap;
+                if(!town.Street13MapCar(at+forward*(length*.5f*k),Valley.CarLength,Valley.CarWidth,ref near,out int type,out int paint,out var pose))continue;
+                var map=new Vector2(pose.m03,-pose.m23);var facing=new Vector2(pose.m02,-pose.m22).normalized;
+                float l=Valley.CarLength[type],w=Valley.CarWidth[type];
+                if(BoxGap(at,forward,length,width,map,facing,l,w,out var to)>=Shove18Gap||Vector2.Dot(way,to)<=Pin18Side)continue;
+                var slot=new ParkedSlot{map=map,forward=facing,type=type,paint=paint,length=l,width=w,pose=pose};
+                if(!Crash8WakeParked(in slot))return false;
+                town.Street13RemoveMapCar(pose);Coop16TookMap(pose.GetColumn(3));Street13Unsolid(map);
+                return true;
+            }
+            return false;
         }
         // A loose car the player is leaning on rolls more easily than one with its brakes locked.
         bool Shove18Eases(Vector3 at){
