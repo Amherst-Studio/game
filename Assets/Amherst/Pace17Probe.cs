@@ -95,7 +95,7 @@ namespace Amherst
                 var mac=new Pace17Cap{sync=even};
                 float full=Play(ref mac,3,16.7f,120);
                 Pace17Line(mac.sync==even&&full>.999f,$"pace17 mac keeps 60 {hz}",$"sync={mac.sync}/{even} quality={full:F2}");
-                mac.patience=120;                             // as while driving (Pace19Switch)
+                mac.calm=120;                                 // as while driving
                 float thin=Play(ref mac,3,25,60);
                 Pace17Line(mac.sync==even+1&&thin>.9f,$"pace17 mac slows down when late {hz}",$"sync={mac.sync}/{even} quality={thin:F2}");
             }

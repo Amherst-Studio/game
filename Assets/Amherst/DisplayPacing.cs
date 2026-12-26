@@ -10,7 +10,7 @@ namespace Amherst {
         double lastActivity,nextRateCheck;
         Vector2 lastPacedPosition;
 
-        internal struct Pace17Cap { internal int sync,way;internal float load,shown,held,since,patience;internal bool rose; }
+        internal struct Pace17Cap { internal int sync,way;internal float load,shown,held,since,patience,calm;internal bool rose; }
         Pace17Cap pace17Cap;
         float pace17Hz,pace17Wait=3,pace17Work;
         int pace17Fastest=1,pace17Slowest=2,pace17Frame=-1;
@@ -57,7 +57,7 @@ namespace Amherst {
             if(way!=c.way){c.way=way;c.held=0;}
             if(way==0)return;
             c.held+=dt;
-            if(c.held<(way>0?3:Mathf.Max(3,c.patience)))return;
+            if(c.held<(way>0?3:Mathf.Max(3,c.patience,to==fastest?c.calm:0)))return;   // calm: s without a late picture before full pace
             if(way>0){
                 // A faster pace that had to be given up again is tried less and less often.
                 c.patience=c.rose&&c.since<15?Mathf.Min(120,Mathf.Max(3,c.patience)*2):3;
@@ -93,7 +93,13 @@ namespace Amherst {
             int even=Mathf.Clamp(Mathf.RoundToInt(hz/60),1,4);
             Pace17Range(hz,Pace17Mac,out pace17Fastest,out pace17Slowest);
             restSync=Mathf.Clamp(Mathf.FloorToInt((hz+.5f)/30),even,4);
-            if(hz!=pace17Hz){pace17Hz=hz;pace17Cap=new Pace17Cap{sync=even};pace19Foot=pace17Cap;driveSync=even;}
+            if(hz!=pace17Hz){
+                pace17Hz=hz;pace17Cap=new Pace17Cap{sync=even};pace19Foot=pace17Cap;pace19Walked=true;
+                // A drive starts at 40 where the screen can show it evenly, and tries 60 after two quiet minutes.
+                if(Pace17Mac&&!pace19Off)pace17Cap=new Pace17Cap{sync=hz>100?even+1:even,calm=120};
+                if(walking)(pace17Cap,pace19Foot)=(pace19Foot,pace17Cap);
+                pace19Walked=walking;driveSync=pace17Cap.sync;
+            }
         }
         // On a Mac driving and walking keep a pace each: driving through town needs more than walking there, and a
         // pace that changes on the road is itself a jerk. So driving goes back to 60 only after a long quiet time.
@@ -102,7 +108,6 @@ namespace Amherst {
             if(!Pace17Mac||pace19Off||walking==pace19Walked)return;
             (pace17Cap,pace19Foot)=(pace19Foot,pace17Cap);pace19Walked=walking;
             pace17Cap.way=0;pace17Cap.held=pace17Cap.shown=0;pace17Wait=.5f;
-            if(!walking)pace17Cap.patience=Mathf.Max(pace17Cap.patience,120);
         }
         // A picture stays on the screen for whole refreshes, but the clock is read when the processor gets to it, some
         // ms early or late. Moving the world by that time makes it jump. So the world moves by whole refreshes, and
