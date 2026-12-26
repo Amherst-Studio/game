@@ -583,6 +583,7 @@ namespace Amherst
             if(roam14&&left<150&&!replanning14)StartCoroutine(Way14(new Goal14{roam=true},!ride14.Wanted));
             int at=slot*PathSteps;
             float following=float.PositiveInfinity;bool wait=false,held=false,firm=false,queue=false;
+            float stuckGap=-1;                 // to one ahead that has stood longer than any light
             for(int j=0;j<traffic.Count;j++){
                 var other=traffic[j];
                 if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past)continue;
@@ -593,6 +594,7 @@ namespace Amherst
                 following=Mathf.Min(following,QueueSpeed(gap,lead));
                 // One that has stood longer than any light lasts is stuck itself: no queue worth waiting three times as long for.
                 if(facing>.7f&&gap<12&&other.speed<1&&other.stuck<45)queue=true;
+                if(facing>.7f&&gap<14&&other.speed<.2f&&other.stuck>45&&(stuckGap<0||gap<stuckGap))stuckGap=gap;
                 if(gap<11&&car.speed*car.speed>lead*lead+14*Mathf.Max(0,gap-5.6f))wait=true;
             }
             // Someone on foot: the player, unless on board, and the people crossing.
@@ -617,19 +619,17 @@ namespace Amherst
                 float gap=ParkedAhead14(car,at,out float over,out float deep);
                 if(gap>=0){
                     if(over>=-4.8f&&PassRoom14(car,gap,over,deep))Round14(car,gap,over,deep);
-                    else if(car.speed<.1f&&block14>1.5f&&retreat14<=0&&!replanning14&&(car.lane-turnedAt14).sqrMagnitude>144
-                        &&(ride14.state!=Ride14.OnTheWay||shutAt14.Count==0)){
-                        // Room to turn first; then round, once in one place.
-                        if(gap<11)retreat14=11-gap;
-                        else{
-                            turnedAt14=car.lane;
-                            if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 turns round short of a parked car at {car.lane.x:F1},{car.lane.y:F1}, {gap:F1} m on")+Near14(car));
-                            var goal=!ride14.Wanted?new Goal14{roam=true}:ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving?goalOf14:new Goal14{at=player,name="you"};
-                            StartCoroutine(Way14(goal,!ride14.Wanted,-1,true));
-                        }
+                    else if(car.speed<.1f&&block14>1.5f&&retreat14<=0){
+                        TurnShort14(car,gap,"a parked car");
                     }
                     if(passWant14==0){following=Mathf.Min(following,Mathf.Sqrt(9*Mathf.Max(0,gap-12.5f)));firm=true;}
                 }
+            }
+            // Behind a car that will not move again, and not on the way past it: round.
+            if(stuckGap>=0&&level==null&&passWant14==0&&car.crash8Past==0){
+                // Stops with room to turn, and does not creep up again once it has backed away.
+                following=Mathf.Min(following,Mathf.Sqrt(9*Mathf.Max(0,stuckGap-12.5f)));
+                if(yield14==null&&retreat14<=0&&car.speed<.1f&&block14>1.5f)TurnShort14(car,stuckGap,"a car that stays");
             }
             if(!back)FaceOff14(car,dir,at,level,dt);
             for(int w=0;w<Valley.WalkerCount&&w<Valley.Walkers.Length;w++){
@@ -695,13 +695,23 @@ namespace Amherst
             float was=block14;
             block14=car.speed<.12f&&left>.3f&&retreat14<=0?block14+dt*(signal<1.2f?.18f:queue||yields?.3f:held?.5f:1):Mathf.Max(0,block14-dt*4);
             if(!roam14&&stop14-s14<.14f){stand14=true;car.speed=0;block14=0;}
+            var faceWas=car.forward;
             Pose14(car);
             // Not against the player standing beside it: straight on first and back to the line later, or not at all.
             bool Touches()=>near&&Skin14(car,player)<Mathf.Min(.3f,skin-.0005f);
+            bool held14=false;
             if(Touches()){
                 slip14=slipWas;slipYaw14=yawWas;pass14=passWas;Pose14(car);
-                if(Touches()){s14-=meters;car.traveled-=back?-meters:meters;car.speed=0;car.braking=true;Pose14(car);}
+                if(Touches()&&meters>0){
+                    // Straight on as it stands, so that the tail does not swing out; back to the line when clear.
+                    slip14+=lane+dir*meters-car.lane;slipYaw14+=Angle(Heading(car.forward),Heading(faceWas));Pose14(car);
+                }
+                if(Touches()){slip14=slipWas;slipYaw14=yawWas;s14-=meters;car.traveled-=back?-meters:meters;car.speed=0;car.braking=true;Pose14(car);held14=true;}
             }
+            // Held by the player beside it: wait, sound the horn once, then back away and come round wider.
+            if(held14)touch14+=dt;else if(car.speed>1){touch14=0;tooted14=false;}
+            if(touch14>2&&!tooted14){tooted14=true;Sound(car,1,.8f);}
+            if(touch14>4&&retreat14<=0){touch14=2;retreat14=3;}
             if(Crash8On){car.stuck=block14;Crash8Round(car);Crash8Offset(car,meters,dt);}
             car.stuck=0;
             if(testing&&block14>19)stuckWhy14=FormattableString.Invariant($"wait {wait} queue {queue} held {held} firm {firm} signal {signal:F1} following {following:F1} pace {pace:F1} stop {stop:F1} crash8 {car.crash8} halt {halt14} back {back}");
@@ -798,6 +808,16 @@ namespace Amherst
             Vector2 a=road.points[index-1],ab=road.points[index]-a;
             return Vector2.Dot(at-a-ab*Mathf.Clamp01(Vector2.Dot(at-a,ab)/Mathf.Max(.01f,ab.sqrMagnitude)),Right14(forward));
         }
+        // No way past what is ahead: round, by the three-point turn, once in one place.
+        void TurnShort14(Neighbor car,float gap,string what){
+            if(replanning14||(car.lane-turnedAt14).sqrMagnitude<=144||ride14.state==Ride14.OnTheWay&&shutAt14.Count>0)return;
+            if(gap<11){retreat14=11-gap;return;}    // room to turn first
+            turnedAt14=car.lane;
+            if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 turns round short of {what} at {car.lane.x:F1},{car.lane.y:F1}, {gap:F1} m on")+Near14(car));
+            var goal=!ride14.Wanted?new Goal14{roam=true}:ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving?goalOf14:new Goal14{at=player,name="you"};
+            StartCoroutine(Way14(goal,!ride14.Wanted,-1,true));
+        }
+        float touch14;bool tooted14;               // held by the player beside it
         // The player's own car stands in the lane: go round it when nobody comes the other way.
         float retreat14;                           // metres still to back up, to have room for that
         Neighbor yield14;float yieldFor14;         // the car it backed up for, and how long it gives it
