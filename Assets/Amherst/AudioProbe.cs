@@ -90,6 +90,15 @@ namespace Amherst
             yield return OnFootAt(new Vector2(-399,1590),new Vector2(0,-1));
             yield return Record("e_downtown_13",14);
 
+            // The motorcycle: mounted at rest, away through the gears, foot off.
+            if(triumphPlaced){
+                yield return OnFootAt(data.LanePoint(probeRoad,probeFrom+probeDir*4,probeDir),probeDir);
+                TriumphRestart(data.LanePoint(probeRoad,probeFrom+probeDir*4,probeDir),probeDir);
+                yield return Record("n_motorcycle",12,t=>{castHeld.Clear();if(t>2.5f&&t<9)castHeld.Add(Key.W);});
+                UnityEngine.Debug.Log($"AMHERST audio probe motorcycle scene ends {triumphState}");
+                TriumphAbandon();castHeld.Clear();walking=true;
+            }else UnityEngine.Debug.Log("AMHERST audio probe motorcycle scene left out: not placed");
+
             Valley.RequestWeather(2,true);
             yield return OnRoad(0);
             testLine=probeLine;testVertex=0;testThrottle=true;

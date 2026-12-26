@@ -74,6 +74,7 @@ namespace Amherst
             return mix.town!=null;
         }
 
+        float carIdle,carRedline;
         public void Late(float dt,string vehicle,bool closed,float canopy,float scrape,float rpm=-1,float load=-1,float speed=-1){
             if(!Live)return;
             var w=d.world;
@@ -88,7 +89,9 @@ namespace Amherst
             w.Ear=ride==null?T.Ear.Outside:bike?T.Ear.Bike:closed&&Valley.FirstPerson?T.Ear.Car:T.Ear.CarOpen;
             w.Kind=ride;w.EngineOn=ride!=null;
             w.Rpm=rpm>=0?rpm:Valley.Rpm;w.Load=load>=0?Mathf.Clamp01(load):Mathf.Clamp01(Valley.Load);w.Speed=speed>=0?speed:Mathf.Abs(Valley.Speed);
-            if(vehicle=="motorcycle"){w.Idle=VehicleTables.Motorcycle.Idle;w.Redline=VehicleTables.Motorcycle.Redline;}
+            if(carRedline<=0){carIdle=w.Idle;carRedline=w.Redline;}       // what the mixer has for cars, back again after a ride
+            bool twin=vehicle=="motorcycle";
+            w.Idle=twin?VehicleTables.Motorcycle.Idle:carIdle;w.Redline=twin?VehicleTables.Motorcycle.Redline:carRedline;
             w.SlipFront=Slip(0);w.SlipRear=Slip(2);w.GroundRight=Under(Valley.WheelSurface[0]);w.GroundLeft=Under(Valley.WheelSurface[1]);
             w.Grounded=Valley.WheelGrounded[0]||Valley.WheelGrounded[1]||Valley.WheelGrounded[2]||Valley.WheelGrounded[3];
             w.Horn=ownHorn>0;w.HornType=vehicle=="coupe"?"car":vehicle=="motorcycle"?"motorcycle":vehicle=="scooter"?"scooter":"big";w.Scrape=ride!=null?scrape:0;w.Hedge=false;
