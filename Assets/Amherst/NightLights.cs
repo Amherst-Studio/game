@@ -93,7 +93,7 @@ namespace Amherst
             float up=Lamps;
             if(up<=0||muted){Sleep();return;}
             clock.Restart();
-            int want=Mathf.Clamp(Mathf.RoundToInt(8*Valley.Quality)+more,4,MaxLights);
+            int want=Mathf.Clamp(Mathf.RoundToInt(8*Valley.Quality)+more+(int)G15.Get("lampMore",0),4,MaxLights);
             var flat=new Vector3(forward.x,0,forward.z);
             flat=flat.sqrMagnitude>1e-4f?flat.normalized:Vector3.zero;
             var focus=eye+flat*15;
@@ -145,7 +145,7 @@ namespace Amherst
                 bool on=level>.002f;
                 if(on)activeLights++;
                 if(s.light.enabled!=on)s.light.enabled=on;
-                if(on){s.shown=level;s.light.intensity=Homecoming.LampLight(candela)*level*s.lamp.power;}
+                if(on){s.shown=level;s.light.intensity=Homecoming.LampLight(candela*G15.Get("lampGain",1))*level*s.lamp.power;}
             }
             if(activeLights>0||lamps.Count>0)snap=false;
             stepMs=clock.Elapsed.TotalMilliseconds;

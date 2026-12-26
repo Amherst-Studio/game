@@ -214,7 +214,7 @@ namespace Amherst
             whiteBalance.tint.Override(Mathf.Lerp(-6.1f,0,Mathf.Max(low,Mathf.Max(dark,grey))));
             // Compensate after lighting so the sky, lamps and Surface Cache stay in the same units.
             float daylightEV=Mathf.Lerp(.95f,.7f,low)*fair*Ramp(-4,6,el);
-            grading.postExposure.Override(Valley.Off("hourexposure")?0:daylightEV-1.15f*dark+G15.Get("evday",0));
+            grading.postExposure.Override(Valley.Off("hourexposure")?0:daylightEV+G15.Get("evnight",-1.15f)*dark+G15.Get("evday",0));
             grading.contrast.Override(Valley.Off("streetcontrast")?0:Mathf.Lerp(18*fair,9,dark)+G15.Get("contrast",0));
             grading.saturation.Override(Mathf.Lerp(-6*shower-8*mist,softNight?-30:-18,dark)+G15.Get("satur",0));
 
