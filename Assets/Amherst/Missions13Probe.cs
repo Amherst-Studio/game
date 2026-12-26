@@ -1,209 +1,764 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using A13=Amherst.Activities;
+using static Amherst.WorldData;
 
-// -amherstTest -detail -missions13Probe: loads the activities, plays one on foot and one with
-// driving to the end, then fails one and retries it. The player is moved with Teleport; every
-// action is the game's scripted key. With -missions13All every offered activity is played to the end.
-// Walking actors are hurried to keep the run short.
+// -amherstTest -detail -missions13Probe plus one of:
+//   -missions13All        every offered activity, then failures, retries, quitting and replay
+//   -missions13Only <ids> one activity or a comma list (what they wait for is marked as done);
+//                         id:step loses on purpose at that step and retries
+//   -missions13Extra      only the failures, retries, quitting and replay
+//   -missions13Places     every place any offered activity can ask for: can it be reached?
+// A small robot plays. It walks, drives, gets in and out, talks, answers and takes pictures with
+// the game's own keys, from the player's real position. Only long ways are skipped with Teleport,
+// and the last metres are walked or driven. Actors move at their real speed.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        int missions13ProbeFails,missions13ProbeStep;
-        float missions13ProbeEnd,missions13ProbeSince;
+        int missions13ProbeFails,missions13ProbeStep,missions13ProbeAt,missions13ProbeDrives,missions13ProbeBumps;
+        float missions13ProbeSince,missions13ProbeClock;
+        bool missions13ProbeTrace;
+        int missions13ProbePaid,missions13ProbePays;
+        string missions13ProbeId="";
 
         void Missions13ProbeStart(){
             if(testing&&Valley.Has("-missions13Probe"))StartCoroutine(Missions13ProbeTake());
+        }
+        // Seconds as the game plays them: it moves at most .066 s a frame, however slow the frame.
+        IEnumerator Missions13Clock(){
+            int money=StreetCash;
+            while(true){
+                missions13ProbeClock+=Mathf.Min(Time.deltaTime,.066f);
+                if(StreetCash!=money){
+                    if(street13TickText.EndsWith("  "+missions13ProbeId,StringComparison.Ordinal)){missions13ProbePaid+=StreetCash-money;missions13ProbePays++;}
+                    money=StreetCash;
+                }
+                yield return null;
+            }
         }
         // The stock drive check starts in the same frame as the hooks: stop it, then run.
         IEnumerator Missions13ProbeTake(){
             yield return null;
             StopAllCoroutines();
+            StartCoroutine(Missions13Clock());
             StartCoroutine(Missions13Probe());
         }
         void Missions13Check(bool ok,string what,string numbers=""){
             if(ok)Debug.Log("PROBE PASS "+what);
             else{missions13ProbeFails++;Debug.Log("PROBE FAIL "+what+" "+numbers);}
         }
+        void Missions13Note(string what)=>Debug.Log("PROBE NOTE "+missions13ProbeId+" "+what);
         IEnumerator Missions13Frames(int count){
             for(int i=0;i<count||town.Queued>0;i++)yield return null;
+        }
+        IEnumerator Missions13Wait(float seconds){
+            float end=missions13ProbeClock+seconds;
+            while(missions13ProbeClock<end)yield return null;
         }
         IEnumerator Missions13Press(Key key){
             castTaps.Add(key);yield return null;castTaps.Remove(key);yield return null;
         }
+        void Missions13Hold(Key key,bool down){
+            if(down)castHeld.Add(key);else castHeld.Remove(key);
+        }
+        void Missions13LetGo(){
+            foreach(var k in new[]{Key.W,Key.A,Key.S,Key.D,Key.Space,Key.LeftShift})castHeld.Remove(k);
+        }
+        static string Missions13Value(string flag){
+            var args=Environment.GetCommandLineArgs();
+            int i=Array.IndexOf(args,flag);
+            return i>=0&&i+1<args.Length?args[i+1]:null;
+        }
         IEnumerator Missions13Probe(){
             yield return Missions13Frames(30);
             var e=missions13;
-            Missions13Check(e!=null&&missions13Book.Activities.Length==16,"load 16 activities",e==null?"no engine":missions13Book.Activities.Length.ToString());
+            // Candido's story (vega_*) comes as a whole or not at all.
+            int vega=0;if(e!=null)foreach(var a in missions13Book.Activities)if(a.Id.StartsWith("vega_"))vega++;
+            Missions13Check(e!=null&&missions13Book.Activities.Length-vega==16&&(vega==0||vega==14),"load all activities",e==null?"no engine":missions13Book.Activities.Length+" with "+vega+" of Candido's");
             if(e==null){Application.Quit(3);yield break;}
-            string offered="",hidden="";int count=0;
-            for(int i=0;i<missions13Book.Activities.Length;i++){
+            string offered="";int count=0;
+            for(int i=0;i<missions13Book.Activities.Length;i++)
                 if(Missions13Offered(i)){offered+=" "+missions13Book.Activities[i].Id;count++;}
-                else hidden+=" "+missions13Book.Activities[i].Id;
-            }
             Debug.Log("AMHERST missions13 offered:"+offered);
-            Debug.Log("AMHERST missions13 hidden:"+hidden);
-            Missions13Check(count==14,"14 offered",count.ToString());
-            missions13Haste=5;mute=true;
-            // Whatever goes wrong, the run is over well within 240 s of game time.
-            missions13ProbeEnd=Time.time+300;
-            if(Valley.Has("-missions13All")){
-                missions13ProbeEnd=Time.time+4000;
+            Missions13Check(count==14+vega,"all offered",count+" of "+(14+vega));
+            mute=true;missions13ProbeTrace=Valley.Has("-missions13Trace");
+            // Test mode keeps the old walk; players have the new one.
+            move10Known=true;move10On=!Valley.Off("move10");
+            string only=Missions13Value("-missions13Only");
+            if(Valley.Has("-missions13Places"))yield return Missions13Places();
+            else if(only!=null){
+                foreach(var entry in only.Split(',')){
+                    // "shine:parade" loses on purpose at that step, then goes on.
+                    var part=entry.Split(':');var id=part[0];
+                    int at=missions13Book.Find(id);
+                    Missions13Check(at>=0&&Missions13Offered(at),"known "+id);
+                    if(at>=0){Missions13Unlock(at);yield return Missions13Play(id,part.Length>1?part[1]:null);}
+                }
+                if(Valley.Has("-missions13Extra"))yield return Missions13Extra();
+            }else if(Valley.Has("-missions13All")){
                 for(int i=0;i<missions13Book.Activities.Length;i++)if(Missions13Offered(i))yield return Missions13Play(missions13Book.Activities[i].Id);
-                Debug.Log($"AMHERST missions13 probe done: {missions13ProbeFails} failed");
-                Application.Quit(missions13ProbeFails==0?0:3);yield break;
+                yield return Missions13Extra();
+            }else if(Valley.Has("-missions13Extra"))yield return Missions13Extra();
+            else{
+                yield return Missions13Play("overdue");
+                Missions13Unlock(missions13Book.Find("rides"));
+                yield return Missions13Play("rides","one_go");
             }
-            // On foot only, then one with the car.
-            yield return Missions13Play("professor");
-            yield return Missions13Play("overdue");
-            yield return Missions13FailAndRetry("rides");
+            Missions13LetGo();
             Debug.Log($"AMHERST missions13 probe done: {missions13ProbeFails} failed");
             Application.Quit(missions13ProbeFails==0?0:3);
         }
-        IEnumerator Missions13Play(string id){
+        // Mark what an activity waits for as done, for a run of one.
+        void Missions13Unlock(int at){
+            var e=missions13;var a=missions13Book.Activities[at];
+            foreach(int before in a.After)e.Times[before]=Mathf.Max(1,e.Times[before]);
+            for(int i=0,n=0;i<e.Times.Length&&n<a.AfterCount;i++)if(i!=at){e.Times[i]=Mathf.Max(1,e.Times[i]);n++;}
+        }
+        // Failures with retry, leaving one in the middle, and a second time round.
+        IEnumerator Missions13Extra(){
             var e=missions13;
-            int at=missions13Book.Find(id),cash=e.Cash;
+            foreach(var trial in new[]{("rides","one_go"),("gameday","walk"),("shine","parade"),("shortcut","race"),("overdue","carry")}){
+                int at=missions13Book.Find(trial.Item1);
+                Missions13Unlock(at);e.Times[at]=0;
+                yield return Missions13Play(trial.Item1,trial.Item2);
+            }
+            yield return Missions13Leave("couch",false);
+            yield return Missions13Leave("couch",true);
+            // Again, a few days later.
+            missions13Day+=3;
+            yield return Missions13Frames(90);
+            int again=missions13Book.Find("rides");
+            Missions13Check(e.Times[again]==1&&e.CanStart(again),"replay open rides",e.Times[again]+" "+e.CanStart(again));
+            yield return Missions13Play("rides");
+            Missions13Check(e.Times[again]==2,"replayed rides",e.Times[again].ToString());
+        }
+
+        // Each drawn place too: one run only ever sees some of them.
+        IEnumerator Missions13Places(){
+            var reach=new SortedDictionary<int,(float radius,bool foot,string by)>();
+            void Want(int place,float radius,bool foot,string by){
+                if(place<0)return;
+                if(!reach.TryGetValue(place,out var had))reach[place]=(radius,foot,by);
+                else reach[place]=(Mathf.Min(had.radius,radius),had.foot||foot,had.by.Contains(by)?had.by:had.by+" "+by);
+            }
+            for(int i=0;i<missions13Book.Activities.Length;i++){
+                if(!Missions13Offered(i))continue;
+                var a=missions13Book.Activities[i];
+                foreach(var step in a.Steps){
+                    bool foot=false;foreach(var c in step.Need)foot|=c.Is==A13.Is.Foot||c.Is==A13.Is.Talk;
+                    foreach(var c in step.Need){
+                        var places=c.Places??new[]{c.Place};
+                        foreach(int raw in places){
+                            if(raw==int.MinValue)continue;
+                            var all=new List<int>();
+                            if(raw>=0)all.Add(raw);
+                            else foreach(var pick in a.Picks)if(-1-raw>=pick.First&&-1-raw<pick.First+pick.Count)all.AddRange(pick.From);
+                            foreach(int place in all){
+                                var q=missions13Book.Places[place];
+                                if(c.Is==A13.Is.At||c.Is==A13.Is.Collect||c.Is==A13.Is.Search){
+                                    if(c.Photo||q.Kind=="sight")Want(place,q.Room,true,a.Id);
+                                    else Want(place,c.Radius,foot||q.OnFoot,a.Id);
+                                }else if(c.Is==A13.Is.Photo)Want(place,q.Room,true,a.Id);
+                            }
+                        }
+                    }
+                }
+                foreach(var d in a.Actors)if(d.Place>=0&&d.Is!=A13.Stuff.Vehicle)Want(d.Place,4,true,a.Id);
+                if(missions13HasStart[i]){
+                    var at=a.OfferPlace;foreach(var d in a.Actors)if(at<0&&d.Who==a.Giver&&d.Place>=0)at=d.Place;
+                    Want(at,4,true,a.Id);
+                }
+            }
+            foreach(var pair in reach){
+                var p=missions13Book.Places[pair.Key];var want=pair.Value;
+                var spot=new Vector2(p.StandX,p.StandY);
+                Teleport(spot,p.Heading*Mathf.Deg2Rad);
+                yield return Missions13Frames(20);
+                if(!LaneNear(spot,spot+Direction(p.Heading*Mathf.Deg2Rad)*10,out var lane,out float bearing)){Missions13Check(false,"place "+p.Id,"no road near, "+want.by);continue;}
+                float off=Vector2.Distance(lane,spot);
+                if(off>14){var back=lane-Direction(bearing)*20;Teleport(back,bearing);}
+                else Teleport(lane-Direction(bearing)*14,bearing);
+                yield return Missions13Frames(20);
+                if(want.foot){
+                    var target=Missions13Kerb(p);
+                    if(p.Kind!="road")target=spot;
+                    var from=Missions13Beside(lane,bearing,3);
+                    float near=Mathf.Clamp(want.radius*.8f,1.5f,3);
+                    var way=off<=150?Missions13Path(from,target,near):new List<Vector2>();
+                    Missions13Check(way!=null,"place "+p.Id+" on foot",$"no way from the road {from} ({off:F0} m) to within {near:F1} of {target}, shut there {Missions13Shut(target)}, {want.by}");
+                    if(off>150)Debug.Log($"PROBE NOTE places {p.Id} is {off:F0} m from the nearest road, {want.by}");
+                }else{
+                    // A way for the car from the road to inside the ring.
+                    var way=off>150?null:off<=want.radius*.8f?new List<Vector2>():Missions13Path(lane,spot,want.radius*.9f,true);
+                    Missions13Check(way!=null,"place "+p.Id+" by car",$"radius {want.radius:F0}, road {off:F1} m away at {lane}, blocked at it {town.Blocked(spot,.95f)}, {want.by}");
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- the start, as a player makes it
+        IEnumerator Missions13Open(int at){
+            var e=missions13;var a=missions13Book.Activities[at];
             if(e.State!=A13.State.Idle){e.Quit();Missions13Drain();}
-            bool started=Missions13Begin(at);
-            Missions13Check(started,"start "+id);
+            // A card still up from the one before is turned down.
+            if(missions13Offer>=0)yield return Missions13Press(Key.Digit2);
+            for(int i=0;i<4&&(a.OfferWeather>>weather&1)==0;i++){
+                for(int w=0;w<4;w++)if((a.OfferWeather>>w&1)!=0){ChangeWeather(w);break;}
+                yield return Missions13Frames(20);
+            }
+            if(!missions13HasStart[at]){Missions13Check(false,"start point "+a.Id,"none");yield break;}
+            var spot=missions13Starts[at];
+            yield return Missions13Travel(spot,true,3);
+            yield return Missions13Wait(1.5f);
+            if(missions13Offer>=0&&missions13Offer!=at)yield return Missions13Press(Key.Digit2);
+            if(missions13Offer!=at){
+                if(missions13Near!=at)Missions13Note($"at the start point: near {(missions13Near<0?"nothing":missions13Book.Activities[missions13Near].Id)} distance {Vector2.Distance(player,spot):F1} walking {walking} open {e.Open[at]} waiting {Missions13Waiting(at)}");
+                yield return Missions13Press(Key.E);
+            }
+            if(missions13Offer>=0&&missions13Offer!=at){
+                // Two begin here: "no" to the first, and E again.
+                Missions13Note("E offered "+missions13Book.Activities[missions13Offer].Id+" first");
+                yield return Missions13Press(Key.Digit2);
+                yield return Missions13Frames(3);
+                yield return Missions13Press(Key.E);
+            }
+            if(missions13Offer==at)yield return Missions13Press(Key.Digit1);
+            yield return Missions13Frames(3);
+        }
+        IEnumerator Missions13Play(string id,string sabotage=null){
+            var e=missions13;
+            int at=missions13Book.Find(id),before=e.Times[at];
+            missions13ProbeId=id;missions13ProbeDrives=missions13ProbeBumps=0;
+            float began=Time.realtimeSinceStartup;int frames=Time.frameCount;
+            yield return Missions13Open(at);
+            bool started=e.State!=A13.State.Idle&&e.Now.Index==at;
+            Missions13Check(started,"start "+id,$"near {missions13Near} offer {missions13Offer} distance {Vector2.Distance(player,missions13Starts[at]):F1} open {e.Open[at]}");
             if(!started)yield break;
-            float began=Time.time;missions13ProbeStep=-1;
-            while(e.State!=A13.State.Idle&&Time.time-began<280&&Time.time<missions13ProbeEnd){
-                if(e.State==A13.State.Stopped){Missions13Check(false,"play "+id,"failed: "+e.Why+" at step "+e.StepIndex);break;}
+            int cash=e.Cash;
+            missions13ProbePaid=missions13ProbePays=0;
+            missions13ProbeStep=-1;
+            while(e.State!=A13.State.Idle&&Time.frameCount-frames<40000&&Time.realtimeSinceStartup-began<2400){
+                if(e.State==A13.State.Stopped){
+                    Missions13Check(false,"play "+id,"failed: "+e.Why+" at step "+e.StepIndex+" "+e.Now.Steps[e.StepIndex].Id);
+                    break;
+                }
+                if(sabotage!=null&&e.Now.Steps[e.StepIndex].Id==sabotage){
+                    sabotage=null;
+                    yield return Missions13Spoil(id);
+                    if(e.State!=A13.State.Running)break;
+                    continue;
+                }
                 Missions13Stall(id);
                 yield return Missions13Act13();
             }
-            if(e.State==A13.State.Running)Missions13State(id);
+            Missions13LetGo();
             if(e.State!=A13.State.Idle){
+                if(e.State==A13.State.Running)Missions13State(id);
                 Missions13Check(false,"done "+id,"state "+e.State+" step "+e.StepIndex+" "+e.GoalText);
                 e.Quit();Missions13Drain();
                 yield return Missions13Frames(10);
                 yield break;
             }
-            Missions13Check(missions13LastDone==at&&e.Times[at]==1,"done "+id);
-            Missions13Check(e.Cash>cash,"cash "+id,cash+" to "+e.Cash);
-            Missions13Check(e.Stars[at]>=1,"stars "+id,e.Stars[at].ToString());
-            yield return Missions13Frames(10);
+            float took=Time.realtimeSinceStartup-began;
+            Debug.Log($"AMHERST missions13 time {id} {took:F0} s, {(Time.frameCount-frames)/took:F0} frames a second, {missions13ProbeDrives} drives, {missions13ProbeBumps} recoveries, stars {e.Stars[at]}");
+            Missions13Check(missions13LastDone==at&&e.Times[at]==before+1,"done "+id);
+            yield return Missions13Frames(30);
+            Missions13Check(e.Cash>cash&&e.Cash-cash==e.Last.Cash&&missions13ProbePays==1&&missions13ProbePaid==e.Last.Cash,"paid once "+id,$"activity {e.Cash-cash} last {e.Last.Cash} wallet {missions13ProbePaid} in {missions13ProbePays}");
+            var copy=new A13.Engine(missions13Book);
+            string trouble=copy.Load(e.Save());
+            Missions13Check(trouble==null&&e.Stars[at]>=1&&copy.Stars[at]==e.Stars[at]&&copy.Times[at]==e.Times[at],"stars saved "+id,e.Stars[at]+" "+trouble);
         }
-        // One move towards whatever the current step still needs.
+        // Lose on purpose, then "1  Again".
+        IEnumerator Missions13Spoil(string id){
+            var e=missions13;
+            Missions13LetGo();
+            yield return Missions13Stop();
+            string how;
+            if(id=="rides"||id=="overdue"){
+                how=id=="rides"?"the passenger left behind":"walked off";
+                if(!walking)yield return Missions13Press(Key.F);
+                player=lastPose=parked+new Vector2(id=="rides"?120:200,0);
+                yield return Missions13Until(30,1);
+            }else if(id=="shine"){
+                how="too fast";
+                float end=missions13ProbeClock+40;
+                if(walking)yield return Missions13Enter();
+                if(LaneNear(player,player+Direction(heading)*10,out var lane,out float bearing))Teleport(lane,bearing);
+                while(e.State==A13.State.Running&&missions13ProbeClock<end){
+                    yield return Missions13DriveTo(Missions13Ahead(700),10,30,8);
+                    if(e.State==A13.State.Running&&LaneNear(player,player+Direction(heading)*10,out lane,out bearing))Teleport(lane,bearing);
+                }
+                Missions13LetGo();
+            }else{
+                how=id=="shortcut"?"the rival first":"out of time";
+                Time.timeScale=8;
+                yield return Missions13Until(900,8);
+                Time.timeScale=1;
+            }
+            if(e.State==A13.State.Running)Missions13State(id);
+            Missions13Check(e.State==A13.State.Stopped&&e.Why.Length>0,"fail "+id+", "+how,e.State+" "+e.Why);
+            if(e.State!=A13.State.Stopped)yield break;
+            Debug.Log($"AMHERST missions13 {id} failed with: {e.Why}");
+            yield return Missions13Press(Key.Digit1);
+            yield return Missions13Frames(30);
+            Missions13Check(e.State==A13.State.Running,"retry "+id,e.State+" "+e.Why);
+            missions13ProbeStep=-1;
+        }
+        IEnumerator Missions13Until(float seconds,float scale){
+            float end=missions13ProbeClock+seconds;
+            while(missions13.State==A13.State.Running&&missions13ProbeClock<end)yield return null;
+        }
+        Vector2 Missions13Ahead(float metres){
+            var from=player;var dir=Direction(heading);var best=player+dir*metres;
+            for(float m=metres;m>60;m-=40)if(LaneNear(from+dir*m,from+dir*(m+10),out var lane,out _))return lane;
+            return best;
+        }
+        // Borrow the pickup, then walk out of it: by the pause menu, or by "2  Leave it" after losing.
+        IEnumerator Missions13Leave(string id,bool afterFailing){
+            var e=missions13;
+            int at=missions13Book.Find(id);
+            missions13ProbeId=id;Missions13Unlock(at);e.Times[at]=0;
+            yield return Missions13Open(at);
+            Missions13Check(e.State==A13.State.Running,"start "+id+" to leave it");
+            if(e.State!=A13.State.Running)yield break;
+            float began=missions13ProbeClock;missions13ProbeStep=-1;
+            while(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id!="first"&&missions13ProbeClock-began<400){
+                Missions13Stall(id);
+                yield return Missions13Act13();
+            }
+            Missions13Check(e.State==A13.State.Running&&missions13LoanActor>=0,"borrowed "+id,e.State+" step "+e.StepIndex+" loan "+missions13LoanActor);
+            var own=missions13Own;
+            yield return Missions13Stop();
+            if(afterFailing){
+                if(!walking)yield return Missions13Press(Key.F);
+                player=lastPose=parked+new Vector2(250,0);
+                yield return Missions13Until(30,1);
+                Missions13Check(e.State==A13.State.Stopped,"lost the pickup",e.State.ToString());
+                yield return Missions13Press(Key.Digit2);
+            }else{e.Quit();Missions13Drain();}
+            yield return Missions13Frames(60);
+            bool actors=false;foreach(var a in missions13Actors)actors|=a.here;
+            bool hidden=false;foreach(var r in car.GetComponentsInChildren<Renderer>(true))hidden|=r.forceRenderingOff;
+            string how=afterFailing?"leave after failing":"quit";
+            Missions13Check(e.State==A13.State.Idle&&e.MarkerCount==0&&!actors,"clean actors and markers, "+how,e.State+" "+e.MarkerCount+" "+actors);
+            Missions13Check(missions13LoanActor<0&&!missions13Lent&&!hidden,"clean borrowed car, "+how,$"loan {missions13LoanActor} hidden {hidden}");
+            Missions13Check(Vector2.Distance(parked,own)<1||Vector2.Distance(player,parked)<200,"own car back, "+how,$"car {parked} own {own} player {player}");
+            // Those walking off go once nobody looks.
+            yield return Missions13Travel(player+new Vector2(400,0),false,30);
+            yield return Missions13Wait(3);
+            int ours=0;foreach(var c in town.passing)if(c.paint>=12000)ours++;
+            Missions13Check(missions13Leaving.Count==0&&ours==0,"clean the street, "+how,missions13Leaving.Count+" "+ours);
+        }
+
+        // ---------------------------------------------------------------- one move towards what the step needs
         IEnumerator Missions13Act13(){
             var e=missions13;
             if(e.State!=A13.State.Running){yield return null;yield break;}
-            if(e.Question!=null){
-                int right=Mathf.Max(0,e.Question.Right);
-                yield return Missions13Press(missions13Digits[right]);
-                yield break;
-            }
             var step=e.Now.Steps[e.StepIndex];
-            // -1 is the first drawn place. Only At supplies a place to resolve.
-            bool foot=walking,talk=false;int actor=-1,who=-1,place=int.MinValue;float max=float.MaxValue,min=0;
+            bool foot=false,drive=false;int into=-1,talk=-1,near=-1,fetch=-1;float nearMax=0,keepMin=0;
+            A13.Condition at=null,photo=null,list=null;
             foreach(var c in step.Need){
                 switch(c.Is){
                     case A13.Is.Foot:foot=true;break;
-                    case A13.Is.Drive:foot=false;break;
-                    case A13.Is.At:place=c.Place;break;
-                    case A13.Is.Near:actor=c.Actor;max=c.Max;break;
-                    case A13.Is.Talk:who=c.Actor;talk=true;foot=true;break;
-                    case A13.Is.Aboard:foot=false;if(!missions13Actors[c.Actor].aboard){actor=c.Actor;max=30;}break;
+                    case A13.Is.Drive:drive=true;break;
+                    case A13.Is.In:into=c.Actor;break;
+                    case A13.Is.At:at=c;break;
+                    case A13.Is.Near:near=c.Actor;nearMax=c.Max;break;
+                    case A13.Is.Talk:talk=c.Actor;foot=true;break;
+                    case A13.Is.Arrived:break;
+                    case A13.Is.Aboard:if(!missions13Actors[c.Actor].aboard)fetch=c.Actor;break;
+                    case A13.Is.Photo:photo=c;foot=true;break;
+                    case A13.Is.Collect:case A13.Is.Search:list=c;if(c.Photo)foot=true;break;
+                    case A13.Is.Heard:case A13.Is.Answer:case A13.Is.Time:break;
+                    default:Missions13Note("no way to "+c.Is);break;
                 }
             }
-            // A place drawn at the start is held as a negative number.
-            if(place<0&&place!=int.MinValue)place=e.PlaceOf(-1-place);
-            foreach(var c in step.Fail)if(c.Is==A13.Is.Near&&c.Max<10)min=c.Max;
-            if(talk){actor=who;max=3;}
-            if(foot&&!walking){yield return Missions13Press(Key.F);if(!walking)Missions13StepOut();}
-            if(!foot&&walking){parked=player;parkedHeading=heading;yield return Missions13Press(Key.F);}
-            if(place>=0){
-                var p=missions13Book.Places[place];
+            foreach(var c in step.Fail)if(c.Is==A13.Is.Near&&!c.Not&&c.Max<10)keepMin=c.Max;
+            bool follow=false;
+            for(int k=0;k<e.CastCount;k++)follow|=e.Cast[k].Order==A13.Order.Follow&&e.Now.Actors[k].Is==A13.Stuff.Vehicle;
+
+            // The right seat first.
+            if(into>=0&&(walking||missions13LoanActor!=into)){yield return Missions13Board(into);yield break;}
+            if(foot&&!walking){yield return Missions13Out();yield break;}
+            if(drive&&walking){yield return Missions13Enter();yield break;}
+            if(near>=0){
+                var a=missions13Actors[near];
+                float max=Mathf.Min(nearMax,40),d=Vector2.Distance(player,a.at);
+                if(a.here&&!a.aboard&&d>max){
+                    float keep=a.kind==A13.Stuff.Vehicle?3:a.kind==A13.Stuff.Thing?2:Mathf.Max(2.2f,keepMin+5);
+                    keep=Mathf.Min(keep,max*.8f);
+                    if(walking)yield return Missions13Travel(a.at,true,keep);
+                    else if(at==null){yield return Missions13Stop();yield return Missions13Wait(1);}
+                    if(at==null)yield break;
+                }
+            }
+            if(e.Question!=null){
+                yield return Missions13Press(missions13Digits[Mathf.Max(0,e.Question.Right)]);
+                yield break;
+            }
+            if(talk>=0){
+                var a=missions13Actors[talk];
+                if(Vector2.Distance(player,a.at)>3.2f)yield return Missions13Travel(a.at,true,2.6f);
+                yield return Missions13Press(Key.E);
+                yield return Missions13Frames(5);
+                yield break;
+            }
+            if(fetch>=0){
+                var a=missions13Actors[fetch];
+                if(Vector2.Distance(walking?parked:player,a.at)>45)yield return Missions13Travel(a.at,false,12);
+                else if(!walking)yield return Missions13Stop();
+                yield return Missions13Wait(1);
+                yield break;
+            }
+            if(list!=null){
+                int n=list.Places.Length;
+
+                int i=list.Ordered?Mathf.Min(e.Count,n-1):missions13ProbeAt%n;
+                var p=Missions13Place(list.Places[i]);
                 var spot=new Vector2(p.StandX,p.StandY);
-                if(Vector2.Distance(player,spot)>2.5f)yield return Missions13Go(spot,p.Heading*Mathf.Deg2Rad,foot);
-            }else if(actor>=0&&missions13Actors[actor].here&&!missions13Actors[actor].aboard){
-                var a=missions13Actors[actor];
-                float far=Vector2.Distance(player,a.at),keep=Mathf.Max(2.5f,min+1);
-                if(max>10)keep=12;
-                keep=Mathf.Min(keep,max*.8f);
-                if(far>Mathf.Min(max,foot?20:30)||talk&&far>3.5f)
-                    yield return Missions13Go(Missions13Stand(a,keep),a.facing,foot);
-                if(talk&&Vector2.Distance(player,a.at)<=4)yield return Missions13Press(Key.E);
+                if(list.Photo){
+                    yield return Missions13Travel(spot,true,Mathf.Max(2,p.Room*.4f));
+                    yield return Missions13Picture(new Vector2(p.X,p.Y));
+                }else{
+                    yield return Missions13Travel(spot,walking,walking?Mathf.Min(2,list.Radius*.5f):list.Radius*.6f);
+                    if(!walking)yield return Missions13Stop();
+                    int was=e.StepIndex;
+                    float end=missions13ProbeClock+list.Hold+1.5f;
+                    while(missions13ProbeClock<end&&e.StepIndex==was&&e.State==A13.State.Running)yield return null;
+                }
+                missions13ProbeAt++;
+                yield break;
             }
-            for(int i=0;i<10;i++)yield return null;
-        }
-        // A clear spot that far from the actor, behind them if there is room.
-        Vector2 Missions13Stand(Missions13Actor a,float keep){
-            for(int i=0;i<8;i++){
-                var p=a.at-WorldData.Direction(a.facing+(i+1)/2*((i&1)==1?.8f:-.8f))*keep;
-                if(Missions13Free(p)&&!InParkedCar(p))return p;
+            if(photo!=null){
+                if(photo.Actor>=0){
+                    var a=missions13Actors[photo.Actor];
+                    float d=Vector2.Distance(player,a.at);
+                    if(d>photo.Radius*.6f||d<2)yield return Missions13Travel(a.at,true,5);
+                    yield return Missions13Picture(a.at);
+                }else{
+                    var p=Missions13Place(photo.Place);
+                    yield return Missions13Travel(new Vector2(p.StandX,p.StandY),true,Mathf.Max(2,p.Room*.4f));
+                    yield return Missions13Picture(new Vector2(p.X,p.Y));
+                }
+                yield break;
             }
-            return a.at-WorldData.Direction(a.facing)*keep;
+            if(at!=null){
+                var p=Missions13Place(at.Place);
+                var spot=new Vector2(p.StandX,p.StandY);
+                bool afoot=foot;
+                if(!afoot&&walking){yield return Missions13Enter();yield break;}
+                if(Vector2.Distance(player,spot)>at.Radius*.85f)yield return Missions13Travel(spot,afoot,at.Radius*.75f,follow);
+                else if(!walking&&at.Stop)yield return Missions13Stop();
+                else if(follow){
+                    // Wait for the one behind.
+                    yield return Missions13Stop();
+                }
+                yield return Missions13Wait(.5f);
+                yield break;
+            }
+            yield return Missions13Wait(.5f);
         }
-        // A step that takes more than 20 s says where things stand, and again every 20 s.
+        A13.Place Missions13Place(int place)=>missions13Book.Places[place<0?missions13.PlaceOf(-1-place):place];
+        IEnumerator Missions13Picture(Vector2 subject){
+            heading=bodyAngle=WorldData.Heading(subject-player);gaze=pitch=0;
+            yield return Missions13Wait(1.2f);
+            yield return Missions13Press(Key.P);
+            yield return Missions13Frames(8);
+        }
+
+        // ---------------------------------------------------------------- getting about
+        IEnumerator Missions13Stop(){
+            Missions13LetGo();
+            if(walking)yield break;
+            float end=missions13ProbeClock+8;
+            castHeld.Add(Key.Space);
+            while(!walking&&Mathf.Abs(speed)>.3f&&missions13ProbeClock<end)yield return null;
+            yield return Missions13Wait(.3f);
+        }
+        IEnumerator Missions13Out(){
+            yield return Missions13Stop();
+            if(walking)yield break;
+            yield return Missions13Press(Key.F);
+            yield return Missions13Frames(3);
+            castHeld.Remove(Key.Space);
+            if(!walking){
+                Missions13Note("no room to get out at "+player+": "+toast);
+                yield return Missions13Press(Key.R);
+                yield return Missions13Frames(10);
+                yield return Missions13Press(Key.F);
+            }
+        }
+        // To the door of the car now in use, and F.
+        IEnumerator Missions13Enter(){
+            if(!walking)yield break;
+            if(Vector2.Distance(player,parked)>25){
+                // The long way back is skipped.
+                player=lastPose=Missions13Beside(parked,parkedHeading,3);
+                yield return Missions13Frames(5);
+            }
+            if(Vector2.Distance(player,parked)>4)yield return Missions13WalkTo(parked,3.6f);
+            if(Vector2.Distance(player,parked)>5){
+                Missions13Note($"cannot reach the car at {parked} from {player}");
+                player=lastPose=Missions13Beside(parked,parkedHeading,3);
+                yield return Missions13Frames(3);
+            }
+            yield return Missions13Press(Key.F);
+            yield return Missions13Frames(3);
+            if(walking){Missions13Note("F did not get into the car: "+toast);yield return Missions13Wait(1);}
+        }
+        Vector2 Missions13Beside(Vector2 at,float facing,float far){
+            foreach(float turn in new[]{-Mathf.PI*.5f,Mathf.PI*.5f,Mathf.PI,0}){
+                var p=at+Direction(facing+turn)*far;
+                if(Missions13Free(p))return p;
+            }
+            return at-Direction(facing+Mathf.PI*.5f)*far;
+        }
+        // Into the borrowed vehicle of the activity.
+        IEnumerator Missions13Board(int k){
+            var a=missions13Actors[k];
+            if(missions13LoanActor==k){yield return Missions13Enter();yield break;}
+            if(!walking){
+                if(Vector2.Distance(player,a.at)>40)yield return Missions13Travel(a.at,false,14);
+                yield return Missions13Out();
+                yield break;
+            }
+            if(Vector2.Distance(player,a.at)>3)yield return Missions13Travel(a.at,true,2.7f);
+            yield return Missions13Press(Key.F);
+            yield return Missions13Frames(5);
+            if(missions13LoanActor!=k){
+                Missions13Note($"F did not borrow actor {k}: distance {Vector2.Distance(player,a.at):F1} walking {walking} {toast}");
+                yield return Missions13Wait(2);
+            }
+        }
+        // Long ways are skipped to shortly before the place; the rest is walked or driven.
+        IEnumerator Missions13Travel(Vector2 to,bool afoot,float near,bool allTheWay=false,bool thenWalk=false){
+            if(afoot){
+                if(walking&&Vector2.Distance(player,to)<=150){yield return Missions13WalkTo(to,near);yield break;}
+                if(!walking&&Vector2.Distance(player,to)<=14){yield return Missions13Out();yield return Missions13WalkTo(to,near);yield break;}
+                if(walking){yield return Missions13Enter();if(walking)yield break;}
+                var roadside=to;
+                if(Vector2.Distance(player,to)>25){
+                    Teleport(to,WorldData.Heading(to-player));
+                    yield return Missions13Frames(20);
+                }
+                if(LaneNear(to,to+Direction(heading)*10,out var kerb,out _))roadside=kerb;
+                yield return Missions13Travel(roadside,false,7,allTheWay,true);
+                yield return Missions13Out();
+                if(Vector2.Distance(player,to)>150){
+                    // Off the road: the last stretch is still walked.
+                    player=lastPose=Missions13Beside(to,WorldData.Heading(to-player),10);
+                    Missions13Note($"set down near {to}, road {Vector2.Distance(parked,to):F0} m away");
+                    yield return Missions13Frames(20);
+                }
+                yield return Missions13WalkTo(to,near);
+                yield break;
+            }
+            if(walking){yield return Missions13Enter();if(walking)yield break;}
+            if(!allTheWay&&Vector2.Distance(player,to)>25){
+                // Look up the road there, then put the car on it a little way back.
+                var from=player;
+                Teleport(to,WorldData.Heading(to-from));
+                yield return Missions13Frames(20);
+                if(LaneNear(to,to+Direction(WorldData.Heading(to-from))*10,out var lane,out float bearing)){
+                    var back=lane-Direction(bearing)*14;
+                    if(LaneNear(back,back+Direction(bearing)*10,out var start,out float facing))Teleport(start,facing);
+                    else Teleport(lane,bearing);
+                }
+                yield return Missions13Frames(10);
+            }
+            yield return Missions13DriveTo(to,near,allTheWay?9:11,allTheWay?600:60,thenWalk);
+        }
+        bool Missions13Shut(Vector2 p){
+            if(town.Blocked(p,.3f)||InParkedCar(p)||BridgeBarrier(p,.3f))return true;
+            for(int k=0;k<missions13.CastCount;k++){
+                var a=missions13Actors[k];
+                if(!a.here||a.kind==A13.Stuff.Person||k==missions13LoanActor)continue;
+                float r=a.kind==A13.Stuff.Vehicle?1.7f:a.model=="couch"||a.model=="giant_pumpkin"?1.05f:0;
+                if((p-a.at).sqrMagnitude<r*r)return true;
+            }
+            return false;
+        }
+        // Room for the car: no wall, fence or trunk within half its width and a little.
+        bool Missions13CarShut(Vector2 p){
+            if(town.Blocked(p,1.15f)||BridgeBarrier(p,1.15f))return true;
+            int n=Solid8Around(p,1.6f);
+            for(int i=0;i<n;i++)if(solid8Close[i].Distance(p,out _)<1.1f)return true;
+            return false;
+        }
+        // The way round walls and cars that a person would see: half-metre squares, the likeliest first.
+        List<Vector2> Missions13Path(Vector2 from,Vector2 to,float near,bool wheels=false){
+            float Cell=wheels?1:.5f;
+            var came=new Dictionary<Vector2Int,Vector2Int>();var cost=new Dictionary<Vector2Int,float>();
+            var open=new SortedSet<(float rank,int x,int y)>();
+            Vector2 At(Vector2Int c)=>from+(Vector2)c*Cell;
+            var start=Vector2Int.zero;came[start]=start;cost[start]=0;open.Add((0,0,0));
+            Vector2Int end=start;bool found=false;int looked=0;
+            while(open.Count>0&&!found&&looked++<30000){
+                var head=open.Min;open.Remove(head);
+                var i=new Vector2Int(head.x,head.y);
+                for(int dy=-1;dy<=1&&!found;dy++)for(int dx=-1;dx<=1;dx++){
+                    var j=i+new Vector2Int(dx,dy);
+                    float g=cost[i]+(dx!=0&&dy!=0?1.414f:1)*Cell;
+                    if(cost.TryGetValue(j,out float known)&&known<=g)continue;
+                    Vector2 q=At(i),p=At(j);
+                    if(wheels){
+                        if(Missions13CarShut(p)||Missions13CarShut((p+q)*.5f))continue;
+                    }else{
+                        if(Missions13Shut(p)||Missions13Shut((p+q)*.5f))continue;
+                        var keep=player;player=q;bool barred=WalkBarred(p);player=keep;
+                        // Porches, fences, trees: whatever would stop this very step.
+                        if(barred||(Solid8Step(q,p)-p).sqrMagnitude>.01f)continue;
+                    }
+                    came[j]=i;cost[j]=g;
+                    float left=Vector2.Distance(p,to);
+                    open.Add((g+left*1.2f,j.x,j.y));
+                    if(left<=Mathf.Max(near-.2f,.4f)){end=j;found=true;break;}
+                }
+            }
+            if(!found)return null;
+            var path=new List<Vector2>();
+            for(var i=end;i!=start;i=came[i])path.Add(At(i));
+            path.Reverse();return path;
+        }
+        string Missions13Why(List<Vector2> path,int next){
+            if(path==null||path.Count==0)return "";
+            var aim=path[Mathf.Min(next,path.Count-1)];
+            var p=player+(aim-player).normalized*.1f;
+            return $", next {aim} ({next}/{path.Count}) town {town.Blocked(p,.24f)} car {InParkedCar(p)} bridge {BridgeBarrier(p,.24f)} ledge {GroveLedge(p)} barred {WalkBarred(p)} people {Move10People(p)} solid {(Solid8Step(player,p)-p).magnitude:F2} move10 {Move10On} {(Move10On?m10State.ToString():"")} in {m10InDir} vel {m10Vel} live {move10Live} page {page} W {Held(Key.W)} dt {Time.deltaTime:F3} heading {heading:F2} parked {parked} {parkedHeading:F2}";
+        }
+        IEnumerator Missions13WalkTo(Vector2 to,float near){
+            if(!walking||Vector2.Distance(player,to)<=near)yield break;
+            float began=missions13ProbeClock,since=missions13ProbeClock;int next=0,tries=0,step=missions13.StepIndex;var was=player;
+            var path=Missions13Path(player,to,near);
+            if(path==null)Missions13Note($"no way on foot from {player} to within {near:F1} of {to}, step {step}, goal shut {Missions13Shut(to)}");
+            while(walking&&path!=null&&next<path.Count&&Vector2.Distance(player,to)>near&&missions13ProbeClock-began<150){
+                while(next<path.Count-1&&Vector2.Distance(player,path[next])<.35f)next++;
+                heading=WorldData.Heading(path[next]-player);
+                Missions13Hold(Key.W,true);Missions13Hold(Key.LeftShift,Vector2.Distance(player,to)>8);
+                yield return null;
+                if(missions13ProbeTrace&&Time.frameCount%20==0)Missions13Note($"at {player}{Missions13Why(path,next)}");
+                if(next==path.Count-1&&Vector2.Distance(player,path[next])<.25f)break;
+                if(Vector2.Distance(player,was)>.5f){was=player;since=missions13ProbeClock;}
+                else if(missions13ProbeClock-since>1.5f){
+                    if(++tries>4)break;
+                    path=Missions13Path(player,to,near);next=0;since=missions13ProbeClock;
+                }
+            }
+            Missions13LetGo();
+            if(Vector2.Distance(player,to)>near+1)Missions13Note($"walking stopped {Vector2.Distance(player,to):F1} m short of {to} at {player}, step {step}{Missions13Why(path,next)}");
+            yield return Missions13Frames(3);
+        }
+        string Missions13Jam(Vector2 aim,float err){
+            var nose=player+Direction(heading)*2.5f;
+            float car=999;foreach(var a in missions13Actors)if(a.here&&a.kind==A13.Stuff.Vehicle&&a.id!=missions13LoanActor)car=Mathf.Min(car,Vector2.Distance(a.at,player));
+            return $", aim {aim} err {err:F2} speed {speed:F1} heading {heading:F2} town {town.Blocked(nose,.82f)} solidDrive {town.Blocked(player,.91f)} actorCar {car:F1} weather {weather} said \"{(Time.unscaledTime<toastUntil?toast:"")}\"";
+        }
+        void Missions13Around(List<Vector2> path,Vector2 to,float near){
+            var from=path.Count>1?path[path.Count-2]:player;
+            float d=Vector2.Distance(from,to);
+            bool clear=true;
+            for(float t=1;t<d&&clear;t+=1)clear=!Missions13CarShut(Vector2.Lerp(from,to,t/d));
+            if(clear||d>120)return;
+            var way=Missions13Path(from,to,Mathf.Max(2,near*.8f),true);
+            if(way==null){Missions13Note($"no way for the car from {from} to {to}");return;}
+            path.RemoveAt(path.Count-1);
+            for(int i=2;i<way.Count;i+=3)path.Add(way[i]);
+            path.Add(way.Count>0?way[way.Count-1]:to);
+        }
+        // Along the road route, steering with A and D.
+        IEnumerator Missions13DriveTo(Vector2 to,float near,float top,float limit,bool thenWalk=false){
+            if(walking)yield break;
+            missions13ProbeDrives++;
+            var path=Vector2.Distance(player,to)>30?RouteBetween(player,to):new List<Vector2>();
+            path.Add(to);
+            Missions13Around(path,to,near);
+            int next=0,stuck=0,step=missions13.StepIndex;var state=missions13.State;
+            float began=missions13ProbeClock,since=missions13ProbeClock;var was=player;
+            float best=Vector2.Distance(player,to);
+            while(!walking&&Vector2.Distance(player,to)>near&&missions13ProbeClock-began<limit&&missions13.StepIndex==step&&missions13.State==state){
+                while(next<path.Count-1&&(Vector2.Distance(player,path[next])<4+Mathf.Abs(speed)*.45f
+                    ||Vector2.Dot(path[next+1]-path[next],player-path[next])>0&&Vector2.Distance(player,path[next])<25))next++;
+                var aim=path[next];
+                float err=Angle(heading,WorldData.Heading(aim-player)),left=Vector2.Distance(player,to);
+                // With something fragile aboard, gently.
+                float want=Mathf.Min(missions13.Cargo>=0&&top<20?Mathf.Min(top,8):top,2.5f+Mathf.Sqrt(3*left));
+                if(Mathf.Abs(err)>.25f)want=Mathf.Min(want,7);
+                if(Mathf.Abs(err)>.7f)want=Mathf.Min(want,4);
+                if(next<path.Count-1){
+                    float bend=Mathf.Abs(Angle(WorldData.Heading(aim-player),WorldData.Heading(path[next+1]-aim)));
+                    if(bend>.5f)want=Mathf.Min(want,4+Vector2.Distance(player,aim)*.35f);
+                }
+
+                // Somebody in front: a driver creeps past, not through.
+                foreach(var a in missions13Actors){
+                    if(!a.here||a.aboard||a.kind!=A13.Stuff.Person)continue;
+                    var ahead=a.at-player;var f=Direction(heading);float along=Vector2.Dot(ahead,f),beside=Mathf.Abs(ahead.x*f.y-ahead.y*f.x);
+                    if(along>0&&along<12&&beside<3)want=Mathf.Min(want,along<4&&beside<1.5f?0:3);
+                }
+                Missions13Hold(Key.W,speed<want);
+                Missions13Hold(Key.Space,speed>want+1.5f);
+                Missions13Hold(Key.D,err>.05f);
+                Missions13Hold(Key.A,err<-.05f);
+                yield return null;
+                if(Vector2.Distance(player,was)>2){was=player;since=missions13ProbeClock;}
+                bool circling=left<30&&left>best+12;
+                best=Mathf.Min(best,left);
+                if(missions13ProbeClock-since>3||circling){
+                    stuck++;missions13ProbeBumps++;
+                    if(thenWalk&&left<30)break;
+                    if(missions13ProbeTrace||stuck>5)Missions13Note($"drive stuck {stuck} at {player}, {left:F0} m short of {to}{Missions13Jam(aim,err)}");
+                    if(stuck>5)break;
+                    Missions13LetGo();
+                    if(stuck%3==0){
+                        yield return Missions13Press(Key.R);
+                        yield return Missions13Frames(10);
+                    }else{
+                        // Back off with the wheel the other way.
+                        float end=missions13ProbeClock+1.8f;
+                        Missions13Hold(Key.S,true);Missions13Hold(err>0?Key.A:Key.D,true);
+                        while(missions13ProbeClock<end)yield return null;
+                        Missions13LetGo();
+                    }
+                    path=RouteBetween(player,to);path.Add(to);Missions13Around(path,to,near);next=0;
+                    was=player;since=missions13ProbeClock;best=Vector2.Distance(player,to);
+                }
+            }
+            yield return Missions13Stop();
+            float short13=Vector2.Distance(player,to);
+            if(!thenWalk&&!walking&&short13>near+4&&missions13.StepIndex==step&&missions13.State==state&&limit>20){
+                // Placed on the road nearest the goal instead.
+                if(LaneNear(to,to+Direction(heading)*10,out var lane,out float bearing)){
+                    Missions13Note($"placed on the road {Vector2.Distance(lane,to):F1} m from {to} after stopping {short13:F0} m short");
+                    Teleport(lane,bearing);
+                    yield return Missions13Frames(10);
+                }
+            }
+        }
+
+        // A step that takes more than 30 s says where things stand, and again every 30 s.
         void Missions13Stall(string id){
-            if(missions13.StepIndex!=missions13ProbeStep){missions13ProbeStep=missions13.StepIndex;missions13ProbeSince=Time.time;return;}
-            if(Time.time-missions13ProbeSince<20)return;
-            missions13ProbeSince=Time.time;
+            if(missions13.StepIndex!=missions13ProbeStep){missions13ProbeStep=missions13.StepIndex;missions13ProbeSince=missions13ProbeClock;missions13ProbeAt=0;return;}
+            if(missions13ProbeClock-missions13ProbeSince<30)return;
+            missions13ProbeSince=missions13ProbeClock;
             Missions13State(id);
         }
         void Missions13State(string id){
             var e=missions13;var step=e.Now.Steps[e.StepIndex];
-            var say=new System.Text.StringBuilder($"AMHERST missions13 state {id} step {e.StepIndex} {step.Id} walking {walking} player {player} car {parked} speed {speed:F1} vehicle {e.In.Vehicle} missing {e.Missing} holding {e.Holding:F2} question {e.Question!=null}");
+            var say=new System.Text.StringBuilder($"AMHERST missions13 state {id} fps {1/Mathf.Max(.001f,Time.smoothDeltaTime):F0} step {e.StepIndex} {step.Id} walking {walking} player {player} car {parked} speed {speed:F1} vehicle {e.In.Vehicle} loan {missions13LoanActor} missing {e.Missing} count {e.Count} holding {e.Holding:F2} question {e.Question!=null}");
             foreach(var c in step.Need){
                 say.Append($" | {c.Is}");
                 if(c.Is==A13.Is.At){
-                    var p=missions13Book.Places[c.Place<0?e.PlaceOf(-1-c.Place):c.Place];
+                    var p=Missions13Place(c.Place);
                     say.Append($" {p.Id} distance {Vector2.Distance(player,new Vector2(p.StandX,p.StandY)):F1} of {c.Radius:F1}");
-                }else if(c.Is==A13.Is.Near||c.Is==A13.Is.Talk||c.Is==A13.Is.Aboard||c.Is==A13.Is.Arrived||c.Is==A13.Is.In){
+                }else if(c.Actor>=0){
                     var a=missions13Actors[c.Actor];
                     say.Append($" actor {c.Actor} distance {Vector2.Distance(player,a.at):F1} max {c.Max:F1} at {a.at} here {a.here} aboard {a.aboard} arrived {a.arrived} down {a.down} order {a.order} blocked {!Missions13Free(a.at)} resident {town.Tile(a.at)!=null}");
                 }
             }
             Debug.Log(say.ToString());
-        }
-        IEnumerator Missions13Go(Vector2 to,float bearing,bool foot){
-            if((player-to).sqrMagnitude<40*40){
-                // A short hop needs no streaming.
-                if(foot){player=lastPose=to;}
-                else{Teleport(to,bearing);}
-            }else{
-                Teleport(to,bearing);
-                // The car is left well behind: standing inside it, the walker is pushed out again.
-                if(foot){Missions13StepOut();player=lastPose=to;parked=to-WorldData.Direction(bearing)*9;}
-            }
-            yield return Missions13Frames(3);
-        }
-        IEnumerator Missions13FailAndRetry(string id){
-            var e=missions13;
-            int at=missions13Book.Find(id);
-            bool started=Missions13Begin(at);
-            Missions13Check(started,"start "+id,"open "+e.CanStart(at));
-            if(!started)yield break;
-            float began=Time.time;missions13ProbeStep=-1;
-            // Play until the first passenger is aboard and the ride is under way.
-            while(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id!="one_go"&&Time.time-began<50&&Time.time<missions13ProbeEnd){
-                Missions13Stall(id);
-                yield return Missions13Act13();
-            }
-            Missions13Check(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id=="one_go","reach one_go",e.State+" step "+e.StepIndex);
-            if(e.State!=A13.State.Running||e.Now.Steps[e.StepIndex].Id!="one_go"){
-                e.Quit();Missions13Drain();
-                yield break;
-            }
-            yield return Missions13Frames(10);
-            // Drive off without the passenger.
-            yield return Missions13Press(Key.F);
-            if(!walking)Missions13StepOut();
-            player=lastPose=parked+new Vector2(120,0);
-            began=Time.time;
-            while(e.State==A13.State.Running&&Time.time-began<20)yield return null;
-            if(e.State==A13.State.Running)Missions13State(id);
-            Missions13Check(e.State==A13.State.Stopped,"fail "+id,e.State.ToString());
-            yield return Missions13Press(Key.Digit1);
-            yield return Missions13Frames(20);
-            Missions13Check(e.State==A13.State.Running,"retry "+id,e.State+" "+e.Why);
-            e.Quit();Missions13Drain();
-            yield return Missions13Frames(5);
         }
     }
 }
