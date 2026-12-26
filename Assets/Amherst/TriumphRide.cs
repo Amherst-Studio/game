@@ -317,7 +317,10 @@ namespace Amherst
             triumphOnFootBefore=walking;
             triumphFrom=player;triumphFacing=heading;triumphDeck=floor;triumphView=onFootView;
             triumphEnter=Tap(Key.F);
-            if(page!=0||cleanFrame)return;
+            // In a session menus and windows do not stop the world: the bike rolls on, with the input held.
+            bool stopped=page!=0&&!Coop16Runs||World16Frozen,away=Coop16Runs&&(page!=0||typing||window16);
+            if(stopped)return;
+            if(away)triumphEnter=false;
             // A jump, a load or a friend's car took the rider away.
             if(triumphState==TriumphState.Riding&&(!walking||aboard14||(player-triumphSeat).sqrMagnitude>4)){TriumphAbandon();return;}
             var at=TriumphBikeMap;
@@ -328,7 +331,8 @@ namespace Amherst
             // As in a car: no phone above 8 m/s.
             if(triumphState==TriumphState.Riding&&up14&&triumphBike.Speed>=8)Lower14();
             float gas=0,way=0;bool rear=false,push=false;
-            if(triumphState==TriumphState.Riding){
+            if(triumphState==TriumphState.Riding&&away){pace=0;move10Live=false;}
+            else if(triumphState==TriumphState.Riding){
                 gas=Pad16.Gas((Held(Key.W)||Held(Key.UpArrow)?1:0)-(Held(Key.S)||Held(Key.DownArrow)?1:0));
                 way=Pad16.Turn((Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0));
                 rear=Held(Key.Space);push=Held(Key.LeftShift)||Held(Key.RightShift);
@@ -372,7 +376,8 @@ namespace Amherst
         // After Homecoming.Update: the enter key (the car has had it first), then the pose.
         internal void TriumphLate(){
             if(!TriumphReady||triumphModel==null||!triumphPlaced||!triumphModel.gameObject.activeSelf)return;
-            if(page==0&&!cleanFrame){
+            bool going=(page==0||Coop16Runs)&&!World16Frozen;
+            if(going){
                 if(triumphClaim&&!walking){
                     // The car had the same F (without the TriumphDoor line in ToggleCar): take it back.
                     walking=true;onFootView=triumphView;player=lastPose=triumphFrom;heading=triumphFacing;floor=triumphDeck;toast="";
@@ -398,7 +403,7 @@ namespace Amherst
             }
             // The doll has got up again.
             if(triumphDoll&&!Move10Limp){triumphDoll=false;TriumphGiveMove10();}
-            TriumphDraw(page==0&&!cleanFrame?Time.deltaTime:0);
+            TriumphDraw(going?Time.deltaTime:0);
         }
         void TriumphDraw(float dt){
             var p=triumphState==TriumphState.Parked?triumphNow:triumphShown;

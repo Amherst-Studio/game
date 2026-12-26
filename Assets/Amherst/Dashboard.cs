@@ -84,7 +84,7 @@ namespace Amherst
             var shade=new Color(.018f,.03f,.044f,.88f);
             Fill(26,23,280,59,shade);Fill(26,23,3,59,Gold);
             Text(Act<5?$"{Act+1:00}   /   "+chapters[Act].ToUpperInvariant():"FREE ROAM",42,26,256,22,12,Gold,bold);
-            Text(Objective(),42,43,260,30,17,Milk,bold);
+            Text(Pad16.Text(Objective()),42,43,260,30,17,Milk,bold);
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
@@ -121,8 +121,9 @@ namespace Amherst
                 "F   WALK     C   VIEW     M   MAP     J   JOURNAL     ESC   MENU");
             Right(Pad16.Text(hint),W-593,H-34,565,22,12,Milk,bold);
             if(Time.unscaledTime<toastUntil){
-                float width=Mathf.Clamp(9*toast.Length+46,285,646);
-                Fill((W-width)/2,24,width,35,shade);Center(toast,0,23,W,36,15,Milk);
+                string told=Pad16.Text(toast);
+                float width=Mathf.Clamp(9*told.Length+46,285,646);
+                Fill((W-width)/2,24,width,35,shade);Center(told,0,23,W,36,15,Milk);
             }
             if(chapter==0&&walking&&Near(1,102)&&!AtBeach){
                 var pt=lens.WorldToScreenPoint(data.World(Beach,2));
