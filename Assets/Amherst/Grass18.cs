@@ -41,6 +41,7 @@ namespace Amherst {
             readonly Material material;
             readonly float[] reach;                       // how far each kind is drawn
             readonly float far,farMesh,above;             // the longest reach; simpler meshes beyond; nothing from higher up
+            readonly float hold;                          // share of the reach where all of them stand, before any thinning
             readonly double budget;                       // milliseconds a frame for making patches
             readonly int kinds,most,keepers;
             readonly Action<Vector2Int,Vector2Int> place; // puts the plants of one 4 m square (its key, its cell) with Add
@@ -67,8 +68,8 @@ namespace Amherst {
             double msSum,worst,buildWorst;
 
             // caps: the most plants of each kind in a patch.
-            internal Plants18(Neighborhood town,string name,Material material,float[] reach,int[] caps,float farMesh,float above,double budget,Action<Vector2Int,Vector2Int> place){
-                this.town=town;this.name=name;this.material=material;this.reach=reach;this.farMesh=farMesh;this.above=above;this.budget=budget;this.place=place;
+            internal Plants18(Neighborhood town,string name,Material material,float[] reach,int[] caps,float farMesh,float above,float hold,double budget,Action<Vector2Int,Vector2Int> place){
+                this.town=town;this.name=name;this.material=material;this.reach=reach;this.farMesh=farMesh;this.above=above;this.hold=hold;this.budget=budget;this.place=place;
                 kinds=reach.Length;far=Mathf.Max(reach);
                 made=new Tuft18[kinds][];count=new int[kinds];
                 for(int kind=0;kind<kinds;kind++){made[kind]=new Tuft18[caps[kind]];most+=caps[kind];}
@@ -118,7 +119,6 @@ namespace Amherst {
                 eyeMap=map;
                 // From high up there is nothing to see of it.
                 if(eye.y-town.Data.Height(eyeMap)>above){waiting=0;late=1e9f;return;}
-                Shader.SetGlobalVector(plantsId,new Vector4(gfx15Thin/4f,0,0,0));
                 var flat=new Vector2(look.x,-look.z);
                 if(flat.sqrMagnitude>.01f)flat.Normalize();
                 var home=Vector2Int.FloorToInt(eyeMap/Size);
@@ -214,6 +214,7 @@ namespace Amherst {
                 if(!Valley.Visible(patch.bounds))return;
                 if(!town.active.TryGetValue(patch.cell,out var block)||block.baked==null)return;
                 patch.props.SetTexture(pageId,block.baked);
+                patch.props.SetVector(plantsId,new Vector4(gfx15Thin/4f,hold,0,0));
                 patch.props.SetColor(wetId,block.mat.GetColor(baseId));
                 var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,
                     worldBounds=patch.bounds,matProps=patch.props,camera=cam};
@@ -223,7 +224,7 @@ namespace Amherst {
                     float limit=reach[kind]*gfx15Reach;
                     if(all==0||gap>=limit)continue;
                     // Enough for the patch's nearest plant; the shader sinks the last ones by each plant's own distance.
-                    int n=Mathf.Min(all,Mathf.CeilToInt(Keep(gap/limit)*gfx15Thin/4f*1.12f*all));
+                    int n=Mathf.Min(all,Mathf.CeilToInt(Keep(Mathf.Max(0,gap/limit-hold)/(1-hold))*gfx15Thin/4f*1.12f*all));
                     if(n<=0)continue;
                     int id=kind*2+(gap>farMesh&&!full?1:0);
                     patch.props.SetVector(rangeId,new Vector4(patch.first[kind],all,grown,limit));
@@ -266,7 +267,7 @@ namespace Amherst {
             int flag=Array.IndexOf(args,"-grass9d");
             if(flag>=0&&flag+1<args.Length)float.TryParse(args[flag+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out density);
             // Up to 16 tufts on each square metre, and three weeds.
-            grass18=new Plants18(this,"grass18",grass18Material,grass18Reach,new[]{1024,1024,1024,1024,192},22,14,.35,Grass18Place){
+            grass18=new Plants18(this,"grass18",grass18Material,grass18Reach,new[]{1024,1024,1024,1024,192},22,14,0,.35,Grass18Place){
                 full=grass9Full,bare=grass9Bare};
             grass18Feet=new Vector2[Grass18Kinds][];
             for(int kind=0;kind<Grass18Kinds;kind++){Grass18Mesh(kind,false,density);Grass18Mesh(kind,true,density);}
