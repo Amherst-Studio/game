@@ -131,7 +131,7 @@ namespace Amherst
                 yield return null;
         }
 
-        static bool FindNearbyFolk(Homecoming game, Talk16Host host, bool requireSpeakable, bool requireStandingOrWalking, out Talk16FolkInfo picked)
+        static bool FindNearbyFolk(Homecoming game, Talk16Host host, bool requireSpeakable, bool requireStandingOrWalking, out Talk16FolkInfo picked, System.Collections.Generic.HashSet<int> tried = null)
         {
             picked = default;
             int n = game.Talk16FolkCount;
@@ -143,6 +143,7 @@ namespace Amherst
                 if (!game.Talk16ReadFolk(i, out var info)) continue;
                 if (requireSpeakable && !host.CanPersonSpeak(info.id)) continue;
                 if (requireStandingOrWalking && info.sitting) continue;
+                if (tried != null && tried.Contains(info.id)) continue;
                 float dSq = (info.map - me).sqrMagnitude;
                 if (dSq > 55f * 55f) continue;
                 if (dSq < best)
@@ -311,8 +312,13 @@ namespace Amherst
             // 4. Bumping gives a bumped line within one second.
             bool bumpPass = false;
             float bumpLatency = -1f;
-            if (FindNearbyFolk(game, host, true, true, out var bumpTarget) && PlaceBesideFolk(game, bumpTarget, 1.45f))
+            // Walkers step aside or leave, so one missed person proves nothing: try up to six.
+            var tried = new System.Collections.Generic.HashSet<int>();
+            for (int go = 0; go < 6 && !bumpPass; go++)
             {
+                if (!FindNearbyFolk(game, host, true, true, out var bumpTarget, tried)) { yield return null; continue; }
+                tried.Add(bumpTarget.id);
+                if (!PlaceBesideFolk(game, bumpTarget, 1.45f)) continue;
                 yield return null;
                 yield return null;
                 game.Talk16ProbeHold(Key.W, true);
@@ -366,14 +372,14 @@ namespace Amherst
                         float wantVpX = side > 0 ? 0.05f : 0.95f;
                         Vector3 lastVp = default;
                         // Fine-tune aim so speaker sits near the left or right edge of the viewport.
-                        for (int step = 0; step < 5; step++)
+                        for (int step = 0; step < 45; step++)
                         {
                             game.Talk16ProbeAim(toSpeaker + offset);
                             yield return null;
                             if (!host.Active) break;
                             lastVp = cam.WorldToViewportPoint(host.ActiveHeadWorld);
                             if (lastVp.z > 0.2f && Mathf.Abs(lastVp.x - wantVpX) < 0.05f) break;
-                            offset += (lastVp.x - wantVpX) * hHalfFov * 0.85f;
+                            offset += (lastVp.x - wantVpX) * hHalfFov * 0.16f;   // small steps: the camera follows with a delay
                         }
                         yield return null;
                         if (host.Active && host.LastDrawnFrame >= Time.frameCount - 2)
