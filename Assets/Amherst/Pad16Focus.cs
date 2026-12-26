@@ -9,10 +9,14 @@ namespace Amherst
         const int Pad16Max=96;
         readonly string[] pad16Label=new string[Pad16Max];
         readonly Rect[] pad16Rect=new Rect[Pad16Max];
-        int pad16Count,pad16Hot=-1,pad16Drawn;
+        // This frame's controls are still being drawn when the pad is read, so moving uses the last frame's.
+        readonly string[] pad16LastLabel=new string[Pad16Max];
+        readonly Rect[] pad16LastRect=new Rect[Pad16Max];
+        int pad16Count,pad16LastCount,pad16Drawn,pad16LastPage=-1;
+        bool pad16HasHot;Rect pad16HotRect;string pad16HotName="";
         float pad16Repeat,pad16HoldDir;
         int pad16Dir;
-        bool pad16South,pad16East,pad16West,pad16Menu;
+        bool pad16South,pad16East;
         Vector2 pad16Left,pad16Right,pad16Cursor=new Vector2(640,360);
         float pad16Lt,pad16Rt;
         bool pad16MenuPage;
@@ -32,6 +36,7 @@ namespace Amherst
 
         public void Note(string label,Rect rect){
             if(pad16Count>=Pad16Max||Event.current==null)return;
+            if(pad16Host.pad16Settings&&!pad16Host.pad16InSettings)return;      // the card behind the panel is out of reach
             if(Event.current.type!=EventType.Repaint)return;
             pad16Label[pad16Count]=label??"";
             pad16Rect[pad16Count]=rect;
@@ -40,16 +45,14 @@ namespace Amherst
 
         public bool Press(string label,Rect rect){
             Note(label,rect);
-            if(!pad16South||pad16Hot<0||pad16Keyboard)return false;
-            var r=pad16Rect[pad16Hot];
-            if(Mathf.Abs(r.x-rect.x)>1||Mathf.Abs(r.y-rect.y)>1)return false;
+            if(!pad16South||!pad16HasHot||pad16Keyboard||!Same(pad16HotRect,rect)||pad16Host.pad16Settings&&!pad16Host.pad16InSettings)return false;
             pad16South=false;
             return true;
         }
 
         public bool Field(string label,Rect rect){
-            Note(label,rect);
-            if(!Press(label,rect)&&!(pad16Click&&rect.Contains(pad16Cursor)))return false;
+            bool pressed=Press(label,rect);      // notes the box, too
+            if(pad16Keyboard||!pressed&&!(pad16Click&&rect.Contains(pad16Cursor)))return false;
             pad16Keyboard=true;pad16FieldName=label??"";
             pad16KeyRow=0;pad16KeyCol=0;
             pad16FieldKind=label!=null&&(label.IndexOf("NAME",System.StringComparison.OrdinalIgnoreCase)>=0||label.IndexOf("CODE",System.StringComparison.OrdinalIgnoreCase)>=0||label.IndexOf("ADDRESS",System.StringComparison.OrdinalIgnoreCase)>=0)?2:1;
@@ -64,28 +67,34 @@ namespace Amherst
             return true;
         }
 
-        internal void Pad16Pad(Vector2 left,Vector2 right,bool south,bool east,bool west,bool back,bool lb,bool rb,float lt,float rt,bool menuPage,int page){
+        internal void Pad16Pad(Vector2 left,Vector2 right,bool south,bool east,bool west,float lt,float rt,bool menuPage,int page){
             pad16Left=left;pad16Right=right;pad16Lt=lt;pad16Rt=rt;
             pad16MenuPage=menuPage;pad16Page=page;
-            if(south)pad16South=true;
-            if(east||back)pad16East=true;
-            if(west)pad16West=true;
+            pad16South=south;pad16East=east;      // a press lasts one frame, so it cannot fire something drawn later
             pad16Click=south;pad16RightClick=west;
             pad16Wheel=rt-lt;
         }
 
         public void Tick(Homecoming game,float dt){
-            if(pad16Drawn!=Time.frameCount){pad16Count=0;pad16Drawn=Time.frameCount;}
+            if(pad16Drawn!=Time.frameCount){
+                if(pad16Count>0){
+                    System.Array.Copy(pad16Label,pad16LastLabel,pad16Count);
+                    System.Array.Copy(pad16Rect,pad16LastRect,pad16Count);
+                }
+                pad16LastCount=pad16Count;pad16Count=0;pad16Drawn=Time.frameCount;
+            }
+            if(pad16Page!=pad16LastPage){pad16LastPage=pad16Page;pad16HasHot=false;}
             if(pad16Keyboard){TickKeyboard(game,dt);return;}
             if(!pad16MenuPage){
-                pad16Hot=-1;pad16South=pad16East=pad16West=false;pad16Click=pad16RightClick=false;
+                pad16HasHot=false;pad16South=pad16East=false;pad16Click=pad16RightClick=false;
                 return;
             }
             if(pad16Page==1)TickCursor(game,dt);
             TickFocus(dt);
             if(pad16East){
                 pad16East=false;
-                if(game!=null){
+                if(pad16Host.pad16Settings){pad16Host.pad16Settings=false;pad16Host.Pad16Save();}
+                else if(game!=null){
                     if(game.Pad16Typing)game.Pad16Typing=false;
                     else if(game.Pad16Page==1)game.Pad16Page=0;
                     else if(game.Pad16Page==3)game.Pad16Page=0;
@@ -98,10 +107,12 @@ namespace Amherst
 
         void TickFocus(float dt){
             int dir=0;
-            if(pad16Left.y>.55f||Keyboard.current!=null&&false)dir=1;
-            if(pad16Left.x>.55f)dir=2;
-            if(pad16Left.y<-.55f)dir=3;
-            if(pad16Left.x<-.55f)dir=4;
+            if(pad16Page!=1){      // on the map the stick drives the cursor; the D-pad steps the focus
+                if(pad16Left.y>.55f)dir=1;
+                if(pad16Left.x>.55f)dir=2;
+                if(pad16Left.y<-.55f)dir=3;
+                if(pad16Left.x<-.55f)dir=4;
+            }
             var pad=Gamepad.current;
             if(pad16Host.pad16Virtual!=null&&pad16Host.pad16Virtual.added)pad=pad16Host.pad16Virtual;
             if(pad!=null){
@@ -118,13 +129,14 @@ namespace Amherst
         }
 
         void Move(int dir){
-            if(pad16Count==0)return;
-            if(pad16Hot<0||pad16Hot>=pad16Count){pad16Hot=0;return;}
-            var from=pad16Rect[pad16Hot].center;
+            if(pad16LastCount==0)return;
+            int hot=Find(pad16HotRect);
+            if(!pad16HasHot||hot<0){Choose(0);return;}
+            var from=pad16LastRect[hot].center;
             int best=-1;float bestScore=1e9f;
-            for(int i=0;i<pad16Count;i++){
-                if(i==pad16Hot)continue;
-                var to=pad16Rect[i].center;
+            for(int i=0;i<pad16LastCount;i++){
+                if(i==hot)continue;
+                var to=pad16LastRect[i].center;
                 float dx=to.x-from.x,dy=to.y-from.y;
                 bool ok=dir==1&&dy<-8||dir==2&&dx>8||dir==3&&dy>8||dir==4&&dx<-8;
                 if(!ok)continue;
@@ -133,22 +145,25 @@ namespace Amherst
                 float score=along+side*2.2f;
                 if(score<bestScore){bestScore=score;best=i;}
             }
-            if(best>=0)pad16Hot=best;
+            if(best>=0)Choose(best);
         }
+        static bool Same(Rect a,Rect b)=>Mathf.Abs(a.x-b.x)<=1&&Mathf.Abs(a.y-b.y)<=1;
+        int Find(Rect r){for(int i=0;i<pad16LastCount;i++)if(Same(pad16LastRect[i],r))return i;return -1;}
+        void Choose(int i){pad16HasHot=true;pad16HotRect=pad16LastRect[i];pad16HotName=pad16LastLabel[i];}
 
         void TickCursor(Homecoming game,float dt){
             pad16Cursor+=pad16Left*dt*420f;
             pad16Cursor.x=Mathf.Clamp(pad16Cursor.x,8,1272);
             pad16Cursor.y=Mathf.Clamp(pad16Cursor.y,8,712);
             float snap=28;int near=-1;float best=snap*snap;
-            for(int i=0;i<pad16Count;i++){
-                float d=(pad16Rect[i].center-pad16Cursor).sqrMagnitude;
+            for(int i=0;i<pad16LastCount;i++){
+                float d=(pad16LastRect[i].center-pad16Cursor).sqrMagnitude;
                 if(d<best){best=d;near=i;}
             }
             if(near>=0){
-                pad16Cursor=Vector2.Lerp(pad16Cursor,pad16Rect[near].center,1-Mathf.Exp(-dt*8));
-                pad16Hot=near;
-            }
+                pad16Cursor=Vector2.Lerp(pad16Cursor,pad16LastRect[near].center,1-Mathf.Exp(-dt*8));
+                Choose(near);
+            }else if(pad16Left.sqrMagnitude>.04f)pad16HasHot=false;
             if(game==null)return;
             if(pad16Cursor.x>400){
                 if(pad16Left.sqrMagnitude>.2f&&(pad16Cursor.x<430||pad16Cursor.x>1240||pad16Cursor.y<40||pad16Cursor.y>680))
@@ -170,14 +185,18 @@ namespace Amherst
         }
 
         void TickKeyboard(Homecoming game,float dt){
-            if(pad16Left.x>.55f||pad16Right.x>.55f){if(pad16HoldDir<=0)pad16KeyCol=(pad16KeyCol+1)%10;pad16HoldDir+=dt;}
-            else if(pad16Left.x<-.55f){if(pad16HoldDir<=0)pad16KeyCol=(pad16KeyCol+9)%10;pad16HoldDir+=dt;}
-            else if(pad16Left.y>.55f){if(pad16HoldDir<=0)pad16KeyRow=(pad16KeyRow+3)%4;pad16HoldDir+=dt;}
-            else if(pad16Left.y<-.55f){if(pad16HoldDir<=0)pad16KeyRow=(pad16KeyRow+1)%4;pad16HoldDir+=dt;}
+            int rows=(Pad16Keys.Length+9)/10;
+            var pad=pad16Host.pad16Virtual!=null&&pad16Host.pad16Virtual.added?pad16Host.pad16Virtual:Gamepad.current;
+            var d=pad!=null?pad.dpad.ReadValue():Vector2.zero;
+            if(pad16Left.x>.55f||pad16Right.x>.55f||d.x>.5f){if(pad16HoldDir<=0)pad16KeyCol=(pad16KeyCol+1)%10;pad16HoldDir+=dt;}
+            else if(pad16Left.x<-.55f||d.x<-.5f){if(pad16HoldDir<=0)pad16KeyCol=(pad16KeyCol+9)%10;pad16HoldDir+=dt;}
+            else if(pad16Left.y>.55f||d.y>.5f){if(pad16HoldDir<=0)pad16KeyRow=(pad16KeyRow+rows-1)%rows;pad16HoldDir+=dt;}
+            else if(pad16Left.y<-.55f||d.y<-.5f){if(pad16HoldDir<=0)pad16KeyRow=(pad16KeyRow+1)%rows;pad16HoldDir+=dt;}
             else pad16HoldDir=0;
+            pad16KeyCol=Mathf.Min(pad16KeyCol,Pad16Keys.Length-1-pad16KeyRow*10);      // the last row is short
             if(pad16East){pad16East=false;Type(game,'\b');}
             if(pad16South){
-                pad16South=false;
+                pad16South=false;pad16Click=false;      // the press belongs to the key, not to what lies under the cursor
                 string k=Pad16Keys[pad16KeyRow*10+pad16KeyCol];
                 if(k=="OK"){pad16Keyboard=false;if(game!=null&&pad16FieldKind==1)game.Pad16Listen('\n');}
                 else if(k=="DEL")Type(game,'\b');
@@ -193,8 +212,8 @@ namespace Amherst
         }
 
         public void Draw(float W,float H,Texture2D dot,GUIStyle style){
-            if(pad16Hot>=0&&pad16Hot<pad16Count&&pad16MenuPage&&!pad16Keyboard){
-                var r=pad16Rect[pad16Hot];
+            if(pad16HasHot&&pad16MenuPage&&!pad16Keyboard){
+                var r=pad16HotRect;
                 GUI.color=new Color(1,.745f,.234f,.95f);
                 GUI.DrawTexture(new Rect(r.x-3,r.y-3,r.width+6,3),Texture2D.whiteTexture);
                 GUI.DrawTexture(new Rect(r.x-3,r.yMax,r.width+6,3),Texture2D.whiteTexture);
@@ -202,14 +221,14 @@ namespace Amherst
                 GUI.DrawTexture(new Rect(r.xMax,r.y-3,3,r.height+6),Texture2D.whiteTexture);
                 GUI.color=Color.white;
             }
-            if(pad16Page==1&&Pad16.UsingPad){
+            if(pad16Page==1&&Pad16.UsingPad&&!pad16Keyboard){
                 GUI.color=new Color(1,.745f,.234f,.95f);
                 GUI.DrawTexture(new Rect(pad16Cursor.x-7,pad16Cursor.y-7,14,14),dot);
                 GUI.color=Color.white;
             }
             if(!pad16Keyboard)return;
-            float left=(W-640)*.5f,top=H-250;
-            GUI.color=new Color(.045f,.092f,.136f,.96f);GUI.DrawTexture(new Rect(left,top,640,230),Texture2D.whiteTexture);GUI.color=Color.white;
+            float left=(W-640)*.5f,top=H-280;
+            GUI.color=new Color(.045f,.092f,.136f,.96f);GUI.DrawTexture(new Rect(left,top,640,260),Texture2D.whiteTexture);GUI.color=Color.white;
             style.fontSize=14;style.normal.textColor=new Color(1,.956f,.838f);
             for(int i=0;i<Pad16Keys.Length;i++){
                 int row=i/10,col=i%10;
@@ -226,9 +245,7 @@ namespace Amherst
         internal void Pad16ClearSouth(){pad16South=false;}
         internal Vector2 Pad16Cursor{get=>pad16Cursor;set=>pad16Cursor=value;}
         internal bool Pad16Click=>pad16Click;
-        internal int Pad16Hot=>pad16Hot;
-        internal int Pad16Count=>pad16Count;
-        internal string Pad16HotLabel=>pad16Hot>=0&&pad16Hot<pad16Count?pad16Label[pad16Hot]:"";
+        internal string Pad16HotLabel=>pad16HasHot?pad16HotName:"";
     }
 
     public sealed partial class Homecoming

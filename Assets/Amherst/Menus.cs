@@ -41,7 +41,7 @@ namespace Amherst
             Chart(region,mapCenter,zoom,preview,0,false);Pad16.Map(this);
             Fill(0,0,383,H,Ink);
             Text("Places",28,10,260,72,52,Gold,script);
-            Right("M   CLOSE",230,34,123,25,14,Muted,bold);
+            Right(Pad16.Text("M   CLOSE"),230,34,123,25,14,Muted,bold);
             float step=(H-153)/16;
             for(int i=0;i<data.stops.Length&&query.Length==0;i++){
                 var r=new Rect(18,114+step*i,347,step-2);
@@ -110,7 +110,7 @@ namespace Amherst
             float left=(W-788)/2,top=(H-594)/2;
             Fill(left,top,788,594,Ink);
             Text("Amherst",left+42,top+8,440,95,65,Gold,script);
-            Right("PAUSED   /   ESC TO RESUME",left+354,top+40,393,37,17,Muted,bold);
+            Right(Pad16.Text("PAUSED   /   ESC TO RESUME"),left+354,top+40,393,37,17,Muted,bold);
             var keys=new[]{"W A S D   /   ARROWS","SPACE   /   SHIFT","F   /   G","DRAG   /   Q E","M   /   J","P   /   C","R   /   T   /   Y",live14?"O   /   V   /   F3":"V   /   F3","TAB   /   N   /   B   /   K"};
             var labels=new[]{"Drive or walk","Brake or jump / run","Get in or out / toggle guided ride","Look around / turn on foot / E horn","Map / journal","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / traveler / car / paint"};
             for(int i=0;i<keys.Length;i++){

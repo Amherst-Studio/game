@@ -118,11 +118,11 @@ The phone offers the same keys. Pad uses those same actions.
 
 | Action | Keyboard | Pad |
 |---|---|---|
-| Open / close | O | D-pad up |
-| Move focus | Arrows | D-pad or left stick |
+| Open | O | D-pad up |
+| Move focus | Arrows | D-pad or left stick; held up or down repeats |
 | Confirm | Enter | A |
 | Back | Backspace / Left | B |
-| Close | Esc | Menu or B from home |
+| Close | Esc or O | Menu, or B from home |
 
 ## Map
 
@@ -133,7 +133,7 @@ The phone offers the same keys. Pad uses those same actions.
 | Zoom | Scroll, + − | Triggers |
 | Pin | Right click | X |
 | Choose a place | Click the list | Cursor + A, or D-pad focus |
-| Search | Click the box, type | A on the box opens the on-screen keyboard |
+| Search | Click the box, type | A on the box opens the on-screen keyboard; D-pad or left stick picks a key, B deletes |
 | Set route / go / guided | Buttons | Focus + A |
 | Close search | Esc | B |
 
@@ -149,7 +149,8 @@ The phone offers the same keys. Pad uses those same actions.
 | Text fields | Type | On-screen keyboard |
 | Pause settings | — | CONTROLS on the pause card |
 | Quit | SAVE AND QUIT | Focus that button, A |
+| Pad pulled out | — | The game pauses; a key, a click or a pad clears the message |
 
 ## Action wheel
 
-Hold left bumper, aim with the right stick, release to use the highlighted entry. Push the stick to the rim for the second ring.
+Hold left bumper, aim with the right stick, release to use the highlighted entry. Push the stick to the rim for the second ring. With the stick in the middle, letting go chooses nothing. The camera stays still while the wheel is open. On the radio wheel, each push of the stick moves one station.
