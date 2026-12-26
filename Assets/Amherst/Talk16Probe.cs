@@ -15,7 +15,6 @@ namespace Amherst
     {
         internal void Talk16ProbeTakeControl()
         {
-            StopAllCoroutines();
             castHeld.Clear();
             castTaps.Clear();
             testThrottle = false;
@@ -183,7 +182,6 @@ namespace Amherst
                 yield break;
             }
 
-            // Let Homecoming.Start launch DriveTest, then take control of the run.
             yield return null;
             game.Talk16ProbeTakeControl();
 

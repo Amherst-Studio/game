@@ -1004,6 +1004,7 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-collide16Probe",
+            "-coop16Probe",
             "-events16Probe",
             "-homes16Probe",
             "-market15Probe",
@@ -1013,8 +1014,13 @@ namespace Amherst
             "-radio15Probe",
             "-score17Probe",
             "-shops15Probe",
+            "-show15",
             "-sidejobs15Probe",
             "-skills16Probe",
+            "-street13Probe",
+            "-talk16Probe",
+            "-triumphProbe",
+            "triumphProbe",
         };
         IEnumerator DriveTest(){
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}

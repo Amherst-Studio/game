@@ -37,8 +37,9 @@ namespace Amherst
             if(coop16Probing)StartCoroutine(Coop16ProbeTake());
         }
         IEnumerator Coop16ProbeTake(){
+            while(!ready)yield return null;
             yield return null;
-            StopAllCoroutines();testThrottle=false;
+            testThrottle=false;
             bool host=Valley.Has("-coop16Host");
             StartCoroutine(coop16Duo>0?Coop16ProbeDuo():host?Coop16ProbeHost():Coop16ProbeGuest());
         }

@@ -747,14 +747,13 @@ namespace Amherst
             if((host==null||game==null||!game.Side15Alive)&&side15PlayWait<25f)return;
             if(host!=null&&game!=null&&game.Side15Alive&&side15PlayWait<2f)return;
             if(host!=null&&!host.Side15JumpsReady&&side15PlayWait<60f)return;
-            if(host==null||game==null){
+            if(host==null||game==null||!game.Side15Alive){
                 Debug.Log("PROBE FAIL sidejobs play host 0 0");
                 Application.Quit();
                 enabled=false;
                 return;
             }
             enabled=false;
-            game.StopAllCoroutines();          // the stock drive test would end the run
             host.Side15BeginPlayProbe();
         }
     }
