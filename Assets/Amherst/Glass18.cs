@@ -67,7 +67,7 @@ namespace Amherst
             // with the light on the sidewalk (ShopDark in NightTown.cs). A global value, not one per material: a changed
             // material makes the bounced light read it again.
             float dark=Mathf.Max(NightRig.Ramp(.02f,.45f,Valley.Night),.6f*NightRig.Ramp(.7f,.95f,Valley.Dusk));
-            float lamps=Mathf.Lerp(G15.Get("glassDay18",.15f),G15.Get("glassNight18",1),dark);
+            float lamps=Mathf.Lerp(G15.Get("glassDay18",.05f),G15.Get("glassNight18",1),dark);
             Shader.SetGlobalVector(RoomId,new Vector4(lamps,dark,0,0));
             Shader.SetGlobalVector(TownId,Vector4.zero);       // NightDraw sets it while the lamps are on
         }

@@ -145,7 +145,7 @@ namespace Amherst
                 bool on=level>.002f;
                 if(on)activeLights++;
                 if(s.light.enabled!=on)s.light.enabled=on;
-                if(on){s.shown=level;s.light.intensity=Homecoming.LampLight(candela*G15.Get("lampGain",1))*level*s.lamp.power;}
+                if(on){s.shown=level;s.light.intensity=Homecoming.LampLight(candela*G15.Get("lampGain",2))*level*s.lamp.power;}
             }
             if(activeLights>0||lamps.Count>0)snap=false;
             stepMs=clock.Elapsed.TotalMilliseconds;
