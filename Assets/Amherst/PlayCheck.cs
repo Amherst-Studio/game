@@ -130,6 +130,13 @@ namespace Amherst
         }
         // Opt-in local acceptance run. Never change the player's save or photo library.
         string TestFolder=>Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??Path.Combine(Application.temporaryCachePath,"AmherstPlayCheck");
+        // A test's picture as a file. Without a window there is no screen to copy: say so and go on with the test.
+        void SaveView(string file){
+            var image=CaptureView();
+            if(image==null){Debug.Log("AMHERST no picture without a window: "+file);return;}
+            try{File.WriteAllBytes(Path.Combine(TestFolder,file),image.EncodeToPNG());}
+            finally{Destroy(image);}
+        }
         Texture2D CaptureView(){
             if(auditTarget==null)return ScreenCapture.CaptureScreenshotAsTexture();
             var restore=RenderTexture.active;
