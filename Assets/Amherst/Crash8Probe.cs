@@ -35,6 +35,9 @@ namespace Amherst
             return go;
         }
         Material crash8Probing;
+        // One step of driving. The bill for the hits is not part of these checks: at zero the player
+        // is taken to the clinic, on foot, in the middle of a test.
+        void Crash8Motor(float gas,float turn,bool hand){street13Health=Street13MaxHealth;Motor(Step,gas,turn,hand);}
         void Crash8Clear(){
             foreach(var go in crash8Props)if(go)DestroyImmediate(go);
             crash8Props.Clear();crash8Walls.Clear();
@@ -121,7 +124,7 @@ namespace Amherst
             for(int i=0;i<steps;i++){
                 motoring=true;
                 float hold=i*Step<.6f?gas:0;
-                Motor(Step,hold,turnInput,false);
+                Crash8Motor(hold,turnInput,false);
                 if(!motoring){run.recovered=true;break;}
                 var p=chassis.position;var v=chassis.linearVelocity;
                 if(float.IsNaN(p.x+p.y+p.z+v.x+v.y+v.z)){run.nan=true;break;}
@@ -157,14 +160,14 @@ namespace Amherst
             var from=chassis.position;
             float far=0;
             if((chassis.rotation*Vector3.up).y<.35f){
-                for(int i=0;i<900&&(chassis.rotation*Vector3.up).y<.6f;i++){Motor(Step,0,0,false);if(!motoring)Engage();if(i%10==9)yield return null;}
+                for(int i=0;i<900&&(chassis.rotation*Vector3.up).y<.6f;i++){Crash8Motor(0,0,false);if(!motoring)Engage();if(i%10==9)yield return null;}
                 run.recovered=crash8Righted>0;
                 from=chassis.position;
             }
             for(int way=0;way<2&&far<2;way++){
                 for(int i=0;i<450;i++){
                     motoring=true;
-                    Motor(Step,way==0?-1:1,way==0?0:.35f,false);
+                    Crash8Motor(way==0?-1:1,way==0?0:.35f,false);
                     if(!motoring){run.recovered=true;break;}
                     far=Mathf.Max(far,Vector3.Distance(chassis.position,from));
                     if(far>3)break;
@@ -242,7 +245,7 @@ namespace Amherst
                     Physics.SyncTransforms();
                     int righted=crash8Righted;float took=0;
                     for(int i=0;i<1200&&crash8Righted==righted;i++){
-                        motoring=true;Motor(Step,0,0,false);took+=Step;
+                        motoring=true;Crash8Motor(0,0,false);took+=Step;
                         run.upMin=Mathf.Min(run.upMin,(chassis.rotation*Vector3.up).y);
                         if(i%10==9)yield return null;
                     }
@@ -303,7 +306,7 @@ namespace Amherst
                 yield return Crash8Crash(run,2.5f,0,0);
                 // Forward first this time.
                 var from=chassis.position;
-                for(int i=0;i<300;i++){motoring=true;Motor(Step,1,0,false);if(i%10==9)yield return null;}
+                for(int i=0;i<300;i++){motoring=true;Crash8Motor(1,0,false);if(i%10==9)yield return null;}
                 run.drivable=Vector3.Distance(from,chassis.position);
                 Crash8Common(run);
                 Crash8Log(run);
@@ -319,7 +322,7 @@ namespace Amherst
                 int righted=crash8Righted;
                 yield return Crash8Crash(run,4,0,0);
                 bool over=run.upMin<.3f;
-                for(int i=0;i<700&&crash8Righted==righted&&(chassis.rotation*Vector3.up).y<.4f;i++){Motor(Step,0,0,false);if(i%10==9)yield return null;}
+                for(int i=0;i<700&&crash8Righted==righted&&(chassis.rotation*Vector3.up).y<.4f;i++){Crash8Motor(0,0,false);if(i%10==9)yield return null;}
                 float upAfter=(chassis.rotation*Vector3.up).y;
                 Crash8Clear();
                 yield return Crash8Away(run);
@@ -386,12 +389,12 @@ namespace Amherst
                 Crash8Straight();
             }
             Crash8Start(20,0,0,0);
-            for(int i=0;i<150;i++){Motor(Step,0,0,false);if(!motoring)Engage();}
+            for(int i=0;i<150;i++){Crash8Motor(0,0,false);if(!motoring)Engage();}
             crash16Lines=0;
             float t=0,to60=-1,top=0;var from=chassis.position;
             crash8RuleHits=0;
             while(t<6.5f){
-                motoring=true;Motor(Step,1,0,false);t+=Step;
+                motoring=true;Crash8Motor(1,0,false);t+=Step;
                 if(!motoring)UnityEngine.Debug.Log($"CRASHPROBE launch stopped at {Crash8F(t)} s, {Crash8F(Vector3.Distance(from,chassis.position))} m: {toast}");
                 float v=chassis.linearVelocity.magnitude;top=Mathf.Max(top,v);
                 if(to60<0&&v>=26.82f)to60=t;
@@ -400,12 +403,12 @@ namespace Amherst
             float launched=Vector3.Distance(from,chassis.position),at=chassis.linearVelocity.magnitude;
             Crash8Start(20,0,0,25);
             from=chassis.position;t=0;
-            while(t<8&&chassis.linearVelocity.magnitude>.5f){motoring=true;Motor(Step,-1,0,false);t+=Step;if(Mathf.RoundToInt(t*100)%20==0)yield return null;}
+            while(t<8&&chassis.linearVelocity.magnitude>.5f){motoring=true;Crash8Motor(-1,0,false);t+=Step;if(Mathf.RoundToInt(t*100)%20==0)yield return null;}
             float stop=Vector3.Distance(from,chassis.position),stopTime=t;
             Crash8Start(20,0,0,15);
             t=0;float yawed=0,last=Crash8Yaw(chassis.rotation),roll=0,lat=0;
             while(t<2){
-                motoring=true;Motor(Step,.25f,.5f,false);t+=Step;
+                motoring=true;Crash8Motor(.25f,.5f,false);t+=Step;
                 float now=Crash8Yaw(chassis.rotation);yawed+=Mathf.DeltaAngle(last,now);last=now;
                 roll=Mathf.Max(roll,Mathf.Abs(Mathf.Asin((chassis.rotation*Vector3.right).y)*Mathf.Rad2Deg));
                 lat=Mathf.Max(lat,Mathf.Abs(chassis.angularVelocity.y)*chassis.linearVelocity.magnitude);
@@ -480,7 +483,7 @@ namespace Amherst
                 crash8Safe=chassis.position;crash8RuleHits=0;
                 float inside=0;
                 for(int i=0;i<300;i++){
-                    motoring=true;Motor(Step,i<80?1:0,0,false);
+                    motoring=true;Crash8Motor(i<80?1:0,0,false);
                     if(!motoring)break;
                     var m=new Vector2(chassis.position.x,-chassis.position.z);
                     if(town.Blocked(m,0))inside+=Step;
@@ -566,7 +569,7 @@ namespace Amherst
                             var ahead=chassis.rotation*Vector3.forward;
                             chassis.linearVelocity=new Vector3(ahead.x*ram,chassis.linearVelocity.y,ahead.z*ram);
                         }
-                        Motor(Step,0,0,false);
+                        Crash8Motor(0,0,false);
                         if(!motoring)break;
                     }
                     if(!motoring)break;
@@ -627,7 +630,7 @@ namespace Amherst
                 yield return Crash8Crash(run,2.4f,0,0);
                 if((chassis.rotation*Vector3.up).y<.6f){
                     over++;int righted=crash8Righted;
-                    for(int i=0;i<900&&crash8Righted==righted;i++){motoring=true;Motor(Step,0,0,false);if(i%10==9)yield return null;}
+                    for(int i=0;i<900&&crash8Righted==righted;i++){motoring=true;Crash8Motor(0,0,false);if(i%10==9)yield return null;}
                     run.recovered=crash8Righted>righted;
                     Crash8Check(run,run.recovered,"stayed on its roof");
                 }
@@ -671,10 +674,12 @@ namespace Amherst
             }
         }
         IEnumerator Crash8Shot(string folder,string name,Vector3 eye,Vector3 look){
-            // Hold the world still and take one frame from a set camera.
+            // Hold the world still and take one frame from a set camera. Without a window nothing is drawn by itself.
+            if(Application.isBatchMode&&auditTarget==null)auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+            if(auditTarget!=null)lens.targetTexture=auditTarget;
             yield return null;
             lens.transform.position=eye;lens.transform.rotation=Quaternion.LookRotation(look-eye);
-            yield return new WaitForEndOfFrame();
+            if(Application.isBatchMode)lens.Render();else yield return new WaitForEndOfFrame();
             var shot=CaptureView();
             File.WriteAllBytes(Path.Combine(folder,name+".png"),shot.EncodeToPNG());
             Destroy(shot);
