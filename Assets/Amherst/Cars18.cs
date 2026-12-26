@@ -102,9 +102,10 @@ namespace Amherst
         }
 
         [StructLayout(LayoutKind.Sequential,Pack=1)] struct Corner { public ushort x,y,z;public short a,b;public byte cell,pad; }
+        // A part a level does not have (the glass of the far cars) comes as one empty triangle on a single corner.
         public static Mesh Import(BinaryReader input,int cells,string name,bool keep){
             int n=input.ReadInt32(),len=input.ReadInt32();
-            if(n<3||n>65535||len<3||len%3!=0||len>500000)throw new InvalidDataException("Car mesh "+name);
+            if(n<1||n>65535||len<3||len%3!=0||len>500000)throw new InvalidDataException("Car mesh "+name);
             var lo=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
             var size=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle())/65535f;
             var data=MemoryMarshal.Cast<byte,Corner>(input.ReadBytes(n*12));
