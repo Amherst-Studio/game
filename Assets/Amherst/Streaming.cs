@@ -174,6 +174,7 @@ namespace Amherst {
             };
         }
         void ReturnPage(RenderTexture page){
+            if(page==null)return;           // a block made without a graphics card has none
             if(page.width==1024)DetailPages--;
             var pool=Pages(page.width);
             if(pool.Count<2)pool.Push(page);
@@ -234,7 +235,8 @@ namespace Amherst {
             b.contact.sharedMesh=b.bridgeContact!=null?b.bridgeContact:b.ground;
             StreamEvents|=16;
         }
-        void RefreshDetail(Vector2 player){
+        void RefreshDetail(Vector2 player){if(Valley.Headless)return;          // no ground pages without a graphics card
+
             Block raise=null,drop=null,collider=null;
             float closest=185*185,furthest=258*258,contactRange=115*115;
             foreach(var pair in active){

@@ -11,7 +11,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const byte C16Talk=0,C16Shot=1,C16Begin=2,C16Retry=3,C16Quit=4;
+        const byte C16Talk=0,C16Shot=1,C16Begin=2,C16Retry=3,C16Quit=4,C16Answer=5;
         const byte C16Answered=100;
 
         int coop16Subject;                                 // whose answers the engine is getting
@@ -61,6 +61,7 @@ namespace Amherst
         bool Coop16Read(int id,out Coop16Who who){
             who=default;who.car=-1;who.vehicle=-1;
             if(id==0){
+                if(coop16ServerOn)return false;                 // a server is not a player
                 who.map=player;who.parked=parked;who.heading=heading;who.walking=walking;
                 who.speed=walking?pace*FootSpeed(runWeight>.5f):Mathf.Abs(speed);who.lean=missions13Lean;
                 if(!walking){who.vehicle=missions13LoanActor>=0?missions13LoanKind:0;who.car=missions13LoanActor;who.driving=!aboard14&&!Coop16Riding;}
@@ -134,7 +135,7 @@ namespace Amherst
             if(!coop16On||coop16Client)return;
             var w=e.In;
             if(w.Answer>=0&&e.Question!=null&&w.Answer<e.Question.Options.Length){
-                var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,coop16MyName+" chose: "+e.Option(w.Answer));Coop16Send(o);
+                var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,(coop16ServerOn&&coop16ServerStarter>0?coop16Guests[coop16ServerStarter].name:coop16MyName)+" chose: "+e.Option(w.Answer));Coop16Send(o);
             }
             if(w.Shot){coop16Shooter=0;coop16ShotHeading=w.ShotHeading;coop16ShotWidth=w.ShotWidth;}
             if(w.Talk>=0){coop16Talker=0;coop16TalkActor=w.Talk;}
@@ -209,7 +210,8 @@ namespace Amherst
             if(a.order==A13.Order.Ride){
                 if(a.down)return true;
                 if(a.aboard){
-                    if(!Coop16Read(coop16Carrier[k],out var c))Coop16Read(coop16Carrier[k]=0,out c);     // they left: the passenger is with the host
+                    // They left: the passenger is with the host, and on a server gets out where they are.
+                    if(!Coop16Read(coop16Carrier[k],out var c)&&!Coop16Read(coop16Carrier[k]=0,out c)){a.aboard=false;return true;}
                     a.at=c.walking?c.parked:c.map;a.speed=0;return true;
                 }
                 // To a car that has stopped near; a parked one only if nobody is sitting in one.
@@ -260,6 +262,8 @@ namespace Amherst
         }
         void Coop16MissionEvent(in A13.Event e){
             if(!coop16On||coop16Client)return;
+            if(coop16ServerOn&&(e.Kind==A13.EventKind.Done||e.Kind==A13.EventKind.Failed))
+                Debug.Log($"AMHERST server mission {(e.Kind==A13.EventKind.Done?"finished":"failed")} {missions13Book.Activities[e.A].Id}");
             var w=Coop16Begin16(C16Event);
             w.Byte((int)e.Kind);w.I32(e.A);w.I32(e.B);w.I32(e.C);
             w.F32(e.X);w.F32(e.Y);w.F32(e.Heading);w.F32(e.Seconds);
@@ -338,6 +342,7 @@ namespace Amherst
             if(!coop16MissionHeard)return;
             Missions13Buttons();
             if(e.In.Talk>=0){var w=Coop16Begin16(C16Act);w.Byte(C16Talk);w.Byte(e.In.Talk);Coop16Send(w);}
+            if(e.In.Answer>=0){var w=Coop16Begin16(C16Act);w.Byte(C16Answer);w.Byte(e.In.Answer);Coop16Send(w);}     // counts on a server
             e.In.Talk=e.In.Answer=-1;
             Missions13Loaning(dt);
             // Blows to the car, for whatever we carry.
@@ -400,8 +405,16 @@ namespace Amherst
                     int i=r.Byte();
                     if(r.Ok&&i<missions13Book.Activities.Length&&missions13.State==A13.State.Idle){
                         Coop16Say(g.name+" started "+missions13Book.Activities[i].Texts[missions13Book.Activities[i].Title]);
-                        Missions13Begin(i);
+                        if(Missions13Begin(i)&&coop16ServerOn){
+                            coop16ServerStarter=from;
+                            Debug.Log("AMHERST server mission started "+missions13Book.Activities[i].Id);
+                        }
                     }
+                }break;
+                // A server has no host to answer: whoever started it does, or anybody once they have gone.
+                case C16Answer:{
+                    int n=r.Byte();
+                    if(r.Ok&&coop16ServerOn&&(coop16ServerStarter<0||coop16ServerStarter==from)&&missions13.Question!=null&&n<missions13.Question.Options.Length)coop16ServerAnswer=n;
                 }break;
                 case C16Retry:Missions13Retry();break;
                 case C16Quit:if(missions13.State==A13.State.Stopped){missions13.Quit();Missions13Drain();}break;

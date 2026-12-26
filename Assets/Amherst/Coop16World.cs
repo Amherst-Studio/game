@@ -30,7 +30,7 @@ namespace Amherst
 
         double coop16ClearedAt;
         int coop16PoliceFor=-1,coop16FarCars,coop16FarWant,coop16FarFolk,coop16Turn;
-        readonly float[] coop16Heat=new float[Net16Session.MaxPlayers];
+        readonly float[] coop16Heat=new float[Net16Session.MaxPeers];
 
         void Coop16WorldBegin(){
             coop16CarCount=0;coop16CarsHeard=coop16FolkHeard=false;coop16FolkLocal=true;coop16PoliceFor=-1;
@@ -114,7 +114,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ sending, host
         void Coop16SendWorld(){
-            for(int id=1;id<Net16Session.MaxPlayers;id++){
+            for(int id=1;id<Net16Session.MaxPeers;id++){
                 var g=coop16Guests[id];
                 if(!coop16.Peers[id].Live||!g.here)continue;
                 var map=g.heard?g.map:player;
@@ -412,7 +412,7 @@ namespace Amherst
         }
         // Everybody within 150 m of a crime is wanted for it.
         void Coop16Raise(Vector2 at,float weight,float least){
-            if((player-at).sqrMagnitude<Coop16Shared*Coop16Shared&&coop16PoliceFor<=0){
+            if(!coop16ServerOn&&(player-at).sqrMagnitude<Coop16Shared*Coop16Shared&&coop16PoliceFor<=0){
                 street13Heat=Mathf.Min(5.5f,Mathf.Max(street13Heat+weight,least));
                 int stars=Mathf.Min(5,Mathf.FloorToInt(street13Heat));
                 street13Hidden=0;street13Changed=false;

@@ -36,13 +36,15 @@ namespace Amherst.Net16 {
     }
     public sealed class Net16Udp:INet16Link {
         Socket socket;EndPoint any;
+        /// <summary>The one local address to listen on, as in Net16Address.Ip. 0: every address.</summary>
+        public uint Bind;
         readonly Dictionary<Net16Address,IPEndPoint> ends=new Dictionary<Net16Address,IPEndPoint>();
         Net16Address lastFrom;EndPoint lastEnd;
         public bool Open(int port,out string error){
             error=null;Close();
             try{
                 socket=new Socket(AddressFamily.InterNetwork,SocketType.Dgram,ProtocolType.Udp){Blocking=false,EnableBroadcast=true,ReceiveBufferSize=1<<18,SendBufferSize=1<<18};
-                socket.Bind(new IPEndPoint(IPAddress.Any,port));
+                socket.Bind(new IPEndPoint(Bind==0?IPAddress.Any:new IPAddress(new[]{(byte)(Bind>>24),(byte)(Bind>>16),(byte)(Bind>>8),(byte)Bind}),port));
                 // Windows reports a closed port on the far side as an error on the next receive.
                 try{if(Environment.OSVersion.Platform==PlatformID.Win32NT)socket.IOControl(unchecked((int)0x9800000C),new byte[]{0,0,0,0},null);}catch(Exception){}
                 any=new IPEndPoint(IPAddress.Any,0);return true;
