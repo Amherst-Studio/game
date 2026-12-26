@@ -271,6 +271,7 @@ namespace Amherst
             Motor(dt,gas,turn,stop);
         }
         void ToggleCar(){
+            if(rooms19Room!=null)return;         // inside a room the car is out of reach (Rooms19Walk.cs)
             if(TriumphDoor())return;               // the motorcycle (TriumphRide.cs)
             if(Door14())return;                  // a friend's car (Phone14Cabin.cs)
             if(Coop16Door())return;              // another player's car (Coop16Players.cs)
@@ -314,6 +315,7 @@ namespace Amherst
         // Keep the 5 cm school-route sampler in lockstep with normal movement.
         static float FootSpeed(bool running)=>running?3.95f:1.63f;
         void Walk(float dt,float forward,float strafe){
+            if(rooms19Room!=null){Rooms19Walk(dt,forward,strafe);return;}
             if(Move10On){Move10Walk(dt,forward,strafe);return;}
             Vector2 dir=Direction(heading)*forward+Direction(heading+Mathf.PI/2)*strafe;
             bool running=Held(Key.LeftShift)||Held(Key.RightShift)||runInput;
@@ -326,9 +328,9 @@ namespace Amherst
                 if(p!=player&&WalkBarred(p))for(int i=0;i<6;i++){
                     float turn=(i%2==0?1:-1)*(.6f+.55f*(i/2)),c=Mathf.Cos(turn),s=Mathf.Sin(turn);
                     var round=Solid8Step(player,player+new Vector2(dir.x*c-dir.y*s,dir.x*s+dir.y*c)*amount);
-                    if(round!=player&&!WalkBarred(round)&&!town.Blocked(round,.24f)){p=round;break;}
+                    if(round!=player&&!WalkBarred(round)&&(!town.Blocked(round,.24f)||Rooms19Apron(round))){p=round;break;}
                 }
-                if(p!=player&&!BridgeBarrier(p,.24f)&&!town.Blocked(p,.24f)&&!InParkedCar(p)&&!GroveLedge(p)&&!WalkBarred(p)){
+                if(p!=player&&!BridgeBarrier(p,.24f)&&(!town.Blocked(p,.24f)||Rooms19Apron(p))&&!InParkedCar(p)&&!GroveLedge(p)&&!WalkBarred(p)){
                     player=p;AdvanceStride(amount,running);moving=true;
                 }
             }
@@ -390,6 +392,7 @@ namespace Amherst
             if(motoring)car.SetPositionAndRotation(chassis.position,chassis.rotation);
             else car.SetPositionAndRotation(data.spans.Position(p,surfaceRoad,-.012f),data.spans.Rotation(p,walking?parkedHeading:heading,surfaceRoad));
             Wheels(dt);
+            if(rooms19Room!=null&&Rooms19Pose(dt))return;
             float porch=walking?FrontDeck(player):0;
             float deck=walking?Mathf.Max(porch,town.WalkLift(player)):0;
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
