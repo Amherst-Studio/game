@@ -766,7 +766,7 @@ namespace Amherst
         void SubmitCars(float dt){
             town.passing.Clear();town.model14=null;
             if(StreetLife)ParkedSubmit();
-            Crash8SubmitParked();
+            Crash8SubmitParked();Events16SubmitCars();
             for(int i=0;i<traffic.Count&&!hiddenTraffic;i++){
                 var car=traffic[i];
                 var pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.forward),car.deck),Vector3.one);
