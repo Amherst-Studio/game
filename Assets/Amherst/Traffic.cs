@@ -91,7 +91,7 @@ namespace Amherst
         // At the end of a way extend the last tangent, never guess a turn.
         // Keep the 29-degree Pine Street arc below the .32 m lane-offset
         // cap so the direction of travel remains continuous at the apex.
-        const float TrafficReach=2.5f;
+        const float TrafficReach=6.5f;          // metres of rounding each side of a bend
         static Vector2 TrafficProbe(Vector2[] points,Vector2 p,int target,int step,
                                     Vector2 tangent,ref Vector2 integral){
             Vector2 at=Vector2.zero;
@@ -133,7 +133,7 @@ namespace Amherst
                 Vector2 chord=ahead-behind;
                 if(chord.sqrMagnitude>1){
                     dir=chord.normalized;
-                    p+=Vector2.ClampMagnitude(integral/(2*TrafficReach),.32f);
+                    p+=Vector2.ClampMagnitude(integral/(2*TrafficReach),1.8f);
                 }
             }
             var result=data.LanePoint(id,p,dir);
@@ -168,8 +168,8 @@ namespace Amherst
             if(sine<.09f)return float.PositiveInfinity;
             float offset=data.RightLane(car.road.id,car.position,car.forward.x);
             float radius=TrafficReach*(1-sine*sine)/sine-Mathf.Sign(a.x*b.y-a.y*b.x)*offset;
-            // 7.5 m/s² lateral ceiling, 3.4 m/s² braking on the approach.
-            return Mathf.Sqrt(7.5f*Mathf.Max(1.5f,radius)+6.8f*Mathf.Max(0,approach));
+            // 5 m/s² lateral ceiling, 3.4 m/s² braking on the approach.
+            return Mathf.Sqrt(5*Mathf.Max(1.5f,radius)+6.8f*Mathf.Max(0,approach));
         }
         float BendLimit(Neighbor car){
             if(WorldData.OnMain(car.road.id))return float.PositiveInfinity;

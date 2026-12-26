@@ -34,6 +34,7 @@ namespace Amherst
             var end=new WaitForEndOfFrame();
             int frame=0,after=0;
             while(frame<600&&after<30){
+                street13Health=Street13MaxHealth;   // these throws are to be watched to the end, not from the clinic
                 if(keys){
                     // Keys held and pressed all the way through: nothing may come of them.
                     castHeld.Clear();castTaps.Clear();
@@ -67,6 +68,7 @@ namespace Amherst
             Move10Put(at,Heading(toward));
             for(int i=0;i<20;i++)yield return null;
             int knocks=m10Knocks;
+            street13Health=Street13MaxHealth;
             m10State=M10.Air;m10Time=0;m10Vy=0;m10Y+=9;m10Peak=m10Y;m10Vel=toward*drift;
             for(int i=0;i<90&&m10Knocks==knocks;i++)yield return null;
             yield return Move10Follow(name,film,keys);

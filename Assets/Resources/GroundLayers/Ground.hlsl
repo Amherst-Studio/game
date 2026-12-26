@@ -34,7 +34,8 @@ float _Rain9Pool;
 float Rain9Pool(inout float smooth,float top){
     if(_Rain9Pool<.5 || top<.7) return 0.;
     float s=saturate(smooth);
-    if(s>.42) smooth=.42+.46*smoothstep(.42,1.08,s);
+    // Up to .88 at 1. Above 1 (street probes on, Wet18.cs) pools come closer to a mirror: .94 at 1.6.
+    if(s>.42) smooth=.42+(.36+.1*clamp(_Rain9Pool,1.,2.))*smoothstep(.42,1.08,s);
     return smoothstep(.36,.66,s)*(1.-.5*smoothstep(.8,1.,s));
 }
 

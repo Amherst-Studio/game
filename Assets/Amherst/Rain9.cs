@@ -25,12 +25,11 @@ namespace Amherst
         Material rainPost;
         // The walks reflect shop windows full of small detail. Near mirror-smooth, the trace
         // returns it one sharp pixel at a time and it reads as speckle; a damp walk is rougher.
-        float rainWalkCap=-1;
+        // With the street probes on (Wet18.cs) a trace that finds nothing has a soft picture of the street to fall
+        // back on, so walks and pools may shine more again. Read each time: the bench turns that switch while it runs.
         void RainWalks(float wet){
-            if(rainWalkCap<0){
-                rainWalkCap=Valley.Off("walkblur")?1:.5f;
-                Shader.SetGlobalFloat("_Rain9Pool",Valley.Off("softpool")?0:1);
-            }
+            float rainWalkCap=Valley.Off("walkblur")?1:WetWalk18;
+            Shader.SetGlobalFloat("_Rain9Pool",Valley.Off("softpool")?0:WetPool18);
             if(wet<=0||rainWalkCap>=1)return;
             foreach(int k in new[]{8,12,13,17,19,22,29,30})
                 fronts[k].SetFloat("_Smoothness",Mathf.Min(rainWalkCap,fronts[k].GetFloat("_Smoothness")));
