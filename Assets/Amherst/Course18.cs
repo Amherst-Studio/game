@@ -276,10 +276,11 @@ namespace Amherst
                 float before=Time.captureDeltaTime;Time.captureDeltaTime=1/30f;
                 for(int i=0;i<30;i++)yield return null;
                 var home=player;
+                // Taken once: after stepping out of a street car, car is the player's own again, parked elsewhere.
+                var p=car.position;var r=Quaternion.Euler(0,car.rotation.eulerAngles.y,0);
                 string numbers="";
                 for(int way=0;way<2;way++){
                     string name=way==0?"out":"in";
-                    var p=car.position;var r=Quaternion.Euler(0,car.rotation.eulerAngles.y,0);
                     HoldCamera(p+r*new Vector3(-4.6f,1.7f,2.4f),p+r*new Vector3(-.5f,.75f,-.1f),50);
                     castTaps.Add(Key.F);yield return null;castTaps.Remove(Key.F);
                     bool started=Board18Busy;
