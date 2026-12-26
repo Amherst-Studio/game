@@ -486,7 +486,9 @@ namespace Amherst
             int mine=0,last=-1;float end=Time.realtimeSinceStartup+200;
             while(e.State==A13.State.Running&&Time.realtimeSinceStartup<end){
                 int step=e.StepIndex,count=e.Now.Steps.Length;
-                bool guest=id=="overdue"?step<count-1:step%2==0;    // the passenger rides with whoever fetched them
+                // The passenger rides with whoever fetched them. The professor is lost when nobody is near for
+                // eight seconds, so whoever takes the notes follows her too: the other starts 400 m away.
+                bool guest=id=="overdue"?step<count-1:step<2;
                 bool turn=e.Question!=null?(coop16Duo>0?starter:!coop16Client):guest==starter;
                 if(turn){
                     if(step!=last){mine++;last=step;}
