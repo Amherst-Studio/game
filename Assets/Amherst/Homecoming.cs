@@ -166,6 +166,7 @@ namespace Amherst
             lastPose=player;parkFloor=floor=layer<0?null:layer>0?data.spans.At(player):data.spans.Enter(player,Direction(heading));
             town.Stream(player,true);street=town.Street(player,floor);
             ResetTraffic();Pose(1);ResetHooks();Crash8Repair();
+            if(Coop16Runs)Window16Shut();
         }
         void Jump(int id){
             var stop=Destination(id);page=0;Navigate(-1);
@@ -515,8 +516,8 @@ namespace Amherst
             if(Tap(Key.J))page=page==2?0:2;
             if(Tap(Key.F3))showStats=!showStats;
             if(page!=0||cleanFrame)inspecting=false;
-            coop16Menu=Coop16Runs&&(page!=0||typing);     // in a session menus do not stop the world
-            if((page==0||Coop16Runs)&&!cleanFrame){
+            coop16Menu=Coop16Runs&&(page!=0||typing||window16);     // in a session menus and windows do not stop the world
+            if((page==0||Coop16Runs)&&!World16Frozen){
                 InspectControls();
                 if(Tap(Key.N)&&!Move10Limp){
                     if(!walking&&(cruise||Mathf.Abs(speed)>.2f))Tell("Stop to change travelers");
@@ -561,9 +562,10 @@ namespace Amherst
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
             coop16Menu=false;
+            Window16Watch();
             bool live=page==0||Coop16Runs;
-            long l13=Load13.Begin();LateHooks(live&&!cleanFrame?dt:0);Load13.End(Load13.Late,l13);
-            Move10Soften(live&&!cleanFrame?dt:0);   // after the rag doll has drawn itself
+            long l13=Load13.Begin();LateHooks(live&&!World16Frozen?dt:0);Load13.End(Load13.Late,l13);
+            Move10Soften(live&&!World16Frozen?dt:0);   // after the rag doll has drawn itself
             Coop16Frame(dt);                             // the other players (Coop16.cs)
             double startStream=Time.realtimeSinceStartupAsDouble;
             long m13=Load13.Begin();town.Stream(player);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);

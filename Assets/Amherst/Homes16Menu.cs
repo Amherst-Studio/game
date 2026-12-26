@@ -74,7 +74,7 @@ namespace Amherst
 
         void Homes16DrawMenu()
         {
-            if(homes16Game.Homes16Tap(Key.Escape)||homes16Game.Homes16Tap(Key.E)&&Time.frameCount!=homes16OpenFrame)
+            if(homes16Game.Window16Tap(Key.Escape)||homes16Game.Window16Tap(Key.E))
             {
                 Homes16Close();
                 return;
