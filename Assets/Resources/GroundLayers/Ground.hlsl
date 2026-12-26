@@ -93,7 +93,9 @@ void GroundApply(float3 world,float3 facing,float2 uv,UnityTexture2D page0,Unity
     float top=max(tint.r,max(tint.g,tint.b))+.001;
     float green=smoothstep(1.25,1.65,tint.g/(tint.b+.001))*smoothstep(.8,.95,tint.g/(tint.r+.001));
     float water=smoothstep(1.5,1.75,tint.b/(tint.r+.001));
-    float greyish=smoothstep(.9,1.,tint.b/(max(tint.r,tint.g*.97)+.001))*(1.-water);
+    // Paving is grey, soil is brown: worn asphalt in warm tones is still paving. Asking for as much blue as red
+    // laid the woods soil, tufts and all, over downtown streets.
+    float greyish=(1.-smoothstep(.24,.36,(top-min(tint.r,min(tint.g,tint.b)))/top))*(1.-water);
     float wA,wC,wG,wS;
     if(edged){
         wA=paved*(1.-conc)*(1.-grav);
