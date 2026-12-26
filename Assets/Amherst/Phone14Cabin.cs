@@ -313,6 +313,7 @@ namespace Amherst
             rig.body.localPosition=Vector3.zero;
             rig.seat.Apply(driverTime14/rig.seat.duration,1,.32f);
             rig.body.position+=driverSeat14.position-rig.pelvis.position;
+            if(body14.roof18>0)driverSeat14.position-=up*Over18(rig,pose.GetPosition(),up,.24f*body14.driverSize,body14.roof18);
             // Eyes on the road; a glance across when there is something to say.
             glance14=Mathf.MoveTowards(glance14,aboard14&&sayTime14<Mathf.Min(1.6f,sayLong14)&&!rear14?1:0,dt*2.6f);
             float g=glance14*glance14*(3-2*glance14);

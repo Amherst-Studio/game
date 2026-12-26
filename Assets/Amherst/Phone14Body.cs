@@ -18,6 +18,7 @@ namespace Amherst
         public Vector3 driverSeat,frontSeat,rearSeat,frontEye,rearEye;
         public Vector3 wheel;                   // middle of the steering wheel
         public float wheelSize=.185f,wheelTilt=22;
+        public float roof18;                     // height of the lining in a stand-in, 0: not known
         public float driverSize=.93f;           // the figure at the wheel, so that the head clears the roof
         // Beside the car, where one stands to open the door, on the kerb side.
         public Vector3 frontDoor,rearDoor;
@@ -52,7 +53,7 @@ namespace Amherst
             b.length=c.length*2;b.width=c.width*2;b.height=c.height;b.wheelbase=c.front-c.back;b.track=c.track*2;b.wheelRadius=c.radius;
             b.driverSeat=c.Seat+up;b.frontSeat=Cars18.V(c.passenger)+up;b.rearSeat=b.frontSeat+new Vector3(-.02f,0,-.82f);
             b.frontEye=new Vector3(b.frontSeat.x,c.roofInside-.14f,b.frontSeat.z-.05f);b.rearEye=new Vector3(.08f,c.roofInside-.15f,b.rearSeat.z);
-            b.wheel=c.Wheel;b.wheelSize=c.wheelSize;
+            b.wheel=c.Wheel;b.wheelSize=c.wheelSize;b.roof18=c.roofInside;
             b.frontDoor=new Vector3(-c.Stand.x,0,c.Stand.z);b.rearDoor=b.frontDoor+new Vector3(0,0,-.95f);
             b.turnFront=Cars18.V(c.head);b.turnRear=Cars18.V(c.tail);
         }
