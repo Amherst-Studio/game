@@ -564,7 +564,8 @@ namespace Amherst
             r.map=map;r.forward=forward;r.speed=r.wasSpeed=pace;
             if(wreck)r.done=true;
             var path=side15Race>=0?side15RacePath[side15Race]:null;
-            if(path!=null&&path.Count>1&&!wreck)r.along=Side15Along(path,map);
+            if(path!=null&&path.Count>1&&!wreck)
+                r.along=Side15GateAlong(path,side15PathCum,side15GateAlong,side15GateCount,r.gate,map,out r.pathIndex);
         }
         internal void Collide16RivalShove(int i,Vector2 by){side15Rival[i].map+=by;}
         internal bool Collide16ProbeRival(int i,out Vector2 map,out Vector2 forward,out int shape)=>Collide16Rival(i,out map,out forward,out _,out shape);

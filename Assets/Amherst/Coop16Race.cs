@@ -24,10 +24,11 @@ namespace Amherst
             return true;
         }
         internal static string Coop16RaceTitle(int race)=>race>=0&&race<Side15RaceCount?Side15RaceName[race]:"a race";
-        // How far round the race a point is.
-        internal static float Coop16Along(int race,Vector2 map){
+        // How far round the race a point is, between the last gate taken and the next gate.
+        internal static float Coop16Along(int race,int gate,Vector2 map){
             var s=side15Live;
-            return s==null||race<0||race>=Side15RaceCount?0:Side15Along(s.side15RacePath[race],map);
+            return s==null||race<0||race>=Side15RaceCount||race!=s.side15Race?0
+                :Side15GateAlong(s.side15RacePath[race],s.side15PathCum,s.side15GateAlong,s.side15GateCount,gate,map);
         }
     }
 
@@ -73,7 +74,7 @@ namespace Amherst
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(id==Coop16Me||!g.here||!g.heard)continue;
-                if((coop16Finished>>id&1)!=0||g.race==race&&(g.gate>gate||g.gate==gate&&Side15Host.Coop16Along(race,g.map)>along+2))place++;
+                if((coop16Finished>>id&1)!=0||g.race==race&&(g.gate>gate||g.gate==gate&&Side15Host.Coop16Along(race,g.gate,g.map)>along+2))place++;
             }
         }
         void Coop16HearRace(int from,Net16Reader r){

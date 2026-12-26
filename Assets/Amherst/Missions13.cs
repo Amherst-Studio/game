@@ -178,6 +178,9 @@ namespace Amherst
         bool Missions13Digit(int n)=>Tap(missions13Digits[n]);
         void Missions13Buttons(){
             var e=missions13;
+            if(missions13Declined>=0&&missions13HasStart!=null&&missions13Declined<missions13HasStart.Length
+                &&missions13HasStart[missions13Declined]&&(player-missions13Starts[missions13Declined]).sqrMagnitude>8f*8f)
+                missions13Declined=-1;
             // The nearest start point within reach.
             missions13Near=-1;
             if(e.State==A13.State.Idle){
@@ -212,7 +215,7 @@ namespace Amherst
                 for(int n=0;n<e.Question.Options.Length&&n<4;n++)if(Missions13Digit(n))e.In.Answer=n;
             }
             if(!Tap(Key.E))return;
-            if(missions13Near>=0)Missions13Ask(missions13Near);
+            if(missions13Near>=0){if(!window16&&!(missions13Near==missions13Declined&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
             else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;}
         }
         // Open to the player, and its weather suits.

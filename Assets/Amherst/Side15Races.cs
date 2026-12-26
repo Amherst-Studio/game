@@ -25,13 +25,12 @@ namespace Amherst
         readonly bool[] side15RaceLoop=new bool[Side15RaceCount];
         readonly Vector2[] side15Gate=new Vector2[Side15GateMax];
         readonly float[] side15GateHead=new float[Side15GateMax];
+        readonly float[] side15GateAlong=new float[Side15GateMax];
         int side15GateCount;
         readonly Side15Rival[] side15Rival=new Side15Rival[Side15RivalCount];
         float[] side15PathCum=new float[256];
         float side15PathTotal;
-        int side15PlayerPathIndex;
         float side15PlayerAlong;
-        Vector2 side15PlayerLast;
         string side15RaceLine="",side15RaceSub="";
         int side15RaceStamp=-1;
         Material side15ArchMat;
@@ -147,17 +146,16 @@ namespace Amherst
         void Side15RaceBegin(Homecoming game,int race){
             side15Race=race;side15RaceOn=true;side15RaceGate=1;side15RaceClock=0;side15RaceCount=3.2f;side15RacePlace=1;
             if(side15RaceNight[race])Valley.RequestHour(21.4f,true);
-            Side15LayGates(race);
             var path=side15RacePath[race];
             Side15BuildPathCum(path);
+            Side15LayGates(race);
             var ahead=WorldData.Direction(side15RaceHead[race]);
             var side=new Vector2(-ahead.y,ahead.x);
             // Chase camera looks forward, so the grid sits beside and ahead of the player.
             float[] gridAhead={7.4f,7.4f,12.2f};
             float[] gridSide={-2.7f,2.7f,0f};
             var stand=game.Side15Player;
-            side15PlayerPathIndex=0;side15PlayerAlong=0f;side15PlayerLast=stand;
-            Side15AdvanceAlong(path,side15PathCum,stand,60f,ref side15PlayerPathIndex,ref side15PlayerAlong);
+            side15PlayerAlong=Side15GateAlong(path,side15PathCum,side15GateAlong,side15GateCount,side15RaceGate,stand);
             for(int i=0;i<Side15RivalCount;i++){
                 var r=side15Rival[i];
                 r.map=stand+ahead*gridAhead[i]+side*gridSide[i];
@@ -174,17 +172,27 @@ namespace Amherst
             side15GateCount=0;
             var path=side15RacePath[race];
             if(path==null||path.Count<2)return;
-            float walked=0,next=0;
-            side15Gate[0]=path[0];side15GateHead[0]=WorldData.Heading(path[1]-path[0]);side15GateCount=1;
-            for(int i=1;i<path.Count&&side15GateCount<Side15GateMax;i++){
-                walked+=Vector2.Distance(path[i-1],path[i]);
-                if(walked>=next+90||i==path.Count-1){
+            int last=path.Count-1;
+            float spacing=Mathf.Max(90f,side15PathTotal/(Side15GateMax-1));
+            side15Gate[0]=path[0];
+            side15GateHead[0]=WorldData.Heading(path[1]-path[0]);
+            side15GateAlong[0]=0f;
+            side15GateCount=1;
+            float next=0f;
+            for(int i=1;i<last&&side15GateCount<Side15GateMax-1;i++){
+                float walked=side15PathCum[i];
+                if(walked>=next+spacing){
                     side15Gate[side15GateCount]=path[i];
                     side15GateHead[side15GateCount]=WorldData.Heading(path[i]-path[i-1]);
+                    side15GateAlong[side15GateCount]=walked;
                     side15GateCount++;
                     next=walked;
                 }
             }
+            side15Gate[side15GateCount]=path[last];
+            side15GateHead[side15GateCount]=WorldData.Heading(path[last]-path[last-1]);
+            side15GateAlong[side15GateCount]=side15PathTotal;
+            side15GateCount++;
         }
 
         void Side15RaceClear(bool told){
@@ -246,10 +254,7 @@ namespace Amherst
             }
             bool playerDone=side15RaceGate>=side15GateCount;
             side15RacePlace=1;
-            float moved=Vector2.Distance(here,side15PlayerLast);
-            side15PlayerLast=here;
-            float maxPlayerStep=Mathf.Max(60f,moved*2.5f+20f);
-            Side15AdvanceAlong(side15RacePath[side15Race],side15PathCum,here,maxPlayerStep,ref side15PlayerPathIndex,ref side15PlayerAlong);
+            side15PlayerAlong=Side15GateAlong(side15RacePath[side15Race],side15PathCum,side15GateAlong,side15GateCount,side15RaceGate,here);
             float mine=side15PlayerAlong;
             if(!game.Coop16Racing(side15Race))
                 for(int i=0;i<Side15RivalCount;i++)
@@ -274,7 +279,8 @@ namespace Amherst
                 var r=side15Rival[n];
                 // Knocked loose: the body has it (Collide16.cs).
                 if(game.Collide16RivalDown(n)){
-                    if(r.gate<side15GateCount&&(r.map-side15Gate[r.gate]).sqrMagnitude<16*16)r.gate++;
+                    while(r.gate<side15GateCount&&(r.map-side15Gate[r.gate]).sqrMagnitude<16*16)r.gate++;
+                    if(r.gate>0&&r.gate<=side15GateCount&&r.along<side15GateAlong[r.gate-1])r.along=side15GateAlong[r.gate-1];
                     continue;
                 }
                 if(r.done)continue;
@@ -308,8 +314,8 @@ namespace Amherst
                 r.map=next;
                 float maxStep=Mathf.Max(35f,stepDist*2.5f+15f);
                 Side15AdvanceAlong(path,side15PathCum,r.map,maxStep,ref r.pathIndex,ref r.along);
-                if(r.gate<side15GateCount&&(r.map-side15Gate[r.gate]).sqrMagnitude<16*16)r.gate++;
-                if(r.along>=side15PathTotal-6f){r.done=true;r.finished=true;r.finishClock=side15RaceClock;r.speed=r.wasSpeed=0;}
+                while(r.gate<side15GateCount&&(r.map-side15Gate[r.gate]).sqrMagnitude<16*16)r.gate++;
+                if(r.gate>=side15GateCount&&r.along>=side15PathTotal-6f){r.done=true;r.finished=true;r.finishClock=side15RaceClock;r.speed=r.wasSpeed=0;}
             }
         }
 
@@ -366,6 +372,45 @@ namespace Amherst
             segIndex=bestSeg;
             along=bestAlong;
         }
+
+        // Searches the nearest point on path only between the arc lengths of the last gate taken (gate-1)
+        // and the next gate (gate). Returns at least gateAlong[gate-1] and at most gateAlong[gate].
+        internal static float Side15GateAlong(List<Vector2> path,float[] cum,float[] gateAlong,int gateCount,int gate,Vector2 map,out int segIndex){
+            segIndex=0;
+            if(path==null||path.Count<2||cum==null||gateAlong==null||gateCount<2)return 0f;
+            if(gate<=0)return 0f;
+            int lastSeg=path.Count-2;
+            if(gate>=gateCount){segIndex=lastSeg;return gateAlong[gateCount-1];}
+            float minAlong=gateAlong[gate-1];
+            float maxAlong=gateAlong[gate];
+            float best=float.PositiveInfinity;
+            float bestAlong=minAlong;
+            int bestSeg=0;
+            bool found=false;
+            for(int i=0;i<=lastSeg;i++){
+                float s0=cum[i],s1=cum[i+1];
+                if(s1<minAlong-1e-4f||s1<=minAlong&&i<lastSeg)continue;
+                if(s0>maxAlong+1e-4f||s0>=maxAlong&&found)break;
+                var a=path[i];var ab=path[i+1]-a;
+                float len=ab.magnitude;
+                float t;
+                if(len>1e-4f){
+                    float tMin=s0<minAlong?Mathf.Clamp01((minAlong-s0)/len):0f;
+                    float tMax=s1>maxAlong?Mathf.Clamp01((maxAlong-s0)/len):1f;
+                    t=Mathf.Clamp(Vector2.Dot(map-a,ab)/(len*len),tMin,tMax);
+                }else t=0f;
+                float cand=Mathf.Clamp(s0+len*t,minAlong,maxAlong);
+                var q=a+ab*t;
+                float d=(q-map).sqrMagnitude;
+                if(!found||d<best-1e-4f||(d<=best+1e-4f&&cand>bestAlong)){
+                    found=true;best=d;bestAlong=cand;bestSeg=i;
+                }
+            }
+            segIndex=bestSeg;
+            return bestAlong;
+        }
+        internal static float Side15GateAlong(List<Vector2> path,float[] cum,float[] gateAlong,int gateCount,int gate,Vector2 map)
+            =>Side15GateAlong(path,cum,gateAlong,gateCount,gate,map,out _);
 
         static float Side15Along(List<Vector2> path,Vector2 map){
             if(path==null||path.Count<2)return 0;
@@ -742,9 +787,76 @@ namespace Amherst
                 Side15RaceBegin(game,race);
                 side15RaceCount=0f;
                 bool playerStartOk=side15PlayerAlong<40f;
+
+                // Last gate lies at the end of the path; gate arc lengths are stored and non-decreasing.
+                var endPt=path[path.Count-1];
+                bool lastGateOk=side15GateCount>=2
+                    &&(side15Gate[side15GateCount-1]-endPt).sqrMagnitude<1e-4f
+                    &&Mathf.Abs(side15GateAlong[side15GateCount-1]-side15PathTotal)<1e-2f
+                    &&Mathf.Abs(side15GateAlong[0])<1e-4f;
+                for(int g=1;g<side15GateCount&&lastGateOk;g++)
+                    if(side15GateAlong[g]<side15GateAlong[g-1]-1e-4f)lastGateOk=false;
+
+                // Straight-line car from gate to gate: at every gate at least that gate's arc length and never above the next.
+                bool straightOk=side15GateCount>=2;
+                int simGate=1;
+                float p0=Side15GateAlong(path,side15PathCum,side15GateAlong,side15GateCount,simGate,side15Gate[0]);
+                if(p0<side15GateAlong[0]-1e-3f||p0>side15GateAlong[1]+1e-3f)straightOk=false;
+                for(int k=0;k<side15GateCount-1&&straightOk;k++){
+                    for(int s=1;s<=8;s++){
+                        var pos=Vector2.Lerp(side15Gate[k],side15Gate[k+1],s/8f);
+                        if(simGate==k+1&&(pos-side15Gate[simGate]).sqrMagnitude<14f*14f)simGate++;
+                        float p=Side15GateAlong(path,side15PathCum,side15GateAlong,side15GateCount,simGate,pos);
+                        float lo=side15GateAlong[simGate-1];
+                        float hi=simGate<side15GateCount?side15GateAlong[simGate]:side15PathTotal;
+                        if(p<lo-1e-3f||p>hi+1e-3f){straightOk=false;break;}
+                    }
+                    if(!straightOk||simGate!=k+2){straightOk=false;break;}
+                    float atGate=Side15GateAlong(path,side15PathCum,side15GateAlong,side15GateCount,simGate,side15Gate[k+1]);
+                    float nextHi=simGate<side15GateCount?side15GateAlong[simGate]:side15PathTotal;
+                    if(atGate<side15GateAlong[k+1]-1e-3f||atGate>nextHi+1e-3f)straightOk=false;
+                }
+
+                // Two cars at the same point with the same gate get the same progress (player, co-op guest, loose rival).
+                int midGate=Mathf.Clamp(side15GateCount/2,1,side15GateCount-1);
+                var samePt=Vector2.Lerp(side15Gate[midGate-1],side15Gate[midGate],.5f)+new Vector2(3f,-2f);
+                float pPlayer=Side15GateAlong(path,side15PathCum,side15GateAlong,side15GateCount,midGate,samePt);
+                float pGuest=Coop16Along(race,midGate,samePt);
+                side15Rival[0].gate=midGate;side15Rival[0].done=false;
+                Collide16RivalPlace(0,samePt,Vector2.up,10f,false);
+                float pLoose=side15Rival[0].along;
+                bool sameProgressOk=Mathf.Abs(pPlayer-pGuest)<1e-4f&&Mathf.Abs(pPlayer-pLoose)<1e-4f
+                    &&pPlayer>=side15GateAlong[midGate-1]-1e-3f&&pPlayer<=side15GateAlong[midGate]+1e-3f;
+
                 // Park the player car well off to the side so loop finishes stay clear without tripping the 90 m reset.
                 var ahead=WorldData.Direction(side15RaceHead[race]);
                 var aside=new Vector2(-ahead.y,ahead.x);
+                game.Teleport(side15RaceStart[race]+aside*45f,side15RaceHead[race]);
+                side15LastMap=game.Side15Player;
+
+                // A rival cannot finish before it reached the last gate.
+                game.Side15ProbeEmpty();
+                int earlyGate=-1;
+                for(int g=1;g<side15GateCount-1;g++)
+                    if((endPt-side15Gate[g]).sqrMagnitude>=20f*20f){earlyGate=g;break;}
+                bool earlyBlocked=earlyGate>0;
+                if(earlyBlocked){
+                    for(int n=1;n<Side15RivalCount;n++)side15Rival[n].done=true;
+                    var r0=side15Rival[0];
+                    r0.map=endPt;r0.forward=WorldData.Direction(side15GateHead[side15GateCount-1]);
+                    r0.speed=0f;r0.wasSpeed=0f;r0.pathIndex=path.Count-2;r0.along=side15PathTotal-1f;
+                    r0.gate=earlyGate;r0.done=false;r0.finished=false;r0.finishClock=float.PositiveInfinity;
+                    Side15DriveRivals(game,stepDt);
+                    earlyBlocked=!r0.finished&&!r0.done&&r0.gate<side15GateCount;
+                }
+                line(lastGateOk&&straightOk&&sameProgressOk&&earlyBlocked,"race "+race+" gates and progress",
+                    $"gates={side15GateCount} end={lastGateOk} straight={straightOk} same={sameProgressOk} early={earlyBlocked}");
+
+                // Reset cleanly on the start grid before simulating all three rivals to the finish.
+                game.Teleport(side15RaceStart[race],side15RaceHead[race]);
+                side15LastMap=game.Side15Player;
+                Side15RaceBegin(game,race);
+                side15RaceCount=0f;
                 game.Teleport(side15RaceStart[race]+aside*45f,side15RaceHead[race]);
                 side15LastMap=game.Side15Player;
                 float maxSim=Mathf.Max(420f,length/2.5f);
