@@ -122,8 +122,14 @@ namespace Amherst
             }
             void Put(StreetKit.Item item,Vector3 p,int colour)=>streetKit.Add(item,colour,Matrix4x4.TRS(p,facing,size));
             bool sitting=f.state==FolkState.Sitting;
-            // The pack was drawn 9 cm behind the chest bone; these backs reach further, each its own way.
-            if(Has(f,StreetKit.Item.Backpack)&&!sitting)Put(StreetKit.Item.Backpack,chest-facing*Vector3.forward*Mathf.Max(0,people20.source.people[f.rig].back-.09f)*f.wide,f.trim);
+            if(Has(f,StreetKit.Item.Backpack)&&!sitting){
+                // On the back and shoulders of this very body; the straps go round to the chest.
+                var who=people20.source.people[f.rig];
+                Vector3 top=chest+Vector3.up*(who.shoulder*f.scale),ahead=facing*Vector3.forward;
+                Put(StreetKit.Item.Backpack,top-ahead*(who.back*f.wide),f.trim);
+                float deep=who.back+who.front+.03f;
+                streetKit.Add(StreetKit.Item.Straps,f.trim,Matrix4x4.TRS(top+Vector3.up*.012f+ahead*((who.front-who.back)*.5f*f.wide),facing,new Vector3(f.wide,.36f*f.scale,deep*f.wide)));
+            }
             if(Has(f,StreetKit.Item.Shoulder)&&!sitting)Put(StreetKit.Item.Shoulder,chest,f.trim);
             if(Has(f,StreetKit.Item.Tote)&&!sitting&&!Has(f,StreetKit.Item.Umbrella)&&frame!=FolkLooks.FirstPhone)Put(StreetKit.Item.Tote,hand,f.coat+3);
             if(Has(f,StreetKit.Item.Scarf))Put(StreetKit.Item.Scarf,head+Vector3.down*.015f,f.coat);
