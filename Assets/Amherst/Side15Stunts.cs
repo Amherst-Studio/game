@@ -324,6 +324,10 @@ namespace Amherst
             gap=Mathf.Min(gap,BoxGap(c.lane,c.forward,BodyLength(c),BodyWidth(c),lip-way*(Side15Host.Side15RampLen*.5f),way,Side15Host.Side15RampLen,Side15Host.Side15RampWide,out _));
             past=Vector2.Dot(c.lane-lip,way);return true;
         }
+        internal void Side15ProbeEmpty(){
+            for(int i=traffic.Count-1;i>=0;i--)if(traffic[i].crash8==0&&(traffic[i].lane-player).sqrMagnitude<220*220)traffic.RemoveAt(i);
+        }
+        internal float StreetHealthNow=>street13Health;
         internal bool Side15MissionFree(Vector2 p)=>Missions13Free(p);
         internal bool Side15ParkedNear(Vector2 p)=>InParkedCar(p)||ParkedAt(p,.45f);
         internal bool Side15BridgeRail(Vector2 p)=>BridgeBarrier(p,.94f);

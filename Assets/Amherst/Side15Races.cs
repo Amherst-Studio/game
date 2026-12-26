@@ -594,6 +594,7 @@ namespace Amherst
             string file=System.Environment.GetEnvironmentVariable("AMHERST_RAMPS");
             var scout=string.IsNullOrEmpty(file)?null:System.IO.File.ReadAllLines(file);
             int total=scout!=null?scout.Length:Side15JumpCount,good=0,cash=game.StreetCash,had=side15JumpsFound;
+            float hurt=game.StreetHealthNow;
             if(game.Side15Walking)game.Side15BoardCar();
             line(side15JumpsReady,"jump start",total+" "+had);
             for(int n=0;n<total;n++){
@@ -608,6 +609,7 @@ namespace Amherst
                 for(int w=0;w<20||game.Side15Loading;w++)yield return null;
                 float from=Time.time,top=0,closest=999,air=0,aside=0,told=0;bool shot=false;
                 while(Time.time-from<each){
+                    game.Side15ProbeEmpty();           // this measures the ramp, not who comes the other way
                     Side15ProbeJumpDrive(game,at,dir);
                     var off=game.Side15Player-at;float along=Vector2.Dot(off,dir);
                     if(Mathf.Abs(along)<30){top=Mathf.Max(top,game.Side15Speed*2.237f);air=Mathf.Max(air,side15AirTime);}
@@ -638,6 +640,7 @@ namespace Amherst
                 for(float t=0;t<22&&past<12;t+=Time.deltaTime){yield return null;if(!game.Side15ProbeCarSee(side15JumpAt[k],dir,ref gap,ref past))break;}
                 line(gap>.1f&&past>0,"traffic goes round ramp "+k,$"gap {gap:F2} m, past {past:F1} m");
             }
+            line(game.StreetHealthNow>hurt-15,"jumps do not hurt",$"health {hurt:F0} to {game.StreetHealthNow:F0}");
             line(game.StreetCash>cash,"jump paid",game.StreetCash+" "+cash+" "+side15JumpsFound);
         }
 
