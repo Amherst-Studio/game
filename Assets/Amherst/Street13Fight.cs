@@ -119,7 +119,7 @@ namespace Amherst
             if(coop16Menu)return false;            // a click in a menu over a running world
             if(testing)return castTaps.Contains(Key.Z);
             var pad=Gamepad.current;
-            if(pad!=null&&pad.buttonWest.wasPressedThisFrame)return true;
+            if(Pad16.Punch||pad!=null&&pad.buttonWest.wasPressedThisFrame&&!Valley.Testing)return true;
             var mouse=Mouse.current;
             if(mouse==null)return false;
             if(mouse.leftButton.wasPressedThisFrame){street13Pressed=true;street13PressAt=Time.unscaledTime;street13PressPoint=mouse.position.ReadValue();}

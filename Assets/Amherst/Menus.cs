@@ -38,7 +38,7 @@ namespace Amherst
                 if(e.type==EventType.MouseDrag){mapCenter-=e.delta/zoom;e.Use();}
                 mapCenter.x=Mathf.Clamp(mapCenter.x,-10600,21200);mapCenter.y=Mathf.Clamp(mapCenter.y,-9200,13600);
             }
-            Chart(region,mapCenter,zoom,preview,0,false);
+            Chart(region,mapCenter,zoom,preview,0,false);Pad16.Map(this);
             Fill(0,0,383,H,Ink);
             Text("Places",28,10,260,72,52,Gold,script);
             Right("M   CLOSE",230,34,123,25,14,Muted,bold);
@@ -50,7 +50,7 @@ namespace Amherst
                 Text((i+1).ToString("00"),31,r.y,35,r.height,15,chosen?Ink:Muted,bold);
                 Text(data.stops[i].name,73,r.y,260,r.height,19,chosen?Ink:Milk,chosen?bold:normal);
                 if((visited&(1<<i))!=0)Circle(new Vector2(346,r.center.y),4,chosen?Ink:Mint,dot);
-                if(GUI.Button(r,GUIContent.none,GUIStyle.none))Select(i,true);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none)||Pad16.Press(data.stops[i].name,r))Select(i,true);
             }
             SearchBox();
             Text("© OpenStreetMap contributors  ·  ODbL",28,H-39,345,30,13,Muted);

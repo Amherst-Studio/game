@@ -629,13 +629,13 @@ namespace Amherst
             gas=float.IsNaN(gas)?0:Mathf.Clamp(gas,-1,1);turn=float.IsNaN(turn)?0:Mathf.Clamp(turn,-1,1);
         }
         bool ExtraTap(Key key){
-            if(!valleyOn||testing||!On(Valley.Sys.Play))return false;
+            if(!valleyOn||testing&&!Pad16.Testing)return false;
             bool pressed=false;
             try{PlayTap(key,ref pressed);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return pressed;
         }
         bool ExtraHeld(Key key){
-            if(!valleyOn||testing||!On(Valley.Sys.Play))return false;
+            if(!valleyOn||testing&&!Pad16.Testing)return false;
             bool held=false;
             try{PlayHeld(key,ref held);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return held;

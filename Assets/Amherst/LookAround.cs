@@ -40,13 +40,13 @@ namespace Amherst {
         void OrbitInput(Mouse mouse,float dt){
             orbit+=((Held(Key.E)?1:0)-(Held(Key.Q)?1:0))*dt*1.62f;
             if(Tap(Key.Z))detail=detail<.5f?1:0;
-            if(mouse==null)return;
+            if(mouse==null){Pad16.Orbit(this,dt);return;}
             if(mouse.leftButton.isPressed||mouse.rightButton.isPressed){
                 Vector2 d=mouse.delta.ReadValue();
                 orbit-=d.x*.0042f;
                 tilt=Mathf.Clamp(tilt-d.y*.0036f,-.12f,.98f);
             }
-            detail=Mathf.Clamp01(detail+Mathf.Clamp(mouse.scroll.ReadValue().y,-10,10)*.018f);
+            detail=Mathf.Clamp01(detail+Mathf.Clamp(mouse.scroll.ReadValue().y,-10,10)*.018f);Pad16.Orbit(this,dt);
         }
         // Pull the orbit in before a trunk reaches the near plane. The
         // clearance fades with bearing on both sides, so looking back
@@ -114,8 +114,8 @@ namespace Amherst {
             bool nearby=!walking||(player-parked).sqrMagnitude<=25;
             string hints=nearby?"N   TRAVELER      B   CAR      K   PAINT      F   "+(walking?"ENTER":"STEP OUT"):"N   TRAVELER";
             Fill(W-488,y,458,69,dark);
-            Right(hints,W-600,y+7,552,25,15,Milk,bold);
-            Right("DRAG OR Q E   ORBIT       SCROLL OR Z   ZOOM       TAB   BACK",W-600,y+34,552,25,14,Mint,bold);
+            Right(Pad16.Text(hints),W-600,y+7,552,25,15,Milk,bold);
+            Right(Pad16.Text("DRAG OR Q E   ORBIT       SCROLL OR Z   ZOOM       TAB   BACK"),W-600,y+34,552,25,14,Mint,bold);
             Text("© OpenStreetMap contributors  ·  ODbL",30,H-27,272,22,12,Milk);
         }
     }

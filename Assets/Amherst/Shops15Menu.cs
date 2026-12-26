@@ -29,7 +29,7 @@ namespace Amherst
             Shops15Fill(26f,92f,3f,36f,Shops15Gold);
             shops15Prompt=Shops15Places.All[shops15Near].name;
             Shops15Text(shops15Prompt,40f,92f,200f,36f,16,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
-            Shops15Text("E",250f,92f,44f,36f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
+            Shops15Text(Pad16.Text("E"),250f,92f,44f,36f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
             if(shops15Sprint>0f||shops15Calm>0f)
             {
                 Shops15Fill(26f,132f,280f,22f,shade);
@@ -374,7 +374,7 @@ namespace Amherst
             bool hover=r.Contains(Event.current.mousePosition);
             Shops15Fill(r.x,r.y,r.width,r.height,hover?Shops15Milk:bright?Shops15Gold:new Color(.16f,.232f,.26f));
             Shops15Text(s,r.x,r.y,r.width,r.height,16,hover||bright?Shops15Ink:Shops15Milk,shops15Bold,TextAnchor.MiddleCenter);
-            return GUI.Button(r,GUIContent.none,GUIStyle.none);
+            return GUI.Button(r,GUIContent.none,GUIStyle.none)||Pad16.Press(s,r);
         }
     }
 }
