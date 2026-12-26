@@ -322,12 +322,12 @@ namespace Amherst
             for(float d=1;d<far;d+=.6f)if(Way18Hits(from+to.normalized*d,Mathf.LerpAngle(heading*Mathf.Rad2Deg,h*Mathf.Rad2Deg,d/far)*Mathf.Deg2Rad))return false;
             return true;
         }
-        void Way18Look(Vector2 aim,Vector2 along,bool nosed){
+        void Way18Look(Vector2 aim,Vector2 along,bool nosed,bool fed18){      // fed up with pushing: back off
             Way18Fetch();
             float best=float.MaxValue;
             for(int back=0;back<2;back++)for(int k=-3;k<=3;k++){
                 float steer=k*.17f,length=back==1?4:6,went=Way18Arc(steer,length,back==1,out var end,out float h);
-                float cost=(length-went)*2.5f+(back==1?3.5f:0)+(went<1.2f?40:0)+(nosed&&back==0?8:0);
+                float cost=(length-went)*2.5f+(back==1?3.5f:0)+(went<1.2f?40:0)+(nosed&&back==0?fed18?90:8:0);
                 var ray=aim-end;
                 cost+=ray.magnitude*.6f+Mathf.Abs(Angle(h,Heading(ray)))*2.2f+Mathf.Abs(Angle(h,Heading(along)))*.8f;
                 if(cost>=best)continue;
@@ -396,7 +396,7 @@ namespace Amherst
                     if(way18Until<=0||stuck>1.2f&&Vector2.Distance(player,from18)<.3f){
                         bool nosed=stuck>1.2f;
                         if(nosed){backed++;if(backed<=12)Debug.Log($"DRIVEPROBE route held {backed} at {player} after {D(t)} s by {Held18()}");}
-                        Way18Look(lane[Mathf.Min(use-1,at+4)],lane[Mathf.Min(use-1,at+7)]-lane[Mathf.Min(use-1,at+3)],nosed);
+                        Way18Look(lane[Mathf.Min(use-1,at+4)],lane[Mathf.Min(use-1,at+7)]-lane[Mathf.Min(use-1,at+3)],nosed,heldFor>7);
                         from18=player;stuck=0;
                         if(way18Back)reversed++;
                     }
