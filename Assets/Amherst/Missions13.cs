@@ -43,6 +43,8 @@ namespace Amherst
             missions13=new A13.Engine(missions13Book,testing?1u:(uint)Environment.TickCount);
             // There is no bus and no bicycle in this town yet.
             missions13.Can.Remove("bus");missions13.Can.Remove("bicycle");
+            if(Valley.Off("sidejobs"))missions13.Can.Remove("ramps");
+            CandidoStart();
             Missions13FindStarts();
             Missions13ActorsStart();
             Missions13HudStart();
@@ -82,17 +84,20 @@ namespace Amherst
             store.SetInt("missions13.day",missions13Day);
         }
         partial void MissionsLoad(Valley.Store store){
-            if(missions13==null||!store.Has("missions13.save"))return;
+            if(missions13==null)return;
+            if(!store.Has("missions13.save")){CandidoLoaded();return;}
             missions13Day=store.GetInt("missions13.day");
             string trouble=missions13.Load(store.GetString("missions13.save"));
             if(trouble!=null)Debug.LogWarning("AMHERST activities save: "+trouble);
+            CandidoLoaded();
         }
 
         // ---------------------------------------------------------------- each frame
         partial void MissionsTick(float dt){
             if(missions13==null)return;
             var e=missions13;var w=e.In;
-            if(coop16Client){Coop16MissionTick(dt);return;}
+            CandidoTick(dt);
+            if(coop16Client){Coop16MissionTick(dt);Missions13TricksTick(dt);return;}
             Missions13Riding();
             Missions13Buttons();
             Missions13Loaning(dt);
@@ -111,6 +116,7 @@ namespace Amherst
                 missions13Lean=Mathf.Lerp(missions13Lean,Mathf.Min(g,2),1-Mathf.Exp(-dt/.2f));
             }else missions13Lean=0;
             missions13PrevSpeed=speed;missions13PrevHeading=heading;missions13Fresh=false;
+            missions13HitNow=hit;
 
             w.X=player.x;w.Y=player.y;w.Heading=heading*Mathf.Rad2Deg;w.Speed=walking?pace*FootSpeed(runWeight>.5f):Mathf.Abs(speed);
             w.Clock=missions13Day*24.0+hour;w.Weather=weather;
@@ -127,14 +133,17 @@ namespace Amherst
                 w.Shot=true;w.ShotHeading=Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg;
                 w.ShotWidth=2*Mathf.Atan(Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad)*lens.aspect)*Mathf.Rad2Deg;
             }
+            Missions13Sense(dt);
             Coop16Fill(e);
             Missions13Report();
             e.Step(dt);
             Missions13Drain();
             Missions13ActorsTick(dt);
             Missions13World(dt);
+            Missions13TricksTick(dt);
         }
         bool missions13Rode;
+        float missions13HitNow;
         bool missions13Skipping;
         Vector2 missions13SkipFrom;
         // A skipped ride still takes its time. Set down again, whatever the activity relies on is brought along.
@@ -300,6 +309,8 @@ namespace Amherst
         }
         partial void MissionsDispose(){
             if(missions13==null)return;
+            CandidoDispose();
+            Missions13TricksDispose();
             Missions13ActorsDispose();
             Missions13HudDispose();
             if(missions13PaceTaken){dayRate=testing?0:HoursPerSecond;missions13PaceTaken=false;}

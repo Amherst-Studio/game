@@ -188,7 +188,7 @@ namespace Amherst {
             PosePerson(0);
             activePerson.body.gameObject.SetActive(true);
         }
-        void NextTraveler()=>ChooseTraveler((traveler+1)%travelers.Length);
+        void NextTraveler()=>ChooseTraveler((traveler+1)%CandidoRoster);
         void AdvanceStride(float amount,bool running){
             // Per-cycle horizontal travel, measured from the original FBX
             // hips. A rejected movement never advances the gait.

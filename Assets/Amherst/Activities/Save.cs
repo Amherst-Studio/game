@@ -61,7 +61,7 @@ namespace Amherst.Activities {
             for(int k=0;k<actors.Count;k++){
                 var w=actors[k];if(w[1]!=a.Actors[k].Id)return "it has other people now";if(!Enum.TryParse(w[2],out Order o)||!Enum.IsDefined(typeof(Order),o))return "unknown order \""+w[2]+"\"";
                 int place=w[3]=="-"?-1:Book.FindPlace(w[3]),way=w[4]=="-"?-1:Book.Ways.FindIndex(q=>q.Id==w[4]);if(w[3]!="-"&&place<0||w[4]!="-"&&way<0)return "a place is gone";
-                if((o==Order.Walk||o==Order.Drive)&&place<0&&way<0)return "someone has nowhere to go";
+                if((o==Order.Walk||o==Order.Drive||o==Order.Push)&&place<0&&way<0)return "someone has nowhere to go";
                 x.Cast[k]=new Told{Order=o,Place=place,Way=way,Pace=R(w[5]),X=R(w[6]),Y=R(w[7]),Heading=R(w[8])};x.Aboard[k]=w[9]=="1";
             }
             // all is well: from here on nothing can fail

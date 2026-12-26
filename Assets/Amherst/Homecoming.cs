@@ -524,7 +524,7 @@ namespace Amherst
                 InspectControls();
                 if(Tap(Key.N)&&!Move10Limp){
                     if(!walking&&(cruise||Mathf.Abs(speed)>.2f))Tell("Stop to change travelers");
-                    else {NextTraveler();Tell($"Traveler   {traveler+1} / {travelers.Length}");}
+                    else {NextTraveler();Tell($"Traveler   {traveler+1} / {CandidoRoster}");}
                 }
                 GarageControls();
                 if(Tap(Key.F))ToggleCar();

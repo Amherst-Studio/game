@@ -11,7 +11,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const byte C16Talk=0,C16Shot=1,C16Begin=2,C16Retry=3,C16Quit=4,C16Answer=5;
+        const byte C16Talk=0,C16Shot=1,C16Begin=2,C16Retry=3,C16Quit=4,C16Answer=5,C16Air=6;
         const byte C16Answered=100;
 
         int coop16Subject;                                 // whose answers the engine is getting
@@ -22,6 +22,7 @@ namespace Amherst
         readonly float[] coop16ActorSpeed=new float[A13.Book.MaxActors];
         bool coop16MissionHeard;int coop16MissionStamp;string coop16OwnSave;int coop16OwnDay;
         Func<A13.Condition,bool> coop16Stays;
+        int coop16AirFrom;float coop16AirTime;
 
         void Coop16MissionBegin(){
             coop16Subject=0;coop16Talker=coop16Shooter=-1;coop16MissionHeard=false;
@@ -154,7 +155,9 @@ namespace Amherst
             if(best>0){
                 w.X=who.map.x;w.Y=who.map.y;w.Heading=who.heading*Mathf.Rad2Deg;w.Speed=who.speed;
                 w.Vehicle=who.vehicle;w.Car=who.car;w.Driving=who.driving;
+                w.Air=0;
             }
+            if(coop16AirFrom>0){if(coop16AirFrom==best||best==0)w.Air=coop16AirTime;coop16AirFrom=0;}
             w.Talk=coop16Talker>=0?coop16TalkActor:-1;
             w.Shot=coop16Shooter>=0;
             if(w.Shot){w.ShotHeading=coop16ShotHeading;w.ShotWidth=coop16ShotWidth;}
@@ -283,7 +286,7 @@ namespace Amherst
             e.Coop16Write(w);
             if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
                 var a=missions13Actors[k];
-                w.Byte((a.here?1:0)|(a.aboard?2:0)|(a.arrived?4:0)|(a.down?8:0));
+                w.Byte((a.here?1:0)|(a.aboard?2:0)|(a.arrived?4:0)|(a.down?8:0)|(a.fallen>0?16:0));
                 w.Fixed32(a.at.x,100);w.Fixed32(a.at.y,100);w.Fixed16(Coop16Wrap(a.facing),10000);
                 w.Byte(Mathf.Clamp(Mathf.RoundToInt(a.speed*10),0,255));
             }
@@ -359,6 +362,8 @@ namespace Amherst
             }else missions13Lean=0;
             missions13PrevSpeed=speed;missions13PrevHeading=heading;missions13Fresh=false;
             if(hit>0){var w=Coop16Begin16(C16Hit);w.F32(Mathf.Min(hit,100));Coop16Send(w);}
+            float landed=Missions13AirSense(dt);
+            if(landed>0){var w=Coop16Begin16(C16Act);w.Byte(C16Air);w.F32(Mathf.Min(landed,20));Coop16Send(w);}
             if(cleanFrame&&!window16&&lens!=null){
                 var f=lens.transform.forward;
                 var w=Coop16Begin16(C16Act);w.Byte(C16Shot);
@@ -376,6 +381,10 @@ namespace Amherst
                 if(!a.here)Missions13Create(a,e.Now.Actors[k],at,facing);
                 a.at=a.target=at;a.facing=facing;a.speed=coop16ActorSpeed[k];a.travel+=a.speed*dt;
                 a.aboard=(coop16ActorFlags[k]&2)!=0;a.arrived=(coop16ActorFlags[k]&4)!=0;a.down=(coop16ActorFlags[k]&8)!=0;
+                // Fallen off the outside: thrown once, here as on the host.
+                bool off=(coop16ActorFlags[k]&16)!=0;
+                if(off&&a.fallen<=0){a.fallen=6;a.flung=new Vector3(0,3,0);}else if(!off)a.fallen=0;else a.fallen=Mathf.Max(.1f,a.fallen-dt);
+                a.order=e.Cast[k].Order;
                 if(k==missions13LoanActor){a.at=walking?parked:player;a.facing=walking?parkedHeading:heading;}
                 Missions13Show(a,dt);
             }
@@ -420,6 +429,7 @@ namespace Amherst
                     int n=r.Byte();
                     if(r.Ok&&coop16ServerOn&&(coop16ServerStarter<0||coop16ServerStarter==from)&&missions13.Question!=null&&n<missions13.Question.Options.Length)coop16ServerAnswer=n;
                 }break;
+                case C16Air:{float time=r.F32(0,30);if(r.Ok){coop16AirFrom=from;coop16AirTime=time;}}break;
                 case C16Retry:Missions13Retry();break;
                 case C16Quit:if(missions13.State==A13.State.Stopped){missions13.Quit();Missions13Drain();}break;
                 default:r.Ok=false;break;

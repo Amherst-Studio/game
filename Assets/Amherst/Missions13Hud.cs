@@ -76,7 +76,8 @@ namespace Amherst
                 if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<25*25))near=true;
             }
             missions13Speaker=who;missions13Said1=text;missions13SaidLeft=seconds;
-            missions13Heading1=near?who:who+"   /   on the phone";
+            string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
+            missions13Heading1=near?shown:shown+"   /   on the phone";
         }
         bool Missions13Speaking(string name)=>missions13SaidLeft>0&&missions13Speaker==name;
         void Missions13Sign(string text){missions13SignText=text;missions13SignLeft=2.5f;}
@@ -115,6 +116,7 @@ namespace Amherst
             }
             missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
             if(missions13DoneUp){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
+            CandidoLate(dt);
             if(page!=0||cleanFrame)return;
 
             // The one place to make for.
@@ -182,6 +184,8 @@ namespace Amherst
         partial void MissionsHud(){
             if(missions13==null)return;
             var e=missions13;
+            Missions13SignHud();
+            CandidoHud();
             float y=90;
             // The phone's ride writes its pills and the friend's words along the bottom.
             float low=aboard14||sayTime14<sayLong14?H-82:H;
@@ -348,6 +352,7 @@ namespace Amherst
         partial void MissionsMap(in Valley.MapView view){
             if(missions13==null)return;
             var e=missions13;
+            CandidoMap(in view);
             if(missions13Route.Count>0){
                 var a=view.Project(player);
                 for(int i=0;i<missions13Route.Count;i++){

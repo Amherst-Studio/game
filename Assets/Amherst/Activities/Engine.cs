@@ -21,8 +21,8 @@ namespace Amherst.Activities {
     public sealed class World {
         public float X,Y,Heading,Speed,Lean,Hit;public double Clock;public int Weather,Vehicle=-1,Car=-1;public bool Driving;
         public readonly Seen[] Actors=new Seen[Book.MaxActors];
-        public int Talk=-1,Answer=-1;public bool Shot;public float ShotHeading,ShotWidth=50;
-        internal void Used(){Talk=Answer=-1;Shot=false;Hit=0;}
+        public int Talk=-1,Answer=-1,Wanted;public float Air;public bool Busted,Fell;public bool Shot;public float ShotHeading,ShotWidth=50;
+        internal void Used(){Talk=Answer=-1;Shot=Busted=Fell=false;Hit=Air=0;}
     }
     public struct Result{public int Activity,Stars,Cash,Fails,Hits;public float Seconds,Cargo;}
     public sealed partial class Engine {
@@ -54,7 +54,7 @@ namespace Amherst.Activities {
         readonly string[] talkText=new string[TalkQueue],talkWho=new string[TalkQueue];int talkAt,talkCount;float talkLeft;
         string[] texts=new string[0];readonly int[] picked=new int[Book.MaxPicks];
         readonly float[] needHold=new float[Book.MaxConditions],failHold=new float[Book.MaxConditions],alwaysHold=new float[Book.MaxConditions];readonly bool[] met=new bool[Book.MaxConditions],fresh=new bool[Book.MaxActors];
-        readonly int[] barkAt=new int[6];readonly float[] barkRest=new float[6];
+        readonly int[] barkAt=new int[7];readonly float[] barkRest=new float[7];
         float dtNow,stepTime,timer=-1,cargo=1,placeHold,hitRest,quiet=40,second;bool loaded,late;uint got;int gotCount,lineAt,placeNow=-1,serial;uint seed;
 
         sealed class Snap{
@@ -82,7 +82,7 @@ namespace Amherst.Activities {
         }
         public bool Start(int i){
             if(!CanStart(i))return false;Mend();var a=Book.Activities[i];Now=a;State=State.Running;Resumed=false;Why="";Fails=Hits=0;Seconds=0;timer=TimeLeft=-1;cargo=1;loaded=false;Cargo=-1;Sky=a.StartWeather;late=false;hitRest=0;
-            Offered[i]=true;Reach=-1;talkCount=0;talkLeft=0;Array.Clear(barkRest,0,6);Array.Clear(barkAt,0,6);Array.Clear(alwaysHold,0,alwaysHold.Length);
+            Offered[i]=true;Reach=-1;talkCount=0;talkLeft=0;Array.Clear(barkRest,0,7);Array.Clear(barkAt,0,7);Array.Clear(alwaysHold,0,alwaysHold.Length);
             uint r=seed^(uint)(i+1)*2654435761u^(uint)Times[i]*40503u;if(r==0)r=1;seed=Next(ref r);
             foreach(var p in a.Picks){                                                      // draw without putting back
                 for(int n=0;n<p.Count;n++){int at;bool again;do{at=p.From[(int)(Next(ref r)%(uint)p.From.Length)];again=false;for(int k=0;k<n;k++)again|=picked[p.First+k]==at;}while(again);picked[p.First+n]=at;}
@@ -117,6 +117,9 @@ namespace Amherst.Activities {
         public void Skip(float seconds){if(State!=State.Running||!(seconds>0))return;seconds=MathF.Min(seconds,3600);if(StepIndex>0)Seconds+=seconds;stepTime+=seconds;if(timer>0)timer=MathF.Max(0,timer-seconds);if(loaded)cargo=MathF.Max(0,cargo-Now.Cargo.Cooling*seconds/60);}
         public bool Take(out Event e){if(eventCount==0){e=default;return false;}e=events[eventAt];events[eventAt]=default;eventAt=(eventAt+1)%Queue;eventCount--;return true;}
         public int PlaceOf(int slot)=>picked[slot];
+        public static bool Perched(Order o)=>o==Order.Roof||o==Order.Hood||o==Order.Bed;
+        // The police have been set on the player by this step or one before it.
+        bool Hot(){for(int i=StepIndex;i>=0;i--)if(Now.Steps[i].Wanted>=0)return Now.Steps[i].Wanted>0;return false;}
 
         // ---- each step ----
         public void Step(float dt){
@@ -144,13 +147,15 @@ namespace Amherst.Activities {
             if(ask>=0&&quiet<=0){var a=Book.Activities[ask];Offered[ask]=true;quiet=150;Put(new Event{Kind=EventKind.Message,A=ask,Text=a.Texts[a.Message],Who=Book.People[a.Giver].Name});}
         }
         void Run(float dt){
-            var a=Now;var s=a.Steps[StepIndex];dtNow=dt;stepTime+=dt;if(StepIndex>0)Seconds+=dt;for(int i=0;i<6;i++)barkRest[i]=MathF.Max(0,barkRest[i]-dt);
+            var a=Now;var s=a.Steps[StepIndex];dtNow=dt;stepTime+=dt;if(StepIndex>0)Seconds+=dt;for(int i=0;i<7;i++)barkRest[i]=MathF.Max(0,barkRest[i]-dt);
             // the ride so far
             hitRest=MathF.Max(0,hitRest-dt);if(In.Hit>1.5f&&hitRest<=0){Hits++;hitRest=1;Speak(Bark.Hit);}
             if(loaded){
                 var c=a.Cargo;float loss=c.Cooling*dt/60;if(In.Hit>c.BumpFrom)loss+=(In.Hit-c.BumpFrom)*c.BumpCost;
                 if(In.Lean>c.LeanFrom){loss+=(In.Lean-c.LeanFrom)*c.LeanCost*dt;Speak(Bark.Lean);}cargo=MathF.Max(0,cargo-loss);
             }
+            if(In.Fell)Speak(Bark.Fell);
+            if(In.Busted&&Hot()){Fail("Busted. The mission went to the station with you.");return;}
             if(timer>0){timer=MathF.Max(0,timer-dt);if(timer<30&&!late){late=true;Speak(Bark.Late);}}
             while(lineAt<s.Lines.Length&&s.Lines[lineAt].After<=stepTime)Enqueue(s.Lines[lineAt++]);
             // is the step done?
@@ -197,6 +202,7 @@ namespace Amherst.Activities {
                 case Is.Aboard:return In.Actors[c.Actor].Here&&In.Actors[c.Actor].Aboard&&In.Vehicle>=0;
                 case Is.Cargo:return cargo<c.Max&&cargo>=c.Min;
                 case Is.Hits:return Hits>=c.Count;
+                case Is.Wanted:return In.Wanted>=c.Min&&In.Wanted<=c.Max;
                 case Is.Weather:return (c.Weather>>In.Weather&1)!=0;
                 case Is.Hour:return HourIn(Hour,c.Min,c.Max);
                 case Is.Heard:return lineAt>=Now.Steps[StepIndex].Lines.Length&&talkCount==0&&talkLeft<=0;
@@ -206,6 +212,7 @@ namespace Amherst.Activities {
         bool InPicture(float x,float y){float a=MathF.Atan2(x-In.X,In.Y-y)*(180/MathF.PI)-In.ShotHeading;a-=360*MathF.Floor((a+180)/360);return MathF.Abs(a)<=In.ShotWidth*.4f;}
         bool Once(Condition c){
             switch(c.Is){
+                case Is.Air:{if(In.Air<c.Min)return false;if(c.Place==int.MinValue)return true;var p=Book.Places[Spot(c.Place)];return Far(p.StandX,p.StandY)<=c.Radius;}
                 case Is.Talk:return In.Talk==c.Actor&&ToActor(c.Actor)<=4;
                 case Is.Photo:
                     if(!In.Shot)return false;
@@ -277,7 +284,7 @@ namespace Amherst.Activities {
             snap.Step=StepIndex;snap.StepTime=midway?stepTime:0;snap.Seconds=Seconds;snap.Timer=timer;snap.Cargo=cargo;snap.Loaded=loaded;snap.Got=got;snap.GotCount=gotCount;snap.Hits=Hits;snap.Sky=Sky;snap.Clock=In.Clock;
             snap.X=In.X;snap.Y=In.Y;snap.Heading=In.Heading;snap.Vehicle=In.Vehicle;snap.Car=In.Car;snap.Driving=In.Driving;
             for(int k=0;k<CastCount;k++){
-                var t=Cast[k];var v=In.Actors[k];snap.Aboard[k]=v.Here&&v.Aboard&&t.Order==Order.Ride;
+                var t=Cast[k];var v=In.Actors[k];snap.Aboard[k]=v.Here&&v.Aboard&&(t.Order==Order.Ride||Perched(t.Order));
                 if(!fresh[k]&&v.Here&&(t.Order!=Order.Stand||t.Place<0||Now.Actors[k].Is==Stuff.Vehicle)){t.X=v.X;t.Y=v.Y;t.Heading=v.Heading;}snap.Cast[k]=t;
             }
             if(midway)Put(new Event{Kind=EventKind.Checkpoint,A=StepIndex});
@@ -319,6 +326,7 @@ namespace Amherst.Activities {
                 var c=need[i];if(met[i]||c.Not||c.Hint>=0&&stepTime<c.Hint)continue;
                 switch(c.Is){
                     case Is.At:{int k=Spot(c.Place);var p=Book.Places[k];Add(c.Stop?Mark.Stop:Mark.Go,p.StandX,p.StandY,c.Radius,k,-1);break;}
+                    case Is.Air:if(c.Place!=int.MinValue){int k=Spot(c.Place);var p=Book.Places[k];Add(Mark.Go,p.StandX,p.StandY,6,k,-1);}break;
                     case Is.In:if(In.Car!=c.Actor)Mind(c.Actor,Mark.Vehicle);break;
                     case Is.Near:case Is.Talk:case Is.Aboard:case Is.Arrived:Mind(c.Actor,Now.Actors[c.Actor].Is==Stuff.Vehicle?Mark.Vehicle:Mark.Person);break;
                     case Is.Photo:if(c.Actor>=0)Mind(c.Actor,Mark.Photo);else{int k=Spot(c.Place);var p=Book.Places[k];Add(Mark.Photo,p.StandX,p.StandY,p.Room,k,-1);}break;

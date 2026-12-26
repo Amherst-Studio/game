@@ -94,7 +94,7 @@ namespace Amherst
             var navy=new Color(.1f,.13f,.26f);
             for(int i=0;i<Street13OfficerCount;i++){
                 var o=street13Officers[i]=new Street13Officer();
-                int person=i%travelers.Length;
+                int person=i%3;
                 o.rig=new CastRig(person,street13Root,travelers[person]);
                 var skin=o.rig.body.GetComponentInChildren<SkinnedMeshRenderer>(true);
                 var set=skin.sharedMaterials;
@@ -437,7 +437,7 @@ namespace Amherst
         }
         void Street13Floor(Street13Officer o,Vector3 push){
             if(!Rag10On)return;
-            int female=System.Array.IndexOf(street13Officers,o)%travelers.Length==1?1:0;
+            int female=System.Array.IndexOf(street13Officers,o)%3==1?1:0;
             o.rag=Rag10Start(o.rig,female,push+Vector3.up,default,default);
             o.down=0;
         }
