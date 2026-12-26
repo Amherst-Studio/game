@@ -333,9 +333,9 @@ namespace Amherst
             Side15DrawRamps();
         }
 
-        static void Side15Put(Mesh mesh,Material material,Matrix4x4 pose){
+        static void Side15Put(Mesh mesh,Material material,Matrix4x4 pose,int part=0){
             if(mesh==null||material==null)return;
-            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,0,pose);
+            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,part,pose);
         }
 
         void Side15Dispose(){

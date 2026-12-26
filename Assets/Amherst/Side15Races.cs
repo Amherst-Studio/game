@@ -345,7 +345,10 @@ namespace Amherst
                 if(body==null)body=side15Paint[paint];
                 r.motion.Step(in pose,side15FleetBack[shape]-side15FleetFront[shape],Valley.Dt);
                 var leaning=r.motion.Body(in pose);
-                if(shell!=null)Side15Put(shell,body,leaning);
+                if(shell!=null){
+                    Side15Put(shell,body,leaning);
+                    if(shell.subMeshCount>1)Side15Put(shell,side15Game.Side15Town.Rival18Trim(braking),leaning,1);
+                }
                 else Side15Put(side15Cube,side15Paint[paint],Matrix4x4.TRS(pos+Vector3.up*.6f,rot,new Vector3(1.8f,1.1f,4.4f)));
                 if(side15FleetGlass!=null&&side15FleetPane[shape]!=null)Side15Put(side15FleetPane[shape],side15FleetGlass,leaning);
                 Side15FleetWheels(shape,pose,rot,r.travel,in r.motion);
@@ -354,7 +357,7 @@ namespace Amherst
 
         void Side15FleetWheels(int shape,Matrix4x4 pose,Quaternion rot,float travel,in Motion18 motion){
             var tire=side15FleetTire[shape];
-            var alloy=side15FleetPaint[0]!=null?side15FleetPaint[0]:side15WheelMat;
+            var alloy=side15FleetReady&&side15Game.Side15Town.Rival18Sheet(shape)?side15Game.Side15Town.Rival18Trim(false):side15FleetPaint[0]!=null?side15FleetPaint[0]:side15WheelMat;
             if(tire==null||alloy==null){
                 var pos=pose.GetColumn(3);
                 Side15WheelAt(pos,rot,new Vector3(.78f,.34f,1.35f),travel);

@@ -3,18 +3,19 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Amherst
 {
-    // The cars of the town: nine models of our own, packed by town/vehicles/fleet.py of the workspace into
-    // StreamingAssets/Cars18/fleet.bytes, with everything the game must know about each: axles, lamps, seats,
+    // The cars of the town, packed by town/vehicles/fleet.py of the workspace into StreamingAssets/Cars18/fleet.bytes:
+    // ready-made models (Credits.txt) with a texture sheet for all that is not paint, and models of our own, with everything the game must know about each: axles, lamps, seats,
     // steering wheel, doors. Adding a car: add it to CARS there, to Count and Share here, and to tune18Kind (Tune18.cs).
     [Serializable] public sealed class Cars18Piece
     {
         public string part,seat,kind;            // door_fl, driver, turn or slide; the last piece is the steering wheel
         public float[] pivot,axis;
         public float open;                       // degrees, or metres for a sliding door
-        public int shell,glass;                  // indices it takes in the near shell and in the near glass
+        public int shell,trim,glass;             // indices it takes in the near shell's paint and trim, and in the near glass
         public Vector3 Pivot=>Cars18.V(pivot);
         public Vector3 Axis=>Cars18.V(axis);
     }
@@ -25,7 +26,8 @@ namespace Amherst
         public float width,length;               // half sizes, without the mirrors
         public float height,radius,tread,track,front,back,wheelSize,floor,roofInside;
         public bool own;                         // a livery of its own: taxi, police
-        public int bodyIndices,glassIndices;
+        public bool sheet;                       // trim and wheels are on the texture sheet; else all colours are in the palette
+        public int bodyIndices,trimIndices,glassIndices;
         public Cars18Piece[] pieces;
         public Cars18Lamp[] flash;
         public float[] seat,passenger,wheel,wheelAxis,stand,head,tail;
@@ -44,12 +46,12 @@ namespace Amherst
 
     public static class Cars18
     {
-        public const int Count=9;
-        public const int Sedan=0,Wagon=1,Hatchback=2,Pickup=3,Muscle=4,Suv=5,Van=6,Taxi=7,Police=8;
+        public const int Count=12;
+        public const int Sedan=0,Wagon=1,Hatchback=2,Pickup=3,Muscle=4,Suv=5,Van=6,Taxi=7,Police=8,Sedan2=9,Ambulance=10,BoxTruck=11;
         // Of a hundred cars on a New England road, and of a hundred parked ones.
-        static readonly int[] Share={27,14,14,13,2,26,3,1,0},Resting={28,16,17,8,2,29,0,0,0},
-        // In the marked places of the map, which are 4.86 m long and so too short for a pickup.
-            Marked={31,18,19,0,2,30,0,0,0};
+        static readonly int[] Share={16,8,14,12,2,24,4,1,0,14,1,4},Resting={17,8,17,7,2,28,3,0,0,18,0,0},
+        // In the marked places of the map, which are 4.86 m long and so too short for the long ones.
+            Marked={24,0,24,0,0,32,0,0,0,20,0,0};
         static int Draw(int[] share,int seed){
             // The seeds come in even steps; mixed first, or some cars would never be drawn.
             uint h=unchecked((uint)seed*2654435761u);h^=h>>15;h=unchecked(h*2246822519u);h^=h>>13;
@@ -88,7 +90,7 @@ namespace Amherst
         // Leaves the reader at the first mesh.
         public static BinaryReader Open(out Cars18Head found){
             var input=new BinaryReader(new MemoryStream(File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath,"Cars18/fleet.bytes"))));
-            if(input.ReadUInt32()!=0x46383143)throw new InvalidDataException("Unknown car file");
+            if(input.ReadUInt32()!=0x47383143)throw new InvalidDataException("Unknown car file");
             var text=Encoding.UTF8.GetString(input.ReadBytes(input.ReadInt32()));
             if(head==null){
                 head=JsonUtility.FromJson<Cars18Head>(text);
@@ -103,14 +105,15 @@ namespace Amherst
             cells[2]=light>105?new Color32(23,24,26,255):new Color32(222,220,210,255);
         }
 
-        [StructLayout(LayoutKind.Sequential,Pack=1)] struct Corner { public ushort x,y,z;public short a,b;public byte cell,pad; }
+        [StructLayout(LayoutKind.Sequential,Pack=1)] struct Corner { public ushort x,y,z;public short a,b;public ushort u,v; }
         // A part a level does not have (the glass of the far cars) comes as one empty triangle on a single corner.
-        public static Mesh Import(BinaryReader input,int cells,string name,bool keep){
-            int n=input.ReadInt32(),len=input.ReadInt32();
-            if(n<1||n>65535||len<3||len%3!=0||len>500000)throw new InvalidDataException("Car mesh "+name);
+        // The second submesh, where there is one, is the trim: lamps, grilles, cabin, on the texture sheet.
+        public static Mesh Import(BinaryReader input,string name,bool keep){
+            int n=input.ReadInt32(),coat=input.ReadInt32(),trim=input.ReadInt32(),len=coat+trim;
+            if(n<1||n>65535||coat<0||coat%3!=0||trim<0||len<3||len%3!=0||len>500000)throw new InvalidDataException("Car mesh "+name);
             var lo=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
             var size=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle())/65535f;
-            var data=MemoryMarshal.Cast<byte,Corner>(input.ReadBytes(n*12));
+            var data=MemoryMarshal.Cast<byte,Corner>(input.ReadBytes(n*14));
             var p=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];
             for(int i=0;i<n;i++){
                 var c=data[i];
@@ -118,12 +121,32 @@ namespace Amherst
                 float x=c.a/32767f,y=c.b/32767f,z=1-Mathf.Abs(x)-Mathf.Abs(y);
                 if(z<0){float t=x;x=(1-Mathf.Abs(y))*(t>=0?1:-1);y=(1-Mathf.Abs(t))*(y>=0?1:-1);}
                 normals[i]=new Vector3(x,y,z).normalized;
-                uv[i]=new Vector2((c.cell+.5f)/cells,.5f);
+                uv[i]=new Vector2(c.u/65535f,c.v/65535f);
             }
             var ids=new ushort[len];Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
             var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
-            mesh.SetIndices(ids,MeshTopology.Triangles,0);mesh.UploadMeshData(!keep);
+            mesh.SetIndices(ids,MeshTopology.Triangles,0);
+            if(trim>0)mesh.SetSubMeshes(new[]{new SubMeshDescriptor(0,coat),new SubMeshDescriptor(coat,trim)});
+            mesh.UploadMeshData(!keep);
             return mesh;
+        }
+        // The texture sheet: colour, surface (metal, shade, smoothness), and what shines with the lights on and when braking.
+        public static Texture2D[] Sheet(){
+            var file=File.ReadAllBytes(Path.Combine(Application.streamingAssetsPath,"Cars18/sheet.bytes"));
+            if(BitConverter.ToUInt32(file,0)!=0x54383143)throw new InvalidDataException("Unknown car texture");
+            int w=BitConverter.ToInt32(file,4),h=BitConverter.ToInt32(file,8),mips=BitConverter.ToInt32(file,12),at=16;
+            var made=new Texture2D[4];
+            for(int i=0;i<4;i++){
+                bool lamp=i>1;int small=lamp?2:i,x=w>>small,y=h>>small,levels=Mathf.Max(1,mips-small),size=0;
+                for(int k=0;k<levels;k++)size+=(Mathf.Max(1,x>>k)+3)/4*((Mathf.Max(1,y>>k)+3)/4)*(lamp?8:16);
+                var tex=made[i]=new Texture2D(x,y,lamp?TextureFormat.DXT1:TextureFormat.BC7,levels,i>0){
+                    name="Cars "+i,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=lamp?1:4};
+                var raw=new Unity.Collections.NativeArray<byte>(size,Unity.Collections.Allocator.Temp);
+                Unity.Collections.NativeArray<byte>.Copy(file,at,raw,0,size);at+=size;
+                tex.LoadRawTextureData(raw);raw.Dispose();tex.Apply(false,true);
+            }
+            if(at!=file.Length)throw new InvalidDataException("Car texture length");
+            return made;
         }
     }
 }

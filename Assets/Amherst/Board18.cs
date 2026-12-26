@@ -25,17 +25,19 @@ namespace Amherst
         sealed partial class StreetFleet
         {
             readonly Mesh[] cut18=new Mesh[Shapes*2];
-            readonly List<(int id,Material paint,Matrix4x4 now,Matrix4x4 was)> opened18=new List<(int,Material,Matrix4x4,Matrix4x4)>();
-            // The near mesh once more, with the body and every piece as a submesh of its own.
+            readonly List<(int id,Material paint,int state,Matrix4x4 now,Matrix4x4 was)> opened18=new List<(int,Material,int,Matrix4x4,Matrix4x4)>();
+            // The near mesh once more, with the body and every piece as a submesh of its own: first their paint, then their trim.
             Mesh Cut18(int id,bool pane){
                 ref var made=ref cut18[id*2+(pane?1:0)];
                 if(made)return made;
                 var q=parts[id*Levels];var b=Cars18.Body(id);
                 made=Keep(Object.Instantiate(pane?q.windows:q.shell));
-                var cuts=new SubMeshDescriptor[b.pieces.Length+1];
+                int count=b.pieces.Length+1;
+                var cuts=new SubMeshDescriptor[pane?count:count*2];
                 int at=0;
                 for(int i=0;i<cuts.Length;i++){
-                    int n=i==0?pane?b.glassIndices:b.bodyIndices:pane?b.pieces[i-1].glass:b.pieces[i-1].shell;
+                    int k=i%count;
+                    int n=pane?k==0?b.glassIndices:b.pieces[k-1].glass:i<count?k==0?b.bodyIndices:b.pieces[k-1].shell:k==0?b.trimIndices:b.pieces[k-1].trim;
                     cuts[i]=new SubMeshDescriptor(at,n);at+=n;
                 }
                 made.SetSubMeshes(cuts);
@@ -46,7 +48,10 @@ namespace Amherst
                     var b=Cars18.Body(car.id);var shell=Cut18(car.id,false);var pane=Cut18(car.id,true);
                     var how=new RenderParams(car.paint){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,motionVectorMode=MotionVectorGenerationMode.Object};
                     var clear=new RenderParams(glass){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
+                    var rest=new RenderParams(trims[car.state]){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,motionVectorMode=MotionVectorGenerationMode.Object};
+                    int second=b.pieces.Length+1;
                     Graphics.RenderMesh(how,shell,0,car.now,car.was);
+                    if(b.trimIndices>0)Graphics.RenderMesh(rest,shell,second,car.now,car.was);
                     if(b.glassIndices>0)Graphics.RenderMesh(clear,pane,0,car.now);
                     for(int i=0;i<b.pieces.Length;i++){
                         var p=b.pieces[i];
@@ -60,6 +65,7 @@ namespace Amherst
                                 :Matrix4x4.TRS(p.Pivot,Quaternion.AngleAxis(p.Pivot.x<0?open:-open,Vector3.up),Vector3.one)*Matrix4x4.Translate(-p.Pivot);
                         }
                         if(p.shell>0)Graphics.RenderMesh(how,shell,i+1,car.now*turn,car.was*turn);
+                        if(p.trim>0)Graphics.RenderMesh(rest,shell,second+i+1,car.now*turn,car.was*turn);
                         if(p.glass>0)Graphics.RenderMesh(clear,pane,i+1,car.now*turn);
                     }
                 }
