@@ -1,0 +1,50 @@
+{
+  "road_N.png": [
+    "EasyRoads3D Free v3",
+    "Assets/EasyRoads3D/textures/roads/road_N.png",
+    "3bb3d8b07d371eb40a0cb6c7b33f0837",
+    "9089bc2c5838a138a4e69414dd8f71c6150598a3d5eec2cf5d133e826dda13be"
+  ],
+  "Grass_B_BaseColor.tif": [
+    "Unity URP Terrain Terrain Sample Project",
+    "Assets/TerrainDemoScene_URP/Terrain/Textures/Grass_B/Grass_B_BaseColor.tif",
+    "e318f31bebce62d48a648da3f8ba56c9",
+    "c16a787cc44fa1eb8383b996dae6bfbb5e311c19496831e07b36b78369fc492e"
+  ],
+  "Grass_B_Normal.tif": [
+    "Unity URP Terrain Terrain Sample Project",
+    "Assets/TerrainDemoScene_URP/Terrain/Textures/Grass_B/Grass_B_Normal.tif",
+    "eb70932bab3d971408c011dbb45767a9",
+    "123e971d4d9d28741a73cd433cc0c0dc0da5dce8c5e0c85484d879b8199e60b3"
+  ],
+  "Grass_Soil_A_Albedo.tif": [
+    "Unity URP Terrain Terrain Sample Project",
+    "Assets/TerrainDemoScene_URP/Terrain/Textures/Grass_Soil_A/Grass_Soil_A_Albedo.tif",
+    "8d132b50decf7aa429d6d84a9e7a1217",
+    "581dab594315b2c8f99c6c2446d3165a226680be2a6cabc72af0dca37e2e5ce7"
+  ],
+  "TreasureIslandWhiteBalancedNoSun.exr": [
+    "HDRI Pack Starter Assets",
+    "Assets/UnityTechnologies/UnityHDRI/TreasureIsland/TreasureIslandWhiteBalancedNoSun.exr",
+    "64f324fea9b135846b6a1f341c2cd072",
+    "a87307670c8dee36dc679b892f64e2fbcd88817d678d3b9212f5bec46fe0414e"
+  ],
+  "SmokePuff.png": [
+    "Particle Pack Starter Assets",
+    "Assets/UnityTechnologies/ParticlePack/EffectExamples/Smoke & Steam Effects/Textures/SmokePuff.png",
+    "c904f5c1f19e8fc42865cf6d70b4fcb6",
+    "a0bb9b8e46486aa40e8527d586b1a384645746858eb25978c3f61027106a03dc"
+  ],
+  "DustPuffSmall.png": [
+    "Particle Pack Starter Assets",
+    "Assets/UnityTechnologies/ParticlePack/EffectExamples/Misc Effects/Textures/DustPuffSmall.png",
+    "271edbc011d9e03489f73cef81b2d56a",
+    "ac9e88b867dce6e8eef7b8392233437230daa4e850747b857dff7e9fef28c690"
+  ],
+  "ImpactSplashParticle.tif": [
+    "Particle Pack Starter Assets",
+    "Assets/UnityTechnologies/ParticlePack/EffectExamples/Legacy Particles/Textures/ImpactSplashParticle.tif",
+    "a4948475d3e9a794cad36c380b171ea7",
+    "9434593adda719998fb14a59cb75f3f0281cb093f4a03a59dc8466671953d41e"
+  ]
+}

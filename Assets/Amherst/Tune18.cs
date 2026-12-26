@@ -45,6 +45,12 @@ namespace Amherst
             var b=Body18;
             pelvis=b.Seat+new Vector3(0,.11f,-.04f);wheel=b.Wheel;radius=b.wheelSize;scale=.90f;
         }
+        // Room between the seat and the lining differs a lot from car to car: lean back where it is short, and what is
+        // still missing the figure sits lower. Otherwise the head stands out of the roof.
+        float Lean18=>Mathf.Clamp((.80f-(Body18.roofInside-Body18.Seat.y))*40,0,6);
+        float seatDrop18;
+        static float Over18(CastRig rig,Vector3 origin,Vector3 up,float crown,float roof)=>
+            Mathf.Max(0,Vector3.Dot(rig.head.position-origin,up)+crown-(roof-.03f));
         // Fit the chassis to the car about to be driven. Cheap when nothing changed.
         void Tune18Fit(){
             int key=street13Other&&!walking&&!tune18Off?street13Type%tune18Kind.Length:touring?-1:-2;
