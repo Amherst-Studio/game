@@ -2,349 +2,111 @@
  "id": "vega_survey",
  "rank": 23,
  "kind": "favour",
- "title": "Talk Loud, Get Robbed",
- "blurb": "Sterling Blaine is plotting at the top of his lungs outside Old Chapel. Follow him on foot, close enough to hear it and far enough to deny it.",
+ "title": "Undercover Pepperoni",
+ "blurb": "Candido's disguise is a bucket hat and a Hawaiian shirt. Yours is a pizza box. Tail Blaine, get the photo, run.",
  "giver": "candido",
- "hours": [
-  9,
-  17
- ],
+ "hours": [9, 17],
  "hour": 14,
  "weather": "fair",
  "cash": 140,
+ "needs": ["candido"],
  "offer": {
   "by": "person",
   "at": "chapel",
-  "after": [
-   "vega_tow"
-  ],
-  "weather": [
-   "fair",
-   "overcast"
-  ],
-  "message": "I'm behind a tree at Old Chapel. Blaine's on his earpiece telling his lawyer how to screw Tomas, and he knows my face. Nobody knows yours. My notepad's on the bench. Come follow this asshole for me.",
-  "yes": "I've got a forgettable face.",
-  "no": "Hug your own tree."
+  "after": ["vega_tow"],
+  "weather": ["fair", "overcast"],
+  "message": "Shh. Chapel. It's Candido. Nobody will know it's me. I'm wearing a hat.",
+  "yes": "I see you from here.",
+  "no": "Too subtle."
  },
  "actors": [
-  {
-   "id": "candido",
-   "person": "candido",
-   "at": "chapel"
-  },
-  {
-   "id": "sterling",
-   "person": "sterling",
-   "at": "prof_start"
-  },
-  {
-   "id": "quill",
-   "person": "quill",
-   "at": "prof_bench"
-  },
-  {
-   "id": "pad",
-   "thing": "paper_stack",
-   "at": "prof_bench"
-  },
-  {
-   "id": "memo",
-   "thing": "paper_stack",
-   "at": "prof_end",
-   "gone": true
-  }
+  {"id": "candido", "person": "candido", "at": "chapel", "wear": "bucket"},
+  {"id": "sterling", "person": "sterling", "at": "prof_start"},
+  {"id": "quill", "person": "quill", "at": "prof_bench"},
+  {"id": "pad", "thing": "paper_stack", "at": "prof_bench"},
+  {"id": "memo", "thing": "paper_stack", "at": "prof_end", "gone": true}
  ],
- "barks": {
-  "wrong": [
-   [
-    "candido",
-    "No. Nobody pays a lawyer to say that. Check your notes. What'd he call us?"
-   ]
-  ],
-  "again": [
-   [
-    "candido",
-    "He's coming around again. Hang back, but keep up. You've followed people before, don't lie."
-   ]
-  ]
- },
- "hurt": "You flattened a pedestrian on a stealth job. Sterling never looked up from his stocks.",
+ "hurt": "You flattened your own surveillance target. Too undercover.",
+ "barks": {"hit": [["candido", "Pizza doesn't drive like that!"]], "again": [["candido", "He forgot your face. Everyone does. It's a gift."]]},
  "steps": [
+  {"id": "start", "goal": "Talk to the man in the hat", "need": [{"is": "foot"}, {"is": "talk", "actor": "candido"}]},
   {
-   "id": "talk_candido",
-   "goal": "Get the job from Candido at Old Chapel",
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "candido"
-    }
-   ]
-  },
-  {
-   "id": "pad",
-   "goal": "Pick up Candido's notepad from the bench by Old Chapel",
+   "id": "box",
+   "goal": "Get the pizza box from Quill",
    "checkpoint": true,
    "say": [
-    [
-     "candido",
-     "Grab my notepad off the bench, next to that kid Quillon. Then tail Sterling, four paces back. If he turns around, you're a student. Look broke."
-    ]
+    ["candido", "Blaine's meeting a guy about bulldozing the garage. We go undercover."],
+    ["candido", "I'm a tourist. You're pizza. Don't break character, pizza."]
    ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "near",
-     "actor": "pad",
-     "max": 2.8,
-     "hold": 1.5
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 2,
-     "warn": "Stay on foot",
-     "text": "You got in a car. This was a walking job."
-    }
-   ]
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "quill"}]
   },
   {
    "id": "tail",
-   "goal": "Follow Sterling on foot and write down every word",
+   "goal": "Tail Blaine on foot. Not too close, not too far",
    "checkpoint": true,
-   "set": {
-    "pad": "gone",
-    "sterling": "walk:professor"
-   },
+   "set": {"sterling": "walk:prof_end", "candido": "follow", "memo": "stand:prof_end"},
    "say": [
-    [
-     "candido",
-     "Stay back. He looks at himself in every window, and you'd be standing in his shot."
-    ],
-    [
-     "sterling",
-     "Arthur, stop saying \"legally.\" File under Section Twelve. The Boltwood garage is an underutilized grease hazard.",
-     12
-    ],
-    [
-     "sterling",
-     "The clerk stamps it, Tomas Vega gets forty-eight hours, and his lane becomes valet pods. He can keep the wrench.",
-     36
-    ],
-    [
-     "sterling",
-     "Nobody's going to read a grandfather clause from 1954, Arthur. These people knit. I've seen them do it in meetings.",
-     62
-    ],
-    [
-     "sterling",
-     "Hang on, a squirrel's eyeing my biscotti. I will buy this tree and have you evicted.",
-     90
-    ],
-    [
-     "sterling",
-     "Say it back, Arthur. \"Underutilized grease hazard.\" In bold. Investors don't read, they look at bold.",
-     122
-    ],
-    [
-     "sterling",
-     "This draft has a typo in my name, Arthur. My name. It's going on the ground, and you're going with it.",
-     152
-    ]
+    ["sterling", "Yes, I'm walking. No, nobody's following me. I'd smell it."],
+    ["candido", "Act natural. Smell like cheese.", 8],
+    ["sterling", "The mechanic? He's a peasant with a lift. Flatten him by Friday.", 30],
+    ["sterling", "And that cousin! He dresses like a cruise ship vomited.", 55],
+    ["candido", "Vomited?! Hold my hat. No, don't, then it's just me.", 66]
    ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "arrived",
-     "actor": "sterling"
-    },
-    {
-     "is": "near",
-     "actor": "sterling",
-     "max": 42
-    }
-   ],
+   "need": [{"is": "foot"}, {"is": "arrived", "actor": "sterling"}],
    "fail": [
     {
      "is": "near",
      "actor": "sterling",
-     "min": 46,
-     "hold": 7,
-     "warn": "Get closer, you can't hear Sterling's call from here",
-     "text": "You lost Sterling, and the one clause that mattered with him."
-    },
-    {
-     "is": "near",
-     "actor": "sterling",
-     "max": 3.5,
+     "max": 6,
      "hold": 2.5,
-     "warn": "Too close, back off before Sterling spots you",
-     "text": "Sterling caught you in his selfie camera. He's sending the picture to his lawyer."
-    },
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 2,
-     "warn": "Stay on foot",
-     "text": "You got in a car. Sterling heard the engine."
-    }
-   ]
-  },
-  {
-   "id": "dropped_memo",
-   "goal": "Grab the zoning draft Sterling dropped by the hall",
-   "checkpoint": true,
-   "set": {
-    "sterling": "gone",
-    "memo": "stand:prof_end"
-   },
-   "say": [
-    [
-     "candido",
-     "He littered his own evidence and took a cab. Get that draft before a janitor does."
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
+     "warn": "Too close. Look like a pizza",
+     "text": "Blaine smelled you. He tipped you a dollar and called the cops."
     },
     {
      "is": "near",
-     "actor": "memo",
-     "max": 3,
-     "hold": 1.5
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 3,
-     "warn": "Stay on foot",
-     "text": "You got in a car on the quad."
+     "actor": "sterling",
+     "min": 45,
+     "hold": 8,
+     "warn": "You're losing Blaine",
+     "text": "You lost Blaine. Candido says it's your box's fault."
     }
    ]
   },
   {
-   "id": "return_chapel",
-   "goal": "Walk the draft back to Candido at Old Chapel",
+   "id": "photo",
+   "goal": "Photograph Blaine with the papers",
    "checkpoint": true,
-   "set": {
-    "memo": "gone"
-   },
-   "say": [
-    [
-     "candido",
-     "Got it? Walk it back here. Don't run. Running's how they knew it was me in Encino."
-    ],
-    [
-     "candido",
-     "His whole plan is that Amherst won't read. This town reads the back of parking tickets.",
-     14
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "candido"
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 3,
-     "warn": "Walk back on foot",
-     "text": "You drove. The job was walking."
-    }
-   ]
+   "set": {"sterling": "stand"},
+   "say": [["candido", "Now! Get him holding the thing! Get me NOT holding the thing!"]],
+   "need": [{"is": "foot"}, {"is": "photo", "actor": "sterling", "range": 22}]
   },
   {
-   "id": "quiz_phrase",
-   "goal": "Tell Candido exactly what Sterling called the garage",
+   "id": "run",
+   "goal": "He saw the flash. RUN",
    "checkpoint": true,
-   "say": [
-    [
-     "candido",
-     "He wrote in the margins. Looks like he did it during a crash. You heard him. What'd he tell the lawyer to call our garage?"
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
+   "set": {"sterling": "follow"},
+   "say": [["sterling", "HEY! Pizza! I didn't order any surveillance!"], ["candido", "Run! Leave the hat! NOT the hat, leave the pizza!"]],
+   "need": [{"is": "foot"}, {"is": "away", "place": "prof_end", "radius": 90}],
+   "fail": [
     {
      "is": "near",
-     "actor": "candido",
-     "max": 8
-    },
-    {
-     "is": "heard"
-    },
-    {
-     "is": "answer",
-     "options": [
-      "A toilet with a car lift",
-      "An underutilized grease hazard",
-      "A historic muffler morgue"
-     ],
-     "right": 2
+     "actor": "sterling",
+     "max": 2,
+     "hold": 1,
+     "warn": "He is on you!",
+     "text": "Blaine got your phone and deleted the evidence. And your selfies."
     }
    ]
   },
   {
-   "id": "archive_help",
-   "goal": "Ask Quillon at the bench about the 1954 clause",
+   "id": "car",
+   "goal": "Get in a car and get the photo home",
    "checkpoint": true,
-   "set": {
-    "candido": "walk:prof_bench"
-   },
-   "say": [
-    [
-     "candido",
-     "Underutilized? Tomas hasn't had a day off since I left. Forget I said that. Ask Quillon on the bench about that 1954 clause. Kid's got keys to the archives."
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "quill"
-    }
-   ]
+   "set": {"sterling": "gone", "candido": "ride", "memo": "gone"},
+   "say": [["candido", "We got him! You're a hell of a pizza."], ["candido", "Blaine's gonna cry. I'm gonna sell tickets."]],
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "aboard", "actor": "candido"}, {"is": "at", "place": "cover", "radius": 12, "stop": true}]
   }
  ],
- "ending": [
-  [
-   "quill",
-   "The Working Alleyways Charter. Nobody can rezone a repair shop that never closed, if twelve residents sign the roll. The archive's locked, so I never read that."
-  ],
-  [
-   "candido",
-   "Twelve signatures. In this town I can get four, and two of those think I'm Tomas. Here's your money. Quillon, free oil changes for life. Get a car."
-  ]
- ],
- "bonus": [
-  {
-   "text": "Never spotted, never wrong, first try",
-   "fails": 0
-  },
-  {
-   "text": "Done in seven minutes",
-   "seconds": 420
-  }
- ]
+ "bonus": [{"text": "Done in six minutes", "seconds": 360}, {"text": "Done on the first try", "fails": 0}],
+ "ending": [["tomas", "This is a picture of your hat."], ["candido", "And behind the hat? Crime. Zoom in."]]
 }

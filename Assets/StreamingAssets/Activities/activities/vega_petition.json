@@ -2,385 +2,134 @@
  "id": "vega_petition",
  "rank": 27,
  "kind": "favour",
- "title": "Signed, Sealed, Threatened",
- "blurb": "Sterling swore under oath that nobody on foot uses Boltwood Walk. Collect signatures without touching a car, and get them sealed by a judge who'd rather be at lunch.",
+ "title": "Democracy, With Speakers",
+ "blurb": "Candido is running a petition from a lawn chair with a boombox. You do the legwork. All of it. On foot.",
  "giver": "candido",
- "hours": [
-  8,
-  16
- ],
+ "hours": [8, 16],
  "hour": 10,
  "weather": "fair",
  "cash": 210,
+ "needs": ["candido", "driver"],
  "offer": {
   "by": "person",
   "at": "alley_walk",
-  "after": [
-   "vega_pie_rescue"
-  ],
-  "weather": [
-   "fair",
-   "overcast"
-  ],
-  "message": "Hearing's today. Blaine swore in an affidavit that nobody walks on Boltwood Walk. It's in the goddamn name. We've got six minutes, on foot, to collect signatures and get Judge Stoat to seal them before he goes to lunch. Please hurry.",
-  "yes": "Fine. I own shoes.",
-  "no": "I don't walk. Ask later."
+  "after": ["vega_pie_rescue"],
+  "weather": ["fair", "overcast"],
+  "message": "Candido. Alley. I've started a movement. I'm sitting down for it. You're the moving part.",
+  "yes": "Fine.",
+  "no": "Stand up yourself."
  },
  "actors": [
-  {
-   "id": "candido",
-   "person": "candido",
-   "at": "alley_walk"
-  },
-  {
-   "id": "basil",
-   "person": "basil",
-   "at": "alley_walk"
-  },
-  {
-   "id": "tomas",
-   "person": "tomas",
-   "at": "cover"
-  },
-  {
-   "id": "hattie",
-   "person": "hattie",
-   "at": "library_door"
-  },
-  {
-   "id": "nell",
-   "person": "nell",
-   "at": "lantern_1"
-  },
-  {
-   "id": "judge",
-   "person": "judge",
-   "at": "weigh_walk"
-  },
-  {
-   "id": "sterling",
-   "person": "sterling",
-   "at": "common_walk"
-  }
+  {"id": "candido", "person": "candido", "at": "alley_walk"},
+  {"id": "basil", "person": "basil", "at": "alley_walk"},
+  {"id": "tomas", "person": "tomas", "at": "cover"},
+  {"id": "hattie", "person": "hattie", "at": "library_door"},
+  {"id": "nell", "person": "nell", "at": "lantern_1"},
+  {"id": "judge", "person": "judge", "at": "weigh_walk"},
+  {"id": "sterling", "person": "sterling", "at": "common_walk"},
+  {"id": "chair", "thing": "lawn_chair", "at": "alley_walk"},
+  {"id": "tunes", "thing": "boombox", "at": "alley_walk"}
  ],
+ "timer": "Too slow. The judge went to lunch and took the petition to wrap it.",
  "barks": {
-  "late": [
-   [
-    "candido",
-    "Stoat's packing up! That man has never been late for a lunch in his life!"
-   ]
-  ],
-  "wrong": [
-   [
-    "judge",
-    "No. Read your own charter. Check the year, count the names, and stop sweating on my table."
-   ]
-  ],
-  "again": [
-   [
-    "candido",
-    "Same walk, new clipboard. No cars this time. God, listen to me. No cars."
-   ]
-  ]
+  "wrong": [["judge", "No. That's stupid. Try a different stupid."]],
+  "late": [["candido", "The judge naps at noon! Hustle those little legs!"]],
+  "fell": [["candido", "Democracy fell off! Democracy is FINE!"], ["candido", "That was a protest. I protested the road."]],
+  "hit": [["candido", "Democracy has a spine! Had!"]],
+  "again": [["candido", "We lost the vote. We're ignoring it. Again!"]]
  },
- "timer": "Too slow. Judge Stoat went to lunch and Sterling's affidavit stands.",
  "steps": [
   {
    "id": "basil_sign",
-   "goal": "Get Chef Basil's signature at the kitchen door on Boltwood Walk",
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "basil"
-    }
-   ]
+   "goal": "Get Basil to sign",
+   "say": [["candido", "Twelve signatures saves the garage. I've got one. Mine. Twice."]],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "basil"}]
   },
   {
    "id": "tomas_roll",
-   "goal": "Walk up Boltwood Walk and get the 1954 shop ledger from Tomas",
-   "checkpoint": true,
-   "timer": 360,
-   "set": {
-    "candido": "stand:cover"
-   },
-   "say": [
-    [
-     "basil",
-     "There. Signed. It's onions, I'm not crying. Blaine wants to park cars where I do my crying! Go, get the ledger from Tomas. On foot!"
-    ],
-    [
-     "candido",
-     "Quillon dug up the charter. Twelve active-use signatures since 1954 and nobody touches the alley. Some door got left unlocked.",
-     8,
-     "vega_survey"
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "tomas"
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 2,
-     "warn": "Stay on foot",
-     "text": "You took a car. This petition only counts on foot."
-    }
-   ]
-  },
-  {
-   "id": "hattie_sign",
-   "goal": "Walk to the Jones Library steps for Hattie Crumhorn's signature",
-   "checkpoint": true,
-   "timer": 340,
-   "say": [
-    [
-     "tomas",
-     "Grandfather's ledger. First entry, 1954: milk truck, two dollars, never paid. Hattie's at Jones Library. Don't let Candido carry it."
-    ],
-    [
-     "candido",
-     "He let me carry it once. There was a river. I was nine.",
-     12
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "hattie"
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 2,
-     "warn": "Stay on foot",
-     "text": "You drove. Sterling's lawyer is calling that Exhibit A."
-    }
-   ]
-  },
-  {
-   "id": "nell_sign",
-   "goal": "Walk to the maple on the common for Nell Snickerby's signature",
+   "goal": "Get Tomas to sign. On foot",
    "checkpoint": true,
    "timer": 300,
    "say": [
-    [
-     "hattie",
-     "There. Hattie Crumhorn. Forty years I've cut through that alley, and half the zoning board has thrown up in it. I've got dates."
-    ],
-    [
-     "hattie",
-     "Your card's still up in the foyer, Vega. The one honest thing you ever printed.",
-     8,
-     "vega_stroll"
-    ],
-    [
-     "hattie",
-     "Nell's by the maple on the common with the band's stamp. Move your ass, my hip's faster than you.",
-     16
-    ]
+    ["candido", "Go! I'll supervise from the chair. The chair has a cup holder."],
+    ["tomas", "Is that my boombox? Is he playing my wedding tape?"]
    ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "nell"
-    }
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "tomas"}],
+   "fail": [{"is": "foot", "not": true, "hold": 2, "warn": "Stay on foot", "text": "You took a car. Democracy is a walking sport."}]
+  },
+  {
+   "id": "hattie_sign",
+   "goal": "Get Hattie to sign",
+   "checkpoint": true,
+   "timer": 300,
+   "say": [["hattie", "I'll sign if he turns that racket down. He won't. I'll sign anyway, I'm lonely."]],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "hattie"}],
+   "fail": [{"is": "foot", "not": true, "hold": 2, "warn": "Stay on foot", "text": "You took a car. Democracy is a walking sport."}]
+  },
+  {
+   "id": "nell_sign",
+   "goal": "Get Nell to sign",
+   "checkpoint": true,
+   "timer": 300,
+   "say": [
+    ["nell", "A petition! Is it about the man in the lawn chair? Is it to remove him?"],
+    ["candido", "*through a megaphone* IT'S NOT, NELL."]
    ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 2,
-     "warn": "Stay on foot",
-     "text": "You took a car. Walk it."
-    }
-   ]
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "nell"}],
+   "fail": [{"is": "foot", "not": true, "hold": 2, "warn": "Stay on foot", "text": "You took a car. Democracy is a walking sport."}]
   },
   {
    "id": "judge_sign",
-   "goal": "Walk down the common to Judge Peverell Stoat at the judges' table",
+   "goal": "Get Judge Stoat to sign",
    "checkpoint": true,
    "timer": 260,
-   "say": [
-    [
-     "nell",
-     "Signed, for all twenty kazoos! Tomas fixed our wagon axle before the parade. Blaine called us 'crowd noise.'"
-    ],
-    [
-     "nell",
-     "Stoat's at the south end. Tell him if that garage closes, we rehearse under his window. Six a.m. The slow songs.",
-     8,
-     "shine"
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "judge"
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 2,
-     "warn": "Stay on foot across the common",
-     "text": "You took a car. Judge Stoat threw the petition out on sight."
-    }
-   ]
+   "say": [["judge", "I don't sign things. I stamp things. Then I go home and stamp my wife's things."]],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "judge"}],
+   "fail": [{"is": "foot", "not": true, "hold": 2, "warn": "Stay on foot", "text": "You took a car. Democracy is a walking sport."}]
   },
   {
-   "id": "charter_quiz",
-   "goal": "Answer Judge Stoat's question to get the petition sealed",
+   "id": "quiz",
+   "goal": "Convince the judge",
    "checkpoint": true,
    "timer": 0,
-   "say": [
-    [
-     "judge",
-     "Chiefly, I judge gourds. On Tuesdays I'm also a notary. Most petitioners bring me a melon."
-    ],
-    [
-     "judge",
-     "Very well. State the rule that protects your alley. Correctly. My squash is getting cold."
-    ]
-   ],
+   "say": [["judge", "Give me one good reason, and make it loud. He's still going."]],
    "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "near",
-     "actor": "judge",
-     "max": 8
-    },
-    {
-     "is": "heard"
-    },
+    {"is": "foot"},
+    {"is": "near", "actor": "judge", "max": 8},
+    {"is": "heard"},
     {
      "is": "answer",
-     "options": [
-      "Six signatures and a large squash",
-      "Twelve active-use signatures since 1954",
-      "Candido's word and twenty bucks"
-     ],
-     "right": 2
+     "options": ["It's for the people, your honor.", "Twelve signatures, since 1954.", "He'll stop the music if you sign."],
+     "right": 3
     }
    ]
   },
   {
    "id": "sterling_face",
-   "goal": "Walk up the common and show Sterling the sealed petition",
+   "goal": "Wave it in Blaine's face",
    "checkpoint": true,
-   "set": {
-    "candido": "stand:common_walk"
-   },
-   "say": [
-    [
-     "judge",
-     "Correct. Sealed. Tell Mr. Blaine up the path that 1954 is still the law. And that his fruit basket was mostly grapes."
-    ],
-    [
-     "candido",
-     "Look at him up there, practicing his victory speech on a pigeon. Pigeon's not buying it either.",
-     8
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "sterling"
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 2,
-     "warn": "Stay on foot",
-     "text": "You took a car. Walk it."
-    }
-   ]
+   "set": {"candido": "stand:common_walk", "chair": "gone", "tunes": "gone"},
+   "say": [["sterling", "A petition. How adorable. Is that crayon?"], ["candido", "It's LIPSTICK, and it's legally binding!"]],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "sterling"}],
+   "fail": [{"is": "foot", "not": true, "hold": 2, "warn": "Stay on foot", "text": "You took a car. Democracy is a walking sport."}]
   },
   {
-   "id": "file_garage",
-   "goal": "Walk back to Boltwood Walk and give Tomas the sealed ledger",
+   "id": "victory",
+   "goal": "Victory lap. Candido rides on the roof",
    "checkpoint": true,
-   "set": {
-    "sterling": "gone",
-    "candido": "walk:cover"
-   },
-   "say": [
-    [
-     "sterling",
-     "A vegetable judge notarized a grease book. Cute. At five, my traffic engineer proves your lane chokes this town. Now get the hell out of my way, I'm due in Hadley."
-    ],
-    [
-     "candido",
-     "Hear that squeak? That wasn't the sneakers. Walk me back to Tomas before my feet file a complaint.",
-     6
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "tomas"
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 2,
-     "warn": "Stay on foot",
-     "text": "You drove. You were almost back to Boltwood."
-    }
-   ]
-  }
- ],
- "ending": [
-  [
-   "tomas",
-   "Half these people signed right under their grandparents. Grandfather would've cried. Then billed them."
-  ],
-  [
-   "candido",
-   "So all that's left is Blaine's traffic stunt at five. You hear him floor it toward Hadley, though? That car was making a noise. I know that noise. That's an expensive noise."
-  ]
- ],
- "bonus": [
-  {
-   "text": "Done in six minutes",
-   "seconds": 360
+   "set": {"sterling": "gone", "candido": "roof"},
+   "say": [["candido", "DEMOCRACY LIVES! Get a car! Democracy doesn't walk!"]],
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "aboard", "actor": "candido"}]
   },
   {
-   "text": "First try",
-   "fails": 0
+   "id": "file",
+   "goal": "Take democracy to the garage",
+   "checkpoint": true,
+   "sign": "DEMOCRACY LIVES",
+   "say": [["candido", "POWER TO THE PEOPLE! Mostly me! Some to the people!"], ["candido", "Somebody threw a shoe. Keep it, it's my size.", 12]],
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "aboard", "actor": "candido"}, {"is": "at", "place": "cover", "radius": 12, "stop": true}]
   }
- ]
+ ],
+ "bonus": [{"text": "Done in six minutes", "seconds": 360}, {"text": "Done on the first try", "fails": 0}],
+ "ending": [["tomas", "Eleven of these signatures say 'Candido'."], ["candido", "It's a popular name. Very trending."]]
 }

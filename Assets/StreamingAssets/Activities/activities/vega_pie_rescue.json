@@ -2,457 +2,140 @@
  "id": "vega_pie_rescue",
  "rank": 26,
  "kind": "mission",
- "title": "Assault and Pastry",
- "blurb": "Sterling Blaine's caterers killed Dob's battery, and now Blaine is feeding investors crackers on College Street. Deliver three hot pies, then crash his party with a fourth.",
+ "title": "Special Delivery, Extra Airborne",
+ "blurb": "Three warm pies go to three hungry weirdos. The fourth goes off a ramp into Blaine's cracker party.",
  "giver": "candido",
- "hours": [
-  17,
-  22
- ],
+ "hours": [17, 22],
  "hour": 18.5,
  "weather": "overcast",
  "cash": 125,
  "tip": 65,
- "needs": [
-  "pickup"
+ "needs": ["candido", "pickup", "ramps"],
+ "offer": {
+  "by": "phone",
+  "after": ["vega_calendar"],
+  "message": "Dob's got pies, I've got a plan, you've got a license. Two of those are real. Pie stand.",
+  "yes": "What's the plan?",
+  "no": "I like pie intact."
+ },
+ "actors": [
+  {"id": "dob", "person": "dob", "at": "pies_walk"},
+  {"id": "candido", "person": "candido", "at": "pies_walk"},
+  {"id": "tomas", "person": "tomas", "at": "cover"},
+  {"id": "truck", "vehicle": "pickup", "at": "pies"},
+  {"id": "sterling", "person": "sterling", "at": "party"},
+  {"id": "one", "person": "eater1", "at": "@door.1"},
+  {"id": "two", "person": "eater2", "at": "@door.2"},
+  {"id": "three", "person": "eater3", "at": "@door.3"},
+  {"id": "crackers", "thing": "snack_table", "at": "party"},
+  {"id": "boxes", "thing": "cracker_box", "at": "party"}
  ],
+ "cargo": {"id": "pies", "name": "Dob's pies", "bump": [2.2, 0.07], "lean": [0.45, 0.2], "show": "pie"},
  "pick": {
   "door": {
-   "from": [
-    "door_phillips",
-    "door_sunset",
-    "door_churchill",
-    "door_triangle",
-    "door_butterfield",
-    "door_strong",
-    "door_orchard",
-    "door_mclellan"
-   ],
+   "from": ["door_phillips", "door_sunset", "door_churchill", "door_triangle", "door_butterfield", "door_strong", "door_orchard", "door_mclellan"],
    "count": 3
   }
  },
- "offer": {
-  "by": "phone",
-  "after": [
-   "vega_calendar"
-  ],
-  "message": "Blaine's caterers boxed in Dob's truck till the battery died. Full oven, three customers, and Blaine's throwing a party to bury our garage. I've got Tomas's pickup and a grudge. Kendrick Park, now.",
-  "yes": "Save me a slice. I'm coming.",
-  "no": "Not dying for a pie."
- },
- "actors": [
-  {
-   "id": "dob",
-   "person": "dob",
-   "at": "pies_walk"
-  },
-  {
-   "id": "candido",
-   "person": "candido",
-   "at": "pies_walk"
-  },
-  {
-   "id": "tomas",
-   "person": "tomas",
-   "at": "cover"
-  },
-  {
-   "id": "truck",
-   "vehicle": "pickup",
-   "at": "pies"
-  },
-  {
-   "id": "sterling",
-   "person": "sterling",
-   "at": "stop_college"
-  },
-  {
-   "id": "one",
-   "person": "eater1",
-   "at": "@door.1"
-  },
-  {
-   "id": "two",
-   "person": "eater2",
-   "at": "@door.2"
-  },
-  {
-   "id": "three",
-   "person": "eater3",
-   "at": "@door.3"
-  }
- ],
- "cargo": {
-  "id": "hot_pies",
-  "name": "Dob's hot pies",
-  "bump": [
-   1.9,
-   0.08
-  ],
-  "lean": [
-   0.42,
-   0.26
-  ],
-  "cooling": 0.035
- },
  "always": [
   {
-   "since": "deliver",
    "is": "near",
    "actor": "truck",
    "min": 180,
    "hold": 12,
+   "since": "deliver",
    "warn": "Go back to Tomas's pickup",
-   "text": "You abandoned Tomas's pickup with Dob's pies inside."
+   "text": "You abandoned the pickup with Dob's pies inside."
   }
  ],
- "barks": {
-  "hit": [
-   [
-    "dob",
-    "That's hand-cut lattice! I've cut off customers for less!"
-   ],
-   [
-    "candido",
-    "There's filling in my shoe. Hot filling."
-   ]
-  ],
-  "lean": [
-   [
-    "candido",
-    "Flat! Keep 'em flat! I'm wearing half of this one!"
-   ]
-  ],
-  "late": [
-   [
-    "dob",
-    "They're cooling! You hand over a cold pie, you're dead to me!"
-   ]
-  ],
-  "found": [
-   [
-    "eater1",
-    "Still hot! The garage has my vote, man. Are we voting on something?"
-   ],
-   [
-    "eater2",
-    "Dude. I forgot I ordered. Best day of my life."
-   ]
-  ],
-  "again": [
-   [
-    "dob",
-    "Fresh batch. You get one mistake with my product. That was it."
-   ]
-  ]
- },
+ "timer": "Too slow. The pies are cold and Dob is crying into one.",
  "wreck": "You wrecked Tomas's pickup. It smells like apples and a lawsuit.",
- "timer": "Too slow. The pies are cold and Sterling's party is over.",
+ "barks": {
+  "hit": [["candido", "The pies! You animal!"], ["candido", "That was a crust fracture!"]],
+  "lean": [["candido", "They're sliding! Hold the pies with your mind!"]],
+  "late": [["candido", "They're getting cold. Cold pie is just regret."]],
+  "again": [["candido", "Dob's got more pies. Dob always has more pies. It's concerning."]]
+ },
  "steps": [
-  {
-   "id": "meet_dob",
-   "goal": "Meet Candido and Dob at the pie truck in Kendrick Park",
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "dob"
-    }
-   ]
-  },
-  {
-   "id": "jump_oven",
-   "goal": "Hold the jumper clamps while Candido boosts Dob's generator",
-   "checkpoint": true,
-   "say": [
-    [
-     "dob",
-     "Sterling's caterers boxed me in for an hour. Battery's dead. I got three buyers waiting and a giant spiced apple nobody's even seen yet."
-    ],
-    [
-     "candido",
-     "Red's positive. Relax, I ran a fleet, I know what I'm... ow! Shit! See? Fan's spinning. We'll run your three in the pickup, then feed the big one to Blaine's investors."
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "near",
-     "actor": "dob",
-     "max": 4.5,
-     "hold": 4
-    },
-    {
-     "is": "heard"
-    }
-   ]
-  },
+  {"id": "meet", "goal": "Talk to Dob at the pie stand", "need": [{"is": "foot"}, {"is": "talk", "actor": "dob"}]},
   {
    "id": "board",
-   "goal": "Get into Tomas's shop pickup with Candido",
+   "goal": "Load up and get in the pickup",
    "checkpoint": true,
-   "set": {
-    "candido": "ride"
-   },
+   "set": {"candido": "ride"},
    "say": [
-    [
-     "dob",
-     "{door.1}, {door.2}, {door.3}. Then the big apple goes to College Street. Sneaker boy killed my battery. I want his guests hooked."
-    ]
+    ["dob", "Three deliveries. The big one goes to that cracker-eating prick Blaine."],
+    ["candido", "Delivered how, Dob? Say it. From the SKY."]
    ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "aboard",
-     "actor": "candido"
-    }
-   ]
+   "need": [{"is": "in", "actor": "truck"}, {"is": "aboard", "actor": "candido"}]
   },
   {
    "id": "deliver",
-   "goal": "Deliver hot pies to {door.1}, {door.2} and {door.3}",
+   "goal": "Deliver three pies. Ring every door",
    "checkpoint": true,
    "timer": 540,
    "cargo": "load",
    "say": [
-    [
-     "candido",
-     "Three doors, any order, hot and level. The big one's wrapped in my L.A. cashmere, so brake hard and you owe me four hundred bucks."
-    ],
-    [
-     "candido",
-     "Okay, it's acrylic. Guy left it in a car. I waited a month before I wore it. He never even called.",
-     18
-    ],
-    [
-     "dob",
-     "It's Dob. Brake before the turn, not in it. I can hear my crust from here.",
-     48,
-     "slice"
-    ],
-    [
-     "candido",
-     "Every porch we feed is a vote against Blaine. That's not bribery. Bribery is when you can afford it.",
-     86
-    ]
+    ["candido", "Door to door! Don't tip me, tip the pie. Then give me the pie's money."],
+    ["candido", "Last customer answered in slippers and nothing else I want to discuss.", 40]
    ],
    "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "aboard",
-     "actor": "candido"
-    },
-    {
-     "is": "collect",
-     "places": [
-      "@door.1",
-      "@door.2",
-      "@door.3"
-     ],
-     "radius": 9,
-     "stop": true,
-     "hold": 1.5
-    }
-   ],
-   "fail": [
-    {
-     "is": "cargo",
-     "below": 0.15,
-     "text": "You wrecked the pies. Dob won't put his name on that."
-    }
+    {"is": "in", "actor": "truck"},
+    {"is": "aboard", "actor": "candido"},
+    {"is": "collect", "places": ["@door.1", "@door.2", "@door.3"], "radius": 9, "stop": true, "hold": 1.5}
    ]
   },
   {
-   "id": "crash_party",
-   "goal": "Drive the giant apple pie to Sterling's mixer on College Street",
+   "id": "lineup",
+   "goal": "Blaine is throwing a cracker party. Line up on Gray Street",
    "checkpoint": true,
-   "timer": 330,
+   "timer": 0,
    "say": [
-    [
-     "candido",
-     "That's three. Now College Street, before Blaine finishes his slideshow and somebody signs something."
-    ],
-    [
-     "candido",
-     "He's serving flax crackers. To people with checkbooks. One whiff of this and they'll sell him for a fork.",
-     22
-    ]
+    ["candido", "Crackers. He invited people to CRACKERS. This is a mercy mission."],
+    ["candido", "Ramp's ahead, party's past it. Aim the pie at his smug."]
    ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "aboard",
-     "actor": "candido"
-    },
-    {
-     "is": "at",
-     "place": "stop_college",
-     "radius": 11,
-     "stop": true
-    }
-   ],
-   "fail": [
-    {
-     "is": "cargo",
-     "below": 0.12,
-     "text": "You ruined the big pie. Nothing left to crash the party with."
-    }
-   ]
+   "need": [{"is": "in", "actor": "truck"}, {"is": "aboard", "actor": "candido"}, {"is": "at", "place": "ramp_gray_start", "radius": 14}]
+  },
+  {
+   "id": "jump",
+   "goal": "Hit the ramp and deliver by air",
+   "checkpoint": true,
+   "say": [["candido", "FLOOR IT! For pie! For America! For ME!"]],
+   "need": [{"is": "in", "actor": "truck"}, {"is": "air", "min": 0.35, "place": "ramp_gray_land", "radius": 60}]
   },
   {
    "id": "confront",
-   "goal": "Get out and greet Sterling Blaine on College Street",
+   "goal": "Go and see how the party liked it",
    "checkpoint": true,
-   "timer": 0,
-   "cargo": "unload",
-   "set": {
-    "candido": "stand:stop_college"
-   },
-   "say": [
-    [
-     "candido",
-     "Evening! Hot apple pie, free, from Vega & Cousin Auto Repair! Put down the cracker, sir. You've suffered enough."
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "sterling"
-    }
-   ]
+   "toss": true,
+   "bang": "party",
+   "say": [["sterling", "There is APPLE in my INVESTORS!"], ["candido", "You're welcome. Crackers are just bread that gave up."]],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "sterling"}]
   },
   {
-   "id": "toast_choice",
-   "goal": "Help Candido give a toast while Sterling's guests take pie",
+   "id": "toast",
+   "goal": "Say a few words",
    "checkpoint": true,
-   "say": [
-    [
-     "sterling",
-     "This is a private event, Vega. We're discussing parking yields. Remove the pie, or I'll have it towed. And you with it."
-    ],
-    [
-     "candido",
-     "It's a public street, Sterling. And your architect's on his second slice. Go on, driver, say a few words before he cries."
-    ]
-   ],
+   "say": [["sterling", "I'll sue you. I'll sue your pie. I'll sue the RAMP."]],
    "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "near",
-     "actor": "sterling",
-     "max": 9
-    },
-    {
-     "is": "heard"
-    },
+    {"is": "foot"},
+    {"is": "near", "actor": "sterling", "max": 9},
+    {"is": "heard"},
     {
      "is": "answer",
-     "options": [
-      "To hot pie, honest garages and good neighbors.",
-      "Here's to crust. To hell with concrete.",
-      "Free wiper checks tomorrow. Bring your own car."
-     ]
-    }
-   ]
-  },
-  {
-   "id": "reboard",
-   "goal": "Get back into the shop pickup with Candido",
-   "checkpoint": true,
-   "set": {
-    "candido": "ride",
-    "sterling": "gone"
-   },
-   "say": [
-    [
-     "sterling",
-     "Enjoy it, Vega. Tomorrow at five the board votes to condemn your cousin's garage. I've already picked the asphalt."
-    ],
-    [
-     "candido",
-     "He's got pie on his lapel and nobody's telling him. Get in. We have to tell Tomas."
-    ]
-   ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "aboard",
-     "actor": "candido"
+     "options": ["To Blaine. Finally something sweet on him.", "Dob delivers. Tip your driver.", "Is anyone eating those crackers?"]
     }
    ]
   },
   {
    "id": "home",
-   "goal": "Drive Candido and the pickup back to the Boltwood Walk garage",
+   "goal": "Get out of there before the lawyers",
    "checkpoint": true,
-   "say": [
-    [
-     "candido",
-     "Tomorrow at five. Great. We came in with a pie and left with an execution date."
-    ],
-    [
-     "candido",
-     "Tomas asked this morning when I'm flying back to L.A. I said soon. I haven't looked at a flight all week. Don't make it weird.",
-     20
-    ]
-   ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "aboard",
-     "actor": "candido"
-    },
-    {
-     "is": "at",
-     "place": "cover",
-     "radius": 11,
-     "stop": true
-    }
-   ]
+   "set": {"candido": "ride", "sterling": "gone"},
+   "say": [["candido", "Did you see his face? There was a whole lattice on it."]],
+   "need": [{"is": "in", "actor": "truck"}, {"is": "aboard", "actor": "candido"}, {"is": "at", "place": "cover", "radius": 11, "stop": true}]
   }
  ],
- "ending": [
-  [
-   "tomas",
-   "Dob called. Blaine's sound guy bought two calendars and booked a muffler. First useful party you ever ruined."
-  ],
-  [
-   "candido",
-   "Five o'clock tomorrow, the board decides if we're a garage or a parking lot. Get some sleep. I'll lie there and sweat."
-  ]
- ],
- "bonus": [
-  {
-   "text": "Pies stayed above 65 percent",
-   "cargo": 0.65
-  },
-  {
-   "text": "First try",
-   "fails": 0
-  }
- ]
+ "bonus": [{"text": "Pies stayed above 60 percent", "cargo": 0.6}, {"text": "Done on the first try", "fails": 0}],
+ "ending": [["tomas", "I got a call. A pie came out of the sky."], ["candido", "Act of God. God drives badly."]]
 }

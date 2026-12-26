@@ -297,7 +297,7 @@ namespace Amherst
             bool show=c!=null&&friend14!=null&&(aboard14||(c.lane-player).sqrMagnitude<48*48&&Valley.Visible(data.spans.Position(c.lane,c.deck,.9f),3));
             if(!show){if(driverSeat14!=null&&driverSeat14.gameObject.activeSelf)driverSeat14.gameObject.SetActive(false);return;}
             int want=friend14.drives.driver;
-            if(want<0||want>2)want=driverId14>=0&&driverId14!=traveler?driverId14:(traveler+1)%travelers.Length;
+            if(want<0||want>2)want=driverId14>=0&&driverId14!=traveler?driverId14:(traveler+1)%3;
             if(driver14==null||driverId14!=want){
                 CabinDispose14();
                 driverSeat14=new GameObject("Friend at the wheel").transform;
