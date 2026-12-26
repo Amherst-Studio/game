@@ -528,27 +528,24 @@ namespace Amherst
         }
 
         void Radio15DrawWheel(){
+            Color ink=new Color(.045f,.092f,.136f),glass=new Color(.025f,.055f,.082f,.82f),milk=new Color(1,.956f,.838f),
+                gold=new Color(1,.745f,.234f),muted=new Color(.68f,.765f,.77f);
             float cx=radio15W*.5f,cy=radio15H*.5f;
-            Radio15Fill(cx-176,cy-176,352,352,new Color(.018f,.03f,.044f,.55f));
+            Radio15Fill(0,0,radio15W,radio15H,new Color(0,0,0,.35f));
             int slots=Radio15Slots();
-            if(radio15DialCount<=0){
-                Radio15Text("Radio off",cx-90,cy-14,180,28,18,new Color(1,.956f,.838f),radio15Bold,TextAnchor.MiddleCenter);
-                return;
-            }
-            for(int i=0;i<slots;i++){
-                float a0=i/(float)slots*Mathf.PI*2-Mathf.PI/slots;
-                float a1=(i+1)/(float)slots*Mathf.PI*2-Mathf.PI/slots;
+            for(int i=0;i<slots&&radio15DialCount>0;i++){
+                float turn=i/(float)slots*Mathf.PI*2;
+                float x=cx+Mathf.Sin(turn)*205-76,y=cy-Mathf.Cos(turn)*140-21;
                 bool hot=i==radio15Pick;
-                Color c=i==0?new Color(.45f,.48f,.52f):radio15Book[radio15Dial[i-1]].Dial;
-                if(!hot)c=Color.Lerp(c,new Color(.08f,.1f,.12f),.45f);
-                float mid=(a0+a1)*.5f;
-                float rx=cx+Mathf.Sin(mid)*108,ry=cy-Mathf.Cos(mid)*108;
-                Radio15Fill(rx-46,ry-16,92,32,new Color(c.r,c.g,c.b,hot?.92f:.72f));
-                string name=i==0?"Off":radio15Book[radio15Dial[i-1]].Name;
-                Radio15Text(name,rx-46,ry-16,92,32,12,hot?new Color(.045f,.092f,.136f):new Color(1,.956f,.838f),radio15Bold,TextAnchor.MiddleCenter);
+                Radio15Fill(x,y,152,42,hot?gold:glass);
+                Radio15Fill(x,y,3,42,i==0?muted:radio15Book[radio15Dial[i-1]].Dial);
+                Radio15Text(i==0?"Radio off":radio15Book[radio15Dial[i-1]].Name,x+3,y,149,42,15,hot?ink:milk,radio15Bold,TextAnchor.MiddleCenter);
             }
-            string now=radio15Pick<=0||radio15Pick>radio15DialCount?"Off":radio15Book[radio15Dial[radio15Pick-1]].Name;
-            Radio15Text(now,cx-90,cy-14,180,28,18,new Color(1,.956f,.838f),radio15Bold,TextAnchor.MiddleCenter);
+            bool off=radio15Pick<=0||radio15Pick>radio15DialCount;
+            int at=off?-1:radio15Dial[radio15Pick-1];
+            Radio15Fill(cx-118,cy-29,236,58,glass);
+            Radio15Text(off?"Radio off":radio15Book[at].Name,cx-112,cy-25,224,28,19,gold,radio15Bold,TextAnchor.MiddleCenter);
+            Radio15Text(off?"":radio15Book[at].Tag,cx-112,cy+2,224,20,13,milk,radio15Normal,TextAnchor.MiddleCenter);
         }
 
         void Radio15Fill(float x,float y,float w,float h,Color c){
