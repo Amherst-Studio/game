@@ -77,7 +77,7 @@ namespace Amherst
         Transform Missions13Part(Transform parent,Mesh mesh,Vector3 at,Vector3 size,Color c,bool glow=false,Vector3 turn=default){
             var part=new GameObject("part");
             part.AddComponent<MeshFilter>().sharedMesh=mesh;
-            part.AddComponent<MeshRenderer>().sharedMaterial=Missions13Ink(c,glow);
+            part.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=Missions13Ink(c,glow);
             var t=part.transform;
             t.SetParent(parent,false);t.localPosition=at;t.localScale=size;t.localRotation=Quaternion.Euler(turn);
             return t;

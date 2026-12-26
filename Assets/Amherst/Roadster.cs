@@ -82,7 +82,7 @@ namespace Amherst
                 var obj=new GameObject(part.mesh.name);
                 obj.layer=8;
                 obj.AddComponent<MeshFilter>().sharedMesh=part.mesh;
-                obj.AddComponent<MeshRenderer>().sharedMaterial=CarSurface(part.mesh,assembly,key,true,CarFinish(key));
+                obj.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=CarSurface(part.mesh,assembly,key,true,CarFinish(key));
                 obj.transform.SetParent(root,false);
                 // Only the red calipers (116, 216, 316, 416) hang from the
                 // steering knuckle. Leave the discs and hubs on the rolling axle.

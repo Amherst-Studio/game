@@ -300,7 +300,7 @@ namespace Amherst
                 var go=new GameObject("Shop light");
                 go.transform.SetParent(transform,false);
                 go.AddComponent<MeshFilter>().sharedMesh=shops15Blob;
-                var r=go.AddComponent<MeshRenderer>();
+                var r=go.AddComponent<MeshRenderer>().Unbounced();
                 r.sharedMaterial=shops15Glow;
                 r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 go.SetActive(false);

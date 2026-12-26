@@ -174,7 +174,7 @@ namespace Amherst {
                     var child=new GameObject(slots[piece.slot].name+" lod"+l);
                     child.transform.SetParent(parts[piece.part],false);
                     child.AddComponent<MeshFilter>().sharedMesh=mesh;
-                    var renderer=child.AddComponent<MeshRenderer>();
+                    var renderer=child.AddComponent<MeshRenderer>().Unbounced();
                     renderer.sharedMaterial=!pack.slotGlass[piece.slot]&&TriumphSolid(lod,piece)?TriumphSolidMaterial(mats[piece.slot],lod,piece):mats[piece.slot];
                     renderer.shadowCastingMode=pack.slotGlass[piece.slot]?ShadowCastingMode.Off:ShadowCastingMode.On;
                     lodRender[l].Add(renderer);
