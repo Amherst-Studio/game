@@ -6,13 +6,14 @@ namespace Amherst
 {
     // Higher curbs, so that streets read as narrower. The curbs and walks are baked into the map; while a tile is read,
     // everything that stands a little above the ground beside a road is lifted by a share of its own height: curb, walk
-    // and the feet of posts together, so nothing comes apart. The lift ends 5 m from the asphalt, where the doors begin.
+    // and the feet of posts together, so nothing comes apart. The usual 6 cm become 11, a full 15 cm curb gains 5.
+    // The lift ends 5 m from the asphalt, where the doors begin.
     // Walkers and wheels follow by themselves, because they stand on the same triangles. -nokerb17 leaves the map as baked,
     // -kerb17 <share> tries another height. Runs on the loading thread.
     static class Kerb17
     {
         const float Full=2.2f,End=5;            // metres from the edge of the road
-        const float Low=.16f,High=.5f;          // height above the ground: full share up to Low, none from High on
+        const float High=.24f;                  // height above the ground from which nothing moves
         const int Grid=16;                      // metres of a search square
         static readonly object gate=new object();
         static WorldData known;
@@ -22,7 +23,7 @@ namespace Amherst
 
         static float Share(){
             if(share>=0)return share;
-            float s=Valley.Off("kerb17")||Valley.Classic?0:.45f;
+            float s=Valley.Off("kerb17")||Valley.Classic?0:1;
             var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-kerb17");
             if(at>=0&&at+1<args.Length&&float.TryParse(args[at+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float v))s=Mathf.Clamp01(v);
             return share=s;
@@ -86,10 +87,10 @@ namespace Amherst
                 float up=v[i].y-data.Height(map);
                 if(up<=.015f||up>=High)continue;
                 edge=Mathf.Lerp(Mathf.Lerp(edge,At(x+1,y),fx),Mathf.Lerp(At(x,y+1),At(x+1,y+1),fx),fy);
-                float add=k*(up<=Low?up:Low*(High-up)/(High-Low))*(1-Mathf.SmoothStep(0,1,(edge-Full)/(End-Full)));
+                float add=k*up*(1-up/High)*(1-Mathf.SmoothStep(0,1,(edge-Full)/(End-Full)));
                 if(add<=0)continue;
                 v[i].y+=add;
-                if(up>.06f&&up<=Low&&edge<.6f){lifted++;sum+=add;before+=up;}
+                if(up>.05f&&up<=.17f&&edge<.6f){lifted++;sum+=add;before+=up;}
             }
             if(Valley.Testing)lock(gate){Lifted+=lifted;Sum+=sum;Before+=before;}
         }
