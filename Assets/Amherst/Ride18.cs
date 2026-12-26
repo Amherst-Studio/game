@@ -18,7 +18,7 @@ namespace Amherst
         readonly List<float> ride18Second=new List<float>(256);
         readonly StringBuilder ride18Text=new StringBuilder(8192);
         readonly FrameTiming[] ride18Timing=new FrameTiming[1];
-        string ride18File;float ride18Span,ride18Cpu,ride18Gpu;double ride18Next;int ride18Swept,ride18Events;bool ride18Off;
+        float ride19Dt,ride19Jump;Vector2 ride19Seen,ride19Before;int ride19Even;string ride18File;float ride18Span,ride18Cpu,ride18Gpu;double ride18Next;int ride18Swept,ride18Events;bool ride18Off;
         static string Ride18(float v,string form="F1")=>v.ToString(form,CultureInfo.InvariantCulture);
         // Every frame of play, from Update; the frame that has just ended took "seconds".
         void Ride18Frame(float seconds){
@@ -30,7 +30,7 @@ namespace Amherst
                 for(int i=0;i<old.Length-11;i++)File.Delete(old[i]);
                 ride18File=Path.Combine(folder,"ride-"+DateTime.Now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+".csv");
                 ride18Text.Append(FormattableString.Invariant($"# {Screen.width}x{Screen.height} preset {gfx15.preset} gi {gfx15.gi} shadow {gfx15.shadow} plants {gfx15.plants} sync {gfx15.sync} limit {gfx15.limit}\n"));
-                ride18Text.Append("clock,x,y,heading,speed,walking,frames,mean,worst,over25,over50,cpu,gpu,events,sweeps,hour,weather,megabytes\n");
+                ride18Text.Append("clock,x,y,heading,speed,walking,frames,mean,worst,over25,over50,cpu,gpu,events,sweeps,hour,weather,megabytes,sync,uneven,jump\n");
                 ride18Next=Time.realtimeSinceStartupAsDouble+5;ride18Swept=GC.CollectionCount(0);
             }catch(Exception e){ride18Off=true;Debug.LogWarning("AMHERST rides off: "+e.Message);return;}
             ride18Second.Add(seconds*1000);ride18Span+=seconds;ride18Events|=town.StreamEvents;
@@ -38,6 +38,13 @@ namespace Amherst
             if(FrameTimingManager.GetLatestTimings(1,ride18Timing)>0){
                 ride18Cpu+=(float)(ride18Timing[0].cpuMainThreadFrameTime-ride18Timing[0].cpuMainThreadPresentWaitTime);ride18Gpu+=(float)ride18Timing[0].gpuFrameTime;
             }
+            // How far the car on the screen leaves its even path, in pixels of a 1080 line picture, and uneven pictures.
+            if(!walking&&lens!=null&&car!=null){
+                Vector2 seen=lens.WorldToViewportPoint(car.position);seen=new Vector2(seen.x*1920,seen.y*1080);
+                if(ride18Second.Count>2)ride19Jump=Mathf.Max(ride19Jump,(seen-2*ride19Seen+ride19Before).magnitude);
+                ride19Before=ride19Seen;ride19Seen=seen;
+            }
+            if(ride18Second.Count>1&&Mathf.Abs(ride18Second[^1]-ride18Second[^2])>4)ride19Even++;
             if(ride18Span<1)return;
             int n=ride18Second.Count,over=0,far=0;float worst=0;
             foreach(float ms in ride18Second){worst=Mathf.Max(worst,ms);if(ms>25)over++;if(ms>50)far++;}
@@ -45,7 +52,7 @@ namespace Amherst
             ride18Text.Append(Ride18(Time.realtimeSinceStartup)).Append(',').Append(Ride18(player.x)).Append(',').Append(Ride18(player.y)).Append(',').Append(Ride18(heading,"F3")).Append(',')
                 .Append(Ride18(speed)).Append(',').Append(walking?1:0).Append(',').Append(n).Append(',').Append(Ride18(ride18Span*1000/n)).Append(',').Append(Ride18(worst)).Append(',').Append(over).Append(',')
                 .Append(far).Append(',').Append(Ride18(ride18Cpu/n)).Append(',').Append(Ride18(ride18Gpu/n)).Append(',').Append(ride18Events).Append(',').Append(swept-ride18Swept).Append(',')
-                .Append(Ride18(Valley.Hour)).Append(',').Append(weather).Append(',').Append(UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong()>>20).Append('\n');
+                .Append(Ride18(Valley.Hour)).Append(',').Append(weather).Append(',').Append(UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong()>>20).Append(',').Append(QualitySettings.vSyncCount).Append(',').Append(ride19Even).Append(',').Append(Ride18(ride19Jump)).Append('\n');ride19Even=0;ride19Jump=0;
             ride18Second.Clear();ride18Span=ride18Cpu=ride18Gpu=0;ride18Events=0;ride18Swept=swept;
             if(Time.realtimeSinceStartupAsDouble<ride18Next)return;
             ride18Next=Time.realtimeSinceStartupAsDouble+5;

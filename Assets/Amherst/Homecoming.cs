@@ -501,7 +501,7 @@ namespace Amherst
             else FrameInterval(updateStart,elapsed);
             Ride18Frame(elapsed);
             // Keep the existing stall cap and the original film/QA clock.
-            float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:elapsed*Time.timeScale);
+            float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:Pace19Even(elapsed)*Time.timeScale);ride19Dt=dt;
             BeginHooks(dt,elapsed);
             Coop16Pre(dt);
             bool coop16Typed=typing&&Coop16Runs;
