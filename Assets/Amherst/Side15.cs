@@ -434,34 +434,21 @@ namespace Amherst
             m.vertices=v;m.triangles=t;m.RecalculateNormals();m.RecalculateBounds();return m;
         }
 
-        internal const float Side15RampLen=9f,Side15RampWide=3.6f,Side15RampHigh=1.6f,Side15RampCurve=3f;
-        internal const float Side15RampLipDeg=12f;
-
-        // Rise along the 9 m deck: circular ease from a flat start, then a straight climb to the lip.
+        // One even arc: at 57 mph a 58 m radius asks 1.1 g of the springs. Tighter, and the nose digs in.
+        internal const float Side15RampLen=13f,Side15RampWide=4.2f,Side15RampRadius=58f;
         internal static float Side15RampRise(float s){
-            float lip=Side15RampLipDeg*Mathf.Deg2Rad;
-            float radius=Side15RampCurve/Mathf.Sin(lip);
-            float curveH=radius*(1f-Mathf.Cos(lip));
-            float rawEnd=curveH+(Side15RampLen-Side15RampCurve)*Mathf.Tan(lip);
-            float scale=rawEnd>1e-4f?Side15RampHigh/rawEnd:1f;
-            if(s<=0)return 0;
-            if(s>=Side15RampLen)return Side15RampHigh;
-            float y;
-            if(s<Side15RampCurve){
-                float ang=Mathf.Asin(Mathf.Clamp(s/radius,-1f,1f));
-                y=radius*(1f-Mathf.Cos(ang));
-            }else y=curveH+(s-Side15RampCurve)*Mathf.Tan(lip);
-            return y*scale;
+            s=Mathf.Clamp(s,0,Side15RampLen);
+            return Side15RampRadius-Mathf.Sqrt(Side15RampRadius*Side15RampRadius-s*s);
+        }
+        // Tilted with the road, its front edge just under the surface. The collider and the picture both stand here.
+        internal static void Side15RampPose(WorldData data,Vector2 lip,Vector2 dir,out Vector3 at,out Quaternion turn){
+            var low=data.World(lip-dir*Side15RampLen,-.015f);var high=data.World(lip,-.015f);
+            at=(low+high)*.5f;turn=Quaternion.LookRotation(high-low,Vector3.up);
         }
 
-        internal static float Side15RampLipSlope(){
-            float a=Side15RampRise(Side15RampLen-.04f),b=Side15RampRise(Side15RampLen);
-            return Mathf.Atan2(b-a,.04f);
-        }
-
-        // Wooden kicker: low at -Z, lip at +Z, 9 m long, 3.6 m wide, 1.6 m high, closed sides.
+        // Wooden kicker: low at -Z, lip at +Z, 13 m long, 4.2 m wide, 1.5 m high, closed sides.
         static Mesh Side15RampMesh(){
-            const int slices=18;
+            const int slices=26;
             float hw=Side15RampWide*.5f,len=Side15RampLen;
             int n=slices+1;
             var v=new Vector3[n*4+8];

@@ -628,6 +628,16 @@ namespace Amherst
                 Debug.Log($"AMHERST sidejobs jump {n} {(ok?"GOOD":"BAD")} {side15JumpName[k]} at {at.x:F1},{at.y:F1} closest {closest:F1} m, aside {aside:F1}, {top:F0} mph, {air:F2} s in the air, paid {side15JumpBit[k]!=0}, upright {up:F2}");
             }
             line(good==total,"every jump pays and lands upright",good+" of "+total);
+            // Traffic has to get past a ramp without touching it, both ways.
+            for(int k=0,done=0;scout==null&&k<Side15JumpCount&&done<3;k++){
+                var dir=WorldData.Direction(side15JumpHead[k]);
+                game.Side15ProbeSet(side15JumpAt[k]+dir*70f,side15JumpHead[k]);
+                for(int w=0;w<20||game.Side15Loading;w++)yield return null;
+                if(!game.Side15ProbeCar(side15JumpAt[k]-dir*62f,dir))continue;
+                done++;float gap=99,past=-99;
+                for(float t=0;t<22&&past<12;t+=Time.deltaTime){yield return null;if(!game.Side15ProbeCarSee(side15JumpAt[k],dir,ref gap,ref past))break;}
+                line(gap>.1f&&past>0,"traffic goes round ramp "+k,$"gap {gap:F2} m, past {past:F1} m");
+            }
             line(game.StreetCash>cash,"jump paid",game.StreetCash+" "+cash+" "+side15JumpsFound);
         }
 
