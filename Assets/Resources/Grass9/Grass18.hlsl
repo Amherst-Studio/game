@@ -1,4 +1,5 @@
-#pragma target 4.5   // for the buffer in Patch18.hlsl; the graph includes this file with its pragmas
+// For the buffer in Patch18.hlsl. The graph includes this file with its pragmas.
+#pragma target 4.5
 #ifndef GRASS18_INCLUDED
 #define GRASS18_INCLUDED
 // Grass blades of Grass18.cs: Grass9.hlsl's shapes and colours, with each tuft's place read from the patch's buffer.
