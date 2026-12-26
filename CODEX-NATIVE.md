@@ -15,3 +15,14 @@ Rules
 - A shader that is only found by name at run time must be kept in the build: use a material in Resources.
 - The repository is public: no names of people, addresses or keys.
 - Write REPORT-<job>.md: what each surface uses now, what looks different, what you could not check.
+
+# Second round: Unity's own functions instead of our own code
+
+- Base: branch feature/urp-native, plants, water, effects, houses, landmarks and cars are already on Unity's shaders.
+- Read how the game works before you replace something. The game must behave the same unless your job says otherwise.
+- Hand-made buildings are never moved, reshaped or recoloured.
+- Every new look gets a command line switch to turn it off (Valley.Off("name")), so both can be compared.
+- 60 frames a second on an M1 Pro with 16 GB. No work each frame that Unity does by itself.
+- Touch only the files of your job and keep changes in shared files (Neighborhood.cs, Hooks.cs, Homecoming.cs) as small as possible: other jobs run at the same time.
+- Assets that only the editor can make: write an editor function that makes them, and call it from BuildAmherst.Ready().
+- No downloads, no new packages beyond those that ship with the editor.
