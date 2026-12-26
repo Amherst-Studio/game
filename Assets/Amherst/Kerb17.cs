@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Amherst
+{
+    // Higher curbs, so that streets read as narrower. The curbs and walks are baked into the map; while a tile is read,
+    // everything that stands a little above the ground beside a road is lifted by a share of its own height: curb, walk
+    // and the feet of posts together, so nothing comes apart. The lift ends 5 m from the asphalt, where the doors begin.
+    // Walkers and wheels follow by themselves, because they stand on the same triangles. -nokerb17 leaves the map as baked,
+    // -kerb17 <share> tries another height. Runs on the loading thread.
+    static class Kerb17
+    {
+        const float Full=2.2f,End=5;            // metres from the edge of the road
+        const float Low=.16f,High=.5f;          // height above the ground: full share up to Low, none from High on
+        const int Grid=16;                      // metres of a search square
+        static readonly object gate=new object();
+        static WorldData known;
+        static Dictionary<Vector2Int,List<(WorldData.Road road,int index)>> near;
+        static float share=-1;
+        internal static int Lifted;internal static double Sum,Before;     // for the log of a test run
+
+        static float Share(){
+            if(share>=0)return share;
+            float s=Valley.Off("kerb17")||Valley.Classic?0:.45f;
+            var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-kerb17");
+            if(at>=0&&at+1<args.Length&&float.TryParse(args[at+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float v))s=Mathf.Clamp01(v);
+            return share=s;
+        }
+        // Every piece of road, in squares, once for the whole map. A tile's own list ends at its border and would leave a step there.
+        static void Index(WorldData data){
+            lock(gate){
+                if(known==data)return;
+                var made=new Dictionary<Vector2Int,List<(WorldData.Road,int)>>(32768);
+                foreach(var road in data.roads)for(int i=1;i<road.points.Length;i++){
+                    Vector2 a=road.points[i-1],b=road.points[i];
+                    float reach=Mathf.Max(WorldData.HalfRoad(road,i,0),WorldData.HalfRoad(road,i,1))+End+1.5f;
+                    int x0=Mathf.FloorToInt((Mathf.Min(a.x,b.x)-reach)/Grid),x1=Mathf.FloorToInt((Mathf.Max(a.x,b.x)+reach)/Grid);
+                    int y0=Mathf.FloorToInt((Mathf.Min(a.y,b.y)-reach)/Grid),y1=Mathf.FloorToInt((Mathf.Max(a.y,b.y)+reach)/Grid);
+                    for(int x=x0;x<=x1;x++)for(int y=y0;y<=y1;y++){
+                        // Long slanted pieces touch few of the squares in their box.
+                        var middle=new Vector2((x+.5f)*Grid,(y+.5f)*Grid);
+                        if(Away(middle,a,b,out _)>reach+Grid*.7072f)continue;
+                        var key=new Vector2Int(x,y);
+                        if(!made.TryGetValue(key,out var list))made[key]=list=new List<(WorldData.Road,int)>(8);
+                        list.Add((road,i));
+                    }
+                }
+                near=made;known=data;
+            }
+        }
+        static float Away(Vector2 p,Vector2 a,Vector2 b,out float t){
+            var ab=b-a;
+            t=Mathf.Clamp01(Vector2.Dot(p-a,ab)/Mathf.Max(.0001f,ab.sqrMagnitude));
+            return (a+ab*t-p).magnitude;
+        }
+        static float Edge(Vector2 p){
+            if(!near.TryGetValue(new Vector2Int(Mathf.FloorToInt(p.x/Grid),Mathf.FloorToInt(p.y/Grid)),out var list))return End+1;
+            float best=End+1;
+            foreach(var (road,i) in list){
+                float d=Away(p,road.points[i-1],road.points[i],out float t);
+                best=Mathf.Min(best,d-WorldData.HalfRoad(road,i,t));
+            }
+            return best;
+        }
+        // The distance is worked out on a one-metre lattice of the whole map and is the same from both sides of a tile's border.
+        internal static void Raise(Vector3[] v,int count,WorldData data,Vector2Int cell){
+            float k=Share();if(k<=0)return;
+            Index(data);
+            const int side=(int)WorldData.Size+17;
+            var origin=WorldData.Origin(cell)-Vector2.one*8;
+            var away=new float[side*side];                // distance + 1000 once known
+            float At(int x,int y){
+                float d=away[y*side+x];
+                if(d==0)away[y*side+x]=d=Edge(origin+new Vector2(x,y))+1000;
+                return d-1000;
+            }
+            int lifted=0;double sum=0,before=0;
+            for(int i=0;i<count;i++){
+                var map=new Vector2(v[i].x,-v[i].z);
+                var q=map-origin;
+                if(q.x<0||q.y<0||q.x>=side-1||q.y>=side-1)continue;
+                int x=(int)q.x,y=(int)q.y;float fx=q.x-x,fy=q.y-y;
+                float edge=At(x,y);
+                if(edge>End+2)continue;
+                float up=v[i].y-data.Height(map);
+                if(up<=.015f||up>=High)continue;
+                edge=Mathf.Lerp(Mathf.Lerp(edge,At(x+1,y),fx),Mathf.Lerp(At(x,y+1),At(x+1,y+1),fx),fy);
+                float add=k*(up<=Low?up:Low*(High-up)/(High-Low))*(1-Mathf.SmoothStep(0,1,(edge-Full)/(End-Full)));
+                if(add<=0)continue;
+                v[i].y+=add;
+                if(up>.06f&&up<=Low&&edge<.6f){lifted++;sum+=add;before+=up;}
+            }
+            if(Valley.Testing)lock(gate){Lifted+=lifted;Sum+=sum;Before+=before;}
+        }
+        internal static string Line()=>Lifted==0?"AMHERST kerb17 nothing lifted":FormattableString.Invariant(
+            $"AMHERST kerb17 {Lifted} curb points, {Before/Lifted*100:F1} cm high before, {(Before+Sum)/Lifted*100:F1} cm now");
+    }
+}
