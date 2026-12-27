@@ -930,6 +930,7 @@ namespace Amherst
             if(!Solid18.New)return;
             foreach(var batch in block.elements){
                 int id=batch.Key;var poses=batch.Value;
+                if(id<0&&id>=-3&&poses.Count>0)(block.solid18??=new Dictionary<int,Solid18.Part>())[id]=StandHardware18(block,id,poses);
                 if(!Stands18(id)||poses.Count==0)continue;
                 var mesh=models[id];var paint=walls;
                 // One material for the mailboxes from the start: the night shade (Rain9.cs) then only changes its colour.
@@ -1097,21 +1098,18 @@ namespace Amherst
                 if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds))continue;
                 if(!jobs21&&!testHideTrees)GatherGrove(kv.Value.grove,eye);Load13.Next(Load13.DrawGrove,ref t21);
                 foreach(var post in kv.Value.indicators)DrawWalk(post);
-                foreach(var l in kv.Value.lights)
-                    visible[l.color==l.approach.Aspect(RoadTime)?-6-l.color:-5].Add(l.pose);
                 Load13.Next(Load13.DrawWayside,ref t21);
                 if(kv.Value.fixedCars!=null)
                     foreach(var car in kv.Value.fixedCars)
                         fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
                 foreach(var batch in kv.Value.elements){
-                    if(SharedHouse(batch.Key)||StandsInBlock(batch.Key))continue;
+                    if(batch.Key<0||SharedHouse(batch.Key)||StandsInBlock(batch.Key))continue;
                     if(batch.Key>=44&&batch.Key<50){
                         foreach(var pose in batch.Value)Parked(batch.Key-44,pose,eye);
                         continue;
                     }
                     if(!visible.TryGetValue(batch.Key,out var elements))visible.Add(batch.Key,elements=new List<Matrix4x4>());
-                    if(batch.Key<0)elements.AddRange(batch.Value);
-                    else{
+                    {
                         var box=localBoxes[batch.Key];
                         int stands=kv.Value.solid18!=null&&kv.Value.solid18.TryGetValue(batch.Key,out var part)?part.Made:0;
                         for(int i=stands;i<batch.Value.Count;i++){var m=batch.Value[i];if(InView(box,m))elements.Add(m);}
@@ -1134,7 +1132,6 @@ namespace Amherst
                 while(start<batch.Value.Count){
                     int count=Mathf.Min(buffer.Length,batch.Value.Count-start);
                     batch.Value.CopyTo(start,buffer,0,count);
-                    if(batch.Key<0){DrawHardware(batch.Key,count);start+=count;continue;}
                     if(batch.Key>=trimStart){RenderTrimmed(batch.Key,count);start+=count;continue;}
                     bool horizonTree=batch.Key>=highResLeaves+36&&batch.Key<brushStart;
                     bool trunk=(horizonTree&&batch.Key<highResLeaves+54)||(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<highResLeaves);
