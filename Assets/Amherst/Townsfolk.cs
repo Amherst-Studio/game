@@ -265,7 +265,7 @@ namespace Amherst
                 if(Valley.Hash01(serial,31)>keep)continue;
                 if(!anywhere&&d<90&&Valley.Visible(data.World(p,1),1.5f))continue;   // popin21: the ring reaches 90 m, so hide up to there (was 75)
                 if(StreetLife&&(ParkedAt(p,.3f)||folkWalks.Kind(p)==FolkWalks.None))continue;
-                if(!Folk9Roomy(p)||!FolkFree(p,2.3f)||FolkBestRun(p,out float bearing)<5||town.Blocked(p,.25f))continue;
+                if(!Folk9Roomy(p)||!FolkFree(p,2.3f)||FolkBestRun(p,out float bearing)<5||town.Blocked(p,.25f)||Rally21Closed(p,4))continue;
                 if(Valley.Hash01(serial,5)<.5f)bearing+=Mathf.PI;
                 if(FolkRun(p,Direction(bearing),3)<1.5f)bearing+=Mathf.PI;
                 int slot=FolkSlot();
@@ -485,6 +485,7 @@ namespace Amherst
         }
         // A step that would take someone further into a post, bin or bench.
         bool FolkBumps(Vector2 from,Vector2 to){
+            if(Rally21Bars(from,to))return true;
             if(!StreetLife)return false;
             propScratch.Clear();KerbsideProps.Near(to,.14f,propScratch);
             foreach(var hit in propScratch)if((to-hit.position).sqrMagnitude<(from-hit.position).sqrMagnitude)return true;

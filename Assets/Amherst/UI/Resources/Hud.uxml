@@ -16,6 +16,7 @@
         <ui:VisualElement name="missions" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="players" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="messages" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="rooms" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="pad" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="loading" class="layer" picking-mode="Ignore" />
         <ui:Label name="ruler" picking-mode="Ignore" enable-rich-text="false" />

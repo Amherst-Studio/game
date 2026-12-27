@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Amherst
 {
-    public enum Drive10Surface { Asphalt, Gravel, Grass, Sand }
+    public enum Drive10Surface { Asphalt, Gravel, Grass, Sand, Mud }
 
     // Our own tyres and body over the four wheel contacts. The WheelColliders keep the contact
     // and the springs; their friction is zero and every ground force comes from here. -nodrive10
@@ -50,8 +50,9 @@ namespace Amherst
         // Counter-steer help: the front wheels lean towards where the car is really going.
         void Drive10Assist(float limit){
             if(!Drive10On)return;
-            float slide=Drive10Slide(),over=Mathf.Abs(slide)-Drive10CounterFrom;
-            if(over<=0)return;
+            float slide=Drive10Slide(),over=Mathf.Abs(slide)-(tune18.Rally?8:Drive10CounterFrom);
+            // Rally cars: no help while the player steers into the slide.
+            if(over<=0||tune18.Rally&&rackDirection*slide<0)return;
             // The player's own correction gets the lock the slide needs.
             if(steering*slide>0)steerDegrees=steering*Mathf.Max(limit,Mathf.Min(Mathf.Abs(slide)*1.1f,32));
             float most=Mathf.Max(37,tune18.SteerMax+2);
@@ -67,6 +68,7 @@ namespace Amherst
                 case Drive10Surface.Gravel:grip=Mathf.Lerp(.66f,.6f,wet);peak=2.2f;shape=1.22f;rolling=.035f;break;
                 case Drive10Surface.Grass:grip=Mathf.Lerp(.56f,.42f,wet);peak=1.9f;shape=1.26f;rolling=.06f;break;
                 case Drive10Surface.Sand:grip=.55f;peak=2.4f;shape=1.15f;rolling=.11f;break;
+                case Drive10Surface.Mud:grip=Mathf.Lerp(.52f,.4f,wet);peak=3;shape=1.6f;rolling=.07f;break;
                 default:grip=Mathf.Lerp(1,Drive10WetGrip,wet);rolling=.013f;break;
             }
         }
@@ -74,6 +76,7 @@ namespace Amherst
             if(drive10Forced>=0)return (Drive10Surface)drive10Forced;
             if(drive10OnPad)return Drive10Surface.Asphalt;
             if(floor!=null)return Drive10Surface.Asphalt;
+            if(UnderDrive21(at,out var stage))return stage;
             var p=new Vector2(at.x,-at.z);
             var patch=town.Tile(p);Color32 c=patch?.At(p)??default;
             if(patch!=null&&RuralGround.IsLoose(patch,p-WorldData.Origin(patch.cell)))return Drive10Surface.Gravel;
@@ -106,7 +109,7 @@ namespace Amherst
             drive10Wetness=Mathf.Clamp01(Mathf.Max(rain,Valley.Wet));
             float kicked=crash8Hot>1.7f&&crash8LastDv>3?.55f:1;
             chassis.angularDamping=Mathf.Min(chassis.angularDamping,row.SpinDamping);
-            float pressed=Mathf.Lerp(1,drive10Fast,Mathf.SmoothStep(0,1,(Mathf.Abs(u)-12)/20));
+            float pressed=row.Rally?1:Mathf.Lerp(1,drive10Fast,Mathf.SmoothStep(0,1,(Mathf.Abs(u)-12)/20));
             // The extra pull acts at the height of the weight, so it does not tip tall cars over.
             float sideHeight=row.Com.Y-(row.Com.Y-row.LatHeight)/pressed;
             // Contacts and anti-roll bars.
@@ -114,6 +117,7 @@ namespace Amherst
             bool g0=tires[0].GetGroundHit(out h0),g1=tires[1].GetGroundHit(out h1),g2=tires[2].GetGroundHit(out h2),g3=tires[3].GetGroundHit(out h3);
             float barFront=g0&&g1?(Drive10Travel(tires[0],in h0)-Drive10Travel(tires[1],in h1))*row.Bar[0]:0;
             float barRear=g2&&g3?(Drive10Travel(tires[2],in h2)-Drive10Travel(tires[3],in h3))*row.Bar[1]:0;
+            DiffsDrive21(torque,handbrake);
             for(int i=0;i<4;i++){
                 var tire=tires[i];
                 ref var w=ref drive10Wheels[i];
@@ -121,17 +125,20 @@ namespace Amherst
                 var hit=i==0?h0:i==1?h1:i==2?h2:h3;
                 bool grounded=i==0?g0:i==1?g1:i==2?g2:g3;
                 float bar=(front?barFront:barRear)*(i%2==0?1:-1);
+                bar+=BumpDrive21(i,tire,in hit,grounded);
                 if(bar!=0)chassis.AddForceAtPosition(up*bar,chassis.position+rot*tire.transform.localPosition);
                 float radius=tire.radius;
                 var turned=rot*Quaternion.Euler(0,tire.steerAngle,0)*Vector3.forward;
                 if(drive10Fresh)w.omega=Vector3.Dot(velocity,turned)/radius;
                 // Drive, brake and aids for this wheel.
-                float drive=braking?0:torque*(row.Drive[i>>1]);
+                float drive=braking?0:torque*ShareDrive21(i>>1);
                 float demand=brake*row.BrakeShare[i>>1];
+                WheelDrive21(i,ref drive,ref demand);
                 if(handbrake){
                     if(row.Hand[i>>1]>0)demand+=row.Hand[i>>1];
                     else if(!opposite&&Mathf.Abs(u)>1)demand=0;   // only the rears lock
                 }
+                HeldDrive21(ref drive,ref demand);
                 float inertia=.5f*tire.mass*radius*radius+row.AxleInertia[i>>1];
                 w.drive=drive;w.demand=demand;w.grounded=grounded;
                 if(!grounded){
@@ -152,11 +159,12 @@ namespace Amherst
                 if(hit.collider.attachedRigidbody!=null)under-=hit.collider.attachedRigidbody.GetPointVelocity(hit.point);
                 w.surface=Drive10Under(hit.point);
                 Drive10Grip(w.surface,drive10Wetness,out float grip,out float peak,out float shape,out float rolling);
+                TyreDrive21(i,in w,ref grip,ref peak,ref shape,ref rolling,out float plough,out bool knob,out float tail);
                 float loaded=grip*Mathf.Clamp(1-row.LoadFall*(w.load/row.LoadRef[i>>1]-1),.75f,1.15f);
                 var patch=new Drive10Patch{
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,
                     muX=loaded*row.GripX,muY=loaded*row.GripY[i>>1]*kicked*pressed,
-                    peakX=row.PeakX*peak,peakY=row.PeakY*peak,shape=shape};
+                    peakX=row.PeakX*peak,peakY=row.PeakY*peak,shape=shape,knob=knob,tail=tail};
                 float allowed=(Mathf.Abs(turn)>.5f&&gas>0?row.Traction[1]:row.Traction[0])*peak;
                 bool locking=handbrake&&row.Hand[i>>1]>0;
                 float sumX=0,sumY=0,dt=Step/Drive10Substeps;
@@ -173,7 +181,7 @@ namespace Amherst
                     w.omega+=dt*(engine-radius*fx)/inertia;
                     float hold=w.demand;
                     // ABS: let a wheel that is about to lock roll again.
-                    if(!locking&&hold>200&&Mathf.Abs(patch.vx)>2.5f&&w.slip.x*Mathf.Sign(patch.vx)<-row.Abs*peak)hold=0;
+                    if(!locking&&hold>200&&Mathf.Abs(patch.vx)>2.5f&&row.Abs>0&&w.slip.x*Mathf.Sign(patch.vx)<-row.Abs*peak)hold=0;
                     float stop=dt*hold/inertia;
                     w.omega=Mathf.Abs(w.omega)<=stop?0:w.omega-Mathf.Sign(w.omega)*stop;
                 }
@@ -185,10 +193,12 @@ namespace Amherst
                 float resist=rolling*w.load*Mathf.Clamp(patch.vx,-1,1);
                 chassis.AddForceAtPosition(forward*(w.fx-resist),hit.point+up*Drive10LongHeight);
                 chassis.AddForceAtPosition(right*w.fy,hit.point+up*sideHeight);
+                if(plough>0)PloughDrive21(plough,in w,radius,forward,right,hit.point,row.LatHeight);
                 if(hit.collider.attachedRigidbody!=null&&!hit.collider.attachedRigidbody.isKinematic)
                     hit.collider.attachedRigidbody.AddForceAtPosition(-(forward*w.fx+right*w.fy),hit.point);
             }
             drive10Fresh=false;
+            ContactsDrive21();
             // The wheels turn as this model says: no torque inside the collider.
             for(int i=0;i<4;i++){
                 // A wheel with exactly no torque gets PhysX's "sticky tyre" hold, which pins the car whatever
@@ -198,9 +208,9 @@ namespace Amherst
             }
             // Catching a slide.
             float slide=Mathf.Abs(Drive10Slide());
-            if(!handbrake&&slide>6&&(g0||g1||g2||g3)){
+            if(!handbrake&&slide>row.CatchFrom&&(g0||g1||g2||g3)){
                 float yaw=chassis.angularVelocity.y;
-                float k=(turn==0?row.Catch*Mathf.Clamp01((slide-6)/10):0)+row.Spin*Mathf.Clamp01((slide-28)/15);
+                float k=(turn==0?row.Catch*Mathf.Clamp01((slide-row.CatchFrom)/10):0)+row.Spin*Mathf.Clamp01((slide-row.SpinFrom)/15);
                 if(k>0&&kicked>=1)chassis.AddTorque(Vector3.up*(-yaw*k),ForceMode.Acceleration);
             }
             long spent=Stopwatch.GetTimestamp()-began;

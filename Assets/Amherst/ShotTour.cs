@@ -18,6 +18,8 @@ namespace Amherst
     //   weather   0 fair, 1 overcast, 2 rain, 3 valley fog (or clear, cloud, rain, mist)
     //   mode      drive  the car on the lane nearest to the view line, chase camera (height and fov are the game's)
     //             walk   the traveler standing in front of the eye point, third-person camera (height and fov are the game's)
+    //             crossing  walk the specified terrain edge both ways and sample vehicle clearance
+    //             coast  test a short drive from eye to aim with live vehicle physics
     //             boundary  coast out from open ground 25–60 m inside the survey and verify the return
     //             seat   as drive, seen from the driver's seat
 //             free   a fixed camera exactly at the eye, eyeHeight above the ground, looking at the aim point
@@ -68,6 +70,11 @@ namespace Amherst
             var rows=ReadShots(list);
             Require(rows.Count>0,"shot list has no rows: "+list);
             Directory.CreateDirectory(TestFolder);
+            if(rows.Exists(r=>r.mode=="crossing"||r.mode=="coast")){
+                Require(rows.TrueForAll(r=>r.mode=="crossing"||r.mode=="coast"),"keep terrain probes separate from pictures");
+                yield return TerrainSurvey(rows);
+                yield break;
+            }
             bool hud=Valley.Has("-shotHud");
             if(!hud&&auditTarget==null){
                 auditTarget=TestPicture(1920,1080);
@@ -103,7 +110,7 @@ namespace Amherst
                 int weatherIndex=sky=="clear"||sky=="fair"?0:sky=="cloud"||sky=="overcast"?1:sky=="rain"?2:sky=="mist"||sky=="fog"?3:-1;
                 if(weatherIndex<0)weatherIndex=Mathf.Clamp(Mathf.RoundToInt(Number(8)),0,3);
                 string mode=f[9].ToLowerInvariant();
-                Require(mode=="drive"||mode=="seat"||mode=="walk"||mode=="free"||mode=="run"||mode=="boundary","shot list line "+number+" mode must be drive, seat, walk, free, run or boundary");
+                Require(mode=="drive"||mode.StartsWith("drive:")||mode=="seat"||mode=="walk"||mode.StartsWith("walk:")||mode=="free"||mode=="run"||mode=="boundary"||mode=="crossing"||mode=="coast","shot list line "+number+" mode must be drive, seat, walk, free, run, boundary, crossing or coast");
                 string name=f[0];
                 foreach(char c in Path.GetInvalidFileNameChars())name=name.Replace(c,'-');
                 Require(name.Length>0,"shot list line "+number+" has no name");
@@ -193,18 +200,20 @@ namespace Amherst
                     trafficNone=previous;
                     ResetTraffic();
                 }
-            }else if(row.mode=="drive"||row.mode=="seat"){
+            }else if(row.mode=="drive"||row.mode=="seat"||row.mode.StartsWith("drive:")){
                 // The chase camera sits about 6.3 m behind the car.
                 Vector2 ahead=row.eye+look*6.5f;
                 if(LaneNear(ahead,look,out var lane,out float along))Place(lane,along);
                 else Place(data.Snap(ahead),bearing);
+                SetView33(row.mode.StartsWith("drive:")?int.Parse(row.mode.Substring(6)):0);
                 if(row.mode=="seat"){hood=false;cockpit=true;seatFresh=true;CutCamera();}
-            }else if(row.mode=="walk"){
+            }else if(row.mode=="walk"||row.mode.StartsWith("walk:")){
                 Vector2 stand=row.eye+look*3.1f;
                 if(town.Blocked(stand,.3f))stand=row.eye;
                 Place(stand,bearing);
                 ParkAside(row.eye-look*14,look);
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
+                SetView33(row.mode.StartsWith("walk:")?int.Parse(row.mode.Substring(5)):0);
                 Pose(1);
             }else{
                 // Keep the player's car behind the camera so it is not in the picture.

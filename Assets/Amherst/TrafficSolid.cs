@@ -12,9 +12,10 @@ namespace Amherst
     {
         partial class Neighbor {
             public float holdFor,blockedFor,hornIn,touchFor;
+            public TrafficHorn horn23;
             public bool playerAhead;
             public int strikes;
-            public void SolidFresh(){holdFor=blockedFor=hornIn=touchFor=0;playerAhead=false;strikes=0;Crash8Fresh();}
+            public void SolidFresh(){horn23=default;holdFor=blockedFor=hornIn=touchFor=0;playerAhead=false;strikes=0;Crash8Fresh();}
         }
         const int SolidCount=12;
         const float SolidReach=40;
@@ -24,7 +25,6 @@ namespace Amherst
         sealed class SolidBox { public GameObject go; public Rigidbody body; public BoxCollider box; public Neighbor car; public int uid; public bool near; }
         readonly SolidBox[] solids=new SolidBox[SolidCount];
         PhysicsMaterial solidSkin;
-        TrafficHorn hornVoice;
         bool solidLive;
         Vector2 parkedMap,shellMap,shellForward=Vector2.up;
         // Read by the probe.
@@ -45,7 +45,6 @@ namespace Amherst
                 go.SetActive(false);
                 solids[i]=new SolidBox{go=go,body=body,box=box};
             }
-            if(GetComponent<AudioSource>()!=null)hornVoice=gameObject.AddComponent<TrafficHorn>();
             solidLive=true;
         }
         void SolidClear(){
@@ -63,7 +62,6 @@ namespace Amherst
             Crash8CarsDispose();
             for(int i=0;i<SolidCount;i++)if(solids[i]?.go!=null)Destroy(solids[i].go);
             if(solidSkin!=null)Destroy(solidSkin);
-            if(hornVoice!=null)Destroy(hornVoice);
         }
         // Where the player's car body is, driven or parked.
         void SolidShell(){
@@ -182,10 +180,7 @@ namespace Amherst
         }
         void Sound(Neighbor c,int taps,float volume){
             solidHorns++;
-            if(hornVoice==null)return;
-            var at=data.spans.Position(c.lane,c.deck,.8f);
-            hornVoice.master=Valley.Muted?0:.9f;
-            hornVoice.Honk(at,volume,taps,.9f+.2f*Valley.Hash01(c.uid,71));
+            c.horn23.Request23(Valley.Time,taps);
         }
         // Held up by the player with nothing else to wait for: two taps.
         void SolidWaiting(Neighbor c,float signal,float dt){
@@ -210,9 +205,6 @@ namespace Amherst
                 float limit=QueueSpeed(ahead,Mathf.Max(0,c.speed*Vector2.Dot(c.forward,dir)));
                 if(limit<speed){speed=Mathf.MoveTowards(speed,limit,(ahead<9?22:11)*dt);braking=true;}
             }
-        }
-        partial void TrafficLate(float dt){
-            if(hornVoice!=null)hornVoice.master=Valley.Muted?0:.9f;
         }
     }
 }
