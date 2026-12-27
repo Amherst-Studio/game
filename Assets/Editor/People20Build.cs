@@ -217,7 +217,7 @@ public static class People20Build
         string dir=fab?Wardrobe:$"{Work}People/{Hero}/",at=$"{dir}{kind}.mat";
         string part=kind switch{"head"=>"face","headbody"=>"body","headeyeL"=>"eyeL","headeyeR"=>"eyeR","headteeth"=>"teeth","headshoes"=>"shoes","hairlashes"=>"lashes","hairbrows"=>"brows","coat"=>"shirt","trousers"=>"shorts",_=>kind};
         if(fab)part=kind switch{"coat"=>"hoodie","trousers"=>"jeans",_=>"sneakers"};
-        bool strands=kind.StartsWith("hair");
+        bool strands=kind.StartsWith("hair");float cut=part=="hair"?.35f:.2f;   // brows and lashes thin out to faint tips
         Texture2D Map(string what,bool colour,bool bump=false){
             string file=$"{dir}{Hero}_{what}.png";
             if(!File.Exists(file))file=$"{Work}People/{Hero}/{Hero}_{what}.png";      // the knit is the same for both
@@ -225,7 +225,7 @@ public static class People20Build
             var t=(TextureImporter)AssetImporter.GetAtPath(file);
             t.textureType=bump?TextureImporterType.NormalMap:TextureImporterType.Default;t.sRGBTexture=colour;t.maxTextureSize=4096;t.anisoLevel=4;t.filterMode=FilterMode.Trilinear;
             t.mipmapEnabled=true;t.streamingMipmaps=true;t.textureCompression=TextureImporterCompression.CompressedHQ;
-            if(colour&&strands){t.alphaIsTransparency=true;t.mipMapsPreserveCoverage=true;t.alphaTestReferenceValue=.35f;}
+            if(colour&&strands){t.alphaIsTransparency=true;t.mipMapsPreserveCoverage=true;t.alphaTestReferenceValue=cut;}
             t.SaveAndReimport();return AssetDatabase.LoadAssetAtPath<Texture2D>(file);
         }
         // Written into the same file, so its id and everything that points at it stay.
@@ -248,7 +248,7 @@ public static class People20Build
         else if(fine!=""){m.SetTexture("_DetailNormalMap",Map(fine+"_normal",false,true));m.SetTextureScale("_DetailAlbedoMap",Vector2.one*times);m.SetFloat("_DetailNormalMapScale",much);m.EnableKeyword("_DETAIL_MULX2");}
         if(strands){
             m.SetFloat("_AlphaToMask",1);   // with MSAA the edge of a strand covers part of a pixel instead of all or nothing
-            m.SetFloat("_AlphaClip",1);m.SetFloat("_Cutoff",.35f);m.EnableKeyword("_ALPHATEST_ON");m.SetOverrideTag("RenderType","TransparentCutout");m.renderQueue=2450;m.SetFloat("_Cull",0);m.doubleSidedGI=true;
+            m.SetFloat("_AlphaClip",1);m.SetFloat("_Cutoff",cut);m.EnableKeyword("_ALPHATEST_ON");m.SetOverrideTag("RenderType","TransparentCutout");m.renderQueue=2450;m.SetFloat("_Cull",0);m.doubleSidedGI=true;
             // Strips would mirror the surroundings like one grey sheet; strands do not.
             m.SetFloat("_EnvironmentReflections",0);m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
             // A low sun turned the whole strip into one pale glint, and the hair went grey.
