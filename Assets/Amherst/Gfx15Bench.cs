@@ -122,7 +122,7 @@ namespace Amherst
             yield return OnRoad(0);
             yield return Settle(90);
             Debug.Log($"AMHERST blur probe standing: active {gfx15Blur.active}");
-            testLine=probeLine;testVertex=0;testThrottle=true;
+            testLine=probeLine;testVertex=0;testThrottle=true;testPace=60;
             float began=Time.time;
             foreach(int target in new[]{10,18,26,34,42}){
                 while(speed<target&&Time.time-began<40)yield return null;
@@ -134,8 +134,7 @@ namespace Amherst
                 }
                 gfx15.blur=1;
             }
-            testThrottle=false;castHeld.Clear();
-            page=Gfx15Page;for(int i=0;i<150;i++)yield return null;yield return Gfx15Picture("menu_graphics");
+            testThrottle=false;testPace=14.5f;castHeld.Clear();
         }
         IEnumerator Gfx15Drive(){
             Directory.CreateDirectory(TestFolder);

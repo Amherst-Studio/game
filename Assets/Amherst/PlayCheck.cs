@@ -13,6 +13,7 @@ namespace Amherst
         int testVertex;
         // Supply ordinary throttle and steering to Drive(), including its
         // acceleration, collision checks and steering lag. Never set the pose.
+        float testPace=14.5f;
         partial void FollowTestLine(ref float gas,ref float turn){
             while(testVertex+1<testLine.Count && Vector2.Distance(player,testLine[testVertex])<8) testVertex++;
             Vector2 aim=testLine[testVertex];
@@ -23,7 +24,7 @@ namespace Amherst
                 aim=prev+span*Mathf.Clamp01(t+8/Mathf.Max(.1f,span.magnitude));
             }
             turn=Mathf.Clamp(Angle(heading,WorldData.Heading(aim-player))*2.5f,-1,1);
-            float targetMps=Mathf.Lerp(14.5f,8,Mathf.Abs(turn));
+            float targetMps=Mathf.Lerp(testPace,8,Mathf.Abs(turn));
             gas=Mathf.Clamp((targetMps-speed)*.3f+.06f,-1,1);
         }
         partial void StartTests()=>testing=Valley.Testing;
