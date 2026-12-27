@@ -61,6 +61,7 @@ namespace Amherst
         }
         // Which baked pose a person shows now.
         int StreetFrame(Folk f){
+            if(f.life21!=0){int k21=Life21Frame(f);if(k21>=0)return k21;}
             if(f.state==FolkState.Sitting)return FolkLooks.FirstSit+(f.act==Doing.SitPhone?1:0);
             bool still=f.pace<.3f;
             if(Has(f,StreetKit.Item.Umbrella))
@@ -154,14 +155,16 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ groups
-        bool StreetRoom(Vector2 p){
+        bool StreetRoom(Vector2 p)=>StreetClear(p)&&FolkFree(p,.6f);
+        // The same place without asking who stands there at this moment.
+        bool StreetClear(Vector2 p){
             if(data.boltwood?.Opening(p,.65f)==true)return false;
             if(folkWalks.Kind(p)==FolkWalks.None||FolkOnRoad(p)&&folkWalks.Kind(p)!=FolkWalks.Walk||town.Blocked(p,.25f))return false;
             propScratch.Clear();KerbsideProps.Near(p,.25f,propScratch);
             benchScratch.Clear();KerbsideProps.Benches(p,1.3f,benchScratch);
             foreach(var bench in benchScratch)
                 if(Mathf.Abs(Vector2.Dot(p-bench.position,new Vector2(-bench.forward.y,bench.forward.x)))<1.15f&&Mathf.Abs(Vector2.Dot(p-bench.position,bench.forward))<.75f)return false;
-            return propScratch.Count==0&&!town.KerbsideTrunk(p,.45f)&&!ParkedAt(p,.3f)&&FolkFree(p,.6f);
+            return propScratch.Count==0&&!town.KerbsideTrunk(p,.45f)&&!ParkedAt(p,.3f);
         }
         // Someone just made: maybe they have company, or have stopped.
         void StreetCompany(int slot,Folk f,Vector2 p,float bearing){
@@ -260,7 +263,7 @@ namespace Amherst
                 int want=Mathf.RoundToInt(busy*(1+3*Valley.Hash01(stop.pole.x,stop.pole.y,(int)h+5)));
                 want=Mathf.Min(want,2);
                 int here=0;
-                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].act==Doing.Bus&&(folks[i].map-stop.pole).sqrMagnitude<30)here++;
+                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].act==Doing.Bus&&!Assigned22(folks[i])&&(folks[i].map-stop.pole).sqrMagnitude<30)here++;
                 for(int k=0;k<9&&here<want;k++){
                     var p=stop.pole+away*(.55f+k/3*.7f)+along*((k%3-1)*(1.4f)+(Valley.Hash01(stop.pole.x,stop.pole.y,k)-.5f)*.3f);
                     if(!Hidden(p)||!StreetRoom(p)||FolkOnRoad(p))continue;
@@ -325,6 +328,7 @@ namespace Amherst
                 for(int k=0;k<folks.Length;k++){
                     var f=folks[k];
                     if(!f.alive||f.state!=FolkState.Standing||folkWalks.Kind(f.map)!=FolkWalks.None||Cell(f.map)!=key)continue;
+                    if(Protected22(k,f))continue;
                     if(!Valley.Visible(data.World(f.map,1),1.5f)||(f.map-eye).sqrMagnitude>40*40)FolkRemove(k);
                     else{f.state=FolkState.Walking;f.act=Doing.None;f.pace=0;f.think=0;}
                 }

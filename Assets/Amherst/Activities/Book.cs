@@ -4,16 +4,16 @@ using System;
 using System.Collections.Generic;
 namespace Amherst.Activities {
     /// <summary>Kinds of condition. DATA.md explains each with its fields.</summary>
-    public enum Is:byte{At,Away,Time,Speed,Lean,In,Drive,Foot,Near,Arrived,Aboard,Talk,Photo,Cargo,Hits,Weather,Hour,Heard,Answer,Collect,Search}
+    public enum Is:byte{At,Away,Time,Speed,Lean,In,Drive,Foot,Near,Arrived,Aboard,Talk,Photo,Cargo,Hits,Weather,Hour,Heard,Answer,Collect,Search,Wanted,Air}
     /// <summary>What an actor is told to do. The game carries it out.</summary>
-    public enum Order:byte{Gone,Stand,Ride,Follow,Walk,Drive}
+    public enum Order:byte{Gone,Stand,Ride,Follow,Walk,Drive,Roof,Hood,Bed,Push}
     public enum Stuff:byte{Person,Vehicle,Thing}
-    public enum Bark:byte{Hit,Lean,Late,Again,Wrong,Found}
+    public enum Bark:byte{Hit,Lean,Late,Again,Wrong,Found,Fell}
     public sealed class Place{public string Id,Label,Kind;public float X,Y,Heading,StandX,StandY,Room;public bool OnFoot=>Kind=="foot"||Kind=="sight";}
     /// <summary>A line to walk along, in map metres: x0, y0, x1, y1 ...</summary>
     public sealed class Way{public string Id;public float[] Points;}
     public sealed class Person{public string Id,Name,Look,About;}
-    public sealed class ActorDef{public string Id,Model;public Stuff Is;public int Who=-1,Place=-1,OnlyAfter=-1;public Order First=Order.Stand;}
+    public sealed class ActorDef{public string Id,Model,Wear;public Stuff Is;public int Who=-1,Place=-1,OnlyAfter=-1;public Order First=Order.Stand;}
     public sealed class Line{public int Who,Text,OnlyAfter=-1;public float After=-1;}
     public struct Command{public int Actor,Place,Way;public Order Order;public float Pace;}
     public sealed class Condition{
@@ -21,13 +21,15 @@ namespace Amherst.Activities {
         public int Place=int.MinValue,Actor=-1,Count,Right=-1,Text=-1,Warn=-1,Since;
         public float Radius,Hold,Min=float.NegativeInfinity,Max=float.PositiveInfinity,Hint=-1;
         public int[] Places,Options;public uint Types;public int Weather;          // Types and Weather are bit sets
-        internal bool OneShot=>Is==Is.Talk||Is==Is.Photo||Is==Is.Answer||Is==Is.Collect||Is==Is.Search;
+        internal bool OneShot=>Is==Is.Talk||Is==Is.Photo||Is==Is.Answer||Is==Is.Collect||Is==Is.Search||Is==Is.Air;
     }
     public sealed class Step{
         public string Id;public int Goal,Weather=-1,Cargo;public bool Checkpoint;public float Timer=-1;   // Cargo: 1 load, -1 unload. Timer: seconds, 0 stops it
         public Condition[] Need,Fail;public Line[] Lines;public Command[] Commands;
+        // What the game shows or does on entering (Missions13Tricks.cs). Wanted: stars, -1 leaves them. Sign: "" takes it off.
+        public int Wanted=-1;public string Sign,Fire,Bang;public bool Toss,Mirror;
     }
-    public sealed class CargoDef{public string Id;public int Name;public float BumpFrom,BumpCost,LeanFrom,LeanCost,Cooling;}
+    public sealed class CargoDef{public string Id,Show;public bool Roof;public int Name;public float BumpFrom,BumpCost,LeanFrom,LeanCost,Cooling;}
     public sealed class Bonus{public int Text;public float Seconds=-1,Cargo=-1;public int Hits=-1,Fails=-1;}
     public sealed class Pick{public string Id;public int First;public int[] From;public int Count;}
     public sealed class Activity{
@@ -138,6 +140,8 @@ namespace Amherst.Activities {
                         if(j["actor"]!=null){Who();c.Radius=F(j,"range",40);}else{string p=Name(j,"place");if(p==null)throw Bad(j,"a photo needs a \"place\" or an \"actor\"");c.Place=Place(j,p);Sight(j,c.Place);}break;
                     case Is.Cargo:Known(j,all+"below above");if(A.Cargo==null)throw Bad(j,"this activity has no cargo");c.Max=F(j,"below",float.PositiveInfinity);c.Min=F(j,"above",float.NegativeInfinity);if(j["below"]==null==(j["above"]==null))throw Bad(j,"needs \"below\" or \"above\"");break;
                     case Is.Hits:Known(j,all+"count");c.Count=(int)F(j,"count",0);if(c.Count<1)throw Bad(j,"\"count\" must be 1 or more");break;
+                    case Is.Wanted:Known(j,all+"min max");Range(1);break;
+                    case Is.Air:Known(j,all+"min place radius");c.Min=F(j,"min",.4f);if(j["place"]!=null)Where(60);break;
                     case Is.Weather:Known(j,all+"any");foreach(var s in L(j,"any"))c.Weather|=1<<Sky(s,s.Text);if(c.Weather==0)throw Bad(j,"\"any\" is empty");break;
                     case Is.Hour:Known(j,all+"from to");c.Min=F(j,"from",-1);c.Max=F(j,"to",-1);if(c.Min<0||c.Max<0||c.Min>24||c.Max>24)throw Bad(j,"needs \"from\" and \"to\", 0 to 24");break;
                     case Is.Answer:
@@ -156,19 +160,23 @@ namespace Amherst.Activities {
                 if(c.OneShot&&(c.Not||c.Hold>0&&what!=Is.Collect&&what!=Is.Search))throw Bad(j,"\""+kind+"\" has no \"not\" or \"hold\"");
                 return c;
             }
+            // An actor of this activity or a place.
+            string Spot(Json j,string key){var n=Name(j,key);if(n!=null&&!actorAt.ContainsKey(n)&&book.FindPlace(n)<0)throw Bad(j,"unknown actor or place \""+n+"\"");return n;}
             void Sight(Json j,int place){if(place>=0&&book.Places[place].Kind!="sight")throw Bad(j,"\""+book.Places[place].Id+"\" is not a sight");}
             Condition[] Conds(Json j,string key,bool fail,bool always=false){var l=L(j,key);if(l.Count>MaxConditions)throw Bad(j,"at most "+MaxConditions+" conditions");var o=new Condition[l.Count];for(int i=0;i<o.Length;i++)o[i]=Cond(l[i],fail,always);return o;}
             Command Command(Json at,string actor,string words){                                 // "gone", "stand:place", "ride", "follow", "walk:way", "walk:@place", "drive:place", "drive:place:0.8"
                 var part=words.Split(':');var c=new Command{Actor=Actor(at,actor),Place=int.MinValue,Way=-1,Pace=1};var def=A.Actors[c.Actor];
                 switch(part[0]){
                     case "gone":c.Order=Order.Gone;break;case "ride":c.Order=Order.Ride;break;case "follow":c.Order=Order.Follow;break;
+                    case "roof":c.Order=Order.Roof;break;case "hood":c.Order=Order.Hood;break;case "bed":c.Order=Order.Bed;break;
+                    case "push":c.Order=Order.Push;if(part.Length<2)throw Bad(at,"push where?");c.Place=Place(at,part[1]);break;
                     case "stand":c.Order=Order.Stand;if(part.Length>1)c.Place=Place(at,part[1]);break;
                     case "walk":c.Order=Order.Walk;if(part.Length<2)throw Bad(at,"walk where?");if(book.wayAt.TryGetValue(part[1],out int w))c.Way=w;else c.Place=Place(at,part[1]);break;
                     case "drive":c.Order=Order.Drive;if(part.Length<2)throw Bad(at,"drive where?");c.Place=Place(at,part[1]);
                         if(part.Length>2&&(!float.TryParse(part[2],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out c.Pace)||c.Pace<.3f||c.Pace>1.5f))throw Bad(at,"pace is .3 to 1.5");break;
                     default:throw Bad(at,"unknown order \""+words+"\"");
                 }
-                if((c.Order==Order.Walk||c.Order==Order.Ride)&&def.Is!=Stuff.Person||c.Order==Order.Drive&&(def.Is!=Stuff.Vehicle||def.Who<0)||c.Order==Order.Follow&&(def.Is==Stuff.Thing||def.Is==Stuff.Vehicle&&def.Who<0))throw Bad(at,"\""+actor+"\" cannot "+part[0]);
+                if((c.Order==Order.Walk||c.Order==Order.Ride||Engine.Perched(c.Order))&&def.Is!=Stuff.Person||c.Order==Order.Push&&def.Is!=Stuff.Vehicle||c.Order==Order.Drive&&(def.Is!=Stuff.Vehicle||def.Who<0)||c.Order==Order.Follow&&(def.Is==Stuff.Thing||def.Is==Stuff.Vehicle&&def.Who<0))throw Bad(at,"\""+actor+"\" cannot "+part[0]);
                 return c;
             }
             public Activity Activity(int index){
@@ -199,29 +207,32 @@ namespace Amherst.Activities {
                 // actors
                 var actors=L(root,"actors");if(actors.Count>MaxActors)throw Bad(root,"at most "+MaxActors+" actors");A.Actors=new ActorDef[actors.Count];
                 for(int i=0;i<actors.Count;i++){
-                    var j=actors[i];Known(j,"id person vehicle thing driver at gone after");var d=new ActorDef{Id=Name(j,"id")};if(d.Id==null||actorAt.ContainsKey(d.Id))throw Bad(j,"an actor needs its own \"id\"");
+                    var j=actors[i];Known(j,"id person vehicle thing driver at gone after wear");var d=new ActorDef{Id=Name(j,"id")};if(d.Id==null||actorAt.ContainsKey(d.Id))throw Bad(j,"an actor needs its own \"id\"");
                     if(j["person"]!=null){d.Is=Stuff.Person;d.Who=Person(j,Name(j,"person"));d.Model=book.People[d.Who].Look;}
                     else if(j["vehicle"]!=null){d.Is=Stuff.Vehicle;d.Model=Name(j,"vehicle");if(Vehicle(d.Model)<0)throw Bad(j,"unknown vehicle \""+d.Model+"\"");if(j["driver"]!=null)d.Who=Person(j,Name(j,"driver"));}
                     else if(j["thing"]!=null){d.Is=Stuff.Thing;d.Model=Name(j,"thing");}else throw Bad(j,"an actor is a person, a vehicle or a thing");
                     if(B(j,"gone"))d.First=Order.Gone;string at=Name(j,"at");if(at!=null)d.Place=Place(j,at);else if(d.First!=Order.Gone)throw Bad(j,"\"at\" is missing");else d.Place=int.MinValue;
-                    if(j["after"]!=null)d.OnlyAfter=After(j,Name(j,"after"));actorAt[d.Id]=i;A.Actors[i]=d;
+                    if(j["after"]!=null)d.OnlyAfter=After(j,Name(j,"after"));d.Wear=Name(j,"wear");actorAt[d.Id]=i;A.Actors[i]=d;
                 }
                 if(root["cargo"]!=null){
-                    var j=root["cargo"];Known(j,"id name bump lean cooling");A.Cargo=new CargoDef{Id=Name(j,"id"),Name=Words(j,"name",true),Cooling=F(j,"cooling",0)};var bump=L(j,"bump");var lean=L(j,"lean");
+                    var j=root["cargo"];Known(j,"id name bump lean cooling show where");A.Cargo=new CargoDef{Id=Name(j,"id"),Name=Words(j,"name",true),Cooling=F(j,"cooling",0),Show=Name(j,"show"),Roof=Name(j,"where")=="roof"};var bump=L(j,"bump");var lean=L(j,"lean");
                     if(A.Cargo.Id==null||bump.Count!=2||lean.Count!=2)throw Bad(j,"cargo needs id, bump [from, cost] and lean [from, cost]");
                     A.Cargo.BumpFrom=(float)bump[0].Number;A.Cargo.BumpCost=(float)bump[1].Number;A.Cargo.LeanFrom=(float)lean[0].Number;A.Cargo.LeanCost=(float)lean[1].Number;
                 }
                 A.Always=Conds(root,"always",true,true);
-                A.Barks=new Line[6][];for(int i=0;i<6;i++)A.Barks[i]=new Line[0];
-                if(root["barks"]!=null)foreach(var kv in Object(root["barks"],where+" barks").Map){int i=Array.IndexOf(new[]{"hit","lean","late","again","wrong","found"},kv.Key);if(i<0)throw Bad(kv.Value,"unknown bark \""+kv.Key+"\"");A.Barks[i]=Lines(kv.Value.List);foreach(var l in A.Barks[i])if(l.After>=0)throw Bad(kv.Value,"barks have no seconds");}
+                A.Barks=new Line[7][];for(int i=0;i<7;i++)A.Barks[i]=new Line[0];
+                if(root["barks"]!=null)foreach(var kv in Object(root["barks"],where+" barks").Map){int i=Array.IndexOf(new[]{"hit","lean","late","again","wrong","found","fell"},kv.Key);if(i<0)throw Bad(kv.Value,"unknown bark \""+kv.Key+"\"");A.Barks[i]=Lines(kv.Value.List);foreach(var l in A.Barks[i])if(l.After>=0)throw Bad(kv.Value,"barks have no seconds");}
                 var steps=L(root,"steps");if(steps.Count<2||steps.Count>MaxSteps)throw Bad(root,"2 to "+MaxSteps+" steps");A.Steps=new Step[steps.Count];
                 bool timer=false,loaded=false,moving=false;var seen=new HashSet<string>();
                 for(int i=0;i<steps.Count;i++){
-                    var j=steps[i];where=file+" step "+(i+1)+" ("+Name(j,"id")+")";Known(j,"id goal need fail say set cargo timer weather checkpoint");
+                    var j=steps[i];where=file+" step "+(i+1)+" ("+Name(j,"id")+")";Known(j,"id goal need fail say set cargo timer weather checkpoint wanted sign fire bang toss mirror");
                     var s=new Step{Id=Name(j,"id"),Goal=Words(j,"goal",true),Checkpoint=i==0||B(j,"checkpoint"),Need=Conds(j,"need",false),Fail=Conds(j,"fail",true),Lines=Lines(L(j,"say")),Timer=F(j,"timer",-1)};
                     if(s.Id==null||!seen.Add(s.Id))throw Bad(j,"a step needs its own \"id\"");if(s.Id.IndexOf(' ')>=0)throw Bad(j,"no blanks in a step's id");
                     if(s.Need.Length==0)throw Bad(j,"nothing to do in this step");
                     if(j["weather"]!=null)s.Weather=Sky(j,Name(j,"weather"));
+                    s.Wanted=(int)F(j,"wanted",-1);s.Toss=B(j,"toss");s.Mirror=B(j,"mirror");
+                    if(j["sign"]!=null)s.Sign=j["sign"].Text??"";
+                    s.Fire=Spot(j,"fire");s.Bang=Spot(j,"bang");
                     string load=Name(j,"cargo");if(load!=null){if(A.Cargo==null||load!="load"&&load!="unload")throw Bad(j,"\"cargo\" is load or unload, and the activity needs a cargo");s.Cargo=load=="load"?1:-1;loaded=s.Cargo>0;}
                     var cmds=new List<Command>();if(j["set"]!=null)foreach(var kv in Object(j["set"],where+" set").Map)cmds.Add(Command(j,kv.Key,kv.Value.Text??""));s.Commands=cmds.ToArray();
                     // what a checkpoint must not cut in two

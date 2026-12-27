@@ -103,6 +103,7 @@ namespace Amherst
                 try{U4Validate(key,value);entries[key]=value;}
                 catch(Newtonsoft.Json.JsonException e){Debug.LogError("AMHERST skipped invalid legacy entry "+key+": "+e.Message);}
             }
+            if(PlayerPrefs.HasKey(CandidoKey))entries[CandidoKey]=PlayerPrefs.GetInt(CandidoKey).ToString(System.Globalization.CultureInfo.InvariantCulture);
             if(PlayerPrefs.HasKey(SkipKey))entries[SkipKey]=PlayerPrefs.GetInt(SkipKey).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
@@ -297,13 +298,27 @@ namespace Amherst
             guidePath=new GuidedPath(player,route);
             if(guidePath.points.Count==0){Arrive();return;}
             route=guidePath.points;remaining=guidePath.Remaining(0,player);
-            ParkPhysics();guide.Reset();cruise=true;speed=Mathf.Max(0,speed);gaze=0;
+            ParkPhysics();guide.Reset();guideWait=default;guideStart=player;cruise=true;speed=Mathf.Max(0,speed);gaze=0;
             Tell("Guided ride    /    Steer or brake to take over");
         }
         void Advance(float dt){
             float travel=speed*dt;
             bool curved=route==guidePath?.points;
-            while(next<route.Count){
+            var before=player;int index=next;float yawBefore=heading;
+            if(guideWait.yieldTo!=0&&curved){
+                var other=ById22(guideWait.yieldTo);
+                if(other==null||other.meeting.first!=OwnUid16||other.deck!=floor||Vector2.Dot(player-other.lane,other.forward)<-4){
+                    guideWait=default;return;
+                }
+                if(guideWait.back<=0||other.curving&&CurveClears18(other,shellMap,shellForward,shellLength,shellWidth))return;
+                var behind=next==0?guideStart:route[next-1];
+                if(next>0&&(behind-player).sqrMagnitude<.000001f){
+                    next--;behind=next==0?guideStart:route[next-1];
+                }
+                float step=Mathf.Min(guideWait.back,dt*1.2f);
+                player=Vector2.MoveTowards(player,behind,step);
+                heading=guidePath.Yaw(next,Vector2.Distance(route[next],player));
+            }else while(next<route.Count){
                 var delta=route[next]-player;
                 float d=delta.magnitude;
                 if(curved)heading=guidePath.Yaw(next,Mathf.Max(0,d-travel));
@@ -311,6 +326,10 @@ namespace Amherst
                 if(d>travel){player+=delta*(travel/d);break;}
                 travel-=d;player=route[next++];
             }
+            if(!TrafficGuideClear(before,yawBefore)){
+                player=before;next=index;heading=yawBefore;speed=0;braking=true;return;
+            }
+            if(guideWait.yieldTo!=0)guideWait.back-=Vector2.Distance(before,player);
             remaining=curved?guidePath.Remaining(next,player):Length(route,player,next);
             if(next==route.Count){cruise=false;speed=0;Arrive();}
         }
@@ -328,7 +347,7 @@ namespace Amherst
                     float bend=Mathf.Abs(Angle(Heading(route[next]-player),Heading(route[next+1]-route[next])));
                     if(bend>.38f)limit=Mathf.Min(limit,5f+Vector2.Distance(player,route[next])*.5f);
                 }
-                float targetSpeed=Mathf.Min(limit,Mathf.Sqrt(remaining*9)+.5f);
+                float targetSpeed=TrafficGuideLimit(Mathf.Min(limit,Mathf.Sqrt(remaining*9)+.5f));
                 braking=speed>targetSpeed+.31f||cap<.3f;
                 speed=Mathf.MoveTowards(speed,targetSpeed,(speed>targetSpeed?7:4.2f)*dt);
                 Advance(dt);return true;
@@ -467,7 +486,7 @@ namespace Amherst
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
             bool eyes=walking&&!inspecting&&!Move10Limp&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
             CameraCut(eyes);
-            walker.gameObject.SetActive(walking&&!eyes&&!aboard14);
+            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&(Knife20Drawn||Guns27Out))&&!aboard14);     // the knife needs its own hand
             // Step onto a porch or down off it over a few frames, and carry the camera with the traveler.
             float floorRise=walking?town.FabricFloor(player,data.Height(player))-data.Height(player):0;
             floorLift=dt>=.5f?floorRise:Mathf.MoveTowards(floorLift,floorRise,dt*Mathf.Max(3,Mathf.Abs(floorRise-floorLift)*14));
@@ -485,6 +504,7 @@ namespace Amherst
                 lens.transform.SetPositionAndRotation(data.spans.Position(player,floor,1.648f+deck+.015f*rise),
                     Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0));
                 lens.fieldOfView=62;
+                Guns27Camera(dt,true);
                 return;
             }
             // The distance of the view follows the speed gently: a crash must not throw the camera forward.
@@ -555,7 +575,7 @@ namespace Amherst
             BoltwoodCamera(ref eye,ref aim);
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=walking?53:hood?63:48.5f+v*.25f;
-            if(walking)FinishWalkCamera(dt);
+            if(walking){FinishWalkCamera(dt);Guns27Camera(dt,false);}
             else if(hood)Cabin21(dt);
         }
         double lastUpdate,updateStart;
@@ -601,7 +621,7 @@ namespace Amherst
                 InspectControls();
                 if(I1Tap(Cmd.Traveler)&&!Move10Limp){
                     if(!walking&&(cruise||Mathf.Abs(speed)>.2f))Tell("Stop to change travelers");
-                    else {NextTraveler();Tell($"Traveler   {traveler+1} / {travelers.Length}");}
+                    else {NextTraveler();Tell($"Traveler   {traveler+1} / {CandidoRoster}");}
                 }
                 GarageControls();BoltwoodLift();
                 Board18Tick(dt);
@@ -614,7 +634,7 @@ namespace Amherst
                 }
                 if(I1Tap(Cmd.Camera)){NextView33();gaze=pitch=0;}
                 if(I1Tap(Cmd.Guided)&&!Move10Limp&&!BoltwoodBelow)GuidedRide();
-                if(I1Tap(Cmd.Recover))Recover();
+                if(I1Tap(Cmd.Recover)&&!(Guns27Out&&Actions.Tap(Cmd.Reload)))Recover();   // R reloads a drawn pistol
                 if(I1Tap(Cmd.Postcard))StartCoroutine(Postcard());
                 if(I1Tap(Cmd.TimeOfDay)){clearDay=!clearDay;LightingPreset();}
                 if(I1Tap(Cmd.Weather))ChangeWeather((weather+1)%conditions.Length);
@@ -649,6 +669,7 @@ namespace Amherst
                 }
                 if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
                 InputHooks(dt,ref gas,ref turn);
+            if(On(Valley.Sys.Missions))Missions13MirrorInput(ref turn);
                 Board18Hold(ref gas,ref turn);
                 Pedals21(ref gas,ref turn);      // the rally: countdown, damage (Rally21Event.cs)
                 if(coop16Menu)gas=turn=0;

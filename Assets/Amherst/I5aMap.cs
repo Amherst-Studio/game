@@ -252,6 +252,10 @@ namespace Amherst
         }
         void I5aGoals(){
             if(missions13.State==A13.State.Idle){
+                if(CandidoMapVisible){
+                    var cvs=i5aView.Project(CandidoSpot);
+                    if(i5aView.Inside(cvs,-8))I5aDot(cvs,9,Gold,"?  A man yelling at the CVS");
+                }
                 for(int i=0;i<missions13HasStart.Length;i++){
                     if(!missions13HasStart[i]||!Missions13Waiting(i))continue;
                     var p=i5aView.Project(missions13Starts[i]);

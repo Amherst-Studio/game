@@ -695,8 +695,24 @@ namespace Amherst
         internal void Solid8End(){
             Physics.ContactModifyEvent-=Solid8Soften;
             SolidWorldLive=false;
+            if(solid8Shown)Destroy(solid8Shown.gameObject);
         }
         // A fast hit on a breakable is capped, so a bin does not stop a car dead before it gives way.
+        static bool Solid8RectHit(Solid8Shape s,Vector2 c,Vector2 fwd,float halfLong,float halfWide){
+            var right=new Vector2(-fwd.y,fwd.x);
+            if(s.circle){
+                var d=s.c-c;
+                float a=Mathf.Max(0,Mathf.Abs(Vector2.Dot(d,fwd))-halfLong),b=Mathf.Max(0,Mathf.Abs(Vector2.Dot(d,right))-halfWide);
+                return a*a+b*b<s.r*s.r;
+            }
+            var x=s.axis;var z=new Vector2(-x.y,x.x);
+            bool Apart(Vector2 axis){
+                float me=Mathf.Abs(Vector2.Dot(fwd,axis))*halfLong+Mathf.Abs(Vector2.Dot(right,axis))*halfWide;
+                float it=Mathf.Abs(Vector2.Dot(x,axis))*s.hx+Mathf.Abs(Vector2.Dot(z,axis))*s.hz;
+                return Mathf.Abs(Vector2.Dot(s.c-c,axis))>me+it;
+            }
+            return !(Apart(fwd)||Apart(right)||Apart(x)||Apart(z));
+        }
         static void Solid8Soften(PhysicsScene scene,NativeArray<ModifiableContactPair> pairs){
             for(int i=0;i<pairs.Length;i++){
                 var pair=pairs[i];
@@ -1080,6 +1096,7 @@ namespace Amherst
         bool solid8Show=Valley.Probe("-solidShow"),solid8Trace=Valley.Probe("-solidTrace");
         Mesh solid8Cube,solid8Tube;
         Material[] solid8Paint;
+        Shown18 solid8Shown;
         void Solid8Draw(){
             if(solid8Cube==null){
                 var go=GameObject.CreatePrimitive(PrimitiveType.Cube);solid8Cube=go.GetComponent<MeshFilter>().sharedMesh;go.SetActive(false);Destroy(go);
@@ -1093,15 +1110,16 @@ namespace Amherst
                     solid8Paint[i].SetColor("_BaseColor",colors[i]);
                 }
             }
+            if(!solid8Shown)solid8Shown=Shown18.New("Solid shapes",transform);
             int n=solid8.Query(walking?player:player+WorldData.Direction(heading)*10,34,solid8Found);
             for(int i=0;i<n;i++){
                 var s=solid8Found[i];
                 float height=Mathf.Clamp(Mathf.Min(s.y1-s.y0,s.source==Solid8Source.Building?1.6f:2.2f),.2f,3);
                 float ground=Mathf.Max(s.y0,data.Height(s.c)-.05f);
                 var p=new Vector3(s.c.x,ground+height*.5f,-s.c.y);
-                if(s.circle)Graphics.DrawMesh(solid8Tube,Matrix4x4.TRS(p,Quaternion.identity,new Vector3(s.r*2.15f,height*.5f,s.r*2.15f)),solid8Paint[(int)s.source],0);
-                else Graphics.DrawMesh(solid8Cube,Matrix4x4.TRS(p,Quaternion.LookRotation(new Vector3(-s.axis.y,0,-s.axis.x),Vector3.up),
-                    new Vector3(s.hx*2+.02f,height,s.hz*2+.02f)),solid8Paint[(int)s.source],0);
+                if(s.circle)solid8Shown.Put(solid8Tube,solid8Paint[(int)s.source],Matrix4x4.TRS(p,Quaternion.identity,new Vector3(s.r*2.15f,height*.5f,s.r*2.15f)));
+                else solid8Shown.Put(solid8Cube,solid8Paint[(int)s.source],Matrix4x4.TRS(p,Quaternion.LookRotation(new Vector3(-s.axis.y,0,-s.axis.x),Vector3.up),
+                    new Vector3(s.hx*2+.02f,height,s.hz*2+.02f)));
             }
         }
     }

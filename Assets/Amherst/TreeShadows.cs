@@ -31,16 +31,14 @@ namespace Amherst {
             float limit=50+Mathf.Repeat(pose.m03*.53f+pose.m23*1.3f,15);
             casters[id+(range>limit*limit?18:0)].Add(pose);
         }
+        // With the ready-made trees only the few shrubs kept in the old look by the hand-built home still cast here.
+        Shown18 castShown;
         void DrawTreeShadows(){
-            var wood=new RenderParams(bark){shadowCastingMode=ShadowCastingMode.ShadowsOnly,receiveShadows=false};
-            var leaves=new RenderParams(foliage){shadowCastingMode=ShadowCastingMode.ShadowsOnly,receiveShadows=false};
+            if(!castShown)castShown=Shown18.New("Tree shadow casters",transform);
             for(int i=0;i<casters.Length;i++){
-                var trees=casters[i];
-                for(int j=0;j<trees.Count;j+=buffer.Length){
-                    int count=Mathf.Min(buffer.Length,trees.Count-j);
-                    trees.CopyTo(j,buffer,0,count);
-                    Graphics.RenderMeshInstanced(wood,models[i<18?highResWood+i:6+i-18],0,buffer,count);
-                    Graphics.RenderMeshInstanced(leaves,models[highResLeaves+i],0,buffer,count);
+                foreach(var pose in casters[i]){
+                    castShown.Put(models[i<18?highResWood+i:6+i-18],bark,pose,0,ShadowCastingMode.ShadowsOnly).receiveShadows=false;
+                    castShown.Put(models[highResLeaves+i],foliage,pose,0,ShadowCastingMode.ShadowsOnly).receiveShadows=false;
                 }
             }
         }

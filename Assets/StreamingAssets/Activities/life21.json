@@ -1,0 +1,354 @@
+{
+  "banks": [
+    {
+      "key": "rage.exit",
+      "lines": [
+        "You hit me and bail? Big mistake!",
+        "My deductible's got a fist!",
+        "Hey, jackass! Forget something?",
+        "That dent's got your name on it!"
+      ]
+    },
+    {
+      "key": "rage.knock",
+      "lines": [
+        "Roll it down, tough guy!",
+        "Knock knock, it's your premium!",
+        "Get out here, bumper boy!",
+        "You deaf or just expensive?"
+      ]
+    },
+    {
+      "key": "rage.done",
+      "lines": [
+        "Now we're both dented.",
+        "Call that even, jackass.",
+        "Next time, leave a note.",
+        "There's your damn receipt."
+      ]
+    },
+    {
+      "key": "campus.a",
+      "lines": [
+        "That's my bike under your bike.",
+        "You took the seat with my coat on it!",
+        "You just cut the whole damn bus line.",
+        "That's my name on the damn cup.",
+        "I held that door for you for a week.",
+        "Your scooter's chained to my brake!",
+        "You printed a book. I need one page.",
+        "You're in my lab. You owe me goggles.",
+        "That was the last dry seat!",
+        "You put gum in my hood!",
+        "You signed us up for eight in the morning?",
+        "You're the one who stole my laundry cart!"
+      ]
+    },
+    {
+      "key": "campus.b",
+      "lines": [
+        "Your coat doesn't pay tuition.",
+        "I was here. I went to get a fork.",
+        "Go tell the dean of sandwiches.",
+        "Buddy, everybody's got that backpack.",
+        "I got a midterm in seven minutes.",
+        "You want an apology in twelve point font?",
+        "Take a number. We're up to hell no.",
+        "Oh good, there's a quiz on this.",
+        "Your roommate said it was fine.",
+        "Put it on the damn syllabus.",
+        "You gonna grade me on the walk back too?",
+        "You still owe me eleven bucks for ink."
+      ]
+    },
+    {
+      "key": "crash.a",
+      "lines": [
+        "Go on, take a picture of the damn hill.",
+        "I said sorry. You want it notarized?",
+        "Quit poking it. That's how it falls off.",
+        "I looked down for half a second!",
+        "I'm the one with steam coming out!",
+        "It was rattling when you got here.",
+        "I got a deductible too, pal.",
+        "You want my card or my whole wallet?",
+        "You stopped to read a lawn sign!",
+        "I can see the dent from here. I get it.",
+        "Don't call my house. Call the number.",
+        "Fine. My fault. Get out of my face."
+      ]
+    },
+    {
+      "key": "crash.b",
+      "lines": [
+        "That trunk used to open, asshole.",
+        "You bent the key. It's in my pocket.",
+        "The damn plate's in my tire now!",
+        "Quit rubbing it. That's bare metal.",
+        "My kid's gonna get off the bus alone.",
+        "I can hear my muffler ticking in there.",
+        "It's a brake light. Guess what it means.",
+        "You can pay for the little dents too.",
+        "My coffee hit the back window.",
+        "You smell that? That's my damn clutch.",
+        "Oh, you got somewhere to be? Me too.",
+        "I just made the last payment!"
+      ]
+    },
+    {
+      "key": "crash.front",
+      "lines": [
+        "My spare's showing through the bumper.",
+        "Look at the gap over that tire!",
+        "You got my tailpipe facing Pittsfield.",
+        "I heard the glass before I felt it.",
+        "My trunk light's on. The trunk's shut.",
+        "Hell, the plate left a stamp.",
+        "Where's the other half of my sticker?",
+        "I had eggs in the back, you know.",
+        "You pushed me clean off my seat.",
+        "My bumper's hanging by the parking pass!",
+        "Is that my light under your wheel?",
+        "That's not a shadow. That's a crease."
+      ]
+    },
+    {
+      "key": "crash.phone",
+      "lines": [
+        "Tow, please. The wheel's on sideways.",
+        "I'm fine. The car's making soup.",
+        "Yeah, by the Common. Follow the honking.",
+        "Can you pick up the kids? Long story.",
+        "No, I can't drive it. It turns in place.",
+        "Can I get a flatbed and a ride home?",
+        "Hold on, I got glass in my damn shoe.",
+        "Hi. Does my plan cover stupid?",
+        "I'm looking at the engine. From my seat.",
+        "I need a tow. No, the other end of town.",
+        "Tell them the ice cream's a loss.",
+        "I'm on hold. The tire's still hissing."
+      ]
+    },
+    {
+      "key": "crash.rear",
+      "lines": [
+        "My hood's got a tent in it.",
+        "I hit the brake. Ask my damn ankle.",
+        "You stopped like the road ended!",
+        "Shit, that's my radiator talking.",
+        "Is that green stuff mine or yours?",
+        "I got your plate number on my hood.",
+        "I saw red. I was already sliding.",
+        "Your brake lights both work. I checked.",
+        "I got a hot lunch in my lap here.",
+        "Give me a second. My ears are ringing.",
+        "I think my horn's stuck under there.",
+        "That's the third light in forty feet!"
+      ]
+    },
+    {
+      "key": "crash.settle",
+      "lines": [
+        "All right. Take a photo before it rains.",
+        "Here, write it on the dry side.",
+        "Get the plate too. What's left of it.",
+        "You got a pen that works on a napkin?",
+        "Let's get off the road. I'm done yelling.",
+        "Send me the picture with the whole car.",
+        "Let me get my card out of the glove box.",
+        "One more picture and I'm moving it.",
+        "Read that back. Two sixes at the end.",
+        "You okay to drive? Be honest.",
+        "Let's swap numbers before my phone dies.",
+        "All right, we both got places to be."
+      ]
+    },
+    {
+      "key": "crowd",
+      "lines": [
+        "Somebody get that guy's glasses.",
+        "You two are holding up a dog.",
+        "Oh hell, my bus is going by.",
+        "My money's on the one still breathing.",
+        "Hey, that's somebody's lunch!",
+        "Move back. Give 'em a little room.",
+        "All this before the bank opens.",
+        "Come on, there's kids at the stop.",
+        "That sounded expensive.",
+        "I can hear you from inside the deli.",
+        "Watch the curb behind you!",
+        "Don't step in that. I just saw it move."
+      ]
+    },
+    {
+      "key": "drunk.a",
+      "lines": [
+        "You ate the point off my slice!",
+        "That's my cab. I waved with both arms.",
+        "You got a problem with my coat?",
+        "Why'd you tell the door guy my name?",
+        "You said last call an hour ago!",
+        "You put a pickle in my damn pocket.",
+        "Where's the twenty I gave you for fries?",
+        "I know you took my good glove.",
+        "Say that again with your mouth empty.",
+        "You sang right through my part!",
+        "Where's my left shoe, funny guy?",
+        "Quit telling people it's my birthday!"
+      ]
+    },
+    {
+      "key": "drunk.b",
+      "lines": [
+        "I bought you water. You tipped it.",
+        "Buddy, you're arguing with an echo.",
+        "You ordered six sides of ranch.",
+        "I paid the tab. Go yell at the receipt.",
+        "That's a mitten. You've got two on.",
+        "Go sit down before the ground comes up.",
+        "You hugged a parking meter back there.",
+        "I walked you home once already!",
+        "I got your keys for a damn reason.",
+        "You gave me a five and a cough drop.",
+        "You're banned from my couch again.",
+        "I'm the one that found your tooth!"
+      ]
+    },
+    {
+      "key": "friend",
+      "lines": [
+        "Hey! Look at me. We're going home.",
+        "Hands down. Come get your jacket.",
+        "Enough. I got the car around back.",
+        "You're both bleeding money here.",
+        "Back up. One at a time.",
+        "Come on. Your ride's been here ten minutes.",
+        "Let go. You're on somebody's camera.",
+        "Take a walk with me. Right now.",
+        "That's enough. You got work in the morning.",
+        "Over here. Come on, take a breath.",
+        "Stop it! I know both your mothers.",
+        "Break it up. The bus driver's watching."
+      ]
+    },
+    {
+      "key": "giveup",
+      "lines": [
+        "All right. I felt that one.",
+        "Enough. I need that jaw for work.",
+        "I'm done. Just let me get my keys.",
+        "Okay, okay. Give me a second.",
+        "I got a stitch. Back off.",
+        "That's it. I'm sitting this one out.",
+        "Time out. My damn knee.",
+        "Fine. You win the sidewalk.",
+        "No more. I swallowed my gum.",
+        "We're good. We're good. Stay there.",
+        "I quit. Let me breathe.",
+        "Hang on. Which way's the curb?"
+      ]
+    },
+    {
+      "key": "run",
+      "lines": [
+        "Screw this. I'm late already.",
+        "You can keep the damn change!",
+        "I'm out. Don't follow me.",
+        "I got a bus to catch, asshole!",
+        "You're nuts. I'm gone.",
+        "I'm going before I lose another shoe.",
+        "Keep yelling. I'll hear you from home.",
+        "Nope. I'm calling my brother.",
+        "You ain't worth the dental bill.",
+        "To hell with you and this whole block!",
+        "I'm done here. Get away from me!",
+        "Forget it. I know a shortcut."
+      ]
+    },
+    {
+      "key": "shove",
+      "lines": [
+        "Get your hand off my zipper!",
+        "Back up a whole damn step.",
+        "Go on. Do that again.",
+        "You want to stand that close?",
+        "Get out of my coat!",
+        "Touch me again. See what happens.",
+        "You got room behind you. Use it.",
+        "I said move!",
+        "Keep those hands where I can see 'em.",
+        "Get your breath out of my face.",
+        "What the hell was that for?",
+        "You just made it worse, pal."
+      ]
+    },
+    {
+      "key": "space.a",
+      "lines": [
+        "I shoveled that spot with a dustpan!",
+        "That's my space. I paid till four.",
+        "Your tire's on the damn line.",
+        "You moved my chair into a tree!",
+        "I was backing in, genius.",
+        "You got two spaces and one little car.",
+        "My blinker was on for a block!",
+        "You parked me in on trash day.",
+        "My door opens three inches now.",
+        "You left me the part with the hydrant!",
+        "That's a driveway. See the house?",
+        "I got a ticket while you were waving me in!"
+      ]
+    },
+    {
+      "key": "space.b",
+      "lines": [
+        "Your name on the asphalt somewhere?",
+        "It's a folding chair, not a deed.",
+        "Buy a smaller damn car.",
+        "I fed the meter. You fed a different one.",
+        "You were waving like you knew me.",
+        "I left you room on the other side.",
+        "You drove past it twice!",
+        "Take it up with the guy who painted it.",
+        "I got here while you were thinking.",
+        "You want me to park in the flower bed?",
+        "The curb's public. Ask the curb.",
+        "That's a snowbank. You can move it."
+      ]
+    },
+    {
+      "key": "spill.a",
+      "lines": [
+        "That's hot coffee in my damn sock!",
+        "Look at my sleeve. I got an interview.",
+        "You got mustard inside my watch.",
+        "That's a whole bowl of chowder!",
+        "You just baptized my new boots.",
+        "My phone's swimming in iced tea.",
+        "That's the only white shirt I own!",
+        "It's running down my leg, asshole.",
+        "I can feel the ice in my shoe.",
+        "That's gravy. This is suede.",
+        "You owe me a lunch and a dry cleaner.",
+        "Hell, you even got the inside pocket."
+      ]
+    },
+    {
+      "key": "spill.b",
+      "lines": [
+        "You came out of nowhere with that elbow.",
+        "You zigged twice. Pick a damn side.",
+        "I got napkins. Quit hopping around.",
+        "Watch where you put your feet!",
+        "You backed into me reading your phone!",
+        "That's my lunch on you. I'm hungry.",
+        "I said behind you three times.",
+        "I lost the lid when you hit me!",
+        "You want the straw too?",
+        "Here, dab it. You're making it bigger.",
+        "I saved half of it. You're welcome.",
+        "I got the hot end of that deal."
+      ]
+    }
+  ]
+}
