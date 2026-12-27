@@ -37,6 +37,8 @@ Put them in a file called `.env` next to `docker-compose.yml`.
 
 The world is saved in the `world` volume. `docker compose down` keeps it, and `docker compose down -v` deletes it.
 
+If a part of the game fails with an error, the server saves, ends the session and exits, and Docker starts it again. Players join again from the menu.
+
 ## Safety
 
 The container runs without root rights on a read-only file system. The game accepts traffic only on its one UDP port, and drops anyone who sends bad packets or keeps guessing the code. Traffic is not encrypted, so do not reuse a password as the code. For play over the internet, a VPN such as Tailscale is safer than an open port.

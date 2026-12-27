@@ -134,6 +134,7 @@ namespace Amherst
         // ------------------------------------------------------------ each frame, in place of the game's
         void Coop16ServerUpdate(float elapsed){
             if(coop16ServerFailed||coop16ServerStopped)return;
+            if(coop16ServerOff<0)Coop16ServerBroke();        // what was off before the first step
             float dt=Mathf.Min(.066f,elapsed);
             Coop16Pre(dt);
             if(coop16==null){Coop16ServerFail("AMHERST server: the session ended",1);return;}
@@ -153,10 +154,23 @@ namespace Amherst
                 if(On(Valley.Sys.Missions))try{Coop16ServerMissions(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
                 town.TickRoads(dt);
             }
+            if(Coop16ServerBroke())return;
             rain=Mathf.MoveTowards(rain,weather==2?1:0,dt*.66f);
             town.Stream(player);
             Coop16ServerSend();
             Coop16ServerChores(elapsed);
+        }
+        // A system that throws is switched off for the rest of the run (Fault). Nobody watches a server, so it
+        // saves, says goodbye and exits with an error, and Docker starts it again. One that never started stays off.
+        int coop16ServerOff=-1;
+        bool Coop16ServerBroke(){
+            int off=(Valley.Failed(Valley.Sys.Traffic)?1:0)|(Valley.Failed(Valley.Sys.Folk)?2:0)|
+                (Valley.Failed(Valley.Sys.Play)?4:0)|(Valley.Failed(Valley.Sys.Missions)?8:0);
+            if(coop16ServerOff<0)coop16ServerOff=off;
+            if(off==coop16ServerOff)return false;
+            try{Coop16ServerShutdown();}
+            finally{Coop16ServerFail("AMHERST server: a part of the game failed; exiting so that it starts again",1);}
+            return true;
         }
         void Coop16ServerClock(float dt){
             if(Valley.TakeHour(out float hour,out _)){dayHour=hour;hourBlend=1;hourChoice=hour;}
