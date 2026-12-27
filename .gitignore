@@ -207,3 +207,8 @@ friends.local.json.meta
 # Local Asset Store art, restored by scripts/restore-store22.py. No GUID references.
 /Assets/Resources/Store22/
 /Assets/Resources/Store22.meta
+
+# Clothes from Fab. Their licence allows them in the finished game, not in a public repository.
+# They come from the private repository Amherst-Studio/clothes. See PEOPLE.md.
+/Assets/PrivateClothes/
+/Assets/PrivateClothes.meta

@@ -6,7 +6,6 @@ namespace Amherst
 {
     public sealed partial class Neighborhood
     {
-        Texture2D pondCover;
         byte[] trailMap;
         void ReadPondLand(){
             var file=Resources.Load<TextAsset>("PondLand");
@@ -22,11 +21,6 @@ namespace Amherst
                 if(reader.BaseStream.ReadByte()!=-1)throw new InvalidDataException("Pond path mask size");
             }
             Resources.UnloadAsset(file);
-            pondCover=new Texture2D(1024,1024,TextureFormat.RGBA32,false,true){
-                wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
-            };
-            pondCover.LoadRawTextureData(trailMap);pondCover.Apply(false,true);
-            groundMix.SetTexture("_PondLand",pondCover);
         }
         internal bool OnSand(Vector2 p){
             int u=Mathf.FloorToInt((p.x+480)*2),v=Mathf.FloorToInt((p.y+3264)*2);

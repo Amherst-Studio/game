@@ -71,7 +71,7 @@ namespace Amherst
             internal Neighborhood.ReadBuffers scratch;
             internal Neighborhood.WaysidePart[] roadside;
             internal Vector2[] bank;
-            internal byte[] aprons,walkField,ground,groundSeal;
+            internal byte[] aprons,walkField,ground;
             internal Gardens.Page garden;
             public Pavement.Section repairs;
             internal Neighborhood.SurfaceBuffers surfaces;
@@ -352,7 +352,7 @@ namespace Amherst
         }
         public Tile Read(Vector2Int cell,byte[] reuse=null)=>Read(cell,reuse,null);
         internal Tile Read(Vector2Int cell,byte[] reuse,Neighborhood.MeshStaging staging,
-            byte[] apronPage=null,byte[] walkPage=null,Neighborhood.ReadBuffers packet=null,bool groundSurvey=false,byte[] groundPage=null,byte[] groundSeal=null)
+            byte[] apronPage=null,byte[] walkPage=null,Neighborhood.ReadBuffers packet=null,bool groundSurvey=false,byte[] groundPage=null)
         {
             var tile=new Tile{cell=cell,roadIds=Array.Empty<int>(),instances=new JArray(),signs=new JArray()};
             if(!directory.TryGetValue(cell,out var spec))return tile;
@@ -372,7 +372,6 @@ namespace Amherst
                     tile.paint=Neighborhood.DecodePaint(controls.Paint(cell,packet?.stripes.raw),cell,this,
                         packet?.stripes,packet?.terrain);
                     tile.instances=(JArray)meta[0];tile.signs=(JArray)meta[2];tile.roadIds=meta[3].ToObject<int[]>();Campus10.Seat(tile.instances);
-                    if(tile.ground!=null)tile.groundSeal=groundwork.Seal(cell,tile.ground,roads,tile.roadIds,Origin(cell),groundSeal);
                     foreach(var item in meta[1]){
                         var center=new Vector2((float)item[0],(float)item[1]);
                         var outline=Decode(item[5]);
