@@ -9,13 +9,11 @@
  },
  "drawing": {
   "Assets/Amherst/BendLeaves.cs": 1,
-  "Assets/Amherst/Board18.cs": 6,
   "Assets/Amherst/Crash8Fx.cs": 1,
   "Assets/Amherst/DayCycle.cs": 2,
-  "Assets/Amherst/Doors18.cs": 3,
   "Assets/Amherst/Events16.cs": 1,
   "Assets/Amherst/Fabric.cs": 2,
-  "Assets/Amherst/Fleet.cs": 3,
+  "Assets/Amherst/Fleet.cs": 2,
   "Assets/Amherst/Grass18.cs": 1,
   "Assets/Amherst/Homes16.cs": 1,
   "Assets/Amherst/Missions13Hud.cs": 1,
@@ -59,7 +57,7 @@
  },
  "switches": {
   "Assets/Amherst/Candido.cs": 1,
-  "Assets/Amherst/FolkWalks.cs": 3,
+  "Assets/Amherst/FolkWalks.cs": 1,
   "Assets/Amherst/Move10.cs": 1,
   "Assets/Amherst/Rag10.cs": 2,
   "Assets/Amherst/StreetLife.cs": 1
