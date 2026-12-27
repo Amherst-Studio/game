@@ -18,6 +18,7 @@ namespace Amherst
         public float Speed=>cycle*strides/length;
         public float Phase(float strideCount)=>Mathf.Repeat(strideCount/strides+offset,1);
         public byte[] contact;           // bit 0 left foot down, bit 1 right
+        public float close;              // degrees the legs and arms come in (People20Rig.cs)
         public float[] travel;
         public byte Contact(float phase)=>contact.Length==0?(byte)3:contact[Mathf.Min(contact.Length-1,(int)(Mathf.Repeat(phase,1)*contact.Length))];
         static float At(float[] line,float phase){
@@ -50,7 +51,7 @@ namespace Amherst
             var library=new Folk9Library{source=source};
             foreach(var c in source.clips){
                 if(!c.clip)continue;
-                var clip=new Folk9Clip{name=c.name,clip=c.clip,length=c.clip.length,cycle=c.cycle,contact=c.contact,travel=c.travel,strides=Mathf.Max(1,c.strides),offset=c.offset,stride=c.stride};
+                var clip=new Folk9Clip{name=c.name,clip=c.clip,length=c.clip.length,cycle=c.cycle,contact=c.contact,travel=c.travel,strides=Mathf.Max(1,c.strides),offset=c.offset,stride=c.stride,close=People20Rig.CloseOf(c.name)};
                 if(c.gender!=1)library.sets[0].clips[c.name]=clip;
                 if(c.gender!=0)library.sets[1].clips[c.name]=clip;
             }

@@ -19,7 +19,10 @@ public static class BuildAmherst {
             if(!preview)throw new BuildFailedException("Use a preview player for the state trace");
             options|=BuildOptions.Development;
         }
+        // The built-in tests are only in a player that asks for them. The game people install is built without.
+        bool tests=Environment.GetEnvironmentVariable("AMHERST_TESTS")=="1";
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+            extraScriptingDefines=tests?new[]{"AMHERST_TESTS"}:null,
             scenes=scenes,
             locationPathName=Path.GetFullPath(preview?"../Amherst Bridges.app":"../Amherst.app"),
             target=BuildTarget.StandaloneOSX,options=options
@@ -47,12 +50,32 @@ public static class BuildAmherst {
         panel.screenMatchMode=PanelScreenMatchMode.Expand;
         EditorUtility.SetDirty(panel);
         AssetDatabase.SaveAssetIfDirty(panel);
+        I5bPreparePhonePanel(root,theme);
+    }
+
+    static void I5bPreparePhonePanel(string root,ThemeStyleSheet theme){
+        if(!AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(root+"Phone14.uxml")
+            ||!AssetDatabase.LoadAssetAtPath<StyleSheet>(root+"Phone14Styles.uss"))
+            throw new BuildFailedException("Missing phone layout or styles in "+root);
+        string path=root+"Phone14Panel.asset";
+        var panel=AssetDatabase.LoadAssetAtPath<PanelSettings>(path);
+        if(!panel){
+            panel=ScriptableObject.CreateInstance<PanelSettings>();
+            AssetDatabase.CreateAsset(panel,path);
+        }
+        panel.themeStyleSheet=theme;
+        panel.scaleMode=PanelScaleMode.ConstantPixelSize;
+        panel.scale=2;
+        panel.clearColor=true;
+        panel.colorClearValue=Color.clear;
+        panel.clearDepthStencil=true;
+        EditorUtility.SetDirty(panel);
+        AssetDatabase.SaveAssetIfDirty(panel);
     }
 
     internal static string[] Ready(){
         PrepareMenuPanel();
         Amherst.Town.UrpSetup.Apply();
-        if(!File.Exists("Assets/Town/Light/Light.unity"))Amherst.Town.LightSetup.Apply();
         PlayerSettings.defaultScreenWidth=1920;PlayerSettings.defaultScreenHeight=1080;PlayerSettings.enableFrameTimingStats=true;
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(MainScene,true)};
         AssetDatabase.SaveAssets();

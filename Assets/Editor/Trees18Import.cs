@@ -4,18 +4,16 @@ using UnityEngine;
 
 // The trees: Poly Haven's "Tree Small 02", "Pine Tree 01" and "Fir Sapling Medium" (CC0); the shrubs: its "Othonna Cerarioides",
 // "Didelta Spinosa", "Searsia Lucida" and "Wild Rooibos Bush" (CC0). Their leaves and needles are baked onto
-// cards (town/flora/ready). Makes the prefabs with Unity's LOD Group from the FBX files, the leafy one in four autumn colours.
+// cards (town/flora/ready). Makes the prefabs with Unity's LOD Group from the FBX files. No picture is recoloured.
 static class Trees18Import
 {
     const string Home="Assets/Resources/Trees18/";
-    static readonly (string name,Color leaf)[] Colours={
-        ("Gold",new Color(1f,.93f,.82f)),("Amber",new Color(1f,.93f,.82f)),("Red",new Color(1f,.93f,.82f)),("Green",Color.white)};
     [MenuItem("Amherst/Make trees")]
     public static void Make(){
-        foreach(var (name,leaf) in Colours)One("StreetTree","StreetTree"+name,"Trunk","Limbs","Leaves"+name,"Leaves_normal",leaf);
+        One("StreetTree","StreetTreeGreen","Trunk","Limbs","LeavesGreen","Leaves_normal",Color.white);
         foreach(var name in new[]{"WhitePine","Hemlock"})One(name,name+"Tree","Trunk"+name,name=="Hemlock"?"TrunkHemlock":"Limbs"+name,"Leaves"+name,"Leaves"+name+"_normal",Color.white);
         foreach(var (name,source) in new[]{("Hedge","Searsia"),("BurningBush","Searsia"),("Evergreen","Othonna"),("Rhododendron","Didelta"),("Hydrangea","Didelta"),("BareShrub","Rooibos")})
-            One(name,name+"Plant","Stems"+source,"Stems"+source,"Leaves"+name,"Leaves"+source+"_normal",Color.white,true);
+            One(name,name+"Plant","Stems"+source,"Stems"+source,"Leaves"+source,"Leaves"+source+"_normal",Color.white,true);
         AssetDatabase.SaveAssets();
         Debug.Log("AMHERST trees made");if(Application.isBatchMode)EditorApplication.Exit(0);
     }
@@ -24,15 +22,18 @@ static class Trees18Import
         var fbx=AssetDatabase.LoadAssetAtPath<GameObject>(Home+model+".fbx");
         var plant=Resources.Load<Material>("Flora13/Flora13Leaf");
         Material Wood(string n){
-            var m=new Material(Shader.Find("Universal Render Pipeline/Lit")){name=n,enableInstancing=true};
-            m.SetTexture("_BaseMap",Map(n+"_albedo"));if(Map(n+"_normal")){m.SetTexture("_BumpMap",Map(n+"_normal"));m.EnableKeyword("_NORMALMAP");}m.SetFloat("_Smoothness",.12f);
+            // A Shader Graph (Lit) with the sway of the plants, so that the wood moves with its leaves; looks as URP Lit did.
+            var m=new Material(Shader.Find("Plants/WoodLit")){name=n,enableInstancing=true};
+            m.SetTexture("_BaseMap",Map(n+"_albedo"));m.SetColor("_BaseColor",Color.white);
+            bool normal=Map(n+"_normal");if(normal)m.SetTexture("_BumpMap",Map(n+"_normal"));
+            m.SetFloat("_Smoothness",.12f);m.SetFloat("_Tree",1);m.SetFloat("_Transmission",0);m.SetFloat("_BumpScale",normal?1:0);
             return Save(m);
         }
         var trunk=Wood(trunkName);var limbs=Wood(limbsName);
         {
             var m=new Material(plant){name=leafName,enableInstancing=true};
             m.SetTexture("_BaseMap",Map(leafName+"_albedo"));m.SetTexture("_BumpMap",Map(leafNormal));
-            m.SetFloat("_Flora",0);m.SetVector("_Flora13Ceil",new Vector4(0,0,.3f,0));m.SetFloat("_Transmission",1);m.SetFloat("_Cutoff",.45f);m.SetFloat("_BumpScale",.8f);m.SetFloat("_Smoothness",.05f);m.SetColor("_BaseColor",leaf);
+            m.SetFloat("_Flora",0);m.SetFloat("_Tree",1);m.SetVector("_Flora13Ceil",new Vector4(0,0,.3f,0));m.SetFloat("_Transmission",1);m.SetFloat("_Cutoff",.45f);m.SetFloat("_BumpScale",.8f);m.SetFloat("_Smoothness",.05f);m.SetColor("_BaseColor",leaf);
             m=Save(m);
             var go=(GameObject)Object.Instantiate(fbx);go.name=name;
             var all=go.GetComponentsInChildren<MeshRenderer>();

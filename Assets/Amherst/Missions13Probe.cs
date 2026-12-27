@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -28,7 +29,7 @@ namespace Amherst
         int missions13ProbePaid,missions13ProbePays;
         string missions13ProbeId="";
 
-        void Missions13ProbeStart(){
+        partial void Missions13ProbeStart(){
             if(testing&&Valley.Has("-missions13Probe"))StartCoroutine(Missions13ProbeTake());
         }
         // Seconds as the game plays them: it moves at most .066 s a frame, however slow the frame.
@@ -90,7 +91,7 @@ namespace Amherst
             Missions13Check(count==14+vega,"all offered",count+" of "+(14+vega));
             mute=true;missions13ProbeTrace=Valley.Has("-missions13Trace");
             // Test mode keeps the old walk; players have the new one.
-            move10Known=true;move10On=!Valley.Off("move10");
+            move10Known=true;move10On=true;
             string only=Missions13Value("-missions13Only");
             if(Valley.Has("-missions13Places"))yield return Missions13Places();
             else if(Valley.Has("-missions13Reach"))yield return Missions13Reach(only);
@@ -990,3 +991,4 @@ namespace Amherst
         }
     }
 }
+#endif

@@ -1,0 +1,27 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Phone14Styles.uss" />
+    <ui:VisualElement name="phone" picking-mode="Ignore">
+        <ui:VisualElement class="shadow outer" />
+        <ui:VisualElement class="shadow middle" />
+        <ui:VisualElement class="shadow inner" />
+        <ui:VisualElement name="edge" />
+        <ui:VisualElement name="case" />
+        <ui:VisualElement name="glass" picking-mode="Ignore">
+            <ui:VisualElement name="app" picking-mode="Ignore" />
+            <ui:VisualElement name="thread" picking-mode="Ignore" />
+            <ui:Label name="clock" class="heavy" picking-mode="Ignore" />
+            <ui:Label name="silent" text="SILENT" class="heavy" picking-mode="Ignore" />
+            <ui:VisualElement class="signal one" />
+            <ui:VisualElement class="signal two" />
+            <ui:VisualElement class="signal three" />
+            <ui:VisualElement class="signal four" />
+            <ui:VisualElement name="battery" />
+            <ui:VisualElement name="charge" />
+            <ui:VisualElement name="terminal" />
+            <ui:VisualElement name="back" />
+            <ui:VisualElement name="home-bar">
+                <ui:VisualElement name="handle" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -37,8 +37,9 @@ namespace Amherst {
     }
 
     public sealed partial class Neighborhood {
-        const int HomeSpills=384,HomeRealLights=3;
+        const int HomeSpills=384,HomeRealLights=16;
         const float HomeSpillRange=85;
+        const float ShopCandela=3000;                // five metres of shop window
         bool homesOn;
         EffectCards homeWashes;
         int homeCount;
@@ -157,22 +158,25 @@ namespace Amherst {
                     HomeNearest(new HomeLight{at=at,ahead=homeOldAhead[i]},focus);
                 }
                 HandMadeHome(eye,focus,dark);
-                ShopSpill(eye);
+                ShopSpill(eye,focus);
                 homeWashes.Draw(cam);
                 if(homeCoronaCount>0)nightRig.porches.Draw(cam);
             }
             homeOldPorches.Clear();homeOldAhead.Clear();
-            // Real light for the nearest few porches only, faded by distance so a change of porch is not seen.
+            // Real light for the nearest porches and shop windows. They fade out toward the last one that has a light, so a change is not seen.
+            float edge=Mathf.Min(ShopReach,Mathf.Sqrt(homeNearest[HomeRealLights-1]));
             for(int i=0;i<HomeRealLights;i++){
                 var light=homeLights[i];
                 float level=0;
                 if(homeNearest[i]<float.MaxValue){
                     var source=homeNearestAt[i];
-                    level=dark*(1-NightRig.Ramp(16,28,Mathf.Sqrt(homeNearest[i])));
+                    bool shop=source.kind==2;
+                    level=(shop?ShopDark:dark)*(1-NightRig.Ramp(edge*.6f,edge,Mathf.Sqrt(homeNearest[i])));
                     if(level>.002f){
                         light.transform.SetPositionAndRotation(source.at+source.ahead*.12f,
                             Quaternion.LookRotation((source.ahead*.55f+Vector3.down).normalized,Vector3.up));
-                        light.intensity=Homecoming.LampLight(2600)*level;
+                        light.range=shop?11:6.5f;light.color=shop?new Color(1,.8f,.56f):new Color(1,.68f,.36f);
+                        light.intensity=Homecoming.LampLight(shop?ShopCandela:2600)*level;
                     }
                 }
                 light.enabled=level>.002f;

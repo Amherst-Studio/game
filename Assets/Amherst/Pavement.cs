@@ -68,33 +68,10 @@ namespace Amherst {
         }
     }
     public sealed partial class Neighborhood {
-        Texture2D pavementField,yardField;
         Material asphaltWork;
-        void InitPavement(){
-            pavementField=new Texture2D(Pavement.Side,Pavement.Side,TextureFormat.RGBA32,false,true){
-                filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp
-            };
-            groundMix.SetTexture("_Condition",pavementField);
-            yardField=new Texture2D(Pavement.YardSide,Pavement.YardSide,TextureFormat.RGBA32,false,true){
-                filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp
-            };
-            groundMix.SetTexture("_Frontage",yardField);
-            asphaltWork=new Material(Resources.Load<Material>("RoadRepairs"));
-        }
-        void BindPavement(Block block){
-            groundMix.SetFloat("_HasCondition",block.condition==null?0:1);
-            groundMix.SetFloat("_HasFrontage",block.frontage==null?0:1);
-            if(block.frontage!=null){
-                yardField.LoadRawTextureData(block.frontage);yardField.Apply(false,false);
-            }
-            if(block.condition!=null){
-                pavementField.LoadRawTextureData(block.condition);pavementField.Apply(false,false);
-            }
-        }
+        void InitPavement()=>asphaltWork=new Material(Resources.Load<Material>("RoadRepairs"));
         void AttachPavement(Block block){
             var s=block.tile.repairs;
-            block.frontage=s?.frontage;block.condition=s?.field;
-            BindPavement(block);
             if(s==null)return;
             block.tile.repairs=null;
             if(s.vertices==null)return;

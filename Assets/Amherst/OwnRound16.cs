@@ -8,7 +8,6 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         const int OwnUid16=-1;                     // in crash8Past: going round the player's own car
-        static readonly bool ownRound16=!Valley.Has("-noround16");
         // True while it is the own car that is being passed.
         bool OwnRound16(Neighbor car){
             var rel=shellMap-car.lane;
@@ -17,7 +16,7 @@ namespace Amherst
                 if(ahead<-6.5f||rel.sqrMagnitude>20*20){car.crash8Past=0;car.crash8Want=0;}
                 return true;
             }
-            if(!ownRound16||!walking||car.ride14||car.crash8Past!=0||car.stuck<3.5f||car.curving||parkFloor!=car.deck||ahead<0||ahead>13)return false;
+            if(!walking||car.ride14||car.crash8Past!=0||car.stuck<3.5f||car.curving||parkFloor!=car.deck||ahead<0||ahead>13)return false;
             var right=new Vector2(-car.forward.y,car.forward.x);
             float turned=Mathf.Abs(Vector2.Dot(shellForward,right)),with=Mathf.Abs(Vector2.Dot(shellForward,car.forward));
             // Only the car right behind it, not the queue.

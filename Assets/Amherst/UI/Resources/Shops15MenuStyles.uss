@@ -1,0 +1,59 @@
+@import url("Screens.uss");
+
+#shade.preview { background-color: transparent; }
+.preview #shop { position: absolute; left: 36px; top: 48px; width: 520px; height: 624px; }
+#shop .title { left: 28px; top: 8px; height: 64px; font-size: 42px; }
+#shop .hint { top: 28px; right: 28px; height: 28px; font-size: 14px; }
+#shop .rule { position: absolute; top: 78px; left: 28px; right: 28px; height: 1px; background-color: var(--muted); }
+#shop .section { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+#shop .intro { left: 28px; top: 118px; height: 24px; font-size: var(--caption); color: var(--muted); }
+#cash, #stored { top: 86px; left: 28px; height: 28px; font-size: var(--action); -unity-font: var(--heavy); }
+#stored { left: 280px; color: var(--mint); }
+#close { top: auto; right: 28px; bottom: 18px; width: 140px; height: 40px; }
+
+#meals, #looks { position: absolute; left: 28px; right: 28px; top: 156px; }
+.meal { height: 52px; margin-bottom: 6px; background-color: rgba(20,31,41,0.9); }
+.meal.selected { background-color: var(--slate); }
+#meals Label { left: 16px; height: 52px; font-size: var(--copy); -unity-font: var(--heavy); }
+#meals .effect { left: 252px; color: var(--mint); font-size: 14px; -unity-font: var(--regular); }
+#meals .price { left: auto; right: 102px; color: var(--gold); font-size: 18px; }
+#meals Button { top: 8px; right: 16px; width: 74px; height: 36px; }
+
+#looks { top: 154px; }
+.look-row { height: 52px; }
+#looks Label { left: 0; height: 44px; font-size: 18px; -unity-font: var(--heavy); }
+#looks .count { left: 142px; color: var(--muted); font-size: var(--action); -unity-font: var(--regular); }
+#looks .price { left: 222px; color: var(--gold); font-size: var(--action); }
+#looks Button { left: 292px; top: 4px; width: 80px; height: 36px; }
+#wear { left: 28px; top: 500px; width: 160px; height: 40px; }
+
+#repair { left: 28px; top: 156px; width: 220px; height: 40px; }
+#paint-name { left: 270px; top: 156px; height: 40px; font-size: 18px; -unity-font: var(--heavy); }
+#paints { position: absolute; left: 28px; top: 214px; width: 720px; flex-direction: row; flex-wrap: wrap; }
+#paints Button { position: relative; top: 0; width: 82px; height: 30px; margin: 0 8px 6px 0; }
+#paints Button.selected { border-bottom-width: 4px; border-bottom-color: var(--gold); }
+#paints Button:hover, #paints Button:focus { border-width: 3px; border-color: var(--mint); }
+#paints Button.selected:focus, #paints Button.selected:hover { border-bottom-width: 4px; border-bottom-color: var(--gold); }
+#finish { left: 28px; top: 332px; width: 140px; height: 40px; }
+#respray { left: 184px; top: 332px; width: 200px; height: 40px; }
+#glass, #wheels { left: 28px; top: 388px; width: 180px; height: 40px; }
+#wheels { left: 340px; }
+#tint { left: 220px; top: 388px; height: 40px; font-size: var(--action); }
+
+#status { left: 28px; top: 118px; height: 28px; font-size: 18px; -unity-font: var(--heavy); }
+#rent { left: 28px; top: 148px; height: 24px; font-size: var(--caption); color: var(--mint); }
+#buy-home { left: 28px; top: 200px; width: 200px; height: 44px; }
+#until { left: 28px; top: 196px; height: 36px; font-size: var(--action); color: var(--muted); }
+#earlier, #later, #sleep { left: 170px; top: 196px; width: 40px; height: 36px; }
+#hour { left: 218px; top: 196px; width: 80px; height: 36px; -unity-text-align: middle-center; font-size: var(--copy); color: var(--gold); -unity-font: var(--heavy); }
+#later { left: 306px; }
+#sleep { left: 360px; width: 120px; }
+#save, #bring { left: 28px; top: 256px; width: 140px; height: 40px; }
+#bring { left: 184px; width: 160px; }
+
+#amount { left: 28px; top: 170px; height: 44px; font-size: 28px; color: var(--gold); -unity-font: var(--heavy); }
+#less, #more { left: 200px; top: 174px; width: 44px; height: 40px; }
+#more { left: 252px; }
+#store, #take, #store-all { left: 28px; top: 240px; width: 160px; height: 44px; }
+#take { left: 204px; }
+#store-all { top: 300px; height: 40px; }

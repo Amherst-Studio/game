@@ -7,7 +7,7 @@ using Object=UnityEngine.Object;
 
 // Things to do between missions: fares, street races, stunts, hidden finds and a
 // statistics page. Starts itself; play, errands and missions hooks are taken.
-// Off with -nosidejobs. Probe: -sidejobs15Probe.
+// Probe: -sidejobs15Probe.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -18,7 +18,6 @@ namespace Amherst
         // Alone a page or a window stops the world, and the timers with it. A session goes on behind them.
         internal bool Side15Stopped=>page!=0&&!Coop16Runs||World16Frozen;
         internal bool Side15InSession=>Coop16Runs;
-        internal int Side15Page=>page;
         internal bool Side15PhoneUp=>up14;
         internal bool Side15Aboard=>aboard14;
         internal bool Side15PhoneOver=>Over14();
@@ -28,7 +27,6 @@ namespace Amherst
         internal float Side15Speed=>speed;
         internal Vector2 Side15Player=>player;
         internal float Side15Heading=>heading;
-        internal Transform Side15Car=>car;
         internal int Side15Impacts=>crash8Impacts;
         internal float Side15LastDv=>crash8LastDv;
         internal void Side15Tell(string message,float seconds=3)=>Tell(message,seconds);
@@ -55,12 +53,10 @@ namespace Amherst
 
         Homecoming side15Game;
         bool side15On,side15Ready,side15Fault,side15Probe,side15Probed,side15Logged,side15Stats,side15HeldCam;
-        float side15TaxiHold,side15FoodHold,side15SaveClock,side15Scale=1,side15W=1280,side15H=720;
+        float side15TaxiHold,side15FoodHold,side15SaveClock;
         float side15SlowLeft,side15SlowWas=1;
         int side15SeenImpacts;
         Vector2 side15LastMap=new Vector2(1e9f,1e9f);
-        GUIStyle side15Label;
-        Font side15Normal,side15Bold;
         Texture2D side15Dot;
         AudioSource side15Voice;
         AudioClip side15Chime,side15FindClip,side15RaceClip;
@@ -81,8 +77,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Side15Boot(){
             if(side15Live!=null)return;
-            bool probe=Valley.Has("-sidejobs15Probe");
-            if(!probe&&Valley.Off("sidejobs"))return;
+            bool probe=Valley.Probe("-sidejobs15Probe");
             var go=new GameObject("Side jobs");
             DontDestroyOnLoad(go);
             side15Live=go.AddComponent<Side15Host>();
@@ -90,10 +85,8 @@ namespace Amherst
         }
 
         void Awake(){
-            side15Normal=Resources.Load<Font>("barlow600");
-            side15Bold=Resources.Load<Font>("barlow800");
             side15Dot=Side15MakeDot();
-            side15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset(),wordWrap=false};
+            Hud.Paint+=Side15Paint;
             Side15Load();
         }
 
@@ -112,8 +105,8 @@ namespace Amherst
             }catch(Exception e){Side15Fail(e);}
         }
 
-        void OnGUI(){
-            if(side15Fault||!side15Ready||Event.current==null||Event.current.type!=EventType.Repaint)return;
+        void Side15Paint(){
+            if(side15Fault||!side15Ready)return;
             try{Side15DrawHud();}
             catch(Exception e){Side15Fail(e);}
         }
@@ -122,6 +115,7 @@ namespace Amherst
         void OnApplicationFocus(bool focus){if(!focus)Side15Save();}
 
         void OnDestroy(){
+            Hud.Paint-=Side15Paint;
             Side15Dispose();
             if(side15Live==this)side15Live=null;
         }
@@ -151,8 +145,10 @@ namespace Amherst
                 Side15Start(game);
                 return;
             }
+#if AMHERST_TESTS
             if(side15Probe&&!side15Probed){side15Probed=true;Side15Probe(game);return;}
-            if(Valley.Off("sidejobs"))return;
+#endif
+            if(Valley.Failed("sidejobs"))return;
 
             float dt=Valley.Paused?0:Valley.Dt;
             Side15WatchPlace(game);
@@ -177,7 +173,7 @@ namespace Amherst
         }
 
         void Side15Start(Homecoming game){
-            side15On=!Valley.Off("sidejobs")||side15Probe;
+            side15On=!Valley.Failed("sidejobs");
             if(!side15On)return;
             Side15MakeMeshes();
             Side15MakeAudio();
@@ -324,7 +320,7 @@ namespace Amherst
         }
 
         void Side15DrawWorld(){
-            if(!side15Ready||side15Game==null||Valley.Off("sidejobs"))return;
+            if(!side15Ready||side15Game==null||Valley.Failed("sidejobs"))return;
             if(side15Game.Side15Clean)return;
             Side15DrawRivals();
             Side15DrawGates();
@@ -553,6 +549,7 @@ namespace Amherst
             return Mathf.Clamp(seconds+8f+metres*.01f,28f,240f);
         }
 
+#if AMHERST_TESTS
         void Side15Probe(Homecoming game){
             int fails=0;
             void Line(bool pass,string what,int a,int b){
@@ -575,5 +572,6 @@ namespace Amherst
             Line(fails==0,"sidejobs probe",fails,0);
             Application.Quit();
         }
+#endif
     }
 }

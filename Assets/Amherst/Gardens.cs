@@ -56,23 +56,13 @@ namespace Amherst {
     }
     public sealed partial class Neighborhood {
         int postKit;
-        Texture2D lawnTexture;
         void AddGardenKit(WorldData geo){
             postKit=models.Count;
             foreach(var raw in geo.gardens.boxes)models.Add(ToMesh(raw));
-            lawnTexture=new Texture2D(Gardens.Side,Gardens.Side,TextureFormat.RG16,false,true){
-                filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp
-            };
-            groundMix.SetTexture("_Mown",lawnTexture);
-        }
-        void BindGarden(Block block){
-            groundMix.SetFloat("_HasMown",block.mown==null?0:1);
-            if(block.mown==null)return;
-            lawnTexture.LoadRawTextureData(block.mown);lawnTexture.Apply(false,false);
         }
         void FitGarden(Block block){
             var page=block.tile.garden;
-            block.mown=page?.bed;BindGarden(block);
+            block.mown=page?.bed;
             if(page==null)return;
             foreach(var (id,p,a) in page.props){
                 bool car=id>=44;

@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -114,7 +115,7 @@ namespace Amherst
             get=>p1Scripted;
             set{p1Scripted=value;P1ProbeDriving();}
         }
-        void P1ProbeDriving(){
+        partial void P1ProbeDriving(){
             if(crash8Scripted&&motoring){
                 p1DriveScope??=P1ManualPhysics();
             }else{
@@ -570,3 +571,4 @@ namespace Amherst
         }
     }
 }
+#endif

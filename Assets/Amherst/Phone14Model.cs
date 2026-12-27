@@ -8,7 +8,7 @@ namespace Amherst
 {
     // The real model of a friend's car, when there is one: StreamingAssets/Amherst/cars/<name>.bin and .json, laid out as
     // town/phone/highlander/README.md says. It fills the table of Phone14Body.cs and is drawn in place of the town's own
-    // body; without the files, or with -nomodel14, the stand-in stays. The three doors a passenger uses open; hood and
+    // body; without the files the stand-in stays. The three doors a passenger uses open; hood and
     // tailgate are drawn shut, their pivots are in the file for the day they are needed.
     public sealed class Model14
     {
@@ -31,7 +31,6 @@ namespace Amherst
         public readonly float[] open=new float[3];readonly float[] openWas=new float[3];
         sealed class Level {public readonly Mesh[] mesh=new Mesh[(int)Group.Count];}
 
-        public static bool Off=>Valley.Has("-nomodel14");
         static string Folder=>Path.Combine(Application.streamingAssetsPath,"Amherst","cars");
         public readonly string name;
         public Vector3 head,tail;               // lamp centres, right side
@@ -57,7 +56,6 @@ namespace Amherst
 
         // Null when there is no model of that name, or it cannot be read.
         public static Model14 Load(Body14 body,Color paint){
-            if(Off)return null;
             string bin=Path.Combine(Folder,body.name+".bin"),text=Path.Combine(Folder,body.name+".json");
             if(!File.Exists(bin)||!File.Exists(text))return null;
             var m=new Model14(body.name);
@@ -357,11 +355,8 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         internal Model14 model14;               // the one that is drawn this frame, null for none
-        internal int PaintCount14=>fleet.Paints.Length;
-        internal int StockPaints14=>fleet.Stock14;
         partial void ErrandsDraw(Camera cam){if(model14!=null)model14.Draw(cam,Frustum,fleet.WindowMaterial);}
         sealed partial class StreetFleet {
-            public int Stock14=>stock;
             // The dark patch under a car that is drawn elsewhere.
             public void Under14(in Matrix4x4 pose,Body14 b)=>contact.Add(pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(b.width*.5f,1,b.length*.5f)));
         }
