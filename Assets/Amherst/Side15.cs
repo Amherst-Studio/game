@@ -330,9 +330,11 @@ namespace Amherst
             Side15DrawRamps();
         }
 
-        static void Side15Put(Mesh mesh,Material material,Matrix4x4 pose,int part=0){
+        Shown18 side15Shown;
+        void Side15Put(Mesh mesh,Material material,Matrix4x4 pose,int part=0){
             if(mesh==null||material==null)return;
-            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,part,pose);
+            if(!side15Shown)side15Shown=Shown18.New("Side job things",transform);
+            side15Shown.Put(mesh,material,pose,part);
         }
 
         void Side15Dispose(){
@@ -340,6 +342,7 @@ namespace Amherst
             if(side15HeldCam&&side15Game!=null){side15Game.Side15FreeCam();side15HeldCam=false;}
             Side15Save();
             Side15DropRamps();
+            if(side15Shown){Object.Destroy(side15Shown.gameObject);side15Shown=null;}
             Side15Drop(ref side15Glow);Side15Drop(ref side15Body);Side15Drop(ref side15WheelMat);Side15Drop(ref side15Wood);
             for(int i=0;i<side15Paint.Length;i++)Side15Drop(ref side15Paint[i]);
             Side15DropMesh(ref side15Arch);Side15DropMesh(ref side15Wheel);Side15DropMesh(ref side15Cube);
