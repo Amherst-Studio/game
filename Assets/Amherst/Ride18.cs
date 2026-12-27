@@ -124,6 +124,7 @@ namespace Amherst
             }catch(Exception e){driveOff=true;Debug.LogWarning("AMHERST drive recorder off: "+e.Message);}
         }
 
+#if AMHERST_TESTS
         IEnumerator Ride18Test(){
             Directory.CreateDirectory(TestFolder);
             mute=true;Gfx15Uncap();Gfx15Target();
@@ -197,5 +198,6 @@ namespace Amherst
             for(int i=0;i<14;i++)top.Append(FormattableString.Invariant($" {parts[i].name} {parts[i].ms:F2},"));
             Debug.Log(top.ToString());
         }
+#endif
     }
 }

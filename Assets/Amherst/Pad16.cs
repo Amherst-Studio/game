@@ -145,7 +145,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Pad16Boot(){
             if(Pad16.Host!=null)return;
-            bool probe=Valley.Has("-pad16Probe");
+            bool probe=Valley.Probe("-pad16Probe");
             var go=new GameObject("pad");
             DontDestroyOnLoad(go);
             Pad16.Host=go.AddComponent<Pad16Host>();

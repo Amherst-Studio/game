@@ -249,7 +249,7 @@ namespace Amherst
         static void Talk16Boot()
         {
             if (Instance != null) return;
-            bool probe = Valley.Has("-talk16Probe");
+            bool probe = Valley.Probe("-talk16Probe");
             var go = new GameObject("Talk16");
             DontDestroyOnLoad(go);
             Instance = go.AddComponent<Talk16Host>();

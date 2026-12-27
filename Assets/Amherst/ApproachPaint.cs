@@ -35,8 +35,7 @@ namespace Amherst {
         bool auditPaint;
         void InitApproachPaint(){
             InitJunctionApproach();
-            var args=Environment.GetCommandLineArgs();
-            auditPaint=Array.IndexOf(args,"-amherstTest")>=0&&Array.IndexOf(args,"-checkPaint")>=0;
+            auditPaint=Valley.Testing&&Valley.Has("-checkPaint");
             for(int i=0;i<4;i++){
                 var uv=PaintUV(i);
                 swatchMarks[i]=new Mark{up=0x00007f00,u=(ushort)(uv.x*65535+.5f),v=(ushort)(uv.y*65535+.5f)};

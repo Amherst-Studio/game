@@ -68,7 +68,7 @@ namespace Amherst
         partial void PlayStart(){
             Gfx15PlayStart();              // a hook has one owner; Gfx15.cs needs this one too
             street13On=true;
-            street13Probing=Valley.Has("-street13Probe");
+            street13Probing=Valley.Probe("-street13Probe");
             Street13CarsStart();
             Street13FightStart();
             Street13PoliceStart();
@@ -76,7 +76,7 @@ namespace Amherst
             street13WasWalking=walking;
             Street13Watch();
             Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers, {street13BatSpots.Length} bat places");
-            if(street13Probing)gameObject.AddComponent<Street13Runner>().Begin(this);
+            if(street13Probing)Street13ProbeBegin();
         }
         partial void PlayLoad(Valley.Store store){
             if(!street13On)return;
@@ -254,11 +254,6 @@ namespace Amherst
             Pose(1);
             street13WasWalking=true;
             Street13Watch();
-        }
-
-        // The probe runs on its own object, so that stopping the stock test drive does not stop it.
-        sealed class Street13Runner:MonoBehaviour{
-            public void Begin(Homecoming game)=>StartCoroutine(game.Street13Probe());
         }
     }
 }

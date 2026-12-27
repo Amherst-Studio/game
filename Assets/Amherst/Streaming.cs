@@ -146,7 +146,7 @@ namespace Amherst {
 
         void InitStream(){
             var args=System.Environment.GetCommandLineArgs();
-            bool test=System.Array.IndexOf(args,"-amherstTest")>=0;
+            bool test=Valley.Testing;
             auditStand=test&&System.Array.IndexOf(args,"-checkGrowth")>=0;
             testDelay=test&&System.Array.IndexOf(args,"-delayTerrain")>=0;
             checkGrid=test&&System.Array.IndexOf(args,"-checkGrid")>=0;

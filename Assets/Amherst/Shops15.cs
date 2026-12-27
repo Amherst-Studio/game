@@ -54,6 +54,7 @@ namespace Amherst
             speed=0;ToggleCar();
             if(!walking){ParkPhysics();parked=player;parkedHeading=heading;walking=true;bodyAngle=heading;}
         }
+#if AMHERST_TESTS
         // Read the test profile again from disk before closing the menu or quitting can save it.
         internal bool Shops15ProbeBalances(){
             if(!Valley.Testing)return false;
@@ -64,6 +65,7 @@ namespace Amherst
             return fields!=null&&fields.Length>=8&&int.TryParse(fields[0],out int bank)&&bank==StreetWallet.Bank
                 &&saved.GetInt(Street13CashKey,-1)==StreetCash&&street13CashText=="$"+StreetCash;
         }
+#endif
         internal void Shops15CastTap(Key key){castTaps.Add(key);}
         internal void Shops15CastClear(){castTaps.Clear();}
         internal bool Shops15Testing=>testing;
@@ -101,7 +103,7 @@ namespace Amherst
         static void Shops15Boot()
         {
             if(shops15Live!=null)return;
-            bool probe=Valley.Has("-shops15Probe");
+            bool probe=Valley.Probe("-shops15Probe");
             var go=new GameObject("Shops");
             DontDestroyOnLoad(go);
             shops15Live=go.AddComponent<Shops15Host>();
@@ -118,7 +120,9 @@ namespace Amherst
                 shops15Game=game;
                 Shops15Start();
             }
+#if AMHERST_TESTS
             if(shops15Probe&&!shops15Probed){shops15Probed=true;StartCoroutine(Shops15ProbePlay());return;}
+#endif
             if(!shops15On||shops15Game==null)return;
             try{Shops15Tick();}
             catch(Exception e){Shops15Fail(e);}
@@ -448,6 +452,7 @@ namespace Amherst
             Homecoming.U4Save.Flush();
         }
 
+#if AMHERST_TESTS
         System.Collections.IEnumerator Shops15ProbePlay()
         {
             int fails=0;
@@ -583,5 +588,6 @@ namespace Amherst
             if(pass)Debug.Log("PROBE PASS "+what);
             else Debug.Log("PROBE FAIL "+what+" "+a+" "+b);
         }
+#endif
     }
 }

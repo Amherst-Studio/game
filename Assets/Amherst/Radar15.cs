@@ -49,7 +49,7 @@ namespace Amherst
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Radar15Boot(){
-            bool probe=Valley.Has("-radar15Probe");
+            bool probe=Valley.Probe("-radar15Probe");
             if(radar15Live!=null)return;
             var go=new GameObject("Radar driver");
             DontDestroyOnLoad(go);
@@ -126,7 +126,9 @@ namespace Amherst
                 radar15WasWalk=game.Radar15Walking;
                 Debug.Log("AMHERST radar ready: map "+Radar15Wide+"x"+Radar15High);
             }
+#if AMHERST_TESTS
             if(radar15Probing&&Valley.Frame>=2){radar15Probing=false;Radar15Probe(game);return;}
+#endif
             if(Valley.Failed("radar"))return;
             if(game.Radar15Clean)return;
 
@@ -645,7 +647,7 @@ namespace Amherst
         }
 
         void Radar15Save(){
-            if(Valley.Testing&&Valley.Has("-radar15Probe"))return;
+            if(Valley.Testing&&Valley.Probe("-radar15Probe"))return;
             try{
                 if(!radar15HasWay){Homecoming.U4Save.Set(Radar15SaveKey,null);Homecoming.U4Save.Flush();return;}
                 string s=radar15Way.x.ToString("R",CultureInfo.InvariantCulture)+","+radar15Way.y.ToString("R",CultureInfo.InvariantCulture);
@@ -667,6 +669,7 @@ namespace Amherst
             }catch(Exception){}
         }
 
+#if AMHERST_TESTS
         void Radar15Probe(Homecoming game){
             int fails=0;
             void Check(bool ok,string what,string numbers){
@@ -723,6 +726,7 @@ namespace Amherst
             Check(fails==0,"radar probe",fails.ToString());
             Application.Quit();
         }
+#endif
     }
 
     public sealed partial class Homecoming

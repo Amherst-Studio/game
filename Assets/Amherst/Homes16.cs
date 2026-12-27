@@ -63,7 +63,7 @@ namespace Amherst
         static void Homes16Boot()
         {
             if(homes16Live!=null)return;
-            bool probe=Valley.Has("-homes16Probe");
+            bool probe=Valley.Probe("-homes16Probe");
             var go=new GameObject("Homes");
             DontDestroyOnLoad(go);
             homes16Live=go.AddComponent<Homes16Host>();
@@ -94,7 +94,9 @@ namespace Amherst
                 homes16Game=game;
                 Homes16Start();
             }
+#if AMHERST_TESTS
             if(homes16Probe&&!homes16Probed){homes16Probed=true;StartCoroutine(Homes16ProbePlay());return;}
+#endif
             if(!homes16On||homes16Game==null)return;
             try{Homes16Tick();}
             catch(Exception e){Homes16Fail(e);}
@@ -623,6 +625,7 @@ namespace Amherst
             return s;
         }
 
+#if AMHERST_TESTS
         System.Collections.IEnumerator Homes16ProbePlay()
         {
             int fails=0;
@@ -763,5 +766,6 @@ namespace Amherst
             if(homes16Open)i3Home.ProbeSubmit("close");
             line(Time.time-began<28f,tag+" time",(int)((Time.time-began)*10),280);
         }
+#endif
     }
 }

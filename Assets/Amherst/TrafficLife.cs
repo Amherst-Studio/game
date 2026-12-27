@@ -72,7 +72,7 @@ namespace Amherst
             int junctions=0;
             foreach(var n in roadNodes)if(n.legs>=3)junctions++;
             Debug.Log($"AMHERST traffic ready: {roadNodes.Length} road nodes, {junctions} junctions, {traffic.Count} cars, target {trafficTarget}");
-            if(Valley.Has("-trafficProbe"))Debug.Log("AMHERST traffic probe armed");
+            if(Valley.Probe("-trafficProbe"))Debug.Log("AMHERST traffic probe armed");
         }
         partial void TrafficReset(){ if(Living){SolidClear();FillStreets();SolidPlace();} }
         partial void TrafficDispose(){ Valley.CarsOwned=false;Valley.CarCount=0;SolidDispose(); }
@@ -593,30 +593,12 @@ namespace Amherst
         static float BodyWidth(Neighbor car)=>Valley.CarWidth[car.type%Valley.CarWidth.Length];
 
         // ------------------------------------------------------------ the step
-        // Probe only: heap growth and worst time of each part of the step.
-        static readonly string[] partNames={"density","retire","spawn","plan","drive","publish"};
-        readonly long[] partBytes=new long[6];
-        readonly double[] partWorst=new double[6];
-        // The same, counting this thread only: other systems' threads do not show.
-        readonly long[] partMine=new long[6];
-        long markBytes,markTime,markMine;
-        int markCollections;
-        void Mark(int part){
-            if(!probing)return;
-            long bytes=System.GC.GetTotalMemory(false),time=System.Diagnostics.Stopwatch.GetTimestamp();
-            long mine=System.GC.GetAllocatedBytesForCurrentThread();
-            partMine[part]+=mine-markMine;markMine=mine;
-            partBytes[part]+=System.Math.Max(0,bytes-markBytes);
-            partWorst[part]=System.Math.Max(partWorst[part],(time-markTime)*1000.0/System.Diagnostics.Stopwatch.Frequency);
-            markBytes=bytes;markTime=time;
-        }
         partial void TrafficTick(float dt){
             if(StreetLife&&Living)ParkedStep(dt);
             if(!trafficLive)return;
             if(coop16Client&&coop16CarsHeard){Coop16MirrorCars(dt);return;}
-            long bytes=probing?System.GC.GetTotalMemory(false):0,began=System.Diagnostics.Stopwatch.GetTimestamp();
+            TrafficTimed();
             trafficClock+=dt;
-            if(probing){markMine=System.GC.GetAllocatedBytesForCurrentThread();markBytes=bytes;markTime=began;markCollections=System.GC.CollectionCount(0);}
             if(frozenTraffic){SubmitCars(0);return;}
             if((densityClock-=dt)<=0){densityClock=1;trafficTarget=StreamTarget(DensityTarget());if(coop16On){Coop16CountCars();trafficTarget=Mathf.Min(PoolCars-2,trafficTarget+coop16FarWant);}Valley.TrafficCap=trafficTarget;}
             Mark(0);
@@ -645,16 +627,7 @@ namespace Amherst
             SubmitCars(dt);
             SolidStep(dt);
             Mark(5);
-            double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
-            probeTicks++;probeTickSum+=ms;if(ms>probeTickMax&&probeTicks>60)probeTickMax=ms;
-            if(probing){
-                probeBytes+=System.Math.Max(0,System.GC.GetTotalMemory(false)-bytes);
-                if(ms>2)probeSlow++;
-                if(ms>10){
-                    probeVerySlow++;
-                    if(probeVerySlow<=12)Debug.Log($"AMHERST traffic probe slow tick {ms:F1} ms, collections {System.GC.CollectionCount(0)-markCollections}");
-                }
-            }
+            TrafficTimedEnd();
         }
         void DriveCar(Neighbor car,int slot,float dt){
             if(Crash8Drive(car,dt))return;

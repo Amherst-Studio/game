@@ -123,6 +123,7 @@ namespace Amherst
             return won;
         }
 
+#if AMHERST_TESTS
         internal bool Skills16ProbeRunOverCheck(out int whileDriving, out int afterExit, out int onFootWin)
         {
             bool savedOn = street13On;
@@ -161,6 +162,7 @@ namespace Amherst
                 skills16OffDownMask = savedOff;
             }
         }
+#endif
     }
 
     public sealed partial class Side15Host
@@ -318,7 +320,7 @@ namespace Amherst
         static void Skills16Boot()
         {
             if (skills16Live != null) return;
-            bool probe = Valley.Has("-skills16Probe");
+            bool probe = Valley.Probe("-skills16Probe");
             var go = new GameObject("Skills");
             DontDestroyOnLoad(go);
             skills16Live = go.AddComponent<Skills16>();
@@ -438,12 +440,14 @@ namespace Amherst
                 Skills16Start(game);
                 return;
             }
+#if AMHERST_TESTS
             if (skills16Probe && !skills16Probed)
             {
                 skills16Probed = true;
                 Skills16RunProbe(game);
                 return;
             }
+#endif
             if (Valley.Failed("skills")) return;
 
             Skills16HandlePageKey(game);
@@ -1147,6 +1151,7 @@ namespace Amherst
             catch (Exception e) { Debug.LogWarning("AMHERST skills save unreadable: " + e.Message); }
         }
 
+#if AMHERST_TESTS
         // ------------------------------------------------------------ self-test probe (-skills16Probe)
         void Skills16RunProbe(Homecoming game)
         {
@@ -1356,5 +1361,6 @@ namespace Amherst
             Check(fails == 0, "skills16", fails + " 0");
             Application.Quit();
         }
+#endif
     }
 }

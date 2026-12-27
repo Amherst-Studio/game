@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using UnityEngine;
@@ -126,3 +127,4 @@ namespace Amherst
         }
     }
 }
+#endif

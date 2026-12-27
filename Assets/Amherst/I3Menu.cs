@@ -113,6 +113,7 @@ namespace Amherst
             if(element.style.display.value!=display)element.style.display=display;
         }
 
+#if AMHERST_TESTS
         // Exercise the same Button submit path as keyboard and controller in the window probes.
         internal void ProbeSubmit(string name)
         {
@@ -124,5 +125,6 @@ namespace Amherst
                 button.SendEvent(submit);
             }
         }
+#endif
     }
 }

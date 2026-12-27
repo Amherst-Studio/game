@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -28,3 +29,4 @@ namespace Amherst
         IEnumerator MenuPicture21(string name){for(int i=0;i<25;i++)yield return null;yield return Gfx15Picture("menu-"+name);}
     }
 }
+#endif

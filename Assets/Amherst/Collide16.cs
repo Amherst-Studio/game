@@ -603,12 +603,15 @@ namespace Amherst
     public sealed class Collide16Host:MonoBehaviour
     {
         static Collide16Host collide16Live;
-        bool collide16Probed,collide16Fault;
+        bool collide16Fault;
+#if AMHERST_TESTS
+        bool collide16Probed;
+#endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Collide16Boot(){
             if(collide16Live!=null)return;
-            if(Valley.Failed("collide16")&&!Valley.Has("-collide16Probe"))return;
+            if(Valley.Failed("collide16")&&!Valley.Probe("-collide16Probe"))return;
             var go=new GameObject("Collide16");
             DontDestroyOnLoad(go);
             collide16Live=go.AddComponent<Collide16Host>();
@@ -618,12 +621,14 @@ namespace Amherst
         void Update(){
             var game=Homecoming.Game;
             if(game==null||!game.Side15Alive)return;
+#if AMHERST_TESTS
             if(!collide16Probed&&Valley.Has("-collide16Probe")){
                 var side=Side15Host.Market15Live;
                 if(side==null||!side.Side15JumpsReady)return;
                 collide16Probed=true;
                 game.Collide16BeginProbe();
             }
+#endif
             if(collide16Fault)return;
             try{game.Collide16Frame(Valley.Paused?0:Valley.Dt);}
             catch(System.Exception e){
