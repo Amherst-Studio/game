@@ -1,0 +1,29 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="switch30">
+        <ui:Label text="TRAVELERS" class="heading" />
+        <ui:VisualElement name="strip">
+            <ui:Button name="slot0" class="traveler" focusable="false">
+                <ui:Label name="name" class="title" />
+                <ui:Label name="scene" />
+                <ui:Label name="range" class="distance" />
+            </ui:Button>
+            <ui:Button name="slot1" class="traveler" focusable="false">
+                <ui:Label name="name" class="title" />
+                <ui:Label name="scene" />
+                <ui:Label name="range" class="distance" />
+            </ui:Button>
+            <ui:Button name="slot2" class="traveler" focusable="false">
+                <ui:Label name="name" class="title" />
+                <ui:Label name="scene" />
+                <ui:Label name="range" class="distance" />
+            </ui:Button>
+            <ui:Button name="slot3" class="traveler" focusable="false">
+                <ui:Label name="name" class="title" />
+                <ui:Label name="scene" />
+                <ui:Label name="range" class="distance" />
+            </ui:Button>
+        </ui:VisualElement>
+        <ui:Label name="close-hint" />
+        <ui:Label name="local" text="Only you can see your other travelers." />
+    </ui:VisualElement>
+</ui:UXML>

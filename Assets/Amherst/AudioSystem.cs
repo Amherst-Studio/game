@@ -96,7 +96,7 @@ namespace Amherst
             if(spent>Stopwatch.Frequency/1000)audioMainSlow++;
         }
         void TownAudioDrive(float dt){
-            townAudio.Level23(mix.silent||Valley.Muted);
+            townAudio.Level23(mix.silent||Valley.Muted,1-.9f*Switch30Wind);
             if(dt>0&&folkReady&&Valley.WalkerCount>0)Footsteps23();
             if(townAudioArmed==0){townAudioArmed=1;townAudioJumps=m10Jumps;townAudioAir=m10State==M10.Air?1:0;}
             bool trees=canopy>.45f;
@@ -236,7 +236,8 @@ namespace Amherst
             s.wet=foot?0:Mathf.Clamp01(Valley.Wet);
             s.openTop=riding||!touring?1:0;
             float windy=Mathf.Clamp01(v/42);
-            s.windNoise=windy*windy*(!riding&&Valley.FirstPerson&&touring?.6f:1);
+            s.windNoise=Mathf.Max(Switch30Wind,windy*windy*(!riding&&Valley.FirstPerson&&touring?.6f:1));
+            s.Switch30Air=Switch30Wind;
 #endif
             float rainNow=Mathf.Clamp01(Valley.Rain);
 

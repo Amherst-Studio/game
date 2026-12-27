@@ -300,7 +300,7 @@ namespace Amherst
             Pad20Shoulders(game,ref lb,ref rb,Actions.Held(Cmd.PadShiftDown),Actions.Held(Cmd.PadShiftUp),right);
             if(lb&&!pad16LbWas)pad16WheelPick=-1;
             pad16Wheel=lb&&!inspect;
-            if(pad16Wheel){
+            if(pad16Wheel&&!(pad16Game!=null&&pad16Game.Switch30Strip)){
                 Pad16FillWheel(walking,riding,aboard);
                 float ax=right.x,ay=right.y;
                 float mag=Mathf.Sqrt(ax*ax+ay*ay);
@@ -312,8 +312,8 @@ namespace Amherst
                 }else pad16WheelPick=-1;      // the stick in the middle chooses nothing
                 Cmd aim=Pad16WheelAimed();
                 if(aim==Cmd.Taxi||aim==Cmd.Supper)pad16HeldCommands.Add(aim);
-            }else if(pad16LbWas&&pad16WheelFire==Cmd.None){
-                Cmd fire=Pad16WheelAimed();
+            }else if(!pad16Wheel&&pad16LbWas&&pad16WheelFire==Cmd.None){
+                Cmd fire=pad16Game!=null&&pad16Game.Switch30Strip?Cmd.None:Pad16WheelAimed();
                 if(fire!=Cmd.None&&fire!=Cmd.Taxi&&fire!=Cmd.Supper){pad16WheelFire=fire;pad16WheelPulse=true;pad16WheelUsed++;Pad16Press(fire);}
                 else if(fire==Cmd.Taxi||fire==Cmd.Supper)pad16WheelUsed++;
             }
@@ -399,6 +399,7 @@ namespace Amherst
             else if(pad16Game!=null)pad16Game.I4Back();
         }
 
+        internal Vector2 Switch30Stick=>Pad16Stick(Actions.Vector(pad16Southpaw?Cmd.Look:Cmd.Move));
         internal Cmd Pad16WheelAim(){Pad16Sample();return pad16Wheel?Pad16WheelAimed():Cmd.None;}
         Cmd Pad16WheelAimed(){
             if(pad16WheelPick<0)return Cmd.None;
@@ -490,7 +491,7 @@ namespace Amherst
             }
             if(walking&&!riding){
                 Pad16WheelA("Jump",Cmd.JumpBrake);Pad16WheelA("Inspect",Cmd.Inspect);Pad16WheelA("View",Cmd.Camera);Pad16WheelA("Journal",Cmd.Journal);
-                Pad16WheelA("Traveler",Cmd.Traveler);Pad16WheelA("Postcard",Cmd.Postcard);Pad16WheelA("Recover",Cmd.Recover);Pad16WheelA("Guided",Cmd.Guided);
+                Pad16WheelA("Switch",Cmd.Traveler);Pad16WheelA("Postcard",Cmd.Postcard);Pad16WheelA("Recover",Cmd.Recover);Pad16WheelA("Guided",Cmd.Guided);
                 Pad16WheelB("Time",Cmd.TimeOfDay);Pad16WheelB("Weather",Cmd.Weather);Pad16WheelB("Mute",Cmd.Mute);Pad16WheelB("Stones",Cmd.Stones);
                 Pad16WheelB("Activities",Cmd.Activities);Pad16WheelB("Crossing",Cmd.Crossing);Pad16WheelB("Stats",Cmd.Stats);Pad16WheelB("Drop",Cmd.ReverseDrop);
                 Pad16WheelB("Answer 1",Cmd.Answer1);Pad16WheelB("Answer 2",Cmd.Answer2);Pad16WheelB("Answer 3",Cmd.Answer3);Pad16WheelB("Answer 4",Cmd.Answer4);
@@ -500,7 +501,7 @@ namespace Amherst
             Pad16WheelA("Guided",Cmd.Guided);Pad16WheelA("Recover",Cmd.Recover);Pad16WheelA("Home",Cmd.Home);Pad16WheelA("Inspect",Cmd.Inspect);
             Pad16WheelA("Journal",Cmd.Journal);Pad16WheelA("Postcard",Cmd.Postcard);Pad16WheelA("Swap car",Cmd.SwapCar);Pad16WheelA("Paint",Cmd.Paint);
             Pad16WheelB("Time",Cmd.TimeOfDay);Pad16WheelB("Weather",Cmd.Weather);Pad16WheelB("Mute",Cmd.Mute);Pad16WheelB("Hazards",Cmd.Hazards);
-            Pad16WheelB("Activities",Cmd.Activities);Pad16WheelB("Traveler",Cmd.Traveler);Pad16WheelB("Taxi",Cmd.Taxi);Pad16WheelB("Supper",Cmd.Supper);
+            Pad16WheelB("Activities",Cmd.Activities);Pad16WheelB("Switch",Cmd.Traveler);Pad16WheelB("Taxi",Cmd.Taxi);Pad16WheelB("Supper",Cmd.Supper);
             Pad16WheelB("Side stats",Cmd.SideStats);Pad16WheelB("Race",Cmd.Race);Pad16WheelB("Leave race",Cmd.LeaveRace);Pad16WheelB("Stats",Cmd.Stats);
             Pad16WheelB("Push",Cmd.Run);
             if(Pad16.Skills)Pad16WheelB("Skills",Cmd.Skills);
@@ -570,7 +571,7 @@ namespace Amherst
 
         void Pad16Draw(){
             var screen=Hud.Layer("pad");
-            if(pad16Wheel)screen.Element<Pad16Wheel>(0,0,Hud.W,Hud.H).Pad16Set(pad16WheelA,pad16WheelNA,pad16WheelB,pad16WheelNB,pad16WheelPick,pad16WheelRing);
+            if(pad16Wheel&&!(pad16Game!=null&&pad16Game.Switch30Strip))screen.Element<Pad16Wheel>(0,0,Hud.W,Hud.H).Pad16Set(pad16WheelA,pad16WheelNA,pad16WheelB,pad16WheelNB,pad16WheelPick,pad16WheelRing);
             if(!pad16Lost)return;
             screen.Block(0,0,Hud.W,Hud.H,0,new Color(.02f,.04f,.06f,.72f));
             screen.Word("Controller disconnected",0,Hud.H*.5f-40,Hud.W,40,28,new Color(1,.745f,.234f),"heavy",TextAnchor.MiddleCenter);

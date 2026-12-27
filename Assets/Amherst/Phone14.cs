@@ -160,7 +160,7 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ what the rows of a screen do
-        const int Apps14=8;
+        const int Apps14=9;
         bool Mine14=>friend14!=null&&Friends14.All.IndexOf(friend14)==chosen14;
         bool Riding14=>ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving;
         int Rows14(){
@@ -194,6 +194,7 @@ namespace Amherst
                         case 5:Go14(Screen14.Settings);break;
                         case 6:Go14(Screen14.Market);break;
                         case 7:Go14(Screen14.Feed);break;
+                        case 8:Lower14();Switch30Show(true);break;
                     }
                     break;
                 case Screen14.Contacts:Pick14(row);Go14(Screen14.Friend);break;

@@ -113,9 +113,9 @@ namespace Amherst
             if(pool23!=null)foreach(var source in pool23)source.Stop();
         }
         float Volume23(int i)=>gains23[i]*(buses23[i]==0?engine23:ambient23);
-        internal void Level23(bool muted){
-            if(muted==muted23&&engine23==MixBus.EngineVolume&&ambient23==MixBus.AmbienceVolume)return;
-            muted23=muted;engine23=MixBus.EngineVolume;ambient23=MixBus.AmbienceVolume;
+        internal void Level23(bool muted,float distance){
+            if(muted==muted23&&engine23==MixBus.EngineVolume&&ambient23==MixBus.AmbienceVolume*distance)return;
+            muted23=muted;engine23=MixBus.EngineVolume;ambient23=MixBus.AmbienceVolume*distance;
             for(int i=0;i<pool23.Length;i++){pool23[i].mute=muted;pool23[i].volume=Volume23(i);}
         }
         bool Play23(string name,Vector3 position,float delay=0,float gain=0,int variant=-1){

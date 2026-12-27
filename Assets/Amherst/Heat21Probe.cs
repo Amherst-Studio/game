@@ -192,12 +192,12 @@ namespace Amherst
             yield return Heat21Punch(9);
             Heat21Check(street13Stars>=1&&Heat21Count()==0&&!Heat21Hollow,"an officer sees it: star at once, solid",Heat21State());
 
-            // 5. LOOK: another traveler does not clear it, a new haircut does.
+            // 5. LOOK: the traveler switch is locked, a new haircut does.
             yield return Heat21Reported();
             int before=traveler;
             yield return Street13Tap(Key.N);
             yield return Street13Wait(.5f);
-            Heat21Check(traveler!=before&&heat21LookTrue,"switching traveler keeps LOOK",Heat21State()+$" traveler={before}>{traveler}");
+            Heat21Check(traveler==before&&heat21LookTrue,"wanted blocks a traveler switch",Heat21State()+$" traveler={before}>{traveler}");
             bool shops=Shops15Host.Heat21ProbeHair(traveler);
             yield return Street13Wait(.5f);
             Heat21Check(shops&&!heat21LookTrue,"a barber puts LOOK out",Heat21State()+" shops="+shops);
