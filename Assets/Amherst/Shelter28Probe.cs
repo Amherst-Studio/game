@@ -71,6 +71,21 @@ namespace Amherst
             yield return Shelter28Shot(name);
             shotCamera=false;
         }
+        // Nothing with a trunk in the cleared ground, and what does stand near the front (for the pictures).
+        void Shelter28Trunks(string when){
+            var round=new List<Vector2>();town.Shelter28List(shelter28Site.centre,30,round);
+            foreach(var p in round){
+                var l=shelter28Site.Local(p);
+                if(l.z>-1&&l.z<16&&Mathf.Abs(l.x)<7)Debug.Log(FormattableString.Invariant($"PROBE shelter28 {when}: trunk at x={l.x:F2} z={l.z:F2}"));
+            }
+            int in_=town.Shelter28Count(p=>shelter28Site.Cleared(p));
+            Shelter28Check(in_==0,"cleared ground, "+when,"trees="+in_);
+            foreach(var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None)){
+                var b=r.bounds;if(b.size.y<4||b.size.x>30)continue;
+                var l=shelter28Site.Local(new Vector2(r.transform.position.x,-r.transform.position.z));
+                if(l.z>-1&&l.z<12&&Mathf.Abs(l.x)<5)Debug.Log(FormattableString.Invariant($"PROBE shelter28 {when}: object {r.name} at x={l.x:F2} z={l.z:F2} tall={b.size.y:F1}"));
+            }
+        }
         // The three places the owner's photos were taken from: in front, at a front corner, at one end.
         IEnumerator Shelter28Views(string name){
             var at=new[]{new Vector3(0,1.5f,8.5f),new Vector3(-7.5f,1.7f,5.5f),new Vector3(-7.2f,1.6f,-1.6f)};
@@ -178,13 +193,7 @@ namespace Amherst
             Shelter28Check(front<=back&&floorY-front>.15f&&floorY-front<1.2f,"site",FormattableString.Invariant(
                 $"floor={floorY:F2} front={front:F2} back={back:F2} facing=({normal.x:F2} east,{normal.z:F2} north) slope={(back-front)/Shelter28Site.Deep*100:F0}%"));
             int inside=town.Shelter28Count(p=>shelter28Site.Cleared(p));
-            {
-                var round=new List<Vector2>();town.Shelter28List(shelter28Site.centre,30,round);
-                foreach(var p in round){
-                    var l=shelter28Site.Local(p);
-                    if(l.z>-1&&l.z<16&&Mathf.Abs(l.x)<7)Debug.Log(FormattableString.Invariant($"PROBE shelter28 trunk in front x={l.x:F2} z={l.z:F2}"));
-                }
-            }
+            Shelter28Trunks("first sight");
             var near=new List<Vector2>();town.Shelter28List(centre,75,near);
             Shelter28Check(inside==0&&near.Count>=8,"trees",$"inside={inside} within75m={near.Count}");
 
@@ -429,6 +438,7 @@ namespace Amherst
             Shelter28Check(shelter28Doing==Shelter28Job.None,"and gets up",$"doing={shelter28Doing}");
             yield return Shelter28Go(shelter28Site.Map(0,18),shelter28Site.centre);
             yield return Shelter28Views("finished");
+            Shelter28Trunks("back after loading");
             yield return Shelter28Cost("finished");
 
             Debug.Log($"PROBE shelter28 fails={shelter28Fails}");
