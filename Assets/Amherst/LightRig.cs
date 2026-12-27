@@ -18,17 +18,27 @@ namespace Amherst
         public Material ClearSky,GreySky;
         [Header("Light")]
         public float SunIntensity=6.28f;
-        public float MoonIntensity=.8f;
+        public float MoonIntensity=.2f;
         public float SunKelvin=5700,SunsetKelvin=2500,MoonKelvin=8000;
         [Tooltip("What an overcast sky leaves of the sun")] public float Overcast=.15f;
         [Header("Sky")]
         public float ClearExposure=2.6f;
         public float GreyExposure=1.5f,RainExposure=1,NightExposure=.2f;
+        [Tooltip("What is left of an overcast or rainy sky after dusk. Clouds take the same share at every hour, and a clear evening keeps a tenth of its light at 8 degrees")]
+        public float GreyNight=.1f;
         [Header("Height of the sun in degrees at which Night begins and is complete")]
         public float NightFrom=6,NightFull=-3;
+        [Header("Twilight of a clear sky")]
+        [Tooltip("Thickness of the air the sun still lights at MoonUp. After sunset that is only the high, thin air: the blue hour")]
+        public float DuskAir=.55f;
+        [Tooltip("Sky at MoonUp, lit by the sun below the horizon")] public float DuskExposure=4.6f;
+        [Tooltip("The same sky once the moon is its light. It ends in NightExposure at MoonFull")] public float DuskMoonExposure=.95f;
 
-        const float MoonUp=-2.5f;                       // sun and moon change places here, when both are dark
-        static readonly int Exposure=Shader.PropertyToID("_Exposure");
+        // Heights of the sun. Civil twilight ends at -6 degrees: there sun and moon change places, and the sky is as bright and as blue with either.
+        // Astronomical twilight ends at -18 degrees: until then the sky fades while the moon comes up.
+        internal const float MoonUp=-6;
+        const float MoonFull=-18;
+        static readonly int Exposure=Shader.PropertyToID("_Exposure"),Air=Shader.PropertyToID("_AtmosphereThickness");
         Material clear,grey;
         int ticket=-1;
         float since;
@@ -48,13 +58,15 @@ namespace Amherst
             float open=Mathf.Lerp(1,Overcast,cloud);
             Sun.transform.rotation=Quaternion.LookRotation(day?-toSun:-toMoon,Vector3.up);
             Sun.intensity=(day?SunIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-1,4,height)):
-                MoonIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(MoonUp,-4.5f,height)))*open;
+                MoonIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(MoonUp,MoonFull,height)))*open;
             Sun.colorTemperature=day?Mathf.Lerp(SunsetKelvin,SunKelvin,Mathf.InverseLerp(-2,14,height)):MoonKelvin;
             Night.weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(NightFrom,NightFull,height));
 
             // The sky's own sun is the light above, so after dark, when that is the moon, the sky is turned down.
-            clear.SetFloat(Exposure,Mathf.Lerp(NightExposure,ClearExposure,Mathf.InverseLerp(MoonUp,-1.5f,height)));
-            grey.SetFloat(Exposure,Mathf.Lerp(GreyExposure,RainExposure,rain)*Mathf.Lerp(.04f,1,Mathf.InverseLerp(-6,8,height)));
+            float dusk=Mathf.InverseLerp(-1,MoonUp,height);
+            clear.SetFloat(Exposure,day?Mathf.Lerp(ClearExposure,DuskExposure,dusk):Mathf.Lerp(DuskMoonExposure,NightExposure,Mathf.InverseLerp(MoonUp,MoonFull,height)));
+            clear.SetFloat(Air,day?Mathf.Lerp(1,DuskAir,dusk):1);
+            grey.SetFloat(Exposure,Mathf.Lerp(GreyExposure,RainExposure,rain)*Mathf.Lerp(GreyNight,1,Mathf.InverseLerp(-6,8,height)));
             var sky=cloud>.5f?grey:clear;
             if(RenderSettings.skybox!=sky){RenderSettings.skybox=sky;now=true;}
             Reflect(now,bounced);
