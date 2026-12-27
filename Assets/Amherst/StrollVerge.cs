@@ -27,44 +27,28 @@ namespace Amherst {
             }finally{Resources.UnloadAsset(file);}
         }
         // The squares of the two cells as ordinary renderers (issue 118), under the cell's root so that they go with it.
-        // The switch is read when a cell loads. They end by LODGroup, which measures to the middle of a square and not to
-        // its edge, so its half width is added.
-        readonly Solid18.Cells marginSolid18=new Solid18.Cells();
+        // They end by LODGroup, which measures to the middle of a square and not to its edge, so its half width is added.
         readonly GameObject[] marginRoot18=new GameObject[2];
-        // How many of this cell's squares, in the order of walkMargins, need no drawing by hand.
-        int MarginsStand18(int x){
+        void StandMargins18(int x){
             var cell=new Vector2Int(x,-8);
-            if(!active.TryGetValue(cell,out var block))return int.MaxValue;
-            if(marginRoot18[x-4]!=block.root){
-                marginRoot18[x-4]=block.root;
-                marginSolid18.Set(cell,Solid18.New?LoadMargins18(cell,block.root.transform):null);
-            }
-            var part=marginSolid18[cell];
-            return part==null?0:part.Done?int.MaxValue:part.Made;
+            if(!active.TryGetValue(cell,out var block)||marginRoot18[x-4]==block.root)return;
+            marginRoot18[x-4]=block.root;
+            if(Solid18.New)LoadMargins18(cell,block.root.transform);
         }
-        // Apart from MarginsStand18, which runs every frame: a method with a lambda allocates each time it is called.
-        Solid18.Part LoadMargins18(Vector2Int cell,Transform parent){
+        // Apart from StandMargins18, which runs every frame: a method with a lambda allocates each time it is called.
+        void LoadMargins18(Vector2Int cell,Transform parent){
             var own=System.Array.FindAll(walkMargins,strip=>strip.cell==cell);
-            return Solid18.Load(parent,"Cherry verges",own.Length,(home,i)=>{
+            Solid18.Load(parent,"Cherry verges",own.Length,(home,i)=>{
                 var box=own[i].mesh.bounds;
                 var r=Solid18.Stand(home,"Cherry verge",own[i].mesh,walls,Matrix4x4.identity,UnityEngine.Rendering.ShadowCastingMode.Off);
                 Solid18.Reach(r.gameObject,box.center,92+box.extents.magnitude,r);
                 return r.gameObject;
             });
         }
+        // Skyline.cs calls this each frame; only the objects are made here.
         void DrawWalkMargins(Vector3 eye,RenderParams args){
             if((strollMask&6)==0)return;
-            int west=MarginsStand18(4),east=MarginsStand18(5);
-            if(west==int.MaxValue&&east==int.MaxValue)return;
-            args.material=walls;
-            args.receiveShadows=true;
-            foreach(var strip in walkMargins){
-                if((strip.cell.x==4?west--:east--)>0)continue;
-                var bounds=strip.mesh.bounds;
-                if(bounds.SqrDistance(eye)>92*92||!GeometryUtility.TestPlanesAABB(planes,bounds)||
-                   !active.ContainsKey(strip.cell))continue;
-                Graphics.RenderMesh(args,strip.mesh,0,Matrix4x4.identity);
-            }
+            StandMargins18(4);StandMargins18(5);
         }
     }
 }
