@@ -59,9 +59,9 @@ void GrassVertex18_float(float3 positionOS, float3 normalOS, float4 uv0, float4 
         float lum=dot(turf,float3(.25,.6,.15));
         // The blades end in the ground's colour: no ring where the last ones stand.
         float far=smoothstep(.35,.92,x);
-        float3 blade=turf*lerp(float3(.34,.45,.4),float3(2.3,2.12,1.4),t);
-        blade*=lerp(float3(.66,.86,.8),float3(1.42,1.18,.76),rand);
-        float3 straw=lum*float3(1.9,1.45,.72)*(.8+.45*rand);
+        float3 blade=turf*lerp(.45,1.55,t);
+        blade*=lerp(.8,1.2,rand);
+        float3 straw=lum*float3(1.35,1.12,.7)*(.8+.45*rand);
         float dead=step(1.-dry,frac(rand*7.31));
         if(kind==2.){
             float tan_=smoothstep(.34,.62,clump+(rand-.5)*.35);
