@@ -26,6 +26,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #125 contact125 | Codex | `Assets/Amherst/BoltwoodContact.cs`, `Assets/Amherst/BoltwoodContact.cs.meta`, `scripts/BoltwoodContactTests.cs`, `scripts/boltwood_fixture.py` | In progress |
 | #146 rooms146 | Codex | `tools/rooms19/pack.py`, `tools/rooms19/test_access.py` | In progress |
 | Slow field wind without slowing contact (#109) | Codex | `Assets/Resources/Grass9/Patch18.hlsl`, `Assets/Amherst/YardCover.cs` | In progress |
+| Group woodland by stand (#109) | Codex | `Assets/Amherst/Woodland.cs`, `Assets/Amherst/RidgeForest.cs` | In progress |
 
 ## Grok-Build
 
