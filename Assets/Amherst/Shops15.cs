@@ -578,7 +578,6 @@ namespace Amherst
             i3Shop.ProbeSubmit("close");
             line(Time.time-began<limit,tag+" time",(int)((Time.time-began)*10),(int)(limit*10));
         }
-
 #endif
     }
 }
