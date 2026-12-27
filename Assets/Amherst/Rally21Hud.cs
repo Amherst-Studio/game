@@ -86,8 +86,8 @@ namespace Amherst
                 car=e.Choice==0?"Car:  your own, "+g.Ride21:"Car:  "+Rally21.Cars[e.Choice-1].name+" on loan  ("+Rally21.Cars[e.Choice-1].about.ToLowerInvariant()+")";
                 mode=e.Versus?"Mode:  against three rivals (their times)":"Mode:  against the clock";
                 sky=e.First?"Conditions:  set for a first run":"Conditions:  "+Rally21Event.Skies[e.Sky].ToLowerInvariant();
-                keys=", car      . mode"+(e.First?"":"      L conditions");
-                start="E   Start";
+                keys=Actions.Label(Cmd.SignalLeft,",")+" car      "+Actions.Label(Cmd.SignalRight,".")+" mode"+(e.First?"":"      "+Actions.Label(Cmd.Lights,"L")+" conditions");
+                start=Actions.Label(Cmd.Interact,"E")+"   Start";
                 if(Pad16.UsingPad){keys="D-pad left car      right mode"+(e.First?"":"      X conditions");start="Left stick click   Start";}
             }
             // On the right, so that the car and the start stay in view.
@@ -168,7 +168,7 @@ namespace Amherst
                 Text(e.Remark,x-246,height-150,566,48,16,Milk,normal,TextAnchor.MiddleLeft,true);
             }
         }
-        static string Context()=>Pad16.UsingPad?"left stick click":"E";
+        static string Context()=>Pad16.UsingPad?"left stick click":Actions.Label(Cmd.Interact,"E");
 
         void Icon(in Rally21Note n,float x,float y){
             bool corner=n.icon<=Rally21Icon.Square;

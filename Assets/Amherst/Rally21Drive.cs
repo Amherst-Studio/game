@@ -18,7 +18,7 @@ namespace Amherst
         // ---- the rows ----
         VehicleTable[] rowsDrive21;
         void KeyDrive21(ref int key){
-            if(Rally21.On&&!tune18Off&&street13Other&&!walking&&Rally21.Is(Body21))key=Body21;
+            if(Rally21.On&&street13Other&&!walking&&Rally21.Is(Body21))key=Body21;
         }
         // The numbers of the car from Rally21Rows, the axles and wheels of the body that is shown.
         VehicleTable RowDrive21(int body){
@@ -241,22 +241,10 @@ namespace Amherst
         }
 
         // ---- spray, mud and dust ----
-        // Own pools beside Drive10Fx: dust that hangs for seconds, and chips and clods that fly and fall.
-        const int DustDrive21=360,ChipsDrive21=320;
-        struct BitDrive21{public Vector3 at,velocity;public float life,span,size,alpha;public bool mud;}
-        readonly BitDrive21[] bitsDrive21=new BitDrive21[DustDrive21+ChipsDrive21];
+        // The puffs of all tyres are Drive10Sources'. This adds the rally's long plume, and stones and clods for everyone.
         readonly float[] owedDrive21=new float[5];
-        Drive10Vertex[] cardsDrive21;
-        Mesh meshDrive21;
-        int dustNextDrive21,chipNextDrive21,aliveDrive21;
-
-        void AddBitDrive21(bool dust,Vector3 at,Vector3 velocity,float size,float span,float alpha,bool mud){
-            int i=dust?(dustNextDrive21=(dustNextDrive21+1)%DustDrive21):DustDrive21+(chipNextDrive21=(chipNextDrive21+1)%ChipsDrive21);
-            bitsDrive21[i]=new BitDrive21{at=at,velocity=velocity,life=span,span=span,size=size,alpha=alpha,mud=mud};
-        }
         void SprayDrive21(float dt){
             var carried=chassis.linearVelocity;float v=carried.magnitude,dry=1-.85f*drive10Wetness;
-            // Everyone throws stones on gravel; the long plume belongs to the rally.
             bool rally=RallyDrive21||Rally21.Running>=0;
             int rear=-1;float wild=0;               // how hard the wheels dig: a slide smokes
             for(int i=0;i<4;i++){
@@ -273,56 +261,19 @@ namespace Amherst
                     var scatter=new Vector3(Drive10Random()-.5f,Drive10Random(),Drive10Random()-.5f);
                     var thrown=carried*.5f-w.forward*Mathf.Clamp(spin,-10,10)*.45f+w.right*((i&1)==0?1:-1)*Drive10Random()+
                         Vector3.up*(1+Drive10Random()*(mud?2.4f:1.8f))+scatter*1.6f;
-                    AddBitDrive21(false,w.point+Vector3.up*.08f+scatter*.15f,thrown,(mud?.05f:.018f)*(.6f+Drive10Random()),
-                        mud?.8f:.65f,.9f,mud);
+                    kitSpray18.Stone21(mud,w.point+Vector3.up*.08f+scatter*.15f,thrown,(mud?.07f:.03f)*(.6f+Drive10Random()),mud?.8f:.65f);
                 }
             }
-            if(rear<0||v<4){owedDrive21[4]=0;return;}
+            if(rear<0||v<4||!rally){owedDrive21[4]=0;return;}
             owedDrive21[4]=Mathf.Min(owedDrive21[4]+v*dt/1.6f,4);
             while(owedDrive21[4]>=1){
                 owedDrive21[4]-=1;
                 var at=(drive10Wheels[2].grounded&&drive10Wheels[3].grounded?(drive10Wheels[2].point+drive10Wheels[3].point)*.5f:drive10Wheels[rear].point)
                     -carried*(owedDrive21[4]*1.6f/Mathf.Max(v,1));
                 var scatter=new Vector3(Drive10Random()-.5f,Drive10Random()*.5f,Drive10Random()-.5f);
-                AddBitDrive21(true,at+Vector3.up*.35f+scatter,carried*.07f+Vector3.up*.35f+scatter,.7f+.4f*Drive10Random(),rally?8:2.2f,
-                    (rally?.3f+.16f*wild:.12f)*dry*Mathf.Clamp01((v-4)/12),false);
+                kitSpray18.Plume21(at+Vector3.up*.35f+scatter,carried*.07f+Vector3.up*.35f+scatter,.7f+.4f*Drive10Random(),7,
+                    (.3f+.2f*wild)*dry*Mathf.Clamp01((v-4)/12));
             }
-        }
-        void DrawDrive21(float dt){
-            if(cardsDrive21==null){
-                cardsDrive21=new Drive10Vertex[(DustDrive21+ChipsDrive21)*4];
-                meshDrive21=Drive10Mesh("Rally dust and spray",DustDrive21+ChipsDrive21);
-            }
-            var eye=lens.transform.position;
-            var right=lens.transform.right;var up=lens.transform.up;
-            float fog=Valley.FogDensity*.6f,light=Mathf.Lerp(1,.1f,Mathf.Clamp01(Valley.Night));
-            aliveDrive21=0;
-            for(int k=0;k<bitsDrive21.Length;k++){
-                ref var bit=ref bitsDrive21[k];
-                if(bit.life<=0)continue;
-                bit.life-=dt;
-                if(bit.life<=0)continue;
-                bool dust=k<DustDrive21;
-                if(dust)bit.velocity*=Mathf.Exp(-dt*1.4f);else bit.velocity.y-=9.81f*dt;
-                bit.at+=bit.velocity*dt;
-                float age=1-bit.life/bit.span;
-                float size=dust?bit.size*(1+3.5f*Mathf.Sqrt(age)):bit.size;
-                float alpha=dust?bit.alpha*Mathf.Clamp01(age*20)*(1-age):bit.alpha*Mathf.Clamp01(bit.life*6);
-                float far=Vector3.Distance(eye,bit.at);
-                var tint=(dust?new Color(.60f,.53f,.42f):bit.mud?new Color(.13f,.085f,.05f):new Color(.36f,.33f,.28f))*light;
-                tint.a=alpha*Mathf.Clamp01((far-1.5f)*(dust?.25f:.6f))*Mathf.Exp(-far*fog);
-                float angle=k*2.4f;
-                var x=(right*Mathf.Cos(angle)+up*Mathf.Sin(angle))*size;
-                var y=(up*Mathf.Cos(angle)-right*Mathf.Sin(angle))*size;
-                // A chip is small: its whole card is the middle of the soft puff, so that it reads as solid.
-                Vector2 low=dust?Vector2.zero:new Vector2(.3f,.3f),high=dust?Vector2.one:new Vector2(.7f,.7f);
-                int at=aliveDrive21++*4;
-                cardsDrive21[at]=new Drive10Vertex{at=bit.at-x-y,tint=tint,uv=low};
-                cardsDrive21[at+1]=new Drive10Vertex{at=bit.at+x-y,tint=tint,uv=new Vector2(high.x,low.y)};
-                cardsDrive21[at+2]=new Drive10Vertex{at=bit.at-x+y,tint=tint,uv=new Vector2(low.x,high.y)};
-                cardsDrive21[at+3]=new Drive10Vertex{at=bit.at+x+y,tint=tint,uv=high};
-            }
-            Drive10Upload(meshDrive21,drive10Ink,cardsDrive21,aliveDrive21,new Bounds(eye,Vector3.one*900));
         }
 
         // ---- the host's calls ----
@@ -331,19 +282,18 @@ namespace Amherst
             if(Rally21.WheelsOwned&&(!motoring||walking))LiftedDrive21();
         }
         partial void DriveLate21(float dt){
-            if(!Drive10On||Valley.Classic||tires[0]==null||Valley.Off("puffs")||!Drive10FxReady())return;
+            if(!Drive10On||Valley.Classic||tires[0]==null||Valley.Off("puffs")||!OnSpray18)return;
+            kitSpray18.Hold21(dt<=0);
             if(motoring&&!walking&&dt>0)SprayDrive21(dt);
-            DrawDrive21(dt);
         }
         partial void DriveReset21(){
             boostDrive21=footDrive21=0;
-            for(int i=0;i<bitsDrive21.Length;i++)bitsDrive21[i].life=0;
+            if(OnSpray18)kitSpray18.Off21();
             LiftedDrive21();
         }
         partial void DriveDispose21(){
             DriveReset21();
-            if(meshDrive21)Destroy(meshDrive21);
-            meshDrive21=null;cardsDrive21=null;rowsDrive21=null;
+            rowsDrive21=null;
         }
         // Move a car that is being driven without parking it first. Far away PutBack21 parks it instead: the ground there has to
         // be streamed before the wheels can stand on it.
@@ -363,8 +313,61 @@ namespace Amherst
             for(int i=0;i<4;i++)extDrive21[i]=-1;
             player=lastPose=map;floor=null;heading=bodyAngle=yaw=bearing;gaze=pitch=0;this.speed=speed;
             steering=steerDegrees=throttle=reverseDelay=0;braking=false;
-            crash8Safe=at;crash8SafeTurn=turn;crash8Flipped=0;crash8Told=false;smooth19Kept=false;
+            crash8Safe=at;crash8SafeTurn=turn;crash8Flipped=0;crash8Told=false;
             done=true;
         }
+    }
+}
+
+namespace Amherst
+{
+    // What a rally car throws up, with the particles of Spray 18: dust that hangs for seconds, stones and clods.
+    internal sealed partial class Spray18
+    {
+        ParticleSystem plume21,stones21,clods21;
+        bool made21;
+        void Make21(){
+            if(made21)return;
+            made21=true;
+            plume21=Puffs("Rally dust","TyreDust",260,7,.28f,.12f,4.4f,.3f,()=>Fade(0,0, .02f,.8f, .1f,1, .3f,.62f, .6f,.28f, 1,0));
+            stones21=Pieces21("Rally stones",new Color(.36f,.33f,.28f));
+            clods21=Pieces21("Rally clods",new Color(.13f,.085f,.05f));
+        }
+        ParticleSystem Pieces21(string name,Color tint){
+            var ps=New(name,"Glass",200,out var look,out _);
+            var main=ps.main;main.startRotation3D=true;main.gravityModifier=1;
+            var size=ps.sizeOverLifetime;size.enabled=true;size.separateAxes=false;size.size=Over(t=>Mathf.Clamp01((1-t)*6));
+            var turn=ps.rotationOverLifetime;turn.enabled=true;turn.separateAxes=true;turn.x=Between(-9,9);turn.y=Between(-9,9);turn.z=Between(-9,9);
+            var ink=Valley.NewMaterial("Lit");ink.name="Spray18 "+name;ink.SetColor("_BaseColor",tint);ink.SetFloat("_Smoothness",.1f);inks.Add(ink);
+            look.renderMode=ParticleSystemRenderMode.Mesh;look.alignment=ParticleSystemRenderSpace.World;
+            look.mesh=Pebble21();look.sharedMaterial=ink;look.receiveShadows=true;
+            return Begin(ps);
+        }
+        Mesh pebble21;
+        Mesh Pebble21(){
+            if(pebble21)return pebble21;
+            Vector3[] tip={new Vector3(.5f,.05f,0),new Vector3(-.45f,-.05f,.1f),new Vector3(.05f,.34f,0),new Vector3(0,-.3f,.05f),new Vector3(.1f,0,.42f),new Vector3(-.05f,.05f,-.4f)};
+            int[] face={0,2,4, 4,2,1, 1,2,5, 5,2,0, 4,3,0, 1,3,4, 5,3,1, 0,3,5};
+            var v=new Vector3[24];var t=new int[24];
+            for(int i=0;i<24;i+=3){
+                Vector3 a=tip[face[i]],b=tip[face[i+1]],c=tip[face[i+2]];
+                if(Vector3.Dot(Vector3.Cross(b-a,c-a),a+b+c)<0)(b,c)=(c,b);
+                v[i]=a;v[i+1]=b;v[i+2]=c;t[i]=i;t[i+1]=i+1;t[i+2]=i+2;
+            }
+            pebble21=new Mesh{name="Rally pebble",vertices=v,triangles=t,uv=new Vector2[24]};
+            pebble21.RecalculateNormals();pebble21.RecalculateTangents();pebble21.UploadMeshData(true);
+            return pebble21;
+        }
+        internal void Plume21(Vector3 at,Vector3 velocity,float half,float life,float alpha){
+            Make21();
+            plume21.Emit(new ParticleSystem.EmitParams{position=at,velocity=velocity,startLifetime=life,startSize=half*2,startColor=new Color(1,1,1,Mathf.Clamp01(alpha))},1);
+        }
+        internal void Stone21(bool mud,Vector3 at,Vector3 velocity,float size,float life){
+            Make21();
+            (mud?clods21:stones21).Emit(new ParticleSystem.EmitParams{position=at,velocity=velocity,startLifetime=life,startSize=size,
+                rotation3D=new Vector3(Chance()*360,Chance()*360,0)},1);
+        }
+        internal void Hold21(bool still){Make21();Hold(plume21,still);Hold(stones21,still);Hold(clods21,still);}
+        internal void Off21(){if(!made21)return;Quiet(plume21);Quiet(stones21);Quiet(clods21);}
     }
 }

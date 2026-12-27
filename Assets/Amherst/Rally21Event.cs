@@ -729,7 +729,8 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ saving
-        bool Keeps=>!g.Testing21&&!Valley.Has("-rally21Probe");
+        // A test writes only when it asks for it (-rally21Keep), and then into its own folder.
+        bool Keeps=>!g.Testing21&&!Valley.Has("-rally21Probe")||Valley.Has("-rally21Keep");
         public string Pack(){
             var inv=CultureInfo.InvariantCulture;
             var t=new StringBuilder("1|").Append(Owned);
@@ -758,14 +759,14 @@ namespace Amherst
         }
         void Save(){
             if(!Keeps||Rally21.Stages.Length<4)return;
-            PlayerPrefs.SetString(Rally21.SaveKey,Pack());
-            foreach(var s in Rally21.Stages)if(Ghosts[s.index].BestCount>0)PlayerPrefs.SetString(Rally21.SaveKey+".ghost."+s.key,Ghosts[s.index].Pack());
-            PlayerPrefs.Save();
+            Homecoming.U4Save.Set(Rally21.SaveKey,Pack());
+            foreach(var s in Rally21.Stages)if(Ghosts[s.index].BestCount>0)Homecoming.U4Save.Set(Rally21.SaveKey+".ghost."+s.key,Ghosts[s.index].Pack());
+            Homecoming.U4Save.Flush();
         }
         void Load(){
-            if(!Keeps||!PlayerPrefs.HasKey(Rally21.SaveKey))return;
-            Unpack(PlayerPrefs.GetString(Rally21.SaveKey));
-            foreach(var s in Rally21.Stages)Ghosts[s.index].Unpack(PlayerPrefs.GetString(Rally21.SaveKey+".ghost."+s.key,""));
+            if(!Keeps||Homecoming.U4Save.Get(Rally21.SaveKey)==null)return;
+            Unpack(Homecoming.U4Save.Get(Rally21.SaveKey));
+            foreach(var s in Rally21.Stages)Ghosts[s.index].Unpack(Homecoming.U4Save.Get(Rally21.SaveKey+".ghost."+s.key)??"");
         }
     }
 }

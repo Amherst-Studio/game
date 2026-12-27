@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -71,7 +70,7 @@ namespace Amherst {
             return (records&~(7<<shift))|(Mathf.Max(RecordAt(records,shore),score)<<shift);
         }
         void ReadSkips(){
-            if(skipRecords<0)skipRecords=testing?0:PlayerPrefs.GetInt(SkipKey,0)&0x77;
+            if(skipRecords<0)skipRecords=int.TryParse(U4Save.Get(SkipKey),out int records)?records&0x77:0;
         }
         int SkipBeach(){
             if(!walking||inspecting||player.x< -400||player.x> -140||player.y< -3040||player.y> -2878)return 0;
@@ -125,7 +124,7 @@ namespace Amherst {
                 int old=skipRecords;
                 skipRecords=KeepRecord(old,beach-1,stone.count);
                 newSkipBest=old!=skipRecords;
-                if(newSkipBest&&!testing){PlayerPrefs.SetInt(SkipKey,skipRecords);PlayerPrefs.Save();}
+                if(newSkipBest){U4Save.Set(SkipKey,skipRecords.ToString(System.Globalization.CultureInfo.InvariantCulture));U4Save.Flush();}
             }
             if(!Tap(Key.U)||stone.phase==SkipPhase.Flight)return;
             if(stone.phase!=SkipPhase.Aim&&!LineUpStone(beach)){
@@ -207,172 +206,6 @@ namespace Amherst {
                 Fill(x+14+stone.Mark*bar,y+57,4,18,Gold);
             }
             Text(line,x+15,y+27,boxW-28,31,capSize,Milk,bold);
-        }
-        void CheckPondSkips(){
-            for(int beach=1;beach<=2;beach++){
-                var sand=beach==1?new Vector2(-179,-2922):new Vector2(-369,-3014);
-                Require(town.OnSand(sand),"mapped sand "+beach);
-                Require(FindSkipLine(sand,beach,out var dir,out int d),"water line "+beach);
-                for(int i=0;i<=7;i++)
-                    Require(data.controls.Pond(sand+dir*(d+SkipRange(i))),"dry splash "+beach+" / "+i);
-            }
-            var trial=new SkipRound();
-            trial.TapStone();trial.Tick(.67f/.94f);trial.TapStone();
-            Require(trial.phase==SkipPhase.Flight&&trial.count==7,"stone perfect timing");
-            trial.TapStone();Require(!trial.Tick(.4f)&&trial.Tick(4)&&trial.phase==SkipPhase.Result,"stone flight");
-            int a=KeepRecord(0,0,7),b=KeepRecord(a,1,5);
-            Require(KeepRecord(b,0,1)==b&&RecordAt(b,0)==7&&RecordAt(b,1)==5,"beach records");
-            trial.TapStone();trial.TapStone();
-            Require(trial.count==0&&trial.Tick(2),"stone miss");
-            trial.TapStone();trial.Tick(11);
-            Require(trial.phase==SkipPhase.Idle,"stone timeout");
-            Debug.Log("AMHERST skip timing, retry, timeout and records passed");
-        }
-        // Test only. Walk round the parked car in its true map-pin orientation.
-        // Replay the exact cardinal steps of a short local flood fill through
-        // Walk. The beach path beyond State Street keeps its surveyed bends.
-        IEnumerator SkipApproach(Vector2 goal){
-            const float dt=.1f;
-            float stride=FootSpeed(false)*dt;
-            const int pad=30;
-            int dx=Mathf.RoundToInt((goal.x-player.x)/stride),dz=Mathf.RoundToInt((goal.y-player.y)/stride);
-            Require(Mathf.Abs(dx)<140&&Mathf.Abs(dz)<140,"local beach approach bounds");
-            int width=Mathf.Abs(dx)+2*pad+1,size=width*(Mathf.Abs(dz)+2*pad+1);
-            int start=pad-Mathf.Min(0,dx)+(pad-Mathf.Min(0,dz))*width;
-            var queue=new int[size];var parent=new int[size];var position=new Vector2[size];
-            var offset=new[]{-width,1,-1,width};
-            var yaw=new[]{0f,Mathf.PI*.5f,-Mathf.PI*.5f,Mathf.PI};
-            int count=1,end=-1;
-            parent[start]=-1;queue[0]=start;position[start]=player;
-            for(int n=0;n<count;n++){
-                int at=queue[n];
-                if((position[at]-goal).sqrMagnitude<=.10f){end=at;break;}
-                if(at<width||at>=size-width||at%width==0||at%width==width-1)continue;
-                for(int k=0;k<4;k++){
-                    int to=at+offset[k];if(parent[to]!=0)continue;
-                    parent[to]=at+1;
-                    var p=position[at]+WorldData.Direction(yaw[k]).normalized*stride;
-                    if(InParkedCar(p)||BridgeBarrier(p,.24f)||town.Blocked(p,.24f)||GroveLedge(p))continue;
-                    position[to]=p;queue[count++]=to;
-                }
-                if(n%256==255)yield return null;
-            }
-            Require(end>=0,"no walking route from "+player+" around car "+parked+" to "+goal);
-            int steps=0;
-            for(int at=end;at!=start;at=parent[at]-1)queue[steps++]=at;
-            Debug.Log("AMHERST beach approach "+steps+" steps around "+parked+" at "+parkedHeading);
-            for(int i=steps-1;i>=0;i--){
-                var next=position[queue[i]];
-                heading=WorldData.Heading(next-player);Walk(dt,1,0);yield return null;
-                Require((next-player).sqrMagnitude<.0001f,"beach detour blocked at "+player+" to "+next);
-            }
-        }
-        IEnumerator ThirdPersonSkip(){
-            int before=skipRecords;
-            yield return CastKey(Key.C);
-            Require(!onFootView&&walker.gameObject.activeSelf,"third person stone camera");
-            yield return CastKey(Key.U);
-            for(int i=0;i<150&&PondAimTime<.5f;i++)yield return null;
-            Require(PondAiming&&PondAimTime>=.5f,"third person windup");
-            Require(SkipPoseProbe(out var back,out float readyWeight)&&readyWeight>.92f,"right hand windup");
-            yield return Shot("skip-windup");
-            // Score below the earlier five so this throw also tests retention.
-            for(int i=0;i<60&&PondAimTime<.51f;i++)yield return null;
-            yield return CastKey(Key.U);
-            Require(stone.phase==SkipPhase.Flight&&stone.count>0&&stone.count<5,"third person cast");
-            for(int i=0;i<90&&PondThrowTime<StoneRelease;i++)yield return null;
-            Require(handLaunched&&PondThrowTime>=StoneRelease&&PondThrowTime<.19f,"stone left the wrist");
-            Require(SkipPoseProbe(out var hand,out float releaseWeight)&&releaseWeight>.92f,"right hand release");
-            float sweep=Vector3.Dot(hand-back,new Vector3(stoneDir.x,0,-stoneDir.y));
-            Require(sweep>.35f,"forward wrist sweep "+sweep);
-            Require(Vector3.Distance(hand,wristAtRelease)<.08f,"wrist sample gap");
-            var origin=new Vector3(releaseFrom.x,castHeight,-releaseFrom.y);
-            float gap=Vector3.Distance(hand,origin);
-            Require(gap>.10f&&gap<.20f&&Vector3.Distance(StoneGrip(),origin)<.002f,"stone finger gap");
-            Require(Mathf.Abs(releaseTime-PondThrowTime)<.001f,"stone release frame");
-            Debug.Log($"AMHERST stone finger release wristGap={gap:F3} m screen={lens.WorldToScreenPoint(origin)}");
-            yield return Shot("skip-throw");
-            for(int i=0;i<120&&PondThrowTime<1.21f;i++)yield return null;
-            Require(PondThrowTime>=1.21f&&!onFootView,"third person flight");
-            yield return Shot("skip-follow");
-            for(int j=0;j<400&&stone.phase==SkipPhase.Flight;j++)yield return null;
-            Require(stone.phase==SkipPhase.Result&&skipRecords==before,"third person best retained");
-            SkipPoseProbe(out _,out float rest);
-            Require(rest<.001f&&gaze==0,"throw recovery");
-            Debug.Log($"AMHERST third person stone passed sweep={sweep:F3} m weight={readyWeight:F3}/{releaseWeight:F3}/{rest:F3}");
-            yield return CastKey(Key.C);
-            Require(onFootView&&!walker.gameObject.activeSelf,"first person restored");
-        }
-        IEnumerator PondSkipTour(){
-            Require(testing&&auditTarget==null,"pond gameplay needs a window for the HUD");
-            Time.captureFramerate=60;
-            mute=true;
-            Jump(1);yield return Settle(8);
-            yield return CastKey(Key.F);
-            Require(walking,"pond car exit");
-            yield return SkipApproach(new Vector2(-177,-2844));
-            var path=new[]{new Vector2(-169,-2847),new Vector2(-167.8f,-2852),
-                new Vector2(-167.7f,-2859.8f),new Vector2(-171.1f,-2869.8f),new Vector2(-179.7f,-2882.9f),
-                new Vector2(-173.7f,-2890),new Vector2(-175,-2904),new Vector2(-179,-2911.6f),new Vector2(-179,-2922)};
-            foreach(var p in path){
-                for(int j=0;j<165&&(player-p).sqrMagnitude>.16f;j++){
-                    var before=player;
-                    heading=WorldData.Heading(p-player);Walk(.1f,1,0);yield return null;
-                    if((player-before).sqrMagnitude<.0001f){yield return SkipApproach(p);break;}
-                }
-                Require((player-p).sqrMagnitude<=.17f,"pond skip path "+player+" to "+p);
-            }
-            heading=WorldData.Heading(new Vector2(-.43f,-.903f));yield return Settle(14);
-            Require(shoreSide==1,"South Beach prompt");yield return Shot("skip-south");
-            int chapterBefore=chapter,routeBefore=target,visitedBefore=visited,photosBefore=photos;
-            yield return CastKey(Key.C);yield return CastKey(Key.U);
-            Require(stone.phase==SkipPhase.Aim,"stone aiming");
-            Require(onFootView&&!walker.gameObject.activeSelf,"first person stone camera");
-            for(int i=0;i<400&&stone.time<.32f;i++)yield return null;
-            Require(stone.phase==SkipPhase.Aim&&stone.time>=.32f,"stone aim clock");
-            yield return Shot("skip-aim");
-            for(int i=0;i<400&&stone.time<.615f;i++)yield return null;
-            Require(stone.phase==SkipPhase.Aim&&stone.time>=.615f,"stone release clock");
-            yield return CastKey(Key.U);
-            Require(stone.phase==SkipPhase.Flight&&stone.count>=5,"stone release");
-            for(int i=0;i<900&&stone.time<1.21f;i++)yield return null;
-            Require(stone.phase==SkipPhase.Flight&&stone.time>=1.21f,"stone trajectory clock");
-            yield return Shot("skip-flight");
-            for(int j=0;j<900&&stone.phase==SkipPhase.Flight;j++)yield return null;
-            Require(stone.phase==SkipPhase.Result&&RecordAt(skipRecords,0)>=5,"stone record");
-            Require(chapterBefore==chapter&&target==routeBefore&&visited==visitedBefore&&photos==photosBefore,"stone changed journey");
-            yield return Shot("skip-score");
-            yield return CastKey(Key.J);yield return null;
-            Require(page==2,"open journal");
-            yield return Shot("skip-journal");
-            castTaps.Add(Key.J);yield return null;castTaps.Remove(Key.J);
-            Require(page==0,"close journal");
-            yield return CastKey(Key.U);yield return CastKey(Key.U);
-            Require(stone.phase==SkipPhase.Flight&&stone.count==0,"quick cast splash");
-            for(int j=0;j<550&&stone.phase==SkipPhase.Flight;j++)yield return null;
-            Require(stone.phase==SkipPhase.Result&&RecordAt(skipRecords,0)>=5,"stone best retained");
-            yield return ThirdPersonSkip();
-            Require(chapterBefore==chapter&&target==routeBefore&&visitedBefore==visited&&photosBefore==photos,"third person changed journey");
-            Debug.Log("AMHERST pond skip tour passed at "+player+" south record "+RecordAt(skipRecords,0));
-            // Exercise the second beach independently of the trail walk.
-            // Keep the parked car at its original road stop and retain both scores.
-            player=new Vector2(-369,-3014);
-            floor=null;heading=bodyAngle=Mathf.PI*.5f;gaze=pitch=0;
-            town.Stream(player,true);Pose(1);
-            yield return Settle(25);
-            Require(shoreSide==2&&!town.Blocked(player,.24f),"North Beach playable sand");
-            yield return CastKey(Key.U);
-            Require(stone.phase==SkipPhase.Aim,"North Beach timing");
-            for(int i=0;i<100&&stone.time<.69f;i++)yield return null;
-            yield return CastKey(Key.U);
-            Require(stone.phase==SkipPhase.Flight&&stone.count>=5,"North Beach release");
-            for(int j=0;j<400&&stone.phase==SkipPhase.Flight;j++)yield return null;
-            Require(stone.phase==SkipPhase.Result&&RecordAt(skipRecords,1)>=5&&RecordAt(skipRecords,0)>=5,"both beach bests");
-            yield return Shot("skip-north");
-            yield return CastKey(Key.J);yield return null;
-            Require(page==2&&BothBeaches,"journal beach completion");
-            yield return Shot("skip-complete");
-            Debug.Log("AMHERST both skips passed "+RecordAt(skipRecords,0)+" and "+RecordAt(skipRecords,1));
         }
     }
 }

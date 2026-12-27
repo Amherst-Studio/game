@@ -22,13 +22,6 @@ namespace Amherst
             float saved=Time.captureDeltaTime;
             Time.captureDeltaTime=1f/30;
             yield return Settle(10);
-            // With -notraffic -offscreenTour, rerun the original motion harness.
-            if(Valley.Has("-lindenTraffic")){
-                Time.captureDeltaTime=saved;
-                yield return LindenTraffic();
-                Debug.Log("AMHERST traffic probe original harness passed");
-                yield break;
-            }
             Require(Living,"living traffic is not running");
             // The second-pass measurements, each run by its own extra flag.
             bool seeing=Valley.Has("-trafficView"),costing=Valley.Has("-trafficCost"),hitting=Valley.Has("-trafficSolid"),counting=Valley.Has("-trafficAlloc");

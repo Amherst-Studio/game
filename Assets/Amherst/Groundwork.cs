@@ -8,16 +8,15 @@ namespace Amherst {
     // Public-record ground pages (ground.bin, 'GWK1'). Same half-metre lattice
     // and size as the walk field. R asphalt, G concrete walk, B gravel: signed
     // distance, byte = 128 + 60 * metres, positive inside. A = authority.
-    // Off with -nogroundwork, and in classic runs.
     internal sealed class Groundwork {
         readonly Dictionary<Vector2Int,(int pos,int bytes)> directory=new();
         readonly string path;
         internal static Groundwork Load(string root){
             var file=Path.Combine(root,"ground.bin");
-            if(Valley.Off("groundwork")||!File.Exists(file))return null;
+            if(!File.Exists(file)){Debug.LogError("AMHERST missing ground.bin");return null;}
             // The same pages with specks and saw-cut corners mended (tools/groundedge.sh).
             var mended=Path.Combine(root,"groundedge.bin");
-            if(EdgeClean.On&&File.Exists(mended)){
+            if(File.Exists(mended)){
                 using var stamp=new BinaryReader(File.OpenRead(mended));
                 stamp.BaseStream.Seek(-16,SeekOrigin.End);
                 long houses=stamp.ReadInt64(),survey=stamp.ReadInt64();
@@ -27,6 +26,7 @@ namespace Amherst {
                 if(survey==new FileInfo(file).Length)file=mended;
                 else Debug.LogWarning("AMHERST groundedge.bin is for other ground: run tools/groundedge.sh again");
             }
+            else Debug.LogError("AMHERST missing groundedge.bin");
             var pages=new Groundwork(file);
             Debug.Log($"AMHERST groundwork ready: {pages.directory.Count} pages from {Path.GetFileName(file)}");
             return pages;
