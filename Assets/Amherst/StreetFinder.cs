@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+using UiButton=UnityEngine.UIElements.Button;
 using static Amherst.WorldData;
 
 namespace Amherst
@@ -161,12 +162,12 @@ namespace Amherst
             results.AddRange(best.Values);
             results.Sort((a,b)=>a.rank==b.rank?a.meters.CompareTo(b.meters):a.rank.CompareTo(b.rank));
         }
+        // Homecoming still subscribes this handler on startup. The TextField owns
+        // physical input once the map opens. Pad16 also references this entry.
         void Listen(char c){
-            if(!typing||page!=1)return;
-            if(c=='\b'&&query.Length>0)query=query.Substring(0,query.Length-1);
-            else if(!char.IsControl(c)&&query.Length<64)query+=c;
-            else return;
-            SearchStreets();
+            if(!typing||page!=1||i2Page!=1||i5aFinder==null)return;
+            if(c=='\b')i5aFinder.value=query.Substring(0,Mathf.Max(0,query.Length-1));
+            else if(!char.IsControl(c))i5aFinder.value=query+c;
         }
         void CloseSearch(){query="";typing=false;results.Clear();}
         void FindStreet(StreetResult r){
@@ -241,28 +242,91 @@ namespace Amherst
             }
             Select(PinId,true);CloseSearch();
         }
-        void SearchBox(){
-            var box=new Rect(23,72,338,37);
-            Fill(box.x,box.y,box.width,box.height,typing?Milk:Glass);
-            string tail=query.Length>32?"…"+query.Substring(query.Length-31):query;
-            Text(typing?tail+"|":"Find a place, street or intersection",34,box.y,315,box.height,
-                typing&&tail.Length<26?17:15,typing?Ink:Muted);
-            if(GUI.Button(box,GUIContent.none,GUIStyle.none)||Pad16.Field("Find a place",box))typing=true;
-            if(!typing)return;
-            if(Button("×",new Rect(320,72,41,37)))CloseSearch();
-            if(!typing||query.Length==0)return;
-            Fill(19,112,346,H-150,Ink);
-            if(results.Count==0)Text("No match. Try two streets joined by &",35,135,310,37,16,Milk);
-            for(int i=0;i<Mathf.Min((int)((H-151)/46),results.Count);i++){
-                var r=results[i];
-                var line=new Rect(23,116+i*46,338,44);
-                if(line.Contains(Event.current.mousePosition))Fill(line.x,line.y,line.width,line.height,Gold);
-                bool over=line.Contains(Event.current.mousePosition);
-                Text(r.name,35,line.y,316,25,r.name.Length>33?15:17,over?Ink:Milk,bold);
-                Text((QuadStop(r.name)!=null?"Amherst College":ParkingStop(r.name)?.area??(r.name==JeffreyName?"Jeffrey Lane":r.name==CrossName?"East Pleasant St":r.name==HallName?"North Common":r.name==MarketName?"491 Pine Street":r.name==RotaryName||r.name==KendrickName?"East Pleasant St":r.name==Waterfall?"Mill Street bridge":FrontByName(r.name)?.street??(r.approach.sqrMagnitude>1?"Intersection":"Street")))+"    ·    "+DistanceText(r.meters)+" away",
-                    35,line.y+22,310,20,14,over?Ink:Mint);
-                if(GUI.Button(line,GUIContent.none,GUIStyle.none)||Pad16.Press(r.name,line)){FindStreet(r);break;}
+        TextField i5aFinder;
+        VisualElement i5aResults,i5aStops;
+        Label i5aNoMatch,i5aPrompt;
+        UiButton i5aClear;
+        string i5aShownQuery;
+        int i5aCapacity;
+
+        void I5aFinderOpen(){
+            if(Keys!=null)Keys.onTextInput-=Listen;
+            i5aFinder=i2Root.Q<TextField>("finder");
+            i5aResults=i2Root.Q("results");
+            i5aStops=i2Root.Q("stops");
+            i5aNoMatch=i2Root.Q<Label>("empty-search");
+            i5aPrompt=i2Root.Q<Label>("prompt");
+            i5aClear=I2Bind("clear",CloseSearch);
+            i5aShownQuery=null;
+            i5aFinder.maxLength=64;
+            i5aFinder.SetValueWithoutNotify(query);
+            i5aFinder.RegisterCallback<FocusInEvent>(_=>typing=true);
+            i5aFinder.RegisterCallback<FocusOutEvent>(_=>{
+                if(i5aEditing==null&&query.Length==0)typing=false;
+            });
+            i5aFinder.RegisterValueChangedCallback(ev=>{
+                typing=true;
+                query=ev.newValue;
+                SearchStreets();
+            });
+            I5aPadField(i5aFinder);
+            for(int i=0;i<data.stops.Length;i++){
+                int id=i;
+                var row=new UiButton(()=>{CloseSearch();Select(id,true);});
+                row.Add(new Label((i+1).ToString("00")));
+                row.Add(new Label(data.stops[i].name));
+                row.Add(new VisualElement());
+                row[0].AddToClassList("ordinal");
+                row[1].AddToClassList("place");
+                row[2].AddToClassList("visited");
+                i5aStops.Add(row);
             }
+        }
+        void I5aFinderUpdate(float height){
+            if(!typing&&(query.Length!=0||!string.IsNullOrEmpty(i5aFinder.value)||i5aEditing!=null||i5aFinder.ClassListContains("writing"))){
+                CloseSearch();
+                if(i5aEditing!=null)I5aKey("OK");
+                i5aFinder.SetValueWithoutNotify("");
+                if(i5aFinder.panel.focusController.focusedElement is VisualElement focus&&
+                    (focus==i5aFinder||i5aFinder.Contains(focus)||focus==i5aClear||i5aResults.Contains(focus)))i5aRouteButton.Focus();
+                typing=false;
+            }
+            I5aShow(i5aPrompt,!typing);
+            I5aShow(i5aClear,typing);
+            i5aFinder.EnableInClassList("writing",typing);
+            I5aShow(i5aStops,query.Length==0);
+            I5aShow(i5aNoMatch,query.Length>0&&results.Count==0);
+            for(int i=0;i<i5aStops.childCount;i++){
+                var row=i5aStops[i];
+                row.EnableInClassList("chosen",selection==i);
+                I5aShow(row[2],(visited&(1<<i))!=0);
+            }
+            int capacity=Mathf.Max(0,(int)((height-151)/46));
+            if(i5aShownQuery==query&&i5aCapacity==capacity)return;
+            i5aShownQuery=query;
+            i5aCapacity=capacity;
+            int count=Mathf.Min(capacity,results.Count);
+            for(int i=0;i<count;i++){
+                if(i==i5aResults.childCount){
+                    int id=i;
+                    var button=new UiButton(()=>{
+                        if(id>=results.Count)return;
+                        FindStreet(results[id]);
+                        i5aRouteButton.Focus();
+                    });
+                    button.Add(new Label());
+                    button.Add(new Label());
+                    button[1].AddToClassList("away");
+                    i5aResults.Add(button);
+                }
+                var row=i5aResults[i];
+                var r=results[i];
+                I5aShow(row,true);
+                I5aText((Label)row[0],r.name);
+                row[0].style.fontSize=r.name.Length>33?15:17;
+                I5aText((Label)row[1],(QuadStop(r.name)!=null?"Amherst College":ParkingStop(r.name)?.area??(r.name==JeffreyName?"Jeffrey Lane":r.name==CrossName?"East Pleasant St":r.name==HallName?"North Common":r.name==MarketName?"491 Pine Street":r.name==RotaryName||r.name==KendrickName?"East Pleasant St":r.name==Waterfall?"Mill Street bridge":FrontByName(r.name)?.street??(r.approach.sqrMagnitude>1?"Intersection":"Street")))+"    ·    "+DistanceText(r.meters)+" away");
+            }
+            for(int i=count;i<i5aResults.childCount;i++)I5aShow(i5aResults[i],false);
         }
     }
 }

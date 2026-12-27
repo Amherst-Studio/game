@@ -33,7 +33,7 @@ namespace Amherst
         string callLine14="";bool callOver14;float callEnd14;
         // Several choices are offered in the call: 0 none, 1 ride or chat.
         int offer14;
-        sealed class Message14 {public int friend;public string text,when;public bool mine,read;public float width,height,made;public int unit;}
+        sealed class Message14 {public int friend;public string text,when;public bool mine,read;public float made;}
         readonly List<Message14> messages14=new List<Message14>(64);
         Message14 banner14;float bannerTime14=99;
         string say14="",sayWho14="";float sayTime14=99,sayLong14;
@@ -41,8 +41,10 @@ namespace Amherst
         Phone14Sound voice14;
 
         Screen14 Showing14=>stack14[depth14];
-        bool Raw14(Key k)=>!Window16InSession&&((testing?castTaps.Contains(k):Keys!=null&&Keys[k].wasPressedThisFrame)||Pad16.Tap(k));
-        bool RawHeld14(Key k)=>!Window16InSession&&((testing?castHeld.Contains(k):Keys!=null&&Keys[k].isPressed)||Pad16.Held(k));
+        bool Raw14(Key k)=>I1Phone(Actions.Command(k),k);
+        bool I1Phone(Cmd action)=>I1Phone(action,Actions.Legacy(action));
+        bool I1Phone(Cmd action,Key k)=>!Window16InSession&&((testing?castTaps.Contains(k):Actions.Tap(action))||Pad16.Tap(k));
+        bool RawHeld14(Key k)=>!Window16InSession&&((testing?castHeld.Contains(k):Actions.Held(Actions.Command(k)))||Pad16.Held(k));
         // Keys the rest of the game must not hear: the phone's own while it is up, and what makes no sense from a passenger seat.
         bool Mask14(Key k){
             if(!live14)return false;
@@ -65,8 +67,9 @@ namespace Amherst
             RoadsStart14();ModelStart14();
             if(GetComponent<AudioSource>()!=null)voice14=gameObject.AddComponent<Phone14Sound>();
             HandStart14();
+            gameObject.AddComponent<Phone14View>().game=this;
         }
-        partial void ErrandsDispose(){if(voice14!=null)Destroy(voice14);CabinDispose14();HandDispose14();ModelDispose14();Market15DropArt();}
+        partial void ErrandsDispose(){if(voice14!=null)Destroy(voice14);CabinDispose14();I5bDispose();HandDispose14();ModelDispose14();Market15DropArt();}
         partial void ErrandsSave(Valley.Store store){
             if(!live14)return;
             store.SetInt("errands.ring14",ring14Kind);store.SetInt("errands.paper14",paper14);store.SetBool("errands.silent14",silent14);
@@ -116,42 +119,37 @@ namespace Amherst
         partial void ErrandsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
             if(!live14)return;
             if(aboard14){gas=turn=0;handbrake=run=false;SeatKeys14(dt);}
-            if(Raw14(PhoneKey14)){if(up14)Lower14();else Raise14();return;}
+            if(I1Phone(Cmd.Phone)){if(up14)Lower14();else Raise14();return;}
             if(!up14)return;
             if(!CanHold14){up14=false;return;}
-            if(Raw14(Key.Escape)){Lower14();return;}
-            if(Raw14(Key.Backspace)){Click14(.5f);Back14();return;}
+            if(I1Phone(Cmd.Pause)){Lower14();return;}
+            if(I1Phone(Cmd.Back)){Click14(.5f);Back14();return;}
             int n=Rows14();
             ref int f=ref focus14[(int)Showing14];
             int was=f;
             bool home=Showing14==Screen14.Home;
-            if(Raw14(Key.DownArrow))f+=home?3:1;
-            if(Raw14(Key.UpArrow))f-=home?3:1;
-            if(home&&Raw14(Key.RightArrow))f++;
-            if(home&&Raw14(Key.LeftArrow))f--;
-            if(!home&&Raw14(Key.LeftArrow)){Back14();return;}
+            if(I1Phone(Cmd.Down))f+=home?3:1;
+            if(I1Phone(Cmd.Up))f-=home?3:1;
+            if(home&&I1Phone(Cmd.Next))f++;
+            if(home&&I1Phone(Cmd.Previous))f--;
+            if(!home&&I1Phone(Cmd.Previous)){Back14();return;}
             f=n==0?0:home?f<0||f>=n?was:f:Mathf.Clamp(f,0,n-1);
             if(f!=was)Click14(.35f);
-            if(Raw14(Key.Enter)||!home&&Raw14(Key.RightArrow)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market){Click14(.7f);Press14(f);return;}
-            if(!testing&&Mouse.current!=null)Point14(Mouse.current);
+            if(I1Phone(Cmd.Select)||!home&&I1Phone(Cmd.Next)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market){Click14(.7f);Press14(f);return;}
+            if(!testing)Point14();
         }
-        // Where the pointer is on the glass. The rectangles were left by the last drawing.
+        // Where the pointer is on the glass. The overlay and the model share one panel.
         bool Over14(){
-            if(!up14||testing||Mouse.current==null)return false;
-            var p=Mouse.current.position.ReadValue();
+            if(!up14||testing||i5bApp==null)return false;
+            var p=Actions.Vector(Cmd.Pointer);
             return glass14.Contains(new Vector2(p.x,Screen.height-p.y));
         }
-        void Point14(Mouse mouse){
-            var at=mouse.position.ReadValue();at.y=Screen.height-at.y;
+        void Point14(){
+            var at=Actions.Vector(Cmd.Pointer);at.y=Screen.height-at.y;
             if(!glass14.Contains(at))return;
-            float wheel=mouse.scroll.ReadValue().y;
+            float wheel=Actions.Vector(Cmd.Scroll).y;
             if(Mathf.Abs(wheel)>.1f&&Showing14!=Screen14.Home)focus14[(int)Showing14]=Mathf.Clamp(focus14[(int)Showing14]-(wheel>0?1:-1),0,Mathf.Max(0,Rows14()-1));
-            if(!mouse.leftButton.wasPressedThisFrame)return;
-            if(back14.Contains(at)){Click14(.5f);Back14();return;}
-            if(bar14.Contains(at)){Click14(.5f);if(Showing14==Screen14.Home)Lower14();else if(!ride14.OnCall)Go14(Screen14.Home);return;}
-            for(int i=0;i<hits14;i++)if(hit14[i].Contains(at)){
-                focus14[(int)Showing14]=hitRow14[i];Click14(.7f);Press14(hitRow14[i]);return;
-            }
+            if(Actions.Tap(Cmd.Primary))I5bClick(at);
         }
 
         // ------------------------------------------------------------ what the rows of a screen do

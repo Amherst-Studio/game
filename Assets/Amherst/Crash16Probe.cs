@@ -8,9 +8,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // -crashTrace (with -crashProbe): every solid the car touches, where and how hard.
-        static readonly bool crash16Trace=Valley.Has("-crashTrace");
-        static readonly bool crash16Old=Valley.Has("-nocrashbound");   // as it was before Sprint 16
+        // Side15ProbeWatch still resets these counters.
         int crash16Lines;
         Collider crash16Last;
         string Crash16Name(Collider c){
@@ -26,12 +24,6 @@ namespace Amherst
         string Crash16Road(Vector3 p){
             var d=new Vector2(p.x,-p.z)-crash8Origin;
             return $"({Crash8F(Vector2.Dot(d,crash8Along))}, {Crash8F(Vector2.Dot(d,crash8Side))}, {Crash8F(p.y-data.Height(new Vector2(p.x,-p.z)))})";
-        }
-        void Crash16Touch(Collision hit,Vector3 point,Vector3 normal,float dv,Collider other){
-            if(crash16Lines>=160||other==crash16Last&&dv<1.5f)return;
-            crash16Last=other;crash16Lines++;
-            var up=chassis.rotation*Vector3.up;
-            UnityEngine.Debug.Log($"CRASHTRACE step {crash8StepCount}: {Crash16Name(other)} with {hit.GetContact(0).thisCollider.name}, at {Crash16Road(point)} normal {normal:F2}, solver {Crash8F(hit.impulse.magnitude/chassis.mass)} counted {Crash8F(dv)}, approach {Crash8F(hit.relativeVelocity.magnitude)}, before {crash8PreVelocity:F1} after {chassis.linearVelocity:F1}, spin {crash8PreSpin:F1}, car {Crash16Road(chassis.position)} up {Crash8F(up.y)}");
         }
 
         // -crashFirst: the first crash after a start, frame by frame, then the same one again. The game

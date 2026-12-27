@@ -1,15 +1,10 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using Amherst.Town;
 
 // Wet streets downtown (workspace issue 115): six of Unity's box reflection probes stand in the streets, so wet
 // paving shows shop fronts and lamps that are off the screen. Screen space reflections stay on top of them: where
 // their ray finds nothing, URP falls back to these probes, and outside the boxes to the sky as before.
-//   -gfxTune wet18=0       the painted streaks and the duller paving again
-//   -gfxTune wetProbe=256  size of one face in pixels (128)
-//   -gfxTune wetWalk=.5    highest smoothness of wet walks and hand-built paving (.7; the old way has .5)
-//   -gfxTune wetPool=0     mirror finish of the standing water on the streets, 0 is the old one (.6)
 namespace Amherst
 {
     sealed class WetProbes18 : MonoBehaviour
@@ -46,7 +41,6 @@ namespace Amherst
         bool announced;
 
         internal void Build(WorldData data){
-            int pixels=Mathf.ClosestPowerOfTwo(Mathf.Clamp((int)G15.Get("wetProbe",128),32,512));
             places=new Place[Streets.GetLength(0)];
             for(int i=0;i<places.Length;i++){
                 var map=new Vector2(Streets[i,0],Streets[i,1]);
@@ -61,7 +55,7 @@ namespace Amherst
                 // Only when asked, and then one face in a frame: 14 frames for a picture with its blurred steps.
                 probe.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
                 probe.timeSlicingMode=ReflectionProbeTimeSlicingMode.IndividualFaces;
-                probe.resolution=pixels;probe.hdr=true;
+                probe.resolution=128;probe.hdr=true;
                 probe.clearFlags=ReflectionProbeClearFlags.Skybox;
                 // The player's car (layer 8) would stay in the picture after it has driven on.
                 probe.cullingMask=~(1<<8);
@@ -90,8 +84,8 @@ namespace Amherst
         // Once a frame. Starts at most one picture, and never while the player drives fast.
         internal void Step(NightRig lamps,Vector3 eye,bool streamed){
             rig=lamps;
-            // All light is divided by _TownNits, so its change in stops says how far an old picture is off.
-            float stops=Mathf.Log(Mathf.Max(1e-4f,Shader.GetGlobalFloat(TownLight.NitsId)),2),wet=Valley.Wet;
+            // From day to night the street changes by about four stops, which says how far an old picture is off.
+            float stops=4*Valley.Night,wet=Valley.Wet;
             bool steady=Mathf.Abs(wet-lastWet)<.002f&&Mathf.Abs(stops-lastStops)<.01f;
             lastWet=wet;lastStops=stops;
             // On a dry street the pictures would only take the sky off the cars and the windows.
@@ -146,7 +140,7 @@ namespace Amherst
             // The glow of a lamp head is a card that is drawn for the player's camera only. Without it the lamps would be
             // dark in the picture, so the same cards are drawn once more, turned to this camera.
             if(rig==null||rig.muted)return;
-            float glow=Mathf.Max(NightRig.Lamps,.85f*NightRig.Ramp(.78f,.96f,Valley.Dusk))*rig.glowGain;
+            float glow=Mathf.Max(NightRig.Lamps,.85f*NightRig.Ramp(.78f,.96f,Valley.Dusk));
             if(glow<=0)return;
             if(heads==null){
                 var ink=Valley.NewMaterial("NightGlow");
@@ -171,26 +165,15 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         WetProbes18 wetProbes18;
-        Vector3 wetLook18;
-        static bool WetOn18=>New18.On(New18.Wet)&&!Valley.Off("wetstreets")&&!Valley.Headless;
-        static float WetWalk18=>WetOn18?G15.Get("wetWalk",.7f):.5f;
-        static float WetPool18=>WetOn18?1+G15.Get("wetPool",.6f):1;
-        // True while the probes stand in for the painted streaks.
-        bool Wet18Frame(Camera cam){
-            bool on=WetOn18;
-            // The switch was turned while the game runs: Rain() must set the paving again on the next frame.
-            var look=new Vector3(on?1:0,WetWalk18,WetPool18);
-            if(look!=wetLook18){wetLook18=look;damp=-1;}
+        void Wet18Frame(Camera cam){
+            if(Valley.Headless)return;
             if(wetProbes18==null){
-                if(!on)return false;
                 var go=new GameObject("Wet street probes");
                 go.transform.SetParent(transform,false);
                 wetProbes18=go.AddComponent<WetProbes18>();
                 wetProbes18.Build(Data);
             }
-            if(wetProbes18.gameObject.activeSelf!=on)wetProbes18.gameObject.SetActive(on);
-            if(on)wetProbes18.Step(nightRig,cam.transform.position,Queued==0);
-            return on;
+            wetProbes18.Step(nightRig,cam.transform.position,Queued==0);
         }
     }
 }

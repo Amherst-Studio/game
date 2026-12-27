@@ -112,21 +112,5 @@ namespace Amherst {
             if(porchHome.activeSelf!=show)porchHome.SetActive(show);
             if(porchNear.activeSelf!=live)porchNear.SetActive(live);
         }
-        void DrawPorchGround(RenderParams args){
-            if(!porchHome.activeSelf||porchNear.activeSelf)return;
-            // Both lots occupy one interval on each horizon axis. Use the
-            // published grid even if a newer observer cell is still baking.
-            var mesh=porchGround[eastGrid];
-            if(GeometryUtility.TestPlanesAABB(planes,mesh.bounds)){
-                args.material=fronts[8];
-                Graphics.RenderMesh(args,mesh,8,Matrix4x4.identity);
-                args.material=fronts[22];
-                Graphics.RenderMesh(args,mesh,22,Matrix4x4.identity);
-            }
-            if(GeometryUtility.TestPlanesAABB(planes,porchSupport.bounds)){
-                args.material=fronts[0];
-                Graphics.RenderMesh(args,porchSupport,0,Matrix4x4.identity);
-            }
-        }
     }
 }

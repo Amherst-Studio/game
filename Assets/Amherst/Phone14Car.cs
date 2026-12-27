@@ -217,13 +217,14 @@ namespace Amherst
         void Anew14(){
             stand14=roam14=pending14=soon14=loose14=false;
             slip14=default;slipYaw14=0;sideFrom14=0;depart14=-99;pass14=passWant14=0;pullOut14=0;retreat14=0;yield14=null;
+            parked14=0;parkedTries14=0;parkedAt14=default;relay14=false;turnedAt14=default;
         }
         // Follow a new line from here on. The car keeps its place and eases over to it.
         void Take14(Track14 track,bool fresh){
             var car=rideCar14;
             Vector2 was=car.lane;float yawWas=Heading(car.forward);
             track14=track;junction14=0;fitted14=false;fitAt14=-1;soon14=false;fitClock14=0;block14=0;doubled14=false;
-            s14=0;goal14=stop14=track.Length;sideStop14=0;pass14=passWant14=0;
+            s14=0;relay14=false;goal14=stop14=track.Length;sideStop14=0;pass14=passWant14=0;
             car.planned=true;car.exit=null;car.curving=car.gone=false;car.planNode=-1;car.planAt=-1;car.want=-1;car.driver.Reset();
             if(fresh)return;
             float best=float.PositiveInfinity;
@@ -236,6 +237,16 @@ namespace Amherst
             sideFrom14=0;depart14=-99;
             slip14=was-at;slipYaw14=Angle(now,yawWas);
         }
+        // The same way again, laid from where the car stands now.
+        void Relay14(){
+            track14.Sample(s14,out _,out int on,out _);
+            var legs=track14.legs.GetRange(on,track14.legs.Count-on);
+            Vector2 a=roads14.Begin(legs[0]),way=roads14.Dir(legs[0]);
+            float along=Mathf.Clamp(Vector2.Dot(rideCar14.lane-a,way),0,Mathf.Max(0,Vector2.Distance(a,roads14.End(legs[0]))-.5f));
+            var track=Track14.Build(this,roads14,a+way*along,legs,track14.goal);
+            if(track.Count<2)return;
+            bool soon=soon14;Take14(track,false);soon14=soon;
+        }
         void Leave14(){
             if(rideCar14==null)return;
             if(rideCar14.crash8!=0)Crash8Release(rideCar14.crash8-1);
@@ -247,7 +258,8 @@ namespace Amherst
 
         // ------------------------------------------------------------ going somewhere
         // Find the way from where the car is to the goal and take it.
-        IEnumerator Way14(Goal14 goal,bool leaving,int avoid=-1){
+        // turn: round in three moves where it stands, and a way that does not come back over this piece.
+        IEnumerator Way14(Goal14 goal,bool leaving,int avoid=-1,bool turn=false){
             int run=++run14;replanning14=true;
             while(!roadsJob14.IsCompleted)yield return null;
             roads14=roadsJob14.Result;
@@ -264,6 +276,12 @@ namespace Amherst
             Vector2 a=roads14.Begin(here),b=roads14.End(here);
             float along=Mathf.Clamp(Vector2.Dot(rideCar14.lane-a,roads14.Dir(here)),0,Mathf.Max(0,Vector2.Distance(a,b)-.5f));
             var from=a+roads14.Dir(here)*along;
+            var ahead=here;
+            if(turn){
+                if(!roads14.Open(here.road,-here.step)){replanning14=false;yield break;}
+                avoid=roads14.Segment(here);
+                here=new Leg14{road=here.road,to=here.to-here.step,step=-here.step};
+            }
             List<Spot14> spots=null;
             if(!goal.roam&&!leaving){
                 // Only roads that this one leads to.
@@ -273,6 +291,7 @@ namespace Amherst
                 if(spots.Count==0){replanning14=false;Say14(L=>L.noRoad,false);yield break;}
             }
             float metres=leaving?700:1500;
+            List<Leg14> took=null;Vector2 to=default;
             var job=Task.Run(()=>{
                 List<Leg14> legs=null;Vector2 end=default;
                 if(spots==null){
@@ -301,7 +320,9 @@ namespace Amherst
                         }
                     }
                 }
-                return legs==null?null:Track14.Build(this,roads14,from,legs,end);
+                if(turn&&legs!=null)legs.Insert(0,ahead);
+                took=legs;to=end;
+                return legs==null?null:Track14.Build(this,roads14,from,legs,end,0,0,turn);
             });
             while(!job.IsCompleted)yield return null;
             if(run!=run14)yield break;
@@ -313,15 +334,56 @@ namespace Amherst
             }
             if(rideCar14==null)yield break;
             bool was=stand14;
-            Take14(job.Result,false);
-            roam14=goal.roam||leaving;pending14=false;
-            if(was){
+            void Join(Track14 line){
+                Take14(line,false);
+                if(!was)return;
                 // Pull out from the kerb: the offset it stood at fades over the first metres.
                 var at=track14.Sample(s14,out float yaw,out _,out _);
                 float side=Vector2.Dot(rideCar14.lane-at,Right14(Direction(yaw)));
                 sideFrom14=side;depart14=s14;slip14-=Right14(Direction(yaw))*side;
-                pullOut14=0;stand14=false;
             }
+            bool asked=turn&&soon14;      // "let me out here" outlives a turn round
+            Join(job.Result);
+            // Turning round beside the player who has just got out, the tail would sweep over them, and the car would
+            // stand there for good: straight on a few metres first, where there is room for that.
+            if(leaving&&Sweeps14(rideCar14)){
+                bool found=false;
+                for(float lead=1.5f;lead<=6&&!found;lead+=1.5f){
+                    var other=Track14.Build(this,roads14,from,took,to,0,lead,turn);
+                    if(!Room14(other))continue;
+                    Join(other);found=!Sweeps14(rideCar14);
+                }
+                if(!found)Join(job.Result);
+            }
+            roam14=goal.roam||leaving;pending14=false;soon14|=asked;
+            if(was){pullOut14=0;stand14=false;}
+        }
+        // On the first metres of its line, would the car come over the player on foot? Posed as Drive14 poses it and
+        // measured by its rule for someone standing beside it; then everything is put back.
+        bool Sweeps14(Neighbor car){
+            if(aboard14||!walking||car.deck!=floor)return false;
+            var lane=car.lane;var forward=car.forward;var road=car.road;var position=car.position;var deck=car.deck;
+            int step=car.step,to=car.to;float offset=car.offset;
+            float along=s14,side=sideNow14,slipYaw=slipYaw14,skin=Skin14(car,player);var slip=slip14;
+            bool hit=false;
+            while(!hit&&s14<along+24&&s14<track14.Length){
+                s14+=.2f;slip14=Vector2.MoveTowards(slip14,default,.2f*.16f);slipYaw14=Mathf.MoveTowards(slipYaw14,0,.2f*.12f);
+                Pose14(car);
+                float next=Skin14(car,player);hit=next<Mathf.Min(.3f,skin-.0005f);skin=next;
+            }
+            s14=along;sideNow14=side;slip14=slip;slipYaw14=slipYaw;
+            car.lane=lane;car.forward=forward;car.road=road;car.position=position;car.deck=deck;car.step=step;car.to=to;car.offset=offset;
+            return hit;
+        }
+        // No building and no parked car in the way of those metres.
+        bool Room14(Track14 track){
+            for(float s=0;s<Mathf.Min(24,track.Length);s+=.8f){
+                var p=track.Sample(s,out float yaw,out _,out _);var f=Direction(yaw);
+                if(ParkedHitsCar(p,f,body14.length,body14.width))return false;
+                for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)
+                    if(town.InBuilding(p+Right14(f)*(x*body14.width*.5f)+f*(z*body14.length*.5f)))return false;
+            }
+            return true;
         }
         float Metres14(List<Leg14> legs){float m=0;foreach(var l in legs)m+=Vector2.Distance(roads14.Begin(l),roads14.End(l));return m;}
 
@@ -401,6 +463,17 @@ namespace Amherst
                 if(ParkedHitsCar(at+dir*g-right*(side*(1-u*u*(3-2*u))),dir,body14.length+.4f,body14.width))return false;
             }
             if(!OwnClear14(s,side))return false;
+            // Nor a wall on the way in: the body swings on the curve to the kerb, not only where it ends up.
+            float into=Mathf.Clamp(s-s14-2.1f,5,17);
+            for(float left=1.5f;left<into+2&&side>0;left+=1.5f){
+                float u=Mathf.Clamp01((into+2-left)/into);
+                var q=track14.Sample(s-left,out float y,out _,out _)+Right14(Direction(y))*(side*u*u*(3-2*u));
+                var f=Direction(y+Mathf.Atan(side*6*u*(1-u)/into));
+                for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z++)if(town.InBuilding(q+Right14(f)*(x*body14.width*.5f)+f*(z*body14.length*.5f))){
+                    if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 no stop at {at.x:F0},{at.y:F0}: a wall on the way in at {q.x:F0},{q.y:F0}"));
+                    return false;
+                }
+            }
             var near=data.controls;
             var cell=WorldData.Cell(at);
             for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
@@ -499,6 +572,8 @@ namespace Amherst
                 sideFrom14=0;slip14=car.lane-on;slipYaw14=Angle(turn,Heading(car.forward));
             }
             if(stand14){car.speed=0;car.braking=true;return;}
+            // Backed away from a parked car: from here the line is laid anew.
+            if(relay14&&retreat14<=0){relay14=false;if(!replanning14)Relay14();}
             Vector2 lane=car.lane;
             track14.Sample(s14+.03f,out float yaw,out int leg,out bool back);
             Vector2 dir=back?-car.forward:car.forward;
@@ -508,6 +583,7 @@ namespace Amherst
             if(roam14&&left<150&&!replanning14)StartCoroutine(Way14(new Goal14{roam=true},!ride14.Wanted));
             int at=slot*PathSteps;
             float following=float.PositiveInfinity;bool wait=false,held=false,firm=false,queue=false;
+            float stuckGap=-1;                 // to one ahead that has stood longer than any light
             for(int j=0;j<traffic.Count;j++){
                 var other=traffic[j];
                 if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past)continue;
@@ -516,7 +592,9 @@ namespace Amherst
                 if(gap<.05f||facing<.5f&&(gap>14||block14>8))continue;
                 float lead=Mathf.Max(0,other.speed*facing);
                 following=Mathf.Min(following,QueueSpeed(gap,lead));
-                if(facing>.7f&&gap<12&&other.speed<1)queue=true;
+                // One that has stood longer than any light lasts is stuck itself: no queue worth waiting three times as long for.
+                if(facing>.7f&&gap<12&&other.speed<1&&other.stuck<45)queue=true;
+                if(facing>.7f&&gap<14&&other.speed<.2f&&other.stuck>45&&(stuckGap<0||gap<stuckGap))stuckGap=gap;
                 if(gap<11&&car.speed*car.speed>lead*lead+14*Mathf.Max(0,gap-5.6f))wait=true;
             }
             // Someone on foot: the player, unless on board, and the people crossing.
@@ -528,7 +606,7 @@ namespace Amherst
                 float gap=Ahead14(car,player,at,1.9f);
                 if(gap>=0){following=Mathf.Min(following,QueueSpeed(gap,Mathf.Max(0,speed*Vector2.Dot(Direction(heading),dir))));held=true;}
             }
-            if(walking&&parkFloor==level&&passWant14==0){
+            if(walking&&parkFloor==level&&passWant14==0&&yield14==null){
                 float gap=OwnAhead14(car,at,out float over,out float deep);
                 // Stops with room enough to steer out.
                 if(gap>=0){
@@ -536,6 +614,24 @@ namespace Amherst
                     if(passWant14==0){following=Mathf.Min(following,Mathf.Sqrt(9*Mathf.Max(0,gap-12.5f)));firm=true;}
                 }
             }
+            // A car parked where the line goes: by it on the left like the player's own, or round before it.
+            if(level==null&&passWant14==0&&yield14==null){
+                float gap=ParkedAhead14(car,at,out float over,out float deep);
+                if(gap>=0){
+                    if(over>=-4.8f&&PassRoom14(car,gap,over,deep))Round14(car,gap,over,deep);
+                    else if(car.speed<.1f&&block14>1.5f&&retreat14<=0){
+                        TurnShort14(car,gap,"a parked car");
+                    }
+                    if(passWant14==0){following=Mathf.Min(following,Mathf.Sqrt(9*Mathf.Max(0,gap-12.5f)));firm=true;}
+                }
+            }
+            // Behind a car that will not move again, and not on the way past it: round.
+            if(stuckGap>=0&&level==null&&passWant14==0&&car.crash8Past==0){
+                // Stops with room to turn, and does not creep up again once it has backed away.
+                following=Mathf.Min(following,Mathf.Sqrt(9*Mathf.Max(0,stuckGap-12.5f)));
+                if(yield14==null&&retreat14<=0&&car.speed<.1f&&block14>1.5f)TurnShort14(car,stuckGap,"a car that stays");
+            }
+            if(!back)FaceOff14(car,dir,at,level,dt);
             for(int w=0;w<Valley.WalkerCount&&w<Valley.Walkers.Length;w++){
                 if(!Valley.Walkers[w].crossing||(Valley.Walkers[w].map-lane).sqrMagnitude>30*30)continue;
                 float gap=Ahead14(car,Valley.Walkers[w].map,at,2.2f);
@@ -558,9 +654,10 @@ namespace Amherst
             if(car.holdFor>0){car.holdFor-=dt;wait=true;}
             if(car.walk12Hit>0){car.walk12Hit-=dt;wait=true;}
             // Backed up for another car: stand until it has driven past, or they meet in the same place again.
-            bool yields=yield14!=null&&pass14==0&&passWant14==0&&(yieldFor14-=dt)>0&&traffic.Contains(yield14)&&(yield14.lane-lane).sqrMagnitude<14*14&&Vector2.Dot(yield14.lane-lane,dir)>-2;
+            bool yields=yield14!=null&&(pass14>-.5f||retreat14>0)&&passWant14==0&&(yieldFor14-=dt)>0&&traffic.Contains(yield14)&&(yield14.lane-lane).sqrMagnitude<yieldReach14*yieldReach14&&Vector2.Dot(yield14.lane-lane,dir)>-2;
             if(!yields)yield14=null;else if(retreat14<=0)wait=true;
-            float desired=wait?0:Mathf.Min(Mathf.Min(signal,free),Mathf.Min(pace,stop));
+            // Backing up, it gives no throttle.
+            float desired=wait||retreat14>0?0:Mathf.Min(Mathf.Min(signal,free),Mathf.Min(pace,stop));
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||stop<free&&car.speed>.2f;
             car.speed=Mathf.MoveTowards(car.speed,desired,dt*(wait?14:desired<car.speed?signal<stop||firm?6:3.4f:1.9f+.8f*Mathf.Clamp01(1-car.speed/8)));
@@ -584,9 +681,9 @@ namespace Amherst
             if(Crash8On&&meters>0){meters=Crash8Limit(car,meters);if(meters<=0)halt14="crash limit";}
             // Body against body in a crossing, and neither can go: a few metres back lets the other one out. Twice in one place.
             if(Mathf.Abs(s14-backAt14)>12)backs14=0;
-            if(beside!=null&&!Valley.Has("-nobackup16")&&beside.speed<.1f&&block14>5&&retreat14<=0&&backs14<2){
-                backs14++;backedUp14++;backAt14=s14;retreat14=4;yield14=beside;yieldFor14=13;
-                if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 backs up from {lane.x:F1},{lane.y:F1} heading {Heading(car.forward):F2} on {car.road.name}: at {beside.lane.x:F1},{beside.lane.y:F1} heading {Heading(beside.forward):F2} on {beside.road.name} ")+Held16(beside));
+            if(beside!=null&&!Valley.Has("-nobackup16")&&beside.speed<.1f&&block14>5&&face14==0&&retreat14<=0&&backs14<2){
+                backs14++;backedUp14++;backAt14=s14;retreat14=4;yield14=beside;yieldFor14=13;yieldReach14=14;
+                if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 backs up from {lane.x:F1},{lane.y:F1} heading {Heading(car.forward):F2} on {car.road.name}: at {beside.lane.x:F1},{beside.lane.y:F1} heading {Heading(beside.forward):F2} on {beside.road.name} ")+Held16(beside)+Near14(car));
             }
             bool near=!aboard14&&walking&&level==floor;
             float skin=Skin14(car,player),passWas=pass14,yawWas=slipYaw14;var slipWas=slip14;
@@ -598,17 +695,36 @@ namespace Amherst
             float was=block14;
             block14=car.speed<.12f&&left>.3f&&retreat14<=0?block14+dt*(signal<1.2f?.18f:queue||yields?.3f:held?.5f:1):Mathf.Max(0,block14-dt*4);
             if(!roam14&&stop14-s14<.14f){stand14=true;car.speed=0;block14=0;}
+            var faceWas=car.forward;
             Pose14(car);
             // Not against the player standing beside it: straight on first and back to the line later, or not at all.
             bool Touches()=>near&&Skin14(car,player)<Mathf.Min(.3f,skin-.0005f);
+            bool held14=false;
             if(Touches()){
                 slip14=slipWas;slipYaw14=yawWas;pass14=passWas;Pose14(car);
-                if(Touches()){s14-=meters;car.traveled-=back?-meters:meters;car.speed=0;car.braking=true;Pose14(car);}
+                if(Touches()&&meters>0){
+                    // Straight on as it stands, so that the tail does not swing out; back to the line when clear.
+                    slip14+=lane+dir*meters-car.lane;slipYaw14+=Angle(Heading(car.forward),Heading(faceWas));Pose14(car);
+                }
+                if(Touches()){slip14=slipWas;slipYaw14=yawWas;s14-=meters;car.traveled-=back?-meters:meters;car.speed=0;car.braking=true;Pose14(car);held14=true;}
             }
+            // Held by the player beside it: wait, sound the horn once, then back away and come round wider.
+            if(held14)touch14+=dt;else if(car.speed>1){touch14=0;tooted14=false;}
+            if(touch14>2&&!tooted14){tooted14=true;Sound(car,1,.8f);}
+            if(touch14>4&&retreat14<=0){touch14=2;retreat14=3;}
             if(Crash8On){car.stuck=block14;Crash8Round(car);Crash8Offset(car,meters,dt);}
             car.stuck=0;
             if(testing&&block14>19)stuckWhy14=FormattableString.Invariant($"wait {wait} queue {queue} held {held} firm {firm} signal {signal:F1} following {following:F1} pace {pace:F1} stop {stop:F1} crash8 {car.crash8} halt {halt14} back {back}");
             if(block14>20&&was<=20||block14>45){block14=Mathf.Min(block14,20.01f);Blocked14(car);}
+            // Halted against a parked car after all: back a few metres and lay the line again, twice. After that the
+            // count of standing still finds another way (Blocked14), at its own spacing.
+            if(halt14=="parked car")parked14+=dt;else if(car.speed>1)parked14=0;
+            if(parked14>5&&retreat14<=0&&!replanning14&&!stand14){
+                parked14=0;
+                if((car.lane-parkedAt14).sqrMagnitude>12*12){parkedAt14=car.lane;parkedTries14=0;}
+                if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 parked car in the way at {car.lane.x:F1},{car.lane.y:F1} on {car.road.name}, try {parkedTries14+1}")+Near14(car));
+                if(parkedTries14<2){parkedTries14++;retreat14=4;relay14=true;}
+            }
         }
         // Metres from the side of the car to a point, below zero inside.
         static float Skin14(Neighbor car,Vector2 p){
@@ -627,30 +743,88 @@ namespace Amherst
         }
         // How far along its line the player's own car is in the way, by the bodies and not by their middles; -1 when it is not.
         // over: how far to shift the line to get by on the left; deep: half the length of the own car along the line.
-        float OwnAhead14(Neighbor car,int at,out float over,out float deep){
+        float OwnAhead14(Neighbor car,int at,out float over,out float deep)=>
+            BodyAhead14(car,at,shellMap,shellForward,shellLength,shellWidth,.27f,out over,out deep);
+        // The nearest parked car the body would really run into, by the measure that halts it: the kerbside ones
+        // the lanes clear are not it.
+        float ParkedAhead14(Neighbor car,int at,out float over,out float deep){
+            float best=-1;over=deep=0;
+            for(int i=0;i<parkedNear.Count;i++){
+                var p=parkedNear[i];
+                float gap=BodyAhead14(car,at,p.map,p.forward,p.length,p.width,-.125f,out float o,out float d);
+                if(gap>=0&&(best<0||gap<best)){best=gap;over=o;deep=d;}
+            }
+            return best;
+        }
+        // Still on the road's width, and no other car or wall, where it would run while going by.
+        bool PassRoom14(Neighbor car,float gap,float over,float deep){
+            if(noPass14)return false;
+            float reach=deep+BodyLength(car)*.5f;
+            for(float g=Mathf.Max(0,gap-reach);g<=gap+reach;g+=1){
+                var p=track14.Sample(s14+g,out float yaw,out int leg,out _);var f=Direction(yaw);var at=p+Right14(f)*over;
+                var l=track14.legs[leg];var road=data.roads[l.road];int index=l.step>0?l.to:l.to+1;
+                Vector2 a=road.points[index-1],ab=road.points[index]-a;
+                float t=Mathf.Clamp01(Vector2.Dot(at-a,ab)/Mathf.Max(.01f,ab.sqrMagnitude));
+                if(Vector2.Distance(at,a+ab*t)+body14.width*.5f>HalfRoad(road,index,t)||town.InBuilding(at-Right14(f)*(body14.width*.5f))||
+                    ParkedHitsCar(at,f,body14.length,body14.width))return false;
+            }
+            return true;
+        }
+        float BodyAhead14(Neighbor car,int at,Vector2 map,Vector2 forward,float length,float width,float air,out float over,out float deep){
             over=deep=0;
-            if((shellMap-car.lane).sqrMagnitude>44*44)return -1;
+            if((map-car.lane).sqrMagnitude>44*44)return -1;
             for(int k=0;k<PathSteps-1;k++){
                 var a=pathPoint[at+k];var along=pathPoint[at+k+1]-a;
                 float size=along.magnitude;
                 if(size<.1f)return -1;
-                var t=along/size;var rel=shellMap-a;
+                var t=along/size;var rel=map-a;
                 float d=Vector2.Dot(rel,t);
                 if(d<0||d>size)continue;
-                float turned=Mathf.Abs(Vector2.Dot(shellForward,Right14(t))),with=Mathf.Abs(Vector2.Dot(shellForward,t));
-                float broad=(turned*shellLength+with*shellWidth)*.5f,aside=Vector2.Dot(rel,Right14(t)),sum=broad+BodyWidth(car)*.5f;
-                deep=(with*shellLength+turned*shellWidth)*.5f;
+                float turned=Mathf.Abs(Vector2.Dot(forward,Right14(t))),with=Mathf.Abs(Vector2.Dot(forward,t));
+                float broad=(turned*length+with*width)*.5f,aside=Vector2.Dot(rel,Right14(t)),sum=broad+BodyWidth(car)*.5f;
+                deep=(with*length+turned*width)*.5f;
                 // The least air is that of SolidBlocks. Side by side already, it slides past.
-                if(Mathf.Abs(aside)>sum+.27f||Mathf.Abs(aside)>=sum&&k*PathStep+d<deep+BodyLength(car)*.5f)continue;
+                if(Mathf.Abs(aside)>sum+air||Mathf.Abs(aside)>=sum&&k*PathStep+d<deep+BodyLength(car)*.5f)continue;
                 over=aside-sum-.45f;
                 return k*PathStep+d;
             }
             return -1;
         }
+        bool noPass14;                             // for the test of the turn round: no room to pass, anywhere
+        // For the log, two cars face to face: metres each stands right of the road's middle (below zero, in the other
+        // lane), and which of the town car's two rules holds it (DriveCar: QueueSpeed behind a car, never into a body).
+        string Nose14(Neighbor car,Neighbor o){
+            var rel=car.lane-o.lane;float ahead=Vector2.Dot(rel,o.forward),aside=Vector2.Dot(rel,Right14(o.forward));
+            bool queue=ahead>0&&Mathf.Abs(aside)<=1.9f&&QueueSpeed(ahead,0)<=0;
+            bool body=Overlap(o.lane+o.forward*.2f,o.forward,BodyLength(o),BodyWidth(o)+.1f,car.lane,car.forward,BodyLength(car),BodyWidth(car));
+            return FormattableString.Invariant($"friend {Middle14(car):F1} m right of the middle, v {car.speed:F1}, pass {pass14:F1}, halt '{halt14}', still {block14:F0} s; town car {o.uid} {Side14(o.lane,o.forward,o.road,o.step>0?o.to:o.to+1):F1} m, v {o.speed:F1}, stands {o.stuck:F0} s, sees the friend {ahead:F1} m ahead {aside:F1} right: queue rule stops it {queue}, body rule {body}");
+        }
+        float Middle14(Neighbor car){
+            track14.Sample(s14,out _,out int leg,out _);var l=track14.legs[leg];
+            return Side14(car.lane,car.forward,data.roads[l.road],l.step>0?l.to:l.to+1);
+        }
+        static float Side14(Vector2 at,Vector2 forward,Road road,int index){
+            index=Mathf.Clamp(index,1,road.points.Length-1);
+            Vector2 a=road.points[index-1],ab=road.points[index]-a;
+            return Vector2.Dot(at-a-ab*Mathf.Clamp01(Vector2.Dot(at-a,ab)/Mathf.Max(.01f,ab.sqrMagnitude)),Right14(forward));
+        }
+        // No way past what is ahead: round, by the three-point turn, once in one place.
+        void TurnShort14(Neighbor car,float gap,string what){
+            if(replanning14||(car.lane-turnedAt14).sqrMagnitude<=144||ride14.state==Ride14.OnTheWay&&shutAt14.Count>0)return;
+            if(gap<11){retreat14=11-gap;return;}    // room to turn first
+            turnedAt14=car.lane;
+            if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 turns round short of {what} at {car.lane.x:F1},{car.lane.y:F1}, {gap:F1} m on")+Near14(car));
+            var goal=!ride14.Wanted?new Goal14{roam=true}:ride14.state==Ride14.Riding||ride14.state==Ride14.Arriving?goalOf14:new Goal14{at=player,name="you"};
+            StartCoroutine(Way14(goal,!ride14.Wanted,-1,true));
+        }
+        float touch14;bool tooted14;               // held by the player beside it
         // The player's own car stands in the lane: go round it when nobody comes the other way.
         float retreat14;                           // metres still to back up, to have room for that
         Neighbor yield14;float yieldFor14;         // the car it backed up for, and how long it gives it
         int backs14,backedUp14;float backAt14;
+        float face14,yieldReach14=14;             // nose to nose: for how long; how far the car given way to may be
+        float parked14;int parkedTries14;Vector2 parkedAt14;bool relay14;   // held by a parked car
+        Vector2 turnedAt14;                                                 // where it last turned round short of one
         string locked14="";                        // for the test: where it stood for good, body against body
         void Round14(Neighbor car,float gap,float over,float deep){
             float half=BodyLength(car)*.5f,room=gap-deep-half-.4f;
@@ -673,8 +847,35 @@ namespace Amherst
                 if(testing)passWhy14=FormattableString.Invariant($"car in the way {a:F0} ahead {b:F1} right v {o.speed:F1} ")+Held16(o);
                 return;
             }
+            // And along the line itself, where the road bends: nobody coming there, moving or standing.
+            for(float g=0;g<=44;g+=2){
+                var p=track14.Sample(s14+g,out float yaw,out _,out _);var f=Direction(yaw);p+=Right14(f)*over;
+                foreach(var o in traffic)if(o!=car&&o.deck==car.deck&&Vector2.Dot(o.forward,f)<-.5f&&(o.lane-p).sqrMagnitude<2.1f*2.1f){
+                    if(testing)passWhy14=FormattableString.Invariant($"car coming {g:F0} m on ")+Held16(o);
+                    return;
+                }
+            }
             passWhy14="passing";retreat14=0;
             passWant14=over;passEnd14=s14+gap+deep+half+.8f;
+        }
+        // Nose to nose with a standing car neither would ever move, and ours is the one that gives way: out of its lane
+        // after 3 s, back until it is in it again; in its lane after 6 s, back far enough for the other's way round.
+        void FaceOff14(Neighbor car,Vector2 dir,int at,Overpasses.Deck level,float dt){
+            Neighbor facing=null;
+            if(car.speed<.2f&&retreat14<=0&&yield14==null&&!replanning14)
+                foreach(var o in traffic){
+                    if(o==car||o.deck!=level||o.speed>=.2f||Vector2.Dot(dir,o.forward)>-.7f)continue;
+                    float gap=Ahead14(car,o.lane,at,2.3f);
+                    if(gap>=0&&gap-(BodyLength(car)+BodyLength(o))*.5f<8){facing=o;break;}
+                }
+            if(facing==null){face14=0;return;}
+            face14+=dt;
+            bool wrong=pass14<-.5f||Middle14(car)<.5f;
+            if(face14<(wrong?3:6))return;
+            if(testing)Debug.Log("AMHERST phone14 nose to nose, gives way: "+Nose14(car,facing)+Near14(car));
+            face14=0;backedUp14++;passWant14=0;
+            yield14=facing;yieldFor14=20;yieldReach14=40;
+            retreat14=pass14<-.5f?20:wrong?6:9;       // out on a pass, only until it is back in its lane (BackUp14)
         }
         // Straight back the way it came, at a walk, as far as nothing stands behind.
         // Turning across somebody's way: let them past first, for once nose to nose neither gets out.
@@ -714,11 +915,19 @@ namespace Amherst
             bool Behind(Vector2 p){var d=p-next;return Mathf.Abs(Vector2.Dot(d,Right14(dir)))<body14.width*.5f+.3f&&Mathf.Abs(Vector2.Dot(d,dir))<body14.length*.5f+.5f;}
             for(int w=0;w<Valley.WalkerCount&&w<Valley.Walkers.Length&&free;w++)free=!Behind(Valley.Walkers[w].map);
             if(!aboard14&&level==floor&&Behind(player))free=false;
+            bool Own(Vector2 p,Vector2 f)=>walking&&parkFloor==level&&Overlap(p,f,body14.length,body14.width,shellMap,shellForward,shellLength,shellWidth);
+            if(free&&Own(next,dir)){free=false;why="own car";}
             if(!free){
-                if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 cannot back up at {car.lane.x:F1},{car.lane.y:F1}, {retreat14:F1} m short: ")+(why==""?"building or person":why));
+                if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 cannot back up at {car.lane.x:F1},{car.lane.y:F1}, {retreat14:F1} m short: ")+(why==""?"building or person":why)+Near14(car));
                 retreat14=0;return;
             }
             retreat14-=step;s14-=step;car.traveled-=step;
+            // Out on a pass, it steers back in as soon as nothing stands beside it there; a metre more and it waits.
+            if(pass14<0){
+                var p=track14.Sample(s14,out float yaw,out _,out _);var f=Direction(yaw);
+                float nearer=Mathf.Min(0,pass14+step*.62f);var q=p+Right14(f)*nearer;
+                if(!ParkedHitsCar(q,f,body14.length,body14.width)&&!Own(q,f)){pass14=nearer;if(nearer==0)retreat14=Mathf.Min(retreat14,1);}
+            }
         }
         string passWhy14="";
         // For the test's log: where the player's own car lies from the friend's, ahead and to the right.

@@ -1,12 +1,7 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
-// Night light on the hand-built parts of town, and on wet streets:
-//   -nohomewindows  hourly window light and the porch lamps of the hand-made houses on Cherry Lane
-//   -noshopfronts   lit shops, their light on the sidewalk, lamp heads lit at sunset
-//   -nowetstreets   streaked reflections in rain, puddle contrast, glossier walks, rain easier to see
+// Window light and sidewalk spill on the hand-built parts of town.
 namespace Amherst {
     public sealed partial class Neighborhood {
         static readonly int ValleyHomesId=Shader.PropertyToID("_ValleyHomes"),ValleyShopsId=Shader.PropertyToID("_ValleyShops");
@@ -30,14 +25,12 @@ namespace Amherst {
 
         // Once a frame, before anything lit is drawn.
         void NightTownShares(){
-            bool hand=!Valley.Off("homewindows"),shops=!Valley.Off("shopfronts");
-            Shader.SetGlobalVector(ValleyHomesId,new Vector4(homeShare.x,homeShare.y,0,hand?1:0));
-            Shader.SetGlobalVector(ValleyShopsId,new Vector4(ShopHour,shops?1:0,0,0));
-            HomeHours.ShopsOpen=shops&&(ShopHour<22||ShopHour>31);
+            Shader.SetGlobalVector(ValleyHomesId,new Vector4(homeShare.x,homeShare.y,0,1));
+            Shader.SetGlobalVector(ValleyShopsId,new Vector4(ShopHour,1,0,0));
+            HomeHours.ShopsOpen=ShopHour<22||ShopHour>31;
         }
 
         void HandMadeHome(Vector3 eye,Vector3 focus,float dark){
-            if(Valley.Off("homewindows"))return;
             float far=Vector3.Distance(eye,HandDoor);
             if(far>HomeSpillRange)return;
             float fade=dark*(1-NightRig.Ramp(62,HomeSpillRange,far));
@@ -67,7 +60,7 @@ namespace Amherst {
         // The pools are kept small and near: their overdraw is most of this feature's GPU cost.
         void ShopsRead(Block block,SurfaceBuffers src){
             block.shops=null;
-            if(Valley.Off("shopfronts")||src.groupCount<=9||src.groups[9].Count<3||src.normals==null)return;
+            if(src.groupCount<=9||src.groups[9].Count<3||src.normals==null)return;
             var found=new Dictionary<Vector3Int,(Vector3 at,Vector3 ahead,int count,int shop)>();
             var ix=src.groups[9];
             for(int k=0;k+2<ix.Count;k+=3){
@@ -96,7 +89,6 @@ namespace Amherst {
         const float ShopReach=44;
         void ShopSpill(Vector3 eye){
             Shops12Spill(eye);
-            if(Valley.Off("shopfronts"))return;
             float dark=ShopDark,hour=ShopHour;
             if(dark<=0)return;
             foreach(var block in active.Values){
@@ -111,94 +103,9 @@ namespace Amherst {
             }
         }
 
-        // ---- wet streets ----
-        // Batch additive glints into one terrain-following ribbon mesh.
-        const int WetStreaks=160,WetSteps=10;
-        readonly List<Vector3> wetPoints=new List<Vector3>(WetStreaks*(WetSteps+1)*2);
-        readonly List<Color> wetColors=new List<Color>(WetStreaks*(WetSteps+1)*2);
-        readonly List<Vector2> wetUV=new List<Vector2>(WetStreaks*(WetSteps+1)*2);
-        readonly List<int> wetIndices=new List<int>(WetStreaks*WetSteps*6);
-        int wetCount;
-        Material wetSheen;
-        Mesh wetMesh;
-        bool wetAnnounced,wetMissing;
         void NightTownRelease(){
             Shader.SetGlobalVector(ValleyHomesId,Vector4.zero);Shader.SetGlobalVector(ValleyShopsId,Vector4.zero);
-            if(wetMesh)Destroy(wetMesh);
         }
-        void WetAdd(Vector3 eye,Vector3 source,float ground,Vector3 colour,float halfWidth){
-            float x=source.x-eye.x,z=source.z-eye.z,far=Mathf.Sqrt(x*x+z*z);
-            if(wetCount>=WetStreaks||far<3||far>95)return;
-            colour*=1-NightRig.Ramp(65,95,far);
-            var along=new Vector3(x/far,0,z/far);
-            // Mirrored in flat ground, the light sits this share of the way out from the eye.
-            float high=Mathf.Max(1.2f,eye.y-ground),share=high/(high+Mathf.Max(.3f,source.y-ground));
-            float from=far*share*.45f,to=Mathf.Min(far*.96f,far*share*2.6f+4);
-            var centre=new Vector3(eye.x,ground+.05f,eye.z)+along*((from+to)*.5f);
-            var half=new Vector3(halfWidth*2.2f,1.1f,(to-from)*.5f);
-            if(!Valley.Visible(centre,half.z+half.x))return;
-            wetCount++;
-            var side=new Vector3(-along.z,0,along.x)*half.x;
-            var tint=new Color(colour.x,colour.y,colour.z,1);
-            for(int row=0;row<=WetSteps;row++){
-                float t=(float)row/WetSteps;
-                float distance=Mathf.Lerp(from,to,t);
-                var point=eye+along*distance;
-                int start=wetPoints.Count;
-                for(int edge=0;edge<2;edge++){
-                    var p=point+side*(edge*2-1);
-                    p.y=Data.Height(new Vector2(p.x,-p.z))+.035f;
-                    wetPoints.Add(p);
-                    wetColors.Add(tint);
-                    float peak=far*share;
-                    float v=distance<peak?.5f*Mathf.InverseLerp(from,peak,distance):
-                        .5f+.5f*Mathf.InverseLerp(peak,to,distance);
-                    wetUV.Add(new Vector2(edge,v));
-                }
-                if(row==0)continue;
-                wetIndices.Add(start-2);wetIndices.Add(start);wetIndices.Add(start-1);
-                wetIndices.Add(start-1);wetIndices.Add(start);wetIndices.Add(start+1);
-            }
-        }
-        void WetDraw(Camera cam){
-            if(Wet18Frame(cam))return;     // Wet18.cs: reflection probes instead of painted streaks
-            if(wetMissing||Valley.Off("wetstreets")||nightRig==null)return;
-            float wet=Mathf.Clamp01(damp),lamps=NightRig.Lamps,shops=Valley.Off("shopfronts")?0:ShopDark;
-            if(wet<=.02f||lamps<=0&&shops<=0)return;
-            if(wetSheen==null){
-                wetSheen=Resources.Load<Material>("Fx/WetSheen");
-                if(!wetSheen||wetSheen.shader.name!="Universal Render Pipeline/Particles/Unlit"){
-                    Debug.LogWarning("AMHERST wet streets: shader material missing, staying off");wetMissing=true;return;
-                }
-                wetMesh=new Mesh{name="Wet reflections"};
-                wetMesh.MarkDynamic();
-            }
-            wetCount=0;
-            wetPoints.Clear();wetColors.Clear();wetUV.Clear();wetIndices.Clear();
-            var eye=cam.transform.position;
-            if(lamps>0)foreach(var pair in nightRig.lamps)foreach(var lamp in pair.Value)
-                WetAdd(eye,lamp.lens,lamp.ground.y,new Vector3(.62f,.43f,.21f)*(lamps*wet),.32f);
-            if(shops>0){
-                float hour=ShopHour;
-                foreach(var block in active.Values){
-                    if(block.shops==null)continue;
-                    foreach(var shop in block.shops){
-                        if(hour>=ShopCloses((int)shop.size)&&hour<31)continue;
-                        WetAdd(eye,shop.at+shop.ahead*.1f,shop.at.y-1.5f,new Vector3(.17f,.105f,.045f)*(shops*wet),1.05f);
-                    }
-                }
-            }
-            if(wetCount==0)return;
-            var args=new RenderParams(wetSheen){camera=cam,shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,
-                worldBounds=new Bounds(eye,Vector3.one*600)};
-            wetMesh.Clear();
-            wetMesh.SetVertices(wetPoints);wetMesh.SetColors(wetColors);wetMesh.SetUVs(0,wetUV);
-            wetMesh.SetTriangles(wetIndices,0);
-            Graphics.RenderMesh(args,wetMesh,0,Matrix4x4.identity);
-            if(!wetAnnounced&&wet>.9f){
-                wetAnnounced=true;
-                Debug.Log($"AMHERST wet streets: {wetCount} reflected lights");
-            }
-        }
+        void WetDraw(Camera cam)=>Wet18Frame(cam);
     }
 }

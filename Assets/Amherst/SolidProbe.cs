@@ -93,6 +93,57 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        // Synchronous probes own their steps, including frames where they
+        // yield to rendering. Nested probes restore the surrounding mode.
+        readonly struct P1ProbeScope:System.IDisposable {
+            readonly SimulationMode previous;
+            public P1ProbeScope(SimulationMode current){
+                previous=current;
+                if(previous!=SimulationMode.Script)Physics.simulationMode=SimulationMode.Script;
+            }
+            public void Dispose(){if(previous!=SimulationMode.Script)Physics.simulationMode=previous;}
+        }
+        static P1ProbeScope P1ManualPhysics()=>new P1ProbeScope(Physics.simulationMode);
+        static void P1ProbeStep()=>Physics.defaultPhysicsScene.Simulate(Step);
+
+        // A scripted drive can yield between steps. Once parked, let Unity
+        // settle the wrecks during the probe's real-time traffic observations.
+        bool p1Scripted;
+        P1ProbeScope? p1DriveScope;
+        bool crash8Scripted {
+            get=>p1Scripted;
+            set{p1Scripted=value;P1ProbeDriving();}
+        }
+        void P1ProbeDriving(){
+            if(crash8Scripted&&motoring){
+                p1DriveScope??=P1ManualPhysics();
+            }else{
+                p1DriveScope?.Dispose();
+                p1DriveScope=null;
+            }
+        }
+
+        // PlayCheck drives synchronously without yielding a rendered frame.
+        void Drive(float dt,float gas,float turn){
+            bool stop=Held(UnityEngine.InputSystem.Key.Space)||handbrakeInput;
+            if(!P1Guided(dt,gas,turn,stop))Motor(dt,gas,turn,stop);
+        }
+
+        void Motor(float dt,float gas,float turn,bool handbrake){
+            if(!motoring){
+                if(gas==0&&Mathf.Abs(speed)<.05f)return;
+                Engage();
+            }
+            using(P1ManualPhysics()){
+                int count=Mathf.RoundToInt(dt/Step);
+                for(int i=0;i<count&&motoring;i++){
+                    P1Forces(gas,turn,handbrake);
+                    P1ProbeStep();
+                    P1FinishDrive();
+                }
+            }
+        }
+
         readonly Dictionary<string,int[]> solid8Score=new Dictionary<string,int[]>();   // tried, car ok, car fail, car skipped, walk ok, walk fail, walk skipped
         int[] Solid8Row(string kind){
             if(!solid8Score.TryGetValue(kind,out var row))solid8Score[kind]=row=new int[7];
@@ -187,8 +238,8 @@ namespace Amherst
                 Physics.SyncTransforms();
                 int broken=solid8Broken;
                 float front=0,side=0;
-                for(int i=0;i<90;i++){
-                    Physics.Simulate(.01f);
+                using(P1ManualPhysics())for(int i=0;i<90;i++){
+                    P1ProbeStep();
                     var d=solid8Ram.position-origin;
                     front=Mathf.Max(front,Vector3.Dot(d,way)+2.045f);
                     side=Mathf.Max(side,Vector3.Cross(way,d).magnitude);
