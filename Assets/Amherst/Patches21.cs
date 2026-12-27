@@ -75,6 +75,17 @@ namespace Amherst {
         Crew21 grassCrew21,underCrew21,yardCrew21;
         bool patches21Out;
         readonly List<(Vector2Int key,Vector2Int cell)> yardAsks21=new List<(Vector2Int,Vector2Int)>(16);
+        // The shrub beds along the houses of one cell. Until they are there the cell gets no yard patches, as before.
+        sealed class BedsJob21 {
+            internal Vector2Int key;
+            internal Block block;
+            internal Mesh source;
+            internal IEnumerator<int> steps;
+            internal readonly List<Planting> items=new List<Planting>();
+            internal bool done;
+        }
+        BedsJob21 bedsJob21;
+        readonly Bounds[] brushBounds21=new Bounds[3];
         readonly List<YardPatch> yardReady21=new List<YardPatch>(16);
 
         // Before anything changes the blocks, their houses, walks and trees, the record town's floors, or the beds.
@@ -95,11 +106,20 @@ namespace Amherst {
             if(grass18!=null&&grass18.Plan21(eye))grassCrew21.Go();
             if(under18!=null&&under18.Plan21(eye))underCrew21.Go();
             for(int i=yardAsks21.Count-1;i>=0;i--)if(!YardCellReady(yardAsks21[i].cell,eye))yardAsks21.RemoveAt(i);
-            if(yardAsks21.Count>0)yardCrew21.Go();
+            // A block that has gone takes its lists with it.
+            var bed=bedsJob21;
+            if(bed!=null&&(!active.TryGetValue(bed.key,out var home)||home!=bed.block||!fabricLive.TryGetValue(bed.key,out var live)||
+                live.groups==null||live.nearMesh!=bed.source))bedsJob21=null;
+            if(yardAsks21.Count>0||bedsJob21!=null&&!bedsJob21.done)yardCrew21.Go();
         }
         void YardWork21(Crew21 crew){
+            var bed=bedsJob21;
+            while(bed!=null&&!bed.done){
+                if(!bed.steps.MoveNext())bed.done=true;
+                if(!crew.Goes)return;
+            }
             int n=0;
-            do{var (key,cell)=yardAsks21[n];yardReady21.Add(MakePatch(key,cell));}while(++n<yardAsks21.Count&&crew.Goes);
+            if(yardAsks21.Count>0)do{var (key,cell)=yardAsks21[n];yardReady21.Add(MakePatch(key,cell));}while(++n<yardAsks21.Count&&crew.Goes);
         }
         // In NatureDraw, before anything asks for a patch.
         void Patches21Take(){
@@ -123,7 +143,16 @@ namespace Amherst {
                 for(int i=0;same&&i<again.grass.Length;i++)same=again.grass[i].m==patch.grass[i].m&&again.grass[i].mesh==patch.grass[i].mesh;
                 if(!same)wrong++;
             }
-            return $"yard patches {yards} checked, {wrong} different; grass {grass18?.Check21()}; undergrowth {under18?.Check21()}";
+            int beds=0,badBeds=0;
+            foreach(var pair in cellBeds){
+                if(!active.TryGetValue(pair.Key,out var block)||!fabricLive.TryGetValue(pair.Key,out var live)||live.groups==null||live.nearMesh!=pair.Value.source)continue;
+                var again=new List<Planting>();var steps=PlantHouses(pair.Key,block,live.groups,again);while(steps.MoveNext()){}
+                var have=pair.Value.items;beds++;
+                bool same=have.Count==again.Count;
+                for(int i=0;same&&i<have.Count;i++)same=have[i].p==again[i].p&&have[i].bed==again[i].bed&&have[i].mesh==again[i].mesh&&have[i].shrub==again[i].shrub;
+                if(!same)badBeds++;
+            }
+            return $"beds of {beds} cells checked, {badBeds} different; yard patches {yards} checked, {wrong} different; grass {grass18?.Check21()}; undergrowth {under18?.Check21()}";
         }
     }
 }

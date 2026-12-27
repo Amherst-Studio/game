@@ -139,7 +139,7 @@ namespace Amherst {
                 }
                 wall=Time.realtimeSinceStartupAsDouble-wall;all=Loop21.Process()-all;mine=Loop21.Thread()-mine;pc=Loop21.Computer()-pc;
                 Load13.Busy=Load13.On=false;speed=0;
-                used.Add("AMHERST threads21 patches "+legs[leg].name+": "+town.Patches21Check());
+                used.Add("AMHERST threads21 patches "+legs[leg].name+": "+town.Patches21Check()+"; "+Solid21Check());
                 used.Add(FormattableString.Invariant($"AMHERST threads21 cores {legs[leg].name}: the game used {all/wall:F2} processor threads on average, the main thread {mine/wall*100:F0}% of one, the whole computer {pc/wall:F1} of {SystemInfo.processorCount}"));
                 Threads21Report(legs[leg].name,frames.GetRange(first,frames.Count-first));
             }

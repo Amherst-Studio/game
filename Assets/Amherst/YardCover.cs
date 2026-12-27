@@ -759,7 +759,18 @@ namespace Amherst {
                 var key=home+new Vector2Int(i,j);
                 if(!active.ContainsKey(key)||!fabricLive.TryGetValue(key,out var live)||!live.nearMesh||live.groups==null)continue;
                 if(cellBeds.TryGetValue(key,out var made)&&made.source==live.nearMesh)continue;
-                cellBeds[key]=new CellBeds{source=live.nearMesh,items=PlantHouses(key,live)};
+                var bed=bedsJob21;
+                if(bed==null||bed.key!=key||bed.block!=active[key]||bed.source!=live.nearMesh){
+                    bed=bedsJob21=new BedsJob21{key=key,block=active[key],source=live.nearMesh};
+                    for(int k=0;k<3;k++)brushBounds21[k]=models[brushStart+k].bounds;
+                    bed.steps=PlantHouses(key,bed.block,live.groups,bed.items);
+                }
+                if(!bed.done){
+                    if(patches21&&yardHurry==0&&(yardCrew21==null||yardCrew21.missed<3))return;
+                    while(bed.steps.MoveNext()){}
+                }
+                bedsJob21=null;
+                cellBeds[key]=new CellBeds{source=live.nearMesh,items=bed.items};
                 // Patches made before the beds would have grass in them.
                 yardGone.Clear();
                 foreach(var p in yardPatches)if(p.Value.cell==key)yardGone.Add(p.Key);
@@ -767,17 +778,17 @@ namespace Amherst {
                 return;
             }
         }
-        List<Planting> PlantHouses(Vector2Int cell,FabricLive live){
-            var made=new List<Planting>();
-            if(!fabric.cells.TryGetValue(cell,out var page))return made;
-            var block=active[cell];
+        // In steps of one house, so that a worker can stop between them (Patches21.cs).
+        IEnumerator<int> PlantHouses(Vector2Int cell,Block block,FabricGroup[] groups,List<Planting> made){
+            if(!fabric.cells.TryGetValue(cell,out var page))yield break;
             var tile=block.tile;
             var origin=WorldData.Origin(cell);
             var doors=new List<(Vector2 p,float half,bool front)>();
             var windows=new List<Vector2>();
             var shops=new List<Vector2>();
             var flights=new List<(Vector2 centre,Vector2 u,Vector2 v)>();
-            foreach(var group in live.groups){
+            foreach(var group in groups){
+                yield return 0;
                 var name=fabric.kits[group.kit].name;
                 if(name.StartsWith("steps_",StringComparison.Ordinal)||name=="bulkhead_door"||name.StartsWith("entry_",StringComparison.Ordinal)){
                     Vector3 low=Vector3.positiveInfinity,high=Vector3.negativeInfinity;
@@ -801,6 +812,7 @@ namespace Amherst {
                 }
             }
             for(int b=0;b<page.count;b++){
+                yield return 1;
                 var house=fabric.buildings[page.first+b];
                 var ring=house.ring;
                 var size=house.hi-house.lo;
@@ -871,7 +883,7 @@ namespace Amherst {
                     var item=new Planting{p=p,bed=Lay(p,Mathf.Atan2(along.y,along.x)*Mathf.Rad2Deg,new Vector3(1,1,.82f),.004f),mesh=-1};
                     if(chosen[k]){
                         item.mesh=(kind+(k%3==2?1:0))%3;
-                        var mesh=models[brushStart+item.mesh].bounds;
+                        var mesh=brushBounds21[item.mesh];
                         float up=(tall+.06f)/Mathf.Max(.1f,mesh.max.y),out_=Mathf.Min(wide,tall*1.35f)/Mathf.Max(.1f,Mathf.Max(mesh.size.x,mesh.size.z));
                         var set=p+along*(.5f*Valley.Hash01(p.x,p.y,28)-.25f)+facing*(.22f*Valley.Hash01(p.x,p.y,29));
                         item.shrub=Matrix4x4.TRS(YardPoint(set,out _)+Vector3.down*.06f,Quaternion.Euler(0,turn,0),new Vector3(out_,up,out_));
@@ -881,7 +893,6 @@ namespace Amherst {
                     made.Add(item);
                 }
             }
-            return made;
         }
         bool ShrubClear(WorldData.Tile tile,Vector2 p,Vector2 local,float clear,bool road,
             List<(Vector2 centre,Vector2 u,Vector2 v)> flights,List<(Vector2 p,float half,bool front)> doors){
