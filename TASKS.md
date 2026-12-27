@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Textured seven-seat Highlander | Codex | `Assets/Amherst/Phone14Cabin.cs`, `Assets/Amherst/Phone14Model.cs`, `Assets/Amherst/Phone14Probe.cs`, `Assets/Amherst/Phone14Danny.cs`, `Assets/Amherst/Phone14Danny.cs.meta`, `Assets/StreamingAssets/Amherst/cars/highlander.bin`, `Assets/StreamingAssets/Amherst/cars/highlander.json` | In progress |
 
 ## Grok-Build
 
