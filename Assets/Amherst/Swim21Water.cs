@@ -18,7 +18,7 @@ namespace Amherst
                 var page=Find(x,z);
                 if(page==null)continue;
                 int id=page.body!=0?page.body:page.coast[Offset(x,z)];
-                if(id!=0){level=levels[id];return true;}
+                if(id!=0){level=Level(id,p.y);return true;}
             }
             return false;
         }

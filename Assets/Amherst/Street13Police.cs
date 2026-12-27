@@ -136,6 +136,7 @@ namespace Amherst
 
         void Street13PoliceTick(float dt){
             if(coop16On&&Coop16Police(dt))return;
+            if(rooms19Room!=null&&coop16PoliceFor<0){if(coop16On)Street13PoliceClear();return;}     // the police wait while the player is indoors (Rooms19); a guest's own chase goes on
             if(street13Stars==0){street13Alert=30;return;}
             int out_=0;
             for(int i=0;i<street13Cops.Length;i++){
@@ -341,7 +342,7 @@ namespace Amherst
             var rig=o.rig;
             rig.body.localScale=Vector3.one;
             rig.body.SetPositionAndRotation(data.spans.Position(o.map,null,town.WalkLift(o.map)+.009f),Quaternion.Euler(0,o.heading*Mathf.Rad2Deg,0));
-            if(moved>0){o.phase=Mathf.Repeat(o.phase+moved/2.4f,1);rig.run.Apply(o.phase);}
+            if(moved>0){o.phase=Mathf.Repeat(o.phase+moved/rig.run.stride,1);rig.run.Apply(o.phase);}
             else rig.idle.Apply(o.clock/rig.idle.duration);
         }
         void Street13Walk(Street13Officer o,float dt){

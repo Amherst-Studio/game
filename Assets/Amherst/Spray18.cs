@@ -262,7 +262,7 @@ namespace Amherst
             else if(!ps.isPlaying)ps.Play(false);
         }
         static void Quiet(ParticleSystem ps){
-            if(!ps.isStopped||ps.particleCount>0)ps.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
+            if(ps&&(!ps.isStopped||ps.particleCount>0))ps.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
         }
         static void Quiet(ParticleSystem[] all){foreach(var ps in all)Quiet(ps);}
         internal void CrashOff()=>Quiet(crash);

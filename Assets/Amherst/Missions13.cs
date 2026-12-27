@@ -23,7 +23,7 @@ namespace Amherst
         readonly int[] missions13Serial=new int[A13.Book.MaxActors];
         Vector2[] missions13Starts;
         bool[] missions13HasStart;
-        int missions13Offer=-1,missions13Near=-1,missions13Tracked=-1,missions13Declined=-1;
+        int missions13Offer=-1,missions13Near=-1,missions13Tracked=-1,missions13Declined=-1,missions13Later=-1;
         float missions13OfferLeft,missions13PrevSpeed,missions13PrevHeading,missions13Lean;
         bool missions13Fresh=true,missions13WasWalking,missions13RouteDirty,missions13PaceTaken,missions13Wrapping;
         int missions13Day,missions13ClockWait,missions13SkyAsked=-1,missions13SkyBefore=-1,missions13LastDone=-1;
@@ -174,9 +174,12 @@ namespace Amherst
                 missions13SkyAsked=-1;
             }
         }
-        bool Missions13Digit(int n)=>Tap(missions13Digits[n]);
+        bool Missions13Digit(int n)=>!window16&&Tap(missions13Digits[n]);     // in a shop or home the keys are the window's
         void Missions13Buttons(){
             var e=missions13;
+            if(missions13Declined>=0&&missions13HasStart!=null&&missions13Declined<missions13HasStart.Length
+                &&missions13HasStart[missions13Declined]&&(player-missions13Starts[missions13Declined]).sqrMagnitude>8f*8f)
+                missions13Declined=-1;
             // The nearest start point within reach.
             missions13Near=-1;
             if(e.State==A13.State.Idle){
@@ -200,7 +203,9 @@ namespace Amherst
                 else if(Missions13Digit(1)&&!Coop16Ask(C16Quit,0))e.Quit();
                 return;
             }
-            if(e.State!=A13.State.Idle)missions13Offer=-1;
+            if(e.State!=A13.State.Idle)missions13Offer=missions13Later=-1;
+            // The phone rang during a stage or race: the card comes once the result is closed.
+            if(missions13Later>=0&&!RaceBusy23&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;Missions13Chime();}
             if(missions13Offer>=0){
                 missions13OfferLeft-=Time.deltaTime;
                 if(Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
@@ -211,7 +216,7 @@ namespace Amherst
                 for(int n=0;n<e.Question.Options.Length&&n<4;n++)if(Missions13Digit(n))e.In.Answer=n;
             }
             if(!Tap(Key.E))return;
-            if(missions13Near>=0)Missions13Ask(missions13Near);
+            if(missions13Near>=0){if(!window16&&!(missions13Near==missions13Declined&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
             else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;}
         }
         // Open to the player, and its weather suits.
@@ -244,7 +249,8 @@ namespace Amherst
             Coop16MissionEvent(in e);
             switch(e.Kind){
                 case A13.EventKind.Message:
-                    if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;Missions13Chime();}
+                    if(RaceBusy23)missions13Later=e.A;
+                    else if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;Missions13Chime();}
                     break;
                 case A13.EventKind.Say:Missions13Said(e.Who,e.Text,e.Seconds);break;
                 case A13.EventKind.Goal:Missions13GoalChanged();missions13RouteDirty=true;break;

@@ -21,7 +21,7 @@ namespace Amherst
         Vector3 crash8Point,crash8Normal;
         int crash8Stuck;
         bool crash8Told,crash8Kicked;
-        Collider crash8Other;
+        Collider crash8Other,crash8Last;          // of this step, and the last one at all
         SolidBreakable crash8Break;
         Vector3 crash8BreakPoint,crash8BreakImpulse;
         // Read by the probe.
@@ -143,7 +143,7 @@ namespace Amherst
             // Several steps and several panels report one hit: together no more than its speed and the bounce.
             crash8Reach=Mathf.Max(crash8Reach,closing);
             crash8Sum=Mathf.Min(crash8Sum,crash8Reach*1.25f+.5f);
-            if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;if(other!=null)crash8Other=other;Crash8Struck(other);}
+            if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;if(other!=null)crash8Other=crash8Last=other;Crash8Struck(other);}
         }
         // Right after physics.
         void Crash8PostStep(){

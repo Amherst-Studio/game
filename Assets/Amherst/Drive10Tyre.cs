@@ -11,6 +11,7 @@ namespace Amherst
         public float muX,muY;        // peak friction at this load on this surface
         public float peakX,peakY;    // slip ratio and tan(slip angle) at the peak
         public float shape;          // Pacejka C: higher drops more after the peak
+        public bool knob;public float tail;   // rally tyre: past the peak only this share of the grip is lost, far out
     }
     // Carried between steps: the tyre's deflection, as slip ratio and tan(slip angle).
     public struct Drive10Slip { public float x,y; }
@@ -42,7 +43,7 @@ namespace Amherst
             fx=fy=0;
             if(n>1e-6f){
                 float b=Mathf.Tan(Mathf.PI/(2*p.shape));          // puts the peak at n=1
-                float g=Mathf.Sin(p.shape*Mathf.Atan(b*n))/n;
+                float g=(p.knob&&n>1?1-p.tail*(1-1/n)*(1-1/n):Mathf.Sin(p.shape*Mathf.Atan(b*n)))/n;
                 fx=p.muX*p.load*g*nx;fy=-p.muY*p.load*g*ny;
             }
             float rest=1-Mathf.Clamp01(transport/restFade);

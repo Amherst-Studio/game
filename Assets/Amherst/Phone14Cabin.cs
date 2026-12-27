@@ -16,7 +16,7 @@ namespace Amherst
         Vector3 fromEye14,fromAim14,eye14,aim14;float fromFov14,fov14;
         int told14,talked14;float hazard14;
         const float SkipHold14=1.1f;
-        // The friend at the wheel: a copy of one of the three travelers, seated.
+        // The friend at the wheel: a copy of one of the travelers, seated.
         CastRig driver14;Transform driverSeat14;int driverId14=-1;float driverTime14;
 
         Matrix4x4 CarPose14(Neighbor c)=>c.crash8!=0?Crash8Pose(c):Matrix4x4.TRS(data.spans.Position(c.lane,c.deck,.012f),data.spans.Rotation(c.lane,Heading(c.forward),c.deck),Vector3.one);
@@ -292,7 +292,7 @@ namespace Amherst
             bool show=c!=null&&friend14!=null&&(aboard14||(c.lane-player).sqrMagnitude<48*48&&Valley.Visible(data.spans.Position(c.lane,c.deck,.9f),3));
             if(!show){if(driverSeat14!=null&&driverSeat14.gameObject.activeSelf)driverSeat14.gameObject.SetActive(false);return;}
             int want=friend14.drives.driver;
-            if(want<0||want>2)want=driverId14>=0&&driverId14!=traveler?driverId14:(traveler+1)%travelers.Length;
+            if(want<0||want>=travelers.Length)want=driverId14>=0&&driverId14!=traveler?driverId14:(traveler+1)%travelers.Length;
             if(driver14==null||driverId14!=want){
                 CabinDispose14();
                 driverSeat14=new GameObject("Friend at the wheel").transform;
@@ -323,12 +323,12 @@ namespace Amherst
             var hub=pose.MultiplyPoint3x4(body14.wheel);
             // As far forward as the arms need to hold the wheel, with the head kept level.
             for(int k=0;k<2;k++){
-                float need=Mathf.Clamp(Mathf.Max(Short14(rig.left,hub,frame),Short14(rig.right,hub,frame))/.40f*Mathf.Rad2Deg,0,16);
+                float need=Mathf.Clamp(Mathf.Max(Short14(rig.left,hub,frame,body14.wheelSize),Short14(rig.right,hub,frame,body14.wheelSize))/.40f*Mathf.Rad2Deg,0,16);
                 if(need<.2f)break;
                 rig.spine.rotation=Quaternion.AngleAxis(need,right)*rig.spine.rotation;
                 rig.head.rotation=Quaternion.AngleAxis(-need*.8f,right)*rig.head.rotation;
             }
-            Hands14(rig.left,hub,frame,right,up,ahead);Hands14(rig.right,hub,frame,right,up,ahead);
+            Hands14(rig.left,hub,frame,right,up,ahead,body14.wheelSize);Hands14(rig.right,hub,frame,right,up,ahead,body14.wheelSize);
             for(int s=-1;s<=1;s+=2){
                 var side=s<0?rig.left:rig.right;
                 var foot=pose.MultiplyPoint3x4(new Vector3(body14.driverSeat.x+s*.12f,body14.driverSeat.y-.50f,body14.driverSeat.z+.62f));
@@ -338,17 +338,17 @@ namespace Amherst
         }
         float glance14,wheelTurn14;
         // By how much an arm is too short for its place on the rim.
-        float Short14(BodySide side,Vector3 hub,Quaternion frame){
+        float Short14(BodySide side,Vector3 hub,Quaternion frame,float wheelSize){
             float arm=(side.lower.position-side.upper.position).magnitude+(side.wrist.position-side.lower.position).magnitude;
-            var goal=hub+frame*Vector3.right*(side.sign*(body14.wheelSize+.026f))-frame*Vector3.forward*((side.digits[2,0].position-side.wrist.position).magnitude-.01f);
+            var goal=hub+frame*Vector3.right*(side.sign*(wheelSize+.026f))-frame*Vector3.forward*((side.digits[2,0].position-side.wrist.position).magnitude-.01f);
             return (goal-side.upper.position).magnitude-arm*.985f;
         }
-        void Hands14(BodySide side,Vector3 hub,Quaternion frame,Vector3 right,Vector3 up,Vector3 ahead){
+        void Hands14(BodySide side,Vector3 hub,Quaternion frame,Vector3 right,Vector3 up,Vector3 ahead,float wheelSize){
             var hand=side.wrist;var fingers=side.digits;
             Vector3 middle=fingers[2,0].position-hand.position,index=fingers[1,0].position-fingers[4,0].position;
             var palm=Quaternion.LookRotation(middle,index);
             Vector3 outward=frame*Vector3.right*side.sign,forward=frame*Vector3.forward,top=frame*Vector3.up;
-            var grip=hub+outward*body14.wheelSize;
+            var grip=hub+outward*wheelSize;
             var way=(forward-.11f*outward).normalized;
             var hold=Quaternion.LookRotation(way,top)*Quaternion.Inverse(palm)*hand.rotation;
             Reach(side.upper,side.lower,hand,grip+.026f*outward-way*(middle.magnitude-.01f),right*(.64f*side.sign)-up-ahead*.32f);

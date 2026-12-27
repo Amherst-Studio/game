@@ -44,9 +44,9 @@ namespace Amherst
         public Cars18Body[] bodies;
     }
 
-    public static class Cars18
+    public static partial class Cars18
     {
-        public const int Count=13;
+        public const int Town=13,Count=16;    // Count: places; the last three are the rally cars (Rally21Cars.cs), never in traffic
         public const int Sedan=0,Wagon=1,Hatchback=2,Pickup=3,Muscle=4,Suv=5,Van=6,Taxi=7,Police=8,Sedan2=9,Ambulance=10,BoxTruck=11,
             WhiteSedan=12;                          // a friend's; not in traffic, one stands in the town centre (Lots10.cs)
         // Of a hundred cars on a New England road, and of a hundred parked ones.
@@ -56,7 +56,7 @@ namespace Amherst
         static int Draw(int[] share,int seed){
             // The seeds come in even steps; mixed first, or some cars would never be drawn.
             uint h=unchecked((uint)seed*2654435761u);h^=h>>15;h=unchecked(h*2246822519u);h^=h>>13;
-            if(Every&&share==Share)return (int)(h%Count);
+            if(Every&&share==Share)return (int)(h%Town);
             int n=(int)(h%100);
             for(int i=0;i<share.Length;i++)if((n-=share[i])<0)return i;
             return 0;
@@ -77,7 +77,7 @@ namespace Amherst
         static Vector3[] heads,tails;
         public static Cars18Body Body(int type){
             if(head==null)Open(out _).Dispose();
-            return head.bodies[Mathf.Clamp(type,0,Count-1)];
+            return head.bodies[Mathf.Clamp(Have21(type),0,Loaded-1)];
         }
         static Vector3[] Places(Func<Cars18Body,float[]> of){
             var all=new Vector3[Count];
@@ -95,7 +95,8 @@ namespace Amherst
             var text=Encoding.UTF8.GetString(input.ReadBytes(input.ReadInt32()));
             if(head==null){
                 head=JsonUtility.FromJson<Cars18Head>(text);
-                if(head.bodies==null||head.bodies.Length!=Count)throw new InvalidDataException("The car file does not hold "+Count+" cars");
+                if(head.bodies==null||head.bodies.Length!=Town)throw new InvalidDataException("The car file does not hold "+Town+" cars");
+                Merge21();
             }
             found=head;return input;
         }
