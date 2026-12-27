@@ -46,7 +46,6 @@ namespace Amherst {
             var tex=Resources.Load<Texture2D>("NorthStone");
             tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;
             northStone=Lit(tex,.196f);
-            groundMix.SetTexture("_NorthShade",Resources.Load<Texture2D>("NorthShade"));
             var file=Resources.Load<TextAsset>("NorthSites");
             var data=JObject.Parse(file.text);
             Resources.UnloadAsset(file);

@@ -129,6 +129,7 @@ namespace Amherst
         static readonly int Shops15Base=Shader.PropertyToID("_BaseColor");
         static readonly int Shops15Metal=Shader.PropertyToID("_Metallic");
         static readonly int Shops15Smooth=Shader.PropertyToID("_Smoothness");
+        static readonly int Shops15Coat=Shader.PropertyToID("_ClearCoatMask");
 
         Homecoming shops15Game;
         bool shops15On,shops15Ready,shops15Open,shops15Logged,shops15Probe,shops15Probed;

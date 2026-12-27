@@ -653,11 +653,11 @@ namespace Amherst {
         void FlushCover(){
             foreach(var entry in cellCover){
                 var cover=entry.Value;
-                if(!cover.used||!active.TryGetValue(entry.Key,out var block)||block.baked==null)continue;
+                if(!cover.used||!active.TryGetValue(entry.Key,out var block)||block.tint==null)continue;
                 var origin=WorldData.Origin(entry.Key);
-                cover.props.SetTexture("_YardPage",block.baked);
+                cover.props.SetTexture("_YardPage",block.tint);
                 cover.props.SetVector("_YardCell",new Vector4(origin.x,origin.y,0,0));
-                cover.props.SetColor("_YardWet",block.mat.GetColor("_BaseColor"));
+                cover.props.SetColor("_YardWet",groundWet);
                 var bounds=new Bounds(block.bounds.center,new Vector3(160,230,160));
                 for(int id=0;id<CoverMeshes;id++){
                     var list=cover.lists[id];
