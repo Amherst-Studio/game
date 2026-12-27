@@ -24,7 +24,6 @@
   {"id": "candido", "person": "candido", "at": "cover", "wear": "vest"},
   {"id": "tomas", "person": "tomas", "at": "cover"},
   {"id": "truck", "vehicle": "pickup", "at": "cover"},
-  {"id": "posy", "person": "posy", "at": "farm_walk"},
   {"id": "dob", "person": "dob", "at": "pies_walk"},
   {"id": "nell", "person": "nell", "at": "school_walk"},
   {"id": "table", "thing": "long_table", "at": "table"},
@@ -57,7 +56,7 @@
   },
   {
    "id": "guests",
-   "goal": "Invite Posy, Dob and Nell",
+   "goal": "Invite Dob and Nell",
    "checkpoint": true,
    "sign": "DANGER PARTY",
    "say": [
@@ -94,6 +93,7 @@
    "toss": true,
    "fire": "truck",
    "bang": "truck",
+   "cargo": "unload",
    "say": [["candido", "That's the finale. That's the finale FIRST. GET OUT!"]],
    "need": [{"is": "foot"}, {"is": "away", "place": "ramp_snell_land", "radius": 14}]
   },
@@ -112,6 +112,7 @@
    "checkpoint": true,
    "wanted": 0,
    "sign": "",
+   "set": {"tomas": "stand:table"},
    "say": [["candido", "Act sweaty but innocent. Your natural look."]],
    "need": [
     {"is": "drive", "types": ["car"]},

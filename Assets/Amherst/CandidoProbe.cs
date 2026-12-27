@@ -5,8 +5,9 @@ using A13=Amherst.Activities;
 
 // -amherstTest -detail -candidoProbe -candidoLock [-missions13Shot <folder>]
 // A new game with Candido locked: the N key, his calls, his scene at the CVS played with the
-// game's own keys, and the two kinds of old save. Saves nothing. A co-op guest is not covered:
-// that takes a host and a guest, each with their own saved unlock.
+// game's own keys, walking off in the middle and after the fire, and the two kinds of old save.
+// Nothing is skipped: he drives there. The unlock is saved and read back under a key of its own.
+// A co-op guest is not covered: that takes a host and a guest, each with their own saved unlock.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -33,29 +34,51 @@ namespace Amherst
             Missions13LetGo();
             yield return Missions13Wait(1.2f);
         }
+        // Where the robot is, now and then, for a run that stops half way.
+        IEnumerator CandidoWatch(){
+            while(true){
+                yield return new WaitForSecondsRealtime(20);
+                Debug.Log($"PROBE NOTE candido at {missions13ProbeClock:F0} s: {candidoBeat} walking {walking} player {player} car {parked} ride {candidoRide?.at} man {candidoMan?.at} stars {StreetStars}");
+            }
+        }
         IEnumerator CandidoProbeTake(){
             while(!ready)yield return null;
             missions13ProbeId="candido";
             StartCoroutine(Missions13Clock());
+            StartCoroutine(CandidoWatch());
             yield return Missions13Frames(30);
             var e=missions13;mute=true;move10Known=true;move10On=!Valley.Off("move10");
             int arrival=missions13Book.Find("vega_arrival");
+            missions13ProbeReal=true;
             Missions13Check(candidoLocked&&CandidoRoster==3,"locked at the start (needs -candidoLock)",candidoLocked+" "+CandidoRoster);
             Missions13Check(!e.Can.Contains("candido")&&!e.CanStart(arrival),"no calls while locked");
             yield return CandidoRound("N leaves him out",false);
 
             Valley.RequestHour(12,true);missions13AskedHour=12;missions13ClockWait=4;
-            Teleport(CandidoKerb+new Vector2(0,25),WorldData.Heading(Vector2.down));
-            yield return Missions13Frames(40);
-            yield return Missions13Out();
             yield return Missions13Travel(CandidoSpot,true,2.6f);
             yield return Missions13Wait(1);
             Missions13Check(candidoMan!=null&&candidoSeen,"he stands at the CVS",$"hour {Valley.Hour:F1} distance {Vector2.Distance(player,CandidoSpot):F1}");
             Missions13Picture13("candido_cvs");
             if(candidoMan==null){Application.Quit(3);yield break;}
             float began=missions13ProbeClock;var shot=new System.Collections.Generic.HashSet<CandidoBeat>();
-            while(candidoLocked&&missions13ProbeClock-began<600){
-                if(candidoMan==null){Missions13Check(false,"scene stayed","gone at "+player);break;}
+            bool walkedOff=false;int lost=0;
+            while(candidoLocked&&missions13ProbeClock-began<900){
+                if(candidoMan==null){
+                    // Arrested or lost on the way: back again, as a player would.
+                    if(candidoBeat!=CandidoBeat.Waiting||++lost>4){Missions13Check(false,"scene stayed","gone at "+player);break;}
+                    Debug.Log($"PROBE NOTE candido away from the scene at {player}, stars {StreetStars}: going back");
+                    yield return Missions13Travel(CandidoSpot,true,2.6f);
+                    yield return Missions13Wait(1);
+                    continue;
+                }
+                // Once, in the middle: walk away. It has to start again and he stays locked.
+                if(!walkedOff&&candidoBeat==CandidoBeat.Bag){
+                    walkedOff=true;
+                    yield return Missions13Travel(CandidoSpot+new Vector2(0,300),false,15);
+                    yield return Missions13Wait(1);
+                    Missions13Check(candidoLocked&&candidoBeat==CandidoBeat.Waiting,"walking off early starts the scene again",candidoBeat+" "+candidoLocked+" "+Vector2.Distance(player,CandidoSpot));
+                    continue;
+                }
                 var beat=candidoBeat;
                 if((beat==CandidoBeat.Carts||beat==CandidoBeat.Bag||beat==CandidoBeat.Burning)&&shot.Add(beat))Missions13Picture13("candido_"+beat);
                 switch(beat){
@@ -98,8 +121,22 @@ namespace Amherst
             }
             Missions13LetGo();
             Debug.Log($"PROBE NOTE candido scene {missions13ProbeClock-began:F0} s for the robot, stopped at {candidoBeat}");
-            Missions13Check(!candidoLocked&&CandidoRoster==4&&e.Can.Contains("candido"),"unlocked by the scene",candidoBeat.ToString());
+            Missions13Check(!candidoLocked&&CandidoRoster==4&&e.Can.Contains("candido"),"unlocked when the car burns",candidoBeat.ToString());
+            Missions13Check(candidoBeat==CandidoBeat.Burning&&CandidoTalking,"he is won before he has finished talking",candidoBeat.ToString());
+            Missions13Picture13("candido_Burning");
+            yield return Missions13Travel(CandidoSpot+new Vector2(0,320),false,20);
+            yield return Missions13Wait(2);
+            Missions13Check(!candidoLocked&&candidoMan==null&&missions13Fires.Count==0,"driving off during the last words keeps him",$"{candidoLocked} {candidoBeat} fires {missions13Fires.Count}");
+            Missions13Check(PlayerPrefs.GetInt(CandidoKey,0)==2,"the unlock is saved",PlayerPrefs.GetInt(CandidoKey,0).ToString());
+            // As a new start of the game reads it.
+            candidoLocked=true;e.Can.Remove("candido");
+            candidoLocked=PlayerPrefs.GetInt(CandidoKey,0)<2;if(!candidoLocked)e.Can.Add("candido");
+            Missions13Check(!candidoLocked,"and read back");
+            // His first call comes once one other job is done.
+            int other=missions13Book.Find("overdue"),had=e.Times[other];
+            e.Times[other]=1;
             Missions13Check(e.CanStart(arrival),"his first call is open");
+            e.Times[other]=had;
             yield return CandidoRound("N reaches him",true);
 
             // Old saves.
@@ -112,6 +149,7 @@ namespace Amherst
             e.Times[arrival]=was;
             Lock();int own=traveler;traveler=3;CandidoLoaded();traveler=own;
             Missions13Check(!candidoLocked,"old save that had chosen him");
+            PlayerPrefs.DeleteKey(CandidoKey);PlayerPrefs.Save();
             Debug.Log($"AMHERST candido probe done: {missions13ProbeFails} failed");
             Application.Quit(missions13ProbeFails==0?0:3);
         }

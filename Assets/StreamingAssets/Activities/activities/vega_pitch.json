@@ -23,7 +23,7 @@
   {"id": "candido", "person": "candido", "at": "cover"},
   {"id": "tomas", "person": "tomas", "at": "cover"},
   {"id": "sterling", "person": "sterling", "at": "cover"},
-  {"id": "board", "thing": "billboard", "at": "show_common"}
+  {"id": "board", "thing": "billboard", "at": "show_common", "gone": true}
  ],
  "cargo": {"id": "cash", "name": "Loose cash", "bump": [3.0, 0.05], "lean": [0.55, 0.14]},
  "barks": {
@@ -66,6 +66,7 @@
    "checkpoint": true,
    "cargo": "load",
    "sign": "NOT FOR SALE",
+   "set": {"board": "stand:show_common"},
    "say": [
     ["candido", "NOT FOR SALE. Says so right on the door. I spelled it myself. Twice."],
     ["candido", "There's his big dumb face on a board. Kiss it with the bumper."]

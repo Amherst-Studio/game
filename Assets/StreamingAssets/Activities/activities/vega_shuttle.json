@@ -48,23 +48,30 @@
    "need": [{"is": "drive", "types": ["car"]}, {"is": "aboard", "actor": "candido"}]
   },
   {
-   "id": "fares",
-   "goal": "Pick up all three fares",
+   "id": "fare1",
+   "goal": "Pick up Basil. He is the loud one",
    "checkpoint": true,
+   "cargo": "load",
+   "set": {"basil": "ride"},
    "say": [
     ["candido", "They hate each other. Something about a pie. Don't pick a side, charge both."],
     ["candido", "Somebody took Wilma's blue ribbon pie. My money's on the loud one. They're all loud.", 25]
    ],
-   "need": [
-    {"is": "drive", "types": ["car"]},
-    {"is": "collect", "places": ["@stop.1", "@stop.2", "@stop.3"], "radius": 9, "stop": true, "hold": 2}
-   ]
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "aboard", "actor": "basil"}]
+  },
+  {
+   "id": "fare2",
+   "goal": "Pick up Wilma. Do not mention pie",
+   "checkpoint": true,
+   "set": {"wilma": "ride"},
+   "say": [["wilma", "If that butter thief is in there, he pays double."]],
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "aboard", "actor": "wilma"}]
   },
   {
    "id": "roof",
-   "goal": "No seats left. Wait while Agnes gets on the roof",
+   "goal": "Pick up Agnes. No seats left: she rides on top",
    "checkpoint": true,
-   "set": {"basil": "ride", "wilma": "ride", "agnes": "roof", "candido": "ride"},
+   "set": {"agnes": "roof"},
    "say": [
     ["agnes", "I'm not sitting next to that butter thief. I'll ride up top."],
     ["candido", "Roof's an upgrade. Plus four dollars. Hold the little rails."]

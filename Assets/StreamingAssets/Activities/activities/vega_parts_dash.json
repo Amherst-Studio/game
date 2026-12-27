@@ -21,7 +21,7 @@
   {"id": "tomas", "person": "tomas", "at": "cover"},
   {"id": "candido", "person": "candido", "at": "common_walk", "wear": "pumpkin"},
   {"id": "rival", "vehicle": "hatchback", "driver": "sterling", "at": "mall", "gone": true},
-  {"id": "board", "thing": "billboard", "at": "cover"}
+  {"id": "board", "thing": "billboard", "at": "cover", "gone": true}
  ],
  "timer": "Too late. Blaine bought the rotors and is using them as coasters.",
  "wreck": "The car's wrecked. The pumpkin survived. Of course the pumpkin survived.",
@@ -54,10 +54,10 @@
    "id": "sprint",
    "goal": "Race to the Hadley mall drive",
    "checkpoint": true,
-   "timer": 250,
+   "timer": 390,
    "mirror": true,
    "say": [
-    ["tomas", "Four minutes or Blaine gets my rotors. I've seen you drive. I'm already sad."],
+    ["tomas", "Six minutes or Blaine gets my rotors. I've seen you drive. I'm already sad."],
     ["candido", "Farm fresh, coming through! Nobody stops produce!"],
     ["candido", "I can't breathe in here. It smells like October's armpit.", 30]
    ],
@@ -67,7 +67,7 @@
    "id": "race",
    "goal": "Beat Blaine back to Town Hall",
    "checkpoint": true,
-   "timer": 300,
+   "timer": 400,
    "mirror": true,
    "set": {"rival": "drive:show_hall:0.95"},
    "say": [["sterling", "A pumpkin! Racing me! This is the worst day of my leasing period."], ["candido", "Eat seed, Sterling!"]],
@@ -79,7 +79,7 @@
    "goal": "Park at the garage. By which I mean through Blaine's sign",
    "checkpoint": true,
    "timer": 0,
-   "set": {"rival": "gone"},
+   "set": {"rival": "gone", "board": "stand:cover"},
    "say": [
     ["candido", "Victory lap! He put a new sign by the garage. PARK ON IT."],
     ["candido", "Brakes? We just bought brakes. Don't waste 'em."]
@@ -96,6 +96,6 @@
    "need": [{"is": "foot"}, {"is": "near", "actor": "tomas", "max": 9}, {"is": "heard"}]
   }
  ],
- "bonus": [{"text": "Never hit anything on the way", "hits": 2}, {"text": "Done on the first try", "fails": 0}],
+ "bonus": [{"text": "Hit nothing more than twice", "hits": 2}, {"text": "Done on the first try", "fails": 0}],
  "ending": [["candido", "Get the pumpkin off. Tomas. TOMAS. It's getting tighter."], ["tomas", "Good."]]
 }

@@ -64,7 +64,7 @@
   },
   {
    "id": "escort",
-   "goal": "Candido called the police for an escort. Stop at the garage sign",
+   "goal": "Listen to Candido. The police are coming",
    "checkpoint": true,
    "say": [
     ["candido", "Every parade has cops. So I called. Told 'em a famous man got stolen."],

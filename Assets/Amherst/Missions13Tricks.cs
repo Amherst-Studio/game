@@ -37,8 +37,11 @@ namespace Amherst
         // ---------------------------------------------------------------- what the engine hears
         void Missions13Sense(float dt){
             var w=missions13.In;
-            int stars=Valley.Off("wanted")?0:StreetStars;
+            int stars=StreetStars;
             if(coop16On)for(int id=1;id<coop16Guests.Length;id++){var g=coop16Guests[id];if(g.here&&g.heard)stars=Mathf.Max(stars,g.stars);}
+            // Set on a friend: theirs are the ones to lose.
+            if(missions13HotGuest>0)stars=coop16Guests[missions13HotGuest].stars;
+            if(Valley.Off("wanted"))stars=0;
             w.Wanted=stars;
             int arrests=street13Arrests+street13KnockOuts;
             if(arrests!=missions13Arrested){w.Busted=true;missions13Arrested=arrests;}
@@ -50,7 +53,10 @@ namespace Amherst
         // Seconds in the air, told once on landing.
         float Missions13AirSense(float dt){
             bool air=false;
-            if(!walking&&car!=null&&dt>0){
+            // A pause is no landing, and whoever got out in the air has not landed the car.
+            if(dt<=0)return 0;
+            if(walking){missions13AirTime=0;return 0;}
+            if(car!=null){
                 int grounded=0;for(int i=0;i<4;i++)if(Valley.WheelGrounded[i])grounded++;
                 float lift=car.position.y-data.Height(player);
                 if(grounded>=2||lift<missions13RideHeight+.08f)missions13RideHeight=Mathf.Lerp(missions13RideHeight,lift,.25f);
@@ -69,11 +75,11 @@ namespace Amherst
                 bool again=now!=missions13TrickAct||missions13TrickState!=A13.State.Running;
                 missions13TrickAct=now;missions13TrickStep=e.StepIndex;
                 Missions13TrickEnter(again);
-            }else if(e.State!=A13.State.Running&&missions13TrickState==A13.State.Running){
-                // Lost, left or done: the police and the fires go.
-                if(missions13HotStars&&!coop16Client){StreetSetStars(0);missions13HotStars=false;}
+            }else if(e.State!=A13.State.Running&&(missions13TrickState==A13.State.Running||now==null&&missions13TrickState!=A13.State.Idle)){
+                // Lost, left or done: the police go; once nothing is left to retry, the sign and the fires too.
+                if(missions13HotStars&&!coop16Client){Missions13Heat(0);missions13HotStars=false;}
                 missions13MirrorOn=false;
-                if(now==null){missions13SignWords="";missions13TrickAct=null;missions13TrickStep=-1;}
+                if(now==null){missions13SignWords="";missions13TrickAct=null;missions13TrickStep=-1;missions13Fires.Clear();missions13Bits.Clear();}
             }
             missions13TrickState=e.State;
             missions13SwayClock+=dt;
@@ -91,12 +97,23 @@ namespace Amherst
             int wanted=step.Wanted;
             if(again)for(int i=at;i>=0&&wanted<0;i--)wanted=steps[i].Wanted;
             if(wanted>=0&&!coop16Client&&!Valley.Off("wanted")){
-                StreetSetStars(wanted);missions13HotStars=wanted>0;
-                if(wanted>0){street13LastSeen=player;street13Searching=false;}
+                Missions13Heat(wanted);missions13HotStars=wanted>0;
             }
             if(step.Toss)Missions13Toss();
             if(step.Fire!=null&&!Valley.Off("bang")&&Missions13SpotOf(step.Fire,out var fire))missions13Fires.Add((step.Fire,fire,70));
             if(step.Bang!=null&&!Valley.Off("bang")&&Missions13SpotOf(step.Bang,out var bang))Missions13Bang(bang,true);
+        }
+        // The police, on whoever is doing the job: in co-op that may be a friend.
+        int missions13HotGuest;
+        void Missions13Heat(int stars){
+            int guest=coop16On?missions13HotGuest>0?missions13HotGuest:coop16Subject:0;
+            if(guest>0){
+                coop16Guests[guest].stars=stars;coop16Heat[guest]=stars;
+                missions13HotGuest=stars>0?guest:0;
+                return;
+            }
+            StreetSetStars(stars);
+            if(stars>0){street13LastSeen=player;street13Searching=false;}
         }
         // An actor where it is now, or a place.
         bool Missions13SpotOf(string name,out Vector3 at){
@@ -174,19 +191,40 @@ namespace Amherst
 
         // ---------------------------------------------------------------- the vehicle and what is on it
         // Where the player's vehicle is, and which fleet shape it has.
-        int Missions13Shape13=>missions13LoanActor>=0?missions13LoanShape:0;
-        static float Missions13RoofHeight(int shape)=>shape==3?1.86f:shape==5?1.82f:shape==2?1.52f:shape==1?1.2f:1.4f;
+        int Missions13Shape13=>Mathf.Max(0,Missions13Kind);
+        // The fleet's kind of the vehicle the player is in, or -1 for the own coupe.
+        int Missions13Kind=>missions13LoanActor>=0?missions13LoanShape:street13Other?street13Type:-1;
+        // Where one can sit, stand or lie on it: height and place along the car of the roof, the
+        // hood and the back (bed, boot lid or rear roof), measured from the fleet's meshes.
+        struct Missions13Top { public float roof,roofZ,hood,hoodZ,back,backZ; }
+        static Missions13Top Missions13T(float roof,float roofZ,float hood,float hoodZ,float back,float backZ)=>
+            new Missions13Top{roof=roof,roofZ=roofZ,hood=hood,hoodZ=hoodZ,back=back,backZ=backZ};
+        static readonly Missions13Top missions13CoupeTop=Missions13T(1.3f,-.3f,.88f,1.3f,1f,-1.7f);
+        static readonly Missions13Top[] missions13Tops={
+            Missions13T(1.48f,-.35f,.95f,1.45f,1.14f,-1.75f),   // sedan
+            Missions13T(1.35f,-.6f,.9f,1.5f,1.34f,-1.5f),       // wagon
+            Missions13T(1.44f,-.5f,.88f,1.35f,1.4f,-1.25f),     // hatchback
+            Missions13T(1.65f,.45f,1.18f,1.75f,1.26f,-1.55f),   // pickup
+            Missions13T(1.33f,-.25f,.94f,1.4f,.93f,-1.8f),      // muscle
+            Missions13T(1.52f,-.5f,1.04f,1.5f,1.49f,-1.45f),    // suv
+            Missions13T(1.91f,0,1.25f,2.15f,1.91f,-1.5f)};      // van
+        Missions13Top Missions13On{get{
+            int kind=Missions13Kind;
+            if(kind<0)return missions13CoupeTop;
+            if(kind<missions13Tops.Length)return missions13Tops[kind];
+            var b=Cars18.Body(kind);
+            return Missions13T(b.height,0,b.height*.6f,b.length-.8f,b.height,-b.length+.8f);
+        }}
         static readonly Color missions13Cardboard=new Color(.38f,.25f,.11f);
 
         static int Missions13Pieces(string show)=>show=="beet"?24:show=="pie"?6:show=="firework"?16:show=="pumpkin"?14:12;
         Vector3 Missions13Slot(int i,string show,bool roof,int shape){
-            float half=Valley.CarLength[shape]*.5f;
+            var on=Missions13On;
             if(roof){
-                if(show=="pie")return new Vector3((i%2)*.5f-.25f,Missions13RoofHeight(shape)+.08f+(i/4)*.1f,(i/2%2)*.5f-.45f);
-                return new Vector3((i%3)*.36f-.36f,Missions13RoofHeight(shape)+.14f+(i/6)*.25f,(i/3%2)*.45f-.4f);
+                if(show=="pie")return new Vector3((i%2)*.5f-.25f,on.roof+.06f+(i/4)*.1f,on.roofZ+(i/2%2)*.5f-.25f);
+                return new Vector3((i%3)*.36f-.36f,on.roof+.12f+(i/6)*.25f,on.roofZ+(i/3%2)*.45f-.2f);
             }
-            float high=shape==3?.95f:1.05f;
-            return new Vector3((i%3)*.44f-.44f,high+(i/9)*.24f,-half+.45f+(i/3%3)*.4f);
+            return new Vector3((i%3)*.44f-.44f,on.back+.12f+(i/9)*.24f,on.backZ+(i/3%3)*.4f-.4f);
         }
         void Missions13Piece(string show,Vector3 at,Quaternion turn,float life,Vector3 velocity){
             Color c=show=="beet"?new Color(.22f,.02f,.1f):show=="pie"?new Color(.75f,.45f,.14f):show=="firework"?new Color(.7f,.05f,.04f):missions13Orange;
@@ -353,10 +391,11 @@ namespace Amherst
             bool mine=!coop16On||coop16Carrier[a.id]==0&&!coop16Client||coop16Client&&(a.at-(walking?parked:player)).sqrMagnitude<9;
             if(mine&&car!=null){at=car.position;turn=car.rotation;}
             else{at=data.World(a.at,.02f);turn=Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0);shape=0;}
-            float half=Valley.CarLength[shape]*.5f;
+            var on=mine&&car!=null?Missions13On:missions13CoupeTop;
             bool sits=a.order!=A13.Order.Bed;
-            Vector3 spot=a.order==A13.Order.Roof?new Vector3(0,Missions13RoofHeight(shape)+.12f,shape==3?.35f:-.25f):
-                a.order==A13.Order.Hood?new Vector3(0,shape==3?1.32f:1.08f,half-.95f):new Vector3(0,shape==3?.82f:.98f,-half+.95f);
+            // Sitting, the hips are a hand above what they sit on; standing, the soles are on it.
+            Vector3 spot=a.order==A13.Order.Roof?new Vector3(0,on.roof+.11f,on.roofZ):
+                a.order==A13.Order.Hood?new Vector3(0,on.hood+.11f,on.hoodZ):new Vector3(0,on.back,on.backZ);
             float sway=Mathf.Sin(missions13SwayClock*8)*(2+a.wobble*24);
             var lean=turn*Quaternion.Euler(0,0,sway);
             root.SetPositionAndRotation(at+turn*spot,lean);
@@ -364,14 +403,11 @@ namespace Amherst
             var rig=body.rig;
             if(rig==null)return true;
             rig.body.localPosition=Vector3.zero;rig.body.localRotation=Quaternion.identity;
-            if(body.candido){
+            if(sits||body.candido){
                 var track=sits?rig.seat:rig.idle;
                 track.Apply(Mathf.Repeat(body.clock/track.duration,1));
                 if(sits)rig.body.position+=root.position-rig.pelvis.position;
-            }else{
-                Missions13Pose(body,0,Missions13Speaking(a.name),dt);
-                if(sits)rig.body.position+=Vector3.down*.7f;
-            }
+            }else Missions13Pose(body,0,Missions13Speaking(a.name),dt);
             return true;
         }
         void Missions13Unflop(Missions13Body body){
@@ -399,7 +435,7 @@ namespace Amherst
             if(!coop16On){
                 if(!aboard14)From(player,heading,walking?Mathf.Max(pace,Held(Key.W)?1:0):speed,walking);
             }else for(int id=0;id<coop16Guests.Length;id++)
-                if(Coop16Read(id,out var who))From(who.map,who.heading,who.walking?1:who.speed,who.walking);
+                if(Coop16Read(id,out var who))From(who.map,who.heading,who.speed,who.walking);
             if(push>0&&!Valley.Off("nopush")&&!Valley.Off("push"))a.wait=Mathf.MoveTowards(a.wait,Mathf.Min(push,10),dt*14);
             else a.wait=Mathf.MoveTowards(a.wait,0,dt*1.8f);
             a.speed=a.wait;

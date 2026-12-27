@@ -214,11 +214,15 @@ namespace Amherst
                 int holder=Coop16LoanHolder(k);
                 if(holder>0&&Coop16Read(holder,out var h)){a.at=h.walking?h.parked:h.map;a.facing=h.heading;a.speed=0;return true;}
             }
-            if(a.order==A13.Order.Ride){
+            bool perched=A13.Engine.Perched(a.order);
+            if(a.order==A13.Order.Ride||perched){
                 if(a.down)return true;
+                if(perched&&a.fallen>0)return false;          // lying in the road: Mounted counts it down
                 if(a.aboard){
                     // They left: the passenger is with the host, and on a server gets out where they are.
                     if(!Coop16Read(coop16Carrier[k],out var c)&&!Coop16Read(coop16Carrier[k]=0,out c)){a.aboard=false;return true;}
+                    // On the outside, whoever carries them shakes them (Mounted).
+                    if(perched)return false;
                     a.at=c.walking?c.parked:c.map;a.speed=0;return true;
                 }
                 // To a car that has stopped near; a parked one only if nobody is sitting in one.
@@ -227,7 +231,7 @@ namespace Amherst
                     if(!Coop16Read(id,out var who)||!who.walking&&who.speed>=1||!who.walking&&!who.driving)continue;
                     var spot=who.walking?who.parked:who.map;
                     float d=(spot-a.at).sqrMagnitude;
-                    if(d>=60*60)continue;
+                    if(d>=(perched?80*80:60*60))continue;
                     int r=who.walking?0:who.car>=0?2:1;
                     if(r>rank||r==rank&&d<near){rank=r;near=d;best=id;to=who;}
                 }
@@ -237,8 +241,8 @@ namespace Amherst
                 a.wait+=dt;
                 var side=WorldData.Direction(to.heading+Mathf.PI*.5f)*1.5f;
                 var door=town.Blocked(car2+side,.3f)?car2-side:car2+side;
-                bool there=Missions13Walk(a,door,1.7f,dt);
-                if(there||(a.at-car2).sqrMagnitude<6||a.wait>20/missions13Haste){a.aboard=true;a.at=car2;coop16Carrier[k]=best;}
+                bool there=Missions13Walk(a,door,perched?2.4f:1.7f,dt);
+                if(there||(a.at-car2).sqrMagnitude<(perched?8:6)||a.wait>(perched?14:20)/missions13Haste){a.aboard=true;a.at=car2;a.wobble=0;coop16Carrier[k]=best;}
                 return true;
             }
             if(a.order==A13.Order.Follow&&coop16Subject>0&&Coop16Read(coop16Subject,out var lead)){

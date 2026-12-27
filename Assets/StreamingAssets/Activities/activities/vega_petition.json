@@ -83,6 +83,7 @@
    "goal": "Get Judge Stoat to sign",
    "checkpoint": true,
    "timer": 260,
+   "set": {"candido": "stand:common_walk"},
    "say": [["judge", "I don't sign things. I stamp things. Then I go home and stamp my wife's things."]],
    "need": [{"is": "foot"}, {"is": "talk", "actor": "judge"}],
    "fail": [{"is": "foot", "not": true, "hold": 2, "warn": "Stay on foot", "text": "You took a car. Democracy is a walking sport."}]
@@ -108,7 +109,7 @@
    "id": "sterling_face",
    "goal": "Wave it in Blaine's face",
    "checkpoint": true,
-   "set": {"candido": "stand:common_walk", "chair": "gone", "tunes": "gone"},
+   "set": {"chair": "gone", "tunes": "gone"},
    "say": [["sterling", "A petition. How adorable. Is that crayon?"], ["candido", "It's LIPSTICK, and it's legally binding!"]],
    "need": [{"is": "foot"}, {"is": "talk", "actor": "sterling"}],
    "fail": [{"is": "foot", "not": true, "hold": 2, "warn": "Stay on foot", "text": "You took a car. Democracy is a walking sport."}]

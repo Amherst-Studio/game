@@ -109,6 +109,7 @@
    "checkpoint": true,
    "toss": true,
    "bang": "party",
+   "cargo": "unload",
    "say": [["sterling", "There is APPLE in my INVESTORS!"], ["candido", "You're welcome. Crackers are just bread that gave up."]],
    "need": [{"is": "foot"}, {"is": "talk", "actor": "sterling"}]
   },

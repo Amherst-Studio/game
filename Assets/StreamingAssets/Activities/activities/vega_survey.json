@@ -44,7 +44,7 @@
    "id": "tail",
    "goal": "Tail Blaine on foot. Not too close, not too far",
    "checkpoint": true,
-   "set": {"sterling": "walk:prof_end", "candido": "follow", "memo": "stand:prof_end"},
+   "set": {"sterling": "walk:professor", "candido": "follow", "memo": "stand:prof_end"},
    "say": [
     ["sterling", "Yes, I'm walking. No, nobody's following me. I'd smell it."],
     ["candido", "Act natural. Smell like cheese.", 8],
@@ -65,7 +65,7 @@
     {
      "is": "near",
      "actor": "sterling",
-     "min": 45,
+     "min": 60,
      "hold": 8,
      "warn": "You're losing Blaine",
      "text": "You lost Blaine. Candido says it's your box's fault."
