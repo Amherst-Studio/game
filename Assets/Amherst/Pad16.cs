@@ -19,7 +19,7 @@ using UnityEngine.InputSystem.LowLevel;
 // E            D-pad right                     hold left stick click horn       —                         shop close uses E
 // F            Y                               Y get out                        Y                         —
 // G            wheel Guided                    wheel Guided                     —                         —
-// H            —                               wheel Home                       —                         —
+// H            D-pad down knife                wheel Home                       —                         —
 // I            wheel Activities                wheel Activities                 —                         —
 // J            wheel Journal                   wheel Journal                    —                         —
 // K            —                               wheel Paint                      —                         —
@@ -111,6 +111,7 @@ namespace Amherst
         bool pad16Logged,pad16SouthWas,pad16EastWas,pad16WestWas,pad16NorthWas;
         bool pad16ViewWas,pad16MenuWas,pad16LsWas,pad16RsWas,pad16LbWas,pad16RbWas;
         bool pad16DpadLWas,pad16DpadRWas,pad16DpadUWas,pad16DpadDWas;
+        bool pad16DownWaits;float pad16DownSince;
         int pad16PhoneDir,pad16RadioDir,pad16ReadId=-1;
         float pad16PhoneWait;
         // The probe indexes the sampled phone step by its original key.
@@ -268,7 +269,7 @@ namespace Amherst
             bool lsTap=ls&&!pad16LsWas;
             bool dL=Actions.Held(phone?Cmd.LeftStep:Cmd.IndicateLeft);
             bool dR=Actions.Held(phone?Cmd.RightStep:foot?Cmd.Talk:Cmd.IndicateRight);
-            bool dU=Actions.Held(phone?Cmd.UpStep:Cmd.Raise),dD=Actions.Held(Cmd.DownStep);
+            bool dU=Actions.Held(phone?Cmd.UpStep:Cmd.Raise),dD=Actions.Held(phone?Cmd.DownStep:Cmd.PadKnife);
             pad16Wheel=pad16Wheel&&!menuPage&&!phone;
 
             if(menu)Pad16Press(Cmd.Pause);
@@ -340,6 +341,13 @@ namespace Amherst
                 if(northTap)Pad16Press(Cmd.EnterExit);
                 if(eastTap)Pad16Press(Cmd.Pause);
                 if(dR&&!pad16DpadRWas)Pad16Press(Cmd.Interact);
+                // Somebody to talk to: a tap insults, holding draws the knife. Nobody there: a tap draws it.
+                if(dD&&!pad16DpadDWas){
+                    pad16DownWaits=game.TalkOffered22&&!game.Knife20Drawn;pad16DownSince=Time.unscaledTime;
+                    if(!pad16DownWaits)Pad16Press(Cmd.Knife);
+                    else if(!game.Knife20Owned){pad16DownWaits=false;Pad16Press(Cmd.Insult);}
+                }else if(pad16DownWaits&&dD&&Time.unscaledTime-pad16DownSince>=.4f){pad16DownWaits=false;Pad16Press(Cmd.Knife);}
+                else if(pad16DownWaits&&!dD){pad16DownWaits=false;Pad16Press(Cmd.Insult);}
                 if(dR)pad16HeldCommands.Add(Cmd.Interact);      // the second choices are "hold E"
                 if(rs)pad16HeldCommands.Add(Cmd.LookBack);
                 if(lsTap)Pad16Press(Cmd.JumpBrake);
@@ -380,7 +388,7 @@ namespace Amherst
             pad16LbWas=pad16RbWas=pad16LsWas=pad16RsWas=false;
             pad16SouthWas=pad16EastWas=pad16WestWas=pad16NorthWas=false;
             pad16MenuWas=pad16ViewWas=false;
-            pad16DpadLWas=pad16DpadRWas=pad16DpadUWas=pad16DpadDWas=false;
+            pad16DpadLWas=pad16DpadRWas=pad16DpadUWas=pad16DpadDWas=false;pad16DownWaits=false;
             pad16PhoneDir=pad16RadioDir=0;pad16Radio=pad16RadioLeft=pad16RadioRight=false;
         }
 
@@ -436,7 +444,8 @@ namespace Amherst
             pad16Tap.Add(command);
             pad16HeldCommands.Add(command);
         }
-        internal bool PadTap(Key key){Pad16Sample();return pad16Tap.Contains(Actions.Command(key));}
+        internal bool PadTap(Key key)=>PadTap(Actions.Command(key));
+        internal bool PadTap(Cmd cmd){Pad16Sample();return pad16Tap.Contains(cmd);}
         internal bool PadHeld(Key key){Pad16Sample();return pad16HeldCommands.Contains(Actions.Command(key));}
 
         internal float MixGas(float keys){
@@ -674,7 +683,7 @@ namespace Amherst
                 if(missions13Offer>=0||missions13!=null&&missions13.State==Activities.State.Stopped)return 2;
                 if(missions13!=null&&missions13.Question!=null)return Mathf.Min(4,missions13.Question.Options.Length);
                 var events=Events16Host.Live;
-                return events!=null&&events.Events16Asking?3:0;
+                return events!=null&&events.Events16Asking?events.Events16AskCount:0;
             }
         }
         internal Vector2 Pad16Player=>player;

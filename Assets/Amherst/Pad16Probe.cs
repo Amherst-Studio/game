@@ -47,6 +47,15 @@ namespace Amherst
             Pad16Line(found&&game.Pad16Clear(game.Pad16Player),"open ground",found?1:0,game.Pad16Clear(game.Pad16Player)?1:0);
 
             if(game.Pad16Page!=0){game.Pad16Page=0;yield return Pad16WaitSec(.3f);}      // the game starts on its menu
+            bool hadKnife=game.Knife20Owned;
+            game.Knife20SetOwned(true);
+            game.Knife20SetDrawn(false);
+            yield return Pad16Dpad(0,-1);
+            bool drewKnife=game.Knife20Drawn;
+            yield return Pad16Dpad(0,-1);
+            Pad16Line(drewKnife&&!game.Knife20Drawn,"draw and sheathe knife",drewKnife?1:0,game.Knife20Drawn?1:0);
+            game.Knife20SetDrawn(false);
+            game.Knife20SetOwned(hadKnife);
             yield return Pad16WalkCardinals(game,"walk camera 0");
             game.Pad16Face(game.Pad16Heading+Mathf.PI*.5f);
             yield return Pad16WaitSec(.55f);

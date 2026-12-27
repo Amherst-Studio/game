@@ -20,6 +20,7 @@ namespace Amherst
             if(s.Contains("Click to swing"))s=s.Replace("Click to swing",Actions.Label(Cmd.Primary,"Click")+" to swing");
             return i1Tokens.Replace(s,m=>{
                 string token=m.Value;
+                if(token=="H"&&(s.Contains("KNIFE")||s.Contains("H to draw")))return Actions.Label(Cmd.Knife,"H");
                 switch(token){
                     case "WASD":return KeyboardText("W A S D");
                     case "ARROWS":return Actions.Label(Cmd.Up,"↑")+" "+Actions.Label(Cmd.Previous,"←")+" "+
@@ -84,6 +85,12 @@ namespace Amherst
             made=Word(made,"F   Get out",ButtonName("Y")+"   Get out");
             made=Word(made,"F   Let me out",ButtonName("Y")+"   Let me out");
             made=Word(made,"O   PHONE",ButtonName("D-up")+"   PHONE");
+            if(made.Contains("KNIFE")||made.Contains("H to draw")){
+                string knife=Actions.Label(Cmd.PadKnife,Name("D-down"));
+                made=Word(made,"H DRAW",knife+" DRAW");
+                made=Word(made,"H SHEATH",knife+" SHEATH");
+                made=Word(made,"H to draw",knife+" to draw");
+            }
             made=Word(made,"N   TRAVELER","LB   TRAVELER");
             made=made.Replace("TAB   INSPECT","LB   INSPECT");
             made=made.Replace("TAB   BACK",Actions.Label(Cmd.LeaveInspect,Name("B"))+"   BACK");
@@ -183,6 +190,7 @@ namespace Amherst
             if(which=="Menu")return "Menu";
             if(which=="View")return "View";
             if(which=="D-up")return "D-up";
+            if(which=="D-down")return "D-down";
             if(which=="D-right")return "D-right";
             if(which=="RT")return kind==1?"R2":kind==2?"ZR":"RT";
             if(which=="LT")return kind==1?"L2":kind==2?"ZL":"LT";

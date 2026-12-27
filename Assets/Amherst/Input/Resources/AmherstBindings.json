@@ -16,6 +16,7 @@
         {"name":"EnterExit","type":"Button","id":"6f135135-5b06-4d99-8798-44d6dce370dd","expectedControlType":"Button"},
         {"name":"Camera","type":"Button","id":"06be65be-2d52-4692-ab9d-4f5294c9fbcf","expectedControlType":"Button"},
         {"name":"Guided","type":"Button","id":"bc4b3c38-4e5e-46f2-9367-cdfe202e7252","expectedControlType":"Button"},
+        {"name":"Knife","type":"Button","id":"8f992911-e48f-45db-b7bb-3593f24f46b4","expectedControlType":"Button"},
         {"name":"Recover","type":"Button","id":"ff216289-8b6c-407c-bd10-8a2c2d37733b","expectedControlType":"Button"},
         {"name":"Crossing","type":"Button","id":"84465f66-0f2e-4594-bff9-485f8f5f2f7e","expectedControlType":"Button"},
         {"name":"Stones","type":"Button","id":"55f4b894-d412-4aa2-9e64-5464eb40f6ab","expectedControlType":"Button"},
@@ -42,6 +43,7 @@
         {"name":"PadGreet","type":"Button","id":"5eb068f7-c799-4f3d-928e-32d71cd99fe4","expectedControlType":"Button"},
         {"name":"Insult","type":"Button","id":"8ba25a95-816e-507c-b5de-24b17220361c","expectedControlType":"Button"},
         {"name":"PadInsult","type":"Button","id":"04ec21a3-8b87-4b38-82d2-408a8a5d082d","expectedControlType":"Button"},
+        {"name":"PadKnife","type":"Button","id":"59f318f3-b97f-449f-889f-3fbbdf9de08f","expectedControlType":"Button"},
         {"name":"Jump","type":"Button","id":"29dfd09c-ac98-41de-bae3-aacbedffcb54","expectedControlType":"Button"},
         {"name":"Glance","type":"Button","id":"815d4f08-5581-4199-b3ad-782d0619db98","expectedControlType":"Button"},
         {"name":"Wheel","type":"Button","id":"054e8772-17a7-418c-9be2-54c9c4b7ebbb","expectedControlType":"Button"}
@@ -60,6 +62,7 @@
         {"name":"F","id":"774c9c08-e1c1-43c3-ac65-bcdfdb1eec87","path":"<Keyboard>/f","groups":"KeyboardMouse","action":"EnterExit"},
         {"name":"C","id":"d2a9910d-b7b5-41c8-8af5-dafb2d0fa433","path":"<Keyboard>/c","groups":"KeyboardMouse","action":"Camera"},
         {"name":"G","id":"1eba887a-4150-4b15-9fc2-cd58508e7e7d","path":"<Keyboard>/g","groups":"KeyboardMouse","action":"Guided"},
+        {"name":"","id":"7e6392c4-d0a0-4809-a8f1-d11ab7e3d0af","path":"<Keyboard>/h","groups":"KeyboardMouse","action":"Knife"},
         {"name":"R","id":"8d25d843-2671-4443-990b-163ee45fa1c1","path":"<Keyboard>/r","groups":"KeyboardMouse","action":"Recover"},
         {"name":"X","id":"fe894dc2-7992-416a-be6d-2397878de016","path":"<Keyboard>/x","groups":"KeyboardMouse","action":"Crossing"},
         {"name":"U","id":"844ee314-1546-4c4e-b47e-edf234f71767","path":"<Keyboard>/u","groups":"KeyboardMouse","action":"Stones"},
@@ -86,6 +89,7 @@
         {"name":"","id":"cda4d620-31f1-40cf-87a5-014fc04c5ae1","path":"<Gamepad>/dpad/left","groups":"Gamepad","action":"PadGreet"},
         {"name":"RightBracket","id":"86bbd43f-272a-57f9-af6e-0202d61c5e9d","path":"<Keyboard>/rightBracket","groups":"KeyboardMouse","action":"Insult"},
         {"name":"","id":"6a3610e5-bbd7-4b1e-93bf-03aee67e19a3","path":"<Gamepad>/dpad/down","groups":"Gamepad","action":"PadInsult"},
+        {"name":"","id":"4e3dfcb3-71c7-442b-8a62-803c28c5e767","path":"<Gamepad>/dpad/down","groups":"Gamepad","action":"PadKnife"},
         {"name":"","id":"38aac28c-0610-4758-a78b-08ccb17ea1a2","path":"<Gamepad>/leftStickPress","groups":"Gamepad","action":"Jump"},
         {"name":"","id":"44e8cac9-5df7-4fa4-9e44-d1bc31a312cb","path":"<Gamepad>/rightStickPress","groups":"Gamepad","action":"Glance"},
         {"name":"","id":"7d06156d-6ab2-4ba2-89b5-b2d90423f16c","path":"<Gamepad>/leftShoulder","groups":"Gamepad","action":"Wheel"}

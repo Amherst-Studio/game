@@ -99,6 +99,7 @@ namespace Amherst
                 try{U4Validate(key,value);entries[key]=value;}
                 catch(Newtonsoft.Json.JsonException e){Debug.LogError("AMHERST skipped invalid legacy entry "+key+": "+e.Message);}
             }
+            if(PlayerPrefs.HasKey(CandidoKey))entries[CandidoKey]=PlayerPrefs.GetInt(CandidoKey).ToString(System.Globalization.CultureInfo.InvariantCulture);
             if(PlayerPrefs.HasKey(SkipKey))entries[SkipKey]=PlayerPrefs.GetInt(SkipKey).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
@@ -590,7 +591,7 @@ namespace Amherst
                 InspectControls();
                 if(I1Tap(Cmd.Traveler)&&!Move10Limp){
                     if(!walking&&(cruise||Mathf.Abs(speed)>.2f))Tell("Stop to change travelers");
-                    else {NextTraveler();Tell($"Traveler   {traveler+1} / {travelers.Length}");}
+                    else {NextTraveler();Tell($"Traveler   {traveler+1} / {CandidoRoster}");}
                 }
                 GarageControls();
                 Board18Tick(dt);
@@ -638,6 +639,7 @@ namespace Amherst
                 }
                 if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
                 InputHooks(dt,ref gas,ref turn);
+            if(On(Valley.Sys.Missions))Missions13MirrorInput(ref turn);
                 Board18Hold(ref gas,ref turn);
                 Pedals21(ref gas,ref turn);      // the rally: countdown, damage (Rally21Event.cs)
                 if(coop16Menu)gas=turn=0;

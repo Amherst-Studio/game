@@ -845,6 +845,7 @@ namespace Amherst
             if(missions13==null)return;
             if(missions13.State==A13.State.Idle){
                 if(missions13HasStart==null||missions13Starts==null)return;
+                if(CandidoMapVisible)givers.Add(CandidoSpot);
                 for(int i=0;i<missions13HasStart.Length;i++){
                     if(!missions13HasStart[i]||!Missions13Waiting(i))continue;
                     givers.Add(missions13Starts[i]);

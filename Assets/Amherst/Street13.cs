@@ -72,6 +72,7 @@ namespace Amherst
             street13Probing=Valley.Probe("-street13Probe");
             Street13CarsStart();
             Street13FightStart();
+            Knife20Start();
             Street13PoliceStart();
             Street13HudStart();
             Heat21Start();
@@ -84,12 +85,14 @@ namespace Amherst
             if(!street13On)return;
             street13Health=Mathf.Clamp(store.GetFloat("street13.health",Street13MaxHealth),1,Street13MaxHealth);
             StreetWallet.RestoreCash(store.GetInt(Street13CashKey,Street13StartCash));
+            Knife20Load(store);
             if(store.GetBool("street13.away"))Street13LoadOwnCar(store);
         }
         partial void PlaySave(Valley.Store store){
             if(!street13On)return;
             store.SetFloat("street13.health",street13Health);
             store.SetInt(Street13CashKey,StreetCash);
+            Knife20Save(store);
             Street13SaveOwnCar(store);
             Heat21Save();
         }
@@ -108,6 +111,7 @@ namespace Amherst
                 street13WasWalking=walking;return;
             }
             Street13CarsTick(dt);
+            Knife20Tick(dt);
             Street13FightTick(dt);
             Street13PoliceTick(dt);
             Heat21Tick(dt);
@@ -117,9 +121,11 @@ namespace Amherst
         partial void PlayLate(float dt){
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
             Heat21Late();
-            if(!street13On||aboard14)return;
+            if(!street13On||aboard14){knife20Props.Finish();return;}
             Street13HideOwnCar();
             Street13FightLate(dt);
+            Knife20Late(dt);
+            knife20Props.Finish();
             Street13PoliceLate(dt);
             Street13HudClock(dt);
         }
@@ -142,6 +148,7 @@ namespace Amherst
             Gfx15PlayDispose();              // a hook has one owner; Gfx15.cs needs this one too
             Street13CarsDispose();
             Street13FightDispose();
+            Knife20Dispose();
             Street13PoliceDispose();
             Heat21Dispose();
             Street13HudDispose();
@@ -251,6 +258,7 @@ namespace Amherst
             }else if(walking){own=parked;ownFacing=parkedHeading;ownDeck=parkFloor;}
             else{own=player;ownFacing=heading;ownDeck=floor;}
             street13Bat=false;
+            Knife20Sheath();
             var road=data.Snap(place);
             Place(road,0);
             if(SidewalkNear(player,out var walk)&&!town.Blocked(walk,.3f))player=walk;

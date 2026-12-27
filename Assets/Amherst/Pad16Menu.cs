@@ -12,7 +12,7 @@ namespace Amherst
 
         string[] i4PauseKeys,i4PadKeys;
         int i4PauseDevice=-1,i4PauseRevision;
-        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone",
+        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone   /   knife",
             "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
         string[] i4KeyDoes;
 
@@ -34,7 +34,7 @@ namespace Amherst
             i4PauseDevice=device;i4PauseRevision=Actions.Revision;
             if(device>0)i4PadKeys=I4PadNames();
             for(int i=0;i<rows.childCount;i++){
-                I5aText((Label)rows[i][0],device>0?i4PadKeys[i]:Pad16Hints.KeyboardText(i4PauseKeys[i]));
+                I5aText((Label)rows[i][0],device>0?i4PadKeys[i]:Pad16Hints.KeyboardText(i4PauseKeys[i])+(i==2?"   /   "+Actions.Label(Cmd.Knife,"H"):""));
                 I5aText((Label)rows[i][1],device>0?i4PadDoes[i]:i4KeyDoes[i]);
             }
         }
@@ -47,7 +47,7 @@ namespace Amherst
             return new[]{"Left stick   /   triggers",Pair(Cmd.Sprint,Cmd.Handbrake,a),
                 Pair(Cmd.Board,Cmd.Dismount,y),"Right stick",
                 Actions.Label(Cmd.Talk,"D-pad right")+" / "+Actions.Label(Cmd.Horn,"L-stick click"),
-                Actions.Label(Cmd.OpenMap,"View")+" / "+Actions.Label(Cmd.Raise,"D-pad up"),
+                Actions.Label(Cmd.OpenMap,"View")+" / "+Actions.Label(Cmd.Raise,"D-pad up")+" / "+Actions.Label(Cmd.PadKnife,"down"),
                 Pair(Cmd.Punch,Cmd.Headlights,x)+"   /   "+Pair(Cmd.Cancel,Cmd.View,b),
                 Actions.Label(Cmd.Wheel,"LB")+" + stick",Actions.Label(Cmd.Tune,"RB")+" + stick"};
         }

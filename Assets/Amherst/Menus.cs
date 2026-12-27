@@ -72,7 +72,7 @@ namespace Amherst
         void PauseMenu(){
             i4PauseDevice=-1;
             i4PauseKeys=new[]{"W A S D   /   ARROWS","SPACE   /   SHIFT","F   /   G","DRAG   /   Q E","M   /   J","P   /   C","R   /   T   /   Y",live14?"O   /   V   /   F3":"V   /   F3","TAB   /   N   /   B   /   K"};
-            var labels=new[]{"Drive or walk","Brake or jump / run","Get in or out / toggle guided ride","Look around / turn on foot / E horn","Map / journal","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / traveler / car / paint"};
+            var labels=new[]{"Drive or walk","Brake or jump / run","Get in or out / guided ride / knife","Look around / turn on foot / E horn","Map / journal","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / traveler / car / paint"};
             var shortcuts=i2Root.Q("shortcuts");
             foreach(string word in labels){
                 var row=new VisualElement();

@@ -157,6 +157,7 @@ namespace Amherst
 
         int promptRevision22=-1;
         string keyboardPrompt22, footPrompt22, drivePrompt22;
+        internal bool TalkOffered22=>prompt22>=0 && !mutedView22 && !TalkHidden22;
         void TalkPrompt22()
         {
             if (prompt22<0 || mutedView22 || TalkHidden22) return;
@@ -380,7 +381,7 @@ namespace Amherst
             {
                 bool pad=!testing && Pad16.On;
                 bool greet=I1Tap(Cmd.Greet) || walking && pad && Actions.Tap(Cmd.PadGreet);
-                bool insult=I1Tap(Cmd.Insult) || walking && pad && Actions.Tap(Cmd.PadInsult);
+                bool insult=I1Tap(Cmd.Insult);      // D-pad down is shared with the knife: Pad16.cs decides
                 if (!walking && pad)
                 {
                     int generation=TalkKnow22(prompt22).generation;

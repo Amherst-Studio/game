@@ -399,7 +399,7 @@ namespace Amherst
         }
         void Street13Floor(Street13Officer o,Vector3 push){
             if(!Rag10On)return;
-            int female=System.Array.IndexOf(street13Officers,o)%travelers.Length==1?1:0;
+            int female=System.Array.IndexOf(street13Officers,o)%3==1?1:0;
             o.rag=Rag10Start(o.rig,female,push+Vector3.up,default,default);
             o.down=0;
         }

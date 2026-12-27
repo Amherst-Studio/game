@@ -137,8 +137,10 @@ namespace Amherst
             }
             if(street13Swing>=0){
                 street13Swing+=dt;
-                if(!street13Landed&&street13Swing>=Street13PunchAt){street13Landed=true;if(Feet13)Street13Land();}
-                if(street13Swing>=Street13PunchTime+(street13Bat?.16f:0)){street13Swing=-1;street13SinceSwing=0;}
+                float hitAt=Knife20Drawn?Knife20SlashAt:Street13PunchAt;
+                float swingEnd=Knife20Drawn?Knife20SlashTime:Street13PunchTime+(street13Bat?.16f:0);
+                if(!street13Landed&&street13Swing>=hitAt){street13Landed=true;if(Feet13)Street13Land();}
+                if(street13Swing>=swingEnd){street13Swing=-1;street13SinceSwing=0;}
             }
             Street13PeopleTick(dt);
             Street13RunOvers();
@@ -157,13 +159,18 @@ namespace Amherst
             return found;
         }
         void Street13FaceTarget(){
+            var evHost=Events16Host.Live;
+            if(evHost!=null&&evHost.Mugger20AimAt(player,out var mugAt)){bodyAngle=Heading(mugAt-player);return;}
             var dir=Direction(bodyAngle);
-            int i=Street13Target(dir);
-            if(i<0)i=Street13Target(Direction(heading));
+            int i=Knife20Drawn?Knife20Target(dir):Street13Target(dir);
+            if(i<0)i=Knife20Drawn?Knife20Target(Direction(heading)):Street13Target(Direction(heading));
             if(i>=0)bodyAngle=Heading(folks[i].map-player);
         }
         void Street13Land(){
             var dir=Direction(bodyAngle);
+            if(Knife20Drawn){Knife20Land(dir);return;}
+            var evHost=Events16Host.Live;
+            if(evHost!=null&&evHost.Mugger20OnPlayerHit(this,dir,false,street13Bat?2:1,out var mugAt)){Street13Thump(mugAt);return;}
             bool finisher=street13Bat||street13Combo==3;
             if(Street13PunchOfficer(dir,finisher))return;
             int i=Street13Target(dir);
@@ -264,7 +271,7 @@ namespace Amherst
                     street13BatAt[i]=SidewalkNear(spot,out var walk)&&!town.Blocked(walk,.3f)?walk:spot;
                 }
                 if(Feet13&&!street13Bat&&!Move10Limp&&(street13BatAt[i]-player).sqrMagnitude<1.3f*1.3f){
-                    street13Bat=true;street13BatAway[i]=90;
+                    street13Bat=true;Knife20Sheath();street13BatAway[i]=90;
                     Tell("You picked up a bat  /  Click to swing",3);
                 }
             }
@@ -304,7 +311,7 @@ namespace Amherst
             }
             // Additive on a freshly posed skeleton: never while time stands still.
             bool mine=Feet13&&walker.gameObject.activeSelf&&!Move10Limp;
-            if(dt>0&&mine&&street13Swing>=0)
+            if(dt>0&&mine&&street13Swing>=0&&!Knife20Drawn)
                 Street13Arm(activePerson,street13Bat?4:street13Combo,street13Swing/(Street13PunchTime+(street13Bat?.16f:0)));
             if(dt>0&&folkReady)for(int i=0;i<street13People.Length;i++){
                 var p=street13People[i];
