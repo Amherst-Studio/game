@@ -666,6 +666,7 @@ namespace Amherst
             for(int i=0;i<pairs.Length;i++){
                 var pair=pairs[i];
                 if((pair.bodyVelocity-pair.otherBodyVelocity).sqrMagnitude<1.44f)continue;
+                if(Neighborhood.groundIds.Contains(pair.colliderEntityId)||Neighborhood.groundIds.Contains(pair.otherColliderEntityId))continue;     // the ground does not give way
                 for(int k=0;k<pair.contactCount;k++)pair.SetMaxImpulse(k,260);
             }
         }
