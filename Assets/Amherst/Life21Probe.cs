@@ -156,12 +156,16 @@ namespace Amherst
                 a.pictures++;
             }finally{Destroy(picture);}
         }
+        void Life21TestLane(Neighbor c,Road road,int to,int step,Vector2 centre){
+            c.road=road;c.step=step;c.to=to;c.position=centre;c.offset=SideOffset(road);
+            PoseCar(c);
+        }
         Neighbor Life21TestCar(Road road,int to,int step,Vector2 centre,float velocity,int colour){
             var c=FreeCar();
             if(c==null)return null;
-            c.Fresh();c.held=false;c.uid=++carSerial;c.road=road;c.step=step;c.to=to;c.position=centre;
-            c.type=2;c.color=colour;c.factor=1;c.offset=SideOffset(road);c.speed=c.startSpeed=velocity;
-            PoseCar(c);traffic.Add(c);return c;
+            c.Fresh();c.held=false;c.uid=++carSerial;
+            c.type=2;c.color=colour;c.factor=1;c.speed=c.startSpeed=velocity;
+            Life21TestLane(c,road,to,step,centre);traffic.Add(c);return c;
         }
         // Only selection is forced. The approach, wake, dent, exit, rejoin and removal
         // run in the ordinary update, including the intervening physics and traffic.
@@ -195,17 +199,18 @@ namespace Amherst
                 f.jogger=false;f.speed=1.25f;n++;break;
             }
         }
-        bool Life21Empty(){
-            if(life21Stage!=Life21Stage.Idle)return false;
+        string Life21Remaining(){
+            if(life21Stage!=Life21Stage.Idle)return life21Stage.ToString();
             foreach(var f in folks)if(f.alive&&(f.life21!=0||f.life21Road||f.life21First!=0||
-                f.life21Pose!=Life21Pose.None||f.life21Hurt>0||f.life21Swing>0||f.life21Target!=null))return false;
-            foreach(var c in traffic)if(c.life21==1||c.life21Dent!=null)return false;
-            foreach(var a in life21Cast)if(a.scene!=0)return false;
-            foreach(var d in life21Dents)if(d.car!=null)return false;
-            foreach(var s in life21Scenes)if(s.ticket!=0)return false;
-            foreach(var id in life21Falls)if(id!=0)return false;
-            foreach(var busy in life21Busy)if(busy)return false;
-            return true;
+                f.life21Pose!=Life21Pose.None||f.life21Hurt>0||f.life21Swing>0||f.life21Target!=null))
+                return $" person {f.id} scene {f.life21} at {f.map} pose {f.life21Pose}";
+            foreach(var c in traffic)if(c.life21==1||c.life21Dent!=null)return $" car {c.uid} dent {c.life21Dent!=null} stuck {c.stuck:F1}";
+            foreach(var a in life21Cast)if(a.scene!=0)return $" actor {a.id} scene {a.scene}";
+            foreach(var d in life21Dents)if(d.car!=null)return $" dent {d.uid}";
+            foreach(var s in life21Scenes)if(s.ticket!=0)return $" dispute {s.ticket}";
+            foreach(var id in life21Falls)if(id!=0)return $" fall {id}";
+            foreach(var busy in life21Busy)if(busy)return " director busy";
+            return null;
         }
         bool Life21SafeRejoin(Neighbor car,Vector2 last){
             if(Vector2.Distance(car.lane,last)>.5f+car.speed*ride19Dt)return false;
@@ -369,7 +374,8 @@ namespace Amherst
                     $"crash {run+1} road={road.id} foot={walking} wake={awake} safe={safe} sleep={sleep} move={travel:F2} closing={closing:F2} rejoin={rejoin}");
                 if(run==0){
                     audit.Check(opposite&&passed>=5&&stuck<=50&&maxNose<=10,$"traffic passed={passed} opposing={opposite} stuck={stuck:F1} nose={maxNose:F1}");
-                    audit.Check(elapsed>=150&&Life21Empty(),"release at 150s");
+                    string left=Life21Remaining();
+                    audit.Check(elapsed>=150&&left==null,"release at 150s"+left);
                 }
             }
         }
@@ -474,11 +480,36 @@ namespace Amherst
             }
             ReleaseCamera();
         }
+        // Later ambient spawns start at least 40 m away. Put one walker in view
+        // and let the normal rig picker decide who gets a skeleton.
+        void Life21Listener(){
+            FolkCells(FolkEye,true);
+            int slot=FolkSlot();
+            if(slot<0)return;
+            var mid=Cell(player);float best=40*40,bearing=0;Vector2 at=default;
+            for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+                var cell=folkWalks.Get(mid+new Vector2Int(i,j));
+                if(cell==null)continue;
+                foreach(var p in cell.spots){
+                    float d=(p-player).sqrMagnitude;
+                    if(d<16||d>=best||folkWalks.Kind(p)!=FolkWalks.Walk||!StreetRoom(p)||FolkBestRun(p,out float a)<5)continue;
+                    best=d;at=p;bearing=a;
+                }
+            }
+            if(best>=40*40)return;
+            var listener=FolkMake(slot,at,bearing);
+            listener.jogger=false;
+            Life21Camera(at,-Direction(bearing),5);
+        }
         void Life21ReactionChecks(){
             var a=life21Audit;
             Folk listener=null;
-            foreach(var f in folks)if(f.alive&&f.near>=0&&f.rag==null&&f.life21==0&&!f.pinned&&f.flee<=0){
-                listener=f;break;
+            for(int i=0;i<folks.Length;i++){
+                var f=folks[i];
+                if(f.alive&&f.near>=0&&f.rag==null&&f.life21==0&&!f.pinned&&f.flee<=0&&f.bump<=0&&
+                   !Life21Claimed(i,f.id)&&f.life21Attention.secondHorn<=life21Age&&f.life21Attention.noise<=2){
+                    listener=f;break;
+                }
             }
             if(listener==null){a.Check(false,"no near listener");return;}
             var at=listener.map+Life21Right(Direction(listener.heading))*4;
@@ -759,12 +790,18 @@ namespace Amherst
             var market=Market15Host.Live;
             var shares=market==null?null:(int[])market.market15Shares.Clone();
             life21Age=61;life21Due[1]=life21Due[2]=10000;
+            var north=Vector2.down;var west=Vector2.left;
+            a.Check(TrafficFirst(true,north,1,false,west,0)&&!TrafficFirst(false,north,0,false,west,1)&&
+                TrafficFirst(false,west,1,false,north,0)&&TrafficFirst(false,north,0,false,-north,1)&&
+                !TrafficFirst(false,-north,1,false,north,0),"crossing, right, then lower slot");
+            Life21Listener();
             for(int i=0;i<30;i++)yield return null;
             Life21ReactionChecks();
             Life21MeterStart();
             for(int i=0;i<360;i++){
                 yield return null;Life21Sample(false);
             }
+            ReleaseCamera();
             long baseline=GC.GetAllocatedBytesForCurrentThread();
             for(int i=0;i<120;i++){Life21NoticeTick(1f/60);Life21CrowdTick(1f/60);}
             long reactions=GC.GetAllocatedBytesForCurrentThread()-baseline;
@@ -776,6 +813,7 @@ namespace Amherst
             a.Check(allocated==0,$"120 warmed ambient ticks allocated={allocated} bytes");
             Time.captureDeltaTime=.06f;
             var roads=new Road[3];var ends=new int[3];
+            var front=new Neighbor();var rear=new Neighbor();
             for(int n=0;n<3;n++){
                 float best=float.PositiveInfinity;
                 Vector2 area=new Vector2(life21Places[n].x,life21Places[n].z);
@@ -786,6 +824,11 @@ namespace Amherst
                         if((p-q).sqrMagnitude<80*80||data.spans.At(mid)!=null)continue;
                         float score=(mid-area).sqrMagnitude+Mathf.Abs(data.Height(p)-data.Height(q))*1000;
                         if(score>=best)continue;
+                        var dir=(q-p).normalized;
+                        Life21TestLane(front,r,j,1,mid-dir*4);
+                        Life21TestLane(rear,r,j,1,mid-dir*16);
+                        if(front.deck!=null||rear.deck!=null||!Life21Aligned(front,rear)||
+                           !Life21Straight(front)||!Life21Straight(rear))continue;
                         best=score;roads[n]=r;ends[n]=j;
                     }
                 }

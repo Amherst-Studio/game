@@ -22,6 +22,7 @@ namespace Amherst
             public Neighbor car;
             public int uid;
             public Mesh mesh;
+            public float unseen;
         }
         readonly Life21Driver[] life21Pair=new Life21Driver[2];
         readonly Life21Wreck[] life21Left=new Life21Wreck[2];
@@ -55,6 +56,9 @@ namespace Amherst
         bool Life21Candidate(Neighbor c)=>Life21Route(c)&&c.duty22==Duty22.None&&c.manners22.job==Job22.Car&&c.manners22.move==Move22.Lane&&!c.ride14&&!c.gone&&!c.curving&&!c.held&&c.holdFor<=0&&
             c.holding<0&&c.crash8==0&&c.crash8Past==0&&c.crash8Swerve==0&&c.crash8Want==0&&
             c.crash8Blend==default&&c.deck==null&&c.type!=8&&c.type!=10&&c.type!=11&&c.walk12Hit<=0;
+        // A straight map segment can still have a bend around kerbside parking.
+        bool Life21Aligned(Neighbor a,Neighbor b)=>Vector2.Dot(a.forward,b.forward)>.995f&&
+            Mathf.Abs(Vector2.Dot(a.lane-b.lane,Life21Right(a.forward)))<=.55f;
         bool Life21Straight(Neighbor c){
             if(c.planned&&ToNode(c)<34)return false;
             var q=carProbe;
@@ -125,9 +129,9 @@ namespace Amherst
                 if(visible==Life21Hidden(a.lane)||visible&&!Street13Line(player,a.lane)){life21Refused[(int)Life21Refusal.Sight]++;continue;}
                 foreach(var b in traffic){
                     if(a==b||b.road!=a.road||b.step!=a.step||b.life21!=0||b.life21Dent!=null||b.speed<7.5f||
-                       !Life21Candidate(b)||Vector2.Dot(a.forward,b.forward)<=.995f)continue;
+                       !Life21Candidate(b))continue;
                     float gap=Vector2.Dot(a.lane-b.lane,a.forward);
-                    if(gap<9||gap>16||Mathf.Abs(Vector2.Dot(a.lane-b.lane,Life21Right(a.forward)))>.55f){
+                    if(gap<9||gap>16||!Life21Aligned(a,b)){
                         life21Refused[(int)Life21Refusal.Pair]++;continue;
                     }
                     if(!Life21Straight(a)||!Life21Straight(b)){life21Refused[(int)Life21Refusal.Bend]++;continue;}
@@ -284,7 +288,7 @@ namespace Amherst
             return Vector2.Dot(c.lane-passing.lane,right)-half-BodyWidth(passing)*.5f-.45f;
         }
         bool Life21Queue(out bool stuck){
-            bool passing=false,beside=false;stuck=false;
+            bool passing=false,beside=false,waiting=false;stuck=false;
             foreach(var c in traffic){
                 if(c.life21!=0||c.deck!=null)continue;
                 var delta=c.lane-life21At;
@@ -297,17 +301,19 @@ namespace Amherst
                     if(rear!=null&&Standing14(rear)){
                         float gap=Vector2.Dot(rear.lane-c.lane,c.forward);
                         if(gap>0&&gap<=10.5f+c.speed*c.speed/(c.ride14?28:20))c.holdFor=Mathf.Max(.15f,c.holdFor);
+                        if(gap>0&&gap<=13&&c.stuck>=3.5f)waiting=true;
                     }
                 }
                 if(c.crash8Past!=0&&(c.crash8Past==life21Pair[0].uid||c.crash8Past==life21Pair[1].uid))passing=true;
                 if(side>1.5f&&side<5&&Mathf.Abs(along)<9)beside=true;
                 if(c.stuck>45&&side<5&&Mathf.Abs(along)<60&&along*Vector2.Dot(c.forward,life21Dir)<0)stuck=true;
             }
-            if(passing)foreach(var c in traffic){
+            // Make a gap before the first pass. Let cars already too close to stop go through.
+            if(passing||waiting)foreach(var c in traffic){
                 if(c.deck!=null||Vector2.Dot(c.forward,life21Dir)>-.6f)continue;
                 var delta=c.lane-life21At;
                 float along=Vector2.Dot(delta,life21Dir);
-                if(along>=12&&along<=40&&Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)))<5)
+                if(along>=18+c.speed*c.speed/20&&along<=55&&Mathf.Abs(Vector2.Dot(delta,Life21Right(life21Dir)))<5)
                     c.holdFor=Mathf.Max(.3f,c.holdFor);
             }
             return passing||beside;
@@ -501,7 +507,12 @@ namespace Amherst
             }
             for(int i=0;i<life21Dents.Length;i++){
                 ref var d=ref life21Dents[i];
-                if(d.car==null||!reset&&Life21Valid(d.car,d.uid))continue;
+                if(d.car==null)continue;
+                if(!reset&&Life21Valid(d.car,d.uid)){
+                    // A rejoined car can stay in the stream long after its scene ends.
+                    d.unseen=Valley.Visible(data.World(d.car.lane,1),4)?0:d.unseen+dt;
+                    if(d.unseen<4)continue;
+                }
                 if(d.car.uid==d.uid&&d.car.life21Dent==d.mesh)d.car.life21Dent=null;
                 if(d.mesh!=null){Destroy(d.mesh);crash8Dents--;}
                 d=default;

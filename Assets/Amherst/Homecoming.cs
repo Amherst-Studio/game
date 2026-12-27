@@ -292,13 +292,27 @@ namespace Amherst
             guidePath=new GuidedPath(player,route);
             if(guidePath.points.Count==0){Arrive();return;}
             route=guidePath.points;remaining=guidePath.Remaining(0,player);
-            ParkPhysics();guide.Reset();cruise=true;speed=Mathf.Max(0,speed);gaze=0;
+            ParkPhysics();guide.Reset();guideWait=default;guideStart=player;cruise=true;speed=Mathf.Max(0,speed);gaze=0;
             Tell("Guided ride    /    Steer or brake to take over");
         }
         void Advance(float dt){
             float travel=speed*dt;
             bool curved=route==guidePath?.points;
-            while(next<route.Count){
+            var before=player;int index=next;float yawBefore=heading;
+            if(guideWait.yieldTo!=0&&curved){
+                var other=ById22(guideWait.yieldTo);
+                if(other==null||other.meeting.first!=OwnUid16||other.deck!=floor||Vector2.Dot(player-other.lane,other.forward)<-4){
+                    guideWait=default;return;
+                }
+                if(guideWait.back<=0||other.curving&&CurveClears18(other,shellMap,shellForward,shellLength,shellWidth))return;
+                var behind=next==0?guideStart:route[next-1];
+                if(next>0&&(behind-player).sqrMagnitude<.000001f){
+                    next--;behind=next==0?guideStart:route[next-1];
+                }
+                float step=Mathf.Min(guideWait.back,dt*1.2f);
+                player=Vector2.MoveTowards(player,behind,step);
+                heading=guidePath.Yaw(next,Vector2.Distance(route[next],player));
+            }else while(next<route.Count){
                 var delta=route[next]-player;
                 float d=delta.magnitude;
                 if(curved)heading=guidePath.Yaw(next,Mathf.Max(0,d-travel));
@@ -306,6 +320,10 @@ namespace Amherst
                 if(d>travel){player+=delta*(travel/d);break;}
                 travel-=d;player=route[next++];
             }
+            if(!TrafficGuideClear(before,yawBefore)){
+                player=before;next=index;heading=yawBefore;speed=0;braking=true;return;
+            }
+            if(guideWait.yieldTo!=0)guideWait.back-=Vector2.Distance(before,player);
             remaining=curved?guidePath.Remaining(next,player):Length(route,player,next);
             if(next==route.Count){cruise=false;speed=0;Arrive();}
         }
@@ -323,7 +341,7 @@ namespace Amherst
                     float bend=Mathf.Abs(Angle(Heading(route[next]-player),Heading(route[next+1]-route[next])));
                     if(bend>.38f)limit=Mathf.Min(limit,5f+Vector2.Distance(player,route[next])*.5f);
                 }
-                float targetSpeed=Mathf.Min(limit,Mathf.Sqrt(remaining*9)+.5f);
+                float targetSpeed=TrafficGuideLimit(Mathf.Min(limit,Mathf.Sqrt(remaining*9)+.5f));
                 braking=speed>targetSpeed+.31f||cap<.3f;
                 speed=Mathf.MoveTowards(speed,targetSpeed,(speed>targetSpeed?7:4.2f)*dt);
                 Advance(dt);return true;
