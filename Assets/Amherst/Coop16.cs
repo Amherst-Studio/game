@@ -204,7 +204,7 @@ namespace Amherst
                 at=first>0?coop16Guests[first].map:coop16ServerSpawn;bearing=first>0?coop16Guests[first].heading:coop16ServerSpawnHeading;
                 Coop16ServerJoined(id);
             }
-            w.F32(at.x);w.F32(at.y);w.F32(bearing);
+            w.F32(at.x);w.F32(at.y);w.F32(Coop16Wrap(bearing));     // on foot it counts every turn, and the guest refuses a large one
             w.F32(Valley.Hour);w.Byte(weather);w.F32(rain);
             coop16.Send(id,w.Data,w.Length,true);
             Coop16SendMapCars(id);
