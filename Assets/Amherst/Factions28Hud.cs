@@ -2,8 +2,9 @@ using System;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-// Factions28: the warning page (UI/Resources/Factions28Hud.uxml and .uss), spoken lines (drawn by Talk22's bubble) and
-// the prompts GREET or PAY and INSULT. Words are built when they change. Nothing flashes and the camera never moves.
+// Factions28: the warning page (UI/Resources/Factions28Hud.uxml and .uss), spoken lines (drawn by Talk22's bubble),
+// the prompts GREET or PAY and INSULT, and the yards on the three maps. Words are built when they change. Nothing
+// flashes and the camera never moves.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -68,6 +69,7 @@ namespace Amherst
             Factions28HudReset();
             if(factions28Screen)Destroy(factions28Screen.gameObject);
             factions28Screen=null;factions28HudBroken=false;
+            factions28MapSeen[0]=factions28MapSeen[1]=false;
         }
         void Factions28HudLate(float dt){
             if(factions28HudBroken||Valley.Headless)return;
@@ -81,7 +83,9 @@ namespace Amherst
         }
         void Factions28HudDraw(float dt){
             int yard=(player-Factions28Page.Centre[0]).sqrMagnitude<(player-Factions28Page.Centre[1]).sqrMagnitude?0:1;
-            if((player-Factions28Page.Centre[yard]).sqrMagnitude>200*200){Factions28HudHide();return;}
+            float far=(player-Factions28Page.Centre[yard]).sqrMagnitude;
+            if(far>200*200){Factions28HudHide();return;}
+            if(far<60*60)factions28MapSeen[yard]=true;
             var mood=factions28Mood[yard,Factions28Me&3];
             bool warned=(mood.state==Faction28State.First||mood.state==Faction28State.Last)&&
                 !Valley.Paused&&page==0&&!cleanFrame&&!window16&&!Pad16.OverMenu;
@@ -178,5 +182,36 @@ namespace Amherst
             return true;
         }
         bool Factions28Offers=>factions28Offering;                             // GREET, INSULT or PAY is on the screen
+
+        // ------------------------------------------------------------ the maps
+        readonly bool[] factions28MapSeen=new bool[2];         // the player has been within 60 m
+        static readonly string[] factions28MapNames={"The Overdues","Loose Gravel"};
+        static readonly Color[] factions28MapColours={new Color(.27f,.72f,.70f),new Color(.87f,.84f,.74f)};
+        static readonly Color factions28MapRed=new Color(1,.33f,.27f);
+        internal bool Factions28Known(int yard)=>factions28MapSeen[yard]&&!Valley.Failed("factions28");
+        internal Color Factions28Colour(int yard)=>factions28Mood[yard,Factions28Me&3]?.state==Faction28State.Hostile?
+            factions28MapRed:factions28MapColours[yard];
+        // Corner k (0 to 3, around) of a yard's rectangle.
+        internal static Vector2 Factions28Corner(int yard,int k)=>Factions28Page.Centre[yard]+
+            new Vector2(k==1||k==2?Factions28Page.Half.x:-Factions28Page.Half.x,k>=2?Factions28Page.Half.y:-Factions28Page.Half.y);
+        void Factions28Map(in Valley.MapView view){             // the full map: a named dot
+            for(int y=0;y<2;y++){
+                if(!Factions28Known(y))continue;
+                var p=view.Project(Factions28Page.Centre[y]);
+                if(view.Inside(p,-6))I5aDot(p,6,Factions28Colour(y),factions28MapNames[y]);
+            }
+        }
+        void Factions28MapOutline(Painter2D painter){          // the full map: the thin edge of the yard
+            for(int y=0;y<2;y++){
+                if(!Factions28Known(y)||!i5aView.Inside(i5aView.Project(Factions28Page.Centre[y])))continue;
+                painter.strokeColor=Factions28Colour(y);
+                painter.lineWidth=1;
+                painter.BeginPath();
+                painter.MoveTo(i5aView.Project(Factions28Corner(y,0)));
+                for(int k=1;k<4;k++)painter.LineTo(i5aView.Project(Factions28Corner(y,k)));
+                painter.ClosePath();
+                painter.Stroke();
+            }
+        }
     }
 }

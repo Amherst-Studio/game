@@ -161,6 +161,7 @@ namespace Amherst
             }
             Path(i5aLastPreview,3,Gold);
             Path(i5aLastMission,4,Mint);
+            Factions28MapOutline(painter);
         }
 
         // Reuse icon layers as goals enter and leave the visible rectangle.
@@ -241,6 +242,7 @@ namespace Amherst
                 if(view.Inside(p,-6))I5aDot(p,7,Rally21Event.Orange,event21.IconName(i));
             }
             Map23(in view);            // the circuit (Live23.cs)
+            Factions28Map(in view);
             if(coop16On)for(int i=0;i<coop16Guests.Length;i++){
                 if(!Coop16Player(i,out var position,out var color))continue;
                 var p=view.Project(position);
