@@ -26,6 +26,7 @@ namespace Amherst
         static readonly string[] args=Environment.GetCommandLineArgs();
         static readonly bool[] systemOff=new bool[SystemCount];
         static readonly Dictionary<string,bool> named=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);
+        static readonly HashSet<string> t1Failures=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         static float quality=1;
 
         // True under -amherstTest: scripted input, no saves. New systems must stay deterministic.
@@ -66,9 +67,11 @@ namespace Amherst
             if(index<0)named[system]=off;
             return off;
         }
+        public static bool Failed(string name)=>t1Failures.Contains(name);
         // Turn a system or feature off for the rest of the run and log "AMHERST <name> disabled: <reason>" once.
         public static void Disable(string system,string reason){
             if(string.IsNullOrEmpty(system))return;
+            t1Failures.Add(system);
             int index=Array.FindIndex(SystemNames,n=>string.Equals(n,system,StringComparison.OrdinalIgnoreCase));
             bool already=index>=0?systemOff[index]:named.TryGetValue(system,out bool off)&&off;
             if(index>=0)systemOff[index]=true;else named[system]=true;

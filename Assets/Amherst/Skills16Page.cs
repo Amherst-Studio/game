@@ -1,5 +1,6 @@
 using System.Globalization;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 // Skills page and lower-centre level-up line on the 1280x720 virtual canvas.
 // Matches the palette, fonts and card style of Dashboard.cs, Menus.cs and Shops15Menu.cs.
@@ -7,19 +8,11 @@ namespace Amherst
 {
     public sealed partial class Skills16
     {
-        static readonly Color Skills16Ink = new Color(.045f, .092f, .136f, .95f);
         static readonly Color Skills16Milk = new Color(1f, .956f, .838f);
         static readonly Color Skills16Gold = new Color(1f, .745f, .234f);
-        static readonly Color Skills16Mint = new Color(.34f, .906f, .814f);
-        static readonly Color Skills16Muted = new Color(.68f, .765f, .77f);
-        static readonly Color Skills16Glass = new Color(.025f, .055f, .082f, .82f);
         static readonly Color Skills16Shade = new Color(.018f, .03f, .044f, .88f);
-        static readonly Color Skills16Card = new Color(.075f, .125f, .165f, .92f);
-        static readonly Color Skills16Track = new Color(.14f, .20f, .24f, .95f);
-        static readonly Color Skills16Btn = new Color(.16f, .232f, .26f);
-        static readonly Color Skills16Notch = new Color(.045f, .092f, .136f, .85f);
 
-        Font skills16Normal, skills16Bold, skills16Script;
+        Font skills16Normal, skills16Bold;
         GUIStyle skills16Label;
         float skills16Scale = 1f, skills16W = 1280f, skills16H = 720f;
         bool skills16UiDirty = true;
@@ -40,20 +33,12 @@ namespace Amherst
         {
             skills16Normal = Resources.Load<Font>("barlow600");
             skills16Bold = Resources.Load<Font>("barlow800");
-            skills16Script = Resources.Load<Font>("yellowtail400");
             skills16Label = new GUIStyle { clipping = TextClipping.Clip, padding = new RectOffset(), wordWrap = false };
         }
 
         void Skills16DrawGui()
         {
-            var e = Event.current;
-            if (e == null) return;
-            bool repaint = e.type == EventType.Repaint;
-            if (!skills16Open && !repaint) return;
-            if (Valley.Testing && e.isMouse) return;
-
-            if (skills16Label == null)
-                skills16Label = new GUIStyle { clipping = TextClipping.Clip, padding = new RectOffset(), wordWrap = false };
+            if (skills16Open || skills16NoticeLeft <= 0f || Event.current.type != EventType.Repaint) return;
 
             skills16Scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             if (skills16Scale <= 0f) return;
@@ -64,8 +49,7 @@ namespace Amherst
             GUI.matrix = Matrix4x4.Scale(new Vector3(skills16Scale, skills16Scale, 1f));
             try
             {
-                if (skills16Open) Skills16DrawPage(repaint);
-                else if (repaint) Skills16DrawNotice();
+                Skills16DrawNotice();
             }
             finally
             {
@@ -98,92 +82,85 @@ namespace Amherst
             Skills16Text(skills16NoticeText, x + 10f, y, w - 16f, h, 14, ink, skills16Bold, TextAnchor.MiddleCenter);
         }
 
-        void Skills16DrawPage(bool repaint)
+        readonly I3Menu i3Skills = new I3Menu();
+
+        void I3BindSkills()
         {
-            if (skills16UiDirty) Skills16RefreshPageText();
-
-            float wide = 920f, tall = 624f;
-            float left = (skills16W - wide) * 0.5f;
-            float top = (skills16H - tall) * 0.5f;
-            var closeRect = new Rect(left + wide - 168f, top + tall - 52f, 140f, 36f);
-
-            if (repaint)
+            if (!i3Skills.Open(transform, "Skills16Page", "0  /  ESC   CLOSE"))
             {
-                Skills16Fill(0f, 0f, skills16W, skills16H, Skills16Glass);
-                Skills16Fill(left, top, wide, tall, Skills16Ink);
-                Skills16Fill(left, top, wide, 3f, Skills16Gold);
-
-                // Header
-                Skills16Text("Skills", left + 30f, top + 6f, 260f, 66f, 48, Skills16Gold, skills16Script, TextAnchor.MiddleLeft);
-                Skills16Text(skills16HeaderSub, left + 220f, top + 30f, 440f, 28f, 14, Skills16Mint, skills16Bold, TextAnchor.MiddleLeft);
-                Skills16Text(Pad16.Text("0  /  ESC   CLOSE"), left + wide - 210f, top + 30f, 180f, 28f, 14, Skills16Muted, skills16Bold, TextAnchor.MiddleRight);
-                Skills16Fill(left + 28f, top + 76f, wide - 56f, 1f, Skills16Muted);
-
-                // Left column: eight skill bars
-                float colX = left + 28f;
-                float colW = 564f;
-                float rowY = top + 90f;
-                float rowStep = 59f;
-
-                for (int i = 0; i < Skills16Count; i++)
-                {
-                    float y = rowY + i * rowStep;
-                    float val = skills16Val[i];
-                    float frac = Mathf.Clamp01(val * 0.01f);
-
-                    Skills16Text(Skills16Names[i], colX, y, 160f, 22f, 16, Skills16Milk, skills16Bold, TextAnchor.MiddleLeft);
-                    Skills16Text(skills16RowTitle[i], colX + 162f, y, 310f, 22f, 14, Skills16Gold, skills16Bold, TextAnchor.MiddleLeft);
-                    Skills16Text(skills16RowScore[i], colX + colW - 84f, y, 84f, 22f, 15, val >= 100f ? Skills16Gold : Skills16Mint, skills16Bold, TextAnchor.MiddleRight);
-
-                    float barY = y + 24f;
-                    Skills16Fill(colX, barY, colW, 8f, Skills16Track);
-                    if (frac > 0f) Skills16Fill(colX, barY, colW * frac, 8f, val >= 100f ? Skills16Gold : Skills16Mint);
-                    for (int n = 1; n <= 4; n++)
-                        Skills16Fill(colX + colW * (n * 0.2f), barY, 1.5f, 8f, Skills16Notch);
-
-                    Skills16Text(skills16RowFx[i], colX, y + 34f, 380f, 18f, 12, Skills16Muted, skills16Normal, TextAnchor.MiddleLeft);
-                    if (!string.IsNullOrEmpty(skills16RowNote[i]))
-                        Skills16Text(skills16RowNote[i], colX + colW - 170f, y + 34f, 170f, 18f, 12, Skills16Gold, skills16Bold, TextAnchor.MiddleRight);
-                }
-
-                // Right column: today's best + next goal
-                float rightX = left + 616f;
-                float rightW = 276f;
-
-                // Card 1: Best of the day
-                float bestY = top + 90f;
-                float bestH = 248f;
-                Skills16Fill(rightX, bestY, rightW, bestH, Skills16Card);
-                Skills16Fill(rightX, bestY, 3f, bestH, Skills16Mint);
-                Skills16Text("BEST OF THE DAY", rightX + 14f, bestY + 10f, rightW - 24f, 22f, 13, Skills16Mint, skills16Bold, TextAnchor.MiddleLeft);
-                for (int i = 0; i < skills16BestLines.Length; i++)
-                    Skills16Text(skills16BestLines[i], rightX + 14f, bestY + 38f + i * 28f, rightW - 24f, 24f, 14, Skills16Milk, skills16Normal, TextAnchor.MiddleLeft);
-
-                // Card 2: Next goal
-                float goalY = bestY + bestH + 16f;
-                float goalH = 202f;
-                Skills16Fill(rightX, goalY, rightW, goalH, Skills16Card);
-                Skills16Fill(rightX, goalY, 3f, goalH, Skills16Gold);
-                Skills16Text("NEXT GOAL", rightX + 14f, goalY + 10f, rightW - 24f, 22f, 13, Skills16Gold, skills16Bold, TextAnchor.MiddleLeft);
-                Skills16Text(skills16GoalTitle, rightX + 14f, goalY + 36f, rightW - 24f, 44f, 16, Skills16Milk, skills16Bold, TextAnchor.UpperLeft, true);
-                Skills16Fill(rightX + 14f, goalY + 86f, rightW - 28f, 7f, Skills16Track);
-                if (skills16GoalFill > 0f)
-                    Skills16Fill(rightX + 14f, goalY + 86f, (rightW - 28f) * Mathf.Clamp01(skills16GoalFill), 7f, Skills16Gold);
-                Skills16Text(skills16GoalBody, rightX + 14f, goalY + 100f, rightW - 24f, 44f, 13, Skills16Mint, skills16Bold, TextAnchor.UpperLeft, true);
-                Skills16Text(Pad16.Text(skills16GoalHint), rightX + 14f, goalY + 144f, rightW - 24f, 48f, 13, Skills16Muted, skills16Normal, TextAnchor.UpperLeft, true);
-
-                // Footer
-                Skills16Fill(left + 28f, top + tall - 62f, wide - 56f, 1f, Skills16Muted);
-                Skills16Text("Titles every 20 pts   ·   Stamina & strength fade after 3 idle days",
-                    left + 28f, top + tall - 52f, wide - 220f, 36f, 13, Skills16Muted, skills16Normal, TextAnchor.MiddleLeft);
-
-                bool hover = closeRect.Contains(Event.current.mousePosition);
-                Skills16Fill(closeRect.x, closeRect.y, closeRect.width, closeRect.height, hover ? Skills16Milk : Skills16Btn);
-                Skills16Text("CLOSE", closeRect.x, closeRect.y, closeRect.width, closeRect.height, 15, hover ? Skills16Ink : Skills16Milk, skills16Bold, TextAnchor.MiddleCenter);
-            }
-
-            if (GUI.Button(closeRect, GUIContent.none, GUIStyle.none))
                 Skills16ClosePage();
+                return;
+            }
+            var root = i3Skills.Root;
+            var summary = root.Q<Label>("summary");
+            var list = root.Q("skills-list");
+            var ranks = new Label[Skills16Count];
+            var scores = new Label[Skills16Count];
+            var effects = new Label[Skills16Count];
+            var notes = new Label[Skills16Count];
+            var bars = new ProgressBar[Skills16Count];
+            for (int i = 0; i < Skills16Count; i++)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("skill-row");
+                list.Add(row);
+                row.Add(new Label(Skills16Names[i]));
+                Label AddLabel(string style)
+                {
+                    var label = new Label();
+                    label.AddToClassList(style);
+                    row.Add(label);
+                    return label;
+                }
+                ranks[i] = AddLabel("rank");
+                scores[i] = AddLabel("score");
+                effects[i] = AddLabel("effect");
+                notes[i] = AddLabel("note");
+                bars[i] = new ProgressBar { highValue = 100f };
+                row.Add(bars[i]);
+                for (int n = 1; n <= 4; n++)
+                {
+                    var notch = new VisualElement();
+                    notch.AddToClassList("notch");
+                    notch.style.left = Length.Percent(n * 20);
+                    row.Add(notch);
+                }
+            }
+            var records = root.Q("records");
+            var daily = new Label[skills16BestLines.Length];
+            for (int i = 0; i < daily.Length; i++)
+            {
+                daily[i] = new Label();
+                records.Add(daily[i]);
+            }
+            var title = root.Q<Label>("goal-title");
+            var progress = root.Q<ProgressBar>("goal-progress");
+            var body = root.Q<Label>("goal-body");
+            var hint = root.Q<Label>("goal-hint");
+            i3Skills.Refresh = () =>
+            {
+                if (skills16UiDirty)
+                {
+                    Skills16RefreshPageText();
+                    I3Menu.Text(summary, skills16HeaderSub);
+                    for (int i = 0; i < Skills16Count; i++)
+                    {
+                        I3Menu.Text(ranks[i], skills16RowTitle[i]);
+                        I3Menu.Text(scores[i], skills16RowScore[i]);
+                        I3Menu.Text(effects[i], skills16RowFx[i]);
+                        I3Menu.Text(notes[i], skills16RowNote[i]);
+                        bars[i].value = skills16Val[i];
+                        list[i].EnableInClassList("mastered", skills16Val[i] >= 100f);
+                    }
+                    for (int i = 0; i < daily.Length; i++) I3Menu.Text(daily[i], skills16BestLines[i]);
+                    I3Menu.Text(title, skills16GoalTitle);
+                    I3Menu.Text(body, skills16GoalBody);
+                    progress.value = skills16GoalFill;
+                }
+                I3Menu.Text(hint, Pad16.Text(skills16GoalHint));
+            };
+            i3Skills.Sync();
+            i3Skills.Bind("close", Skills16ClosePage).Focus();
         }
 
         void Skills16RefreshPageText()
@@ -283,14 +260,14 @@ namespace Amherst
             GUI.color = Color.white;
         }
 
-        void Skills16Text(string s, float x, float y, float w, float h, int size, Color color, Font font, TextAnchor align, bool wrap = false)
+        void Skills16Text(string s, float x, float y, float w, float h, int size, Color color, Font font, TextAnchor align)
         {
             if (skills16Label == null) return;
             skills16Label.font = font != null ? font : skills16Normal;
             skills16Label.fontSize = size;
             skills16Label.alignment = align;
             skills16Label.normal.textColor = color;
-            skills16Label.wordWrap = wrap;
+            skills16Label.wordWrap = false;
             GUI.Label(new Rect(x, y, w, h), s ?? "", skills16Label);
         }
     }

@@ -42,7 +42,7 @@ namespace Amherst
     [DefaultExecutionOrder(80)]
     public sealed partial class Side15Host:MonoBehaviour
     {
-        const string Side15SaveKey="amherst.sidejobs.v1";
+        internal const string Side15SaveKey="amherst.sidejobs.v1";
         const Key Side15TaxiKey=Key.Digit5,Side15FoodKey=Key.Digit6,Side15StatsKey=Key.Digit7,Side15RaceKey=Key.Digit8,Side15QuitKey=Key.Digit9;
         const float Side15HoldNeed=.55f;
         static Side15Host side15Live;
@@ -94,7 +94,7 @@ namespace Amherst
             side15Bold=Resources.Load<Font>("barlow800");
             side15Dot=Side15MakeDot();
             side15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset(),wordWrap=false};
-            if(!Valley.Testing)Side15Load();
+            Side15Load();
         }
 
         void Update(){
@@ -107,10 +107,8 @@ namespace Amherst
             if(side15Fault||!side15Ready)return;
             try{
                 Side15DrawWorld();
-                if(!Valley.Testing){
-                    side15SaveClock+=Valley.RealDt;
-                    if(side15SaveClock>12){side15SaveClock=0;Side15Save();}
-                }
+                side15SaveClock+=Valley.RealDt;
+                if(side15SaveClock>12){side15SaveClock=0;Side15Save();}
             }catch(Exception e){Side15Fail(e);}
         }
 
@@ -120,8 +118,8 @@ namespace Amherst
             catch(Exception e){Side15Fail(e);}
         }
 
-        void OnApplicationQuit(){if(!Valley.Testing)Side15Save();}
-        void OnApplicationFocus(bool focus){if(!focus&&!Valley.Testing)Side15Save();}
+        void OnApplicationQuit(){Side15Save();}
+        void OnApplicationFocus(bool focus){if(!focus)Side15Save();}
 
         void OnDestroy(){
             Side15Dispose();
@@ -343,7 +341,7 @@ namespace Amherst
         void Side15Dispose(){
             Side15RestoreTime();
             if(side15HeldCam&&side15Game!=null){side15Game.Side15FreeCam();side15HeldCam=false;}
-            if(!Valley.Testing)Side15Save();
+            Side15Save();
             Side15DropRamps();
             Side15Drop(ref side15Glow);Side15Drop(ref side15Body);Side15Drop(ref side15WheelMat);Side15Drop(ref side15Wood);
             for(int i=0;i<side15Paint.Length;i++)Side15Drop(ref side15Paint[i]);
@@ -362,9 +360,9 @@ namespace Amherst
         static void Side15DropMesh(ref Mesh m){if(m){Object.Destroy(m);m=null;}}
 
         void Side15Save(){
-            if(Valley.Testing||!side15Ready)return;
-            PlayerPrefs.SetString(Side15SaveKey,Side15SaveText());
-            PlayerPrefs.Save();
+            if(!side15Ready)return;
+            Homecoming.U4Save.Set(Side15SaveKey,Side15SaveText());
+            Homecoming.U4Save.Flush();
         }
         string Side15SaveText(){
             var inv=CultureInfo.InvariantCulture;
@@ -375,7 +373,7 @@ namespace Amherst
             var won=new char[6];
             for(int i=0;i<6;i++)won[i]=side15RaceWon[i]!=0?'1':'0';
             string best="";
-            for(int i=0;i<6;i++){if(i>0)best+=",";best+=side15Best[i].ToString("0.###",inv);}
+            for(int i=0;i<6;i++){if(i>0)best+=",";best+=side15Best[i].ToString("R",inv);}
             return side15Fares+"|"+side15Foods+"|"+side15RaceWins+"|"+side15JumpsFound+"|"+side15FindsFound+"|"+side15StuntPays+"|"+side15BestCombo
                 +"|"+side15TaxiStreak+"|"+side15FoodStreak+"|"+new string(bits)+"|"+new string(jumps)+"|"+new string(won)+"|"+best
                 +"|"+side15SetPaid[0]+side15SetPaid[1]+side15SetPaid[2]+side15SetPaid[3]+side15SetPaid[4]
@@ -383,8 +381,8 @@ namespace Amherst
         }
 
         void Side15Load(){
-            if(!PlayerPrefs.HasKey(Side15SaveKey))return;
-            Side15LoadText(PlayerPrefs.GetString(Side15SaveKey,""));
+            if(Homecoming.U4Save.Get(Side15SaveKey)==null)return;
+            Side15LoadText(Homecoming.U4Save.Get(Side15SaveKey));
         }
         void Side15LoadText(string text){
             if(string.IsNullOrEmpty(text))return;

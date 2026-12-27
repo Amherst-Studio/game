@@ -4,8 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 // Homes after dark: which record-built houses and windows are lit as the evening goes on, the porch lamp beside
-// each front door, and the warm light both throw on wall, porch, steps and ground. -nonighthomes turns it off
-// (together with the extra street lamps and the softer moonlight).
+// each front door, and the warm light both throw on wall, porch, steps and ground.
 namespace Amherst {
     // One source of spilled light. Kind 0 is a ground floor window, 1 a porch lamp.
     internal struct HomeLight {
@@ -55,16 +54,16 @@ namespace Amherst {
         Vector3 homeShare;
 
         void HomesInit(){
-            homesOn=!Valley.Off("nighthomes")&&!Valley.Off(Valley.Sys.Night);
+            homesOn=!Valley.Failed("night");
             if(!homesOn)return;
-            var homeSpill=Valley.NewMaterial("HomeSpill");
-            if(!homeSpill||!homeSpill.shader.isSupported){homesOn=false;return;}
-            homeWashes=new EffectCards(homeSpill,EffectCards.Shape.Pool);
+            var homeSpill=Resources.Load<Material>("Fx/HomeSpill");
+            if(!homeSpill||!homeSpill.shader.isSupported){Debug.LogError("AMHERST night: HomeSpill material missing or unsupported");homesOn=false;return;}
+            homeWashes=new EffectCards(new Material(homeSpill){enableInstancing=true},EffectCards.Shape.Pool);
             homeRoot=new GameObject("Porch lamps");
             homeLights=new Light[HomeRealLights];
             for(int i=0;i<HomeRealLights;i++){
                 var go=new GameObject("Porch lamp "+i);go.transform.SetParent(homeRoot.transform,false);
-                var light=go.AddComponent<Light>().Unbounced();light.type=LightType.Spot;
+                var light=go.AddComponent<Light>();light.type=LightType.Spot;
                 light.spotAngle=165;light.innerSpotAngle=80;light.range=6.5f;
                 light.color=new Color(1,.68f,.36f);light.useColorTemperature=false;light.shadows=LightShadows.None;
                 light.intensity=0;light.enabled=false;
@@ -92,7 +91,7 @@ namespace Amherst {
             // than the outer pool so it stays close to the window or porch.
             var side=Vector3.Cross(Vector3.up,ahead).normalized;
             float fog=Mathf.Exp(-Vector3.Distance(at,Valley.CamPos)*Valley.FogDensity);
-            var tint=new Color(colour.x,colour.y,colour.z,fog*Mathf.Min(back,1)*1.6f);
+            colour*=LitGlow.AtNight;var tint=new Color(colour.x,colour.y,colour.z,fog*Mathf.Min(back,1)*1.6f);
             float width=radius*.55f;
             homeWashes.Quad(at,side*width,Vector3.up*width,tint);
             var centre=at+ahead*(radius*.34f);
@@ -258,7 +257,7 @@ namespace Amherst {
             var centre=local+Vector3.up*(height*.5f);
             float above=centre.y-ground;
             byte rank=HomeHours.Rank(HomeHouse(cell,building),HomeWindow(cell,centre,above));
-            if(name.StartsWith("storefront")&&!Valley.Off("shopfronts"))rank=HomeHours.Shop;
+            if(name.StartsWith("storefront"))rank=HomeHours.Shop;
             if(above<3)homeFound.Add(new HomeLight{kind=0,size=width,ahead=ahead,at=foot+Vector3.up*(height*.5f),rank=rank});
             return rank;
         }

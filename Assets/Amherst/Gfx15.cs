@@ -8,10 +8,7 @@ using UnityEngine.Rendering.Universal;
 // Graphics options: presets, the parts they switch, saving, the first choice by graphics card.
 //   -gfx low|medium|high|ultra    a preset for one run (nothing is saved)
 //   -gfxSet upscaler=unity.stp,mode=2,gi=1    single options on top of it
-//   -gfxTune key=v,key=v          any number of the look (Gfx15Look.cs) for one run
-//   -nogfx15                      the game as it was before
-// Gfx15Upscale.cs holds the upscalers, Gfx15Look.cs the light and
-// colour, Gfx15Menu.cs the page in the pause menu, Gfx15Bench.cs the measuring.
+//   -gfxTune key=v,key=v          tuning for systems that still use G15
 namespace Amherst
 {
     [Serializable] sealed class Gfx15Options
@@ -43,19 +40,62 @@ namespace Amherst
     }
     public sealed partial class Homecoming
     {
+        static string Gfx15Word(string flag){
+            var line=Environment.GetCommandLineArgs();
+            int at=Array.FindIndex(line,a=>string.Equals(a,flag,StringComparison.OrdinalIgnoreCase));
+            return at>=0&&at+1<line.Length?line[at+1]:null;
+        }
+
+        // Changes one thing by name and returns what it was. Used by the bench and by -gfxTune.
+        float Gfx15Key(string key,float v){
+            float old;
+            int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
+            switch(key){
+                case "size":return Turn(ref gfx15.size,Mathf.Clamp((int)v,-1,3));
+                case "mode":return Turn(ref gfx15.mode,Mathf.Clamp((int)v,0,5));
+                case "gi":return Turn(ref gfx15.gi,Mathf.Clamp((int)v,0,2));
+                case "reflect":return Turn(ref gfx15.reflect,Mathf.Clamp((int)v,0,2));
+                case "shadows":return Turn(ref gfx15.shadow,Mathf.Clamp((int)v,0,3));
+                case "plants":return Turn(ref gfx15.plants,Mathf.Clamp((int)v,0,2));
+                case "sharp":old=gfx15.sharp;gfx15.sharp=Mathf.Clamp01(v);Gfx15Apply();return old;
+                case "fov":old=gfx15.fov;gfx15.fov=v;return old;
+                case "up":{                        // number in the list of upscalers this computer has
+                    old=Gfx15Index();
+                    if(v>=0&&v<gfx15Upscalers.Count)gfx15.upscaler=gfx15Upscalers[(int)v].id;
+                    Gfx15Apply();return old;}
+                case "gfx":{                       // a whole preset; undone by the preset number only
+                    old=gfx15.preset;if(v>=0&&v<4)Gfx15Preset(gfx15,(int)v);Gfx15Apply();return old;}
+                case "sync":return Turn(ref gfx15.sync,Mathf.Clamp((int)v,0,2));
+                case "limit":return Turn(ref gfx15.limit,(int)v);
+                case "photo":old=cleanFrame?1:0;cleanFrame=v>.5f;return old;
+                case "bloom":{
+                    var profile=rig.Day.profile;
+                    if(!profile.TryGet<Bloom>(out var bloom))return 0;
+                    old=bloom.active?1:0;
+                    bloom.active=v>.5f;
+                    return old;}
+                case "shadow":old=sun.shadows==LightShadows.None?0:1;sun.shadows=v>.5f?LightShadows.Soft:LightShadows.None;return old;
+                case "trees":old=town.testHideTrees?0:1;town.testHideTrees=v<.5f;return old;
+                case "distance":old=town.testHideDistance?0:1;town.testHideDistance=v<.5f;return old;
+                case "aa":
+                case "taa":return Turn(ref gfx15.aa,Mathf.Clamp((int)v,0,Gfx15AA.Length-1));
+                case "quality":old=Valley.Quality;Valley.Quality=v;return old;
+            }
+            // Set a remaining G15 parameter by name.
+            if(key.StartsWith("@",StringComparison.Ordinal)){old=G15.Set(key.Substring(1),v);Gfx15Apply();return old;}
+            Debug.LogWarning("AMHERST gfx: no key "+key);
+            return v;
+        }
+
         const string Gfx15Save="amherst.gfx15.v1";
         internal static readonly string[] Gfx15Presets={"Low","Medium","High","Ultra","Custom"};
         Gfx15Options gfx15=new Gfx15Options();
         bool gfx15On,gfx15Pinned;       // pinned: from the command line, not to be saved
         Volume gfx15Volume;
         ScreenSpaceReflectionVolumeSettings gfx15Mirror;
-        Bloom gfx15Bloom;
-        DepthOfField gfx15Focus;
-        ColorAdjustments gfx15Grade;
-        ShadowsMidtonesHighlights gfx15Shade;
 
         void Gfx15PlayStart(){
-            if(Valley.Headless||Valley.Off("gfx15")||lens==null)return;
+            if(Valley.Headless||lens==null)return;
             G15.Read(Gfx15Word("-gfxTune"));
             gfx15Asset=GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if(!gfx15Asset||!lensData)return;
@@ -65,13 +105,8 @@ namespace Amherst
             gfx15Volume=go.AddComponent<Volume>();gfx15Volume.isGlobal=true;gfx15Volume.priority=200;
             var profile=gfx15Volume.profile;
             gfx15Mirror=profile.Add<ScreenSpaceReflectionVolumeSettings>();
-            Town.TownLight.Mirrors(gfx15Mirror);
-            gfx15Bloom=profile.Add<Bloom>();
-            gfx15Focus=profile.Add<DepthOfField>();
-            gfx15Grade=profile.Add<ColorAdjustments>();
-            gfx15Shade=profile.Add<ShadowsMidtonesHighlights>();
+            gfx15Mirror.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
             gfx15On=true;
-            Gfx15LookStart();
             Gfx15Apply();
             Debug.Log($"AMHERST gfx ready: {Gfx15Line()}, upscalers {string.Join(", ",gfx15Upscalers.ConvertAll(u=>u.name+" ("+u.id+")"))}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB, {SystemInfo.graphicsDeviceType}");
         }
@@ -138,39 +173,35 @@ namespace Amherst
         void Gfx15Apply(){
             if(!gfx15On)return;
             var o=gfx15;
-            bounceLight.enabled.Override(!Valley.Off("bounce")&&o.gi>0);
+            bounceLight.enabled.Override(o.gi>0);
             bounceLight.ApplyPreset(o.gi==2?SurfaceCacheGIVolumeOverride.PresetQuality.Medium:SurfaceCacheGIVolumeOverride.PresetQuality.Low);
             // With the volume off and the feature still active, URP hands every surface a black light map (SurfaceCacheZeroGIPass).
             // With the feature off as well, the ordinary sky light fills the shade.
-            bool shade18=New18.On(New18.Shade);
             foreach(var part in gfx15Asset.rendererDataList)if(part!=null)foreach(var feature in part.rendererFeatures)
-                if(feature is SurfaceCacheGIRendererFeature)feature.SetActive(!shade18||bounceLight.enabled.value);
+                if(feature is SurfaceCacheGIRendererFeature)feature.SetActive(bounceLight.enabled.value);
             // The depth of everything solid is drawn first in any case, for contact shade and bounced light. With depth priming only
             // the front surface is lit then: leaves lie in many layers, and each layer looked up the bounced light.
-            if(gfx15Asset.scriptableRenderer is UniversalRenderer drawer)drawer.depthPrimingMode=G15.Get("priming",1)>.5f?DepthPrimingMode.Auto:DepthPrimingMode.Disabled;
-            RenderSettings.ambientIntensity=o.gi>0?1:G15.Get("ambient",shade18?1:2.2f);DynamicGI.UpdateEnvironment();
-            bounceLight.volumeDistanceFallback.Override(G15.Get("giFar",1)>0);
-            bounceLight.volumeSize.Override(G15.Get("giSize",256));bounceLight.volumeCascadeCount.Override((int)G15.Get("giCascades",4));
-            float dial=G15.Get("giLook",0);if(dial>0)bounceLight.screenFilteringLookupSampleCount.Override((int)dial);
-            dial=G15.Get("giClean",0);if(dial>0)bounceLight.screenFilteringDenoisingPassCount.Override((int)dial);
-            dial=G15.Get("giRays",0);if(dial>0)bounceLight.lightTransportSampleCount.Override((int)dial);
-            dial=G15.Get("giGrid",0);if(dial>0)bounceLight.volumeResolution.Override((int)dial);
-            gfx15Mirror.mode.Override(o.reflect==0||Valley.Off("mirrors")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
-                Valley.Off("townglass")?ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly:
+            if(gfx15Asset.scriptableRenderer is UniversalRenderer drawer)drawer.depthPrimingMode=DepthPrimingMode.Auto;
+            RenderSettings.ambientIntensity=1;DynamicGI.UpdateEnvironment();
+            bounceLight.volumeDistanceFallback.Override(true);
+            bounceLight.volumeSize.Override(256);bounceLight.volumeCascadeCount.Override(4);
+            // Unity's manual (surface-cache-gi/troubleshoot) on black patches while the camera moves fast: raise the defrag count. At the preset's 2 to 4, a
+            // drive through town left walls, kerbs and people black; at 16 they are lit.
+            bounceLight.lightTransportDefragCount.Override(16);
+            gfx15Mirror.mode.Override(o.reflect==0?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);
-            gfx15Asset.shadowDistance=G15.Get("shadowFar",Gfx15ShadowFar[o.shadow]);
+            gfx15Asset.shadowDistance=Gfx15ShadowFar[o.shadow];
             gfx15Asset.mainLightShadowmapResolution=Gfx15ShadowSize[o.shadow];
-            gfx15Asset.shadowCascadeCount=(int)G15.Get("cascades",o.shadow==0?2:4);
+            gfx15Asset.shadowCascadeCount=o.shadow==0?2:4;
             gfx15Asset.cascade2Split=.22f;
             gfx15Asset.cascade4Split=o.shadow<2?new Vector3(.062f,.165f,.42f):new Vector3(.045f,.13f,.38f);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;
-            Neighborhood.gfx15Leaf=(o.plants==0?3.5f:o.plants==1?1.6f:1)*G15.Get("leafNear",1);      // 2: trees change to simpler shapes at 70 % of the distance
+            Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;      // 2: trees change to simpler shapes at 70 % of the distance
             Neighborhood.gfx15Far=o.plants==0?.4f:1;
             Neighborhood.gfx15Thin=o.plants==0?2:o.plants==1?3:4;
             Neighborhood.gfx15Reach=o.plants==0?.6f:o.plants==1?.8f:1;
             town.Pace17Trees(o.trees>0?o.trees-1:o.preset<4?o.preset:Gfx15Guess());
-            Gfx15LookApply();
             Gfx15Size();
             Gfx15Upscale();
             Gfx15Pace();
@@ -195,7 +226,7 @@ namespace Amherst
             paceDisplay=gfx15.sync==1;
             if(paceDisplay)lastSync=0;else QualitySettings.vSyncCount=gfx15.sync==2?1:0;
             Application.targetFrameRate=gfx15.sync==0&&gfx15.limit>0?gfx15.limit:-1;
-            governorOff=Valley.Has("-quality")||Valley.Off("governor");
+            governorOff=Valley.Has("-quality");
         }
         partial void PlayCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled){
             if(!gfx15On||view>3||Mathf.Abs(gfx15.fov)<.5f)return;
@@ -204,7 +235,6 @@ namespace Amherst
         void Gfx15PlayLate(float dt){
             if(!gfx15On)return;
             if(Valley.Quality>gfx15.crowd&&!Valley.Has("-quality"))Valley.Quality=gfx15.crowd;
-            Gfx15LookFrame();
             if(gfx15Pipeline!=RenderPipelineManager.currentPipeline){Gfx15BindPipeline();Gfx15Upscale();}
         }
     }

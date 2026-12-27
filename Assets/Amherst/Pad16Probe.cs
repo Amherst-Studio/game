@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using UnityEngine.UIElements;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
@@ -246,10 +247,10 @@ namespace Amherst
             yield return Pad16WaitSec(.2f);
             Pad16Line(game.Pad16Pinned,"set pin",game.Pad16Page,moved);
 
-            pad16Focus.Pad16Cursor=new Vector2(80,90);
+            game.I5aFocusFinder();
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.25f);
-            Pad16Line(pad16Focus.pad16Keyboard,"on-screen keyboard",pad16Focus.pad16Keyboard?1:0,1);
+            Pad16Line(game.I5aKeyboardOpen,"on-screen keyboard",game.I5aKeyboardOpen?1:0,1);
             yield return Pad16Shot("keyboard");
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.08f);
@@ -264,8 +265,7 @@ namespace Amherst
             yield return Pad16Dpad(0,1);      // up from the top row wraps to the last one: OK
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.15f);
-            Pad16Line(!pad16Focus.pad16Keyboard,"keyboard OK is reachable",pad16Focus.pad16Keyboard?1:0,0);
-            if(pad16Focus.pad16Keyboard)pad16Focus.pad16Keyboard=false;
+            Pad16Line(!game.I5aKeyboardOpen,"keyboard OK is reachable",game.I5aKeyboardOpen?1:0,0);
             game.Pad16Typing=false;
             yield return Pad16View();
             yield return Pad16WaitSec(.3f);
@@ -285,15 +285,34 @@ namespace Amherst
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.2f);
             Pad16Line(!pad16Settings&&game.Pad16Page==3,"B leaves the controller settings first",pad16Settings?1:0,game.Pad16Page);
-            int seen=0;string first=pad16Focus.Pad16HotLabel;
-            for(int i=0;i<10;i++){
-                yield return Pad16Dpad(1,0);
-                yield return Pad16WaitSec(.12f);
-                if(pad16Focus.Pad16HotLabel!=first)seen++;
+            int seen=0;
+            if(game.I2FocusedMenuButton=="resume")seen++;
+            yield return Pad16Dpad(1,0);
+            yield return Pad16WaitSec(.12f);
+            if(game.I2FocusedMenuButton=="journal")seen++;
+            yield return Pad16Dpad(1,0);
+            yield return Pad16WaitSec(.12f);
+            if(game.I2FocusedMenuButton=="quit")seen++;
+            Pad16Line(seen==3,"Toolkit pause focus moves across all three actions",seen,3);
+            if(game.I2ProbeGraphics()){
+                Pad16Line(game.I2FocusedMenuButton=="graphics-link","graphics button takes focus",game.Pad16Page,3);
+            }
+            if(game.I2FocusedMenuButton=="graphics-link"){
+                yield return null;
+                yield return Pad16Tap(south:true);
+                yield return Pad16WaitSec(.25f);
+                Pad16Line(game.Pad16Page==Valley.PagePlay&&game.I2FocusedMenuButton=="options-first",
+                    "A opens graphics and focuses the preset",game.Pad16Page,Valley.PagePlay);
+                if(game.Pad16Page==Valley.PagePlay){
+                    yield return Pad16Tap(east:true);
+                    yield return Pad16WaitSec(.25f);
+                    Pad16Line(game.Pad16Page==3&&game.I2FocusedMenuButton=="resume",
+                        "B returns from graphics to pause",game.Pad16Page,3);
+                }
             }
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.25f);
-            Pad16Line(seen>=2&&game.Pad16Page==0,"pause focus and back",seen,game.Pad16Page);
+            Pad16Line(seen==3&&game.Pad16Page==0,"pause focus and back",seen,game.Pad16Page);
 
             yield return Pad16Menu();
             yield return Pad16WaitSec(.25f);
@@ -690,15 +709,11 @@ namespace Amherst
             pad16Focus.Pad16Cursor=new Vector2(500,300);
             game.Pad16Page=31;
             yield return Pad16WaitSec(.3f);
-            yield return Pad16Tap(south:true);
-            yield return Pad16WaitSec(.2f);
-            Pad16Line(!pad16Focus.pad16Keyboard,"A with a stale map cursor opens no keyboard",pad16Focus.pad16Keyboard?1:0,0);
-            pad16Focus.pad16Keyboard=false;
-            yield return Pad16Seek("BACK");
+            Pad16Line(game.I2FocusedMenuButton=="coop-back","co-op BACK takes focus",game.Pad16Page,31);
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.3f);
-            Pad16Line(!pad16Focus.pad16Keyboard&&game.Pad16Page==3,"co-op BACK works",pad16Focus.pad16Keyboard?1:0,game.Pad16Page);
-            pad16Focus.pad16Keyboard=false;
+            Pad16Line(!game.I5aKeyboardOpen,"A with a stale map cursor opens no keyboard",game.I5aKeyboardOpen?1:0,0);
+            Pad16Line(!game.I5aKeyboardOpen&&game.Pad16Page==3,"co-op BACK works",game.I5aKeyboardOpen?1:0,game.Pad16Page);
         }
 
         // Numbered questions, asked while in the car, answered from the wheel.
@@ -1038,6 +1053,15 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal void I5aFocusFinder()=>i5aFinder.Focus();
+        internal bool I5aKeyboardOpen=>i5aEditing!=null;
+        internal string I2FocusedMenuButton=>(i2Root?.panel?.focusController.focusedElement as UnityEngine.UIElements.Button)?.name;
+        internal bool I2ProbeGraphics(){
+            if(!I2GraphicsAvailable)return false;
+            i2Root?.Q<UnityEngine.UIElements.Button>("graphics-link")?.Focus();
+            return true;
+        }
+
         internal bool Pad16Offer(){
             if(missions13==null)return false;
             for(int i=0;i<missions13HasStart.Length;i++)if(missions13HasStart[i]&&Missions13Waiting(i)){Missions13Ask(i);return true;}

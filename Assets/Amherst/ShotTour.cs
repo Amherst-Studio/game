@@ -101,7 +101,7 @@ namespace Amherst
                 int weatherIndex=sky=="clear"||sky=="fair"?0:sky=="cloud"||sky=="overcast"?1:sky=="rain"?2:sky=="mist"||sky=="fog"?3:-1;
                 if(weatherIndex<0)weatherIndex=Mathf.Clamp(Mathf.RoundToInt(Number(8)),0,3);
                 string mode=f[9].ToLowerInvariant();
-                Require(mode=="drive"||mode=="seat"||mode=="walk"||mode=="free","shot list line "+number+" mode must be drive, seat, walk or free");
+                Require(mode=="drive"||mode=="seat"||mode=="walk"||mode=="free"||mode=="run","shot list line "+number+" mode must be drive, seat, walk, free or run");
                 string name=f[0];
                 foreach(char c in Path.GetInvalidFileNameChars())name=name.Replace(c,'-');
                 Require(name.Length>0,"shot list line "+number+" has no name");
@@ -110,6 +110,35 @@ namespace Amherst
                     weather=weatherIndex,settle=Mathf.Clamp(Number(10),0,120)});
             }
             return rows;
+        }
+        // Mode "run": the camera rides the streets from eye to aim at 28 m/s and 40 pictures a second, whatever a picture
+        // takes. At ten places of the second half it saves what a driver sees on the move, then the same places standing still.
+        // The long way there matters: the store of bounced light fills up on a drive.
+        IEnumerator RunShots(ShotRow row){
+            var way=RouteBetween(row.eye,row.aim);if(way==null||way.Count<2)way=new List<Vector2>{row.eye,row.aim};
+            var path=new List<Vector2>();float carry=0;
+            for(int i=1;i<way.Count;i++){
+                float len=Vector2.Distance(way[i-1],way[i]);
+                for(;carry<len;carry+=.7f)path.Add(Vector2.Lerp(way[i-1],way[i],carry/len));
+                carry-=len;
+            }
+            int last=path.Count-45;
+            void Stand(int i){
+                Vector2 at=path[i],to=path[i+43];float ground=data.Height(at);
+                if(i%28==0)Place(path[Mathf.Max(0,i-20)],Heading(to-at));
+                HoldCamera(new Vector3(at.x,ground+row.height,-at.y),new Vector3(to.x,data.Height(to)+row.height*.6f,-to.y),row.fov);
+            }
+            IEnumerator Save(string name){
+                yield return new WaitForEndOfFrame();
+                var image=CaptureView();File.WriteAllBytes(Path.Combine(TestFolder,row.name+"-"+name+".png"),image.EncodeToPNG());Destroy(image);
+            }
+            Time.captureDeltaTime=1f/40;
+            Stand(0);for(int i=0;i<120;i++)yield return null;
+            var places=new int[10];for(int i=0;i<10;i++)places[i]=last/2+(last-last/2)*(i+1)/10-1;
+            for(int i=1;i<last;i++){Stand(i);int k=Array.IndexOf(places,i);if(k>=0)yield return Save(k+"-moving");else yield return null;}
+            for(int k=0;k<10;k++){Stand(places[k]/28*28);Stand(places[k]);for(int n=0;n<200;n++)yield return null;yield return Save(k+"-still");}
+            Time.captureDeltaTime=0;
+            Debug.Log($"AMHERST shot {row.name} saved after {last*.7f:F0} m");
         }
         IEnumerator TakeShot(ShotRow row){
             ReleaseCamera();
@@ -145,6 +174,7 @@ namespace Amherst
                 HoldCamera(data.World(row.eye,row.height),data.World(row.aim,row.height*.35f),row.fov);
             }
             yield return Settle(24);
+            if(row.mode=="run"){yield return RunShots(row);yield break;}
             shotFrame.Clear();shotMain.Clear();shotGpu.Clear();
             float began=Valley.Time;
             int frames=0;
