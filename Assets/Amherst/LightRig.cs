@@ -18,7 +18,7 @@ namespace Amherst
         public Material ClearSky,GreySky;
         [Header("Light")]
         public float SunIntensity=6.28f;
-        public float MoonIntensity=.8f;
+        public float MoonIntensity=.2f;
         public float SunKelvin=5700,SunsetKelvin=2500,MoonKelvin=8000;
         [Tooltip("What an overcast sky leaves of the sun")] public float Overcast=.15f;
         [Header("Sky")]
