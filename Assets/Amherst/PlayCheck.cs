@@ -170,6 +170,7 @@ namespace Amherst
             "-missions13Probe",
             "-pad16Probe",
             "-parking17Probe",
+            "-police28Probe",
             "-radar15Probe",
             "-radio15Probe",
             "-rooms19Probe",
