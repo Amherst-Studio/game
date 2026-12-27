@@ -72,9 +72,11 @@ namespace Amherst.Net16 {
         readonly RandomNumberGenerator random=RandomNumberGenerator.Create();
         uint content,nonce;string myName="Player";
         Net16Address server;double joinStart,joinSent,searchSent;
-        struct Source{public uint Ip;public int Tries;public double Since;}
+        struct Source{public uint Ip,Nonce;public ulong Said;public int Tries;public double Since;}
         readonly Source[] wrong=new Source[32];int wrongAll;double wrongSince;
-        float strangers=60;double strangersAt;
+        // What people without a token are answered: separate allowances, so that one kind cannot use up another's.
+        struct Allowance{public float Left;public double At;}
+        Allowance searches,joins,locked;
         readonly List<uint> banned=new List<uint>();
 
         public Net16Session(INet16Link link){this.link=link;for(int i=0;i<MaxPeers;i++)Peers[i]=new Peer{Id=i};}
@@ -244,7 +246,7 @@ namespace Amherst.Net16 {
             int version=r.Byte(),kind=r.Byte();
             if(kind==KHello){if(State==Net16State.Hosting)Hello(from,r,version);return;}
             if(kind==KFind){
-                if(State==Net16State.Hosting&&Stranger()){
+                if(State==Net16State.Hosting&&Take(ref searches)){
                     uint theirs=r.U32();if(!r.Ok)return;
                     var w=control.Reset();Header(w,KHere);w.Byte(Dedicated?Math.Max(0,Count-1):Count);w.Bool(theirs==content&&version==Version);w.Text(myName,NameLength);
                     link.Send(from,w.Data,w.Length);
@@ -291,37 +293,41 @@ namespace Amherst.Net16 {
             if(r.U32()!=p.Token||!r.Ok){Blame(from);return;}
             Data(p,r,n);
         }
-        bool Stranger(){
-            strangers=Math.Min(60,strangers+(float)Math.Max(0,Now-strangersAt)*30);strangersAt=Now;
-            if(strangers<1)return false;strangers--;return true;
+        bool Take(ref Allowance a){
+            a.Left=Math.Min(60,a.Left+(float)Math.Max(0,Now-a.At)*30);a.At=Now;
+            if(a.Left<1)return false;a.Left--;return true;
         }
         void Refuse(Net16Address to,uint theirNonce,Net16Reason why){
             var w=control.Reset();Header(w,KReject);w.U32(theirNonce);w.Byte((int)why);link.Send(to,w.Data,w.Length);
         }
         void Hello(Net16Address from,Net16Reader r,int version){
-            if(!Stranger())return;
-            // The code is compared before anything else is looked at.
-            int differ=0;for(int i=0;i<CodeLength;i++)differ|=r.Byte()^Code[i];
-            uint theirContent=r.U32(),theirNonce=r.U32();
-            if(!r.Ok)return;
-            if(Now-wrongSince>60){wrongSince=Now;wrongAll=0;}
             int slot=-1,oldest=0;
             for(int i=0;i<wrong.Length;i++){
                 if(wrong[i].Ip==from.Ip&&wrong[i].Tries>0){slot=i;break;}
                 if(wrong[i].Since<wrong[oldest].Since)oldest=i;
             }
             if(slot>=0&&Now-wrong[slot].Since>60)wrong[slot].Tries=0;
-            if(slot>=0&&wrong[slot].Tries>=5||wrongAll>=40){Refuse(from,theirNonce,Net16Reason.TooManyTries);return;}
+            // An address that has guessed too often uses up nothing that others need.
+            bool shut=slot>=0&&wrong[slot].Tries>=5;
+            if(!Take(ref shut?ref locked:ref joins))return;
+            // The code is compared before anything else is looked at.
+            int differ=0;ulong said=0;
+            for(int i=0;i<CodeLength;i++){int c=r.Byte();differ|=c^Code[i];said=said<<8|(byte)c;}
+            uint theirContent=r.U32(),theirNonce=r.U32();
+            if(!r.Ok)return;
+            if(shut){Refuse(from,theirNonce,Net16Reason.TooManyTries);return;}
             var existing=From(from);
             if(differ!=0){
-                // one try per nonce is counted, however often the datagram is resent
-                if(theirNonce!=lastWrongNonce){
-                    lastWrongNonce=theirNonce;wrongAll++;
+                if(Now-wrongSince>60){wrongSince=Now;wrongAll=0;}
+                // A resent datagram (same nonce, same code) is one try.
+                if(slot<0||wrong[slot].Nonce!=theirNonce||wrong[slot].Said!=said){
+                    wrongAll++;
                     if(slot<0){slot=oldest;wrong[slot]=new Source{Ip=from.Ip,Since=Now};}
                     else if(wrong[slot].Tries==0)wrong[slot].Since=Now;
-                    wrong[slot].Tries++;
+                    wrong[slot].Tries++;wrong[slot].Nonce=theirNonce;wrong[slot].Said=said;
                 }
-                Refuse(from,theirNonce,Net16Reason.WrongCode);return;
+                // The count over all addresses only changes the answer to a wrong code: it never shuts out the right one.
+                Refuse(from,theirNonce,wrongAll>40?Net16Reason.TooManyTries:Net16Reason.WrongCode);return;
             }
             if(banned.Contains(from.Ip)){Refuse(from,theirNonce,Net16Reason.Kicked);return;}
             if(version!=Version){Refuse(from,theirNonce,Net16Reason.Version);return;}
@@ -337,7 +343,7 @@ namespace Amherst.Net16 {
             }
             Refuse(from,theirNonce,Net16Reason.Full);
         }
-        uint lastWrongNonce;
+
         void Welcome(Peer p){
             var w=control.Reset();Header(w,KWelcome);w.U32(p.Nonce);w.Byte(p.Id);w.U32(p.Token);w.Text(myName,NameLength);
             link.Send(p.Address,w.Data,w.Length);
