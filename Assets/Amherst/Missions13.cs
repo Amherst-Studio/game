@@ -197,7 +197,7 @@ namespace Amherst
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool talkable=missions13Near>=0||Missions13Listener()>=0;
-            if(talkable&&walking&&!inspecting&&Held(Key.E))heading-=Time.deltaTime*2;
+            if(talkable&&walking&&!inspecting&&!Swim21Swimming&&Held(Key.E))heading-=Time.deltaTime*2;
             if(e.State==A13.State.Stopped){
                 if(Missions13Digit(0))Missions13Retry();
                 else if(Missions13Digit(1)&&!Coop16Ask(C16Quit,0))e.Quit();
