@@ -16,7 +16,7 @@ namespace Amherst
         Vector3 fromEye14,fromAim14,eye14,aim14;float fromFov14,fov14;
         int told14,talked14;float hazard14;
         const float SkipHold14=1.1f;
-        // The friend at the wheel: a copy of one of the travelers, seated.
+        // The friend at the wheel: Danny in his Highlander, a traveler in other rides.
         CastRig driver14;Transform driverSeat14;int driverId14=-1;float driverTime14;
 
         Matrix4x4 CarPose14(Neighbor c)=>c.crash8!=0?Crash8Pose(c):Matrix4x4.TRS(data.spans.Position(c.lane,c.deck,.012f),data.spans.Rotation(c.lane,Heading(c.forward),c.deck),Vector3.one);
@@ -292,18 +292,23 @@ namespace Amherst
             bool show=c!=null&&friend14!=null&&(aboard14||(c.lane-player).sqrMagnitude<48*48&&Valley.Visible(data.spans.Position(c.lane,c.deck,.9f),3));
             if(!show){if(driverSeat14!=null&&driverSeat14.gameObject.activeSelf)driverSeat14.gameObject.SetActive(false);return;}
             int want=friend14.drives.driver;
-            if(want<0||want>=travelers.Length)want=driverId14>=0&&driverId14!=traveler?driverId14:(traveler+1)%travelers.Length;
+            if(IsDanny14)want=Danny14;
+            else if(want<0||want>=travelers.Length)want=driverId14>=0&&driverId14!=traveler?driverId14:(traveler+1)%travelers.Length;
             if(driver14==null||driverId14!=want){
                 CabinDispose14();
                 driverSeat14=new GameObject("Friend at the wheel").transform;
-                driver14=new CastRig(want,driverSeat14);driver14.body.gameObject.SetActive(true);driverId14=want;
+                driver14=want==Danny14?new CastRig(people20.source.hero.prefab,driverSeat14,0):new CastRig(want,driverSeat14);
+                if(want==Danny14)DressDanny14(driver14);
+                driver14.body.gameObject.SetActive(true);driverId14=want;
             }
             if(!driverSeat14.gameObject.activeSelf)driverSeat14.gameObject.SetActive(true);
             var rig=driver14;
             var pose=CarPose14(c);var turn=pose.rotation;
             Vector3 right=turn*Vector3.right,up=turn*Vector3.up,ahead=turn*Vector3.forward;
             driverSeat14.localScale=Vector3.one*body14.driverSize;
-            driverSeat14.SetPositionAndRotation(pose.MultiplyPoint3x4(body14.driverSeat),turn*Quaternion.Euler(-6,0,0));
+            var seat=body14.driverSeat;
+            if(want==Danny14)seat+=new Vector3(0,-.025f,.035f);
+            driverSeat14.SetPositionAndRotation(pose.MultiplyPoint3x4(seat),turn*Quaternion.Euler(-6,0,0));
             driverTime14=Mathf.Repeat(driverTime14+dt,rig.seat.duration);
             rig.body.localPosition=Vector3.zero;
             rig.seat.Apply(driverTime14/rig.seat.duration,1,.32f);
@@ -312,7 +317,7 @@ namespace Amherst
             // Eyes on the road; a glance across when there is something to say.
             glance14=Mathf.MoveTowards(glance14,aboard14&&sayTime14<Mathf.Min(1.6f,sayLong14)&&!rear14?1:0,dt*2.6f);
             float g=glance14*glance14*(3-2*glance14);
-            rig.head.rotation=Quaternion.AngleAxis(38*g,up)*Quaternion.AngleAxis(4,right)*rig.head.rotation;
+            rig.head.rotation=Quaternion.AngleAxis(38*g,up)*Quaternion.AngleAxis(want==Danny14?-15:4,right)*rig.head.rotation;
             float steer=0;
             if(track14!=null&&!stand14){
                 track14.Sample(s14+3.2f,out float then,out _,out _);track14.Sample(s14,out float now,out _,out _);
@@ -323,12 +328,16 @@ namespace Amherst
             var hub=pose.MultiplyPoint3x4(body14.wheel);
             // As far forward as the arms need to hold the wheel, with the head kept level.
             for(int k=0;k<2;k++){
-                float need=Mathf.Clamp(Mathf.Max(Short14(rig.left,hub,frame,body14.wheelSize),Short14(rig.right,hub,frame,body14.wheelSize))/.40f*Mathf.Rad2Deg,0,16);
+                float reach=Short14(rig.right,hub,frame,body14.wheelSize);
+                if(want!=Danny14)reach=Mathf.Max(reach,Short14(rig.left,hub,frame,body14.wheelSize));
+                float need=Mathf.Clamp(reach/.40f*Mathf.Rad2Deg,0,16);
                 if(need<.2f)break;
                 rig.spine.rotation=Quaternion.AngleAxis(need,right)*rig.spine.rotation;
                 rig.head.rotation=Quaternion.AngleAxis(-need*.8f,right)*rig.head.rotation;
             }
-            Hands14(rig.left,hub,frame,right,up,ahead,body14.wheelSize);Hands14(rig.right,hub,frame,right,up,ahead,body14.wheelSize);
+            if(want==Danny14)RestOnSill14(rig.left,pose);
+            else Hands14(rig.left,hub,frame,right,up,ahead,body14.wheelSize);
+            Hands14(rig.right,hub,frame,right,up,ahead,body14.wheelSize);
             for(int s=-1;s<=1;s+=2){
                 var side=s<0?rig.left:rig.right;
                 var foot=pose.MultiplyPoint3x4(new Vector3(body14.driverSeat.x+s*.12f,body14.driverSeat.y-.50f,body14.driverSeat.z+.62f));
@@ -362,6 +371,8 @@ namespace Amherst
         }
         void CabinDispose14(){
             if(driverSeat14!=null)Destroy(driverSeat14.gameObject);
+            if(dannyFace14)Destroy(dannyFace14);
+            if(dannyHair14)Destroy(dannyHair14);
             driverSeat14=null;driver14=null;driverId14=-1;
         }
     }
