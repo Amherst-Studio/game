@@ -205,7 +205,12 @@ namespace Amherst {
                     if(porch&&town.FrontFind22(K.Porch,origin,out var lamp)){
                         look=lamp.at;from=look+lamp.face*6-Vector3.up*.3f;
                         var p=lamp.Map+new Vector2(lamp.face.x,-lamp.face.z)*3;
-                        probeWalker=new Valley.Walker{map=p,pos=data.World(p)};probeWalks=true;
+                        // A real person: the sensor asks who is near, not what traffic must brake for.
+                        int slot=FolkSlot();
+                        if(slot>=0){
+                            var passer=FolkMake(slot,p,WorldData.Heading(lamp.Map-p));
+                            passer.jogger=false;passer.state=FolkState.Standing;passer.act=Doing.Bus;passer.face=lamp.Map;passer.clock=60;
+                        }
                     }
                     HoldCamera(from,look,shop?54:68);
                     for(int i=0;i<25;i++)yield return null;
@@ -235,8 +240,7 @@ namespace Amherst {
                         if(v==3){late=f.lights;FrontCheck22(late<evening,"windows go dark");}
                         if(v==4)FrontCheck22(f.lights>late,"windows come back before work");
                         if(porch){
-                            FrontCheck22(probeWalks&&f.porches>0&&town.FrontSensed22(look),"passer triggers the selected dark porch");
-                            probeWalks=false;
+                            FrontCheck22(f.porches>0&&town.FrontSensed22(look),"passer triggers the selected dark porch");
                         }
                     }
                     if(photos){yield return end;FrontPhoto22(name+"-"+v);}
@@ -244,6 +248,7 @@ namespace Amherst {
                         double delta=0;float last=town.frontFrame22.motion;
                         for(int i=0;i<120;i++){
                             yield return null;
+                            if(page!=0){Debug.Log("PROBE INFO front22 page "+page+" stopped the clock");page=0;}
                             var m=town.frontFrame22;
                             totalTicks+=m.ticks;allocated+=m.bytes;samples++;
                             peak=Mathf.Max(peak,m.instances);
@@ -253,7 +258,7 @@ namespace Amherst {
                     }
                 }
             }
-            probeWalks=false;ReleaseCamera();
+            ReleaseCamera();
             double mean=1000.0*totalTicks/Clock.Frequency/Math.Max(1,samples);
             double cold=1000.0*busyTicks/Clock.Frequency/Math.Max(1,busy);
             double attach=1000.0*town.frontAttachTicks22/Clock.Frequency;

@@ -210,12 +210,20 @@ namespace Amherst
             walking=true;ParkAside(downtown+Vector2.up*25,Vector2.down);Pose(1);
             HoldCamera(data.World(downtown,2.1f),data.World(downtown+Vector2.down*24,1.6f),54);
             yield return SeasonSettle22(70);
+            // The old fixed place is inside a wall since the streets have their real widths.
+            var ahead=Vector2.down;
+            if(ProbePavement22(downtown,out var walk22,out float bearing)){
+                ahead=Direction(bearing);downtown=walk22;
+                Place(downtown,bearing);
+                HoldCamera(data.World(downtown,2.1f),data.World(downtown+ahead*24,1.6f),54);
+                yield return SeasonSettle22(70);
+            }
             // The standalone probe can have started in a saved rainstorm.
             for(int i=0;i<1600&&s.water>0;i++)s.Climate(.05f);
             var breeze=Season22.Wind;
             float dry=s.water;
-            ReleaseCamera();Place(downtown,0);
-            HoldCamera(data.World(downtown,2.1f),data.World(downtown+Vector2.down*24,1.6f),54);
+            ReleaseCamera();Place(downtown,Heading(ahead));
+            HoldCamera(data.World(downtown,2.1f),data.World(downtown+ahead*24,1.6f),54);
             Valley.RequestWeather(2,true);
             for(int i=0;i<38;i++)yield return null;
             float part=s.water;
@@ -265,7 +273,8 @@ namespace Amherst
             if(course)yield return SeasonPass22(pool,stand,axis);
             ReleaseCamera();
             Valley.RequestHour(22,true);
-            Place(downtown,0);
+            Place(downtown,Heading(ahead));
+            HoldCamera(data.World(downtown,2.1f),data.World(downtown+ahead*24,1.6f),54);
             yield return SeasonSettle22(55);
             SeasonLine22(Valley.Night>.7f&&s.water>.9f&&s.mist==0,"wet night");
             yield return SeasonShot22("night");
@@ -289,7 +298,8 @@ namespace Amherst
             Place(beach,Heading(new Vector2(-.43f,-.903f)));
             walking=true;cruise=hood=onFootView=false;ParkAside(beach+Vector2.up*25,Vector2.down);
             Pose(1);
-            HoldCamera(data.World(beach,1.65f),data.World(beach,1.65f)+new Vector3(-15,-1,32),57);
+            // Beside the traveler, not inside the head.
+            HoldCamera(data.World(beach,1.65f)+new Vector3(1.6f,0,1.2f),data.World(beach,1.65f)+new Vector3(-15,-1,32),57);
             yield return SeasonSettle22(88);
             bool stale=false,pond=false;
             foreach(var q in s.ProbeSites()){
