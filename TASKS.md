@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Valley road cuts and boundary test (#109, #227 in workspace) | Codex | `Assets/Amherst/Handling.cs`, `Assets/StreamingAssets/Amherst/rural.json`, `Assets/Amherst/ShotTour.cs` | In progress |
 
 ## Grok-Build
 
