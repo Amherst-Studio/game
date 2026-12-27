@@ -2277,6 +2277,7 @@ MonoBehaviour:
   mid: {fileID: 4444933191209176860}
   cloth: {fileID: 0}
   female: 0
+  hero: 0
   looks:
   - {fileID: 2100000, guid: 579733ca47cdc4e78904228afb077f3f, type: 2}
   - {fileID: 2100000, guid: 460b54393694b484ba5a5d051a6595b5, type: 2}

@@ -24,18 +24,6 @@ namespace Amherst
             }
             return values;
         }
-        Texture2D BankMask(Vector2[] profile){
-            if(profile==null){groundMix.SetFloat("_HasBank",0);return null;}
-            var tex=new Texture2D(49,49,TextureFormat.RFloat,false,true){
-                wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
-            };
-            float[] d=new float[profile.Length];
-            for(int k=0;k<d.Length;k++)d[k]=profile[k].x;
-            tex.SetPixelData(d,0);tex.Apply(false,true);
-            groundMix.SetTexture("_BankDepth",tex);
-            groundMix.SetFloat("_HasBank",1+profile[0].y);
-            return tex;
-        }
         void Shoreline(Block block,Vector2 origin,Vector2[] profile){
             var random=new System.Random(block.tile.cell.x*59539+block.tile.cell.y*503);
             float R()=>(float)random.NextDouble();
