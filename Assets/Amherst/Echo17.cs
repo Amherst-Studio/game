@@ -8,7 +8,7 @@ using Object=UnityEngine.Object;
 // The Echo: one rare encounter. At night or in fog, at a wooded or lonely spot, the player
 // hears their own voice from between the trees and finds a figure that looks like them.
 // Part of the street encounters (Events16): they pay and keep the reputation, and like them it
-// runs for the player or the session host only. Off with -noevents. Probe: -echo17Probe.
+// runs for the player or the session host only. Probe: -echo17Probe.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -442,7 +442,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot(){
             if(live!=null||Valley.Headless)return;
-            if(!Wanted(Valley.Has,Valley.Testing,Events16Host.Events16Disabled,out bool probe))return;
+            if(!Wanted(Valley.Has,Valley.Testing,Valley.Failed("events"),out bool probe))return;
             var go=new GameObject("The Echo");
             DontDestroyOnLoad(go);
             live=go.AddComponent<Echo17Host>();

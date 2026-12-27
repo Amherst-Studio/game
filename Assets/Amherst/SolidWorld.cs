@@ -9,7 +9,7 @@ using Debug=UnityEngine.Debug;
 // Everything that looks solid is solid. One list of simple shapes (circles and
 // oriented boxes), gathered per streamed cell from what the game draws, serves
 // both the walker (plain 2D maths, with sliding) and the car (a pool of real
-// static colliders kept around it). -nosolid switches it off, -solidShow draws it.
+// static colliders kept around it). -solidShow draws it.
 namespace Amherst
 {
     // A small thing that gives way. Break hides the instanced original and drops a
@@ -236,7 +236,6 @@ namespace Amherst
         // Faces of landmarks and hand-built scenery, found while their bytes are in hand.
         internal readonly Dictionary<Vector2Int,List<Solid8Seg>> solid8Baked=new Dictionary<Vector2Int,List<Solid8Seg>>();
         void Solid8Raw(byte[] raw){
-            if(Valley.Off("solid"))return;
             foreach(var s in Solid8Mesh.Raw(Data,raw)){
                 var k=WorldData.Cell((s.a+s.b)*.5f);
                 if(!solid8Baked.TryGetValue(k,out var list))solid8Baked[k]=list=new List<Solid8Seg>();
@@ -249,8 +248,6 @@ namespace Amherst
         internal object Solid8Fabric(Vector2Int k)=>fabric!=null&&fabricLive.TryGetValue(k,out var live)?live.groups:null;
         internal int Solid8Parts(Vector2Int k)=>active.TryGetValue(k,out var b)&&b.tile!=null?b.tile.houses.Count+b.grove.Count:0;
 
-        static WorldData.Footprint Solid8Box(Vector2 c,float hx,float hz,float yaw)=>
-            new WorldData.Footprint{center=c,half=new Vector2(hx,hz),cos=Mathf.Cos(yaw),sin=Mathf.Sin(yaw),poly=Array.Empty<Vector2>()};
 
         static bool Solid8Near(List<Vector2> points,Vector2 p,float r){
             foreach(var q in points)if((q-p).sqrMagnitude<r*r)return true;
@@ -985,7 +982,7 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- -solidShow
-        bool solid8Show=Valley.Has("-solidShow"),solid8Trace=Valley.Has("-solidTrace");
+        bool solid8Show=Valley.Probe("-solidShow"),solid8Trace=Valley.Probe("-solidTrace");
         Mesh solid8Cube,solid8Tube;
         Material[] solid8Paint;
         void Solid8Draw(){
@@ -1019,7 +1016,6 @@ namespace Amherst
         bool failed;
         [RuntimeInitializeOnLoadMethod]
         static void Boot(){
-            if(Valley.Off("solid"))return;
             var go=new GameObject("Solid world driver");
             DontDestroyOnLoad(go);
             go.AddComponent<Solid8Driver>();

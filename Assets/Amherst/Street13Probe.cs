@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -21,6 +22,11 @@ namespace Amherst
         static IEnumerator Street13Wait(float seconds){
             for(float t=0;t<seconds;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
         }
+        // The probe runs on its own object, so that stopping the stock test drive does not stop it.
+        sealed class Street13Runner:MonoBehaviour{
+            public void Begin(Homecoming game)=>StartCoroutine(game.Street13Probe());
+        }
+        partial void Street13ProbeBegin()=>gameObject.AddComponent<Street13Runner>().Begin(this);
         IEnumerator Street13Probe(){
             float t;
             while(!ready)yield return null;
@@ -135,3 +141,4 @@ namespace Amherst
         }
     }
 }
+#endif

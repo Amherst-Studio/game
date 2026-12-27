@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.IO;
 using System.Collections;
@@ -8,12 +9,11 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        bool testThrottle;
         List<Vector2> testLine;
         int testVertex;
         // Supply ordinary throttle and steering to Drive(), including its
         // acceleration, collision checks and steering lag. Never set the pose.
-        void FollowTestLine(ref float gas,ref float turn){
+        partial void FollowTestLine(ref float gas,ref float turn){
             while(testVertex+1<testLine.Count && Vector2.Distance(player,testLine[testVertex])<8) testVertex++;
             Vector2 aim=testLine[testVertex];
             if(testVertex>0){
@@ -25,6 +25,13 @@ namespace Amherst
             turn=Mathf.Clamp(Angle(heading,WorldData.Heading(aim-player))*2.5f,-1,1);
             float targetMps=Mathf.Lerp(14.5f,8,Mathf.Abs(turn));
             gas=Mathf.Clamp((targetMps-speed)*.3f+.06f,-1,1);
+        }
+        partial void StartTests()=>testing=Valley.Testing;
+        partial void PlayTests(bool lightCheck)=>StartCoroutine(lightCheck?CheckLight():P1DriveTests());
+        partial void EndTests()=>crash8Scripted=false;
+        IEnumerator P1DriveTests(){
+            try{yield return DriveTest();}
+            finally{crash8Scripted=false;}
         }
         // Keep diagnostic frames off the display. Measure mean luminance and
         // the fraction of each frame that jumps brighter or darker at once.
@@ -210,3 +217,4 @@ namespace Amherst
         }
     }
 }
+#endif

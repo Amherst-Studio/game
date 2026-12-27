@@ -43,7 +43,6 @@ namespace Amherst {
             1=>"Retire",2=>"Load",4=>"Detail",8=>"Distance",16=>"Contact",32=>"Horizon",_=>"Drive"
         };
         void TimingPanel(){
-            if(Event.current.type!=EventType.Repaint)return;
             float x=W-338,y=23;
             Fill(x,y,312,128,new Color(.018f,.034f,.054f,.92f));
             Fill(x+16,y+37,280,41,new Color(.10f,.16f,.19f,1));

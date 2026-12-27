@@ -5,11 +5,6 @@ namespace Amherst {
         // The normal pose and foot IK run first. The gesture is a short
         // additive layer from Spine1 up, driven by the beach game's clock.
         float skipPoseWeight,skipDraw;
-        bool SkipPoseProbe(out Vector3 hand,out float weight){
-            hand=activePerson.right.wrist.position;
-            weight=skipPoseWeight;
-            return weight>0;
-        }
 
         void SkipGesture(CastRig rig){
             bool aiming=PondAiming;

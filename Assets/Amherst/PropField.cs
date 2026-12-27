@@ -8,8 +8,8 @@ namespace Amherst
     // once, instances are added per streamed cell and dropped when it retires.
     // Draw() culls by cell, distance and frustum and submits one batch per type and
     // level of detail. Nothing is allocated while drawing.
-    // With New18.Solid every placement of a cell becomes an ordinary renderer instead, and Unity's GPU Resident Drawer
-    // does all of that; Draw() then only covers what is not made yet. The switch is read once for each bucket.
+    // Every placement of a cell becomes an ordinary renderer, and Unity's GPU Resident Drawer does all of that;
+    // Draw() then only covers what is not made yet.
     internal sealed class PropField
     {
         sealed class Kind{

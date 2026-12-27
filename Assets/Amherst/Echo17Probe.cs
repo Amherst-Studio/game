@@ -1,8 +1,8 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -22,7 +22,6 @@ namespace Amherst
         internal void Echo17Send(Vector2 left,Vector2 right,float rt=0,bool south=false,bool west=false,bool menu=false,float dx=0,float dy=0,bool lb=false)
             =>Pad16Queue(left,right,0,rt,south,false,west,false,menu,false,dx,dy,lb);
         internal static Vector2 Echo17Aim(int i,int n,bool outer)=>Pad16Aim(i,n,outer);
-        internal string Echo17Hot=>typeof(Pad16Focus).GetField("pad16HotName",BindingFlags.NonPublic|BindingFlags.Instance)?.GetValue(pad16Focus) as string??"";
     }
 
     internal sealed class Echo17FakeMic:IEcho17Mic
@@ -589,9 +588,9 @@ namespace Amherst
         }
         static bool Zero(float[] s){if(s==null)return false;foreach(var v in s)if(v!=0)return false;return true;}
         IEnumerator Keys_(int frames,params Key[] keys){
-            foreach(var key in keys)game.Events16CastTap(key);
+            foreach(var key in keys)game.Echo17CastTap(key);
             for(int i=0;i<frames;i++)yield return null;
-            game.Events16CastClear();
+            game.Echo17CastClear();
         }
         // A new night and nobody asked yet; 'ready' once the card could be read.
         IEnumerator Card(bool ready){
@@ -612,9 +611,9 @@ namespace Amherst
             yield return Still(.3f);
             bool wheel=!host.Echo17Answered&&!host.Echo17Listens&&host.Asking;
             yield return Card(false);
-            game.Events16CastTap(Key.Digit1);
+            game.Echo17CastTap(Key.Digit1);
             yield return Wait(1.2f);
-            game.Events16CastClear();
+            game.Echo17CastClear();
             bool heldKey=!host.Echo17Answered&&host.Asking;
             Debug.Log("AMHERST echo17 probe: after the held key "+host.Card+", answered "+host.Echo17Answered+", listens "+host.Echo17Listens);
             yield return Keys_(1,Key.Digit1,Key.Digit2);
@@ -712,7 +711,7 @@ namespace Amherst
             for(float t=0;t<.15f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,menu:true);yield return null;}
             yield return Still(.5f);
             yield return RowHot();
-            bool hot=pad.Echo17Hot=="ON";
+            bool hot=game.Echo17Hot=="ON";
             host.probeBreakSave=true;
             for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,south:true);yield return null;}
             yield return Still(.3f);
@@ -724,7 +723,7 @@ namespace Amherst
             host.probeHold=true;host.Forget();
         }
         IEnumerator RowHot(){
-            for(int i=0;i<16&&pad.Echo17Hot!="ON"&&pad.Echo17Hot!="OFF";i++){
+            for(int i=0;i<16&&game.Echo17Hot!="ON"&&game.Echo17Hot!="OFF";i++){
                 float up=i%5<4?1:0,right=1-up;
                 for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,dx:right,dy:up);yield return null;}
                 yield return Still(.12f);
@@ -826,9 +825,9 @@ namespace Amherst
             Line(!Echo17Host.Echo17OldSave("{\"asked\":true,\"listens\":true,\"met\":true}"),"a yes saved by an earlier build does not count");
             host.Forget();host.probeHold=false;
             yield return Until(()=>host.Stage==Echo17Stage.Calling,8);
-            game.Events16CastTap(Key.Digit1);
+            game.Echo17CastTap(Key.Digit1);
             yield return Wait(.15f);
-            game.Events16CastClear();
+            game.Echo17CastClear();
             Line(host.Asking&&!host.Echo17Listens&&!host.Echo17Answered,"a key in the first moment of the question answers nothing","asking "+host.Asking+", listens "+host.Echo17Listens);
             for(int key=1;key<=2;key++){
                 if(key==2){host.Again();yield return Until(()=>host.Stage==Echo17Stage.Calling,8);}
@@ -839,7 +838,7 @@ namespace Amherst
                 Line(offer>=0&&!host.Asking,"a job offer takes the question away","offer "+offer+", asking "+host.Asking);
                 // 1 by the pad's wheel, 2 by its key.
                 if(key==1)yield return Wheel(Pad16Host.Echo17Aim(8,Pad16.Skills?13:12,true));
-                else{game.Events16CastTap(Key.Digit2);yield return null;yield return null;game.Events16CastClear();}
+                else{game.Echo17CastTap(Key.Digit2);yield return null;yield return null;game.Echo17CastClear();}
                 yield return Wait(.3f);
                 if(key==1)Line(game.Events16MissionBusy,"1 starts the job",game.Events16MissionBusy.ToString());
                 else Line(!game.Echo17OtherQuestion&&!game.Events16MissionBusy,"2 declines the job",game.Echo17OtherQuestion.ToString());
@@ -1087,10 +1086,10 @@ namespace Amherst
             // The row under the pause card, by pad only; also with the phone's errands out of order.
             yield return Until(()=>host.Voice.isPlaying,14);
             bool playing=host.Voice.isPlaying,was0=host.Voice.mute;
-            game.Events16CastTap(Key.V);yield return null;game.Events16CastClear();
+            game.Echo17CastTap(Key.V);yield return null;game.Echo17CastClear();
             yield return Frames(2);
             bool muted=host.Voice.mute;
-            game.Events16CastTap(Key.V);yield return null;game.Events16CastClear();
+            game.Echo17CastTap(Key.V);yield return null;game.Echo17CastClear();
             yield return Frames(2);
             Line(playing&&!was0&&muted&&!host.Voice.mute,"mute acts at once on a line that plays","playing "+playing+", muted "+was0+" "+muted+" "+host.Voice.mute);
             yield return Until(()=>host.Voice.isPlaying,14);
@@ -1100,14 +1099,14 @@ namespace Amherst
             yield return Still(.5f);
             Line(Valley.Page==3&&!fake.open,"the pause card releases the microphone","page "+Valley.Page+", open "+fake.open);
             Line(playing&&host.Voice.mute,"and the pause card silences a line that plays","playing "+playing+", muted "+host.Voice.mute);
-            for(int i=0;i<16&&pad.Echo17Hot!="ON"&&pad.Echo17Hot!="OFF";i++){
+            for(int i=0;i<16&&game.Echo17Hot!="ON"&&game.Echo17Hot!="OFF";i++){
                 float up=i%5<4?1:0,right=1-up;
                 for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,dx:right,dy:up);yield return null;}
                 yield return Still(.12f);
             }
             yield return Picture("pause-row");
-            bool onRow=pad.Echo17Hot=="ON";
-            Line(onRow,"the pad reaches the Echo listens row",pad.Echo17Hot);
+            bool onRow=game.Echo17Hot=="ON";
+            Line(onRow,"the pad reaches the Echo listens row",game.Echo17Hot);
             if(onRow){
                 for(float t=0;t<.1f;t+=step){pad.Echo17Send(Vector2.zero,Vector2.zero,south:true);yield return null;}
                 yield return Still(.3f);
@@ -1139,9 +1138,9 @@ namespace Amherst
                 if(Vector2.Distance(game.Events16Player,host.FigureAt)>3.2f)yield return Walk(host.FigureAt,3,8);
                 pad.Echo17Send(Stick(host.FigureAt)*.3f,Vector2.zero);
                 yield return Wait(.15f);
-                game.Events16CastTap(UnityEngine.InputSystem.Key.Z);
+                game.Echo17CastTap(UnityEngine.InputSystem.Key.Z);
                 yield return West();
-                game.Events16CastClear();
+                game.Echo17CastClear();
                 yield return Wait(.3f);
             }
             Line(host.Ended=="attacked"&&game.StreetCash<=cash,"hitting it ends it with no reward",host.Ended);
@@ -1241,6 +1240,15 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal void Echo17CastTap(Key key)=>castTaps.Add(key);
+        internal void Echo17CastClear()=>castTaps.Clear();
+        internal string Echo17Hot {
+            get {
+                var button=i2Root?.panel?.focusController.focusedElement as UnityEngine.UIElements.Button;
+                if(button?.name!="echo-mic")return "";
+                return button.text=="ECHO MICROPHONE · ON"?"ON":button.text=="ECHO MICROPHONE · OFF"?"OFF":"";
+            }
+        }
         internal int Echo17ProbeTrees(Vector2 at){
             if(solid8==null)return 0;
             var found=new Solid8Shape[4096];
@@ -1265,3 +1273,4 @@ namespace Amherst
         }
     }
 }
+#endif
