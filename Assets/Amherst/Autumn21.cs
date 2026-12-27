@@ -50,7 +50,7 @@ namespace Amherst
         // Cider at a farm stand, $5 for some health, on the Interact command (E, or left stick click).
         void Autumn21Stand(bool onFoot)
         {
-            bool near = onFoot && !up14 && !aboard14 && !Pad16.OverMenu && !Shops15Host.Events16ShopWantsE &&
+            bool near = onFoot && !up14 && !aboard14 && !Pad16.OverMenu && !Heat21HoldsE && !Shops15Host.Events16ShopWantsE &&
                 !Events16MissionWantsE && !(Events16Host.Live != null && Events16Host.Live.Events16Reach(this)) && autumn21.StandNear(player);
             if (near && !autumn21Near) Tell("Fresh cider, $5: " + (Pad16.UsingPad ? Pad16.Text("E") : Actions.Label(Cmd.Interact, "E")), 4f);
             autumn21Near = near;
