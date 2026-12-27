@@ -227,7 +227,11 @@ namespace Amherst
                 contact.RecalculateBounds();
                 var surface=new GameObject("Travel deck "+b.id);
                 surface.transform.SetParent(go.transform,false);
-                long h17=Load13.Begin();surface.AddComponent<MeshCollider>().sharedMesh=contact;Load13.End(Load13.ColliderDeck,h17);
+                // A continuous span can reach well beyond its midpoint tile.
+                var bounds=contact.bounds;
+                u2Pending.Add(new U2Contact{owner=block,surface=surface,mesh=contact,deck=true,
+                    center=new Vector2(bounds.center.x,-bounds.center.z),
+                    half=new Vector2(bounds.extents.x,bounds.extents.z)});
                 block.bridgeMeshes.Add(contact);
             }
             tile.bridges=null;

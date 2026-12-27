@@ -9,7 +9,6 @@ namespace Amherst {
     // The UMass campus ground: smoothed banks (height offsets on the 3 m terrain
     // vertices), paving taken off steep grass, and flights of steps where walks
     // climb. All of it is in StreamingAssets/Amherst/campus10.bin, made offline.
-    // Off with -nocampus10, and in classic runs.
     internal static class Campus10 {
         internal struct Seg{public float a,b,za,zb;public bool tread;}
         internal sealed class Flight{
@@ -40,7 +39,7 @@ namespace Amherst {
         internal static void Load(string root){
             On=false;delta=null;packed.Clear();masks.Clear();near.Clear();Flights.Clear();
             var file=Path.Combine(root,"campus10.bin");
-            if(Valley.Off("campus10")||!File.Exists(file))return;
+            if(!File.Exists(file)){Debug.LogError("AMHERST campus10 absent: no campus10.bin");return;}
             using var r=new BinaryReader(File.OpenRead(file));
             if(r.ReadUInt32()!=0x41303143||r.ReadInt32()!=1)throw new InvalidDataException("Expected C10A");
             i0=r.ReadInt32();j0=r.ReadInt32();ni=r.ReadInt32();nj=r.ReadInt32();

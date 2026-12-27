@@ -16,10 +16,10 @@ namespace Amherst {
     }
 
     // Car lamps: the player's headlights (one shadowless spot with a low beam cookie), tail, brake, reverse and
-    // indicator glows, and lamps with road pools on every moving car. -nolamps turns all of it off.
+    // indicator glows, and lamps with road pools on every moving car.
     public sealed partial class Homecoming {
         const int LampAuto=0,LampOn=1,LampOff=2;
-        const int LampGlowCap=256,LampPoolCap=512,LampTrafficBeams=1;
+        const int LampGlowCap=256,LampPoolCap=512;
         static readonly string[] lampModeNames={"Headlights: auto","Headlights: on","Headlights: off"};
 
         // Lamp centres per fleet body, from its model: half spread, height, along.
@@ -33,9 +33,9 @@ namespace Amherst {
             public readonly Matrix4x4[] poses;
             public bool shared;   // traffic pools, which give way to the player's beam
             public int count;
-            public LampBatch(int cap,float size,EffectCards.Shape shape){
+            public LampBatch(int cap,float size,Material source,EffectCards.Shape shape){
                 poses=new Matrix4x4[cap];this.size=size;
-                cards=new EffectCards(Valley.NewMaterial(size>0?"CarLampGlow":"CarLampPool"),shape);
+                cards=new EffectCards(new Material(source){enableInstancing=true},shape);
             }
             public void Release()=>cards.Release();
             public void Add(in Matrix4x4 pose){if(count<poses.Length)poses[count++]=pose;}
@@ -49,34 +49,27 @@ namespace Amherst {
                 cards.Draw(camera);
             }
         }
-        sealed class LampBeam {
-            public Light light;
-            public int car=-1;
-            public float weight;
-        }
         // A lamp lens of one of the player's cars: the material the game already uses, and its stock glow.
         struct LampLensState {public Material material;public Color stock;public bool held;}
 
-        bool lampReady,lampFailed,lampHazards,lampGlare,lampOncoming;
-        int lampProbeCut;   // cost probe only: 0 everything, 1 no oncoming beam, 2 no beams at all, 3 nothing, 4 the player's beam plus an oncoming beam forced on
+        bool lampReady,lampFailed,lampHazards,lampGlare;
         int lampMode,lampTurn;
         bool lampTurnArmed,lampHeadOn,lampAutoNight,lampTailOn,lampBrakeOn,lampReverseOn;
         float lampBlinkFrom,lampBeamCandela,lampCookieMean=1;
-        int lampTrafficDrawn,lampRealLights,lampPoolsDrawn,lampCulled;
+        int lampTrafficDrawn,lampPoolsDrawn,lampCulled;
         long lampTicks;
         int lampFrames;
         Texture2D lampCookie;
-        LampBeam lampPlayerBeam;
-        readonly LampBeam[] lampBeams=new LampBeam[LampTrafficBeams];
+        Light lampPlayerBeam;
         LampBatch lampGlowHead,lampGlowTail,lampGlowBrake,lampGlowReverse,lampGlowAmber,lampPoolAhead,lampPoolTail,lampPoolBrake,lampPoolReverse;
         // 0 GT head, 1 GT running strip, 2 GT tail, 3 GT reverse, 4 coupe lens, 5 coupe strip, 6 coupe tail, 7 coupe reverse.
         readonly LampLensState[] lampLens=new LampLensState[8];
 
         partial void LightTick(float dt){
             if(!lampReady){
-                if(lampFailed||Valley.Off("lamps"))return;
+                if(lampFailed)return;
                 lampFailed=true;
-                BuildLamps();
+                if(!BuildLamps())return;
                 lampFailed=false;
             }
             bool drive=!walking;
@@ -101,23 +94,23 @@ namespace Amherst {
         }
         partial void LightReset(){
             lampTurn=0;lampTurnArmed=false;lampHazards=false;
-            for(int i=0;i<lampBeams.Length;i++)if(lampBeams[i]!=null){lampBeams[i].car=-1;lampBeams[i].weight=0;}
         }
 
         // ---- build ----
-        void BuildLamps(){
-            LampBatch Glow(int cap,float size)=>new LampBatch(cap,size,EffectCards.Shape.Lamp);
-            LampBatch Pool(int cap,int shape)=>new LampBatch(cap,0,shape==0?EffectCards.Shape.Beam:EffectCards.Shape.Tail);
+        bool BuildLamps(){
+            var glow=Resources.Load<Material>("Fx/CarLampGlow");var pool=Resources.Load<Material>("Fx/CarLampPool");
+            if(!glow||!pool||!glow.shader.isSupported||!pool.shader.isSupported){
+                Debug.LogError("AMHERST lamps: CarLampGlow or CarLampPool material missing or unsupported");return false;
+            }
+            LampBatch Glow(int cap,float size)=>new LampBatch(cap,size,glow,EffectCards.Shape.Lamp);
+            LampBatch Pool(int cap,int shape)=>new LampBatch(cap,0,pool,shape==0?EffectCards.Shape.Beam:EffectCards.Shape.Tail);
             lampGlowHead=Glow(LampGlowCap,.31f);lampGlowTail=Glow(LampGlowCap,.30f);lampGlowBrake=Glow(LampGlowCap,.44f);
-            lampGlowReverse=Glow(8,.19f);lampGlowAmber=Glow(Valley.Off("phone14")?8:16,.32f);
+            lampGlowReverse=Glow(8,.19f);lampGlowAmber=Glow(16,.32f);
             lampPoolAhead=Pool(LampPoolCap,0);lampPoolAhead.shared=true;lampPoolTail=Pool(LampPoolCap,1);lampPoolBrake=Pool(LampPoolCap,1);lampPoolReverse=Pool(16,1);
             // A lamp at bumper height needs r/h times more light on whatever faces it than on the road: mailboxes,
             // posts and banks burnt out. Raised and capped, the road gets the same light and they get a few times less.
-            softBeam=!Valley.Off("softbeam");
-            if(softBeam)LampHeight=2.6f;
             lampCookie=LowBeamCookie(out lampBeamCandela);
             lampPlayerBeam=MakeBeam("Player headlights",car,new Vector3(0,LampHeight,2.3f),60);
-            for(int i=0;i<lampBeams.Length;i++)lampBeams[i]=MakeBeam("Oncoming headlights "+i,null,Vector3.zero,32);
             void Lens(int slot,System.Collections.Generic.Dictionary<int,Material> from,int key){
                 if(from.TryGetValue(key,out var m)&&m)lampLens[slot]=new LampLensState{material=m,stock=LitGlow.Get(m)};
             }
@@ -127,28 +120,26 @@ namespace Amherst {
             Lens(4,coachwork,4);Lens(5,coachwork,5);Lens(6,coachwork,20);Lens(7,coachwork,21);
             var host=gameObject.AddComponent<CarLampDriver>();host.game=this;
             lampReady=true;
-            // The oncoming car's real light costs about a millisecond when it is close, more than the budget has, so it is asked for.
-            lampOncoming=Valley.Has("-lampOncoming");
             int lenses=0;
             foreach(var l in lampLens)if(l.material)lenses++;
-            Debug.Log($"AMHERST light ready: player lenses {lenses}, fleet lamp shapes {lampFleetHead.Length}, player beam 1, oncoming beams {(lampOncoming?lampBeams.Length:0)}, cookie {lampCookie.width}px peak {lampBeamCandela:F0} cd");
+            Debug.Log($"AMHERST light ready: player lenses {lenses}, fleet lamp shapes {lampFleetHead.Length}, player beam 1, cookie {lampCookie.width}px peak {lampBeamCandela:F0} cd");
+            return true;
         }
         const float LampPitch=6,LampCone=84,LampFacingCap=6;
-        float LampHeight=.68f;
-        bool softBeam;
-        LampBeam MakeBeam(string name,Transform parent,Vector3 local,float range){
+        const float LampHeight=2.6f;
+        Light MakeBeam(string name,Transform parent,Vector3 local,float range){
             var go=new GameObject(name);
             if(parent)go.transform.SetParent(parent,false);
             go.transform.localPosition=local;
             go.transform.localRotation=Quaternion.Euler(LampPitch,0,0);
-            var light=go.AddComponent<Light>().Unbounced();light.type=LightType.Spot;
+            var light=go.AddComponent<Light>();light.type=LightType.Spot;
             light.shadows=LightShadows.None;light.useColorTemperature=false;
             light.spotAngle=LampCone;light.innerSpotAngle=LampCone*.86f;
             light.range=range;
             light.color=new Color(1,.93f,.82f);
             light.cookie=lampCookie;light.bounceIntensity=lampCookieMean;     // the bounced light does not see cookies
             light.intensity=0;light.enabled=false;
-            return new LampBeam{light=light};
+            return light;
         }
         // The beam is designed on the road: for every direction of the cone, find where it meets flat ground,
         // decide how bright the road should be there, and store the candela that does it.
@@ -175,7 +166,7 @@ namespace Amherst {
                 float off=(across-.4f)/wide;
                 float road=Mathf.SmoothStep(0,1,(along-2)/7)*(along<12?1:Mathf.Pow(12/along,.9f))*(1-Mathf.SmoothStep(0,1,(along-42)/28))*Mathf.Exp(-off*off*1.1f);
                 float candela=road*r*r*r/LampHeight;
-                if(softBeam)candela*=Mathf.Min(1,LampFacingCap*LampHeight/Mathf.Max(r,.1f));
+                candela*=Mathf.Min(1,LampFacingCap*LampHeight/Mathf.Max(r,.1f));
                 // Soft low beam cutoff, kicked up a little toward the right kerb.
                 float edge=-.35f+Mathf.SmoothStep(0,1,(side-1)/7)*1.7f;
                 float below=1-Mathf.SmoothStep(0,1,(up-edge+.5f)/1.1f);
@@ -216,7 +207,7 @@ namespace Amherst {
         // ---- every frame ----
         internal void LampFrame(){
             if(!lampReady)return;
-            if(Valley.Off(Valley.Sys.Light)||lampProbeCut==3){Darken();return;}
+            if(Valley.Failed("light")){Darken();return;}
             try{
                 long began=Stopwatch.GetTimestamp();
                 DrawLamps();
@@ -227,8 +218,7 @@ namespace Amherst {
             }
         }
         void Darken(){
-            if(lampPlayerBeam?.light)lampPlayerBeam.light.enabled=false;
-            foreach(var beam in lampBeams)if(beam?.light)beam.light.enabled=false;
+            if(lampPlayerBeam)lampPlayerBeam.enabled=false;
         }
         void Lens(int slot,bool take,Color value){
             ref var lens_=ref lampLens[slot];
@@ -295,8 +285,8 @@ namespace Amherst {
             }
 
             // Player headlight beam. It costs nothing by day: the light is simply off.
-            var beam=lampPlayerBeam.light;
-            bool shine=lampHeadOn&&Valley.Night>.02f&&drawn&&(lampProbeCut<2||lampProbeCut==4);
+            var beam=lampPlayerBeam;
+            bool shine=lampHeadOn&&Valley.Night>.02f&&drawn;
             beam.enabled=shine;
             if(shine)beam.intensity=LampLight(LampRoadLux*lampBeamCandela)*Mathf.Lerp(.35f,1,night)*Crash8BeamShare;
 
@@ -356,7 +346,7 @@ namespace Amherst {
             }
         }
         void TrafficLamps(float night,bool foul,Camera camera){
-            lampTrafficDrawn=0;lampCulled=0;lampRealLights=lampPlayerBeam.light.enabled?1:0;
+            lampTrafficDrawn=0;lampCulled=0;
             float level=Mathf.Max(night,foul?.45f:0);
             var cars=town.passing;
             var eye=camera.transform.position;
@@ -384,75 +374,11 @@ namespace Amherst {
                         bool close=d2<60*60&&Valley.Quality>.6f;
                         var deck=data.spans.At(new Vector2(pos.x,-pos.z));
                         bool upper=deck!=null&&pos.y>data.Height(new Vector2(pos.x,-pos.z))+1;
-                        float own=1;
-                        for(int k=0;k<lampBeams.Length;k++)if(i<Valley.CarCount&&lampBeams[k].car==Valley.Cars[i].id)own=1-.85f*lampBeams[k].weight;
-                        LampPoolAt(lampPoolAhead,pos,forward,h.z+.2f,h.z+17,6.2f,own,upper,close?6:3);
+                        LampPoolAt(lampPoolAhead,pos,forward,h.z+.2f,h.z+17,6.2f,1,upper,close?6:3);
                         LampPoolAt(item.braking?lampPoolBrake:lampPoolTail,pos,forward,t.z+.1f,t.z-(item.braking?5.4f:4.2f),item.braking?4:3.2f,1,upper,close?3:2);
                     }
                 }
             }
-            OncomingBeams(night,camera);
-        }
-        // With -lampOncoming, real light for the nearest car coming toward the player. A slot only changes car once it has faded out.
-        void OncomingBeams(float night,Camera camera){
-            var cars=town.passing;
-            var eye=walking?camera.transform.position:car.position;
-            var look=walking?camera.transform.forward:car.forward;
-            look.y=0;look.Normalize();
-            // The first thing to go when the frame governor lowers the quality.
-            int live=lampOncoming&&Valley.Quality>.8f?lampBeams.Length:0;
-            float step=Valley.Dt*1.8f;
-            // passing and Valley.Cars are filled from the same list in the same order: the latter gives stable ids.
-            int n=Mathf.Min(cars.Count,Valley.CarCount);
-            int Score(int skipA,int skipB){
-                int best=-1;float nearest=48*48;
-                for(int i=0;i<n;i++){
-                    int id=Valley.Cars[i].id;
-                    if(id==skipA||id==skipB)continue;
-                    if(!Oncoming(i,eye,look,out float d2)||d2>=nearest)continue;
-                    nearest=d2;best=i;
-                }
-                return best;
-            }
-            int first=night>.05f?Score(int.MinValue,int.MinValue):-1;
-            int second=first>=0&&live>1?Score(Valley.Cars[first].id,int.MinValue):-1;
-            int idA=first>=0?Valley.Cars[first].id:-1,idB=second>=0?Valley.Cars[second].id:-1;
-            for(int k=0;k<lampBeams.Length;k++){
-                var beam=lampBeams[k];
-                bool keep=beam.car>=0&&(beam.car==idA||beam.car==idB)&&k<live;
-                if(!keep&&beam.weight<=0){
-                    int other=lampBeams.Length>1?lampBeams[1-k].car:-1;
-                    beam.car=k<live?idA>=0&&idA!=other?idA:idB>=0&&idB!=other?idB:-1:-1;
-                    keep=beam.car>=0;
-                }
-                beam.weight=Mathf.MoveTowards(beam.weight,keep?1:0,step);
-                int at=-1;
-                for(int i=0;i<n&&beam.car>=0;i++)if(Valley.Cars[i].id==beam.car){at=i;break;}
-                if(at<0){beam.weight=0;beam.car=-1;}
-                bool on=at>=0&&beam.weight>0&&night>.05f&&lampProbeCut==0;
-                beam.light.enabled=on;
-                if(!on)continue;
-                var pose=cars[at].pose;
-                var h=lampFleetHead[Mathf.Clamp(cars[at].type,0,lampFleetHead.Length-1)];
-                beam.light.transform.SetPositionAndRotation(pose.MultiplyPoint3x4(new Vector3(0,LampHeight,h.z+.1f)),pose.rotation*Quaternion.Euler(LampPitch,0,0));
-                beam.light.intensity=LampLight(LampRoadLux*lampBeamCandela)*.35f*night*beam.weight;
-                lampRealLights++;
-            }
-            if(lampProbeCut!=4)return;
-            // Worst case for the frame budget: every slot lit, a few car lengths ahead, facing the player.
-            lampRealLights=lampPlayerBeam.light.enabled?1:0;   // on top of the player's own
-            for(int k=0;k<lampBeams.Length;k++){
-                var at=car.TransformPoint(new Vector3(k==0?-3.2f:-6.4f,LampHeight,k==0?16:27));
-                lampBeams[k].light.enabled=true;
-                lampBeams[k].light.transform.SetPositionAndRotation(at,car.rotation*Quaternion.Euler(LampPitch,180,0));
-                lampBeams[k].light.intensity=LampLight(LampRoadLux*lampBeamCandela)*.35f;
-                lampRealLights++;
-            }
-        }
-        bool Oncoming(int i,Vector3 eye,Vector3 look,out float d2){
-            var rel=Valley.Cars[i].pos-eye;
-            d2=rel.x*rel.x+rel.z*rel.z;
-            return Vector3.Dot(rel,look)>2&&Vector3.Dot(Valley.Cars[i].forward,look)<-.5f;
         }
 
         partial void LightHud(){

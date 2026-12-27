@@ -12,7 +12,7 @@ namespace Amherst
         public const int Market15Count=16,Market15Sectors=6,Market15NewsCap=24,Market15HeadlineN=48;
         public const int Market15DayN=288,Market15WeekN=336,Market15MonthN=360;
         public const float Market15Step=10f,Market15Spread=.003f,Market15Fee=.005f;
-        const string Market15SaveKey="amherst.market.v1";
+        internal const string Market15SaveKey="amherst.market.v1";
         const int Market15CatchCap=32;
         static Market15Host market15Live;
 
@@ -152,7 +152,7 @@ namespace Amherst
 
         void Awake(){
             Market15ResetBook(Valley.Testing?1u:Market15FreshSeed());
-            if(!Valley.Testing)Market15Load();
+            Market15Load();
         }
 
         void OnDestroy(){
@@ -201,10 +201,8 @@ namespace Amherst
             Market15WatchWorld(game);
             Market15Advance(Valley.Paused?0:Valley.Dt,Valley.Hour,Valley.Night);
             market15BannerWait+=Valley.RealDt;
-            if(!Valley.Testing){
-                market15SaveWait+=Valley.RealDt;
-                if(market15SaveWait>=12f){market15SaveWait=0;Market15SaveNow();}
-            }
+            market15SaveWait+=Valley.RealDt;
+            if(market15SaveWait>=12f){market15SaveWait=0;Market15SaveNow();}
         }
 
         void Market15HostReset(){
@@ -600,7 +598,7 @@ namespace Amherst
         }
 
         public void Market15SaveNow(){
-            if(Valley.Testing||!market15Ready)return;
+            if(!market15Ready)return;
             try{
                 var inv=CultureInfo.InvariantCulture;
                 var sb=new System.Text.StringBuilder(2048);
@@ -615,16 +613,16 @@ namespace Amherst
                 }
                 sb.Append('|');
                 for(int i=0;i<8;i++){if(i>0)sb.Append(',');sb.Append(market15DayHits[i]);}
-                PlayerPrefs.SetString(Market15SaveKey,sb.ToString());
-                PlayerPrefs.Save();
+                Homecoming.U4Save.Set(Market15SaveKey,sb.ToString());
+                Homecoming.U4Save.Flush();
             }catch(Exception){}
         }
 
         void Market15Load(){
-            if(!PlayerPrefs.HasKey(Market15SaveKey))return;
+            if(Homecoming.U4Save.Get(Market15SaveKey)==null)return;
             try{
                 var inv=CultureInfo.InvariantCulture;
-                var p=PlayerPrefs.GetString(Market15SaveKey).Split('|');
+                var p=Homecoming.U4Save.Get(Market15SaveKey).Split('|');
                 if(p.Length<7)return;
                 uint.TryParse(p[0],NumberStyles.Integer,inv,out market15Seed);
                 uint.TryParse(p[1],NumberStyles.Integer,inv,out market15Rng);

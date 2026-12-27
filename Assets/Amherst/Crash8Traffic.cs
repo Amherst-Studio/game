@@ -119,7 +119,7 @@ namespace Amherst
                 float gap=BoxGap(shellMap,shellForward,shellLength,shellWidth,c.lane,c.forward,BodyLength(c),BodyWidth(c),out var normal);
                 float closing=Vector2.Dot(mine-c.forward*c.speed,normal);
                 if(closing>1&&gap<.12f+closing*Step*3){
-                    Strike(c,shellMap,normal,closing,speed);
+                    Strike(c,closing);
                     Crash8Wake(c);
                 }
             }
@@ -295,7 +295,7 @@ namespace Amherst
                 if(Mathf.Abs(Vector2.Dot(rel,right))>.5f*(length*across+width*along+BodyWidth(car))+.2f)continue;
                 float room=Mathf.Max(0,ahead-.5f*(length*along+width*across+BodyLength(car))-.9f);
                 if(room>=meters+car.speed*car.speed/12)continue;
-                if(!turn18Off&&car.curving&&CurveClears18(car,new Vector2(p.x,-p.z),flat,length,width))continue;
+                if(car.curving&&CurveClears18(car,new Vector2(p.x,-p.z),flat,length,width))continue;
                 meters=Mathf.Min(meters,room);
                 car.speed=Mathf.Min(car.speed,Mathf.Sqrt(12*room));
                 car.braking=true;
@@ -304,8 +304,6 @@ namespace Amherst
         }
         // Halfway round a corner "straight ahead" is not where a car goes, and it cannot swerve there either: a wreck
         // beside the bend held it, and everyone behind it, for good. Does its own path lead past that box?
-        // -noturn18 switches this off, for comparison.
-        static readonly bool turn18Off=Valley.Has("-noturn18");
         static bool CurveClears18(Neighbor car,Vector2 at,Vector2 facing,float length,float width){
             var off=car.lane-OnCurve(car,car.along,out _);                  // a swerve or a rejoin still running out
             float end=car.arc[CurveSteps];
