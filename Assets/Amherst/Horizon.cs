@@ -11,7 +11,9 @@ namespace Amherst
         // vertices lie on linear intervals between the same 6 m USGS samples.
         // 1.125 m in town, 6 m further out, 12 m in the outer valley.
         // Density boundaries align with 144 m cells. See houseline-streets.mjs.
-        internal static Vector2 ValleyUV(Vector2 p)=>new Vector2(
+        // The picture ends at y -8496; the woods beyond it repeat its last 900 m, mirrored back and forth.
+        internal static Vector2 ValleyUV(Vector2 p)=>ValleyUV27(p.y< -8496?new Vector2(p.x,-8496+Mathf.PingPong(-8496-p.y,900)):p);
+        static Vector2 ValleyUV27(Vector2 p)=>new Vector2(
             (p.x+10368f+Mathf.Clamp(p.x+7200,0,13248)+(26f/3)*Mathf.Clamp(p.x+3024,0,6048))/(12*8192f),
             (p.y+8496f+Mathf.Clamp(p.y+7056,0,15120)+(26f/3)*Mathf.Clamp(p.y+3744,0,6912))/(12*8192f));
         int[] steps;
@@ -74,7 +76,7 @@ namespace Amherst
                 if(d<348)continue;
                 // A land point always has the same height on the far
                 // mesh. Forest cover is a separate world-anchored layer.
-                var p=new Vector2(Mathf.Clamp(x,-10800,22188),Mathf.Clamp(z,-9300,14088));
+                var p=new Vector2(Mathf.Clamp(x,-10800,22188),Mathf.Clamp(z,Data.lake27==null?-9300:Lake27Data.Y0,14088));
                 float elevation=Data.Height(p)-.54f;
                 low=Mathf.Min(low,elevation);high=Mathf.Max(high,elevation);
                 samples[j*w+i]=new TerrainSample{

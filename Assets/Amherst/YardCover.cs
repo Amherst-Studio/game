@@ -469,7 +469,7 @@ namespace Amherst {
             var nearest=Data.Nearest(tile,centre);
             bool road=nearest.distance-nearest.width<6;
             litterMade.Clear();
-            bool Water(Vector2 p,Color32 c)=>c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f;
+            bool Water(Vector2 p,Color32 c)=>c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f||Data.lake27!=null&&Data.lake27.Bare(p);
             for(int j=0;j<6;j++)for(int i=0;i<6;i++){
                 float gx=lo.x+i*.6667f,gy=lo.y+j*.6667f;
                 var p=new Vector2(gx+.05f+.56f*Valley.Hash01(gx,gy,11),gy+.05f+.56f*Valley.Hash01(gx,gy,12));
@@ -572,9 +572,22 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ drawing
+        static readonly int patchFlow18Id=Shader.PropertyToID("_PatchFlow18");
+        float patchRoadTime18;
+        double patchEast18,patchNorth18,patchSeconds18;
+
         partial void NatureDraw(Camera cam){
             if(!yardReady)YardInit();
             Shader.SetGlobalVector("_PlantWind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
+            // Advance the ripple with the current wind. Reapplying a new gust to
+            // the entire elapsed time made the grass race in longer sessions.
+            // RoadTime stands still on pause and between views of the same frame.
+            float dt=Mathf.Clamp(RoadTime-patchRoadTime18,0,.1f);
+            patchRoadTime18=RoadTime;
+            patchEast18+=Valley.Wind.x*dt*.28;
+            patchNorth18+=Valley.Wind.z*dt*.28;
+            patchSeconds18+=dt;
+            Shader.SetGlobalVector(patchFlow18Id,new Vector4((float)patchEast18,(float)patchNorth18,(float)patchSeconds18,0));
             Patches21Take();
             Grass18Draw(cam);
             Under18Draw(cam);

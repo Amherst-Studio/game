@@ -114,7 +114,7 @@ namespace Amherst
                 else PlantStandTrees(tile,origin,expected);
                 if(list.Count!=expected.Count)throw new System.InvalidOperationException("Plant count changed at "+tile.cell);
                 for(int i=0;i<list.Count;i++){
-                    if(list[i].species!=expected[i].species||!list[i].pose.Equals(expected[i].pose))
+                    if(list[i].species!=expected[i].species||list[i].model13!=expected[i].model13||!list[i].pose.Equals(expected[i].pose))
                         throw new System.InvalidOperationException("Plant moved at "+tile.cell+" #"+i);
                 }
                 checkedPlants+=list.Count;
@@ -124,6 +124,9 @@ namespace Amherst
         }
         void PlantStandTrees(WorldData.Tile tile,Vector2 origin,List<Tree> items){
             var cell=tile.cell;
+            // The lake's cells have their own list of trees; the old map's last row keeps its own beside it.
+            bool lakeside=Data.lake27!=null&&Data.lake27.Strip(cell);
+            if(lakeside){Lake27Stand(cell,items);if(cell.y< -59)return;}
             bool reservoir=tile.bank!=null&&tile.bank[0].y>0;
             var random=new System.Random(cell.x*319489+cell.y*9541);
             float R()=>(float)random.NextDouble();
@@ -135,7 +138,7 @@ namespace Amherst
                 int offset=(j*20+i)*3;
                 float measured=peaks==null?0:peaks[offset+2]*.2f;
                 if(measured>0)point=origin+new Vector2(peaks[offset]+.5f,peaks[offset+1]+.5f);
-                if(reservoir&&Data.lakes.Distance(point)>-1.7f)continue;
+                if(reservoir&&Data.lakes.Distance(point)>-1.7f||lakeside&&point.y<Lake27Data.Settled)continue;
                 Color32 c=tile.At(point);
                 bool meadow=c.r==146&&c.g==155&&c.b==67;
                 bool woods=c.a==9||c.a==10||c.a==13;
@@ -230,7 +233,19 @@ namespace Amherst
                     spin=Quaternion.Euler(0,.159379128f*Mathf.Rad2Deg,0);
                 }
                 var pose=Matrix4x4.TRS(Data.World(point,-.13f),spin,new Vector3(breadth,h,breadth));
-                if(clear&&!FittedLots(point)&&!InsideIsland(point)&&!NorthGround(point)&&!RiverOpening(point))items.Add(new Tree(6+variety,pose,trim:trim));
+                if(clear&&!FittedLots(point)&&!InsideIsland(point)&&!NorthGround(point)&&!RiverOpening(point)){
+                    var tree=new Tree(6+variety,pose,trim:trim);
+                    // Conifers in unbuilt C-CAP evergreen stands share their
+                    // distant crown's form. Never change seeds, trunk geometry,
+                    // surveyed peaks, trained branches or planted street trees.
+                    if(c.a==10&&meadow&&measured==0&&setback>=12&&trim==0&&tile.houses.Count==0&&
+                       (tree.model13==7||tree.model13==8)){
+                        int x=(int)(point.x+10368)/12,z=(int)(point.y+8496)/12;
+                        int form=WoodlandProfile(x,z,true);
+                        tree=new Tree(tree,(byte)(form+1));
+                    }
+                    items.Add(tree);
+                }
                 if(woods&&R()<.39f){
                     var p=point+new Vector2(R()-.5f,R()-.5f)*4.6f;
                     var coverAtPlant=tile.At(p);

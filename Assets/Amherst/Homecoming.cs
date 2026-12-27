@@ -356,7 +356,7 @@ namespace Amherst
         }
         void ToggleCar(){
             if(rooms19Room!=null)return;         // inside a room the car is out of reach (Rooms19Walk.cs)
-            if(!BoltwoodBelow&&TriumphDoor())return;               // the motorcycle (TriumphRide.cs)
+            if(!BoltwoodBelow&&(TriumphDoor()||Lake27Door()))return;               // the motorcycle (TriumphRide.cs), the boat (Lake27Ride.cs)
             if(!BoltwoodBelow&&Door14())return;                  // a friend's car (Phone14Cabin.cs)
             if(Coop16Door())return;              // another player's car (Coop16Players.cs)
             if(walking&&Move10Busy)return;

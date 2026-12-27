@@ -76,10 +76,34 @@ namespace Amherst {
             a^=a>>16;a*=0x7feb352d;a^=a>>15;a*=0x846ca68b;
             return a^(a>>16);
         }
+        // Nine adjacent 12 m patches describe a stand, including across page
+        // boundaries. A missing crown contributes zero. Heights are in 40 cm
+        // units and include the atlas's estimates outside the lidar survey.
+        // Dither the transitions so neighboring stands mix at their edges.
+        int WoodlandProfile(int x,int z,bool pine){
+            int mass=0;
+            for(int j=z-1;j<=z+1;j++){
+                if((uint)j>=150*12)continue;
+                int row=218*(j/12)*144+j%12*12;
+                for(int i=x-1;i<=x+1;i++){
+                    if((uint)i>=218*12)continue;
+                    int patch=row+(i/12)*144+i%12;
+                    mass+=woodland[9+2*patch]&127;
+                }
+            }
+            // Full cover averages about 19 m for conifers and 17 m for
+            // broadleaf. Keep open edges brighter and deep crowns darker.
+            int shade=mass+(int)(CrownHash(z*2616+x)&63)-32;
+            if(pine)return shade<426?6:7;
+            return shade<345?5:shade<370?1:shade<395?0:2;
+        }
         Stand PlantStand(Vector2Int cell,Crown[] scratch,int[] sizes){
             int i=cell.x+72,j=cell.y+59;
-            if((uint)i>=218||(uint)j>=150)return null;
-            int start=8+288*(i+218*j),count=0;
+            // The lake's cells north of the atlas bring a page of the same kind.
+            var page=Data.lake27?.Woods(cell);
+            if(page==null&&((uint)i>=218||(uint)j>=150))return null;
+            int start=page!=null?0:8+288*(i+218*j),count=0,mark=page!=null?288*(i+218*(150-j)):0;
+            var woodland=page??this.woodland;
             var origin=WorldData.Origin(cell);
             bool shore=Data.lakes.Nearby(cell);
             float lo=float.PositiveInfinity,hi=float.NegativeInfinity;
@@ -91,9 +115,9 @@ namespace Amherst {
                 if(shore&&Data.lakes.Distance(spot)>-1.7f)continue;
                 if(spot.x> -373&&spot.x< -10&&spot.y< -2810&&spot.y> -3141&&Data.controls.WaterDepth(spot)>-1.2f)continue;
                 var p=Data.World(spot);
-                var hash=CrownHash(at);
+                var hash=CrownHash(at+mark);
                 bool pine=(h&128)!=0;
-                int type=pine?6+(int)(hash&1):(int)(hash%6);
+                int type=WoodlandProfile(i*12+s%12,j*12+s/12,pine);
                 float az=((hash>>8)&255)*.0245436926f;
                 float height=(h&127)*.4f;
                 float breadth=(pine?.72f:.94f)*(.88f+.27f*((hash>>16)&255)/255f)*Mathf.Clamp(10+height*.56f,13,25);
