@@ -276,6 +276,13 @@ namespace Amherst
                 return;
             }
         }
+        // How much higher a kept car's body is drawn where it is parked.
+        float Upgrades20Parked(in ParkedSlot s){
+            if(!Upgrades20.On||upgrades20Book==null)return 0;
+            foreach(var c in upgrades20Book.cars)
+                if(c.own<0&&c.height!=0&&c.type==s.type&&c.paint==s.paint&&(new Vector2(c.x,c.y)-s.map).sqrMagnitude<2.25f)return Upgrades20LiftOf(c,c.type);
+            return 0;
+        }
         // A kept car is not the one forgotten when too many taken cars stand about.
         bool Upgrades20Keeps(Vector2 at){
             if(upgrades20Book!=null)foreach(var c in upgrades20Book.cars)if(c.own<0&&(new Vector2(c.x,c.y)-at).sqrMagnitude<2.25f)return true;

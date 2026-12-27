@@ -330,6 +330,20 @@ namespace Amherst
                 yield return Cars20Shot("bought-car");
                 Street13Leave(player,heading,floor);walking=true;
                 Cars20Line(Upgrades20Keeps(new Vector2(car20.x,car20.y))&&street13Left.Count>0,"the car stays where it was left",$"at {car20.x:F0}, {car20.y:F0}");
+                var slot=street13Left[street13Left.Count-1];
+                float lift=Upgrades20Parked(in slot);
+                Cars20Line(lift>.05f,"a parked kept car keeps its ride height",$"body {F1(lift*100)} cm higher");
+                // Bumped: loose for a moment, then parked again where it got to.
+                bool woke=Crash8WakeParked(in slot);
+                Crash8Car loose=null;
+                foreach(var s in crash8Cars)if(s!=null&&s.active&&s.kept==car20)loose=s;
+                if(loose!=null)loose.body.linearVelocity=loose.body.rotation*Vector3.forward*3;
+                var from=slot.map;
+                for(float t=0;t<8&&loose!=null&&loose.kept!=null;t+=Time.deltaTime)yield return null;
+                var now=new Vector2(car20.x,car20.y);
+                bool listed=false;
+                foreach(var s in street13Left)if((s.map-now).sqrMagnitude<.01f)listed=true;
+                Cars20Line(woke&&loose!=null&&loose.kept==null&&listed,"a bumped kept car is parked again and can be taken",$"moved {F1(Vector2.Distance(from,now))} m, {(listed?"listed":"gone")}");
             }
         }
         // A friend's own car with a raised body and the garage's respray, drawn from what co-op sends.
