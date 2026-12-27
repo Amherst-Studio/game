@@ -31,6 +31,7 @@ namespace Amherst
         double coop16ClearedAt;
         int coop16PoliceFor=-1,coop16FarCars,coop16FarWant,coop16FarFolk,coop16Turn;
         bool coop16Chasing;         // host: the police are out after a guest
+        int coop16ClockStamp,coop16CarsNewest,coop16FolkStamp,coop16PoliceStamp;     // guest: the newest heard of each
         readonly float[] coop16Heat=new float[Net16Session.MaxPeers];
 
         void Coop16WorldBegin(){
@@ -39,6 +40,12 @@ namespace Amherst
             Array.Clear(coop16Folk,0,coop16Folk.Length);Array.Clear(coop16Heat,0,coop16Heat.Length);
             for(int i=0;i<FolkCapacity;i++){if(coop16FolkTracks[i]==null)coop16FolkTracks[i]=new Coop16Track();coop16FolkTracks[i].Clear();coop16Reported[i]=0;}
             coop16Asked=-1;
+            coop16ClockStamp=coop16CarsNewest=coop16FolkStamp=coop16PoliceStamp=-1;
+        }
+        // What was overtaken on the way is old news, and would make things flicker.
+        static bool Coop16Overtaken(ref int newest,int stamp){
+            if(newest>=0&&!Coop16Newer(stamp,newest))return true;
+            newest=stamp;return false;
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
@@ -129,6 +136,7 @@ namespace Amherst
         }
         void Coop16SendClock(int id){
             var w=Coop16Begin16(C16Clock);
+            w.I32(Coop16Stamp);
             w.F32(Valley.Hour);w.Byte(weather);w.Bool(clearDay);w.F32(rain);w.F32(town.RoadTime);
             coop16.Send(id,w.Data,w.Length,false);
         }
@@ -224,6 +232,7 @@ namespace Amherst
             Teleport(at,bearing);
         }
         void Coop16HearClock(Net16Reader r){
+            if(Coop16Overtaken(ref coop16ClockStamp,r.I32()))return;
             float hour=r.F32(0,24);int sky=r.Byte();bool day=r.Bool();float wet=r.F32(0,2),road=r.F32(0,1e7f);
             if(!r.Ok||sky>3){r.Ok=false;return;}
             if(Mathf.Abs(Mathf.DeltaAngle(hour*15,Valley.Hour*15))>.5f)Valley.RequestHour(hour,true);
@@ -234,6 +243,7 @@ namespace Amherst
         void Coop16HearCars(Net16Reader r){
             int stamp=r.I32(),n=r.Byte();
             if(n>Coop16CarsMost){r.Ok=false;return;}
+            if(Coop16Overtaken(ref coop16CarsNewest,stamp))return;
             double now=Coop16Now;
             int count=0;
             for(int i=0;i<n&&r.Ok;i++){
@@ -310,6 +320,7 @@ namespace Amherst
         void Coop16HearFolk(Net16Reader r){
             int stamp=r.I32();bool local=r.Bool();int n=r.Byte();
             if(n>Coop16FolkMost){r.Ok=false;return;}
+            if(Coop16Overtaken(ref coop16FolkStamp,stamp))return;
             double now=Coop16Now;
             for(int i=0;i<FolkCapacity;i++)coop16Folk[i].on=false;
             for(int k=0;k<n&&r.Ok;k++){
@@ -371,8 +382,9 @@ namespace Amherst
             return true;
         }
         void Coop16HearPolice(Net16Reader r){
-            r.I32();int stars=r.Byte(),mask=r.Byte();
+            int stamp=r.I32(),stars=r.Byte(),mask=r.Byte();
             if(stars>5||mask>=1<<Street13CopCount){r.Ok=false;return;}
+            if(Coop16Overtaken(ref coop16PoliceStamp,stamp))return;
             if(!street13On)return;
             for(int i=0;i<Street13CopCount;i++){
                 var c=street13Cops[i];
