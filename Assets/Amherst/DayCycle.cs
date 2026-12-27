@@ -224,7 +224,7 @@ namespace Amherst
         // logging once a second and checking every frame for jumps.
         IEnumerator DayProbe(){
             Directory.CreateDirectory(TestFolder);
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             mute=true;
             yield return Settle(30);
             if(!dayReady){Debug.LogError("AMHERST failed light probe: cycle not running");Application.Quit(3);yield break;}

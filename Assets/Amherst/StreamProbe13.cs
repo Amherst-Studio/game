@@ -184,7 +184,7 @@ namespace Amherst {
             Directory.CreateDirectory(TestFolder);
             if(auditTarget==null){
                 // Same 1920x1080 offscreen target as -offscreenTour; Windows desktop size is not used.
-                auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+                auditTarget=TestPicture(1920,1080);
                 lens.targetTexture=auditTarget;
             }
             Debug.Log($"AMHERST stream camera {lens.pixelWidth}x{lens.pixelHeight} offscreen={(auditTarget!=null?1:0)} folder {TestFolder}");
