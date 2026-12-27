@@ -157,6 +157,7 @@ namespace Amherst
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
+            "-bike29Probe",
             "-candidoProbe",
             "-collide16Probe",
             "-danny27Probe",
@@ -201,6 +202,7 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-bike29Probe")){yield return Bike29Probe();yield break;}
             if(Valley.Has("-umass23Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Umass23Probe());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);

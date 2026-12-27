@@ -15,7 +15,7 @@ namespace Amherst
         internal bool Rooms19Ready=>ready&&town!=null&&data!=null;
         internal Vector2 Rooms19Player=>player;
         internal float Rooms19Heading{get=>heading;set=>heading=yaw=value;}
-        internal bool Rooms19Walking=>walking&&!aboard14&&!Coop16Riding&&!TriumphRiding&&!Move10Limp;
+        internal bool Rooms19Walking=>walking&&!Bike29Riding&&!aboard14&&!Coop16Riding&&!TriumphRiding&&!Move10Limp;
         // Free to use a door: on their own feet, playing, nothing else on the screen.
         internal bool Rooms19Free=>Rooms19Walking&&page==0&&!cleanFrame&&!up14&&!inspecting&&!Over14()&&!typing&&!window16&&!Events16MissionWantsE&&missions13Offer<0&&street13Outcome==0;
         // Somebody is speaking to the player, or waiting for an answer.

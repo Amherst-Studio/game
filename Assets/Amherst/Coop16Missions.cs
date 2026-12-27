@@ -65,7 +65,10 @@ namespace Amherst
                 if(coop16ServerOn)return false;                 // a server is not a player
                 who.map=player;who.parked=parked;who.heading=heading;who.walking=walking;
                 who.speed=walking?pace*FootSpeed(runWeight>.5f):Mathf.Abs(speed);who.lean=missions13Lean;
-                if(!walking){who.vehicle=missions13LoanActor>=0?missions13LoanKind:0;who.car=missions13LoanActor;who.driving=!aboard14&&!Coop16Riding;}
+                if(Bike29Riding){
+                    who.walking=false;who.speed=Bike29Core.Speed;who.driving=true;
+                    who.vehicle=Bike29Type;who.car=Bike29Loan;
+                }else if(!walking){who.vehicle=missions13LoanActor>=0?missions13LoanKind:0;who.car=missions13LoanActor;who.driving=!aboard14&&!Coop16Riding;}
                 return true;
             }
             var g=coop16Guests[id];
@@ -77,7 +80,7 @@ namespace Amherst
                 who.driving=!riding;
                 int loan=g.loan<missions13.CastCount?g.loan:-1;
                 who.car=loan;
-                who.vehicle=loan>=0?A13.Book.Vehicle(missions13.Now.Actors[loan].Model):0;
+                who.vehicle=Bike29Peer(g)?Bike29Type:loan>=0?A13.Book.Vehicle(missions13.Now.Actors[loan].Model):0;
                 if(who.vehicle<0)who.vehicle=0;
             }
             return true;
@@ -92,7 +95,7 @@ namespace Amherst
             return false;
         }
         int Coop16LoanHolder(int k){
-            if(missions13LoanActor==k)return 0;
+            if(missions13LoanActor==k||Bike29Loan==k&&!coop16Client)return 0;
             for(int id=1;id<coop16Guests.Length;id++){var g=coop16Guests[id];if(g.here&&g.heard&&g.loan==k)return id;}
             return -1;
         }
@@ -340,11 +343,18 @@ namespace Amherst
                 case A13.EventKind.PutPlayer:{
                     // Everybody goes back together, on foot beside the host.
                     Missions13DropLoan();
-                    var side=WorldData.Direction(e.Heading*Mathf.Deg2Rad+Mathf.PI*.5f)*(1.6f+Coop16Me);
+                    var side=WorldData.Direction(e.Heading*Mathf.Deg2Rad+Mathf.PI*.5f)*((e.A==Bike29Type?5:1.6f)+Coop16Me);
                     var at=new Vector2(e.X,e.Y)+side;
                     if(town.Blocked(at,.3f))at=new Vector2(e.X,e.Y)-side;
                     Coop16Place(at,e.Heading*Mathf.Deg2Rad);
-                    if(e.A<0)Missions13StepOut();
+                    if(e.A<0||e.A==Bike29Type)Missions13StepOut();
+                    if(e.A==Bike29Type){
+                        // A dedicated server has no local rider. Leave guests in reach.
+                        var centre=new Vector2(e.X,e.Y);
+                        var near=centre+side.normalized*1.2f;
+                        player=lastPose=town.Blocked(near,.3f)?centre:near;
+                        move10Live=false;
+                    }
                     return;
                 }
             }

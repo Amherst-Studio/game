@@ -44,8 +44,8 @@ namespace Amherst
                     File.ReadAllText(Path.Combine(folder,"cast.json")),texts,names);
             }catch(Exception e){Debug.LogWarning("AMHERST activities unavailable: "+e.Message);return;}
             missions13=new A13.Engine(missions13Book,testing?1u:(uint)Environment.TickCount);
-            // There is no bus and no bicycle in this town yet.
-            missions13.Can.Remove("bus");missions13.Can.Remove("bicycle");
+            missions13.Can.Remove("bus");
+            Bike29Start();
             if(Valley.Failed("sidejobs"))missions13.Can.Remove("ramps");
             CandidoStart();
             Missions13FindStarts();
@@ -126,6 +126,11 @@ namespace Amherst
             w.Vehicle=walking?-1:missions13LoanActor>=0?missions13LoanKind:0;
             w.Car=walking?-1:missions13LoanActor;
             w.Driving=!walking;
+            if(Bike29Riding){
+                w.Vehicle=Bike29Type;w.Car=Bike29Loan;w.Driving=true;w.Speed=Bike29Core.Speed;
+                hit=Bike29Hit;missions13Lean=Mathf.Abs(Mathf.Tan(Bike29Core.Lean));
+            }
+            Bike29Hit=0;
             // In a friend's car: nobody's foot and nobody's wheel.
             if(aboard14){w.Speed=rideCar14!=null?Mathf.Abs(rideCar14.speed):0;w.Vehicle=A13.Book.Vehicle("suv");w.Car=-1;w.Driving=false;}
             if(hit>w.Hit)w.Hit=hit;
@@ -212,7 +217,7 @@ namespace Amherst
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool talkable=missions13Near>=0||Missions13Listener()>=0;
-            if(talkable&&walking&&!inspecting&&!Swim21Swimming&&Held(Key.E))heading-=Time.deltaTime*2;
+            if(talkable&&walking&&!Bike29Riding&&!inspecting&&!Swim21Swimming&&Held(Key.E))heading-=Time.deltaTime*2;
             if(e.State==A13.State.Stopped){
                 if(Missions13Digit(0))Missions13Retry();
                 else if(Missions13Digit(1)&&!Coop16Ask(C16Quit,0))e.Quit();
@@ -297,6 +302,10 @@ namespace Amherst
         void Missions13PutPlayer(in A13.Event e){
             var at=new Vector2(e.X,e.Y);
             Missions13DropLoan();
+            if(e.A==Bike29Type && e.B>=0){
+                Bike29Retry(e.B,at,e.Heading*Mathf.Deg2Rad);
+                return;
+            }
             Teleport(at,e.Heading*Mathf.Deg2Rad);
             if(e.A>=0){
                 if(e.B>=0)Missions13TakeWheel(e.B);

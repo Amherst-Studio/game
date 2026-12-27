@@ -354,6 +354,10 @@ namespace Amherst
                 pad16LookYaw=right.x;pad16LookPitch=right.y;
             }else if(riding){
                 pad16Gas=rt-lt;pad16Turn=left.x;
+                if(game.Bike29Cycling){
+                    if(rb)pad16HeldCommands.Add(Cmd.Run);
+                    if(lsTap||dR&&!pad16DpadRWas)Pad16Press(Cmd.Interact);
+                }
                 if(south)pad16HeldCommands.Add(Cmd.JumpBrake);
                 if(northTap)Pad16Press(Cmd.EnterExit);
                 if(eastTap)Pad16Press(Cmd.Camera);
@@ -605,7 +609,8 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal bool Pad16Walking=>walking;
-        internal bool Pad16Riding=>TriumphRiding;
+        internal bool Pad16Riding=>TriumphRiding||Bike29Riding;
+        internal bool Bike29Cycling=>Bike29Riding;
         internal bool Pad16Aboard=>aboard14||Coop16Riding;
         internal bool Pad16Phone=>up14;
         internal bool Pad16Inspect=>inspecting;

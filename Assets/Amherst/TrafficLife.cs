@@ -707,7 +707,8 @@ namespace Amherst
                 var rel=player-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){
-                    following=Mathf.Min(following,QueueSpeed(ahead+(walking?1.5f:0),0));
+                    float rider=Bike29Riding?Mathf.Max(0,Bike29Core.U*Vector2.Dot(dir,Direction(Bike29Bearing))):0;
+                    following=Mathf.Min(following,QueueSpeed(ahead+(Bike29Riding?-.9f:walking?1.5f:0),rider));
                     if(ahead<9){wait=true;car.playerAhead=true;if(!walking)car.meeting.blocker=OwnUid16;}
                 }
             }

@@ -70,7 +70,7 @@ namespace Amherst
         }
         partial void AudioFootfall(int side,Vector3 position,Valley.Ground ground,float pace){
             if(townAudio==null||!townAudio.Live)return;
-            if(TriumphRiding)return;
+            if(TriumphRiding||Bike29Riding)return;
             if(m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger)return;
             townAudio.Footfall(side,ground,pace,canopy>.45f||ground==Valley.Ground.Forest);
         }
@@ -98,7 +98,7 @@ namespace Amherst
             if(dt>0&&folkReady&&Valley.WalkerCount>0)Footsteps23();
             if(townAudioArmed==0){townAudioArmed=1;townAudioJumps=m10Jumps;townAudioAir=m10State==M10.Air?1:0;}
             bool trees=canopy>.45f;
-            bool afoot=Valley.OnFoot&&!TriumphRiding;
+            bool afoot=Valley.OnFoot&&!TriumphRiding&&!Bike29Riding;
             if(m10Jumps!=townAudioJumps){townAudioJumps=m10Jumps;if(afoot)townAudio.Jump(Valley.OnSurface,trees);}
             bool air=m10State==M10.Air;
             if(townAudioAir!=0&&!air&&afoot)townAudio.Land(Valley.OnSurface,trees);
@@ -108,6 +108,7 @@ namespace Amherst
             if(coop16On)for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(g==null||!g.here||!g.heard||id==Coop16Me||(g.flags&(F16Walking|F16Riding))!=0)continue;
+                if(Bike29Peer(g))continue;
                 var peer=new Valley.Car{id=-2-id,map=g.map,speed=g.speed,heading=g.heading};
                 townAudio.Traffic(peer,dt,PeerVehicle23(g),(g.flags&F16Horn)!=0);
             }
