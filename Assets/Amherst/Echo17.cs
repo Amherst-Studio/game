@@ -202,7 +202,7 @@ namespace Amherst
                     float wide,high,from=0;
                     if(tree.model13!=0&&plants13&&kinds18!=null){
                         bool crowned=tree.model13<=Trees13;
-                        int k=crowned?Which18(tree.model13,m.m03,m.m23):tree.model13-Hedge13+Shrubs18;
+                        int k=crowned?Which18(tree.model13):tree.model13-Hedge13+Shrubs18;
                         var model=kinds18[k];
                         if(!crowned&&tree.species<18)m.m13+=.06f;
                         var pose=crowned?Pose18(k,tree.species,tree.treeWell,m,out high)
