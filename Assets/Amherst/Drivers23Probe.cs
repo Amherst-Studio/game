@@ -94,7 +94,7 @@ namespace Amherst
                     var seat=(Seat23)s;
                     float clear=9,hand=0,out_=0;int checkedPoints=0,through=0,poses=0,worst=-1;float worstOut=-1;
                     for(int body=0;body<folk9Bodies;body++){
-                        if(!Drivers23Seat(type,seat,above23[body],out _,out _))continue;
+                        if(!Drivers23Seat(type,seat,body,out _,out _))continue;
                         var g=people[body];poses++;
                         g.root.gameObject.SetActive(true);
                         Drivers23Pose(g,type,seat);
@@ -170,7 +170,7 @@ namespace Amherst
                 }
                 most=Mathf.Max(most,now);
                 foreach(var g in figures23)if(g!=null&&g.root.gameObject.activeSelf){
-                    Drivers23Seat(g.type,g.seat,above23[g.body],out var hips,out _);
+                    Drivers23Seat(g.type,g.seat,g.body,out var hips,out _);
                     drift=Mathf.Max(drift,(g.root.InverseTransformPoint(g.rig.pelvis.position)-hips).magnitude);
                 }
             }

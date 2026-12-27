@@ -45,6 +45,8 @@ namespace Amherst
         Material[][] dress23,wear23;         // body*(Outfits+1)+look, one entry per submesh: whole figure, still mesh
         float[] above23;                     // crown of the head over the hips as seated, at full size, measured
         int built23,frame23;
+        Vector3[][] heads23;                 // per body: the outline of the head, in the head bone
+        Vector2[] fit23;bool[] fitted23;     // (type*3+seat)*bodies+body: slid forward, sunk
         const int Looks23=People20Rig.Outfits+1;
 
         void Drivers23Tick(float dt){
@@ -65,7 +67,9 @@ namespace Amherst
         // ------------------------------------------------------------ where one sits
         // THE seat pose: everything that puts a person into a car asks here. Hips in the car's own
         // space (x right, y up from the road, z ahead) and the size that keeps the head under the roof.
-        static bool Drivers23Seat(int type,Seat23 seat,float above,out Vector3 hips,out float size){
+        // Slouch: how far this body has to slide forward and down in this seat to have its head free.
+        // Found on the car's own shape when the first such figure is posed (Drivers23Pose).
+        bool Drivers23Seat(int type,Seat23 seat,int body,out Vector3 hips,out float size){
             var c=Cars18.Body(type);
             hips=seat==Seat23.Driver?c.Seat:Cars18.V(c.passenger);
             hips+=new Vector3(0,.13f,-.04f);
@@ -74,9 +78,12 @@ namespace Amherst
                 // Cabs have no second row.
                 if(type==Cars18.Van||type==Cars18.BoxTruck||type==Cars18.Ambulance||type==Cars18.Pickup||type==Cars18.Muscle){size=0;return false;}
             }
-            float room=c.roofInside-Lift23,tall=above;
+            float room=c.roofInside-Lift23,tall=above23[body];
             size=Mathf.Clamp((room-hips.y+.07f)/tall,.82f,.93f);
             hips.y-=Mathf.Max(0,hips.y+tall*size-room);
+            var slouch=fit23[(type*3+(int)seat)*folk9Bodies+body];
+            // Never through the floor.
+            hips=new Vector3(hips.x,Mathf.Max(hips.y-slouch.y,Mathf.Min(hips.y,c.floor+.05f)),hips.z+slouch.x);
             return true;
         }
         // THE car pose of a lane car, as SubmitCars draws it.
@@ -140,15 +147,15 @@ namespace Amherst
             sitterCount23=0;
             for(int i=0;i<rideCount23;i++){
                 ref var r=ref rides23[i];
-                if(!r.driverOut)Drivers23Sit(i,ref r,Seat23.Driver);
+                if(!r.driverOut)Drivers23Seated(i,ref r,Seat23.Driver);
                 // Officers go in pairs; of the others every fourth car has company, one in ten somebody behind.
-                if(r.police||Drivers23Hash(r.key,3)%4==0)Drivers23Sit(i,ref r,Seat23.Passenger);
-                if(!r.police&&Drivers23Hash(r.key,4)%10==0)Drivers23Sit(i,ref r,Seat23.Back);
+                if(r.police||Drivers23Hash(r.key,3)%4==0)Drivers23Seated(i,ref r,Seat23.Passenger);
+                if(!r.police&&Drivers23Hash(r.key,4)%10==0)Drivers23Seated(i,ref r,Seat23.Back);
             }
         }
-        void Drivers23Sit(int ride,ref Ride23 r,Seat23 seat){
+        void Drivers23Seated(int ride,ref Ride23 r,Seat23 seat){
             int rig=Drivers23Rig(r.key,seat);
-            if(!Drivers23Seat(r.type,seat,above23[rig],out _,out _))return;
+            if(!Drivers23Seat(r.type,seat,rig,out _,out _))return;
             sitters23[sitterCount23++]=new Sitter23{ride=ride,key=r.key,seat=seat,rig=rig,look=Drivers23Look(r.key,seat,r.police),away=r.away};
         }
 
@@ -223,9 +230,40 @@ namespace Amherst
             return null;
         }
         // The pose, made with the car at the origin; afterwards the whole figure only rides along.
+        // The first time a body meets a seat it is posed again, further slouched, until nothing of the
+        // car is within 5 cm over its head; what was needed is kept in the seat pose.
         void Drivers23Pose(Figure23 g,int type,Seat23 seat){
+            int slot=(type*3+(int)seat)*folk9Bodies+g.body;
+            Drivers23Sit(g,type,seat);
+            if(fitted23[slot])return;
+            var car=Drivers23Shape(type);
+            var head=g.rig.head;
+            var samples=heads23[g.body];
+            for(int turn=0;turn<10;turn++){
+                Drivers23Seat(type,seat,g.body,out var hips,out _);
+                // The ceiling ahead of any headrest.
+                float roof=car.Hit(new Vector3(hips.x,hips.y+.40f,hips.z+.05f),1,1);
+                roof=roof<0?Cars18.Body(type).roofInside:hips.y+.40f+roof;
+                float free=1,at=0;
+                foreach(var sample in samples){
+                    var p=head.TransformPoint(sample);
+                    float d=car.Hit(p,1,1);
+                    if(d>=0&&d<free){free=d;at=p.y+d;}
+                }
+                if(free>=Free23)break;
+                // Something well under the roof is a headrest or a seat back: slide out of it. Else sink.
+                var slouch=fit23[slot];
+                if(at<roof-.09f&&slouch.x<.17f)slouch.x+=.035f;
+                else if(slouch.y<.2f)slouch.y=Mathf.Min(.2f,slouch.y+Mathf.Max(.015f,Free23+.005f-free));
+                else break;
+                fit23[slot]=slouch;
+                Drivers23Sit(g,type,seat);
+            }
+            fitted23[slot]=true;
+        }
+        void Drivers23Sit(Figure23 g,int type,Seat23 seat){
             var rig=g.rig;
-            Drivers23Seat(type,seat,above23[g.body],out var hips,out float size);
+            Drivers23Seat(type,seat,g.body,out var hips,out float size);
             g.root.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
             rig.body.localScale=Vector3.one*size;
             rig.body.SetLocalPositionAndRotation(Vector3.zero,Quaternion.Euler(-6,0,0));
@@ -233,9 +271,9 @@ namespace Amherst
             rig.body.position+=hips-rig.pelvis.position;
             var c=Cars18.Body(type);
             Vector3 right=Vector3.right,up=Vector3.up,ahead=Vector3.forward;
+            var frame=Drivers23WheelTurn(c);
             if(seat==Seat23.Driver){
                 var hub=c.Wheel;
-                var frame=Quaternion.Euler(Mathf.Atan2(c.wheelAxis[1],-c.wheelAxis[2])*Mathf.Rad2Deg,0,0);
                 // As far forward as the arms need to hold the wheel, with the head kept level.
                 for(int k=0;k<2;k++){
                     float need=Mathf.Clamp(Mathf.Max(Short14(rig.left,hub,frame,c.wheelSize),Short14(rig.right,hub,frame,c.wheelSize))/.40f*Mathf.Rad2Deg,0,16);
@@ -246,14 +284,59 @@ namespace Amherst
                 Hands14(rig.left,hub,frame,right,up,ahead,c.wheelSize);Hands14(rig.right,hub,frame,right,up,ahead,c.wheelSize);
             }
             // Feet on the floor, not through it; knees apart but inside the door.
+            var car=Drivers23Shape(type);
             for(int s=-1;s<=1;s+=2){
                 var side=s<0?rig.left:rig.right;
                 var foot=new Vector3(hips.x+s*.11f,Mathf.Max(c.floor+.10f,hips.y-.50f),hips.z+(seat==Seat23.Back?.40f:.56f));
-                Reach(side.thigh,side.knee,side.ankle,foot,up+.05f*s*right);
+                // Where the body has no side, as in a wheel arch, the foot comes back.
+                float outer=Mathf.Sign(hips.x);
+                for(int k=0;k<6&&seat!=Seat23.Back;k++){
+                    var toe=foot+new Vector3(outer*.08f,-.07f,.19f);
+                    if(car.Hit(toe,0,outer)>=0&&car.Hit(toe,1,1)>=0)break;
+                    foot.z-=.05f;
+                }
+                if(seat==Seat23.Driver)Drivers23Legs(side,s,c,frame,foot,car,outer);
+                else Reach(side.thigh,side.knee,side.ankle,foot,up+.05f*s*right);
                 side.ankle.rotation=Quaternion.Euler(-32,s*4,0)*side.restFoot;
             }
             g.head=rig.head.rotation;g.look=0;
             g.upper=rig.right.upper.localRotation;g.lower=rig.right.lower.localRotation;g.wrist=rig.right.wrist.localRotation;
+        }
+        static Quaternion Drivers23WheelTurn(Cars18Body c)=>Quaternion.Euler(Mathf.Atan2(c.wheelAxis[1],-c.wheelAxis[2])*Mathf.Rad2Deg,0,0);
+        // A driver's leg under the rim: first as one sits, then knee out and down, then the foot further
+        // ahead, until thigh and shin miss the wheel. Judged by this car's hub, axis and size alone.
+        static readonly float[] spread23={.05f,.35f,.7f,1.1f,1.7f,2.8f},stretch23={0,.07f,.14f};
+        void Drivers23Legs(BodySide side,int s,Cars18Body c,Quaternion frame,Vector3 foot,Shape23 car,float outer){
+            Quaternion thigh=side.thigh.localRotation,shin=side.knee.localRotation;
+            var back=Quaternion.Inverse(frame);
+            Vector3 best=foot;float bestSpread=spread23[0],least=float.MaxValue;
+            void Try(Vector3 goal,float k){
+                side.thigh.localRotation=thigh;side.knee.localRotation=shin;
+                Reach(side.thigh,side.knee,side.ankle,goal,Vector3.up+k*s*Vector3.right);
+            }
+            foreach(float ahead in stretch23)foreach(float k in spread23){
+                if(least<=0)break;
+                var goal=foot+new Vector3(s*.025f*k,0,ahead);
+                Try(goal,k);
+                Vector3 a=side.thigh.position,b=side.knee.position,d=side.ankle.position;
+                // Also not out through the door.
+                float into=Mathf.Max(0,Mathf.Abs(b.x)+.07f-(c.width-.08f));
+                for(int i=1;i<=8;i++){
+                    float t=i/8f;
+                    into+=Drivers23Into(back*(Vector3.Lerp(a,b,t)-c.Wheel),c.wheelSize,Mathf.Lerp(.10f,.075f,t));
+                    into+=Drivers23Into(back*(Vector3.Lerp(b,d,t)-c.Wheel),c.wheelSize,Mathf.Lerp(.075f,.05f,t));
+                }
+                // Nor the foot back into the arch.
+                var toe=goal+new Vector3(outer*.08f,-.07f,.19f);
+                if(car.Hit(toe,0,outer)<0||car.Hit(toe,1,1)<0)into+=.02f;
+                if(into<least){least=into;best=goal;bestSpread=k;}
+            }
+            Try(best,bestSpread);
+        }
+        // How deep a limb of this thickness is in the disk of the wheel (in the wheel's own frame).
+        static float Drivers23Into(Vector3 q,float size,float thick){
+            float off=Mathf.Max(0,Mathf.Abs(q.z)-.03f),out_=Mathf.Max(0,new Vector2(q.x,q.y).magnitude-size-.02f);
+            return Mathf.Max(0,thick-Mathf.Sqrt(off*off+out_*out_));
         }
         void Drivers23Move(Figure23 g,ref Ride23 r,float dt){
             g.root.SetPositionAndRotation(r.at,r.turn);
@@ -273,7 +356,7 @@ namespace Amherst
             // The hand comes off the wheel, up beside the face, and goes back.
             float t=Mathf.Clamp01(Mathf.Min(Wave23-mind.wave,mind.wave)*4);
             var held=arm.wrist.position;
-            Drivers23Seat(r.type,g.seat,above23[g.body],out var hips,out float size);
+            Drivers23Seat(r.type,g.seat,g.body,out var hips,out float size);
             var raised=r.at+r.turn*(hips+new Vector3(.17f+.07f*Mathf.Sin(mind.wave*14),.46f*size,.34f));
             Reach(arm.upper,arm.lower,arm.wrist,Vector3.Lerp(held,raised,t*t*(3-2*t)),r.turn*new Vector3(.6f,-1,-.2f));
             var fingers=arm.digits[2,0].position-arm.wrist.position;
@@ -323,7 +406,7 @@ namespace Amherst
         }
         void Drivers23Still(Still23 still,ref Sitter23 s){
             ref var r=ref rides23[s.ride];
-            Drivers23Seat(r.type,s.seat,above23[s.rig],out var hips,out float size);
+            Drivers23Seat(r.type,s.seat,s.rig,out var hips,out float size);
             int seat=s.seat==Seat23.Driver?0:1;
             if(still.rig!=s.rig||still.seat!=seat){still.rig=s.rig;still.seat=seat;still.filter.sharedMesh=meshes23[s.rig*2+seat];still.look=-1;}
             if(still.look!=s.look){still.look=s.look;still.renderer.sharedMaterials=wear23[s.rig*Looks23+s.look];}
@@ -332,11 +415,68 @@ namespace Amherst
             if(!still.root.gameObject.activeSelf)still.root.gameObject.SetActive(true);
         }
 
+        // ------------------------------------------------------------ the car around them
+        const float Free23=.055f;            // over the head; 5 cm are asked for
+        sealed class Shape23 {
+            public Vector3[] corners;public Vector3[] low,high;
+            // How far from p to the car's surface along one axis, towards sign; -1: nothing there.
+            public float Hit(Vector3 p,int axis,float sign){
+                int a=(axis+1)%3,b=(axis+2)%3;
+                float best=-1;
+                for(int i=0;i<low.Length;i++){
+                    if(p[a]<low[i][a]||p[a]>high[i][a]||p[b]<low[i][b]||p[b]>high[i][b])continue;
+                    Vector3 v=corners[i*3],u=corners[i*3+1]-v,w=corners[i*3+2]-v;
+                    float det=u[a]*w[b]-u[b]*w[a];
+                    if(Mathf.Abs(det)<1e-9f)continue;
+                    float x=p[a]-v[a],y=p[b]-v[b],m=(x*w[b]-y*w[a])/det,n=(u[a]*y-u[b]*x)/det;
+                    if(m<0||n<0||m+n>1)continue;
+                    float d=(v[axis]+m*u[axis]+n*w[axis]-p[axis])*sign;
+                    if(d>=0&&(best<0||d<best))best=d;
+                }
+                return best;
+            }
+        }
+        readonly Shape23[] shapes23=new Shape23[Types23];
+        // The shell and glass of a car round its seats, read once.
+        Shape23 Drivers23Shape(int type){
+            if(shapes23[type]!=null)return shapes23[type];
+            var c=Cars18.Body(type);
+            town.Rival18(type,out var panes,out _);
+            var corners=new List<Vector3>(12000);var low=new List<Vector3>(4000);var high=new List<Vector3>(4000);
+            float rear=c.Seat.z-1.6f,front=c.Seat.z+1.3f;
+            foreach(var mesh in new[]{town.Street13Shell(type),panes}){
+                var v=mesh.vertices;var t=mesh.triangles;
+                for(int k=0;k+2<t.Length;k+=3){
+                    Vector3 p=v[t[k]],q=v[t[k+1]],r=v[t[k+2]];
+                    Vector3 lo=Vector3.Min(p,Vector3.Min(q,r)),hi=Vector3.Max(p,Vector3.Max(q,r));
+                    if(hi.z<rear||lo.z>front)continue;
+                    corners.Add(p);corners.Add(q);corners.Add(r);low.Add(lo);high.Add(hi);
+                }
+            }
+            return shapes23[type]=new Shape23{corners=corners.ToArray(),low=low.ToArray(),high=high.ToArray()};
+        }
+        // The outline of a seated head: the highest and lowest point of each small square of it.
+        static Vector3[] Drivers23Head(Transform head,Vector3[] skin,Matrix4x4 pose){
+            var cells=new Dictionary<Vector2Int,(Vector3 lo,Vector3 hi)>();
+            float from=head.position.y;
+            foreach(var v in skin){
+                var p=pose.MultiplyPoint3x4(v);
+                if(p.y<from)continue;
+                var key=new Vector2Int(Mathf.FloorToInt(p.x/.04f),Mathf.FloorToInt(p.z/.04f));
+                if(!cells.TryGetValue(key,out var both))both=(p,p);
+                cells[key]=(p.y<both.lo.y?p:both.lo,p.y>both.hi.y?p:both.hi);
+            }
+            var found=new List<Vector3>(cells.Count*2);
+            foreach(var both in cells.Values){found.Add(head.InverseTransformPoint(both.lo));found.Add(head.InverseTransformPoint(both.hi));}
+            return found.ToArray();
+        }
+
         // ------------------------------------------------------------ made once
         void Drivers23Build(int body){
             if(body==0){
                 root23=new GameObject("Drivers23").transform;
                 meshes23=new Mesh[folk9Bodies*2];dress23=new Material[folk9Bodies*Looks23][];wear23=new Material[folk9Bodies*Looks23][];above23=new float[folk9Bodies];
+                heads23=new Vector3[folk9Bodies][];fit23=new Vector2[Types23*3*folk9Bodies];fitted23=new bool[fit23.Length];
                 for(int i=0;i<Full23;i++)figures23[i]=null;
                 for(int i=0;i<Simple23;i++){
                     var go=new GameObject("Drivers23 still");go.transform.SetParent(root23,false);
@@ -373,13 +513,15 @@ namespace Amherst
             person.skin.BakeMesh(shape,true);
             var skinPose=person.skin.transform.localToWorldMatrix;
             float top=rig.head.position.y+.12f;
-            foreach(var v in shape.vertices)top=Mathf.Max(top,skinPose.MultiplyPoint3x4(v).y);
+            var points=shape.vertices;
+            foreach(var v in points)top=Mathf.Max(top,skinPose.MultiplyPoint3x4(v).y);
+            heads23[body]=Drivers23Head(rig.head,points,skinPose);
             Destroy(shape);
             above23[body]=top-rig.pelvis.position.y;
             // The still meshes: the sedan's driver and passenger, cut off below the window line.
             for(int seat=0;seat<2;seat++){
                 Drivers23Pose(first,Cars18.Sedan,(Seat23)seat);
-                Drivers23Seat(Cars18.Sedan,(Seat23)seat,above23[body],out var hips,out float size);
+                Drivers23Seat(Cars18.Sedan,(Seat23)seat,body,out var hips,out float size);
                 meshes23[body*2+seat]=Drivers23Bake(person.mid,hips,size);
             }
             first.root.gameObject.SetActive(false);
