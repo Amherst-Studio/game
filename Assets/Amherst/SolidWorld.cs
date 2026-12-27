@@ -1010,12 +1010,14 @@ namespace Amherst
         struct Solid8Loose{public Rigidbody body;public float age;public bool bin;}
         readonly List<Solid8Loose> solid8Loose=new List<Solid8Loose>(32);
         internal void Solid8Break(SolidBreakable b,Vector3 point,Vector3 impulse){
-            var s=b.shape;
-            if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return;
+            if(Solid8Give(b.shape,impulse))b.gameObject.SetActive(false);
+        }
+        // The thing gives way: its drawn original goes and a loose copy takes the push. No collider of its own needed.
+        bool Solid8Give(Solid8Shape s,Vector3 impulse){
+            if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return false;
             solid8.broken.Add(s.Key);
             solid8BrokenAt.Add(s.c);
             solid8.Kill(s);
-            b.gameObject.SetActive(false);
             solid8Broken++;
             if(solid8.cells.TryGetValue(s.cell,out var cell)){   // the cell need not be gathered again for this
                 cell.parts=town.Solid8Parts(s.cell);
@@ -1066,6 +1068,7 @@ namespace Amherst
             if(solid8Loose.Count>=24){Destroy(solid8Loose[0].body.gameObject);solid8Loose.RemoveAt(0);}
             bool bin=s.source==Solid8Source.Prop&&Street20IsBin(s.element);
             solid8Loose.Add(new Solid8Loose{body=body,bin=bin});
+            return true;
         }
         void Solid8Debris(){
             for(int i=0;i<solid8Loose.Count;i++){

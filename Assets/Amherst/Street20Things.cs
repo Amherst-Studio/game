@@ -20,12 +20,12 @@ namespace Amherst
                 int n=Solid8Around(player,1);
                 for(int i=0;i<n;i++){
                     var s=solid8Close[i];
-                    if(s.dead||s.source!=Solid8Source.Prop||s.strength<=0||!Street20IsBin(s.element)||s.slot<0)continue;
+                    if(s.dead||s.source!=Solid8Source.Prop||s.strength<=0||!Street20IsBin(s.element))continue;
                     if(s.Distance(next,out _)>=s.walk+.05f||Vector2.Dot(s.c-player,dir)<=0)continue;
-                    var slot=solid8Pool[s.circle?3:2][s.slot];
-                    if(slot.shape!=s)continue;
-                    var push=new Vector3(dir.x,0,-dir.y)*(3.5f*Mathf.Clamp(s.strength*.03f,4,45));
-                    slot.breakable.Break(new Vector3(s.c.x,slot.t.position.y,-s.c.y),push);
+                    // The car's colliders are only kept about the car, so a walker may meet a bin that has none.
+                    var slot=s.slot>=0?solid8Pool[s.circle?3:2][s.slot]:null;
+                    if(!Solid8Give(s,new Vector3(dir.x,0,-dir.y)*(3.5f*Mathf.Clamp(s.strength*.03f,4,45))))continue;
+                    if(slot!=null&&slot.shape==s)slot.t.gameObject.SetActive(false);
                     if(On(Valley.Sys.Audio))
                         AudioImpact(new Valley.Impact{point=player,probe=s.c,heading=heading,forwardSpeed=3,front=true});
                     return;
