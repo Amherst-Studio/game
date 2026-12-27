@@ -71,12 +71,12 @@
 .shortcut .key { left: 3px; color: var(--mint); -unity-font: var(--heavy); font-size: var(--body); }
 
 #options { top: 92px; border-bottom-width: 1px; border-bottom-color: var(--rule); }
-.option { height: 29px; }
-.option Label { left: 3px; height: 28px; }
+.option { height: 27px; }
+.option Label { left: 3px; height: 26px; }
 .option .value { left: 388px; width: 270px; color: var(--mint); -unity-font: var(--heavy); -unity-text-align: middle-center; }
 .fixed Label { color: var(--muted); }
 .fixed .value { font-size: var(--action); -unity-font: var(--regular); }
-.option Button { left: 350px; top: 2px; width: 34px; height: 24px; }
+.option Button { left: 350px; top: 1px; width: 34px; height: 24px; }
 .option Button.next { left: 662px; }
 #timings { left: 18px; top: 514px; width: 752px; height: 26px; -unity-text-align: middle-center; font-size: var(--caption); color: var(--gold); -unity-font: var(--heavy); }
 #back, #best { top: 568px; height: 42px; left: 44px; width: 209px; }
