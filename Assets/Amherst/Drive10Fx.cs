@@ -41,6 +41,7 @@ namespace Amherst
         }
         float Drive10Random()=>Valley.Hash01(++drive10Seed,41);
         void Drive10Emit(int kind,int wheel,float rate,float dt,Vector3 at,Vector3 velocity,float size,float life,float alpha){
+            if(kind==0&&season22!=null)velocity+=Season22.Wind*.56f;
             int slot=kind*4+wheel;
             drive10Owed[slot]=Mathf.Min(drive10Owed[slot]+rate*dt,3);
             while(drive10Owed[slot]>=1){

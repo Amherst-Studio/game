@@ -2,413 +2,109 @@
  "id": "vega_hearing_run",
  "rank": 29,
  "kind": "race",
- "title": "Motion to Floor It",
- "blurb": "Blaine's Boston lawyers say no garage truck can hit East Amherst, South Amherst and Amity Street and be back at Town Hall by five. Tomas's pickup is nineteen years old and about to testify.",
+ "title": "Star Witness",
+ "blurb": "The pickup must do a timed lap of town to prove the garage works. The star witness rides on the roof.",
  "giver": "jasper",
- "hours": [
-  15.5,
-  17
- ],
+ "hours": [15.5, 17],
  "hour": 16.25,
- "day": 0.2,
  "weather": "fair",
+ "day": 0.2,
  "cash": 260,
- "needs": [
-  "pickup",
-  "driver"
- ],
+ "needs": ["candido", "pickup", "driver"],
  "offer": {
   "by": "phone",
-  "after": [
-   "vega_petition",
-   "vega_breakdown"
-  ],
-  "message": "Jasper here. I'm official timekeeper at the hearing, so forget my name. Blaine's lawyers say a garage pickup can't hit three edges of town and be back by five. My diagram says it can. They laughed at my diagram. Truck's at the garage. Hurry.",
-  "yes": "Start the damn clock.",
-  "no": "Let them laugh a while."
+  "after": ["vega_petition", "vega_breakdown"],
+  "message": "Tomas. Hearing's today. Truck has to prove it runs. Jasper's timing it. Candido says he has a plan. Help.",
+  "yes": "I'm coming.",
+  "no": "Call a lawyer."
  },
  "actors": [
-  {
-   "id": "tomas",
-   "person": "tomas",
-   "at": "cover"
-  },
-  {
-   "id": "jasper",
-   "person": "jasper",
-   "at": "cover"
-  },
-  {
-   "id": "candido",
-   "person": "candido",
-   "at": "common_walk"
-  },
-  {
-   "id": "truck",
-   "vehicle": "pickup",
-   "at": "cover"
-  },
-  {
-   "id": "clockcar",
-   "vehicle": "sedan",
-   "driver": "jasper",
-   "at": "fare_amity",
-   "gone": true
-  }
+  {"id": "tomas", "person": "tomas", "at": "cover"},
+  {"id": "jasper", "person": "jasper", "at": "cover"},
+  {"id": "candido", "person": "candido", "at": "common_walk"},
+  {"id": "truck", "vehicle": "pickup", "at": "cover"},
+  {"id": "clockcar", "vehicle": "sedan", "driver": "jasper", "at": "fare_amity", "gone": true}
  ],
- "always": [
-  {
-   "since": "east_leg",
-   "is": "near",
-   "actor": "truck",
-   "min": 180,
-   "hold": 12,
-   "warn": "Get back in Tomas's pickup",
-   "text": "You left the test pickup mid-trial. The lawyers won without standing up."
-  }
- ],
+ "timer": "Too slow. The hearing closed and Blaine is measuring your garage for a smoothie bar.",
+ "wreck": "Tomas's pickup died before the bell. That is the opposite of the point.",
  "barks": {
-  "hit": [
-   [
-    "tomas",
-    "Easy on the fenders. The lawyers are writing down every noise."
-   ],
-   [
-    "jasper",
-    "That's been on the map for years!"
-   ]
-  ],
-  "late": [
-   [
-    "candido",
-    "It's almost five and I'm out of lies! One more minute and I start telling the truth!"
-   ]
-  ],
-  "found": [
-   [
-    "jasper",
-    "Checkpoint. Two seconds off my diagram. Somebody moved the road."
-   ],
-   [
-    "candido",
-    "Got it! Their lawyer just quit smiling!"
-   ]
-  ],
-  "again": [
-   [
-    "jasper",
-    "Clock's reset. I swore that was a rehearsal. I was under oath."
-   ]
-  ]
+  "hit": [["jasper", "OBJECTION! To that pothole!"], ["jasper", "My kidneys wish to be excused!"]],
+  "lean": [["jasper", "The witness is leaning! The witness is HORIZONTAL!"]],
+  "fell": [["jasper", "I've left the stand. I've left the stand at speed."], ["jasper", "Let the record show: ow."]],
+  "late": [["tomas", "Move it! That board goes home at five like it's religion."]],
+  "again": [["jasper", "I'll testify again. I don't remember the first time."]]
  },
- "wreck": "Tomas's pickup died before the bell. The Boston lawyers billed an hour to watch it smoke.",
- "timer": "Five bells rang and you weren't back. The lawyers went to dinner.",
  "steps": [
+  {"id": "mount", "goal": "Get in the pickup", "need": [{"is": "in", "actor": "truck"}]},
   {
-   "id": "mount_truck",
-   "goal": "Get in Tomas's pickup at the Boltwood Walk garage",
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    }
-   ]
-  },
-  {
-   "id": "countdown",
-   "goal": "Wait at the garage line while Jasper sets the official clock",
+   "id": "witness",
+   "goal": "Wait for the star witness to climb on",
    "checkpoint": true,
+   "sign": "WITNESS",
+   "set": {"jasper": "roof"},
    "say": [
-    [
-     "tomas",
-     "Tires are right. Valves are right. So if she dies out there, it's you, and I'll say so at the hearing."
-    ],
-    [
-     "jasper",
-     "East Amherst, South Amherst, Amity Street, Town Hall. On the last leg you race my pace car. I don't throw races. Three, two, go!"
-    ]
+    ["tomas", "Jasper's the official timer. Don't break him."],
+    ["jasper", "A witness should witness from up high. Candido said. He had a chart."]
    ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "at",
-     "place": "cover",
-     "radius": 12,
-     "stop": true
-    },
-    {
-     "is": "heard"
-    }
-   ]
+   "need": [{"is": "in", "actor": "truck"}, {"is": "aboard", "actor": "jasper"}, {"is": "heard"}]
   },
   {
-   "id": "east_leg",
-   "goal": "Pass the high school drive, then Main Street in East Amherst",
+   "id": "east",
+   "goal": "East leg: the school, then East Street",
    "checkpoint": true,
-   "timer": 285,
-   "set": {
-    "jasper": "gone"
-   },
-   "say": [
-    [
-     "candido",
-     "It's Candido, on the Town Hall steps. High school drive, then Main Street East! I swore to the board you're a professional, so fake it."
-    ],
-    [
-     "jasper",
-     "They drew Main Street crooked on purpose. Use the whole lane. Ask who paid.",
-     30
-    ]
-   ],
+   "timer": 300,
+   "say": [["jasper", "I'm witnessing! I'm witnessing SO MUCH!"], ["jasper", "Is that a low branch? Is that a low bra-", 30]],
    "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "collect",
-     "places": [
-      "school",
-      "fare_east"
-     ],
-     "order": true,
-     "radius": 12
-    }
-   ],
-   "fail": [
-    {
-     "is": "in",
-     "not": true,
-     "actor": "truck",
-     "hold": 8,
-     "warn": "Get back in the pickup",
-     "text": "You got out mid-stage. That voids the timing run."
-    }
+    {"is": "in", "actor": "truck"},
+    {"is": "aboard", "actor": "jasper"},
+    {"is": "collect", "places": ["school", "fare_east"], "order": true, "radius": 12}
    ]
   },
   {
-   "id": "south_leg",
-   "goal": "Run south through the South Amherst common and past Posy's farm stand",
+   "id": "west",
+   "goal": "West leg: all the way to Amity Street",
    "checkpoint": true,
-   "timer": 490,
-   "say": [
-    [
-     "candido",
-     "East side's done! South East Street, village common, Posy's stand! The lawyers just asked for my work history!"
-    ],
-    [
-     "candido",
-     "Posy made a banner about Blaine. The clerk won't read it into the record. Honk if you like it.",
-     38
-    ],
-    [
-     "tomas",
-     "Dip by the orchards. Ease off, then steady up the rise. Cousin, quit testifying.",
-     82
-    ]
-   ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "collect",
-     "places": [
-      "village",
-      "farm"
-     ],
-     "order": true,
-     "radius": 13
-    }
-   ],
-   "fail": [
-    {
-     "is": "in",
-     "not": true,
-     "actor": "truck",
-     "hold": 8,
-     "warn": "Stay in the pickup",
-     "text": "You got out of the test pickup."
-    }
-   ]
+   "timer": 330,
+   "say": [["jasper", "I've eaten nine bugs. That's on the record."], ["jasper", "My scarf's gone. It was my personality.", 20]],
+   "need": [{"is": "in", "actor": "truck"}, {"is": "aboard", "actor": "jasper"}, {"is": "at", "place": "fare_amity", "radius": 13}]
   },
   {
-   "id": "west_leg",
-   "goal": "Cut northwest across town to the Amity Street mark",
+   "id": "sprint",
+   "goal": "Sprint the witness to Town Hall",
    "checkpoint": true,
-   "timer": 570,
-   "set": {
-    "clockcar": "stand:fare_amity"
-   },
+   "timer": 200,
    "say": [
-    [
-     "jasper",
-     "South side's logged. Cross to Amity Street. I'm there in the pace sedan, and I won't go easy because you like maps."
-    ],
-    [
-     "candido",
-     "They asked what I ran in L.A. I said fleets. Then I said no, I parked cars. Room got real quiet.",
-     40
-    ],
-    [
-     "tomas",
-     "I heard. About time. Now shut up and listen to that engine. Not one rattle.",
-     95
-    ]
+    ["sterling", "That man is on the ROOF. Is that legal? I want it to not be."],
+    ["jasper", "I see the courthouse! I see my childhood! I see a hawk!"]
    ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "at",
-     "place": "fare_amity",
-     "radius": 13
-    }
-   ],
-   "fail": [
-    {
-     "is": "in",
-     "not": true,
-     "actor": "truck",
-     "hold": 8,
-     "warn": "Stay in the pickup",
-     "text": "You left the test pickup before Amity Street."
-    }
-   ]
+   "need": [{"is": "in", "actor": "truck"}, {"is": "aboard", "actor": "jasper"}, {"is": "at", "place": "show_hall", "radius": 14, "stop": true}]
   },
   {
-   "id": "final_sprint",
-   "goal": "Beat Jasper's pace car to Town Hall and stay under 58 mph",
+   "id": "steps",
+   "goal": "Report to Candido on the common",
    "checkpoint": true,
-   "timer": 140,
-   "set": {
-    "clockcar": "drive:show_hall:0.92"
-   },
-   "say": [
-    [
-     "jasper",
-     "Last leg. You against me, Town Hall. Stay under fifty-eight. The zoning chair has binoculars and she's looking for a reason."
-    ],
-    [
-     "candido",
-     "I hear that piece of shit coming up Amity! It's beautiful! Drive!",
-     22
-    ]
-   ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "at",
-     "place": "show_hall",
-     "radius": 14,
-     "stop": true
-    }
-   ],
-   "fail": [
-    {
-     "is": "arrived",
-     "actor": "clockcar",
-     "text": "Jasper's pace car beat you to Town Hall. He's very sorry and very smug."
-    },
-    {
-     "is": "speed",
-     "min": 58,
-     "hold": 4,
-     "warn": "Stay under 58 mph! The chair is watching",
-     "text": "The zoning chair caught you speeding. On the record."
-    }
-   ]
+   "timer": 90,
+   "set": {"jasper": "stand:show_hall"},
+   "say": [["candido", "Magnificent. The board's inside. They saw a man fly past the window screaming 'IT RUNS'."]],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "candido"}]
   },
   {
-   "id": "hearing_steps",
-   "goal": "Get out and run to Candido on the common before the vote",
-   "checkpoint": true,
-   "timer": 95,
-   "set": {
-    "clockcar": "gone",
-    "jasper": "stand:common_walk"
-   },
-   "say": [
-    [
-     "candido",
-     "You beat the bell! Leave the truck and run to the common, they're calling the fucking vote!"
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "candido"
-    }
-   ]
-  },
-  {
-   "id": "closing_word",
-   "goal": "Give the closing statement for the garage",
+   "id": "closing",
+   "goal": "Give the closing statement",
    "checkpoint": true,
    "timer": 0,
-   "say": [
-    [
-     "jasper",
-     "Twelve seconds inside the emergency standard. No violations. I looked for some, because I hate losing."
-    ],
-    [
-     "candido",
-     "The chairwoman wants one closing sentence. I've given her about nine hundred. You do it."
-    ]
-   ],
+   "say": [["candido", "Closing argument. Make it sexy. Use your big words. Both of them."]],
    "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "near",
-     "actor": "candido",
-     "max": 8
-    },
-    {
-     "is": "heard"
-    },
+    {"is": "foot"},
+    {"is": "near", "actor": "candido", "max": 8},
+    {"is": "heard"},
     {
      "is": "answer",
-     "options": [
-      "Three edges of town, back by five, in that heap.",
-      "Amherst needs a mechanic, not micro-pods.",
-      "Ask Blaine whose wrench got him here today."
-     ]
+     "options": ["It runs. Ask the man with bugs in his teeth.", "The truck is fine. The witness is not.", "I object. To all of it."]
     }
    ]
   }
  ],
- "ending": [
-  [
-   "candido",
-   "Hang on. Blaine's up. He's... he's pulling his own lawyers' motion. In borrowed rubber boots. Now he's sitting. What the hell just happened?"
-  ],
-  [
-   "jasper",
-   "Motion dismissed, every hand up. The garage stands. Also, my Amity Street diagram was right to a tenth of a second. I want that in the minutes."
-  ]
- ],
- "bonus": [
-  {
-   "text": "Never hit anything",
-   "hits": 0
-  },
-  {
-   "text": "First try",
-   "fails": 0
-  }
- ]
+ "bonus": [{"text": "Never hit anything", "hits": 0}, {"text": "Done on the first try", "fails": 0}],
+ "ending": [["jasper", "Verdict's in. I have pinkeye."], ["tomas", "And I have a garage. Worth it."]]
 }

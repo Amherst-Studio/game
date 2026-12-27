@@ -2,321 +2,105 @@
  "id": "vega_stroll",
  "rank": 19,
  "kind": "favour",
- "title": "Five Hundred Lies",
- "blurb": "Candido spent money he doesn't have on five hundred gold-foil cards for a job that doesn't exist. Then the wind picked up.",
+ "title": "Free Engine (Terms Apply)",
+ "blurb": "Candido printed five hundred cards that say FREE ENGINE. The wind has them now. Get them back before the town reads.",
  "giver": "candido",
- "hours": [
-  9,
-  17
- ],
+ "hours": [9, 17],
  "hour": 13,
  "weather": "fair",
  "cash": 75,
+ "needs": ["candido"],
  "offer": {
   "by": "person",
   "at": "common_walk",
-  "after": [
-   "vega_arrival"
-  ],
-  "weather": [
-   "fair",
-   "overcast"
-  ],
-  "message": "Don't tell Tomas. I bought five hundred gold business cards for the garage and the wind just took the whole box. They're all over the common. He thinks that money went to brake fluid. Get here. On foot.",
-  "yes": "This I have to see.",
-  "no": "Let the wind have them."
+  "after": ["vega_arrival"],
+  "weather": ["fair", "overcast"],
+  "message": "Psst. Candido. Common. I did marketing. The marketing is loose. Come now, on your actual feet.",
+  "yes": "What did you do?",
+  "no": "Not my marketing."
  },
  "actors": [
+  {"id": "candido", "person": "candido", "at": "common_walk"},
+  {"id": "hattie", "person": "hattie", "at": "library_door"},
+  {"id": "cards1", "thing": "paper_stack", "at": "lantern_1"},
+  {"id": "cards2", "thing": "paper_stack", "at": "lantern_2"},
+  {"id": "cards3", "thing": "paper_stack", "at": "lantern_3"}
+ ],
+ "barks": {
+  "found": [["candido", "That's one! Four hundred and ninety to go!"], ["candido", "Look at you, fetching! Good boy!"]],
+  "hit": [["candido", "That was a citizen's mailbox! Probably!"]],
+  "wrong": [["candido", "Lie BETTER. Were you raised honest?"]],
+  "again": [["candido", "Wind's still up. So's my optimism. Go."]]
+ },
+ "steps": [
+  {"id": "start", "goal": "Talk to Candido on the common", "need": [{"is": "foot"}, {"is": "talk", "actor": "candido"}]},
   {
-   "id": "candido",
-   "person": "candido",
-   "at": "common_walk"
+   "id": "gather",
+   "goal": "Grab the cards blowing across the common",
+   "checkpoint": true,
+   "say": [
+    ["candido", "Five hundred cards. 'CANDIDO'S GARAGE. FREE ENGINE.' Tomas is gonna love me."],
+    ["candido", "'Free engine CHECK.' The printer charged by the word. GET THEM."]
+   ],
+   "need": [{"is": "foot"}, {"is": "collect", "places": ["lantern_1", "lantern_2", "lantern_3", "octagon", "weigh_walk"], "radius": 3}]
   },
   {
    "id": "hattie",
-   "person": "hattie",
-   "at": "library_door"
+   "goal": "Hattie has one. Catch them on foot",
+   "checkpoint": true,
+   "set": {"cards1": "gone", "cards2": "gone", "cards3": "gone", "hattie": "walk:octagon"},
+   "say": [
+    ["candido", "The old bird's got one! Look at 'em go! That's a free engine on legs!"],
+    ["hattie", "FREE ENGINE! I've got a lawnmower! I've got DREAMS!"]
+   ],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "hattie"}]
   },
   {
-   "id": "cards1",
-   "thing": "paper_stack",
-   "at": "lantern_1"
+   "id": "bribe",
+   "goal": "Talk Hattie out of the card",
+   "checkpoint": true,
+   "set": {"hattie": "stand", "candido": "follow"},
+   "say": [["hattie", "I want my engine, you little leisure suit."], ["candido", "Tell 'em something. Lie like you love me."]],
+   "need": [
+    {"is": "foot"},
+    {"is": "near", "actor": "hattie", "max": 6},
+    {"is": "heard"},
+    {"is": "answer", "options": ["It's a free engine. Of a kite.", "He can't read. It says free hug.", "Run. He hugs."]}
+   ]
   },
   {
-   "id": "cards2",
-   "thing": "paper_stack",
-   "at": "lantern_2"
+   "id": "windshield",
+   "goal": "The last card is on a windshield. Get in a car",
+   "checkpoint": true,
+   "set": {"hattie": "gone"},
+   "say": [
+    ["candido", "Last one's on that windshield. Get in, we'll drive it off."],
+    ["candido", "Why's there a cop reading the other four hundred? Is that littering?"]
+   ],
+   "need": [{"is": "drive", "types": ["car"]}]
   },
   {
-   "id": "cards3",
-   "thing": "paper_stack",
-   "at": "lantern_3"
+   "id": "flee",
+   "goal": "Lose the litter police",
+   "checkpoint": true,
+   "wanted": 1,
+   "sign": "FREE ENGINE",
+   "set": {"candido": "ride"},
+   "say": [
+    ["candido", "They're charging PER CARD. Do the math. Don't. Drive."],
+    ["candido", "I'd turn myself in but I look terrible under fluorescents.", 14]
+   ],
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "aboard", "actor": "candido"}, {"is": "wanted", "max": 0}, {"is": "time", "seconds": 5}]
+  },
+  {
+   "id": "home",
+   "goal": "Hide at Tomas's garage",
+   "checkpoint": true,
+   "wanted": 0,
+   "say": [["candido", "Great campaign. Huge reach. Some of it was police."]],
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "aboard", "actor": "candido"}, {"is": "at", "place": "cover", "radius": 12, "stop": true}]
   }
  ],
- "barks": {
-  "found": [
-   [
-    "candido",
-    "That's a stack! Wipe it on the grass. Not that grass."
-   ],
-   [
-    "candido",
-    "Good! Every one of those cost more than my breakfast!"
-   ]
-  ],
-  "again": [
-   [
-    "candido",
-    "They blew off again! Start over, before Tomas walks by!"
-   ]
-  ]
- },
- "hurt": "You got flattened over a business card. Look both ways next time.",
- "steps": [
-  {
-   "id": "gust",
-   "goal": "Meet Candido on the common",
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "candido"
-    }
-   ]
-  },
-  {
-   "id": "gather",
-   "goal": "Pick up the three stacks of cards around the common, on foot",
-   "checkpoint": true,
-   "say": [
-    [
-     "candido",
-     "Three stacks. One by the big maple, one out in the middle, one down the south end. And no driving. Put one tire on this grass and Hattie Crumhorn comes up out of the ground."
-    ],
-    [
-     "candido",
-     "'Candido Vega, Vehicular Concierge.' It sounds expensive, that's the point. Nobody asks a concierge where he sleeps.",
-     14
-    ],
-    [
-     "candido",
-     "A guy in Beverly Hills tipped me with his card once. Just the card. So heavy I thought there was cash in it.",
-     32
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "collect",
-     "places": [
-      "lantern_1",
-      "lantern_2",
-      "lantern_3"
-     ],
-     "radius": 3.5,
-     "hold": 2,
-     "keep": true
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 3,
-     "warn": "Stay on foot on the common",
-     "text": "You got in a vehicle on the common. This town will forgive a murder before it forgives tire tracks."
-    },
-    {
-     "is": "away",
-     "place": "common_walk",
-     "radius": 220,
-     "hold": 10,
-     "warn": "Stay close, the cards are on the common",
-     "text": "You wandered off. Five hundred gold cards are on their way to Hadley."
-    }
-   ]
-  },
-  {
-   "id": "scales",
-   "goal": "Check the judges' table at the south end for stray cards",
-   "checkpoint": true,
-   "set": {
-    "cards1": "gone",
-    "cards2": "gone",
-    "cards3": "gone",
-    "candido": "stand:weigh_walk"
-   },
-   "say": [
-    [
-     "candido",
-     "Nothing here but foil. Wait, it's a trail. It goes west, around the corner to the Jones Library. Oh, shit. Not the library."
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "at",
-     "place": "weigh_walk",
-     "radius": 5,
-     "hold": 1.5
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 3,
-     "warn": "Stay on foot",
-     "text": "No driving on the common."
-    }
-   ]
-  },
-  {
-   "id": "library",
-   "goal": "Walk to Hattie on the Jones Library steps",
-   "checkpoint": true,
-   "set": {
-    "candido": "stand:library_door"
-   },
-   "say": [
-    [
-     "candido",
-     "That's Hattie Crumhorn, with her boot on my last stack. She's eighty-one. I could take her. Come with me in case I can't.",
-     6
-    ],
-    [
-     "candido",
-     "She walked me across Main Street in third grade. Said I'd never amount to much. I was eight. I'd dropped a mitten.",
-     24
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "hattie"
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 4,
-     "warn": "Walk there, don't drive",
-     "text": "You drove thirty yards to the library. Hattie watched you do it."
-    }
-   ]
-  },
-  {
-   "id": "lesson",
-   "goal": "Help Candido decide what the garage's cards should say",
-   "checkpoint": true,
-   "say": [
-    [
-     "hattie",
-     "Twelve years gone and you come home a 'vehicular concierge.' What the hell is that? Does Tomas know? And you owe me a window."
-    ],
-    [
-     "candido",
-     "Mrs. Crumhorn! You look great. Tomas knows. Tomas will know. What window?"
-    ],
-    [
-     "hattie",
-     "Nobody here needs a concierge. They need a heater that works by November. You, driver. Talk sense into this jackass."
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "near",
-     "actor": "hattie",
-     "max": 8
-    },
-    {
-     "is": "heard"
-    },
-    {
-     "is": "answer",
-     "options": [
-      "Plain ink: Vega & Cousin, Honest Repairs",
-      "Keep the gold, add a free winter heater check",
-      "Put Hattie's crossing guard seal on the back"
-     ]
-    }
-   ]
-  },
-  {
-   "id": "back",
-   "goal": "Walk Candido back to the common",
-   "checkpoint": true,
-   "set": {
-    "candido": "walk:common_walk"
-   },
-   "say": [
-    [
-     "hattie",
-     "Better. Get my cousin's wagon through inspection next month and I'll pin one up in the library. Don't ask about the brakes."
-    ],
-    [
-     "candido",
-     "The library corkboard! You know who gets on that board? Lost cats and dead people! Walk me back to the common. Slow. I'm having a moment.",
-     6
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "at",
-     "place": "common_walk",
-     "radius": 6
-    },
-    {
-     "is": "near",
-     "actor": "candido",
-     "max": 12
-    }
-   ],
-   "fail": [
-    {
-     "is": "foot",
-     "not": true,
-     "hold": 4,
-     "warn": "Stay with Candido",
-     "text": "You walked out on Candido."
-    }
-   ]
-  }
- ],
- "ending": [
-  [
-   "candido",
-   "Four hundred ninety-two. One's with Hattie. If Tomas finds the other seven, you never met me."
-  ],
-  [
-   "candido",
-   "Twelve years I worked on that title, and she killed it with a boot. She's right, too. I hate that. Here, take your cut."
-  ]
- ],
- "bonus": [
-  {
-   "text": "Done within six minutes",
-   "seconds": 360
-  },
-  {
-   "text": "No retries",
-   "fails": 0
-  }
- ]
+ "bonus": [{"text": "Done in five minutes", "seconds": 300}, {"text": "Never hit anything", "hits": 0}],
+ "ending": [["tomas", "Why are forty people outside holding lawnmowers?"], ["candido", "Customers! You're welcome. They think it's free. Run."]]
 }

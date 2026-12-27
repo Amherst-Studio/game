@@ -2,573 +2,138 @@
  "id": "vega_grand_opening",
  "rank": 30,
  "kind": "mission",
- "title": "One Last Pie Job",
- "blurb": "The garage is saved, and Candido has traded his ticket to Los Angeles for a pair of overalls. Now somebody has to get cider and pies to the common by sunset, before a hungry town remembers its grudges.",
+ "title": "Grand Re-Explosion",
+ "blurb": "The garage is saved. Candido bought the party fireworks out of a man's trunk. Deliver them by ramp.",
  "giver": "candido",
- "hours": [
-  16,
-  17.5
- ],
+ "hours": [16, 17.5],
  "hour": 16.5,
- "day": 0.25,
  "weather": "fair",
+ "day": 0.25,
  "cash": 200,
  "tip": 120,
- "unlock": [
-  "jacket_vega",
-  "sign_boltwood"
- ],
- "needs": [
-  "pickup"
- ],
+ "unlock": ["jacket_vega", "sign_boltwood"],
+ "needs": ["candido", "pickup", "ramps"],
  "offer": {
   "by": "phone",
-  "after": [
-   "vega_hearing_run"
-  ],
-  "message": "It's Candido. I tore up my ticket to L.A. Felt great, till I read the part about refunds. Tomas put my name on the overalls, and tonight we're feeding everybody who saved the garage. On the common. For free. Come drive the pickup?",
-  "yes": "One more, then I'm out.",
-  "no": "Start without me."
+  "after": ["vega_hearing_run"],
+  "message": "IT'S OPENING DAY. I got fireworks. Cheap. A guy's trunk. Bring the truck, don't smoke.",
+  "yes": "What guy?",
+  "no": "I like my eyebrows."
  },
  "actors": [
-  {
-   "id": "candido",
-   "person": "candido",
-   "at": "cover"
-  },
-  {
-   "id": "tomas",
-   "person": "tomas",
-   "at": "cover"
-  },
-  {
-   "id": "truck",
-   "vehicle": "pickup",
-   "at": "cover"
-  },
-  {
-   "id": "posy",
-   "person": "posy",
-   "at": "farm_walk"
-  },
-  {
-   "id": "dob",
-   "person": "dob",
-   "at": "pies_walk"
-  },
-  {
-   "id": "nell",
-   "person": "nell",
-   "at": "school_walk"
-  },
-  {
-   "id": "table",
-   "thing": "long_table",
-   "at": "table"
-  },
-  {
-   "id": "hattie",
-   "person": "hattie",
-   "at": "table",
-   "gone": true,
-   "after": "vega_stroll"
-  },
-  {
-   "id": "quill",
-   "person": "quill",
-   "at": "table",
-   "gone": true,
-   "after": "vega_survey"
-  },
-  {
-   "id": "wilma",
-   "person": "wilma",
-   "at": "table",
-   "gone": true,
-   "after": "vega_calendar"
-  },
-  {
-   "id": "sterling",
-   "person": "sterling",
-   "at": "table",
-   "gone": true,
-   "after": "vega_breakdown"
-  },
-  {
-   "id": "marnie",
-   "person": "marnie",
-   "at": "table",
-   "gone": true,
-   "after": "couch"
-  }
+  {"id": "candido", "person": "candido", "at": "cover", "wear": "vest"},
+  {"id": "tomas", "person": "tomas", "at": "cover"},
+  {"id": "truck", "vehicle": "pickup", "at": "cover"},
+  {"id": "dob", "person": "dob", "at": "pies_walk"},
+  {"id": "nell", "person": "nell", "at": "school_walk"},
+  {"id": "table", "thing": "long_table", "at": "table"},
+  {"id": "rockets", "thing": "fireworks", "at": "cover"},
+  {"id": "hattie", "person": "hattie", "at": "cover", "after": "vega_stroll"},
+  {"id": "quill", "person": "quill", "at": "cover", "after": "vega_survey"},
+  {"id": "sterling", "person": "sterling", "at": "cover", "after": "vega_breakdown"}
  ],
- "cargo": {
-  "id": "feast",
-  "name": "Party cider and pies",
-  "bump": [
-   1.7,
-   0.085
-  ],
-  "lean": [
-   0.36,
-   0.28
-  ]
- },
- "always": [
-  {
-   "since": "to_farm",
-   "is": "near",
-   "actor": "truck",
-   "min": 180,
-   "hold": 12,
-   "warn": "Get back to the pickup",
-   "text": "You walked off and left supper in the pickup. The whole town noticed."
-  }
- ],
+ "cargo": {"id": "fireworks", "name": "Fireworks", "bump": [2.6, 0.05], "lean": [0.5, 0.14], "show": "firework"},
  "barks": {
-  "hit": [
-   [
-    "candido",
-    "Glass! That's glass! Posy knows where I sleep!"
-   ],
-   [
-    "tomas",
-    "I waxed that today. First time in nineteen years."
-   ]
-  ],
-  "lean": [
-   [
-    "candido",
-    "Flatter! The cargo's trying to leave town, and I know that look!"
-   ]
-  ],
-  "late": [
-   [
-    "tomas",
-    "Sun's going. Wilma's got a knife out and no pie. Hurry."
-   ]
-  ],
-  "again": [
-   [
-    "candido",
-    "Again, and gentle. I already told everybody you were good at this."
-   ]
-  ]
+  "hit": [["candido", "BOMBS IN THE BACK! Bombs!"], ["candido", "Do that again and we're a holiday!"]],
+  "lean": [["candido", "The big one's rolling. The big one's NAMED. Be gentle with Susan."]],
+  "again": [["candido", "Good news, I bought two trunks."]]
  },
- "wreck": "The pickup quit on its victory lap. The town's bringing chairs over to watch Tomas not cry.",
- "timer": "The sun beat you there. Ambrose ate the breadsticks and blamed Wilma.",
  "steps": [
   {
-   "id": "start_shop",
-   "goal": "Meet Candido and Tomas outside the Boltwood Walk garage",
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "candido"
-    }
-   ]
+   "id": "start",
+   "goal": "Talk to your pyrotechnician",
+   "say": [["candido", "Safety first. I'm wearing a vest. That's the safety. Done."]],
+   "need": [{"is": "foot"}, {"is": "talk", "actor": "candido"}]
   },
   {
-   "id": "board",
-   "goal": "Get in the shop pickup with Candido",
-   "checkpoint": true,
-   "set": {
-    "candido": "ride"
-   },
-   "say": [
-    [
-     "tomas",
-     "You two get the cider and the pies. I'll carry the new sign to the common. It's wet. Nobody hug me."
-    ],
-    [
-     "candido",
-     "See the overalls? My actual name, sewn on. In L.A. my tag said 'Trainee' for twelve years. Get in. Posy's farm stand first."
-    ]
-   ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "aboard",
-     "actor": "candido"
-    }
-   ]
-  },
-  {
-   "id": "to_farm",
-   "goal": "Drive south to Posy's farm stand on South East Street",
-   "checkpoint": true,
-   "set": {
-    "tomas": "gone"
-   },
-   "say": [
-    [
-     "candido",
-     "Take South East Street to Posy's. If I go quiet, I'm looking at the orchards. It's not a feeling."
-    ],
-    [
-     "candido",
-     "Twelve years I told people I was from Boston. Guy asks what part, I say the airport. I'm from Amherst, off Boltwood Walk. Hell, that hurt to say.",
-     18
-    ],
-    [
-     "candido",
-     "Tomas gave me half the workbench for my espresso machine. Measured it, put tape down the middle, and walked off before I could thank him. The bastard.",
-     44
-    ]
-   ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "aboard",
-     "actor": "candido"
-    },
-    {
-     "is": "at",
-     "place": "farm",
-     "radius": 10,
-     "stop": true
-    }
-   ]
-  },
-  {
-   "id": "load_cider",
-   "goal": "Walk over and get the cider jugs from Posy",
-   "checkpoint": true,
-   "say": [
-    [
-     "posy",
-     "Six gallons, first press. Those jugs are older than the truck. Break one and I'll plow you under with the squash."
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "posy"
-    }
-   ]
-  },
-  {
-   "id": "to_pies",
-   "goal": "Drive the glass cider jugs gently to Dob's pie truck",
+   "id": "load",
+   "goal": "Get in the pickup with the fireworks",
    "checkpoint": true,
    "cargo": "load",
-   "set": {
-    "posy": "gone"
-   },
+   "set": {"candido": "ride", "rockets": "gone"},
+   "say": [["tomas", "Those say 'NOT FOR USE'."], ["candido", "Not for USE. It's not a use. It's a celebration."]],
+   "need": [{"is": "in", "actor": "truck"}, {"is": "aboard", "actor": "candido"}]
+  },
+  {
+   "id": "guests",
+   "goal": "Invite Dob and Nell",
+   "checkpoint": true,
+   "sign": "DANGER PARTY",
    "say": [
-    [
-     "candido",
-     "Jugs are in, wrapped in my last good jacket. Kendrick Park next. Dob says don't touch the pies till he nods."
-    ],
-    [
-     "candido",
-     "Posy left an envelope in the glovebox. Ten winter tune-ups, paid up front. I tried to say something nice and she told me to get off her land.",
-     24
-    ]
+    ["candido", "Guests! Honk at Dob. Honk at Nell. Don't backfire, we are MADE of gunpowder."],
+    ["candido", "I lit one to test it. Kidding. Am I? Smell that.", 20]
    ],
    "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "aboard",
-     "actor": "candido"
-    },
-    {
-     "is": "at",
-     "place": "pies",
-     "radius": 10,
-     "stop": true
-    }
-   ],
-   "fail": [
-    {
-     "is": "cargo",
-     "below": 0.15,
-     "text": "Posy's glass jugs broke in the truck bed. Posy has already heard."
-    }
+    {"is": "in", "actor": "truck"},
+    {"is": "aboard", "actor": "candido"},
+    {"is": "collect", "places": ["pies", "school"], "radius": 12, "stop": true, "hold": 1.5}
    ]
   },
   {
-   "id": "load_pies",
-   "goal": "Walk over and get the warm pies from Dob",
+   "id": "lineup",
+   "goal": "Make an entrance. Line up on Snell Street",
    "checkpoint": true,
    "say": [
-    [
-     "dob",
-     "Twelve units. Maple walnut, spiced apple, all pure. No anchovy tonight. Anchovy people know what they did."
-    ]
+    ["candido", "A garage opens once. Twice, ours. You don't drive in, you ARRIVE."],
+    ["candido", "There's a ramp on Snell. Yes, with the fireworks. ESPECIALLY with."]
    ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "talk",
-     "actor": "dob"
-    }
-   ],
-   "fail": [
-    {
-     "is": "cargo",
-     "below": 0.15,
-     "text": "The cider broke loose before the pies were even loaded."
-    }
-   ]
+   "need": [{"is": "in", "actor": "truck"}, {"is": "aboard", "actor": "candido"}, {"is": "at", "place": "ramp_snell_start", "radius": 14}]
   },
   {
-   "id": "to_band",
-   "goal": "Drive carefully to Nell at the high school drive",
+   "id": "jump",
+   "goal": "Jump the Snell Street ramp with the fireworks",
    "checkpoint": true,
-   "set": {
-    "dob": "gone"
-   },
-   "say": [
-    [
-     "candido",
-     "Pies are on top of the cider. High school drive next, Nell wants her music stands hauled. I told her to ask nicely. She hung up."
-    ],
-    [
-     "candido",
-     "Smell that maple walnut. Out there I ate lunch in a car every day. It wasn't even my car.",
-     20
-    ]
-   ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "aboard",
-     "actor": "candido"
-    },
-    {
-     "is": "at",
-     "place": "school",
-     "radius": 10,
-     "stop": true
-    }
-   ],
-   "fail": [
-    {
-     "is": "cargo",
-     "below": 0.15,
-     "text": "The maple walnut got loose on the way to the school. No survivors."
-    }
-   ]
+   "say": [["candido", "For Tomas! For the garage! For the insurance!"]],
+   "need": [{"is": "in", "actor": "truck"}, {"is": "air", "min": 0.35, "place": "ramp_snell_land", "radius": 60}]
   },
   {
-   "id": "to_common",
-   "goal": "Drive the food to the long table on the common before sunset",
+   "id": "boom",
+   "goal": "THEY ARE ALL GOING OFF. Get away from the truck",
    "checkpoint": true,
-   "timer": 260,
-   "set": {
-    "nell": "gone"
-   },
-   "say": [
-    [
-     "nell",
-     "Stands loaded! We march behind you! You brake, we brake! You stall, twenty kazoos come through the back window!"
-    ],
-    [
-     "candido",
-     "Long table on the common, before the sun drops. The whole town's there, and I only owe six of them money.",
-     10
-    ]
-   ],
-   "need": [
-    {
-     "is": "in",
-     "actor": "truck"
-    },
-    {
-     "is": "aboard",
-     "actor": "candido"
-    },
-    {
-     "is": "at",
-     "place": "table_road",
-     "radius": 11,
-     "stop": true
-    }
-   ],
-   "fail": [
-    {
-     "is": "cargo",
-     "below": 0.15,
-     "text": "One last bump, and the cider drowned the pies."
-    }
-   ]
-  },
-  {
-   "id": "gather",
-   "goal": "Get out and join Tomas and the town at the long table",
-   "checkpoint": true,
-   "timer": 0,
+   "toss": true,
+   "fire": "truck",
+   "bang": "truck",
    "cargo": "unload",
-   "set": {
-    "candido": "stand:table",
-    "tomas": "stand:table",
-    "posy": "stand:table",
-    "dob": "stand:table",
-    "nell": "stand:table",
-    "hattie": "stand",
-    "quill": "stand",
-    "wilma": "stand",
-    "sterling": "stand",
-    "marnie": "stand"
-   },
-   "say": [
-    [
-     "tomas",
-     "Nothing broken. I had ten dollars on broken. Put the jugs down and sit, both of you."
-    ],
-    [
-     "candido",
-     "Cups up! To the driver, who saved this garage, and who I will absolutely pay by Friday!"
-    ],
-    [
-     "hattie",
-     "I told everyone you were a fuckup, Candido. Eighty-one years, and that's twice I've been wrong.",
-     5,
-     "vega_stroll"
-    ],
-    [
-     "quill",
-     "I framed the 1954 charter for the office. The archive has a very good copy. They haven't noticed.",
-     9,
-     "vega_survey"
-    ],
-    [
-     "wilma",
-     "The second printing sold out. Ambrose bought two and glued his own face over June. In both.",
-     13,
-     "vega_calendar"
-    ],
-    [
-     "sterling",
-     "I, ah, brought sparkling cider. And my sedan is due for service. Name your price, Tomas. Everybody has a... Please.",
-     17,
-     "vega_breakdown"
-    ],
-    [
-     "marnie",
-     "You need a couch for the waiting room? I've got one. I'm usually on it, but I'm quiet.",
-     21,
-     "couch"
-    ],
-    [
-     "nell",
-     "Kazoos up! Swallow your pie! Two, three!",
-     25
-    ]
-   ],
+   "say": [["candido", "That's the finale. That's the finale FIRST. GET OUT!"]],
+   "need": [{"is": "foot"}, {"is": "away", "place": "ramp_snell_land", "radius": 14}]
+  },
+  {
+   "id": "scram",
+   "goal": "Get any car and lose the cops",
+   "checkpoint": true,
+   "wanted": 2,
+   "set": {"candido": "ride"},
+   "say": [["candido", "Best opening ever! They heard it in Vermont! Now steal something with seats!"]],
+   "need": [{"is": "drive", "types": ["car"]}, {"is": "aboard", "actor": "candido"}, {"is": "wanted", "max": 0}, {"is": "time", "seconds": 8}]
+  },
+  {
+   "id": "party",
+   "goal": "Get to the party at the common",
+   "checkpoint": true,
+   "wanted": 0,
+   "sign": "",
+   "set": {"tomas": "stand:table"},
+   "say": [["candido", "Act sweaty but innocent. Your natural look."]],
    "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "near",
-     "actor": "tomas",
-     "max": 8
-    },
-    {
-     "is": "heard"
-    }
+    {"is": "drive", "types": ["car"]},
+    {"is": "aboard", "actor": "candido"},
+    {"is": "at", "place": "table_road", "radius": 14, "stop": true}
    ]
   },
   {
-   "id": "photo",
-   "goal": "Take a picture of everyone around the long table",
+   "id": "toast",
+   "goal": "Give the toast",
    "checkpoint": true,
-   "say": [
-    [
-     "tomas",
-     "One picture, for over the grease pit. It goes next to Grandfather's wrench. He hated parties too."
-    ],
-    [
-     "candido",
-     "Squeeze in! You too, Blaine, boots and all! Stand by Hattie, see if she bites!"
-    ]
-   ],
+   "set": {"tomas": "stand:table", "candido": "stand:table"},
+   "say": [["tomas", "Where. Is. My. Truck."], ["candido", "Everywhere, cousin. It's everywhere. Look up. Raise a glass."]],
    "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "heard"
-    },
-    {
-     "is": "photo",
-     "place": "sight_table"
-    }
-   ]
-  },
-  {
-   "id": "new_sign",
-   "goal": "Choose the lettering for the new garage sign",
-   "checkpoint": true,
-   "say": [
-    [
-     "tomas",
-     "Paint's wet. You pick what the sign says. I'll have to look at it every morning till I'm dead, standing next to him. So think."
-    ]
-   ],
-   "need": [
-    {
-     "is": "foot"
-    },
-    {
-     "is": "near",
-     "actor": "candido",
-     "max": 8
-    },
-    {
-     "is": "heard"
-    },
-    {
-     "is": "answer",
-     "options": [
-      "Vega & Cousin Garage. Since 1954.",
-      "Tomas & Candido. Honest Work, Bad Coffee.",
-      "Boltwood Walk Auto. Everybody Gets Home."
-     ]
-    }
+    {"is": "foot"},
+    {"is": "near", "actor": "tomas", "max": 10},
+    {"is": "heard"},
+    {"is": "answer", "options": ["To Tomas, who now has no truck.", "To family. Some of it on fire.", "To Candido. Somebody stop him."]}
    ]
   }
  ],
- "ending": [
-  [
-   "tomas",
-   "Sign goes up at eight. You hold the ladder, Candido. And I'm glad you... Don't be late."
-  ],
-  [
-   "candido",
-   "He almost said it! You're a witness! Twelve years chasing a boulevard, and I get half a workbench in an alley. Best deal I ever made. Sit. You're family."
-  ]
- ],
- "bonus": [
-  {
-   "text": "Food arrived above 80 percent",
-   "cargo": 0.8
-  },
-  {
-   "text": "First try",
-   "fails": 0
-  }
- ]
+ "bonus": [{"text": "Fireworks still above 50 percent at liftoff", "cargo": 0.5}, {"text": "Done on the first try", "fails": 0}],
+ "ending": [["tomas", "I hate you."], ["candido", "You love me. Say it. There's one rocket left."], ["tomas", "...I love you, you stupid peacock."]]
 }

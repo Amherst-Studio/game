@@ -60,7 +60,7 @@ namespace Amherst
         }
         void I5aCoopOpen(){
             i5aName=I5aCoopField("user",coop16MyName,16,c=>c>=32&&c<127,v=>coop16MyName=v);
-            i5aAddress=I5aCoopField("address",coop16JoinAddress,40,c=>char.IsLetterOrDigit(c)||c=='.'||c==':',v=>coop16JoinAddress=v);
+            i5aAddress=I5aCoopField("address",coop16JoinAddress,40,c=>char.IsLetterOrDigit(c)||c=='.'||c==':'||c=='-',v=>coop16JoinAddress=v);
             i5aCode=I5aCoopField("code",coop16JoinCode,Net16Session.CodeLength,c=>c<127&&char.IsLetterOrDigit(c),v=>coop16JoinCode=v);
             i5aLobby=i2Root.Q("lobby");
             i5aHosting=i2Root.Q("hosting");

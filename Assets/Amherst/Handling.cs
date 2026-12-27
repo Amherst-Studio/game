@@ -151,7 +151,9 @@ namespace Amherst
         // crossing and return along the actual approach, without an impact.
         Vector2 valleyReturn;
         bool valleyEntry, valleyOnFoot, valleyNotice;
-        static float ValleyMargin(Vector2 p)=>Mathf.Min(Mathf.Min(p.x+10245,20995-p.x),Mathf.Min(p.y+8390,13095-p.y));
+        // North of the old map goes on only where the lake's land is, a few hundred metres wide: there the last metres count threefold.
+        float ValleyMargin(Vector2 p)=>Mathf.Min(Mathf.Min(p.x+10245,20995-p.x),Mathf.Min(
+            data.lake27==null?p.y+8390:p.y< -8390?data.lake27.Rim(p)*3:data.lake27.Gate(p),13095-p.y));
         bool ValleyExit(Vector2 p){
             float margin=ValleyMargin(p);
             if(margin>105){valleyEntry=valleyNotice=false;return false;}

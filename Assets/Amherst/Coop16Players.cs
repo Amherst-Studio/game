@@ -12,7 +12,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const int F16Walking=1,F16Triumph=2,F16Other=4,F16Horn=8,F16Braking=16,F16Coupe=32,F16Down=64,F16Riding=128,F16Parked=256,F16Indoors=512,F16Smoke=1024,F16SmokeFront=2048;
+        const int Rage27Occupied=2048;
+        const int F16Walking=1,F16Triumph=2,F16Other=4,F16Horn=8,F16Braking=16,F16Coupe=32,F16Down=64,F16Riding=128,F16Parked=256,F16Indoors=512,F16Knife=1024,F16Slash=4096,F16Smoke=8192,F16SmokeFront=16384;
         static readonly Color[] coop16Colors={new Color(.93f,.33f,.28f),new Color(.3f,.6f,.95f),new Color(.38f,.82f,.42f),new Color(.93f,.76f,.22f),new Color(.75f,.48f,.93f)};
 
         // Where something was, a moment ago and now, on the sender's clock.
@@ -66,11 +67,12 @@ namespace Amherst
             public float lift;public int spray,shellSpray;public Motion18 motion;      // shop: ride height, respray
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
             public double last;public int stamp,gen=-1;
+            public double passedAt;public float moves,news;    // host: how much of theirs may still be passed on
             public readonly Coop16Track track=new Coop16Track();
             public Vector3 at;public float yaw;          // what is drawn
             public CastRig rig;public int rigPerson=-1;
             public Transform shell,bike;public bool shellCoupe;public int shellFinish=-1;public Material coat;
-            public Transform[] hubs;public Vector3[] hubHome;public float travel,idle,seatClock,hornClock;
+            public Transform[] hubs;public Vector3[] hubHome;public float travel,idle,seatClock,hornClock,slashClock;
             public GUIContent label;
         }
         readonly Coop16Guest[] coop16Guests=new Coop16Guest[Net16Session.MaxPeers];
@@ -83,12 +85,14 @@ namespace Amherst
 
         internal bool Coop16Riding=>coop16Seat>=0;
 
+        readonly Street20Props coop16KnifeProps=new();
         void Coop16PlayersBegin(){
             coop16Root=new GameObject("Coop16").transform;
             for(int i=0;i<coop16Guests.Length;i++)coop16Guests[i]=new Coop16Guest();
             coop16Seat=-1;coop16RosterClock=0;coop16MapCars.Clear();
         }
         void Coop16PlayersEnd(){
+            coop16KnifeProps.Dispose();
             Coop16GetOut(false);
             for(int i=0;i<coop16Guests.Length;i++)if(coop16Guests[i]!=null)Coop16Forget(i);
             town.passing.RemoveAll(c=>c.paint>=11004&&c.paint<12000);
@@ -129,6 +133,9 @@ namespace Amherst
                 if(Held(Key.E))flags|=F16Horn;
             }
             if(Move10Limp||street13Outcome!=0)flags|=F16Down;
+            if(Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy)flags|=Rage27Occupied;
+            if(Knife20Drawn)flags|=F16Knife;
+            if(Knife20Slashing)flags|=F16Slash;
             if(rooms19Room!=null)flags|=F16Indoors;
             // The own car stands where it was left.
             bool left=walking&&!missions13Lent&&!riding;
@@ -181,7 +188,7 @@ namespace Amherst
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;g.lift=lift;g.spray=spray;
             g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw);
             // The host passes it on to the other guests as it came, under the right number.
-            if(!coop16Client){
+            if(!coop16Client&&Coop16MayPassOn(id,true)){
                 r.Data[start+1]=(byte)id;
                 var relay=coop16Out.Reset();relay.Bytes(r.Data,start,r.End-start);
                 coop16.SendAll(relay.Data,relay.Length,false,id);
@@ -225,6 +232,7 @@ namespace Amherst
                 g.track.Sample(now,out g.at,out g.yaw);
                 Coop16ShowPlayer(g,dt);
             }
+            coop16KnifeProps.Finish();
             if(Coop16Riding)Coop16RideAlong();
         }
         static readonly Predicate<Neighborhood.PassingCar> coop16Mine=c=>c.paint>=11004&&c.paint<12000;
@@ -348,6 +356,12 @@ namespace Amherst
                 float running=drive*sprint;
                 if(running<1)rig.walk.Apply(g.stride,(drive-running)/(1-running));
                 rig.run.Apply(g.stride,running);
+            }
+            if((g.flags&F16Knife)!=0&&(g.flags&F16Down)==0){
+                bool slash=(g.flags&F16Slash)!=0;
+                if(slash){g.slashClock=Mathf.Min(Knife20SlashTime,g.slashClock+dt);Knife20PoseSlash(rig,g.slashClock/Knife20SlashTime);}
+                else g.slashClock=0;
+                Knife20DrawInRig(coop16KnifeProps,rig,slash,g.slashClock/Knife20SlashTime,false);
             }
             if((g.flags&F16Down)!=0){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
         }

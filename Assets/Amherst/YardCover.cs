@@ -59,13 +59,11 @@ namespace Amherst {
             coverMeshes[RootId]=Roots(0);coverMeshes[RootId+1]=Roots(1);
             Debug.Log("AMHERST yardcover ready");
         }
-        Material shrubLeaves;                            // the leaf material, darkened to yew, holly and rhododendron
         void YardRelease(){
             if(coverMeshes!=null)foreach(var m in coverMeshes)if(m)Destroy(m);
             if(coverMaterial)Destroy(coverMaterial);
             Grass18Release();
             Under18Release();
-            if(shrubLeaves)Destroy(shrubLeaves);
         }
 
         // ------------------------------------------------------------ meshes
@@ -471,7 +469,7 @@ namespace Amherst {
             var nearest=Data.Nearest(tile,centre);
             bool road=nearest.distance-nearest.width<6;
             litterMade.Clear();
-            bool Water(Vector2 p,Color32 c)=>c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f;
+            bool Water(Vector2 p,Color32 c)=>c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f||Data.lake27!=null&&Data.lake27.Bare(p);
             for(int j=0;j<6;j++)for(int i=0;i<6;i++){
                 float gx=lo.x+i*.6667f,gy=lo.y+j*.6667f;
                 var p=new Vector2(gx+.05f+.56f*Valley.Hash01(gx,gy,11),gy+.05f+.56f*Valley.Hash01(gx,gy,12));
@@ -574,9 +572,22 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ drawing
+        static readonly int patchFlow18Id=Shader.PropertyToID("_PatchFlow18");
+        float patchRoadTime18;
+        double patchEast18,patchNorth18,patchSeconds18;
+
         partial void NatureDraw(Camera cam){
             if(!yardReady)YardInit();
             Shader.SetGlobalVector("_PlantWind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
+            // Advance the ripple with the current wind. Reapplying a new gust to
+            // the entire elapsed time made the grass race in longer sessions.
+            // RoadTime stands still on pause and between views of the same frame.
+            float dt=Mathf.Clamp(RoadTime-patchRoadTime18,0,.1f);
+            patchRoadTime18=RoadTime;
+            patchEast18+=Valley.Wind.x*dt*.28;
+            patchNorth18+=Valley.Wind.z*dt*.28;
+            patchSeconds18+=dt;
+            Shader.SetGlobalVector(patchFlow18Id,new Vector4((float)patchEast18,(float)patchNorth18,(float)patchSeconds18,0));
             Patches21Take();
             Grass18Draw(cam);
             Under18Draw(cam);
@@ -850,7 +861,6 @@ namespace Amherst {
         void YardBedsDraw(Vector3 eye,Camera cam){
             if(coverMeshes==null)return;
             int beds=0;
-            if(shrubLeaves==null){shrubLeaves=new Material(foliage);shrubLeaves.SetColor("_BaseColor",new Color(.60f,.68f,.52f));}
             if(plants13)foreach(var entry in cellBeds){
                 if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;
                 foreach(var item in entry.Value.items){
@@ -858,18 +868,6 @@ namespace Amherst {
                     float dx=item.shrub.m03-eye.x,dy=item.shrub.m13-eye.y,dz=item.shrub.m23-eye.z;
                     if(dx*dx+dz*dz<110*110&&Valley.Visible(new Vector3(item.shrub.m03,item.shrub.m13,item.shrub.m23),1))Flora13Bed(item.mesh,item.p,item.shrub,dx*dx+dy*dy+dz*dz);
                 }
-            }
-            else for(int shrub=0;shrub<3;shrub++){
-                int n=0;
-                foreach(var entry in cellBeds){
-                    if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;
-                    foreach(var item in entry.Value.items){
-                        if(item.mesh!=shrub||n>=buffer.Length)continue;
-                        float dx=item.shrub.m03-eye.x,dz=item.shrub.m23-eye.z;
-                        if(dx*dx+dz*dz<110*110&&Valley.Visible(new Vector3(item.shrub.m03,item.shrub.m13,item.shrub.m23),1))buffer[n++]=item.shrub;
-                    }
-                }
-                if(n>0)Graphics.RenderMeshInstanced(new RenderParams(shrubLeaves){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true},models[brushStart+shrub],0,buffer,n);
             }
             foreach(var entry in cellBeds){
                 if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;

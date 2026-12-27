@@ -141,6 +141,7 @@ namespace Amherst
         // paint, so the free paint key changes nothing (only a garage respray does, Heat21Resprayed).
         int Heat21CarNow(){
             if(TriumphRiding)return 3000;
+            if(lake27Riding)return 3001;
             if(street13Other)return (10+street13Type)*1000+(Heat21Livery(street13Type)?0:street13Paint);
             return touring?1000:2000;
         }
@@ -153,6 +154,7 @@ namespace Amherst
         }
         string Heat21CarName(){
             if(TriumphRiding)return "a motorcycle";
+            if(lake27Riding)return "a boat";
             if(street13Other){
                 string type=street13Type>=0&&street13Type<heat21TypeNames.Length?heat21TypeNames[street13Type]:"car";
                 if(street13Type==10)return "an ambulance";
@@ -203,7 +205,7 @@ namespace Amherst
                 if(c!=null&&c.on&&!Collide16Wrecked(i)&&(c.map-at).sqrMagnitude<near&&Street13Line(c.map,at))return true;
             }
             // One who has just been floored by it saw it too.
-            foreach(var o in street13Officers)if(o!=null&&o.on&&(o.map-at).sqrMagnitude<near&&Street13Line(o.map,at))return true;
+            foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead&&(o.map-at).sqrMagnitude<near&&Street13Line(o.map,at))return true;
             return false;
         }
 
@@ -227,7 +229,7 @@ namespace Amherst
                 int best=-1;float near=Street13WitnessPerson*Street13WitnessPerson;
                 for(int i=0;i<folks.Length;i++){
                     var f=folks[i];
-                    if(!f.alive||f.id==victim||f.rag!=null)continue;
+                    if(!f.alive||f.id==victim||f.rag!=null||f.life21!=0&&!Life21Onlooker(i))continue;
                     float d=(f.map-player).sqrMagnitude;
                     if(d>=near||Heat21Busy(i,f.id)||!Street13Line(f.map,player))continue;
                     near=d;best=i;
@@ -250,6 +252,7 @@ namespace Amherst
         }
         void Heat21Dial(int call,int slot){
             var f=folks[slot];
+            Life21StopWatching(slot);
             Rag10Free(f);
             f.jogger=false;f.flee=f.gawk=f.bump=f.flinch=0;
             f.pinned=true;f.pace=0;f.vel=default;
