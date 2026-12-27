@@ -81,8 +81,8 @@ namespace Amherst
         // Moving, the feet pass each other: less there, or the shoes would touch.
         internal static float CloseOf(string clip){
             bool Is(string start)=>clip.StartsWith(start,System.StringComparison.Ordinal);
-            if(Is("idle_neutral")||clip=="idle_breathe_01")return 5.5f;
-            return (Is("walk_")||Is("run_"))&&clip!="walk_injured"&&clip!="run_fast_01"?3:0;
+            if(clip=="idle_neutral_01"||clip=="idle_neutral_03")return 5.5f;
+            return clip=="walk_neutral"||Is("walk_start")||Is("walk_stop")||Is("run_")&&clip!="run_fast_01"?3:0;
         }
         Transform hips;readonly Transform[] thighs=new Transform[2],feet=new Transform[2],arms=new Transform[2];
         void Close(float degrees){
