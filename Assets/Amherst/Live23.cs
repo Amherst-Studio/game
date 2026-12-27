@@ -538,6 +538,7 @@ namespace Amherst
                 standingsDue=false;
                 for(int i=0;i<Cars;i++){
                     int who=i==Me?Cars:race.Cars[i].driver;
+                    if(i==Me&&race.Retired&&race.Cars[Me].finish<=0)continue;      // left it: no points for them
                     Points[who]+=Race23.Points(race.Cars[i].place);
                 }
                 Save();ResultStamp++;BoardWrite();
@@ -580,7 +581,7 @@ namespace Amherst
             }
             void Close(){
                 // Whoever leaves early leaves only their own race: the others drive theirs to the end.
-                if(race!=null&&raceOwn&&!race.Over){alone=true;race.Retire();}
+                if(race!=null&&raceOwn&&!race.Over){alone=standingsDue=true;race.Retire();}
                 Now=State.Idle;loaned=false;CardStamp++;
             }
             // The race that went on alone is over, or nobody is there to see its end: then it is worked out.
