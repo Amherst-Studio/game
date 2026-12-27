@@ -158,6 +158,15 @@ namespace Amherst
                 && TalkPlayer22(false,true,true,true,false,false,false,false,2,200,0)==(Word.motorcycle|Word.wanted2);
         }
 
+        static IEnumerator TalkPhoto22(string name)
+        {
+            string path=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
+            if (string.IsNullOrEmpty(path) || Valley.Headless) yield break;
+            yield return new WaitForEndOfFrame();
+            var picture=ScreenCapture.CaptureScreenshotAsTexture();
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(path,"talk22-"+name+".png"),picture.EncodeToPNG());
+            Destroy(picture);
+        }
         internal IEnumerator TalkProbeRun22(Talk22Probe test,TalkBook22 sample)
         {
             test.Check(TalkProbeConditions22(),"world and traveler classifiers cover all non-deed conditions");
@@ -168,28 +177,33 @@ namespace Amherst
             Talk16ProbeStand(spot,0);
             for (int i=0;i<360 && (i<35 || Talk16ProbeQueued);i++) yield return null;
             if (!folkReady || !street13On) { test.Check(false,"crowd and Street13 required"); yield break; }
+            // The widening of the streets put the old fixed place inside a wall: stand on the pavement next to it.
+            if(!ProbePavement22(spot,out var pavement,out float bearing)) { test.Check(false,"pavement for the talk"); yield break; }
+            Talk16ProbeStand(pavement,bearing);
+            for (int i=0;i<180 && (i<35 || Talk16ProbeQueued);i++) yield return null;
+            var ahead=Direction(bearing); var across=Life21Right(ahead);
             FolkClear();
             TalkInit22(sample);
             ambientAt22=Valley.Time+1000;
-            var mid=player+Direction(0)*2.4f;
-            var left=FolkMake(0,mid-Vector2.right*.62f,0);
-            var right=FolkMake(1,mid+Vector2.right*.62f,0);
+            var mid=player+ahead*2.4f;
+            var left=FolkMake(0,mid-across*.62f,bearing);
+            var right=FolkMake(1,mid+across*.62f,bearing);
             foreach (var f in new[]{left,right})
             {
                 f.act=Doing.Talk; f.state=FolkState.Standing; f.group=++groupSerial;
                 f.pace=0; f.jogger=false; f.wear=0; f.clock=500;
-                f.face=f.map+Direction(0);
+                f.face=f.map+ahead;
             }
             right.group=left.group;
             TalkKnow22(0).leaveAlone=TalkKnow22(1).leaveAlone=Valley.Time+30;
-            var eye=data.World(player-Direction(0),1.44f);
+            var eye=data.World(player-ahead,1.44f);
             HoldCamera(eye,data.World(mid,1.4f),64);
             yield return null;
             float now=Valley.Time;
             ambientAt22=now;
             TalkScan22(now,.16f);
             test.Check(current22.scene?.kind==Kind.pair && current22.b>=0,"visible pair discovered");
-            bool turned=false,clips=false,swapped=false,shown=false;
+            bool turned=false,clips=false,swapped=false,shown=false; int photo=-1;
             float deadline=Time.realtimeSinceStartup+20;
             while (current22.scene?.kind==Kind.pair && Time.realtimeSinceStartup<deadline)
             {
@@ -203,6 +217,7 @@ namespace Amherst
                     swapped|=a!=null && b!=null && b.name.Contains("gestic_talk") && a.name.Contains("gestic_listen");
                 }
                 shown|=TalkBubble22(out _,out _,out float alpha) && alpha>.5f;
+                if (current22.line!=photo && current22.elapsed>.7f && current22.pause<=0) { photo=current22.line; yield return TalkPhoto22("pair-line"+photo); }
                 if (current22.line==1 && current22.elapsed>.85f) break;
                 yield return null;
             }
@@ -212,7 +227,7 @@ namespace Amherst
                 int voice=current22.a;
                 float at=Valley.Time;
                 Vector2 before=player;
-                player=left.map+Vector2.down;
+                player=left.map-ahead;
                 TalkAdvance22(at,.01f);
                 player=before;
                 test.Check(current22.close && current22.lookUntil>at,"pair notices a close approach");
@@ -233,8 +248,8 @@ namespace Amherst
             current22=default;
 
             // A witness who was facing away from the theft cannot repeat it.
-            right.map=player+Direction(0)*8;
-            right.heading=0;
+            right.map=player+ahead*8;
+            right.heading=bearing;
             TalkDeed22(Word.stolecar);
             test.Check((TalkSeen22(0,now,out _)&Word.stolecar)!=0 && (TalkSeen22(1,now,out _)&Word.stolecar)==0,
                 "deed belongs only to a witness");
@@ -251,8 +266,12 @@ namespace Amherst
             castTaps.Add(Key.LeftBracket);
             yield return null;
             castTaps.Remove(Key.LeftBracket);
-            test.Check(current22.scene?.id=="seen" && current22.a==0 && memory22.people[0].opinion==1 &&
-                memory22.people[0].step==0,"greet key selects witnessed reply and calms");
+            float until=Time.realtimeSinceStartup+6;
+            string greeted=current22.scene?.id; int asked=current22.a; var known=memory22.people[0];
+            while (current22.scene!=null && current22.line==0 && Time.realtimeSinceStartup<until) yield return null;
+            for (int i=0;i<25;i++) yield return null;
+            yield return TalkPhoto22("greet-answer");
+            test.Check(greeted=="seen" && asked==0 && known.opinion==1 && known.step==0,"greet key selects witnessed reply and calms");
             current22=default;
             TalkForget22(0);
             TalkKnow22(0).role=Word.worker;
@@ -269,7 +288,7 @@ namespace Amherst
                 looked|=p.step==1 && left.glanceUntil22>Valley.Time;
                 remark|=p.step==2 && current22.scene?.kind==Kind.react;
                 warning|=p.step==3 && current22.scene?.kind==Kind.react;
-                if (warning) break;
+                if (warning) { for (int i=0;i<25;i++) yield return null; yield return TalkPhoto22("stare-warning"); break; }
                 yield return null;
             }
             test.Check(looked && remark && warning,"camera stare escalates through look, remark and warning");
@@ -285,6 +304,8 @@ namespace Amherst
             while (insult && !left.pinned && Time.realtimeSinceStartup<deadline) yield return null;
             bool fighter=false;
             foreach (var p in street13People) fighter|=p.mode==3 && p.slot==0 && p.id==left.id;
+            for (int i=0;i<20;i++) yield return null;
+            yield return TalkPhoto22("insult-fight");
             test.Check(insult && left.pinned && fighter,"insult key through final reply into Street13 fighter");
             Street13FightClear();
             FolkRemove(0);
