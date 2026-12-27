@@ -274,6 +274,7 @@ namespace Amherst {
                 // meshes get a one-shot index buffer rather than growing the pool.
                 var b=tile.surfaces;
                 TransferWalkEnds(cell,b);
+                SmoothWalks(b);
                 b.upload=b.vertexCount>packet.mesh.ceiling?new BlockUpload():packet.mesh.upload;
                 b.upload.Collect(b);
             }
