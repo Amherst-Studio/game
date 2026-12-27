@@ -200,7 +200,7 @@ namespace Amherst {
         void Retire(Vector2Int key){
             RetireHooks(key);
             var b=active[key];
-            if(b.contact!=null)groundIds.Remove(b.contact.GetEntityId());
+            foreach(var c in b.root.GetComponentsInChildren<MeshCollider>(true))groundIds.Remove(c.GetEntityId());     // ground and decks
             for(int i=u2Pending.Count-1;i>=0;i--){
                 if(u2Pending[i].owner!=b)continue;
                 u2Pending[i].job.Complete();
