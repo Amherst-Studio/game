@@ -109,7 +109,7 @@ namespace Amherst
             a.lane,a.forward,BodyLength(a),BodyWidth(a),out _);
         bool Life21Ride=>aboard14||rideCar14!=null&&ride14.Wanted;
         void Life21Find(){
-            if(!Living||!life21CrashEnabled||!crash8Built||Life21Ride||crash8Dents>2){
+            if(!Living||!crash8Built||Life21Ride||crash8Dents>2){
                 life21Refused[(int)Life21Refusal.Gate]++;return;
             }
             int free=0;
@@ -226,7 +226,7 @@ namespace Amherst
                     life21Point=data.World(life21At,.74f);
                     Life21Change(Life21Stage.Hit);
                     var dir=new Vector3(a.forward.x,0,-a.forward.y);
-                    if(life21Sparks)for(int k=0;k<6;k++)
+                    for(int k=0;k<6;k++)
                         Crash8Emit(Crash8Sparky,life21Point,dir*2+Crash8Scatter()*3+Vector3.up*2,.07f,.32f);
                     Life21Heard(life21Closing>6.5f?"car/bump_hard":"car/bump_mid",life21At,0);
                     Life21Noise(life21At,Life21Sound.Crash);
@@ -251,7 +251,7 @@ namespace Amherst
             var prior=crash8Other;
             try{
                 crash8Other=s.box;
-                if(life21DentEnabled)Crash8DentOther(life21Point,normal,life21Closing);
+                Crash8DentOther(life21Point,normal,life21Closing);
             }finally{crash8Other=prior;}
             if(i==0)return;
             int places=0;
@@ -522,7 +522,7 @@ namespace Amherst
                 return;
             }
             life21Time+=dt;
-            bool end=stop==Life21Stop.EndNow||Life21Event(life21At)||!Living||!life21CrashEnabled||
+            bool end=stop==Life21Stop.EndNow||Life21Event(life21At)||!Living||
                 rideCar14!=null&&(rideCar14.lane-life21At).sqrMagnitude<80*80;
             bool approach=life21Stage<=Life21Stage.Miss;
             if(!approach)life21Since+=dt;

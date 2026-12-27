@@ -7,13 +7,11 @@ namespace Amherst
     // lamps and the six spare bits of the traffic snapshot carry them to guests.
     public sealed partial class Homecoming
     {
-        static readonly bool manners22 = !Valley.Off("manners22");
-        static bool mannersLive22=manners22;
+        static bool mannersLive22=!Valley.Classic;
         void MannersFault22(System.Exception error){
             mannersLive22=false;
             FeatureFault22("manners22",error);
-            if(wail22!=null)wail22.Stop();
-            MannersEmpty22();
+            ReleaseManners22();
         }
         enum Driver22 { Local, Hurried, Careful, Student, Visitor }
         enum Job22 { Car, Delivery, Bus, Police, Ambulance, Fire, Tractor }

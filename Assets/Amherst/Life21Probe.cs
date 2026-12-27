@@ -639,14 +639,13 @@ namespace Amherst
             else Directory.CreateDirectory(a.path);
             page=0;mute=true;testThrottle=false;Time.captureDeltaTime=1f/60;
             yield return Life21Stand(life21Places[0],12,0);
-            if(Valley.Has("-nolife21")){
-                int serial=life21Serial;
-                life21Age=100;life21Due[1]=life21Due[2]=0;
-                for(int i=0;i<180;i++)yield return null;
-                a.Check(!Life21On&&life21Serial==serial&&Life21Empty()&&life21Frames==0,"-nolife21 no starts or ticks");
-                Application.Quit(a.failures==0?0:3);yield break;
-            }
-            if(!Life21On||!folkReady||!Life21RagReady||!life21CrashEnabled||!Living||!crash8Built||!StreetLife){
+            int serial=life21Serial, frames=life21Frames;
+            life21ProbeQuiet=true;
+            try{
+                yield return null;
+                a.Check(!Life21On&&life21Serial==serial&&life21Frames==frames,"quiet probe skips ticks");
+            }finally{life21ProbeQuiet=false;}
+            if(!Life21On||!folkReady||!Life21RagReady||!Living||!crash8Built||!StreetLife){
                 a.Check(false,"needs -amherstTest -detail, people, traffic and Crash8");Application.Quit(3);yield break;
             }
             int cash=StreetCash,stars=StreetStars;float health=street13Health;

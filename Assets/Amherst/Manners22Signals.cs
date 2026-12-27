@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Amherst
 {
@@ -9,12 +8,8 @@ namespace Amherst
         Manners22Vehicles vehicles22;
         Mesh unit22;
         enum Lens22 { Amber, Red, Blue, White, Tail, Coat, Hand }
-        sealed class Lamps22 {
-            internal Material ink;
-            internal readonly Matrix4x4[] poses=new Matrix4x4[PoolCars*6];
-            internal int count;
-        }
-        Lamps22[] lamps22;
+        readonly Material[] lamps22=new Material[7];
+        Props22 signals22;
         AudioSource wail22;
         AudioClip sound22;
         int drawnSignals22;
@@ -31,11 +26,10 @@ namespace Amherst
             if(vehicles22!=null)return;
             vehicles22=new Manners22Vehicles();
             unit22=Street13Box();
-            lamps22=new Lamps22[7];
+            signals22=new Props22("Manners22 signals",PoolCars*10,false,false);
             void Make(Lens22 k,Color color,float nits){
                 var m=nits>0?Street13Glow(color,nits):Street13Paint(color,.35f);
-                if(m!=null)m.enableInstancing=true;
-                lamps22[(int)k]=new Lamps22{ink=m};
+                lamps22[(int)k]=m;
             }
             Make(Lens22.Amber,new Color(1,.32f,.012f),12800);
             Make(Lens22.Red,new Color(1,.022f,.008f),9300);
@@ -72,8 +66,9 @@ namespace Amherst
             if(wail22!=null){wail22.Stop();Destroy(wail22.gameObject);}
             if(sound22!=null)Destroy(sound22);
             if(unit22!=null)Destroy(unit22);
-            if(lamps22!=null)foreach(var batch in lamps22)if(batch?.ink!=null)Destroy(batch.ink);
-            lamps22=null;vehicles22?.Dispose();vehicles22=null;
+            foreach(var ink in lamps22)if(ink)Destroy(ink);
+            signals22?.Dispose();signals22=null;
+            vehicles22?.Dispose();vehicles22=null;
         }
         bool LooseService22(int flags){
             if(!mannersLive22 || vehicles22==null || (flags&2)==0)return false;
@@ -81,9 +76,8 @@ namespace Amherst
             return role==(int)Job22.Bus || role==(int)Job22.Fire || role==(int)Job22.Tractor;
         }
         void Put22(Lens22 kind,in Matrix4x4 pose,Vector3 point,Vector3 size){
-            var batch=lamps22[(int)kind];
-            if(batch.count<batch.poses.Length)
-                batch.poses[batch.count++]=pose*Matrix4x4.TRS(point,Quaternion.identity,size);
+            var ink=lamps22[(int)kind];
+            if(ink)signals22.Next(unit22,ink,pose*Matrix4x4.TRS(point,Quaternion.identity,size));
         }
         static bool Lit22(float age)=>age<.34f || Mathf.Repeat(age,2f/3)<.34f;
         void LampsFor22(Neighbor c,float clock,float scale){
@@ -154,7 +148,6 @@ namespace Amherst
             if(!mannersLive22 || vehicles22==null || Valley.Headless)return;
             long mark=StartCost22();
             vehicles22.Begin();drawnSignals22=0;
-            foreach(var batch in lamps22)batch.count=0;
             float nearest=250*250;Neighbor call=null;
             for(int i=0;i<traffic.Count && !hiddenTraffic;i++){
                 var c=traffic[i];
@@ -168,21 +161,17 @@ namespace Amherst
                 float scale=d<175*175?1:Mathf.SmoothStep(1,0,Mathf.InverseLerp(175,225,Mathf.Sqrt(d)));
                 var saved=c.pose22;
                 if(scale<1 && m.Special)c.pose22=saved*Matrix4x4.Scale(Vector3.one*scale);
-                if(m.Special)vehicles22.Add((int)m.job,c.pose22,c.traveled,m.door);
+                if(m.Special)vehicles22.Add(c.uid,(int)m.job,c.pose22,c.traveled,m.door);
                 if(c.crash8==0)LampsFor22(c,town.RoadTime,m.Special?1:scale);
                 c.pose22=saved;
             }
             if(coop16Client && coop16CarsHeard && !hiddenTraffic)for(int i=0;i<coop16CarCount;i++){
                 ref var loose=ref coop16Cars[i];
                 if(LooseService22(loose.flags) && Valley.Visible(loose.at,4.5f))
-                    vehicles22.Add((loose.flags>>4)&7,Matrix4x4.TRS(loose.at,loose.turn,Vector3.one),0,0);
+                    vehicles22.Add(loose.uid,(loose.flags>>4)&7,Matrix4x4.TRS(loose.at,loose.turn,Vector3.one),0,0);
             }
             vehicles22.Draw();
-            foreach(var batch in lamps22){
-                if(batch.count==0 || batch.ink==null)continue;
-                var args=new RenderParams(batch.ink){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-                Graphics.RenderMeshInstanced(args,unit22,0,batch.poses,batch.count);
-            }
+            signals22.End();
             if(wail22!=null){
                 float volume=0;
                 if(call!=null && !Valley.Muted && !Valley.Paused && On(Valley.Sys.Audio)){

@@ -25,17 +25,18 @@ namespace Amherst
 
         // The activities calendar already persists the number of midnights, including
         // time skipped during a job. Monday is zero. No wall clock or extra save.
-        bool? routineEnabled22;
-        bool RoutineOn22 => routineEnabled22 ??= StreetLife && !Valley.Off("routine22");
+        bool routineFault22;
+        bool RoutineOn22 => !routineFault22 && StreetLife;
         internal static void FeatureFault22(string name,Exception error)
         {
-            if (Valley.Off(name)) return;
+            if (Valley.Failed(name)) return;
             Valley.Disable(name,error.Message);
             Debug.LogException(error);
         }
         void RoutineFault22(Exception error)
         {
-            routineEnabled22=false;
+            routineFault22=true;
+            draw22?.Dispose();draw22=null;
             FeatureFault22("routine22",error);
             Unlink22();
             if (folks!=null) foreach (var f in folks)

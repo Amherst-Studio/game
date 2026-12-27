@@ -6,12 +6,11 @@ namespace Amherst
 {
     // Deer that bolt across the road in front of a car, as they do at dusk in the valley. Every time a car comes up to a
     // crossing the deer makes up its mind anew: stay on the verge, cross in good time, or run at the last moment. One in
-    // three runners stops in the lights. The others of the group follow one by one. -nodash22: only the crossings in good time.
+    // three runners stops in the lights. The others of the group follow one by one.
     public sealed partial class Homecoming
     {
         enum WildMind22 : byte { Open, Stay, Early, Dash }
 
-        static readonly bool wildDash22 = !Valley.Off("dash22");
         const float WildDeerPace22 = 8.1f, WildDashWait22 = 75;
         float wildDashNext22;
         int wildDashes22, wildDowned22, wildTownHits22;     // for the probe
@@ -45,7 +44,7 @@ namespace Amherst
                 // The shared road clock, so that it differs from visit to visit but not between two players.
                 g.trips = Mathf.FloorToInt(time / 7);
                 float roll = Valley.Hash01(g.seed, 211 + 7 * g.trips);
-                bool rested = wildDash22 && time >= wildDashNext22;
+                bool rested = time >= wildDashNext22;
                 g.mind = rested && roll < g.nerve ? WildMind22.Dash : roll < g.nerve + .3f ? WildMind22.Early : WildMind22.Stay;
                 g.margin = Mathf.Lerp(.5f, 1.65f, Valley.Hash01(g.seed, 212 + 7 * g.trips));
             }

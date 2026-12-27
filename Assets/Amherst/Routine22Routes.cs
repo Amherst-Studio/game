@@ -35,7 +35,6 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         enum Duty22 : byte { None, Refuse, Bus, Mail, Delivery }
-        static readonly bool allowCoach22=!Valley.Has("-noroutine22");
         partial class Neighbor
         {
             internal Duty22 duty22;

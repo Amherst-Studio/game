@@ -46,6 +46,7 @@ namespace Amherst {
             }
             return true;
         }
+        internal bool FrontFits22=>frontArt22!=null&&!frontArt22.Exhausted;
         internal bool FrontOff22()=>frontArt22==null&&frontFrame22.instances==0&&frontFrame22.sites==0;
         internal int FrontRead22(Vector2 at){
             // Null graphics has no FabricDraw to publish a page. Exercise the
@@ -209,8 +210,8 @@ namespace Amherst {
                     HoldCamera(from,look,shop?54:68);
                     for(int i=0;i<25;i++)yield return null;
                     var f=town.frontFrame22;
-                    FrontCheck22(Mathf.Abs(Valley.Hour-hour)<.1f&&f.ticks>0&&f.sites>0&&(drive||f.calls>0),
-                        $"{name}-{v} hour {Valley.Hour:F2}, {f.instances} instances in {f.calls} calls, smoke {f.plumes}, steam {f.vents}, flags {f.flags}, windows {f.lights} (TV {f.tv}), sensors {f.porches}, shops {f.open}/{f.signs}, cafe {f.tables}, boards {f.boards}, bays {f.workshops}, cars {f.cars}, laundry {f.laundry}, leaves {f.rakes}, hoses {f.hoses}");
+                    FrontCheck22(Mathf.Abs(Valley.Hour-hour)<.1f&&f.ticks>0&&f.sites>0&&(drive||f.instances>0),
+                        $"{name}-{v} hour {Valley.Hour:F2}, {f.instances} visible parts, smoke {f.plumes}, steam {f.vents}, flags {f.flags}, windows {f.lights} (TV {f.tv}), sensors {f.porches}, shops {f.open}/{f.signs}, cafe {f.tables}, boards {f.boards}, bays {f.workshops}, cars {f.cars}, laundry {f.laundry}, leaves {f.rakes}, hoses {f.hoses}");
                     if(shop){
                         if(v==0){
                             tables=town.FrontShown22(K.Table,origin);
@@ -248,7 +249,7 @@ namespace Amherst {
                             peak=Mathf.Max(peak,m.instances);
                             delta+=Mathf.Abs(last-m.motion);last=m.motion;
                         }
-                        if(!shop&&!drive)FrontCheck22(delta>.001,"motion in actual draw submissions "+delta.ToString("F3"));
+                        if(!shop&&!drive)FrontCheck22(delta>.001,"motion in visible parts "+delta.ToString("F3"));
                     }
                 }
             }
@@ -258,6 +259,7 @@ namespace Amherst {
             double attach=1000.0*town.frontAttachTicks22/Clock.Frequency;
             double combined=(1000.0*(totalTicks+busyTicks)/Clock.Frequency+attach)/Math.Max(1,samples+busy);
             FrontCheck22(samples>=600&&peak>0&&mean<.2&&combined<.2,$"main thread {mean:F4} ms steady, {samples} frames, peak {peak} instances, placement frames {busy} at {cold:F4} ms, {town.frontAttachCount22} shop blocks in {attach:F3} ms, combined {combined:F4} ms");
+            FrontCheck22(town.FrontFits22,"all visible parts fit in the pools");
             FrontCheck22(samples>=600&&allocated==0,"steady managed bytes "+allocated);
             Debug.Log((frontFails22==0?"PROBE PASS ":"PROBE FAIL ")+"front22 complete, failures "+frontFails22);
             Application.Quit(frontFails22==0?0:3);

@@ -16,13 +16,23 @@ namespace Amherst {
         internal float glow,hold,flip;
         internal Vector3 normal;
         internal byte attempt;
+        // Retained until this near page leaves. A shop has a board, four
+        // digits and a turning word. Other sites need at most two pieces.
+        internal Props22.Slot main,second,tens,ones,minute,word;
+        internal float drawnScale,drawnFade,drawnFlip;
+        internal void Hide(){
+            if(drawnScale==0)return;
+            main?.Show(false);second?.Show(false);tens?.Show(false);
+            ones?.Show(false);minute?.Show(false);word?.Show(false);
+            drawnScale=0;
+        }
         internal bool Ground=>kind==FrontKind22.Drive||kind==FrontKind22.Laundry||kind==FrontKind22.Rake||
                               kind==FrontKind22.Hose||kind==FrontKind22.Board||kind==FrontKind22.Table;
         internal bool Open(float hour)=>hour>=7&&hour<close;
         internal bool Home(float hour)=>hour<6.4f+roll*2.3f||hour>=16.1f+roll*2.7f;
         internal Vector2 Map=>new Vector2(at.x,-at.z);
         // Fabric readers run off-thread. Only the main thread disables and logs.
-        internal static readonly bool Enabled=!Valley.Classic&&!Valley.Has("-nofront22");
+        internal static readonly bool Enabled=!Valley.Classic;
         internal static Exception failure;
         internal static bool Reading=>Enabled&&System.Threading.Volatile.Read(ref failure)==null;
         internal static void Fail(Exception error)=>System.Threading.Interlocked.CompareExchange(ref failure,error,null);

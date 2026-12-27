@@ -100,17 +100,7 @@ namespace Amherst
                 Check22(false,"requires -amherstTest -detail with people and traffic");
                 Application.Quit(3); yield break;
             }
-            bool disabled=Valley.Has("-noroutine22");
-            Check22(RoutineOn22!=disabled,"command line switch");
-            if (disabled || !RoutineOn22)
-            {
-                yield return Visit22(new Vector2(-998,140),0,10);
-                bool plain=true;
-                foreach (var car in traffic) plain &= car.duty22==Duty22.None && !car.flash22;
-                Check22(plain && draw22==null && Count22(Special22)==0 && folkTarget==StreetWanted(FolkEye),
-                    "disabled, original crowd target and no assignments");
-                Application.Quit(routineFailures22==0?0:3); yield break;
-            }
+            Check22(RoutineOn22,"routines active");
             page=0; mute=true;
             float capture=Time.captureDeltaTime;
             Time.captureDeltaTime=.05f;
@@ -188,6 +178,7 @@ namespace Amherst
                 owned.Release();
                 Destroy(owned);
             }
+            Check22(Valley.Headless||draw22?.Exhausted==false,"all routine props fit in the pool");
             Check22(routineFailures22==0,"complete",$"failures={routineFailures22}");
             Application.Quit(routineFailures22==0?0:3);
         }

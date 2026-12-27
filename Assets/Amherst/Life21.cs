@@ -25,11 +25,10 @@ namespace Amherst
             }
         }
         partial class Neighbor { public byte life21; public Mesh life21Dent; }
-        static bool Life21On => life21Enabled;
-        static bool life21Enabled=!Valley.Off("life21");
-        static readonly bool life21RagEnabled=!Valley.Off("rag10"),life21CrashEnabled=!Valley.Off("crash");
-        static readonly bool life21Sparks=!Valley.Off("sparks"),life21DentEnabled=!Valley.Off("dents");
-        bool Life21RagReady=>rag10Ready&&life21RagEnabled;
+        internal static bool life21ProbeQuiet;
+        static bool Life21On => life21Enabled && !life21ProbeQuiet;
+        static bool life21Enabled=!Valley.Classic;
+        bool Life21RagReady=>rag10Ready;
         // Coop16Host has a player. Only the dedicated session reserves seat zero.
         bool Life21Dedicated=>coop16!=null?coop16.Dedicated:coop16ServerOn;
         bool Life21Mirroring=>Life21On&&coop16Client&&coop16FolkHeard&&!coop16FolkLocal&&Coop16Now-coop16FolkLast<=3;

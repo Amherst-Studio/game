@@ -4,7 +4,7 @@ using System.IO;
 using UnityEngine;
 using static Amherst.WorldData;
 
-// -amherstTest -detail -season22Probe [ -gfx low | -noseason22 ]
+// -amherstTest -detail -season22Probe [ -gfx low ]
 namespace Amherst
 {
     public sealed class Season22Probe:MonoBehaviour
@@ -198,9 +198,6 @@ namespace Amherst
         }
         IEnumerator SeasonScenarios22(){
             testing=true;page=0;mute=true;
-            if(Valley.Has("-noseason22")){
-                SeasonLine22(season22==null&&Season22.Wind==Vector3.zero,"off switch");yield break;
-            }
             SeasonLine22(season22!=null,"enabled (use -amherstTest -detail)");
             if(season22==null)yield break;
             var s=season22;
@@ -244,16 +241,16 @@ namespace Amherst
             }
             SeasonLine22(count>0&&bad==0,$"{count} pools, misplaced {bad}");
             seasonTicks22=seasonPeak22=seasonBytes22=0;seasonFrames22=0;
-            int frames=0,drawn=0,peakCalls=0;
+            int frames=0,drawn=0,peakRenderers=0;
             for(int i=0;i<140;i++){
                 yield return null;frames++;
-                if(s.calls>0)drawn++;
-                peakCalls=Mathf.Max(peakCalls,s.calls);
+                if(s.renderers>0)drawn++;
+                peakRenderers=Mathf.Max(peakRenderers,s.renderers);
             }
             double mean=1000.0*seasonTicks22/System.Diagnostics.Stopwatch.Frequency/Mathf.Max(1,seasonFrames22);
             SeasonLine22(seasonFrames22>=frames-1&&mean<.2,$"CPU mean {mean:F4} ms, peak {seasonPeak22*1000.0/System.Diagnostics.Stopwatch.Frequency:F3} ms, {seasonFrames22} frames, low {s.low}");
             SeasonLine22(seasonBytes22==0,$"allocated {seasonBytes22} bytes after warmup");
-            SeasonLine22(Valley.Headless?drawn==0:drawn>0&&peakCalls<=6,$"draw frames {drawn}, max submissions {peakCalls}, headless {Valley.Headless}");
+            SeasonLine22(Valley.Headless?drawn==0:drawn>0&&!s.Exhausted,$"draw frames {drawn}, peak active renderers {peakRenderers}, headless {Valley.Headless}");
             SeasonLine22(s.falling>0&&s.tumbling>0&&s.drifts>0,$"fall {s.falling}, tumble {s.tumbling}, drifts {s.drifts}");
             SeasonLine22(s.rings>0&&s.streams>0,$"rings {s.rings}, flowing gutters {s.streams}");
             yield return SeasonShot22("street");
@@ -305,6 +302,7 @@ namespace Amherst
             for(int i=0;i<65;i++)yield return null;
             SeasonLine22(s.mist==0&&s.banks==0&&s.cold==0,"mist lifted");
             yield return SeasonShot22("late-morning");
+            SeasonLine22(!s.Exhausted,"all surveyed surfaces and leaves fit in the pools");
             SeasonLine22(season22==s,"system remained live");
             double total=1000.0*seasonTicks22/System.Diagnostics.Stopwatch.Frequency/Mathf.Max(1,seasonFrames22);
             SeasonLine22(total<.2,$"including streaming, wheel pass and teleports {total:F4} ms mean over {seasonFrames22} frames");

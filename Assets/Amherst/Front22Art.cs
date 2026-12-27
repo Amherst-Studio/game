@@ -1,29 +1,27 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 using Object=UnityEngine.Object;
 
 namespace Amherst {
     // The facade looks down local -Z. One paint strip, a soft falloff and the
-    // town's street-furniture atlas. Meshes and submission buffers are made once.
+    // town's street-furniture atlas. Meshes and renderer pools are made once.
     internal sealed class FrontArt22 {
         internal enum Part { Pole, Flag, Bracket, Banner, Vent, Bay, Bench, Line, Washing, Rake, Hose, Board, Table,
             Hours, Open, Closed, Mist, Warm, TV, Digit, Count=Digit+10 }
-        const int Limit=256;
         readonly Mesh[] mesh=new Mesh[(int)Part.Count];
         readonly Material[] ink=new Material[(int)Part.Count];
-        readonly Matrix4x4[][] poses=new Matrix4x4[(int)Part.Count][];
-        readonly int[] count=new int[(int)Part.Count];
-        readonly float[] opacity=new float[(int)Part.Count];
+        readonly Props22 fixtures=new Props22("Front22 fixtures",768,false);
+        readonly Props22 air=new Props22("Front22 windows and smoke",512,false);
+        readonly Props22 fabric=new Props22("Front22 cloth",64,false,joint:true);
+        readonly List<FrontSite22>[] pages=new List<FrontSite22>[50];
         readonly MaterialPropertyBlock tint=new MaterialPropertyBlock();
         Material fadePaint,fadeStreet,fadeLetter;
         bool borrowed;
         internal float fade=1;
         Material lit,letter,furniture,mist,tv,warm;
         Texture2D paints,soft,street;
-        Camera camera;
-        internal int calls,instances;
+        internal int instances;
         static Vector3 V(float x,float y,float z)=>new Vector3(x,y,z);
         enum Colour { Coal, Iron, Zinc, Birch, Oak, Rust, Canvas, Gold, Moss, Blue, Flannel, Navy, Skin, Leaf, Umber, Chalk, Mint, Tomato }
         static readonly int[] colours={0x131415,0x393938,0x9a9b96,0xc1a27b,0x79543c,0x993f2e,0xe2d9be,0xd39738,
@@ -70,7 +68,7 @@ namespace Amherst {
         }
         void Make(Part part,Material material){
             int k=(int)part;
-            var m=mesh[k]=new Mesh{name="Front "+part};
+            var m=mesh[k]=new Mesh{name="Front "+part,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
             m.SetVertices(points);m.SetUVs(0,uv);m.SetTriangles(triangles,0);m.RecalculateNormals();m.UploadMeshData(true);
             ink[k]=material;points.Clear();triangles.Clear();uv.Clear();
         }
@@ -81,7 +79,6 @@ namespace Amherst {
             return m;
         }
         internal void Build(KerbsideProps kerb=null){
-            for(int k=0;k<poses.Length;k++)poses[k]=new Matrix4x4[Limit];
             paints=new Texture2D(colours.Length,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
             for(int i=0;i<colours.Length;i++){
                 int c=colours[i];paints.SetPixel(i,0,new Color32((byte)(c>>16),(byte)(c>>8),(byte)c,255));
@@ -244,30 +241,60 @@ namespace Amherst {
             Type("OPEN",-.203f,.0675f,.027f,Colour.Mint);Make(Part.Open,letter);
             Type("CLOSED",-.253f,.055f,.022f,Colour.Tomato);Make(Part.Closed,letter);
         }
-        internal void Begin(Camera cam){
-            camera=cam;calls=instances=0;fade=1;
+        internal void Begin(){
+            instances=0;fade=1;
             var c=Color.Lerp(new Color(.76f,.76f,.73f,.24f),new Color(.41f,.46f,.52f,.18f),Valley.Night);
             mist.SetColor("_BaseColor",c);
         }
+
+        // Two independent sources per street block. Tile identity matters:
+        // the streamer can retire and replace a page at the same coordinates.
+        internal void Track(int index,List<FrontSite22> page){
+            var old=pages[index];
+            if(ReferenceEquals(old,page))return;
+            pages[index]=page;
+            if(old==null)return;
+            for(int n=0;n<old.Count;n++){
+                var s=old[n];
+                if(s.main==null)continue;
+                fixtures.Return(ref s.main);fixtures.Return(ref s.second);
+                fixtures.Return(ref s.tens);fixtures.Return(ref s.ones);
+                fixtures.Return(ref s.minute);fixtures.Return(ref s.word);
+                s.drawnScale=0;old[n]=s;
+            }
+        }
+        void Paint(Props22.Slot slot,Part part){
+            int i=(int)part;
+            var mat=ink[i];
+            if(fade>=1){slot.Bind(mesh[i],mat);return;}
+            tint.SetColor("_BaseColor",new Color(1,1,1,fade));
+            slot.Bind(mesh[i],mat==furniture?fadeStreet:mat==letter?fadeLetter:fadePaint,tint);
+        }
+        internal bool Exhausted=>fixtures.Exhausted||air.Exhausted||fabric.Exhausted;
+        internal bool Room(FrontKind22 kind)=>fixtures.HasRoom(kind==FrontKind22.Shop?6:kind==FrontKind22.Workshop?2:1);
+        internal void Keep(ref Props22.Slot slot,Part part,in Matrix4x4 m){
+            slot??=fixtures.Rent();
+            if(slot==null)return;
+            Paint(slot,part);
+            slot.Place(m);
+        }
         internal void Add(Part part,in Matrix4x4 m){
             int i=(int)part;
-            float alpha=part==Part.Mist||part==Part.Warm||part==Part.TV?1:fade;
-            if(count[i]==Limit||count[i]>0&&opacity[i]!=alpha)Flush(i);
-            opacity[i]=alpha;
-            poses[i][count[i]++]=m;
+            air.Next(mesh[i],ink[i],m);
         }
-        void Flush(int i){
-            if(count[i]==0)return;
-            var rp=new RenderParams(ink[i]){camera=camera,shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
-            if(opacity[i]<1){
-                rp.material=ink[i]==furniture?fadeStreet:ink[i]==letter?fadeLetter:fadePaint;
-                tint.SetColor("_BaseColor",new Color(1,1,1,opacity[i]));rp.matProps=tint;
-            }
-            Graphics.RenderMeshInstanced(rp,mesh[i],0,poses[i],count[i]);
-            instances+=count[i];calls++;count[i]=0;
+        internal void Wave(Part part,in Matrix4x4 matrix){
+            var slot=fabric.Rent();
+            if(slot==null)return;
+            Paint(slot,part);
+            slot.Place(matrix);
         }
-        internal void Draw(){for(int i=0;i<count.Length;i++)Flush(i);}
+        internal void Draw(){
+            instances+=air.Count+fabric.Count;
+            air.End();fabric.End();
+        }
         internal void Release(){
+            for(int i=0;i<pages.Length;i++)Track(i,null);
+            fixtures.Dispose();air.Dispose();fabric.Dispose();
             for(int i=0;i<mesh.Length;i++){
                 if(i==(int)Part.TV||i==(int)Part.Warm||borrowed&&ink[i]==furniture)continue;
                 if(mesh[i])Object.Destroy(mesh[i]);

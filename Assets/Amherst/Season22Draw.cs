@@ -6,62 +6,74 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // Position, tint and UV for the URP particle material of the smoke.
-        // A single upload includes the curved segments of any breaking sheets.
+        // The weather clock also drives replay, pause and host splash timing.
+        // Publish its live particles as a single world-space snapshot.
         internal sealed class SeasonCards22
         {
-            const int Max=768;
-            readonly Vertex22[] vertices=new Vertex22[4*Max];
-            struct Vertex22 { public Vector3 at; public Color32 tint; public Vector2 uv; }
-            Mesh mesh;
+            readonly ParticleSystem.Particle[] particles=new ParticleSystem.Particle[768];
+            readonly Mesh[] tiles=new Mesh[4];
+            ParticleSystem system;
+            ParticleSystemRenderer look;
             Material ink;
             Texture2D atlas;
             internal int count;
-            static Mesh Sheet22(string name,int capacity){
-                var mesh=new Mesh{name=name};
-                mesh.MarkDynamic();
-                mesh.SetVertexBufferParams(capacity*4,
-                    new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3),
-                    new VertexAttributeDescriptor(VertexAttribute.Color,VertexAttributeFormat.UNorm8,4),
-                    new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
-                var index=new int[capacity*6];
-                for(int q=0;q<capacity;q++){
-                    int v=q*4,n=q*6;
-                    index[n]=v;index[n+1]=v+2;index[n+2]=v+1;index[n+3]=v+1;index[n+4]=v+2;index[n+5]=v+3;
-                }
-                mesh.SetIndexBufferParams(index.Length,IndexFormat.UInt32);
-                mesh.SetIndexBufferData(index,0,0,index.Length);
-                mesh.subMeshCount=1;
-                mesh.bounds=new Bounds(Vector3.zero,Vector3.one*90000);
-                return mesh;
-            }
-            static void Upload22(Mesh mesh,Material ink,Vertex22[] verts,int count,Bounds bounds){
-                const MeshUpdateFlags keep=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
-                mesh.SetVertexBufferData(verts,0,0,count*4,0,keep);
-                mesh.SetSubMesh(0,new SubMeshDescriptor(0,count*6){vertexCount=count*4,bounds=bounds},keep);
-                var rp=new RenderParams(ink){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,worldBounds=bounds};
-                Graphics.RenderMesh(rp,mesh,0,Matrix4x4.identity);
-            }
             internal void Init(){
-                mesh=Sheet22("Cold air and water",Max);
                 ink=Valley.NewMaterial("Drive10Puff");
                 atlas=Season22.ParticleMap();
                 ink.SetTexture("_BaseMap",atlas);
+                var go=new GameObject("Season22 mist, drops, rings and spray");
+                system=go.AddComponent<ParticleSystem>();
+                system.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
+                system.useAutoRandomSeed=false;system.randomSeed=2222;
+                var main=system.main;
+                main.playOnAwake=false;main.startSpeed=0;main.maxParticles=particles.Length;
+                main.simulationSpace=ParticleSystemSimulationSpace.World;
+                main.startSize3D=true;main.startRotation3D=true;
+                main.cullingMode=ParticleSystemCullingMode.AlwaysSimulate;
+                var emission=system.emission;emission.enabled=false;
+                var shape=system.shape;shape.enabled=false;
+                look=go.GetComponent<ParticleSystemRenderer>();
+                look.sharedMaterial=ink;
+                look.renderMode=ParticleSystemRenderMode.Mesh;
+                look.alignment=ParticleSystemRenderSpace.World;
+                look.shadowCastingMode=ShadowCastingMode.Off;look.receiveShadows=false;
+                look.lightProbeUsage=LightProbeUsage.Off;look.reflectionProbeUsage=ReflectionProbeUsage.Off;
+                look.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;
+                look.renderingLayerMask=LitMesh.Receives;
+                look.applyActiveColorSpace=false;
+                for(int i=0;i<tiles.Length;i++){
+                    float x=(i&1)*.5f+.004f,y=(i>>1)*.5f+.004f;
+                    tiles[i]=new Mesh{name="Season22 particle",
+                        vertices=new[]{new Vector3(-.5f,-.5f),new Vector3(.5f,-.5f),new Vector3(-.5f,.5f),new Vector3(.5f,.5f)},
+                        uv=new[]{new Vector2(x,y),new Vector2(x+.492f,y),new Vector2(x,y+.492f),new Vector2(x+.492f,y+.492f)},
+                        triangles=new[]{0,2,1,1,2,3}};
+                    tiles[i].RecalculateNormals();
+                }
+                look.SetMeshes(tiles);
+                system.Play(false);
+                system.Pause(false);
             }
-            internal void Quad(int tile,Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color32 tint){
-                if(count>=Max||tint.a==0)return;
-                int v=4*count++;
-                float x=(tile&1)*.5f+.004f,y=(tile>>1)*.5f+.004f;
-                vertices[v]=new Vertex22{at=a,tint=tint,uv=new Vector2(x,y)};
-                vertices[v+1]=new Vertex22{at=b,tint=tint,uv=new Vector2(x+.492f,y)};
-                vertices[v+2]=new Vertex22{at=c,tint=tint,uv=new Vector2(x,y+.492f)};
-                vertices[v+3]=new Vertex22{at=d,tint=tint,uv=new Vector2(x+.492f,y+.492f)};
+            internal void Add(int tile,Vector3 at,Vector3 x,Vector3 y,Color32 tint){
+                if(count>=particles.Length||tint.a==0||!system)return;
+                var normal=Vector3.Cross(x,y);
+                // Tiny new rings can have a normal below Vector3.normalized's cutoff.
+                float area=normal.magnitude;
+                if(area<1e-8f)return;
+                ref var p=ref particles[count++];
+                p.position=at;p.startColor=tint;
+                p.startLifetime=p.remainingLifetime=1;
+                p.startSize3D=new Vector3(2*x.magnitude,2*y.magnitude,1);
+                p.rotation3D=Quaternion.LookRotation(normal/area,y).eulerAngles;
+                p.SetMeshIndex(tile);
             }
-            internal void Draw(Bounds bounds){
-                if(count>0)Upload22(mesh,ink,vertices,count,bounds);
+            internal void Draw(){
+                // Simulation is paused, so keep the bounds with the weather survey.
+                look.bounds=new Bounds(Valley.CamPos,Vector3.one*230);
+                system.SetParticles(particles,count);
             }
             internal void Dispose(){
-                if(mesh)Destroy(mesh);
+                if(system)Destroy(system.gameObject);
+                foreach(var tile in tiles)if(tile)Destroy(tile);
                 if(atlas)Destroy(atlas);
                 if(ink)Destroy(ink);
             }
@@ -70,16 +82,13 @@ namespace Amherst
 
     public sealed partial class Season22
     {
+        const int SurfaceCapacity=3*480;
+        internal bool Exhausted=>ground?.Exhausted==true||flying?.Exhausted==true;
         const int Maple=0,Oak=1,Drift=2,Pool=3,Rill=4;
         const int Air=0,Ripple=1,Bead=2,Sheet=3;
-        sealed class Batch
-        {
-            internal Mesh mesh;
-            internal Material ink;
-            internal readonly Matrix4x4[] poses=new Matrix4x4[480];
-            internal int used;
-        }
-        readonly Batch[] batches={new Batch(),new Batch(),new Batch(),new Batch(),new Batch()};
+        readonly Mesh[] shapes=new Mesh[5];
+        Props22 flying,ground;
+        bool wetSurface;
         readonly Homecoming.SeasonCards22 cards=new Homecoming.SeasonCards22();
         Texture2D foliage,film;
         Material leafInk,waterInk;
@@ -87,7 +96,7 @@ namespace Amherst
         float finish=-1;
         Vector3 right,up;
         Color haze,silver;
-        internal int instances,calls;
+        internal int renderers;
 
         internal void Init(){
             if(Valley.Headless)return;
@@ -100,15 +109,14 @@ namespace Amherst
             waterInk.SetTexture("_BaseMap",film);
             rainFinish=Shader.PropertyToID("_Rain9Pool");
             smoothness=Shader.PropertyToID("_Smoothness");
-            for(int k=0;k<batches.Length;k++){
-                var batch=batches[k];
-                batch.ink=k<Pool?leafInk:waterInk;
-                batch.mesh=k<Pool?Leaves(k):Decal(k);
-            }
+            for(int k=0;k<shapes.Length;k++)shapes[k]=k<Pool?Leaves(k):Decal(k);
+            flying=new Props22("Season22 falling leaves",leaves.Length,false);
+            ground=new Props22("Season22 kerbs",SurfaceCapacity,false);
             cards.Init();
         }
         internal void Dispose(){
-            foreach(var b in batches)if(b.mesh)Object.Destroy(b.mesh);
+            ground?.Dispose();flying?.Dispose();
+            foreach(var shape in shapes)if(shape)Object.Destroy(shape);
             if(leafInk)Object.Destroy(leafInk);
             if(waterInk)Object.Destroy(waterInk);
             if(foliage)Object.Destroy(foliage);
@@ -190,7 +198,7 @@ namespace Amherst
             }
             return Make("Folded litter",v,uv,tri);
         }
-        // Instanced, shallow mesh decals like the project's painted road wear.
+        // Marks18 projects its own decal shader. Keep the lit rain film and its smoothness.
         // A scuffed perimeter keeps the specular lobe inside the waterline.
         static Mesh Decal(int kind){
             var v=new List<Vector3>{Vector3.zero};var uv=new List<Vector2>{Vector2.one*.5f};var tri=new List<int>();
@@ -206,14 +214,14 @@ namespace Amherst
             return Make("Gutter water",v,uv,tri);
         }
         static Mesh Make(string name,List<Vector3> v,List<Vector2> uv,List<int> tri){
-            var m=new Mesh{name=name};
+            var m=new Mesh{name=name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
             m.SetVertices(v);m.SetUVs(0,uv);m.SetTriangles(tri,0);
             m.RecalculateNormals();m.RecalculateTangents();m.UploadMeshData(true);
             return m;
         }
         void BeginDraw(){
-            foreach(var b in batches)b.used=0;
-            cards.count=instances=calls=0;
+            wetSurface=false;
+            cards.count=renderers=0;
             var cam=Valley.Cam;
             right=cam?cam.transform.right:Vector3.right;
             up=cam?cam.transform.up:Vector3.up;
@@ -222,37 +230,44 @@ namespace Amherst
             silver=new Color(.65f,.78f,.91f)*value;
         }
         void Submit(){
-            if(Valley.Headless||!Valley.Cam)return;
-            if(batches[Pool].used+batches[Rill].used>0){
-                // Follow Rain9's street reflection setting, including the
-                // softer finish on machines without the Wet18 probes.
+            if(ground==null)return;
+            if(wetSurface){
                 float rain=Shader.GetGlobalFloat(rainFinish);
                 if(rain!=finish){
                     finish=rain;
                     waterInk.SetFloat(smoothness,Mathf.Lerp(.81f,.96f,finish/1.6f));
                 }
             }
-            var bounds=new Bounds(Valley.CamPos,Vector3.one*230);
-            foreach(var b in batches){
-                if(b.used==0)continue;
-                var rp=new RenderParams(b.ink){camera=Valley.Cam,worldBounds=bounds,receiveShadows=true,
-                    shadowCastingMode=ShadowCastingMode.Off,lightProbeUsage=LightProbeUsage.Off};
-                Graphics.RenderMeshInstanced(rp,b.mesh,0,b.poses,b.used);
-                calls++;
-            }
-            cards.Draw(bounds);
-            if(cards.count>0)calls++;
+            flying.End();
+            cards.Draw();
+            if(cards.count>0)renderers++;
         }
         void Stamp(int kind,Vector3 at,Quaternion rot,Vector3 size){
-            var b=batches[kind];
-            if(b.used>=b.poses.Length||size.x<.001f)return;
-            b.poses[b.used++]=Matrix4x4.TRS(at,rot,size);
-            instances++;
+            if(flying==null||size.x<.001f)return;
+            flying.Next(shapes[kind],leafInk,Matrix4x4.TRS(at,rot,size));
+            renderers++;
+        }
+
+        // Placement belongs to the surveyed page. Only the size envelope
+        // changes with weather, distance or the initial fade.
+        Props22.Slot Surface(int kind,Vector3 at,Quaternion rot){
+            var slot=ground.Rent();
+            if(slot==null)return null;
+            slot.Bind(shapes[kind],kind==Drift?leafInk:waterInk);
+            slot.Anchor(at,rot);
+            return slot;
+        }
+        void Attach(ref Site s){
+            if(ground==null||s.kerb==default)return;
+            var rot=Quaternion.LookRotation(s.along,s.normal);
+            s.leafView=Surface(Drift,s.kerb+s.normal*.013f,rot);
+            if(s.drop>.003f)s.runView=Surface(Rill,s.kerb+s.normal*.011f,rot);
+            if(s.pool!=default)s.poolView=Surface(Pool,s.pool+s.poolUp*.013f,Quaternion.LookRotation(s.poolLong,s.poolUp));
         }
         void Card(int tile,Vector3 at,Vector3 x,Vector3 y,float opacity){
             var colour=tile==Air?haze:silver;
             colour.a=Mathf.Clamp01(opacity);
-            cards.Quad(tile,at-x-y,at+x-y,at-x+y,at+x+y,colour);
+            cards.Add(tile,at,x,y,colour);
         }
     }
 }

@@ -12,103 +12,113 @@ namespace Amherst
         const float RoadRadius=.365f;
         readonly Material paint;
         readonly Texture2D colours;
-        readonly Batch shuttle,pumper,tractor,doors,roadTyres,farmTyres;
-        readonly Batch[] parts;
-
-        sealed class Batch
+        readonly Mesh shuttle,pumper,tractor,doors,roadTyres,farmTyres;
+        readonly Props22 props;
+        // Keep a vehicle on the same seven transforms across changes in traffic
+        // order. Unity supplies previous transforms for object motion vectors.
+        sealed class Vehicle
         {
-            internal readonly Mesh mesh;
-            readonly Neighborhood.Car10Pose[] poses;
-            internal int count;
-            internal Batch(Mesh shape,int perCar=1){
-                mesh=shape;poses=new Neighborhood.Car10Pose[Capacity*perCar];
-            }
-            internal void Put(Matrix4x4 now,Matrix4x4 before){
-                poses[count++]=new Neighborhood.Car10Pose{objectToWorld=now,prevObjectToWorld=before};
-            }
-            internal void Draw(in RenderParams args){
-                if(count>0)Graphics.RenderMeshInstanced(args,mesh,0,poses,count);
-            }
+            internal int uid,role;
+            internal bool used,visible,moving;
+            internal Vector3 at;
+            internal readonly Props22.Slot[] parts=new Props22.Slot[7];
         }
-
-        // As with the fleet, match last frame's body before giving its motion
-        // to the tyres and doors. Reappearing after a cut starts with zero motion.
         struct Seen
         {
+            internal int uid,role;
             internal Matrix4x4 pose;
-            internal int role;
             internal float travel,door;
+            internal Vehicle vehicle;
         }
-        Seen[] previous=new Seen[Capacity],current=new Seen[Capacity];
-        int frame=-2,used,was;
+        readonly Vehicle[] fleet=new Vehicle[Capacity];
+        readonly Seen[] current=new Seen[Capacity];
+        int count;
 
         internal Manners22Vehicles(){
             colours=Palette();
             paint=Neighborhood.NewLit(colours,.42f);
             paint.SetShaderPassEnabled("MOTIONVECTORS",true);
             var b=new Builder();
-            Shuttle(b);shuttle=new Batch(b.Bake("Town shuttle"));
-            Pumper(b);pumper=new Batch(b.Bake("Pumper"));
-            Tractor(b);tractor=new Batch(b.Bake("Field tractor"));
-            Door(b);doors=new Batch(b.Bake("Shuttle door"),2);
-            Tyre(b,false);roadTyres=new Batch(b.Bake("Coach tyre"),4);
-            Tyre(b,true);farmTyres=new Batch(b.Bake("Field tyre"),4);
-            parts=new[]{shuttle,pumper,tractor,doors,roadTyres,farmTyres};
+            Shuttle(b);shuttle=b.Bake("Town shuttle");
+            Pumper(b);pumper=b.Bake("Pumper");
+            Tractor(b);tractor=b.Bake("Field tractor");
+            Door(b);doors=b.Bake("Shuttle door");
+            Tyre(b,false);roadTyres=b.Bake("Coach tyre");
+            Tyre(b,true);farmTyres=b.Bake("Field tyre");
+            props=new Props22("Manners22 service fleet",Capacity*7,true);
+            for(int i=0;i<Capacity;i++){
+                var v=fleet[i]=new Vehicle();
+                for(int j=0;j<v.parts.Length;j++)v.parts[j]=props.Rent();
+            }
         }
         internal void Begin(){
-            if(frame!=Time.frameCount){
-                var swap=previous;previous=current;current=swap;
-                was=Time.frameCount==frame+1?used:0;
-                frame=Time.frameCount;
-            }
-            used=0;
-            for(int i=0;i<parts.Length;i++)parts[i].count=0;
+            count=0;
+            foreach(var v in fleet)v.used=false;
         }
-        internal void Add(int role,Matrix4x4 pose,float travel,float door){
-            if(used>=Capacity||(role!=2&&role!=5&&role!=6))return;
-            var now=new Seen{role=role,pose=pose,travel=travel,door=Mathf.Clamp01(door)};
-            current[used++]=now;
-            Seen last=now;
-            for(int i=0;i<was;i++){
-                ref var old=ref previous[i];
-                if(old.role!=role)continue;
-                float x=old.pose.m03-pose.m03,y=old.pose.m13-pose.m13,z=old.pose.m23-pose.m23;
-                // Same-role cars are farther apart than twice this distance.
-                if(x*x+y*y+z*z<4){last=old;break;}
+        internal void Add(int uid,int role,Matrix4x4 pose,float travel,float door){
+            if(count>=Capacity||(role!=2&&role!=5&&role!=6))return;
+            ref var car=ref current[count++];
+            car=new Seen{uid=uid,role=role,pose=pose,travel=travel,door=Mathf.Clamp01(door)};
+            foreach(var v in fleet)if(v.visible&&!v.used&&v.uid==uid){
+                v.used=true;car.vehicle=v;break;
             }
-            (role==2?shuttle:role==5?pumper:tractor).Put(pose,last.pose);
-            if(role==2)for(int s=-1;s<=1;s+=2)doors.Put(Leaf(now,s),Leaf(last,s));
-            if(role==6){
-                Axle(farmTyres,now,last,1.66f,.745f,.47f,.325f);
-                Axle(farmTyres,now,last,-1.33f,.747f,.81f,.406f);
-            }else{
-                Axle(roadTyres,now,last,2.24f,.876f,RoadRadius,.246f);
-                Axle(roadTyres,now,last,-1.77f,.876f,RoadRadius,.246f);
-            }
-        }
-        static Matrix4x4 Leaf(in Seen car,int side){
-            float lift=Mathf.SmoothStep(0,.065f,car.door*5);
-            float slide=Mathf.SmoothStep(0,.5f,(car.door-.15f)/.85f);
-            return car.pose*Matrix4x4.Translate(new Vector3(1.038f+lift,0,1.30f+side*(.25f+slide)));
-        }
-        static void Axle(Batch wheels,in Seen now,in Seen old,float z,float x,float radius,float width){
-            var scale=new Vector3(width,radius,radius);
-            var spin=Quaternion.AngleAxis(now.travel*Mathf.Rad2Deg/radius,Vector3.right);
-            var before=Quaternion.AngleAxis(old.travel*Mathf.Rad2Deg/radius,Vector3.right);
-            var centre=new Vector3(x,radius,z);
-            wheels.Put(now.pose*Matrix4x4.TRS(centre,spin,scale),old.pose*Matrix4x4.TRS(centre,before,scale));
-            centre.x=-x;
-            var flip=new Quaternion(0,1,0,0);
-            wheels.Put(now.pose*Matrix4x4.TRS(centre,spin*flip,scale),old.pose*Matrix4x4.TRS(centre,before*flip,scale));
         }
         internal void Draw(){
-            if(used==0)return;
-            var args=new RenderParams(paint){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
-                motionVectorMode=MotionVectorGenerationMode.Object};
-            for(int i=0;i<parts.Length;i++)parts[i].Draw(args);
+            int free=0;
+            for(int i=0;i<count;i++){
+                ref var car=ref current[i];
+                // A reassigned renderer or a camera cut has no travel history.
+                Vector3 at=car.pose.GetColumn(3);
+                bool moving=car.vehicle!=null&&car.vehicle.role==car.role&&(car.vehicle.at-at).sqrMagnitude<4;
+                if(car.vehicle==null){
+                    while(fleet[free].used)free++;
+                    car.vehicle=fleet[free++];
+                    car.vehicle.uid=car.uid;
+                    car.vehicle.used=true;
+                }
+                car.vehicle.visible=true;
+                var parts=car.vehicle.parts;
+                car.vehicle.role=car.role;car.vehicle.at=at;
+                if(car.vehicle.moving!=moving){
+                    car.vehicle.moving=moving;
+                    foreach(var part in parts)part.Motion(moving?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera);
+                }
+                Put(parts[0],car.role==2?shuttle:car.role==5?pumper:tractor,car.pose);
+                if(car.role==2){
+                    float lift=Mathf.SmoothStep(0,.065f,car.door*5);
+                    float slide=Mathf.SmoothStep(0,.5f,(car.door-.15f)/.85f);
+                    for(int s=-1;s<=1;s+=2)
+                        Put(parts[s<0?5:6],doors,car.pose*Matrix4x4.Translate(new Vector3(1.038f+lift,0,1.30f+s*(.25f+slide))));
+                }else{parts[5].Show(false);parts[6].Show(false);}
+                if(car.role==6){
+                    Axle(farmTyres,car,1,1.66f,.745f,.47f,.325f);
+                    Axle(farmTyres,car,3,-1.33f,.747f,.81f,.406f);
+                }else{
+                    Axle(roadTyres,car,1,2.24f,.876f,RoadRadius,.246f);
+                    Axle(roadTyres,car,3,-1.77f,.876f,RoadRadius,.246f);
+                }
+            }
+            foreach(var v in fleet)if(v.visible&&!v.used){
+                foreach(var part in v.parts)part.Show(false);
+                v.visible=false;
+            }
+        }
+        void Put(Props22.Slot part,Mesh mesh,in Matrix4x4 pose){
+            part.Bind(mesh,paint);
+            part.Place(pose);
+        }
+        void Axle(Mesh wheels,in Seen car,int first,float z,float x,float radius,float width){
+            var scale=new Vector3(width,radius,radius);
+            var spin=Quaternion.AngleAxis(car.travel*Mathf.Rad2Deg/radius,Vector3.right);
+            var centre=new Vector3(x,radius,z);
+            Put(car.vehicle.parts[first],wheels,car.pose*Matrix4x4.TRS(centre,spin,scale));
+            centre.x=-x;
+            Put(car.vehicle.parts[first+1],wheels,car.pose*Matrix4x4.TRS(centre,spin*new Quaternion(0,1,0,0),scale));
         }
         internal void Dispose(){
-            for(int i=0;i<parts.Length;i++)Object.Destroy(parts[i].mesh);
+            props.Dispose();
+            Object.Destroy(shuttle);Object.Destroy(pumper);Object.Destroy(tractor);
+            Object.Destroy(doors);Object.Destroy(roadTyres);Object.Destroy(farmTyres);
             Object.Destroy(paint);Object.Destroy(colours);
         }
 

@@ -9,7 +9,7 @@ using Part=Amherst.FrontArt22.Part;
 namespace Amherst {
     internal struct FrontFrame22 {
         internal int sites,waiting,ground,lights,tv,porches,flags,workshops,cars,laundry,rakes,hoses,
-            signs,open,boards,tables,plumes,vents,calls,instances;
+            signs,open,boards,tables,plumes,vents,instances;
         internal float motion;
         internal long ticks,bytes;
     }
@@ -73,7 +73,7 @@ namespace Amherst {
                     Mathf.Clamp01(.64f+.28f*Valley.Wet+(Valley.Weather==0?0:.17f));
                 var wind=Valley.Wind;wind.y=0;
                 frontWind22=Vector3.ClampMagnitude(wind,8);
-                frontArt22.Begin(cam);
+                frontArt22.Begin();
                 var home=WorldData.Cell(FrontMap22(frontEye22));
                 bool worked=false;
                 // Nearest page first. Fabric measures from the cell edge. The
@@ -81,14 +81,18 @@ namespace Amherst {
                 for(int ring=0;ring<=2;ring++)for(int j=-ring;j<=ring;j++)for(int i=-ring;i<=ring;i++){
                     if(Mathf.Max(Mathf.Abs(i),Mathf.Abs(j))!=ring)continue;
                     var key=home+new Vector2Int(i,j);
-                    if(!active.TryGetValue(key,out var block))continue;
-                    if(block.front22!=null)FrontPage22(block.front22,ref worked);
-                    if(!fabricLive.TryGetValue(key,out var live)||!live.nearShown||live.front22==null||
-                        live.bounds.SqrDistance(frontEye22)>138*138)continue;
-                    FrontPage22(live.front22,ref worked);
+                    int index=((key.x%5+5)%5+5*((key.y%5+5)%5))*2;
+                    active.TryGetValue(key,out var block);
+                    var shops=block?.front22;
+                    var houses=block!=null&&fabricLive.TryGetValue(key,out var live)&&live.nearShown&&
+                        live.bounds.SqrDistance(frontEye22)<=138*138?live.front22:null;
+                    frontArt22.Track(index,shops);
+                    frontArt22.Track(index+1,houses);
+                    if(shops!=null)FrontPage22(shops,ref worked);
+                    if(houses!=null)FrontPage22(houses,ref worked);
                 }
                 frontArt22.Draw();
-                frontFrame22.calls=frontArt22.calls;frontFrame22.instances=frontArt22.instances;
+                frontFrame22.instances=frontArt22.instances;
                 Array.Copy(planes,frontLast22,6);
             }catch(Exception e){FrontError22(e);}
             if(frontTiming22){
@@ -116,6 +120,7 @@ namespace Amherst {
                 var s=page[n];
                 if(s.attempt==FrontRejected22)continue;
                 float d2=(s.at-frontEye22).sqrMagnitude;
+                if(d2>=100*100&&s.drawnScale>0){s.Hide();page[n]=s;}
                 if(d2>128*128)continue;
                 if((s.Ground||s.kind==K.Workshop)&&s.attempt!=FrontPlaced22){
                     if(!worked&&FrontPlace22(ref s,page)){worked=true;page[n]=s;}
@@ -146,6 +151,7 @@ namespace Amherst {
                     if(want!=s.shown&&(hidden||late)){
                         if(want&&s.kind==K.Drive&&(host.FrontPasser22(s.Map,4.5f)||
                            (Valley.CarPos-s.at).sqrMagnitude<30))continue;
+                        if(!want)s.Hide();
                         s.shown=want;s.glow=hidden?1:0;page[n]=s;
                     }
                     if(s.kind==K.Shop){
@@ -161,9 +167,12 @@ namespace Amherst {
                 if(s.glow<1){
                     s.glow=frontCut22||!seen?1:Mathf.Min(1,s.glow+Valley.Dt*1.7f);page[n]=s;
                 }
-                if(!seen||d2>=100*100)continue;
+                if((!seen&&(soft||s.kind==K.Drive))||d2>=100*100)continue;
                 float scale=1-NightRig.Ramp(64,100,Mathf.Sqrt(d2));
-                if(scale<.002f)continue;
+                if(scale<.002f||s.kind==K.Shop&&Vector3.Dot(frontEye22-s.at,s.face)<=0){
+                    if(s.drawnScale>0){s.Hide();page[n]=s;}
+                    continue;
+                }
                 if(soft)scale*=Mathf.SmoothStep(0,1,s.glow);
                 if(s.kind==K.Flue){
                     if(frontCold22>.001f)FrontPlume22(s,scale*frontCold22,false);
@@ -174,7 +183,12 @@ namespace Amherst {
                     continue;
                 }
                 frontArt22.fade=Mathf.SmoothStep(0,1,s.glow);
-                FrontSolid22(s,scale);
+                if(s.kind!=K.Drive&&(s.drawnScale!=scale||s.drawnFade!=frontArt22.fade||s.drawnFlip!=s.flip)){
+                    if(s.main==null&&!frontArt22.Room(s.kind))continue;
+                    FrontKeep22(ref s,scale);
+                    page[n]=s;
+                }
+                if(seen)FrontSolid22(s,scale);
             }
         }
 
@@ -246,35 +260,58 @@ namespace Amherst {
             if(tv){frontFrame22.tv++;frontFrame22.motion+=level;}
         }
 
-        void FrontSign22(in FrontSite22 s,Matrix4x4 m){
-            frontArt22.Add(Part.Hours,m);
-            int minute=Mathf.RoundToInt(s.close*60);
-            int hour=minute/60;minute%=60;
-            void Digit(int value,float x)=>frontArt22.Add(Part.Digit+value,m*Matrix4x4.Translate(new Vector3(x,-.045f,0)));
-            Digit(hour/10,.019f);Digit(hour%10,.067f);Digit(minute/10,.163f);Digit(minute%10,.211f);
-            // Turn the word through edge-on, even if the clock stops at 07:00.
-            bool open=s.flip>0;
-            float flip=Mathf.Sin(Mathf.Abs(s.flip)*Mathf.PI*.5f);
-            var word=m*Matrix4x4.TRS(Vector3.up*.052f,Quaternion.identity,new Vector3(1,Mathf.Max(.001f,flip),1));
-            frontArt22.Add(open?Part.Open:Part.Closed,word);
-            frontFrame22.signs++;if(open)frontFrame22.open++;
+        static Quaternion FrontRotation22(in FrontSite22 s){
+            var q=Quaternion.LookRotation(-s.face);
+            return s.attempt==FrontPlaced22&&s.kind!=K.Workshop?Quaternion.FromToRotation(Vector3.up,s.normal)*q:q;
+        }
+
+        // The near page owns the geometry. Revisit only when a schedule,
+        // initial reveal, turning sign or distance fade changes its appearance.
+        void FrontKeep22(ref FrontSite22 s,float scale){
+            var m=Matrix4x4.TRS(s.at,FrontRotation22(s),Vector3.one*scale);
+            if(s.kind==K.Shop)m*=Matrix4x4.Scale(Vector3.one*Mathf.Clamp(s.width,.75f,1));
+            if(s.drawnScale!=scale||s.drawnFade!=frontArt22.fade){
+                switch(s.kind){
+                    case K.Shop:
+                        frontArt22.Keep(ref s.main,Part.Hours,m);
+                        int minutes=Mathf.RoundToInt(s.close*60);
+                        void Digit(ref Props22.Slot slot,int value,float x)=>frontArt22.Keep(ref slot,Part.Digit+value,
+                            m*Matrix4x4.Translate(new Vector3(x,-.045f,0)));
+                        Digit(ref s.second,minutes/600,.019f);Digit(ref s.tens,minutes/60%10,.067f);
+                        Digit(ref s.ones,minutes%60/10,.163f);Digit(ref s.minute,minutes%10,.211f);
+                        break;
+                    case K.Workshop:
+                        frontArt22.Keep(ref s.main,Part.Bay,m*Matrix4x4.Scale(new Vector3(s.width,s.height,1)));
+                        frontArt22.Keep(ref s.second,Part.Bench,m*Matrix4x4.Scale(Vector3.one*Mathf.Min(1,s.height/1.94f)));
+                        break;
+                    case K.Board:frontArt22.Keep(ref s.main,Part.Board,m*Matrix4x4.Rotate(Quaternion.Euler(0,66,0)));break;
+                    case K.Vent:frontArt22.Keep(ref s.main,Part.Vent,m);break;
+                    case K.Flag:frontArt22.Keep(ref s.main,Part.Pole,m);break;
+                    case K.Banner:frontArt22.Keep(ref s.main,Part.Bracket,m);break;
+                    case K.Laundry:frontArt22.Keep(ref s.main,Part.Line,m);break;
+                    case K.Rake:frontArt22.Keep(ref s.main,Part.Rake,m);break;
+                    case K.Hose:frontArt22.Keep(ref s.main,Part.Hose,m);break;
+                    case K.Table:frontArt22.Keep(ref s.main,Part.Table,m);break;
+                }
+            }
+            if(s.kind==K.Shop){
+                float flip=Mathf.Sin(Mathf.Abs(s.flip)*Mathf.PI*.5f);
+                var word=m*Matrix4x4.TRS(Vector3.up*.052f,Quaternion.identity,new Vector3(1,Mathf.Max(.001f,flip),1));
+                frontArt22.Keep(ref s.word,s.flip>0?Part.Open:Part.Closed,word);
+            }
+            s.drawnScale=scale;s.drawnFade=frontArt22.fade;s.drawnFlip=s.flip;
         }
 
         void FrontSolid22(in FrontSite22 s,float scale){
-            var q=Quaternion.LookRotation(-s.face);
-            if(s.attempt==FrontPlaced22&&s.kind!=K.Workshop)q=Quaternion.FromToRotation(Vector3.up,s.normal)*q;
-            var m=Matrix4x4.TRS(s.at,q,Vector3.one*scale);
+            if(s.main!=null)frontArt22.instances+=s.kind==K.Shop?6:s.kind==K.Workshop?2:1;
             switch(s.kind){
-                case K.Shop:
-                    if(Vector3.Dot(frontEye22-s.at,s.face)>0)FrontSign22(s,m*Matrix4x4.Scale(Vector3.one*Mathf.Clamp(s.width,.75f,1)));
-                    break;
+                case K.Shop:frontFrame22.signs++;if(s.flip>0)frontFrame22.open++;break;
                 case K.Vent:
-                    frontArt22.Add(Part.Vent,m);
                     FrontPlume22(s,scale*frontArt22.fade*FrontPeriod22(Valley.Hour,6.7f,7.3f,s.close-.22f,s.close+.08f),true);
                     break;
                 case K.Flag:case K.Banner:case K.Laundry:
                     bool wash=s.kind==K.Laundry,flag=s.kind==K.Flag;
-                    frontArt22.Add(wash?Part.Line:flag?Part.Pole:Part.Bracket,m);
+                    var q=FrontRotation22(s);
                     // Shear about the entire pinned seam. The flagstaff rises
                     // .65 m per 1.23 m, the banner rod is level.
                     float phase=RoadTime*(2.35f+1.7f*s.roll)+s.roll*51;
@@ -285,23 +322,21 @@ namespace Amherst {
                     if(wash){cloth.m21=wave;cloth.m23=-1.72f*wave;}
                     else{
                         cloth.m01=wave;cloth.m02=flag?wave*.44f/.84f:0;
-                        cloth.m03=0;cloth.m13=flag?.18f:0;cloth.m23=flag?-.34f:-.16f;
+                        cloth.m13=flag?.18f:0;cloth.m23=flag?-.34f:-.16f;
                     }
-                    frontArt22.Add(wash?Part.Washing:flag?Part.Flag:Part.Banner,m*cloth);
+                    frontArt22.Wave(wash?Part.Washing:flag?Part.Flag:Part.Banner,Matrix4x4.TRS(s.at,q,Vector3.one*scale)*cloth);
                     if(wash)frontFrame22.laundry++;else frontFrame22.flags++;
                     frontFrame22.motion+=wave;
                     break;
-                case K.Workshop:
-                    frontArt22.Add(Part.Bay,m*Matrix4x4.Scale(new Vector3(s.width,s.height,1)));
-                    frontArt22.Add(Part.Bench,m*Matrix4x4.Scale(Vector3.one*Mathf.Min(1,s.height/1.94f)));
-                    frontFrame22.workshops++;break;
+                case K.Workshop:frontFrame22.workshops++;break;
                 case K.Drive:
+                    var m=Matrix4x4.TRS(s.at,FrontRotation22(s),Vector3.one*scale);
                     fleet.Add(FrontCar22(s),m,(int)(s.roll*12),false,false,0,frontEye22,planes);
                     frontFrame22.cars++;break;
-                case K.Rake:frontArt22.Add(Part.Rake,m);frontFrame22.rakes++;break;
-                case K.Hose:frontArt22.Add(Part.Hose,m);frontFrame22.hoses++;break;
-                case K.Board:frontArt22.Add(Part.Board,m*Matrix4x4.Rotate(Quaternion.Euler(0,66,0)));frontFrame22.boards++;break;
-                case K.Table:frontArt22.Add(Part.Table,m);frontFrame22.tables++;break;
+                case K.Rake:frontFrame22.rakes++;break;
+                case K.Hose:frontFrame22.hoses++;break;
+                case K.Board:frontFrame22.boards++;break;
+                case K.Table:frontFrame22.tables++;break;
             }
         }
     }

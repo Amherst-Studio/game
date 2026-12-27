@@ -47,7 +47,7 @@ namespace Amherst
             candidateCount=0;
             System.Array.Clear(distantTiles,0,distantTiles.Length);
             previous=town.RoadTime;
-            foreach(var page in pages)page.Bind(null);
+            foreach(var page in pages)page.Bind(null,ground);
         }
         internal void Begin(float dt,Vector2 focus,bool cheap){
             low=cheap;
@@ -67,17 +67,15 @@ namespace Amherst
             previous=clock;
         }
 
-        // Pages may straddle the camera. Skip rows outside the fade band.
+        // Also visit previously visible sites beyond the fade band so
+        // a camera cut cannot leave full-size water on the old street.
         void Sites(){
             foreach(var page in pages){
                 if(page.tile==null)continue;
-                var local=eye-page.origin;
-                int x0=Mathf.Max(0,Mathf.FloorToInt((local.x-98)/Step)),x1=Mathf.Min(Side-1,Mathf.FloorToInt((local.x+98)/Step));
-                int y0=Mathf.Max(0,Mathf.FloorToInt((local.y-98)/Step)),y1=Mathf.Min(Side-1,Mathf.FloorToInt((local.y+98)/Step));
-                for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
-                    ref var s=ref page.sites[y*Side+x];
+                for(int i=0;i<Area;i++){
+                    ref var s=ref page.sites[i];
                     if(s.crown>0)CanopyDrift(in s);
-                    if(s.kerb!=default)Gutter(in s);
+                    if(s.kerb!=default)Gutter(ref s);
                     if(mist>.001f&&s.bank!=default)Fog(in s);
                 }
                 if(drain>.02f)Roofs(page.tile.cell);
@@ -193,29 +191,38 @@ namespace Amherst
             }
         }
 
-        void Gutter(in Site s){
-            if(Valley.CamDistance2(s.kerb)>=84*84||!Valley.Visible(s.kerb,9))return;
+        void Gutter(ref Site s){
             float fade=Fade(s.kerb,s.born);
-            if(fade<=0)return;
-            var rot=Quaternion.LookRotation(s.along,s.normal);
-            if(detail>0||s.seed>.32f){
-                float size=(.72f+.46f*s.seed)*fade*(s.seed>.32f?1:detail);
-                Stamp(Drift,s.kerb+s.normal*.013f,rot,new Vector3(size,size,size*Mathf.Min(1,s.run*.91f)));
-                drifts++;
+            if(fade<=0&&s.leafScale==0&&s.runScale==0&&s.poolScale==0)return;
+            float size=(.72f+.46f*s.seed)*fade*(s.seed>.32f?1:detail);
+            float w=drain>.02f&&s.drop>.003f?drain*fade:0;
+            float growth=s.pool==default?0:Growth(in s)*fade;
+            if(growth<.003f)growth=0;
+            if(s.leafScale!=size){
+                s.leafScale=size;
+                s.leafView?.Resize(new Vector3(size,size,size*Mathf.Min(1,s.run*.91f)));
             }
-            if(drain>.02f&&s.drop>.003f){
-                float w=drain*fade;
-                Stamp(Rill,s.kerb+s.normal*.011f,rot,new Vector3(.104f*w,1,s.run*Ease(w*2)));
+            if(s.runScale!=w){
+                s.runScale=w;
+                s.runView?.Resize(new Vector3(.104f*w,1,s.run*Ease(w*2)));
+            }
+            if(s.poolScale!=growth){
+                s.poolScale=growth;
+                s.poolView?.Resize(new Vector3(s.width*growth,1,s.length*growth));
+            }
+            if(s.leafView!=null&&size>=.001f)renderers++;
+            if(s.runView!=null&&.104f*w>=.001f){wetSurface=true;renderers++;}
+            if(s.poolView!=null&&s.width*growth>=.001f){wetSurface=true;renderers++;}
+            if(fade<=0||!Valley.Visible(s.kerb,9))return;
+            if(size>0)drifts++;
+            if(w>0){
                 float t=Mathf.Repeat(clock*(.36f+s.drop)+s.seed,1);
                 Card(Bead,s.kerb+s.along*((t-.5f)*1.52f*s.run)+s.normal*.019f,s.across*.027f,s.along*.2f,
                     .58f*w*Mathf.Sin(t*3.14159f));
                 streams++;
             }
-            if(s.pool==default)return;
-            float growth=Growth(in s)*fade;
-            if(growth<.003f)return;
+            if(growth<=0)return;
             pools++;
-            Stamp(Pool,s.pool+s.poolUp*.013f,Quaternion.LookRotation(s.poolLong,s.poolUp),new Vector3(s.width*growth,1,s.length*growth));
             float rain=Valley.Rain*Ease((1600-Valley.CamDistance2(s.pool))/600);
             if(rain<.01f||growth<.06f)return;
             for(int i=0;i<(detail>0?3:1);i++){
@@ -315,7 +322,12 @@ namespace Amherst
                     var rim=baseAt+f.outward*(f.reach*t*(1.05f-.32f*a*a));
                     var high=rim+Vector3.up*(lift*(.89f+.27f*Valley.Hash01(j,2)));
                     var lowAt=baseAt+f.outward*(f.reach*t*t*.78f)+Vector3.up*(lift*.16f);
-                    if(j>0)cards.Quad(Sheet,foot,lowAt,crest,high,colour);
+                    if(j>0){
+                        // Fit one oriented particle to each curved spray strip.
+                        var x=(lowAt-foot+high-crest)*.25f;
+                        var y=(crest-foot+high-lowAt)*.25f;
+                        cards.Add(Sheet,(foot+lowAt+crest+high)*.25f,x,y,colour);
+                    }
                     if(!f.coarse)Card(Bead,high+Vector3.up*(lift*.17f),right*.023f,up*.045f,fade*.83f);
                     foot=lowAt;crest=high;
                 }

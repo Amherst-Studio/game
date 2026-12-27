@@ -1,51 +1,44 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Amherst
 {
     internal enum WildKind22 { Squirrel, Crow, Pigeon, Goose, Deer, Cat, Dog, Chicken }
 
     // +Z is the nose, +Y is away from the ground (or bark). Each moving part is a
-    // single mesh, batched across all animals of that species. No rig GameObjects.
+    // shared mesh. Only feet need a second transform for their joint shear.
     internal sealed class WildModels22
     {
-        sealed class Part
-        {
-            internal Mesh mesh;
-            readonly Matrix4x4[] poses = new Matrix4x4[96]; // 9 cells x 5 birds x 2 feet, or 8 dogs x 4 lead sections
-            internal int count;
-            internal void Put(in Matrix4x4 m) => poses[count++] = m;
-            internal void Draw(in RenderParams draw)
-            {
-                if (count == 0) return;
-                int n = count;
-                count = 0;
-                Graphics.RenderMeshInstanced(draw, mesh, 0, poses, n);
-            }
-        }
+        readonly Props22 bodies,feetPool;
+        // Each of nine cells can have 2 squirrels, 10 birds, 1 cat, 4 deer.
+        // The single farm adds 3 hens. Eight dogs have four lead segments each.
+        const int Bodies = 9*(2*3+10*5+3+4*4)+3*3+8*7;
+        const int Feet = 9*(2*4+10*2+4*4)+3*2+8*4;
 
         sealed class Rig
         {
-            internal Part coat, neck, head, fore, hind, tail, left, right, lead;
+            internal Mesh coat, neck, head, fore, hind, tail, left, right, lead;
             internal Vector3 shoulder, hip, root, dock;
             internal float size = 1, neckLength, graze;
         }
 
         readonly Rig[] rigs = new Rig[(int)WildKind22.Chicken + 1];
-        readonly List<Part> parts = new List<Part>(48);
+        readonly List<Mesh> parts = new List<Mesh>(48);
         Material material;
         Texture2D atlas;
         internal bool Ready => material != null;
-        internal int Calls { get; private set; }
+        internal bool Exhausted=>bodies?.Exhausted==true||feetPool?.Exhausted==true;
+        internal int VisibleParts { get; private set; }
 
         internal WildModels22()
         {
-            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsInstancing) return;
+            if (Valley.Headless) return;
             material = Valley.NewMaterial("Lit");
             if (!material) return;
             try
             {
+                bodies = new Props22("Wild22 bodies", Bodies, true);
+                feetPool = new Props22("Wild22 feet", Feet, true, joint:true);
                 atlas = FeatherAtlas();
                 material.SetTexture("_BaseMap", atlas);
                 material.SetColor("_BaseColor", Color.white);
@@ -69,7 +62,8 @@ namespace Amherst
 
         internal void Dispose()
         {
-            foreach (var part in parts) Object.Destroy(part.mesh);
+            bodies?.Dispose(); feetPool?.Dispose();
+            foreach (var part in parts) Object.Destroy(part);
             parts.Clear();
             if (material) Object.Destroy(material);
             if (atlas) Object.Destroy(atlas);
@@ -77,15 +71,14 @@ namespace Amherst
             atlas = null;
         }
 
-        internal void Flush(Camera camera)
+        internal void Flush()
         {
-            Calls = 0;
             if (!material) return;
-            var draw = new RenderParams(material) { camera = camera, receiveShadows = true,
-                shadowCastingMode = ShadowCastingMode.On, lightProbeUsage = LightProbeUsage.Off };
-            foreach (var part in parts)
-                if (part.count > 0) { part.Draw(draw); ++Calls; }
+            VisibleParts = bodies.Count + feetPool.Count;
+            bodies.End();
+            feetPool.End();
         }
+        void Put(Mesh part, in Matrix4x4 pose) => bodies.Next(part, material, pose);
 
         static Vector3 P(float x, float y, float z) => new Vector3(x, y, z);
         static Quaternion Pitch(float angle) => Quaternion.AngleAxis(angle, Vector3.right);
@@ -107,13 +100,13 @@ namespace Amherst
                 float hop = hopping ? .052f * step * Mathf.Max(0, s) : 0;
                 float bob = .014f * step * s * s + .009f * flap * flight * c;
                 var body = ground * Matrix4x4.Translate(P(0, bob + hop, .014f * step * s));
-                r.coat.Put(body);
+                Put(r.coat, body);
                 float tilt = Mathf.Lerp(Mathf.Lerp(r.graze, 25, alert), 86, flight);
                 var baseNeck = body * Matrix4x4.TRS(r.root, Pitch(tilt), Vector3.one);
-                r.neck.Put(baseNeck);
+                Put(r.neck, baseNeck);
                 var head = baseNeck.MultiplyPoint3x4(Vector3.up * r.neckLength);
                 var nod = Quaternion.Euler(Mathf.Lerp(57, 4, Mathf.Max(alert, flight)), 18 * look * alert * (1 - flight), 0);
-                r.head.Put(Matrix4x4.TRS(head, facing * nod, Vector3.one * (scale * r.size)));
+                Put(r.head, Matrix4x4.TRS(head, facing * nod, Vector3.one * (scale * r.size)));
                 for (int side = -1; side <= 1; side += 2)
                 {
                     int foot = hopping ? -1 : side;
@@ -122,7 +115,7 @@ namespace Amherst
                     float fold = 1 - flight;
                     var wing = Quaternion.Euler(-76 * fold, side * 98 * fold, side * flight * (9 + 59 * flap * s));
                     var pose = Matrix4x4.TRS(P(.067f * side, .19f, .047f), wing, P(1 - .44f * fold, 1, 1 - .2f * fold));
-                    (side < 0 ? r.left : r.right).Put(body * pose);
+                    Put((side < 0 ? r.left : r.right), body * pose);
                 }
                 return;
             }
@@ -136,24 +129,24 @@ namespace Amherst
             var trunk = ground * Matrix4x4.Translate(P(0, rise + sway, 0));
             var pivot = Vector3.up * r.shoulder.y;
             var roll = Quaternion.Euler(-6 * c * bound + 15 * impact, 0, 2 * move * s - 13 * impact);
-            r.coat.Put(trunk * Matrix4x4.TRS(pivot - roll * pivot, roll, Vector3.one));
+            Put(r.coat, trunk * Matrix4x4.TRS(pivot - roll * pivot, roll, Vector3.one));
             if (deer)
             {
                 alert = Mathf.Max(alert, Mathf.Max(bound, impact));
                 var neck = trunk * Matrix4x4.TRS(r.root, Pitch(Mathf.Lerp(r.graze, 28, alert) + 15 * bound + 32 * impact), Vector3.one);
-                r.neck.Put(neck);
+                Put(r.neck, neck);
                 var skull = neck.MultiplyPoint3x4(Vector3.up * r.neckLength);
-                r.head.Put(Matrix4x4.TRS(skull, facing * Quaternion.Euler(Mathf.Lerp(52, 0, alert) + 20 * impact,
+                Put(r.head, Matrix4x4.TRS(skull, facing * Quaternion.Euler(Mathf.Lerp(52, 0, alert) + 20 * impact,
                     17 * look * alert * (1 - move), 0), Vector3.one * scale));
             }
             else
             {
                 var tilt = Quaternion.Euler((1 - alert) * (squirrel ? 38 : 13) - 6 * alert, 22 * look * (1 - move), 0);
-                r.head.Put(trunk * Matrix4x4.TRS(r.root, tilt, Vector3.one));
+                Put(r.head, trunk * Matrix4x4.TRS(r.root, tilt, Vector3.one));
             }
             float wag = (kind == WildKind22.Dog ? 25 : 10) * (s - .35f * c);
             float flag = deer ? 80 * move : squirrel ? -49 * move + 7 * c : 0;
-            r.tail.Put(trunk * Matrix4x4.TRS(r.dock, Quaternion.Euler(flag, wag, 0), Vector3.one));
+            Put(r.tail, trunk * Matrix4x4.TRS(r.dock, Quaternion.Euler(flag, wag, 0), Vector3.one));
             if (r.fore == null) return; // seated cat
             float trot = Mathf.InverseLerp(.63f, deer ? 2.1f : 1.38f, speed);
             float reach = move * (deer ? .32f : squirrel ? .049f : .14f);
@@ -178,7 +171,7 @@ namespace Amherst
                     float t = i * .25f;
                     var next = Vector3.Lerp(collar, hand.Value, t) - Vector3.up * (.52f * t * (1 - t) * scale);
                     var d = next - last;
-                    r.lead.Put(Matrix4x4.TRS(last, Quaternion.FromToRotation(Vector3.up, d), P(scale, d.magnitude, scale)));
+                    Put(r.lead, Matrix4x4.TRS(last, Quaternion.FromToRotation(Vector3.up, d), P(scale, d.magnitude, scale)));
                     last = next;
                 }
             }
@@ -186,14 +179,14 @@ namespace Amherst
 
         // Shear the joint-to-toe axis. This keeps the sole level throughout the
         // contact half of each stride, even as the chest bobs above it.
-        static void Step(Part part, in Matrix4x4 body, Vector3 socket, int side, float reach, float lift, float bob, float flight)
+        void Step(Mesh part, in Matrix4x4 body, Vector3 socket, int side, float reach, float lift, float bob, float flight)
         {
             socket.x *= side;
             var pose = Matrix4x4.Translate(socket);
             pose.m11 += (bob - lift) / socket.y;
             pose.m21 = -reach / socket.y;
             if (flight > 0) pose *= Matrix4x4.Rotate(Pitch(80 * flight));
-            part.Put(body * pose);
+            feetPool.Next(part, material, body * pose);
         }
 
         // Each six-digit coat colour gets a patch of directional fleck with
@@ -229,22 +222,22 @@ namespace Amherst
         // each piece. Shared ring vertices smooth the contours between stations.
         sealed class Builder
         {
-            readonly List<Part> parts;
+            readonly List<Mesh> parts;
             readonly List<Vector3> v = new List<Vector3>(1536);
             readonly List<Vector2> uv = new List<Vector2>(1536);
             readonly List<int> index = new List<int>(6144);
             int prev, previousCount;
-            internal Builder(List<Part> parts) { this.parts=parts; }
+            internal Builder(List<Mesh> parts) { this.parts=parts; }
 
-            internal Part Seal(string label)
+            internal Mesh Seal(string label)
             {
-                var p = new Part { mesh = new Mesh { name = "Wild22 " + label } };
+                var p = new Mesh { name = "Wild22 " + label, vertexBufferTarget=LitMesh.Vertices, indexBufferTarget=LitMesh.Indices };
                 parts.Add(p);
-                p.mesh.SetVertices(v);
-                p.mesh.SetUVs(0,uv);
-                p.mesh.SetTriangles(index,0);
-                p.mesh.RecalculateNormals();
-                p.mesh.UploadMeshData(true);
+                p.SetVertices(v);
+                p.SetUVs(0,uv);
+                p.SetTriangles(index,0);
+                p.RecalculateNormals();
+                p.UploadMeshData(true);
                 v.Clear(); uv.Clear(); index.Clear();
                 return p;
             }

@@ -97,15 +97,10 @@ namespace Amherst
                     yield return Settle(8);
                     Place(new Vector2(-398,1500),0);
                     yield return Settle(45);
-                    if(!manners22){
-                        bool stock=vehicles22==null && lamps22==null && wail22==null;
-                        foreach(var c in traffic)stock&=Flags22(c)==0 && c.manners22.move==Move22.Lane && Gap22(c,8)==0;
-                        Check22(stock && traffic.Count>0,"-nomanners22 stock fleet and wire flags");
-                    }else{
-                        yield return Downtown22();
-                        yield return StraightProbe22();
-                        yield return ShuttleProbe22();
-                    }
+                    yield return Downtown22();
+                    yield return StraightProbe22();
+                    yield return ShuttleProbe22();
+                    Check22(Valley.Headless||signals22?.Exhausted==false,"all traffic signals fit in the pool");
                 }
             }finally{
                 measuring22=false;probeWalks=false;crash8Scripted=false;ReleaseCamera();

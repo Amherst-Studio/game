@@ -148,16 +148,8 @@ namespace Amherst
             var end = new WaitForEndOfFrame();
             yield return null;
             yield return null;
-            if (Valley.Has("-nowild22"))
-            {
-                WildCheck22(wildCells22 == null && wildModels22 == null && wildSignals22 == null && wildFrames22 == 0,
-                    "disabled without resources or updates");
-                Time.captureDeltaTime = oldStep;
-                Application.Quit(wildFails22 == 0 ? 0 : 2);
-                yield break;
-            }
             WildCheck22(!Valley.Classic && wildModels22 != null && (Valley.Headless || wildModels22.Ready),
-                "startup and instancing (use -detail with -amherstTest)");
+                "startup and pooled renderers (use -detail with -amherstTest)");
             if (wildCells22 == null) { Time.captureDeltaTime = oldStep; Application.Quit(2); yield break; }
 
             WildVisitProbe22(new Vector2(662, -1016));
@@ -283,9 +275,9 @@ namespace Amherst
                 for (int i = 0; i < 30; i++) yield return null;
                 long bytes = wildBytes22, ticks = wildTicks22;
                 int frames = wildFrames22, calls = 0;
-                for (int i = 0; i < 150; i++) { yield return null; calls += wildModels22.Calls; }
+                for (int i = 0; i < 150; i++) { yield return null; calls += wildModels22.VisibleParts; }
                 double mean = (wildTicks22 - ticks) * 1000.0 / Watch22.Frequency / Math.Max(1, wildFrames22 - frames);
-                WildCheck22(Valley.Headless || calls > 0, "instanced draws " + calls);
+                WildCheck22(Valley.Headless || calls > 0, "visible parts " + calls);
                 WildCheck22(wildBytes22 == bytes, "steady managed bytes " + (wildBytes22 - bytes));
                 WildCheck22(wildFrames22 - frames >= 149 && mean < .2, $"steady mean {mean:F4} ms");
                 var returnTo = player;
@@ -428,6 +420,7 @@ namespace Amherst
                 $"whole tour {average:F4} ms mean over {wildFrames22} frames, {wildBytes22} managed bytes");
             ReleaseCamera();
             Time.captureDeltaTime = oldStep;
+            WildCheck22(wildModels22?.Exhausted==false,"all animal parts fit in the pools");
             Debug.Log(wildFails22 == 0 ? "PROBE PASS wild22 complete" : "PROBE FAIL wild22 total " + wildFails22);
             Application.Quit(wildFails22 == 0 ? 0 : 2);
         }

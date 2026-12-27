@@ -21,7 +21,6 @@ namespace Amherst
             }
         }
 
-        static readonly bool wildOff22 = Valley.Off("wild22");
         static readonly bool wildMeasure22 = Valley.Has("-wild22Probe");
         WildModels22 wildModels22;
         WildCell22[] wildCells22;
@@ -263,7 +262,7 @@ namespace Amherst
 
         void WildLate22(float dt)
         {
-            if (wildOff22 || wildFault22) return;
+            if (wildFault22) return;
             try
             {
                 if (wildModels22 == null) WildBoot22();
@@ -278,7 +277,7 @@ namespace Amherst
                             if (g.count > 0) WildVisit22(g, dt);
                 WildInRoads22();
                 WildDogs22(wildDogs22, wildModels22, dt, ref wildOwner22);
-                wildModels22.Flush(lens);
+                wildModels22.Flush();
                 if (wildMeasure22)
                 {
                     wildTicks22 += Watch22.GetTimestamp() - start;

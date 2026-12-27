@@ -38,7 +38,9 @@
         {"name":"Board","type":"Button","id":"e6ca4be1-6480-45ca-a7f9-17f254efa587","expectedControlType":"Button"},
         {"name":"Talk","type":"Button","id":"e1e8c28a-601a-4623-83fe-d2fae6f02de0","expectedControlType":"Button"},
         {"name":"Greet","type":"Button","id":"f3b326e1-1023-5d0c-a11e-81602f598bb9","expectedControlType":"Button"},
+        {"name":"PadGreet","type":"Button","id":"5eb068f7-c799-4f3d-928e-32d71cd99fe4","expectedControlType":"Button"},
         {"name":"Insult","type":"Button","id":"8ba25a95-816e-507c-b5de-24b17220361c","expectedControlType":"Button"},
+        {"name":"PadInsult","type":"Button","id":"04ec21a3-8b87-4b38-82d2-408a8a5d082d","expectedControlType":"Button"},
         {"name":"Jump","type":"Button","id":"29dfd09c-ac98-41de-bae3-aacbedffcb54","expectedControlType":"Button"},
         {"name":"Glance","type":"Button","id":"815d4f08-5581-4199-b3ad-782d0619db98","expectedControlType":"Button"},
         {"name":"Wheel","type":"Button","id":"054e8772-17a7-418c-9be2-54c9c4b7ebbb","expectedControlType":"Button"}
@@ -79,7 +81,9 @@
         {"name":"","id":"a5486e8f-4e55-41b6-98d0-5f262b2127a4","path":"<Gamepad>/buttonNorth","groups":"Gamepad","action":"Board"},
         {"name":"","id":"5ce29715-9883-47ca-a6dc-0b504fe5349a","path":"<Gamepad>/dpad/right","groups":"Gamepad","action":"Talk"},
         {"name":"LeftBracket","id":"07541816-b98c-56c0-ae00-97945dd5ce93","path":"<Keyboard>/leftBracket","groups":"KeyboardMouse","action":"Greet"},
+        {"name":"","id":"cda4d620-31f1-40cf-87a5-014fc04c5ae1","path":"<Gamepad>/dpad/left","groups":"Gamepad","action":"PadGreet"},
         {"name":"RightBracket","id":"86bbd43f-272a-57f9-af6e-0202d61c5e9d","path":"<Keyboard>/rightBracket","groups":"KeyboardMouse","action":"Insult"},
+        {"name":"","id":"6a3610e5-bbd7-4b1e-93bf-03aee67e19a3","path":"<Gamepad>/dpad/down","groups":"Gamepad","action":"PadInsult"},
         {"name":"","id":"38aac28c-0610-4758-a78b-08ccb17ea1a2","path":"<Gamepad>/leftStickPress","groups":"Gamepad","action":"Jump"},
         {"name":"","id":"44e8cac9-5df7-4fa4-9e44-d1bc31a312cb","path":"<Gamepad>/rightStickPress","groups":"Gamepad","action":"Glance"},
         {"name":"","id":"7d06156d-6ab2-4ba2-89b5-b2d90423f16c","path":"<Gamepad>/leftShoulder","groups":"Gamepad","action":"Wheel"}
@@ -109,6 +113,7 @@
         {"name":"Horn","type":"Button","id":"0cb5f6d0-d40e-4dab-b1fa-8077b73449fc","expectedControlType":"Button"},
         {"name":"IndicateLeft","type":"Button","id":"fc759ef2-0cba-4d45-b937-bd81da9a9565","expectedControlType":"Button"},
         {"name":"IndicateRight","type":"Button","id":"ea0d78b0-e396-4b32-8961-cee8147985c7","expectedControlType":"Button"},
+        {"name":"DriveTalk","type":"Button","id":"6b8debbe-ba56-43da-8adc-b4c4ea3c5127","expectedControlType":"Button"},
         {"name":"Tune","type":"Button","id":"aaa1df12-a4ca-41f1-8fd5-7294e3514134","expectedControlType":"Button"}
       ],
       "bindings": [
@@ -134,6 +139,7 @@
         {"name":"","id":"994fe530-06a4-44e2-acae-a5ec79dc0c6f","path":"<Gamepad>/leftStickPress","groups":"Gamepad","action":"Horn"},
         {"name":"","id":"eedd8657-7548-4e40-b794-eac088e8f80d","path":"<Gamepad>/dpad/left","groups":"Gamepad","action":"IndicateLeft"},
         {"name":"","id":"9dcfca82-1419-4b6c-8b93-ee87456665a2","path":"<Gamepad>/dpad/right","groups":"Gamepad","action":"IndicateRight"},
+        {"name":"","id":"6bbd14a0-903b-40f2-861a-f5acd760cbc1","path":"<Gamepad>/dpad/down","groups":"Gamepad","action":"DriveTalk"},
         {"name":"","id":"f94d790e-ec27-46b7-a0a5-0b8b5641423c","path":"<Gamepad>/rightShoulder","groups":"Gamepad","action":"Tune"}
       ]
     },

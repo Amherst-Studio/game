@@ -59,7 +59,7 @@ namespace Amherst
     // terrain queries use the map, whose second coordinate points south.
     public sealed partial class Season22
     {
-        internal static readonly bool Enabled=!Valley.Classic&&!Valley.Has("-noseason22");
+        internal static readonly bool Enabled=!Valley.Classic;
         public static Vector3 Wind=>Enabled?Valley.Wind:Vector3.zero;
         internal static Vector2 Map(Vector3 v)=>new Vector2(v.x,-v.z);
         static Vector3 WorldDir(Vector2 d)=>new Vector3(d.x,0,-d.y);
@@ -75,6 +75,8 @@ namespace Amherst
             internal float crown,width,length,threshold,drop,seed,born,treeSeed,run;
             internal bool pond,low;
             internal float lastSplash;
+            internal Props22.Slot leafView,runView,poolView;
+            internal float leafScale,runScale,poolScale;
         }
         sealed class Page
         {
@@ -82,8 +84,14 @@ namespace Amherst
             internal Tile tile;
             internal int surveyed,trees;
             internal Vector2 origin;
-            internal void Bind(Tile next){
+            internal void Bind(Tile next,Props22 ground){
                 if(tile==next)return;
+                if(tile!=null&&ground!=null)for(int i=0;i<sites.Length;i++){
+                    ref var site=ref sites[i];
+                    ground.Return(ref site.leafView);
+                    ground.Return(ref site.runView);
+                    ground.Return(ref site.poolView);
+                }
                 tile=next;surveyed=trees=0;
                 if(next==null)return;
                 origin=Origin(next.cell);
@@ -142,7 +150,7 @@ namespace Amherst
                 var key=home+new Vector2Int(x,z);
                 var delta=Origin(key)+Vector2.one*72-centre;
                 var tile=Mathf.Abs(delta.x)<178&&Mathf.Abs(delta.y)<178?town.Tile(Origin(key)+Vector2.one):null;
-                pages[Index(key)].Bind(tile?.pixels!=null?tile:null);
+                pages[Index(key)].Bind(tile?.pixels!=null?tile:null,ground);
             }
             long stop=Clock22.GetTimestamp()+Clock22.Frequency*(low?24:42)/1000000;
             int idle=0;
@@ -157,6 +165,7 @@ namespace Amherst
                     int i=page.surveyed++*37%Area;
                     var p=page.origin+new Vector2(i%Side+.5f,i/Side+.5f)*Step;
                     Place(page.tile,p,ref page.sites[i]);
+                    Attach(ref page.sites[i]);
                 }
                 if(Clock22.GetTimestamp()>=stop)break;
             }

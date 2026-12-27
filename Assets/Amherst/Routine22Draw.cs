@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using Amherst.Net16;
 using UnityEngine;
-using UnityEngine.Rendering;
 using static Amherst.WorldData;
 
 namespace Amherst
@@ -28,7 +27,7 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         // SchoolFields already shares the body, glass, lettering and contact
-        // meshes across its parked buses. Only the instancing materials are ours.
+        // meshes across its parked buses. Borrow both meshes and finishes.
         internal int Coach22(Mesh[] meshes,Material[] paints)
         {
             int n=0;
@@ -39,7 +38,7 @@ namespace Amherst
                 var part=layer.model.transform.GetChild(0);
                 if (part.name!="Bus" || !part.TryGetComponent<MeshRenderer>(out var renderer)) continue;
                 meshes[n]=layer.surface;
-                paints[n++]=new Material(renderer.sharedMaterial){enableInstancing=true};
+                paints[n++]=renderer.sharedMaterial;
             }
             return n;
         }
@@ -47,18 +46,18 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
-        // Keep a single small instance buffer per finish. Five stalls share
-        // the same poles, boards, roof strips and striped valances.
         const int Pine22=0,Cream22=1,Green22=2,Brick22=3,Ochre22=4,Iron22=5,Red22=6,Amber22=7;
         sealed class KitDraw22
         {
             internal readonly Mesh[] parts=Events16Host.Props22(), coach=new Mesh[8];
             readonly Material[] paint=new Material[8], bus=new Material[8];
-            readonly Matrix4x4[][] batches=new Matrix4x4[8][];
-            readonly int[] used=new int[8];
-            readonly Matrix4x4[] batch=new Matrix4x4[32];
+            // Five pitches (32 pieces each), three dogs (7), eight drops
+            // and a parcel (3 each), an eight-piece hopper and up to two coaches.
+            const int Capacity=5*32+3*7+9*3+8+2*10;
+            readonly Props22 props;
+            internal bool Exhausted=>props.Exhausted;
+            readonly Material[] dog, crate;
             internal readonly int layers;
-            int fruit;
             public KitDraw22(Neighborhood town)
             {
                 layers=town.Coach22(coach,bus);
@@ -67,44 +66,27 @@ namespace Amherst
                     new Color32(42,40,37,255),new Color32(240,21,7,255),new Color32(255,164,15,255)};
                 for (int i=0;i<paint.Length;i++)
                 {
-                    batches[i]=new Matrix4x4[144];
                     var m=paint[i]=Valley.NewMaterial("Lit");
                     m.SetColor("_BaseColor",colours[i]);
                     m.SetFloat("_Smoothness",.26f);
                 }
+                dog=new[]{paint[Pine22],paint[Cream22]};
+                crate=new[]{paint[Pine22],paint[Brick22]};
                 LitGlow.Set(paint[Red22],new Color(11000,55,7));
                 LitGlow.Set(paint[Amber22],new Color(8200,2450,45));
+                props=new Props22("Routine22",Capacity,true);
             }
             internal void Dispose()
             {
                 foreach (var mesh in parts) if (mesh) Destroy(mesh);
                 foreach (var m in paint) if (m) Destroy(m);
-                foreach (var m in bus) if (m) Destroy(m);
-            }
-            static void Draw(Mesh mesh,Material mat,int sub,Matrix4x4[] poses,int count)
-            {
-                var rp=new RenderParams(mat){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On,
-                    motionVectorMode=MotionVectorGenerationMode.Camera};
-                Graphics.RenderMeshInstanced(rp,mesh,sub,poses,count);
+                props.Dispose();
             }
             internal void Board(Matrix4x4 frame,int color,Vector3 at,Vector3 size,float angle=0)
             {
-                if (used[color]<batches[color].Length)
-                    batches[color][used[color]++]=frame*Matrix4x4.TRS(at,Quaternion.Euler(angle,0,0),size);
+                props.Next(parts[0],paint[color],frame*Matrix4x4.TRS(at,Quaternion.Euler(angle,0,0),size));
             }
-            internal void Flush()
-            {
-                for (int i=0;i<used.Length;i++)
-                {
-                    if (used[i]>0) Draw(parts[0],paint[i],0,batches[i],used[i]);
-                    used[i]=0;
-                }
-                if (fruit==0) return;
-                Draw(parts[4],paint[Pine22],0,crates,fruit);
-                Draw(parts[4],paint[Brick22],1,crates,fruit);
-                fruit=0;
-            }
-            readonly Matrix4x4[] crates=new Matrix4x4[20];
+            internal void Flush() => props.End();
             internal void Stall(Matrix4x4 m,int tint)
             {
                 for (int i=-1;i<=1;i+=2)
@@ -123,7 +105,7 @@ namespace Amherst
                     Board(m,c,new Vector3(.38f*i,2.016f,1.015f),new Vector3(.38f,.19f,.03f));
                 }
                 for (int i=-1;i<=1;i++)
-                    crates[fruit++]=m*Matrix4x4.Translate(new Vector3(i*.67f,.845f,.42f));
+                    props.Next(parts[4],null,m*Matrix4x4.Translate(new Vector3(i*.67f,.845f,.42f)),crate);
             }
             internal void Package(Matrix4x4 m)
             {
@@ -134,14 +116,13 @@ namespace Amherst
             internal void Coach(Matrix4x4 pose,bool blink,bool left)
             {
                 // District coachwork faces -Z in the original school yard pack.
-                batch[0]=pose*Matrix4x4.Rotate(Quaternion.Euler(0,180,0));
-                for (int i=0;i<layers;i++) Draw(coach[i],bus[i],0,batch,1);
+                var body=pose*Matrix4x4.Rotate(Quaternion.Euler(0,180,0));
+                for (int i=0;i<layers;i++) props.Next(coach[i],bus[i],body);
                 if (!blink) return;
                 float x=left?-1.03f:1.03f;
                 var scale=new Vector3(.116f,.116f,.075f);
-                batch[0]=pose*Matrix4x4.TRS(new Vector3(x,2.82f,4.07f),Quaternion.identity,scale);
-                batch[1]=pose*Matrix4x4.TRS(new Vector3(x,2.82f,-5.67f),Quaternion.identity,scale);
-                Draw(parts[1],paint[Red22],0,batch,2);
+                props.Next(parts[1],paint[Red22],pose*Matrix4x4.TRS(new Vector3(x,2.82f,4.07f),Quaternion.identity,scale));
+                props.Next(parts[1],paint[Red22],pose*Matrix4x4.TRS(new Vector3(x,2.82f,-5.67f),Quaternion.identity,scale));
             }
             internal void Hopper(Matrix4x4 m,bool blink)
             {
@@ -157,17 +138,14 @@ namespace Amherst
             }
             internal void Dog(Matrix4x4 m,Vector3 hand,float phase)
             {
-                batch[0]=m;
-                Draw(parts[2],paint[Pine22],0,batch,1);
-                Draw(parts[2],paint[Cream22],1,batch,1);
+                props.Next(parts[2],null,m,dog);
                 float swing=Mathf.Sin(phase)*26;
                 for (int i=0;i<4;i++)
                 {
                     int side=(i&1)==0?-1:1,end=i<2?1:-1;
-                    batch[i]=m*Matrix4x4.TRS(new Vector3(side*.09f,.28f,end*.16f),
-                        Quaternion.Euler(side*end*swing,0,0),Vector3.one);
+                    props.Next(parts[3],paint[Pine22],m*Matrix4x4.TRS(new Vector3(side*.09f,.28f,end*.16f),
+                        Quaternion.Euler(side*end*swing,0,0),Vector3.one));
                 }
-                Draw(parts[3],paint[Pine22],0,batch,4);
                 Vector3 collar=m.MultiplyPoint3x4(new Vector3(0,.46f,.19f));
                 var bend=(collar+hand)*.5f-Vector3.up*.12f;
                 Lead(hand,bend); Lead(bend,collar);

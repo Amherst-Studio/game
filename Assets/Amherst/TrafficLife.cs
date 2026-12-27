@@ -586,7 +586,7 @@ namespace Amherst
         }
         static bool Overlap(Vector2 a,Vector2 af,float al,float aw,Vector2 b,Vector2 bf,float bl,float bw){
             var d=b-a;
-            if(d.sqrMagnitude>64&&(!allowCoach22||al<10&&bl<10))return false;
+            if(d.sqrMagnitude>64&&al<10&&bl<10)return false;
             var ar=new Vector2(-af.y,af.x);var br=new Vector2(-bf.y,bf.x);
             al*=.5f;aw*=.5f;bl*=.5f;bw*=.5f;
             return !Apart(af,d,al,af,ar,aw,bl,bf,br,bw)&&!Apart(ar,d,al,af,ar,aw,bl,bf,br,bw)&&

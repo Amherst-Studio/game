@@ -16,7 +16,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
-            if (!Valley.Has("-talk22Probe") || Valley.Has("-notalk22")) return;
+            if (!Valley.Has("-talk22Probe")) return;
             if (!Valley.Testing || Valley.Classic)
             {
                 Debug.Log("PROBE FAIL use -amherstTest -detail -talk22Probe for the isolated street test");

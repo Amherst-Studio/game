@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using static Amherst.WorldData;
 using Kind = Amherst.TalkKind22;
 using Word = Amherst.TalkWord22;
@@ -29,11 +28,7 @@ namespace Amherst
             {
                 if (Loaded22==null)
                 {
-                    if (loading22==null)
-                    {
-                        if (Valley.Off("talk22") || Valley.Off("talk")) { disabled22=true; return false; }
-                        loading22=TalkLoad22();
-                    }
+                    if (loading22==null) loading22=TalkLoad22();
                     if (!loading22.IsCompleted) return false;
                     Loaded22=loading22.GetAwaiter().GetResult();
                     loading22=null;
@@ -162,14 +157,22 @@ namespace Amherst
             return target;
         }
 
+        int promptRevision22=-1;
+        string keyboardPrompt22, footPrompt22, drivePrompt22;
         void TalkPrompt22()
         {
             if (prompt22<0 || mutedView22 || TalkHidden22 || UnityEngine.Event.current.type!=EventType.Repaint) return;
             bool pad=Pad16.UsingPad;
             float width=pad ? 342 : 200;
             Fill((W-width)*.5f,H-132,width,28,Glass);
-            Center(!pad ? Actions.Label(Cmd.Greet,"[")+"   GREET      /      "+Actions.Label(Cmd.Insult,"]")+"   INSULT" : walking ? "D-PAD LEFT   GREET     /     DOWN   INSULT"
-                : "D-PAD DOWN    TAP   GREET     /     HOLD   INSULT",
+            if (promptRevision22!=Actions.Revision)
+            {
+                promptRevision22=Actions.Revision;
+                keyboardPrompt22=Actions.Label(Cmd.Greet,"[")+"   GREET      /      "+Actions.Label(Cmd.Insult,"]")+"   INSULT";
+                footPrompt22=Actions.Label(Cmd.PadGreet,"D-PAD LEFT")+"   GREET     /     "+Actions.Label(Cmd.PadInsult,"DOWN")+"   INSULT";
+                drivePrompt22=Actions.Label(Cmd.DriveTalk,"D-PAD DOWN")+"    TAP   GREET     /     HOLD   INSULT";
+            }
+            Center(!pad ? keyboardPrompt22 : walking ? footPrompt22 : drivePrompt22,
                 0,H-132,W,28,15,Gold,bold);
         }
 
@@ -377,21 +380,20 @@ namespace Amherst
             if (walking || prompt22!=downTarget22) downTarget22=-1;
             if (prompt22>=0)
             {
-                var pad=testing || !Pad16.On ? null : Gamepad.current;
-                bool greet=I1Tap(Cmd.Greet) || walking && pad!=null && pad.dpad.left.wasPressedThisFrame;
-                bool insult=I1Tap(Cmd.Insult) || walking && pad!=null && pad.dpad.down.wasPressedThisFrame;
-                // Left operates the car indicator. Only Down is unbound at the wheel.
-                if (!walking && pad!=null)
+                bool pad=!testing && Pad16.On;
+                bool greet=I1Tap(Cmd.Greet) || walking && pad && Actions.Tap(Cmd.PadGreet);
+                bool insult=I1Tap(Cmd.Insult) || walking && pad && Actions.Tap(Cmd.PadInsult);
+                if (!walking && pad)
                 {
                     int generation=TalkKnow22(prompt22).generation;
-                    if (pad.dpad.down.wasPressedThisFrame)
+                    if (Actions.Tap(Cmd.DriveTalk))
                     {
                         downTarget22=prompt22; downIdentity22=generation; downSince22=now;
                     }
                     if (downTarget22==prompt22 && downIdentity22==generation)
                     {
-                        if (now-downSince22>=.55f && (pad.dpad.down.isPressed || pad.dpad.down.wasReleasedThisFrame)) insult=true;
-                        else if (pad.dpad.down.wasReleasedThisFrame) greet=true;
+                        if (now-downSince22>=.55f && (Actions.Held(Cmd.DriveTalk) || Actions.Released(Cmd.DriveTalk))) insult=true;
+                        else if (Actions.Released(Cmd.DriveTalk)) greet=true;
                     }
                 }
                 if (greet || insult)
