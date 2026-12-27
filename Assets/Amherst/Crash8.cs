@@ -82,7 +82,7 @@ namespace Amherst
             // The explicit mass properties survive added colliders; set them again to be certain.
             Tune18Weigh();
         }
-        // Before Physics.Simulate, every 10 ms step.
+        // Before physics, every 10 ms step.
         void Crash8PreStep(){
             if(!crash8Built)Crash8Build();
             Crash8Shape();
@@ -103,7 +103,7 @@ namespace Amherst
             Crash8CarsStep(true);
             Rag10PreStep();
         }
-        // Called by Crash8Body while Physics.Simulate reports contacts.
+        // Called by Crash8Body while physics reports contacts.
         internal void Crash8Contact(Collision hit,bool enter){
             if(hit.contactCount==0||Rag10Contact(hit,enter))return;
             // The middle of the touching patch, not whichever corner came first.
@@ -145,7 +145,7 @@ namespace Amherst
             crash8Sum=Mathf.Min(crash8Sum,crash8Reach*1.25f+.5f);
             if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;if(other!=null)crash8Other=other;Crash8Struck(other);}
         }
-        // Right after Physics.Simulate.
+        // Right after physics.
         void Crash8PostStep(){
             Rag10PostStep();
             long began=Stopwatch.GetTimestamp();
@@ -279,7 +279,6 @@ namespace Amherst
             var turn=data.spans.Rotation(map,heading,floor);
             var at=data.spans.Position(map,floor,.25f);
             chassis.position=at;chassis.rotation=turn;
-            chassis.transform.SetPositionAndRotation(at,turn);
             chassis.linearVelocity=chassis.angularVelocity=Vector3.zero;
             speed=0;
             Physics.SyncTransforms();
