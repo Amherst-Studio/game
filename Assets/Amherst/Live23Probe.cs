@@ -295,6 +295,7 @@ namespace Amherst
             Line23(e.Now==Live23.State.Results,"race finished",e.Now+" "+e.Ended+" time "+e.Clock.ToString("0.0"));
             yield return Watched23(e,pad,2);
             Shot23("results");
+            for(float t=0;t<90&&!e.race.Over;t+=Time.unscaledDeltaTime)yield return Watched23(e,pad,1);
             int after=0;foreach(int p in e.Points)after+=p;
             Line23(e.Place>=1&&e.Place<=6&&after-points==28&&e.Paid>0&&StreetCash-cash>=e.Paid,"results",
                 "place "+e.Place+" paid "+e.Paid+" points "+(after-points)+" cash +"+(StreetCash-cash));
