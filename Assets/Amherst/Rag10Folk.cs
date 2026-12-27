@@ -180,6 +180,7 @@ namespace Amherst
             Rag10Activate(r,d,folk9Female[f.rig],Vector3.ClampMagnitude(walk,5)+push);
             f.rag=r;f.vel=default;f.pace=0;
             rag10Hits++;rag10LastHit=Valley.Time;
+            Wilhelm20Hit(f.map,f.lift,push,speedIn);
             Rag10Alarm(index,f.map,speedIn);
             return true;
         }

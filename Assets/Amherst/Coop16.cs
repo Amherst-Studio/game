@@ -227,6 +227,8 @@ namespace Amherst
                     case C16Hit:if(!fromHost){float h=r.F32(0,100);if(r.Ok)coop16Guests[from].hit=Mathf.Max(coop16Guests[from].hit,h);}break;
                     case C16Hurt:if(fromHost){float h=r.F32(0,100);if(r.Ok)Street13Hurt(h);}break;
                     case C16Arrest:if(fromHost)Street13Begin(2);break;
+                    case C16Wilhelm20:Wilhelm20Hear(from,r);break;
+                    case C16Plane20:if(fromHost)Plane20Hear(r);break;
                     case C16Race:Coop16HearRace(from,r);break;
                     case C16Probe:if(coop16ServerOn)Coop16Relay(from,r);else Coop16HearProbe(from,r);break;
                     default:r.Ok=false;break;
