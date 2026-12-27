@@ -13,7 +13,7 @@ namespace Amherst
         static bool Street20IsBin(int element)=>element==(int)Kind.BinGrey||element==(int)Kind.BinBlue||element==(int)Kind.LitterBin;
 
         // On foot and running: the bin in the next step gives way.
-        void Street20Kick(Vector2 dir){
+        void Street20Kick(Vector2 dir,float feet){
             if(street20KickFailed||solid8==null)return;
             try{
                 var next=player+dir*.35f;
@@ -21,6 +21,7 @@ namespace Amherst
                 for(int i=0;i<n;i++){
                     var s=solid8Close[i];
                     if(s.dead||s.source!=Solid8Source.Prop||s.strength<=0||!Street20IsBin(s.element))continue;
+                    if(s.y1<feet+.3f||s.y0>feet+1.2f)continue;   // standing on it, or it is on another level
                     if(s.Distance(next,out _)>=s.walk+.05f||Vector2.Dot(s.c-player,dir)<=0)continue;
                     // The car's colliders are only kept about the car, so a walker may meet a bin that has none.
                     var slot=s.slot>=0?solid8Pool[s.circle?3:2][s.slot]:null;
