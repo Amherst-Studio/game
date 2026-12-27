@@ -72,6 +72,19 @@ namespace Amherst
             return "Kept "+name;
         }
 
+        // A rally prize becomes a car of the garage: it stands where it was put, then where it was left.
+        // Not done (no garage after a fault): Rally21Event.cs parks it as a plain car.
+        partial void Prize21Garage(int body,Vector2 at,float bearing,ref bool done){
+            if(!Upgrades20.On||body>=Cars18.Count)return;
+            try{
+                Upgrades20Place();       // first, or a record added here would be stood twice
+                foreach(var c in Upgrades20Cars)if(c.own<0&&c.type==body){done=true;return;}
+                var made=new Car20{type=body,paint=body%3,x=at.x,y=at.y,heading=bearing};
+                Upgrades20Cars.Add(made);done=true;
+                Upgrades20Stand(made);Upgrades20Save();
+            }catch(Exception e){Cars20Fail(e);}
+        }
+
         // ---- manual cars for sale at the tuning shop ----
         internal const int Manual20Price=420;
         internal static void Manual20Stock(List<(int type,int paint)> into){
