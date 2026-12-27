@@ -25,7 +25,7 @@ namespace Amherst
         readonly Net16Writer coop16Out=new Net16Writer(Net16Session.MaxMessage);
         float coop16SendClock;int coop16Tick;
         string coop16Line="",coop16Why="";float coop16LineUntil;
-        bool coop16Background;
+        bool coop16Background,coop16Awake;     // the old setting, and whether it is ours to put back
 
         internal bool Coop16Runs=>coop16On;
         int Coop16Me=>coop16==null?0:coop16.MyId;
@@ -85,6 +85,8 @@ namespace Amherst
             uint h=2166136261u;
             void Mix(string s){foreach(char c in s){if(c=='\r')continue;h=(h^c)*16777619u;}}
             Mix(Application.version);Mix("coop16/1 roads "+data.roads.Length+" stops "+data.stops.Length);
+            try{Mix(Coop16Build());}
+            catch(Exception e){Debug.LogWarning("AMHERST coop build stamp: "+e.Message);}
             try{
                 string folder=Path.Combine(Application.streamingAssetsPath,"Activities");
                 var files=Directory.GetFiles(folder,"*.json",SearchOption.AllDirectories);
@@ -93,14 +95,27 @@ namespace Amherst
             }catch(Exception e){Debug.LogWarning("AMHERST coop content: "+e.Message);}
             return coop16Content=h==0?1u:h;
         }
+        // A player reads the stamp its build was given; the Editor takes it from the scripts as they are.
+        static string Coop16Build(){
+#if UNITY_EDITOR
+            return Net16Stamp.Of(Path.Combine(Application.dataPath,"Amherst"));
+#else
+            return File.ReadAllText(Path.Combine(Application.streamingAssetsPath,Net16Stamp.Name)).Trim();
+#endif
+        }
         static string Coop16UserName(){
             var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-coop16Name");
             if(at>=0&&at+1<args.Length)return Net16Session.CleanName(args[at+1]);
             return Net16Session.CleanName(PlayerPrefs.GetString("coop16.name","Player"));
         }
+        // One for as long as the game runs: a host gives whoever comes back with it their old seat.
+        static uint coop16Identity;
+        Net16Address coop16To;string coop16ToCode="";
+        bool coop16Lost,coop16Returning;          // the connection was lost: call again, once
         Net16Session Coop16Session(){
             Coop16Stop();
             var s=new Net16Session(new Net16Udp{Bind=coop16Bind});
+            if(coop16Identity==0)coop16Identity=s.Identity;else s.Identity=coop16Identity;
             s.Message=Coop16Hear;s.Joined=Coop16Joined;s.Left=Coop16Left;
             return coop16=s;
         }
@@ -115,8 +130,16 @@ namespace Amherst
         bool Coop16Join(Net16Address address,string code){
             var s=Coop16Session();
             if(!s.Join(address,code,coop16MyName,Coop16Hash(),out string error)){coop16Why=error;Coop16Stop();return false;}
+            coop16To=address;coop16ToCode=s.Code;
             coop16Why="Calling "+address.Host+" ...";
             return true;
+        }
+        // Shown as any join is, on the co-op page, where CANCEL stops it.
+        void Coop16JoinAgain(){
+            if(!Coop16Join(coop16To,coop16ToCode))return;
+            coop16.Patience=20;coop16Returning=true;
+            Coop16Awake();
+            Coop16Open();coop16Why="Connection lost. Joining again ...";
         }
         void Coop16Search(){
             var s=Coop16Session();
@@ -124,19 +147,29 @@ namespace Amherst
         }
         void Coop16Begin(bool client){
             coop16On=true;coop16Client=client;coop16Why="";
-            coop16Background=Application.runInBackground;Application.runInBackground=true;
+            Coop16Awake();
             coop16SendClock=0;coop16Tick=0;
             Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();
         }
+        // A session, and the call back to a lost one, go on while the player is in another window.
+        void Coop16Awake(){
+            if(!coop16Awake){coop16Background=Application.runInBackground;coop16Awake=true;}
+            Application.runInBackground=true;
+        }
+        void Coop16Asleep(){
+            if(coop16Awake)Application.runInBackground=coop16Background;
+            coop16Awake=false;
+        }
         // Leaves the session, if any, and gives single player back its own world.
         void Coop16Stop(){
+            coop16Lost=coop16Returning=false;
+            Coop16Asleep();
             if(coop16==null)return;
             bool was=coop16On,guest=coop16Client;
             var s=coop16;coop16=null;s.Message=null;s.Joined=null;s.Left=null;s.Close();
             coop16On=coop16Client=coop16Menu=false;
             if(!was)return;
             Window16Shut();
-            Application.runInBackground=coop16Background;
             Coop16MissionEnd(guest);
             Coop16WorldEnd(guest);
             Coop16PlayersEnd();
@@ -152,7 +185,7 @@ namespace Amherst
                 case Net16Reason.WrongCode:return "Wrong session code";
                 case Net16Reason.Full:return "That game is full (four players)";
                 case Net16Reason.Version:return "The other game speaks a different version";
-                case Net16Reason.Content:return "The other game has different content";
+                case Net16Reason.Content:return "The other game is a different build. Both need the same one";
                 case Net16Reason.TooManyTries:return "Too many wrong codes; wait a minute";
                 case Net16Reason.NoAnswer:return "No answer at that address";
                 case Net16Reason.Kicked:return "The host removed you";
@@ -165,7 +198,10 @@ namespace Amherst
 
         // ------------------------------------------------------------ session events
         void Coop16Joined(int id){
-            if(coop16.State==Net16State.Joined){Coop16Begin(true);return;}
+            if(coop16.State==Net16State.Joined){
+                if(coop16Returning&&page==Coop16PageId)Coop16ClosePage(0);
+                coop16Returning=false;Coop16Begin(true);return;
+            }
             var peer=coop16.Peers[id];coop16Gen[id]++;
             Coop16Say(peer.Name+" joined");
             var w=Coop16Begin16(C16Start);
@@ -179,7 +215,7 @@ namespace Amherst
                 at=first>0?coop16Guests[first].map:coop16ServerSpawn;bearing=first>0?coop16Guests[first].heading:coop16ServerSpawnHeading;
                 Coop16ServerJoined(id);
             }
-            w.F32(at.x);w.F32(at.y);w.F32(bearing);
+            w.F32(at.x);w.F32(at.y);w.F32(Coop16Wrap(bearing));     // a walker's heading winds on; the reader refuses one far round
             w.F32(Valley.Hour);w.Byte(weather);w.F32(rain);
             coop16.Send(id,w.Data,w.Length,true);
             Coop16SendMapCars(id);
@@ -189,6 +225,8 @@ namespace Amherst
             if(coop16Client){
                 coop16Why=Coop16ReasonText(why);
                 Coop16Stop();Coop16Say(coop16Why);Tell(coop16Why,6);
+                coop16Lost=why==Net16Reason.TimedOut;
+                if(coop16Lost)Coop16Awake();        // else the game stands still before it has called
                 return;
             }
             if(coop16ServerOn)Coop16ServerLeft(id,why);
@@ -230,32 +268,52 @@ namespace Amherst
                     case C16Wilhelm20:Wilhelm20Hear(from,r);break;
                     case C16Plane20:if(fromHost)Plane20Hear(r);break;
                     case C16Race:Coop16HearRace(from,r);break;
+#if AMHERST_TESTS
                     case C16Probe:if(coop16ServerOn)Coop16Relay(from,r);else Coop16HearProbe(from,r);break;
+#endif
                     default:r.Ok=false;break;
                 }
                 if(!r.Ok&&coop16ServerOn&&coop16On)Coop16ServerBad(from);
-                if(!r.Ok&&coop16!=null&&coop16On&&++coop16.Peers[from].Bad>24){
-                    if(coop16Client){coop16Why="Connection dropped: bad packets";Coop16Stop();}else coop16.Kick(from);
-                }
+                if(!r.Ok&&coop16!=null&&coop16On)coop16.Unreadable(from);     // drops after many; only KICK bans
             }catch(Exception e){
                 Debug.LogException(e);
             }
         }
 
+#if AMHERST_TESTS
         // A server passes what the two-guest probe says on to the others.
         void Coop16Relay(int from,Net16Reader r){
             var w=coop16Out.Reset();w.Bytes(r.Data,r.At-1,r.End-r.At+1);
             coop16.SendAll(w.Data,w.Length,true,from);
         }
+#endif
+
+        // What one guest says is passed on to the others, so how much is limited, or one guest could fill their
+        // queues until they are dropped. A guest sends 20 movements a second (Coop16Frame), and news (a race
+        // starting or finished, a parked car taken) less than once a second. What is over is not passed on.
+        bool Coop16MayPassOn(int from,bool movement){
+            var g=coop16Guests[from];
+            double now=Coop16Now;float since=(float)(now-g.passedAt);g.passedAt=now;
+            g.moves=Mathf.Min(40,g.moves+since*30);g.news=Mathf.Min(20,g.news+since*5);
+            if((movement?g.moves:g.news)<1)return false;
+            if(movement)g.moves--;else g.news--;
+            return true;
+        }
 
         // ------------------------------------------------------------ each frame
         // Before the play block: what arrived is taken in.
         void Coop16Pre(float dt){
+            if(coop16Lost){coop16Lost=false;Coop16JoinAgain();}
+            Coop28Days();
             if(coop16==null)return;
             coop16.Update(Coop16Now);
             if(coop16==null)return;
             if(coop16.State==Net16State.Searching&&page!=Coop16PageId){Coop16Stop();return;}
-            if(coop16.State==Net16State.Failed){coop16Why=Coop16ReasonText(coop16.Reason);Debug.Log("AMHERST coop: "+coop16Why);Coop16Stop();}
+            if(coop16.State==Net16State.Failed){
+                coop16Why=Coop16ReasonText(coop16.Reason);Debug.Log("AMHERST coop: "+coop16Why);
+                if(coop16Returning)Tell("Could not get back in: "+coop16Why,6);
+                Coop16Stop();
+            }
         }
         // After the camera: show the others, and send.
         void Coop16Frame(float dt){
@@ -270,7 +328,7 @@ namespace Amherst
                 }
                 Coop16ProbeFrame();
             }
-            coop16.Flush();
+            coop16?.Flush();                     // a full queue can end a guest's session while it sends
         }
     }
 }
