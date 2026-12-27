@@ -133,7 +133,7 @@ namespace Amherst
             if(i5aKeyboard==null){
                 i5aKeyboard=new VisualElement();
                 i5aKeyboard.AddToClassList("i5a-keys");
-                const string letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.: ";
+                const string letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.:- ";
                 for(int i=0;i<letters.Length+2;i++){
                     string key=i<letters.Length?letters[i].ToString():i==letters.Length?"DEL":"OK";
                     var button=new UiButton(()=>I5aKey(key)){text=key};

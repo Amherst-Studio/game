@@ -110,7 +110,7 @@ namespace Amherst
                 int weatherIndex=sky=="clear"||sky=="fair"?0:sky=="cloud"||sky=="overcast"?1:sky=="rain"?2:sky=="mist"||sky=="fog"?3:-1;
                 if(weatherIndex<0)weatherIndex=Mathf.Clamp(Mathf.RoundToInt(Number(8)),0,3);
                 string mode=f[9].ToLowerInvariant();
-                Require(mode=="drive"||mode=="seat"||mode=="walk"||mode=="free"||mode=="run"||mode=="boundary"||mode=="crossing"||mode=="coast","shot list line "+number+" mode must be drive, seat, walk, free, run, boundary, crossing or coast");
+                Require(mode=="drive"||mode.StartsWith("drive:")||mode=="seat"||mode=="walk"||mode.StartsWith("walk:")||mode=="free"||mode=="run"||mode=="boundary"||mode=="crossing"||mode=="coast","shot list line "+number+" mode must be drive, seat, walk, free, run, boundary, crossing or coast");
                 string name=f[0];
                 foreach(char c in Path.GetInvalidFileNameChars())name=name.Replace(c,'-');
                 Require(name.Length>0,"shot list line "+number+" has no name");
@@ -200,18 +200,20 @@ namespace Amherst
                     trafficNone=previous;
                     ResetTraffic();
                 }
-            }else if(row.mode=="drive"||row.mode=="seat"){
+            }else if(row.mode=="drive"||row.mode=="seat"||row.mode.StartsWith("drive:")){
                 // The chase camera sits about 6.3 m behind the car.
                 Vector2 ahead=row.eye+look*6.5f;
                 if(LaneNear(ahead,look,out var lane,out float along))Place(lane,along);
                 else Place(data.Snap(ahead),bearing);
+                SetView33(row.mode.StartsWith("drive:")?int.Parse(row.mode.Substring(6)):0);
                 if(row.mode=="seat"){hood=false;cockpit=true;seatFresh=true;CutCamera();}
-            }else if(row.mode=="walk"){
+            }else if(row.mode=="walk"||row.mode.StartsWith("walk:")){
                 Vector2 stand=row.eye+look*3.1f;
                 if(town.Blocked(stand,.3f))stand=row.eye;
                 Place(stand,bearing);
                 ParkAside(row.eye-look*14,look);
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
+                SetView33(row.mode.StartsWith("walk:")?int.Parse(row.mode.Substring(5)):0);
                 Pose(1);
             }else{
                 // Keep the player's car behind the camera so it is not in the picture.
@@ -266,7 +268,7 @@ namespace Amherst
                 var eye=lens.transform.position;
                 if(LensInWall())inWall++;
                 bool seen=walker.gameObject.activeSelf;
-                if(seen){float gap=Vector3.Distance(eye,walker.position+Vector3.up*1.62f);nearest=Mathf.Min(nearest,gap);if(gap<1.08f)close++;}
+                if(seen){float gap=Vector3.Distance(eye,walker.position+Vector3.up*(1.62f*PlayerSize));nearest=Mathf.Min(nearest,gap);if(gap<1.08f)close++;}
                 else hidden++;
                 if(frames>0){
                     float move=Vector3.Distance(eye,last);

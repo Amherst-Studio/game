@@ -49,10 +49,27 @@ namespace Amherst {
             // groundedge.bin ends with a 16 byte stamp.
             if(cursor!=source.Length&&cursor+16!=source.Length)throw new InvalidDataException("Incomplete ground index");
         }
-        internal bool Has(Vector2Int cell)=>directory.ContainsKey(cell);
+        internal bool Has(Vector2Int cell)=>directory.ContainsKey(cell)||Rally21.In(cell)!=null||lake27!=null&&lake27.directory.ContainsKey(cell);
+        // The pages of the lake north of the map, from a file of their own.
+        Groundwork lake27;
+        internal void Lake27Add(string root){
+            var file=Path.Combine(root,"lake","surface.bin");
+            if(File.Exists(file))lake27=new Groundwork(file);else Debug.LogError("AMHERST lake absent: no lake/surface.bin");
+        }
         // Tile worker: inflate into the loaned buffer. The directory is read only.
         internal byte[] Read(Vector2Int cell,byte[] reuse){
-            if(!directory.TryGetValue(cell,out var page))return null;
+            bool own=directory.TryGetValue(cell,out var page);
+            if(lake27!=null&&lake27.directory.ContainsKey(cell)){
+                if(!own)return lake27.Read(cell,reuse);
+                // The old map's last row: the lake's part ends at the seam.
+                var whole=Read(cell,page,reuse);var north=lake27.Read(cell,null);
+                float top=WorldData.Origin(cell).y;
+                Buffer.BlockCopy(north,0,whole,0,4*Aprons.Side*Mathf.Clamp(Mathf.FloorToInt((Lake27Data.Seam-top)*2)+1,0,Aprons.Side));
+                return whole;
+            }
+            return own?Read(cell,page,reuse):Rally21Page.Blank(cell,reuse);
+        }
+        byte[] Read(Vector2Int cell,(int pos,int bytes) page,byte[] reuse){
             var buffer=reuse??new byte[Aprons.Bytes];
             using var file=File.OpenRead(path);
             file.Seek(page.pos,SeekOrigin.Begin);
@@ -170,6 +187,7 @@ namespace Amherst {
         // A tree root deep inside a surveyed drive, lot or walk.
         static bool GroundworkRoot(byte[] page,Vector2 local)=>Groundwork.Owns(page,local,out int k)&&(page[k]>=146||page[k+1]>=146);
         void GroundworkTrees(Block block,Vector2 origin){
+            Rally21Attach(block,origin);
             var page=block.tile.ground;
             if(page==null)return;
             for(int i=block.grove.Count-1;i>=0;i--){

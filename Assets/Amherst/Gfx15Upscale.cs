@@ -47,9 +47,22 @@ namespace Amherst
                     case "unity.point":gfx15Upscalers.Add((id,"Nearest"));break;
                     case "amd.fsr1":if(FSRUtils.IsSupported())gfx15Upscalers.Add((id,"FSR 1"));break;
                     case "unity.stp":if(STP.IsSupported())gfx15Upscalers.Add((id,"STP"));break;
+                    case MetalTemporal:if(MetalFX18(true))gfx15Upscalers.Add((id,"MetalFX Temporal"));break;
+                    case MetalSpatial:if(MetalFX18(false))gfx15Upscalers.Add((id,"MetalFX Spatial"));break;
                     case Dlss:if(Dlss20())gfx15Upscalers.Add((id,"NVIDIA DLSS"));break;
                 }
             }
+        }
+        // Apple's upscalers, which Unity brings along (com.unity.modules.metalfx) and compiles for a Mac only. The temporal one
+        // needs an Apple silicon Mac; it smooths edges itself, also at native resolution. The spatial one is the fallback.
+        const string MetalTemporal="apple.metalfx-temporal",MetalSpatial="apple.metalfx-spatial";
+        static bool MetalFX18(bool temporal){
+#if UNITY_STANDALONE_OSX
+            return temporal?new UnityEngine.Rendering.MetalFX.MetalFXTemporalUpscaler().isSupportedOnDevice:
+                new UnityEngine.Rendering.MetalFX.MetalFXSpatialUpscaler().isSupportedOnDevice;
+#else
+            return false;
+#endif
         }
         // NVIDIA's upscaler, which Unity brings along for Windows (com.unity.modules.nvidia); RTX cards only. At native
         // resolution it only smooths edges (DLAA).
@@ -71,12 +84,15 @@ namespace Amherst
             foreach(var options in Resources.FindObjectsOfTypeAll<DLSSOptions>())options.dlssQualityMode=level;
 #endif
         }
-        // "Auto": a picture drawn smaller than the screen goes through DLSS where the card has it and is not just stretched.
+        // "Auto": a picture drawn smaller than the screen goes through DLSS or MetalFX where the computer has it and is not just stretched.
+        static readonly string[] Gfx15Best={Dlss,MetalTemporal,MetalSpatial};
         string Gfx15Active(){
             string id=Gfx15UpscalerId();
-            return id=="unity.auto"&&gfx15.mode>=2&&gfx15Upscalers.Exists(u=>u.id==Dlss)?Dlss:id;
+            if(id!="unity.auto"||gfx15.mode<2)return id;
+            foreach(var best in Gfx15Best)if(gfx15Upscalers.Exists(u=>u.id==best))return best;
+            return id;
         }
-        static bool Gfx15Temporal(string id)=>id=="unity.stp"||id==Dlss;
+        static bool Gfx15Temporal(string id)=>id=="unity.stp"||id==Dlss||id==MetalTemporal;
         int Gfx15Index()=>Mathf.Max(0,gfx15Upscalers.FindIndex(u=>u.id==gfx15.upscaler));
         string Gfx15UpscalerId()=>gfx15Upscalers[Gfx15Index()].id;
         string Gfx15UpscalerName()=>gfx15Upscalers[Gfx15Index()].name;
@@ -92,7 +108,7 @@ namespace Amherst
             gfx15Asset.fsrOverrideSharpness=id=="amd.fsr1";
             gfx15Asset.fsrSharpness=gfx15.sharp;
             lensData.antialiasing=Gfx15Temporal(id)?AntialiasingMode.TemporalAntiAliasing:Gfx15Filters[gfx15.aa];
-            // Cut-out edges (hair, leaves, grass) are smoothed by MSAA. URP turns TAA, STP and DLSS off while MSAA is on, so those go without.
+            // Cut-out edges (hair, leaves, grass) are smoothed by MSAA. URP turns TAA, STP, DLSS and MetalFX off while MSAA is on, so those go without.
             gfx15Asset.msaaSampleCount=lensData.antialiasing==AntialiasingMode.TemporalAntiAliasing||gfx15.aa==0?1:4;
             CutHistory();
         }

@@ -13,12 +13,16 @@ namespace Amherst
         internal bool Swim21Level(Vector2 p,out float level){
             level=0;
             int i=(int)((p.x+10800)/3),j=(int)((p.y+9300)/3);
+            if(Find(i,j)?.streamLevel!=null){
+                level=StreamHeight(p);
+                return true;
+            }
             for(int k=0;k<4;k++){
                 int x=i+(k&1),z=j+(k>>1);
                 var page=Find(x,z);
                 if(page==null)continue;
                 int id=page.body!=0?page.body:page.coast[Offset(x,z)];
-                if(id!=0){level=levels[id];return true;}
+                if(id!=0){level=Level(id,p.y);return true;}
             }
             return false;
         }
@@ -57,6 +61,7 @@ namespace Amherst
         // A water surface above the ground at p, and its height.
         internal bool Swim21Surface(Vector2 p,out float level){
             float bed=Data.Height(p);
+            if(p.y<Lake27Data.Seam){level=0;return Data.lake27!=null&&Data.lake27.Water(p,out level)&&level>bed;}
             if(Swim21River(p,out level)&&level>bed)return true;
             if(Data.lakes.Nearby(WorldData.Cell(p)))
                 return Data.lakes.Distance(p)>0&&Data.lakes.Swim21Level(p,out level)&&level>bed;

@@ -93,7 +93,7 @@ namespace Amherst
         internal int Skills16PollFightsWon()
         {
             if (!street13On) return 0;
-            bool onFoot = walking && !TriumphRiding && !aboard14 && !Coop16Riding;
+            bool onFoot = walking && !Lake27Mounted && !aboard14 && !Coop16Riding;
             int won = 0;
             for (int i = 0; i < street13People.Length; i++)
             {
@@ -181,7 +181,7 @@ namespace Amherst
         internal bool Skills16LookOpen => shops15Open && shops15Kind == Shops15Places.Look;
         internal int Skills16LookState(int who)
         {
-            who = Mathf.Clamp(who, 0, 2);
+            who = Shops15WhoIndex(who);
             return shops15Hair[who] |
                    (shops15Coat[who] << 5) |
                    (shops15Leg[who] << 10) |

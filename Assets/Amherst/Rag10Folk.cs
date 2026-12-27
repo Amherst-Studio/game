@@ -17,6 +17,8 @@ namespace Amherst
             public void Rag10Fresh(){
                 rag=null;hurt=pinned=backing=sprinted=false;
                 flinch=bump=fleeWait=flee=gawkWait=gawk=spared=0;
+                guns27HurtId=guns27DeadId=0;guns27Hurt=0;
+                Life21Fresh();
             }
         }
         const float Rag10HitSpeed=2f,Rag10Hard=12f;
@@ -128,7 +130,7 @@ namespace Amherst
                     if(speedIn<=Rag10HitSpeed)continue;
                     Rag10End(f.rag);f.rag=null;
                 }
-                if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time&&Rag10Hit(i,default,speedIn))continue;
+                if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time&&Rag10Hit(i,default,speedIn)){Guns27RunDown(i,car,speedIn);continue;}
                 // Too slow, or nobody left to fall: still out of the car's way.
                 if(speedIn>.15f||inside&&quick>.15f)Rag10Bump(f,turn*out_,speedIn);
             }
@@ -177,7 +179,7 @@ namespace Amherst
             Rag10Free(f);
             f.bump=f.flee=f.gawk=f.flinch=0;f.hurt=false;
             var walk=new Vector3(f.vel.x,0,-f.vel.y);
-            Rag10Activate(r,d,folk9Female[f.rig],Vector3.ClampMagnitude(walk,5)+push);
+            Rag10Activate(r,d,folk9Female[f.rig],Vector3.ClampMagnitude(walk,5)+push,rig.WorldSize);
             f.rag=r;f.vel=default;f.pace=0;
             rag10Hits++;rag10LastHit=Valley.Time;
             Rag10Alarm(index,f.map,speedIn);
@@ -185,9 +187,10 @@ namespace Amherst
         }
         // Those nearby turn to look, step back, or run.
         void Rag10Alarm(int victim,Vector2 at,float speedIn){
+            if(life21Quiet)return;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(i==victim||!f.alive||f.rag!=null||f.state==FolkState.Sitting||f.flee>0||f.gawk>0)continue;
+                if(i==victim||f.life21!=0||!f.alive||f.rag!=null||f.state==FolkState.Sitting||f.flee>0||f.gawk>0)continue;
                 float d=(f.map-at).magnitude;
                 if(d>(speedIn>Rag10Hard?22:15))continue;
                 float roll=Valley.Hash01(f.id,61);
@@ -228,7 +231,8 @@ namespace Amherst
             var dir=Direction(heading);
             if(speed<-.5f)dir=-dir;
             Rag10Threat(player,dir,Mathf.Abs(speed),26,3.6f);
-            if(hornVoice!=null){hornVoice.master=Valley.Muted?0:.9f;hornVoice.Honk(.95f,0,1,1);}
+            if(Life21On)Life21Noise(player,Life21Sound.Horn);
+            townAudio?.OwnHorn();
         }
         // ---------------------------------------------------------- each frame
         partial void Rag10Tick(float dt){
@@ -262,6 +266,7 @@ namespace Amherst
                 var f=r.folk;
                 if(f==null){if(r.frozen)r.down+=dt;continue;}
                 if(!f.alive||f.id!=r.folkId){Rag10End(r);continue;}
+                if(Guns27Dead(f)){if(Guns27BodyGone(f.guns27DiedAt,r.doll.hips.position))Rag10Drop(r);continue;}
                 if(r.loose||r.rising)continue;
                 if(!r.frozen)continue;
                 r.down+=dt;
@@ -307,7 +312,7 @@ namespace Amherst
             f.lift=folkWalks.Kind(f.map)!=FolkWalks.None?folkWalks.Lift(f.map):0;
             f.rag=null;f.hurt=true;f.speed=.78f;f.jogger=false;f.pace=0;f.spared=Valley.Time+1.5f;
             f.gawkAt=player;f.gawk=1.2f;f.gawkWait=0;f.backing=false;
-            var s=folk9States[f.near];s.idle=s.was=null;s.gait=default;s.left.Clear();s.right.Clear();
+            var s=folk9States[f.near];s.idle=s.was=null;s.gait=default;s.soles.Clear();
             Rag10End(r);
             rag10Recovered++;
         }
@@ -331,6 +336,7 @@ namespace Amherst
                 return true;
             }
             f.flinch=Mathf.MoveTowards(f.flinch,0,dt*1.6f);
+            if(f.life21!=0&&Life21Step(f,dt))return true;
             if(f.pinned&&f.bump<=0){f.vel=default;f.pace=0;return true;}
             if(f.bump>0){
                 f.bump-=dt;

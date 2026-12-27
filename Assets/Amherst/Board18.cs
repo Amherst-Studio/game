@@ -8,10 +8,9 @@ namespace Amherst
     // Getting into a car and out of it: the figure steps to the door, the door opens, they sit down and pull it
     // shut. The game itself changes over at once, as before; this is what is seen of it, and for that second
     // the car does not answer the pedals. Doors and steering wheel are pieces of the town's own cars (Cars18.cs).
-    // -noboard18 switches it off.
     public sealed partial class Neighborhood
     {
-        // One street car near the eye that is drawn in pieces.
+        // One street car near the eye that stands there in pieces.
         internal sealed class Open18
         {
             public bool on;
@@ -24,51 +23,68 @@ namespace Amherst
 
         sealed partial class StreetFleet
         {
-            readonly Mesh[] cut18=new Mesh[Shapes*2];
-            readonly List<(int id,Material paint,int state,Matrix4x4 now,Matrix4x4 was)> opened18=new List<(int,Material,int,Matrix4x4,Matrix4x4)>();
-            // The near mesh once more, with the body and every piece as a submesh of its own: first their paint, then their trim.
-            Mesh Cut18(int id,bool pane){
-                ref var made=ref cut18[id*2+(pane?1:0)];
-                if(made)return made;
-                var q=parts[id*Levels];var b=Cars18.Body(id);
-                made=Keep(Object.Instantiate(pane?q.windows:q.shell));
-                int count=b.pieces.Length+1;
-                var cuts=new SubMeshDescriptor[pane?count:count*2];
-                int at=0;
-                for(int i=0;i<cuts.Length;i++){
-                    int k=i%count;
-                    int n=pane?k==0?b.glassIndices:b.pieces[k-1].glass:i<count?k==0?b.bodyIndices:b.pieces[k-1].shell:k==0?b.trimIndices:b.pieces[k-1].trim;
-                    cuts[i]=new SubMeshDescriptor(at,n);at+=n;
-                }
-                made.SetSubMeshes(cuts);
-                return made;
+            readonly List<(int id,int finish,int state,Matrix4x4 pose)> opened18=new List<(int,int,int,Matrix4x4)>();
+            readonly List<Pieces18> pieces18=new List<Pieces18>();
+            // The near car once more, as objects: the body, and each piece about its own pins.
+            sealed class Pieces18
+            {
+                public int id,finish=-1,state=-1;
+                public bool wanted;
+                public Transform root;
+                public Transform[] parts;                // in the order of Cars18Body.pieces
+                public readonly List<MeshRenderer> solid=new List<MeshRenderer>();
+                public readonly List<(bool paint,bool trim)> wears=new List<(bool,bool)>();
             }
-            void Pieces18(){
-                foreach(var car in opened18){
-                    var b=Cars18.Body(car.id);var shell=Cut18(car.id,false);var pane=Cut18(car.id,true);
-                    var how=new RenderParams(car.paint){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,motionVectorMode=MotionVectorGenerationMode.Object};
-                    var clear=new RenderParams(glass){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
-                    var rest=new RenderParams(trims[car.state]){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,motionVectorMode=MotionVectorGenerationMode.Object};
-                    int second=b.pieces.Length+1;
-                    Graphics.RenderMesh(how,shell,0,car.now,car.was);
-                    if(b.trimIndices>0)Graphics.RenderMesh(rest,shell,second,car.now,car.was);
-                    if(b.glassIndices>0)Graphics.RenderMesh(clear,pane,0,car.now);
-                    for(int i=0;i<b.pieces.Length;i++){
-                        var p=b.pieces[i];
-                        bool rim=i==b.pieces.Length-1;
-                        var turn=Matrix4x4.identity;
-                        if(rim)turn=Matrix4x4.TRS(p.Pivot,Quaternion.AngleAxis(Player18.steer,-Cars18.V(b.wheelAxis)),Vector3.one)*Matrix4x4.Translate(-p.Pivot);
-                        else if(Player18.door[i]>0){
-                            float open=p.open*Player18.door[i];
-                            // Hinge pins stand upright: a door swings away from the car, whichever side it is on.
-                            turn=p.kind=="slide"?Matrix4x4.Translate(p.Axis*open)
-                                :Matrix4x4.TRS(p.Pivot,Quaternion.AngleAxis(p.Pivot.x<0?open:-open,Vector3.up),Vector3.one)*Matrix4x4.Translate(-p.Pivot);
-                        }
-                        if(p.shell>0)Graphics.RenderMesh(how,shell,i+1,car.now*turn,car.was*turn);
-                        if(p.trim>0)Graphics.RenderMesh(rest,shell,second+i+1,car.now*turn,car.was*turn);
-                        if(p.glass>0)Graphics.RenderMesh(clear,pane,i+1,car.now*turn);
-                    }
+            Pieces18 Cut18(int id){
+                var q=parts[id*Levels];var b=Cars18.Body(id);
+                var made=new Pieces18{id=id,root=new GameObject("Open "+b.name).transform,parts=new Transform[b.pieces.Length]};
+                made.root.SetParent(Home18,false);
+                var shell=new Doors18.Whole(q.shell);var windows=new Doors18.Whole(q.windows);
+                // The index lists hold the body and then every piece, in the paint, in the trim after it and in the glass.
+                int paint=0,trim=b.bodyIndices,pane=0;
+                foreach(var p in b.pieces)trim+=p.shell;
+                for(int i=-1;i<b.pieces.Length;i++){
+                    var p=i<0?null:b.pieces[i];
+                    int coat=p==null?b.bodyIndices:p.shell,dress=p==null?b.trimIndices:p.trim,clear=p==null?b.glassIndices:p.glass;
+                    var home=made.root;
+                    if(p!=null){home=made.parts[i]=new GameObject(p.part).transform;home.SetParent(made.root,false);}
+                    var mesh=shell.Take("Open "+b.name+" "+(p==null?"body":p.part),(paint,coat),(trim,dress));
+                    if(mesh){made.solid.Add(Doors18.Stand(home,Keep(mesh),ShadowCastingMode.On));made.wears.Add((coat>0,dress>0));}
+                    mesh=windows.Take("Open "+b.name+" glass "+(p==null?"body":p.part),(pane,clear));
+                    if(mesh)Doors18.Stand(home,Keep(mesh),ShadowCastingMode.Off,glass);
+                    paint+=coat;trim+=dress;pane+=clear;
                 }
+                made.root.gameObject.SetActive(false);
+                pieces18.Add(made);return made;
+            }
+            void Open18Pose(){
+                foreach(var made in pieces18)made.wanted=false;
+                foreach(var car in opened18){
+                    Pieces18 made=null;
+                    foreach(var m in pieces18)if(m.id==car.id&&!m.wanted){made=m;break;}
+                    made??=Cut18(car.id);
+                    made.wanted=true;
+                    if(made.finish!=car.finish||made.state!=car.state){
+                        made.finish=car.finish;made.state=car.state;
+                        for(int i=0;i<made.solid.Count;i++){
+                            var (paint,trim)=made.wears[i];
+                            made.solid[i].sharedMaterials=paint&&trim?new[]{colors[car.finish],trims[car.state]}:new[]{paint?colors[car.finish]:trims[car.state]};
+                        }
+                    }
+                    bool first=!made.root.gameObject.activeSelf;
+                    foreach(var v in made.solid)Doors18.Moves(v,!first);
+                    made.root.SetPositionAndRotation(car.pose.GetPosition(),car.pose.rotation);
+                    var b=Cars18.Body(car.id);
+                    for(int i=0;i<made.parts.Length;i++){
+                        var p=b.pieces[i];var at=made.parts[i];
+                        if(i==made.parts.Length-1)Doors18.Turn(at,p.Pivot,Quaternion.AngleAxis(Player18.steer,-Cars18.V(b.wheelAxis)));
+                        else if(p.kind=="slide")at.localPosition=p.Axis*(p.open*Player18.door[i]);
+                        // Hinge pins stand upright: a door swings away from the car, whichever side it is on.
+                        else Doors18.Turn(at,p.Pivot,Quaternion.AngleAxis((p.Pivot.x<0?p.open:-p.open)*Player18.door[i],Vector3.up));
+                    }
+                    if(first)made.root.gameObject.SetActive(true);
+                }
+                foreach(var made in pieces18)if(!made.wanted&&made.root.gameObject.activeSelf)made.root.gameObject.SetActive(false);
             }
         }
     }
@@ -76,7 +92,6 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         const float Open18Long=.34f,Climb18Long=.72f,Shut18Long=.30f,Pace18=1.9f;
-        static readonly bool board18Off=Valley.Has("-noboard18");
         bool board18Asked,board18In,board18Own,board18Shown;   // shown: a check wants to see it
         float board18Time=-1,board18Walk;                // seconds since the key; seconds of steps to the door
         int board18Door=-1;
@@ -101,7 +116,7 @@ namespace Amherst
         // F was pressed: remember where everything is, before the game changes over.
         void Board18Ask(){
             board18Asked=false;
-            if(board18Off||testing&&!board18Shown||Board18Busy||car==null||activePerson==null||inspecting||aboard14||Move10Limp)return;
+            if(testing&&!board18Shown||Board18Busy||car==null||activePerson==null||inspecting||aboard14||Move10Limp)return;
             if(walking&&!walker.gameObject.activeSelf||!walking&&hood)return;      // through their own eyes: at once
             board18In=walking;
             board18Rig=activePerson;
@@ -138,6 +153,9 @@ namespace Amherst
             // All kept in the car's own space.
             board18From=Into18(board18From);board18Turn=Quaternion.Inverse(board18Car)*board18Turn;
             board18Time=0;board18Into=board18In?0:1;
+            if(doors18Side>=0||board18Door>=0)
+                townAudio?.CarDoor23(Out18(stand),pieces!=null?TownAudio.Vehicle23(street13Type):touring?"coupe":"roadster",
+                    board18Walk,Board18End-.1f);
         }
         void Board18Tick(float dt){
             board18Own=street13Other;                    // was it a street car, for the frame in which they get out
@@ -220,7 +238,7 @@ namespace Amherst
                 // over the last one played, and that is the driver sitting at the wheel.
                 board18Now.Clear();
                 foreach(var bone in board18Bones)board18Now.Add(bone.localRotation);
-                rig.walk.Apply(board18Time*Pace18/1.52f);
+                rig.walk.Apply(board18Time*Pace18/rig.walk.stride);
                 for(int i=0;i<board18Bones.Count;i++)
                     board18Bones[i].localRotation=Quaternion.Slerp(board18Now[i],board18Bones[i].localRotation,weight);
             }

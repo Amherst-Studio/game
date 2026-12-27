@@ -13,10 +13,12 @@ namespace Amherst.Net16 {
     public enum Net16Reason:byte{None,Left,TimedOut,Kicked,WrongCode,Full,Version,Content,BadPackets,HostClosed,TooManyTries,NoAnswer}
     public struct Net16Found{public Net16Address Address;public int Players;public string Name;public bool SameContent;public double Seen;}
     public sealed class Net16Session {
-        public const int Version=1,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
+        public const int Version=2,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
         public const int MaxMessage=32*1024,Part=1100;
         const int Queue=512,Window=32,BadLimit=24;
-        const double Timeout=8,KeepAlive=.25,Resend=.14;
+        // Long enough for a game that stands still to load or compile; then the other side is told.
+        const double Timeout=15,KeepAlive=.25,Resend=.14;
+        const double Gone=8,Held=60;            // in a full game a seat this silent may be taken back; a lost player's seat is kept free
         const byte KFind=1,KHere=2,KHello=3,KWelcome=4,KReject=5,KData=6,KBye=7;
         const string CodeLetters="ABCDEFGHKLNPQRSTUVWXYZ23456789";
 
@@ -24,7 +26,9 @@ namespace Amherst.Net16 {
         internal sealed class In{public readonly byte[] Data=new byte[Part];public int Length;public bool More,Here;}
         public sealed class Peer {
             public bool Live;public int Id;public Net16Address Address;public string Name="";public uint Token,Nonce;
-            public float Ping;public long BytesIn,BytesOut;public int Bad;
+            internal uint who;internal double held;      // who sits or sat here, and until when it is kept for them
+            public float Ping;public long BytesIn,BytesOut;
+            public float Bad;internal double badAt;       // unreadable lately
             internal double Heard,Sent;
             // reliable out: base..next-1 wait for an ack
             internal Out[] send;internal ushort sendBase,sendNext;
@@ -54,6 +58,10 @@ namespace Amherst.Net16 {
         public int Port{get;private set;}
         public readonly Peer[] Peers=new Peer[MaxPeers];
         public bool Dedicated;
+        /// <summary>Told to the host alone, so that a player who comes back gets their seat. Keep it across sessions.</summary>
+        public uint Identity;
+        /// <summary>How long Join calls before it gives up, in seconds.</summary>
+        public double Patience=6;
         /// <summary>A dedicated host takes seat 0 and is not one of the players.</summary>
         public int Limit=MaxPlayers;
         int Seats=>Dedicated?Math.Min(MaxPeers,Limit+1):MaxPlayers;
@@ -72,12 +80,16 @@ namespace Amherst.Net16 {
         readonly RandomNumberGenerator random=RandomNumberGenerator.Create();
         uint content,nonce;string myName="Player";
         Net16Address server;double joinStart,joinSent,searchSent;
-        struct Source{public uint Ip;public int Tries;public double Since;}
+        struct Source{public uint Ip,Nonce;public ulong Said;public int Tries;public double Since;}
         readonly Source[] wrong=new Source[32];int wrongAll;double wrongSince;
-        float strangers=60;double strangersAt;
+        // What people without a token are answered: separate allowances, so that one kind cannot use up another's.
+        struct Allowance{public float Left;public double At;}
+        Allowance searches,joins,locked,strays;
         readonly List<uint> banned=new List<uint>();
+        // The last joins that were let in: a late copy of one must not seat anybody again.
+        readonly uint[] welcomed=new uint[32];int welcomedNext;
 
-        public Net16Session(INet16Link link){this.link=link;for(int i=0;i<MaxPeers;i++)Peers[i]=new Peer{Id=i};}
+        public Net16Session(INet16Link link){this.link=link;for(int i=0;i<MaxPeers;i++)Peers[i]=new Peer{Id=i};Identity=Random32();}
 
         public static string CleanName(string name){
             var c=new char[NameLength];int n=0;
@@ -104,6 +116,8 @@ namespace Amherst.Net16 {
             Close();if(!link.Open(port,out error))return false;
             Port=port;content=contentHash;myName=CleanName(name);Code=GoodCode(code)?code:NewCode();
             State=Net16State.Hosting;Reason=Net16Reason.None;MyId=0;banned.Clear();Array.Clear(wrong,0,wrong.Length);wrongAll=0;
+            foreach(var p in Peers){p.who=0;p.held=0;}
+            Array.Clear(welcomed,0,welcomed.Length);welcomedNext=0;
             var me=Peers[0];me.Clear();me.Live=true;me.Name=myName;
             return true;
         }
@@ -132,6 +146,15 @@ namespace Amherst.Net16 {
             if(State!=Net16State.Hosting||id<1||id>=Seats||!Peers[id].Live)return;
             banned.Add(Peers[id].Address.Ip);Bye(Peers[id],Net16Reason.Kicked);Drop(Peers[id],Net16Reason.Kicked);
         }
+        /// <summary>A message from this peer made no sense to the game. Too many drop them, but never ban.</summary>
+        public void Unreadable(int id){if(id>=0&&id<MaxPeers&&id!=MyId)Blame(Peers[id]);}
+        // Only what carried their token counts: anyone can put a player's address on a packet.
+        // One is forgotten every two seconds: now and then over an evening is not a broken game.
+        void Blame(Peer p){
+            if(p==null||!p.Live)return;
+            p.Bad=Math.Max(0,p.Bad-(float)(Now-p.badAt)*.5f)+1;p.badAt=Now;
+            if(p.Bad>BadLimit){Bye(p,Net16Reason.BadPackets);Drop(p,Net16Reason.BadPackets);}
+        }
         public int Count{get{int n=0;foreach(var p in Peers)if(p.Live)n++;return n;}}
 
         // ---------------------------------------------------------------- sending
@@ -145,7 +168,7 @@ namespace Amherst.Net16 {
             }
             if(count>MaxMessage)return false;
             int parts=(count+Part-1)/Part;
-            if(p.Waiting+parts>=Queue){Drop(p,Net16Reason.TimedOut);return false;}
+            if(p.Waiting+parts>=Queue){Lose(p);return false;}
             for(int i=0;i<parts;i++){
                 var o=p.send[p.sendNext%Queue];
                 o.Length=Math.Min(Part,count-i*Part);o.More=i<parts-1;o.Acked=false;o.Sent=-10;
@@ -157,7 +180,7 @@ namespace Amherst.Net16 {
         public void SendAll(byte[] data,int count,bool reliable,int except=-1){
             for(int i=0;i<MaxPeers;i++)if(i!=except&&i!=MyId&&Peers[i].Live)Send(i,data,count,reliable);
         }
-        void Header(Net16Writer w,byte kind){w.Byte('A');w.Byte('1');w.Byte('6');w.Byte(Version);w.Byte(kind);}
+        void Header(Net16Writer w,byte kind,int version=Version){w.Byte('A');w.Byte('1');w.Byte('6');w.Byte(version);w.Byte(kind);}
         void Begin(Peer p){
             var w=p.pack.Reset();Header(w,KData);w.U32(p.Token);w.U16(p.packSeq++);
             // what has arrived: everything before expect, plus a mask of later parts
@@ -187,12 +210,16 @@ namespace Amherst.Net16 {
                 Ship(p);
             }
         }
-        void Bye(Peer p,Net16Reason why){
-            var w=control.Reset();Header(w,KBye);w.U32(p.Token);w.Byte((int)why);
-            for(int i=0;i<3;i++)link.Send(p.Address,w.Data,w.Length);
+        void Bye(Peer p,Net16Reason why)=>Bye(p.Address,p.Token,why,3);
+        void Bye(Net16Address to,uint token,Net16Reason why,int times){
+            var w=control.Reset();Header(w,KBye);w.U32(token);w.Byte((int)why);
+            for(int i=0;i<times;i++)link.Send(to,w.Data,w.Length);
         }
+        // A side that only stood still learns it from this goodbye.
+        void Lose(Peer p){if(p.Live){Bye(p,Net16Reason.TimedOut);Drop(p,Net16Reason.TimedOut);}}
         void Drop(Peer p,Net16Reason why){
             if(!p.Live)return;p.Live=false;
+            p.held=why==Net16Reason.TimedOut?Now+Held:0;
             if(State==Net16State.Hosting){Left?.Invoke(p.Id,why);}
             else{Fail(why);}
         }
@@ -210,17 +237,17 @@ namespace Amherst.Net16 {
             for(int k=0;k<256;k++){
                 int n=link.Receive(inbox,out var from);
                 if(n<0)break;
-                if(n>MaxDatagram||n<5||inbox[0]!='A'||inbox[1]!='1'||inbox[2]!='6'){Blame(from);continue;}
+                if(n>MaxDatagram||n<5||inbox[0]!='A'||inbox[1]!='1'||inbox[2]!='6')continue;
                 Handle(from,n);
                 if(State==Net16State.Off||State==Net16State.Failed)return;
             }
             if(State==Net16State.Joining){
                 if(joinStart<0)joinStart=now;
-                if(now-joinStart>6){Fail(Net16Reason.NoAnswer);return;}
+                if(now-joinStart>Patience){Fail(Net16Reason.NoAnswer);return;}
                 if(now-joinSent>.3){
                     joinSent=now;var w=control.Reset();Header(w,KHello);
                     for(int i=0;i<CodeLength;i++)w.Byte(Code[i]);
-                    w.U32(content);w.U32(nonce);w.Text(myName,NameLength);
+                    w.U32(content);w.U32(nonce);w.Text(myName,NameLength);w.U32(Identity);
                     link.Send(server,w.Data,w.Length);
                 }
             }else if(State==Net16State.Searching){
@@ -231,36 +258,42 @@ namespace Amherst.Net16 {
                 }
             }else{
                 foreach(var p in Peers)if(p.Live&&p.Id!=MyId&&now-p.Heard>Timeout){
-                    Drop(p,Net16Reason.TimedOut);if(State==Net16State.Failed)return;
+                    Lose(p);if(State==Net16State.Failed||State==Net16State.Off)return;
                 }
             }
         }
         Peer From(Net16Address a){foreach(var p in Peers)if(p.Live&&p.Id!=MyId&&p.Address.Equals(a))return p;return null;}
-        // A packet that makes no sense counts against whoever it claims to be from.
-        void Blame(Net16Address from){var p=From(from);if(p!=null&&++p.Bad>BadLimit)Drop(p,Net16Reason.BadPackets);}
 
         void Handle(Net16Address from,int n){
             var r=reader.Set(inbox,3,n-3);
             int version=r.Byte(),kind=r.Byte();
             if(kind==KHello){if(State==Net16State.Hosting)Hello(from,r,version);return;}
             if(kind==KFind){
-                if(State==Net16State.Hosting&&Stranger()){
+                if(State==Net16State.Hosting&&Take(ref searches)){
                     uint theirs=r.U32();if(!r.Ok)return;
-                    var w=control.Reset();Header(w,KHere);w.Byte(Dedicated?Math.Max(0,Count-1):Count);w.Bool(theirs==content&&version==Version);w.Text(myName,NameLength);
+                    // With their number on it, a game of another version reads it and lists us as different.
+                    var w=control.Reset();Header(w,KHere,version);w.Byte(Dedicated?Math.Max(0,Count-1):Count);w.Bool(theirs==content&&version==Version);w.Text(myName,NameLength);
                     link.Send(from,w.Data,w.Length);
                 }
                 return;
             }
-            if(version!=Version){Blame(from);return;}
+            // A search answer and a refusal are read whatever version they carry: they never change their form.
             if(kind==KHere){
                 if(State!=Net16State.Searching)return;
-                int players=r.Byte();bool same=r.Bool();string name=r.Text(NameLength);
+                int players=r.Byte();bool same=r.Bool()&&version==Version;string name=r.Text(NameLength);
                 if(!r.Ok||players<0||players>MaxPlayers)return;
                 var f=new Net16Found{Address=from,Players=players,Name=CleanName(name),SameContent=same,Seen=Now};
                 for(int i=0;i<Found.Count;i++)if(Found[i].Address.Equals(from)){Found[i]=f;return;}
                 if(Found.Count<8)Found.Add(f);
                 return;
             }
+            if(kind==KReject){
+                if(State!=Net16State.Joining||!from.Equals(server))return;
+                uint mine=r.U32();int why=r.Byte();
+                if(r.Ok&&mine==nonce&&why<=(int)Net16Reason.NoAnswer)Fail((Net16Reason)why);
+                return;
+            }
+            if(version!=Version)return;
             if(kind==KWelcome){
                 if(State!=Net16State.Joining||!from.Equals(server))return;
                 uint mine=r.U32();int id=r.Byte();uint token=r.U32();string name=r.Text(NameLength);
@@ -270,74 +303,101 @@ namespace Amherst.Net16 {
                 MyId=id;State=Net16State.Joined;Joined?.Invoke(0);
                 return;
             }
-            if(kind==KReject){
-                if(State!=Net16State.Joining||!from.Equals(server))return;
-                uint mine=r.U32();int why=r.Byte();
-                if(r.Ok&&mine==nonce&&why<=(int)Net16Reason.NoAnswer)Fail((Net16Reason)why);
+            var p=From(from);
+            if(p==null){
+                // Data from somebody we have dropped: their goodbye was lost, for instance while they stood still.
+                if(State==Net16State.Hosting&&kind==KData){
+                    uint token=r.U32();
+                    if(r.Ok&&Take(ref strays))Bye(from,token,Net16Reason.TimedOut,1);
+                }
                 return;
             }
-            var p=From(from);if(p==null)return;
             if(kind==KBye){
                 uint token=r.U32();int why=r.Byte();
                 if(r.Ok&&token==p.Token&&why<=(int)Net16Reason.NoAnswer)Drop(p,(Net16Reason)why);
                 return;
             }
-            if(kind!=KData){Blame(from);return;}
-            // Rate limit.
+            if(kind!=KData||r.U32()!=p.Token||!r.Ok)return;
+            // Rate limit, after the token: forged packets use up nothing.
             float since=(float)Math.Max(0,Now-p.refill);p.refill=Now;
             p.packets=Math.Min(300,p.packets+since*150);p.bytes=Math.Min(400000,p.bytes+since*200000);
             if(p.packets<1||p.bytes<n)return;
             p.packets--;p.bytes-=n;
-            if(r.U32()!=p.Token||!r.Ok){Blame(from);return;}
             Data(p,r,n);
         }
-        bool Stranger(){
-            strangers=Math.Min(60,strangers+(float)Math.Max(0,Now-strangersAt)*30);strangersAt=Now;
-            if(strangers<1)return false;strangers--;return true;
+        bool Take(ref Allowance a){
+            a.Left=Math.Min(60,a.Left+(float)Math.Max(0,Now-a.At)*30);a.At=Now;
+            if(a.Left<1)return false;a.Left--;return true;
         }
-        void Refuse(Net16Address to,uint theirNonce,Net16Reason why){
-            var w=control.Reset();Header(w,KReject);w.U32(theirNonce);w.Byte((int)why);link.Send(to,w.Data,w.Length);
+        // With their number on it: an older game throws away anything else before it reads why.
+        void Refuse(Net16Address to,uint theirNonce,Net16Reason why,int version){
+            var w=control.Reset();Header(w,KReject,version);w.U32(theirNonce);w.Byte((int)why);link.Send(to,w.Data,w.Length);
         }
         void Hello(Net16Address from,Net16Reader r,int version){
-            if(!Stranger())return;
-            // The code is compared before anything else is looked at.
-            int differ=0;for(int i=0;i<CodeLength;i++)differ|=r.Byte()^Code[i];
-            uint theirContent=r.U32(),theirNonce=r.U32();
-            if(!r.Ok)return;
-            if(Now-wrongSince>60){wrongSince=Now;wrongAll=0;}
             int slot=-1,oldest=0;
             for(int i=0;i<wrong.Length;i++){
                 if(wrong[i].Ip==from.Ip&&wrong[i].Tries>0){slot=i;break;}
                 if(wrong[i].Since<wrong[oldest].Since)oldest=i;
             }
             if(slot>=0&&Now-wrong[slot].Since>60)wrong[slot].Tries=0;
-            if(slot>=0&&wrong[slot].Tries>=5||wrongAll>=40){Refuse(from,theirNonce,Net16Reason.TooManyTries);return;}
+            // An address that has guessed too often uses up nothing that others need.
+            bool shut=slot>=0&&wrong[slot].Tries>=5;
+            if(!Take(ref shut?ref locked:ref joins))return;
+            // The code is compared before anything else is looked at.
+            int differ=0;ulong said=0;
+            for(int i=0;i<CodeLength;i++){int c=r.Byte();differ|=c^Code[i];said=said<<8|(byte)c;}
+            uint theirContent=r.U32(),theirNonce=r.U32();
+            if(!r.Ok)return;
+            if(shut){Refuse(from,theirNonce,Net16Reason.TooManyTries,version);return;}
             var existing=From(from);
             if(differ!=0){
-                // one try per nonce is counted, however often the datagram is resent
-                if(theirNonce!=lastWrongNonce){
-                    lastWrongNonce=theirNonce;wrongAll++;
+                if(Now-wrongSince>60){wrongSince=Now;wrongAll=0;}
+                // A resent datagram (same nonce, same code) is one try.
+                if(slot<0||wrong[slot].Nonce!=theirNonce||wrong[slot].Said!=said){
+                    wrongAll++;
                     if(slot<0){slot=oldest;wrong[slot]=new Source{Ip=from.Ip,Since=Now};}
                     else if(wrong[slot].Tries==0)wrong[slot].Since=Now;
-                    wrong[slot].Tries++;
+                    wrong[slot].Tries++;wrong[slot].Nonce=theirNonce;wrong[slot].Said=said;
                 }
-                Refuse(from,theirNonce,Net16Reason.WrongCode);return;
+                // The count over all addresses only changes the answer to a wrong code: it never shuts out the right one.
+                Refuse(from,theirNonce,wrongAll>40?Net16Reason.TooManyTries:Net16Reason.WrongCode,version);return;
             }
-            if(banned.Contains(from.Ip)){Refuse(from,theirNonce,Net16Reason.Kicked);return;}
-            if(version!=Version){Refuse(from,theirNonce,Net16Reason.Version);return;}
-            if(theirContent!=content){Refuse(from,theirNonce,Net16Reason.Content);return;}
-            string name=r.Text(NameLength);if(!r.Ok)return;
-            if(existing!=null){
-                if(existing.Nonce==theirNonce){Welcome(existing);return;}
-                Drop(existing,Net16Reason.Left);
+            if(banned.Contains(from.Ip)){Refuse(from,theirNonce,Net16Reason.Kicked,version);return;}
+            if(version!=Version){Refuse(from,theirNonce,Net16Reason.Version,version);return;}
+            if(theirContent!=content){Refuse(from,theirNonce,Net16Reason.Content,version);return;}
+            string name=CleanName(r.Text(NameLength));uint who=r.U32();if(!r.Ok)return;
+            if(existing!=null&&existing.Nonce==theirNonce){Welcome(existing);return;}
+            if(Array.IndexOf(welcomed,theirNonce)>=0)return;
+            if(existing!=null)Drop(existing,Net16Reason.Left);
+            // The same game, back before we have missed it.
+            for(int i=1;i<Seats;i++){
+                var old=Peers[i];
+                if(old.Live&&old.who==who){Drop(old,Net16Reason.TimedOut);break;}
             }
-            for(int i=1;i<Seats;i++)if(!Peers[i].Live){
-                var p=Peers[i];p.Clear();p.Live=true;p.Address=from;p.Name=CleanName(name);p.Nonce=theirNonce;p.Token=Random32();p.Heard=Now;p.Sent=-10;p.refill=Now;
-                Welcome(p);Joined?.Invoke(i);return;
+            // Their old seat, else one that is not kept for somebody, else any.
+            int seat=0;
+            for(int i=1;i<Seats;i++){
+                if(Peers[i].Live)continue;
+                if(Peers[i].who==who){seat=i;break;}
+                if(seat==0||Peers[seat].held>Now&&Peers[i].held<=Now)seat=i;
             }
-            Refuse(from,theirNonce,Net16Reason.Full);
+            if(seat==0){
+                // Full: a game started again has the seat of its old self, long silent. Only then, because
+                // two players can share an address and a name, and one of them may just be loading.
+                Peer quiet=null;
+                for(int i=1;i<Seats;i++){
+                    var old=Peers[i];
+                    if(old.Address.Ip==from.Ip&&old.Name==name&&Now-old.Heard>Gone&&(quiet==null||old.Heard<quiet.Heard))quiet=old;
+                }
+                if(quiet!=null){Drop(quiet,Net16Reason.TimedOut);seat=quiet.Id;}
+            }
+            if(seat==0){Refuse(from,theirNonce,Net16Reason.Full,version);return;}
+            foreach(var other in Peers)if(other.who==who)other.who=0;     // one seat to a player: the last one
+            var p=Peers[seat];p.Clear();p.Live=true;p.Address=from;p.Name=name;p.Nonce=theirNonce;p.Token=Random32();p.Heard=Now;p.Sent=-10;p.refill=Now;p.who=who;p.held=0;
+            welcomed[welcomedNext++%welcomed.Length]=theirNonce;
+            Welcome(p);Joined?.Invoke(seat);
         }
-        uint lastWrongNonce;
+
         void Welcome(Peer p){
             var w=control.Reset();Header(w,KWelcome);w.U32(p.Nonce);w.Byte(p.Id);w.U32(p.Token);w.Text(myName,NameLength);
             link.Send(p.Address,w.Data,w.Length);
@@ -345,7 +405,7 @@ namespace Amherst.Net16 {
         void Data(Peer p,Net16Reader r,int size){
             ushort seq=(ushort)r.U16(),acked=(ushort)r.U16();uint mask=r.U32();
             int stamp=r.U16();bool hasEcho=r.Bool();int echo=r.U16(),held=r.U16();
-            if(!r.Ok){Blame(p.Address);return;}
+            if(!r.Ok){Blame(p);return;}
             // Never the same datagram twice.
             if(p.seenAny){
                 int ahead=(short)(seq-p.seenSeq);
@@ -385,7 +445,7 @@ namespace Amherst.Net16 {
                     r.At+=n;
                 }else r.Ok=false;
             }
-            if(!r.Ok){Blame(p.Address);return;}
+            if(!r.Ok){Blame(p);return;}
             while(p.Live&&p.receive[p.expect%Window].Here){
                 var slot=p.receive[p.expect%Window];slot.Here=false;p.expect++;
                 if(p.wholeLength+slot.Length>MaxMessage){Drop(p,Net16Reason.BadPackets);return;}

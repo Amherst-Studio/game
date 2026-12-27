@@ -156,7 +156,7 @@ namespace Amherst
         }
         IEnumerator ProbeRam(string name,Neighbor car,float v,float bearing,bool parkedCar){
             solidClosest=float.PositiveInfinity;solidStruck=null;
-            int strikes=solidStrikes,horns=solidHorns,voices=hornVoice!=null?hornVoice.sounded:0,stuck=solidStuckBlocks,uid=car.uid;
+            int strikes=solidStrikes,horns=solidHorns,voices=townAudio?.Director23?.HornStarts23??0,stuck=solidStuckBlocks,uid=car.uid;
             var began=car.lane;
             bool released=false,hit=false,cam=false;
             float before=0,after=-1,closing=0,sinceHit=0,waited=-1,stoppedAt=-1,overlapAfter=float.PositiveInfinity,shoved=0;
@@ -188,7 +188,7 @@ namespace Amherst
             }
             float drove=Vector2.Distance(hitAt,car.lane);
             var up=Vector3.Dot(chassis.transform.up,Vector3.up);
-            Debug.Log(FormattableString.Invariant($"AMHERST traffic probe solid {name} speed {v:F0} struck {hit} strikes {solidStrikes-strikes} closing {closing:F1} player-before {before:F1} player-1s-after {after:F1} closest-gap-physics {(float.IsInfinity(solidClosest)?99:solidClosest):F3} m closest-gap-frames {overlapAfter:F3} m horn-asked {solidHorns-horns} horn-voice-started {(hornVoice!=null?hornVoice.sounded-voices:0)} came-to-rest {stoppedAt:F1} s then-waited {waited:F1} s drove-on {drove:F1} m same-car {car.uid==uid&&traffic.Contains(car)} sideways-from-line {shoved:F2} m safety-blocks {solidStuckBlocks-stuck} player-upright {up:F2}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST traffic probe solid {name} speed {v:F0} struck {hit} strikes {solidStrikes-strikes} closing {closing:F1} player-before {before:F1} player-1s-after {after:F1} closest-gap-physics {(float.IsInfinity(solidClosest)?99:solidClosest):F3} m closest-gap-frames {overlapAfter:F3} m horn-asked {solidHorns-horns} horn-voice-started {((townAudio?.Director23?.HornStarts23??0)-voices)} came-to-rest {stoppedAt:F1} s then-waited {waited:F1} s drove-on {drove:F1} m same-car {car.uid==uid&&traffic.Contains(car)} sideways-from-line {shoved:F2} m safety-blocks {solidStuckBlocks-stuck} player-upright {up:F2}"));
             ParkPhysics();speed=0;
         }
         // Wait for a real queue at a red light or stop sign, then drive into its tail.
@@ -234,7 +234,7 @@ namespace Amherst
             Vector2[] eyes={new Vector2(-48,-910),new Vector2(-396,1622),new Vector2(-2720,3455)};
             Vector2[] aims={new Vector2(-54,-944),new Vector2(-398,1585),new Vector2(-2706,3420)};
             float[] heights={38,45,40},fovs={55,60,60},hours={17.5f,8,17};
-            string[] modes={"new","old","none"};
+            string[] modes={"cars","none"};
             var timing=new FrameTiming[1];
             for(int view=0;view<3;view++){
                 Valley.RequestHour(hours[view],true);Valley.RequestWeather(0,true);
@@ -246,8 +246,8 @@ namespace Amherst
                 Place(player,heading);
                 for(int f=0;f<30*20;f++)yield return null;
                 frozenTraffic=true;
-                var frame=new double[3];var cpu=new double[3];var gpu=new double[3];var count=new int[3];var gpuCount=new int[3];
-                for(int round=0;round<6;round++)for(int m=0;m<3;m++){
+                var frame=new double[2];var cpu=new double[2];var gpu=new double[2];var count=new int[2];var gpuCount=new int[2];
+                for(int round=0;round<6;round++)for(int m=0;m<2;m++){
                     TrafficMode(m);
                     for(int f=0;f<90;f++){
                         yield return null;
@@ -264,7 +264,7 @@ namespace Amherst
                         Debug.Log($"AMHERST traffic probe cost {names[view]} {modes[m]} fleet {town.FleetStats}");
                     }
                 }
-                for(int m=0;m<3;m++)
+                for(int m=0;m<2;m++)
                     Debug.Log(FormattableString.Invariant($"AMHERST traffic probe cost {names[view]} draw {modes[m]} frames {count[m]} frame {frame[m]/Math.Max(1,count[m]):F2} ms cpu {cpu[m]/Math.Max(1,gpuCount[m]):F2} ms gpu {gpu[m]/Math.Max(1,gpuCount[m]):F2} ms cars {traffic.Count}"));
                 TrafficMode(0);
                 frozenTraffic=false;
@@ -272,8 +272,7 @@ namespace Amherst
             }
         }
         void TrafficMode(int mode){
-            hiddenTraffic=mode==2;
-            town.TrafficLegacyDraw(mode==1);
+            hiddenTraffic=mode==1;
         }
     }
 }

@@ -156,8 +156,12 @@ People and their movement
 The people are MetaHumans by Epic Games, dressed for this game, and most of their movement is Epic's own animation.
 Amherst Bridges uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
 Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
-Sitting, phoning, chatting, waiting and limping use motion from Microsoft Rocketbox, MIT License.
+Strolling, walking, jogging, sitting, phoning, chatting, waiting and limping use motion from Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT License.
+https://github.com/microsoft/Microsoft-Rocketbox (the license is in CastNotices.txt)
 The people and animations come to you as they are, without any warranty from Epic Games. To the extent the law allows, Epic Games is not liable for damages from using them. You may play the game with them; you may not take them out to use elsewhere except under Epic's own terms, https://www.unrealengine.com/eula
+
+Deer
+"Deer Female" by Čestmír Dammer, www.kelgar.org, OpenGameArt, CC0 public domain. The coat was recolored for this game.
 
 Skies and street furniture from Poly Haven (CC0)
 https://polyhaven.com/license
@@ -170,3 +174,6 @@ Outdoor Table Chair Set 01, Planter Box 02 and Utility Box 02 by James Ray Cock
 Plastic Monobloc Chair 01 by Kuutti Siitonen
 Plastic Crate 01 by PierreB3D
 Potted Plant 02 by Rico Cilliers
+
+Lake Wyola: terrain, shore, roads, buildings and land cover from USGS 3D Elevation Program (public domain); MassGIS, MassDOT, MassDEP, MassWildlife.
+Houses, docks, boats and small things there are interpretations.

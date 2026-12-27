@@ -12,9 +12,10 @@ namespace Amherst
     {
         partial class Neighbor {
             public float holdFor,blockedFor,hornIn,touchFor;
+            public TrafficHorn horn23;
             public bool playerAhead;
             public int strikes;
-            public void SolidFresh(){holdFor=blockedFor=hornIn=touchFor=0;playerAhead=false;strikes=0;Crash8Fresh();}
+            public void SolidFresh(){horn23=default;holdFor=blockedFor=hornIn=touchFor=0;playerAhead=false;strikes=0;Crash8Fresh();}
         }
         const int SolidCount=12;
         const float SolidReach=40;
@@ -24,7 +25,6 @@ namespace Amherst
         sealed class SolidBox { public GameObject go; public Rigidbody body; public BoxCollider box; public Neighbor car; public int uid; public bool near; }
         readonly SolidBox[] solids=new SolidBox[SolidCount];
         PhysicsMaterial solidSkin;
-        TrafficHorn hornVoice;
         bool solidLive;
         Vector2 parkedMap,shellMap,shellForward=Vector2.up;
         // Read by the probe.
@@ -45,7 +45,6 @@ namespace Amherst
                 go.SetActive(false);
                 solids[i]=new SolidBox{go=go,body=body,box=box};
             }
-            if(GetComponent<AudioSource>()!=null)hornVoice=gameObject.AddComponent<TrafficHorn>();
             solidLive=true;
         }
         void SolidClear(){
@@ -58,18 +57,21 @@ namespace Amherst
             }
         }
         void SolidDispose(){
+            ReleaseManners22();
             if(!solidLive)return;
             solidLive=false;
             Crash8CarsDispose();
             for(int i=0;i<SolidCount;i++)if(solids[i]?.go!=null)Destroy(solids[i].go);
             if(solidSkin!=null)Destroy(solidSkin);
-            if(hornVoice!=null)Destroy(hornVoice);
         }
         // Where the player's car body is, driven or parked.
         void SolidShell(){
             if(car==null)return;
             if(shellBox==null&&chassis!=null)shellBox=chassis.GetComponent<BoxCollider>();
             if(shellBox!=null){shellLength=shellBox.size.z;shellWidth=shellBox.size.x;shellShift=shellBox.center.z;}
+            if(cruise&&!walking){
+                shellForward=Direction(heading);parkedMap=player;shellMap=player+shellForward*shellShift;return;
+            }
             // The drawn car is a frame behind: on slow frames a traffic car was met before it could be made loose.
             bool live=motoring&&chassis!=null;
             var f=live?chassis.rotation*Vector3.forward:car.forward;
@@ -143,7 +145,7 @@ namespace Amherst
         }
         // A traffic car will not roll into the player's car.
         bool SolidBlocks(Neighbor c,Vector2 next,Vector2 dir,Overpasses.Deck level){
-            if(!solidLive||level!=(walking?parkFloor:floor))return false;
+            if(BoltwoodCarBelow||!solidLive||level!=(walking?parkFloor:floor))return false;
             if((next-shellMap).sqrMagnitude>8*8)return false;
             // Only a step that closes the gap: a car touching along its flank may slide past.
             float then=BoxGap(next,dir,BodyLength(c),BodyWidth(c),shellMap,shellForward,shellLength,shellWidth,out _);
@@ -182,10 +184,8 @@ namespace Amherst
         }
         void Sound(Neighbor c,int taps,float volume){
             solidHorns++;
-            if(hornVoice==null)return;
-            var at=data.spans.Position(c.lane,c.deck,.8f);
-            hornVoice.master=Valley.Muted?0:.9f;
-            hornVoice.Honk(at,volume,taps,.9f+.2f*Valley.Hash01(c.uid,71));
+            if(Life21On)Life21Noise(c.lane,Life21Sound.Horn);
+            c.horn23.Request23(Valley.Time,taps);
         }
         // Held up by the player with nothing else to wait for: two taps.
         void SolidWaiting(Neighbor c,float signal,float dt){
@@ -195,24 +195,177 @@ namespace Amherst
             c.blockedFor+=dt;
             if(c.blockedFor>3.5f&&c.hornIn<=0&&!walking){Sound(c,2,.8f);c.hornIn=7+6*Valley.Hash01(c.uid,29);}
         }
+        // Only the two drivers waiting for each other may relax their queue spacing.
+        // Keep their decision through the turn, even when their headings change.
+        struct TrafficWait {
+            public int blocker,previous,first,yieldTo;
+            public float seconds,left,back;
+            public void Tick(float dt,bool stopped){
+                if(left>0){
+                    if((left-=dt)<=0)this=default;
+                    return;
+                }
+                seconds=stopped&&blocker!=0&&blocker==previous?seconds+dt:0;
+                previous=blocker;
+            }
+            public void Meet(int uid,bool go){
+                first=go?uid:0;yieldTo=go?0:uid;left=10;back=5;seconds=0;
+            }
+        }
+        TrafficWait guideWait;
+        Vector2 guideStart;
+        // Who goes first between a town car and the guided one. The one that gives way backs right out of the other's line.
+        void MeetGuide(Neighbor c,bool carGoes){
+            c.meeting.Meet(OwnUid16,carGoes);
+            if(!cruise)return;
+            guideWait.Meet(c.uid,!carGoes);
+            if(carGoes||!c.curving)return;
+            float back=1,most=Mathf.Min(c.along,12);
+            for(;back<most;back++){
+                var at=OnCurve(c,c.along-back,out var dir);
+                if(!GuideCrosses(at,dir,BodyLength(c),BodyWidth(c)))break;
+            }
+            c.meeting.back=back+.5f;c.meeting.left=guideWait.left=10+back/1.2f;
+        }
+        // Whether a body there stands in the way of the guided car's next metres.
+        bool GuideCrosses(Vector2 p,Vector2 dir,float length,float width){
+            var from=player;float reach=0;
+            for(int i=next;i<route.Count&&reach<16;i++){
+                var leg=route[i]-from;float size=leg.magnitude;
+                if(size>.01f){
+                    var way=leg/size;
+                    for(float s=0;s<=size&&reach+s<16;s++)
+                        if(BoxGap(from+way*(s+shellShift),way,shellLength,shellWidth,p,dir,length,width,out _)<.3f)return true;
+                }
+                reach+=size;from=route[i];
+            }
+            return false;
+        }
+        bool TrafficInside(Neighbor c)=>c.curving||c.holding>=0&&
+            (roadNodes[c.holding].point-c.lane).sqrMagnitude<5.5f*5.5f;
+        static bool TrafficCanYield(Neighbor c)=>!c.gone&&!c.ride14&&c.crash8==0&&c.life21==0&&
+            c.duty22==Duty22.None&&c.manners22.move==Move22.Lane&&c.crash8Past==0&&
+            c.crash8Swerve==0&&c.crash8Blend==default&&c.walk12Hit<=0&&c.holdFor<=0;
         void SolidStep(float dt){
             if(!solidLive)return;
             SolidPlace();
-            // The guided ride steers the car itself: hold it behind traffic.
-            if(!cruise||walking||speed<=0)return;
+            if(!cruise||guideWait.first!=0&&ById22(guideWait.first)?.meeting.yieldTo!=OwnUid16)guideWait=default;
+            guideWait.Tick(dt,speed<.2f);
+            // Once the one that gave way is well behind, the crawl is over.
+            var passed=guideWait.first!=0?ById22(guideWait.first):null;
+            if(passed!=null&&Vector2.Dot(passed.lane-player,Direction(heading))<-4&&(passed.lane-player).sqrMagnitude>36)guideWait=default;
+            for(int i=0;i<traffic.Count;i++){
+                var c=traffic[i];
+                ref var m=ref c.meeting;
+                if(!TrafficCanYield(c)||m.first>0&&ById22(m.first)?.meeting.yieldTo!=c.uid||
+                   m.first==OwnUid16&&(walking||floor!=c.deck||cruise&&guideWait.yieldTo!=c.uid)){
+                    m=default;continue;
+                }
+                m.Tick(dt,c.speed<.2f&&(m.blocker!=OwnUid16||Mathf.Abs(speed)<.2f));
+                // Given the way and still unable to take it: this one backs instead.
+                if(m.first!=0&&c.speed<.2f&&(m.left<5||
+                   // At the start of its way the guided car has nowhere to back to.
+                   cruise&&m.first==OwnUid16&&next==0&&(player-guideStart).sqrMagnitude<.01f)){
+                    var waiter=m.first==OwnUid16?null:ById22(m.first);
+                    if(m.first==OwnUid16)MeetGuide(c,false);
+                    else if(waiter!=null){waiter.meeting.Meet(c.uid,true);m.Meet(waiter.uid,false);}
+                    continue;
+                }
+                if(m.seconds<3.5f)continue;
+                if(m.blocker==OwnUid16){
+                    if(walking||Mathf.Abs(speed)>.2f||floor!=c.deck)continue;
+                    if(cruise&&(guideWait.blocker!=c.uid||guideWait.seconds<3.5f||guideWait.left>0))continue;
+                    if(Vector2.Dot(c.forward,shellForward)>.7f)continue;
+                    int node=c.holding>=0?c.holding:c.planNode;
+                    bool inside=node>=0&&(player-roadNodes[node].point).sqrMagnitude<5.5f*5.5f;
+                    bool go=TrafficFirst(TrafficInside(c),c.forward,i,inside,shellForward,PoolCars);
+                    // A human keeps control. Only drive on if the turn takes us past their body.
+                    if(!cruise)go=go&&c.curving&&CurveClears18(c,shellMap,shellForward,shellLength,shellWidth);
+                    // Hardly out of its start, it has too little road behind it to give way: the car backs.
+                    if(cruise&&c.curving&&c.along>2&&(player-guideStart).sqrMagnitude<144)go=false;
+                    MeetGuide(c,go);
+                    continue;
+                }
+                var other=ById22(m.blocker);
+                // Nose to nose with one that is going round something: it cannot back, so this one does.
+                if(other!=null&&other.crash8Past!=0&&other.speed<.2f&&other.deck==c.deck&&Vector2.Dot(c.forward,other.forward)<-.7f){
+                    m.Meet(other.uid,false);continue;
+                }
+                if(other==null||other.speed>=.2f||other.meeting.blocker!=c.uid||other.meeting.seconds<3.5f||
+                   !TrafficCanYield(other)||other.deck!=c.deck||Vector2.Dot(c.forward,other.forward)>.7f)continue;
+                bool first=TrafficFirst(TrafficInside(c),c.forward,i,TrafficInside(other),other.forward,traffic.IndexOf(other));
+                m.Meet(other.uid,first);other.meeting.Meet(c.uid,!first);
+            }
+        }
+        // Back on the existing curve or along the incoming way, never across a way end.
+        void TrafficBack(Neighbor c,float dt){
+            ref var m=ref c.meeting;
+            c.braking=true;c.speed=0;
+            var other=ById22(m.yieldTo);
+            if(m.yieldTo==OwnUid16?walking||floor!=c.deck:other==null||other.deck!=c.deck||other.crash8Past==0&&other.meeting.first!=c.uid){m=default;return;}
+            var at=other==null?shellMap:other.lane;
+            var facing=other==null?shellForward:other.forward;
+            if(Vector2.Dot(c.lane-at,facing)<-4||(c.lane-at).sqrMagnitude>16*16){m=default;return;}
+            if(m.back<=0||c.deck!=null||other!=null&&other.curving&&CurveClears18(other,c.lane,c.Facing,BodyLength(c),BodyWidth(c)))return;
+            float step=Mathf.Min(m.back,dt*1.2f);
+            var p=c.position;int to=c.to;
+            Vector2 next,dir;
+            if(c.curving){
+                step=Mathf.Min(step,c.along);
+                next=OnCurve(c,c.along-step,out dir);
+            }else{
+                var line=c.road.points;
+                int from=to-c.step;
+                if((uint)from>=line.Length)return;
+                if((line[from]-p).sqrMagnitude<.000001f){
+                    to=from;from-=c.step;
+                    if((uint)from>=line.Length)return;
+                }
+                step=Mathf.Min(step,Vector2.Distance(p,line[from]));
+                p=Vector2.MoveTowards(p,line[from],step);
+                next=TrafficLane(c,p,to,out dir);
+            }
+            Vector2 body=Vector3.RotateTowards(c.Facing,dir,step*Facing18Turn,0);
+            if(step<=0||(next-c.lane).sqrMagnitude>4*step*step||Obstacle22(c,next,body)||
+               ParkedHitsCar(next,body,BodyLength(c),BodyWidth(c))||town.Blocked(next-body*(BodyLength(c)*.5f),BodyWidth(c)*.5f))return;
+            if(c.curving)c.along-=step;
+            else{c.position=p;c.to=to;}
+            c.traveled-=step;m.back-=step;c.lane=next;c.forward=dir;c.facing18=body;c.at18=next;
+        }
+        float TrafficGuideLimit(float limit){
+            guideWait.blocker=0;
+            if(!solidLive||!Living)return limit;
+            if(guideWait.yieldTo!=0)return 0;
+            if(guideWait.first!=0)limit=Mathf.Min(limit,1.25f);
             var dir=Direction(heading);
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
-                if(c.deck!=floor)continue;
+                if(c.deck!=floor||guideWait.first==c.uid)continue;
                 var rel=c.lane-player;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead<=0||ahead>36||Mathf.Abs(rel.x*dir.y-rel.y*dir.x)>1.9f)continue;
-                float limit=QueueSpeed(ahead,Mathf.Max(0,c.speed*Vector2.Dot(c.forward,dir)));
-                if(limit<speed){speed=Mathf.MoveTowards(speed,limit,(ahead<9?22:11)*dt);braking=true;}
+                float queue=QueueSpeed(ahead,Mathf.Max(0,c.speed*Vector2.Dot(c.forward,dir)));
+                if(queue<limit){limit=queue;guideWait.blocker=c.uid;}
             }
+            return limit;
+        }
+        bool TrafficGuideClear(Vector2 before,float yawBefore){
+            if(!Living||!solidLive||before==player&&yawBefore==heading)return true;
+            var dir=Direction(heading);var at=player+dir*shellShift;
+            var was=Direction(yawBefore);
+            for(int i=0;i<traffic.Count;i++){
+                var c=traffic[i];
+                if(c.deck!=floor||(at-c.lane).sqrMagnitude>144)continue;
+                float gap=BoxGap(at,dir,shellLength,shellWidth,c.lane,c.Facing,BodyLength(c),BodyWidth(c),out _);
+                if(gap>=.25f||gap>=BoxGap(before+was*shellShift,was,shellLength,shellWidth,c.lane,c.Facing,BodyLength(c),BodyWidth(c),out _))continue;
+                guideWait.blocker=c.uid;return false;
+            }
+            if(guideWait.left<=0)return true;
+            if(guideWait.yieldTo!=0&&town.Blocked(at-dir*(shellLength*.5f),shellWidth*.5f))return false;
+            return !Obstacle22(null,at,dir)&&!ParkedHitsCar(at,dir,shellLength,shellWidth);
         }
         partial void TrafficLate(float dt){
-            if(hornVoice!=null)hornVoice.master=Valley.Muted?0:.9f;
+            if(mannersLive22)try{LateManners22(dt);}catch(Exception e){MannersFault22(e);}
         }
     }
 }

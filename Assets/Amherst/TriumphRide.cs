@@ -204,7 +204,7 @@ namespace Amherst
         // On foot, within reach, and nearer the bike than the own car, a friend's waiting car or any stopped car.
         bool TriumphNearest(){
             var at=TriumphBikeMap;
-            if(!walking||aboard14||Move10Limp||Move10Busy||triumphLie>0||Vector2.Distance(player,at)>TriumphReach)return false;
+            if(!walking||rooms19Room!=null||aboard14||Move10Limp||Move10Busy||triumphLie>0||Vector2.Distance(player,at)>TriumphReach)return false;
             var f=Direction(triumphBike.Heading);
             float gap=Mathf.Max(0,Vector2.Distance(player,at+f*Mathf.Clamp(Vector2.Dot(player-at,f),-.85f,.85f))-.25f);
             var nose=Direction(parkedHeading);
@@ -471,7 +471,7 @@ namespace Amherst
             triumphCamYaw=Mathf.LerpAngle(triumphCamYaw*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,1-Mathf.Exp(-dt*6))*Mathf.Deg2Rad;
             var turn=Quaternion.Euler(-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,-p.lean*Mathf.Rad2Deg);
             if(onFootView){
-                var eye=p.at+turn*new Vector3(0,1.5f,-.18f);
+                var eye=p.at+turn*new Vector3(0,.87f+.63f*PlayerSize,-.18f);
                 HoldCamera(eye,eye+Quaternion.Euler(4-p.pitch*Mathf.Rad2Deg,p.heading*Mathf.Rad2Deg,0)*Vector3.forward*10,72);
                 return;
             }

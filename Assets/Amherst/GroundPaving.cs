@@ -55,6 +55,7 @@ namespace Amherst
             town.ShareBorderNormals(grid,origin);
             Classify(s,origin);
             Cut();
+            AsphaltUV(origin);
             took=(float)clock.Elapsed.TotalMilliseconds;
         }
 
@@ -62,6 +63,8 @@ namespace Amherst
         void Classify(in Sources s,Vector2 origin){
             const int row=4*Aprons.Side;
             beach=false;
+            bool rally=Rally21.In(WorldData.Cell(origin+Vector2.one*72))!=null;
+            bool lakeside=s.pixels!=null&&Lake27Data.In(WorldData.Cell(origin+Vector2.one*72));
             bool pond=s.trails!=null&&origin.x>=-480&&origin.x<32&&origin.y>=-3264&&origin.y<-2752;
             bool home=s.beds!=null&&origin.x+144>552&&origin.x<774&&origin.y+144>-1176&&origin.y<-984;
             for(int z=0;z<Side;z++)for(int x=0;x<Side;x++){
@@ -139,11 +142,18 @@ namespace Amherst
                 float soil=green?0:1;
                 if(field)soil=Step(.35f,.65f,Noise(mx*.23f,mz*.064f));
                 soil=Mathf.Max(soil,.85f*Step(.31f,.66f,bed));
+                // A mud stretch of a rally lane (Rally21Track.cs) is bare earth.
+                if(rally&&own&&s.survey[q+3]>=190&&s.survey[q+3]<=214){gravel=-1;soil=1;leaves=0;}
                 if(home&&mx>552&&mx<767.7f&&mz>-1176&&mz<-984.3f){
                     int m=4*((int)((mz+1176)*4)*864+(int)((mx-552)*4));
                     leaves=Mathf.Max(leaves,s.beds[m+1]/255f);
                 }
                 bool sand=false;
+                if(lakeside&&!own){
+                    // Beach, lake bed and trodden earth have codes of their own (Lake27Data.Paint).
+                    int land=s.pixels[4*(Mathf.Min(z,287)*288+Mathf.Min(x,287))+3];
+                    if(land==Lake27Data.Sand||land==Lake27Data.Soil){soil=1;leaves=0;sand=land==Lake27Data.Sand;}
+                }
                 if(s.bank!=null){
                     int i=Mathf.Min(47,x/6),j=Mathf.Min(47,z/6),n=j*49+i;float u=x/6f-i,v=z/6f-j;
                     float shore=-Mathf.Lerp(Mathf.Lerp(s.bank[n].x,s.bank[n+1].x,u),Mathf.Lerp(s.bank[n+49].x,s.bank[n+50].x,u),v);
@@ -287,6 +297,43 @@ namespace Amherst
         // place every half-metre point, so no gap opens.
         bool Fine(int i,int j)=>(uint)i>=Half||(uint)j>=Half||split[j*Half+i];
         bool Whole(int i,int j)=>(uint)i<48&&(uint)j<48&&whole[j*48+i];
+        // Break up the repeated grain of URP Lit asphalt in world space. Six-metre
+        // knots fall on existing triangle edges. The same phase at either side
+        // of a tile boundary keeps both the albedo and the normal map continuous.
+        static float AsphaltShift(int knot,uint seed){
+            unchecked{
+                uint v=(uint)knot*0x9e3779b9u+seed;
+                v^=v>>16;v*=0x7feb352du;v^=v>>15;
+                return ((v&65535u)/65535f-.5f)*.84f;
+            }
+        }
+        static float AsphaltAxis(float uv,int first,uint seed){
+            float t=uv*24;
+            int k=Mathf.FloorToInt(t);
+            return uv+Mathf.Lerp(AsphaltShift(first+k,seed),AsphaltShift(first+k+1,seed),t-k)/144f;
+        }
+        void AsphaltUV(Vector2 origin){
+            var asphalt=faces[(int)Kind.Asphalt];
+            if(asphalt.Count==0)return;
+            // Cut no longer needs its node table. Reuse it as a vertex map.
+            // Split only vertices shared with non-asphalt materials.
+            int count=points.Count;
+            var map=count<=lattice.Length?lattice:new int[count];
+            if(map==lattice)Array.Clear(map,0,count);
+            for(int i=0;i<faces.Length;i++)if(i!=(int)Kind.Asphalt)
+                foreach(int v in faces[i])map[v]=-1;
+            int x=Mathf.RoundToInt(origin.x/6),z=Mathf.RoundToInt(origin.y/6);
+            for(int j=0;j<asphalt.Count;j++){
+                int v=asphalt[j];
+                if(map[v]<=0){
+                    var p=points[v];
+                    p.uv=new Vector2(AsphaltAxis(p.uv.x,x,1817u),AsphaltAxis(p.uv.y,z,912732u));
+                    if(map[v]<0){map[v]=points.Count+1;points.Add(p);}
+                    else{map[v]=v+1;points[v]=p;}
+                }
+                asphalt[j]=map[v]-1;
+            }
+        }
         void Cut(){
             points.Clear();foreach(var f in faces)f.Clear();
             Array.Fill(lattice,-1);

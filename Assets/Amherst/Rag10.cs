@@ -176,21 +176,21 @@ namespace Amherst
             return d;
         }
         // Sizes follow this person's build.
-        void Rag10Size(Rag10Doll d,int female){
-            float slim=female==1?.9f:1,mass=female==1?.86f:1;
+        void Rag10Size(Rag10Doll d,int female,float size){
+            float slim=(female==1?.9f:1)*size,mass=female==1?.86f:1;
             for(int i=0;i<d.count;i++){
                 float len=d.end[i]?Mathf.Max(.08f,(d.end[i].position-d.bone[i].position).magnitude):.2f;
                 var dir=d.dir[i];
                 if(d.shape[i] is BoxCollider box){
-                    if(i==0){box.size=new Vector3(.29f,.17f,.18f)*slim;box.center=new Vector3(0,.015f,0);}
+                    if(i==0){box.size=new Vector3(.29f,.17f,.18f)*slim;box.center=new Vector3(0,.015f,0)*size;}
                     else if(i==1){box.size=new Vector3(.25f*slim,len,.16f*slim);box.center=dir*(len*.5f);}
                     else if(i==2){box.size=new Vector3(.3f*slim,len,.18f*slim);box.center=dir*(len*.5f);}
-                    else{box.size=new Vector3(.09f,.09f,.24f)*slim;box.center=new Vector3(0,-.045f,.065f);}
-                }else if(d.shape[i] is SphereCollider ball){ball.radius=.1f*slim;ball.center=new Vector3(0,.08f,.01f);}
+                    else{box.size=new Vector3(.09f,.09f,.24f)*slim;box.center=new Vector3(0,-.045f,.065f)*size;}
+                }else if(d.shape[i] is SphereCollider ball){ball.radius=.1f*slim;ball.center=new Vector3(0,.08f,.01f)*size;}
                 else{
                     var cap=(CapsuleCollider)d.shape[i];
                     float radius=(i<6?.075f:i<8?.052f:i<12?.048f:.04f)*slim;
-                    if(i>=12)len+=.15f;                       // the hand goes with the forearm
+                    if(i>=12)len+=.15f*size;                       // the hand goes with the forearm
                     var a=new Vector3(Mathf.Abs(dir.x),Mathf.Abs(dir.y),Mathf.Abs(dir.z));
                     cap.direction=a.x>a.y&&a.x>a.z?0:a.y>a.z?1:2;
                     cap.radius=radius;cap.height=len+radius;cap.center=dir*(len*.5f);
@@ -202,8 +202,8 @@ namespace Amherst
         // ---------------------------------------------------------- start
         // Pose the bodies on the rig as it stands. velocity: the whole person's,
         // on top of what each limb was already doing.
-        void Rag10Activate(Rag10Body r,Rag10Doll d,int female,Vector3 velocity){
-            Rag10Size(d,female);
+        void Rag10Activate(Rag10Body r,Rag10Doll d,int female,Vector3 velocity,float size){
+            Rag10Size(d,female,size);
             var rigTurn=Quaternion.identity;
             for(int i=0;i<d.count;i++){
                 d.now[i]=d.bone[i].position;
@@ -258,7 +258,7 @@ namespace Amherst
             Rag10Body best=null;float oldest=2;
             for(int i=0;i<Rag10Live;i++){
                 var r=rag10[i];
-                if(r.loose||r.rising||r.folk==null)continue;
+                if(r.loose||r.rising||r.folk==null||Guns27Dead(r.folk))continue;
                 if(Valley.Visible(r.doll.hips.position,1.2f)&&r.down<20)continue;
                 if(r.down>oldest){oldest=r.down;best=r;}
             }
@@ -289,7 +289,7 @@ namespace Amherst
             var d=Rag10DollFor(rig);if(d==null)return null;
             r.folk=null;r.hitSpeed=velocity.magnitude;r.hard=false;
             r.skeleton=new Folk9Body(folk9Library,female,rig.body,rig.named);
-            Rag10Activate(r,d,female,velocity);
+            Rag10Activate(r,d,female,velocity,rig.WorldSize);
             if(impulse!=Vector3.zero){
                 int near=0;float best=1e9f;
                 for(int i=0;i<d.count;i++){float m=(d.body[i].worldCenterOfMass-impulseAt).sqrMagnitude;if(m<best){best=m;near=i;}}

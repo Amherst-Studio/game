@@ -651,7 +651,7 @@ namespace Amherst
                     if(!part.moved)continue;
                     part.moved=false;
                     part.copy.subMeshCount=1;
-                    part.copy.vertices=part.rest;part.copy.triangles=part.triangles;Doors18.Split(part.copy,part.copy.name);part.copy.normals=part.flat;
+                    part.copy.vertices=part.rest;part.copy.triangles=part.triangles;part.copy.normals=part.flat;
                     part.copy.RecalculateBounds();part.local=part.copy.bounds;
                     part.filter.sharedMesh=part.stock;
                     part.view.sharedMaterials=part.materials;

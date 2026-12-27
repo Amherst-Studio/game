@@ -34,7 +34,7 @@ namespace Amherst
         }
         string Objective(){
             if(chapter==0&&walking&&AtBeach)
-                return onFootView?"C   Third person    /    P   Photo":"C   First person    /    P   Photo";
+                return onFootView?"C   Third person    /    P   Photo":"C   Camera view    /    P   Photo";
             if(chapter==0&&town.NearShore(player)=="North Beach")
                 return walking?"Follow the path to the sand":"Stop and press F to step out";
             if(chapter==0&&Near(1,102)){

@@ -61,7 +61,10 @@ namespace Amherst {
             if(m.m11!=tree.pose.m11)kept=null;       // already smaller: not the pose that is remembered
             // The hedge and shrubs round houses were sunk for the old leaf cards' sake.
             if(tree.species<18)m.m13+=.06f;
-            Shrub18(k,tree.species>=18?3+tree.species-18:tree.species%3,m,grown,d,kept,n);
+            // Planted yard fronds carry the final prefab transform. Wild fronds
+            // and existing tree-based shrubs still use thicket substitution.
+            Shrub18(k,tree.species>=18?3+tree.species-18:tree.species%3,m,grown,d,kept,n,
+                fitted:tree.yardRoot&&tree.species>=18);
         }
         // Foundation beds (YardCover.cs): kind 0..2 is the house's own shrub.
         void Flora13Bed(int brush,Vector2 p,in Matrix4x4 m,float d){

@@ -32,7 +32,6 @@ namespace Amherst
             metal=Solid(new Color(.51f,.52f,.51f),.5f);
             black=Solid(new Color(.087f,.094f,.088f));
             MakeLenses();
-            for(int i=-8;i<0;i++)visible[i]=new List<Matrix4x4>();
             for(int i=0;i<2;i++){
                 var primitive=GameObject.CreatePrimitive(i==0?PrimitiveType.Cube:PrimitiveType.Cylinder);
                 solids[i]=primitive.GetComponent<MeshFilter>().sharedMesh;
@@ -70,10 +69,13 @@ namespace Amherst
             var pose=parent.localToWorldMatrix*Matrix4x4.TRS(new Vector3(x,y,z),rot,new Vector3(w,id==1?h*.5f:h,d));
             fitting.Add(id==1?-1:surface==metal?-2:-3,pose);
         }
-        void DrawHardware(int id,int count){
-            if(id<=-5)return; // Neighborhood still collects signal poses. Their renderers own drawing.
-            var rp=new RenderParams(id==-3?black:metal){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true};
-            Graphics.RenderMeshInstanced(rp,solids[id==-1?1:0],0,buffer,count);
+        // Posts, arms and cables (-1 and -2 metal, -3 black; -1 round) as ordinary renderers under the block's root. The
+        // poses stay in elements for SolidWorld, which takes a struck one out through PropGone18. Signal heads, lenses and
+        // walk signs stand in SignalHardware.cs.
+        Solid18.Part StandHardware18(Block block,int id,List<Matrix4x4> poses){
+            var mesh=solids[id==-1?1:0];var surface=id==-3?black:metal;
+            return Solid18.Load(block.root.transform,"Road hardware",poses.Count,(home,i)=>
+                Solid18.Stand(home,"Hardware",mesh,surface,poses[i],ShadowCastingMode.On).gameObject);
         }
         void Plate(Transform parent,int id,float y,float width,float height){
             var go=Make(parent,"Plate",Face(id),print);

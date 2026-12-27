@@ -125,7 +125,7 @@ namespace Amherst {
             Debug.Log($"AMHERST light ready: player lenses {lenses}, fleet lamp shapes {lampFleetHead.Length}, player beam 1, cookie {lampCookie.width}px peak {lampBeamCandela:F0} cd");
             return true;
         }
-        const float LampPitch=6,LampCone=84,LampFacingCap=6;
+        const float LampPitch=6,LampCone=84,LampFacingCap=3;   // at 6 people and animals in the beam burned out to white
         const float LampHeight=2.6f;
         Light MakeBeam(string name,Transform parent,Vector3 local,float range){
             var go=new GameObject(name);
@@ -157,21 +157,20 @@ namespace Amherst {
                 float r=Mathf.Min(reach,dir.y<-.001f?LampHeight/-dir.y:reach);
                 var flat=new Vector2(dir.x,dir.z);
                 flat=flat.sqrMagnitude>1e-8f?flat.normalized:Vector2.up;
-                float along=flat.y*r,across=flat.x*r;
-                if(dir.y<-.001f&&LampHeight/-dir.y>reach){
-                    // Beyond the reach of the peak the same ray keeps lighting farther road.
-                    along=flat.y*LampHeight/-dir.y;across=flat.x*LampHeight/-dir.y;
-                }
+                // Beyond the reach of the peak the same ray keeps lighting farther road. From 42 m up to the cutoff the beam
+                // stays the same: it ended there before, and every wall showed a black stripe with a bright wedge above it.
+                float meets=dir.y<-.001f?Mathf.Min(LampHeight/-dir.y,42):42;
+                float along=flat.y*meets,across=flat.x*meets;
                 float wide=2.4f+along*.17f;
                 float off=(across-.4f)/wide;
-                float road=Mathf.SmoothStep(0,1,(along-2)/7)*(along<12?1:Mathf.Pow(12/along,.9f))*(1-Mathf.SmoothStep(0,1,(along-42)/28))*Mathf.Exp(-off*off*1.1f);
+                float road=Mathf.SmoothStep(0,1,(along-2)/7)*(along<12?1:Mathf.Pow(12/along,.9f))*Mathf.Exp(-off*off*1.1f);
                 float candela=road*r*r*r/LampHeight;
                 candela*=Mathf.Min(1,LampFacingCap*LampHeight/Mathf.Max(r,.1f));
                 // Soft low beam cutoff, kicked up a little toward the right kerb.
                 float edge=-.35f+Mathf.SmoothStep(0,1,(side-1)/7)*1.7f;
                 float below=1-Mathf.SmoothStep(0,1,(up-edge+.5f)/1.1f);
                 float spill=420*(.68f/LampHeight)*Mathf.Exp(-side*side/900)*(1-Mathf.SmoothStep(0,1,(up-1)/9));
-                candela=candela*below+spill*(1-below);
+                candela=Mathf.Max(candela*below,spill);
                 values[j*size+i]=candela;
                 if(candela>peak)peak=candela;
             }
@@ -262,12 +261,16 @@ namespace Amherst {
             Vector3 front=touring?new Vector3(.677f,.610f,2.045f):new Vector3(.636f,.656f,2.27f);
             Vector3 rear=touring?new Vector3(.765f,.870f,-1.91f):new Vector3(.66f,.718f,-1.93f);
             Vector3 white=touring?new Vector3(.325f,.560f,-2.09f):new Vector3(.32f,.705f,-1.99f);
+            // A street car: its own lamps. After dark TrafficLamps lights it with the others.
+            bool street=street13Other&&!walking,lit=street&&Mathf.Max(night,foul?.45f:0)>.01f;
+            if(street){front=lampFleetHead[street13Type];rear=lampFleetTail[street13Type];white=rear-new Vector3(.12f,.08f,0);}
             var ahead=rotation;var behind=rotation*Quaternion.Euler(0,180,0);
             bool drawn=car.gameObject.activeInHierarchy;
             for(int s=-1;s<=1&&drawn;s+=2){
-                if(lampHeadOn&&!Crash8LampBroken(s))lampGlowHead.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(front.x*s,front.y,front.z)),ahead,Vector3.one*.9f));
+                if(lampHeadOn&&!lit&&!Crash8LampBroken(s))lampGlowHead.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(front.x*s,front.y,front.z)),ahead,Vector3.one*.9f));
                 var at=pose.MultiplyPoint3x4(new Vector3(rear.x*s,rear.y,rear.z));
-                if(lampBrakeOn)lampGlowBrake.Add(Matrix4x4.TRS(at,behind,Vector3.one*.9f));
+                if(lit){}
+                else if(lampBrakeOn)lampGlowBrake.Add(Matrix4x4.TRS(at,behind,Vector3.one*.9f));
                 else if(lampTailOn)lampGlowTail.Add(Matrix4x4.TRS(at,behind,Vector3.one*.9f));
                 if(lampReverseOn)lampGlowReverse.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(white.x*s,white.y,white.z)),behind,Vector3.one));
                 bool blink=(lampHazards||lampTurn==s)&&Mathf.Repeat((Valley.Time-lampBlinkFrom)*1.5f,1)<.55f;

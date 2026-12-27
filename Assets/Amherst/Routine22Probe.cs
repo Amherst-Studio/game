@@ -1,0 +1,343 @@
+#if AMHERST_TESTS
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    // -amherstTest -detail -routine22Probe   [AMHERST_SHOTS_DIR=...]
+    // As with Events16, ownTests leaves the harness in sole control of the player.
+    public sealed class Routine22Probe : MonoBehaviour
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot22()
+        {
+            if (Valley.Has("-routine22Probe"))
+                new GameObject("Town routine probe").AddComponent<Routine22Probe>();
+        }
+
+        IEnumerator Start()
+        {
+            for (int i=0;i<3600;i++)
+            {
+                var game=Homecoming.Game;
+                if (game!=null && game.Events16Alive)
+                {
+                    yield return game.RunRoutineProbe22();
+                    yield break;
+                }
+                yield return null;
+            }
+            Debug.LogError("PROBE FAIL routine22 startup timeout");
+            Application.Quit(3);
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        int routineFailures22;
+        string pictures22;
+        void Check22(bool pass,string label,string detail="")
+        {
+            if (!pass) routineFailures22++;
+            Debug.Log((pass?"PROBE PASS ":"PROBE FAIL ")+"routine22 "+label+" "+detail);
+        }
+        internal IEnumerator RunRoutineProbe22() => ShotGuard(RoutineProbe22());
+
+        IEnumerator Picture22(string name)
+        {
+            if (pictures22==null) yield break;
+            yield return null;
+            yield return Shot(Path.Combine(pictures22,"routine22-"+name));
+        }
+        IEnumerator Visit22(Vector2 p,int day,float hour,int sky=0)
+        {
+            ReleaseCamera();
+            missions13Day=routineFallbackDay22=day;
+            routineLastHour22=missions13Hour=hour;
+            missions13ClockWait=0;
+            Valley.RequestHour(hour,true); Valley.RequestWeather(sky,true);
+            yield return null;
+            Place(p,0);
+            walking=true; bodyAngle=0; speed=0;
+            ParkAside(p+Vector2.right*35,Vector2.up);
+            for (int i=0;i<480 && (i<15 || town.Queued>0);i++) yield return null;
+            FolkReset();
+            for (int i=0;i<24;i++) yield return null;
+        }
+        int Count22(int mask,bool moving=false)
+        {
+            int n=0;
+            foreach (var f in folks)
+                if (f.alive && (mask==0 || (f.wear&mask)!=0) && (!moving || f.vel.sqrMagnitude>.16f)) n++;
+            return n;
+        }
+        int Runners22()
+        {
+            int n=0;
+            foreach (var f in folks) if (f.alive && f.jogger && (f.wear&Worker22)==0) n++;
+            return n;
+        }
+        // A camera cut greater than 45 m clears the walk simulation. Come
+        // round to the subject in small steps so its actual identity survives.
+        IEnumerator RoutineWatch22(Vector2 eye,Vector2 target,float height=2.5f)
+        {
+            for (int i=0;i<8;i++)
+            {
+                Vector2 p=Vector2.MoveTowards(FolkEye,eye,30);
+                HoldCamera(data.World(p,height),data.World(target,1),56);
+                yield return null;
+                if ((p-eye).sqrMagnitude<.01f) break;
+            }
+            yield return null;
+        }
+
+        IEnumerator RoutineProbe22()
+        {
+            if (!testing || !folkReady || !Living || !StreetLife)
+            {
+                Check22(false,"requires -amherstTest -detail with people and traffic");
+                Application.Quit(3); yield break;
+            }
+            Check22(RoutineOn22,"routines active");
+            page=0; mute=true;
+            float capture=Time.captureDeltaTime;
+            Time.captureDeltaTime=.05f;
+            RenderTexture owned=null, previous=lens.targetTexture;
+            var folder=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
+            if (!string.IsNullOrWhiteSpace(folder) && !Valley.Headless)
+            {
+                pictures22=Directory.CreateDirectory(folder).FullName;
+                if (!auditTarget) { owned=auditTarget=new RenderTexture(1600,900,24); lens.targetTexture=auditTarget; }
+            }
+            var campus=new Vector2(-998,140);
+            var centre=new Vector2(-389.5f,1568);
+            yield return Visit22(campus,0,9.5f);
+            int quiet=Count22(0,true);
+            foreach (float hour in new[]{9+50/60f,10f})
+            {
+                yield return Visit22(campus,0,hour);
+                int moving=Count22(0,true), students=Count22(Student22,true);
+                Check22(students>=3 && moving>quiet,"campus wave",$"{hour:F2} moving={moving} baseline={quiet} students={students}");
+                yield return Picture22(hour<10?"ten-to":"on-hour");
+            }
+            yield return Visit22(centre,1,11);
+            // The old fixed place is inside a wall since the streets have their real widths.
+            if (ProbePavement22(centre,out var walk22,out _)) { centre=walk22; yield return Visit22(centre,1,11); }
+            int before=folkAlive;
+            yield return Visit22(centre,1,12.25f);
+            int lunch=folkAlive;
+            Check22(lunch>before && Count22(Lunch22,true)>2,"downtown lunch",$"{before} to {lunch}");
+            yield return Picture22("lunch");
+            yield return Visit22(centre,1,1.25f);
+            Check22(folkAlive<lunch/3 && folkTarget<=2,"after midnight",$"alive={folkAlive} target={folkTarget}");
+            yield return Visit22(campus,1,7.5f);
+            int dogs=Count22(Dog22,true), runners=Runners22();
+            Check22(runners>0 && dogs>0,"early exercise",$"runners={runners} dogs={dogs}");
+            foreach (var f in folks) if (f.alive && (f.wear&Dog22)!=0)
+            {
+                yield return RoutineWatch22(f.map+Direction(f.heading)*6+Vector2.right*2,f.map,1.6f);
+                Check22(!FolkOnRoad(f.dog22) && !town.InBuilding(f.dog22) &&
+                    (f.dog22-f.map).sqrMagnitude<2.5f*2.5f && (Valley.Headless || dogDrawn22>0),
+                    "dog beside walker on clear ground");
+                yield return Picture22("morning"); break;
+            }
+            yield return Visit22(centre,1,18);
+            Check22(Count22(Stroll22,true)>0 && Count22(Dog22)>0 && Runners22()>0,"evening walkers and runners");
+            yield return Picture22("evening");
+            Valley.RequestWeather(2,true);
+            for (int k=0;k<65;k++) yield return null;
+            Check22(Valley.Weather==2 && Count22(Stroll22)==0 && Runners22()==0,"rain ends exercise",
+                $"strollers={Count22(Stroll22)} joggers={Runners22()}");
+            yield return Picture22("rain");
+
+            // Approach from the south with the lawn behind the camera.
+            yield return Visit22(new Vector2(-357,1630),5,9);
+            for (int k=0;k<75;k++) yield return null;
+            int open=0;
+            foreach (var stall in market22) if (stall.open && stall.vendor!=null && stall.vendor.alive) open++;
+            yield return RoutineWatch22(new Vector2(-365,1638),new Vector2(-354,1650));
+            Check22(open>=2 && (Valley.Headless || stallDrawn22>0),"Saturday market",$"staffed={open} drawn={stallDrawn22}");
+            yield return Picture22("common");
+            yield return SampleCost22("Saturday market");
+            yield return Visit22(campus,6,9);
+            bool empty=true;
+            foreach (var stall in market22) if (stall.open) empty=false;
+            Check22(empty && !Now22.Market,"market retired after teleport");
+
+            yield return Cost22("campus",campus,10);
+            yield return Cost22("service search",new Vector2(660,-1045),9.25f);
+            // Isolate each live route from the other scheduled dispatches.
+            search22=10000;
+            foreach (var round in rounds22) yield return RoundProbe22(round);
+            ReleaseCamera();
+            Time.captureDeltaTime=capture;
+            if (owned)
+            {
+                lens.targetTexture=previous;
+                auditTarget=null;
+                owned.Release();
+                Destroy(owned);
+            }
+            Check22(Valley.Headless||draw22?.Exhausted==false,"all routine props fit in the pool");
+            Check22(routineFailures22==0,"complete",$"failures={routineFailures22}");
+            Application.Quit(routineFailures22==0?0:3);
+        }
+
+        IEnumerator Cost22(string place,Vector2 p,float hour)
+        {
+            yield return Visit22(p,0,hour);
+            yield return SampleCost22(place);
+        }
+
+        IEnumerator SampleCost22(string place)
+        {
+            for (int k=0;k<100;k++) yield return null;
+            routineMeasuring22=true;
+            for (int k=0;k<10;k++) yield return null;
+            routineTicks22=routineBytes22=0;
+            const int samples=240;
+            bool bounded=true;
+            for (int k=0;k<samples;k++)
+            {
+                yield return null;
+                bounded &= folkAlive<=FolkCapacity && traffic.Count<=PoolCars &&
+                    Valley.WalkerCount==folkAlive && Valley.CarCount==traffic.Count;
+            }
+            routineMeasuring22=false;
+            double ms=routineTicks22*1000.0/System.Diagnostics.Stopwatch.Frequency/samples;
+            Check22(bounded && ms>0 && ms<.2 && routineBytes22==0,place+" cost and pool limits",
+                $"mean={ms:F4}ms allocated={routineBytes22}B frames={samples} folk={folkAlive} cars={traffic.Count}");
+        }
+
+        // Search the real resident cells and their props. The probe controls
+        // time and the approach road. No synthetic bin, door, speed or walker.
+        bool ProbeDispatch22(Round22 r,int k,out Neighbor follower)
+        {
+            follower=null;
+            int offset=k%9;
+            var cell=Cell(player)+new Vector2Int(offset%3-1,offset/3-1);
+            r.pick=k;
+            if (r.duty==Duty22.Refuse)
+            {
+                int n=Fixtures22(cell);
+                if (n==0 || !RoadNear(bins22[(k/9)%n],out var road)) return false;
+                missions13Day=routineFallbackDay22=CollectionDay22(road);
+            }
+            if (!Due22(r.duty,Now22) || !Candidate22(r,cell,out var s)) return false;
+            int to=0;
+            Vector2 start=default;
+            if (r.duty==Duty22.Bus && (!Approach22(s,56,out to,out start) || trafficTarget<2)) return false;
+            if (!Dispatch22(r,s)) return false;
+            if (r.duty!=Duty22.Bus) return true;
+            follower=SpawnAt(data.roads[s.road],s.step,to,start,true,false);
+            if (follower!=null) return true;
+            traffic.Remove(r.car); EndRound22(r);
+            return false;
+        }
+
+        IEnumerator RoundProbe22(Round22 r)
+        {
+            bool bus=r.duty==Duty22.Bus, refuse=r.duty==Duty22.Refuse, mail=r.duty==Duty22.Mail;
+            float hour=bus?7.5f:refuse?6.5f:mail?9.5f:13.25f;
+            var sites=bus ? new[]{new Vector2(283,1523),new Vector2(-1370,1725),new Vector2(-460,-197)} :
+                new[]{new Vector2(660,-1045),new Vector2(-179,676),new Vector2(265,1540),
+                    new Vector2(-186,1321),new Vector2(-511,1693)};
+            bool stopped=false,success=false,ground=true,ran=false,queued=false,visible=false;
+            int visits=mailboxVisits22,parcels=deliveries22,collections=pickupStops22;
+            int attempts=0;
+            foreach (var at in sites)
+            {
+                yield return Visit22(at,1,hour);
+                int wait=0;
+                while (kerbside!=null && !kerbside.Idle(player) && wait++<480) yield return null;
+                // Keep the street out of sight while setting up, then turn to
+                // the working vehicle. Use the real traffic planner and brakes.
+                HoldCamera(data.World(at,3),data.World(at+Vector2.up,24),42);
+                yield return null;
+                SolidClear(); traffic.Clear();
+                spawnClock=streamClock=60;
+                Neighbor follower=null;
+                bool started=false;
+                for (int k=0;k<540 && !started;k++)
+                {
+                    if (k%9==0) yield return null;
+                    started=ProbeDispatch22(r,k,out follower);
+                }
+                spawnClock=streamClock=0;
+                if (!started) continue;
+                attempts++;
+                // Require one complete attempt. Never assemble a pass from a
+                // partial stop at one site and a different courier at another.
+                stopped=ran=queued=visible=false;
+                visits=mailboxVisits22; parcels=deliveries22; collections=pickupStops22;
+                var stop=r.stop;
+                if (refuse)
+                {
+                    int scheduled=RoutineDay22;
+                    missions13Day=routineFallbackDay22=(scheduled+1)%5;
+                    bool wrongDay=Locate22(stop.target,r.duty,out _);
+                    missions13Day=routineFallbackDay22=scheduled;
+                    Check22(!wrongDay,"skip this bin on another weekday");
+                }
+                bool picture=false;
+                blinkMask22=drawnBuses22=0;
+                routineTicks22=routineBytes22=0;
+                int firstFrame=Valley.Frame;
+                routineMeasuring22=true;
+                for (int k=0;k<800 && r.HasCar;k++)
+                {
+                    if (r.parked && r.car.speed<.1f && (r.car.position-stop.centre).sqrMagnitude<2.25f)
+                        stopped=true;
+                    if (r.HasWorker)
+                    {
+                        var f=r.worker;
+                        ground &= !FolkOnRoad(f.map) && !town.InBuilding(f.map) &&
+                            Mathf.Abs(f.lift-Lift22(f.map))<.23f && GroundKind(f.map)!=Valley.Ground.Water;
+                        ran |= f.vel.magnitude>1.95f;
+                        visible |= bus && f.scale<.92f && f.state==FolkState.Standing && (f.wear&Pack22)!=0;
+                    }
+                    if (bus && r.car.flash22 && follower!=null && traffic.Contains(follower))
+                    {
+                        float gap=Vector2.Dot(r.car.lane-follower.lane,r.car.forward);
+                        queued |= gap>8 && gap<13 && follower.speed<.15f && follower.braking;
+                    }
+                    if (!picture && r.parked && (!r.Driver || r.HasWorker))
+                    {
+                        var eye=stop.centre-RoutineRight22(stop.forward)*10-stop.forward*10;
+                        yield return RoutineWatch22(eye,r.Driver?(stop.wait+stop.first)*.5f:stop.centre,3);
+                        yield return Picture22(r.duty.ToString());
+                        picture=true;
+                    }
+                    success=stopped && (bus ? queued && visible && (Valley.Headless || blinkMask22==3 && drawnBuses22>0) :
+                        refuse ? pickupStops22>collections && CollectionDay22(data.Nearest(town.Tile(stop.target),stop.target))==RoutineDay22 :
+                        mail ? mailboxVisits22-visits>=2 && r.leg>=2 :
+                        deliveries22>parcels && ran && (drops22[(nextDrop22+drops22.Length-1)%drops22.Length].map-stop.box).sqrMagnitude<.01f);
+                    if (success) break;
+                    yield return null;
+                }
+                routineMeasuring22=false;
+                int frames=Valley.Frame-firstFrame;
+                if (frames>=30)
+                {
+                    double mean=routineTicks22*1000.0/System.Diagnostics.Stopwatch.Frequency/frames;
+                    Check22(mean>0 && mean<.2 && routineBytes22==0,r.duty+" active cost",
+                        $"mean={mean:F4}ms allocated={routineBytes22}B frames={frames}");
+                }
+                if (success && r.duty==Duty22.Delivery)
+                {
+                    yield return RoutineWatch22(stop.first-RoutineRight22(stop.forward)*3+stop.forward*2,stop.box,1.45f);
+                    yield return Picture22("doorstep");
+                }
+                if (r.car!=null) EndRound22(r);
+                if (success) break;
+            }
+            Check22(success && ground,r.duty+" street round",
+                $"attempts={attempts} stopped={stopped} ground={ground} bins={pickupStops22-collections} boxes={mailboxVisits22-visits} "+
+                $"parcels={deliveries22-parcels} run={ran} child={visible} queued={queued} blink={blinkMask22}");
+        }
+    }
+}
+#endif

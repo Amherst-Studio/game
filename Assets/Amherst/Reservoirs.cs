@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 
 namespace Amherst
 {
-    // Each water body has one physical elevation. Coast pages are indexed on
+    // Lakes use one elevation. The river follows a shallow plane. Pages use
     // the global 3 m terrain grid, never on the camera or the visible cells.
     public sealed partial class Reservoirs
     {
@@ -19,8 +19,12 @@ namespace Amherst
         sealed class Page {
             public int body;
             public byte[] coast;
+            public short[] riverGrade,streamLevel;
         }
         readonly float[] levels;
+        readonly float riverSlope;
+        int RiverId=>levels.Length-1;
+        float Level(int id,float south)=>id==RiverId?levels[id]+riverSlope*south:levels[id];
         readonly Page[] index=new Page[Width*Height];
         internal readonly List<Sector> sectors=new List<Sector>();
 
@@ -30,9 +34,9 @@ namespace Amherst
             using var r=new BinaryReader(gz);
             if(r.ReadInt32()!=0x314B414C)throw new InvalidDataException("Lake header");
             int bodies=r.ReadInt32(),pages=r.ReadInt32(),count=r.ReadInt32();
-            if(bodies<1||bodies>255||pages<1||pages>index.Length||count<1||count>index.Length)
+            if(bodies<1||bodies>=255||pages<1||pages>index.Length||count<1||count>index.Length)
                 throw new InvalidDataException("Lake counts");
-            levels=new float[bodies+1];
+            levels=new float[bodies+2];
             for(int i=1;i<=bodies;i++)levels[i]=r.ReadSingle();
             for(int j=0;j<pages;j++){
                 int x=r.ReadInt16()+72,z=r.ReadInt16()+59,body=r.ReadByte();
@@ -65,6 +69,105 @@ namespace Amherst
                 sectors.Add(mesh);
             }
             if(gz.ReadByte()!=-1)throw new InvalidDataException("Extra water data");
+
+            using var river=File.OpenRead(Path.Combine(root,"riverbanks.bin"));
+            using var stream=new GZipStream(river,CompressionMode.Decompress);
+            using var banks=new BinaryReader(stream);
+            if(banks.ReadInt32()!=0x31564952)throw new InvalidDataException("River header");
+            levels[RiverId]=banks.ReadSingle();
+            riverSlope=banks.ReadSingle();
+            int tiles=banks.ReadInt32(),meshes=banks.ReadInt32();
+            if(!float.IsFinite(levels[RiverId])||!(riverSlope<0&&riverSlope>-.00012f)||
+                tiles<1||tiles>index.Length||meshes<1||meshes>index.Length)
+                throw new InvalidDataException("River profile");
+            for(int k=0;k<tiles;k++)RiverPage(banks);
+            for(int k=0;k<meshes;k++)RiverSector(banks);
+            if(stream.ReadByte()!=-1)throw new InvalidDataException("Extra river data");
+
+            using var file=File.OpenRead(Path.Combine(root,"streams.bin"));
+            using var channels=new GZipStream(file,CompressionMode.Decompress);
+            using var flow=new BinaryReader(channels);
+            if(flow.ReadInt32()!=0x314B5242)throw new InvalidDataException("Stream header");
+            int areas=flow.ReadInt32(),patches=flow.ReadInt32();
+            if(areas<1||areas>index.Length||patches<1||patches>areas)
+                throw new InvalidDataException("Stream counts");
+            for(int k=0;k<areas;k++)StreamPage(flow);
+            for(int k=0;k<patches;k++)RiverSector(flow,true);
+            if(channels.ReadByte()!=-1)throw new InvalidDataException("Extra stream data");
+        }
+
+        // Smaller channels descend too quickly for a single river plane.
+        // Levels are signed centimetres above the same local datum as the
+        // terrain. The original road grade and bed are left in place.
+        void StreamPage(BinaryReader reader){
+            int x=reader.ReadInt16()+72,z=reader.ReadInt16()+59;
+            if((uint)x>=Width||(uint)z>=Height||index[x+z*Width]!=null)
+                throw new InvalidDataException("Stream page");
+            const int nodes=Side*Side;
+            var coast=reader.ReadBytes(nodes);
+            var heights=reader.ReadBytes(nodes*2);
+            if(coast.Length!=nodes||heights.Length!=nodes*2)throw new EndOfStreamException("Stream grid");
+            var page=index[x+z*Width]=new Page{coast=new byte[nodes*3],streamLevel=new short[nodes]};
+            Buffer.BlockCopy(heights,0,page.streamLevel,0,heights.Length);
+            for(int i=0;i<nodes;i++)page.coast[i*3+1]=coast[i];
+        }
+
+        float StreamNode(int i,int j){
+            var page=Find(i,j);
+            if(page?.streamLevel==null)throw new InvalidDataException("Missing stream level");
+            return page.streamLevel[Offset(i,j)/3]*.01f;
+        }
+        float StreamHeight(Vector2 p){
+            float x=(p.x+10800)/3,z=(p.y+9300)/3;
+            int i=(int)x,j=(int)z;
+            float u=x-i,v=z-j;
+            float a=StreamNode(i+1,j),b=StreamNode(i,j+1);
+            return u+v<=1 ? StreamNode(i,j)*(1-u-v)+a*u+b*v :
+                StreamNode(i+1,j+1)*(u+v-1)+a*(1-v)+b*(1-u);
+        }
+
+        void RiverPage(BinaryReader reader){
+            int x=reader.ReadInt16()+72,z=reader.ReadInt16()+59;
+            if((uint)x>=Width||(uint)z>=Height)throw new InvalidDataException("River page");
+            int key=x+z*Width;
+            var page=index[key];
+            if(page!=null&&(page.body!=0||page.riverGrade!=null))
+                throw new InvalidDataException("Overlapping river page");
+            const int nodes=Side*Side;
+            var shore=reader.ReadBytes(nodes);
+            var grades=reader.ReadBytes(nodes*2);
+            if(shore.Length!=nodes||grades.Length!=nodes*2)throw new EndOfStreamException("River bank");
+            bool fresh=page==null;
+            if(fresh)index[key]=page=new Page{coast=new byte[nodes*3]};
+            page.riverGrade=new short[nodes];
+            Buffer.BlockCopy(grades,0,page.riverGrade,0,grades.Length);
+            for(int i=0;i<nodes;i++){
+                int offset=i*3;
+                // A few pages also contain the estuary. Retain its existing
+                // surface, depth and collision mask throughout its shore band.
+                if(!fresh&&(sbyte)page.coast[offset+1]>-127)continue;
+                if(page.riverGrade[i]< -4400||page.riverGrade[i]>750)throw new InvalidDataException("River grade");
+                page.coast[offset]=(sbyte)shore[i]>-127||page.riverGrade[i]!=0?(byte)RiverId:(byte)0;
+                page.coast[offset+1]=shore[i];
+            }
+        }
+
+        void RiverSector(BinaryReader reader,bool tributary=false){
+            int v=reader.ReadInt32(),n=reader.ReadInt32();
+            if(v<3||v>65535||n%3!=0||n<3||n>v*9)throw new InvalidDataException("River patch");
+            var mesh=new Sector{points=new Vector3[v],indices=new int[n]};
+            for(int j=0;j<v;j++){
+                float x=reader.ReadSingle(),south=reader.ReadSingle();
+                if(!float.IsFinite(x+south))throw new InvalidDataException("River position");
+                float y=tributary?StreamHeight(new Vector2(x,south)):Level(RiverId,south);
+                mesh.points[j]=new Vector3(x,y,-south);
+            }
+            for(int j=0;j<n;j++){
+                int id=reader.ReadUInt16();
+                if(id>=v)throw new InvalidDataException("River index");
+                mesh.indices[j]=id;
+            }
+            sectors.Add(mesh);
         }
 
         public bool Nearby(Vector2Int cell){
@@ -86,6 +189,7 @@ namespace Amherst
             if(page.body!=0)return levels[page.body]-2.2f;
             var raw=page.coast;
             int offset=Offset(i,j),id=raw[offset];
+            if(id==RiverId)return y+page.riverGrade[offset/3]*.001f;
             if(id==0||raw[offset+2]==0)return y;
             float d=(sbyte)raw[offset+1]*.1f,level=levels[id];
             // The subaqueous slope is an art choice. The upper bank fades

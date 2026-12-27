@@ -13,6 +13,7 @@ namespace Amherst
         // A smaller body sits this much further forward and higher for each part of its height it lost,
         // so that the hands still reach the wheel and the eyes see over it.
         public const float SeatForward=.8f,SeatUp=.6f;
+        internal static Vector3 SeatShift(float size)=>new Vector3(0,SeatUp,SeatForward)*(1-size);
         // Townspeople are scaled where they are made. Men average 1.78 m and women 1.65 m; each then keeps
         // the crowd's own spread (.91 to 1.075). All four women stand alike before it: less would put someone under 1.50 m.
         static readonly (string name,float made,float stands)[] bodies={

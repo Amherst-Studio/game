@@ -30,6 +30,7 @@ namespace Amherst {
         void GearboxStep(float step,float u,float pedal,bool brakes){
             var set=Gears;
             float v=Mathf.Abs(u),press=Mathf.Abs(pedal);
+            float wait=ShiftGap;ShiftDrive21(ref v,ref wait);
             gear=Mathf.Min(gear,set.top.Length);
             shiftAge+=step;shiftCut=Mathf.Max(0,shiftCut-step);
             // The box listens to a settled pedal, so feathering the key does not make it hunt.
@@ -40,7 +41,7 @@ namespace Amherst {
                 // At a standstill the box simply waits in first: not a shift.
                 if(gear!=1&&v<1)gear=1;
                 else if(gear<1)gear=1;
-            }else if(shiftAge>=ShiftGap){
+            }else if(shiftAge>=wait){
                 float drive=demand;
                 float up=Mathf.Lerp(set.cruiseUp,set.redline*.91f,drive);
                 float now=set.redline*v/set.top[gear-1];
@@ -78,8 +79,8 @@ namespace Amherst {
             ResetSway();ResetSeat();
             Debug.Log($"AMHERST carfeel ready: {coupeGears.top.Length} coupe gears, {gtGears.top.Length} GT gears, 3 views, look back Q");
         }
-        partial void CarFeelLoad(Valley.Store s){cockpit=s.GetBool("carfeel.cockpit");}
-        partial void CarFeelSave(Valley.Store s){s.SetBool("carfeel.cockpit",cockpit);}
+        partial void CarFeelLoad(Valley.Store s){cockpit=s.GetBool("carfeel.cockpit");chase33=s.GetInt("view.drive");if(chase33<0||chase33>ViewLow&&chase33!=ViewCinema)chase33=0;stroll33=Mathf.Clamp(s.GetInt("view.foot"),0,2);}
+        partial void CarFeelSave(Valley.Store s){s.SetBool("carfeel.cockpit",cockpit);s.SetInt("view.drive",chase33);s.SetInt("view.foot",stroll33);}
         partial void CarFeelTorque(float gas,float forwardSpeed,bool handbrake,ref float torque,ref float brake){
             if(!feelReady)return;
             var set=Gears;
@@ -106,7 +107,6 @@ namespace Amherst {
         partial void CarFeelTick(float dt){
             if(!feelReady)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
-            ViewKeys();
             Untilt();
             if(!motoring){
                 float pedal=cruise&&!walking?.3f:0;

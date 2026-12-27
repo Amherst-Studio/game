@@ -27,10 +27,8 @@ public static class BuildWindows
             PlayerSettings.SetUseDefaultGraphicsAPIs(Target,false);
             PlayerSettings.SetGraphicsAPIs(Target,new[]{GraphicsDeviceType.Direct3D12,GraphicsDeviceType.Direct3D11});
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,ScriptingImplementation.Mono2x);
-            // As in BuildAmherst.cs: the built-in tests are only in a player that asks for them.
-            bool tests=System.Environment.GetEnvironmentVariable("AMHERST_TESTS")=="1";
             report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
-                extraScriptingDefines=tests?new[]{"AMHERST_TESTS"}:null,
+                extraScriptingDefines=BuildAmherst.Tests23?new[]{"AMHERST_TESTS"}:null,
                 scenes=scenes,locationPathName=Path.GetFullPath(Output),
                 target=Target,options=BuildOptions.CompressWithLz4
             });

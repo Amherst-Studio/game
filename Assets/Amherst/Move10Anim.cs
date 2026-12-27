@@ -23,7 +23,8 @@ namespace Amherst
         // A small hop or a rolled-out landing taken at speed: the stride carries on through it.
         bool Move10Running=>m10State==M10.Roll||m10State==M10.Land&&m10Impact<.5f&&m10InDir.sqrMagnitude>.01f&&m10Vel.sqrMagnitude>4;
 
-        // Call after posing: when the clip changes, the body turns from the old pose into the new one.
+        // Between clips and the moves placed by hand (climbing, hanging: a key of their own), where no clip can be faded:
+        // the body turns from the old pose into the new one. Clips fade into each other in Folk9Fade.
         void Move10Ease(Folk9Body body,int key,float seconds,float dt){
             var joints=body.joints;
             if(key!=m10EaseKey){
@@ -77,7 +78,7 @@ namespace Amherst
             m10LandTime=9;
             float t=Mathf.Clamp01(m10Time/Mathf.Max(.05f,m10Length));
             var F=walker.forward;var R=walker.right;var U=Vector3.up;var O=walker.position;
-            var pose=folk9Me;pose.Begin();
+            var pose=folk9Me;pose.Begin(true);
             float rise=0,seconds=.16f;int key=(int)m10State;
             var fall=set["fall_loop"];
             switch(m10State){
@@ -118,13 +119,15 @@ namespace Amherst
                     pose.Add(fall,m10Time/fall.length,1);
                     break;
             }
+            folk9Fade.Blend(pose,key,seconds,dt);
             pose.Apply(body);
             rig.body.localPosition=Vector3.zero;
             rig.body.position+=U*rise;
             Swim21Carry(rig,dt);
-            if(m10State==M10.Mantle||m10State==M10.Vault&&m10Over)Move10Climbing(rig,O,F,R,U,.94f*body.ratio*Stature27.Worn(body.rig),m10State==M10.Vault?t*1.2f:t);
-            else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio*Stature27.Worn(body.rig),m10State==M10.Hang?1:t);
-            Move10Ease(body,key,seconds,dt);
+            if(m10State==M10.Mantle||m10State==M10.Vault&&m10Over)Move10Climbing(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Vault?t*1.2f:t);
+            else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Hang?1:t);
+            bool placed=m10State==M10.Mantle||m10State==M10.Vault&&m10Over||m10State==M10.Lower||m10State==M10.Hang;
+            Move10Ease(body,placed?key:0,seconds,dt);
             return true;
         }
         const float M10VaultFrom=.05f,M10VaultTo=.75f,M10VaultHeight=1.24f,M10VaultHop=.4f;   // measured on the clip
