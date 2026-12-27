@@ -19,7 +19,8 @@ namespace Amherst
 
         const float M10Radius=.24f,M10Step=.42f,M10Gravity=9.81f;
         const float M10WalkSpeed=1.6f,M10JogSpeed=3.6f,M10SprintSpeed=6.2f;
-        const float M10Brake=9f;               // m/s each second, coming to a stand
+        // m/s each second, coming to a stand: a walk ends in one step, a run is braked hard.
+        static float Move10Brake(float speed)=>Mathf.Lerp(5,9,Mathf.InverseLerp(M10WalkSpeed,M10JogSpeed,speed));
 
         // A rag doll, when the system that makes one is present (Rag10).
         partial void Move10Ragdoll(Vector3 velocity,ref bool handled);
@@ -27,7 +28,7 @@ namespace Amherst
         bool move10Known,move10On,move10Live,move10Scripted;
         M10 m10State;
         float m10Y,m10ViewY,m10CamY,m10CamSpeed,m10Vy,m10Peak,m10Time,m10Length,m10Buffer,m10Coyote,m10RunHeld;
-        float m10Impact,m10Fall,m10Stuck,m10SafeWait,m10SafeY,m10Speed;
+        float m10TurnSpeed,m10Impact,m10Fall,m10Stuck,m10SafeWait,m10SafeY,m10Speed;
         Vector2 m10Vel,m10Last,m10Safe,m10From,m10To,m10Dir;
         float m10FromY,m10ToY,m10TopY,m10Depth;
         Vector3 m10Edge,m10LandPoint;
@@ -280,7 +281,7 @@ namespace Amherst
             m10Y=Move10Top(player,Move10Base(player),Move10Base(player)+.3f,.05f);
             m10ViewY=m10CamY=m10Y;m10CamSpeed=0;m10Vy=0;m10Vel=default;m10Speed=0;
             m10Last=player;m10Safe=player;m10SafeY=m10Y;m10HasSafe=true;
-            m10Time=m10Buffer=m10Coyote=m10Stuck=m10RunHeld=0;m10Impact=0;
+            m10Time=m10Buffer=m10Coyote=m10Stuck=m10RunHeld=0;m10Impact=0;m10TurnSpeed=0;
         }
         void Move10Restore(string why){
             m10Resets++;
@@ -378,9 +379,11 @@ namespace Amherst
             want*=Swim21Drag();
             var target=input*want;
             float speed=m10Vel.magnitude;
-            float rate=want<.01f?M10Brake:want<speed-.05f?7f:speed<1.6f?9f:5.5f;
+            float rate=want<.01f?Move10Brake(speed):want<speed-.05f?7f:speed<1.6f?9f:5.5f;
             m10Vel=Vector2.MoveTowards(m10Vel,target,rate*dt);
-            if(pushing)bodyAngle+=Angle(bodyAngle,Heading(input))*Mathf.Min(1,dt*10);
+            // A turn begins and ends softly, and is as quick as before in between.
+            if(pushing)bodyAngle=Mathf.SmoothDampAngle(bodyAngle*Mathf.Rad2Deg,Heading(input)*Mathf.Rad2Deg,ref m10TurnSpeed,.09f,900,dt)*Mathf.Deg2Rad;
+            else m10TurnSpeed=0;
 
             if(m10Buffer>0){
                 m10Buffer=0;
