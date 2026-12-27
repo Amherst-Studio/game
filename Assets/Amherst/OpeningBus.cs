@@ -1,4 +1,3 @@
-#if AMHERST_TESTS
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,7 +15,7 @@ namespace Amherst
 
     // town/tools/pack-school-bus.py preserves the survey model's pivots and separates the
     // folding leaves and axles. All poses use metres relative to the centre of the axles.
-    sealed class ShotTourSchoolBus : IDisposable
+    sealed class OpeningBus : IDisposable
     {
         readonly List<Object> owned=new List<Object>();
         readonly Dictionary<string,Transform> joints=new Dictionary<string,Transform>();
@@ -25,7 +24,7 @@ namespace Amherst
         readonly Transform front,rear;
         readonly AudioSource diesel;
 
-        public ShotTourSchoolBus(Material glass,TownAudio audio){
+        public OpeningBus(Material glass,TownAudio audio){
             root=new GameObject("Amherst · Route 42").transform;
             try{
                 Load(glass);
@@ -124,4 +123,3 @@ namespace Amherst
         }
     }
 }
-#endif

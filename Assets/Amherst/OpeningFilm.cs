@@ -1,4 +1,3 @@
-#if AMHERST_TESTS && AMHERST_SQUAD
 using System.Collections;
 using System.IO;
 using UnityEngine;
@@ -20,6 +19,7 @@ namespace Amherst
             panel.Block(0,0,w,h,0,Color.black);
             if(squad!=null&&squad.frame>=0)
                 panel.Block((w-16*s)/2,(h-9*s)/2,16*s,9*s,0,Color.white,squadScreen);
+            OpeningHint(panel);
         }
 
         void SquadStop(){
@@ -39,7 +39,8 @@ namespace Amherst
 
         IEnumerator SquadIntro(bool check){
             string movie=Path.Combine(Application.streamingAssetsPath,"Amherst","Squad.mp4");
-            if(!File.Exists(movie)){Debug.LogWarning("AMHERST missing Squad.mp4");yield break;}
+            // The film shows friends, so it comes from the private repository. Without it the bus scene follows at once.
+            if(!File.Exists(movie)){Debug.Log("AMHERST opening without the film");yield break;}
             var host=new GameObject("Amherst opening");
             host.transform.SetParent(transform,false);
             squad=host.AddComponent<VideoPlayer>();
@@ -53,7 +54,7 @@ namespace Amherst
             squadScreen.Create();
             squad.targetTexture=squadScreen;
             var track=host.AddComponent<AudioSource>();
-            track.playOnAwake=false;track.spatialBlend=0;track.ignoreListenerPause=true;
+            track.playOnAwake=false;track.spatialBlend=0;track.ignoreListenerPause=true;track.mute=mute;
             squad.audioOutputMode=VideoAudioOutputMode.AudioSource;
             squad.controlledAudioTrackCount=1;
             squad.EnableAudioTrack(0,true);
@@ -64,7 +65,8 @@ namespace Amherst
             AudioListener.pause=true;
             try{
                 squad.Prepare();
-                double mark=Time.realtimeSinceStartupAsDouble,last=-1;
+                double last=-1;
+                float still=0;      // counted in frames, so switching to another app does not end the film
                 bool playing=false;
                 int sample=0;
                 double[] points={2,11,18,66};
@@ -74,17 +76,21 @@ namespace Amherst
                         squad.Play();playing=true;
                         Debug.Log($"AMHERST squad ready {squad.width}x{squad.height} audio={squad.audioTrackCount}");
                     }
-                    double now=Time.realtimeSinceStartupAsDouble;
-                    if(squad.time>last){last=squad.time;mark=now;}
-                    if(now-mark>10){Debug.LogWarning("AMHERST movie stalled");break;}
+                    still+=Mathf.Min(.1f,Time.unscaledDeltaTime);
+                    if(squad.time>last){last=squad.time;still=0;}
+                    if(still>10){Debug.LogWarning("AMHERST movie stalled");break;}
+#if AMHERST_TESTS
                     if(check&&sample<points.Length&&squad.time>=points[sample]){
                         yield return new WaitForEndOfFrame();
                         SchoolFrame(9000+sample++);
                     }
+#endif
                     yield return null;
                 }
                 Debug.Log($"AMHERST squad end {squad.time:F2} samples={sample}");
+#if AMHERST_TESTS
                 if(check)Require(!error&&sample==points.Length&&squad.time>=SquadPictureEnd,"movie playback incomplete");
+#endif
             }finally{
                 AudioListener.pause=wasPaused;
                 Hud.Paint-=SquadPicture;
@@ -95,4 +101,3 @@ namespace Amherst
         }
     }
 }
-#endif

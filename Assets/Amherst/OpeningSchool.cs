@@ -1,4 +1,3 @@
-#if AMHERST_TESTS
 using System.Collections;
 using System.IO;
 using UnityEngine;
@@ -6,8 +5,9 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
-    // Solo opening rehearsal. Use -amherstTest -shotTour -afterSchool with a dedicated
-    // AMHERST_OUTPUT. The game selects its isolated ProgressFile before this shot starts.
+    // The opening: the film, then the school bus. It plays once for every saved game. A new game goes on at the
+    // school, a saved one returns to its place. The pause menu can play it again (Opening.cs).
+    // Test builds: -amherstTest -shotTour -afterSchool, with -schoolCheck, -schoolFilm or -schoolSkip.
     public sealed partial class Homecoming
     {
         // East drop-off curb from scripts/high-drive.mjs. Bay between paint 20067 and 20068.
@@ -33,7 +33,7 @@ namespace Amherst
             float bar=Mathf.Max(0,(h-w/2.22f)*.5f)*(1-SchoolEase(14,17.2f,t));
             panel.Block(0,0,w,bar,0,Color.black);
             panel.Block(0,h-bar,w,bar,0,Color.black);
-            float dark=1-SchoolEase(.28f,1.55f,t);
+            float dark=Mathf.Max(openingDark,1-SchoolEase(.28f,1.55f,t));
             if(dark>0)panel.Block(0,0,w,h,0,new Color(0,0,0,dark));
             float a=SchoolEase(1.26f,1.97f,t)*(1-SchoolEase(4.35f,4.95f,t));
             if(a>0){
@@ -43,6 +43,7 @@ namespace Amherst
                 panel.Word("Amherst Regional High School",x,y+10,616,41,31,new Color(1,.98f,.9f,a),"heavy");
                 panel.Word("AMHERST, MA     /     4:18 PM",x+1,y+55,520,19,13,new Color(1,.99f,.94f,a),"heavy");
             }
+            OpeningHint(panel);
         }
 
         // Keep the wheel contact patches on the road, including the gentle approach grade.
@@ -150,7 +151,7 @@ namespace Amherst
             return data.World(SchoolMap(radius*(1-Mathf.Cos(angle))+Mathf.Max(0,metres-turn-radius*Mathf.PI*.5f),
                 turn+radius*Mathf.Sin(angle)),.012f);
         }
-        void SchoolBusAt(ShotTourSchoolBus bus,float t){
+        void SchoolBusAt(OpeningBus bus,float t){
             float z=SchoolTravel(t);
             float speed=(SchoolTravel(t+.01f)-SchoolTravel(t-.01f))*50;
             float doors=SchoolEase(6.37f,7.15f,t)*(1-SchoolEase(9.83f,10.64f,t));
@@ -188,9 +189,14 @@ namespace Amherst
             Text(distance>5?"Walk to your car":Pad16.Text("F   Get in your car"),61,70,248,32,21,Milk,bold);
         }
 
-        IEnumerator SchoolOpening(){
-            bool film=Valley.Has("-schoolFilm"),check=Valley.Has("-schoolCheck")||film;
-            bool fast=Valley.Has("-schoolSkip");
+        // back: the saved game that the player returns to, or null for a new game.
+        IEnumerator SchoolOpening(Progress back=null){
+            bool film=false,check=false,fast=false;
+#if AMHERST_TESTS
+            film=Valley.Has("-schoolFilm");check=Valley.Has("-schoolCheck")||film;
+            fast=Valley.Has("-schoolSkip");
+            if(openingProbe)fast=false;
+            else if(testing){
             Directory.CreateDirectory(TestFolder);
             // Start() has already restored the actual profile and its navigation.
             // Decide before any staging, including changing the time or placing the car.
@@ -205,6 +211,9 @@ namespace Amherst
                 }
                 while(true)yield return null;
             }
+            }
+#endif
+            float hourBefore=Valley.Hour;int weatherBefore=weather;
             nextSave=float.PositiveInfinity;
             Navigate(-1);
             page=0;inspecting=cockpit=false;
@@ -218,21 +227,19 @@ namespace Amherst
             schoolTime=0;
             cleanFrame=true;
             Hud.Paint+=SchoolTitles;
-            ShotTourSchoolBus bus=null;
+            OpeningBus bus=null;
             var end=new WaitForEndOfFrame();
             try{
                 // Keep loading, rig creation and the first material upload under black.
-                yield return Settle(30);
-                bus=new ShotTourSchoolBus(town.SchoolBusWindows,townAudio);
+                yield return OpeningSettle();
+                bus=new OpeningBus(town.SchoolBusWindows,townAudio);
                 SchoolBusAt(bus,0);
                 for(int i=0;i<8;i++){
                     SchoolActor(0,1f/30);SchoolCamera(0,SchoolTravel(0),0);
                     yield return null;
                 }
                 Debug.Log($"AMHERST school opening ready. Bay {parked}, curb {SchoolPath(SchoolLength)}, hour {Valley.Hour:F2}");
-#if AMHERST_SQUAD
-                if(!film&&!fast)yield return SquadIntro(check);
-#endif
+                if(!film&&!fast&&!OpeningFilmOff)yield return SquadIntro(check);
                 int frame=0,oldShot=-1;
                 float last=-1;
                 Vector3 door=SchoolRoad(0)+SchoolSlope(0)*new Vector3(1.2f,1,2.01f);
@@ -251,18 +258,31 @@ namespace Amherst
                     }
                     Step(7.36f,0);Step(8.03f,1);Step(8.68f,0);Step(9.11f,1);
                     Step(9.62f,0);Step(10.12f,1);Step(10.68f,0);Step(11.23f,1);Step(11.81f,0);
+#if AMHERST_TESTS
                     if(film||check&&frame%12==0){
                         yield return end;
                         SchoolFrame(frame);
                     }
+#endif
+                    if(back!=null)openingDark=SchoolEase(SchoolLength-1.1f,SchoolLength-.15f,t);
                     last=t;frame++;
                     yield return null;
                     schoolTime=check?frame/24f:t+Mathf.Min(.08f,Time.unscaledDeltaTime);
                 }
                 bool skipped=schoolTime<SchoolLength;
-#if AMHERST_SQUAD
                 SquadStop();
-#endif
+                if(back!=null){
+                    // A saved game goes on exactly where it was.
+                    openingDark=1;
+                    bus.Dispose();bus=null;
+                    Valley.RequestHour(hourBefore,true);Valley.RequestWeather(weatherBefore,true);
+                    Place(new Vector2(back.x,back.z),back.heading,back.layer);
+                    if(back.goal>=0&&back.goal<data.stops.Length)Navigate(back.goal);
+                    CutCamera();
+                    yield return OpeningSettle();
+                    OpeningDone();
+                    yield break;
+                }
                 player=lastPose=SchoolPath(SchoolLength);
                 heading=bodyAngle=yaw=Heading(parked-player);pace=runWeight=0;
                 walking=true;
@@ -274,9 +294,9 @@ namespace Amherst
                 P1Resume();
                 Hud.Paint-=I4Paint;
                 Hud.Paint+=SchoolGuidance;
-                nextSave=Time.time+12;
-                Save();
+                OpeningDone();
                 Debug.Log($"AMHERST school handoff skipped={skipped} player={player} car={parked} walking={walking} blocked={town.Blocked(player,.24f)}");
+#if AMHERST_TESTS
                 if(check){
                     Require(walking&&walker.gameObject.activeSelf&&!cleanFrame&&!town.Blocked(player,.24f),"school handoff obstructed");
                     var start=player;
@@ -291,39 +311,41 @@ namespace Amherst
                     }finally{castHeld.Remove(Actions.Legacy(Cmd.Forward));}
                     Require(Vector2.Distance(start,player)>.15f,"walking did not resume");
                     Debug.Log($"AMHERST school walk passed {Vector2.Distance(start,player):F2}m after {frame} film frames");
-                }else{
+                }else
+#endif
+                {
+#if AMHERST_TESTS
                     // Input now comes from the player. Valley.Testing and U4Save retain
                     // the isolated rehearsal profile selected before scene startup.
                     // Leave the live ride log and its retention policy alone.
-                    ride18Off=driveOff=true;
-                    testing=false;
+                    if(testing&&!openingProbe){ride18Off=driveOff=true;testing=false;}
+#endif
                     for(float t=SchoolLength;bus!=null&&t<22;t+=Time.deltaTime){
                         SchoolBusAt(bus,t);
                         yield return null;
                     }
                 }
             }finally{
-                Hud.Paint-=SchoolTitles;
-                cleanFrame=false;
-                P1Resume();
-#if AMHERST_SQUAD
-                SquadStop();
-#endif
+                OpeningEnd();
                 bus?.Dispose();
             }
+#if AMHERST_TESTS
             // The normal shot runner quits after the final picture. Leave live play running.
+            if(Valley.Has("-afterSchool"))
             try{
                 if(!check)while(true)yield return null;
             }finally{
                 Hud.Paint-=SchoolGuidance;
             }
+#endif
         }
 
+#if AMHERST_TESTS
         void SchoolFrame(int frame){
             var image=ScreenCapture.CaptureScreenshotAsTexture();
             try{File.WriteAllBytes(Path.Combine(TestFolder,"school-"+frame.ToString("D4")+".jpg"),image.EncodeToJPG(94));}
             finally{Destroy(image);}
         }
+#endif
     }
 }
-#endif
