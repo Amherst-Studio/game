@@ -128,6 +128,7 @@ namespace Amherst
         // game days: paid, visited, and the day somebody was killed. The rules save the host's column 0.
         readonly int[,] factions28NetPaid=new int[2,Factions28Seats],factions28NetVisit=new int[2,Factions28Seats],factions28NetBlood=new int[2,Factions28Seats];
         bool factions28NetClient,factions28NetShut,factions28NetJumped,factions28NetWalking;
+        Net16Session factions28NetSession;                       // guest: whose stamps and yards we are holding
 #if AMHERST_TESTS
         // Host: guests' actions that were accepted. 0..8: a hit, by Faction28Hit (a bike under the kind
         // that knocked it over); 9..11: greet, insult, pay.
@@ -155,7 +156,7 @@ namespace Amherst
                 for(int p=0;p<Factions28Seats;p++)factions28NetPaid[y,p]=factions28NetVisit[y,p]=factions28NetBlood[y,p]=-1;
             }
             for(int p=0;p<Factions28Seats;p++){factions28NetSeen[p]=false;factions28NetImmune[p]=0;factions28NetPolice[p]=factions28NetToldAt[p]=-99;factions28NetGen[p]=-1;}
-            factions28NetClient=factions28NetShut=false;factions28NetOutAt=-99;
+            factions28NetClient=factions28NetShut=false;factions28NetOutAt=-99;factions28NetSession=null;
         }
         // Any teleport of the own player.
         void Factions28NetReset(){
@@ -178,7 +179,8 @@ namespace Amherst
         }
         void Factions28NetStep(){
             float now=Valley.Time;
-            if(coop16Client!=factions28NetClient)Factions28NetSwitch();
+            // A guest may leave and join again without a step between: the session tells, not only the flag.
+            if(coop16Client!=factions28NetClient||coop16Client&&coop16!=factions28NetSession)Factions28NetSwitch();
             int me=Factions28Me;
             if(coop16Client)for(int p=0;p<Factions28Seats;p++)if(p!=me)factions28Who[p].here=false;
             if(coop16ServerOn)factions28Who[0].here=false;
@@ -263,13 +265,13 @@ namespace Amherst
             if(g.stars>0&&Street13PoliceWithin(g.map,60))factions28NetPolice[p]=now;
             w.chased=g.stars>0&&now-factions28NetPolice[p]<5;
         }
-        // Into a session as a guest, or out of it: what was fought on one side is not true on the other.
+        // Into a session as a guest, from one into the next, or out of it: what was fought on one side is not true on the other.
         // The next reading of every player counts as a join: fifteen seconds of peace.
         void Factions28NetSwitch(){
-            factions28NetClient=coop16Client;
             int dead=0;
             foreach(var m in factions28Members)if(m.dead)dead|=1<<m.index;
-            if(coop16Client)factions28NetDead=dead;                  // our own dead stay ours
+            if(coop16Client&&!factions28NetClient)factions28NetDead=dead;      // our own dead stay ours
+            factions28NetClient=coop16Client;factions28NetSession=coop16Client?coop16:null;
             for(int y=0;y<2;y++){
                 factions28NetStamp[y]=-1;factions28NetHeard[y]=0;
                 for(int p=1;p<Factions28Seats;p++){

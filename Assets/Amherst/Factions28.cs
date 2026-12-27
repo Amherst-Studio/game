@@ -154,10 +154,19 @@ namespace Amherst
             if(Factions28Off)return;
             int me=Factions28Me;
             for(int y=0;y<2;y++){
-                Factions28Quiet(y,me);factions28Case[y,me].Forget();factions28Stale[y]=true;
+                Factions28Quiet(y,me);factions28Case[y,me].Forget();
+                // Put back to their places at the next step, unless somebody else is there to see it.
+                if(!coop16On||!Factions28Others(y,me))factions28Stale[y]=true;
                 factions28Mood[y,me].welcome=0;factions28Mood[y,me].visits=0;
             }
             foreach(var m in factions28Members)m.slot=-1;       // a teleport has cleared every body
+        }
+        bool Factions28Others(int yard,int me){
+            for(int p=0;p<Factions28Seats;p++){
+                var w=factions28Who[p];
+                if(p!=me&&w.here&&(w.map-factions28Centre[yard]).sqrMagnitude<200*200)return true;
+            }
+            return false;
         }
         void Factions28Dispose(){
             try{
