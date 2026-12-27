@@ -153,10 +153,12 @@ namespace Amherst
             Engage();
             float start=Time.time;
             var step=new WaitForFixedUpdate();
+            string contact="unknown";
             while(motoring&&Time.time-start<6){
                 yield return step;
+                if(crash8Other!=null)contact=crash8Other.name;
                 if(crash8Impacts!=impacts){
-                    Debug.Log($"AMHERST boundary hit {row.name} {crash8Other?.name} at {crash8Point} dv={crash8LastDv:F2}");
+                    Debug.Log($"AMHERST boundary hit {row.name} {contact} at {crash8Point} dv={crash8LastDv:F2}");
                     break;
                 }
             }
@@ -180,7 +182,17 @@ namespace Amherst
             yield return Settle(6);
             cockpit=false;
             if(row.mode=="boundary"){
-                yield return CheckValleyDrive(row,look);
+                // Keep the physical road, trees and obstacles. Isolate this
+                // repeatable terrain check from randomly arriving traffic.
+                bool previous=trafficNone;
+                try{
+                    trafficNone=true;
+                    ResetTraffic();SolidClear();
+                    yield return CheckValleyDrive(row,look);
+                }finally{
+                    trafficNone=previous;
+                    ResetTraffic();
+                }
             }else if(row.mode=="drive"||row.mode=="seat"){
                 // The chase camera sits about 6.3 m behind the car.
                 Vector2 ahead=row.eye+look*6.5f;

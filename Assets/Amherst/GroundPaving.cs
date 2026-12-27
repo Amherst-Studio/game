@@ -77,8 +77,14 @@ namespace Amherst
                     }
                     colour*=.25f;
                     for(int v=-2;v<=2;v+=2)for(int u=-2;u<=2;u+=2){
-                        int land=s.pixels[4*(Mathf.Clamp(z+v,0,287)*288+Mathf.Clamp(x+u,0,287))+3];
-                        if(land==2)lot++;else if(land==9||land==10||land==13)wood++;
+                        int px=Mathf.Clamp(x+u,0,287),pz=Mathf.Clamp(z+v,0,287);
+                        int land=s.pixels[4*(pz*288+px)+3];
+                        // C-CAP can mark compacted tracks as developed. Do not
+                        // turn their pixels into parking along a dirt verge.
+                        // Surveyed paving and walks have independent masks.
+                        if(land==2){
+                            if(s.loose==null||s.loose[pz*Side+px]==0)lot++;
+                        }else if(land==9||land==10||land==13)wood++;
                     }
                     lot/=9;wood/=9;
                 }
