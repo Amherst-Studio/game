@@ -64,6 +64,28 @@ namespace Amherst
             }
         }
         Life21Audit life21Audit;
+        bool Life21InCar(Neighbor c,Vector2 p)=>Mathf.Abs(Vector2.Dot(p-c.lane,Life21Right(c.forward)))<BodyWidth(c)*.5f&&
+            Mathf.Abs(Vector2.Dot(p-c.lane,c.forward))<BodyLength(c)*.5f;
+        // -life21Part roads,disputes,poses,stops,soak runs only these parts. The soak is not part of the full run.
+        static bool Life21Part(string name){
+            var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-life21Part");
+            return at<0||at+1>=args.Length?name!="soak":Array.IndexOf(args[at+1].Split(','),name)>=0;
+        }
+        // The widening of the streets moved many pavements: the nearest one with six clear metres both ways.
+        internal bool ProbePavement22(Vector2 near,out Vector2 spot,out float bearing){
+            for(float r=0;r<=70;r+=1.5f)for(int k=0;k<(r==0?1:24);k++){
+                var p=near+Direction(k*Mathf.PI/12)*r;
+                if(folkWalks.Kind(p)!=FolkWalks.Walk||!StreetClear(p)||town.InBuilding(p))continue;
+                for(int n=0;n<24;n++){
+                    float a=n*Mathf.PI/24;var dir=Direction(a);
+                    if(FolkRun(p,dir,12)<11.5f||FolkRun(p,-dir,6)<5.5f||!Life21Path(p,p+dir*4))continue;
+                    spot=p;bearing=a;
+                    Debug.Log($"PROBE INFO pavement {p.x:F1},{p.y:F1} bearing {a*Mathf.Rad2Deg:F0}, {r:F1} m from {near.x:F1},{near.y:F1} (in a building: {town.InBuilding(near)}, walk kind {folkWalks.Kind(near)})");
+                    return true;
+                }
+            }
+            spot=near;bearing=0;return false;
+        }
         void Life21Sample(bool impact){
             var a=life21Audit;
             // A clears its counters every two seconds, before the late pose pass.
@@ -201,7 +223,7 @@ namespace Amherst
             var covered=new bool[2];
             var lastCar=new[]{front.car.lane,rear.car.lane};
             bool[] present={true,true},rejoined={false,false};
-            float feed=2;
+            float feed=2;int shown=0;
             Life21MeterStart();
             while(elapsed<(miss?7:run==0?150:101)&&Life21On){
                 var prior=life21Stage;
@@ -240,10 +262,10 @@ namespace Amherst
                     if(d.car==null||!Life21Valid(d.car,d.uid)||!Life21Has(d.actor,out var driver)||driver.life21!=1)continue;
                     if(drivers[j]==0){
                         audit.driver=true;drivers[j]=driver.id;
-                        safe&=driver.lift<=-.65f&&Life21Covered(d.car,driver.map);
+                        safe&=driver.lift<=-.6f&&Life21InCar(d.car,driver.map);   // starts and ends on the seat, inside the body
                     }else safe&=driver.id==drivers[j];
                     slots[j]=life21Cast[d.actor].slot;
-                    covered[j]=driver.lift<=-.6f&&Life21Covered(d.car,driver.map)||Life21Hidden(driver.map);
+                    covered[j]=driver.lift<=-.55f&&Life21InCar(d.car,driver.map)||Life21Hidden(driver.map);
                 }
                 if(hit&&life21Since<=5.1f){
                     safe&=va&&vb&&Rag10Count()<=down;
@@ -297,6 +319,15 @@ namespace Amherst
                     (stage==Life21Stage.Hit||stage==Life21Stage.Leave||life21Time>=(stage==Life21Stage.Out?2:.25f))){
                     audit.stages|=bit;
                     yield return Life21Photo(stage.ToString());
+                }
+                if(stage==Life21Stage.Out&&run<4){
+                    // The way out of the seat, from the driver's side and close.
+                    var one=life21Pair[0];
+                    if(one.exited&&Life21Has(one.actor,out var climbing)&&shown<4&&life21Cast[one.actor].slid>=shown*.3f+.05f){
+                        Life21Camera(climbing.map,right,4.5f);yield return null;elapsed+=ride19Dt;
+                        yield return Life21Photo($"door-{run}-{shown++}");
+                        Life21Camera(life21At,right);
+                    }
                 }
                 bool first=!audit.film;Vector2 filmSpot=default;
                 foreach(var f in folks)if(f.alive&&f.life21==0&&f.life21Attention.watching&&f.gawkWait<=0){
@@ -477,10 +508,14 @@ namespace Amherst
         IEnumerator Life21DisputeRuns(){
             var audit=life21Audit;
             yield return Life21Stand(life21Places[0],12,0);
+            if(!ProbePavement22(player,out var pavement,out float bearing)){audit.Check(false,"dispute pavement");yield break;}
+            yield return Life21Stand(("pavement",pavement.x,pavement.y,pavement.x+Direction(bearing).x,pavement.y+Direction(bearing).y),12,0);
             var endings=new int[4];
             int complete=0,protectedFalls=0;
             for(int round=0;round<20&&Life21On;round++){
                 var ending=(Life21Ending)(round%endings.Length);
+                Time.captureDeltaTime=round<4?1f/60:.06f;   // the first of each ending at the speed people play
+                int beats=0,blows=0;var beat=Life21Beat.Meet;
                 bool began=false;
                 for(int n=0;n<24&&!began;n++){
                     life21Age=61;life21Gap=0;life21History=0;life21Due[1]=life21Due[2]=10000;
@@ -517,6 +552,23 @@ namespace Amherst
                     }
                     if(count==0&&!life21Busy[2]&&!life21Busy[3]){over=true;break;}
                     observed|=count>=2;
+                    if(round<4)for(int i=0;i<life21Scenes.Length;i++){
+                        var s=life21Scenes[i];
+                        if(s.ticket==0||!Life21Own(s.a,out var one)||!Life21Own(s.b,out var two))continue;
+                        if(s.beat!=beat){beat=s.beat;beats=0;}
+                        bool swing=s.pending&&s.contact&&s.blows>blows;
+                        bool due=swing||beats<2&&s.time>(beat==Life21Beat.Shove?.36f:.7f)+beats*1.6f;
+                        if(!due)continue;
+                        if(swing)blows=s.blows;else beats++;
+                        var middle=(one.map+two.map)*.5f;var side=Life21Right((two.map-one.map).normalized);
+                        if(town.InBuilding(middle-side*4.2f)||town.InBuilding(middle-side*2))side=-side;
+                        string name=$"dispute-{ending}-{beat}-{(swing?"blow"+blows:beats.ToString())}";
+                        Life21Camera(middle,side,4.2f);
+                        yield return null;age+=ride19Dt;
+                        yield return Life21Photo(name);
+                        ReleaseCamera();
+                        break;
+                    }
                     if(count>0&&((words&&!audit.words)||(fight&&!audit.swing))){
                         centre/=count;
                         Life21Camera(centre,(centre-player).normalized);
@@ -581,10 +633,10 @@ namespace Amherst
             audit.Check(clips&&frames,"both clip dictionaries, hit overlay and baked talk, film and call frames");
             // Three full rigs fit even at minimum quality. Set the body before its first assignment.
             yield return Life21Stand(life21Places[0],12,0);
-            Vector2 centre=player+Direction(heading)*8;
-            if(!SidewalkNear(centre,out var pavement)){audit.Check(false,"pose pavement");yield break;}
-            centre=pavement;
-            Vector2 dir=(centre-player).normalized;
+            if(!ProbePavement22(player,out var pavement,out float bearing)){audit.Check(false,"pose pavement");yield break;}
+            Vector2 dir=Direction(bearing);
+            yield return Life21Stand(("pavement",pavement.x,pavement.y,pavement.x+dir.x,pavement.y+dir.y),12,0);
+            Vector2 centre=player+dir*8;
             Life21Camera(centre,dir);
             int stable=0;
             for(int row=0;row<FolkLooks.Rigs;row+=3){
@@ -631,6 +683,43 @@ namespace Amherst
             }
             audit.Check(stable==15*FolkLooks.Rigs,$"paused right wrist stable {stable}/{15*FolkLooks.Rigs}");
             ReleaseCamera();
+        }
+        // Nothing is forced here: twenty minutes of a day in six places, to count what a player would meet.
+        IEnumerator Life21Soak(){
+            Time.captureDeltaTime=.05f;
+            int crashes=0,misses=0,quarrels=0,fights=0,falls=0;
+            for(int n=0;n<8&&Life21On;n++){
+                var place=life21Places[n%2==0?0:1+n/2%5];
+                yield return Life21Stand(place,n<4?12.5f:n<6?17:22.5f,0);
+                if(ProbePavement22(player,out var walk,out float bearing)){
+                    var dir=Direction(bearing);
+                    yield return Life21Stand((place.name,walk.x,walk.y,walk.x+dir.x,walk.y+dir.y),n<4?12.5f:n<6?17:22.5f,0);
+                }
+                life21Age=61;life21Gap=0;
+                var stage=Life21Stage.Idle;var beat=new Life21Beat[2];var ticket=new int[2];
+                for(float t=0;t<330&&Life21On;t+=ride19Dt){
+                    yield return null;
+                    if(stage!=life21Stage){
+                        if(life21Stage==Life21Stage.Hit)crashes++;
+                        if(life21Stage==Life21Stage.Miss)misses++;
+                        Debug.Log($"PROBE INFO soak {place.name} {t:F0} s: crash scene {stage} to {life21Stage}, {life21Cause}, {(life21At-player).magnitude:F0} m away, seen {!Life21Hidden(life21At)}");
+                        stage=life21Stage;
+                        if(stage is Life21Stage.Shock or Life21Stage.Talk&&!Life21Hidden(life21At))yield return Life21Photo($"soak-{n}-{stage}-{t:F0}");
+                    }
+                    for(int i=0;i<2;i++){
+                        var s=life21Scenes[i];
+                        if(s.ticket==ticket[i]&&s.beat==beat[i])continue;
+                        if(s.ticket!=0&&s.ticket!=ticket[i])quarrels++;
+                        if(s.ticket!=0&&s.beat==Life21Beat.Fight)fights++;
+                        if(s.ticket!=0&&s.beat==Life21Beat.End&&s.ending==Life21Ending.Fall)falls++;
+                        ticket[i]=s.ticket;beat[i]=s.beat;
+                        Debug.Log($"PROBE INFO soak {place.name} {t:F0} s: dispute {s.ticket} {s.cause} {s.beat} {s.ending}");
+                        if(s.ticket!=0&&Life21Own(s.a,out var who)&&s.beat is Life21Beat.Words or Life21Beat.Shove or Life21Beat.Fight)
+                            yield return Life21Photo($"soak-{n}-{s.beat}-{t:F0}");
+                    }
+                }
+            }
+            life21Audit.Check(crashes>0&&misses>0&&quarrels>1&&fights>0,$"soak 44 min: crashes {crashes}, near misses {misses}, quarrels {quarrels}, fights {fights}, falls {falls}");
         }
         internal IEnumerator Life21Probe(){
             var a=life21Audit=new Life21Audit();
@@ -684,17 +773,22 @@ namespace Amherst
                 }
                 if(roads[n]==null)a.Check(false,"missing straight "+n);
             }
-            for(int round=0;round<10&&Life21On;round++){
+            if(Life21Part("soak"))yield return Life21Soak();
+            for(int round=0;round<10&&Life21On&&Life21Part("roads");round++){
                 int n=round%3;
                 if(roads[n]==null)continue;
                 yield return Life21RoadRun(roads[n],ends[n],true,round);
                 yield return Life21RoadRun(roads[n],ends[n],false,round);
             }
+            if(Life21Part("roads")){
             a.Check(a.heardCrash&&a.heardHorn&&a.stood&&a.turned,$"crash source={a.heardCrash} horn source={a.heardHorn} watch={a.stood} turn={a.turned}");
             a.Check(a.driver,"driver emerged under cover");
             a.Check(a.rejoined,"observed and checked a rejoin");
             a.Check(a.watchers&&a.film&&a.help,$"onlookers Walk={a.watchers} filming={a.film} helping={a.help}");
-            if(Life21On){yield return Life21DisputeRuns();yield return Life21PoseRuns();}
+            }
+            if(Life21On&&Life21Part("disputes"))yield return Life21DisputeRuns();
+            Time.captureDeltaTime=.06f;
+            if(Life21On&&Life21Part("poses"))yield return Life21PoseRuns();
             bool unchanged=StreetStars==stars&&StreetCash==cash&&street13Health==health;
             if(shares!=null)for(int i=0;i<shares.Length;i++)unchanged&=market!=null&&shares[i]==market.market15Shares[i];
             a.Check(unchanged,"stars, health, cash and holdings"+(shares==null?" (market absent)":""));
@@ -702,14 +796,14 @@ namespace Amherst
             a.Check(a.offenders==0,$"stationary off Walk without crossing longest={a.longest:F2}s violations={a.offenders}");
             a.Check(a.samples>0&&a.total<.25*a.samples&&100*a.slow<=a.samples,
                 $"mean={a.total/Math.Max(1,a.samples):F4}ms >=.4ms={a.slow}/{a.samples} hits={a.hits:F3}ms/{a.impacts} foot total={a.foot:F3}ms");
-            if(a.path!=null){
+            if(a.path!=null&&Life21Part("roads")){
                 int required=0;
                 foreach(var stage in new[]{Life21Stage.Approach,Life21Stage.Miss,Life21Stage.Hit,Life21Stage.Shock,
                     Life21Stage.Out,Life21Stage.Look,Life21Stage.Talk,Life21Stage.Back,Life21Stage.Leave})
                     required|=1<<(int)stage;
                 a.Check(a.pictures>0&&(a.stages&required)==required,$"{a.pictures} pictures stages=0x{a.stages:X} missing=0x{required&~a.stages:X}");
             }
-            if(roads[0]!=null&&Life21On)yield return Life21Interruptions(roads[0],ends[0]);
+            if(roads[0]!=null&&Life21On&&Life21Part("stops"))yield return Life21Interruptions(roads[0],ends[0]);
             a.Check(Life21On,"no fault shutdown");
             Debug.Log($"PROBE Life21 finished {a.failures} failures");
             Application.Quit(a.failures==0?0:3);

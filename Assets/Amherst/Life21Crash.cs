@@ -86,14 +86,16 @@ namespace Amherst
             }
             return true;
         }
+        // Onlookers may already be on the pavement when the drivers get out: they are not in the way of choosing it.
+        static readonly float[] life21Along={0,1.5f,-1.5f,3,-3,4.5f,-4.5f,6,-6};
         bool Life21Standing(Vector2 at,Vector2 dir){
             var right=Life21Right(dir);
-            for(float d=1.5f;d<=8;d+=.5f){
-                var p=at+right*d;
+            foreach(float along in life21Along)for(float d=1.5f;d<=8;d+=.5f){
+                var p=at+dir*along+right*d;
                 if(ParkedAt(p,.3f))break;
                 var front=p+dir*.75f;var rear=p-dir*.75f;
                 if(folkWalks.Kind(p)==FolkWalks.Walk&&folkWalks.Kind(front)==FolkWalks.Walk&&folkWalks.Kind(rear)==FolkWalks.Walk&&
-                   StreetRoom(p)&&StreetRoom(front)&&StreetRoom(rear)){
+                   StreetClear(p)&&StreetClear(front)&&StreetClear(rear)){
                     life21Stand=p;return true;
                 }
             }
@@ -311,28 +313,12 @@ namespace Amherst
             return passing||beside;
         }
 
-        // A lowered driver is hidden if the sight line to the top of their head
-        // passes through the cabin. A high or end-on camera can see both doors.
-        bool Life21Covered(Neighbor c,Vector2 door){
-            if(Life21Hidden(door))return true;
-            var ray=FolkEye-door;
-            var right=Life21Right(c.forward);
-            float side=Vector2.Dot(ray,right);
-            if(Mathf.Abs(side)<.01f)return false;
-            float u=Vector2.Dot(c.lane-door,right)/side;
-            if(u<=0||u>=1)return false;
-            float h=Mathf.Lerp(1.15f,Valley.CamPos.y-data.Height(c.lane),u);
-            return h<1.38f&&Mathf.Abs(Vector2.Dot(door+ray*u-c.lane,c.forward))<BodyLength(c)*.25f;
-        }
         bool Life21Door(int i){
             ref var d=ref life21Pair[i];
             var c=d.car;var right=Life21Right(c.forward);
-            float side=Vector2.Dot(FolkEye-c.lane,right)>0?-1:1;
-            var door=c.lane+right*(1.3f*side);
-            if(!Life21Covered(c,door)){
-                door=c.lane+right*1.3f;side=1;
-                if(life21Time<5||!Life21Hidden(door))return false;
-            }
+            float side=-1;                  // the driver's own door, the other one when traffic keeps coming
+            if(life21Time>6)side=1;
+            var door=c.lane+right*((BodyWidth(c)*.5f+.42f)*side);
             var end=c.lane+c.forward*((BodyLength(c)*.5f+.65f)*(i==0?1:-1));
             d.door=door;d.corner=end+right*(1.45f*side);d.kerb=end+right*1.6f;
             d.spot=life21Stand+life21Dir*(i==0?.75f:-.75f);
@@ -345,8 +331,11 @@ namespace Amherst
                 if(along< -3||along>3+other.speed*1.5f)continue;
                 if(Mathf.Abs(Vector2.Dot(rel,Life21Right(other.forward)))<BodyWidth(other)*.5f+.6f)return false;
             }
-            d.actor=Life21Make(door,Heading(d.corner-door),1,12,-.7f);
+            var seat=c.lane+right*(.36f*side);
+            d.actor=Life21Make(seat,Heading(c.forward),1,12,Life21SeatLift);
             if(d.actor<0)return false;
+            ref var a=ref life21Cast[d.actor];
+            a.slide=1;a.slid=0;a.seat=seat;a.door=door;
             d.exited=true;d.inside=false;d.way=0;
             Life21Pose_(d.actor,Life21Pose.Crouch);
             Life21Go(d.actor,d.corner,1.65f,true);
@@ -363,7 +352,8 @@ namespace Amherst
             }
             if(d.inside)return true;
             if(!Life21Has(d.actor,out var f)||f.life21!=1||f.rag!=null||f.flee>0||f.bump>0)return false;
-            if(!back&&f.life21Pose==Life21Pose.Crouch&&f.lift>=-.2f)Life21Pose_(d.actor,Life21Pose.None);
+            if(!back&&life21Cast[d.actor].slide!=0)return false;
+            if(!back&&f.life21Pose==Life21Pose.Crouch)Life21Pose_(d.actor,Life21Pose.None);
             if(back&&d.way==0){
                 if(!Life21Lane(d.car,Life21Loose(d.car)))return false;
                 d.way=1;Life21Go(d.actor,d.kerb,1.7f,true);return false;
@@ -373,12 +363,12 @@ namespace Amherst
                 if(d.way==1){d.way++;Life21Go(d.actor,d.corner,1.7f,true);return false;}
                 if(d.way==2){d.way++;Life21Go(d.actor,d.door,1.55f,true);return false;}
                 if((d.car.lane-d.door).sqrMagnitude>2.3f||!Life21Lane(d.car,Life21Loose(d.car)))return false;
-                if((f.map-d.door).sqrMagnitude>.09f||!Life21Covered(d.car,f.map)){
-                    life21Cast[d.actor].lower=false;return false;
+                ref var a=ref life21Cast[d.actor];
+                if(a.slide==0){
+                    if((f.map-d.door).sqrMagnitude>.09f)return false;
+                    a.slide=-1;a.slid=1;a.door=f.map;Life21Pose_(d.actor,Life21Pose.Crouch);
                 }
-                Life21Face(d.actor,d.car.lane);life21Cast[d.actor].lower=true;
-                Life21Pose_(d.actor,Life21Pose.Crouch);
-                if(f.lift>-.69f)return false;
+                if(a.slid>0)return false;
                 Life21Release(d.actor,f,true);d.actor=-1;d.inside=true;
                 return true;
             }
@@ -431,7 +421,7 @@ namespace Amherst
                 if(owner){
                     Life21ClearBlow(f);
                     ref var a=ref life21Cast[d.actor];
-                    a.lower=false;a.scene=f.life21=5;a.age=0;a.chasing=true;
+                    a.scene=f.life21=5;a.age=0;a.chasing=true;
                     Life21Pose_(d.actor,Life21Pose.None);
                     Life21Go(d.actor,f.map+c.forward*8,3.4f,true);
                 }
@@ -501,6 +491,7 @@ namespace Amherst
         void Life21Finish(string why){
             if(life21Stage==Life21Stage.Quarrel)Life21DisputeDrop();
             life21Ticket=-1;
+            if(life21ProbeMode)Debug.Log($"LIFE21 crash scene over: {why}, stage {life21Stage} at {life21Time:F1} s, {life21Since:F0} s after the hit");
             for(int i=0;i<2;i++)Life21Abandon(i);
             Life21GatherDrop();Life21Done(1,why);life21Stage=Life21Stage.Idle;
         }
@@ -613,7 +604,7 @@ namespace Amherst
                     break;
                 case Life21Stage.Out:
                     if(Life21WalkDriver(0,false)&Life21WalkDriver(1,false))Life21Change(Life21Stage.Look);
-                    else if(life21Time>=12)Life21Change(Life21Stage.Back);
+                    else if(life21Time>=17)Life21Change(Life21Stage.Back);
                     break;
                 case Life21Stage.Look:
                     for(int i=0;i<2;i++){

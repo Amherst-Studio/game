@@ -153,13 +153,15 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ groups
-        bool StreetRoom(Vector2 p){
+        bool StreetRoom(Vector2 p)=>StreetClear(p)&&FolkFree(p,.6f);
+        // The same place without asking who stands there at this moment.
+        bool StreetClear(Vector2 p){
             if(folkWalks.Kind(p)==FolkWalks.None||FolkOnRoad(p)&&folkWalks.Kind(p)!=FolkWalks.Walk||town.Blocked(p,.25f))return false;
             propScratch.Clear();KerbsideProps.Near(p,.25f,propScratch);
             benchScratch.Clear();KerbsideProps.Benches(p,1.3f,benchScratch);
             foreach(var bench in benchScratch)
                 if(Mathf.Abs(Vector2.Dot(p-bench.position,new Vector2(-bench.forward.y,bench.forward.x)))<1.15f&&Mathf.Abs(Vector2.Dot(p-bench.position,bench.forward))<.75f)return false;
-            return propScratch.Count==0&&!town.KerbsideTrunk(p,.45f)&&!ParkedAt(p,.3f)&&FolkFree(p,.6f);
+            return propScratch.Count==0&&!town.KerbsideTrunk(p,.45f)&&!ParkedAt(p,.3f);
         }
         // Someone just made: maybe they have company, or have stopped.
         void StreetCompany(int slot,Folk f,Vector2 p,float bearing){

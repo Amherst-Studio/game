@@ -9,7 +9,10 @@ namespace Amherst
             public int slot,id,stalls;
             public byte scene;
             public Vector2 goal,face;
-            public bool moving,backwards,facing,lower,road,chasing;
+            public bool moving,backwards,facing,road,chasing;
+            public int slide;               // 1 out of the car, -1 back into it
+            public float slid;              // 0 on the seat, 1 beside the door
+            public Vector2 seat,door;
             public float pace,best,blocked,age,roadTime,wait;
         }
         readonly Life21Actor[] life21Cast=new Life21Actor[14];
@@ -106,6 +109,7 @@ namespace Amherst
                 ref var a=ref life21Cast[i];
                 if(a.id!=f.id||a.scene!=f.life21||!Life21Has(i,out var person)||person!=f)continue;
                 f.gawk=f.gawkWait=0;
+                if(a.slide!=0){Life21Slide(ref a,f,dt);return true;}
                 var delta=a.goal-f.map;
                 float distance=delta.magnitude;
                 // A return trip must get across the raster boundary, even if
@@ -114,7 +118,7 @@ namespace Amherst
                 Vector2 look=a.facing?a.face-f.map:a.moving?(a.backwards?-delta:delta):default;
                 if(look.sqrMagnitude>.001f)f.heading=FolkTurn(f.heading,Heading(look),dt*4.5f);
                 Vector2 move=default;
-                if(a.moving&&!a.lower&&f.lift>-.2f){
+                if(a.moving){
                     float pace=Mathf.Min(a.pace,distance/dt);
                     var dir=delta.normalized;
                     if(!a.facing&&Vector2.Dot(Direction(f.heading),a.backwards?-dir:dir)<.45f)pace=0;
@@ -133,13 +137,25 @@ namespace Amherst
                         if(++a.stalls>=2&&a.scene!=5){Life21Give(i,Life21Exit.Walk,f.map);return true;}
                     }
                 }
-                if(a.lower){f.vel=default;f.pace=0;f.lift=Mathf.MoveTowards(f.lift,-.7f,.9f*dt);}
-                else Rag10Walk(f,move,dt,a.backwards);
+                Rag10Walk(f,move,dt,a.backwards);
                 if(a.road)a.roadTime+=dt;
                 f.life21Road=a.road&&(a.scene==5||a.roadTime<12)&&folkWalks.Kind(f.map)!=FolkWalks.Walk;
                 return true;
             }
             return false;
+        }
+        // Sideways between the seat and the road, bent low while the roof is overhead. The car hides the
+        // first half from every side, so nobody has to rise out of the road next to it.
+        const float Life21SeatLift=-.62f;
+        void Life21Slide(ref Life21Actor a,Folk f,float dt){
+            a.slid=Mathf.MoveTowards(a.slid,a.slide>0?1:0,dt/1.15f);
+            var before=f.map;
+            f.map=Vector2.Lerp(a.seat,a.door,Mathf.SmoothStep(0,1,a.slid));
+            f.vel=(f.map-before)/dt;f.pace=0;
+            float ground=folkWalks.Kind(a.door)!=FolkWalks.None?folkWalks.Lift(a.door):0;
+            f.lift=Mathf.Lerp(Life21SeatLift,ground,Mathf.SmoothStep(0,1,(a.slid-.2f)/.7f));
+            f.heading=FolkTurn(f.heading,Heading(a.door-a.seat),dt*5);
+            if(a.slide>0&&a.slid>=1)a.slide=0;
         }
         void Life21Release(int i,Folk f,bool remove){
             int slot=life21Cast[i].slot;
@@ -152,23 +168,28 @@ namespace Amherst
             f.act=Doing.None;f.want=f.heading;f.think=f.clock=0;
             if(remove)FolkRemove(slot);
         }
+        // Eight clear metres, as near to this bearing as the pavement allows. A walk two metres wide
+        // leaves only a few degrees to either side of its own line.
+        bool Life21Runway(Vector2 p,float bearing,out Vector2 dir){
+            for(int k=0;k<48;k++){
+                dir=Direction(bearing+((k+1)/2)*(k%2==0?1:-1)*Mathf.PI/24);
+                if(FolkRun(p,dir,8.4f)>=8)return true;
+            }
+            dir=default;return false;
+        }
         void Life21Give(int actor,Life21Exit how,Vector2 from){
             if(!Life21Has(actor,out var f))return;
             ref var a=ref life21Cast[actor];
             Life21Pose_(actor,Life21Pose.None);
             Life21ClearBlow(f);
-            a.lower=a.moving=a.facing=false;
+            a.moving=a.facing=false;
+            if(a.slide<0)a.slide=1;
             if(how==Life21Exit.Flee){
-                float bearing=Heading(f.map-from);
-                for(int k=0;k<8;k++){
-                    var dir=Direction(bearing+((k+1)/2)*(k%2==0?1:-1)*Mathf.PI/4);
-                    if(FolkRun(f.map,dir,8.4f)<8)continue;
-                    f.fleeWay=dir;f.fleeWait=0;f.flee=1.8f;break;
-                }
+                if(Life21Runway(f.map,Heading(f.map-from),out var way)){f.fleeWay=way;f.fleeWait=0;f.flee=1.8f;}
                 if(f.flee<=0)how=Life21Exit.Hurry;
             }
             if(how==Life21Exit.Hurry)f.speed=Mathf.Max(f.speed,1.8f);
-            if(how!=Life21Exit.Phone&&f.rag==null&&f.flee<=0&&f.bump<=0&&folkWalks.Kind(f.map)==FolkWalks.Walk){
+            if(how!=Life21Exit.Phone&&a.slide==0&&f.rag==null&&f.flee<=0&&f.bump<=0&&folkWalks.Kind(f.map)==FolkWalks.Walk){
                 Life21Release(actor,f,false);return;
             }
             a.scene=f.life21=5;a.age=a.wait=0;a.road=true;f.life21Road=folkWalks.Kind(f.map)!=FolkWalks.Walk;
@@ -189,7 +210,7 @@ namespace Amherst
                        (life21Stop==Life21Stop.EndNow||Life21Event(f.map)))Life21Give(i,Life21Exit.Walk,f.map);
                     continue;
                 }
-                if(f.rag!=null||f.flee>0||f.bump>0)continue;
+                if(f.rag!=null||f.flee>0||f.bump>0||a.slide!=0)continue;
                 if(a.chasing){
                     if(a.moving&&a.age<3)continue;
                     a.moving=a.chasing=false;

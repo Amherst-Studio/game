@@ -51,10 +51,13 @@ namespace Amherst
             return true;
         }
         bool Life21Space(Vector2 p){
+            // Room to step back both ways along the pavement. Most are two metres wide, with a kerb on one side.
             if(folkWalks.Kind(p)!=FolkWalks.Walk||ParkedAt(p,.5f))return false;
-            int count=0;
-            for(int k=0;k<8;k++)if(FolkRun(p,Direction(k*Mathf.PI/4),2.1f)>=2)count++;
-            return count>=6;
+            for(int k=0;k<8;k++){
+                var dir=Direction(k*Mathf.PI/8);
+                if(FolkRun(p,dir,2.1f)>=2&&FolkRun(p,-dir,2.1f)>=2)return true;
+            }
+            return false;
         }
         bool Life21Physical(Folk a,Folk b)=>Life21Rig(a,out _)&&Life21Rig(b,out _)&&
             folk9Female[a.rig]==folk9Female[b.rig]&&(a.group<=0||a.group!=b.group)&&
@@ -108,11 +111,11 @@ namespace Amherst
                 float angle=heading+((k%11)-5)*.085f;
                 var at=player+Direction(angle)*(10.5f+k/11);
                 if(!Life21Space(at)||Life21Hidden(at)||!StreetRoom(at))continue;
-                for(int n=0;n<4;n++){
-                    var dir=Direction(angle+Mathf.PI*n/4);
+                for(int n=0;n<12;n++){
+                    var dir=Direction(angle+Mathf.PI*n/12);
                     var to=at+dir*1.6f;
                     if(!Life21Space(to)||!StreetRoom(to)||Life21Hidden(to)||!Life21Path(at-dir*.6f,to+dir*1.2f))continue;
-                    if(ending==(byte)Life21Ending.Run&&FolkRun(to,dir,8.4f)<8&&FolkRun(at,-dir,8.4f)<8)continue;
+                    if(ending==(byte)Life21Ending.Run&&!Life21Runway(at,Heading(dir),out _))continue;
                     int a=Life21Make(at,Heading(dir),2,60);
                     if(a<0)continue;
                     int b=Life21Make(to,Heading(-dir),2,60);
@@ -213,11 +216,11 @@ namespace Amherst
         void Life21Words(ref Life21Scene s,Folk a,Folk b){
             if(s.time>=20||s.time>=s.next&&s.turn>=s.turns){
                 float choice=Life21Random(351);
-                if(!s.forced&&choice<.5f||Life21OtherFight(s.mark)||!Life21Physical(a,b)||
+                if(!s.forced&&choice<.38f||Life21OtherFight(s.mark)||!Life21Physical(a,b)||
                     (a.map-b.map).sqrMagnitude>2.56f){
                     Life21Cool(ref s,a,b);return;
                 }
-                s.physical=true;s.fight=s.forced||choice>=.75f&&s.cause!="campus";
+                s.physical=true;s.fight=s.forced||choice>=.6f&&s.cause!="campus";
                 Life21ChangeBeat(ref s,Life21Beat.Shove);
                 Life21Pose_(s.a.actor,Life21Pose.Shove);Life21Pose_(s.b.actor,Life21Pose.Listen);
                 a.life21Target=b;a.life21TargetId=b.id;

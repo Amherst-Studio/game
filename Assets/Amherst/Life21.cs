@@ -120,7 +120,7 @@ namespace Amherst
         }
         float Life21Random(int salt)=>Valley.Hash01(++life21Roll,salt);
         void Life21Schedule(int k){
-            life21Due[k]=k==1?Mathf.Lerp(180,330,Life21Random(211)):Mathf.Lerp(180,300,Life21Random(212));
+            life21Due[k]=k==1?Mathf.Lerp(180,330,Life21Random(211)):Mathf.Lerp(140,260,Life21Random(212));
             life21Retry[k]=life21Search[k]=0;
         }
         void Life21Clock(int k,float dt,float rate){
@@ -128,7 +128,8 @@ namespace Amherst
             if(life21Due[k]>0)life21Due[k]=Mathf.Max(0,life21Due[k]-dt*rate);
             if(life21Due[k]>0||life21Gap>0||life21Stop!=Life21Stop.None)return;
             life21Search[k]+=dt;life21Retry[k]-=dt;
-            if(life21Search[k]>30)Life21Schedule(k);
+            // Nothing suitable came by in half a minute: look again soon, not in five minutes.
+            if(life21Search[k]>30){Life21Schedule(k);life21Due[k]=30+20*Life21Random(213);}
         }
         // B shares the dispute clock for marks 2 and 3. Ask before searching,
         // then use Novel and Start only for a pair that actually got cast.
