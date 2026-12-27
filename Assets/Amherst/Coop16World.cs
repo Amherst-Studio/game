@@ -159,7 +159,8 @@ namespace Amherst
                 var car=traffic[i];
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0;
-                w.U16(car.uid&0xffff);w.Byte(car.type*16+(car.color<0?3:car.color%12));    // a friend's car has a paint the wire cannot sayw.Byte((car.braking?1:0)|(thrown?2:0));
+                w.U16(car.uid&0xffff);w.Byte(car.type*16+(car.color<0?3:car.color%12));    // a friend's car has a paint the wire cannot say
+                w.Byte((car.braking?1:0)|(thrown?2:0));
                 w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
                 if(thrown){
                     var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
