@@ -101,8 +101,9 @@ namespace Amherst
                 ulong low=0,high=0;
                 for(int i=0;i<n&&r.Ok;i++){
                     people[i].Read(r);int slot=people[i].slot;
+                    if(!r.Ok)return false; // includes slot >= FolkCapacity
                     ref ulong used=ref (slot<64?ref low:ref high);
-                    ulong bit=1UL<<slot;if((used&bit)!=0)return r.Ok=false;used|=bit;
+                    ulong bit=1UL<<(slot&63);if((used&bit)!=0)return r.Ok=false;used|=bit;
                 }
                 keeper=255;serial=0;
                 if(r.Left>0){keeper=r.Byte();serial=r.Byte();}
@@ -296,13 +297,15 @@ namespace Amherst
                 keeper=who;serial=shot.serial;seq=shot.seq;weapon=shot.weapon;seat=shot.seat;
                 x=shot.x;y=shot.y;z=shot.z;until=now+15;
             }
-            public bool Consume(in Coop29Fired f,int from,int current,int generation,double now){
+            public bool queued;
+            public readonly bool Matches(in Coop29Fired f,int from,int current,int generation,double now){
                 if(keeper<=0||keeper!=from||keeper!=current||serial!=generation||now>until||
                     f.shooter!=0||f.index!=seat||f.seq!=seq||f.weapon!=weapon||
                     Math.Abs(f.x-x)>.02f||Math.Abs(f.y-y)>.02f||Math.Abs(f.z-z)>.02f)return false;
-                this=default;return true;
+                return true;
             }
         }
+        static bool Coop29CrowdAsk(int sub)=>sub==Coop29Call||sub>=Coop29Hold&&sub<=Coop29Insult;
         struct Coop29Request {
             public int seat,sub,seq,serial,kind,index,value;
             public bool answer,yes;
@@ -522,9 +525,10 @@ namespace Amherst
             ref var p=ref coop29Pending[sub];
             if(!p.open){
                 p.request=new Coop29Request{seat=Coop16Me,sub=sub,seq=unchecked(++coop29Seq[sub]),
-                    serial=sub==Coop29Call||sub>=Coop29Hold&&sub<=Coop29Insult?coop29Serial:0,kind=kind,index=index,x=at.x,y=at.y,value=value};
+                    serial=Coop29CrowdAsk(sub)?coop29Serial:0,kind=kind,index=index,x=at.x,y=at.y,value=value};
                 p.open=true;p.done=done;
-            }
+            }else if(done!=null&&p.request.kind==kind&&p.request.index==index&&p.request.value==value&&
+                p.request.x==at.x&&p.request.y==at.y)p.done=done; // never bind a different pickup to the open ask
             p.sent=Coop16Now;
             if(Coop29Host)Coop29Decide(p.request);
             else{var w=Coop16Begin16(C29Ask);p.request.Write(w);Coop16Send(w);}

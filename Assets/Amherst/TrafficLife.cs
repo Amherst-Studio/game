@@ -293,10 +293,13 @@ namespace Amherst
                 if(car.ride14||car.life21!=0)continue;
                 float d=coop16On?Coop16Nearest2(car.lane):(car.lane-player).sqrMagnitude;
                 bool seen=d<520*520&&Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),4);
-                if(!seen&&(car.gone||d>300*300||car.stuck>35&&d>30*30)){
+                // The host's frustum says nothing about a guest's street.
+                // Finished routes and stuck cars still turn over normally.
+                bool kept=coop16On&&!seen&&Coop29Keeps(car.lane);
+                if(!seen&&(car.gone||d>300*300&&!kept||car.stuck>35&&d>30*30)){
                     traffic.RemoveAt(i);retiredCars++;continue;
                 }
-                if(!seen&&d>60*60&&(!coop16On||Valley.Time>=coop29CarsKeepUntil||!Coop29Keeps(car.lane))&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
+                if(!seen&&d>60*60&&!kept&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
             }
             if(spare>=0&&spare<traffic.Count&&traffic.Count>trafficTarget){traffic.RemoveAt(spare);retiredCars++;}
         }

@@ -309,14 +309,14 @@ namespace Amherst
 
         enum Coop29Channel { Movement,Scene,Crowd,News }
         int coop29Dropped;
-        bool Coop16MayPassOn(int from,Coop29Channel channel){
+        bool Coop16MayPassOn(int from,Coop29Channel channel,bool defer=false){
             var g=coop16Guests[from];
             double now=Coop16Now;float since=(float)(now-g.passedAt);g.passedAt=now;
             g.moves=Mathf.Min(40,g.moves+since*30);g.news=Mathf.Min(30,g.news+since*10);
             g.scenes=Mathf.Min(15,g.scenes+since*15);g.crowds=Mathf.Min(15,g.crowds+since*15);
             ref float tokens=ref (channel==Coop29Channel.Movement?ref g.moves:
                 ref (channel==Coop29Channel.Scene?ref g.scenes:ref (channel==Coop29Channel.Crowd?ref g.crowds:ref g.news)));
-            if(tokens<1){coop29Dropped++;return false;}
+            if(tokens<1){if(!defer)coop29Dropped++;return false;}
             tokens--;return true;
         }
 

@@ -21,9 +21,7 @@ namespace Amherst
             public readonly Streets.Driver driver=new Streets.Driver();
         }
         readonly List<Neighbor> traffic=new List<Neighbor>();
-        float coop29CarsKeepUntil;
         void ResetTraffic(){
-            if(coop16On)coop29CarsKeepUntil=Valley.Time+2;
             if(!coop16On)traffic.Clear();
             else for(int i=traffic.Count-1;i>=0;i--)
                 if(traffic[i].ride14||!Coop29Keeps(traffic[i].lane))traffic.RemoveAt(i);

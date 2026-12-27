@@ -22,11 +22,11 @@ namespace Amherst
             }
             return best;
         }
-        bool Coop29Keeps(Vector2 place){
+        bool Coop29Keeps(Vector2 place,float reach=350){
             if(!coop16On)return false;
             for(int i=coop16ServerOn?1:0;i<coop16Guests.Length;i++){
                 var g=coop16Guests[i];
-                if(i!=Coop16Me&&g.here&&g.heard&&(g.map-place).sqrMagnitude<=350*350)return true;
+                if(i!=Coop16Me&&g.here&&g.heard&&(g.map-place).sqrMagnitude<=reach*reach)return true;
             }
             return false;
         }
@@ -177,8 +177,13 @@ namespace Amherst
         readonly Coop29SceneClock[] coop29Scenes=new Coop29SceneClock[256];
         int Coop29Keeper(int seat)=>coop29Keepers[seat];
         void Coop29AssignKeeper(int seat,int keeper,int serial){
-            if(keeper!=coop29Keepers[seat]||serial!=coop29Serials[seat])
+            if(keeper!=coop29Keepers[seat]||serial!=coop29Serials[seat]){
                 Array.Clear(coop29ExpectedShots,seat*256,256);
+                int kept=0;
+                for(int i=0;i<coop29WaitingCount;i++)if(coop29WaitingFired[i].index!=seat)
+                    coop29WaitingFired[kept++]=coop29WaitingFired[i];
+                coop29WaitingCount=kept;
+            }
             coop29Keepers[seat]=(byte)keeper;coop29Serials[seat]=(byte)serial;
         }
         bool Coop29PlayerSeat(int seat)=>Coop29Seat(seat)&&(!coop16ServerOn||seat!=0);
@@ -353,7 +358,7 @@ namespace Amherst
             Coop29AssignKeeper(seat,255,0);coop29Cadence[seat]=default;
             coop29Grace[seat]=joining&&Coop29PlayerSeat(seat)?Coop16Now+3:0;coop29DownLast[seat]=false;
             coop16Heat[seat]=0;
-            coop29SayAt[seat]=0;Coop29ForgetAnswers(seat);
+            coop29SayAt[seat]=0;coop29SayNext[seat]=default;Coop29ForgetAnswers(seat);
         }
         void Coop29Begin(bool client){
             for(int i=0;i<coop29History.Length;i++)(coop29History[i]??=new Coop16Track()).Clear();
@@ -371,13 +376,13 @@ namespace Amherst
             foreach(var t in coop29History)t?.Clear();
             Coop29ClearAsks();
             Array.Fill(coop29Keepers,(byte)255);Array.Clear(coop29Serials,0,coop29Serials.Length);
-            Array.Clear(coop29ExpectedShots,0,coop29ExpectedShots.Length);
+            Array.Clear(coop29ExpectedShots,0,coop29ExpectedShots.Length);coop29WaitingCount=0;
             Array.Clear(coop29Cadence,0,coop29Cadence.Length);
             Array.Clear(coop29Scenes,0,coop29Scenes.Length);
-            Array.Clear(coop29SayAt,0,coop29SayAt.Length);coop29Blows=default;
+            Array.Clear(coop29SayAt,0,coop29SayAt.Length);Array.Clear(coop29SayNext,0,coop29SayNext.Length);coop29Blows=default;
             coop29Scene.text=null;coop29HomeSafe=false;coop29Home=default;
             coop29Away=coop29Nested=coop29Quiet=coop29FriendDown=false;
-            coop29Keeper=255;coop29Serial=0;coop29FolkKeepUntil=coop29CarsKeepUntil=0;
+            coop29Keeper=255;coop29Serial=0;
             Coop29FreeFoes(-1);
         }
         void Coop29Joined(int seat){
@@ -402,7 +407,11 @@ namespace Amherst
         void Coop29Tick(float dt){
             if(!coop16On)return;
             if(!coop16ServerOn)Coop29Protection(Coop16Me,Move10Limp||street13Outcome!=0);
-            if(Coop29Host)for(int i=1;i<coop16Guests.Length;i++)if(coop16Guests[i].here)Coop29Reap(i,coop16.Peers[i],false);
+            if(coop29WaitingCount>0)Coop29FlushFired();
+            if(Coop29Host)for(int i=1;i<coop16Guests.Length;i++)if(coop16Guests[i].here){
+                Coop29Reap(i,coop16.Peers[i],false);
+                Coop29FlushTell(i);
+            }
             Coop29Sample();
             Coop29ShotsTick(dt);Coop29LawTick(dt);Coop29SeenTick(dt);Coop29SceneTick(dt);
         }
@@ -444,8 +453,29 @@ namespace Amherst
             if(!Coop29IsKeeper(from)||f.shooter!=0||!Coop29Speaks(from,f.index)||
                 !Coop29PlayerSeat(f.index)||f.what==5&&!Coop29Speaks(from,f.hit))return false;
             ref var pending=ref coop29ExpectedShots[f.index*256+f.seq];
-            if(!pending.Consume(f,from,Coop29Keeper(f.index),coop29Serials[f.index],Coop16Now))return false;
-            if(!Coop16MayPassOn(from,Coop29Channel.News))return true;
+            if(pending.queued||!pending.Matches(f,from,Coop29Keeper(f.index),coop29Serials[f.index],Coop16Now))return false;
+            // Net16 has already acknowledged the verdict. A busy news channel
+            // must delay it here, since the keeper will not send it again.
+            if(coop29WaitingCount>0||!Coop16MayPassOn(from,Coop29Channel.News,true)){
+                pending.queued=true;coop29WaitingFired[coop29WaitingCount++]=f;
+            }else Coop29PassFired(from,f);
+            return true;
+        }
+        // At most one queued verdict per expected seat/sequence.
+        readonly Coop29Fired[] coop29WaitingFired=new Coop29Fired[Net16Session.MaxPeers*256];
+        int coop29WaitingCount;
+        void Coop29FlushFired(){
+            for(int i=0;i<coop29WaitingCount;){
+                var f=coop29WaitingFired[i];int from=Coop29Keeper(f.index);
+                if(!Coop16MayPassOn(from,Coop29Channel.News,true)){i++;continue;}
+                // Remove before Send, which can disconnect a peer and clear its queue.
+                coop29WaitingCount--;
+                Array.Copy(coop29WaitingFired,i+1,coop29WaitingFired,i,coop29WaitingCount-i);
+                Coop29PassFired(from,f);
+            }
+        }
+        void Coop29PassFired(int from,in Coop29Fired f){
+            coop29ExpectedShots[f.index*256+f.seq]=default;
             var at=new Vector2(f.x,-f.z);
             var w=Coop16Begin16(C29Fired);f.Write(w);
             for(int i=1;i<coop16Guests.Length;i++){
@@ -454,18 +484,24 @@ namespace Amherst
                     coop16.Send(i,w.Data,w.Length,true);
             }
             if(!coop16ServerOn&&(Coop29Home-at).sqrMagnitude<=250*250)Coop29HearFired(from,f);
-            return true;
         }
         bool Coop29Speaks(int from,int seat)=>coop16Client||seat==from||
             Coop29IsKeeper(from)&&Coop29PlayerSeat(seat)&&coop16Guests[seat].here&&Coop29Keeper(seat)==from;
+        bool Coop29KeeperAnswer(int from,in Coop29Request ask)=>Coop29CrowdAsk(ask.sub)&&
+            Coop29IsKeeper(from)&&Coop29Speaks(from,ask.seat)&&ask.serial==coop29Serials[ask.seat];
         readonly double[] coop29SayAt=new double[Net16Session.MaxPeers];
         Coop29Rate coop29Blows;
+        // Like the local toast, keep the latest line. Deliver at most two per second.
+        readonly Coop29Say[] coop29SayNext=new Coop29Say[Net16Session.MaxPeers];
         void Coop29Tell(int seat,string text,float seconds){
-            double now=Coop16Now;
-            if(now<coop29SayAt[seat])return;
-            coop29SayAt[seat]=now+.5;
+            coop29SayNext[seat]=new Coop29Say{tenths=Mathf.Clamp(Mathf.RoundToInt(seconds*10),0,255),text=text};
+            Coop29FlushTell(seat);
+        }
+        void Coop29FlushTell(int seat){
+            if(coop29SayNext[seat].text==null||Coop16Now<coop29SayAt[seat])return;
+            coop29SayAt[seat]=Coop16Now+.5;
             var w=Coop16Begin16(C29Say);
-            new Coop29Say{tenths=Mathf.Clamp(Mathf.RoundToInt(seconds*10),0,255),text=text}.Write(w);
+            coop29SayNext[seat].Write(w);coop29SayNext[seat]=default;
             coop16.Send(seat,w.Data,w.Length,true);
         }
         void Coop29SendOutcome(int what){
@@ -534,10 +570,11 @@ namespace Amherst
                         if(!Coop29AcceptShot(from,coop29Shot))break;
                         int keeper=Coop29Keeper(from);
                         bool remote=Coop29IsKeeper(keeper);
-                        if(remote&&coop29Shot.serial!=coop29Serials[from])return;
+                        ref var expected=ref coop29ExpectedShots[from*256+coop29Shot.seq];
+                        if(remote&&(coop29Shot.serial!=coop29Serials[from]||expected.queued))return;
                         double now=Coop16Now;
                         if(!coop29Cadence[from].Take(coop29Shot,now))return;
-                        if(remote)coop29ExpectedShots[from*256+coop29Shot.seq].Remember(coop29Shot,keeper,now);
+                        if(remote)expected.Remember(coop29Shot,keeper,now);
                     }
                     Coop29HearShot(from,coop29Shot);return;
                 case C29Fired:
@@ -554,7 +591,7 @@ namespace Amherst
                             if(ask.seat!=Coop16Me)break;
                             Coop29Complete(ask);
                         }else{
-                            if(!Coop29IsKeeper(from)||!Coop29Speaks(from,ask.seat))break;
+                            if(!Coop29KeeperAnswer(from,ask))break;
                             Coop29Reply(ask);
                         }
                     }else{

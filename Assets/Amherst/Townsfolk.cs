@@ -139,10 +139,8 @@ namespace Amherst
             Coop29ResetFolk();
             folkPrefill=3;   // once the camera has settled, fill the streets at once
         }
-        float coop29FolkKeepUntil;
         void Coop29ResetFolk(){
             if(!coop16On){FolkClear();return;}
-            coop29FolkKeepUntil=Valley.Time+2;
             // Kept slots still own their ids, rigs, conversations and routes.
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
@@ -382,9 +380,12 @@ namespace Amherst
                         if(!f.alive||f.rag!=null||f.coop29Down>0||f.life21!=0)continue;
                         if(Protected22(i,f)||Rage27Driver(f.id))continue;
                         float d=coop16On&&!coop16Client?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
-                        bool seen=d<95&&Valley.Visible(data.World(f.map,1),1.5f);
+                        // The guest can see the crowd we send even when the host
+                        // looks away. Let people who walk out of range retire.
+                        bool seen=coop16On&&!coop16Client&&Coop29Keeps(f.map,Coop16FolkReach)||
+                            d<95&&Valley.Visible(data.World(f.map,1),1.5f);
                         f.hidden=seen?0:f.hidden+.25f;
-                        if((!coop16On||Valley.Time>=coop29FolkKeepUntil||!Coop29Keeps(f.map))&&(d>FolkRetire||(extra>0&&!seen&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15))){FolkRemove(i);extra--;}
+                        if(d>FolkRetire||(extra>0&&!seen&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15)){FolkRemove(i);extra--;}
                     }
                     for(int n=0;n<(StreetLife?4:3)&&folkAlive-Factions28Bodies-coop16FarFolk<folkTarget;n++)if(!FolkSpawn(eye,false))break;
                     Load13.End(Load13.FolkCrowd,h17);

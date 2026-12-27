@@ -94,13 +94,15 @@ namespace Amherst
             f=folkReady&&p.slot<folks.Length?folks[p.slot]:null;
             return f!=null&&f.alive&&f.id==p.id;
         }
-        int Street13Record(int slot,Folk f){
+        int Street13Record(int slot,Folk f)=>Street13Record(slot,f,Coop29Actor);
+        int Street13Record(int slot,Folk f,int foe){
+            if(coop16ServerOn&&!Coop29PlayerSeat(foe))return -1;
             int free=-1;
             for(int i=0;i<street13People.Length;i++){
                 if(street13People[i].mode!=0&&street13People[i].slot==slot&&street13People[i].id==f.id)return i;
                 if(street13People[i].mode==0&&free<0)free=i;
             }
-            if(free>=0)street13People[free]=new Street13Person{slot=slot,id=f.id,mode=1,foe=Coop29Actor};
+            if(free>=0)street13People[free]=new Street13Person{slot=slot,id=f.id,mode=1,foe=foe};
             return free;
         }
         void Street13Flee(Folk f,Vector2 away,Vector2 from){
@@ -134,10 +136,10 @@ namespace Amherst
             Street13Crime(how==3?Street13HeatPunch+1:Street13HeatPunch,how==3?2:1,f.id);
             return true;
         }
-        int Coop29Actor=>coop16PoliceFor>=0?coop16PoliceFor:coop16On?Coop16Me:0;
+        int Coop29Actor=>coop16PoliceFor>=0?coop16PoliceFor:coop16ServerOn?-1:coop16On?Coop16Me:0;
         void Street13Fighter(int slot,Folk f)=>Street13Fighter(slot,f,Coop29Actor);
         void Street13Fighter(int slot,Folk f,int foe){
-            int i=Street13Record(slot,f);
+            int i=Street13Record(slot,f,foe);
             if(i<0)return;
             street13People[i].foe=foe;street13People[i].mode=3;street13People[i].clock=1;
             f.pinned=true;f.flee=f.gawk=0;

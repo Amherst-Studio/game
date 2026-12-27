@@ -646,6 +646,7 @@ namespace Amherst
                     !Coop29Where(5,0,Coop16Stamp,out _,out _)&&coop29Records[0].street13Alert==0,
                     "dedicated seat zero is not a player");
                 Coop29Back(nobody);
+                Coop16Check(Coop29Actor<0&&Street13Record(0,folks[0])<0,"no fighter outside guest shoes");
                 yield return Coop29Falls();
             }
             if(coop16Duo>0||coop16ServerOn){yield return Coop16Stage(4,180);yield break;}
@@ -713,6 +714,14 @@ namespace Amherst
             Coop16Check(cars.Count>0&&people.Count>0&&keptCars*5>=cars.Count*4&&keptPeople*5>=people.Count*4,
                 phone?"phone skip keeps street":"map GO keeps street",
                 $"{keptCars}/{cars.Count} cars and {keptPeople}/{people.Count} people");
+            // Check beyond the old two-second grace period. Cars can drive
+            // away and people can walk on, so count the street, not old ids.
+            yield return Coop16Wait(4);
+            int nearCars=0,nearPeople=0;
+            foreach(var c in traffic)if(!c.ride14&&(c.lane-at).sqrMagnitude<Coop16CarReach*Coop16CarReach)nearCars++;
+            foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-at).sqrMagnitude<Coop16FolkReach*Coop16FolkReach)nearPeople++;
+            Coop16Check(nearCars>0&&nearPeople>0,phone?"phone street after 5s":"map street after 5s",
+                $"{nearCars} cars and {nearPeople} people");
         }
         bool coop29TestMissingRig;
         IEnumerator Coop29Falls(){

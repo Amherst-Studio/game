@@ -82,15 +82,8 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ where the players are
-        // Squared distance from a point to the nearest player, this one included.
-        float Coop16Nearest2(Vector2 p){
-            float best=(p-player).sqrMagnitude;
-            for(int id=1;id<coop16Guests.Length;id++){
-                var g=coop16Guests[id];
-                if(g.here&&g.heard)best=Mathf.Min(best,(p-g.map).sqrMagnitude);
-            }
-            return best;
-        }
+        // Use the same real seats even in shoes or between server centre changes.
+        float Coop16Nearest2(Vector2 p)=>(p-Coop29Nearest(p)).sqrMagnitude;
         bool Coop16Away(int id,out Vector2 map){
             var g=coop16Guests[id];map=g.map;
             return g.here&&g.heard&&id!=Coop16Me&&(g.map-player).sqrMagnitude>220*220;
