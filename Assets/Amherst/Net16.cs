@@ -145,6 +145,7 @@ namespace Amherst.Net16 {
         }
         /// <summary>A message from this peer made no sense to the game. Too many drop them, but never ban.</summary>
         public void Unreadable(int id){if(id>=0&&id<MaxPeers&&id!=MyId)Blame(Peers[id]);}
+        // Only what carried their token counts: anyone can put a player's address on a packet.
         // One is forgotten every two seconds: now and then over an evening is not a broken game.
         void Blame(Peer p){
             if(p==null||!p.Live)return;
@@ -233,7 +234,7 @@ namespace Amherst.Net16 {
             for(int k=0;k<256;k++){
                 int n=link.Receive(inbox,out var from);
                 if(n<0)break;
-                if(n>MaxDatagram||n<5||inbox[0]!='A'||inbox[1]!='1'||inbox[2]!='6'){Blame(from);continue;}
+                if(n>MaxDatagram||n<5||inbox[0]!='A'||inbox[1]!='1'||inbox[2]!='6')continue;
                 Handle(from,n);
                 if(State==Net16State.Off||State==Net16State.Failed)return;
             }
@@ -259,8 +260,6 @@ namespace Amherst.Net16 {
             }
         }
         Peer From(Net16Address a){foreach(var p in Peers)if(p.Live&&p.Id!=MyId&&p.Address.Equals(a))return p;return null;}
-        // A packet that makes no sense counts against whoever it claims to be from.
-        void Blame(Net16Address from)=>Blame(From(from));
 
         void Handle(Net16Address from,int n){
             var r=reader.Set(inbox,3,n-3);
@@ -291,7 +290,7 @@ namespace Amherst.Net16 {
                 if(r.Ok&&mine==nonce&&why<=(int)Net16Reason.NoAnswer)Fail((Net16Reason)why);
                 return;
             }
-            if(version!=Version){Blame(from);return;}
+            if(version!=Version)return;
             if(kind==KWelcome){
                 if(State!=Net16State.Joining||!from.Equals(server))return;
                 uint mine=r.U32();int id=r.Byte();uint token=r.U32();string name=r.Text(NameLength);
@@ -315,13 +314,12 @@ namespace Amherst.Net16 {
                 if(r.Ok&&token==p.Token&&why<=(int)Net16Reason.NoAnswer)Drop(p,(Net16Reason)why);
                 return;
             }
-            if(kind!=KData){Blame(from);return;}
-            // Rate limit.
+            if(kind!=KData||r.U32()!=p.Token||!r.Ok)return;
+            // Rate limit, after the token: forged packets use up nothing.
             float since=(float)Math.Max(0,Now-p.refill);p.refill=Now;
             p.packets=Math.Min(300,p.packets+since*150);p.bytes=Math.Min(400000,p.bytes+since*200000);
             if(p.packets<1||p.bytes<n)return;
             p.packets--;p.bytes-=n;
-            if(r.U32()!=p.Token||!r.Ok){Blame(from);return;}
             Data(p,r,n);
         }
         bool Take(ref Allowance a){
@@ -395,7 +393,7 @@ namespace Amherst.Net16 {
         void Data(Peer p,Net16Reader r,int size){
             ushort seq=(ushort)r.U16(),acked=(ushort)r.U16();uint mask=r.U32();
             int stamp=r.U16();bool hasEcho=r.Bool();int echo=r.U16(),held=r.U16();
-            if(!r.Ok){Blame(p.Address);return;}
+            if(!r.Ok){Blame(p);return;}
             // Never the same datagram twice.
             if(p.seenAny){
                 int ahead=(short)(seq-p.seenSeq);
@@ -435,7 +433,7 @@ namespace Amherst.Net16 {
                     r.At+=n;
                 }else r.Ok=false;
             }
-            if(!r.Ok){Blame(p.Address);return;}
+            if(!r.Ok){Blame(p);return;}
             while(p.Live&&p.receive[p.expect%Window].Here){
                 var slot=p.receive[p.expect%Window];slot.Here=false;p.expect++;
                 if(p.wholeLength+slot.Length>MaxMessage){Drop(p,Net16Reason.BadPackets);return;}
