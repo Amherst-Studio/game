@@ -311,6 +311,7 @@ namespace Amherst
             if (talk16Failed || !talk16Ready || talk16Game == null || !talk16Active) return;
             if (!talk16ProbeMode && Valley.Failed("talk")) return;
             if (Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return;
+            if (talk16SpeakerSlot < 0) return;       // Talk23: its head stands still
             try
             {
                 if (!talk16Game.Talk16ReadHead(talk16SpeakerSlot, talk16SpeakerId, out Vector3 head, out _))
@@ -637,7 +638,7 @@ namespace Amherst
             if (talk16Active)
             {
                 talk16Elapsed += dt;
-                if (talk16Elapsed >= talk16Duration || !game.Talk16ReadHead(talk16SpeakerSlot, talk16SpeakerId, out talk16HeadWorld, out _))
+                if (talk16Elapsed >= talk16Duration || game.Heat21Dialling(talk16SpeakerId) || talk16SpeakerSlot >= 0 && !game.Talk16ReadHead(talk16SpeakerSlot, talk16SpeakerId, out talk16HeadWorld, out _))
                 {
                     Talk16ClearBubble();
                 }
@@ -829,6 +830,24 @@ namespace Amherst
             talk16BubbleSerial++;
             talk16TotalSpoken++;
             Talk16RememberPerson(info.id, now);
+        }
+
+        // A line of someone who is not of the town crowd (the circuit's drivers), above a head that stands still.
+        internal bool Talk23(Vector3 head, string text)
+        {
+            if (talk16Failed || !talk16Ready || talk16Game == null || Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return false;
+            talk16Active = true;
+            talk16SpeakerSlot = talk16SpeakerId = -1;
+            talk16ActiveCat = Talk16Category.Calm;
+            talk16ActiveUrgent = false;
+            talk16ActiveRaw = text;
+            talk16ActiveWrapped = Talk16Wrap(text, Talk16MaxLineChars);
+            talk16Elapsed = talk16Alpha = 0f;
+            talk16Duration = 4.5f;
+            talk16HeadWorld = head;
+            talk16BubbleSerial++;
+            talk16TotalSpoken++;
+            return true;
         }
 
         // Picks a line in category 'cat' guaranteed not to repeat before Talk16RepeatGap (40) others were said.

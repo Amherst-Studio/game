@@ -13,6 +13,7 @@ namespace Amherst
         int testVertex;
         // Supply ordinary throttle and steering to Drive(), including its
         // acceleration, collision checks and steering lag. Never set the pose.
+        float testPace=14.5f;
         partial void FollowTestLine(ref float gas,ref float turn){
             while(testVertex+1<testLine.Count && Vector2.Distance(player,testLine[testVertex])<8) testVertex++;
             Vector2 aim=testLine[testVertex];
@@ -23,7 +24,7 @@ namespace Amherst
                 aim=prev+span*Mathf.Clamp01(t+8/Mathf.Max(.1f,span.magnitude));
             }
             turn=Mathf.Clamp(Angle(heading,WorldData.Heading(aim-player))*2.5f,-1,1);
-            float targetMps=Mathf.Lerp(14.5f,8,Mathf.Abs(turn));
+            float targetMps=Mathf.Lerp(testPace,8,Mathf.Abs(turn));
             gas=Mathf.Clamp((targetMps-speed)*.3f+.06f,-1,1);
         }
         partial void StartTests()=>testing=Valley.Testing;
@@ -156,25 +157,31 @@ namespace Amherst
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
-            "-collide16Probe",
+            "-drivers23Probe","-collide16Probe",
             "-coop16Probe",
             "-echo17Probe",
+            "-rally21Probe",
             "-events16Probe",
+            "-live23Probe",
+            "-heat21Probe",
             "-homes16Probe",
+            "-hoops21Probe",
             "-market15Probe",
             "-missions13Probe",
             "-pad16Probe",
             "-parking17Probe",
             "-radar15Probe",
             "-radio15Probe",
+            "-rooms19Probe",
             "-score17Probe",
             "-shops15Probe",
             "-sidejobs15Probe",
             "-skills16Probe",
             "-street13Probe",
+            "-swim21Probe",
             "-talk16Probe",
-            "triumphProbe",
             "-triumphProbe",
+            "triumphProbe",
         };
         IEnumerator DriveTest(){
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
@@ -184,7 +191,7 @@ namespace Amherst
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-feelProbe")>=0){yield return ShotGuard(FeelProbe());Application.Quit();yield break;}
             if(Valley.Has("-audioProbe")){yield return AudioProbe();Application.Quit();yield break;}
             if(Valley.Has("-trafficProbe")){yield return ShotGuard(LivingTrafficProbe());Application.Quit();yield break;}
-            if(Valley.Has("-folkProbe9")){if(Valley.Has("-lookOld"))LookOld18();yield return ShotGuard(Folk9Probe());Application.Quit();yield break;}
+            if(Valley.Has("-folkProbe9")){yield return ShotGuard(Folk9Probe());Application.Quit();yield break;}
             if(Valley.Has("-folkProbe")){yield return FolkProbe();Application.Quit();yield break;}
             if(Valley.Has("-solidProbe")){yield return ShotGuard(SolidProbe());Application.Quit();yield break;}
             if(Valley.Has("-driveProbe")){yield return ShotGuard(Drive10Probe());Application.Quit();yield break;}
@@ -195,12 +202,16 @@ namespace Amherst
             if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
+            if(Valley.Has("-threads21Probe")){yield return ShotGuard(Threads21Probe());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
+            if(Valley.Has("-popin21Probe")){yield return ShotGuard(Popin21Probe());Application.Quit();yield break;}
+            if(Valley.Has("-burst21Probe")){yield return ShotGuard(Burst21Probe());Application.Quit();yield break;}
             if(Valley.Has("-live18")){yield return ShotGuard(Live18());Application.Quit();yield break;}
             if(Valley.Has("-menuTour")){yield return ShotGuard(MenuTour21());Application.Quit();yield break;}
             if(Valley.Has("-shakeTest")){yield return ShotGuard(Shake19Test());Application.Quit();yield break;}
             if(Valley.Has("-groundEdges")){yield return ShotGuard(GroundEdgeProbe());Application.Quit();yield break;}
             if(Valley.Has("-rideTest")){yield return ShotGuard(Ride18Test());Application.Quit();yield break;}
+            if(Valley.Has("-blurProbe")){yield return ShotGuard(Gfx15BlurProbe());Application.Quit();yield break;}
             if(Valley.Has("-gfxBench")||Valley.Has("-gfxDrive")){yield return ShotGuard(Valley.Has("-gfxDrive")?Gfx15Drive():Gfx15Bench());Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-shotTour")>=0){yield return ShotTour();Application.Quit();yield break;}
 #if DEVELOPMENT_BUILD
@@ -209,7 +220,7 @@ namespace Amherst
             Debug.Log("AMHERST -amherstTest requires one of " + string.Join(" ",ownTests) +
                 " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -folkProbe9 -folkProbe -solidProbe -driveProbe" +
                 " -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -phoneProbe -phoneShots" +
-                " -streamProbe -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -shotTour"
+                " -streamProbe -live18 -menuTour -shakeTest -rideTest -gfxBench -gfxDrive -blurProbe -groundEdges -shotTour"
 #if DEVELOPMENT_BUILD
                 + " -traceAmherst"
 #endif

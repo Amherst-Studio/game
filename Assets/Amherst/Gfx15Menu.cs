@@ -81,10 +81,15 @@ namespace Amherst
             s=Row("Resolution",Gfx15SizeNames[Gfx15SizeIndex()]);
             if(s!=0){o.size=Turn(Gfx15SizeIndex(),s,4);changed=true;}
             int at=Gfx15Index();
-            s=Row("Upscaler",Gfx15UpscalerName());
-            if(s!=0){o.upscaler=gfx15Upscalers[Turn(at,s,gfx15Upscalers.Count)].id;changed=true;}
+            string active=Gfx15Active();
+            s=Row("Upscaler",active==Gfx15UpscalerId()?Gfx15UpscalerName():"Auto, "+gfx15Upscalers.Find(u=>u.id==active).name);
+            if(s!=0){
+                o.upscaler=gfx15Upscalers[Turn(at,s,gfx15Upscalers.Count)].id;changed=true;
+                if(o.upscaler==Dlss&&o.mode==0){o.mode=2;own=true;} // choosing it means wanting it
+                active=Gfx15Active();
+            }
             Own(ref o.mode,Row("Upscaler mode",Gfx15Modes[o.mode]),6);
-            if(o.mode>0&&Gfx15UpscalerId()=="unity.stp")Row("Anti-aliasing","Set by STP",true);
+            if(o.mode>0&&Gfx15Temporal(active))Row("Anti-aliasing",active==Dlss?"Set by DLSS":"Set by STP",true);
             else Own(ref o.aa,Row("Anti-aliasing",Gfx15AA[o.aa]),Gfx15AA.Length);
             Own(ref o.gi,Row("Global illumination",new[]{"Off","On","High"}[o.gi]),3);
             Own(ref o.reflect,Row("Reflections",new[]{"Off","On","High"}[o.reflect]),3);
@@ -99,6 +104,8 @@ namespace Amherst
                 o.limit=Gfx15Limits[Turn(Mathf.Max(0,Array.IndexOf(Gfx15Limits,o.limit)),s,Gfx15Limits.Length)];changed=true;}
             s=Row("Field of view",o.fov==0?"Standard":(o.fov>0?"+":"−")+Mathf.Abs(o.fov)+"°");
             if(s!=0){o.fov=Mathf.Clamp(o.fov+s*2,-10,20);changed=true;}
+            s=Row("Motion blur",o.blur==0?"Off":"At speed");
+            if(s!=0){o.blur=1-o.blur;changed=true;}
             if(own)o.preset=4;
             if(changed){
                 Gfx15Apply();Gfx15Store();

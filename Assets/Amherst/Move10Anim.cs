@@ -23,7 +23,8 @@ namespace Amherst
         // A small hop or a rolled-out landing taken at speed: the stride carries on through it.
         bool Move10Running=>m10State==M10.Roll||m10State==M10.Land&&m10Impact<.5f&&m10InDir.sqrMagnitude>.01f&&m10Vel.sqrMagnitude>4;
 
-        // Call after posing: when the clip changes, the body turns from the old pose into the new one.
+        // Between clips and the moves placed by hand (climbing, hanging: a key of their own), where no clip can be faded:
+        // the body turns from the old pose into the new one. Clips fade into each other in Folk9Fade.
         void Move10Ease(Folk9Body body,int key,float seconds,float dt){
             var joints=body.joints;
             if(key!=m10EaseKey){
@@ -61,6 +62,7 @@ namespace Amherst
             if(!m10RestKnown[traveler]){m10RestKnown[traveler]=true;m10RestTurn[traveler]=rig.body.localRotation;}
             rig.body.localRotation=m10RestTurn[traveler];
             var was=m10Posed;
+            if(m10State==M10.Swim){Swim21Posed(rig,dt);return true;}
             if(m10State==M10.Ground||Move10Running){
                 if(was==M10.Air){m10LandTime=0;m10LandWeight=m10State==M10.Roll?1:Mathf.Clamp(.3f+m10LastLandFall*.3f,.3f,1);}
                 m10Posed=M10.Ground;
@@ -76,7 +78,7 @@ namespace Amherst
             m10LandTime=9;
             float t=Mathf.Clamp01(m10Time/Mathf.Max(.05f,m10Length));
             var F=walker.forward;var R=walker.right;var U=Vector3.up;var O=walker.position;
-            var pose=folk9Me;pose.Begin();
+            var pose=folk9Me;pose.Begin(true);
             float rise=0,seconds=.16f;int key=(int)m10State;
             var fall=set["fall_loop"];
             switch(m10State){
@@ -117,12 +119,15 @@ namespace Amherst
                     pose.Add(fall,m10Time/fall.length,1);
                     break;
             }
+            folk9Fade.Blend(pose,key,seconds,dt);
             pose.Apply(body);
             rig.body.localPosition=Vector3.zero;
             rig.body.position+=U*rise;
+            Swim21Carry(rig,dt);
             if(m10State==M10.Mantle||m10State==M10.Vault&&m10Over)Move10Climbing(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Vault?t*1.2f:t);
             else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Hang?1:t);
-            Move10Ease(body,key,seconds,dt);
+            bool placed=m10State==M10.Mantle||m10State==M10.Vault&&m10Over||m10State==M10.Lower||m10State==M10.Hang;
+            Move10Ease(body,placed?key:0,seconds,dt);
             return true;
         }
         const float M10VaultFrom=.05f,M10VaultTo=.75f,M10VaultHeight=1.24f,M10VaultHop=.4f;   // measured on the clip
@@ -186,7 +191,7 @@ namespace Amherst
             float y=Mathf.Lerp(Mathf.Lerp(low,waist,pull),over,push);
             y=Mathf.Lerp(y,O.y+hip,stand);
             var pelvis=new Vector3(O.x,y,O.z)+F*(.08f*push*(1-stand));
-            Move10Pelvis(rig,pelvis);
+            Move10Pelvis(rig,pelvis+U*swim21Carry);
             Move10Bend(rig,R,(20*reach+14*pull+26*push)*(1-stand));
             float grip=Move10Ease(.04f,.2f,t)*(1-Move10Ease(.66f,.82f,t))*hold;
             Move10Draw(rig,rig.left,Move10GripAt(rig.left,R,F,.23f),grip,.4f);

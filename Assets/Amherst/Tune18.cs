@@ -20,6 +20,7 @@ namespace Amherst
 
         // The kind's row, with the axles and wheels of the street body itself.
         VehicleTable Tune18Row(int shape){
+            if(Rally21.On&&Rally21.Is(shape))return RowDrive21(shape);
             tune18Street??=new VehicleTable[tune18Kind.Length];
             shape%=tune18Kind.Length;
             if(tune18Street[shape]!=null)return tune18Street[shape];
@@ -53,6 +54,7 @@ namespace Amherst
         // Fit the chassis to the car about to be driven. Cheap when nothing changed.
         void Tune18Fit(){
             int key=street13Other&&!walking?street13Type%tune18Kind.Length:touring?-1:-2;
+            KeyDrive21(ref key);
             if(key==tune18Key||chassis==null)return;
             tune18Key=key;
             var row=tune18=key==-1?VehicleTables.Coupe:key==-2?VehicleTables.Roadster:Tune18Row(key);

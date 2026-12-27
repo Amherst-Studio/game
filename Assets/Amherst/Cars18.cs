@@ -39,14 +39,14 @@ namespace Amherst
     [Serializable] public sealed class Cars18Head
     {
         public int cells;
-        public int[] color,surface,paints;
+        public int[] color,surface,paints,flake;     // flake: metal in each paint, in per cent
         public Cars18Livery[] own;
         public Cars18Body[] bodies;
     }
 
-    public static class Cars18
+    public static partial class Cars18
     {
-        public const int Count=13;
+        public const int Town=13,Count=16;    // Count: places; the last three are the rally cars (Rally21Cars.cs), never in traffic
         public const int Sedan=0,Wagon=1,Hatchback=2,Pickup=3,Muscle=4,Suv=5,Van=6,Taxi=7,Police=8,Sedan2=9,Ambulance=10,BoxTruck=11,
             WhiteSedan=12;                          // a friend's; not in traffic, one stands in the town centre (Lots10.cs)
         // Of a hundred cars on a New England road, and of a hundred parked ones.
@@ -56,7 +56,7 @@ namespace Amherst
         static int Draw(int[] share,int seed){
             // The seeds come in even steps; mixed first, or some cars would never be drawn.
             uint h=unchecked((uint)seed*2654435761u);h^=h>>15;h=unchecked(h*2246822519u);h^=h>>13;
-            if(Every&&share==Share)return (int)(h%Count);
+            if(Every&&share==Share)return (int)(h%Town);
             int n=(int)(h%100);
             for(int i=0;i<share.Length;i++)if((n-=share[i])<0)return i;
             return 0;
@@ -77,7 +77,7 @@ namespace Amherst
         static Vector3[] heads,tails;
         public static Cars18Body Body(int type){
             if(head==null)Open(out _).Dispose();
-            return head.bodies[Mathf.Clamp(type,0,Count-1)];
+            return head.bodies[Mathf.Clamp(Have21(type),0,Loaded-1)];
         }
         static Vector3[] Places(Func<Cars18Body,float[]> of){
             var all=new Vector3[Count];
@@ -95,7 +95,8 @@ namespace Amherst
             var text=Encoding.UTF8.GetString(input.ReadBytes(input.ReadInt32()));
             if(head==null){
                 head=JsonUtility.FromJson<Cars18Head>(text);
-                if(head.bodies==null||head.bodies.Length!=Count)throw new InvalidDataException("The car file does not hold "+Count+" cars");
+                if(head.bodies==null||head.bodies.Length!=Town)throw new InvalidDataException("The car file does not hold "+Town+" cars");
+                Merge21();
             }
             found=head;return input;
         }
@@ -105,6 +106,29 @@ namespace Amherst
             float light=paint.r*.3f+paint.g*.59f+paint.b*.11f;
             cells[2]=light>105?new Color32(23,24,26,255):new Color32(222,220,210,255);
         }
+
+        // town/vehicles/shade.py has measured how much of the sky each corner of the paint sees; that is its height in the palette.
+        // So the palette is Shades18 rows high: low rows are sills, gaps between panels, wheel arches and the underside.
+        public const int Shades18=32;
+        static float Rise(float from,float to,float x)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,x));
+        // The share of its colour, in linear light, that dirt and shade leave a corner seeing this much sky.
+        public static float Tone18(float sky)=>.45f+.55f*Rise(.1f,.7f,sky);
+        public static float Gloss18(float sky)=>Rise(0,.35f,sky);
+        // The metal map of the palette for a paint with this much flake. Paint without flake has no gloss under the coat: the clear
+        // coat is what mirrors, and a second mirror below it washed the colour out.
+        public static void Flake18(Color32[] mask,int percent){
+            for(int i=0;i<3;i++){mask[i].r=(byte)(percent*255/100);mask[i].a=(byte)(percent>0?158:56);}
+        }
+        // Car glass for the panes of the fleet: near black, and darker behind the driver. The height is what shade.py wrote.
+        public static Texture2D Tint18(){
+            var tex=new Texture2D(1,16,TextureFormat.RGBA32,false){name="Car glass",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+            var row=new Color32[16];
+            for(int i=0;i<16;i++)row[i]=new Color32(9,13,13,(byte)(255*(.55f+.4f*(i+.5f)/16)));
+            tex.SetPixels32(row);tex.Apply(false,true);return tex;
+        }
+        // The same measure for the player's two cars, which are not in that file: from the height above the road and the slope.
+        public static float Sky18(in Vector3 at,in Vector3 normal)=>
+            Mathf.Lerp(.5f,1,Rise(.12f,.62f,at.y))*Mathf.Clamp01(1+.8f*Mathf.Min(normal.y,0))*.97f;
 
         [StructLayout(LayoutKind.Sequential,Pack=1)] struct Corner { public ushort x,y,z;public short a,b;public ushort u,v; }
         // A part a level does not have (the glass of the far cars) comes as one empty triangle on a single corner.

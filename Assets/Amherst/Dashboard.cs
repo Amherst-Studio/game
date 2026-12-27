@@ -95,14 +95,17 @@ namespace Amherst
             string obj=Pad16.Text(Objective());
             int objSize=Fitted(obj,260,17,13);
             float boxW=fit17Width>260?Mathf.Min(420,Mathf.Ceil(fit17Width)+22):280;
+            bool rally=Rally21.Running>=0;       // a stage is on: no other goal, no way there
+            if(!rally){
             Fill(26,23,boxW,59,shade);Fill(26,23,3,59,Gold);
             if(i4Act!=Act){i4Act=Act;i4ActText=Act<5?$"{Act+1:00}   /   "+chapters[Act].ToUpperInvariant():"FREE ROAM";}
             Text(i4ActText,42,26,256,22,12,Gold,bold);
             Text(obj,42,43,boxW-20,30,objSize,Milk,bold);
+            }
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
-            if(target>=0){
+            if(target>=0&&!rally){
                 var to=Destination(target);
                 Fill(25,H-238,214,49,shade);
                 Text(to.name,36,H-238,194,25,16,Milk,bold);
@@ -127,12 +130,13 @@ namespace Amherst
                 Fill(W-144,H-45,115,3,Ink);Fill(W-144,H-45,115*Mathf.Clamp01(Mathf.Abs(speed)/38),3,Gold);
             }
             else WalkPrompt();
-            I4On("pond");DrawPondSkips();
+            Hoops21Host.hoops21Live?.Hoops21DrawHud(i4Layer);
+            I4On("pond");Swim21Hud();DrawPondSkips();
             I4On("bike");TriumphHud();
             HudHooks();
             I4On("players");Coop16Hud();
             I4On("messages");
-            string hint=Hint14??(walking?live14?"F   CAR     O   PHONE     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":"F   CAR     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":
+            string hint=Hint14??(rooms19Room!=null?"O   PHONE     C   VIEW     M   MAP":walking?live14?"F   CAR     O   PHONE     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":"F   CAR     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":
                 !cruise&&Mathf.Abs(speed)<.2f?"F   WALK     N   TRAVELER     B   CAR     K   PAINT     TAB   INSPECT     M   MAP":
                 "F   WALK     C   VIEW     M   MAP     J   JOURNAL     ESC   MENU");
             Right(Pad16.Text(hint),W-593,H-34,565,22,12,Milk,bold);

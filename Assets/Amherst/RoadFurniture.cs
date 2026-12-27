@@ -127,7 +127,7 @@ namespace Amherst
         // The same 49 x 49 ground nodes already belong to this reader.
         // Only markings extending past its boundary require new samples.
         static Vector2 PaintUV(int kind){
-            int color=kind==0?29+32*28+1024*26:kind==1?31+32*22+1024*4:kind==2?11+32*10+1024*10:20+32*19+1024*17;
+            int color=kind==0?24+32*24+1024*22:kind==1?26+32*18+1024*5:kind==2?11+32*10+1024*10:20+32*19+1024*17;
             return new Vector2(((color&255)+.5f)/256,((color>>8)+.5f)/128);
         }
         internal static PaintData DecodePaint(ReadOnlySpan<byte> raw,Vector2Int cell,WorldData data,

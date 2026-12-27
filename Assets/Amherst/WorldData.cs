@@ -11,7 +11,7 @@ namespace Amherst
 {
     // Navigation, collision, and rendering all use one local projection.
     // (x,y) is east and south in meters. Unity's +Z faces north.
-    public sealed class WorldData
+    public sealed partial class WorldData
     {
         public const int Size = 144, Pixels = 288;
         public static readonly float[] HalfWidths = {2.85f, 4.3f, 5, 5.9f, 7};
@@ -43,6 +43,9 @@ namespace Amherst
             internal bool radiusAware;
             // A parked car: the walking camera looks over it.
             internal bool low;
+            // Height above the ground of a small thing, 0: as tall as a post. rally: stands beside a stage, is no house.
+            internal float tall;
+            internal bool rally;
             public bool Contains(Vector2 point, float margin,bool camera=false)
             {
                 var d=point-center;
@@ -71,7 +74,7 @@ namespace Amherst
             internal Neighborhood.ReadBuffers scratch;
             internal Neighborhood.WaysidePart[] roadside;
             internal Vector2[] bank;
-            internal byte[] aprons,walkField,ground;
+            internal byte[] aprons,walkField,ground,fields,loose;
             internal Gardens.Page garden;
             public Pavement.Section repairs;
             internal Neighborhood.SurfaceBuffers surfaces;
@@ -80,6 +83,12 @@ namespace Amherst
             public int[] roadIds;
             internal Link[][] roadSearch;
             public List<Footprint> houses=new List<Footprint>();
+            // houses without the arches, barriers and cars beside a rally stage: what makes a street residential.
+            internal int Homes{get{
+                int n=houses.Count;
+                if(Rally21.In(cell)!=null)foreach(var f in houses)if(f.rally)n--;
+                return n;
+            }}
             public JArray instances, signs;
             public Color32 At(Vector2 point)
             {
@@ -112,6 +121,7 @@ namespace Amherst
         internal readonly Aprons aprons;
         internal readonly WalkFields walks;
         internal readonly Groundwork groundwork;
+        internal readonly RuralGround rural;
         // Full width lookup for Groundwork: half width of a road without its own table.
         internal static float HalfRoad(Road road,int i,float t)=>HalfWidth(road,i,t);
         internal readonly Gardens gardens;
@@ -248,10 +258,12 @@ namespace Amherst
                 if(roads[i].widths!=null&&roads[i].widths.Length!=roads[i].points.Length)
                     throw new InvalidDataException("Pavement profile mismatch at road "+i);
             }
+            rural=new RuralGround(root,roads.Length,grading);
             spans=new Overpasses(root,this,grading);
             var ns=(JArray)map["nodes"];
             Winsor.Register(roads[Winsor.Road],ns);
             Aprons.Register(roads[Aprons.Jeffrey],ns);
+            PostsOffRoads();
             nodes=new Vector2[ns.Count]; links=new int[ns.Count][];
             for(int i=0;i<nodes.Length;i++)
             {
@@ -295,6 +307,7 @@ namespace Amherst
                     list.Add((a,b));
                 }
             }
+            Build21();
             var destinations=(JArray)map["stops"];
             stops=new Stop[destinations.Count];
             for(int i=0;i<stops.Length;i++){
@@ -325,7 +338,7 @@ namespace Amherst
             int x=i*3-10800,z=j*3-9300;
             return controls.Bank(x,z,Winsor.Grade(x,z,lakes.Shape(i,j,y)));
         }
-        float Vertex(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j);
+        float Vertex(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j)+Height21(i,j);
         // Height() as it was before Site13 cut the corner block, for the paving baked on it.
         internal float Uncut(Vector2 p){
             float x=Mathf.Clamp((p.x+10800)/3f,0,10997.99f),z=Mathf.Clamp((p.y+9300)/3f,0,7797.99f);

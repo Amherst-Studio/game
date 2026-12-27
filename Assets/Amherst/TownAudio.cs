@@ -8,36 +8,23 @@ using T=Amherst.TownSound;
 namespace Amherst
 {
     // Main-thread glue for the town mixer. The bank loads on a worker; Late feeds World.
-    // Nothing here is constructed unless -townsound is on the command line.
-    public sealed class TownAudio
+    public sealed partial class TownAudio
     {
         readonly T.Gears[] gears=new T.Gears[48];
-        readonly float[] was=new float[48],hornLeft=new float[48],hornWas=new float[64],hornAsk=new float[64];
-        readonly int[] who=new int[48],hornWho=new int[64];
+        readonly float[] was=new float[48];
+        readonly int[] who=new int[48];
         static readonly string[] places=Enum.GetNames(typeof(Valley.District));
         readonly string folder;
         volatile T.Director d;
         volatile int phase;                 // 0 loading, 1 ready, 2 failed, 3 disposed
         string fault;
         float ownHorn;
-        int hornSlots;
         bool told;
 
         TownAudio(string folder){this.folder=folder;}
 
-        // Synths and the bank assume 48 kHz. A different device rate falls back.
-        public static TownAudio Begin(int rate){
-            if(rate!=T.Dsp.Rate){
-                Debug.Log("AMHERST townsounds off: device is "+rate+" Hz, bank is "+T.Dsp.Rate+" Hz");
-                return null;
-            }
-            string folder=Path.Combine(Application.streamingAssetsPath,"Sound");
-            if(!Directory.Exists(folder)||!File.Exists(Path.Combine(folder,"mix.json"))||!File.Exists(Path.Combine(folder,"map.json"))
-                ||!File.Exists(Path.Combine(folder,"reverb.json"))||!File.Exists(Path.Combine(folder,"bank","bank.json"))){
-                Debug.Log("AMHERST townsounds off: "+folder+" is missing");
-                return null;
-            }
-            var audio=new TownAudio(folder);
+        public static TownAudio Begin(){
+            var audio=new TownAudio(Path.Combine(Application.streamingAssetsPath,"Sound"));
             var worker=new Thread(audio.Load){IsBackground=true,Name="TownSound"};
             worker.Start();
             return audio;
@@ -48,9 +35,18 @@ namespace Amherst
 
         void Load(){
             try{
-                string Text(string f)=>File.ReadAllText(Path.Combine(folder,f));
-                var bank=new T.Bank(Text("bank/bank.json"),Text("mix.json"),f=>File.ReadAllBytes(Path.Combine(folder,"bank",f)));
-                var made=new T.Director(bank,Text("mix.json"),Text("map.json"),Text("reverb.json"));
+                var made=T.Bank.Load23(folder);
+                // Convert PCM off the main thread. Only Unity object creation needs the main thread.
+                foreach(string name in events23){
+                    int id=made.bank.Id(name);
+                    var sound=made.bank.Sounds[id];
+                    var variants=new float[sound.Length.Length][];
+                    samples23[id]=variants;
+                    for(int k=0;k<variants.Length;k++){
+                        var samples=variants[k]=new float[sound.Length[k]];
+                        for(int j=0;j<samples.Length;j++)samples[j]=sound.Pcm[sound.Start[k]+j]/32768f;
+                    }
+                }
                 d=made;
                 if(Interlocked.CompareExchange(ref phase,1,0)!=0)d=null;
             }catch(Exception e){
@@ -59,22 +55,120 @@ namespace Amherst
             }
         }
 
-        // Hand the mixer to MixBus once the bank is in memory. False: keep today's sound.
+        // Publish only the complete bank to the audio thread.
         public bool Ready(MixBus mix){
             if(mix==null||phase==3)return false;
             if(phase==2){
-                if(!told){told=true;Debug.Log("AMHERST townsounds off: "+fault);}
+                if(!told){told=true;Debug.LogWarning("AMHERST town sound unavailable. Run scripts/restore-assets. "+fault);}
                 return false;
             }
             if(phase!=1||d==null)return false;
             if(mix.town==null){
+                Prepare23(d.bank);
                 mix.town=d.mix;
                 if(!told){told=true;Debug.Log("AMHERST townsounds ready: "+d.bank.Sounds.Length+" sounds, "+T.Dsp.Rate+" Hz");}
             }
             return mix.town!=null;
         }
 
+        internal static string Vehicle23(int type)=>type switch{
+            Cars18.Wagon=>"wagon",Cars18.Hatchback=>"hatchback",Cars18.Pickup=>"pickup",
+            Cars18.Muscle=>"muscle",Cars18.Suv=>"suv",Cars18.Van=>"van",Cars18.Taxi=>"taxi",
+            Cars18.Police=>"police",Cars18.Ambulance=>"ambulance",Cars18.BoxTruck=>"truck",_=>"sedan"};
+
+        // Only the new positional events need Unity clips. Split variants once, before publishing the mixer.
+        static readonly string[] events23={
+            "step/concrete/walk","step/concrete/run","step/asphalt/walk","step/asphalt/run",
+            "bus/air","bus/door","car/open_car","car/shut_car","car/open_old","car/shut_old","car/open_truck","car/shut_truck"};
+        float[][][] samples23=new float[T.Bank.Expected23][][];
+        AudioClip[][] clips23;
+        AudioSource[] pool23;
+        readonly float[] gains23=new float[16];
+        readonly int[] buses23=new int[16];
+        T.Rng draw23=new T.Rng(4207);
+        int next23;
+        bool muted23;
+        float engine23=1,ambient23=1;
+        void Prepare23(T.Bank bank){
+            clips23=new AudioClip[bank.Sounds.Length][];
+            foreach(string name in events23){
+                int id=bank.Id(name);
+                var s=bank.Sounds[id];
+                var variants=clips23[id]=new AudioClip[s.Length.Length];
+                for(int k=0;k<variants.Length;k++){
+                    var samples=samples23[id][k];
+                    var clip=variants[k]=AudioClip.Create(name,samples.Length,1,T.Dsp.Rate,false);
+                    if(!clip.SetData(samples,0))throw new InvalidOperationException("Cannot load "+name);
+                }
+            }
+            samples23=null;
+            pool23=new AudioSource[gains23.Length];
+            for(int i=0;i<pool23.Length;i++){
+                var source=pool23[i]=new GameObject("Town one shot").AddComponent<AudioSource>();
+                source.playOnAwake=false;source.spatialBlend=1;source.dopplerLevel=0;
+                source.rolloffMode=AudioRolloffMode.Logarithmic;
+            }
+        }
+        void Stop23(){
+            if(pool23!=null)foreach(var source in pool23)source.Stop();
+        }
+        float Volume23(int i)=>gains23[i]*(buses23[i]==0?engine23:ambient23);
+        internal void Level23(bool muted){
+            if(muted==muted23&&engine23==MixBus.EngineVolume&&ambient23==MixBus.AmbienceVolume)return;
+            muted23=muted;engine23=MixBus.EngineVolume;ambient23=MixBus.AmbienceVolume;
+            for(int i=0;i<pool23.Length;i++){pool23[i].mute=muted;pool23[i].volume=Volume23(i);}
+        }
+        bool Play23(string name,Vector3 position,float delay=0,float gain=0,int variant=-1){
+            if(pool23==null||Valley.Muted)return false;
+            int id=d.bank.Id(name);
+            var s=d.bank.Sounds[id];
+            if((new Vector2(position.x,-position.z)-Valley.PlayerMap).sqrMagnitude>s.Reach*s.Reach)return false;
+            for(int n=0;n<pool23.Length;n++){
+                int i=next23;next23=(i+1)%pool23.Length;
+                var source=pool23[i];if(source.isPlaying)continue;
+                source.transform.position=position;
+                source.minDistance=s.Near;source.maxDistance=s.Reach;
+                source.clip=clips23[id][variant>=0?variant:d.bank.Draw(id,ref draw23)];
+                gains23[i]=.9f*T.Dsp.Db(s.Level-s.Lufs+gain)*s.Ref/s.Near;
+                buses23[i]=s.Bus;source.volume=Volume23(i);
+                if(delay>0)source.PlayDelayed(delay);else source.Play();
+#if AMHERST_TESTS
+                if(!source.isPlaying)return false;
+                Starts23++;
+#endif
+                return true;
+            }
+            return false;
+        }
+#if AMHERST_TESTS
+        internal int Landings23,Steps23,Starts23;
+        internal T.Director Director23=>d;
+#endif
+        internal void Landing23(Vector3 at,bool road,bool run,int foot){
+            string name=road?(run?"step/asphalt/run":"step/asphalt/walk"):(run?"step/concrete/run":"step/concrete/walk");
+            bool played=Play23(name,at,0,foot==1?-3.4f:-2.4f);
+#if AMHERST_TESTS
+            if(!Valley.Muted){Landings23++;if(played)Steps23++;}
+#endif
+        }
+        internal void CarDoor23(Vector3 at,string vehicle,float open,float shut){
+            bool heavy=vehicle=="pickup"||vehicle=="van"||T.EngineKind.For(vehicle)==T.EngineKind.Diesel;
+            bool old=vehicle=="roadster"||vehicle=="muscle";
+            Play23(heavy?"car/open_truck":old?"car/open_old":"car/open_car",at,open);
+            Play23(heavy?"car/shut_truck":old?"car/shut_old":"car/shut_car",at,shut);
+        }
+        public void BusStop(Vector3 door,bool opening){
+            if(opening)Play23("bus/air",door);
+            Play23("bus/door",door,opening?.25f:0,0,opening?0:1);
+        }
+        public void Lightning(float metres,float bearing){if(Live)d.Lightning(metres,bearing);}
+        public void Door(Vector2 place,bool glass){if(Live)d.Door(place.x,place.y,glass);}
+
         float carIdle,carRedline;
+        internal void BeginMovers23(){
+            var movers=d.world.Movers;
+            for(int i=0;i<movers.Length;i++)movers[i].Live=false;
+        }
         public void Late(float dt,string vehicle,bool closed,float canopy,float scrape,float rpm=-1,float load=-1,float speed=-1){
             if(!Live)return;
             var w=d.world;
@@ -94,45 +188,30 @@ namespace Amherst
             w.Idle=twin?VehicleTables.Motorcycle.Idle:carIdle;w.Redline=twin?VehicleTables.Motorcycle.Redline:carRedline;
             w.SlipFront=Slip(0);w.SlipRear=Slip(2);w.GroundRight=Under(Valley.WheelSurface[0]);w.GroundLeft=Under(Valley.WheelSurface[1]);
             w.Grounded=Valley.WheelGrounded[0]||Valley.WheelGrounded[1]||Valley.WheelGrounded[2]||Valley.WheelGrounded[3];
-            w.Horn=ownHorn>0;w.HornType=vehicle=="coupe"?"car":vehicle=="motorcycle"?"motorcycle":vehicle=="scooter"?"scooter":"big";w.Scrape=ride!=null?scrape:0;w.Hedge=false;
+            w.Horn=ownHorn>0;w.HornType=ride==T.EngineKind.Diesel?"air":bike?vehicle:ride==T.EngineKind.Eight?"big":"car";w.Scrape=ride!=null?scrape:0;w.Hedge=false;
             int near=0;for(int i=0;i<Valley.WalkerCount;i++)if((Valley.Walkers[i].map-Valley.PlayerMap).sqrMagnitude<1600)near++;
             w.People=near;w.Talk=.6f;
-            if(dt>0){ownHorn=Mathf.Max(0,ownHorn-dt);for(int i=0;i<hornLeft.Length;i++)if(hornLeft[i]>0)hornLeft[i]-=dt;}
-            for(int i=0;i<w.Movers.Length;i++){w.Movers[i].Live=false;w.Movers[i].Horn=false;}
-            for(int i=0;i<Valley.CarCount;i++)Traffic(Valley.Cars[i],dt);
-            for(int i=0;i<who.Length;i++)if(!w.Movers[i].Live){who[i]=0;hornLeft[i]=0;}
+            ownHorn=Mathf.Max(0,ownHorn-dt);
+            for(int i=0;i<Valley.CarCount;i++){
+                ref var c=ref Valley.Cars[i];
+                Traffic(c,dt,Vehicle23(c.type),c.horn23);
+            }
+            for(int i=0;i<who.Length;i++)if(!w.Movers[i].Live)who[i]=0;
             d.Update(dt);
         }
 
-        void Traffic(in Valley.Car c,float dt){
+        internal void Traffic(in Valley.Car c,float dt,string vehicle,bool horn){
             if((c.map-Valley.PlayerMap).sqrMagnitude>270*270)return;
             int at=-1,free=-1;                                                                       // the same place for as long as the car lives
             for(int i=0;i<who.Length;i++){if(who[i]==c.id+1){at=i;break;}if(free<0&&who[i]==0)free=i;}
-            if(at<0){if(free<0)return;at=free;who[at]=c.id+1;was[at]=c.speed;gears[at]=default;hornLeft[at]=0;}
+            if(at<0){if(free<0)return;at=free;who[at]=c.id+1;was[at]=Mathf.Abs(c.speed);gears[at]=default;}
             ref var m=ref d.world.Movers[at];float v=Mathf.Abs(c.speed);
-            m.Live=true;m.Kind=T.EngineKind.Four;                                                     // fleet shapes have no names yet
+            m.Live=true;m.Kind=T.EngineKind.For(vehicle);
             m.X=c.map.x;m.Y=c.map.y;m.Vx=Mathf.Sin(c.heading)*c.speed;m.Vy=-Mathf.Cos(c.heading)*c.speed;
-            for(int i=0;i<hornSlots;i++)if(hornWho[i]==c.id&&hornAsk[i]>0){hornLeft[at]=Mathf.Max(hornLeft[at],hornAsk[i]);hornAsk[i]=0;}
-            m.Horn=hornLeft[at]>0;m.Ground=T.Ground.Asphalt;
+            m.Horn=horn;m.Ground=T.Ground.Asphalt;
             gears[at].Step(m.Kind,v,dt>0?(v-was[at])/dt:0,dt,out m.Rpm,out m.Load);was[at]=v;
         }
 
-        public void WatchHorn(int id,float hornIn){
-            int at=-1;
-            for(int i=0;i<hornSlots;i++)if(hornWho[i]==id){at=i;break;}
-            if(at<0){
-                if(hornSlots<hornWho.Length){at=hornSlots++;hornWho[at]=id;hornWas[at]=0;hornAsk[at]=0;}
-                else{
-                    for(int i=0;i<hornSlots;i++){
-                        bool live=false;for(int j=0;j<who.Length;j++)if(who[j]==hornWho[i]+1){live=true;break;}
-                        if(!live){at=i;hornWho[at]=id;hornWas[at]=0;hornAsk[at]=0;break;}
-                    }
-                    if(at<0)return;
-                }
-            }
-            if(hornIn>hornWas[at]+.5f)hornAsk[at]=hornIn>5?.55f:.4f;
-            hornWas[at]=hornIn;
-        }
         public void OwnHorn(){ownHorn=Mathf.Max(ownHorn,.36f);}
 
         static float Slip(int first){
@@ -158,12 +237,17 @@ namespace Amherst
         public void Bump(float strength){if(Live)d.Bump(Mathf.Clamp01(strength));}
         public void Reset(){
             if(!Live)return;
-            d.Reset();ownHorn=0;hornSlots=0;
-            for(int i=0;i<who.Length;i++){who[i]=0;hornLeft[i]=0;was[i]=0;gears[i]=default;}
-            for(int i=0;i<hornAsk.Length;i++){hornAsk[i]=0;hornWas[i]=0;hornWho[i]=0;}
+            Stop23();d.Reset();ownHorn=0;
+            for(int i=0;i<who.Length;i++){who[i]=0;was[i]=0;gears[i]=default;}
         }
         public void Dispose(){
             Interlocked.Exchange(ref phase,3);
+            if(pool23!=null){
+                foreach(var source in pool23)if(source)UnityEngine.Object.Destroy(source.gameObject);
+                pool23=null;
+            }
+            if(clips23!=null)foreach(var group in clips23)if(group!=null)foreach(var clip in group)if(clip)UnityEngine.Object.Destroy(clip);
+            clips23=null;
             d=null;
         }
     }

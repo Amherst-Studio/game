@@ -15,7 +15,7 @@
                 <ui:Button name="wear" text="WEAR" class="primary" />
             </ui:VisualElement>
             <ui:VisualElement name="garage" class="section" picking-mode="Ignore">
-                <ui:Label text="Repair, colour, glass and wheels. A respray out of sight clears the stars." class="intro" />
+                <ui:Label text="Repair, colour, glass and wheels. A respray out of sight fools whoever only knows the car." class="intro" />
                 <ui:Button name="repair" class="primary" />
                 <ui:Label name="paint-name" />
                 <ui:VisualElement name="paints" />
