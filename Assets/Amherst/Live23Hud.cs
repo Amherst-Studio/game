@@ -137,7 +137,8 @@ namespace Amherst
                     if(!timed&&e.race!=null){
                         int k=e.race.Order[i];var c=e.race.Cars[k];int id=c.driver;
                         string name=id<0?"You":Race23.Drivers[id].name;
-                        text=(i+1)+"   "+name+"     "+(c.finish>0?Rally21Hud.Time(c.finish):"lap "+c.lap)+"     "+e.Points[id<0?Live23.Cars:id]+" pts";
+                        text=(i+1)+"   "+name+"     "+(c.finish>0?Rally21Hud.Time(c.finish):"lap "+c.lap)+
+                            (e.Settled?"     "+e.Points[id<0?Live23.Cars:id]+" pts":"");      // no totals before the last car is in
                     }
                     rows[i].text=text;
                 }
