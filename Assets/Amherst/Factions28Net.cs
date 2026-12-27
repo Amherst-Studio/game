@@ -260,6 +260,7 @@ namespace Amherst
             w.chased=g.stars>0&&now-factions28NetPolice[p]<5;
         }
         // Into a session as a guest, or out of it: what was fought on one side is not true on the other.
+        // The next reading of every player counts as a join: fifteen seconds of peace.
         void Factions28NetSwitch(){
             factions28NetClient=coop16Client;
             int dead=0;
@@ -267,16 +268,28 @@ namespace Amherst
             if(coop16Client)factions28NetDead=dead;                  // our own dead stay ours
             for(int y=0;y<2;y++){
                 factions28NetStamp[y]=-1;factions28NetHeard[y]=0;
-                for(int p=1;p<4;p++)Factions28NetFresh(factions28Mood[y,p]);
-                var b=factions28Brawls[y];
-                b.on=b.dirty=b.gunfight=b.scatter=false;b.back=0;b.joined=0;
+                for(int p=1;p<4;p++){
+                    Factions28NetFresh(factions28Mood[y,p]);factions28Case[y,p]=new Faction28Case();
+                    factions28NetPaid[y,p]=factions28NetVisit[y,p]=factions28NetBlood[y,p]=-1;
+                }
+                // Our own: the grudge stays, what was going on does not.
+                Factions28Quiet(y,0);factions28Case[y,0].Forget();
+                factions28Mood[y,0].welcome=0;factions28Mood[y,0].visits=0;
+                factions28Brawls[y]=new Factions28Brawling();
+                factions28Fresh[y]=factions28Stale[y]=true;          // simply there again, not walking in from the verge
+            }
+            System.Array.Clear(factions28FightDeadly,0,8);System.Array.Clear(factions28FightFelled,0,8);
+            System.Array.Clear(factions28FightRanDown,0,8);
+            for(int p=0;p<4;p++){
+                factions28NetSeen[p]=false;factions28FightKnocked[p]=false;
+                factions28FightNextLand[p]=factions28FightStand[p]=factions28FightPullIn[p]=0;
             }
             for(int i=0;i<12;i++){
                 var m=factions28Members[i];
                 m.outOfFight=m.down=false;m.downFor=0;m.seated=false;m.health=Factions28Brawl.Full;m.harm=0;
                 m.dead=!coop16Client&&(factions28NetDead>>i&1)!=0;
                 m.role=Faction28Role.None;m.arm=Faction28Arm.None;m.pose=Life21Pose.None;m.target=-1;
-                if(!coop16Client)m.present=false;                    // the routine puts them back
+                m.present=false;                                     // the routine or the host puts them back
                 factions28NetTracks[i].Clear();factions28NetPredicted[i]=0;factions28NetHostDown[i]=false;factions28Fighters[i].wind=0;
             }
             foreach(var bike in factions28Bikes)bike.fallen=false;
@@ -291,7 +304,7 @@ namespace Amherst
             try{
                 for(int y=0;y<2;y++){
                     if(factions28Mood[y,who].state>=Faction28State.First)Factions28FightOver(y,who,false);
-                    Factions28NetFresh(factions28Mood[y,who]);
+                    Factions28NetFresh(factions28Mood[y,who]);factions28Case[y,who]=new Faction28Case();
                     factions28NetPaid[y,who]=factions28NetVisit[y,who]=factions28NetBlood[y,who]=-1;
                     factions28FightDeadly[y*4+who]=factions28FightFelled[y*4+who]=false;factions28FightRanDown[y*4+who]=0;
                 }
