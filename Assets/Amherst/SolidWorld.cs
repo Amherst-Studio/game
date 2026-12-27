@@ -572,6 +572,7 @@ namespace Amherst
             Lots10Solid(w,key,into);
             Hoops21Poles(w,key,into);
             Heist29Poles(w,key,into);
+            Arms29Walls(w,key,into);
             void Drawn(){
                 Solid8Segments(w,into,Solid8Source.Mesh,faces,solid);
                 if(baked!=null)Solid8Segments(w,into,Solid8Source.Mesh,baked,solid);

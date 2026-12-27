@@ -985,9 +985,9 @@ namespace Amherst
                         if(Mathf.Abs(q.x)>18&&Mathf.Abs(q.y)>14)continue;
                         k++;
                         var p=Factions28Centre(y)+q;var cell=Cell(p);
-                        if(!active.TryGetValue(cell,out var block)||block.tile.pixels==null)continue;
+                        if(town.Tile(p)?.pixels==null)continue;
                         tried++;
-                        if(Grass9Clear(block,cell,p,false,.08f))grown++;
+                        if(town.Arms29GrassClear(cell,p))grown++;
                     }
                 }
                 Factions28Expect(tried==400&&grown==0,$"grass at {grown} of {tried} points","0 of 400");yield break;
