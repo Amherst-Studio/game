@@ -3,7 +3,6 @@ using System.Collections;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
-using Amherst.Town;
 
 namespace Amherst
 {
@@ -19,35 +18,20 @@ namespace Amherst
 
         float dayHour=16.75f,dayRate,hourFrom,hourSpan,hourBlend=1;
         Vector4 skyMix=new Vector4(1,0,0,0);      // fair, overcast, rain, valley fog
-        float dayRainSeen,sunElevation,dayExposure,dayNits=1,climateClock;
+        float dayRainSeen,sunElevation,climateClock;
         int townWeather=-1,starCount;
         bool dayReady,daySnap=true,dayStarted,dayClearSeen,lampsOn,townLamps;
         Vector3 townSun;
 
-        ReflectionProbe skyProbe;
-        int skyTicket=-1;
-        float ambientRead,mirrorClock;
-        Material clearSky,greySky,starMaterial,moonMaterial;
+        LightRig rig;
+        Material starMaterial,moonMaterial;
         Texture townSky;
         Mesh starMesh,moonMesh;
-        static readonly int SkyExposureId=Shader.PropertyToID("_Exposure"),FadeId=Shader.PropertyToID("_Fade"),CycleId=Shader.PropertyToID("_ValleyCycle");
+        static readonly int FadeId=Shader.PropertyToID("_Fade"),CycleId=Shader.PropertyToID("_ValleyCycle");
 
         partial void LightRig(){
-            // Unity's own skies: Skybox/Procedural follows the sun light, Skybox/Cubemap shows a photographed grey sky.
-            var clear=Resources.Load<Material>("TownLight/ClearSky");var grey=Resources.Load<Material>("TownLight/GreySky");
             var starShader=Resources.Load<Shader>("NightSky");
-            if(clear==null||grey==null||starShader==null){Debug.LogError("AMHERST light: sky resources missing");return;}
-            clearSky=new Material(clear);greySky=new Material(grey);
-            RenderSettings.skybox=clearSky;RenderSettings.ambientMode=AmbientMode.Skybox;RenderSettings.ambientIntensity=1;
-            RenderSettings.defaultReflectionMode=DefaultReflectionMode.Skybox;RenderSettings.reflectionIntensity=1;
-            RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;
-            // What everything mirrors: the sky alone, taken by one of Unity's reflection probes, which also blurs it by roughness.
-            // The probe itself touches nothing; its picture is the default reflection, and the street probes (Wet18.cs) go before it.
-            var probeObject=new GameObject("Sky probe");probeObject.transform.SetParent(transform,false);probeObject.transform.position=Vector3.down*3000;
-            skyProbe=probeObject.AddComponent<ReflectionProbe>();
-            skyProbe.mode=ReflectionProbeMode.Realtime;skyProbe.refreshMode=ReflectionProbeRefreshMode.ViaScripting;
-            skyProbe.clearFlags=ReflectionProbeClearFlags.Skybox;skyProbe.cullingMask=0;skyProbe.hdr=true;skyProbe.resolution=512;
-            skyProbe.size=Vector3.one*.01f;skyProbe.nearClipPlane=.3f;skyProbe.farClipPlane=10;
+            if(rig==null||starShader==null){Debug.LogError("AMHERST light: rig or stars missing");return;}
             starMaterial=new Material(starShader);
             moonMaterial=new Material(starShader);moonMaterial.SetFloat("_Moon",1);
             starMesh=StarField(2600);
@@ -61,7 +45,7 @@ namespace Amherst
         partial void LightStart(){
             if(!dayReady)return;
             dayStarted=true;dayClearSeen=clearDay;
-            Debug.Log(FormattableString.Invariant($"AMHERST light ready: stars {starCount}, sky {clearSky.shader.name}, hour {dayHour:F2}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST light ready: stars {starCount}, sky {RenderSettings.skybox.shader.name}, hour {dayHour:F2}"));
         }
         partial void LightLoad(Valley.Store store){
             if(!dayReady)return;
@@ -94,11 +78,8 @@ namespace Amherst
         }
         partial void LightDispose(){
             Shader.SetGlobalFloat(CycleId,0);
-            Shader.SetGlobalFloat(TownLight.NitsId,1);
             Valley.ClockOwned=false;dayReady=false;
-            if(skyProbe!=null)Destroy(skyProbe.gameObject);
-            if(clearSky!=null)Destroy(clearSky);
-            if(greySky!=null)Destroy(greySky);
+            if(rig!=null)Destroy(rig.gameObject);
             if(starMaterial!=null)Destroy(starMaterial);
             if(moonMaterial!=null)Destroy(moonMaterial);
             if(starMesh!=null)Destroy(starMesh);
@@ -116,10 +97,6 @@ namespace Amherst
         }
         // A stylised near-full moon: highest half an hour after midnight.
         Vector3 MoonVector()=>SkyVector(dayHour-.5f,12*Mathf.Deg2Rad);
-
-        // Stops of Post Exposure over the sun's height in degrees, set so the shaded street stays readable at every hour.
-        static readonly AnimationCurve ExposureByHeight=new AnimationCurve(new Keyframe(-9,.5f),new Keyframe(-2.5f,2.6f),new Keyframe(1,3.2f),
-            new Keyframe(5,3.1f),new Keyframe(10,2.6f),new Keyframe(20,1.6f),new Keyframe(39,1));
 
         void DayStep(float dt){
             float real=Mathf.Min(Valley.RealDt,.1f);
@@ -144,40 +121,13 @@ namespace Amherst
             float night=1-Ramp(-10,1,el);
             float dusk=1-Ramp(0,10,Mathf.Abs(el-1));
 
-            // One directional light: the sun until it is below the horizon, then the moon. Both are dark at the switch.
-            // 3.14 is the sun of Unity's Standard scene for URP, which uses the same sky; 5700 K that of the terrain sample.
-            // Unity has no light by the hour, so the curves over the sun's height are ours: strength, warmth, the night sky and, as URP has no
-            // automatic exposure, the Post Exposure of Color Adjustments.
             bool byDay=el>-2.5f;
-            float open=Mathf.Lerp(1,.15f,grey);
-            var toward=byDay?sunAt:moonAt;
-            if(byDay){
-                sun.intensity=Mathf.PI*Ramp(-1,4,el)*open;
-                sun.colorTemperature=Mathf.Lerp(2500,5700,Ramp(-2,14,el));
-            }else{
-                sun.intensity=.8f*Ramp(-2.5f,-8,el)*open;
-                sun.colorTemperature=8000;
-            }
-            sun.transform.rotation=Quaternion.LookRotation(-toward,Vector3.up);
-            // Lamps and lit windows are given in candela and divided by this (LampLight, LitGlow.cs).
-            // A longer exposure would brighten them too, so it is taken out here.
-            dayExposure=ExposureByHeight.Evaluate(el);grading.postExposure.Override(dayExposure);
-            dayNits=TownLight.At(sunAt,grey,Mathf.Lerp(1,.6f,shower)*Mathf.Lerp(1,.8f,mist)).Nits*Mathf.Pow(2,dayExposure);
-            Shader.SetGlobalFloat(TownLight.NitsId,dayNits);
-
-            // Surface Cache looks at the sky again by itself when the sun or a value of the sky material changes.
-            float shown=Mathf.Lerp(.12f,1,Ramp(-2.5f,1,el));
-            clearSky.SetFloat(SkyExposureId,1.3f*shown);
-            greySky.SetFloat(SkyExposureId,Mathf.Lerp(1.3f,.8f,Mathf.Max(shower,mist))*Mathf.Lerp(.04f,1,Ramp(-6,8,el)));
-            var sky=grey>.5f?greySky:clearSky;
-            bool cut=RenderSettings.skybox!=sky;
-            if(cut)RenderSettings.skybox=sky;
-            MirrorSky(daySnap||cut,real);
+            rig.Set(sunAt,moonAt,el,grey,Mathf.Max(shower,mist),daySnap,gfx15.gi>0);
 
             // Exponential fog with the density and colour of the terrain sample on a fair day.
             float density=fair*.0005f+skyMix.y/1060+shower/375+mist/113;
             var haze=new Color(.9292453f,.95911235f,1).linear*fair+new Color(.6f,.64f,.69f)*skyMix.y+new Color(.47f,.51f,.55f)*shower+new Color(.66f,.69f,.71f)*mist;
-            var fogColor=Color.Lerp(new Color(.02f,.025f,.04f),haze*Mathf.Pow(2,1-dayExposure),Ramp(-6,8,el));fogColor.a=1;
+            var fogColor=Color.Lerp(new Color(.0035f,.0044f,.007f),haze,Ramp(-6,22,el));fogColor.a=1;
 
             Valley.Hour=dayHour;Valley.Night=night;Valley.Dusk=dusk;
             Valley.SunDir=byDay?sunAt:moonAt;
@@ -191,29 +141,13 @@ namespace Amherst
             Shader.SetGlobalFloat(CycleId,1);
             climateClock+=real;
             var light=-sun.transform.forward;
-            if(town!=null&&(daySnap||townWeather!=weather||switched||townLamps!=lamps||townSky!=skyProbe.texture||(climateClock>.5f&&Vector3.Dot(light,townSun)<.99999f))){
-                townWeather=weather;townLamps=lamps;townSun=light;climateClock=0;townSky=skyProbe.texture;
+            if(town!=null&&(daySnap||townWeather!=weather||switched||townLamps!=lamps||townSky!=rig.Sky.texture||(climateClock>.5f&&Vector3.Dot(light,townSun)<.99999f))){
+                townWeather=weather;townLamps=lamps;townSun=light;climateClock=0;townSky=rig.Sky.texture;
                 town.Sky(townSky,clearDay,weather,light);
                 CabinSky();
                 if(daySnap||switched)LightingChanged(false);
             }
             daySnap=false;
-        }
-
-        // A jump of the clock takes the sky at once. While time passes the probe draws one face or one blurred step a frame.
-        void MirrorSky(bool now,float real){
-            mirrorClock+=real;
-            if(skyTicket>=0&&skyProbe.IsFinishedRendering(skyTicket))skyTicket=-1;
-            if(now||skyTicket<0&&mirrorClock>3){
-                skyProbe.timeSlicingMode=now?ReflectionProbeTimeSlicingMode.NoTimeSlicing:ReflectionProbeTimeSlicingMode.IndividualFaces;
-                skyTicket=skyProbe.RenderProbe();mirrorClock=0;
-            }
-            var seen=skyProbe.texture;
-            if(seen&&RenderSettings.customReflectionTexture!=seen){
-                RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=seen;
-            }
-            // Ambient light reads the sky back and halts the card on Metal. Bounced light covers it, so only on a jump or without that.
-            if(now||gfx15.gi==0&&Time.unscaledTime-ambientRead>20){ambientRead=Time.unscaledTime;DynamicGI.UpdateEnvironment();}
         }
 
         // ---- stars and moon ----
@@ -233,7 +167,7 @@ namespace Amherst
                 // Many faint, few bright.
                 float m=Mathf.Pow(Valley.Hash01(i,103),7);
                 float warmth=Valley.Hash01(i,104);
-                var c=Color.Lerp(new Color(.72f,.82f,1),new Color(1,.86f,.66f),warmth)*(.09f+1.25f*m);
+                var c=Color.Lerp(new Color(.72f,.82f,1),new Color(1,.86f,.66f),warmth)*((.09f+1.25f*m)*LitGlow.AtNight);
                 c.a=1;
                 float px=1.15f+1.3f*m;
                 for(int k=0;k<4;k++){
@@ -254,7 +188,7 @@ namespace Amherst
             var p=new Vector3[4];var uv=new Vector2[4];var size=new Vector2[4];var col=new Color[4];
             for(int k=0;k<4;k++){
                 uv[k]=new Vector2((k==1||k==2)?1:-1,k>=2?1:-1);
-                col[k]=new Color(1.05f,1.02f,.93f,1);size[k]=new Vector2(12*3.2f,0);
+                col[k]=new Color(1.05f*LitGlow.AtNight,1.02f*LitGlow.AtNight,.93f*LitGlow.AtNight,1);size[k]=new Vector2(12*3.2f,0);
             }
             moonMesh.vertices=p;moonMesh.uv=uv;moonMesh.uv2=size;moonMesh.colors=col;
             moonMesh.triangles=new[]{0,1,2,0,2,3};
@@ -298,17 +232,17 @@ namespace Amherst
             Jump(0);yield return Settle(30);
             dayRate=1;
             float began=Time.unscaledTime,nextLog=0,nextShot=0;
-            float lastEv=dayExposure,lastLux=sun.intensity,worstEv=0,worstLux=0,worstHour=0,lastHour=dayHour;
+            float lastEv=rig.Night.weight,lastLux=sun.intensity,worstEv=0,worstLux=0,worstHour=0,lastHour=dayHour;
             int frames=0,shots=0;
             while(Time.unscaledTime-began<30){
                 yield return null;
                 frames++;
                 float t=Time.unscaledTime-began;
-                float dEv=Mathf.Abs(dayExposure-lastEv);
+                float dEv=Mathf.Abs(rig.Night.weight-lastEv);
                 float dLux=Mathf.Abs(sun.intensity-lastLux);
                 float dHour=Mathf.Repeat(dayHour-lastHour,24);
                 worstEv=Mathf.Max(worstEv,dEv);worstLux=Mathf.Max(worstLux,dLux);worstHour=Mathf.Max(worstHour,dHour);
-                lastEv=dayExposure;lastLux=sun.intensity;lastHour=dayHour;
+                lastEv=rig.Night.weight;lastLux=sun.intensity;lastHour=dayHour;
                 if(t>=nextLog){
                     nextLog+=1;
                     ProbeLine("run",t);
@@ -319,7 +253,7 @@ namespace Amherst
                     shots++;
                 }
             }
-            Debug.Log(FormattableString.Invariant($"AMHERST light probe frames {frames} worst per-frame step: hour {worstHour:F3} ev {worstEv:F3} exposed-light {worstLux:F3}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST light probe frames {frames} worst per-frame step: hour {worstHour:F3} night look {worstEv:F3} exposed-light {worstLux:F3}"));
             // T key path: flip clearDay as the key handler does, and watch the blend.
             dayRate=0;
             Valley.RequestHour(12.5f,true);yield return Settle(20);
@@ -377,7 +311,7 @@ namespace Amherst
             Destroy(image);
         }
         void ProbeLine(string tag,float t){
-            Debug.Log(FormattableString.Invariant($"AMHERST light probe {tag} t {t:F1} hour {Valley.Hour:F2} night {Valley.Night:F2} dusk {Valley.Dusk:F2} elevation {sunElevation:F1} ev {dayExposure:F2} lux {sun.intensity:F0} shadow {sun.shadowStrength:F2} lamps {(lampsOn?1:0)} fog {Valley.FogDensity:F5}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST light probe {tag} t {t:F1} hour {Valley.Hour:F2} night {Valley.Night:F2} dusk {Valley.Dusk:F2} elevation {sunElevation:F1} night look {rig.Night.weight:F2} lux {sun.intensity:F0} shadow {sun.shadowStrength:F2} lamps {(lampsOn?1:0)} fog {Valley.FogDensity:F5}"));
         }
     }
 }
