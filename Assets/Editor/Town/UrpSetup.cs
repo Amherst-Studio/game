@@ -14,13 +14,14 @@ namespace Amherst.Town
 {
     public static class UrpSetup {
         const string Home="Assets/Town/Settings",DataPath=Home+"/TownRenderer.asset";
-        // The quality levels of ProjectSettings/QualitySettings.asset, in its order. Each has its own URP asset; they differ in the shadows of the sun only.
+        // The quality levels of ProjectSettings/QualitySettings.asset, in its order. Each has its own URP asset; they differ in the shadows of the sun, in contact shade
+        // (their volume profiles) and in box projection of reflection probes, which High and Ultra have.
         // The game picks one in Gfx15Apply (Gfx15.cs).
-        static readonly (string name,string path,float far,int size,int cascades,Vector3 split)[] Levels={
-            ("Low",Home+"/TownURP-Low.asset",80,1024,2,new Vector3(.062f,.165f,.42f)),
-            ("Medium",Home+"/TownURP-Medium.asset",118,2048,4,new Vector3(.062f,.165f,.42f)),
-            ("High",Home+"/TownURP-High.asset",165,4096,4,new Vector3(.045f,.13f,.38f)),
-            ("Ultra",Home+"/TownURP.asset",230,4096,4,new Vector3(.045f,.13f,.38f))};
+        static readonly (string name,string path,float far,int size,int cascades,Vector3 split,bool box)[] Levels={
+            ("Low",Home+"/TownURP-Low.asset",80,1024,2,new Vector3(.062f,.165f,.42f),false),
+            ("Medium",Home+"/TownURP-Medium.asset",118,2048,4,new Vector3(.062f,.165f,.42f),false),
+            ("High",Home+"/TownURP-High.asset",165,4096,4,new Vector3(.045f,.13f,.38f),true),
+            ("Ultra",Home+"/TownURP.asset",230,4096,4,new Vector3(.045f,.13f,.38f),true)};
         internal static void Folder(string path){
             if(AssetDatabase.IsValidFolder(path))return;
             var up=System.IO.Path.GetDirectoryName(path).Replace('\\','/');Folder(up);AssetDatabase.CreateFolder(up,System.IO.Path.GetFileName(path));
@@ -54,7 +55,7 @@ namespace Amherst.Town
             decals.ApplyModifiedPropertiesWithoutUndo();
             if(!QualitySettings.names.SequenceEqual(Levels.Select(l=>l.name)))
                 throw new InvalidOperationException("ProjectSettings/QualitySettings.asset must hold the levels "+string.Join(", ",Levels.Select(l=>l.name)));
-            var pipes=Levels.Select(l=>Pipe(data,l.path,l.far,l.size,l.cascades,l.split)).ToArray();
+            var pipes=Levels.Select(l=>Pipe(data,l.path,l.far,l.size,l.cascades,l.split,l.box)).ToArray();
             for(int i=0;i<pipes.Length;i++){QualitySettings.SetQualityLevel(i,false);QualitySettings.renderPipeline=pipes[i];}
             var pipe=pipes[pipes.Length-1];
             GraphicsSettings.defaultRenderPipeline=pipe;EditorUtility.SetDirty(data);
@@ -67,14 +68,14 @@ namespace Amherst.Town
                 &&data.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().Any()&&data.rendererFeatures.OfType<DecalRendererFeature>().Any();
             Debug.Log($"AMHERST setup {(ok?"Succeeded":"INCOMPLETE")}: {string.Join(", ",pipes.Select(p=>p.name))}, {data.renderingMode}, drawer {pipe.gpuResidentDrawerMode}, variants {EditorGraphicsSettings.batchRendererGroupShaderStrippingMode}, buffers {EditorGraphicsSettings.defaultMeshBufferTarget}, features {string.Join(", ",data.rendererFeatures.Select(f=>f.GetType().Name))}");
         }
-        static UniversalRenderPipelineAsset Pipe(UniversalRendererData data,string path,float far,int size,int cascades,Vector3 split){
+        static UniversalRenderPipelineAsset Pipe(UniversalRendererData data,string path,float far,int size,int cascades,Vector3 split,bool box){
             var pipe=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
             if(!pipe){pipe=UniversalRenderPipelineAsset.Create(data);AssetDatabase.CreateAsset(pipe,path);}
             pipe.supportsHDR=true;pipe.msaaSampleCount=4;pipe.useSRPBatcher=true;pipe.supportsCameraDepthTexture=true;
             pipe.gpuResidentDrawerMode=GPUResidentDrawerMode.InstancedDrawing;
             pipe.shadowDistance=far;pipe.shadowCascadeCount=cascades;pipe.cascade2Split=.22f;pipe.cascade4Split=split;
             var set=new SerializedObject(pipe);
-            Set(set,"m_MainLightShadowmapResolution",p=>p.intValue=size);Set(set,"m_SoftShadowsSupported",p=>p.boolValue=true);
+            Set(set,"m_MainLightShadowmapResolution",p=>p.intValue=size);Set(set,"m_SoftShadowsSupported",p=>p.boolValue=true);Set(set,"m_ReflectionProbeBoxProjection",p=>p.boolValue=box);
             set.ApplyModifiedPropertiesWithoutUndo();EditorUtility.SetDirty(pipe);
             return pipe;
         }
