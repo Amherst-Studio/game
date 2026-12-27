@@ -40,7 +40,7 @@ namespace Amherst
         public static float Quality{get=>quality;set=>quality=Mathf.Clamp(value,.35f,1);}
 
         static Valley(){
-            Testing=Has("-amherstTest");
+            Testing=Probe("-amherstTest");
             int q=Array.FindIndex(args,a=>string.Equals(a,"-quality",StringComparison.OrdinalIgnoreCase));
             if(q>=0&&q+1<args.Length&&float.TryParse(args[q+1],System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture,out float pinned))Quality=pinned;
@@ -50,6 +50,14 @@ namespace Amherst
         public static bool Has(string flag){
             for(int i=0;i<args.Length;i++)if(string.Equals(args[i],flag,StringComparison.OrdinalIgnoreCase))return true;
             return false;
+        }
+        // The same for a flag that starts a test. A build without AMHERST_TESTS has no tests and answers false.
+        public static bool Probe(string flag){
+#if AMHERST_TESTS
+            return Has(flag);
+#else
+            return false;
+#endif
         }
         // The crash guard: true when a system or feature threw and was turned off for the rest of the run. No allocation.
         public static bool Failed(int system)=>system<0||system>=SystemCount||systemFailed[system];

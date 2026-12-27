@@ -455,6 +455,7 @@ namespace Amherst
             for(int p=0;p<6;p++)side15FleetPaint[p]=town.Rival18Paint(rival[p%3],p>=3);
         }
 
+#if AMHERST_TESTS
         internal void Side15BeginPlayProbe(){
             if(side15PlayProbe)return;
             side15PlayProbe=true;
@@ -674,8 +675,10 @@ namespace Amherst
             if(dist>70f)game.Teleport(from+d*(70f/dist),heading);
             else game.Teleport(to,heading);
         }
+#endif
     }
 
+#if AMHERST_TESTS
     public sealed partial class Homecoming
     {
         internal void Side15BoardCar(){
@@ -725,4 +728,5 @@ namespace Amherst
             host.Side15BeginPlayProbe();
         }
     }
+#endif
 }

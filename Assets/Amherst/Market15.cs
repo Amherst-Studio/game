@@ -142,7 +142,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Market15Boot(){
             if(market15Live!=null)return;
-            bool probe=Valley.Has("-market15Probe");
+            bool probe=Valley.Probe("-market15Probe");
             var go=new GameObject("market");
             DontDestroyOnLoad(go);
             market15Live=go.AddComponent<Market15Host>();

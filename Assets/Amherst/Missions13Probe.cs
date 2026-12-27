@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -28,7 +29,7 @@ namespace Amherst
         int missions13ProbePaid,missions13ProbePays;
         string missions13ProbeId="";
 
-        void Missions13ProbeStart(){
+        partial void Missions13ProbeStart(){
             if(testing&&Valley.Has("-missions13Probe"))StartCoroutine(Missions13ProbeTake());
         }
         // Seconds as the game plays them: it moves at most .066 s a frame, however slow the frame.
@@ -990,3 +991,4 @@ namespace Amherst
         }
     }
 }
+#endif

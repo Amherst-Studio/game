@@ -511,7 +511,9 @@ namespace Amherst
             var go=new GameObject("Triumph driver");
             DontDestroyOnLoad(go);
             go.AddComponent<TriumphDriver>();
+#if AMHERST_TESTS
             if(TriumphProbeDriver.Wanted)go.AddComponent<TriumphProbeDriver>();
+#endif
         }
         void Update()=>Run(true);
         void LateUpdate()=>Run(false);

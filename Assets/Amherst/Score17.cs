@@ -56,7 +56,7 @@ namespace Amherst
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Score17Boot(){
-            bool probe=Valley.Has("-score17Probe");
+            bool probe=Valley.Probe("-score17Probe");
             if(score17Live!=null||!probe&&(Valley.Testing||Application.isBatchMode))return;
             var go=new GameObject("score");DontDestroyOnLoad(go);
             score17Live=go.AddComponent<Score17>();score17Live.score17Probe=probe;
@@ -121,7 +121,10 @@ namespace Amherst
             }
             var g=Homecoming.Game;
             if(g==null||!g.Score17Ready)return;
-            if(!score17Logged){score17Logged=true;Debug.Log("AMHERST score ready");if(score17Probe)StartCoroutine(Probe(g));}
+            if(!score17Logged){score17Logged=true;Debug.Log("AMHERST score ready");}
+#if AMHERST_TESTS
+            if(score17Probe&&!score17Probed){score17Probed=true;StartCoroutine(Probe(g));}
+#endif
             float dt=Mathf.Min(Valley.RealDt,.1f);
             if(!score17Probe){Follow(Pick(Look(g)),dt);Hits(g);}
             Play(g,dt);
@@ -178,6 +181,8 @@ namespace Amherst
             Takes=Hot(score17Mood)&&src.clip!=null||sting;
         }
 
+#if AMHERST_TESTS
+        bool score17Probed;
         IEnumerator Probe(Homecoming g){
             int fails=0;
             void Line(bool ok,string what,string got=""){if(!ok)fails++;Debug.Log((ok?"PROBE PASS ":"PROBE FAIL ")+what+(ok?"":" "+got));}
@@ -210,5 +215,6 @@ namespace Amherst
             Line(!score17Src[0].isPlaying&&!score17Src[1].isPlaying&&!Takes,"silence");
             Debug.Log("PROBE "+(fails==0?"PASS":"FAIL")+" score17 "+fails);Application.Quit(fails==0?0:3);
         }
+#endif
     }
 }

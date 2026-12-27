@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -550,3 +551,4 @@ namespace Amherst
         internal const int Shapes18=Cars18.Count;
     }
 }
+#endif

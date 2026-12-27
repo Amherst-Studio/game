@@ -79,7 +79,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Side15Boot(){
             if(side15Live!=null)return;
-            bool probe=Valley.Has("-sidejobs15Probe");
+            bool probe=Valley.Probe("-sidejobs15Probe");
             var go=new GameObject("Side jobs");
             DontDestroyOnLoad(go);
             side15Live=go.AddComponent<Side15Host>();
@@ -148,7 +148,9 @@ namespace Amherst
                 Side15Start(game);
                 return;
             }
+#if AMHERST_TESTS
             if(side15Probe&&!side15Probed){side15Probed=true;Side15Probe(game);return;}
+#endif
             if(Valley.Failed("sidejobs"))return;
 
             float dt=Valley.Paused?0:Valley.Dt;
@@ -550,6 +552,7 @@ namespace Amherst
             return Mathf.Clamp(seconds+8f+metres*.01f,28f,240f);
         }
 
+#if AMHERST_TESTS
         void Side15Probe(Homecoming game){
             int fails=0;
             void Line(bool pass,string what,int a,int b){
@@ -572,5 +575,6 @@ namespace Amherst
             Line(fails==0,"sidejobs probe",fails,0);
             Application.Quit();
         }
+#endif
     }
 }

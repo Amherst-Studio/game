@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.Collections;
 using System.IO;
 using UnityEngine;
@@ -1092,3 +1093,4 @@ namespace Amherst
         internal Vector2 Pad16RaceGate=>side15RaceStart[0];
     }
 }
+#endif

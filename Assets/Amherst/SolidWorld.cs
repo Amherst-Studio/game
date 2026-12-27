@@ -982,7 +982,7 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- -solidShow
-        bool solid8Show=Valley.Has("-solidShow"),solid8Trace=Valley.Has("-solidTrace");
+        bool solid8Show=Valley.Probe("-solidShow"),solid8Trace=Valley.Probe("-solidTrace");
         Mesh solid8Cube,solid8Tube;
         Material[] solid8Paint;
         void Solid8Draw(){

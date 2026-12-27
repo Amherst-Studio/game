@@ -35,7 +35,7 @@ namespace Amherst
         }
         float heading, parkedHeading, speed, yaw, bodyAngle, gaze, pitch, steering, wheelAngle;
         float footDistance=3.12f;
-        bool walking, cruise, hood, onFootView, clearDay, ready, testing, mute, cleanFrame, showStats;
+        bool walking, cruise, hood, onFootView, clearDay, ready, mute, cleanFrame, showStats;
         string status="Loading the Pioneer Valley", toast="";
         float toastUntil, recheck, nextSave;
         int target=-1, next, page, visited, photos;
@@ -117,7 +117,7 @@ namespace Amherst
         }
 
         IEnumerator Start(){
-            testing=Array.IndexOf(Environment.GetCommandLineArgs(),"-amherstTest")>=0;
+            StartTests();
             coop16ServerOn=Coop16ServerArgs();              // no player of this computer is read or saved
             Valley.ReadHeadless();                          // before anything is streamed
             if(!coop16ServerOn)Actions.Start(testing);
@@ -125,7 +125,7 @@ namespace Amherst
             Application.runInBackground=testing;
             Application.targetFrameRate=-1;QualitySettings.vSyncCount=1;
             paceDisplay=!testing||Array.IndexOf(Environment.GetCommandLineArgs(),"-pacedRide")>=0;
-#if DEVELOPMENT_BUILD
+#if DEVELOPMENT_BUILD && AMHERST_TESTS
             if(testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-traceAmherst")>=0){
                 routeTrace=new UnityEngine.Rendering.GraphicsStateCollection();
                 Require(routeTrace.BeginTrace(),"Metal state trace unavailable");
@@ -198,7 +198,7 @@ namespace Amherst
             if(Keys!=null)Keys.onTextInput+=Listen;
             ready=true;
             Coop16Boot();
-            if(testing)StartCoroutine(lightCheck?CheckLight():P1DriveTests());
+            if(testing)PlayTests(lightCheck);
         }
         readonly System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection> warmed=new System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection>();
         const string AppearanceKey="amherst.appearance.v1";
@@ -217,11 +217,7 @@ namespace Amherst
             SaveHooks();
             U4Save.Flush();
         }
-        IEnumerator P1DriveTests(){
-            try{yield return DriveTest();}
-            finally{crash8Scripted=false;}
-        }
-        void OnDestroy(){crash8Scripted=false;Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
+        void OnDestroy(){EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
         void OnApplicationFocus(bool active){if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){

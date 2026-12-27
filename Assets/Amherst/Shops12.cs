@@ -24,7 +24,7 @@ namespace Amherst {
 
         void Shops12Materials(){
             Shops12Book.First=-1;
-            shops12Probe=Valley.Has("-shops12Probe");
+            shops12Probe=Valley.Probe("-shops12Probe");
             try{
                 if(!Shops12Book.Load(Path.Combine(Application.streamingAssetsPath,"Amherst","shops12.bin"))){Debug.LogError("AMHERST shops12 absent: no shops12.bin");return;}
                 // Lit names glow in their own colour: a second palette with every colour brought up to a lamp's strength.
@@ -137,7 +137,9 @@ namespace Amherst {
             }
             double ms=shops12Watch.Elapsed.TotalMilliseconds;
             shops12Sum+=ms;shops12Frames++;shops12Worst=Math.Max(shops12Worst,ms);
+#if AMHERST_TESTS
             if(shops12Probe)Shops12ProbeStep(cam);
+#endif
         }
         // From ShopSpill: a soft wash on the wall below each lit name.
         void Shops12Spill(Vector3 eye){
@@ -171,6 +173,7 @@ namespace Amherst {
                 }
             }
         }
+#if AMHERST_TESTS
         // -shops12Probe: once the cells around a still camera are in, say what is there and what it costs.
         Vector3 shops12ProbeEye;
         void Shops12ProbeStep(Camera cam){
@@ -192,6 +195,7 @@ namespace Amherst {
             Debug.Log(FormattableString.Invariant($"AMHERST shops12 cost {F(frame<.2)} main thread mean {frame:F3} ms worst {shops12Worst:F2} ms; loading thread mean {apply:F2} ms worst {Shops12Book.applyWorst:F2} ms over {Shops12Book.applied} cells"));
             shops12Sum=shops12Worst=0;shops12Frames=0;
         }
+#endif
         void Shops12Release(){
             if(shops12Palette)Destroy(shops12Palette);
             Shops12Book.First=-1;

@@ -22,11 +22,9 @@ namespace Amherst
             int host=Array.IndexOf(args,"-coop16Host"),join=Array.IndexOf(args,"-coop16Join");
             if(host>=0&&host+2<args.Length&&int.TryParse(args[host+1],out int port)){coop16MyName="Host";Coop16Host(port,args[host+2].ToUpperInvariant());}
             else if(join>=0&&join+2<args.Length){
-                int duo=Array.IndexOf(args,"-coop16Duo");
-                if(duo>=0&&duo+1<args.Length)int.TryParse(args[duo+1],out coop16Duo);
-                coop16MyName="Guest"+(coop16Duo>0?coop16Duo.ToString():"");coop16JoinAddress=args[join+1];coop16JoinCode=args[join+2].ToUpperInvariant();
+                coop16MyName="Guest";Coop16ProbeName(args);coop16JoinAddress=args[join+1];coop16JoinCode=args[join+2].ToUpperInvariant();
                 // The probe tries a wrong code itself before the right one.
-                if(!Valley.Has("-coop16Probe"))Coop16JoinTyped();
+                if(!Valley.Probe("-coop16Probe"))Coop16JoinTyped();
             }
             Coop16ProbeStart();
         }

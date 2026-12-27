@@ -51,7 +51,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Radio15Boot(){
             if(radio15Live!=null)return;
-            bool probe=Valley.Has("-radio15Probe");
+            bool probe=Valley.Probe("-radio15Probe");
             var go=new GameObject("radio");
             DontDestroyOnLoad(go);
             radio15Live=go.AddComponent<Radio15>();
@@ -124,7 +124,9 @@ namespace Amherst
 
         void Radio15Tick(){
             if(radio15Hearing)return;
+#if AMHERST_TESTS
             if(radio15Probing){Radio15Probe();return;}
+#endif
             var game=Homecoming.Game;
             if(game==null||!game.Radio15Ready){
                 if(radio15Game!=null)Radio15Reset();
@@ -603,6 +605,7 @@ namespace Amherst
             Radio15DropAudio();
         }
 
+#if AMHERST_TESTS
         // Plays every song of every station the way the car does, first its start, then the change to the next one.
         System.Collections.IEnumerator Radio15Hear(int fails){
             if(radio15Speaker==null)Radio15MakeAudio();
@@ -738,6 +741,7 @@ namespace Amherst
             }
             radio15Hearing=true;StartCoroutine(Radio15Hear(fails));
         }
+#endif
     }
 
     public sealed partial class Homecoming
