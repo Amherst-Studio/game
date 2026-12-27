@@ -307,7 +307,8 @@ namespace Amherst
                 string state;
                 if(!Missions13Offered(i))state="Not in town yet";
                 else if(e.Now!=null&&e.Now.Index==i)state="Under way";
-                else if(e.CanStart(i)||e.State!=A13.State.Idle&&e.Times[i]==0&&e.Open[i])state="Open";
+                else if((coop16Client?e.Open[i]:e.CanStart(i))||e.State!=A13.State.Idle&&e.Times[i]==0&&e.Open[i])state="Open";
+                else if(a.Plan>=0&&e.Times[i]>0&&!e.Open[i])state="Ready";
                 else if(e.Times[i]>0)state=a.Again>=0?"Again later":"Done";
                 else{
                     state="Later";
@@ -353,7 +354,7 @@ namespace Amherst
                 row.Add(new UiButton(()=>{
                     int i=missions13ListPage*Missions13PerPage+offset;
                     if(page!=Valley.PageMissions||i>=missions13HasStart.Length||!missions13HasStart[i]||
-                        missions13.State!=A13.State.Idle||!missions13.CanStart(i))return;
+                        missions13.State!=A13.State.Idle||!(coop16Client?missions13.Open[i]:missions13.CanStart(i)))return;
                     missions13Tracked=i;missions13RouteDirty=true;page=0;
                 }){text="SHOW WAY"});
                 i5aActivities.Add(row);
@@ -374,7 +375,7 @@ namespace Amherst
                 bool present=i<missions13Book.Activities.Length;
                 I5aShow(row,present);
                 if(!present)continue;
-                bool open=e.State==A13.State.Idle&&e.CanStart(i);
+                bool open=e.State==A13.State.Idle&&(coop16Client?e.Open[i]:e.CanStart(i));
                 row.EnableInClassList("open",open);
                 row.EnableInClassList("tracked",missions13Tracked==i);
                 I5aText((Label)row[0],missions13Rows[i]);
