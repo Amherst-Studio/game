@@ -161,6 +161,13 @@ namespace Amherst
 
     public sealed partial class Neighborhood
     {
+        static float NightShaderHash(float x,float y){
+            float a=Mathf.Repeat(x*.1031f,1),b=Mathf.Repeat(y*.1031f,1),c=a;
+            float d=a*(b+33.33f)+b*(c+33.33f)+c*(a+33.33f);
+            a+=d;b+=d;c+=d;
+            return Mathf.Repeat((a+b)*c,1);
+        }
+
         internal NightRig nightRig;
         const int NightKits=64;
         sealed class NightKit{
