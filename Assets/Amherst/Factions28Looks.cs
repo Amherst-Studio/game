@@ -6,6 +6,7 @@ using Object=UnityEngine.Object;
 // Factions28: clothes. Twelve outfits, made during loading: a copy of the body's first colour sheet with the group's
 // shirt (Resources/Factions28) over the shirt quarter and, for some, other trousers. The sheets are Epic's and stay out
 // of Git; only the two shirts are ours. Until an outfit is there, a member wears what anybody wears.
+// The outfits have no alpha (half the memory): the sheet's own smoothness becomes one value for the whole body.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -48,6 +49,7 @@ namespace Amherst
                     cloth.name="Factions28 sheet "+m;
                     var material=new Material(source){name="Factions28 clothes "+m};
                     material.SetTexture("_BaseMap",cloth);
+                    material.SetFloat("_Smoothness",.18f);
                     if(material.HasProperty("_MainTex"))material.SetTexture("_MainTex",cloth);
                     factions28Clothes.Add(cloth);factions28Clothes.Add(material);
                     var set=(Material[])folkLooks.materials[rig*FolkLooks.PerRig].Clone();
@@ -60,7 +62,9 @@ namespace Amherst
         static Color32[] Factions28Read(string name){
             var texture=Resources.Load<Texture2D>(name);
             if(!texture){Debug.LogError("AMHERST factions28: Resources/"+name+" is missing");return null;}
-            return Factions28Pixels(texture,512);
+            var pixels=Factions28Pixels(texture,512);
+            Resources.UnloadAsset(texture);
+            return pixels;
         }
         // Any texture's pixels at a size, bottom row first, in the sRGB values it was drawn with.
         static Color32[] Factions28Pixels(Texture source,int size){
@@ -111,7 +115,7 @@ namespace Amherst
                     pixels[k]=new Color32(Back(trousers.r*fold),Back(trousers.g*fold),Back(trousers.b*fold),sheet[k].a);
                 }
             }
-            var texture=new Texture2D(size,size,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp,anisoLevel=4};
+            var texture=new Texture2D(size,size,TextureFormat.RGB24,true){wrapMode=TextureWrapMode.Clamp,anisoLevel=4};
             texture.SetPixels32(pixels);
             texture.Apply(true);
             texture.Compress(true);

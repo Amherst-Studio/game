@@ -76,7 +76,7 @@ namespace Amherst
                     }
                 }
                 for(int y=0;y<2;y++)factions28Fixed[y]=solids[y].ToArray();
-                for(int i=0;i<4;i++){factions28BikeShapes[i]=Factions28Box(factions28Bikes[i].map,Factions28Page.V[1],.3f,1.1f,1.1f);Factions28BikeShape(i);}
+                for(int i=0;i<4;i++)factions28BikeShapes[i]=Factions28Box(factions28Bikes[i].map,Factions28Page.V[1],.3f,1.1f,1.1f);
                 factions28YardBuilt=true;
                 if(!Valley.Headless)Factions28YardArt();
             }catch(Exception e){Factions28YardFail(e);}
@@ -87,15 +87,16 @@ namespace Amherst
             return new Solid8Shape{c=at,axis=new Vector2(-forward.y,forward.x),hx=wide,hz=deep,y0=ground-.2f,y1=ground+high,
                 walk=.22f,source=Solid8Source.Prop};
         }
-        // A lying bike is low, and lies over to its left, the side of the stand.
-        void Factions28BikeShape(int i){
+        // Brought up to date when asked. A lying bike is low, and lies over to its left, the side of the stand.
+        Solid8Shape Factions28BikeShape(int i){
             var b=factions28Bikes[i];var s=factions28BikeShapes[i];
             var forward=WorldData.Direction(b.yaw);
-            bool down=b.fall>.5f;
+            bool down=b.fallen;
             s.c=b.map+(down?new Vector2(forward.y,-forward.x)*.55f:Vector2.zero);
             s.axis=new Vector2(-forward.y,forward.x);
             s.hx=down?.55f:.3f;
             s.y1=s.y0+.2f+(down?.5f:1.1f);
+            return s;
         }
         void Factions28YardArt(){
             for(int i=0;i<(int)Factions28Thing.Count;i++){
@@ -182,10 +183,7 @@ namespace Amherst
             // The fall goes on wherever the camera is, so that nobody watches an old one.
             for(int i=0;i<4;i++){
                 var b=factions28Bikes[i];
-                float to=b.fallen?1:0;
-                if(b.fall==to)continue;
-                b.fall=Mathf.MoveTowards(b.fall,to,dt/.7f);
-                Factions28BikeShape(i);
+                b.fall=Mathf.MoveTowards(b.fall,b.fallen?1:0,dt/.7f);
             }
             if(!lens)return;
             var eye=lens.transform.position;
@@ -284,7 +282,7 @@ namespace Amherst
                 if((p-Factions28Page.Centre[y]).sqrMagnitude>far*far)continue;
                 var own=factions28Fixed[y];
                 for(int i=0;i<own.Length;i++)n=Factions28Add(own[i],p,reach,to,n);
-                if(y==1&&factions28BikeState>=0)for(int i=0;i<4;i++)n=Factions28Add(factions28BikeShapes[i],p,reach,to,n);
+                if(y==1&&factions28BikeState>=0)for(int i=0;i<4;i++)n=Factions28Add(Factions28BikeShape(i),p,reach,to,n);
             }
             return n;
         }
@@ -299,8 +297,31 @@ namespace Amherst
             var own=factions28Fixed[yard];
             for(int i=0;i<own.Length;i++)if(own[i].Distance(to,out _)<own[i].walk)return true;
             if(yard==1&&factions28BikeState>=0)
-                for(int i=0;i<4;i++)if(factions28BikeShapes[i].Distance(to,out _)<factions28BikeShapes[i].walk)return true;
+                for(int i=0;i<4;i++){var s=Factions28BikeShape(i);if(s.Distance(to,out _)<s.walk)return true;}
             return false;
         }
+#if AMHERST_TESTS
+        // What the textures and meshes made or brought by this feature take, for check 45. The props, the people's
+        // sheets and the motorcycle's normal map are the town's and are not counted.
+        long Factions28OwnBytes{get{
+            long sum=0;
+            foreach(var o in factions28Clothes)sum+=Factions28Size(o);
+            foreach(var o in factions28Made)sum+=Factions28Size(o);
+            if(factions28BikeState==1)sum+=Factions28Size(Resources.Load<Texture2D>("Factions28/bike"));
+            if(factions28Ink)sum+=Factions28Size(factions28Ink.GetTexture("_BaseMap"));
+            return sum;
+        }}
+        static long Factions28Size(Object o){
+            long sum=0;
+            if(o is Texture2D t)
+                for(int m=0;m<t.mipmapCount;m++)
+                    sum+=UnityEngine.Experimental.Rendering.GraphicsFormatUtility.ComputeMipmapSize(Mathf.Max(1,t.width>>m),Mathf.Max(1,t.height>>m),t.format);
+            else if(o is Mesh mesh){
+                for(int i=0;i<mesh.vertexBufferCount;i++)sum+=(long)mesh.vertexCount*mesh.GetVertexBufferStride(i);
+                for(int i=0;i<mesh.subMeshCount;i++)sum+=(long)mesh.GetIndexCount(i)*(mesh.indexFormat==IndexFormat.UInt32?4:2);
+            }
+            return sum;
+        }
+#endif
     }
 }
