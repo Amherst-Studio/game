@@ -72,10 +72,10 @@ namespace Amherst
 
         // ---------------------------------------------------------------- what happens
         void Missions13Said(string who,string text,float seconds){
-            bool near=false;
+            bool near=who=="The machine";                  // a voice without a body, and never on the phone
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
-                if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<25*25))near=true;
+                if(a.here&&a.name==who&&(a.aboard||(a.at-player).sqrMagnitude<40*40))near=true;
             }
             missions13Speaker=who;missions13Said1=text;missions13SaidLeft=seconds;
             string shown=who=="Candido Vega"&&Missions13PlayerIsCandido()?"Stunt Candido":who;
