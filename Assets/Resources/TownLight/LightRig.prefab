@@ -107,7 +107,7 @@ MonoBehaviour:
   ClearSky: {fileID: 2100000, guid: fb0c2e876a0c4da49556311cfa80b3d1, type: 2}
   GreySky: {fileID: 2100000, guid: a6507eb1845c4f9caa352f4098dd863d, type: 2}
   SunIntensity: 6.28
-  MoonIntensity: 0.2
+  MoonIntensity: 0.8
   SunKelvin: 5700
   SunsetKelvin: 2500
   MoonKelvin: 8000
