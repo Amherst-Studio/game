@@ -8,7 +8,7 @@ git submodule update --init --recursive
 python3 assets.py
 ```
 
-It needs Python 3.11 or newer and the GitHub CLI, signed in. `assets.py` downloads the map and art of this release, copies the town sounds and replaces older map files by itself. It stops, and changes nothing, when a file holds your own edits.
+It needs Python 3.11 or newer and the GitHub CLI, signed in. `assets.py` downloads the map, art and town sounds of this release and replaces older files by itself. It stops, and changes nothing, when a file holds your own edits.
 
 Two sets of files may not be in a public repository. `assets.py` says when one is missing. The game runs without them, but it looks different.
 

@@ -23,15 +23,11 @@ while IFS= read -r -d '' meta; do
   [ -n "$(git ls-files -- "${meta%.meta}")" ] || git checkout --quiet -- "$meta"
 done < <(git ls-files -z --deleted -- 'Assets/*.meta')
 
-# The town bank is outside the Unity submodule, including its manifest.
-# A complete game checkout can also supply the bank and its Unity metadata.
+# The town sounds are not in Git. python assets.py in workspace puts them into that checkout.
 bank=Assets/StreamingAssets/Sound/bank
 sourceBank="$from/$bank"
-if [ -f "$from/../town/sound/bank/bank.json" ]; then
-  sourceBank="$from/../town/sound/bank"
-fi
 if [ ! -s "$sourceBank/bank.json" ]; then
-  echo "Missing town sound bank at $sourceBank. Restore workspace/town/sound/bank or supply a complete game checkout." >&2
+  echo "Missing town sound bank at $sourceBank. In workspace, run: python assets.py" >&2
   exit 1
 fi
 python=python3
