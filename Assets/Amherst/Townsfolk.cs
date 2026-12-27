@@ -654,7 +654,7 @@ namespace Amherst
                 }
                 if(d2>FolkDrawRange*FolkDrawRange||!Valley.Visible(at+Vector3.up*.9f,1.3f))continue;
                 int tier=d2<FolkMidRange*FolkMidRange?0:1;
-                // Unity's own sun shadow for everyone it can be seen of. Contact shade: URP's ambient occlusion (Contact18.cs).
+                // Unity's own sun shadow for everyone it can be seen of. Contact shade: URP's ambient occlusion.
                 caster.shadowCastingMode=d2<60*60?ShadowCastingMode.On:ShadowCastingMode.Off;
                 if(tier==0)folkDrawnMid++;else folkDrawnFar++;
                 int frame=f.pace<.3f?FolkLooks.FirstIdle+(int)(Mathf.Repeat(f.look2*.22f,1)*FolkLooks.IdleFrames)

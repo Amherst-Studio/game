@@ -85,13 +85,14 @@ namespace Amherst
             s=Row("Upscaler",active==Gfx15UpscalerId()?Gfx15UpscalerName():"Auto, "+gfx15Upscalers.Find(u=>u.id==active).name);
             if(s!=0){
                 o.upscaler=gfx15Upscalers[Turn(at,s,gfx15Upscalers.Count)].id;changed=true;
-                if(o.upscaler==Dlss&&o.mode==0){o.mode=2;own=true;} // choosing it means wanting it
+                if((o.upscaler==Dlss||o.upscaler==MetalTemporal||o.upscaler==MetalSpatial)&&o.mode==0){o.mode=2;own=true;} // choosing it means wanting it
                 active=Gfx15Active();
             }
             Own(ref o.mode,Row("Upscaler mode",Gfx15Modes[o.mode]),6);
-            if(o.mode>0&&Gfx15Temporal(active))Row("Anti-aliasing",active==Dlss?"Set by DLSS":"Set by STP",true);
+            if(o.mode>0&&Gfx15Temporal(active))Row("Anti-aliasing",active==Dlss?"Set by DLSS":active==MetalTemporal?"Set by MetalFX":"Set by STP",true);
             else Own(ref o.aa,Row("Anti-aliasing",Gfx15AA[o.aa]),Gfx15AA.Length);
             Own(ref o.gi,Row("Global illumination",new[]{"Off","On","High"}[o.gi]),3);
+            Own(ref o.ao,Row("Ambient occlusion",new[]{"Off","Standard","GTAO"}[o.ao]),3);
             Own(ref o.reflect,Row("Reflections",new[]{"Off","On","High"}[o.reflect]),3);
             Own(ref o.shadow,Row("Shadows",new[]{"Low","Medium","High","Ultra"}[o.shadow]),4);
             Own(ref o.plants,Row("Vegetation density",new[]{"Low","Medium","High"}[o.plants]),3);

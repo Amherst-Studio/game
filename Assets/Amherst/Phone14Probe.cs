@@ -398,10 +398,11 @@ namespace Amherst
             if(ride14.state!=Ride14.Waiting)yield break;
             yield return GetIn14();
             float began=Time.time;gripWorst14=gripTurn14=sillWorst14=0;gripSamples14=0;
-            if(IsDanny14){
+            if(friend14.id==Danny27Id&&friend14.drives.driver==-1){
                 var original=people20.source.hero.prefab.GetComponent<People20Rig>();
-                Check14("the Highlander has its own driver",driverId14==Danny14&&driver14!=null&&dannyFace14&&dannyHair14&&
-                    driver14.person.skin.sharedMesh==dannyFace14&&dannyFace14!=original.skin.sharedMesh);
+                Check14("the Highlander has its own driver",Danny27Prefab()&&driverId14==Danny14&&driver14!=null&&
+                    driver14.person.skin.sharedMesh==Danny27Prefab().GetComponent<People20Rig>().skin.sharedMesh&&
+                    driver14.person.skin.sharedMesh!=original.skin.sharedMesh);
             }
             float told=0,least=Mathf.Infinity;
             yield return Wait14(()=>{
