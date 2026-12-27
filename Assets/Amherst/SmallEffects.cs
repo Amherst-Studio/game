@@ -84,7 +84,7 @@ namespace Amherst
         public void Night(Vector3 at,float radius,float a,float b,float r,float g,float blue,bool pool=false){
             Vector3 delta=eye-at;
             float d=Mathf.Max(.05f,delta.magnitude);
-            var tint=new Color(r*LitGlow.AtNight,g*LitGlow.AtNight,blue*LitGlow.AtNight,Mathf.Exp(-d*Valley.FogDensity));
+            var tint=new Color(r,g,blue,Mathf.Exp(-d*Valley.FogDensity));
             if(pool){
                 var normal=new Vector3(a,1,b).normalized;
                 var axis=Vector3.Cross(normal,Vector3.forward).normalized;

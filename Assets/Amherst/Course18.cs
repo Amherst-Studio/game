@@ -313,7 +313,7 @@ namespace Amherst
         // Each car on the street: in a hard left turn, from the driver's side, from the driver's seat and standing.
         IEnumerator Course18Pictures(){
             string folder=Path.Combine(TestFolder,"course18");Directory.CreateDirectory(folder);
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             for(int id=-2;id<Neighborhood.Shapes18;id++){
                 string key=id==-2?"coupe":id==-1?"gt":"street"+id;
@@ -348,7 +348,7 @@ namespace Amherst
         // the player's two cars also as they were before their dark finishes stopped mirroring the hidden sky.
         IEnumerator Course18Shade(){
             string folder=Path.Combine(TestFolder,"shade18");Directory.CreateDirectory(folder);
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             var dark=new List<(Material m,float hidden)>();
             foreach(var all in new[]{coachwork.Values,finish.Values,(IEnumerable<Material>)carTrim.Values})foreach(var m in all)
@@ -378,7 +378,7 @@ namespace Amherst
         // Every car after dark, from the front and from behind with the brakes on; and a police car on call.
         IEnumerator Course18Night(){
             string folder=Path.Combine(TestFolder,"night18");Directory.CreateDirectory(folder);
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             float hour=Valley.Hour;Valley.RequestHour(21.5f,true);
             for(int id=-2;id<Neighborhood.Shapes18;id++){
@@ -399,7 +399,7 @@ namespace Amherst
         IEnumerator Course18Doors(bool pictures){
             string folder=Path.Combine(TestFolder,"doors18");
             if(pictures)Directory.CreateDirectory(folder);
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             crash8Scripted=false;board18Shown=true;
             for(int id=-2;id<Neighborhood.Shapes18;id++){

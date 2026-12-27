@@ -613,7 +613,7 @@ namespace Amherst
             float hour=Valley.Hour;
             Time.captureDeltaTime=0;Application.targetFrameRate=-1;QualitySettings.vSyncCount=0;
             var target=auditTarget;
-            if(Application.isBatchMode&&lens.targetTexture==null)lens.targetTexture=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+            if(Application.isBatchMode&&lens.targetTexture==null)lens.targetTexture=TestPicture(1920,1080);
             // From the very start, as the first test did: this shows how the town fills up.
             for(int i=0;i<4;i++)yield return Measure14("filling "+i);
             for(int i=0;i<900;i++){if(Application.isBatchMode)lens.Render();yield return null;}
