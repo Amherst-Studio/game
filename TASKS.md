@@ -27,7 +27,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #146 rooms146 | Codex | `tools/rooms19/pack.py`, `tools/rooms19/test_access.py` | In progress |
 | #125 boltwood-transition | Codex | `Assets/Amherst/BoltwoodGarage.cs`, `scripts/BoltwoodTransitionTests.cs` | In progress |
 | #125 boltwood-parked | Codex | `Assets/Amherst/Move10.cs` | In progress |
-| Use canopy data north of the lake seam (#109) | Codex | `Assets/Amherst/RidgeForest.cs` | In progress |
 | Align near trees north of the lake seam (#109) | Codex | `Assets/Amherst/Woodland.cs` | In progress |
 | Keep generated trees off farm lanes (workspace #463) | Codex | `Assets/Amherst/RuralGround.cs` | In progress |
 
