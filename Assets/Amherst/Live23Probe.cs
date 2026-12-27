@@ -30,7 +30,7 @@ namespace Amherst
         void Watch23(Live23 e){
             for(int i=0;i<Race23.Most;i++){
                 var c=e.cars[i];
-                if(c==null||c.loose||e.Fade>.5f){seen23[i]=false;continue;}   // behind the black screen they are set down
+                if(c==null||c.loose||e.Fade>.5f||!c.root.gameObject.activeInHierarchy){seen23[i]=false;continue;}   // behind the black screen they are set down
                 for(int w=0;w<4;w++){
                     var at=c.wheels[w].position;
                     float off=Mathf.Abs(at.y-c.axles.x-data.Height(new Vector2(at.x,-at.z)));
@@ -146,7 +146,7 @@ namespace Amherst
                 pad.Drive21(speed<12?Mathf.Clamp((12-speed)*.3f,.2f,1):0,Mathf.Clamp(angle*2.4f,-1,1),false,false,0);
                 yield return Drawn23;Watch23(e);
                 gone+=Mathf.Abs(speed)*Time.deltaTime;worst=Mathf.Max(worst,Mathf.Abs(speed));
-                if(gone>shots*24+12)Shot23("drive-by-"+(++shots));
+                if(gone>shots*20+10)Shot23("drive-by-"+(++shots));
             }
             pad.Drive21(0,0,false,false,0);
             Line23(shots==6,"drive-by",shots+" pictures, fastest "+worst.ToString("0.0")+" m/s");

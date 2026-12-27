@@ -206,6 +206,9 @@ namespace Amherst
                         case State.Results:Results(dt);break;
                     }
                     CarsTick(dt);
+                    // Out of sight while the first race is still being worked out, so that none is seen to jump.
+                    bool seen=race!=null||made23==null;
+                    if(carRoot.activeSelf!=seen)carRoot.SetActive(seen);
                 }
                 Cost.Stop();frameCost=Cost.Elapsed.TotalMilliseconds;
             }
