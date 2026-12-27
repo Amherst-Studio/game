@@ -97,7 +97,7 @@ namespace Amherst {
         }
         // The last thing in Draw.
         void Patches21Start(Vector3 eye){
-            if(!patches21||yardFailed||host==null)return;
+            if(!patches21||host==null)return;         // also without yard cover: grass and undergrowth still come from here
             grassCrew21??=new Crew21(crew=>grass18.Work21(crew));
             underCrew21??=new Crew21(crew=>under18.Work21(crew));
             yardCrew21??=new Crew21(YardWork21);
