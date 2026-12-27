@@ -272,7 +272,7 @@ namespace Amherst
                 Center(missions13Unlocks,x+20,top+246,560,26,15,Muted);
                 Center(Pad16.Text("I     All activities"),x,top+278,600,24,13,Muted,bold);
             }
-            if(missions13FadeLeft>0)Fill(0,0,W,H,new Color(0,0,0,Mathf.Clamp01(missions13FadeLeft)));
+            if(missions13FadeLeft>0)I4Black(Mathf.Clamp01(missions13FadeLeft));
         }
         static readonly string[] missions13Numbers={"1","2","3","4"};
         static string Missions13Number(int i)=>missions13Numbers[i&3];

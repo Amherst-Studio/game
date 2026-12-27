@@ -314,6 +314,10 @@ namespace Amherst
             Radar15DrawMap(game,x,y,w,h);
             Radar15DrawMarks(game,x,y,w,h);
             Radar15DrawNorth(x,y,w,h);
+            if(game.i4Dark>0){
+                Radar15Fill(x-3,y-3,w+6,h+6,new Color(0,0,0,game.i4Dark),Radar15Corner+2);
+                return;
+            }
             if(radar15StreetLeft>0&&radar15StreetShown.Length>0){
                 float a=Mathf.Clamp01(radar15StreetLeft/.7f)*Mathf.Clamp01((4.2f-radar15StreetLeft)/.35f+.2f);
                 var milk=Radar15Milk;milk.a=a;

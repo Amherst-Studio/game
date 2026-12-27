@@ -56,7 +56,11 @@ namespace Amherst
             i4Layer.Word(s,x,y,w,h,size,color,ReferenceEquals(font,bold)?"heavy":ReferenceEquals(font,script)?"script":null,align,wrap);
         void Center(string s,float x,float y,float w,float h,int size,Color color,Font font=null)=>Text(s,x,y,w,h,size,color,font,TextAnchor.MiddleCenter);
         void Right(string s,float x,float y,float w,float h,int size,Color color,Font font=null)=>Text(s,x,y,w,h,size,color,font,TextAnchor.MiddleRight);
+        // The black between two places. The small map is still drawn above this display and darkens itself by the same amount.
+        internal float i4Dark;
+        void I4Black(float dark){i4Dark=Mathf.Max(i4Dark,dark);Fill(0,0,W,H,new Color(0,0,0,dark));}
         void I4Paint(){
+            i4Dark=0;
             if(auditTarget!=null||cleanFrame)return;
             if(!ready){
                 I4On("loading");

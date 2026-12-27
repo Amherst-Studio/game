@@ -76,7 +76,7 @@ namespace Amherst
             if(street13Outcome==0)return;
             float t=street13OutcomeClock;
             float dark=Mathf.Clamp01(t/1.2f)*Mathf.Clamp01((Street13OutcomeTime-t)/1.2f);
-            Fill(0,0,W,H,new Color(0,0,0,dark));
+            I4Black(dark);
             string title=street13Outcome==1?"KNOCKED OUT":"ARRESTED";
             var tone=street13Outcome==1?new Color(.95f,.4f,.3f):new Color(.45f,.66f,1);
             tone.a=Mathf.Clamp01(t*2)*Mathf.Clamp01((Street13OutcomeTime-t)*2);

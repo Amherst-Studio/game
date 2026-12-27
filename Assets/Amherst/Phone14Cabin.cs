@@ -244,7 +244,7 @@ namespace Amherst
             i4Layer.Word(text,x,y,w,31,14,bright?Gold:Milk,"heavy",TextAnchor.MiddleCenter);
         }
         void SeatHud14(){
-            if(fade14>0)Fill(0,0,W,H,new Color(0,0,0,Mathf.SmoothStep(0,1,fade14)));
+            if(fade14>0)I4Black(Mathf.SmoothStep(0,1,fade14));
             if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(behind?"F   Get in, back seat":"F   Get in, front seat"),H-132,true);
             if(sayTime14<sayLong14&&fade14<.6f){
                 float t=Mathf.Clamp01(sayTime14*5)*Mathf.Clamp01((sayLong14-sayTime14)*3);
