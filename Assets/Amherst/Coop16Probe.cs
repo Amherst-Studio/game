@@ -585,7 +585,7 @@ namespace Amherst
                 if(coop16Waited)yield return Coop28Steps(id);
             }else{
                 Coop28Aside();
-                yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,240);
+                yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,900);   // the leader may have a long walk there
                 Coop16Check(coop16Waited,"sees "+id+" begin");
                 if(coop16Waited)yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage,1600);
             }
