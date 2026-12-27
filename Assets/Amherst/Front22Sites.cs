@@ -32,9 +32,8 @@ namespace Amherst {
         internal bool Home(float hour)=>hour<6.4f+roll*2.3f||hour>=16.1f+roll*2.7f;
         internal Vector2 Map=>new Vector2(at.x,-at.z);
         // Fabric readers run off-thread. Only the main thread disables and logs.
-        internal static readonly bool Enabled=!Valley.Classic;
         internal static Exception failure;
-        internal static bool Reading=>Enabled&&System.Threading.Volatile.Read(ref failure)==null;
+        internal static bool Reading=>System.Threading.Volatile.Read(ref failure)==null;
         internal static void Fail(Exception error)=>System.Threading.Interlocked.CompareExchange(ref failure,error,null);
     }
 

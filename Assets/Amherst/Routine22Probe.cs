@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.IO;
@@ -95,7 +96,7 @@ namespace Amherst
 
         IEnumerator RoutineProbe22()
         {
-            if (!testing || !folkReady || !Living || !StreetLife || Valley.Classic)
+            if (!testing || !folkReady || !Living || !StreetLife)
             {
                 Check22(false,"requires -amherstTest -detail with people and traffic");
                 Application.Quit(3); yield break;
@@ -339,3 +340,4 @@ namespace Amherst
         }
     }
 }
+#endif

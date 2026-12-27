@@ -1,0 +1,18 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="shade">
+        <ui:VisualElement name="controller" class="card">
+            <ui:Label text="Controller" class="title" />
+            <ui:Button name="keys" text="KEYS AND BUTTONS" />
+            <ui:VisualElement name="pad-settings">
+                <ui:Slider name="dead" label="Dead zone" low-value="0.05" high-value="0.4" />
+                <ui:Slider name="curve" label="Response" low-value="0.7" high-value="2.2" />
+                <ui:Slider name="look-x" label="Look left-right" low-value="0.6" high-value="5" />
+                <ui:Slider name="look-y" label="Look up-down" low-value="0.6" high-value="5" />
+                <ui:Toggle name="invert" label="Invert look" />
+                <ui:Toggle name="rumble" label="Vibration" />
+                <ui:Toggle name="southpaw" label="Left-handed sticks" />
+            </ui:VisualElement>
+            <ui:Button name="pad-back" text="BACK" class="primary" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

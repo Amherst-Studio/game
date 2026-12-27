@@ -28,9 +28,6 @@ namespace Amherst
             }
             Resources.UnloadAsset(asset);
         }
-        public Transform BodyPart(string name,int id,Transform parent=null){
-            return Make(parent,name,hiker[id],walls).transform;
-        }
         readonly Matrix4x4[] buffer=new Matrix4x4[1023];
         readonly HashSet<Vector2Int> loopHomes=new HashSet<Vector2Int>();
         readonly Mesh[] localDetails=new Mesh[4];
@@ -223,7 +220,7 @@ namespace Amherst
         }
         readonly Plane[] planes=new Plane[6];
         Vector2Int previous=new Vector2Int(int.MaxValue,0);
-        Material walls,groundMix,foliage,lake;
+        Material walls,foliage,lake;
         public void Sky(Texture sky,bool day,int weather,Vector3 sun){
             LampSky(day);
             if(hearthGlass){
@@ -291,14 +288,9 @@ namespace Amherst
             public Vector2 lower,upper;
             public GameObject root;
             public WorldData.Tile tile;
-            public Material mat;
             public Mesh ground,details,striping,water,bridgeContact,repairs;
             public int[] detailSlots;
             public int glassIndex=-1;
-            public uint DetailIndexCount(int slot){
-                int index=Array.IndexOf(detailSlots,slot);
-                return index<0?0:details.GetIndexCount(index);
-            }
             public List<Mesh> bridgeMeshes;
             public List<(int shape,Matrix4x4[] poses)> shingle;
             public List<Vector3> walks;
@@ -306,8 +298,7 @@ namespace Amherst
             internal List<FrontSite22> front22;
             public readonly List<Indicator> indicators=new List<Indicator>();
             public readonly List<SignalLamp> lights=new List<SignalLamp>();
-            public RenderTexture baked,mask;
-            public byte[] condition,frontage,mown;
+            public byte[] mown;
             public GameObject surface;
             public MeshCollider contact;
             public readonly Dictionary<int,List<Matrix4x4>> elements=new Dictionary<int,List<Matrix4x4>>();
@@ -315,7 +306,8 @@ namespace Amherst
             // Allocated only on tiles carrying explicit parked paint.
             public List<(int type,Matrix4x4 pose,int paint)> fixedCars;
             public List<Tree> grove;
-            public Texture2D groundLayerPage;
+            public Texture2D tint,cover;
+            public Mesh paving;
             public Bounds bounds;
             public void Frond(int variant,Matrix4x4 pose){
                 grove.Add(new Tree(24+variant,pose));
@@ -328,11 +320,11 @@ namespace Amherst
             public void Release(){
                 if(repairs!=null)Object.Destroy(repairs);
                 if(bridgeContact!=null)Object.Destroy(bridgeContact);
-                if(mask!=null){mask.Release();Object.Destroy(mask);}
-                if(groundLayerPage!=null)Object.Destroy(groundLayerPage);
-                if(baked!=null){baked.Release();Object.Destroy(baked);}
+                if(tint!=null)Object.Destroy(tint);
+                if(cover!=null)Object.Destroy(cover);
+                if(paving!=null)Object.Destroy(paving);
                 if(bridgeMeshes!=null)foreach(var piece in bridgeMeshes)Object.Destroy(piece);
-                Object.Destroy(mat);Object.Destroy(ground);Object.Destroy(details);Object.Destroy(striping);Object.Destroy(water);Object.Destroy(root);
+                Object.Destroy(ground);Object.Destroy(details);Object.Destroy(striping);Object.Destroy(water);Object.Destroy(root);
             }
         }
         public void Initialize(WorldData geo)
@@ -346,9 +338,6 @@ namespace Amherst
             swatches.SetPixels32(palette);swatches.Apply(false,true);
             walls=Lit(swatches,.23f);
             fleet=new StreetFleet();
-            groundMix=new Material(Resources.Load<Shader>("GroundMix"));
-            groundMix.SetTexture("_Grass",Resources.Load<Texture2D>("leafy_grass"));
-            groundMix.SetTexture("_Asphalt",Resources.Load<Texture2D>("worn_asphalt_Diffuse"));
             siding=Lit(Resources.Load<Texture2D>("facades"),.13f);
             sashGlass=Lit(Resources.Load<Texture2D>("Sashes"),.59f);
             foreach(var data in geo.models){
@@ -364,7 +353,7 @@ namespace Amherst
                 if(tex==null)continue;
                 tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;tex.mipMapBias=-.24f;
             }
-            InitRoads();InitPavement();InitGroundLayers();
+            InitRoads();InitPavement();InitGround();
             LoadHiker();LoadPlaces();MakeLoop();InitSkyline();LoadCollege();LoadFields();ReadGreen();ReadNorth();BuildCrest();RockKit();LoadRiver();ReadPondLand();LoadTrail();LoadCrowns();LoadWoodland();
             AddGardenKit(geo);
             stepModel=models.Count;models.Add(ToMesh(geo.landings.step));
@@ -683,13 +672,6 @@ namespace Amherst
             return false;
         }
         float damp=-1;
-        internal bool StrollDampReady()=>damp==1f && Mathf.Abs(fronts[30].GetFloat("_Smoothness")-.63f)<.0001f && Mathf.Abs(fronts[19].GetFloat("_Smoothness")-.52f)<.0001f;
-        static void SetWet(Material mat,float wet){
-            // The wider range in rain separates standing water (the low spots baked into the mask) from damp asphalt.
-            mat.SetFloat("_SmoothnessRemapMin",.29f-wet*.6f);
-            mat.SetFloat("_SmoothnessRemapMax",.32f+wet*.95f);
-            mat.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet));
-        }
         public void Rain(float wet){
             // Lit samples its normal through the base map transform. Scroll even in dry weather. Water18.cs moves by itself.
             float time=Time.time;
@@ -698,7 +680,7 @@ namespace Amherst
             if(wet==damp)return;
             lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet));
             damp=wet;
-            foreach(var b in active.Values)SetWet(b.mat,wet);
+            WetGround(wet);
             if(slope!=null){
                 slope.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet));
                 slope.SetFloat("_Smoothness",.08f+wet*.18f);
@@ -754,21 +736,14 @@ namespace Amherst
             var origin=WorldData.Origin(cell);
             block.bounds=new Bounds(Data.World(origin+Vector2.one*72),new Vector3(248,230,248));
             BankPlants(block,origin);PlantGreen(block);PlantNorth(block);
-            var texture=Valley.Headless?null:UploadTile(tile);
-            var rt=Valley.Headless?null:TakePage(DetailNeeded(tile,player)?1024:512);
-            groundMix.SetVector("_Tile",new Vector4(cell.x,cell.y,0,0));
-            WallProfile(origin);
             var depths=tile.bank;
-            var bankTex=BankMask(depths);
-            block.mat=new Material(weatherbed);
             var vertices=tile.scratch.terrain;
             var indices=gridIndices;
             BridgeBed(block,vertices,indices);
             var ground=PublishGrid(tile.scratch,block.bridgeContact!=null);
             block.ground=ground;
-            var surface=Make(block.root.transform,"Surface",ground,block.mat);
-            surface.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
-            block.surface=surface;
+            // Carries the collision mesh. What is seen is cut from the same grid (GroundPaving.cs).
+            block.surface=new GameObject("Surface");block.surface.transform.SetParent(block.root.transform,false);
             if(Distance(previous,cell)<=1)EnableContact(block);
             bool reservoir=depths!=null&&depths[0].y>0;
             if(reservoir){Lakeside(block,origin,depths);RockBank(block,origin,depths);}
@@ -887,7 +862,7 @@ namespace Amherst
             CollectStand(block,origin,true);KeepWalkOpen(block);ClearPondTrail(block);BeachLot(block);
             SetAprons(block,origin);PitStage(block,pits,"apron mask");
             GroundworkTrees(block,origin);PitStage(block,pits,"groundwork walk mask");
-            BindGroundwork(block);FitGarden(block);
+            FitGarden(block);
             RestoreTreePits(block,pits);
             PlaceWayside(block);PitStage(block,pits,"wire clearance");
             SettleTreePits(block,pits);
@@ -912,23 +887,13 @@ namespace Amherst
                 }
                 if(!present)tile.houses.RemoveAt(i);
             }
-            IndexCollisions(block);GroundLayerPage(block,origin);
+            IndexCollisions(block);
             if(Valley.Headless){
-                if(bankTex!=null)Destroy(bankTex);
                 ReturnPacket(tile);
                 AttachHooks(block);
                 return;
             }
-            var old=RenderTexture.active;
-            Graphics.Blit(texture,rt,groundMix,0);
-            block.mask=TakePage(288);
-            Graphics.Blit(texture,block.mask,groundMix,1);
-            RenderTexture.active=old;
-            if(bankTex!=null)Destroy(bankTex);
-            block.baked=rt;
-            block.mat.SetTexture("_MaskMap",block.mask);
-            SetWet(block.mat,Mathf.Max(0,damp));
-            block.mat.SetTexture("_BaseMap",rt);
+            LayGround(block,origin);
             ReturnPacket(tile);
             StandBlock(block);
             StandProps18(block);
@@ -1068,7 +1033,6 @@ namespace Amherst
         internal bool testHideTrees,testHideDistance;
         public void Draw(Camera cam){
             if(Valley.Headless)return;
-            LitGlow.Tick();
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
             PrepareGrove();RenderPlants(cam);
             if(!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
@@ -1161,11 +1125,8 @@ namespace Amherst
             ReleaseStream();
             ReleaseTransit();
             Destroy(streetLens);
-            if(groundContact!=null)Destroy(groundContact);
-            if(roadEdge!=null)Destroy(roadEdge);
-            if(curbShade!=null)Destroy(curbShade);
-            ReleaseRiver();ReleaseFields();ReleaseTrail();Destroy(pondCover);
-            Destroy(sashGlass);Destroy(lawnTexture);Destroy(apronTexture);Destroy(pavementField);Destroy(yardField);Destroy(asphaltWork);
+            ReleaseRiver();ReleaseFields();ReleaseTrail();ReleaseGround();
+            Destroy(sashGlass);Destroy(asphaltWork);
             ReleaseRoads();ReleaseHorizon();ReleaseHomes();foreach(var mesh in silhouette)Destroy(mesh);
             foreach(var block in ridgeBlocks)Destroy(block.Value);
             foreach(var scatter in wild)if(scatter!=null){Destroy(scatter.mat);Destroy(scatter.mesh);}
@@ -1186,7 +1147,7 @@ namespace Amherst
             foreach(var mesh in strollMeshes)Destroy(mesh);
             foreach(var mesh in eastPaving)if(mesh)Destroy(mesh);
             Destroy(hearthGlass);ReleaseSiding();
-            Destroy(yardSurface);Destroy(enamel);Destroy(swatches);Destroy(walls);fleet?.Release();Destroy(groundMix);
+            Destroy(enamel);Destroy(swatches);Destroy(walls);fleet?.Release();
         }
     }
 }

@@ -2,27 +2,24 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Places to spend money. Starts itself, waits for Homecoming.Game, honours -noshops.
+// Places to spend money. Starts itself, waits for Homecoming.Game.
 // E opens the menu at a door. Probe: -shops15Probe.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
         internal bool Shops15PhoneUp=>up14;
+        internal bool Shops15Clean=>cleanFrame;
         internal bool Shops15Aboard=>aboard14;
         internal bool Shops15Walking=>walking;
         internal bool Shops15Ready=>ready;
         internal int Shops15Page{get=>page;set=>page=value;}
         internal Vector2 Shops15Player=>player;
-        internal float Shops15Speed=>speed;
         internal int Shops15Traveler=>traveler;
-        internal Transform Shops15Walker=>walker;
         internal float Shops15Health{get=>street13Health;set=>street13Health=Mathf.Clamp(value,0,Street13MaxHealth);}
         internal float Shops15Hidden{get=>street13Hidden;set=>street13Hidden=value;}
         internal bool Shops15Searching=>street13Searching;
-        internal bool Shops15Touring=>touring;
         internal Vector2 Shops15Parked{get=>parked;set=>parked=value;}
-        internal float Shops15ParkedHeading{get=>parkedHeading;set=>parkedHeading=value;}
         internal void Shops15Repair()=>Crash8Repair();
         internal void Shops15SaveGame()=>Save();
         internal void Shops15Tell(string message)=>Tell(message);
@@ -54,6 +51,7 @@ namespace Amherst
             speed=0;ToggleCar();
             if(!walking){ParkPhysics();parked=player;parkedHeading=heading;walking=true;bodyAngle=heading;}
         }
+#if AMHERST_TESTS
         // Read the test profile again from disk before closing the menu or quitting can save it.
         internal bool Shops15ProbeBalances(){
             if(!Valley.Testing)return false;
@@ -64,6 +62,7 @@ namespace Amherst
             return fields!=null&&fields.Length>=8&&int.TryParse(fields[0],out int bank)&&bank==StreetWallet.Bank
                 &&saved.GetInt(Street13CashKey,-1)==StreetCash&&street13CashText=="$"+StreetCash;
         }
+#endif
         internal void Shops15CastTap(Key key){castTaps.Add(key);}
         internal void Shops15CastClear(){castTaps.Clear();}
         internal bool Shops15Testing=>testing;
@@ -77,6 +76,7 @@ namespace Amherst
         static readonly int Shops15Base=Shader.PropertyToID("_BaseColor");
         static readonly int Shops15Metal=Shader.PropertyToID("_Metallic");
         static readonly int Shops15Smooth=Shader.PropertyToID("_Smoothness");
+        static readonly int Shops15Coat=Shader.PropertyToID("_ClearCoatMask");
 
         Homecoming shops15Game;
         bool shops15On,shops15Ready,shops15Open,shops15Logged,shops15Probe,shops15Probed;
@@ -92,17 +92,14 @@ namespace Amherst
         readonly Transform[] shops15Marks=new Transform[4];
         readonly Material[] shops15PersonMats=new Material[24];
         int shops15PersonMatCount;
-        Font shops15Normal,shops15Bold;
-        GUIStyle shops15Label;
-        string shops15CashText="$0",shops15CashLabel="",shops15StoredLabel="",shops15Prompt="";
+        string shops15CashText="$0",shops15CashLabel="",shops15StoredLabel="";
         readonly string[] shops15Line=new string[8];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Shops15Boot()
         {
             if(shops15Live!=null)return;
-            bool probe=Valley.Has("-shops15Probe");
-            if(!probe&&Valley.Off("shops"))return;
+            bool probe=Valley.Probe("-shops15Probe");
             var go=new GameObject("Shops");
             DontDestroyOnLoad(go);
             shops15Live=go.AddComponent<Shops15Host>();
@@ -119,7 +116,9 @@ namespace Amherst
                 shops15Game=game;
                 Shops15Start();
             }
+#if AMHERST_TESTS
             if(shops15Probe&&!shops15Probed){shops15Probed=true;StartCoroutine(Shops15ProbePlay());return;}
+#endif
             if(!shops15On||shops15Game==null)return;
             try{Shops15Tick();}
             catch(Exception e){Shops15Fail(e);}
@@ -150,20 +149,17 @@ namespace Amherst
             catch(Exception e){Shops15Fail(e);}
         }
 
-        void OnGUI()
+        // An open menu sets the clean frame, whichever feature opened it.
+        void Shops15Paint()
         {
-            if(!shops15On||shops15Game==null||shops15Open||Event.current==null||Event.current.type!=EventType.Repaint)return;
-            try
-            {
-                float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-                GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-                Shops15DrawHud();
-            }
+            if(!shops15On||shops15Game==null||Valley.Page!=0||shops15Game.Shops15Clean||shops15Game.Shops15PhoneUp)return;
+            try{Shops15DrawHud();}
             catch(Exception e){Shops15Fail(e);}
         }
 
         void OnDestroy()
         {
+            Hud.Paint-=Shops15Paint;
             if(shops15Wallet!=null)shops15Wallet.Changed-=Shops15BalanceChanged;
             Shops15Close();
             Shops15Release();
@@ -172,11 +168,9 @@ namespace Amherst
 
         void Shops15Start()
         {
-            shops15On=!Valley.Off("shops")||shops15Probe;
+            shops15On=!Valley.Failed("shops");
             if(!shops15On)return;
-            shops15Normal=Resources.Load<Font>("barlow600");
-            shops15Bold=Resources.Load<Font>("barlow800");
-            shops15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
+            Hud.Paint-=Shops15Paint;Hud.Paint+=Shops15Paint;
             Shops15MakeMarks();
             shops15Wallet=shops15Game.StreetWallet;
             Shops15Load();
@@ -449,6 +443,7 @@ namespace Amherst
             Homecoming.U4Save.Flush();
         }
 
+#if AMHERST_TESTS
         System.Collections.IEnumerator Shops15ProbePlay()
         {
             int fails=0;
@@ -578,11 +573,6 @@ namespace Amherst
             i3Shop.ProbeSubmit("close");
             line(Time.time-began<limit,tag+" time",(int)((Time.time-began)*10),(int)(limit*10));
         }
-
-        static void Shops15ProbeLine(bool pass,string what,int a,int b)
-        {
-            if(pass)Debug.Log("PROBE PASS "+what);
-            else Debug.Log("PROBE FAIL "+what+" "+a+" "+b);
-        }
+#endif
     }
 }

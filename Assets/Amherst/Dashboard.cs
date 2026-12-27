@@ -9,55 +9,31 @@ namespace Amherst
         Font normal,bold,script;
         Texture2D atlas,central,dot;
         Texture2D[] arrows=new Texture2D[72];
-        GUIStyle label,fit17Style;
-        GUIContent fit17Content;
-        readonly Dictionary<Fit17Key,Fit17Hit> fit17Cache=new Dictionary<Fit17Key,Fit17Hit>(64);
+        ScreenLayer i4Layer;
+        readonly Dictionary<(string text,float width,int size,int least),(int size,float width)> i4Fits=new Dictionary<(string,float,int,int),(int,float)>(64);
         float fit17Width;
-        readonly struct Fit17Key:System.IEquatable<Fit17Key>{
-            public readonly string s;
-            public readonly float w;
-            public readonly int size,least;
-            public readonly Font font;
-            public Fit17Key(string s,float w,int size,int least,Font font){this.s=s;this.w=w;this.size=size;this.least=least;this.font=font;}
-            public bool Equals(Fit17Key o)=>w==o.w&&size==o.size&&least==o.least&&ReferenceEquals(font,o.font)&&string.Equals(s,o.s,System.StringComparison.Ordinal);
-            public override bool Equals(object o)=>o is Fit17Key k&&Equals(k);
-            public override int GetHashCode(){
-                unchecked{
-                    int h=s!=null?s.GetHashCode():0;
-                    h=(h*397)^w.GetHashCode();h=(h*397)^size;h=(h*397)^least;
-                    return (h*397)^(font!=null?font.GetHashCode():0);
-                }
-            }
-        }
-        readonly struct Fit17Hit{
-            public readonly int size;
-            public readonly float w;
-            public Fit17Hit(int size,float w){this.size=size;this.w=w;}
-        }
-        int Fitted(string s,float w,int size,int least,Font font){
+        // The largest size from size down to least at which the heavy text fits the width. fit17Width is what it takes then.
+        int Fitted(string s,float w,int size,int least){
             if(string.IsNullOrEmpty(s)){fit17Width=0;return size;}
-            var f=font??normal;
-            var key=new Fit17Key(s,w,size,least,f);
-            if(fit17Cache.TryGetValue(key,out var hit)){fit17Width=hit.w;return hit.size;}
-            if(fit17Style==null){fit17Style=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};fit17Content=new GUIContent();}
-            fit17Style.font=f;fit17Content.text=s;
-            int chosen=least;float cw=0;
-            for(int sz=size;sz>=least;sz--){
-                fit17Style.fontSize=sz;
-                cw=fit17Style.CalcSize(fit17Content).x;
-                if(cw<=w){chosen=sz;break;}
+            var key=(s,w,size,least);
+            if(!i4Fits.TryGetValue(key,out var hit)){
+                hit.size=size;
+                while((hit.width=Hud.Measure(s,hit.size,true).x)>w&&hit.size>least)hit.size--;
+                if(i4Fits.Count>=64)i4Fits.Clear();
+                i4Fits[key]=hit;
             }
-            if(fit17Cache.Count>=64)fit17Cache.Clear();
-            fit17Cache[key]=new Fit17Hit(chosen,cw);
-            fit17Width=cw;
-            return chosen;
+            fit17Width=hit.width;
+            return hit.size;
         }
-        float W,H,scale;
+        static float W=>Hud.W;
+        static float H=>Hud.H;
+        static float scale=>Hud.Scale;
         static readonly Color Ink=new Color(.045f,.092f,.136f,.95f),Milk=new Color(1,.956f,.838f),Gold=new Color(1,.745f,.234f),
             Mint=new Color(.34f,.906f,.814f),Muted=new Color(.68f,.765f,.77f),Glass=new Color(.025f,.055f,.082f,.82f);
         void PrepareUI(){
             normal=Resources.Load<Font>("barlow600");bold=Resources.Load<Font>("barlow800");script=Resources.Load<Font>("yellowtail400");
             gameObject.AddComponent<Screens>().game=this;
+            if(!Valley.Headless){gameObject.AddComponent<Hud>();Hud.Paint+=I4Paint;}
             atlas=Resources.Load<Texture2D>("PioneerValley");central=Resources.Load<Texture2D>("Central");
             dot=Icon(false);for(int i=0;i<arrows.Length;i++)arrows[i]=Icon(true,i*5*Mathf.Deg2Rad);
         }
@@ -72,41 +48,33 @@ namespace Amherst
             tex.Apply();return tex;
         }
         string DistanceText(float meters)=>meters<152?Mathf.RoundToInt(meters*3.28084f)+" ft":(meters/1609.344f).ToString(meters>16000?"0.0":"0.00")+" mi";
-        static void Fill(float x,float y,float w,float h,Color c,Texture2D texture=null){
-            GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),texture!=null?texture:Texture2D.whiteTexture);GUI.color=Color.white;
-        }
-        static void Circle(Vector2 p,float r,Color c,Texture2D texture){Fill(p.x-r,p.y-r,r*2,r*2,c,texture);}
-        void Text(string s,float x,float y,float w,float h,int size,Color color,Font font=null,TextAnchor align=TextAnchor.MiddleLeft,bool wrap=false){
-            label.font=font??normal;label.fontSize=size;label.alignment=align;label.normal.textColor=color;label.wordWrap=wrap;
-            GUI.Label(new Rect(x,y,w,h),s,label);
-        }
+        // Everything drawn goes to one named layer of the display.
+        void I4On(string layer)=>i4Layer=Hud.Layer(layer);
+        void Fill(float x,float y,float w,float h,Color c,Texture2D texture=null)=>i4Layer.Block(x,y,w,h,0,c,texture);
+        void Circle(Vector2 p,float r,Color c,Texture2D texture)=>i4Layer.Block(p.x-r,p.y-r,r*2,r*2,0,c,texture);
+        void Text(string s,float x,float y,float w,float h,int size,Color color,Font font=null,TextAnchor align=TextAnchor.MiddleLeft,bool wrap=false)=>
+            i4Layer.Word(s,x,y,w,h,size,color,ReferenceEquals(font,bold)?"heavy":ReferenceEquals(font,script)?"script":null,align,wrap);
         void Center(string s,float x,float y,float w,float h,int size,Color color,Font font=null)=>Text(s,x,y,w,h,size,color,font,TextAnchor.MiddleCenter);
         void Right(string s,float x,float y,float w,float h,int size,Color color,Font font=null)=>Text(s,x,y,w,h,size,color,font,TextAnchor.MiddleRight);
-        bool Button(string s,Rect r,bool bright=false){
-            bool hover=r.Contains(Event.current.mousePosition);
-            Fill(r.x,r.y,r.width,r.height,hover?Milk:bright?Gold:new Color(.16f,.232f,.26f));
-            Center(s,r.x,r.y,r.width,r.height,16,hover||bright?Ink:Milk,bold);
-            return GUI.Button(r,GUIContent.none,GUIStyle.none)||Pad16.Press(s,r);
-        }
-        void OnGUI(){
-            if(auditTarget!=null)return;
-            if(cleanFrame||normal==null||(testing&&Event.current.isMouse))return;
-            if(ready&&I5aPages.ContainsKey(page))return;
-            if(label==null)label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
-            scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-            W=Screen.width/scale;H=Screen.height/scale;
-            GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        // The black between two places. The small map is still drawn above this display and darkens itself by the same amount.
+        internal float i4Dark;
+        void I4Black(float dark){i4Dark=Mathf.Max(i4Dark,dark);Fill(0,0,W,H,new Color(0,0,0,dark));}
+        void I4Paint(){
+            i4Dark=0;
+            if(auditTarget!=null||cleanFrame)return;
             if(!ready){
+                I4On("loading");
                 Fill(0,0,W,H,Ink);
                 Center("Amherst",0,H*.5f-109,W,118,92,Gold,script);
                 Center(status.ToUpperInvariant(),0,H*.5f+18,W,33,15,Milk,bold);
                 Fill(W*.5f-100,H*.5f+70,200,3,Muted);Fill(W*.5f-100,H*.5f+70,200*Mathf.PingPong(Time.unscaledTime*.6f,1),3,Mint);
                 return;
             }
-            if(ExtraPage())return;
+            if(page!=0)return;
+            I4On("town");
             if(inspecting)InspectPanel();
             else Dashboard();
-            if(showStats&&page==0)TimingPanel();
+            if(showStats){I4On("messages");TimingPanel();}
         }
         string StreetName(){
             string shore=town.NearShore(player);
@@ -119,29 +87,28 @@ namespace Amherst
             // Use a neutral label away from either actual beach.
             return nearest==1?"Puffer’s Pond":data.stops[nearest].area;
         }
+        // The numbers on the display and the words made from them.
+        int i4Act=-1,i4Left=-1,i4Tag=-1,i4Pace=-1;
+        string i4ActText,i4LeftText,i4TagText,i4PaceText;
         void Dashboard(){
-            if(Event.current.type!=EventType.Repaint)return;
             var shade=new Color(.018f,.03f,.044f,.88f);
             string obj=Pad16.Text(Objective());
-            int objSize=Fitted(obj,260,17,13,bold);
+            int objSize=Fitted(obj,260,17,13);
             float boxW=fit17Width>260?Mathf.Min(420,Mathf.Ceil(fit17Width)+22):280;
             Fill(26,23,boxW,59,shade);Fill(26,23,3,59,Gold);
-            Text(Act<5?$"{Act+1:00}   /   "+chapters[Act].ToUpperInvariant():"FREE ROAM",42,26,256,22,12,Gold,bold);
+            if(i4Act!=Act){i4Act=Act;i4ActText=Act<5?$"{Act+1:00}   /   "+chapters[Act].ToUpperInvariant():"FREE ROAM";}
+            Text(i4ActText,42,26,256,22,12,Gold,bold);
             Text(obj,42,43,boxW-20,30,objSize,Milk,bold);
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
-            if(Valley.Off("radar")){var mini=new Rect(28,H-184,208,128);
-            Fill(25,H-187,214,165,shade);
-            Chart(mini,player,.405f,route,next,true);
-            Center("N",208,H-183,24,20,12,Milk,bold);
-            Text(StreetName(),36,H-55,194,28,16,Milk,bold);
-            Text("© OpenStreetMap contributors  ·  ODbL",27,H-21,287,16,11,Milk);}
             if(target>=0){
                 var to=Destination(target);
                 Fill(25,H-238,214,49,shade);
                 Text(to.name,36,H-238,194,25,16,Milk,bold);
-                Text(DistanceText(remaining),36,H-217,89,23,15,Gold,bold);
+                int left=remaining<152?Mathf.RoundToInt(remaining*3.28084f):1000+Mathf.RoundToInt(remaining/8);
+                if(i4Left!=left){i4Left=left;i4LeftText=DistanceText(remaining);}
+                Text(i4LeftText,36,H-217,89,23,15,Gold,bold);
                 Right(Pad16.Text(cruise?"G   TAKE OVER":"G   GUIDED RIDE"),119,H-217,108,23,11,Mint,bold);
             }
             if(!walking){
@@ -150,15 +117,21 @@ namespace Amherst
                     Fill(W-192,H-100,43,54,Milk);Fill(W-190,H-98,39,50,Ink);Fill(W-189,H-97,37,48,Milk);
                     Center("SPEED",W-191,H-97,41,13,10,Ink,bold);
                     Center("LIMIT",W-191,H-87,41,13,10,Ink,bold);
-                    Center(speedTag.ToString(),W-191,H-77,41,28,24,Ink,bold);
+                    if(i4Tag!=speedTag){i4Tag=speedTag;i4TagText=speedTag.ToString();}
+                    Center(i4TagText,W-191,H-77,41,28,24,Ink,bold);
                 }
-                string mph=Mathf.RoundToInt(Mathf.Abs(speed)*2.23694f).ToString("00");
-                Right(mph,W-173,H-112,98,78,57,Ink,bold);Right(mph,W-175,H-114,98,78,57,Milk,bold);
+                int pace=Mathf.RoundToInt(Mathf.Abs(speed)*2.23694f);
+                if(i4Pace!=pace){i4Pace=pace;i4PaceText=pace.ToString("00");}
+                Right(i4PaceText,W-173,H-112,98,78,57,Ink,bold);Right(i4PaceText,W-175,H-114,98,78,57,Milk,bold);
                 Text("MPH",W-70,H-90,48,31,16,Gold,bold);
                 Fill(W-144,H-45,115,3,Ink);Fill(W-144,H-45,115*Mathf.Clamp01(Mathf.Abs(speed)/38),3,Gold);
             }
             else WalkPrompt();
-            DrawPondSkips();HudHooks();Coop16Hud();
+            I4On("pond");DrawPondSkips();
+            I4On("bike");TriumphHud();
+            HudHooks();
+            I4On("players");Coop16Hud();
+            I4On("messages");
             if(memory22!=null)try{TalkPrompt22();}catch(System.Exception e){TalkFault22(e);}
             string hint=Hint14??(walking?live14?"F   CAR     O   PHONE     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":"F   CAR     N   TRAVELER     TAB   INSPECT     C   VIEW     M   MAP":
                 !cruise&&Mathf.Abs(speed)<.2f?"F   WALK     N   TRAVELER     B   CAR     K   PAINT     TAB   INSPECT     M   MAP":
@@ -176,57 +149,6 @@ namespace Amherst
                     Circle(p,8,Gold,dot);Fill(p.x-66,p.y-38,132,26,Ink);Center("South Beach",p.x-66,p.y-38,132,26,16,Milk);
                 }
             }
-        }
-        void Line(Vector2 a,Vector2 b,float width,Color c){
-            int n=Mathf.Max(1,Mathf.CeilToInt((b-a).magnitude/(width*.45f)));
-            for(int i=0;i<=n;i++)Circle(Vector2.Lerp(a,b,(float)i/n),width*.55f,c,dot);
-        }
-        void Chart(Rect area,Vector2 center,float zoom,List<Vector2> path,int begin,bool small){
-            GUI.BeginGroup(area);
-            float w=area.width,h=area.height;
-            var mid=new Vector2(w,h)*.5f;
-            Vector2 Project(Vector2 p)=>mid+(p-center)*zoom;
-            Vector2 min=center-mid/zoom,max=center+mid/zoom;
-            bool detail=min.x>=-4608&&min.y>=-5184&&max.x<=5632&&max.y<=5056;
-            var image=detail?central:atlas;
-            Vector2 origin=detail?new Vector2(-4608,-5184):new Vector2(-10800,-9300);
-            Vector2 size=detail?new Vector2(10240,10240):new Vector2(32768,23440);
-            Fill(0,0,w,h,Ink);
-            var topLeft=Project(origin);var bottomRight=Project(origin+size);
-            GUI.DrawTexture(Rect.MinMaxRect(topLeft.x,topLeft.y,bottomRight.x,bottomRight.y),image);
-            if(Event.current.type==EventType.Repaint){
-                var a=Project(player);
-                for(int i=begin;i<path.Count;i++){
-                    var b=Project(path[i]);
-                    if(Mathf.Min(a.x,b.x)<=w&&Mathf.Min(a.y,b.y)<=h&&Mathf.Max(a.x,b.x)>=0&&Mathf.Max(a.y,b.y)>=0)
-                        Line(a,b,small?4:3,Gold);
-                    a=b;
-                }
-                if(small&&walking)Circle(Project(parked),5,Milk,dot);
-                if(small&&walking&&chapter==0)Circle(Project(Beach),6,Gold,dot);
-            }
-            for(int i=0;i<data.stops.Length;i++){
-                var p=Project(data.stops[i].position);
-                if(p.x<0||p.y<0||p.x>w||p.y>h)continue;
-                bool chosen=i==(small?target:selection);
-                float radius=small?5:chosen?16:11;
-                Circle(p,radius+2,Ink,dot);Circle(p,radius,chosen?Gold:(visited&(1<<i))!=0?Mint:Milk,dot);
-                if(!small){
-                    Center((i+1).ToString(),p.x-15,p.y-14,30,28,13,Ink,bold);
-                    if(GUI.Button(new Rect(p.x-12,p.y-12,24,24),GUIContent.none,GUIStyle.none))Select(i,false);
-                }
-            }
-            if((small?target:selection)==PinId){
-                Vector2 p=Project((small?pin:previewPin).position);
-                Circle(p,9,Ink,dot);Circle(p,7,Gold,dot);
-            }
-            var mark=Project(player);
-            if(mark.x>-12&&mark.x<w+12&&mark.y>-12&&mark.y<h+12){
-                var arrow=arrows[Mathf.RoundToInt(Mathf.Repeat(heading*Mathf.Rad2Deg,360)/5)%arrows.Length];
-                Circle(mark,14,Ink,arrow);Circle(mark,10,Mint,arrow);
-            }
-            MapHooks(mid,center,zoom,w,h,small);Coop16Map(mid,center,zoom,w,h);
-            GUI.EndGroup();
         }
     }
 }

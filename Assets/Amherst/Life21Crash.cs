@@ -58,7 +58,7 @@ namespace Amherst
         bool Life21Straight(Neighbor c){
             if(c.planned&&ToNode(c)<34)return false;
             var q=carProbe;
-            q.position=c.position;q.to=c.to;q.road=c.road;q.step=c.step;q.offset=c.offset;q.joinTarget=-1;
+            q.position=c.position;q.to=c.to;q.road=c.road;q.step=c.step;q.offset=c.offset;
             for(int i=1;i<=3;i++){
                 Advance(q,7);
                 var p=TrafficLane(q,q.position,q.to,out var dir);

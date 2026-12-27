@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.IO;
@@ -260,7 +261,7 @@ namespace Amherst
             var end = new WaitForEndOfFrame();
             yield return null;
             yield return null;
-            WildCheck22(!Valley.Classic && wildModels22 != null && (Valley.Headless || wildModels22.Ready && wildDoes22.Ready),
+            WildCheck22(wildModels22 != null && (Valley.Headless || wildModels22.Ready && wildDoes22.Ready),
                 "startup and pooled renderers (use -detail with -amherstTest)");
             if (wildCells22 == null) { Time.captureDeltaTime = oldStep; Application.Quit(2); yield break; }
             if (Valley.Has("-wild22Lights")) { yield return WildLights22(); yield break; }
@@ -549,3 +550,4 @@ namespace Amherst
         }
     }
 }
+#endif

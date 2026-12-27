@@ -16,12 +16,12 @@ namespace Amherst
         Task<TalkBook22> loading22;
         internal TalkBook22 Loaded22 { get; private set; }
         Homecoming owner22;
-        bool disabled22, subtitles22;
+        bool disabled22;
         float settingsAt22;
 
         bool TalkUpdate22()
         {
-            if (disabled22 || talk16ProbeMode || Valley.Headless && !Valley.Has("-talk22Probe")) return false;
+            if (disabled22 || talk16ProbeMode || Valley.Headless && !Valley.Probe("-talk22Probe")) return false;
             var game=Homecoming.Game;
             if (game==null || !game.Talk16Alive || game.talkFault22) { owner22=null; return false; }
             try
@@ -35,7 +35,7 @@ namespace Amherst
                     if (Loaded22.errors.Count>0)
                         Debug.LogWarning("AMHERST talk22.json - " + Loaded22.errors.Count + " problems\n" +
                             string.Join("\n",Loaded22.errors));
-                    if (!Loaded22.Playable && !Valley.Has("-talk22Probe")) { disabled22=true; return false; }
+                    if (!Loaded22.Playable && !Valley.Probe("-talk22Probe")) { disabled22=true; return false; }
                 }
                 if (owner22!=game)
                 {
@@ -45,7 +45,6 @@ namespace Amherst
                 }
                 if (Time.unscaledTime>=settingsAt22)
                 {
-                    subtitles22=!Valley.Has("-nosubtitles") && PlayerPrefs.GetInt("amherst.subtitles",1)!=0;
                     settingsAt22=Time.unscaledTime+1;
                 }
                 game.TalkTick22();
@@ -79,7 +78,6 @@ namespace Amherst
         }
         bool DrawTalk22()
         {
-            if (Valley.Headless || UnityEngine.Event.current==null || UnityEngine.Event.current.type!=EventType.Repaint || !subtitles22) return true;
             if (!owner22.TalkBubble22(out var head,out string words,out float fade)) return true;
             if (talk16ActiveWrapped!=words) { talk16ActiveWrapped=words; talk16BubbleSerial++; }
             talk16Alpha=fade;
@@ -161,7 +159,7 @@ namespace Amherst
         string keyboardPrompt22, footPrompt22, drivePrompt22;
         void TalkPrompt22()
         {
-            if (prompt22<0 || mutedView22 || TalkHidden22 || UnityEngine.Event.current.type!=EventType.Repaint) return;
+            if (prompt22<0 || mutedView22 || TalkHidden22) return;
             bool pad=Pad16.UsingPad;
             float width=pad ? 342 : 200;
             Fill((W-width)*.5f,H-132,width,28,Glass);

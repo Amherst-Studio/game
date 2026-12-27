@@ -24,7 +24,7 @@ namespace Amherst
         long coop16ServerWasIn,coop16ServerWasOut;
         readonly Vector2[] coop16ServerAt=new Vector2[Net16Session.MaxPeers];
 
-        static bool Coop16ServerArgs()=>Valley.Has("-coop16Server")||Valley.Has("-coop16ServerProbe");
+        static bool Coop16ServerArgs()=>Valley.Has("-coop16Server")||Valley.Probe("-coop16ServerProbe");
         static string Coop16ServerEnv(string name,string fallback){
             string v=Environment.GetEnvironmentVariable(name);
             return string.IsNullOrEmpty(v)?fallback:v.Trim();
@@ -42,7 +42,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ start and stop
         void Coop16ServerBoot(){
-            coop16ServerProbe=Valley.Has("-coop16ServerProbe");
+            coop16ServerProbe=Valley.Probe("-coop16ServerProbe");
             mute=true;page=0;
             Application.runInBackground=true;
             QualitySettings.vSyncCount=0;paceDisplay=false;
@@ -82,7 +82,7 @@ namespace Amherst
             if(lens)lens.enabled=false;
             if(sound)sound.enabled=false;
             AudioListener.volume=0;AudioListener.pause=true;
-            if(Valley.Has("-coop16Haste"))missions13Haste=2;       // for tests: actors hurry
+            if(Valley.Probe("-coop16Haste"))missions13Haste=2;       // for tests: actors hurry
             coop16MyName=name;
             var s=Coop16Session();
             s.Dedicated=true;s.Limit=coop16ServerSlots;
@@ -91,7 +91,9 @@ namespace Amherst
             }
             Coop16Begin(false);
             Debug.Log($"AMHERST server start port {coop16ServerPort} players {coop16ServerSlots} name {name}");
+#if AMHERST_TESTS
             if(coop16ServerProbe)StartCoroutine(Coop16ServerProbeRun());
+#endif
         }
         void Coop16ServerHeard(string text,string stack,LogType type){
             if(type==LogType.Exception)coop16ServerFaults++;
@@ -276,6 +278,7 @@ namespace Amherst
             return list.Length>0?list:"none";
         }
 
+#if AMHERST_TESTS
         // ------------------------------------------------------------ self-test without players
         IEnumerator Coop16ServerProbeRun(){
             float end=Time.realtimeSinceStartup+60;
@@ -299,5 +302,6 @@ namespace Amherst
             Line(coop16ServerFaults==0,"no exceptions");
             Application.Quit(failed==0?0:3);
         }
+#endif
     }
 }

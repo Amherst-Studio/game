@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -615,9 +616,6 @@ namespace Amherst
                 text.Append($"; car {o.uid} body {o.type} {Where(o.lane)} facing {Crash8F(Vector2.Dot(o.forward,c.forward))} speed {Crash8F(o.speed)} stuck {Crash8F(o.stuck)}{(o.crash8!=0?" loose":"")}{(o.curving?" turning":"")}");
             UnityEngine.Debug.Log($"CRASHPROBE flow stands: car {c.uid} body {c.type} at {c.lane} for {Crash8F(c.stuck)} s, road {c.road.id}, holding {c.holding}, want {c.want}, held {c.held}, planned {c.planned}, turning {c.curving}, gone {c.gone}, player ahead {c.playerAhead}, own car {Where(player)}, near the end {Crash8F(ToNode(c))} m, near: {Near18(c.lane,3)}{text}");
         }
-        void Crash8CarsClearFar(){
-            for(int i=0;i<Crash8Slots;i++)if(crash8Cars[i]!=null&&crash8Cars[i].active&&crash8Cars[i].age>25)Crash8Retire(i);
-        }
 
         // ---- pictures ----
         // Three long scrapes down the same side. The flank must not keep folding, the wheels
@@ -681,7 +679,7 @@ namespace Amherst
         }
         IEnumerator Crash8Shot(string folder,string name,Vector3 eye,Vector3 look){
             // Hold the world still and take one frame from a set camera. Without a window nothing is drawn by itself.
-            if(Application.isBatchMode&&auditTarget==null)auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+            if(Application.isBatchMode&&auditTarget==null)auditTarget=TestPicture(1920,1080);
             if(auditTarget!=null)lens.targetTexture=auditTarget;
             yield return null;
             lens.transform.position=eye;lens.transform.rotation=Quaternion.LookRotation(look-eye);
@@ -740,3 +738,4 @@ namespace Amherst
         }
     }
 }
+#endif

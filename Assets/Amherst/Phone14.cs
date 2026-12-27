@@ -8,7 +8,7 @@ namespace Amherst
 {
     // The phone in the player's pocket. O takes it out and puts it away (the arrows are the second set of
     // driving and walking keys, so Up stays with those); while it is up, the arrows, Enter and Backspace belong to it,
-    // and the mouse works too. The town goes on behind it. Off with -nophone14.
+    // and the mouse works too. The town goes on behind it.
     //   Phone14.cs         keys, screens, calls and messages
     //   Phone14Screens.cs  the drawing
     //   Phone14Ride.cs     the ride as a state machine
@@ -54,7 +54,7 @@ namespace Amherst
         bool CanHold14=>!Move10Busy&&!Move10Limp&&(walking||Mathf.Abs(speed)<8);
 
         partial void ErrandsStart(){
-            live14=!Valley.Off("phone14")&&Living;
+            live14=Living;
             if(!live14)return;
             body14=Body14.Named("highlander");
             Icons14.Make();

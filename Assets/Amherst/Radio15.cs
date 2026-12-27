@@ -19,8 +19,6 @@ namespace Amherst
         Homecoming radio15Game;
         AudioSource radio15Speaker,radio15CrossSrc;
         AudioLowPassFilter radio15Filter;
-        GUIStyle radio15Label;
-        Font radio15Normal,radio15Bold;
         Radio15Talk.Radio15Station[] radio15Book=Array.Empty<Radio15Talk.Radio15Station>();
         int[] radio15Dial=Array.Empty<int>();
         int radio15DialCount;
@@ -40,7 +38,6 @@ namespace Amherst
         bool radio15WasCabin,radio15WasHold,radio15WasLeft,radio15WasRight;
         bool radio15HostCap,radio15Crossing,radio15SilentBook;
         float radio15Fade,radio15Show,radio15Gain,radio15Cut=16000,radio15SaveWait;
-        float radio15Scale=1,radio15W=1280,radio15H=720;
         float radio15CrossT,radio15WheelScroll;
         string radio15Title="",radio15Sub="";
         string radio15Folder="";
@@ -51,8 +48,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Radio15Boot(){
             if(radio15Live!=null)return;
-            bool probe=Valley.Has("-radio15Probe");
-            if(!probe&&Valley.Off("radio"))return;
+            bool probe=Valley.Probe("-radio15Probe");
             var go=new GameObject("radio");
             DontDestroyOnLoad(go);
             radio15Live=go.AddComponent<Radio15>();
@@ -60,9 +56,7 @@ namespace Amherst
         }
 
         void Awake(){
-            radio15Normal=Resources.Load<Font>("barlow600");
-            radio15Bold=Resources.Load<Font>("barlow800");
-            radio15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset(),wordWrap=false};
+            Hud.Paint+=Radio15Paint;
             Radio15OpenBook();
             Radio15Load();
             if(!radio15Probing)Radio15MakeAudio();
@@ -74,13 +68,14 @@ namespace Amherst
             catch(Exception e){Radio15Fail(e);}
         }
 
-        void OnGUI(){
-            if(radio15Failed||Event.current==null||Event.current.type!=EventType.Repaint)return;
+        void Radio15Paint(){
+            if(radio15Failed)return;
             try{Radio15Draw();}
             catch(Exception e){Radio15Fail(e);}
         }
 
         void OnDestroy(){
+            Hud.Paint-=Radio15Paint;
             Radio15SaveNow();
             Radio15DropAudio();
             if(radio15Live==this)radio15Live=null;
@@ -125,7 +120,9 @@ namespace Amherst
 
         void Radio15Tick(){
             if(radio15Hearing)return;
+#if AMHERST_TESTS
             if(radio15Probing){Radio15Probe();return;}
+#endif
             var game=Homecoming.Game;
             if(game==null||!game.Radio15Ready){
                 if(radio15Game!=null)Radio15Reset();
@@ -226,10 +223,9 @@ namespace Amherst
         }
 
         int Radio15Hover(){
-            Radio15Canvas();
             var p=Actions.Vector(Cmd.Pointer);
-            float x=p.x/radio15Scale,y=(Screen.height-p.y)/radio15Scale;
-            float cx=radio15W*.5f,cy=radio15H*.5f;
+            float x=p.x/Hud.Scale,y=(Screen.height-p.y)/Hud.Scale;
+            float cx=Hud.W*.5f,cy=Hud.H*.5f;
             float dx=x-cx,dy=y-cy;
             float d=Mathf.Sqrt(dx*dx+dy*dy);
             int slots=Radio15Slots();
@@ -502,36 +498,29 @@ namespace Amherst
         void Radio15Draw(){
             if(radio15Probing||radio15Game==null||!radio15Ready)return;
             if(Valley.Page!=0||radio15Game.Radio15Clean)return;
-            Radio15Canvas();
-            GUI.matrix=Matrix4x4.Scale(new Vector3(radio15Scale,radio15Scale,1));
             if(radio15Wheel)Radio15DrawWheel();
             if(radio15Fade>.02f&&radio15Game.Radio15InCabin)Radio15DrawCard();
-        }
-
-        void Radio15Canvas(){
-            radio15Scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-            radio15W=Screen.width/radio15Scale;radio15H=Screen.height/radio15Scale;
         }
 
         void Radio15DrawCard(){
             float a=radio15Fade;
             var shade=new Color(.018f,.03f,.044f,.88f*a);
-            float x=26,y=radio15H-292,w=radio15HostCap?372:300,h=radio15HostCap?66:50;
+            float x=26,y=Hud.H-292,w=radio15HostCap?372:300,h=radio15HostCap?66:50;
             Radio15Fill(x,y,w,h,shade);
             Color dial=new Color(.68f,.765f,.77f);
             if(radio15On&&Radio15LiveIndex(radio15Station)>=0)dial=radio15Book[radio15Station].Dial;
             dial.a=a;
             Radio15Fill(x,y,3,h,dial);
-            Radio15Text(radio15Title,x+14,y+4,w-22,22,15,dial,radio15Bold);
+            Radio15Text(radio15Title,x+14,y+4,w-22,22,15,dial,true);
             var milk=new Color(1,.956f,.838f,a);
-            Radio15Text(radio15Sub,x+14,y+26,w-22,radio15HostCap?36:20,13,milk,radio15Normal,radio15HostCap?TextAnchor.UpperLeft:TextAnchor.MiddleLeft);
+            Radio15Text(radio15Sub,x+14,y+26,w-22,radio15HostCap?36:20,13,milk,false,radio15HostCap?TextAnchor.UpperLeft:TextAnchor.MiddleLeft);
         }
 
         void Radio15DrawWheel(){
             Color ink=new Color(.045f,.092f,.136f),glass=new Color(.025f,.055f,.082f,.82f),milk=new Color(1,.956f,.838f),
                 gold=new Color(1,.745f,.234f),muted=new Color(.68f,.765f,.77f);
-            float cx=radio15W*.5f,cy=radio15H*.5f;
-            Radio15Fill(0,0,radio15W,radio15H,new Color(0,0,0,.35f));
+            float cx=Hud.W*.5f,cy=Hud.H*.5f;
+            Radio15Fill(0,0,Hud.W,Hud.H,new Color(0,0,0,.35f));
             int slots=Radio15Slots();
             for(int i=0;i<slots&&radio15DialCount>0;i++){
                 float turn=i/(float)slots*Mathf.PI*2;
@@ -539,23 +528,18 @@ namespace Amherst
                 bool hot=i==radio15Pick;
                 Radio15Fill(x,y,152,42,hot?gold:glass);
                 Radio15Fill(x,y,3,42,i==0?muted:radio15Book[radio15Dial[i-1]].Dial);
-                Radio15Text(i==0?"Radio off":radio15Book[radio15Dial[i-1]].Name,x+3,y,149,42,15,hot?ink:milk,radio15Bold,TextAnchor.MiddleCenter);
+                Radio15Text(i==0?"Radio off":radio15Book[radio15Dial[i-1]].Name,x+3,y,149,42,15,hot?ink:milk,true,TextAnchor.MiddleCenter);
             }
             bool off=radio15Pick<=0||radio15Pick>radio15DialCount;
             int at=off?-1:radio15Dial[radio15Pick-1];
             Radio15Fill(cx-118,cy-29,236,58,glass);
-            Radio15Text(off?"Radio off":radio15Book[at].Name,cx-112,cy-25,224,28,19,gold,radio15Bold,TextAnchor.MiddleCenter);
-            Radio15Text(off?"":radio15Book[at].Tag,cx-112,cy+2,224,20,13,milk,radio15Normal,TextAnchor.MiddleCenter);
+            Radio15Text(off?"Radio off":radio15Book[at].Name,cx-112,cy-25,224,28,19,gold,true,TextAnchor.MiddleCenter);
+            Radio15Text(off?"":radio15Book[at].Tag,cx-112,cy+2,224,20,13,milk,false,TextAnchor.MiddleCenter);
         }
 
-        void Radio15Fill(float x,float y,float w,float h,Color c){
-            GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
-        }
-        void Radio15Text(string s,float x,float y,float w,float h,int size,Color color,Font font,TextAnchor align=TextAnchor.MiddleLeft){
-            if(radio15Label==null)return;
-            radio15Label.font=font??radio15Normal;radio15Label.fontSize=size;radio15Label.alignment=align;radio15Label.wordWrap=align==TextAnchor.UpperLeft;radio15Label.normal.textColor=color;
-            GUI.Label(new Rect(x,y,w,h),s??"",radio15Label);
-        }
+        static void Radio15Fill(float x,float y,float w,float h,Color c)=>Hud.Layer("radio").Block(x,y,w,h,0,c);
+        static void Radio15Text(string s,float x,float y,float w,float h,int size,Color color,bool heavy,TextAnchor align=TextAnchor.MiddleLeft)=>
+            Hud.Layer("radio").Word(s,x,y,w,h,size,color,heavy?"heavy":null,align,align==TextAnchor.UpperLeft);
 
         void Radio15MakeAudio(){
             radio15Speaker=gameObject.AddComponent<AudioSource>();
@@ -604,6 +588,7 @@ namespace Amherst
             Radio15DropAudio();
         }
 
+#if AMHERST_TESTS
         // Plays every song of every station the way the car does, first its start, then the change to the next one.
         System.Collections.IEnumerator Radio15Hear(int fails){
             if(radio15Speaker==null)Radio15MakeAudio();
@@ -739,14 +724,13 @@ namespace Amherst
             }
             radio15Hearing=true;StartCoroutine(Radio15Hear(fails));
         }
+#endif
     }
 
     public sealed partial class Homecoming
     {
         internal bool Radio15Ready=>ready;
         internal bool Radio15Clean=>cleanFrame;
-        internal bool Radio15Walking=>walking;
-        internal bool Radio15Aboard=>aboard14;
         internal bool Radio15InCabin=>!walking||aboard14;
         internal bool Radio15PhoneUp=>up14;
         internal bool Radio15PhoneTalk=>sayTime14<sayLong14;

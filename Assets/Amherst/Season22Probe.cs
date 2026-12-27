@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -319,3 +320,4 @@ namespace Amherst
         }
     }
 }
+#endif

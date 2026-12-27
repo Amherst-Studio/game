@@ -40,7 +40,7 @@ namespace Amherst
             Make(Lens22.Hand,new Color(.65f,.42f,.26f),0);
             // TrafficStart precedes AudioStart. Check the switch here and
             // the running mixer when setting the level each frame.
-            if(!Valley.Off(Valley.Sys.Audio))Siren22();
+            if(!Valley.Failed(Valley.Sys.Audio))Siren22();
         }
         // Independent of the wanted level and police mixer. Integral cycles at
         // the loop seam. Only the closest call owns this voice.

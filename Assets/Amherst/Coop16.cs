@@ -9,7 +9,7 @@ using static Amherst.WorldData;
 // Co-op for two to four players (transport: Net16*.cs). The host has authority over the shared
 // world, each player over their own body and vehicle. This file: the session, what it sends and
 // hears, and the few questions the rest of the game asks. Coop16Players/World/Missions/Menu/Probe
-// hold the rest. Off with -nocoop. Nothing here runs, and no socket is open, until somebody
+// hold the rest. Nothing here runs, and no socket is open, until somebody
 // hosts, searches or joins.
 namespace Amherst
 {
@@ -105,7 +105,6 @@ namespace Amherst
             return coop16=s;
         }
         bool Coop16Host(int port,string code=null){
-            if(Valley.Off("coop"))return false;
             var s=Coop16Session();
             if(!s.Host(port,coop16MyName,Coop16Hash(),code,out string error)){coop16Why="Could not host: "+error;Coop16Stop();return false;}
             coop16Address=Net16Udp.LocalAddress();
@@ -114,14 +113,12 @@ namespace Amherst
             return true;
         }
         bool Coop16Join(Net16Address address,string code){
-            if(Valley.Off("coop"))return false;
             var s=Coop16Session();
             if(!s.Join(address,code,coop16MyName,Coop16Hash(),out string error)){coop16Why=error;Coop16Stop();return false;}
             coop16Why="Calling "+address.Host+" ...";
             return true;
         }
         void Coop16Search(){
-            if(Valley.Off("coop"))return;
             var s=Coop16Session();
             if(!s.Search(Net16Session.DefaultPort,Coop16Hash(),out string error)){coop16Why="Could not look: "+error;Coop16Stop();}
         }

@@ -12,11 +12,10 @@ namespace Amherst
         long seasonTicks22,seasonBytes22,seasonPeak22,seasonHopTicks22;
         int seasonFrames22,seasonSoaked22,seasonDodges22;
         void SeasonStart22(){
-            if(!Season22.Enabled)return;
             try{
                 season22=new Season22(data,town);
                 if(!coop16ServerOn)season22.Init();
-                seasonMeasure22=Valley.Has("-season22Probe");
+                seasonMeasure22=Valley.Probe("-season22Probe");
                 Debug.Log("AMHERST season22 ready");
             }catch(Exception e){SeasonFault22(e);}
         }

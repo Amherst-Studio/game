@@ -7,7 +7,7 @@ namespace Amherst
     // lamps and the six spare bits of the traffic snapshot carry them to guests.
     public sealed partial class Homecoming
     {
-        static bool mannersLive22=!Valley.Classic;
+        static bool mannersLive22=true;
         void MannersFault22(System.Exception error){
             mannersLive22=false;
             FeatureFault22("manners22",error);
@@ -202,7 +202,7 @@ namespace Amherst
             // the intent while waiting behind the obstruction, and the return
             // while its rear bumper is drawing clear.
             if(Crash8On && (c.stuck>2.6f || c.crash8Past!=0)){
-                if(walking && parkFloor==c.deck && !coop16ServerOn && c.crash8Past<=0 && ownRound16){
+                if(walking && parkFloor==c.deck && !coop16ServerOn && c.crash8Past<=0){
                     int avoid=AvoidSignal22(c,shellMap,c.crash8Past==OwnUid16);
                     if(avoid!=0)return avoid;
                 }

@@ -27,13 +27,13 @@ namespace Amherst
         partial class Neighbor { public byte life21; public Mesh life21Dent; }
         internal static bool life21ProbeQuiet;
         static bool Life21On => life21Enabled && !life21ProbeQuiet;
-        static bool life21Enabled=!Valley.Classic;
+        static bool life21Enabled=true;
         bool Life21RagReady=>rag10Ready;
         // Coop16Host has a player. Only the dedicated session reserves seat zero.
         bool Life21Dedicated=>coop16!=null?coop16.Dedicated:coop16ServerOn;
         bool Life21Mirroring=>Life21On&&coop16Client&&coop16FolkHeard&&!coop16FolkLocal&&Coop16Now-coop16FolkLast<=3;
         bool Life21Authority=>Life21On&&!coop16Client&&!Life21Dedicated;
-        static readonly bool life21ProbeMode=Valley.Has("-life21Probe");
+        static readonly bool life21ProbeMode=Valley.Probe("-life21Probe");
         int life21Serial,life21Roll,life21Misses;
         bool life21Quiet,life21Guest,life21Slow,life21OverBudget;
         float life21Age,life21Gap,life21Sweep,life21Window,life21NoticeTime;

@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.IO;
@@ -17,7 +18,7 @@ namespace Amherst {
             double limit=Time.realtimeSinceStartupAsDouble+120;
             while((!Homecoming.Game||!Homecoming.Game.Side15Alive||Valley.Frame<12)&&Time.realtimeSinceStartupAsDouble<limit)yield return null;
             var game=Homecoming.Game;
-            if(!game||!game.Side15Alive||Valley.Classic||!Valley.Testing){
+            if(!game||!game.Side15Alive||!Valley.Testing){
                 Debug.LogError("PROBE FAIL front22 needs a ready game with -amherstTest -detail");Application.Quit(3);yield break;
             }
             var run=game.FrontProbe22();
@@ -136,10 +137,10 @@ namespace Amherst {
         }
         internal IEnumerator FrontProbe22(){
             Vector2 homes=new Vector2(-770.08f,3091.70f),shops=new Vector2(-270.19f,1109.29f),snell=new Vector2(-1282.84f,2653.90f);
-            if(!FrontSite22.Enabled||Valley.Headless){
+            if(Valley.Headless){
                 int read=town.FrontRead22(homes);
-                FrontCheck22(town.FrontOff22()&&(FrontSite22.Enabled?read>0:read==0),"renderer idle, real page sites "+read);
-                Debug.Log("AMHERST front22 graphics, pictures and draw cost skipped for disabled or headless run");
+                FrontCheck22(town.FrontOff22()&&read>0,"renderer idle, real page sites "+read);
+                Debug.Log("AMHERST front22 graphics, pictures and draw cost skipped for a headless run");
                 Application.Quit(frontFails22==0?0:3);yield break;
             }
             page=0;cleanFrame=true;mute=true;
@@ -271,3 +272,4 @@ namespace Amherst {
         }
     }
 }
+#endif

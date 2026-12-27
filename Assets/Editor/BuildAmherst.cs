@@ -19,7 +19,10 @@ public static class BuildAmherst {
             if(!preview)throw new BuildFailedException("Use a preview player for the state trace");
             options|=BuildOptions.Development;
         }
+        // The built-in tests are only in a player that asks for them. The game people install is built without.
+        bool tests=Environment.GetEnvironmentVariable("AMHERST_TESTS")=="1";
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+            extraScriptingDefines=tests?new[]{"AMHERST_TESTS"}:null,
             scenes=scenes,
             locationPathName=Path.GetFullPath(preview?"../Amherst Bridges.app":"../Amherst.app"),
             target=BuildTarget.StandaloneOSX,options=options
@@ -73,7 +76,6 @@ public static class BuildAmherst {
     internal static string[] Ready(){
         PrepareMenuPanel();
         Amherst.Town.UrpSetup.Apply();
-        if(!File.Exists("Assets/Town/Light/Light.unity"))Amherst.Town.LightSetup.Apply();
         PlayerSettings.defaultScreenWidth=1920;PlayerSettings.defaultScreenHeight=1080;PlayerSettings.enableFrameTimingStats=true;
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(MainScene,true)};
         AssetDatabase.SaveAssets();

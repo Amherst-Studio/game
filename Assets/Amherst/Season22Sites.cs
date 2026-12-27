@@ -16,8 +16,8 @@ namespace Amherst
         // pitched roof faces. A ridge has its third corner below the edge.
         const int SeasonRoofSlots22=49,SeasonRoofPoints22=48;
         struct SeasonRoof22 {internal Mesh owner;internal int count;}
-        readonly SeasonRoof22[] seasonRoofs22=Season22.Enabled?new SeasonRoof22[SeasonRoofSlots22]:null;
-        readonly Vector3[] seasonEdges22=Season22.Enabled?new Vector3[SeasonRoofSlots22*SeasonRoofPoints22]:null;
+        readonly SeasonRoof22[] seasonRoofs22=new SeasonRoof22[SeasonRoofSlots22];
+        readonly Vector3[] seasonEdges22=new Vector3[SeasonRoofSlots22*SeasonRoofPoints22];
         internal long seasonRoofTicks22;
         static int SeasonSlot22(Vector2Int key)=>((key.x%7+7)%7)+7*((key.y%7+7)%7);
 
@@ -59,8 +59,7 @@ namespace Amherst
     // terrain queries use the map, whose second coordinate points south.
     public sealed partial class Season22
     {
-        internal static readonly bool Enabled=!Valley.Classic;
-        public static Vector3 Wind=>Enabled?Valley.Wind:Vector3.zero;
+        public static Vector3 Wind=>Valley.Wind;
         internal static Vector2 Map(Vector3 v)=>new Vector2(v.x,-v.z);
         static Vector3 WorldDir(Vector2 d)=>new Vector3(d.x,0,-d.y);
         static float Ease(float x)=>Mathf.SmoothStep(0,1,x);

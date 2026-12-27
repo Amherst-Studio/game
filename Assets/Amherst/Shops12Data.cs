@@ -9,7 +9,7 @@ using Debug=UnityEngine.Debug;
 // Shop fronts (sprint 12). A separate data file (StreamingAssets/Amherst/shops12.bin, written by
 // labs/s12shops/geo/export12.py) is laid over the cells fabric.bin draws, on the loading thread: letters of the
 // listed names move to lit materials, shop glass moves to the room-behind-the-glass shader, flat cut-outs in the
-// windows go, small fittings are added. A building the fabric does not draw gets nothing. -noshops12 turns it off.
+// windows go, small fittings are added. A building the fabric does not draw gets nothing.
 namespace Amherst {
     internal struct Shops12Sign {
         internal Vector3 at;            // building space: x from the origin, y above datum, z north of it

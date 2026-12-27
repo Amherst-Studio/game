@@ -211,8 +211,8 @@ namespace Amherst
                 s.poolView?.Resize(new Vector3(s.width*growth,1,s.length*growth));
             }
             if(s.leafView!=null&&size>=.001f)renderers++;
-            if(s.runView!=null&&.104f*w>=.001f){wetSurface=true;renderers++;}
-            if(s.poolView!=null&&s.width*growth>=.001f){wetSurface=true;renderers++;}
+            if(s.runView!=null&&.104f*w>=.001f)renderers++;
+            if(s.poolView!=null&&s.width*growth>=.001f)renderers++;
             if(fade<=0||!Valley.Visible(s.kerb,9))return;
             if(size>0)drifts++;
             if(w>0){

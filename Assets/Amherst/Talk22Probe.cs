@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -17,7 +18,7 @@ namespace Amherst
         static void Boot()
         {
             if (!Valley.Has("-talk22Probe")) return;
-            if (!Valley.Testing || Valley.Classic)
+            if (!Valley.Testing)
             {
                 Debug.Log("PROBE FAIL use -amherstTest -detail -talk22Probe for the isolated street test");
                 return;
@@ -327,3 +328,4 @@ namespace Amherst
         }
     }
 }
+#endif

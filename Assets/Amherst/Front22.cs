@@ -29,7 +29,7 @@ namespace Amherst {
     public sealed partial class Neighborhood {
         FrontArt22 frontArt22;
         internal FrontFrame22 frontFrame22;
-        static readonly bool frontTiming22=Valley.Has("-front22Probe");
+        static readonly bool frontTiming22=Valley.Probe("-front22Probe");
         bool frontFault22;
         int frontLampCount22;
         FrontSite22[] frontLamps22;

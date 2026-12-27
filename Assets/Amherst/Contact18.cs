@@ -30,11 +30,11 @@ namespace Amherst
 
         void Follow(){
             int level=town.LevelContact18;
-            float strength=level>0?2:0;
+            float strength=level>0?.4f:0;
             shade.intensity=strength;
             Painted=strength>0?.7f:1;
             if(strength<=0)return;
-            // The strength of 2 also grounds the shoes of people in the sun. The rest are Unity's defaults.
+            // Unity's defaults, but for the mode: its default, GTAO, blackens the awnings of our models.
             shade.mode=ScreenSpaceAmbientOcclusionMode.SSAO;
             shade.quality=level>1?ScreenSpaceAmbientOcclusionQuality.High:ScreenSpaceAmbientOcclusionQuality.Medium;
             shade.radius=.3f;

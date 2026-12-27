@@ -1,0 +1,13 @@
+@import url("Screens.uss");
+#pad-settings { position: absolute; left: 134px; top: 118px; width: 520px; }
+#pad-settings Slider, #pad-settings Toggle {
+    height: 46px; margin: 0; padding: 0 12px;
+    border-width: 2px; border-color: transparent; align-items: center;
+}
+#pad-settings Slider:focus, #pad-settings Toggle:focus { border-color: var(--mint); }
+#pad-settings Label { position: relative; width: 230px; min-width: 230px; font-size: var(--body); }
+#pad-settings Toggle:checked Label { color: var(--mint); }
+#pad-settings .unity-base-slider__tracker { background-color: var(--slate); border-width: 0; }
+#pad-settings .unity-base-slider__dragger { background-color: var(--mint); border-width: 0; }
+.card #keys { left: 492px; top: 34px; width: 252px; height: 40px; }
+.card #pad-back { left: 290px; top: 500px; width: 209px; }

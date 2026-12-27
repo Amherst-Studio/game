@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -19,7 +20,7 @@ namespace Amherst
             float began=Time.realtimeSinceStartup;
             while((Homecoming.Game==null || !Homecoming.Game.Side15Alive) && Time.realtimeSinceStartup-began<150)yield return null;
             var game=Homecoming.Game;
-            if(game==null || !game.Side15Alive || !Valley.Testing || Valley.Classic){
+            if(game==null || !game.Side15Alive || !Valley.Testing){
                 Debug.LogError("PROBE FAIL manners22 needs a ready -amherstTest -detail player");Application.Quit(3);yield break;
             }
             // Drive nested enumerators here so an exception cannot stall an unattended run.
@@ -301,3 +302,4 @@ namespace Amherst
         }
     }
 }
+#endif

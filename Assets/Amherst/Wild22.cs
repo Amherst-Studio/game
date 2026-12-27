@@ -21,7 +21,7 @@ namespace Amherst
             }
         }
 
-        static readonly bool wildMeasure22 = Valley.Has("-wild22Probe");
+        static readonly bool wildMeasure22 = Valley.Probe("-wild22Probe");
         WildModels22 wildModels22;
         WildDoe22 wildDoes22;
         WildCell22[] wildCells22;

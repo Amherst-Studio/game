@@ -43,7 +43,6 @@ namespace Amherst
             public bool share;
             public Cycle cycle;
         }
-        internal IEnumerable<District> Districts=>network.Values;
         public void LoadWalks(string grid){
             var cycles=new Dictionary<int,Cycle>();
             foreach(var c in JObject.Parse(grid)["crossings"]){

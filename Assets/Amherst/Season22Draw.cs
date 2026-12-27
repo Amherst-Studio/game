@@ -88,12 +88,9 @@ namespace Amherst
         const int Air=0,Ripple=1,Bead=2,Sheet=3;
         readonly Mesh[] shapes=new Mesh[5];
         Props22 flying,ground;
-        bool wetSurface;
         readonly Homecoming.SeasonCards22 cards=new Homecoming.SeasonCards22();
         Texture2D foliage,film;
         Material leafInk,waterInk;
-        int rainFinish,smoothness;
-        float finish=-1;
         Vector3 right,up;
         Color haze,silver;
         internal int renderers;
@@ -107,8 +104,7 @@ namespace Amherst
             waterInk=Valley.NewMaterial("LitDecal");
             film=Paint(true);
             waterInk.SetTexture("_BaseMap",film);
-            rainFinish=Shader.PropertyToID("_Rain9Pool");
-            smoothness=Shader.PropertyToID("_Smoothness");
+            waterInk.SetFloat("_Smoothness",.96f);
             for(int k=0;k<shapes.Length;k++)shapes[k]=k<Pool?Leaves(k):Decal(k);
             flying=new Props22("Season22 falling leaves",leaves.Length,false);
             ground=new Props22("Season22 kerbs",SurfaceCapacity,false);
@@ -220,7 +216,6 @@ namespace Amherst
             return m;
         }
         void BeginDraw(){
-            wetSurface=false;
             cards.count=renderers=0;
             var cam=Valley.Cam;
             right=cam?cam.transform.right:Vector3.right;
@@ -231,13 +226,6 @@ namespace Amherst
         }
         void Submit(){
             if(ground==null)return;
-            if(wetSurface){
-                float rain=Shader.GetGlobalFloat(rainFinish);
-                if(rain!=finish){
-                    finish=rain;
-                    waterInk.SetFloat(smoothness,Mathf.Lerp(.81f,.96f,finish/1.6f));
-                }
-            }
             flying.End();
             cards.Draw();
             if(cards.count>0)renderers++;
