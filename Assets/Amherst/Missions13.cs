@@ -268,6 +268,8 @@ namespace Amherst
         }
         void Missions13Retry(){
             if(Coop16Ask(C16Retry,0))return;
+            // The fade of an arrest would move them to the station after the retry.
+            if(Heist29Fades()){Missions13Sign("ONE MOMENT");return;}
             if(missions13.Retry()){Missions13ClearCard();Missions13Drain();}
         }
         void Missions13Event(in A13.Event e){

@@ -450,7 +450,7 @@ namespace Amherst
                     else if(coop16ServerStarter<0||coop16ServerStarter==from)coop16ServerAnswer=n;
                 }break;
                 case C16Air:{float time=r.F32(0,30);if(r.Ok){coop16AirFrom=from;coop16AirTime=time;}}break;
-                case C16Retry:Missions13Retry();break;
+                case C16Retry:if(Heist29Fades())Coop28Sign(from,"ONE MOMENT");else Missions13Retry();break;
                 // From the pause menu while it runs, or from the card after it was lost.
                 case C16Quit:if(missions13.State!=A13.State.Idle){missions13.Quit();Missions13Drain();}break;
                 case C16Paid:Heist29HearPay(from);break;

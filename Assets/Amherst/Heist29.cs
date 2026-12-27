@@ -33,8 +33,8 @@ namespace Amherst
         string Heist29NoRide=>null;
         // "arm", "paybox": struck without Missions13Bang.
         static bool Heist29Quiet(string model)=>false;
-        // Somebody is still being taken away: no retry yet.
-        bool Heist29Fades()=>false;
+        // Somebody is still being taken away: no retry yet. A server has no outcome of its own, only the clock.
+        bool Heist29Fades()=>street13Outcome!=0||Time.unscaledTime<heist29RetryAt;
         // A police car here must stand.
         bool Heist29Holds(Vector2 cop)=>false;
         // Host: puts the road for <road>.
