@@ -5,6 +5,7 @@ using static Amherst.WorldData;
 //  - an officer who only has the report knows you from 70 m, not from 150;
 //  - with no officer watching, a witness phones it in; reach them first and there is no star;
 //  - a report holds two clues, LOOK and CAR, which go out when they stop being true;
+//  - on foot the CAR only gives you away beside it;
 //  - stars that run out with a clue still true leave a red circle where you were last seen;
 //  - hold the context button (E, D-pad right) beside an officer to give up for half the fine.
 // Stars set by anything else (StreetSetStars) have no clues and behave as before.
@@ -14,7 +15,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const float Heat21CallTime=6,Heat21TalkReach=2.2f,Heat21CircleRadius=150,Heat21CircleTime=360,Heat21PatrolSight=70;
+        const float Heat21CallTime=6,Heat21TalkReach=2.2f,Heat21CircleRadius=150,Heat21CircleTime=360,Heat21PatrolSight=70,Heat21CarReach=15;
         const float Heat21GiveReach=8,Heat21GiveHold=.7f,Heat21CuffTime=2,Heat21NoPunch=3;
         const int Heat21Mashes=5;
         const string Heat21Key="amherst.heat21.v1";
@@ -32,6 +33,7 @@ namespace Amherst
         bool heat21Tracked,heat21Sighted,heat21LookKnown,heat21CarKnown,heat21LookTrue,heat21CarTrue;
         readonly int[] heat21LookWas=new int[3];
         int heat21CarWas,heat21CarLast,heat21Peak,heat21Told;
+        Vector2 heat21CarAt;                    // where the vehicle last used stands
         // the circle
         bool heat21Circle;
         Vector2 heat21CircleAt;
@@ -47,7 +49,9 @@ namespace Amherst
         bool Heat21Live=>heat21On&&!coop16On;
         // The context button is ours this frame: doors (Homes16.cs) and street events (Events16.cs) leave it.
         internal bool Heat21HoldsE=>Time.frameCount-heat21Claim<=1;
-        bool Heat21Unknown=>Heat21Live&&heat21Tracked&&street13Stars>0&&!heat21LookTrue&&!heat21CarTrue;
+        bool Heat21Unknown=>Heat21Live&&heat21Tracked&&street13Stars>0&&!Heat21Known;
+        // Whether what is still true can be seen on you now.
+        bool Heat21Known=>heat21LookTrue||heat21CarTrue&&(!Feet13||(heat21CarAt-player).sqrMagnitude<Heat21CarReach*Heat21CarReach);
         bool Heat21Hollow=>Heat21Live&&heat21Tracked&&!heat21Sighted;
         bool Heat21Calling=>heat21Calls[0].on||heat21Calls[1].on;
 
@@ -145,7 +149,7 @@ namespace Amherst
             if(Feet13||aboard14)return;
             int now=Heat21CarNow();
             if(now!=heat21CarLast&&heat21CarKnown&&heat21CarLast==heat21CarWas&&street13Stars>0&&street13Seen)heat21CarWas=now;
-            heat21CarLast=now;
+            heat21CarLast=now;heat21CarAt=player;
         }
         string Heat21CarName(){
             if(TriumphRiding)return "a motorcycle";
@@ -225,7 +229,7 @@ namespace Amherst
                     var f=folks[i];
                     if(!f.alive||f.id==victim||f.rag!=null||f.life21!=0&&!Life21Onlooker(i))continue;
                     float d=(f.map-player).sqrMagnitude;
-                    if(d>=near||Heat21Busy(i,f.id))continue;
+                    if(d>=near||Heat21Busy(i,f.id)||!Street13Line(f.map,player))continue;
                     near=d;best=i;
                 }
                 if(best<0)break;
@@ -409,7 +413,7 @@ namespace Amherst
             if(!c.on)return;
             Street13PoliceSubmit();
             if(c.go.activeSelf)Physics.SyncTransforms();
-            if(!Collide16Wrecked(0)&&(player-heat21CircleAt).sqrMagnitude<Heat21CircleRadius*Heat21CircleRadius
+            if(Heat21Known&&!Collide16Wrecked(0)&&(player-heat21CircleAt).sqrMagnitude<Heat21CircleRadius*Heat21CircleRadius
                 &&(c.map-player).sqrMagnitude<Heat21PatrolSight*Heat21PatrolSight&&Street13Line(c.map,player))Heat21Recognised();
         }
         void Heat21Recognised(){
