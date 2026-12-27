@@ -80,7 +80,7 @@ namespace Amherst
                     .35f+.35f*Crash8Random(),.6f+.7f*Crash8Random());
             }
             // Radiator steam after a hard blow to the nose.
-            var local=chassis.transform.InverseTransformPoint(point);
+            var local=Quaternion.Inverse(chassis.rotation)*(point-chassis.position);
             if(dv>13&&local.z>1.2f){crash8Steam=6;crash8SteamNext=0;crash8SteamAt=new Vector3(local.x*.4f,.82f,1.55f);}
         }
         // No hit-stop: holding the world for a moment read as a stutter to the owner (24 Dec).
@@ -106,7 +106,6 @@ namespace Amherst
             bool paused=page!=0&&!Coop16Runs||World16Frozen;
             float dt=paused?0:Mathf.Min(.066f,Time.deltaTime);
             if(!paused){
-                Crash8Idle(dt);
                 Crash8CarsTick(dt);
             }
             if(Valley.Headless)return;
@@ -135,7 +134,7 @@ namespace Amherst
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active||s.parked||!(s.waiting||s.wreck))continue;
-                var pose=Matrix4x4.TRS(s.body.position,s.body.rotation,Vector3.one);
+                var pose=s.go.transform.localToWorldMatrix;
                 var front=lampFleetHead[s.type];var rear=lampFleetTail[s.type];
                 for(int side=-1;side<=1&&n+2<=Crash8Pool;side+=2){
                     var one=Vector3.one*(glow?1:.17f);
