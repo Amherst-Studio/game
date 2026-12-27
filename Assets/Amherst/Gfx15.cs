@@ -60,6 +60,7 @@ namespace Amherst
                     old=bloom.active?1:0;
                     bloom.active=v>.5f;
                     return old;}
+                case "msaa":old=auditTarget.antiAliasing;auditTarget.Release();auditTarget.antiAliasing=(int)v;return old;   // of the test's own texture
                 case "shadow":old=sun.shadows==LightShadows.None?0:1;sun.shadows=v>.5f?LightShadows.Soft:LightShadows.None;return old;
                 case "trees":old=town.testHideTrees?0:1;town.testHideTrees=v<.5f;return old;
                 case "distance":old=town.testHideDistance?0:1;town.testHideDistance=v<.5f;return old;
