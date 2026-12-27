@@ -18,6 +18,8 @@ namespace Amherst
     //   weather   0 fair, 1 overcast, 2 rain, 3 valley fog (or clear, cloud, rain, mist)
     //   mode      drive  the car on the lane nearest to the view line, chase camera (height and fov are the game's)
     //             walk   the traveler standing in front of the eye point, third-person camera (height and fov are the game's)
+    //             crossing  walk the specified terrain edge both ways and sample vehicle clearance
+    //             coast  test a short drive from eye to aim with live vehicle physics
     //             boundary  coast out from open ground 25–60 m inside the survey and verify the return
     //             seat   as drive, seen from the driver's seat
 //             free   a fixed camera exactly at the eye, eyeHeight above the ground, looking at the aim point
@@ -68,6 +70,11 @@ namespace Amherst
             var rows=ReadShots(list);
             Require(rows.Count>0,"shot list has no rows: "+list);
             Directory.CreateDirectory(TestFolder);
+            if(rows.Exists(r=>r.mode=="crossing"||r.mode=="coast")){
+                Require(rows.TrueForAll(r=>r.mode=="crossing"||r.mode=="coast"),"keep terrain probes separate from pictures");
+                yield return TerrainSurvey(rows);
+                yield break;
+            }
             bool hud=Valley.Has("-shotHud");
             if(!hud&&auditTarget==null){
                 auditTarget=TestPicture(1920,1080);
@@ -103,7 +110,7 @@ namespace Amherst
                 int weatherIndex=sky=="clear"||sky=="fair"?0:sky=="cloud"||sky=="overcast"?1:sky=="rain"?2:sky=="mist"||sky=="fog"?3:-1;
                 if(weatherIndex<0)weatherIndex=Mathf.Clamp(Mathf.RoundToInt(Number(8)),0,3);
                 string mode=f[9].ToLowerInvariant();
-                Require(mode=="drive"||mode=="seat"||mode=="walk"||mode=="free"||mode=="run"||mode=="boundary","shot list line "+number+" mode must be drive, seat, walk, free, run or boundary");
+                Require(mode=="drive"||mode=="seat"||mode=="walk"||mode=="free"||mode=="run"||mode=="boundary"||mode=="crossing"||mode=="coast","shot list line "+number+" mode must be drive, seat, walk, free, run, boundary, crossing or coast");
                 string name=f[0];
                 foreach(char c in Path.GetInvalidFileNameChars())name=name.Replace(c,'-');
                 Require(name.Length>0,"shot list line "+number+" has no name");
