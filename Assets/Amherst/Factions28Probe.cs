@@ -124,7 +124,7 @@ namespace Amherst
             foreach(int n in order){
                 if(!selected[n])continue;
                 factions28Measured="no result";factions28Wanted="completed check";factions28Result="FAIL";
-                int limit=n switch {14=>55,21=>115,22=>80,32 or 36 or 37=>90,33=>55,31=>45,43 or 44=>60,12 or 16=>45,_=>30};
+                int limit=n switch {14=>55,21=>115,22=>80,32 or 36 or 37=>90,33=>55,31=>45,43=>110,44=>60,12 or 16=>45,_=>30};
                 factions28Deadline=Math.Min(stop,Factions28Now+limit);
                 var stack=new Stack<IEnumerator>();
                 bool active=(n>=32&&n<=40)==factions28Pair;
@@ -946,12 +946,32 @@ namespace Amherst
                         yield return Factions28Picture($"member-{i}-"+(sign==1?"front":"back"));
                     }
                 }
+                HoldCamera(data.World(c+v*15,1.7f),data.World(c,1),55);
+                yield return Factions28Picture($"yard-{y}-15m");
                 Factions28Sky(22);HoldCamera(data.World(c+v*33,12),data.World(c,1),52);
                 yield return Factions28Wait(.6f);yield return Factions28Picture($"yard-{y}-night");
                 ReleaseCamera();
             }
             Raise14();Go14(Screen14.Map,true);yield return Factions28Wait(.6f);
             yield return Factions28Picture("phone-map");Lower14();
+            // What the player sees: the warning, the fight and somebody who has had enough.
+            for(int y=0;y<2;y++){
+                Factions28Sky(17.1f);yield return Factions28Restart(y);
+                var lead=factions28Members[y*6];
+                Factions28Foot(Factions28Centre(y),(lead.map-Factions28Centre(y)).normalized);
+                Factions28Players();factions28Who[0].immune=false;Factions28Advance(40);
+                yield return Factions28Wait(2);yield return Factions28Picture($"warning-{y}");
+                street13Health=Street13MaxHealth;Factions28Advance(220);
+                yield return Factions28Wait(2.5f);yield return Factions28Picture($"fight-{y}");
+                for(int i=y*6;i<y*6+4;i++)for(int k=0;k<3;k++)
+                    Factions28Struck(i,Faction28Hit.Bat,0,Vector2.up,0,true);
+                street13Health=Street13MaxHealth;
+                yield return Factions28Wait(1.5f);yield return Factions28Picture($"winded-{y}");
+                var down=factions28Members[y*6+3];
+                HoldCamera(data.World(down.map+Factions28Across(y)*3.5f,1.6f),data.World(down.map,.6f),50);
+                yield return Factions28Picture($"winded-{y}-close");ReleaseCamera();
+                Factions28ClearPlayer();
+            }
         }
         IEnumerator Factions28World(int n){
             var c=Factions28Centre(1);
