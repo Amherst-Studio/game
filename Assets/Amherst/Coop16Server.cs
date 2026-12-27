@@ -201,12 +201,17 @@ namespace Amherst
             w.X=player.x;w.Y=player.y;w.Heading=heading*Mathf.Rad2Deg;w.Speed=0;w.Vehicle=-1;w.Car=-1;w.Driving=false;w.Lean=0;
             w.Clock=missions13Day*24.0+hour;w.Weather=weather;
             w.Answer=coop16ServerAnswer;coop16ServerAnswer=-1;
+            Missions13Sense(dt);
             Coop16Fill(e);
+            Heist29Sense();
+            Coop16Drivers();
             Missions13Report();
             e.Step(dt);
             Missions13Drain();
             Missions13ActorsTick(dt);
+            Heist29Tick(dt);
             Missions13World(dt);
+            Missions13Stars();
         }
         void Coop16ServerSend(){
             coop16SendClock-=Time.unscaledDeltaTime;
@@ -254,6 +259,7 @@ namespace Amherst
             if(why==Net16Reason.BadPackets)Coop16ServerBad(id);
             Debug.Log($"AMHERST server {(why==Net16Reason.Kicked?"kick":"leave")} {peer.Name} {Coop16ServerShort(peer.Address)} ({why})");
             if(coop16ServerStarter==id)coop16ServerStarter=-1;
+            for(int k=0;k<coop16Drove.Length;k++)if(coop16Drove[k]==id)coop16Drove[k]=0;       // a newcomer may get this number
         }
 
         // ------------------------------------------------------------ the world on disk

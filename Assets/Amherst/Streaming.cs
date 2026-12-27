@@ -308,6 +308,7 @@ namespace Amherst {
             tile.bank=ShoreProfile(origin);
             if(tile.ground!=null)Rally21Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             if(tile.ground!=null)Factions28Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
+            if(tile.ground!=null)Heist29Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             LowerBridgeBed(cell,packet);      // after the paint has read the heights
             CutGround(tile,origin,packet);
             if(data.boltwood!=null&&cell==BoltwoodGarage.Cell)BoltwoodPrepare(packet);

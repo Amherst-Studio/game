@@ -176,6 +176,7 @@ namespace Amherst
             }
         }
         Missions13Body Missions13Thing(string model){
+            var ours=Heist29Thing(model);if(ours!=null)return ours;
             var body=new Missions13Body{root=new GameObject("Activity "+model)};
             var t=body.root.transform;t.SetParent(missions13Root,false);
             void Box(float x,float y,float z,float w,float h,float d,Color c,bool glow=false)=>Missions13Part(t,missions13Cube,new Vector3(x,y,z),new Vector3(w,h,d),c,glow);
@@ -400,12 +401,10 @@ namespace Amherst
             if(Coop16Act(a,k,dt))return;
             a.speed=0;
             if(A13.Engine.Perched(a.order)){Missions13Mounted(a,k,dt);return;}
-            // Struck by the player's car. A thing falls over, and that counts.
-            if(a.kind!=A13.Stuff.Vehicle&&!a.aboard&&!walking&&Mathf.Abs(speed)>4&&!a.down){
-                var v=a.at-player;var f=WorldData.Direction(heading);
-                if(Mathf.Abs(Vector2.Dot(v,f))<2.6f&&Mathf.Abs(v.x*f.y-v.y*f.x)<1.3f){a.down=true;if(a.kind==A13.Stuff.Thing){a.arrived=true;Missions13Bang(data.World(a.at,a.lift),false);}}
-            }
+            // Struck by a player's car. A thing falls over, and that counts.
+            if(a.kind!=A13.Stuff.Vehicle&&!a.aboard&&!a.down&&!Heist29Passes(a))Missions13Struck(a);
             if(a.down)return;
+            if(Heist29Turns(a,k,dt))return;
             // Placed where nothing was loaded yet: nothing could say whether that was inside a wall. Ask again.
             if(!a.settled&&a.order==A13.Order.Stand&&a.kind!=A13.Stuff.Vehicle&&town.Tile(a.target)!=null){
                 bool there=a.at==a.target;
@@ -454,6 +453,19 @@ namespace Amherst
                     a.speed=Mathf.Min(15.2f,2+(behind-11)*.8f);
                     Missions13Roll(a,next,dt);
                 }break;
+            }
+        }
+        // By anybody at a wheel. The arm is not solid: it is struck at any speed, or a truck would pass through it.
+        void Missions13Struck(Missions13Actor a){
+            bool arm=a.model=="arm";
+            float fast=arm?.3f:4,side=arm?2.2f:1.3f;
+            for(int id=0;id<(coop16On?coop16Guests.Length:1);id++){
+                if(!Coop16Read(id,out var who)||!who.driving||who.speed<=fast)continue;
+                var v=a.at-who.map;var f=WorldData.Direction(who.heading);
+                if(Mathf.Abs(Vector2.Dot(v,f))>=2.6f||Mathf.Abs(v.x*f.y-v.y*f.x)>=side)continue;
+                a.down=true;
+                if(a.kind==A13.Stuff.Thing){a.arrived=true;if(!Heist29Quiet(a.model))Missions13Bang(data.World(a.at,a.lift),false);}
+                return;
             }
         }
         // One stretch on foot; true when there. Steps round what is in the way.
@@ -573,7 +585,7 @@ namespace Amherst
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
                 if(!a.here||a.kind==A13.Stuff.Person||k==missions13LoanActor)continue;
-                float r=a.kind==A13.Stuff.Vehicle?1.5f:a.model=="couch"||a.model=="giant_pumpkin"?.9f:0;
+                float r=a.kind==A13.Stuff.Vehicle?1.5f:a.model=="paybox"?.45f:a.model=="couch"||a.model=="giant_pumpkin"?.9f:0;
                 float d=(to-a.at).sqrMagnitude;
                 if(d<r*r&&d<(from-a.at).sqrMagnitude)blocked=true;
             }

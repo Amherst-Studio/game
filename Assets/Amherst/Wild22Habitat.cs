@@ -130,6 +130,7 @@ namespace Amherst
                 var d = p - Factions28Page.Centre[y];
                 if (Mathf.Abs(d.x) <= Factions28Page.Half.x && Mathf.Abs(d.y) <= Factions28Page.Half.y) return false;
             }
+            if (!Heist29Page.Clear(p)) return false;
             if (Cell(p) != tile.cell || tile.pixels == null || WildBank22(tile, p) > -1.5f || tile.At(p).a == 21) return false;
             int paving = town.Paving(p);
             var road = data.Nearest(tile, p);
