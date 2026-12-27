@@ -39,7 +39,7 @@ namespace Amherst
     [Serializable] public sealed class Cars18Head
     {
         public int cells;
-        public int[] color,surface,paints;
+        public int[] color,surface,paints,flake;     // flake: metal in each paint, in per cent
         public Cars18Livery[] own;
         public Cars18Body[] bodies;
     }
@@ -105,6 +105,29 @@ namespace Amherst
             float light=paint.r*.3f+paint.g*.59f+paint.b*.11f;
             cells[2]=light>105?new Color32(23,24,26,255):new Color32(222,220,210,255);
         }
+
+        // town/vehicles/shade.py has measured how much of the sky each corner of the paint sees; that is its height in the palette.
+        // So the palette is Shades18 rows high: low rows are sills, gaps between panels, wheel arches and the underside.
+        public const int Shades18=32;
+        static float Rise(float from,float to,float x)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,x));
+        // The share of its colour, in linear light, that dirt and shade leave a corner seeing this much sky.
+        public static float Tone18(float sky)=>.45f+.55f*Rise(.1f,.7f,sky);
+        public static float Gloss18(float sky)=>Rise(0,.35f,sky);
+        // The metal map of the palette for a paint with this much flake. Paint without flake has no gloss under the coat: the clear
+        // coat is what mirrors, and a second mirror below it washed the colour out.
+        public static void Flake18(Color32[] mask,int percent){
+            for(int i=0;i<3;i++){mask[i].r=(byte)(percent*255/100);mask[i].a=(byte)(percent>0?158:56);}
+        }
+        // Car glass for the panes of the fleet: near black, and darker behind the driver. The height is what shade.py wrote.
+        public static Texture2D Tint18(){
+            var tex=new Texture2D(1,16,TextureFormat.RGBA32,false){name="Car glass",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+            var row=new Color32[16];
+            for(int i=0;i<16;i++)row[i]=new Color32(9,13,13,(byte)(255*(.55f+.4f*(i+.5f)/16)));
+            tex.SetPixels32(row);tex.Apply(false,true);return tex;
+        }
+        // The same measure for the player's two cars, which are not in that file: from the height above the road and the slope.
+        public static float Sky18(in Vector3 at,in Vector3 normal)=>
+            Mathf.Lerp(.5f,1,Rise(.12f,.62f,at.y))*Mathf.Clamp01(1+.8f*Mathf.Min(normal.y,0))*.97f;
 
         [StructLayout(LayoutKind.Sequential,Pack=1)] struct Corner { public ushort x,y,z;public short a,b;public ushort u,v; }
         // A part a level does not have (the glass of the far cars) comes as one empty triangle on a single corner.

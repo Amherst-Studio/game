@@ -84,9 +84,19 @@ namespace Amherst
             field.material=material;
             for(int i=0;i<(int)Kind.Count;i++){
                 var near=KerbsideKit.Build((Kind)i,false);
+                var far=KerbsideKit.Build((Kind)i,true);
+                // Ready-made models where there is one (Poly Haven, Resources/Props29); they stand on the same places.
+                string name="Props29/"+(Kind)i+"/"+(Kind)i;
+                var model=Resources.Load<GameObject>(name);
+                if(model){
+                    foreach(var part in model.GetComponentsInChildren<MeshFilter>()){
+                        if(part.name.EndsWith("_LOD0"))near=part.sharedMesh;else if(part.name.EndsWith("_LOD1"))far=part.sharedMesh;
+                    }
+                }
                 var box=near.bounds;
                 half[i]=new Vector2(Mathf.Max(box.max.x,-box.min.x),Mathf.Max(box.max.z,-box.min.z));
-                field.Register(near,KerbsideKit.Build((Kind)i,true),KerbsideKit.Info[i].reach);
+                int type=field.Register(near,far,KerbsideKit.Info[i].reach);
+                if(model)field.Own(type,Resources.Load<Material>(name));
             }
         }
         public void Attach(Vector2Int key)=>resident.Add(key);

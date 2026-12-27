@@ -137,7 +137,8 @@ namespace Amherst
         }
 
         // Unity's LODGroup in metres: "near" up to nearTo, then "far" up to farTo, then nothing. Without "far" the
-        // near one ends at nearTo. Infinity never ends. No blending: the drawer refuses animated cross-fades.
+        // near one ends at nearTo. Infinity never ends. Each step blends into the next over the last eighth of its distance:
+        // Unity's cross-fade by distance (manual, "LOD Group"); the GPU Resident Drawer has no animated one.
         // LODGroup goes by size on the screen, so a wider lens changes over nearer and a longer one later;
         // the metres are exact for the 58 degree lens of walking and of driving in town.
         const float Lens=58;
@@ -152,17 +153,20 @@ namespace Amherst
         public static LODGroup Reach(GameObject go,Vector3 middle,float nearTo,Renderer[] near,float farTo=0,Renderer far=null){
             var group=go.AddComponent<LODGroup>();
             var scale=go.transform.lossyScale;
-            group.fadeMode=LODFadeMode.None;
+            group.fadeMode=LODFadeMode.CrossFade;
             group.localReferencePoint=middle;
             group.size=1/Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.y),Mathf.Abs(scale.z));     // one metre in the world
             second[0]=far;
             var steps=far?two:one;
-            steps[0]=new LOD(Share(nearTo),near);
-            if(far)steps[1]=new LOD(Share(farTo),second);
+            float until=Share(nearTo);
+            steps[0]=new LOD(until,near){fadeTransitionWidth=Fade(until,1)};
+            if(far){float end=Share(farTo);steps[1]=new LOD(end,second){fadeTransitionWidth=Fade(end,until)};}
             group.SetLODs(steps);
             second[0]=null;
             return group;
         }
+        // Unity wants the width of the blend as a part of the step's own span of screen height.
+        static float Fade(float end,float start)=>start>end?Mathf.Clamp01(end*(1/.88f-1)/(start-end)):0;
         // The share of the screen's height that one metre fills at this distance.
         internal static float Share(float metres)=>
             Mathf.Min(.99f,QualitySettings.lodBias/(2*metres*Mathf.Tan(Lens*.5f*Mathf.Deg2Rad)));

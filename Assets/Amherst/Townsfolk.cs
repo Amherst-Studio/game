@@ -263,7 +263,7 @@ namespace Amherst
                 // Open greens have few walks close by: fill from further off.
                 if(StreetLife&&folkAlive<folkTarget*3/4)keep=Mathf.Max(keep,.45f);
                 if(Valley.Hash01(serial,31)>keep)continue;
-                if(!anywhere&&d<75&&Valley.Visible(data.World(p,1),1.5f))continue;
+                if(!anywhere&&d<90&&Valley.Visible(data.World(p,1),1.5f))continue;   // popin21: the ring reaches 90 m, so hide up to there (was 75)
                 if(StreetLife&&(ParkedAt(p,.3f)||folkWalks.Kind(p)==FolkWalks.None))continue;
                 if(!Folk9Roomy(p)||!FolkFree(p,2.3f)||FolkBestRun(p,out float bearing)<5||town.Blocked(p,.25f))continue;
                 if(Valley.Hash01(serial,5)<.5f)bearing+=Mathf.PI;

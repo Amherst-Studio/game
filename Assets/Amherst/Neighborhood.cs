@@ -281,7 +281,9 @@ namespace Amherst
                 // A short surveyed tree (e.g. 7327 at 5.03 m) still needs
                 // its trunk mesh. The brush substitution has no trunk.
                 brushRange=(id>=24||(!yardRoot&&m.m11<.35f))?(bank?355:157):0;
-                model13=shrub>0?Shrub13(shrub,m.m03,m.m23):brushRange==0?Pick13(species,m.m03,m.m23,trim):(byte)0;
+                // Thickets and saplings of the woods are ready-made shrubs too, a few of them bare.
+                model13=shrub>0?Shrub13(shrub,m.m03,m.m23):brushRange==0?Pick13(species,m.m03,m.m23,trim):
+                    !plants13?(byte)0:(byte)(Valley.Hash01(m.m03,m.m23,1314)<.15f?Bare13:Evergreen13);
             }
         }
         class Block {

@@ -36,15 +36,12 @@ public static class People20Build
         Use E(string n,string f,bool loop=true,bool mirror=false)=>new Use{name=n,file=Work+"Clips/"+f+".fbx",loop=loop,mirror=mirror,gender=2};
         const string N="metahuman/AS_MH_Neutral_";
         yield return E("idle_neutral_01",N+"Stand_Idle_Loop");
-        yield return E("idle_neutral_02",N+"Stand_Idle_Loop");
         yield return E("idle_neutral_03",N+"Stand_Idle_Loop",true,true);
-        yield return E("idle_neutral_05",N+"Stand_Idle_Loop",true,true);
-        yield return E("idle_breathe_01",N+"Stand_Idle_Loop",true,true);
         yield return E("walk_neutral",N+"Walk_Loop_F");
         yield return E("run_neutral",N+"Run_Loop_F");
         yield return E("run_fast_01","manny/MF_Unarmed_Jog_Fwd");
         foreach(var (n,f) in new[]{("walk_start","Walk_Start_F_"),("run_start","Run_Start_F_"),("walk_stop","Walk_Stop_F_"),("run_stop","Run_Stop_F_")}){
-            string file=Directory.GetFiles(Source+"/animation/metahuman","AS_MH_Neutral_"+f+"*foot.fbx").OrderBy(x=>x).FirstOrDefault();
+            string file=Directory.GetFiles(Work+"Clips/metahuman","AS_MH_Neutral_"+f+"*foot.fbx").OrderBy(x=>x).FirstOrDefault();
             if(file==null)throw new Exception("no clip for "+n);
             file="metahuman/"+Path.GetFileNameWithoutExtension(file);
             yield return E(n,file,false);yield return E(n+"_other",file,false,true);
@@ -57,14 +54,17 @@ public static class People20Build
         yield return E("crouch_out",Find("MM_Unarmed_Crouch_Exit"),false);
         yield return E("vault",Find("VaultOver"),false);
         yield return E("hit",Find("MM_HitReact_Front_Hvy_01"),false);
-        // Epic ships no sitting, phoning, chatting or limping: Microsoft Rocketbox motion (MIT) on the same bodies.
+        // Epic ships one way to stand and one to walk, and no sitting, phoning, chatting or limping: Microsoft Rocketbox
+        // motion (MIT) on the same bodies. Its walks are made for
+        // 0.7 to 1.7 m/s, as townspeople go; Epic's is made for 2.2 and looks like slow motion below that.
         foreach(var n in new[]{"sit_chair_idle_neutral_01","sit_chair_idle_relaxed_01","cell_phone_talk_01","cell_phone_textmessage","gestic_talk_neutral_01",
-            "gestic_talk_relaxed_01","gestic_listen_neutral_01","gestic_listen_accept_02","idle_waiting_01","idle_look_around_01","walk_injured"})
+            "gestic_talk_relaxed_01","gestic_listen_neutral_01","gestic_listen_accept_02","idle_waiting_01","idle_look_around_01","walk_injured",
+            "idle_neutral_02","idle_neutral_05","idle_breathe_01","sit_chair_idle_look_around","walk_stroll_01","walk_neutral_01","walk_neutral_02","walk_fast_01"})
             for(int g=0;g<2;g++)yield return new Use{name=n,file=Seats+(g==0?"m_":"f_")+n+".fbx",loop=true,gender=g};
     }
     static string Find(string name){
-        var f=Directory.GetFiles(Source+"/animation",name+".fbx",SearchOption.AllDirectories).OrderBy(x=>x).FirstOrDefault()??throw new Exception("no clip "+name);
-        return f.Substring((Source+"/animation/").Length).Replace(".fbx","").Replace('\\','/');
+        var f=Directory.GetFiles(Work+"Clips",name+".fbx",SearchOption.AllDirectories).OrderBy(x=>x).FirstOrDefault()??throw new Exception("no clip "+name);
+        return f.Substring((Work+"Clips/").Length).Replace(".fbx","").Replace('\\','/');
     }
 
     [MenuItem("Amherst/Build people")]
@@ -242,7 +242,7 @@ public static class People20Build
         var mask=Map(part+"_mask",false);
         if(skin){if(mask)m.SetTexture("_MaskMap",mask);m.SetFloat("_Smoothness",mask?1:.35f);}   // the body's shine is the middle of the face's: Epic's map of it comes out blank
         else if(mask){m.SetTexture("_MetallicGlossMap",mask);m.SetTexture("_OcclusionMap",mask);m.EnableKeyword("_METALLICSPECGLOSSMAP");m.EnableKeyword("_OCCLUSIONMAP");m.SetFloat("_Smoothness",1);}
-        else m.SetFloat("_Smoothness",part.StartsWith("eye")?.92f:part=="teeth"?.6f:part=="lashes"?.2f:.3f);
+        else m.SetFloat("_Smoothness",part.StartsWith("eye")?.92f:part=="teeth"?.6f:strands?0:.3f);     // a smooth strand seen edge-on turns sky grey, even with reflections off
         var (fine,times,much)=part=="face"||part=="body"?("pores",44f,.7f):part=="shirt"?("knit",40f,.6f):part=="shorts"?("weave",40f,.6f):part=="hoodie"?("knit",75f,.45f):part=="jeans"?("denim",70f,.5f):("",0f,0f);
         if(skin){m.SetTexture("_DetailNormalMap",Map(fine+"_normal",false,true));m.SetFloat("_DetailTiling",times);m.SetFloat("_DetailNormalMapScale",much);}
         else if(fine!=""){m.SetTexture("_DetailNormalMap",Map(fine+"_normal",false,true));m.SetTextureScale("_DetailAlbedoMap",Vector2.one*times);m.SetFloat("_DetailNormalMapScale",much);m.EnableKeyword("_DETAIL_MULX2");}
@@ -337,6 +337,11 @@ public static class People20Build
     }
 
     // ---------------------------------------------------------------- the clips
+    [MenuItem("Amherst/Measure people's clips")]
+    public static void Moves(){
+        var library=AssetDatabase.LoadAssetAtPath<People20Library>("Assets/Resources/People20/library.asset");
+        Measure(library);EditorUtility.SetDirty(library);AssetDatabase.SaveAssets();
+    }
     static void Measure(People20Library library){
         var uses=Clips().ToArray();
         string biped="Assets/Folk9/skeleton.fbx";
