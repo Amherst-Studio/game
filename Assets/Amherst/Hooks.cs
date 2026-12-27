@@ -159,6 +159,10 @@ namespace Amherst
         internal Neighborhood TownView=>town;
         // The game camera, the sun light. Free.
         internal Camera GameCamera=>lens;
+        // Surveyed ground height at a map point, and the world position on it (rally stages and the circuit).
+        internal float GroundHeight(Vector2 map)=>data.Height(map);
+        internal Vector3 GroundPoint(Vector2 map,float lift=0)=>data.World(map,lift);
+        internal void OpenPage(int index){page=Mathf.Clamp(index,0,15);}
         // World position on the surface a person stands on: bridge decks and raised sidewalks included.
         // Scans the cell's sidewalk triangles (tens of microseconds): use for a few points per frame, not for bulk placement.
         internal Vector3 StandingPoint(Vector2 map,float lift=0){
@@ -171,6 +175,7 @@ namespace Amherst
         internal Valley.Ground GroundKind(Vector2 map,bool precise=true){
             var tile=town!=null?town.Tile(map):null;
             if(tile==null)return Valley.Ground.Asphalt;
+            if(town.Rally21Drawn(map,out _))return Valley.Ground.Dirt;   // rally track
             int paving=town.Paving(map);
             if(paving==2)return Valley.Ground.Concrete;
             if(paving==1)return Valley.Ground.Asphalt;
@@ -182,7 +187,7 @@ namespace Amherst
             }
             Color32 c=tile.At(map);
             if(c.a==2)return Valley.Ground.Asphalt;
-            if(c.g>c.b*1.35f&&c.g>=c.r)return paving<0&&tile.houses.Count==0?Valley.Ground.Forest:Valley.Ground.Grass;
+            if(c.g>c.b*1.35f&&c.g>=c.r)return paving<0&&tile.Homes==0?Valley.Ground.Forest:Valley.Ground.Grass;
             if(c.r>c.b*1.46f)return Valley.Ground.Dirt;
             return Valley.Ground.Asphalt;
         }
@@ -235,7 +240,7 @@ namespace Amherst
             var tile=town!=null?town.Tile(map):null;
             if(tile==null)return Valley.District.Rural;
             if(data.lakes.Nearby(tile.cell)&&data.lakes.Distance(map)>-40)return Valley.District.Waterside;
-            int homes=tile.houses.Count;
+            int homes=tile.Homes;
             if(homes>=5)return Valley.District.Residential;
             return homes==0&&town.Paving(map)<0?Valley.District.Woods:Valley.District.Rural;
         }

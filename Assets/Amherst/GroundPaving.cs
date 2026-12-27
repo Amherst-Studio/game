@@ -62,6 +62,7 @@ namespace Amherst
         void Classify(in Sources s,Vector2 origin){
             const int row=4*Aprons.Side;
             beach=false;
+            bool rally=Rally21.In(WorldData.Cell(origin+Vector2.one*72))!=null;
             bool pond=s.trails!=null&&origin.x>=-480&&origin.x<32&&origin.y>=-3264&&origin.y<-2752;
             bool home=s.beds!=null&&origin.x+144>552&&origin.x<774&&origin.y+144>-1176&&origin.y<-984;
             for(int z=0;z<Side;z++)for(int x=0;x<Side;x++){
@@ -139,6 +140,8 @@ namespace Amherst
                 float soil=green?0:1;
                 if(field)soil=Step(.35f,.65f,Noise(mx*.23f,mz*.064f));
                 soil=Mathf.Max(soil,.85f*Step(.31f,.66f,bed));
+                // A mud stretch of a rally lane (Rally21Track.cs) is bare earth.
+                if(rally&&own&&s.survey[q+3]>=190&&s.survey[q+3]<=214){gravel=-1;soil=1;leaves=0;}
                 if(home&&mx>552&&mx<767.7f&&mz>-1176&&mz<-984.3f){
                     int m=4*((int)((mz+1176)*4)*864+(int)((mx-552)*4));
                     leaves=Mathf.Max(leaves,s.beds[m+1]/255f);
