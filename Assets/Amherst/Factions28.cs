@@ -60,7 +60,7 @@ namespace Amherst
         bool Factions28Off=>factions28Members[0]==null||Valley.Failed("factions28");
         float factions28RulesFor;
         // what each body was last shown doing
-        readonly byte[] factions28Swings=new byte[12],factions28Hurts=new byte[12];
+        readonly byte[] factions28Hurts=new byte[12];
         readonly float[] factions28Gait=new float[12],factions28Look2=new float[12];
         readonly int[] factions28Head={-1,-1,-1,-1};            // two heads a yard follow the own player
         partial void Factions28ArmsLate(float dt);              // the fight's swings, on top of the posed bodies
@@ -255,7 +255,7 @@ namespace Amherst
             f.state=FolkState.Standing;
             street13Counted[slot]=f.id;
             m.slot=slot;
-            factions28Swings[i]=m.swing;factions28Hurts[i]=m.hurt;factions28Gait[i]=0;factions28Look2[i]=-1;
+            factions28Hurts[i]=m.hurt;factions28Gait[i]=0;factions28Look2[i]=-1;
             return f;
         }
         // At most two a yard, the nearest within 12 m.
@@ -281,8 +281,8 @@ namespace Amherst
             // Nobody else moves a member's clock while the host's crowd list is mirrored.
             if(f.look2==factions28Look2[i])f.look2+=dt;
             factions28Look2[i]=f.look2;
-            f.life21Swing=Mathf.Max(0,f.life21Swing-dt);f.life21Hurt=Mathf.Max(0,f.life21Hurt-dt);
-            if(m.swing!=factions28Swings[i]){factions28Swings[i]=m.swing;f.life21Swing=.34f;f.life21Blow=(byte)(1+m.swing%3);}
+            // Factions28Arms alone shows a swing: the crowd's quick jab would run ahead of the drawn-back arm.
+            f.life21Swing=0;f.life21Hurt=Mathf.Max(0,f.life21Hurt-dt);
             if(m.hurt!=factions28Hurts[i]){factions28Hurts[i]=m.hurt;f.life21Hurt=.4f;}
             if(f.rag!=null)return;                                 // the fall has the body
             var moved=m.map-f.map;
