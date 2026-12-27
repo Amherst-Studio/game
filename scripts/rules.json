@@ -8,39 +8,26 @@
   "Assets/Amherst/Street13Fight.cs": 1
  },
  "drawing": {
-  "Assets/Amherst/BendLeaves.cs": 1,
   "Assets/Amherst/Board18.cs": 6,
-  "Assets/Amherst/Crash8Fx.cs": 1,
-  "Assets/Amherst/DayCycle.cs": 2,
   "Assets/Amherst/Doors18.cs": 3,
-  "Assets/Amherst/Events16.cs": 1,
   "Assets/Amherst/Fabric.cs": 2,
   "Assets/Amherst/Fleet.cs": 3,
   "Assets/Amherst/Grass18.cs": 1,
-  "Assets/Amherst/Homes16.cs": 1,
-  "Assets/Amherst/Missions13Hud.cs": 1,
   "Assets/Amherst/Neighborhood.cs": 4,
   "Assets/Amherst/PaneBatch.cs": 1,
-  "Assets/Amherst/Phone14Model.cs": 2,
   "Assets/Amherst/PropField.cs": 1,
   "Assets/Amherst/Radar15.cs": 2,
   "Assets/Amherst/RidgeForest.cs": 1,
   "Assets/Amherst/RoadFurniture.cs": 1,
   "Assets/Amherst/Roadside.cs": 1,
-  "Assets/Amherst/Side15.cs": 1,
   "Assets/Amherst/SmallEffects.cs": 1,
-  "Assets/Amherst/SolidWorld.cs": 2,
-  "Assets/Amherst/Street13Fight.cs": 3,
-  "Assets/Amherst/Street13Police.cs": 1,
   "Assets/Amherst/StreetKit.cs": 1,
   "Assets/Amherst/Stroll.cs": 5,
   "Assets/Amherst/StrollVerge.cs": 1,
   "Assets/Amherst/Townsfolk.cs": 1,
-  "Assets/Amherst/TreeShadows.cs": 2,
   "Assets/Amherst/Trees18.cs": 1,
   "Assets/Amherst/Wayside.cs": 1,
-  "Assets/Amherst/WireTrees.cs": 2,
-  "Assets/Amherst/YardCover.cs": 3
+  "Assets/Amherst/YardCover.cs": 2
  },
  "imgui": {
   "Assets/Amherst/Radar15.cs": 5
@@ -59,7 +46,7 @@
  },
  "switches": {
   "Assets/Amherst/Candido.cs": 1,
-  "Assets/Amherst/FolkWalks.cs": 3,
+  "Assets/Amherst/FolkWalks.cs": 1,
   "Assets/Amherst/Move10.cs": 1,
   "Assets/Amherst/Rag10.cs": 2,
   "Assets/Amherst/StreetLife.cs": 1
