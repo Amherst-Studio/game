@@ -424,7 +424,7 @@ namespace Amherst
                     var rel=other.lane-car.lane;
                     float ahead=Vector2.Dot(rel,car.forward);
                     if(ahead<0||ahead>13)continue;
-                    float want=Vector2.Dot(rel,across)+car.crash8Swerve-Half22(other,car.forward)-BodyWidth(car)*.5f-.45f;
+                    float want=Vector2.Dot(rel,across)-Half22(other,car.forward)-BodyWidth(car)*.5f-.45f;
                     if(want<car.crash8Want&&want>=-4.6f&&Mathf.Abs(Vector2.Dot(rel,across))<2.6f)car.crash8Want=want;
                 }
                 return;
