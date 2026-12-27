@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Places to spend money. Starts itself, waits for Homecoming.Game, honours -noshops.
+// Places to spend money. Starts itself, waits for Homecoming.Game.
 // E opens the menu at a door. Probe: -shops15Probe.
 namespace Amherst
 {
@@ -17,58 +17,20 @@ namespace Amherst
         internal bool Shops15Ready=>ready;
         internal int Shops15Page{get=>page;set=>page=value;}
         internal Vector2 Shops15Player=>player;
-        internal float Shops15Speed=>speed;
         internal int Shops15Traveler=>traveler;
         internal int Shops15Travelers=>travelers!=null&&travelers.Length>0?travelers.Length:3;
         // Stops repeated SLEEP clicks or T-key laps from farming rent, while still paying a midnight soon after a sleep.
         internal static float Shops15RentGap=>300f;
         internal bool Shops15Guest=>coop16Client;
-        internal bool Shops15HourBlending=>hourBlend<1f;
-        internal void Shops15PressT(){clearDay=!clearDay;LightingPreset();}
-        internal int Shops15MissionOffer{get=>missions13Offer;set=>missions13Offer=value;}
-        internal int Shops15MissionDeclined{get=>missions13Declined;set=>missions13Declined=value;}
         // A job offered by phone is answered with 1 and 2 wherever the player is: E stays the shop's.
         internal bool Shops15MissionWantsE=>Events16MissionWantsE&&!(missions13Near>=0&&missions13Near==missions13Declined);
-        internal int Shops15CouchIndex=>missions13Book!=null?missions13Book.Find("couch"):-1;
-        internal bool Shops15PrepCouch(out int couchIdx,out int[] timesSaved,out bool openSaved,out int declinedSaved)
-        {
-            couchIdx=Shops15CouchIndex;timesSaved=null;openSaved=false;declinedSaved=missions13Declined;
-            if(couchIdx<0||missions13==null||missions13Book==null)return false;
-            timesSaved=(int[])missions13.Times.Clone();
-            openSaved=missions13.Open[couchIdx];
-            var a=missions13Book.Activities[couchIdx];
-            foreach(int before in a.After)missions13.Times[before]=Mathf.Max(1,missions13.Times[before]);
-            for(int i=0,n=0;i<missions13.Times.Length&&n<a.AfterCount;i++)if(i!=couchIdx){missions13.Times[i]=Mathf.Max(1,missions13.Times[i]);n++;}
-            missions13.Times[couchIdx]=0;
-            missions13.Open[couchIdx]=true;
-            missions13Offer=-1;missions13Declined=-1;
-            return true;
-        }
-        internal void Shops15RestoreCouch(int couchIdx,int[] timesSaved,bool openSaved,int declinedSaved)
-        {
-            missions13Offer=-1;missions13Declined=declinedSaved;
-            if(missions13==null||timesSaved==null)return;
-            Array.Copy(timesSaved,missions13.Times,Mathf.Min(timesSaved.Length,missions13.Times.Length));
-            if(couchIdx>=0&&couchIdx<missions13.Open.Length)missions13.Open[couchIdx]=openSaved;
-        }
-        internal void Shops15SetTakenCar(bool taken)
-        {
-            street13Other=taken;
-            if(!taken)Street13Show();
-        }
         internal bool Shops15LoanCar=>missions13LoanActor>=0||missions13Lent;
-        internal void Shops15GetLoanState(out int actor,out bool lent){actor=missions13LoanActor;lent=missions13Lent;}
-        internal void Shops15SetLoanState(int actor,bool lent){missions13LoanActor=actor;missions13Lent=lent;}
         internal static float Shops15WalkPace=>FootSpeed(false);
-        internal float Shops15HornWait{get=>rag10HornWait;set=>rag10HornWait=value;}
-        internal bool Shops15Rag10On=>Rag10On;
-        internal Transform Shops15Walker=>walker;
+        internal float Shops15Speed=>speed;
         internal float Shops15Health{get=>street13Health;set=>street13Health=Mathf.Clamp(value,0,Street13MaxHealth);}
         internal float Shops15Hidden{get=>street13Hidden;set=>street13Hidden=value;}
         internal bool Shops15Searching=>street13Searching;
-        internal bool Shops15Touring=>touring;
         internal Vector2 Shops15Parked{get=>parked;set=>parked=value;}
-        internal float Shops15ParkedHeading{get=>parkedHeading;set=>parkedHeading=value;}
         internal void Shops15Repair()=>Crash8Repair();
         internal void Shops15SaveGame()=>Save();
         internal void Shops15Tell(string message)=>Tell(message);
@@ -100,6 +62,42 @@ namespace Amherst
             speed=0;ToggleCar();
             if(!walking){ParkPhysics();parked=player;parkedHeading=heading;walking=true;bodyAngle=heading;}
         }
+#if AMHERST_TESTS
+        internal bool Shops15HourBlending=>hourBlend<1f;
+        internal void Shops15PressT(){clearDay=!clearDay;LightingPreset();}
+        internal int Shops15MissionOffer{get=>missions13Offer;set=>missions13Offer=value;}
+        internal int Shops15MissionDeclined{get=>missions13Declined;set=>missions13Declined=value;}
+        internal int Shops15CouchIndex=>missions13Book!=null?missions13Book.Find("couch"):-1;
+        internal bool Shops15PrepCouch(out int couchIdx,out int[] timesSaved,out bool openSaved,out int declinedSaved)
+        {
+            couchIdx=Shops15CouchIndex;timesSaved=null;openSaved=false;declinedSaved=missions13Declined;
+            if(couchIdx<0||missions13==null||missions13Book==null)return false;
+            timesSaved=(int[])missions13.Times.Clone();
+            openSaved=missions13.Open[couchIdx];
+            var a=missions13Book.Activities[couchIdx];
+            foreach(int before in a.After)missions13.Times[before]=Mathf.Max(1,missions13.Times[before]);
+            for(int i=0,n=0;i<missions13.Times.Length&&n<a.AfterCount;i++)if(i!=couchIdx){missions13.Times[i]=Mathf.Max(1,missions13.Times[i]);n++;}
+            missions13.Times[couchIdx]=0;
+            missions13.Open[couchIdx]=true;
+            missions13Offer=-1;missions13Declined=-1;
+            return true;
+        }
+        internal void Shops15RestoreCouch(int couchIdx,int[] timesSaved,bool openSaved,int declinedSaved)
+        {
+            missions13Offer=-1;missions13Declined=declinedSaved;
+            if(missions13==null||timesSaved==null)return;
+            Array.Copy(timesSaved,missions13.Times,Mathf.Min(timesSaved.Length,missions13.Times.Length));
+            if(couchIdx>=0&&couchIdx<missions13.Open.Length)missions13.Open[couchIdx]=openSaved;
+        }
+        internal void Shops15SetTakenCar(bool taken)
+        {
+            street13Other=taken;
+            if(!taken)Street13Show();
+        }
+        internal void Shops15GetLoanState(out int actor,out bool lent){actor=missions13LoanActor;lent=missions13Lent;}
+        internal void Shops15SetLoanState(int actor,bool lent){missions13LoanActor=actor;missions13Lent=lent;}
+        internal float Shops15HornWait{get=>rag10HornWait;set=>rag10HornWait=value;}
+        internal bool Shops15Rag10On=>Rag10On;
         internal void Shops15InCar(Vector2 at,float carSpeed=0f){
             if(walking){walking=onFootView=false;parked=at;parkFloor=floor;}
             Place(at,0f);
@@ -115,6 +113,7 @@ namespace Amherst
             return fields!=null&&fields.Length>=8&&int.TryParse(fields[0],out int bank)&&bank==StreetWallet.Bank
                 &&saved.GetInt(Street13CashKey,-1)==StreetCash&&street13CashText=="$"+StreetCash;
         }
+#endif
         internal void Shops15CastTap(Key key){castTaps.Add(key);}
         internal void Shops15CastClear(){castTaps.Clear();}
         internal bool Shops15Testing=>testing;
@@ -145,17 +144,14 @@ namespace Amherst
         readonly Transform[] shops15Marks=new Transform[4];
         readonly Material[] shops15PersonMats=new Material[24];
         int shops15PersonMatCount;
-        Font shops15Normal,shops15Bold;
-        GUIStyle shops15Label;
-        string shops15CashText="$0",shops15CashLabel="",shops15StoredLabel="",shops15Prompt="";
+        string shops15CashText="$0",shops15CashLabel="",shops15StoredLabel="";
         readonly string[] shops15Line=new string[8];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Shops15Boot()
         {
             if(shops15Live!=null)return;
-            bool probe=Valley.Has("-shops15Probe");
-            if(!probe&&Valley.Off("shops"))return;
+            bool probe=Valley.Probe("-shops15Probe");
             var go=new GameObject("Shops");
             DontDestroyOnLoad(go);
             shops15Live=go.AddComponent<Shops15Host>();
@@ -172,7 +168,9 @@ namespace Amherst
                 shops15Game=game;
                 Shops15Start();
             }
+#if AMHERST_TESTS
             if(shops15Probe&&!shops15Probed){shops15Probed=true;StartCoroutine(Shops15ProbePlay());return;}
+#endif
             if(!shops15On||shops15Game==null)return;
             try{Shops15Tick();}
             catch(Exception e){Shops15Fail(e);}
@@ -203,20 +201,17 @@ namespace Amherst
             catch(Exception e){Shops15Fail(e);}
         }
 
-        void OnGUI()
+        // An open menu sets the clean frame, whichever feature opened it.
+        void Shops15Paint()
         {
-            if(!shops15On||shops15Game==null||shops15Open||Event.current==null||Event.current.type!=EventType.Repaint)return;
-            try
-            {
-                float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-                GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-                Shops15DrawHud();
-            }
+            if(!shops15On||shops15Game==null||Valley.Page!=0||shops15Game.Shops15Clean||shops15Game.Shops15PhoneUp)return;
+            try{Shops15DrawHud();}
             catch(Exception e){Shops15Fail(e);}
         }
 
         void OnDestroy()
         {
+            Hud.Paint-=Shops15Paint;
             if(shops15Wallet!=null)shops15Wallet.Changed-=Shops15BalanceChanged;
             Shops15Close();
             Shops15Release();
@@ -225,11 +220,9 @@ namespace Amherst
 
         void Shops15Start()
         {
-            shops15On=!Valley.Off("shops")||shops15Probe;
+            shops15On=!Valley.Failed("shops");
             if(!shops15On)return;
-            shops15Normal=Resources.Load<Font>("barlow600");
-            shops15Bold=Resources.Load<Font>("barlow800");
-            shops15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
+            Hud.Paint-=Shops15Paint;Hud.Paint+=Shops15Paint;
             Shops15MakeMarks();
             Shops15EnsureLooks(Shops15TravelerCount());
             shops15Wallet=shops15Game.StreetWallet;
@@ -597,6 +590,7 @@ namespace Amherst
             Homecoming.U4Save.Flush();
         }
 
+#if AMHERST_TESTS
         System.Collections.IEnumerator Shops15ProbePlay()
         {
             int fails=0;
@@ -1144,11 +1138,6 @@ namespace Amherst
             i3Shop.ProbeSubmit("close");
             line(Time.time-began<limit,tag+" time",(int)((Time.time-began)*10),(int)(limit*10));
         }
-
-        static void Shops15ProbeLine(bool pass,string what,int a,int b)
-        {
-            if(pass)Debug.Log("PROBE PASS "+what);
-            else Debug.Log("PROBE FAIL "+what+" "+a+" "+b);
-        }
+#endif
     }
 }

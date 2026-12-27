@@ -735,6 +735,33 @@ namespace Amherst
             for(int p=0;p<6;p++)side15FleetPaint[p]=town.Rival18Paint(rival[p%3],p>=3);
         }
 
+        static void Side15SamplePath(List<Vector2> path,float[] cum,float along,out Vector2 pos,out float head){
+            if(path==null||path.Count==0){pos=default;head=0f;return;}
+            if(path.Count==1||cum==null||along<=0f){
+                pos=path[0];
+                head=path.Count>1?WorldData.Heading(path[1]-path[0]):0f;
+                return;
+            }
+            int last=path.Count-1;
+            if(along>=cum[last]){
+                pos=path[last];
+                head=WorldData.Heading(path[last]-path[last-1]);
+                return;
+            }
+            for(int i=1;i<=last;i++){
+                if(cum[i]>=along){
+                    float span=cum[i]-cum[i-1];
+                    float t=span>1e-4f?Mathf.Clamp01((along-cum[i-1])/span):0f;
+                    pos=Vector2.Lerp(path[i-1],path[i],t);
+                    head=WorldData.Heading(path[i]-path[i-1]);
+                    return;
+                }
+            }
+            pos=path[last];
+            head=WorldData.Heading(path[last]-path[last-1]);
+        }
+
+#if AMHERST_TESTS
         internal void Side15BeginPlayProbe(){
             if(side15PlayProbe)return;
             side15PlayProbe=true;
@@ -1035,32 +1062,6 @@ namespace Amherst
             Valley.RequestHour(savedHour,true);
             side15LastMap=game.Side15Player;
             for(int w=0;w<3||game.Side15Loading;w++)yield return null;
-        }
-
-        static void Side15SamplePath(List<Vector2> path,float[] cum,float along,out Vector2 pos,out float head){
-            if(path==null||path.Count==0){pos=default;head=0f;return;}
-            if(path.Count==1||cum==null||along<=0f){
-                pos=path[0];
-                head=path.Count>1?WorldData.Heading(path[1]-path[0]):0f;
-                return;
-            }
-            int last=path.Count-1;
-            if(along>=cum[last]){
-                pos=path[last];
-                head=WorldData.Heading(path[last]-path[last-1]);
-                return;
-            }
-            for(int i=1;i<=last;i++){
-                if(cum[i]>=along){
-                    float span=cum[i]-cum[i-1];
-                    float t=span>1e-4f?Mathf.Clamp01((along-cum[i-1])/span):0f;
-                    pos=Vector2.Lerp(path[i-1],path[i],t);
-                    head=WorldData.Heading(path[i]-path[i-1]);
-                    return;
-                }
-            }
-            pos=path[last];
-            head=WorldData.Heading(path[last]-path[last-1]);
         }
 
         string Side15UnfinishedReport(Homecoming game,int race){
@@ -1734,33 +1735,11 @@ namespace Amherst
             if(dist>70f)game.Teleport(from+d*(70f/dist),heading);
             else game.Teleport(to,heading);
         }
+#endif
     }
 
     public sealed partial class Homecoming
     {
-        internal void Side15BoardCar(){
-            if(!walking)return;
-            ToggleCar();
-        }
-        internal void Side15CastHold(Key key,bool on){
-            if(on)castHeld.Add(key);else castHeld.Remove(key);
-        }
-    }
-
-    public sealed partial class Homecoming
-    {
-        static readonly string[] side15BlockKind={"player","traffic","loose","police","rival","other","parked"};
-        Neighbor side15ProbeStopCar;
-        Vector2 side15ProbeStopPos,side15ProbeStopLane,side15ProbeStopFwd;
-        int side15ProbeStopUid;
-
-        // For the jump test: the car on that spot, at rest, facing that way.
-        internal void Side15ProbeSet(Vector2 at,float bearing)=>Teleport(at,bearing);
-        internal void Side15ProbeCollideStep(float dt){collide16Stamp=-1;Collide16Frame(dt);}
-        internal Solid8World Side15Solid=>solid8;
-        internal bool Side15Loading=>town.Queued>0;
-        internal bool Side15ProbeCollideLive=>Collide16Live;
-
         internal void Side15ClearRivals(){
             for(int i=0;i<3;i++){
                 int m=6+i;
@@ -1812,6 +1791,32 @@ namespace Amherst
             }
             collide16Stamp=-1;
         }
+    }
+
+#if AMHERST_TESTS
+    public sealed partial class Homecoming
+    {
+        internal void Side15BoardCar(){
+            if(!walking)return;
+            ToggleCar();
+        }
+        internal void Side15CastHold(Key key,bool on){
+            if(on)castHeld.Add(key);else castHeld.Remove(key);
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        static readonly string[] side15BlockKind={"player","traffic","loose","police","rival","other","parked"};
+        Neighbor side15ProbeStopCar;
+        Vector2 side15ProbeStopPos,side15ProbeStopLane,side15ProbeStopFwd;
+        int side15ProbeStopUid;
+
+        // For the jump test: the car on that spot, at rest, facing that way.
+        internal void Side15ProbeSet(Vector2 at,float bearing)=>Teleport(at,bearing);
+        internal void Side15ProbeCollideStep(float dt){collide16Stamp=-1;Collide16Frame(dt);}
+        internal bool Side15Loading=>town.Queued>0;
+        internal bool Side15ProbeCollideLive=>Collide16Live;
 
         internal void Side15ProbeClearTraffic(){
             for(int i=traffic.Count-1;i>=0;i--)if(traffic[i].crash8==0)traffic.RemoveAt(i);
@@ -2060,4 +2065,5 @@ namespace Amherst
             host.Side15BeginPlayProbe();
         }
     }
+#endif
 }

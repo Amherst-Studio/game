@@ -99,16 +99,6 @@ namespace Amherst {
             groundMix.SetTexture("_Yard",yardSurface);
             Resources.UnloadAsset(file);
         }
-        internal bool HasYardTrunk(Vector2 p){
-            if(!active.TryGetValue(WorldData.Cell(p),out var b))return false;
-            foreach(var tree in b.grove){
-                var m=tree.pose;
-                if(!tree.yardRoot||tree.brushRange>0||Mathf.Abs(m.m03-p.x)>=.01f||Mathf.Abs(m.m23+p.y)>=.01f)continue;
-                Debug.Log($"AMHERST trunk {p} species {tree.species} scale {m.m11:F3} top {m.m11*Canopy.Heights[tree.species]-.095f:F2}");
-                return true;
-            }
-            return false;
-        }
         void PlantGreen(Block b){
             var cell=b.tile.cell;
             if(cell.x>=3&&cell.x<=5&&cell.y>=-9&&cell.y<=-7)foreach(var row in gardens){

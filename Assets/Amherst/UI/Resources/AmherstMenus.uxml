@@ -12,7 +12,7 @@
             <ui:Button name="quit" text="SAVE AND QUIT" />
             <ui:Label name="sources" class="credit" />
             <ui:Label name="models" class="credit" />
-            <ui:Button name="controls" picking-mode="Ignore" />
+            <ui:Button name="controls" text="CONTROLS" />
         </ui:VisualElement>
         <ui:VisualElement name="graphics" class="card">
             <ui:Label text="Graphics" class="title" />

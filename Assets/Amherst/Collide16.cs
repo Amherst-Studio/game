@@ -637,11 +637,13 @@ namespace Amherst
             best.collide16Back=12;
             return true;
         }
+#if AMHERST_TESTS
         internal void Side15ProbeCostStart(){collide16CostSum=collide16CostWorst=0;collide16CostFrames=collide16CostOver=0;}
         internal string Side15ProbeCost()=>FormattableString.Invariant($"mean={(collide16CostFrames>0?collide16CostSum/collide16CostFrames:0):F3}ms worst={collide16CostWorst:F3}ms frames={collide16CostFrames} over 0.4ms={collide16CostOver}");
         // A test: a rival at 'at' heading 'way' asks the car in front of it to give up its place.
         internal bool Side15ProbeGiveUp(Vector2 at,Vector2 way){collide16At[6]=at;collide16Way[6]=way;bool asked=Collide16RivalGiveUp(0);collide16Way[6]=default;return asked;}
         internal Vector2 Side15ProbeStandNow(int i)=>side15ProbeStands[i].lane;
+#endif
         // Making way never takes a car into a rival, a police car or the player.
         bool Collide16NotInto(Neighbor c,Vector2 from,Vector2 to){
             Collide16Build();
@@ -793,6 +795,7 @@ namespace Amherst
             collide16Back[m]=1.5f;
         }
         internal bool Collide16RivalBacking(int i)=>collide16Back[6+i]>0;
+#if AMHERST_TESTS
         // For a failed check: how a loose rival lies.
         internal string Collide16RivalLies(int i)=>collide16Slot[6+i]==0?""
             :$" up={(crash8Cars[collide16Slot[6+i]-1].body.rotation*Vector3.up).y:F2} for={collide16Age[6+i]:F1}s";
@@ -804,6 +807,7 @@ namespace Amherst
             body.rotation=Quaternion.AngleAxis(42,ahead)*Quaternion.LookRotation(ahead);
             body.linearVelocity=ahead*1.5f;body.angularVelocity=Vector3.zero;
         }
+#endif
         // Beside the rival, and a little further on: where it aims.
         internal void Collide16RivalCourse(int i,Vector2 at,Vector2 way,Vector2 aim,Vector2 aimWay){
             collide16Course[6+i]=at;collide16Way[6+i]=way;collide16Aim[6+i]=aim;collide16AimWay[6+i]=aimWay;
@@ -835,12 +839,15 @@ namespace Amherst
     public sealed class Collide16Host:MonoBehaviour
     {
         static Collide16Host collide16Live;
-        bool collide16Probed,collide16Fault;
+        bool collide16Fault;
+#if AMHERST_TESTS
+        bool collide16Probed;
+#endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Collide16Boot(){
             if(collide16Live!=null)return;
-            if(Valley.Failed("collide16")&&!Valley.Has("-collide16Probe"))return;
+            if(Valley.Failed("collide16")&&!Valley.Probe("-collide16Probe"))return;
             var go=new GameObject("Collide16");
             DontDestroyOnLoad(go);
             collide16Live=go.AddComponent<Collide16Host>();
@@ -850,12 +857,14 @@ namespace Amherst
         void Update(){
             var game=Homecoming.Game;
             if(game==null||!game.Side15Alive)return;
+#if AMHERST_TESTS
             if(!collide16Probed&&Valley.Has("-collide16Probe")){
                 var side=Side15Host.Market15Live;
                 if(side==null||!side.Side15JumpsReady)return;
                 collide16Probed=true;
                 game.Collide16BeginProbe();
             }
+#endif
             if(collide16Fault)return;
             try{game.Collide16Frame(Valley.Paused?0:Valley.Dt);}
             catch(System.Exception e){

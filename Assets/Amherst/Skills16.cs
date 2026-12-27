@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 // Eight skills that grow with use (0..100), slow down toward 100, and fade
 // stamina/strength slightly after three idle game days.
-// Starts itself, waits for Homecoming.Game, honours Valley.Off("skills") (-noskills).
+// Starts itself, waits for Homecoming.Game.
 // Open/close page: 0 (free key). Save: "amherst.skills.v1". Probe: -skills16Probe.
 namespace Amherst
 {
@@ -123,6 +123,7 @@ namespace Amherst
             return won;
         }
 
+#if AMHERST_TESTS
         internal bool Skills16ProbeRunOverCheck(out int whileDriving, out int afterExit, out int onFootWin)
         {
             bool savedOn = street13On;
@@ -161,6 +162,7 @@ namespace Amherst
                 skills16OffDownMask = savedOff;
             }
         }
+#endif
     }
 
     public sealed partial class Side15Host
@@ -318,24 +320,17 @@ namespace Amherst
         static void Skills16Boot()
         {
             if (skills16Live != null) return;
-            bool probe = Valley.Has("-skills16Probe");
-            if (!probe && Valley.Off("skills")) return;
+            bool probe = Valley.Probe("-skills16Probe");
             var go = new GameObject("Skills");
             DontDestroyOnLoad(go);
             skills16Live = go.AddComponent<Skills16>();
             skills16Live.skills16Probe = probe;
         }
 
-        // Optional hook for future bicycle systems to report distance ridden in metres.
-        internal static void Skills16RecordBicycle(float metres)
-        {
-            if (skills16Live == null || !skills16Live.skills16Ready || metres <= 0f || metres > 80f) return;
-            skills16Live.Skills16AddRideMetres(metres);
-        }
 
         void Awake()
         {
-            Skills16InitUi();
+            Hud.Paint += Skills16Paint;
             Skills16ResetData();
         }
 
@@ -361,10 +356,10 @@ namespace Amherst
             catch (Exception e) { Skills16Fail(e); }
         }
 
-        void OnGUI()
+        void Skills16Paint()
         {
-            if (skills16Fault || !skills16Ready || skills16Game == null || Valley.Headless || Event.current == null) return;
-            try { Skills16DrawGui(); }
+            if (skills16Fault || !skills16Ready || skills16Game == null) return;
+            try { Skills16DrawNotice(); }
             catch (Exception e) { Skills16Fail(e); }
         }
 
@@ -383,6 +378,7 @@ namespace Amherst
 
         void OnDestroy()
         {
+            Hud.Paint -= Skills16Paint;
             if (Skills16CanSave()) Skills16SaveNow();
             Skills16ClosePage();
             Skills16DisposeAudio();
@@ -439,13 +435,15 @@ namespace Amherst
                 Skills16Start(game);
                 return;
             }
+#if AMHERST_TESTS
             if (skills16Probe && !skills16Probed)
             {
                 skills16Probed = true;
                 Skills16RunProbe(game);
                 return;
             }
-            if (Valley.Off("skills")) return;
+#endif
+            if (Valley.Failed("skills")) return;
 
             Skills16HandlePageKey(game);
             if (skills16Open) return;
@@ -477,7 +475,6 @@ namespace Amherst
 
         void Skills16Start(Homecoming game)
         {
-            if (!skills16Probe && Valley.Off("skills")) return;
             Skills16EnsureRoadBits(game.Skills16RoadCount);
             Skills16ResetLocal();
             Skills16ResetData();
@@ -912,7 +909,7 @@ namespace Amherst
         {
             if (skills16ProbeSubs) return true;
             if (game == null) return true;
-            return game.Skills16SubtitlesUp || game.Skills16Aboard || Valley.Page != 0 || skills16Open || game.Skills16Clean;
+            return game.Skills16SubtitlesUp || game.Skills16Aboard || game.Skills16PhoneUp || Valley.Page != 0 || skills16Open || game.Skills16Clean;
         }
 
         void Skills16TickNotice(Homecoming game, float dt)
@@ -1149,6 +1146,7 @@ namespace Amherst
             catch (Exception e) { Debug.LogWarning("AMHERST skills save unreadable: " + e.Message); }
         }
 
+#if AMHERST_TESTS
         // ------------------------------------------------------------ self-test probe (-skills16Probe)
         void Skills16RunProbe(Homecoming game)
         {
@@ -1358,5 +1356,6 @@ namespace Amherst
             Check(fails == 0, "skills16", fails + " 0");
             Application.Quit();
         }
+#endif
     }
 }

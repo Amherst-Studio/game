@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using UnityEngine;
@@ -36,7 +37,12 @@ namespace Amherst
         string coop16OnlyIds;
         Vector2 coop16PassengerAt;bool coop16PassengerHeard;
         bool Coop16Plays(string id)=>string.IsNullOrEmpty(coop16OnlyIds)||(","+coop16OnlyIds+",").Contains(","+id+",");
-        void Coop16ProbeStart(){
+        partial void Coop16ProbeName(string[] args){
+            int duo=Array.IndexOf(args,"-coop16Duo");
+            if(duo>=0&&duo+1<args.Length)int.TryParse(args[duo+1],out coop16Duo);
+            if(coop16Duo>0)coop16MyName+=coop16Duo;
+        }
+        partial void Coop16ProbeStart(){
             coop16OnlyIds=Missions13Value("-coop16Only");
             coop16Probing=testing&&Valley.Has("-coop16Probe");
             if(coop16Probing)StartCoroutine(Coop16ProbeTake());
@@ -73,7 +79,7 @@ namespace Amherst
         }
         void Coop16Reached(int stage){var w=Coop16Begin16(C16Probe);w.Byte(C16AtStage);w.Byte(stage);Coop16Send(w);}
 
-        void Coop16ProbeFrame(){
+        partial void Coop16ProbeFrame(){
             if(!coop16Probing||!coop16On)return;
             if(coop16Claim&&coop16Tick%5==0&&coop16Tick!=coop16ClaimTick){
                 coop16ClaimTick=coop16Tick;
@@ -101,7 +107,7 @@ namespace Amherst
                 }
             }
         }
-        void Coop16HearProbe(int from,Net16Reader r){
+        partial void Coop16HearProbe(int from,Net16Reader r){
             int what=r.Byte();
             if(!coop16Probing)return;
             switch(what){
@@ -543,3 +549,4 @@ namespace Amherst
         }
     }
 }
+#endif

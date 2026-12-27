@@ -10,7 +10,6 @@ namespace Amherst {
         public struct Car10Pose { public Matrix4x4 objectToWorld,prevObjectToWorld; }
         // The picture harness puts its own cars on the road in place of the traffic.
         internal List<PassingCar> car10Feed;
-        internal void Car10Draw(int level){fleet.car10Level=level;}
         internal string Car10Stats=>FormattableString.Invariant(
             $"submissions {fleet.car10Draws} triangles {fleet.car10Triangles} shown {fleet.near}/{fleet.middle}/{fleet.far} moving {fleet.rolling} match {fleet.car10Ticks*1000.0/System.Diagnostics.Stopwatch.Frequency:F3} ms");
         sealed partial class StreetFleet {

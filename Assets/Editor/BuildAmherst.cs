@@ -19,7 +19,10 @@ public static class BuildAmherst {
             if(!preview)throw new BuildFailedException("Use a preview player for the state trace");
             options|=BuildOptions.Development;
         }
+        // The built-in tests are only in a player that asks for them. The game people install is built without.
+        bool tests=Environment.GetEnvironmentVariable("AMHERST_TESTS")=="1";
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+            extraScriptingDefines=tests?new[]{"AMHERST_TESTS"}:null,
             scenes=scenes,
             locationPathName=Path.GetFullPath(preview?"../Amherst Bridges.app":"../Amherst.app"),
             target=BuildTarget.StandaloneOSX,options=options

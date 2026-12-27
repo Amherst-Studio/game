@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -245,3 +246,4 @@ namespace Amherst
         void OnDestroy(){if(market15ProbeLive==this)market15ProbeLive=null;}
     }
 }
+#endif

@@ -12,9 +12,6 @@ namespace Amherst
         static readonly Color Skills16Gold = new Color(1f, .745f, .234f);
         static readonly Color Skills16Shade = new Color(.018f, .03f, .044f, .88f);
 
-        Font skills16Normal, skills16Bold;
-        GUIStyle skills16Label;
-        float skills16Scale = 1f, skills16W = 1280f, skills16H = 720f;
         bool skills16UiDirty = true;
 
         // Cached strings rebuilt only when values change (zero allocation per frame).
@@ -29,35 +26,7 @@ namespace Amherst
         string skills16GoalHint = "";
         float skills16GoalFill;
 
-        void Skills16InitUi()
-        {
-            skills16Normal = Resources.Load<Font>("barlow600");
-            skills16Bold = Resources.Load<Font>("barlow800");
-            skills16Label = new GUIStyle { clipping = TextClipping.Clip, padding = new RectOffset(), wordWrap = false };
-        }
-
-        void Skills16DrawGui()
-        {
-            if (skills16Open || skills16NoticeLeft <= 0f || Event.current.type != EventType.Repaint) return;
-
-            skills16Scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
-            if (skills16Scale <= 0f) return;
-            skills16W = Screen.width / skills16Scale;
-            skills16H = Screen.height / skills16Scale;
-
-            var keep = GUI.matrix;
-            GUI.matrix = Matrix4x4.Scale(new Vector3(skills16Scale, skills16Scale, 1f));
-            try
-            {
-                Skills16DrawNotice();
-            }
-            finally
-            {
-                GUI.matrix = keep;
-            }
-        }
-
-        // Lower-centre level-up line. Repaint only, never over subtitles.
+        // Lower-centre level-up line. Never over subtitles, the phone or a page.
         void Skills16DrawNotice()
         {
             if (skills16NoticeLeft <= 0f || string.IsNullOrEmpty(skills16NoticeText)) return;
@@ -70,8 +39,8 @@ namespace Amherst
 
             float w = Mathf.Clamp(skills16NoticeText.Length * 8.6f + 44f, 260f, 520f);
             float h = 28f;
-            float x = (skills16W - w) * 0.5f;
-            float y = skills16H - 72f;
+            float x = (Hud.W - w) * 0.5f;
+            float y = Hud.H - 72f;
 
             var bg = Skills16Shade; bg.a *= a;
             var accent = Skills16Gold; accent.a = a;
@@ -79,7 +48,7 @@ namespace Amherst
 
             Skills16Fill(x, y, w, h, bg);
             Skills16Fill(x, y, 3f, h, accent);
-            Skills16Text(skills16NoticeText, x + 10f, y, w - 16f, h, 14, ink, skills16Bold, TextAnchor.MiddleCenter);
+            Skills16Text(skills16NoticeText, x + 10f, y, w - 16f, h, 14, ink);
         }
 
         readonly I3Menu i3Skills = new I3Menu();
@@ -253,22 +222,8 @@ namespace Amherst
             }
         }
 
-        static void Skills16Fill(float x, float y, float w, float h, Color c)
-        {
-            GUI.color = c;
-            GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture);
-            GUI.color = Color.white;
-        }
-
-        void Skills16Text(string s, float x, float y, float w, float h, int size, Color color, Font font, TextAnchor align)
-        {
-            if (skills16Label == null) return;
-            skills16Label.font = font != null ? font : skills16Normal;
-            skills16Label.fontSize = size;
-            skills16Label.alignment = align;
-            skills16Label.normal.textColor = color;
-            skills16Label.wordWrap = false;
-            GUI.Label(new Rect(x, y, w, h), s ?? "", skills16Label);
-        }
+        static void Skills16Fill(float x, float y, float w, float h, Color c) => Hud.Layer("skills").Block(x, y, w, h, 0, c);
+        static void Skills16Text(string s, float x, float y, float w, float h, int size, Color color) =>
+            Hud.Layer("skills").Word(s, x, y, w, h, size, color, "heavy", TextAnchor.MiddleCenter);
     }
 }

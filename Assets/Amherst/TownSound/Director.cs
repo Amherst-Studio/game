@@ -108,12 +108,6 @@ namespace Amherst.TownSound
             if(world.Wet>.35f&&s<=5&&s!=3&&world.Ear!=Ear.Room)Once(wetStep,x+rx,y+ry,0,gain+8*(world.Wet-1),.004f,rate);
             if(own&&gait!=Gait.Walk)Once(cloth,x,y,1.2f,gain-2,0,rate);
         }
-        // Lightning seen at this distance and bearing: the sound comes when it would.
-        public void Lightning(float metres,float bearing){
-            int k=metres<900?0:metres<4200?1:2;
-            float d=MathF.Min(metres,900),gain=k==0?-10*MathF.Log10(MathF.Max(metres,200)/300f):k==1?-12*MathF.Log10(metres/1800f):-14*MathF.Log10(metres/6500f);
-            Once(thunder[k],world.X+MathF.Sin(bearing)*d,world.Y-MathF.Cos(bearing)*d,300,gain,metres/343f,r.Range(.88f,1.1f));
-        }
         // strength 0..1 of a hit on the player's vehicle
         public void Bump(float strength){
             int k=strength<.3f?0:strength<.7f?1:2;

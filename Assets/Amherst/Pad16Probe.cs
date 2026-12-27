@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.Collections;
 using System.IO;
 using UnityEngine;
@@ -239,10 +240,10 @@ namespace Amherst
             yield return Pad16WaitSec(.4f);
             Pad16Line(game.Pad16Page==1,"open map",game.Pad16Page,1);
             yield return Pad16Shot("map");
-            Vector2 cursor0=pad16Focus.Pad16Cursor;
+            Vector2 cursor0=game.i4Cursor;
             yield return Pad16HoldStick(new Vector2(.8f,0),Vector2.zero,0,0,.4f);
-            float moved=(pad16Focus.Pad16Cursor-cursor0).magnitude;
-            Pad16Line(moved>8f,"move cursor",moved,pad16Focus.Pad16Cursor.x);
+            float moved=(game.i4Cursor-cursor0).magnitude;
+            Pad16Line(moved>8f,"move cursor",moved,game.i4Cursor.x);
             yield return Pad16Tap(west:true);
             yield return Pad16WaitSec(.2f);
             Pad16Line(game.Pad16Pinned,"set pin",game.Pad16Page,moved);
@@ -275,16 +276,16 @@ namespace Amherst
             yield return Pad16WaitSec(.35f);
             Pad16Line(game.Pad16Page==3,"pause menu",game.Pad16Page,3);
             yield return Pad16Shot("pause");
-            Pad16Line(pad16PadKeysFrame>=Time.frameCount-2,"pause card lists the pad's controls",pad16PadKeysFrame,Time.frameCount);
+            Pad16Line(game.I4PadKeysShown,"pause card lists the pad's controls",game.I4PadKeysShown?1:0,1);
             yield return Pad16Mouse(game);
             yield return Pad16Field(game);
             if(game.Pad16Page!=3){game.Pad16Page=3;yield return Pad16WaitSec(.2f);}
-            pad16Settings=true;
+            game.Pad16Page=Homecoming.I4PadPage;
             yield return Pad16WaitSec(.2f);
             yield return Pad16Shot("settings");
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.2f);
-            Pad16Line(!pad16Settings&&game.Pad16Page==3,"B leaves the controller settings first",pad16Settings?1:0,game.Pad16Page);
+            Pad16Line(game.Pad16Page==3,"B leaves the controller settings first",game.Pad16Page,3);
             int seen=0;
             if(game.I2FocusedMenuButton=="resume")seen++;
             yield return Pad16Dpad(1,0);
@@ -524,7 +525,7 @@ namespace Amherst
             int unused=pad16WheelUsed;bool seen3=game.Pad16OnFootView;
             if(pad16Virtual!=null){InputSystem.RemoveDevice(pad16Virtual);pad16Virtual=null;}
             yield return Pad16WaitSec(.4f);
-            Pad16Line(!pad16Wheel&&!pad16LbWas&&!pad16Radio&&!pad16Focus.pad16Keyboard,"unplugging lets go of the wheel",pad16Wheel?1:0,pad16LbWas?1:0);
+            Pad16Line(!pad16Wheel&&!pad16LbWas&&!pad16Radio&&!game.I5aKeyboardOpen,"unplugging lets go of the wheel",pad16Wheel?1:0,pad16LbWas?1:0);
             Pad16Line(game.Pad16Page==3&&pad16Lost,"pause on disconnect",game.Pad16Page,pad16Lost?1:0);
             var keys=Keyboard.current;
             if(keys!=null){
@@ -612,11 +613,21 @@ namespace Amherst
             yield return Pad16WaitSec(.5f);
         }
 
-        // Steps the focus box about until it stands on the named button.
+        // What the button or field with the focus says, in whichever menu is open.
+        static string Pad16Focused{
+            get{
+                foreach(var document in FindObjectsByType<UnityEngine.UIElements.UIDocument>(FindObjectsInactive.Exclude)){
+                    if(document.rootVisualElement?.panel?.focusController.focusedElement is UnityEngine.UIElements.TextElement focused)
+                        return string.IsNullOrEmpty(focused.text)?focused.name:focused.text;
+                }
+                return "";
+            }
+        }
+        // Steps the focus about until it stands on the named button.
         IEnumerator Pad16Seek(string name){
             int[] dx={0,1,0,-1,0},dy={-1,0,1,0,-1};
             for(int leg=0;leg<5;leg++)for(int i=0;i<9;i++){
-                if(pad16Focus.Pad16HotLabel.StartsWith(name,System.StringComparison.Ordinal))yield break;
+                if(Pad16Focused.StartsWith(name,System.StringComparison.OrdinalIgnoreCase))yield break;
                 yield return Pad16Dpad(dx[leg],dy[leg]);
                 yield return Pad16WaitSec(.05f);
             }
@@ -648,7 +659,7 @@ namespace Amherst
             int cash=game.StreetCash;
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.2f);
-            Pad16Line(game.StreetCash<cash,"A buys in a shop",game.StreetCash-cash,pad16Focus.Pad16HotLabel.Length);
+            Pad16Line(game.StreetCash<cash,"A buys in a shop",game.StreetCash-cash,Pad16Focused.Length);
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.3f);
             Pad16Line(!Shops15Host.Pad16MenuUp&&game.Pad16Page==0,"B closes the shop",Shops15Host.Pad16MenuUp?1:0,game.Pad16Page);
@@ -670,7 +681,7 @@ namespace Amherst
             yield return Pad16WaitSec(.3f);
             Pad16Line(Homes16Host.Pad16MenuUp,"D-right opens a home",Homes16Host.Pad16MenuUp?1:0,1);
             yield return Pad16Seek("BUY");
-            string hot=pad16Focus.Pad16HotLabel;
+            string hot=Pad16Focused;
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.2f);
             yield return Pad16Seek("CONFIRM");
@@ -679,7 +690,7 @@ namespace Amherst
             yield return Pad16WaitSec(.2f);
             yield return Pad16Shot("home");
             Pad16Line(game.StreetCash<cash,"A buys a home",game.StreetCash-cash,hot.Length);
-            Pad16Line(pad16Focus.Pad16HotStands,"the focus box stays on a button",pad16Focus.Pad16HotStands?1:0,1);
+            Pad16Line(Pad16Focused!="","the focus stays on a button",Pad16Focused.Length,1);
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.3f);
             Pad16Line(!Homes16Host.Pad16MenuUp,"B closes the home",Homes16Host.Pad16MenuUp?1:0,0);
@@ -688,30 +699,35 @@ namespace Amherst
             yield return Pad16WaitSec(1f);
         }
 
-        IEnumerator Pad16ClickAt(Vector2 at){
-            pad16FakeClick=at;
-            yield return Pad16WaitSec(.25f);
+        // A mouse press and release in the middle of the named element.
+        IEnumerator Pad16ClickOn(Homecoming game,string name){
+            var at=game.I4ScreenPoint(name);
+            var mouse=Mouse.current??InputSystem.AddDevice<Mouse>();
+            foreach(bool down in new[]{false,true,false}){
+                InputSystem.QueueStateEvent(mouse,new MouseState{position=at}.WithButton(UnityEngine.InputSystem.LowLevel.MouseButton.Left,down));
+                yield return Pad16WaitSec(.1f);
+            }
+            yield return Pad16WaitSec(.2f);
         }
 
         IEnumerator Pad16Mouse(Homecoming game){
-            yield return Pad16ClickAt(pad16ControlsRect.center);
-            Pad16Line(pad16Settings,"a mouse click opens CONTROLS",pad16Settings?1:0,1);
-            float dead=pad16Dead;
-            yield return Pad16ClickAt(new Vector2(pad16BackRect.center.x,pad16BackRect.y-296+14));
-            Pad16Line(Mathf.Abs(pad16Dead-dead)>.001f,"a mouse click moves a setting",pad16Dead,dead);
-            pad16Dead=dead;
-            yield return Pad16ClickAt(pad16BackRect.center);
-            Pad16Line(!pad16Settings,"a mouse click on BACK closes it",pad16Settings?1:0,0);
-            pad16Settings=true;
+            yield return Pad16ClickOn(game,"controls");
+            Pad16Line(game.Pad16Page==Homecoming.I4PadPage,"a mouse click opens CONTROLS",game.Pad16Page,Homecoming.I4PadPage);
+            game.Pad16Page=Homecoming.I4PadPage;
             yield return Pad16WaitSec(.2f);
-            game.Pad16Page=0;      // what the keyboard's Esc does
+            bool rumble=pad16Rumble;
+            yield return Pad16ClickOn(game,"rumble");
+            Pad16Line(pad16Rumble!=rumble,"a mouse click moves a setting",pad16Rumble?1:0,rumble?1:0);
+            pad16Rumble=rumble;
+            yield return Pad16ClickOn(game,"pad-back");
+            Pad16Line(game.Pad16Page==3,"a mouse click on BACK closes it",game.Pad16Page,3);
+            game.Pad16Page=0;
             yield return Pad16WaitSec(.2f);
-            Pad16Line(!pad16Settings,"leaving pause closes the panel",pad16Settings?1:0,0);
         }
 
         // A press on a button must not open a text box that the hidden map cursor happens to lie in.
         IEnumerator Pad16Field(Homecoming game){
-            pad16Focus.Pad16Cursor=new Vector2(500,300);
+            game.i4Cursor=new Vector2(500,300);
             game.Pad16Page=31;
             yield return Pad16WaitSec(.3f);
             Pad16Line(game.I2FocusedMenuButton=="coop-back","co-op BACK takes focus",game.Pad16Page,31);
@@ -1059,7 +1075,13 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal void I5aFocusFinder()=>i5aFinder.Focus();
-        internal bool I5aKeyboardOpen=>i5aEditing!=null;
+        internal bool I4PadKeysShown=>i2Page==3&&i2Root.Q("shortcuts")[0].Q<Label>(null,"key").text==i4PadKeys?[0];
+        internal Vector2 I4ScreenPoint(string name){
+            var element=i2Root?.Q(name);
+            if(element==null)return Vector2.zero;
+            var at=element.worldBound.center*Hud.Scale;
+            return new Vector2(at.x,Screen.height-at.y);
+        }
         internal string I2FocusedMenuButton=>(i2Root?.panel?.focusController.focusedElement as UnityEngine.UIElements.Button)?.name;
         internal bool I2ProbeGraphics(){
             if(!I2GraphicsAvailable)return false;
@@ -1097,3 +1119,4 @@ namespace Amherst
         internal Vector2 Pad16RaceGate=>side15RaceStart[0];
     }
 }
+#endif

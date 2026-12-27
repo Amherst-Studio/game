@@ -8,7 +8,7 @@ using A13=Amherst.Activities;
 // The sixteen written activities (town/activities) played in the game. The engine in
 // Activities/ decides everything; this file feeds it the world and carries out what it
 // says. Actors and vehicles: Missions13Actors.cs. Screen and map: Missions13Hud.cs.
-// Off with -noactivities (and in classic mode). I opens the list, E talks, 1-4 answer.
+// I opens the list, E talks, 1-4 answer.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -30,7 +30,6 @@ namespace Amherst
         float missions13Hour,missions13AskedHour;
 
         partial void MissionsStart(){
-            if(Valley.Off("activities"))return;
             try{
                 string folder=Path.Combine(Application.streamingAssetsPath,"Activities");
                 var files=Directory.GetFiles(Path.Combine(folder,"activities"),"*.json");

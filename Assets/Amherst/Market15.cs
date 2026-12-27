@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Amherst
 {
     // Valley exchange: invented companies, game cash only, no network.
-    // Starts itself. Off with -nomarket. Probe: -market15Probe.
+    // Starts itself. Probe: -market15Probe.
     [DefaultExecutionOrder(90)]
     public sealed class Market15Host:MonoBehaviour
     {
@@ -143,8 +143,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Market15Boot(){
             if(market15Live!=null)return;
-            bool probe=Valley.Has("-market15Probe");
-            if(!probe&&Valley.Off("market"))return;
+            bool probe=Valley.Probe("-market15Probe");
             var go=new GameObject("market");
             DontDestroyOnLoad(go);
             market15Live=go.AddComponent<Market15Host>();
@@ -191,7 +190,7 @@ namespace Amherst
             if(market15Game!=game){market15Game=game;Market15HostReset();}
             if(!market15Ready){
                 market15Ready=true;
-                market15On=!Valley.Off("market")||market15Probing;
+                market15On=!Valley.Failed("market");
                 if(!market15Logged){
                     market15Logged=true;
                     Debug.Log("AMHERST market ready: "+Market15Count+" companies, "+Market15Sectors+" sectors, "+Market15HeadlineN+" headlines");
@@ -685,9 +684,6 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal bool Market15Ready=>ready;
-        internal bool Market15Clean=>cleanFrame;
-        internal bool Market15PhoneUp=>up14;
-        internal bool Market15PhoneOver=>Over14();
         internal int Market15Impacts()=>crash8Impacts;
         internal float Market15LastDv()=>crash8LastDv;
         internal int Market15Wrecks(){
@@ -705,15 +701,6 @@ namespace Amherst
         internal string Market15MissionKind(int id){
             if(missions13Book==null||missions13Book.Activities==null||(uint)id>=(uint)missions13Book.Activities.Length)return "";
             return missions13Book.Activities[id].Kind??"";
-        }
-        internal void Market15OpenApp(){
-            if(!live14)return;
-            if(!up14)Raise14();
-            Go14(Screen14.Market,true);
-        }
-        internal void Market15OpenCompany(int i){
-            Market15OpenApp();
-            Market15ShowCompany(i);
         }
         internal void Market15Tell(string message)=>Tell(message,2.8f);
     }
