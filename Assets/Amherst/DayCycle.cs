@@ -127,7 +127,7 @@ namespace Amherst
             // Exponential fog with the density and colour of the terrain sample on a fair day.
             float density=fair*.0005f+skyMix.y/1060+shower/375+mist/113;
             var haze=new Color(.9292453f,.95911235f,1).linear*fair+new Color(.6f,.64f,.69f)*skyMix.y+new Color(.47f,.51f,.55f)*shower+new Color(.66f,.69f,.71f)*mist;
-            var fogColor=Color.Lerp(new Color(.0035f,.0044f,.007f),haze,Ramp(-6,22,el));fogColor.a=1;
+            var fogColor=Color.Lerp(new Color(.02f,.025f,.04f),haze*2,Ramp(-6,22,el));fogColor.a=1;
 
             Valley.Hour=dayHour;Valley.Night=night;Valley.Dusk=dusk;
             Valley.SunDir=byDay?sunAt:moonAt;
@@ -167,7 +167,7 @@ namespace Amherst
                 // Many faint, few bright.
                 float m=Mathf.Pow(Valley.Hash01(i,103),7);
                 float warmth=Valley.Hash01(i,104);
-                var c=Color.Lerp(new Color(.72f,.82f,1),new Color(1,.86f,.66f),warmth)*((.09f+1.25f*m)*LitGlow.AtNight);
+                var c=Color.Lerp(new Color(.72f,.82f,1),new Color(1,.86f,.66f),warmth)*(.09f+1.25f*m);
                 c.a=1;
                 float px=1.15f+1.3f*m;
                 for(int k=0;k<4;k++){
@@ -188,7 +188,7 @@ namespace Amherst
             var p=new Vector3[4];var uv=new Vector2[4];var size=new Vector2[4];var col=new Color[4];
             for(int k=0;k<4;k++){
                 uv[k]=new Vector2((k==1||k==2)?1:-1,k>=2?1:-1);
-                col[k]=new Color(1.05f*LitGlow.AtNight,1.02f*LitGlow.AtNight,.93f*LitGlow.AtNight,1);size[k]=new Vector2(12*3.2f,0);
+                col[k]=new Color(1.05f,1.02f,.93f,1);size[k]=new Vector2(12*3.2f,0);
             }
             moonMesh.vertices=p;moonMesh.uv=uv;moonMesh.uv2=size;moonMesh.colors=col;
             moonMesh.triangles=new[]{0,1,2,0,2,3};
