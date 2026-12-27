@@ -702,9 +702,9 @@ namespace Amherst
             // A swing that was begun is finished.
             if(s.wind>0){
                 s.wind-=dt;
-                if(s.wind<=0&&afoot&&!w.down&&!factions28FightKnocked[p]&&d<Factions28Brawl.Reach){
+                if(s.wind<=0&&afoot&&!w.down&&!w.silent&&!factions28FightKnocked[p]&&d<Factions28Brawl.Reach){
                     Factions28FightHit(p,Factions28Brawl.Blow(Factions28FightBat(i),w.armed,now-factions28FightStruckAt[p]<Factions28Brawl.FighterFor));
-                    Street13Thump(w.map);
+                    Factions28Thump(w.map);
                 }
             }
             // Out of a car's way first, never in front of it.
@@ -746,7 +746,7 @@ namespace Amherst
                     Factions28FightPull(p);
                 var goal=Factions28FightPlace(i,p);
                 Factions28FightStep(m,goal,d>Factions28Brawl.Close+.15f||(goal-m.map).sqrMagnitude>.09f?Factions28Brawl.Run:0,dt);
-                if(s.wind<=0&&s.cool<=0&&s.stagger<=0&&d<Factions28Brawl.StartReach&&!w.down&&!factions28FightKnocked[p]
+                if(s.wind<=0&&s.cool<=0&&s.stagger<=0&&d<Factions28Brawl.StartReach&&!w.down&&!w.silent&&!factions28FightKnocked[p]
                     &&(now-s.frontAt<Factions28Brawl.SeenFor||now-s.spokeAt<Factions28Brawl.SeenFor)
                     &&Factions28Brawl.MaySwing(now,factions28FightNextLand[p])){
                     s.wind=Factions28Brawl.WindUp;s.cool=Factions28Brawl.Every;
@@ -883,13 +883,14 @@ namespace Amherst
             Factions28FightStep(m,goal,Factions28FightPace(m.map,goal),dt);
             if((door-m.map).sqrMagnitude>.6f*.6f)return;
             if(stood>3&&s.rank==0&&factions28FightPullIn[p]<=0){Factions28FightPull(p);return;}
-            if((s.thump-=dt)>0)return;
+            if(w.silent||(s.thump-=dt)>0)return;
             s.thump=1.4f;m.swing++;
             Factions28FightHit(p,Factions28Brawl.PlayerThump/Street13Tough);
-            Street13Thump(w.map);
+            Factions28Thump(w.map);
         }
         // Out of the car, or off the motorcycle. A guest is told, and does it on their own machine.
         void Factions28FightPull(int p){
+            if(factions28Who[p].silent)return;
             bool pulled=true;
             if(p==Factions28Me&&!coop16ServerOn)pulled=Factions28FightOutOfCar();
             else Factions28NetPulled(p);
@@ -907,9 +908,15 @@ namespace Amherst
             return true;
         }
         void Factions28FightHit(int p,float raw){
+            if(factions28Who[p].silent)return;
             if(p==Factions28Me&&!coop16ServerOn){Street13Hurt(raw);return;}
             if(!coop16On||p<=0)return;
             var w=Coop16Begin16(C16Hurt);w.F32(raw);coop16.Send(p,w.Data,w.Length,true);
+            Factions28NetStruck(p);                              // for the sound, which C16Hurt has none of
+        }
+        // The thump has no place of its own (it is the player's bump), so only for what happens close by.
+        void Factions28Thump(Vector2 at){
+            if(!coop16ServerOn&&(at-player).sqrMagnitude<25*25)Street13Thump(at);
         }
         // Police come to a gunfight: everybody walks, and the yard is shut for ten minutes of play
         // (the rules ask factions28FightClosed through Factions28Broken).

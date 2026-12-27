@@ -23,6 +23,7 @@ namespace Amherst
             public bool here,foot,armed,busy,held,down,outward,leavingCar,braking,chased,immune;
             //          busy: mission, race, passenger.  held: menu, window, phone.  immune: 15 s after a teleport
             public bool saddle;                     // on the motorcycle and all but stopped: in reach as on foot
+            public bool silent;                     // a guest nothing is heard of: nobody swings at them
             public Vector2 map,vel;public float heading,health,speed;
         }
         sealed class Faction28Mood {                // one per yard and player. The rules write it
