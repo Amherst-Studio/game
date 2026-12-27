@@ -176,6 +176,9 @@ namespace Amherst
                 }
                 if(!found)return false;
             }
+#if AMHERST_TESTS
+            valleyTestCrossing=margin;
+#endif
             var back=valleyReturn;
             valleyEntry=false;
             float bearing=Heading(back-p);
