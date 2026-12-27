@@ -5,6 +5,7 @@
             <ui:Label name="place" class="box" />
             <ui:Label name="lap" class="box" />
             <ui:Label name="gap" />
+            <ui:Label name="hint" />
         </ui:VisualElement>
         <ui:VisualElement name="lamps">
             <ui:VisualElement name="lamp-0" class="lamp" />
@@ -22,7 +23,7 @@
             <ui:Label name="card-mode" />
             <ui:Label name="card-car" />
             <ui:Label name="card-best" />
-            <ui:Label name="card-keys" text="Comma: car    Period: race or timed    E: take part" />
+            <ui:Label name="card-keys" />
         </ui:VisualElement>
         <ui:VisualElement name="result" class="panel">
             <ui:Label name="result-title" />

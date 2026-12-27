@@ -255,7 +255,7 @@ namespace Amherst
             void Unbuild(){
                 if(step==0)return;
                 CarsDrop();DressDrop();
-                race=null;made23=null;entry=null;swapped=false;raceFor=int.MinValue;Built=false;step=0;Hud.Hide();
+                race=null;raceOwn=false;made23=null;entry=null;swapped=false;raceFor=int.MinValue;Built=false;step=0;Hud.Hide();
             }
             // The race the player is in takes as long to work out as a watched one: it is made while the card is up.
             Task<Race23> entry;int entryFor;
@@ -508,14 +508,22 @@ namespace Amherst
                 if(finished&&danny>=0&&race.Cars[danny].place>Place)BeatDanny=true;
                 Paid=finished?Race23.Pay(Place,BeatDanny):0;
                 if(Paid>0)g.StreetPay(Paid,"circuit race");
+                if(BeatDanny)DannyLost++;
+                standingsDue=true;
+                Save();
+                Speak();
+                Results_();
+                if(race.Over)Standings();
+            }
+            // The others may still be on the road when the player is in: points go by the order at the end.
+            bool standingsDue;
+            void Standings(){
+                standingsDue=false;
                 for(int i=0;i<Cars;i++){
                     int who=i==Me?Cars:race.Cars[i].driver;
                     Points[who]+=Race23.Points(race.Cars[i].place);
                 }
-                if(BeatDanny)DannyLost++;
-                Save();
-                Speak();
-                Results_();
+                Save();ResultStamp++;BoardWrite();
             }
             void Speak(){
                 // Danny has the word most often, then Bah.
@@ -543,7 +551,7 @@ namespace Amherst
             }
             void Results(float dt){
                 resultsAge+=dt;
-                if(race!=null){Clock+=dt;Along=Project(g.player,Along,30,out Across);Advance(Clock,true);}
+                if(race!=null){Clock+=dt;Along=Project(g.player,Along,30,out Across);Advance(Clock,true);if(standingsDue&&race.Over)Standings();}
                 if(act!=0)return;
                 if(resultsAge>1&&(g.Card21(Key.E)||resultsAge>(loaned?60:25))||g.walking||!loaned&&Mathf.Abs(g.speed)>12&&resultsAge>4){
                     if(loaned)Act(3);else Close();
@@ -553,7 +561,10 @@ namespace Amherst
                 if(loaned&&g.Lent21>=0&&!g.walking)KeepRoute(()=>g.GiveBack21(Beside(L-28,-7),WorldData.Heading(Way(L-28))));
                 loaned=false;Close();
             }
-            void Close(){Now=State.Idle;loaned=false;CardStamp++;}
+            void Close(){
+                if(standingsDue&&race!=null){race.Run(race.Time+300);Standings();}      // left before the last car was in
+                standingsDue=false;Now=State.Idle;loaned=false;CardStamp++;
+            }
 
             public void Stop(string why){
                 Ended=why;Rally21.Held=false;swapped=false;
