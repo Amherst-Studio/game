@@ -58,6 +58,7 @@ while IFS= read -r -d '' meta; do
   asset=${meta%.meta}
   [ -e "$asset" ] && continue
   [ -n "$(git ls-files -- "$asset")" ] && continue    # in Git, so you removed it yourself
+  grep -q '^folderAsset: yes' "$meta" && continue     # an empty folder, which Git does not keep
   if [ -f "$from/$asset" ]; then
     mkdir -p "$(dirname "$asset")"
     cp "$from/$asset" "$asset"
