@@ -283,7 +283,6 @@ namespace Amherst
             var turn=data.spans.Rotation(map,heading,floor);
             var at=data.spans.Position(map,floor,.25f);
             chassis.position=at;chassis.rotation=turn;
-            chassis.transform.SetPositionAndRotation(at,turn);
             chassis.linearVelocity=chassis.angularVelocity=Vector3.zero;
             speed=0;
             Physics.SyncTransforms();

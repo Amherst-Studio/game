@@ -47,6 +47,7 @@ namespace Amherst
                 var s=crash8Cars[i]=new Crash8Car();
                 s.go=new GameObject("Crash8 loose car "+i);
                 s.body=s.go.AddComponent<Rigidbody>();
+                s.body.interpolation=RigidbodyInterpolation.Interpolate;
                 s.body.mass=1500;s.body.linearDamping=.05f;s.body.angularDamping=.3f;
                 s.body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
                 s.body.maxDepenetrationVelocity=3;
@@ -74,7 +75,6 @@ namespace Amherst
                 s.wheels[w].radius=.36f;
                 s.wheels[w].center=new Vector3((w%2==0?1:-1)*(width*.5f-.3f),.36f,(w<2?1:-1)*(length*.5f-.85f));
             }
-            s.go.transform.SetPositionAndRotation(at,turn);
             s.go.SetActive(true);
             s.body.position=at;s.body.rotation=turn;
             s.body.centerOfMass=new Vector3(0,.55f,0);
@@ -411,14 +411,15 @@ namespace Amherst
             }
         }
         // Drawn pose of a loose car, and the kerbside cars that have gone loose.
-        Matrix4x4 Crash8Pose(Neighbor car)=>Matrix4x4.TRS(crash8Cars[car.crash8-1].body.position+Vector3.up*.012f,crash8Cars[car.crash8-1].body.rotation,Vector3.one);
+        static Matrix4x4 P1WreckPose(Transform t)=>Matrix4x4.TRS(t.position+Vector3.up*.012f,t.rotation,Vector3.one);
+        Matrix4x4 Crash8Pose(Neighbor car)=>P1WreckPose(crash8Cars[car.crash8-1].go.transform);
         Mesh Crash8Shell(Neighbor car)=>car.crash8==0?null:crash8Cars[car.crash8-1].dent;
         void Crash8SubmitParked(){
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active||!s.parked)continue;
                 town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,parked=true,dent=s.dent,
-                    pose=Matrix4x4.TRS(s.body.position+Vector3.up*.012f,s.body.rotation,Vector3.one)});
+                    pose=P1WreckPose(s.go.transform)});
             }
         }
     }

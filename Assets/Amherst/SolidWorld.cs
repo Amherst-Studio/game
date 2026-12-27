@@ -964,6 +964,7 @@ namespace Amherst
                 mass=Mathf.Clamp(s.strength*.03f,4,45);
             }
             var body=go.AddComponent<Rigidbody>();
+            body.interpolation=RigidbodyInterpolation.Interpolate;
             body.mass=mass;body.angularDamping=.4f;
             town.Solid8Plates(s,go.transform);
             var push=impulse/mass;

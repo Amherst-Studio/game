@@ -123,7 +123,7 @@ namespace Amherst
                     .35f+.35f*Crash8Random(),.6f+.7f*Crash8Random());
             }
             // Radiator steam after a hard blow to the nose.
-            var local=chassis.transform.InverseTransformPoint(point);
+            var local=Quaternion.Inverse(chassis.rotation)*(point-chassis.position);
             if(dv>13&&local.z>1.2f){crash8Steam=6;crash8SteamNext=0;crash8SteamAt=new Vector3(local.x*.4f,.82f,1.55f);}
         }
         // No hit-stop: holding the world for a moment read as a stutter to the owner (24 Dec).

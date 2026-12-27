@@ -19,6 +19,7 @@ namespace Amherst
             StartCoroutine(P1AfterPhysics());
             var go=new GameObject("Valley GT · four wheel suspension");
             chassis=go.AddComponent<Rigidbody>();
+            chassis.interpolation=RigidbodyInterpolation.Interpolate;
             chassis.isKinematic=true;chassis.mass=1490;
             chassis.angularDamping=1.54f;chassis.linearDamping=.018f;
             var shell=go.AddComponent<BoxCollider>();
@@ -62,9 +63,10 @@ namespace Amherst
             wheelbase=.5f*(right.z+left.z-tires[2].transform.localPosition.z-tires[3].transform.localPosition.z);
             halfTrackRatio=.5f*(right.x-left.x)/wheelbase;
             rackDirection=rackAge=0;
-            chassis.transform.SetPositionAndRotation(data.spans.Position(player,floor,.018f),data.spans.Rotation(player,heading,floor));
             chassis.gameObject.SetActive(true);chassis.isKinematic=false;
-            chassis.linearVelocity=chassis.transform.forward*speed;
+            chassis.position=data.spans.Position(player,floor,.018f);
+            chassis.rotation=data.spans.Rotation(player,heading,floor);
+            chassis.linearVelocity=chassis.rotation*Vector3.forward*speed;
             motoring=true;Physics.SyncTransforms();
         }
         // A narrow section of service drive 3438 crosses the detailed
@@ -200,7 +202,7 @@ namespace Amherst
                 for(int i=0;i<4&&!Drive10On;i++){
                     var tire=tires[i];
                     bool front=i<2;
-                    var pos=tire.transform.position;
+                    var pos=chassis.position+rot*tire.transform.localPosition;
                     var patch=town.Tile(new Vector2(pos.x,-pos.z));
                     Color32 c=patch?.At(new Vector2(pos.x,-pos.z))??default;
                     bool loose=floor==null&&LooseGround(new Vector2(pos.x,-pos.z),c);
@@ -241,7 +243,7 @@ namespace Amherst
                     if(ImpactHandled(candidate,nose,u))return;
                     speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                 }
-                if(p.y<data.Height(candidate)-1.2f||!Crash8On&&Vector3.Dot(chassis.transform.up,Vector3.up)<.31f){
+                if(p.y<data.Height(candidate)-1.2f||!Crash8On&&Vector3.Dot(chassis.rotation*Vector3.up,Vector3.up)<.31f){
                     Recover();return;
                 }
                 player=candidate;heading=nose;Layer();
