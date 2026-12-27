@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Object=UnityEngine.Object;
@@ -110,6 +111,7 @@ namespace Amherst
             public float Fade=>fade;
             public float Along,Across,OffTime,StopTime;
             int joinedMeet=-1,startWeather=-1;
+            Task<Race23> made23;int madeFor;bool placeDue;
             public float Clock;                                        // of the player's race or timed run
             // timed run
             public int LapNow;public float LapStart,BestLap,LastLap;public bool TimedDone;
@@ -238,7 +240,7 @@ namespace Amherst
             void Unbuild(){
                 if(!Built)return;
                 CarsDrop();DressDrop();
-                race=null;raceFor=int.MinValue;Built=false;Hud.Hide();
+                race=null;made23=null;raceFor=int.MinValue;Built=false;Hud.Hide();
             }
 
             // ---- the race everybody can watch
@@ -253,15 +255,22 @@ namespace Amherst
                 if(raceOwn&&meet==joinedMeet)return;
                 bool fresh=race==null||raceFor!=meet||raceOwn||race.Time>target+2;
                 // Someone who comes near, or a clock that was put on: the cars are where they belong at once. Else they drive there.
-                bool place=race==null||Mathf.Abs(target-lastTarget)>20&&!(meet==raceFor+1&&into<5);
+                placeDue|=race==null||Mathf.Abs(target-lastTarget)>20&&!(meet==raceFor+1&&into<5);
                 lastTarget=target;
                 if(fresh){
-                    race=new Race23(track,Meet23.Seed(meet),false);raceFor=meet;raceOwn=false;
+                    // Working out a race takes some 60 ms, so another thread does it; the cars stay as they are till then.
+                    if(made23==null||madeFor!=meet||made23.IsCompleted&&made23.Result.Time>target+2){
+                        var course=track;int seed=Meet23.Seed(meet);float until=target;
+                        madeFor=meet;
+                        made23=Task.Run(()=>{var r=new Race23(course,seed,false);r.Run(until);return r;});
+                    }
+                    if(!made23.IsCompleted)return;
+                    race=made23.Result;made23=null;raceFor=meet;raceOwn=false;
                     Array.Copy(race.Cars,was,Cars);
                     CarsNewRace();
                 }
                 Advance(target,!fresh&&target-race.Time<1);
-                if(place)CarsPlace();
+                if(placeDue){placeDue=false;CarsPlace();}
             }
 
             void Advance(float target,bool heard){
@@ -355,7 +364,7 @@ namespace Amherst
                 }else g.SetPlace21(at,bearing);
                 Along=along;Across=across;OffTime=StopTime=0;Place=Paid=0;BeatDanny=false;Ended="";
                 Clock=-5;TimedDone=false;LapNow=1;LapStart=0;BestLap=LastLap=0;
-                joinedMeet=meet;
+                joinedMeet=meet;made23=null;
                 Now=State.Count;CardStamp++;
                 if(Timed){race=null;raceOwn=false;}
                 else{
