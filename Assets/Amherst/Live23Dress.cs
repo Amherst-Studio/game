@@ -377,10 +377,9 @@ namespace Amherst
                 var talk=p.cheer>0||p.talked>0||p.driver>=0&&Standing(p.driver^1);
                 var rest=p.clips[talk?(p.driver>=0&&((int)(p.clock/6)&1)!=(p.driver&1)?"gestic_listen_neutral_01":"gestic_talk_relaxed_01"):
                     (p.group+p.driver&1)==0?"idle_neutral_01":"idle_neutral_02"];
-                var walk=p.clips["walk_neutral"];
                 pose.Begin();
                 pose.Add(rest,p.clock*(1+side*.6f)/rest.length,1-p.move);
-                pose.Add(walk,p.clock*1.1f/walk.length,p.move);
+                Folk9Gait.Steady(p.clips,pose,Folk9Pace,p.clock*Folk9Pace/(Folk9Gait.Cycle(p.clips,Folk9Pace)*p.body.ratio),p.move);
                 pose.Apply(p.body);
                 p.rig.body.SetPositionAndRotation(g.GroundPoint(p.at),Quaternion.Euler(0,p.yaw*Mathf.Rad2Deg,0));
             }

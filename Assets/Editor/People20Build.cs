@@ -59,7 +59,7 @@ public static class People20Build
         // 0.7 to 1.7 m/s, as townspeople go; Epic's is made for 2.2 and looks like slow motion below that.
         foreach(var n in new[]{"sit_chair_idle_neutral_01","sit_chair_idle_relaxed_01","cell_phone_talk_01","cell_phone_textmessage","gestic_talk_neutral_01",
             "gestic_talk_relaxed_01","gestic_listen_neutral_01","gestic_listen_accept_02","idle_waiting_01","idle_look_around_01","walk_injured",
-            "idle_neutral_02","idle_neutral_05","idle_breathe_01","sit_chair_idle_look_around","walk_stroll_01","walk_neutral_01","walk_neutral_02","walk_fast_01"})
+            "idle_neutral_02","idle_neutral_05","idle_breathe_01","sit_chair_idle_look_around"})
             for(int g=0;g<2;g++)yield return new Use{name=n,file=Seats+(g==0?"m_":"f_")+n+".fbx",loop=true,gender=g};
         foreach(var u in Gaits())yield return u;
     }
@@ -67,27 +67,6 @@ public static class People20Build
     static IEnumerable<Use> Gaits(){
         foreach(var (n,m,f) in new[]{("walk_slow","m_walk_slow_01","f_walk_slow_01"),("walk_easy","m_walk_neutral","f_walk_fast_01"),("run_easy","m_run_neutral","f_run_neutral")})
             for(int g=0;g<2;g++)yield return new Use{name=n,file=Seats+(g==0?m:f)+".fbx",loop=true,gender=g};
-    }
-    // Brings those walks into a library that is there already, and measures every walk and run again. Needs none of Epic's exports:
-    //   menu Amherst/Measure the walks, or -executeMethod People20Build.WalksBatch
-    [MenuItem("Amherst/Measure the walks")]
-    public static void Walks(){
-        var library=AssetDatabase.LoadAssetAtPath<People20Library>(Out+"library.asset");
-        var uses=Gaits().ToArray();
-        Import(library,uses);
-        var stage=UnityEngine.Object.Instantiate(library.hero.prefab);var rig=stage.GetComponent<People20Rig>();
-        try{
-            library.humanScale=rig.animator.humanScale;
-            var kept=library.clips.Where(c=>!uses.Any(u=>u.name==c.name)).ToList();
-            foreach(var c in kept)if(c.name.StartsWith("walk")||c.name.StartsWith("run"))Steps(rig,c,c.clip.isLooping);
-            library.clips=kept.Concat(uses.Select(u=>Taken(rig,u))).ToArray();
-        }finally{UnityEngine.Object.DestroyImmediate(stage);}
-        EditorUtility.SetDirty(library);AssetDatabase.SaveAssets();
-        Debug.Log($"PEOPLE20 walks measured, {library.clips.Length} clips");
-    }
-    public static void WalksBatch(){
-        try{Walks();EditorApplication.Exit(0);}
-        catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
     }
     static string Find(string name){
         var f=Directory.GetFiles(Work+"Clips",name+".fbx",SearchOption.AllDirectories).OrderBy(x=>x).FirstOrDefault()??throw new Exception("no clip "+name);
@@ -369,6 +348,12 @@ public static class People20Build
     public static void Moves(){
         var library=AssetDatabase.LoadAssetAtPath<People20Library>("Assets/Resources/People20/library.asset");
         Measure(library);EditorUtility.SetDirty(library);AssetDatabase.SaveAssets();
+        Debug.Log($"PEOPLE20 clips measured, {library.clips.Length} clips");
+    }
+    // -executeMethod People20Build.MovesBatch
+    public static void MovesBatch(){
+        try{Moves();EditorApplication.Exit(0);}
+        catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
     }
     static void Import(People20Library library,Use[] uses){
         string biped="Assets/Folk9/skeleton.fbx";

@@ -104,8 +104,6 @@ namespace Amherst
         // The hurt (Rag10Folk.cs) have a walk of their own; for all others none, they use the common ones (Folk9Gait).
         Folk9Clip Folk9Limp(int rig,float pace)=>pace<.8f&&folk9Library.sets[folk9Female[rig]].clips.TryGetValue("walk_injured",out var limp)?limp:null;
         const float Folk9Pace=1.3f,Folk9Jog=3;       // metres a second in the ready-made poses of the mid and far meshes
-        // Everybody keeps one walk of their own for life, in the place of the common slow one (Folk9Library.Set.Walks).
-        static string Folk9Style(Folk f)=>(f.id%3) switch{0=>"walk_stroll_01",1=>"walk_neutral_01",_=>"walk_neutral_02"};
         // The pose behind one frame of the mid and far meshes (same layout as before).
         void Folk9Frame(CastRig person,int slot,int rig,int frame){
             var set=folk9Library.sets[folk9Female[rig]];
@@ -139,12 +137,12 @@ namespace Amherst
             // A ready-made pose has the stride it was made with.
             if(f.near<0)speed=f.jogger?Folk9Jog:Folk9Pace;
             var limp=f.near<0?null:Folk9Limp(f.rig,f.speed);
-            return Mathf.Max(.5f,(limp!=null?limp.cycle:Folk9Gait.Cycle(folk9Library.sets[folk9Female[f.rig]],f.near<0?speed:speed/size,f.near<0?null:Folk9Style(f)))*size);
+            return Mathf.Max(.5f,(limp!=null?limp.cycle:Folk9Gait.Cycle(folk9Library.sets[folk9Female[f.rig]],f.near<0?speed:speed/size))*size);
         }
         void Folk9Assign(int slot,Folk f){
             var s=folk9States[slot];
             s.user=f.id;s.blend=1;s.idle=s.was=null;s.clock=f.look2;
-            s.gait=new Folk9Gait{style=Folk9Style(f),move=f.pace>.3f?1:0,speed=f.vel.magnitude,phase=f.phase};
+            s.gait=new Folk9Gait{move=f.pace>.3f?1:0,speed=f.vel.magnitude,phase=f.phase};
             s.soles.Clear();
         }
         Folk9Clip Folk9Idle(Folk f,Folk9Library.Set set){
@@ -285,10 +283,9 @@ namespace Amherst
         }
         // A leg too short for its spot lifts the heel and keeps the toe there: pushing off from below, or reaching down.
         void Folk9Leg(BodySide side,Vector3 goal,ref Folk9Foot foot,float near,Vector3 right,Vector3 forward,float dt){
-            // The shoe points the way it landed (Folk9Foot.Turn): turned round its toe here, before the heel is lifted.
-            var yaw=Quaternion.AngleAxis(foot.turn,Vector3.up);
-            var rotation=yaw*side.ankle.rotation;
-            Vector3 hip=side.thigh.position,knee=side.knee.position,sole=yaw*(side.ankle.position-side.toe.position),toe=goal-sole,line=hip-toe;
+            var hold=Quaternion.AngleAxis(foot.turn,Vector3.up);
+            var rotation=hold*side.ankle.rotation;
+            Vector3 hip=side.thigh.position,knee=side.knee.position,sole=hold*(side.ankle.position-side.toe.position),toe=goal-sole,line=hip-toe;
             float leg=((knee-hip).magnitude+(side.ankle.position-knee).magnitude)*.999f,want=0;
             if((hip-goal).sqrMagnitude>leg*leg){
                 float far=line.magnitude,shoe=sole.magnitude;
