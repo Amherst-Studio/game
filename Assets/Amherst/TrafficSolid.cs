@@ -188,12 +188,9 @@ namespace Amherst
         void Sound(Neighbor c,int taps,float volume){
             solidHorns++;
             if(hornVoice==null)return;
-            var at=data.spans.Position(c.lane,c.deck,.8f)-Valley.CamPos;
-            float far=at.magnitude;
-            var right=Valley.Cam!=null?Valley.Cam.transform.right:Vector3.right;
-            float pan=far<.5f?0:Mathf.Clamp(Vector3.Dot(at/far,right),-1,1)*.8f;
+            var at=data.spans.Position(c.lane,c.deck,.8f);
             hornVoice.master=Valley.Muted?0:.9f;
-            hornVoice.Honk(volume/(1+far/22),pan,taps,.9f+.2f*Valley.Hash01(c.uid,71));
+            hornVoice.Honk(at,volume,taps,.9f+.2f*Valley.Hash01(c.uid,71));
         }
         // Held up by the player with nothing else to wait for: two taps.
         void SolidWaiting(Neighbor c,float signal,float dt){
