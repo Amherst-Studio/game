@@ -28,6 +28,7 @@ namespace Amherst
         }
         System.Collections.Generic.Dictionary<int,I5aScreen> i5aPages;
         System.Collections.Generic.Dictionary<int,I5aScreen> I5aPages=>i5aPages??=new System.Collections.Generic.Dictionary<int,I5aScreen>{
+            [Valley.PageMissions]=new I5aScreen("I5aActivities",()=>MissionsPage(Valley.PageMissions),I5aActivitiesUpdate),
             [2]=new I5aScreen("I5aJournal",Journal,I5aJournalUpdate),
             [3]=new I5aScreen("AmherstMenus",PauseMenu),
             [Gfx15Page]=new I5aScreen("AmherstMenus",()=>PlayPage(Gfx15Page),I5aGraphicsUpdate)
