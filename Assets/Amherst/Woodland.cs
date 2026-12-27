@@ -240,7 +240,7 @@ namespace Amherst
                     // surveyed peaks, trained branches or planted street trees.
                     if(c.a==10&&meadow&&measured==0&&setback>=12&&trim==0&&tile.houses.Count==0&&
                        (tree.model13==7||tree.model13==8)){
-                        int x=(int)(point.x+10368)/12,z=(int)(point.y+8496)/12;
+                        int x=(int)(point.x+10368)/12,z=Mathf.FloorToInt((point.y+8496)/12f);
                         int form=WoodlandProfile(x,z,true);
                         tree=new Tree(tree,(byte)(form+1));
                     }
