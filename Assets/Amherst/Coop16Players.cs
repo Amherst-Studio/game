@@ -69,6 +69,7 @@ namespace Amherst
             public double passedAt;public float moves,news;    // host: how much of theirs may still be passed on
             public readonly Coop16Track track=new Coop16Track();
             public Vector3 at;public float yaw;          // what is drawn
+            public Switch30Departure Switch30Leaving;
             public CastRig rig;public int rigPerson=-1;
             public Bike29Model Bike29Cycle;
             public float Bike29Spin;
@@ -106,6 +107,7 @@ namespace Amherst
             var g=coop16Guests[id];if(g==null)return;
             if(coop16Seat==id)Coop16GetOut(false);
             if(g.rig!=null&&g.rig.body)Destroy(g.rig.body.gameObject);
+            g.Switch30Leaving?.Dispose();
             if(g.shell)Destroy(g.shell.gameObject);
             if(g.bike)Destroy(g.bike.gameObject);
             if(g.Bike29Cycle?.Bike29Root)Destroy(g.Bike29Cycle.Bike29Root.gameObject);
@@ -191,6 +193,15 @@ namespace Amherst
             // even if the next packet already shows the rider on foot.
             if(g.heard&&Bike29Peer(g)&&!Bike29Riding&&Bike29Actor<0&&(flags&F16Triumph)==0)
                 Bike29Park(g.map,g.heading);
+            if(g.heard&&g.person!=person){
+                // A change of body also marks a teleport for the interpolation buffer, even across a street.
+                g.track.Clear();
+                if(g.rig!=null&&g.rig.body.gameObject.activeInHierarchy){
+                    g.Switch30Leaving?.Dispose();
+                    g.Switch30Leaving=new Switch30Departure(g.rig,g.at,g.yaw);
+                    g.rig=null;
+                }
+            }
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
             g.heard=true;g.flags=flags;g.person=person;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
@@ -240,6 +251,7 @@ namespace Amherst
                 bool late=now-g.last>1.5;
                 if(late&&Time.unscaledTime>coop16LineUntil)Coop16Say(g.name+" is lagging");
                 g.track.Sample(now,out g.at,out g.yaw);
+                if(g.Switch30Leaving!=null&&g.Switch30Leaving.Tick(dt))g.Switch30Leaving=null;
                 Coop16ShowPlayer(g,dt);
             }
             coop16KnifeProps.Finish();

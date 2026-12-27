@@ -131,7 +131,7 @@ namespace Amherst
         }
         void Street13FightTick(float dt){
             street13SinceSwing+=dt;
-            bool can=Feet13&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out;
+            bool can=!Switch30Mask&&Feet13&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out;
             if(Street13PunchPressed()&&can&&street13Swing<0){
                 street13Combo=street13SinceSwing<Street13ComboWindow?street13Combo%3+1:1;
                 street13Swing=0;street13Landed=false;
@@ -170,6 +170,7 @@ namespace Amherst
         }
         void Street13Land(){
             var dir=Direction(bodyAngle);
+            if(Switch30Hit(walker.position+Vector3.up,new Vector3(dir.x,0,-dir.y),0,1.65f))return;
             if(Knife20Drawn){Knife20Land(dir);return;}
             var evHost=Events16Host.Live;
             if(evHost!=null&&evHost.Mugger20OnPlayerHit(this,dir,false,street13Bat?2:1,out var mugAt)){Street13Thump(mugAt);return;}

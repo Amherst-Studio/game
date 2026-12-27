@@ -216,7 +216,10 @@ namespace Amherst
             yield return Coop16Until(()=>coop16On&&coop16.Count==2&&coop16Guests[1].heard,240);
             Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
-            if(!string.IsNullOrEmpty(coop16OnlyIds)){yield return Coop16Stage(6);goto missions;}
+            if(!string.IsNullOrEmpty(coop16OnlyIds)){
+                if(Coop16Plays("switch"))yield return Switch30GuestProbe();
+                yield return Coop16Stage(6);goto missions;
+            }
             yield return Coop16Stage(1);
             yield return Coop16Move();
             yield return Coop16Windows();
@@ -297,7 +300,10 @@ namespace Amherst
             Coop16Check(coop16Waited,"connect",coop16Why);
             if(!coop16On){Coop16Done();yield break;}
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
-            if(!string.IsNullOrEmpty(coop16OnlyIds)){yield return Coop16Stage(6);goto missions;}
+            if(!string.IsNullOrEmpty(coop16OnlyIds)){
+                if(Coop16Plays("switch"))yield return Switch30GuestProbe();
+                yield return Coop16Stage(6);goto missions;
+            }
             yield return Coop16Stage(1);
             yield return Coop16Move();
             yield return Coop16Windows();
@@ -731,6 +737,30 @@ namespace Amherst
                 yield return Coop28Steps("hunt");
             }else{Coop28Aside();yield return Coop16Until(()=>e.State==A13.State.Idle,600);}
             yield return Coop28Result("hunt",hunt);
+        }
+
+        IEnumerator Switch30GuestProbe(){
+            yield return Coop16Stage(1,20);
+            var other=coop16Guests[coop16Client?0:1];
+            int mine=traveler,theirs=other.person;
+            var origin=other.map;
+            int cars=traffic.Count,people=folkAlive;
+            yield return Coop16Stage(2,20);
+            if(coop16Client){
+                Switch30Previous=traveler==1?2:1;
+                var life=Switch30Lives[Switch30Previous]=Switch30Home(Switch30Previous);
+                yield return CastKey(Actions.Legacy(Cmd.Traveler));
+                yield return Coop16Until(()=>traveler!=mine&&!Switch30Transition,16);
+                Coop16Check(coop16Waited&&walking&&(player-life.map).sqrMagnitude<9&&other.person==theirs,
+                    "guest switches and regains control",Switch30Busy().ToString());
+            }else{
+                yield return Coop16Until(()=>other.person!=theirs&&(other.map-origin).sqrMagnitude>30*30,16);
+                Coop16Check(coop16Waited&&traveler==mine&&other.rigPerson==other.person,
+                    "host sees new guest body and position",other.map.ToString());
+                Coop16Check((cars==0||traffic.Count>0)&&(people==0||folkAlive>0),
+                    "host street survives",cars+"/"+traffic.Count+" cars "+people+"/"+folkAlive+" people");
+            }
+            yield return Coop16Stage(3,20);
         }
 
         // One activity, its steps shared: the guest starts it; the two take turns, the host answers

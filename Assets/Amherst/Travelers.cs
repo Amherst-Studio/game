@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Amherst {
     public sealed partial class Homecoming {
         // The Rocketbox source clips are sampled offline (TravelBake). One rig
-        // per person, reparented at the F transition. Only one can be visible.
+        // per person, shared between the walker, driver and local street scenes.
         Transform walker,driver,castStore;
         int traveler;
         float stride,pace,runWeight,idleTime,seatTime;
@@ -135,13 +135,14 @@ namespace Amherst {
                 activePerson.body.gameObject.SetActive(false);
                 activePerson.body.SetParent(castStore,false);
             }
+            Switch30Visible[index]=false;
+            travelers[index].body.localRotation=Quaternion.identity;
             traveler=index;
             CandidoChosen();
             activePerson=travelers[traveler];
             PosePerson(0);
             activePerson.body.gameObject.SetActive(true);
         }
-        void NextTraveler()=>ChooseTraveler((traveler+1)%CandidoRoster);
         internal float PlayerSize=>activePerson?.stature??1;
         void AdvanceStride(float amount,bool running){
             // Per-cycle horizontal travel, measured from the original FBX
@@ -168,7 +169,7 @@ namespace Amherst {
             }
             if(driver.gameObject.activeSelf==walking)driver.gameObject.SetActive(!walking);
             if(walking&&Move10Limp)return;   // the rag doll has them (Move10Rag.cs)
-            rig.body.localPosition=Vector3.zero;
+            rig.body.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
             if(walking){
                 idleTime=Mathf.Repeat(idleTime+dt,rig.idle.duration);
                 if(!walker.gameObject.activeSelf){
@@ -186,6 +187,10 @@ namespace Amherst {
             Attention(rig,dt,stair);
             if(walking){SkipGesture(rig);Hold14(rig,dt);}
             Board18Pose(rig);
+            if(Switch30Lives!=null){
+                if(walking)Switch30Act(traveler,Switch30Weight);
+                else if(Switch30Weight>0)rig.head.rotation=Quaternion.AngleAxis(30*Switch30Weight,Vector3.up)*rig.head.rotation;
+            }
         }
 
         // Yaw, pitch and seconds to hold. Eyes lead a change of attention,

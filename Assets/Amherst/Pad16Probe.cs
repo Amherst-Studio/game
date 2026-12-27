@@ -144,8 +144,9 @@ namespace Amherst
 
             int who=game.Pad16Traveler;
             yield return Pad16WheelAt(Pad16Aim(4,8,false),.35f);
-            yield return Pad16WaitSec(.3f);
-            Pad16Line(game.Pad16Traveler!=who,"next traveler",game.Pad16Traveler,who);
+            float switchEnd=Time.realtimeSinceStartup+14;
+            while(game.Switch30Transition&&Time.realtimeSinceStartup<switchEnd)yield return null;
+            Pad16Line(game.Pad16Traveler!=who,"previous traveler",game.Pad16Traveler,who);
 
             yield return Pad16WheelAt(Pad16Aim(5,8,false),.35f);
             yield return Pad16WaitSec(.5f);
@@ -833,9 +834,9 @@ namespace Amherst
         }
 
         void Pad16Prompts(){
-            string walk=Pad16.Text("Y   CAR     N   TRAVELER     TAB   INSPECT     M   MAP");
-            string car=Pad16.Text("N   TRAVELER      B   CAR      K   PAINT");
-            bool ok=walk.Contains("LB + stick: TRAVELER, INSPECT")&&car=="LB + stick: TRAVELER, CAR, PAINT"
+            string walk=Pad16.Text("Y   CAR     N   SWITCH     TAB   INSPECT     M   MAP");
+            string car=Pad16.Text("N   SWITCH      B   CAR      K   PAINT");
+            bool ok=walk.Contains("LB + stick: SWITCH, INSPECT")&&car=="LB + stick: SWITCH, CAR, PAINT"
                 &&Pad16.Text("X     Request crossing").StartsWith("LB + stick",System.StringComparison.Ordinal)
                 &&Pad16.Text("G   TAKE OVER")=="LB + stick: TAKE OVER";
             if(!ok)Debug.Log("AMHERST pad probe: prompts '"+walk+"' '"+car+"'");

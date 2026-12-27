@@ -499,7 +499,7 @@ namespace Amherst
             SeasonFrame22(dt);
         }
         // Homecoming.Place, after the new position is streamed and posed.
-        void ResetHooks(){
+        void ResetHooks(bool switch30Shared=false){
             WildReset22();
             lastPlayerKnown=false;safeStamp=-9;surfaceAt=new Vector2(1e9f,1e9f);regionClock=0;
             season22?.Reset();
@@ -508,8 +508,8 @@ namespace Amherst
             if(On(Valley.Sys.Light))try{LightReset();}catch(Exception e){Fault(Valley.Sys.Light,e);}
             if(On(Valley.Sys.Night))try{NightReset();}catch(Exception e){Fault(Valley.Sys.Night,e);}
             if(Life21On)Life21Reset("moved");
-            if(On(Valley.Sys.Folk))try{FolkReset();}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            if(On(Valley.Sys.Traffic))try{TrafficReset();}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
+            if(!switch30Shared&&On(Valley.Sys.Folk))try{FolkReset();}catch(Exception e){Fault(Valley.Sys.Folk,e);}
+            if(!switch30Shared&&On(Valley.Sys.Traffic))try{TrafficReset();}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
             if(On(Valley.Sys.CarFeel))try{CarFeelReset();}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
             if(On(Valley.Sys.Audio))try{AudioReset();}catch(Exception e){Fault(Valley.Sys.Audio,e);}
             if(On(Valley.Sys.Play))try{PlayReset();}catch(Exception e){Fault(Valley.Sys.Play,e);}

@@ -51,7 +51,7 @@ namespace Amherst
         }
         // Keys and buttons as bound. A test that does not ask for them gets none.
         bool Guns27Input(Cmd key,Cmd pad,bool tap){
-            if(testing&&!guns27Raw||coop16Menu||Over14()||Pad16.On&&Pad16.Host.pad16Wheel)return false;
+            if(Switch30Mask||testing&&!guns27Raw||coop16Menu||Over14()||Pad16.On&&Pad16.Host.pad16Wheel)return false;
             return tap?Actions.Tap(key)||Actions.Tap(pad):Actions.Held(key)||Actions.Held(pad);
         }
         void Guns27Weapon(float dt){
@@ -85,7 +85,7 @@ namespace Amherst
         // Held while aiming. From the hip the mouse fires on a click, so that a drag still turns the view.
         bool Guns27Trigger(){
             if(guns27Aiming)return Guns27Input(Cmd.Fire,Cmd.PadFire,false);
-            if(testing&&!guns27Raw||coop16Menu||Over14())return false;
+            if(Switch30Mask||testing&&!guns27Raw||coop16Menu||Over14())return false;
             if(Actions.Held(Cmd.PadFire))return true;
             if(Actions.Tap(Cmd.Fire)){guns27Clicking=true;guns27ClickAt=Time.unscaledTime;guns27ClickPoint=Actions.Vector(Cmd.Pointer);}
             if(!guns27Clicking||!Actions.Released(Cmd.Fire))return false;
@@ -119,7 +119,7 @@ namespace Amherst
             Guns27Flash(muzzle);
             Guns27Play(guns27ShotClip,muzzle,1);
             Guns27ShotHeard();       // first: new stars drop phone calls, and a killing is phoned in
-            Guns27Land(hit,dir);
+            if(!Switch30Hit(from,dir,least,hit.kind==0?Guns27Range:hit.distance))Guns27Land(hit,dir);
         }
         void Guns27Land(Guns27Hit hit,Vector3 dir){
             var push=new Vector3(dir.x,0,dir.z).normalized*2.5f;

@@ -17,14 +17,10 @@ namespace Amherst
             if(testing&&Valley.Has("-candidoProbe"))StartCoroutine(CandidoProbeTake());
         }
         IEnumerator CandidoRound(string what,bool reaches){
-            bool seen=false;
-            for(int i=0;i<5;i++){
-                yield return Missions13Press(Key.N);
-                yield return Missions13Wait(.6f);
-                seen|=traveler==3;
-            }
+            // N now returns to the previous traveler. The strip owns the unlock gate.
+            while(Switch30Lives==null)yield return null;
+            bool seen=Switch30Gate(3,Switch30Block.Free)!=Switch30Block.Locked;
             Missions13Check(seen==reaches,what,$"roster {CandidoRoster} seen {seen}");
-            while(traveler!=0){yield return Missions13Press(Key.N);yield return Missions13Wait(.6f);}
         }
         // Walk into something from the side that is away from 'from'.
         IEnumerator CandidoBump(Vector2 at,Vector2 from){

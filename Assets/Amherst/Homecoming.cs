@@ -62,13 +62,15 @@ namespace Amherst
         bool Held(Key key)=>I1Held(Actions.Command(key),key);
         bool I1Tap(Cmd action)=>I1Tap(action,Actions.Legacy(action));
         bool I1Held(Cmd action)=>I1Held(action,Actions.Legacy(action));
-        bool I1Tap(Cmd action,Key key)=>!Coop16Mask(key)&&!Mask14(key)&&
+        bool I1Tap(Cmd action,Key key)=>!Switch30Mask&&!Coop16Mask(key)&&!Mask14(key)&&
             ((testing?castTaps.Contains(key):Actions.Tap(action))||ExtraTap(key));
-        bool I1Held(Cmd action,Key key)=>!Coop16Mask(key)&&!Mask14(key)&&
+        bool I1Held(Cmd action,Key key)=>!Switch30Mask&&!Coop16Mask(key)&&!Mask14(key)&&
             ((testing?castHeld.Contains(key):Actions.Held(action))||ExtraHeld(key));
         static float Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
         void Tell(string message,float seconds=3){toast=message;toastUntil=Time.unscaledTime+seconds;}
         [Serializable] class Progress {
+            public Switch30Life[] lives;
+            public int previous;
             public float x,z,heading;
             public int visited,photos,goal,chapter,layer;
             public bool mute,day;public int weather;
@@ -169,13 +171,13 @@ namespace Amherst
             Progress save=null;
             if(!coop16ServerOn&&U4Save.Get(SaveKey)!=null)save=JsonUtility.FromJson<Progress>(U4Save.Get(SaveKey));
             if(save==null){
-                Jump(0);Navigate(1);Tell("F   Step out    /    N   Traveler    /    B   Car    /    K   Paint",9);
+                Jump(0);Navigate(1);Tell("F   Step out    /    N   Switch / hold to choose    /    B   Car    /    K   Paint",9);
             }else{
                 visited=save.visited;photos=save.photos;chapter=save.chapter;
                 mute=save.mute;clearDay=save.day;weather=Mathf.Clamp(save.weather,0,3);rain=weather==2?1:0;LightingPreset();
-                Place(new Vector2(save.x,save.z),save.heading,save.layer);
+                Switch30PlaceSave(save);
                 if(save.goal>=0&&save.goal<data.stops.Length)Navigate(save.goal);
-                Tell("Welcome back    /    N   Traveler    /    B   Car    /    K   Paint",6);
+                Tell("Welcome back    /    N   Switch / hold to choose    /    B   Car    /    K   Paint",6);
             }
             // Start only after the shaders referenced by the world, car
             // and weather are resident. Keep driving and saving disabled
@@ -196,7 +198,9 @@ namespace Amherst
             }
             StartHooks();
             yield return Crash16Warm();
+            if(!coop16ServerOn)Switch30Load(save);
             ready=true;
+            Switch30Resume(true);
             Coop16Boot();
             if(testing)PlayTests(lightCheck);
         }
@@ -210,6 +214,7 @@ namespace Amherst
             if(!ready||coop16ServerOn)return;
             var p=walking?parked:player;
             var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=clearDay,weather=weather};
+            Switch30Save(save);
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
             U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{
                 person=traveler,concept=!touring,finish=enamel
@@ -373,7 +378,7 @@ namespace Amherst
                 Beside18(side);
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
                 if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and press P by the pond",6);
-                else Tell(Move10On?"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in":"WASD   Walk    /    Shift   Run    /    N   Traveler    /    F   Get in",5);
+                else Tell(Move10On?"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in":"WASD   Walk    /    Shift   Run    /    N   Switch / hold to choose    /    F   Get in",5);
             }else if(BoltwoodBelow==boltwoodParked&&Vector2.Distance(player,parked)<=5){
                 walking=onFootView=false;player=lastPose=parked;floor=parkFloor;heading=parkedHeading;speed=gaze=pitch=0;Navigate(target);
             }else Tell("Return to the car ("+DistanceText(Vector2.Distance(player,parked))+") or press R to bring it here");
@@ -600,6 +605,9 @@ namespace Amherst
             float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:Pace19Even(elapsed)*Time.timeScale);ride19Dt=dt;
             BeginHooks(dt,elapsed);
             Coop16Pre(dt);
+            Switch30ResumeTick(dt);
+            Switch30Input();
+            Switch30Advance(elapsed);
             bool coop16Typed=typing&&Coop16Runs;
             if(page!=1)CloseSearch();
             if(typing){
@@ -618,12 +626,9 @@ namespace Amherst
             if(I1Tap(Cmd.Stats))showStats=!showStats;
             if(page!=0||cleanFrame)inspecting=false;
             coop16Menu=Coop16Runs&&(page!=0||typing||window16);     // in a session menus and windows do not stop the world
-            if((page==0||Coop16Runs)&&!World16Frozen){
+            bool play=(page==0||Coop16Runs)&&!World16Frozen;
+            if(play&&!Switch30Mask){
                 InspectControls();
-                if(I1Tap(Cmd.Traveler)&&!Move10Limp){
-                    if(!walking&&(cruise||Mathf.Abs(speed)>.2f))Tell("Stop to change travelers");
-                    else {NextTraveler();Tell($"Traveler   {traveler+1} / {CandidoRoster}");}
-                }
                 GarageControls();BoltwoodLift();
                 Board18Tick(dt);
                 Bike29Update(dt);
@@ -684,16 +689,21 @@ namespace Amherst
                     bool handTap=!stop&&I1Tap(Cmd.JumpBrake);
                     if(!P1Guided(dt,gas,turn,stop||handTap))P1Drive(gas,turn,stop,gasPulse,turnPulse,handTap);
                 }
-                Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();Bike29Draw();
-                if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
+            if(play){
+                Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();Bike29Draw();
+                if(Time.time>nextSave&&!Switch30Flying){Save();nextSave=Time.time+12;}
+            }
+            Switch30Neighbors(dt);
+            Switch30Camera();
             coop16Menu=false;
             Window16Watch();
             bool live=page==0||Coop16Runs;
             long l13=Load13.Begin();LateHooks(live&&!World16Frozen?dt:0);Load13.End(Load13.Late,l13);
             Coop16Frame(dt);                             // the other players (Coop16.cs)
+            Switch30ParkedCars();
             double startStream=Time.realtimeSinceStartupAsDouble;
-            long m13=Load13.Begin();town.Stream(player);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);
+            long m13=Load13.Begin();town.Stream(Switch30Stream);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);
             double startDraw=Time.realtimeSinceStartupAsDouble;
             FinishWork(startStream,startDraw);
             long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);DriveRecord(elapsed);

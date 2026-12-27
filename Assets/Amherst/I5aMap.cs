@@ -193,6 +193,11 @@ namespace Amherst
         void I5aMapMarks(){
             i5aMarkCount=0;
             var view=i5aView;
+            if(Switch30Lives!=null)for(int i=0;i<CandidoRoster;i++){
+                if(i==traveler)continue;
+                var dot=view.Project(Switch30Lives[i].map);
+                if(view.Inside(dot,-8))I5aDot(dot,7,new Color(.32f,.85f,.78f),Switch30Name(i));
+            }
             if(selection==PinId)I5aDot(view.Project(previewPin.position),7,Gold);
             var mark=view.Project(player);
             if(view.Inside(mark,12)){
