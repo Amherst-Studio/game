@@ -160,6 +160,7 @@ namespace Amherst
             "-drivers23Probe","-collide16Probe",
             "-coop16Probe",
             "-echo17Probe",
+            "-danny27Probe",
             "-rally21Probe",
             "-events16Probe",
             "-live23Probe",

@@ -19,7 +19,7 @@ namespace Amherst
         sealed class Page {
             public int body;
             public byte[] coast;
-            public short[] riverGrade;
+            public short[] riverGrade,streamLevel;
         }
         readonly float[] levels;
         readonly float riverSlope;
@@ -83,6 +83,47 @@ namespace Amherst
             for(int k=0;k<tiles;k++)RiverPage(banks);
             for(int k=0;k<meshes;k++)RiverSector(banks);
             if(stream.ReadByte()!=-1)throw new InvalidDataException("Extra river data");
+
+            using var file=File.OpenRead(Path.Combine(root,"streams.bin"));
+            using var channels=new GZipStream(file,CompressionMode.Decompress);
+            using var flow=new BinaryReader(channels);
+            if(flow.ReadInt32()!=0x314B5242)throw new InvalidDataException("Stream header");
+            int areas=flow.ReadInt32(),patches=flow.ReadInt32();
+            if(areas<1||areas>index.Length||patches<1||patches>areas)
+                throw new InvalidDataException("Stream counts");
+            for(int k=0;k<areas;k++)StreamPage(flow);
+            for(int k=0;k<patches;k++)RiverSector(flow,true);
+            if(channels.ReadByte()!=-1)throw new InvalidDataException("Extra stream data");
+        }
+
+        // Smaller channels descend too quickly for a single river plane.
+        // Levels are signed centimetres above the same local datum as the
+        // terrain. The original road grade and bed are left in place.
+        void StreamPage(BinaryReader reader){
+            int x=reader.ReadInt16()+72,z=reader.ReadInt16()+59;
+            if((uint)x>=Width||(uint)z>=Height||index[x+z*Width]!=null)
+                throw new InvalidDataException("Stream page");
+            const int nodes=Side*Side;
+            var coast=reader.ReadBytes(nodes);
+            var heights=reader.ReadBytes(nodes*2);
+            if(coast.Length!=nodes||heights.Length!=nodes*2)throw new EndOfStreamException("Stream grid");
+            var page=index[x+z*Width]=new Page{coast=new byte[nodes*3],streamLevel=new short[nodes]};
+            Buffer.BlockCopy(heights,0,page.streamLevel,0,heights.Length);
+            for(int i=0;i<nodes;i++)page.coast[i*3+1]=coast[i];
+        }
+
+        float StreamNode(int i,int j){
+            var page=Find(i,j);
+            if(page?.streamLevel==null)throw new InvalidDataException("Missing stream level");
+            return page.streamLevel[Offset(i,j)/3]*.01f;
+        }
+        float StreamHeight(Vector2 p){
+            float x=(p.x+10800)/3,z=(p.y+9300)/3;
+            int i=(int)x,j=(int)z;
+            float u=x-i,v=z-j;
+            float a=StreamNode(i+1,j),b=StreamNode(i,j+1);
+            return u+v<=1 ? StreamNode(i,j)*(1-u-v)+a*u+b*v :
+                StreamNode(i+1,j+1)*(u+v-1)+a*(1-v)+b*(1-u);
         }
 
         void RiverPage(BinaryReader reader){
@@ -111,14 +152,15 @@ namespace Amherst
             }
         }
 
-        void RiverSector(BinaryReader reader){
+        void RiverSector(BinaryReader reader,bool tributary=false){
             int v=reader.ReadInt32(),n=reader.ReadInt32();
             if(v<3||v>65535||n%3!=0||n<3||n>v*9)throw new InvalidDataException("River patch");
             var mesh=new Sector{points=new Vector3[v],indices=new int[n]};
             for(int j=0;j<v;j++){
                 float x=reader.ReadSingle(),south=reader.ReadSingle();
                 if(!float.IsFinite(x+south))throw new InvalidDataException("River position");
-                mesh.points[j]=new Vector3(x,Level(RiverId,south),-south);
+                float y=tributary?StreamHeight(new Vector2(x,south)):Level(RiverId,south);
+                mesh.points[j]=new Vector3(x,y,-south);
             }
             for(int j=0;j<n;j++){
                 int id=reader.ReadUInt16();

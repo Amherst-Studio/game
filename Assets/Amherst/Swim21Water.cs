@@ -13,6 +13,10 @@ namespace Amherst
         internal bool Swim21Level(Vector2 p,out float level){
             level=0;
             int i=(int)((p.x+10800)/3),j=(int)((p.y+9300)/3);
+            if(Find(i,j)?.streamLevel!=null){
+                level=StreamHeight(p);
+                return true;
+            }
             for(int k=0;k<4;k++){
                 int x=i+(k&1),z=j+(k>>1);
                 var page=Find(x,z);

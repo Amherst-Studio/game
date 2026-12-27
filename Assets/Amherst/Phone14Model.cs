@@ -19,11 +19,11 @@ namespace Amherst
         [Serializable] class Part {public string name,group;public float[] pivot,axis;public float openAngle;}
         [Serializable] class Piece {public string part,slot;public int vertexStart,vertexCount,indexStart,indexCount;}
         [Serializable] class Lod {public int vertexOffset,vertexCount,indexOffset,indexCount;public Piece[] submeshes;}
-        [Serializable] class Sheet {public Spec spec;public Seat[] seats;public View playerCamera;public Spot[] handholds,lamps;public Part[] parts;public Lod[] lods;public float[] lodDistances;public int vertexStride;}
+        [Serializable] class Sheet {public int trimOffset;public Spec spec;public Seat[] seats;public View playerCamera;public Spot[] handholds,lamps;public Part[] parts;public Lod[] lods;public float[] lodDistances;public int vertexStride;}
 
         const int Entries=512,Stride=12;
         // What a piece is drawn as.
-        enum Group {Body,Inside,Running,Brake,Left,Right,Glass,Steering,Wheel0,Wheel1,Wheel2,Wheel3,Hub0,Hub1,Hub2,Hub3,Door0,Door1,Door2,Pane0,Pane1,Pane2,Count}
+        enum Group {Body,Inside,Running,Brake,Left,Right,Cabin,Glass,DriverPane,Steering,Wheel0,Wheel1,Wheel2,Wheel3,Hub0,Hub1,Hub2,Hub3,Door0,Door1,Door2,Pane0,Pane1,Pane2,Trim0,Trim1,Trim2,Count}
         static readonly string[] wheelNames={"wheel_fr","wheel_fl","wheel_rr","wheel_rl"};
         // The doors a passenger uses: front right, rear right, rear left.
         static readonly string[] doorNames={"fr","rr","rl"};
@@ -41,10 +41,12 @@ namespace Amherst
         Vector3 steeringAt,steeringAxis=Vector3.back;
         float radius=.36f;
         Material plain,running,brake,left,right,clear;      // clear: the panes seen from the seats
+        Material upholstery;
+        Texture2D hide,grain,polish;
         Texture2D colours,finish,glow,coats18;
         float runningNow=-1;int brakeNow=-1,leftNow=-1,rightNow=-1;
         // Set by the game each frame.
-        public bool shown,inside,braking,blinkLeft,blinkRight;
+        public bool driverWindowDown,shown,inside,braking,blinkLeft,blinkRight;
         public float travel,steer,wheelTurn,night;
         public Matrix4x4 pose;
         Matrix4x4 was,bodyWas;float travelWas,steerWas;bool had,leant;
@@ -133,7 +135,7 @@ namespace Amherst
         Group Where(Piece p,Part part,int level,float x,float y,float z,List<Vector3> stops){
             bool pane=p.slot=="glass"||p.slot=="glass_dark"||p.slot=="glass_band";
             if(level<2)for(int i=0;i<3;i++)if(p.part=="door_"+doorNames[i]||p.part=="door_"+doorNames[i]+"_in"||p.part=="window_"+doorNames[i])return (pane?Group.Pane0:Group.Door0)+i;
-            if(pane)return Group.Glass;
+            if(pane)return p.part=="window_fl"?Group.DriverPane:Group.Glass;
             for(int i=0;i<4;i++){if(p.part==wheelNames[i])return Group.Wheel0+i;if(p.part==wheelNames[i]+"_hub")return Group.Hub0+i;}
             if(p.part=="steering"&&level==0)return Group.Steering;
             switch(p.slot){
@@ -175,6 +177,38 @@ namespace Amherst
             RenderTexture.active=was;RenderTexture.ReleaseTemporary(small);UnityEngine.Object.Destroy(t);
             return c;
         }
+        // Optional near-cabin extension. Per-corner UVs keep seams off the shared body palette.
+        // Three length-prefixed PNGs follow the UVs: base colour, tangent normal and URP mask.
+        void LoadCabin(byte[] data,int at){
+            Texture2D Read(string label,bool linear){
+                int size=BitConverter.ToInt32(data,at);at+=4;
+                if(size<=0||size>data.Length-at)throw new InvalidDataException("incomplete "+label);
+                var bytes=new byte[size];Buffer.BlockCopy(data,at,bytes,0,size);at+=size;
+                var map=new Texture2D(2,2,TextureFormat.RGBA32,true,linear){
+                    name=name+" "+label,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear,anisoLevel=4};
+                if(!ImageConversion.LoadImage(map,bytes,true)){
+                    UnityEngine.Object.Destroy(map);throw new InvalidDataException("invalid "+label);
+                }
+                return map;
+            }
+            hide=Read("cabin colour",false);
+            grain=Read("cabin normal",true);
+            polish=Read("cabin finish",true);
+            upholstery=Valley.NewMaterial("FabricLit");
+            upholstery.name=name+" interior";
+            upholstery.SetColor("_BaseColor",Color.white);
+            upholstery.SetTexture("_BaseMap",hide);
+            upholstery.SetTexture("_BumpMap",grain);
+            upholstery.SetFloat("_BumpScale",1);
+            upholstery.EnableKeyword("_NORMALMAP");
+            upholstery.EnableKeyword("_METALLICSPECGLOSSMAP");
+            upholstery.EnableKeyword("_OCCLUSIONMAP");
+            upholstery.SetTexture("_MetallicGlossMap",polish);
+            upholstery.SetTexture("_OcclusionMap",polish);
+            upholstery.SetFloat("_OcclusionStrength",1);
+            upholstery.SetFloat("_Smoothness",1);
+        }
+
         void Build(Sheet sheet,byte[] data,Color paint){
             // In linear light, like the colours in the file. Darker shades of the paint stay darker by the same share.
             Color own=FilePaint(sheet,data),mine=paint.linear;
@@ -222,7 +256,8 @@ namespace Amherst
             }
             levels=new Level[sheet.lods.Length];
             if(sheet.lodDistances?.Length>=levels.Length)reach=sheet.lodDistances;
-            int triangles=0;
+            int triangles=0,trimFaces=0;
+            if(sheet.trimOffset>0)LoadCabin(data,checked(sheet.trimOffset+sheet.lods[0].indexCount*4));
             for(int q=0;q<levels.Length;q++){
                 var lod=sheet.lods[q];
                 var v=new float[lod.vertexCount*Stride];Buffer.BlockCopy(data,lod.vertexOffset,v,0,v.Length*4);
@@ -238,18 +273,26 @@ namespace Amherst
                         var group=Where(piece,part,q,x+pivot.x,y+pivot.y,z+pivot.z,stops);
                         bool turns=group>=Group.Steering;      // these stay about their own pivot
                         int door=group>=Group.Pane0?group-Group.Pane0:group>=Group.Door0?group-Group.Door0:-1;
-                        int cell=Cell(piece.slot,c,dirt);
+                        int uvAt=sheet.trimOffset+t*4;
+                        bool mapped=q==0&&upholstery!=null&&BitConverter.ToUInt16(data,uvAt)!=0;
+                        if(mapped){
+                            group=door<0?Group.Cabin:Group.Trim0+door;
+                            trimFaces++;
+                        }
+                        int cell=mapped?0:Cell(piece.slot,c,dirt);
                         var b=made[(int)group]??=new Builder();
                         // Swapping two axes mirrors the space: the corners go the other way round, or every face looks inward.
                         for(int turn=0;turn<3;turn++){
                             int k=turn==0?0:3-turn;
-                            long key=(long)ids[t+k]*Entries+cell;
+                            uint coord=mapped?BitConverter.ToUInt32(data,uvAt+k*4):0;
+                            long key=mapped?((long)ids[t+k]<<32)|coord:(long)ids[t+k]*Entries+cell;
                             if(!b.seen.TryGetValue(key,out int at)){
                                 int i=ids[t+k]*Stride;
                                 b.seen[key]=at=b.p.Count;
                                 var p=new Vector3(v[i],v[i+2],v[i+1]);
                                 b.p.Add(door>=0?p+pivot-hinge[door]:turns?p:p+pivot);b.n.Add(new Vector3(v[i+3],v[i+5],v[i+4]));
-                                b.uv.Add(new Vector2((cell+.5f)/Entries,.5f));
+                                b.uv.Add(mapped?new Vector2((coord&65535)/65535f,(coord>>16)/65535f)
+                                               :new Vector2((cell+.5f)/Entries,.5f));
                             }
                             b.ids.Add(at);
                         }
@@ -262,6 +305,7 @@ namespace Amherst
                     var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+q+" "+(Group)g};
                     if(b.p.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
                     mesh.SetVertices(b.p);mesh.SetNormals(b.n);mesh.SetUVs(0,b.uv);mesh.SetTriangles(b.ids,0,true);
+                    if(g==(int)Group.Cabin||g>=(int)Group.Trim0)mesh.RecalculateTangents();
                     mesh.UploadMeshData(true);levels[q].mesh[g]=mesh;
                 }
             }
@@ -285,6 +329,7 @@ namespace Amherst
             plain=Make(Resources.Load<Material>("FleetPaint"));plain.SetTexture("_ClearCoatMap",coats18);
             running=Make(template);brake=Make(template);left=Make(template);right=Make(template);
             about=$"{triangles} triangles near, {palette.Count} colours";
+            if(upholstery!=null)about+=$", {trimFaces} textured cabin faces, {hide.width}px";
         }
 
         // ------------------------------------------------------------ drawing
@@ -314,6 +359,7 @@ namespace Amherst
                 if(!leant){bodyWas=body;leant=true;}
                 Put(set[(int)Group.Body],plain,cast,body,bodyWas);
                 Put(set[(int)Group.Inside],plain,false,body,bodyWas);
+                Put(set[(int)Group.Cabin],upholstery,false,body,bodyWas);
                 Put(set[(int)Group.Running],running,false,body,bodyWas);
                 Put(set[(int)Group.Brake],brake,false,body,bodyWas);
                 Put(set[(int)Group.Left],left,false,body,bodyWas);
@@ -332,9 +378,11 @@ namespace Amherst
                     var swing=Matrix4x4.TRS(hinge[i],Quaternion.AngleAxis(hingeAngle[i]*open[i],hingeAxis[i]),Vector3.one);
                     var swung=Matrix4x4.TRS(hinge[i],Quaternion.AngleAxis(hingeAngle[i]*openWas[i],hingeAxis[i]),Vector3.one);
                     Put(set[(int)Group.Door0+i],plain,cast,body*swing,bodyWas*swung);
+                    Put(set[(int)Group.Trim0+i],upholstery,false,body*swing,bodyWas*swung);
                     Pane(set[(int)Group.Pane0+i],glass,body*swing);
                 }
                 Pane(set[(int)Group.Glass],glass,body);
+                if(!driverWindowDown)Pane(set[(int)Group.DriverPane],glass,body);
             }
             bodyWas=inside?pose:motion.Body(in pose);was=pose;travelWas=travel;steerWas=steer;
             for(int i=0;i<3;i++)openWas[i]=open[i];
@@ -351,7 +399,7 @@ namespace Amherst
         }
         public void Release(){
             if(levels!=null)foreach(var l in levels)if(l!=null)foreach(var m in l.mesh)if(m!=null)UnityEngine.Object.Destroy(m);
-            foreach(var m in new UnityEngine.Object[]{plain,running,brake,left,right,clear,colours,finish,glow,coats18})if(m!=null)UnityEngine.Object.Destroy(m);
+            foreach(var m in new UnityEngine.Object[]{plain,running,brake,left,right,clear,upholstery,hide,grain,polish,colours,finish,glow,coats18})if(m!=null)UnityEngine.Object.Destroy(m);
             levels=null;
         }
     }
@@ -393,6 +441,7 @@ namespace Amherst
             if(modelFor14!=car.color){modelFor14=car.color;modelKey14=ModelKey14(body14,Friends14.All[-1-car.color]);}
             if(!models14.TryGetValue(modelKey14,out var m)||m==null)return false;
             Blink14(out m.blinkRight,out m.blinkLeft);
+            m.driverWindowDown=driverId14==Danny14;
             m.shown=true;m.inside=aboard14;m.pose=pose;m.motion.Step(in pose,body14.wheelbase,Valley.Dt);m.travel=car.traveled;m.braking=car.braking;
             m.night=Mathf.Max(Valley.Night,Valley.Rain>.3f?.45f:0);
             m.wheelTurn=wheelTurn14;m.steer=Mathf.Clamp(wheelTurn14*.36f,-32,32);
