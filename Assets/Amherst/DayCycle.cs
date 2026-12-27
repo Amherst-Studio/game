@@ -121,7 +121,7 @@ namespace Amherst
             float night=1-Ramp(-10,1,el);
             float dusk=1-Ramp(0,10,Mathf.Abs(el-1));
 
-            bool byDay=el>Amherst.LightRig.MoonUp;
+            bool byDay=el>-2.5f;
             rig.Set(sunAt,moonAt,el,grey,Mathf.Max(shower,mist),daySnap,gfx15.gi>0);
 
             // Exponential fog with the density and colour of the terrain sample on a fair day.
