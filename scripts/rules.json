@@ -8,7 +8,6 @@
   "Assets/Amherst/Street13Fight.cs": 1
  },
  "drawing": {
-  "Assets/Amherst/ApproachPaint.cs": 1,
   "Assets/Amherst/BendLeaves.cs": 1,
   "Assets/Amherst/Board18.cs": 6,
   "Assets/Amherst/Crash8Fx.cs": 1,
@@ -19,8 +18,6 @@
   "Assets/Amherst/Fleet.cs": 3,
   "Assets/Amherst/Grass18.cs": 1,
   "Assets/Amherst/Homes16.cs": 1,
-  "Assets/Amherst/JunctionApproach.cs": 1,
-  "Assets/Amherst/Lots10.cs": 1,
   "Assets/Amherst/Missions13Hud.cs": 1,
   "Assets/Amherst/Neighborhood.cs": 4,
   "Assets/Amherst/PaneBatch.cs": 1,
