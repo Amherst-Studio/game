@@ -566,7 +566,7 @@ namespace Amherst {
             Shops12Publish(built);
             if(built.near){
                 FabricWearAttach(go,mesh,built);
-                SeasonRoofRead22(built,mesh,go.transform.position);
+                if(host?.season22!=null)try{SeasonRoofRead22(built,mesh,go.transform.position);}catch(System.Exception e){host.SeasonFault22(e);}
                 live.front22=built.fronts22;
                 live.near=go;live.nearMesh=mesh;live.groups=built.groups;live.lights=built.lights;live.floors=FabricFloors(built);live.bounds=box;
                 FabricStand(live);
@@ -1049,7 +1049,7 @@ namespace Amherst {
                         outVerts[vertex++]=FabricVertex.Make(p,(sbyte)raw[nrm+v*3],(sbyte)raw[nrm+v*3+1],(sbyte)raw[nrm+v*3+2],
                             BitConverter.ToUInt16(raw,col+v*2),new Vector2(BitConverter.ToInt16(raw,uv+v*4)*.01f,BitConverter.ToInt16(raw,uv+v*4+2)*.01f));
                     }
-                    if(near&&FrontSite22.Enabled)FrontShell22(built,built.slots[s],building,ground,paneFrom,ri);
+                    if(near&&FrontSite22.Reading)try{FrontShell22(built,built.slots[s],building,ground,paneFrom,ri);}catch(System.Exception e){FrontSite22.Fail(e);}
                     if(walked)for(int t=paneFrom;t+2<index;t+=3)
                         NoteFloor(built,key,ground,outVerts[(int)outIndex[t]],outVerts[(int)outIndex[t+1]],outVerts[(int)outIndex[t+2]]);
                     if(set.slots[built.slots[s]].EndsWith("glass"))HomePanes(built,key,building,ground,paneFrom,ri);
@@ -1086,7 +1086,7 @@ namespace Amherst {
                     list.Add(pose);
                     if(!near)continue;
                     var piece=set.kits[code/32];
-                    if(FrontSite22.Enabled)FrontKit22(built,piece,BitConverter.ToUInt16(raw,bld+i*2),datum,pose);
+                    if(FrontSite22.Reading)try{FrontKit22(built,piece,BitConverter.ToUInt16(raw,bld+i*2),datum,pose);}catch(System.Exception e){FrontSite22.Fail(e);}
                     bool glazed=HomeGlazed(piece.name);
                     if(!glazed&&!piece.name.StartsWith("door_"))continue;
                     int home=BitConverter.ToUInt16(raw,bld+i*2);

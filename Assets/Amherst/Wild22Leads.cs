@@ -62,7 +62,7 @@ namespace Amherst
                     next = (next + 1) % folks.Length;
                     var f = folks[i];
                     if (!f.alive || f.state != FolkState.Walking || f.jogger || f.rag != null ||
-                        f.partner >= 0 || Valley.Hash01(f.id & 65535, 227) > .17f ||
+                        (f.wear & (Dog22|Child22|Worker22)) != 0 || f.partner >= 0 || Valley.Hash01(f.id & 65535, 227) > .17f ||
                         Has(f, StreetKit.Item.Umbrella) || Has(f, StreetKit.Item.Tote)) continue;
                     int free = -1;
                     for (int j = 0; j < dogs.Length; j++)
@@ -112,7 +112,7 @@ namespace Amherst
                     dog.reveal = Mathf.Min(1, dog.reveal + dt * 2);
                 }
                 float d2 = Valley.CamDistance2(dog.feet);
-                if (d2 > 105 * 105 || !Valley.Visible(dog.feet, 3)) continue;
+                if (Valley.Headless || d2 > 105 * 105 || !Valley.Visible(dog.feet, 3)) continue;
                 float scale = WildEase22((105 - Mathf.Sqrt(d2)) / 35) * WildEase22(dog.reveal);
                 Vector3? hand = null;
                 if (tethered)

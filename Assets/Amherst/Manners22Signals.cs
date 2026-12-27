@@ -26,7 +26,7 @@ namespace Amherst
         partial void ClearManners22(){
             MannersEmpty22();
             System.Array.Clear(nearby22,0,nearby22.Length);
-            if(Valley.Headless)return;
+            if(Valley.Headless || coop16ServerOn)return;
             if(wail22!=null){wail22.Stop();wail22.volume=0;}
             if(vehicles22!=null)return;
             vehicles22=new Manners22Vehicles();
@@ -76,7 +76,7 @@ namespace Amherst
             lamps22=null;vehicles22?.Dispose();vehicles22=null;
         }
         bool LooseService22(int flags){
-            if(!manners22 || vehicles22==null || (flags&2)==0)return false;
+            if(!mannersLive22 || vehicles22==null || (flags&2)==0)return false;
             int role=(flags>>4)&7;
             return role==(int)Job22.Bus || role==(int)Job22.Fire || role==(int)Job22.Tractor;
         }
@@ -151,7 +151,7 @@ namespace Amherst
         // Use the exact matrix handed to the fleet, before other systems append
         // parked cars, race opponents and co-op guests to town.passing.
         void LateManners22(float dt){
-            if(!manners22 || vehicles22==null || Valley.Headless)return;
+            if(!mannersLive22 || vehicles22==null || Valley.Headless)return;
             long mark=StartCost22();
             vehicles22.Begin();drawnSignals22=0;
             foreach(var batch in lamps22)batch.count=0;
@@ -159,7 +159,7 @@ namespace Amherst
             for(int i=0;i<traffic.Count && !hiddenTraffic;i++){
                 var c=traffic[i];
                 ref var m=ref c.manners22;
-                if(!m.Special && !m.Priority && m.blink==0 && m.flash<=0 && m.arm<=0)continue;
+                if(c.duty22!=Duty22.None || !m.Special && !m.Priority && m.blink==0 && m.flash<=0 && m.arm<=0)continue;
                 Vector3 world=c.pose22.GetColumn(3);
                 float d=(world-Valley.CamPos).sqrMagnitude;
                 if(m.Priority && c.crash8==0 && d<nearest){call=c;nearest=d;}

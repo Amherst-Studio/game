@@ -218,7 +218,7 @@ namespace Amherst
         void CloseStall22(Folk f,int id,Vector2 p)
         {
             if (coop16Client || !AtStall22(f,id,p)) return;
-            if (f.rag!=null || f.hurt || !Hidden22(f.map,2)) { Release22(f,id); return; }
+            if (Interrupted22(f) || !Hidden22(f.map,2)) { Release22(f,id); return; }
             int index=System.Array.IndexOf(folks,f);
             if (index>=0) FolkRemove(index);
         }
@@ -337,6 +337,13 @@ namespace Amherst
                     if (car.flash22) blinkMask22|=left?1:2;
                 }
             }
+            if (coop16Client && coop16CarsHeard && !hiddenTraffic)
+                for (int i=0;i<coop16CarCount;i++)
+                {
+                    ref var c=ref coop16Cars[i];
+                    if (LooseCoach22(c) && Valley.Visible(c.at,7))
+                        draw22.Coach(Matrix4x4.TRS(c.at,c.turn,Vector3.one),false,left);
+                }
             foreach (var f in folks)
             {
                 if (!f.alive || f.rag!=null || (f.wear & (Dog22|Parcel22))==0) continue;
@@ -390,8 +397,11 @@ namespace Amherst
             draw22.Flush();
         }
 
-        // The clock packet has ample room. Old receivers ignore the optional
-        // tail. Car role and alternating lamps use spare bits of the car flags.
+        readonly byte[] carRoles22=new byte[Coop16CarsMost];
+        bool LooseCoach22(in Coop16Car c) => RoutineOn22 && draw22!=null && draw22.layers>0 &&
+            (c.flags&2)!=0 && (c.duty&7)==(int)Duty22.Bus;
+
+        // The clock packet has ample room. Old receivers ignore the optional tail.
         void SendClock22(Net16Writer w)
         {
             using var sample=Measure22();

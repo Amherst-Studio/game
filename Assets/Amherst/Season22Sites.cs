@@ -187,9 +187,17 @@ namespace Amherst
         }
 
         // A decal must not bridge a change in grade or climb a sidewalk.
+        bool Asphalt22(Vector2 p){
+            int paving=town.Paving(p);
+            if(paving>=0)return paving==1;
+            var tile=town.Tile(p);
+            if(tile?.roadIds==null)return false;
+            var road=data.Nearest(tile,p);
+            return road.distance<=road.width;
+        }
         bool Fits(Vector3 at,Vector3 offset){
             var p=Map(at+offset);
-            return Dry(p)&&town.Paving(p)!=2&&Mathf.Abs(data.Height(p)-at.y-offset.y)<.012f;
+            return Dry(p)&&Asphalt22(p)&&Mathf.Abs(data.Height(p)-at.y-offset.y)<.012f;
         }
 
         void Place(Tile tile,Vector2 centre,ref Site s){
@@ -224,7 +232,7 @@ namespace Amherst
             if(town.Paving(road.point+side*edge)==1)return;
             var lip=road.point+side*(edge-.32f);
             var street=town.Tile(lip);
-            if(street?.roadIds==null||!Dry(lip)||town.Paving(lip)==2)return;
+            if(street?.roadIds==null||!Dry(lip)||!Asphalt22(lip))return;
             var match=data.Nearest(street,lip);
             if(match.id!=road.id||match.distance<edge-.9f)return;
             float a=data.Height(lip-axis*1.7f),b=data.Height(lip+axis*1.7f);
@@ -249,7 +257,7 @@ namespace Amherst
             s.width=s.low?.69f+.24f*h:.44f+.34f*h;
             s.length=1.05f+.88f*Seed(centre,26);
             var point=s.low?track:lip-side*(s.width-.19f);
-            if(!Dry(point)||town.Paving(point)==2)return;
+            if(!Dry(point)||!Asphalt22(point))return;
             var wet=town.SeasonGround22(point,out var n);
             if(n.y<.9985f)return;
             s.poolUp=n;

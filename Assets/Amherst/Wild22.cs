@@ -277,8 +277,8 @@ namespace Amherst
             catch (Exception error)
             {
                 wildFault22 = true;
+                FeatureFault22("wild22",error);
                 WildDispose22();
-                Debug.LogException(error);
             }
         }
     }

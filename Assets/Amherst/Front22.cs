@@ -20,8 +20,8 @@ namespace Amherst {
             if(coop16On)for(int i=0;i<coop16Guests.Length;i++)
                 if(Coop16Player(i,out var guest,out _)&&(guest-p).sqrMagnitude<radius*radius)return true;
             float near=Mathf.Min(8,radius);
-            for(int i=0;i<Valley.WalkerCount;i++)
-                if((Valley.Walkers[i].map-p).sqrMagnitude<near*near)return true;
+            foreach(int i in NearPeople22(p,near))
+                if((folks[i].map-p).sqrMagnitude<near*near)return true;
             return false;
         }
     }
@@ -46,10 +46,14 @@ namespace Amherst {
             frontLampCount22=0;frontLamps22=null;frontHits22=null;frontLast22=null;
         }
         void FrontError22(Exception e){
-            frontFault22=true;FrontRelease22();Valley.Disable("front22",e.Message);Debug.LogException(e);
+            frontFault22=true;FrontSite22.Fail(e);Homecoming.FeatureFault22("front22",e);FrontRelease22();
         }
         void FrontDraw22(Camera cam){
-            if(!FrontSite22.Enabled||frontFault22||host==null||Valley.Headless)return;
+            if(frontFault22||host==null||Valley.Headless)return;
+            if(!FrontSite22.Reading){
+                if(FrontSite22.failure!=null)FrontError22(FrontSite22.failure);
+                return;
+            }
             frontFrame22=default;frontLampCount22=0;
             long start=frontTiming22?Clock.GetTimestamp():0,bytes=frontTiming22?GC.GetAllocatedBytesForCurrentThread():0;
             try{

@@ -12,10 +12,39 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        // A stop passenger and a courier both use Doing.Bus. Only the
+        // ordinary waiting crowd may switch to another activity.
+        static bool Assigned22(Folk f) => (f.wear & (Child22|Worker22))!=0 && f.act==Doing.Bus;
+        bool Protected22(int slot,Folk f) => Assigned22(f) || Talking22(slot,f) || f.seasonJump22>0 ||
+            mannersLive22 && f.act==Doing.Bus && f.state==FolkState.Crossing;
+        bool mirroredCrowd22;
+        static bool Interrupted22(Folk f) => f.rag!=null || f.hurt || f.pinned || f.flee>0 || f.bump>0 || f.gawk>0;
+        bool Talking22(int slot,Folk f) => memory22!=null && !mutedView22 &&
+            (current22.scene!=null && (current22.a==slot || current22.b==slot) ||
+             f.gestureId22==f.id && f.gestureUntil22>Valley.Time);
+
         // The activities calendar already persists the number of midnights, including
         // time skipped during a job. Monday is zero. No wall clock or extra save.
         bool? routineEnabled22;
         bool RoutineOn22 => routineEnabled22 ??= StreetLife && !Valley.Off("routine22");
+        internal static void FeatureFault22(string name,Exception error)
+        {
+            if (Valley.Off(name)) return;
+            Valley.Disable(name,error.Message);
+            Debug.LogException(error);
+        }
+        void RoutineFault22(Exception error)
+        {
+            routineEnabled22=false;
+            FeatureFault22("routine22",error);
+            Unlink22();
+            if (folks!=null) foreach (var f in folks)
+                if (f!=null && f.alive && Assigned22(f)) Release22(f,f.id);
+            foreach (var c in traffic) if (c.duty22!=Duty22.None)
+            {
+                c.duty22=Duty22.None; c.flash22=false; c.pull22=0;
+            }
+        }
         internal bool CpuKerbs22 => RoutineOn22 && (coop16ServerOn || Valley.Headless);
         static float Range22(float d2) => d2<78*78 ? 1 : Mathf.SmoothStep(1,0,(Mathf.Sqrt(d2)-78)/17);
         int routineGuestDay22, routineFallbackDay22;
@@ -178,7 +207,7 @@ namespace Amherst
         // alone cannot see, and the rendered furniture of the resident cell.
         bool Clear22(Vector2 p, float radius)
         {
-            if (!town.Resident(Cell(p)) || town.KerbsideBarrier(p,radius) ||
+            if (!town.Resident(Cell(p)) || town.KerbsideBarrier(p,radius) || town.Paving(p)==1 && !town.KerbsideDriveway(p) ||
                 (RoadNear(p,out var r) && r.distance <= r.width + radius) ||
                 town.Blocked(p,radius) || town.InBuilding(p) || ParkedAt(p,radius) ||
                 town.KerbsideTrunk(p,radius+.18f) || (kerbside != null && kerbside.RoutineSolid22(p))) return false;
@@ -203,7 +232,7 @@ namespace Amherst
                 for (int i=0; i<folks.Length; i++)
                 {
                     var f = folks[i];
-                    if (!f.alive || f.rag != null || f.pinned || f.lead >= 0 || f.partner >= 0 ||
+                    if (!f.alive || Interrupted22(f) || Protected22(i,f) || f.lead >= 0 || f.partner >= 0 ||
                         f.state != FolkState.Walking || (f.wear & Special22) != 0) continue;
                     float d = (f.map-FolkEye).sqrMagnitude;
                     if (d > far && Hidden22(f.map,3)) { far = d; take = i; }

@@ -257,7 +257,7 @@ namespace Amherst
                 int want=Mathf.RoundToInt(busy*(1+3*Valley.Hash01(stop.pole.x,stop.pole.y,(int)h+5)));
                 want=Mathf.Min(want,2);
                 int here=0;
-                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].act==Doing.Bus&&(folks[i].map-stop.pole).sqrMagnitude<30)here++;
+                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].act==Doing.Bus&&!Assigned22(folks[i])&&(folks[i].map-stop.pole).sqrMagnitude<30)here++;
                 for(int k=0;k<9&&here<want;k++){
                     var p=stop.pole+away*(.55f+k/3*.7f)+along*((k%3-1)*(1.4f)+(Valley.Hash01(stop.pole.x,stop.pole.y,k)-.5f)*.3f);
                     if(!Hidden(p)||!StreetRoom(p)||FolkOnRoad(p))continue;
@@ -322,7 +322,7 @@ namespace Amherst
                 for(int k=0;k<folks.Length;k++){
                     var f=folks[k];
                     if(!f.alive||f.state!=FolkState.Standing||folkWalks.Kind(f.map)!=FolkWalks.None||Cell(f.map)!=key)continue;
-                    if(RoutineOn22&&(f.wear&Worker22)!=0&&f.act==Doing.Bus)continue;
+                    if(Protected22(k,f))continue;
                     if(!Valley.Visible(data.World(f.map,1),1.5f)||(f.map-eye).sqrMagnitude>40*40)FolkRemove(k);
                     else{f.state=FolkState.Walking;f.act=Doing.None;f.pace=0;f.think=0;}
                 }

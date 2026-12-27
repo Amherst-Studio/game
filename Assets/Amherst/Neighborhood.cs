@@ -801,7 +801,7 @@ namespace Amherst
             if(tile.surfaces!=null){
                 block.walks=tile.surfaces.walks;
                 ShopsRead(block,tile.surfaces);
-                if(FrontSite22.Enabled&&!Valley.Headless&&block.shops!=null)block.front22=FrontGlass22(tile.surfaces);
+                if(FrontSite22.Reading&&!Valley.Headless&&block.shops!=null)try{block.front22=FrontGlass22(tile.surfaces);}catch(System.Exception e){FrontError22(e);}
                 MakeLandmark(block.root.transform,"Landmarks",tile.surfaces,out block.details,out block.detailSlots);
                 block.glassIndex=Array.IndexOf(block.detailSlots,5);
                 tile.surfaces=null;

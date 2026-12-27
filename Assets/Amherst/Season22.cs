@@ -7,7 +7,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        Season22 season22;
+        internal Season22 season22;
         bool seasonMeasure22;
         long seasonTicks22,seasonBytes22,seasonPeak22,seasonHopTicks22;
         int seasonFrames22,seasonSoaked22,seasonDodges22;
@@ -15,15 +15,18 @@ namespace Amherst
             if(!Season22.Enabled)return;
             try{
                 season22=new Season22(data,town);
-                season22.Init();
+                if(!coop16ServerOn)season22.Init();
                 seasonMeasure22=Valley.Has("-season22Probe");
                 Debug.Log("AMHERST season22 ready");
             }catch(Exception e){SeasonFault22(e);}
         }
-        void SeasonFault22(Exception e){
+        internal void SeasonFault22(Exception e){
+            FeatureFault22("season22",e);
+            if(folkReady)foreach(var f in folks){
+                f.lift-=f.seasonLift22;
+                f.seasonJump22=f.seasonLift22=0;
+            }
             SeasonDispose22();
-            Debug.LogException(e);
-            Valley.Disable("season22",e.Message);
         }
         void SeasonDispose22(){
             var old=season22;season22=null;
@@ -95,9 +98,10 @@ namespace Amherst
                 if(!coop16On||coop16Client||!folkReady||season22.water<.06f||Mathf.Abs(velocity)<2.4f)return;
                 var map=Season22.Map(at);
                 if((map-player).sqrMagnitude>Coop16Full*Coop16Full)return;
-                int k=0;
-                while(k<folks.Length&&(!folks[k].alive||(folks[k].map-map).sqrMagnitude>7*7))k++;
-                if(k==folks.Length)return;
+                bool nearby=false;
+                foreach(int k in NearPeople22(map,7))
+                    if((folks[k].map-map).sqrMagnitude<=7*7){nearby=true;break;}
+                if(!nearby)return;
             }
             float v=Mathf.Abs(velocity);
             var side=new Vector3(forward.z,0,-forward.x);
@@ -150,8 +154,8 @@ namespace Amherst
             if(!folkReady)return;
             float reach=Season22.Reach(v,depth);
             var p=Season22.Map(hit);var side=Season22.Map(outward);
-            bool mirrored=coop16Client&&coop16FolkHeard&&!coop16FolkLocal;
-            for(int i=0;i<folks.Length;i++){
+            bool mirrored=TalkMirrored22;
+            foreach(int i in NearPeople22(p,reach)){
                 var f=folks[i];
                 if(!f.alive||f.rag!=null||f.pinned||f.state==FolkState.Sitting)continue;
                 var gap=f.map-p;
@@ -161,11 +165,12 @@ namespace Amherst
                 if(town.InBuilding(p+gap*.5f)||Mathf.Abs(data.Height(f.map)+f.lift-hit.y)>.58f)continue;
                 // The first drops reach the walker ahead of the main sheet.
                 f.seasonOwner22=f.id;f.seasonWet22=Valley.Time+3.6f+.46f*Mathf.Sqrt(d)/reach;seasonSoaked22++;
-                if(mirrored||f.bump>0||f.flee>0)continue;
+                if(mirrored||Interrupted22(f)||Assigned22(f)||Talking22(i,f)||f.act==Doing.Phone||
+                    f.state==FolkState.Waiting||f.state==FolkState.Crossing)continue;
                 var away=gap.normalized;
                 var dest=f.map+away*.46f;
                 if(!season22.Dry(dest)||town.Blocked(dest,.23f)||town.InBuilding((dest+f.map)*.5f)||FolkBumps(f.map,dest)||
-                    folkWalks.Kind(dest)==FolkWalks.None||town.Paving(dest)==1)continue;
+                    folkWalks.Kind(dest)==FolkWalks.None||town.Paving(dest)==1||FolkOnRoad(dest))continue;
                 f.seasonJump22=.42f;f.seasonLift22=0;f.seasonAway22=away;
                 seasonDodges22++;
             }
@@ -175,8 +180,7 @@ namespace Amherst
         bool SeasonJump22(Folk f,float dt){
             if(f.seasonOwner22!=f.id||f.seasonJump22<=0||dt<=0)return false;
             long began=seasonMeasure22?Clock22.GetTimestamp():0;
-            f.lift-=f.seasonLift22;f.seasonLift22=0;
-            if(f.rag!=null||f.pinned||f.bump>0||f.flee>0){f.seasonJump22=0;return false;}
+            if(Interrupted22(f)||Assigned22(f)||f.state==FolkState.Crossing){f.seasonJump22=0;return false;}
             if(f.seasonWet22-Valley.Time>3.6f){
                 f.vel=default;f.pace=0;
                 if(seasonMeasure22)seasonHopTicks22+=Clock22.GetTimestamp()-began;
@@ -197,7 +201,7 @@ namespace Amherst
             if(!coop16ServerOn&&walking&&!Valley.FirstPerson&&!TriumphRiding&&!Coop16Riding&&!aboard14&&activePerson?.head)
                 season22.Plume(activePerson.head.position+Valley.PlayerForward*.16f,Valley.PlayerForward,0,false);
             if(!folkReady)return;
-            for(int i=0;i<folks.Length;i++){
+            foreach(int i in NearPeople22(season22.eye,32)){
                 var f=folks[i];
                 if(!f.alive||f.rag!=null||(season22.eye-f.map).sqrMagnitude>32*32)continue;
                 if(f.seasonOwner22==f.id&&f.seasonWet22>Valley.Time&&f.seasonWet22-Valley.Time<=3.6f)
@@ -220,7 +224,8 @@ namespace Amherst
             w.Byte(22);w.Byte(Mathf.RoundToInt(water*255));w.Byte(Mathf.RoundToInt(drain*255));
         }
         internal void ReadFilm(Net16.Net16Reader r){
-            if(r.Left!=3||r.Byte()!=22)return;
+            if(r.Left<3||r.Data[r.At]!=22)return;
+            r.Byte();
             hostWater=r.Byte()/255f;hostDrain=r.Byte()/255f;hostFor=.3f;
         }
         internal void WetClothes(Vector3 feet,float remaining){

@@ -10,7 +10,23 @@ namespace Amherst
         const int PlayerPass22=-22;
         readonly Solid8Shape[] nearby22=new Solid8Shape[96];
         int surveys22;
-        bool Passing22(Neighbor c,int id)=>manners22 && (id!=PlayerPass22 || !walking) && c.manners22.move==Move22.Pass &&
+        // Gather during the existing path pass. Only these vehicles can
+        // request room or be passed. A school stop never qualifies.
+        readonly Neighbor[] requests22=new Neighbor[PoolCars];
+        int requestCount22;
+        static bool Courier22(Neighbor c)=>c.duty22==Duty22.Mail || c.duty22==Duty22.Delivery;
+        void RequestRoom22(Neighbor c){
+            ref var m=ref c.manners22;
+            if(c.ride14 || c.crash8!=0 || c.gone)return;
+            if(m.Priority || m.job==Job22.Delivery || m.move==Move22.Merge || m.move==Move22.GiveWay || Courier22(c))
+                requests22[requestCount22++]=c;
+        }
+        bool Unloading22(Neighbor c){
+            if(!Courier22(c))return c.manners22.job==Job22.Delivery && c.manners22.move==Move22.Dwell;
+            var r=rounds22[(int)c.duty22-1];
+            return r.car==c && r.HasCar && r.parked;
+        }
+        bool Passing22(Neighbor c,int id)=>mannersLive22 && (id!=PlayerPass22 || !walking) && c.manners22.move==Move22.Pass &&
             c.manners22.passing==id && c.manners22.delay<=0;
 
         // Reject stale blocks, drop-offs, unpaved edges, buildings and parked
@@ -45,15 +61,20 @@ namespace Amherst
                 Overlap(p,dir,length,width,player,dir,.85f,.85f))return true;
             if(coop16On)for(int k=1;k<coop16Guests.Length;k++){
                 var g=coop16Guests[k];
+                if(g==null)continue;
                 if(g.here && g.heard && (g.flags&F16Parked)!=0 && (g.parkedMap-p).sqrMagnitude<16)return true;
                 if(g.here && g.heard && (g.flags&F16Riding)==0 && (g.map-p).sqrMagnitude<64 &&
                     Overlap(p,dir,length,width,g.map,dir,5.2f,2.4f))return true;
             }
             for(int i=0;i<traffic.Count;i++){
                 var o=traffic[i];
-                if(o!=c && o.deck==c.deck && (o.lane-p).sqrMagnitude<64 &&
+                if(o!=c && o.deck==c.deck && (o.lane-p).sqrMagnitude<144 &&
                     Overlap(p,dir,length,width,o.lane,o.Facing,BodyLength(o),BodyWidth(o)))return true;
             }
+            // The stock limit tests the straight step, before our lateral shift.
+            if(c.deck==null)for(int i=0;i<Collide16Movers;i++)
+                if(Collide16State(i,out var map,out var forward,out _,out float l,out float w) &&
+                    Overlap(p,dir,length,width,map,forward,l,w))return true;
             for(int i=0;i<Valley.WalkerCount && i<Valley.Walkers.Length;i++){
                 var q=Valley.Walkers[i].map;
                 if((q-p).sqrMagnitude<25 && Overlap(p,dir,length,width,q,dir,.95f,.95f))return true;
@@ -105,7 +126,7 @@ namespace Amherst
                 !Straight22(c,at,pathPoint,pathDir,Mathf.Min(PathSteps-1,Mathf.CeilToInt((distance+6)/PathStep))))return false;
             var goal=c.lane+f*distance;
             if(!RoadNear(goal,out var road) || road.id!=c.road.id || road.distance>road.width)return false;
-            float curb=road.width-Vector2.Dot(goal-road.point,r)-BodyWidth(c)*.5f-.23f;
+            float curb=CurbRoom22(road,goal,r,BodyWidth(c)*.5f);
             if(!bus){
                 for(int i=0;i<lifeStops.Count;i++)if((goal-lifeStops[i].pole).sqrMagnitude<12*12)return false;
             }
@@ -121,7 +142,7 @@ namespace Amherst
             }else if(van){
                 // Leave half a wheel's width at the right, the van still
                 // occupying the travel lane. A follower must actually go round.
-                side=Mathf.Clamp(curb,.12f,.52f);
+                side=Mathf.Min(curb,.52f);
                 if(!Pocket22(c,goal,side,false))return false;
             }else{
                 // A broad paved driveway mouth must fit both axles; a single
@@ -151,7 +172,9 @@ namespace Amherst
                 if(v.sqrMagnitude>48*48)continue;
                 float a=Vector2.Dot(v,f);
                 if(Mathf.Abs(Vector2.Dot(v,r))>2.15f || a>7 || a< -Mathf.Max(7,o.speed*2.6f+6))continue;
-                if(a< -8 && o.speed<.45f && !o.manners22.Priority)continue;
+                // A stationary queue cannot back up to grant a larger gap.
+                if(a<0 && o.speed<.45f && Vector2.Dot(f,o.forward)>.9f &&
+                    !Overlap(at,f,BodyLength(c)+.4f,BodyWidth(c),o.lane,o.Facing,BodyLength(o),BodyWidth(o)))continue;
                 return false;
             }
             return !Obstacle22(c,at+f*3,f);
@@ -214,11 +237,12 @@ namespace Amherst
                 }
             }else {m.blocked=0;if(!c.playerAhead)m.asked=false;}
             if(!sample || m.move!=Move22.Lane)return;
-            for(int i=0;i<traffic.Count;i++){
-                var o=traffic[i];
+            for(int i=0;i<requestCount22;i++){
+                var o=requests22[i];
                 if(o==c || o.deck!=c.deck || o.crash8!=0 || o.ride14)continue;
                 ref var b=ref o.manners22;
-                bool unloading=b.job==Job22.Delivery && (b.move==Move22.Dwell || b.move==Move22.Approach);
+                bool stoppedVan=Unloading22(o);
+                bool unloading=stoppedVan || b.job==Job22.Delivery && b.move==Move22.Approach;
                 if(!b.Priority && b.move!=Move22.Merge && b.move!=Move22.GiveWay && !unloading)continue;
                 v=o.lane-c.lane;
                 if(v.sqrMagnitude>62*62)continue;
@@ -228,10 +252,13 @@ namespace Amherst
                     ahead*alignment< -7 && junction>26 && c.speed>2 && !c.held && surveys22<2 &&
                     Straight22(c,at,pathPoint,pathDir,7)){
                     surveys22++;
-                    float right=1.26f;
-                    if(!Pocket22(c,c.lane+f*12,right,false)){
-                        right=.68f;
-                        if(!Pocket22(c,c.lane+f*12,right,false))continue;
+                    var bay=c.lane+f*12;
+                    if(!RoadNear(bay,out var road) || road.id!=c.road.id)continue;
+                    float right=Mathf.Min(1.26f,CurbRoom22(road,bay,r,BodyWidth(c)*.5f));
+                    if(right<.45f)continue;
+                    if(!Pocket22(c,bay,right,false)){
+                        right*=.6f;
+                        if(right<.45f || !Pocket22(c,bay,right,false))continue;
                     }
                     m.move=Move22.GiveWay;m.target=right;m.passing=o.uid;m.delay=.55f;m.dwell=0;
                     return;
@@ -245,7 +272,7 @@ namespace Amherst
                     m.offer=.32f;m.offerCap=Mathf.Sqrt(5.4f*Mathf.Max(0,room-13.5f));
                     m.cap=Mathf.Min(m.cap,m.offerCap);
                 }
-                if((b.job==Job22.Delivery && b.move==Move22.Dwell || m.Priority && b.move==Move22.GiveWay) &&
+                if((stoppedVan || m.Priority && b.move==Move22.GiveWay) &&
                     ahead<24 && side<2){
                     float want=Mathf.Min(-1.35f,side-(BodyWidth(c)+BodyWidth(o))*.5f-.61f);
                     Pass22(c,at,o.uid,o.lane,ahead,want,junction);
@@ -295,7 +322,7 @@ namespace Amherst
                     }
                     break;
                 case Move22.Merge:
-                    if(m.delay>0 || !MergeRoom22(c)){m.cap=0;break;}
+                    if(m.delay>0 || m.shift!=0 && !MergeRoom22(c)){m.cap=0;break;}
                     m.next=c.traveled+(m.job==Job22.Bus?65:170);m.seeking=false;
                     Back22(ref m);m.delay=0;
                     break;
@@ -306,14 +333,15 @@ namespace Amherst
                     else if(m.passing==PlayerPass22)m.obstacle=shellMap;
                     float ahead=Vector2.Dot(m.obstacle-c.lane,c.forward);
                     m.cap=Mathf.Min(m.cap,m.delay>0 && c.speed<.5f?0:m.Priority?8.2f:4.8f);
-                    bool gone=other==null && m.passing!=PlayerPass22;
+                    bool gone=m.passing!=PlayerPass22 && (other==null || other.gone || other.crash8!=0 || other.ride14);
                     bool moving=m.passing==PlayerPass22?walking || Mathf.Abs(speed)>1:
-                        other!=null && !m.Priority && other.speed>1;
+                        other!=null && !m.Priority && (other.speed>1 || !Unloading22(other));
                     // Abandon an uncommitted pass if the obstruction moves.
                     // Alongside it, wait for room instead of cutting across it.
                     if(ahead< -7 || ahead>30 || gone || (m.obstacle-c.lane).sqrMagnitude>36*36 ||
                         (moving || m.dwell>10) && (ahead>7 || MergeRoom22(c)))Back22(ref m);
-                    else if(m.dwell>10)m.cap=0;
+                    // Alongside a stationary van, keep creeping until the rear clears.
+                    else if(m.dwell>10)m.cap=Mathf.Min(m.cap,1.5f);
                     break;
                 }
                 case Move22.GiveWay:{

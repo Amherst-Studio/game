@@ -61,7 +61,7 @@ namespace Amherst
             public bool Driver => duty == Duty22.Mail || duty == Duty22.Delivery;
             public bool HasCar => car != null && car.uid == uid && car.duty22 == duty;
             public bool HasWorker => worker != null && worker.alive && worker.id == person &&
-                (worker.wear & (Driver ? Worker22 : Child22)) != 0;
+                worker.act==Doing.Bus && (worker.wear & (Driver ? Worker22 : Child22)) != 0;
         }
         readonly Round22[] rounds22 = {new Round22(Duty22.Refuse),new Round22(Duty22.Bus),
             new Round22(Duty22.Mail),new Round22(Duty22.Delivery)};
@@ -133,6 +133,9 @@ namespace Amherst
 
         // Service the right side only. Approach and stop must lie on the same
         // way. Avoid intersections, overpasses, parking bays and highway lanes.
+        static float CurbRoom22(Match road,Vector2 lane,Vector2 right,float halfWidth) =>
+            Mathf.Max(0,road.width-Vector2.Dot(lane-road.point,right)-halfWidth-.23f);
+
         bool Locate22(Vector2 p,Duty22 job,out Stop22 s)
         {
             s=default;
@@ -159,7 +162,7 @@ namespace Amherst
             }
             var lane=data.LanePoint(r.id,s.centre,d)+side*SideOffset(street);
             if (job == Duty22.Mail || job == Duty22.Delivery)
-                s.pull=Mathf.Clamp(r.width-Vector2.Dot(lane-s.centre,side)-1.27f,0,1.65f);
+                s.pull=Mathf.Min(CurbRoom22(r,lane,side,1.04f),1.65f);
             if (ParkedHitsCar(lane+side*s.pull,d,job == Duty22.Bus ? 12 : 6,2.65f)) return false;
             return true;
         }
@@ -301,7 +304,8 @@ namespace Amherst
             for (int i=0;i<traffic.Count;i++)
             {
                 var c=traffic[i];
-                if (c.ride14 || c.crash8!=0 || c.inStream || c.duty22!=Duty22.None) continue;
+                if (c.ride14 || c.crash8!=0 || c.inStream || c.duty22!=Duty22.None ||
+                    mannersLive22 && (c.manners22.job!=Job22.Car || c.manners22.move!=Move22.Lane)) continue;
                 float d=(c.lane-player).sqrMagnitude;
                 if (d>far && Hidden22(c.lane,9)) { far=d; spare=i; }
             }
@@ -323,7 +327,7 @@ namespace Amherst
             if (spare == -2) return false;
             // prefill skips only the distance/view restriction (already checked
             // above), retaining TrafficLife's lane, junction and spacing tests.
-            var car=SpawnAt(data.roads[s.road],s.step,to,start,true,false);
+            var car=SpawnAt(data.roads[s.road],s.step,to,start,true,false,round.duty);
             if (car==null) return false;
             var duty=round.duty;
             Folk primary=null, companion=null;
@@ -340,8 +344,6 @@ namespace Amherst
                     companion=PlaceFolk22(p,s.centre,wear,.82f);
             }
             if (spare>=0) { traffic.RemoveAt(spare); retiredCars++; }
-            car.duty22=duty;
-            car.manners22.job=Job22.Car;car.manners22.seeking=false; // One role per car.
             car.grow22=hidden?1:0;
             car.type=round.Driver ? Cars18.Van : Cars18.BoxTruck;
             car.color=duty==Duty22.Refuse ? 1 : duty==Duty22.Delivery ? 2 : 0;
@@ -359,7 +361,7 @@ namespace Amherst
             if (f==null || !f.alive || f.id!=id || (f.wear & (Child22|Worker22))==0) return;
             f.wear &= ~(Worker22|Parcel22);
             if (f.act==Doing.Bus) f.act=Doing.None;
-            if (f.rag!=null || f.hurt) return;
+            if (Interrupted22(f)) return;
             f.clock=0; f.jogger=false; f.speed=1.25f;
             if (f.state==FolkState.Standing) { f.act=Doing.None; f.state=FolkState.Walking; f.think=0; }
         }
@@ -450,7 +452,7 @@ namespace Amherst
                 r.elapsed+=dt;
                 if (!r.HasCar || !traffic.Contains(r.car) || r.car.crash8!=0 || r.car.gone ||
                     r.car.road.id!=r.stop.road || r.car.curving || !town.Resident(Cell(r.stop.centre)) ||
-                    ((r.worker!=null || r.duty==Duty22.Bus) && (!r.HasWorker || r.worker.rag!=null || r.worker.hurt)) ||
+                    ((r.worker!=null || r.duty==Duty22.Bus) && (!r.HasWorker || Interrupted22(r.worker))) ||
                     (!r.parked && (r.elapsed>80 || !Due22(r.duty,now))))
                 {
                     EndRound22(r); continue;
@@ -544,6 +546,7 @@ namespace Amherst
                 want=r.stop.pull*Mathf.SmoothStep(0,1,1-left/16);
                 if (ParkedHitsCar(car.lane+RoutineRight22(car.forward)*want,car.forward,6,2.4f)) want=0;
             }
+            if (car.crash8Past!=0 || car.crash8Swerve!=0 || car.crash8Blend!=default) want=0;
             car.pull22=Mathf.MoveTowards(car.pull22,want,metres*.2f);
             car.lane+=RoutineRight22(car.forward)*car.pull22;
         }
@@ -558,6 +561,11 @@ namespace Amherst
         bool RoutineFoot22(Folk f,float dt)
         {
             using var sample=Measure22();
+            if ((f.wear & Worker22)!=0 && (f.act!=Doing.Bus || Interrupted22(f)))
+            {
+                Release22(f,f.id);
+                return false;
+            }
             if ((f.wear & Worker22)==0 || f.grow22<1) WeatherStep22(f,dt);
             if ((f.wear & Dog22)!=0)
             {

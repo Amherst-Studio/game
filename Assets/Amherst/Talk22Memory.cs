@@ -48,6 +48,9 @@ namespace Amherst
         void TalkForget22(int slot)
         {
             if (memory22 == null || (uint)slot>=TalkSlots22) return;
+            if (current22.scene!=null && (current22.a==slot || current22.b==slot)) current22=default;
+            if (interrupted22.scene!=null && (interrupted22.a==slot || interrupted22.b==slot)) interrupted22=default;
+            if (prompt22==slot) prompt22=-1;
             memory22.people[slot] = default;
             Array.Clear(memory22.seen,slot*TalkDeeds22,TalkDeeds22);
         }
@@ -65,7 +68,8 @@ namespace Amherst
             }
             if (!folkReady || folks==null || slot>=folks.Length) return false;
             var f=folks[slot];
-            if (f==null || !f.alive || f.rag!=null) return false;
+            if (f==null || !f.alive || f.rag!=null || Assigned22(f) || f.seasonJump22>0 ||
+                f.state==FolkState.Crossing || f.state==FolkState.Waiting) return false;
             map=f.map; yaw22=f.heading;
             return true;
         }
@@ -163,7 +167,7 @@ namespace Amherst
 
         Word TalkWorld22(float now)
         {
-            int day=memory22.weekday;
+            int day=RoutineOn22 ? (RoutineDay22+1)%7 : memory22.weekday;
             bool gameDay=(Talk16MissionRunning && missions13.Now?.Id=="gameday") || (day==6 && Valley.Hour>=9 && Valley.Hour<19);
             return TalkSky22(Valley.Hour,Valley.Weather,Valley.Rain,day,gameDay) |
                 TalkPlayer22(Feet13,TriumphRiding,Mathf.Abs(speed)>18 || !street13Other && !touring,
@@ -192,8 +196,14 @@ namespace Amherst
         // the crowd. Directed attention is private to the person being bothered.
         internal void TalkDeed22(Word deed,int directed=-1)
         {
+            if (memory22==null) return;
+            try { RecordDeed22(deed,directed); }
+            catch (Exception error) { TalkFault22(error); }
+        }
+        void RecordDeed22(Word deed,int directed)
+        {
             var m=memory22;
-            if (m==null || (deed & TalkBook22.Deeds)!=deed || deed==0 || ((ulong)deed & ((ulong)deed-1))!=0 || !Talk16Alive) return;
+            if ((deed & TalkBook22.Deeds)!=deed || deed==0 || ((ulong)deed & ((ulong)deed-1))!=0 || !Talk16Alive) return;
             int index=TalkIndex22(deed);
             float now=Valley.Time;
             var e=new Sighting22 { deed=deed, place=player, time=now, serial=++m.serial };

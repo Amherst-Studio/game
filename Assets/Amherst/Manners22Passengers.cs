@@ -23,7 +23,7 @@ namespace Amherst
         }
 
         void MannersBus22(int uid,Vector2 lane,Vector2 facing,Vector2 pole,float elapsed){
-            if(!manners22||uid==0||!folkReady||!StreetLife||coop16Client||!On(Valley.Sys.Folk))return;
+            if(!mannersLive22||uid==0||!folkReady||!StreetLife||coop16Client||!On(Valley.Sys.Folk))return;
             var right=new Vector2(-facing.y,facing.x);
             var door=lane+facing*1.30f+right*1.05f;
             int pick=-1;
@@ -53,7 +53,7 @@ namespace Amherst
             v.elapsed=elapsed;
             if(v.slot>=0){
                 var f=folks[v.slot];
-                if(!f.alive||f.id!=v.person||f.rag!=null||f.act!=Doing.Bus||f.state!=FolkState.Crossing)v.slot=-1;
+                if(!f.alive||f.id!=v.person||Interrupted22(f)||f.act!=Doing.Bus||f.state!=FolkState.Crossing)v.slot=-1;
                 else if(v.insideCabin&&elapsed>=12){FolkRemove(v.slot);v.slot=-1;mannersBoarded22++;}
             }
             if(elapsed<5.5f||elapsed>5.8f||v.boarding||v.slot>=0)return;
@@ -63,10 +63,10 @@ namespace Amherst
             float best=4.65f*4.65f;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.state!=FolkState.Standing||f.act!=Doing.Bus||f.rag!=null||f.hurt||
+                if(!f.alive||f.state!=FolkState.Standing||f.act!=Doing.Bus||Assigned22(f)||Interrupted22(f)||Talking22(i,f)||f.seasonJump22>0||
                    Has(f,StreetKit.Item.Umbrella)||(f.map-pole).sqrMagnitude>30||Vector2.Dot(f.map-v.door,right)<.65f)continue;
                 float d=(f.map-v.step).sqrMagnitude;
-                if(d>=best||folkWalks.Kind(f.map)!=FolkWalks.Walk||!MannersAisle22(in v,f.map,i))continue;
+                if(d>=best||folkWalks.Kind(f.map)!=FolkWalks.Walk||FolkOnRoad(f.map)||town.Paving(f.map)==1||!MannersAisle22(in v,f.map,i))continue;
                 best=d;chosen=i;
             }
             if(chosen<0)return;
@@ -86,7 +86,7 @@ namespace Amherst
                 var origin=v.door+facing*(k==0?0:k==1?.95f:-.95f);
                 for(int j=0;j<10;j++){
                     var p=origin+v.right*(.85f+j*.40f);
-                    if(folkWalks.Kind(p)!=FolkWalks.Walk||FolkOnRoad(p)||!StreetRoom(p))continue;
+                    if(folkWalks.Kind(p)!=FolkWalks.Walk||FolkOnRoad(p)||town.Paving(p)==1||!StreetRoom(p))continue;
                     if(!MannersAisle22(in v,p,-1))break;
                     v.walk=p;return true;
                 }
@@ -121,7 +121,7 @@ namespace Amherst
             if(walking&&!coop16ServerOn&&(parked-p).sqrMagnitude<2.6f*2.6f)return false;
             if(coop16On)for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
-                if(!g.here||!g.heard)continue;
+                if(g==null||!g.here||!g.heard)continue;
                 if((g.flags&F16Parked)!=0&&(g.parkedMap-p).sqrMagnitude<2.6f*2.6f)return false;
                 if((g.flags&F16Riding)==0&&(g.map-p).sqrMagnitude<((g.flags&F16Walking)!=0?.65f*.65f:2.6f*2.6f))return false;
             }
@@ -135,7 +135,8 @@ namespace Amherst
         }
 
         bool MannersPassenger22(int index,Folk f,float dt){
-            if(!manners22||f.state!=FolkState.Crossing||dt<=0)return false;
+            if(f.state!=FolkState.Crossing||dt<=0)return false;
+            if(!mannersLive22){f.act=Doing.None;return false;}
             long mark=StartCost22();
             bool moved=MannersFootStep22(index,f,dt);
             EndCost22(mark);
@@ -174,6 +175,8 @@ namespace Amherst
                 mannersAlighted22++;
                 return true;
             }
+            // Lost the visit on reset. The ordinary crossing finishes at v.walk.
+            f.act=Doing.None;
             return false;
         }
     }

@@ -221,7 +221,7 @@ namespace Amherst
             }
         }
         partial void TrafficLate(float dt){
-            LateManners22(dt);
+            if(mannersLive22)try{LateManners22(dt);}catch(Exception e){MannersFault22(e);}
             if(hornVoice!=null)hornVoice.master=Valley.Muted?0:.9f;
         }
     }

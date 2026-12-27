@@ -89,6 +89,51 @@ namespace Amherst
             n.alarm |= d2 < radius * radius && (Mathf.Abs(velocity) > .65f || d2 < 4 * 4);
         }
 
+        // Shared by the post-simulation queries. Reuse slots, not copies of
+        // actors. Wrapped cells only add candidates, callers test exact range.
+        sealed class Nearby22
+        {
+            readonly int[] head=new int[256], next, hits;
+            readonly int size;
+            internal int frame=-1;
+            internal Nearby22(int capacity,int size)
+            {
+                next=new int[capacity]; hits=new int[capacity]; this.size=size;
+            }
+            internal void Reset()
+            {
+                System.Array.Clear(head,0,head.Length);
+                frame=Valley.Frame;
+            }
+            static int CellIndex(int x,int y) => (x&15)+16*(y&15);
+            int Bin(float x) => Mathf.FloorToInt(x/size);
+            internal void Add(int i,Vector2 at)
+            {
+                int k=CellIndex(Bin(at.x),Bin(at.y));
+                next[i]=head[k]; head[k]=i+1;
+            }
+            internal System.ReadOnlySpan<int> Find(Vector2 at,float radius)
+            {
+                int n=0, x1=Bin(at.x+radius), y1=Bin(at.y+radius);
+                for(int y=Bin(at.y-radius);y<=y1;y++)
+                for(int x=Bin(at.x-radius);x<=x1;x++)
+                    for(int j=head[CellIndex(x,y)];j!=0;j=next[j-1]) hits[n++]=j-1;
+                return new System.ReadOnlySpan<int>(hits,0,n);
+            }
+        }
+        readonly Nearby22 peopleNear22=new Nearby22(FolkCapacity,16);
+        readonly Nearby22 carsNear22=new Nearby22(Valley.Cars.Length,64);
+        System.ReadOnlySpan<int> NearPeople22(Vector2 p,float radius)
+        {
+            if (!folkReady) return default;
+            if (peopleNear22.frame!=Valley.Frame)
+            {
+                peopleNear22.Reset();
+                for(int i=0;i<folks.Length;i++) if(folks[i].alive) peopleNear22.Add(i,folks[i].map);
+            }
+            return peopleNear22.Find(p,radius);
+        }
+
         WildNotice22 WildSense22(Vector2 p, bool deer)
         {
             var n = new WildNotice22 { closest = float.PositiveInfinity };
@@ -104,14 +149,19 @@ namespace Amherst
                     WildApproach22(ref n, p - guest.map, guest.speed, Direction(guest.heading),
                         (guest.flags & F16Walking) != 0, (guest.flags & F16Horn) != 0, night, deer);
                 }
-            for (int i = 0; i < Valley.CarCount; i++)
+            if (carsNear22.frame!=Valley.Frame)
+            {
+                carsNear22.Reset();
+                for(int i=0;i<Valley.CarCount;i++) carsNear22.Add(i,Valley.Cars[i].map);
+            }
+            foreach (int i in carsNear22.Find(p,deer?110:26))
             {
                 ref var car = ref Valley.Cars[i];
                 if (!car.upper) WildApproach22(ref n, p - car.map, car.speed, WildMap22(car.forward), false, false, night, deer);
             }
-            for (int i = 0; i < Valley.WalkerCount; i++)
+            foreach (int i in NearPeople22(p,deer?24:12))
             {
-                ref var f = ref Valley.Walkers[i];
+                var f = folks[i];
                 float d2 = (p - f.map).sqrMagnitude;
                 if (d2 >= (deer ? 24 * 24 : 12 * 12) || f.vel.sqrMagnitude <= 5.5f) continue;
                 n.alarm = true;

@@ -220,7 +220,7 @@ namespace Amherst
             return SpawnAt(road,step,to,p,prefill,false)!=null;
         }
         // Put one car on a lane if the spot is clear and cannot be watched.
-        Neighbor SpawnAt(Road road,int step,int to,Vector2 p,bool prefill,bool streamed){
+        Neighbor SpawnAt(Road road,int step,int to,Vector2 p,bool prefill,bool streamed,Duty22 duty=Duty22.None){
             int from=to-step;
             if(traffic.Count>=PoolCars||from<0||from>=road.points.Length||to<0||to>=road.points.Length)return null;
             Vector2 a=road.points[from],b=road.points[to];
@@ -261,14 +261,15 @@ namespace Amherst
             foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-car.lane).sqrMagnitude<12*12)return null;
             car.speed=car.startSpeed=streamed?10:7;
             car.deck=data.spans.ForRoad(car.lane,road.id);
-            SpawnManners22(car);
+            car.duty22=duty;
+            if(duty==Duty22.None)try{SpawnManners22(car);}catch(System.Exception e){MannersFault22(e);}
             traffic.Add(car);spawnedCars++;
-            if(manners22)FarmLine22(car);
+            if(mannersLive22)try{FarmLine22(car);}catch(System.Exception e){MannersFault22(e);}
             return car;
         }
         // After a teleport the streets are already busy.
         void FillStreets(){
-            ResetManners22();
+            try{ResetManners22();}catch(System.Exception e){MannersFault22(e);}
             traffic.Clear();town.passing.Clear();
             spawnClock=densityClock=0;
             streamClock=0;
@@ -293,7 +294,7 @@ namespace Amherst
                    car.stuck>35&&(!seen&&d>30*30||car.stuck>90)){
                     traffic.RemoveAt(i);retiredCars++;continue;
                 }
-                if(!seen&&d>60*60&&!car.inStream&&d>farthest){farthest=d;spare=i;}
+                if(!seen&&d>60*60&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
             }
             if(spare>=0&&spare<traffic.Count&&traffic.Count>trafficTarget){traffic.RemoveAt(spare);retiredCars++;}
         }
@@ -626,7 +627,7 @@ namespace Amherst
             if((densityClock-=dt)<=0){densityClock=1;trafficTarget=StreamTarget(DensityTarget());if(coop16On){Coop16CountCars();trafficTarget=Mathf.Min(PoolCars-2,trafficTarget+coop16FarWant);}Valley.TrafficCap=trafficTarget;}
             Mark(0);
             if((retireClock-=dt)<=0){retireClock=.4f;RetireCars();}
-            if(RoutineOn22)RoutineTraffic22(dt);
+            if(RoutineOn22)try{RoutineTraffic22(dt);}catch(System.Exception e){RoutineFault22(e);}
             Mark(1);
             StreamStep(dt);
             if((spawnClock-=dt)<=0){
@@ -638,13 +639,15 @@ namespace Amherst
             }
             if(coop16On&&spawnClock>=.3f)Coop16SpawnAround();
             Mark(2);
+            requestCount22=0;
             for(int i=0;i<traffic.Count;i++){
                 var car=traffic[i];
                 car.startSpeed=car.speed;
                 if(!car.planned&&!car.curving&&!car.gone)PlanWay(car);
                 TracePath(car,i);
+                if(mannersLive22&&requestCount22<requests22.Length)RequestRoom22(car);
             }
-            PlanManners22(dt);
+            try{PlanManners22(dt);}catch(System.Exception e){MannersFault22(e);}
             Mark(3);
             for(int i=0;i<traffic.Count;i++)DriveCar(traffic[i],i,dt);
             Mark(4);
@@ -727,7 +730,7 @@ namespace Amherst
                     if(along<0||along>PathStep||Mathf.Abs(rel.x*tangent.y-rel.y*tangent.x)>2.4f)continue;
                     float gap=k*PathStep+along;
                     following=Mathf.Min(following,Mathf.Sqrt(6*Mathf.Max(0,gap-4.6f)));
-                    if(manners22&&gap<12&&car.speed<3)Flash22(car);
+                    if(mannersLive22&&gap<12&&car.speed<3)Flash22(car);
                     if(gap<7)wait=true;
                     break;
                 }
@@ -752,9 +755,9 @@ namespace Amherst
             // Just struck: stand a moment before driving on.
             if(car.holdFor>0){car.holdFor-=dt;wait=true;}
             if(car.walk12Hit>0){car.walk12Hit-=dt;wait=true;}   // Walk12Hit.cs
-            if(car.duty22!=Duty22.None)RoutinePace22(car,ref pace);
+            if(car.duty22!=Duty22.None)try{RoutinePace22(car,ref pace);}catch(System.Exception e){RoutineFault22(e);}
             desired=wait||car.gone?0:Mathf.Min(desired,pace);
-            LimitManners22(car,dt,ref desired);
+            try{LimitManners22(car,dt,ref desired);}catch(System.Exception e){MannersFault22(e);}
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||pace<car.speed-.005f;
             car.speed=Mathf.MoveTowards(car.speed,desired,dt*(car.walk12Hit>0?Walk12Brake:wait?10:desired<car.speed?7:2.6f));
@@ -787,11 +790,14 @@ namespace Amherst
             car.stuck=car.speed<.1f?car.stuck+dt:0;
             if(Crash8On&&meters>0)meters=Crash8Limit(car,meters);
             if(meters>0)meters=Street13Limit(car,meters);
-            AdvanceManners22(car,ref meters);
+            try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
             MoveCar(car,meters);
             PoseCar(car);
-            if(car.duty22==Duty22.Mail||car.duty22==Duty22.Delivery)PullOver22(car,meters);
-            if(Crash8On){Crash8Round(car);Crash8Offset(car,meters,dt);}
+            if(Courier22(car))try{PullOver22(car,meters);}catch(System.Exception e){RoutineFault22(e);}
+            if(Crash8On){
+                if(car.pull22==0&&(!mannersLive22||car.manners22.move==Move22.Lane))Crash8Round(car);
+                Crash8Offset(car,meters,dt);
+            }
             FinishManners22(car,dt);
         }
         void PoseCar(Neighbor car){
@@ -807,7 +813,7 @@ namespace Amherst
                 var car=traffic[i];
                 Facing18(car);
                 var pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.Facing),car.deck),Vector3.one);
-                if(car.duty22!=Duty22.None&&Vehicle22(car,ref pose,dt))continue;
+                if(car.duty22!=Duty22.None)try{if(Vehicle22(car,ref pose,dt))continue;}catch(System.Exception e){RoutineFault22(e);}
                 if(PoseManners22(car,pose))continue;
                 town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,dent=Crash8Shell(car),pose=pose,own=ModelOwn14(car,pose)});
             }

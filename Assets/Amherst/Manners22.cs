@@ -7,7 +7,14 @@ namespace Amherst
     // lamps and the six spare bits of the traffic snapshot carry them to guests.
     public sealed partial class Homecoming
     {
-        static readonly bool manners22 = !Valley.Has("-nomanners22");
+        static readonly bool manners22 = !Valley.Off("manners22");
+        static bool mannersLive22=manners22;
+        void MannersFault22(System.Exception error){
+            mannersLive22=false;
+            FeatureFault22("manners22",error);
+            if(wail22!=null)wail22.Stop();
+            MannersEmpty22();
+        }
         enum Driver22 { Local, Hurried, Careful, Student, Visitor }
         enum Job22 { Car, Delivery, Bus, Police, Ambulance, Fire, Tractor }
         enum Move22 { Lane, Approach, Dwell, Merge, GiveWay, Pass, Return }
@@ -46,13 +53,13 @@ namespace Amherst
         partial void ReleaseManners22();
 
         void ResetManners22(){
-            if(!manners22)return;
+            if(!mannersLive22)return;
             if(lifeStops.Count==0)town.LifeStopList(lifeStops);
             ClearManners22();
         }
         static Vector2 Right22(Vector2 f)=>new Vector2(-f.y,f.x);
         static float Gap22(Neighbor c,float lead){
-            if(!manners22)return 0;
+            if(!mannersLive22 || c.duty22!=Duty22.None)return 0;
             switch(c.manners22.driver){
                 case Driver22.Careful:return 1.1f+.34f*lead;
                 case Driver22.Student:return .42f+.14f*lead;
@@ -106,7 +113,7 @@ namespace Amherst
             }finally{formingLine22=false;}
         }
         void SpawnManners22(Neighbor c){
-            if(!manners22)return;
+            if(!mannersLive22)return;
             long mark=StartCost22();
             ref var m=ref c.manners22;
             m=default;
@@ -226,12 +233,13 @@ namespace Amherst
             m.blink=side;
         }
         void PlanManners22(float dt){
-            if(!manners22)return;
+            if(!mannersLive22)return;
             long mark=StartCost22();
             surveys22=0;
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
                 ref var m=ref c.manners22;
+                if(c.duty22!=Duty22.None)continue;
                 if(c.crash8!=0 || c.gone){
                     m.move=Move22.Lane;m.shift=m.rate=m.door=m.blink=0;m.offset=default;
                     m.passing=0;m.flash=m.arm=0;continue;
@@ -257,11 +265,11 @@ namespace Amherst
         }
         static void Flash22(Neighbor c){
             ref var m=ref c.manners22;
-            if(m.cool>0 || m.Priority)return;
+            if(c.duty22!=Duty22.None || c.ride14 || m.cool>0 || m.Priority)return;
             m.flash=.64f;m.cool=8;
         }
         void LimitManners22(Neighbor c,float dt,ref float desired){
-            if(!manners22)return;
+            if(!mannersLive22 || c.duty22!=Duty22.None)return;
             long mark=StartCost22();
             ref var m=ref c.manners22;
             // Ease into the new cap. Nothing here raises a signal, junction, crash,
@@ -275,7 +283,7 @@ namespace Amherst
         }
         void Complain22(Neighbor c){
             ref var m=ref c.manners22;
-            if(m.asked || c.hornIn>0)return;
+            if(coop16ServerOn || Valley.Headless || m.asked || c.hornIn>0)return;
             m.asked=true;m.arm=1.45f;
             bool hurry=m.driver==Driver22.Hurried;
             if(!walking || hurry)Sound(c,hurry || m.driver==Driver22.Student?2:1,hurry?.9f:.55f);
@@ -286,13 +294,13 @@ namespace Amherst
                     "Driver  “Is this the way to campus?”":"Driver  “Can I get by?”",2.3f);
         }
         void AdvanceManners22(Neighbor c,ref float metres){
-            if(!manners22 || c.manners22.move==Move22.Lane)return;
+            if(!mannersLive22 || c.manners22.move==Move22.Lane)return;
             long mark=StartCost22();
             Shift22(c,ref metres);
             EndCost22(mark);
         }
         void FinishManners22(Neighbor c,float dt){
-            if(!manners22)return;
+            if(!mannersLive22 || c.duty22!=Duty22.None)return;
             long mark=StartCost22();
             ref var m=ref c.manners22;
             if(m.shift!=0){
@@ -310,7 +318,7 @@ namespace Amherst
             EndCost22(mark);
         }
         bool PoseManners22(Neighbor c,Matrix4x4 pose){
-            if(!manners22 || Valley.Headless)return false;
+            if(!mannersLive22 || Valley.Headless)return false;
             long mark=StartCost22();
             c.pose22=pose;
             EndCost22(mark);
@@ -320,14 +328,14 @@ namespace Amherst
         // Snapshot bits 0,1 already mean brakes and loose body. Seven denotes
         // a bus with doors opening. No packet size or version change.
         static int Flags22(Neighbor c){
-            if(!manners22)return 0;
+            if(!mannersLive22)return 0;
             if(c.crash8!=0)return c.manners22.Special?(int)c.manners22.job<<4:0;
             ref var m=ref c.manners22;
             int role=m.job==Job22.Bus && m.move==Move22.Dwell && m.dwell<11.2f?7:(int)m.job;
             return (m.blink<<2) | (role<<4) | (m.flash>0?128:0);
         }
         static void Mirror22(Neighbor c,int flags,float dt){
-            if(!manners22)return;
+            if(!mannersLive22)return;
             ref var m=ref c.manners22;
             m.arm=0;
             int role=(flags>>4)&7;

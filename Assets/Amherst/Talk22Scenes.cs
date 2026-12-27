@@ -178,7 +178,7 @@ namespace Amherst
                 f.state==FolkState.Sitting || f.rag!=null) return false;
             bool cast=c.scene!=null && (index==c.a || index==c.b);
             if (!cast && (f.gestureUntil22<=Valley.Time || f.gestureId22!=f.id)) return false;
-            if (TalkMirrored22 || TalkScared22(index,Valley.Time)) return false;
+            if (Assigned22(f) || TalkMirrored22 || TalkScared22(index,Valley.Time) || FolkOnRoad(f.map)) return false;
             if (cast && (!TalkCast22(c) || TalkDanger22(c,Valley.Time) || c.scene.kind==Kind.bark)) return false;
             if ((!cast || c.scene.kind==Kind.react) && memory22.people[index].pressure==Word.following) return false;
             f.clock+=dt;

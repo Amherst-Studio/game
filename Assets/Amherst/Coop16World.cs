@@ -136,12 +136,16 @@ namespace Amherst
             var w=Coop16Begin16(C16Cars);
             w.I32(Coop16Stamp);
             int countAt=w.Length,n=0;w.Byte(0);
-            for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length<1060;i++){
+            // Append duties after the original records so either peer can opt out.
+            bool roles=RoutineOn22;
+            for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+(roles?n:0)<1060;i++){
                 var car=traffic[i];
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0;
-                w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
-                w.Byte(RoutineOn22?(int)car.duty22|(car.flash22?8:0):0);
+                // Called cars have negative local paint IDs. A guest has only the stock palette.
+                int paint=car.ride14&&(roles||mannersLive22)?Mathf.Max(0,car.color):car.color;
+                w.U16(car.uid&0xffff);w.Byte(car.type*16+paint);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
+                if(roles)carRoles22[n]=(byte)((int)car.duty22|(car.flash22?8:0));
                 w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
                 if(thrown){
                     var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
@@ -155,6 +159,7 @@ namespace Amherst
                 n++;
             }
             w.Data[countAt]=(byte)n;
+            if(roles)w.Bytes(carRoles22,0,n);
             coop16.Send(id,w.Data,w.Length,false);
         }
         static float Coop16Wrap(float a)=>Mathf.Repeat(a+Mathf.PI,Mathf.PI*2)-Mathf.PI;
@@ -230,7 +235,9 @@ namespace Amherst
             if(sky!=weather||day!=clearDay){weather=sky;clearDay=day;rain=wet;LightingPreset();}
             rain=wet;
             if(Mathf.Abs(road-town.RoadTime)>.25f)town.TickRoads(road-town.RoadTime);
-            season22?.ReadFilm(r);
+            // Film is tagged 22, whereas a routine-only tail starts with day 0..6.
+            if(season22!=null)season22.ReadFilm(r);
+            else if(r.Left>=3&&r.Data[r.At]==22)r.At+=3;
             if(RoutineOn22)HearClock22(r);
         }
         void Coop16HearCars(Net16Reader r){
@@ -240,7 +247,7 @@ namespace Amherst
             int count=0;
             for(int i=0;i<n&&r.Ok;i++){
                 var c=new Coop16Car();
-                c.uid=r.U16();int look=r.Byte();c.type=look/16;c.color=look%16;c.flags=r.Byte();c.duty=r.Byte();
+                c.uid=r.U16();int look=r.Byte();c.type=look/16;c.color=look%16;c.flags=r.Byte();
                 c.road=r.U16();c.road|=r.Byte()<<16;
                 if((c.flags&2)!=0){
                     c.at=new Vector3(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
@@ -260,6 +267,7 @@ namespace Amherst
                 coop16Cars[count++]=c;
             }
             if(!r.Ok)return;
+            if(r.Left==count)for(int i=0;i<count;i++)coop16Cars[i].duty=r.Byte();
             coop16CarCount=count;coop16CarStamp=stamp;coop16CarsHeard=true;
             if(coop16CarTracks.Count>count+24){
                 coop16Gone.Clear();
@@ -306,7 +314,7 @@ namespace Amherst
             SubmitCars(dt);
             for(int i=0;i<coop16CarCount;i++){
                 var s=coop16Cars[i];
-                if(LooseService22(s.flags))continue;
+                if(LooseService22(s.flags)||LooseCoach22(s))continue;
                 if((s.flags&2)!=0)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,pose=Matrix4x4.TRS(s.at,s.turn,Vector3.one)});
             }
             SolidStep(dt);

@@ -61,7 +61,7 @@ namespace Amherst
             if(StreetLife){streetKit=new StreetKit();if(!streetKit.Build())streetKit=null;}
             FolkBake();
             folkReady=true;folkPrefill=3;
-            if(RoutineOn22)RoutineStart22();
+            if(RoutineOn22)try{RoutineStart22();}catch(System.Exception e){RoutineFault22(e);}
             Rag10Init();
             Debug.Log($"AMHERST folk ready: {folkLooks.materials.Length} looks, {FolkLooks.Frames} poses x 2 tiers x {FolkLooks.Rigs} bodies ({folkLooks.Triangles0}/{folkLooks.Triangles1} tris), "+
                 $"{folkPool.Length} pooled rigs, setup {(Time.realtimeSinceStartup-began)*1000:F0} ms");
@@ -140,13 +140,18 @@ namespace Amherst
         }
         void FolkClear(){
             if(RoutineOn22)Unlink22();
+            if(mannersLive22)MannersEmpty22();
             for(int i=0;i<folks.Length;i++)if(folks[i].alive)FolkRemove(i);
             folkSerial=0;folkSpawnSerial=0;
             Valley.WalkerCount=0;
+            peopleNear22.frame=-1;
         }
         void FolkRemove(int i){
             var f=folks[i];
             f.seasonWet22=f.seasonJump22=f.seasonLift22=0;
+            f.dogOwner22=0;f.grow22=1;
+            if(wildDogs22!=null)for(int j=0;j<wildDogs22.Length;j++)
+                if(wildDogs22[j].owner==i)wildDogs22[j].id=-1;
             if(memory22!=null){TalkForget22(i);f.glanceUntil22=f.glanceYaw22=f.gestureUntil22=0;}
             if(f.rag!=null){Rag10End(f.rag);f.rag=null;}
             if(f.near>=0)FolkRelease(f.near);
@@ -160,7 +165,11 @@ namespace Amherst
         static readonly float[] folkHours={0,1,3,5,6,7,8,9,11,14,17,19,20,21,22,23,24};
         static readonly float[] folkCrowd={.12f,.06f,.03f,.03f,.12f,.3f,.6f,.72f,1,.9f,1,.9f,.68f,.48f,.32f,.18f,.12f};
         int FolkWanted(Vector2 at){
-            if(StreetLife)return RoutineOn22?RoutineTarget22(at,StreetWanted(at)):StreetWanted(at);
+            if(StreetLife){
+                int normal=StreetWanted(at);
+                if(RoutineOn22)try{return RoutineTarget22(at,normal);}catch(System.Exception e){RoutineFault22(e);}
+                return normal;
+            }
             float peak;
             switch(DistrictOf(at)){
                 case Valley.District.Downtown:peak=38;break;
@@ -275,7 +284,7 @@ namespace Amherst
                 int slot=FolkSlot();
                 if(slot<0)return false;
                 var f=FolkMake(slot,p,bearing);
-                if(RoutineOn22&&RoutineCompany22(f))return true;
+                if(RoutineOn22)try{if(RoutineCompany22(f))return true;}catch(System.Exception e){RoutineFault22(e);}
                 if(StreetLife){StreetCompany(slot,f,p,bearing);return true;}
                 if(!f.jogger&&Valley.Hash01(f.id,11)<.16f&&folkAlive<folkTarget){
                     // Two acquaintances who have stopped to talk, along the walk.
@@ -329,7 +338,10 @@ namespace Amherst
         // ---------------------------------------------------------------
         partial void FolkTick(float dt){
             if(!folkReady||dt<=0)return;
-            if(RoutineOn22)TownStep22(dt);
+            // A guest has no local rounds or door visits for mirrored actors.
+            if(mirroredCrowd22&&!TalkMirrored22){FolkClear();folkPrefill=1;}
+            mirroredCrowd22=TalkMirrored22&&(RoutineOn22||mannersLive22);
+            if(RoutineOn22)try{TownStep22(dt);}catch(System.Exception e){RoutineFault22(e);}
             folkWatch.Restart();
             if(coop16Client&&Coop16MirrorFolk(dt))return;
             Vector2 eye=FolkEye;
@@ -356,6 +368,7 @@ namespace Amherst
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
                         if(!f.alive||f.rag!=null)continue;
+                        if(Protected22(i,f))continue;
                         float d=coop16On&&!coop16Client?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
                         bool seen=d<95&&Valley.Visible(data.World(f.map,1),1.5f);
                         f.hidden=seen?0:f.hidden+.25f;
@@ -384,11 +397,12 @@ namespace Amherst
             Vector2 before=f.map;
             float wanted=1;
             f.clock-=dt;f.think-=dt;f.look2+=dt;
-            if(season22!=null&&SeasonJump22(f,dt))return;
-            if(Rag10On&&Rag10Step(f,dt))return;
-            if(RoutineOn22&&RoutineFoot22(f,dt))return;
-            if(f.act==Doing.Bus&&MannersPassenger22(index,f,dt))return;
-            if(TalkStand22(index,f,dt))return;
+            if(f.seasonLift22!=0){f.lift-=f.seasonLift22;f.seasonLift22=0;}
+            if(Rag10On&&Rag10Step(f,dt)){f.seasonJump22=0;return;}
+            if(season22!=null&&f.seasonJump22>0)try{if(SeasonJump22(f,dt))return;}catch(System.Exception e){SeasonFault22(e);}
+            if(f.act==Doing.Bus)try{if(MannersPassenger22(index,f,dt))return;}catch(System.Exception e){MannersFault22(e);}
+            if(RoutineOn22)try{if(RoutineFoot22(f,dt))return;}catch(System.Exception e){RoutineFault22(e);}
+            if(memory22!=null)try{if(TalkStand22(index,f,dt))return;}catch(System.Exception e){TalkFault22(e);}
             if(f.state==FolkState.Sitting){f.pace=0;f.vel=default;return;}
             float aside=0;
             bool follows=StreetLife&&StreetFollow(f,ref wanted,ref aside,dt);
@@ -610,6 +624,7 @@ namespace Amherst
             }
             if(probeWalks&&n<Valley.Walkers.Length)Valley.Walkers[n++]=probeWalker;
             Valley.WalkerCount=n;
+            peopleNear22.frame=-1;
         }
         // Nobody walks through anybody, and the car stops short of people.
         partial void FolkWalkBlocked(Vector2 from,Vector2 to,ref bool blocked){
@@ -683,7 +698,7 @@ namespace Amherst
             }
             Rag10Late();
             streetKit?.Draw();
-            if(RoutineOn22)RoutineLate22(dt);
+            if(RoutineOn22)try{RoutineLate22(dt);}catch(System.Exception e){RoutineFault22(e);}
             double cost=folkWatch.Elapsed.TotalMilliseconds+(dt>0?folkTickCost:0);
             folkCostSum+=cost;folkCostFrames++;if(cost>5)folkHitches++;
             if(cost>folkCostPeak){

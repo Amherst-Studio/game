@@ -13,7 +13,7 @@ namespace Amherst.Net16 {
     public enum Net16Reason:byte{None,Left,TimedOut,Kicked,WrongCode,Full,Version,Content,BadPackets,HostClosed,TooManyTries,NoAnswer}
     public struct Net16Found{public Net16Address Address;public int Players;public string Name;public bool SameContent;public double Seen;}
     public sealed class Net16Session {
-        public const int Version=2,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
+        public const int Version=1,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
         public const int MaxMessage=32*1024,Part=1100;
         const int Queue=512,Window=32,BadLimit=24;
         const double Timeout=8,KeepAlive=.25,Resend=.14;

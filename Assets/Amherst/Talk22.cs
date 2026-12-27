@@ -22,9 +22,9 @@ namespace Amherst
 
         bool TalkUpdate22()
         {
-            if (disabled22 || talk16ProbeMode) return false;
+            if (disabled22 || talk16ProbeMode || Valley.Headless && !Valley.Has("-talk22Probe")) return false;
             var game=Homecoming.Game;
-            if (game==null || !game.Talk16Alive) { owner22=null; return false; }
+            if (game==null || !game.Talk16Alive || game.talkFault22) { owner22=null; return false; }
             try
             {
                 if (Loaded22==null)
@@ -58,9 +58,8 @@ namespace Amherst
             }
             catch (Exception ex)
             {
-                game.TalkStop22();
+                game.TalkFault22(ex);
                 owner22=null; disabled22=true;
-                Debug.LogException(ex);
                 return false;
             }
         }
@@ -74,7 +73,17 @@ namespace Amherst
 
         bool TalkGui22()
         {
-            if (owner22==null) return false;
+            if (owner22==null || owner22.talkFault22) return false;
+            try { return DrawTalk22(); }
+            catch (Exception ex)
+            {
+                owner22.TalkFault22(ex);
+                owner22=null; disabled22=true;
+                return false;
+            }
+        }
+        bool DrawTalk22()
+        {
             if (Valley.Headless || UnityEngine.Event.current==null || UnityEngine.Event.current.type!=EventType.Repaint || !subtitles22) return true;
             if (!owner22.TalkBubble22(out var head,out string words,out float fade)) return true;
             if (talk16ActiveWrapped!=words) { talk16ActiveWrapped=words; talk16BubbleSerial++; }
@@ -103,6 +112,13 @@ namespace Amherst
             prompt22=-1;
         }
 
+        internal bool talkFault22;
+        internal void TalkFault22(Exception error)
+        {
+            talkFault22=true;
+            TalkStop22();
+            FeatureFault22("talk22",error);
+        }
         internal void TalkStop22()
         {
             memory22=null; book22=null; current22=interrupted22=default; prompt22=-1;
@@ -133,8 +149,10 @@ namespace Amherst
                 || current22.scene!=null && current22.Exchange) return -1;
             int target=-1;
             float best=float.MaxValue;
-            for (int i=0;i<TalkSlots22;i++)
+            var nearby=NearPeople22(player,3);
+            for (int k=0;k<nearby.Length+Street13OfficerCount;k++)
             {
+                int i=k<nearby.Length ? nearby[k] : FolkCapacity+k-nearby.Length;
                 if (!TalkBody22(i,out var at,out _)) continue;
                 float d=(at-player).sqrMagnitude;
                 if (d>9 || TalkScared22(i,now) || !TalkView22(i,at,out var vp)) continue;

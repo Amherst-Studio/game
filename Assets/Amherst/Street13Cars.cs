@@ -279,7 +279,7 @@ namespace Amherst
             if(town.InBuilding(at))at=carAt+(carAt-at);
             int slot=FolkSlot();
             if(slot<0){
-                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].rag==null&&(folks[i].map-player).sqrMagnitude>60*60){FolkRemove(i);slot=i;break;}
+                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].rag==null&&!Protected22(i,folks[i])&&(folks[i].map-player).sqrMagnitude>60*60){FolkRemove(i);slot=i;break;}
                 if(slot<0)return;
             }
             var away=(at-carAt).normalized;
