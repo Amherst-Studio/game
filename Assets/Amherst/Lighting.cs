@@ -11,9 +11,7 @@ namespace Amherst
         Light sun;
         UniversalAdditionalCameraData lensData;
         SurfaceCacheGIVolumeOverride bounceLight;
-        ColorAdjustments grading;
-        WhiteBalance whiteBalance;
-        ShadowsMidtonesHighlights shade;
+        ColorAdjustments grading;                        // DayCycle.cs sets its exposure by the hour
         void SetLighting(){
             var cameraObject=new GameObject("Chase camera");
             cameraObject.tag="MainCamera";lens=cameraObject.AddComponent<Camera>();
@@ -25,7 +23,7 @@ namespace Amherst
             lensData.antialiasing=AntialiasingMode.SubpixelMorphologicalAntiAliasing;lensData.antialiasingQuality=AntialiasingQuality.High;
             var lightObject=new GameObject("Autumn sun");
             sun=lightObject.AddComponent<Light>();sun.type=LightType.Directional;
-            sun.useColorTemperature=false;sun.shadows=LightShadows.Soft;sun.shadowStrength=1;
+            sun.useColorTemperature=true;sun.color=Color.white;sun.shadows=LightShadows.Soft;sun.shadowStrength=1;
             RenderSettings.sun=sun;
             var volume=gameObject.AddComponent<Volume>();volume.isGlobal=true;volume.priority=100;
             var profile=volume.profile;
@@ -35,14 +33,18 @@ namespace Amherst
             bounceLight.lightTransportRenderingLayerMask.Override(~(Town.TownLight.CrownLayer|LitMesh.Out));
             // lightTransportBouncePatchAllocation stays off, as Unity ships it: it is meant for small interiors
             // and doubled the graphics time of the town. The graphics menu (Gfx15.cs) turns bounced light on or off.
-            var mirrors=profile.Add<ScreenSpaceReflectionVolumeSettings>();Town.TownLight.Mirrors(mirrors);
-            mirrors.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
-            // URP has no eye adaptation, and an eye opens in deep shade. DayCycle.cs sets how much by the hour.
-            shade=profile.Add<ShadowsMidtonesHighlights>();shade.shadowsStart.Override(0);shade.shadowsEnd.Override(.05f);
-            profile.Add<Tonemapping>().mode.Override(TonemappingMode.Neutral);
-            whiteBalance=profile.Add<WhiteBalance>();grading=profile.Add<ColorAdjustments>();
-            var bloom=profile.Add<Bloom>();bloom.intensity.Override(.14f);bloom.scatter.Override(.62f);bloom.threshold.Override(1.1f);
-            profile.Add<Vignette>().intensity.Override(.12f);
+            profile.Add<ScreenSpaceReflectionVolumeSettings>().mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
+            // The picture of Unity's URP Terrain sample (its "PostProcess Profile"), value for value, without its colour curves.
+            profile.Add<Tonemapping>().mode.Override(TonemappingMode.ACES);
+            var tone=profile.Add<ShadowsMidtonesHighlights>();
+            tone.shadows.Override(new Vector4(1,1,1,-.0254f));tone.highlights.Override(new Vector4(1,1,1,.037f));
+            tone.shadowsEnd.Override(.28f);tone.highlightsStart.Override(.52f);
+            var lift=profile.Add<LiftGammaGain>();lift.lift.Override(new Vector4(1,1,1,-.0123f));lift.gain.Override(new Vector4(1,1,1,.0911f));
+            grading=profile.Add<ColorAdjustments>();grading.saturation.Override(20);
+            var bloom=profile.Add<Bloom>();bloom.threshold.Override(2);bloom.intensity.Override(.53f);bloom.scatter.Override(.405f);
+            bloom.tint.Override(new Color(1,.85490197f,.5882353f));
+            var edge=profile.Add<Vignette>();edge.intensity.Override(.261f);edge.smoothness.Override(.632f);
+            profile.Add<ChromaticAberration>().intensity.Override(.027f);
             InitWeather();Contact18.Begin(this);
             RigHooks();
             LightingPreset();

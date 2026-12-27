@@ -35,12 +35,8 @@ namespace Amherst.Town
             return new Day{SunColor=most>0?new Color(lux.x/most,lux.y/most,lux.z/most).gamma:Color.white,SunLux=most,SkyLux=sky,
                 Nits=nits/(.18f*Mathf.Max(Adapt(nits),.01f))+Mathf.Pow(2,NightEv)};
         }
-        // Unity's Screen Space Reflection: wet roads and glass mirror what is on screen, the sky cube fills in the rest.
-        public static void Mirrors(ScreenSpaceReflectionVolumeSettings mirrors){
-            mirrors.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
-            mirrors.clampReflectedColor.Override(true);mirrors.maxColorValue.Override(20);
-            mirrors.minimumSmoothness.Override(.3f);mirrors.smoothnessFadeStart.Override(.45f);mirrors.maxRayLength.Override(60);
-        }
+        // Unity's Screen Space Reflection with its own defaults.
+        public static void Mirrors(ScreenSpaceReflectionVolumeSettings mirrors)=>mirrors.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
         static float Adapt(float nits)=>(1.03f-2/(2+Mathf.Log10(nits+1)))/(1.03f-2/(2+Mathf.Log10(4101)));
         public static Vector3 SunAt(float hour){               // world: x east, y up, z north
             float t=(hour-SolarNoon)*15*Mathf.Deg2Rad,cd=Mathf.Cos(Declination),sd=Mathf.Sin(Declination),cl=Mathf.Cos(Latitude),sl=Mathf.Sin(Latitude);
