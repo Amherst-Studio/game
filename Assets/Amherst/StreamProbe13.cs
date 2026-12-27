@@ -578,7 +578,7 @@ namespace Amherst {
             var home=new Vector2Int(Mathf.FloorToInt(eye.x/144),Mathf.FloorToInt(-eye.z/144));
             foreach(var pair in active){
                 var b=pair.Value;
-                int state=b.baked!=null&&b.baked.width==1024?2:1;
+                const int state=1;
                 w.blocks.TryGetValue(pair.Key,out int was);
                 if(state!=was){
                     var centre=Data.World(WorldData.Origin(pair.Key)+Vector2.one*72);

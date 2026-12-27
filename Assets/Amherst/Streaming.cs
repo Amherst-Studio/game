@@ -36,13 +36,14 @@ namespace Amherst {
         // page lives until the block retires. Staging lists and vertices can
         // return immediately after the mesh and placements are copied.
         internal sealed class ReadBuffers {
-            public byte[] apronPage,walkPage,groundPage,groundSeal;
+            public byte[] apronPage,walkPage,groundPage;
             public readonly StripeStaging stripes=new StripeStaging();
             public readonly MeshStaging local=new MeshStaging();
             public MeshStaging mesh;
             public readonly Vector3[] terrain=new Vector3[49*49];
             public readonly StreetPoint[] grid=new StreetPoint[49*49];
             public Bounds gridBounds;
+            public readonly GroundCut cut=new GroundCut();
             public readonly List<Tree> stand=new List<Tree>(256),understory=new List<Tree>();
             public bool planted;
         }
@@ -101,7 +102,6 @@ namespace Amherst {
             if(Data.walks.Has(key)){packet.walkPage=FieldPage();WalkPages++;}
             if(Data.groundwork!=null&&Data.groundwork.Has(key)){
                 packet.groundPage=FieldPage();
-                if(groundworkSeals.Count>0)packet.groundSeal=groundworkSeals.Pop();
             }
             return packet;
         }
@@ -109,8 +109,7 @@ namespace Amherst {
             if(tile.walkField!=null&&fieldPool.Count<18)fieldPool.Push(tile.walkField);
             if(tile.aprons!=null&&fieldPool.Count<18)fieldPool.Push(tile.aprons);
             if(tile.ground!=null&&fieldPool.Count<18)fieldPool.Push(tile.ground);
-            if(tile.groundSeal!=null&&groundworkSeals.Count<12)groundworkSeals.Push(tile.groundSeal);
-            tile.walkField=tile.aprons=tile.ground=tile.groundSeal=null;
+            tile.walkField=tile.aprons=tile.ground=null;
             if(tile.pixels!=null&&pixelPool.Count<Window)pixelPool.Push(tile.pixels);
             tile.pixels=null;
         }
@@ -126,20 +125,14 @@ namespace Amherst {
             PaintReads+=packet.stripes.reads;PaintReused+=packet.stripes.hits;
             PaintAvoided+=packet.stripes.avoided;
             packet.stripes.reads=packet.stripes.hits=0;packet.stripes.avoided=0;
-            packet.apronPage=packet.walkPage=packet.groundPage=packet.groundSeal=null;
+            packet.apronPage=packet.walkPage=packet.groundPage=null;
             packet.planted=false;
             packet.stand.Clear();
             packet.understory.Clear();
             if(packets.Count<=MaxReads)packets.Push(packet);
         }
         Vector2 samplePosition,velocityHint;
-        Material weatherbed;
-        Texture2D upload,emptyUpload;
-        readonly Stack<RenderTexture> nearPages=new Stack<RenderTexture>(2);
-        readonly Stack<RenderTexture> farPages=new Stack<RenderTexture>(2);
-        readonly Stack<RenderTexture> masks=new Stack<RenderTexture>(2);
         public int ReadCount=>jobs.Count;
-        public int DetailPages{get;private set;}
         public int StreamEvents{get;private set;}
         public int SpeculativeHits{get;private set;}
         public int SpeculativeReads{get;private set;}
@@ -150,7 +143,6 @@ namespace Amherst {
             auditStand=test&&System.Array.IndexOf(args,"-checkGrowth")>=0;
             testDelay=test&&System.Array.IndexOf(args,"-delayTerrain")>=0;
             checkGrid=test&&System.Array.IndexOf(args,"-checkGrid")>=0;
-            weatherbed=Resources.Load<Material>("GroundLayers/Ground");
             int k=0;
             for(int j=0;j<49;j++)for(int i=0;i<49;i++){
                 int u=j*49+i;
@@ -159,43 +151,10 @@ namespace Amherst {
                 gridIndices[k++]=u;gridIndices[k++]=u+1;gridIndices[k++]=u+49;
                 gridIndices[k++]=u+49;gridIndices[k++]=u+1;gridIndices[k++]=u+50;
             }
-            upload=new Texture2D(WorldData.Pixels,WorldData.Pixels,TextureFormat.RGBA32,false,false){wrapMode=TextureWrapMode.Clamp};
-            emptyUpload=new Texture2D(1,1,TextureFormat.RGBA32,false,false){wrapMode=TextureWrapMode.Clamp};
-            emptyUpload.SetPixel(0,0,new Color32(146,155,67,255));emptyUpload.Apply(false,true);
         }
         void ReleaseStream(){
             foreach(var item in u2Pending)item.job.Complete();
             u2Pending.Clear();
-            Destroy(upload);Destroy(emptyUpload);
-            foreach(var stack in new[]{nearPages,farPages,masks})while(stack.Count>0){
-                var rt=stack.Pop();rt.Release();Destroy(rt);
-            }
-        }
-        Texture2D UploadTile(WorldData.Tile tile){
-            if(tile.pixels==null)return emptyUpload;
-            upload.LoadRawTextureData(tile.pixels);
-            FitBendEdge(tile);
-            upload.Apply(false,false);
-            return upload;
-        }
-        Stack<RenderTexture> Pages(int dim)=>dim==1024?nearPages:dim==512?farPages:masks;
-        RenderTexture TakePage(int dim){
-            if(dim==1024)DetailPages++;
-            var pool=Pages(dim);
-            if(pool.Count>0)return pool.Pop();
-            bool mask=dim==288;
-            return new RenderTexture(dim,dim,0,RenderTextureFormat.ARGB32,
-                mask?RenderTextureReadWrite.Linear:RenderTextureReadWrite.sRGB){
-                useMipMap=true,autoGenerateMips=true,wrapMode=TextureWrapMode.Clamp,
-                filterMode=FilterMode.Trilinear,anisoLevel=mask?4:12,mipMapBias=mask?0:-.27f
-            };
-        }
-        void ReturnPage(RenderTexture page){
-            if(page==null)return;           // a block made without a graphics card has none
-            if(page.width==1024)DetailPages--;
-            var pool=Pages(page.width);
-            if(pool.Count<2)pool.Push(page);
-            else{page.Release();Destroy(page);}
         }
         void Retire(Vector2Int key){
             RetireHooks(key);
@@ -206,8 +165,6 @@ namespace Amherst {
                 u2Pending.RemoveAt(i);
             }
             b.root.SetActive(false);
-            ReturnPage(b.baked);ReturnPage(b.mask);
-            b.baked=b.mask=null;
             b.Release();active.Remove(key);
             ReturnPixels(b.tile);
             if(grovePool.Count<4&&b.grove.Capacity<=8192){
@@ -219,37 +176,6 @@ namespace Amherst {
             Vector2 d=p-WorldData.Origin(key);
             float x=Mathf.Max(0,Mathf.Abs(d.x-72)-72),z=Mathf.Max(0,Mathf.Abs(d.y-72)-72);
             return x*x+z*z;
-        }
-        static bool DetailNeeded(WorldData.Tile t,Vector2 p)=>t.roadIds.Length>0&&Gap2(t.cell,p)<185*185;
-        // A far page is still mipmapped. Recompose the full texture before
-        // arrival, retaining surface fields but never spawning props twice.
-        void Repaint(Block b,bool full){
-            var tile=b.tile;
-            var rt=TakePage(full?1024:512);
-            var old=RenderTexture.active;
-            if(full){
-                var origin=WorldData.Origin(tile.cell);
-                groundMix.SetVector("_Tile",new Vector4(tile.cell.x,tile.cell.y,0,0));
-                WallProfile(origin);
-                var bank=BankMask(b.tile.bank);
-                BindPavement(b);BindAprons(b);BindGroundwork(b);BindGarden(b);StampRoots(b,origin);
-                Graphics.Blit(UploadTile(tile),rt,groundMix,0);
-                if(bank!=null)Destroy(bank);
-            }else{
-                // The 1024 page already has the complete 512-to-1 tail.
-                // Reuse those exact levels and avoid the first-use fullscreen
-                // blit pipeline on a moving camera.
-                if(!rt.IsCreated())rt.Create();
-                if(rt.mipmapCount+1==b.baked.mipmapCount&&rt.graphicsFormat==b.baked.graphicsFormat&&
-                    (SystemInfo.copyTextureSupport&UnityEngine.Rendering.CopyTextureSupport.Basic)!=0){
-                    for(int mip=0;mip<rt.mipmapCount;mip++)
-                        Graphics.CopyTexture(b.baked,0,mip+1,rt,0,mip);
-                }else Graphics.Blit(b.baked,rt);
-            }
-            RenderTexture.active=old;
-            b.mat.SetTexture("_BaseMap",rt);
-            ReturnPage(b.baked);b.baked=rt;
-            StreamEvents|=full?4:8;
         }
         // Unity's default non-convex mesh cooking flags, shared by bake and assignment.
         const MeshColliderCookingOptions U2Options=MeshColliderCookingOptions.CookForFasterSimulation|
@@ -317,27 +243,13 @@ namespace Amherst {
                 u2Pending.RemoveAt(i);
             }
         }
-        void RefreshDetail(Vector2 player){if(Valley.Headless)return;          // no ground pages without a graphics card
-
-            Block raise=null,drop=null;
-            float closest=185*185,furthest=258*258;
-            foreach(var pair in active){
-                var b=pair.Value;
-                float gap=Gap2(pair.Key,player);
-                if(b.tile.roadIds.Length==0)continue;
-                if(b.baked.width==512&&gap<closest){raise=b;closest=gap;}
-                if(b.baked.width==1024&&gap>furthest){drop=b;furthest=gap;}
-            }
-            if(raise!=null)Repaint(raise,true);
-            else if(drop!=null)Repaint(drop,false);
-        }
         WorldData.Tile Prepare(WorldData data,Vector2Int cell,ReadBuffers packet,byte[] pixels){
             var origin=WorldData.Origin(cell);
             var points=packet.terrain;
             for(int j=0;j<49;j++)for(int i=0;i<49;i++)
                 points[j*49+i]=data.World(origin+new Vector2(i*3,j*3));
             PrepareGrid(packet);
-            var tile=data.Read(cell,pixels,packet.mesh,packet.apronPage,packet.walkPage,packet,false,packet.groundPage,packet.groundSeal);
+            var tile=data.Read(cell,pixels,packet.mesh,packet.apronPage,packet.walkPage,packet,false,packet.groundPage);
             tile.scratch=packet;
             FabricReplace(tile,data);
             if(tile.surfaces!=null&&!Valley.Off("solid"))tile.solid8=Solid8Mesh.Surfaces(data,tile.surfaces);
@@ -351,6 +263,7 @@ namespace Amherst {
             }
             data.IndexRoads(tile);
             tile.bank=ShoreProfile(origin);
+            CutGround(tile,origin,packet);
             PrepareStand(tile,origin);
             tile.roadside=ProjectWayside(cell);
             return tile;
@@ -374,10 +287,7 @@ namespace Amherst {
             retiring.Clear();
             for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
                 var key=center+new Vector2Int(i,j);
-                if(active.TryGetValue(key,out var current)){
-                    if(!Valley.Headless&&current.baked.width==512&&DetailNeeded(current.tile,player))Repaint(current,true);
-                    continue;
-                }
+                if(active.ContainsKey(key))continue;
                 var tile=jobs.TryGetValue(key,out var task)?task.GetAwaiter().GetResult():Prepare(Data,key,ForCell(key),TakePixels());
                 jobs.Remove(key);Attach(tile,player);unfilled--;
             }
@@ -441,9 +351,7 @@ namespace Amherst {
             // Keep the old blocks until a completed packet is ready. Lend
             // one slot to the upload, never two, even during a reversal.
             // Retire the furthest block so the nearest edge goes last.
-            if(float.IsInfinity(best)){
-                if(!jump&&unfilled==0){long t13=Load13.Begin();RefreshDetail(player);Load13.End(Load13.Detail,t13);}
-            }else if(retiring.Count>0&&active.Count>=Window){
+            if(!float.IsInfinity(best)&&retiring.Count>0&&active.Count>=Window){
                 int nextOut=0;
                 float furthest=-1;
                 for(int i=0;i<retiring.Count;i++){

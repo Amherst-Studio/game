@@ -33,7 +33,7 @@ namespace Amherst {
             }
             static readonly int tuftsId=Shader.PropertyToID("_Tufts18"),rangeId=Shader.PropertyToID("_Range18"),
                 plantsId=Shader.PropertyToID("_Plants18"),pageId=Shader.PropertyToID("_YardPage"),
-                cellId=Shader.PropertyToID("_YardCell"),wetId=Shader.PropertyToID("_YardWet"),baseId=Shader.PropertyToID("_BaseColor");
+                cellId=Shader.PropertyToID("_YardCell"),wetId=Shader.PropertyToID("_YardWet");
 
             readonly Neighborhood town;
             readonly string name;
@@ -210,10 +210,10 @@ namespace Amherst {
             }
             void Show(Patch patch,float gap,Camera cam){
                 if(!Valley.Visible(patch.bounds))return;
-                if(!town.active.TryGetValue(patch.cell,out var block)||block.baked==null)return;
-                patch.props.SetTexture(pageId,block.baked);
+                if(!town.active.TryGetValue(patch.cell,out var block)||block.tint==null)return;
+                patch.props.SetTexture(pageId,block.tint);
                 patch.props.SetVector(plantsId,new Vector4(gfx15Thin/4f,hold,0,0));
-                patch.props.SetColor(wetId,block.mat.GetColor(baseId));
+                patch.props.SetColor(wetId,town.groundWet);
                 var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,
                     worldBounds=patch.bounds,matProps=patch.props,camera=cam};
                 float grown=Mathf.Clamp01((Time.time-patch.born)/.7f);
