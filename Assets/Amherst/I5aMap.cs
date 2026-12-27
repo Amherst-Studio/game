@@ -211,6 +211,7 @@ namespace Amherst
                         if(view.Inside(p))I5aDot(p,6,red?new Color(1,.2f,.15f):new Color(.25f,.45f,1));
                     }
                 }
+                if(On(Valley.Sys.Play))Heat21Map(in view);
                 if(On(Valley.Sys.Errands)&&live14){
                     if(meetAt14!=null){
                         var p=view.Project(meet14);

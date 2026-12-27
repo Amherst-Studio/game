@@ -348,7 +348,7 @@ namespace Amherst
                     int extra=folkAlive-coop16FarFolk-folkTarget;
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
-                        if(!f.alive||f.rag!=null)continue;
+                        if(!f.alive||f.rag!=null||Heat21OnPhone(f))continue;
                         float d=coop16On&&!coop16Client?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
                         bool seen=d<95&&Valley.Visible(data.World(f.map,1),1.5f);
                         f.hidden=seen?0:f.hidden+.25f;

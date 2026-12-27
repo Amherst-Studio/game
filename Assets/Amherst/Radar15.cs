@@ -503,6 +503,7 @@ namespace Amherst
                     if(game.Radar15Searching)Radar15Search(game.Radar15LastSeen,player,heading,x,y,w,h);
                 }
             }
+            Heat21Marks(game,player,heading,x,y,w,h);
             game.Radar15MissionMarks(radar15Givers,radar15Goals);
             for(int i=0;i<radar15Givers.Count;i++)
                 Radar15Mark(radar15Givers[i],player,heading,x,y,w,h,Radar15Gold,5f,true);
