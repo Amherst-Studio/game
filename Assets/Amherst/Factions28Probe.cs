@@ -64,19 +64,19 @@ namespace Amherst
             factions28Result="SKIP";factions28Measured=why;factions28Wanted=want;
         }
         static bool[] Factions28Selection(bool pair){
-            var selected=new bool[47];
+            var selected=new bool[48];
             const string prefix="-factions28Only=";
             foreach(string arg in Environment.GetCommandLineArgs()){
                 if(!arg.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))continue;
                 foreach(string part in arg.Substring(prefix.Length).Split(',')){
                     var ends=part.Split('-');
-                    if(ends.Length>2||!int.TryParse(ends[0],out int a)||!int.TryParse(ends[ends.Length-1],out int b)||a<1||b>46||b<a)
+                    if(ends.Length>2||!int.TryParse(ends[0],out int a)||!int.TryParse(ends[ends.Length-1],out int b)||a<1||b>47||b<a)
                         throw new ArgumentException("Invalid -factions28Only range "+part);
                     for(int i=a;i<=b;i++)selected[i]=true;
                 }
                 return selected;
             }
-            for(int i=1;i<=46;i++)selected[i]=!pair||i>=32&&i<=40;
+            for(int i=1;i<=47;i++)selected[i]=!pair||i>=32&&i<=40;
             return selected;
         }
         void Factions28Watch(){
@@ -103,12 +103,8 @@ namespace Amherst
             factions28Guest=Valley.Has("-coop16Join");
             var selected=Factions28Selection(factions28Pair);
             while(!ready&&Factions28Now<stop)yield return null;
-            // Coop16Boot runs immediately after ready=true. Its stock script yields one frame
-            // before moving either player. This runner lives on a separate component.
-            if(ready&&factions28Pair&&Valley.Has("-coop16Probe")){
-                StopAllCoroutines();
-                if(factions28Guest)Coop16JoinTyped();
-            }
+            // Coop16ProbeTake leaves its own two-player script out for this probe, so the guest joins here.
+            if(ready&&factions28Pair&&factions28Guest&&Valley.Has("-coop16Probe"))Coop16JoinTyped();
             testThrottle=false;mute=true;
             factions28Shots=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR")??
                 Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??TestFolder;
@@ -123,7 +119,7 @@ namespace Amherst
             bool failed=false;
             // Cold start first, permanent fault last, disconnect last in the pair.
             var order=new List<int>{13,44};
-            for(int i=1;i<=46;i++)if(i!=13&&i!=44&&i!=30&&i!=39)order.Add(i);
+            for(int i=1;i<=47;i++)if(i!=13&&i!=44&&i!=30&&i!=39)order.Add(i);
             order.Add(39);order.Add(30);
             foreach(int n in order){
                 if(!selected[n])continue;
@@ -959,6 +955,23 @@ namespace Amherst
         }
         IEnumerator Factions28World(int n){
             var c=Factions28Centre(1);
+            if(n==47){
+                // The yard is gravel: nowhere inside it may a blade be rooted. Its uneven corners are left out.
+                var bare=new System.Random(28);int grown=0,tried=0;
+                for(int y=0;y<2;y++){
+                    yield return Factions28Place(y,Factions28Centre(y));
+                    for(int k=0;k<200;){
+                        var q=new Vector2((float)bare.NextDouble()*45-22.5f,(float)bare.NextDouble()*37-18.5f);
+                        if(Mathf.Abs(q.x)>18&&Mathf.Abs(q.y)>14)continue;
+                        k++;
+                        var p=Factions28Centre(y)+q;var cell=Cell(p);
+                        if(!active.TryGetValue(cell,out var block)||block.tile.pixels==null)continue;
+                        tried++;
+                        if(Grass9Clear(block,cell,p,false,.08f))grown++;
+                    }
+                }
+                Factions28Expect(tried==400&&grown==0,$"grass at {grown} of {tried} points","0 of 400");yield break;
+            }
             if(n==44){
                 bool cold=Vector2.Distance(player,c)<60&&GameObject.Find("Triumph")==null;
                 if(!cold)yield return Factions28Place(1,c);
