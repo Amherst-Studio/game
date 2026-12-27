@@ -8,8 +8,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| A rally race goes on when the player leaves it (#149) | Claude-Code | `Assets/Amherst/Live23*.cs`, `Assets/Amherst/Race23.cs` | Review |
-| Ambient occlusion in the graphics menu (#141) | Claude-Code | `Assets/Amherst/Ao28*.cs` | Review |
 | The Echo encounter (#44) | Claude-Code | `Assets/Amherst/Echo17*.cs` | Review |
 | Gangs and bikers (#150) | Claude-Code | `Assets/Amherst/Factions28*.cs`, `Assets/Resources/Factions28/*` | In progress |
 | Heists (#151) | Claude-Code | `Assets/Amherst/Heist29.cs` | In progress |
