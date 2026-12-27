@@ -28,6 +28,9 @@
             "m_Id": "4984b806331c5648b04c75f5e5dc564c"
         },
         {
+            "m_Id": "7d3b9e1a5c2f4a68b0e4d1c93f6a2b57"
+        },
+        {
             "m_Id": "a81236fb221250e4b2f63c8a9096e880"
         },
         {
@@ -622,6 +625,9 @@
         },
         {
             "m_Id": "4984b806331c5648b04c75f5e5dc564c"
+        },
+        {
+            "m_Id": "7d3b9e1a5c2f4a68b0e4d1c93f6a2b57"
         },
         {
             "m_Id": "a81236fb221250e4b2f63c8a9096e880"
@@ -2769,6 +2775,33 @@
     "m_RefNameGeneratedByDisplayName": "Flora",
     "m_DefaultReferenceName": "_Flora",
     "m_OverrideReferenceName": "_Flora",
+    "m_GeneratePropertyBlock": true,
+    "m_UseCustomSlotLabel": false,
+    "m_CustomSlotLabel": "",
+    "m_Precision": 0,
+    "overrideHLSLDeclaration": false,
+    "hlslDeclarationOverride": 0,
+    "m_Hidden": false,
+    "m_Value": 0,
+    "m_FloatType": 0,
+    "m_RangeValues": {
+        "x": 0.0,
+        "y": 1.0
+    }
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.Internal.Vector1ShaderProperty",
+    "m_ObjectId": "7d3b9e1a5c2f4a68b0e4d1c93f6a2b57",
+    "m_Guid": {
+        "m_GuidSerialized": "7d3b9e1a-5c2f-4a68-b0e4-d1c93f6a2b57"
+    },
+    "m_Name": "Tree",
+    "m_DefaultRefNameVersion": 1,
+    "m_RefNameGeneratedByDisplayName": "Tree",
+    "m_DefaultReferenceName": "_Tree",
+    "m_OverrideReferenceName": "_Tree",
     "m_GeneratePropertyBlock": true,
     "m_UseCustomSlotLabel": false,
     "m_CustomSlotLabel": "",
