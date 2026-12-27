@@ -27,6 +27,7 @@ namespace Amherst
                     if(!soft&&strength<.06f)strength=0;
                 }
                 if(strength<=0){Marks18.Lift(i);continue;}
+                var at=w.point+Burnout20Scrub(in w.forward);
                 var side=w.right*.115f;
                 // Across the direction of travel, so a sideways slide lays a broad band.
                 var travel=chassis.GetPointVelocity(w.point);travel=Vector3.ProjectOnPlane(travel,w.normal);
@@ -35,7 +36,7 @@ namespace Amherst
                     float wide=Mathf.Lerp(.115f,.19f,1-Mathf.Abs(Vector3.Dot(travel.normalized,w.forward)));
                     side=across*(Vector3.Dot(across,w.right)<0?-wide:wide);
                 }
-                Marks18.Slide(i,w.point,w.normal,side.magnitude,w.surface==Drive10Surface.Asphalt?0:w.surface==Drive10Surface.Grass||w.surface==Drive10Surface.Mud?1:2,strength);
+                Marks18.Slide(i,at,w.normal,side.magnitude,w.surface==Drive10Surface.Asphalt?0:w.surface==Drive10Surface.Grass||w.surface==Drive10Surface.Mud?1:2,strength);
             }
         }
         float Drive10Random()=>Valley.Hash01(++drive10Seed,41);

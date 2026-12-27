@@ -209,7 +209,7 @@ namespace Amherst
                     if(loose){looseL+=.5f;looseR+=.5f;}
                     if(w.Grounded){
                         float over=Mathf.Max(Mathf.Abs(w.SlipY)-.17f,Mathf.Abs(w.SlipX)-.3f);
-                        float amount=Mathf.Clamp01(over*3.2f)*Mathf.Clamp01((v-2)/4);
+                        float amount=Mathf.Clamp01(over*3.2f)*Mathf.Max(Mathf.Clamp01((v-2)/4),Homecoming.Burnout20Squeal);
                         if(loose)slipLoose=Mathf.Max(slipLoose,amount);else slip=Mathf.Max(slip,amount);
                     }
                 }

@@ -651,6 +651,7 @@ namespace Amherst
                 InputHooks(dt,ref gas,ref turn);
                 Board18Hold(ref gas,ref turn);
                 Pedals21(ref gas,ref turn);      // the rally: countdown, damage (Rally21Event.cs)
+                Manual20Input(ref gas);Burnout20Input();
                 if(coop16Menu)gas=turn=0;
                 if(walking){
                     if(!inspecting)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
