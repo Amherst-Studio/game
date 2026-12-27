@@ -278,7 +278,10 @@ namespace Amherst
         {
             if(shops15Game!=null&&shops15Game.Shops15Guest)
             {
-                shops15Game.Shops15Tell("Host sets the clock");
+                shops15Game.Shops15Health=100f;
+                shops15Game.Shops15SaveGame();
+                Shops15Store();
+                shops15Game.Shops15Tell("Rested. Only the host can pass the time");
                 Shops15Close();
                 return;
             }

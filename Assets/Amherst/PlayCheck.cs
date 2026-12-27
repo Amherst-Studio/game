@@ -164,6 +164,8 @@ namespace Amherst
             "-manners22Probe",
             "-coop16Probe",
             "-echo17Probe",
+            "-coop28All",
+            "-coop28Extra",
             "-events16Probe",
             "-events20Probe",
             "-front22Probe",
