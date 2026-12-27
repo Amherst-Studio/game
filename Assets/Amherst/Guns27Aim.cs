@@ -117,8 +117,8 @@ namespace Amherst
             }
             Guns27Flash(muzzle);
             Guns27Play(guns27ShotClip,muzzle,1);
+            Guns27ShotHeard();       // first: new stars drop phone calls, and a killing is phoned in
             Guns27Land(hit,dir);
-            Guns27ShotHeard();
         }
         void Guns27Land(Guns27Hit hit,Vector3 dir){
             var push=new Vector3(dir.x,0,dir.z).normalized*2.5f;
@@ -282,7 +282,7 @@ namespace Amherst
             var view=lens.transform;
             var at=view.position;
             if(!eyes){
-                var shoulder=walker.position+Vector3.up*Guns27CamUp+walker.right*0+Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*Vector3.right*Guns27CamSide;
+                var shoulder=walker.position+Vector3.up*Guns27CamUp+Quaternion.Euler(0,yaw*Mathf.Rad2Deg,0)*Vector3.right*Guns27CamSide;
                 var goal=shoulder;
                 for(float back=Guns27CamBack;back>.2f;back-=.2f){
                     goal=shoulder-turn*Vector3.forward*back;
