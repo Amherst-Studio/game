@@ -98,6 +98,7 @@ namespace Amherst
         void Street13PoliceDispose(){
             Street13PoliceClear();
             if(street13Root)Destroy(street13Root.gameObject);
+            if(street13Worn)Destroy(street13Worn.gameObject);
             foreach(var m in street13Cloth)if(m)Destroy(m);
             street13Cloth.Clear();
             Material[] mine={street13Dark,street13Red,street13Blue};
@@ -432,9 +433,10 @@ namespace Amherst
             if(loud>0&&!street13Siren.isPlaying)street13Siren.Play();
             else if(loud<=0&&street13Siren.isPlaying)street13Siren.Stop();
         }
-        static void Street13Put(Mesh mesh,Material material,Matrix4x4 pose){
+        void Street13Put(Mesh mesh,Material material,Matrix4x4 pose){
             if(mesh==null||material==null)return;
-            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,0,pose);
+            if(!street13Worn)street13Worn=Shown18.New("Police things",transform);
+            street13Worn.Put(mesh,material,pose);
         }
     }
 }
