@@ -76,6 +76,7 @@ namespace Amherst
             if(floor!=null)return Drive10Surface.Asphalt;
             var p=new Vector2(at.x,-at.z);
             var patch=town.Tile(p);Color32 c=patch?.At(p)??default;
+            if(patch!=null&&RuralGround.IsLoose(patch,p-WorldData.Origin(patch.cell)))return Drive10Surface.Gravel;
             if(!LooseGround(p,c))return Drive10Surface.Asphalt;
             var kind=GroundKind(p,false);
             return kind==Valley.Ground.Sand?Drive10Surface.Sand:kind==Valley.Ground.Dirt||c.r>c.g?Drive10Surface.Gravel:Drive10Surface.Grass;

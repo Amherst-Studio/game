@@ -190,10 +190,23 @@ namespace Amherst
             public object block,fabric;
             public int props,parts;
             public readonly List<Solid8Shape> shapes=new List<Solid8Shape>(256);
+            public System.Threading.Tasks.Task work;   // the drawn faces, by a worker (solid21)
+        }
+        // A cell made ahead: its shapes are collected in a world of their own and join this one all at once.
+        public readonly bool loose;
+        public CellShapes next;
+        public Vector2Int nextKey;
+        public Solid8World(HashSet<long> known=null){loose=known!=null;broken=known??new HashSet<long>();}
+        public void Publish(Vector2Int key,CellShapes cell){
+            Drop(key);
+            cells[key]=cell;
+            // Broken while the cell was in the making.
+            cell.shapes.RemoveAll(s=>s.strength>0&&broken.Contains(s.Key));
+            foreach(var s in cell.shapes)Spread(s,true);
         }
         public readonly Dictionary<Vector2Int,CellShapes> cells=new Dictionary<Vector2Int,CellShapes>(64);
         public readonly Dictionary<Vector2Int,List<Solid8Shape>> buckets=new Dictionary<Vector2Int,List<Solid8Shape>>(4096);
-        public readonly HashSet<long> broken=new HashSet<long>();
+        public readonly HashSet<long> broken;
         public double worstBuild,buildTotal;
         public int builds,stamp;
         static Vector2Int At(Vector2 p)=>new Vector2Int(Mathf.FloorToInt(p.x/Bucket),Mathf.FloorToInt(p.y/Bucket));
@@ -208,9 +221,10 @@ namespace Amherst
                 else{list.Remove(s);if(list.Count==0)buckets.Remove(k);}
             }
         }
-        public void Add(CellShapes cell,Solid8Shape s){cell.shapes.Add(s);Spread(s,true);}
+        public void Add(CellShapes cell,Solid8Shape s){cell.shapes.Add(s);if(!loose)Spread(s,true);}
         public void Kill(Solid8Shape s){if(!s.dead){s.dead=true;Spread(s,false);}}
         public void Drop(Vector2Int key){
+            if(next!=null&&nextKey==key)next=null;
             if(!cells.TryGetValue(key,out var cell))return;
             foreach(var s in cell.shapes)Kill(s);
             cells.Remove(key);
@@ -299,13 +313,20 @@ namespace Amherst
         }
 
         // Upright drawn faces: thin walls, and compact clumps of short faces as one post.
-        readonly Dictionary<Vector2Int,List<int>> solid8Ends=new Dictionary<Vector2Int,List<int>>();
-        int[] solid8Root=new int[1024];
-        int Solid8Find(int i){while(solid8Root[i]!=i)i=solid8Root[i]=solid8Root[solid8Root[i]];return i;}
+        sealed class Solid8Scratch {   // one for each thread
+            internal readonly Dictionary<Vector2Int,List<int>> ends=new Dictionary<Vector2Int,List<int>>();
+            internal readonly List<Vector3> triangles=new List<Vector3>(4096);
+            internal int[] root=new int[1024];
+        }
+        [ThreadStatic] static Solid8Scratch solid8Scratch;
+        static int Solid8Find(int[] root,int i){while(root[i]!=i)i=root[i]=root[root[i]];return i;}
         void Solid8Segments(Solid8World w,Solid8World.CellShapes into,Solid8Source source,List<Solid8Seg> segs,List<WorldData.Footprint> solid){
             if(segs==null||segs.Count==0)return;
+            var scratch=solid8Scratch??=new Solid8Scratch();
+            var solid8Ends=scratch.ends;
             solid8Ends.Clear();
-            if(solid8Root.Length<segs.Count)solid8Root=new int[segs.Count*2];
+            if(scratch.root.Length<segs.Count)scratch.root=new int[segs.Count*2];
+            var solid8Root=scratch.root;
             for(int i=0;i<segs.Count;i++)solid8Root[i]=i;
             var keep=new bool[segs.Count];
             for(int i=0;i<segs.Count;i++){
@@ -328,7 +349,7 @@ namespace Amherst
                         if(solid8Ends.TryGetValue(at+new Vector2Int(x,y),out var others))foreach(int j in others){
                             var o=segs[j];
                             if(o.lo>s.hi+.4f||s.lo>o.hi+.4f)continue;
-                            if((o.a-p).sqrMagnitude<.04f||(o.b-p).sqrMagnitude<.04f)solid8Root[Solid8Find(i)]=Solid8Find(j);
+                            if((o.a-p).sqrMagnitude<.04f||(o.b-p).sqrMagnitude<.04f)solid8Root[Solid8Find(solid8Root,i)]=Solid8Find(solid8Root,j);
                         }
                     if(!solid8Ends.TryGetValue(at,out var list))solid8Ends[at]=list=new List<int>(4);
                     list.Add(i);
@@ -338,7 +359,7 @@ namespace Amherst
             for(int i=0;i<segs.Count;i++){
                 var s=segs[i];
                 if(!keep[i]||(s.a-s.b).sqrMagnitude>.7f*.7f)continue;
-                int root=Solid8Find(i);
+                int root=Solid8Find(solid8Root,i);
                 Vector2 lo=Vector2.Min(s.a,s.b),hi=Vector2.Max(s.a,s.b);
                 if(clumps.TryGetValue(root,out var c))
                     clumps[root]=(Vector2.Min(c.lo,lo),Vector2.Max(c.hi,hi),Mathf.Min(c.y0,s.lo),Mathf.Max(c.y1,s.hi),c.n+1);
@@ -358,7 +379,7 @@ namespace Amherst
                 if(!keep[i])continue;
                 var d=s.b-s.a;float len=d.magnitude;
                 if(len<=.7f){
-                    var c=clumps[Solid8Find(i)];
+                    var c=clumps[Solid8Find(solid8Root,i)];
                     if(c.n>=3&&(c.hi-c.lo).sqrMagnitude<=1.1f*1.1f)continue;
                 }
                 if(len<.08f)continue;
@@ -369,11 +390,11 @@ namespace Amherst
         }
 
         // Porch posts, rails and other record-built pieces that stand on the ground.
-        readonly List<Vector3> solid8Triangles=new List<Vector3>(4096);
-        void Solid8Pieces(Solid8World w,Solid8World.CellShapes into,Vector2Int key,List<WorldData.Footprint> solid){
-            if(fabric==null||!fabricLive.TryGetValue(key,out var live)||live.groups==null)return;
+        void Solid8Pieces(Solid8World w,Solid8World.CellShapes into,FabricGroup[] groups,List<WorldData.Footprint> solid){
+            if(groups==null)return;
+            var solid8Triangles=(solid8Scratch??=new Solid8Scratch()).triangles;
             solid8Triangles.Clear();
-            foreach(var group in live.groups){
+            foreach(var group in groups){
                 var kit=fabric.kits[group.kit];
                 if(kit.name.StartsWith("steps_",StringComparison.Ordinal))continue;
                 var shape=kit.lods[0];
@@ -538,10 +559,21 @@ namespace Amherst
                 Solid8Rect(w,into,Solid8Source.Transit,c+new Vector2(0,bike?.677f:.004f),Vector2.right,bike?.19f:.122f,bike?.88f:.21f,g-.2f,g+1.1f,.2f);
             }
             // Drawn geometry: the landmark mesh of the cell, the hand built scenery and the record town's pieces.
-            Solid8Segments(w,into,Solid8Source.Mesh,tile.solid8,solid);
-            if(solid8Baked.TryGetValue(key,out var baked))Solid8Segments(w,into,Solid8Source.Mesh,baked,solid);
-            Solid8Pieces(w,into,key,solid);
+            // They need nothing but the lists named here, which do not change: a worker can do them.
+            var faces=tile.solid8;
+            var pieces=fabric!=null&&fabricLive.TryGetValue(key,out var live)?live.groups:null;
+            solid8Baked.TryGetValue(key,out var baked);
+            if(w.loose){into.work=System.Threading.Tasks.Task.Run(()=>Drawn());return;}
+            long t21=Load13.Begin();
+            Drawn();
+            Load13.End(Load13.SolidFaces,t21);
             Lots10Solid(w,key,into);
+            Hoops21Poles(w,key,into);
+            void Drawn(){
+                Solid8Segments(w,into,Solid8Source.Mesh,faces,solid);
+                if(baked!=null)Solid8Segments(w,into,Solid8Source.Mesh,baked,solid);
+                Solid8Pieces(w,into,pieces,solid);
+            }
         }
 
         static void Solid8Unprop(KerbsideProps kerb,Vector2Int key,Vector2 at){
@@ -558,6 +590,7 @@ namespace Amherst
         // Take a breakable's drawn original away and hand back what a loose copy is made of.
         internal bool Solid8Hide(Solid8Shape s,out Mesh mesh,out Material material,out Mesh crown,out Material leaves,out Matrix4x4 pose,out GameObject whole){
             whole=null;mesh=crown=null;material=leaves=null;pose=s.pose;
+            Patches21Stop();
             if(s.source==Solid8Source.Prop){
                 var kerb=host.kerbside;
                 if(kerb==null)return false;
@@ -672,18 +705,52 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- cells
-        void Solid8Cell(Vector2Int key){
+        // In steps, for a cell that is not needed this moment ('later'): the lists of the block here, the thousands of
+        // drawn faces by a worker, and when it is done all of it at once in place of the old.
+        internal static bool solid21=true;           // only the probe changes it, to compare
+        void Solid8Cell(Vector2Int key,bool later=false){
             object block=town.Solid8Block(key);
             if(block==null){solid8.Drop(key);return;}
             int props=kerbside!=null&&kerbside.cells.TryGetValue(key,out var yard)&&yard.done?yard.placed.Count+1:0;
             object fabricPieces=town.Solid8Fabric(key);
             if(solid8.cells.TryGetValue(key,out var have)&&have.block==block&&have.props==props&&have.fabric==fabricPieces&&have.parts==town.Solid8Parts(key))return;
-            long began=Stopwatch.GetTimestamp();
+            if(solid8.next!=null&&solid8.nextKey==key){
+                var next=solid8.next;
+                if(next.block==block&&next.props==props&&next.fabric==fabricPieces&&next.parts==town.Solid8Parts(key)){
+                    if(later&&!next.work.IsCompleted)return;
+                    long t=Load13.Begin(),at=Stopwatch.GetTimestamp();
+                    next.work.GetAwaiter().GetResult();
+                    var rest=new Solid8World(solid8.broken);
+                    town.Lots10Solid(rest,key,next);town.Hoops21Poles(rest,key,next);
+                    solid8.Publish(key,next);
+                    Load13.End(Load13.SolidCell,t);
+                    Solid8Built(at);
+                    return;
+                }
+                solid8.next=null;
+            }
+            if(later&&solid21&&(have!=null||WorldData.Cell(player)!=key)){
+                if(solid8.next!=null)return;
+                long t=Load13.Begin();
+                town.Patches21Stop();
+                var next=new Solid8World.CellShapes{block=block,props=props,fabric=fabricPieces};
+                town.Solid8Gather(new Solid8World(solid8.broken),key,next);
+                next.parts=town.Solid8Parts(key);
+                solid8.next=next;solid8.nextKey=key;
+                Load13.End(Load13.SolidCell,t);
+                return;
+            }
+            long began=Stopwatch.GetTimestamp(),t21=Load13.Begin();
+            town.Patches21Stop();                    // things broken before are taken out of the block's lists here
             solid8.Drop(key);
             var cell=new Solid8World.CellShapes{block=block,props=props,fabric=fabricPieces};
             solid8.cells[key]=cell;
             town.Solid8Gather(solid8,key,cell);
             cell.parts=town.Solid8Parts(key);
+            Load13.End(Load13.SolidCell,t21);
+            Solid8Built(began);
+        }
+        void Solid8Built(long began){
             double ms=(Stopwatch.GetTimestamp()-began)*1000.0/Stopwatch.Frequency;
             solid8.worstBuild=Math.Max(solid8.worstBuild,ms);solid8.buildTotal+=ms;solid8.builds++;
         }
@@ -693,9 +760,28 @@ namespace Amherst
             int before=solid8.builds;
             // Nearest first.
             var mid=WorldData.Cell(p);
-            Solid8Cell(mid);
+            Solid8Cell(mid,budget==1);
             for(int x=a.x;x<=b.x&&solid8.builds-before<budget;x++)for(int y=a.y;y<=b.y&&solid8.builds-before<budget;y++)
-                if(x!=mid.x||y!=mid.y)Solid8Cell(new Vector2Int(x,y));
+                if(x!=mid.x||y!=mid.y)Solid8Cell(new Vector2Int(x,y),budget==1);
+        }
+        // For the probe: every cell gathered again, all here, and compared.
+        internal string Solid21Check(){
+            if(solid8==null)return "no solid cells";
+            int looked=0,wrong=0,shapes=0;
+            foreach(var pair in new List<KeyValuePair<Vector2Int,Solid8World.CellShapes>>(solid8.cells)){
+                var have=pair.Value;
+                if(town.Solid8Block(pair.Key)!=have.block||town.Solid8Fabric(pair.Key)!=have.fabric||town.Solid8Parts(pair.Key)!=have.parts)continue;
+                var again=new Solid8World.CellShapes();var world=new Solid8World();
+                town.Solid8Gather(world,pair.Key,again);
+                looked++;shapes+=have.shapes.Count;
+                bool same=again.shapes.Count==have.shapes.Count;
+                for(int i=0;same&&i<have.shapes.Count;i++){
+                    Solid8Shape a=have.shapes[i],b=again.shapes[i];
+                    same=a.c==b.c&&a.axis==b.axis&&a.hx==b.hx&&a.hz==b.hz&&a.r==b.r&&a.y0==b.y0&&a.y1==b.y1&&a.source==b.source&&a.strength==b.strength;
+                }
+                if(!same)wrong++;
+            }
+            return $"solid cells {looked} checked ({shapes} shapes), {wrong} different";
         }
 
         // ---------------------------------------------------------------- the collider pool
@@ -1030,7 +1116,8 @@ namespace Amherst
         void LateUpdate(){
             var game=Homecoming.Game;
             if(game==null||failed)return;
-            try{game.Solid8Frame();}
+            long t21=Load13.Begin();
+            try{game.Solid8Frame();Load13.End(Load13.SolidFrame,t21);}
             catch(Exception e){failed=true;Debug.LogException(e);Debug.Log("AMHERST solid disabled: "+e.Message);game.Solid8End();}
         }
         void OnDestroy(){if(Homecoming.Game!=null)Homecoming.Game.Solid8End();}

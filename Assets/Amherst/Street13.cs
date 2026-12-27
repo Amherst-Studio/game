@@ -61,6 +61,7 @@ namespace Amherst
             street13Hidden=0;street13Changed=false;
             if(street13Stars==0){street13Searching=false;Street13PoliceClear();Coop16Cleared();}
             else if(was==0){street13LastSeen=player;street13Searching=false;}
+            Heat21Set(street13Stars);
         }
         internal bool StreetInOtherCar{get{return street13Other;}}
 
@@ -73,6 +74,7 @@ namespace Amherst
             Street13FightStart();
             Street13PoliceStart();
             Street13HudStart();
+            Heat21Start();
             street13WasWalking=walking;
             Street13Watch();
             Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers, {street13BatSpots.Length} bat places");
@@ -89,6 +91,7 @@ namespace Amherst
             store.SetFloat("street13.health",street13Health);
             store.SetInt(Street13CashKey,StreetCash);
             Street13SaveOwnCar(store);
+            Heat21Save();
         }
         partial void PlayTick(float dt){
             if(!street13On||dt<=0)return;
@@ -107,11 +110,13 @@ namespace Amherst
             Street13CarsTick(dt);
             Street13FightTick(dt);
             Street13PoliceTick(dt);
+            Heat21Tick(dt);
             Street13Damage(dt);
             street13WasWalking=walking;
         }
         partial void PlayLate(float dt){
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
+            Heat21Late();
             if(!street13On||aboard14)return;
             Street13HideOwnCar();
             Street13FightLate(dt);
@@ -119,6 +124,7 @@ namespace Amherst
             Street13HudClock(dt);
         }
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
+            Heat21Input(ref gas,ref turn,ref run);
             if(!street13On||aboard14||street13Outcome==0)return;
             gas=turn=0;handbrake=true;run=false;
         }
@@ -127,15 +133,17 @@ namespace Amherst
             // Any teleport: whoever was around is gone. The wanted level stays.
             Street13PoliceClear();
             Street13FightClear();
+            street13LastSeen=player;
+            Heat21Reset();          // after it: a report delivered now keeps the place of the crime
             Street13Watch();
             street13WasWalking=walking;
-            street13LastSeen=player;
         }
         partial void PlayDispose(){
             Gfx15PlayDispose();              // a hook has one owner; Gfx15.cs needs this one too
             Street13CarsDispose();
             Street13FightDispose();
             Street13PoliceDispose();
+            Heat21Dispose();
             Street13HudDispose();
             street13On=false;
         }
@@ -181,7 +189,7 @@ namespace Amherst
             if(folkReady){
                 for(int i=0;i<folks.Length;i++){
                     var f=folks[i];
-                    if(f.alive&&f.id!=victim&&f.rag==null&&(f.map-at).sqrMagnitude<near)return true;
+                    if(f.alive&&f.id!=victim&&f.rag==null&&(f.map-at).sqrMagnitude<near&&Street13Line(f.map,at))return true;
                 }
                 return false;
             }
@@ -190,7 +198,7 @@ namespace Amherst
         }
         // weight: how much it adds. least: the level it raises to at once. victim: a folk id that cannot be its own witness.
         void Street13Crime(float weight,float least,int victim=-1){
-            if(Coop16Crime(weight,least,victim)||street13Outcome!=0||!Street13Witnessed(player,victim))return;
+            if(Coop16Crime(weight,least,victim)||street13Outcome!=0||!Street13Witnessed(player,victim)||Heat21Report(weight,least,victim))return;
             street13Heat=Mathf.Min(5.5f,Mathf.Max(street13Heat+weight,least));
             int stars=Mathf.Min(5,Mathf.FloorToInt(street13Heat));
             street13Hidden=0;street13Changed=false;
@@ -218,8 +226,9 @@ namespace Amherst
                     Street13Wake(Street13Nearest(street13Clinics));
                     street13Health=Street13MaxHealth;
                 }else{
-                    StreetPay(-Street13ArrestPerStar*Mathf.Max(1,street13Stars),"fine");
+                    StreetPay(-Heat21Fine(Street13ArrestPerStar*Mathf.Max(1,street13Stars)),"fine");
                     Street13Wake(Street13Nearest(street13Stations));
+                    Heat21Woke();
                     street13Health=Mathf.Max(street13Health,Street13RecoverTo);
                 }
                 StreetSetStars(0);

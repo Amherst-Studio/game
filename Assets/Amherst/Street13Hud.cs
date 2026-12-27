@@ -63,7 +63,7 @@ namespace Amherst
             for(int i=0;i<5;i++){
                 Color c=new Color(.3f,.32f,.36f,.7f);
                 if(i<street13Stars)c=street13Searching&&Mathf.Repeat(Time.unscaledTime*2,1)<.5f?new Color(Gold.r,Gold.g,Gold.b,.28f):Gold;
-                Fill(x+38+i*31,y+6,26,26,c,street13Star);
+                Fill(x+38+i*31,y+6,26,26,c,Heat21Star(i));
             }
             Right(street13CashText,x+8,y+34,180,26,23,Milk,bold);
             Text("HEALTH",x+10,y+59,56,14,10,Muted,bold);
@@ -73,6 +73,7 @@ namespace Amherst
             if(street13Bat)Text("BAT",x+10,y+74,60,14,10,Gold,bold);
             if(street13TickClock>0)Right(street13TickText,x-230,y+34,220,26,17,street13TickSum>0?Mint:new Color(.95f,.45f,.35f),bold);
             if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text("F   TAKE CAR"),W*.5f-90,H-92,180,26,15,Gold,bold);
+            Heat21Hud(x,y);
             if(street13Outcome==0)return;
             float t=street13OutcomeClock;
             float dark=Mathf.Clamp01(t/1.2f)*Mathf.Clamp01((Street13OutcomeTime-t)/1.2f);

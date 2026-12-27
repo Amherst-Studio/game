@@ -62,6 +62,7 @@ namespace Amherst
                     old=bloom.active?1:0;
                     bloom.active=v>.5f;
                     return old;}
+                case "msaa":old=auditTarget.antiAliasing;auditTarget.Release();auditTarget.antiAliasing=(int)v;return old;   // of the test's own texture
                 case "shadow":old=sun.shadows==LightShadows.None?0:1;sun.shadows=v>.5f?LightShadows.Soft:LightShadows.None;return old;
                 case "trees":old=town.testHideTrees?0:1;town.testHideTrees=v<.5f;return old;
                 case "distance":old=town.testHideDistance?0:1;town.testHideDistance=v<.5f;return old;
@@ -70,6 +71,9 @@ namespace Amherst
                 case "occlusion":                  // Unity's GPU occlusion culling, on the asset in use
                     old=gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras?1:0;
                     gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras=v>.5f;return old;
+                case "near":old=Neighborhood.gfx15Near;Neighborhood.gfx15Near=v;return old;      // reach of the near forms (popin21)
+                case "fade":old=QualitySettings.enableLODCrossFade?1:0;QualitySettings.enableLODCrossFade=v>.5f;return old;   // Unity's cross-fade between levels of detail
+                case "aniso":old=(int)QualitySettings.anisotropicFiltering;QualitySettings.anisotropicFiltering=(AnisotropicFiltering)(int)v;return old;
                 case "quality":old=Valley.Quality;Valley.Quality=v;return old;
             }
             Debug.LogWarning("AMHERST gfx: no key "+key);
@@ -107,7 +111,7 @@ namespace Amherst
             if(!gfx15On)return;
             gfx15On=false;
             gfx15Restore?.Invoke();gfx15Restore=null;
-            Neighborhood.gfx15Thin=4;Neighborhood.gfx15Reach=Neighborhood.gfx15Leaf=Neighborhood.gfx15Far=1;
+            Neighborhood.gfx15Thin=4;Neighborhood.gfx15Reach=Neighborhood.gfx15Leaf=Neighborhood.gfx15Far=Neighborhood.gfx15Near=1;Neighborhood.gfx15NearLead=0;
             if(gfx15Volume!=null)Destroy(gfx15Volume.gameObject);
         }
         string Gfx15Line()=>FormattableString.Invariant($"preset {Gfx15Presets[gfx15.preset]}, upscaler {Gfx15UpscalerName()} {Gfx15Modes[gfx15.mode]}, gi {gfx15.gi}, reflections {gfx15.reflect}, shadows {gfx15.shadow}, AA {Gfx15AA[gfx15.aa]}, plants {gfx15.plants}");
@@ -198,6 +202,11 @@ namespace Amherst
             Neighborhood.gfx15Far=o.plants==0?.4f:1;
             Neighborhood.gfx15Thin=o.plants==0?2:o.plants==1?3:4;
             Neighborhood.gfx15Reach=o.plants==0?.6f:o.plants==1?.8f:1;
+            // Pop-in (popin21): how much further the near forms of houses, kit pieces, props and parked cars are held, and the
+            // head start (m) the near houses are asked for. Low is as it was; the card mostly waits (PERFORMANCE.md).
+            Neighborhood.gfx15Near=o.preset==1?1.15f:o.preset==2?1.3f:o.preset==3?1.5f:1;
+            Neighborhood.gfx15NearLead=o.preset==1?50:o.preset==2?70:o.preset==3?90:0;
+            if(Valley.Has("-popinOff")){Neighborhood.gfx15Near=1;Neighborhood.gfx15NearLead=0;}   // the old reach, for side-by-side runs
             town.Pace17Trees(o.trees>0?o.trees-1:o.preset<4?o.preset:Gfx15Guess());
             Gfx15Size();
             Gfx15Upscale();
@@ -262,5 +271,7 @@ namespace Amherst
         internal static float gfx15Leaf=1;
         // Share of the squared range the valley forest is drawn to (DrawForest).
         internal static float gfx15Far=1;
+        // Reach of the near forms (popin21), and the head start in metres for asking the near house meshes.
+        internal static float gfx15Near=1,gfx15NearLead=0;
     }
 }
