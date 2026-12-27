@@ -159,7 +159,7 @@ namespace Amherst
             foreach(string way in bad)Debug.Log("AMHERST gfx hitch "+way);
         }
 
-        // Changes one thing by name and returns what it was. Used by the bench and by -gfxTune.
+        // Changes one setting for the bench or -gfxSet and returns its previous value.
         float Gfx15Key(string key,float v){
             float old;
             int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
@@ -181,13 +181,11 @@ namespace Amherst
                 case "sync":return Turn(ref gfx15.sync,Mathf.Clamp((int)v,0,2));
                 case "limit":return Turn(ref gfx15.limit,(int)v);
                 case "photo":old=cleanFrame?1:0;cleanFrame=v>.5f;return old;
-                case "look":old=gfx15Look?1:0;gfx15Look=v>.5f;Gfx15Apply();return old;
                 case "bloom":{
                     var profile=GetComponent<Volume>().profile;
                     if(!profile.TryGet<Bloom>(out var bloom))return 0;
                     old=bloom.active?1:0;
-                    bloom.active=gfx15BloomOn=v>.5f;
-                    if(gfx15Bloom)gfx15Bloom.active=gfx15Look&&gfx15BloomOn;
+                    bloom.active=v>.5f;
                     return old;}
                 case "shadow":old=sun.shadows==LightShadows.None?0:1;sun.shadows=v>.5f?LightShadows.Soft:LightShadows.None;return old;
                 case "trees":old=town.testHideTrees?0:1;town.testHideTrees=v<.5f;return old;
@@ -196,7 +194,7 @@ namespace Amherst
                 case "taa":return Turn(ref gfx15.aa,Mathf.Clamp((int)v,0,Gfx15AA.Length-1));
                 case "quality":old=Valley.Quality;Valley.Quality=v;return old;
             }
-            // Any number of the look: @name.
+            // Set a remaining G15 parameter by name.
             if(key.StartsWith("@",StringComparison.Ordinal)){old=G15.Set(key.Substring(1),v);Gfx15Apply();return old;}
             Debug.LogWarning("AMHERST gfx: no key "+key);
             return v;
