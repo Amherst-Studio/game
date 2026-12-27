@@ -570,10 +570,8 @@ namespace Amherst
             yield return Shelter28Wait(.5f);
         }
         IEnumerator Shelter28SawOne(){
-            int carried=shelter28Carry;
-            yield return Shelter28Go(Shelter28Horse+(Shelter28Horse-shelter28Site.centre).normalized*1.3f,Shelter28Horse);
+            yield return Shelter28Walk(Shelter28Horse+(Shelter28Horse-shelter28Site.centre).normalized*1.3f,.5f,60);
             yield return Shelter28Wait(.5f);
-            if(shelter28Carry<0){shelter28Carry=carried;shelter28CarryAt=Time.unscaledTime;Shelter28Do(3,carried,0,0);yield return Shelter28Wait(1);}
             yield return Shelter28Press(GamepadButton.DpadRight);
             yield return Shelter28Wait(.3f);
             for(int i=0;i<Shelter28Strokes+4&&shelter28Doing==Shelter28Job.Saw;i++){Shelter28Stick(new Vector2(i%2==0?-1:1,0));yield return Shelter28Wait(.3f);}
@@ -640,8 +638,7 @@ namespace Amherst
                 yield return Shelter28ToLog(shelter28State.logs[1].id,0);
                 yield return Shelter28Press(GamepadButton.DpadRight);
                 yield return Shelter28Wait(.5f);
-                yield return Shelter28Go(site.Map(0,6),site.Map(0,9));
-                if(shelter28Carry<0){var log=Shelter28LogNear(400);if(log!=null){shelter28Carry=log.id;shelter28CarryAt=Time.unscaledTime;Shelter28Do(3,log.id,0,0);}}
+                yield return Shelter28Walk(site.Map(0,7),.6f,60);
             }
             yield return Shelter28Both();                                   // 29
             if(host){
@@ -676,10 +673,8 @@ namespace Amherst
                 yield return Shelter28ToLog(shelter28State.logs.Find(q=>q.by<0).id,0);
                 yield return Shelter28Press(GamepadButton.DpadRight);
                 yield return Shelter28Wait(1);
-                int carried=shelter28Carry;
-                yield return Shelter28Go(spot,site.centre);
-                if(shelter28Carry<0){shelter28Carry=carried;shelter28CarryAt=Time.unscaledTime;Shelter28Do(3,carried,0,0);}
-                yield return Shelter28Wait(1.5f);
+                yield return Shelter28Walk(spot,.6f,60);
+                yield return Shelter28Wait(2.5f);
                 Shelter28Check(shelter28Carry>=0,"coop: the guest carries as they leave","log="+shelter28Carry);
             }
             yield return Shelter28Both();                                   // 34
@@ -695,6 +690,8 @@ namespace Amherst
                 yield return Shelter28FellOne();
                 yield return Shelter28Go(site.Map(0,8),site.centre);
             }else{
+                // 'found' may be set again by standing there.
+                shelter28Own.found=true;
                 string before=JsonUtility.ToJson(shelter28Own);
                 Coop16Stop();
                 yield return Shelter28Wait(3);
