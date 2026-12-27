@@ -675,9 +675,8 @@ Shader "Hidden/Amherst/GroundMix" {
           if(_HasVerge>.5)verge=tex2D(_Verge,(i.uv*288.+1.)/290.);
           c=WildwoodIsland(c,p,verge.g,i.uv);
           bool paved=c.b>max(c.r,c.g)*.78&&c.b<c.r*1.65;
-          float pool=smoothstep(.46,.68,.57*noise(p*.43)+.3*noise(p*1.16)+.13*noise(p*2.8));
           float track=saturate((.0999-c.r)*46.)*(1.-smoothstep(.003,.014,distance(c.gb,float2(.093,.1301))));
-          float gloss=paved?.48+.37*pool+.14*track:c.b>c.r*1.65?.89:.09;
+          float gloss=paved?.48+.14*track:c.b>c.r*1.65?.89:.09;
           if(_HasCondition>.5&&paved){
               float4 profile=tex2D(_Condition,(i.uv*144.+1.)/146.);
               gloss=saturate(gloss+profile.g*(.13*profile.a+.05-.18*profile.r));
@@ -691,28 +690,28 @@ Shader "Hidden/Amherst/GroundMix" {
           if(own){
               float3 metres=(ground.rgb*255.-128.)/60.;
               if(c.b<=c.r*1.65)gloss=.09;
-              gloss=lerp(gloss,.17+.19*pool,smoothstep(-.1,.1,metres.b));
-              float black=.48+.37*pool+.14*track;
+              gloss=lerp(gloss,.17,smoothstep(-.1,.1,metres.b));
+              float black=.48+.14*track;
               if(_HasCondition>.5){
                   float4 profile=tex2D(_Condition,(i.uv*144.+1.)/146.);
                   black=saturate(black+profile.g*(.13*profile.a+.05-.18*profile.r));
               }
               gloss=lerp(gloss,black,smoothstep(-.07,.07,metres.r));
-              gloss=lerp(gloss,.33+.22*pool,smoothstep(-.07,.07,metres.g));
+              gloss=lerp(gloss,.33,smoothstep(-.07,.07,metres.g));
           }
           if(_HasAprons>.5 && !own){
               float4 lot=tex2D(_Aprons,(i.uv*288.+1.)/290.)*255.;
               if(!paved){
-                  gloss=lerp(gloss,.17+.19*pool,smoothstep(113.,143.,lot.b));
-                  gloss=lerp(gloss,.38+.27*pool,smoothstep(113.,143.,lot.a));
-                  gloss=lerp(gloss,.48+.37*pool,smoothstep(113.,143.,max(lot.r*1.6,lot.g)));
+                  gloss=lerp(gloss,.17,smoothstep(113.,143.,lot.b));
+                  gloss=lerp(gloss,.38,smoothstep(113.,143.,lot.a));
+                  gloss=lerp(gloss,.48,smoothstep(113.,143.,max(lot.r*1.6,lot.g)));
               }
               gloss=lerp(gloss,.092,smoothstep(202.,214.,lot.r));
           }
           if(_HasVerge>.5 && !own){
               float2 walk=verge.ba*255.;
-              gloss=lerp(gloss,.433+.235*pool,smoothstep(114.,142.,walk.x));
-              gloss=lerp(gloss,.321+.188*pool,smoothstep(114.,142.,walk.y));
+              gloss=lerp(gloss,.433,smoothstep(114.,142.,walk.x));
+              gloss=lerp(gloss,.321,smoothstep(114.,142.,walk.y));
           }
           if(_HasBank>.5){
               float bank=-tex2D(_BankDepth,(i.uv*48.+.5)/49.).r;

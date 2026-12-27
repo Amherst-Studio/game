@@ -684,7 +684,7 @@ namespace Amherst
         float damp=-1;
         internal bool StrollDampReady()=>damp==1f && Mathf.Abs(fronts[30].GetFloat("_Smoothness")-.63f)<.0001f && Mathf.Abs(fronts[19].GetFloat("_Smoothness")-.52f)<.0001f;
         static void SetWet(Material mat,float wet){
-            // The wider range in rain separates standing water (the low spots baked into the mask) from damp asphalt.
+            // Damp paving shines evenly in rain. There is no standing water.
             mat.SetFloat("_SmoothnessRemapMin",.29f-wet*.6f);
             mat.SetFloat("_SmoothnessRemapMax",.32f+wet*.95f);
             mat.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet));

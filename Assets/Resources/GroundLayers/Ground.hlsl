@@ -29,16 +29,6 @@ float3 GroundDistances(UnityTexture2D dist,float2 local){
     return (SAMPLE_TEXTURE2D_LOD(dist.tex,dist.samplerstate,(local*2.+1.)/290.,0).rgb*255.-128.)/60.;
 }
 
-float _Rain9Pool;
-// Standing water keeps a little roughness and fades in; returns the dark damp margin round it.
-float Rain9Pool(inout float smooth,float top){
-    if(_Rain9Pool<.5 || top<.7) return 0.;
-    float s=saturate(smooth);
-    // Up to .88 at 1. Above 1 (street probes on, Wet18.cs) pools come closer to a mirror: .94 at 1.6.
-    if(s>.42) smooth=.42+(.36+.1*clamp(_Rain9Pool,1.,2.))*smoothstep(.42,1.08,s);
-    return smoothstep(.36,.66,s)*(1.-.5*smoothstep(.8,1.,s));
-}
-
 struct GroundSurf { float3 albedo,normal; float smoothness,occlusion; };
 void GroundApply(float3 world,float3 facing,float2 uv,UnityTexture2D page0,UnityTexture2D dist,float4 cell,float3 wash,float smoothTop,inout GroundSurf s){
     float2 p=float2(world.x,-world.z);
@@ -235,10 +225,8 @@ void Ground_float(float3 World,float3 Normal,float4 UV,UnityTexture2D Page,Unity
 #else
     // DepthNormals reads only the mask. Metal strips the unused base map and its sampler.
     s.smoothness=lerp(SmoothFrom,SmoothTo,SAMPLE_TEXTURE2D(Mask.tex,Mask.samplerstate,UV.xy).a);
-    float damp=Rain9Pool(s.smoothness,SmoothTo);
     #if SHADERPASS==SHADERPASS_FORWARD || SHADERPASS==SHADERPASS_GBUFFER
     GroundApply(World,Normal,UV.xy,Page,Dist,Cell,Tint.rgb,SmoothTo,s);
-    s.albedo*=1.-.3*damp;
     #else
     // The depth and normal passes would run the layers a second time for nothing.
     if(SmoothTo<.34) s.smoothness=.1;
