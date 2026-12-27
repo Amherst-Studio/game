@@ -390,6 +390,7 @@ namespace Amherst
         }
 
         bool Events16Busy(Homecoming game){
+            if(Homecoming.Rooms19Inside)return true;
             if(game.Events16MissionBusy)return true;
             if(Side15Host.Events16SideBusy)return true;
             if(game.StreetStars>0)return true;
@@ -511,6 +512,7 @@ namespace Amherst
             if(game.Events16MissionWantsE)return true;
             if(Shops15Host.Events16ShopWantsE)return true;
             if(game.Heat21HoldsE)return true;
+            if(Rooms19Host.WantsE)return true;
             return false;
         }
 

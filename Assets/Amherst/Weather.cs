@@ -15,6 +15,9 @@ namespace Amherst {
         void Climate(float dt){
             rain=Mathf.MoveTowards(rain,weather==2?1:0,dt*.66f);
             town.Rain(rain);
+            // No rain falls indoors (Rooms19Walk.cs). The drops in the air are taken away: a particle system runs on by itself.
+            if(rooms19Room!=null){kitSpray18?.RainOff();return;}
+            Rooms19RainFrame=Time.frameCount;
             RainSpray18(dt);
         }
     }
