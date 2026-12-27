@@ -8,7 +8,7 @@ namespace Amherst
     {
         internal const int Count=12, FirstGun=7;
         internal const float ShotLimit=100, SpreadDelay=.15f, SpreadRecovery=3, HeardInterval=.5f;
-        internal const int BoxMinutes=48, PlaceCount=27, BoxCount=14;
+        internal const int BoxMinutes=48, PlaceCount=25, BoxCount=14;
         internal const float BreakWeight=.3f, AlarmSeconds=8;
         internal const int BreakStars=1, WindowMemory=32, WindowDraw=8, GangHealth=90, MuggerDivisor=17;
 
