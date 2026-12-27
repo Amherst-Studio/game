@@ -45,7 +45,8 @@ namespace Amherst
                 var panel=Resources.Load<PanelSettings>("AmherstPanel");
                 var layout=Resources.Load<VisualTreeAsset>(screen.asset);
                 bool own=screen.asset!="AmherstMenus";
-                screen.style=own?Resources.Load<StyleSheet>(screen.asset):null;
+                // A name of its own: a layout carries a style sheet too, and Resources.Load may answer with that one.
+                screen.style=own?Resources.Load<StyleSheet>(screen.asset+"Styles"):null;
                 if(!panel||!panel.themeStyleSheet||!layout||!normal||!bold||!script||(own&&!screen.style)){
                     Debug.LogError("Missing Amherst panel, theme, layout, styles or fonts for "+screen.asset+". Check UI/Resources.");
                     screen.missing=true;
