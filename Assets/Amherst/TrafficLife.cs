@@ -808,12 +808,16 @@ namespace Amherst
                 if(meters>0&&Collide16Blocks(car,next,dir)){meters=car.speed=0;car.braking=true;}
             }
             if(signal<1||car.holdFor>0||car.walk12Hit>0)car.meeting.blocker=0;
-            car.stuck=car.speed<.1f?car.stuck+dt:0;
             if(Crash8On&&meters>0)meters=Crash8Limit(car,meters);
             if(meters>0)meters=Street13Limit(car,meters);
-            if(meters<=0&&car.stuck>2&&car.crash8Past!=0&&car.crash8Past!=RampPast&&Mathf.Abs(car.crash8Want-car.crash8Swerve)>.1f)
-                car.crash8Back=Mathf.Abs(car.crash8Want-car.crash8Swerve)/.7f+.5f;
             try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
+            // Counted after every limit, by what the car really moves: one refused its last centimetre each frame stands, whatever speed it gathered first.
+            car.stuck=car.speed<.1f||meters<.1f*dt?car.stuck+dt:0;
+            if(meters<.1f*dt&&car.stuck>2&&car.crash8Past!=0&&car.crash8Past!=RampPast&&Mathf.Abs(car.crash8Want-car.crash8Swerve)>.1f){
+                car.crash8Back=Mathf.Abs(car.crash8Want-car.crash8Swerve)/.7f+.5f;
+                // No room to back either: ease across where it stands, or it is there for good.
+                if(car.stuck>6&&!Collide16BehindFree(car,.4f))Crash8Ease(car,dt);
+            }
             if(data.boltwood!=null&&meters>0){
                 var nextLane=car.curving?OnCurve(car,car.along+meters,out _):lane+dir*meters;
                 if(data.boltwood.Opening(nextLane,.5f*BodyLength(car)+.4f)){
