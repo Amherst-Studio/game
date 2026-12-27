@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| Keep cash and bank transfers exact | Codex | `Assets/Amherst/Wallet.cs`, `Assets/Amherst/Wallet.cs.meta`, `Assets/Amherst/Street13.cs`, `Assets/Amherst/Street13Hud.cs`, `Assets/Amherst/Shops15.cs`, `Assets/Amherst/Shops15Menu.cs`, `scripts/test-wallet.sh`, `scripts/WalletTests.cs` | In progress |
 
 ## Grok-Build
 
