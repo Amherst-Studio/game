@@ -128,7 +128,7 @@ namespace Amherst
             }
             else WalkPrompt();
             Hoops21Host.hoops21Live?.Hoops21DrawHud(i4Layer);
-            I4On("pond");DrawPondSkips();
+            I4On("pond");Swim21Hud();DrawPondSkips();
             I4On("bike");TriumphHud();
             HudHooks();
             I4On("players");Coop16Hud();

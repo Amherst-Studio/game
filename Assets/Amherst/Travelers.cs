@@ -172,7 +172,7 @@ namespace Amherst {
                 }
                 if(Move10Active&&Move10PoseBody(rig,dt)){Attention(rig,dt,0);Hold14(rig,dt);return;}
                 stair=Folk9Stroll(rig,dt);
-                PlantFeet(rig,dt);
+                PlantFeet(rig,dt);Swim21Settle(rig,dt);
             }else{
                 seatTime=Mathf.Repeat(seatTime+dt,rig.seat.duration);
                 SeatTraveler(rig,seatTime/rig.seat.duration);

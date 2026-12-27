@@ -89,7 +89,7 @@ namespace Amherst {
                 var mesh=riverMeshes[k]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=st};
                 if(k==3)CascadeFaces(mesh,order,st);
                 else mesh.SetTriangles(order,0);
-                if(k==4)WaterFrame(mesh,v);
+                if(k==4){WaterFrame(mesh,v);Swim21Keep(v,order);}
                 else {mesh.RecalculateNormals();mesh.RecalculateTangents();}
                 mesh.RecalculateBounds();
                 if(k!=3)mesh.UploadMeshData(true);
@@ -104,7 +104,7 @@ namespace Amherst {
                 var mesh=riverMeshes[i]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,
                     vertices=new[]{new Vector3(x,h,-z),new Vector3(x,h,-Z),new Vector3(X,h,-Z),new Vector3(X,h,-z)},
                 };
-                WaterFrame(mesh,mesh.vertices);
+                WaterFrame(mesh,mesh.vertices);Swim21Keep(mesh.vertices,new[]{0,1,2,2,3,0});
                 mesh.SetTriangles(new[]{0,1,2,2,3,0},0);
                 mesh.RecalculateBounds();
                 var water=Make(river.transform,"Mill River",mesh,stream);
