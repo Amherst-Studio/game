@@ -197,8 +197,10 @@ namespace Amherst
             if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
+            if(Valley.Has("-threads21Probe")){yield return ShotGuard(Threads21Probe());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
             if(Valley.Has("-popin21Probe")){yield return ShotGuard(Popin21Probe());Application.Quit();yield break;}
+            if(Valley.Has("-burst21Probe")){yield return ShotGuard(Burst21Probe());Application.Quit();yield break;}
             if(Valley.Has("-live18")){yield return ShotGuard(Live18());Application.Quit();yield break;}
             if(Valley.Has("-menuTour")){yield return ShotGuard(MenuTour21());Application.Quit();yield break;}
             if(Valley.Has("-shakeTest")){yield return ShotGuard(Shake19Test());Application.Quit();yield break;}

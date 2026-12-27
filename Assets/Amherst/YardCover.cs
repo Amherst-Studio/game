@@ -30,7 +30,6 @@ namespace Amherst {
 
         Mesh[] coverMeshes;
         FolkWalks pondPaving;
-        readonly List<Vector3> nearWalks=new List<Vector3>(512);
         Material coverMaterial;
         bool yardReady,yardFailed;
         readonly Dictionary<Vector2Int,YardPatch> yardPatches=new Dictionary<Vector2Int,YardPatch>(256);
@@ -39,10 +38,7 @@ namespace Amherst {
         readonly Dictionary<Vector2Int,CellBeds> cellBeds=new Dictionary<Vector2Int,CellBeds>();
         readonly List<Vector2Int> yardGone=new List<Vector2Int>(128);
         readonly List<Cover> litterMade=new List<Cover>(128);
-        readonly List<WorldData.Footprint> nearHouses=new List<WorldData.Footprint>(64);
-        readonly List<Vector3> nearFloors=new List<Vector3>(512);
-        readonly List<Trunk> nearTrunks=new List<Trunk>(64);
-        readonly List<Planting> nearBeds=new List<Planting>(64);
+        // nearHouses, nearFloors, nearWalks, nearTrunks and nearBeds: one set for each thread, in Patches21.cs.
         readonly System.Diagnostics.Stopwatch yardClock=new System.Diagnostics.Stopwatch();
         Vector2 yardEye=new Vector2(1e9f,0);
         int yardHurry,yardFrames,yardBuilt,yardDrawn,yardDrawCalls;
@@ -301,6 +297,7 @@ namespace Amherst {
         }
         // Walks drawn as their own triangles, raised or laid on the lawn.
         bool YardWalk(Vector2 p,float margin){
+            var nearWalks=Near21.walks;
             for(int i=0;i<nearWalks.Count;i+=3){
                 var a=nearWalks[i];
                 float dx=p.x-a.x,dz=-p.y-a.z;
@@ -366,6 +363,7 @@ namespace Amherst {
         }
         // A porch, deck, step or raised walk over this point.
         bool YardFloored(Vector2 p,float ground){
+            var nearFloors=Near21.floors;
             for(int i=0;i<nearFloors.Count;i+=3){
                 var a=nearFloors[i];
                 float dx=p.x-a.x,dz=-p.y-a.z;
@@ -387,6 +385,7 @@ namespace Amherst {
             to.Add(a);to.Add(b);to.Add(c);
         }
         void GatherSolid(Vector2Int cell,Vector2 lo,Vector2 hi){
+            var near21=Near21;var nearHouses=near21.houses;var nearFloors=near21.floors;var nearBeds=near21.beds;var nearWalks=near21.walks;
             nearHouses.Clear();nearFloors.Clear();nearBeds.Clear();nearWalks.Clear();
             var wide=Vector2.one*.8f;
             for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
@@ -413,7 +412,9 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ trees
-        TrunkGrid Trunks(Vector2Int cell){
+        // Several workers may ask at once (Patches21.cs).
+        TrunkGrid Trunks(Vector2Int cell){lock(trunkGrids)return Trunks21(cell);}
+        TrunkGrid Trunks21(Vector2Int cell){
             if(!active.TryGetValue(cell,out var block))return null;
             if(trunkGrids.TryGetValue(cell,out var grid)&&grid.tile==block.tile&&grid.count==block.grove.Count)return grid;
             grid=new TrunkGrid{tile=block.tile,count=block.grove.Count};
@@ -434,6 +435,7 @@ namespace Amherst {
             return grid;
         }
         void GatherTrunks(Vector2 centre){
+            var nearTrunks=Near21.trunks;
             nearTrunks.Clear();
             const float reach=13;
             var a=WorldData.Cell(centre-Vector2.one*reach);var b=WorldData.Cell(centre+Vector2.one*reach);
@@ -575,6 +577,7 @@ namespace Amherst {
         partial void NatureDraw(Camera cam){
             if(!yardReady)YardInit();
             Shader.SetGlobalVector("_PlantWind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
+            Patches21Take();
             Grass18Draw(cam);
             Under18Draw(cam);
             if(yardFailed)return;
@@ -595,6 +598,7 @@ namespace Amherst {
             // Make the missing patches, nearest first, within a time budget.
             yardClock.Restart();
             float budget=yardHurry>0?5f:.45f;
+            bool workers=patches21&&yardHurry==0&&(yardCrew21==null||yardCrew21.missed<3);
             if(yardHurry>0)yardHurry--;
             int rings=Mathf.CeilToInt(litterFar/4);
             var home=Vector2Int.FloorToInt(focus/4);
@@ -609,6 +613,7 @@ namespace Amherst {
                 yardPatches.TryGetValue(key,out var patch);
                 if(patch!=null&&(!active.TryGetValue(cell,out var now)||now.tile!=patch.tile)){yardPatches.Remove(key);patch=null;}
                 if(patch==null){
+                    if(workers){if(yardAsks21.Count<16&&YardCellReady(cell,eye))yardAsks21.Add((key,cell));continue;}
                     if(yardClock.Elapsed.TotalMilliseconds>budget||!YardCellReady(cell,eye))continue;
                     patch=yardPatches[key]=MakePatch(key,cell);
                 }
@@ -685,24 +690,35 @@ namespace Amherst {
                 var key=home+new Vector2Int(i,j);
                 if(!active.ContainsKey(key)||!fabricLive.TryGetValue(key,out var live)||!live.nearMesh||live.groups==null)continue;
                 if(cellBeds.TryGetValue(key,out var made)&&made.source==live.nearMesh)continue;
-                cellBeds[key]=new CellBeds{source=live.nearMesh,items=PlantHouses(key,live)};
+                var bed=bedsJob21;
+                if(bed==null||bed.key!=key||bed.block!=active[key]||bed.source!=live.nearMesh){
+                    bed=bedsJob21=new BedsJob21{key=key,block=active[key],source=live.nearMesh};
+                    for(int k=0;k<3;k++)brushBounds21[k]=models[brushStart+k].bounds;
+                    bed.steps=PlantHouses(key,bed.block,live.groups,bed.items);
+                }
+                if(!bed.done){
+                    if(patches21&&yardHurry==0&&(yardCrew21==null||yardCrew21.missed<3))return;
+                    while(bed.steps.MoveNext()){}
+                }
+                bedsJob21=null;
+                cellBeds[key]=new CellBeds{source=live.nearMesh,items=bed.items};
                 yardGone.Clear();
                 foreach(var p in yardPatches)if(p.Value.cell==key)yardGone.Add(p.Key);
                 foreach(var k in yardGone)yardPatches.Remove(k);
                 return;
             }
         }
-        List<Planting> PlantHouses(Vector2Int cell,FabricLive live){
-            var made=new List<Planting>();
-            if(!fabric.cells.TryGetValue(cell,out var page))return made;
-            var block=active[cell];
+        // In steps of one house, so that a worker can stop between them (Patches21.cs).
+        IEnumerator<int> PlantHouses(Vector2Int cell,Block block,FabricGroup[] groups,List<Planting> made){
+            if(!fabric.cells.TryGetValue(cell,out var page))yield break;
             var tile=block.tile;
             var origin=WorldData.Origin(cell);
             var doors=new List<(Vector2 p,float half,bool front)>();
             var windows=new List<Vector2>();
             var shops=new List<Vector2>();
             var flights=new List<(Vector2 centre,Vector2 u,Vector2 v)>();
-            foreach(var group in live.groups){
+            foreach(var group in groups){
+                yield return 0;
                 var name=fabric.kits[group.kit].name;
                 if(name.StartsWith("steps_",StringComparison.Ordinal)||name=="bulkhead_door"||name.StartsWith("entry_",StringComparison.Ordinal)){
                     Vector3 low=Vector3.positiveInfinity,high=Vector3.negativeInfinity;
@@ -726,6 +742,7 @@ namespace Amherst {
                 }
             }
             for(int b=0;b<page.count;b++){
+                yield return 1;
                 var house=fabric.buildings[page.first+b];
                 var ring=house.ring;
                 var size=house.hi-house.lo;
@@ -796,7 +813,7 @@ namespace Amherst {
                     var item=new Planting{p=p,bed=Lay(p,Mathf.Atan2(along.y,along.x)*Mathf.Rad2Deg,new Vector3(1,1,.82f),.004f),mesh=-1};
                     if(chosen[k]){
                         item.mesh=(kind+(k%3==2?1:0))%3;
-                        var mesh=models[brushStart+item.mesh].bounds;
+                        var mesh=brushBounds21[item.mesh];
                         float up=(tall+.06f)/Mathf.Max(.1f,mesh.max.y),out_=Mathf.Min(wide,tall*1.35f)/Mathf.Max(.1f,Mathf.Max(mesh.size.x,mesh.size.z));
                         var set=p+along*(.5f*Valley.Hash01(p.x,p.y,28)-.25f)+facing*(.22f*Valley.Hash01(p.x,p.y,29));
                         item.shrub=Matrix4x4.TRS(YardPoint(set,out _)+Vector3.down*.06f,Quaternion.Euler(0,turn,0),new Vector3(out_,up,out_));
@@ -806,7 +823,6 @@ namespace Amherst {
                     made.Add(item);
                 }
             }
-            return made;
         }
         bool ShrubClear(WorldData.Tile tile,Vector2 p,Vector2 local,float clear,bool road,
             List<(Vector2 centre,Vector2 u,Vector2 v)> flights,List<(Vector2 p,float half,bool front)> doors){

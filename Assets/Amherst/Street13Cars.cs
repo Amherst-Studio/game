@@ -36,6 +36,7 @@ namespace Amherst
         internal void Street13RemoveMapCar(Matrix4x4 pose){
             var center=new Vector2(pose.m03,-pose.m23);
             street13Taken.Add(Street13Key(center));
+            Patches21Stop();
             foreach(var block in active.Values){
                 if(block.fixedCars!=null)for(int i=block.fixedCars.Count-1;i>=0;i--)
                     if(block.fixedCars[i].pose==pose)block.fixedCars.RemoveAt(i);
