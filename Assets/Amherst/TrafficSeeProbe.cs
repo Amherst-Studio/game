@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -18,7 +19,7 @@ namespace Amherst
         }
         void ProbeOffscreen(){
             if(auditTarget!=null)return;
-            auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+            auditTarget=TestPicture(1920,1080);
             lens.targetTexture=auditTarget;
         }
 
@@ -276,3 +277,4 @@ namespace Amherst
         }
     }
 }
+#endif

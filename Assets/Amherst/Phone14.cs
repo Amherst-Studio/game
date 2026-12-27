@@ -8,7 +8,7 @@ namespace Amherst
 {
     // The phone in the player's pocket. O takes it out and puts it away (the arrows are the second set of
     // driving and walking keys, so Up stays with those); while it is up, the arrows, Enter and Backspace belong to it,
-    // and the mouse works too. The town goes on behind it. Off with -nophone14.
+    // and the mouse works too. The town goes on behind it.
     //   Phone14.cs         keys, screens, calls and messages
     //   Phone14Screens.cs  the drawing
     //   Phone14Ride.cs     the ride as a state machine
@@ -33,7 +33,7 @@ namespace Amherst
         string callLine14="";bool callOver14;float callEnd14;
         // Several choices are offered in the call: 0 none, 1 ride or chat.
         int offer14;
-        sealed class Message14 {public int friend;public string text,when;public bool mine,read;public float width,height,made;public int unit;}
+        sealed class Message14 {public int friend;public string text,when;public bool mine,read;public float made;}
         readonly List<Message14> messages14=new List<Message14>(64);
         Message14 banner14;float bannerTime14=99;
         string say14="",sayWho14="";float sayTime14=99,sayLong14;
@@ -54,7 +54,7 @@ namespace Amherst
         bool CanHold14=>!Move10Busy&&!Move10Limp&&(walking||Mathf.Abs(speed)<8);
 
         partial void ErrandsStart(){
-            live14=!Valley.Off("phone14")&&Living;
+            live14=Living;
             if(!live14)return;
             body14=Body14.Named("highlander");
             Icons14.Make();
@@ -67,8 +67,9 @@ namespace Amherst
             RoadsStart14();ModelStart14();
             if(GetComponent<AudioSource>()!=null)voice14=gameObject.AddComponent<Phone14Sound>();
             HandStart14();
+            gameObject.AddComponent<Phone14View>().game=this;
         }
-        partial void ErrandsDispose(){if(voice14!=null)Destroy(voice14);CabinDispose14();HandDispose14();ModelDispose14();Market15DropArt();}
+        partial void ErrandsDispose(){if(voice14!=null)Destroy(voice14);CabinDispose14();I5bDispose();HandDispose14();ModelDispose14();Market15DropArt();}
         partial void ErrandsSave(Valley.Store store){
             if(!live14)return;
             store.SetInt("errands.ring14",ring14Kind);store.SetInt("errands.paper14",paper14);store.SetBool("errands.silent14",silent14);
@@ -118,7 +119,7 @@ namespace Amherst
         partial void ErrandsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
             if(!live14)return;
             if(aboard14){gas=turn=0;handbrake=run=false;SeatKeys14(dt);}
-            if(Raw14(PhoneKey14)){if(up14)Lower14();else Raise14();return;}
+            if(I1Phone(Cmd.Phone)){if(up14)Lower14();else Raise14();return;}
             if(!up14)return;
             if(!CanHold14){up14=false;return;}
             if(I1Phone(Cmd.Pause)){Lower14();return;}
@@ -135,11 +136,11 @@ namespace Amherst
             f=n==0?0:home?f<0||f>=n?was:f:Mathf.Clamp(f,0,n-1);
             if(f!=was)Click14(.35f);
             if(I1Phone(Cmd.Select)||!home&&I1Phone(Cmd.Next)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market){Click14(.7f);Press14(f);return;}
-            if(!testing&&Mouse.current!=null)Point14();
+            if(!testing)Point14();
         }
-        // Where the pointer is on the glass. The rectangles were left by the last drawing.
+        // Where the pointer is on the glass. The overlay and the model share one panel.
         bool Over14(){
-            if(!up14||testing||Mouse.current==null)return false;
+            if(!up14||testing||i5bApp==null)return false;
             var p=Actions.Vector(Cmd.Pointer);
             return glass14.Contains(new Vector2(p.x,Screen.height-p.y));
         }
@@ -148,12 +149,7 @@ namespace Amherst
             if(!glass14.Contains(at))return;
             float wheel=Actions.Vector(Cmd.Scroll).y;
             if(Mathf.Abs(wheel)>.1f&&Showing14!=Screen14.Home)focus14[(int)Showing14]=Mathf.Clamp(focus14[(int)Showing14]-(wheel>0?1:-1),0,Mathf.Max(0,Rows14()-1));
-            if(!Actions.Tap(Cmd.Primary))return;
-            if(back14.Contains(at)){Click14(.5f);Back14();return;}
-            if(bar14.Contains(at)){Click14(.5f);if(Showing14==Screen14.Home)Lower14();else if(!ride14.OnCall)Go14(Screen14.Home);return;}
-            for(int i=0;i<hits14;i++)if(hit14[i].Contains(at)){
-                focus14[(int)Showing14]=hitRow14[i];Click14(.7f);Press14(hitRow14[i]);return;
-            }
+            if(Actions.Tap(Cmd.Primary))I5bClick(at);
         }
 
         // ------------------------------------------------------------ what the rows of a screen do

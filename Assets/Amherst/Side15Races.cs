@@ -398,20 +398,13 @@ namespace Amherst
             Side15Put(side15Wheel,side15WheelMat,Matrix4x4.TRS(pos+rot*local,spin,Vector3.one));
         }
 
+        // Arches stand in the street only while a race is on; before one, the line on the screen says where it starts.
         void Side15DrawGates(){
-            if(side15Game==null||side15Game.TownData==null)return;
+            if(side15Game==null||side15Game.TownData==null||!side15RaceOn)return;
             var data=side15Game.TownData;
-            if(side15RaceOn){
-                int g=Mathf.Clamp(side15RaceGate,0,Mathf.Max(0,side15GateCount-1));
-                if(side15GateCount>0)Side15ArchAt(data,side15Gate[g],side15GateHead[g]);
-                if(side15RaceGate>0)Side15ArchAt(data,side15Gate[0],side15GateHead[0]);
-            }else{
-                for(int i=0;i<Side15RaceCount;i++){
-                    if(side15RacePath[i]==null||side15RacePath[i].Count<2)continue;
-                    if((Valley.PlayerMap-side15RaceStart[i]).sqrMagnitude>180*180)continue;
-                    Side15ArchAt(data,side15RaceStart[i],side15RaceHead[i]);
-                }
-            }
+            int g=Mathf.Clamp(side15RaceGate,0,Mathf.Max(0,side15GateCount-1));
+            if(side15GateCount>0)Side15ArchAt(data,side15Gate[g],side15GateHead[g]);
+            if(side15RaceGate>0)Side15ArchAt(data,side15Gate[0],side15GateHead[0]);
         }
 
         void Side15MakeArchMat(){
@@ -455,6 +448,7 @@ namespace Amherst
             for(int p=0;p<6;p++)side15FleetPaint[p]=town.Rival18Paint(rival[p%3],p>=3);
         }
 
+#if AMHERST_TESTS
         internal void Side15BeginPlayProbe(){
             if(side15PlayProbe)return;
             side15PlayProbe=true;
@@ -674,8 +668,10 @@ namespace Amherst
             if(dist>70f)game.Teleport(from+d*(70f/dist),heading);
             else game.Teleport(to,heading);
         }
+#endif
     }
 
+#if AMHERST_TESTS
     public sealed partial class Homecoming
     {
         internal void Side15BoardCar(){
@@ -691,7 +687,6 @@ namespace Amherst
     {
         // For the jump test: the car on that spot, at rest, facing that way.
         internal void Side15ProbeSet(Vector2 at,float bearing)=>Teleport(at,bearing);
-        internal Solid8World Side15Solid=>solid8;
         internal bool Side15Loading=>town.Queued>0;
     }
 
@@ -726,4 +721,5 @@ namespace Amherst
             host.Side15BeginPlayProbe();
         }
     }
+#endif
 }

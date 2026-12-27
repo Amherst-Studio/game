@@ -1,0 +1,21 @@
+@import url("Screens.uss");
+#book { width: 980px; height: 591px; }
+#book .title { left: 40px; top: 12px; height: 78px; font-size: 54px; }
+#close { right: 44px; top: 42px; height: 31px; font-size: var(--action); }
+#trips { position: absolute; left: 40px; top: 100px; width: 896px; height: 392px; padding-top: 60px; border-color: var(--muted); border-top-width: 1px; border-bottom-width: 1px; }
+.trip { width: 414px; height: 56px; margin-bottom: 6px; margin-left: -2px; }
+.trip Label { height: 54px; -unity-font: var(--heavy); }
+.trip .number { left: 15px; font-size: var(--action); color: var(--muted); }
+.trip .chapter { left: 70px; width: 249px; font-size: 23px; }
+.trip .progress { right: 18px; font-size: var(--caption); color: var(--mint); }
+.trip.current { background-color: var(--gold); }
+.trip.current Label { color: var(--ink); }
+#left-title, #right-title { left: 44px; top: 119px; height: 34px; font-size: var(--caption); -unity-font: var(--heavy); color: var(--mint); }
+#right-title { left: 497px; }
+#objective { left: 497px; top: 157px; width: 420px; height: 65px; font-size: 26px; -unity-font: var(--heavy); white-space: normal; }
+#copy { left: 497px; top: 225px; width: 401px; height: 110px; font-size: 21px; color: var(--muted); white-space: normal; -unity-text-align: upper-left; }
+#show-map, #roam { left: 497px; top: 355px; width: 402px; }
+#roam { top: 416px; }
+#skips { left: 40px; top: 496px; width: 646px; height: 25px; font-size: 14px; color: var(--mint); -unity-font: var(--heavy); -unity-text-align: middle-center; }
+#totals { left: 44px; top: 513px; height: 55px; font-size: var(--action); -unity-font: var(--heavy); }
+#town { left: 695px; top: 516px; width: 203px; height: 45px; }

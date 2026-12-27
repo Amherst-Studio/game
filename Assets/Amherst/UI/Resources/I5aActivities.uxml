@@ -1,0 +1,11 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="shade">
+        <ui:VisualElement name="around" class="card">
+            <ui:Label class="title" text="Around town" />
+            <ui:Label name="activity-hint" class="hint" />
+            <ui:Label name="cash" />
+            <ui:Button name="next-page" />
+            <ui:VisualElement name="activities" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

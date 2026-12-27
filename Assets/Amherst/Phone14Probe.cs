@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -408,7 +409,6 @@ namespace Amherst
         IEnumerator PhoneProbe14(){
             Directory.CreateDirectory(TestFolder);
             mute=true;
-            if(Valley.Has("-nophone14")){yield return Off14();yield break;}
             if(!live14){Debug.Log("AMHERST phone14 FAIL  the phone is off");failed14++;yield break;}
             if(Valley.Has("-phoneShots")){yield return Shots14();yield break;}
             QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;Time.captureDeltaTime=1/20f;
@@ -613,7 +613,7 @@ namespace Amherst
             float hour=Valley.Hour;
             Time.captureDeltaTime=0;Application.targetFrameRate=-1;QualitySettings.vSyncCount=0;
             var target=auditTarget;
-            if(Application.isBatchMode&&lens.targetTexture==null)lens.targetTexture=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+            if(Application.isBatchMode&&lens.targetTexture==null)lens.targetTexture=TestPicture(1920,1080);
             // From the very start, as the first test did: this shows how the town fills up.
             for(int i=0;i<4;i++)yield return Measure14("filling "+i);
             for(int i=0;i<900;i++){if(Application.isBatchMode)lens.Render();yield return null;}
@@ -653,24 +653,6 @@ namespace Amherst
             Leave14();aboard14=false;ride14.Clear();
             Application.targetFrameRate=-1;auditTarget=target;
         }
-        // With -nophone14: nothing of it may be there.
-        IEnumerator Off14(){
-            place14="switched off";
-            for(int i=0;i<60;i++)yield return null;
-            Check14("nothing was started",!live14&&voice14==null&&slab14==null&&models14.Count==0&&town.model14==null&&roadsJob14==null&&Icons14.Call==null,"");
-            Check14("the friends file is not even read",!Friends14.Loaded,"");
-            Check14("the town has its own paints only",town.PaintCount14==town.StockPaints14*3,town.PaintCount14+" materials, "+town.StockPaints14+" paints");
-            yield return Key14(PhoneKey14);for(int i=0;i<10;i++)yield return null;
-            Check14("O does nothing",!up14&&lift14==0&&!ride14.Busy,"");
-            bool free=true;foreach(Key k in Enum.GetValues(typeof(Key)))free&=!Mask14(k);
-            Check14("no key is held back",free,"");
-            Check14("the hint line is the old one",Hint14==null,"");
-            bool none=true;for(int i=0;i<traffic.Count;i++)none&=!traffic[i].ride14&&traffic[i].color>=0;
-            Check14("no friend's car in the traffic",none,traffic.Count+" cars");
-            Check14("no work per frame",cost14==0&&hudRuns14==0,"");
-            Debug.Log($"AMHERST phone14 result: {passed14} passed, {failed14} failed");
-        }
-
         // ------------------------------------------------------------ pictures
         IEnumerator Photo14(string name){
             yield return new WaitForEndOfFrame();
@@ -744,3 +726,4 @@ namespace Amherst
         }
     }
 }
+#endif

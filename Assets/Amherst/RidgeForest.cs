@@ -34,6 +34,7 @@ namespace Amherst {
         static Mesh Profile(int family){
             var p=new Vector3[12];var n=new Vector3[12];var tex=new Vector2[12];
             var tris=new int[24];int o=0;
+            if(family==3||family==4)family-=3;      // the picture's ochre and red crowns: the trees in town are green
             for(int side=0;side<2;side++){
                 int id=family+side*8;
                 var axis=side==0?Vector3.right:Vector3.forward;
@@ -140,40 +141,6 @@ namespace Amherst {
             for(int i=0;i<8;i++)
                 for(int k=forest21Starts[i],to=forest21Starts[i+1];k<to;k+=buffer.Length)
                     Graphics.RenderMeshInstanced(draw,profiles[i],0,forest21Poses,Mathf.Min(buffer.Length,to-k),k);
-        }
-        // Called after settling only in the native camera test.
-        internal void AuditForest(string view){
-            if(pendingRidge!=null||ridgeCell!=previous||forest.pages.Count!=709)
-                throw new InvalidOperationException("Forest not settled at "+view);
-            int visited=0,submitted=0,far=0;
-            submitted=Forest21Drawn();
-            var focus=WorldData.Origin(previous)+Vector2.one*72;
-            foreach(var pair in forest.pages){
-                var stand=pair.Value;
-                if(stand==null)continue;
-                bool lakeCell=Data.lakes.Nearby(pair.Key);
-                foreach(var profile in stand.groups)if(profile!=null)foreach(var tree in profile){
-                    var p=new Vector2(tree.m03,-tree.m23);
-                    if(WorldData.Cell(p)!=pair.Key||tree.m11<4||tree.m11>52||
-                            (lakeCell&&Data.lakes.Distance(p)>-1.7f)||
-                            !stand.box.Contains(new Vector3(tree.m03,tree.m13,tree.m23)))
-                        throw new InvalidOperationException("Check crown at "+p+" in "+view);
-                    visited++;
-                    float d=(p-focus).sqrMagnitude;
-                    if(d>540*540&&d<LastWood*LastWood)far++;
-                }
-            }
-            if(visited!=forest.count||far==0)throw new InvalidOperationException("Missing forest "+view);
-            int w=steps.Length,n=0;
-            for(int j=0;j<w;j++)for(int i=0;i<w;i++){
-                if(Mathf.Max(Mathf.Abs(steps[i]),Mathf.Abs(steps[j]))<348)continue;
-                var sample=samples[j*w+i].point;
-                var p=new Vector2(sample.x,-sample.z);
-                if(Mathf.Abs(Data.Height(p)-sample.y-.54f)>.0001f)
-                    throw new InvalidOperationException("Unstable far terrain "+view);
-                n++;
-            }
-            Debug.Log($"AMHERST woodland {view} cell={previous.x},{previous.y} pages={forest.pages.Count} reused={forest.reused} crowns={visited} outer={far} drawn={submitted} heights={n}");
         }
         void ReleaseForest(){
             Destroy(ridgeLeaves);foreach(var item in profiles)Destroy(item);

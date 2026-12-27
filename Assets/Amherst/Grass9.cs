@@ -15,12 +15,8 @@ namespace Amherst {
             internal int count;
             internal readonly Grass9Clump[] clumps=new Grass9Clump[256];
         }
-        readonly byte[] grass9Grid=new byte[81];
-        readonly List<Vector2> grass9Houses=new List<Vector2>(64);
         internal float grass9Late=1e9f;              // nearest patch still unbuilt, metres
         int grass9Waiting;
-        internal int Grass9Missing=>grass9Waiting;
-        internal float Grass9Nearest=>grass9Late;
 
         sealed class Grass9Builder {
             internal readonly List<Vector3> v=new List<Vector3>(),n=new List<Vector3>();
@@ -115,6 +111,7 @@ namespace Amherst {
         // The kind at a point, once Grass9Around has gathered the houses. The undergrowth asks the same (Under18.cs).
         int Grass9Look(WorldData.Tile tile,Vector2 p,bool road,bool wild){
             float house=1e9f;
+            var grass9Houses=Near21.homes;
             for(int i=0;i<grass9Houses.Count;i++)house=Mathf.Min(house,(grass9Houses[i]-p).sqrMagnitude);
             // Ragged boundaries: a meadow does not stop on a ruled line.
             float ragged=(Mathf.PerlinNoise(p.x*.17f+3,p.y*.17f+9)-.5f)*16+(Valley.Hash01(p.x,p.y,73)-.5f)*5;
@@ -149,13 +146,6 @@ namespace Amherst {
             var car=Valley.CarPos;
             Shader.SetGlobalVector("_Grass9Car",new Vector4(car.x,car.z,f.x,f.y));
             Shader.SetGlobalVector("_Grass9CarSize",new Vector4(2.25f,.98f,car.y,1));
-        }
-        // Everything built around the camera, for the probe: the map position of every sampled blade root.
-        internal void Grass9Sample(List<Vector2> into,List<int> kinds,int every){
-            if(grass18!=null)Grass18Sample(into,kinds,every);
-        }
-        internal void Grass9Clear9(){
-            grass18?.Clear();
         }
     }
 }

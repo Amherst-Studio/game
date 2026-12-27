@@ -1,0 +1,47 @@
+@import url("Screens.uss");
+
+#skills { width: 920px; height: 624px; }
+#skills .accent { height: 3px; background-color: var(--gold); }
+#skills .title { left: 30px; top: 6px; height: 66px; font-size: 48px; }
+#summary, #skills .hint { top: 30px; height: 28px; font-size: 14px; -unity-font: var(--heavy); }
+#summary { left: 220px; color: var(--mint); }
+#skills .hint { right: 30px; }
+#skills .rule { position: absolute; left: 28px; right: 28px; top: 76px; height: 1px; background-color: var(--muted); }
+#skills .footer { top: 562px; }
+#decay { left: 28px; top: 572px; height: 36px; font-size: var(--credit); color: var(--muted); }
+#close { top: 572px; right: 28px; width: 140px; height: 36px; font-size: var(--caption); }
+
+#skills-list { position: absolute; left: 28px; top: 90px; width: 564px; }
+.skill-row { height: 59px; }
+.skill-row Label { height: 22px; -unity-font: var(--heavy); font-size: var(--action); }
+.skill-row .rank { left: 162px; font-size: 14px; color: var(--gold); }
+.skill-row .score { right: 0; font-size: var(--caption); color: var(--mint); }
+.skill-row.mastered .score { color: var(--gold); }
+.skill-row .effect, .skill-row .note { top: 34px; height: 18px; font-size: var(--fine); }
+.skill-row .effect { color: var(--muted); -unity-font: var(--regular); }
+.skill-row .note { right: 0; color: var(--gold); }
+.skill-row .notch { position: absolute; top: 24px; height: 8px; width: 1.5px; background-color: var(--ink); }
+
+#skills .unity-progress-bar { position: absolute; left: 0; top: 24px; right: 0; height: 8px; min-height: 0; margin: 0; padding: 0; }
+#skills .unity-progress-bar__container, #skills .unity-progress-bar__background, #skills .unity-progress-bar__progress {
+    margin: 0; padding: 0; border-width: 0; border-radius: 0; min-height: 0; height: 100%;
+}
+#skills .unity-progress-bar__background { background-color: rgba(36,51,61,0.95); }
+#skills .unity-progress-bar__progress { background-color: var(--mint); }
+#skills .unity-progress-bar__title-container { display: none; }
+#skills .mastered .unity-progress-bar__progress, #goal .unity-progress-bar__progress { background-color: var(--gold); }
+
+.aside { position: absolute; left: 616px; width: 276px; background-color: rgba(19,32,42,0.92); border-left-width: 3px; }
+#daily { top: 90px; height: 248px; border-left-color: var(--mint); }
+.aside .caption { left: 11px; top: 10px; height: 22px; font-size: var(--credit); -unity-font: var(--heavy); color: var(--mint); }
+#records { position: absolute; left: 11px; top: 38px; }
+#records Label { position: relative; height: 24px; margin-bottom: 4px; font-size: 14px; }
+#goal { top: 354px; height: 202px; border-left-color: var(--gold); }
+#goal .caption { color: var(--gold); }
+#goal-title, #goal-body, #goal-hint {
+    left: 11px; right: 10px; height: 44px; white-space: normal; -unity-text-align: upper-left; -unity-font: var(--heavy); font-size: var(--credit);
+}
+#goal-title { top: 36px; font-size: var(--action); }
+#skills #goal-progress { left: 11px; right: 14px; top: 86px; height: 7px; }
+#goal-body { top: 100px; color: var(--mint); }
+#goal-hint { top: 144px; height: 48px; color: var(--muted); -unity-font: var(--regular); }

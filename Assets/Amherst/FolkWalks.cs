@@ -156,7 +156,7 @@ namespace Amherst
             cells[key]=cell;pending=null;last=null;
         }
         // The land raster paints walking paths as a tan stroke (the same test
-        // GroundMix uses to draw them: campus paths, park paths).
+        // the ground is cut by (GroundPaving.cs): campus paths, park paths).
         public static bool Footpath(Color32 c){
             // The shader compares in linear light.
             float r=Folk17Linear[c.r],g=Folk17Linear[c.g],b=Folk17Linear[c.b];

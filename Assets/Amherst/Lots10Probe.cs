@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.IO;
 using System;
 using System.Collections;
@@ -48,7 +49,7 @@ namespace Amherst
                 for(int i=0;i<240;i++)yield return null;
                 double mean=town.lots10Sum/Math.Max(1,town.lots10Frames);
                 Debug.Log($"AMHERST lots10 probe {site.name}: draw mean {mean:F3} ms worst {town.lots10Worst:F3} ms, near cars {town.lots10Near.Count}, ready cars {town.lots10Far}, "+
-                    $"mesh draws {town.lots10Drawn}; tiles built {town.lots10Builds}, teleport build {town.lots10JumpMs:F0} ms, "+
+                    $"tiles built {town.lots10Builds}, teleport build {town.lots10JumpMs:F0} ms, "+
                     $"gather worst {town.lots10GatherWorst:F2} ms, solid worst {town.lots10SolidWorst:F2} ms {(mean<=.6&&town.lots10Worst<=4?"PASS":"FAIL")}");
                 pass&=mean<=.6&&town.lots10Worst<=4;
                 // Everything near: has a collider, and nothing else of the world stands inside it.
@@ -217,3 +218,4 @@ namespace Amherst
         }
     }
 }
+#endif

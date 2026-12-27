@@ -33,7 +33,7 @@ namespace Amherst {
             }
             static readonly int tuftsId=Shader.PropertyToID("_Tufts18"),rangeId=Shader.PropertyToID("_Range18"),
                 plantsId=Shader.PropertyToID("_Plants18"),pageId=Shader.PropertyToID("_YardPage"),
-                cellId=Shader.PropertyToID("_YardCell"),wetId=Shader.PropertyToID("_YardWet"),baseId=Shader.PropertyToID("_BaseColor");
+                cellId=Shader.PropertyToID("_YardCell"),wetId=Shader.PropertyToID("_YardWet");
 
             readonly Neighborhood town;
             readonly string name;
@@ -58,6 +58,7 @@ namespace Amherst {
             readonly Tuft18[][] made;
             readonly int[] count;
             readonly Tuft18[] upload;
+            readonly int[] firsts,counts;
             readonly System.Diagnostics.Stopwatch clock=new System.Diagnostics.Stopwatch();
             Patch now;                                    // the one being made
             Vector2 eyeMap=new Vector2(1e9f,0);
@@ -71,7 +72,8 @@ namespace Amherst {
                 kinds=reach.Length;far=Mathf.Max(reach);
                 made=new Tuft18[kinds][];count=new int[kinds];
                 for(int kind=0;kind<kinds;kind++){made[kind]=new Tuft18[caps[kind]];most+=caps[kind];}
-                upload=new Tuft18[most];
+                upload=new Tuft18[most];firsts=new int[kinds];counts=new int[kinds];
+                if(patches21)for(int i=0;i<4;i++)packets.Push(new Packet{tufts=new Tuft18[most],first=new int[kinds],count=new int[kinds]});
                 meshes=new Mesh[kinds*2];weight=new int[kinds*2];
                 int rings=Mathf.CeilToInt(far/Size)+1;
                 var steps=new List<Vector2Int>();
@@ -86,6 +88,7 @@ namespace Amherst {
                 while(buffers.Count>0)buffers.Dequeue().Dispose();
             }
             internal void Clear(){
+                town.Patches21Stop();held=false;
                 foreach(var p in patches.Values)Drop(p);
                 patches.Clear();
                 if(now!=null){Drop(now);now=null;}
@@ -110,6 +113,7 @@ namespace Amherst {
 
             internal void Draw(Camera cam){
                 long began=System.Diagnostics.Stopwatch.GetTimestamp();
+                Take21();planned=false;
                 var eye=cam.transform.position;
                 var look=cam.transform.forward;
                 var map=new Vector2(eye.x,-eye.z);
@@ -138,7 +142,12 @@ namespace Amherst {
                     }
                     if(patch.tufts!=null)Show(patch,gap,cam);
                 }
-                double build=Build(eye);
+                double build;
+                var crew=this==town.grass18?town.grassCrew21:town.underCrew21;
+                if(patches21&&hurry==0&&(crew==null||crew.missed<3)){
+                    if(now!=null){Drop(now);now=null;}
+                    planned=true;build=0;waiting=wanted.Count;
+                }else{held=false;build=Build(eye);}
                 if(patches.Count>keepers){
                     gone.Clear();
                     foreach(var p in patches)if(Gap(p.Key,eyeMap)>far+12)gone.Add(p.Key);
@@ -178,14 +187,90 @@ namespace Amherst {
                 foreach(var key in wanted)if(!patches.ContainsKey(key))waiting++;
                 return clock.Elapsed.TotalMilliseconds;
             }
+            // ------------------------------------------------ by a worker (Patches21.cs)
+            sealed class Packet {
+                internal Vector2Int key,cell;
+                internal WorldData.Tile tile;
+                internal Tuft18[] tufts;
+                internal int[] first,count;
+                internal int total;
+                internal Vector3 low,high;
+            }
+            readonly Stack<Packet> packets=new Stack<Packet>(4);
+            readonly List<Packet> ready=new List<Packet>(4);
+            readonly List<(Vector2Int key,Vector2Int cell,WorldData.Tile tile)> asks=new List<(Vector2Int,Vector2Int,WorldData.Tile)>(8);
+            (Vector2Int key,Vector2Int cell,WorldData.Tile tile) inHand;
+            bool held,planned;int placed;             // the patch begun and not finished, and how many of its squares are placed
+            // The main thread says what is wanted, nearest first. False when there is nothing to do.
+            internal bool Plan21(Vector3 eye){
+                asks.Clear();
+                if(!planned)return false;
+                if(held&&(!town.YardCellReady(inHand.cell,eye)||town.active[inHand.cell].tile!=inHand.tile||Gap(inHand.key,eyeMap)>far+12))held=false;
+                foreach(var key in wanted){
+                    if(asks.Count>=8)break;
+                    if(held&&key==inHand.key||patches.ContainsKey(key))continue;
+                    var cell=WorldData.Cell(((Vector2)key+Vector2.one*.5f)*Size);
+                    if(town.YardCellReady(cell,eye))asks.Add((key,cell,town.active[cell].tile));
+                }
+                return held||asks.Count>0;
+            }
+            internal void Work21(Crew21 crew){
+                int next=0;
+                do{
+                    if(!held){
+                        if(next>=asks.Count||packets.Count==0)return;
+                        inHand=asks[next++];held=true;placed=0;Array.Clear(count,0,kinds);
+                    }
+                    place(inHand.key*2+new Vector2Int(placed&1,placed>>1),inHand.cell);
+                    if(++placed<4)continue;
+                    var p=packets.Pop();held=false;
+                    p.key=inHand.key;p.cell=inHand.cell;p.tile=inHand.tile;
+                    p.total=Order(p.key,p.tufts,p.first,p.count,out p.low,out p.high);
+                    ready.Add(p);
+                }while(crew.Goes);
+            }
+            void Take21(){
+                foreach(var p in ready){
+                    packets.Push(p);
+                    if(patches.ContainsKey(p.key)||!town.active.TryGetValue(p.cell,out var block)||block.tile!=p.tile)continue;
+                    var patch=spare.Count>0?spare.Pop():new Patch{first=new int[kinds],count=new int[kinds]};
+                    patch.key=p.key;patch.cell=p.cell;patch.tile=p.tile;
+                    Publish(patch,p.tufts,p.first,p.count,p.total,p.low,p.high);
+                }
+                ready.Clear();
+            }
+            // Every patch that stands, laid out again here and compared with what the graphics card has.
+            internal string Check21(){
+                held=false;now=null;int looked=0,wrong=0;
+                var card=new Tuft18[most];
+                foreach(var patch in patches.Values){
+                    if(!town.active.TryGetValue(patch.cell,out var block)||block.tile!=patch.tile)continue;
+                    Array.Clear(count,0,kinds);
+                    for(int k=0;k<4;k++)place(patch.key*2+new Vector2Int(k&1,k>>1),patch.cell);
+                    int total=Order(patch.key,upload,firsts,counts,out _,out _);looked++;
+                    bool same=(patch.tufts!=null)==(total>0);
+                    for(int k=0;k<kinds;k++)same&=counts[k]==patch.count[k];
+                    if(same&&total>0){
+                        patch.tufts.GetData(card,0,0,total);
+                        same=System.Runtime.InteropServices.MemoryMarshal.AsBytes(new ReadOnlySpan<Tuft18>(card,0,total)).SequenceEqual(
+                            System.Runtime.InteropServices.MemoryMarshal.AsBytes(new ReadOnlySpan<Tuft18>(upload,0,total)));
+                    }
+                    if(!same)wrong++;
+                }
+                return $"{looked} checked, {wrong} different";
+            }
             // All four squares are placed: into random order and onto the graphics card, once.
             void Finish(Patch patch){
+                int total=Order(patch.key,upload,firsts,counts,out var low,out var high);
+                Publish(patch,upload,firsts,counts,total,low,high);
+            }
+            int Order(Vector2Int key,Tuft18[] upload,int[] first,int[] counts,out Vector3 low,out Vector3 high){
                 int total=0;
-                uint roll=unchecked((uint)(patch.key.x*73856093^patch.key.y*19349663))|1u;
-                Vector3 low=Vector3.one*1e9f,high=Vector3.one*-1e9f;
+                uint roll=unchecked((uint)(key.x*73856093^key.y*19349663))|1u;
+                low=Vector3.one*1e9f;high=Vector3.one*-1e9f;
                 for(int kind=0;kind<kinds;kind++){
                     var list=made[kind];int n=count[kind];
-                    patch.first[kind]=total;patch.count[kind]=n;
+                    first[kind]=total;counts[kind]=n;
                     for(int i=n-1;i>0;i--){
                         roll^=roll<<13;roll^=roll>>17;roll^=roll<<5;
                         int other=(int)(roll%(uint)(i+1));
@@ -195,6 +280,10 @@ namespace Amherst {
                     Array.Copy(list,0,upload,total,n);
                     total+=n;
                 }
+                return total;
+            }
+            void Publish(Patch patch,Tuft18[] upload,int[] first,int[] counts,int total,Vector3 low,Vector3 high){
+                Array.Copy(first,patch.first,kinds);Array.Copy(counts,patch.count,kinds);
                 if(total>0){
                     // Room for a blade blown sideways, and for the tallest plants.
                     patch.bounds.SetMinMax(low-new Vector3(.8f,.3f,.8f),high+new Vector3(.8f,1.6f,.8f));
@@ -210,10 +299,10 @@ namespace Amherst {
             }
             void Show(Patch patch,float gap,Camera cam){
                 if(!Valley.Visible(patch.bounds))return;
-                if(!town.active.TryGetValue(patch.cell,out var block)||block.baked==null)return;
-                patch.props.SetTexture(pageId,block.baked);
+                if(!town.active.TryGetValue(patch.cell,out var block)||block.tint==null)return;
+                patch.props.SetTexture(pageId,block.tint);
                 patch.props.SetVector(plantsId,new Vector4(gfx15Thin/4f,hold,0,0));
-                patch.props.SetColor(wetId,block.mat.GetColor(baseId));
+                patch.props.SetColor(wetId,town.groundWet);
                 var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,
                     worldBounds=patch.bounds,matProps=patch.props,camera=cam};
                 float grown=Mathf.Clamp01((Time.time-patch.born)/.7f);
@@ -228,16 +317,6 @@ namespace Amherst {
                     patch.props.SetVector(rangeId,new Vector4(patch.first[kind],all,grown,limit));
                     Graphics.RenderMeshPrimitives(args,meshes[id],0,n);
                     calls++;sent+=n;weightSum+=(long)n*weight[id];
-                }
-            }
-            // For the probe: every plant that is made, read back from its buffer.
-            internal void Each(Action<int,int,Tuft18> what){
-                foreach(var patch in patches.Values){
-                    if(patch.tufts==null)continue;
-                    int total=0;
-                    foreach(int n in patch.count)total+=n;
-                    patch.tufts.GetData(upload,0,0,total);
-                    for(int kind=0;kind<kinds;kind++)for(int n=0;n<patch.count[kind];n++)what(kind,n,upload[patch.first[kind]+n]);
                 }
             }
         }
@@ -406,17 +485,5 @@ namespace Amherst {
             grass9Waiting=grass18.waiting;grass9Late=grass18.late;
         }
 
-        // ------------------------------------------------------------ for the probe (Grass9Probe.cs)
-        void Grass18Sample(List<Vector2> into,List<int> kinds,int every){
-            grass18.Each((kind,n,tuft)=>{
-                float s=Mathf.Sin(tuft.turn),c=Mathf.Cos(tuft.turn);
-                var feet=grass18Feet[kind];
-                for(int i=n%every;i<feet.Length;i+=every){
-                    // As Turn18 in Patch18.hlsl.
-                    into.Add(new Vector2(tuft.at.x+c*feet[i].x+s*feet[i].y,-(tuft.at.z+c*feet[i].y-s*feet[i].x)));
-                    kinds.Add(kind==Grass18Weed?Grass9Mown:kind);
-                }
-            });
-        }
     }
 }
