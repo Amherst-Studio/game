@@ -79,8 +79,8 @@ namespace Amherst {
             ResetSway();ResetSeat();
             Debug.Log($"AMHERST carfeel ready: {coupeGears.top.Length} coupe gears, {gtGears.top.Length} GT gears, 3 views, look back Q");
         }
-        partial void CarFeelLoad(Valley.Store s){cockpit=s.GetBool("carfeel.cockpit");}
-        partial void CarFeelSave(Valley.Store s){s.SetBool("carfeel.cockpit",cockpit);}
+        partial void CarFeelLoad(Valley.Store s){cockpit=s.GetBool("carfeel.cockpit");chase33=s.GetInt("view.drive");if(chase33<0||chase33>ViewLow&&chase33!=ViewCinema)chase33=0;stroll33=Mathf.Clamp(s.GetInt("view.foot"),0,2);}
+        partial void CarFeelSave(Valley.Store s){s.SetBool("carfeel.cockpit",cockpit);s.SetInt("view.drive",chase33);s.SetInt("view.foot",stroll33);}
         partial void CarFeelTorque(float gas,float forwardSpeed,bool handbrake,ref float torque,ref float brake){
             if(!feelReady)return;
             var set=Gears;
@@ -107,7 +107,6 @@ namespace Amherst {
         partial void CarFeelTick(float dt){
             if(!feelReady)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
-            ViewKeys();
             Untilt();
             if(!motoring){
                 float pedal=cruise&&!walking?.3f:0;

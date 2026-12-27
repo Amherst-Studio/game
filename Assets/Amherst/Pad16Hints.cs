@@ -147,7 +147,7 @@ namespace Amherst
             {"then press U","then use Stones on the LB wheel"},
             {"Y   Weather     T   Time of day","LB + stick: Weather, Time of day"},
             {"C   Third person    /    P   Photo","LB + stick: View (third person), Postcard"},
-            {"C   First person    /    P   Photo","LB + stick: View (first person), Postcard"},
+            {"C   Camera view    /    P   Photo","LB + stick: View, Postcard"},
             {"DRAG OR Q E","RIGHT STICK"},{"SCROLL OR Z","TRIGGERS"},
             {"M opens","{View} opens"},{"O  phone","{D-up}  phone"},
             {"I     All activities","LB + stick: Activities"},

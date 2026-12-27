@@ -172,6 +172,7 @@ namespace Amherst
             var at=walking?parked:player;
             float bearing=walking?bodyAngle:heading;
             if(walking)at=player;
+            if(rooms19Room!=null){at=parked;bearing=parkedHeading;}     // not inside the building: beside the host's car
             if(coop16ServerOn){
                 // Beside whoever is here already, else where the town begins.
                 int first=Coop16ServerFirst();

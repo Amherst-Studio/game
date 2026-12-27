@@ -364,10 +364,10 @@ namespace Amherst
             yield return Pad16HoldStick(Vector2.zero,Vector2.zero,0,0,.35f,south:true);
             Pad16Line(Mathf.Abs(game.Pad16Speed)<rolling||Mathf.Abs(game.Pad16Speed)<1.2f,"handbrake",rolling,game.Pad16Speed);
 
-            bool hood=game.Pad16Hood;
+            int angle33=game.View33;
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.2f);
-            Pad16Line(game.Pad16Hood!=hood,"change view",hood?1:0,game.Pad16Hood?1:0);
+            Pad16Line(game.View33!=angle33,"change view",angle33,game.View33);
 
             int lamp=game.Pad16LampMode;
             yield return Pad16Tap(west:true);
@@ -647,7 +647,7 @@ namespace Amherst
             game.StreetPay(100000,"probe");
             int food=-1,garage=-1;
             for(int i=0;i<Shops15Places.All.Length;i++){
-                if(food<0&&Shops15Places.All[i].kind==Shops15Places.Food)food=i;
+                if(food<0&&Shops15Places.All[i].kind==Shops15Places.Food&&!Rooms19Host.LeadsIn(i))food=i;
                 if(garage<0&&Shops15Places.All[i].kind==Shops15Places.Garage)garage=i;
             }
             // Where a mission waits at the door, D-right asks about that first: take a shop without one.

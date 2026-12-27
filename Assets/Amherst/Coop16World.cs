@@ -486,15 +486,21 @@ namespace Amherst
         bool Coop16Police(float dt){
             if(!coop16On||coop16PoliceFor>=0)return false;
             if(coop16Client){Street13PoliceSubmit();return true;}
-            int best=0,most=aboard14?0:street13Stars;       // riding with a friend, the host's own stars wait
+            // Riding with a friend, the host's own stars wait; a host indoors does not outrank a guest.
+            int best=0,most=aboard14||rooms19Room!=null?0:street13Stars;
             for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(g.stars==0)coop16Heat[id]=0;
-                if(g.here&&g.heard&&g.stars>most){most=g.stars;best=id;}
+                if(g.here&&g.heard&&g.stars>most&&(g.flags&F16Indoors)==0){most=g.stars;best=id;}
             }
             if(best==0){
                 // Nobody left to chase (knocked out, or gone): the force does not stay standing in the town.
                 if(coop28GuestChase){coop28GuestChase=false;if(street13Stars==0)Street13PoliceClear();}
+                // The only ones wanted are indoors: nobody waits for them at the wall.
+                if(street13Stars==0)for(int id=1;id<coop16Guests.Length;id++){
+                    var g=coop16Guests[id];
+                    if(g.here&&g.heard&&g.stars>0&&(g.flags&F16Indoors)!=0){Street13PoliceClear();break;}
+                }
                 return false;
             }
             coop28GuestChase=true;
@@ -514,6 +520,13 @@ namespace Amherst
                 coop16PoliceFor=-1;
             }
             return true;
+        }
+        bool Coop16GuestWanted(){
+            for(int id=1;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(g.here&&g.heard&&g.stars>0&&(g.flags&F16Indoors)==0)return true;
+            }
+            return false;
         }
         // Harm meant for the guest the police are after.
         bool Coop16Harm(float amount){

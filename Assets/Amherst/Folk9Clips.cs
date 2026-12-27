@@ -50,18 +50,15 @@ namespace Amherst
         public sealed class Set {
             public readonly Dictionary<string,Folk9Clip> clips=new Dictionary<string,Folk9Clip>();
             public Folk9Clip this[string name]=>clips.TryGetValue(name,out var c)?c:clips["idle_neutral_01"];
-            // Every walk and run, slowest first (Folk9Gait). 'style': a walk of somebody's own, which takes the place of
-            // the common slow one; above it everybody walks and runs alike.
-            readonly Dictionary<string,Folk9Clip[]> gaits=new Dictionary<string,Folk9Clip[]>();
-            public Folk9Clip[] Gaits=>Walks(null);
-            public Folk9Clip[] Walks(string style){
-                string slow=style!=null&&clips.TryGetValue(style,out var mine)&&mine.cycle>0?style:"walk_slow";
-                if(gaits.TryGetValue(slow,out var known))return known;
+            // Every walk and run, slowest first (Folk9Gait).
+            Folk9Clip[] gaits;
+            public Folk9Clip[] Gaits{get{
+                if(gaits!=null)return gaits;
                 var found=new List<Folk9Clip>();
-                foreach(var n in new[]{slow,"walk_easy","walk_neutral","run_easy","run_neutral","run_fast_01"})if(clips.TryGetValue(n,out var c)&&c.cycle>0)found.Add(c);
+                foreach(var n in new[]{"walk_slow","walk_easy","walk_neutral","run_easy","run_neutral","run_fast_01"})if(clips.TryGetValue(n,out var c)&&c.cycle>0)found.Add(c);
                 found.Sort((a,b)=>a.Speed.CompareTo(b.Speed));
-                return gaits[slow]=found.ToArray();
-            }
+                return gaits=found.ToArray();
+            }}
         }
         public readonly Set[] sets={new Set(),new Set()};   // 0 male, 1 female
         public People20Library source;
@@ -182,7 +179,6 @@ namespace Amherst
         public float phase,move;   // strides taken (0..60), idle-to-moving weight
         public float speed;        // smoothed, picks the clips
         public byte contact;
-        public string style;       // a walk of their own for life (Folk9Library.Set.Walks), or none
         float[] mix;               // weight of each of the set's Gaits
         // Where a speed lies among the clips: 'high' of the way from clip 'low' to the next.
         static void Place(Folk9Clip[] gaits,float speed,out int low,out float high){
@@ -190,10 +186,14 @@ namespace Amherst
             high=Mathf.InverseLerp(gaits[low].Speed,gaits[low+1].Speed,speed);
         }
         // Metres per stride at a steady speed.
-        public static float Cycle(Folk9Library.Set set,float speed,string style=null){
-            var gaits=set.Walks(style);
-            Place(gaits,speed,out int low,out float high);
-            return Mathf.Lerp(gaits[low].cycle,gaits[low+1].cycle,high);
+        public static float Cycle(Folk9Library.Set set,float speed){
+            Place(set.Gaits,speed,out int low,out float high);
+            return Mathf.Lerp(set.Gaits[low].cycle,set.Gaits[low+1].cycle,high);
+        }
+        // The clip that leads at a steady speed: its contact marks tell which shoe is down.
+        public static Folk9Clip Lead(Folk9Library.Set set,float speed){
+            Place(set.Gaits,speed,out int low,out float high);
+            return set.Gaits[high>.5f?low+1:low];
         }
         // One moment of a steady walk or run.
         public static void Steady(Folk9Library.Set set,Folk9Pose pose,float speed,float strides,float weight){
@@ -206,7 +206,7 @@ namespace Amherst
             speed=Mathf.MoveTowards(speed,actual,dt*7);
             // The body moves off at once, so the legs must be quick to follow.
             move=Mathf.MoveTowards(move,Mathf.Clamp01(actual/.45f),dt*(actual>.05f?9f:3.2f));
-            var gaits=set.Walks(style);
+            var gaits=set.Gaits;
             bool fresh=mix==null||mix.Length!=gaits.Length;
             if(fresh)mix=new float[gaits.Length];
             // Taller people take longer steps at the same speed.
@@ -228,8 +228,7 @@ namespace Amherst
         }
         public void Add(Folk9Library.Set set,Folk9Clip own,Folk9Pose pose,float weight){
             if(own!=null){pose.Stride(own,phase,weight);return;}
-            var gaits=set.Walks(style);
-            for(int i=0;i<mix.Length;i++)pose.Stride(gaits[i],phase,weight*mix[i]);
+            for(int i=0;i<mix.Length;i++)pose.Stride(set.Gaits[i],phase,weight*mix[i]);
         }
         public float Walking=>Mathf.SmoothStep(0,1,move);
     }
@@ -298,9 +297,9 @@ namespace Amherst
         }
         float ground,under;
         bool grounded;
-        public void Clear(){locked=grounded=false;step=air=tiptoe=turn=0;offset=default;lift=0;pointed=false;}
+        public void Clear(){locked=grounded=false;step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;}
         // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
-        // Returns the toe turned back: hand that one to Solve. The leg turns the shoe itself (Folk9Leg).
+        // Call before Solve, and give Solve the turned toe.
         public Vector3 Turn(Vector3 ankle,Vector3 toe,float clear,bool down,float dt){
             Vector3 line=toe-ankle;
             float way=Mathf.Atan2(line.x,line.z)*Mathf.Rad2Deg;
