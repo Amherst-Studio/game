@@ -6,8 +6,8 @@ using UnityEngine.Rendering;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 
-// Autumn around houses and farms: jack-o'-lanterns, mums, wreaths, scarecrows, hay, leaf piles, yard signs,
-// farm stands with cider and pumpkins on the Common. Porch pumpkins and corn stalks are KerbsideProps'.
+// Autumn around houses and farms: jack-o'-lanterns, mums, wreaths, scarecrows, hay, yard signs,
+// farm stands with cider and pumpkins on the Common. Porch pumpkins and corn stalks are KerbsideProps', raked leaf piles YardCover's.
 // Plain GameObjects per cell; Unity culls them and steps the hay and pumpkins. Placement follows from the map
 // alone, so friends see the same things; what one player knocks about stays with that player.
 namespace Amherst
@@ -119,7 +119,7 @@ namespace Amherst
             public Solid8Shape solid;            // what stops a walker: stands, scarecrows, hay
         }
 
-        // A thing with a body of its own: pumpkin, hay bale or leaf pile.
+        // A thing with a body of its own: pumpkin or hay bale.
         sealed class Loose
         {
             public int id, kind;
@@ -157,8 +157,8 @@ namespace Amherst
         readonly Mesh[] nearMeshes = new Mesh[Autumn21Mesh.KindCount], farMeshes = new Mesh[Autumn21Mesh.KindCount];
         readonly float[] kindRadius = new float[Autumn21Mesh.KindCount], kindHeight = new float[Autumn21Mesh.KindCount];
         readonly Vector2[] kindHalf = new Vector2[Autumn21Mesh.KindCount];
-        Mesh baleHull, shard, leaf;
-        ParticleSystem shards, leaves;
+        Mesh baleHull, shard;
+        ParticleSystem shards;
 
         readonly Dictionary<Vector2Int, Site> sites = new Dictionary<Vector2Int, Site>();
         readonly List<Vector2Int> pending = new List<Vector2Int>();
@@ -203,9 +203,7 @@ namespace Amherst
             }
             baleHull = Autumn21Mesh.BuildBaleHull();
             shard = Autumn21Mesh.BuildPumpkinShard(1);
-            leaf = Autumn21Mesh.BuildLooseLeaf(1);
-            shards = Burst("Pumpkin pieces", shard, 1.6f, 0f);
-            leaves = Burst("Leaves", leaf, .25f, 1.2f);
+            shards = Burst("Pumpkin pieces", shard, 1.6f);
             PlanFarmStands();
         }
 
@@ -218,11 +216,11 @@ namespace Amherst
             if (root) Object.Destroy(root.gameObject);
             foreach (var m in nearMeshes) if (m) Object.Destroy(m);
             foreach (var m in farMeshes) if (m) Object.Destroy(m);
-            Object.Destroy(baleHull); Object.Destroy(shard); Object.Destroy(leaf);
+            Object.Destroy(baleHull); Object.Destroy(shard);
             Object.Destroy(ink); Object.Destroy(atlas); Object.Destroy(glow);
         }
 
-        ParticleSystem Burst(string name, Mesh mesh, float weight, float drag)
+        ParticleSystem Burst(string name, Mesh mesh, float weight)
         {
             var go = new GameObject(name);
             go.transform.SetParent(root, false);
@@ -236,7 +234,6 @@ namespace Amherst
             main.maxParticles = 200;
             var emission = p.emission; emission.enabled = false;
             var shape = p.shape; shape.enabled = false;
-            var slow = p.limitVelocityOverLifetime; slow.enabled = drag > 0f; slow.limit = 100f; slow.drag = drag;
             var spin = p.rotationOverLifetime; spin.enabled = true; spin.separateAxes = true;
             spin.x = 3f; spin.y = 2f; spin.z = 2.5f;
             var draw = go.GetComponent<ParticleSystemRenderer>();
@@ -438,33 +435,30 @@ namespace Amherst
             go.transform.localScale = p.scale;
             Levels(go, nearMeshes[p.kind], farMeshes[p.kind]);
             var item = new Loose { id = p.id, kind = p.kind, at = go.transform, solid = p.solid, height = p.height };
-            if (p.kind != Autumn21Mesh.LeafPile)
+            var body = item.body = go.AddComponent<Rigidbody>();
+            body.isKinematic = true;          // until the player is near
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.linearDamping = .5f;
+            body.angularDamping = .6f;
+            var mesh = nearMeshes[p.kind].bounds;
+            if (p.kind == Autumn21Mesh.HayRound)
             {
-                var body = item.body = go.AddComponent<Rigidbody>();
-                body.isKinematic = true;          // until the player is near
-                body.interpolation = RigidbodyInterpolation.Interpolate;
-                body.linearDamping = .5f;
-                body.angularDamping = .6f;
-                var mesh = nearMeshes[p.kind].bounds;
-                if (p.kind == Autumn21Mesh.HayRound)
-                {
-                    var hull = go.AddComponent<MeshCollider>();
-                    hull.convex = true;
-                    hull.sharedMesh = baleHull;
-                    body.mass = 65f;
-                }
+                var hull = go.AddComponent<MeshCollider>();
+                hull.convex = true;
+                hull.sharedMesh = baleHull;
+                body.mass = 65f;
+            }
+            else
+            {
+                var box = go.AddComponent<BoxCollider>();
+                if (p.kind == Autumn21Mesh.HaySquare) { box.center = new Vector3(0f, .22f, 0f); box.size = new Vector3(.94f, .44f, .48f); body.mass = 24f; }
                 else
                 {
-                    var box = go.AddComponent<BoxCollider>();
-                    if (p.kind == Autumn21Mesh.HaySquare) { box.center = new Vector3(0f, .22f, 0f); box.size = new Vector3(.94f, .44f, .48f); body.mass = 24f; }
-                    else
-                    {
-                        // The pumpkin without its stem, its underside on the ground.
-                        float width = Mathf.Min(mesh.size.x, mesh.size.z) * .85f, tall = Autumn21Mesh.PumpkinBodyHeight(p.kind);
-                        box.center = new Vector3(0f, tall * .5f, 0f);
-                        box.size = new Vector3(width, tall, width);
-                        body.mass = 3.5f;
-                    }
+                    // The pumpkin without its stem, its underside on the ground.
+                    float width = Mathf.Min(mesh.size.x, mesh.size.z) * .85f, tall = Autumn21Mesh.PumpkinBodyHeight(p.kind);
+                    box.center = new Vector3(0f, tall * .5f, 0f);
+                    box.size = new Vector3(width, tall, width);
+                    body.mass = 3.5f;
                 }
             }
             building.loose.Add(item);
@@ -801,7 +795,6 @@ namespace Amherst
             int hand = Roll(2102) < .5f ? -1 : 1;
             bool isBig = tier < .10f;
             bool isDoorstep = tier >= .10f && tier < .55f;
-            bool hasLeafPile = (Valley.Hash(unchecked((uint)bNum ^ 0x51A7U)) % 5u) == 0u;
 
             // The wall where the wreath hangs: the farthest outline edge on the line beside the entry. The house's
             // overall front (frontEdge) can lie metres ahead of it on an L-shaped house or beside a garage.
@@ -898,23 +891,6 @@ namespace Amherst
                 }
             }
 
-            // Raked leaf pile in every fifth yard near the street.
-            if (hasLeafPile)
-            {
-                var along = WorldData.Direction(road.heading);
-                var normal = new Vector2(-along.y, along.x);
-                if (Vector2.Dot(normal, h.center - road.point) < 0f) normal = -normal;
-                float shift = hand * Mathf.Clamp(halfWidth * .55f, 1.2f, 3.8f);
-                float[] dOuts = { 2.6f, 3.6f, 4.8f };
-                for (int di = 0; di < dOuts.Length; di++)
-                {
-                    Vector2 lp = road.point + along * shift + normal * (road.width + dOuts[di]);
-                    if (WorldData.Cell(lp) != key) continue;
-                    var lFwd = new Vector2(Mathf.Cos(bNum * .17f), Mathf.Sin(bNum * .17f));
-                    if (TryAddProp(bucket, tile, key, Autumn21Mesh.LeafPile, lp, lFwd, .9f + Roll(2170) * .25f, 0f, false, false, 1.1f, bNum ^ 70))
-                        break;
-                }
-            }
         }
 
         // Validates every placement rule: never on roads, sidewalks, drives, parking places,
@@ -945,7 +921,7 @@ namespace Amherst
             if (!wallMounted && town.WalkLift(p) > .04f) return false;
 
             // 4. Slope check (<= 20 degrees; stricter for wide farm stands).
-            float maxTan = strictSlope ? .24f : kind == Autumn21Mesh.LeafPile ? .25f : MaxSlopeTan;
+            float maxTan = strictSlope ? .24f : MaxSlopeTan;
             if (SlopeTan(data, p) > maxTan) return false;
 
             // 5. Building, barrier, water, driveway, tree trunk, porch floor, and parking-lot check.
@@ -1058,7 +1034,7 @@ namespace Amherst
         // Low things lie along the slope; whatever stands on a post stays upright. Map y points south.
         Quaternion Tilt(int kind, Vector2 p, Quaternion upright)
         {
-            if (!(Autumn21Mesh.IsPumpkin(kind) || Autumn21Mesh.IsHay(kind) || kind == Autumn21Mesh.LeafPile || kind == Autumn21Mesh.Wheelbarrow ||
+            if (!(Autumn21Mesh.IsPumpkin(kind) || Autumn21Mesh.IsHay(kind) || kind == Autumn21Mesh.Wheelbarrow ||
                   kind >= Autumn21Mesh.MumBase && kind < Autumn21Mesh.MumBase + Autumn21Mesh.MumCount)) return upright;
             float hx = data.Height(p + new Vector2(.5f, 0f)) - data.Height(p - new Vector2(.5f, 0f));
             float hy = data.Height(p + new Vector2(0f, .5f)) - data.Height(p - new Vector2(0f, .5f));

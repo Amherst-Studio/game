@@ -24,13 +24,12 @@ namespace Amherst
         public const int ScarecrowCount = 3;
         public const int MumBase = 30;            // 3 colors: yellow, rust, purple
         public const int MumCount = 3;
-        public const int LeafPile = 33;
-        public const int Wreath = 34;
-        public const int FarmStand = 35;
-        public const int Wheelbarrow = 36;
-        public const int SignBase = 37;           // 14 hand-written yard signs
+        public const int Wreath = 33;
+        public const int FarmStand = 34;
+        public const int Wheelbarrow = 35;
+        public const int SignBase = 36;           // 14 hand-written yard signs
         public const int SignCount = 14;
-        public const int KindCount = SignBase + SignCount; // 51 total prop kinds
+        public const int KindCount = SignBase + SignCount; // 50 total prop kinds
 
         // Debris meshes (not part of the static prop catalog; drawn in dedicated pooled batches).
         public const int ShardCount = 3;
@@ -41,7 +40,7 @@ namespace Amherst
         public static bool IsPumpkin(int kind) => kind >= PumpkinBase && kind < CarvedBase + CarvedCount;
         public static bool IsCarved(int kind) => kind >= CarvedBase && kind < CarvedBase + CarvedCount;
         public static bool IsHay(int kind) => kind == HaySquare || kind == HayRound;
-        public static bool IsPhysicsProp(int kind) => IsPumpkin(kind) || IsHay(kind) || kind == LeafPile || kind == FarmStand;
+        public static bool IsPhysicsProp(int kind) => IsPumpkin(kind) || IsHay(kind) || kind == FarmStand;
 
         public static readonly string[] SignTexts = {
             "FRESH CIDER",
@@ -844,7 +843,6 @@ namespace Amherst
             else if (kind == CornBundle) BuildCornBundle(b);
             else if (kind >= ScarecrowBase && kind < ScarecrowBase + ScarecrowCount) BuildScarecrow(b, kind - ScarecrowBase);
             else if (kind >= MumBase && kind < MumBase + MumCount) BuildMum(b, kind - MumBase);
-            else if (kind == LeafPile) BuildLeafPile(b);
             else if (kind == Wreath) BuildWreath(b);
             else if (kind == FarmStand) BuildFarmStand(b);
             else if (kind == Wheelbarrow) BuildWheelbarrow(b);
@@ -885,7 +883,7 @@ namespace Amherst
             return new Mesh { name = "Autumn21_BaleHull", vertices = verts, triangles = tris };
         }
 
-        // Pooled smash debris meshes (orange pumpkin chunks & single autumn leaf).
+        // Pooled smash debris meshes (orange pumpkin chunks).
         public static Mesh BuildPumpkinShard(int variant)
         {
             var b = new Builder { far = false };
@@ -896,17 +894,6 @@ namespace Amherst
             b.Box(V(0f, 0f, d * .3f), V(w, h, d * .5f), Swatch.OrangeBright, Quaternion.Euler(variant * 12f, 0f, variant * 18f), .82f, .9f);
             b.Box(V(0f, 0f, -d * .25f), V(w * .85f, h * .85f, d * .45f), Swatch.PumpkinFlesh, Quaternion.Euler(variant * 12f, 0f, variant * 18f), .75f, .85f);
             return b.Finish("Autumn21_Shard_" + variant);
-        }
-
-        public static Mesh BuildLooseLeaf(int variant)
-        {
-            var b = new Builder { far = false };
-            Swatch sw = variant == 0 ? Swatch.LeafRed : variant == 1 ? Swatch.LeafOrange : Swatch.LeafGold;
-            // Double-sided maple leaf diamond (two faces back-to-back with opposing outward normals).
-            Vector3 p0 = V(0f, 0f, -.06f), p1 = V(-.055f, .01f, 0f), p2 = V(0f, .005f, .065f), p3 = V(.055f, .01f, 0f);
-            b.Quad(p0, p1, p2, p3, Vector3.up, sw);
-            b.Quad(p0, p3, p2, p1, Vector3.down, sw);
-            return b.Finish("Autumn21_Leaf_" + variant);
         }
 
         static void BuildHaySquare(Builder b)
@@ -1071,27 +1058,6 @@ namespace Amherst
                 float y = .47f - ring * ring * .16f;
                 float br = .062f + .018f * Valley.Hash01(i, 305 + colorIndex);
                 b.Ball(V(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r), br, br * .78f, br, bloom, 6, 3);
-            }
-        }
-
-        static void BuildLeafPile(Builder b)
-        {
-            // Organic raked mound with layered crimson, orange, gold, and russet leaf puffs.
-            b.Ball(V(0f, -.02f, 0f), .92f, .38f, .86f, Swatch.LeafBrown, b.far ? 8 : 14, b.far ? 2 : 4, true);
-            b.Ball(V(-.18f, -.01f, .12f), .66f, .34f, .60f, Swatch.LeafOrange, b.far ? 6 : 10, b.far ? 2 : 3, true);
-            b.Ball(V(.22f, -.01f, -.14f), .60f, .31f, .58f, Swatch.LeafGold, b.far ? 6 : 10, b.far ? 2 : 3, true);
-            if (b.far) return;
-
-            Swatch[] cols = { Swatch.LeafRed, Swatch.LeafOrange, Swatch.LeafGold, Swatch.LeafBrown };
-            for (int i = 0; i < 18; i++)
-            {
-                float a = i * 2.39996f;
-                float ring = Mathf.Sqrt((i + .3f) / 18f);
-                float r = ring * .88f;
-                float y = Mathf.Max(.02f, .34f * (1f - ring * ring * .85f));
-                float lx = Mathf.Cos(a) * r, lz = Mathf.Sin(a) * r;
-                var sw = cols[i & 3];
-                b.Ball(V(lx, y, lz), .17f, .065f, .15f, sw, 6, 2, true);
             }
         }
 
