@@ -76,6 +76,9 @@ namespace Amherst
                 case "aniso":old=(int)QualitySettings.anisotropicFiltering;QualitySettings.anisotropicFiltering=(AnisotropicFiltering)(int)v;return old;
                 case "quality":old=Valley.Quality;Valley.Quality=v;return old;
             }
+#if AMHERST_TESTS
+            if(Ao28Key(key,v,out old))return old;
+#endif
             Debug.LogWarning("AMHERST gfx: no key "+key);
             return v;
         }
