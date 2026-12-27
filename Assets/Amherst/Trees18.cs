@@ -33,7 +33,7 @@ namespace Amherst
 
         void LoadTrees18(){
             string[] names={"StreetTreeGreen","WhitePineTree","HemlockTree",
-                "HedgePlant","EvergreenPlant","HedgePlant","BurningBushPlant","EvergreenPlant","BareShrubPlant"};   // Hedge13..Bare13
+                "HedgePlant","EvergreenPlant","EvergreenPlant","BurningBushPlant","EvergreenPlant","BareShrubPlant"};   // Hedge13..Bare13
             kinds18=new Kind18[names.Length];
             for(int i=0;i<names.Length;i++){
                 var k=kinds18[i]=new Kind18{prefab=Resources.Load<GameObject>("Trees18/"+names[i])};

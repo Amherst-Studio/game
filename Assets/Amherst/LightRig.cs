@@ -20,14 +20,14 @@ namespace Amherst
         public ReflectionProbe Sky;
         public Material Skybox;
         [Header("Light")]
-        public float SunIntensity=5.2f;
+        public float SunIntensity=3.6f;
         public float MoonIntensity=.8f;
         public float SunKelvin=5700,SunsetKelvin=2300,MoonKelvin=8000;
         [Tooltip("What an overcast sky leaves of the sun")] public float Overcast=.08f;
         [Header("Sky: how bright a white card in the shade is")]
-        public float WhiteDay=.42f;
-        public float WhiteLow=.42f,WhiteGold=.38f,WhiteDusk=.16f,WhiteNight=.03f,WhiteGrey=.8f,WhiteRain=.5f;
-        [Tooltip("Degrees between the sun in the pictures and the x axis")] public float SkyTurn=0;
+        public float WhiteDay=.8f;
+        public float WhiteLow=.85f,WhiteGold=.9f,WhiteDusk=.6f,WhiteNight=.05f,WhiteGrey=.8f,WhiteRain=.5f;
+        [Tooltip("Degrees between the sun in the pictures and the x axis; Unity puts the middle column of a panorama at +z")] public float SkyTurn=90;
         [Header("Height of the sun in degrees at which Night begins and is complete")]
         public float NightFrom=6,NightFull=-3;
         internal Color Horizon{get;private set;}        // the haze of the far distance takes this colour

@@ -17,6 +17,8 @@ static class PropsImport{
             m.SetTexture("_BumpMap",Map("_Normal"));m.EnableKeyword("_NORMALMAP");
             m.SetTexture("_MetallicGlossMap",mask);m.EnableKeyword("_METALLICSPECGLOSSMAP");m.SetFloat("_Smoothness",1);
             m.SetTexture("_OcclusionMap",mask);m.EnableKeyword("_OCCLUSIONMAP");m.SetFloat("_OcclusionStrength",1);
+            if(name=="Planter"){m.SetFloat("_AlphaClip",1);m.SetFloat("_Cutoff",.45f);m.EnableKeyword("_ALPHATEST_ON");m.renderQueue=2450;}
+            if(name=="Planter"||name=="CafeSet"){m.SetFloat("_Cull",0);m.doubleSidedGI=true;}      // leaves, and boards of one face
             AssetDatabase.CreateAsset(m,at+".mat");
         }
         AssetDatabase.SaveAssets();Debug.Log("AMHERST props made");

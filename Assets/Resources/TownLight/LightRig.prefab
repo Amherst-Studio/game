@@ -105,20 +105,20 @@ MonoBehaviour:
   Night: {fileID: 2159612731413472387}
   Sky: {fileID: 8307299882201193293}
   Skybox: {fileID: 2100000, guid: a6507eb1845c4f9caa352f4098dd863d, type: 2}
-  SunIntensity: 5.2
+  SunIntensity: 3.6
   MoonIntensity: 0.8
   SunKelvin: 5700
   SunsetKelvin: 2300
   MoonKelvin: 8000
   Overcast: 0.08
-  WhiteDay: 0.42
-  WhiteLow: 0.42
-  WhiteGold: 0.38
-  WhiteDusk: 0.16
-  WhiteNight: 0.03
+  WhiteDay: 0.8
+  WhiteLow: 0.85
+  WhiteGold: 0.9
+  WhiteDusk: 0.6
+  WhiteNight: 0.05
   WhiteGrey: 0.8
   WhiteRain: 0.5
-  SkyTurn: 0
+  SkyTurn: 90
   NightFrom: 6
   NightFull: -3
 --- !u!1 &2009032914415162823
