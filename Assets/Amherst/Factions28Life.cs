@@ -403,9 +403,19 @@ namespace Amherst
             float r=degrees*Mathf.Deg2Rad,c=Mathf.Cos(r),s=Mathf.Sin(r);
             return new Vector2(v.x*c-v.y*s,v.x*s+v.y*c);
         }
+        // A step that ends within half a metre of a player on foot only ever leads away from them.
+        bool Factions28Treads(Vector2 from,Vector2 to){
+            for(int p=0;p<Factions28Seats;p++){
+                var w=factions28Who[p];
+                if(!w.here||!w.foot||w.down)continue;
+                float near=(to-w.map).sqrMagnitude;
+                if(near<.25f&&near<(from-w.map).sqrMagnitude)return true;
+            }
+            return false;
+        }
         // Moves one step towards goal and returns the new place (also written to m.map). m.pace: 0..1 of a walk, 0: blocked
         // or there. Never onto the road, past the leash (unless coming or going on foot), into a solid thing or a car,
-        // or within .6 m of another member.
+        // within .6 m of another member or within .5 m of a player on foot.
         Vector2 Factions28Walk(Faction28Member m,Vector2 goal,float speed,float dt){
             var d=goal-m.map;float far=d.magnitude;
             if(m.down||m.dead||dt<=0||far<.05f){m.pace=0;return m.map;}
@@ -434,6 +444,7 @@ namespace Amherst
                 if(o>Factions28Leash&&o>Factions28Outside(from,y))return false;
             }
             if(Factions28Solid(to,y)&&!Factions28Solid(from,y))return false;
+            if(Factions28Treads(from,to))return false;
             for(int i=y*6;i<y*6+6;i++){
                 var g=factions28Members[i];
                 if(g==m||!g.present)continue;

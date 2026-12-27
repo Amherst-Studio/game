@@ -963,8 +963,9 @@ namespace Amherst
                 if(nearest>95*95){m.present=false;m.role=Faction28Role.None;continue;}
                 any=true;
                 var next=m.map+way*(Factions28Brawl.Walk*1.3f*dt);
-                if(Factions28Bars(next,yard))next=m.map+(way+factions28FightU[yard]).normalized*(Factions28Brawl.Walk*1.3f*dt);
-                if(!Factions28Bars(next,yard))m.map=next;
+                if(Factions28Bars(next,yard)||Factions28Treads(m.map,next))
+                    next=m.map+(way+factions28FightU[yard]).normalized*(Factions28Brawl.Walk*1.3f*dt);
+                if(!Factions28Bars(next,yard)&&!Factions28Treads(m.map,next))m.map=next;
                 m.role=Faction28Role.Wait;m.pose=Life21Pose.None;m.arm=Faction28Arm.None;m.seated=false;
                 m.face=m.map+way;m.heading=FolkTurn(m.heading,Heading(way),6*dt);m.pace=1;
             }
