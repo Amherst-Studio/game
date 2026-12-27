@@ -17,7 +17,7 @@ namespace Amherst
         BikeView, Dismount, Phone, Up, Down, Previous, Next, Select, Back, Raise, Accept,
         Return, DownStep, UpStep, LeftStep, RightStep, Pause, Map, Journal, Stats, Skills,
         Menu, OpenMap, Click, Close, Pin, InspectZoom, LeaveInspect, Primary, Secondary, Motion,
-        Pointer, Scroll, Mark, Dive
+        Pointer, Scroll, Mark, Greet, Insult, PadGreet, PadInsult, DriveTalk, Dive
     }
 
     internal static class Actions

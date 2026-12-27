@@ -17,6 +17,7 @@ namespace Amherst
             public void Rag10Fresh(){
                 rag=null;hurt=pinned=backing=sprinted=false;
                 flinch=bump=fleeWait=flee=gawkWait=gawk=spared=0;
+                Life21Fresh();
             }
         }
         const float Rag10HitSpeed=2f,Rag10Hard=12f;
@@ -185,9 +186,10 @@ namespace Amherst
         }
         // Those nearby turn to look, step back, or run.
         void Rag10Alarm(int victim,Vector2 at,float speedIn){
+            if(life21Quiet)return;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(i==victim||!f.alive||f.rag!=null||f.state==FolkState.Sitting||f.flee>0||f.gawk>0)continue;
+                if(i==victim||f.life21!=0||!f.alive||f.rag!=null||f.state==FolkState.Sitting||f.flee>0||f.gawk>0)continue;
                 float d=(f.map-at).magnitude;
                 if(d>(speedIn>Rag10Hard?22:15))continue;
                 float roll=Valley.Hash01(f.id,61);
@@ -228,6 +230,7 @@ namespace Amherst
             var dir=Direction(heading);
             if(speed<-.5f)dir=-dir;
             Rag10Threat(player,dir,Mathf.Abs(speed),26,3.6f);
+            if(Life21On)Life21Noise(player,Life21Sound.Horn);
             townAudio?.OwnHorn();
         }
         // ---------------------------------------------------------- each frame
@@ -331,6 +334,7 @@ namespace Amherst
                 return true;
             }
             f.flinch=Mathf.MoveTowards(f.flinch,0,dt*1.6f);
+            if(f.life21!=0&&Life21Step(f,dt))return true;
             if(f.pinned&&f.bump<=0){f.vel=default;f.pace=0;return true;}
             if(f.bump>0){
                 f.bump-=dt;

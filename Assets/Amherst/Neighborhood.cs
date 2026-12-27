@@ -295,6 +295,7 @@ namespace Amherst
             public List<(int shape,Matrix4x4[] poses)> shingle;
             public List<Vector3> walks;
             public HomeLight[] shops;    // shop windows of the landmark mesh
+            internal List<FrontSite22> front22;
             public readonly List<Indicator> indicators=new List<Indicator>();
             public readonly List<SignalLamp> lights=new List<SignalLamp>();
             public byte[] mown;
@@ -774,6 +775,7 @@ namespace Amherst
             if(tile.surfaces!=null){
                 block.walks=tile.surfaces.walks;
                 ShopsRead(block,tile.surfaces);
+                if(FrontSite22.Reading&&!Valley.Headless&&block.shops!=null)try{block.front22=FrontGlass22(tile.surfaces);}catch(System.Exception e){FrontError22(e);}
                 MakeLandmark(block.root.transform,"Landmarks",tile.surfaces,out block.details,out block.detailSlots);
                 block.glassIndex=Array.IndexOf(block.detailSlots,5);
                 tile.surfaces=null;
@@ -1070,6 +1072,7 @@ namespace Amherst
                     }
                 }
             }
+            FrontDraw22(cam);
             fleet.Draw(Contact);
             DrawTreeShadows();
             HomesBegin();
@@ -1112,6 +1115,7 @@ namespace Amherst
             }
         }
         void OnDestroy(){
+            FrontRelease22();
             Flora13Release();
             HomesRelease();
             NightRelease();

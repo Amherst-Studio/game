@@ -150,7 +150,7 @@ namespace Amherst
             if(found.kind==1){
                 var c=found.car;
                 if(Coop16AskCar(c))return true;
-                at=c.lane;facing=Heading(c.Facing);deck=c.deck;type=c.type;paint=c.color;occupied=true;
+                at=c.lane;facing=Heading(c.Facing);deck=c.deck;type=c.type;paint=c.color;occupied=!Life21Owner(c)&&!DriverOut23(c);
                 if(c.crash8!=0)Crash8Release(c.crash8-1);
                 for(int i=0;i<SolidCount;i++)if(solids[i]!=null&&solids[i].car==c){solids[i].car=null;solids[i].go.SetActive(false);}
                 traffic.Remove(c);
@@ -282,7 +282,7 @@ namespace Amherst
             if(town.InBuilding(at))at=carAt+(carAt-at);
             int slot=FolkSlot();
             if(slot<0){
-                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].rag==null&&(folks[i].map-player).sqrMagnitude>60*60){FolkRemove(i);slot=i;break;}
+                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].rag==null&&!Protected22(i,folks[i])&&(folks[i].map-player).sqrMagnitude>60*60){FolkRemove(i);slot=i;break;}
                 if(slot<0)return;
             }
             var away=(at-carAt).normalized;

@@ -1,0 +1,67 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using UnityEngine;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        [System.Serializable]
+        sealed class Life21Lines {
+            public Life21Bank[] banks=null;
+        }
+        [System.Serializable]
+        sealed class Life21Bank {
+            public string key=null;
+            public string[] lines=null;
+        }
+        static volatile Dictionary<string,string[]> life21Text;
+        static bool life21Loading;
+        readonly string[] life21Recent=new string[40];
+        int life21Next,life21Choice;
+
+        static void Life21LoadLines(){
+            if(life21Loading||!Life21On)return;
+            life21Loading=true;
+            Life21ReadLines(Path.Combine(Application.streamingAssetsPath,"Activities","life21.json"));
+        }
+        // Keep the captured path in the one-shot method. A closure in the
+        // tick guard can allocate even on calls that return immediately.
+        static void Life21ReadLines(string path){
+            Task.Run(()=>{
+                try{
+                    var source=JsonUtility.FromJson<Life21Lines>(File.ReadAllText(path));
+                    if(source?.banks==null)return;
+                    var text=new Dictionary<string,string[]>(System.StringComparer.Ordinal);
+                    foreach(var bank in source.banks)
+                        if(bank?.key!=null&&bank.lines!=null&&bank.lines.Length!=0)text[bank.key]=bank.lines;
+                    life21Text=text;
+                }catch(System.Exception){ /* Optional subtitles. No retry in the frame loop. */ }
+            });
+        }
+        partial void Life21Say(int actor,string key,ref bool said){
+            said=false;
+            var text=life21Text;
+            if(!Life21On||coop16Client||text==null||key==null||!text.TryGetValue(key,out var lines)||
+                !Life21Has(actor,out var f)||f.rag!=null||(f.map-player).sqrMagnitude>256)return;
+            var host=Talk16Host.Instance;
+            if(host==null)return;
+            int first=Valley.HashInt(unchecked(++life21Choice*197+f.id),lines.Length);
+            for(int k=0;k<lines.Length;k++){
+                string line=lines[(first+k)%lines.Length];
+                // Keep the fast single-line path through Talk16Wrap.
+                if(string.IsNullOrEmpty(line)||line.Length>Talk16Host.Talk16MaxLineChars)continue;
+                bool repeated=false;
+                foreach(string recent in life21Recent)if(recent==line){repeated=true;break;}
+                if(repeated)continue;
+                said=host.Life21Speak(life21Cast[actor].slot,f.id,line);
+                if(said){
+                    life21Recent[life21Next]=line;
+                    life21Next=(life21Next+1)%life21Recent.Length;
+                }
+                return;
+            }
+        }
+    }
+}

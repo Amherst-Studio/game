@@ -57,6 +57,7 @@ namespace Amherst
             }
         }
         void SolidDispose(){
+            ReleaseManners22();
             if(!solidLive)return;
             solidLive=false;
             Crash8CarsDispose();
@@ -180,6 +181,7 @@ namespace Amherst
         }
         void Sound(Neighbor c,int taps,float volume){
             solidHorns++;
+            if(Life21On)Life21Noise(c.lane,Life21Sound.Horn);
             c.horn23.Request23(Valley.Time,taps);
         }
         // Held up by the player with nothing else to wait for: two taps.
@@ -205,6 +207,9 @@ namespace Amherst
                 float limit=QueueSpeed(ahead,Mathf.Max(0,c.speed*Vector2.Dot(c.forward,dir)));
                 if(limit<speed){speed=Mathf.MoveTowards(speed,limit,(ahead<9?22:11)*dt);braking=true;}
             }
+        }
+        partial void TrafficLate(float dt){
+            if(mannersLive22)try{LateManners22(dt);}catch(Exception e){MannersFault22(e);}
         }
     }
 }

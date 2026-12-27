@@ -223,7 +223,7 @@ namespace Amherst
                 int best=-1;float near=Street13WitnessPerson*Street13WitnessPerson;
                 for(int i=0;i<folks.Length;i++){
                     var f=folks[i];
-                    if(!f.alive||f.id==victim||f.rag!=null)continue;
+                    if(!f.alive||f.id==victim||f.rag!=null||f.life21!=0&&!Life21Onlooker(i))continue;
                     float d=(f.map-player).sqrMagnitude;
                     if(d>=near||Heat21Busy(i,f.id))continue;
                     near=d;best=i;
@@ -246,6 +246,7 @@ namespace Amherst
         }
         void Heat21Dial(int call,int slot){
             var f=folks[slot];
+            Life21StopWatching(slot);
             Rag10Free(f);
             f.jogger=false;f.flee=f.gawk=f.bump=f.flinch=0;
             f.pinned=true;f.pace=0;f.vel=default;

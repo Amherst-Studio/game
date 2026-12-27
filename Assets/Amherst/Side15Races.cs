@@ -488,6 +488,7 @@ namespace Amherst
             int full=pay;pay=Mathf.Max(full-side15RacePaid[race],full/4);
             side15RacePaid[race]=Mathf.Max(side15RacePaid[race],full);
             Side15Pay(game,pay,"race");
+            if(place==1)game.TalkDeed22(TalkWord22.racewin);
             if(place==1&&side15RaceWon[race]==0){side15RaceWon[race]=1;side15RaceWins++;}
             Side15ChimePlay(side15RaceClip,.6f);
             game.Side15Tell((place==1?"Won  $":"Finished  $")+pay+"   "+Side15Clock(time));

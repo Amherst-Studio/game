@@ -125,7 +125,7 @@ namespace Amherst {
             Debug.Log($"AMHERST light ready: player lenses {lenses}, fleet lamp shapes {lampFleetHead.Length}, player beam 1, cookie {lampCookie.width}px peak {lampBeamCandela:F0} cd");
             return true;
         }
-        const float LampPitch=6,LampCone=84,LampFacingCap=6;
+        const float LampPitch=6,LampCone=84,LampFacingCap=3;   // at 6 people and animals in the beam burned out to white
         const float LampHeight=2.6f;
         Light MakeBeam(string name,Transform parent,Vector3 local,float range){
             var go=new GameObject(name);

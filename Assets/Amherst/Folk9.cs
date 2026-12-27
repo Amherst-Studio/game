@@ -145,6 +145,8 @@ namespace Amherst
             s.soles.Clear();
         }
         Folk9Clip Folk9Idle(Folk f,Folk9Library.Set set){
+            if(memory22!=null)try{if(TalkClip22(f,set) is Folk9Clip clip22)return clip22;}catch(System.Exception e){TalkFault22(e);}
+            if(Life21On&&Life21Clip(f) is string c21)return set[c21];
             bool odd=(f.id&1)==1;
             if(f.state==FolkState.Waiting)return set[odd?"idle_waiting_01":"idle_look_around_01"];
             if(f.act==Doing.Phone)return set[(f.id%3)==0?"cell_phone_talk_01":"cell_phone_textmessage"];
@@ -176,6 +178,7 @@ namespace Amherst
                 pose.Add(seat,.2f+.012f*Mathf.Sin(s.clock*.45f+f.id),1);
                 pose.Apply(s.body);
                 StreetPose(rig,body,StreetFrame(f),f.scale);
+                if(Life21On)Life21Seat(f,rig,dt);
                 return;
             }
             var idle=Folk9Idle(f,set);
@@ -195,6 +198,7 @@ namespace Amherst
             if(t<1)pose.Add(s.was,s.clock/s.was.length+own,rest*(1-t));
             pose.Add(s.idle,s.clock/s.idle.length+own,rest*t);
             s.gait.Add(set,limp,pose,walking9);
+            if(Life21On)Life21Over(f,set,pose);
             pose.Apply(s.body);
             Vector3 right=body.right,forward=body.forward;
             // Knocked but not down: thrown back from the waist, then recovering.
@@ -212,6 +216,8 @@ namespace Amherst
                 float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
                 if(Mathf.Abs(to)<70){yaw=to*.7f;weight=1;}
             }
+            if(memory22!=null)try{TalkLook22(f,ref yaw,ref weight,dt);}catch(System.Exception e){TalkFault22(e);}
+            if(Life21On){Life21Head(f,ref yaw,ref weight,dt);f.life21Yaw=weight>0?yaw:0;}
             if(weight>0)rig.head.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*rig.head.rotation;
             Folk9Stand(rig,ref s.soles,s.gait,at.y,f.scale,dt);
         }

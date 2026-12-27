@@ -177,6 +177,7 @@ namespace Amherst
             bool down=p.mode!=3||finisher||p.hits>=3;
             street13Counted[i]=f.id;
             Street13Thump(f.map);
+            TalkDeed22(TalkWord22.punched);
             if(down){
                 var push=new Vector3(dir.x,0,-dir.y)*(street13Bat?4.5f:2.8f)*Skills16.PunchBoost+Vector3.up*.8f;
                 f.pinned=false;
@@ -240,6 +241,7 @@ namespace Amherst
                 if(!f.alive||f.rag==null||f.rag.rising||street13Counted[i]==f.id)continue;
                 if(Feet13||Mathf.Abs(Pace13)<2.5f||(f.map-player).sqrMagnitude>36)continue;
                 street13Counted[i]=f.id;
+                TalkDeed22(TalkWord22.ranover);
                 Street13Crime(Street13HeatRunOver,1,f.id);
             }
         }
