@@ -1,11 +1,30 @@
-# Large generated town files
+# The same game on every computer
 
-These three files belong in `Assets/StreamingAssets/Amherst/` and are not in Git. The town will not look right without them.
+Git holds the code and most models. The large map files, sounds and licensed art come from elsewhere. Do this after every release, from the folder of the [workspace](https://github.com/Amherst-Studio/workspace):
 
-| File | SHA-256 |
+```sh
+git pull --recurse-submodules
+git submodule update --init --recursive
+python3 assets.py
+```
+
+It needs Python 3.11 or newer and the GitHub CLI, signed in. `assets.py` downloads the map and art of this release, copies the town sounds and replaces older map files by itself. It stops, and changes nothing, when a file holds your own edits.
+
+Two sets of files may not be in a public repository. `assets.py` says when one is missing. The game runs without them, but it looks different.
+
+| Files | How to get them |
 |---|---|
-| fabric.bin | f67e159ccb8386aa70593ac1f230e6b63f4b26769354423d5114bdf9d999e6da |
-| ground.bin | 5995a3210c73edd2e2aba6b3490bf1ed55775ba2dd4aa6c3b34b26beba03d8e1 |
-| groundedge.bin | 32200ac28cd3f405bcb354450776b991a9a44d33314f2507596187e7bfc516ad |
+| The hero's hoodie, jeans and sneakers | `scripts/private-clothes.sh` (Windows: `.ps1`), needs access to `Amherst-Studio/clothes` |
+| Road grain, grass, overcast sky, splash and smoke | Four free Asset Store packs, then `scripts/restore-store22.py`. See [STORE22.md](STORE22.md) |
 
-These are the Sprint 15 files. `python3 assets.py` in the workspace restores them from the release `assets-sprint-15-phone-preview`. The files for Sprint 12 are in the workspace release `town-20261225b`. Earlier copies from December 25, 2026 are on the project drive in `Amherst-Studio/Game-Data/town-20261225`, with the house shells used to pack `fabric.bin`. The tools that make them are in the workspace repository under `town/`.
+`python3 assets.py --verify` checks everything without changing anything.
+
+## Your own changes
+
+Work on your own branch and merge `main` into it after a release. Uncommitted work stays in place, and Git stops if a pull would overwrite it. The submodule update leaves the game folder on the released commit, so switch back to your branch in `Unity` before you go on.
+
+## Building
+
+Use Unity 6000.7.0f1 with URP. The computers do not draw the same picture by default: each starts with the graphics preset that fits its card, and DLSS exists on NVIDIA cards only. Choose the same preset in the graphics menu to compare.
+
+The map files are made by the tools in `town/geo` of the workspace.

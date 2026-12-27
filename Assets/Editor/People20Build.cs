@@ -59,8 +59,14 @@ public static class People20Build
         // 0.7 to 1.7 m/s, as townspeople go; Epic's is made for 2.2 and looks like slow motion below that.
         foreach(var n in new[]{"sit_chair_idle_neutral_01","sit_chair_idle_relaxed_01","cell_phone_talk_01","cell_phone_textmessage","gestic_talk_neutral_01",
             "gestic_talk_relaxed_01","gestic_listen_neutral_01","gestic_listen_accept_02","idle_waiting_01","idle_look_around_01","walk_injured",
-            "idle_neutral_02","idle_neutral_05","idle_breathe_01","sit_chair_idle_look_around","walk_stroll_01","walk_neutral_01","walk_neutral_02","walk_fast_01"})
+            "idle_neutral_02","idle_neutral_05","idle_breathe_01","sit_chair_idle_look_around"})
             for(int g=0;g<2;g++)yield return new Use{name=n,file=Seats+(g==0?"m_":"f_")+n+".fbx",loop=true,gender=g};
+        foreach(var u in Gaits())yield return u;
+    }
+    // Epic's walk is a hurry (2.3 m/s) and its run a fast one (5.7). For the speeds at which people stroll, walk and jog: Rocketbox (MIT).
+    static IEnumerable<Use> Gaits(){
+        foreach(var (n,m,f) in new[]{("walk_slow","m_walk_slow_01","f_walk_slow_01"),("walk_easy","m_walk_neutral","f_walk_fast_01"),("run_easy","m_run_neutral","f_run_neutral")})
+            for(int g=0;g<2;g++)yield return new Use{name=n,file=Seats+(g==0?m:f)+".fbx",loop=true,gender=g};
     }
     static string Find(string name){
         var f=Directory.GetFiles(Work+"Clips",name+".fbx",SearchOption.AllDirectories).OrderBy(x=>x).FirstOrDefault()??throw new Exception("no clip "+name);
@@ -342,9 +348,14 @@ public static class People20Build
     public static void Moves(){
         var library=AssetDatabase.LoadAssetAtPath<People20Library>("Assets/Resources/People20/library.asset");
         Measure(library);EditorUtility.SetDirty(library);AssetDatabase.SaveAssets();
+        Debug.Log($"PEOPLE20 clips measured, {library.clips.Length} clips");
     }
-    static void Measure(People20Library library){
-        var uses=Clips().ToArray();
+    // -executeMethod People20Build.MovesBatch
+    public static void MovesBatch(){
+        try{Moves();EditorApplication.Exit(0);}
+        catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
+    }
+    static void Import(People20Library library,Use[] uses){
         string biped="Assets/Folk9/skeleton.fbx";
         string manny=Directory.GetFiles(Work+"Clips","body_manny*.fbx").First(),mover=Directory.GetFiles(Work+"Clips","body_mover*.fbx").FirstOrDefault()??manny;
         string epic=$"{Work}People/{(library.hero.name)}/{library.hero.name}_near.fbx";
@@ -377,27 +388,31 @@ public static class People20Build
             m.clipAnimations=file.Select(u=>u.mirror).Distinct().Select(mirror=>new ModelImporterClipAnimation{
                 name=mirror?"mirrored":"plain",takeName=take.takeName,firstFrame=take.firstFrame,lastFrame=take.lastFrame,loopTime=file.First().loop,mirror=mirror,
                 lockRootRotation=true,keepOriginalOrientation=true,lockRootHeightY=true,keepOriginalPositionY=true,
-                lockRootPositionXZ=kind=="metahuman"||rocket&&!file.First().name.StartsWith("walk"),keepOriginalPositionXZ=true}).ToArray();
+                lockRootPositionXZ=kind=="metahuman"||rocket&&!file.First().name.StartsWith("walk")&&!file.First().name.StartsWith("run"),keepOriginalPositionXZ=true}).ToArray();
             m.userData="people20-5";
             Human(m,d);
         }
+    }
+    static void Measure(People20Library library){
+        var uses=Clips().ToArray();
+        Import(library,uses);
         // Played on the hero's skeleton, the feet tell the speed.
         var stage=UnityEngine.Object.Instantiate(library.hero.prefab);
         var rig=stage.GetComponent<People20Rig>();
         library.humanScale=rig.animator.humanScale;
-        library.clips=uses.Select(u=>{
-            var clip=AssetDatabase.LoadAllAssetsAtPath(u.file).OfType<AnimationClip>().First(c=>c.name==(u.mirror?"mirrored":"plain"));
-            var made=new People20Library.Clip{name=u.name,gender=u.gender,clip=clip,contact=new byte[0],travel=new float[0]};
-            bool gait=u.name.StartsWith("walk")||u.name.StartsWith("run");
-            if(gait)Steps(rig,made,u.loop);
-            return made;
-        }).ToArray();
+        library.clips=uses.Select(u=>Taken(rig,u)).ToArray();
         // Epic's standing pose bends the knees 13 and 17 degrees; more than that is ours.
         var joints=stage.GetComponentsInChildren<Transform>(true).GroupBy(t=>t.name).ToDictionary(g=>g.Key,g=>g.First().transform);
         rig.Sample(library.clips.First(c=>c.name=="idle_neutral_01").clip,.1f,"idle_neutral_01");
         float Bend(string k)=>Vector3.Angle(joints["calf_"+k].position-joints["thigh_"+k].position,joints["foot_"+k].position-joints["calf_"+k].position);
         Debug.Log($"PEOPLE20 standing knees left {Bend("l"):F0} right {Bend("r"):F0} degrees");
         UnityEngine.Object.DestroyImmediate(stage);
+    }
+    static People20Library.Clip Taken(People20Rig rig,Use u){
+        var clip=AssetDatabase.LoadAllAssetsAtPath(u.file).OfType<AnimationClip>().First(c=>c.name==(u.mirror?"mirrored":"plain"));
+        var made=new People20Library.Clip{name=u.name,gender=u.gender,clip=clip,contact=new byte[0],travel=new float[0]};
+        if(u.name.StartsWith("walk")||u.name.StartsWith("run"))Steps(rig,made,u.loop);
+        return made;
     }
     // The template bodies come as they were exported; the person is imported already.
     static readonly HashSet<string> plain=new HashSet<string>();
@@ -451,8 +466,14 @@ public static class People20Build
         if(loop){
             c.strides=Mathf.Max(1,lands.Count(l=>l.foot==0));
             c.offset=(lands.Any(l=>l.foot==0)?lands.First(l=>l.foot==0).at:0)/(float)n;
-            var sorted=speed.OrderBy(v=>v).ToArray();float v0=sorted.Skip(n/4).Take(n/2).Average();
-            c.cycle=v0*length/c.strides;
+            // While one foot carries the body, its ball goes back as fast as the ground does. Rolling over the heel is slower: counting
+            // that too made clips too slow, and the shoes slid by as much.
+            float gone=0;int held=0;
+            for(int i=1;i<n;i++)for(int foot=0;foot<2;foot++){
+                if(c.contact[i]!=1<<foot||y[foot*2+1,i]-ground[foot*2+1]>.03f)continue;
+                gone+=(z[foot*2+1,i-1]-z[foot*2+1,i+1])*.5f;held++;
+            }
+            c.cycle=(held>4?gone*n/(held*length):speed.OrderBy(v=>v).Skip(n/4).Take(n/2).Average())*length/c.strides;
             c.travel=new float[0];
         }else{
             c.travel=new float[n+1];

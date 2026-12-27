@@ -1,0 +1,63 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Rally21Hud.uss" />
+    <ui:VisualElement name="rally" picking-mode="Ignore">
+        <ui:VisualElement name="run" picking-mode="Ignore">
+            <ui:VisualElement name="clock-box" class="box">
+                <ui:Label name="clock" />
+                <ui:Label name="tenth" />
+            </ui:VisualElement>
+            <ui:Label name="penalty" class="box" />
+            <ui:Label name="split" />
+            <ui:Label name="gap" />
+            <ui:VisualElement name="note" class="box">
+                <ui:VisualElement name="icon-a" class="icon"><ui:Label name="grade-a" class="grade" /></ui:VisualElement>
+                <ui:VisualElement name="icon-b" class="icon"><ui:Label name="grade-b" class="grade" /></ui:VisualElement>
+                <ui:Label name="call" />
+            </ui:VisualElement>
+            <ui:VisualElement name="next" class="box">
+                <ui:Label text="then" name="then" />
+                <ui:Label name="next-call" />
+            </ui:VisualElement>
+            <ui:VisualElement name="lamps">
+                <ui:VisualElement name="lamp-0" class="lamp" />
+                <ui:VisualElement name="lamp-1" class="lamp" />
+                <ui:VisualElement name="lamp-2" class="lamp" />
+            </ui:VisualElement>
+            <ui:Label name="go" text="GO" />
+            <ui:VisualElement name="offer" class="box">
+                <ui:Label name="offer-text" />
+                <ui:VisualElement name="offer-bar" />
+            </ui:VisualElement>
+            <ui:Label name="damage" class="box" />
+        </ui:VisualElement>
+        <ui:VisualElement name="stage-card" class="stage-card">
+            <ui:Label name="card-title" />
+            <ui:Label name="card-about" />
+            <ui:Label name="card-facts" />
+            <ui:Label name="card-times" />
+            <ui:Label name="card-best" />
+            <ui:VisualElement name="card-rule" />
+            <ui:Label name="card-car" />
+            <ui:Label name="card-mode" />
+            <ui:Label name="card-sky" />
+            <ui:Label name="card-keys" />
+            <ui:Label name="card-start" />
+        </ui:VisualElement>
+        <ui:VisualElement name="result-card" class="stage-card">
+            <ui:Label name="result-title" />
+            <ui:Label name="result-time" />
+            <ui:Label name="result-splits" />
+            <ui:Label name="result-paid" />
+            <ui:Label name="place-1" class="place" />
+            <ui:Label name="place-2" class="place" />
+            <ui:Label name="place-3" class="place" />
+            <ui:Label name="place-4" class="place" />
+            <ui:Label name="result-go" />
+        </ui:VisualElement>
+        <ui:VisualElement name="marge" class="box">
+            <ui:Label name="marge-name" text="MARGE" />
+            <ui:Label name="marge-text" />
+        </ui:VisualElement>
+        <ui:VisualElement name="fade" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

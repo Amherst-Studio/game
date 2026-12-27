@@ -17,7 +17,9 @@ namespace Amherst
             public CastRig rig;
             public Folk9Body skeleton;
             public Folk9Library.Set clips;
-            public float clock,phase,move;
+            public float clock;
+            public Folk9Gait gait;
+            public Folk9Soles soles;
             public readonly List<Material> own=new List<Material>();
         }
         sealed class Missions13Actor {
@@ -110,7 +112,7 @@ namespace Amherst
                 body.clips=folk9Library.sets[folk9Female[rig]];
                 body.skeleton=new Folk9Body(folk9Library,folk9Female[rig],body.rig.body,body.rig.named);
                 body.rig.person.Wear(Mathf.Abs(hash/3)%People20Rig.Outfits);
-                Missions13Pose(body,0,false,0);
+                Missions13Pose(body,0,false,0,false);
                 Missions13Dress(body,look,body.rig.head,body.rig.spine,body.rig.pelvis);
             }else{
                 Missions13Part(t,missions13Can,new Vector3(0,.75f,0),new Vector3(.42f,.75f,.3f),Color.HSVToRGB(hash%100/100f,.6f,.45f));
@@ -193,18 +195,16 @@ namespace Amherst
             if(body.root)Object.Destroy(body.root);
         }
         // Rest, walk, or talk with the hands.
-        void Missions13Pose(Missions13Body body,float speed,bool talking,float dt){
+        void Missions13Pose(Missions13Body body,float speed,bool talking,float dt,bool stands=true){
             if(body.skeleton==null)return;
             body.clock+=dt;
-            body.move=Mathf.MoveTowards(body.move,speed>.15f?1:0,dt*3);
-            var walk=body.clips["walk_neutral"];
-            float stride=Mathf.Max(.5f,walk.cycle*body.skeleton.ratio);
-            body.phase+=speed*dt/stride;
+            body.gait.Step(body.clips,null,speed,speed*dt,body.skeleton.ratio,dt);
             var rest=body.clips[talking?"gestic_talk_neutral_01":"idle_neutral_01"];
-            var pose=missions13Pose;pose.Begin();
-            pose.Add(rest,body.clock/rest.length,1-body.move);
-            pose.Add(walk,body.phase,body.move);
+            var pose=missions13Pose;pose.Begin(stands);
+            pose.Add(rest,body.clock/rest.length,1-body.gait.Walking);
+            body.gait.Add(body.clips,null,pose,body.gait.Walking);
             pose.Apply(body.skeleton);
+            if(stands)Folk9Stand(body.rig,ref body.soles,body.gait,body.rig.body.position.y,body.rig.body.lossyScale.y,dt);
         }
 
         // ---------------------------------------------------------------- orders
@@ -460,7 +460,7 @@ namespace Amherst
             if(a.down)turn*=Quaternion.Euler(-88,0,0);
             root.transform.SetPositionAndRotation(at,turn);
             if(a.kind==A13.Stuff.Person&&(at-Valley.CamPos).sqrMagnitude<90*90)
-                Missions13Pose(a.body,a.down?0:a.speed,a.name.Length>0&&Missions13Speaking(a.name),dt);
+                Missions13Pose(a.body,a.down?0:a.speed,a.name.Length>0&&Missions13Speaking(a.name),dt,!a.down);
         }
 
         // The givers wait at their start points between activities.

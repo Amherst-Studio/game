@@ -322,23 +322,50 @@ namespace Amherst
                 ahead=Vector2.Dot(rel,car.forward);
                 float side=Vector2.Dot(rel,right)+swerved;                // from the lane, not from where the swerve has put it
                 if(ahead<-(Side15Host.Side15RampLen+BodyLength(car))*.5f-1||Mathf.Abs(side)>reach+.15f)continue;
-                want=side-reach-.35f;
+                // Round on the left, unless the ramp is well over to the left already: then a little to the right does it.
+                want=side<-1.5f?side+reach+.35f:side-reach-.35f;
                 return true;
             }
             return false;
         }
         float RampRoom(Neighbor car,float meters){
-            if(!RampAhead(car,car.crash8Swerve,out float ahead,out float want)||ahead<0||car.crash8Swerve<want+.4f)return meters;
-            float room=Mathf.Max(0,ahead-(Side15Host.Side15RampLen+BodyLength(car))*.5f-1.5f);
+            meters=RampOncoming(car,meters);
+            if(!RampAhead(car,car.crash8Swerve,out float ahead,out float want)||ahead<0||(want<0?car.crash8Swerve<want+.2f:car.crash8Swerve>want-.2f))return meters;
+            // Not yet cleared to pull out: wait far enough back to do it, since the car only moves across while rolling.
+            float across=car.crash8Past==RampPast?0:Mathf.Abs(want-car.crash8Swerve)/.7f+1;
+            float room=Mathf.Max(0,ahead-(Side15Host.Side15RampLen+BodyLength(car))*.5f-1.5f-across);
+            // Cleared, but already too close to roll: ease across where it stands, or it is there for good.
+            if(room<=0&&car.stuck>2&&car.crash8Past==RampPast)car.crash8Swerve=Mathf.MoveTowards(car.crash8Swerve,want,.8f*Valley.Dt);
             if(room>=meters+car.speed*car.speed/12)return meters;
             car.speed=Mathf.Min(car.speed,Mathf.Sqrt(12*room));car.braking=true;
             return Mathf.Min(meters,room);
+        }
+        // A car that is out round a ramp has the road until it is back in: oncoming traffic stands 26 m short of the
+        // ramp, which leaves it room to pull back in. Without this, one that was too far off to be seen when it pulled out meets it nose to nose for good.
+        float RampOncoming(Neighbor car,float meters){
+            if(!Side15Host.Side15RampsUp||car.curving)return meters;
+            var right=new Vector2(-car.forward.y,car.forward.x);
+            for(int k=0;k<traffic.Count;k++){
+                var o=traffic[k];
+                if(o==car||Mathf.Min(o.crash8Swerve,o.crash8Want)>-.8f||o.deck!=car.deck||Vector2.Dot(o.forward,car.forward)>-.5f)continue;
+                var out_=o.lane+new Vector2(-o.forward.y,o.forward.x)*(o.crash8Want-o.crash8Swerve)-car.lane;
+                if((o.lane-car.lane).sqrMagnitude>100*100||Mathf.Min(Mathf.Abs(Vector2.Dot(out_,right)),Mathf.Abs(Vector2.Dot(o.lane-car.lane,right)))>2.2f)continue;
+                for(int i=0;i<Side15Host.Side15RampAt.Length;i++){
+                    if((Side15Host.Side15RampAt[i]-o.lane).sqrMagnitude>60*60||Mathf.Abs(Vector2.Dot(Side15Host.Side15RampWay[i],car.forward))<.9f)continue;
+                    float room=Vector2.Dot(Side15Host.Side15RampAt[i]-car.lane,car.forward)-26-BodyLength(car)*.5f;
+                    if(room<0||room>=meters+car.speed*car.speed/12)continue;          // already alongside: drive on out of it
+                    car.speed=Mathf.Min(car.speed,Mathf.Sqrt(12*room));car.braking=true;
+                    meters=Mathf.Min(meters,room);
+                }
+            }
+            return meters;
         }
         // Held up behind a wreck: go round on the left when that side is free.
         void Crash8Round(Neighbor car){
             if(!coop16ServerOn&&OwnRound16(car))return;
             if(RampAhead(car,0,out float near,out float round)){           // just posed on its lane, not yet offset
-                if(car.crash8Past==RampPast)return;
+                // Kept up to date: from 45 m back, round a bend, the ramp can look further out of the lane than it is.
+                if(car.crash8Past==RampPast){if(round*car.crash8Want>0)car.crash8Want=round;return;}
                 // Only into a free lane; until then the car waits in front of the ramp (see RampRoom).
                 var across=new Vector2(-car.forward.y,car.forward.x);
                 for(int k=0;k<traffic.Count;k++){

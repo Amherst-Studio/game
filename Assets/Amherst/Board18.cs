@@ -138,6 +138,9 @@ namespace Amherst
             // All kept in the car's own space.
             board18From=Into18(board18From);board18Turn=Quaternion.Inverse(board18Car)*board18Turn;
             board18Time=0;board18Into=board18In?0:1;
+            if(doors18Side>=0||board18Door>=0)
+                townAudio?.CarDoor23(Out18(stand),pieces!=null?TownAudio.Vehicle23(street13Type):touring?"coupe":"roadster",
+                    board18Walk,Board18End-.1f);
         }
         void Board18Tick(float dt){
             board18Own=street13Other;                    // was it a street car, for the frame in which they get out
@@ -220,7 +223,7 @@ namespace Amherst
                 // over the last one played, and that is the driver sitting at the wheel.
                 board18Now.Clear();
                 foreach(var bone in board18Bones)board18Now.Add(bone.localRotation);
-                rig.walk.Apply(board18Time*Pace18/1.52f);
+                rig.walk.Apply(board18Time*Pace18/rig.walk.stride);
                 for(int i=0;i<board18Bones.Count;i++)
                     board18Bones[i].localRotation=Quaternion.Slerp(board18Now[i],board18Bones[i].localRotation,weight);
             }
