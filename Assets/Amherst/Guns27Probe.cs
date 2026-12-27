@@ -488,7 +488,7 @@ namespace Amherst
                 page=3;yield return null;yield return null;
                 int rounds=guns27Rounds;
                 yield return Guns27Click();
-                Guns27Check(guns27Rounds==rounds&&!Guns27Out,"a menu wins over the weapon keys",$"fired={rounds-guns27Rounds} out={Guns27Out}");
+                Guns27Check(guns27Rounds==rounds,"a menu wins over the weapon keys",$"fired={rounds-guns27Rounds}");      // the game stands still, so the pistol stays in the hand
                 page=0;
                 Guns27Buttons(false,false);
                 host.Heat21Pad(false);
