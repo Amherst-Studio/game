@@ -305,6 +305,7 @@ namespace Amherst {
             data.rural.Prepare(data,tile);
             tile.bank=ShoreProfile(origin);
             if(tile.ground!=null)Rally21Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
+            if(tile.ground!=null)Factions28Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             LowerBridgeBed(cell,packet);      // after the paint has read the heights
             CutGround(tile,origin,packet);
             PrepareStand(tile,origin);
