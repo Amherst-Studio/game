@@ -54,7 +54,7 @@ namespace Amherst
                 case 8:m=Paint(.16f,.207f,.234f,.18f,.55f);break;
                 case 9:m=Paint(.84f,.8f,.71f,.28f,.42f);break;
                 case 10:m=Paint(.236f,.251f,.263f,.48f,.815f);break;
-                case 11:m=Paint(.634f,.144f,.088f,.53f,.868f);break;
+                case 11:m=new Material(Resources.Load<Material>("CarPaint"));m.SetColor("_BaseColor",new Color(.634f,.144f,.088f));break;
                 case 12:case 13:m=Paint(.84f,.035f,.015f,.42f,.88f);break;
                 // Opaque, nonmetallic red enamel covers the brake castings.
                 // Retain diffuse colour under the wheel arch without emission.

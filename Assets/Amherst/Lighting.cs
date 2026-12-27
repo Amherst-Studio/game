@@ -31,8 +31,8 @@ namespace Amherst
         void LightingPreset(){
             if(!PresetTaken())PresetHooks();            // DayCycle.cs answers this; it fails only when the rig is missing
         }
-        // Lamps are given in candela; the light of a lamp is the same at every hour, and the exposure decides how it looks.
-        internal static float LampLight(float candela)=>candela/Mathf.PI/1450;
+        // Lamps are given in candela; the light of a lamp is the same at every hour, and nothing corrects the picture afterwards.
+        internal static float LampLight(float candela)=>candela/Mathf.PI/256;
         // A hard cut: forget what the last frames looked like.
         void CutHistory(){if(lensData)lensData.resetHistory=true;}
     }

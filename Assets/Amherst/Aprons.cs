@@ -82,21 +82,7 @@ namespace Amherst {
         }
     }
     public sealed partial class Neighborhood {
-        Texture2D apronTexture;
-        void BindAprons(Block block){
-            var a=block.tile.aprons;
-            groundMix.SetFloat("_HasAprons",a==null?0:1);
-            if(a==null)return;
-            if(apronTexture==null){
-                apronTexture=new Texture2D(Aprons.Side,Aprons.Side,TextureFormat.RGBA32,false,true){
-                    wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
-                };
-                groundMix.SetTexture("_Aprons",apronTexture);
-            }
-            apronTexture.LoadRawTextureData(a);apronTexture.Apply(false,false);
-        }
         void SetAprons(Block block,Vector2 origin){
-            BindAprons(block);
             var a=block.tile.aprons;
             if(a==null)return;
             // Filter only after all generators finish. A removed root must

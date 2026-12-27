@@ -667,6 +667,7 @@ namespace Amherst
             for(int i=0;i<pairs.Length;i++){
                 var pair=pairs[i];
                 if((pair.bodyVelocity-pair.otherBodyVelocity).sqrMagnitude<1.44f)continue;
+                if(Neighborhood.groundIds.Contains(pair.colliderEntityId)||Neighborhood.groundIds.Contains(pair.otherColliderEntityId))continue;     // the ground does not give way
                 for(int k=0;k<pair.contactCount;k++)pair.SetMaxImpulse(k,260);
             }
         }
@@ -949,7 +950,13 @@ namespace Amherst
                 for(int i=0;i<all.Length;i++)all[i]=paint;
                 renderer.sharedMaterials=all;
             }
-            if(whole)foreach(var t in Instantiate(whole,go.transform,false).GetComponentsInChildren<Transform>())t.gameObject.layer=Solid8DebrisLayer;
+            if(whole){
+                // A tree on the ground does not sway: _Tree -1 on its materials (PlantLit).
+                var still=new MaterialPropertyBlock();still.SetFloat("_Tree",-1);
+                var fallen=Instantiate(whole,go.transform,false);
+                foreach(var t in fallen.GetComponentsInChildren<Transform>())t.gameObject.layer=Solid8DebrisLayer;
+                foreach(var r in fallen.GetComponentsInChildren<Renderer>())r.SetPropertyBlock(still);
+            }
             else{Part(mesh,material);Part(crown,leaves);}
             var box=go.AddComponent<BoxCollider>();
             float mass=20;
