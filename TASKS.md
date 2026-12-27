@@ -18,6 +18,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
+| Valley grade review and matching geometry (#227, #303) | Codex | `Assets/StreamingAssets/Amherst/rural.json`, `Assets/StreamingAssets/Amherst/edgefix.bin`, `Assets/StreamingAssets/Amherst/fabrickit.bin` | In progress |
 
 ## Grok-Build
 
