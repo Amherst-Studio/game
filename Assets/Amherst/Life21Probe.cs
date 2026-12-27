@@ -243,7 +243,8 @@ namespace Amherst
             bool[] present={true,true},rejoined={false,false};
             float feed=2;int shown=0;
             Life21MeterStart();
-            while(elapsed<(miss?7:run==0?150:101)&&Life21On){
+            // A scene cut short by a town event nearby can end late: the game ends it itself, the check waits for that.
+            while((elapsed<(miss?7:run==0?150:101)||!miss&&life21Stage!=Life21Stage.Idle&&elapsed<300)&&Life21On){
                 var prior=life21Stage;
                 yield return null;
                 elapsed+=ride19Dt;
