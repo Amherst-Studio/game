@@ -111,9 +111,9 @@ namespace Amherst
                             var neighbor=tile.At(p+new Vector2(2,-2));
                             border=neighbor.g<=neighbor.r;
                         }
-                        int type=k==0&&R()>.81f&&(shore||Valley.Off("grass9"))?2:k<4||border&&k%3==0?1:0;
-                        // Near lawns have real tufts now (YardCover); the dark sprigs stay only at the shore.
-                        bool sprig=type!=2&&!shore&&!Valley.Off("tufts");
+                        int type=k==0&&R()>.81f&&shore?2:k<4||border&&k%3==0?1:0;
+                        // Grass18 covers the lawns; the dark sprigs stay only at the shore.
+                        bool sprig=type!=2&&!shore;
                         float scale=type==2?1+R()*1.7f:type==0?2.2f+R()*1.6f:.54f+R()*.48f;
                         if(c.a==5)scale*=.44f;
                         float rot=360*R();
@@ -127,7 +127,7 @@ namespace Amherst
                         // a one-texel border, so the 17 cm offset is valid across seams.
                         var field=tile.walkField;
                         // Bracken is knee high and wide: it stays off the ways in.
-                        if(type==2&&clear&&!noYardTrim){
+                        if(type==2&&clear){
                             float reach=Mathf.Max(wild[2].ext.x,wild[2].ext.z)*scale*1.2f;
                             var walks=active.TryGetValue(tile.cell,out var block)?block.walks:null;
                             clear=!WayBlocked(tile,p,reach);
