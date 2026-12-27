@@ -371,7 +371,13 @@ namespace Amherst
         partial void Shift22(Neighbor c,ref float metres){
             ref var m=ref c.manners22;
             if(metres<=0)return;
-            float error=m.target-m.shift;
+            float aim=m.target;
+            // A shuttle turns in along the path Pocket22 looked at, not sooner: what stands by the kerb before the bay stays clear of it.
+            if(m.job==Job22.Bus && m.move==Move22.Approach){
+                float t=Mathf.Clamp01(1-m.left/12.25f);
+                aim*=t*t*(3-2*t);
+            }
+            float error=aim-m.shift;
             float slope=m.move==Move22.Pass?.55f:m.move==Move22.Return?.34f:.39f;
             float wanted=Mathf.Clamp(error*.65f,-slope,slope);
             if(m.delay>0 || m.move==Move22.Dwell || m.move==Move22.Merge ||
@@ -387,6 +393,10 @@ namespace Amherst
             var next=c.lane+c.forward*along+Right22(c.forward)*change;
             if((change!=0 || m.shift!=0) && (Obstacle22(c,next,c.Facing) || ParkedHitsCar(next,c.Facing,BodyLength(c),BodyWidth(c)) ||
                 m.move!=Move22.Return && m.sample==.22f && !Surface22(c,next,c.Facing,m.driveway))){
+                // A shuttle all but in its bay stops where it is instead of giving the stop up.
+                if(m.job==Job22.Bus && m.move==Move22.Approach && m.left<5 && !Obstacle22(c,next,c.Facing)){
+                    m.stop=c.lane;metres=c.speed=0;c.braking=true;m.rate=0;return;
+                }
                 if(m.move==Move22.Approach || m.move==Move22.GiveWay || m.move==Move22.Pass && Mathf.Abs(m.shift)<.6f){
                     Back22(ref m);m.retry=2;m.next=c.traveled+24;
                 }

@@ -56,9 +56,9 @@ namespace Amherst
                 if(!f.alive||f.id!=v.person||Interrupted22(f)||f.act!=Doing.Bus||f.state!=FolkState.Crossing)v.slot=-1;
                 else if(v.insideCabin&&elapsed>=12){FolkRemove(v.slot);v.slot=-1;mannersBoarded22++;}
             }
-            if(elapsed<5.5f||elapsed>5.8f||v.boarding||v.slot>=0)return;
-            v.boarding=true;
-            // Only a waiting passenger can board. An open umbrella won't fit through the door.
+            // From when the one getting off is down until there is just time to get aboard before the doors close.
+            if(elapsed<5.5f||elapsed>8.5f||v.boarding||v.slot>=0)return;
+            // Only a waiting passenger can board, from the pavement too. An open umbrella won't fit through the door.
             int chosen=-1;
             float best=4.65f*4.65f;
             for(int i=0;i<folks.Length;i++){
@@ -66,10 +66,11 @@ namespace Amherst
                 if(!f.alive||f.state!=FolkState.Standing||f.act!=Doing.Bus||Assigned22(f)||Interrupted22(f)||Talking22(i,f)||f.seasonJump22>0||
                    Has(f,StreetKit.Item.Umbrella)||(f.map-pole).sqrMagnitude>30||Vector2.Dot(f.map-v.door,right)<.65f)continue;
                 float d=(f.map-v.step).sqrMagnitude;
-                if(d>=best||folkWalks.Kind(f.map)!=FolkWalks.Walk||FolkOnRoad(f.map)||town.Paving(f.map)==1||!MannersAisle22(in v,f.map,i))continue;
+                if(d>=best||folkWalks.Kind(f.map)!=FolkWalks.Walk||FolkOnRoad(f.map)||!MannersAisle22(in v,f.map,i))continue;
                 best=d;chosen=i;
             }
             if(chosen<0)return;
+            v.boarding=true;
             v.walk=folks[chosen].map;
             MannersStartStep22(ref v,chosen);
         }
