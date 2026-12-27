@@ -95,8 +95,6 @@ namespace Amherst
             Resources.UnloadAsset(asset);
         }
         void InitSkyline(){
-            InitSchoolBand();
-            InitMiddleArrows();
             var homes=new HashSet<Vector2Int>();
             ReadRooflines("Roofscape",homes);
             // Roofscape alone owns the address. The separate shell carries
@@ -217,8 +215,6 @@ namespace Amherst
             Far18();
             var args=new RenderParams(walls){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
             DrawApproachPaint(args);
-            DrawSchoolBand(eye,args);
-            DrawMiddleArrows(eye,args);
             DrawStroll(args);
             DrawWalkMargins(eye,args);
             DrawBendLeaves(eye,args);
