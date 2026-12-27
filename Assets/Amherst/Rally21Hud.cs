@@ -43,6 +43,7 @@ namespace Amherst
             page=host.AddComponent<UIDocument>();
             page.panelSettings=panel;page.visualTreeAsset=layout;page.sortingOrder=-1;      // the menus lie over it
             host.SetActive(true);
+            page.rootVisualElement.StretchToParentSize();       // by itself it is as large as what flows in it: nothing does
             root=page.rootVisualElement.Q("rally");
             run=root.Q("run");noteBox=root.Q("note");nextBox=root.Q("next");lampRow=root.Q("lamps");offerBox=root.Q("offer");offerBar=root.Q("offer-bar");
             card=root.Q("stage-card");result=root.Q("result-card");marge=root.Q("marge");fade=root.Q("fade");
@@ -59,7 +60,7 @@ namespace Amherst
         internal bool OnScreen(out string how){
             if(!page||root==null){how="no document";return false;}
             var box=clock.worldBound;var all=root.worldBound;var font=clock.resolvedStyle.unityFont;
-            how="panel "+(root.panel!=null)+", page "+all.width.ToString("0")+"x"+all.height.ToString("0")+", clock \""+clock.text+"\" "+box.width.ToString("0")+"x"+box.height.ToString("0")
+            how="panel "+root.panel?.visualTree.worldBound.size+", document "+page.rootVisualElement.resolvedStyle.position+" "+page.rootVisualElement.worldBound.size+", page "+all.width.ToString("0")+"x"+all.height.ToString("0")+", clock \""+clock.text+"\" "+box.width.ToString("0")+"x"+box.height.ToString("0")
                 +" at "+box.x.ToString("0")+","+box.y.ToString("0")+", font "+(font?font.name:"none")+", "+root.resolvedStyle.display+" "+run.resolvedStyle.display+" opacity "+root.resolvedStyle.opacity;
             return root.panel!=null&&box.width>40&&box.height>20&&all.width>1000&&font&&root.resolvedStyle.display==DisplayStyle.Flex&&run.resolvedStyle.display==DisplayStyle.Flex;
         }
