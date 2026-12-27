@@ -8,9 +8,7 @@
   "Assets/Amherst/Street13Fight.cs": 1
  },
  "drawing": {
-  "Assets/Amherst/Board18.cs": 6,
-  "Assets/Amherst/Doors18.cs": 3,
-  "Assets/Amherst/Fleet.cs": 3,
+  "Assets/Amherst/Fleet.cs": 2,
   "Assets/Amherst/Grass18.cs": 1,
   "Assets/Amherst/Neighborhood.cs": 1,
   "Assets/Amherst/Radar15.cs": 2,

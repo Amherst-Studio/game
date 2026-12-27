@@ -212,6 +212,7 @@ namespace Amherst
             // In linear light, like the colours in the file. Darker shades of the paint stay darker by the same share.
             Color own=FilePaint(sheet,data),mine=paint.linear;
             var tint=new Color(mine.r/Mathf.Max(own.r,.0005f),mine.g/Mathf.Max(own.g,.0005f),mine.b/Mathf.Max(own.b,.0005f));
+            bool pearl=mine.grayscale>.5f;           // white paint: pearl, not metal, which would turn it grey
             var parts=new Dictionary<string,Part>();
             foreach(var p in sheet.parts)parts[p.name]=p;
             for(int i=0;i<4;i++)hubs[i]=V(parts[wheelNames[i]].pivot);
@@ -246,6 +247,7 @@ namespace Amherst
                 if(slot=="glass_band"){int g3=(r+g+b)/9;r=(r+6*g3)/8;g=(g+6*g3)/8;b=(b+6*g3)/8;}     // a dark strip, only just blue
                 baseCells[at]=new Color32((byte)(r*255/63),(byte)(g*255/63),(byte)(b*255/63),(byte)(slot=="glass"?14:slot=="glass_dark"?70:slot=="glass_band"?105:255));
                 var f=Finish(slot);
+                if(slot=="paint"&&pearl)f.metal=.1f;
                 // Dust takes the shine off.
                 if(slot=="paint")coat18[at]=new Color32((byte)(204*(1-.8f*Mathf.Clamp01(dirt))),242,0,255);
                 mask[at]=new Color32((byte)(f.metal*255*(1-dirt)),255,0,(byte)(f.smooth*255*(1-.6f*Mathf.Clamp01(dirt))));
