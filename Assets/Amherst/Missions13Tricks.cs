@@ -199,7 +199,7 @@ namespace Amherst
         struct Missions13Top { public float roof,roofZ,hood,hoodZ,back,backZ; }
         static Missions13Top Missions13T(float roof,float roofZ,float hood,float hoodZ,float back,float backZ)=>
             new Missions13Top{roof=roof,roofZ=roofZ,hood=hood,hoodZ=hoodZ,back=back,backZ=backZ};
-        static readonly Missions13Top missions13CoupeTop=Missions13T(1.3f,-.3f,.88f,1.3f,1f,-1.7f);
+        static readonly Missions13Top missions13CoupeTop=Missions13T(1.06f,-.95f,.88f,1.3f,1f,-1.7f);
         static readonly Missions13Top[] missions13Tops={
             Missions13T(1.48f,-.35f,.95f,1.45f,1.14f,-1.75f),   // sedan
             Missions13T(1.35f,-.6f,.9f,1.5f,1.34f,-1.5f),       // wagon

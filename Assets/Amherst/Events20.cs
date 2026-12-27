@@ -52,7 +52,7 @@ namespace Amherst
             if(rig.held is CastRig cr&&cr.body!=null&&cr.right!=null&&cr.right.wrist!=null){
                 if(raiseSign){
                     Vector3 o=cr.body.position,f=cr.body.forward,r=cr.body.right,u=Vector3.up;
-                    Vector3 goal=o+u*(1.44f+bob)+f*.26f+r*.23f;
+                    Vector3 goal=o+u*(Events20Grip(cr)+bob)+f*.28f+r*.29f;
                     Reach(cr.right.upper,cr.right.lower,cr.right.wrist,goal,r-u*.45f-f*.35f);
                 }
                 handPos=cr.right.wrist.position;
@@ -64,6 +64,9 @@ namespace Amherst
             return true;
         }
 
+        // Where a sign is held: below the chin, or a short person has the pole across the face.
+        static float Events20Grip(CastRig cr)=>cr.head!=null?Mathf.Min(1.44f,cr.head.position.y-cr.body.position.y-.24f):1.3f;
+
         // Pose the player's right hand when marching in the protest with a sign.
         internal bool Events20PlayerSign(float bob,out Vector3 handPos,out Quaternion handRot){
             handPos=default;handRot=Quaternion.identity;
@@ -71,7 +74,7 @@ namespace Amherst
             if(Move10Limp||aboard14)return false;
             var cr=activePerson;
             Vector3 o=cr.body.position,f=cr.body.forward,r=cr.body.right,u=Vector3.up;
-            Vector3 goal=o+u*(1.44f+bob)+f*.26f+r*.23f;
+            Vector3 goal=o+u*(Events20Grip(cr)+bob)+f*.28f+r*.29f;
             Reach(cr.right.upper,cr.right.lower,cr.right.wrist,goal,r-u*.45f-f*.35f);
             handPos=cr.right.wrist.position;
             handRot=walker.rotation;

@@ -52,6 +52,7 @@
  "show_common": {"label": "South Pleasant Street", "kind": "road", "x": -402.7, "y": 1700.0, "heading": 180.3},
  "show_spring": {"label": "Spring Street", "kind": "road", "x": -260.0, "y": 1693.7, "heading": 91.2},
  "cover": {"label": "the garage on Boltwood Walk", "kind": "road", "x": -275.0, "y": 1542.3, "heading": 322.5},
+ "cover_walk": {"label": "beside the garage", "kind": "foot", "x": -265, "y": 1548.5, "heading": 0},
  "field": {"label": "the field on Russellville Road", "kind": "road", "x": -2327.2, "y": -2099.3, "heading": 123.0},
  "field_car": {"label": "Gil’s car", "kind": "foot", "x": -2322, "y": -2112, "heading": 0},
  "field_walk": {"label": "the edge of the field", "kind": "foot", "x": -2326.5, "y": -2110.2, "heading": 0},

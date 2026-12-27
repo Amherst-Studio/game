@@ -98,6 +98,7 @@ namespace Amherst
             // Police stars & co-op guest checks.
             yield return ProbePoliceStars(game,host,Line);
             yield return ProbeCoopGuest(game,host,Line);
+            yield return ProbePictures(game,host,Line);
             yield return ProbeLeaks(host,Line);
 
             Line(fails==0,"summary",fails+" 0");
@@ -197,6 +198,72 @@ namespace Amherst
             yield return ProbeGone(host,line,tag+" ignored",true);
         }
 
+        // ------------------------------------------------------------ pictures
+        // Look at a place from another and save what is seen beside the log (play-in.sh names the folder).
+        IEnumerator ProbeLook(Homecoming game,string name,Vector2 from,float high,Vector2 at,float aimHigh){
+            game.HoldCamera(game.Events20ProbeAt(from,high),game.Events20ProbeAt(at,aimHigh),52);
+            for(int i=0;i<4;i++)yield return null;
+            yield return ProbeSnap(name);
+            game.ReleaseCamera();
+        }
+        IEnumerator ProbeSnap(string name){
+            yield return new WaitForEndOfFrame();
+            string dir=Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
+            if(!string.IsNullOrEmpty(dir))ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir,name+".png"));
+            yield return null;yield return null;
+        }
+        IEnumerator ProbePictures(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            var quiet=new Vector2(662f,-1000f);
+            host.Events16Clear("probe");
+            game.Teleport(quiet,0);
+            for(float t=0;t<20f&&!game.Events16Resident(quiet);t+=Time.unscaledDeltaTime)yield return null;
+            if(game.SidewalkNear(quiet,out var walk))game.Teleport(walk,0);
+            game.Events16OnFoot();game.StreetSetStars(0);game.Mugger20SetHealth(100f);
+            // The mugger from behind, as he holds the player up.
+            host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
+            yield return null;
+            host.Mugger20ProbeSnapToHoldup(game);
+            yield return ProbeWait(.6f);
+            var man=host.Mugger20FolkPos;var to=(game.Events16Player-man).normalized;var side=new Vector2(-to.y,to.x);
+            yield return ProbeLook(game,"mugger_behind",man-to*2.1f+side*.9f,1.85f,man+to*.4f,1.25f);
+            yield return ProbeLook(game,"mugger_side",man+side*2.2f+to*.3f,1.5f,man,1.15f);
+            host.Events16Clear("probe");
+            // The knife in the player's own hand, both views.
+            game.Knife20SetOwned(true);game.Knife20SetDrawn(true);game.Events16OnFoot();
+            game.Events20ProbeView(false);
+            yield return ProbeWait(1f);
+            yield return ProbeSnap("knife_third");
+            var me=game.Events16Player;var f=WorldData.Direction(game.Events16Heading);var r=new Vector2(-f.y,f.x);
+            yield return ProbeLook(game,"knife_hand",me+f*1.5f+r*.8f,1.3f,me,1f);
+            game.Events20ProbeView(true);
+            yield return ProbeWait(1f);
+            yield return ProbeSnap("knife_first");
+            game.Events20ProbeView(false);
+            // A slashed tire on a parked car in town.
+            var town=new Vector2(-385f,1620f);
+            game.Teleport(town,0);
+            for(float t=0;t<20f&&!game.Events16Resident(town);t+=Time.unscaledDeltaTime)yield return null;
+            yield return ProbeWait(2f);
+            bool found=game.Events20ProbeWheel(out var stand,out var wheel);
+            line(found,"a parked car to slash",(found?1:0)+" 1");
+            if(found){
+                game.Pad16JumpTo(stand,WorldData.Heading(wheel-stand));game.Events16OnFoot();
+                game.Knife20SetDrawn(true);
+                yield return ProbeWait(.8f);
+                var outward=(stand-wheel).normalized;var along=new Vector2(-outward.y,outward.x);
+                var eye=wheel+outward*2.4f+along*1.8f;
+                yield return ProbeLook(game,"tire_before",eye,1.1f,wheel,.35f);
+                int before=game.knife20FlatsDone;
+                game.Events16CastClear();game.Events16CastTap(Key.Z);
+                yield return null;
+                game.Events16CastClear();
+                yield return ProbeWait(1.2f);
+                line(game.knife20FlatsDone>before,"Z beside a wheel flattens it",game.knife20FlatsDone+" "+before);
+                yield return ProbeLook(game,"tire_slashed",eye,1.1f,wheel,.35f);
+            }
+            game.Knife20SetDrawn(false);game.Knife20SetOwned(false);
+        }
+
         // ------------------------------------------------------------ 1. The Protest
         IEnumerator ProbeProtest(Homecoming game,Events16Host host,Action<bool,string,string> line){
             var common=new Vector2(-355f,1648f);
@@ -215,6 +282,8 @@ namespace Amherst
             line(host.Events20ProtestSignsReady,"protest signs textured",(host.Events20ProtestSignsReady?1:0)+" 1");
             CheckSafeSpots(game,host,line,"protest");
             yield return ProbeWait(1.2f);
+            yield return ProbeLook(game,"protest",common+new Vector2(-13f,4f),2.4f,common,1.2f);
+            yield return ProbeLook(game,"protest_near",host.Events16FolkAt(0)+new Vector2(-3.2f,1.6f),1.7f,host.Events16FolkAt(0),1.3f);
             line(host.Events20BubbleLiveCount>0,"protest chants overhead",host.Events20BubbleLiveCount+" 1");
 
             // Driving past 2.2 m from a protester at 8 m/s with no contact must not start a fight (F3).
@@ -819,5 +888,26 @@ namespace Amherst
     public sealed partial class Events16Host
     {
         internal bool Events20FolkOn(int i)=>(uint)i<Events16FolkMax&&events16Folk[i].on;
+    }
+
+    public sealed partial class Homecoming
+    {
+        internal Vector3 Events20ProbeAt(Vector2 map,float high)=>data.World(map,town.WalkLift(map)+high);
+        internal void Events20ProbeView(bool first){onFootView=first;gaze=pitch=0;}
+        // Where to stand beside the front wheel of the nearest parked car, and where that wheel is.
+        internal bool Events20ProbeWheel(out Vector2 stand,out Vector2 wheel){
+            stand=wheel=default;float best=float.MaxValue;
+            foreach(var s in parkedNear){
+                float d=(s.map-player).sqrMagnitude;if(d>=best)continue;
+                var right=new Vector2(s.forward.y,-s.forward.x);
+                foreach(float side in new[]{1f,-1f}){
+                    var w=s.map+s.forward*(s.length*.33f)+right*(s.width*.46f*side);
+                    var at=w+right*(.85f*side);
+                    if(town.Blocked(at,.3f)||town.InBuilding(at))continue;
+                    best=d;wheel=w;stand=at;break;
+                }
+            }
+            return best<float.MaxValue;
+        }
     }
 }

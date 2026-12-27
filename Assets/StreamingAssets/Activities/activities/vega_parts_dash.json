@@ -79,7 +79,7 @@
    "goal": "Park at the garage. By which I mean through Blaine's sign",
    "checkpoint": true,
    "timer": 0,
-   "set": {"rival": "gone", "board": "stand:cover"},
+   "set": {"rival": "gone", "board": "stand:cover", "tomas": "stand:cover_walk"},
    "say": [
     ["candido", "Victory lap! He put a new sign by the garage. PARK ON IT."],
     ["candido", "Brakes? We just bought brakes. Don't waste 'em."]
