@@ -81,6 +81,7 @@ namespace Amherst
             try{
                 var game=Homecoming.Game;
                 if(!game||!game.Plane20Ready)return;
+                if(!built&&!Valley.Headless)Build();   // as play starts, not at the first flight
                 if(!flying){
                     if(Valley.Time<next)return;
                     next=Valley.Time+Range(120,360);
@@ -196,7 +197,7 @@ namespace Amherst
             var go=new GameObject(name);
             go.transform.SetParent(home,false);
             go.AddComponent<MeshFilter>().sharedMesh=mesh;
-            var view=go.AddComponent<MeshRenderer>();
+            var view=go.AddComponent<MeshRenderer>().Unbounced();   // it moves: it only receives bounced light
             view.sharedMaterial=material;view.shadowCastingMode=ShadowCastingMode.Off;view.receiveShadows=false;
             return go;
         }
@@ -230,9 +231,15 @@ namespace Amherst
         }
         void OnDestroy(){foreach(var thing in made)if(thing)Destroy(thing);}
 
+        // Unity's bounced light reads every drawn mesh (LitMesh.cs).
+        static Mesh Blank(string name){
+            var mesh=new Mesh{name=name};
+            mesh.vertexBufferTarget|=LitMesh.Vertices;mesh.indexBufferTarget|=LitMesh.Indices;
+            return mesh;
+        }
         // A small eight-sided bead, white, so that its material gives the colour.
         static Mesh Bulb(){
-            var mesh=new Mesh{name="Plane lamp"};
+            var mesh=Blank("Plane lamp");
             mesh.vertices=new[]{Vector3.right,Vector3.left,Vector3.up,Vector3.down,Vector3.forward,Vector3.back};
             mesh.colors=new[]{Color.white,Color.white,Color.white,Color.white,Color.white,Color.white};
             mesh.triangles=new[]{2,4,0,2,1,4,2,5,1,2,0,5,3,0,4,3,4,1,3,1,5,3,5,0};
@@ -254,7 +261,7 @@ namespace Amherst
                     t.Add(a);t.Add(a+2);t.Add(a+1);t.Add(a+1);t.Add(a+2);t.Add(a+3);
                 }
             }
-            var mesh=new Mesh{name="Vapour trails"};
+            var mesh=Blank("Vapour trails");
             mesh.SetVertices(v);mesh.SetColors(c);mesh.SetTriangles(t,0);
             return mesh;
         }
@@ -346,7 +353,7 @@ namespace Amherst
                 }
             }
             Foil(tail,tail+new Vector3(0,length*.22f,-length*.09f),length*.08f,length*.028f,radius*.1f);
-            var mesh=new Mesh{name="Aircraft "+k};
+            var mesh=Blank("Aircraft "+k);
             mesh.SetVertices(vertices);mesh.SetTriangles(indices,0);mesh.RecalculateNormals();
             return mesh;
         }
