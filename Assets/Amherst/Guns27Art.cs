@@ -145,7 +145,8 @@ namespace Amherst
             }
             // The player.
             if(Guns27Out&&Feet13&&!Move10Limp&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null&&dt>0){
-                var aim=guns27Aiming?lens.transform.forward:walker.forward;
+                var aim=walker.forward;
+                if(guns27Aiming)aim=Quaternion.LookRotation(aim,Vector3.up)*Quaternion.Euler(-Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost),0,0)*Vector3.forward;
                 if(onFootView){
                     // Seen from the eyes: the hands in front of the lens, the head out of the way.
                     var cam=lens.transform;var arm=activePerson.right;

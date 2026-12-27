@@ -135,7 +135,7 @@ namespace Amherst
             guns27Shots_=System.Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR")
                 ??System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
             InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
-            guns27Keys=InputSystem.AddDevice<Keyboard>();guns27Mouse=InputSystem.AddDevice<Mouse>();guns27Pad=InputSystem.AddDevice<Gamepad>();
+            guns27Keys=InputSystem.AddDevice<Keyboard>();guns27Mouse=InputSystem.AddDevice<Mouse>();
             guns27Raw=true;
             if(Events16Host.Live!=null)Events16Host.Live.mugger20ProbeOff=true;
 
@@ -166,6 +166,7 @@ namespace Amherst
             street13Bat=true;
             yield return Guns27Wait(.3f);
             Guns27View(cop.map,3,-.4f,1.5f,35);
+            yield return Guns27Wait(.2f);
             yield return Guns27Picture("holster");
             ReleaseCamera();
             int blows=0;
@@ -183,7 +184,15 @@ namespace Amherst
             bool dropped=false;foreach(var d in guns27Drops)dropped|=d.on;
             Guns27Check(cop.guns27Dead&&blows==3,"an officer dies at the third bat blow",$"blows={blows} dead={cop.guns27Dead} hurt={cop.guns27Hurt:F0}");
             Guns27Check(dropped||guns27Owned,"the pistol is on the ground",$"drop={dropped} owned={guns27Owned}");
-            if(dropped){
+            if(!dropped){       // picked up at once: lay one a few steps off for the picture
+                Guns27DropAt(player+guns27Along*5,Guns27OfficerRounds);
+                Vector2 shown=default;foreach(var d in guns27Drops)if(d.on)shown=d.map;
+                Guns27View(shown,1.1f,-.9f,1.3f,35);
+                yield return Guns27Wait(.3f);
+                yield return Guns27Picture("ground");
+                ReleaseCamera();
+                for(int i=0;i<guns27Drops.Length;i++)guns27Drops[i].on=false;
+            }else{
                 Vector2 lies=default;foreach(var d in guns27Drops)if(d.on)lies=d.map;
                 Guns27View(lies,1.1f,-.9f,1.3f,35);
                 yield return Guns27Wait(.3f);
@@ -237,6 +246,7 @@ namespace Amherst
                         Guns27View(player,2.6f,.6f,1.55f,38);yield return Guns27Wait(.2f);yield return Guns27Picture("aim-side");
                         Guns27View(player,.8f,3f,1.7f,38);yield return Guns27Wait(.2f);yield return Guns27Picture("aim-front");
                         ReleaseCamera();
+                        yield return Guns27AimAt(chest);
                     }
                     Guns27Hold(slot,at);
                     yield return Guns27Click();
@@ -261,13 +271,24 @@ namespace Amherst
             {
                 Guns27Empty();Guns27Stand();guns27Out=true;guns27Mag=12;
                 Vector2 behind=default;bool found=false;
-                for(int a=0;a<72&&!found;a++){
-                    var dir=Direction(a*Mathf.PI/36);
-                    for(float r=6;r<45&&!found;r+=.5f){
-                        if(!town.InBuilding(player+dir*r)||!town.InBuilding(player+dir*(r+2)))continue;
-                        float far=r;while(far<60&&town.InBuilding(player+dir*far))far+=.5f;
-                        if(far<60){behind=player+dir*(far+1.5f);found=!town.InBuilding(behind);}
-                        break;
+                Vector2 home=guns27Spot,last=new Vector2(1e6f,0);int tried=0;
+                foreach(var road in data.roads){
+                    if(found||tried>=12)break;
+                    if(road.type<2||road.points.Length<2)continue;
+                    var town0=road.points[0];
+                    if(town0.sqrMagnitude>1500*1500||Vector2.Distance(town0,last)<250)continue;
+                    last=town0;tried++;
+                    guns27Spot=town0;Teleport(town0,Heading(guns27Along));
+                    yield return Guns27Wait(5);
+                    Guns27Empty();Guns27Stand();guns27Out=true;guns27Mag=12;
+                    for(int a=0;a<72&&!found;a++){
+                        var dir=Direction(a*Mathf.PI/36);
+                        for(float r=4;r<40&&!found;r+=.5f){
+                            if(!town.InBuilding(player+dir*r))continue;
+                            float far=r;while(far<55&&town.InBuilding(player+dir*far))far+=.5f;
+                            if(far<55&&far-r>=3){behind=player+dir*(far+1.5f);found=!town.InBuilding(behind);}
+                            break;
+                        }
                     }
                 }
                 if(found){
@@ -281,7 +302,9 @@ namespace Amherst
                         StreetSetStars(0);
                     }
                     Guns27Check(f.guns27HurtId!=f.id&&guns27Rounds==before-2,"a shot through a wall hurts nobody",$"hurt={(f.guns27HurtId==f.id?f.guns27Hurt:0):F0} fired={before-guns27Rounds} at={Vector2.Distance(player,behind):F0}");
-                }else Guns27Check(false,"a shot through a wall hurts nobody","no house near the road");
+                }else Guns27Check(false,"a shot through a wall hurts nobody",$"no house found at {tried} places");
+                guns27Spot=home;Teleport(home,Heading(guns27Along));
+                yield return Guns27Wait(4);
             }
 
             // ---- 5. the police
@@ -410,7 +433,8 @@ namespace Amherst
                 Guns27Give(30);
                 Knife20SetOwned(true);
                 var host=Pad16.Host;
-                if(host!=null){host.pad16Virtual=guns27Pad;host.pad16Probe=true;}
+                host.Heat21Pad(true);               // a pad that exists only here, without the pad probe
+                guns27Pad=host.pad16Virtual;
                 yield return Guns27Wait(.5f);
                 yield return Guns27PadTap(GamepadButton.DpadDown);
                 bool knife=Knife20Drawn&&!Guns27Out;
@@ -461,6 +485,7 @@ namespace Amherst
                 Guns27Check(guns27Rounds==rounds&&!Guns27Out,"a menu wins over the weapon keys",$"fired={rounds-guns27Rounds} out={Guns27Out}");
                 page=0;
                 Guns27Buttons(false,false);
+                host.Heat21Pad(false);
             }
 
             // ---- the display at 1920 x 1080
