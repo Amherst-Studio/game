@@ -17,7 +17,7 @@ namespace Amherst {
         }
         void Climate(float dt){
             rain=Mathf.MoveTowards(rain,weather==2?1:0,dt*.66f);
-            town.Rain(testing && strollWetOnly ? 1f : rain);
+            town.Rain(rain);
             if(RainSpray18(dt))return;       // Spray18.cs; the curtain below is the old way
             if(rain>0)drops.Draw(lens,rain,dt,data.shelter);
         }
