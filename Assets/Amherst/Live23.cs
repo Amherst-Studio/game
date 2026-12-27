@@ -125,7 +125,7 @@ namespace Amherst
             public readonly int[] Points=new int[Cars+1];              // six drivers, then the player
             float lastHour=-1;
             public readonly System.Diagnostics.Stopwatch Cost=new System.Diagnostics.Stopwatch();
-            public double CostSum,CostMost;public int CostFrames;double frameCost;
+            public double CostSum,CostMost,Longest;public int CostFrames;double frameCost;    // Longest: since the probe cleared it
             public Live23Hud Hud;
 
             public Live23(Homecoming game){
@@ -231,7 +231,7 @@ namespace Amherst
 #if AMHERST_TESTS
                 if(all>5)Debug.Log("PROBE live slow frame "+all.ToString("0.0")+" ms: tick "+frameCost.ToString("0.0")+", made "+made+", race at "+(race!=null?race.Time:0).ToString("0.0")+", state "+Now);
 #endif
-                if(dt>0){CostSum+=all;CostFrames++;if(all>CostMost)CostMost=all;}
+                if(dt>0){CostSum+=all;CostFrames++;if(all>CostMost)CostMost=all;if(all>Longest)Longest=all;}
             }
 
             void DayCount(){
@@ -253,7 +253,7 @@ namespace Amherst
             void Unbuild(){
                 if(step==0)return;
                 CarsDrop();DressDrop();
-                race=null;made23=null;entry=null;raceFor=int.MinValue;Built=false;step=0;Hud.Hide();
+                race=null;made23=null;entry=null;swapped=false;raceFor=int.MinValue;Built=false;step=0;Hud.Hide();
             }
             // The race the player is in takes as long to work out as a watched one: it is made while the card is up.
             Task<Race23> entry;int entryFor;
@@ -354,8 +354,8 @@ namespace Amherst
             }
             bool InReach()=>(phase==Meet23.Phase.Gather||phase==Meet23.Phase.Grid)&&(g.player-StartSpot).sqrMagnitude<GridReach*GridReach;
             void Card(){
+                if(act!=0||swapped)return;                              // the screen is going black, or the car is moved already
                 if(g.walking||!InReach()||Mathf.Abs(g.speed)>3||g.Busy21()!=null){Now=State.Idle;return;}
-                if(act!=0)return;
                 if(g.Card21(Key.Comma)){Choice=(Choice+1)%4;CardStamp++;}
                 if(g.Card21(Key.Period)){Timed=!Timed;CardStamp++;}
                 if(g.Card21(Key.E))Act(1);
@@ -372,23 +372,52 @@ namespace Amherst
                 if(!fadingOut||fade<1)return;
                 // The screen stays black until the race is there.
                 if(act==1&&!Timed&&!Entry().IsCompleted)return;
+                // Two dark frames for a start: the car first, the race cars in the next.
+#if AMHERST_TESTS
+                var part=System.Diagnostics.Stopwatch.StartNew();
+                if(act==1)Debug.Log("PROBE live start frame: "+(swapped?"race cars":"player car"));
+#endif
+                if(act==1&&!swapped){swapped=Swap();
+#if AMHERST_TESTS
+                    Debug.Log("PROBE live start player car "+part.Elapsed.TotalMilliseconds.ToString("0.0")+" ms");
+#endif
+                    if(!swapped){act=0;fadingOut=false;black=.3f;}return;}
                 int what=act;act=0;fadingOut=false;black=.3f;
-                if(what==1)Ready();
-                else if(what==2)PutBack();
+                if(what==1){
+                    Ready();
+#if AMHERST_TESTS
+                    Debug.Log("PROBE live start race cars "+part.Elapsed.TotalMilliseconds.ToString("0.0")+" ms");
+#endif
+                }else if(what==2)PutBack();
                 else GiveBack();
             }
 
-            void Ready(){
-                if(Now!=State.Card||g.walking){Now=State.Idle;return;}
+            bool swapped;
+            // The player into the grid place, in their own car or one on loan.
+            bool Swap(){
+                if(Now!=State.Card||g.walking){Now=State.Idle;return false;}
                 float along=Timed?-8:-6-Me*3.5f,across=Timed?0:(Me%2==0?-1.6f:1.6f);
                 Vector2 at=Beside(along,across);float bearing=WorldData.Heading(Way(along));
                 loaned=Choice>0;
                 if(loaned){
-                    if(!g.Lend21(Rally21.Pippin+Choice-1,at,bearing)){g.Tell("No car on loan right now",3);Now=State.Idle;loaned=false;return;}
+                    bool lent=false;int body=Rally21.Pippin+Choice-1;
+                    KeepRoute(()=>lent=g.Lend21(body,at,bearing));
+                    if(!lent){g.Tell("No car on loan right now",3);Now=State.Idle;loaned=false;return false;}
                 }else g.SetPlace21(at,bearing);
+                Rally21.Held=true;
                 Along=along;Across=across;OffTime=StopTime=0;Place=Paid=0;BeatDanny=false;Ended="";
                 Clock=-5;TimedDone=false;LapNow=1;LapStart=0;BestLap=LastLap=0;
                 joinedMeet=meet;made23=null;
+                return true;
+            }
+            // The car changes hands without a new route to the destination: plotting one across town takes several frames.
+            void KeepRoute(System.Action swap){
+                var kept=g.route;int to=g.target,at=g.next;float left=g.remaining;
+                g.route=new System.Collections.Generic.List<Vector2>();g.target=-1;
+                try{swap();}finally{g.route=kept;g.target=to;g.next=at;g.remaining=left;}
+            }
+            void Ready(){
+                swapped=false;
                 Now=State.Count;CardStamp++;
                 if(Timed){race=null;raceOwn=false;}
                 else{
@@ -396,7 +425,6 @@ namespace Amherst
                     Array.Copy(race.Cars,was,Cars);
                 }
                 CarsNewRace();CarsPlace();
-                Rally21.Held=true;
                 Horn();
             }
 
@@ -509,16 +537,16 @@ namespace Amherst
                 }
             }
             void GiveBack(){
-                if(loaned&&g.Lent21>=0&&!g.walking)g.GiveBack21(Beside(L-28,-7),WorldData.Heading(Way(L-28)));
+                if(loaned&&g.Lent21>=0&&!g.walking)KeepRoute(()=>g.GiveBack21(Beside(L-28,-7),WorldData.Heading(Way(L-28))));
                 loaned=false;Close();
             }
             void Close(){Now=State.Idle;loaned=false;CardStamp++;}
 
             public void Stop(string why){
-                Ended=why;Rally21.Held=false;
+                Ended=why;Rally21.Held=false;swapped=false;
                 if(why.Length>0)g.Tell(why,4);
                 act=0;fadingOut=false;
-                if(loaned&&g.street13Stars==0&&g.Lent21>=0&&!g.walking)g.GiveBack21(Beside(L-28,-7),WorldData.Heading(Way(L-28)));
+                if(loaned&&g.street13Stars==0&&g.Lent21>=0&&!g.walking)KeepRoute(()=>g.GiveBack21(Beside(L-28,-7),WorldData.Heading(Way(L-28))));
                 Close();
             }
 

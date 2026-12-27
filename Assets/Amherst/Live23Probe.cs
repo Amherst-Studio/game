@@ -13,6 +13,7 @@ namespace Amherst
         float gap23,jump23;int heard23;
         readonly Vector2[] last23=new Vector2[Race23.Most];
         readonly bool[] seen23=new bool[Race23.Most];
+        readonly double[] when23=new double[Race23.Most],whenReal23=new double[Race23.Most];
 
         void Line23(bool pass,string what,string numbers=""){
             if(!pass)fails23++;
@@ -38,11 +39,13 @@ namespace Amherst
                     gap23=Mathf.Max(gap23,off);
                 }
                 if(seen23[i]){
-                    float far=Vector2.Distance(c.map,last23[i])-Mathf.Abs(c.speed)*Time.deltaTime;
-                    if(far>.4f&&far>jump23+.1f)Debug.Log("PROBE live jump "+far.ToString("0.00")+" m: car "+i+" mode "+c.mode+" state "+e.Now+" phase "+e.phase+" frame "+Time.frameCount);
+                    // The time since it was last looked at, on whichever clock ran further; never more than half a second.
+                    float since=Mathf.Min(.5f,(float)System.Math.Max(Time.timeAsDouble-when23[i],Time.unscaledTimeAsDouble-whenReal23[i]));
+                    float far=Vector2.Distance(c.map,last23[i])-Mathf.Abs(c.speed)*since;
+                    if(far>.4f&&far>jump23+.1f)Debug.Log("PROBE live jump "+far.ToString("0.00")+" m in "+since.ToString("0.000")+" s: car "+i+" mode "+c.mode+" state "+e.Now+" phase "+e.phase+" frame "+Time.frameCount);
                     jump23=Mathf.Max(jump23,far);
                 }
-                last23[i]=c.map;seen23[i]=true;
+                last23[i]=c.map;seen23[i]=true;when23[i]=Time.timeAsDouble;whenReal23[i]=Time.unscaledTimeAsDouble;
                 if(c.engine.isPlaying&&c.engine.volume>.05f)heard23++;
             }
         }
@@ -111,15 +114,14 @@ namespace Amherst
             Line23(least>1.6f&&passed>=3,"cars go round a player on foot","nearest "+least.ToString("0.00")+" m, "+passed+" passed");
             walking=false;
         }
-        // Along Bay Road past the race at 12 m/s, six pictures. Driven on the verge of the field side, 6 m from the middle of
-        // the road, past the entrance: nothing of the traffic can stand there.
+        // Along Bay Road past the race at 12 m/s, six pictures, in the lane a player drives in.
         IEnumerator DriveBy23(Live23 e,Pad16Host pad){
-            var road=new System.Collections.Generic.List<Vector2>();float near=1e9f;
+            var road=new System.Collections.Generic.List<Vector2>();float near=1e9f,wide=3;
             foreach(var r in data.roads){
                 if(r.name!="Bay Road")continue;
                 foreach(var p in r.points){
                     float d=(p-Circuit23.View).magnitude;
-                    if(d<near){near=d;road.Clear();road.AddRange(r.points);}
+                    if(d<near){near=d;road.Clear();road.AddRange(r.points);wide=WorldData.HalfRoad(r,1,0);}
                 }
             }
             if(road.Count<2){Line23(false,"drive-by","no Bay Road");yield break;}
@@ -136,15 +138,14 @@ namespace Amherst
             var along=new System.Collections.Generic.List<Vector2>();
             for(int i=1;i<road.Count;i++)for(float t=0,l=Vector2.Distance(road[i-1],road[i]);t<l;t+=2)along.Add(Vector2.Lerp(road[i-1],road[i],t/l));
             int mid=0;for(int i=0;i<along.Count;i++)if((along[i]-Circuit23.View).sqrMagnitude<(along[mid]-Circuit23.View).sqrMagnitude)mid=i;
-            int from=Mathf.Max(0,mid-12),to=Mathf.Min(along.Count-1,mid+75);
-            var verge=new System.Collections.Generic.List<Vector2>(along);
+            int from=Mathf.Max(0,mid-50),to=Mathf.Min(along.Count-1,mid+45);
+            // The right-hand lane of the game's road line, half way between its middle and its edge.
+            var lane=new System.Collections.Generic.List<Vector2>(along);
             for(int i=from;i<=to;i++){
                 var way=(along[Mathf.Min(along.Count-1,i+1)]-along[Mathf.Max(0,i-1)]).normalized;
-                var side=new Vector2(-way.y,way.x);
-                if(Vector2.Dot(side,Circuit23.GateIn)<0)side=-side;
-                verge[i]=along[i]+side*6;
+                lane[i]=along[i]+new Vector2(-way.y,way.x)*(wide*.5f);
             }
-            along=verge;
+            along=lane;
             // The entrance as a driver comes to it.
             var door=Circuit23.GateSign-Circuit23.GateAlong*22-Circuit23.GateIn*3;
             HoldCamera(GroundPoint(door,1.5f),GroundPoint(Circuit23.GateSign,1.3f),45);
@@ -261,6 +262,7 @@ namespace Amherst
             // taking part
             SetPlace21(e.StartSpot,WorldData.Heading(e.Way(e.L-15)));
             yield return Meet23At(e,pad,20,2);
+            e.Longest=0;
             Line23(e.Now==Live23.State.Card,"card at the grid",e.Now+" "+Busy21());
             Line23(e.Hud.CardOnScreen,"card on screen");
             for(int i=0;i<3;i++){pad.Drive21(0,0,true,false,0);yield return null;}
@@ -272,6 +274,7 @@ namespace Amherst
             var held=player;float moved=0;
             while(e.Now==Live23.State.Count){pad.Drive21(1,0,false,false,0);moved=Mathf.Max(moved,(player-held).magnitude);yield return Drawn23;Watch23(e);}
             Line23(moved<1,"held on the countdown",moved.ToString("0.00")+" m");
+            Line23(e.Longest<=12,"no long frame from the card to the go",e.Longest.ToString("0.0")+" ms in the race's own code, limit 12");
 
             int cash=StreetCash,points=0;foreach(int p in e.Points)points+=p;
             for(float t=0;t<330&&e.Now==Live23.State.Run;t+=Time.deltaTime){
@@ -301,7 +304,7 @@ namespace Amherst
             Line23(e.Now==Live23.State.Idle&&!Rally21.Held,"left the results",e.Now.ToString());
 
             Line23(gap23<.04f,"cars on the ground",(gap23*100).ToString("0.0")+" cm");
-            Line23(jump23<.4f,"no jump",jump23.ToString("0.00")+" m in a frame");
+            Line23(jump23<.4f,"no jump",jump23.ToString("0.00")+" m beyond speed x frame time, limit 0.40 m");
             double cost=e.CostFrames>0?e.CostSum/e.CostFrames:0;
             Line23(cost<.6,"cost","mean "+cost.ToString("0.000")+" ms, most "+e.CostMost.ToString("0.00")+" ms over "+e.CostFrames+" frames");
 
