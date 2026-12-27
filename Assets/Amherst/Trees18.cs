@@ -13,6 +13,7 @@ namespace Amherst
             internal GameObject prefab;
             internal Mesh wood,leaves;internal Material trunk,leaf;   // the last level, for the far trees
             internal float height,width;
+            internal Vector2 crownSpan; // LOD0 local X and Z dimensions for individually sized plants
             internal float size,last;   // the LOD Group's size, and the share of the screen height where its last level is alone
             internal readonly List<Matrix4x4> far=new List<Matrix4x4>(1024);
         }
@@ -41,7 +42,11 @@ namespace Amherst
                 string last=i<Shrubs18?"3":"2";
                 foreach(var r in k.prefab.GetComponentsInChildren<MeshRenderer>()){
                     var mesh=r.GetComponent<MeshFilter>().sharedMesh;
-                    if(r.name=="Crown_LOD0"){k.height=mesh.bounds.max.y;k.width=Mathf.Max(mesh.bounds.size.x,mesh.bounds.size.z);}
+                    if(r.name=="Crown_LOD0"){
+                        var bounds=mesh.bounds;
+                        k.height=bounds.max.y;k.width=Mathf.Max(bounds.size.x,bounds.size.z);
+                        k.crownSpan=new Vector2(bounds.size.x,bounds.size.z);
+                    }
                     if(r.name=="Wood_LOD"+last){k.wood=mesh;k.trunk=r.sharedMaterials[0];}
                     if(r.name=="Crown_LOD"+last){k.leaves=mesh;k.leaf=r.sharedMaterials[0];}
                 }
@@ -122,14 +127,17 @@ namespace Amherst
             if(model13==Rhodo13||model13==Hydrangea13||model13==Burning13)at.y-=.14f*tall;
             return Matrix4x4.TRS(at,m.rotation,scale);
         }
-        void Shrub18(int model13,int bush,in Matrix4x4 m,float grown,float d,Grove21 kept=null,int n=0){
+        void Shrub18(int model13,int bush,in Matrix4x4 m,float grown,float d,Grove21 kept=null,int n=0,bool fitted=false){
             var at=new Vector2(m.m03,m.m23);
             bool stands=stand18.TryGetValue(at,out var there);
             if(stands&&Time.time>there.since+Settle18)return;
             var kind=kinds18[model13-Hedge13+Shrubs18];
             Matrix4x4 pose;float widest;
             if(kept!=null&&kept.Has(n)){pose=kept.pose[n];widest=kept.widest[n];}
-            else{pose=ShrubPose18(model13,bush,m,out _);widest=Widest18(pose);kept?.Keep(n,0,pose,widest);}
+            else{
+                pose=fitted?m:ShrubPose18(model13,bush,m,out _);
+                widest=Widest18(pose);kept?.Keep(n,0,pose,widest);
+            }
             float near=LastLevel18(kind,widest);
             if(!stands&&d<near*near){
                 if(planted18Frame!=Time.frameCount){planted18Frame=Time.frameCount;planted18=0;}

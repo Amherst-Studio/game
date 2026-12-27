@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Object=UnityEngine.Object;
 
 namespace Amherst {
@@ -283,8 +284,10 @@ namespace Amherst {
                 }
                 foreach(var car in dented){Car10Count(car.shell,1);Dented(car.shell,car.paint,car.pose,car.was,car.state);}
                 Pieces18();
-                // Weaker while URP's ambient occlusion does part of the work (Contact18.cs). Also counts for parked cars and buses.
-                if(shadeContact18!=Contact18.Painted)shade.SetColor("_BaseColor",new Color(0,0,0,shadeContact18=Contact18.Painted));
+                // Weaker while URP's ambient occlusion does part of the work (Ao28.cs).
+                // Also counts for parked cars and buses.
+                float painted=Homecoming.ao28On?.7f:1;
+                if(shadeContact18!=painted)shade.SetColor("_BaseColor",new Color(0,0,0,shadeContact18=painted));
                 if(shadeContact18>0)Render(contact,shade,ground,false);
             }
             public void Release(){foreach(var obj in owned)Object.Destroy(obj);}

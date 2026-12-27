@@ -106,6 +106,7 @@ namespace Amherst
         // Just before a step: anything about to be hit hard enough goes loose first,
         // so that the solver shares the momentum.
         void Crash8Watch(){
+            if(BoltwoodBelow)return;
             SolidShell();
             Collide16Watch();
             Shove18();

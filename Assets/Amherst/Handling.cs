@@ -66,8 +66,8 @@ namespace Amherst
             halfTrackRatio=.5f*(right.x-left.x)/wheelbase;
             rackDirection=rackAge=0;
             chassis.gameObject.SetActive(true);chassis.isKinematic=false;
-            chassis.position=data.spans.Position(player,floor,.018f);
-            chassis.rotation=data.spans.Rotation(player,heading,floor);
+            chassis.position=BoltwoodPosition(player,floor,.018f);
+            chassis.rotation=BoltwoodRotation(player,heading,floor);
             chassis.linearVelocity=chassis.rotation*Vector3.forward*speed;
             motoring=true;Physics.SyncTransforms();
             P1ProbeDriving();
@@ -285,7 +285,7 @@ namespace Amherst
                     var pos=chassis.position+rot*tire.transform.localPosition;
                     var patch=town.Tile(new Vector2(pos.x,-pos.z));
                     Color32 c=patch?.At(new Vector2(pos.x,-pos.z))??default;
-                    bool loose=floor==null&&LooseGround(new Vector2(pos.x,-pos.z),c);
+                    bool loose=floor==null&&!BoltwoodAt(new Vector2(pos.x,-pos.z),out _)&&LooseGround(new Vector2(pos.x,-pos.z),c);
                     var lateral=tire.sidewaysFriction;var longitudinal=tire.forwardFriction;
                     lateral.stiffness=(1-.105f*rain)*(loose?.59f:1f)*(handbrake&&!front?.29f:1f);
                     longitudinal.stiffness=(loose?.6f:1f)*(1-.12f*rain);
@@ -306,6 +306,7 @@ namespace Amherst
                 // Standing on its nose or tail the body has no bearing of its own.
                 float nose=dir.x*dir.x+dir.z*dir.z<.1f?heading:Mathf.Atan2(dir.x,dir.z);
                 Vector2 candidate=new Vector2(p.x,-p.z);
+                if(!BoltwoodStep(candidate,out var nextSite)&&!drive10OnPad){Recover();return;}
                 // The streamed collision mesh supplies the road. Preserve the
                 // footprint and shoreline masks for buildings and deep water.
                 if(drive10OnPad){
@@ -314,17 +315,17 @@ namespace Amherst
                     // The solver owns the hit; the map rules push out, and only
                     // a person ahead still stops the car short.
                     if(ValleyExit(candidate))return;
-                    int verdict=Crash8Judge(candidate,nose,u);
+                    int verdict=BoltwoodAt(candidate,out _)?0:Crash8Judge(candidate,nose,u);
                     if(verdict==1)return;
                     if(verdict==2){
                         TellImpact(candidate,nose,u);
                         speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                     }
                 }
-                if(p.y<data.Height(candidate)-1.2f){
+                if(p.y<(BoltwoodAt(candidate,out var site)?site.Height:data.Height(candidate))-1.2f){
                     Recover();return;
                 }
-                player=candidate;heading=nose;Layer();
+                boltwoodPose=nextSite;player=candidate;heading=nose;Layer();BoltwoodRemember(p.y);
                 speed=Vector3.Dot(chassis.linearVelocity,dir);
                 StepHooks();
         }
