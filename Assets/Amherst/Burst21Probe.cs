@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Debug=UnityEngine.Debug;
 
 // -amherstTest -detail -burst21Probe     the loops on the other cores (Burst21*.cs) against the old ones, thing by thing
@@ -22,6 +23,49 @@ namespace Amherst {
             internal readonly List<double> nearOld=new List<double>(),nearNew=new List<double>(),nearJob=new List<double>(),
                 farOld=new List<double>(),farNew=new List<double>(),farJob=new List<double>(),begin=new List<double>();
             internal static double Middle(List<double> v){if(v.Count==0)return 0;v.Sort();return v[v.Count/2];}
+        }
+        // The loop the jobs replace, kept here to compare with.
+        void DrawForest(Vector3 eye){
+            for(int i=0;i<8;i++)canopyDraw[i].Clear();
+            foreach(var pair in forest.pages){
+                var g=pair.Value;
+                if(g==null||!GeometryUtility.TestPlanesAABB(planes,g.box))continue;
+                // A 144 m square, not the expanded box used to cull branches.
+                // Both bounds are conservative even on the diagonal.
+                var delta=g.box.center-eye;
+                float x=Mathf.Abs(delta.x),z=Mathf.Abs(delta.z);
+                float tx=Mathf.Max(0,x-72),tz=Mathf.Max(0,z-72);
+                float near=tx*tx+tz*tz,far=(x+72)*(x+72)+(z+72)*(z+72);
+                if(near>=LastWood*LastWood*gfx15Far||far<FirstWood*FirstWood)continue;
+                bool full=near>=FullWood*FullWood&&far<=ThinWood*ThinWood;
+                for(int i=0;i<8;i++){
+                    var source=g.groups[i];
+                    if(source==null)continue;
+                    var output=canopyDraw[i];
+                    if(full){output.AddRange(source);continue;}
+                    for(int j=0;j<source.Length;j++){
+                        ref readonly var tree=ref source[j];
+                        float dx=tree.m03-eye.x,dz=tree.m23-eye.z,d=dx*dx+dz*dz;
+                        if(d<FirstWood*FirstWood||d>=LastWood*LastWood)continue;
+                        if(d>=FullWood*FullWood&&d<=ThinWood*ThinWood){output.Add(tree);continue;}
+                        float fade=d<FullWood*FullWood?(Mathf.Sqrt(d)-FirstWood)/(FullWood-FirstWood):
+                            (LastWood-Mathf.Sqrt(d))/(LastWood-ThinWood);
+                        float taper=Mathf.SmoothStep(0,1,fade);
+                        if(taper<.025f)continue;
+                        var m=tree;
+                        m.m00*=taper;m.m02*=taper;m.m20*=taper;m.m22*=taper;m.m11*=taper;
+                        output.Add(m);
+                    }
+                }
+            }
+            var draw=new RenderParams(ridgeLeaves){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
+            for(int i=0;i<8;i++){
+                var list=canopyDraw[i];
+                for(int k=0;k<list.Count;k+=buffer.Length){
+                    int n=Mathf.Min(buffer.Length,list.Count-k);
+                    Graphics.RenderMeshInstanced(draw,profiles[i],0,list,n,k);
+                }
+            }
         }
         // Everything the near trees come to: the far lists of each kind, the batches of the old meshes, the shadow casters.
         List<Matrix4x4[]> Trees21Now(){

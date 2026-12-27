@@ -7,7 +7,7 @@ using UnityEngine;
 // The walk raster of a cell (FolkWalks.Build: 288 x 288 squares of half a metre) as Burst jobs. The main thread hands over
 // copies of the two maps, the road bands, the pavement triangles and the building outlines; the rows are filled on the
 // other cores while the game goes on, over as many frames as it takes. Nothing waits for it, except where a cell is wanted at
-// once (after a jump). The squares come out as in the old loops, which -noburst21 brings back.
+// once (after a jump). The squares come out as in the old loops.
 namespace Amherst {
     struct Band21{public float2 a,b;public float radius;public int clear;}
     struct Slab21{public float ax,ay,bx,by,cx,cy,det,y0,y1,y2,ground;public int left,right,top,bottom;}
@@ -171,7 +171,7 @@ namespace Amherst {
             if(surveyed)NativeArray<byte>.Copy(field,0,field21,0,4*290*290);
             if(raster)NativeArray<byte>.Copy(land,0,land21,0,4*Side*Side);
             var district=game.DistrictOf(origin+Vector2.one*72);
-            bool streets=!Valley.Off("streetlife"),shops=streets&&district==Valley.District.Commercial,keep=false;
+            bool shops=Streets&&district==Valley.District.Commercial,keep=false;
             if((district==Valley.District.Campus||district==Valley.District.College||shops)&&tile.roadIds!=null){
                 bool verge=!Valley.Has("-noFolkVerge");
                 for(int pass=0;pass<(verge?2:1);pass++)foreach(int id in tile.roadIds){
@@ -183,7 +183,7 @@ namespace Amherst {
                         Push21(ref bands21,ref bandCount21,new Band21{a=road.points[s-1],b=road.points[s],radius=radius,clear=pass});
                     }
                 }
-                keep=verge&&streets;
+                keep=verge&&Streets;
             }
             walks21=new SurveyJob21{field=field21,land=land21,linear=linear21,bands=bands21,kind=kind21,lift=lift21,close=close21,
                 surveyed=surveyed?1:0,raster=raster?1:0,bandCount=bandCount21,keep=keep?1:0,origin=origin}.ScheduleParallel(Parts21,1,default);

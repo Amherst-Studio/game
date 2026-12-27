@@ -6,7 +6,6 @@ using Unity.Mathematics;
 using UnityEngine;
 
 // Loops of plain arithmetic that ran on the main thread and now run on the other cores, compiled by Burst.
-//   -noburst21      the old loops, which stay in the code
 //   -burst21Probe   compares both, thing by thing, and times the main thread (Burst21Probe.cs)
 // A job is given copies of what it needs and touches nothing of Unity, so blocks may come and go while one runs.
 //   Trees (Burst21Trees.cs)   scheduled at the start of Neighborhood.Draw, when the camera and the loaded blocks are final
@@ -16,7 +15,7 @@ using UnityEngine;
 // The kerbside props' raster of the landmark meshes has the same switch but is a plain worker task (KerbsideProps.Faces21).
 namespace Amherst {
     static class Burst21{
-        internal static bool On=!Valley.Has("-noburst21");
+        internal static bool On=true;      // only the probe turns it off, to compare with the old loops
         // Persistent arrays: made once, made again larger when the town needs it, freed in OnDestroy.
         internal static void Renew<T>(ref NativeArray<T> array,int length) where T:unmanaged{
             Free(ref array);array=new NativeArray<T>(length,Allocator.Persistent,NativeArrayOptions.ClearMemory);

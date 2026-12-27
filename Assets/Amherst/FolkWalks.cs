@@ -11,6 +11,7 @@ namespace Amherst
     internal sealed partial class FolkWalks
     {
         public const int Side=288;
+        static readonly bool Streets=!Valley.Off("streetlife");
         public const byte None=0,Walk=1,Drive=2;
         public sealed class Cell {
             public Vector2Int key;
@@ -191,7 +192,7 @@ namespace Amherst
             bool campus=district==Valley.District.Campus||district==Valley.District.College;
             // The plaza has no sidewalk survey either: the service drives between
             // the shops serve, edge and verge only, like the campus ones.
-            if(!Valley.Off("streetlife")&&district==Valley.District.Commercial)campus=true;
+            if(Streets&&district==Valley.District.Commercial)campus=true;
             if(!campus||tile.roadIds==null)yield break;
             bool verge=!Valley.Has("-noFolkVerge");
             foreach(int id in tile.roadIds){
@@ -216,7 +217,7 @@ namespace Amherst
                     Capsule(cell,origin,road.points[s-1],road.points[s],Mathf.Max(half-.35f,half*.7f),true);
                 }
             }
-            if(Valley.Off("streetlife"))yield break;
+            if(!Streets)yield break;
             var walks=KeepToWalks(cell);
             while(walks.MoveNext())yield return null;
         }
@@ -247,7 +248,7 @@ namespace Amherst
         bool whole13;
         bool Spent13=>slice13&&!whole13&&Time.realtimeSinceStartupAsDouble-sliceStart>.0015;
         System.Collections.IEnumerator Buildings(Cell cell,Vector2 origin,Neighborhood town){
-            if(!Valley.Off("streetlife")&&game.DistrictOf(origin+Vector2.one*72)==Valley.District.Commercial){
+            if(Streets&&game.DistrictOf(origin+Vector2.one*72)==Valley.District.Commercial){
                 var fronts=Storefronts(cell,origin,town);
                 while(fronts.MoveNext())yield return null;
             }

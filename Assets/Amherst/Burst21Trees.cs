@@ -297,14 +297,6 @@ namespace Amherst {
                 .ScheduleParallel(forest21Count,16,place);
             forest21Out=true;
         }
-        void Forest21Take(){
-            if(!forest21Out)return;
-            forest21Out=false;forest21Job.Complete();
-            var draw=new RenderParams(ridgeLeaves){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-            for(int i=0;i<8;i++)
-                for(int k=forest21Starts[i],to=forest21Starts[i+1];k<to;k+=buffer.Length)
-                    Graphics.RenderMeshInstanced(draw,profiles[i],0,forest21Poses,Mathf.Min(buffer.Length,to-k),k);
-        }
         // How many crowns were drawn last, by either way (AuditForest).
         int Forest21Drawn(){
             if(Burst21.On)return forest21Count>0&&forest21Starts.IsCreated?forest21Starts[8]:0;
