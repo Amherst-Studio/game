@@ -30,6 +30,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | Align near trees north of the lake seam (#109) | Codex | `Assets/Amherst/Woodland.cs` | In progress |
 | Keep generated trees off farm lanes (workspace #463) | Codex | `Assets/Amherst/RuralGround.cs` | In progress |
 | Return before the northern road limit (workspace #463) | Codex | `Assets/Amherst/Handling.cs` | In progress |
+| Package the full opening movie | Codex | `Assets/StreamingAssets/Amherst/Squad.mp4`, `Assets/StreamingAssets/Amherst/Squad.mp4.meta` | In progress |
 
 ## Grok-Build
 
