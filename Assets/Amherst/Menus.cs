@@ -75,36 +75,49 @@ namespace Amherst
         static int Count(int mask){
             int n=0;for(;mask>0;mask>>=1)n+=mask&1;return n;
         }
+        Label i5aClose,i5aObjective,i5aCopy,i5aTotals;
+        VisualElement i5aTrips;
         void Journal(){
-            Fill(0,0,W,H,Glass);
-            float left=(W-980)*.5f,top=(H-591)*.5f;
-            Fill(left,top,980,591,Ink);
-            Text("The long way home",left+40,top+12,590,78,54,Gold,script);
-            Right(Pad16.Text("J    CLOSE"),left+710,top+42,226,31,16,Muted,bold);
-            Fill(left+40,top+100,896,1,Muted);
-            Text("YOUR TRIPS",left+44,top+119,400,34,15,Mint,bold);
+            i5aTrips=i2Root.Q("trips");
             for(int i=0;i<chapters.Length;i++){
-                float y=top+161+62*i;
-                if(Act==i)Fill(left+38,y,414,56,Gold);
-                Text((i+1).ToString("00"),left+53,y,43,54,16,Act==i?Ink:Muted,bold);
-                Text(chapters[i],left+108,y,249,54,23,Act==i?Ink:Milk,bold);
-                Right(Act>i?"DONE":Act==i?"NOW":"",left+334,y,100,54,15,Act==i?Ink:Mint,bold);
+                var row=new VisualElement();
+                row.AddToClassList("trip");
+                row.Add(new Label((i+1).ToString("00")));
+                row.Add(new Label(chapters[i]));
+                row.Add(new Label());
+                row[0].AddToClassList("number");
+                row[1].AddToClassList("chapter");
+                row[2].AddToClassList("progress");
+                i5aTrips.Add(row);
             }
-            Text("NEXT MEMORY",left+497,top+119,400,33,15,Mint,bold);
-            Text(Pad16.Text(Objective()),left+497,top+157,420,65,26,Milk,bold,TextAnchor.MiddleLeft,true);
+            i5aClose=i2Root.Q<Label>("close");
+            i5aObjective=i2Root.Q<Label>("objective");
+            i5aCopy=i2Root.Q<Label>("copy");
+            i5aTotals=i2Root.Q<Label>("totals");
+            ReadSkips();
+            string goal=BothBeaches?"Both beaches done":RecordAt(skipRecords,0)>=5?"Skip 5 at North Beach":
+                RecordAt(skipRecords,1)>=5?"Skip 5 at South Beach":"Skip 5 at both beaches";
+            i2Root.Q<Label>("skips").text="PUFFER’S POND     /     U on the sand     /     "+goal+"       South "+RecordAt(skipRecords,0)+"       North "+RecordAt(skipRecords,1);
+            I2Bind("show-map",()=>{
+                page=1;Select(chapter<tour.Length?tour[chapter]:SuggestedStop(),true);
+            }).Focus();
+            I2Bind("roam",()=>{Navigate(-1);page=0;});
+            I2Bind("town",()=>page=0);
+        }
+        void I5aJournalUpdate(){
+            for(int i=0;i<chapters.Length;i++){
+                var row=i5aTrips[i];
+                row.EnableInClassList("current",Act==i);
+                I5aText((Label)row[2],Act>i?"DONE":Act==i?"NOW":"");
+            }
+            I5aText(i5aClose,Pad16.Text("J    CLOSE"));
+            I5aText(i5aObjective,Pad16.Text(Objective()));
             string copy=chapter==0&&walking&&AtBeach?
                 "Frame the pond and press P to keep a postcard. Skipping stones is optional. Your postcard unlocks School days.":
                 chapter==0?"Head north to State Street. Park near the Puffer’s Pond sign. Walk to the water, then press P to keep a postcard.":chapter==tour.Length?
                 "Try a photo tour. Take a picture within 100 m of every stop. Your postcards are in Pictures / Amherst.":data.stops[tour[chapter]].note;
-            Text(Pad16.Text(copy),left+497,top+225,401,110,21,Muted,normal,TextAnchor.UpperLeft,true);
-            if(Button("SHOW ON MAP",new Rect(left+497,top+355,402,48),true)){
-                page=1;Select(chapter<tour.Length?tour[chapter]:SuggestedStop(),true);
-            }
-            if(Button("FREE ROAM",new Rect(left+497,top+416,402,48))){Navigate(-1);page=0;}
-            Fill(left+40,top+491,896,1,Muted);
-            DrawSkipJournal(left,top);
-            Text($"{Count(visited)} / 16    PLACES VISITED       {Count(photos)} / 16    PLACES PHOTOGRAPHED",left+44,top+513,659,55,16,Milk,bold);
-            if(Button("BACK TO TOWN",new Rect(left+695,top+516,203,45)))page=0;
+            I5aText(i5aCopy,Pad16.Text(copy));
+            I5aText(i5aTotals,$"{Count(visited)} / 16    PLACES VISITED       {Count(photos)} / 16    PLACES PHOTOGRAPHED");
         }
         void PauseMenu(){
             var keys=new[]{"W A S D   /   ARROWS","SPACE   /   SHIFT","F   /   G","DRAG   /   Q E","M   /   J","P   /   C","R   /   T   /   Y",live14?"O   /   V   /   F3":"V   /   F3","TAB   /   N   /   B   /   K"};

@@ -91,7 +91,7 @@ namespace Amherst
         void OnGUI(){
             if(auditTarget!=null)return;
             if(cleanFrame||normal==null||(testing&&Event.current.isMouse))return;
-            if(ready&&(page==3||page==Gfx15Page))return;
+            if(ready&&I5aPages.ContainsKey(page))return;
             if(label==null)label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
             scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             W=Screen.width/scale;H=Screen.height/scale;
@@ -106,7 +106,6 @@ namespace Amherst
             if(Coop16PageDraw())return;
             if(ExtraPage())return;
             if(page==1)DrawMap();
-            else if(page==2)Journal();
             else if(inspecting)InspectPanel();
             else Dashboard();
             if(showStats&&page==0)TimingPanel();
