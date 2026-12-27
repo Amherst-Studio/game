@@ -16,6 +16,10 @@ using Debug=UnityEngine.Debug;
 namespace Amherst {
     public sealed partial class Neighborhood {
         const int TallCells=28;
+        // popin21: the near house mesh is asked for FabricAsk18 out, shown from FabricShow18 and dropped beyond FabricOut18 (Low: 200, 220, 265 as before).
+        float FabricAsk18=>FabricNearIn*gfx15Near+gfx15NearLead;
+        float FabricShow18=>(FabricNearIn+20)*gfx15Near;
+        float FabricOut18=>FabricNearOut*gfx15Near+gfx15NearLead;
         const float FabricNearIn=200,FabricNearOut=265,FabricKitLod0=25,FabricKitRange=70,FabricKitDistant=200;
         FabricData fabric;
         Material[] fabricMats;
@@ -470,11 +474,11 @@ namespace Amherst {
                 var live=entry.Value;var key=entry.Key;
                 int ring=Math.Max(Math.Abs(key.x-home.x),Math.Abs(key.y-home.y));
                 float gap=FabricGap(key,eye);
-                if(live.nearMesh&&gap>FabricNearOut){
+                if(live.nearMesh&&gap>FabricOut18){
                     FabricRetire18(live);
                     Destroy(live.near);Destroy(live.nearMesh);live.near=null;live.nearMesh=null;live.pieces.Clear();live.groups=null;live.lights=null;live.floors=null;live.nearAsked=false;live.nearShown=false;
                 }
-                bool show=live.nearMesh&&gap<(live.nearShown?FabricNearOut:FabricNearIn+20);
+                bool show=live.nearMesh&&gap<(live.nearShown?FabricOut18:FabricShow18);
                 if(show!=live.nearShown&&live.near){live.near.SetActive(show);live.nearShown=show;}
                 if(live.far){
                     bool far=ring<=FarCells||ring<=TallCells&&fabric.tall.Contains(key);
@@ -498,7 +502,7 @@ namespace Amherst {
                     if(!fabric.cells.ContainsKey(key))continue;
                     float gap=FabricGap(key,eye);
                     fabricLive.TryGetValue(key,out var live);
-                    if(gap<FabricNearIn&&(live==null||!live.nearAsked)){
+                    if(gap<FabricAsk18&&(live==null||!live.nearAsked)){
                         if(gap<best){best=gap;pick=new FabricAsk{cell=key,near=true};}
                     }else if(live==null||!live.farAsked){
                         if(gap+150<best){best=gap+150;pick=new FabricAsk{cell=key,near=false};}
@@ -558,7 +562,7 @@ namespace Amherst {
                 FabricWearAttach(go,mesh,built);
                 live.near=go;live.nearMesh=mesh;live.groups=built.groups;live.lights=built.lights;live.floors=FabricFloors(built);live.bounds=box;
                 FabricStand(live);
-                live.nearShown=FabricGap(built.cell,fabricEye)<FabricNearIn+20;
+                live.nearShown=FabricGap(built.cell,fabricEye)<FabricShow18;
                 go.SetActive(live.nearShown);
                 FabricFarDrawn(live);
             }else{
@@ -577,8 +581,8 @@ namespace Amherst {
         // ---------------------------------------------------------------- kit pieces
         // How far a kit piece is drawn and how long it keeps its full shape, by its size on screen.
         static float FabricRange13(FabricKit kit)=>kit.distant?FabricKitDistant:
-            Mathf.Clamp(Mathf.Max(kit.width,kit.height)*60,FabricKitRange,120);
-        static float FabricFull13(FabricKit kit)=>Mathf.Clamp(Mathf.Max(kit.width,kit.height)*14,FabricKitLod0,70);
+            Mathf.Clamp(Mathf.Max(kit.width,kit.height)*60,FabricKitRange,120)*gfx15Near;
+        static float FabricFull13(FabricKit kit)=>Mathf.Clamp(Mathf.Max(kit.width,kit.height)*14,FabricKitLod0,70)*gfx15Near;
         void FabricDraw(Camera cam){
             if(fabric==null)return;
             fabricClock.Start();
@@ -607,7 +611,7 @@ namespace Amherst {
                 foreach(var group in live.groups){
                     var kit=fabric.kits[group.kit];
                     if(group.stands)continue;
-                    float range=group.stands?FabricNearOut:FabricRange13(kit),full=group.stands?range:FabricFull13(kit);
+                    float range=group.stands?FabricOut18:FabricRange13(kit),full=group.stands?range:FabricFull13(kit);
                     if(near2>range*range)continue;
                     var poses=group.poses;
                     for(int i=stood==null?0:Mathf.Clamp(stood.Made-group.first,0,poses.Length);i<poses.Length;i++){
