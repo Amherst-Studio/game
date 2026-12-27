@@ -355,7 +355,7 @@ namespace Amherst
                 v[i]=a;v[i+1]=b;v[i+2]=c;t[i]=i;t[i+1]=i+1;t[i+2]=i+2;
             }
             pebble21=new Mesh{name="Rally pebble",vertices=v,triangles=t,uv=new Vector2[24]};
-            pebble21.RecalculateNormals();pebble21.RecalculateTangents();pebble21.UploadMeshData(true);
+            pebble21.RecalculateNormals();pebble21.RecalculateTangents();
             return pebble21;
         }
         internal void Plume21(Vector3 at,Vector3 velocity,float half,float life,float alpha){

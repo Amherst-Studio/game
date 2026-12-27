@@ -462,6 +462,7 @@ namespace Amherst
             Line(moved<1,name+" held on the countdown",moved.ToString("0.00")+" m");
 
             float limit=(s.finish-s.start)/5+90;t=0;
+            bool hudSeen=false;
             Seen.Begin(g);int shots=0;var stand=g.Stance21();
             Line(Mathf.Abs(stand.x)<.05f&&Mathf.Abs(stand.y)<.05f,name+" stands on its wheels","gap "+(stand.x*1000).ToString("0")+" mm, wheels off the arches "+(stand.y*1000).ToString("0")+" mm");
             while(t<limit&&e.Now==Rally21Event.State.Run){
@@ -469,6 +470,7 @@ namespace Amherst
                 Steer(g,pad,s,e.Along,0,e.Offer);
                 Seen.Frame(g,s.index,e.Along,Gas);
                 float part=(e.Along-s.start)/(s.finish-s.start);
+                if(t>3&&!hudSeen){hudSeen=true;bool there=e.Hud.OnScreen(out string how);Line(there,name+" HUD laid out on the screen",how);}
                 if(Valley.Has("-rally21Quick")||Valley.Has("-rally21Shots")){
                     if(shots<8&&part>.06f+shots*.12f){Shot(s.name+" "+(int)(part*100)+(shots%4==2?" cabin":""));shots++;}
                     g.Cabin21(part>.27f&&part<.31f);

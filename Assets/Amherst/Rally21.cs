@@ -253,13 +253,13 @@ namespace Amherst
                 bins[bin]=bins.TryGetValue(bin,out var run)?new Vector2Int(run.x,run.y+1):new Vector2Int(i,1);
             }
         }
-        // Where a split arch can stand: no bend for 50 m before it, or the first post is where every car runs wide.
+        // Where a split arch can stand: no sharp bend (under 50 m) for 75 m before it, or its post stands where every car runs wide.
         static float Straight(Rally21Stage s,float at){
             float best=at,least=99;
             for(int k=0;k<=60;k++){
                 float a=at+(k%2==0?k:-k-1)*Step,bent=0;       // the nearest such place, up to 120 m either way
-                for(float d=-50;d<=20;d+=Step)bent=Mathf.Max(bent,Mathf.Abs(s.Bend(a+d)));
-                if(bent<.012f)return a;
+                for(float d=-75;d<=20;d+=Step)bent=Mathf.Max(bent,Mathf.Abs(s.Bend(a+d)));
+                if(bent<.019f)return a;
                 if(bent<least-.002f){least=bent;best=a;}
             }
             return best;

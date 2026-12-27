@@ -55,6 +55,14 @@ namespace Amherst
             return true;
         }
         Label L(string name)=>root.Q<Label>(name);
+        // For the probe: is the clock really laid out on the screen, in its own font?
+        internal bool OnScreen(out string how){
+            if(!page||root==null){how="no document";return false;}
+            var box=clock.worldBound;var all=root.worldBound;var font=clock.resolvedStyle.unityFont;
+            how="panel "+(root.panel!=null)+", page "+all.width.ToString("0")+"x"+all.height.ToString("0")+", clock \""+clock.text+"\" "+box.width.ToString("0")+"x"+box.height.ToString("0")
+                +" at "+box.x.ToString("0")+","+box.y.ToString("0")+", font "+(font?font.name:"none")+", "+root.resolvedStyle.display+" "+run.resolvedStyle.display+" opacity "+root.resolvedStyle.opacity;
+            return root.panel!=null&&box.width>40&&box.height>20&&all.width>1000&&font&&root.resolvedStyle.display==DisplayStyle.Flex&&run.resolvedStyle.display==DisplayStyle.Flex;
+        }
         static void Show(VisualElement part,bool on){
             var want=on?DisplayStyle.Flex:DisplayStyle.None;
             if(part.style.display!=want)part.style.display=want;
