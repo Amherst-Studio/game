@@ -11,6 +11,7 @@ namespace Amherst
     {
         int fails23,picture23;
         float gap23,jump23;int heard23;
+        readonly float[] since23=new float[Race23.Most];
         readonly Vector2[] last23=new Vector2[Race23.Most];
         readonly bool[] seen23=new bool[Race23.Most];
         readonly double[] when23=new double[Race23.Most],whenReal23=new double[Race23.Most];
@@ -43,8 +44,10 @@ namespace Amherst
                     // Valley.Dt is what the town clock, and so the race, moved on by: the frame pacing hands out whole beats,
                     // which in one frame can be two or three where Time.deltaTime says one.
                     float since=Mathf.Min(.5f,Mathf.Max(Valley.Dt,(float)System.Math.Max(Time.timeAsDouble-when23[i],Time.unscaledTimeAsDouble-whenReal23[i])));
-                    float far=Vector2.Distance(c.map,last23[i])-Mathf.Abs(c.speed)*since;
-                    if(far>.4f&&far>jump23+.1f)Debug.Log("PROBE live jump "+far.ToString("0.00")+" m in "+since.ToString("0.000")+" s (game "+Valley.Dt.ToString("0.000")+" s) at "+c.speed.ToString("0.0")+" m/s: car "+i+" mode "+c.mode+" state "+e.Now+" phase "+e.phase+" frame "+Time.frameCount);
+                    // The town clock can be a frame behind: a short frame after a long one still brings the long one's way.
+                    float allowed=Mathf.Max(since,since23[i]);since23[i]=since;
+                    float far=Vector2.Distance(c.map,last23[i])-Mathf.Abs(c.speed)*allowed;
+                    if(far>.4f&&far>jump23+.1f)Debug.Log("PROBE live jump "+far.ToString("0.00")+" m in "+since.ToString("0.000")+" s, before "+allowed.ToString("0.000")+" s (game "+Valley.Dt.ToString("0.000")+" s) at "+c.speed.ToString("0.0")+" m/s: car "+i+" mode "+c.mode+" state "+e.Now+" phase "+e.phase+" frame "+Time.frameCount);
                     jump23=Mathf.Max(jump23,far);
                 }
                 last23[i]=c.map;seen23[i]=true;when23[i]=Time.timeAsDouble;whenReal23[i]=Time.unscaledTimeAsDouble;

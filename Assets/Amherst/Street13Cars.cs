@@ -85,6 +85,7 @@ namespace Amherst
         }
         Street13Find Street13Nearby(){
             var best=new Street13Find{gap=Street13TakeReach};
+            if(BoltwoodBelow||boltwoodParked)return best;
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
                 if(c.ride14||c.speed>Street13TakeSpeed||c.road==null||(c.lane-player).sqrMagnitude>36)continue;
@@ -125,7 +126,7 @@ namespace Amherst
 
         void Street13CarsTick(float dt){
             // Stepped out of a taken car (the stock F key did it).
-            if(street13Other&&walking)Street13Leave(parked,parkedHeading,parkFloor);
+            if(street13Other&&walking&&!boltwoodParked)Street13Leave(parked,parkedHeading,parkFloor);
             street13Look-=dt;
             if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.

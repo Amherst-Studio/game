@@ -527,7 +527,9 @@ namespace Amherst
                     continue;
                 }
                 solid.Add(f);
-                Solid8Outline(w,into,Solid8Source.Building,f,3.5f);
+                // Arcade planters stop movement at the rim while the camera sees over them.
+                bool planter=f.low&&f.poly!=null&&f.poly.Length>=3;
+                Solid8Outline(w,into,planter?Solid8Source.Prop:Solid8Source.Building,f,planter?.55f:3.5f);
             }
             // Fences, rails and walls known only to the walking and driving tests.
             Vector2 from=WorldData.Origin(key);

@@ -132,6 +132,7 @@ namespace Amherst
             slot=new ParkedSlot{forward=forward,type=space.type,paint=space.paint,roll=Mathf.Max(.001f,space.roll),parking17Street=true,
                 length=Valley.CarLength[space.type],width=Valley.CarWidth[space.type]};
             var p=space.point+space.along*space.nudge+side*(space.half-space.gap-slot.width*.5f);
+            if(data.boltwood?.Opening(p,3)==true)return Parking17No(0);
             slot.map=p;
             if(space.half*2-space.gap-slot.width<Parking17Plan.Free)return Parking17No(0);
             float l=slot.length*.5f-.25f,w=slot.width*.5f-.1f;
@@ -205,6 +206,7 @@ namespace Amherst
             return false;
         }
         bool ParkedClear(Vector2 p,Vector2 forward,List<ParkedSlot> made){
+            if(data.boltwood?.Opening(p,3)==true)return false;
             var side=new Vector2(-forward.y,forward.x);
             // Asphalt under the whole body, off every building and bridge.
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j+=2){

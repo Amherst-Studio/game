@@ -229,7 +229,7 @@ namespace Amherst
         }
         // How far a straight walk from p in a direction stays on the raster.
         float FolkRun(Vector2 p,Vector2 dir,float reach){
-            for(float d=.35f;d<=reach;d+=.35f)if(folkWalks.Kind(p+dir*d)==FolkWalks.None)return d-.35f;
+            for(float d=.35f;d<=reach;d+=.35f)if(data.boltwood?.Opening(p+dir*d,.65f)==true||folkWalks.Kind(p+dir*d)==FolkWalks.None)return d-.35f;
             return reach;
         }
         float FolkBestRun(Vector2 p,out float bearing){
@@ -279,7 +279,7 @@ namespace Amherst
                 if(Valley.Hash01(serial,31)>keep)continue;
                 if(!anywhere&&(d<90||RoutineOn22&&!coop16ServerOn)&&Valley.Visible(data.World(p,1),1.5f))continue;   // popin21: the ring reaches 90 m, so hide up to there
                 if(StreetLife&&(ParkedAt(p,.3f)||folkWalks.Kind(p)==FolkWalks.None))continue;
-                if(!Folk9Roomy(p)||!FolkFree(p,2.3f)||FolkBestRun(p,out float bearing)<5||town.Blocked(p,.25f)||Rally21Closed(p,4))continue;
+                if(data.boltwood?.Opening(p,.65f)==true||!Folk9Roomy(p)||!FolkFree(p,2.3f)||FolkBestRun(p,out float bearing)<5||town.Blocked(p,.25f)||Rally21Closed(p,4))continue;
                 if(Valley.Hash01(serial,5)<.5f)bearing+=Mathf.PI;
                 if(FolkRun(p,Direction(bearing),3)<1.5f)bearing+=Mathf.PI;
                 int slot=FolkSlot();
@@ -291,7 +291,7 @@ namespace Amherst
                     // Two acquaintances who have stopped to talk, along the walk.
                     var q=p+Direction(bearing)*.95f;
                     int other=FolkSlot();
-                    if(other>=0&&folkWalks.Kind(q)!=FolkWalks.None&&!town.Blocked(q,.25f)){
+                    if(other>=0&&data.boltwood?.Opening(q,.65f)!=true&&folkWalks.Kind(q)!=FolkWalks.None&&!town.Blocked(q,.25f)){
                         var g=FolkMake(other,q,bearing+Mathf.PI);
                         g.jogger=false;g.state=f.state=FolkState.Standing;
                         f.partner=other;g.partner=slot;
@@ -461,7 +461,7 @@ namespace Amherst
                 }
                 Vector2 you=player-f.map;
                 float near=walking?3f:5f;
-                if(you.sqrMagnitude<near*near){
+                if(!BoltwoodBelow&&you.sqrMagnitude<near*near){
                     float ahead=Vector2.Dot(you,forward),across=Vector2.Dot(you,right);
                     if(ahead>-.2f&&Mathf.Abs(across)<(walking?1f:2.2f)){
                         nudge+=(across>0?-1:1)*1.3f;
@@ -500,6 +500,7 @@ namespace Amherst
                 Vector2 q=f.map+push*Mathf.Min(room-Mathf.Sqrt(m),1.2f*dt);
                 if(f.state==FolkState.Crossing||folkWalks.Kind(q)!=FolkWalks.None)f.map=q;
             }
+            if(data.boltwood?.Opening(f.map,.65f)==true)f.map=before;
             f.vel=(f.map-before)/dt;
             float moved=(f.map-before).magnitude;
             // Gait follows the distance travelled, with the stride of this body.
@@ -510,7 +511,7 @@ namespace Amherst
         }
         // A step that would take someone further into a post, bin or bench.
         bool FolkBumps(Vector2 from,Vector2 to){
-            if(Rally21Bars(from,to))return true;
+            if(data.boltwood?.Opening(to,.65f)==true||Rally21Bars(from,to))return true;
             if(!StreetLife)return false;
             propScratch.Clear();KerbsideProps.Near(to,.14f,propScratch);
             foreach(var hit in propScratch)if((to-hit.position).sqrMagnitude<(from-hit.position).sqrMagnitude)return true;
@@ -576,6 +577,7 @@ namespace Amherst
                 bool sawRoad=false,gap=false;
                 for(float d=.5f;d<=20;d+=.5f){
                     var q=f.map+dir*d;
+                    if(data.boltwood?.Opening(q,.65f)==true)break;
                     bool walkable=folkWalks.Kind(q)==FolkWalks.Walk;
                     if(!walkable){gap=true;if(!sawRoad&&FolkOnRoad(q))sawRoad=true;if(town.InBuilding(q))break;continue;}
                     if(!gap||!sawRoad||d<3)continue;
