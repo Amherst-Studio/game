@@ -106,6 +106,7 @@ namespace Amherst
             made=Word(made,"1     ","LB + stick 1     ");
             made=Word(made,"2     ","LB + stick 2     ");
             made=Gather(made).Replace("LB",Actions.Label(Cmd.Wheel,"LB"));
+            if(kind==1)made=Pad16Sense.Own(made);
             if(made=="E")made=talk;
             if(pad16Cache.Count>=256)pad16Cache.Clear();      // captions with distances change all the time
             pad16Cache[s]=made;
@@ -180,8 +181,8 @@ namespace Amherst
 
         public static string Name(string which){
             int kind=Kind();
-            if(which=="Menu")return "Menu";
-            if(which=="View")return "View";
+            if(which=="Menu")return kind==1?"Options":"Menu";
+            if(which=="View")return kind==1?"Create":"View";
             if(which=="D-up")return "D-up";
             if(which=="D-right")return "D-right";
             if(which=="RT")return kind==1?"R2":kind==2?"ZR":"RT";
@@ -204,6 +205,7 @@ namespace Amherst
         public static int Kind(){
             var pad=Pad16.Host!=null&&Pad16.Host.pad16Virtual!=null?Pad16.Host.pad16Virtual:Gamepad.current;
             if(pad==null)return 0;
+            if(Pad16Sense.Sony(pad))return 1;
             string n=pad.displayName??pad.name??"";
             if(n.IndexOf("Dual",System.StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("PlayStation",System.StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("Wireless Controller",System.StringComparison.OrdinalIgnoreCase)>=0)return 1;
             if(n.IndexOf("Switch",System.StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("Pro Controller",System.StringComparison.OrdinalIgnoreCase)>=0)return 2;

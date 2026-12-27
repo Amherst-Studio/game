@@ -920,7 +920,7 @@ namespace Amherst
             s=s.Replace("hold E ","hold "+e+": ");
             s=s.Replace("1  2  3  answer","LB + stick: answer 1, 2 or 3");
             if(s.StartsWith("E ",StringComparison.Ordinal))s=e+": "+s.Substring(2).TrimStart();
-            return s;
+            return Pad16Sense.Words(s);
         }
 
         string Events16GoalText(){

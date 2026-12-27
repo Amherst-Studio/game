@@ -44,12 +44,12 @@ namespace Amherst
                 string one=Actions.Label(first,label),two=Actions.Label(second,label);
                 return one==two?one:one+" / "+two;
             }
-            return new[]{"Left stick   /   triggers",Pair(Cmd.Sprint,Cmd.Handbrake,a),
+            return Array.ConvertAll(new[]{"Left stick   /   triggers",Pair(Cmd.Sprint,Cmd.Handbrake,a),
                 Pair(Cmd.Board,Cmd.Dismount,y),"Right stick",
                 Actions.Label(Cmd.Talk,"D-pad right")+" / "+Actions.Label(Cmd.Horn,"L-stick click"),
-                Actions.Label(Cmd.OpenMap,"View")+" / "+Actions.Label(Cmd.Raise,"D-pad up"),
+                Actions.Label(Cmd.OpenMap,Pad16Hints.Name("View"))+" / "+Actions.Label(Cmd.Raise,"D-pad up"),
                 Pair(Cmd.Punch,Cmd.Headlights,x)+"   /   "+Pair(Cmd.Cancel,Cmd.View,b),
-                Actions.Label(Cmd.Wheel,"LB")+" + stick",Actions.Label(Cmd.Tune,"RB")+" + stick"};
+                Actions.Label(Cmd.Wheel,"LB")+" + stick",Actions.Label(Cmd.Tune,"RB")+" + stick"},Pad16Sense.Words);
         }
 
         void I4PadOpen(){
