@@ -70,6 +70,7 @@ namespace Amherst
                     old=gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras?1:0;
                     gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras=v>.5f;return old;
                 case "near":old=Neighborhood.gfx15Near;Neighborhood.gfx15Near=v;return old;      // reach of the near forms (popin21)
+                case "fade":old=QualitySettings.enableLODCrossFade?1:0;QualitySettings.enableLODCrossFade=v>.5f;return old;   // Unity's cross-fade between levels of detail
                 case "aniso":old=(int)QualitySettings.anisotropicFiltering;QualitySettings.anisotropicFiltering=(AnisotropicFiltering)(int)v;return old;
                 case "quality":old=Valley.Quality;Valley.Quality=v;return old;
             }
