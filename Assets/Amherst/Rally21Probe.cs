@@ -126,6 +126,16 @@ namespace Amherst
             Rules(e);
             Line(Rally21.Stages.Length==4,"four stages",Rally21.Stages.Length.ToString());
 
+            // The second start of a pair: what -rally21Keep left in the progress file of the test folder is there again.
+            if(Valley.Has("-rally21Kept")){
+                foreach(var s in Rally21.Stages){
+                    var r=e.Records[s.index];
+                    Line(r.seen&&r.best>0&&r.stars>0&&e.Ghosts[s.index].BestCount>r.best*Rally21Ghost.Rate*.9f,"kept over a restart "+s.name,
+                        Rally21Hud.Time(r.best)+" stars "+r.stars+" ghost samples "+e.Ghosts[s.index].BestCount);
+                }
+                Application.Quit();yield break;
+            }
+
             // a wanted level keeps the card away
             var first=Rally21.Stages[0];
             bool quick=Valley.Has("-rally21Quick");
