@@ -190,7 +190,7 @@ namespace Amherst
         static readonly string[] factions28MapNames={"The Overdues","Loose Gravel"};
         static readonly Color[] factions28MapColours={new Color(.27f,.72f,.70f),new Color(.87f,.84f,.74f)};
         static readonly Color factions28MapRed=new Color(1,.33f,.27f);
-        internal bool Factions28Known(int yard)=>factions28MapSeen[yard]&&!Valley.Failed("factions28");
+        internal bool Factions28Known(int yard)=>(factions28MapSeen[yard]||factions28Seen[yard])&&!Valley.Failed("factions28");   // seen: saved
         internal Color Factions28Colour(int yard)=>factions28Mood[yard,Factions28Me&3]?.state==Faction28State.Hostile?
             factions28MapRed:factions28MapColours[yard];
         // Corner k (0 to 3, around) of a yard's rectangle.

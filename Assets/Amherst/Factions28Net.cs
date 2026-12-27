@@ -134,6 +134,18 @@ namespace Amherst
         float factions28NetJumpAt,factions28NetOutAt=-99;
         int factions28NetTurn,factions28NetDead;
 
+        // ------------------------------------------------------------ what the rules and daily life ask of the fight
+        partial void Factions28Broken(int yard,ref bool closed)=>closed|=factions28FightClosed[yard]>0;   // police shut a yard
+        partial void Factions28ArmsLate(float dt)=>Factions28Arms(dt);                                     // swings and blocks
+        partial void Factions28Bled(int yard,int who)=>factions28NetBlood[yard,who]=missions13Day;         // PAY waits a day
+        partial void Factions28Days(bool load,int[] paid,int[] visit,int[] blood,ref int loot,ref int lootDay){   // saves
+            for(int y=0;y<2;y++)
+                if(load){factions28NetPaid[y,0]=paid[y];factions28NetVisit[y,0]=visit[y];factions28NetBlood[y,0]=blood[y];}
+                else{paid[y]=factions28NetPaid[y,0];visit[y]=factions28NetVisit[y,0];blood[y]=factions28NetBlood[y,0];}
+            if(load){factions28FightLoot=loot;factions28FightLootDay=lootDay;}
+            else{loot=factions28FightLoot;lootDay=factions28FightLootDay;}
+        }
+
         void Factions28NetStart(){                                             // during loading
             for(int i=0;i<12;i++){factions28NetTracks[i]=new Coop16Track();factions28NetPredicted[i]=factions28NetMine[i]=0;}
             for(int y=0;y<2;y++){
