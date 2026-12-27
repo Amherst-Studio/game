@@ -52,7 +52,7 @@ public static class BuildAmherst {
 
     static void I5bPreparePhonePanel(string root,ThemeStyleSheet theme){
         if(!AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(root+"Phone14.uxml")
-            ||!AssetDatabase.LoadAssetAtPath<StyleSheet>(root+"Phone14.uss"))
+            ||!AssetDatabase.LoadAssetAtPath<StyleSheet>(root+"Phone14Styles.uss"))
             throw new BuildFailedException("Missing phone layout or styles in "+root);
         string path=root+"Phone14Panel.asset";
         var panel=AssetDatabase.LoadAssetAtPath<PanelSettings>(path);

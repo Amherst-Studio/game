@@ -239,10 +239,9 @@ namespace Amherst
 
         // ------------------------------------------------------------ over the picture
         void Pill14(string text,float y,bool bright){
-            type14.font=bold;type14.fontSize=Mathf.RoundToInt(14*u14);type14.wordWrap=false;
             float w=text.Length*8.2f+34,x=Screen.width/u14*.5f-w*.5f;
-            Block14(x,y,w,31,15.5f,new Color(.04f,.05f,.07f,.80f));
-            Word14(text,x,y,w,31,14,bright?Gold:Milk,true,TextAnchor.MiddleCenter);
+            I5bHudBlock(x,y,w,31,15.5f,new Color(.04f,.05f,.07f,.80f));
+            I5bHudWord(text,x,y,w,31,14,bright?Gold:Milk,true,TextAnchor.MiddleCenter);
         }
         void SeatHud14(){
             if(fade14>0){
@@ -254,9 +253,9 @@ namespace Amherst
             if(sayTime14<sayLong14&&fade14<.6f){
                 float t=Mathf.Clamp01(sayTime14*5)*Mathf.Clamp01((sayLong14-sayTime14)*3);
                 float w=Mathf.Clamp(say14.Length*8.6f+60,240,640),x=(wide-w)*.5f,y=high-(aboard14?118:92);
-                Block14(x,y,w,50,14,new Color(.03f,.04f,.06f,.74f*t));
-                Word14(sayWho14,x,y+5,w,16,11.5f,new Color(1,.745f,.234f,t),true,TextAnchor.MiddleCenter);
-                Word14(say14,x+12,y+20,w-24,25,16,new Color(1,.97f,.90f,t),false,TextAnchor.MiddleCenter);
+                I5bHudBlock(x,y,w,50,14,new Color(.03f,.04f,.06f,.74f*t));
+                I5bHudWord(sayWho14,x,y+5,w,16,11.5f,new Color(1,.745f,.234f,t),true,TextAnchor.MiddleCenter);
+                I5bHudWord(say14,x+12,y+20,w-24,25,16,new Color(1,.97f,.90f,t),false,TextAnchor.MiddleCenter);
             }
             if(!aboard14||fade14>.6f)return;
             if(ride14.state==Ride14.Arriving||stand14&&!pending14)Pill14(Pad16.Text("F   Get out"),high-54,true);
@@ -264,7 +263,7 @@ namespace Amherst
                 Pill14(Pad16.Text(ride14.state==Ride14.Riding&&(roam14||remain14>170)&&!soon14?"F   Let me out        C   View        hold SPACE   Skip ahead":"F   Let me out        C   View"),high-54,false);
                 if(skipHeld14>.06f){
                     float w=220,x=(wide-w)*.5f;
-                    Block14(x,high-64,w,4,2,new Color(1,1,1,.25f));Block14(x,high-64,Mathf.Max(4,w*skipHeld14/SkipHold14),4,2,Gold);
+                    I5bHudBlock(x,high-64,w,4,2,new Color(1,1,1,.25f));I5bHudBlock(x,high-64,Mathf.Max(4,w*skipHeld14/SkipHold14),4,2,Gold);
                 }
             }
         }
