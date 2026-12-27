@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Ferns, nettles and clover between the grass and the trees (workspace issue 110, switch "under18").
+// Ferns, nettles and clover between the grass and the trees.
 // They are kept and drawn as the grass is: Plants18 in Grass18.cs. Resources/Yard/Under18.hlsl is the shader part.
 // Never on mown lawns, roads, paths, beds, floors or water: Grass9Look and Grass9Clear decide, as for the grass.
 //
@@ -21,14 +21,14 @@ namespace Amherst {
         bool Under18Init(){
             under18Ready=true;
             var template=Resources.Load<Material>("Yard/Under18");
-            string missing=template==null||!template.shader.isSupported||!SystemInfo.supportsComputeShaders?" Under18.mat":"";
+            string missing=template==null||!template.shader||!template.shader.isSupported||!SystemInfo.supportsComputeShaders?" Under18.mat or shader/compute support":"";
             var meshes=new Mesh[Under18Kinds*2];
             for(int kind=0;kind<Under18Kinds;kind++)for(int far=0;far<2;far++){
                 string name="Under18"+under18Names[kind]+(far>0?"Far":"Near");
                 var found=Resources.LoadAll<Mesh>("Yard/"+name);
                 if(found.Length==0)missing+=" "+name;else meshes[kind*2+far]=found[0];
             }
-            if(missing!=""){under18Failed=true;Debug.LogWarning("AMHERST under18 not available, the old ferns stay. Missing:"+missing);return false;}
+            if(missing!=""){under18Failed=true;Debug.LogError("AMHERST under18 unavailable. Missing:"+missing);return false;}
             under18Material=new Material(template);
             // Seen to 30 m, all of them to 15; simpler models beyond 8 m.
             under18=new Plants18(this,"under18",under18Material,new[]{30f,30f,30f},under18Caps,8,14,.5f,.2,Under18Place);
@@ -43,13 +43,11 @@ namespace Amherst {
             if(under18Material)Destroy(under18Material);
             under18=null;under18Failed=true;
         }
-        // False when something is missing: then the old ferns are drawn.
-        bool Under18Draw(Camera cam){
+        void Under18Draw(Camera cam){
             if(!under18Ready)Under18Init();
-            if(under18Failed)return false;
+            if(under18Failed)return;
             Grass9Globals();
             under18.Draw(cam);
-            return true;
         }
 
         static bool Under18Woods(WorldData.Tile tile,Vector2 p){byte a=((Color32)tile.At(p)).a;return a==9||a==10||a==13;}

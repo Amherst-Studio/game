@@ -243,7 +243,7 @@ namespace Amherst
         internal const int Events16Bag=0,Events16Stranded=1,Events16Visitor=2,Events16Dog=3,Events16Wallet=4;
         internal const int Events16Music=5,Events16Sprint=6,Events16Crates=7,Events16Student=8,Events16Taxi=9;
         internal const int Events16FolkMax=10,Events16PropMax=8;
-        const string Events16SaveKey="amherst.events.v1";
+        internal const string Events16SaveKey="amherst.events.v1";
         const Key Events16UseKey=Key.E;
         const float Events16HoldNeed=.6f;
         static readonly Key[] Events16AskKeys={Key.Digit1,Key.Digit2,Key.Digit3};
@@ -317,7 +317,7 @@ namespace Amherst
             events16Bold=Resources.Load<Font>("barlow800");
             events16Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset(),wordWrap=false};
             for(int i=0;i<Events16FolkMax;i++)events16Folk[i]=default;
-            if(!Valley.Testing)Events16Load();
+            Events16Load();
         }
 
         void Update(){
@@ -330,10 +330,8 @@ namespace Amherst
             if(events16Fault||!events16Ready)return;
             try{
                 Events16DrawWorld();
-                if(!Valley.Testing){
-                    events16SaveClock+=Valley.RealDt;
-                    if(events16SaveClock>12){events16SaveClock=0;Events16Save();}
-                }
+                events16SaveClock+=Valley.RealDt;
+                if(events16SaveClock>12){events16SaveClock=0;Events16Save();}
             }catch(Exception e){Events16Fail(e);}
         }
 
@@ -343,8 +341,8 @@ namespace Amherst
             catch(Exception e){Events16Fail(e);}
         }
 
-        void OnApplicationQuit(){if(!Valley.Testing)Events16Save();}
-        void OnApplicationFocus(bool focus){if(!focus&&!Valley.Testing)Events16Save();}
+        void OnApplicationQuit(){Events16Save();}
+        void OnApplicationFocus(bool focus){if(!focus)Events16Save();}
 
         void OnDestroy(){
             Events16Dispose();
@@ -1220,7 +1218,7 @@ namespace Amherst
         }
 
         void Events16Dispose(){
-            if(!Valley.Testing)Events16Save();
+            Events16Save();
             Events16Unload();
             events16Ready=false;events16Game=null;
         }
@@ -1245,13 +1243,13 @@ namespace Amherst
         static void Events16DropMesh(ref Mesh m){if(m){Object.Destroy(m);m=null;}}
 
         void Events16Save(){
-            if(Valley.Testing||!events16Ready)return;
-            PlayerPrefs.SetString(Events16SaveKey,events16Rep.ToString(CultureInfo.InvariantCulture));
-            PlayerPrefs.Save();
+            if(!events16Ready)return;
+            Homecoming.U4Save.Set(Events16SaveKey,events16Rep.ToString(CultureInfo.InvariantCulture));
+            Homecoming.U4Save.Flush();
         }
         void Events16Load(){
-            if(!PlayerPrefs.HasKey(Events16SaveKey))return;
-            int.TryParse(PlayerPrefs.GetString(Events16SaveKey,"0"),NumberStyles.Integer,CultureInfo.InvariantCulture,out events16Rep);
+            if(Homecoming.U4Save.Get(Events16SaveKey)==null)return;
+            int.TryParse(Homecoming.U4Save.Get(Events16SaveKey),NumberStyles.Integer,CultureInfo.InvariantCulture,out events16Rep);
             events16Rep=Mathf.Clamp(events16Rep,-100,100);
         }
 

@@ -11,7 +11,7 @@ using Debug=UnityEngine.Debug;
 // asphalt and writes StreamingAssets/Amherst/lots10.bin: painted bays, kerbed islands, light poles,
 // cart returns, wheel stops, crack sealing and where cars stand. This file draws it in 48 m tiles,
 // and hands the same things to the solid world, the grove (island trees) and the night lamps.
-// Off with -nolots10. Probe: -lots10Probe.
+// Probe: -lots10Probe.
 namespace Amherst
 {
     internal sealed class Lots10
@@ -32,7 +32,7 @@ namespace Amherst
             public Vector2Int key;
             public Vector3 centre;
             public bool full;           // far tiles carry cars, poles and plain island slabs only
-            public Mesh paint,marks,detail,poles,slab,soil,turf;   // marks: what Marks18 draws as decals
+            public Mesh paint,detail,poles,slab,soil,turf;
             public float paintFar;
             public readonly List<Car> cars=new List<Car>();
         }
@@ -62,9 +62,8 @@ namespace Amherst
         static bool White(in Rec r)=>r.kind==Kind.Car&&(r.p-whiteBay).sqrMagnitude<.04f;
         public static int Type(in Rec r)=>White(r)?Cars18.WhiteSedan:Cars18.PickParked((int)(Valley.Hash01(r.p.x,r.p.y,18)*1000));
         public static Lots10 Load(){
-            if(Valley.Off("lots10"))return null;
             var path=Path.Combine(Application.streamingAssetsPath,"Amherst","lots10.bin");
-            if(!File.Exists(path)){Debug.Log("AMHERST lots10 absent: no lots10.bin");return null;}
+            if(!File.Exists(path)){Debug.LogError("AMHERST lots10 absent: no lots10.bin");return null;}
             var lots=new Lots10();
             var count=new int[16];
             using(var r=new BinaryReader(new MemoryStream(File.ReadAllBytes(path)))){
@@ -400,7 +399,7 @@ namespace Amherst
             public int at,stage;
         }
         Lots10Job lots10Job;
-        Lots10Mesh lots10Slab,lots10Soil,lots10Turf,lotsMarks18;
+        Lots10Mesh lots10Slab,lots10Soil,lots10Turf;
         Material lots10Mulch,lots10Grass;
         readonly Stopwatch lots10Slice=new Stopwatch();
         void Lots10Start(Vector2Int key,bool full){
@@ -410,61 +409,18 @@ namespace Amherst
         // Carry the job on for about 'budget' milliseconds; true when the tile is standing.
         bool Lots10Step(double budget){
             var job=lots10Job;var lots=lots10;var tile=job.tile;
-            var flat=lotsMarks18;var kit=lots10Kit;
+            var kit=lots10Kit;
             lots10Slice.Restart();
             while(job.stage==0&&job.at<job.list.Count){
                 int id=job.list[job.at++];
                 var r=lots.records[id];
-                var u=Lots10.U(r.a);var w=new Vector2(-u.y,u.x);
+                var u=Lots10.U(r.a);
                 if(r.kind==Lots10.Kind.Island)lots10Slab.Slab(r.p,u,r.b,r.c,r.v!=0);
                 if(r.kind==Lots10.Kind.Car){var car=Lots10Make(lots,r);car.id=id;car.gone=lots.gone.Contains(id);tile.cars.Add(car);}
                 else if(tile.full)
                 switch(r.kind){
                     case Lots10.Kind.Line:
                         lots10Flat.Strip(r.p-u*(r.b*.5f),r.p+u*(r.b*.5f),r.c,.015f,(Lots10Mesh.C)(r.v&3));break;
-                    case Lots10.Kind.StopBar:
-                        flat.Strip(r.p-u*(r.b*.5f),r.p+u*(r.b*.5f),r.c,.015f,Lots10Mesh.C.White0);break;
-                    case Lots10.Kind.Arrow:
-                        flat.Strip(r.p-u*(r.b*.5f),r.p+u*(r.b*.15f),.18f,.015f,Lots10Mesh.C.White0);
-                        flat.Tri(flat.P(r.p+u*(r.b*.5f),.016f),flat.P(r.p+u*(r.b*.12f)+w*(r.c*.5f),.016f),
-                            flat.P(r.p+u*(r.b*.12f)-w*(r.c*.5f),.016f),Vector3.up,Lots10Mesh.C.White0);
-                        break;
-                    case Lots10.Kind.Seal:
-                        if(r.v>=200){
-                            // A drip stain: a small ragged patch where engines stand.
-                            var mid=flat.P(r.p,.011f);
-                            for(int i=0;i<9;i++){
-                                float a=i*Mathf.PI*2/9,b=(i+1)*Mathf.PI*2/9;
-                                float ra=.12f+.16f*Valley.Hash01(r.p.x,r.p.y,i),rb=.12f+.16f*Valley.Hash01(r.p.x,r.p.y,(i+1)%9);
-                                flat.Tri(mid,flat.P(r.p+Lots10.U(a)*ra,.011f),flat.P(r.p+Lots10.U(b)*rb,.011f),Vector3.up,Lots10Mesh.C.Oil);
-                            }
-                        }else{
-                            // A sealed crack: a wandering line of black filler.
-                            var from=r.p-u*(r.b*.5f);
-                            int parts=Mathf.Max(5,Mathf.CeilToInt(r.b/.38f));
-                            float drift=0;
-                            for(int i=1;i<=parts;i++){
-                                // It drifts more than it jumps, thins and thickens, and is worn away in places.
-                                float a=Valley.Hash01(r.p.x,r.p.y,r.v+i),b=Valley.Hash01(r.p.y,r.p.x,r.v+i);
-                                drift=drift*.8f+(a-.5f)*.17f;
-                                var to=r.p+u*(r.b*((float)i/parts-.5f))+w*drift;
-                                if(b>.16f)flat.Strip(from,to,r.c*(.3f+.45f*b),.01f,Lots10Mesh.C.Crack);
-                                from=to;
-                            }
-                        }
-                        break;
-                    case Lots10.Kind.Access:{
-                        flat.Quad(flat.P(r.p-u*.6f-w*.6f,.014f),flat.P(r.p+u*.6f-w*.6f,.014f),flat.P(r.p+u*.6f+w*.6f,.014f),
-                            flat.P(r.p-u*.6f+w*.6f,.014f),Vector3.up,Lots10Mesh.C.Blue);
-                        // The wheelchair mark, in four strokes and a wheel.
-                        Vector2 S(float x,float y)=>r.p+u*x+w*y;
-                        flat.Strip(S(-.06f,-.38f),S(-.06f,-.24f),.14f,.018f,Lots10Mesh.C.White0);
-                        flat.Strip(S(-.06f,-.2f),S(-.02f,.08f),.09f,.018f,Lots10Mesh.C.White0);
-                        flat.Strip(S(-.04f,.08f),S(.22f,.08f),.09f,.018f,Lots10Mesh.C.White0);
-                        flat.Strip(S(.2f,.06f),S(.34f,.34f),.09f,.018f,Lots10Mesh.C.White0);
-                        for(int i=2;i<9;i++)flat.Strip(S(-.04f,.1f)+u*(Mathf.Cos(i*.7f)*.27f)+w*(Mathf.Sin(i*.7f)*.27f),
-                            S(-.04f,.1f)+u*(Mathf.Cos((i+1)*.7f)*.27f)+w*(Mathf.Sin((i+1)*.7f)*.27f),.06f,.019f,Lots10Mesh.C.White0);
-                        break;}
                     case Lots10.Kind.Island:kit.Island(r.p,u,r.b,r.c,r.v!=0?lots10Turf:lots10Soil);break;
                     case Lots10.Kind.Wheel:kit.Box(r.p,u,r.b*.5f,r.c*.5f,-.02f,.11f,Lots10Mesh.C.Kerb);break;
                     case Lots10.Kind.Corral:kit.Corral(r.p,u,r.b,r.c,r.v,Valley.Hash01(r.p.x,r.p.y,3)<.5f);break;
@@ -472,12 +428,11 @@ namespace Amherst
                 if(lots10Slice.Elapsed.TotalMilliseconds>budget)return false;
             }
             // One mesh upload a step.
-            while(job.stage<4){
+            while(job.stage<3){
                 switch(job.stage++){
-                    case 0:tile.marks=flat.Take("Lots10 marks");break;
-                    case 1:tile.paint=lots10Flat.Take("Lots10 paint");break;
-                    case 2:tile.detail=kit.Take("Lots10 kerbs");break;
-                    case 3:
+                    case 0:tile.paint=lots10Flat.Take("Lots10 paint");break;
+                    case 1:tile.detail=kit.Take("Lots10 kerbs");break;
+                    case 2:
                         tile.soil=lots10Soil.Take("Lots10 mulch");tile.turf=lots10Turf.Take("Lots10 turf");
                         break;
                 }
@@ -498,7 +453,7 @@ namespace Amherst
         // Full tiles round the eye first, then the far ones; a slice a frame, everything close at once after a jump.
         void Lots10Stream(Vector2Int centre,bool jumped){
             var lots=lots10;
-            if(jumped){lots10Job=null;lots10Flat.Clear();lotsMarks18.Clear();lots10Kit.Clear();lots10Slab.Clear();lots10Soil.Clear();lots10Turf.Clear();}
+            if(jumped){lots10Job=null;lots10Flat.Clear();lots10Kit.Clear();lots10Slab.Clear();lots10Soil.Clear();lots10Turf.Clear();}
             long began=Stopwatch.GetTimestamp();
             double Spent()=>(Stopwatch.GetTimestamp()-began)*1000.0/Stopwatch.Frequency;
             while(jumped||Spent()<.8){
@@ -522,7 +477,6 @@ namespace Amherst
         }
         static void Lots10Free(Lots10.Tile tile){
             if(tile.paint)Destroy(tile.paint);
-            if(tile.marks)Destroy(tile.marks);
             if(tile.detail)Destroy(tile.detail);
             if(tile.poles)Destroy(tile.poles);
             if(tile.slab)Destroy(tile.slab);
@@ -592,7 +546,7 @@ namespace Amherst
             Physics.ContactModifyEvent-=Lots10NoContact;Physics.ContactModifyEvent+=Lots10NoContact;
             lots10Mulch=Bed(false);lots10Grass=Bed(true);
             lots10Slab=new Lots10Mesh{data=Data};lots10Soil=new Lots10Mesh{data=Data};lots10Turf=new Lots10Mesh{data=Data};
-            lots10Kit=new Lots10Mesh{data=Data};lots10Flat=new Lots10Mesh{data=Data};lotsMarks18=new Lots10Mesh{data=Data};
+            lots10Kit=new Lots10Mesh{data=Data};lots10Flat=new Lots10Mesh{data=Data};
             lots10Batches=new Lots10Batch[Cars18.Count*2];
             for(int i=0;i<lots10Batches.Length;i++)lots10Batches[i]=new Lots10Batch();
         }
@@ -680,7 +634,6 @@ namespace Amherst
                 if(d>Lots10.PoleFar)continue;
                 if(tile.poles)Lots10Mesh1(d<110?near:plain,tile.poles);
                 if(d<tile.paintFar&&tile.paint)Lots10Mesh1(paint,tile.paint);
-                if(d<tile.paintFar&&tile.marks&&!Marks18.Live)Lots10Mesh1(paint,tile.marks);
                 if(d<Lots10.DetailFar&&tile.detail){
                     Lots10Mesh1(d<70?near:plain,tile.detail);
                     if(tile.soil)Lots10Mesh1(new RenderParams(lots10Mulch){receiveShadows=true},tile.soil);

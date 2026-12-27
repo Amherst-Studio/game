@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 // Eight skills that grow with use (0..100), slow down toward 100, and fade
 // stamina/strength slightly after three idle game days.
 // Starts itself, waits for Homecoming.Game, honours Valley.Off("skills") (-noskills).
-// Open/close page: 0 (free key). Save: PlayerPrefs "amherst.skills.v1". Probe: -skills16Probe.
+// Open/close page: 0 (free key). Save: "amherst.skills.v1". Probe: -skills16Probe.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -202,7 +202,7 @@ namespace Amherst
         public const int Skills16Photo = 6;
         public const int Skills16Town = 7;
 
-        const string Skills16SaveKey = "amherst.skills.v1";
+        internal const string Skills16SaveKey = "amherst.skills.v1";
         internal const Key Skills16PageKey = Key.Digit0;
         const float Skills16NoticeDuration = 4.2f;
         const float Skills16NoticeCooldown = 30f;
@@ -370,7 +370,7 @@ namespace Amherst
         }
 
         bool Skills16CanSave(bool ignoreTesting = false) =>
-            !skills16Fault && skills16Ready && (ignoreTesting || !Valley.Testing);
+            !skills16Fault && skills16Ready && (ignoreTesting || !Valley.Testing || !skills16Probe);
 
         void OnApplicationQuit()
         {
@@ -482,7 +482,7 @@ namespace Amherst
             Skills16EnsureRoadBits(game.Skills16RoadCount);
             Skills16ResetLocal();
             Skills16ResetData();
-            if (!Valley.Testing) Skills16Load();
+            Skills16Load();
             Skills16MakeAudio();
             skills16Active = true;
             skills16Ready = true;
@@ -1025,7 +1025,7 @@ namespace Amherst
             for (int i = 0; i < Skills16Count; i++)
             {
                 if (i > 0) sb.Append(',');
-                sb.Append(skills16Val[i].ToString("0.###", inv));
+                sb.Append(skills16Val[i].ToString("R", inv));
             }
             sb.Append('|');
             for (int i = 0; i < Skills16Count; i++)
@@ -1046,11 +1046,11 @@ namespace Amherst
                 sb.Append(Convert.ToBase64String(raw));
             }
             sb.Append('|')
-              .Append(skills16DayBestCleanKm.ToString("0.###", inv)).Append(',')
-              .Append(skills16DayTopMph.ToString("0.##", inv)).Append(',')
-              .Append(skills16DayRideKm.ToString("0.###", inv)).Append(',')
-              .Append(skills16DayFootM.ToString("0.#", inv)).Append(',')
-              .Append(skills16DayBestTrade.ToString("0.##", inv)).Append(',')
+              .Append(skills16DayBestCleanKm.ToString("R", inv)).Append(',')
+              .Append(skills16DayTopMph.ToString("R", inv)).Append(',')
+              .Append(skills16DayRideKm.ToString("R", inv)).Append(',')
+              .Append(skills16DayFootM.ToString("R", inv)).Append(',')
+              .Append(skills16DayBestTrade.ToString("R", inv)).Append(',')
               .Append(skills16DayNewStreets).Append(',')
               .Append(skills16DayPhotos).Append(',')
               .Append(skills16DayFights);
@@ -1132,8 +1132,8 @@ namespace Amherst
             if (!Skills16CanSave()) return;
             try
             {
-                PlayerPrefs.SetString(Skills16SaveKey, Skills16Serialize());
-                PlayerPrefs.Save();
+                Homecoming.U4Save.Set(Skills16SaveKey, Skills16Serialize());
+                Homecoming.U4Save.Flush();
             }
             catch (Exception e)
             {
@@ -1143,8 +1143,8 @@ namespace Amherst
 
         void Skills16Load()
         {
-            if (!PlayerPrefs.HasKey(Skills16SaveKey)) return;
-            try { Skills16Deserialize(PlayerPrefs.GetString(Skills16SaveKey, "")); }
+            if (Homecoming.U4Save.Get(Skills16SaveKey)==null) return;
+            try { Skills16Deserialize(Homecoming.U4Save.Get(Skills16SaveKey)); }
             catch (Exception e) { Debug.LogWarning("AMHERST skills save unreadable: " + e.Message); }
         }
 
@@ -1250,7 +1250,7 @@ namespace Amherst
             Check(pageOk && closedClean, "skills page open close and layout strings",
                 (pageOk ? 1 : 0) + " " + (closedClean ? 1 : 0));
 
-            // 7. Round-trip save serialization and no PlayerPrefs write in testing.
+            // 7. Round-trip save serialization and no write of synthetic probe data.
             Skills16TouchRoad(7);
             Skills16TouchRoad(42);
             string packed = Skills16Serialize();
@@ -1264,10 +1264,10 @@ namespace Amherst
 
             if (Valley.Testing)
             {
-                string prev = PlayerPrefs.HasKey(Skills16SaveKey) ? PlayerPrefs.GetString(Skills16SaveKey) : null;
+                string prev = Homecoming.U4Save.Get(Skills16SaveKey);
                 Skills16SaveNow();
-                string after = PlayerPrefs.HasKey(Skills16SaveKey) ? PlayerPrefs.GetString(Skills16SaveKey) : null;
-                Check(prev == after, "no save while testing", (prev == null ? 0 : 1) + " " + (after == null ? 0 : 1));
+                string after = Homecoming.U4Save.Get(Skills16SaveKey);
+                Check(prev == after, "no save of probe data", (prev == null ? 0 : 1) + " " + (after == null ? 0 : 1));
             }
             else Check(true, "save allowed outside testing", "0 0");
 

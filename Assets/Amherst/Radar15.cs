@@ -11,7 +11,7 @@ namespace Amherst
     // Off with -noradar. Probe: -radar15Probe.
     public sealed partial class Radar15:MonoBehaviour
     {
-        const string Radar15SaveKey="amherst.radar.v1";
+        internal const string Radar15SaveKey="amherst.radar.v1";
         const float Radar15Wide=220,Radar15High=150,Radar15Corner=16;
         const float Radar15StreetGap=12,Radar15Arrive=18;
         static Radar15 radar15Live;
@@ -66,7 +66,7 @@ namespace Amherst
             radar15Blit=Radar15MakeBlit();
             radar15Quad=Radar15MakeQuad();
             radar15Map.Radar15Make();
-            if(!Valley.Testing)Radar15Load();
+            Radar15Load();
         }
 
         void OnDestroy(){
@@ -95,15 +95,15 @@ namespace Amherst
         void LateUpdate(){
             if(radar15Fault||!radar15Ready)return;
             try{
-                if(!Valley.Testing&&radar15HasWay){
+                if(radar15HasWay){
                     radar15SaveClock+=Valley.RealDt;
                     if(radar15SaveClock>12){radar15SaveClock=0;Radar15Save();}
                 }
             }catch(Exception e){Radar15Fail(e);}
         }
 
-        void OnApplicationQuit(){if(!Valley.Testing)Radar15Save();}
-        void OnApplicationFocus(bool focus){if(!focus&&!Valley.Testing)Radar15Save();}
+        void OnApplicationQuit(){Radar15Save();}
+        void OnApplicationFocus(bool focus){if(!focus)Radar15Save();}
 
         void Radar15Fail(Exception e){
             if(radar15Fault)return;
@@ -218,7 +218,7 @@ namespace Amherst
                 radar15WayRoute.Clear();
                 radar15Note="You have reached the mark";
                 radar15NoteLeft=3.6f;
-                if(!Valley.Testing)Radar15Save();
+                Radar15Save();
                 return;
             }
             radar15WayClock-=Valley.Paused?0:Mathf.Max(dt,0);
@@ -655,19 +655,19 @@ namespace Amherst
         }
 
         void Radar15Save(){
-            if(Valley.Testing)return;
+            if(Valley.Testing&&Valley.Has("-radar15Probe"))return;
             try{
-                if(!radar15HasWay){PlayerPrefs.DeleteKey(Radar15SaveKey);PlayerPrefs.Save();return;}
+                if(!radar15HasWay){Homecoming.U4Save.Set(Radar15SaveKey,null);Homecoming.U4Save.Flush();return;}
                 string s=radar15Way.x.ToString("R",CultureInfo.InvariantCulture)+","+radar15Way.y.ToString("R",CultureInfo.InvariantCulture);
-                PlayerPrefs.SetString(Radar15SaveKey,s);
-                PlayerPrefs.Save();
+                Homecoming.U4Save.Set(Radar15SaveKey,s);
+                Homecoming.U4Save.Flush();
             }catch(Exception){}
         }
 
         void Radar15Load(){
-            if(Valley.Testing||!PlayerPrefs.HasKey(Radar15SaveKey))return;
+            if(Homecoming.U4Save.Get(Radar15SaveKey)==null)return;
             try{
-                var parts=PlayerPrefs.GetString(Radar15SaveKey).Split(',');
+                var parts=Homecoming.U4Save.Get(Radar15SaveKey).Split(',');
                 if(parts.Length<2)return;
                 if(!float.TryParse(parts[0],NumberStyles.Float,CultureInfo.InvariantCulture,out float x))return;
                 if(!float.TryParse(parts[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float y))return;
@@ -761,11 +761,11 @@ namespace Amherst
 
             Check(Radar15SaveKey=="amherst.radar.v1","save key",Radar15SaveKey);
             if(Valley.Testing){
-                int before=PlayerPrefs.HasKey(Radar15SaveKey)?1:0;
+                int before=Homecoming.U4Save.Get(Radar15SaveKey)!=null?1:0;
                 radar15HasWay=true;radar15Way=player+new Vector2(30,10);
                 Radar15Save();
-                int after=PlayerPrefs.HasKey(Radar15SaveKey)?1:0;
-                Check(after==before,"no save while testing",before+" "+after);
+                int after=Homecoming.U4Save.Get(Radar15SaveKey)!=null?1:0;
+                Check(after==before,"no save of probe data",before+" "+after);
             }else Check(true,"save allowed outside tests","0");
 
             Check(Radar15StreetGap>=12,"street gap",Radar15StreetGap.ToString(CultureInfo.InvariantCulture));

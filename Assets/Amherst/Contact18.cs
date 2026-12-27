@@ -4,8 +4,6 @@ using UnityEngine.Rendering.Universal;
 
 // Shade where things meet: under cars, along walls, below porches and plants. It is URP's own screen space
 // ambient occlusion, the feature in TownRenderer.asset, and this file only sets its volume (workspace issue 111).
-//   -gfxTune contact18=0            the game without it
-//   -gfxTry "none:@contact18=0|high:@contactHigh=1|gtao:@contactOld=0|unpainted:@contactPaint=0"   compared by the bench
 // DefaultVolumeProfile.asset turns the effect on for every camera as soon as the renderer has the feature.
 // So off means an intensity of 0 here, and URP then adds no pass at all.
 namespace Amherst
@@ -26,27 +24,23 @@ namespace Amherst
             rig.shade=volume.profile.Add<ScreenSpaceAmbientOcclusionVolumeOverride>(true);
             rig.Follow();
         }
-        // The preset and the bench change while the game runs.
+        // Follow changes to shadow quality during play.
         void LateUpdate()=>Follow();
         void OnDestroy()=>Painted=1;
 
         void Follow(){
-            int level=New18.On(New18.Contact)?Mathf.Clamp((int)G15.Get("contactLevel",town.LevelContact18),0,3):0;
-            float strength=level>0?Mathf.Max(0,G15.Get("contactStrength",2)):0;
+            int level=town.LevelContact18;
+            float strength=level>0?2:0;
             shade.intensity=strength;
-            Painted=strength>0?Mathf.Clamp01(G15.Get("contactPaint",.7f)):1;
+            Painted=strength>0?.7f:1;
             if(strength<=0)return;
-            // Unity's own ambient occlusion. Its manual (6000.7, Ambient occlusion modes) starts with GTAO, but GTAO turned
-            // awnings, canopies and some car mirrors black: their faces are lit from the wrong side, and URP does not
-            // turn the light round for the back of a two-sided face. SSAO leaves them as they are at the same cost.
-            // -gfxTune contactOld=0 is GTAO, the one to go back to when those models are right.
             // The strength of 2 also grounds the shoes of people in the sun. The rest are Unity's defaults.
-            shade.mode=G15.Get("contactOld",1)>.5f?ScreenSpaceAmbientOcclusionMode.SSAO:ScreenSpaceAmbientOcclusionMode.GTAO;
-            shade.quality=G15.Get("contactHigh",level>1?1:0)>.5f?ScreenSpaceAmbientOcclusionQuality.High:ScreenSpaceAmbientOcclusionQuality.Medium;
-            shade.radius=G15.Get("contactRadius",.3f);
-            shade.directLightingStrength=G15.Get("contactSun",.25f);
-            shade.falloffDistance=G15.Get("contactFar",100);
-            shade.minimumRadiusInPixels=(int)G15.Get("contactPixels",40);
+            shade.mode=ScreenSpaceAmbientOcclusionMode.SSAO;
+            shade.quality=level>1?ScreenSpaceAmbientOcclusionQuality.High:ScreenSpaceAmbientOcclusionQuality.Medium;
+            shade.radius=.3f;
+            shade.directLightingStrength=.25f;
+            shade.falloffDistance=100;
+            shade.minimumRadiusInPixels=40;
             shade.method=ScreenSpaceAmbientOcclusionNoiseMethod.InterleavedGradient;
             shade.afterOpaque=false;shade.useComputeShader=false;
         }

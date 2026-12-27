@@ -101,7 +101,7 @@ namespace Amherst
                 // The source car has a turned front axle in its presentation pose.
                 var rest=Quaternion.Euler(0,i<2?30:0,0);
                 if(motoring){
-                    tires[i].GetWorldPose(out var wheel,out var rotation);Smooth19Wheel(ref wheel,ref rotation);
+                    tires[i].GetWorldPose(out var wheel,out var rotation);P1Wheel(ref wheel,ref rotation);
                     rims[i].SetPositionAndRotation(wheel,rotation*rest);
                     // Roll around the axle leaves its right vector unchanged.
                     // Recover the actual steered frame relative to chassis up.

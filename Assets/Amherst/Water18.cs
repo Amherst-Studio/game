@@ -6,9 +6,6 @@ using UnityEngine.Rendering.Universal;
 // All open water with one Shader Graph (workspace issue 116), Fx/Water18.shadergraph: colour by depth, a soft shore,
 // foam, and two ripple layers that the graph moves by itself. No refraction. Three settings of it: still (lakes, ponds,
 // reservoirs), flowing (Mill River below the falls) and falling (the cascade).
-//   -gfxTune water18=0      the plain Lit water again
-//   -gfxTune waterClear=1   metres of water until the bottom is two thirds gone (.5)
-//   -gfxTune waterBump=.7   strength of the ripples (1)
 // The surface stays exactly flat at the height it always had. A swell is only in the ripples, so whatever floats can go
 // on using that height: Reservoirs.levels, -28.96 for Puffer's Pond and -29.08 for the Campus Pond.
 namespace Amherst
@@ -44,42 +41,46 @@ namespace Amherst
             waterDressed18=false;
             return stream18=new Material(Resources.Load<Material>("Fx/StillWater")){name="River"};
         }
-        // Once a frame from Rain(). True while the graph draws the water; then nothing slides a picture by hand.
-        // The switch changes the shader inside the three materials, so every mesh follows, also those that stream in later.
+        // LoadRiver can supply new material instances after the first frame.
         bool Water18Frame(float wet){
-            bool on=New18.On(New18.Water)&&!Valley.Headless&&!waterMissing18;
-            if(on&&waterGraph18==null){
-                waterGraph18=Resources.Load<Shader>("Fx/Water18");
-                if(!waterGraph18||!waterGraph18.isSupported){
-                    Debug.LogWarning("AMHERST water: shader graph missing, the plain water stays");
-                    waterMissing18=true;on=false;
+            if(Valley.Headless)return false;
+            if(!waterDressed18){
+                if(!waterMissing18&&!waterGraph18){
+                    waterGraph18=Resources.Load<Shader>("Fx/Water18");
+                    if(!waterGraph18||!waterGraph18.isSupported){
+                        Debug.LogError("AMHERST water disabled: Fx/Water18 shader missing or unsupported");
+                        waterMissing18=true;
+                    }
                 }
-            }
-            if(!waterDressed18||on!=waterOn18){
-                // Nothing to undo when the old water has not been touched yet.
-                if(on||waterOn18){
-                    WaterDress18(lake,"Fx/StillWater",WaterKind18.Still,on);
-                    WaterDress18(stream18,"Fx/StillWater",WaterKind18.Flowing,on);
-                    WaterDress18(cascade,"Fx/Falls",WaterKind18.Falling,on);
-                    damp=-1;        // Rain() sets the ripples for the weather again
+                waterDressed18=true;
+                if(waterMissing18){
+                    S2HideWater(lake);
+                    S2HideWater(stream18);
+                    S2HideWater(cascade);
+                    return false;
                 }
-                waterOn18=on;waterDressed18=true;
-                if(on&&waterDepth18==null)waterDepth18=gameObject.AddComponent<WaterDepth18>();
-                if(waterDepth18!=null)waterDepth18.enabled=on;
+                WaterDress18(lake,"Fx/StillWater",WaterKind18.Still);
+                WaterDress18(stream18,"Fx/StillWater",WaterKind18.Flowing);
+                WaterDress18(cascade,"Fx/Falls",WaterKind18.Falling);
+                damp=-1;
+                waterOn18=true;
+                if(waterDepth18==null)waterDepth18=gameObject.AddComponent<WaterDepth18>();
             }
-            if(stream18!=null){
-                if(on)stream18.SetFloat("_BumpScale",Mathf.Lerp(.32f,.45f,wet)*G15.Get("waterBump",1));
-                else{
-                    stream18.SetTextureOffset("_BaseMap",lake.GetTextureOffset("_BaseMap"));
-                    stream18.SetFloat("_BumpScale",lake.GetFloat("_BumpScale"));
-                }
-            }
-            return on;
+            if(waterOn18&&stream18!=null)stream18.SetFloat("_BumpScale",Mathf.Lerp(.32f,.45f,wet));
+            return waterOn18;
         }
-        void WaterDress18(Material m,string plain,WaterKind18 kind,bool on){
+        // These instances are shared by existing and newly streamed water meshes.
+        static void S2HideWater(Material m){
+            if(!m)return;
+            var lightMode=new ShaderTagId("LightMode");
+            for(int i=0;i<m.passCount;i++){
+                string pass=m.shader.FindPassTagValue(i,lightMode).name;
+                if(!string.IsNullOrEmpty(pass))m.SetShaderPassEnabled(pass,false);
+            }
+        }
+        void WaterDress18(Material m,string plain,WaterKind18 kind){
             if(m==null)return;
             var old=Resources.Load<Material>(plain);
-            if(!on){m.shader=old.shader;m.CopyPropertiesFromMaterial(old);return;}
             int queue=m.renderQueue;
             m.shader=waterGraph18;m.renderQueue=queue;
             m.SetTexture("_Ripples",old.GetTexture("_BumpMap"));
@@ -89,7 +90,7 @@ namespace Amherst
             m.SetColor("_Shallow",falls?new Color(.30f,.42f,.43f,.55f):new Color(.16f,.25f,.21f,.45f));
             m.SetColor("_Deep",falls?new Color(.30f,.42f,.43f,.55f):new Color(.085f,.17f,.17f,.92f));
             m.SetColor("_FoamColor",new Color(.74f,.84f,.86f,.95f));
-            m.SetFloat("_Clear",G15.Get("waterClear",.5f));
+            m.SetFloat("_Clear",.5f);
             // Straight down to the bottom, or for the upright sheet of the falls along the view to the stone behind it,
             // which is only a few centimetres away.
             m.SetFloat("_Falling",falls?1:0);
