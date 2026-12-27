@@ -309,7 +309,6 @@ namespace Amherst
             public byte[] condition,frontage,mown;
             public GameObject surface;
             public MeshCollider contact;
-            internal Task baking;                          // its shape for the physics, being made on a worker (Streaming.cs)
             public readonly Dictionary<int,List<Matrix4x4>> elements=new Dictionary<int,List<Matrix4x4>>();
             internal Dictionary<int,Solid18.Part> solid18;   // the kinds that stand as objects (issue 118)
             // Allocated only on tiles carrying explicit parked paint.
@@ -326,7 +325,6 @@ namespace Amherst
                 group.Add(pose);
             }
             public void Release(){
-                if(baking!=null){try{baking.Wait();}catch{}baking=null;}      // a worker must not read a mesh that is gone
                 if(repairs!=null)Object.Destroy(repairs);
                 if(bridgeContact!=null)Object.Destroy(bridgeContact);
                 if(mask!=null){mask.Release();Object.Destroy(mask);}

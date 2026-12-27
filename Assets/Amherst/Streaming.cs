@@ -229,25 +229,11 @@ namespace Amherst {
             ReturnPage(b.baked);b.baked=rt;
             StreamEvents|=full?4:8;
         }
-        // Unity first turns a mesh into a shape for the physics (1.5 to 2 ms for a street block). A worker does that ahead of
-        // time; the collider then takes the finished shape. It is the same function with the same settings, so the ground is
-        // the same. -nobake21: all on the main thread, as before.
-        static readonly bool bake21=!Valley.Off("bake21");
-        static Mesh ContactMesh(Block b)=>b.bridgeContact!=null?b.bridgeContact:b.ground;
-        void BakeContact(Block b){
-            var shape=ContactMesh(b).GetEntityId();
-            b.baking=Task.Run(()=>Physics.BakeMesh(shape,false));
-        }
         void EnableContact(Block b){
             if(b.contact!=null)return;
             long h17=Load13.Begin();
-            if(b.baking!=null){
-                // Not finished only after a jump or a very fast approach: then this is no longer than doing it here.
-                try{b.baking.Wait();}catch(System.Exception e){Debug.LogException(e.GetBaseException());}
-                b.baking=null;
-            }
             b.contact=b.surface.AddComponent<MeshCollider>();
-            b.contact.sharedMesh=ContactMesh(b);
+            b.contact.sharedMesh=b.bridgeContact!=null?b.bridgeContact:b.ground;
             Load13.End(Load13.ColliderGround,h17);
             StreamEvents|=16;
         }
@@ -255,22 +241,15 @@ namespace Amherst {
 
             Block raise=null,drop=null,collider=null;
             float closest=185*185,furthest=258*258,contactRange=115*115;
-            // Two seconds ahead at 110 km/h, one block at a time.
-            Block bake=null;float bakeRange=180*180;bool baking=false;
             foreach(var pair in active){
                 var b=pair.Value;
                 float gap=Gap2(pair.Key,player);
-                if(b.contact==null){
-                    if(gap<contactRange){collider=b;contactRange=gap;}
-                    if(b.baking!=null)baking|=!b.baking.IsCompleted;
-                    else if(gap<bakeRange){bake=b;bakeRange=gap;}
-                }
+                if(b.contact==null&&gap<contactRange){collider=b;contactRange=gap;}
                 if(b.tile.roadIds.Length==0)continue;
                 if(b.baked.width==512&&gap<closest){raise=b;closest=gap;}
                 if(b.baked.width==1024&&gap>furthest){drop=b;furthest=gap;}
             }
-            if(bake21&&bake!=null&&!baking&&bake!=collider)BakeContact(bake);
-            if(collider!=null&&(collider.baking==null||collider.baking.IsCompleted||contactRange<60*60))EnableContact(collider);
+            if(collider!=null)EnableContact(collider);
             else if(raise!=null)Repaint(raise,true);
             else if(drop!=null)Repaint(drop,false);
         }
