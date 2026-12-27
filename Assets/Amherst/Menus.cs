@@ -22,56 +22,6 @@ namespace Amherst
             mapCenter=(low+high)*.5f;
             zoom=Mathf.Clamp(Mathf.Min(720/(high.x-low.x+580),450/(high.y-low.y+580)),.019f,.39f);
         }
-        void DrawMap(){
-            Fill(0,0,W,H,Ink);
-            var region=new Rect(383,0,W-383,H);
-            var e=Event.current;
-            if(region.Contains(e.mousePosition)){
-                if(e.type==EventType.MouseDown&&e.button==1){
-                    previewPin=data.Pin(mapCenter+(e.mousePosition-region.center)/zoom,"Custom stop");
-                    Select(PinId,false);CloseSearch();e.Use();
-                }
-                if(e.type==EventType.ScrollWheel){
-                    float old=zoom;
-                    zoom=Mathf.Clamp(zoom*Mathf.Pow(1.11f,-e.delta.y),.019f,1.25f);
-                    mapCenter+=(e.mousePosition-region.center)*(1/old-1/zoom);e.Use();
-                }
-                if(e.type==EventType.MouseDrag){mapCenter-=e.delta/zoom;e.Use();}
-                mapCenter.x=Mathf.Clamp(mapCenter.x,-10600,21200);mapCenter.y=Mathf.Clamp(mapCenter.y,-9200,13600);
-            }
-            Chart(region,mapCenter,zoom,preview,0,false);Pad16.Map(this);
-            Fill(0,0,383,H,Ink);
-            Text("Places",28,10,260,72,52,Gold,script);
-            Right(Pad16.Text("M   CLOSE"),230,34,123,25,14,Muted,bold);
-            float step=(H-153)/16;
-            for(int i=0;i<data.stops.Length&&query.Length==0;i++){
-                var r=new Rect(18,114+step*i,347,step-2);
-                bool chosen=selection==i;
-                if(chosen||r.Contains(e.mousePosition))Fill(r.x,r.y,r.width,r.height,chosen?Gold:Glass);
-                Text((i+1).ToString("00"),31,r.y,35,r.height,15,chosen?Ink:Muted,bold);
-                Text(data.stops[i].name,73,r.y,260,r.height,19,chosen?Ink:Milk,chosen?bold:normal);
-                if((visited&(1<<i))!=0)Circle(new Vector2(346,r.center.y),4,chosen?Ink:Mint,dot);
-                if(GUI.Button(r,GUIContent.none,GUIStyle.none)||Pad16.Press(data.stops[i].name,r))Select(i,true);
-            }
-            SearchBox();
-            Text("© OpenStreetMap contributors  ·  ODbL",28,H-39,345,30,13,Muted);
-            if(Button("−",new Rect(W-131,22,44,42)))zoom=Mathf.Max(.019f,zoom/1.45f);
-            if(Button("+",new Rect(W-79,22,44,42)))zoom=Mathf.Min(1.25f,zoom*1.45f);
-            if(Button("FIT ROUTE",new Rect(W-267,22,128,42)))Select(selection,true);
-            Fill(414,22,422,42,Glass);Center(Pad16.Text("Drag to pan    /    Scroll to zoom    /    Right-click to pin"),414,22,422,42,16,Milk);
-            var s=selection==PinId?previewPin:data.stops[selection];
-            float left=414,top=H-166,width=W-left-32;
-            Fill(left,top,width,136,Ink);
-            Text(s.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength),left+22,top+9,width-387,28,15,Mint,bold);
-            Text(s.name,left+22,top+30,width-387,44,s.name.Length>31?21:29,Milk,bold);
-            Text(Pad16.Text(s.note),left+22,top+70,width-393,57,17,Muted,normal,TextAnchor.MiddleLeft,true);
-            if(Button("SET ROUTE",new Rect(W-380,top+20,154,43),true)){pin=previewPin;Navigate(selection);page=0;}
-            if(Button("GO THERE",new Rect(W-215,top+20,160,43))){pin=previewPin;Jump(selection);Save();}
-            if(Button("GUIDED RIDE",new Rect(W-380,top+73,325,42))){
-                if(walking){player=parked;heading=parkedHeading;walking=false;town.Stream(player,true);}
-                pin=previewPin;Navigate(selection);GuidedRide();page=0;
-            }
-        }
         static int Count(int mask){
             int n=0;for(;mask>0;mask>>=1)n+=mask&1;return n;
         }

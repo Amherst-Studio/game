@@ -104,8 +104,7 @@ namespace Amherst
                 return;
             }
             if(ExtraPage())return;
-            if(page==1)DrawMap();
-            else if(inspecting)InspectPanel();
+            if(inspecting)InspectPanel();
             else Dashboard();
             if(showStats&&page==0)TimingPanel();
         }
