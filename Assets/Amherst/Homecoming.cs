@@ -484,7 +484,7 @@ namespace Amherst
             // The distance of the view follows the speed gently: a crash must not throw the camera forward.
             view19Speed=walking||dt>=.5f?Mathf.Abs(speed):Mathf.Lerp(view19Speed,Mathf.Abs(speed),1-Mathf.Exp(-dt*2.5f));
             float v=view19Speed;
-            float range=walking?3.12f:hood?-1.25f:6.32f+v*.049f;
+            float range=walking?3.12f*StrollRange33:hood?-1.25f:(6.32f+v*.049f)*ChaseRange33;
             var offset=Direction(yaw);
             float civicLook=!walking&&!hood&&Mathf.Abs(player.x+329)<5&&Mathf.Abs(player.y-1609)<7?
                 Mathf.Clamp01(1-Mathf.Abs(Angle(yaw,1.57f))/.77f)*Mathf.Clamp01(1-Mathf.Abs(speed)/3):0;
@@ -504,9 +504,9 @@ namespace Amherst
                 Vector2 q=player-offset*i;
                 if(town.InBuilding(q)){camAt=player-offset*(i-.45f);break;}
             }
-            float lift=walking?1.78f:hood?1.32f:2.18f+v*.018f;
+            float lift=walking?StrollLift33:hood?1.32f:ChaseLift33(2.18f+v*.018f);
             var eye=data.spans.Position(player,floor,lift+pitch)+new Vector3(camAt.x-player.x,0,player.y-camAt.y);
-            eye.y=Mathf.Max(eye.y,data.Height(camAt)+(hood?.64f:1.53f));
+            eye.y=Mathf.Max(eye.y,data.Height(camAt)+(hood?.64f:walking?1.53f:ChaseFloor33));
             eye.y=data.shelter.CameraHeight(camAt,eye.y);
             var look=pivot+offset*(walking?Mathf.Lerp(2.34f,.55f,tight):hood?20:6+v*.13f);
             var ahead=floor;
@@ -514,7 +514,7 @@ namespace Amherst
                 var b=data.spans.At(look);
                 if(b!=null&&!b.Contains(player)&&Mathf.Abs(Vector2.Dot(offset,b.Axis))>.86f)ahead=b;
             }
-            var aim=data.spans.Position(look,ahead,walking?Mathf.Lerp(.61f,1.32f,tight):hood?.95f:.92f);
+            var aim=data.spans.Position(look,ahead,walking?Mathf.Lerp(StrollAim33,1.32f,tight):hood?.95f:ChaseAim33);
             if(walking){eye.y+=floorLift;aim.y+=floorLift;}
             if(walking)OverShoulder(dt,range,tight,ref eye);
             var roof=data.spans.At(camAt);
@@ -605,7 +605,7 @@ namespace Amherst
                     gaze=Mathf.Abs(gaze)>.1f?0:Angle(heading,Heading(new Vector2(662,-1016)-player));
                     pitch=gaze==0?0:.59f;
                 }
-                if(I1Tap(Cmd.Camera)){if(walking)onFootView=!onFootView;else hood=!hood;gaze=pitch=0;}
+                if(I1Tap(Cmd.Camera)){NextView33();gaze=pitch=0;}
                 if(I1Tap(Cmd.Guided)&&!Move10Limp)GuidedRide();
                 if(I1Tap(Cmd.Recover))Recover();
                 if(I1Tap(Cmd.Postcard))StartCoroutine(Postcard());

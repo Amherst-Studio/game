@@ -575,7 +575,7 @@ namespace Amherst
             Valley.RequestHour(13,true);
             yield return ToDoor(i,0);
             bool was=game.Pad16OnFootView;
-            if(!was)yield return Press(Key.C);
+            for(int k=0;k<4&&!game.Pad16OnFootView;k++)yield return Press(Key.C);
             yield return Press(Key.E);
             yield return Settle();
             Check(inside!=null&&game.Rooms19FirstPerson,"first person: in");
@@ -601,7 +601,7 @@ namespace Amherst
             yield return Settle();
             Check(inside==null&&game.Rooms19Walking,"first person: out");
             if(inside!=null){Leave();yield return Settle();}
-            if(!was)yield return Press(Key.C);
+            if(!was)yield return Press(Key.C);      // the next one after first person is the normal view
         }
 
         // In, use the counter and leave with a pad alone.

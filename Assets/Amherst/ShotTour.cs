@@ -200,18 +200,20 @@ namespace Amherst
                     trafficNone=previous;
                     ResetTraffic();
                 }
-            }else if(row.mode=="drive"||row.mode=="seat"){
+            }else if(row.mode=="drive"||row.mode=="seat"||row.mode.StartsWith("drive:")){
                 // The chase camera sits about 6.3 m behind the car.
                 Vector2 ahead=row.eye+look*6.5f;
                 if(LaneNear(ahead,look,out var lane,out float along))Place(lane,along);
                 else Place(data.Snap(ahead),bearing);
+                SetView33(row.mode.StartsWith("drive:")?int.Parse(row.mode.Substring(6)):0);
                 if(row.mode=="seat"){hood=false;cockpit=true;seatFresh=true;CutCamera();}
-            }else if(row.mode=="walk"){
+            }else if(row.mode=="walk"||row.mode.StartsWith("walk:")){
                 Vector2 stand=row.eye+look*3.1f;
                 if(town.Blocked(stand,.3f))stand=row.eye;
                 Place(stand,bearing);
                 ParkAside(row.eye-look*14,look);
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
+                SetView33(row.mode.StartsWith("walk:")?int.Parse(row.mode.Substring(5)):0);
                 Pose(1);
             }else{
                 // Keep the player's car behind the camera so it is not in the picture.

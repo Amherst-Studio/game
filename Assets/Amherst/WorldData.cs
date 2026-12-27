@@ -263,6 +263,7 @@ namespace Amherst
             var ns=(JArray)map["nodes"];
             Winsor.Register(roads[Winsor.Road],ns);
             Aprons.Register(roads[Aprons.Jeffrey],ns);
+            PostsOffRoads();
             nodes=new Vector2[ns.Count]; links=new int[ns.Count][];
             for(int i=0;i<nodes.Length;i++)
             {
