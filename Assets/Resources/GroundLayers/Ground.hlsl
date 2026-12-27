@@ -7,7 +7,6 @@ SAMPLER(sampler_GroundGrass);
 float _GrassStudy, _RoadStudy;
 float _Grass9;   // 1: real blades stand on the turf (Grass9.cs)
 #include "Assets/Resources/GroundLayers/Grass9Turf.hlsl"
-float _Seam13Old; // -noseam13: the glossy, unbroken seal lines
 float _EdgeSoft; // 1: asphalt breaks up into the turf, with a little dirt (EdgeClean.cs)
 
 float GroundHash(float2 p){ float3 a=frac(float3(p.xyx)*.1031); a+=dot(a,a.yzx+33.33); return frac((a.x+a.y)*a.z); }
@@ -93,7 +92,9 @@ void GroundApply(float3 world,float3 facing,float2 uv,UnityTexture2D page0,Unity
     float top=max(tint.r,max(tint.g,tint.b))+.001;
     float green=smoothstep(1.25,1.65,tint.g/(tint.b+.001))*smoothstep(.8,.95,tint.g/(tint.r+.001));
     float water=smoothstep(1.5,1.75,tint.b/(tint.r+.001));
-    float greyish=smoothstep(.9,1.,tint.b/(max(tint.r,tint.g*.97)+.001))*(1.-water);
+    // Paving is grey, soil is brown: worn asphalt in warm tones is still paving. Asking for as much blue as red
+    // laid the woods soil, tufts and all, over downtown streets.
+    float greyish=(1.-smoothstep(.24,.36,(top-min(tint.r,min(tint.g,tint.b)))/top))*(1.-water);
     float wA,wC,wG,wS;
     if(edged){
         wA=paved*(1.-conc)*(1.-grav);
@@ -150,15 +151,14 @@ void GroundApply(float3 world,float3 facing,float2 uv,UnityTexture2D page0,Unity
         // A level line of smooth noise closes on itself: unbroken and glossy, it shone like a contour
         // drawn round a patch when the sun was low. So the seals are ragged with the chippings, stop and
         // start along the patch noise, and stay matt. No extra noise: every road pixel runs this.
-        float fresh13=1.-_Seam13Old;
-        float crack=(1.-smoothstep(wide*.4,wide*1.4,abs(seam+(r-1.)*.022*fresh13-.5)))*smoothstep(.55,.72,GroundNoise(p*.085+9.))*saturate(.03/max(fwidth(seam),.001));
-        crack*=lerp(1.,smoothstep(.3,.55,abs(frac(patch*7.)-.5)*2.),fresh13);
+        float crack=(1.-smoothstep(wide*.4,wide*1.4,abs(seam+(r-1.)*.022-.5)))*smoothstep(.55,.72,GroundNoise(p*.085+9.))*saturate(.03/max(fwidth(seam),.001));
+        crack*=smoothstep(.3,.55,abs(frac(patch*7.)-.5)*2.);
         albedo*=1.-.3*crack*wA;
         float drip=smoothstep(.73,.9,GroundNoise(p*1.9+71.))*smoothstep(.55,.8,GroundNoise(p*.16+2.));
         albedo*=1.-.3*drip*wA;
         // Tyres polish the dark lanes.
         float polish=saturate((.085-GroundLum(tint))*22.);
-        smooth=lerp(smooth,.13+.15*polish+.05*(GroundNoise(p*.9)-.5)+.09*crack*_Seam13Old+.1*drip+.04*mended,wA);
+        smooth=lerp(smooth,.13+.15*polish+.05*(GroundNoise(p*.9)-.5)+.1*drip+.04*mended,wA);
     }
     UNITY_BRANCH if(wC>.004){
         float3 c=GROUND_P(_GroundConcrete,2.6).rgb;

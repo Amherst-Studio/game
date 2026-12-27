@@ -4,6 +4,13 @@ using static Amherst.WorldData;
 
 namespace Amherst
 {
+    public sealed partial class Neighborhood
+    {
+        internal void LifeStopList(List<(Vector2 pole,Vector2 along,int style)> into){
+            foreach(var s in stops)into.Add((s.pole,s.t,s.style));
+        }
+    }
+
     // Cars left along the downtown kerbs. A space is kept only where the asphalt
     // is wide enough that no lane of any street runs through it. Outside downtown
     // the streets of Parking17Plan have them along one side, the lanes moved over.

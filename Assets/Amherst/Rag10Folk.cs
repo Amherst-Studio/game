@@ -31,8 +31,15 @@ namespace Amherst
         void Rag10PreStep(){
             if(!Rag10On)return;
             long began=Stopwatch.GetTimestamp();
-            Rag10Keep();
             Rag10Detect();
+            // Both player and pedestrian dolls have been activated by now.
+            for(int k=0;k<Rag10Live;k++){
+                var r=rag10[k];
+                if(!r.used||!r.loose)continue;
+                var d=r.doll;
+                if(d.body[0].interpolation==RigidbodyInterpolation.Interpolate)continue;
+                for(int i=0;i<d.count;i++)d.body[i].interpolation=RigidbodyInterpolation.Interpolate;
+            }
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
         }
         void Rag10PostStep(){
@@ -246,11 +253,6 @@ namespace Amherst
                 }
             }
             Rag10Life(dt);
-            // Nobody else is stepping physics: the parked or walking case.
-            if(!motoring&&!crash8Built&&Rag10Loose){
-                rag10Banked+=Mathf.Min(dt,.066f);
-                while(rag10Banked>=Step){rag10Banked-=Step;Rag10PreStep();Physics.Simulate(Step);Rag10PostStep();}
-            }
             rag10FrameTicks+=Stopwatch.GetTimestamp()-began;
         }
         void Rag10Life(float dt){
@@ -282,9 +284,22 @@ namespace Amherst
             Rag10End(r);
         }
         // Posing in place of the walk, for someone who is down or getting up.
+        // Keep the settled pose for getting up. While loose, draw the
+        // interpolated transforms without changing the joint solver's samples.
+        void P1DrawDoll(Rag10Body r){
+            if(!r.loose){Rag10Pose(r);return;}
+            var d=r.doll;
+            var hips=d.body[0].transform.position;
+            d.root.position=new Vector3(hips.x,Mathf.Min(hips.y-.1f,Rag10Ground(hips)),hips.z);
+            for(int k=0;k<d.count;k++){
+                int i=d.order[k];
+                d.bone[i].rotation=d.body[i].transform.rotation*d.rest[i];
+                if(i==0)d.hips.position=hips;
+            }
+        }
         void Rag10Down(Folk f,float dt){
             var r=f.rag;
-            if(!r.rising){Rag10Pose(r);return;}
+            if(!r.rising){P1DrawDoll(r);return;}
             if(!Rag10Rising(r,dt))return;
             var p=r.doll.hips.position;
             f.map=new Vector2(p.x,-p.z);
@@ -299,10 +314,9 @@ namespace Amherst
         // Cost and limb speeds, once a frame after posing.
         void Rag10Late(){
             if(!Rag10On)return;
-            rag10Alpha=Mathf.Clamp01((motoring?bankedTime:crash8Built?crash8Banked:rag10Banked)/Step);
             for(int i=0;i<Rag10Live;i++){
                 var r=rag10[i];
-                if(r.used&&r.folk==null){if(r.rising)Rag10Rising(r,Valley.Dt);else Rag10Pose(r);}
+                if(r.used&&r.folk==null){if(r.rising)Rag10Rising(r,Valley.Dt);else P1DrawDoll(r);}
             }
             rag10Ticks+=rag10FrameTicks;rag10Frames++;
             if(rag10FrameTicks>rag10Worst&&Rag10Count()>0)rag10Worst=rag10FrameTicks;

@@ -71,14 +71,5 @@ namespace Amherst {
             if(eastShell.activeSelf!=show)eastShell.SetActive(show);
             if(eastNear.activeSelf!=live)eastNear.SetActive(live);
         }
-        void DrawEastGround(RenderParams args){
-            if(!eastShell.activeSelf||eastNear.activeSelf)return;
-            var mesh=eastPaving[eastGrid];
-            if(!GeometryUtility.TestPlanesAABB(planes,mesh.bounds))return;
-            args.material=fronts[8];
-            Graphics.RenderMesh(args,mesh,8,Matrix4x4.identity);
-            args.material=fronts[22];
-            Graphics.RenderMesh(args,mesh,22,Matrix4x4.identity);
-        }
     }
 }

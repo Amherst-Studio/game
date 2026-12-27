@@ -9,6 +9,16 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        Texture2D CaptureView(){
+            if(auditTarget==null)return ScreenCapture.CaptureScreenshotAsTexture();
+            var restore=RenderTexture.active;
+            var image=new Texture2D(auditTarget.width,auditTarget.height,TextureFormat.RGB24,false);
+            RenderTexture.active=auditTarget;
+            image.ReadPixels(new Rect(0,0,auditTarget.width,auditTarget.height),0,0,false);
+            RenderTexture.active=restore;
+            return image;
+        }
+
         readonly int[] tour={1,2,3,4,5,9,10,11,12,13,14,15,0};
         readonly string[] chapters={"A day at Puffer’s","School days","West on Route 9","Still waters","Home again"};
         readonly int[] ends={1,4,7,12,13};

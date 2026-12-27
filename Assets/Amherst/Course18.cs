@@ -10,7 +10,7 @@ namespace Amherst
 {
     // -amherstTest -detail -course18Probe [-course18 coupe,gt,street3,traffic,doors,pictures]: every car on one short course
     // on the test pad (start, brake, turn, kerb, reverse, hit, get free), then the town's traffic as it moves.
-    // One line of numbers and PASS or FAIL per car. -noride18 gives every car the player's numbers, as before.
+    // One line of numbers and PASS or FAIL per car.
     public sealed partial class Homecoming
     {
         int course18Pass,course18Fail;

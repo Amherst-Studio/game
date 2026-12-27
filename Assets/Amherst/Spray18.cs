@@ -10,8 +10,6 @@ namespace Amherst
     // Rain, splashes, sparks, glass bits, smoke, dust and steam with Unity's Particle System and URP's own particle
     // shaders (workspace issue 119). All systems are made once behind the opening card and used again and again.
     // Every module is set here, on or off: nothing depends on Unity's default values.
-    //   -gfxTune spray18=0      the old rain and the old bits
-    //   -gfxTune sprayRain18=.3 lighter rain (1 is normal, 2 the most)
     internal sealed class Spray18
     {
         const float RainLife=.6f,RainWide=28,RainHigh=11,RainMost=2460;     // as many drops to the cubic metre as before
@@ -41,7 +39,7 @@ namespace Amherst
             foreach(string name in new[]{"Rain","Splash","Sparks","Glass","CrashDust","Steam","TyreSmoke","TyreDust","TyreSpray"}){
                 var ink=Resources.Load<Material>("Spray18/"+name);
                 if(ink&&ink.shader&&ink.shader.isSupported)continue;
-                Debug.LogWarning("AMHERST spray18 has no material "+name+", the old effects stay");
+                Debug.LogError("AMHERST missing or unsupported Spray18 material "+name);
                 Object.Destroy(shard);
                 return null;
             }
@@ -175,7 +173,6 @@ namespace Amherst
         }
         ParticleSystem Splash(out Material ink){
             var ps=New("Rain splashes","Splash",512,out var look,out ink);
-            Store22.Particle(ink,"Splash");
             var main=ps.main;main.startLifetime=Between(.15f,.25f);main.startSize=Between(.05f,.1f);
             var size=ps.sizeOverLifetime;size.enabled=true;size.separateAxes=false;size.size=Over(t=>.45f+.55f*Mathf.Sqrt(t));
             var colour=ps.colorOverLifetime;colour.enabled=true;colour.color=Fade(0,.9f, .3f,.8f, 1,0);
@@ -238,8 +235,15 @@ namespace Amherst
             sheet.animation=ParticleSystemAnimationType.SingleRow;sheet.rowMode=ParticleSystemAnimationRowMode.Random;
             sheet.timeMode=ParticleSystemAnimationTimeMode.Lifetime;sheet.frameOverTime=0;sheet.startFrame=0;sheet.cycleCount=1;
             sheet.uvChannelMask=UVChannelFlags.UV0;
-            // The replacement puffs are individual sprites. Keep the atlas only for stock materials.
-            if(Store22.Particle(ink,material))sheet.enabled=false;
+            if(Store22.Puff(ink,material,out int across,out int down)){
+                // One puff over its whole life. The first frames are a hard little ball, so it starts a little later.
+                bool smoke=across==5;
+                sheet.numTilesX=across;sheet.numTilesY=down;sheet.animation=ParticleSystemAnimationType.WholeSheet;
+                sheet.frameOverTime=new ParticleSystem.MinMaxCurve(1,AnimationCurve.Linear(0,smoke?.24f:0,1,smoke?.86f:.99f));
+                // It dissolves by itself: only soften the start and the end. A frame leaves room around the puff.
+                colour.color=smoke?Fade(0,0, .08f,1, .6f,1, 1,0):Fade(0,0, .08f,1, .5f,.8f, 1,0);
+                size.size=Over(t=>1.5f*(1+(grow-1)*Mathf.Sqrt(t)));
+            }
             if(curl>0){
                 var noise=ps.noise;
                 noise.enabled=true;noise.separateAxes=false;noise.strength=curl;noise.frequency=.6f;noise.scrollSpeed=.2f;noise.damping=true;
@@ -261,9 +265,6 @@ namespace Amherst
             if(!ps.isStopped||ps.particleCount>0)ps.Stop(false,ParticleSystemStopBehavior.StopEmittingAndClear);
         }
         static void Quiet(ParticleSystem[] all){foreach(var ps in all)Quiet(ps);}
-        static int Alive(ParticleSystem[] all){int n=0;foreach(var ps in all)n+=ps.particleCount;return n;}
-        internal int CrashAlive=>Alive(crash);
-        internal int TyreAlive=>Alive(tyre);
         internal void CrashOff()=>Quiet(crash);
         internal void TyreOff()=>Quiet(tyre);
         internal void RainOff(){Quiet(rain);Quiet(splash);started=false;owed=0;}
@@ -315,7 +316,6 @@ namespace Amherst
             var module=rain.trigger;module.enabled=on;
         }
         internal void Rain(Camera lens,float wet,float dt,bool seated,SolarShelter shelter){
-            float strength=wet*Mathf.Clamp(G15.Get("sprayRain18",1),0,2);
             if(wet<=0&&rain.particleCount==0&&splash.particleCount==0){RainOff();return;}
             bool still=dt<=0;
             Hold(rain,still);Hold(splash,still);
@@ -326,10 +326,9 @@ namespace Amherst
                 rainInk.SetVector(NearFade,seated?new Vector4(1.5f,1/1.7f,0,0):new Vector4(.85f,1/2.15f,0,0));
             }
             // Drops and splashes are not lit, so they follow the hour as the old rain did.
-            bool boost=!Valley.Off("wetstreets");
             float night=Valley.Night;
-            var colour=new Color(.61f,.73f,.88f)*Mathf.Lerp(1,boost?.3f:.13f,night);
-            colour.a=Mathf.Lerp(.65f,.42f,night)*(boost?1.7f:1);
+            var colour=new Color(.61f,.73f,.88f)*Mathf.Lerp(1,.3f,night);
+            colour.a=Mathf.Lerp(.65f,.42f,night)*1.7f;
             rainInk.SetColor(BaseColor,colour.gamma);
             colour.a*=.6f;
             splashInk.SetColor(BaseColor,colour.gamma);
@@ -343,12 +342,12 @@ namespace Amherst
             // A drop lives .6 s. In a fast car the box runs ahead, so that the drops are round the camera halfway through their life.
             var lead=Vector3.ClampMagnitude(new Vector3(drive.x,0,drive.z)*(RainLife*.5f),RainWide*.45f);
             rain.transform.position=eye+lead+Vector3.up*4.5f;
-            var emission=rain.emission;emission.rateOverTimeMultiplier=RainMost/RainLife*strength;
+            var emission=rain.emission;emission.rateOverTimeMultiplier=RainMost/RainLife*wet;
             if(jump&&wet>.2f){rain.Simulate(RainLife,false,true,true);rain.Play(false);}   // a new place starts with rain in the air
 
             shelter.Near(eye);
             KeepDry(eye+lead,shelter);
-            Splashes(lens.transform,eye,strength,dt,shelter);
+            Splashes(lens.transform,eye,wet,dt,shelter);
         }
         // Solar roofs: the surveyed planes of SolarShelter say what is dry, as before. The drops are read back
         // only while one of those roofs is near.
@@ -387,13 +386,13 @@ namespace Amherst
         // What a particle can land on: the ground and roads, and what stands on them.
         internal const int GroundSpray18=1|1<<Solid8Layer;
         Spray18 kitSpray18;
-        bool warmSpray18,crashWasSpray18,tyreWasSpray18;
-        bool OnSpray18=>kitSpray18!=null&&New18.On(New18.Spray);
+        bool warmSpray18;
+        bool OnSpray18=>!Valley.Headless&&kitSpray18!=null;
 
         void InitSpray18(){
             if(Valley.Headless)return;
             try{kitSpray18=Spray18.Make(Crash8Chips());}
-            catch(Exception e){Debug.LogWarning("AMHERST spray18 failed, the old effects stay: "+e);}
+            catch(Exception e){Debug.LogError("AMHERST spray18 failed: "+e);}
         }
         void DisposeSpray18(){kitSpray18?.Dispose();kitSpray18=null;}
         // What was drawn behind the opening card is taken away again.
@@ -401,44 +400,25 @@ namespace Amherst
             if(!warmSpray18||!ready)return;
             warmSpray18=false;kitSpray18.AllOff();
         }
-        // Each of these answers whether the new way draws. If not, it has put its particles away.
-        bool RainSpray18(float dt){
-            if(kitSpray18==null)return false;
+        void RainSpray18(float dt){
+            if(!OnSpray18)return;
             CoolSpray18();
-            if(!OnSpray18){kitSpray18.RainOff();return false;}
             kitSpray18.RainCar(chassis,crash8CabinBox);
             kitSpray18.Rain(lens,rain,dt,SeatView||aboard14&&!chase14,data.shelter);
-            return true;
         }
-        bool CrashFrameSpray18(float dt){
-            if(kitSpray18==null)return false;
+        void CrashFrameSpray18(float dt){
             CoolSpray18();
-            bool on=OnSpray18;
-            if(on&&!crashWasSpray18&&ready)Array.Clear(crash8Bits,0,crash8Bits.Length);
-            crashWasSpray18=on;
-            if(!on){kitSpray18.CrashOff();return false;}
             kitSpray18.Soft(DepthSpray18);
             kitSpray18.HoldCrash(dt<=0);
-            crash8Alive=kitSpray18.CrashAlive;
-            return true;
         }
-        bool CrashSpray18(int kind,Vector3 at,Vector3 velocity,float size,float life){
-            if(!OnSpray18)return false;
+        void Crash8Emit(int kind,Vector3 at,Vector3 velocity,float size,float life){
             if(!ready&&!warmSpray18){warmSpray18=true;kitSpray18.Warm(at);}
             kitSpray18.Crash(kind,at,velocity,size,life);
-            return true;
         }
-        bool TyreFrameSpray18(float dt){
-            if(kitSpray18==null)return false;
+        void TyreFrameSpray18(float dt){
             CoolSpray18();
-            bool on=OnSpray18;
-            if(on&&!tyreWasSpray18)Array.Clear(drive10Bits,0,drive10Bits.Length);
-            tyreWasSpray18=on;
-            if(!on){kitSpray18.TyreOff();return false;}
             kitSpray18.Soft(DepthSpray18);
             kitSpray18.HoldTyre(dt<=0);
-            drive10Alive=kitSpray18.TyreAlive;
-            return true;
         }
         bool DepthSpray18=>bounceLight&&bounceLight.enabled.value||
             gfx15Mirror&&gfx15Mirror.mode.value!=ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled;

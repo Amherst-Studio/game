@@ -10,13 +10,17 @@ namespace Amherst
         Rigidbody chassis;
         readonly WheelCollider[] tires=new WheelCollider[4];
         bool motoring,braking,serviceSteps;
-        float bankedTime,throttle,steerDegrees,reverseDelay;
+        float throttle,steerDegrees,reverseDelay;
         float rackDirection,rackAge,wheelbase,halfTrackRatio;
         const float Step=.01f;
         void CreateChassis(){
-            Physics.simulationMode=SimulationMode.Script;
+            Physics.simulationMode=SimulationMode.FixedUpdate;
+            Time.fixedDeltaTime=Step;
+            Time.maximumDeltaTime=.066f;
+            StartCoroutine(P1AfterPhysics());
             var go=new GameObject("Valley GT · four wheel suspension");
             chassis=go.AddComponent<Rigidbody>();
+            chassis.interpolation=RigidbodyInterpolation.Interpolate;
             chassis.isKinematic=true;chassis.mass=1490;
             chassis.angularDamping=1.54f;chassis.linearDamping=.018f;
             var shell=go.AddComponent<BoxCollider>();
@@ -47,8 +51,10 @@ namespace Amherst
                 chassis.linearVelocity=chassis.angularVelocity=Vector3.zero;
                 chassis.isKinematic=true;chassis.gameObject.SetActive(false);
             }
+            p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
             Drive10Rest();
-            motoring=braking=false;bankedTime=steerDegrees=steering=throttle=reverseDelay=0;
+            motoring=braking=false;steerDegrees=steering=throttle=reverseDelay=0;
+            if(crash8Scripted)P1ProbeDriving();
         }
         void Engage(){
             Tune18Fit();
@@ -59,10 +65,12 @@ namespace Amherst
             wheelbase=.5f*(right.z+left.z-tires[2].transform.localPosition.z-tires[3].transform.localPosition.z);
             halfTrackRatio=.5f*(right.x-left.x)/wheelbase;
             rackDirection=rackAge=0;
-            chassis.transform.SetPositionAndRotation(data.spans.Position(player,floor,.018f),data.spans.Rotation(player,heading,floor));
             chassis.gameObject.SetActive(true);chassis.isKinematic=false;
-            chassis.linearVelocity=chassis.transform.forward*speed;
+            chassis.position=data.spans.Position(player,floor,.018f);
+            chassis.rotation=data.spans.Rotation(player,heading,floor);
+            chassis.linearVelocity=chassis.rotation*Vector3.forward*speed;
             motoring=true;Physics.SyncTransforms();
+            if(crash8Scripted)P1ProbeDriving();
         }
         // A narrow section of service drive 3438 crosses the detailed
         // blacktop. Resolve coarse verge samples against the actual paved
@@ -86,6 +94,8 @@ namespace Amherst
             float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):Mathf.Lerp(rack[3],rack[4],rackAge*10);
             steering=Mathf.MoveTowards(steering,turn,Step*rate);
             float limit=Mathf.Clamp(Mathf.Atan(wheelbase*tune18.SteerGain/(v*v+tune18.SteerSoft))*Mathf.Rad2Deg+tune18.SteerExtra,tune18.SteerMin,tune18.SteerMax);
+            // At speed the lock above ends well short of what the tyres hold: let the wheels turn further.
+            limit=Mathf.Min(limit*Mathf.Lerp(1,drive10Turn,Mathf.SmoothStep(0,1,(v-12)/20)),tune18.SteerMax);
             steerDegrees=limit*steering;
             Drive10Assist(limit);
 
@@ -119,17 +129,77 @@ namespace Amherst
             float bleed=Mathf.InverseLerp(grip.extremumSlip*.9f,grip.asymptoteSlip,slip);
             return Mathf.Min(demand,capacity)*Mathf.SmoothStep(1,0,bleed);
         }
-        void Motor(float dt,float gas,float turn,bool handbrake){
+        // Keep each press until one step consumes it. A held control then uses
+        // the latest frame sample, including on subsequent steps in that frame.
+        sealed class P1Control {
+            readonly System.Collections.Generic.Queue<float> presses=new System.Collections.Generic.Queue<float>();
+            float held;
+            public void Sample(float value,bool pulse){
+                if(value!=0&&(pulse||held*value<=0))presses.Enqueue(value);
+                held=pulse?0:value;
+            }
+            public float Take()=>presses.Count>0?presses.Dequeue():held;
+            public void Clear(){held=0;presses.Clear();}
+        }
+        readonly P1Control p1Gas=new P1Control(),p1Turn=new P1Control(),p1Hand=new P1Control();
+        float p1Along;
+        bool p1Driving,p1Idle;
+
+        // Sample after menu and slow-motion updates. A multiplayer menu
+        // leaves the shared world running, just as in Homecoming.Update.
+        float p1ResumeScale;
+        void LateUpdate(){
+            if(!ready||coop16ServerOn)return;
+            if((page!=0||typing)&&!Coop16Runs||World16Frozen){
+                if(Time.timeScale>0){
+                    p1ResumeScale=Time.timeScale;
+                    Time.timeScale=0;
+                }
+            }else P1Resume();
+        }
+        void OnDisable()=>P1Resume();
+        void P1Resume(){
+            if(p1ResumeScale<=0)return;
+            if(Time.timeScale==0)Time.timeScale=p1ResumeScale;
+            p1ResumeScale=0;
+        }
+        void FixedUpdate(){
+            if(!ready||coop16ServerOn||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
+            p1Driving=motoring;
+            if(p1Driving)P1Forces(p1Gas.Take(),p1Turn.Take(),p1Hand.Take()!=0);
+            else if(P1LooseBodies()){
+                p1Idle=true;
+                if(crash8Built)Crash8CarsStep(false);
+                Rag10PreStep();
+            }
+        }
+        System.Collections.IEnumerator P1AfterPhysics(){
+            var step=new WaitForFixedUpdate();
+            while(true){
+                yield return step;
+                if(p1Driving){
+                    p1Driving=false;
+                    P1FinishDrive();
+                }else if(p1Idle){
+                    p1Idle=false;
+                    Rag10PostStep();
+                }
+            }
+        }
+        void P1Drive(float gas,float turn,bool handbrake,bool gasPulse,bool turnPulse,bool handTap){
             if(!motoring){
                 if(gas==0&&Mathf.Abs(speed)<.05f)return;
                 Engage();
             }
-            bankedTime+=dt;
-            while(bankedTime>=Step){
-                bankedTime-=Step;Smooth19Keep();
+            p1Gas.Sample(gas,gasPulse);
+            p1Turn.Sample(turn,turnPulse);
+            p1Hand.Sample(handbrake||handTap?1:0,handTap);
+        }
+        void P1Forces(float gas,float turn,bool handbrake){
                 var rot=chassis.rotation;
                 Vector3 velocity=chassis.linearVelocity;
                 float u=Vector3.Dot(velocity,rot*Vector3.forward),v=Mathf.Abs(u);
+                p1Along=u;
                 SteerRack(turn,v);
                 bool opposite=gas*u<-.12f;
                 if(opposite)reverseDelay=.21f;
@@ -152,7 +222,7 @@ namespace Amherst
                 for(int i=0;i<4&&!Drive10On;i++){
                     var tire=tires[i];
                     bool front=i<2;
-                    var pos=tire.transform.position;
+                    var pos=chassis.position+rot*tire.transform.localPosition;
                     var patch=town.Tile(new Vector2(pos.x,-pos.z));
                     Color32 c=patch?.At(new Vector2(pos.x,-pos.z))??default;
                     bool loose=floor==null&&LooseGround(new Vector2(pos.x,-pos.z),c);
@@ -167,37 +237,35 @@ namespace Amherst
                 chassis.AddForce(-velocity*(row.Drag*velocity.magnitude),ForceMode.Force);
                 Crash8PreStep();
                 if(Drive10On)Drive10Step(torque,brake,handbrake,opposite,gas,turn);
-                Physics.Simulate(Step);
+        }
+        void P1FinishDrive(){
+                float u=p1Along;
                 Crash8PostStep();
                 if(Drive10On)Drive10After();
                 var p=chassis.position;var dir=chassis.rotation*Vector3.forward;
                 // Standing on its nose or tail the body has no bearing of its own.
-                float nose=Crash8On&&dir.x*dir.x+dir.z*dir.z<.1f?heading:Mathf.Atan2(dir.x,dir.z);
+                float nose=dir.x*dir.x+dir.z*dir.z<.1f?heading:Mathf.Atan2(dir.x,dir.z);
                 Vector2 candidate=new Vector2(p.x,-p.z);
                 // The streamed collision mesh supplies the road. Preserve the
                 // footprint and shoreline masks for buildings and deep water.
                 if(drive10OnPad){
                     // Probe test pad, above the map: no map rules.
-                }else if(Crash8On){
+                }else{
                     // The solver owns the hit; the map rules push out, and only
                     // a person ahead still stops the car short.
                     int verdict=Crash8Judge(candidate,nose,u);
-                    if(verdict==1)continue;
+                    if(verdict==1)return;
                     if(verdict==2){
-                        if(ImpactHandled(candidate,nose,u))continue;
+                        if(ImpactHandled(candidate,nose,u))return;
                         speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                     }
-                }else if(BridgeBarrier(candidate,.94f)||BridgeBarrier(candidate+Direction(nose)*(u<0?-1.83f:1.92f),.82f)||town.Blocked(candidate+Direction(nose)*(u<0?-1.83f:1.92f),.82f)||town.Blocked(candidate,.91f)||DriveBarred(candidate,nose,u)){
-                    if(ImpactHandled(candidate,nose,u))continue;
-                    speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                 }
-                if(p.y<data.Height(candidate)-1.2f||!Crash8On&&Vector3.Dot(chassis.transform.up,Vector3.up)<.31f){
+                if(p.y<data.Height(candidate)-1.2f){
                     Recover();return;
                 }
                 player=candidate;heading=nose;Layer();
                 speed=Vector3.Dot(chassis.linearVelocity,dir);
                 StepHooks();
-            }
         }
     }
 }

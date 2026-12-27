@@ -203,7 +203,7 @@ namespace Amherst {
             for(int i=0;i<4;i++){
                 var hub=coupeWheels[i];
                 if(motoring){
-                    tires[i].GetWorldPose(out var wheel,out var rotation);Smooth19Wheel(ref wheel,ref rotation);hub.SetPositionAndRotation(wheel,rotation);
+                    tires[i].GetWorldPose(out var wheel,out var rotation);P1Wheel(ref wheel,ref rotation);hub.SetPositionAndRotation(wheel,rotation);
                     if(coupeCarriers[i]){
                         var up=car.up;
                         var forward=Vector3.Cross(rotation*Vector3.right,up);

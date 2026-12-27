@@ -69,8 +69,9 @@ namespace Amherst {
             }
             Resources.UnloadAsset(file);
             // Alpha-blend the sky reflection with the dots instead of preserving full windshield highlights.
-            shelterPane=Valley.Off("shelterglass")||Valley.Off("townglass")
-                ?TownPane.Clear():new Material(Resources.Load<Material>("ShelterGlass"));
+            var pane=Resources.Load<Material>("ShelterGlass");
+            if(!pane)throw new MissingReferenceException("AMHERST missing ShelterGlass material");
+            shelterPane=new Material(pane);
             shelterPane.SetFloat("_Cull",0);
             shelterPane.SetColor("_BaseColor",Color.white);
             shelterPane.SetTexture("_BaseMap",ShelterDots());
