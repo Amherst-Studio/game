@@ -32,7 +32,8 @@ namespace Amherst
             Debug.Log((ok?"PROBE PASS shelter28 ":"PROBE FAIL shelter28 ")+what+" "+numbers);
         }
         static IEnumerator Shelter28Wait(float seconds){
-            for(float t=0;t<seconds;t+=Mathf.Min(.05f,Time.deltaTime))yield return null;
+            // The phone map pauses the game: count real time then.
+            for(float t=0;t<seconds;t+=Mathf.Min(.05f,Time.timeScale>0?Time.deltaTime:Time.unscaledDeltaTime))yield return null;
         }
         void Shelter28Stick(Vector2 left,params GamepadButton[] held){
             var state=new GamepadState{leftStick=left};
