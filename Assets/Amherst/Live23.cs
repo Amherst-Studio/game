@@ -517,6 +517,7 @@ namespace Amherst
             }
             // The others may still be on the road when the player is in: points go by the order at the end.
             bool standingsDue;
+            internal bool Settled=>!standingsDue;
             void Standings(){
                 standingsDue=false;
                 for(int i=0;i<Cars;i++){
