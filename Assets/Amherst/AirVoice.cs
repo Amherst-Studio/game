@@ -2,7 +2,7 @@ using System;
 
 namespace Amherst
 {
-    // The air of the town: wind, leaves, a distant road, voices, water, crickets, rain and birds.
+    // Local bird calls. TownSound supplies the ambient beds.
     public sealed class AirVoice
     {
         public const int Species=9;
@@ -34,37 +34,12 @@ namespace Amherst
         readonly Bird[] birds=new Bird[8];
         readonly Svf[] wood=new Svf[8];
 
-        struct Cricket{public float hz,period,clock,phase,gl,gr,level,pulse;public int pulses;}
-        readonly Cricket[] crickets=new Cricket[7];
-        struct Talker{public float env,target,clock,gl,gr;public Svf voice;}
-        readonly Talker[] talkers=new Talker[6];
-        struct Drop{public float env,phase,step,gl,gr,decay,attack;}
-        readonly Drop[] drops=new Drop[10];
-        int nextDrop;
-
         readonly int rate;
         readonly AudioState s;
-        Noise nl,nr,odd;
-        float wind,gust,leaves,traffic,murmur,lap,lapPan,falls,fallsPan,cricket,rain,rainNear,indoor,cutoff=16000,air=1,time;
-        float windL,windL2,windR,windR2,humL,humL2,humR,humR2,brownL,brownR,leafL,leafR,leafTL,leafTR,leafClock,
-            lapL,lapR,fallL,fallL2,fallR,fallR2,rainHi,rainLo,rainHiR,rainLoR,cabL,cabR;
-        Svf rustleL,rustleR;
-
+        Noise odd;
+        float cutoff=16000,air=1,cabL,cabR;
         public AirVoice(int rate,AudioState state,int seed){
-            this.rate=rate;s=state;nl=new Noise(seed*5);nr=new Noise(seed*5+1);odd=new Noise(seed*5+2);
-            rustleL.Set(3600,.8f,rate);rustleR.Set(4300,.8f,rate);
-            for(int i=0;i<crickets.Length;i++){
-                ref var c=ref crickets[i];
-                c.hz=4150+900*Valley.Hash01(i,seed);c.period=.55f+.8f*Valley.Hash01(i,seed+1);c.clock=c.period*Valley.Hash01(i,seed+2);
-                c.pulses=3+(int)(Valley.Hash01(i,seed+3)*2.99f);
-                float pan=((i*2+1f)/crickets.Length-1)*.95f;MixBus.Pan(i%2==0?pan:-pan,out c.gl,out c.gr);
-                c.level=.35f+.65f*Valley.Hash01(i,seed+4);
-            }
-            for(int i=0;i<talkers.Length;i++){
-                ref var v=ref talkers[i];
-                v.voice.Set(330+170*i+90*Valley.Hash01(i,seed+5),4.5f,rate);
-                MixBus.Pan(-.85f+1.7f*((i*5+2)%6)/5f,out v.gl,out v.gr);
-            }
+            this.rate=rate;s=state;odd=new Noise(seed*5+2);
         }
         // Main thread.
         public void Sing(int kind,float gain,float pan,float pitch,float distance){
@@ -125,115 +100,10 @@ namespace Amherst
         }
         static float Ease(float from,float to,float k)=>from+(to-from)*k;
         public void Render(float[] left,float[] right,int n){
-            float dt=(float)n/rate,k=1-(float)Math.Exp(-dt/.6f),kq=1-(float)Math.Exp(-dt/.12f);
-            float w0=wind,le0=leaves,tr0=traffic,mu0=murmur,la0=lap,fa0=falls,cr0=cricket,ra0=rain,rn0=rainNear,ai0=air;
-            wind=Ease(wind,s.wind,k);gust=Ease(gust,s.gust,kq);leaves=Ease(leaves,s.leaves,k);traffic=Ease(traffic,s.traffic,k);
-            murmur=Ease(murmur,s.murmur,k);lap=Ease(lap,s.lap,k);lapPan=Ease(lapPan,s.lapPan,kq);falls=Ease(falls,s.falls,k);fallsPan=Ease(fallsPan,s.fallsPan,kq);
-            cricket=Ease(cricket,s.crickets,k);rain=Ease(rain,s.rain,k);rainNear=Ease(rainNear,s.rainNear,k);indoor=Ease(indoor,s.indoor,kq);
+            float kq=1-(float)Math.Exp(-(double)n/(rate*.12)),ai0=air,inv=1f/n;
             cutoff=Ease(cutoff,s.cutoff,kq);air=Ease(air,s.air,kq);
+            float aCab=Dsp.Coef(cutoff,rate);
             Take();
-            time+=dt;
-            float sway=.62f+.55f*gust+.12f*Dsp.Sin(time*.11f);
-            float sway2=.62f+.55f*gust+.12f*Dsp.Sin(time*.083f+.4f);
-            float aWind=Dsp.Coef(170+330*gust,rate),aHum=Dsp.Coef(210,rate),aBrown=Dsp.Coef(45,rate),aFall=Dsp.Coef(2600,rate),aFallLow=Dsp.Coef(320,rate);
-            float aLap=Dsp.Coef(820,rate),aLeaf=Dsp.Coef(9,rate),aRainHi=Dsp.Coef(6500,rate),aRainLo=Dsp.Coef(650,rate),aCab=Dsp.Coef(cutoff,rate);
-            // Slow swells as far traffic comes and goes, out of step between the ears.
-            float swellL=.7f+.22f*Dsp.Sin(time*.071f)+.14f*Dsp.Sin(time*.163f+.3f),swellR=.7f+.22f*Dsp.Sin(time*.071f+.19f)+.14f*Dsp.Sin(time*.127f+.7f);
-            float lapWaveL=.5f+.5f*Dsp.Sin(time*.47f),lapWaveR=.5f+.5f*Dsp.Sin(time*.39f+.4f);
-            MixBus.Pan(fallsPan,out float fpl,out float fpr);
-            MixBus.Pan(lapPan,out float lpl,out float lpr);
-            leafClock-=dt;
-            if(leafClock<=0){leafClock=.05f+.09f*odd.Unit();float a=odd.Unit(),b=odd.Unit();leafTL=a*a*1.6f;leafTR=b*b*1.6f;}
-            for(int j=0;j<talkers.Length;j++){
-                ref var v=ref talkers[j];
-                v.clock-=dt;
-                if(v.clock<=0){v.clock=.09f+.2f*odd.Unit();float a=odd.Unit();v.target=a<.3f?0:a*a;}
-            }
-            float dropRate=(14+110*rain)*rainNear/rate;
-            float inv=1f/n;
-            float aTalk=Dsp.Coef(7,rate);
-            int chorus=Math.Min(crickets.Length,(int)s.cricketCount);
-            for(int i=0;i<n;i++){
-                float f=(i+1)*inv;
-                float wl=nl.White(),wr=nr.White();
-                windL+=(wl-windL)*aWind;windL2+=(windL-windL2)*aWind;
-                windR+=(wr-windR)*aWind;windR2+=(windR-windR2)*aWind;
-                float wg=(w0+(wind-w0)*f)*.62f;
-                float l=windL2*wg*sway,r=windR2*wg*sway2;
-                float lg=(le0+(leaves-le0)*f)*.17f;
-                leafL+=(leafTL-leafL)*aLeaf*.12f;leafR+=(leafTR-leafR)*aLeaf*.12f;
-                if(lg>.0001f){
-                    l+=rustleL.Band(wl)*lg*(.25f+leafL)*sway;
-                    r+=rustleR.Band(wr)*lg*(.25f+leafR)*sway2;
-                }
-                float tg=tr0+(traffic-tr0)*f;
-                if(tg>.0001f){
-                    humL+=(wr-humL)*aHum;humL2+=(humL-humL2)*aHum;brownL+=(wr-brownL)*aBrown;
-                    humR+=(wl-humR)*aHum;humR2+=(humR-humR2)*aHum;brownR+=(wl-brownR)*aBrown;
-                    l+=(humL2*.22f+brownL*.28f)*tg*swellL;r+=(humR2*.22f+brownR*.28f)*tg*swellR;
-                }
-                float mg=mu0+(murmur-mu0)*f;
-                if(mg>.0001f){
-                    for(int j=0;j<talkers.Length;j++){
-                        ref var v=ref talkers[j];
-                        v.env+=(v.target-v.env)*aTalk*.1f;
-                        float x=v.voice.Band(j%2==0?wl:wr)*v.env*mg*.085f;
-                        l+=x*v.gl;r+=x*v.gr;
-                    }
-                }
-                float pg=la0+(lap-la0)*f;
-                if(pg>.0001f){
-                    lapL+=(wl-lapL)*aLap;lapR+=(wr-lapR)*aLap;
-                    l+=lapL*pg*.20f*lpl*lapWaveL*lapWaveL*1.4f;r+=lapR*pg*.20f*lpr*lapWaveR*lapWaveR*1.4f;
-                }
-                float fg=fa0+(falls-fa0)*f;
-                if(fg>.0001f){
-                    fallL+=(wl-fallL)*aFall;fallL2+=(wl-fallL2)*aFallLow;fallR+=(wr-fallR)*aFall;fallR2+=(wr-fallR2)*aFallLow;
-                    l+=(fallL*.22f+fallL2*.55f)*fg*fpl;r+=(fallR*.22f+fallR2*.55f)*fg*fpr;
-                }
-                float cg=cr0+(cricket-cr0)*f;
-                if(cg>.0001f){
-                    for(int j=0;j<chorus;j++){
-                        ref var c=ref crickets[j];
-                        c.clock+=1f/rate;
-                        if(c.clock>=c.period)c.clock-=c.period;
-                        float u=c.clock*28;
-                        if(u<c.pulses){
-                            float frac=u-(int)u;
-                            if(frac<.55f){
-                                c.phase+=c.hz/rate;if(c.phase>=1)c.phase-=1;
-                                float e=Dsp.Sin(frac*(.5f/.55f));
-                                float x=Dsp.Sin(c.phase)*e*cg*c.level*.042f;
-                                l+=x*c.gl;r+=x*c.gr;
-                            }
-                        }
-                    }
-                }
-                float rg=ra0+(rain-ra0)*f;
-                if(rg>.0001f){
-                    rainHi+=(wl-rainHi)*aRainHi;rainLo+=(wl-rainLo)*aRainLo;
-                    rainHiR+=(wr-rainHiR)*aRainHi;rainLoR+=(wr-rainLoR)*aRainLo;
-                    l+=(rainHi-rainLo)*rg*.115f;r+=(rainHiR-rainLoR)*rg*.115f;
-                    if(odd.Unit()<dropRate){
-                        ref var d=ref drops[nextDrop];nextDrop=(nextDrop+1)%drops.Length;
-                        // Reuse only a drop that has died away, so nothing is cut off.
-                        if(d.env<.01f){
-                            d.env=.25f+.75f*odd.Unit();d.attack=0;d.phase=0;d.step=(1300+3800*odd.Unit())/rate;
-                            d.decay=(float)Math.Exp(-1.0/((.004+.012*odd.Unit())*rate));
-                            MixBus.Pan(odd.White(),out d.gl,out d.gr);
-                        }
-                    }
-                }
-                float ng=rn0+(rainNear-rn0)*f;
-                for(int j=0;j<drops.Length;j++){
-                    ref var d=ref drops[j];
-                    if(d.env<.001f)continue;
-                    d.phase+=d.step;d.env*=d.decay;d.attack=Math.Min(1,d.attack+1f/(.0008f*rate));
-                    float x=Dsp.Sin(d.phase)*d.env*d.attack*.045f*ng;
-                    l+=x*d.gl;r+=x*d.gr;
-                }
-                left[i]+=l;right[i]+=r;
-            }
             Birds(left,right,n);
             // What reaches the driver: quieter and duller with the roof on.
             for(int i=0;i<n;i++){

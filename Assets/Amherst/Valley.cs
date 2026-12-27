@@ -249,6 +249,7 @@ namespace Amherst
             public Vector3 pos,forward;   // world position on the road and unit forward
             public Vector2 map;           // map position
             public float heading,speed;   // map heading (radians), m/s
+            public bool horn23;
             public bool braking,upper;    // slowing down; on a bridge deck
             public int type,id;           // fleet shape 0..5; stable id while the car lives
             public float length,width;    // metres

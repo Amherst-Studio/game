@@ -374,7 +374,7 @@ namespace Amherst
         }
         void EndRound22(Round22 round)
         {
-            if (round.HasCar) round.car.flash22=false;
+            if (round.HasCar) { round.car.flash22=false; round.car.away23=0; }
             Release22(round.worker,round.person);
             Release22(round.friend,round.companion);
             round.car=null; round.worker=round.friend=null;
@@ -474,6 +474,7 @@ namespace Amherst
                     }
                     changedFolk22=true;
                     r.person=r.worker.id;
+                    Drivers23StepOut(r.car,r.worker);
                 }
                 if (r.duty==Duty22.Refuse && r.dwell>3.8f)
                 {

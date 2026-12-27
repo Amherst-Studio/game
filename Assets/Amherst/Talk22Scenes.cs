@@ -45,7 +45,7 @@ namespace Amherst
             if (memory22.people[slot].afraid>now) return true;
             if (slot>=FolkCapacity) return false;
             var f=folks[slot];
-            return f.pinned || f.flee>0 || f.gawk>0 || f.bump>0 || f.flinch>.15f;
+            return Heat21Dialling(f.id) || f.pinned || f.flee>0 || f.gawk>0 || f.bump>0 || f.flinch>.15f;
         }
         bool TalkDanger22(in Conversation22 c,float now) =>
             TalkScared22(c.a,now) || c.b>=0 && TalkScared22(c.b,now);

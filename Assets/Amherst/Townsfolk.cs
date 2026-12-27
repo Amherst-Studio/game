@@ -276,9 +276,9 @@ namespace Amherst
                 // Open greens have few walks close by: fill from further off.
                 if(StreetLife&&folkAlive<folkTarget*3/4)keep=Mathf.Max(keep,.45f);
                 if(Valley.Hash01(serial,31)>keep)continue;
-                if(!anywhere&&(d<75||RoutineOn22&&!coop16ServerOn)&&Valley.Visible(data.World(p,1),1.5f))continue;
+                if(!anywhere&&(d<90||RoutineOn22&&!coop16ServerOn)&&Valley.Visible(data.World(p,1),1.5f))continue;   // popin21: the ring reaches 90 m, so hide up to there
                 if(StreetLife&&(ParkedAt(p,.3f)||folkWalks.Kind(p)==FolkWalks.None))continue;
-                if(!Folk9Roomy(p)||!FolkFree(p,2.3f)||FolkBestRun(p,out float bearing)<5||town.Blocked(p,.25f))continue;
+                if(!Folk9Roomy(p)||!FolkFree(p,2.3f)||FolkBestRun(p,out float bearing)<5||town.Blocked(p,.25f)||Rally21Closed(p,4))continue;
                 if(Valley.Hash01(serial,5)<.5f)bearing+=Mathf.PI;
                 if(FolkRun(p,Direction(bearing),3)<1.5f)bearing+=Mathf.PI;
                 int slot=FolkSlot();
@@ -509,6 +509,7 @@ namespace Amherst
         }
         // A step that would take someone further into a post, bin or bench.
         bool FolkBumps(Vector2 from,Vector2 to){
+            if(Rally21Bars(from,to))return true;
             if(!StreetLife)return false;
             propScratch.Clear();KerbsideProps.Near(to,.14f,propScratch);
             foreach(var hit in propScratch)if((to-hit.position).sqrMagnitude<(from-hit.position).sqrMagnitude)return true;
@@ -677,7 +678,7 @@ namespace Amherst
                 }
                 if((RoutineOn22?d2>=95*95:d2>FolkDrawRange*FolkDrawRange)||!Valley.Visible(at+Vector3.up*.9f,1.3f))continue;
                 int tier=d2<FolkMidRange*FolkMidRange?0:1;
-                // Unity's own sun shadow for everyone it can be seen of. Contact shade: URP's ambient occlusion (Contact18.cs).
+                // Unity's own sun shadow for everyone it can be seen of. Contact shade: URP's ambient occlusion.
                 caster.shadowCastingMode=d2<60*60?ShadowCastingMode.On:ShadowCastingMode.Off;
                 if(tier==0)folkDrawnMid++;else folkDrawnFar++;
                 int frame=f.pace<.3f?FolkLooks.FirstIdle+(int)(Mathf.Repeat(f.look2*.22f,1)*FolkLooks.IdleFrames)

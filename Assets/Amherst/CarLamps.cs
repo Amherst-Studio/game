@@ -262,12 +262,16 @@ namespace Amherst {
             Vector3 front=touring?new Vector3(.677f,.610f,2.045f):new Vector3(.636f,.656f,2.27f);
             Vector3 rear=touring?new Vector3(.765f,.870f,-1.91f):new Vector3(.66f,.718f,-1.93f);
             Vector3 white=touring?new Vector3(.325f,.560f,-2.09f):new Vector3(.32f,.705f,-1.99f);
+            // A street car: its own lamps. After dark TrafficLamps lights it with the others.
+            bool street=street13Other&&!walking,lit=street&&Mathf.Max(night,foul?.45f:0)>.01f;
+            if(street){front=lampFleetHead[street13Type];rear=lampFleetTail[street13Type];white=rear-new Vector3(.12f,.08f,0);}
             var ahead=rotation;var behind=rotation*Quaternion.Euler(0,180,0);
             bool drawn=car.gameObject.activeInHierarchy;
             for(int s=-1;s<=1&&drawn;s+=2){
-                if(lampHeadOn&&!Crash8LampBroken(s))lampGlowHead.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(front.x*s,front.y,front.z)),ahead,Vector3.one*.9f));
+                if(lampHeadOn&&!lit&&!Crash8LampBroken(s))lampGlowHead.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(front.x*s,front.y,front.z)),ahead,Vector3.one*.9f));
                 var at=pose.MultiplyPoint3x4(new Vector3(rear.x*s,rear.y,rear.z));
-                if(lampBrakeOn)lampGlowBrake.Add(Matrix4x4.TRS(at,behind,Vector3.one*.9f));
+                if(lit){}
+                else if(lampBrakeOn)lampGlowBrake.Add(Matrix4x4.TRS(at,behind,Vector3.one*.9f));
                 else if(lampTailOn)lampGlowTail.Add(Matrix4x4.TRS(at,behind,Vector3.one*.9f));
                 if(lampReverseOn)lampGlowReverse.Add(Matrix4x4.TRS(pose.MultiplyPoint3x4(new Vector3(white.x*s,white.y,white.z)),behind,Vector3.one));
                 bool blink=(lampHazards||lampTurn==s)&&Mathf.Repeat((Valley.Time-lampBlinkFrom)*1.5f,1)<.55f;

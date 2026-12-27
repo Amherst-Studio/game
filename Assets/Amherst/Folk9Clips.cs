@@ -16,9 +16,10 @@ namespace Amherst
         public float offset;             // where in the clip the left foot first lands
         public float[] stride;           // which stride the feet are in, at the same moments as travel
         public float Speed=>cycle*strides/length;
+        public bool Loops=>clip.isLooping;
         public float Phase(float strideCount)=>Mathf.Repeat(strideCount/strides+offset,1);
         public byte[] contact;           // bit 0 left foot down, bit 1 right
-        public float close;              // degrees the legs and arms come in (People20Rig.cs)
+        public float close;              // degrees the legs and arms come in, below 0 the legs go out (People20Rig.cs)
         public float[] travel;
         public byte Contact(float phase)=>contact.Length==0?(byte)3:contact[Mathf.Min(contact.Length-1,(int)(Mathf.Repeat(phase,1)*contact.Length))];
         static float At(float[] line,float phase){
@@ -30,6 +31,13 @@ namespace Amherst
         // Metres covered from the start of the clip to a moment in it (0..1), and the reverse.
         public float Travelled(float phase)=>At(travel,phase);
         public float StrideAt(float phase)=>At(stride,phase);
+        // The moment in a start clip when so many strides are taken.
+        public float PhaseOfStride(float strides){
+            int a=0,b=stride.Length-1;
+            if(b<1||strides>=stride[b])return 1;
+            while(b-a>1){int m=(a+b)/2;if(stride[m]<=strides)a=m;else b=m;}
+            return (a+Mathf.InverseLerp(stride[a],stride[b],strides))/(stride.Length-1);
+        }
         public float PhaseAt(float metres){
             int a=0,b=travel.Length-1;
             if(b<1||metres>=travel[b])return 1;
@@ -42,6 +50,15 @@ namespace Amherst
         public sealed class Set {
             public readonly Dictionary<string,Folk9Clip> clips=new Dictionary<string,Folk9Clip>();
             public Folk9Clip this[string name]=>clips.TryGetValue(name,out var c)?c:clips["idle_neutral_01"];
+            // Every walk and run, slowest first (Folk9Gait).
+            Folk9Clip[] gaits;
+            public Folk9Clip[] Gaits{get{
+                if(gaits!=null)return gaits;
+                var found=new List<Folk9Clip>();
+                foreach(var n in new[]{"walk_slow","walk_easy","walk_neutral","run_easy","run_neutral","run_fast_01"})if(clips.TryGetValue(n,out var c)&&c.cycle>0)found.Add(c);
+                found.Sort((a,b)=>a.Speed.CompareTo(b.Speed));
+                return gaits=found.ToArray();
+            }}
         }
         public readonly Set[] sets={new Set(),new Set()};   // 0 male, 1 female
         public People20Library source;
@@ -51,7 +68,7 @@ namespace Amherst
             var library=new Folk9Library{source=source};
             foreach(var c in source.clips){
                 if(!c.clip)continue;
-                var clip=new Folk9Clip{name=c.name,clip=c.clip,length=c.clip.length,cycle=c.cycle,contact=c.contact,travel=c.travel,strides=Mathf.Max(1,c.strides),offset=c.offset,stride=c.stride,close=People20Rig.CloseOf(c.name)};
+                var clip=new Folk9Clip{name=c.name,clip=c.clip,length=c.clip.length,cycle=c.cycle,contact=c.contact,travel=c.travel,strides=Mathf.Max(1,c.strides),offset=c.offset,stride=c.stride,close=People20Rig.CloseOf(c.name,c.gender==1)};
                 if(c.gender!=1)library.sets[0].clips[c.name]=clip;
                 if(c.gender!=0)library.sets[1].clips[c.name]=clip;
             }
@@ -62,9 +79,10 @@ namespace Amherst
     internal sealed class Folk9Pose
     {
         public struct Layer { public Folk9Clip clip;public float phase,weight; }
-        public readonly Layer[] layers=new Layer[12];
+        public readonly Layer[] layers=new Layer[20];
         public int count;
-        public void Begin()=>count=0;
+        public bool planted;            // the caller puts the shoes on the ground itself (Folk9Foot)
+        public void Begin(bool planted=false){count=0;this.planted=planted;}
         public bool Empty=>count==0;
         // phase is 0..1 round the clip.
         public void Add(Folk9Clip clip,float phase,float weight){
@@ -101,54 +119,185 @@ namespace Amherst
             ratio=Mathf.Clamp(rig.animator.avatar.isHuman?rig.animator.humanScale/library.source.humanScale:1,.8f,1.2f);
         }
     }
-    // Walk-to-sprint blending for one person, driven by the distance covered,
-    // so the planted foot keeps pace with the ground at any speed.
+    // Hands over from what a body did to what it does next, as Unity's own cross-fade does: the old
+    // clips play on, slowing down, while the new ones come in. A change during a change starts from
+    // the mix that is on the screen.
+    internal sealed class Folk9Fade
+    {
+        struct Old { public Folk9Clip clip;public float phase,rate,weight; }
+        readonly Old[] old=new Old[20],shown=new Old[20];
+        int olds,showns,key;
+        float time=1,length=1;
+        bool any;
+        public void Reset(){any=false;olds=showns=0;time=length=1;}
+        // key: what the body is doing. A new one fades in over 'seconds'.
+        public void Blend(Folk9Pose pose,int key,float seconds,float dt){
+            if(any&&key!=this.key){
+                olds=0;
+                for(int i=0;i<showns;i++)if(shown[i].weight>.02f)old[olds++]=shown[i];
+                time=0;length=Mathf.Max(.01f,seconds);
+            }
+            this.key=key;any=true;
+            float total=0;
+            for(int i=0;i<pose.count;i++)total+=pose.layers[i].weight;
+            if(total<=0)return;
+            for(int i=0;i<pose.count;i++)pose.layers[i].weight/=total;
+            time+=dt;
+            if(time<length&&olds>0){
+                float k=Mathf.SmoothStep(0,1,time/length),sum=0;
+                for(int i=0;i<olds;i++)sum+=old[i].weight;
+                for(int i=0;i<pose.count;i++)pose.layers[i].weight*=k;
+                for(int i=0;i<olds;i++){
+                    ref var o=ref old[i];
+                    o.phase+=o.rate*dt*(1-time/length);
+                    o.phase=o.clip.Loops?Mathf.Repeat(o.phase,1):Mathf.Clamp(o.phase,0,.999f);
+                    pose.Add(o.clip,o.phase,(1-k)*o.weight/sum);
+                }
+            }else olds=0;
+            // What is shown now, and how fast each clip runs.
+            for(int i=0;i<pose.count;i++){
+                ref var layer=ref pose.layers[i];
+                float rate=0,near=.2f;
+                if(dt>1e-5f)for(int j=0;j<showns;j++){
+                    if(shown[j].clip!=layer.clip)continue;
+                    float step=Mathf.Repeat(layer.phase-shown[j].phase+.5f,1)-.5f;
+                    if(Mathf.Abs(step)<near){near=Mathf.Abs(step);rate=step/dt;}
+                }
+                next[i]=new Old{clip=layer.clip,phase=layer.phase,rate=rate,weight=layer.weight};
+            }
+            showns=pose.count;
+            System.Array.Copy(next,shown,showns);
+        }
+        readonly Old[] next=new Old[20];
+    }
+    // Stroll to sprint for one person: Unity's one-dimensional blend tree, played by the distance
+    // covered. Two neighbouring clips are mixed so that together they go as fast as the body does.
+    // Steps then come as long and as often as they do in life: one clip for every speed made people
+    // walk with the strides of a hurry in slow motion.
     internal struct Folk9Gait
     {
         public float phase,move;   // strides taken (0..60), idle-to-moving weight
         public float speed;        // smoothed, picks the clips
         public byte contact;
-        public struct Mix { public Folk9Clip walk,jog,sprint;public float w,j,s,cycle; }
-        public static Mix Choose(Folk9Library.Set set,Folk9Clip walk,float speed){
-            var m=new Mix{walk=walk,jog=set["run_neutral"],sprint=set["run_fast_01"]};
-            float run=Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.9f,2.9f,speed));
-            float fast=Mathf.InverseLerp(m.jog.Speed,m.sprint.Speed,speed);
-            m.w=1-run;m.j=run*(1-fast);m.s=run*fast;
-            m.cycle=m.w*walk.cycle+m.j*m.jog.cycle+m.s*m.sprint.cycle;
-            return m;
+        float[] mix;               // weight of each of the set's Gaits
+        // Where a speed lies among the clips: 'high' of the way from clip 'low' to the next.
+        static void Place(Folk9Clip[] gaits,float speed,out int low,out float high){
+            for(low=0;low<gaits.Length-2&&speed>gaits[low+1].Speed;)low++;
+            high=Mathf.InverseLerp(gaits[low].Speed,gaits[low+1].Speed,speed);
         }
-        // metres: distance covered this frame; size: body hip ratio times scale.
-        public Mix Step(Folk9Library.Set set,Folk9Clip walk,float actual,float metres,float size,float dt){
+        // Metres per stride at a steady speed.
+        public static float Cycle(Folk9Library.Set set,float speed){
+            Place(set.Gaits,speed,out int low,out float high);
+            return Mathf.Lerp(set.Gaits[low].cycle,set.Gaits[low+1].cycle,high);
+        }
+        // One moment of a steady walk or run.
+        public static void Steady(Folk9Library.Set set,Folk9Pose pose,float speed,float strides,float weight){
+            Place(set.Gaits,speed,out int low,out float high);
+            pose.Stride(set.Gaits[low],strides,weight*(1-high));pose.Stride(set.Gaits[low+1],strides,weight*high);
+        }
+        // metres: distance covered this frame; size: body hip ratio times scale; own: a clip of their own, for the hurt.
+        // Returns the metres in a stride of this body now.
+        public float Step(Folk9Library.Set set,Folk9Clip own,float actual,float metres,float size,float dt){
             speed=Mathf.MoveTowards(speed,actual,dt*7);
             // The body moves off at once, so the legs must be quick to follow.
             move=Mathf.MoveTowards(move,Mathf.Clamp01(actual/.45f),dt*(actual>.05f?9f:3.2f));
-            var m=Choose(set,walk,speed);
-            if(metres>0)phase=Mathf.Repeat(phase+metres/Mathf.Max(.3f,m.cycle*size),60);
-            var lead=m.w>=m.j&&m.w>=m.s?m.walk:m.j>=m.s?m.jog:m.sprint;
-            contact=move<.35f&&actual<.3f?(byte)3:lead.Contact(lead.Phase(phase));
-            return m;
+            var gaits=set.Gaits;
+            bool fresh=mix==null||mix.Length!=gaits.Length;
+            if(fresh)mix=new float[gaits.Length];
+            // Taller people take longer steps at the same speed.
+            Place(gaits,speed/size,out int low,out float high);
+            float sum=0,cycle=0;int lead=0;
+            for(int i=0;i<gaits.Length;i++){
+                float want=i==low?1-high:i==low+1?high:0;
+                mix[i]=fresh||move<.05f?want:Mathf.MoveTowards(mix[i],want,dt*5);     // a walk turns into a run in a fifth of a second
+                sum+=mix[i];cycle+=mix[i]*gaits[i].cycle;
+                if(mix[i]>mix[lead])lead=i;
+            }
+            for(int i=0;i<gaits.Length;i++)mix[i]/=sum;
+            cycle=own!=null?own.cycle:cycle/sum;
+            cycle=Mathf.Max(.3f,cycle*size);
+            if(metres>0)phase=Mathf.Repeat(phase+metres/cycle,60);
+            var clip=own??gaits[lead];
+            contact=move<.35f&&actual<.3f?(byte)3:clip.Contact(clip.Phase(phase));
+            return cycle;
         }
-        public void Add(Folk9Pose pose,in Mix m,Folk9Clip idle,float idlePhase){
-            float w=Mathf.SmoothStep(0,1,move);
-            pose.Add(idle,idlePhase,1-w);
-            pose.Stride(m.walk,phase,w*m.w);pose.Stride(m.jog,phase,w*m.j);pose.Stride(m.sprint,phase,w*m.s);
+        public void Add(Folk9Library.Set set,Folk9Clip own,Folk9Pose pose,float weight){
+            if(own!=null){pose.Stride(own,phase,weight);return;}
+            for(int i=0;i<mix.Length;i++)pose.Stride(set.Gaits[i],phase,weight*mix[i]);
+        }
+        public float Walking=>Mathf.SmoothStep(0,1,move);
+    }
+    // The ground under one shoe, in metres above the ground under the body.
+    internal struct Folk9Step
+    {
+        public float ground,near,clear;   // near: 1 on the ground, 0 swinging high; clear: how high the clip carries the shoe
+        public bool stands;
+        // How much higher than on level ground the shoe goes, when the hips are 'hips' higher. It never swings into a ledge.
+        public float Rise(float hips)=>Mathf.Max(Mathf.Lerp(hips,ground,near),ground-.8f*Mathf.Max(0,clear));
+    }
+    // Both shoes of a body, and how far its hips have come down after them.
+    internal struct Folk9Soles
+    {
+        public Folk9Foot left,right;
+        public float sink,sinkSpeed;
+        public Vector3 was;
+        float floor,floorSpeed;
+        bool stood;
+        public void Clear(){left.Clear();right.Clear();sink=sinkSpeed=floorSpeed=0;stood=false;}
+        // The height the hips stand over: on the line from the shoe behind to the one ahead, a little before the hips, so that
+        // a slope stays a slope. Never more than 3.5 cm under the shoe that stands lowest. aheadA, aheadB: metres before the hip.
+        public float Floor(float height,in Folk9Step a,in Folk9Step b,float aheadA,float aheadB,float walking,float dt){
+            bool first=aheadA>aheadB;
+            float back=first?aheadB:aheadA,front=first?aheadA:aheadB;
+            float want=Mathf.Lerp(first?b.ground:a.ground,first?a.ground:b.ground,(.15f-back)/Mathf.Max(.05f,front-back));
+            float low=Mathf.Min(a.stands?a.ground:9,b.stands?b.ground:9),high=Mathf.Max(a.stands?a.ground:-9,b.stands?b.ground:-9);
+            if(low<9)want=Mathf.Clamp(want,low-.035f,high+.07f);
+            // Someone who waits with one foot on the kerb stands on the lower one.
+            want=height+Mathf.Lerp(Mathf.Min(a.ground,b.ground),want,walking);
+            if(!stood){stood=true;floor=want;floorSpeed=0;}
+            floor=Mathf.SmoothDamp(floor,want,ref floorSpeed,.035f,.7f,Mathf.Max(dt,1e-4f));
+            return floor=Mathf.Clamp(floor,height-.25f,height+.25f);
         }
     }
     // One shoe. While the clip has it on the ground its heel or toe is held to
     // the spot it landed on; when held too far behind it takes a small step.
     internal struct Folk9Foot
     {
-        Vector3 anchor,offset,from;
+        Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         bool locked,heel;
         float step;       // 0 when not stepping
         float air;        // 1 while the shoe swings past
         public float lift;
+        public float tiptoe;     // degrees the heel is lifted because the leg is too short
         public bool Planted=>locked&&step<=0;
         public bool Stepping=>step>0;
-        public void Clear(){locked=false;step=air=0;offset=default;lift=0;}
+        public bool OnToe=>Planted&&!heel;
+        // 1 on the ground, 0 in the air, and in between while it is set down or picked up.
+        public float Grip=>step>0?0:1-Mathf.SmoothStep(0,1,air);
+        // How far down to put a shoe that the clip carries 'clear' above the ground: the soles of the people who
+        // made the clips were other ones. Without a step in it, a shoe never drops or jumps.
+        public static float Settle(float clear,float grip)=>clear*grip*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.035f,.09f,clear)));
+        // The hips come down with the shoe that is put down, all but what stretches the leg a little.
+        // Left up where the clip has them, the standing leg ran out of length: a stiff knee through half of every step.
+        public static float Sink(float now,ref float speed,float settle,float dt)=>Mathf.SmoothDamp(now,Mathf.Max(0,settle-.014f),ref speed,.07f,1,Mathf.Max(dt,1e-4f));
+        // The height of the ground under this shoe. One that stands keeps the ground it came down on: at a kerb the spot under
+        // the ankle changes sides while the heel rolls up, and the hips fell 11 cm for three frames.
+        public float Ground(float surface,float dt){
+            if(!grounded){grounded=true;ground=under=surface;}
+            if(!Planted)under=surface;
+            return ground=Mathf.MoveTowards(ground,under,dt*1.5f);
+        }
+        float ground,under;
+        bool grounded;
+        public void Clear(){locked=grounded=false;step=air=tiptoe=0;offset=default;lift=0;}
         // ankle and toe: where the animation puts them (world), clearance above
-        // ground of each. Returns the flat correction to add to the leg target.
-        public Vector3 Solve(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,bool down,float limit,bool mayStep,float dt){
+        // ground of each; ahead: metres the shoe is in front of the hip. Returns the flat correction to add to the leg target.
+        public Vector3 Solve(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,float ahead,bool down,float limit,bool mayStep,float dt){
+            var move=Hold(ankle,toe,heelClear,toeClear,ahead,down,limit,mayStep,dt);
+            ankleWas=ankle+move;toeWas=toe+move;
+            return move;
+        }
+        Vector3 Hold(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,float ahead,bool down,float limit,bool mayStep,float dt){
             lift=0;
             if(step>0){
                 step+=dt/.24f;
@@ -165,7 +314,8 @@ namespace Amherst
             // It stays up until the clip's own contact mark: landing it by height as well held and
             // released the shoe on alternate frames, so it shook and skimmed the ground before every step.
             air=Mathf.MoveTowards(air,down?0:1,dt/.07f);
-            lift=.03f*Mathf.SmoothStep(0,1,air);
+            // Once past the other leg it comes down again, or the heel would land on a bent knee.
+            lift=.03f*Mathf.SmoothStep(0,1,air)*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.13f,.32f,ahead)));
             if(!down){
                 locked=false;
                 float free=Mathf.InverseLerp(.004f,.03f,ground+lift);
@@ -176,12 +326,14 @@ namespace Amherst
             Vector3 point=lower?ankle:toe;
             point.y=0;
             if(!locked){locked=true;heel=lower;anchor=point+offset;}
-            else if(lower!=heel){heel=lower;anchor=point+offset;}
+            // The heel hands over to the toe where the toe already is. Held from where the clip has it now,
+            // the shoe slid by what the clip's own foot drifts in one frame.
+            else if(lower!=heel){heel=lower;anchor=lower?ankleWas:toeWas;anchor.y=0;}
             offset=anchor-point;
             if(offset.sqrMagnitude>limit*limit){
                 // Far behind means the body has run off: step even if the other shoe is up.
+                // Otherwise it waits for the other one where it is: pulled along at the limit it slid.
                 if(mayStep||offset.sqrMagnitude>limit*limit*2.6f){step=.001f;from=Vector3.ClampMagnitude(offset,.45f);offset=from;locked=false;}
-                else{offset=Vector3.ClampMagnitude(offset,limit);anchor=point+offset;}
             }
             return offset;
         }

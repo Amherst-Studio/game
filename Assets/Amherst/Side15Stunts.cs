@@ -247,7 +247,7 @@ namespace Amherst
             int pay=side15ComboCash*side15ComboMul;
             Side15Pay(game,pay,"stunt");
             side15StuntPays++;
-            game.Side15Tell("Stunt  $"+pay+"   x"+side15ComboMul);
+            if(Rally21.Running<0)game.Side15Tell("Stunt  $"+pay+"   x"+side15ComboMul);     // the stage clock stands there
             side15ComboCash=0;side15ComboMul=1;side15ComboLeft=0;
             side15Air=side15Drift=side15Near=side15Two=side15Top=0;
         }

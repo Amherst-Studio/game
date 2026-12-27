@@ -156,7 +156,8 @@ People and their movement
 The people are MetaHumans by Epic Games, dressed for this game, and most of their movement is Epic's own animation.
 Amherst Bridges uses Unreal® Engine. Unreal® is a trademark or registered trademark of Epic Games, Inc. in the United States of America and elsewhere.
 Unreal® Engine, Copyright 1998 – 2026, Epic Games, Inc. All rights reserved.
-Sitting, phoning, chatting, waiting and limping use motion from Microsoft Rocketbox, MIT License.
+Strolling, walking, jogging, sitting, phoning, chatting, waiting and limping use motion from Microsoft Rocketbox, Copyright (c) Microsoft Corporation, MIT License.
+https://github.com/microsoft/Microsoft-Rocketbox (the license is in CastNotices.txt)
 The people and animations come to you as they are, without any warranty from Epic Games. To the extent the law allows, Epic Games is not liable for damages from using them. You may play the game with them; you may not take them out to use elsewhere except under Epic's own terms, https://www.unrealengine.com/eula
 
 Deer

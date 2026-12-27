@@ -350,6 +350,7 @@ namespace Amherst
             if(d.actor<0)return false;
             ref var a=ref life21Cast[d.actor];
             a.slide=1;a.slid=0;a.seat=seat;a.door=door;
+            if(Life21Has(d.actor,out var driver))Drivers23StepOut(c,driver);
             d.exited=true;d.inside=false;d.way=0;
             Life21Pose_(d.actor,Life21Pose.Crouch);
             Life21Go(d.actor,d.corner,1.65f,true);
@@ -384,7 +385,7 @@ namespace Amherst
                     a.slide=-1;a.slid=1;a.door=f.map;Life21Pose_(d.actor,Life21Pose.Crouch);
                 }
                 if(a.slid>0)return false;
-                Life21Release(d.actor,f,true);d.actor=-1;d.inside=true;
+                Life21Release(d.actor,f,true);d.actor=-1;d.inside=true;d.car.away23=0;
                 return true;
             }
             if(d.way==0){d.way++;Life21Go(d.actor,d.kerb,1.65f,true);return false;}
@@ -449,16 +450,18 @@ namespace Amherst
             ref var d=ref life21Pair[i];
             if(d.car==null)return;
             if(!d.stolen&&Life21Has(d.actor,out var f)&&f.life21==1)Life21Give(d.actor,Life21Exit.Walk,life21At);
+            bool empty=false;
             if(d.car.uid==d.uid&&d.car.life21==1){
                 d.car.life21=0;
                 var s=Life21Loose(d.car);
                 if(s!=null&&life21Stage>=Life21Stage.Hit&&traffic.Contains(d.car)){
-                    s.wreck=true;s.waiting=false;
+                    s.wreck=true;s.waiting=false;empty=true;
                     for(int j=0;j<life21Left.Length;j++)if(life21Left[j].car==null){
                         life21Left[j]=new Life21Wreck{car=d.car,uid=d.uid};d.car.life21=2;break;
                     }
                 }
             }
+            if(!empty&&d.car.uid==d.uid)d.car.away23=0;
             d=default;d.actor=-1;
         }
         bool Life21Lane(Neighbor c,Crash8Car s){
@@ -493,7 +496,7 @@ namespace Amherst
                     if(town.Resident(Cell(w.car.lane))&&dist<=300*300&&(dist<=40*40||w.unseen<4))continue;
                     Crash8Retire(w.car.crash8-1);
                 }
-                if(w.car.uid==w.uid)w.car.life21=0;
+                if(w.car.uid==w.uid){w.car.life21=0;if(reset)w.car.away23=0;}
                 w=default;
             }
             for(int i=0;i<life21Dents.Length;i++){
@@ -513,7 +516,7 @@ namespace Amherst
         }
         void Life21CrashReset(){
             // Traffic can already have been cleared or refilled during a teleport.
-            foreach(var d in life21Pair)if(d.car!=null&&d.car.uid==d.uid)d.car.life21=0;
+            foreach(var d in life21Pair)if(d.car!=null&&d.car.uid==d.uid){d.car.life21=0;d.car.away23=0;}
             System.Array.Clear(life21Pair,0,life21Pair.Length);
             life21Stage=Life21Stage.Idle;life21Ticket=-1;
             life21Time=life21Since=life21Delay=life21Frame=0;

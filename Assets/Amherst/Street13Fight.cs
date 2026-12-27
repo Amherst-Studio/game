@@ -116,7 +116,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ input and swing
         bool Street13PunchPressed(){
-            if(coop16Menu)return false;            // a click in a menu over a running world
+            if(coop16Menu||Hoops21Host.Hoops21Owns)return false;
             if(testing)return castTaps.Contains(Key.Z);
             if(Pad16.Punch||Actions.Tap(Cmd.Punch)&&!Valley.Testing)return true;
             var mouse=Mouse.current;
@@ -219,10 +219,10 @@ namespace Amherst
                     var to=player-f.map;
                     float d=to.magnitude;
                     if(f.rag!=null){p.mode=2;f.pinned=false;}
-                    else if(!Feet13||d>18||p.clock>25){p.mode=0;Street13Flee(f,-to,player);}
+                    else if(!Feet13||d>18||p.clock>25||Swim21Swimming){p.mode=0;Street13Flee(f,-to,player);}
                     else{
                         f.heading=FolkTurn(f.heading,Heading(to),8*dt);
-                        Rag10Walk(f,d>1.15f?to/d*2.6f:default,dt,false);
+                        Rag10Walk(f,d>1.15f&&!Swim21Holds(f.map+to/d*.5f)?to/d*2.6f:default,dt,false);   // stops at the shore
                         if(d<1.4f&&p.clock>1.1f&&!Move10Limp){p.clock=0;p.swing=Street13PunchTime;}
                         // The blow lands partway through the swing.
                         if(p.swing>0&&p.swing<=Street13PunchTime-Street13PunchAt&&p.swing+dt>Street13PunchTime-Street13PunchAt&&d<1.5f){

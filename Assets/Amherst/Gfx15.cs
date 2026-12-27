@@ -21,6 +21,7 @@ namespace Amherst
         public float crowd=1;           // most traffic, people and small detail (Valley.Quality), set by the preset
         public float sharp=.45f,fov;
         public int trees;               // tree detail: the last preset chosen plus one, 0 not yet known
+        public int blur=1;              // a trace of motion blur at speed: 0 off, 1 on
         public int sync=1,limit;        // sync: 0 off, 1 the game's own pacing, 2 every refresh. limit: frames per second, 0 none
         public Gfx15Options Copy()=>(Gfx15Options)MemberwiseClone();
     }
@@ -43,6 +44,7 @@ namespace Amherst
                 case "reflect":return Turn(ref gfx15.reflect,Mathf.Clamp((int)v,0,2));
                 case "shadows":return Turn(ref gfx15.shadow,Mathf.Clamp((int)v,0,3));
                 case "plants":return Turn(ref gfx15.plants,Mathf.Clamp((int)v,0,2));
+                case "blur":return Turn(ref gfx15.blur,Mathf.Clamp((int)v,0,1));
                 case "sharp":old=gfx15.sharp;gfx15.sharp=Mathf.Clamp01(v);Gfx15Apply();return old;
                 case "fov":old=gfx15.fov;gfx15.fov=v;return old;
                 case "up":{                        // number in the list of upscalers this computer has
@@ -80,6 +82,7 @@ namespace Amherst
         bool gfx15On,gfx15Pinned;       // pinned: from the command line, not to be saved
         Volume gfx15Volume;
         ScreenSpaceReflectionVolumeSettings gfx15Mirror;
+        MotionBlur gfx15Blur;
 
         void Gfx15PlayStart(){
             if(Valley.Headless||lens==null)return;
@@ -91,6 +94,11 @@ namespace Amherst
             var profile=gfx15Volume.profile;
             gfx15Mirror=profile.Add<ScreenSpaceReflectionVolumeSettings>();
             gfx15Mirror.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
+            gfx15Blur=profile.Add<MotionBlur>();
+            gfx15Blur.mode.Override(MotionBlurMode.CameraAndObjects);       // by each thing's own movement: the car you drive stays sharp
+            gfx15Blur.quality.Override(MotionBlurQuality.Medium);
+            gfx15Blur.clamp.Override(.012f);
+            gfx15Blur.active=false;
             gfx15On=true;
             Gfx15Apply();
             Debug.Log($"AMHERST gfx ready: {Gfx15Line()}, upscalers {string.Join(", ",gfx15Upscalers.ConvertAll(u=>u.name+" ("+u.id+")"))}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB, {SystemInfo.graphicsDeviceType}");
@@ -99,7 +107,7 @@ namespace Amherst
             if(!gfx15On)return;
             gfx15On=false;
             gfx15Restore?.Invoke();gfx15Restore=null;
-            Neighborhood.gfx15Thin=4;Neighborhood.gfx15Reach=Neighborhood.gfx15Leaf=Neighborhood.gfx15Far=1;
+            Neighborhood.gfx15Thin=4;Neighborhood.gfx15Reach=Neighborhood.gfx15Leaf=Neighborhood.gfx15Far=Neighborhood.gfx15Near=1;Neighborhood.gfx15NearLead=0;
             if(gfx15Volume!=null)Destroy(gfx15Volume.gameObject);
         }
         string Gfx15Line()=>FormattableString.Invariant($"preset {Gfx15Presets[gfx15.preset]}, upscaler {Gfx15UpscalerName()} {Gfx15Modes[gfx15.mode]}, gi {gfx15.gi}, reflections {gfx15.reflect}, shadows {gfx15.shadow}, AA {Gfx15AA[gfx15.aa]}, plants {gfx15.plants}");
@@ -190,6 +198,11 @@ namespace Amherst
             Neighborhood.gfx15Far=o.plants==0?.4f:1;
             Neighborhood.gfx15Thin=o.plants==0?2:o.plants==1?3:4;
             Neighborhood.gfx15Reach=o.plants==0?.6f:o.plants==1?.8f:1;
+            // Pop-in (popin21): how much further the near forms of houses, kit pieces, props and parked cars are held, and the
+            // head start (m) the near houses are asked for. Low is as it was; the card mostly waits (PERFORMANCE.md).
+            Neighborhood.gfx15Near=o.preset==1?1.15f:o.preset==2?1.3f:o.preset==3?1.5f:1;
+            Neighborhood.gfx15NearLead=o.preset==1?50:o.preset==2?70:o.preset==3?90:0;
+            if(Valley.Has("-popinOff")){Neighborhood.gfx15Near=1;Neighborhood.gfx15NearLead=0;}   // the old reach, for side-by-side runs
             town.Pace17Trees(o.trees>0?o.trees-1:o.preset<4?o.preset:Gfx15Guess());
             Gfx15Size();
             Gfx15Upscale();
@@ -225,6 +238,14 @@ namespace Amherst
             if(!gfx15On)return;
             if(Valley.Quality>gfx15.crowd&&!Valley.Has("-quality"))Valley.Quality=gfx15.crowd;
             if(gfx15Pipeline!=RenderPipelineManager.currentPipeline){Gfx15BindPipeline();Gfx15Upscale();}
+            Gfx15SpeedBlur();
+        }
+        // A sense of speed that is felt more than seen: nothing below 27 mph, then growing up to 85 mph. The strength is a time of
+        // exposure, not a share of the frame, so that it looks the same at 60 and at 120 frames a second. Switched off it costs nothing.
+        void Gfx15SpeedBlur(){
+            float grow=walking||gfx15.blur==0?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(12,38,Mathf.Abs(speed)));
+            gfx15Blur.active=grow>.01f;
+            if(gfx15Blur.active)gfx15Blur.intensity.Override(Mathf.Clamp01(grow*.004f/Mathf.Max(Time.unscaledDeltaTime,.004f)));
         }
     }
     public sealed partial class Homecoming
@@ -246,5 +267,7 @@ namespace Amherst
         internal static float gfx15Leaf=1;
         // Share of the squared range the valley forest is drawn to (DrawForest).
         internal static float gfx15Far=1;
+        // Reach of the near forms (popin21), and the head start in metres for asking the near house meshes.
+        internal static float gfx15Near=1,gfx15NearLead=0;
     }
 }

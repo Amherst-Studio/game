@@ -13,6 +13,7 @@ namespace Amherst
         int testVertex;
         // Supply ordinary throttle and steering to Drive(), including its
         // acceleration, collision checks and steering lag. Never set the pose.
+        float testPace=14.5f;
         partial void FollowTestLine(ref float gas,ref float turn){
             while(testVertex+1<testLine.Count && Vector2.Distance(player,testLine[testVertex])<8) testVertex++;
             Vector2 aim=testLine[testVertex];
@@ -23,7 +24,7 @@ namespace Amherst
                 aim=prev+span*Mathf.Clamp01(t+8/Mathf.Max(.1f,span.magnitude));
             }
             turn=Mathf.Clamp(Angle(heading,WorldData.Heading(aim-player))*2.5f,-1,1);
-            float targetMps=Mathf.Lerp(14.5f,8,Mathf.Abs(turn));
+            float targetMps=Mathf.Lerp(testPace,8,Mathf.Abs(turn));
             gas=Mathf.Clamp((targetMps-speed)*.3f+.06f,-1,1);
         }
         partial void StartTests()=>testing=Valley.Testing;
@@ -157,12 +158,17 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-manners22Probe",
-            "-collide16Probe",
+            "-drivers23Probe","-collide16Probe",
             "-coop16Probe",
+            "-echo17Probe",
             "-events16Probe",
             "-front22Probe",
+            "-heat21Probe",
+            "-live23Probe",
+            "-rally21Probe",
             "-homes16Probe",
             "-life21Probe",
+            "-hoops21Probe",
             "-market15Probe",
             "-missions13Probe",
             "-pad16Probe",
@@ -176,12 +182,14 @@ namespace Amherst
             "-sidejobs15Probe",
             "-skills16Probe",
             "-street13Probe",
+            "-swim21Probe",
             "-talk16Probe",
             "-talk22Probe",
             "-triumphProbe",
             "-dash22Probe",
             "-wild22Probe",
             "triumphProbe",
+            "-triumphProbe",
         };
         IEnumerator DriveTest(){
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
@@ -203,11 +211,13 @@ namespace Amherst
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
+            if(Valley.Has("-popin21Probe")){yield return ShotGuard(Popin21Probe());Application.Quit();yield break;}
             if(Valley.Has("-live18")){yield return ShotGuard(Live18());Application.Quit();yield break;}
             if(Valley.Has("-menuTour")){yield return ShotGuard(MenuTour21());Application.Quit();yield break;}
             if(Valley.Has("-shakeTest")){yield return ShotGuard(Shake19Test());Application.Quit();yield break;}
             if(Valley.Has("-groundEdges")){yield return ShotGuard(GroundEdgeProbe());Application.Quit();yield break;}
             if(Valley.Has("-rideTest")){yield return ShotGuard(Ride18Test());Application.Quit();yield break;}
+            if(Valley.Has("-blurProbe")){yield return ShotGuard(Gfx15BlurProbe());Application.Quit();yield break;}
             if(Valley.Has("-gfxBench")||Valley.Has("-gfxDrive")){yield return ShotGuard(Valley.Has("-gfxDrive")?Gfx15Drive():Gfx15Bench());Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-shotTour")>=0){yield return ShotTour();Application.Quit();yield break;}
 #if DEVELOPMENT_BUILD
@@ -216,7 +226,7 @@ namespace Amherst
             Debug.Log("AMHERST -amherstTest requires one of " + string.Join(" ",ownTests) +
                 " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -folkProbe9 -folkProbe -solidProbe -driveProbe" +
                 " -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -phoneProbe -phoneShots" +
-                " -streamProbe -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -shotTour"
+                " -streamProbe -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -blurProbe -shotTour"
 #if DEVELOPMENT_BUILD
                 + " -traceAmherst"
 #endif

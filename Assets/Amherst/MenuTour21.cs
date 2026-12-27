@@ -12,7 +12,7 @@ namespace Amherst
     {
         IEnumerator MenuTour21(){
             mute=true;yield return Settle(60);
-            foreach(var (id,name) in new[]{(3,"pause"),(1,"map"),(2,"journal"),(Valley.PageMissions,"activities"),(Coop16PageId,"coop"),(I4PadPage,"controls"),(I4KeysPage,"keys")}){
+            foreach(var (id,name) in new[]{(3,"pause"),(Gfx15Page,"graphics"),(1,"map"),(2,"journal"),(Valley.PageMissions,"activities"),(Coop16PageId,"coop"),(I4PadPage,"controls"),(I4KeysPage,"keys")}){
                 if(id==1)OpenMap();else page=id;
                 yield return MenuPicture21(name);page=0;yield return null;yield return null;
             }

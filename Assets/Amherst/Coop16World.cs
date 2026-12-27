@@ -138,14 +138,15 @@ namespace Amherst
             int countAt=w.Length,n=0;w.Byte(0);
             // Append duties after the original records so either peer can opt out.
             bool roles=RoutineOn22;
-            for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+(roles?n:0)<1060;i++){
+            for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+n<1060;i++){
                 var car=traffic[i];
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0&&!Life21Rests(car);
                 // Called cars have negative local paint IDs. A guest has only the stock palette.
                 int paint=car.ride14&&(roles||mannersLive22)?Mathf.Max(0,car.color):car.color;
                 w.U16(car.uid&0xffff);w.Byte(car.type*16+paint);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
-                if(roles)carRoles22[n]=(byte)((int)car.duty22|(car.flash22?8:0));
+                // After the records: the round (bits 0-3), the horn and an empty driver's seat.
+                carRoles22[n]=(byte)((roles?(int)car.duty22|(car.flash22?8:0):0)|(car.horn23.Active23(Valley.Time)?16:0)|(DriverOut23(car)?32:0));
                 w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
                 if(thrown){
                     var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
@@ -159,7 +160,7 @@ namespace Amherst
                 n++;
             }
             w.Data[countAt]=(byte)n;
-            if(roles)w.Bytes(carRoles22,0,n);
+            w.Bytes(carRoles22,0,n);
             coop16.Send(id,w.Data,w.Length,false);
         }
         static float Coop16Wrap(float a)=>Mathf.Repeat(a+Mathf.PI,Mathf.PI*2)-Mathf.PI;
@@ -257,7 +258,7 @@ namespace Amherst
                     float x=r.Fixed32(100,Coop16Edge),y=r.Fixed32(100,Coop16Edge);
                     c.at=new Vector3(x,0,y);c.yaw=r.Fixed16(10000);c.speed=r.Byte()*.1f;
                 }
-                if(!r.Ok||c.type>=Valley.CarLength.Length||c.color>=12||c.road>=data.roads.Length||data.roads[c.road].points.Length<2){r.Ok=false;return;}
+                if(!r.Ok||c.type>=Cars18.Loaded||c.color>=12||c.road>=data.roads.Length||data.roads[c.road].points.Length<2){r.Ok=false;return;}
                 if((c.flags&2)==0){
                     if(!coop16CarTracks.TryGetValue(c.uid,out var track)){
                         coop16CarTracks[c.uid]=track=coop16Spare.Count>0?coop16Spare.Pop():new Coop16Track();
@@ -301,6 +302,8 @@ namespace Amherst
                 var car=carPool[slot];
                 if(fresh){car.Fresh();car.uid=s.uid;}
                 if(!coop16CarTracks.TryGetValue(s.uid,out var track)||!track.Sample(now,out var p,out float yaw))continue;
+                if((s.duty&16)!=0)car.horn23.Request23(Valley.Time,1);else car.horn23=default;
+                car.away23=(s.duty&32)!=0?car.uid:0;
                 car.type=s.type;car.color=s.color;car.road=data.roads[s.road];car.step=1;car.to=1;
                 car.lane=new Vector2(p.x,p.z);car.position=car.lane;car.forward=Direction(yaw);
                 car.deck=data.spans.ForRoad(car.lane,car.road.id);

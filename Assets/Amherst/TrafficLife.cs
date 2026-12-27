@@ -12,6 +12,7 @@ namespace Amherst
     {
         partial class Neighbor {
             public int uid;
+            public int away23;             // the uid while the driver is out of the car (Drivers23.cs)
             // Chosen way through the next node ahead on this road.
             public int planAt=-1,planNode=-1,exitTo,exitStep,turnKind;
             public Road exit;
@@ -259,6 +260,7 @@ namespace Amherst
                    Mathf.Abs(gap.x*car.forward.y-gap.y*car.forward.x)<2.4f)return null;
             }
             foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-car.lane).sqrMagnitude<12*12)return null;
+            if(Rally21Closed(car.lane,6))return null;
             car.speed=car.startSpeed=streamed?10:7;
             car.deck=data.spans.ForRoad(car.lane,road.id);
             car.duty22=duty;
@@ -686,6 +688,7 @@ namespace Amherst
             }
             if(coop16On)Coop16Obstacles(car,lane,dir,level,ref following,ref wait);
             Collide16Traffic(car,lane,dir,level,ref following,ref wait);
+            Rally21Yield(lane,at,ref following,ref wait);
             // A car left standing by someone on foot is still an obstacle.
             if(walking&&parkFloor==level&&!coop16ServerOn&&car.crash8Past!=OwnUid16){
                 var rel=parkedMap-lane;
@@ -773,6 +776,7 @@ namespace Amherst
                 if(car.pull22==0&&(!mannersLive22||car.manners22.move==Move22.Lane))Crash8Round(car);
                 Crash8Offset(car,meters,dt);
             }
+            Collide16Aside(car,meters,dt);
             FinishManners22(car,dt);
         }
         void PoseCar(Neighbor car){
@@ -801,6 +805,7 @@ namespace Amherst
                 c.map=car.lane;c.forward=new Vector3(car.Facing.x,0,-car.Facing.y);
                 c.pos=data.spans.Position(car.lane,car.deck,0);
                 c.heading=Heading(car.Facing);c.speed=car.speed;
+                c.horn23=car.horn23.Active23(Valley.Time);
                 c.braking=car.braking;c.upper=car.deck!=null;c.type=car.type;c.id=car.uid;
                 c.length=BodyLength(car);c.width=BodyWidth(car);
             }

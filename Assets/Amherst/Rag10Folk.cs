@@ -231,7 +231,7 @@ namespace Amherst
             if(speed<-.5f)dir=-dir;
             Rag10Threat(player,dir,Mathf.Abs(speed),26,3.6f);
             if(Life21On)Life21Noise(player,Life21Sound.Horn);
-            if(hornVoice!=null){hornVoice.master=Valley.Muted?0:.9f;hornVoice.Honk(.95f,0,1,1);}
+            townAudio?.OwnHorn();
         }
         // ---------------------------------------------------------- each frame
         partial void Rag10Tick(float dt){
@@ -310,7 +310,7 @@ namespace Amherst
             f.lift=folkWalks.Kind(f.map)!=FolkWalks.None?folkWalks.Lift(f.map):0;
             f.rag=null;f.hurt=true;f.speed=.78f;f.jogger=false;f.pace=0;f.spared=Valley.Time+1.5f;
             f.gawkAt=player;f.gawk=1.2f;f.gawkWait=0;f.backing=false;
-            var s=folk9States[f.near];s.idle=s.was=null;s.gait=default;s.left.Clear();s.right.Clear();
+            var s=folk9States[f.near];s.idle=s.was=null;s.gait=default;s.soles.Clear();
             Rag10End(r);
             rag10Recovered++;
         }

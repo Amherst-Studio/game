@@ -141,7 +141,7 @@ namespace Amherst
             var pose=Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
             var motion=Tune18Motion(dt);street13Drawn=car.position;street13Lift=motion.lift;
             Neighborhood.Motion18Give(in pose,in motion);
-            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking,pose=pose});
+            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking||footDrive21>0,pose=pose});
         }
         bool Street13Take(){
             var found=Street13Nearby();
@@ -150,7 +150,7 @@ namespace Amherst
             if(found.kind==1){
                 var c=found.car;
                 if(Coop16AskCar(c))return true;
-                at=c.lane;facing=Heading(c.Facing);deck=c.deck;type=c.type;paint=c.color;occupied=!Life21Owner(c);
+                at=c.lane;facing=Heading(c.Facing);deck=c.deck;type=c.type;paint=c.color;occupied=!Life21Owner(c)&&!DriverOut23(c);
                 if(c.crash8!=0)Crash8Release(c.crash8-1);
                 for(int i=0;i<SolidCount;i++)if(solids[i]!=null&&solids[i].car==c){solids[i].car=null;solids[i].go.SetActive(false);}
                 traffic.Remove(c);
@@ -174,7 +174,7 @@ namespace Amherst
             var side=Direction(facing+Mathf.PI*.5f);
             Street13Enter(at,facing,deck,type,paint);
             if(occupied){
-                Street13Driver(at-side*1.9f,at);
+                Street13Driver(at-side*1.9f,at);Drivers23Match(found.car.uid);
                 Street13Crime(Street13HeatTake,1,street13LastDriver);
                 Tell("You took the car",2.5f);
             }else Tell("WASD Drive  /  F Step out",3);

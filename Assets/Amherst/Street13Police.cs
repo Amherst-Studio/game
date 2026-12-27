@@ -181,7 +181,7 @@ namespace Amherst
             }
             if(!seen)foreach(var o in street13Officers)
                 if(o.on&&o.rag==null&&(o.map-player).sqrMagnitude<60*60&&Street13Line(o.map,player)){seen=true;break;}
-            street13Seen=seen;
+            street13Seen=seen=Heat21Seen(seen);
             if(seen){street13LastSeen=player;street13Searching=false;street13Hidden=0;street13Alert=0;return;}
             bool parkedHidden=!Feet13&&Mathf.Abs(Pace13)<.5f;
             // Until somebody has had a look, give them time to get here.
@@ -192,7 +192,7 @@ namespace Amherst
             if(street13Hidden<need)return;
             street13Hidden=0;
             street13Stars--;street13Heat=street13Stars;
-            if(street13Stars==0){street13Searching=false;street13Changed=false;Street13PoliceClear();Tell("They lost you",3);}
+            if(street13Stars==0){street13Searching=false;street13Changed=false;Street13PoliceClear();Tell("They lost you",3);Heat21Lost();}
         }
         // Anywhere on a road, not only at its corners: a long rural road has no node for hundreds of metres.
         // Police need no streamed cell (roads and heights are always loaded), so residency is not asked.
@@ -307,7 +307,7 @@ namespace Amherst
                 }
             }else if(d<3.2f&&Vector2.Dot(player-c.map,c.forward)>0)c.speed=0;
             var next=c.map+c.forward*(c.speed*dt);
-            if(c.speed>.1f&&town.InBuilding(next+c.forward*2.4f)){c.speed=0;next=c.map-c.forward*(2*dt);c.repath=Mathf.Min(c.repath,.3f);}
+            if(c.speed>.1f&&(town.InBuilding(next+c.forward*2.4f)||Swim21Holds(next+c.forward*2.4f))){c.speed=0;next=c.map-c.forward*(2*dt);c.repath=Mathf.Min(c.repath,.3f);}
             if(Collide16Live&&!Collide16Move(index,c.map,ref next,c.forward,ref c.speed,Collide16CopLength,Collide16CopWidth))return;
             c.travel+=(next-c.map).magnitude;
             c.map=next;
@@ -342,7 +342,7 @@ namespace Amherst
             var rig=o.rig;
             rig.body.localScale=Vector3.one;
             rig.body.SetPositionAndRotation(data.spans.Position(o.map,null,town.WalkLift(o.map)+.009f),Quaternion.Euler(0,o.heading*Mathf.Rad2Deg,0));
-            if(moved>0){o.phase=Mathf.Repeat(o.phase+moved/2.4f,1);rig.run.Apply(o.phase);}
+            if(moved>0){o.phase=Mathf.Repeat(o.phase+moved/rig.run.stride,1);rig.run.Apply(o.phase);}
             else rig.idle.Apply(o.clock/rig.idle.duration);
         }
         void Street13Walk(Street13Officer o,float dt){
@@ -364,6 +364,7 @@ namespace Amherst
                 Street13Crime(Street13HeatOfficer,2);
                 return;
             }
+            if(Heat21Walk(o,dt))return;
             if(d>40||!Feet13&&d>20){Street13Dismiss(o);return;}
             if(d>.01f)o.heading=FolkTurn(o.heading,Heading(to),8*dt);
             if(d>1.1f){
@@ -371,11 +372,11 @@ namespace Amherst
                 var dir=to/d;
                 var next=o.map+dir*step;
                 // Round a corner of whatever is in the way.
-                for(int k=1;k<4&&town.InBuilding(next);k++)next=o.map+Direction(Heading(dir)+(k==1?1.1f:k==2?-1.1f:1.9f))*step;
-                if(!town.InBuilding(next)){moved=(next-o.map).magnitude;o.map=next;}
+                for(int k=1;k<4&&(town.InBuilding(next)||Neighborhood.AtFootbridge(o.map)&&Swim21Holds(next));k++)next=o.map+Direction(Heading(dir)+(k==1?1.1f:k==2?-1.1f:1.9f))*step;
+                if(!town.InBuilding(next)&&!Swim21Holds(next)){moved=(next-o.map).magnitude;o.map=next;}
             }
             Street13Stand(o,moved);
-            if(Feet13&&d<=Street13ArrestReach){
+            if(Feet13&&!Swim21Refuge&&d<=Street13ArrestReach){
                 o.arrest+=dt;
                 if(street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;Street13Hurt(Street13OfficerPunch);}
                 if(o.arrest>=Street13ArrestTime)Street13Begin(2);
@@ -409,7 +410,7 @@ namespace Amherst
             foreach(var c in street13Cops){
                 if(c==null||!c.on)continue;
                 if(!Collide16Wrecked(System.Array.IndexOf(street13Cops,c)))nearest=Mathf.Min(nearest,(c.map-player).magnitude);
-                if(!Valley.Visible(c.at+Vector3.up,3.5f))continue;
+                if(street13Stars==0&&!coop16On||!Valley.Visible(c.at+Vector3.up,3.5f))continue;
                 var pose=c.motion.Body(Matrix4x4.TRS(c.at,c.turn,Vector3.one));
                 // Over the lenses of the model's own light bar: one side, then the other.
                 foreach(var lens in Cars18.Body(Street13PoliceType).flash){
@@ -428,7 +429,7 @@ namespace Amherst
                 Street13Put(street13BoxMesh,street13Dark,Matrix4x4.TRS(head+Vector3.up*.16f+look*Vector3.forward*.13f,look,new Vector3(.16f,.015f,.09f)));
             }
             if(street13Siren==null)return;
-            float loud=Valley.Muted||nearest>250||street13Outcome!=0?0:.32f/(1+nearest/35);
+            float loud=Valley.Muted||nearest>250||street13Outcome!=0||street13Stars==0&&!coop16On?0:.32f/(1+nearest/35);
             street13Siren.volume=loud*MixBus.AmbienceVolume;
             if(loud>0&&!street13Siren.isPlaying)street13Siren.Play();
             else if(loud<=0&&street13Siren.isPlaying)street13Siren.Stop();

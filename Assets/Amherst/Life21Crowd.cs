@@ -103,6 +103,18 @@ namespace Amherst
             f=null;
             return w.role!=0&&Life21Has(w.actor,out f)&&f.life21==4&&f.id==w.id&&life21Cast[w.actor].slot==w.slot;
         }
+        // An onlooker who saw the player's crime phones it in (Heat21.cs) and stops being an onlooker.
+        bool Life21Onlooker(int slot){
+            foreach(var w in life21Witnesses)if(w.slot==slot&&Life21OwnWitness(w,out _))return true;
+            return false;
+        }
+        void Life21StopWatching(int slot){
+            for(int i=0;i<life21Witnesses.Length;i++){
+                ref var w=ref life21Witnesses[i];
+                if(w.slot!=slot||!Life21OwnWitness(w,out var f))continue;
+                Life21ClearBlow(f);Life21Release(w.actor,f,false);w=default;
+            }
+        }
         partial void Life21GatherDrop(){
             // Reset first clears the cast in A. A normal end still has actors to walk away.
             System.Array.Clear(life21Audiences,0,life21Audiences.Length);
