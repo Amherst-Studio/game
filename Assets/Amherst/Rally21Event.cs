@@ -27,17 +27,6 @@ namespace Amherst
         partial void EventLate21(float dt){if(event21!=null)event21.Late(dt);}
         partial void EventReset21(){if(event21!=null)event21.Jumped();}
         partial void EventDispose21(){if(event21!=null){event21.Dispose();event21=null;}}
-        // The stage ahead of the car, for the radar.
-        readonly List<Vector2> line21=new List<Vector2>(48);int line21At=-1;
-        internal List<Vector2> Line21(){
-            int from=event21==null?0:(int)(event21.Along/5);
-            if(from!=line21At||line21.Count==0){
-                line21At=from;line21.Clear();
-                var s=Rally21.Stages[Rally21.Running];
-                for(int k=1;k<40&&(from+k)*5<s.finish+5;k++)line21.Add(s.Point((from+k)*5));
-            }
-            return line21;
-        }
         // A crash or a hole during a run ends beside the track, not on the nearest road.
         bool Recover21()=>event21!=null&&!down21[3]&&event21.Rescue();
 
