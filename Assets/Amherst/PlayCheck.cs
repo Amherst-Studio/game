@@ -160,6 +160,7 @@ namespace Amherst
             "-coop16Probe",
             "-echo17Probe",
             "-events16Probe",
+            "-heat21Probe",
             "-homes16Probe",
             "-market15Probe",
             "-missions13Probe",

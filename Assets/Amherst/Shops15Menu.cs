@@ -265,12 +265,13 @@ namespace Amherst
             if(!Shops15Pay(Shops15Places.ResprayPrice,"respray"))return;
             shops15Painted=true;
             Shops15ApplyCar();
-            if(shops15Game.StreetStars>0&&!shops15Game.Shops15SeenByPolice())
+            string known=shops15Game.Heat21Resprayed();
+            if(known==null&&shops15Game.StreetStars>0&&!shops15Game.Shops15SeenByPolice())
             {
                 shops15Game.StreetSetStars(0);
                 shops15Game.Shops15Tell("New colour, and they lost you");
             }
-            else shops15Game.Shops15Tell(Shops15Places.PaintName[shops15Paint]);
+            else shops15Game.Shops15Tell(known??Shops15Places.PaintName[shops15Paint]);
         }
 
         internal void Shops15DoSleep()
