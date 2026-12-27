@@ -12,14 +12,14 @@ using UnityEngine.Rendering;
 using Debug=UnityEngine.Debug;
 
 // The record-built town: shells and kit pieces compiled from public records, packed by geo/engine/pack.py
-// (the two file formats are documented there). -nofabric and -classic leave the old world untouched.
+// (the two file formats are documented there).
 namespace Amherst {
     public sealed partial class Neighborhood {
         const int TallCells=28;
         const float FabricNearIn=200,FabricNearOut=265,FabricKitLod0=25,FabricKitRange=70,FabricKitDistant=200;
         FabricData fabric;
         Material[] fabricMats;
-        Material[] fabricDayMats;       // the same, with the day glass in the glazed slots (null: -noglassday)
+        Material[] fabricDayMats;       // the same, with the day glass in the glazed slots
         Material[] fabricShown;         // whichever of the two the hour calls for
         Material fabricGlow,fabricKitLight,fabricDark,fabricDarkShell;
         Texture2D fabricPanes,fabricMask;
@@ -55,9 +55,9 @@ namespace Amherst {
         bool fabricLog,fabricNight;
 
         void FabricInit(){
-            if(Valley.Off("fabric"))return;
+            if(Valley.Failed("fabric"))return;
             string path=Path.Combine(Application.streamingAssetsPath,"Amherst","fabric.bin");
-            if(!File.Exists(path)){Debug.Log("AMHERST fabric absent: no fabric.bin");return;}
+            if(!File.Exists(path)){Debug.LogError("AMHERST fabric absent: no fabric.bin");return;}
             try{
                 var watch=Stopwatch.StartNew();
                 fabric=new FabricData(path);
@@ -107,10 +107,6 @@ namespace Amherst {
             fabricDark.SetTexture("_BaseMap",fabricPanes);
             fabricDark.SetColor("_BaseColor",new Color(.55f,.56f,.6f));
             fabricDark.SetFloat("_Metallic",.32f);
-            if(Valley.Off("townglass")){
-                fabricKitLight.SetFloat("_Smoothness",.45f);
-                fabricDark.SetFloat("_Smoothness",.45f);
-            }
             int n=fabric.slots.Length;
             fabricMats=new Material[n];fabricShade=new Texture2D[n];fabricRelief=new Texture2D[n];
             for(int i=0;i<n;i++){
@@ -149,7 +145,6 @@ namespace Amherst {
         static Texture2D FabricPaneMap(){
             var map=new Texture2D(1024,1024,TextureFormat.RGBA32,true);
             var pixels=new Color32[1024*1024];
-            bool plain=Valley.Off("glassday")||Valley.Off("townglass");
             for(int rank=0;rank<256;rank++){
                 int style=rank%5,cols=rank%3+1;
                 for(int y=0;y<64;y++)for(int x=0;x<64;x++){
@@ -157,13 +152,11 @@ namespace Amherst {
                     bool blind=style==2&&y>21;
                     bool bar=style!=4&&(y==31||y==32||Mathf.Abs((x-2)*cols%60)<2);
                     Color32 c=new Color32(42,56,63,255);
-                    if(!plain){
-                        if(curtain||blind){
-                            byte shade=(byte)(blind?139-y%4*9:145-x%6*7);
-                            c=new Color32(shade,(byte)(shade-8),(byte)(shade-19),255);
-                        }
-                        if(bar)c=new Color32(183,181,168,255);
+                    if(curtain||blind){
+                        byte shade=(byte)(blind?139-y%4*9:145-x%6*7);
+                        c=new Color32(shade,(byte)(shade-8),(byte)(shade-19),255);
                     }
+                    if(bar)c=new Color32(183,181,168,255);
                     pixels[((rank>>4)*64+y)*1024+(rank&15)*64+x]=c;
                 }
             }
@@ -172,7 +165,6 @@ namespace Amherst {
         const float FabricGlassDusk=.3f;
         void FabricGlassDay(){
             fabricShown=fabricMats;
-            if(Valley.Off("glassday")||Valley.Off("townglass"))return;
             var day=Valley.NewMaterial("FabricGlass");
             day.SetTexture("_BaseMap",fabricPanes);
             day.SetFloat("_Metallic",.32f);
@@ -180,7 +172,7 @@ namespace Amherst {
             for(int i=0;i<fabricDayMats.Length;i++)if(fabric.slots[i].EndsWith("glass"))fabricDayMats[i]=day;
         }
         void FabricGlassHour(){
-            var want=fabricDayMats!=null&&Valley.Night<FabricGlassDusk?fabricDayMats:fabricMats;
+            var want=Valley.Night<FabricGlassDusk?fabricDayMats:fabricMats;
             if(want==fabricShown)return;
             fabricShown=want;fabricStamp18++;
             foreach(var live in fabricLive.Values){
@@ -206,7 +198,7 @@ namespace Amherst {
                     FabricDress(piece);live.pieces.Add(piece);
                 }
             }
-            if(Solid18.New&&G15.Get("kit18",1)>.5f)FabricStand18(live);        // -gfxTune kit18=0   these pieces alone the old way
+            if(Solid18.New)FabricStand18(live);
         }
         // ---- Issue 118: the small kit pieces of a near cell as ordinary renderers, made a few each frame (Solid18). The by-hand
         // drawing in FabricDraw covers those not made yet. Unity's LODGroup gives the two shapes the same metres as before;
@@ -348,7 +340,7 @@ namespace Amherst {
             foreach(var m in fabricMats)Destroy(m);
             foreach(var m in fabricPaints.Values)Destroy(m);
             fabricPaints.Clear();
-            if(fabricDayMats!=null)for(int i=0;i<fabricDayMats.Length;i++)
+            for(int i=0;i<fabricDayMats.Length;i++)
                 if(fabric.slots[i].EndsWith("glass")){Destroy(fabricDayMats[i]);break;}
             FabricWearRelease();
             Shops12Release();
@@ -559,7 +551,7 @@ namespace Amherst {
             renderer.shadowCastingMode=built.near?ShadowCastingMode.On:ShadowCastingMode.Off;
             renderer.receiveShadows=built.near;
             // Bounced light keeps the simple block for good, so it has nothing to take in when the detailed one comes.
-            if(built.near&&G15.Get("giNear",0)<1)renderer.Unbounced();
+            if(built.near)renderer.Unbounced();
             var box=new Bounds(built.bounds.center+go.transform.position,built.bounds.size);
             Shops12Publish(built);
             if(built.near){
@@ -583,12 +575,10 @@ namespace Amherst {
         }
 
         // ---------------------------------------------------------------- kit pieces
-        // How far a kit piece is drawn and how long it keeps its full shape, by its size on screen
-        // (-nokitsize13: the old 70 m and 25 m for everything). Never shorter or simpler than before.
-        static readonly bool kitSize13=!Valley.Has("-nokitsize13");
+        // How far a kit piece is drawn and how long it keeps its full shape, by its size on screen.
         static float FabricRange13(FabricKit kit)=>kit.distant?FabricKitDistant:
-            kitSize13?Mathf.Clamp(Mathf.Max(kit.width,kit.height)*60,FabricKitRange,120):FabricKitRange;
-        static float FabricFull13(FabricKit kit)=>kitSize13?Mathf.Clamp(Mathf.Max(kit.width,kit.height)*14,FabricKitLod0,70):FabricKitLod0;
+            Mathf.Clamp(Mathf.Max(kit.width,kit.height)*60,FabricKitRange,120);
+        static float FabricFull13(FabricKit kit)=>Mathf.Clamp(Mathf.Max(kit.width,kit.height)*14,FabricKitLod0,70);
         void FabricDraw(Camera cam){
             if(fabric==null)return;
             fabricClock.Start();

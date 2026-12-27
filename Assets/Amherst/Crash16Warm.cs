@@ -9,13 +9,13 @@ namespace Amherst
     // One crash behind the opening card. The first draw of a material makes Metal compile its
     // pipeline on the spot, so sparks, dust, glass, scrapes, cracks, a dented car and a knocked
     // over sapling together froze the first hit for a second. Here they are all drawn once, small
-    // and just in front of the lens, before the player has the wheel. -nocrashwarm leaves it out.
+    // and just in front of the lens, before the player has the wheel.
     public sealed partial class Homecoming
     {
         internal double crash16Warm;
         // The player compiles a method when it is first called: a hit calls a few hundred new ones in one step.
         IEnumerator Crash16Warm(){
-            if(!Crash8On||Valley.Off("crashwarm")||chassis==null||lens==null)yield break;
+            if(Valley.Headless||chassis==null||lens==null)yield break;
             status="Preparing the drive";
             // With no window the whole scene is drawn here for the first time: not this step's cost.
             if(Application.isBatchMode){yield return null;lens.Render();}
@@ -34,8 +34,7 @@ namespace Amherst
                 crash8Touring=!touring;      // the first step sets the live body up again
                 at=lens.transform.position+lens.transform.forward*4;
                 // Everything the player's car can show: folded panels, scrapes, a cracked screen, a dead lamp.
-                if(!Valley.Off("dents"))
-                    crash8Blows.Enqueue(new Crash8Blow{which=touring?1:0,centre=new Vector3(.6f,.55f,2.2f),inward=Vector3.back,dv=16});
+                crash8Blows.Enqueue(new Crash8Blow{which=touring?1:0,centre=new Vector3(.6f,.55f,2.2f),inward=Vector3.back,dv=16});
                 var shell=town.Crash8FleetShell(0);
                 if(shell!=null){
                     spare.Add(bent=Instantiate(shell));
@@ -62,9 +61,11 @@ namespace Amherst
                 var step=Vector3.up*(.01f*frame);
                 car.position=carAt+step*.5f;
                 foreach(var t in loose)t.position=at+step;
-                for(int kind=0;kind<Crash8Kinds&&frame==0;kind++)
-                    for(int i=0;i<3;i++)Crash8Emit(kind,at+Crash8Scatter()*.3f,Vector3.up,.1f,5);
-                Crash8Particles(.01f);
+                if(OnSpray18){
+                    for(int kind=0;kind<Crash8Kinds&&frame==0;kind++)
+                        for(int i=0;i<3;i++)Crash8Emit(kind,at+Crash8Scatter()*.3f,Vector3.up,.1f,5);
+                    CrashFrameSpray18(.01f);
+                }
                 crash8Blinker??=new EffectCards(Valley.NewMaterial("CarLampGlow"),EffectCards.Shape.Lamp);
                 crash8Blinker.Begin(lens);
                 crash8Blinker.Quad(at,lens.transform.right*.03f,lens.transform.up*.03f,Color.white);
@@ -76,8 +77,7 @@ namespace Amherst
             // All of it put back.
             car.position=carAt;
             foreach(var thing in spare)Destroy(thing);
-            Array.Clear(crash8Bits,0,crash8Bits.Length);Array.Clear(crash8Next,0,crash8Next.Length);
-            crash8Seed=0;crash8Alive=0;crash8DentWorst=0;car10PaintWorst=car10LoadWorst=0;
+            crash8Seed=0;crash8DentWorst=0;car10PaintWorst=car10LoadWorst=0;
             Crash8Mend();
             crash16Warm=clock.Elapsed.TotalMilliseconds;
             UnityEngine.Debug.Log($"AMHERST crash warm: {loose.Count} loose parts, {crash16Warm:F0} ms behind the card, {ready:F0} of them reading and folding");

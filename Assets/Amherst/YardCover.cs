@@ -3,25 +3,24 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// What a walker sees on the ground: grass tufts, fallen leaves, litter under trees and foundation planting.
+// What a walker sees on the ground: fallen leaves, litter under trees and foundation planting.
 // Everything is placed from its position alone, in 4 m patches near the camera.
-// -notufts, -noleaffall, -nolitter, -nobeds switch the parts off.
 namespace Amherst {
     public sealed partial class Neighborhood {
         // Mesh ids.
-        const int MownId=0,TallId=4,DenseId=8,SparseId=14,PileId=20,NeedleId=21,MulchId=24,RootId=25,
-            DriftId=27,CoverMeshes=33,FernId=33,ShrubId=36,YardIds=39;
+        const int DenseId=8,SparseId=14,PileId=20,NeedleId=21,MulchId=24,RootId=25,
+            DriftId=27,CoverMeshes=33;
         struct Cover { internal Matrix4x4 m; internal int mesh; internal float pick; }
         sealed class YardPatch {
             internal Vector2Int key,cell;
             internal WorldData.Tile tile;
-            internal Cover[] grass,litter;
+            internal Cover[] litter;
             internal Vector3 centre;
             internal int beds;
         }
         sealed class CellCover {
             internal MaterialPropertyBlock props;
-            internal readonly List<Matrix4x4>[] lists=new List<Matrix4x4>[YardIds];
+            internal readonly List<Matrix4x4>[] lists=new List<Matrix4x4>[CoverMeshes];
             internal bool used;
         }
         struct Trunk { internal Vector2 p; internal float crown,girth; internal int variety; }
@@ -32,41 +31,39 @@ namespace Amherst {
         Mesh[] coverMeshes;
         FolkWalks pondPaving;
         Material coverMaterial;
-        bool yardReady,yardFailed,tufts,leafFall,groundLitter,houseBeds;
+        bool yardReady,yardFailed;
         readonly Dictionary<Vector2Int,YardPatch> yardPatches=new Dictionary<Vector2Int,YardPatch>(256);
         readonly Dictionary<Vector2Int,CellCover> cellCover=new Dictionary<Vector2Int,CellCover>();
         readonly Dictionary<Vector2Int,TrunkGrid> trunkGrids=new Dictionary<Vector2Int,TrunkGrid>();
         readonly Dictionary<Vector2Int,CellBeds> cellBeds=new Dictionary<Vector2Int,CellBeds>();
         readonly List<Vector2Int> yardGone=new List<Vector2Int>(128);
-        readonly List<Cover> grassMade=new List<Cover>(256),litterMade=new List<Cover>(128);
+        readonly List<Cover> litterMade=new List<Cover>(128);
         // nearHouses, nearFloors, nearWalks, nearTrunks and nearBeds: one set for each thread, in Patches21.cs.
         readonly System.Diagnostics.Stopwatch yardClock=new System.Diagnostics.Stopwatch();
         Vector2 yardEye=new Vector2(1e9f,0);
-        int yardHurry,yardFrames,yardBuilt,yardDrawn,yardDrawCalls,yardTufts;
+        int yardHurry,yardFrames,yardBuilt,yardDrawn,yardDrawCalls;
         double yardMs,yardBuildMs;
 
         void YardInit(){
             yardReady=true;
-            tufts=!Valley.Off("tufts")&&Valley.Off("grass9");leafFall=!Valley.Off("leaffall");groundLitter=!Valley.Off("litter");houseBeds=!Valley.Off("beds");
-            var template=Resources.Load<Material>("Yard/YardCover");
-            if(template==null||!template.shader.isSupported){yardFailed=true;Debug.LogWarning("AMHERST yardcover disabled: no shader");return;}
-            coverMaterial=new Material(template){enableInstancing=true};
             // The campus pond paving is a landmark model, in neither the ground page nor the walk field.
             pondPaving=new FolkWalks(null);
+            var template=Resources.Load<Material>("Yard/YardCover");
+            if(template==null||!template.shader||!template.shader.isSupported){yardFailed=true;Debug.LogError("AMHERST yardcover disabled: no shader");return;}
+            coverMaterial=new Material(template){enableInstancing=true};
             coverMeshes=new Mesh[CoverMeshes];
-            for(int i=0;i<4;i++){coverMeshes[MownId+i]=GrassClump(i,false);coverMeshes[TallId+i]=GrassClump(i,true);}
             for(int f=0;f<6;f++){coverMeshes[DenseId+f]=LeafClump(f,44,.5f);coverMeshes[SparseId+f]=LeafClump(f,6,.6f);coverMeshes[DriftId+f]=LeafDriftMesh(f);}
             coverMeshes[PileId]=LeafPile();
             coverMeshes[NeedleId]=Needles(0);coverMeshes[NeedleId+1]=Needles(1);
             coverMeshes[MulchId]=Blot(4,.82f,.035f,17);
             coverMeshes[RootId]=Roots(0);coverMeshes[RootId+1]=Roots(1);
-            Debug.Log($"AMHERST yardcover ready: tufts {tufts} leaves {leafFall} litter {groundLitter} beds {houseBeds}");
+            Debug.Log("AMHERST yardcover ready");
         }
         Material shrubLeaves;                            // the leaf material, darkened to yew, holly and rhododendron
         void YardRelease(){
             if(coverMeshes!=null)foreach(var m in coverMeshes)if(m)Destroy(m);
             if(coverMaterial)Destroy(coverMaterial);
-            Grass9Release();
+            Grass18Release();
             Under18Release();
             if(shrubLeaves)Destroy(shrubLeaves);
         }
@@ -102,27 +99,6 @@ namespace Amherst {
         }
         static Func<float> Draws(int seed){var random=new System.Random(seed);return ()=>(float)random.NextDouble();}
         static Vector3 Around(float a,float r)=>new Vector3(Mathf.Cos(a)*r,0,Mathf.Sin(a)*r);
-        static Mesh GrassClump(int kind,bool tall){
-            var R=Draws(911+kind*37+(tall?5:0));
-            var m=new CoverMesh();
-            int blades=tall?60:110;
-            float radius=tall?.24f:.46f;
-            Vector3 tuft=default;float tuftHeight=1;
-            for(int i=0;i<blades;i++){
-                // Blades come in small tufts; uneven ones have a few long stems.
-                if(i%(tall?6:5)==0){tuft=Around(R()*6.283f,radius*Mathf.Sqrt(R()));tuftHeight=tall?.55f+.9f*R()*R():.8f+.4f*R();}
-                var root=tuft+Around(R()*6.283f,(tall?.045f:.06f)*R());
-                float h=(tall?.09f+.1f*R():.04f+.04f*R())*tuftHeight;
-                float a=R()*6.283f;
-                var side=Around(a,tall?.007f:.0068f);
-                var lean=Around(a+1.57f,h*(.25f+.75f*R()));
-                int q=m.Add(root-side-Vector3.up*.008f,0,0);
-                m.Add(root+side-Vector3.up*.008f,0,0);
-                m.Add(root+lean+Vector3.up*h,0,.75f+.25f*R());
-                m.Tri(q,q+1,q+2);
-            }
-            return m.Make((tall?"Uneven grass ":"Mown grass ")+kind);
-        }
         // Half outlines (along, across) from tip to base: maple, oak, small oval. The other half mirrors.
         static readonly Vector2[][] LeafShapes={
             new[]{new Vector2(1,0),new Vector2(.5f,.2f),new Vector2(.6f,.56f),new Vector2(.22f,.4f),new Vector2(.1f,.9f),new Vector2(-.14f,.52f),new Vector2(-.52f,.6f),new Vector2(-.46f,.16f),new Vector2(-.6f,0)},
@@ -483,9 +459,8 @@ namespace Amherst {
         bool YardCellReady(Vector2Int cell,Vector3 eye){
             if(!active.ContainsKey(cell))return false;
             if(fabric==null||!fabric.cells.ContainsKey(cell)||FabricGap(cell,eye)>FabricNearIn*.7f)return true;
-            return fabricLive.TryGetValue(cell,out var live)&&live.floors!=null&&(!houseBeds||cellBeds.ContainsKey(cell));
+            return fabricLive.TryGetValue(cell,out var live)&&live.floors!=null&&cellBeds.ContainsKey(cell);
         }
-        static readonly bool noGrass21=Valley.Off("grass9");
         YardPatch MakePatch(Vector2Int key,Vector2Int cell){
             var block=active[cell];
             var tile=block.tile;
@@ -495,33 +470,15 @@ namespace Amherst {
             GatherTrunks(centre);
             var nearest=Data.Nearest(tile,centre);
             bool road=nearest.distance-nearest.width<6;
-            grassMade.Clear();litterMade.Clear();
+            litterMade.Clear();
             bool Water(Vector2 p,Color32 c)=>c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f;
-            if(tufts)for(int j=0;j<6;j++)for(int i=0;i<6;i++){
-                float gx=lo.x+i*.6667f,gy=lo.y+j*.6667f;
-                var p=new Vector2(gx+.333f+(Valley.Hash01(gx,gy,1)-.5f)*.3f,gy+.333f+(Valley.Hash01(gx,gy,2)-.5f)*.3f);
-                var local=p-origin;
-                Color32 c=tile.At(p);
-                if(Water(p,c)||YardPaved(tile,p,local,.07f,road)||YardHouse(p,.08f))continue;
-                var at=YardPoint(p,out _);
-                if(YardFloored(p,at.y)||YardBed(block,p,local))continue;
-                bool edge=YardHouse(p,.42f)||YardPaved(tile,p,local,.34f,road);
-                if(!edge)foreach(var t in nearTrunks)if((t.p-p).sqrMagnitude<(t.girth+.34f)*(t.girth+.34f)){edge=true;break;}
-                float pick=Valley.Hash01(gx,gy,3);
-                // Wall and kerb strips are missed by the mower, but not evenly.
-                bool tall=edge&&pick<.8f&&!(Campus10.Lawn(Data,p)&&!YardHouse(p,.6f));
-                // Keep the wide clumps off the edge of every hard surface.
-                if(!tall&&(YardPaved(tile,p,local,.28f,road)||YardHouse(p,.3f)))continue;
-                float size=.82f+.36f*Valley.Hash01(gx,gy,4);
-                grassMade.Add(new Cover{m=Lay(p,pick*997%360,new Vector3(1,size,1)),mesh=(tall?TallId:MownId)+(int)(Valley.Hash01(gx,gy,5)*3.999f),pick=Valley.Hash01(gx,gy,6)});
-            }
-            if(leafFall||groundLitter)for(int j=0;j<6;j++)for(int i=0;i<6;i++){
+            for(int j=0;j<6;j++)for(int i=0;i<6;i++){
                 float gx=lo.x+i*.6667f,gy=lo.y+j*.6667f;
                 var p=new Vector2(gx+.05f+.56f*Valley.Hash01(gx,gy,11),gy+.05f+.56f*Valley.Hash01(gx,gy,12));
                 var local=p-origin;
                 Color32 c=tile.At(p);
                 if(Water(p,c)||YardHouse(p,.05f))continue;
-                float leaves=0,needles=0,best=0,trunkGap=9;int family=2;
+                float leaves=0,needles=0,best=0;int family=2;
                 foreach(var t in nearTrunks){
                     bool pine=t.variety>=15;
                     var heart=pine?t.p:t.p+LeafDrift*(t.crown*.4f);
@@ -531,7 +488,6 @@ namespace Amherst {
                         if(pine)needles+=w;
                         else{leaves+=w;w*=.6f+.8f*Valley.Hash01(gx,gy,13+t.variety);if(w>best){best=w;family=t.variety%6;}}
                     }
-                    trunkGap=Mathf.Min(trunkGap,(t.p-p).magnitude-t.girth);
                 }
                 var at=YardPoint(p,out _);
                 if(YardFloored(p,at.y)||YardBed(block,p,local))continue;
@@ -551,7 +507,7 @@ namespace Amherst {
                 // Wide sparse places between the drifts.
                 float heaped=Mathf.SmoothStep(0,1,(Mathf.PerlinNoise(p.x*.43f+7,p.y*.43f+53)-.38f)*3.4f);
                 if(paved){
-                    if(!leafFall||conifer)continue;
+                    if(conifer)continue;
                     // The gutter and the edge of a walk catch what blows across.
                     Vector2 rim=Vector2.zero;
                     if(!YardPaved(tile,p,local+new Vector2(.3f,0),0,road))rim.x+=1;
@@ -562,7 +518,7 @@ namespace Amherst {
                     else if(roll<.09f*leaves)Put(SparseId+family,even,.004f);
                     continue;
                 }
-                if(leafFall&&!conifer){
+                if(!conifer){
                     float near=Mathf.Min(1,leaves);
                     bool wall=YardWall(p,.8f,at.y,out var toward,out float gap);
                     bool kerb=!wall&&YardKerb(tile,p,local,road,out toward,out gap);
@@ -575,28 +531,16 @@ namespace Amherst {
                         else if(roll<gather+.05f+.34f*near)Put(SparseId+family,even);
                     }
                 }
-                bool against=YardHouse(p,.7f);
-                bool step=!against&&nearFloors.Count>0&&(YardFloored(p+new Vector2(.65f,0),at.y+.12f)||YardFloored(p-new Vector2(.65f,0),at.y+.12f)||
-                    YardFloored(p+new Vector2(0,.65f),at.y+.12f)||YardFloored(p-new Vector2(0,.65f),at.y+.12f));
-                bool edge=!against&&!step&&YardPaved(tile,p,local,.55f,road);
-                if(!groundLitter)continue;
                 if(conifer&&roll<needles*1.1f)Put(NeedleId+(roll<.5f?0:1),size*1.15f);
-                float shade=leaves+needles;
-                if(shade>.45f&&!against&&!step&&!edge){
-                    bool woods=c.a==9||c.a==10||c.a==13;
-                    // With real grass, ferns stay in the woods: on lawns they read as planted spikes.
-                    if((noGrass21||woods&&!Grass9Lived(block,p))&&trunkGap>.35f&&trunkGap<(woods?3.6f:1.7f)&&Valley.Hash01(gx,gy,18)<(woods?.11f:.07f)&&!YardHouse(p,2.2f)&&!YardPaved(tile,p,local,1.2f,road))
-                        litterMade.Add(new Cover{m=Matrix4x4.TRS(at+Vector3.up*-.02f,Quaternion.Euler(0,turn,0),Vector3.one*(.045f+.04f*pick)),mesh=FernId+(int)(pick*2.999f),pick=pick*.5f});
-                }
             }
             // Roots belong to the patch that holds their trunk.
-            if(groundLitter)foreach(var t in nearTrunks){
+            foreach(var t in nearTrunks){
                 if(t.p.x<lo.x||t.p.x>=hi.x||t.p.y<lo.y||t.p.y>=hi.y||YardPaved(tile,t.p,t.p-origin,.9f,road)||YardHouse(t.p,1))continue;
                 float roll=Valley.Hash01(t.p.x,t.p.y,19);
                 litterMade.Add(new Cover{m=Lay(t.p,roll*360,Vector3.one*Mathf.Clamp(t.girth*3.6f,.6f,1.5f)),mesh=RootId+(roll<.5f?0:1),pick=0});
             }
             // Leaves lodge among the roots, most on the lee side.
-            if(leafFall)foreach(var t in nearTrunks){
+            foreach(var t in nearTrunks){
                 if(t.p.x<lo.x||t.p.x>=hi.x||t.p.y<lo.y||t.p.y>=hi.y||t.variety>=15)continue;
                 for(int k=0;k<5;k++){
                     float a=Valley.Hash01(t.p.x,t.p.y,31+k)*.8f+k*1.257f;
@@ -613,7 +557,7 @@ namespace Amherst {
                 }
             }
             // Now and then somebody has raked.
-            if(leafFall){
+            {
                 var lot=Vector2Int.FloorToInt(centre/17);
                 if(Valley.Hash01(lot.x,lot.y)<.22f){
                     var p=((Vector2)lot+new Vector2(.2f+.6f*Valley.Hash01(lot.x+71,lot.y),.2f+.6f*Valley.Hash01(lot.x,lot.y+53)))*17;
@@ -625,7 +569,7 @@ namespace Amherst {
                 }
             }
             yardBuilt++;
-            return new YardPatch{key=key,cell=cell,tile=tile,grass=grassMade.ToArray(),litter=litterMade.ToArray(),
+            return new YardPatch{key=key,cell=cell,tile=tile,litter=litterMade.ToArray(),
                 centre=YardPoint(centre,out _),beds=nearBeds.Count};
         }
 
@@ -634,9 +578,9 @@ namespace Amherst {
             if(!yardReady)YardInit();
             Shader.SetGlobalVector("_PlantWind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
             Patches21Take();
-            Grass9Draw(cam);
-            bool under=New18.On(New18.Under)&&Under18Draw(cam);   // one switch: the plants of Under18.cs, or the old ferns below
-            if(yardFailed||!(tufts||leafFall||groundLitter||houseBeds))return;
+            Grass18Draw(cam);
+            Under18Draw(cam);
+            if(yardFailed)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             var eye=cam.transform.position;
             var look=cam.transform.forward;
@@ -645,12 +589,12 @@ namespace Amherst {
             if((eyeMap-yardEye).sqrMagnitude>12*12){yardHurry=45;}
             yardEye=eyeMap;
             float quality=Mathf.InverseLerp(.35f,1,Valley.Quality);
-            float grassFar=Mathf.Lerp(8.5f,14.5f,quality),litterFar=Mathf.Lerp(18,30,quality);
+            float litterFar=Mathf.Lerp(18,30,quality);
             // High above the ground there is nothing to see of a few centimetres.
             float height=eye.y-Data.Height(eyeMap);
             if(height>18){YardBedsDraw(eye,cam);return;}
             var focus=eyeMap+(flat.sqrMagnitude>.01f?flat.normalized*3:Vector2.zero);
-            if(houseBeds)PlantCells(eyeMap);
+            PlantCells(eyeMap);
             // Make the missing patches, nearest first, within a time budget.
             yardClock.Restart();
             float budget=yardHurry>0?5f:.45f;
@@ -676,20 +620,8 @@ namespace Amherst {
                 if(!Valley.Visible(patch.centre,4.6f))continue;
                 if(!cellCover.TryGetValue(cell,out var cover))cellCover[cell]=cover=new CellCover{props=new MaterialPropertyBlock()};
                 cover.used=true;
-                if(gap-2.9f<grassFar)for(int n=0;n<patch.grass.Length;n++){
-                    ref var item=ref patch.grass[n];
-                    float dx=item.m.m03-focus.x,dz=-item.m.m23-focus.y,d=Mathf.Sqrt(dx*dx+dz*dz);
-                    float keep=(grassFar-d)/(grassFar*.4f);
-                    if(keep<=0||item.pick>quality*.35f+.65f)continue;
-                    var m=item.m;
-                    // Blades sink into the lawn's own colour: no edge to the tufted ground.
-                    if(keep<1){if(item.pick>keep+.35f)continue;float k=keep*(2-keep);m.m01*=k;m.m11*=k;m.m21*=k;}
-                    Queue(cover,item.mesh,m);
-                    yardTufts++;
-                }
                 for(int n=0;n<patch.litter.Length;n++){
                     ref var item=ref patch.litter[n];
-                    if(under&&item.mesh>=FernId&&item.mesh<ShrubId)continue;
                     float dx=item.m.m03-focus.x,dz=-item.m.m23-focus.y,d=Mathf.Sqrt(dx*dx+dz*dz);
                     if(d>litterFar)continue;
                     // Fewer pieces with distance, each shrinking as it goes.
@@ -716,8 +648,8 @@ namespace Amherst {
             }
             yardMs+=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
             if(Valley.Testing&&++yardFrames==240){
-                Debug.Log(FormattableString.Invariant($"AMHERST yardcover cpu {yardMs/yardFrames:F3} ms (build {yardBuildMs/yardFrames:F3}) patches {yardPatches.Count} made {yardBuilt} instances {yardDrawn/yardFrames} tufts {yardTufts/yardFrames} calls {yardDrawCalls/yardFrames}"));
-                yardFrames=yardBuilt=yardDrawn=yardDrawCalls=yardTufts=0;yardMs=yardBuildMs=0;
+                Debug.Log(FormattableString.Invariant($"AMHERST yardcover cpu {yardMs/yardFrames:F3} ms (build {yardBuildMs/yardFrames:F3}) patches {yardPatches.Count} made {yardBuilt} instances {yardDrawn/yardFrames} calls {yardDrawCalls/yardFrames}"));
+                yardFrames=yardBuilt=yardDrawn=yardDrawCalls=0;yardMs=yardBuildMs=0;
             }
         }
         static void Queue(CellCover cover,int mesh,in Matrix4x4 m){
@@ -732,13 +664,12 @@ namespace Amherst {
                 cover.props.SetVector("_YardCell",new Vector4(origin.x,origin.y,0,0));
                 cover.props.SetColor("_YardWet",block.mat.GetColor("_BaseColor"));
                 var bounds=new Bounds(block.bounds.center,new Vector3(160,230,160));
-                for(int id=0;id<YardIds;id++){
+                for(int id=0;id<CoverMeshes;id++){
                     var list=cover.lists[id];
                     if(list==null||list.Count==0)continue;
-                    bool fern=id>=FernId&&id<ShrubId;
-                    var args=new RenderParams(fern?fronds:coverMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,worldBounds=bounds};
-                    if(!fern)args.matProps=cover.props;
-                    var mesh=fern?models[frondStart+id-FernId]:coverMeshes[id];
+                    var args=new RenderParams(coverMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,worldBounds=bounds};
+                    args.matProps=cover.props;
+                    var mesh=coverMeshes[id];
                     for(int start=0;start<list.Count;start+=buffer.Length){
                         int count=Mathf.Min(buffer.Length,list.Count-start);
                         list.CopyTo(start,buffer,0,count);
@@ -771,7 +702,6 @@ namespace Amherst {
                 }
                 bedsJob21=null;
                 cellBeds[key]=new CellBeds{source=live.nearMesh,items=bed.items};
-                // Patches made before the beds would have grass in them.
                 yardGone.Clear();
                 foreach(var p in yardPatches)if(p.Value.cell==key)yardGone.Add(p.Key);
                 foreach(var k in yardGone)yardPatches.Remove(k);
@@ -918,7 +848,7 @@ namespace Amherst {
             return true;
         }
         void YardBedsDraw(Vector3 eye,Camera cam){
-            if(!houseBeds||coverMeshes==null)return;
+            if(coverMeshes==null)return;
             int beds=0;
             if(shrubLeaves==null){shrubLeaves=new Material(foliage);shrubLeaves.SetColor("_BaseColor",new Color(.60f,.68f,.52f));}
             if(plants13)foreach(var entry in cellBeds){

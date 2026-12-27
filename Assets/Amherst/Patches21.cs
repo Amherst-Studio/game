@@ -138,9 +138,8 @@ namespace Amherst {
             foreach(var patch in new List<YardPatch>(yardPatches.Values)){
                 if(!active.TryGetValue(patch.cell,out var block)||block.tile!=patch.tile)continue;
                 var again=MakePatch(patch.key,patch.cell);yards++;
-                bool same=again.grass.Length==patch.grass.Length&&again.litter.Length==patch.litter.Length;
+                bool same=again.litter.Length==patch.litter.Length;
                 for(int i=0;same&&i<again.litter.Length;i++)same=again.litter[i].m==patch.litter[i].m&&again.litter[i].mesh==patch.litter[i].mesh&&again.litter[i].pick==patch.litter[i].pick;
-                for(int i=0;same&&i<again.grass.Length;i++)same=again.grass[i].m==patch.grass[i].m&&again.grass[i].mesh==patch.grass[i].mesh;
                 if(!same)wrong++;
             }
             int beds=0,badBeds=0;

@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// The grass drawn Unity's way for many small things (workspace issue 109, switch "grass18"):
+// The grass drawn Unity's way for many small things:
 //   the tufts of an 8 m patch are written into a GraphicsBuffer once, when the patch is made;
 //   Graphics.RenderMeshPrimitives draws them, one call for each kind in the patch, and the shader looks up its tuft;
 //   each patch has its own tight bounds and is left out when the camera does not see it;
 //   the tufts lie in random order, so drawing fewer of them thins the patch evenly.
 // Where grass may stand, and which kind, is decided by Grass9Make as before. Resources/Grass9/Grass18.hlsl is the shader part.
-// Same test flags as Grass9.cs: -grass9d <factor>, -grass9full (no simpler far blades), -grass9bare (no blades).
 namespace Amherst {
     public sealed partial class Neighborhood {
         // As struct Tuft18 in Patch18.hlsl: 32 bytes.
@@ -47,7 +46,6 @@ namespace Amherst {
             readonly Action<Vector2Int,Vector2Int> place; // puts the plants of one 4 m square (its key, its cell) with Add
             internal readonly Mesh[] meshes;              // near and far of each kind
             internal readonly int[] weight;               // blades or triangles in each mesh, for the log
-            internal bool full,bare;                      // test: near meshes everywhere, no drawing
             internal int waiting;                         // patches still to make
             internal float late=1e9f;                     // the nearest of them, metres
 
@@ -315,9 +313,9 @@ namespace Amherst {
                     // Enough for the patch's nearest plant; the shader sinks the last ones by each plant's own distance.
                     int n=Mathf.Min(all,Mathf.CeilToInt(Keep(Mathf.Max(0,gap/limit-hold)/(1-hold))*gfx15Thin/4f*1.12f*all));
                     if(n<=0)continue;
-                    int id=kind*2+(gap>farMesh&&!full?1:0);
+                    int id=kind*2+(gap>farMesh?1:0);
                     patch.props.SetVector(rangeId,new Vector4(patch.first[kind],all,grown,limit));
-                    if(!bare)Graphics.RenderMeshPrimitives(args,meshes[id],0,n);
+                    Graphics.RenderMeshPrimitives(args,meshes[id],0,n);
                     calls++;sent+=n;weightSum+=(long)n*weight[id];
                 }
             }
@@ -347,20 +345,16 @@ namespace Amherst {
         bool Grass18Init(){
             grass18Ready=true;
             var template=Resources.Load<Material>("Grass9/Grass18");
-            if(template==null||!template.shader.isSupported||!SystemInfo.supportsComputeShaders){
-                grass18Failed=true;Debug.LogWarning("AMHERST grass18 not available, the old grass stays");return false;
+            if(template==null||!template.shader||!template.shader.isSupported||!SystemInfo.supportsComputeShaders){
+                grass18Failed=true;Shader.SetGlobalFloat("_Grass9",0);Debug.LogError("AMHERST grass18 requires Grass9/Grass18, a supported shader and compute support");return false;
             }
+            Shader.SetGlobalFloat("_Grass9",1);
             grass18Material=new Material(template);
-            float density=1;
-            var args=Environment.GetCommandLineArgs();
-            int flag=Array.IndexOf(args,"-grass9d");
-            if(flag>=0&&flag+1<args.Length)float.TryParse(args[flag+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out density);
             // Up to 16 tufts on each square metre, and three weeds.
-            grass18=new Plants18(this,"grass18",grass18Material,grass18Reach,new[]{1024,1024,1024,1024,192},22,14,0,.35,Grass18Place){
-                full=grass9Full,bare=grass9Bare};
+            grass18=new Plants18(this,"grass18",grass18Material,grass18Reach,new[]{1024,1024,1024,1024,192},22,14,0,.35,Grass18Place);
             grass18Feet=new Vector2[Grass18Kinds][];
-            for(int kind=0;kind<Grass18Kinds;kind++){Grass18Mesh(kind,false,density);Grass18Mesh(kind,true,density);}
-            Debug.Log(FormattableString.Invariant($"AMHERST grass18 ready: density {density:F2}, blades in a tuft {grass18.weight[0]} {grass18.weight[2]} {grass18.weight[4]} {grass18.weight[6]}"));
+            for(int kind=0;kind<Grass18Kinds;kind++){Grass18Mesh(kind,false);Grass18Mesh(kind,true);}
+            Debug.Log(FormattableString.Invariant($"AMHERST grass18 ready: blades in a tuft {grass18.weight[0]} {grass18.weight[2]} {grass18.weight[4]} {grass18.weight[6]}"));
             return true;
         }
         void Grass18Release(){
@@ -370,8 +364,8 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ meshes
-        // One tuft of a kind. The blades are those of Grass9Mesh; every tuft is turned and shaded by its own numbers.
-        void Grass18Mesh(int kind,bool far,float density){
+        // One tuft of a kind. As in placement, every tuft is turned and shaded by its own numbers.
+        void Grass18Mesh(int kind,bool far){
             var random=new System.Random(18109+kind*271);
             float R()=>(float)random.NextDouble();
             var m=new Grass9Builder();
@@ -394,7 +388,7 @@ namespace Amherst {
                     blades++;
                 }
             }else{
-                int count=Mathf.Max(1,Mathf.RoundToInt(grass18Roots[kind]*density));
+                int count=grass18Roots[kind];
                 var tuft=Vector2.zero;
                 for(int i=0;i<count;i++){
                     // Evenly over the disc, a little disturbed.
@@ -493,14 +487,12 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ drawing
-        // False when this machine cannot draw it: then the old grass does.
-        bool Grass18Draw(Camera cam){
+        void Grass18Draw(Camera cam){
             if(!grass18Ready)Grass18Init();
-            if(grass18Failed)return false;
+            if(grass18Failed)return;
             Grass9Globals();
             grass18.Draw(cam);
             grass9Waiting=grass18.waiting;grass9Late=grass18.late;
-            return true;
         }
 
         // ------------------------------------------------------------ for the probe (Grass9Probe.cs)
