@@ -6,6 +6,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        readonly FrameTiming[] gfx15Timing=new FrameTiming[1];
+
         const int Gfx15Page=Valley.PagePlay;
         static readonly int[] Gfx15Limits={0,30,60,75,90,100,120,144,165,240};
         float gfx15Fps,gfx15Ms,gfx15Clock;int gfx15Count;string gfx15Live="";

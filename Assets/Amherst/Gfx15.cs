@@ -43,6 +43,55 @@ namespace Amherst
     }
     public sealed partial class Homecoming
     {
+        static string Gfx15Word(string flag){
+            var line=Environment.GetCommandLineArgs();
+            int at=Array.FindIndex(line,a=>string.Equals(a,flag,StringComparison.OrdinalIgnoreCase));
+            return at>=0&&at+1<line.Length?line[at+1]:null;
+        }
+
+        // Changes one thing by name and returns what it was. Used by the bench and by -gfxTune.
+        float Gfx15Key(string key,float v){
+            float old;
+            int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
+            switch(key){
+                case "size":return Turn(ref gfx15.size,Mathf.Clamp((int)v,-1,3));
+                case "mode":return Turn(ref gfx15.mode,Mathf.Clamp((int)v,0,5));
+                case "gi":return Turn(ref gfx15.gi,Mathf.Clamp((int)v,0,2));
+                case "reflect":return Turn(ref gfx15.reflect,Mathf.Clamp((int)v,0,2));
+                case "shadows":return Turn(ref gfx15.shadow,Mathf.Clamp((int)v,0,3));
+                case "plants":return Turn(ref gfx15.plants,Mathf.Clamp((int)v,0,2));
+                case "sharp":old=gfx15.sharp;gfx15.sharp=Mathf.Clamp01(v);Gfx15Apply();return old;
+                case "fov":old=gfx15.fov;gfx15.fov=v;return old;
+                case "up":{                        // number in the list of upscalers this computer has
+                    old=Gfx15Index();
+                    if(v>=0&&v<gfx15Upscalers.Count)gfx15.upscaler=gfx15Upscalers[(int)v].id;
+                    Gfx15Apply();return old;}
+                case "gfx":{                       // a whole preset; undone by the preset number only
+                    old=gfx15.preset;if(v>=0&&v<4)Gfx15Preset(gfx15,(int)v);Gfx15Apply();return old;}
+                case "sync":return Turn(ref gfx15.sync,Mathf.Clamp((int)v,0,2));
+                case "limit":return Turn(ref gfx15.limit,(int)v);
+                case "photo":old=cleanFrame?1:0;cleanFrame=v>.5f;return old;
+                case "look":old=gfx15Look?1:0;gfx15Look=v>.5f;Gfx15Apply();return old;
+                case "bloom":{
+                    var profile=GetComponent<Volume>().profile;
+                    if(!profile.TryGet<Bloom>(out var bloom))return 0;
+                    old=bloom.active?1:0;
+                    bloom.active=gfx15BloomOn=v>.5f;
+                    if(gfx15Bloom)gfx15Bloom.active=gfx15Look&&gfx15BloomOn;
+                    return old;}
+                case "shadow":old=sun.shadows==LightShadows.None?0:1;sun.shadows=v>.5f?LightShadows.Soft:LightShadows.None;return old;
+                case "trees":old=town.testHideTrees?0:1;town.testHideTrees=v<.5f;return old;
+                case "distance":old=town.testHideDistance?0:1;town.testHideDistance=v<.5f;return old;
+                case "aa":
+                case "taa":return Turn(ref gfx15.aa,Mathf.Clamp((int)v,0,Gfx15AA.Length-1));
+                case "quality":old=Valley.Quality;Valley.Quality=v;return old;
+            }
+            // Any number of the look: @name.
+            if(key.StartsWith("@",StringComparison.Ordinal)){old=G15.Set(key.Substring(1),v);Gfx15Apply();return old;}
+            Debug.LogWarning("AMHERST gfx: no key "+key);
+            return v;
+        }
+
         const string Gfx15Save="amherst.gfx15.v1";
         internal static readonly string[] Gfx15Presets={"Low","Medium","High","Ultra","Custom"};
         Gfx15Options gfx15=new Gfx15Options();
