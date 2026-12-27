@@ -8,14 +8,15 @@ git submodule update --init --recursive
 python3 assets.py
 ```
 
-It needs Python 3.11 or newer and the GitHub CLI, signed in. `assets.py` downloads the map and art of this release, copies the town sounds and replaces older map files by itself. It stops, and changes nothing, when a file holds your own edits.
+It needs Python 3.11 or newer and the GitHub CLI, signed in. `assets.py` downloads the map, art and town sounds of this release and replaces older files by itself. It stops, and changes nothing, when a file holds your own edits.
 
 Two sets of files may not be in a public repository. `assets.py` says when one is missing. The game runs without them, but it looks different.
 
 | Files | How to get them |
 |---|---|
 | The hero's hoodie, jeans and sneakers | `scripts/private-clothes.sh` (Windows: `.ps1`), needs access to `Amherst-Studio/clothes` |
-| Road grain, grass, overcast sky, splash and smoke | Four free Asset Store packs, then `scripts/restore-store22.py`. See [STORE22.md](STORE22.md) |
+| Road grain, grass, overcast sky, splash and smoke | `scripts/private-clothes.sh` as well. Without access: four free Asset Store packs, then `scripts/restore-store22.py`, see [STORE22.md](STORE22.md) |
+| Phone names and the intro film | `scripts/private-clothes.sh` as well. Private, because they are about real people |
 
 `python3 assets.py --verify` checks everything without changing anything.
 
