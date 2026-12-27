@@ -49,6 +49,19 @@ static class BoltwoodTransitionTests {
         Check(!Clear(c,t+1,c,n-1,true),"reverse skip");
         Check(!Clear(c,n-1,float.NaN,n,true),"nonfinite target");
         Check(!Clear(c,float.PositiveInfinity,c,t,true),"nonfinite start");
+        // A parked bumper extends across the mouth even when the walker
+        // stands on the other surface. No such connection at the lift.
+        float outbound=ramp.GetProperty("outbound_x").GetSingle();
+        Check(support.TrySample(Level.Upper,outbound,1470.9f,
+              edge.Approach(outbound,1470.9f,0),out var car),"park on apron");
+        Check(support.TryMove(car,outbound,1471.4f,0,out var walker),"step onto ramp");
+        Check(Math.Abs(car.Height-walker.Height)<.1f,"continuous mouth height");
+        Check(BoltwoodApproach.AcrossMouth(walker.Surface,car.Surface),"apron car");
+        Check(BoltwoodApproach.AcrossMouth(car.Surface,walker.Surface),"ramp car");
+        foreach(var above in new[]{Level.Invalid,Level.Upper}){
+            Check(!BoltwoodApproach.AcrossMouth(above,Level.Lower),"car under plaza");
+            Check(!BoltwoodApproach.AcrossMouth(Level.Lower,above),"car above garage");
+        }
         foreach(string lane in new[]{"inbound_x","outbound_x"}){
             float x=ramp.GetProperty(lane).GetSingle();
             Check(support.TrySample(Level.Upper,x,n-1,0,out var pose),"start");
