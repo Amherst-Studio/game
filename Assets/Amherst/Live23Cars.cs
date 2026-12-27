@@ -116,11 +116,12 @@ namespace Amherst
             static readonly string[] numbers={"7","11","4","16","18","33"};
             void Number(Car c,Mesh shell){
                 if(!shell||!shell.isReadable)return;
-                // Where the painted number sits on each rally body: how far forward, how high, half its width and height.
-                float z,y,w,h;
-                if(c.shown==13){z=.10f;y=.665f;w=.178f;h=.178f;}
-                else if(c.shown==14){z=-.19f;y=.633f;w=.215f;h=.175f;}
-                else if(c.shown==15){z=-.42f;y=.868f;w=.19f;h=.122f;}
+                // Where the painted number sits on each rally body, measured on its mesh: how far forward, how high, half the
+                // width and height of what has to be covered. The first body has a disc, the others a rectangle.
+                float z,y,w,h;bool round_=c.shown!=14&&c.shown!=15;
+                if(c.shown==13){z=-.182f;y=.667f;w=.192f;h=.192f;}
+                else if(c.shown==14){z=.142f;y=.633f;w=.24f;h=.19f;}
+                else if(c.shown==15){z=.531f;y=.885f;w=.218f;h=.163f;}
                 else{z=0;y=.66f;w=.17f;h=.15f;}
                 var v=shell.vertices;var all=shell.triangles;
                 var near=new List<int>(512);
@@ -146,12 +147,16 @@ namespace Amherst
                         }
                         return far;
                     }
-                    float mid=Skin(z,y);
-                    if(mid<=0)continue;
+                    // How far out the door and its paint reach at each height: the plate stays above all of the old figures.
+                    const int heights=9,across_=13;
+                    var out_=new float[heights];
+                    for(int j=0;j<heights;j++)for(int i=0;i<across_;i++)
+                        out_[j]=Mathf.Max(out_[j],Skin(z+(w-.012f)*(2f*i/(across_-1)-1),y-h+2*h*j/(heights-1)));
+                    if(out_[heights/2]<=0)continue;
                     // u runs to the reader's right.
                     Vector3 On(float u,float up,float lift){
-                        float pz=z+side*u,py=y+up,x=Skin(pz,py);
-                        return new Vector3(side*((x<mid-.08f?mid:x)+lift),py,pz);
+                        float f=Mathf.Clamp01((up+h)/(2*h))*(heights-1);int j=Mathf.Min((int)f,heights-2);
+                        return new Vector3(side*(Mathf.Lerp(out_[j],out_[j+1],f-j)+lift),y+up,z+side*u);
                     }
                     void Quad(Vector2 a,Vector2 b,Vector2 d,Vector2 e,float lift,Ink ink)=>
                         m.Flat(On(a.x,a.y,lift),On(b.x,b.y,lift),On(d.x,d.y,lift),On(e.x,e.y,lift),ink);
@@ -159,10 +164,10 @@ namespace Amherst
                     const int strips=10;
                     for(int k=0;k<strips;k++){
                         float u0=-w+2*w*k/strips,u1=-w+2*w*(k+1)/strips;
-                        float h0=h*Mathf.Sqrt(Mathf.Max(.12f,1-u0*u0/(w*w))),h1=h*Mathf.Sqrt(Mathf.Max(.12f,1-u1*u1/(w*w)));
+                        float h0=round_?h*Mathf.Sqrt(Mathf.Max(.12f,1-u0*u0/(w*w))):h,h1=round_?h*Mathf.Sqrt(Mathf.Max(.12f,1-u1*u1/(w*w))):h;
                         for(int r=0;r<4;r++){
                             float f0=r*.5f-1,f1=(r+1)*.5f-1;
-                            Quad(new Vector2(u0,f0*h0),new Vector2(u0,f1*h0),new Vector2(u1,f1*h1),new Vector2(u1,f0*h1),.006f,Ink.White);
+                            Quad(new Vector2(u0,f0*h0),new Vector2(u0,f1*h0),new Vector2(u1,f1*h1),new Vector2(u1,f0*h1),.008f,Ink.White);
                         }
                     }
                     // The figures, as strokes of a brush.
@@ -175,7 +180,7 @@ namespace Amherst
                             if(line[k].x<0||line[k-1].x<0)continue;
                             Vector2 a=new Vector2(left+line[k-1].x*wide,(line[k-1].y-1)*tall*.5f),b=new Vector2(left+line[k].x*wide,(line[k].y-1)*tall*.5f);
                             var way=(b-a).normalized;var across=new Vector2(-way.y,way.x)*thick;a-=way*thick;b+=way*thick;
-                            Quad(a-across,a+across,b+across,b-across,.009f,Ink.Black);
+                            Quad(a-across,a+across,b+across,b-across,.011f,Ink.Black);
                         }
                         left+=wide+gap;
                     }
