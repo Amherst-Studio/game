@@ -24,7 +24,7 @@ namespace Amherst
         Func<A13.Condition,bool> coop16Stays;
 
         void Coop16MissionBegin(){
-            coop16Subject=0;coop16Talker=coop16Shooter=-1;coop16MissionHeard=false;
+            coop16Subject=0;coop16Talker=coop16Shooter=-1;coop28Answerer=0;coop16MissionHeard=false;
             for(int k=0;k<coop16Carrier.Length;k++){coop16Carrier[k]=0;if(coop16ActorTracks[k]==null)coop16ActorTracks[k]=new Coop16Track();coop16ActorTracks[k].Clear();coop16ActorFlags[k]=0;}
             coop16Stays=Coop16Stays;
             coop16OwnSave=null;
@@ -352,7 +352,7 @@ namespace Amherst
             if(!coop16MissionHeard)return;
             Missions13Buttons();
             if(e.In.Talk>=0){var w=Coop16Begin16(C16Act);w.Byte(C16Talk);w.Byte(e.In.Talk);Coop16Send(w);}
-            if(e.In.Answer>=0){var w=Coop16Begin16(C16Act);w.Byte(C16Answer);w.Byte(e.In.Answer);Coop16Send(w);}     // counts on a server
+            if(e.In.Answer>=0){var w=Coop16Begin16(C16Act);w.Byte(C16Answer);w.Byte(e.In.Answer);w.Byte(e.StepIndex&255);Coop16Send(w);}
             e.In.Talk=e.In.Answer=-1;
             Missions13Loaning(dt);
             // Blows to the car, for whatever we carry.
@@ -428,14 +428,18 @@ namespace Amherst
                 }break;
                 // A guest may answer as the host may. On a server, whoever started it does, or anybody once they have gone.
                 case C16Answer:{
-                    int n=r.Byte();
-                    if(!r.Ok||missions13.Question==null||n>=missions13.Question.Options.Length)break;
-                    if(!coop16ServerOn){missions13.In.Answer=n;coop28Answerer=from;}
+                    int n=r.Byte(),step=r.Byte();
+                    // Two answer at once: the first counts, and the late one is not taken for an answer to the next question.
+                    if(!r.Ok||step!=(missions13.StepIndex&255)||missions13.Question==null||n>=missions13.Question.Options.Length)break;
+                    if(!coop16ServerOn){if(missions13.In.Answer<0){missions13.In.Answer=n;coop28Answerer=from;}}
                     else if(coop16ServerStarter<0||coop16ServerStarter==from)coop16ServerAnswer=n;
                 }break;
                 case C16Retry:Missions13Retry();break;
                 // From the pause menu while it runs, or from the card after it was lost.
-                case C16Quit:if(missions13.State!=A13.State.Idle){missions13.Quit();Missions13Drain();}break;
+                case C16Quit:if(missions13.State!=A13.State.Idle){
+                    if(missions13.State==A13.State.Running){string line=g.name+" ended the job";Coop16Say(line);var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);Coop16Send(o);}
+                    missions13.Quit();Missions13Drain();
+                }break;
                 default:r.Ok=false;break;
             }
         }
