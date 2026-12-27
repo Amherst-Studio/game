@@ -15,7 +15,8 @@ Two sets of files may not be in a public repository. `assets.py` says when one i
 | Files | How to get them |
 |---|---|
 | The hero's hoodie, jeans and sneakers | `scripts/private-clothes.sh` (Windows: `.ps1`), needs access to `Amherst-Studio/clothes` |
-| Road grain, grass, overcast sky, splash and smoke | Four free Asset Store packs, then `scripts/restore-store22.py`. See [STORE22.md](STORE22.md) |
+| Road grain, grass, overcast sky, splash and smoke | `scripts/private-clothes.sh` as well. Without access: four free Asset Store packs, then `scripts/restore-store22.py`, see [STORE22.md](STORE22.md) |
+| Phone names and the intro film | `scripts/private-clothes.sh` as well. Private, because they are about real people |
 
 `python3 assets.py --verify` checks everything without changing anything.
 
