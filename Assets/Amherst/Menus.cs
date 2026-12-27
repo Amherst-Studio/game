@@ -113,7 +113,7 @@ namespace Amherst
             for(int i=0;i<keys.Length;i++){
                 var row=new VisualElement();
                 row.AddToClassList("shortcut");
-                var key=new Label(keys[i]);
+                var key=new Label(Pad16Hints.KeyboardText(keys[i]));
                 key.AddToClassList("key");
                 row.Add(key);
                 row.Add(new Label(labels[i]));
