@@ -657,11 +657,11 @@ namespace Amherst
             var along=WorldData.Direction(road.heading);
             int side=Vector2.Dot(new Vector2(-along.y,along.x),h.center-road.point)<0?-1:1;
             var outward=new Vector2(-along.y,along.x)*side;
-            if(Valley.Hash01(road.id,7)<.75f&&Roll(2)<.85f){
+            if(Valley.Hash01(road.id,7)<.9f&&Roll(2)<.95f){
                 float shift=hand*(width*.7f+1);
                 Curb(Kind.BinGrey,road.point,along,side,road.width,false,road.name,-1,false,shift);
                 yield return false;
-                if(Roll(3)<.75f)Curb(Kind.BinBlue,road.point,along,side,road.width,false,road.name,-1,false,shift+hand*.85f);
+                if(Roll(3)<.9f)Curb(Kind.BinBlue,road.point,along,side,road.width,false,road.name,-1,false,shift+hand*.85f);
                 yield return false;
                 if(Roll(4)<.45f)Curb(Kind.Crate,road.point,along,side,road.width,false,road.name,-1,false,shift-hand*.8f);
                 yield return false;
@@ -672,6 +672,9 @@ namespace Amherst
                 foreach(var box in boxes)if((box-at).sqrMagnitude<15*15){taken=true;break;}
                 if(!taken)Curb(Kind.Mailbox,road.point,along,side,road.width,false,road.name,-1,false,-hand*(width*.6f+.8f));
             }
+            // A spare bin standing by the side of the house.
+            if(Roll(11)<.45f)Place(Kind.BinGrey,h.center+right*(hand*(width+.6f))+front*(depth*.35f),right*hand,false,null,true);
+            yield return false;
             // By the porch and in the yard.
             var porch=h.center+front*(depth+.55f);
             if(Roll(6)<.65f)Place(Kind.Pumpkins,porch+right*(hand*1.5f),front,false,null,true);

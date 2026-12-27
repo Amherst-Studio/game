@@ -391,6 +391,7 @@ namespace Amherst
             if(dir.sqrMagnitude>.01f){
                 dir.Normalize();bodyAngle+=Angle(bodyAngle,Heading(dir))*Mathf.Min(1,dt*17);
                 float amount=dt*FootSpeed(running);
+                if(running)Street20Kick(dir);   // a run into a bin sends it over (Street20Things.cs)
                 var p=Solid8Step(player,player+dir*amount);   // slides along what is solid
                 // Somebody in the way: step round them.
                 if(p!=player&&WalkBarred(p))for(int i=0;i<6;i++){

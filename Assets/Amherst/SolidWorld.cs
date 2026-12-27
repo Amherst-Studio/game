@@ -596,7 +596,7 @@ namespace Amherst
             if(s.source==Solid8Source.Prop){
                 var kerb=host.kerbside;
                 if(kerb==null)return false;
-                mesh=kerb.field.Near(s.element);material=kerb.field.material;
+                mesh=kerb.field.Near(s.element);material=kerb.field.Look(s.element);   // its own paint, loose as standing
                 Solid8Unprop(kerb,s.cell,new Vector2(s.pose.m03,-s.pose.m23));
                 return true;
             }
@@ -1007,7 +1007,7 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- giving way
-        struct Solid8Loose{public Rigidbody body;public float age;}
+        struct Solid8Loose{public Rigidbody body;public float age;public bool bin;}
         readonly List<Solid8Loose> solid8Loose=new List<Solid8Loose>(32);
         internal void Solid8Break(SolidBreakable b,Vector3 point,Vector3 impulse){
             var s=b.shape;
@@ -1064,14 +1064,18 @@ namespace Amherst
             body.linearVelocity=push+Vector3.up*(1+push.magnitude*.15f);
             body.angularVelocity=Vector3.Cross(Vector3.up,push)*.35f+new Vector3(0,Valley.Hash01(s.c.x,s.c.y)*2-1,0);
             if(solid8Loose.Count>=24){Destroy(solid8Loose[0].body.gameObject);solid8Loose.RemoveAt(0);}
-            solid8Loose.Add(new Solid8Loose{body=body});
+            bool bin=s.source==Solid8Source.Prop&&Street20IsBin(s.element);
+            solid8Loose.Add(new Solid8Loose{body=body,bin=bin});
         }
         void Solid8Debris(){
             for(int i=0;i<solid8Loose.Count;i++){
                 var d=solid8Loose[i];
                 if(d.body==null||d.body.isKinematic)continue;
+                if(d.bin&&d.body.IsSleeping()){d.age=0;solid8Loose[i]=d;continue;}   // asleep, and can be hit again
                 if(!Valley.Paused)d.age+=Time.deltaTime;
-                if(d.age>9||d.body.position.y<data.Height(new Vector2(d.body.position.x,-d.body.position.z))-3)d.body.isKinematic=true;
+                bool fell=d.body.position.y<data.Height(new Vector2(d.body.position.x,-d.body.position.z))-3;
+                if(fell||d.age>9&&!d.bin)d.body.isKinematic=true;
+                else if(d.age>20)d.body.Sleep();         // a bin still rocking after this long
                 solid8Loose[i]=d;
             }
         }
