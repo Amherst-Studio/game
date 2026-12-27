@@ -353,7 +353,6 @@ namespace Amherst {
         }
         // Material inspection uses the ordinary fair-weather lighting and the
         // same pavement wetness as full rain, without mist hiding distant faces.
-        bool strollWetOnly;
         IEnumerator GableTour(){
             Require(auditTarget!=null&&testing,"GableTour requires an offscreen QA pass");
             mute=true;clearDay=true;LightingPreset();
@@ -405,7 +404,6 @@ namespace Amherst {
             }
             if(System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-strollDamp")>=0){
                 Require(testing && weather==0 && rain==0f,"damp control must start in fair weather");
-                strollWetOnly=true;
                 yield return Settle(48);
                 Require(town.StrollDampReady() && rain==0f,"damp material");
                 Debug.Log("AMHERST Stroll damp active wet=1.000 rain=0.000");
