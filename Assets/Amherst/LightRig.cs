@@ -24,6 +24,8 @@ namespace Amherst
         [Header("Sky")]
         public float ClearExposure=2.6f;
         public float GreyExposure=1.5f,RainExposure=1,NightExposure=.2f;
+        [Tooltip("What is left of an overcast or rainy sky after dusk. Clouds take the same share at every hour, and a clear evening keeps a tenth of its light at 8 degrees")]
+        public float GreyNight=.1f;
         [Header("Height of the sun in degrees at which Night begins and is complete")]
         public float NightFrom=6,NightFull=-3;
         [Header("Twilight of a clear sky")]
@@ -64,7 +66,7 @@ namespace Amherst
             float dusk=Mathf.InverseLerp(-1,MoonUp,height);
             clear.SetFloat(Exposure,day?Mathf.Lerp(ClearExposure,DuskExposure,dusk):Mathf.Lerp(DuskMoonExposure,NightExposure,Mathf.InverseLerp(MoonUp,MoonFull,height)));
             clear.SetFloat(Air,day?Mathf.Lerp(1,DuskAir,dusk):1);
-            grey.SetFloat(Exposure,Mathf.Lerp(GreyExposure,RainExposure,rain)*Mathf.Lerp(.04f,1,Mathf.InverseLerp(-6,8,height)));
+            grey.SetFloat(Exposure,Mathf.Lerp(GreyExposure,RainExposure,rain)*Mathf.Lerp(GreyNight,1,Mathf.InverseLerp(-6,8,height)));
             var sky=cloud>.5f?grey:clear;
             if(RenderSettings.skybox!=sky){RenderSettings.skybox=sky;now=true;}
             Reflect(now,bounced);

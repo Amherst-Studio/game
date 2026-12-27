@@ -116,6 +116,7 @@ MonoBehaviour:
   GreyExposure: 1.5
   RainExposure: 1
   NightExposure: 0.2
+  GreyNight: 0.1
   NightFrom: 6
   NightFull: -3
   DuskAir: 0.55
