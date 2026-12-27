@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -7,6 +9,10 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        RenderTexture auditTarget;
+        // Opt-in local acceptance run. Never change the player's save or photo library.
+        string TestFolder=>Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??Path.Combine(Application.temporaryCachePath,"AmherstPlayCheck");
+
         readonly HashSet<Key> castTaps = new HashSet<Key>();
         readonly HashSet<Key> castHeld = new HashSet<Key>();
 

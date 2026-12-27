@@ -9,7 +9,6 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        RenderTexture auditTarget;
         readonly FrameTiming[] timing=new FrameTiming[1];
         // Record raw values only while driving. Formatting and CSV allocation
         // on the hot path can introduce the very hitches we want to measure.
@@ -128,8 +127,6 @@ namespace Amherst
             Require(travel>=400&&(!manual||!cruise),"incomplete light test drive");
             Application.Quit();
         }
-        // Opt-in local acceptance run. Never change the player's save or photo library.
-        string TestFolder=>Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??Path.Combine(Application.temporaryCachePath,"AmherstPlayCheck");
         // A test's picture as a file. Without a window there is no screen to copy: say so and go on with the test.
         void SaveView(string file){
             var image=CaptureView();
