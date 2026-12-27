@@ -375,7 +375,7 @@ namespace Amherst {
                     if(gap>furthest){furthest=gap;nextOut=i;}
                 }
                 long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);
-            }else{
+            }else if(!float.IsInfinity(best)){
                 var ready=jobs[next];jobs.Remove(next);
                 long t13=Load13.Begin();Attach(ready.GetAwaiter().GetResult(),player);Load13.End(Load13.Attach,t13);unfilled--;
                 // Attach itself registers the inner 3x3, including jump destinations.
