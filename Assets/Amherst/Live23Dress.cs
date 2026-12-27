@@ -17,7 +17,7 @@ namespace Amherst
             sealed class Person {
                 public Transform root;public CastRig rig;public Folk9Body body;public Folk9Library.Set clips;
                 public Vector2 home,at;public float face,yaw,clock,move,cheer,back,since,talked;public int group=-1,driver=-1;
-                public bool shown;
+                public bool shown,danny;
             }
             readonly Person[] people=new Person[Folk];
             int made,posed;
@@ -349,10 +349,12 @@ namespace Amherst
                 int hash=i*37+11,rigged=People20Body(hash,(i&1)==1);
                 p.root=new GameObject(i<Watchers?"Spectator":i==Marshal?"Start marshal":"Driver "+Race23.Drivers[p.driver].name).transform;
                 p.root.SetParent(dress.transform,false);
-                p.rig=new CastRig(g.folk9Prefabs[rigged],p.root,rigged);
+                p.danny=p.driver==Danny27Race&&g.Danny27Prefab();
+                p.rig=new CastRig(p.danny?g.danny27Model:g.folk9Prefabs[rigged],p.root,rigged);
+                int gender=p.danny?0:g.folk9Female[rigged];
                 p.rig.body.gameObject.SetActive(true);
-                p.clips=g.folk9Library.sets[g.folk9Female[rigged]];
-                p.body=new Folk9Body(g.folk9Library,g.folk9Female[rigged],p.rig.body,p.rig.named);
+                p.clips=g.folk9Library.sets[gender];
+                p.body=new Folk9Body(g.folk9Library,gender,p.rig.body,p.rig.named);
                 p.rig.person.Wear(hash%People20Rig.Outfits);
                 p.clock=i*.73f;p.shown=true;
                 Put(p,0);
@@ -408,9 +410,15 @@ namespace Amherst
                     var p=people[FirstDriver+k];
                     if(p.body==null)continue;
                     bool out_=Standing(k);
-                    if(out_!=p.shown){p.shown=out_;p.root.gameObject.SetActive(out_);if(out_){p.at=p.home;p.yaw=p.face;p.move=0;Put(p,0);}}
+                    if(out_!=p.shown){
+                        p.shown=out_;
+                        bool seated=Danny27Place(p,cars[k],out_);
+                        p.root.gameObject.SetActive(out_||seated);
+                        if(out_){p.at=p.home;p.yaw=p.face;p.move=0;Put(p,0);}
+                    }
                     var helmet=cars[k].shell.Find("race helmet");
-                    if(helmet&&helmet.gameObject.activeSelf==out_)helmet.gameObject.SetActive(!out_);
+                    bool helmetOn=!out_&&!p.root.gameObject.activeSelf;
+                    if(helmet&&helmet.gameObject.activeSelf!=helmetOn)helmet.gameObject.SetActive(helmetOn);
                     if(!out_)continue;
                     if(cars[k].mode==(int)Mode.Out){
                         Vector2 door=cars[k].map+(p.home-cars[k].map)*.55f,step=door-p.at;
@@ -435,7 +443,7 @@ namespace Amherst
             public int Bubbles;                 // lines said in the town's own speech bubbles, for the probe
             void Aside(Person p,string name,string text){
                 var talk=Talk16Host.Instance;
-                if(talk&&talk.Talk23(p.rig.body.position+Vector3.up*1.85f,text)){Bubbles++;return;}
+                if(talk&&talk.Talk23(p.rig.body.position+Vector3.up*(p.danny?Danny27Bubble:1.85f),text)){Bubbles++;return;}
                 Say(name,text);
             }
             static readonly string[] DannyLines={"You. You took one off me. I have been practicing.","There is the one who beat me. Once. Enjoy it.",

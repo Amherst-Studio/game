@@ -22,7 +22,7 @@ public static class People20Build
     static string Fine=>$"{Source}/HeroLight/public";
     static string Fab=>$"{Source}/HeroLight/private";
     const string Private="Assets/PrivateClothes/",Wardrobe=Private+"Cameron/",Dressing=Private+"Resources/People20Private/";
-    static readonly string[] Mids={"head","headbody","top","trousers","headshoes","headeyeL","headeyeR","hair"};   // MIDS in hero13_game.py
+    internal static readonly string[] Mids={"head","headbody","top","trousers","headshoes","headeyeL","headeyeR","hair"};   // MIDS in hero13_game.py
     static string Dressed(string n)=>Directory.Exists($"{Source}/{n}/game2")?$"{Source}/{n}/game2":$"{Source}/{n}/game";
 
     // ------------------------------------------------------------------ who
@@ -283,7 +283,7 @@ public static class People20Build
         }
         m.enableInstancing=true;EditorUtility.SetDirty(m);return m;
     }
-    static People20Library.Person Person(string name,bool fab=false){
+    internal static People20Library.Person Person(string name,bool fab=false,Func<string,Material[]> outfit=null,Action<People20Rig> fit=null){
         string dir=fab?Wardrobe:$"{Work}People/{name}/",near=$"{dir}{name}_near.fbx",mid=$"{dir}{name}_mid.fbx";
         foreach(var f in new[]{near,mid}){
             var m=(ModelImporter)AssetImporter.GetAtPath(f);
@@ -293,7 +293,7 @@ public static class People20Build
         var avatar=Human((ModelImporter)AssetImporter.GetAtPath(near),TPose(near,false));
         bool hero=name==Hero,epic=fab||hero&&File.Exists(dir+name+"_face_color.png");
         Texture2D normal=null;var sheets=new string[0];
-        if(!epic){
+        if(!epic&&outfit==null){
             string bump=$"{dir}{name}_normal.png";
             var n=(TextureImporter)AssetImporter.GetAtPath(bump);
             if(n.textureType!=TextureImporterType.NormalMap){n.textureType=TextureImporterType.NormalMap;n.maxTextureSize=name==Hero?2048:1024;n.SaveAndReimport();}
@@ -310,7 +310,7 @@ public static class People20Build
         var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         foreach(var s in skins){
             string part=s.name.Contains("_near_")?s.name.Substring(s.name.LastIndexOf('_')+1):"head";
-            s.sharedMaterials=new[]{epic?Epic(part=="top"?"coat":part,fab):part=="hair"&&File.Exists($"{dir}{name}_hair.png")?Strands(name):Sheet(name,sheets[0],normal,hero?(part=="top"?"coat":part):"look0")};
+            s.sharedMaterials=outfit?.Invoke(part)??new[]{epic?Epic(part=="top"?"coat":part,fab):part=="hair"&&File.Exists($"{dir}{name}_hair.png")?Strands(name):Sheet(name,sheets[0],normal,hero?(part=="top"?"coat":part):"look0")};
             s.quality=SkinQuality.Bone4;s.updateWhenOffscreen=false;
             if(part=="head"){rig.skin=s;s.transform.SetAsFirstSibling();}
         }
@@ -324,7 +324,7 @@ public static class People20Build
         holder.transform.SetLocalPositionAndRotation(rig.skin.transform.localPosition,rig.skin.transform.localRotation);holder.transform.localScale=rig.skin.transform.localScale;
         var to=holder.AddComponent<SkinnedMeshRenderer>();
         to.sharedMesh=from.sharedMesh;to.bones=from.bones.Select(b=>bones[b.name]).ToArray();to.rootBone=from.rootBone?bones[from.rootBone.name]:null;
-        to.sharedMaterials=epic?Mids.Select(k=>AssetDatabase.LoadAssetAtPath<Material>($"{(fab&&(k=="top"||k=="trousers"||k=="headshoes")?Wardrobe:$"{Work}People/{Hero}/")}{(k=="top"?"coat":k)}.mat")).ToArray():rig.skin.sharedMaterials;
+        to.sharedMaterials=outfit!=null?outfit("mid"):epic?Mids.Select(k=>AssetDatabase.LoadAssetAtPath<Material>($"{(fab&&(k=="top"||k=="trousers"||k=="headshoes")?Wardrobe:$"{Work}People/{Hero}/")}{(k=="top"?"coat":k)}.mat")).ToArray():rig.skin.sharedMaterials;
         if(to.sharedMaterials.Any(m=>!m)||to.sharedMesh.subMeshCount!=to.sharedMaterials.Length)throw new Exception($"{name}: the far mesh has {to.sharedMesh.subMeshCount} parts for {to.sharedMaterials.Length} materials");to.enabled=false;rig.mid=to;
         UnityEngine.Object.DestroyImmediate(other);
         if(hero&&!fab)Coat(rig,skins.FirstOrDefault(s=>s.name.EndsWith("_top")),bones);
@@ -335,6 +335,7 @@ public static class People20Build
         for(int i=0;i<all.Length;i++){var p=rig.mid.transform.TransformPoint(all[i]);if(Mathf.Abs(p.y-chest.y)<.08f&&Mathf.Abs(p.x-chest.x)<.12f)back=Mathf.Max(back,chest.z-p.z);
             if(Mathf.Abs(Mathf.Abs(p.x-chest.x)-.105f)<.03f&&p.y>chest.y-.1f&&trunk[sharing[i].boneIndex0]){front=Mathf.Max(front,p.z-chest.z);shoulder=Mathf.Max(shoulder,p.y-chest.y);}}
         UnityEngine.Object.DestroyImmediate(points);Debug.Log($"PEOPLE20 {name} back {back:F3} m behind the chest bone, front {front:F3}, shoulder {shoulder:F3} above it");
+        fit?.Invoke(rig);
         string at=(fab?Dressing:Out)+name+".prefab";
         var prefab=PrefabUtility.SaveAsPrefabAsset(body,at);UnityEngine.Object.DestroyImmediate(body);
         if(!prefab||!prefab.GetComponent<People20Rig>())throw new Exception("the person was not saved: "+at);
