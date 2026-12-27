@@ -97,6 +97,10 @@ namespace Amherst
             public Meet23.Phase phase;public int meet=-1;public float into;
             int raceFor=int.MinValue;bool raceOwn;                     // raceOwn: the player is in it
             public bool Built {get;private set;}
+#if AMHERST_TESTS
+            // For the probe's frame time: everything of the race out of the picture.
+            public void Shown(bool on){if(carRoot)carRoot.SetActive(on);if(dress)dress.SetActive(on);}
+#endif
             public State Now {get;private set;}
             public bool Timed;
             public int Choice;                                         // 0 own car, 1..3 on loan
@@ -266,6 +270,7 @@ namespace Amherst
                     }
                     race.Step();
                     HoldLoose();
+                    if(heard)Yield();
                     if(heard)Hear();
                 }
                 alpha=race.Over?1:Mathf.Clamp01(1-(race.Time-target)/Tick_);

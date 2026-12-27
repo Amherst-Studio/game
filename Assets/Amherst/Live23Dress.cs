@@ -391,12 +391,23 @@ namespace Amherst
                     if(p.talked>0)p.talked-=dt;
                     if(g.walking&&Now==State.Idle&&talkWait<=0&&(g.player-p.at).sqrMagnitude<3*3&&cars[k].mode==(int)Mode.Bay){
                         var d=Race23.Drivers[k];
-                        if(k==0&&DannyLost>0)Say(d.name,DannyLines[lineStep++%DannyLines.Length]);
-                        else Say(k,d.before,true);
+                        // After a race against the player they speak of it; Danny also remembers older ones.
+                        string[] from=k==0&&DannyLost>0?DannyLines:d.before;
+                        if(joinedMeet==meet&&race!=null&&raceOwn){
+                            int slot=cars[k].slot;
+                            if(slot>=0)from=race.Cars[slot].place<race.Cars[Me].place?d.won:d.lost;
+                        }
+                        Aside(p,d.name,from[lineStep++%from.Length]);
                         p.talked=4;talkWait=12;
                     }
                 }
                 Watch(dt);
+            }
+            public int Bubbles;                 // lines said in the town's own speech bubbles, for the probe
+            void Aside(Person p,string name,string text){
+                var talk=Talk16Host.Instance;
+                if(talk&&talk.Talk23(p.rig.body.position+Vector3.up*1.85f,text)){Bubbles++;return;}
+                Say(name,text);
             }
             static readonly string[] DannyLines={"You. You took one off me. I have been practicing.","There is the one who beat me. Once. Enjoy it.",
                 "I told everyone my tire was soft. Do not argue.","Rematch. I brought the late brakes."};

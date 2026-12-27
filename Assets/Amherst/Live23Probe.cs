@@ -48,6 +48,82 @@ namespace Amherst
             yield return Watched23(e,pad,seconds);
         }
 
+        void OnFoot23(Vector2 at,float facing){
+            if(!walking){ParkPhysics();parked=player;parkedHeading=heading;walking=true;}
+            player=at;heading=bodyAngle=facing;
+        }
+        // Mean frame time with the race drawn and with all of it switched off, at the same spot.
+        IEnumerator Frames23(Live23 e,Pad16Host pad){
+            SetPlace21(Circuit23.View,.88f);
+            yield return Meet23At(e,pad,100,3);
+            int rate=Application.targetFrameRate,sync=QualitySettings.vSyncCount;
+            Application.targetFrameRate=-1;QualitySettings.vSyncCount=0;
+            float with=0,without=0;
+            for(int turn=0;turn<2;turn++){
+                for(float t=0;t<1;t+=Time.unscaledDeltaTime)yield return null;
+                int n=0;float sum=0;
+                while(sum<5){yield return null;sum+=Time.unscaledDeltaTime;n++;}
+                if(turn==0){with=sum/n*1000;down23=true;e.Shown(false);}
+                else without=sum/n*1000;
+            }
+            down23=false;e.Shown(true);
+            Application.targetFrameRate=rate;QualitySettings.vSyncCount=sync;
+            Debug.Log("PROBE live frame time: six cars near "+with.ToString("0.00")+" ms, none "+without.ToString("0.00")+" ms");
+        }
+        // Stands on the road of the circuit ahead of the leader: nobody may touch.
+        IEnumerator Walker23(Live23 e,Pad16Host pad){
+            yield return Meet23At(e,pad,95,2);
+            var lead=e.cars[e.race.Cars[e.race.Order[0]].driver];
+            float at=lead.along+75;
+            OnFoot23(e.Beside(at,.8f),WorldData.Heading(-e.Way(at)));
+            float least=99;int passed=0;var was=new float[Race23.Most];
+            for(int i=0;i<Race23.Most;i++)was[i]=e.Apart(at-e.cars[i].along);
+            bool shot=false;
+            for(float t=0;t<25;t+=Time.deltaTime){
+                yield return null;Watch23(e);
+                for(int i=0;i<Race23.Most;i++){
+                    var c=e.cars[i];
+                    least=Mathf.Min(least,(c.map-player).magnitude);
+                    float ahead=e.Apart(at-c.along);
+                    if(was[i]>0&&ahead<=0)passed++;
+                    was[i]=ahead;
+                    if(!shot&&(c.map-player).magnitude<11){Shot23("walker-on-the-course");shot=true;}
+                }
+            }
+            Line23(least>1.6f&&passed>=3,"cars go round a player on foot","nearest "+least.ToString("0.00")+" m, "+passed+" passed");
+            walking=false;
+        }
+        // Along Bay Road past the race at 12 m/s, six pictures.
+        IEnumerator DriveBy23(Live23 e,Pad16Host pad){
+            var road=new System.Collections.Generic.List<Vector2>();float near=1e9f;
+            foreach(var r in data.roads){
+                if(r.name!="Bay Road")continue;
+                foreach(var p in r.points){
+                    float d=(p-Circuit23.View).magnitude;
+                    if(d<near){near=d;road.Clear();road.AddRange(r.points);}
+                }
+            }
+            if(road.Count<2){Line23(false,"drive-by","no Bay Road");yield break;}
+            var along=new System.Collections.Generic.List<Vector2>();
+            for(int i=1;i<road.Count;i++)for(float t=0,l=Vector2.Distance(road[i-1],road[i]);t<l;t+=2)along.Add(Vector2.Lerp(road[i-1],road[i],t/l));
+            int mid=0;for(int i=0;i<along.Count;i++)if((along[i]-Circuit23.View).sqrMagnitude<(along[mid]-Circuit23.View).sqrMagnitude)mid=i;
+            int from=Mathf.Max(0,mid-50),to=Mathf.Min(along.Count-1,mid+45);
+            SetPlace21(along[from],WorldData.Heading(along[Mathf.Min(from+3,to)]-along[from]));
+            yield return Meet23At(e,pad,130,1);
+            int at=from,shots=0;float gone=0,worst=0;
+            for(float t=0;t<25&&at<to-6&&shots<6;t+=Time.deltaTime){
+                while(at<to&&(along[at]-player).sqrMagnitude>(along[at+1]-player).sqrMagnitude)at++;
+                var aim=along[Mathf.Min(to,at+5)]-player;
+                float angle=Mathf.DeltaAngle(heading*Mathf.Rad2Deg,WorldData.Heading(aim)*Mathf.Rad2Deg)*Mathf.Deg2Rad;
+                pad.Drive21(speed<12?Mathf.Clamp((12-speed)*.3f,.2f,1):0,Mathf.Clamp(angle*2.4f,-1,1),false,false,0);
+                yield return null;Watch23(e);
+                gone+=Mathf.Abs(speed)*Time.deltaTime;worst=Mathf.Max(worst,Mathf.Abs(speed));
+                if(gone>shots*24+12)Shot23("drive-by-"+(++shots));
+            }
+            pad.Drive21(0,0,false,false,0);
+            Line23(shots==6,"drive-by",shots+" pictures, fastest "+worst.ToString("0.0")+" m/s");
+        }
+
         IEnumerator Probe23(Live23 e){
             fails23=picture23=0;
             float began=Time.realtimeSinceStartup;
@@ -94,6 +170,10 @@ namespace Amherst
             }
             Shot23("hairpin");
 
+            yield return Frames23(e,pad);
+            yield return Walker23(e,pad);
+            yield return DriveBy23(e,pad);
+
             yield return Meet23At(e,pad,289,8);
             Line23(e.phase==Meet23.Phase.Cool,"cool-down",e.phase.ToString());
             yield return Meet23At(e,pad,2,70);
@@ -102,6 +182,14 @@ namespace Amherst
             yield return Meet23At(e,pad,8,4);
             Line23(e.Standing(0)&&e.Standing(1),"Danny and Bah in the paddock",e.cars[0].map+" "+e.cars[1].map);
             Shot23("paddock");
+            // on foot beside Danny
+            var home=Circuit23.Bays[0]+WorldData.Direction(Circuit23.ArchBearing)*1.25f;
+            OnFoot23(home+WorldData.Direction(Circuit23.ArchBearing+Mathf.PI*.5f)*2.2f,WorldData.Heading(WorldData.Direction(Circuit23.ArchBearing-Mathf.PI*.5f)));
+            int bubbles=e.Bubbles;
+            yield return Watched23(e,pad,2);
+            Shot23("danny-speaks");
+            Line23(e.Bubbles>bubbles,"a driver speaks in the talk system",(e.Bubbles-bubbles)+" bubbles, said \""+e.Said+"\"");
+            walking=false;
 
             // taking part
             SetPlace21(e.StartSpot,WorldData.Heading(e.Way(e.L-15)));

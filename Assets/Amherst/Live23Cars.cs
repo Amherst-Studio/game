@@ -196,7 +196,7 @@ namespace Amherst
                         if(want==(int)Mode.Slot||want==(int)Mode.Run){Leave(c);c.delay=1.6f+Mathf.Max(0,c.slot)*1.3f;}
                         break;
                     case Mode.Out:
-                        if((c.delay-=dt)>0){c.speed=0;break;}
+                        if((c.delay-=dt)>0||Walker(c.map,WorldData.Direction(c.yaw)*(c.back?-1:1),5)){c.speed=0;break;}
                         Curve(c,dt,c.part==0?2.6f:6);
                         if(c.t>=1){
                             if(c.part==0){
@@ -206,6 +206,7 @@ namespace Amherst
                         }
                         break;
                     case Mode.In:
+                        if(Walker(c.map,WorldData.Direction(c.yaw),5)){c.speed=0;break;}
                         Curve(c,dt,Mathf.Max(1.2f,5*(1-c.t)+1));
                         if(c.t>=1){c.mode=(int)Mode.Bay;c.speed=0;}
                         break;
@@ -293,6 +294,37 @@ namespace Amherst
                     c.yaw+=Mathf.Clamp(turn,-3*dt,3*dt);
                 }
             }
+            // ---- a player on foot: the race cars steer round them, and brake when there is no room yet
+            // Is the walker just ahead of a car that stands or creeps off the course?
+            bool Walker(Vector2 at,Vector2 way,float far){
+                if(!g.walking)return false;
+                var to=g.player-at;
+                float ahead=Vector2.Dot(to,way);
+                return ahead>0&&ahead<far&&Mathf.Abs(to.x*way.y-to.y*way.x)<2;
+            }
+            // Race23 knows nothing of a walker, so its cars are moved aside and slowed here, tick by tick.
+            void Yield(){
+                if(!g.walking||(g.player-middle).sqrMagnitude>(reach+30)*(reach+30))return;
+                float at=Project(g.player,walkerAt,12,out float side);
+                if(Mathf.Abs(Apart(at-walkerAt))>8||Mathf.Abs(side)>12){at=Nearest(g.player);at=Project(g.player,at,6,out side);}
+                walkerAt=at;
+                if(Mathf.Abs(side)>Circuit23.Half+2)return;
+                float room=Circuit23.Half-.9f;
+                float aim=Mathf.Clamp(side>0?side-2.8f:side+2.8f,-room,room);
+                for(int i=0;i<Cars;i++){
+                    if(raceOwn&&i==Me)continue;
+                    ref var c=ref race.Cars[i];
+                    float ahead=Apart(at-c.along);
+                    if(ahead<-2||ahead>15+c.speed*c.speed/12||Mathf.Abs(c.across-side)>=2.6f)continue;
+                    c.across=Mathf.MoveTowards(c.across,aim,Mathf.Clamp(.5f*c.speed,1.2f,3.5f)*Tick_);
+                    if(Mathf.Abs(c.across-side)<2.2f){
+                        float safe=Mathf.Sqrt(12*Mathf.Max(0,ahead-6));
+                        if(c.speed>safe){c.speed=Mathf.Max(safe,c.speed-10*Tick_);c.braking=true;}
+                    }
+                }
+            }
+            float walkerAt;
+
             // How fast a car may go behind the one in front of it off the race.
             float Room(Car c){
                 float most=99;
@@ -302,6 +334,7 @@ namespace Amherst
                     float gap=Wrap(o.along-c.along);
                     if(gap<9&&gap>.01f)most=Mathf.Min(most,Mathf.Max(0,(gap-4.8f)*1.6f));
                 }
+                if(Walker(c.map,Way(c.along),9))most=0;
                 return most;
             }
 
