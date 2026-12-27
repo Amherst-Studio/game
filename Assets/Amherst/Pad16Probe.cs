@@ -638,7 +638,7 @@ namespace Amherst
             game.StreetPay(100000,"probe");
             int food=-1,garage=-1;
             for(int i=0;i<Shops15Places.All.Length;i++){
-                if(food<0&&Shops15Places.All[i].kind==Shops15Places.Food)food=i;
+                if(food<0&&Shops15Places.All[i].kind==Shops15Places.Food&&!Rooms19Host.LeadsIn(i))food=i;
                 if(garage<0&&Shops15Places.All[i].kind==Shops15Places.Garage)garage=i;
             }
             // Where a mission waits at the door, D-right asks about that first: take a shop without one.
