@@ -9,7 +9,7 @@ namespace Amherst
 {
     // Main-thread glue for the town mixer. The bank loads on a worker; Late feeds World.
     // Nothing here is constructed unless -townsound is on the command line.
-    public sealed class TownAudio
+    public sealed partial class TownAudio
     {
         readonly T.Gears[] gears=new T.Gears[48];
         readonly float[] was=new float[48],hornLeft=new float[48],hornWas=new float[64],hornAsk=new float[64];

@@ -650,7 +650,7 @@ namespace Amherst
         }
         public bool Blocked(Vector2 p,float margin){
             if(Campus10.Blocked(Data,p,margin))return true;
-            if(YardBarrier(p,margin)||TransitBlocked(p,margin)||Winsor.Barrier(p,margin)||RiverBlocked(p,margin)||NorthBlocked(p,margin)||FieldBlocked(p,margin)||ShoreObstacle(p,margin))return true;
+            if(YardBarrier(p,margin)||TransitBlocked(p,margin)||Winsor.Barrier(p,margin)||RiverBlocked(p,margin)&&!(swim21Pass&&Swim21Riverside(p))||NorthBlocked(p,margin)||FieldBlocked(p,margin)||ShoreObstacle(p,margin))return true;
             if(Data.controls.Button(p) is Streets.Station post && (p-post.pos).sqrMagnitude<(margin+.17f)*(margin+.17f))return true;
             if(p.x< -10245||p.y< -8390||p.x>20995||p.y>13095)return true;
             var tile=Tile(p);if(tile==null)return true;
@@ -661,12 +661,12 @@ namespace Amherst
             Color32 c=tile.At(p);
             if(Data.lakes.Nearby(tile.cell)){
                 float shore=Data.lakes.Distance(p);
-                if(shore>-.45f-margin){
+                if(shore>-.45f-margin&&!swim21Pass){
                     var roadway=Data.Nearest(tile,p);
                     if(roadway.distance>roadway.width+margin)return true;
                 }
                 if(!Reservoirs.AtIslets(p.x,p.y)&&shore<=-12.6f&&c.b>c.r*1.7f&&c.a!=9&&c.a!=10)return true;
-            }else if(c.b>c.r*1.7f)return true;
+            }else if(c.b>c.r*1.7f&&!(swim21Pass&&Swim21Pondside(p)))return true;
             foreach(var b in active.Values)foreach(var house in b.tile.houses){
                 if(house.Contains(p,margin))return true;
             }
@@ -731,6 +731,9 @@ namespace Amherst
                         cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=Array.Empty<Vector2>()};
 
         void Attach(WorldData.Tile tile,Vector2 player){
+#if AMHERST_TESTS
+            var attachClock=System.Diagnostics.Stopwatch.StartNew();
+#endif
             Vector2Int cell=tile.cell;
             var block=new Block{tile=tile,grove=TakeGrove(),root=new GameObject("Neighborhood "+cell)};
             active.Add(cell,block);block.root.transform.SetParent(transform,false);
@@ -740,7 +743,7 @@ namespace Amherst
             var depths=tile.bank;
             var vertices=tile.scratch.terrain;
             var indices=gridIndices;
-            BridgeBed(block,vertices,indices);
+            BridgeBed(block,indices);
             var ground=PublishGrid(tile.scratch,block.bridgeContact!=null);
             block.ground=ground;
             // Carries the collision mesh. What is seen is cut from the same grid (GroundPaving.cs).
@@ -754,7 +757,7 @@ namespace Amherst
                 var tris=new List<int>();
                 for(int k=0;k<vertices.Length;k++){
                     var pt=vertices[k];
-                    bed.Add(new Vector3(pt.x,origin.x< -860?-29.08f:-28.96f,pt.z));
+                    bed.Add(new Vector3(pt.x,Swim21PondLevel(origin.x< -860),pt.z));
                 }
                 for(int k=0;k<indices.Length;k+=3){
                     int a=indices[k],b=indices[k+1],c=indices[k+2];
@@ -898,6 +901,9 @@ namespace Amherst
             StandBlock(block);
             StandProps18(block);
             AttachHooks(block);
+#if AMHERST_TESTS
+            if(cell==millBridge)Debug.Log("AMHERST Mill Street attach "+attachClock.Elapsed.TotalMilliseconds.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms");
+#endif
         }
         // Issue 118: the small kit of a block (mailboxes, door steps and their footings) as ordinary renderers under the
         // block's root, so that it goes with it. Houses, shops, cars and road hardware have their own ways.
