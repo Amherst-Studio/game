@@ -56,13 +56,15 @@ namespace Amherst {
                 models.Add(kit.wood);models.Add(kit.leaves);
             }
         }
+        // Every trimmed tree has a ready-made model (Pick13), so this is reached only if those could not be loaded.
+        Shown18 wireShown;
         void RenderTrimmed(int mesh,int count){
-            var args=new RenderParams(bark){
-                shadowCastingMode=(mesh-trimStart)%6==4?ShadowCastingMode.Off:ShadowCastingMode.On,
-                receiveShadows=true};
-            Graphics.RenderMeshInstanced(args,models[mesh],0,buffer,count);
-            args.material=foliage;
-            Graphics.RenderMeshInstanced(args,models[mesh+1],0,buffer,count);
+            if(!wireShown)wireShown=Shown18.New("Trimmed trees",transform);
+            var cast=(mesh-trimStart)%6==4?ShadowCastingMode.Off:ShadowCastingMode.On;
+            for(int i=0;i<count;i++){
+                wireShown.Put(models[mesh],bark,buffer[i],0,cast);
+                wireShown.Put(models[mesh+1],foliage,buffer[i],0,cast);
+            }
         }
         // Choose the trimmed variant only where an ordinary crown could
         // reach the route. Change no seeds and retain the same root and height.

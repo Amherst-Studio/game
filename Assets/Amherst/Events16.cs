@@ -949,10 +949,12 @@ namespace Amherst
             }
         }
 
-        static void Events16Put(Mesh mesh,Material material,Matrix4x4 pose,int sub=0){
+        Shown18 events16Shown;
+        void Events16Put(Mesh mesh,Material material,Matrix4x4 pose,int sub=0){
             if(mesh==null||material==null)return;
             if(sub>=mesh.subMeshCount)return;
-            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,sub,pose);
+            if(!events16Shown)events16Shown=Shown18.New("Street event things",transform);
+            events16Shown.Put(mesh,material,pose,sub);
         }
 
         void Events16DrawHud(){
@@ -1255,6 +1257,7 @@ namespace Amherst
             Events16Clear("unload");
             if(!ReferenceEquals(events16Owner,null))events16Owner.Events16CastDispose();      // also when Unity has destroyed it
             events16Owner=null;
+            if(events16Shown){Object.Destroy(events16Shown.gameObject);events16Shown=null;}
             Events16DropAssets();
         }
         void Events16DropAssets(){
