@@ -4,10 +4,13 @@ using UnityEngine.Rendering;
 
 namespace Amherst {
     // Lit samples its emission map at UV0. Pack tint, brightness and the sash
-    // into one atlas so all visible windows of a kit family take one additive draw.
+    // into one atlas so all visible windows of a kit family are one mesh on one additive renderer.
     sealed class PaneBatch {
         const int Tones=4,Levels=4,size=256;
-        readonly Mesh mesh=new Mesh{name="Window light",indexFormat=IndexFormat.UInt32};
+        readonly Mesh mesh=new Mesh{name="Window light",indexFormat=IndexFormat.UInt32,
+            vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+        readonly MeshRenderer view;
+        int drawn;                  // the frame Draw last showed the panes
         readonly List<Vector3> vertices=new List<Vector3>(8192),normals=new List<Vector3>(8192);
         readonly List<Vector2> uv=new List<Vector2>(8192);
         readonly List<int> indices=new List<int>(8192);
@@ -32,7 +35,17 @@ namespace Amherst {
             }
             atlas.SetPixels32(pixels);atlas.Apply(false,true);
             mat.SetTexture("_EmissionMap",atlas);
+            var go=new GameObject("Window light");
+            go.AddComponent<MeshFilter>().sharedMesh=mesh;
+            view=go.AddComponent<MeshRenderer>().Unbounced();
+            view.sharedMaterial=material;view.enabled=false;
+            view.shadowCastingMode=ShadowCastingMode.Off;view.receiveShadows=false;
+            view.lightProbeUsage=LightProbeUsage.Off;view.reflectionProbeUsage=ReflectionProbeUsage.Off;
+            view.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;
+            Application.onBeforeRender+=HideStale;
         }
+        // The caller leaves Draw out altogether by day: the renderer must not keep the last night's panes.
+        void HideStale(){if(view&&view.enabled&&drawn!=Time.frameCount)view.enabled=false;}
         static Color Tone(int i){
             return i==3?new Color(.4f,.55f,1):i==2?new Color(.82f,.9f,1):
                 i==1?new Color(1,.75f,.47f):new Color(1,.64f,.35f);
@@ -72,18 +85,21 @@ namespace Amherst {
                 (row*size+.5f+Mathf.Clamp01(local.y)*(size-1))*scale.y));
         }
         public void Draw(float strength){
-            if(vertices.Count==0)return;
-            if(strength>=.0001f){
+            if(vertices.Count>0&&strength>=.0001f){
                 LitGlow.Shown(material,Color.white*(1.6f*strength));
                 for(int i=indices.Count;i<vertices.Count;i++)indices.Add(i);
                 mesh.Clear();
                 mesh.SetVertices(vertices);mesh.SetNormals(normals);mesh.SetUVs(0,uv);
                 mesh.SetTriangles(indices,0,vertices.Count,0);
-                var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-                Graphics.RenderMesh(args,mesh,0,Matrix4x4.identity);
+                drawn=Time.frameCount;
+                if(!view.enabled)view.enabled=true;
             }
             vertices.Clear();normals.Clear();uv.Clear();
         }
-        public void Release(){Object.Destroy(mesh);Object.Destroy(atlas);}
+        public void Release(){
+            Application.onBeforeRender-=HideStale;
+            if(view)Object.Destroy(view.gameObject);
+            Object.Destroy(mesh);Object.Destroy(atlas);
+        }
     }
 }

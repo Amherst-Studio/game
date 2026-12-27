@@ -59,13 +59,11 @@ namespace Amherst {
             coverMeshes[RootId]=Roots(0);coverMeshes[RootId+1]=Roots(1);
             Debug.Log("AMHERST yardcover ready");
         }
-        Material shrubLeaves;                            // the leaf material, darkened to yew, holly and rhododendron
         void YardRelease(){
             if(coverMeshes!=null)foreach(var m in coverMeshes)if(m)Destroy(m);
             if(coverMaterial)Destroy(coverMaterial);
             Grass18Release();
             Under18Release();
-            if(shrubLeaves)Destroy(shrubLeaves);
         }
 
         // ------------------------------------------------------------ meshes
@@ -850,7 +848,6 @@ namespace Amherst {
         void YardBedsDraw(Vector3 eye,Camera cam){
             if(coverMeshes==null)return;
             int beds=0;
-            if(shrubLeaves==null){shrubLeaves=new Material(foliage);shrubLeaves.SetColor("_BaseColor",new Color(.60f,.68f,.52f));}
             if(plants13)foreach(var entry in cellBeds){
                 if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;
                 foreach(var item in entry.Value.items){
@@ -858,18 +855,6 @@ namespace Amherst {
                     float dx=item.shrub.m03-eye.x,dy=item.shrub.m13-eye.y,dz=item.shrub.m23-eye.z;
                     if(dx*dx+dz*dz<110*110&&Valley.Visible(new Vector3(item.shrub.m03,item.shrub.m13,item.shrub.m23),1))Flora13Bed(item.mesh,item.p,item.shrub,dx*dx+dy*dy+dz*dz);
                 }
-            }
-            else for(int shrub=0;shrub<3;shrub++){
-                int n=0;
-                foreach(var entry in cellBeds){
-                    if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;
-                    foreach(var item in entry.Value.items){
-                        if(item.mesh!=shrub||n>=buffer.Length)continue;
-                        float dx=item.shrub.m03-eye.x,dz=item.shrub.m23-eye.z;
-                        if(dx*dx+dz*dz<110*110&&Valley.Visible(new Vector3(item.shrub.m03,item.shrub.m13,item.shrub.m23),1))buffer[n++]=item.shrub;
-                    }
-                }
-                if(n>0)Graphics.RenderMeshInstanced(new RenderParams(shrubLeaves){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true},models[brushStart+shrub],0,buffer,n);
             }
             foreach(var entry in cellBeds){
                 if(!active.TryGetValue(entry.Key,out var block)||!GeometryUtility.TestPlanesAABB(planes,block.bounds))continue;

@@ -26,6 +26,7 @@ namespace Amherst
         readonly bool[] street13BatSet=new bool[3];
         readonly float[] street13BatAway=new float[3];
         Mesh street13BatMesh,street13BoxMesh;
+        Shown18 street13Held,street13Worn;
         Material street13Wood,street13Green;
 
         static Mesh Street13Box(){
@@ -72,6 +73,7 @@ namespace Amherst
         }
         void Street13FightDispose(){
             Street13FightClear();
+            if(street13Held)Destroy(street13Held.gameObject);
             if(street13BoxMesh)Destroy(street13BoxMesh);
             if(street13BatMesh)Destroy(street13BatMesh);
             if(street13Wood)Destroy(street13Wood);
@@ -308,10 +310,10 @@ namespace Amherst
             Street13Bend(side.lower,side.wrist,fore,w);
         }
         void Street13FightLate(float dt){
-            var params_=new RenderParams(street13Green){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On};
+            if(!street13Held)street13Held=Shown18.New("Fight things",transform);
             if(street13Green!=null)for(int i=0;i<street13Drops.Length;i++){
                 if(!street13Drops[i].on||!Valley.Visible(street13Drops[i].at,.4f))continue;
-                Graphics.RenderMesh(params_,street13BoxMesh,0,
+                street13Held.Put(street13BoxMesh,street13Green,
                     Matrix4x4.TRS(street13Drops[i].at,Quaternion.Euler(0,i*47,0),new Vector3(.17f,.04f,.085f)));
             }
             // Additive on a freshly posed skeleton: never while time stands still.
@@ -325,12 +327,11 @@ namespace Amherst
                 Street13Arm(folkPool[f.near],1,1-p.swing/Street13PunchTime);
             }
             if(street13Wood==null)return;
-            var wood=new RenderParams(street13Wood){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On};
             if(street13Bat&&mine){
                 var hand=activePerson.right;
                 var fore=(hand.wrist.position-hand.lower.position).normalized;
                 var axis=street13Swing>=0?(fore+walker.forward*.25f).normalized:(walker.forward*.8f-Vector3.up*.45f).normalized;
-                Graphics.RenderMesh(wood,street13BatMesh,0,
+                street13Held.Put(street13BatMesh,street13Wood,
                     Matrix4x4.TRS(hand.wrist.position+fore*.06f-axis*.08f,Quaternion.FromToRotation(Vector3.up,axis),Vector3.one));
             }
             // Waiting to be picked up: standing, turning slowly.
@@ -338,7 +339,7 @@ namespace Amherst
                 if(!street13BatSet[i]||street13BatAway[i]>0)continue;
                 var at=data.World(street13BatAt[i],town.WalkLift(street13BatAt[i])+.2f);
                 if(!Valley.Visible(at,1))continue;
-                Graphics.RenderMesh(wood,street13BatMesh,0,
+                street13Held.Put(street13BatMesh,street13Wood,
                     Matrix4x4.TRS(at,Quaternion.Euler(12,Valley.Time*70,0),Vector3.one));
             }
         }
