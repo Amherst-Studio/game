@@ -671,8 +671,6 @@ namespace Amherst
         partial void KerbsideStart(){
             if(town==null||data==null)return;
             kerbside=new KerbsideProps(this,data,town);
-            if(Valley.Has("-kerbGallery"))KerbGallery();
-            if(Valley.Has("-kerbProbe"))StartCoroutine(KerbProbe());
         }
         partial void KerbsideCellAttached(in Valley.Cell cell){kerbside?.Attach(cell.key);}
         partial void KerbsideCellRetired(in Valley.Cell cell){kerbside?.Retire(cell.key);}
