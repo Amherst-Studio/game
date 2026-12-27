@@ -13,6 +13,7 @@ namespace Amherst {
         struct Indicator {
             public Matrix4x4 face;
             public Streets.Cycle cycle;
+            public WalkSign18 sign18;
         }
         Texture2D lensGrid;
         Material unlitLens;
@@ -59,14 +60,17 @@ namespace Amherst {
             }
         }
         void LoadSignals(){
-            Data.controls.LoadWalks(Resources.Load<TextAsset>("WalkGrid").text);
-            using(var input=new BinaryReader(new MemoryStream(Resources.Load<TextAsset>("SignalSet").bytes))){
+            var walks=Resources.Load<TextAsset>("WalkGrid");
+            var signals=Resources.Load<TextAsset>("SignalSet");
+            if(!walks||!signals)throw new FileNotFoundException("Missing signal resource: "+(!walks?"WalkGrid":"SignalSet"));
+            Data.controls.LoadWalks(walks.text);
+            using(var input=new BinaryReader(new MemoryStream(signals.bytes))){
                 var list=JArray.Parse(System.Text.Encoding.UTF8.GetString(input.ReadBytes(input.ReadInt32())));
                 int id=Overhead;
                 foreach(var part in list){
                     var mesh=ToMesh(input.ReadBytes((int)part["n"]*72));
                     mesh.name=(string)part["name"];
-                    hardware.Add(id,mesh);visible.Add(id,new List<Matrix4x4>());id--;
+                    hardware.Add(id,mesh);id--;
                 }
             }
             amber=Solid(new Color(1,.42f,.02f));
@@ -77,11 +81,57 @@ namespace Amherst {
             Destroy(amber);Destroy(white);
             foreach(var m in hardware.Values)Destroy(m);
         }
-        void DrawSignalSet(int id,int count){
-            var rp=new RenderParams(id>Person?walls:id==Person?white:amber){
-                shadowCastingMode=id>Person?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true
-            };
-            Graphics.RenderMeshInstanced(rp,hardware[id],0,buffer,count);
+        // Keep the hardware poses in elements for SolidWorld. The block root owns all renderers.
+        void StandSignals18(Block b){
+            if(Valley.Headless)return;
+            var home=b.root.transform;
+            for(int id=Overhead;id>=Post;id--)
+                if(b.elements.TryGetValue(id,out var poses))foreach(var pose in poses)
+                    Solid18.Stand(home,"Signal "+id,hardware[id],walls,pose,ShadowCastingMode.On);
+
+            foreach(var post in b.indicators){
+                var sign=post.sign18;
+                MeshRenderer Part(int id,float x){
+                    var pose=post.face*Matrix4x4.Translate(new Vector3(x,0,0));
+                    var r=Solid18.Stand(home,"Walk sign",hardware[id],amber,pose,ShadowCastingMode.Off);
+                    r.enabled=false;
+                    return r;
+                }
+                sign.figure=Part(Palm,-.164f);
+                sign.tens=Part(Digit,.048f);
+                sign.ones=Part(Digit,.203f);
+                ShowWalk18(sign,post.cycle);
+            }
+            foreach(var lamp in b.lights){
+                lamp.u5Renderer=Solid18.Stand(home,"Signal lens",solids[2],unlitLens,lamp.pose,ShadowCastingMode.Off);
+                U5UpdateLens(lamp);
+            }
+        }
+        // A walk sign blinks and counts down, so its hand and its two digits stay separate objects. They are touched only
+        // when what the sign shows changes, about twice a second.
+        sealed class WalkSign18 {
+            public MeshRenderer figure,tens,ones;
+            Mesh symbol,ten,one;
+            public void Show(Mesh a,Material paint,Mesh b,Mesh c){
+                if(symbol!=a){symbol=a;Swap(figure,a);if(a!=null)figure.sharedMaterial=paint;}
+                if(ten!=b){ten=b;Swap(tens,b);}
+                if(one!=c){one=c;Swap(ones,c);}
+            }
+            static void Swap(MeshRenderer r,Mesh mesh){
+                if(mesh!=null)r.GetComponent<MeshFilter>().sharedMesh=mesh;
+                r.enabled=mesh!=null;
+            }
+        }
+        void ShowWalk18(WalkSign18 sign,Streets.Cycle c){
+            var state=c.At(RoadTime);
+            Mesh symbol=null,ten=null,one=null;
+            if(state==Streets.Indication.Clearance){
+                if(Mathf.Repeat(RoadTime-c.CountAt,1)<.6f)symbol=hardware[Palm];
+                int n=c.Left(RoadTime);
+                if(n>=10)ten=hardware[Digit-n/10];
+                one=hardware[Digit-n%10];
+            }else symbol=hardware[state==Streets.Indication.Walk?Person:Palm];
+            sign.Show(symbol,state==Streets.Indication.Walk?white:amber,ten,one);
         }
         void Head(Transform mast,Streets.Approach bar,Vector3 at,bool side){
             var root=mast.localToWorldMatrix*Matrix4x4.TRS(at,Quaternion.identity,Vector3.one*(side?.91f:1f));
@@ -102,19 +152,14 @@ namespace Amherst {
             for(int j=0;j<2;j++)Shape(t,0,black,0,2.398f+.21f*j,-depth*.5f,.083f,.057f,depth);
             var box=m*Matrix4x4.Translate(new Vector3(0,2.503f,-depth));
             fitting.Add(Case,box);
-            fitting.indicators.Add(new Indicator{cycle=s.cycle,face=box*Matrix4x4.Translate(new Vector3(0,0,-.18f))});
+            fitting.indicators.Add(new Indicator{sign18=new WalkSign18(),cycle=s.cycle,face=box*Matrix4x4.Translate(new Vector3(0,0,-.18f))});
         }
-        void DrawWalk(Indicator post){
-            var c=post.cycle;
-            var state=c.At(RoadTime);
-            var symbol=post.face*Matrix4x4.Translate(new Vector3(-.164f,0,0));
-            if(state==Streets.Indication.Walk)visible[Person].Add(symbol);
-            else if(state==Streets.Indication.Clearance){
-                if(Mathf.Repeat(RoadTime-c.CountAt,1)<.6f)visible[Palm].Add(symbol);
-                int n=c.Left(RoadTime);
-                if(n>=10)visible[Digit-n/10].Add(post.face*Matrix4x4.Translate(new Vector3(.048f,0,0)));
-                visible[Digit-n%10].Add(post.face*Matrix4x4.Translate(new Vector3(.203f,0,0)));
-            }else visible[Palm].Add(symbol);
+        void DrawWalk(Indicator post)=>ShowWalk18(post.sign18,post.cycle);
+        void U5UpdateLens(SignalLamp lamp){
+            bool lit=lamp.color==lamp.approach.Aspect(RoadTime);
+            if(lit==lamp.u5Lit)return;
+            lamp.u5Renderer.sharedMaterial=lit?lamps[lamp.color]:unlitLens;
+            lamp.u5Lit=lit;
         }
     }
 }

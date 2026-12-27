@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using UnityEngine.UIElements;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
@@ -285,15 +286,34 @@ namespace Amherst
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.2f);
             Pad16Line(!pad16Settings&&game.Pad16Page==3,"B leaves the controller settings first",pad16Settings?1:0,game.Pad16Page);
-            int seen=0;string first=pad16Focus.Pad16HotLabel;
-            for(int i=0;i<10;i++){
-                yield return Pad16Dpad(1,0);
-                yield return Pad16WaitSec(.12f);
-                if(pad16Focus.Pad16HotLabel!=first)seen++;
+            int seen=0;
+            if(game.I2FocusedMenuButton=="resume")seen++;
+            yield return Pad16Dpad(1,0);
+            yield return Pad16WaitSec(.12f);
+            if(game.I2FocusedMenuButton=="journal")seen++;
+            yield return Pad16Dpad(1,0);
+            yield return Pad16WaitSec(.12f);
+            if(game.I2FocusedMenuButton=="quit")seen++;
+            Pad16Line(seen==3,"Toolkit pause focus moves across all three actions",seen,3);
+            if(game.I2ProbeGraphics()){
+                Pad16Line(game.I2FocusedMenuButton=="graphics-link","graphics button takes focus",game.Pad16Page,3);
+            }
+            if(game.I2FocusedMenuButton=="graphics-link"){
+                yield return null;
+                yield return Pad16Tap(south:true);
+                yield return Pad16WaitSec(.25f);
+                Pad16Line(game.Pad16Page==Valley.PagePlay&&game.I2FocusedMenuButton=="options-first",
+                    "A opens graphics and focuses the preset",game.Pad16Page,Valley.PagePlay);
+                if(game.Pad16Page==Valley.PagePlay){
+                    yield return Pad16Tap(east:true);
+                    yield return Pad16WaitSec(.25f);
+                    Pad16Line(game.Pad16Page==3&&game.I2FocusedMenuButton=="resume",
+                        "B returns from graphics to pause",game.Pad16Page,3);
+                }
             }
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.25f);
-            Pad16Line(seen>=2&&game.Pad16Page==0,"pause focus and back",seen,game.Pad16Page);
+            Pad16Line(seen==3&&game.Pad16Page==0,"pause focus and back",seen,game.Pad16Page);
 
             yield return Pad16Menu();
             yield return Pad16WaitSec(.25f);
@@ -467,10 +487,17 @@ namespace Amherst
                 float bikeFast=Mathf.Abs(game.TriumphSpeed);
                 yield return Pad16HoldStick(Vector2.zero,Vector2.zero,1,0,.45f);
                 Pad16Line(bikeFast>1f&&Mathf.Abs(game.TriumphSpeed)<bikeFast-.3f,"bike brake",bikeFast,game.TriumphSpeed);
-                yield return Pad16HoldStick(Vector2.zero,Vector2.zero,0,.6f,.3f);
+                // Get properly under way first: from a stand .3 s of throttle is hardly any speed.
+                float bikeFrom=Mathf.Abs(game.TriumphSpeed),bikeEarly=-1,bikeTook=0;
+                while(bikeTook<4f&&Mathf.Abs(game.TriumphSpeed)<2f&&game.Pad16Riding){
+                    Pad16Queue(Vector2.zero,Vector2.zero,0,.6f,false,false,false,false,false,false,0,0);
+                    yield return null;Pad16Watch();bikeTook+=Time.unscaledDeltaTime;
+                    if(bikeEarly<0&&bikeTook>=.3f)bikeEarly=Mathf.Abs(game.TriumphSpeed);
+                }
                 float bikeRoll=Mathf.Abs(game.TriumphSpeed);
+                Debug.Log("AMHERST pad probe: bike from "+bikeFrom.ToString("0.00")+" m/s, after .3 s "+bikeEarly.ToString("0.00")+", "+bikeRoll.ToString("0.00")+" after "+bikeTook.ToString("0.00")+" s");
                 yield return Pad16HoldStick(Vector2.zero,Vector2.zero,0,0,.3f,south:true);
-                Pad16Line(Mathf.Abs(game.TriumphSpeed)<=bikeRoll+.05f,"bike rear brake",bikeRoll,game.TriumphSpeed);
+                Pad16Line(bikeRoll>1f&&Mathf.Abs(game.TriumphSpeed)<bikeRoll-.3f,"bike rear brake",bikeRoll,game.TriumphSpeed);
                 bool pushed=false;
                 yield return Pad16WheelSaw(Pad16Aim(12,13,true),Key.LeftShift,v=>pushed=v);
                 Pad16Line(pushed,"bike push",pushed?1:0,0);
@@ -487,9 +514,18 @@ namespace Amherst
             yield return Pad16Passenger(game);
             yield return Pad16Skill(game);
             Pad16Prompts();
+            yield return Pad16Windows(game);
 
+            // Pulled out while the action wheel is held: the wheel goes, and nothing on it is used.
+            for(float t=0;t<.3f;t+=Time.unscaledDeltaTime){
+                Pad16Queue(Vector2.zero,Pad16Aim(2,8,false),0,0,false,false,false,false,false,false,0,0,true);
+                yield return null;Pad16Watch();
+            }
+            Pad16Line(pad16Wheel&&pad16WheelPick>=0,"wheel held before the unplug",pad16Wheel?1:0,pad16WheelPick);
+            int unused=pad16WheelUsed;bool seen3=game.Pad16OnFootView;
             if(pad16Virtual!=null){InputSystem.RemoveDevice(pad16Virtual);pad16Virtual=null;}
             yield return Pad16WaitSec(.4f);
+            Pad16Line(!pad16Wheel&&!pad16LbWas&&!pad16Radio&&!pad16Focus.pad16Keyboard,"unplugging lets go of the wheel",pad16Wheel?1:0,pad16LbWas?1:0);
             Pad16Line(game.Pad16Page==3&&pad16Lost,"pause on disconnect",game.Pad16Page,pad16Lost?1:0);
             var keys=Keyboard.current;
             if(keys!=null){
@@ -499,6 +535,11 @@ namespace Amherst
                 yield return Pad16WaitSec(.2f);
             }
             Pad16Line(keys!=null&&!pad16Lost,"keyboard dismisses the message",keys!=null?1:0,pad16Lost?1:0);
+            pad16Virtual=InputSystem.AddDevice<Gamepad>();
+            game.Pad16Page=0;
+            for(float t=0;t<.4f;t+=Time.unscaledDeltaTime){Pad16Queue(Vector2.zero,Vector2.zero,0,0,false,false,false,false,false,false,0,0);yield return null;}
+            Pad16Line(!pad16Wheel&&pad16WheelUsed==unused&&game.Pad16OnFootView==seen3,"plugging back in uses nothing",pad16WheelUsed,unused);
+            InputSystem.RemoveDevice(pad16Virtual);pad16Virtual=null;
 
             Pad16Line(pad16ProbeFails==0,"pad probe",pad16ProbeFails,0);
             Application.Quit();
@@ -722,6 +763,43 @@ namespace Amherst
             yield return Pad16WheelSaw(Pad16Aim(12,13,true),Key.Digit0,v=>saw=v);
             Pad16Line(saw,"wheel Skills presses 0",saw?1:0,1);
             Pad16.Skills=was;
+        }
+
+        // A window holds the side jobs' clock only when playing alone, and ends the stunt slow motion either way.
+        IEnumerator Pad16Windows(Homecoming game){
+            var side=Side15Host.Pad16Live;
+            if(side==null){Pad16Line(false,"side jobs running",0,1);yield break;}
+            game.Pad16Board();
+            yield return Pad16WaitSec(1f);
+            side.Pad16Shift(game);
+            yield return Pad16WaitSec(.5f);
+            Pad16Line(side.Pad16JobOn&&side.Pad16JobLeft>0,"a shift to time",side.Pad16JobOn?1:0,side.Pad16JobLeft);
+            foreach(bool session in new[]{false,true}){
+                if(session){
+                    Pad16Line(game.Pad16HostSession(),"a session to test in",0,1);
+                    yield return Pad16WaitSec(.5f);
+                }
+                string how=session?"in a session":"alone";
+                game.Window16Open(null);
+                yield return null;yield return null;
+                float left=side.Pad16JobLeft;
+                yield return Pad16WaitSec(1.5f);
+                float ran=left-side.Pad16JobLeft;
+                Pad16Line(side.Pad16JobOn&&(session?ran>.8f:ran<.1f),how+(session?" the job clock runs behind a window":" a window holds the job clock"),ran,1.5f);
+                game.Window16Close();
+                yield return null;yield return null;
+                side.Pad16Slow(game);
+                Pad16Line(Time.timeScale<.5f,how+" the stunt slows the clock",Time.timeScale,.32f);
+                game.Window16Open(null);
+                yield return null;yield return null;
+                Pad16Line(Time.timeScale>.9f&&side.Pad16SlowLeft<=0,how+" a window ends the slow motion",Time.timeScale,side.Pad16SlowLeft);
+                game.Window16Close();
+                yield return null;
+            }
+            game.Pad16LeaveSession();
+            side.Pad16EndShift();
+            yield return Pad16WaitSec(.5f);
+            yield return Pad16OnFoot(game);
         }
 
         void Pad16Prompts(){
@@ -980,12 +1058,25 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal string I2FocusedMenuButton=>(i2Root?.panel?.focusController.focusedElement as UnityEngine.UIElements.Button)?.name;
+        internal bool I2ProbeGraphics(){
+            if(!I2GraphicsAvailable)return false;
+            i2Root?.Q<UnityEngine.UIElements.Button>("graphics-link")?.Focus();
+            return true;
+        }
+
         internal bool Pad16Offer(){
             if(missions13==null)return false;
             for(int i=0;i<missions13HasStart.Length;i++)if(missions13HasStart[i]&&Missions13Waiting(i)){Missions13Ask(i);return true;}
             return false;
         }
         internal bool Pad16Ready=>ready;
+        internal void Pad16Board(){Teleport(player,heading);}      // a jump puts the traveler in the car
+        internal bool Pad16HostSession(){
+            coop16Bind=Amherst.Net16.Net16Address.From(System.Net.IPAddress.Loopback,0).Ip;      // this PC only
+            return Coop16Host(47655,"ABC234");
+        }
+        internal void Pad16LeaveSession()=>Coop16Stop();
         internal void Pad16Face(float h){heading=bodyAngle=h;}
     }
 
@@ -996,6 +1087,11 @@ namespace Amherst
         internal bool Pad16JobFood=>side15JobFood;
         internal bool Pad16Stats=>side15Stats;
         internal bool Pad16RaceOn=>side15RaceOn;
+        internal void Pad16Shift(Homecoming game){side15Stats=false;if(!side15JobOn)Side15ToggleJob(game,false);}
+        internal void Pad16EndShift()=>Side15JobsClear("probe");
+        internal float Pad16JobLeft=>side15JobLeft;
+        internal void Pad16Slow(Homecoming game)=>Side15BeginSlow(game);
+        internal float Pad16SlowLeft=>side15SlowLeft;
         internal Vector2 Pad16RaceGate=>side15RaceStart[0];
     }
 }

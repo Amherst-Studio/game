@@ -31,7 +31,7 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
-        sealed class Collide16Pair { public float now,longest,depth;public bool seen; }
+        sealed class Collide16Pair { public float now,longest,depth;public bool seen;public string from; }
         readonly Dictionary<long,Collide16Pair> collide16Pairs=new Dictionary<long,Collide16Pair>(512);
         struct Collide16Seen { public int id,kind;public Vector2 map,forward;public float length,width;public Overpasses.Deck deck; }
         readonly List<Collide16Seen> collide16Sight=new List<Collide16Seen>(256);
@@ -40,7 +40,6 @@ namespace Amherst
         static readonly string[] collide16KindName={"player","traffic","police","rival","parked"};
 
         internal void Collide16BeginProbe(){
-            StopAllCoroutines();          // the stock drive test would end the run
             StartCoroutine(Collide16Probe());
         }
         void Collide16Line(bool pass,string what,string numbers){
@@ -74,6 +73,11 @@ namespace Amherst
                 list.Add(new Collide16Seen{id=20+i,kind=3,map=map,forward=forward,length=Valley.CarLength[shape],width=Valley.CarWidth[shape],deck=null});
             foreach(var p in parkedNear)
                 list.Add(new Collide16Seen{id=200000+((Mathf.RoundToInt(p.map.x*2)*7919+Mathf.RoundToInt(p.map.y*2))&0xfffff),kind=4,map=p.map,forward=p.forward,length=p.length,width=p.width,deck=null});
+        }
+        // How far it had driven, and how fast it was: one that has only just appeared has driven nothing.
+        string Collide16ProbeRun(int id){
+            foreach(var c in traffic)if(100000+c.uid==id)return System.FormattableString.Invariant($"driven {c.traveled:F1} m at {c.speed:F1} m/s");
+            return id>=10&&id<20?System.FormattableString.Invariant($"driven {street13Cops[id-10].travel:F1} m at {street13Cops[id-10].speed:F1} m/s"):"other";
         }
         bool Collide16ProbeLoose(int id){
             foreach(var c in traffic)if(100000+c.uid==id)return c.crash8!=0;
@@ -167,16 +171,19 @@ namespace Amherst
             Vector2 lane=from+across*1.6f;
             Debug.Log($"AMHERST collide16 probe road {longest:F0} m at {from.x:F0},{from.y:F0}; police car {Collide16CopLength:F2} x {Collide16CopWidth:F2} m");
 
-            yield return Collide16Ram(lane,along,false);
-            if(Valley.Has("-collide16Short")){Application.Quit();yield break;}
-            yield return Collide16Ram(lane,along,true);
-            yield return Collide16Roof(lane,along);
-            yield return Collide16Blocked(lane,along);
-            yield return Collide16Tee(lane,along);
-            yield return Collide16Slow(lane,along);
-            yield return Collide16HeadOn(lane,along,false);
-            yield return Collide16HeadOn(lane,along,true);
-            yield return Collide16Town();
+            int towns=Valley.Has("-collide16Town")?5:1;           // only the minute downtown, five times
+            if(towns==1){
+                yield return Collide16Ram(lane,along,false);
+                if(Valley.Has("-collide16Short")){Application.Quit();yield break;}
+                yield return Collide16Ram(lane,along,true);
+                yield return Collide16Roof(lane,along);
+                yield return Collide16Blocked(lane,along);
+                yield return Collide16Tee(lane,along);
+                yield return Collide16Slow(lane,along);
+                yield return Collide16HeadOn(lane,along,false);
+                yield return Collide16HeadOn(lane,along,true);
+            }
+            for(int k=0;k<towns;k++)yield return Collide16Town();
             Debug.Log($"AMHERST collide16 probe finished, {collide16Fails} failed");
             Application.Quit(collide16Fails==0?0:3);
         }
@@ -419,9 +426,10 @@ namespace Amherst
                         if(depth<=.1f)continue;
                         long key=((long)Mathf.Min(a.id,b.id)<<32)|(uint)Mathf.Max(a.id,b.id);
                         if(!collide16Pairs.TryGetValue(key,out var pair))collide16Pairs.Add(key,pair=new Collide16Pair());
+                        if(pair.now==0)pair.from=$"{Collide16ProbeRun(a.id)} and {Collide16ProbeRun(b.id)}";
                         pair.seen=true;pair.now+=Collide16Dt;pair.depth=Mathf.Max(pair.depth,depth);
                         if(pair.now>pair.longest){
-                            if(pair.longest<=.25f&&pair.now>.25f)Debug.Log($"AMHERST collide16 overlap {collide16KindName[a.kind]} on {collide16KindName[b.kind]} depth {depth:F2} at {a.map.x:F0},{a.map.y:F0} after {t:F0} s; bodies loose {Collide16ProbeLoose(a.id)}/{Collide16ProbeLoose(b.id)}");
+                            if(pair.longest<=.25f&&pair.now>.25f)Debug.Log($"AMHERST collide16 overlap {collide16KindName[a.kind]} on {collide16KindName[b.kind]} depth {depth:F2} at {a.map.x:F0},{a.map.y:F0} after {t:F0} s; bodies loose {Collide16ProbeLoose(a.id)}/{Collide16ProbeLoose(b.id)}; when they met: {pair.from}");
                             pair.longest=pair.now;
                         }
                     }

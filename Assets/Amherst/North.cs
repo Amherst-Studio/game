@@ -116,15 +116,7 @@ namespace Amherst {
                 var shade=d>144*144?ShadowCastingMode.Off:ShadowCastingMode.On;
                 if(show&&wall.view.shadowCastingMode!=shade)wall.view.shadowCastingMode=shade;
             }
-            if(!around)return;
-            var draw=new RenderParams(northStone){receiveShadows=true};
-            foreach(var batch in northDraw){
-                if(!GeometryUtility.TestPlanesAABB(planes,batch.box))continue;
-                float d=batch.box.SqrDistance(eye);
-                if(d>505*505)continue;
-                draw.shadowCastingMode=d>144*144?ShadowCastingMode.Off:ShadowCastingMode.On;
-                Graphics.RenderMeshInstanced(draw,batch.mesh,0,batch.transforms,batch.transforms.Length);
-            }
+            Stones18(eye,around);
         }
     }
 }

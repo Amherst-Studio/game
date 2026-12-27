@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 namespace Amherst
 {
     public sealed partial class Neighborhood
@@ -95,13 +94,7 @@ namespace Amherst
                     block.shingle.Add((i,poses));
                 }
             }
-        }
-        void DrawRocks(Block block,Vector3 eye){
-            var o=WorldData.Origin(block.tile.cell);
-            float dx=Mathf.Max(0,Mathf.Abs(o.x+72-eye.x)-72),dz=Mathf.Max(0,Mathf.Abs(o.y+72+eye.z)-72);
-            if(dx*dx+dz*dz>308*308)return;
-            var draw=new RenderParams(mineral){receiveShadows=true,shadowCastingMode=dx*dx+dz*dz<88*88?ShadowCastingMode.On:ShadowCastingMode.Off};
-            foreach(var group in block.shingle)Graphics.RenderMeshInstanced(draw,stones[group.shape],0,group.poses,group.poses.Length);
+            BedStones18(block,origin);
         }
     }
 }

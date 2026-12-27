@@ -30,7 +30,7 @@ namespace Amherst {
             swayAccel=Mathf.Lerp(swayAccel,Mathf.Clamp((u-swaySpeed)/step,-11,11),blend);
             swaySide=Mathf.Lerp(swaySide,Mathf.Clamp(u*yawRate,-10,10),blend);
             swaySpeed=u;
-            Spring(ref swayPitch,ref pitchRate,Mathf.Clamp(swayAccel*.19f,Valley.Off("divecap")?-1.55f:-.6f,1.35f),step);
+            Spring(ref swayPitch,ref pitchRate,Mathf.Clamp(swayAccel*.19f,-.6f,1.35f),step);
             Spring(ref swayRoll,ref rollRate,Mathf.Clamp(swaySide*.36f,-1.9f,1.9f),step);
         }
         Quaternion SwayRotation=>Quaternion.Euler(-swayPitch,0,swayRoll);

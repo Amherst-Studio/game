@@ -14,7 +14,7 @@ namespace Amherst
             public int crash8Past;        // uid of a wreck being driven round
             public float crash8Want,crash8Swerve;
             public Vector2 crash8Blend;   // decaying offset after rejoining
-            public void Crash8Fresh(){crash8=crash8Past=0;crash8Want=crash8Swerve=0;crash8Blend=default;}
+            public void Crash8Fresh(){crash8=crash8Past=0;crash8Want=crash8Swerve=0;crash8Blend=facing18=default;}
         }
         const int Crash8Slots=16;
         sealed class Crash8Car {
@@ -27,8 +27,7 @@ namespace Amherst
         }
         readonly Crash8Car[] crash8Cars=new Crash8Car[Crash8Slots];
         PhysicsMaterial crash8Tyre,crash8Panel;
-        float crash8Banked;
-        bool crash8NoParked,crash8Scripted; // probe only
+        bool crash8NoParked; // probe only
         int crash8Woken,crash8Rejoined,crash8Retired;
 
         void Crash8CarsBuild(){
@@ -38,6 +37,7 @@ namespace Amherst
                 var s=crash8Cars[i]=new Crash8Car();
                 s.go=new GameObject("Crash8 loose car "+i);
                 s.body=s.go.AddComponent<Rigidbody>();
+                s.body.interpolation=RigidbodyInterpolation.Interpolate;
                 s.body.mass=1500;s.body.linearDamping=.05f;s.body.angularDamping=.3f;
                 s.body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;
                 s.body.maxDepenetrationVelocity=3;
@@ -65,7 +65,6 @@ namespace Amherst
                 s.wheels[w].radius=.36f;
                 s.wheels[w].center=new Vector3((w%2==0?1:-1)*(width*.5f-.3f),.36f,(w<2?1:-1)*(length*.5f-.85f));
             }
-            s.go.transform.SetPositionAndRotation(at,turn);
             s.go.SetActive(true);
             s.body.position=at;s.body.rotation=turn;
             s.body.centerOfMass=new Vector3(0,.55f,0);
@@ -80,7 +79,7 @@ namespace Amherst
         // A lane car becomes a loose body.
         bool Crash8Wake(Neighbor c){
             if(c.crash8!=0)return true;
-            var turn=data.spans.Rotation(c.lane,Heading(c.forward),c.deck);
+            var turn=data.spans.Rotation(c.lane,Heading(c.Facing),c.deck);
             var s=Crash8Spawn(c.type,data.spans.Position(c.lane,c.deck,0),turn,turn*Vector3.forward*c.speed);
             if(s==null)return false;
             s.car=c;s.uid=c.uid;s.color=c.color;s.travel=c.traveled;
@@ -109,6 +108,7 @@ namespace Amherst
         void Crash8Watch(){
             SolidShell();
             Collide16Watch();
+            Shove18();
             var v=chassis.linearVelocity;
             var mine=new Vector2(v.x,-v.z);
             if(solidLive)for(int i=0;i<SolidCount;i++){
@@ -118,7 +118,7 @@ namespace Amherst
                 float gap=BoxGap(shellMap,shellForward,shellLength,shellWidth,c.lane,c.forward,BodyLength(c),BodyWidth(c),out var normal);
                 float closing=Vector2.Dot(mine-c.forward*c.speed,normal);
                 if(closing>1&&gap<.12f+closing*Step*3){
-                    Strike(c,shellMap,normal,closing,speed);
+                    Strike(c,closing);
                     Crash8Wake(c);
                 }
             }
@@ -140,7 +140,7 @@ namespace Amherst
                 for(int i=0;i<SolidCount;i++){
                     var c=solids[i].car;
                     if(c==null||c.crash8!=0||(c.lane-at).sqrMagnitude>7*7)continue;
-                    float gap=BoxGap(at,lf,Valley.CarLength[l.type%6],Valley.CarWidth[l.type%6],c.lane,c.forward,BodyLength(c),BodyWidth(c),out var normal);
+                    float gap=BoxGap(at,lf,Valley.CarLength[l.type],Valley.CarWidth[l.type],c.lane,c.forward,BodyLength(c),BodyWidth(c),out var normal);
                     float closing=Vector2.Dot(lv-c.forward*c.speed,normal);
                     if(closing>1.5f&&gap<.1f+closing*Step*3)Crash8Wake(c);
                 }
@@ -160,20 +160,21 @@ namespace Amherst
                 float across=Vector3.Dot(v,right),along=Vector3.Dot(v,ahead);
                 // Only on the ground.
                 if(v.y>1.5f)continue;
-                body.AddForce(-right*Mathf.Clamp(across,-7*Step,7*Step)-ahead*Mathf.Clamp(along,-(s.parked?5f:3.5f)*Step,(s.parked?5f:3.5f)*Step),ForceMode.VelocityChange);
+                bool eased=Shove18Eases(body.position);
+                float hold=(eased?1.2f:7)*Step,roll=(eased?1:s.parked?5f:3.5f)*Step;
+                body.AddForce(-right*Mathf.Clamp(across,-hold,hold)-ahead*Mathf.Clamp(along,-roll,roll),ForceMode.VelocityChange);
                 var spin=body.angularVelocity;
                 spin.y*=1-1.6f*Step;
                 body.angularVelocity=spin;
             }
         }
-        // While the player is out of the car or parked the chassis sleeps: keep the
-        // loose cars settling on the same 10 ms clock.
-        void Crash8Idle(float dt){
-            bool any=false;
-            for(int i=0;i<Crash8Slots;i++)if(crash8Cars[i]!=null&&crash8Cars[i].active&&!crash8Cars[i].body.IsSleeping())any=true;
-            if(!any&&!Rag10Loose||motoring){crash8Banked=0;return;}
-            crash8Banked+=Mathf.Min(dt,.066f);
-            while(crash8Banked>=Step){crash8Banked-=Step;Crash8CarsStep(false);Rag10PreStep();Physics.Simulate(Step);Rag10PostStep();}
+        bool P1LooseBodies(){
+            if(Rag10Loose)return true;
+            if(crash8Built)for(int i=0;i<Crash8Slots;i++){
+                var s=crash8Cars[i];
+                if(s!=null&&s.active&&!s.body.IsSleeping())return true;
+            }
+            return false;
         }
         // Contact from the player's side: remember the damage done to the other car.
         void Crash8Struck(Collider other){
@@ -288,11 +289,25 @@ namespace Amherst
                 if(Mathf.Abs(Vector2.Dot(rel,right))>.5f*(length*across+width*along+BodyWidth(car))+.2f)continue;
                 float room=Mathf.Max(0,ahead-.5f*(length*along+width*across+BodyLength(car))-.9f);
                 if(room>=meters+car.speed*car.speed/12)continue;
+                if(car.curving&&CurveClears18(car,new Vector2(p.x,-p.z),flat,length,width))continue;
                 meters=Mathf.Min(meters,room);
                 car.speed=Mathf.Min(car.speed,Mathf.Sqrt(12*room));
                 car.braking=true;
             }
             return RampRoom(car,meters);
+        }
+        // Halfway round a corner "straight ahead" is not where a car goes, and it cannot swerve there either: a wreck
+        // beside the bend held it, and everyone behind it, for good. Does its own path lead past that box?
+        static bool CurveClears18(Neighbor car,Vector2 at,Vector2 facing,float length,float width){
+            var off=car.lane-OnCurve(car,car.along,out _);                  // a swerve or a rejoin still running out
+            float end=car.arc[CurveSteps];
+            for(int k=0;k<=8;k++){
+                float s=Mathf.Min(car.along+k,end);
+                var here=OnCurve(car,s,out var dir)+off;
+                if(BoxGap(here,dir,BodyLength(car),BodyWidth(car),at,facing,length,width,out _)<.08f)return false;
+                if(s>=end)break;
+            }
+            return true;
         }
         // A stunt ramp on this car's side of the street: how far off, and how far left to pass it.
         const int RampPast=-77;
@@ -374,23 +389,25 @@ namespace Amherst
         // After the lane pose is set: the swerve round a wreck and the rejoin offset.
         void Crash8Offset(Neighbor car,float meters,float dt){
             if(car.crash8Swerve!=0||car.crash8Want!=0){
-                car.crash8Swerve=Mathf.MoveTowards(car.crash8Swerve,car.crash8Want,Mathf.Max(meters*.7f,car.crash8Past!=0?dt*.9f:0));
+                car.crash8Swerve=Mathf.MoveTowards(car.crash8Swerve,car.crash8Want,
+                    meters*(car.crash8Past!=0?.7f:Mathf.Min(.42f,.1f+.3f*Mathf.Abs(car.crash8Swerve-car.crash8Want))));   // only while rolling
                 car.lane+=new Vector2(-car.forward.y,car.forward.x)*car.crash8Swerve;
             }
             if(car.crash8Blend!=default){
-                car.crash8Blend=Vector2.MoveTowards(car.crash8Blend,default,meters*.35f+dt*.1f);
+                car.crash8Blend=Vector2.MoveTowards(car.crash8Blend,default,meters*.35f);
                 car.lane+=car.crash8Blend;
             }
         }
         // Drawn pose of a loose car, and the kerbside cars that have gone loose.
-        Matrix4x4 Crash8Pose(Neighbor car)=>Matrix4x4.TRS(crash8Cars[car.crash8-1].body.position+Vector3.up*.012f,crash8Cars[car.crash8-1].body.rotation,Vector3.one);
+        static Matrix4x4 P1WreckPose(Transform t)=>Matrix4x4.TRS(t.position+Vector3.up*.012f,t.rotation,Vector3.one);
+        Matrix4x4 Crash8Pose(Neighbor car)=>P1WreckPose(crash8Cars[car.crash8-1].go.transform);
         Mesh Crash8Shell(Neighbor car)=>car.crash8==0?null:crash8Cars[car.crash8-1].dent;
         void Crash8SubmitParked(){
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active||!s.parked)continue;
                 town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,parked=true,dent=s.dent,
-                    pose=Matrix4x4.TRS(s.body.position+Vector3.up*.012f,s.body.rotation,Vector3.one)});
+                    pose=P1WreckPose(s.go.transform)});
             }
         }
     }

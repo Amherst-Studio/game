@@ -26,6 +26,7 @@ namespace Amherst {
         static readonly string[] paintNames={"Garnet","Midnight blue","Pearl","Graphite","Amber","Pine"};
         float CabinSteer=>-Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
         void TravelerCabin(out Vector3 pelvis,out Vector3 wheel,out float radius,out float scale){
+            if(Taken18){Cabin18(out pelvis,out wheel,out radius,out scale);return;}
             pelvis=touring?new Vector3(-.355f,.386f,.111f):new Vector3(0,.266f,.499f);
             wheel=touring?coupeColumn:new Vector3(.001f,.653f,.934f);
             radius=touring?.177f:.144f;
@@ -42,29 +43,29 @@ namespace Amherst {
         Material CoupeFinish(int k){
             if(k==9)return windshield;
             if(coachwork.TryGetValue(k,out var old))return old;
-            string color="303135";float metal=.08f,smooth=.41f;
+            string color="303135";float metal=.08f,smooth=.41f,hidden=0;
             switch(k){
                 case 0:color="8e5340";break;
                 case 1:case 20:color="a7130c";smooth=.92f;metal=.23f;break;
-                case 2:color="36393c";break;
+                case 2:color="36393c";hidden=.6f;break;
                 case 3:color="6a7075";metal=.78f;smooth=.54f;break;
                 case 4:case 5:case 21:color="d3dfe5";smooth=.85f;metal=.66f;break;
                 case 6:color="a56444";smooth=.395f;break;
                 case 22:color="503c32";smooth=.26f;break;
                 case 23:color="744734";smooth=.33f;break;
-                case 7:color="35383a";smooth=.38f;break;
-                case 8:color="242426";smooth=.19f;break;
+                case 7:color="35383a";smooth=.38f;hidden=.5f;break;
+                case 8:color="242426";smooth=.19f;hidden=.75f;break;     // tyres
                 case 10:color="c8c7c4";smooth=.885f;metal=.93f;break;
-                case 11:color="292828";smooth=.08f;break;
+                case 11:color="292828";smooth=.08f;hidden=.6f;break;
                 case 12:color="292b30";metal=.33f;smooth=.72f;break;
-                case 13:color="222124";smooth=.36f;break;
+                case 13:color="222124";smooth=.36f;hidden=.8f;break;     // arches, fins and underbody
                 case 14:color="bf211d";smooth=.865f;metal=.37f;break;
                 case 16:color="ca910d";smooth=.81f;break;
                 case 17:color="c5c3bf";smooth=.69f;metal=.83f;break;
                 case 18:color="898581";smooth=.49f;metal=.61f;break;
-                case 19:color="141419";smooth=.4f;break;
+                case 19:color="141419";smooth=.4f;hidden=.6f;break;
             }
-            var m=new Material(Resources.Load<Material>("TownSurface")){name="Coupe finish "+k};
+            var m=CarSurfaceTemplate(hidden);m.name="Coupe finish "+k;
             ColorUtility.TryParseHtmlString("#"+color,out var albedo);
             m.SetColor("_BaseColor",albedo);m.SetFloat("_Metallic",metal);m.SetFloat("_Smoothness",smooth);
             if(k==4)LitGlow.Set(m,new Color(1540,1570,1630));
@@ -171,10 +172,7 @@ namespace Amherst {
             gtLamps.gameObject.SetActive(!touring);
             concept.gameObject.SetActive(!touring);coupe.gameObject.SetActive(touring);
             parkedModel.gameObject.SetActive(false);parkedGT.gameObject.SetActive(false);
-            for(int i=0;i<4;i++){
-                tires[i].transform.localPosition=(touring?sockets[i]:Original(i))+Vector3.up*.155f;
-                tires[i].radius=touring?.359f:.3837f;
-            }
+            tune18Key=int.MinValue;Tune18Fit();           // wheels, springs and weight of this car (Tune18.cs)
             var shell=chassis.GetComponent<BoxCollider>();
             shell.size=touring?new Vector3(1.93f,.76f,4.32f):new Vector3(1.98f,.74f,4.09f);
             shell.center=new Vector3(0,.64f,touring?.17f:.075f);
@@ -205,7 +203,7 @@ namespace Amherst {
             for(int i=0;i<4;i++){
                 var hub=coupeWheels[i];
                 if(motoring){
-                    tires[i].GetWorldPose(out var wheel,out var rotation);hub.SetPositionAndRotation(wheel,rotation);
+                    tires[i].GetWorldPose(out var wheel,out var rotation);P1Wheel(ref wheel,ref rotation);hub.SetPositionAndRotation(wheel,rotation);
                     if(coupeCarriers[i]){
                         var up=car.up;
                         var forward=Vector3.Cross(rotation*Vector3.right,up);

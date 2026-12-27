@@ -58,8 +58,8 @@ namespace Amherst
         Crash8Blow crash8Scraping;
         bool crash8ScrapeQueued;
         int crash8Upload;
-        Material crash8ScratchInk,crash8CrackInk,crash8DeadLamp;
-        Texture2D crash8Streaks,crash8Cracks;
+        Material crash8CrackInk,crash8DeadLamp;
+        Texture2D crash8Cracks;
         const float Crash8MaxDent=.32f;
         int crash8Dents;                  // dented traffic copies alive
         int crash8DentHits;double crash8DentWorst;   // worst main-thread cost added to one frame
@@ -68,7 +68,6 @@ namespace Amherst
         Transform Crash8BodyRoot(int which)=>which==1?coupe:concept;
         Crash8Shape_ Crash8Prepare(int which){
             if(crash8Bodies[which]!=null)return crash8Bodies[which];
-            crash8FlankFix=!Valley.Off("flankfix");
             var made=crash8Bodies[which]=new Crash8Shape_{gt=which==0};
             var source=new Dictionary<string,Mesh>();
             void Read(string name){foreach(var item in ImportMesh.Read(name))source[item.mesh.name]=item.mesh;}
@@ -87,7 +86,7 @@ namespace Amherst
                 if(source.TryGetValue(stock.name,out var fresh)){copy=fresh;source.Remove(stock.name);}
                 else if(stock.isReadable)copy=Instantiate(stock);
                 else return;
-                var part=new Crash8Part{filter=filter,view=view,stock=stock,copy=copy,rest=copy.vertices,flat=copy.normals,triangles=copy.triangles,
+                var part=new Crash8Part{filter=filter,view=view,stock=stock,copy=copy,rest=copy.vertices,flat=copy.normals,triangles=copy.GetTriangles(0),
                     toBody=body.worldToLocalMatrix*filter.transform.localToWorldMatrix,materials=view.sharedMaterials};
                 part.fromBody=part.toBody.inverse;
                 part.off=new Vector3[part.rest.Length];part.work=(Vector3[])part.rest.Clone();part.normals=(Vector3[])part.flat.Clone();
@@ -115,8 +114,7 @@ namespace Amherst
             // Whatever was read but not on the body (wheels, steering wheel) is not kept.
             foreach(var rest in source.Values)Destroy(rest);
             Crash8Inked();
-            Crash8Cover(made.scratch,root,"Crash8 scrapes",crash8ScratchInk);
-            Car10Ink(made);
+            Crash8Cover(made.scratch,root,"Crash8 scrapes",Car10Ink(made));
             Crash8Cover(made.screen,root,"Crash8 windscreen cracks",crash8CrackInk);
             Crash8Cover(made.lamp,root,"Crash8 lamp cracks",crash8CrackInk);
             int verts=0;foreach(var part in made.parts)verts+=part.rest.Length;
@@ -138,7 +136,7 @@ namespace Amherst
         // ---- what a hit asks for ----
         // point and normal in world space; dv is the speed the hit took off.
         void Crash8Dent(Vector3 point,Vector3 normal,float dv){
-            if(Valley.Off("dents"))return;
+            if(Valley.Headless)return;
             crash8Watch_.Restart();
             var back=Quaternion.Inverse(chassis.rotation);
             Crash8DentOther(point,normal,dv);
@@ -152,7 +150,7 @@ namespace Amherst
         }
         // Metal dragged along something: paint comes off, no dent. Called by the spark pass.
         void Crash8Scar(Vector3 point,Vector3 slide){
-            if(Valley.Off("dents")||crash8Bodies[touring?1:0]==null)return;
+            if(crash8Bodies[touring?1:0]==null)return;
             var back=Quaternion.Inverse(chassis.rotation);
             crash8Scraping=new Crash8Blow{which=touring?1:0,centre=back*(point-chassis.position),slide=back*slide*.03f,scrape=true};
             crash8ScrapeQueued=true;
@@ -236,21 +234,17 @@ namespace Amherst
 
         // ---- worker thread: no Unity objects from here to Crash8Lamps ----
         // Sides hold their shape: a side hit leaves one shallow crease, repeats do not add to it,
-        // doors stay where they are and nothing comes within WheelKeep of an axle. -noflankfix for the old folding.
+        // doors stay where they are and nothing comes within WheelKeep of an axle.
         const float Crash8DragDeep=.022f,Crash8FlankShallow=.045f,Crash8FlankMost=.11f,Crash8WheelKeep=.41f;
-        bool crash8FlankFix;
         static float Crash8Axle(Vector3 p,bool gt,out float axle){
             float front=gt?1.486f:1.325f,rear=-1.32f,y=p.y-.37f;
             float a=(p.z-front)*(p.z-front)+y*y,b=(p.z-rear)*(p.z-rear)+y*y;
             axle=a<b?front:rear;
             return Mathf.Sqrt(Mathf.Min(a,b));
         }
-        static float Crash8Wheel(Vector3 p,bool gt,bool fix){
-            if(fix){
-                if(Mathf.Abs(p.x)<.5f||p.y>.9f)return 1;
-                return Mathf.SmoothStep(0,1,Mathf.InverseLerp(Crash8WheelKeep-.02f,.55f,Crash8Axle(p,gt,out _)));
-            }
-            return Crash8WheelOld(p,gt);
+        static float Crash8Wheel(Vector3 p,bool gt){
+            if(Mathf.Abs(p.x)<.5f||p.y>.9f)return 1;
+            return Mathf.SmoothStep(0,1,Mathf.InverseLerp(Crash8WheelKeep-.02f,.55f,Crash8Axle(p,gt,out _)));
         }
         // The new total offset of one vertex, in body space, held to what a side can take.
         static Vector3 Crash8Hold(Vector3 rest,Vector3 was,Vector3 now,bool gt,bool side,float cap){
@@ -271,14 +265,6 @@ namespace Amherst
                 }
             }
             return now;
-        }
-        static float Crash8WheelOld(Vector3 p,bool gt){
-            // No dent where it would push a panel into a tyre.
-            float side=Mathf.Abs(p.x);
-            if(side<.55f||p.y>.82f)return 1;
-            float front=gt?1.486f:1.325f,rear=-1.32f,y=p.y-.37f;
-            float a=(p.z-front)*(p.z-front)+y*y,b=(p.z-rear)*(p.z-rear)+y*y;
-            return Mathf.SmoothStep(.25f,1,Mathf.InverseLerp(.36f,.56f,Mathf.Sqrt(Mathf.Min(a,b))));
         }
         static float Crash8Noise(float a,float b){
             float s=Mathf.Sin(a*12.9898f+b*78.233f)*43758.547f;
@@ -316,9 +302,9 @@ namespace Amherst
 
         void Crash8Work(Crash8Shape_ body,Crash8Blow blow){
             Car10Mark(body,blow);
-            if(blow.scrape){Crash8Drag(body,blow);Crash8Coat(body);return;}
+            if(blow.scrape){Crash8Drag(body,blow);Car10Coat(body);return;}
             var n=blow.inward;
-            bool side=crash8FlankFix&&Mathf.Abs(n.x)>.5f;
+            bool side=Mathf.Abs(n.x)>.5f;
             float dv=blow.dv,push=Crash8Push(dv)*(1-.7f*Mathf.Abs(n.x));
             float sideCap=Mathf.Lerp(Crash8FlankShallow,Crash8FlankMost,Mathf.InverseLerp(10,22,dv));
             float radius=.36f+Mathf.Min(.66f,dv*.028f);
@@ -358,7 +344,7 @@ namespace Amherst
                     if(r>=radius)continue;
                     float w=Mathf.Clamp01((radius-r)/(radius*.4f));
                     float h=creases.At(u,v);
-                    float wheel=Crash8Wheel(p,body.gt,crash8FlankFix);
+                    float wheel=Crash8Wheel(p,body.gt);
                     // Scraped bare where it was pressed, in patches along the folds.
                     float depth=Mathf.Clamp01(1-d/Mathf.Max(.24f,zone*.55f));
                     // Bare in patches, not all over.
@@ -390,11 +376,9 @@ namespace Amherst
                     float limit=Mathf.Max(was.magnitude,Mathf.Min(cap,push*1.45f+.012f));
                     float len=off.magnitude;
                     if(len>limit){off*=limit/len;len=limit;}
-                    if(crash8FlankFix){
-                        var rest=part.toBody.MultiplyPoint3x4(part.rest[i]);
-                        off=toMesh.MultiplyVector(Crash8Hold(rest,part.toBody.MultiplyVector(was),part.toBody.MultiplyVector(off),body.gt,side,sideCap));
-                        len=off.magnitude;
-                    }
+                    var rest=part.toBody.MultiplyPoint3x4(part.rest[i]);
+                    off=toMesh.MultiplyVector(Crash8Hold(rest,part.toBody.MultiplyVector(was),part.toBody.MultiplyVector(off),body.gt,side,sideCap));
+                    len=off.magnitude;
                     part.off[i]=off;part.work[i]=part.rest[i]+off;moved=true;
                     if(len>body.deepest)body.deepest=Mathf.Min(len,Crash8MaxDent);
                 }
@@ -407,7 +391,7 @@ namespace Amherst
             }
             if(body.brokenLeft||body.brokenRight)Crash8Lamps(body);
             foreach(var part in body.parts)if(part.dirty)Crash8Normals(part);
-            Crash8Coat(body);
+            Car10Coat(body);
             if(dv>13&&centre.z>.2f&&!body.screenBroken){
                 body.screenBroken=true;
                 body.screenAt=new Vector3(Mathf.Clamp(centre.x*.6f+.12f,-.45f,.45f),.98f,0);
@@ -430,10 +414,10 @@ namespace Amherst
                     float mark=(1-height/.11f)*(.25f+.4f*Crash8Noise(Mathf.Floor(p.z*6),Mathf.Floor(p.y*30)));
                     if(mark>part.scar[i])part.scar[i]=mark;
                     // A shallow crease along the scrape. Set, never added, so it cannot deepen.
-                    if(!crash8FlankFix||side.x==0)continue;
+                    if(side.x==0)continue;
                     var rest=part.toBody.MultiplyPoint3x4(part.rest[i]);
                     if(Mathf.Abs(rest.x)<.5f)continue;
-                    float depth=Crash8DragDeep*(1-height/.11f)*Crash8Wheel(rest+Vector3.zero,body.gt,true);
+                    float depth=Crash8DragDeep*(1-height/.11f)*Crash8Wheel(rest,body.gt);
                     var off=part.toBody.MultiplyVector(part.off[i]);
                     if(-off.x*side.x>=depth-.001f)continue;
                     off.x=-side.x*depth;
@@ -463,35 +447,6 @@ namespace Amherst
                 part.normals[i]=Vector3.Lerp(part.flat[i],fresh,Mathf.Sqrt(m)/.008f).normalized;
             }
             part.local.SetMinMax(lo,hi);
-        }
-        // Scrapes: the marked painted triangles again, a hair proud, cut out to
-        // streaks of primer and bright metal. More of them where the mark is stronger.
-        void Crash8Coat(Crash8Shape_ body){
-            if(Car10Coat(body))return;
-            var layer=body.scratch;
-            layer.Clear();
-            var map=new Dictionary<int,int>(4096);
-            foreach(var part in body.parts){
-                if(!part.paint)continue;
-                map.Clear();
-                var tri=part.triangles;
-                for(int t=0;t<tri.Length;t+=3){
-                    int a=tri[t],b=tri[t+1],c=tri[t+2];
-                    float sa=part.scar[a],sb=part.scar[b],sc=part.scar[c];
-                    if(sa+sb+sc<.42f+.3f*Crash8Noise(a*.37f,c*.11f))continue;
-                    for(int k=0;k<3;k++){
-                        int i=tri[t+k];
-                        if(!map.TryGetValue(i,out int j)){
-                            map[i]=j=layer.points.Count;
-                            var n=part.toBody.MultiplyVector(part.normals[i]).normalized;
-                            var p=part.toBody.MultiplyPoint3x4(part.work[i]);
-                            layer.points.Add(p+n*.004f);layer.normals.Add(n);
-                            layer.uv.Add(new Vector2(p.z*1.1f+p.x*.75f,p.y*1.5f+p.x*.4f-p.z*.1f));
-                        }
-                        layer.indices.Add(j);
-                    }
-                }
-            }
         }
         // Both faces of the glass in front, so the web shows from the driver's side too.
         void Crash8Screen(Crash8Shape_ body){
@@ -588,29 +543,7 @@ namespace Amherst
         // ---- main thread again ----
 
         void Crash8Inked(){
-            if(crash8ScratchInk!=null)return;
-            // Scrapes: short strokes mostly along the car, primer with bright bare metal inside, and chips.
-            const int w=256;
-            var pixels=new Color32[w*w];
-            void Dab(int x,int y,byte v){pixels[((y%w+w)%w)*w+(x%w+w)%w]=new Color32(v,v,(byte)Mathf.Min(255,v+5),255);}
-            for(int i=0;i<240;i++){
-                float x=Valley.Hash01(i,1)*w,y=Valley.Hash01(i,2)*w;
-                float angle=(Valley.Hash01(i,3)-.5f)*.55f,length=10+55*Valley.Hash01(i,4)*Valley.Hash01(i,5);
-                float tone=Valley.Hash01(i,6);
-                int thick=tone<.6f?3+(int)(5*Valley.Hash01(i,7)):2;
-                byte v=(byte)(tone<.3f?120:tone<.5f?38:tone<.85f?178:232);
-                for(int k=0;k<length;k++){
-                    int half=Mathf.Max(1,(int)(thick*Mathf.Sin((k+.5f)/length*Mathf.PI)+.5f));
-                    for(int t=0;t<half;t++)Dab((int)(x+Mathf.Cos(angle)*k),(int)(y+Mathf.Sin(angle)*k)+t,v);
-                }
-            }
-            for(int i=0;i<150;i++){
-                int x=(int)(Valley.Hash01(i,8)*w),y=(int)(Valley.Hash01(i,9)*w),r=1+(int)(3*Valley.Hash01(i,10)*Valley.Hash01(i,19));
-                for(int dy=-r;dy<=r;dy++)for(int dx=-r;dx<=r;dx++)
-                    if(dx*dx+dy*dy<=r*r&&Valley.Hash01(x+dx,y+dy,4)>.25f)Dab(x+dx,y+dy,(byte)(Valley.Hash01(i,20)<.5f?40:120));
-            }
-            crash8Streaks=new Texture2D(w,w,TextureFormat.RGBA32,false,false){name="Crash8 scrapes",wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Bilinear};
-            crash8Streaks.SetPixels32(pixels);crash8Streaks.Apply(false,true);
+            if(crash8CrackInk!=null)return;
             const int s=384;
             var web=new Color32[s*s];
             void Line(Vector2 a,Vector2 b,int thick){
@@ -651,7 +584,6 @@ namespace Amherst
                 m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",metal);m.SetFloat("_Cutoff",.5f);
                 return m;
             }
-            crash8ScratchInk=Cut(crash8Streaks,.35f,.25f);
             crash8CrackInk=Cut(crash8Cracks,.55f,0);
             crash8DeadLamp=new Material(Resources.Load<Material>("TownSurface")){name="Crash8 broken lamp"};
             crash8DeadLamp.SetColor("_BaseColor",new Color(.012f,.014f,.016f));
@@ -666,7 +598,7 @@ namespace Amherst
 
         // A struck traffic car: the shared shell is copied for that car only.
         void Crash8DentOther(Vector3 point,Vector3 normal,float dv){
-            // The struck collider is not kept until the impact fires, so find the loose car at the point.
+            if(Valley.Headless)return;
             var struck=crash8Other!=null?crash8Other.attachedRigidbody:null;
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
@@ -719,7 +651,7 @@ namespace Amherst
                     if(!part.moved)continue;
                     part.moved=false;
                     part.copy.subMeshCount=1;
-                    part.copy.vertices=part.rest;part.copy.triangles=part.triangles;part.copy.normals=part.flat;
+                    part.copy.vertices=part.rest;part.copy.triangles=part.triangles;Doors18.Split(part.copy,part.copy.name);part.copy.normals=part.flat;
                     part.copy.RecalculateBounds();part.local=part.copy.bounds;
                     part.filter.sharedMesh=part.stock;
                     part.view.sharedMaterials=part.materials;
@@ -740,7 +672,7 @@ namespace Amherst
                 foreach(var layer in new[]{body.scratch,body.screen,body.lamp}){if(layer.mesh)Destroy(layer.mesh);if(layer.go)Destroy(layer.go);}
                 crash8Bodies[b]=null;
             }
-            foreach(var m in new UnityEngine.Object[]{crash8ScratchInk,crash8CrackInk,crash8Streaks,crash8Cracks,crash8DeadLamp})if(m)Destroy(m);
+            foreach(var m in new UnityEngine.Object[]{crash8CrackInk,crash8Cracks,crash8DeadLamp})if(m)Destroy(m);
         }
     }
     public sealed partial class Neighborhood

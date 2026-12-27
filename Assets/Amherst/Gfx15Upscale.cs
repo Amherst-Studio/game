@@ -60,7 +60,6 @@ namespace Amherst
         const string MetalTemporal="apple.metalfx-temporal",MetalSpatial="apple.metalfx-spatial";
         static bool MetalFX18(bool temporal){
 #if UNITY_STANDALONE_OSX
-            if(Valley.Off("metalfx"))return false;
             return temporal?new UnityEngine.Rendering.MetalFX.MetalFXTemporalUpscaler().isSupportedOnDevice:
                 new UnityEngine.Rendering.MetalFX.MetalFXSpatialUpscaler().isSupportedOnDevice;
 #else

@@ -10,6 +10,7 @@ namespace Amherst {
         GameObject porchHome,porchNear;
         readonly Mesh[] porchGround=new Mesh[9];
         Mesh porchSupport;
+        readonly Mesh[] porchCompact18=new Mesh[9];
 
         void InitPorch(){
             porchHome=new GameObject("175 Cherry Lane");
@@ -87,7 +88,9 @@ namespace Amherst {
                 Part(porchHome.transform,"House, retaining walls and rear deck",shell);
                 Part(porchNear.transform,"Drive 1077 and walk 2428",near);
                 for(int i=0;i<porchGround.Length;i++){
-                    var p=porchGround[i]=ToMesh(HearthSection(r),-3);
+                    var paving=DecodeSurface(HearthSection(r),-3);
+                    var p=porchGround[i]=UploadSurface(paving,-3);
+                    porchCompact18[i]=Compact18(paving,FarPaving18);
                     loopMeshes.Add(p);
                     if(p.subMeshCount!=23||p.GetIndexCount(8)==0||p.GetIndexCount(22)==0||
                        p.GetIndexCount(8)+p.GetIndexCount(22)!=p.vertexCount)
@@ -108,22 +111,6 @@ namespace Amherst {
             bool show=live||(!testHideDistance&&Distance(previous,PorchOwner)<=FarCells);
             if(porchHome.activeSelf!=show)porchHome.SetActive(show);
             if(porchNear.activeSelf!=live)porchNear.SetActive(live);
-        }
-        void DrawPorchGround(RenderParams args){
-            if(!porchHome.activeSelf||porchNear.activeSelf)return;
-            // Both lots occupy one interval on each horizon axis. Use the
-            // published grid even if a newer observer cell is still baking.
-            var mesh=porchGround[eastGrid];
-            if(GeometryUtility.TestPlanesAABB(planes,mesh.bounds)){
-                args.material=fronts[8];
-                Graphics.RenderMesh(args,mesh,8,Matrix4x4.identity);
-                args.material=fronts[22];
-                Graphics.RenderMesh(args,mesh,22,Matrix4x4.identity);
-            }
-            if(GeometryUtility.TestPlanesAABB(planes,porchSupport.bounds)){
-                args.material=fronts[0];
-                Graphics.RenderMesh(args,porchSupport,0,Matrix4x4.identity);
-            }
         }
     }
 }

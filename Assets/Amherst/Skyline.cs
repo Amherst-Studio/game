@@ -10,11 +10,12 @@ namespace Amherst
         const int NearCells=3,FarCells=9;
         readonly Dictionary<Vector2Int,List<Matrix4x4>[]> skyline=new Dictionary<Vector2Int,List<Matrix4x4>[]>();
         const int SkyTypes=6;
-        readonly List<Matrix4x4>[] distantBatch=new List<Matrix4x4>[SkyTypes];
         readonly Mesh[] silhouette=new Mesh[SkyTypes];
         readonly Dictionary<Vector2Int,int> stackedShops=new Dictionary<Vector2Int,int>();
         // A single tile can contain both residential and civic silhouettes.
         readonly List<(Vector2Int Key,Mesh Value)> ridgeBlocks=new List<(Vector2Int,Mesh)>();
+        // One for one with ridgeBlocks: the same mesh without its empty slots.
+        readonly List<(Mesh mesh,int[] slots)> ridgeCompact18=new List<(Mesh,int[])>();
         int firstRidgeLot,visibleRidgeLot;
         // The driveway and entrance walk remain strictly in the southwest
         // quarter of 3,-10. Each Horizon boundary lies on a half-cell.
@@ -57,12 +58,15 @@ namespace Amherst
                 for(int i=0;i<count;i++)homes.Add(Address(reader.ReadSingle(),reader.ReadSingle()));
                 while(reader.BaseStream.Position<reader.BaseStream.Length){
                     var k=new Vector2Int(reader.ReadInt32(),reader.ReadInt32());
-                    ridgeBlocks.Add((k,ToMesh(reader.ReadBytes(reader.ReadInt32()),textured?-3:-1)));
+                    var roof=DecodeSurface(reader.ReadBytes(reader.ReadInt32()),textured?-3:-1);
+                    var mesh=UploadSurface(roof,textured?-3:-1);
+                    var slots=UsedSlots(roof.groups,roof.groupCount);
+                    ridgeBlocks.Add((k,mesh));
+                    ridgeCompact18.Add((roof.groups==null?mesh:Compact18(roof,slots),slots));
                 }
             }
             Resources.UnloadAsset(file);
         }
-        readonly Dictionary<Vector2Int,Bounds> skylineBounds=new Dictionary<Vector2Int,Bounds>();
         void AddSilhouette(Vector2Int key,int type,Matrix4x4 pose){
             if(!skyline.TryGetValue(key,out var group))skyline[key]=group=new List<Matrix4x4>[SkyTypes];
             (group[type]??=new List<Matrix4x4>()).Add(pose);
@@ -91,9 +95,6 @@ namespace Amherst
             Resources.UnloadAsset(asset);
         }
         void InitSkyline(){
-            InitSchoolBand();
-            InitMiddleArrows();
-            for(int i=0;i<SkyTypes;i++)distantBatch[i]=new List<Matrix4x4>();
             var homes=new HashSet<Vector2Int>();
             ReadRooflines("Roofscape",homes);
             // Roofscape alone owns the address. The separate shell carries
@@ -171,7 +172,6 @@ namespace Amherst
             ridgeBlocks[eastRoof].Value.name="Court 3528";
             // 3515 straddles x=144. Keep the whole roof on its anchor cell
             // while the 1714 apron and 1703 path follow their own live tile.
-            // DrawSkyline tests each mesh against its full world-space bounds.
             var grove=Address(141.8f,-406.5f);
             int groveRoof=ridgeBlocks.Count;
             if(homes.Contains(grove))throw new System.IO.InvalidDataException("Duplicate Grove roof");
@@ -207,61 +207,17 @@ namespace Amherst
                     Quaternion.Euler(0,f[i+3]*Mathf.Rad2Deg,0),new Vector3(f[i+4],f[i+5],f[i+6])));
             }
             if(porchRecords!=1)throw new System.IO.InvalidDataException("175 silhouette count");
-            foreach(var k in skyline.Keys)
-                skylineBounds[k]=new Bounds(Data.World(Origin(k)+Vector2.one*72),new Vector3(290,260,290));
             Resources.UnloadAsset(asset);
             silhouette[0]=Roof(false);silhouette[1]=Roof(true);
+            PlanFar18();
         }
         void DrawSkyline(Vector3 eye){
-            BeginHomes();
-            foreach(var list in distantBatch)list.Clear();
-            for(int j=-FarCells;j<=FarCells;j++)for(int i=-FarCells;i<=FarCells;i++){
-                var k=previous+new Vector2Int(i,j);
-                bool live=active.ContainsKey(k);
-                GatherHomes(k,live,eye);
-                if(live||!skyline.TryGetValue(k,out var group))continue;
-                var bounds=skylineBounds[k];
-                if(!GeometryUtility.TestPlanesAABB(planes,bounds))continue;
-                for(int t=0;t<SkyTypes;t++){
-                    if(group[t]==null)continue;
-                    if(t==1&&cherry.activeSelf&&k.x>=3&&k.x<=5&&k.y>=-9&&k.y<=-7){
-                        foreach(var pose in group[t])if(!loopHomes.Contains(Address(pose.m03,-pose.m23)))distantBatch[t].Add(pose);
-                    }else distantBatch[t].AddRange(group[t]);
-                }
-            }
-            DrawHomes();
+            Far18();
             var args=new RenderParams(walls){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
             DrawApproachPaint(args);
-            DrawSchoolBand(eye,args);
-            DrawMiddleArrows(eye,args);
-            DrawEastGround(args);
-            DrawPorchGround(args);
             DrawStroll(args);
             DrawWalkMargins(eye,args);
             DrawBendLeaves(eye,args);
-            int lotIndex=-firstRidgeLot;
-            foreach(var block in ridgeBlocks){
-                int variant=lotIndex++;
-                if((uint)variant<9u&&variant!=visibleRidgeLot)continue;
-                if(Distance(previous,block.Key)>FarCells||active.ContainsKey(block.Key))continue;
-                if(!GeometryUtility.TestPlanesAABB(planes,block.Value.bounds))continue;
-                // Textured landmarks, including Court 3531, share the near
-                // material slots. All others use the first swatch batch.
-                var settings=args;
-                for(int k=0;k<block.Value.subMeshCount;k++){
-                    if(block.Value.GetIndexCount(k)==0)continue;
-                    if(k!=0)settings.material=fronts[k];
-                    Graphics.RenderMesh(settings,block.Value,k,Matrix4x4.identity);
-                }
-            }
-            for(int t=0;t<SkyTypes;t++){
-                var list=distantBatch[t];
-                for(int i=0;i<list.Count;i+=buffer.Length){
-                    int n=Mathf.Min(buffer.Length,list.Count-i);
-                    list.CopyTo(i,buffer,0,n);
-                    Graphics.RenderMeshInstanced(args,silhouette[t],0,buffer,n);
-                }
-            }
         }
     }
 }

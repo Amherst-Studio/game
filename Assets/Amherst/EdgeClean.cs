@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Where paving meets lawn: stray specks and saw-cut corners in the surveyed ground pages, grass poking through
-// hand-built drives. -noedgeclean switches it all off. Front paths to house steps are in groundedge.bin.
+// hand-built drives. Front paths to house steps are in groundedge.bin.
 namespace Amherst {
     static class EdgeClean {
-        public static readonly bool On=!Valley.Classic&&!Valley.Has("-noedgeclean");
+        public const bool On=true;
 
         // The specks and saw-cut corners of the surveyed ground pages are mended, and front paths drawn, offline by
         // tools/GroundEdge.cs, which writes groundedge.bin (too slow to do as each block is built).

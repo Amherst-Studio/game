@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 using Debug=UnityEngine.Debug;
 
 // Shop fronts, main thread: the materials for lit names and shop glass, and what a lit name does to the night
-// (the wash on the wall below, the little lamps over painted names). See Shops12Data.cs. -noshops12.
+// (the wash on the wall below, the little lamps over painted names). See Shops12Data.cs.
 namespace Amherst {
     public sealed partial class Neighborhood {
         const float Shops12Reach=95;
@@ -24,10 +24,9 @@ namespace Amherst {
 
         void Shops12Materials(){
             Shops12Book.First=-1;
-            if(Valley.Off("shops12"))return;
             shops12Probe=Valley.Has("-shops12Probe");
             try{
-                if(!Shops12Book.Load(Path.Combine(Application.streamingAssetsPath,"Amherst","shops12.bin"))){Debug.Log("AMHERST shops12 absent: no shops12.bin");return;}
+                if(!Shops12Book.Load(Path.Combine(Application.streamingAssetsPath,"Amherst","shops12.bin"))){Debug.LogError("AMHERST shops12 absent: no shops12.bin");return;}
                 // Lit names glow in their own colour: a second palette with every colour brought up to a lamp's strength.
                 var pixels=new Color32[256*128];
                 for(int i=0;i<fabric.palette.Length&&i<pixels.Length;i++)pixels[i]=Shops12Glow(fabric.palette[i]);
@@ -49,15 +48,14 @@ namespace Amherst {
                 shops12Glass=Valley.NewMaterial("Shops12Glass");
                 bool glass=shops12Glass!=null&&shops12Glass.shader.isSupported&&shops12Glass.shader.name=="Amherst/Fx/Shops12Glass";
                 Shops12Book.rooms=glass;
-                if(!glass){Debug.LogWarning("AMHERST shops12: no shop glass shader in this build");if(shops12Glass)Destroy(shops12Glass);shops12Glass=null;}
+                if(!glass){Debug.LogError("AMHERST shops12: no shop glass shader in this build");if(shops12Glass)Destroy(shops12Glass);shops12Glass=null;}
+                else Glass18.Add(shops12Glass,Glass18.Shop);
                 slots[first+Shops12Book.Glass]="shopfront";mats[first+Shops12Book.Glass]=glass?shops12Glass:mats[plain];
                 bool day=fabricShown==fabricMats;
                 fabric.slots=slots;fabric.periods=periods;
-                if(fabricDayMats!=null){
-                    var other=new Material[mats.Length];
-                    Array.Copy(fabricDayMats,other,first);Array.Copy(mats,first,other,first,Shops12Book.Slots);
-                    fabricDayMats=other;
-                }
+                var other=new Material[mats.Length];
+                Array.Copy(fabricDayMats,other,first);Array.Copy(mats,first,other,first,Shops12Book.Slots);
+                fabricDayMats=other;
                 fabricMats=mats;
                 if(day)fabricShown=fabricMats;
                 Shops12Book.First=first;

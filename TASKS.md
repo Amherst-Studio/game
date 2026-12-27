@@ -10,6 +10,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | --- | --- | --- | --- |
 | Improve graphics, add upscalers | Claude-Code | `Assets/Amherst/Gfx15*.cs`, `Assets/Amherst/Grass9.cs`, `Assets/Amherst/Neighborhood.cs`, `Assets/Amherst/NightLights.cs`, `Assets/Amherst/PlayCheck.cs`, `Assets/Amherst/RidgeForest.cs`, `Assets/Amherst/Townsfolk.cs`, `Assets/Editor/Build*.cs`, `Assets/ValleyHDRP.asset`, `Packages/*` | In progress |
 | Improve graphics and lighting, add upscalers and frame generation | Claude-Code | `Assets/Amherst/Gfx15*.cs`, `Assets/Amherst/Light14*.cs`, `Assets/Amherst/Lighting.cs`, `Assets/ValleyHDRP.asset`, `Packages/manifest.json`, `Packages/packages-lock.json`, `Assets/Editor/BuildWindows.cs` | In progress |
+| Replace all people and their movement with MetaHumans | Claude-Code | `Assets/Amherst/Folk*`, `Assets/Amherst/People20*`, `Assets/Amherst/Townsfolk.cs`, `Assets/Amherst/Travelers.cs`, `Assets/Amherst/StreetLife.cs`, `Assets/Amherst/Homecoming.cs`, `Assets/Folk9*`, `Assets/Afterhours*`, `Assets/MetaHumans*`, `Assets/Resources/Folk9*`, `Assets/Resources/People20*`, `Assets/Resources/Afterhours/People*`, `Packages/manifest.json`, `PEOPLE.md`, `LICENSE-UnrealEngine.md` | In progress |
 | Build and test the game on Windows | Claude-Code | `Assets/Editor/BuildWindows.cs`, `Assets/Editor/BuildAmherst.cs`, `scripts/windows-*` | In progress |
 
 ## Codex
@@ -31,4 +32,5 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Add side jobs, street races, stunts and collectibles | Antigravity | `Assets/Amherst/Side15*.cs` | In progress |
 | Park the Triumph at Cherry Lane | Antigravity | `Assets/Amherst/TriumphModel.cs`, `Assets/Resources/Triumph/*`, `Assets/StreamingAssets/Triumph/*` | In progress |

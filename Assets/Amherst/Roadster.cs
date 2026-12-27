@@ -20,9 +20,9 @@ namespace Amherst
                         pos[i]=Get();norm[i]=Get();
                         uv[i]=new Vector2(reader.ReadSingle(),reader.ReadSingle());
                     }
-                    System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);
+                    System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);Doors18.Sort(name+" "+id,indices);
                     var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
-                    mesh.RecalculateBounds();mesh.RecalculateTangents();
+                    mesh.RecalculateBounds();mesh.RecalculateTangents();Doors18.Split(mesh,name+" "+id);
                     yield return (id,mesh);
                 }
             }
@@ -36,8 +36,8 @@ namespace Amherst
         readonly Dictionary<int,Material> finish=new Dictionary<int,Material>();
         Material CarFinish(int key){
             if(finish.TryGetValue(key,out var cached))return cached;
-            Material Paint(float r,float g,float b,float metal,float clear){
-                var mat=new Material(Resources.Load<Material>("TownSurface"));
+            Material Paint(float r,float g,float b,float metal,float clear,float hidden=0){
+                var mat=CarSurfaceTemplate(hidden);
                 mat.SetColor("_BaseColor",new Color(r,g,b));mat.SetFloat("_Metallic",metal);
                 mat.SetFloat("_Smoothness",clear);
                 return mat;
@@ -47,7 +47,7 @@ namespace Amherst
                 case 1:
                     m=windshield=TownPane.Clear();
                     m.SetColor("_BaseColor",new Color(.14f,.2f,.22f,.36f));break;
-                case 2:case 4:m=Paint(.142f,.15f,.154f,.025f,.28f);break;
+                case 2:case 4:m=Paint(.142f,.15f,.154f,.025f,.28f,.7f);break;
                 case 3:case 7:case 28:m=Paint(.258f,.233f,.205f,.04f,.38f);break;
                 case 5:m=Paint(.42f,.445f,.461f,.66f,.67f);break;
                 case 6:m=Paint(.45f,.256f,.177f,.05f,.42f);break;
@@ -62,8 +62,8 @@ namespace Amherst
                 case 14:case 15:case 20:m=Paint(.75f,.78f,.82f,.94f,.94f);break;
                 case 17:m=Paint(.34f,.34f,.351f,.65f,.67f);break;
                 case 21:m=Paint(.48f,.512f,.559f,.74f,.74f);break;
-                case 18:case 19:m=Paint(.081f,.079f,.073f,0,.24f);break;
-                default:m=Paint(.075f,.081f,.089f,.3f,.57f);break;
+                case 18:case 19:m=Paint(.081f,.079f,.073f,0,.24f,.75f);break;   // tyres
+                default:m=Paint(.075f,.081f,.089f,.3f,.57f,.6f);break;
             }
             if(key==13)LitGlow.Set(m,new Color(1250,5,1));
             if(key==14)LitGlow.Set(m,new Color(1310,1240,1100));
@@ -101,7 +101,7 @@ namespace Amherst
                 // The source car has a turned front axle in its presentation pose.
                 var rest=Quaternion.Euler(0,i<2?30:0,0);
                 if(motoring){
-                    tires[i].GetWorldPose(out var wheel,out var rotation);
+                    tires[i].GetWorldPose(out var wheel,out var rotation);P1Wheel(ref wheel,ref rotation);
                     rims[i].SetPositionAndRotation(wheel,rotation*rest);
                     // Roll around the axle leaves its right vector unchanged.
                     // Recover the actual steered frame relative to chassis up.

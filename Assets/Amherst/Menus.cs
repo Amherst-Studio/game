@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UIElements;
 using System.Collections.Generic;
 using static Amherst.WorldData;
 
@@ -57,13 +58,13 @@ namespace Amherst
             if(Button("−",new Rect(W-131,22,44,42)))zoom=Mathf.Max(.019f,zoom/1.45f);
             if(Button("+",new Rect(W-79,22,44,42)))zoom=Mathf.Min(1.25f,zoom*1.45f);
             if(Button("FIT ROUTE",new Rect(W-267,22,128,42)))Select(selection,true);
-            Fill(414,22,422,42,Glass);Center("Drag to pan    /    Scroll to zoom    /    Right-click to pin",414,22,422,42,16,Milk);
+            Fill(414,22,422,42,Glass);Center(Pad16.Text("Drag to pan    /    Scroll to zoom    /    Right-click to pin"),414,22,422,42,16,Milk);
             var s=selection==PinId?previewPin:data.stops[selection];
             float left=414,top=H-166,width=W-left-32;
             Fill(left,top,width,136,Ink);
             Text(s.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength),left+22,top+9,width-387,28,15,Mint,bold);
             Text(s.name,left+22,top+30,width-387,44,s.name.Length>31?21:29,Milk,bold);
-            Text(s.note,left+22,top+70,width-393,57,17,Muted,normal,TextAnchor.MiddleLeft,true);
+            Text(Pad16.Text(s.note),left+22,top+70,width-393,57,17,Muted,normal,TextAnchor.MiddleLeft,true);
             if(Button("SET ROUTE",new Rect(W-380,top+20,154,43),true)){pin=previewPin;Navigate(selection);page=0;}
             if(Button("GO THERE",new Rect(W-215,top+20,160,43))){pin=previewPin;Jump(selection);Save();}
             if(Button("GUIDED RIDE",new Rect(W-380,top+73,325,42))){
@@ -79,7 +80,7 @@ namespace Amherst
             float left=(W-980)*.5f,top=(H-591)*.5f;
             Fill(left,top,980,591,Ink);
             Text("The long way home",left+40,top+12,590,78,54,Gold,script);
-            Right("J    CLOSE",left+710,top+42,226,31,16,Muted,bold);
+            Right(Pad16.Text("J    CLOSE"),left+710,top+42,226,31,16,Muted,bold);
             Fill(left+40,top+100,896,1,Muted);
             Text("YOUR TRIPS",left+44,top+119,400,34,15,Mint,bold);
             for(int i=0;i<chapters.Length;i++){
@@ -90,12 +91,12 @@ namespace Amherst
                 Right(Act>i?"DONE":Act==i?"NOW":"",left+334,y,100,54,15,Act==i?Ink:Mint,bold);
             }
             Text("NEXT MEMORY",left+497,top+119,400,33,15,Mint,bold);
-            Text(Objective(),left+497,top+157,420,65,26,Milk,bold,TextAnchor.MiddleLeft,true);
+            Text(Pad16.Text(Objective()),left+497,top+157,420,65,26,Milk,bold,TextAnchor.MiddleLeft,true);
             string copy=chapter==0&&walking&&AtBeach?
                 "Frame the pond and press P to keep a postcard. Skipping stones is optional. Your postcard unlocks School days.":
                 chapter==0?"Head north to State Street. Park near the Puffer’s Pond sign. Walk to the water, then press P to keep a postcard.":chapter==tour.Length?
                 "Try a photo tour. Take a picture within 100 m of every stop. Your postcards are in Pictures / Amherst.":data.stops[tour[chapter]].note;
-            Text(copy,left+497,top+225,401,110,21,Muted,normal,TextAnchor.UpperLeft,true);
+            Text(Pad16.Text(copy),left+497,top+225,401,110,21,Muted,normal,TextAnchor.UpperLeft,true);
             if(Button("SHOW ON MAP",new Rect(left+497,top+355,402,48),true)){
                 page=1;Select(chapter<tour.Length?tour[chapter]:SuggestedStop(),true);
             }
@@ -106,25 +107,30 @@ namespace Amherst
             if(Button("BACK TO TOWN",new Rect(left+695,top+516,203,45)))page=0;
         }
         void PauseMenu(){
-            Fill(0,0,W,H,Glass);
-            float left=(W-788)/2,top=(H-594)/2;
-            Fill(left,top,788,594,Ink);
-            Text("Amherst",left+42,top+8,440,95,65,Gold,script);
-            Right(Pad16.Text("PAUSED   /   ESC TO RESUME"),left+354,top+40,393,37,17,Muted,bold);
             var keys=new[]{"W A S D   /   ARROWS","SPACE   /   SHIFT","F   /   G","DRAG   /   Q E","M   /   J","P   /   C","R   /   T   /   Y",live14?"O   /   V   /   F3":"V   /   F3","TAB   /   N   /   B   /   K"};
             var labels=new[]{"Drive or walk","Brake or jump / run","Get in or out / toggle guided ride","Look around / turn on foot / E horn","Map / journal","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / traveler / car / paint"};
+            var shortcuts=i2Root.Q("shortcuts");
             for(int i=0;i<keys.Length;i++){
-                float y=top+101+i*41;
-                Fill(left+42,y,705,1,new Color(.4f,.5f,.6f,.27f));
-                Text(keys[i],left+45,y,288,41,17,Mint,bold);
-                Text(labels[i],left+333,y,418,41,20,Milk);
+                var row=new VisualElement();
+                row.AddToClassList("shortcut");
+                var key=new Label(Pad16Hints.KeyboardText(keys[i]));
+                key.AddToClassList("key");
+                row.Add(key);
+                row.Add(new Label(labels[i]));
+                shortcuts.Add(row);
             }
-            if(Button("RESUME",new Rect(left+44,top+485,209,48),true))page=0;
-            if(Button("JOURNAL",new Rect(left+270,top+485,235,48)))page=2;
-            if(Button("SAVE AND QUIT",new Rect(left+522,top+485,223,48))){Save();Application.Quit();}
-            PauseHooks(new Rect(left,top,788,594));Coop16PauseButton(new Rect(left,top,788,594));
-            Center("© OpenStreetMap contributors   /   ODbL     •     Elevation USGS 3DEP     •     Sky and materials Poly Haven",left+18,top+539,752,24,13,Muted);
-            Center("People   Microsoft Rocketbox     •     Cars   vicent091036, Eric Chadwick and vinish.dev    /    CC BY 4.0",left+18,top+561,752,23,12,Muted);
+            i2Root.Q<Label>("sources").text="© OpenStreetMap contributors   /   ODbL     •     Elevation USGS 3DEP     •     Sky and materials Poly Haven";
+            i2Root.Q<Label>("models").text="People   Microsoft Rocketbox     •     Cars   vicent091036, Eric Chadwick and vinish.dev    /    CC BY 4.0";
+            I2Bind("journal",()=>page=2);
+            I2Bind("quit",()=>{Save();Application.Quit();});
+            var coop=I2Bind("coop-link",()=>Coop16Open(),!Valley.Off("coop"));
+            coop.text=coop16On?"PLAYERS":"PLAY TOGETHER";
+            coop.EnableInClassList("primary",coop16On);
+            bool active=valleyOn&&On(Valley.Sys.Missions)&&missions13!=null&&missions13.State!=Amherst.Activities.State.Idle;
+            I2Bind("leave",()=>{missions13.Quit();Missions13Drain();page=0;},active);
+            I2Bind("controls",()=>Pad16.Host.pad16Settings=true,Pad16.On);
+            PlayPause(default);
+            I2Bind("resume",()=>page=0).Focus();
         }
     }
 }

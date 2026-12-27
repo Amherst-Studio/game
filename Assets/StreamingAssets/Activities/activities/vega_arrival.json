@@ -1,0 +1,324 @@
+{
+ "id": "vega_arrival",
+ "rank": 17,
+ "kind": "favour",
+ "title": "The Prodigal Valet",
+ "blurb": "Candido Vega is back from Los Angeles after twelve years, broke and overdressed. Drive him to the one relative who might still open the door.",
+ "giver": "candido",
+ "hours": [
+  9,
+  17
+ ],
+ "hour": 11,
+ "weather": "fair",
+ "cash": 30,
+ "tip": 20,
+ "unlock": [
+  "shades_la"
+ ],
+ "offer": {
+  "by": "phone",
+  "count": 1,
+  "message": "You the ride? Candido Vega. I'm at Haigis Mall in a linen suit and it's fifty degrees. My cousin Tomas forgot me. L.A. twelve years, and this is my parade. I'm good for the fare. Don't ask how. Just come.",
+  "yes": "Fine. Fare up front.",
+  "no": "Walk. It builds character."
+ },
+ "actors": [
+  {
+   "id": "candido",
+   "person": "candido",
+   "at": "fare_haigis"
+  },
+  {
+   "id": "tomas",
+   "person": "tomas",
+   "at": "cover"
+  }
+ ],
+ "cargo": {
+  "id": "espresso",
+  "name": "Candido's espresso",
+  "bump": [
+   2.8,
+   0.06
+  ],
+  "lean": [
+   0.55,
+   0.18
+  ]
+ },
+ "barks": {
+  "hit": [
+   [
+    "candido",
+    "I've been in car chases with less contact!"
+   ],
+   [
+    "candido",
+    "This suit's a rental! Was. It's complicated."
+   ]
+  ],
+  "lean": [
+   [
+    "candido",
+    "Straighten out! I can taste the airline pretzels!"
+   ]
+  ],
+  "again": [
+   [
+    "candido",
+    "We're starting over. This time pretend you've seen a road."
+   ]
+  ]
+ },
+ "steps": [
+  {
+   "id": "pickup",
+   "goal": "Pick up Candido at Haigis Mall",
+   "need": [
+    {
+     "is": "drive",
+     "types": [
+      "car"
+     ]
+    },
+    {
+     "is": "at",
+     "place": "fare_haigis",
+     "radius": 10,
+     "stop": true
+    }
+   ]
+  },
+  {
+   "id": "board",
+   "goal": "Wait while Candido loads his bags",
+   "set": {
+    "candido": "ride"
+   },
+   "say": [
+    [
+     "candido",
+     "Took you long enough. Wait, is that a heater? Okay. I forgive you. Drive."
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "candido"
+    }
+   ]
+  },
+  {
+   "id": "common",
+   "goal": "Drive past the common and don't spill Candido's coffee",
+   "checkpoint": true,
+   "cargo": "load",
+   "say": [
+    [
+     "candido",
+     "Go past the common first. I told everybody in Santa Monica I grew up on an estate. I want to see how big a lie that was."
+    ],
+    [
+     "candido",
+     "And watch the espresso. Six bucks at the airport. That was lunch.",
+     10
+    ],
+    [
+     "candido",
+     "Look at that. Real brick. My building in L.A. was stucco over chicken wire. Guy in 4B sneezed and I lost my security deposit.",
+     28
+    ],
+    [
+     "candido",
+     "I told Tomas I was running luxury fleets out there. I parked them. Other people's cars, twelve years, two bucks a pop. Repeat that and I'll call you a liar.",
+     50
+    ],
+    [
+     "candido",
+     "Yellow coat. That's Hattie Crumhorn. Slow down. No, speed up. I owe her for a window.",
+     74,
+     "overdue"
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "candido"
+    },
+    {
+     "is": "at",
+     "place": "common_east",
+     "radius": 10,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "The espresso is in Candido's lap. He'll be in the men's room until further notice."
+    },
+    {
+     "is": "near",
+     "actor": "candido",
+     "min": 80,
+     "hold": 10,
+     "warn": "Go back for Candido",
+     "text": "You left Candido behind. He's haggling with a tractor."
+    }
+   ]
+  },
+  {
+   "id": "pies",
+   "goal": "Drive by the pie truck at Kendrick Park",
+   "checkpoint": true,
+   "say": [
+    [
+     "candido",
+     "Is that pie? Go by Kendrick Park. I haven't eaten since Denver. I just want to smell it."
+    ],
+    [
+     "candido",
+     "In L.A. I paid nineteen bucks for a jar of sea air, to impress a girl. She kept the jar.",
+     14
+    ],
+    [
+     "candido",
+     "Tomas wrote last month. Said the garage was 'quiet.' His appendix burst in eighth grade and he called that 'a little tight.'",
+     34
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "candido"
+    },
+    {
+     "is": "at",
+     "place": "pies",
+     "radius": 10,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "The espresso hit the windshield. Candido is licking the dashboard."
+    },
+    {
+     "is": "near",
+     "actor": "candido",
+     "min": 80,
+     "hold": 10,
+     "warn": "Go back for Candido",
+     "text": "You drove off without Candido."
+    }
+   ]
+  },
+  {
+   "id": "garage",
+   "goal": "Take Candido to Tomas's garage on Boltwood Walk",
+   "checkpoint": true,
+   "say": [
+    [
+     "candido",
+     "Okay. Tomas didn't forget me. He doesn't know I'm here. I missed eleven Thanksgivings, and the bastard counts."
+    ],
+    [
+     "candido",
+     "Tell him I look rich. Not too rich. He'll ask for money.",
+     12
+    ]
+   ],
+   "need": [
+    {
+     "is": "aboard",
+     "actor": "candido"
+    },
+    {
+     "is": "at",
+     "place": "cover",
+     "radius": 10,
+     "stop": true
+    }
+   ],
+   "fail": [
+    {
+     "is": "cargo",
+     "below": 0.15,
+     "text": "Spilled it a block from the garage. Candido now smells like the airport."
+    },
+    {
+     "is": "near",
+     "actor": "candido",
+     "min": 80,
+     "hold": 10,
+     "warn": "Go back for Candido",
+     "text": "You left Candido a block from home."
+    }
+   ]
+  },
+  {
+   "id": "excuse",
+   "goal": "Get out and back up Candido's story to Tomas",
+   "checkpoint": true,
+   "cargo": "unload",
+   "set": {
+    "candido": "stand:cover"
+   },
+   "say": [
+    [
+     "tomas",
+     "Twelve years. I told people you were dead, Hollywood. It was easier than reading them the postcards."
+    ],
+    [
+     "candido",
+     "Tomas! You got old. Good old. Look, I would've called, but... my driver can explain. Go ahead. Tell him why it took me twelve years."
+    ]
+   ],
+   "need": [
+    {
+     "is": "foot"
+    },
+    {
+     "is": "near",
+     "actor": "tomas",
+     "max": 8
+    },
+    {
+     "is": "heard"
+    },
+    {
+     "is": "answer",
+     "options": [
+      "Traffic on the freeway was murder",
+      "He was running a very important fleet",
+      "He missed you, dumbass"
+     ]
+    }
+   ]
+  }
+ ],
+ "ending": [
+  [
+   "tomas",
+   "Worst excuse I've heard today, and I talked to the bank. Get inside. I've got three unpaid bills, a leaking skylight and a developer sniffing around my lease."
+  ],
+  [
+   "candido",
+   "You see that? He almost blinked. Keep my spare shades, they're fake. And stick around, he's going to yell."
+  ]
+ ],
+ "bonus": [
+  {
+   "text": "Kept over 80 percent of the coffee",
+   "cargo": 0.8
+  },
+  {
+   "text": "Hit nothing",
+   "hits": 0
+  }
+ ]
+}

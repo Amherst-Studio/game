@@ -9,12 +9,55 @@ namespace Amherst
         Font normal,bold,script;
         Texture2D atlas,central,dot;
         Texture2D[] arrows=new Texture2D[72];
-        GUIStyle label;
+        GUIStyle label,fit17Style;
+        GUIContent fit17Content;
+        readonly Dictionary<Fit17Key,Fit17Hit> fit17Cache=new Dictionary<Fit17Key,Fit17Hit>(64);
+        float fit17Width;
+        readonly struct Fit17Key:System.IEquatable<Fit17Key>{
+            public readonly string s;
+            public readonly float w;
+            public readonly int size,least;
+            public readonly Font font;
+            public Fit17Key(string s,float w,int size,int least,Font font){this.s=s;this.w=w;this.size=size;this.least=least;this.font=font;}
+            public bool Equals(Fit17Key o)=>w==o.w&&size==o.size&&least==o.least&&ReferenceEquals(font,o.font)&&string.Equals(s,o.s,System.StringComparison.Ordinal);
+            public override bool Equals(object o)=>o is Fit17Key k&&Equals(k);
+            public override int GetHashCode(){
+                unchecked{
+                    int h=s!=null?s.GetHashCode():0;
+                    h=(h*397)^w.GetHashCode();h=(h*397)^size;h=(h*397)^least;
+                    return (h*397)^(font!=null?font.GetHashCode():0);
+                }
+            }
+        }
+        readonly struct Fit17Hit{
+            public readonly int size;
+            public readonly float w;
+            public Fit17Hit(int size,float w){this.size=size;this.w=w;}
+        }
+        int Fitted(string s,float w,int size,int least,Font font){
+            if(string.IsNullOrEmpty(s)){fit17Width=0;return size;}
+            var f=font??normal;
+            var key=new Fit17Key(s,w,size,least,f);
+            if(fit17Cache.TryGetValue(key,out var hit)){fit17Width=hit.w;return hit.size;}
+            if(fit17Style==null){fit17Style=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};fit17Content=new GUIContent();}
+            fit17Style.font=f;fit17Content.text=s;
+            int chosen=least;float cw=0;
+            for(int sz=size;sz>=least;sz--){
+                fit17Style.fontSize=sz;
+                cw=fit17Style.CalcSize(fit17Content).x;
+                if(cw<=w){chosen=sz;break;}
+            }
+            if(fit17Cache.Count>=64)fit17Cache.Clear();
+            fit17Cache[key]=new Fit17Hit(chosen,cw);
+            fit17Width=cw;
+            return chosen;
+        }
         float W,H,scale;
         static readonly Color Ink=new Color(.045f,.092f,.136f,.95f),Milk=new Color(1,.956f,.838f),Gold=new Color(1,.745f,.234f),
             Mint=new Color(.34f,.906f,.814f),Muted=new Color(.68f,.765f,.77f),Glass=new Color(.025f,.055f,.082f,.82f);
         void PrepareUI(){
             normal=Resources.Load<Font>("barlow600");bold=Resources.Load<Font>("barlow800");script=Resources.Load<Font>("yellowtail400");
+            gameObject.AddComponent<Screens>().game=this;
             atlas=Resources.Load<Texture2D>("PioneerValley");central=Resources.Load<Texture2D>("Central");
             dot=Icon(false);for(int i=0;i<arrows.Length;i++)arrows[i]=Icon(true,i*5*Mathf.Deg2Rad);
         }
@@ -48,6 +91,7 @@ namespace Amherst
         void OnGUI(){
             if(auditTarget!=null)return;
             if(cleanFrame||normal==null||(testing&&Event.current.isMouse))return;
+            if(ready&&(page==3||page==Gfx15Page))return;
             if(label==null)label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
             scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             W=Screen.width/scale;H=Screen.height/scale;
@@ -63,7 +107,6 @@ namespace Amherst
             if(ExtraPage())return;
             if(page==1)DrawMap();
             else if(page==2)Journal();
-            else if(page==3)PauseMenu();
             else if(inspecting)InspectPanel();
             else Dashboard();
             if(showStats&&page==0)TimingPanel();
@@ -82,9 +125,12 @@ namespace Amherst
         void Dashboard(){
             if(Event.current.type!=EventType.Repaint)return;
             var shade=new Color(.018f,.03f,.044f,.88f);
-            Fill(26,23,280,59,shade);Fill(26,23,3,59,Gold);
+            string obj=Pad16.Text(Objective());
+            int objSize=Fitted(obj,260,17,13,bold);
+            float boxW=fit17Width>260?Mathf.Min(420,Mathf.Ceil(fit17Width)+22):280;
+            Fill(26,23,boxW,59,shade);Fill(26,23,3,59,Gold);
             Text(Act<5?$"{Act+1:00}   /   "+chapters[Act].ToUpperInvariant():"FREE ROAM",42,26,256,22,12,Gold,bold);
-            Text(Objective(),42,43,260,30,17,Milk,bold);
+            Text(obj,42,43,boxW-20,30,objSize,Milk,bold);
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
@@ -121,8 +167,9 @@ namespace Amherst
                 "F   WALK     C   VIEW     M   MAP     J   JOURNAL     ESC   MENU");
             Right(Pad16.Text(hint),W-593,H-34,565,22,12,Milk,bold);
             if(Time.unscaledTime<toastUntil){
-                float width=Mathf.Clamp(9*toast.Length+46,285,646);
-                Fill((W-width)/2,24,width,35,shade);Center(toast,0,23,W,36,15,Milk);
+                string told=Pad16.Text(toast);
+                float width=Mathf.Clamp(9*told.Length+46,285,646);
+                Fill((W-width)/2,24,width,35,shade);Center(told,0,23,W,36,15,Milk);
             }
             if(chapter==0&&walking&&Near(1,102)&&!AtBeach){
                 var pt=lens.WorldToScreenPoint(data.World(Beach,2));

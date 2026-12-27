@@ -7,11 +7,10 @@ namespace Amherst
 {
     // Crashes: the rigidbody solves the hit. This file builds the compound body,
     // reads the contacts, keeps the map rules (water, edge, deep overlap) as a
-    // push-out instead of a dead stop, and rights an overturned car. -nocrash
-    // restores the old behaviour.
+    // push-out instead of a dead stop, and rights an overturned car.
     public sealed partial class Homecoming
     {
-        bool crash8Built,crash8Touring;
+        bool crash8Built,crash8Touring;int crash8Ride=int.MinValue;
         GameObject crash8Cabin,crash8Nose;
         BoxCollider crash8CabinBox;
         CapsuleCollider crash8NoseShape;
@@ -30,7 +29,7 @@ namespace Amherst
         float crash8LastDv,crash8PeakDv;
         long crash8StepTicks,crash8StepWorst;int crash8StepCount;
 
-        bool Crash8On=>!Valley.Off("crash");
+        bool Crash8On=>true; // Other partials still read this value.
         const float Crash8Damping=1.54f,Crash8LooseDamping=.22f;
 
         void Crash8Build(){
@@ -62,25 +61,29 @@ namespace Amherst
         }
         // Cabin and rounded nose follow the selected car.
         void Crash8Shape(){
-            if(crash8Touring==touring)return;
-            crash8Touring=touring;
+            if(crash8Touring==touring&&crash8Ride==tune18Key)return;
+            crash8Touring=touring;crash8Ride=tune18Key;
             // Read this car's dentable meshes now, not in the middle of the first hit.
-            if(!Valley.Off("dents"))Crash8Prepare(touring?1:0);
+            if(!Valley.Headless)Crash8Prepare(touring?1:0);
             var shell=chassis.GetComponent<BoxCollider>();
             float top=touring?1.23f:1.17f;
             crash8CabinBox.size=new Vector3(1.46f,top-.94f,touring?1.65f:1.45f);
             crash8CabinBox.center=new Vector3(0,(top+.94f)*.5f,touring?-.18f:-.12f);
+            if(tune18Key>=0&&town.Street13Shell(tune18Key)!=null){
+                // A street car: its own roof and width.
+                var body=town.Street13Shell(tune18Key).bounds;
+                top=Mathf.Max(1.2f,body.max.y-.06f);
+                crash8CabinBox.size=new Vector3(body.size.x*.74f,top-.94f,body.size.z*.42f);
+                crash8CabinBox.center=new Vector3(0,(top+.94f)*.5f,body.center.z-.2f);
+            }
             float front=shell.center.z+shell.size.z*.5f;
             crash8NoseShape.radius=.2f;crash8NoseShape.height=shell.size.x-.06f;
             crash8NoseShape.center=new Vector3(0,.55f,front-.16f);
             // The explicit mass properties survive added colliders; set them again to be certain.
-            chassis.centerOfMass=new Vector3(0,.393f,.05f);
-            chassis.inertiaTensor=new Vector3(2020,2450,690);
-            chassis.inertiaTensorRotation=Quaternion.identity;
+            Tune18Weigh();
         }
-        // Before Physics.Simulate, every 10 ms step.
+        // Before physics, every 10 ms step.
         void Crash8PreStep(){
-            if(!Crash8On)return;
             if(!crash8Built)Crash8Build();
             Crash8Shape();
             crash8PreVelocity=chassis.linearVelocity;crash8PreSpin=chassis.angularVelocity;
@@ -100,9 +103,9 @@ namespace Amherst
             Crash8CarsStep(true);
             Rag10PreStep();
         }
-        // Called by Crash8Body while Physics.Simulate reports contacts.
+        // Called by Crash8Body while physics reports contacts.
         internal void Crash8Contact(Collision hit,bool enter){
-            if(!Crash8On||hit.contactCount==0||Rag10Contact(hit,enter))return;
+            if(hit.contactCount==0||Rag10Contact(hit,enter))return;
             // The middle of the touching patch, not whichever corner came first.
             int count=hit.contactCount;
             var at=hit.GetContact(0);
@@ -118,7 +121,6 @@ namespace Amherst
             // A hit can never take more speed than the two brought to it.
             dv=Mathf.Min(dv,hit.relativeVelocity.magnitude*1.5f+.12f);
             if(normal.y>.8f&&up.y>.7f&&dv<3)return;
-            if(crash16Trace)Crash16Touch(hit,point,normal,dv,other);
             float closing=Mathf.Max(0,-Vector3.Dot(crash8PreVelocity+Vector3.Cross(crash8PreSpin,point-chassis.worldCenterOfMass),normal));
             // A jump landed on the wheels is not a crash either: up to a fall of 5 m it is a thump that hurts nobody.
             if(normal.y>.8f&&up.y>.7f&&closing<10)dv=Mathf.Min(dv,.6f);
@@ -140,12 +142,11 @@ namespace Amherst
             crash8Sum+=dv;
             // Several steps and several panels report one hit: together no more than its speed and the bounce.
             crash8Reach=Mathf.Max(crash8Reach,closing);
-            if(!crash16Old)crash8Sum=Mathf.Min(crash8Sum,crash8Reach*1.25f+.5f);
+            crash8Sum=Mathf.Min(crash8Sum,crash8Reach*1.25f+.5f);
             if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;if(other!=null)crash8Other=other;Crash8Struck(other);}
         }
-        // Right after Physics.Simulate.
+        // Right after physics.
         void Crash8PostStep(){
-            if(!Crash8On)return;
             Rag10PostStep();
             long began=Stopwatch.GetTimestamp();
             if(crash8Break!=null){
@@ -180,7 +181,7 @@ namespace Amherst
             crash8LastDv=dv;crash8PeakDv=Mathf.Max(crash8PeakDv,dv);
             crash8Impacts++;
             crash8Hot=2.5f;
-            Crash8Shake(dv);
+            Crash8Watch(dv);
             Crash8Burst(point,normal,dv);
             Crash8Dent(point,normal,dv);
             if(crash8SoundWait<=0){crash8SoundWait=.14f;Crash8Sound(point,normal,dv);}
@@ -278,7 +279,6 @@ namespace Amherst
             var turn=data.spans.Rotation(map,heading,floor);
             var at=data.spans.Position(map,floor,.25f);
             chassis.position=at;chassis.rotation=turn;
-            chassis.transform.SetPositionAndRotation(at,turn);
             chassis.linearVelocity=chassis.angularVelocity=Vector3.zero;
             speed=0;
             Physics.SyncTransforms();

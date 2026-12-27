@@ -50,7 +50,7 @@ namespace Amherst {
         // Extra cobra heads: a plain wooden pole on a residential street gets the arm and lamp the other poles
         // already have, unless one is within 45 m. Houses must stand near, so none go in woods or fields.
         void AddStreetLamps(){
-            if(Valley.Off("nighthomes")||fabric==null)return;
+            if(fabric==null)return;
             var lit=new List<Vector2>();
             var plain=new List<(int at,Vector2 p)>();
             foreach(var page in waysideIndex.Values)for(int k=0;k<page.posts;k++){
@@ -153,8 +153,10 @@ namespace Amherst {
         }
         void PlaceWayside(Block b){
             TrimRightOfWay(b);
+            StandSignals18(b);
             var parts=b.tile.roadside;
             if(parts==null)return;
+            waysideSolid18.Set(b.tile.cell,Solid18.New?StandWayside18(b,parts):null);
             foreach(ref readonly var part in parts.AsSpan()){
                 if(part.kind>2)continue;
                 var p=new Vector2(part.pose.m03,-part.pose.m23);
@@ -162,9 +164,27 @@ namespace Amherst {
                 b.tile.houses.Add(new WorldData.Footprint{center=p,half=Vector2.one*radius,cos=1,sin=0,poly=Array.Empty<Vector2>()});
             }
         }
+        // Poles, lamps and wires as ordinary renderers (issue 118), under the block's root so that they go with it. The
+        // switch is read here, when the block loads. Same meshes, materials and shadows as RenderWayside.
+        readonly Solid18.Cells waysideSolid18=new Solid18.Cells();
+        Solid18.Part StandWayside18(Block b,WaysidePart[] parts)=>
+            Solid18.Load(b.root.transform,"Roadside",parts.Length,(home,i)=>{
+                ref readonly var part=ref parts[i];
+                int k=part.kind;
+                var shadows=k>=7?ShadowCastingMode.Off:ShadowCastingMode.On;
+                var near=Solid18.Stand(home,"Roadside "+k,models[firstPole+k],k==7?streetLens:walls,part.pose,shadows);
+                if(k<3){
+                    // The simpler pole beyond 153 m.
+                    var far=Solid18.Stand(near.transform,"Far",models[firstPole+k+3],walls,part.pose,shadows);
+                    Solid18.Reach(near.gameObject,Vector3.zero,153,near,float.PositiveInfinity,far);
+                }
+                return near.gameObject;
+            });
         void GatherWayside(Block b,Vector3 eye){
             if(b.tile.roadside==null)return;
-            foreach(ref readonly var part in b.tile.roadside.AsSpan()){
+            int stands=waysideSolid18[b.tile.cell]?.Made??0;
+            if(stands==b.tile.roadside.Length)return;
+            foreach(ref readonly var part in b.tile.roadside.AsSpan(stands)){
                 int k=part.kind;
                 ref readonly var pose=ref part.pose;
                 if(!InView(localBoxes[firstPole+k],pose))continue;

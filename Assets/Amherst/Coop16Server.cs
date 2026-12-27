@@ -82,7 +82,7 @@ namespace Amherst
             if(lens)lens.enabled=false;
             if(sound)sound.enabled=false;
             AudioListener.volume=0;AudioListener.pause=true;
-            if(Valley.Has("-coop16Haste"))missions13Haste=5;       // for tests: actors hurry
+            if(Valley.Has("-coop16Haste"))missions13Haste=2;       // for tests: actors hurry
             coop16MyName=name;
             var s=Coop16Session();
             s.Dedicated=true;s.Limit=coop16ServerSlots;

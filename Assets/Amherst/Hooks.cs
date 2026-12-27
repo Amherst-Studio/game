@@ -42,12 +42,12 @@ namespace Amherst
         partial void LightDispose();partial void NightDispose();partial void FolkDispose();partial void TrafficDispose();
         partial void CarFeelDispose();partial void AudioDispose();partial void KerbsideDispose();partial void RoadwearDispose();
         partial void NatureDispose();partial void PlayDispose();partial void ErrandsDispose();
-        // Save: whenever the game saves (every 12 s, on quit, on focus loss). Never called under -amherstTest.
+        // Save: whenever the game saves (every 12 s, on quit, on focus loss).
         partial void LightSave(Valley.Store store);partial void NightSave(Valley.Store store);partial void FolkSave(Valley.Store store);
         partial void TrafficSave(Valley.Store store);partial void CarFeelSave(Valley.Store store);partial void AudioSave(Valley.Store store);
         partial void KerbsideSave(Valley.Store store);partial void RoadwearSave(Valley.Store store);partial void NatureSave(Valley.Store store);
         partial void PlaySave(Valley.Store store);partial void ErrandsSave(Valley.Store store);
-        // Load: once, right after your Start. The store is empty on a first run and under -amherstTest.
+        // Load: once, right after your Start. The store is empty on a first run.
         partial void LightLoad(Valley.Store store);partial void NightLoad(Valley.Store store);partial void FolkLoad(Valley.Store store);
         partial void TrafficLoad(Valley.Store store);partial void CarFeelLoad(Valley.Store store);partial void AudioLoad(Valley.Store store);
         partial void KerbsideLoad(Valley.Store store);partial void RoadwearLoad(Valley.Store store);partial void NatureLoad(Valley.Store store);
@@ -375,9 +375,11 @@ namespace Amherst
             }
             float ms=elapsed*1000,busy=Pace17Measure();
             // With no time from the card, a frame far past the pace is the only sign that it is behind.
-            if(!pace17Card&&ms>1.25f*shown)busy=Mathf.Max(busy,ms);
+            if(!pace17Card&&ms>1.25f*shown)busy=Mathf.Max(busy,Pace17Mac&&!pace19Off?3*ms:ms);
             else if(busy<=0)busy=QualitySettings.vSyncCount==0&&Application.targetFrameRate<=0?ms:.7f*aim;
             float change=Pace17Governor(ref governLoad,ref governClock,page!=0||cleanFrame||paceDisplay&&pace17Resting,busy,aim,longest,elapsed);
+            // On a Mac streets fill up again on foot only: more of them on the way would make pictures late again.
+            if(change>0&&Pace17Mac&&!walking&&!pace19Off)return;
             if(change!=0)Valley.Quality+=change;
         }
         void ReadPlayer(){
@@ -474,8 +476,8 @@ namespace Amherst
             if(Valley.Classic)return;
             governorOff=testing||Valley.Has("-quality")||Valley.Off("governor");
             town.host=this;
-            if(!testing&&!coop16ServerOn&&PlayerPrefs.HasKey(ExtrasKey)){
-                try{extras.FromJson(PlayerPrefs.GetString(ExtrasKey));}
+            if(!coop16ServerOn&&U4Save.Get(ExtrasKey)!=null){
+                try{extras.FromJson(U4Save.Get(ExtrasKey));}
                 catch(Exception e){Debug.LogWarning("AMHERST valley save unreadable: "+e.Message);}
             }
             valleyOn=true;
@@ -504,7 +506,7 @@ namespace Amherst
             LightingChanged(false);
             int running=0;
             for(int i=0;i<Valley.SystemCount;i++)if(On(i))running++;
-            Debug.Log($"AMHERST valley ready: {running} systems, {cells} cells, quality {Valley.Quality:F2}, hour {Valley.Hour:F2}, weather {Valley.Weather}");
+            Debug.Log($"AMHERST valley ready: {running} systems, {cells} cells, quality {Valley.Quality:F2}, hour {Valley.Hour:F2}, weather {Valley.Weather}");if(Valley.Testing)Debug.Log(Kerb17.Line());
         }
         // Homecoming.Update, playing frames only, between UpdateTraffic and Pose.
         void TickHooks(float dt){
@@ -585,7 +587,7 @@ namespace Amherst
             if(started[Valley.Sys.Missions])try{MissionsDispose();}catch(Exception e){Debug.LogException(e);}
             if(Game==this)Game=null;
         }
-        // Homecoming.Save, just before PlayerPrefs.Save().
+        // Homecoming.Save, before the shared file is flushed.
         void SaveHooks(){
             if(!valleyOn)return;
             if(On(Valley.Sys.Light))try{LightSave(extras);}catch(Exception e){Fault(Valley.Sys.Light,e);}
@@ -600,7 +602,7 @@ namespace Amherst
             if(On(Valley.Sys.Play))try{PlaySave(extras);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsSave(extras);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(On(Valley.Sys.Missions))try{MissionsSave(extras);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
-            try{PlayerPrefs.SetString(ExtrasKey,extras.ToJson());}
+            try{U4Save.Set(ExtrasKey,extras.ToJson());}
             catch(Exception e){Debug.LogWarning("AMHERST valley save skipped: "+e.Message);}
         }
         // Called by Neighborhood when a cell is attached or about to be retired.
@@ -658,15 +660,23 @@ namespace Amherst
         }
         bool ExtraTap(Key key){
             if(!valleyOn||testing&&!Pad16.Testing)return false;
-            bool pressed=false;
-            try{PlayTap(key,ref pressed);}catch(Exception e){Fault(Valley.Sys.Play,e);}
+            bool pressed=PadKey(key,false);      // the pad is not part of play: it works with play off
+            if(On(Valley.Sys.Play))try{PlayTap(key,ref pressed);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return pressed;
         }
         bool ExtraHeld(Key key){
             if(!valleyOn||testing&&!Pad16.Testing)return false;
-            bool held=false;
-            try{PlayHeld(key,ref held);}catch(Exception e){Fault(Valley.Sys.Play,e);}
+            bool held=PadKey(key,true);
+            if(On(Valley.Sys.Play))try{PlayHeld(key,ref held);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return held;
+        }
+        static bool PadKey(Key key,bool held){
+            try{return held?Pad16.Held(key):Pad16.Tap(key);}
+            catch(Exception e){
+                Valley.Disable("pad",e.GetType().Name+": "+e.Message);Debug.LogException(e);
+                Pad16.Host.pad16Live=false;Pad16.Host.Pad16Silence();
+                return false;
+            }
         }
 
         // ---- driving ----
@@ -790,6 +800,7 @@ namespace Amherst
             if(On(Valley.Sys.Play))try{PlayMap(in view);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsMap(in view);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(On(Valley.Sys.Missions))try{MissionsMap(in view);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
+            Events16Map(in view);      // the encounters start themselves and need no system
         }
     }
 }

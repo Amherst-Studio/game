@@ -23,7 +23,7 @@ namespace Amherst
     // deflection integrates displacement, so the tyre is a spring and a parked car does not creep.
     public sealed class Drive10Pacejka : IDrive10Tyre {
         public float relaxX=.11f,relaxY=.24f;   // m of rolling to build force
-        public float restDamping=8000;          // N per m/s of slip, faded out by restFade m/s
+        public float restDamping=8000,restLoad=2000; // N per m/s of slip at this load, faded out by restFade m/s
         public float restFade=3;
         public void Force(in Drive10Patch p,ref Drive10Slip s,float h,out float fx,out float fy){
             float slide=p.omega*p.radius-p.vx;
@@ -47,7 +47,7 @@ namespace Amherst
             }
             float rest=1-Mathf.Clamp01(transport/restFade);
             if(rest>0){
-                float c=restDamping*rest*Mathf.Clamp01(p.load/2000);
+                float c=restDamping*rest*Mathf.Clamp01(p.load/restLoad);
                 fx+=c*slide;fy-=c*p.vy;
                 // Never more than the friction there is.
                 float ex=fx/(p.muX*p.load+1),ey=fy/(p.muY*p.load+1),e=ex*ex+ey*ey;

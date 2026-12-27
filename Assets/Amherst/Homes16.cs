@@ -35,7 +35,7 @@ namespace Amherst
 
     public sealed partial class Homes16Host:MonoBehaviour
     {
-        const string Homes16Key="amherst.homes.v1";
+        internal const string Homes16Key="amherst.homes.v1";
         const float Homes16Reach=3.6f,Homes16Mark=80f;
         const float Homes16EventGap=1200f,Homes16BannerGap=60f,Homes16FadeTime=2.4f;
         static Homes16Host homes16Live;
@@ -114,11 +114,8 @@ namespace Amherst
                     Homes16Close();
                 }
                 Homes16DrawWorld();
-                if(!Valley.Testing)
-                {
-                    homes16SaveClock+=Valley.RealDt;
-                    if(homes16SaveClock>12f){homes16SaveClock=0f;Homes16Store();}
-                }
+                homes16SaveClock+=Valley.RealDt;
+                if(homes16SaveClock>12f){homes16SaveClock=0f;Homes16Store();}
             }
             catch(Exception e){Homes16Fail(e);}
         }
@@ -138,8 +135,8 @@ namespace Amherst
             catch(Exception e){Homes16Fail(e);}
         }
 
-        void OnApplicationQuit(){if(!Valley.Testing)Homes16Store();}
-        void OnApplicationFocus(bool focus){if(!focus&&!Valley.Testing)Homes16Store();}
+        void OnApplicationQuit(){Homes16Store();}
+        void OnApplicationFocus(bool focus){if(!focus)Homes16Store();}
 
         void OnDestroy()
         {
@@ -158,7 +155,7 @@ namespace Amherst
             homes16Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
             Homes16MakeWorld();
             for(int i=0;i<Homes16Places.Count;i++)homes16NameLine[i]=Homes16Places.All[i].name;
-            if(!Valley.Testing)Homes16Load();
+            Homes16Load();
             homes16Hour=Valley.Hour;
             homes16Ready=true;
             if(!homes16Logged)
@@ -207,10 +204,20 @@ namespace Amherst
             homes16LastMapX=p.x;homes16LastMapY=p.y;
         }
 
+        // True when the clock ran or was put (sleep) over midnight, not when it was only set back a little.
+        internal static bool Homes16CrossedMidnight(float prev,float now)
+        {
+            if(prev<0f||prev>24f||now>=prev)return false;
+            if(now<=.05f)return true;
+            if(prev>=18f&&now<12f)return true;
+            if(prev>=16f&&now<10f)return true;
+            return prev-now>12f;
+        }
+
         void Homes16Income()
         {
             float hour=Valley.Hour;
-            if(homes16Hour<20f&&hour<homes16Hour-12f)Homes16NewDay();
+            if(homes16Hour<=24f&&Homes16CrossedMidnight(homes16Hour,hour))Homes16NewDay();
             homes16Hour=hour;
         }
 
@@ -552,10 +559,10 @@ namespace Amherst
 
         void Homes16Load()
         {
-            if(!PlayerPrefs.HasKey(Homes16Key))return;
+            if(Homecoming.U4Save.Get(Homes16Key)==null)return;
             try
             {
-                var bits=PlayerPrefs.GetString(Homes16Key).Split('|');
+                var bits=Homecoming.U4Save.Get(Homes16Key).Split('|');
                 if(bits.Length<4)return;
                 int.TryParse(bits[0],out homes16Owned);
                 Homes16ReadInts(bits[1],homes16Till);
@@ -593,13 +600,13 @@ namespace Amherst
 
         void Homes16Store()
         {
-            if(Valley.Testing||!homes16Ready)return;
+            if(!homes16Ready)return;
             var till=Homes16Pack(homes16Till);
             var up=Homes16Pack(homes16Up);
             var limp=Homes16Pack(homes16Limp);
             var taken=Homes16Pack(homes16Taken);
-            PlayerPrefs.SetString(Homes16Key,homes16Owned+"|"+till+"|"+up+"|"+limp+"|"+taken+"|"+homes16EventPlace+"|"+homes16EventKind);
-            PlayerPrefs.Save();
+            Homecoming.U4Save.Set(Homes16Key,homes16Owned+"|"+till+"|"+up+"|"+limp+"|"+taken+"|"+homes16EventPlace+"|"+homes16EventKind);
+            Homecoming.U4Save.Flush();
         }
 
         static string Homes16Pack(int[] v)
@@ -639,7 +646,7 @@ namespace Amherst
             Line(Mathf.Abs(first.x+561.8f)<.01f&&Mathf.Abs(first.y-1094.9f)<.01f,"doors",(int)first.x,(int)first.y);
             int day0=Homes16Places.Homes16DayPay(6,0,false);
             float mins=Homes16Places.All[6].price/(float)day0*48f;
-            Line(mins>80f&&mins<100f,"payback",(int)mins,day0);
+            Line(mins>560f&&mins<592f,"payback",(int)mins,day0);
 
             var own=new List<Vector2>(16);
             var sale=new List<Vector2>(16);
