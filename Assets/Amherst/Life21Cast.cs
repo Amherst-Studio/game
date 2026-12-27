@@ -103,6 +103,7 @@ namespace Amherst
             if(coop16Client||dt<=0)return false;
             if(f.flee>0||f.bump>0){
                 f.life21Road=folkWalks.Kind(f.map)!=FolkWalks.Walk;
+                Life21SlideDrop(f);
                 return false;
             }
             for(int i=0;i<life21Cast.Length;i++){
@@ -147,6 +148,10 @@ namespace Amherst
         // Sideways between the seat and the road, bent low while the roof is overhead. The car hides the
         // first half from every side, so nobody has to rise out of the road next to it.
         const float Life21SeatLift=-.62f;
+        // Struck or frightened halfway out: from there on the person moves freely, never back onto the seat's line.
+        void Life21SlideDrop(Folk f){
+            for(int i=0;i<life21Cast.Length;i++)if(life21Cast[i].scene!=0&&life21Cast[i].id==f.id)life21Cast[i].slide=0;
+        }
         void Life21Slide(ref Life21Actor a,Folk f,float dt){
             a.slid=Mathf.MoveTowards(a.slid,a.slide>0?1:0,dt/1.15f);
             var before=f.map;
@@ -205,6 +210,7 @@ namespace Amherst
                     Life21Release(i,f,true);continue;
                 }
                 a.age+=dt;
+                if(f.rag!=null)a.slide=0;
                 if(a.scene!=5){
                     if(a.age>(a.scene==1?96:a.scene==4?36:46)||a.scene!=1&&
                        (life21Stop==Life21Stop.EndNow||Life21Event(f.map)))Life21Give(i,Life21Exit.Walk,f.map);

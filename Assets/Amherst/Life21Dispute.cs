@@ -107,15 +107,21 @@ namespace Amherst
             began=false;
             if(!life21ProbeMode||!Life21Authority||!folkReady||!Life21RagReady||
                 ending>=(byte)Life21Ending.Natural||life21Busy[2]||life21Busy[3]||life21Stop==Life21Stop.EndNow)return;
+            int space=0,seen=0,room=0,path=0,run=0;
             for(int k=0;k<120;k++){
                 float angle=heading+((k%11)-5)*.085f;
                 var at=player+Direction(angle)*(10.5f+k/11);
-                if(!Life21Space(at)||Life21Hidden(at)||!StreetRoom(at))continue;
+                if(!Life21Space(at))continue;
+                space++;if(Life21Hidden(at))continue;
+                seen++;if(!StreetRoom(at))continue;
+                room++;
                 for(int n=0;n<12;n++){
                     var dir=Direction(angle+Mathf.PI*n/12);
                     var to=at+dir*1.6f;
                     if(!Life21Space(to)||!StreetRoom(to)||Life21Hidden(to)||!Life21Path(at-dir*.6f,to+dir*1.2f))continue;
+                    path++;
                     if(ending==(byte)Life21Ending.Run&&!Life21Runway(at,Heading(dir),out _))continue;
+                    run++;
                     int a=Life21Make(at,Heading(dir),2,60);
                     if(a<0)continue;
                     int b=Life21Make(to,Heading(-dir),2,60);
@@ -128,6 +134,7 @@ namespace Amherst
                     began=true;return;
                 }
             }
+            Debug.Log($"LIFE21 no place to force a dispute: of 120 spots {space} wide enough, {seen} in sight, {room} free; {path} lines clear, {run} long enough, cast failed for those");
         }
 
         int Life21Open(byte mark,int a,int b,string cause,float heat,Life21Ending ending){

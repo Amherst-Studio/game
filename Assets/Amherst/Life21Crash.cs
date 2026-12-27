@@ -11,7 +11,7 @@ namespace Amherst
             public int uid,actor,way;
             public float still,phone;
             public bool broken,inside,exited,stolen,phoning;
-            public Vector2 door,corner,kerb,spot;
+            public Vector2 door,corner,kerb,gate,spot;
         }
         struct Life21Wreck {
             public Neighbor car;
@@ -313,6 +313,19 @@ namespace Amherst
             return passing||beside;
         }
 
+        // The way to the pavement: past the bumper, and along the parked cars to the first gap between them.
+        bool Life21Gap(Vector2 end,Vector2 away,Vector2 right,out Vector2 kerb,out Vector2 gate){
+            for(float s=0;s<=9;s+=.75f){
+                kerb=end+away*s+right*1.6f;
+                for(float d=0;d<=7;d+=.4f){
+                    gate=kerb+right*d;
+                    if(ParkedAt(gate,.3f))break;
+                    if(folkWalks.Kind(gate)==FolkWalks.Walk&&folkWalks.Kind(gate+right*.4f)==FolkWalks.Walk)return true;
+                }
+            }
+            kerb=gate=end+right*1.6f;           // no pavement here: the edge of the road
+            return !ParkedAt(kerb,.3f);
+        }
         bool Life21Door(int i){
             ref var d=ref life21Pair[i];
             var c=d.car;var right=Life21Right(c.forward);
@@ -320,9 +333,10 @@ namespace Amherst
             if(life21Time>6)side=1;
             var door=c.lane+right*((BodyWidth(c)*.5f+.42f)*side);
             var end=c.lane+c.forward*((BodyLength(c)*.5f+.65f)*(i==0?1:-1));
-            d.door=door;d.corner=end+right*(1.45f*side);d.kerb=end+right*1.6f;
+            d.door=door;d.corner=end+right*(1.45f*side);
+            if(!Life21Gap(end,c.forward*(i==0?1:-1),right,out d.kerb,out d.gate))return false;
             d.spot=life21Stand+life21Dir*(i==0?.75f:-.75f);
-            if(ParkedAt(d.corner,.3f)||ParkedAt(d.kerb,.3f)||!Life21Rests(c))return false;
+            if(ParkedAt(d.corner,.3f)||!Life21Rests(c))return false;
             // Do not open into an overtaking car or moving oncoming traffic.
             foreach(var other in traffic){
                 if(other==c||other.deck!=null)continue;
@@ -356,12 +370,13 @@ namespace Amherst
             if(!back&&f.life21Pose==Life21Pose.Crouch)Life21Pose_(d.actor,Life21Pose.None);
             if(back&&d.way==0){
                 if(!Life21Lane(d.car,Life21Loose(d.car)))return false;
-                d.way=1;Life21Go(d.actor,d.kerb,1.7f,true);return false;
+                d.way=1;Life21Go(d.actor,d.gate,1.7f,true);return false;
             }
             if(!Life21There(d.actor))return false;
             if(back){
-                if(d.way==1){d.way++;Life21Go(d.actor,d.corner,1.7f,true);return false;}
-                if(d.way==2){d.way++;Life21Go(d.actor,d.door,1.55f,true);return false;}
+                if(d.way==1){d.way++;Life21Go(d.actor,d.kerb,1.7f,true);return false;}
+                if(d.way==2){d.way++;Life21Go(d.actor,d.corner,1.7f,true);return false;}
+                if(d.way==3){d.way++;Life21Go(d.actor,d.door,1.55f,true);return false;}
                 if((d.car.lane-d.door).sqrMagnitude>2.3f||!Life21Lane(d.car,Life21Loose(d.car)))return false;
                 ref var a=ref life21Cast[d.actor];
                 if(a.slide==0){
@@ -373,7 +388,8 @@ namespace Amherst
                 return true;
             }
             if(d.way==0){d.way++;Life21Go(d.actor,d.kerb,1.65f,true);return false;}
-            if(d.way==1){d.way++;Life21Go(d.actor,d.spot,1.65f,true);return false;}
+            if(d.way==1){d.way++;Life21Go(d.actor,d.gate,1.65f,true);return false;}
+            if(d.way==2){d.way++;Life21Go(d.actor,d.spot,1.65f,true);return false;}
             if((f.map-d.spot).sqrMagnitude>.36f)return false;
             life21Cast[d.actor].road=f.life21Road=false;
             Life21Face(d.actor,life21At);Life21Pose_(d.actor,Life21Pose.Look);
@@ -604,7 +620,7 @@ namespace Amherst
                     break;
                 case Life21Stage.Out:
                     if(Life21WalkDriver(0,false)&Life21WalkDriver(1,false))Life21Change(Life21Stage.Look);
-                    else if(life21Time>=17)Life21Change(Life21Stage.Back);
+                    else if(life21Time>=23)Life21Change(Life21Stage.Back);
                     break;
                 case Life21Stage.Look:
                     for(int i=0;i<2;i++){
@@ -643,10 +659,10 @@ namespace Amherst
                         ref var d=ref life21Pair[i];
                         if(d.car==null)continue;
                         if(d.broken||!Life21Lane(d.car,Life21Loose(d.car))){
-                            if(!d.broken||d.inside||end||stuck||life21Since>=75||life21Time>=14)Life21Abandon(i);
+                            if(!d.broken||d.inside||end||stuck||life21Since>=75||life21Time>=20)Life21Abandon(i);
                             else ready=false;
                         }else if(!Life21WalkDriver(i,true)){
-                            if(life21Time>=14)Life21Abandon(i);else ready=false;
+                            if(life21Time>=20)Life21Abandon(i);else ready=false;
                         }
                     }
                     if(ready)Life21Change(Life21Stage.Leave);

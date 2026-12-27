@@ -49,6 +49,8 @@ namespace Amherst
         sealed class Life21Audit {
             public int failures,samples,slow,turns,heads,offenders,impacts,stages,pictures;
             public float peakYaw,longest;
+            public readonly double[] part=new double[5];
+            public int slowNotes,offNotes;
             public double total,hits,foot;
             public readonly long[] previous=new long[6];
             public int frames;
@@ -78,7 +80,8 @@ namespace Amherst
                 if(folkWalks.Kind(p)!=FolkWalks.Walk||!StreetClear(p)||town.InBuilding(p))continue;
                 for(int n=0;n<24;n++){
                     float a=n*Mathf.PI/24;var dir=Direction(a);
-                    if(FolkRun(p,dir,12)<11.5f||FolkRun(p,-dir,6)<5.5f||!Life21Path(p,p+dir*4))continue;
+                    // Paved all the way: FolkRun alone also counts driveways and crossings.
+                    if(FolkRun(p,-dir,6)<5.5f||!Life21Path(p,p+dir*17))continue;
                     spot=p;bearing=a;
                     Debug.Log($"PROBE INFO pavement {p.x:F1},{p.y:F1} bearing {a*Mathf.Rad2Deg:F0}, {r:F1} m from {near.x:F1},{near.y:F1} (in a building: {town.InBuilding(near)}, walk kind {folkWalks.Kind(near)})");
                     return true;
@@ -94,11 +97,17 @@ namespace Amherst
                 double cost=(life21Costs[i]-a.previous[i])*1000.0/Stopwatch.Frequency;
                 if(life21Frames==0&&a.frames>0)cost+=life21Average[i]*(a.frames+1);
                 a.previous[i]=life21Costs[i];
-                if(i==5)a.foot+=cost;else ms+=cost;
+                if(i==5)a.foot+=cost;else{ms+=cost;a.part[i]=cost;}
             }
             a.frames=life21Frames;
             if(impact){a.impacts++;a.hits+=ms;}
-            else{a.samples++;a.total+=ms;if(ms>=.4)a.slow++;}
+            else{
+                a.samples++;a.total+=ms;
+                if(ms>=.4){
+                    a.slow++;
+                    if(a.slowNotes++<25)Debug.Log(FormattableString.Invariant($"PROBE INFO slow {ms:F2} ms: director {a.part[0]:F2} cars {a.part[1]:F2} disputes {a.part[2]:F2} heads {a.part[3]:F2} crowd {a.part[4]:F2}, stage {life21Stage}, frame {Time.frameCount}"));
+                }
+            }
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 bool same=f.alive&&f.id==a.ids[i];
@@ -117,7 +126,10 @@ namespace Amherst
                 }
                 a.off[i]=stopped?(same?a.off[i]:0)+ride19Dt:0;
                 a.longest=Mathf.Max(a.longest,a.off[i]);
-                if(a.off[i]>10&&a.off[i]-ride19Dt<=10)a.offenders++;
+                if(a.off[i]>10&&a.off[i]-ride19Dt<=10){
+                    a.offenders++;
+                    if(a.offNotes++<25)Debug.Log(FormattableString.Invariant($"PROBE INFO stands off the walk: id {f.id} at {f.map.x:F1},{f.map.y:F1} kind {folkWalks.Kind(f.map)} state {f.state} act {f.act} life {f.life21} road {f.life21Road} pose {f.life21Pose} rag {f.rag!=null}, on the road {FolkOnRoad(f.map)}, {Vector2.Distance(f.map,player):F0} m from the player"));
+                }
             }
         }
         void Life21MeterStart(){
@@ -426,6 +438,11 @@ namespace Amherst
                             if(rideCar14!=null&&rideCar14.uid==uid&&Vector2.Dot(rideCar14.lane-middle,dir)>8){
                                 triggered=ride14.Wanted&&rideCar14.crash8==0;break;
                             }
+                        }
+                        if(!triggered){
+                            string wrecks="";
+                            foreach(var c in traffic)if(c.crash8!=0||c.life21!=0)wrecks+=FormattableString.Invariant($" [{Vector2.Dot(c.lane-middle,dir):F1} along, {Vector2.Dot(c.lane-middle,Life21Right(dir)):F1} right, body {c.crash8!=0}, life {c.life21}]");
+                            Debug.Log(rideCar14==null?"PROBE INFO ride car gone":FormattableString.Invariant($"PROBE INFO ride car {Vector2.Dot(rideCar14.lane-middle,dir):F1} along, speed {rideCar14.speed:F1}, stuck {rideCar14.stuck:F0} s, halt '{halt14}', passing {rideCar14.crash8Past}, same car {rideCar14.uid==uid}, wanted {ride14.Wanted}; wrecks{wrecks}; want {rideCar14.crash8Want:F2} swerve {rideCar14.crash8Swerve:F2} hold {rideCar14.holdFor:F1} blocked {block14:F0} s: {stuckWhy14} ")+Held16(rideCar14));
                         }
                         a.Check(triggered,$"ride passed crash site without cancellation after {travel:F1}s");
                         break;
