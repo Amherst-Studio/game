@@ -266,10 +266,9 @@ namespace Amherst
         // ---- overturned ----
         void Crash8Upright(){
             float up=(chassis.rotation*Vector3.up).y;
-            if(up>.35f||chassis.linearVelocity.sqrMagnitude>.8f||chassis.angularVelocity.sqrMagnitude>.5f){
-                if(up>.6f){crash8Flipped=0;crash8Told=false;}
-                return;
-            }
+            if(up>.6f){crash8Flipped=0;crash8Told=false;return;}
+            // At rest this far over (53 degrees) nothing drives: on its side, on its roof, or leaning on a wall.
+            if(chassis.linearVelocity.sqrMagnitude>.8f||chassis.angularVelocity.sqrMagnitude>.5f)return;
             crash8Flipped+=Step;
             if(crash8Flipped>2.5f&&!crash8Told){crash8Told=true;Tell("R   Right the car",2.6f);}
             if(crash8Flipped<5)return;
