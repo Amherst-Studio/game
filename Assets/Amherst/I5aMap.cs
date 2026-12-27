@@ -28,6 +28,7 @@ namespace Amherst
             i5aViewport=i2Root.Q("viewport");
             i5aAtlas=i2Root.Q<Image>("atlas");
             i5aAtlas.scaleMode=ScaleMode.StretchToFill;
+            Lake27MapSheet();
             i5aRoute=i2Root.Q("route");
             i5aPlaces=i2Root.Q("places");
             i5aMarks=i2Root.Q("marks");
@@ -127,6 +128,7 @@ namespace Amherst
                 i5aAtlas.style.top=corner.y;
                 i5aAtlas.style.width=extent.x*zoom;
                 i5aAtlas.style.height=extent.y*zoom;
+                Lake27MapPlace();
             }
             var mission=valleyOn&&On(Valley.Sys.Missions)&&missions13!=null?missions13Route:null;
             if(moved||preview!=i5aLastPreview||mission!=i5aLastMission||player!=i5aLastPlayer){
