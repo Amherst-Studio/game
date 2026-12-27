@@ -893,7 +893,7 @@ namespace Amherst
                 var local=(p-origin)*2;
                 int at=4*(1+Mathf.FloorToInt(local.x)+290*(1+Mathf.FloorToInt(local.y)));
                 var mask=tile.walkField;
-                if((mask==null||(mask[at+1]&1)==0&&mask[at+2]<65&&mask[at+3]<65)&&!GroundworkRoot(tile.ground,p-origin))continue;
+                if((mask==null||(mask[at+1]&1)==0&&mask[at+2]<65&&mask[at+3]<65)&&!GroundworkRoot(tile.ground,p-origin)&&!Rally21Root(p))continue;
                 bool present=false;
                 foreach(var tree in block.grove){
                     if(tree.pose.m03!=p.x||tree.pose.m23!=-p.y)continue;

@@ -206,18 +206,18 @@ namespace Amherst {
                 }
             }
             File.WriteAllText(Path.Combine(TestFolder,"feel.csv"),feelTrace.ToString());
-            // Views: C cycles chase, bonnet, driver's seat, chase.
+            // Views: C goes through the outside views, bonnet, driver's seat and cinematic (Views33.cs).
             ProbeStart();ProbeKeys(0,0);yield return Settle(60);
-            yield return ProbeTap(Key.C);yield return Settle(20);yield return ProbeShot("bonnet-rest");
+            for(int k=0;k<7&&!hood;k++)yield return ProbeTap(Key.C);yield return Settle(20);yield return ProbeShot("bonnet-rest");
             yield return ProbeTap(Key.C);yield return Settle(40);yield return ProbeShot("cockpit-rest");
             ProbeKeys(0,0,false,true);yield return Settle(20);yield return ProbeShot("cockpit-back-rest");
             yield return ProbeHold(7,1);yield return ProbeShot("cockpit-speed");
             ProbeKeys(1,1);yield return Settle(16);yield return ProbeShot("cockpit-turn");
-            yield return ProbeTap(Key.C);yield return Settle(20);
+            for(int k=0;k<7&&View33!=ViewNormal;k++)yield return ProbeTap(Key.C);yield return Settle(20);
             ProbeStart();ProbeKeys(0,0);yield return Settle(40);
             ProbeKeys(0,0,false,true);yield return Settle(20);yield return ProbeShot("chase-back");
             SelectVehicle(!touring);ProbeStart();ProbeKeys(0,0);yield return Settle(60);yield return ProbeShot("other-chase-rest");
-            yield return ProbeTap(Key.C);yield return ProbeTap(Key.C);yield return Settle(40);yield return ProbeShot("other-cockpit-rest");
+            for(int k=0;k<7&&!cockpit;k++)yield return ProbeTap(Key.C);yield return Settle(40);yield return ProbeShot("other-cockpit-rest");
             yield return ProbeHold(4,1);yield return ProbeShot("other-cockpit-speed");
             castHeld.Clear();
             Time.captureFramerate=0;

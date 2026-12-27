@@ -517,7 +517,7 @@ namespace Amherst
                     if(Solid8Near(stems,f.center,.3f))continue;
                     var axis=new Vector2(f.cos,f.sin);
                     float g=Data.Height(f.center);
-                    Solid8Rect(w,into,Solid8Source.Post,f.center,axis,f.half.x,f.half.y,g-.4f,g+2,.2f);
+                    Solid8Rect(w,into,Solid8Source.Post,f.center,axis,f.half.x,f.half.y,g-.4f,g+(f.tall>0?f.tall:2),.2f);
                     continue;
                 }
                 bool car=(f.poly==null||f.poly.Length==0)&&f.half.x<1.4f&&f.half.y>2&&f.half.y<3;

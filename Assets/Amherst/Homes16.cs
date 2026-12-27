@@ -212,6 +212,7 @@ namespace Amherst
 
         void Homes16Income()
         {
+            if(Rally21.SkyHeld)return;
             float hour=Valley.Hour;
             if(homes16Hour<=24f&&Homes16CrossedMidnight(homes16Hour,hour))Homes16NewDay();
             homes16Hour=hour;
@@ -373,7 +374,7 @@ namespace Amherst
             homes16Fade+=real;
             if(homes16Fade>=Homes16FadeTime*.5f&&homes16Fade-real<Homes16FadeTime*.5f)
             {
-                Valley.RequestHour(homes16SleepTo,true);
+                Shops15Host.Shops15SleepTo(homes16SleepTo);
                 homes16Game.Homes16Health=100f;
                 homes16Game.Homes16Tell("Rested");
                 Homes16Store();

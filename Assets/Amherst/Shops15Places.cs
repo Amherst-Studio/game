@@ -103,7 +103,8 @@ namespace Amherst
             "Bagel","Ramen","Fizz","Curry","Steak","Spread"
         };
 
-        internal static readonly int[] LookPrice={18,22,16,28,14,20};
+        internal static readonly int[] LookPrice={18,22,16,14,20};
+        internal static readonly string[] LookName={"Hair tint","Coat tint","Trouser tint","Band","Pin"};
 
         internal static readonly int RepairPrice=85,ResprayPrice=140,GlassPrice=45,WheelPrice=35;
 
@@ -137,6 +138,7 @@ namespace Amherst
             if(FoodPrice.Length!=FoodPlaces*FoodItems||FoodHeal.Length!=FoodPrice.Length||FoodFx.Length!=FoodPrice.Length||FoodName.Length!=FoodPrice.Length)return false;
             for(int i=0;i<FoodPrice.Length;i++)if(FoodPrice[i]<3||FoodPrice[i]>24)return false;
             if(Paint.Length!=Paints||PaintName.Length!=Paints)return false;
+            if(LookPrice.Length!=LookName.Length||LookPrice.Length!=5)return false;
             int homes=0,food=0,look=0,garage=0,bank=0,lo=int.MaxValue,hi=0;
             for(int i=0;i<All.Length;i++)
             {

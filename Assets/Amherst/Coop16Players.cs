@@ -12,7 +12,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const int F16Walking=1,F16Triumph=2,F16Other=4,F16Horn=8,F16Braking=16,F16Coupe=32,F16Down=64,F16Riding=128,F16Parked=256;
+        const int F16Walking=1,F16Triumph=2,F16Other=4,F16Horn=8,F16Braking=16,F16Coupe=32,F16Down=64,F16Riding=128,F16Parked=256,F16Indoors=512;
         static readonly Color[] coop16Colors={new Color(.93f,.33f,.28f),new Color(.3f,.6f,.95f),new Color(.38f,.82f,.42f),new Color(.93f,.76f,.22f),new Color(.75f,.48f,.93f)};
 
         // Where something was, a moment ago and now, on the sender's clock.
@@ -70,12 +70,10 @@ namespace Amherst
             public CastRig rig;public int rigPerson=-1;
             public Transform shell,bike;public bool shellCoupe;public int shellFinish=-1;public Material coat;
             public Transform[] hubs;public float travel,idle,seatClock,hornClock;
-            public AudioSource horn;
             public GUIContent label;
         }
         readonly Coop16Guest[] coop16Guests=new Coop16Guest[Net16Session.MaxPeers];
         Transform coop16Root;
-        AudioClip coop16HornClip;
         readonly Dictionary<Vector2Int,Vector2> coop16MapCars=new Dictionary<Vector2Int,Vector2>(64);
         int coop16Seat=-1;float coop16RosterClock;
         readonly byte[] coop16Gen=new byte[Net16Session.MaxPeers];    // host: who sits in a slot, counted per join
@@ -94,7 +92,6 @@ namespace Amherst
             for(int i=0;i<coop16Guests.Length;i++)if(coop16Guests[i]!=null)Coop16Forget(i);
             town.passing.RemoveAll(c=>c.paint>=11004&&c.paint<12000);
             if(coop16Root)Destroy(coop16Root.gameObject);
-            if(coop16HornClip)Destroy(coop16HornClip);
             coop16Root=null;
         }
         void Coop16Forget(int id){
@@ -104,7 +101,6 @@ namespace Amherst
             if(g.shell)Destroy(g.shell.gameObject);
             if(g.bike)Destroy(g.bike.gameObject);
             if(g.coat)Destroy(g.coat);
-            if(g.horn)Destroy(g.horn.gameObject);
             coop16Guests[id]=new Coop16Guest();
         }
 
@@ -131,10 +127,11 @@ namespace Amherst
                 if(Held(Key.E))flags|=F16Horn;
             }
             if(Move10Limp||street13Outcome!=0)flags|=F16Down;
+            if(rooms19Room!=null)flags|=F16Indoors;
             // The own car stands where it was left.
             bool left=walking&&!missions13Lent&&!riding;
             if(left)flags|=F16Parked;
-            type=Mathf.Clamp(type,0,Valley.CarLength.Length-1);paint=(paint%12+12)%12;     // what the reader allows
+            type=Mathf.Clamp(type,0,Cars18.Loaded-1);paint=(paint%12+12)%12;     // what the reader allows
             w.U16(flags);w.Byte(traveler);w.Byte(enamel);w.Byte(type);w.Byte(paint);
             w.Byte(missions13LoanActor+1);w.Byte(coop16Seat+1);
             w.Fixed32(at.x,200);w.Fixed32(at.y,200);w.Fixed32(at.z,200);
@@ -162,11 +159,14 @@ namespace Amherst
             float paceNow=r.Byte()/255f,runNow=r.Byte()/255f,strideNow=r.Byte()/255f;
             var parkAt=new Vector2(r.Fixed32(200,far),r.Fixed32(200,far));float parkYaw=r.Fixed16(10000);
             float lean=r.Byte()/255f*2;int race=r.Byte()-1,gate=r.Byte();
-            if(!r.Ok||person>=travelers.Length||finishNow>=finishes.Length||type>=Valley.CarLength.Length||paint>=12||
+            if(!r.Ok||person>=travelers.Length||finishNow>=finishes.Length||type>=Cars18.Loaded||paint>=12||
                loan>=Activities.Book.MaxActors||seat>=Net16Session.MaxPeers||race>=6){r.Ok=false;return;}
             var g=coop16Guests[id];
             // Overtaken on the way: nothing of it counts. (Far older means a new clock in the slot.)
             if(g.heard&&!Coop16Newer(stamp,g.stamp)&&((g.stamp-stamp)&0x7fffffff)<5000)return;
+            // Only an accepted driver-to-foot transition beside the car can sound its door.
+            if(g.heard&&(g.flags&(F16Walking|F16Triumph|F16Riding))==0&&(flags&(F16Walking|F16Riding))==F16Walking
+                &&(map-g.map).sqrMagnitude<25)townAudio?.CarDoor23(g.at,PeerVehicle23(g),0,1.2f);
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
             g.heard=true;g.flags=flags;g.person=person;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;
@@ -249,7 +249,6 @@ namespace Amherst
             }
             if(g.bike&&g.bike.gameObject.activeSelf!=(triumph&&near))g.bike.gameObject.SetActive(triumph&&near);
             Coop16Body(g,foot,triumph,riding,turn,near,dt);
-            if((g.flags&F16Horn)!=0&&near)Coop16Horn(g);
         }
         static void Coop16Strip(Transform root){
             foreach(var c in root.GetComponentsInChildren<Collider>(true))Destroy(c);
@@ -315,7 +314,7 @@ namespace Amherst
             g.idle=Mathf.Repeat(g.idle+dt,rig.idle.duration);
             float drive=Mathf.SmoothStep(0,1,g.pace),sprint=Mathf.SmoothStep(0,1,g.run);
             // between two snapshots the step carries on at its own pace
-            g.stride=Mathf.Repeat(g.stride+Mathf.Abs(g.speed)*dt/Mathf.Lerp(1.5f,2.36f,sprint),1);
+            g.stride=Mathf.Repeat(g.stride+Mathf.Abs(g.speed)*dt/Mathf.Lerp(rig.walk.stride,rig.run.stride,sprint),1);
             if(drive<1)rig.idle.Apply(g.idle/rig.idle.duration);
             if(drive>0){
                 float running=drive*sprint;
@@ -324,21 +323,6 @@ namespace Amherst
             }
             if((g.flags&F16Down)!=0){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
         }
-        void Coop16Horn(Coop16Guest g){
-            if(!coop16HornClip){
-                const int rate=22050;var s=new float[rate/2];
-                for(int i=0;i<s.Length;i++){double t=(double)i/rate;s[i]=(float)(Math.Sin(t*2*Math.PI*400)+Math.Sin(t*2*Math.PI*500))*.2f;}
-                coop16HornClip=AudioClip.Create("Coop16 horn",s.Length,1,rate,false);coop16HornClip.SetData(s,0);
-            }
-            if(!g.horn){
-                var go=new GameObject("Coop16 horn");go.transform.SetParent(coop16Root,false);
-                g.horn=go.AddComponent<AudioSource>();g.horn.playOnAwake=false;g.horn.spatialBlend=1;g.horn.minDistance=6;g.horn.maxDistance=180;
-                g.horn.rolloffMode=AudioRolloffMode.Linear;g.horn.clip=coop16HornClip;
-            }
-            g.horn.transform.position=g.at;
-            if(!g.horn.isPlaying&&!mute)g.horn.Play();
-        }
-
         // ------------------------------------------------------------ riding along
         // F on foot beside another player's car. True when the key was about that.
         bool Coop16Door(){

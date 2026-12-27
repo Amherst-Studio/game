@@ -181,7 +181,7 @@ namespace Amherst
         internal bool Skills16LookOpen => shops15Open && shops15Kind == Shops15Places.Look;
         internal int Skills16LookState(int who)
         {
-            who = Mathf.Clamp(who, 0, 2);
+            who = Shops15WhoIndex(who);
             return shops15Hair[who] |
                    (shops15Coat[who] << 5) |
                    (shops15Leg[who] << 10) |

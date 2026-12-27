@@ -1,0 +1,241 @@
+#if AMHERST_TESTS
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using UnityEngine;
+using Debug=UnityEngine.Debug;
+
+// -drivers23Probe (with -amherstTest -detail). PROBE PASS / PROBE FAIL lines:
+//   fit    every body in every car and seat, against the car's own shell and glass
+//   count  moving cars without a driver within 50 m (must be 0), pose drift, cost
+// and pictures (AMHERST_OUTPUT) of one car at 10, 25, 50 and 80 m, by day and night.
+namespace Amherst
+{
+    internal sealed class Drivers23Host : MonoBehaviour
+    {
+        bool begun;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot23(){
+            if(!Valley.Has("-drivers23Probe"))return;
+            var go=new GameObject("Drivers23Probe");
+            DontDestroyOnLoad(go);
+            go.AddComponent<Drivers23Host>();
+        }
+        void Update(){
+            var game=Homecoming.Game;
+            if(begun||game==null||!game.Side15Alive||Valley.Frame<60)return;
+            begun=true;
+            game.StartCoroutine(game.Drivers23Probe());
+        }
+    }
+
+    public sealed partial class Homecoming
+    {
+        static void Drivers23Line(bool pass,string what)=>Debug.Log((pass?"PROBE PASS drivers23 ":"PROBE FAIL drivers23 ")+what);
+
+        // Triangles of one car in a grid across the two axes a ray does not run along.
+        sealed class Grid23 {
+            readonly Dictionary<long,List<int>> cells=new Dictionary<long,List<int>>();
+            readonly List<Vector3> points=new List<Vector3>();
+            readonly int axis,a,b;const float Cell23=.1f;
+            public Grid23(int along,params Mesh[] meshes){
+                axis=along;a=(along+1)%3;b=(along+2)%3;
+                foreach(var mesh in meshes){
+                    var v=mesh.vertices;var t=mesh.triangles;
+                    for(int k=0;k+2<t.Length;k+=3){
+                        int at=points.Count;
+                        Vector3 p=v[t[k]],q=v[t[k+1]],r=v[t[k+2]];
+                        points.Add(p);points.Add(q);points.Add(r);
+                        var lo=Vector3.Min(p,Vector3.Min(q,r));var hi=Vector3.Max(p,Vector3.Max(q,r));
+                        for(int i=Mathf.FloorToInt(lo[a]/Cell23);i<=Mathf.FloorToInt(hi[a]/Cell23);i++)
+                            for(int j=Mathf.FloorToInt(lo[b]/Cell23);j<=Mathf.FloorToInt(hi[b]/Cell23);j++){
+                                long key=i*100000L+j;
+                                if(!cells.TryGetValue(key,out var list))cells[key]=list=new List<int>();
+                                list.Add(at);
+                            }
+                    }
+                }
+            }
+            // Distance to the first triangle from p towards +axis or -axis; -1: nothing there.
+            public float Hit(Vector3 p,float sign){
+                if(!cells.TryGetValue(Mathf.FloorToInt(p[a]/Cell23)*100000L+Mathf.FloorToInt(p[b]/Cell23),out var list))return -1;
+                float best=-1;
+                var way=Vector3.zero;way[axis]=sign;
+                foreach(int at in list){
+                    Vector3 v0=points[at],e1=points[at+1]-v0,e2=points[at+2]-v0,h=Vector3.Cross(way,e2);
+                    float det=Vector3.Dot(e1,h);
+                    if(Mathf.Abs(det)<1e-9f)continue;
+                    var s=p-v0;float u=Vector3.Dot(s,h)/det;
+                    if(u<0||u>1)continue;
+                    var q=Vector3.Cross(s,e1);float w=Vector3.Dot(way,q)/det;
+                    if(w<0||u+w>1)continue;
+                    float d=Vector3.Dot(e2,q)/det;
+                    if(d>=0&&(best<0||d<best))best=d;
+                }
+                return best;
+            }
+        }
+
+        void Drivers23Fit(){
+            var store=new GameObject("Drivers23 fit").transform;
+            var shape=new Mesh();
+            var people=new Figure23[folk9Bodies];
+            for(int body=0;body<folk9Bodies;body++){
+                var go=new GameObject("fit "+body);go.transform.SetParent(store,false);
+                people[body]=new Figure23{root=go.transform,body=body,rig=new CastRig(folk9Prefabs[body],go.transform,body)};
+                people[body].rig.body.gameObject.SetActive(true);
+            }
+            for(int type=0;type<Types23;type++){
+                var c=Cars18.Body(type);
+                town.Rival18(type,out var panes,out _);
+                var shell=town.Street13Shell(type);
+                var upward=new Grid23(1,shell,panes);var sideways=new Grid23(0,shell,panes);
+                for(int s=0;s<3;s++){
+                    var seat=(Seat23)s;
+                    float clear=9,hand=0,out_=0;int checkedPoints=0,through=0,poses=0,worst=-1;float worstOut=-1;
+                    for(int body=0;body<folk9Bodies;body++){
+                        if(!Drivers23Seat(type,seat,body,out _,out _))continue;
+                        var g=people[body];poses++;
+                        g.root.gameObject.SetActive(true);
+                        Drivers23Pose(g,type,seat);
+                        var skin=g.rig.person.skin;
+                        skin.BakeMesh(shape,true);
+                        var v=shape.vertices;var weights=skin.sharedMesh.boneWeights;var bones=skin.bones;
+                        var pose=skin.transform.localToWorldMatrix;
+                        float headY=g.rig.head.position.y;
+                        int outside=0,seen=0;
+                        var frame=Quaternion.Euler(Mathf.Atan2(c.wheelAxis[1],-c.wheelAxis[2])*Mathf.Rad2Deg,0,0);
+                        for(int i=0;i<v.Length;i+=3){
+                            var p=pose.MultiplyPoint3x4(v[i]);
+                            seen++;
+                            float up=upward.Hit(p,1),across=sideways.Hit(p,p.x<0?-1:1);
+                            if(up<0||across<0)outside++;
+                            if(p.y>headY&&up>=0)clear=Mathf.Min(clear,up);
+                            if(p.y>headY&&up<0)clear=Mathf.Min(clear,-1);
+                            if(seat==Seat23.Driver&&i<weights.Length){
+                                string bone=bones[weights[i].boneIndex0].name;
+                                if(bone.StartsWith("thigh")||bone.StartsWith("calf")){
+                                    var q=Quaternion.Inverse(frame)*(p-c.Wheel);
+                                    if(Mathf.Abs(q.z)<.03f&&new Vector2(q.x,q.y).magnitude<c.wheelSize+.02f)through++;
+                                }
+                            }
+                        }
+                        checkedPoints+=seen;out_+=outside;
+                        float share=outside/(float)Mathf.Max(1,seen);
+                        if(share>worstOut){worstOut=share;worst=body;}
+                        if(seat==Seat23.Driver)foreach(var side in new[]{g.rig.left,g.rig.right}){
+                            var q=Quaternion.Inverse(frame)*(side.digits[2,0].position-c.Wheel);
+                            float ring=new Vector2(new Vector2(q.x,q.y).magnitude-c.wheelSize,q.z).magnitude;
+                            hand=Mathf.Max(hand,ring);
+                        }
+                        g.root.gameObject.SetActive(false);
+                    }
+                    if(poses==0)continue;
+                    float part=out_*100/Mathf.Max(1,checkedPoints);
+                    Drivers23Line(clear>=.03f&&part<.5f&&through==0&&hand<=.07f,System.FormattableString.Invariant(
+                        $"fit {c.name} {seat}: bodies {poses}, head under roof {clear*100:F1} cm, outside shell {part:F2} % (worst body {worst}: {worstOut*100:F2} %), legs through wheel {through}, hand to rim {hand*100:F1} cm"));
+                }
+            }
+            Destroy(shape);Destroy(store.gameObject);
+        }
+
+        // Is anybody drawn within reach of this car?
+        bool Drivers23In(Matrix4x4 car,Vector3 at){
+            var local=car.inverse.MultiplyPoint3x4(at);
+            return Mathf.Abs(local.x)<1.05f&&Mathf.Abs(local.z)<3&&local.y>0&&local.y<2.5f;
+        }
+        bool Drivers23Somebody(Matrix4x4 car){
+            foreach(var g in figures23)if(g!=null&&g.root.gameObject.activeSelf&&Drivers23In(car,g.rig.pelvis.position))return true;
+            foreach(var s in stills23)if(s.root.gameObject.activeSelf&&Drivers23In(car,s.root.position))return true;
+            return false;
+        }
+        IEnumerator Drivers23Count(string label,Vector2 at,float hour,float seconds){
+            Valley.RequestHour(hour,true);Valley.RequestWeather(0,true);
+            Place(at,0);
+            yield return Settle(60);
+            var end=new WaitForEndOfFrame();
+            int frames=0,cars=0,missing=0,most=0;float drift=0;
+            for(float until=Time.time+seconds;Time.time<until;){
+                yield return end;
+                frames++;page=0;
+                var eye=lens.transform.position;int now=0;
+                for(int i=0;i<town.passing.Count;i++){
+                    var c=town.passing[i];
+                    if(c.parked||c.own||c.paint>=11004&&c.paint<12000)continue;
+                    Vector3 p=c.pose.GetColumn(3);
+                    if((p-eye).magnitude>Far23-.5f)continue;
+                    if(rideCar14!=null&&(data.spans.Position(rideCar14.lane,rideCar14.deck,0)-p).sqrMagnitude<4)continue;
+                    cars++;now++;
+                    if(!Drivers23Somebody(c.pose))missing++;
+                }
+                most=Mathf.Max(most,now);
+                foreach(var g in figures23)if(g!=null&&g.root.gameObject.activeSelf){
+                    Drivers23Seat(g.type,g.seat,g.body,out var hips,out _);
+                    drift=Mathf.Max(drift,(g.root.InverseTransformPoint(g.rig.pelvis.position)-hips).magnitude);
+                }
+            }
+            Drivers23Line(cars>0&&missing==0,$"count {label}: {frames} frames, {cars} car-frames within 50 m (most {most} at once), without driver {missing}");
+            Drivers23Line(drift<.02f,System.FormattableString.Invariant($"pose {label}: hips moved off the seat at most {drift*100:F1} cm"));
+            // The tick alone (figures posed already); skinning and drawing are not in this number.
+            long sane=System.GC.GetAllocatedBytesForCurrentThread();var probe=new byte[4096];
+            bool counts=System.GC.GetAllocatedBytesForCurrentThread()-sane>=probe.Length;
+            // This loop is not driving: keep it out of the frame figures.
+            var kept=(fits23,turns23,fitWorst23,takeWorst23);
+            for(int i=0;i<10;i++)Drivers23Tick(.016f);
+            long before=System.GC.GetAllocatedBytesForCurrentThread();
+            var watch=Stopwatch.StartNew();
+            for(int i=0;i<200;i++)Drivers23Tick(.016f);
+            watch.Stop();
+            long bytes=System.GC.GetAllocatedBytesForCurrentThread()-before;
+            double ms=watch.Elapsed.TotalMilliseconds/200;
+            (fits23,turns23,fitWorst23,takeWorst23)=kept;
+            Drivers23Line(ms<.3&&(!counts||bytes<200),System.FormattableString.Invariant($"cost {label}: {ms:F3} ms a tick, {(counts?bytes/200.0:-1):F1} bytes a tick (-1: not measurable here)"));
+        }
+
+        IEnumerator Drivers23Pictures(float hour,string when){
+            Valley.RequestHour(hour,true);Valley.RequestWeather(0,true);
+            Place(new Vector2(-398,1500),0);
+            yield return Settle(120);
+            Neighbor pick=null;
+            foreach(var car in traffic)if(!car.ride14&&car.crash8==0&&(pick==null||(car.lane-player).sqrMagnitude<(pick.lane-player).sqrMagnitude))pick=car;
+            if(pick==null){Drivers23Line(false,"pictures "+when+": no car");yield break;}
+            frozenTraffic=true;
+            Drivers23CarPose(pick,out var at,out var turn);
+            var folder=System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??TestFolder;
+            System.IO.Directory.CreateDirectory(folder);
+            var views=new[]{("side",turn*Vector3.left),("front",turn*Vector3.forward),("behind",turn*Vector3.back)};
+            foreach(var (name,way) in views)foreach(float d in new[]{10f,25f,50f,80f}){
+                HoldCamera(at+way*d+Vector3.up*(d>30?2.4f:1.5f),at+Vector3.up,60);
+                for(int i=0;i<30;i++){page=0;yield return null;}
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot($"{folder}/drivers23-{when}-{name}-{d:F0}m.png");
+                yield return null;yield return null;
+            }
+            // Close by, to see the pose itself.
+            HoldCamera(at+turn*new Vector3(-3.2f,1.6f,1.4f),at+Vector3.up*1.05f,45);
+            for(int i=0;i<30;i++)yield return null;
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot($"{folder}/drivers23-{when}-close.png");
+            yield return null;yield return null;
+            ReleaseCamera();
+            frozenTraffic=false;
+        }
+
+        public IEnumerator Drivers23Probe(){
+            mute=true;
+            for(float until=Time.time+30;built23<folk9Bodies&&Time.time<until;)yield return null;
+            Debug.Log($"AMHERST drivers23 probe start, bodies {built23}");
+            yield return Drivers23Count("downtown",new Vector2(-398,1500),17.5f,40);
+            yield return Drivers23Count("night",new Vector2(-398,1500),22,25);
+            yield return Drivers23Pictures(13,"day");
+            yield return Drivers23Pictures(22,"night");
+            // Measured in the frames above, round the calls the game itself makes; before the fit
+            // table below, which poses everything at once.
+            Drivers23Line(fits23>0&&fitWorst23<=2&&readWorst23<=2,System.FormattableString.Invariant(
+                $"frames: {fits23} fits in {turns23} turns, worst frame fitting {fitWorst23:F2} ms (posing a fitted figure {takeWorst23:F2} ms); shapes read while driving {reads23}, worst {readWorst23:F2} ms; at load {loadReads23} shapes in {loadAll23:F0} ms, worst {loadWorst23:F1} ms"));
+            Drivers23Fit();
+            Debug.Log("AMHERST drivers23 probe done");
+        }
+    }
+}
+#endif

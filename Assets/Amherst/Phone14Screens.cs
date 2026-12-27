@@ -62,32 +62,82 @@ namespace Amherst
             if(Valley.Weather==1)return Icons14.Cloud;
             return Valley.Night>.5f?Icons14.Moon:Icons14.Sun;
         }
+        const float HomeGridTop14=SheetHigh14-292,HomeGridStep14=84;
+        internal static Rect Phone14GlassSheet=>new Rect(0,0,SheetWide14,SheetHigh14);
+        internal static Rect Phone14BarSheet=>new Rect(SheetWide14*.5f-60,SheetHigh14-22,120,22);
+        internal static void Home14AppOrigin(int i,out float x,out float y){
+            float gap=(SheetWide14-3*54)/4;
+            x=gap+(i%3)*(54+gap);
+            y=HomeGridTop14+(i/3)*HomeGridStep14;
+        }
+        internal struct Phone14HomeLayout
+        {
+            public Rect clock,sky,weather,rideCard,rideFace,rideName,rideEta;
+            public bool hasRide;
+        }
+        internal struct Phone14AppLayout
+        {
+            public Rect focus,tile,icon,label,badge,touch;
+        }
+        internal static Phone14HomeLayout Phone14ComputeHomeLayout(bool hasRide){
+            return new Phone14HomeLayout{
+                clock=new Rect(0,48,SheetWide14,52),
+                sky=new Rect(SheetWide14*.5f-52,103,18,18),
+                weather=new Rect(SheetWide14*.5f-28,102,120,20),
+                hasRide=hasRide,
+                rideCard=new Rect(14,140,SheetWide14-28,54),
+                rideFace=new Rect(24,150,34,34),
+                rideName=new Rect(66,147,150,20),
+                rideEta=new Rect(66,166,150,18)
+            };
+        }
+        internal static Phone14AppLayout Phone14ComputeAppLayout(int i){
+            Home14AppOrigin(i,out float x,out float y);
+            return new Phone14AppLayout{
+                focus=new Rect(x-5,y-5,64,64),
+                tile=new Rect(x,y,54,54),
+                icon=new Rect(x+11,y+11,32,32),
+                label=new Rect(x-14,y+57,82,16),
+                badge=new Rect(x+42,y-6,18,18),
+                touch=new Rect(x,y,54,70)
+            };
+        }
+        internal static void Phone14HomeRects(bool hasRide,System.Collections.Generic.List<Rect> into){
+            into.Clear();
+            var H=Phone14ComputeHomeLayout(hasRide);
+            into.Add(H.clock);into.Add(H.sky);into.Add(H.weather);
+            if(H.hasRide){into.Add(H.rideCard);into.Add(H.rideFace);into.Add(H.rideName);into.Add(H.rideEta);}
+            for(int i=0;i<Apps14;i++){
+                var A=Phone14ComputeAppLayout(i);
+                into.Add(A.focus);into.Add(A.tile);into.Add(A.icon);into.Add(A.label);into.Add(A.badge);into.Add(A.touch);
+            }
+        }
         void Home14(){
             Block14(0,0,SheetWide14,SheetHigh14,GlassCorner14,Color.white,Icons14.Papers[paper14]);
             Block14(0,0,SheetWide14,190,GlassCorner14,new Color(1,1,1,.55f),Icons14.Glow);
+            var H=Phone14ComputeHomeLayout(ride14.Wanted||meetAt14!=null);
             string clock=Clock14();
-            Word14(clock,0,48,SheetWide14,52,43,White14,true,TextAnchor.MiddleCenter);
-            Mark14(Sky14(),SheetWide14*.5f-52,103,18,White14);
-            Word14(conditions[Mathf.Clamp(Valley.Weather,0,conditions.Length-1)],SheetWide14*.5f-28,102,120,20,13,White14);
+            Word14(clock,H.clock.x,H.clock.y,H.clock.width,H.clock.height,43,White14,true,TextAnchor.MiddleCenter);
+            Mark14(Sky14(),H.sky.x,H.sky.y,H.sky.width,White14);
+            Word14(conditions[Mathf.Clamp(Valley.Weather,0,conditions.Length-1)],H.weather.x,H.weather.y,H.weather.width,H.weather.height,13,White14);
             // A card with what is going on, if anything is.
-            if(ride14.Wanted||meetAt14!=null){
-                Block14(14,140,SheetWide14-28,54,14,new Color(.05f,.06f,.08f,.72f));
-                Face14(friend14,24,150,34,13);
-                Word14(friend14.nickname,66,147,150,20,13,White14,true);
-                Word14(Eta14(),66,166,150,18,11.5f,Dim14);
+            if(H.hasRide){
+                Block14(H.rideCard.x,H.rideCard.y,H.rideCard.width,H.rideCard.height,14,new Color(.05f,.06f,.08f,.72f));
+                Face14(friend14,H.rideFace.x,H.rideFace.y,H.rideFace.width,13);
+                Word14(friend14.nickname,H.rideName.x,H.rideName.y,H.rideName.width,H.rideName.height,13,White14,true);
+                Word14(Eta14(),H.rideEta.x,H.rideEta.y,H.rideEta.width,H.rideEta.height,11.5f,Dim14);
             }
             int f=focus14[0];
-            float gap=(SheetWide14-3*54)/4;
             for(int i=0;i<Apps14;i++){
-                float x=gap+(i%3)*(54+gap),y=SheetHigh14-228+(i/3)*72;
-                Block14(x-5,y-5,64,64,19,f==i?new Color(1,1,1,.92f):Color.clear,null,2.4f);
-                Block14(x,y,54,54,14.5f,AppColor14[i],Icons14.Shade);
+                var A=Phone14ComputeAppLayout(i);
+                Block14(A.focus.x,A.focus.y,A.focus.width,A.focus.height,19,f==i?new Color(1,1,1,.92f):Color.clear,null,2.4f);
+                Block14(A.tile.x,A.tile.y,A.tile.width,A.tile.height,14.5f,AppColor14[i],Icons14.Shade);
                 var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:Icons14.Market;
-                Mark14(icon,x+11,y+11,32,Color.white);
-                Word14(AppName14[i],x-14,y+57,82,16,10.5f,White14,false,TextAnchor.MiddleCenter);
+                Mark14(icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
+                Word14(AppName14[i],A.label.x,A.label.y,A.label.width,A.label.height,10.5f,White14,false,TextAnchor.MiddleCenter);
                 int fresh=i==1?Unread14(-1):0;
-                if(fresh>0){Block14(x+42,y-6,18,18,9,Red14);Word14(Digit14(fresh),x+42,y-6,18,18,10.5f,White14,true,TextAnchor.MiddleCenter);}
-                Touch14(i,x,y,54,70);
+                if(fresh>0){Block14(A.badge.x,A.badge.y,A.badge.width,A.badge.height,9,Red14);Word14(Digit14(fresh),A.badge.x,A.badge.y,A.badge.width,A.badge.height,10.5f,White14,true,TextAnchor.MiddleCenter);}
+                Touch14(i,A.touch.x,A.touch.y,A.touch.width,A.touch.height);
             }
         }
         static readonly string[] digits14={"0","1","2","3","4","5","6","7","8","9","9+"};

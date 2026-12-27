@@ -65,6 +65,10 @@ namespace Amherst
                 case "msaa":old=auditTarget.antiAliasing;auditTarget.Release();auditTarget.antiAliasing=(int)v;return old;   // of the test's own texture
                 case "shadow":old=sun.shadows==LightShadows.None?0:1;sun.shadows=v>.5f?LightShadows.Soft:LightShadows.None;return old;
                 case "trees":old=town.testHideTrees?0:1;town.testHideTrees=v<.5f;return old;
+                case "props":                      // street furniture, all of it
+                    foreach(var part in FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None))
+                        if(part.name=="Street furniture")part.gameObject.SetActive(v>.5f);
+                    return 1;
                 case "distance":old=town.testHideDistance?0:1;town.testHideDistance=v<.5f;return old;
                 case "aa":
                 case "taa":return Turn(ref gfx15.aa,Mathf.Clamp((int)v,0,Gfx15AA.Length-1));
