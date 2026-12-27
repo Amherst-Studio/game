@@ -103,7 +103,7 @@ namespace Amherst
             if(!street13On||dt<=0)return;
             // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
             if(aboard14){
-                if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();}
+                if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();Guns27Clear();}
                 street13WasWalking=false;return;
             }
             if(street13Aboard){street13Aboard=false;Street13Watch();}
