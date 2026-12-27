@@ -31,7 +31,8 @@ namespace Amherst
                     float f=k/32f,x=Mathf.Lerp(start,end,f),y=height+rise*Mathf.Pow(x,3);
                     vertices.Add(Rear(sign*x,y+thickness*.5f,depth));vertices.Add(Rear(sign*x,y-thickness*.5f,depth));
                     int b=2*k;
-                    if(k<32)indices.AddRange(new[]{b,b+2,b+1,b+1,b+2,b+3});
+                    // Mirrored, the left half turns the other way round, or its normals point into the car.
+                    if(k<32)indices.AddRange(sign>0?new[]{b,b+2,b+1,b+1,b+2,b+3}:new[]{b,b+1,b+2,b+1,b+3,b+2});
                 }
                 var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};mesh.SetVertices(vertices);mesh.SetTriangles(indices,0);
                 mesh.RecalculateNormals();mesh.RecalculateBounds();fascia.Add(mesh);

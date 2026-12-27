@@ -783,7 +783,7 @@ namespace Amherst
             Line(!Start("-coop16Server ",false,out _)&&!Start("-coop16ServerProbe ",false,out _)&&!Start("-coop16Server -echo17Probe ",true,out _)&&Start("",false,out _),"a dedicated server never has the Echo");
             Ears();
             Sound();
-            string prefsBefore=PlayerPrefs.GetString("amherst.echo.v1","");
+            string prefsBefore=Homecoming.U4Save.Get("amherst.echo.v1");
             var before=Files();
 
             // A dry, quiet spot by Puffer's Pond.
@@ -1207,7 +1207,7 @@ namespace Amherst
                 }catch(Exception e){Debug.Log("AMHERST echo17 probe: unread "+Path.GetFileName(file.Key)+" "+e.GetType().Name);}
             }
             Line(marker.Length>200&&holding==0,"no file grew by audio data",before.Count+" files before, "+after.Count+" after, "+added+" other than pictures and logs grew by "+grown+" B, "+holding+" with sound");
-            Line(PlayerPrefs.GetString("amherst.echo.v1","")==prefsBefore,"no preference written by a test");
+            Line(Homecoming.U4Save.Get("amherst.echo.v1")==prefsBefore,"no Echo progress written by a test");
             Line(labelsOver==0&&labelsSeen>0,"no label or card over the figure","in "+labelsOver+" measured pictures; before the encounter one was there: "+(labelsSeen>0));
             // Judged by the spread, not by one stall of the PC: a step that has become slow is slow every time.
             string slow="",table="";

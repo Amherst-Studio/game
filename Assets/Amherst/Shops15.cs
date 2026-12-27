@@ -63,7 +63,7 @@ namespace Amherst
 
     public sealed partial class Shops15Host:MonoBehaviour
     {
-        const string Shops15Key="amherst.shops.v1";
+        internal const string Shops15Key="amherst.shops.v1";
         const float Shops15Reach=3.6f,Shops15CarReach=8f,Shops15Mark=70f;
         static Shops15Host shops15Live;
         static readonly int Shops15Base=Shader.PropertyToID("_BaseColor");
@@ -165,7 +165,7 @@ namespace Amherst
             shops15Script=Resources.Load<Font>("yellowtail400");
             shops15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
             Shops15MakeMarks();
-            if(!Valley.Testing)Shops15Load();
+            Shops15Load();
             shops15Who=shops15Game.Shops15Traveler;
             if(shops15Styled)Shops15ApplyLook(shops15Who);
             if(shops15Painted)Shops15ApplyCar();
@@ -365,10 +365,10 @@ namespace Amherst
 
         void Shops15Load()
         {
-            if(!PlayerPrefs.HasKey(Shops15Key))return;
+            if(Homecoming.U4Save.Get(Shops15Key)==null)return;
             try
             {
-                var bits=PlayerPrefs.GetString(Shops15Key).Split('|');
+                var bits=Homecoming.U4Save.Get(Shops15Key).Split('|');
                 if(bits.Length<8)return;
                 int.TryParse(bits[0],out shops15Bank);
                 int.TryParse(bits[1],out shops15Owned);
@@ -405,12 +405,12 @@ namespace Amherst
 
         void Shops15Store()
         {
-            if(Valley.Testing||!shops15Ready)return;
+            if(!shops15Ready)return;
             var look=shops15Hair[0]+","+shops15Coat[0]+","+shops15Leg[0]+","+shops15Band[0]+","+shops15Pin[0]+","+
                 shops15Hair[1]+","+shops15Coat[1]+","+shops15Leg[1]+","+shops15Band[1]+","+shops15Pin[1]+","+
                 shops15Hair[2]+","+shops15Coat[2]+","+shops15Leg[2]+","+shops15Band[2]+","+shops15Pin[2];
-            PlayerPrefs.SetString(Shops15Key,shops15Bank+"|"+shops15Owned+"|"+shops15Paint+"|"+shops15Finish+"|"+shops15Glass+"|"+shops15Wheel+"|"+look+"|"+(shops15Painted?"2":"1"));
-            PlayerPrefs.Save();
+            Homecoming.U4Save.Set(Shops15Key,shops15Bank+"|"+shops15Owned+"|"+shops15Paint+"|"+shops15Finish+"|"+shops15Glass+"|"+shops15Wheel+"|"+look+"|"+(shops15Painted?"2":"1"));
+            Homecoming.U4Save.Flush();
         }
 
         System.Collections.IEnumerator Shops15ProbePlay()

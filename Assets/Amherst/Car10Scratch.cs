@@ -7,7 +7,6 @@ namespace Amherst
     // Crash paint damage as a picture laid over the dented panels: scuffed clear coat,
     // long scratches along the slide, primer and bare metal low in the deepest ones, road dirt.
     // The picture is painted in body space (two sides, nose, tail, top) as hits happen.
-    // -noscrapes brings the old cut-out flecks back.
     public sealed partial class Homecoming
     {
         const int Car10Size=1024;
@@ -27,12 +26,9 @@ namespace Amherst
             }
         }
         readonly Car10Sheet[] car10Sheets=new Car10Sheet[2];
-        bool car10Scrapes;
         double car10PaintWorst,car10LoadWorst;
 
-        void Car10Ink(Crash8Shape_ body){
-            car10Scrapes=!Valley.Off("scrapes");
-            if(!car10Scrapes)return;
+        Material Car10Ink(Crash8Shape_ body){
             var sheet=car10Sheets[body.gt?0:1];
             if(sheet==null){
                 sheet=car10Sheets[body.gt?0:1]=new Car10Sheet();sheet.Wipe();
@@ -43,7 +39,7 @@ namespace Amherst
                 sheet.ink.SetTexture("_BaseMap",sheet.picture);sheet.ink.SetColor("_BaseColor",Color.white);
                 sheet.ink.SetFloat("_Smoothness",.34f);sheet.ink.SetFloat("_Metallic",.2f);
             }
-            body.scratch.go.GetComponent<MeshRenderer>().sharedMaterial=sheet.ink;
+            return sheet.ink;
         }
         static float Car10Random(Car10Sheet s){
             unchecked{uint x=(uint)(++s.seed)*2654435761u;x^=x>>13;x*=1274126177u;x^=x>>16;return (x&0xffffff)/16777216f;}
@@ -115,7 +111,6 @@ namespace Amherst
         }
         // Worker thread. One hit or one stretch of scraping.
         void Car10Mark(Crash8Shape_ body,Crash8Blow blow){
-            if(!car10Scrapes)return;
             var s=car10Sheets[body.gt?0:1];
             if(s==null)return;
             var watch=System.Diagnostics.Stopwatch.StartNew();
@@ -176,12 +171,11 @@ namespace Amherst
             car10PaintWorst=Math.Max(car10PaintWorst,watch.Elapsed.TotalMilliseconds);
         }
         // Worker thread. The painted panels again, a hair proud, with the picture on them.
-        bool Car10Coat(Crash8Shape_ body){
-            if(!car10Scrapes)return false;
+        void Car10Coat(Crash8Shape_ body){
             var s=car10Sheets[body.gt?0:1];
             var layer=body.scratch;
             layer.Clear();
-            if(s==null)return true;
+            if(s==null)return;
             foreach(var part in body.parts){
                 if(!part.paint)continue;
                 s.map.Clear();
@@ -214,7 +208,6 @@ namespace Amherst
                     }
                 }
             }
-            return true;
         }
         // Main thread: send the picture to the GPU, at most one upload a step.
         bool Car10Upload(Crash8Shape_ body){

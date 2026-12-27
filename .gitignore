@@ -73,7 +73,6 @@
 /Assets/Resources/Afterhours/Cars/GTTrim.bytes
 /Assets/Resources/Afterhours/Cars/Parked.bytes
 /Assets/Resources/Afterhours/Cars/ParkedGT.bytes
-/Assets/Resources/Afterhours/Cars/Traffic.bytes
 /Assets/Resources/Afterhours/People/poses0.bytes
 /Assets/Resources/Afterhours/People/poses1.bytes
 /Assets/Resources/Afterhours/People/poses2.bytes
@@ -204,3 +203,7 @@
 /Assets/StreamingAssets/Amherst/groundedge.bin
 friends.local.json
 friends.local.json.meta
+
+# Local Asset Store art, restored by scripts/restore-store22.py. No GUID references.
+/Assets/Resources/Store22/
+/Assets/Resources/Store22.meta

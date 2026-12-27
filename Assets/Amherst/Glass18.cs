@@ -5,13 +5,12 @@ namespace Amherst
 {
     // One glass for shop fronts, hand-made buildings and the plain windows of the town (workspace issue 112):
     // Unity's Lit with the painted room behind it, Resources/Fx/Glass18.shadergraph and Glass18.hlsl.
-    // It replaces Shops12Glass, MarketGlass and TownPanes. Off: -gfxTune glass18=0.
     //
     // Only panes with a painted room get it, so it is opaque. A building the player can walk into has no painted
     // room behind its glass: that glass must not be added here and stays see-through URP Lit.
     //
-    // Many renderers share one glass material, so the material changes its shader in place and nobody has to be
-    // told. 'before' keeps the old look for the switch. Both go when the old look is deleted.
+    // Apply the shader in place. Other systems still update the original material settings
+    // through Old, so keep those writes separate from the shared glass shader.
     static class Glass18
     {
         // What stands behind the pane. The same numbers are in Glass18.hlsl.
@@ -22,22 +21,18 @@ namespace Amherst
         {
             public Material shown,before;
             public float kind;
-            public bool on,moves,shades;
-            public int queue;
         }
         static readonly List<Pane> panes=new List<Pane>();
         static Material template;
         static bool looked;
 
-        // True while the panes wear the new glass.
-        public static bool Shown=>New18.On(New18.Glass)&&Ready;
         static bool Ready{
             get{
                 if(!looked){
                     looked=true;
-                    template=Valley.Template(Name);
+                    template=Resources.Load<Material>("Fx/"+Name);
                     if(template!=null&&(template.shader.name!="Amherst/Fx/"+Name||!template.shader.isSupported))template=null;
-                    if(template==null)Debug.LogWarning("AMHERST glass18: no Glass18 shader in this build, the old glass stays");
+                    if(template==null)Debug.LogError("AMHERST glass18: Glass18 material missing or shader unsupported");
                 }
                 return template!=null;
             }
@@ -50,54 +45,41 @@ namespace Amherst
         }
         // Where the old look's own settings go: the material, or its copy while the new glass is on.
         public static Material Old(Material m){
-            foreach(var p in panes)if(p.shown==m)return p.on?p.before:m;
+            foreach(var p in panes)if(p.shown==m)return p.before!=null?p.before:m;
             return m;
         }
         // Once a frame and with every change of the sky, before anything is drawn.
         public static void Tick(){
-            bool on=Shown;
+            bool ready=Ready;
             for(int i=panes.Count-1;i>=0;i--){
                 var p=panes[i];
                 if(p.shown==null){
                     if(p.before!=null)Object.Destroy(p.before);
                     panes.RemoveAt(i);
-                }else if(p.on!=on)Change(p,on);
+                }else if(ready&&p.before==null)Change(p);
             }
             // The one setting for every room behind glass: its lamps are faint by day and full at night. They come up
             // with the light on the sidewalk (ShopDark in NightTown.cs). A global value, not one per material: a changed
             // material makes the bounced light read it again.
             float dark=Mathf.Max(NightRig.Ramp(.02f,.45f,Valley.Night),.6f*NightRig.Ramp(.7f,.95f,Valley.Dusk));
-            float lamps=Mathf.Lerp(G15.Get("glassDay18",.05f),G15.Get("glassNight18",1),dark);
+            float lamps=Mathf.Lerp(.05f,1,dark);
             Shader.SetGlobalVector(RoomId,new Vector4(lamps,dark,0,0));
             Shader.SetGlobalVector(TownId,Vector4.zero);       // NightDraw sets it while the lamps are on
         }
         // Plain town windows: how many are lit and how bright, 1 = white on screen.
         public static void TownWindows(float share,float light)=>Shader.SetGlobalVector(TownId,new Vector4(share,light,0,0));
 
-        static void Change(Pane p,bool on){
+        static void Change(Pane p){
             var m=p.shown;
-            if(on){
-                if(p.before==null)p.before=new Material(m);
-                else p.before.CopyPropertiesFromMaterial(m);
-                p.queue=m.renderQueue;
-                p.moves=m.GetShaderPassEnabled("MOTIONVECTORS");
-                p.shades=m.GetShaderPassEnabled("ShadowCaster");
-                m.shader=template.shader;
-                m.CopyPropertiesFromMaterial(template);
-                m.SetFloat(KindId,p.kind);
-                m.renderQueue=template.renderQueue;
-                m.SetShaderPassEnabled("MOTIONVECTORS",false);
-                // Shop and house panes lie on a wall that already casts the shadow. Town windows are the wall.
-                m.SetShaderPassEnabled("ShadowCaster",p.kind==Town);
-            }else{
-                m.shader=p.before.shader;
-                m.CopyPropertiesFromMaterial(p.before);
-                m.renderQueue=p.queue;
-                m.SetShaderPassEnabled("MOTIONVECTORS",p.moves);
-                m.SetShaderPassEnabled("ShadowCaster",p.shades);
-            }
+            p.before=new Material(m);
+            m.shader=template.shader;
+            m.CopyPropertiesFromMaterial(template);
+            m.SetFloat(KindId,p.kind);
+            m.renderQueue=template.renderQueue;
+            m.SetShaderPassEnabled("MOTIONVECTORS",false);
+            // Shop and house panes lie on a wall that already casts the shadow. Town windows are the wall.
+            m.SetShaderPassEnabled("ShadowCaster",p.kind==Town);
             m.enableInstancing=true;
-            p.on=on;
         }
     }
 }

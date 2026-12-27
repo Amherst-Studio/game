@@ -120,8 +120,8 @@ namespace Amherst
             float alreadyDeg = 0f;
             if (walking && toPlayer.sqrMagnitude < 25f && f.state != FolkState.Sitting)
             {
-                if (folk9Crowd && Mathf.Abs(toDeg) < 70f) alreadyDeg = toDeg * 0.7f;
-                else if (!folk9Crowd && Mathf.Abs(toDeg) < 75f) alreadyDeg = toDeg * 0.8f;
+                if (Mathf.Abs(toDeg) < 70f) alreadyDeg = toDeg * 0.7f;
+
             }
             float extra = wantDeg - alreadyDeg;
             if (Mathf.Abs(extra) > 0.5f)

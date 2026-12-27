@@ -743,7 +743,9 @@ namespace Amherst
             yield return Missions13DriveTo(to,near,allTheWay?9:11,allTheWay?600:60,thenWalk);
         }
         bool Missions13Shut(Vector2 p){
+            // A walker is not a point: keep a hand's breadth from the parked car, or a way round its corner is a way the walker cannot step.
             if(town.Blocked(p,.3f)||InParkedCar(p)||BridgeBarrier(p,.3f))return true;
+            if(InParkedCar(p+Vector2.right*.25f)||InParkedCar(p-Vector2.right*.25f)||InParkedCar(p+Vector2.up*.25f)||InParkedCar(p-Vector2.up*.25f))return true;
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
                 if(!a.here||a.kind==A13.Stuff.Person||k==missions13LoanActor)continue;
@@ -761,6 +763,14 @@ namespace Amherst
         }
         // The way round walls and cars that a person would see: half-metre squares, the likeliest first.
         List<Vector2> Missions13Path(Vector2 from,Vector2 to,float near,bool wheels=false,int budget=30000){
+            var found=new List<Vector2>[1];var search=Missions13Find(from,to,near,wheels,budget,found,false);
+            while(search.MoveNext()){}
+            return found[0];
+        }
+        // The same search, but with room for the game: a long one gives the frame back every 4 ms (at a frame rate that
+        // keeps a connection alive), where a search that finds no way would otherwise stop the game for seconds.
+        IEnumerator Missions13Find(Vector2 from,Vector2 to,float near,bool wheels,int budget,List<Vector2>[] result,bool slice){
+            var clock=System.Diagnostics.Stopwatch.StartNew();
             float Cell=wheels?1:.5f;
             var came=new Dictionary<Vector2Int,Vector2Int>();var cost=new Dictionary<Vector2Int,float>();
             var open=new SortedSet<(float rank,int x,int y)>();
@@ -768,6 +778,7 @@ namespace Amherst
             var start=Vector2Int.zero;came[start]=start;cost[start]=0;open.Add((0,0,0));
             Vector2Int end=start;bool found=false;int looked=0;
             while(open.Count>0&&!found&&looked++<budget){
+                if(slice&&clock.ElapsedMilliseconds>=4){yield return null;clock.Restart();}
                 var head=open.Min;open.Remove(head);
                 var i=new Vector2Int(head.x,head.y);
                 for(int dy=-1;dy<=1&&!found;dy++)for(int dx=-1;dx<=1;dx++){
@@ -789,10 +800,10 @@ namespace Amherst
                     if(left<=Mathf.Max(near-.2f,.4f)){end=j;found=true;break;}
                 }
             }
-            if(!found)return null;
+            if(!found){result[0]=null;yield break;}
             var path=new List<Vector2>();
             for(var i=end;i!=start;i=came[i])path.Add(At(i));
-            path.Reverse();return path;
+            path.Reverse();result[0]=path;
         }
         string Missions13Why(List<Vector2> path,int next){
             if(path==null||path.Count==0)return "";
@@ -803,8 +814,9 @@ namespace Amherst
         IEnumerator Missions13WalkTo(Vector2 to,float near){
             if(!walking||Vector2.Distance(player,to)<=near)yield break;
             float began=missions13ProbeClock,since=missions13ProbeClock;int next=0,tries=0,step=missions13.StepIndex;var was=player;
-            var path=Missions13Path(player,to,near,false,120000);
-            if(path==null){yield return Missions13Squeeze(to,near);path=Missions13Path(player,to,near);}
+            var found=new List<Vector2>[1];
+            yield return Missions13Find(player,to,near,false,120000,found,true);var path=found[0];
+            if(path==null){yield return Missions13Squeeze(to,near);yield return Missions13Find(player,to,near,false,30000,found,true);path=found[0];}
             if(path==null)Missions13Note($"no way on foot from {player} to within {near:F1} of {to}, step {step}, goal shut {Missions13Shut(to)}");
             while(walking&&path!=null&&next<path.Count&&Vector2.Distance(player,to)>near&&missions13ProbeClock-began<240){
                 // At a low frame rate a runner passes a point without ever coming close: those count too.
@@ -819,8 +831,8 @@ namespace Amherst
                 if(Vector2.Distance(player,was)>.5f){was=player;since=missions13ProbeClock;}
                 else if(missions13ProbeClock-since>1.5f){
                     if(++tries>4)break;
-                    path=Missions13Path(player,to,near,false,120000);next=0;
-                    if(path==null){Missions13LetGo();yield return Missions13Squeeze(to,near);path=Missions13Path(player,to,near,false,120000);}
+                    yield return Missions13Find(player,to,near,false,120000,found,true);path=found[0];next=0;
+                    if(path==null){Missions13LetGo();yield return Missions13Squeeze(to,near);yield return Missions13Find(player,to,near,false,120000,found,true);path=found[0];}
                     since=missions13ProbeClock;
                 }
             }
@@ -831,16 +843,19 @@ namespace Amherst
         // The walker may stand closer to a parked car than the route finder dares to (between two of
         // them, say). As a person would: steer out with the keys to the nearest spot with a way on.
         IEnumerator Missions13Squeeze(Vector2 to,float near){
-            var from=player;
+            var from=player;var found=new List<Vector2>[1];
             for(float r=.5f;r<=3;r+=.5f)for(int k=0;k<16;k++){
                 var q=from+Direction(k*Mathf.PI/8)*r;
-                if(Missions13Shut(q)||Missions13Path(q,to,near)==null)continue;
+                if(Missions13Shut(q))continue;
+                yield return Missions13Find(q,to,near,false,30000,found,true);
+                if(found[0]==null)continue;
                 float end=missions13ProbeClock+3;
                 while(walking&&Vector2.Distance(player,q)>.2f&&missions13ProbeClock<end){
                     heading=WorldData.Heading(q-player);Missions13Hold(Key.W,true);yield return null;
                 }
                 Missions13LetGo();
-                if(Missions13Path(player,to,near)!=null)yield break;
+                yield return Missions13Find(player,to,near,false,30000,found,true);
+                if(found[0]!=null)yield break;
             }
         }
         string Missions13Jam(Vector2 aim,float err){
@@ -848,14 +863,16 @@ namespace Amherst
             float car=999;foreach(var a in missions13Actors)if(a.here&&a.kind==A13.Stuff.Vehicle&&a.id!=missions13LoanActor)car=Mathf.Min(car,Vector2.Distance(a.at,player));
             return $", aim {aim} err {err:F2} speed {speed:F1} heading {heading:F2} town {town.Blocked(nose,.82f)} solidDrive {town.Blocked(player,.91f)} actorCar {car:F1} weather {weather} said \"{(Time.unscaledTime<toastUntil?toast:"")}\"";
         }
-        void Missions13Around(List<Vector2> path,Vector2 to,float near){
+        IEnumerator Missions13Around(List<Vector2> path,Vector2 to,float near){
             var from=path.Count>1?path[path.Count-2]:player;
             float d=Vector2.Distance(from,to);
             bool clear=true;
             for(float t=1;t<d&&clear;t+=1)clear=!Missions13CarShut(Vector2.Lerp(from,to,t/d));
-            if(clear||d>120)return;
-            var way=Missions13Path(from,to,Mathf.Max(2,near*.8f),true);
-            if(way==null){Missions13Note($"no way for the car from {from} to {to}");return;}
+            if(clear||d>120)yield break;
+            var found=new List<Vector2>[1];
+            yield return Missions13Find(from,to,Mathf.Max(2,near*.8f),true,30000,found,true);
+            var way=found[0];
+            if(way==null){Missions13Note($"no way for the car from {from} to {to}");yield break;}
             path.RemoveAt(path.Count-1);
             for(int i=2;i<way.Count;i+=3)path.Add(way[i]);
             path.Add(way.Count>0?way[way.Count-1]:to);
@@ -866,7 +883,7 @@ namespace Amherst
             missions13ProbeDrives++;
             var path=Vector2.Distance(player,to)>30?RouteBetween(player,to):new List<Vector2>();
             path.Add(to);
-            Missions13Around(path,to,near);
+            yield return Missions13Around(path,to,near);
             int next=0,stuck=0,step=missions13.StepIndex;var state=missions13.State;
             float began=missions13ProbeClock,since=missions13ProbeClock;var was=player;
             float best=Vector2.Distance(player,to);
@@ -914,7 +931,7 @@ namespace Amherst
                         while(missions13ProbeClock<end)yield return null;
                         Missions13LetGo();
                     }
-                    path=RouteBetween(player,to);path.Add(to);Missions13Around(path,to,near);next=0;
+                    path=RouteBetween(player,to);path.Add(to);yield return Missions13Around(path,to,near);next=0;
                     was=player;since=missions13ProbeClock;best=Vector2.Distance(player,to);
                 }
             }

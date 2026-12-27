@@ -6,7 +6,7 @@ namespace Amherst
     // Sidewalk tree pits (iron frame and soil) are baked into the landmark mesh,
     // but their trees are ordinary instances that the paving masks remove. Put
     // each tree back in its pit; where a building stands on the spot, hide the
-    // pit. -noTreePits restores the old behaviour, -pitProbe logs each pit.
+    // pit.
     public sealed partial class Neighborhood
     {
         sealed class TreePit{
@@ -39,7 +39,7 @@ namespace Amherst
                 if(known==null)pits.Add(new TreePit{at=at,top=mid.y});
                 else known.top=Mathf.Max(known.top,mid.y);
             }
-            if(pits==null||Valley.Has("-noTreePits"))return pits;
+            if(pits==null)return pits;
             foreach(var pit in pits)
                 foreach(var house in tile.houses)if(house.Contains(pit.at,.3f)){pit.covered=true;pit.fate="covered (building)";break;}
             foreach(var pit in pits){
@@ -86,7 +86,7 @@ namespace Amherst
         }
         // Before the wire trimming, so a restored tree is trimmed like any other.
         void RestoreTreePits(Block block,List<TreePit> pits){
-            if(pits==null||Valley.Has("-noTreePits"))return;
+            if(pits==null)return;
             foreach(var pit in pits){
                 if(pit.covered||!pit.planted||PitTree(block,pit)>=0)continue;
                 // Close to a wall the crown is drawn in.
@@ -95,7 +95,7 @@ namespace Amherst
             }
         }
         void SettleTreePits(Block block,List<TreePit> pits){
-            if(pits==null||Valley.Has("-noTreePits"))return;
+            if(pits==null)return;
             foreach(var pit in pits){
                 if(pit.covered)continue;
                 int i=PitTree(block,pit);
@@ -114,7 +114,7 @@ namespace Amherst
             }
         }
         static void PitReport(Block block,List<TreePit> pits){
-            if(pits==null||!Valley.Has("-pitProbe"))return;
+            if(pits==null||!Valley.Testing)return;
             int standing=0,covered=0;
             foreach(var pit in pits){
                 if(pit.covered)covered++;

@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
+using static UnityEngine.UIElements.UQueryExtensions;
+using UIT=UnityEngine.UIElements;
 using Object=UnityEngine.Object;
 
 // The Echo: one rare encounter. At night or in fog, at a wooded or lonely spot, the player
 // hears their own voice from between the trees and finds a figure that looks like them.
 // Part of the street encounters (Events16): they pay and keep the reputation, and like them it
-// runs for the player or the session host only. Off with -noecho17 (or -noevents). Probe: -echo17Probe.
+// runs for the player or the session host only. Off with -noevents. Probe: -echo17Probe.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -128,7 +129,7 @@ namespace Amherst
             if(activePerson==null||travelers==null)return null;
             if(echo17Rig==null||echo17Rig.body==null||echo17RigPerson!=traveler){
                 Echo17FigureDrop();
-                echo17Rig=new CastRig(traveler,root,travelers[traveler]);
+                echo17Rig=new CastRig(traveler,root);
                 echo17RigPerson=traveler;
             }
             var mine=activePerson.body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -157,29 +158,29 @@ namespace Amherst
         internal bool Echo17Stale=>echo17Rig!=null&&echo17RigPerson!=traveler;      // the player changed character
         internal void Echo17Pose(float idle,float stride,float walking,float running){
             if(echo17Rig==null||echo17Rig.body==null)return;
-            echo17Rig.idle.Apply(echo17Rig.joints,idle/echo17Rig.idle.duration);
-            if(walking>0)echo17Rig.walk.Apply(echo17Rig.joints,stride,walking);
-            if(running>0)echo17Rig.run.Apply(echo17Rig.joints,stride,running);
+            echo17Rig.idle.Apply(idle/echo17Rig.idle.duration);
+            if(walking>0)echo17Rig.walk.Apply(stride,walking);
+            if(running>0)echo17Rig.run.Apply(stride,running);
         }
         internal void Echo17FigureDrop(){
             if(echo17Rig!=null&&echo17Rig.body!=null)Object.Destroy(echo17Rig.body.gameObject);
             echo17Rig=null;echo17RigPerson=-1;
         }
 
-        // The row above the pause card (under it is the pad's CONTROLS button).
-        void Echo17Pause(Rect panel){
+        internal bool Echo17Tap(Cmd command)=>I1Tap(command);
+        internal bool Echo17Held(Cmd command)=>I1Held(command);
+
+        void Echo17Pause(){
             var host=Echo17Host.Live;
-            if(host==null||host.Faulted)return;
-            // Its own guard: whatever goes wrong here must not take the pause card with it.
-            var tint=GUI.color;
-            try{
-            var row=new Rect(panel.x,panel.y-48,panel.width,40);
-            Fill(row.x,row.y,row.width,row.height,Ink);
-            Text("Echo listens",row.x+42,row.y,190,40,19,Milk,bold);
-            Text(host.Echo17WillAsk?"The Echo will ask you the next time it comes.":"Your microphone, only for the Echo. Nothing is saved or sent.",row.x+222,row.y,400,40,14,Muted);
-            if(Button(host.Echo17Listens?"ON":"OFF",new Rect(row.x+row.width-150,row.y+5,106,30),host.Echo17Listens))
-                host.Echo17Switch();
-            }catch(System.Exception e){GUI.color=tint;host.Echo17Fail(e);}
+            bool visible=host!=null&&!host.Faulted;
+            string Caption()=>host.Echo17WillAsk?"ECHO MICROPHONE · ASK NEXT TIME":host.Echo17Listens?"ECHO MICROPHONE · ON":"ECHO MICROPHONE · OFF";
+            UnityEngine.UIElements.Button button=null;
+            button=I2Bind("echo-mic",()=>{
+                if(host==null||host.Faulted)return;
+                try{host.Echo17Switch();button.text=Caption();}
+                catch(System.Exception e){host.Echo17Fail(e);button.SetEnabled(false);}
+            },visible);
+            if(visible)button.text=Caption();
         }
     }
 
@@ -199,17 +200,19 @@ namespace Amherst
                     var p=new Vector2(m.m03,-m.m23);
                     if((p-mid).sqrMagnitude>radius*radius)continue;
                     float wide,high,from=0;
-                    if(tree.model13!=0){
-                        int k=Index13(tree.model13);
-                        var model=flora[k];
-                        bool crowned=IsTree13(k);
-                        var pose=crowned?TreePose13(k,tree.species,m):ShrubPose13(k,tree.species>=18?3+tree.species-18:tree.species%3,m);
-                        float breadth=Mathf.Sqrt(pose.m00*pose.m00+pose.m20*pose.m20),tall=Mathf.Sqrt(pose.m01*pose.m01+pose.m11*pose.m11+pose.m21*pose.m21);
-                        high=model.height*tall;
+                    if(tree.model13!=0&&plants13&&kinds18!=null){
+                        bool crowned=tree.model13<=Trees13;
+                        int k=crowned?Which18(tree.model13,m.m03,m.m23):tree.model13-Hedge13+Shrubs18;
+                        var model=kinds18[k];
+                        if(!crowned&&tree.species<18)m.m13+=.06f;
+                        var pose=crowned?Pose18(k,tree.species,tree.treeWell,m,out high)
+                            :ShrubPose18(tree.model13,tree.species>=18?3+tree.species-18:tree.species%3,m,out high);
+                        float breadth=Mathf.Sqrt(pose.m00*pose.m00+pose.m20*pose.m20);
+                        m.m13=pose.m13;
                         wide=(model.width>0?model.width:model.height*.6f)*breadth*.4f;
                         if(crowned){
                             // A tall broadleaf tree has its leaves over the line of sight.
-                            if(model.conifer){from=.5f;wide*=.7f;}
+                            if(tree.model13>=7){from=.5f;wide*=.7f;}
                             else if(high<7){from=high*.2f;wide*=.75f;}
                             else continue;
                         }
@@ -378,7 +381,6 @@ namespace Amherst
         const float Read=.5f;
         float askSeen;
         int askFrame=-10,signFrame=-10,openFrame=-10;
-        GUIStyle style;
         Font normal,bold;
         // The search for a place, a few microseconds a frame, and what stands round the figure.
         const float Slice=.13f,Enough=.75f;
@@ -408,8 +410,6 @@ namespace Amherst
         internal string Chosen="",WorstAt="";
         string phase="";
 
-        static readonly Color Ink=new Color(.045f,.092f,.136f,.95f),Milk=new Color(1,.956f,.838f),Gold=new Color(1,.745f,.234f),
-            Mint=new Color(.34f,.906f,.814f),Muted=new Color(.68f,.765f,.77f),Glass=new Color(.025f,.055f,.082f,.82f);
 
         // For the probe.
         internal Echo17Stage Stage=>stage;
@@ -442,7 +442,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot(){
             if(live!=null||Valley.Headless)return;
-            if(!Wanted(Valley.Has,Valley.Testing,Valley.Off("echo17")||Valley.Off("events"),out bool probe))return;
+            if(!Wanted(Valley.Has,Valley.Testing,Events16Host.Events16Disabled,out bool probe))return;
             var go=new GameObject("The Echo");
             DontDestroyOnLoad(go);
             live=go.AddComponent<Echo17Host>();
@@ -462,7 +462,10 @@ namespace Amherst
             bold=Resources.Load<Font>("barlow800");
             if(!Valley.Testing){
                 mic=new Echo17RealMic();      // a test never gets a real one
-                if(PlayerPrefs.HasKey(SaveKey))try{JsonUtility.FromJsonOverwrite(PlayerPrefs.GetString(SaveKey),saved);}catch(Exception){}
+                // Never import a microphone decision from a legacy profile.
+                string json=Homecoming.U4Save.Get(SaveKey);
+                if(!string.IsNullOrEmpty(json))try{saved=JsonUtility.FromJson<Saved>(json)??new Saved();}
+                catch(ArgumentException){saved=new Saved();}
             }
             ears=new Echo17Ears(Echo17Sound.Rate);
         }
@@ -470,8 +473,8 @@ namespace Amherst
         void Save(){
             if(probeBreakSave)throw new InvalidOperationException("probe: the save fails");
             if(Valley.Testing)return;
-            PlayerPrefs.SetString(SaveKey,JsonUtility.ToJson(saved));      // flags and numbers only
-            PlayerPrefs.Save();
+            Homecoming.U4Save.Set(SaveKey,JsonUtility.ToJson(saved));      // flags and numbers only
+            Homecoming.U4Save.Flush();
         }
 
         // The answer on the question card. Nothing else ever says yes.
@@ -509,9 +512,10 @@ namespace Amherst
             try{Tick();}catch(Exception e){Fail(e);}
         }
         void LateUpdate(){
-            if(fault||game==null)return;
-            try{Late();}catch(Exception e){Fail(e);}
+            if(fault||game==null){HideOverlay();return;}
+            try{Late();Draw();}catch(Exception e){Fail(e);}
         }
+        void OnDisable(){HideOverlay();Echo17Silence();}
         void OnApplicationFocus(bool focus){if(!focus&&!probe)Echo17Silence();}
         void OnApplicationPause(bool pause){if(pause)Echo17Silence();}
         void OnApplicationQuit(){quitting=true;Echo17Silence();}
@@ -527,6 +531,7 @@ namespace Amherst
         internal void Echo17Fail(Exception e)=>Fail(e);
         void Fail(Exception e){
             fault=true;
+            HideOverlay();
             Valley.Disable("echo17",e.GetType().Name+": "+e.Message);
             Debug.LogException(e);
             try{End("fault");}catch(Exception){}
@@ -1305,6 +1310,8 @@ namespace Amherst
                 if(copy||clip!=null&&(voice==null||!voice.isPlaying))DropSound();
             }
             if(!want){Release();return;}
+            if(!overlay)BuildOverlay();
+            if(!OverlayReady){Release();return;}
             // No open microphone without its sign: if that has not been drawn, close it.
             if(listening&&!SignShown&&Time.frameCount>openFrame+2){Lost();return;}
             if(!listening){
@@ -1352,7 +1359,7 @@ namespace Amherst
         // What there is to imitate without a microphone: the horn's rhythm and the footsteps.
         void Record(){
             if(Valley.Paused)return;
-            if(!game.Events16Walking&&game.Events16Tap(Key.E)){
+            if(!game.Events16Walking&&game.Echo17Tap(Cmd.Interact)){
                 if(horns.Count>0&&Time.unscaledTime-hornClock>3)horns.Clear();
                 hornClock=Time.unscaledTime;
                 if(horns.Count>=8)horns.RemoveAt(0);
@@ -1369,14 +1376,14 @@ namespace Amherst
         // held since before, and let go now, says nothing. Both at once is "Not now".
         bool free1,free2;
         void Answer(){
-            if(!asking||askSeen<Read||game.Echo17Covered)return;
-            bool one=game.Events16Tap(Key.Digit1),two=game.Events16Tap(Key.Digit2);
+            if(!asking||askSeen<Read||!OverlayReady||game.Echo17Covered||game.Echo17OtherQuestion)return;
+            bool one=game.Echo17Tap(Cmd.Answer1),two=game.Echo17Tap(Cmd.Answer2);
             if(probe&&(one||two))Debug.Log("AMHERST echo17 probe: keys "+one+" "+two+", anew "+free1+" "+free2+", card seen "+askSeen.ToString("0.00")+" s, frame "+Time.frameCount);
             if(two&&(free2||one&&free1)){Echo17Listen(false);return;}
             if(one&&!two&&free1){Echo17Listen(true);return;}
-            var aim=Pad16.Host!=null?Pad16.Host.Pad16WheelAim():Key.None;
-            free1|=!one&&!game.Events16Held(Key.Digit1)&&aim!=Key.Digit1;
-            free2|=!two&&!game.Events16Held(Key.Digit2)&&aim!=Key.Digit2;
+            var aim=Pad16.Host!=null?Pad16.Host.Pad16WheelAim():Cmd.None;
+            free1|=!one&&!game.Echo17Held(Cmd.Answer1)&&aim!=Cmd.Answer1;
+            free2|=!two&&!game.Echo17Held(Cmd.Answer2)&&aim!=Cmd.Answer2;
         }
 
         void Late(){
@@ -1407,8 +1414,8 @@ namespace Amherst
                 keepsake=new GameObject("Echo17 cassette");
                 keepsake.transform.SetParent(root,false);
                 Box(new Vector3(0,.018f,0),new Vector3(.2f,.036f,.128f),Paint(new Color(.07f,.065f,.06f),false));
-                Box(new Vector3(0,.038f,.012f),new Vector3(.15f,.004f,.062f),Paint(Gold,true));
-                var reel=Paint(Milk,false);
+                Box(new Vector3(0,.038f,.012f),new Vector3(.15f,.004f,.062f),Paint(new Color(1,.745f,.234f),true));
+                var reel=Paint(new Color(1,.956f,.838f),false);
                 Box(new Vector3(-.038f,.042f,.012f),new Vector3(.028f,.004f,.028f),reel);
                 Box(new Vector3(.038f,.042f,.012f),new Vector3(.028f,.004f,.028f),reel);
             }
@@ -1429,15 +1436,7 @@ namespace Amherst
         }
 
         string HintText()=>Pad16.UsingPad?"Take its picture (LB wheel: Postcard), or stand still and say nothing."
-            :"Take its picture (P), or stand still and say nothing.";
-
-        void Fill(float x,float y,float w,float h,Color c){
-            GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
-        }
-        void Text(string s,float x,float y,float w,float h,int size,Color color,Font font,TextAnchor align=TextAnchor.MiddleLeft){
-            style.font=font??normal;style.fontSize=size;style.alignment=align;style.normal.textColor=color;style.wordWrap=true;
-            GUI.Label(new Rect(x,y,w,h),s,style);
-        }
+            :"Take its picture ("+Actions.Label(Cmd.Postcard,"P")+"), or stand still and say nothing.";
 
         // Where the caption's top edge goes: under the mission card's line at the top, or at the bottom when
         // up there it would lie over the figure (uphill from the player, or close before their own eyes).
@@ -1456,76 +1455,101 @@ namespace Amherst
             return captionDown?bottom:top;
         }
 
-        // A small microphone: capsule, cradle, stem and foot.
-        void MicSign(float x,float y){
-            Fill(x-19,y-4,38,38,Glass);
-            Fill(x-4,y+2,8,17,Gold);
-            Fill(x-9,y+12,2,10,Gold);Fill(x+7,y+12,2,10,Gold);Fill(x-9,y+21,18,2,Gold);
-            Fill(x-1,y+23,2,5,Gold);Fill(x-6,y+28,12,2,Gold);
+        // One retained overlay on the menu panel. Only the consent card receives pointer events.
+        UIT.UIDocument overlay;
+        UIT.VisualElement sign,caption,card,question;
+        UIT.Label speaker,words,tip,first,second,padHelp,yes,no;
+        static void Show(UIT.VisualElement item,bool show){
+            item.style.display=show?UIT.DisplayStyle.Flex:UIT.DisplayStyle.None;
         }
-
-        void OnGUI(){
-            if(fault||game==null||Event.current==null)return;
-            var matrix=GUI.matrix;
-            try{Draw();}catch(Exception e){GUI.color=Color.white;Fail(e);}
-            GUI.matrix=matrix;
+        void BuildOverlay(){
+            var panel=Resources.Load<UIT.PanelSettings>("AmherstPanel");
+            var layout=Resources.Load<UIT.VisualTreeAsset>("Echo17Overlay");
+            if(!panel||!panel.themeStyleSheet||!layout||!normal||!bold)throw new InvalidOperationException("Missing Echo overlay, panel or fonts");
+            var go=new GameObject("Echo overlay");
+            go.SetActive(false);
+            go.transform.SetParent(transform,false);
+            overlay=go.AddComponent<UIT.UIDocument>();
+            overlay.panelSettings=panel;
+            overlay.visualTreeAsset=layout;
+            go.SetActive(true);
+            var view=overlay.rootVisualElement;
+            view.pickingMode=UIT.PickingMode.Ignore;
+            sign=view.Q("echo-sign");
+            caption=view.Q("echo-caption");
+            speaker=view.Q<UIT.Label>("echo-speaker");
+            words=view.Q<UIT.Label>("echo-words");
+            tip=view.Q<UIT.Label>("echo-tip");
+            card=view.Q("echo-card");
+            first=view.Q<UIT.Label>("echo-first");
+            second=view.Q<UIT.Label>("echo-second");
+            question=view.Q("echo-question");
+            padHelp=view.Q<UIT.Label>("echo-pad");
+            yes=view.Q<UIT.Label>("echo-yes");
+            no=view.Q<UIT.Label>("echo-no");
+            question.RegisterCallback<UIT.PointerDownEvent>(e=>{
+                if(!e.isPrimary||e.button!=0)return;
+                Clicked(EventType.MouseDown,e.button,e.position);
+                if(press!=0)UIT.PointerCaptureHelper.CapturePointer(question,e.pointerId);
+            });
+            question.RegisterCallback<UIT.PointerMoveEvent>(e=>{
+                if(e.isPrimary&&press!=0)Clicked(EventType.MouseDrag,0,e.position);
+            });
+            question.RegisterCallback<UIT.PointerUpEvent>(e=>{
+                if(!e.isPrimary||e.button!=0)return;
+                try{Clicked(EventType.MouseUp,e.button,e.position);}
+                catch(Exception error){Fail(error);}
+                finally{UIT.PointerCaptureHelper.ReleasePointer(question,e.pointerId);}
+            });
+            question.RegisterCallback<UIT.PointerCaptureOutEvent>(e=>press=0);
+            question.RegisterCallback<UIT.PointerCancelEvent>(e=>press=0);
+            HideOverlay();
         }
+        void HideOverlay(){
+            press=0;askFrame=-10;
+            if(question==null)return;
+            Show(sign,false);Show(caption,false);Show(card,false);Show(question,false);
+        }
+        bool OverlayReady=>overlay&&overlay.isActiveAndEnabled&&overlay.rootVisualElement?.panel!=null
+            &&sign?.panel!=null&&overlay.rootVisualElement.resolvedStyle.width>0&&overlay.rootVisualElement.resolvedStyle.height>0;
         void Draw(){
             if(probeBreakDraw)throw new InvalidOperationException("probe: the screen text fails");
-            var kind=Event.current.type;
-            if(kind!=EventType.Repaint&&kind!=EventType.MouseDown&&kind!=EventType.MouseDrag&&kind!=EventType.MouseUp)return;
-            // A clean frame has no sign on it, so it has no open microphone either.
-            if(game.Events16Clean){Release();return;}
-            if(!listening&&(stage==Echo17Stage.Off&&cardLeft<=0||Valley.Page!=0))return;
-            style??=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
-            float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-            float W=Screen.width/scale,H=Screen.height/scale;
-            GUI.depth=-50;      // over the map labels, under the pad's wheel
-            var keep=GUI.matrix;
-            GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-            if(listening){MicSign(W*.5f,16);signFrame=Time.frameCount;}
-            if(Valley.Page==0){
-                if(lineLeft>0||stage==Echo17Stage.Facing){
-                    float x=W*.5f-290;
-                    bool hint=stage==Echo17Stage.Facing;
-                    bool said=lineLeft>0;
-                    float high=!said?30:hint?100:72;      // with nothing said, only as high as the hint
-                    float low=Caption(x,high,H,scale)+78;
-                    Fill(x,low-78,580,high,Glass);
-                    Fill(x,low-78,3,high,Mint);
-                    if(said){
-                        Text(who,x+16,low-74,548,20,13,Mint,bold);
-                        Text(line,x+16,low-52,548,40,16,Milk,normal);
-                    }
-                    if(hint)Text(Pad16.Text(HintText()),x+16,said?low-8:low-76,556,26,14,Gold,bold);
-                }
-                if(cardLeft>0){
-                    float x=W*.5f-230,y=110;
-                    Fill(x,y,460,100,Ink);
-                    Fill(x,y,460,3,Gold);
-                    Text("The Echo",x,y+8,460,32,24,Gold,bold,TextAnchor.MiddleCenter);
-                    Text(card1,x,y+42,460,24,16,Milk,bold,TextAnchor.MiddleCenter);
-                    Text(card2,x,y+68,460,22,14,Muted,normal,TextAnchor.MiddleCenter);
-                }
-                if(asking&&!game.Echo17Covered&&!game.Echo17OtherQuestion){
-                    askFrame=Time.frameCount;
-                    float x=W*.5f-290,y=92;
-                    Fill(x,y,580,158,Ink);
-                    Fill(x,y,580,3,Gold);
-                    Text("The Echo",x+22,y+10,536,30,22,Gold,bold);
-                    Text("Let the Echo use your microphone? It keeps a few seconds in memory while you play. Nothing is saved or sent.",x+22,y+42,536,48,15,Milk,normal);
-                    var yes=new Rect(x+22,y+96,160,34);var no=new Rect(x+196,y+96,160,34);
-                    Fill(yes.x,yes.y,yes.width,yes.height,Gold);
-                    Text("1   Yes",yes.x,yes.y,yes.width,yes.height,16,Ink,bold,TextAnchor.MiddleCenter);
-                    Fill(no.x,no.y,no.width,no.height,new Color(.16f,.232f,.26f));
-                    Text("2   Not now",no.x,no.y,no.width,no.height,16,Milk,bold,TextAnchor.MiddleCenter);
-                    if(Pad16.UsingPad)Text("LB + stick: Answer 1 or 2",x+372,y+96,190,34,13,Mint,bold);
-                    Text("It can be changed under the pause card at any time.",x+22,y+134,536,18,12,Muted,normal);
-                    YesBox=yes;NoBox=no;boxScale=scale;
-                    if(Clicked(Event.current.type,Event.current.button,Event.current.mousePosition))Event.current.Use();
-                }
+            if(game.Events16Clean||game.Echo17Window){Release();HideOverlay();return;}
+            if(!listening&&stage==Echo17Stage.Off&&cardLeft<=0){HideOverlay();return;}
+            if(!overlay)BuildOverlay();
+            if(!OverlayReady){Release();HideOverlay();return;}
+            var bounds=overlay.rootVisualElement.resolvedStyle;
+            float W=bounds.width,H=bounds.height,x=W*.5f-290,scale=Screen.width/W;
+            Show(sign,listening);
+            if(listening){
+                sign.style.left=W*.5f-19;
+                if(sign.resolvedStyle.display==UIT.DisplayStyle.Flex&&sign.visible&&sign.worldBound.width>0&&sign.worldBound.height>0)
+                    signFrame=Time.frameCount;
             }
-            GUI.matrix=keep;
+            bool said=lineLeft>0,hint=stage==Echo17Stage.Facing;
+            Show(caption,said||hint);
+            if(said||hint){
+                float high=!said?30:hint?100:72;
+                caption.style.left=x;caption.style.top=Caption(x,high,H,scale);
+                caption.style.height=high;
+                Show(speaker,said);Show(words,said);Show(tip,hint);
+                if(said){speaker.text=who;words.text=line;}
+                if(hint){tip.style.top=said?70:2;tip.text=Pad16.Text(HintText());}
+            }
+            Show(card,cardLeft>0);
+            if(cardLeft>0){card.style.left=W*.5f-230;first.text=card1;second.text=card2;}
+            bool show=asking&&!game.Echo17Covered&&!game.Echo17OtherQuestion;
+            Show(question,show);
+            if(!show){press=0;askFrame=-10;return;}
+            question.style.left=x;
+            Show(padHelp,Pad16.UsingPad);
+            if(askFrame<Time.frameCount-1){
+                yes.text=Actions.Label(Cmd.Answer1,"1")+"   Yes";
+                no.text=Actions.Label(Cmd.Answer2,"2")+"   Not now";
+            }
+            YesBox=yes.worldBound;NoBox=no.worldBound;
+            if(!(YesBox.width>0&&NoBox.width>0&&YesBox.height>0&&NoBox.height>0))return;
+            boxScale=scale;askFrame=Time.frameCount;
         }
 
         // A click: the left button, down and up in the same box, hardly moved, on a card that has been up for
@@ -1534,7 +1558,9 @@ namespace Amherst
         float boxScale=1;
         Vector2 pressAt;
         internal bool Clicked(EventType type,int button,Vector2 at){
-            if(!asking)return false;
+            if(!asking||fault||game==null||!OverlayReady||game.Echo17Covered||game.Echo17OtherQuestion||askFrame<Time.frameCount-1){
+                press=0;return false;
+            }
             int box=YesBox.Contains(at)?1:NoBox.Contains(at)?2:0;
             bool moved=(at-pressAt).magnitude*boxScale>=14;
             if(type==EventType.MouseDown){if(button==0){press=askSeen>=Read?box:0;pressAt=at;}}

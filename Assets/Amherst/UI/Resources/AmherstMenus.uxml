@@ -1,0 +1,27 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="shade">
+        <ui:VisualElement name="pause" class="card">
+            <ui:Label text="Amherst" class="title" />
+            <ui:Label name="pause-hint" class="hint" />
+            <ui:Button name="graphics-link" text="GRAPHICS" />
+            <ui:Button name="coop-link" />
+            <ui:Button name="leave" text="LEAVE THE ACTIVITY" />
+            <ui:VisualElement name="shortcuts" />
+            <ui:Button name="resume" text="RESUME" class="primary" />
+            <ui:Button name="journal" text="JOURNAL" />
+            <ui:Button name="quit" text="SAVE AND QUIT" />
+            <ui:Label name="sources" class="credit" />
+            <ui:Label name="models" class="credit" />
+            <ui:Button name="echo-mic" />
+            <ui:Button name="controls" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="graphics" class="card">
+            <ui:Label text="Graphics" class="title" />
+            <ui:Label name="graphics-hint" class="hint" />
+            <ui:VisualElement name="options" />
+            <ui:Label name="timings" />
+            <ui:Button name="back" text="BACK" class="primary" />
+            <ui:Button name="best" text="BEST FOR THIS COMPUTER" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

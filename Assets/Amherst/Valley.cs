@@ -26,6 +26,7 @@ namespace Amherst
         static readonly string[] args=Environment.GetCommandLineArgs();
         static readonly bool[] systemOff=new bool[SystemCount];
         static readonly Dictionary<string,bool> named=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);
+        static readonly HashSet<string> t1Failures=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         static float quality=1;
 
         // True under -amherstTest: scripted input, no saves. New systems must stay deterministic.
@@ -66,9 +67,11 @@ namespace Amherst
             if(index<0)named[system]=off;
             return off;
         }
+        public static bool Failed(string name)=>t1Failures.Contains(name);
         // Turn a system or feature off for the rest of the run and log "AMHERST <name> disabled: <reason>" once.
         public static void Disable(string system,string reason){
             if(string.IsNullOrEmpty(system))return;
+            t1Failures.Add(system);
             int index=Array.FindIndex(SystemNames,n=>string.Equals(n,system,StringComparison.OrdinalIgnoreCase));
             bool already=index>=0?systemOff[index]:named.TryGetValue(system,out bool off)&&off;
             if(index>=0)systemOff[index]=true;else named[system]=true;
@@ -264,8 +267,8 @@ namespace Amherst
         // Largest number of moving cars the spawner may keep. 6 is the original game; scale it with Quality.
         public static int TrafficCap=6;
         // Fleet body sizes by shape. Nominal until the traffic builder writes the real ones.
-        public static readonly float[] CarLength={4.6f,4.7f,4.5f,5.06f,4.8f,4.6f};
-        public static readonly float[] CarWidth={1.85f,1.86f,1.8f,1.98f,1.9f,1.84f};
+        public static readonly float[] CarLength=new float[Cars18.Count];
+        public static readonly float[] CarWidth=new float[Cars18.Count];
         public struct Walker {
             public Vector3 pos;      // world position at the feet
             public Vector2 map,vel;  // map position and velocity (m/s)

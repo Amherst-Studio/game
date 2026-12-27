@@ -1,0 +1,128 @@
+:root {
+    --ink: rgba(11,23,35,0.95);
+    --milk: rgb(255,244,214);
+    --gold: rgb(255,190,60);
+    --mint: rgb(87,231,208);
+    --muted: rgb(173,195,196);
+    --glass: rgba(6,14,21,0.82);
+    --slate: rgb(41,59,66);
+    --rule: rgba(102,128,153,0.27);
+    --regular: resource("barlow600");
+    --heavy: resource("barlow800");
+    --script: resource("yellowtail400");
+    --heading: 65px;
+    --subheading: 56px;
+    --copy: 20px;
+    --body: 17px;
+    --action: 16px;
+    --caption: 15px;
+    --credit: 13px;
+    --fine: 12px;
+}
+
+#shade {
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--glass);
+}
+.card { width: 788px; height: 594px; background-color: var(--ink); }
+#graphics { height: 624px; }
+.card Label, .card Button {
+    position: absolute;
+    margin: 0; padding: 0;
+    -unity-font-definition: initial;
+    -unity-font: var(--regular);
+    -unity-font-style: normal;
+    -unity-text-align: middle-left;
+    font-size: var(--body);
+    color: var(--milk);
+}
+.card .title { left: 42px; top: 8px; height: 95px; -unity-font: var(--script); font-size: var(--heading); color: var(--gold); }
+#graphics .title { top: 4px; height: 84px; font-size: var(--subheading); }
+.card .hint { right: 41px; top: 40px; height: 37px; color: var(--muted); -unity-font: var(--heavy); }
+#graphics-hint { top: 34px; }
+.card Button {
+    background-image: none;
+    background-color: var(--slate);
+    border-width: 0; border-radius: 0;
+    -unity-font: var(--heavy);
+    -unity-text-align: middle-center;
+    font-size: var(--action);
+    top: 485px; height: 48px;
+}
+.card Button.primary { background-color: var(--gold); color: var(--ink); }
+.card Button:hover, .card Button:active { background-color: var(--milk); color: var(--ink); }
+.card Button:focus { border-width: 2px; border-color: var(--mint); }
+#resume { left: 44px; width: 209px; }
+#journal { left: 270px; width: 235px; }
+#quit { left: 522px; width: 223px; }
+#graphics-link, #coop-link { left: 292px; width: 176px; height: 38px; top: 10px; }
+#coop-link { top: 54px; }
+#leave { left: 530px; top: 6px; width: 226px; height: 30px; }
+/* Focus outline for the controls entry still painted by Pad16. */
+#echo-mic { top: -46px; left: 200px; width: 388px; height: 40px; }
+#controls { top: 603px; left: 291px; width: 206px; height: 42px; background-color: transparent; }
+.card .credit { left: 18px; width: 752px; color: var(--muted); -unity-text-align: middle-center; }
+#sources { top: 539px; height: 24px; font-size: var(--credit); }
+#models { top: 561px; height: 23px; font-size: var(--fine); }
+#shortcuts, #options { position: absolute; top: 101px; left: 42px; width: 705px; }
+.shortcut, .option { height: 41px; border-top-width: 1px; border-top-color: var(--rule); }
+.shortcut Label { left: 291px; height: 40px; font-size: var(--copy); }
+.shortcut .key { left: 3px; color: var(--mint); -unity-font: var(--heavy); font-size: var(--body); }
+
+#options { top: 92px; border-bottom-width: 1px; border-bottom-color: var(--rule); }
+.option { height: 32px; }
+.option Label { left: 3px; height: 31px; }
+.option .value { left: 388px; width: 270px; color: var(--mint); -unity-font: var(--heavy); -unity-text-align: middle-center; }
+.fixed Label { color: var(--muted); }
+.fixed .value { font-size: var(--action); -unity-font: var(--regular); }
+.option Button { left: 350px; top: 2px; width: 34px; height: 26px; }
+.option Button.next { left: 662px; }
+#timings { left: 18px; top: 514px; width: 752px; height: 26px; -unity-text-align: middle-center; font-size: var(--caption); color: var(--gold); -unity-font: var(--heavy); }
+#back, #best { top: 568px; height: 42px; left: 44px; width: 209px; }
+#best { left: 270px; width: 287px; }
+
+.echo {
+    position: absolute;
+    display: none;
+    background-color: var(--ink);
+}
+.echo Label {
+    position: absolute;
+    margin: 0; padding: 0;
+    -unity-font-definition: initial;
+    -unity-font: var(--heavy);
+    -unity-font-style: normal;
+    -unity-text-align: middle-left;
+    white-space: normal;
+    font-size: var(--action);
+    color: var(--milk);
+}
+#echo-sign { top: 12px; width: 38px; height: 38px; background-color: var(--glass); }
+#echo-sign > VisualElement { position: absolute; background-color: var(--gold); }
+#echo-capsule { left: 15px; top: 6px; width: 8px; height: 17px; }
+#echo-left { left: 10px; top: 16px; width: 2px; height: 10px; }
+#echo-right { left: 26px; top: 16px; width: 2px; height: 10px; }
+#echo-bar { left: 10px; top: 25px; width: 18px; height: 2px; }
+#echo-stem { left: 18px; top: 27px; width: 2px; height: 5px; }
+#echo-foot { left: 13px; top: 32px; width: 12px; height: 2px; }
+#echo-caption { width: 580px; background-color: var(--glass); border-left-width: 3px; border-left-color: var(--mint); }
+#echo-speaker { left: 13px; top: 4px; width: 548px; height: 20px; font-size: var(--credit); color: var(--mint); }
+#echo-words { left: 13px; top: 26px; width: 548px; height: 40px; -unity-font: var(--regular); }
+#echo-tip { left: 13px; width: 556px; height: 26px; font-size: 14px; color: var(--gold); }
+#echo-card, #echo-question { border-top-width: 3px; border-top-color: var(--gold); }
+#echo-card { top: 110px; width: 460px; height: 100px; }
+#echo-card Label { width: 100%; -unity-text-align: middle-center; }
+#echo-title { top: 5px; height: 32px; font-size: 24px; color: var(--gold); }
+#echo-first { top: 39px; height: 24px; }
+#echo-second { top: 65px; height: 22px; font-size: 14px; color: var(--muted); -unity-font: var(--regular); }
+#echo-question { top: 92px; width: 580px; height: 158px; }
+#echo-heading { left: 22px; top: 7px; width: 536px; height: 30px; font-size: 22px; color: var(--gold); }
+#echo-prompt { left: 22px; top: 39px; width: 536px; height: 48px; font-size: var(--caption); -unity-font: var(--regular); }
+#echo-yes, #echo-no { top: 93px; width: 160px; height: 34px; -unity-text-align: middle-center; }
+#echo-yes { left: 22px; background-color: var(--gold); color: var(--ink); }
+#echo-no { left: 196px; background-color: var(--slate); }
+#echo-pad { left: 372px; top: 93px; width: 190px; height: 34px; font-size: var(--credit); color: var(--mint); }
+#echo-help { left: 22px; top: 131px; width: 536px; height: 18px; font-size: var(--fine); color: var(--muted); -unity-font: var(--regular); }
