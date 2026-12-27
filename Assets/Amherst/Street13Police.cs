@@ -165,7 +165,7 @@ namespace Amherst
             var axles=town.Axles18(Street13PoliceType);
             foreach(var c in street13Cops)if(c.on){
                 var pose=Matrix4x4.TRS(c.at,c.turn,Vector3.one);
-                c.motion.Step(in pose,axles.z-axles.w,Valley.Dt);Neighborhood.Motion18Give(in pose,in c.motion);
+                c.motion.lean=Homecoming.Lean20Shape(Street13PoliceType);c.motion.Step(in pose,axles.z-axles.w,Valley.Dt);Neighborhood.Motion18Give(in pose,in c.motion);
                 town.passing.Add(new Neighborhood.PassingCar{type=Street13PoliceType,paint=0,travel=c.travel,pose=pose});
             }
         }
