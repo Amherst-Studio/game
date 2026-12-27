@@ -49,6 +49,7 @@ namespace Amherst
                 chassis.linearVelocity=chassis.angularVelocity=Vector3.zero;
                 chassis.isKinematic=true;chassis.gameObject.SetActive(false);
             }
+            p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
             Drive10Rest();
             motoring=braking=false;bankedTime=steerDegrees=steering=throttle=reverseDelay=0;
         }
@@ -123,13 +124,26 @@ namespace Amherst
             float bleed=Mathf.InverseLerp(grip.extremumSlip*.9f,grip.asymptoteSlip,slip);
             return Mathf.Min(demand,capacity)*Mathf.SmoothStep(1,0,bleed);
         }
-        float p1Gas,p1Turn,p1Along;
-        bool p1Hand,p1Driving,p1Idle;
+        // Keep each press until one step consumes it. A held control then uses
+        // the latest frame sample, including on subsequent steps in that frame.
+        sealed class P1Control {
+            readonly System.Collections.Generic.Queue<float> presses=new System.Collections.Generic.Queue<float>();
+            float held;
+            public void Sample(float value,bool pulse){
+                if(value!=0&&(pulse||held*value<=0))presses.Enqueue(value);
+                held=pulse?0:value;
+            }
+            public float Take()=>presses.Count>0?presses.Dequeue():held;
+            public void Clear(){held=0;presses.Clear();}
+        }
+        readonly P1Control p1Gas=new P1Control(),p1Turn=new P1Control(),p1Hand=new P1Control();
+        float p1Along;
+        bool p1Driving,p1Idle;
 
         void FixedUpdate(){
             if(!ready||coop16ServerOn||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
             p1Driving=motoring;
-            if(p1Driving)P1Forces(p1Gas,p1Turn,p1Hand);
+            if(p1Driving)P1Forces(p1Gas.Take(),p1Turn.Take(),p1Hand.Take()!=0);
             else if(P1LooseBodies()){
                 p1Idle=true;
                 if(crash8Built)Crash8CarsStep(false);
@@ -149,12 +163,14 @@ namespace Amherst
                 }
             }
         }
-        void P1Drive(float gas,float turn,bool handbrake){
+        void P1Drive(float gas,float turn,bool handbrake,bool gasPulse,bool turnPulse,bool handTap){
             if(!motoring){
                 if(gas==0&&Mathf.Abs(speed)<.05f)return;
                 Engage();
             }
-            p1Gas=gas;p1Turn=turn;p1Hand=handbrake;
+            p1Gas.Sample(gas,gasPulse);
+            p1Turn.Sample(turn,turnPulse);
+            p1Hand.Sample(handbrake||handTap?1:0,handTap);
         }
         void P1Forces(float gas,float turn,bool handbrake){
                 Smooth19Keep();

@@ -561,8 +561,23 @@ namespace Amherst
                     gaze+=Angle(gaze,0)*Mathf.Min(1,dt*3.2f);
                     pitch=Mathf.Lerp(pitch,0,dt*3);
                 } Pad16.Look(this,dt);
-                float gas=Pad16.Gas((Held(Key.W)||Held(Key.UpArrow)?1:0)-(Held(Key.S)||Held(Key.DownArrow)?1:0));
-                float turn=Pad16.Turn((Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0));
+                bool forward=Held(Key.W)||Held(Key.UpArrow),back=Held(Key.S)||Held(Key.DownArrow);
+                bool right=Held(Key.D)||Held(Key.RightArrow),left=Held(Key.A)||Held(Key.LeftArrow);
+                float gas=Pad16.Gas((forward?1:0)-(back?1:0));
+                float turn=Pad16.Turn((right?1:0)-(left?1:0));
+                // A key can be pressed and released inside one input update.
+                // Send the pulse through the same masks and hooks as held input.
+                bool gasPulse=false,turnPulse=false;
+                if(!walking&&!crash8Scripted&&!(testing&&testThrottle)){
+                    if(!forward&&!back&&gas==0){
+                        gas=(Tap(Key.W)||Tap(Key.UpArrow)?1:0)-(Tap(Key.S)||Tap(Key.DownArrow)?1:0);
+                        gasPulse=gas!=0;
+                    }
+                    if(!right&&!left&&turn==0){
+                        turn=(Tap(Key.D)||Tap(Key.RightArrow)?1:0)-(Tap(Key.A)||Tap(Key.LeftArrow)?1:0);
+                        turnPulse=turn!=0;
+                    }
+                }
                 if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
                 InputHooks(dt,ref gas,ref turn);
                 Board18Hold(ref gas,ref turn);
@@ -572,7 +587,8 @@ namespace Amherst
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
                 }else if(!crash8Scripted){
                     bool stop=Held(Key.Space)||handbrakeInput;
-                    if(!P1Guided(dt,gas,turn,stop))P1Drive(gas,turn,stop);
+                    bool handTap=!stop&&Tap(Key.Space);
+                    if(!P1Guided(dt,gas,turn,stop||handTap))P1Drive(gas,turn,stop,gasPulse,turnPulse,handTap);
                 }
                 Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);Smooth19Begin();try{Pose(dt);Board18Doors();CameraHooks(dt);}finally{Smooth19End();}Move10After(dt);Board18Camera();
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
