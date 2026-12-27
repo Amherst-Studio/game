@@ -25,7 +25,7 @@ namespace Amherst
         readonly Net16Writer coop16Out=new Net16Writer(Net16Session.MaxMessage);
         float coop16SendClock;int coop16Tick;
         string coop16Line="",coop16Why="";float coop16LineUntil;
-        bool coop16Background;
+        bool coop16Background,coop16Awake;     // the old setting, and whether it is ours to put back
 
         internal bool Coop16Runs=>coop16On;
         int Coop16Me=>coop16==null?0:coop16.MyId;
@@ -138,6 +138,7 @@ namespace Amherst
         void Coop16JoinAgain(){
             if(!Coop16Join(coop16To,coop16ToCode))return;
             coop16.Patience=20;coop16Returning=true;
+            Coop16Awake();
             Coop16Open();coop16Why="Connection lost. Joining again ...";
         }
         void Coop16Search(){
@@ -146,20 +147,29 @@ namespace Amherst
         }
         void Coop16Begin(bool client){
             coop16On=true;coop16Client=client;coop16Why="";
-            coop16Background=Application.runInBackground;Application.runInBackground=true;
+            Coop16Awake();
             coop16SendClock=0;coop16Tick=0;
             Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();
+        }
+        // A session, and the call back to a lost one, go on while the player is in another window.
+        void Coop16Awake(){
+            if(!coop16Awake){coop16Background=Application.runInBackground;coop16Awake=true;}
+            Application.runInBackground=true;
+        }
+        void Coop16Asleep(){
+            if(coop16Awake)Application.runInBackground=coop16Background;
+            coop16Awake=false;
         }
         // Leaves the session, if any, and gives single player back its own world.
         void Coop16Stop(){
             coop16Lost=coop16Returning=false;
+            Coop16Asleep();
             if(coop16==null)return;
             bool was=coop16On,guest=coop16Client;
             var s=coop16;coop16=null;s.Message=null;s.Joined=null;s.Left=null;s.Close();
             coop16On=coop16Client=coop16Menu=false;
             if(!was)return;
             Window16Shut();
-            Application.runInBackground=coop16Background;
             Coop16MissionEnd(guest);
             Coop16WorldEnd(guest);
             Coop16PlayersEnd();
@@ -215,6 +225,7 @@ namespace Amherst
                 coop16Why=Coop16ReasonText(why);
                 Coop16Stop();Coop16Say(coop16Why);Tell(coop16Why,6);
                 coop16Lost=why==Net16Reason.TimedOut;
+                if(coop16Lost)Coop16Awake();        // else the game stands still before it has called
                 return;
             }
             if(coop16ServerOn)Coop16ServerLeft(id,why);
