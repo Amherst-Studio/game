@@ -79,12 +79,14 @@ namespace Amherst
                 float spin=w.omega*tires[i].radius-w.vx;
                 // Spun-up rubber is thrown back, a sliding tyre's smoke stays behind it.
                 var thrown=carried*.12f-w.forward*Mathf.Clamp(spin,-6,6)*.25f+Vector3.up*.5f;
+                // A wheel in a burnout has its smoke or dust from Burnout20.cs already.
+                bool served=burnout20Mode!=0&&w.slideSpeed>=2.5f;
                 if(w.surface==Drive10Surface.Asphalt){
-                    float heat=Mathf.Clamp01((w.power-9000)/30000)*(1-drive10Wetness);
+                    float heat=served?0:Mathf.Clamp01((w.power-9000)/30000)*(1-drive10Wetness);
                     if(heat>0)Drive10Emit(0,i,12+30*heat,dt,at,thrown,.3f+.2f*heat,1.1f+heat,.16f+.2f*heat);
                     if(drive10Wetness>.3f&&v>7&&i>=2)
                         Drive10Emit(2,i,Mathf.Min(34,v*1.4f),dt,at-w.forward*.35f,carried*.45f+Vector3.up*(.6f+v*.04f),.22f,.55f,.2f*drive10Wetness);
-                }else if(w.surface!=Drive10Surface.Mud){          // mud raises no dust (Rally21Drive throws clods)
+                }else if(!served&&w.surface!=Drive10Surface.Mud){          // mud raises no dust (Rally21Drive throws clods)
                     float stir=Mathf.Clamp01((v-3)/15)+Mathf.Clamp01((w.slideSpeed-1)/5);
                     float dry=1-.85f*drive10Wetness;
                     if(stir>.05f)Drive10Emit(1,i,(w.surface==Drive10Surface.Grass?5:16)*stir,dt,at,thrown+carried*.15f,.35f,1.2f,
