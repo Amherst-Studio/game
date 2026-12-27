@@ -73,7 +73,6 @@ public static class BuildAmherst {
     internal static string[] Ready(){
         PrepareMenuPanel();
         Amherst.Town.UrpSetup.Apply();
-        if(!File.Exists("Assets/Town/Light/Light.unity"))Amherst.Town.LightSetup.Apply();
         PlayerSettings.defaultScreenWidth=1920;PlayerSettings.defaultScreenHeight=1080;PlayerSettings.enableFrameTimingStats=true;
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(MainScene,true)};
         AssetDatabase.SaveAssets();
