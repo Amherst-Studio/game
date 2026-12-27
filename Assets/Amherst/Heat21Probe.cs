@@ -159,18 +159,21 @@ namespace Amherst
             Heat21Check(Heat21Count()==2&&far<18,"only the nearest two call",Heat21State()+$" far={far:F0}");
 
             // 3b. Somebody near enough, with a house between: no call. The same person in the open: a call.
-            Vector2 hidden=default,open=default,house=default;float nearest=1e9f;
-            for(float x=-600;x<=600;x+=6)for(float y=-600;y<=600;y+=6){
-                var at=new Vector2(x,500+y);
-                if(!town.InBuilding(at)||(at-heat21Spot).sqrMagnitude>=nearest)continue;
+            // Only what is near the player is loaded, so go to town and look for a house there.
+            Vector2 hidden=default,open=default,house=default,centre=new Vector2(-350,1650);float nearest=1e9f;
+            Teleport(centre,0);walking=true;speed=0;
+            yield return Street13Wait(3);
+            for(float x=-250;x<=250;x+=4)for(float y=-250;y<=250;y+=4){
+                var at=centre+new Vector2(x,y);
+                if((at-centre).sqrMagnitude>=nearest||!town.InBuilding(at))continue;
                 for(int k=0;k<8;k++){
                     var way=Direction(k*Mathf.PI*.25f);
                     Vector2 a=at-way*16,b=at+way*16,c=a-way*14;
                     if(town.InBuilding(a)||town.InBuilding(b)||town.InBuilding(c)||Street13Line(b,a)||!Street13Line(c,a))continue;
-                    nearest=(at-heat21Spot).sqrMagnitude;house=a;hidden=b;open=c;break;
+                    nearest=(at-centre).sqrMagnitude;house=a;hidden=b;open=c;break;
                 }
             }
-            yield return Heat21Fresh();
+            StreetSetStars(0);
             int behind=-1,front=-1;
             if(nearest<1e9f){
                 Teleport(house,0);walking=true;speed=0;player=lastPose=house;
