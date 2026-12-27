@@ -85,19 +85,6 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         readonly List<Mesh> wallParts=new();
-        readonly Vector4[] crestVectors=new Vector4[32];
-        void WallProfile(Vector2 origin){
-            int n=0;
-            if(origin.x>13744&&origin.x<14436&&origin.y>11364&&origin.y<12166){
-                for(int i=1;i<Winsor.Line.Length;i++){
-                    Vector2 a=Winsor.Line[i-1]-origin,b=Winsor.Line[i]-origin;
-                    if(Mathf.Max(a.x,b.x)<-54||Mathf.Min(a.x,b.x)>198||Mathf.Max(a.y,b.y)<-54||Mathf.Min(a.y,b.y)>198)continue;
-                    crestVectors[n++]=new Vector4(a.x,a.y,b.x-a.x,b.y-a.y);
-                }
-                if(n>0)groundMix.SetVectorArray("_WallAxis",crestVectors);
-            }
-            groundMix.SetInt("_WallCount",n);
-        }
         // A course of large dressed stone with separately chamfered coping
         // and dark expansion joints. Break the mesh into culled lengths.
         void BuildCrest(){

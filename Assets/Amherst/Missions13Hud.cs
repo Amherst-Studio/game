@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using UnityEngine.UIElements;
+using UiButton=UnityEngine.UIElements.Button;
 using A13=Amherst.Activities;
 using Object=UnityEngine.Object;
 
@@ -270,7 +272,7 @@ namespace Amherst
                 Center(missions13Unlocks,x+20,top+246,560,26,15,Muted);
                 Center(Pad16.Text("I     All activities"),x,top+278,600,24,13,Muted,bold);
             }
-            if(missions13FadeLeft>0)Fill(0,0,W,H,new Color(0,0,0,Mathf.Clamp01(missions13FadeLeft)));
+            if(missions13FadeLeft>0)I4Black(Mathf.Clamp01(missions13FadeLeft));
         }
         static readonly string[] missions13Numbers={"1","2","3","4"};
         static string Missions13Number(int i)=>missions13Numbers[i&3];
@@ -309,76 +311,72 @@ namespace Amherst
             }
         }
         const int Missions13PerPage=17;int missions13ListPage;
-        partial void MissionsPage(int index){
-            if(missions13==null||index!=Valley.PageMissions){page=0;return;}
-            var e=missions13;
-            if(missions13States[0]==null)Missions13FillList();
-            Fill(0,0,W,H,Glass);
-            float x=(W-1080)*.5f,top=(H-656)*.5f;
-            Fill(x,top,1080,656,Ink);
-            Text("Around town",x+30,top+4,500,70,46,Gold,script);
-            Right(Pad16.Text("I  /  ESC    CLOSE"),x+700,top+26,350,26,14,Muted,bold);
-            Text("$"+e.Cash,x+420,top+22,220,34,22,Mint,bold);
-            int all=missions13Book.Activities.Length,pages=(all+Missions13PerPage-1)/Missions13PerPage;
-            missions13ListPage=Mathf.Clamp(missions13ListPage,0,Mathf.Max(0,pages-1));
-            if(Event.current.type==EventType.ScrollWheel&&pages>1){missions13ListPage=Mathf.Clamp(missions13ListPage+(Event.current.delta.y>0?1:-1),0,pages-1);Event.current.Use();}
-            if(pages>1&&Button("PAGE "+(missions13ListPage+1)+" / "+pages,new Rect(x+660,top+24,120,30)))missions13ListPage=(missions13ListPage+1)%pages;
-            for(int i=missions13ListPage*Missions13PerPage;i<Mathf.Min(all,(missions13ListPage+1)*Missions13PerPage);i++){
-                var a=missions13Book.Activities[i];
-                float y=top+80+(i-missions13ListPage*Missions13PerPage)*32;
-                bool open=e.State==A13.State.Idle&&e.CanStart(i);
-                var row=new Rect(x+20,y,1040,30);
-                if(row.Contains(Event.current.mousePosition)||missions13Tracked==i)Fill(row.x,row.y,row.width,row.height,Glass);
-                Text(missions13Rows[i],x+32,y,330,30,17,open?Milk:Muted,bold);
-                Text(a.Kind,x+372,y,80,30,13,Muted);
-                for(int s=0;s<3;s++)Circle(new Vector2(x+470+s*20,y+15),6,s<e.Stars[i]?Gold:new Color(.2f,.27f,.3f),dot);
-                Text(missions13Bests[i],x+545,y,80,30,15,Milk,bold);
-                Text(missions13States[i],x+640,y,300,30,14,open?Mint:Muted,bold);
-                if(open&&missions13HasStart[i]&&Button("SHOW WAY",new Rect(x+950,y+1,108,28),missions13Tracked==i)){
-                    missions13Tracked=i;missions13RouteDirty=true;page=0;
-                }
-            }
-        }
-        partial void MissionsPause(Rect panel){
-            if(missions13==null||missions13.State==A13.State.Idle)return;
-            if(Button("LEAVE THE ACTIVITY",new Rect(panel.x+530,panel.y+6,226,30))){missions13.Quit();Missions13Drain();page=0;}
-        }
+        VisualElement i5aActivities;
+        UiButton i5aNext;
+        Label i5aCash,i5aActivityHint;
+        int i5aPageCount;
 
-        // ---------------------------------------------------------------- maps
-        partial void MissionsMap(in Valley.MapView view){
-            if(missions13==null)return;
+        partial void MissionsPage(int index){
+            if(!valleyOn||!On(Valley.Sys.Missions)||missions13==null||index!=Valley.PageMissions){page=0;return;}
+            if(missions13States[0]==null)Missions13FillList();
+            i5aCash=i2Root.Q<Label>("cash");
+            i5aActivityHint=i2Root.Q<Label>("activity-hint");
+            i5aActivities=i2Root.Q("activities");
+            i5aPageCount=Mathf.Max(1,(missions13Book.Activities.Length+Missions13PerPage-1)/Missions13PerPage);
+            missions13ListPage=Mathf.Clamp(missions13ListPage,0,i5aPageCount-1);
+            i5aNext=I2Bind("next-page",()=>missions13ListPage=(missions13ListPage+1)%i5aPageCount,i5aPageCount>1);
+            i2Root.RegisterCallback<WheelEvent>(ev=>{
+                if(ev.delta.y!=0)missions13ListPage=Mathf.Clamp(missions13ListPage+(ev.delta.y>0?1:-1),0,i5aPageCount-1);
+            });
+            for(int slot=0;slot<Missions13PerPage;slot++){
+                int offset=slot;
+                var row=new VisualElement();
+                row.AddToClassList("activity");
+                foreach(var part in new[]{"name","kind","best","state"}){
+                    var cell=new Label();
+                    cell.AddToClassList(part);
+                    row.Add(cell);
+                }
+                for(int star=0;star<3;star++){
+                    var mark=new VisualElement();
+                    mark.AddToClassList("star");
+                    mark.style.left=444+star*20;
+                    row.Add(mark);
+                }
+                row.Add(new UiButton(()=>{
+                    int i=missions13ListPage*Missions13PerPage+offset;
+                    if(page!=Valley.PageMissions||i>=missions13HasStart.Length||!missions13HasStart[i]||
+                        missions13.State!=A13.State.Idle||!missions13.CanStart(i))return;
+                    missions13Tracked=i;missions13RouteDirty=true;page=0;
+                }){text="SHOW WAY"});
+                i5aActivities.Add(row);
+            }
+            I5aActivitiesUpdate();
+            if(i5aPageCount>1)i5aNext.Focus();
+            else foreach(var row in i5aActivities.Children())if(row.style.display.value!=DisplayStyle.None&&row[7].style.display.value!=DisplayStyle.None){row[7].Focus();break;}
+        }
+        void I5aActivitiesUpdate(){
             var e=missions13;
-            if(missions13Route.Count>0){
-                var a=view.Project(player);
-                for(int i=0;i<missions13Route.Count;i++){
-                    var b=view.Project(missions13Route[i]);
-                    if(Mathf.Min(a.x,b.x)<=view.width&&Mathf.Min(a.y,b.y)<=view.height&&Mathf.Max(a.x,b.x)>=0&&Mathf.Max(a.y,b.y)>=0)
-                        Line(a,b,view.small?3:4,Mint);
-                    a=b;
-                }
-            }
-            if(e.State==A13.State.Idle){
-                for(int i=0;i<missions13HasStart.Length;i++){
-                    if(!missions13HasStart[i]||!Missions13Waiting(i))continue;
-                    var p=view.Project(missions13Starts[i]);
-                    if(!view.Inside(p,-8))continue;
-                    float r=view.small?5:9;
-                    Circle(p,r+2,Ink,dot);Circle(p,r,Gold,dot);
-                    if(view.small)continue;
-                    Center("!",p.x-8,p.y-10,16,20,14,Ink,bold);
-                    var a=missions13Book.Activities[i];
-                    Fill(p.x+13,p.y-11,220,22,missions13Shade);
-                    Text(a.Texts[a.Title],p.x+18,p.y-11,214,22,13,Gold,bold);
-                }
-                return;
-            }
-            for(int i=0;i<e.MarkerCount;i++){
-                var m=e.Markers[i];
-                var p=view.Project(new Vector2(m.X,m.Y));
-                if(!view.Inside(p,-6))continue;
-                Color c=m.Kind==A13.Mark.Person||m.Kind==A13.Mark.Vehicle?Mint:m.Kind==A13.Mark.Next?Muted:Gold;
-                float r=view.small?4:7;
-                Circle(p,r+2,Ink,dot);Circle(p,r,c,dot);
+            if(e==null||!On(Valley.Sys.Missions)){page=0;return;}
+            I5aText(i5aActivityHint,Pad16.Text("I  /  ESC    CLOSE"));
+            I5aText(i5aCash,"$"+e.Cash);
+            I5aText(i5aNext,"PAGE "+(missions13ListPage+1)+" / "+i5aPageCount);
+            for(int slot=0;slot<Missions13PerPage;slot++){
+                var row=i5aActivities[slot];
+                int i=missions13ListPage*Missions13PerPage+slot;
+                bool present=i<missions13Book.Activities.Length;
+                I5aShow(row,present);
+                if(!present)continue;
+                bool open=e.State==A13.State.Idle&&e.CanStart(i);
+                row.EnableInClassList("open",open);
+                row.EnableInClassList("tracked",missions13Tracked==i);
+                I5aText((Label)row[0],missions13Rows[i]);
+                I5aText((Label)row[1],missions13Book.Activities[i].Kind);
+                I5aText((Label)row[2],missions13Bests[i]);
+                I5aText((Label)row[3],missions13States[i]);
+                for(int star=0;star<3;star++)row[4+star].EnableInClassList("earned",star<e.Stars[i]);
+                I5aShow(row[7],open&&missions13HasStart[i]);
+                row[7].EnableInClassList("primary",missions13Tracked==i);
             }
         }
     }

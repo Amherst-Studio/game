@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.Collections;
 using System.Diagnostics;
 using System.IO;
@@ -14,7 +15,6 @@ namespace Amherst
     //   -rag10Only N   only case N of the hits (then the strips)
     public sealed partial class Homecoming
     {
-        bool rag10Probing;
         float rag10Sep,rag10Knee,rag10Elbow,rag10Other,rag10Under,rag10Buried;
         int rag10Fails,rag10Passes;
         void Rag10Line(bool pass,string what){
@@ -24,7 +24,7 @@ namespace Amherst
         static string Rag10F(float v)=>v.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture);
         void Rag10Zero(){rag10Sep=rag10Knee=rag10Elbow=rag10Other=rag10Buried=0;rag10Under=0;}
         // After every physics step, from the bodies themselves.
-        void Rag10Measure(){
+        partial void Rag10Measure(){
             for(int k=0;k<Rag10Live;k++){
                 var r=rag10[k];
                 if(!r.used||!r.loose)continue;
@@ -343,7 +343,7 @@ namespace Amherst
         IEnumerator Rag10Probe(){
             mute=true;testing=true;page=0;   // the car is driven by the ordinary Drive, from castHeld
             Directory.CreateDirectory(TestFolder);
-            if(auditTarget==null){auditTarget=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(960,540);lens.targetTexture=auditTarget;}
             yield return Settle(20);
             Debug.Log($"AMHERST rag10 probe start on={Rag10On} crash={Crash8On}");
             if(!Rag10On){Debug.Log("AMHERST rag10 off: nothing to probe");yield break;}
@@ -382,3 +382,4 @@ namespace Amherst
         }
     }
 }
+#endif

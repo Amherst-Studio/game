@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -9,7 +10,7 @@ using static Amherst.WorldData;
 namespace Amherst
 {
     // The picture harness of the detail pass.
-    //   Amherst -amherstTest -shotTour            (add -classic for the untouched game, -shotHud to keep the HUD)
+    //   Amherst -amherstTest -shotTour            (add -shotHud to keep the HUD)
     //   AMHERST_SHOTS   path of the shot list (CSV)
     //   AMHERST_OUTPUT  folder that receives one 1920x1080 PNG per row
     // Row: name,eyeX,eyeZ,aimX,aimZ,eyeHeightAboveGround,fovDegrees,hour,weather,mode,settleSeconds
@@ -68,12 +69,12 @@ namespace Amherst
             Directory.CreateDirectory(TestFolder);
             bool hud=Valley.Has("-shotHud");
             if(!hud&&auditTarget==null){
-                auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+                auditTarget=TestPicture(1920,1080);
                 lens.targetTexture=auditTarget;
             }
             mute=true;
             string size=auditTarget!=null?auditTarget.width+"x"+auditTarget.height:Screen.width+"x"+Screen.height;
-            Debug.Log(FormattableString.Invariant($"AMHERST shot tour {rows.Count} shots {size} classic={Valley.Classic} quality={Valley.Quality:F2} offscreen={auditTarget!=null}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST shot tour {rows.Count} shots {size} quality={Valley.Quality:F2} offscreen={auditTarget!=null}"));
             yield return Settle(20);
             foreach(var row in rows){
                 yield return TakeShot(row);
@@ -279,3 +280,4 @@ namespace Amherst
         }
     }
 }
+#endif

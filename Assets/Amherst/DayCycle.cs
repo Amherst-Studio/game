@@ -3,7 +3,6 @@ using System.Collections;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
-using Amherst.Town;
 
 namespace Amherst
 {
@@ -19,51 +18,20 @@ namespace Amherst
 
         float dayHour=16.75f,dayRate,hourFrom,hourSpan,hourBlend=1;
         Vector4 skyMix=new Vector4(1,0,0,0);      // fair, overcast, rain, valley fog
-        float dayRainSeen,sunElevation,dayExposure,dayNits=1,ambientClock,ambientDrift,climateClock;
-        int faceNext=-1,townWeather=-1,starCount;
-        bool dayReady,daySnap=true,dayStarted,dayClearSeen,lampsOn,townLamps,skyDirty=true;
+        float dayRainSeen,sunElevation,climateClock;
+        int townWeather=-1,starCount;
+        bool dayReady,daySnap=true,dayStarted,dayClearSeen,lampsOn,townLamps;
         Vector3 townSun;
 
-        RenderTexture skyCube;
-        float ambientRead;
-        Material skyBlend,skyBox,starMaterial,moonMaterial;
-        bool storeOvercast;
+        LightRig rig;
+        Material starMaterial,moonMaterial;
+        Texture townSky;
         Mesh starMesh,moonMesh;
-        CommandBuffer skyCommands;
-        MaterialPropertyBlock faceBlock;
-        // What the cube was last baked from: gains, gradients, glow, sun azimuth, scale, the sun and its disc.
-        readonly Vector4[] bake=new Vector4[10],baked=new Vector4[10];
-        static readonly int[] BakeIds={Shader.PropertyToID("_DayGain"),Shader.PropertyToID("_SunsetGain"),Shader.PropertyToID("_OverGain"),
-            Shader.PropertyToID("_Zenith"),Shader.PropertyToID("_Horizon"),Shader.PropertyToID("_Glow"),Shader.PropertyToID("_SunAz"),Shader.PropertyToID("_Cloud"),
-            Shader.PropertyToID("_SunAt"),Shader.PropertyToID("_SunInk")};
-        static readonly int FaceId=Shader.PropertyToID("_Face"),ScaleId=Shader.PropertyToID("_Scale"),SkyExposureId=Shader.PropertyToID("_Exposure"),FadeId=Shader.PropertyToID("_Fade"),
-            CycleId=Shader.PropertyToID("_AmherstCycle");
-
+        static readonly int FadeId=Shader.PropertyToID("_Fade"),CycleId=Shader.PropertyToID("_ValleyCycle");
 
         partial void LightRig(){
-            var blendShader=Resources.Load<Shader>("SkyBlend");
             var starShader=Resources.Load<Shader>("NightSky");
-            var box=Resources.Load<Material>("TownLight/SkyCube");   // Unity's Skybox/Cubemap, turned as SkyBlend.shader writes the cube
-            var high=Resources.Load<Texture2D>("TownLight/HighSky");var low=Resources.Load<Texture2D>("TownLight/LowSky");
-            var grey=Store22.Load<Cubemap>("TreasureIslandWhiteBalancedNoSun");
-            storeOvercast=grey!=null;
-            if(!storeOvercast)grey=Resources.Load<Cubemap>("kloofendal_overcast_puresky");
-            if(blendShader==null||starShader==null||box==null||high==null||low==null||grey==null){
-                Debug.LogError("AMHERST light: sky resources missing");return;
-            }
-            int size=1024;
-            skyCube=new RenderTexture(size,size,0,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear){
-                name="Amherst day sky",dimension=TextureDimension.Cube,useMipMap=true,autoGenerateMips=false,
-                filterMode=FilterMode.Trilinear,wrapMode=TextureWrapMode.Clamp};
-            skyCube.Create();
-            skyBlend=new Material(blendShader);
-            skyBlend.SetTexture("_Day",high);skyBlend.SetTexture("_Sunset",low);skyBlend.SetTexture("_Over",grey);
-            skyBox=new Material(box);skyBox.SetTexture("_Tex",skyCube);
-            RenderSettings.skybox=skyBox;RenderSettings.ambientMode=AmbientMode.Skybox;RenderSettings.ambientIntensity=1;
-            RenderSettings.defaultReflectionMode=DefaultReflectionMode.Skybox;RenderSettings.defaultReflectionResolution=256;RenderSettings.reflectionIntensity=1;
-            RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;
-            skyCommands=new CommandBuffer{name="Amherst day sky"};
-            faceBlock=new MaterialPropertyBlock();
+            if(rig==null||starShader==null){Debug.LogError("AMHERST light: rig or stars missing");return;}
             starMaterial=new Material(starShader);
             moonMaterial=new Material(starShader);moonMaterial.SetFloat("_Moon",1);
             starMesh=StarField(2600);
@@ -77,7 +45,7 @@ namespace Amherst
         partial void LightStart(){
             if(!dayReady)return;
             dayStarted=true;dayClearSeen=clearDay;
-            Debug.Log(FormattableString.Invariant($"AMHERST light ready: stars {starCount}, sky sources 3, cube {skyCube.width}, hour {dayHour:F2}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST light ready: stars {starCount}, sky {RenderSettings.skybox.shader.name}, hour {dayHour:F2}"));
         }
         partial void LightLoad(Valley.Store store){
             if(!dayReady)return;
@@ -99,7 +67,7 @@ namespace Amherst
                 BlendHour(DaySteps[next]);
                 Tell(DayStepNames[next],2.2f);
             }
-            skyDirty=true;townWeather=-1;
+            townWeather=-1;daySnap=true;
             DayStep(0);
         }
         partial void LightLate(float dt){
@@ -110,16 +78,12 @@ namespace Amherst
         }
         partial void LightDispose(){
             Shader.SetGlobalFloat(CycleId,0);
-            Shader.SetGlobalFloat(TownLight.NitsId,1);
             Valley.ClockOwned=false;dayReady=false;
-            if(skyCube!=null){skyCube.Release();Destroy(skyCube);}
-            if(skyBlend!=null)Destroy(skyBlend);
-            if(skyBox!=null)Destroy(skyBox);
+            if(rig!=null)Destroy(rig.gameObject);
             if(starMaterial!=null)Destroy(starMaterial);
             if(moonMaterial!=null)Destroy(moonMaterial);
             if(starMesh!=null)Destroy(starMesh);
             if(moonMesh!=null)Destroy(moonMesh);
-            skyCommands?.Release();
         }
         void BlendHour(float goal){hourFrom=dayHour;hourSpan=Mathf.Repeat(goal-dayHour,24);hourBlend=0;}
 
@@ -156,59 +120,14 @@ namespace Amherst
             var moonAt=MoonVector();
             float night=1-Ramp(-10,1,el);
             float dusk=1-Ramp(0,10,Mathf.Abs(el-1));
-            float dawnMist=(dayHour<SolarNoon?1:0)*Ramp(4.5f,6.3f,dayHour)*(1-Ramp(7.6f,9.4f,dayHour))*(1-mist)*(1-shower*.6f);
 
-            // One directional light: the sun until it is below the horizon, then the moon. Both are dark at the switch.
             bool byDay=el>-2.5f;
-            float strength;
-            Vector3 toward;
-            // TownLight says what sun and sky give at this height, and how bright the picture may be. All light is divided by that.
-            var day=TownLight.At(sunAt,grey,Mathf.Lerp(1,.6f,shower)*Mathf.Lerp(1,.8f,mist));
-            dayNits=day.Nits;dayExposure=Mathf.Log(dayNits,2);
-            Shader.SetGlobalFloat(TownLight.NitsId,dayNits);
-            if(byDay){
-                toward=Lifted(sunAt,4.5f);
-                sun.intensity=day.SunLux/Mathf.PI/dayNits*Ramp(-2.5f,-.5f,el);
-                sun.color=day.SunColor;
-                strength=Ramp(-2.5f,2,el)*Mathf.Lerp(1,.28f,grey);
-            }else{
-                toward=Lifted(moonAt,14);
-                sun.intensity=450*1.5f*Ramp(-2.5f,-8,el)*Mathf.Lerp(1,.95f,grey)/Mathf.PI/dayNits;
-                sun.color=new Color(.68f,.79f,1);
-                strength=Ramp(-2.5f,-8,el)*Mathf.Lerp(.75f,.2f,grey);
-            }
-            sun.transform.rotation=Quaternion.LookRotation(-toward,Vector3.up);
-            sun.shadowStrength=strength;
+            rig.Set(sunAt,moonAt,el,grey,Mathf.Max(shower,mist),daySnap,gfx15.gi>0);
 
-            // The disc is far brighter than the picture can show; forty times white is enough to glow.
-            bake[8]=sunAt;bake[9]=(Vector4)(day.SunColor.linear*(40*fair*Ramp(-.6f,.4f,el)));
-            SkyRecipe(el,sunAt,fair,grey,shower,mist,night,dusk,day.SkyLux/dayNits);
-            BakeSky(1,real);
-
-            float low=1-Ramp(8,24,el);
-            float dark=Ramp(2,-8,el);
-            // The night was drawn for more fill than its sky gives.
-            bounceLight.intensity.Override(Mathf.Lerp(1,3,dark));
-
-            float density=fair/1300+skyMix.y/1060+shower/375+mist/113;
-            density+=dawnMist*(1f/520-1f/1300);
-
-            // The eye takes the light of the hour as white, most of it by day; a low sun stays warm.
-            float warmth=Mathf.Lerp(3,30,low);
-            whiteBalance.temperature.Override(Mathf.Lerp(warmth,0,Mathf.Max(dark,grey)));
-            whiteBalance.tint.Override(Mathf.Lerp(-6.1f,0,Mathf.Max(low,Mathf.Max(dark,grey))));
-            // Compensate after lighting so the sky, lamps and Surface Cache stay in the same units.
-            float daylightEV=Mathf.Lerp(.95f,.7f,low)*fair*Ramp(-4,6,el);
-            grading.postExposure.Override(daylightEV+.1f*dark);
-            grading.contrast.Override(Mathf.Lerp(18*fair,9,dark));
-            grading.saturation.Override(Mathf.Lerp(-6*shower-8*mist,-30,dark));
-
-            shade.shadows.Override(new Vector4(1,1,1,0));
-
-            var haze=Color.Lerp(new Color(.62f,.72f,.84f),new Color(.78f,.62f,.5f),low);
-            haze=haze*fair+new Color(.6f,.64f,.69f)*skyMix.y+new Color(.47f,.51f,.55f)*shower+new Color(.66f,.69f,.71f)*mist;
-            var nightHaze=Color.Lerp(new Color(.035f,.045f,.07f),new Color(.05f,.052f,.058f),grey);
-            var fogColor=Color.Lerp(haze,nightHaze,night);fogColor.a=1;
+            // Exponential fog with the density and colour of the terrain sample on a fair day.
+            float density=fair*.0005f+skyMix.y/1060+shower/375+mist/113;
+            var haze=new Color(.9292453f,.95911235f,1).linear*fair+new Color(.6f,.64f,.69f)*skyMix.y+new Color(.47f,.51f,.55f)*shower+new Color(.66f,.69f,.71f)*mist;
+            var fogColor=Color.Lerp(new Color(.02f,.025f,.04f),haze*2,Ramp(-6,22,el));fogColor.a=1;
 
             Valley.Hour=dayHour;Valley.Night=night;Valley.Dusk=dusk;
             Valley.SunDir=byDay?sunAt:moonAt;
@@ -222,107 +141,13 @@ namespace Amherst
             Shader.SetGlobalFloat(CycleId,1);
             climateClock+=real;
             var light=-sun.transform.forward;
-            if(town!=null&&(daySnap||townWeather!=weather||switched||townLamps!=lamps||(climateClock>.5f&&Vector3.Dot(light,townSun)<.99999f))){
-                townWeather=weather;townLamps=lamps;townSun=light;climateClock=0;
-                town.Sky(skyCube,clearDay,weather,light);
+            if(town!=null&&(daySnap||townWeather!=weather||switched||townLamps!=lamps||townSky!=rig.Sky.texture||(climateClock>.5f&&Vector3.Dot(light,townSun)<.99999f))){
+                townWeather=weather;townLamps=lamps;townSun=light;climateClock=0;townSky=rig.Sky.texture;
+                town.Sky(townSky,clearDay,weather,light);
                 CabinSky();
-                if(daySnap||switched)LightingChanged(false);
+                if(daySnap||switched)LightingChanged();
             }
             daySnap=false;
-        }
-        // The body's direction, kept at least 'degrees' above the horizon so shadows stay finite.
-        static Vector3 Lifted(Vector3 v,float degrees){
-            float min=Mathf.Sin(degrees*Mathf.Deg2Rad);
-            // Smooth floor: no kink as the body crosses the limit.
-            float y=.5f*(v.y+min+Mathf.Sqrt((v.y-min)*(v.y-min)+.004f));
-            var flat=new Vector2(v.x,v.z);
-            flat=flat.sqrMagnitude<1e-6f?Vector2.up:flat.normalized;
-            float r=Mathf.Sqrt(Mathf.Max(0,1-y*y));
-            return new Vector3(flat.x*r,y,flat.y*r);
-        }
-
-        // ---- sky ----
-        // All colours are in "screen" space: the value that reaches the tonemapper, before the cube's scale.
-        void SkyRecipe(float el,Vector3 sunAt,float fair,float grey,float shower,float mist,float night,float dusk,float light){
-            // light: what the sky gives level ground, on the picture's own scale. Each photograph is set to give that much.
-            float golden=1-Ramp(14,26,el);
-            bake[0]=Vector4.one*(.8f*light*fair*(1-golden)/TownLight.HighLight);
-            bake[1]=Vector4.one*(.6f*light*fair*golden/TownLight.LowLight);
-            // Cosine-weighted integral of the visible cap of the sunless EXR, in linear Rec.709.
-            bake[2]=Vector4.one*(light*grey/(storeOvercast?1.787f:TownLight.GreyLight));
-            bake[2].w=storeOvercast?1.05f:0;
-            // Each clear sky stands where its hours need the sun: the high one south, the low one east or west.
-            bool morning=dayHour<SolarNoon;
-            var side=TownLight.SunAt(morning?8.4f:16.8f);
-            skyBlend.SetVector("_Turn",new Vector4(TownLight.HighSunAt-.25f,TownLight.LowSunAt+Mathf.Atan2(side.z,side.x)/(2*Mathf.PI),0,0));
-
-            // Blue hour peaks when the sun is about five degrees down, night is complete at thirteen.
-            float blue=Ramp(3,-3,el)*(1-Ramp(-7,-14,el));
-            float deep=Ramp(-7,-14,el);
-            var zenith=new Vector3(.055f,.11f,.3f)*blue+new Vector3(.0085f,.0145f,.034f)*(deep*2.4f);
-            var horizon=new Vector3(.27f,.24f,.32f)*blue+new Vector3(.024f,.036f,.064f)*(deep*2.4f);
-            var flatZenith=new Vector3(.09f,.1f,.13f)*blue+new Vector3(.027f,.030f,.038f)*(deep*2.4f);
-            var flatHorizon=new Vector3(.14f,.145f,.17f)*blue+new Vector3(.040f,.042f,.048f)*(deep*2.4f);
-            // Clear air in front of the photograph: it is nearly black away from its sun.
-            float air=light*fair;
-            bake[3]=Vector3.Lerp(zenith,flatZenith,grey)*.7f+new Vector3(.07f,.12f,.2f)*air;
-            bake[4]=Vector3.Lerp(horizon,flatHorizon,grey)*.7f+Vector3.Lerp(new Vector3(.15f,.21f,.27f),new Vector3(.3f,.22f,.16f),golden)*air;
-            float glow=(1-Ramp(2,11,Mathf.Abs(el+1.5f)))*(1-grey*.9f);
-            bake[5]=(morning?new Vector3(1.15f,.5f,.34f):new Vector3(1.6f,.55f,.12f))*(.7f*glow);
-            var flat=new Vector2(sunAt.x,sunAt.z).normalized;
-            bake[6]=new Vector4(flat.x,0,flat.y,0);
-            bake[7]=new Vector4(Mathf.Lerp(.8f,.45f,grey),0,0,0);
-        }
-        void BakeSky(float scale,float real){
-            float change=0;
-            for(int i=0;i<7;i++){
-                var d=bake[i]-baked[i];
-                float size=Mathf.Abs(d.x)+Mathf.Abs(d.y)+Mathf.Abs(d.z);
-                // Night gradients are tiny numbers: weigh them up so they are not left stale.
-                change+=i==3||i==4?size*8:i==6?size*(bake[5].x+.02f):size;
-            }
-            change+=Mathf.Abs(scale-baked[7].y)*.5f+Mathf.Abs(bake[7].x-baked[7].x);
-            bool all=daySnap||skyDirty;
-            // The disc moves on by a twentieth of a degree. That changes the picture, not the light of the sky.
-            float disc=Mathf.Max(bake[9].x,baked[9].x)>.01f?((Vector3)(bake[8]-baked[8])).magnitude*7:0;
-            ambientClock+=real;
-            if(faceNext<0&&(all||change>.006f||disc>.006f)){
-                ambientDrift+=change;
-                for(int i=0;i<10;i++)baked[i]=bake[i];
-                baked[7].y=scale;
-                faceNext=0;
-            }
-            if(faceNext>=0){
-                // Small steps go one face a frame; jumps and quick blends redraw the whole cube.
-                int count=all||change>.05f?6:1;
-                if(all){for(int i=0;i<10;i++)baked[i]=bake[i];baked[7].y=scale;faceNext=0;}
-                for(int i=0;i<7;i++)skyBlend.SetVector(BakeIds[i],baked[i]);
-                skyBlend.SetFloat(BakeIds[7],baked[7].x);
-                skyBlend.SetVector(BakeIds[8],baked[8]);skyBlend.SetVector(BakeIds[9],baked[9]);
-                skyBlend.SetFloat(ScaleId,baked[7].y);
-                skyCommands.Clear();
-                for(int i=0;i<count&&faceNext<6;i++,faceNext++){
-                    faceBlock.SetFloat(FaceId,faceNext);
-                    skyCommands.SetRenderTarget(skyCube,0,(CubemapFace)faceNext);
-                    skyCommands.DrawProcedural(Matrix4x4.identity,skyBlend,0,MeshTopology.Triangles,3,1,faceBlock);
-                }
-                if(faceNext>=6){skyCommands.GenerateMips(skyCube);faceNext=-1;}
-                Graphics.ExecuteCommandBuffer(skyCommands);
-            }
-            // Ambient light and reflections are re-convolved only when the sky has really moved.
-            // On Metal the re-convolution reads the sky back and halts the card, so while time passes
-            // reflections take the live sky cube itself; bounced light looks at the sky on its own.
-            if(RenderSettings.customReflectionTexture!=skyCube){
-                RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=skyCube;
-            }
-            if(all||(faceNext<0&&ambientDrift>.04f&&ambientClock>1.5f)){
-                // Surface Cache looks at the sky again when its material changes, not when the cube in it does.
-                skyBox.SetFloat(SkyExposureId,skyBox.GetFloat(SkyExposureId)>1?1:1.0001f);
-                if(Valley.Testing)Debug.Log($"AMHERST sky read again at {Time.realtimeSinceStartupAsDouble:F2} drift {ambientDrift:F3}");
-                if(all||gfx15.gi==0&&Time.unscaledTime-ambientRead>20){ambientRead=Time.unscaledTime;DynamicGI.UpdateEnvironment();}
-                ambientDrift=0;ambientClock=0;
-            }
-            skyDirty=false;
         }
 
         // ---- stars and moon ----
@@ -393,12 +218,13 @@ namespace Amherst
             }
         }
 
+#if AMHERST_TESTS
         // ---- probe: -detail -dayProbe ----
         // Runs the clock at one game hour per second for 30 s from 16:00, then steps T and weather,
         // logging once a second and checking every frame for jumps.
         IEnumerator DayProbe(){
             Directory.CreateDirectory(TestFolder);
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             mute=true;
             yield return Settle(30);
             if(!dayReady){Debug.LogError("AMHERST failed light probe: cycle not running");Application.Quit(3);yield break;}
@@ -407,17 +233,17 @@ namespace Amherst
             Jump(0);yield return Settle(30);
             dayRate=1;
             float began=Time.unscaledTime,nextLog=0,nextShot=0;
-            float lastEv=dayExposure,lastLux=sun.intensity,worstEv=0,worstLux=0,worstHour=0,lastHour=dayHour;
+            float lastEv=rig.Night.weight,lastLux=sun.intensity,worstEv=0,worstLux=0,worstHour=0,lastHour=dayHour;
             int frames=0,shots=0;
             while(Time.unscaledTime-began<30){
                 yield return null;
                 frames++;
                 float t=Time.unscaledTime-began;
-                float dEv=Mathf.Abs(dayExposure-lastEv);
+                float dEv=Mathf.Abs(rig.Night.weight-lastEv);
                 float dLux=Mathf.Abs(sun.intensity-lastLux);
                 float dHour=Mathf.Repeat(dayHour-lastHour,24);
                 worstEv=Mathf.Max(worstEv,dEv);worstLux=Mathf.Max(worstLux,dLux);worstHour=Mathf.Max(worstHour,dHour);
-                lastEv=dayExposure;lastLux=sun.intensity;lastHour=dayHour;
+                lastEv=rig.Night.weight;lastLux=sun.intensity;lastHour=dayHour;
                 if(t>=nextLog){
                     nextLog+=1;
                     ProbeLine("run",t);
@@ -428,7 +254,7 @@ namespace Amherst
                     shots++;
                 }
             }
-            Debug.Log(FormattableString.Invariant($"AMHERST light probe frames {frames} worst per-frame step: hour {worstHour:F3} ev {worstEv:F3} exposed-light {worstLux:F3}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST light probe frames {frames} worst per-frame step: hour {worstHour:F3} night look {worstEv:F3} exposed-light {worstLux:F3}"));
             // T key path: flip clearDay as the key handler does, and watch the blend.
             dayRate=0;
             Valley.RequestHour(12.5f,true);yield return Settle(20);
@@ -486,7 +312,8 @@ namespace Amherst
             Destroy(image);
         }
         void ProbeLine(string tag,float t){
-            Debug.Log(FormattableString.Invariant($"AMHERST light probe {tag} t {t:F1} hour {Valley.Hour:F2} night {Valley.Night:F2} dusk {Valley.Dusk:F2} elevation {sunElevation:F1} ev {dayExposure:F2} lux {sun.intensity:F0} shadow {sun.shadowStrength:F2} lamps {(lampsOn?1:0)} fog {Valley.FogDensity:F5}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST light probe {tag} t {t:F1} hour {Valley.Hour:F2} night {Valley.Night:F2} dusk {Valley.Dusk:F2} elevation {sunElevation:F1} night look {rig.Night.weight:F2} lux {sun.intensity:F0} shadow {sun.shadowStrength:F2} lamps {(lampsOn?1:0)} fog {Valley.FogDensity:F5}"));
         }
+#endif
     }
 }

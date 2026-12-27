@@ -43,7 +43,7 @@ namespace Amherst
             try{
                 var path=Path.Combine(Application.streamingAssetsPath,"Amherst",b.name+".car.json");
                 if(File.Exists(path))JsonUtility.FromJsonOverwrite(File.ReadAllText(path),b);
-                else if(Model14.Off||!File.Exists(Path.Combine(Application.streamingAssetsPath,"Amherst/cars",b.name+".bin")))StandIn18(b);
+                else if(!File.Exists(Path.Combine(Application.streamingAssetsPath,"Amherst/cars",b.name+".bin")))StandIn18(b);
             }catch(Exception e){Debug.LogWarning("AMHERST phone14: "+b.name+".car.json not used, "+e.Message);}
             return b;
         }

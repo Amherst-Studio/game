@@ -33,7 +33,7 @@ namespace Amherst {
             }
             static readonly int tuftsId=Shader.PropertyToID("_Tufts18"),rangeId=Shader.PropertyToID("_Range18"),
                 plantsId=Shader.PropertyToID("_Plants18"),pageId=Shader.PropertyToID("_YardPage"),
-                cellId=Shader.PropertyToID("_YardCell"),wetId=Shader.PropertyToID("_YardWet"),baseId=Shader.PropertyToID("_BaseColor");
+                cellId=Shader.PropertyToID("_YardCell"),wetId=Shader.PropertyToID("_YardWet");
 
             readonly Neighborhood town;
             readonly string name;
@@ -299,10 +299,10 @@ namespace Amherst {
             }
             void Show(Patch patch,float gap,Camera cam){
                 if(!Valley.Visible(patch.bounds))return;
-                if(!town.active.TryGetValue(patch.cell,out var block)||block.baked==null)return;
-                patch.props.SetTexture(pageId,block.baked);
+                if(!town.active.TryGetValue(patch.cell,out var block)||block.tint==null)return;
+                patch.props.SetTexture(pageId,block.tint);
                 patch.props.SetVector(plantsId,new Vector4(gfx15Thin/4f,hold,0,0));
-                patch.props.SetColor(wetId,block.mat.GetColor(baseId));
+                patch.props.SetColor(wetId,town.groundWet);
                 var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,
                     worldBounds=patch.bounds,matProps=patch.props,camera=cam};
                 float grown=Mathf.Clamp01((Time.time-patch.born)/.7f);
@@ -317,16 +317,6 @@ namespace Amherst {
                     patch.props.SetVector(rangeId,new Vector4(patch.first[kind],all,grown,limit));
                     Graphics.RenderMeshPrimitives(args,meshes[id],0,n);
                     calls++;sent+=n;weightSum+=(long)n*weight[id];
-                }
-            }
-            // For the probe: every plant that is made, read back from its buffer.
-            internal void Each(Action<int,int,Tuft18> what){
-                foreach(var patch in patches.Values){
-                    if(patch.tufts==null)continue;
-                    int total=0;
-                    foreach(int n in patch.count)total+=n;
-                    patch.tufts.GetData(upload,0,0,total);
-                    for(int kind=0;kind<kinds;kind++)for(int n=0;n<patch.count[kind];n++)what(kind,n,upload[patch.first[kind]+n]);
                 }
             }
         }
@@ -495,17 +485,5 @@ namespace Amherst {
             grass9Waiting=grass18.waiting;grass9Late=grass18.late;
         }
 
-        // ------------------------------------------------------------ for the probe (Grass9Probe.cs)
-        void Grass18Sample(List<Vector2> into,List<int> kinds,int every){
-            grass18.Each((kind,n,tuft)=>{
-                float s=Mathf.Sin(tuft.turn),c=Mathf.Cos(tuft.turn);
-                var feet=grass18Feet[kind];
-                for(int i=n%every;i<feet.Length;i+=every){
-                    // As Turn18 in Patch18.hlsl.
-                    into.Add(new Vector2(tuft.at.x+c*feet[i].x+s*feet[i].y,-(tuft.at.z+c*feet[i].y-s*feet[i].x)));
-                    kinds.Add(kind==Grass18Weed?Grass9Mown:kind);
-                }
-            });
-        }
     }
 }

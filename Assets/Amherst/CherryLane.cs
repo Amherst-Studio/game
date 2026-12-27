@@ -8,7 +8,6 @@ namespace Amherst {
         static readonly Vector2 LoopCenter=new Vector2(681.45f,-1073.5f);
         static bool InsideIsland(Vector2 p)=>(p-LoopCenter).sqrMagnitude<30.5f*30.5f;
         float[][] loopTrees,driveCars,gardens,orchard;
-        Texture2D yardSurface;
         byte[] yardBeds;
         float[][] yardTrees;
         WorldData.Footprint[] yardRails,platforms;
@@ -92,22 +91,8 @@ namespace Amherst {
             driveCars=data["cars"].ToObject<float[][]>();
             Resources.UnloadAsset(file);
             file=Resources.Load<TextAsset>("YardSurface");
-            yardSurface=new Texture2D(864,768,TextureFormat.RGBA32,false,true){
-                wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
-            };
-            yardBeds=HearthYard(file.bytes);yardSurface.LoadRawTextureData(yardBeds);yardSurface.Apply(false,true);
-            groundMix.SetTexture("_Yard",yardSurface);
+            yardBeds=HearthYard(file.bytes);
             Resources.UnloadAsset(file);
-        }
-        internal bool HasYardTrunk(Vector2 p){
-            if(!active.TryGetValue(WorldData.Cell(p),out var b))return false;
-            foreach(var tree in b.grove){
-                var m=tree.pose;
-                if(!tree.yardRoot||tree.brushRange>0||Mathf.Abs(m.m03-p.x)>=.01f||Mathf.Abs(m.m23+p.y)>=.01f)continue;
-                Debug.Log($"AMHERST trunk {p} species {tree.species} scale {m.m11:F3} top {m.m11*Canopy.Heights[tree.species]-.095f:F2}");
-                return true;
-            }
-            return false;
         }
         void PlantGreen(Block b){
             var cell=b.tile.cell;

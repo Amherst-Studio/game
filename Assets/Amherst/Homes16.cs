@@ -4,17 +4,15 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
-// Homes and small businesses. Starts itself, waits for Homecoming.Game, honours -nohomes.
+// Homes and small businesses. Starts itself, waits for Homecoming.Game.
 // E opens the menu at a door. Probe: -homes16Probe.
 namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        internal bool Homes16Tap(Key key)=>Tap(key);
         internal bool Homes16PhoneUp=>up14;
         internal bool Homes16Aboard=>aboard14;
         internal bool Homes16PhoneOver=>Over14();
-        internal bool Homes16Mask(Key key)=>Mask14(key);
         internal bool Homes16Walking=>walking;
         internal bool Homes16Ready=>ready;
         internal int Homes16Page{get=>page;set=>page=value;}
@@ -44,7 +42,7 @@ namespace Amherst
         Homecoming homes16Game;
         bool homes16On,homes16Ready,homes16Open,homes16Logged,homes16Probe,homes16Probed;
         bool homes16Ask,homes16Sleeping,homes16LimpAny;
-        int homes16Near=-1,homes16Owned,homes16CashShown=-1,homes16TillShown=-1;
+        int homes16Near=-1,homes16Owned,homes16TillShown=-1;
         int homes16EventPlace=-1,homes16EventKind,homes16SleepPick=0;
         float homes16Hour=99f,homes16EventWait,homes16BannerWait=99f,homes16Fade,homes16SaveClock;
         float homes16SleepTo=7f,homes16LastMapX=1e9f,homes16LastMapY=1e9f;
@@ -54,10 +52,7 @@ namespace Amherst
         readonly int[] homes16Taken=new int[Homes16Places.Count];
         Material homes16PostMat,homes16SignHome,homes16SignShop,homes16MarkHome,homes16MarkShop,homes16Glow;
         Mesh homes16Post,homes16Sign,homes16Pad;
-        Font homes16Normal,homes16Bold,homes16Script;
-        GUIStyle homes16Label;
-        float homes16W,homes16H,homes16Scale;
-        string homes16CashText="$0",homes16TillText="",homes16Banner,homes16Prompt="";
+        string homes16TillText="",homes16Banner;
         readonly string[] homes16NameLine=new string[Homes16Places.Count];
         readonly Matrix4x4[] homes16Pose=new Matrix4x4[Homes16Places.Count];
 
@@ -65,8 +60,7 @@ namespace Amherst
         static void Homes16Boot()
         {
             if(homes16Live!=null)return;
-            bool probe=Valley.Has("-homes16Probe");
-            if(!probe&&Valley.Off("homes"))return;
+            bool probe=Valley.Probe("-homes16Probe");
             var go=new GameObject("Homes");
             DontDestroyOnLoad(go);
             homes16Live=go.AddComponent<Homes16Host>();
@@ -97,7 +91,9 @@ namespace Amherst
                 homes16Game=game;
                 Homes16Start();
             }
+#if AMHERST_TESTS
             if(homes16Probe&&!homes16Probed){homes16Probed=true;StartCoroutine(Homes16ProbePlay());return;}
+#endif
             if(!homes16On||homes16Game==null)return;
             try{Homes16Tick();}
             catch(Exception e){Homes16Fail(e);}
@@ -113,6 +109,11 @@ namespace Amherst
                     homes16Game.Homes16Page=0;
                     Homes16Close();
                 }
+                if(homes16Open)
+                {
+                    if(homes16Game.I3WindowTap(Cmd.Pause)||homes16Game.I3WindowTap(Cmd.Interact))Homes16Close();
+                    else i3Home.Sync();
+                }
                 Homes16DrawWorld();
                 homes16SaveClock+=Valley.RealDt;
                 if(homes16SaveClock>12f){homes16SaveClock=0f;Homes16Store();}
@@ -120,17 +121,14 @@ namespace Amherst
             catch(Exception e){Homes16Fail(e);}
         }
 
-        void OnGUI()
+        // An open menu sets the clean frame, whichever feature opened it.
+        void Homes16Paint()
         {
-            if(!homes16On||homes16Game==null||Event.current==null)return;
+            if(!homes16On||homes16Game==null||homes16Open)return;
             try
             {
-                homes16Scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-                homes16W=Screen.width/homes16Scale;homes16H=Screen.height/homes16Scale;
-                GUI.matrix=Matrix4x4.Scale(new Vector3(homes16Scale,homes16Scale,1));
                 if(homes16Sleeping)Homes16DrawFade();
-                if(homes16Open)Homes16DrawMenu();
-                else if(Event.current.type==EventType.Repaint)Homes16DrawHud();
+                if(Valley.Page==0&&!homes16Game.Homes16Clean&&!homes16Game.Homes16PhoneUp)Homes16DrawHud();
             }
             catch(Exception e){Homes16Fail(e);}
         }
@@ -140,6 +138,7 @@ namespace Amherst
 
         void OnDestroy()
         {
+            Hud.Paint-=Homes16Paint;
             Homes16Close();
             Homes16Release();
             if(homes16Live==this)homes16Live=null;
@@ -147,12 +146,9 @@ namespace Amherst
 
         void Homes16Start()
         {
-            homes16On=!Valley.Off("homes")||homes16Probe;
+            homes16On=!Valley.Failed("homes");
             if(!homes16On)return;
-            homes16Normal=Resources.Load<Font>("barlow600");
-            homes16Bold=Resources.Load<Font>("barlow800");
-            homes16Script=Resources.Load<Font>("yellowtail400");
-            homes16Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
+            Hud.Paint-=Homes16Paint;Hud.Paint+=Homes16Paint;
             Homes16MakeWorld();
             for(int i=0;i<Homes16Places.Count;i++)homes16NameLine[i]=Homes16Places.All[i].name;
             Homes16Load();
@@ -186,8 +182,7 @@ namespace Amherst
             if(homes16Game.Homes16PhoneUp||homes16Game.Homes16Aboard||homes16Game.Homes16PhoneOver)return;
             homes16Near=Homes16Find();
             if(homes16Near<0)return;
-            if(homes16Game.Homes16Mask(Key.E))return;
-            if((!Valley.Testing||homes16Probe||Pad16.Testing)&&homes16Game.Homes16Tap(Key.E))Homes16Open(homes16Near);
+            if((!Valley.Testing||homes16Probe||Pad16.Testing)&&homes16Game.I3MenuTap(Cmd.Interact))Homes16Open(homes16Near);
         }
 
         internal static bool Pad16MenuUp=>homes16Live!=null&&homes16Live.homes16Open;
@@ -356,6 +351,7 @@ namespace Amherst
         {
             if(!homes16Open)return;
             homes16Open=false;
+            i3Home.Close();
             homes16Ask=false;
             if(homes16Game!=null)homes16Game.Window16Close();
             Homes16Store();
@@ -623,6 +619,7 @@ namespace Amherst
             return s;
         }
 
+#if AMHERST_TESTS
         System.Collections.IEnumerator Homes16ProbePlay()
         {
             int fails=0;
@@ -701,7 +698,7 @@ namespace Amherst
             if(homes16Game.Homes16Testing)
             {
                 homes16Game.Homes16CastClear();
-                homes16Game.Homes16CastTap(Key.E);
+                homes16Game.Homes16CastTap(Actions.Legacy(Cmd.Interact));
                 yield return null;
                 homes16Game.Homes16CastClear();
                 yield return null;
@@ -712,17 +709,21 @@ namespace Amherst
 
             int cash0=homes16Game.StreetCash;
             int price=Homes16Places.All[index].price;
-            homes16Ask=true;
-            bool bought=Homes16Buy(index);
-            line(bought&&(homes16Owned&(1<<index))!=0&&homes16Game.StreetCash==cash0-price,tag+" buy",homes16Game.StreetCash,cash0-price);
+            i3Home.ProbeSubmit("buy");
+            bool asked=homes16Ask;
+            yield return null;
+            i3Home.ProbeSubmit("confirm");
+            line(asked&&(homes16Owned&(1<<index))!=0&&homes16Game.StreetCash==cash0-price,tag+" buy",homes16Game.StreetCash,cash0-price);
 
+            yield return null;
             if(Homes16Places.All[index].kind==Homes16Places.Home)
             {
                 homes16Game.Homes16Health=40f;
                 float health0=homes16Game.Homes16Health;
                 float hour0=Valley.Hour;
                 float want=Mathf.Abs(hour0-12f)<.4f?18f:12f;
-                Homes16BeginSleep(want);
+                i3Home.ProbeSubmit(want==12f?"hour-1":"hour-2");
+                i3Home.ProbeSubmit("sleep");
                 float sleep=Time.time;
                 while(homes16Sleeping&&Time.time-sleep<6f)yield return null;
                 yield return null;
@@ -739,23 +740,26 @@ namespace Amherst
                 int day=Homes16Places.Homes16DayPay(index,0,false);
                 line(homes16Till[index]==Mathf.Min(till0+day,Homes16Places.Homes16TillCap(index,0)),tag+" day",homes16Till[index],day);
                 int cash1=homes16Game.StreetCash;
-                int got=Homes16Collect(index);
+                int got=homes16Till[index];
+                i3Home.ProbeSubmit("collect");
                 line(got>0&&homes16Game.StreetCash==cash1+got&&homes16Till[index]==0,tag+" collect",homes16Game.StreetCash,got);
 
                 Homes16NewDay();
                 int before=homes16Till[index];
                 Homes16BeginEvent(index,Homes16Places.Late);
-                Homes16Resolve(false);
+                yield return null;
+                i3Home.ProbeSubmit("no");
                 line(homes16Till[index]<before&&homes16EventPlace<0,tag+" late",homes16Till[index],before);
 
                 int up0=homes16Up[index];
                 int cash2=homes16Game.StreetCash;
                 int upPrice=Homes16Places.Homes16UpgradePrice(index,0);
-                bool up=Homes16Upgrade(index);
-                line(up&&homes16Up[index]==up0+1&&homes16Game.StreetCash==cash2-upPrice,tag+" upgrade",homes16Up[index],homes16Game.StreetCash);
+                i3Home.ProbeSubmit("upgrade");
+                line(homes16Up[index]==up0+1&&homes16Game.StreetCash==cash2-upPrice,tag+" upgrade",homes16Up[index],homes16Game.StreetCash);
             }
-            Homes16Close();
+            if(homes16Open)i3Home.ProbeSubmit("close");
             line(Time.time-began<28f,tag+" time",(int)((Time.time-began)*10),280);
         }
+#endif
     }
 }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
 
 namespace Amherst
 {
@@ -208,37 +209,65 @@ namespace Amherst
             if(n.IndexOf("Switch",System.StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("Pro Controller",System.StringComparison.OrdinalIgnoreCase)>=0)return 2;
             return 0;
         }
+    }
+    // The action wheel: two rings of names, the chosen one in gold. Drawn again only when something on it changes.
+    public sealed class Pad16Wheel : VisualElement
+    {
+        static readonly Color Gold=new Color(1,.745f,.234f),Ink=new Color(.045f,.092f,.136f,.95f),
+            Glass=new Color(.025f,.055f,.082f,.82f),Milk=new Color(1,.956f,.838f),Shade=new Color(.02f,.04f,.06f,.55f);
+        int first,second,pick,ring;
 
-        public static Texture2D Dot(){
-            var tex=new Texture2D(32,32,TextureFormat.RGBA32,false);
-            for(int y=0;y<32;y++)for(int x=0;x<32;x++){
-                float dx=x-15.5f,dy=y-15.5f;
-                tex.SetPixel(x,y,dx*dx+dy*dy<15*15?Color.white:Color.clear);
+        public Pad16Wheel(){generateVisualContent+=Paint;}
+
+        internal void Pad16Set(string[] a,int na,string[] b,int nb,int pick,int ring){
+            bool moved=first!=na||second!=nb||this.pick!=pick||this.ring!=ring;
+            first=na;second=nb;this.pick=pick;this.ring=ring;
+            while(childCount<na+nb){
+                var label=new Label{pickingMode=PickingMode.Ignore};
+                label.AddToClassList("wheel-name");
+                Add(label);
+                moved=true;
             }
-            tex.Apply();return tex;
+            for(int i=0;i<childCount;i++){
+                var label=(Label)this[i];
+                bool shown=i<na+nb;
+                ScreenLayer.Show(label,shown);
+                if(!shown)continue;
+                ScreenLayer.Say(label,i<na?a[i]:b[i-na]);
+                if(!moved)continue;
+                var at=Place(i);
+                label.style.left=new Length(50,LengthUnit.Percent);label.style.top=new Length(50,LengthUnit.Percent);
+                label.style.marginLeft=at.x-50;label.style.marginTop=at.y-14;
+                label.style.color=Picked(i)?Ink:Milk;
+            }
+            if(moved)MarkDirtyRepaint();
         }
-
-        static readonly Color Pad17Gold=new Color(1,.745f,.234f),Pad17Ink=new Color(.045f,.092f,.136f,.95f),
-            Pad17Glass=new Color(.025f,.055f,.082f,.82f),Pad17Milk=new Color(1,.956f,.838f);
-
-        public static void Wheel(float W,float H,string[] a,int na,string[] b,int nb,int pick,int ring,Texture2D dot,GUIStyle style,Font bold=null){
-            float cx=W*.5f,cy=H*.5f;
-            GUI.color=new Color(.02f,.04f,.06f,.55f);GUI.DrawTexture(new Rect(cx-392,cy-256,784,512),dot);GUI.color=Color.white;
-            DrawRing(cx,cy,120,a,na,ring==0?pick:-1,style,bold);
-            if(nb>0)DrawRing(cx,cy,210,b,nb,ring==1?pick:-1,style,bold);
+        // From the middle of the screen, clockwise from the top.
+        Vector2 Place(int i){
+            bool inner=i<first;
+            float radius=inner?120:210,angle=(inner?i/(float)first:(i-first)/(float)second)*Mathf.PI*2;
+            return new Vector2(Mathf.Sin(angle)*(radius*1.7f-50),-Mathf.Cos(angle)*radius);
         }
-        static void DrawRing(float cx,float cy,float radius,string[] names,int n,int pick,GUIStyle style,Font bold){
-            if(n<=0)return;
-            if(bold!=null)style.font=bold;
-            style.fontSize=14;style.alignment=TextAnchor.MiddleCenter;
-            for(int i=0;i<n;i++){
-                float ang=i/(float)n*Mathf.PI*2;
-                float x=cx+Mathf.Sin(ang)*(radius*1.7f-50f),y=cy-Mathf.Cos(ang)*radius;
-                bool hot=i==pick;
-                GUI.color=hot?Pad17Gold:Pad17Glass;
-                GUI.DrawTexture(new Rect(x-50,y-14,100,28),Texture2D.whiteTexture);GUI.color=Color.white;
-                style.normal.textColor=hot?Pad17Ink:Pad17Milk;
-                GUI.Label(new Rect(x-50,y-14,100,28),names[i],style);
+        bool Picked(int i)=>pick>=0&&(ring==0?i==pick:i==first+pick);
+
+        void Paint(MeshGenerationContext context){
+            var painter=context.painter2D;
+            var mid=contentRect.size*.5f;
+            painter.fillColor=Shade;
+            painter.BeginPath();
+            for(int i=0;i<64;i++){
+                float angle=i*Mathf.PI/32;
+                var p=mid+new Vector2(Mathf.Cos(angle)*392,Mathf.Sin(angle)*256);
+                if(i==0)painter.MoveTo(p);else painter.LineTo(p);
+            }
+            painter.ClosePath();painter.Fill();
+            for(int i=0;i<first+second;i++){
+                var p=mid+Place(i);
+                painter.fillColor=Picked(i)?Gold:Glass;
+                painter.BeginPath();
+                painter.MoveTo(p+new Vector2(-50,-14));painter.LineTo(p+new Vector2(50,-14));
+                painter.LineTo(p+new Vector2(50,14));painter.LineTo(p+new Vector2(-50,14));
+                painter.ClosePath();painter.Fill();
             }
         }
     }
