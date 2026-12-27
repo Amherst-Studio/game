@@ -803,6 +803,7 @@ namespace Amherst
             if(On(Valley.Sys.Missions))try{MissionsMap(in view);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
             Events16Map(in view);      // the encounters start themselves and need no system
             Map21(in view);            // rally stages (Rally21Event.cs)
+            Map23(in view);            // the circuit (Live23.cs)
         }
     }
 }

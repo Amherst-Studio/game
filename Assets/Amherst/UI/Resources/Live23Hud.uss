@@ -1,0 +1,48 @@
+/* The live races, over the driving view. Colours and fonts are those of Screens.uss. */
+#live, #run, #fade { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+#fade { background-color: rgb(0, 0, 0); }
+#live Label {
+    position: absolute;
+    margin: 0; padding: 0;
+    -unity-font-definition: initial;
+    -unity-font: var(--regular);
+    -unity-font-style: normal;
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+    color: var(--milk);
+}
+#live .box { position: absolute; background-color: var(--glass); }
+
+#live #place { left: 50%; margin-left: -140px; top: 14px; width: 130px; height: 46px; font-size: 28px; -unity-font: var(--heavy); -unity-text-align: middle-center; }
+#live #lap { left: 50%; margin-left: 2px; top: 14px; width: 130px; height: 46px; font-size: 20px; -unity-font: var(--heavy); -unity-text-align: middle-center; }
+#live #gap { left: 50%; margin-left: -100px; top: 64px; width: 200px; height: 28px; font-size: 20px; -unity-text-align: middle-center; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8); }
+
+#lamps { position: absolute; left: 50%; margin-left: -180px; top: 110px; width: 360px; height: 60px; flex-direction: row; justify-content: space-between; }
+.lamp { width: 60px; height: 60px; border-radius: 30px; background-color: var(--glass); }
+.lamp.lit { background-color: rgb(255, 84, 69); }
+#live #go { left: 50%; margin-left: -100px; top: 110px; width: 200px; height: 70px; font-size: 56px; color: rgb(92, 235, 107); -unity-font: var(--heavy); -unity-text-align: middle-center; text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.8); }
+#live .name { width: 180px; height: 20px; font-size: 14px; -unity-font: var(--heavy); -unity-text-align: middle-center; text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9); }
+
+/* On the right, so that the car and the start stay in view. */
+.panel { position: absolute; right: 26px; top: 50%; margin-top: -170px; width: 500px; background-color: var(--ink); border-top-width: 3px; border-top-color: rgb(64, 158, 255); }
+#card { height: 214px; }
+#result { height: 300px; }
+#live .panel Label { left: 24px; width: 452px; height: 24px; font-size: 15px; }
+#live #card-title, #live #result-title { top: 9px; height: 30px; font-size: 23px; color: var(--gold); -unity-font: var(--heavy); }
+#live #card-about { top: 42px; color: var(--muted); }
+#live #card-mode { top: 78px; font-size: 16px; -unity-font: var(--heavy); }
+#live #card-car { top: 106px; font-size: 16px; -unity-font: var(--heavy); }
+#live #card-best { top: 140px; color: var(--mint); }
+#live #card-keys { top: 176px; color: var(--muted); }
+#live #result-time { top: 42px; font-size: 17px; -unity-font: var(--heavy); }
+#live #row-1 { top: 76px; }
+#live #row-2 { top: 102px; }
+#live #row-3 { top: 128px; }
+#live #row-4 { top: 154px; }
+#live #row-5 { top: 180px; }
+#live #row-6 { top: 206px; }
+#live #result-paid { top: 244px; color: var(--mint); -unity-font: var(--heavy); }
+
+#say { left: 50%; margin-left: -330px; bottom: 102px; width: 660px; height: 48px; }
+#live #who { left: 14px; top: 0; width: 120px; height: 100%; font-size: 13px; color: var(--mint); -unity-font: var(--heavy); }
+#live #said { left: 140px; right: 10px; top: 0; height: 100%; font-size: 16px; white-space: normal; }

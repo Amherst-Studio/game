@@ -10,7 +10,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const int Collide16Most=256,Collide16Buckets=256,Collide16Movers=9;
+        const int Collide16Most=256,Collide16Buckets=256,Collide16Movers=15;
         const int Collide16IsPlayer=0,Collide16IsTraffic=1,Collide16IsLoose=2,Collide16IsPolice=3,
             Collide16IsRival=4,Collide16IsOther=5,Collide16IsParked=6;
         const float Collide16Cell=16,Collide16Hard=2.5f;
@@ -24,7 +24,7 @@ namespace Amherst
         readonly Collide16V[] collide16List=new Collide16V[Collide16Most];
         readonly int[] collide16Head=new int[Collide16Buckets];
         readonly int[] collide16Found=new int[Collide16Most];
-        // Movers: police cars 0..5, race opponents 6..8.
+        // Movers: police cars 0..5, race opponents 6..8, the cars of the live races 9..14 (Live23Cars.cs).
         readonly int[] collide16Slot=new int[Collide16Movers],collide16PassKey=new int[Collide16Movers],collide16PassSide=new int[Collide16Movers];
         readonly float[] collide16Still=new float[Collide16Movers],collide16Age=new float[Collide16Movers],
             collide16Jam=new float[Collide16Movers],collide16Back=new float[Collide16Movers];
@@ -142,8 +142,12 @@ namespace Amherst
                 map=c.map;forward=c.forward;pace=c.speed;
                 return true;
             }
-            var side=Side15Host.Market15Live;
-            if(side==null||!side.Collide16Rival(m-6,out map,out forward,out pace,out int shape))return false;
+            int shape;
+            if(m>=9){if(!Live23Rival(m-9,out map,out forward,out pace,out shape))return false;}
+            else{
+                var side=Side15Host.Market15Live;
+                if(side==null||!side.Collide16Rival(m-6,out map,out forward,out pace,out shape))return false;
+            }
             length=Valley.CarLength[shape];width=Valley.CarWidth[shape];
             return true;
         }
@@ -338,8 +342,12 @@ namespace Amherst
                 at=data.spans.Position(c.map,null,0);turn=data.spans.Rotation(c.map,Heading(c.forward),null);
                 type=Street13PoliceType;pace=c.speed;kg=1750;
             }else{
-                var side=Side15Host.Market15Live;
-                if(side==null||!side.Collide16Rival(m-6,out var map,out var forward,out pace,out type))return null;
+                Vector2 map,forward;
+                if(m>=9){if(!Live23Rival(m-9,out map,out forward,out pace,out type))return null;}
+                else{
+                    var side=Side15Host.Market15Live;
+                    if(side==null||!side.Collide16Rival(m-6,out map,out forward,out pace,out type))return null;
+                }
                 at=data.World(map,0);turn=data.Orientation(map,Heading(forward));kg=1400;
             }
             var s=Crash8Spawn(type,at,turn,turn*Vector3.forward*pace);
@@ -349,6 +357,7 @@ namespace Amherst
             collide16Slot[m]=System.Array.IndexOf(crash8Cars,s)+1;
             collide16Still[m]=collide16Age[m]=collide16Jam[m]=collide16Back[m]=0;collide16PassKey[m]=0;
             if(m<6)street13Cops[m].go.SetActive(false);
+            if(m>=9)s.color=Live23Loose(m-9);
             return s;
         }
         void Collide16Weigh(Crash8Car s,float kg){
@@ -421,7 +430,7 @@ namespace Amherst
                 int k=collide16Slot[m]-1;
                 var s=crash8Cars[k];
                 bool gone=m<6?street13Cops[m]==null||!street13Cops[m].on:
-                    Side15Host.Market15Live==null||!Side15Host.Market15Live.Collide16Rival(m-6,out _,out _,out _,out _);
+                    m>=9?!Live23Rival(m-9,out _,out _,out _,out _):Side15Host.Market15Live==null||!Side15Host.Market15Live.Collide16Rival(m-6,out _,out _,out _,out _);
                 if(gone){Collide16Drop(m);continue;}
                 var p=s.body.position;
                 if(float.IsNaN(p.x+p.y+p.z)||p.y<data.Height(new Vector2(p.x,-p.z))-2){
@@ -429,7 +438,8 @@ namespace Amherst
                     Collide16Drop(m);continue;
                 }
                 Collide16Down(m);
-                if(m>=6)Side15Host.Market15Live.Collide16RivalPlace(m-6,new Vector2(p.x,-p.z),
+                if(m>=9)Live23RivalPlace(m-9,new Vector2(p.x,-p.z),Collide16Flat(s.body.rotation,Vector2.up),SolidMap(s.body.linearVelocity).magnitude,s.wreck);
+                else if(m>=6)Side15Host.Market15Live.Collide16RivalPlace(m-6,new Vector2(p.x,-p.z),
                     Collide16Flat(s.body.rotation,Vector2.up),SolidMap(s.body.linearVelocity).magnitude,s.wreck);
                 s.unseen=0;
                 if(s.wreck){
@@ -453,7 +463,8 @@ namespace Amherst
                     var c=street13Cops[m];
                     c.speed=c.stuck=0;c.repath=Mathf.Min(c.repath,0);
                     Street13Place(c);
-                }else Side15Host.Market15Live.Collide16RivalPlace(m-6,new Vector2(p.x,-p.z),Collide16Flat(s.body.rotation,Vector2.up),0,false);
+                }else if(m>=9)Live23RivalPlace(m-9,new Vector2(p.x,-p.z),Collide16Flat(s.body.rotation,Vector2.up),0,false);
+                else Side15Host.Market15Live.Collide16RivalPlace(m-6,new Vector2(p.x,-p.z),Collide16Flat(s.body.rotation,Vector2.up),0,false);
             }
         }
         bool Collide16Wrecked(int m)=>collide16Slot[m]!=0&&crash8Cars[collide16Slot[m]-1].wreck;
@@ -497,6 +508,7 @@ namespace Amherst
                 v.car.crash8Blend=Vector2.ClampMagnitude(v.car.crash8Blend+by,5);
                 v.car.lane+=by;v.car.speed=Mathf.Min(v.car.speed,1);
             }else if(v.kind==Collide16IsPolice)street13Cops[v.index].map+=by;
+            else if(v.index>=9)Live23RivalShove(v.index-9,by);
             else Side15Host.Market15Live?.Collide16RivalShove(v.index-6,by);
         }
 
