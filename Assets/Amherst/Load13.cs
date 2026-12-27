@@ -14,7 +14,9 @@ namespace Amherst {
             DrawFabric=71,DrawHomeLight=72,DrawBounce=73,DrawTrees=74,DrawBatches=75,PatchWait=76,
             // The parts of attach, in the order of Neighborhood.Attach, and of a cell of SolidWorld.
             AttachGround=77,AttachShore=78,AttachRoads=79,AttachMesh=80,AttachThings=81,AttachTrees=82,AttachPages=83,AttachBlit=84,
-            AttachStand=85,SolidCell=86,SolidPieces=87,SolidFaces=88,SolidFrame=89,Count=90;
+            AttachStand=85,SolidCell=86,SolidPieces=87,SolidFaces=88,SolidFrame=89,
+            // Baked ground: everything about it in a frame, and the part in which the main thread waits for a worker.
+            ContactAll=90,ContactWait=91,Count=92;
         internal static readonly string[] Names={"ring","retire","attach","ground-page","horizon","night-cell","folk-cell","traffic-cell",
             "kerbside-cell","roadwear-cell","nature-cell","errands-cell","cell-hooks","fabric-stream","fabric-publish","fabric-kitmesh",
             "stream-total","draw-total","tick-total","late-total",
@@ -25,7 +27,7 @@ namespace Amherst {
             "draw-shadows","draw-night","draw-folk","draw-traffic","draw-kerbside","draw-roadwear","draw-nature","draw-errands",
             "draw-fabric","draw-homelight","draw-bounce","draw-trees","draw-batches","patch-wait",
             "attach-ground","attach-shore","attach-roads","attach-mesh","attach-things","attach-trees","attach-pages","attach-blit",
-            "attach-stand","solid-cell","solid-pieces","solid-faces","solid-frame"};
+            "attach-stand","solid-cell","solid-pieces","solid-faces","solid-frame","contact-all","contact-wait"};
         internal static bool On;
         internal static readonly double[] Ms=new double[Count];
         internal static readonly int[] Calls=new int[Count];

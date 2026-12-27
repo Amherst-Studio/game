@@ -101,6 +101,14 @@ namespace Amherst {
                 ("downtown",new Vector2(-385,1760),new Vector2(-380,600),false),
                 ("cherry lane",new Vector2(662,-1016),new Vector2(-380,1560),false),
                 ("rural",new Vector2(-380,1560),new Vector2(-390,-2847),true)};
+            // -threads21Bridges: also towards, over and past the decks of the highway, whose colliders the other three never meet.
+            if(Valley.Has("-threads21Bridges")){
+                var deck=data.spans.spans[0];
+                foreach(var b in data.spans.spans)if(b.Center.sqrMagnitude<deck.Center.sqrMagnitude)deck=b;
+                Vector2 before=data.Snap(deck.Center-deck.Axis*650),after=data.Snap(deck.Center+deck.Axis*650);
+                Debug.Log(FormattableString.Invariant($"AMHERST threads21 bridge {deck.name} at {deck.x:F0},{deck.z:F0}: from {before.x:F0},{before.y:F0} to {after.x:F0},{after.y:F0}, {data.spans.spans.Length} decks in all"));
+                Array.Resize(ref legs,4);legs[3]=("bridges",before,after,false);
+            }
             var frames=new List<Frame21>(16384);
             var timing=new FrameTiming[1];
             var used=new List<string>();
@@ -142,6 +150,27 @@ namespace Amherst {
                 used.Add("AMHERST threads21 patches "+legs[leg].name+": "+town.Patches21Check()+"; "+Solid21Check());
                 used.Add(FormattableString.Invariant($"AMHERST threads21 cores {legs[leg].name}: the game used {all/wall:F2} processor threads on average, the main thread {mine/wall*100:F0}% of one, the whole computer {pc/wall:F1} of {SystemInfo.processorCount}"));
                 Threads21Report(legs[leg].name,frames.GetRange(first,frames.Count-first));
+            }
+            // Far jumps, as from the map: what the ground costs until everything stands, with the longest single frame.
+            if(Valley.Has("-threads21Jumps")){
+                var goals=new[]{new Vector2(-385,1660),new Vector2(662,-1016),new Vector2(-390,-2300),data.spans.spans[0].Center,new Vector2(-380,600),new Vector2(-380,-1200)};
+                for(int j=0;j<goals.Length*2;j++){
+                    var goal=data.Snap(goals[j%goals.Length]);
+                    Load13.Busy=false;Load13.On=true;Load13.Clear();
+                    double t=Time.realtimeSinceStartupAsDouble;
+                    Place(goal,0);
+                    t=(Time.realtimeSinceStartupAsDouble-t)*1000;
+                    double ground=0,deck=0,all21=0,wait=0,longest=t;
+                    for(int k=0;k<90;k++){
+                        ground+=Load13.Ms[Load13.ColliderGround];deck+=Load13.Ms[Load13.ColliderDeck];all21+=Load13.Ms[Load13.ContactAll];wait+=Load13.Ms[Load13.ContactWait];
+                        Load13.Clear();
+                        yield return null;
+                        if(k>0)longest=Math.Max(longest,Time.unscaledDeltaTime*1000);
+                    }
+                    ground+=Load13.Ms[Load13.ColliderGround];deck+=Load13.Ms[Load13.ColliderDeck];all21+=Load13.Ms[Load13.ContactAll];wait+=Load13.Ms[Load13.ContactWait];
+                    used.Add(FormattableString.Invariant($"AMHERST threads21 jump {j} to {goal.x:F0},{goal.y:F0}: the jump itself {t:F1} ms, longest frame {longest:F1}, ground {ground:F2}, decks {deck:F2}, contact-all {all21:F2}, contact-wait {wait:F2}"));
+                }
+                Load13.On=false;
             }
             Loop21.Remove();
             foreach(string line in used)Debug.Log(line);
