@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -8,36 +9,84 @@ namespace Amherst
     {
         static readonly Dictionary<string,string> pad16Cache=new Dictionary<string,string>(64);
 
+        static int i1Revision=-1;
+        static bool i1Bike,i1Pad;
+        static readonly Regex i1Tokens=new Regex(@"\b(WASD|ARROWS|ESC|F3|SPACE|Space|SHIFT|Shift|TAB|[A-Z0-9])\b");
+
+        // Replace tokens in one pass, so swapping two controls cannot rewrite the first result.
+        internal static string KeyboardText(string s){
+            if(!Actions.Custom)return s;
+            return i1Tokens.Replace(s,m=>{
+                string token=m.Value;
+                switch(token){
+                    case "WASD":return KeyboardText("W A S D");
+                    case "ARROWS":return Actions.Label(Cmd.Up,"↑")+" "+Actions.Label(Cmd.Previous,"←")+" "+
+                        Actions.Label(Cmd.Down,"↓")+" "+Actions.Label(Cmd.Next,"→");
+                    case "ESC":return Actions.Label(Cmd.Pause,token);
+                    case "TAB":return Actions.Label(Cmd.Inspect,token);
+                    case "Space":case "SPACE":return Actions.Label(Cmd.JumpBrake,token);
+                    case "Shift":case "SHIFT":return Actions.Label(Cmd.Run,token);
+                }
+                if((token=="A"||token=="I")&&m.Length+m.Index<s.Length&&
+                    !s.Contains("W A S D")&&!s.Contains("A D Lean")&&!s.Contains(token+"  "))return token;
+                if(char.IsDigit(token[0])){
+                    if(!s.Contains("Hold "+token)&&!s.Contains(token+"  ")&&!s.Contains(token+" starts"))return token;
+                    token="Digit"+token;
+                }
+                return System.Enum.TryParse(token,out Key key)?Actions.Label(Actions.Command(key),m.Value):m.Value;
+            });
+        }
+
+        static string ButtonName(string which){
+            Cmd action=which switch {
+                "Menu"=>Cmd.Menu,"View"=>Cmd.OpenMap,"D-up"=>Cmd.Raise,"D-right"=>Cmd.Talk,
+                "A"=>i1Bike?Cmd.RearBrake:pad16Foot?Cmd.Sprint:Cmd.Handbrake,
+                "B"=>i1Bike?Cmd.BikeView:Cmd.View,
+                "X"=>Valley.Page==1?Cmd.Pin:Cmd.Punch,
+                "Y"=>i1Bike?Cmd.Dismount:Cmd.Board,_=>Cmd.None
+            };
+            return Actions.Label(action,Name(which));
+        }
+
         public static string Text(string s){
-            if(string.IsNullOrEmpty(s)||!Pad16.UsingPad)return s;
+            if(string.IsNullOrEmpty(s))return s;
             var game=Homecoming.Game;
             bool foot=game==null||game.Pad16Walking&&!game.Pad16Riding;      // E and C are other buttons in a car or on the bike
-            int kind=Kind();
-            if(foot!=pad16Foot||kind!=pad16Named){pad16Foot=foot;pad16Named=kind;pad16Cache.Clear();}
-            string talk=foot?Name("D-right"):"L-stick click";
+            bool bike=game!=null&&game.Pad16Riding,pad=Pad16.UsingPad;
+            int kind=pad?Kind():0;
+            if(foot!=pad16Foot||kind!=pad16Named||bike!=i1Bike||pad!=i1Pad||i1Revision!=Actions.Revision){
+                pad16Foot=foot;pad16Named=kind;i1Bike=bike;i1Pad=pad;i1Revision=Actions.Revision;pad16Cache.Clear();
+            }
+            if(!pad){
+                if(!Actions.Custom)return s;
+                if(pad16Cache.Count>=256)pad16Cache.Clear();
+                if(!pad16Cache.TryGetValue(s,out var keys))pad16Cache[s]=keys=KeyboardText(s);
+                return keys;
+            }
+            string talk=foot?ButtonName("D-right"):Actions.Label(Cmd.Horn,"L-stick click");
             if(pad16Cache.TryGetValue(s,out string hit))return hit;
             string made=s;
             for(int i=0;i<pad16Phrases.GetLength(0);i++)
                 if(made.IndexOf(pad16Phrases[i,0],System.StringComparison.Ordinal)>=0)made=made.Replace(pad16Phrases[i,0],Buttons(pad16Phrases[i,1]));
-            made=made.Replace("ESC TO RESUME",Pad16Hints.Name("Menu")+"  RESUME");
-            made=made.Replace("ESC   MENU",Pad16Hints.Name("Menu")+"   MENU");
-            made=made.Replace("ESC   CLOSE",Pad16Hints.Name("B")+"   CLOSE");
-            made=made.Replace("I  /  ESC    CLOSE",Pad16Hints.Name("B")+"    CLOSE");
-            made=Word(made,"M   CLOSE",Pad16Hints.Name("View")+"   CLOSE");
-            made=Word(made,"J    CLOSE",Pad16Hints.Name("B")+"    CLOSE");
-            made=Word(made,"F   TAKE CAR",Pad16Hints.Name("Y")+"   TAKE CAR");
-            made=Word(made,"F   CAR",Pad16Hints.Name("Y")+"   CAR");
-            made=Word(made,"F   WALK",Pad16Hints.Name("Y")+"   WALK");
-            made=Word(made,"F   Get in, back seat",Pad16Hints.Name("Y")+"   Get in, back seat");
-            made=Word(made,"F   Get in, front seat",Pad16Hints.Name("Y")+"   Get in, front seat");
-            made=Word(made,"F   Get out",Pad16Hints.Name("Y")+"   Get out");
-            made=Word(made,"F   Let me out",Pad16Hints.Name("Y")+"   Let me out");
-            made=Word(made,"O   PHONE",Pad16Hints.Name("D-up")+"   PHONE");
+            made=made.Replace("ESC TO RESUME",ButtonName("Menu")+"  RESUME");
+            made=made.Replace("ESC   MENU",ButtonName("Menu")+"   MENU");
+            made=made.Replace("ESC   CLOSE",Actions.Label(Cmd.Close,Name("B"))+"   CLOSE");
+            made=made.Replace("I  /  ESC    CLOSE",Actions.Label(Cmd.Close,Name("B"))+"    CLOSE");
+            made=Word(made,"M   CLOSE",ButtonName("View")+"   CLOSE");
+            made=Word(made,"J    CLOSE",Actions.Label(Cmd.Close,Name("B"))+"    CLOSE");
+            made=Word(made,"F   TAKE CAR",ButtonName("Y")+"   TAKE CAR");
+            made=Word(made,"F   CAR",ButtonName("Y")+"   CAR");
+            made=Word(made,"F   WALK",ButtonName("Y")+"   WALK");
+            made=Word(made,"F   Get in, back seat",ButtonName("Y")+"   Get in, back seat");
+            made=Word(made,"F   Get in, front seat",ButtonName("Y")+"   Get in, front seat");
+            made=Word(made,"F   Get out",ButtonName("Y")+"   Get out");
+            made=Word(made,"F   Let me out",ButtonName("Y")+"   Let me out");
+            made=Word(made,"O   PHONE",ButtonName("D-up")+"   PHONE");
             made=Word(made,"N   TRAVELER","LB   TRAVELER");
             made=made.Replace("TAB   INSPECT","LB   INSPECT");
-            made=made.Replace("TAB   BACK",Pad16Hints.Name("B")+"   BACK");
-            made=Word(made,"C   VIEW",foot?"LB   VIEW":Name("B")+"   VIEW");      // on foot B is the menu
-            made=Word(made,"M   MAP",Pad16Hints.Name("View")+"   MAP");
+            made=made.Replace("TAB   BACK",Actions.Label(Cmd.LeaveInspect,Name("B"))+"   BACK");
+            made=Word(made,"C   VIEW",foot?"LB   VIEW":ButtonName("B")+"   VIEW");      // on foot B is the menu
+            made=Word(made,"M   MAP",ButtonName("View")+"   MAP");
             made=Word(made,"J   JOURNAL","LB   JOURNAL");
             made=Word(made,"B   CAR","LB   CAR");
             made=Word(made,"K   PAINT","LB   PAINT");
@@ -51,10 +100,10 @@ namespace Amherst
             made=Word(made,"U   Skip","LB + stick: Skip");
             made=Word(made,"U   Line","LB + stick: Line");
             made=Word(made,"J   See","LB + stick: See");
-            made=made.Replace("hold SPACE","hold A");
+            made=made.Replace("hold SPACE","hold "+Actions.Label(Cmd.Handbrake,Name("A")));
             made=Word(made,"1     ","LB + stick 1     ");
             made=Word(made,"2     ","LB + stick 2     ");
-            made=Gather(made);
+            made=Gather(made).Replace("LB",Actions.Label(Cmd.Wheel,"LB"));
             if(made=="E")made=talk;
             if(pad16Cache.Count>=256)pad16Cache.Clear();      // captions with distances change all the time
             pad16Cache[s]=made;
@@ -102,7 +151,7 @@ namespace Amherst
             {"    9 leaves","    LB: Leave race"},{"8 starts the race","Race on the LB wheel starts it"},{"8 starts    best","LB: Race    best"},
         };
         static string Buttons(string s){
-            foreach(string b in new[]{"A","B","X","Y","RT","LT","View","Menu","D-up"})s=s.Replace("{"+b+"}",Name(b));
+            foreach(string b in new[]{"A","B","X","Y","RT","LT","View","Menu","D-up"})s=s.Replace("{"+b+"}",ButtonName(b));
             return s;
         }
         static readonly System.Text.RegularExpressions.Regex pad16Wheeled=new System.Text.RegularExpressions.Regex(@"\bLB   ([A-Z]+(?: [A-Z]+)*)(\s{2,}|$)");

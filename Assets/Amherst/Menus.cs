@@ -116,7 +116,7 @@ namespace Amherst
             for(int i=0;i<keys.Length;i++){
                 float y=top+101+i*41;
                 Fill(left+42,y,705,1,new Color(.4f,.5f,.6f,.27f));
-                Text(keys[i],left+45,y,288,41,17,Mint,bold);
+                Text(Pad16Hints.KeyboardText(keys[i]),left+45,y,288,41,17,Mint,bold);
                 Text(labels[i],left+333,y,418,41,20,Milk);
             }
             if(Button("RESUME",new Rect(left+44,top+485,209,48),true))page=0;

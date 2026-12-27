@@ -135,7 +135,9 @@ namespace Amherst
         GUIStyle pad16Style;
         Texture2D pad16Dot;
         Font pad17Normal,pad17Bold;
-        int pad17KeysKind=-1;
+        int pad17KeysKind=-1,i1Revision=-1;
+        bool i1Bindings;
+        int i1Page;
         string[] pad17PadKeys;
         static readonly string[] Pad17PadDoes={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone",
             "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
@@ -176,6 +178,7 @@ namespace Amherst
         void OnApplicationPause(bool pause){if(pause)Pad16Silence();}
         void OnApplicationQuit(){Pad16Silence();Pad16Save();}
         void OnDestroy(){
+            Actions.Cancel();
             Pad16Silence();
             Pad16Save();
             if(pad16Virtual!=null){InputSystem.RemoveDevice(pad16Virtual);pad16Virtual=null;}
@@ -217,6 +220,7 @@ namespace Amherst
             Pad16Sample();
             pad16Focus.Tick(game,Time.unscaledDeltaTime);
             if(pad16Settings&&Valley.Page!=3){pad16Settings=false;Pad16Save();}      // the panel goes with the pause card
+            if(!pad16Settings&&i1Bindings){Actions.Cancel();i1Bindings=false;}
             Pad16WatchLost(game);
             Pad16RumbleTick(game);
             pad16SaveWait-=Time.unscaledDeltaTime;
@@ -621,10 +625,20 @@ namespace Amherst
             GUI.color=new Color(.045f,.092f,.136f,1);
             GUI.DrawTexture(new Rect(left+30,top+100,728,372),Texture2D.whiteTexture);GUI.color=Color.white;
             int kind=Pad16Hints.Kind();
-            if(pad17PadKeys==null||pad17KeysKind!=kind){
+            if(pad17PadKeys==null||pad17KeysKind!=kind||i1Revision!=Actions.Revision){
+                i1Revision=Actions.Revision;
                 pad17KeysKind=kind;
                 string a=Pad16Hints.Name("A"),b=Pad16Hints.Name("B"),x=Pad16Hints.Name("X"),y=Pad16Hints.Name("Y");
-                pad17PadKeys=new[]{"Left stick   /   triggers",a,y,"Right stick","D-pad right   /   L-stick click","View   /   D-pad up",x+"   /   "+b,"LB + stick","RB + stick"};
+                string Pair(Cmd first,Cmd second,string label){
+                    string one=Actions.Label(first,label),two=Actions.Label(second,label);
+                    return one==two?one:one+" / "+two;
+                }
+                pad17PadKeys=new[]{"Left stick   /   triggers",Pair(Cmd.Sprint,Cmd.Handbrake,a),
+                    Pair(Cmd.Board,Cmd.Dismount,y),"Right stick",
+                    Actions.Label(Cmd.Talk,"D-pad right")+" / "+Actions.Label(Cmd.Horn,"L-stick click"),
+                    Actions.Label(Cmd.OpenMap,"View")+" / "+Actions.Label(Cmd.Raise,"D-pad up"),
+                    Pair(Cmd.Punch,Cmd.Headlights,x)+"   /   "+Pair(Cmd.Cancel,Cmd.View,b),
+                    Actions.Label(Cmd.Wheel,"LB")+" + stick",Actions.Label(Cmd.Tune,"RB")+" + stick"};
             }
             pad16Style.alignment=TextAnchor.MiddleLeft;
             for(int i=0;i<pad17PadKeys.Length;i++){
@@ -639,11 +653,53 @@ namespace Amherst
             pad16PadKeysFrame=Time.frameCount;
         }
 
+        bool I1Button(string label,Rect box,Event fake,bool warning=false){
+            GUI.color=warning?new Color(.62f,.21f,.09f):new Color(.16f,.232f,.26f);
+            GUI.DrawTexture(box,Texture2D.whiteTexture);
+            GUI.color=Color.white;
+            GUI.Label(box,label,pad16Style);
+            return Pad16.Press(label,box)|Pad16Clicked(box,fake);
+        }
+
+        void I1DrawBindings(float x,float y,Event fake){
+            const int rows=10;
+            int count=Actions.Buttons.Count,pages=Mathf.Max(1,(count+rows-1)/rows);
+            pad16Style.font=pad17Bold;pad16Style.fontSize=20;
+            GUI.Label(new Rect(x,y+14,788,32),$"KEYS AND BUTTONS     {i1Page+1} / {pages}",pad16Style);
+            pad16Style.fontSize=16;
+            pad16Style.normal.textColor=new Color(1,.956f,.838f);
+            if(Actions.Listening){
+                GUI.Label(new Rect(x,y+54,788,32),"Press a new control on the same device, or wait 8 seconds to cancel",pad16Style);
+                if(I1Button("CANCEL",new Rect(x+294,y+510,200,40),fake))Actions.Cancel();
+            }else{
+                GUI.Label(new Rect(x,y+54,788,32),"Choose a binding to change it. Orange means a control is used twice.",pad16Style);
+                if(I1Button("PREVIOUS",new Rect(x+32,y+510,142,40),fake))i1Page=(i1Page+pages-1)%pages;
+                if(I1Button("NEXT",new Rect(x+184,y+510,142,40),fake))i1Page=(i1Page+1)%pages;
+                if(I1Button("BACK TO STANDARD",new Rect(x+336,y+510,240,40),fake))Actions.Standard();
+                if(I1Button("BACK",new Rect(x+586,y+510,170,40),fake))i1Bindings=false;
+            }
+            for(int row=0;row<rows&&i1Page*rows+row<count;row++){
+                var action=Actions.Buttons[i1Page*rows+row];
+                float top=y+94+row*40;
+                string device=action.bindings[0].groups=="Gamepad"?"Pad":"Keyboard";
+                string title=System.Text.RegularExpressions.Regex.Replace(action.name,"([a-z])([A-Z])","$1 $2");
+                pad16Style.alignment=TextAnchor.MiddleLeft;
+                GUI.Label(new Rect(x+38,top,450,35),device+"    /    "+action.actionMap.name+"    /    "+title,pad16Style);
+                pad16Style.alignment=TextAnchor.MiddleCenter;
+                string key=action.enabled?action.GetBindingDisplayString(0):"Listening…";
+                if(I1Button(key,new Rect(x+496,top,260,35),fake,Actions.Duplicate(action)))Actions.Listen(action);
+            }
+        }
+
         void Pad16DrawSettings(float W,float H,Event fake){
             float left=(W-520)*.5f,top=(H-420)*.5f;
             GUI.color=new Color(.045f,.092f,.136f,1);      // as large as the pause card, so none of it shows round the edges
             GUI.DrawTexture(new Rect((W-788)*.5f,(H-594)*.5f,788,594),Texture2D.whiteTexture);GUI.color=Color.white;
             pad16Style.font=pad17Bold;pad16Style.alignment=TextAnchor.MiddleCenter;pad16Style.fontSize=26;pad16Style.normal.textColor=new Color(1,.745f,.234f);
+            if(i1Bindings){I1DrawBindings((W-788)*.5f,(H-594)*.5f,fake);return;}
+            pad16Style.fontSize=16;
+            if(I1Button("KEYS AND BUTTONS",new Rect(left+110,top-54,300,40),fake))i1Bindings=true;
+            pad16Style.fontSize=26;
             GUI.Label(new Rect(left,top+12,520,36),"Controller",pad16Style);
             pad16Dead=Pad16Slider(left,top+64,"Dead zone",pad16Dead,.05f,.4f,fake);
             pad16Curve=Pad16Slider(left,top+104,"Response",pad16Curve,.7f,2.2f,fake);

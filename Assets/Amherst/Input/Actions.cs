@@ -30,6 +30,7 @@ namespace Amherst
         static Rebind capture;
         static int finished=-1;
         internal static int Revision {get;private set;}
+        internal static bool Custom {get;private set;}
         internal static bool Listening=>capture!=null;
         internal static bool Blocked=>Listening||finished==Time.frameCount;
 
@@ -51,6 +52,7 @@ namespace Amherst
             if(!testing&&PlayerPrefs.HasKey(SaveKey))
                 asset.LoadBindingOverridesFromJson(PlayerPrefs.GetString(SaveKey));
             asset.Enable();
+            Custom=Buttons.Exists(a=>a.bindings[0].overridePath!=null);
             Revision++;
         }
 
@@ -110,6 +112,7 @@ namespace Amherst
             Save();
         }
         static void Save(){
+            Custom=Buttons.Exists(a=>a.bindings[0].overridePath!=null);
             Revision++;
             if(Valley.Testing)return;
             PlayerPrefs.SetString(SaveKey,asset.SaveBindingOverridesAsJson());
