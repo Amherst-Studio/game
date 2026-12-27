@@ -41,8 +41,8 @@ namespace Amherst
         Phone14Sound voice14;
 
         Screen14 Showing14=>stack14[depth14];
-        bool Raw14(Key k)=>!Window16InSession&&((testing?castTaps.Contains(k):Keys!=null&&Keys[k].wasPressedThisFrame)||Pad16.Tap(k));
-        bool RawHeld14(Key k)=>!Window16InSession&&((testing?castHeld.Contains(k):Keys!=null&&Keys[k].isPressed)||Pad16.Held(k));
+        bool Raw14(Key k)=>!Window16InSession&&((testing?castTaps.Contains(k):Actions.Tap(Actions.Command(k)))||Pad16.Tap(k));
+        bool RawHeld14(Key k)=>!Window16InSession&&((testing?castHeld.Contains(k):Actions.Held(Actions.Command(k)))||Pad16.Held(k));
         // Keys the rest of the game must not hear: the phone's own while it is up, and what makes no sense from a passenger seat.
         bool Mask14(Key k){
             if(!live14)return false;
@@ -133,20 +133,20 @@ namespace Amherst
             f=n==0?0:home?f<0||f>=n?was:f:Mathf.Clamp(f,0,n-1);
             if(f!=was)Click14(.35f);
             if(Raw14(Key.Enter)||!home&&Raw14(Key.RightArrow)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market){Click14(.7f);Press14(f);return;}
-            if(!testing&&Mouse.current!=null)Point14(Mouse.current);
+            if(!testing&&Mouse.current!=null)Point14();
         }
         // Where the pointer is on the glass. The rectangles were left by the last drawing.
         bool Over14(){
             if(!up14||testing||Mouse.current==null)return false;
-            var p=Mouse.current.position.ReadValue();
+            var p=Actions.Vector(Cmd.Pointer);
             return glass14.Contains(new Vector2(p.x,Screen.height-p.y));
         }
-        void Point14(Mouse mouse){
-            var at=mouse.position.ReadValue();at.y=Screen.height-at.y;
+        void Point14(){
+            var at=Actions.Vector(Cmd.Pointer);at.y=Screen.height-at.y;
             if(!glass14.Contains(at))return;
-            float wheel=mouse.scroll.ReadValue().y;
+            float wheel=Actions.Vector(Cmd.Scroll).y;
             if(Mathf.Abs(wheel)>.1f&&Showing14!=Screen14.Home)focus14[(int)Showing14]=Mathf.Clamp(focus14[(int)Showing14]-(wheel>0?1:-1),0,Mathf.Max(0,Rows14()-1));
-            if(!mouse.leftButton.wasPressedThisFrame)return;
+            if(!Actions.Tap(Cmd.Primary))return;
             if(back14.Contains(at)){Click14(.5f);Back14();return;}
             if(bar14.Contains(at)){Click14(.5f);if(Showing14==Screen14.Home)Lower14();else if(!ride14.OnCall)Go14(Screen14.Home);return;}
             for(int i=0;i<hits14;i++)if(hit14[i].Contains(at)){

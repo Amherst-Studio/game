@@ -42,9 +42,23 @@ namespace Amherst
         Match street;
         List<Vector2> route=new List<Vector2>();
         const string SaveKey="amherst.homecoming.v1";
-        Keyboard Keys=>testing?null:Keyboard.current;
-        bool Tap(Key key)=>!Coop16Mask(key)&&!Mask14(key)&&((testing?castTaps.Contains(key):Keys!=null&&Keys[key].wasPressedThisFrame)||ExtraTap(key));
-        bool Held(Key key)=>!Coop16Mask(key)&&!Mask14(key)&&((testing?castHeld.Contains(key):Keys!=null&&Keys[key].isPressed)||ExtraHeld(key));
+        // Window16Tap also indexes Keys. Keep text input and idle detection on the device.
+        sealed class I1Keys {
+            internal UnityEngine.InputSystem.Controls.AnyKeyControl anyKey=>Keyboard.current.anyKey;
+            internal event Action<char> onTextInput {
+                add=>Keyboard.current.onTextInput+=value;
+                remove=>Keyboard.current.onTextInput-=value;
+            }
+            internal readonly struct Press {
+                internal readonly bool wasPressedThisFrame;
+                internal Press(Key key){wasPressedThisFrame=Actions.Tap(Actions.Command(key));}
+            }
+            internal Press this[Key key]=>new Press(key);
+        }
+        readonly I1Keys i1Keys=new I1Keys();
+        I1Keys Keys=>testing||Keyboard.current==null?null:i1Keys;
+        bool Tap(Key key)=>!Coop16Mask(key)&&!Mask14(key)&&((testing?castTaps.Contains(key):Actions.Tap(Actions.Command(key)))||ExtraTap(key));
+        bool Held(Key key)=>!Coop16Mask(key)&&!Mask14(key)&&((testing?castHeld.Contains(key):Actions.Held(Actions.Command(key)))||ExtraHeld(key));
         static float Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
         void Tell(string message,float seconds=3){toast=message;toastUntil=Time.unscaledTime+seconds;}
         [Serializable] class Progress {
@@ -56,6 +70,7 @@ namespace Amherst
             testing=Array.IndexOf(Environment.GetCommandLineArgs(),"-amherstTest")>=0;
             coop16ServerOn=Coop16ServerArgs();              // no player of this computer is read or saved
             Valley.ReadHeadless();                          // before anything is streamed
+            if(!coop16ServerOn)Actions.Start(testing);
             showStats=testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-timingOverlay")>=0;
             Application.runInBackground=testing;
             Application.targetFrameRate=-1;QualitySettings.vSyncCount=1;
@@ -152,7 +167,7 @@ namespace Amherst
             SaveHooks();
             PlayerPrefs.Save();
         }
-        void OnDestroy(){Coop16Dispose();Crash8Dispose();DisposeHooks();drops?.Dispose();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
+        void OnDestroy(){Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();drops?.Dispose();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
         void OnApplicationQuit()=>Save();
         void OnApplicationFocus(bool active){if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){
@@ -549,8 +564,8 @@ namespace Amherst
                 if(Tap(Key.V)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
                 var mouse=testing||coop16Menu||Over14()?null:Mouse.current;
                 if(inspecting)OrbitInput(mouse,dt);
-                else if(mouse!=null&&(mouse.leftButton.isPressed||mouse.rightButton.isPressed)){
-                    Vector2 d=mouse.delta.ReadValue();
+                else if(mouse!=null&&(Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary))){
+                    Vector2 d=Actions.Vector(Cmd.Motion);
                     if(walking)heading+=d.x*.005f;
                     else gaze+=d.x*.005f;
                     pitch=Mathf.Clamp(pitch+d.y*.009f,hood?-.86f:-4f,4);
