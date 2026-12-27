@@ -9,6 +9,9 @@ namespace Amherst
     {
         public static IEnumerable<(int id,Mesh mesh)> Read(string name){
             var file=Resources.Load<TextAsset>(name);
+            // The body colour of the player's cars has no picture of its own; its place in the texture says how much sky a corner sees.
+            int coat=name=="Coupe"||name.EndsWith("/Coupe")||name.EndsWith("/Parked")?14:
+                name=="Roadster"||name.EndsWith("/ParkedGT")||name.EndsWith("/GTTrim")?11:-1;
             using(var reader=new BinaryReader(new MemoryStream(file.bytes))){
                 int parts=reader.ReadInt32();
                 for(int part=0;part<parts;part++){
@@ -19,6 +22,7 @@ namespace Amherst
                     for(int i=0;i<count;i++){
                         pos[i]=Get();norm[i]=Get();
                         uv[i]=new Vector2(reader.ReadSingle(),reader.ReadSingle());
+                        if(id==coat)uv[i]=new Vector2(.5f,Cars18.Sky18(pos[i],norm[i]));
                     }
                     System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);Doors18.Sort(name+" "+id,indices);
                     var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
@@ -34,6 +38,27 @@ namespace Amherst
         readonly Transform[] rims=new Transform[4];
         readonly Transform[] gtCarriers=new Transform[4];
         readonly Dictionary<int,Material> finish=new Dictionary<int,Material>();
+        // Unity's Complex Lit with a clear coat. Its two maps are the shade that ImportMesh.Read has put on the body.
+        Texture2D coatTone18,coatSky18;
+        Material CoatOfPaint18(){
+            if(!coatTone18){
+                const int rows=Cars18.Shades18;
+                var tone=new Color32[rows];var sky=new Color32[rows];
+                for(int i=0;i<rows;i++){
+                    float open=(i+.5f)/rows;
+                    byte t=(byte)(255*Mathf.LinearToGammaSpace(Cars18.Tone18(open))),s=(byte)(255*open);
+                    tone[i]=new Color32(t,t,t,255);sky[i]=new Color32(s,s,s,255);
+                }
+                Texture2D Strip(Color32[] cells,bool linear){
+                    var tex=new Texture2D(1,rows,TextureFormat.RGBA32,false,linear){name="Car paint shade",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+                    tex.SetPixels32(cells);tex.Apply(false,true);return tex;
+                }
+                coatTone18=Strip(tone,false);coatSky18=Strip(sky,true);
+            }
+            var m=new Material(Resources.Load<Material>("CarPaint"));
+            m.SetTexture("_BaseMap",coatTone18);m.SetTexture("_OcclusionMap",coatSky18);
+            return m;
+        }
         Material CarFinish(int key){
             if(finish.TryGetValue(key,out var cached))return cached;
             Material Paint(float r,float g,float b,float metal,float clear,float hidden=0){
@@ -46,7 +71,7 @@ namespace Amherst
             switch(key){
                 case 1:
                     m=windshield=TownPane.Clear();
-                    m.SetColor("_BaseColor",new Color(.14f,.2f,.22f,.36f));break;
+                    m.SetColor("_BaseColor",new Color(.04f,.055f,.057f,.4f));break;
                 case 2:case 4:m=Paint(.142f,.15f,.154f,.025f,.28f,.7f);break;
                 case 3:case 7:case 28:m=Paint(.258f,.233f,.205f,.04f,.38f);break;
                 case 5:m=Paint(.42f,.445f,.461f,.66f,.67f);break;
@@ -54,7 +79,7 @@ namespace Amherst
                 case 8:m=Paint(.16f,.207f,.234f,.18f,.55f);break;
                 case 9:m=Paint(.84f,.8f,.71f,.28f,.42f);break;
                 case 10:m=Paint(.236f,.251f,.263f,.48f,.815f);break;
-                case 11:m=new Material(Resources.Load<Material>("CarPaint"));m.SetColor("_BaseColor",new Color(.634f,.144f,.088f));break;
+                case 11:m=CoatOfPaint18();m.SetColor("_BaseColor",new Color(.55f,.047f,.043f));break;
                 case 12:case 13:m=Paint(.84f,.035f,.015f,.42f,.88f);break;
                 // Opaque, nonmetallic red enamel covers the brake castings.
                 // Retain diffuse colour under the wheel arch without emission.

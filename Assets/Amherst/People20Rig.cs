@@ -86,12 +86,12 @@ namespace Amherst
         // Moving, the feet pass each other: less there, or the shoes would touch.
         internal static float CloseOf(string clip,bool female){
             bool Is(string start)=>clip.StartsWith(start,System.StringComparison.Ordinal);
-            if(Is("idle_neutral")||clip=="idle_breathe_01")return 5.5f;
+            // Not the newer idles: they are Rocketbox's and stand as these bodies do.
+            if(clip=="idle_neutral_01"||clip=="idle_neutral_03")return 5.5f;
             // Rocketbox's walks touch down close to one line and let the shoe drift outwards. The game holds it where it
             // touched, so there the legs go out: 7 to 9 cm between the shoes, as people walk. Other bodies play the drift.
-            if(clip=="walk_slow"||clip=="walk_easy")return female?-1:-2.8f;
-            if(clip=="run_easy")return 0;
-            return (Is("walk_")||Is("run_"))&&clip!="walk_injured"&&clip!="run_fast_01"?3:0;
+            if(clip=="walk_slow"||clip=="walk_easy"||clip=="walk_stroll_01"||clip=="walk_neutral_01"||clip=="walk_neutral_02")return female?-1:-2.8f;
+            return clip=="walk_neutral"||Is("walk_start")||Is("walk_stop")||Is("run_")&&clip!="run_fast_01"&&clip!="run_easy"?3:0;
         }
         Transform hips;readonly Transform[] thighs=new Transform[2],feet=new Transform[2],arms=new Transform[2];
         void Close(float degrees){

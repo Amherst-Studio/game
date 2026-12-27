@@ -637,7 +637,7 @@ namespace Amherst
             if (talk16Active)
             {
                 talk16Elapsed += dt;
-                if (talk16Elapsed >= talk16Duration || !game.Talk16ReadHead(talk16SpeakerSlot, talk16SpeakerId, out talk16HeadWorld, out _))
+                if (talk16Elapsed >= talk16Duration || game.Heat21Dialling(talk16SpeakerId) || !game.Talk16ReadHead(talk16SpeakerSlot, talk16SpeakerId, out talk16HeadWorld, out _))
                 {
                     Talk16ClearBubble();
                 }
