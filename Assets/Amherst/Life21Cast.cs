@@ -225,6 +225,12 @@ namespace Amherst
                 }
                 if((a.wait-=dt)>0)continue;
                 if(folkWalks.Kind(f.map)==FolkWalks.Walk){Life21Release(i,f,false);continue;}
+                // A visible driver can be stuck retrying the same walk across the wreck.
+                // Hand the trip home to the ordinary crossing code, which goes round bumpers.
+                if(a.age>10&&a.moving&&folkWalks.Kind(a.goal)==FolkWalks.Walk){
+                    f.from=f.map;f.goal=a.goal;f.state=FolkState.Crossing;
+                    Life21Release(i,f,false);continue;
+                }
                 if(a.age>30&&Life21Hidden(f.map)){Life21Release(i,f,true);continue;}
                 if(a.moving)continue;
                 a.wait=.5f;
@@ -233,7 +239,7 @@ namespace Amherst
                     Life21Go(i,walk,1.65f,true);continue;
                 }
                 // A mapped pavement can end short of the walk raster.
-                for(int ring=1;ring<=10&&!a.moving;ring++)for(int k=0;k<12;k++){
+                for(int ring=1;ring<=(a.age>10?20:10)&&!a.moving;ring++)for(int k=0;k<12;k++){
                     var p=f.map+Direction((k+a.stalls)*Mathf.PI/6)*ring;
                     if(folkWalks.Kind(p)!=FolkWalks.Walk||!StreetRoom(p))continue;
                     Life21Go(i,p,1.65f,true);break;

@@ -409,7 +409,10 @@ namespace Amherst
                     if(o==car||o==wreck||o.crash8!=0)continue;
                     var at=o.lane-car.lane;
                     float a=Vector2.Dot(at,car.forward),b=Vector2.Dot(at,right);
-                    if(a>-5&&a<38+Life21Extra(wreck)&&Mathf.Abs(b-want)<2.1f)clear=false;
+                    // Life21Queue has stopped this approach beyond our return to lane.
+                    if(wreck.life21==1&&o.deck==car.deck&&o.holdFor>0&&o.speed<.2f&&
+                       Vector2.Dot(o.forward,car.forward)<-.6f&&a>ahead+15)continue;
+                    if(o.deck==car.deck&&a>-5&&a<38+Life21Extra(wreck)&&Mathf.Abs(b-want)<2.1f)clear=false;
                 }
                 if(!clear)continue;
                 car.crash8Past=wreck.uid;car.crash8Want=want;

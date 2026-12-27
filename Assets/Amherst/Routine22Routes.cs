@@ -355,6 +355,27 @@ namespace Amherst
             return true;
         }
 
+        // A courier the round let go of while still on foot: the van stands, its seat empty, until they are gone.
+        readonly (Neighbor car,Folk f,int uid,int person)[] left22=new (Neighbor,Folk,int,int)[4];
+        void Left22Tick()
+        {
+            for (int i=0;i<left22.Length;i++)
+            {
+                var l=left22[i];
+                if (l.car==null) continue;
+                bool there=l.f.alive && l.f.id==l.person;
+                if (there && l.f.rag==null && Hidden22(l.f.map,2))
+                {
+                    int index=Array.IndexOf(folks,l.f);
+                    if (index>=0) FolkRemove(index);
+                    there=false;
+                }
+                if (l.car.uid==l.uid && there) { l.car.holdFor=Mathf.Max(l.car.holdFor,.5f); continue; }
+                if (l.car.uid==l.uid) l.car.away23=0;
+                left22[i]=default;
+            }
+        }
+
         void Release22(Folk f,int id)
         {
             if (f==null || !f.alive || f.id!=id || (f.wear & (Child22|Worker22))==0) return;
@@ -369,12 +390,19 @@ namespace Amherst
         void Unlink22()
         {
             foreach (var r in rounds22) if (r.car!=null) EndRound22(r);
+            foreach (var l in left22) if (l.car!=null && l.car.uid==l.uid) l.car.away23=0;
+            Array.Clear(left22,0,left22.Length);
             for (int i=0;i<market22.Length;i++)
                 market22[i].vendor=market22[i].buyer=null;
         }
         void EndRound22(Round22 round)
         {
-            if (round.HasCar) { round.car.flash22=false; round.car.away23=0; }
+            var w=round.worker;
+            bool left=false;
+            if (round.Driver && round.HasCar && DriverOut23(round.car) && w!=null && w.alive && w.id==round.person)
+                for (int i=0;i<left22.Length && !left;i++)
+                    if (left22[i].car==null) { left22[i]=(round.car,w,round.car.uid,w.id); left=true; }
+            if (round.HasCar) { round.car.flash22=false; if (!left) round.car.away23=0; }
             Release22(round.worker,round.person);
             Release22(round.friend,round.companion);
             round.car=null; round.worker=round.friend=null;
@@ -439,6 +467,7 @@ namespace Amherst
             if (missions13==null && routineLastHour22-Valley.Hour>12) routineFallbackDay22++;
             routineLastHour22=Valley.Hour;
             if (coop16Client) return;
+            Left22Tick();
             var now=Now22;
             if (collectedDay22!=now.day) { collectedDay22=now.day; collectedCount22=0; }
             // Dedicated servers skip all Late hooks. Advance the same CPU
@@ -484,14 +513,19 @@ namespace Amherst
                 {
                     if (!now.School || !NextStop22(r)) EndRound22(r);
                 }
-                else if (r.Driver && (r.finished || r.dwell>40))
+                else if (r.Driver && (r.finished || r.dwell>40 || r.leg>3))
                 {
-                    if (Hidden22(r.worker.map,2))
+                    // Back in before the van moves: at once when unseen, else on foot to its door (leg 7).
+                    if (r.leg>6 || Hidden22(r.worker.map,2))
                     {
                         int index=Array.IndexOf(folks,r.worker);
                         if (index>=0) FolkRemove(index);
                     }
-                    else if (r.finished && r.dwell<32 && !coop16ServerOn) continue;
+                    else if (r.dwell<75)
+                    {
+                        if (r.leg<4) { r.leg=4; r.finished=false; }
+                        continue;
+                    }
                     EndRound22(r);
                 }
             }
@@ -558,6 +592,28 @@ namespace Amherst
             return gap-(me.duty22==Duty22.Bus?3.5f:0)-(other.duty22==Duty22.Bus?3.5f:0);
         }
 
+        // Round the nose of the van, never through it, to the driver's door.
+        void Aboard22(Round22 r,Folk f,float dt)
+        {
+            var car=r.car;
+            var right=RoutineRight22(car.forward);
+            float side=BodyWidth(car)*.5f+.42f;
+            var nose=car.lane+car.forward*(BodyLength(car)*.5f+.65f);
+            var delta=(r.leg==4 ? nose+right*1.45f : r.leg==5 ? nose-right*side : car.lane-right*side)-f.map;
+            float left=delta.magnitude;
+            if (r.leg>6 || left<.1f)
+            {
+                if (r.leg<7) r.leg++;
+                f.vel=default; f.pace=0;
+                return;
+            }
+            f.heading=FolkTurn(f.heading,Heading(delta),dt*5);
+            f.speed=1.5f; f.jogger=false; f.state=FolkState.Walking;
+            float target=Vector2.Dot(Direction(f.heading),delta/left)<.7f ? 0 : f.speed;
+            Rag10Walk(f,delta/left*Mathf.Min(target,left/Mathf.Max(dt,.001f)),dt,false);
+            f.lift=Lift22(f.map);
+        }
+
         bool RoutineFoot22(Folk f,float dt)
         {
             using var sample=Measure22();
@@ -590,6 +646,7 @@ namespace Amherst
                 var r=rounds22[i];
                 if (r.worker!=f || !r.HasWorker || !r.HasCar) continue;
                 if (!r.parked) return false;
+                if (r.leg>3) { Aboard22(r,f,dt); return true; }
                 if (r.finished)
                 {
                     f.vel=default; f.pace=0; f.jogger=false;

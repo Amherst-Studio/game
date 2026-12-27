@@ -54,10 +54,12 @@ namespace Amherst
             return true;
         }
         bool Obstacle22(Neighbor c,Vector2 p,Vector2 dir){
-            float length=BodyLength(c)+.32f,width=BodyWidth(c)+.28f;
-            if(!coop16ServerOn && (shellMap-p).sqrMagnitude<64 &&
+            // A null driver is the guided player checking its own next step.
+            var level=c==null?floor:c.deck;
+            float length=(c==null?shellLength:BodyLength(c))+.32f,width=(c==null?shellWidth:BodyWidth(c))+.28f;
+            if(c!=null && !coop16ServerOn && level==(walking?parkFloor:floor) && (shellMap-p).sqrMagnitude<144 &&
                 Overlap(p,dir,length,width,shellMap,shellForward,shellLength,shellWidth))return true;
-            if(!coop16ServerOn && walking && floor==c.deck && !aboard14 &&
+            if(!coop16ServerOn && walking && floor==level && !aboard14 &&
                 Overlap(p,dir,length,width,player,dir,.85f,.85f))return true;
             if(coop16On)for(int k=1;k<coop16Guests.Length;k++){
                 var g=coop16Guests[k];
@@ -68,11 +70,11 @@ namespace Amherst
             }
             for(int i=0;i<traffic.Count;i++){
                 var o=traffic[i];
-                if(o!=c && o.deck==c.deck && (o.lane-p).sqrMagnitude<144 &&
+                if(o!=c && o.deck==level && (o.lane-p).sqrMagnitude<144 &&
                     Overlap(p,dir,length,width,o.lane,o.Facing,BodyLength(o),BodyWidth(o)))return true;
             }
             // The stock limit tests the straight step, before our lateral shift.
-            if(c.deck==null)for(int i=0;i<Collide16Movers;i++)
+            if(level==null)for(int i=0;i<Collide16Movers;i++)
                 if(Collide16State(i,out var map,out var forward,out _,out float l,out float w) &&
                     Overlap(p,dir,length,width,map,forward,l,w))return true;
             for(int i=0;i<Valley.WalkerCount && i<Valley.Walkers.Length;i++){
