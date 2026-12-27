@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| Valley terrain and rural surfaces (#109, #227 in workspace) | Codex | `Assets/Amherst/GroundPaving.cs`, `Assets/Amherst/Grass18.cs`, `Assets/Amherst/Groundwork.cs`, `Assets/Amherst/Drive10.cs`, `Assets/Amherst/WorldData.cs`, `Assets/Amherst/YardCover.cs`, `Assets/Amherst/StreetGrid.cs`, `Assets/Amherst/Handling.cs`, `Assets/Amherst/Streaming.cs`, `Assets/Amherst/Crash8.cs`, `Assets/Amherst/RuralGround.cs`, `Assets/Amherst/RuralGround.cs.meta`, `Assets/StreamingAssets/Amherst/rural.json`, `Assets/StreamingAssets/Amherst/rural.json.meta` | In progress |
 
 ## Grok-Build
 
