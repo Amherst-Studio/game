@@ -4,7 +4,7 @@
       "id": "highlander",
       "nickname": "Danny",
       "color": "#7B2230",
-      "picture": "",
+      "picture": "People20/DannyPortrait",
       "rides": true,
       "awake": { "from": 6, "to": 5 },
       "found": [],
