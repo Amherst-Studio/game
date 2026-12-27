@@ -44,10 +44,18 @@ namespace Amherst
             Shelter28Stick(default,button);yield return null;yield return null;
             Shelter28Stick(default);yield return null;yield return null;
         }
+        // A neighbour may ring meanwhile and cover the picture: answer "later" (the second answer).
+        IEnumerator Shelter28HangUp(){
+            var keys=InputSystem.AddDevice<Keyboard>();
+            InputSystem.QueueStateEvent(keys,new KeyboardState(Key.Digit2));yield return null;yield return null;
+            InputSystem.QueueStateEvent(keys,new KeyboardState());yield return null;yield return null;
+            InputSystem.RemoveDevice(keys);
+        }
         IEnumerator Shelter28Shot(string name){
             string folder=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
             if(string.IsNullOrEmpty(folder))folder=Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
             if(string.IsNullOrEmpty(folder))yield break;
+            yield return null;                       // the lens moves on the next frame
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(folder+"/shelter28-"+(shelter28Picture++).ToString("00")+"-"+name+".png");
             yield return null;yield return null;
@@ -185,7 +193,7 @@ namespace Amherst
                 for(int i=0;i<10&&shelter28State.stumps.Count==had;i++){
                     yield return Shelter28Press(GamepadButton.West);presses++;
                     if(i==1)points=Shelter28Notched;
-                    if(i==1&&felled==0)yield return Shelter28Shot("felling-notch");
+                    if(i==1&&felled==0){yield return Shelter28HangUp();yield return Shelter28Shot("felling-notch");}
                     yield return Shelter28Wait(.55f);
                 }
                 if(shelter28State.stumps.Count==had){Debug.Log("PROBE shelter28 could not fell at "+stem+" prompt '"+shelter28Prompt+"'");continue;}

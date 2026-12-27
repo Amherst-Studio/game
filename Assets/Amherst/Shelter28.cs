@@ -244,7 +244,8 @@ namespace Amherst {
             int need=0;
             for(int t=0;t<shelter28Tasks.Count;t++)if(!Shelter28Done(t))need+=shelter28Tasks[t].wood;
             string[] stage={"","floor and steps","posts and beams","roof","half walls","benches and sign"};
-            return $"Shelter: {stage[Mathf.Clamp(shelter28Tasks[next].stage,0,5)]}.  Boards {s.boards} of {need}, logs lying {s.logs.Count}.";
+            string boards=s.boards>=need?$"{s.boards}, enough":$"{s.boards} of {need}";
+            return $"Shelter: {stage[Mathf.Clamp(shelter28Tasks[next].stage,0,5)]}.  Boards {boards}; logs lying {s.logs.Count}.";
         }
         internal static string Shelter28Name(string kind)=>kind switch{
             "stone"=>"stones","joist"=>"joists","floor"=>"floor planks","postf"=>"front posts","postb"=>"back posts","beam"=>"beams",
@@ -455,8 +456,9 @@ namespace Amherst {
             float top=shelter28Site.origin.y;
             bool onFloor=Mathf.Abs(l.x)<=Shelter28Site.Half&&l.z<=0&&l.z>=-Shelter28Site.Deep;
             if(!onFloor){
-                if(Mathf.Abs(l.x)>Shelter28Site.StepHalf||l.z<=0||l.z>=Shelter28Site.StepOut)return 0;
-                top-=l.z<Shelter28Site.StepOut*.5f?.15f:.3f;
+                float third=shelter28Site.third,far=Shelter28Site.StepOut+(third>0?.35f:0);
+                if(Mathf.Abs(l.x)>Shelter28Site.StepHalf||l.z<=0||l.z>=far)return 0;
+                top-=l.z<Shelter28Site.StepOut*.5f?.15f:l.z<Shelter28Site.StepOut?.3f:third;
             }
             return Mathf.Max(0,top-data.Height(p));
         }

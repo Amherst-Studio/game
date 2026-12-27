@@ -50,6 +50,7 @@ namespace Amherst {
         internal Quaternion turn;
         internal Vector2 centre;                                    // map space
         internal float frontGround,backGround;
+        internal float third;                 // how far under the floor a third step lies; 0: the two steps are enough
         internal static Shelter28Site Find(WorldData data){
             var centre=new Vector2(MapX,MapY);
             float a=Axis*Mathf.Deg2Rad;
@@ -68,6 +69,9 @@ namespace Amherst {
             }
             site.backGround=back;site.frontGround=fore;
             site.origin=new Vector3(front.x,Mathf.Max(back,top+.2f),front.z);
+            // The model's two steps are for half a metre. Where the ground drops further a walker needs a third.
+            float drop=site.origin.y-H(front+normal*(StepOut+.2f));
+            site.third=drop>.62f?(drop+.3f)*.5f:0;
             return site;
         }
         internal Vector3 World(float x,float y,float z)=>origin+turn*new Vector3(x,y,z);
@@ -113,6 +117,7 @@ namespace Amherst {
                 // Fieldstones reach the ground, however it falls.
                 if(kit.parts[i].kind=="stone")foreach(var o in new[]{done[i],old[i]})Reach(o,ground);
             }
+            if(site.third>0)ThirdStep(site.third);
             if(tired)foreach(Transform t in tired.transform)if(Array.FindIndex(kit.parts,p=>p.name==t.name)<0)t.gameObject.SetActive(false);
             far=new GameObject("Far");far.transform.SetParent(root.transform,false);
             farFinished=kit.farDone?Copy(kit.farDone,far.transform):null;
@@ -124,6 +129,19 @@ namespace Amherst {
             }
             ghost=Valley.NewMaterial("UnlitTransparent")??Valley.NewMaterial("UnlitAdditive");
             if(ghost)ghost.SetColor("_BaseColor",new Color(1,.78f,.3f,.38f));
+        }
+        // A copy of the outer step, lower and further out. It is a child of it, so it shows and hides with it.
+        void ThirdStep(float drop){
+            int low=-1;
+            for(int i=0;i<kit.parts.Length;i++)if(kit.parts[i].kind=="step"&&(low<0||box[i].center.z>box[low].center.z))low=i;
+            if(low<0)return;
+            foreach(var step in new[]{done[low],old[low]}){
+                if(!step)continue;
+                var copy=UnityEngine.Object.Instantiate(step,step.transform.parent,false);
+                copy.name=step.name+" lower";
+                copy.transform.position+=root.transform.TransformVector(new Vector3(0,.3f-drop,.3f));
+                copy.transform.SetParent(step.transform,true);copy.SetActive(true);
+            }
         }
         static GameObject Copy(GameObject from,Transform into){
             var go=UnityEngine.Object.Instantiate(from,into,false);
