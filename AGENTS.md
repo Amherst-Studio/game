@@ -39,12 +39,36 @@ codex exec -m gpt-6.3-astra -c model_reasoning_effort=medium "<brief>"   # in ..
 
 Run this way, `agy` and `grok` refuse shell commands that you have not allowed in their own settings, so put any file lists or command output they need in the brief.
 
+## Unity first
+
+**Use Unity's own feature. Do not write our own system for something Unity already does, and do not keep an old way next to the new one.** Read the 6000.7 manual page before you start and follow its defaults. This holds for people and agents alike, and `scripts/check-rules.py` checks it on every pull request.
+
+| For | Use | Not |
+| --- | --- | --- |
+| Rendering | URP, with URP Lit or Shader Graph | HDRP, copies of Unity's shaders, a second renderer |
+| Bounced light, contact shade, fog | Surface Cache GI, SSAO and Volume settings | our own passes, tints or light grids |
+| Things in the world | GameObjects with a MeshRenderer | new `Graphics.RenderMesh…` calls |
+| Menus and everything on screen | UI Toolkit: UXML and USS in `Assets/Amherst/UI/Resources`, opened as in `Screens.cs` | `OnGUI`, `GUI.*` |
+| Input | a command from `Actions` in `Assets/Amherst/Input`, which players can rebind | `Keyboard.current`, key codes |
+| Progress | `ProgressFile` in `Assets/Amherst/Activities/Save.cs` | `PlayerPrefs`, except for graphics, controller and key settings |
+| Physics | `FixedUpdate`, forces on the Rigidbody, interpolation | `Physics.Simulate`, own smoothing |
+| Sound | an `AudioClip` on an `AudioSource` | `OnAudioFilterRead` |
+| Heavy work while driving | Unity's job system | long work in one frame |
+| Trees, plants and street props | free ready-made models (Poly Haven, CC0) | modelling our own |
+
+- **One way stays.** No new `-no…` switch, fallback or "old look". When you replace something, delete the old version in the same change.
+- **If Unity has no answer,** write "not documented" in the pull request, with the page you read, and ask the owner before you build your own.
+- **What is left of the old ways** is counted per file in `scripts/rules.json`. The numbers may only go down. After removing some, commit, run `python3 scripts/check-rules.py --lower` and commit the file.
+- **Hand-made buildings** are never replaced, covered or hidden.
+- **No camera shake,** and crash damage stays mild.
+- **Raw files from Fab or the Unity Asset Store never go into Git.** This repository is public.
+
 ## File lanes
 
 Read top to bottom: **the first entry that matches a file owns it.** In a pattern `*` also matches `/`. A `.meta` file always goes with its asset.
 
 1. **Shared, claim first.** Settings, scene and the central wiring.
-   `AGENTS.md`, `CLAUDE.md`, `TASKS.md`, `.git*`, `.claude/*`, `scripts/*`, `tools/*`, `*.md`, `ProjectSettings/*`, `Packages/*`, `Assets/Amherst.unity*`, `Assets/ValleyHDRP*`, `Assets/HDRPDefaultResources*`, `Assets/Amherst/Homecoming.cs*`, `Assets/Amherst/Neighborhood.cs*`, `Assets/Amherst/Hooks.cs*`, `Assets/Amherst/NeighborhoodHooks.cs*`, `Assets/Amherst/Valley.cs*`, `Assets/Amherst/WorldData.cs*`
+   `AGENTS.md`, `CLAUDE.md`, `TASKS.md`, `.git*`, `.claude/*`, `scripts/*`, `tools/*`, `*.md`, `ProjectSettings/*`, `Packages/*`, `Assets/Amherst.unity*`, `Assets/Town/Settings/*`, `Assets/Amherst/Homecoming.cs*`, `Assets/Amherst/Neighborhood.cs*`, `Assets/Amherst/Hooks.cs*`, `Assets/Amherst/NeighborhoodHooks.cs*`, `Assets/Amherst/Valley.cs*`, `Assets/Amherst/WorldData.cs*`, `Assets/Amherst/Screens.cs*`, `Assets/Amherst/Input/*`, `Assets/Amherst/UI/*`
 2. **Codex.** Checks, probes, scripted test runs, editor and build scripts.
    `Assets/Amherst/*Check.cs*`, `Assets/Amherst/*Probe.cs*`, `Assets/Amherst/*[a-z]Walk.cs*`, `Assets/Amherst/*[a-z]Drive.cs*`, `Assets/Amherst/ShotTour*`, `Assets/Amherst/FrameHistory*`, `Assets/Amherst/DisplayPacing*`, `Assets/Editor*`
 3. **Claude-Code.** Streaming, vehicles, crashes, player movement, collision and cameras.
@@ -64,7 +88,7 @@ Read top to bottom: **the first entry that matches a file owns it.** In a patter
 - Connect new systems through the existing calls in `Hooks.cs` and `NeighborhoodHooks.cs`, and put the code in your own file. Read `town/tools/CONTRACT.md` in workspace first.
 - Commit an asset and its `.meta` together, and never regenerate a `.meta`: its GUID is what scenes and prefabs point to.
 - **Run `scripts/restore-assets` before you open Unity in a worktree for the first time.** Some art and map files are not in Git, and Unity deletes the `.meta` file of every asset it cannot find. A hook blocks commits that would delete them.
-- Opening Unity also rewrites a few files by itself, such as `HDRenderPipelineGlobalSettings.asset` and some of `ProjectSettings/`, and adds `.meta` files that are missing from Git. Stage only files you meant to change, and never use `git add -A` here.
+- Opening Unity also rewrites a few files by itself, such as `UniversalRenderPipelineGlobalSettings.asset` and some of `ProjectSettings/`, and adds `.meta` files that are missing from Git. Stage only files you meant to change, and never use `git add -A` here.
 - Open the project only in Unity 6000.7.0f1. Another version rewrites settings and assets.
 - Each worktree needs its own Unity window and its own `Library/` folder of several GB. Do not drive an Editor that has another agent's worktree open.
 
@@ -141,6 +165,7 @@ Each has a `.sh` and a `.ps1` version with the same options. In PowerShell, if s
 | `scripts/bootstrap-worktrees` | Creates `../game-claude`, `-codex`, `-grok` and `-antigravity`, and turns on the hook. Safe to re-run. |
 | `scripts/restore-assets` | Copies the art and map files that are not in Git from `../workspace/Unity`, and brings back any `.meta` files Unity deleted. |
 | `scripts/check-meta.py` | Fails if an asset or folder is in Git without its `.meta` file, and lists them. One Python file for every system. Runs on every pull request. The commit hook warns earlier, and the push hook blocks. |
+| `scripts/check-rules.py` | Fails if a change adds more of the old ways listed under "Unity first". Runs on every pull request. |
 | `scripts/locks` | Shows what each agent has claimed. |
 | `scripts/fast-merge` | Rebases every `agent/*` branch onto the default branch, pushes them and lists conflicts, including between two agents. `--dry-run` pushes nothing. |
 
