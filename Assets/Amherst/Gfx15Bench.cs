@@ -24,7 +24,7 @@ namespace Amherst
             var size=(Gfx15Word("-gfxSize")??"2560x1440").Split('x');
             if(Valley.Has("-shotHud")){Screen.SetResolution(int.Parse(size[0]),int.Parse(size[1]),FullScreenMode.FullScreenWindow);return;}
             if(auditTarget!=null)return;
-            auditTarget=new RenderTexture(int.Parse(size[0]),int.Parse(size[1]),24,RenderTextureFormat.ARGB32);
+            auditTarget=new RenderTexture(int.Parse(size[0]),int.Parse(size[1]),24,RenderTextureFormat.ARGB32){antiAliasing=gfx15Asset.msaaSampleCount};
             lens.targetTexture=auditTarget;
         }
         IEnumerator Gfx15Bench(){

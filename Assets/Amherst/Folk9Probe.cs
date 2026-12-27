@@ -53,7 +53,8 @@ namespace Amherst
 
         IEnumerator Folk9Probe(){
             mute=true;
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            // URP takes MSAA from the texture it draws into, not from the pipeline asset, so the picture needs the samples the player gets.
+            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32){antiAliasing=gfx15Asset.msaaSampleCount};lens.targetTexture=auditTarget;}
             Directory.CreateDirectory(TestFolder);
             yield return Settle(20);
             Debug.Log($"AMHERST folk9 probe start on={folk9On}");
