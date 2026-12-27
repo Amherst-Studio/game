@@ -97,14 +97,31 @@ namespace Amherst
         // yield to rendering. Nested probes restore the surrounding mode.
         readonly struct P1ProbeScope:System.IDisposable {
             readonly SimulationMode previous;
-            public P1ProbeScope(SimulationMode mode){
-                previous=Physics.simulationMode;
-                Physics.simulationMode=mode;
+            public P1ProbeScope(SimulationMode current){
+                previous=current;
+                if(previous!=SimulationMode.Script)Physics.simulationMode=SimulationMode.Script;
             }
-            public void Dispose(){Physics.simulationMode=previous;}
+            public void Dispose(){if(previous!=SimulationMode.Script)Physics.simulationMode=previous;}
         }
-        static P1ProbeScope P1ManualPhysics()=>new P1ProbeScope(SimulationMode.Script);
+        static P1ProbeScope P1ManualPhysics()=>new P1ProbeScope(Physics.simulationMode);
         static void P1ProbeStep()=>Physics.defaultPhysicsScene.Simulate(Step);
+
+        // A scripted drive can yield between steps. Once parked, let Unity
+        // settle the wrecks during the probe's real-time traffic observations.
+        bool p1Scripted;
+        P1ProbeScope? p1DriveScope;
+        bool crash8Scripted {
+            get=>p1Scripted;
+            set{p1Scripted=value;P1ProbeDriving();}
+        }
+        void P1ProbeDriving(){
+            if(crash8Scripted&&motoring){
+                p1DriveScope??=P1ManualPhysics();
+            }else{
+                p1DriveScope?.Dispose();
+                p1DriveScope=null;
+            }
+        }
 
         // PlayCheck drives synchronously without yielding a rendered frame.
         void Drive(float dt,float gas,float turn){
@@ -113,11 +130,11 @@ namespace Amherst
         }
 
         void Motor(float dt,float gas,float turn,bool handbrake){
+            if(!motoring){
+                if(gas==0&&Mathf.Abs(speed)<.05f)return;
+                Engage();
+            }
             using(P1ManualPhysics()){
-                if(!motoring){
-                    if(gas==0&&Mathf.Abs(speed)<.05f)return;
-                    Engage();
-                }
                 int count=Mathf.RoundToInt(dt/Step);
                 for(int i=0;i<count&&motoring;i++){
                     P1Forces(gas,turn,handbrake);

@@ -220,7 +220,7 @@ namespace Amherst
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active||s.parked||!(s.waiting||s.wreck))continue;
-                var pose=Matrix4x4.TRS(s.body.position,s.body.rotation,Vector3.one);
+                var pose=s.go.transform.localToWorldMatrix;
                 var front=lampFleetHead[s.type];var rear=lampFleetTail[s.type];
                 for(int side=-1;side<=1&&n+2<=Crash8Pool;side+=2){
                     var one=Vector3.one*(glow?1:.17f);

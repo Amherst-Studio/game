@@ -28,15 +28,6 @@ namespace Amherst
         readonly Crash8Car[] crash8Cars=new Crash8Car[Crash8Slots];
         PhysicsMaterial crash8Tyre,crash8Panel;
         bool crash8NoParked; // probe only
-        P1ProbeScope? p1Scripted;
-        bool crash8Scripted {
-            get=>p1Scripted.HasValue;
-            set{
-                if(value==crash8Scripted)return;
-                if(value)p1Scripted=P1ManualPhysics();
-                else{p1Scripted?.Dispose();p1Scripted=null;}
-            }
-        }
         int crash8Woken,crash8Rejoined,crash8Retired;
 
         void Crash8CarsBuild(){
