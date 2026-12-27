@@ -396,7 +396,7 @@ namespace Amherst
             solid8Triangles.Clear();
             foreach(var group in groups){
                 var kit=fabric.kits[group.kit];
-                if(kit.name.StartsWith("steps_",StringComparison.Ordinal))continue;
+                if(kit.name.StartsWith("steps_",StringComparison.Ordinal)||Lake27Piece(kit))continue;
                 var shape=kit.lods[0];
                 var p=shape.position;var idx=shape.index;
                 foreach(var m in group.poses){

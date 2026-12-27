@@ -141,6 +141,7 @@ namespace Amherst
         // paint, so the free paint key changes nothing (only a garage respray does, Heat21Resprayed).
         int Heat21CarNow(){
             if(TriumphRiding)return 3000;
+            if(lake27Riding)return 3001;
             if(street13Other)return (10+street13Type)*1000+(Heat21Livery(street13Type)?0:street13Paint);
             return touring?1000:2000;
         }
@@ -153,6 +154,7 @@ namespace Amherst
         }
         string Heat21CarName(){
             if(TriumphRiding)return "a motorcycle";
+            if(lake27Riding)return "a boat";
             if(street13Other){
                 string type=street13Type>=0&&street13Type<heat21TypeNames.Length?heat21TypeNames[street13Type]:"car";
                 if(street13Type==10)return "an ambulance";

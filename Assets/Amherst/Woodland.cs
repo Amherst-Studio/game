@@ -124,6 +124,9 @@ namespace Amherst
         }
         void PlantStandTrees(WorldData.Tile tile,Vector2 origin,List<Tree> items){
             var cell=tile.cell;
+            // The lake's cells have their own list of trees; the old map's last row keeps its own beside it.
+            bool lakeside=Data.lake27!=null&&Data.lake27.Strip(cell);
+            if(lakeside){Lake27Stand(cell,items);if(cell.y< -59)return;}
             bool reservoir=tile.bank!=null&&tile.bank[0].y>0;
             var random=new System.Random(cell.x*319489+cell.y*9541);
             float R()=>(float)random.NextDouble();
@@ -135,7 +138,7 @@ namespace Amherst
                 int offset=(j*20+i)*3;
                 float measured=peaks==null?0:peaks[offset+2]*.2f;
                 if(measured>0)point=origin+new Vector2(peaks[offset]+.5f,peaks[offset+1]+.5f);
-                if(reservoir&&Data.lakes.Distance(point)>-1.7f)continue;
+                if(reservoir&&Data.lakes.Distance(point)>-1.7f||lakeside&&point.y<Lake27Data.Settled)continue;
                 Color32 c=tile.At(point);
                 bool meadow=c.r==146&&c.g==155&&c.b==67;
                 bool woods=c.a==9||c.a==10||c.a==13;

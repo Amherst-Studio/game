@@ -471,7 +471,7 @@ namespace Amherst {
             var nearest=Data.Nearest(tile,centre);
             bool road=nearest.distance-nearest.width<6;
             litterMade.Clear();
-            bool Water(Vector2 p,Color32 c)=>c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f;
+            bool Water(Vector2 p,Color32 c)=>c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f||Data.lake27!=null&&Data.lake27.Bare(p);
             for(int j=0;j<6;j++)for(int i=0;i<6;i++){
                 float gx=lo.x+i*.6667f,gy=lo.y+j*.6667f;
                 var p=new Vector2(gx+.05f+.56f*Valley.Hash01(gx,gy,11),gy+.05f+.56f*Valley.Hash01(gx,gy,12));
