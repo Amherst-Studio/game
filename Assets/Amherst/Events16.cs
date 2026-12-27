@@ -80,6 +80,7 @@ namespace Amherst
             public Folk9Library.Set clips;
             public float clock;
             public Folk9Gait gait;
+            public Folk9Soles soles;
             public int folk=-1,body=-1;
             public bool seen;
             public Color tint=Color.white;
@@ -166,7 +167,7 @@ namespace Amherst
             if(down)turn*=Quaternion.Euler(-88,0,0);
             if(!rig.root.activeSelf)rig.root.SetActive(true);
             rig.root.transform.SetPositionAndRotation(world,turn);
-            Events16CastPose(rig,down?0:speed,dt);
+            Events16CastPose(rig,down?0:speed,dt,!down);
             events16CastShown++;
         }
 
@@ -179,9 +180,9 @@ namespace Amherst
             int gender=folk9Female[body];
             slot.clips=folk9Library.sets[gender];
             slot.skeleton=new Folk9Body(folk9Library,gender,((CastRig)slot.held).body,((CastRig)slot.held).named);
-            slot.body=body;slot.clock=0;slot.gait=default;
+            slot.body=body;slot.clock=0;slot.gait=default;slot.soles=default;
             Events16CastTint(slot,tint);
-            Events16CastPose(slot,0,0);
+            Events16CastPose(slot,0,0,false);
         }
 
         static void Events16CastTint(Events16Rig slot,Color tint){
@@ -192,15 +193,16 @@ namespace Amherst
             slot.tint=tint;
         }
 
-        void Events16CastPose(Events16Rig slot,float speed,float dt){
+        void Events16CastPose(Events16Rig slot,float speed,float dt,bool stands=true){
             if(slot.skeleton==null||slot.clips==null)return;
             slot.clock+=dt;
             slot.gait.Step(slot.clips,null,speed,speed*dt,slot.skeleton.ratio,dt);
             var rest=slot.clips["idle_neutral_01"];
-            var pose=events16CastPose;pose.Begin();
+            var pose=events16CastPose;pose.Begin(stands);
             pose.Add(rest,slot.clock/Mathf.Max(.2f,rest.length),1-slot.gait.Walking);
             slot.gait.Add(slot.clips,null,pose,slot.gait.Walking);
             pose.Apply(slot.skeleton);
+            if(stands&&slot.held is CastRig rig)Folk9Stand(rig,ref slot.soles,slot.gait,rig.body.position.y,rig.body.lossyScale.y,dt);
         }
     }
 

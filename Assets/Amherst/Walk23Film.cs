@@ -196,7 +196,7 @@ namespace Amherst
                     if(!f.alive)break;
                     if(f.near<0){yield return null;continue;}
                     var rig=folkPool[f.near];
-                    Walk23Row(log,n/60f,rig.body.position,f.vel.magnitude,f.heading*Mathf.Rad2Deg,"Folk",Walk23Held(folk9States[f.near].gait.contact,folk9States[f.near].left,folk9States[f.near].right),1,rig.named);
+                    Walk23Row(log,n/60f,rig.body.position,f.vel.magnitude,f.heading*Mathf.Rad2Deg,"Folk",Walk23Held(folk9States[f.near].gait.contact,folk9States[f.near].soles.left,folk9States[f.near].soles.right),1,rig.named);
                     if(n>60&&taken<Walk23Across){
                         if(phase0<0&&f.phase<was)phase0=0;
                         else if(phase0>=0&&f.phase<was)phase0=1;
@@ -216,6 +216,26 @@ namespace Amherst
                 Debug.Log(Move10F($"AMHERST walk23 {name}: {taken} pictures, speed {f.vel.magnitude:F2} m/s"));
             }
             FolkClear();
+            // Someone of an event or a mission.
+            var cast=new Events16Rig();
+            Events16CastMake(cast,0,Color.white);
+            if(cast.held is CastRig who){
+                var log=Walk23Head();int taken=0;
+                Move10Put(at-new Vector2(-go.y,go.x)*3.2f+go*6,Heading(go));
+                for(int n=0;n<240;n++){
+                    var p=at+go*(1.3f*n/60);
+                    cast.root.transform.SetPositionAndRotation(data.World(p,folkWalks.Lift(p)+.004f),Quaternion.Euler(0,Heading(go)*Mathf.Rad2Deg,0));
+                    Events16CastPose(cast,1.3f,1/60f);
+                    HoldCamera(data.World(p+new Vector2(-go.y,go.x)*4,1.5f),data.World(p,1),40);
+                    yield return end;
+                    Walk23Row(log,n/60f,who.body.position,1.3f,Heading(go)*Mathf.Rad2Deg,"Cast",Walk23Held(cast.gait.contact,cast.soles.left,cast.soles.right),1,who.named);
+                    if(n>=80&&taken<Walk23Across&&n>=80+taken*4){Walk23Take(taken,who.body.position,go);taken++;}
+                    yield return null;
+                }
+                Walk23Save("folk-cast");
+                File.WriteAllText(Path.Combine(TestFolder,"walk23-folk-cast.csv"),log.ToString());
+                UnityEngine.Object.Destroy(cast.root);
+            }
         }
     }
 }

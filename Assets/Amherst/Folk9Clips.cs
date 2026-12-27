@@ -80,7 +80,8 @@ namespace Amherst
         public struct Layer { public Folk9Clip clip;public float phase,weight; }
         public readonly Layer[] layers=new Layer[20];
         public int count;
-        public void Begin()=>count=0;
+        public bool planted;            // the caller puts the shoes on the ground itself (Folk9Foot)
+        public void Begin(bool planted=false){count=0;this.planted=planted;}
         public bool Empty=>count==0;
         // phase is 0..1 round the clip.
         public void Add(Folk9Clip clip,float phase,float weight){
@@ -224,6 +225,14 @@ namespace Amherst
             for(int i=0;i<mix.Length;i++)pose.Stride(set.Gaits[i],phase,weight*mix[i]);
         }
         public float Walking=>Mathf.SmoothStep(0,1,move);
+    }
+    // Both shoes of a body, and how far its hips have come down after them.
+    internal struct Folk9Soles
+    {
+        public Folk9Foot left,right;
+        public float sink,sinkSpeed;
+        public Vector3 was;
+        public void Clear(){left.Clear();right.Clear();sink=sinkSpeed=0;}
     }
     // One shoe. While the clip has it on the ground its heel or toe is held to
     // the spot it landed on; when held too far behind it takes a small step.

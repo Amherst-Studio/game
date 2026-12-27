@@ -77,7 +77,7 @@ namespace Amherst
             m10LandTime=9;
             float t=Mathf.Clamp01(m10Time/Mathf.Max(.05f,m10Length));
             var F=walker.forward;var R=walker.right;var U=Vector3.up;var O=walker.position;
-            var pose=folk9Me;pose.Begin();
+            var pose=folk9Me;pose.Begin(true);
             float rise=0,seconds=.16f;int key=(int)m10State;
             var fall=set["fall_loop"];
             switch(m10State){

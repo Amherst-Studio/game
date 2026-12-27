@@ -19,9 +19,9 @@ namespace Amherst
         sealed class Folk9State {
             public Folk9Body body;
             public Folk9Gait gait;
-            public Folk9Foot left,right;
+            public Folk9Soles soles;
             public Folk9Clip idle,was;
-            public float blend=1,clock,sink,sinkSpeed;
+            public float blend=1,clock;
             public int user=-1;
         }
         Folk9State[] folk9States;
@@ -140,7 +140,7 @@ namespace Amherst
             var s=folk9States[slot];
             s.user=f.id;s.blend=1;s.idle=s.was=null;s.clock=f.look2;
             s.gait=new Folk9Gait{move=f.pace>.3f?1:0,speed=f.vel.magnitude,phase=f.phase};
-            s.left.Clear();s.right.Clear();
+            s.soles.Clear();
         }
         Folk9Clip Folk9Idle(Folk f,Folk9Library.Set set){
             bool odd=(f.id&1)==1;
@@ -167,7 +167,7 @@ namespace Amherst
             var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
             body.SetPositionAndRotation(at,facing);
             s.clock+=dt;
-            var pose=folk9Blend;pose.Begin();
+            var pose=folk9Blend;pose.Begin(true);
             if(f.state==FolkState.Sitting){
                 // A quiet stretch of the clip, breathing: the rest of it gestures.
                 var seat=set[(f.id&1)==1?"sit_chair_idle_neutral_01":"sit_chair_idle_relaxed_01"];
@@ -211,10 +211,17 @@ namespace Amherst
                 if(Mathf.Abs(to)<70){yaw=to*.7f;weight=1;}
             }
             if(weight>0)rig.head.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*rig.head.rotation;
-            float limit=s.gait.move>.5f?.24f:.12f;
-            byte down=s.gait.contact;float put=0;
-            var a=Folk9Shoe(rig.left,ref s.left,(down&1)!=0,!s.right.Stepping,forward,limit,at.y,f.scale,dt,ref put);
-            var b=Folk9Shoe(rig.right,ref s.right,(down&2)!=0,!s.left.Stepping,forward,limit,at.y,f.scale,dt,ref put);
+            Folk9Stand(rig,ref s.soles,s.gait,at.y,f.scale,dt);
+        }
+        // Puts the shoes of a posed body on the ground where it stands and lets the hips follow.
+        void Folk9Stand(CastRig rig,ref Folk9Soles s,in Folk9Gait gait,float height,float scale,float dt){
+            Vector3 right=rig.body.right,forward=rig.body.forward,here=rig.body.position;
+            if((here-s.was).sqrMagnitude>1)s.Clear();      // moved by a script, not on foot
+            s.was=here;
+            float limit=gait.move>.5f?.24f:.12f;
+            byte down=gait.contact;float put=0;
+            var a=Folk9Shoe(rig.left,ref s.left,(down&1)!=0,!s.right.Stepping,forward,limit,height,scale,dt,ref put);
+            var b=Folk9Shoe(rig.right,ref s.right,(down&2)!=0,!s.left.Stepping,forward,limit,height,scale,dt,ref put);
             s.sink=Folk9Foot.Sink(s.sink,ref s.sinkSpeed,put,dt);
             rig.pelvis.position+=Vector3.down*s.sink;
             rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,a),Folk9Drop(rig.right,b));
@@ -227,6 +234,7 @@ namespace Amherst
             var goal=ankle+move;
             var p=new Vector2(goal.x,-goal.z);
             float surface=folkWalks.Kind(p)==FolkWalks.None?baseHeight:data.Height(p)+folkWalks.Lift(p)+.004f;
+            if(Mathf.Abs(surface-baseHeight)>.25f)surface=baseHeight;      // a porch or a floor above that walk
             float clear=Mathf.Min(heelClear,toeClear);
             float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clear));
             goal.y+=Mathf.Clamp(foot.Ground(surface,dt)-baseHeight,-.17f,.17f)*stance+foot.lift;

@@ -106,7 +106,7 @@ namespace Amherst
                     }else if(step20Phase>=.97f&&actual<.05f)Step20Go(Step20.Rest,null);
                     break;
             }
-            var pose=folk9Me;pose.Begin();
+            var pose=folk9Me;pose.Begin(true);
             var idle=set["idle_neutral_01"];
             gaitBlend=step20==Step20.Rest?0:step20==Step20.Stop?Mathf.Clamp01(actual):1;landingSide=0;landingLift=0;
             if(step20==Step20.Rest){pose.Add(idle,folk9Clock/idle.length,1);folk9Gait.contact=3;}
