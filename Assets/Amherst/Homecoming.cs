@@ -581,7 +581,6 @@ namespace Amherst
             double startDraw=Time.realtimeSinceStartupAsDouble;
             FinishWork(startStream,startDraw);
             long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);
-            if(testing)RecordFrame(startStream,startDraw,page==0?dt:0);
             Climate(live?dt:0);
             float falls=1-Mathf.SmoothStep(0,1,(Vector2.Distance(player,new Vector2(-355,-2857))-21)/93);
             sound.Level(speed,walking,mute||page!=0,Near(1,100),rain,falls);

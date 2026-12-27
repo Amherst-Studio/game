@@ -58,7 +58,6 @@ namespace Amherst {
         struct LampLensState {public Material material;public Color stock;public bool held;}
 
         bool lampReady,lampFailed,lampHazards,lampGlare,lampOncoming;
-        int lampProbeCut;   // cost probe only: 0 everything, 1 no oncoming beam, 2 no beams at all, 3 nothing, 4 the player's beam plus an oncoming beam forced on
         int lampMode,lampTurn;
         bool lampTurnArmed,lampHeadOn,lampAutoNight,lampTailOn,lampBrakeOn,lampReverseOn;
         float lampBlinkFrom,lampBeamCandela,lampCookieMean=1;
@@ -216,7 +215,7 @@ namespace Amherst {
         // ---- every frame ----
         internal void LampFrame(){
             if(!lampReady)return;
-            if(Valley.Off(Valley.Sys.Light)||lampProbeCut==3){Darken();return;}
+            if(Valley.Off(Valley.Sys.Light)){Darken();return;}
             try{
                 long began=Stopwatch.GetTimestamp();
                 DrawLamps();
@@ -296,7 +295,7 @@ namespace Amherst {
 
             // Player headlight beam. It costs nothing by day: the light is simply off.
             var beam=lampPlayerBeam.light;
-            bool shine=lampHeadOn&&Valley.Night>.02f&&drawn&&(lampProbeCut<2||lampProbeCut==4);
+            bool shine=lampHeadOn&&Valley.Night>.02f&&drawn;
             beam.enabled=shine;
             if(shine)beam.intensity=LampLight(LampRoadLux*lampBeamCandela)*Mathf.Lerp(.35f,1,night)*Crash8BeamShare;
 
@@ -429,23 +428,13 @@ namespace Amherst {
                 int at=-1;
                 for(int i=0;i<n&&beam.car>=0;i++)if(Valley.Cars[i].id==beam.car){at=i;break;}
                 if(at<0){beam.weight=0;beam.car=-1;}
-                bool on=at>=0&&beam.weight>0&&night>.05f&&lampProbeCut==0;
+                bool on=at>=0&&beam.weight>0&&night>.05f;
                 beam.light.enabled=on;
                 if(!on)continue;
                 var pose=cars[at].pose;
                 var h=lampFleetHead[Mathf.Clamp(cars[at].type,0,lampFleetHead.Length-1)];
                 beam.light.transform.SetPositionAndRotation(pose.MultiplyPoint3x4(new Vector3(0,LampHeight,h.z+.1f)),pose.rotation*Quaternion.Euler(LampPitch,0,0));
                 beam.light.intensity=LampLight(LampRoadLux*lampBeamCandela)*.35f*night*beam.weight;
-                lampRealLights++;
-            }
-            if(lampProbeCut!=4)return;
-            // Worst case for the frame budget: every slot lit, a few car lengths ahead, facing the player.
-            lampRealLights=lampPlayerBeam.light.enabled?1:0;   // on top of the player's own
-            for(int k=0;k<lampBeams.Length;k++){
-                var at=car.TransformPoint(new Vector3(k==0?-3.2f:-6.4f,LampHeight,k==0?16:27));
-                lampBeams[k].light.enabled=true;
-                lampBeams[k].light.transform.SetPositionAndRotation(at,car.rotation*Quaternion.Euler(LampPitch,180,0));
-                lampBeams[k].light.intensity=LampLight(LampRoadLux*lampBeamCandela)*.35f;
                 lampRealLights++;
             }
         }

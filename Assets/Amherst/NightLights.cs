@@ -476,8 +476,7 @@ namespace Amherst
                 }else if(chance<.42f*Mathf.Clamp01(.3f+share.y*1.8f))nightPorches[porches++]=m.MultiplyPoint3x4(kit.porch);
             }
         }
-        // Same axes and per-window numbers as NightCountLit. Reuse the choice for
-        // consecutive triangles of the same sash, including the television tick.
+        // Reuse the lighting choice for consecutive triangles of the same sash, including the television tick.
         void NightSashes(NightKit kit,in Matrix4x4 m,Vector3 share,Vector3 eye){
             float house=NightShaderHash(m.m00*613.7f+m.m11*71.3f,m.m20*419.9f);
             if(Mathf.Repeat(house*13.7f,1)<.11f)return;
