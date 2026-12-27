@@ -330,7 +330,7 @@ namespace Amherst
 
         void Awake()
         {
-            Skills16InitUi();
+            Hud.Paint += Skills16Paint;
             Skills16ResetData();
         }
 
@@ -356,10 +356,10 @@ namespace Amherst
             catch (Exception e) { Skills16Fail(e); }
         }
 
-        void OnGUI()
+        void Skills16Paint()
         {
-            if (skills16Fault || !skills16Ready || skills16Game == null || Valley.Headless || Event.current == null) return;
-            try { Skills16DrawGui(); }
+            if (skills16Fault || !skills16Ready || skills16Game == null) return;
+            try { Skills16DrawNotice(); }
             catch (Exception e) { Skills16Fail(e); }
         }
 
@@ -378,6 +378,7 @@ namespace Amherst
 
         void OnDestroy()
         {
+            Hud.Paint -= Skills16Paint;
             if (Skills16CanSave()) Skills16SaveNow();
             Skills16ClosePage();
             Skills16DisposeAudio();
@@ -908,7 +909,7 @@ namespace Amherst
         {
             if (skills16ProbeSubs) return true;
             if (game == null) return true;
-            return game.Skills16SubtitlesUp || game.Skills16Aboard || Valley.Page != 0 || skills16Open || game.Skills16Clean;
+            return game.Skills16SubtitlesUp || game.Skills16Aboard || game.Skills16PhoneUp || Valley.Page != 0 || skills16Open || game.Skills16Clean;
         }
 
         void Skills16TickNotice(Homecoming game, float dt)

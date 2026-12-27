@@ -42,7 +42,7 @@ namespace Amherst
         Homecoming homes16Game;
         bool homes16On,homes16Ready,homes16Open,homes16Logged,homes16Probe,homes16Probed;
         bool homes16Ask,homes16Sleeping,homes16LimpAny;
-        int homes16Near=-1,homes16Owned,homes16CashShown=-1,homes16TillShown=-1;
+        int homes16Near=-1,homes16Owned,homes16TillShown=-1;
         int homes16EventPlace=-1,homes16EventKind,homes16SleepPick=0;
         float homes16Hour=99f,homes16EventWait,homes16BannerWait=99f,homes16Fade,homes16SaveClock;
         float homes16SleepTo=7f,homes16LastMapX=1e9f,homes16LastMapY=1e9f;
@@ -52,10 +52,7 @@ namespace Amherst
         readonly int[] homes16Taken=new int[Homes16Places.Count];
         Material homes16PostMat,homes16SignHome,homes16SignShop,homes16MarkHome,homes16MarkShop,homes16Glow;
         Mesh homes16Post,homes16Sign,homes16Pad;
-        Font homes16Normal,homes16Bold;
-        GUIStyle homes16Label;
-        float homes16W,homes16H,homes16Scale;
-        string homes16CashText="$0",homes16TillText="",homes16Banner,homes16Prompt="";
+        string homes16TillText="",homes16Banner;
         readonly string[] homes16NameLine=new string[Homes16Places.Count];
         readonly Matrix4x4[] homes16Pose=new Matrix4x4[Homes16Places.Count];
 
@@ -124,16 +121,14 @@ namespace Amherst
             catch(Exception e){Homes16Fail(e);}
         }
 
-        void OnGUI()
+        // An open menu sets the clean frame, whichever feature opened it.
+        void Homes16Paint()
         {
-            if(!homes16On||homes16Game==null||homes16Open||Event.current==null||Event.current.type!=EventType.Repaint)return;
+            if(!homes16On||homes16Game==null||homes16Open)return;
             try
             {
-                homes16Scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-                homes16W=Screen.width/homes16Scale;homes16H=Screen.height/homes16Scale;
-                GUI.matrix=Matrix4x4.Scale(new Vector3(homes16Scale,homes16Scale,1));
                 if(homes16Sleeping)Homes16DrawFade();
-                Homes16DrawHud();
+                if(Valley.Page==0&&!homes16Game.Homes16Clean&&!homes16Game.Homes16PhoneUp)Homes16DrawHud();
             }
             catch(Exception e){Homes16Fail(e);}
         }
@@ -143,6 +138,7 @@ namespace Amherst
 
         void OnDestroy()
         {
+            Hud.Paint-=Homes16Paint;
             Homes16Close();
             Homes16Release();
             if(homes16Live==this)homes16Live=null;
@@ -152,9 +148,7 @@ namespace Amherst
         {
             homes16On=!Valley.Failed("homes");
             if(!homes16On)return;
-            homes16Normal=Resources.Load<Font>("barlow600");
-            homes16Bold=Resources.Load<Font>("barlow800");
-            homes16Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
+            Hud.Paint-=Homes16Paint;Hud.Paint+=Homes16Paint;
             Homes16MakeWorld();
             for(int i=0;i<Homes16Places.Count;i++)homes16NameLine[i]=Homes16Places.All[i].name;
             Homes16Load();

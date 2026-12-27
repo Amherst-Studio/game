@@ -8,6 +8,8 @@
         <ui:VisualElement name="bike" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="sidejobs" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="events" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="doors" class="layer" picking-mode="Ignore" />
+        <ui:VisualElement name="skills" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="radio" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="street" class="layer" picking-mode="Ignore" />
         <ui:VisualElement name="phone" class="layer" picking-mode="Ignore" />

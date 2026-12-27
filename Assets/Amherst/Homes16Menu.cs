@@ -150,22 +150,20 @@ namespace Amherst
 
         void Homes16DrawHud()
         {
-            if(Valley.Page!=0)return;
             var shade=new Color(.018f,.03f,.044f,.88f);
             if(homes16Near>=0)
             {
                 Homes16Fill(26f,132f,280f,36f,shade);
                 Homes16Fill(26f,132f,3f,36f,Homes16Gold);
-                homes16Prompt=homes16NameLine[homes16Near];
-                Homes16Text(homes16Prompt,40f,132f,200f,36f,16,Homes16Milk,homes16Bold,TextAnchor.MiddleLeft);
-                Homes16Text(Pad16.Text("E"),194f,132f,100f,36f,16,Homes16Gold,homes16Bold,TextAnchor.MiddleRight);
+                Homes16Text(homes16NameLine[homes16Near],40f,132f,200f,36f,16,Homes16Milk,true);
+                Homes16Text(Pad16.Text("E"),194f,132f,100f,36f,16,Homes16Gold,true,TextAnchor.MiddleRight);
             }
             int till=Homes16TillSum();
             if(till>0)
             {
                 if(homes16TillShown!=till){homes16TillShown=till;homes16TillText="Till  $"+till;}
                 Homes16Fill(26f,172f,280f,22f,shade);
-                Homes16Text(homes16TillText,40f,172f,250f,22f,13,Homes16Mint,homes16Bold,TextAnchor.MiddleLeft);
+                Homes16Text(homes16TillText,40f,172f,250f,22f,13,Homes16Mint,true);
             }
             if(homes16Banner!=null&&homes16BannerWait<6.2f)
             {
@@ -173,27 +171,27 @@ namespace Amherst
                 t=t*t*(3f-2f*t);
                 Homes16Fill(26f,198f,280f*t,48f,Homes16Ink);
                 Homes16Fill(26f,198f,3f,48f,Homes16Gold);
-                Homes16Text("Homes",40f,200f,160f,18f,12,Homes16Gold,homes16Bold,TextAnchor.MiddleLeft);
-                Homes16Text(homes16Banner,40f,218f,250f,24f,13,Homes16Milk,homes16Normal,TextAnchor.MiddleLeft);
+                Homes16Text("Homes",40f,200f,160f,18f,12,Homes16Gold,true);
+                Homes16Text(homes16Banner,40f,218f,250f,24f,13,Homes16Milk,false);
             }
             if(homes16LimpAny)
             {
                 Homes16Fill(26f,250f,280f,22f,shade);
-                Homes16Text("A machine is still slow",40f,250f,250f,22f,13,Homes16Muted,homes16Normal,TextAnchor.MiddleLeft);
+                Homes16Text("A machine is still slow",40f,250f,250f,22f,13,Homes16Muted,false);
             }
-            int cash=homes16Game.StreetCash;
-            if(homes16CashShown!=cash){homes16CashShown=cash;homes16CashText="$"+cash;}
         }
 
+        // The night passes: black over the whole display, so in the front layer. The small map darkens with it (I4Black in Dashboard.cs).
         void Homes16DrawFade()
         {
-            if(Event.current.type!=EventType.Repaint)return;
             float t=homes16Fade;
             float dark=Mathf.Clamp01(t/1.2f)*Mathf.Clamp01((Homes16FadeTime-t)/1.2f);
-            Homes16Fill(0f,0f,homes16W,homes16H,new Color(0f,0f,0f,dark));
+            homes16Game.i4Dark=Mathf.Max(homes16Game.i4Dark,dark);
+            var front=Hud.Layer("loading");
+            front.Block(0f,0f,Hud.W,Hud.H,0f,new Color(0f,0f,0f,dark));
             var tone=Homes16Milk;
             tone.a=Mathf.Clamp01(t*2f)*Mathf.Clamp01((Homes16FadeTime-t)*2f);
-            Homes16Text("RESTED",0f,homes16H*.5f-40f,homes16W,80f,42,tone,homes16Bold,TextAnchor.MiddleCenter);
+            front.Word("RESTED",0f,Hud.H*.5f-40f,Hud.W,80f,42,tone,"heavy",TextAnchor.MiddleCenter);
         }
 
         int Homes16TillSum()
@@ -209,17 +207,8 @@ namespace Amherst
             for(int i=0;i<Homes16Places.Count;i++)if(homes16Limp[i]!=0)homes16LimpAny=true;
         }
 
-        static void Homes16Fill(float x,float y,float w,float h,Color c)
-        {
-            GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
-        }
-
-        void Homes16Text(string s,float x,float y,float w,float h,int size,Color color,Font font,TextAnchor align)
-        {
-            if(homes16Label==null)return;
-            homes16Label.font=font!=null?font:homes16Normal;
-            homes16Label.fontSize=size;homes16Label.alignment=align;homes16Label.normal.textColor=color;homes16Label.wordWrap=false;
-            GUI.Label(new Rect(x,y,w,h),s,homes16Label);
-        }
+        static void Homes16Fill(float x,float y,float w,float h,Color c)=>Hud.Layer("doors").Block(x,y,w,h,0,c);
+        static void Homes16Text(string s,float x,float y,float w,float h,int size,Color color,bool heavy,TextAnchor align=TextAnchor.MiddleLeft)=>
+            Hud.Layer("doors").Word(s,x,y,w,h,size,color,heavy?"heavy":null,align);
     }
 }

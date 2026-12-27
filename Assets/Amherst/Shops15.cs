@@ -9,6 +9,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal bool Shops15PhoneUp=>up14;
+        internal bool Shops15Clean=>cleanFrame;
         internal bool Shops15Aboard=>aboard14;
         internal bool Shops15Walking=>walking;
         internal bool Shops15Ready=>ready;
@@ -90,9 +91,7 @@ namespace Amherst
         readonly Transform[] shops15Marks=new Transform[4];
         readonly Material[] shops15PersonMats=new Material[24];
         int shops15PersonMatCount;
-        Font shops15Normal,shops15Bold;
-        GUIStyle shops15Label;
-        string shops15CashText="$0",shops15CashLabel="",shops15StoredLabel="",shops15Prompt="";
+        string shops15CashText="$0",shops15CashLabel="",shops15StoredLabel="";
         readonly string[] shops15Line=new string[8];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -149,20 +148,17 @@ namespace Amherst
             catch(Exception e){Shops15Fail(e);}
         }
 
-        void OnGUI()
+        // An open menu sets the clean frame, whichever feature opened it.
+        void Shops15Paint()
         {
-            if(!shops15On||shops15Game==null||shops15Open||Event.current==null||Event.current.type!=EventType.Repaint)return;
-            try
-            {
-                float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-                GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
-                Shops15DrawHud();
-            }
+            if(!shops15On||shops15Game==null||Valley.Page!=0||shops15Game.Shops15Clean||shops15Game.Shops15PhoneUp)return;
+            try{Shops15DrawHud();}
             catch(Exception e){Shops15Fail(e);}
         }
 
         void OnDestroy()
         {
+            Hud.Paint-=Shops15Paint;
             if(shops15Wallet!=null)shops15Wallet.Changed-=Shops15BalanceChanged;
             Shops15Close();
             Shops15Release();
@@ -173,9 +169,7 @@ namespace Amherst
         {
             shops15On=!Valley.Failed("shops");
             if(!shops15On)return;
-            shops15Normal=Resources.Load<Font>("barlow600");
-            shops15Bold=Resources.Load<Font>("barlow800");
-            shops15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
+            Hud.Paint-=Shops15Paint;Hud.Paint+=Shops15Paint;
             Shops15MakeMarks();
             shops15Wallet=shops15Game.StreetWallet;
             Shops15Load();
