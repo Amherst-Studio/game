@@ -182,6 +182,7 @@ namespace Amherst
             "-missions13Probe",
             "-pad16Probe","-senseProbe",
             "-parking17Probe",
+            "-police28Probe",
             "-radar15Probe",
             "-radio15Probe",
             "-rage27Probe",

@@ -87,7 +87,7 @@ public static class People20Build
                 if(!kind.StartsWith("body_")&&!wanted.Contains(Work+"Clips/"+kind+"/"+Path.GetFileName(f)))continue;
                 Copy(f,kind.StartsWith("body_")?Work+"Clips/"+kind+".fbx":Work+"Clips/"+kind+"/"+Path.GetFileName(f));
             }
-            foreach(var n in names.Where(n=>n!=Hero||!Directory.Exists(Fine)))foreach(var f in Directory.GetFiles(Dressed(n),n+"_*").Where(f=>!f.Contains("picture")&&!f.EndsWith(".blend")))
+            foreach(var n in names.Where(n=>n!=Hero||!Directory.Exists(Fine)))foreach(var f in Directory.GetFiles(Dressed(n),n+"_*").Where(f=>!f.EndsWith("_look3.png")&&!f.Contains("picture")&&!f.EndsWith(".blend")))
                 Copy(f,$"{Work}People/{n}/{Path.GetFileName(f)}");
             if(Directory.Exists(Fine))foreach(var f in Directory.GetFiles(Fine,Hero+"_*"))Copy(f,$"{Work}People/{Hero}/{Path.GetFileName(f)}");
             if(Directory.Exists(Fab)){
@@ -262,8 +262,9 @@ public static class People20Build
         }
         m.enableInstancing=true;EditorUtility.SetDirty(m);return m;
     }
-    internal static People20Library.Person Person(string name,bool fab=false,Func<string,Material[]> outfit=null,Action<People20Rig> fit=null){
-        string dir=fab?Wardrobe:$"{Work}People/{name}/",near=$"{dir}{name}_near.fbx",mid=$"{dir}{name}_mid.fbx";
+    internal static People20Library.Person Person(string name,bool fab=false,Func<string,Material[]> outfit=null,Action<People20Rig> fit=null,string modelStem=null){
+        string dir=fab?Wardrobe:$"{Work}People/{name}/",stem=modelStem??(dir+name);
+        string near=stem+"_near.fbx",mid=stem+"_mid.fbx";
         foreach(var f in new[]{near,mid}){
             var m=(ModelImporter)AssetImporter.GetAtPath(f);
             Plain(m);m.importAnimation=false;m.isReadable=true;m.importNormals=ModelImporterNormals.Import;m.importTangents=ModelImporterTangents.CalculateMikk;
@@ -279,7 +280,7 @@ public static class People20Build
             var n=(TextureImporter)AssetImporter.GetAtPath(bump);
             if(n.textureType!=TextureImporterType.NormalMap){n.textureType=TextureImporterType.NormalMap;n.maxTextureSize=name==Hero?2048:1024;n.SaveAndReimport();}
             normal=AssetDatabase.LoadAssetAtPath<Texture2D>(bump);
-            sheets=Directory.GetFiles(dir,name+"_look*.png").OrderBy(f=>f).Select(f=>f.Replace('\\','/')).ToArray();
+            sheets=Directory.GetFiles(dir,name+"_look*.png").OrderBy(f=>f).Take(People20Rig.Outfits).Select(f=>f.Replace('\\','/')).ToArray();
         }
 
         var body=new GameObject(name);
@@ -290,7 +291,7 @@ public static class People20Build
         if(!avatar)throw new Exception("no skeleton for "+name);rig.animator.avatar=avatar;rig.animator.applyRootMotion=false;rig.female=Women.Contains(name);rig.hero=hero;
         var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         foreach(var s in skins){
-            string part=s.name.Contains("_near_")?s.name.Substring(s.name.LastIndexOf('_')+1):"head";
+            string part=s.name=="Holster"?"Holster":s.name.Contains("_near_")?s.name.Substring(s.name.LastIndexOf('_')+1):"head";
             s.sharedMaterials=outfit?.Invoke(part)??new[]{epic?Epic(part=="top"?"coat":part,fab):part=="hair"&&File.Exists($"{dir}{name}_hair.png")?Strands(name):Sheet(name,sheets[0],normal,hero?(part=="top"?"coat":part):"look0")};
             s.quality=SkinQuality.Bone4;s.updateWhenOffscreen=false;
             if(part=="head"){rig.skin=s;s.transform.SetAsFirstSibling();}
