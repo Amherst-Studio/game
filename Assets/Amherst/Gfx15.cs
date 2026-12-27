@@ -69,6 +69,7 @@ namespace Amherst
                 case "occlusion":                  // Unity's GPU occlusion culling, on the asset in use
                     old=gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras?1:0;
                     gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras=v>.5f;return old;
+                case "aniso":old=(int)QualitySettings.anisotropicFiltering;QualitySettings.anisotropicFiltering=(AnisotropicFiltering)(int)v;return old;
                 case "quality":old=Valley.Quality;Valley.Quality=v;return old;
             }
             Debug.LogWarning("AMHERST gfx: no key "+key);
