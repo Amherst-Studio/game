@@ -298,7 +298,10 @@ namespace Amherst
                 case A13.EventKind.Cash:
                     int paid=Skills16.MissionPay(e.A,missions13Book.Activities[missions13.Last.Activity]);
                     missions13.Extra(paid-e.A);Missions13CardCash(paid,missions13.Cash);
-                    Missions13Pay(paid,missions13Book.Activities[missions13.Last.Activity].Id);break;
+                    Missions13Pay(paid,missions13Book.Activities[missions13.Last.Activity].Id);
+                    // Saved in the frame of the pay: a purchase could store the money before the run counted as finished.
+                    if(coop16ServerOn)Coop16ServerWrite();else Save();
+                    break;
                 case A13.EventKind.Unlock:Missions13CardUnlock(e.Text);break;
                 case A13.EventKind.Quit:Missions13ClearCard();missions13Wrapping=true;missions13RouteDirty=true;Tell("Left: "+e.Text);break;
             }
