@@ -222,14 +222,21 @@ namespace Amherst
             s.was=here;
             float limit=gait.move>.5f?.24f:.12f;
             byte down=gait.contact;float put=0;
-            var a=Folk9Shoe(rig.left,ref s.left,(down&1)!=0,!s.right.Stepping,forward,limit,height,scale,dt,ref put);
-            var b=Folk9Shoe(rig.right,ref s.right,(down&2)!=0,!s.left.Stepping,forward,limit,height,scale,dt,ref put);
+            var a=Folk9Shoe(rig.left,ref s.left,(down&1)!=0,!s.right.Stepping,forward,limit,height,scale,dt,ref put,out var onA);
+            var b=Folk9Shoe(rig.right,ref s.right,(down&2)!=0,!s.left.Stepping,forward,limit,height,scale,dt,ref put,out var onB);
+            // At a ledge the hips go with the shoes, not with the ground under the middle of the body: with one shoe on a kerb
+            // and the middle beside it people crouched for a whole step.
+            float up=s.Floor(height,onA,onB,Vector3.Dot(a-rig.left.thigh.position,forward),Vector3.Dot(b-rig.right.thigh.position,forward),gait.Walking,dt)-height;
             s.sink=Folk9Foot.Sink(s.sink,ref s.sinkSpeed,put,dt);
-            rig.pelvis.position+=Vector3.down*s.sink;
-            rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,a),Folk9Drop(rig.right,b));
-            Folk9Leg(rig.left,a,right,forward);Folk9Leg(rig.right,b,right,forward);
+            rig.pelvis.position+=Vector3.up*(up-s.sink);
+            // They come down for a long step, but not for a low spot: that leg reaches with its toe.
+            Vector3 rise=Vector3.up*up;
+            rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,a+rise),Folk9Drop(rig.right,b+rise));
+            Folk9Leg(rig.left,a+Vector3.up*onA.Rise(up),ref s.left,onA.near,right,forward,dt);
+            Folk9Leg(rig.right,b+Vector3.up*onB.Rise(up),ref s.right,onB.near,right,forward,dt);
         }
-        Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,Vector3 forward,float limit,float baseHeight,float scale,float dt,ref float put){
+        // Where the leg goes on level ground, and in 'on' how the real ground under the shoe differs from that.
+        Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,Vector3 forward,float limit,float baseHeight,float scale,float dt,ref float put,out Folk9Step on){
             Vector3 ankle=side.ankle.position,toe=side.toe.position;
             float heelClear=ankle.y-side.heelHeight*scale-baseHeight,toeClear=toe.y-side.toeHeight*scale-baseHeight;
             var move=foot.Solve(ankle,toe,heelClear,toeClear,Vector3.Dot(ankle-side.thigh.position,forward),down,limit,mayStep,dt);
@@ -239,7 +246,8 @@ namespace Amherst
             if(Mathf.Abs(surface-baseHeight)>.25f)surface=baseHeight;      // a porch or a floor above that walk
             float clear=Mathf.Min(heelClear,toeClear);
             float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clear));
-            goal.y+=Mathf.Clamp(foot.Ground(surface,dt)-baseHeight,-.17f,.17f)*stance+foot.lift;
+            on=new Folk9Step{ground=Mathf.Clamp(foot.Ground(surface,dt)-baseHeight,-.17f,.17f),near=stance,clear=clear,stands=foot.Planted};
+            goal.y+=foot.lift;
             // Flat on the ground while the clip has it down.
             float settle=clear<0?0:Folk9Foot.Settle(clear,foot.Grip);
             put=Mathf.Max(put,settle);
@@ -258,8 +266,21 @@ namespace Amherst
             leg=from+give*(1-Mathf.Exp((from-far)/give));
             return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,.11f);
         }
-        void Folk9Leg(BodySide side,Vector3 goal,Vector3 right,Vector3 forward){
+        // A leg too short for its spot lifts the heel and keeps the toe there: pushing off from below, or reaching down.
+        void Folk9Leg(BodySide side,Vector3 goal,ref Folk9Foot foot,float near,Vector3 right,Vector3 forward,float dt){
             var rotation=side.ankle.rotation;
+            Vector3 hip=side.thigh.position,knee=side.knee.position,sole=side.ankle.position-side.toe.position,toe=goal-sole,line=hip-toe;
+            float leg=((knee-hip).magnitude+(side.ankle.position-knee).magnitude)*.999f,want=0;
+            if((hip-goal).sqrMagnitude>leg*leg){
+                float far=line.magnitude,shoe=sole.magnitude;
+                float reach=Mathf.Acos(Mathf.Clamp((far*far+shoe*shoe-leg*leg)/(2*far*shoe),-1,1))*Mathf.Rad2Deg;
+                want=Mathf.Clamp(Vector3.Angle(sole,line)-reach,0,60)*near;
+            }
+            foot.tiptoe=Mathf.MoveTowards(foot.tiptoe,want,dt*600);
+            if(foot.tiptoe>.01f){
+                var turn=Quaternion.AngleAxis(foot.tiptoe,Vector3.Cross(sole,line));
+                goal=toe+turn*sole;rotation=turn*rotation;
+            }
             Reach(side.thigh,side.knee,side.ankle,goal,forward+right*(side.sign*.084f));
             side.ankle.rotation=rotation;
         }

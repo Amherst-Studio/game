@@ -227,13 +227,37 @@ namespace Amherst
         }
         public float Walking=>Mathf.SmoothStep(0,1,move);
     }
+    // The ground under one shoe, in metres above the ground under the body.
+    internal struct Folk9Step
+    {
+        public float ground,near,clear;   // near: 1 on the ground, 0 swinging high; clear: how high the clip carries the shoe
+        public bool stands;
+        // How much higher than on level ground the shoe goes, when the hips are 'hips' higher. It never swings into a ledge.
+        public float Rise(float hips)=>Mathf.Max(Mathf.Lerp(hips,ground,near),ground-.8f*Mathf.Max(0,clear));
+    }
     // Both shoes of a body, and how far its hips have come down after them.
     internal struct Folk9Soles
     {
         public Folk9Foot left,right;
         public float sink,sinkSpeed;
         public Vector3 was;
-        public void Clear(){left.Clear();right.Clear();sink=sinkSpeed=0;}
+        float floor,floorSpeed;
+        bool stood;
+        public void Clear(){left.Clear();right.Clear();sink=sinkSpeed=floorSpeed=0;stood=false;}
+        // The height the hips stand over: on the line from the shoe behind to the one ahead, a little before the hips, so that
+        // a slope stays a slope. Never more than 3.5 cm under the shoe that stands lowest. aheadA, aheadB: metres before the hip.
+        public float Floor(float height,in Folk9Step a,in Folk9Step b,float aheadA,float aheadB,float walking,float dt){
+            bool first=aheadA>aheadB;
+            float back=first?aheadB:aheadA,front=first?aheadA:aheadB;
+            float want=Mathf.Lerp(first?b.ground:a.ground,first?a.ground:b.ground,(.15f-back)/Mathf.Max(.05f,front-back));
+            float low=Mathf.Min(a.stands?a.ground:9,b.stands?b.ground:9),high=Mathf.Max(a.stands?a.ground:-9,b.stands?b.ground:-9);
+            if(low<9)want=Mathf.Clamp(want,low-.035f,high+.07f);
+            // Someone who waits with one foot on the kerb stands on the lower one.
+            want=height+Mathf.Lerp(Mathf.Min(a.ground,b.ground),want,walking);
+            if(!stood){stood=true;floor=want;floorSpeed=0;}
+            floor=Mathf.SmoothDamp(floor,want,ref floorSpeed,.035f,.7f,Mathf.Max(dt,1e-4f));
+            return floor=Mathf.Clamp(floor,height-.25f,height+.25f);
+        }
     }
     // One shoe. While the clip has it on the ground its heel or toe is held to
     // the spot it landed on; when held too far behind it takes a small step.
@@ -244,6 +268,7 @@ namespace Amherst
         float step;       // 0 when not stepping
         float air;        // 1 while the shoe swings past
         public float lift;
+        public float tiptoe;     // degrees the heel is lifted because the leg is too short
         public bool Planted=>locked&&step<=0;
         public bool Stepping=>step>0;
         public bool OnToe=>Planted&&!heel;
@@ -264,7 +289,7 @@ namespace Amherst
         }
         float ground,under;
         bool grounded;
-        public void Clear(){locked=grounded=false;step=air=0;offset=default;lift=0;}
+        public void Clear(){locked=grounded=false;step=air=tiptoe=0;offset=default;lift=0;}
         // ankle and toe: where the animation puts them (world), clearance above
         // ground of each; ahead: metres the shoe is in front of the hip. Returns the flat correction to add to the leg target.
         public Vector3 Solve(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,float ahead,bool down,float limit,bool mayStep,float dt){
