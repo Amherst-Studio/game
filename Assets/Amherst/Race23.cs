@@ -273,7 +273,23 @@ namespace Amherst
 
         public void Player(float along, float across, float speed)
         {
-            if (bots == Most || Math.Abs(along - Cars[5].along) > 40) return;
+            if (bots == Most || Retired || Math.Abs(along - Cars[5].along) > 40) return;
+            inputAlong = along;
+            inputAcross = across;
+            inputSpeed = speed;
+        }
+
+        // The player has left: the others race on without them.
+        public bool Retired { get; private set; }
+        bool inWay;
+        public void Retire() { Retired = bots < Most; inWay = false; }
+        // Their car can still stand on the course, and is driven round. It counts no laps.
+        public void Obstacle(bool there, float along, float across, float speed)
+        {
+            inWay = Retired && there;
+            if (!inWay) return;
+            while (along >= track.length) along -= track.length;
+            while (along < 0) along += track.length;
             inputAlong = along;
             inputAcross = across;
             inputSpeed = speed;
@@ -298,7 +314,7 @@ namespace Amherst
                     Cars[i].lap = 1;
                 }
             }
-            if (bots < Most)
+            if (bots < Most && (!Retired || inWay))
             {
                 ref RaceCar23 me = ref Cars[5];
                 me.along = inputAlong;
@@ -310,7 +326,7 @@ namespace Amherst
 
             for (int i = 0; i < Most; i++) Prepare(i);
             for (int i = 0; i < bots; i++)
-                for (int j = i + 1; j < Most; j++)
+                for (int j = i + 1; j < (Retired && !inWay ? bots : Most); j++)
                     Traffic(i, j, Distance(Cars[j].along - Cars[i].along));
 
             for (int i = 0; i < bots; i++)
@@ -567,7 +583,7 @@ namespace Amherst
             for (int i = 0; i < Most; i++)
             {
                 ref RaceCar23 c = ref Cars[i];
-                if (c.finish == 0 && c.along >= track.length * c.lap)
+                if (c.finish == 0 && c.along >= track.length * c.lap && (i < bots || !Retired))
                 {
                     float lapTime = Time - c.lapStart;
                     if (c.best == 0 || lapTime < c.best) c.best = lapTime;
@@ -597,9 +613,9 @@ namespace Amherst
             for (int i = 0; i < Most; i++) Cars[Order[i]].place = i + 1;
             if (Order[0] != leader) Note(RaceEvent23.Lead, Order[0]);
             for (int i = 0; i < Most; i++)
-                for (int j = i + 1; j < Most; j++)
+                for (int j = i + 1; j < (Retired ? bots : Most); j++)
                     Observe(i, j);
-            if (finished == Most || (firstFinish > 0 && Time - firstFinish >= 60))
+            if (finished == (Retired && Cars[5].finish == 0 ? bots : Most) || (firstFinish > 0 && Time - firstFinish >= 60))
             {
                 Over = true;
                 Note(RaceEvent23.Over, Order[0]);

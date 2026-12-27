@@ -20,11 +20,9 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
-SRC, GEO = sys.argv[1], sys.argv[2]
 OUT = os.path.join(ROOT, 'Assets', 'StreamingAssets', 'Rooms19')
 TEX = os.path.join(ROOT, 'Assets', 'Resources', 'Rooms19')
 
-sys.path.insert(0, SRC)
 # The slot table of lib.py, without importing lib (it pulls in the builder).
 SLOTS = {'grain': ('grain', .75), 'boards': ('boards', 1), 'tile': ('tile', 1), 'tin': ('tin', 1), 'weave': ('weave', .8),
          'plaster': ('stucco', .28), 'brick': ('brick', 1), 'concrete': ('concrete', .6)}
@@ -81,8 +79,25 @@ def weld(pos, nrm, tan, uv, col):
     return first, inverse.astype(np.uint32)
 
 
-def pack_room(name):
-    info = json.load(open(f'{SRC}/out/{name}.json', encoding='utf-8'))
+def read_rooms(folder):
+    # The runtime catalog has only a lift flag. Every other value becomes a fade.
+    # Validate the whole set before replacing even the first existing room binary.
+    rooms = []
+    for filename in sorted(os.listdir(folder)):
+        if not filename.endswith('.json'):
+            continue
+        with open(os.path.join(folder, filename), encoding='utf-8') as source:
+            info = json.load(source)
+        access = info.get('access')
+        if (not isinstance(access, dict) or access.get('enabled', True) is not True
+                or access.get('way') not in ('fade', 'lift')):
+            raise ValueError(f'{filename}: disabled or unsupported access. '
+                             'Use an approved fade or lift room before packing.')
+        rooms.append((filename[:-5], info))
+    return rooms
+
+
+def pack_room(name, info):
     pieces = [load(f'{SRC}/out/{name}.npz')]
     models = {}
     for i, x, y, z, yaw, scale in info['instances']:
@@ -225,12 +240,10 @@ def signs(name, sheet):
 
 
 def main():
+    inputs = read_rooms(f'{SRC}/out')
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(TEX, exist_ok=True)
-    rooms = []
-    for f in sorted(os.listdir(f'{SRC}/out')):
-        if f.endswith('.json'):
-            rooms.append(room_json(pack_room(f[:-5])))
+    rooms = [room_json(pack_room(name, info)) for name, info in inputs]
     json.dump(dict(rooms=rooms), open(f'{OUT}/rooms.json', 'w', encoding='utf-8'), separators=(',', ':'))
     for slot, (name, strength) in SLOTS.items():
         folder = f'{SRC}/tex' if os.path.exists(f'{SRC}/tex/{name}.png') else f'{GEO}/tex'
@@ -242,4 +255,7 @@ def main():
     print(f'total {total / 1e6:.1f} MB in {OUT} and {TEX}')
 
 
-main()
+if __name__ == '__main__':
+    SRC, GEO = sys.argv[1], sys.argv[2]
+    sys.path.insert(0, SRC)
+    main()
