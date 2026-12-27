@@ -13,10 +13,9 @@ using UnityEngine;
 // which nothing changes: from the end of Neighborhood.Draw, while Unity draws, to the next Update. Every place that changes
 // those lists calls Patches21Stop first, which ends the work after the square in hand. The finished patches are taken over
 // in the next NatureDraw. After a jump the main thread makes them as before, behind the settling picture.
-//   -nopatches21   all on the main thread, as before
 namespace Amherst {
     public sealed partial class Neighborhood {
-        static readonly bool patches21=!Valley.Off("patches21")&&SystemInfo.processorCount>=4;
+        internal static bool patches21=SystemInfo.processorCount>=4;     // only the probe changes it, to compare
         const double Patches21Ms=2.5;                 // of a worker's time a frame
 
         // What the questions about one place need. One set for each thread.

@@ -707,8 +707,8 @@ namespace Amherst
 
         // ---------------------------------------------------------------- cells
         // In steps, for a cell that is not needed this moment ('later'): the lists of the block here, the thousands of
-        // drawn faces by a worker, and when it is done all of it at once in place of the old. -nosolid21: always all here.
-        static readonly bool solid21=!Valley.Off("solid21");
+        // drawn faces by a worker, and when it is done all of it at once in place of the old.
+        internal static bool solid21=true;           // only the probe changes it, to compare
         void Solid8Cell(Vector2Int key,bool later=false){
             object block=town.Solid8Block(key);
             if(block==null){solid8.Drop(key);return;}
