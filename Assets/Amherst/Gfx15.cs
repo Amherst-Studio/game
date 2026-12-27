@@ -245,7 +245,7 @@ namespace Amherst
         void Gfx15SpeedBlur(){
             float grow=walking||gfx15.blur==0?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(12,38,Mathf.Abs(speed)));
             gfx15Blur.active=grow>.01f;
-            if(gfx15Blur.active)gfx15Blur.intensity.Override(Mathf.Clamp01(grow*G15.Get("exposure",.004f)/Mathf.Max(Time.unscaledDeltaTime,.004f)));
+            if(gfx15Blur.active)gfx15Blur.intensity.Override(Mathf.Clamp01(grow*.004f/Mathf.Max(Time.unscaledDeltaTime,.004f)));
         }
     }
     public sealed partial class Homecoming
