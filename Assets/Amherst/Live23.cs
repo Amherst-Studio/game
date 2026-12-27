@@ -41,6 +41,9 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         Live23 live23;
+        // From the start card until the result is closed, stage or circuit: nobody phones meanwhile.
+        bool RaceBusy23=>Rally21.Running>=0||event21!=null&&(event21.Now==Rally21Event.State.Card||event21.Now==Rally21Event.State.Results)||
+            live23!=null&&live23.Now!=Live23.State.Idle;
         bool down23;
 
         internal void Begin23(){
