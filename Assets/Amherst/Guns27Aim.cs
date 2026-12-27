@@ -233,6 +233,7 @@ namespace Amherst
                 if(!lot.gone&&Car(lot.map,lot.forward,lot.length,lot.width,lot.pose.m13))hit=new Guns27Hit{kind=3,flatable=true};
             }
             if(Car(parked,Direction(parkedHeading),4.2f,1.95f,data.Height(parked)))hit=new Guns27Hit{kind=3,flatable=true};
+            if(Factions28Stops(from,dir,least,ref best))hit=new Guns27Hit{kind=3};          // the gangs' van, bikes and things
             if(hit.kind==0)return hit;
             if(best<range)hit.distance=best;
             hit.point=from+dir*hit.distance;

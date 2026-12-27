@@ -838,13 +838,21 @@ namespace Amherst
             // No cover at the right distance: stand off on the yard's side.
             if(!far&&(off<Factions28Brawl.PistolNear||off>Factions28Brawl.PistolFar))
                 spot=w.map+((m.map-w.map).sqrMagnitude>.1f?(m.map-w.map).normalized:factions28FightU[m.yard])*12;
+            // The van stops their own bullet too: out past its end until the line is clear.
+            if(Factions28Cover(spot,w.map)){
+                var side=Life21Right((w.map-spot).normalized);
+                for(int k=2;k<8;k++){
+                    var past=spot+side*((k&1)==0?.75f*k:-.75f*(k-1));
+                    if(!Factions28Cover(past,w.map)&&!Factions28Bars(past,m.yard)){spot=past;break;}
+                }
+            }
             Factions28FightStep(m,spot,Factions28FightPace(m.map,spot),dt);
             m.pose=Life21Pose.None;
             if(s.draw>0){s.draw-=dt;return;}
             if((s.shotIn-=dt)>0)return;
             if(s.shots<=0){s.shots=Factions28Brawl.Shots;}
             if(!Guns27Live||m.target!=Factions28Me||d>Factions28Brawl.PistolMost||w.down||factions28FightKnocked[m.target]
-                ||Guns27NoDraw(m.map)||!Guns27Sight(m.map,w.map))return;
+                ||Guns27NoDraw(m.map)||!Guns27Sight(m.map,w.map)||Factions28Cover(m.map,w.map))return;
             s.shots--;
             s.shotIn=s.shots>0?Factions28Brawl.ShotEvery:Factions28Brawl.Pause;
             y.shotAt=Mathf.Max(y.shotAt,factions28FightNow-5);

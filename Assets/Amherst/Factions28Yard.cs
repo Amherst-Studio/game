@@ -300,6 +300,41 @@ namespace Amherst
                 for(int i=0;i<4;i++){var s=Factions28BikeShape(i);if(s.Distance(to,out _)<s.walk)return true;}
             return false;
         }
+        // A shot stopped by a thing of a yard: the van, a crate, the cafe set, the planter, the board or a standing
+        // bike. True: it goes no farther than 'best', which is made shorter.
+        bool Factions28Stops(Vector3 from,Vector3 dir,float least,ref float best){
+            if(!factions28YardBuilt||factions28YardBroken||Valley.Failed("factions28"))return false;
+            var at=new Vector2(from.x,-from.z);
+            bool stopped=false;
+            for(int y=0;y<2;y++){
+                float far=best+40;
+                if((at-Factions28Page.Centre[y]).sqrMagnitude>far*far)continue;
+                var own=factions28Fixed[y];
+                for(int i=0;i<own.Length;i++)stopped|=Factions28Meets(own[i],from,dir,least,ref best);
+                if(y==1&&factions28BikeState>=0)for(int i=0;i<4;i++)
+                    if(!factions28Bikes[i].fallen)stopped|=Factions28Meets(Factions28BikeShape(i),from,dir,least,ref best);
+            }
+            return stopped;
+        }
+        // The shape as a box in the world.
+        static bool Factions28Meets(Solid8Shape s,Vector3 from,Vector3 dir,float least,ref float best){
+            float x=from.x-s.c.x,y=-from.z-s.c.y,dx=dir.x,dy=-dir.z;           // on the map
+            float near=0,far=best;
+            if(!Guns27Slab(x*s.axis.x+y*s.axis.y,dx*s.axis.x+dy*s.axis.y,-s.hx,s.hx,ref near,ref far))return false;
+            if(!Guns27Slab(y*s.axis.x-x*s.axis.y,dy*s.axis.x-dx*s.axis.y,-s.hz,s.hz,ref near,ref far))return false;
+            if(!Guns27Slab(from.y,dir.y,s.y0,s.y1,ref near,ref far))return false;
+            if(near<least||near>=best)return false;
+            best=near;return true;
+        }
+        // Whether a thing stands between a pistol held at a and the body of somebody at b.
+        bool Factions28Cover(Vector2 a,Vector2 b){
+            var from=data.World(a,town.WalkLift(a)+1.38f);
+            var to=data.World(b,town.WalkLift(b)+1.2f)-from;
+            float far=to.magnitude;
+            if(far<1)return false;
+            float best=far-.3f;
+            return Factions28Stops(from,to/far,0,ref best);
+        }
 #if AMHERST_TESTS
         // What the textures and meshes made or brought by this feature take, for check 45. The props, the people's
         // sheets and the motorcycle's normal map are the town's and are not counted.
