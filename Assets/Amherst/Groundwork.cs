@@ -66,57 +66,6 @@ namespace Amherst {
             return buffer;
         }
 
-        // Seal joint where a drive or lot meets a street. R: signed distance
-        // to the carriageway edge (128 + 128 * metres), G: 255 where paving
-        // runs on well past that edge.
-        internal const int SealBytes=Aprons.Side*Aprons.Side*2;
-        internal byte[] Seal(Vector2Int cell,byte[] page,WorldData.Road[] roads,int[] ids,Vector2 origin,byte[] reuse){
-            const int side=Aprons.Side;
-            var seal=reuse??new byte[SealBytes];
-            Array.Clear(seal,0,SealBytes);
-            var near=new float[side*side];
-            var outward=new Vector2[side*side];
-            for(int k=0;k<near.Length;k++)near[k]=-9;
-            foreach(int id in ids){
-                var road=roads[id];
-                for(int s=1;s<road.points.Length;s++){
-                    Vector2 a=road.points[s-1]-origin,b=road.points[s]-origin,ab=b-a;
-                    float h0=road.widths==null?WorldData.HalfRoad(road,s,0):.5f*road.widths[s-1];
-                    float h1=road.widths==null?h0:.5f*road.widths[s];
-                    float reach=Mathf.Max(h0,h1)+1;
-                    int x0=Mathf.Max(0,Mathf.FloorToInt((Mathf.Min(a.x,b.x)-reach)*2)),x1=Mathf.Min(side-1,Mathf.CeilToInt((Mathf.Max(a.x,b.x)+reach)*2)+1);
-                    int z0=Mathf.Max(0,Mathf.FloorToInt((Mathf.Min(a.y,b.y)-reach)*2)),z1=Mathf.Min(side-1,Mathf.CeilToInt((Mathf.Max(a.y,b.y)+reach)*2)+1);
-                    float len=Mathf.Max(1e-6f,ab.sqrMagnitude);
-                    for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
-                        var p=new Vector2((x-.5f)*.5f,(z-.5f)*.5f);
-                        float t=Mathf.Clamp01(Vector2.Dot(p-a,ab)/len);
-                        var off=p-(a+ab*t);
-                        float d=off.magnitude,sd=Mathf.Lerp(h0,h1,t)-d;
-                        int k=z*side+x;
-                        if(sd<=near[k])continue;
-                        near[k]=sd;outward[k]=d>.01f?off/d:Vector2.zero;
-                    }
-                }
-            }
-            for(int z=0;z<side;z++)for(int x=0;x<side;x++){
-                int k=z*side+x;
-                float sd=near[k];
-                seal[2*k]=(byte)Mathf.Clamp(128+sd*128,0,255);
-                if(sd<-.75f||sd>.75f||page[4*k]<140)continue;
-                var far=new Vector2((x-.5f)*.5f,(z-.5f)*.5f)+outward[k]*(sd+2.8f);
-                int fx=1+Mathf.FloorToInt(far.x*2),fz=1+Mathf.FloorToInt(far.y*2);
-                if((uint)fx>=side||(uint)fz>=side)continue;
-                if(page[4*(fz*side+fx)]>140&&near[fz*side+fx]< -1.5f)seal[2*k+1]=255;
-            }
-            ClearModelled(cell,page,near,origin);
-            TrimRims(page);
-            KeepDowntown(page,origin);
-            return seal;
-        }
-
-        // Where authority covers only a street (commercial parcels, hero
-        // areas) its margin would cut a thin ribbon of lawn through the old
-        // paving. Unpaved samples within 1.5 m of that limit keep the old ground.
         static void TrimRims(byte[] page){
             const int side=Aprons.Side,reach=3;
             for(int z=0;z<side;z++)for(int x=0;x<side;x++){
@@ -218,26 +167,6 @@ namespace Amherst {
     }
 
     public sealed partial class Neighborhood {
-        Texture2D groundworkTexture,groundworkSeal;
-        readonly Stack<byte[]> groundworkSeals=new Stack<byte[]>(12);
-        // Every ground composition must call this: the material is shared.
-        void BindGroundwork(Block block){
-            var page=block.tile.ground;
-            groundMix.SetFloat("_HasGroundwork",page==null?0:1);
-            if(page==null)return;
-            if(groundworkTexture==null){
-                groundworkTexture=new Texture2D(Aprons.Side,Aprons.Side,TextureFormat.RGBA32,false,true){
-                    wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
-                };
-                groundworkSeal=new Texture2D(Aprons.Side,Aprons.Side,TextureFormat.RG16,false,true){
-                    wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
-                };
-                groundMix.SetTexture("_Groundwork",groundworkTexture);
-                groundMix.SetTexture("_GroundSeal",groundworkSeal);
-            }
-            groundworkTexture.LoadRawTextureData(page);groundworkTexture.Apply(false,false);
-            groundworkSeal.LoadRawTextureData(block.tile.groundSeal);groundworkSeal.Apply(false,false);
-        }
         // A tree root deep inside a surveyed drive, lot or walk.
         static bool GroundworkRoot(byte[] page,Vector2 local)=>Groundwork.Owns(page,local,out int k)&&(page[k]>=146||page[k+1]>=146);
         void GroundworkTrees(Block block,Vector2 origin){

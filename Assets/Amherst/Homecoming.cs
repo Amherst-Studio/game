@@ -132,7 +132,7 @@ namespace Amherst
             SetLighting();
             bool lightCheck=testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-lightCheck")>=0;
             if(lightCheck||(testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-offscreenTour")>=0)){
-                auditTarget=new RenderTexture(lightCheck?960:1920,lightCheck?540:1080,24,RenderTextureFormat.ARGB32);
+                auditTarget=TestPicture(lightCheck?960:1920,lightCheck?540:1080);
                 lens.targetTexture=auditTarget;
                 mute=true;
                 // Diagnostic only. Keep the ordinary player and the reference

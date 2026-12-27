@@ -343,7 +343,7 @@ namespace Amherst
         IEnumerator Rag10Probe(){
             mute=true;testing=true;page=0;   // the car is driven by the ordinary Drive, from castHeld
             Directory.CreateDirectory(TestFolder);
-            if(auditTarget==null){auditTarget=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(960,540);lens.targetTexture=auditTarget;}
             yield return Settle(20);
             Debug.Log($"AMHERST rag10 probe start on={Rag10On} crash={Crash8On}");
             if(!Rag10On){Debug.Log("AMHERST rag10 off: nothing to probe");yield break;}

@@ -13,7 +13,14 @@ using UnityEngine.Rendering.Universal;
 namespace Amherst.Town
 {
     public static class UrpSetup {
-        const string Home="Assets/Town/Settings",PipePath=Home+"/TownURP.asset",DataPath=Home+"/TownRenderer.asset";
+        const string Home="Assets/Town/Settings",DataPath=Home+"/TownRenderer.asset";
+        // The quality levels of ProjectSettings/QualitySettings.asset, in its order. Each has its own URP asset; they differ in the shadows of the sun only.
+        // The game picks one in Gfx15Apply (Gfx15.cs).
+        static readonly (string name,string path,float far,int size,int cascades,Vector3 split)[] Levels={
+            ("Low",Home+"/TownURP-Low.asset",80,1024,2,new Vector3(.062f,.165f,.42f)),
+            ("Medium",Home+"/TownURP-Medium.asset",118,2048,4,new Vector3(.062f,.165f,.42f)),
+            ("High",Home+"/TownURP-High.asset",165,4096,4,new Vector3(.045f,.13f,.38f)),
+            ("Ultra",Home+"/TownURP.asset",230,4096,4,new Vector3(.045f,.13f,.38f))};
         internal static void Folder(string path){
             if(AssetDatabase.IsValidFolder(path))return;
             var up=System.IO.Path.GetDirectoryName(path).Replace('\\','/');Folder(up);AssetDatabase.CreateFolder(up,System.IO.Path.GetFileName(path));
@@ -45,23 +52,31 @@ namespace Amherst.Town
             Set(decals,"m_Settings.technique",p=>p.intValue=2);        // screen space
             Set(decals,"m_Settings.screenSpaceSettings.normalBlend",p=>p.intValue=0);Set(decals,"m_Settings.maxDrawDistance",p=>p.floatValue=250);
             decals.ApplyModifiedPropertiesWithoutUndo();
-            var pipe=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipePath);
-            if(!pipe){pipe=UniversalRenderPipelineAsset.Create(data);AssetDatabase.CreateAsset(pipe,PipePath);}
-            pipe.supportsHDR=true;pipe.msaaSampleCount=1;pipe.useSRPBatcher=true;pipe.supportsCameraDepthTexture=true;
-            pipe.shadowDistance=150;pipe.shadowCascadeCount=4;
-            pipe.gpuResidentDrawerMode=GPUResidentDrawerMode.InstancedDrawing;
-            var set=new SerializedObject(pipe);
-            Set(set,"m_MainLightShadowmapResolution",p=>p.intValue=4096);Set(set,"m_SoftShadowsSupported",p=>p.boolValue=true);
-            set.ApplyModifiedPropertiesWithoutUndo();EditorUtility.SetDirty(pipe);EditorUtility.SetDirty(data);
-            GraphicsSettings.defaultRenderPipeline=pipe;QualitySettings.renderPipeline=pipe;
+            if(!QualitySettings.names.SequenceEqual(Levels.Select(l=>l.name)))
+                throw new InvalidOperationException("ProjectSettings/QualitySettings.asset must hold the levels "+string.Join(", ",Levels.Select(l=>l.name)));
+            var pipes=Levels.Select(l=>Pipe(data,l.path,l.far,l.size,l.cascades,l.split)).ToArray();
+            for(int i=0;i<pipes.Length;i++){QualitySettings.SetQualityLevel(i,false);QualitySettings.renderPipeline=pipes[i];}
+            var pipe=pipes[pipes.Length-1];
+            GraphicsSettings.defaultRenderPipeline=pipe;EditorUtility.SetDirty(data);
             typeof(UniversalRenderPipeline).Assembly.GetType("UnityEngine.Rendering.Universal.UniversalRenderPipelineGlobalSettings")
                 .GetMethod("Ensure",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public).Invoke(null,new object[]{true});
             AssetDatabase.SaveAssets();
-            bool ok=GraphicsSettings.defaultRenderPipeline==pipe&&data.renderingMode==RenderingMode.ForwardPlus&&pipe.gpuResidentDrawerMode==GPUResidentDrawerMode.InstancedDrawing
+            bool ok=GraphicsSettings.defaultRenderPipeline==pipe&&Enumerable.Range(0,pipes.Length).All(i=>QualitySettings.GetRenderPipelineAssetAt(i)==pipes[i])&&data.renderingMode==RenderingMode.ForwardPlus&&pipe.gpuResidentDrawerMode==GPUResidentDrawerMode.InstancedDrawing
                 &&EditorGraphicsSettings.batchRendererGroupShaderStrippingMode==BatchRendererGroupStrippingMode.KeepAll&&data.rendererFeatures.OfType<SurfaceCacheGIRendererFeature>().Any()
                 &&data.rendererFeatures.OfType<ScreenSpaceReflectionRendererFeature>().Any()
                 &&data.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().Any()&&data.rendererFeatures.OfType<DecalRendererFeature>().Any();
-            Debug.Log($"AMHERST setup {(ok?"Succeeded":"INCOMPLETE")}: {pipe.name}, {data.renderingMode}, drawer {pipe.gpuResidentDrawerMode}, variants {EditorGraphicsSettings.batchRendererGroupShaderStrippingMode}, buffers {EditorGraphicsSettings.defaultMeshBufferTarget}, features {string.Join(", ",data.rendererFeatures.Select(f=>f.GetType().Name))}");
+            Debug.Log($"AMHERST setup {(ok?"Succeeded":"INCOMPLETE")}: {string.Join(", ",pipes.Select(p=>p.name))}, {data.renderingMode}, drawer {pipe.gpuResidentDrawerMode}, variants {EditorGraphicsSettings.batchRendererGroupShaderStrippingMode}, buffers {EditorGraphicsSettings.defaultMeshBufferTarget}, features {string.Join(", ",data.rendererFeatures.Select(f=>f.GetType().Name))}");
+        }
+        static UniversalRenderPipelineAsset Pipe(UniversalRendererData data,string path,float far,int size,int cascades,Vector3 split){
+            var pipe=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
+            if(!pipe){pipe=UniversalRenderPipelineAsset.Create(data);AssetDatabase.CreateAsset(pipe,path);}
+            pipe.supportsHDR=true;pipe.msaaSampleCount=4;pipe.useSRPBatcher=true;pipe.supportsCameraDepthTexture=true;
+            pipe.gpuResidentDrawerMode=GPUResidentDrawerMode.InstancedDrawing;
+            pipe.shadowDistance=far;pipe.shadowCascadeCount=cascades;pipe.cascade2Split=.22f;pipe.cascade4Split=split;
+            var set=new SerializedObject(pipe);
+            Set(set,"m_MainLightShadowmapResolution",p=>p.intValue=size);Set(set,"m_SoftShadowsSupported",p=>p.boolValue=true);
+            set.ApplyModifiedPropertiesWithoutUndo();EditorUtility.SetDirty(pipe);
+            return pipe;
         }
         static void Set(SerializedObject o,string name,Action<SerializedProperty> how){
             var p=o.FindProperty(name);if(p==null)throw new InvalidOperationException("no property "+name);how(p);
