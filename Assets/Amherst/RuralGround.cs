@@ -57,9 +57,57 @@ namespace Amherst {
             Debug.Log($"AMHERST rural: {fields.Count} field cells, {data.dirt.Length} loose roads, {data.adjustments.Length} grade corrections");
         }
         internal byte[] Fields(Vector2Int cell)=>fields.TryGetValue(cell,out var page)?page:null;
+        // OSM park ring containing (-9219,5472) in src/map.json, in decimetres.
+        // Its enclosing river used to paint over woodland and meadow alike.
+        static readonly int[] island={
+            -92255,52693,-92706,52687,-93650,52525,-94841,52208,-94827,52560,-94700,53110,
+            -94530,53533,-94332,53772,-94473,53265,-94473,52912,-94049,54026,-93908,54477,
+            -93979,54872,-93710,55295,-93236,55816,-92933,56281,-92409,56824,-91872,57212,
+            -91399,57437,-90621,57670,-88988,58614,-88635,58931,-88324,59143,-87928,59284,
+            -87069,59752,-86488,60021,-85808,60271,-85646,60302,-85505,60264,-85489,60199,
+            -85588,60013,-85730,59918,-85977,59467,-86116,59135,-86191,58448,-86434,57819,
+            -87228,56239,-87829,55464,-88303,55020,-88868,54688,-89900,54357,-89830,54230,
+            -89123,54385,-88557,54569,-88041,54879,-87709,55182,-87264,55746,-86296,57472,
+            -86239,57402,-86522,56239,-86861,55443,-87511,54526,-88253,53913,-88769,53610,
+            -89702,53230,-90268,53032
+        };
+        static void IslandCover(WorldData data,WorldData.Tile tile){
+            if(tile.pixels==null||tile.cell.x< -66||tile.cell.x> -60||tile.cell.y<36||tile.cell.y>41)return;
+            var origin=WorldData.Origin(tile.cell);
+            // Scan the original half-metre pixel centres. The ring can cross
+            // a row more than twice. Keep the shore, the paths and the source
+            // land-cover byte used by the regular stand and grass builders.
+            var cuts=new float[island.Length/2];
+            var rgb=tile.pixels;
+            for(int j=0;j<288;j++){
+                float z=origin.y+j*.5f+.25f;
+                int n=0;
+                for(int a=island.Length-2,b=0;b<island.Length;a=b,b+=2){
+                    float y0=island[a+1]*.1f,y1=island[b+1]*.1f;
+                    if((y0>z)==(y1>z))continue;
+                    float x=Mathf.Lerp(island[a],island[b],(z-y0)/(y1-y0))*.1f;
+                    cuts[n++]=(x-origin.x)*2-.5f;
+                }
+                Array.Sort(cuts,0,n);
+                for(int k=0;k+1<n;k+=2){
+                    int left=Mathf.Max(0,Mathf.CeilToInt(cuts[k]));
+                    int right=Mathf.Min(288,Mathf.CeilToInt(cuts[k+1]));
+                    for(int i=left;i<right;i++){
+                        int at=(j*288+i)*4;
+                        if(rgb[at+2]<=rgb[at]*1.7f)continue;
+                        int cover=rgb[at+3];
+                        if(cover!=8&&cover!=9&&cover!=10&&cover!=12&&cover!=13&&cover!=14&&cover!=15)continue;
+                        float d=data.lakes.Distance(new Vector2(origin.x+i*.5f+.25f,z));
+                        if(d> -4||d< -12.05f)continue;
+                        rgb[at]=141;rgb[at+1]=156;rgb[at+2]=69;
+                    }
+                }
+            }
+        }
         // One surface page for the ground cut, plant clearance and
         // tyre contacts. Only cells crossed by a loose road allocate it.
         internal void Prepare(WorldData data,WorldData.Tile tile){
+            IslandCover(data,tile);
             tile.fields=Fields(tile.cell);
             Vector2 origin=WorldData.Origin(tile.cell);
             foreach(int id in tile.roadIds){
