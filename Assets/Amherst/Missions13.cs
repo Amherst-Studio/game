@@ -172,6 +172,8 @@ namespace Amherst
         void Missions13Drain(){
             while(missions13.Take(out var happened)){
                 if(happened.Kind==A13.EventKind.Say)happened.Text=Heist29Words(happened.Text);      // so guests get the finished words
+                // A borrowed vehicle after a retry: who gets the wheel goes with the event, in C.
+                if(happened.Kind==A13.EventKind.PutPlayer&&happened.A>=0&&happened.B>=0)happened.C=Coop16Wheel(happened.B);
                 Missions13Event(in happened);
             }
             for(int k=0;k<missions13.CastCount;k++)
@@ -261,6 +263,7 @@ namespace Amherst
             Missions13GiveBack();
             if(!missions13.Start(i)){Tell("Not just now");return false;}
             missions13Offer=-1;missions13Tracked=-1;missions13LastDone=-1;missions13SkyAsked=-1;
+            System.Array.Clear(coop16Drove,0,coop16Drove.Length);
             Missions13ClearGivers();
             Missions13ClearCard();
             Missions13Drain();

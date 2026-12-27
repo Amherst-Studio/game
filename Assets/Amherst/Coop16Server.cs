@@ -204,6 +204,7 @@ namespace Amherst
             Missions13Sense(dt);
             Coop16Fill(e);
             Heist29Sense();
+            Coop16Drivers();
             Missions13Report();
             e.Step(dt);
             Missions13Drain();
@@ -258,6 +259,7 @@ namespace Amherst
             if(why==Net16Reason.BadPackets)Coop16ServerBad(id);
             Debug.Log($"AMHERST server {(why==Net16Reason.Kicked?"kick":"leave")} {peer.Name} {Coop16ServerShort(peer.Address)} ({why})");
             if(coop16ServerStarter==id)coop16ServerStarter=-1;
+            for(int k=0;k<coop16Drove.Length;k++)if(coop16Drove[k]==id)coop16Drove[k]=0;       // a newcomer may get this number
         }
 
         // ------------------------------------------------------------ the world on disk
