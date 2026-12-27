@@ -304,7 +304,10 @@ namespace Amherst
             internal Dictionary<int,Solid18.Part> solid18;   // the kinds that stand as objects (issue 118)
             // Allocated only on tiles carrying explicit parked paint.
             public List<(int type,Matrix4x4 pose,int paint)> fixedCars;
+            // Once Attach is done a grove may only LOSE trees. Burst21Trees.cs and YardCover.cs keep copies and take an equal
+            // count for an unchanged grove. Whoever changes a tree in place later: grove21?.Drop();grove21=null;
             public List<Tree> grove;
+            internal Grove21 grove21;        // the same trees for the job (Burst21Trees.cs)
             public Texture2D tint,cover;
             public Mesh paving;
             public Bounds bounds;
@@ -317,6 +320,7 @@ namespace Amherst
                 group.Add(pose);
             }
             public void Release(){
+                grove21?.Drop();grove21=null;
                 if(repairs!=null)Object.Destroy(repairs);
                 if(bridgeContact!=null)Object.Destroy(bridgeContact);
                 if(tint!=null)Object.Destroy(tint);
@@ -1013,7 +1017,7 @@ namespace Amherst
             foreach(var tree in grove){
                 var m=tree.pose;
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
-                float range=dx*dx+dz*dz,d=range+dy*dy,level=d*gfx15Leaf;
+                float range=dx*dx+dz*dz,d=range+dy*dy;
                 if(range>=FullWood*FullWood||tree.brushRange>0&&d>=tree.brushRange*tree.brushRange)continue;
                 // Retain nearby off-camera shadow casters.
                 if(!Inside(d>105*105?canopyPlanes:shadePlanes,m.m03,m.m13,m.m23))continue;
@@ -1027,21 +1031,25 @@ namespace Amherst
                     if(taper<.025f)continue;
                     m.m00*=taper;m.m02*=taper;m.m20*=taper;m.m22*=taper;m.m11*=taper;
                 }
-                int id=tree.species;
-                if(tree.model13!=0){
-                    Flora13Add(tree,m,level,dx,dz,range);
-                }else if(tree.brushRange>0){
-                    m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
-                    visible[id>=18?frondStart+id-18:brushStart+id%3].Add(m);
-                }else if(tree.trim!=0){
-                    int slot=trimStart+6*(tree.trim-1)+(level<tree.close2?0:level<tree.middle2?2:4);
-                    visible[slot].Add(m);
-                }else{
-                    if(level<tree.middle2)AddCaster(id,m,dx,dz,range);
-                    if(!Inside(canopyPlanes,m.m03,m.m13,m.m23))continue;
-                    if(level<tree.close2)closeTrees[id].Add(m);
-                    else visible[level<tree.middle2?6+id:highResLeaves+36+id].Add(m);
-                }
+                GroveOne(tree,m,d,dx,dz,range,null,0);
+            }
+        }
+        // What is drawn for a tree that is seen, from the loop above or from the job (Grove21Take).
+        void GroveOne(in Tree tree,Matrix4x4 m,float d,float dx,float dz,float range,Grove21 kept,int n){
+            int id=tree.species;float level=d*gfx15Leaf;
+            if(tree.model13!=0){
+                Flora13Add(tree,m,level,dx,dz,range,kept,n);
+            }else if(tree.brushRange>0){
+                m.m11*=Mathf.Clamp01((tree.brushRange-Mathf.Sqrt(d))/49);
+                visible[id>=18?frondStart+id-18:brushStart+id%3].Add(m);
+            }else if(tree.trim!=0){
+                int slot=trimStart+6*(tree.trim-1)+(level<tree.close2?0:level<tree.middle2?2:4);
+                visible[slot].Add(m);
+            }else{
+                if(level<tree.middle2)AddCaster(id,m,dx,dz,range);
+                if(!Inside(canopyPlanes,m.m03,m.m13,m.m23))return;
+                if(level<tree.close2)closeTrees[id].Add(m);
+                else visible[level<tree.middle2?6+id:highResLeaves+36+id].Add(m);
             }
         }
         public Matrix4x4 Contact;
@@ -1051,8 +1059,12 @@ namespace Amherst
             Patches21Stop();
             long t21=Load13.Begin();
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
-            PrepareGrove();RenderPlants(cam);Load13.Next(Load13.DrawPlants,ref t21);
-            if(!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
+            PrepareGrove();
+            bool jobs21=Burst21Begin(cam.transform.position);     // the trees, on the other cores until they are taken in below
+            RenderPlants(cam);Load13.Next(Load13.DrawPlants,ref t21);
+#if AMHERST_TESTS
+            if(!jobs21&&!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
+#endif
             DrawNorth(cam.transform.position);
             foreach(var batch in visible.Values)batch.Clear();Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
@@ -1067,7 +1079,7 @@ namespace Amherst
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){
                 if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds))continue;
-                if(!testHideTrees)GatherGrove(kv.Value.grove,eye);Load13.Next(Load13.DrawGrove,ref t21);
+                if(!jobs21&&!testHideTrees)GatherGrove(kv.Value.grove,eye);Load13.Next(Load13.DrawGrove,ref t21);
                 GatherWayside(kv.Value,eye);
                 foreach(var post in kv.Value.indicators)DrawWalk(post);
                 foreach(var l in kv.Value.lights)
@@ -1093,6 +1105,7 @@ namespace Amherst
                 Load13.Next(Load13.DrawKit,ref t21);
             }
             fleet.Draw(Contact);Load13.Next(Load13.DrawFleet,ref t21);
+            Grove21Take(eye);              // before the hooks: garden shrubs share its budget of new objects
             DrawTreeShadows();Load13.Next(Load13.DrawShadows,ref t21);
             HomesBegin();
             DrawHooks(cam);
@@ -1132,11 +1145,12 @@ namespace Amherst
                     start+=count;
                 }
             }
+            Forest21Take();
             Load13.End(Load13.DrawBatches,t21);
             Patches21Start(eye);
         }
         void OnDestroy(){
-            Patches21Stop();
+            Patches21Stop();Burst21Release();
             Flora13Release();
             HomesRelease();
             NightRelease();

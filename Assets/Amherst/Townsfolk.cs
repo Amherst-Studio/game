@@ -124,6 +124,7 @@ namespace Amherst
         partial void Rag10Tick(float dt);
         partial void FolkDispose(){
             folkReady=false;
+            folkWalks?.Release21();
             Rag10Dispose();
             folkLooks?.Dispose();
             streetKit?.Dispose();
