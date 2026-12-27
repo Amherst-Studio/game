@@ -1,0 +1,34 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="map" class="card">
+        <ui:VisualElement name="viewport">
+            <ui:Image name="atlas" picking-mode="Ignore" />
+            <ui:VisualElement name="route" picking-mode="Ignore" />
+            <ui:VisualElement name="places" picking-mode="Ignore" />
+            <ui:VisualElement name="marks" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="sidebar">
+            <ui:Label name="places-title" class="title" text="Places" />
+            <ui:Label name="map-close" />
+            <ui:TextField name="finder" class="i5a-field" />
+            <ui:Label name="prompt" text="Find a place, street or intersection" picking-mode="Ignore" />
+            <ui:Button name="clear" text="×" />
+            <ui:VisualElement name="stops" />
+            <ui:VisualElement name="results" />
+            <ui:Label name="empty-search" text="No match. Try two streets joined by &amp;" />
+            <ui:Label name="credit" text="© OpenStreetMap contributors  ·  ODbL" />
+        </ui:VisualElement>
+        <ui:Label name="instructions" picking-mode="Ignore" />
+        <ui:Button name="fit" text="FIT ROUTE" />
+        <ui:Button name="out" text="−" />
+        <ui:Button name="in" text="+" />
+        <ui:VisualElement name="details">
+            <ui:Label name="area" />
+            <ui:Label name="destination" />
+            <ui:Label name="note" />
+            <ui:Button name="route-to" class="primary" text="SET ROUTE" />
+            <ui:Button name="go" text="GO THERE" />
+            <ui:Button name="ride" text="GUIDED RIDE" />
+        </ui:VisualElement>
+        <ui:VisualElement name="cursor" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

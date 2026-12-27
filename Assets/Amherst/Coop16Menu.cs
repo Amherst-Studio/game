@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
 using Amherst.Net16;
+using UnityEngine.UIElements;
+using UiButton=UnityEngine.UIElements.Button;
 
 // "Play together" from the pause menu, the line in the HUD, and the command line:
 // -coop16Host <port> <code>   -coop16Join <address:port> <code>   -coop16Name <name>
@@ -35,104 +37,157 @@ namespace Amherst
         }
         void Coop16Open(){
             page=Coop16PageId;coop16Field=0;coop16Why="";
-            if(Keys!=null){Keys.onTextInput-=Coop16Type;Keys.onTextInput+=Coop16Type;}
         }
         void Coop16ClosePage(int to){
             page=to;coop16Field=0;
-            if(Keys!=null)Keys.onTextInput-=Coop16Type;
             if(coop16!=null&&coop16.State==Net16State.Searching)Coop16Stop();
         }
-        void Coop16Type(char c){
-            if(page!=Coop16PageId){if(Keys!=null)Keys.onTextInput-=Coop16Type;return;}
-            if(coop16Field==1){coop16MyName=Coop16Edit(coop16MyName,c,16,c>=32&&c<127);}
-            else if(coop16Field==2){coop16JoinAddress=Coop16Edit(coop16JoinAddress,c,40,char.IsLetterOrDigit(c)||c=='.'||c==':');}
-            else if(coop16Field==3){coop16JoinCode=Coop16Edit(coop16JoinCode,char.ToUpperInvariant(c),Net16Session.CodeLength,c<127&&char.IsLetterOrDigit(c));}
-        }
-        static string Coop16Edit(string text,char c,int most,bool fits){
-            if(c=='\b')return text.Length>0?text.Substring(0,text.Length-1):text;
-            return fits&&text.Length<most?text+c:text;
-        }
+        TextField i5aName,i5aAddress,i5aCode;
+        VisualElement i5aLobby,i5aHosting,i5aPlayers,i5aFound;
+        Label i5aWhy,i5aHostAddress,i5aHostCode,i5aJoined,i5aJoining,i5aEmpty;
+        UiButton i5aSearch,i5aStop,i5aPlay,i5aBack;
+        readonly int[] i5aPeerIds=new int[Net16Session.MaxPeers];
 
-        void Coop16PauseButton(Rect panel){
-            if(Valley.Off("coop"))return;
-            if(Button(coop16On?"PLAYERS":"PLAY TOGETHER",new Rect(panel.x+292,panel.y+36,176,42),coop16On))Coop16Open();
+        // The controller bridge in Pad16 also supplies characters through this entry.
+        void Coop16Type(char c){
+            if(page!=Coop16PageId||i2Page!=page)return;
+            var field=coop16Field==1?i5aName:coop16Field==2?i5aAddress:coop16Field==3?i5aCode:null;
+            if(field==null)return;
+            string value=field.value;
+            field.value=c=='\b'?value.Substring(0,Mathf.Max(0,value.Length-1)):value+c;
         }
-        void Coop16Box(string name,ref string value,int field,float x,float y,float w){
-            Text(name,x,y-24,w,22,14,Mint,bold);
-            var r=new Rect(x,y,w,40);
-            Fill(r.x,r.y,r.width,r.height,coop16Field==field?new Color(.2f,.29f,.33f):new Color(.09f,.14f,.17f));
-            Text(coop16Field==field?value+"_":value,x+12,y,w-20,40,20,Milk,bold);
-            if(GUI.Button(r,GUIContent.none,GUIStyle.none)||Pad16.Field(name,r))coop16Field=field;
+        TextField I5aCoopField(string id,int kind,string value,int limit,Func<char,bool> valid,Action<string> save){
+            var field=i2Root.Q<TextField>(id);
+            field.maxLength=limit;
+            field.SetValueWithoutNotify(value);
+            field.RegisterCallback<FocusInEvent>(_=>coop16Field=kind);
+            field.RegisterValueChangedCallback(ev=>{
+                var clean=new System.Text.StringBuilder(limit);
+                foreach(char c in ev.newValue)if(valid(c)&&clean.Length<limit)clean.Append(kind==3?char.ToUpperInvariant(c):c);
+                string result=clean.ToString();
+                if(result!=ev.newValue)field.SetValueWithoutNotify(result);
+                save(result);
+            });
+            I5aPadField(field);
+            return field;
         }
-        bool Coop16PageDraw(){
-            if(page!=Coop16PageId)return false;
-            var state=coop16==null?Net16State.Off:coop16.State;
-            Fill(0,0,W,H,Glass);
-            float left=(W-788)/2,top=(H-594)/2;
-            Fill(left,top,788,594,Ink);
-            Text("Play together",left+42,top+10,520,80,50,Gold,script);
-            Right("2 TO 4 PLAYERS",left+354,top+40,393,37,17,Muted,bold);
-            if(state==Net16State.Hosting){
-                Text("YOUR ADDRESS",left+44,top+108,340,22,14,Mint,bold);
-                Text(coop16Address+" : "+coop16.Port,left+44,top+132,360,40,26,Milk,bold);
-                Text("SESSION CODE",left+430,top+108,300,22,14,Mint,bold);
-                Text(coop16.Code,left+430,top+128,300,48,38,Gold,bold);
-                Text("Give both to your friends. The port is UDP.",left+44,top+180,700,24,16,Muted);
-                Coop16Players(left,top+224,true);
-                if(Button("END THE GAME",new Rect(left+522,top+520,223,48)))Coop16Stop();
-            }else if(state==Net16State.Joined){
-                Text("In "+coop16.Peers[0].Name+"'s game",left+44,top+120,700,40,26,Milk,bold);
-                Coop16Players(left,top+200,false);
-                if(Button("LEAVE",new Rect(left+522,top+520,223,48))){Coop16Stop();Coop16Say("You left the game");}
-            }else if(state==Net16State.Joining){
-                Text(coop16Why,left+44,top+180,700,40,24,Milk,bold);
-                if(Button("CANCEL",new Rect(left+522,top+520,223,48))){Coop16Stop();coop16Why="";}
-            }else{
-                Coop16Box("YOUR NAME",ref coop16MyName,1,left+44,top+134,240);
-                if(Button("HOST A GAME",new Rect(left+310,top+132,210,44),true)){Coop16Keep();Coop16Host(Net16Session.DefaultPort);}
-                if(Button(state==Net16State.Searching?"LOOKING ...":"FIND ON THIS NETWORK",new Rect(left+536,top+132,209,44))){Coop16Keep();Coop16Search();}
-                Coop16Box("SESSION CODE",ref coop16JoinCode,3,left+44,top+216,150);
-                Coop16Box("ADDRESS",ref coop16JoinAddress,2,left+214,top+216,306);
-                if(Button("JOIN BY ADDRESS",new Rect(left+536,top+214,209,44))){Coop16Keep();Coop16JoinTyped();}
-                Text(coop16Why,left+44,top+270,700,28,18,Gold,bold);
-                if(state==Net16State.Searching){
-                    if(coop16.Found.Count==0)Text("No games found yet. The host must be on the same network.",left+44,top+310,700,30,17,Muted);
-                    for(int i=0;i<coop16.Found.Count&&i<4;i++){
-                        var f=coop16.Found[i];float y=top+306+48*i;
-                        Fill(left+44,y+42,701,1,new Color(.4f,.5f,.6f,.3f));
-                        Text($"{f.Name}   {f.Address.Host}   {f.Players} / 4{(f.SameContent?"":"   different version")}",left+48,y,520,40,19,Milk,bold);
-                        if(f.SameContent&&f.Players<4&&Button("JOIN",new Rect(left+620,y+2,125,36))){
-                            coop16JoinAddress=f.Address.ToString();Coop16Keep();
-                            if(Net16Session.GoodCode(coop16JoinCode)){Coop16Join(f.Address,coop16JoinCode);break;}
-                            coop16Why="Type the host's session code first";coop16Field=3;
-                        }
-                    }
-                }
+        void I5aCoopOpen(){
+            i5aName=I5aCoopField("user",1,coop16MyName,16,c=>c>=32&&c<127,v=>coop16MyName=v);
+            i5aAddress=I5aCoopField("address",2,coop16JoinAddress,40,c=>char.IsLetterOrDigit(c)||c=='.'||c==':',v=>coop16JoinAddress=v);
+            i5aCode=I5aCoopField("code",3,coop16JoinCode,Net16Session.CodeLength,c=>c<127&&char.IsLetterOrDigit(c),v=>coop16JoinCode=v);
+            i5aLobby=i2Root.Q("lobby");
+            i5aHosting=i2Root.Q("hosting");
+            i5aPlayers=i2Root.Q("players");
+            i5aFound=i2Root.Q("found");
+            i5aWhy=i2Root.Q<Label>("why");
+            i5aHostAddress=i2Root.Q<Label>("host-address");
+            i5aHostCode=i2Root.Q<Label>("host-code");
+            i5aJoined=i2Root.Q<Label>("joined");
+            i5aJoined.enableRichText=false;
+            i5aJoining=i2Root.Q<Label>("joining");
+            i5aEmpty=i2Root.Q<Label>("empty");
+            I2Bind("host",()=>{Coop16Keep();Coop16Host(Net16Session.DefaultPort);});
+            i5aSearch=I2Bind("search",()=>{Coop16Keep();Coop16Search();});
+            I2Bind("join",()=>{Coop16Keep();Coop16JoinTyped();});
+            i5aStop=I2Bind("stop",()=>{
+                if(coop16==null)return;
+                var state=coop16.State;
+                Coop16Stop();
+                if(state==Net16State.Joined)Coop16Say("You left the game");
+                if(state==Net16State.Joining)coop16Why="";
+            });
+            i5aPlay=I2Bind("play",()=>Coop16ClosePage(0));
+            i5aBack=I2Bind("coop-back",()=>Coop16ClosePage(3));
+            for(int i=0;i<Net16Session.MaxPeers;i++){
+                int slot=i;
+                var row=new VisualElement();
+                row.AddToClassList("peer");
+                row.Add(new VisualElement());
+                row[0].AddToClassList("swatch");
+                row.Add(new Label{enableRichText=false});
+                row.Add(new Label());
+                row[2].AddToClassList("ping");
+                row.Add(new UiButton(()=>coop16.Kick(i5aPeerIds[slot])){text="KICK"});
+                i5aPlayers.Add(row);
+                if(i>=4)continue;
+                var found=new VisualElement();
+                found.AddToClassList("session");
+                found.Add(new Label{enableRichText=false});
+                found.Add(new UiButton(()=>I5aJoinFound(slot)){text="JOIN"});
+                i5aFound.Add(found);
             }
-            if(Button("BACK",new Rect(left+44,top+520,209,48)))Coop16ClosePage(3);
-            if(coop16On&&Button("PLAY",new Rect(left+270,top+520,235,48),true))Coop16ClosePage(0);
-            // Escape, seen by the game's own loop, turns this page into no page at all.
-            return true;
+            i5aBack.Focus();
+        }
+        void I5aJoinFound(int index){
+            if(coop16==null||index>=coop16.Found.Count)return;
+            var f=coop16.Found[index];
+            if(!f.SameContent||f.Players>=4)return;
+            coop16JoinAddress=f.Address.ToString();
+            i5aAddress.SetValueWithoutNotify(coop16JoinAddress);
+            Coop16Keep();
+            if(Net16Session.GoodCode(coop16JoinCode)){Coop16Join(f.Address,coop16JoinCode);return;}
+            coop16Why="Type the host's session code first";
+            i5aCode.Focus();
+        }
+        void I5aCoopUpdate(){
+            var state=coop16==null?Net16State.Off:coop16.State;
+            bool host=state==Net16State.Hosting,joined=state==Net16State.Joined,joining=state==Net16State.Joining;
+            bool lobby=!host&&!joined&&!joining,searching=state==Net16State.Searching;
+            if(!lobby&&i5aEditing!=null)I5aKey("OK");
+            if(i5aLobby.style.display.keyword!=StyleKeyword.Null&&
+                (i5aLobby.style.display.value==DisplayStyle.Flex)!=lobby)i5aBack.Focus();
+            I5aShow(i5aLobby,lobby);
+            I5aShow(i5aHosting,host);
+            I5aShow(i5aJoined,joined);
+            I5aShow(i5aJoining,joining);
+            I5aShow(i5aStop,!lobby);
+            I5aShow(i5aPlay,coop16On);
+            I5aShow(i5aPlayers.parent,host||joined);
+            I5aText(i5aStop,host?"END THE GAME":joined?"LEAVE":"CANCEL");
+            if(host){
+                I5aText(i5aHostAddress,coop16Address+" : "+coop16.Port);
+                I5aText(i5aHostCode,coop16.Code);
+            }
+            if(joined)I5aText(i5aJoined,"In "+coop16.Peers[0].Name+"'s game");
+            if(joining)I5aText(i5aJoining,coop16Why);
+            if(joined||host)I5aPlayerRows(host);
+            if(!lobby)return;
+            I5aText(i5aWhy,coop16Why);
+            I5aText(i5aSearch,searching?"LOOKING ...":"FIND ON THIS NETWORK");
+            I5aShow(i5aEmpty,searching&&coop16.Found.Count==0);
+            I5aShow(i5aFound,searching);
+            if(!searching)return;
+            for(int i=0;i<4;i++){
+                var row=i5aFound[i];
+                I5aShow(row,i<coop16.Found.Count);
+                if(i>=coop16.Found.Count)continue;
+                var f=coop16.Found[i];
+                I5aText((Label)row[0],$"{f.Name}   {f.Address.Host}   {f.Players} / 4{(f.SameContent?"":"   different version")}");
+                I5aShow(row[1],f.SameContent&&f.Players<4);
+            }
         }
         void Coop16Keep(){
             coop16MyName=Net16Session.CleanName(coop16MyName);
+            i5aName.SetValueWithoutNotify(coop16MyName);
             PlayerPrefs.SetString("coop16.name",coop16MyName);
             PlayerPrefs.SetString("coop16.address",coop16JoinAddress);
         }
-        void Coop16Players(float left,float top,bool host){
-            Text("PLAYERS",left+44,top,300,22,14,Mint,bold);
+        void I5aPlayerRows(bool host){
+            i5aPlayers.parent.EnableInClassList("host",host);
             int row=0;
             for(int id=0;id<Net16Session.MaxPeers;id++){
                 string name;float ping;
                 if(host){var p=coop16.Peers[id];if(!p.Live)continue;name=p.Name;ping=p.Ping;}
                 else{var g=coop16Guests[id];if(!g.here&&id!=Coop16Me)continue;name=id==Coop16Me?coop16MyName:g.name;ping=id==Coop16Me?coop16.Peers[0].Ping:g.ping;}
-                float y=top+30+50*row++;
-                Fill(left+44,y+6,26,26,coop16Colors[id]);
-                Text(name+(id==Coop16Me?"   (you)":id==0?"   (host)":""),left+86,y,380,40,22,Milk,bold);
-                Right(id==0?"":Mathf.RoundToInt(ping)+" ms",left+440,y,110,40,17,Muted,bold);
-                if(host&&id!=0&&Button("KICK",new Rect(left+620,y+2,125,36))){coop16.Kick(id);break;}
-                Fill(left+44,y+44,701,1,new Color(.4f,.5f,.6f,.3f));
+                i5aPeerIds[row]=id;
+                var item=i5aPlayers[row++];
+                I5aShow(item,true);
+                item[0].style.backgroundColor=coop16Colors[id];
+                I5aText((Label)item[1],name+(id==Coop16Me?"   (you)":id==0?"   (host)":""));
+                I5aText((Label)item[2],id==0?"":Mathf.RoundToInt(ping)+" ms");
+                I5aShow(item[3],host&&id!=0);
             }
+            for(;row<i5aPlayers.childCount;row++)I5aShow(i5aPlayers[row],false);
         }
         void Coop16Hud(){
             Coop16Names();
