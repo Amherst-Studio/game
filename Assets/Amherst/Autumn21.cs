@@ -99,6 +99,9 @@ namespace Amherst
     {
         const float NearDist = 35f, MaxDist = 110f, PhysicsDist = 25f, StandReach = 3.8f;
         const float SmashSpeed = 20f / 3.6f;      // 20 km/h smashes a pumpkin
+        // Half the car's footprint, a little more than its body box (Handling.cs): the pumpkin has to break
+        // before the body touches it, or the car shoves it along.
+        const float CarHalfLength = 2.25f, CarHalfWidth = 1.05f;
         const float MaxSlopeTan = .364f;          // 20 degrees
         const int DebrisLayer = 12;               // Solid8DebrisLayer: car body and ground, not the wheels
         const double SliceMs = .5;
@@ -123,7 +126,7 @@ namespace Amherst
         sealed class Loose
         {
             public int id, kind;
-            public float height;
+            public float height, radius;
             public Transform at;
             public Rigidbody body;
             public Solid8Shape solid;
@@ -434,7 +437,7 @@ namespace Amherst
             go.transform.SetPositionAndRotation(p.pos, p.rot);
             go.transform.localScale = p.scale;
             Levels(go, nearMeshes[p.kind], farMeshes[p.kind]);
-            var item = new Loose { id = p.id, kind = p.kind, at = go.transform, solid = p.solid, height = p.height };
+            var item = new Loose { id = p.id, kind = p.kind, at = go.transform, solid = p.solid, height = p.height, radius = p.radius };
             var body = item.body = go.AddComponent<Rigidbody>();
             body.isKinematic = true;          // until the player is near
             body.interpolation = RigidbodyInterpolation.Interpolate;
@@ -497,14 +500,14 @@ namespace Amherst
                             if (item.solid != null) MoveSolid(item.solid, map, item.at.rotation, item.height);
                         }
                     }
-                    if (away > 9f) continue;
-                    // Driving through a pumpkin, or running or driving through leaves.
-                    bool pumpkin = Autumn21Mesh.IsPumpkin(item.kind);
-                    if (pumpkin ? onFoot || speed < SmashSpeed : item.kind != Autumn21Mesh.LeafPile || speed < (onFoot ? 2.2f : .7f)) continue;
-                    float reach = onFoot ? .85f : 1.7f;
-                    if (away > reach * reach) continue;
-                    if (pumpkin) Fly(shards, pos + Vector3.up * .15f, velocity * .45f, 7, 1f, 2.5f);
-                    else Fly(leaves, pos + Vector3.up * .2f, velocity * .35f, 24, 1.1f, 4f);
+                    // Driving through a pumpkin: the car's rectangle, and as far again as it gets until the next look
+                    // (its drawn position is up to one physics step behind its body).
+                    if (onFoot || speed < SmashSpeed || away > 36f || !Autumn21Mesh.IsPumpkin(item.kind)) continue;
+                    var local = Quaternion.Inverse(Valley.CarRot) * (pos - player);
+                    float ahead = speed * (dt + Time.fixedDeltaTime);
+                    if (Mathf.Abs(local.y) > 1.5f || Mathf.Abs(local.x) > CarHalfWidth + item.radius ||
+                        Mathf.Abs(local.z) > CarHalfLength + item.radius + ahead) continue;
+                    Fly(shards, pos + Vector3.up * .15f, velocity * .45f, 7, 1f, 2.5f);
                     smashed.Add(item.id);
                     Object.Destroy(item.at.gameObject);
                     site.loose.RemoveAt(i);
