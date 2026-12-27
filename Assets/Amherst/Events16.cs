@@ -64,6 +64,8 @@ namespace Amherst
                 return false;
             }
         }
+        // Somebody asks to one's face, or a robbery is on: E and 1 to 3 are theirs, and an offered mission waits.
+        internal bool Events16First=>Events16Host.Live!=null&&Events16Host.Live.Events16TakesKeys;
         internal bool Events16NearCar{
             get{
                 if(!walking)return false;
@@ -530,6 +532,7 @@ namespace Amherst
             return false;
         }
 
+        internal bool Events16TakesKeys=>Events16Asking||events16LiveOn&&events16Joined&&events16Kind==Events20Mugger;
         bool Events16KeyTaken(Homecoming game){
             if(Mugger20IsAsking())return false;
             if(game.Events16MissionWantsE)return true;
