@@ -16,6 +16,7 @@ namespace Amherst
         void CreateChassis(){
             Physics.simulationMode=SimulationMode.FixedUpdate;
             Time.fixedDeltaTime=Step;
+            Time.maximumDeltaTime=.066f;
             StartCoroutine(P1AfterPhysics());
             var go=new GameObject("Valley GT · four wheel suspension");
             chassis=go.AddComponent<Rigidbody>();
@@ -142,6 +143,24 @@ namespace Amherst
         float p1Along;
         bool p1Driving,p1Idle;
 
+        // Sample after menu and slow-motion updates. A multiplayer menu
+        // leaves the shared world running, just as in Homecoming.Update.
+        float p1ResumeScale;
+        void LateUpdate(){
+            if(!ready||coop16ServerOn)return;
+            if((page!=0||typing)&&!Coop16Runs||World16Frozen){
+                if(Time.timeScale>0){
+                    p1ResumeScale=Time.timeScale;
+                    Time.timeScale=0;
+                }
+            }else P1Resume();
+        }
+        void OnDisable()=>P1Resume();
+        void P1Resume(){
+            if(p1ResumeScale<=0)return;
+            if(Time.timeScale==0)Time.timeScale=p1ResumeScale;
+            p1ResumeScale=0;
+        }
         void FixedUpdate(){
             if(!ready||coop16ServerOn||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
             p1Driving=motoring;
