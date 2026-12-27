@@ -708,6 +708,39 @@ namespace Amherst
             game.Events20CastClear();
             line(game.StreetCash==cashBeforeRepeat+Events16Host.Mugger20RepeatCash,"mugger second defeat gives 12 cash",game.StreetCash+" "+(cashBeforeRepeat+Events16Host.Mugger20RepeatCash));
 
+            // B2. He gets away with $90: gone, but still on him. Next time he takes $60 more and is run down on foot: $150 back.
+            game.StreetPay(90-game.StreetCash,"events20 probe");
+            host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
+            yield return null;
+            host.Mugger20ProbeSnapToHoldup(game);
+            yield return null;yield return null;
+            host.Mugger20Choose(game,0);
+            host.Events16Clear("mugger escaped");
+            yield return null;
+            line(game.StreetCash==0&&host.Mugger20OwedNow==90,"mugger who escapes still has the money",game.StreetCash+" "+host.Mugger20OwedNow);
+            game.StreetPay(60,"events20 probe");
+            host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
+            yield return null;
+            host.Mugger20ProbeSnapToHoldup(game);
+            yield return null;yield return null;
+            host.Mugger20Choose(game,0);
+            string goal=host.Mugger20GoalNow;
+            yield return ProbeWait(3f);
+            float head=Vector2.Distance(host.Mugger20FolkPos,game.Events16Player),ranAt=events20ProbeClock,swung=0;
+            while(host.Events16Active&&host.Mugger20StateNow!=Events16Host.Mugger20Down&&events20ProbeClock-ranAt<75f){
+                float gap=Vector2.Distance(host.Mugger20FolkPos,game.Events16Player);
+                game.Events20RunAt(host.Mugger20FolkPos,gap>1.3f);
+                game.Events20CastClear();
+                if(gap<1.9f&&events20ProbeClock-swung>.4f){game.Events20CastTap(Key.Z);swung=events20ProbeClock;}
+                yield return null;
+            }
+            game.Events20RunAt(default,false);game.Events20CastClear();
+            line(head>6f&&host.Mugger20StateNow==Events16Host.Mugger20Down&&game.StreetCash==150&&host.Mugger20OwedNow==0&&game.StreetStars==0,
+                "mugger run down on foot gives everything back",$"head={head:0.0} state={host.Mugger20StateNow} cash={game.StreetCash} owed={host.Mugger20OwedNow} stars={game.StreetStars} took={events20ProbeClock-ranAt:0} goal='{goal}'");
+            line(goal=="Take him down to get your $150 back","mugger chase names the sum","'"+goal+"'");
+            host.Events16Clear("probe");
+            yield return null;
+
             // F2: Approach 30 s cap leaves with an insult, and mugger can step across a road.
             host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
             yield return null;
@@ -932,6 +965,13 @@ namespace Amherst
     {
         internal void Events20CastClear()=>castTaps.Clear();
         internal void Events20CastTap(Key key)=>castTaps.Add(key);
+        // The way a player runs after somebody: W and Shift held, turned towards them.
+        internal void Events20RunAt(Vector2 at,bool run){
+            castHeld.Clear();
+            if(!run)return;
+            heading=WorldData.Heading(at-player);
+            castHeld.Add(Key.W);castHeld.Add(Key.LeftShift);
+        }
         internal Vector3 Events20ProbeAt(Vector2 map,float high)=>data.World(map,town.WalkLift(map)+high);
         internal void Events20ProbeView(bool first){onFootView=first;gaze=pitch=0;}
         // The kerbside car whose wheel that is: its middle, and where that corner of its body is in the world.

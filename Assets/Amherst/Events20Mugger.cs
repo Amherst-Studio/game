@@ -186,7 +186,9 @@ namespace Amherst
         internal const float Mugger20Cooldown=2400f;          // at most once in 40 minutes of play
         internal const float Mugger20ApproachTime=30f;
         internal const float Mugger20HoldupTime=6f;
-        internal const float Mugger20ChaseTime=60f;
+        internal const float Mugger20ChaseTime=60f;           // runs only while he is out of Mugger20CloseBehind
+        internal const float Mugger20CloseBehind=40f;
+        const string Mugger20OwedKey="amherst.mugger20.owed.v1";
         internal const float Mugger20FightTime=60f;
         internal const float Mugger20OutrunDist=60f;
         internal const float Mugger20StabInterval=1.6f;
@@ -219,7 +221,7 @@ namespace Amherst
         bool mugger20ForcedDone;
 #endif
         float mugger20LastAt=-9999f;
-        int mugger20State,mugger20Folk=-1,mugger20Hp,mugger20Stolen,mugger20Interrupts,mugger20Stabs,mugger20GoalSec=-1;
+        int mugger20State,mugger20Folk=-1,mugger20Hp,mugger20Stolen,mugger20Owed,mugger20Interrupts,mugger20Stabs,mugger20GoalSec=-1;
         float mugger20Clock,mugger20AttackCool,mugger20Windup,mugger20Lunge,mugger20Stagger,mugger20StepClock,mugger20HoldLeft;
         Vector2 mugger20DropAt;
         bool mugger20DropIsKnife,mugger20DropTaken;
@@ -239,6 +241,8 @@ namespace Amherst
         internal int Mugger20HpNow=>mugger20Hp;
 #endif
         internal int Mugger20StolenNow=>mugger20Stolen;
+        internal int Mugger20OwedNow=>mugger20Owed;
+        internal string Mugger20GoalNow=>events16GoalLine;
 #if AMHERST_TESTS
         internal int Mugger20InterruptsNow=>mugger20Interrupts;
         internal int Mugger20StabsNow=>mugger20Stabs;
@@ -389,9 +393,10 @@ namespace Amherst
         }
 
         void Mugger20Clear(string why){
-            if(mugger20Stolen>0&&events16Game!=null
-                &&why!="mugger escaped"&&why!="player lost"&&why!="fled fight"){
-                events16Game.StreetPay(mugger20Stolen,"recovered");
+            if(mugger20Stolen>0){
+                // He got away with it: it is still on him when he comes back.
+                if(why=="mugger escaped"||why=="player lost"||why=="fled fight")Mugger20Owe(mugger20Owed+mugger20Stolen);
+                else if(events16Game!=null)events16Game.StreetPay(mugger20Stolen,"recovered");
             }
             mugger20Folk=-1;
             mugger20State=Mugger20Approach;
@@ -466,12 +471,27 @@ namespace Amherst
                 mugger20State=Mugger20Flee;
                 events16Phase=Mugger20Flee;
                 mugger20Clock=Mugger20ChaseTime;
-                mugger20GoalSec=Mathf.CeilToInt(Mugger20ChaseTime);
+                mugger20GoalSec=-1;
                 events16MarkOn=true;
-                events16GoalLine="Chase the mugger for your cash (60 s)";
+                Mugger20ChaseLine(0);
             }else{
                 Mugger20EnterFight(game,"Wrong answer!");
             }
+        }
+
+        void Mugger20Owe(int dollars){
+            mugger20Owed=Mathf.Max(0,dollars);
+            Homecoming.U4Save.Set(Mugger20OwedKey,mugger20Owed>0?mugger20Owed.ToString(System.Globalization.CultureInfo.InvariantCulture):null);
+        }
+        void Mugger20LoadOwed(){
+            mugger20Owed=int.TryParse(Homecoming.U4Save.Get(Mugger20OwedKey),System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture,out int owed)?Mathf.Max(0,owed):0;
+        }
+        // seconds: how long he may stay out of reach before he is gone; 0 while the player is close behind.
+        void Mugger20ChaseLine(int seconds){
+            if(seconds==mugger20GoalSec)return;
+            mugger20GoalSec=seconds;
+            events16GoalLine="Take him down to get your $"+(mugger20Stolen+mugger20Owed)+" back"+(seconds>0?" ("+seconds+" s)":"");
         }
 
         void Mugger20EnterFight(Homecoming game,string line){
@@ -553,9 +573,11 @@ namespace Amherst
             events16Folk[mugger20Folk].down=true;
             events16Folk[mugger20Folk].pace=0;
             // Return stolen wallet cash immediately if he took it earlier.
-            if(mugger20Stolen>0){
-                game.StreetPay(mugger20Stolen,"recovered");
+            bool before=mugger20Owed>0;
+            if(mugger20Stolen+mugger20Owed>0){
+                game.StreetPay(mugger20Stolen+mugger20Owed,"recovered");
                 mugger20Stolen=0;
+                if(before)Mugger20Owe(0);
             }
             // Place knife (once only) or his own $12 beside him.
             var right=WorldData.Direction(events16Folk[mugger20Folk].face+Mathf.PI*.5f);
@@ -568,7 +590,7 @@ namespace Amherst
             events16MarkOn=true;
             events16GoalLine=mugger20DropIsKnife?"Pick up the dropped knife (E)":"Pick up his $"+Mugger20RepeatCash+" (E)";
             Events20BubbleSay(mugger20Folk,"Ugh... alright, I'm done...",3f);
-            Events16Say("Mugger","Ugh... keep the wallet. Keep everything.",3.2f);
+            Events16Say("Mugger",before?"Ugh... fine. That's last time's money, too.":"Ugh... keep the wallet. Keep everything.",3.2f);
         }
 
         void Mugger20PickupLoot(Homecoming game){
@@ -652,12 +674,9 @@ namespace Amherst
                     break;
                 }
                 case Mugger20Flee:{
-                    mugger20Clock-=dt;
-                    int left=Mathf.Max(0,Mathf.CeilToInt(mugger20Clock));
-                    if(left!=mugger20GoalSec){
-                        mugger20GoalSec=left;
-                        events16GoalLine="Chase the mugger for your cash ("+left+" s)";
-                    }
+                    // Nobody vanishes with the player at his heels.
+                    if(dist>Mugger20CloseBehind)mugger20Clock-=dt;else mugger20Clock=Mugger20ChaseTime;
+                    Mugger20ChaseLine(dist>Mugger20CloseBehind?Mathf.Max(1,Mathf.CeilToInt(mugger20Clock)):0);
                     var away=m.at-me;
                     if(away.sqrMagnitude<.1f)away=WorldData.Direction(m.face);
                     m.goal=m.at+away.normalized*20f;

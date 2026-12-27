@@ -1274,6 +1274,7 @@ namespace Amherst
             Homecoming.U4Save.Flush();
         }
         void Events16Load(){
+            Mugger20LoadOwed();
             if(Homecoming.U4Save.Get(Events16SaveKey)==null)return;
             int.TryParse(Homecoming.U4Save.Get(Events16SaveKey),NumberStyles.Integer,CultureInfo.InvariantCulture,out events16Rep);
             events16Rep=Mathf.Clamp(events16Rep,-100,100);
