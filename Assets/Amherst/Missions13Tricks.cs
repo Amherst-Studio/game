@@ -64,17 +64,44 @@ namespace Amherst
             return was>.2f?was:0;
         }
 
+        // ---------------------------------------------------------------- the police a step asks for
+        // In a method of their own: a dedicated server has no sign, cargo or fire to show, but it has police.
+        A13.Activity missions13StarAct;
+        A13.State missions13StarState;
+        int missions13StarStep=-1;
+        void Missions13Stars(){
+            var e=missions13;
+            var now=e.State==A13.State.Idle?null:e.Now;
+            if(e.State==A13.State.Running&&(e.StepIndex!=missions13StarStep||now!=missions13StarAct||missions13StarState!=A13.State.Running)){
+                bool again=now!=missions13StarAct||missions13StarState!=A13.State.Running;
+                missions13StarAct=now;missions13StarStep=e.StepIndex;
+                if(!coop16Client&&!Valley.Failed("wanted")){
+                    var steps=now.Steps;int at=e.StepIndex;var step=steps[at];
+                    int wanted=e.WantedNow(step);
+                    if(again)for(int i=at;i>=0&&wanted<0;i--)wanted=e.WantedNow(steps[i]);
+                    if(wanted>=0){Missions13Heat(wanted);missions13HotStars=wanted>0;}
+                    // "ease": at most so many stars from here on, never more than now.
+                    if(step.Ease>=0&&Missions13Stars13()>step.Ease){Missions13Heat(step.Ease);missions13HotStars=step.Ease>0;}
+                }
+            }else if(e.State!=A13.State.Running&&(missions13StarState==A13.State.Running||now==null&&missions13StarState!=A13.State.Idle)){
+                // Lost, left or done: the police go.
+                if(missions13HotStars&&!coop16Client){Missions13Heat(0);missions13HotStars=false;}
+                if(now==null){missions13StarAct=null;missions13StarStep=-1;}
+            }
+            missions13StarState=e.State;
+        }
+
         // ---------------------------------------------------------------- each frame, host and guest
         void Missions13TricksTick(float dt){
             var e=missions13;
+            Missions13Stars();
             var now=e.State==A13.State.Idle?null:e.Now;
             if(e.State==A13.State.Running&&(e.StepIndex!=missions13TrickStep||now!=missions13TrickAct||missions13TrickState!=A13.State.Running)){
                 bool again=now!=missions13TrickAct||missions13TrickState!=A13.State.Running;
                 missions13TrickAct=now;missions13TrickStep=e.StepIndex;
                 Missions13TrickEnter(again);
             }else if(e.State!=A13.State.Running&&(missions13TrickState==A13.State.Running||now==null&&missions13TrickState!=A13.State.Idle)){
-                // Lost, left or done: the police go; once nothing is left to retry, the sign and the fires too.
-                if(missions13HotStars&&!coop16Client){Missions13Heat(0);missions13HotStars=false;}
+                // Lost, left or done: once nothing is left to retry, the sign and the fires go.
                 missions13MirrorOn=false;
                 if(now==null){missions13SignWords="";missions13TrickAct=null;missions13TrickStep=-1;missions13Fires.Clear();missions13Bits.Clear();}
             }
@@ -92,13 +119,6 @@ namespace Amherst
             for(int i=0;i<=at;i++)if(steps[i].Sign!=null)missions13SignWords=steps[i].Sign;
             missions13MirrorOn=step.Mirror&&!Valley.Failed("mirror");
             if(step.Cargo>0){missions13Tossed=false;missions13CargoShown=0;}
-            int wanted=missions13.WantedNow(step);
-            if(again)for(int i=at;i>=0&&wanted<0;i--)wanted=missions13.WantedNow(steps[i]);
-            if(wanted>=0&&!coop16Client&&!Valley.Failed("wanted")){
-                Missions13Heat(wanted);missions13HotStars=wanted>0;
-            }
-            // "ease": at most so many stars from here on, never more than now.
-            if(step.Ease>=0&&!coop16Client&&!Valley.Failed("wanted")&&Missions13Stars13()>step.Ease){Missions13Heat(step.Ease);missions13HotStars=step.Ease>0;}
             if(step.Toss)Missions13Toss();
             if(step.Fire!=null&&!Valley.Failed("bang")&&Missions13SpotOf(step.Fire,out var fire))missions13Fires.Add((step.Fire,fire,70));
             if(step.Bang!=null&&!Valley.Failed("bang")&&Missions13SpotOf(step.Bang,out var bang))Missions13Bang(bang,true);
