@@ -433,7 +433,7 @@ namespace Amherst
             var right=new Vector2(-car.forward.y,car.forward.x);
             for(int j=0;j<traffic.Count;j++){
                 var wreck=traffic[j];
-                if(wreck==car||wreck.deck!=car.deck||!Standing14(wreck))continue;
+                if(wreck==car||wreck.deck!=car.deck||!Standing14(wreck)||Life21Leaving(wreck))continue;
                 var rel=wreck.lane-car.lane;
                 float ahead=Vector2.Dot(rel,car.forward),side=Vector2.Dot(rel,right);
                 if(ahead<0||ahead>13||Mathf.Abs(side)>2.6f)continue;

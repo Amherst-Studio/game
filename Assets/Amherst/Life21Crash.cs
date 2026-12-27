@@ -478,13 +478,26 @@ namespace Amherst
             var lane=TrafficLane(c,c.position,c.to,out var dir);
             var delta=SolidMap(s.body.position)-lane;
             var f=SolidMap(s.body.rotation*Vector3.forward).normalized;
-            return s.damage<2.5f&&Life21Rests(c)&&Mathf.Abs(Vector2.Dot(delta,Life21Right(dir)))<1.4f&&
+            return s.damage<2.5f&&Life21Rests(c)&&Mathf.Abs(Vector2.Dot(delta,Life21Right(dir)))<2.6f&&
                 Vector2.Dot(delta,dir)>-5.5f&&Vector2.Dot(delta,dir)<12&&Vector2.Dot(f,dir)>.8f;
         }
         void Life21Leave(int i){
             ref var d=ref life21Pair[i];
             var c=d.car;
-            if(c==null||!d.inside||(c.lane-player).sqrMagnitude<=4.6f*4.6f)return;
+        static bool Life21Moving(Crash8Car s)=>s!=null&&s.body.linearVelocity.sqrMagnitude>=.01f;
+        // Long enough at the kerb: nobody new starts round a car that is about to drive off.
+        bool Life21Leaving(Neighbor c)=>life21Stage==Life21Stage.Leave&&life21Time>=12&&Life21Paired(c);
+        // The scene has run out of time: whoever sits in a car that can drive, drives on.
+        bool Life21DriveOff(){
+            bool any=false;
+            foreach(var d in life21Pair)any|=d.car!=null&&d.inside&&!d.broken;
+            if(!any)return false;
+            for(int i=0;i<2;i++)if(life21Pair[i].car!=null&&(!life21Pair[i].inside||life21Pair[i].broken))Life21Abandon(i);
+            Life21GatherDrop();
+            Life21Change(Life21Stage.Leave);
+            return true;
+        }
+            if(c==null||!d.inside)return;
             var s=Life21Loose(c);
             if(!Life21Lane(c,s)){Life21Abandon(i);return;}
             if(s.dent!=null)for(int j=0;j<life21Dents.Length;j++)if(life21Dents[j].car==null){
@@ -497,7 +510,9 @@ namespace Amherst
         }
         void Life21Cleanup(float dt,bool reset){
             for(int i=0;i<life21Left.Length;i++){
+            if(Life21Moving(s))return;                  // still sliding, or being pushed
                 ref var w=ref life21Left[i];
+            if((c.lane-player).sqrMagnitude<=4.6f*4.6f)return;
                 if(w.car==null)continue;
                 if(!reset&&Life21Valid(w.car,w.uid)&&Life21Loose(w.car)!=null){
                     float dist=(w.car.lane-player).sqrMagnitude;
@@ -613,7 +628,7 @@ namespace Amherst
                 }
                 return;
             }
-            if(life21Since>=95){Life21Finish("cap");return;}
+            if(life21Since>=95&&life21Stage!=Life21Stage.Leave&&!Life21DriveOff()){Life21Finish("cap");return;}
             bool passing=Life21Queue(out bool stuck);
             if(!end&&life21Stage>=Life21Stage.Out&&life21Stage<Life21Stage.Watch&&pushed&&!life21Pushed){
                 if(++life21Push>1||!life21Pair[0].exited||!life21Pair[1].exited)end=true;
@@ -625,7 +640,8 @@ namespace Amherst
             }
             life21Pushed=pushed;
             if((end||stuck)&&life21InterruptedAt<0)life21InterruptedAt=life21Since;
-            if(life21InterruptedAt>=0&&life21Since-life21InterruptedAt>=14.8f){Life21Finish("interrupted");return;}
+            if(life21InterruptedAt>=0&&life21Since-life21InterruptedAt>=14.8f&&life21Stage!=Life21Stage.Leave&&
+               !Life21DriveOff()){Life21Finish("interrupted");return;}
             if((end||stuck||life21Since>=75)&&life21Stage<Life21Stage.Back)Life21Change(Life21Stage.Back);
             switch(life21Stage){
                 case Life21Stage.Hit:Life21Hit();break;
@@ -685,7 +701,7 @@ namespace Amherst
                     if(ready)Life21Change(Life21Stage.Leave);
                     break;
                 case Life21Stage.Leave:
-                    if(life21Time>=12){Life21Finish("traffic");return;}
+                        if(!d.broken&&Life21Moving(Life21Loose(d.car))&&life21Time<20){ready=false;continue;}
                     if(passing)return;
                     Life21Leave(0);
                     if(life21Pair[0].car==null&&life21Time>=life21Delay)Life21Leave(1);

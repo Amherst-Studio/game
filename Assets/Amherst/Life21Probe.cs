@@ -485,7 +485,44 @@ namespace Amherst
                 if(test==6){run14++;Leave14();ride14.Clear();replanning14=false;}
                 if(test==7&&Events16MissionBusy){missions13.Quit();Missions13Drain();}
             }
+            yield return Life21Shoved(road,to);
             ReleaseCamera();
+        }
+        // A car shoved while its driver is out, then somebody standing beside it for longer than the wait used to last.
+        IEnumerator Life21Shoved(Road road,int to){
+            var a=life21Audit;
+            Vector2 p=road.points[to-1],q=road.points[to],middle=(p+q)*.5f,dir=(q-p).normalized,right=Life21Right(dir);
+            Place(middle-dir*45-right*4,Heading(dir));
+            Life21Camera(middle,right);
+            if(rideCar14!=null){traffic.Remove(rideCar14);rideCar14=null;}
+            for(int i=0;i<180&&(i<22||town.Queued>0);i++)yield return null;
+            if(!Life21ForceRoad(road,to,false)){a.Check(false,"shoved fixture");yield break;}
+            StreetSetStars(0);
+            for(int i=0;i<1800&&!(life21Pair[0].exited&&life21Pair[1].exited)&&life21Stage!=Life21Stage.Idle;i++)yield return null;
+            var front=life21Pair[0];
+            var loose=front.car==null?null:Life21Loose(front.car);
+            if(!life21Pair[0].exited||!life21Pair[1].exited||loose==null){a.Check(false,"shoved: drivers not out, stage "+life21Stage);yield break;}
+            var car=front.car;
+            var other=life21Pair[1].car;
+            // Neither too badly hurt to drive: that dice roll is not what is tested here.
+            for(int i=0;i<2;i++){life21Pair[i].broken=false;var hurt=Life21Loose(life21Pair[i].car);if(hurt!=null)hurt.damage=1;}
+            // Away from the side its driver is on: a car shoved into them is another test.
+            var away=Life21Has(front.actor,out var who)&&Vector2.Dot(who.map-car.lane,right)>0?-right:right;
+            loose.body.WakeUp();loose.body.position+=new Vector3(away.x,0,-away.y)*1.6f;
+            float age=0;
+            while(age<60&&life21Stage!=Life21Stage.Back&&life21Stage!=Life21Stage.Idle){yield return null;age+=ride19Dt;}
+            // In front of the front car before anybody is back at the wheel.
+            player=car.lane+car.forward*4.3f;speed=0;          // not a teleport: that would take the drivers away
+            while(age<90&&life21Stage!=Life21Stage.Leave&&life21Stage!=Life21Stage.Idle){yield return null;age+=ride19Dt;}
+            a.Check(life21Stage==Life21Stage.Leave&&life21Pair[0].inside&&life21Pair[1].inside,
+                $"shoved: both drivers back in, stage {life21Stage} after {age:F0}s");
+            for(age=0;age<18;age+=ride19Dt)yield return null;
+            a.Check(life21Stage==Life21Stage.Leave&&car.life21==1&&other.life21==1,
+                $"waits for the player: stage {life21Stage} car {car.life21} other {other.life21}");
+            player=middle-dir*45-right*4;
+            for(age=0;age<60&&life21Stage!=Life21Stage.Idle;age+=ride19Dt)yield return null;
+            a.Check(life21Stage==Life21Stage.Idle&&car.life21==0&&other.life21==0&&car.crash8==0&&other.crash8==0,
+                $"drives on: stage {life21Stage} after {age:F0}s car {car.life21}/{car.crash8} other {other.life21}/{other.crash8}");
         }
         // Later ambient spawns start at least 40 m away. Put one walker in view
         // and let the normal rig picker decide who gets a skeleton.
