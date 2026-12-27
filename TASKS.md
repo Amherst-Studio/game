@@ -27,6 +27,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #146 rooms146 | Codex | `tools/rooms19/pack.py`, `tools/rooms19/test_access.py` | In progress |
 | Slow field wind without slowing contact (#109) | Codex | `Assets/Resources/Grass9/Patch18.hlsl`, `Assets/Amherst/YardCover.cs` | In progress |
 | Group woodland by stand (#109) | Codex | `Assets/Amherst/Woodland.cs`, `Assets/Amherst/RidgeForest.cs` | In progress |
+| Regenerate crops and tracks by parcel (#227) | Codex | `Assets/Amherst/RuralGround.cs`, `Assets/Amherst/Grass18.cs`, `Assets/Amherst/Grass9.cs`, `Assets/StreamingAssets/Amherst/rural.json` | In progress |
 
 ## Grok-Build
 
