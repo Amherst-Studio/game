@@ -162,13 +162,6 @@ namespace Amherst
             results.AddRange(best.Values);
             results.Sort((a,b)=>a.rank==b.rank?a.meters.CompareTo(b.meters):a.rank.CompareTo(b.rank));
         }
-        // Homecoming still subscribes this handler on startup. The TextField owns
-        // physical input once the map opens. Pad16 also references this entry.
-        void Listen(char c){
-            if(!typing||page!=1||i2Page!=1||i5aFinder==null)return;
-            if(c=='\b')i5aFinder.value=query.Substring(0,Mathf.Max(0,query.Length-1));
-            else if(!char.IsControl(c))i5aFinder.value=query+c;
-        }
         void CloseSearch(){query="";typing=false;results.Clear();}
         void FindStreet(StreetResult r){
             previewPin=data.Pin(r.point,r.name);
@@ -250,7 +243,6 @@ namespace Amherst
         int i5aCapacity;
 
         void I5aFinderOpen(){
-            if(Keys!=null)Keys.onTextInput-=Listen;
             i5aFinder=i2Root.Q<TextField>("finder");
             i5aResults=i2Root.Q("results");
             i5aStops=i2Root.Q("stops");

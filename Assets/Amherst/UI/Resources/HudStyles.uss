@@ -1,0 +1,19 @@
+@import url("Screens.uss");
+
+#hud, #hud .layer { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+#hud Label {
+    position: absolute;
+    margin: 0; padding: 0;
+    -unity-font-definition: initial;
+    -unity-font: var(--regular);
+    -unity-font-style: normal;
+    overflow: hidden;
+}
+#hud .heavy { -unity-font: var(--heavy); }
+#hud .script { -unity-font: var(--script); }
+/* Only measured, never seen. */
+#hud #ruler, #hud #heavy-ruler { visibility: hidden; white-space: pre; }
+#hud .wheel-name {
+    width: 100px; height: 28px; font-size: 14px;
+    -unity-font: var(--heavy); -unity-text-align: middle-center;
+}

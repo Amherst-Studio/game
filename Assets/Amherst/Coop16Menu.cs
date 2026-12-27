@@ -12,7 +12,6 @@ namespace Amherst
     {
         const int Coop16PageId=31;
         string coop16MyName="Player",coop16Address="",coop16JoinAddress="",coop16JoinCode="";
-        int coop16Field;                                   // 1 name, 2 address, 3 code
 
         void Coop16Boot(){
             if(coop16ServerOn){Coop16ServerBoot();return;}
@@ -33,10 +32,10 @@ namespace Amherst
             Coop16Join(address,coop16JoinCode);
         }
         void Coop16Open(){
-            page=Coop16PageId;coop16Field=0;coop16Why="";
+            page=Coop16PageId;coop16Why="";
         }
         void Coop16ClosePage(int to){
-            page=to;coop16Field=0;
+            page=to;
             if(coop16!=null&&coop16.State==Net16State.Searching)Coop16Stop();
         }
         TextField i5aName,i5aAddress,i5aCode;
@@ -45,19 +44,10 @@ namespace Amherst
         UiButton i5aSearch,i5aStop,i5aPlay,i5aBack;
         readonly int[] i5aPeerIds=new int[Net16Session.MaxPeers];
 
-        // The controller bridge in Pad16 also supplies characters through this entry.
-        void Coop16Type(char c){
-            if(page!=Coop16PageId||i2Page!=page)return;
-            var field=coop16Field==1?i5aName:coop16Field==2?i5aAddress:coop16Field==3?i5aCode:null;
-            if(field==null)return;
-            string value=field.value;
-            field.value=c=='\b'?value.Substring(0,Mathf.Max(0,value.Length-1)):value+c;
-        }
-        TextField I5aCoopField(string id,int kind,string value,int limit,Func<char,bool> valid,Action<string> save){
+        TextField I5aCoopField(string id,string value,int limit,Func<char,bool> valid,Action<string> save){
             var field=i2Root.Q<TextField>(id);
             field.maxLength=limit;
             field.SetValueWithoutNotify(value);
-            field.RegisterCallback<FocusInEvent>(_=>coop16Field=kind);
             field.RegisterValueChangedCallback(ev=>{
                 var clean=new System.Text.StringBuilder(limit);
                 foreach(char c in ev.newValue)if(valid(c)&&clean.Length<limit)clean.Append(kind==3?char.ToUpperInvariant(c):c);
@@ -69,9 +59,9 @@ namespace Amherst
             return field;
         }
         void I5aCoopOpen(){
-            i5aName=I5aCoopField("user",1,coop16MyName,16,c=>c>=32&&c<127,v=>coop16MyName=v);
-            i5aAddress=I5aCoopField("address",2,coop16JoinAddress,40,c=>char.IsLetterOrDigit(c)||c=='.'||c==':',v=>coop16JoinAddress=v);
-            i5aCode=I5aCoopField("code",3,coop16JoinCode,Net16Session.CodeLength,c=>c<127&&char.IsLetterOrDigit(c),v=>coop16JoinCode=v);
+            i5aName=I5aCoopField("user",coop16MyName,16,c=>c>=32&&c<127,v=>coop16MyName=v);
+            i5aAddress=I5aCoopField("address",coop16JoinAddress,40,c=>char.IsLetterOrDigit(c)||c=='.'||c==':',v=>coop16JoinAddress=v);
+            i5aCode=I5aCoopField("code",coop16JoinCode,Net16Session.CodeLength,c=>c<127&&char.IsLetterOrDigit(c),v=>coop16JoinCode=v);
             i5aLobby=i2Root.Q("lobby");
             i5aHosting=i2Root.Q("hosting");
             i5aPlayers=i2Root.Q("players");

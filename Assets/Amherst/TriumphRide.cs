@@ -483,10 +483,14 @@ namespace Amherst
             cam.y=Mathf.Max(cam.y,data.Height(at-back*range)+.8f);
             HoldCamera(cam,p.at+new Vector3(back.x*1.6f,.95f,-back.y*1.6f),58+Mathf.Min(14,triumphBike.Speed*.3f));
         }
-        internal void TriumphHud(){
+        int i4BikePace=-1,i4BikeGear=-99;
+        string i4BikeText;
+        void TriumphHud(){
             if(triumphState!=TriumphState.Riding||page!=0||cleanFrame||testing)return;
-            var box=new Rect(Screen.width-190,Screen.height-120,170,34);
-            GUI.Box(box,$"{Mathf.RoundToInt(triumphBike.Speed*2.23694f)} mph   gear {triumphBike.Box.Gear}");
+            int pace=Mathf.RoundToInt(triumphBike.Speed*2.23694f),box=triumphBike.Box.Gear;
+            if(i4BikePace!=pace||i4BikeGear!=box){i4BikePace=pace;i4BikeGear=box;i4BikeText=$"{pace} mph   gear {box}";}
+            Fill(W-190,H-120,170,34,Glass);
+            Center(i4BikeText,W-190,H-120,170,34,16,Milk,bold);
         }
         // Give everything back (the driver is destroyed, or a step threw).
         internal void TriumphEnd(bool alive){
@@ -524,7 +528,6 @@ namespace Amherst
             try{if(early)game.TriumphEarly();else game.TriumphLate();}
             catch(Exception e){failed=true;Debug.LogException(e);Valley.Disable("triumph",e.Message);game.TriumphEnd(true);}
         }
-        void OnGUI(){if(!failed&&game!=null&&game.TriumphReady)game.TriumphHud();}
         void OnDestroy(){if(game!=null)game.TriumphEnd(false);}
     }
 }

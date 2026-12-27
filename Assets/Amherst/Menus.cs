@@ -70,16 +70,17 @@ namespace Amherst
             I5aText(i5aTotals,$"{Count(visited)} / 16    PLACES VISITED       {Count(photos)} / 16    PLACES PHOTOGRAPHED");
         }
         void PauseMenu(){
-            var keys=new[]{"W A S D   /   ARROWS","SPACE   /   SHIFT","F   /   G","DRAG   /   Q E","M   /   J","P   /   C","R   /   T   /   Y",live14?"O   /   V   /   F3":"V   /   F3","TAB   /   N   /   B   /   K"};
+            i4PauseDevice=-1;
+            i4PauseKeys=new[]{"W A S D   /   ARROWS","SPACE   /   SHIFT","F   /   G","DRAG   /   Q E","M   /   J","P   /   C","R   /   T   /   Y",live14?"O   /   V   /   F3":"V   /   F3","TAB   /   N   /   B   /   K"};
             var labels=new[]{"Drive or walk","Brake or jump / run","Get in or out / toggle guided ride","Look around / turn on foot / E horn","Map / journal","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / traveler / car / paint"};
             var shortcuts=i2Root.Q("shortcuts");
-            for(int i=0;i<keys.Length;i++){
+            foreach(string word in labels){
                 var row=new VisualElement();
                 row.AddToClassList("shortcut");
-                var key=new Label(Pad16Hints.KeyboardText(keys[i]));
+                var key=new Label();
                 key.AddToClassList("key");
                 row.Add(key);
-                row.Add(new Label(labels[i]));
+                row.Add(new Label(word));
                 shortcuts.Add(row);
             }
             i2Root.Q<Label>("sources").text="© OpenStreetMap contributors   /   ODbL     •     Elevation USGS 3DEP     •     Sky and materials Poly Haven";
@@ -91,7 +92,7 @@ namespace Amherst
             coop.EnableInClassList("primary",coop16On);
             bool active=valleyOn&&On(Valley.Sys.Missions)&&missions13!=null&&missions13.State!=Amherst.Activities.State.Idle;
             I2Bind("leave",()=>{missions13.Quit();Missions13Drain();page=0;},active);
-            I2Bind("controls",()=>Pad16.Host.pad16Settings=true,Pad16.On);
+            I2Bind("controls",()=>page=I4PadPage,Pad16.On);
             PlayPause(default);
             I2Bind("resume",()=>page=0).Focus();
         }

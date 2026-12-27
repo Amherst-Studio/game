@@ -55,12 +55,10 @@ namespace Amherst
 
         Homecoming side15Game;
         bool side15On,side15Ready,side15Fault,side15Probe,side15Probed,side15Logged,side15Stats,side15HeldCam;
-        float side15TaxiHold,side15FoodHold,side15SaveClock,side15Scale=1,side15W=1280,side15H=720;
+        float side15TaxiHold,side15FoodHold,side15SaveClock;
         float side15SlowLeft,side15SlowWas=1;
         int side15SeenImpacts;
         Vector2 side15LastMap=new Vector2(1e9f,1e9f);
-        GUIStyle side15Label;
-        Font side15Normal,side15Bold;
         Texture2D side15Dot;
         AudioSource side15Voice;
         AudioClip side15Chime,side15FindClip,side15RaceClip;
@@ -89,10 +87,8 @@ namespace Amherst
         }
 
         void Awake(){
-            side15Normal=Resources.Load<Font>("barlow600");
-            side15Bold=Resources.Load<Font>("barlow800");
             side15Dot=Side15MakeDot();
-            side15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset(),wordWrap=false};
+            Hud.Paint+=Side15Paint;
             Side15Load();
         }
 
@@ -111,8 +107,8 @@ namespace Amherst
             }catch(Exception e){Side15Fail(e);}
         }
 
-        void OnGUI(){
-            if(side15Fault||!side15Ready||Event.current==null||Event.current.type!=EventType.Repaint)return;
+        void Side15Paint(){
+            if(side15Fault||!side15Ready)return;
             try{Side15DrawHud();}
             catch(Exception e){Side15Fail(e);}
         }
@@ -121,6 +117,7 @@ namespace Amherst
         void OnApplicationFocus(bool focus){if(!focus)Side15Save();}
 
         void OnDestroy(){
+            Hud.Paint-=Side15Paint;
             Side15Dispose();
             if(side15Live==this)side15Live=null;
         }

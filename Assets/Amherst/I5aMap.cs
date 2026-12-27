@@ -76,7 +76,7 @@ namespace Amherst
                 pin=previewPin;Navigate(selection);GuidedRide();page=0;
             });
             i5aRouteButton.Focus();
-            i5aLastCursor=Pad16.On?Pad16.Host.pad16Focus.Pad16Cursor:default;
+            i5aLastCursor=i4Cursor;
             // Stick drives the cursor. Keep directional focus moves for the D-pad.
             i2Root.RegisterCallback<NavigationMoveEvent>(ev=>{
                 if(!Pad16.UsingPad||i5aEditing!=null)return;
@@ -92,8 +92,8 @@ namespace Amherst
             bool pad=Pad16.UsingPad&&i5aEditing==null;
             I5aShow(i5aCursor,pad);
             if(pad){
-                // Pad16 still moves the map cursor and pans at the edges in Update.
-                Vector2 cursor=Pad16.Host.pad16Focus.Pad16Cursor;
+                I4MapPad(Pad16.Host,Time.unscaledDeltaTime);
+                Vector2 cursor=i4Cursor;
                 i5aCursor.style.left=cursor.x-7;
                 i5aCursor.style.top=cursor.y-7;
                 if(cursor!=i5aLastCursor){
