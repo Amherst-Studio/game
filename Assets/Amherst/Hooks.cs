@@ -109,23 +109,19 @@ namespace Amherst
         partial void AudioFootfall(int side,Vector3 position,Valley.Ground ground,float pace);
 
         // ---------------------------------------------------------------
-        // HUD and menus (IMGUI on the 1280x720 virtual canvas W x H).
+        // The display and the menus (UI Toolkit, 1280x720 panel units W x H).
         // ---------------------------------------------------------------
-        // Inside Dashboard(), Repaint only, page 0, after the stock HUD and before the hint line.
+        // Inside Dashboard(), page 0, each in its own layer of UI/Resources/Hud.uxml.
         partial void LightHud();partial void CarFeelHud();partial void PlayHud();partial void ErrandsHud();
-        // Full-screen pages. Set page=Valley.PagePlay+n (4..7) or Valley.PageErrands+n (8..11) to open one; the game pauses,
-        // Esc returns to play. Called for every IMGUI event, so Button(...) works.
+        // Full-screen pages, opened by Screens.cs. Set page to the id of one; the game pauses, Esc returns to play.
         partial void PlayPage(int page);
         // The last system, after errands: the written activities (Missions13*.cs).
         partial void MissionsStart();partial void MissionsTick(float dt);partial void MissionsLate(float dt);partial void MissionsReset();partial void MissionsDispose();
         partial void MissionsSave(Valley.Store store);partial void MissionsLoad(Valley.Store store);
         partial void MissionsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);
-        partial void MissionsHud();partial void MissionsPage(int page);partial void MissionsMap(in Valley.MapView view);
+        partial void MissionsHud();partial void MissionsPage(int page);
         // Inside PauseMenu(), after the three stock buttons. panel is the 788x594 dark card.
         partial void PlayPause(Rect panel);
-        // Inside Chart(), Repaint only, after the stock markers. Draw with view.Project(mapPoint).
-        partial void PlayMap(in Valley.MapView view);
-        partial void ErrandsMap(in Valley.MapView view);
 
         // ===============================================================
         // Foundation state
@@ -666,32 +662,12 @@ namespace Amherst
 
         // ---- HUD and menus ----
         void HudHooks(){
-            if(!valleyOn||Event.current==null||Event.current.type!=EventType.Repaint)return;
-            if(On(Valley.Sys.Light))try{LightHud();}catch(Exception e){Fault(Valley.Sys.Light,e);}
-            if(On(Valley.Sys.CarFeel))try{CarFeelHud();}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
-            if(On(Valley.Sys.Play))try{PlayHud();}catch(Exception e){Fault(Valley.Sys.Play,e);}
-            if(On(Valley.Sys.Errands))try{ErrandsHud();}catch(Exception e){Fault(Valley.Sys.Errands,e);}
-            if(On(Valley.Sys.Missions))try{MissionsHud();}catch(Exception e){Fault(Valley.Sys.Missions,e);}
-        }
-        bool ExtraPage(){
-            if(page<Valley.PagePlay)return false;
-            int system=page<Valley.PageErrands?Valley.Sys.Play:page<Valley.PageMissions?Valley.Sys.Errands:Valley.Sys.Missions;
-            if(!valleyOn||!On(system)){page=0;return false;}
-            try{if(system==Valley.Sys.Play)PlayPage(page);else if(system==Valley.Sys.Missions)MissionsPage(page);}
-            catch(Exception e){
-                // IMGUI ends a layout pass with an ExitGUIException: that is not a fault.
-                if(e is ExitGUIException)throw;
-                Fault(system,e);page=0;
-            }
-            return true;
-        }
-        void MapHooks(Vector2 mid,Vector2 center,float zoom,float width,float height,bool small){
-            if(!valleyOn||Event.current==null||Event.current.type!=EventType.Repaint)return;
-            var view=new Valley.MapView(mid,center,zoom,width,height,small);
-            if(On(Valley.Sys.Play))try{PlayMap(in view);}catch(Exception e){Fault(Valley.Sys.Play,e);}
-            if(On(Valley.Sys.Errands))try{ErrandsMap(in view);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
-            if(On(Valley.Sys.Missions))try{MissionsMap(in view);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
-            Events16Map(in view);      // the encounters start themselves and need no system
+            if(!valleyOn)return;
+            if(On(Valley.Sys.Light))try{I4On("lamps");LightHud();}catch(Exception e){Fault(Valley.Sys.Light,e);}
+            if(On(Valley.Sys.CarFeel))try{I4On("gears");CarFeelHud();}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
+            if(On(Valley.Sys.Play))try{I4On("street");PlayHud();}catch(Exception e){Fault(Valley.Sys.Play,e);}
+            if(On(Valley.Sys.Errands))try{I4On("phone");ErrandsHud();}catch(Exception e){Fault(Valley.Sys.Errands,e);}
+            if(On(Valley.Sys.Missions))try{I4On("missions");MissionsHud();}catch(Exception e){Fault(Valley.Sys.Missions,e);}
         }
     }
 }

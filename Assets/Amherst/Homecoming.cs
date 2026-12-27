@@ -43,13 +43,9 @@ namespace Amherst
         Match street;
         List<Vector2> route=new List<Vector2>();
         const string SaveKey="amherst.homecoming.v1";
-        // Window16Tap also indexes Keys. Keep text input and idle detection on the device.
+        // Window16Tap also indexes Keys. Idle detection stays on the device.
         sealed class I1Keys {
             internal UnityEngine.InputSystem.Controls.AnyKeyControl anyKey=>Keyboard.current.anyKey;
-            internal event Action<char> onTextInput {
-                add=>Keyboard.current.onTextInput+=value;
-                remove=>Keyboard.current.onTextInput-=value;
-            }
             internal readonly struct Press {
                 internal readonly bool wasPressedThisFrame;
                 internal Press(Key key){wasPressedThisFrame=Actions.Tap(Actions.Command(key));}
@@ -195,7 +191,6 @@ namespace Amherst
             }
             StartHooks();
             yield return Crash16Warm();
-            if(Keys!=null)Keys.onTextInput+=Listen;
             ready=true;
             Coop16Boot();
             if(testing)PlayTests(lightCheck);
@@ -217,7 +212,7 @@ namespace Amherst
             SaveHooks();
             U4Save.Flush();
         }
-        void OnDestroy(){EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
+        void OnDestroy(){Hud.Paint-=I4Paint;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
         void OnApplicationFocus(bool active){if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){

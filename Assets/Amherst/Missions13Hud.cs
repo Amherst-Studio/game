@@ -379,43 +379,5 @@ namespace Amherst
                 row[7].EnableInClassList("primary",missions13Tracked==i);
             }
         }
-
-        // ---------------------------------------------------------------- maps
-        partial void MissionsMap(in Valley.MapView view){
-            if(missions13==null)return;
-            var e=missions13;
-            if(missions13Route.Count>0){
-                var a=view.Project(player);
-                for(int i=0;i<missions13Route.Count;i++){
-                    var b=view.Project(missions13Route[i]);
-                    if(Mathf.Min(a.x,b.x)<=view.width&&Mathf.Min(a.y,b.y)<=view.height&&Mathf.Max(a.x,b.x)>=0&&Mathf.Max(a.y,b.y)>=0)
-                        Line(a,b,view.small?3:4,Mint);
-                    a=b;
-                }
-            }
-            if(e.State==A13.State.Idle){
-                for(int i=0;i<missions13HasStart.Length;i++){
-                    if(!missions13HasStart[i]||!Missions13Waiting(i))continue;
-                    var p=view.Project(missions13Starts[i]);
-                    if(!view.Inside(p,-8))continue;
-                    float r=view.small?5:9;
-                    Circle(p,r+2,Ink,dot);Circle(p,r,Gold,dot);
-                    if(view.small)continue;
-                    Center("!",p.x-8,p.y-10,16,20,14,Ink,bold);
-                    var a=missions13Book.Activities[i];
-                    Fill(p.x+13,p.y-11,220,22,missions13Shade);
-                    Text(a.Texts[a.Title],p.x+18,p.y-11,214,22,13,Gold,bold);
-                }
-                return;
-            }
-            for(int i=0;i<e.MarkerCount;i++){
-                var m=e.Markers[i];
-                var p=view.Project(new Vector2(m.X,m.Y));
-                if(!view.Inside(p,-6))continue;
-                Color c=m.Kind==A13.Mark.Person||m.Kind==A13.Mark.Vehicle?Mint:m.Kind==A13.Mark.Next?Muted:Gold;
-                float r=view.small?4:7;
-                Circle(p,r+2,Ink,dot);Circle(p,r,c,dot);
-            }
-        }
     }
 }

@@ -2,7 +2,7 @@ using UnityEngine;
 using static Amherst.WorldData;
 
 // Stars, cash and health under the title at the top right, the money ticks, the two
-// outcomes, and the police on the map. IMGUI on the 1280x720 canvas, as Dashboard.cs.
+// outcomes. On the 1280x720 panel, as Dashboard.cs.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -81,21 +81,6 @@ namespace Amherst
             var tone=street13Outcome==1?new Color(.95f,.4f,.3f):new Color(.45f,.66f,1);
             tone.a=Mathf.Clamp01(t*2)*Mathf.Clamp01((Street13OutcomeTime-t)*2);
             Center(title,0,H*.5f-60,W,120,84,tone,bold);
-        }
-        partial void PlayMap(in Valley.MapView view){
-            if(!street13On||aboard14||street13Stars==0)return;
-            if(street13Searching)for(int i=0;i<64;i++){
-                var p=view.Project(street13LastSeen+Direction(i*Mathf.PI/32)*Street13Sight);
-                if(view.Inside(p))Circle(p,view.small?2:3,new Color(.95f,.35f,.3f,.9f),dot);
-            }
-            bool red=Mathf.Repeat(Time.unscaledTime*2.5f,1)<.5f;
-            foreach(var c in street13Cops){
-                if(c==null||!c.on)continue;
-                var p=view.Project(c.map);
-                if(!view.Inside(p))continue;
-                Circle(p,view.small?5:8,Ink,dot);
-                Circle(p,view.small?3.5f:6,red?new Color(1,.2f,.15f):new Color(.25f,.45f,1),dot);
-            }
         }
     }
 }

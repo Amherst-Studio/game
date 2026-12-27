@@ -173,7 +173,7 @@ namespace Amherst {
             return contacts;
         }
         void DrawPondSkips(){
-            if(shoreSide==0||!walking||inspecting||Event.current.type!=EventType.Repaint)return;
+            if(shoreSide==0||!walking||inspecting)return;
             int best=RecordAt(skipRecords,shoreSide-1);
             string side=shoreSide==1?"SOUTH BEACH":"NORTH BEACH";
             bool aim=stone.phase==SkipPhase.Aim;
@@ -187,7 +187,7 @@ namespace Amherst {
                     (BothBeaches?"  /  Both beaches done":newSkipBest?"  /  New best":"")+"  /  U retry";
             }else caption=best>=5?"U   Skip again    /    J   See both scores":"U   Line up a stone    /    Try for 5 skips";
             string line=Pad16.Text(caption);
-            int capSize=Fitted(line,336,18,13,bold);
+            int capSize=Fitted(line,336,18,13);
             float boxW=fit17Width>336?Mathf.Min(520,Mathf.Ceil(fit17Width)+30):364;
             float x=(W-boxW)*.5f,y=H-135;
             Fill(x,y,boxW,aim?84:64,Ink);Fill(x,y,3,aim?84:64,Gold);
