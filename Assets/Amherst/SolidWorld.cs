@@ -973,18 +973,14 @@ namespace Amherst
             if(solid8Loose.Count>=24){Destroy(solid8Loose[0].body.gameObject);solid8Loose.RemoveAt(0);}
             solid8Loose.Add(new Solid8Loose{body=body});
         }
-        // Loose pieces tumble with the car's physics, and on their own clock once it is parked.
         void Solid8Debris(){
-            bool moving=false;
             for(int i=0;i<solid8Loose.Count;i++){
                 var d=solid8Loose[i];
                 if(d.body==null||d.body.isKinematic)continue;
                 if(!Valley.Paused)d.age+=Time.deltaTime;
                 if(d.age>9||d.body.position.y<data.Height(new Vector2(d.body.position.x,-d.body.position.z))-3)d.body.isKinematic=true;
-                else moving=true;
                 solid8Loose[i]=d;
             }
-            if(moving&&!motoring&&!Rag10Loose&&!Valley.Paused&&Time.deltaTime>0)Physics.Simulate(Mathf.Min(.02f,Time.deltaTime));
         }
 
         // ---------------------------------------------------------------- -solidShow

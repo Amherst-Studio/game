@@ -14,7 +14,9 @@ namespace Amherst
         float rackDirection,rackAge,wheelbase,halfTrackRatio;
         const float Step=.01f;
         void CreateChassis(){
-            Physics.simulationMode=SimulationMode.Script;
+            Physics.simulationMode=SimulationMode.FixedUpdate;
+            Time.fixedDeltaTime=Step;
+            StartCoroutine(P1AfterPhysics());
             var go=new GameObject("Valley GT · four wheel suspension");
             chassis=go.AddComponent<Rigidbody>();
             chassis.isKinematic=true;chassis.mass=1490;
@@ -121,17 +123,45 @@ namespace Amherst
             float bleed=Mathf.InverseLerp(grip.extremumSlip*.9f,grip.asymptoteSlip,slip);
             return Mathf.Min(demand,capacity)*Mathf.SmoothStep(1,0,bleed);
         }
-        void Motor(float dt,float gas,float turn,bool handbrake){
+        float p1Gas,p1Turn,p1Along;
+        bool p1Hand,p1Driving,p1Idle;
+
+        void FixedUpdate(){
+            if(!ready||coop16ServerOn||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
+            p1Driving=motoring;
+            if(p1Driving)P1Forces(p1Gas,p1Turn,p1Hand);
+            else if(P1LooseBodies()){
+                p1Idle=true;
+                if(crash8Built)Crash8CarsStep(false);
+                Rag10PreStep();
+            }
+        }
+        System.Collections.IEnumerator P1AfterPhysics(){
+            var step=new WaitForFixedUpdate();
+            while(true){
+                yield return step;
+                if(p1Driving){
+                    p1Driving=false;
+                    P1FinishDrive();
+                }else if(p1Idle){
+                    p1Idle=false;
+                    Rag10PostStep();
+                }
+            }
+        }
+        void P1Drive(float gas,float turn,bool handbrake){
             if(!motoring){
                 if(gas==0&&Mathf.Abs(speed)<.05f)return;
                 Engage();
             }
-            bankedTime+=dt;
-            while(bankedTime>=Step){
-                bankedTime-=Step;Smooth19Keep();
+            p1Gas=gas;p1Turn=turn;p1Hand=handbrake;
+        }
+        void P1Forces(float gas,float turn,bool handbrake){
+                Smooth19Keep();
                 var rot=chassis.rotation;
                 Vector3 velocity=chassis.linearVelocity;
                 float u=Vector3.Dot(velocity,rot*Vector3.forward),v=Mathf.Abs(u);
+                p1Along=u;
                 SteerRack(turn,v);
                 bool opposite=gas*u<-.12f;
                 if(opposite)reverseDelay=.21f;
@@ -169,7 +199,9 @@ namespace Amherst
                 chassis.AddForce(-velocity*(row.Drag*velocity.magnitude),ForceMode.Force);
                 Crash8PreStep();
                 if(Drive10On)Drive10Step(torque,brake,handbrake,opposite,gas,turn);
-                Physics.Simulate(Step);
+        }
+        void P1FinishDrive(){
+                float u=p1Along;
                 Crash8PostStep();
                 if(Drive10On)Drive10After();
                 var p=chassis.position;var dir=chassis.rotation*Vector3.forward;
@@ -184,13 +216,13 @@ namespace Amherst
                     // The solver owns the hit; the map rules push out, and only
                     // a person ahead still stops the car short.
                     int verdict=Crash8Judge(candidate,nose,u);
-                    if(verdict==1)continue;
+                    if(verdict==1)return;
                     if(verdict==2){
-                        if(ImpactHandled(candidate,nose,u))continue;
+                        if(ImpactHandled(candidate,nose,u))return;
                         speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                     }
                 }else if(BridgeBarrier(candidate,.94f)||BridgeBarrier(candidate+Direction(nose)*(u<0?-1.83f:1.92f),.82f)||town.Blocked(candidate+Direction(nose)*(u<0?-1.83f:1.92f),.82f)||town.Blocked(candidate,.91f)||DriveBarred(candidate,nose,u)){
-                    if(ImpactHandled(candidate,nose,u))continue;
+                    if(ImpactHandled(candidate,nose,u))return;
                     speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                 }
                 if(p.y<data.Height(candidate)-1.2f||!Crash8On&&Vector3.Dot(chassis.transform.up,Vector3.up)<.31f){
@@ -199,7 +231,6 @@ namespace Amherst
                 player=candidate;heading=nose;Layer();
                 speed=Vector3.Dot(chassis.linearVelocity,dir);
                 StepHooks();
-            }
         }
     }
 }

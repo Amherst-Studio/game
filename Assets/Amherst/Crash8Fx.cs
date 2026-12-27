@@ -149,7 +149,6 @@ namespace Amherst
             bool paused=page!=0&&!Coop16Runs||World16Frozen;
             float dt=paused?0:Mathf.Min(.066f,Time.deltaTime);
             if(!paused){
-                Crash8Idle(dt);
                 Crash8CarsTick(dt);
             }
             Crash8DamageTick();

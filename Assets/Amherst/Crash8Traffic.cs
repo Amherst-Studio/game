@@ -28,7 +28,16 @@ namespace Amherst
         readonly Crash8Car[] crash8Cars=new Crash8Car[Crash8Slots];
         PhysicsMaterial crash8Tyre,crash8Panel;
         float crash8Banked;
-        bool crash8NoParked,crash8Scripted; // probe only
+        bool crash8NoParked; // probe only
+        P1ProbeScope? p1Scripted;
+        bool crash8Scripted {
+            get=>p1Scripted.HasValue;
+            set{
+                if(value==crash8Scripted)return;
+                if(value)p1Scripted=P1ManualPhysics();
+                else{p1Scripted?.Dispose();p1Scripted=null;}
+            }
+        }
         int crash8Woken,crash8Rejoined,crash8Retired;
 
         void Crash8CarsBuild(){
@@ -169,14 +178,13 @@ namespace Amherst
                 body.angularVelocity=spin;
             }
         }
-        // While the player is out of the car or parked the chassis sleeps: keep the
-        // loose cars settling on the same 10 ms clock.
-        void Crash8Idle(float dt){
-            bool any=false;
-            for(int i=0;i<Crash8Slots;i++)if(crash8Cars[i]!=null&&crash8Cars[i].active&&!crash8Cars[i].body.IsSleeping())any=true;
-            if(!any&&!Rag10Loose||motoring){crash8Banked=0;return;}
-            crash8Banked+=Mathf.Min(dt,.066f);
-            while(crash8Banked>=Step){crash8Banked-=Step;Crash8CarsStep(false);Rag10PreStep();Physics.Simulate(Step);Rag10PostStep();}
+        bool P1LooseBodies(){
+            if(Rag10Loose)return true;
+            if(crash8Built)for(int i=0;i<Crash8Slots;i++){
+                var s=crash8Cars[i];
+                if(s!=null&&s.active&&!s.body.IsSleeping())return true;
+            }
+            return false;
         }
         // Contact from the player's side: remember the damage done to the other car.
         void Crash8Struck(Collider other){

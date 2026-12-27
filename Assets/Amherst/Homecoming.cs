@@ -133,7 +133,7 @@ namespace Amherst
             if(Keys!=null)Keys.onTextInput+=Listen;
             ready=true;
             Coop16Boot();
-            if(testing)StartCoroutine(lightCheck?CheckLight():DriveTest());
+            if(testing)StartCoroutine(lightCheck?CheckLight():P1DriveTests());
         }
         readonly System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection> warmed=new System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection>();
         const string AppearanceKey="amherst.appearance.v1";
@@ -152,7 +152,11 @@ namespace Amherst
             SaveHooks();
             PlayerPrefs.Save();
         }
-        void OnDestroy(){Coop16Dispose();Crash8Dispose();DisposeHooks();drops?.Dispose();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
+        IEnumerator P1DriveTests(){
+            try{yield return DriveTest();}
+            finally{crash8Scripted=false;}
+        }
+        void OnDestroy(){crash8Scripted=false;Coop16Dispose();Crash8Dispose();DisposeHooks();drops?.Dispose();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
         void OnApplicationQuit()=>Save();
         void OnApplicationFocus(bool active){if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){
@@ -248,8 +252,7 @@ namespace Amherst
             remaining=curved?guidePath.Remaining(next,player):Length(route,player,next);
             if(next==route.Count){cruise=false;speed=0;Arrive();}
         }
-        void Drive(float dt,float gas,float turn){
-            bool stop=Held(Key.Space)||handbrakeInput;
+        bool P1Guided(float dt,float gas,float turn,bool stop){
             if(gas!=0||turn!=0||stop)cruise=false;
             if(cruise){
                 float limit=street.type>=2?19:12;
@@ -266,9 +269,9 @@ namespace Amherst
                 float targetSpeed=Mathf.Min(limit,Mathf.Sqrt(remaining*9)+.5f);
                 braking=speed>targetSpeed+.31f||cap<.3f;
                 speed=Mathf.MoveTowards(speed,targetSpeed,(speed>targetSpeed?7:4.2f)*dt);
-                Advance(dt);return;
+                Advance(dt);return true;
             }
-            Motor(dt,gas,turn,stop);
+            return false;
         }
         void ToggleCar(){
             if(TriumphDoor())return;               // the motorcycle (TriumphRide.cs)
@@ -567,7 +570,10 @@ namespace Amherst
                 if(walking){
                     if(!inspecting)heading+=dt*2*((Held(Key.E)?1:0)-(Held(Key.Q)?1:0));
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
-                }else if(!crash8Scripted)Drive(dt,gas,turn);
+                }else if(!crash8Scripted){
+                    bool stop=Held(Key.Space)||handbrakeInput;
+                    if(!P1Guided(dt,gas,turn,stop))P1Drive(gas,turn,stop);
+                }
                 Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);Smooth19Begin();try{Pose(dt);Board18Doors();CameraHooks(dt);}finally{Smooth19End();}Move10After(dt);Board18Camera();
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
