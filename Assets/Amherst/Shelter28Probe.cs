@@ -658,7 +658,10 @@ namespace Amherst
             yield return Shelter28Wait(2);
             Shelter28Check(shelter28State.boards==shelter28PerLog,"coop: the guest's boards for both",$"boards={shelter28State.boards} a_log={shelter28PerLog} before={boards}");
             // Both place the same job.
-            if(host){shelter28State.boards=40;shelter28Version++;}
+            if(host){
+                yield return Shelter28Wait(2);                              // the guest has looked at the sawn boards first
+                shelter28State.boards=40;shelter28Version++;
+            }
             yield return Shelter28Go(site.Map(host?-.6f:.6f,1.7f),site.centre);
             yield return Shelter28Wait(2);
             yield return Shelter28Both();                                   // 32
@@ -677,13 +680,17 @@ namespace Amherst
                 yield return Shelter28Wait(2.5f);
                 Shelter28Check(shelter28Carry>=0,"coop: the guest carries as they leave","log="+shelter28Carry);
             }
+            int left=-1;
+            if(host){
+                // Noted before the guest's last step: their leaving may arrive together with it.
+                yield return Coop16Until(()=>shelter28State.logs.Exists(q=>q.by>0),90);
+                left=shelter28State.logs.Find(q=>q.by>0)?.id??-1;
+            }
             yield return Shelter28Both();                                   // 34
             if(host){
-                var log=shelter28State.logs.Find(q=>q.by>0);
-                int id=log==null?-1:log.id;
                 yield return Coop16Until(()=>coop16.Count==1,40);
                 yield return Shelter28Wait(1);
-                log=Shelter28FindLog(id);
+                var log=Shelter28FindLog(left);
                 Shelter28Check(log!=null&&log.by<0&&(new Vector2(log.x,log.z)-spot).magnitude<2,"coop: a leaver's log lies where they stood",
                     log==null?"gone":FormattableString.Invariant($"by={log.by} metres={(new Vector2(log.x,log.z)-spot).magnitude:F1}"));
                 // A trunk left lying for the one who joins late.
