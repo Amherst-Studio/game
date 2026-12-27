@@ -225,6 +225,7 @@ namespace Amherst
             if(walking&&!factions28NetWalking)factions28NetOutAt=now;
             factions28NetWalking=walking;
             w.foot=Feet13&&!aboard14&&!Coop16Riding;
+            w.saddle=TriumphRiding&&TriumphSpeed<Factions28Brawl.Saddle;
             w.armed=w.foot&&(street13Bat||Knife20Drawn||Guns27Out);
             w.busy=Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy||aboard14||Coop16Riding;
             w.held=Factions28NetHeld;
@@ -249,6 +250,7 @@ namespace Amherst
             bool fresh=now-factions28NetToldAt[p]<1.5f;
             int bits=fresh?factions28NetBits[p]:0;
             w.foot=(g.flags&F16Walking)!=0&&(g.flags&F16Riding)==0;
+            w.saddle=(g.flags&F16Triumph)!=0&&Mathf.Abs(g.speed)<Factions28Brawl.Saddle;
             w.armed=w.foot&&((g.flags&F16Knife)!=0||(bits&(Factions28Wire.Bat|Factions28Wire.Knife))!=0);
             w.busy=(g.flags&(Rage27Occupied|F16Riding))!=0||g.loan>=0||g.race>=0;
             w.held=(bits&Factions28Wire.Held)!=0;

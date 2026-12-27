@@ -22,6 +22,7 @@ namespace Amherst
         sealed class Faction28Who {                 // one player. Fight and co-op fill it before each rules step
             public bool here,foot,armed,busy,held,down,outward,leavingCar,braking,chased,immune;
             //          busy: mission, race, passenger.  held: menu, window, phone.  immune: 15 s after a teleport
+            public bool saddle;                     // on the motorcycle and all but stopped: in reach as on foot
             public Vector2 map,vel;public float heading,health,speed;
         }
         sealed class Faction28Mood {                // one per yard and player. The rules write it

@@ -27,7 +27,7 @@ namespace Amherst
             public const float HurtUnder=25;
             public const int Attackers=3,AttackersHurt=2,Join=5,Lying=3;
             public const float Down=12,Fall=4;
-            public const float Run=3.3f,Walk=1.4f;
+            public const float Run=3.3f,Walk=1.4f,Saddle=1.5f;          // m/s: a slower rider is hit like anybody on foot
             public const float PistolNear=9,PistolFar=16,PistolMost=90,Draw=1,ShotEvery=1.2f,Pause=6,ChanceNear=.3f,ChanceFar=.08f;
             public const int Shots=5;
 
@@ -359,11 +359,11 @@ namespace Amherst
             for(int b=0;b<factions28Bikes.Length;b++){
                 var bike=factions28Bikes[b];
                 if(bike.fallen||Factions28FightOutside(bike.map,1)>1)continue;
-                // The bike's own box along the car's two axes, and a little: its collider stops the car at its side.
+                // The bike's own box along the car's two axes, and 8 cm: its collider stops the car at its side.
                 var rel=bike.map-shellMap;var nose=Direction(bike.yaw);
                 float along=Mathf.Abs(Vector2.Dot(nose,shellForward)),across=Mathf.Abs(Vector2.Dot(nose,right));
-                if(Mathf.Abs(Vector2.Dot(rel,shellForward))>shellLength*.5f+1.1f*along+.3f*across+.3f||
-                    Mathf.Abs(Vector2.Dot(rel,right))>shellWidth*.5f+1.1f*across+.3f*along+.3f)continue;
+                if(Mathf.Abs(Vector2.Dot(rel,shellForward))>shellLength*.5f+1.1f*along+.3f*across+.08f||
+                    Mathf.Abs(Vector2.Dot(rel,right))>shellWidth*.5f+1.1f*across+.3f*along+.08f)continue;
                 int h=(factions28FightHead+32-8)%32;          // about a quarter second ago
                 if(Mathf.Abs(speed)<1&&factions28FightWent[h].sqrMagnitude<1)continue;
                 Factions28FightTopple(b,Faction28Hit.Car,Factions28FightFault(bike.map));
@@ -692,6 +692,7 @@ namespace Amherst
         void Factions28FightAct(int i,float dt){
             var m=factions28Members[i];var s=factions28Fighters[i];
             int p=m.target;var w=factions28Who[p];float now=factions28FightNow;
+            bool afoot=w.foot||w.saddle;                              // within reach of a fist
             var to=w.map-m.map;float d=to.magnitude;
             if(Vector2.Dot(-to,Direction(Factions28FightFacing(p)))>0)s.frontAt=now;
             s.cool-=dt;s.stagger-=dt;
@@ -699,7 +700,7 @@ namespace Amherst
             // A swing that was begun is finished.
             if(s.wind>0){
                 s.wind-=dt;
-                if(s.wind<=0&&w.foot&&!w.down&&!factions28FightKnocked[p]&&d<Factions28Brawl.Reach){
+                if(s.wind<=0&&afoot&&!w.down&&!factions28FightKnocked[p]&&d<Factions28Brawl.Reach){
                     Factions28FightHit(p,Factions28Brawl.Blow(Factions28FightBat(i),w.armed,now-factions28FightStruckAt[p]<Factions28Brawl.FighterFor));
                     Street13Thump(w.map);
                 }
@@ -736,8 +737,11 @@ namespace Amherst
                 if((spot-m.map).sqrMagnitude<.5f)m.pose=Life21Pose.Crouch;
                 return;
             }
-            if(!w.foot){Factions28FightAtCar(i,d,dt);return;}
+            if(!afoot){Factions28FightAtCar(i,d,dt);return;}
             if(m.role==Faction28Role.Attack){
+                // A rider who sits it out is pulled off, as a driver is pulled out.
+                if(w.saddle&&s.rank==0&&d<Factions28Brawl.Reach&&factions28FightStand[p]>3&&factions28FightPullIn[p]<=0)
+                    Factions28FightPull(p);
                 var goal=Factions28FightPlace(i,p);
                 Factions28FightStep(m,goal,d>Factions28Brawl.Close+.15f||(goal-m.map).sqrMagnitude>.09f?Factions28Brawl.Run:0,dt);
                 if(s.wind<=0&&s.cool<=0&&s.stagger<=0&&d<Factions28Brawl.StartReach&&!w.down&&!factions28FightKnocked[p]
@@ -868,20 +872,23 @@ namespace Amherst
             m.role=Faction28Role.Attack;
             Factions28FightStep(m,goal,Factions28FightPace(m.map,goal),dt);
             if((door-m.map).sqrMagnitude>.6f*.6f)return;
-            if(stood>3&&s.rank==0&&factions28FightPullIn[p]<=0){
-                bool pulled=true;
-                if(p==Factions28Me&&!coop16ServerOn)pulled=Factions28FightOutOfCar();
-                else Factions28NetPulled(p);
-                factions28FightPullIn[p]=pulled?10:1;
-                return;
-            }
+            if(stood>3&&s.rank==0&&factions28FightPullIn[p]<=0){Factions28FightPull(p);return;}
             if((s.thump-=dt)>0)return;
             s.thump=1.4f;m.swing++;
             Factions28FightHit(p,Factions28Brawl.PlayerThump/Street13Tough);
             Street13Thump(w.map);
         }
+        // Out of the car, or off the motorcycle. A guest is told, and does it on their own machine.
+        void Factions28FightPull(int p){
+            bool pulled=true;
+            if(p==Factions28Me&&!coop16ServerOn)pulled=Factions28FightOutOfCar();
+            else Factions28NetPulled(p);
+            factions28FightPullIn[p]=pulled?10:1;
+        }
         // As the road-rage driver does it (Rage27Outside).
         bool Factions28FightOutOfCar(){
+            // A rider counts as walking to the rest of the game: the motorcycle comes first.
+            if(TriumphRiding)return TriumphSpeed<Factions28Brawl.Saddle&&TriumphDismount();
             if(walking||Board18Busy||inspecting||aboard14||Mathf.Abs(speed)>Rage27Still)return false;
             var dir=Direction(heading);
             var door=player-Life21Right(dir)*Rage27ExitSide;

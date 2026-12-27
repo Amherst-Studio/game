@@ -476,13 +476,13 @@ namespace Amherst
             float r=degrees*Mathf.Deg2Rad,c=Mathf.Cos(r),s=Mathf.Sin(r);
             return new Vector2(v.x*c-v.y*s,v.x*s+v.y*c);
         }
-        // A step that ends within half a metre of a player on foot only ever leads away from them.
+        // A step that ends within half a metre of a player on foot only ever leads away from them; .8 m of a rider.
         bool Factions28Treads(Vector2 from,Vector2 to){
             for(int p=0;p<Factions28Seats;p++){
                 var w=factions28Who[p];
-                if(!w.here||!w.foot||w.down)continue;
+                if(!w.here||!w.foot&&!w.saddle||w.down)continue;
                 float near=(to-w.map).sqrMagnitude;
-                if(near<.25f&&near<(from-w.map).sqrMagnitude)return true;
+                if(near<(w.saddle?.64f:.25f)&&near<(from-w.map).sqrMagnitude)return true;
             }
             return false;
         }
