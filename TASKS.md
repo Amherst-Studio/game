@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| Resolve wallet conflicts in #72 and #93 | Codex | `Assets/Amherst/Shops15.cs`, `Assets/Amherst/Shops15Menu.cs`, `Assets/Amherst/I3Menu.cs.meta`, `Assets/Amherst/UI/Resources/Homes16Menu.uxml.meta`, `Assets/Amherst/UI/Resources/Homes16MenuStyles.uss.meta`, `Assets/Amherst/UI/Resources/Shops15Menu.uxml.meta`, `Assets/Amherst/UI/Resources/Shops15MenuStyles.uss.meta`, `Assets/Amherst/UI/Resources/Skills16Page.uxml.meta`, `Assets/Amherst/UI/Resources/Skills16PageStyles.uss.meta` | In progress |
 
 ## Grok-Build
 
