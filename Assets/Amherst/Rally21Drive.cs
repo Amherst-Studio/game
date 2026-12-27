@@ -152,6 +152,14 @@ namespace Amherst
         readonly Rally21Ground[] groundDrive21=new Rally21Ground[4];
         bool UnderDrive21(Vector3 at,out Drive10Surface surface){
             surface=Drive10Surface.Gravel;
+#if AMHERST_TESTS
+            // The probe lays a soil on a straight paved road, the same stretch for every surface.
+            if(Dirt29.Soil!=Rally21Soil.None){
+                underDrive21=new Rally21Ground{soil=Dirt29.Soil,loose=.4f,stage=-2};
+                if(Dirt29.Soil==Rally21Soil.Mud)surface=Drive10Surface.Mud;
+                return true;
+            }
+#endif
             if(!Rally21.On||!town.Rally21Drawn(new Vector2(at.x,-at.z),out underDrive21)){underDrive21=default;underDrive21.stage=-1;return false;}
             if(underDrive21.soil==Rally21Soil.Mud)surface=Drive10Surface.Mud;
             return true;
@@ -170,6 +178,13 @@ namespace Amherst
                 var s=Rally21.Surface(knob?Body21:-1,under.soil,loose,drive10Wetness);
                 grip=s.grip;peak=s.peak;shape=s.shape;rolling=s.rolling+.01f*rut;plough=s.plough+.06f*rut;tail=s.tail;
                 if(knob)grip*=Mathf.Clamp(1.03f-.0022f*v,.94f,1.03f);
+#if AMHERST_TESTS
+            }else if(under.stage==-2){
+                groundDrive21[i].stage=-1;
+                var s=Rally21.Surface(knob?Body21:-1,under.soil,under.loose,drive10Wetness);
+                grip=s.grip;peak=s.peak;shape=s.shape;rolling=s.rolling;plough=s.plough;tail=s.tail;
+                if(knob)grip*=Mathf.Clamp(1.03f-.0022f*v,.94f,1.03f);
+#endif
             }else if(knob){
                 Tyre.Knob((Ground)(int)w.surface,drive10Wetness,loose,v,out grip,out peak,out shape,out rolling,out plough);
                 tail=w.surface==Drive10Surface.Asphalt?.22f:w.surface==Drive10Surface.Mud?.02f:Mathf.Lerp(.12f,.04f,loose);
@@ -179,6 +194,9 @@ namespace Amherst
         // The earth in front of a wheel that slides sideways or is slowed pushes back.
         void PloughDrive21(float plough,in Drive10Wheel w,float radius,Vector3 forward,Vector3 right,Vector3 at,float height){
             float skid=Mathf.Max(0,Mathf.Abs(w.vx)-Mathf.Abs(w.omega)*radius)*Mathf.Sign(w.vx);
+#if AMHERST_TESTS
+            Dirt29.Plough(chassis.linearVelocity,forward*(-plough*w.load*Mathf.Clamp(skid/5,-1,1))+right*(-plough*w.load*Mathf.Clamp(w.vy/5,-1,1)));
+#endif
             chassis.AddForceAtPosition(forward*(-plough*w.load*Mathf.Clamp(skid/5,-1,1)),at);
             chassis.AddForceAtPosition(right*(-plough*w.load*Mathf.Clamp(w.vy/5,-1,1)),at+chassis.rotation*Vector3.up*height);
         }
