@@ -44,20 +44,110 @@ namespace Amherst
             Street13Thump(player);
         }
 
+        // A man with cropped hair, so that nothing shows through the cap, and not the player's own body.
+        internal int Mugger20Body(){
+            var all=people20.source.people;
+            for(int i=0;i<all.Length;i++)if(all[i].prefab.name=="Jorge")return i;
+            return People20Body(1,false);
+        }
+        // The navy outfit (the last on each sheet) is the only one dark from collar to shoes.
+        static void Mugger20Dress(CastRig cr){
+            var looks=cr.person.looks;
+            if(looks==null||looks.Length==0||cr.person.skin.sharedMaterial==looks[looks.Length-1])return;
+            cr.person.Wear(looks.Length-1);
+            Mugger20Hair(cr,false);      // under the cap
+        }
+        static void Mugger20Hair(CastRig cr,bool on){
+            foreach(var part in cr.body.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if(part.name.EndsWith("_hair",StringComparison.Ordinal))part.enabled=on;
+        }
+        // A knit cap: a smooth dome over the vertices that follow the head, 12 mm outside the skull and hair,
+        // down to the brow in front, over the tops of the ears, and to the nape behind. In the head bone's space.
+        static Mesh Mugger20BuildCap(CastRig cr){
+            var skin=cr.person.skin;var shared=skin.sharedMesh;var head=cr.head;var body=cr.body;
+            var bones=skin.bones;var binds=shared.bindposes;var vertices=shared.vertices;var weights=shared.boneWeights;
+            var toWorld=new Matrix4x4[bones.Length];var follows=new bool[bones.Length];
+            for(int i=0;i<bones.Length;i++){
+                if(bones[i]==null)continue;
+                follows[i]=bones[i]==head||bones[i].IsChildOf(head);
+                if(follows[i])toWorld[i]=bones[i].localToWorldMatrix*binds[i];
+            }
+            var points=new List<Vector3>(8192);                    // right, up and forward of the head bone
+            float top=0;
+            for(int i=0;i<vertices.Length;i++){
+                var w=weights[i];int bone=w.boneIndex0;
+                // A face has dozens of bones under the head: it is their sum that says whether a point goes with it.
+                float on=(follows[w.boneIndex0]?w.weight0:0)+(follows[w.boneIndex1]?w.weight1:0)
+                    +(follows[w.boneIndex2]?w.weight2:0)+(follows[w.boneIndex3]?w.weight3:0);
+                if(!follows[bone]||on<.5f)continue;
+                var d=toWorld[bone].MultiplyPoint3x4(vertices[i])-head.position;
+                var p=new Vector3(Vector3.Dot(d,body.right),Vector3.Dot(d,body.up),Vector3.Dot(d,body.forward));
+                points.Add(p);top=Mathf.Max(top,p.y);
+            }
+            var centre=new Vector3(0,top-.11f,0);
+            float low=float.MaxValue,high=float.MinValue;
+            foreach(var p in points)if(Mathf.Abs(p.y-centre.y-.03f)<.02f){low=Mathf.Min(low,p.z);high=Mathf.Max(high,p.z);}
+            if(high>low)centre.z=(low+high)*.5f;
+            for(int i=0;i<points.Count;i++)points[i]-=centre;
+            const int round=40,rings=12;
+            var radius=new float[rings+1,round];
+            Vector3 Toward(int ring,int step){
+                float turn=step*Mathf.PI*2/round;                                   // 0 is the face
+                float down=(98-28*Mathf.Cos(turn))*Mathf.Deg2Rad*ring/rings;        // from the crown to the rim
+                return new Vector3(Mathf.Sin(down)*Mathf.Sin(turn),Mathf.Cos(down),Mathf.Sin(down)*Mathf.Cos(turn));
+            }
+            for(int ring=0;ring<=rings;ring++)for(int step=0;step<round;step++){
+                var way=Toward(ring,step);float far=.085f;
+                foreach(var p in points){
+                    float along=Vector3.Dot(p,way);
+                    if(along>far&&along*along>.955f*p.sqrMagnitude)far=along;
+                }
+                radius[ring,step]=Mathf.Min(far,.135f);
+            }
+            // Smoothed without ever going inside what was measured.
+            for(int pass=0;pass<3;pass++){
+                var was=(float[,])radius.Clone();
+                for(int ring=1;ring<=rings;ring++)for(int step=0;step<round;step++)
+                    radius[ring,step]=Mathf.Max(was[ring,step],(was[ring-1,step]+was[Mathf.Min(rings,ring+1),step]
+                        +was[ring,(step+1)%round]+was[ring,(step+round-1)%round])*.25f);
+            }
+            var back=Quaternion.Inverse(head.rotation)*body.rotation;
+            var v=new List<Vector3>((rings+4)*round);var t=new List<int>((rings+4)*round*6);
+            void Ring(int ring,float out_){
+                for(int step=0;step<round;step++)v.Add(back*(centre+Toward(ring,step)*(radius[ring,step]+out_)));
+            }
+            for(int ring=0;ring<=rings;ring++)Ring(ring,.012f);
+            Ring(rings-2,.018f);Ring(rings,.018f);Ring(rings,.006f);                 // the folded-up band
+            int count=v.Count/round;
+            for(int r=0;r<count-1;r++){
+                if(r==rings)continue;                                               // the band starts its own strip
+                for(int step=0;step<round;step++){
+                    int a=r*round+step,b=r*round+(step+1)%round,c=a+round,d=b+round;
+                    t.Add(a);t.Add(c);t.Add(b);t.Add(b);t.Add(c);t.Add(d);
+                }
+            }
+#if AMHERST_TESTS
+            Debug.Log(FormattableString.Invariant($"AMHERST mugger20 cap: {points.Count} points of the head, top {top:0.000} m over its bone"));
+#endif
+            var mesh=new Mesh{name="mugger20 cap",vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+            mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
+            return mesh;
+        }
+
         // Pose the mugger's right arm (held forward, wind-up raised back, or stabbing lunge),
         // draw the dark hood over his head, and draw the folding knife in his right hand.
-        internal void Mugger20DrawCast(Street20Props props,int folk,int state,float windup,float lunge,bool down,Mesh hoodMesh,Material hoodMat){
+        internal void Mugger20DrawCast(Street20Props props,int folk,int state,float windup,float lunge,bool down,ref Mesh capMesh,Material capMat){
             if(events16Cast==null)return;
             Events16Rig rig=null;
             for(int i=0;i<events16Cast.Length;i++)if(events16Cast[i]!=null&&events16Cast[i].folk==folk){rig=events16Cast[i];break;}
             if(rig==null||rig.root==null||!rig.root.activeSelf)return;
             var root=rig.root.transform;
             if(rig.held is CastRig cr&&cr.body!=null){
-                // Dark hood over his head.
-                if(hoodMesh!=null&&hoodMat!=null){
-                    Vector3 headPos=cr.head!=null?cr.head.position:root.position+Vector3.up*1.62f;
-                    Quaternion headRot=cr.head!=null?cr.head.rotation:root.rotation;
-                    props.Put(hoodMesh,hoodMat,Matrix4x4.TRS(headPos,headRot,Vector3.one),cast:true);
+                // Dark clothes, and a knit cap fitted once to his own head.
+                Mugger20Dress(cr);
+                if(capMat!=null&&cr.head!=null){
+                    if(capMesh==null)capMesh=Mugger20BuildCap(cr);
+                    props.Put(capMesh,capMat,Matrix4x4.TRS(cr.head.position,cr.head.rotation,Vector3.one),cast:true);
                 }
                 // Right arm pose + knife held forward (unless already down/looted).
                 if(!down&&cr.right!=null&&cr.right.upper!=null&&cr.right.lower!=null&&cr.right.wrist!=null){
@@ -162,10 +252,9 @@ namespace Amherst
         void Mugger20MakeAssets(){
             mugger20HoodMat=Valley.NewMaterial("Lit");
             if(mugger20HoodMat!=null){
-                mugger20HoodMat.SetColor("_BaseColor",new Color(.05f,.055f,.07f));
-                mugger20HoodMat.SetFloat("_Smoothness",.12f);
+                mugger20HoodMat.SetColor("_BaseColor",new Color(.025f,.028f,.036f));
+                mugger20HoodMat.SetFloat("_Smoothness",.08f);
             }
-            mugger20HoodMesh=Mugger20BuildHoodMesh();
             mugger20StepClip=Mugger20MakeStepClip();
             var go=new GameObject("Mugger20 steps");
             go.transform.SetParent(transform,false);
@@ -180,19 +269,6 @@ namespace Amherst
             Events16DropMesh(ref mugger20HoodMesh);
             if(mugger20StepClip){Object.Destroy(mugger20StepClip);mugger20StepClip=null;}
             if(mugger20StepSrc){Object.Destroy(mugger20StepSrc.gameObject);mugger20StepSrc=null;}
-        }
-
-        // Dark pullover hood shell framing the head, open at the face (+Z).
-        static Mesh Mugger20BuildHoodMesh(){
-            var v=new List<Vector3>(128);
-            var t=new List<int>(240);
-            // Crown & back drape wrapping around head without blocking face.
-            Events16BoxAdd(v,t,new Vector3(-.125f,.085f,-.145f),new Vector3(.125f,.215f,.115f));  // hood top
-            Events16BoxAdd(v,t,new Vector3(-.125f,-.11f,-.155f),new Vector3(.125f,.18f,-.055f));  // back cowl
-            Events16BoxAdd(v,t,new Vector3(-.13f,-.09f,-.07f),new Vector3(-.085f,.16f,.095f));    // left cheek flap
-            Events16BoxAdd(v,t,new Vector3(.085f,-.09f,-.07f),new Vector3(.13f,.16f,.095f));      // right cheek flap
-            Events16BoxAdd(v,t,new Vector3(-.135f,-.13f,-.14f),new Vector3(.135f,-.06f,.06f));    // collar fold
-            return Events16Finish("events20 mugger hood",v,t);
         }
 
         static AudioClip Mugger20MakeStepClip(){
@@ -332,7 +408,6 @@ namespace Amherst
         bool Mugger20IsAsking()=>events16LiveOn&&events16Kind==Events20Mugger&&mugger20State==Mugger20Holdup;
 
         string Mugger20NearText(){
-            if(mugger20State==Mugger20Holdup)return "Wallet and phone.";
             if(mugger20State==Mugger20Down&&!mugger20DropTaken)
                 return mugger20DropIsKnife?"E Pick up knife":Mugger20DropCashPrompt;
             return "";
@@ -560,7 +635,7 @@ namespace Amherst
                         events16Ask0="Hand it over";
                         events16Ask1="Refuse";
                         events16Ask2="";
-                        events16GoalLine="Wallet and phone.";
+                        events16GoalLine="";
                         Events20BubbleSay(mugger20Folk,"Wallet and phone.",Mugger20HoldupTime);
                     }
                     break;
@@ -663,7 +738,7 @@ namespace Amherst
             if(!events16LiveOn||events16Kind!=Events20Mugger||events16Game==null)return;
             if(mugger20Folk>=0&&events16Folk[mugger20Folk].on){
                 events16Game.Mugger20DrawCast(events20Props,mugger20Folk,mugger20State,mugger20Windup,mugger20Lunge,
-                    events16Folk[mugger20Folk].down,mugger20HoodMesh,mugger20HoodMat);
+                    events16Folk[mugger20Folk].down,ref mugger20HoodMesh,mugger20HoodMat);
             }
             if(mugger20State==Mugger20Down&&!mugger20DropTaken){
                 var at=data.World(mugger20DropAt,events16Game.TownView!=null?events16Game.TownView.WalkLift(mugger20DropAt)+.04f:.04f);

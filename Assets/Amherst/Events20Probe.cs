@@ -9,6 +9,7 @@ using UnityEngine.InputSystem;
 // every kind starts, both/all outcomes, ignored endings, police stars suppression,
 // co-op guest suppression, 12-figure cap & 1-per-frame build, signs & meshes,
 // 1-hour repeat cooldown, and that figures are never inside walls or vehicle lanes.
+// -events20Only pictures|mugger runs that part alone (the whole probe takes ten minutes).
 namespace Amherst
 {
     [DefaultExecutionOrder(142)]
@@ -60,6 +61,12 @@ namespace Amherst
             host.Events16SetRep(0);
             host.Events20ResetHistory();
 
+            var args=Environment.GetCommandLineArgs();
+            int onlyAt=Array.IndexOf(args,"-events20Only");
+            string only=onlyAt>=0&&onlyAt+1<args.Length?args[onlyAt+1]:"";
+            if(only=="pictures")yield return ProbePictures(game,host,Line);
+            else if(only=="mugger")yield return ProbeMuggerAndKnife(game,host,Line);
+            else{
             // Static & data checks.
             Line(Events16Host.Events20KindCount==10&&Events16Host.Events20TotalKinds==20,"ten new kinds",Events16Host.Events20KindCount+" "+Events16Host.Events20TotalKinds);
             Line(Events16Host.Events20Causes.Length>=8,"at least eight protest causes",Events16Host.Events20Causes.Length+" 8");
@@ -101,6 +108,8 @@ namespace Amherst
             yield return ProbeCoopGuest(game,host,Line);
             yield return ProbePictures(game,host,Line);
             yield return ProbeLeaks(host,Line);
+
+            }
 
             Line(fails==0,"summary",fails+" 0");
             Debug.Log($"AMHERST events20 probe done: {fails} failed");
@@ -249,19 +258,29 @@ namespace Amherst
             bool found=game.Events20ProbeWheel(out var stand,out var wheel);
             line(found,"a parked car to slash",(found?1:0)+" 1");
             if(found){
+                // The whole car from the slashed side, the same view before and after, the player out of the way.
+                var outward=(stand-wheel).normalized;var along=new Vector2(-outward.y,outward.x);
+                game.Events20ProbeCar(wheel,out var car,out var lay);
+                // Over the kerb and down onto that wheel.
+                var eye=wheel+outward*2.7f+along*.5f;var clear=car+along*9f+outward*1.5f;
+                game.Pad16JumpTo(clear,0);game.Events16OnFoot();game.Mugger20DismissOffer();
+                yield return ProbeWait(1.5f);
+                yield return ProbeLook(game,"tire_before",eye,1.35f,wheel,.3f);
                 game.Pad16JumpTo(stand,WorldData.Heading(wheel-stand));game.Events16OnFoot();
                 game.Knife20SetDrawn(true);
                 yield return ProbeWait(.8f);
-                var outward=(stand-wheel).normalized;var along=new Vector2(-outward.y,outward.x);
-                var eye=wheel+outward*2.4f+along*1.8f;
-                yield return ProbeLook(game,"tire_before",eye,1.1f,wheel,.35f);
                 int before=game.knife20FlatsDone;
                 game.Events20CastClear();game.Events20CastTap(Key.Z);
                 yield return null;
                 game.Events20CastClear();
                 yield return ProbeWait(1.2f);
                 line(game.knife20FlatsDone>before,"Z beside a wheel flattens it",game.knife20FlatsDone+" "+before);
-                yield return ProbeLook(game,"tire_slashed",eye,1.1f,wheel,.35f);
+                game.Events20ProbeCar(wheel,out _,out var now);
+                line(now.y<lay.y-.005f,"the car sinks on the cut wheel",(lay.y-now.y).ToString("0.000"));
+                game.Knife20SetDrawn(false);
+                game.Pad16JumpTo(clear,0);game.Events16OnFoot();game.Mugger20DismissOffer();
+                yield return ProbeWait(1.5f);
+                yield return ProbeLook(game,"tire_slashed",eye,1.35f,wheel,.3f);
             }
             game.Knife20SetDrawn(false);game.Knife20SetOwned(false);
         }
@@ -599,10 +618,9 @@ namespace Amherst
                 "mugger live director start",(eligLive?1:0)+" "+(liveBegan?1:0)+" "+(host.Events16JoinedNow?1:0)+" "+host.Mugger20StateNow);
             host.Mugger20ProbeSnapToHoldup(game);
             yield return null;yield return null;
-            Shops15Host.Mugger20SetNearForProbe(0);
-            yield return null;
-            line(Shops15Host.Events16ShopWantsE&&host.Mugger20StateNow==Events16Host.Mugger20Holdup&&host.Events16NearNow=="Wallet and phone.",
-                "mugger holdup prompt beside shop",host.Mugger20StateNow+" '"+host.Events16NearNow+"'");
+            Shops15Host.Mugger20SetNearForProbe(0);           // the shop looks again next frame, so judge now
+            line(Shops15Host.Events16ShopWantsE&&host.Mugger20StateNow==Events16Host.Mugger20Holdup&&host.Events16Asking&&host.Events16NearNow=="",
+                "mugger holdup choice beside shop, said once",(Shops15Host.Events16ShopWantsE?1:0)+" "+host.Mugger20StateNow+" '"+host.Events16NearNow+"'");
 
             // Drive real Key.E while a shop wants E.
             game.Events20CastClear();
@@ -777,7 +795,7 @@ namespace Amherst
             var toLoss=(host.Mugger20FolkPos-game.Events16Player).normalized;
             game.Pad16JumpTo(host.Mugger20FolkPos-toLoss*1.1f,WorldData.Heading(toLoss));
             yield return null;
-            game.Mugger20SetHealth(15f);
+            game.Mugger20SetHealth(5f);
             host.Mugger20ProbeStartWindup();
             float lossWait=events20ProbeClock;
             while(host.Events16Active&&events20ProbeClock-lossWait<.8f)yield return null;
@@ -826,10 +844,15 @@ namespace Amherst
             game.StreetSetStars(0);
             int bursts0=game.knife20RedBursts;
             bool slashedInnocent=game.Knife20ProbeSlashFolk(false,out bool downA,out int starsInnocent);
+            // The witness the probe puts 8 m off may first have to phone it in (Heat21): wait for that.
+            for(float t=events20ProbeClock;game.StreetStars<2&&events20ProbeClock-t<9f;)yield return null;
+            starsInnocent=game.StreetStars;
             line(slashedInnocent&&downA&&starsInnocent==2&&game.knife20RedBursts>bursts0,
                 "knife armed attack stars",(slashedInnocent?1:0)+" "+starsInnocent+" "+(downA?1:0)+" "+(game.knife20RedBursts-bursts0));
             game.StreetSetStars(0);
             bool slashedAttacker=game.Knife20ProbeSlashFolk(true,out bool downB,out int starsAttacker);
+            yield return ProbeWait(8f);
+            starsAttacker=game.StreetStars;
             line(slashedAttacker&&downB&&starsAttacker==0,
                 "knife self defence no stars",(slashedAttacker?1:0)+" "+starsAttacker+" "+(downB?1:0));
             game.StreetSetStars(0);
@@ -908,12 +931,23 @@ namespace Amherst
         internal void Events20CastTap(Key key)=>castTaps.Add(key);
         internal Vector3 Events20ProbeAt(Vector2 map,float high)=>data.World(map,town.WalkLift(map)+high);
         internal void Events20ProbeView(bool first){onFootView=first;gaze=pitch=0;}
+        // The kerbside car whose wheel that is: its middle, and where that corner of its body is in the world.
+        internal void Events20ProbeCar(Vector2 wheel,out Vector2 car,out Vector3 corner){
+            car=wheel;corner=default;float best=float.MaxValue;
+            foreach(var s in parkedNear){
+                float d=(s.map-wheel).sqrMagnitude;if(d>=best)continue;
+                best=d;car=s.map;
+                var right=new Vector2(-s.forward.y,s.forward.x);
+                float side=Vector2.Dot(wheel-s.map,right)>0?1:-1;
+                corner=s.pose.MultiplyPoint3x4(new Vector3(side*s.width*.46f,0,s.length*.33f));
+            }
+        }
         // Where to stand beside the front wheel of the nearest parked car, and where that wheel is.
         internal bool Events20ProbeWheel(out Vector2 stand,out Vector2 wheel){
             stand=wheel=default;float best=float.MaxValue;
             foreach(var s in parkedNear){
                 float d=(s.map-player).sqrMagnitude;if(d>=best)continue;
-                var right=new Vector2(s.forward.y,-s.forward.x);
+                var right=new Vector2(-s.forward.y,s.forward.x);
                 foreach(float side in new[]{1f,-1f}){
                     var w=s.map+s.forward*(s.length*.33f)+right*(s.width*.46f*side);
                     var at=w+right*(.85f*side);
