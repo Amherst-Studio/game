@@ -226,7 +226,8 @@ namespace Amherst
             if(live[i]==null||!live[i].ready)yield break;
             // Beside its street, at the real widths: off the carriageway, and a street within reach. A road's width is half of it.
             bool near=game.RoadNear(doors[i][d],out var road);
-            Check(near&&road.distance>road.width+.3f&&road.distance<road.width+40,"door beside its street "+book.rooms[i].name+" "+d,
+            // The tower stands in the middle of the campus: its doors open on the quad, about 100 m from any street.
+            Check(near&&road.distance>road.width+.3f&&road.distance<road.width+(book.rooms[i].lift?120:40),"door beside its street "+book.rooms[i].name+" "+d,
                 near?$"{road.distance-road.width:F1} m off the kerb of '{road.name}', half width {road.width:F1}":"no street near");
             // A way up of some length: the check is nothing if the walk begins at the door.
             var start=game.Rooms19Player;
