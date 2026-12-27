@@ -432,7 +432,7 @@ namespace Amherst {
             }
             foreach(int i in list){
                 var b=set.buildings[i];
-                if(b.cell!=tile.cell)continue;
+                if(b.cell!=tile.cell||b.left)continue;
                 tile.houses.Add(new WorldData.Footprint{center=(b.lo+b.hi)*.5f,half=(b.hi-b.lo)*.5f,cos=1,sin=0,poly=b.ring});
             }
         }
@@ -773,6 +773,7 @@ namespace Amherst {
         internal Vector2 lo,hi;
         internal Vector2Int cell;
         internal float datum=float.NaN;
+        internal bool left;                 // left out: the woods shelter stands here (Shelter28Kit.cs)
         internal FabricBuilding(){}
         internal FabricBuilding(Vector2[] points){ring=points;Box();}
         internal void Box(){
@@ -913,6 +914,7 @@ namespace Amherst {
                             for(int u=-1;u<=1;u++)for(int v=-1;v<=1;v++)anchors.Add(key+new Vector2Int(u,v));
                         }
                         b.Box();
+                        b.left=Shelter28Site.Stands((b.lo+b.hi)*.5f);
                         var lo=WorldData.Cell(b.lo-Vector2.one*24);var hi=WorldData.Cell(b.hi+Vector2.one*24);
                         for(int x=lo.x;x<=hi.x;x++)for(int y=lo.y;y<=hi.y;y++){
                             var key=new Vector2Int(x,y);
@@ -1030,6 +1032,11 @@ namespace Amherst {
                 for(int run=0;run<runs[s];run++){
                     int building=BitConverter.ToUInt16(raw,table+run*8),rv=BitConverter.ToUInt16(raw,table+run*8+2),ri=BitConverter.ToInt32(raw,table+run*8+4);
                     float ground=datum[building];
+                    if(set.buildings[cell.first+building].left){        // no shell: flat triangles, nothing to see or hit
+                        for(int i=0;i<ri;i++,k++)outIndex[index++]=(uint)vertex;
+                        for(int i=0;i<rv;i++,v++)outVerts[vertex++]=default;
+                        continue;
+                    }
                     int paneFrom=index;
                     bool walked=near&&(set.slots[built.slots[s]]=="wood"||set.slots[built.slots[s]]=="stone");
                     for(int i=0;i<ri;i++,k++)outIndex[index++]=(uint)(vertex+BitConverter.ToUInt16(raw,idx+k*2));
@@ -1065,6 +1072,7 @@ namespace Amherst {
                 var centre=new Vector2(key.x*144+72,key.y*144+72);
                 var ranks=new Dictionary<int,List<byte>>();
                 for(int i=0;i<np;i++){
+                    if(set.buildings[cell.first+BitConverter.ToUInt16(raw,bld+i*2)].left)continue;
                     var at=new Vector3(centre.x+BitConverter.ToInt16(raw,x+i*2)*step,
                         datum[BitConverter.ToUInt16(raw,bld+i*2)]+BitConverter.ToInt16(raw,y+i*2)*step,
                         -centre.y+BitConverter.ToInt16(raw,z+i*2)*step);

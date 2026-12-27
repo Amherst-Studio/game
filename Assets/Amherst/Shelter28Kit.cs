@@ -42,7 +42,10 @@ namespace Amherst {
     // +X to the right seen from outside.
     internal struct Shelter28Site{
         internal const float Half=3.45f,Deep=4.2f,StepHalf=1.5f,StepOut=.75f;
-        internal const float MapX=-863.1f,MapY=3523.4f,Axis=20;      // the long side, degrees east of north
+        // The middle of the surveyed footprint the game used to draw as a closed house, and its long side in
+        // degrees east of north. The owner's map point is 4 m north, at one corner of it.
+        internal const float MapX=-862.84f,MapY=3527.83f,Axis=18.8f;
+        internal static bool Stands(Vector2 footprint)=>(footprint-new Vector2(MapX,MapY)).sqrMagnitude<2.25f;
         internal Vector3 origin;
         internal Quaternion turn;
         internal Vector2 centre;                                    // map space

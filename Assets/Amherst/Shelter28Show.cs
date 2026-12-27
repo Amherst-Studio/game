@@ -274,8 +274,8 @@ namespace Amherst {
             float w=Hud.W,h=Hud.H;
             if(shelter28Goal.Length>0){
                 var size=Hud.Measure(shelter28Goal,15,true);
-                layer.Block(w*.5f-size.x*.5f-14,18,size.x+28,30,4,shade);
-                layer.Word(shelter28Goal,w*.5f-size.x*.5f,18,size.x+4,30,15,milk,"heavy");
+                layer.Block(w*.5f-size.x*.5f-14,66,size.x+28,30,4,shade);
+                layer.Word(shelter28Goal,w*.5f-size.x*.5f,66,size.x+4,30,15,milk,"heavy");
             }
             if(shelter28Prompt.Length>0){
                 var size=Hud.Measure(shelter28Prompt,18,true);

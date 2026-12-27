@@ -124,6 +124,7 @@ namespace Amherst
         IEnumerator Shelter28Probe(){
             InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
             var host=Pad16.Host;
+            host.Swim21PadOwn();                    // the pad's own probe must not start and drive too
             host.pad16Probe=true;
             shelter28Pad=InputSystem.AddDevice<Gamepad>();
             host.pad16Virtual=shelter28Pad;
