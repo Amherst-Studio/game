@@ -245,7 +245,7 @@ namespace Amherst
                     float x=r.Fixed32(100,Coop16Edge),y=r.Fixed32(100,Coop16Edge);
                     c.at=new Vector3(x,0,y);c.yaw=r.Fixed16(10000);c.speed=r.Byte()*.1f;
                 }
-                if(!r.Ok||c.type>=Valley.CarLength.Length||c.color>=12||c.road>=data.roads.Length||data.roads[c.road].points.Length<2){r.Ok=false;return;}
+                if(!r.Ok||c.type>=Cars18.Loaded||c.color>=12||c.road>=data.roads.Length||data.roads[c.road].points.Length<2){r.Ok=false;return;}
                 if((c.flags&2)==0){
                     if(!coop16CarTracks.TryGetValue(c.uid,out var track)){
                         coop16CarTracks[c.uid]=track=coop16Spare.Count>0?coop16Spare.Pop():new Coop16Track();

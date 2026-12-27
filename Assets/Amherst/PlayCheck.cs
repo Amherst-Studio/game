@@ -162,6 +162,8 @@ namespace Amherst
             "-echo17Probe",
             "-events16Probe",
             "-heat21Probe",
+            "-live23Probe",
+            "-rally21Probe",
             "-homes16Probe",
             "-hoops21Probe",
             "-market15Probe",

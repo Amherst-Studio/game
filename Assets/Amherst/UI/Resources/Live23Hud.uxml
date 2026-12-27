@@ -1,0 +1,44 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Live23Hud.uss" />
+    <ui:VisualElement name="live" picking-mode="Ignore">
+        <ui:VisualElement name="run" picking-mode="Ignore">
+            <ui:Label name="place" class="box" />
+            <ui:Label name="lap" class="box" />
+            <ui:Label name="gap" />
+        </ui:VisualElement>
+        <ui:VisualElement name="lamps">
+            <ui:VisualElement name="lamp-0" class="lamp" />
+            <ui:VisualElement name="lamp-1" class="lamp" />
+            <ui:VisualElement name="lamp-2" class="lamp" />
+            <ui:VisualElement name="lamp-3" class="lamp" />
+            <ui:VisualElement name="lamp-4" class="lamp" />
+        </ui:VisualElement>
+        <ui:Label name="go" text="GO" />
+        <ui:Label name="name-a" class="name" />
+        <ui:Label name="name-b" class="name" />
+        <ui:VisualElement name="card" class="panel">
+            <ui:Label name="card-title" text="BAY ROAD CIRCUIT" />
+            <ui:Label name="card-about" text="Gravel and mud, 1038 m. Six cars." />
+            <ui:Label name="card-mode" />
+            <ui:Label name="card-car" />
+            <ui:Label name="card-best" />
+            <ui:Label name="card-keys" text="Comma: car    Period: race or timed    E: take part" />
+        </ui:VisualElement>
+        <ui:VisualElement name="result" class="panel">
+            <ui:Label name="result-title" />
+            <ui:Label name="result-time" />
+            <ui:Label name="row-1" class="row" />
+            <ui:Label name="row-2" class="row" />
+            <ui:Label name="row-3" class="row" />
+            <ui:Label name="row-4" class="row" />
+            <ui:Label name="row-5" class="row" />
+            <ui:Label name="row-6" class="row" />
+            <ui:Label name="result-paid" />
+        </ui:VisualElement>
+        <ui:VisualElement name="say" class="box">
+            <ui:Label name="who" />
+            <ui:Label name="said" />
+        </ui:VisualElement>
+        <ui:VisualElement name="fade" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

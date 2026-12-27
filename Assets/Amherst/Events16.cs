@@ -387,6 +387,7 @@ namespace Amherst
         }
 
         bool Events16Busy(Homecoming game){
+            if(Rally21.Running>=0)return true;
             if(game.Events16MissionBusy)return true;
             if(Side15Host.Events16SideBusy)return true;
             if(game.StreetStars>0)return true;

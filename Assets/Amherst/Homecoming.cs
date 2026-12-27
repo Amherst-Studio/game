@@ -268,6 +268,7 @@ namespace Amherst
             gaze=Angle(heading,Heading(new Vector2(-351,-2853)-player));pitch=.8f;
         }
         void Recover(){
+            if(Recover21())return;
             var p=street.distance<32?street.point:data.Snap(player);
             float a=street.distance<32?street.heading:heading;
             if(Mathf.Abs(Angle(heading,a))>Mathf.PI*.5f)a+=Mathf.PI;
@@ -545,6 +546,7 @@ namespace Amherst
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=walking?53:hood?63:48.5f+v*.25f;
             if(walking)FinishWalkCamera(dt);
+            else if(hood)Cabin21(dt);
         }
         double lastUpdate,updateStart;
         void Update(){
@@ -637,6 +639,7 @@ namespace Amherst
                 if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
                 InputHooks(dt,ref gas,ref turn);
                 Board18Hold(ref gas,ref turn);
+                Pedals21(ref gas,ref turn);      // the rally: countdown, damage (Rally21Event.cs)
                 if(coop16Menu)gas=turn=0;
                 if(walking){
                     if(!inspecting)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));

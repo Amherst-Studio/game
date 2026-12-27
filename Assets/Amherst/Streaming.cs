@@ -278,6 +278,7 @@ namespace Amherst {
                 b.upload.Collect(b);
             }
             data.IndexRoads(tile);
+            if(tile.ground!=null)Rally21Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             tile.bank=ShoreProfile(origin);
             CutGround(tile,origin,packet);
             PrepareStand(tile,origin);
