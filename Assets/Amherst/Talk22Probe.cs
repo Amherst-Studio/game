@@ -158,14 +158,27 @@ namespace Amherst
                 && TalkPlayer22(false,true,true,true,false,false,false,false,2,200,0)==(Word.motorcycle|Word.wanted2);
         }
 
-        static IEnumerator TalkPhoto22(string name)
+        // From the open side of the pavement, both faces in view. The test itself needs its own camera, so give it back.
+        IEnumerator TalkPhoto22(string name)
         {
             string path=Environment.GetEnvironmentVariable("AMHERST_SHOTS_DIR");
             if (string.IsNullOrEmpty(path) || Valley.Headless) yield break;
+            var eye=shotEye; var turn=shotRotation; float fov=shotFov; bool held=shotCamera;
+            var middle=folks[0].alive ? (folks[0].map+(folks[1].alive && (folks[1].map-folks[0].map).sqrMagnitude<9 ? folks[1].map : player))*.5f : player;
+            var side=Direction(heading);
+            var from=middle-side*2.6f;
+            for (int k=0;k<12;k++)
+            {
+                var p=middle+Direction(heading+(k%2==0 ? 1 : -1)*(.9f+k*.18f))*2.7f;
+                if ((p-player).sqrMagnitude>1.6f && TalkClear22(p,middle) && !town.InBuilding(p) && !town.Blocked(p,.3f)) { from=p; break; }
+            }
+            HoldCamera(data.World(from,1.6f),data.World(middle,1.35f),58);
+            yield return null;
             yield return new WaitForEndOfFrame();
             var picture=ScreenCapture.CaptureScreenshotAsTexture();
             System.IO.File.WriteAllBytes(System.IO.Path.Combine(path,"talk22-"+name+".png"),picture.EncodeToPNG());
             Destroy(picture);
+            shotEye=eye; shotRotation=turn; shotFov=fov; shotCamera=held;
         }
         internal IEnumerator TalkProbeRun22(Talk22Probe test,TalkBook22 sample)
         {
