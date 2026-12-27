@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -73,3 +74,4 @@ namespace Amherst
         internal void EdgeFilter(bool on){foreach(var b in active.Values)if(b.contact!=null)b.contact.hasModifiableContacts=on;}
     }
 }
+#endif
