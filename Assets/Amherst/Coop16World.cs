@@ -38,6 +38,8 @@ namespace Amherst
             Array.Clear(coop16Folk,0,coop16Folk.Length);Array.Clear(coop16Heat,0,coop16Heat.Length);
             for(int i=0;i<FolkCapacity;i++){if(coop16FolkTracks[i]==null)coop16FolkTracks[i]=new Coop16Track();coop16FolkTracks[i].Clear();coop16Reported[i]=0;}
             coop16Asked=-1;
+            coop28Hour=Valley.Hour;coop28Weather=weather;coop28Day=clearDay;coop28Rain=rain;
+            coop28Chased=false;
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
@@ -45,9 +47,28 @@ namespace Amherst
             foreach(var t in coop16CarTracks.Values){t.Clear();coop16Spare.Push(t);}
             coop16CarTracks.Clear();
             if(!guest)return;
+            // The sky and the hour were the host's: our own come back, and are what gets saved.
+            Valley.RequestHour(coop28Hour,true);weather=coop28Weather;clearDay=coop28Day;rain=coop28Rain;LightingPreset();
+            Coop28HoldDays();
             StreetSetStars(0);
             if(folkReady){FolkClear();folkPrefill=2;}
             if(trafficLive){traffic.Clear();TrafficReset();}
+        }
+
+        // Coming into another world's clock, or back out of it, is not a night gone by: no rent, takings,
+        // dividends or new daily limit for it. Held a moment, until the new hour has arrived.
+        float coop28Hour,coop28Rain,coop28HoldUntil;int coop28Weather;bool coop28Day,coop28Chased;
+        internal bool Coop28Guest=>coop16Client;
+        void Coop28HoldDays(){coop28HoldUntil=Time.unscaledTime+2;}
+        void Coop28Days(){
+            if(Time.unscaledTime>coop28HoldUntil)return;
+            Homes16Host.Coop28ForgetHour();Shops15Host.Coop28ForgetHour();Side15Host.Coop28ForgetHour();Market15Host.Coop28ForgetHour();
+        }
+        // The host is in a friend's car, where no police run for themselves: a wanted guest is still chased.
+        void Coop28ChaseWhileAboard(float dt){
+            if(!coop16On||coop16Client)return;
+            if(Coop16Police(dt))coop28Chased=true;
+            else if(coop28Chased){coop28Chased=false;Street13PoliceClear();}
         }
 
         // ------------------------------------------------------------ where the players are
@@ -138,7 +159,7 @@ namespace Amherst
                 var car=traffic[i];
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0;
-                w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0));
+                w.U16(car.uid&0xffff);w.Byte(car.type*16+(car.color<0?3:car.color%12));    // a friend's car has a paint the wire cannot sayw.Byte((car.braking?1:0)|(thrown?2:0));
                 w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
                 if(thrown){
                     var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
@@ -208,6 +229,8 @@ namespace Amherst
             float hour=r.F32(0,24);int sky=r.Byte();float wet=r.F32(0,2);
             if(!r.Ok||sky>3)return;
             Valley.RequestHour(hour,true);weather=sky;rain=wet;LightingPreset();
+            Coop28HoldDays();
+            Tell("Street encounters happen to the host only. The clock and the sky are the host's: sleeping does not pass time for you.",9);
             if(!walking){speed=0;cruise=false;}
             var side=Direction(bearing+Mathf.PI*.5f)*(3f*Coop16Me);
             var at=new Vector2(x,y)+side;
@@ -294,6 +317,13 @@ namespace Amherst
                 car.speed=car.startSpeed=s.speed;car.traveled+=s.speed*dt;car.braking=(s.flags&1)!=0;
                 if(car.crash8!=0)Crash8Release(car.crash8-1);      // a blow to it is not ours to play out
                 traffic.Add(car);
+            }
+            // The car a friend fetches us in is ours alone: it is not in what the host sends.
+            if(rideCar14!=null){
+                if(traffic.Count>=PoolCars)traffic.RemoveAt(traffic.Count-1);
+                int slot=traffic.Count;traffic.Add(rideCar14);
+                rideCar14.startSpeed=rideCar14.speed;Trace14(rideCar14,slot);
+                if(!Crash8Drive(rideCar14,dt))Drive14(rideCar14,slot,dt);
             }
             PublishCars();
             SubmitCars(dt);
@@ -434,7 +464,7 @@ namespace Amherst
         bool Coop16Police(float dt){
             if(!coop16On||coop16PoliceFor>=0)return false;
             if(coop16Client){Street13PoliceSubmit();return true;}
-            int best=0,most=street13Stars;
+            int best=0,most=aboard14?0:street13Stars;       // riding with a friend, the host's own stars wait
             for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(g.stars==0)coop16Heat[id]=0;
@@ -527,7 +557,7 @@ namespace Amherst
             bool yes=false;
             for(int i=0;g.heard&&!yes&&i<traffic.Count;i++){
                 var car=traffic[i];
-                if((car.uid&0xffff)!=uid||(car.lane-g.map).sqrMagnitude>12*12)continue;
+                if((car.uid&0xffff)!=uid||car.ride14||(car.lane-g.map).sqrMagnitude>12*12)continue;     // the host's friend is not for taking
                 var side=Direction(Heading(car.forward)+Mathf.PI*.5f)*1.9f;
                 Coop16RemoveCar(i);
                 Street13Driver(car.lane-side,car.lane);
@@ -586,6 +616,15 @@ namespace Amherst
                 if(near<Mathf.Min(22,FolkWanted(map))&&folkAlive<FolkCapacity-6)FolkSpawn(map,near<6);
             }
         }
+    }
+    public sealed partial class Homes16Host{
+        internal static void Coop28ForgetHour(){if(homes16Live!=null)homes16Live.homes16Hour=99f;}
+    }
+    public sealed partial class Shops15Host{
+        internal static void Coop28ForgetHour(){if(shops15Live!=null)shops15Live.shops15Hour=99f;}
+    }
+    public sealed partial class Side15Host{
+        internal static void Coop28ForgetHour(){if(side15Live!=null)side15Live.side15DayHour=-1;}
     }
     public sealed partial class Neighborhood{
         internal void Coop16Gone(Vector2 center)=>street13Taken.Add(Street13Key(center));

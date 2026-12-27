@@ -204,11 +204,12 @@ namespace Amherst
             var hour=i3Shop.Root.Q<Label>("hour");
             i3Shop.Bind("later",()=>shops15HourPick=(shops15HourPick+1)%24);
             i3Shop.Bind("sleep",()=>{
-                Valley.RequestHour(shops15HourPick,true);
+                bool guest=shops15Game.Coop28Guest;
+                if(!guest)Valley.RequestHour(shops15HourPick,true);
                 shops15Game.Shops15Health=100f;
                 shops15Game.Shops15SaveGame();
                 Shops15Store();
-                shops15Game.Shops15Tell("Rested");
+                shops15Game.Shops15Tell(guest?"Rested. Only the host can pass the time":"Rested");
             });
             i3Shop.Bind("save",()=>{
                 shops15Game.Shops15SaveGame();

@@ -236,7 +236,7 @@ namespace Amherst
         static bool Side15Away(Homecoming game)=>Valley.Page!=0||game!=null&&game.Side15Clean;
 
         void Side15BeginSlow(Homecoming game){
-            if(side15SlowLeft>0||Side15Away(game))return;
+            if(side15SlowLeft>0||Side15Away(game)||game.Side15InSession)return;    // slow motion would slow the others' world
             side15SlowWas=Time.timeScale>0?Time.timeScale:1;
             Time.timeScale=.32f;
             side15SlowLeft=1.15f;

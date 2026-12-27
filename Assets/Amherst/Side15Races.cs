@@ -142,7 +142,7 @@ namespace Amherst
 
         void Side15RaceBegin(Homecoming game,int race){
             side15Race=race;side15RaceOn=true;side15RaceGate=1;side15RaceClock=0;side15RaceCount=3.2f;side15RacePlace=1;
-            if(side15RaceNight[race])Valley.RequestHour(21.4f,true);
+            if(side15RaceNight[race]&&!game.Coop28Guest)Valley.RequestHour(21.4f,true);
             Side15LayGates(race);
             var path=side15RacePath[race];
             var ahead=WorldData.Direction(side15RaceHead[race]);

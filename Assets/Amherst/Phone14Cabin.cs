@@ -224,9 +224,10 @@ namespace Amherst
                 s14=to;slip14=default;slipYaw14=0;sideFrom14=0;pass14=passWant14=0;junction14=0;fitted14=false;fitAt14=-1;block14=0;
                 rideCar14.driver.Reset();rideCar14.holding=rideCar14.want=-1;rideCar14.speed=7;
                 Pose14(rideCar14);Ride14Follow();
-                Valley.RequestHour(Valley.Hour+metres/10.5f*.5f/60,true);   // a minute on the clock of the wall is half an hour here
+                if(!coop16Client)Valley.RequestHour(Valley.Hour+metres/10.5f*.5f/60,true);   // a minute on the clock of the wall is half an hour here
                 town.Stream(player,true);street=town.Street(player,floor);
-                ResetTraffic();Pose(1);ResetHooks();
+                if(!coop16Client)ResetTraffic();    // a guest's traffic is the host's
+                Pose(1);ResetHooks();
                 float until=Time.realtimeSinceStartup+8;int calm=0;
                 while(calm<6&&Time.realtimeSinceStartup<until){calm=town.Queued>0?0:calm+1;yield return null;}
                 CutHistory();

@@ -248,6 +248,7 @@ namespace Amherst
         // ------------------------------------------------------------ each frame
         // Before the play block: what arrived is taken in.
         void Coop16Pre(float dt){
+            Coop28Days();
             if(coop16==null)return;
             coop16.Update(Coop16Now);
             if(coop16==null)return;
