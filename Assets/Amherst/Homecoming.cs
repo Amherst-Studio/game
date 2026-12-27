@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using static Amherst.WorldData;
@@ -52,6 +53,49 @@ namespace Amherst
             public int visited,photos,goal,chapter,layer;
             public bool mute,day;public int weather;
         }
+        internal static ProgressFile U4Save {get;private set;}
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void U4Open(){
+            // Hosts can load in Awake. Choose the destination once, before any of them run.
+            U4Save=new ProgressFile(U4Folder,U4Migrate,U4Validate,message=>Debug.LogError("AMHERST "+message));
+        }
+
+        static string U4Folder(){
+            if(Coop16ServerArgs())return null;
+            if(!Valley.Testing)return Application.persistentDataPath;
+
+            // Match PlayCheck.TestFolder. Reject a misconfigured output inside the live profile.
+            string output=Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??Path.Combine(Application.temporaryCachePath,"AmherstPlayCheck");
+            string DirectoryPrefix(string path)=>Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
+            if(DirectoryPrefix(output).StartsWith(DirectoryPrefix(Application.persistentDataPath),StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Test output overlaps the player save folder.");
+            return output;
+        }
+
+        static void U4Migrate(JObject entries){
+            if(Valley.Testing)return;
+            foreach(string key in new[]{SaveKey,AppearanceKey,ExtrasKey,Events16Host.Events16SaveKey,
+                Homes16Host.Homes16Key,Market15Host.Market15SaveKey,Shops15Host.Shops15Key,
+                Side15Host.Side15SaveKey,Skills16.Skills16SaveKey,Radio15.Radio15Save,Radar15.Radar15SaveKey}){
+                if(!PlayerPrefs.HasKey(key))continue;
+                string value=PlayerPrefs.GetString(key);
+                try{U4Validate(key,value);entries[key]=value;}
+                catch(Newtonsoft.Json.JsonException e){Debug.LogError("AMHERST skipped invalid legacy entry "+key+": "+e.Message);}
+            }
+            if(PlayerPrefs.HasKey(SkipKey))entries[SkipKey]=PlayerPrefs.GetInt(SkipKey).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        static void U4Validate(string key,string value){
+            if(key!=SaveKey&&key!=AppearanceKey&&key!=ExtrasKey)return;
+            if(!(Activities.Json.Parse(value) is JObject))throw new Newtonsoft.Json.JsonException("Invalid progress object "+key);
+            try{
+                if(key==SaveKey)JsonUtility.FromJson<Progress>(value);
+                else if(key==AppearanceKey)JsonUtility.FromJson<Appearance>(value);
+                else new Valley.Store().FromJson(value);
+            }catch(ArgumentException e){throw new Newtonsoft.Json.JsonException("Invalid progress object "+key,e);}
+        }
+
         IEnumerator Start(){
             testing=Array.IndexOf(Environment.GetCommandLineArgs(),"-amherstTest")>=0;
             coop16ServerOn=Coop16ServerArgs();              // no player of this computer is read or saved
@@ -90,8 +134,8 @@ namespace Amherst
             town=gameObject.AddComponent<Neighborhood>();town.Initialize(data);LightingPreset();
             BuildGarage();
             CreateTravelers();
-            if(!testing&&!coop16ServerOn&&PlayerPrefs.HasKey(AppearanceKey)){
-                var style=JsonUtility.FromJson<Appearance>(PlayerPrefs.GetString(AppearanceKey));
+            if(!coop16ServerOn&&U4Save.Get(AppearanceKey)!=null){
+                var style=JsonUtility.FromJson<Appearance>(U4Save.Get(AppearanceKey));
                 if(style!=null){
                     ChooseTraveler(Mathf.Clamp(style.person,0,travelers.Length-1));
                     SelectVehicle(!style.concept);
@@ -101,7 +145,7 @@ namespace Amherst
             }
             sound=gameObject.AddComponent<Soundscape>();
             Progress save=null;
-            if(!testing&&!coop16ServerOn&&PlayerPrefs.HasKey(SaveKey))save=JsonUtility.FromJson<Progress>(PlayerPrefs.GetString(SaveKey));
+            if(!coop16ServerOn&&U4Save.Get(SaveKey)!=null)save=JsonUtility.FromJson<Progress>(U4Save.Get(SaveKey));
             if(save==null){
                 Jump(0);Navigate(1);Tell("F   Step out    /    N   Traveler    /    B   Car    /    K   Paint",9);
             }else{
@@ -142,15 +186,15 @@ namespace Amherst
             public bool concept;
         }
         void Save(){
-            if(testing||!ready||coop16ServerOn)return;
+            if(!ready||coop16ServerOn)return;
             var p=walking?parked:player;
             var save=new Progress{x=p.x,z=p.y,layer=(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=clearDay,weather=weather};
-            PlayerPrefs.SetString(SaveKey,JsonUtility.ToJson(save));
-            PlayerPrefs.SetString(AppearanceKey,JsonUtility.ToJson(new Appearance{
+            U4Save.Set(SaveKey,JsonUtility.ToJson(save));
+            U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{
                 person=traveler,concept=!touring,finish=enamel
             }));
             SaveHooks();
-            PlayerPrefs.Save();
+            U4Save.Flush();
         }
         void OnDestroy(){Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
         void OnApplicationQuit()=>Save();

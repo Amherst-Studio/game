@@ -9,7 +9,7 @@ namespace Amherst
     // Cabin radio. Starts itself, waits for the game, and never touches MixBus.
     public sealed class Radio15:MonoBehaviour
     {
-        const string Radio15Save="amherst.radio.v1";
+        internal const string Radio15Save="amherst.radio.v1";
         const Key Radio15Hold=Key.LeftAlt;
         const float Radio15Cross=0.4f;
         static Radio15 radio15Live;
@@ -577,10 +577,9 @@ namespace Amherst
 
         void Radio15Load(){
             radio15Station=0;radio15On=radio15DialCount>0;
-            if(Valley.Testing)return;
             try{
-                if(!PlayerPrefs.HasKey(Radio15Save))return;
-                string s=PlayerPrefs.GetString(Radio15Save,"");
+                if(Homecoming.U4Save.Get(Radio15Save)==null)return;
+                string s=Homecoming.U4Save.Get(Radio15Save);
                 int comma=s.IndexOf(',');
                 if(comma<=0)return;
                 if(int.TryParse(s.Substring(0,comma),out int on))radio15On=on!=0&&radio15DialCount>0;
@@ -593,8 +592,8 @@ namespace Amherst
             }catch{}
         }
         void Radio15SaveNow(){
-            if(Valley.Testing||radio15Probing)return;
-            try{PlayerPrefs.SetString(Radio15Save,(radio15On?"1":"0")+","+radio15Station);}
+            if(radio15Probing)return;
+            try{Homecoming.U4Save.Set(Radio15Save,(radio15On?"1":"0")+","+radio15Station);Homecoming.U4Save.Flush();}
             catch{}
         }
 

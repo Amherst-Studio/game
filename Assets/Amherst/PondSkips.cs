@@ -70,7 +70,7 @@ namespace Amherst {
             return (records&~(7<<shift))|(Mathf.Max(RecordAt(records,shore),score)<<shift);
         }
         void ReadSkips(){
-            if(skipRecords<0)skipRecords=testing?0:PlayerPrefs.GetInt(SkipKey,0)&0x77;
+            if(skipRecords<0)skipRecords=int.TryParse(U4Save.Get(SkipKey),out int records)?records&0x77:0;
         }
         int SkipBeach(){
             if(!walking||inspecting||player.x< -400||player.x> -140||player.y< -3040||player.y> -2878)return 0;
@@ -124,7 +124,7 @@ namespace Amherst {
                 int old=skipRecords;
                 skipRecords=KeepRecord(old,beach-1,stone.count);
                 newSkipBest=old!=skipRecords;
-                if(newSkipBest&&!testing){PlayerPrefs.SetInt(SkipKey,skipRecords);PlayerPrefs.Save();}
+                if(newSkipBest){U4Save.Set(SkipKey,skipRecords.ToString(System.Globalization.CultureInfo.InvariantCulture));U4Save.Flush();}
             }
             if(!Tap(Key.U)||stone.phase==SkipPhase.Flight)return;
             if(stone.phase!=SkipPhase.Aim&&!LineUpStone(beach)){
