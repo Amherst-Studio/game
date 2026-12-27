@@ -23,12 +23,11 @@ namespace Amherst {
         // A Mac plays at about 60 where it can: never faster, for its battery. Its card reports more time than a frame
         // takes (18 to 20 ms at a steady 60), so there only pictures that really come late count. Late ones come after
         // 17, 25 or 33 ms by turns, which makes the car jerk back and forth: an even 40 a second looks far better.
-        // -nopace19 holds a Mac at 60, for comparison.
-        static readonly bool pace19Off=Valley.Has("-nopace19");
+        const bool pace19Off=false;
         static bool Pace17Mac=>Application.platform==RuntimePlatform.OSXPlayer||Application.platform==RuntimePlatform.OSXEditor;
         internal static void Pace17Range(float hz,bool mac,out int fastest,out int slowest){
             int even=Mathf.Clamp(Mathf.RoundToInt(hz/60),1,4);
-            fastest=mac?even:1;slowest=mac&&pace19Off?even:Mathf.Max(even,Pace17Slowest(hz));
+            fastest=mac?even:1;slowest=Mathf.Max(even,Pace17Slowest(hz));
         }
         internal static float Pace17CardTime(float told,bool mac)=>mac?0:told;
         internal static int Pace17Fit(float hz,float busy,float share,int fastest,int slowest){
@@ -99,7 +98,7 @@ namespace Amherst {
             if(hz!=pace17Hz){
                 pace17Hz=hz;pace17Cap=new Pace17Cap{sync=even};pace19Foot=pace17Cap;pace19Walked=true;
                 // A drive starts at 40 where the screen can show it evenly, and tries 60 after two quiet minutes.
-                if(Pace17Mac&&!pace19Off)pace17Cap=new Pace17Cap{sync=hz>100?even+1:even,calm=120};
+                if(Pace17Mac)pace17Cap=new Pace17Cap{sync=hz>100?even+1:even,calm=120};
                 if(walking)(pace17Cap,pace19Foot)=(pace19Foot,pace17Cap);
                 pace19Walked=walking;driveSync=pace17Cap.sync;
             }
@@ -108,7 +107,7 @@ namespace Amherst {
         // pace that changes on the road is itself a jerk. So driving goes back to 60 only after a long quiet time.
         Pace17Cap pace19Foot;bool pace19Walked;float pace19Debt;
         void Pace19Switch(){
-            if(!Pace17Mac||pace19Off||walking==pace19Walked)return;
+            if(!Pace17Mac||walking==pace19Walked)return;
             (pace17Cap,pace19Foot)=(pace19Foot,pace17Cap);pace19Walked=walking;
             pace17Cap.way=0;pace17Cap.held=pace17Cap.shown=0;pace17Wait=.5f;
         }
@@ -116,7 +115,7 @@ namespace Amherst {
         // ms early or late. Moving the world by that time makes it jump. So the world moves by whole refreshes, and
         // the difference is carried until it is a real refresh. Over time both clocks agree.
         float Pace19Even(float elapsed){
-            if(pace19Off||!paceDisplay||pace17Hz<24||elapsed<=0||elapsed>.1f){pace19Debt=0;return elapsed;}
+            if(!paceDisplay||pace17Hz<24||elapsed<=0||elapsed>.1f){pace19Debt=0;return elapsed;}
             float one=1/pace17Hz,beat=Mathf.Max(1,lastSync)*one;
             pace19Debt+=elapsed-beat;
             if(Mathf.Abs(pace19Debt)<.75f*one)return beat;

@@ -67,7 +67,7 @@ namespace Amherst {
                     int entries=head.cells;stock=head.paints.Length/3;
                     // After the town's own paints one for each friend in the phone (Phone14Friends.cs), then the
                     // liveries of the bodies that have one of their own: taxi and police.
-                    friends18=Valley.Has("-nophone14")?0:Friends14.All.Count;
+                    friends18=Friends14.All.Count;
                     liveries=stock+friends18+head.own.Length;
                     for(int i=0;i<Shapes;i++)own18[i]=-1;
                     for(int i=0;i<head.own.Length;i++)own18[head.own[i].body]=stock+friends18+i;
@@ -184,7 +184,7 @@ namespace Amherst {
                 // Where this car was one frame ago, so that temporal anti-aliasing follows it.
                 Matrix4x4 was=pose;float rolled=travel;
                 Motion18 now=default,past=default;                     // steering and lean (Motion18.cs)
-                if(moving&&!car10Off){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now);q.moving=true;}
+                if(moving){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now);q.moving=true;}
                 Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
                 bool pieces=lod==0&&dent==null&&Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
@@ -229,7 +229,7 @@ namespace Amherst {
             public void Dented(Mesh shell,Material paint,in Matrix4x4 now,in Matrix4x4 was,int state=0){
                 for(int part=0;part<shell.subMeshCount&&part<2;part++)
                     Graphics.RenderMesh(new RenderParams(part==0?paint:trims[state]){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
-                        motionVectorMode=car10Off?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object},shell,part,now,was);
+                        motionVectorMode=MotionVectorGenerationMode.Object},shell,part,now,was);
             }
             public void Draw(Matrix4x4 playerContact){
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(

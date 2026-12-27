@@ -4,7 +4,7 @@ using System.IO;
 using UnityEngine;
 
 namespace Amherst {
-    // -car10Probe [-car10Part cause,grid,window,cost]: traffic cars on a straight road, "was" (old rules) against "now".
+    // -car10Probe [-car10Part cause,grid,window,cost]: traffic cars on a straight road.
     public sealed partial class Homecoming {
         static readonly int[] Car10Colours={0,4,5};
         static readonly string[] Car10Names={"white","dark","red"};
@@ -20,8 +20,8 @@ namespace Amherst {
             Debug.Log("CARPROBE shot "+name+" "+town.Car10Stats);
         }
         // Six shapes abreast, 'ahead' metres down the road, driving at the camera at 12 m/s or standing.
-        IEnumerator Car10Row(string name,float ahead,int colour,bool moving,bool off,int level){
-            town.Car10Draw(off,level);
+        IEnumerator Car10Row(string name,float ahead,int colour,bool moving,int level){
+            town.Car10Draw(level);
             var feed=town.car10Feed=new List<Neighborhood.PassingCar>();
             const int frames=45;const float step=.2f;
             var turn=Crash8Turn(205);
@@ -58,14 +58,12 @@ namespace Amherst {
             yield return Settle(40);
             if(Car10Part("cause")){
                 foreach(float d in new[]{15f,40f}){
-                    for(int level=0;level<3;level++)yield return Car10Row($"cause-{d:F0}m-level{level}-still",d,0,false,true,level);
-                    yield return Car10Row($"cause-{d:F0}m-level0-moving-was",d,0,true,true,0);
-                    yield return Car10Row($"cause-{d:F0}m-level0-moving-now",d,0,true,false,0);
+                    for(int level=0;level<3;level++)yield return Car10Row($"cause-{d:F0}m-level{level}-still",d,0,false,level);
+                    yield return Car10Row($"cause-{d:F0}m-level0-moving-now",d,0,true,0);
                 }
             }
             if(Car10Part("grid"))foreach(float d in new[]{8f,15f,25f,40f,70f})for(int c=0;c<3;c++){
-                yield return Car10Row($"grid-{d:F0}m-{Car10Names[c]}-was",d,Car10Colours[c],true,true,-1);
-                yield return Car10Row($"grid-{d:F0}m-{Car10Names[c]}-now",d,Car10Colours[c],true,false,-1);
+                yield return Car10Row($"grid-{d:F0}m-{Car10Names[c]}-now",d,Car10Colours[c],true,-1);
             }
             if(Car10Part("window")){
                 var feed=town.car10Feed=new List<Neighborhood.PassingCar>();
@@ -74,30 +72,25 @@ namespace Amherst {
                     var pose=Matrix4x4.TRS(Crash8World(30,0,0),Crash8Turn(0),Vector3.one);
                     feed.Add(new Neighborhood.PassingCar{type=i,paint=0,parked=true,pose=pose});
                     HoldCamera(pose.MultiplyPoint3x4(new Vector3(2.7f,1.75f,-2.7f)),pose.MultiplyPoint3x4(new Vector3(.6f,.95f,-.5f)),40);
-                    foreach(bool off in new[]{true,false}){
-                        town.Car10Draw(off,-1);
-                        for(int f=0;f<30;f++)yield return null;
-                        yield return new WaitForEndOfFrame();
-                        Car10Snap($"window-{i}-{(off?"was":"now")}");
-                    }
+                    town.Car10Draw(-1);
+                    for(int f=0;f<30;f++)yield return null;
+                    yield return new WaitForEndOfFrame();
+                    Car10Snap($"window-{i}-now");
                 }
             }
-            town.car10Feed=null;town.Car10Draw(false,-1);ReleaseCamera();
+            town.car10Feed=null;town.Car10Draw(-1);ReleaseCamera();
             if(Car10Part("cost")){
-                // Downtown with real traffic: the same moment drawn both ways.
+                // Downtown with real traffic: the current rendering cost.
                 crash8NoParked=false;Valley.TrafficCap=40;
                 var at=new Vector2(-395.5f,1520);
                 Place(at,0);town.Stream(at,true);
                 HoldCamera(data.World(new Vector2(-395.5f,1530),2.2f),data.World(new Vector2(-398,1470),.8f),60);
                 yield return Settle(600);
-                foreach(bool off in new[]{true,false,true,false}){
-                    town.Car10Draw(off,-1);
-                    for(int f=0;f<3;f++)yield return null;
-                    yield return new WaitForEndOfFrame();
-                    Debug.Log("CARPROBE downtown "+(off?"was ":"now ")+town.Car10Stats);
-                    Car10Snap("downtown-"+(off?"was":"now"));
-                }
-                town.Car10Draw(false,-1);ReleaseCamera();
+                for(int f=0;f<3;f++)yield return null;
+                yield return new WaitForEndOfFrame();
+                Debug.Log("CARPROBE downtown now "+town.Car10Stats);
+                Car10Snap("downtown-now");
+                town.Car10Draw(-1);ReleaseCamera();
             }
             Debug.Log("CARPROBE done");
         }
