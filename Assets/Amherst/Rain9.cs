@@ -22,9 +22,8 @@ namespace Amherst
         // The walks reflect shop windows full of small detail. Near mirror-smooth, the trace
         // returns it one sharp pixel at a time and it reads as speckle; a damp walk is rougher.
         // With the street probes on (Wet18.cs) a trace that finds nothing has a soft picture of the street to fall
-        // back on, so walks and pools may shine more again.
+        // back on, so walks may shine more again.
         void RainWalks(float wet){
-            Shader.SetGlobalFloat("_Rain9Pool",1.6f);
             if(wet<=0)return;
             foreach(int k in new[]{8,12,13,17,19,22,29,30})
                 fronts[k].SetFloat("_Smoothness",Mathf.Min(.7f,fronts[k].GetFloat("_Smoothness")));

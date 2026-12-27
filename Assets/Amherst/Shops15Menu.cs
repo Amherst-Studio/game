@@ -265,12 +265,13 @@ namespace Amherst
             if(!Shops15Pay(Shops15Places.ResprayPrice,"respray"))return;
             shops15Painted=true;
             Shops15ApplyCar();
-            if(shops15Game.StreetStars>0&&!shops15Game.Shops15SeenByPolice())
+            string known=shops15Game.Heat21Resprayed();
+            if(known==null&&shops15Game.StreetStars>0&&!shops15Game.Shops15SeenByPolice())
             {
                 shops15Game.StreetSetStars(0);
                 shops15Game.Shops15Tell("New colour, and they lost you");
             }
-            else shops15Game.Shops15Tell(Shops15Places.PaintName[shops15Paint]);
+            else shops15Game.Shops15Tell(known??Shops15Places.PaintName[shops15Paint]);
         }
 
         internal void Shops15DoSleep()
@@ -364,9 +365,9 @@ namespace Amherst
             if(body!=null)
             {
                 body.SetColor(Shops15Base,Shops15Places.Paint[shops15Paint]);
-                if(shops15Finish==0){body.SetFloat(Shops15Smooth,.18f);body.SetFloat(Shops15Metal,.08f);}
-                else if(shops15Finish==1){body.SetFloat(Shops15Smooth,.86f);body.SetFloat(Shops15Metal,.28f);}
-                else{body.SetFloat(Shops15Smooth,.78f);body.SetFloat(Shops15Metal,.62f);}
+                // Matte has no clear coat; metallic is a little metal under it.
+                body.SetFloat(Shops15Coat,shops15Finish==0?0:1);
+                body.SetFloat(Shops15Smooth,shops15Finish==0?.3f:.5f);body.SetFloat(Shops15Metal,shops15Finish==2?.25f:0);
             }
             var glass=shops15Game.I3Windshield;
             if(glass!=null&&shops15Glass>0)
