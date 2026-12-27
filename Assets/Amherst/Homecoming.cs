@@ -152,7 +152,7 @@ namespace Amherst
             SaveHooks();
             PlayerPrefs.Save();
         }
-        void OnDestroy(){Coop16Dispose();Crash8Dispose();DisposeHooks();drops?.Dispose();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
+        void OnDestroy(){Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
         void OnApplicationQuit()=>Save();
         void OnApplicationFocus(bool active){if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){
@@ -413,7 +413,7 @@ namespace Amherst
             if(eyes){
                 lens.transform.SetPositionAndRotation(data.spans.Position(player,floor,1.648f+deck+.015f*rise),
                     Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0));
-                lens.fieldOfView=View17?62:68;
+                lens.fieldOfView=62;
                 return;
             }
             // The distance of the view follows the speed gently: a crash must not throw the camera forward.
@@ -439,7 +439,7 @@ namespace Amherst
                 Vector2 q=player-offset*i;
                 if(town.InBuilding(q)){camAt=player-offset*(i-.45f);break;}
             }
-            float lift=walking?1.78f:hood?1.32f:(View17?2.18f:2.34f)+v*.018f;
+            float lift=walking?1.78f:hood?1.32f:2.18f+v*.018f;
             var eye=data.spans.Position(player,floor,lift+pitch)+new Vector3(camAt.x-player.x,0,player.y-camAt.y);
             eye.y=Mathf.Max(eye.y,data.Height(camAt)+(hood?.64f:1.53f));
             eye.y=data.shelter.CameraHeight(camAt,eye.y);
@@ -482,11 +482,9 @@ namespace Amherst
             }
             if(walking)SteadyCamera(dt,ref eye);
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
-            lens.fieldOfView=View17?walking?53:hood?63:48.5f+v*.25f:walking?58:hood?69:54+v*.26f;
+            lens.fieldOfView=walking?53:hood?63:48.5f+v*.25f;
             if(walking)FinishWalkCamera(dt);
         }
-        // A narrower, slightly lower view makes streets close in and houses stand taller. -noview17 is the view before.
-        static readonly bool View17=!Valley.Off("view17");
         double lastUpdate,updateStart;
         void Update(){
             // On a variable-refresh Mac display, Unity can report 8.33 ms

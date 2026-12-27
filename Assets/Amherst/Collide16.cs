@@ -5,7 +5,7 @@ using static Amherst.WorldData;
 
 // Every vehicle collides with every other. Police and race opponents look ahead, brake and
 // steer round; what still meets hard goes loose in a Crash8 slot and shares its momentum;
-// what meets softly stops or slides. Off with -nocollide16. Probe: -collide16Probe.
+// what meets softly stops or slides. Probe: -collide16Probe.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -32,7 +32,7 @@ namespace Amherst
         float collide16RivalHit=-99;
         long collide16Spent;
 
-        bool Collide16On=>!Valley.Off("collide16");
+        bool Collide16On=>!Valley.Failed("collide16");
         bool Collide16Live=>Collide16On&&!coop16Client;
         bool collide16NoAvoid;                       // probe: police and rivals drive straight on
         double collide16CostSum,collide16CostWorst;int collide16CostFrames,collide16CostOver;
@@ -330,7 +330,6 @@ namespace Amherst
         }
         Crash8Car Collide16Loosen(int m){
             if(collide16Slot[m]!=0)return crash8Cars[collide16Slot[m]-1];
-            if(!Crash8On)return null;
             if(!crash8Built)Crash8Build();
             Vector3 at;Quaternion turn;int type;float pace,kg;
             if(m<6){
@@ -377,7 +376,7 @@ namespace Amherst
         }
         // Just before a physics step: whatever the player is about to hit goes loose first.
         void Collide16Watch(){
-            if(!Collide16Live||!Crash8On)return;
+            if(!Collide16Live)return;
             var v=chassis.linearVelocity;
             var mine=new Vector2(v.x,-v.z);
             Collide16Self(out var me,out var nose);
@@ -460,7 +459,7 @@ namespace Amherst
         bool Collide16Wrecked(int m)=>collide16Slot[m]!=0&&crash8Cars[collide16Slot[m]-1].wreck;
 
         // ------------------------------------------------------------ nobody stays inside anybody
-        bool Collide16Movable(in Collide16V v)=>v.kind==Collide16IsPolice||v.kind==Collide16IsRival||v.kind==Collide16IsTraffic&&Crash8On&&!v.car.ride14;
+        bool Collide16Movable(in Collide16V v)=>v.kind==Collide16IsPolice||v.kind==Collide16IsRival||v.kind==Collide16IsTraffic&&!v.car.ride14;
         void Collide16Part(float dt){
             Collide16Rebuild();
             float most=7*dt+.01f;
@@ -609,11 +608,11 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Collide16Boot(){
             if(collide16Live!=null)return;
-            if(Valley.Off("collide16")&&!Valley.Has("-collide16Probe"))return;
+            if(Valley.Failed("collide16")&&!Valley.Has("-collide16Probe"))return;
             var go=new GameObject("Collide16");
             DontDestroyOnLoad(go);
             collide16Live=go.AddComponent<Collide16Host>();
-            if(!Valley.Off("collide16"))Debug.Log("AMHERST collide16 ready: police, rivals, traffic");
+            if(!Valley.Failed("collide16"))Debug.Log("AMHERST collide16 ready: police, rivals, traffic");
         }
 
         void Update(){
