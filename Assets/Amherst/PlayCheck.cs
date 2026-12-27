@@ -189,6 +189,7 @@ namespace Amherst
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
             if(Valley.Has("-live18")){yield return ShotGuard(Live18());Application.Quit();yield break;}
+            if(Valley.Has("-menuTour")){yield return ShotGuard(MenuTour21());Application.Quit();yield break;}
             if(Valley.Has("-shakeTest")){yield return ShotGuard(Shake19Test());Application.Quit();yield break;}
             if(Valley.Has("-groundEdges")){yield return ShotGuard(GroundEdgeProbe());Application.Quit();yield break;}
             if(Valley.Has("-rideTest")){yield return ShotGuard(Ride18Test());Application.Quit();yield break;}
@@ -200,7 +201,7 @@ namespace Amherst
             Debug.Log("AMHERST -amherstTest requires one of " + string.Join(" ",ownTests) +
                 " -lightCheck -pace17Probe -dayProbe -feelProbe -audioProbe -trafficProbe -folkProbe9 -folkProbe -solidProbe -driveProbe" +
                 " -course18Probe -crashFirst -crashProbe -lots10Probe -moveProbe -ragProbe -phoneProbe -phoneShots" +
-                " -streamProbe -live18 -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -shotTour"
+                " -streamProbe -live18 -menuTour -shakeTest -rideTest -groundEdges -gfxBench -gfxDrive -shotTour"
 #if DEVELOPMENT_BUILD
                 + " -traceAmherst"
 #endif

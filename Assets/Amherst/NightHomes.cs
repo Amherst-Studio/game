@@ -91,7 +91,7 @@ namespace Amherst {
             // than the outer pool so it stays close to the window or porch.
             var side=Vector3.Cross(Vector3.up,ahead).normalized;
             float fog=Mathf.Exp(-Vector3.Distance(at,Valley.CamPos)*Valley.FogDensity);
-            var tint=new Color(colour.x,colour.y,colour.z,fog*Mathf.Min(back,1)*1.6f);
+            colour*=LitGlow.AtNight;var tint=new Color(colour.x,colour.y,colour.z,fog*Mathf.Min(back,1)*1.6f);
             float width=radius*.55f;
             homeWashes.Quad(at,side*width,Vector3.up*width,tint);
             var centre=at+ahead*(radius*.34f);

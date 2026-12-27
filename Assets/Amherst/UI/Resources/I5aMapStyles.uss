@@ -1,0 +1,49 @@
+@import url("Screens.uss");
+#map { position: absolute; width: 100%; height: 100%; }
+#viewport { position: absolute; left: 383px; top: 0; right: 0; bottom: 0; overflow: hidden; background-color: var(--ink); }
+#atlas, .mark { position: absolute; }
+#route, #places, #marks { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+#places Button {
+    top: 0; border-radius: 18px; border-width: 2px; border-color: var(--ink);
+    color: var(--ink); font-size: var(--credit);
+}
+.mark Label { left: 1px; top: -1px; width: 16px; height: 20px; color: var(--ink); -unity-font: var(--heavy); -unity-text-align: middle-center; font-size: 14px; }
+.mark .marker-title {
+    left: 22px; top: -2px; width: 220px; height: 22px; padding-left: 5px;
+    color: var(--gold); background-color: rgba(5,8,11,0.88); font-size: var(--credit); -unity-text-align: middle-left;
+}
+#sidebar { position: absolute; left: 0; top: 0; bottom: 0; width: 383px; background-color: var(--ink); }
+#places-title { left: 28px; top: 10px; height: 72px; font-size: 52px; }
+#map-close { right: 30px; top: 34px; height: 25px; font-size: 14px; color: var(--muted); -unity-font: var(--heavy); }
+#finder { left: 23px; top: 72px; width: 338px; height: 37px; }
+#finder .unity-text-field__input { background-color: var(--glass); font-size: var(--body); -unity-font: var(--regular); padding-right: 44px; }
+#finder.writing .unity-text-field__input { background-color: var(--milk); color: var(--ink); }
+#prompt { left: 34px; top: 72px; height: 37px; font-size: var(--caption); color: var(--muted); }
+#clear { left: 320px; top: 72px; width: 41px; height: 37px; }
+#stops { position: absolute; left: 18px; top: 114px; bottom: 39px; width: 347px; }
+#results { position: absolute; left: 23px; top: 116px; width: 338px; }
+#stops Button, #results Button { position: relative; top: 0; height: 44px; margin-bottom: 2px; background-color: transparent; }
+#stops Button { height: 0; flex-grow: 1; }
+#stops Button:hover { background-color: var(--glass); }
+#stops .ordinal { left: 13px; height: 100%; font-size: var(--caption); -unity-font: var(--heavy); color: var(--muted); }
+#stops .place { left: 55px; height: 100%; width: 260px; font-size: 19px; }
+.visited { position: absolute; left: 324px; top: 50%; margin-top: -4px; width: 8px; height: 8px; border-radius: 4px; background-color: var(--mint); }
+#stops Button.chosen, #results Button:hover { background-color: var(--gold); }
+#stops .chosen Label, #results Button:hover Label { color: var(--ink); -unity-font: var(--heavy); }
+#stops .chosen .visited { background-color: var(--ink); }
+#empty-search { left: 35px; top: 135px; height: 37px; font-size: var(--action); }
+#results Label { left: 12px; top: 0; width: 316px; height: 25px; -unity-font: var(--heavy); }
+#results .away { top: 22px; height: 20px; font-size: 14px; color: var(--mint); -unity-font: var(--regular); }
+#credit { left: 28px; bottom: 9px; height: 30px; font-size: var(--credit); color: var(--muted); }
+#instructions { left: 414px; top: 22px; width: 422px; height: 42px; font-size: var(--action); background-color: var(--glass); -unity-text-align: middle-center; }
+#fit, #out, #in { top: 22px; height: 42px; width: 44px; right: 35px; }
+#out { right: 87px; }
+#fit { right: 139px; width: 128px; }
+#details { position: absolute; left: 414px; right: 32px; bottom: 30px; height: 136px; background-color: var(--ink); }
+#area { left: 22px; top: 9px; right: 365px; height: 28px; color: var(--mint); font-size: var(--caption); -unity-font: var(--heavy); }
+#destination { left: 22px; top: 30px; right: 365px; height: 44px; -unity-font: var(--heavy); }
+#note { left: 22px; top: 70px; right: 371px; height: 57px; white-space: normal; color: var(--muted); }
+#route-to { right: 194px; top: 20px; width: 154px; height: 43px; }
+#go { right: 23px; top: 20px; width: 160px; height: 43px; }
+#ride { right: 23px; top: 73px; width: 325px; height: 42px; }
+#cursor { position: absolute; width: 14px; height: 14px; background-color: var(--gold); border-radius: 7px; }

@@ -1066,7 +1066,6 @@ namespace Amherst
         internal bool testHideTrees,testHideDistance;
         public void Draw(Camera cam){
             if(Valley.Headless)return;
-            LitGlow.Tick();
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
             PrepareGrove();RenderPlants(cam);
             if(!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);

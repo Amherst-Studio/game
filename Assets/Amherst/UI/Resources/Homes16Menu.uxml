@@ -1,0 +1,48 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="shade">
+        <ui:VisualElement name="property" class="card">
+            <ui:Label name="place" class="title" />
+            <ui:Label name="close-hint" class="hint" />
+            <ui:VisualElement class="rule" />
+            <ui:Label name="cash" />
+            <ui:Label name="owned" />
+            <ui:Label name="income" />
+            <ui:Label name="area" />
+            <ui:Label name="status" />
+            <ui:Button name="buy" class="primary" />
+            <ui:VisualElement name="purchase" class="section" picking-mode="Ignore">
+                <ui:Label name="question" text="Confirm the purchase of this place." />
+                <ui:Button name="confirm" class="primary" />
+                <ui:Button name="decline" text="NOT NOW" />
+            </ui:VisualElement>
+            <ui:VisualElement name="home" class="section" picking-mode="Ignore">
+                <ui:Label name="until" text="Sleep until" />
+                <ui:VisualElement name="hours">
+                    <ui:Button name="hour-0" />
+                    <ui:Button name="hour-1" />
+                    <ui:Button name="hour-2" />
+                    <ui:Button name="hour-3" />
+                </ui:VisualElement>
+                <ui:Button name="sleep" text="SLEEP" class="primary" />
+                <ui:Label name="health" text="Health returns, and the clock moves to that hour." />
+                <ui:Label name="bays" />
+            </ui:VisualElement>
+            <ui:VisualElement name="business" class="section" picking-mode="Ignore">
+                <ui:Label name="till" />
+                <ui:Label name="slow" text="Running slow until a repair." />
+                <ui:Button name="collect" text="COLLECT" class="primary" />
+                <ui:Button name="upgrade" />
+                <ui:Label name="fitted" text="Fully fitted" />
+                <ui:Button name="repair" class="primary" />
+                <ui:Label name="visit" text="Come back in person to empty the till." />
+                <ui:VisualElement name="event">
+                    <ui:Label name="event-title" />
+                    <ui:Label name="event-text" />
+                    <ui:Button name="yes" class="primary" />
+                    <ui:Button name="no" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Button name="close" text="CLOSE" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

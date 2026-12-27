@@ -8,8 +8,6 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        internal bool Shops15Tap(Key key)=>Tap(key);
-        internal bool Shops15Held(Key key)=>Held(key);
         internal bool Shops15PhoneUp=>up14;
         internal bool Shops15Aboard=>aboard14;
         internal bool Shops15Walking=>walking;
@@ -33,7 +31,7 @@ namespace Amherst
             if(touring)return coachwork.TryGetValue(14,out var coupe)?coupe:null;
             return finish.TryGetValue(11,out var gt)?gt:null;
         }
-        internal Material Shops15Glass()=>windshield;
+        internal Material I3Windshield=>windshield;
         internal Transform Shops15Wheel(int i)=>touring?coupeWheels[i]:rims[i];
         internal Transform Shops15Person()=>activePerson!=null?activePerson.body:null;
         internal bool Shops15SeenByPolice()
@@ -94,9 +92,8 @@ namespace Amherst
         readonly Transform[] shops15Marks=new Transform[4];
         readonly Material[] shops15PersonMats=new Material[24];
         int shops15PersonMatCount;
-        Font shops15Normal,shops15Bold,shops15Script;
+        Font shops15Normal,shops15Bold;
         GUIStyle shops15Label;
-        float shops15W,shops15H,shops15Scale;
         string shops15CashText="$0",shops15CashLabel="",shops15StoredLabel="",shops15Prompt="";
         readonly string[] shops15Line=new string[8];
 
@@ -140,7 +137,13 @@ namespace Amherst
                         shops15Game.Shops15Page=0;
                         Shops15Close();
                     }
-                    else Shops15Preview();
+                    else if(shops15Game.I3WindowTap(Cmd.Pause)||
+                        (shops15Kind!=Shops15Places.Look&&shops15Game.I3WindowTap(Cmd.Interact)))Shops15Close();
+                    else
+                    {
+                        Shops15Preview();
+                        i3Shop.Sync();
+                    }
                 }
                 Shops15Markers();
             }
@@ -149,14 +152,12 @@ namespace Amherst
 
         void OnGUI()
         {
-            if(!shops15On||shops15Game==null||Event.current==null)return;
+            if(!shops15On||shops15Game==null||shops15Open||Event.current==null||Event.current.type!=EventType.Repaint)return;
             try
             {
-                shops15Scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-                shops15W=Screen.width/shops15Scale;shops15H=Screen.height/shops15Scale;
-                GUI.matrix=Matrix4x4.Scale(new Vector3(shops15Scale,shops15Scale,1));
-                if(shops15Open)Shops15DrawMenu();
-                else if(Event.current.type==EventType.Repaint)Shops15DrawHud();
+                float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
+                GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+                Shops15DrawHud();
             }
             catch(Exception e){Shops15Fail(e);}
         }
@@ -175,7 +176,6 @@ namespace Amherst
             if(!shops15On)return;
             shops15Normal=Resources.Load<Font>("barlow600");
             shops15Bold=Resources.Load<Font>("barlow800");
-            shops15Script=Resources.Load<Font>("yellowtail400");
             shops15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
             Shops15MakeMarks();
             shops15Wallet=shops15Game.StreetWallet;
@@ -213,7 +213,7 @@ namespace Amherst
             if(shops15Game.Shops15PhoneUp||shops15Game.Shops15Aboard)return;
             shops15Near=Shops15Find();
             if(shops15Near<0)return;
-            if((!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.Shops15Tap(Key.E))Shops15Open(shops15Near);
+            if((!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.I3MenuTap(Cmd.Interact))Shops15Open(shops15Near);
         }
 
         internal static bool Pad16MenuUp=>shops15Live!=null&&shops15Live.shops15Open;
@@ -254,13 +254,14 @@ namespace Amherst
             shops15Open=true;
             shops15Turn=0f;
             Shops15MenuOpen(index);
-            if(Shops15Places.All[index].kind==Shops15Places.Look)Shops15Preview();
+            if(shops15Open&&shops15Kind==Shops15Places.Look)Shops15Preview();
         }
 
         internal void Shops15Close()
         {
             if(!shops15Open)return;
             shops15Open=false;
+            i3Shop.Close();
             if(shops15Game!=null)
             {
                 shops15Game.ReleaseCamera();
@@ -518,13 +519,14 @@ namespace Amherst
             if(shops15Game.Shops15Testing)
             {
                 shops15Game.Shops15CastClear();
-                shops15Game.Shops15CastTap(Key.E);
+                shops15Game.Shops15CastTap(Actions.Legacy(Cmd.Interact));
                 yield return null;
                 shops15Game.Shops15CastClear();
                 yield return null;
             }
             if(!shops15Open&&shops15Near==index)Shops15Open(index);
             line(shops15Open&&shops15Near==index,tag+" E",shops15Open?1:0,index);
+            if(!shops15Open)yield break;
             int cash0=shops15Game.StreetCash;
             float health0=shops15Game.Shops15Health;
             int paint0=shops15Paint,owned0=shops15Owned,bank0=shops15Bank;
@@ -535,41 +537,32 @@ namespace Amherst
                 int slot=Shops15Places.Shops15FoodSlot(place,0);
                 shops15Game.Shops15Health=Mathf.Min(shops15Game.Shops15Health,70f);
                 health0=shops15Game.Shops15Health;
-                Shops15BuyFood(slot);
+                i3Shop.ProbeSubmit("meal-0");
                 line(shops15Game.StreetCash==cash0-Shops15Places.FoodPrice[slot]&&shops15Game.Shops15Health>health0,tag+" buy",shops15Game.StreetCash, (int)shops15Game.Shops15Health);
             }
             else if(kind==Shops15Places.Garage)
             {
-                shops15Paint=(shops15Paint+1)%Shops15Places.Paints;
-                Shops15Respray();
+                i3Shop.ProbeSubmit("paint-"+((paint0+1)%Shops15Places.Paints));
+                i3Shop.ProbeSubmit("respray");
                 line(shops15Painted&&shops15Paint!=paint0&&shops15Game.StreetCash==cash0-Shops15Places.ResprayPrice,tag+" paint",shops15Paint,shops15Game.StreetCash);
             }
             else if(kind==Shops15Places.Look)
             {
                 int who=Mathf.Clamp(shops15Game.Shops15Traveler,0,2);
                 int price=Shops15Places.LookPrice[0];
-                if(Shops15Pay(price,"look"))
-                {
-                    shops15Hair[who]=(byte)((shops15Hair[who]+1)%Shops15Places.Hair.Length);
-                    shops15Styled=true;
-                    Shops15ApplyLook(who);
-                }
+                i3Shop.ProbeSubmit("look-0");
                 line(shops15Hair[who]!=hair0&&shops15Game.StreetCash==cash0-price,tag+" buy",shops15Hair[who],shops15Game.StreetCash);
             }
             else if(kind==Shops15Places.Home)
             {
                 int price=Shops15Places.All[index].price;
-                if((shops15Owned&(1<<index))==0&&Shops15Pay(price,"home"))
-                {
-                    shops15Owned|=1<<index;
-                    Shops15Store();
-                }
+                if((shops15Owned&(1<<index))==0)i3Shop.ProbeSubmit("buy-home");
                 line((shops15Owned&(1<<index))!=0&&(owned0==shops15Owned||shops15Game.StreetCash==cash0-price),tag+" saved home",shops15Owned,shops15Game.StreetCash);
             }
             else
             {
                 int n=Mathf.Min(20,shops15Game.StreetCash);
-                if(n>0)Shops15Transfer(n,true);
+                i3Shop.ProbeSubmit("store");
                 line(shops15Bank==bank0+n&&shops15Game.StreetCash==cash0-n,tag+" cash",shops15Game.StreetCash,shops15Bank);
                 if(Valley.Testing){
                     bool Current()=>shops15Game.Shops15ProbeBalances()&&shops15CashLabel=="Cash  $"+shops15Game.StreetCash
@@ -582,7 +575,7 @@ namespace Amherst
                     Shops15Transfer(cash0,false);
                 }
             }
-            Shops15Close();
+            i3Shop.ProbeSubmit("close");
             line(Time.time-began<limit,tag+" time",(int)((Time.time-began)*10),(int)(limit*10));
         }
 
