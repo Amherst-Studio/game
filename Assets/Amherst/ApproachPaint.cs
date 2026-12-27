@@ -25,8 +25,9 @@ namespace Amherst {
         }
         readonly Dictionary<Vector2Int,PaintTile> painted=new Dictionary<Vector2Int,PaintTile>(PaintTiles);
         readonly PaintTile[] preparedTiles=new PaintTile[PaintTiles];
-        readonly bool[] retained=new bool[PaintTiles];
+        readonly bool[] retained=new bool[PaintTiles],paintUsed=new bool[PaintTiles];
         readonly Mesh[] approach=new Mesh[PaintTiles];
+        readonly MeshRenderer[] approachViews=new MeshRenderer[PaintTiles];
         int preparedCount,queuedMarks;
 
         readonly Mark[] markingBuffer=new Mark[PaintVertices];
@@ -34,13 +35,13 @@ namespace Amherst {
         readonly Mark[] swatchMarks=new Mark[4];
         bool auditPaint;
         void InitApproachPaint(){
-            InitJunctionApproach();
             var args=Environment.GetCommandLineArgs();
             auditPaint=Array.IndexOf(args,"-amherstTest")>=0&&Array.IndexOf(args,"-checkPaint")>=0;
             for(int i=0;i<4;i++){
                 var uv=PaintUV(i);
                 swatchMarks[i]=new Mark{up=0x00007f00,u=(ushort)(uv.x*65535+.5f),v=(ushort)(uv.y*65535+.5f)};
             }
+            InitJunctionApproach();
             // All index buffers are static and have < 65536 elements.
             // Reserve slots once. No new Mesh or layout on a road crossing.
             var indices=new ushort[TileVertices];
@@ -116,11 +117,24 @@ namespace Amherst {
                 };
             }
         }
+        // The materials are ready only after the horizon, so the renderers are made with the first set.
+        void RaiseApproachPaint(){
+            var home=new GameObject("Far road paint").transform;home.SetParent(transform,false);
+            for(int i=0;i<PaintTiles;i++)approachViews[i]=Far("Far paint",approach[i],walls);
+            for(int row=0;row<2;row++)for(int variant=0;variant<3;variant++)
+                junctionViews[row,variant]=Far("Far pavement",junctionSurfaces[row,variant],fronts[30]);
+            MeshRenderer Far(string title,Mesh mesh,Material material){
+                var view=Solid18.Stand(home,title,mesh,material,Matrix4x4.identity,ShadowCastingMode.Off);
+                view.receiveShadows=false;view.enabled=false;
+                return view;
+            }
+        }
         // The worker has finished. Publish a complete set in one step. Any
         // superseded worker can be dropped without changing the current set.
         void PublishApproachPaint(){
+            if(!approachViews[0])RaiseApproachPaint();
             int free=0,total=0,kept=0;
-            painted.Clear();
+            painted.Clear();Array.Clear(paintUsed,0,paintUsed.Length);
             for(int i=0;i<preparedCount;i++){
                 var tile=preparedTiles[i];
                 total+=tile.count;
@@ -134,18 +148,12 @@ namespace Amherst {
                     },PaintFlags);
                     mesh.bounds=tile.bounds;
                 }else kept++;
-                painted.Add(tile.key,tile);
+                painted.Add(tile.key,tile);paintUsed[tile.slot]=true;
             }
+            for(int i=0;i<PaintTiles;i++)if(approachViews[i].enabled!=paintUsed[i])approachViews[i].enabled=paintUsed[i];
             if(auditPaint){
                 Debug.Log($"AMHERST approach {ridgeCell.x},{ridgeCell.y} triangles={total/3}");
                 Debug.Log($"AMHERST markings retained={kept} uploaded={preparedCount-kept} bytes={queuedMarks*20}");
-            }
-        }
-        void DrawApproachPaint(RenderParams args){
-            DrawJunctionApproach(args);
-            foreach(var tile in painted.Values){
-                if(!GeometryUtility.TestPlanesAABB(planes,tile.bounds))continue;
-                Graphics.RenderMesh(args,approach[tile.slot],0,Matrix4x4.identity);
             }
         }
     }
