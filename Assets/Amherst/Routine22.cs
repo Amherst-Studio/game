@@ -133,6 +133,11 @@ namespace Amherst
             foreach (var f in folks) if (f.alive && f.jogger && (f.wear & Worker22) == 0) return true;
             return false;
         }
+        bool DogOut22()
+        {
+            foreach (var f in folks) if (f.alive && (f.wear & Dog22) != 0) return true;
+            return false;
+        }
         bool RoutineCompany22(Folk f)
         {
             using var sample = Measure22();
@@ -157,7 +162,7 @@ namespace Amherst
                 // StreetLife meetings, phones and seats.
                 return roll < .32f;
             }
-            // A quiet morning still has its runner: without one yet, the next few people are likelier to be it.
+            // A quiet morning still has its runner and its dog walker: without one yet, the next few people are likelier to be it.
             if (t.Exercise && roll < (RunnerOut22() ? .19f : .5f))
             {
                 f.jogger = true;
@@ -165,7 +170,7 @@ namespace Amherst
                 f.wear = 0;
                 return true;
             }
-            if (t.Exercise && roll < .31f && DogStart22(f))
+            if (t.Exercise && roll < (DogOut22() ? .31f : .8f) && DogStart22(f))
             {
                 f.wear = Dog22;
                 f.speed = 1.12f;
@@ -240,7 +245,7 @@ namespace Amherst
                 {
                     var f = folks[i];
                     if (!f.alive || Interrupted22(f) || Protected22(i,f) || f.lead >= 0 || f.partner >= 0 ||
-                        f.state != FolkState.Walking || (f.wear & Special22) != 0) continue;
+                        f.state != FolkState.Walking || f.jogger || (f.wear & Special22) != 0) continue;
                     float d = (f.map-FolkEye).sqrMagnitude;
                     if (d > far && Hidden22(f.map,3)) { far = d; take = i; }
                 }
