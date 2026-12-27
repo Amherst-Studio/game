@@ -61,13 +61,34 @@ namespace Amherst {
                 }
                 return worst;
             }
+            // The curb of a street corner is an arc. How far the point lies on the asphalt in front of it, and the way out.
+            float Curve(Vector2 p,out Vector2 way){
+                const float Radius=9,Behind=.5f;
+                way=default;float worst=0;
+                if(!near.TryGetValue(Square(p),out var list))return 0;
+                var sides=new List<(float gap,Vector2 way)>();
+                foreach(var (road,end) in list){
+                    var r=roads[road];
+                    Vector2 a=r.points[end-1],ab=r.points[end]-a;
+                    float t=Mathf.Clamp01(Vector2.Dot(p-a,ab)/Mathf.Max(ab.sqrMagnitude,.001f));
+                    var off=p-(a+ab*t);
+                    float gap=off.magnitude-HalfWidth(r,end,t);
+                    if(gap>=0&&gap<Radius)sides.Add((gap,off.normalized));
+                }
+                for(int i=0;i<sides.Count;i++)for(int k=0;k<i;k++){
+                    if(Mathf.Abs(Vector2.Dot(sides[i].way,sides[k].way))>.5f)continue;       // one street, or two in a line
+                    float deep=new Vector2(Radius-sides[i].gap,Radius-sides[k].gap).magnitude-(Radius-Behind);
+                    if(deep<=worst)continue;
+                    worst=deep;way=(sides[i].way+sides[k].way).normalized;
+                }
+                return worst;
+            }
             controls.MovePosts((p,corner)=>{
-                if(Inside(p,.1f,out _)<=0)return p;
-                // A street corner is rounded: 2 m from both curb lines is behind the curve.
-                float margin=corner?2:.7f;
+                if(Inside(p,.1f,out _)<=0&&(!corner||Curve(p,out _)<=0))return p;
                 var q=p;
-                for(int k=0;k<24;k++){
-                    float deep=Inside(q,margin,out var way);
+                for(int k=0;k<32;k++){
+                    float deep=Inside(q,.7f,out var way);
+                    if(deep<.02f&&corner)deep=Curve(q,out way);
                     if(deep<.02f)break;
                     q+=way*deep;
                 }

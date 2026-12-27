@@ -157,21 +157,20 @@ namespace Amherst {
                 float r=Mathf.Min(reach,dir.y<-.001f?LampHeight/-dir.y:reach);
                 var flat=new Vector2(dir.x,dir.z);
                 flat=flat.sqrMagnitude>1e-8f?flat.normalized:Vector2.up;
-                float along=flat.y*r,across=flat.x*r;
-                if(dir.y<-.001f&&LampHeight/-dir.y>reach){
-                    // Beyond the reach of the peak the same ray keeps lighting farther road.
-                    along=flat.y*LampHeight/-dir.y;across=flat.x*LampHeight/-dir.y;
-                }
+                // Beyond the reach of the peak the same ray keeps lighting farther road. From 42 m up to the cutoff the beam
+                // stays the same: it ended there before, and every wall showed a black stripe with a bright wedge above it.
+                float meets=dir.y<-.001f?Mathf.Min(LampHeight/-dir.y,42):42;
+                float along=flat.y*meets,across=flat.x*meets;
                 float wide=2.4f+along*.17f;
                 float off=(across-.4f)/wide;
-                float road=Mathf.SmoothStep(0,1,(along-2)/7)*(along<12?1:Mathf.Pow(12/along,.9f))*(1-Mathf.SmoothStep(0,1,(along-42)/28))*Mathf.Exp(-off*off*1.1f);
+                float road=Mathf.SmoothStep(0,1,(along-2)/7)*(along<12?1:Mathf.Pow(12/along,.9f))*Mathf.Exp(-off*off*1.1f);
                 float candela=road*r*r*r/LampHeight;
                 candela*=Mathf.Min(1,LampFacingCap*LampHeight/Mathf.Max(r,.1f));
                 // Soft low beam cutoff, kicked up a little toward the right kerb.
                 float edge=-.35f+Mathf.SmoothStep(0,1,(side-1)/7)*1.7f;
                 float below=1-Mathf.SmoothStep(0,1,(up-edge+.5f)/1.1f);
                 float spill=420*(.68f/LampHeight)*Mathf.Exp(-side*side/900)*(1-Mathf.SmoothStep(0,1,(up-1)/9));
-                candela=candela*below+spill*(1-below);
+                candela=Mathf.Max(candela*below,spill);
                 values[j*size+i]=candela;
                 if(candela>peak)peak=candela;
             }
