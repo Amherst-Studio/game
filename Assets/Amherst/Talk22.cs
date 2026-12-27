@@ -168,7 +168,7 @@ namespace Amherst
             bool pad=Pad16.UsingPad;
             float width=pad ? 342 : 200;
             Fill((W-width)*.5f,H-132,width,28,Glass);
-            Center(!pad ? "[   GREET      /      ]   INSULT" : walking ? "D-PAD LEFT   GREET     /     DOWN   INSULT"
+            Center(!pad ? Actions.Label(Cmd.Greet,"[")+"   GREET      /      "+Actions.Label(Cmd.Insult,"]")+"   INSULT" : walking ? "D-PAD LEFT   GREET     /     DOWN   INSULT"
                 : "D-PAD DOWN    TAP   GREET     /     HOLD   INSULT",
                 0,H-132,W,28,15,Gold,bold);
         }
@@ -378,8 +378,8 @@ namespace Amherst
             if (prompt22>=0)
             {
                 var pad=testing || !Pad16.On ? null : Gamepad.current;
-                bool greet=Tap(Key.LeftBracket) || walking && pad!=null && pad.dpad.left.wasPressedThisFrame;
-                bool insult=Tap(Key.RightBracket) || walking && pad!=null && pad.dpad.down.wasPressedThisFrame;
+                bool greet=I1Tap(Cmd.Greet) || walking && pad!=null && pad.dpad.left.wasPressedThisFrame;
+                bool insult=I1Tap(Cmd.Insult) || walking && pad!=null && pad.dpad.down.wasPressedThisFrame;
                 // Left operates the car indicator. Only Down is unbound at the wheel.
                 if (!walking && pad!=null)
                 {

@@ -453,9 +453,30 @@ namespace Amherst
             }
             a.Check(bits,"guest flags round trip and clear");
         }
+        // Six places of the town with people, from the retired street life tour.
+        static readonly (string name,float x,float z,float tx,float tz)[] life21Places={
+            ("downtown",-389.5f,1568,-392,1500),
+            ("campus",-998,140,-998,115),
+            ("college",-201,2112,-190,2140),
+            ("plaza",-2560,3560,-2600,3610),
+            ("residential",670,-1040,640,-1040),
+            ("lane",-619.5f,1095,-628.5f,1056)};
+        IEnumerator Life21Stand((string name,float x,float z,float tx,float tz) place,float hour,int weather){
+            Valley.RequestHour(hour,true);Valley.RequestWeather(weather,true);
+            page=0;
+            var at=new Vector2(place.x,place.z);
+            var look=(new Vector2(place.tx,place.tz)-at).normalized;
+            Place(at,Heading(look));
+            yield return Settle(6);
+            walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
+            ParkAside(at-look*30,look);
+            Pose(1);
+            FolkReset();
+            yield return Settle(20);
+        }
         IEnumerator Life21DisputeRuns(){
             var audit=life21Audit;
-            yield return LifeStand(lifePlaces[0],12,0);
+            yield return Life21Stand(life21Places[0],12,0);
             var endings=new int[4];
             int complete=0,protectedFalls=0;
             for(int round=0;round<20&&Life21On;round++){
@@ -559,7 +580,7 @@ namespace Amherst
             }
             audit.Check(clips&&frames,"both clip dictionaries, hit overlay and baked talk, film and call frames");
             // Three full rigs fit even at minimum quality. Set the body before its first assignment.
-            yield return LifeStand(lifePlaces[0],12,0);
+            yield return Life21Stand(life21Places[0],12,0);
             Vector2 centre=player+Direction(heading)*8;
             if(!SidewalkNear(centre,out var pavement)){audit.Check(false,"pose pavement");yield break;}
             centre=pavement;
@@ -617,7 +638,7 @@ namespace Amherst
             if(string.IsNullOrWhiteSpace(a.path)||Valley.Headless)a.path=null;
             else Directory.CreateDirectory(a.path);
             page=0;mute=true;testThrottle=false;Time.captureDeltaTime=1f/60;
-            yield return LifeStand(lifePlaces[0],12,0);
+            yield return Life21Stand(life21Places[0],12,0);
             if(Valley.Has("-nolife21")){
                 int serial=life21Serial;
                 life21Age=100;life21Due[1]=life21Due[2]=0;
@@ -651,7 +672,7 @@ namespace Amherst
             var roads=new Road[3];var ends=new int[3];
             for(int n=0;n<3;n++){
                 float best=float.PositiveInfinity;
-                Vector2 area=new Vector2(lifePlaces[n].x,lifePlaces[n].z);
+                Vector2 area=new Vector2(life21Places[n].x,life21Places[n].z);
                 foreach(var r in data.roads){
                     if(r.type<2||data.controls.direction[r.id]!=0||Array.IndexOf(roads,r)>=0)continue;
                     for(int j=1;j<r.points.Length;j++){

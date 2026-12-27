@@ -37,6 +37,8 @@
         {"name":"Punch","type":"Button","id":"82ce515b-309e-444a-8784-86f4e36b9e5e","expectedControlType":"Button"},
         {"name":"Board","type":"Button","id":"e6ca4be1-6480-45ca-a7f9-17f254efa587","expectedControlType":"Button"},
         {"name":"Talk","type":"Button","id":"e1e8c28a-601a-4623-83fe-d2fae6f02de0","expectedControlType":"Button"},
+        {"name":"Greet","type":"Button","id":"f3b326e1-1023-5d0c-a11e-81602f598bb9","expectedControlType":"Button"},
+        {"name":"Insult","type":"Button","id":"8ba25a95-816e-507c-b5de-24b17220361c","expectedControlType":"Button"},
         {"name":"Jump","type":"Button","id":"29dfd09c-ac98-41de-bae3-aacbedffcb54","expectedControlType":"Button"},
         {"name":"Glance","type":"Button","id":"815d4f08-5581-4199-b3ad-782d0619db98","expectedControlType":"Button"},
         {"name":"Wheel","type":"Button","id":"054e8772-17a7-418c-9be2-54c9c4b7ebbb","expectedControlType":"Button"}
@@ -76,6 +78,8 @@
         {"name":"","id":"3f2d2057-6013-4d99-aaca-91f8cdfc741c","path":"<Gamepad>/buttonWest","groups":"Gamepad","action":"Punch"},
         {"name":"","id":"a5486e8f-4e55-41b6-98d0-5f262b2127a4","path":"<Gamepad>/buttonNorth","groups":"Gamepad","action":"Board"},
         {"name":"","id":"5ce29715-9883-47ca-a6dc-0b504fe5349a","path":"<Gamepad>/dpad/right","groups":"Gamepad","action":"Talk"},
+        {"name":"LeftBracket","id":"07541816-b98c-56c0-ae00-97945dd5ce93","path":"<Keyboard>/leftBracket","groups":"KeyboardMouse","action":"Greet"},
+        {"name":"RightBracket","id":"86bbd43f-272a-57f9-af6e-0202d61c5e9d","path":"<Keyboard>/rightBracket","groups":"KeyboardMouse","action":"Insult"},
         {"name":"","id":"38aac28c-0610-4758-a78b-08ccb17ea1a2","path":"<Gamepad>/leftStickPress","groups":"Gamepad","action":"Jump"},
         {"name":"","id":"44e8cac9-5df7-4fa4-9e44-d1bc31a312cb","path":"<Gamepad>/rightStickPress","groups":"Gamepad","action":"Glance"},
         {"name":"","id":"7d06156d-6ab2-4ba2-89b5-b2d90423f16c","path":"<Gamepad>/leftShoulder","groups":"Gamepad","action":"Wheel"}

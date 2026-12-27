@@ -6,18 +6,44 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // Same position/tint/UV stream and URP particle material as Drive10.
+        // Position, tint and UV for the URP particle material of the smoke.
         // A single upload includes the curved segments of any breaking sheets.
         internal sealed class SeasonCards22
         {
             const int Max=768;
-            readonly Drive10Vertex[] vertices=new Drive10Vertex[4*Max];
+            readonly Vertex22[] vertices=new Vertex22[4*Max];
+            struct Vertex22 { public Vector3 at; public Color32 tint; public Vector2 uv; }
             Mesh mesh;
             Material ink;
             Texture2D atlas;
             internal int count;
+            static Mesh Sheet22(string name,int capacity){
+                var mesh=new Mesh{name=name};
+                mesh.MarkDynamic();
+                mesh.SetVertexBufferParams(capacity*4,
+                    new VertexAttributeDescriptor(VertexAttribute.Position,VertexAttributeFormat.Float32,3),
+                    new VertexAttributeDescriptor(VertexAttribute.Color,VertexAttributeFormat.UNorm8,4),
+                    new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2));
+                var index=new int[capacity*6];
+                for(int q=0;q<capacity;q++){
+                    int v=q*4,n=q*6;
+                    index[n]=v;index[n+1]=v+2;index[n+2]=v+1;index[n+3]=v+1;index[n+4]=v+2;index[n+5]=v+3;
+                }
+                mesh.SetIndexBufferParams(index.Length,IndexFormat.UInt32);
+                mesh.SetIndexBufferData(index,0,0,index.Length);
+                mesh.subMeshCount=1;
+                mesh.bounds=new Bounds(Vector3.zero,Vector3.one*90000);
+                return mesh;
+            }
+            static void Upload22(Mesh mesh,Material ink,Vertex22[] verts,int count,Bounds bounds){
+                const MeshUpdateFlags keep=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
+                mesh.SetVertexBufferData(verts,0,0,count*4,0,keep);
+                mesh.SetSubMesh(0,new SubMeshDescriptor(0,count*6){vertexCount=count*4,bounds=bounds},keep);
+                var rp=new RenderParams(ink){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,worldBounds=bounds};
+                Graphics.RenderMesh(rp,mesh,0,Matrix4x4.identity);
+            }
             internal void Init(){
-                mesh=Drive10Mesh("Cold air and water",Max);
+                mesh=Sheet22("Cold air and water",Max);
                 ink=Valley.NewMaterial("Drive10Puff");
                 atlas=Season22.ParticleMap();
                 ink.SetTexture("_BaseMap",atlas);
@@ -26,13 +52,13 @@ namespace Amherst
                 if(count>=Max||tint.a==0)return;
                 int v=4*count++;
                 float x=(tile&1)*.5f+.004f,y=(tile>>1)*.5f+.004f;
-                vertices[v]=new Drive10Vertex{at=a,tint=tint,uv=new Vector2(x,y)};
-                vertices[v+1]=new Drive10Vertex{at=b,tint=tint,uv=new Vector2(x+.492f,y)};
-                vertices[v+2]=new Drive10Vertex{at=c,tint=tint,uv=new Vector2(x,y+.492f)};
-                vertices[v+3]=new Drive10Vertex{at=d,tint=tint,uv=new Vector2(x+.492f,y+.492f)};
+                vertices[v]=new Vertex22{at=a,tint=tint,uv=new Vector2(x,y)};
+                vertices[v+1]=new Vertex22{at=b,tint=tint,uv=new Vector2(x+.492f,y)};
+                vertices[v+2]=new Vertex22{at=c,tint=tint,uv=new Vector2(x,y+.492f)};
+                vertices[v+3]=new Vertex22{at=d,tint=tint,uv=new Vector2(x+.492f,y+.492f)};
             }
             internal void Draw(Bounds bounds){
-                if(count>0)Drive10Upload(mesh,ink,vertices,count,bounds);
+                if(count>0)Upload22(mesh,ink,vertices,count,bounds);
             }
             internal void Dispose(){
                 if(mesh)Destroy(mesh);

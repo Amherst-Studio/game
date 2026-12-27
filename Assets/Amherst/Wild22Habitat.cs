@@ -23,7 +23,7 @@ namespace Amherst
         }
 
         internal Vector3[] WildFloors22(Vector2Int key) =>
-            !noPorchFloors && fabricLive.TryGetValue(key, out var live) ? live.floors : null;
+            fabricLive.TryGetValue(key, out var live) ? live.floors : null;
 
         // A route can be found before the car's local collider ring gets
         // here. Check the actual trunks in the streamed grove once per path.
