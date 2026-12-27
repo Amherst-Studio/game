@@ -464,6 +464,7 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayTick(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysTick+9,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsTick(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysTick+10,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsTick(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysTick+11,t13);
+            if(On(Valley.Sys.Traffic))try{Drivers23Tick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}      // after every car has moved
         }
         // Homecoming.Update, every frame, after the play block and before streaming and drawing.
         void LateHooks(float dt){
@@ -510,7 +511,7 @@ namespace Amherst
             if(started[Valley.Sys.Light])try{LightDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Night])try{NightDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Folk])try{FolkDispose();}catch(Exception e){Debug.LogException(e);}
-            if(started[Valley.Sys.Traffic])try{TrafficDispose();}catch(Exception e){Debug.LogException(e);}
+            if(started[Valley.Sys.Traffic])try{TrafficDispose();Drivers23Dispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.CarFeel])try{CarFeelDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Audio])try{AudioDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Kerbside])try{KerbsideDispose();}catch(Exception e){Debug.LogException(e);}
