@@ -272,8 +272,8 @@ namespace Amherst
         Mesh nightArm;
         void NightReadPoles(){
             var file=Resources.Load<TextAsset>("NightPoles");
-            if(file==null){Debug.LogError("AMHERST night: NightPoles missing");return;}
             if(!homesOn||fabric==null)return;
+            if(file==null){Debug.LogError("Missing NightPoles resource for lamp arms");return;}
             var plain=System.Globalization.CultureInfo.InvariantCulture;
             var existing=new List<Vector2>();
             foreach(var list in nightModelled.Values)foreach(var v in list)existing.Add(new Vector2(v.x,-v.z));
@@ -344,14 +344,23 @@ namespace Amherst
                 if(part.kind==7)found.Add(NightLamp(part.pose.MultiplyPoint3x4(nightLensCentre),2));
             if(nightModelled.TryGetValue(cell,out var modelled))foreach(var v in modelled)
                 found.Add(NightLamp(new Vector3(v.x,v.y,v.z),v.w));
-            if(nightPoles.TryGetValue(cell,out var poles))foreach(var pole in poles)
-                found.Add(NightLamp(pole.lens,2));
+            if(nightPoles.TryGetValue(cell,out var poles)){
+                if(!Valley.Headless&&!u5Arms.ContainsKey(cell)){
+                    var arms=new GameObject("Lamp arms");
+                    arms.transform.SetParent(block.root.transform,false);
+                    arms.SetActive(false);
+                    u5Arms.Add(cell,arms);
+                    foreach(var pole in poles)
+                        Solid18.Stand(arms.transform,"Lamp arm",nightArm,metal,pole.arm,ShadowCastingMode.Off);
+                }
+                foreach(var pole in poles)found.Add(NightLamp(pole.lens,2));
+            }
             // Residential lamps throw wide, so that the pools of neighbouring poles meet.
             foreach(var lamp in found)if(homesOn&&lamp.height>6.5f){lamp.reach=13;lamp.range=30;lamp.angle=160;}
             Lots10Lamps(cell,found);   // after that: shop lots have their own, stronger lamps
             if(found.Count>0)nightRig.lamps[cell]=found.ToArray();
         }
-        partial void NightBlockRetired(Block block){nightRig?.Drop(block.tile.cell);}
+        partial void NightBlockRetired(Block block){nightRig?.Drop(block.tile.cell);u5Arms.Remove(block.tile.cell);}
 
         // Share of windows lit: ground floors, upper floors, shops.
         internal static Vector3 NightShares(float hour){
@@ -377,9 +386,10 @@ namespace Amherst
             float up=NightRig.Lamps;
             // The heads come on at sunset, before the pools they throw can be seen.
             float head=Mathf.Max(up,.85f*NightRig.Ramp(.78f,.96f,Valley.Dusk));
+            var eye=cam.transform.position;
+            U5ShowArms(eye,head>0&&!rig.muted);
             if(head<=0||rig.muted){rig.drawnGlows=rig.drawnPools=rig.drawnWindows=rig.drawnPorches=0;return;}
             rig.clock.Restart();
-            var eye=cam.transform.position;
             float dark=NightRig.Ramp(.02f,.55f,Valley.Night);
             var share=NightShares(Valley.Hour);
             float gain=sashBatch==null?0:dark;
@@ -387,7 +397,6 @@ namespace Amherst
             int porches=NightWindows(rig,eye,share,gain);
             sashBatch?.Draw(.62f*gain);
             NightGlows(rig,cam,up,head,porches);
-            NightArms(eye);
             if(!rig.announced&&Queued==0){
                 rig.announced=true;
                 int lamps=0;
@@ -396,14 +405,13 @@ namespace Amherst
             }
             rig.drawMs=rig.clock.Elapsed.TotalMilliseconds;
         }
-        void NightArms(Vector3 eye){
-            if(nightArm==null)return;
+        readonly Dictionary<Vector2Int,GameObject> u5Arms=new Dictionary<Vector2Int,GameObject>();
+        void U5ShowArms(Vector3 eye,bool lit){
             var centre=WorldData.Cell(new Vector2(eye.x,-eye.z));
-            var args=new RenderParams(metal){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
-            for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
-                var key=centre+new Vector2Int(i,j);
-                if(!active.ContainsKey(key)||!nightPoles.TryGetValue(key,out var here))continue;
-                foreach(var pole in here)if(Valley.Visible(pole.lens,3))Graphics.RenderMesh(args,nightArm,0,pole.arm);
+            foreach(var pair in u5Arms){
+                var delta=pair.Key-centre;
+                bool show=lit&&Mathf.Abs(delta.x)<=1&&Mathf.Abs(delta.y)<=1;
+                if(pair.Value.activeSelf!=show)pair.Value.SetActive(show);
             }
         }
         int NightWindows(NightRig rig,Vector3 eye,Vector3 share,float gain){
