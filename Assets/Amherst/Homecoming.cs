@@ -135,6 +135,8 @@ namespace Amherst
 #endif
             PrepareUI();
             SetLighting();
+            Intro30Begin();
+            while(Intro30Playing&&!intro30Started)yield return null;
             bool lightCheck=testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-lightCheck")>=0;
             if(lightCheck||(testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-offscreenTour")>=0)){
                 auditTarget=TestPicture(lightCheck?960:1920,lightCheck?540:1080);
@@ -196,7 +198,18 @@ namespace Amherst
             }
             StartHooks();
             yield return Crash16Warm();
+            if(Intro30Playing){
+                intro30Town=true;
+                while(Intro30Playing){
+                    town.Stream(player);town.Draw(lens);
+                    yield return null;
+                }
+            }
+#if AMHERST_TESTS
+            if(intro30File!=null)yield return Intro30SkipTest();
+#endif
             ready=true;
+            Intro30Handover();
             Coop16Boot();
             if(testing)PlayTests(lightCheck);
         }
@@ -217,9 +230,9 @@ namespace Amherst
             SaveHooks();
             U4Save.Flush();
         }
-        void OnDestroy(){Hud.Paint-=I4Paint;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
+        void OnDestroy(){Intro30Dispose();Hud.Paint-=I4Paint;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
-        void OnApplicationFocus(bool active){if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
+        void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){
             if(Bike29Riding){Bike29Leave();Bike29Park(Bike29At,Bike29Bearing);}
             ResetTiming();
@@ -584,6 +597,7 @@ namespace Amherst
             // On a variable-refresh Mac display, Unity can report 8.33 ms
             // for minutes even when actual frames are 17–25 ms apart.
             // Sample while paused too, so a menu never accumulates travel.
+            if(Intro30Playing)Intro30Tick();
             lastUpdate=updateStart;
             updateStart=Time.realtimeSinceStartupAsDouble;
             if(town!=null)town.Patches21Stop();
