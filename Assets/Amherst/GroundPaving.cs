@@ -158,11 +158,6 @@ namespace Amherst
                 }
                 beach|=sand;
                 if(!own&&s.walks!=null){asphalt=Mathf.Max(asphalt,black);concrete=Mathf.Max(concrete,walk);}
-                if(s.loose!=null&&s.loose[k]>0&&!water&&!sand&&concrete<=0){
-                    float depth=(s.loose[k]-128)/120f;
-                    gravel=Mathf.Max(gravel,depth);
-                    asphalt=Mathf.Min(asphalt,-depth);
-                }
                 if(field&&s.fields!=null&&s.pixels!=null){
                     int p=4*(Math.Min(z,287)*288+Math.Min(x,287));
                     byte land=s.pixels[p+3];
@@ -171,6 +166,22 @@ namespace Amherst
                         if(bandWeight>=0)soil=.84f-.72f*bandWeight;
                     }else if(land==7||land==8)soil*=.2f;
                     else if(wood>.5f){leaves=wood;soil*=.15f;}
+                }
+                // Blend the existing earth and hay layers across the verge.
+                // Leave paved walks and the independent beach material alone.
+                if(s.loose!=null&&s.loose[k]>0&&!water&&!sand&&concrete<=0){
+                    int mark=s.loose[k];
+                    float patch=Noise(mx*.54f,mz*.54f);
+                    float blend=Step(26,128,mark+14*(patch-.5f));
+                    float wear=Mathf.Max(0,mark-128)/127f;
+                    if(mark>=128){
+                        asphalt=gravel=-1;
+                        soil=.54f+.17f*patch+.29f*wear;
+                        leaves=0;
+                    }else{
+                        soil=Mathf.Lerp(soil,.54f+.17f*patch,blend);
+                        leaves*=1-blend;
+                    }
                 }
                 a[k]=asphalt;c[k]=concrete;g[k]=gravel;
                 kinds[k]=(byte)(Mathf.Max(asphalt,Mathf.Max(concrete,gravel))<=0?Kind.Open:gravel>asphalt&&gravel>concrete?Kind.Gravel:

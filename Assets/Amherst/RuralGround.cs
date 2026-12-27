@@ -57,7 +57,7 @@ namespace Amherst {
             Debug.Log($"AMHERST rural: {fields.Count} field cells, {data.dirt.Length} loose roads, {data.adjustments.Length} grade corrections");
         }
         internal byte[] Fields(Vector2Int cell)=>fields.TryGetValue(cell,out var page)?page:null;
-        // One signed distance page for the ground cut, plant clearance and
+        // One surface page for the ground cut, plant clearance and
         // tyre contacts. Only cells crossed by a loose road allocate it.
         internal void Prepare(WorldData data,WorldData.Tile tile){
             tile.fields=Fields(tile.cell);
@@ -97,10 +97,21 @@ namespace Amherst {
                         if(hit.distance<=hit.width+.5f||Groundwork.Paved(tile.ground,local,.1f))continue;
                     }else{
                         if(!dirt[hit.id])continue;
-                        depth=hit.width-hit.distance;
+                        distance=hit.distance;
+                        depth=hit.width-distance;
                     }
                     int k=y*GroundCut.Side+x;
-                    int strength=Mathf.Clamp(128+Mathf.RoundToInt(depth*120),0,255);
+                    // Outside the road, store signed clearance for grass and
+                    // feathering. Inside, keep the high bit for grip and use
+                    // the remaining range for tyre wear on one or two lanes.
+                    int strength;
+                    if(depth<0)strength=Mathf.Clamp(128+Mathf.RoundToInt(depth*120),0,127);
+                    else{
+                        float half=distance+depth;
+                        float offset=half<2.55f?distance:Mathf.Abs(distance-half*.5f);
+                        float wear=Mathf.Clamp01(1-Mathf.Abs(offset-.77f)/.54f);
+                        strength=128+Mathf.RoundToInt(127*wear);
+                    }
                     if(strength>tile.loose[k])tile.loose[k]=(byte)strength;
                 }
             }
