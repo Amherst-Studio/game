@@ -16,7 +16,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        bool coop16ServerOn,coop16ServerProbe,coop16ServerFailed,coop16ServerStopped,coop16ServerIdleSeen,coop16ServerStreamed,coop16ServerPolice,coop16ServerSaved;
+        bool coop16ServerOn,coop16ServerProbe,coop16ServerFailed,coop16ServerStopped,coop16ServerIdleSeen,coop16ServerStreamed,coop16ServerSaved;
         int coop16ServerPort,coop16ServerSlots,coop16ServerCentreId=-1,coop16ServerStarter=-1,coop16ServerAnswer=-1,coop16ServerFaults,coop16ServerFrames;
         uint coop16Bind;
         Vector2 coop16ServerSpawn,coop16ServerFilled;float coop16ServerSpawnHeading;
@@ -169,8 +169,7 @@ namespace Amherst
             if(!street13On)return;
             street13Stars=0;street13Heat=0;
             // One force, after whoever is wanted most; nobody wanted, nobody out.
-            if(Coop16Police(dt))coop16ServerPolice=true;
-            else if(coop16ServerPolice){coop16ServerPolice=false;Street13PoliceClear();}
+            Coop16Police(dt);
         }
         void Coop16ServerMissions(float dt){
             var e=missions13;

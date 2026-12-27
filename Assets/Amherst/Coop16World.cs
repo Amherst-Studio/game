@@ -30,6 +30,7 @@ namespace Amherst
 
         double coop16ClearedAt;
         int coop16PoliceFor=-1,coop16FarCars,coop16FarWant,coop16FarFolk,coop16Turn;
+        bool coop16Chasing;         // host: the police are out after a guest
         readonly float[] coop16Heat=new float[Net16Session.MaxPeers];
 
         void Coop16WorldBegin(){
@@ -41,6 +42,8 @@ namespace Amherst
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
+            Coop16ChaseOver();
+            coop16Chasing=false;
             coop16PoliceFor=-1;coop16FarCars=coop16FarWant=coop16FarFolk=0;
             foreach(var t in coop16CarTracks.Values){t.Clear();coop16Spare.Push(t);}
             coop16CarTracks.Clear();
@@ -430,6 +433,11 @@ namespace Amherst
             coop16ClearedAt=Coop16Now;
             Coop16Send(Coop16Begin16(C16Outcome));
         }
+        // Nobody runs a pursuit at no stars, so what a guest's chase left out is taken away here.
+        void Coop16ChaseOver(){
+            if(!coop16Chasing||street13Stars!=0)return;
+            coop16Chasing=false;Street13PoliceClear();
+        }
         // The one police force goes after whoever is wanted most. True when it has been run here.
         bool Coop16Police(float dt){
             if(!coop16On||coop16PoliceFor>=0)return false;
@@ -440,7 +448,8 @@ namespace Amherst
                 if(g.stars==0)coop16Heat[id]=0;
                 if(g.here&&g.heard&&g.stars>most){most=g.stars;best=id;}
             }
-            if(best==0)return false;
+            if(best==0){Coop16ChaseOver();return false;}
+            coop16Chasing=true;
             var target=coop16Guests[best];
             var keepMap=player;float keepHeading=heading,keepSpeed=speed,keepHeat=street13Heat;bool keepWalking=walking;int keepStars=street13Stars;
             string keepToast=toast;float keepUntil=toastUntil;
