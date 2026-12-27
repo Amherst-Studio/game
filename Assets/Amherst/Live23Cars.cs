@@ -79,13 +79,6 @@ namespace Amherst
                     c.wheels[w]=wheel;
                 }
                 var body=c.shown<Cars18.Count?Cars18.Body(c.shown):null;
-                float side=(body!=null?body.width:.9f)+.012f;
-                string number=((i*7+3)%19+2).ToString();
-                foreach(int s in new[]{-1,1}){
-                    var plate=Part(c.shell,Keep(Plate(number)));plate.sharedMaterial=ink;
-                    plate.transform.localPosition=new Vector3(s*side,.78f,.1f);
-                    plate.transform.localRotation=Quaternion.Euler(0,-s*90,0);
-                }
                 if(body!=null&&body.seat!=null){
                     var helmet=Part(c.shell,helmetShape);helmet.sharedMaterial=ink;
                     helmet.transform.localPosition=new Vector3(body.seat[0],Mathf.Min(body.seat[1]+.62f,body.roofInside-.2f),body.seat[2]+.02f);
@@ -170,6 +163,7 @@ namespace Amherst
                     if(c.mode==(int)Mode.Bay){
                         c.map=Circuit23.Bays[i];c.yaw=Circuit23.BayBearing;
                     }else{c.map=Beside(c.along,c.across);c.yaw=WorldData.Heading(Way(c.along));}
+                    Draw(c,0);
                     foreach(var t in c.trails)t.Clear();
                 }
             }
@@ -308,22 +302,24 @@ namespace Amherst
                 float at=Project(g.player,walkerAt,12,out float side);
                 if(Mathf.Abs(Apart(at-walkerAt))>8||Mathf.Abs(side)>12){at=Nearest(g.player);at=Project(g.player,at,6,out side);}
                 walkerAt=at;
-                if(Mathf.Abs(side)>Circuit23.Half+2)return;
+                if(Mathf.Abs(side)>Circuit23.Half+2){for(int i=0;i<Cars;i++)round[i]=false;return;}
                 float room=Circuit23.Half-.9f;
                 float aim=Mathf.Clamp(side>0?side-2.8f:side+2.8f,-room,room);
                 for(int i=0;i<Cars;i++){
                     if(raceOwn&&i==Me)continue;
                     ref var c=ref race.Cars[i];
                     float ahead=Apart(at-c.along);
-                    if(ahead<-2||ahead>15+c.speed*c.speed/12||Mathf.Abs(c.across-side)>=2.6f)continue;
-                    c.across=Mathf.MoveTowards(c.across,aim,Mathf.Clamp(.5f*c.speed,1.2f,3.5f)*Tick_);
+                    if(ahead<-4||ahead>18+c.speed*c.speed/10||!round[i]&&Mathf.Abs(c.across-side)>=2.8f){round[i]=false;continue;}
+                    if(!round[i]){round[i]=true;held[i]=c.across;}
+                    held[i]=Mathf.MoveTowards(held[i],aim,Mathf.Clamp(.5f*c.speed,1.5f,4)*Tick_);
+                    c.across=held[i];
                     if(Mathf.Abs(c.across-side)<2.2f){
                         float safe=Mathf.Sqrt(12*Mathf.Max(0,ahead-6));
                         if(c.speed>safe){c.speed=Mathf.Max(safe,c.speed-10*Tick_);c.braking=true;}
                     }
                 }
             }
-            float walkerAt;
+            float walkerAt;readonly float[] held=new float[Cars];readonly bool[] round=new bool[Cars];
 
             // How fast a car may go behind the one in front of it off the race.
             float Room(Car c){

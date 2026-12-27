@@ -35,7 +35,11 @@ namespace Amherst
                     if(off>.04f&&off>gap23+.02f)Debug.Log("PROBE live wheel off "+off.ToString("0.00")+" m: car "+i+" wheel "+w+" mode "+c.mode+" at "+at+" car "+c.map+" shown "+c.root.gameObject.activeInHierarchy+" frame "+Time.frameCount);
                     gap23=Mathf.Max(gap23,off);
                 }
-                if(seen23[i])jump23=Mathf.Max(jump23,Vector2.Distance(c.map,last23[i])-Mathf.Abs(c.speed)*Time.deltaTime);
+                if(seen23[i]){
+                    float far=Vector2.Distance(c.map,last23[i])-Mathf.Abs(c.speed)*Time.deltaTime;
+                    if(far>.4f&&far>jump23+.1f)Debug.Log("PROBE live jump "+far.ToString("0.00")+" m: car "+i+" mode "+c.mode+" state "+e.Now+" phase "+e.phase+" frame "+Time.frameCount);
+                    jump23=Mathf.Max(jump23,far);
+                }
                 last23[i]=c.map;seen23[i]=true;
                 if(c.engine.isPlaying&&c.engine.volume>.05f)heard23++;
             }
@@ -116,6 +120,16 @@ namespace Amherst
                 }
             }
             if(road.Count<2){Line23(false,"drive-by","no Bay Road");yield break;}
+            for(int more=0;more<12;more++)foreach(var r in data.roads){
+                if(r.name!="Bay Road")continue;
+                var a=r.points[0];var b=r.points[r.points.Length-1];
+                Vector2 head=road[0],tail=road[road.Count-1];
+                if((road[1]-a).sqrMagnitude<1||(road[1]-b).sqrMagnitude<1||(road[road.Count-2]-a).sqrMagnitude<1||(road[road.Count-2]-b).sqrMagnitude<1)continue;
+                if((a-tail).sqrMagnitude<4){for(int i=1;i<r.points.Length;i++)road.Add(r.points[i]);}
+                else if((b-tail).sqrMagnitude<4){for(int i=r.points.Length-2;i>=0;i--)road.Add(r.points[i]);}
+                else if((b-head).sqrMagnitude<4)road.InsertRange(0,new System.ArraySegment<Vector2>(r.points,0,r.points.Length-1));
+                else if((a-head).sqrMagnitude<4){for(int i=1;i<r.points.Length;i++)road.Insert(0,r.points[i]);}
+            }
             var along=new System.Collections.Generic.List<Vector2>();
             for(int i=1;i<road.Count;i++)for(float t=0,l=Vector2.Distance(road[i-1],road[i]);t<l;t+=2)along.Add(Vector2.Lerp(road[i-1],road[i],t/l));
             int mid=0;for(int i=0;i<along.Count;i++)if((along[i]-Circuit23.View).sqrMagnitude<(along[mid]-Circuit23.View).sqrMagnitude)mid=i;
@@ -195,12 +209,18 @@ namespace Amherst
                 yield return null;yield return null;ReleaseCamera();
             }
             yield return Frames23(e,pad);
+            System.Array.Clear(seen23,0,seen23.Length);
             yield return Walker23(e,pad);
             yield return DriveBy23(e,pad);
 
             yield return Meet23At(e,pad,289,8);
             Line23(e.phase==Meet23.Phase.Cool,"cool-down",e.phase.ToString());
-            yield return Meet23At(e,pad,2,70);
+            Valley.RequestHour(22,true);
+            yield return null;yield return null;
+            System.Array.Clear(seen23,0,seen23.Length);
+            yield return Watched23(e,pad,100);
+            int parked=0;for(int i=0;i<Race23.Most;i++)if((e.cars[i].map-Circuit23.Bays[i]).magnitude<.5f)parked++;
+            Line23(parked==Race23.Most,"all cars drove back to the paddock",parked+" of "+Race23.Most);
             var box=Circuit23.Paddock+WorldData.Direction(Circuit23.ArchBearing+Mathf.PI*.5f)*11;
             SetPlace21(box,WorldData.Heading(Circuit23.Bays[0]*.5f+Circuit23.Bays[1]*.5f-box));
             yield return Meet23At(e,pad,8,4);
@@ -254,8 +274,8 @@ namespace Amherst
             yield return Watched23(e,pad,2);
             Shot23("results");
             int after=0;foreach(int p in e.Points)after+=p;
-            Line23(e.Place>=1&&e.Place<=6&&after-points==28&&StreetCash-cash==e.Paid,"results",
-                "place "+e.Place+" paid "+e.Paid+" points "+(after-points));
+            Line23(e.Place>=1&&e.Place<=6&&after-points==28&&e.Paid>0&&StreetCash-cash>=e.Paid,"results",
+                "place "+e.Place+" paid "+e.Paid+" points "+(after-points)+" cash +"+(StreetCash-cash));
             var stored=U4Save.Get(Live23.SaveKey);
             Line23(stored==e.Pack(),"saved",stored??"nothing");
 

@@ -63,6 +63,24 @@ namespace Amherst
                     Flat(P(0,1,0),P(0,1,1),P(1,1,1),P(1,1,0),ink);Flat(P(0,0,1),P(0,0,0),P(1,0,0),P(1,0,1),ink);
                 }
                 public void Box(Vector3 mid,Vector3 size,Ink ink)=>Box(mid,size,ink,Quaternion.identity);
+                // An egg of 'radii' about 'mid'.
+                public void Ball(Vector3 mid,Vector3 radii,Ink ink){
+                    const int around=12,up=8;
+                    Vector3 P(int i,int j){
+                        float a=i*Mathf.PI*2/around,b=(j/(float)up-.5f)*Mathf.PI;
+                        return mid+Vector3.Scale(radii,new Vector3(Mathf.Cos(b)*Mathf.Sin(a),Mathf.Sin(b),Mathf.Cos(b)*Mathf.Cos(a)));
+                    }
+                    for(int j=0;j<up;j++)for(int i=0;i<around;i++)Flat(P(i+1,j),P(i+1,j+1),P(i,j+1),P(i,j),ink);
+                }
+                public int Count=>v.Count;
+                // What was added since 'from', once more on the far side: a board is read from both.
+                public void Back(int from){
+                    for(int i=from,end=v.Count;i<end;i+=4){
+                        int n=v.Count;
+                        for(int k=0;k<4;k++){var p=v[i+k];v.Add(new Vector3(-p.x,p.y,-p.z));uv.Add(uv[i+k]);}
+                        t.Add(n);t.Add(n+1);t.Add(n+2);t.Add(n);t.Add(n+2);t.Add(n+3);
+                    }
+                }
                 // Letters of 3 by 5 dots centred at 'mid' and read from -z, no wider than 'wide'.
                 public void Words(string text,Vector3 mid,float wide,float tall,Ink ink){
                     float dot=Mathf.Min(tall/5,wide/Mathf.Max(3,text.Length*4-1));
@@ -94,14 +112,6 @@ namespace Amherst
                     return m;
                 }
             }
-            // A driver's number on a white panel.
-            static Mesh Plate(string number){
-                var m=new Shape();
-                m.Box(Vector3.zero,new Vector3(.46f,.34f,.008f),Ink.White);
-                m.Words(number,new Vector3(0,0,-.006f),.4f,.26f,Ink.Black);
-                return m.Mesh("race number");
-            }
-
             // Everything is put where the ground is; a shape's own origin is at the map point 'at'.
             GameObject Stand(string name,Mesh mesh,Vector2 at,float bearing){
                 var go=new GameObject(name);go.transform.SetParent(dress.transform,false);
@@ -123,10 +133,9 @@ namespace Amherst
                 inks.Apply(false,true);
                 if(ink){ink.SetTexture("_BaseMap",inks);ink.SetColor("_BaseColor",Color.white);ink.SetFloat("_Smoothness",.12f);}
                 var h=new Shape();
-                h.Box(new Vector3(0,0,0),new Vector3(.27f,.25f,.29f),Ink.White);
-                h.Box(new Vector3(0,.13f,-.01f),new Vector3(.2f,.06f,.22f),Ink.White);
-                h.Box(new Vector3(0,-.01f,.147f),new Vector3(.22f,.09f,.012f),Ink.Black);
-                h.Box(new Vector3(0,-.27f,-.03f),new Vector3(.44f,.3f,.24f),Ink.Black);
+                h.Ball(Vector3.zero,new Vector3(.14f,.145f,.155f),Ink.White);
+                h.Ball(new Vector3(0,-.005f,.07f),new Vector3(.115f,.055f,.1f),Ink.Black);        // the visor
+                h.Ball(new Vector3(0,-.3f,-.04f),new Vector3(.24f,.21f,.14f),Ink.Black);          // chest and shoulders
                 helmetShape=Keep(h.Mesh("race helmet"));
                 Arch();
                 Straw();
@@ -239,6 +248,7 @@ namespace Amherst
                 foreach(float x in new[]{-1.7f,1.7f})m.Box(new Vector3(x,.8f,0),new Vector3(.14f,1.8f,.14f),Ink.Wood);
                 m.Box(new Vector3(0,2.6f,0),new Vector3(3.8f,2.4f,.08f),Ink.Black);
                 bool result=race!=null&&raceOwn;
+                int words=m.Count;
                 m.Words(result?"RESULTS":"STANDINGS",new Vector3(0,3.55f,-.05f),3.4f,.3f,Ink.Yellow);
                 var order=new int[Cars+1];for(int i=0;i<order.Length;i++)order[i]=i;
                 System.Array.Sort(order,(a,b)=>Points[b]-Points[a]);
@@ -250,6 +260,7 @@ namespace Amherst
                     }else row=Short(order[i]==Cars?-1:order[i])+" "+Points[order[i]];
                     m.Words(row,new Vector3(0,3.15f-i*.32f,-.05f),3.4f,.22f,Ink.White);
                 }
+                m.Back(words);
                 if(board)Object.Destroy(board);
                 board=m.Mesh("results");
                 boardAt.sharedMesh=board;

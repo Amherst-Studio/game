@@ -216,6 +216,9 @@ namespace Amherst
                 Hud.Sync();
                 Cost.Stop();
                 double all=frameCost+Cost.Elapsed.TotalMilliseconds;
+#if AMHERST_TESTS
+                if(all>5)Debug.Log("PROBE live slow frame "+all.ToString("0.0")+" ms: tick "+frameCost.ToString("0.0")+", made "+made+", race at "+(race!=null?race.Time:0).ToString("0.0")+", state "+Now);
+#endif
                 if(dt>0){CostSum+=all;CostFrames++;if(all>CostMost)CostMost=all;}
             }
 
