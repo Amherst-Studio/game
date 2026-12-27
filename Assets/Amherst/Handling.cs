@@ -256,7 +256,7 @@ namespace Amherst
                     int verdict=Crash8Judge(candidate,nose,u);
                     if(verdict==1)return;
                     if(verdict==2){
-                        if(ImpactHandled(candidate,nose,u))return;
+                        TellImpact(candidate,nose,u);
                         speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                     }
                 }

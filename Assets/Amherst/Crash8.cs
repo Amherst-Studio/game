@@ -224,7 +224,6 @@ namespace Amherst
                 }else{
                     if(town.Blocked(probe,.82f)){bad=true;at=probe;}
                     else bad=town.Blocked(centre,.91f);
-                    if(!bad&&On(Valley.Sys.Kerbside))try{KerbsideDriveBlocked(centre,dir,u,ref bad);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
                 }
             }
             var safe=new Vector2(crash8Safe.x,-crash8Safe.z);

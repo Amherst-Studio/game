@@ -320,6 +320,5 @@ namespace Amherst
             }
             return false;
         }
-        int LifeParkedHits(Valley.Car car)=>ParkedHitsCar(car.map,new Vector2(car.forward.x,-car.forward.z),car.length,car.width)?1:0;
     }
 }

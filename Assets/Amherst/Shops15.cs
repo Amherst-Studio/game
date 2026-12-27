@@ -578,10 +578,5 @@ namespace Amherst
             line(Time.time-began<limit,tag+" time",(int)((Time.time-began)*10),(int)(limit*10));
         }
 
-        static void Shops15ProbeLine(bool pass,string what,int a,int b)
-        {
-            if(pass)Debug.Log("PROBE PASS "+what);
-            else Debug.Log("PROBE FAIL "+what+" "+a+" "+b);
-        }
     }
 }

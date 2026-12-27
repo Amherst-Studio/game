@@ -379,10 +379,6 @@ namespace Amherst
                 row[7].EnableInClassList("primary",missions13Tracked==i);
             }
         }
-        partial void MissionsPause(Rect panel){
-            if(missions13==null||missions13.State==A13.State.Idle)return;
-            if(Button("LEAVE THE ACTIVITY",new Rect(panel.x+530,panel.y+6,226,30))){missions13.Quit();Missions13Drain();page=0;}
-        }
 
         // ---------------------------------------------------------------- maps
         partial void MissionsMap(in Valley.MapView view){

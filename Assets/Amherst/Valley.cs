@@ -18,11 +18,11 @@ namespace Amherst
         // ---------------------------------------------------------------
         // The eleven systems of the detail pass. Use these ids with Failed(int).
         public static class Sys {
-            public const int Light=0,Night=1,Folk=2,Traffic=3,CarFeel=4,Audio=5,Kerbside=6,Roadwear=7,Nature=8,Play=9,Errands=10,Missions=11;
+            public const int Light=0,Night=1,Folk=2,Traffic=3,CarFeel=4,Audio=5,Kerbside=6,Nature=7,Play=8,Errands=9,Missions=10;
         }
-        public const int SystemCount=12;
+        public const int SystemCount=11;
         // Lower-case system names, indexed by the Sys constants.
-        public static readonly string[] SystemNames={"light","night","folk","traffic","carfeel","audio","kerbside","roadwear","nature","play","errands","missions"};
+        public static readonly string[] SystemNames={"light","night","folk","traffic","carfeel","audio","kerbside","nature","play","errands","missions"};
         static readonly string[] args=Environment.GetCommandLineArgs();
         static readonly bool[] systemFailed=new bool[SystemCount];
         static readonly HashSet<string> failures=new HashSet<string>(StringComparer.OrdinalIgnoreCase);

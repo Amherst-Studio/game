@@ -145,7 +145,7 @@ namespace Amherst
                 townWeather=weather;townLamps=lamps;townSun=light;climateClock=0;townSky=rig.Sky.texture;
                 town.Sky(townSky,clearDay,weather,light);
                 CabinSky();
-                if(daySnap||switched)LightingChanged(false);
+                if(daySnap||switched)LightingChanged();
             }
             daySnap=false;
         }

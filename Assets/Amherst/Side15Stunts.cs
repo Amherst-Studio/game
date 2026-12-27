@@ -366,8 +366,5 @@ namespace Amherst
             Debug.Log($"AMHERST sidejobs crash jump {n} {phase}: {crash8Impacts-side15SeenHit} hit(s), dv {crash8LastDv:F1} m/s, normal y {crash8Normal.y:F2}, at along {Vector2.Dot(off,dir):F1} aside {off.x*dir.y-off.y*dir.x:F1} above road {crash8Point.y-data.Height(new Vector2(crash8Point.x,-crash8Point.z)):F2}, car along {Vector2.Dot(me,dir):F1} aside {me.x*dir.y-me.y*dir.x:F1} turned {Mathf.DeltaAngle(Mathf.Atan2(dir.x,-dir.y)*Mathf.Rad2Deg,heading*Mathf.Rad2Deg):F0} speed {speed:F1}, rule hits {crash8RuleHits-side15SeenRule}, health {side15SeenHealth:F0} to {street13Health:F0}, near [{near}]");
             side15SeenHit=crash8Impacts;side15SeenRule=crash8RuleHits;side15SeenHealth=street13Health;
         }
-        internal bool Side15MissionFree(Vector2 p)=>Missions13Free(p);
-        internal bool Side15ParkedNear(Vector2 p)=>InParkedCar(p)||ParkedAt(p,.45f);
-        internal bool Side15BridgeRail(Vector2 p)=>BridgeBarrier(p,.94f);
     }
 }

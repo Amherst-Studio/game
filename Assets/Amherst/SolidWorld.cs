@@ -248,8 +248,6 @@ namespace Amherst
         internal object Solid8Fabric(Vector2Int k)=>fabric!=null&&fabricLive.TryGetValue(k,out var live)?live.groups:null;
         internal int Solid8Parts(Vector2Int k)=>active.TryGetValue(k,out var b)&&b.tile!=null?b.tile.houses.Count+b.grove.Count:0;
 
-        static WorldData.Footprint Solid8Box(Vector2 c,float hx,float hz,float yaw)=>
-            new WorldData.Footprint{center=c,half=new Vector2(hx,hz),cos=Mathf.Cos(yaw),sin=Mathf.Sin(yaw),poly=Array.Empty<Vector2>()};
 
         static bool Solid8Near(List<Vector2> points,Vector2 p,float r){
             foreach(var q in points)if((q-p).sqrMagnitude<r*r)return true;

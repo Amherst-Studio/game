@@ -116,21 +116,6 @@ namespace Amherst {
             }
             Resources.UnloadAsset(asset);
         }
-        internal void AuditHomes(string name){
-            int tested=0;
-            foreach(var pair in active){
-                if(!streetHomes.TryGetValue(pair.Key,out var group))continue;
-                foreach(var site in group.sites){
-                    if(site.custom)continue;
-                    if(!pair.Value.elements.TryGetValue(HomeModel(site.slot),out var list)||!list.Contains(site.matrix))
-                       throw new InvalidDataException("Home alignment in "+pair.Key+" "+site.matrix.GetColumn(3));
-                    tested++;
-                }
-            }
-            if(sameBlock+farOnly!=closeCount+distantCount)throw new InvalidDataException("Residential count");
-            if(land.mipmapCount<2||land.width!=8192)throw new InvalidDataException("Valley texture");
-            Debug.Log($"AMHERST houses {name} sites={houseSites} aligned={tested} close={closeCount} shells={distantCount} inside={activeSwaps} beyond={farOnly} previous={oldFaces} submitted={skinFaces} ground={land.width} format={land.format} mips={land.mipmapCount}");
-        }
         void ReleaseHomes(){
             ReleaseFar18();
             foreach(var m in houseShell)Destroy(m);

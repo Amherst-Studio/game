@@ -683,15 +683,6 @@ namespace Amherst
             if(missions13Book==null||missions13Book.Activities==null||(uint)id>=(uint)missions13Book.Activities.Length)return "";
             return missions13Book.Activities[id].Kind??"";
         }
-        internal void Market15OpenApp(){
-            if(!live14)return;
-            if(!up14)Raise14();
-            Go14(Screen14.Market,true);
-        }
-        internal void Market15OpenCompany(int i){
-            Market15OpenApp();
-            Market15ShowCompany(i);
-        }
     }
 
     public sealed partial class Neighborhood
