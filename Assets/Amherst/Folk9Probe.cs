@@ -213,7 +213,7 @@ namespace Amherst
                 FolkClear();folkCheck=1e9f;anchorClock=1e9f;folkTarget=0;
                 for(int i=0;i<90;i++)yield return null;
                 People20Rig hero=null;
-                foreach(var r in FindObjectsByType<People20Rig>(FindObjectsInactive.Exclude))if(r.cloth)hero=r;
+                foreach(var r in FindObjectsByType<People20Rig>(FindObjectsInactive.Exclude))if(r.hero)hero=r;
                 if(!hero){Debug.LogError("AMHERST folk9 hero: no hero in the scene");break;}
                 var skins=hero.GetComponentsInChildren<SkinnedMeshRenderer>();
                 foreach(var k in skins)foreach(var m in k.sharedMaterials)
@@ -243,6 +243,7 @@ namespace Amherst
                     }
                 }
                 for(int i=0;i<skins.Length;i++)skins[i].sharedMaterials=kept[i];
+                if(!hero.cloth){ReleaseCamera();folkCheck=0;anchorClock=0;continue;}
                 Debug.Log($"AMHERST folk9 hero {name} cloth was {(hero.cloth.enabled?"on":"off")} in the pictures so far, on in the two that follow");
                 hero.cloth.enabled=true;hero.cloth.ClearTransformMotion();
                 foreach(var (side,turn) in new[]{("front",0f),("side",Mathf.PI/2)}){
