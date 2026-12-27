@@ -114,7 +114,7 @@ namespace Amherst
                 else PlantStandTrees(tile,origin,expected);
                 if(list.Count!=expected.Count)throw new System.InvalidOperationException("Plant count changed at "+tile.cell);
                 for(int i=0;i<list.Count;i++){
-                    if(list[i].species!=expected[i].species||!list[i].pose.Equals(expected[i].pose))
+                    if(list[i].species!=expected[i].species||list[i].model13!=expected[i].model13||!list[i].pose.Equals(expected[i].pose))
                         throw new System.InvalidOperationException("Plant moved at "+tile.cell+" #"+i);
                 }
                 checkedPlants+=list.Count;
@@ -230,7 +230,19 @@ namespace Amherst
                     spin=Quaternion.Euler(0,.159379128f*Mathf.Rad2Deg,0);
                 }
                 var pose=Matrix4x4.TRS(Data.World(point,-.13f),spin,new Vector3(breadth,h,breadth));
-                if(clear&&!FittedLots(point)&&!InsideIsland(point)&&!NorthGround(point)&&!RiverOpening(point))items.Add(new Tree(6+variety,pose,trim:trim));
+                if(clear&&!FittedLots(point)&&!InsideIsland(point)&&!NorthGround(point)&&!RiverOpening(point)){
+                    var tree=new Tree(6+variety,pose,trim:trim);
+                    // Conifers in unbuilt C-CAP evergreen stands share their
+                    // distant crown's form. Never change seeds, trunk geometry,
+                    // surveyed peaks, trained branches or planted street trees.
+                    if(c.a==10&&meadow&&measured==0&&setback>=12&&trim==0&&tile.houses.Count==0&&
+                       (tree.model13==7||tree.model13==8)){
+                        int x=(int)(point.x+10368)/12,z=(int)(point.y+8496)/12;
+                        int form=WoodlandProfile(x,z,true);
+                        tree=new Tree(tree,(byte)(form+1));
+                    }
+                    items.Add(tree);
+                }
                 if(woods&&R()<.39f){
                     var p=point+new Vector2(R()-.5f,R()-.5f)*4.6f;
                     var coverAtPlant=tile.At(p);

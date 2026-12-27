@@ -572,9 +572,22 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ drawing
+        static readonly int patchFlow18Id=Shader.PropertyToID("_PatchFlow18");
+        float patchRoadTime18;
+        double patchEast18,patchNorth18,patchSeconds18;
+
         partial void NatureDraw(Camera cam){
             if(!yardReady)YardInit();
             Shader.SetGlobalVector("_PlantWind",new Vector4(Valley.Wind.x,Valley.Wind.z,Valley.Gust,0));
+            // Advance the ripple with the current wind. Reapplying a new gust to
+            // the entire elapsed time made the grass race in longer sessions.
+            // RoadTime stands still on pause and between views of the same frame.
+            float dt=Mathf.Clamp(RoadTime-patchRoadTime18,0,.1f);
+            patchRoadTime18=RoadTime;
+            patchEast18+=Valley.Wind.x*dt*.28;
+            patchNorth18+=Valley.Wind.z*dt*.28;
+            patchSeconds18+=dt;
+            Shader.SetGlobalVector(patchFlow18Id,new Vector4((float)patchEast18,(float)patchNorth18,(float)patchSeconds18,0));
             Patches21Take();
             Grass18Draw(cam);
             Under18Draw(cam);
