@@ -369,7 +369,7 @@ namespace Amherst
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
                         if(!f.alive||f.rag!=null||f.life21!=0)continue;
-                        if(Protected22(i,f))continue;
+                        if(Protected22(i,f)||Rage27Driver(f.id))continue;
                         float d=coop16On&&!coop16Client?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
                         bool seen=d<95&&Valley.Visible(data.World(f.map,1),1.5f);
                         f.hidden=seen?0:f.hidden+.25f;

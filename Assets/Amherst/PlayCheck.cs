@@ -178,6 +178,7 @@ namespace Amherst
             "-parking17Probe",
             "-radar15Probe",
             "-radio15Probe",
+            "-rage27Probe",
             "-routine22Probe",
             "-score17Probe",
             "-season22Probe",
