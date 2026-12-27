@@ -417,8 +417,8 @@ namespace Amherst
                 }break;
                 case C16Begin:{
                     int i=r.Byte();
-                    if(r.Ok&&i<missions13Book.Activities.Length&&missions13.State==A13.State.Idle&&!missions13.CanStart(i))Coop28Sign(from,"Not just now");
-                    else if(r.Ok&&i<missions13Book.Activities.Length&&missions13.State==A13.State.Idle){
+                    if(r.Ok&&i<missions13Book.Activities.Length&&(missions13.State!=A13.State.Idle||!missions13.CanStart(i)))Coop28Sign(from,"Not just now");
+                    else if(r.Ok&&i<missions13Book.Activities.Length){
                         Coop16Say(g.name+" started "+missions13Book.Activities[i].Texts[missions13Book.Activities[i].Title]);
                         if(Missions13Begin(i)&&coop16ServerOn){
                             coop16ServerStarter=from;

@@ -13,6 +13,9 @@ using static Amherst.WorldData;
 // Each logs PROBE PASS or PROBE FAIL for what it can see itself. The two keep step by message.
 // Against a dedicated server, two guests (the server passes their messages on):
 //   -amherstTest -detail -coop16Probe -coop16Duo 1|2 -coop16Join 127.0.0.1:47616 ABC234
+// Added to the pair above, in place of the script below:
+//   -coop28All     every activity from start to end, the host and the guest leading in turn (-coop16Only for some)
+//   -coop28Extra   both at once, the guest leaving in the middle and coming back, late joining, save and load
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -211,6 +214,7 @@ namespace Amherst
             Coop16OnRoad(coop16Town,0);
             yield return Coop16Until(()=>coop16On&&coop16.Count==2&&coop16Guests[1].heard,240);
             Coop16Check(coop16Waited,"connect","players "+(coop16==null?0:coop16.Count));
+            if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
             if(!string.IsNullOrEmpty(coop16OnlyIds)){yield return Coop16Stage(6);goto missions;}
             yield return Coop16Stage(1);
             yield return Coop16Move();
@@ -290,6 +294,7 @@ namespace Amherst
             yield return Coop16Until(()=>coop16On&&coop16Guests[0].heard,20);
             Coop16Check(coop16Waited,"connect",coop16Why);
             if(!coop16On){Coop16Done();yield break;}
+            if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
             if(!string.IsNullOrEmpty(coop16OnlyIds)){yield return Coop16Stage(6);goto missions;}
             yield return Coop16Stage(1);
             yield return Coop16Move();
@@ -487,6 +492,204 @@ namespace Amherst
         void Coop16Done(){
             Debug.Log($"AMHERST coop16 probe done: {coop16Fails} failed");
             Application.Quit(coop16Fails==0?0:3);
+        }
+
+        // ------------------------------------------------------------ every activity, and the awkward moments
+        int coop28Stage=100,coop28Done,coop28Tried;
+        IEnumerator Coop28Both(){yield return Coop16Stage(++coop28Stage,1200);}
+        IEnumerator Coop28Run(){
+            // The single player's mission driver plays here: players have the new walk.
+            move10Known=true;move10On=true;
+            if(Valley.Has("-coop28Extra"))yield return Coop28Extra();
+            else{
+                int at=0;
+                for(int i=0;i<missions13Book.Activities.Length;i++){
+                    var id=missions13Book.Activities[i].Id;
+                    if(!Missions13Offered(i))continue;
+                    bool guest=at++%2==1;                 // counted over all, so a short run keeps its leader
+                    if(!Coop16Plays(id))continue;
+                    yield return Coop28Play(id,guest);
+                }
+                Debug.Log($"AMHERST coop28 finished {coop28Done} of {coop28Tried}");
+            }
+            yield return Coop28Both();
+            // The guest goes first, so that neither is left calling into nothing.
+            if(coop16Client){yield return Coop16Wait(1);Coop16Stop();}
+            else yield return Coop16Until(()=>coop16.Count==1,30);
+            Coop16Done();
+        }
+        // Out of the leader's way: parked, on foot.
+        void Coop28Aside(){
+            Coop16OnRoad(coop16Town+new Vector2(0,coop16Client?430:400),0);
+            Missions13StepOut();
+        }
+        // The host makes the activity possible: nothing running, what it waits for marked done, weather that offers it.
+        void Coop28Ready(int at){
+            var e=missions13;
+            if(e.State!=A13.State.Idle){e.Quit();Missions13Drain();}
+            Missions13Unlock(at);
+            int sky=missions13Book.Activities[at].OfferWeather;
+            if((sky>>weather&1)==0)for(int w=0;w<4;w++)if((sky>>w&1)!=0){ChangeWeather(w);break;}
+        }
+        // The steps of the running activity, with the game's keys, until it is over or 'until' says so.
+        IEnumerator Coop28Steps(string id,Func<bool> until=null){
+            var e=missions13;float end=Time.realtimeSinceStartup+600;
+            missions13ProbeId=id;missions13ProbeStep=-1;
+            bool retried=false;
+            while(e.State!=A13.State.Idle&&Time.realtimeSinceStartup<end&&(until==null||!until())){
+                if(e.State==A13.State.Stopped){
+                    Debug.Log($"AMHERST coop28 {id} lost at step {e.StepIndex} {e.Now.Steps[e.StepIndex].Id}: {e.Why}");
+                    if(retried)break;
+                    retried=true;
+                    // "1  Again", as whoever leads.
+                    yield return Missions13Press(Key.Digit1);
+                    yield return Coop16Until(()=>e.State!=A13.State.Stopped,15);
+                    missions13ProbeStep=-1;
+                    continue;
+                }
+                Missions13Stall(id);
+                yield return Missions13Act13();
+            }
+            Missions13LetGo();
+        }
+        // After it is over: both know it, and each was paid once what is theirs.
+        IEnumerator Coop28Result(string id,int at){
+            var e=missions13;
+            yield return Coop16Until(()=>e.State==A13.State.Idle&&missions13LastDone==at,30);
+            bool done=coop16Waited;
+            yield return Coop16Wait(1);
+            Coop16Check(done,"done "+id,$"state {e.State} step {e.StepIndex} {e.Why}");
+            if(done){
+                int due=Skills16.MissionPay(e.Last.Cash,missions13Book.Activities[at]);
+                Coop16Check(e.Last.Cash>0?missions13ProbePays==1&&missions13ProbePaid==due:missions13ProbePays==0,
+                    "paid once "+id,$"wallet {missions13ProbePaid} in {missions13ProbePays}, due {due}");
+                coop28Done++;
+            }
+        }
+        IEnumerator Coop28Play(string id,bool guestLeads){
+            var e=missions13;int at=missions13Book.Find(id);
+            bool lead=guestLeads==coop16Client;
+            coop28Tried++;
+            Debug.Log($"AMHERST coop28 {id}: the {(guestLeads?"guest":"host")} leads");
+            if(!coop16Client)Coop28Ready(at);
+            missions13LastDone=-1;missions13ProbeId=id;missions13ProbePaid=missions13ProbePays=0;
+            yield return Coop28Both();
+            if(lead){
+                yield return Coop16Wait(1);
+                yield return Missions13Open(at);
+                yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,15);
+                Coop16Check(coop16Waited,(guestLeads?"the guest":"the host")+" starts "+id,$"state {e.State} near {missions13Near} offer {missions13Offer} open {e.Open[at]}");
+                if(coop16Waited)yield return Coop28Steps(id);
+            }else{
+                Coop28Aside();
+                yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,240);
+                Coop16Check(coop16Waited,"sees "+id+" begin");
+                if(coop16Waited)yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage,700);
+            }
+            yield return Coop28Result(id,at);
+            yield return Coop28Both();
+        }
+
+        IEnumerator Coop28Extra(){
+            var e=missions13;
+            int rides=missions13Book.Find("rides"),slice=missions13Book.Find("slice"),over=missions13Book.Find("overdue"),
+                couch=missions13Book.Find("couch"),hunt=missions13Book.Find("hunt");
+            // Both ask for a different one in the same moment: one runs, the same on both.
+            if(!coop16Client){Coop28Ready(rides);Missions13Unlock(slice);}
+            yield return Coop28Both();
+            yield return Coop16Wait(2);
+            Missions13Begin(coop16Client?slice:rides);
+            yield return Coop16Wait(3);
+            Coop16Check(e.State==A13.State.Running&&(e.Now.Index==rides||e.Now.Index==slice),"both start at once, one runs",e.State.ToString());
+            {var w=Coop16Begin16(C16Probe);w.Byte(C16Window);w.Byte(100+(e.State==A13.State.Running?e.Now.Index:99));Coop16Send(w);}
+            yield return Coop16Until(()=>coop16PeerWindow>=100,30);
+            Coop16Check(coop16Waited&&e.State==A13.State.Running&&coop16PeerWindow==100+e.Now.Index,"both see the same one",$"the other {coop16PeerWindow-100}");
+            // The guest leaves it from the pause menu; it ends for both.
+            yield return Coop28Both();
+            if(coop16Client)Coop16Ask(C16Quit,0);
+            yield return Coop16Until(()=>e.State==A13.State.Idle,15);
+            Coop16Check(coop16Waited,"the guest leaves an activity for both");
+            yield return Coop28Both();
+
+            // The guest carries the passenger, leaves the game, and the host finishes.
+            missions13LastDone=-1;missions13ProbeId="overdue";missions13ProbePaid=missions13ProbePays=0;
+            if(!coop16Client)Coop28Ready(over);
+            yield return Coop28Both();
+            if(coop16Client){
+                yield return Coop16Wait(1);
+                yield return Missions13Open(over);
+                yield return Coop16Until(()=>e.State==A13.State.Running,15);
+                yield return Coop28Steps("overdue",()=>e.StepIndex>=2);
+                Coop16Check(e.State==A13.State.Running&&e.StepIndex>=2,"the guest has the passenger aboard","step "+e.StepIndex);
+                Coop16Stop();
+                e=missions13;                              // their own engine again
+                yield return Coop16Wait(3);
+                Coop16Check(!coop16On&&e.State==A13.State.Idle&&missions13LoanActor<0,"leaving gives back their own activities",e.State.ToString());
+            }else{
+                Coop28Aside();
+                yield return Coop16Until(()=>e.State==A13.State.Running&&e.StepIndex>=2,300);
+                yield return Coop16Until(()=>coop16.Count==1,60);
+                Coop16Check(coop16Waited&&e.State!=A13.State.Idle,"the guest left in the middle",e.State.ToString());
+                yield return Coop28Steps("overdue");
+                Coop16Check(e.State==A13.State.Idle&&missions13LastDone==over,"the host finishes what the guest left",$"{e.State} step {e.StepIndex} {e.Why}");
+                // Late join: the next one is well under way when the guest comes.
+                Coop28Ready(couch);
+                yield return Missions13Open(couch);
+                yield return Coop28Steps("couch",()=>e.State==A13.State.Running&&e.StepIndex>=2);
+                Coop16Check(e.State==A13.State.Running,"the host is in the middle of couch",e.State.ToString());
+                yield return Missions13Stop();
+            }
+            if(coop16Client){
+                // Long enough for the host to finish one and to start the next.
+                yield return Coop16Wait(150);
+                for(int attempt=0;attempt<30&&!coop16On;attempt++){
+                    Coop16JoinTyped();
+                    yield return Coop16Until(()=>coop16On||coop16==null,20);
+                    if(!coop16On)yield return Coop16Wait(5);
+                }
+                yield return Coop16Until(()=>coop16On&&e.State==A13.State.Running&&e.Now.Index==couch&&e.MarkerCount>0,300);
+                Coop16Check(coop16Waited&&e.Now.Index==couch&&e.GoalText.Length>0&&e.MarkerCount>0,"a late joiner sees what runs, its goal and its marks",
+                    $"state {e.State} step {e.StepIndex} marks {e.MarkerCount}");
+                yield return Coop16Wait(3);
+                bool there=false;foreach(var a in missions13Actors)there|=a.here;
+                Coop16Check(there,"a late joiner sees its people and things");
+                coop16PeerStage=-1;missions13LastDone=-1;missions13ProbeId="couch";missions13ProbePaid=missions13ProbePays=0;
+            }else{
+                yield return Coop16Until(()=>coop16.Count==2&&coop16Guests[1].heard,600);
+                Coop16Check(coop16Waited,"the guest comes back");
+                missions13LastDone=-1;missions13ProbeId="couch";missions13ProbePaid=missions13ProbePays=0;
+            }
+            yield return Coop28Both();
+            if(!coop16Client){yield return Coop28Steps("couch");}
+            else{Coop28Aside();yield return Coop16Until(()=>e.State==A13.State.Idle,600);}
+            yield return Coop28Result("couch",couch);
+            yield return Coop28Both();
+
+            // The host saves in the middle, loads that save, and either may take it up again: the guest does.
+            missions13LastDone=-1;
+            if(!coop16Client)Coop28Ready(hunt);
+            yield return Coop28Both();
+            missions13ProbeId="hunt";missions13ProbePaid=missions13ProbePays=0;
+            if(!coop16Client){
+                yield return Missions13Open(hunt);
+                yield return Coop28Steps("hunt",()=>e.State==A13.State.Running&&e.StepIndex>=4);
+                int step=e.StepIndex,times=e.Times[over];
+                Save();
+                e.Quit();Missions13Drain();
+                var store=new Valley.Store();store.FromJson(U4Save.Get(ExtrasKey));
+                MissionsLoad(store);
+                Coop16Check(e.State==A13.State.Stopped&&e.Now.Index==hunt&&e.Times[over]==times&&times>0,"the host saves and loads",$"{e.State} step {e.StepIndex} was {step} overdue x{e.Times[over]}");
+            }
+            yield return Coop28Both();
+            if(coop16Client){
+                yield return Coop16Until(()=>e.State==A13.State.Stopped,15);
+                Coop16Check(coop16Waited,"the guest sees the loaded activity waiting",e.State.ToString());
+                yield return Missions13Press(Key.Digit1);
+                yield return Coop16Until(()=>e.State==A13.State.Running,15);
+                Coop16Check(coop16Waited,"the guest takes it up again",e.State.ToString());
+                yield return Coop28Steps("hunt");
+            }else{Coop28Aside();yield return Coop16Until(()=>e.State==A13.State.Idle,600);}
+            yield return Coop28Result("hunt",hunt);
         }
 
         // One activity, its steps shared: the guest starts it; the two take turns, the host answers
