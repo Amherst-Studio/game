@@ -82,3 +82,25 @@
 #timings { left: 18px; top: 514px; width: 752px; height: 26px; -unity-text-align: middle-center; font-size: var(--caption); color: var(--gold); -unity-font: var(--heavy); }
 #back, #best { top: 568px; height: 42px; left: 44px; width: 209px; }
 #best { left: 270px; width: 287px; }
+
+.i5a-field { position: absolute; margin: 0; padding: 0; }
+.i5a-field .unity-text-field__input {
+    margin: 0; padding: 0 12px; background-image: none; background-color: rgb(23,36,43);
+    border-radius: 0; border-width: 0; color: var(--milk);
+    -unity-font-definition: initial; -unity-font: var(--heavy); font-size: var(--copy);
+    -unity-text-align: middle-left;
+}
+.i5a-field:focus .unity-text-field__input, .i5a-field .unity-text-field__input:focus {
+    background-color: rgb(51,74,84); border-width: 2px; border-color: var(--mint);
+}
+.i5a-keys {
+    position: absolute; width: 640px; height: 260px; bottom: 20px;
+    left: 50%; margin-left: -320px; background-color: var(--ink);
+}
+.i5a-keys Button {
+    position: absolute; margin: 0; padding: 0; width: 56px; height: 40px;
+    background-image: none; background-color: var(--slate); color: var(--milk);
+    border-radius: 0; border-width: 0; -unity-font-definition: initial;
+    -unity-font: var(--heavy); font-size: 14px;
+}
+.i5a-keys Button:focus, .i5a-keys Button:hover { background-color: var(--gold); color: var(--ink); }

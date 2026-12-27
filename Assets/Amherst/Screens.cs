@@ -5,9 +5,11 @@ using UiButton=UnityEngine.UIElements.Button;
 namespace Amherst
 {
     // Keep the driver alive while the document is detached from the player loop.
+    [DefaultExecutionOrder(-100)]
     public sealed class Screens : MonoBehaviour
     {
         internal Homecoming game;
+        void Update()=>game.I5aKeyboardBack();
         void LateUpdate()=>game.I2SyncScreens();
     }
 
@@ -29,6 +31,7 @@ namespace Amherst
         System.Collections.Generic.Dictionary<int,I5aScreen> i5aPages;
         System.Collections.Generic.Dictionary<int,I5aScreen> I5aPages=>i5aPages??=new System.Collections.Generic.Dictionary<int,I5aScreen>{
             [Valley.PageMissions]=new I5aScreen("I5aActivities",()=>MissionsPage(Valley.PageMissions),I5aActivitiesUpdate),
+            [Coop16PageId]=new I5aScreen("I5aCoop",I5aCoopOpen,I5aCoopUpdate),
             [2]=new I5aScreen("I5aJournal",Journal,I5aJournalUpdate),
             [3]=new I5aScreen("AmherstMenus",PauseMenu),
             [Gfx15Page]=new I5aScreen("AmherstMenus",()=>PlayPage(Gfx15Page),I5aGraphicsUpdate)
@@ -76,6 +79,7 @@ namespace Amherst
 
             if(next!=i2Page){
                 if(i2Page!=0){
+                    i5aKeyboard=null;i5aEditing=null;
                     i2Document.gameObject.SetActive(false);
                     i2Root=null;i2Hint=null;i2Timings=null;
                     i2Page=0;
@@ -106,6 +110,70 @@ namespace Amherst
         static void I5aShow(VisualElement element,bool show){
             var display=show?DisplayStyle.Flex:DisplayStyle.None;
             if(element.style.display.value!=display||element.style.display.keyword==StyleKeyword.Null)element.style.display=display;
+        }
+
+        VisualElement i5aKeyboard;
+        TextField i5aEditing;
+
+        // Pad16 processes Back before the game loop. While entering text it means DEL.
+        internal void I5aKeyboardBack(){
+            if(i5aEditing==null||!Actions.Tap(Cmd.Close))return;
+            if(i2Page==Coop16PageId&&page==3)page=Coop16PageId;
+            if(i2Page==1&&page==1)typing=true;
+            I5aKey("DEL");
+        }
+        void I5aPadField(TextField field){
+            field.RegisterCallback<NavigationSubmitEvent>(ev=>{
+                if(!Pad16.UsingPad)return;
+                ev.StopImmediatePropagation();
+                I5aKeys(field);
+            },TrickleDown.TrickleDown);
+        }
+        void I5aKeys(TextField field){
+            if(i5aEditing!=null)return;
+            i5aEditing=field;
+            if(page==1)typing=true;
+            if(i5aKeyboard==null){
+                i5aKeyboard=new VisualElement();
+                i5aKeyboard.AddToClassList("i5a-keys");
+                const string letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.: ";
+                for(int i=0;i<letters.Length+2;i++){
+                    string key=i<letters.Length?letters[i].ToString():i==letters.Length?"DEL":"OK";
+                    var button=new UiButton(()=>I5aKey(key)){text=key};
+                    button.style.left=16+i%10*62;
+                    button.style.top=16+i/10*48;
+                    i5aKeyboard.Add(button);
+                }
+                i5aKeyboard.RegisterCallback<NavigationMoveEvent>(ev=>{
+                    if(!(ev.target is UiButton key))return;
+                    int i=i5aKeyboard.IndexOf(key);
+                    int col=i%10,row=i/10;
+                    switch(ev.direction){
+                        case NavigationMoveEvent.Direction.Up:row=(row+4)%5;break;
+                        case NavigationMoveEvent.Direction.Down:row=(row+1)%5;break;
+                        case NavigationMoveEvent.Direction.Left:col=(col+9)%10;break;
+                        case NavigationMoveEvent.Direction.Right:col=(col+1)%10;break;
+                        default:return;
+                    }
+                    i5aKeyboard[Mathf.Min(row*10+col,i5aKeyboard.childCount-1)].Focus();
+                    ev.StopPropagation();
+                });
+                i2Root.Add(i5aKeyboard);
+            }
+            I5aShow(i5aKeyboard,true);
+            i5aKeyboard[0].Focus();
+        }
+        void I5aKey(string key){
+            var field=i5aEditing;
+            if(field==null)return;
+            if(key=="OK"){
+                I5aShow(i5aKeyboard,false);
+                i5aEditing=null;
+                field.Focus();
+                return;
+            }
+            string value=field.value;
+            field.value=key=="DEL"?value.Substring(0,Mathf.Max(0,value.Length-1)):value+key;
         }
 
         UiButton I2Bind(string name,System.Action action,bool visible=true){

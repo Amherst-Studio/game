@@ -710,15 +710,11 @@ namespace Amherst
             pad16Focus.Pad16Cursor=new Vector2(500,300);
             game.Pad16Page=31;
             yield return Pad16WaitSec(.3f);
-            yield return Pad16Tap(south:true);
-            yield return Pad16WaitSec(.2f);
-            Pad16Line(!pad16Focus.pad16Keyboard,"A with a stale map cursor opens no keyboard",pad16Focus.pad16Keyboard?1:0,0);
-            pad16Focus.pad16Keyboard=false;
-            yield return Pad16Seek("BACK");
+            Pad16Line(game.I2FocusedMenuButton=="coop-back","co-op BACK takes focus",game.Pad16Page,31);
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.3f);
-            Pad16Line(!pad16Focus.pad16Keyboard&&game.Pad16Page==3,"co-op BACK works",pad16Focus.pad16Keyboard?1:0,game.Pad16Page);
-            pad16Focus.pad16Keyboard=false;
+            Pad16Line(!game.I5aKeyboardOpen,"A with a stale map cursor opens no keyboard",game.I5aKeyboardOpen?1:0,0);
+            Pad16Line(!game.I5aKeyboardOpen&&game.Pad16Page==3,"co-op BACK works",game.I5aKeyboardOpen?1:0,game.Pad16Page);
         }
 
         // Numbered questions, asked while in the car, answered from the wheel.
@@ -1058,6 +1054,7 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal bool I5aKeyboardOpen=>i5aEditing!=null;
         internal string I2FocusedMenuButton=>(i2Root?.panel?.focusController.focusedElement as UnityEngine.UIElements.Button)?.name;
         internal bool I2ProbeGraphics(){
             if(!I2GraphicsAvailable)return false;

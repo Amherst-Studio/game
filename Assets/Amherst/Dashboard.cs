@@ -103,7 +103,6 @@ namespace Amherst
                 Fill(W*.5f-100,H*.5f+70,200,3,Muted);Fill(W*.5f-100,H*.5f+70,200*Mathf.PingPong(Time.unscaledTime*.6f,1),3,Mint);
                 return;
             }
-            if(Coop16PageDraw())return;
             if(ExtraPage())return;
             if(page==1)DrawMap();
             else if(inspecting)InspectPanel();
