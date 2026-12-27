@@ -99,7 +99,7 @@ namespace Amherst
             public bool Built {get;private set;}
 #if AMHERST_TESTS
             // For the probe's frame time: everything of the race out of the picture.
-            public void Shown(bool on){if(carRoot)carRoot.SetActive(on);if(dress)dress.SetActive(on);}
+            public void Shown(bool carsOn,bool dressOn){if(carRoot)carRoot.SetActive(carsOn);if(dress)dress.SetActive(dressOn);}
 #endif
             public State Now {get;private set;}
             public bool Timed;
@@ -313,7 +313,7 @@ namespace Amherst
             // ---- taking part
             public Vector2 StartSpot=>Point(L-34);               // behind the last grid place, where no race car stands
             void Look(){
-                if(act!=0||!InReach()||g.walking||!g.motoring||Mathf.Abs(g.speed)>2||g.Busy21()!=null||joinedMeet==meet)return;
+                if(act!=0||!InReach()||g.walking||Mathf.Abs(g.speed)>2||g.Busy21()!=null||joinedMeet==meet)return;
                 Now=State.Card;CardStamp++;
                 Choice=Rally21.Is(g.Body21)?0:Rally21.Vetta-Rally21.Pippin+1;
                 Timed=false;

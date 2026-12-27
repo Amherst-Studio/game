@@ -31,7 +31,9 @@ namespace Amherst
                 if(c==null||c.loose){seen23[i]=false;continue;}
                 for(int w=0;w<4;w++){
                     var at=c.wheels[w].position;
-                    gap23=Mathf.Max(gap23,Mathf.Abs(at.y-c.axles.x-data.Height(new Vector2(at.x,-at.z))));
+                    float off=Mathf.Abs(at.y-c.axles.x-data.Height(new Vector2(at.x,-at.z)));
+                    if(off>.04f&&off>gap23+.02f)Debug.Log("PROBE live wheel off "+off.ToString("0.00")+" m: car "+i+" wheel "+w+" mode "+c.mode+" at "+at+" car "+c.map+" shown "+c.root.gameObject.activeInHierarchy+" frame "+Time.frameCount);
+                    gap23=Mathf.Max(gap23,off);
                 }
                 if(seen23[i])jump23=Mathf.Max(jump23,Vector2.Distance(c.map,last23[i])-Mathf.Abs(c.speed)*Time.deltaTime);
                 last23[i]=c.map;seen23[i]=true;
@@ -58,17 +60,27 @@ namespace Amherst
             yield return Meet23At(e,pad,100,3);
             int rate=Application.targetFrameRate,sync=QualitySettings.vSyncCount;
             Application.targetFrameRate=-1;QualitySettings.vSyncCount=0;
-            float with=0,without=0;
-            for(int turn=0;turn<2;turn++){
-                for(float t=0;t<1;t+=Time.unscaledDeltaTime)yield return null;
+            // all, without the people and dressing, without the cars, without either; the race stands still after the first
+            var ms=new float[4];
+            for(int turn=0;turn<4;turn++){
+                if(turn>0){down23=true;e.Shown(turn==1,turn==2);}
+                for(float t=0;t<1.5f;t+=Time.unscaledDeltaTime)yield return null;
                 int n=0;float sum=0;
-                while(sum<5){yield return null;sum+=Time.unscaledDeltaTime;n++;}
-                if(turn==0){with=sum/n*1000;down23=true;e.Shown(false);}
-                else without=sum/n*1000;
+                while(sum<4){yield return null;sum+=Time.unscaledDeltaTime;n++;}
+                ms[turn]=sum/n*1000;
             }
-            down23=false;e.Shown(true);
+            down23=false;e.Shown(true,true);
             Application.targetFrameRate=rate;QualitySettings.vSyncCount=sync;
-            Debug.Log("PROBE live frame time: six cars near "+with.ToString("0.00")+" ms, none "+without.ToString("0.00")+" ms");
+            Debug.Log("PROBE live frame time: six cars near "+ms[0].ToString("0.00")+" ms, cars only "+ms[1].ToString("0.00")+
+                " ms, dressing only "+ms[2].ToString("0.00")+" ms, none "+ms[3].ToString("0.00")+" ms");
+        }
+        // The game camera is held for one picture.
+        IEnumerator Close23(Live23 e,Pad16Host pad,Vector3 eye,Vector3 aim,float fov,string name){
+            HoldCamera(eye,aim,fov);
+            yield return Watched23(e,pad,1);
+            Shot23(name);
+            yield return null;yield return null;
+            ReleaseCamera();
         }
         // Stands on the road of the circuit ahead of the leader: nobody may touch.
         IEnumerator Walker23(Live23 e,Pad16Host pad){
@@ -130,6 +142,7 @@ namespace Amherst
             while((Pad16.Host==null||!Pad16.On&&Time.realtimeSinceStartup-began<60||town==null||town.Tile(player)==null)&&Time.realtimeSinceStartup-began<120)yield return null;
             if(Pad16.Host==null){Line23(false,"pad");Application.Quit();yield break;}
             var pad=Pad16.Host;pad.Probe21();
+            dayRate=HoursPerSecond;
             yield return new WaitForSeconds(3);
             Pad16Board();
 
@@ -170,6 +183,17 @@ namespace Amherst
             }
             Shot23("hairpin");
 
+            yield return Meet23At(e,pad,75,2);
+            for(int k=0;k<2;k++){
+                var car=e.cars[e.race.Cars[e.race.Order[k*2]].driver];
+                var spot23=e.Beside(car.along+38,k==0?7:-7);
+                HoldCamera(GroundPoint(spot23,1.4f),GroundPoint(car.map,.8f),28);
+                for(float t=0;t<4&&(car.map-spot23).magnitude>11;t+=Time.deltaTime){
+                    yield return null;Watch23(e);HoldCamera(GroundPoint(spot23,1.4f),GroundPoint(car.map,.8f),38);
+                }
+                Shot23("close-racing-"+(k+1));
+                yield return null;yield return null;ReleaseCamera();
+            }
             yield return Frames23(e,pad);
             yield return Walker23(e,pad);
             yield return DriveBy23(e,pad);
@@ -182,13 +206,19 @@ namespace Amherst
             yield return Meet23At(e,pad,8,4);
             Line23(e.Standing(0)&&e.Standing(1),"Danny and Bah in the paddock",e.cars[0].map+" "+e.cars[1].map);
             Shot23("paddock");
+            var front=-WorldData.Direction(Circuit23.BayBearing);
+            var row=WorldData.Direction(Circuit23.ArchBearing);
+            yield return Close23(e,pad,GroundPoint(Circuit23.Bays[0]+front*7-row*3,1.7f),GroundPoint(Circuit23.Bays[1],.9f),50,"close-bays");
+            yield return Close23(e,pad,GroundPoint(Circuit23.Bays[3]+row*.2f+front*1-row*4.5f,1.3f),GroundPoint(Circuit23.Bays[3],.8f),45,"close-car-side");
+            var stand=Circuit23.Stands[0];var look=WorldData.Direction(stand.z);
+            yield return Close23(e,pad,GroundPoint(new Vector2(stand.x,stand.y)+look*9,1.8f),GroundPoint(new Vector2(stand.x,stand.y),1),50,"close-spectators");
             // on foot beside Danny
             var home=Circuit23.Bays[0]+WorldData.Direction(Circuit23.ArchBearing)*1.25f;
             OnFoot23(home+WorldData.Direction(Circuit23.ArchBearing+Mathf.PI*.5f)*2.2f,WorldData.Heading(WorldData.Direction(Circuit23.ArchBearing-Mathf.PI*.5f)));
             int bubbles=e.Bubbles;
             yield return Watched23(e,pad,2);
             Shot23("danny-speaks");
-            Line23(e.Bubbles>bubbles,"a driver speaks in the talk system",(e.Bubbles-bubbles)+" bubbles, said \""+e.Said+"\"");
+            Line23(e.Bubbles>bubbles,"a driver speaks in the talk system",(e.Bubbles-bubbles)+" bubbles");
             walking=false;
 
             // taking part
