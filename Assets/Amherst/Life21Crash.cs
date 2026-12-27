@@ -338,11 +338,15 @@ namespace Amherst
         // From where the car is now: it may have been pushed since its driver got out.
         bool Life21Points(int i){
             ref var d=ref life21Pair[i];
-            var c=d.car;var right=Life21Right(c.forward);
-            d.door=c.lane+right*((BodyWidth(c)*.5f+.42f)*d.side);
-            var end=c.lane+c.forward*((BodyLength(c)*.5f+.65f)*(i==0?1:-1));
+            var c=d.car;var at=c.lane;var forward=c.forward;
+            // Where the body is, not the lane: a wreck rests up to a few metres off it.
+            var s=Life21Loose(c);
+            if(s!=null){at=SolidMap(s.body.position);forward=SolidMap(s.body.rotation*Vector3.forward).normalized;}
+            var right=Life21Right(forward);
+            d.door=at+right*((BodyWidth(c)*.5f+.42f)*d.side);
+            var end=at+forward*((BodyLength(c)*.5f+.65f)*(i==0?1:-1));
             d.corner=end+right*(1.45f*d.side);
-            return Life21Gap(end,c.forward*(i==0?1:-1),right,out d.kerb,out d.gate);
+            return Life21Gap(end,forward*(i==0?1:-1),right,out d.kerb,out d.gate);
         }
         bool Life21Door(int i){
             ref var d=ref life21Pair[i];
