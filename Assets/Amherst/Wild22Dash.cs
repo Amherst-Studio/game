@@ -36,7 +36,8 @@ namespace Amherst
             if (!n.approaching)
             {
                 g.mind = WildMind22.Open;
-                return false;
+                // Lit from afar or from a bend, before the car counts as coming: look up, decide when it comes.
+                return n.beam && !n.alarm;
             }
             float length = (g.site.b - g.site.a).magnitude;
             if (g.mind == WildMind22.Open)
@@ -56,7 +57,12 @@ namespace Amherst
             // Too slow to matter, or already too close: the usual flight.
             float reach = .16f + WildReach22(length, n.across);
             if (n.eta < reach - .25f) { g.mind = WildMind22.Stay; return false; }
-            if (n.pace < 6) return n.eta > 2.5f;     // a car still picking up speed: wait and see
+            if (n.pace < 6)     // a car still picking up speed: wait and see
+            {
+                if (n.eta > 2.5f) return true;
+                g.mind = WildMind22.Stay;
+                return false;
+            }
             if (n.eta > reach + g.margin) return true;
             go = true;
             wildDashNext22 = time + WildDashWait22;

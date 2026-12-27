@@ -374,6 +374,8 @@ namespace Amherst
                 player = parked = approach.point;
                 heading = parkedHeading = Heading(road.point - player);
                 speed = 11;
+                // The calm crossing in good time; the runners have their own probe.
+                doe.nerve = 1; doe.mind = WildMind22.Open; wildDashNext22 = float.MaxValue;
                 Engage();
                 bool lit = false, froze = false, bounded = false, entered = false;
                 float warning = 0;
@@ -389,6 +391,7 @@ namespace Amherst
                     if (lane.distance < lane.width) { entered = true; break; }
                 }
                 WildCheck22(lit && froze && bounded, "headlight freeze and bound");
+                wildDashNext22 = 0;
                 WildCheck22(entered && warning > 1.2f, $"crossing warning {warning:F2} s");
                 if (entered)
                 {

@@ -79,7 +79,7 @@ namespace Amherst
                 n.watch |= lit || d2 < 65 * 65;
                 if (velocity > 3 && ahead > 0 && across < 15)
                 {
-                    n.approaching |= ahead < (lamps ? 58 : 72);
+                    n.approaching |= ahead < (lamps ? 62 : 72);
                     if (ahead / velocity < n.eta) { n.eta = ahead / velocity; n.across = across; n.pace = velocity; }
                     n.unsafeRoad |= ahead < 7 + velocity * 1.1f + velocity * velocity * .1f;
                 }
