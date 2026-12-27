@@ -104,6 +104,8 @@ namespace Amherst
         // The hurt (Rag10Folk.cs) have a walk of their own; for all others none, they use the common ones (Folk9Gait).
         Folk9Clip Folk9Limp(int rig,float pace)=>pace<.8f&&folk9Library.sets[folk9Female[rig]].clips.TryGetValue("walk_injured",out var limp)?limp:null;
         const float Folk9Pace=1.3f,Folk9Jog=3;       // metres a second in the ready-made poses of the mid and far meshes
+        // Everybody keeps one walk of their own for life, in the place of the common slow one (Folk9Library.Set.Walks).
+        static string Folk9Style(Folk f)=>(f.id%3) switch{0=>"walk_stroll_01",1=>"walk_neutral_01",_=>"walk_neutral_02"};
         // The pose behind one frame of the mid and far meshes (same layout as before).
         void Folk9Frame(CastRig person,int slot,int rig,int frame){
             var set=folk9Library.sets[folk9Female[rig]];
@@ -117,7 +119,7 @@ namespace Amherst
             else if(frame==FolkLooks.FirstPhone)pose.Add(set["cell_phone_textmessage"],.4f,1);
             else if(frame>=FolkLooks.FirstIdle){
                 int k=frame-FolkLooks.FirstIdle;
-                pose.Add(set[k==0?"idle_neutral_01":k==1?"idle_breathe_01":"idle_waiting_01"],.15f+.3f*k,1);
+                pose.Add(set[k==0?"idle_neutral_02":k==1?"idle_breathe_01":"idle_waiting_01"],.15f+.3f*k,1);
             }else if(frame>=FolkLooks.FirstRun)Folk9Gait.Steady(set,pose,Folk9Jog,(frame-FolkLooks.FirstRun)/(float)FolkLooks.RunFrames,1);
             else Folk9Gait.Steady(set,pose,Folk9Pace,frame/(float)FolkLooks.WalkFrames,1);
             pose.Apply(folk9States[slot].body);
@@ -137,26 +139,28 @@ namespace Amherst
             // A ready-made pose has the stride it was made with.
             if(f.near<0)speed=f.jogger?Folk9Jog:Folk9Pace;
             var limp=f.near<0?null:Folk9Limp(f.rig,f.speed);
-            return Mathf.Max(.5f,(limp!=null?limp.cycle:Folk9Gait.Cycle(folk9Library.sets[folk9Female[f.rig]],f.near<0?speed:speed/size))*size);
+            return Mathf.Max(.5f,(limp!=null?limp.cycle:Folk9Gait.Cycle(folk9Library.sets[folk9Female[f.rig]],f.near<0?speed:speed/size,f.near<0?null:Folk9Style(f)))*size);
         }
         void Folk9Assign(int slot,Folk f){
             var s=folk9States[slot];
             s.user=f.id;s.blend=1;s.idle=s.was=null;s.clock=f.look2;
-            s.gait=new Folk9Gait{move=f.pace>.3f?1:0,speed=f.vel.magnitude,phase=f.phase};
+            s.gait=new Folk9Gait{style=Folk9Style(f),move=f.pace>.3f?1:0,speed=f.vel.magnitude,phase=f.phase};
             s.soles.Clear();
         }
         Folk9Clip Folk9Idle(Folk f,Folk9Library.Set set){
             if(memory22!=null)try{if(TalkClip22(f,set) is Folk9Clip clip22)return clip22;}catch(System.Exception e){TalkFault22(e);}
             if(Life21On&&Life21Clip(f) is string c21)return set[c21];
             bool odd=(f.id&1)==1;
+            if(f.state==FolkState.Sitting)return set[((f.id+(int)(Valley.Time/17+f.id*.37f))%3) switch{0=>"sit_chair_idle_neutral_01",1=>"sit_chair_idle_relaxed_01",_=>"sit_chair_idle_look_around"}];
             if(f.state==FolkState.Waiting)return set[odd?"idle_waiting_01":"idle_look_around_01"];
             if(f.act==Doing.Phone)return set[(f.id%3)==0?"cell_phone_talk_01":"cell_phone_textmessage"];
             if(f.act==Doing.Talk)return Speaking(f)?set[odd?"gestic_talk_neutral_01":"gestic_talk_relaxed_01"]
                 :set[odd?"gestic_listen_neutral_01":"gestic_listen_accept_02"];
             switch((f.id+(int)(Valley.Time/11+f.id*.37f))%6){
-                case 0:return set["idle_neutral_01"];
+                // Not Epic's idle: on these bodies it stands with its feet far apart.
+                case 0:return set["idle_waiting_01"];
                 case 1:return set["idle_neutral_02"];
-                case 2:return set["idle_neutral_03"];
+                case 2:return set["idle_look_around_01"];
                 case 3:return set["idle_neutral_05"];
                 case 4:return set["idle_breathe_01"];
                 default:return set[f.act==Doing.Bus?"idle_waiting_01":"idle_look_around_01"];
@@ -171,21 +175,21 @@ namespace Amherst
             var body=rig.body;
             var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
             body.SetPositionAndRotation(at,facing);
-            s.clock+=dt;
+            s.clock+=dt*Mathf.Lerp(.88f,1.12f,Valley.Hash01(f.id,61));     // no two breathe in step
             var pose=folk9Blend;pose.Begin(true);
+            var idle=Folk9Idle(f,set);
+            if(s.idle==null)s.idle=s.was=idle;
+            if(idle!=s.idle&&s.blend>=1){s.was=s.idle;s.idle=idle;s.blend=0;}
+            s.blend=Mathf.Min(1,s.blend+dt*1.6f);
             if(f.state==FolkState.Sitting){
-                // A quiet stretch of the clip, breathing: the rest of it gestures.
-                var seat=set[(f.id&1)==1?"sit_chair_idle_neutral_01":"sit_chair_idle_relaxed_01"];
-                pose.Add(seat,.2f+.012f*Mathf.Sin(s.clock*.45f+f.id),1);
+                float ease=Mathf.SmoothStep(0,1,s.blend);
+                pose.Add(s.was,s.clock/s.was.length+f.id*.37f,1-ease);
+                pose.Add(s.idle,s.clock/s.idle.length+f.id*.37f,ease);
                 pose.Apply(s.body);
                 StreetPose(rig,body,StreetFrame(f),f.scale);
                 if(Life21On)Life21Seat(f,rig,dt);
                 return;
             }
-            var idle=Folk9Idle(f,set);
-            if(s.idle==null)s.idle=s.was=idle;
-            if(idle!=s.idle&&s.blend>=1){s.was=s.idle;s.idle=idle;s.blend=0;}
-            s.blend=Mathf.Min(1,s.blend+dt*1.6f);
             float speed=f.vel.magnitude;
             // The crowd counts one stride at a time; the clip holds several different ones.
             float whole=Mathf.Floor(s.gait.phase);
@@ -212,6 +216,11 @@ namespace Amherst
             float yaw=f.state==FolkState.Waiting?Mathf.Sin(f.look2*1.7f)*42:0,weight=f.state==FolkState.Waiting?1:0;
             if(f.lead>=0&&folks[f.lead].alive&&Mathf.Sin(f.look2*.6f+f.id)>.1f){
                 yaw=Mathf.Clamp(Angle(f.heading,Heading(folks[f.lead].map-f.map))*Mathf.Rad2Deg,-55,55);weight=1;}
+            else if(f.lead<0&&f.state==FolkState.Walking&&!f.jogger){
+                // Alone, people look at a window or across the street now and then.
+                float glance=Mathf.Sin(f.look2*.55f+f.id*1.7f);
+                yaw=Mathf.Sign(glance)*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.72f,.95f,Mathf.Abs(glance)))*Mathf.Lerp(18,40,Valley.Hash01(f.id,62));weight=1;
+            }
             Vector2 you=player-f.map;
             if(walking&&you.sqrMagnitude<5*5&&f.state!=FolkState.Waiting&&f.act!=Doing.Phone){
                 float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
@@ -246,6 +255,7 @@ namespace Amherst
         Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,Vector3 forward,float limit,float baseHeight,float scale,float dt,ref float put,out Folk9Step on){
             Vector3 ankle=side.ankle.position,toe=side.toe.position;
             float heelClear=ankle.y-side.heelHeight*scale-baseHeight,toeClear=toe.y-side.toeHeight*scale-baseHeight;
+            toe=foot.Turn(ankle,toe,Mathf.Min(heelClear,toeClear),down,dt);
             var move=foot.Solve(ankle,toe,heelClear,toeClear,Vector3.Dot(ankle-side.thigh.position,forward),down,limit,mayStep,dt);
             var goal=ankle+move;
             var p=new Vector2(goal.x,-goal.z);
@@ -275,8 +285,10 @@ namespace Amherst
         }
         // A leg too short for its spot lifts the heel and keeps the toe there: pushing off from below, or reaching down.
         void Folk9Leg(BodySide side,Vector3 goal,ref Folk9Foot foot,float near,Vector3 right,Vector3 forward,float dt){
-            var rotation=side.ankle.rotation;
-            Vector3 hip=side.thigh.position,knee=side.knee.position,sole=side.ankle.position-side.toe.position,toe=goal-sole,line=hip-toe;
+            // The shoe points the way it landed (Folk9Foot.Turn): turned round its toe here, before the heel is lifted.
+            var yaw=Quaternion.AngleAxis(foot.turn,Vector3.up);
+            var rotation=yaw*side.ankle.rotation;
+            Vector3 hip=side.thigh.position,knee=side.knee.position,sole=yaw*(side.ankle.position-side.toe.position),toe=goal-sole,line=hip-toe;
             float leg=((knee-hip).magnitude+(side.ankle.position-knee).magnitude)*.999f,want=0;
             if((hip-goal).sqrMagnitude>leg*leg){
                 float far=line.magnitude,shoe=sole.magnitude;

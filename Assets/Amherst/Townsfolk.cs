@@ -126,6 +126,7 @@ namespace Amherst
         partial void FolkDispose(){
             folkReady=false;
             draw22?.Dispose();draw22=null;
+            folkWalks?.Release21();
             Rag10Dispose();
             folkLooks?.Dispose();
             streetKit?.Dispose();

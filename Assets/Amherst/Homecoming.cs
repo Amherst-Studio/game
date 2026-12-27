@@ -574,6 +574,7 @@ namespace Amherst
             // Sample while paused too, so a menu never accumulates travel.
             lastUpdate=updateStart;
             updateStart=Time.realtimeSinceStartupAsDouble;
+            if(town!=null)town.Patches21Stop();
             bool fixedCapture=Time.captureDeltaTime>0||(testing&&auditTarget!=null);
             float elapsed=lastUpdate>0&&!fixedCapture
                 ?Mathf.Max(0,(float)(updateStart-lastUpdate)):Time.unscaledDeltaTime;

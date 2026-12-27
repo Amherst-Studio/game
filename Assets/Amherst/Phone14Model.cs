@@ -41,7 +41,7 @@ namespace Amherst
         Vector3 steeringAt,steeringAxis=Vector3.back;
         float radius=.36f;
         Material plain,running,brake,left,right,clear;      // clear: the panes seen from the seats
-        Texture2D colours,finish,glow;
+        Texture2D colours,finish,glow,coats18;
         float runningNow=-1;int brakeNow=-1,leftNow=-1,rightNow=-1;
         // Set by the game each frame.
         public bool shown,inside,braking,blinkLeft,blinkRight;
@@ -102,7 +102,7 @@ namespace Amherst
         // Metal, smoothness: what each kind of surface is like. The colour stands in the points.
         static (float metal,float smooth) Finish(string slot){
             switch(slot){
-                case "paint":return (.42f,.88f);
+                case "paint":return (.35f,.6f);             // under a clear coat
                 case "chrome":case "mirror":return (1,.93f);
                 case "reflector":return (.9f,.84f);
                 case "alloy":return (.85f,.70f);
@@ -189,7 +189,7 @@ namespace Amherst
             }
             var stops=new List<Vector3>();
             foreach(var l in sheet.lamps)if(l.kind=="brake")stops.Add(V(l.point));
-            var baseCells=new Color32[Entries];var mask=new Color32[Entries];var light=new Color32[Entries];
+            var baseCells=new Color32[Entries];var mask=new Color32[Entries];var light=new Color32[Entries];var coat18=new Color32[Entries];
             var palette=new Dictionary<(string,int),int>();
             var dust=new Color(.36f,.32f,.27f);
             int Cell(string slot,Color c,float dirt){
@@ -214,6 +214,7 @@ namespace Amherst
                 baseCells[at]=new Color32((byte)(r*255/63),(byte)(g*255/63),(byte)(b*255/63),(byte)(slot=="glass"?14:slot=="glass_dark"?70:slot=="glass_band"?105:255));
                 var f=Finish(slot);
                 // Dust takes the shine off.
+                if(slot=="paint")coat18[at]=new Color32((byte)(204*(1-.8f*Mathf.Clamp01(dirt))),242,0,255);
                 mask[at]=new Color32((byte)(f.metal*255*(1-dirt)),255,0,(byte)(f.smooth*255*(1-.6f*Mathf.Clamp01(dirt))));
                 var s=Shine(slot,c);
                 light[at]=new Color(Mathf.LinearToGammaSpace(s.r),Mathf.LinearToGammaSpace(s.g),Mathf.LinearToGammaSpace(s.b),1);
@@ -270,8 +271,8 @@ namespace Amherst
             }
             colours=Table(baseCells,false);finish=Table(mask,true);glow=Table(light,false);
             var template=Resources.Load<Material>("AutoFinish");
-            Material Make(){
-                var m=new Material(template);
+            Material Make(Material from){
+                var m=new Material(from);
                 m.SetTexture("_BaseMap",colours);m.SetTexture("_MetallicGlossMap",finish);m.SetTexture("_OcclusionMap",finish);m.SetTexture("_EmissionMap",glow);LitGlow.Set(m,Color.black);
                 return m;
             }
@@ -279,7 +280,10 @@ namespace Amherst
             clear.SetFloat("_Cull",0);
             clear.SetColor("_BaseColor",Color.white);
             clear.SetTexture("_BaseMap",colours);
-            plain=Make();running=Make();brake=Make();left=Make();right=Make();
+            // The body has the clear coat of the town's cars (Complex Lit), where the palette says it is paint.
+            coats18=Table(coat18,true);
+            plain=Make(Resources.Load<Material>("FleetPaint"));plain.SetTexture("_ClearCoatMap",coats18);
+            running=Make(template);brake=Make(template);left=Make(template);right=Make(template);
             about=$"{triangles} triangles near, {palette.Count} colours";
         }
 
@@ -347,7 +351,7 @@ namespace Amherst
         }
         public void Release(){
             if(levels!=null)foreach(var l in levels)if(l!=null)foreach(var m in l.mesh)if(m!=null)UnityEngine.Object.Destroy(m);
-            foreach(var m in new UnityEngine.Object[]{plain,running,brake,left,right,clear,colours,finish,glow})if(m!=null)UnityEngine.Object.Destroy(m);
+            foreach(var m in new UnityEngine.Object[]{plain,running,brake,left,right,clear,colours,finish,glow,coats18})if(m!=null)UnityEngine.Object.Destroy(m);
             levels=null;
         }
     }

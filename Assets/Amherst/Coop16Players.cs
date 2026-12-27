@@ -270,7 +270,7 @@ namespace Amherst
             Coop16Strip(model);
             var mine=coupeNow?coachwork[14]:finish[11];
             g.coat=new Material(mine);
-            ColorUtility.TryParseHtmlString("#"+finishes[g.finish],out var colour);g.coat.SetColor("_BaseColor",colour);
+            ColorUtility.TryParseHtmlString("#"+finishes[g.finish],out var colour);g.coat.SetColor("_BaseColor",colour);Flaked18(g.coat,g.finish);
             foreach(var r in model.GetComponentsInChildren<Renderer>(true)){
                 r.forceRenderingOff=false;
                 var set=r.sharedMaterials;bool changed=false;

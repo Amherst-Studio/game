@@ -62,6 +62,7 @@ namespace Amherst
                     old=bloom.active?1:0;
                     bloom.active=v>.5f;
                     return old;}
+                case "msaa":old=auditTarget.antiAliasing;auditTarget.Release();auditTarget.antiAliasing=(int)v;return old;   // of the test's own texture
                 case "shadow":old=sun.shadows==LightShadows.None?0:1;sun.shadows=v>.5f?LightShadows.Soft:LightShadows.None;return old;
                 case "trees":old=town.testHideTrees?0:1;town.testHideTrees=v<.5f;return old;
                 case "distance":old=town.testHideDistance?0:1;town.testHideDistance=v<.5f;return old;
@@ -70,6 +71,9 @@ namespace Amherst
                 case "occlusion":                  // Unity's GPU occlusion culling, on the asset in use
                     old=gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras?1:0;
                     gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras=v>.5f;return old;
+                case "near":old=Neighborhood.gfx15Near;Neighborhood.gfx15Near=v;return old;      // reach of the near forms (popin21)
+                case "fade":old=QualitySettings.enableLODCrossFade?1:0;QualitySettings.enableLODCrossFade=v>.5f;return old;   // Unity's cross-fade between levels of detail
+                case "aniso":old=(int)QualitySettings.anisotropicFiltering;QualitySettings.anisotropicFiltering=(AnisotropicFiltering)(int)v;return old;
                 case "quality":old=Valley.Quality;Valley.Quality=v;return old;
             }
             Debug.LogWarning("AMHERST gfx: no key "+key);
