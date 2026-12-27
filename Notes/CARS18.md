@@ -25,6 +25,18 @@ detail each, into `Assets/StreamingAssets/Cars18/fleet.bytes`. A new car is a li
 `Cars18.cs` and a row in `Tune18.cs`. The player walks to the door, it opens, and they climb in or out
 (`Board18.cs`). The coupe and the GT are single shells: there the figure climbs in without a door that opens.
 
+## Finish
+
+Unity's Complex Lit with a clear coat for paint, Lit for the rest and for glass. No extra draws.
+
+- Paints and their share of metal flake are `PAINTS` and `FLAKE` in `fleet.py`. Solid colours have a rough layer under the
+  coat, so that only the coat mirrors the sky.
+- `shade.py` (Blender, after `fleet.py`) measures how much sky each corner of the paint sees and writes it as the height in
+  the palette. `Fleet.cs` makes the palette 32 rows high from it: occlusion, a darker colour and less coat in sills, gaps,
+  arches and the underside. The player's two cars get a simpler measure from height and slope (`Cars18.Sky18`).
+- Panes are near black; the same height says how dark, more behind the driver (`Cars18.Tint18`).
+- `ready/finish.py` darkens cabins and wheels in the texture sheet's occlusion and makes lamp lenses smooth.
+
 ## Made, not in the game
 
 White sedan 43,467 and boat 13,435, and in the workspace under `town/vehicles`: ambulance, fire engine,

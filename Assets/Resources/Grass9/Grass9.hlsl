@@ -99,10 +99,10 @@ void BladeSurface_float(float3 world, float3 normalWS, float4 uv0, float4 uv1, f
     float green=Grass9Green(tint);
     float3 turf=Grass9Turf(tint,p);
     float lum=dot(turf,float3(.25,.6,.15));
-    // Dark down among the stems, lighter and a little yellow at the tip.
-    float3 blade=turf*lerp(float3(.34,.45,.4),float3(2.3,2.12,1.4),t);
-    blade*=lerp(float3(.66,.86,.8),float3(1.42,1.18,.76),rand);
-    float3 straw=lum*float3(1.9,1.45,.72)*(.8+.45*rand);
+    // Dark down among the stems, lighter at the tip, in the turf's own colour.
+    float3 blade=turf*lerp(.45,1.55,t);
+    blade*=lerp(.8,1.2,rand);
+    float3 straw=lum*float3(1.35,1.12,.7)*(.8+.45*rand);
     float dead=step(1.-dry,frac(rand*7.31));
     if(kind==2.){
         // Meadow: tan stands and green ones.

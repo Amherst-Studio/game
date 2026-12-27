@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -83,9 +84,19 @@ namespace Amherst
             field.material=material;
             for(int i=0;i<(int)Kind.Count;i++){
                 var near=KerbsideKit.Build((Kind)i,false);
+                var far=KerbsideKit.Build((Kind)i,true);
+                // Ready-made models where there is one (Poly Haven, Resources/Props29); they stand on the same places.
+                string name="Props29/"+(Kind)i+"/"+(Kind)i;
+                var model=Resources.Load<GameObject>(name);
+                if(model){
+                    foreach(var part in model.GetComponentsInChildren<MeshFilter>()){
+                        if(part.name.EndsWith("_LOD0"))near=part.sharedMesh;else if(part.name.EndsWith("_LOD1"))far=part.sharedMesh;
+                    }
+                }
                 var box=near.bounds;
                 half[i]=new Vector2(Mathf.Max(box.max.x,-box.min.x),Mathf.Max(box.max.z,-box.min.z));
-                field.Register(near,KerbsideKit.Build((Kind)i,true),KerbsideKit.Info[i].reach);
+                int type=field.Register(near,far,KerbsideKit.Info[i].reach);
+                if(model)field.Own(type,Resources.Load<Material>(name));
             }
         }
         public void Attach(Vector2Int key)=>resident.Add(key);
@@ -204,6 +215,8 @@ namespace Amherst
                     indexBuffer=mesh.GetIndexBuffer();
                     int indexCount=indexBuffer.count;
                     bool have=false;
+                    // A cell that was given up may still be reading points and order (Faces21).
+                    while(faces21!=null&&!faces21.IsCompleted)yield return true;
                     var first=AsyncGPUReadback.Request(vertexBuffer);
                     for(int i=0;i<90&&!first.done;i++)yield return true;
                     if(first.done&&!first.hasError){
@@ -230,18 +243,15 @@ namespace Amherst
                         record.solid=new byte[Grid*Grid];
                         stage=1;triangles+=indexCount/3;
                         var from=WorldData.Origin(k);
-                        for(int i=0;i+2<indexCount;i+=3){
+                        if(Burst21.On){
+                            faces21=Faces21(record.solid,from,points,order,indexCount,vertexCount);
+                            while(!faces21.IsCompleted)yield return true;
+                            faces21.GetAwaiter().GetResult();
+                        }else for(int i=0;i+2<indexCount;i+=3){
                             int ia=order[i],ib=order[i+1],ic=order[i+2];
                             if(ia>=vertexCount||ib>=vertexCount||ic>=vertexCount)continue;
-                            Vector3 a=points[ia],b=points[ib],c=points[ic];
                             if((i%300)==0)yield return false;
-                            // Level faces (ground, roofs, slabs) add nothing that their sides do not.
-                            if(Mathf.Abs(a.y-b.y)<.02f&&Mathf.Abs(a.y-c.y)<.02f)continue;
-                            // One height lookup throws away everything well below or above the band.
-                            float ground=data.Height(new Vector2(a.x,-a.z));
-                            float low=Mathf.Min(a.y,Mathf.Min(b.y,c.y))-ground,high=Mathf.Max(a.y,Mathf.Max(b.y,c.y))-ground;
-                            if(high<.3f||low>2.6f)continue;
-                            Edge(record.solid,from,a,b);Edge(record.solid,from,b,c);Edge(record.solid,from,c,a);
+                            Face(record.solid,from,points[ia],points[ib],points[ic]);
                         }
                         scanned++;
                     }else unscanned++;
@@ -292,6 +302,24 @@ namespace Amherst
             built++;
             maxPerCell=Mathf.Max(maxPerCell,record.placed.Count);
         }
+        void Face(byte[] grid,Vector2 from,Vector3 a,Vector3 b,Vector3 c){
+            // Level faces (ground, roofs, slabs) add nothing that their sides do not.
+            if(Mathf.Abs(a.y-b.y)<.02f&&Mathf.Abs(a.y-c.y)<.02f)return;
+            // One height lookup throws away everything well below or above the band.
+            float ground=data.Height(new Vector2(a.x,-a.z));
+            float low=Mathf.Min(a.y,Mathf.Min(b.y,c.y))-ground,high=Mathf.Max(a.y,Mathf.Max(b.y,c.y))-ground;
+            if(high<.3f||low>2.6f)return;
+            Edge(grid,from,a,b);Edge(grid,from,b,c);Edge(grid,from,c,a);
+        }
+        // The same faces on a worker thread: up to 140,000 in a cell. An ordinary thread and not a Burst job, because the
+        // height of the ground is worked out from many managed tables; the readers of the town ask it from theirs as well.
+        Task faces21;
+        Task Faces21(byte[] grid,Vector2 from,Vector3[] at,int[] list,int indices,int vertices)=>Task.Run(()=>{
+            for(int i=0;i+2<indices;i+=3){
+                int ia=list[i],ib=list[i+1],ic=list[i+2];
+                if(ia<vertices&&ib<vertices&&ic<vertices)Face(grid,from,at[ia],at[ib],at[ic]);
+            }
+        });
         void Edge(byte[] grid,Vector2 from,Vector3 a,Vector3 b){
             float length=Vector2.Distance(new Vector2(a.x,a.z),new Vector2(b.x,b.z));
             float low=data.Height(new Vector2(a.x,-a.z)),high=data.Height(new Vector2(b.x,-b.z));
