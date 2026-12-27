@@ -734,6 +734,9 @@ namespace Amherst
 
         void Attach(WorldData.Tile tile,Vector2 player){
             long t21=Load13.Begin();
+#if AMHERST_TESTS
+            var attachClock=System.Diagnostics.Stopwatch.StartNew();
+#endif
             Vector2Int cell=tile.cell;
             var block=new Block{tile=tile,grove=TakeGrove(),root=new GameObject("Neighborhood "+cell)};
             active.Add(cell,block);block.root.transform.SetParent(transform,false);
@@ -743,7 +746,7 @@ namespace Amherst
             var depths=tile.bank;
             var vertices=tile.scratch.terrain;
             var indices=gridIndices;
-            BridgeBed(block,vertices,indices);
+            BridgeBed(block,indices);
             var ground=PublishGrid(tile.scratch,block.bridgeContact!=null);
             block.ground=ground;
             // Carries the collision mesh. What is seen is cut from the same grid (GroundPaving.cs).
@@ -910,6 +913,9 @@ namespace Amherst
             StandProps18(block);
             Load13.Next(Load13.AttachStand,ref t21);
             AttachHooks(block);
+#if AMHERST_TESTS
+            if(cell==millBridge)Debug.Log("AMHERST Mill Street attach "+attachClock.Elapsed.TotalMilliseconds.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms");
+#endif
         }
         // Issue 118: the small kit of a block (mailboxes, door steps and their footings) as ordinary renderers under the
         // block's root, so that it goes with it. Houses, shops, cars and road hardware have their own ways.
