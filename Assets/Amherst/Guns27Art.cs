@@ -131,7 +131,7 @@ namespace Amherst
                     for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
                 }
             }
-            Guns27Put(Matrix4x4.TRS(palm+Vector3.up*.012f+aim*.012f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one));
+            Guns27Put(Matrix4x4.TRS(palm-Vector3.up*.01f+aim*.015f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one));
         }
         void Guns27Put(Matrix4x4 pose)=>guns27Props.Put(guns27Mesh,guns27Steel,pose,guns27Grip,cast:true);
 
@@ -145,7 +145,8 @@ namespace Amherst
             }
             // The player.
             if(Guns27Out&&Feet13&&!Move10Limp&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null&&dt>0){
-                var aim=guns27Aiming?lens.transform.forward:walker.forward;
+                var aim=walker.forward;
+                if(guns27Aiming)aim=Quaternion.LookRotation(aim,Vector3.up)*Quaternion.Euler(-Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost),0,0)*Vector3.forward;
                 if(onFootView){
                     // Seen from the eyes: the hands in front of the lens, the head out of the way.
                     var cam=lens.transform;var arm=activePerson.right;
