@@ -20,7 +20,7 @@ public static class BuildAmherst {
             options|=BuildOptions.Development;
         }
         // The built-in tests are only in a player that asks for them. The game people install is built without.
-        bool tests=Environment.GetEnvironmentVariable("AMHERST_TESTS")=="1";
+        bool tests=Tests23;
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
             extraScriptingDefines=tests?new[]{"AMHERST_TESTS"}:null,
             scenes=scenes,
@@ -73,7 +73,17 @@ public static class BuildAmherst {
         AssetDatabase.SaveAssetIfDirty(panel);
     }
 
-    internal static string[] Ready(){
+    internal static bool Tests23=>Environment.GetEnvironmentVariable("AMHERST_TESTS")=="1";
+    internal static string[] Ready(bool server=false){
+        if(!server){
+            const string folder="Assets/StreamingAssets/Sound";
+            try{Amherst.TownSound.Bank.Load23(folder);}
+            catch(Exception e){
+                string message="Incomplete town sound bank in "+folder+". Run scripts/restore-assets. "+e.Message;
+                if(!Tests23)throw new BuildFailedException(message);
+                Debug.LogWarning(message);
+            }
+        }
         PrepareMenuPanel();
         Amherst.Town.UrpSetup.Apply();
         PlayerSettings.defaultScreenWidth=1920;PlayerSettings.defaultScreenHeight=1080;PlayerSettings.enableFrameTimingStats=true;

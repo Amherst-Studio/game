@@ -157,10 +157,12 @@ namespace Amherst
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
-            "-collide16Probe",
+            "-drivers23Probe","-collide16Probe",
             "-coop16Probe",
             "-danny27Probe",
+            "-rally21Probe",
             "-events16Probe",
+            "-live23Probe",
             "-heat21Probe",
             "-homes16Probe",
             "-hoops21Probe",
@@ -170,6 +172,7 @@ namespace Amherst
             "-parking17Probe",
             "-radar15Probe",
             "-radio15Probe",
+            "-rooms19Probe",
             "-score17Probe",
             "-shops15Probe",
             "-sidejobs15Probe",

@@ -204,7 +204,7 @@ namespace Amherst
         // On foot, within reach, and nearer the bike than the own car, a friend's waiting car or any stopped car.
         bool TriumphNearest(){
             var at=TriumphBikeMap;
-            if(!walking||aboard14||Move10Limp||Move10Busy||triumphLie>0||Vector2.Distance(player,at)>TriumphReach)return false;
+            if(!walking||rooms19Room!=null||aboard14||Move10Limp||Move10Busy||triumphLie>0||Vector2.Distance(player,at)>TriumphReach)return false;
             var f=Direction(triumphBike.Heading);
             float gap=Mathf.Max(0,Vector2.Distance(player,at+f*Mathf.Clamp(Vector2.Dot(player-at,f),-.85f,.85f))-.25f);
             var nose=Direction(parkedHeading);

@@ -23,6 +23,40 @@ while IFS= read -r -d '' meta; do
   [ -n "$(git ls-files -- "${meta%.meta}")" ] || git checkout --quiet -- "$meta"
 done < <(git ls-files -z --deleted -- 'Assets/*.meta')
 
+# The town bank is outside the Unity submodule, including its manifest.
+# A complete game checkout can also supply the bank and its Unity metadata.
+bank=Assets/StreamingAssets/Sound/bank
+sourceBank="$from/$bank"
+if [ -f "$from/../town/sound/bank/bank.json" ]; then
+  sourceBank="$from/../town/sound/bank"
+fi
+if [ ! -s "$sourceBank/bank.json" ]; then
+  echo "Missing town sound bank at $sourceBank. Restore workspace/town/sound/bank or supply a complete game checkout." >&2
+  exit 1
+fi
+python=python3
+command -v python3 >/dev/null || python=python
+"$python" - "$sourceBank" "$bank" <<'PY'
+import json, pathlib, shutil, sys
+source, bank = map(pathlib.Path, sys.argv[1:])
+manifest = source / "bank.json"
+sounds = json.loads(manifest.read_text())["sounds"]
+files = {source / sound["file"] for sound in sounds.values()}
+missing = [p.name for p in files if not p.is_file() or p.stat().st_size <= 44]
+if len(files) != 166 or len(sounds) != 166 or missing:
+    sys.exit(f"Incomplete town sound bank ({len(files)-len(missing)}/166): {', '.join(sorted(missing))}")
+bank.mkdir(parents=True, exist_ok=True)
+if not source.samefile(bank):
+    for path in [manifest, *files]:
+        shutil.copyfile(path, bank / path.name)
+    for path in [source, manifest, *files]:
+        meta = path.with_name(path.name + ".meta")
+        dest = bank.with_suffix(".meta") if path == source else bank / meta.name
+        if meta.is_file() and not dest.exists():
+            shutil.copyfile(meta, dest)
+print("Town sound bank: 166 WAVs and bank.json.")
+PY
+
 copied=0 missing=()
 while IFS= read -r -d '' meta; do
   asset=${meta%.meta}

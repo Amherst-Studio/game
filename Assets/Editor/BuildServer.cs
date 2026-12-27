@@ -16,7 +16,7 @@ public static class BuildServer
         var backend=PlayerSettings.GetScriptingBackend(NamedBuildTarget.Server);
         BuildReport report;
         try{
-            var scenes=BuildAmherst.Ready();
+            var scenes=BuildAmherst.Ready(server:true);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Server,ScriptingImplementation.Mono2x);
             report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
                 scenes=scenes,locationPathName=Path.Combine(to,"game","AmherstServer.x86_64"),

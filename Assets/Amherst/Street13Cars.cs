@@ -127,9 +127,9 @@ namespace Amherst
             // Stepped out of a taken car (the stock F key did it).
             if(street13Other&&walking)Street13Leave(parked,parkedHeading,parkFloor);
             street13Look-=dt;
-            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
+            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
-            if(Feet13&&!TriumphDoor()&&street13WasWalking&&Tap(Key.F)&&!Board18Busy&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
+            if(Feet13&&rooms19Room==null&&!TriumphDoor()&&street13WasWalking&&Tap(Key.F)&&!Board18Busy&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
         }
         // The taken car, in place of the player's own body. After Pose: handed over before it, the car was
         // drawn where it stood one picture ago, behind a camera that had already moved on.
@@ -142,7 +142,7 @@ namespace Amherst
             var pose=Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
             var motion=Tune18Motion(dt);street13Drawn=car.position;street13Lift=motion.lift;
             Neighborhood.Motion18Give(in pose,in motion);
-            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking,pose=pose});
+            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking||footDrive21>0,pose=pose});
         }
         bool Street13Take(){
             var found=Street13Nearby();
@@ -175,7 +175,7 @@ namespace Amherst
             var side=Direction(facing+Mathf.PI*.5f);
             Street13Enter(at,facing,deck,type,paint);
             if(occupied){
-                Street13Driver(at-side*1.9f,at);
+                Street13Driver(at-side*1.9f,at);Drivers23Match(found.car.uid);
                 Street13Crime(Street13HeatTake,1,street13LastDriver);
                 Tell("You took the car",2.5f);
             }else Tell("WASD Drive  /  F Step out",3);

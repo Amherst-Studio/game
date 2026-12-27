@@ -14,6 +14,7 @@ namespace Amherst {
             sealed class Parts {
                 public Mesh shell,windows,tire;
                 public bool moving,sheet;                    // sheet: wheels and trim are on the texture sheet
+                public Material alloy;                       // wheels of a car with its own palette (Rally21Cars.cs)
                 public readonly List<Car10Pose>[] trim={new List<Car10Pose>(),new List<Car10Pose>(),new List<Car10Pose>()};    // standing, rolling, braking
                 public readonly List<Car10Pose> panes=new List<Car10Pose>();
                 public readonly List<Car10Pose> tires=new List<Car10Pose>();
@@ -36,21 +37,21 @@ namespace Amherst {
             readonly List<Matrix4x4> contact=new List<Matrix4x4>();
             // Cars with their own dented shell are drawn one by one.
             readonly List<(Mesh shell,Material paint,int state,Matrix4x4 pose,Matrix4x4 was)> dented=new List<(Mesh,Material,int,Matrix4x4,Matrix4x4)>(8);
-            public Mesh Crash8Shell(int type)=>parts[(type%Shapes)*Levels].shell;
+            public Mesh Crash8Shell(int type)=>parts[Cars18.Have21(type%Shapes)*Levels].shell;
             readonly List<Object> owned=new List<Object>();
             readonly Material[] colors;
             readonly Material glass,shade;
             // Lamps, grilles, wheels and cabins of the ready-made cars: standing, rolling, braking.
             readonly Material[] trims=new Material[3];
             public Material Trim18(int state)=>trims[state];
-            public bool Sheet18(int id)=>parts[(id%Shapes)*Levels].sheet;
+            public bool Sheet18(int id)=>parts[Cars18.Have21(id%Shapes)*Levels].sheet;
             float shadeContact18=1;
             public Material WindowMaterial=>glass;
             public Material ShadeMaterial=>shade;
             readonly Texture2D lamps,stopped;
             readonly Mesh ground;
             readonly int[] own18=new int[Shapes];readonly int friends18;
-            int Finish18(int body,int color)=>own18[body]>=0?own18[body]:color<0?stock+(-1-color)%Mathf.Max(1,friends18):color%stock;
+            int Finish18(int body,int color)=>own18[body]>=0?own18[body]+(own18n[body]>1?Mathf.Abs(color)%own18n[body]:0):color<0?stock+(-1-color)%Mathf.Max(1,friends18):color%stock;
             readonly int liveries,stock;         // stock: the town's own paints; those of the phone's friends come after
             readonly Matrix4x4[] matrices=new Matrix4x4[511];
             readonly Car10Pose[] poses=new Car10Pose[200];
@@ -93,7 +94,8 @@ namespace Amherst {
                     // After the town's own paints one for each friend in the phone (Phone14Friends.cs), then the
                     // liveries of the bodies that have one of their own: taxi and police.
                     friends18=Friends14.All.Count;
-                    liveries=stock+friends18+head.own.Length;
+                    int rally21=Cars18.Rally21Head?.own.Length??0;
+                    liveries=stock+friends18+head.own.Length+rally21;
                     for(int i=0;i<Shapes;i++)own18[i]=-1;
                     for(int i=0;i<head.own.Length;i++)own18[head.own[i].body]=stock+friends18+i;
                     var baseColors=new Color32[entries];var mask=new Color32[entries];
@@ -117,7 +119,7 @@ namespace Amherst {
                     lamps=Table(lights,true);stopped=Table(brakes,true);
                     var template=Resources.Load<Material>("AutoFinish");var painted=Resources.Load<Material>("FleetPaint");
                     colors=new Material[liveries*3];
-                    for(int j=0;j<liveries;j++){
+                    for(int j=0;j<liveries-rally21;j++){
                         int mine=j-stock-friends18;
                         Cars18.Coat(baseColors,mine>=0?Cell(head.own[mine].paint,0):j<stock?Cell(head.paints,j):Friends14.Paint(j-stock),
                             mine>=0?Cell(head.own[mine].second,0):(Color32?)null);
@@ -131,6 +133,7 @@ namespace Amherst {
                             LitGlow.Set(paint,k==0?Color.black:Color.white*6200);
                         }
                     }
+                    Paint21(template,liveries-rally21);
                     var page=Cars18.Sheet();
                     foreach(var tex in page)Keep(tex);
                     for(int k=0;k<3;k++){
@@ -140,7 +143,7 @@ namespace Amherst {
                         trim.SetTexture("_EmissionMap",page[k==2?3:2]);
                         LitGlow.Set(trim,k==0?Color.black:Color.white*6200);
                     }
-                    for(int i=0;i<Shapes;i++){
+                    for(int i=0;i<Cars18.Town;i++){
                         var car=head.bodies[i];
                         sizes[i]=new Size{width=car.width,length=car.length,radius=car.radius,track=car.track,front=-car.front,back=-car.back};
                         for(int k=0;k<Levels;k++){
@@ -152,6 +155,7 @@ namespace Amherst {
                         }
                     }
                     if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Fleet length");
+                    Load21();
                 }
                 Car10Motion();
                 glass=Keep(TownPane.Clear());glass.SetColor("_BaseColor",Color.white);glass.SetTexture("_BaseMap",Keep(Cars18.Tint18()));
@@ -201,6 +205,7 @@ namespace Amherst {
             public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null){
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
+                id=Cars18.Have21(id);
                 if(d>520*520||!GeometryUtility.TestPlanesAABB(planes,new Bounds(pos+Vector3.up*.85f,new Vector3(6.6f,3.6f,6.6f))))return;
                 float adjust=Mathf.Repeat(color*3.73f,8);
                 bool slim=moving&&!legacyMoving;
@@ -273,7 +278,7 @@ namespace Amherst {
                     bool shadows=i<Shapes*Levels&&i%Levels<2;
                     foreach(var entry in q.paint)Render(entry.Value,colors[entry.Key],q.shell,shadows,q.moving);
                     for(int k=0;k<3;k++)if(q.trim[k].Count>0)Render(q.trim[k],trims[k],q.shell,shadows,q.moving,1);
-                    Render(q.tires,q.sheet?trims[0]:colors[0],q.tire,shadows,q.moving);
+                    Render(q.tires,q.sheet?trims[0]:q.alloy??colors[0],q.tire,shadows,q.moving);
                     Render(q.panes,glass,q.windows,false,false);
                 }
                 foreach(var car in dented){Car10Count(car.shell,1);Dented(car.shell,car.paint,car.pose,car.was,car.state);}

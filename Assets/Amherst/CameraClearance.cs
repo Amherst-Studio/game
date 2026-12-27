@@ -22,6 +22,8 @@ namespace Amherst {
         }
         // The range left after one footprint.
         internal float CameraHit(WorldData.Footprint h,Vector2 pivot,Vector2 back,float range,bool soft=false){
+            // On the way up to a room's door the old map's footprint is only on paper: the door itself is the wall (Rooms19).
+            if(Rooms19Host.Live!=null&&h.Contains(pivot,.34f,true)&&Rooms19Host.Live.Lens(pivot,back,ref range))return range;
             // A mitered open guard needs no window-trim allowance.
             // Avoid a false hit inside the padded corner by stair 7761.
             float gap=RidgeRail(h)?.195f:.33f;
