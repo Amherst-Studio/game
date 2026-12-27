@@ -438,8 +438,8 @@ namespace Amherst
                 if(talk&&talk.Talk23(p.rig.body.position+Vector3.up*1.85f,text)){Bubbles++;return;}
                 Say(name,text);
             }
-            static readonly string[] DannyLines={"You. You took one off me. I have been practicing.","There is the one who beat me. Once. Enjoy it.",
-                "I told everyone my tire was soft. Do not argue.","Rematch. I brought the late brakes."};
+            static readonly string[] DannyLines={"Yo. You took one off me. I've been practicing.","There's the one who beat me. Once. Enjoy it, bro.",
+                "I told everybody my tire was soft. Just go with it.","Rematch? Bet. I brought the late brakes."};
 
             // Who watches the leader, cheers a pass and steps back from a car that runs wide.
             void Watch(float dt){
