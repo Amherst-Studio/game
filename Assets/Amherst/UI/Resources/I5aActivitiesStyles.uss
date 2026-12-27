@@ -1,0 +1,19 @@
+@import url("Screens.uss");
+#around { width: 1080px; height: 656px; }
+#around .title { left: 30px; top: 4px; height: 70px; font-size: 46px; }
+#activity-hint { right: 30px; top: 26px; height: 26px; font-size: 14px; }
+#cash { left: 420px; top: 22px; height: 34px; font-size: 22px; -unity-font: var(--heavy); color: var(--mint); }
+#next-page { left: 660px; top: 24px; width: 120px; height: 30px; }
+#activities { position: absolute; left: 20px; top: 80px; width: 1040px; }
+.activity { height: 30px; margin-bottom: 2px; }
+.activity:hover, .tracked { background-color: var(--glass); }
+.activity Label { height: 30px; -unity-font: var(--heavy); color: var(--muted); }
+.activity .name { left: 12px; width: 330px; }
+.activity .kind { left: 352px; width: 80px; font-size: var(--credit); -unity-font: var(--regular); }
+.activity .best { left: 525px; width: 80px; color: var(--milk); font-size: var(--caption); }
+.activity .state { left: 620px; width: 300px; font-size: 14px; }
+.open .name { color: var(--milk); }
+.open .state { color: var(--mint); }
+.star { position: absolute; top: 9px; width: 12px; height: 12px; border-radius: 6px; background-color: rgb(51,69,77); }
+.earned { background-color: var(--gold); }
+#activities Button { left: 930px; top: 1px; width: 108px; height: 28px; }

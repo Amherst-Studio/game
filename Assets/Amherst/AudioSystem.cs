@@ -30,7 +30,7 @@ namespace Amherst
         partial void AudioStart(){
             if(sound==null||AudioSettings.outputSampleRate<=0)return;
             mix=new MixBus(AudioSettings.outputSampleRate,4207);
-            if(Valley.Has("-audioProbe"))mix.silent=true;
+            if(Valley.Probe("-audioProbe"))mix.silent=true;
             WarmUp(mix.sampleRate);
             sound.Attach(mix);
             UnityEngine.Debug.Log($"AMHERST audio ready: {MixBus.BusCount} buses, {AirVoice.Species} bird calls, {soundPlaces.Length/6} districts, {mix.sampleRate} Hz stereo");

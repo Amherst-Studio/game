@@ -92,11 +92,6 @@ namespace Amherst
             return false;
         }
 
-        public void Radar15Rebuild(Homecoming game,Vector2 player,float metres){
-            Radar15Begin(game,player,metres);
-            int guard=0;
-            while(radar15Phase!=0&&guard++<800)Radar15Slice(game,8f);
-        }
 
         public void Radar15Advance(Homecoming game,Vector2 player,float metres,int cells,float budgetMs){
             if(radar15Phase==0){

@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -550,3 +551,4 @@ namespace Amherst
         internal static int Shapes18=>Cars18.Loaded;
     }
 }
+#endif

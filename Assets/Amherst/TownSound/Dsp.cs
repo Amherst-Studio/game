@@ -11,7 +11,6 @@ namespace Amherst.TownSound
         // Sine of a phase in turns, 0 or more.
         public static float Sin(float turns){float x=(turns-(int)turns)*2048;int i=(int)x;return sine[i]+(sine[i+1]-sine[i])*(x-i);}
         public static float Db(float db)=>MathF.Exp(db*.11512925f);
-        public static float ToDb(float gain)=>8.685889f*MathF.Log(MathF.Max(gain,1e-9f));
         public static float Coef(float hz)=>1-MathF.Exp(-6.2831853f*MathF.Min(hz,22000)/Rate);
         public static float Ease(float seconds,float dt)=>1-MathF.Exp(-dt/seconds);
         public static float Sat(float x)=>x<0?0:x>1?1:x;

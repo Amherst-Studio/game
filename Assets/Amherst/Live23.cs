@@ -14,7 +14,7 @@ using Object=UnityEngine.Object;
 // (day 0, the host's clock); only the one who is not a guest may take part, and guests do not see that car in it.
 //
 // Hooks in older files, one line each: Collide16.cs (Live23Rival, Live23RivalPlace, Live23RivalShove, Live23Loose),
-// Phone14.cs (Mask23), Hooks.cs (Map23), Radar15.cs (Live23Mark), PlayCheck.cs (the probe's name).
+// Phone14.cs (Mask23), I5aMap.cs (Map23), Radar15.cs (Live23Mark), PlayCheck.cs (the probe's name).
 namespace Amherst
 {
     [DefaultExecutionOrder(82)]
@@ -65,10 +65,7 @@ namespace Amherst
         void Map23(in Valley.MapView view){
             if(live23==null)return;
             var p=view.Project(Circuit23.Arch);
-            if(!view.Inside(p,-6))return;
-            float r=view.small?4:8;
-            Circle(p,r+2,Ink,dot);Circle(p,r,Live23.Blue,dot);Circle(p,r*.4f,Milk,dot);
-            if(!view.small)Text("Circuit: "+live23.Status(),p.x+12,p.y-10,260,20,14,Milk,bold);
+            if(view.Inside(p,-6))I5aDot(p,8,Live23.Blue,"Circuit: "+live23.Status());
         }
         internal bool Live23Mark=>live23!=null;
         // A race car as Collide16.cs sees it: the six cars are movers 9 to 14.
@@ -511,7 +508,7 @@ namespace Amherst
                 return true;
             }
             // A test writes only when it is this part's own test.
-            bool Keeps=>!g.testing&&!Valley.Testing||Valley.Has("-live23Probe");
+            bool Keeps=>!g.Testing21||Valley.Has("-live23Probe");
             void Save(){
                 if(!Keeps)return;
                 U4Save.Set(SaveKey,Pack());U4Save.Flush();

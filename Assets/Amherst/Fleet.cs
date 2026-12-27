@@ -56,7 +56,6 @@ namespace Amherst {
             readonly Matrix4x4[] matrices=new Matrix4x4[511];
             readonly Car10Pose[] poses=new Car10Pose[200];
             public int near,middle,far,rolling,lit;
-            public int Submissions=>near+middle+far;
             T Keep<T>(T asset) where T:Object {owned.Add(asset);return asset;}
             Texture2D Table(Color32[] cells,bool linear){
                 var tex=Keep(new Texture2D(cells.Length,1,TextureFormat.RGBA32,false,linear){
@@ -266,7 +265,6 @@ namespace Amherst {
         internal readonly List<PassingCar> passing=new List<PassingCar>(6);
         StreetFleet fleet;
         public string FleetStats=>$"near={fleet.near} middle={fleet.middle} far={fleet.far} moving={fleet.rolling} braking={fleet.lit}";
-        public int VisibleCars=>fleet.Submissions;
         internal Material Rival18Glass=>fleet.WindowMaterial;
         internal Material Rival18Trim(bool braking)=>fleet.Trim18(braking?2:1);
         internal bool Rival18Sheet(int body)=>fleet.Sheet18(body);

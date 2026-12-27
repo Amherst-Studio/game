@@ -16,9 +16,7 @@ namespace Amherst
             "Orchard crest","Mill rise","Campus lip","River brow","East bank","South pitch",
             "Quarry lip","North saddle","Pond shoulder","College hump","Ridge step","Home rise"
         };
-        static readonly Vector2 Side15Downtown=new Vector2(-385,1540);
         const float Side15JumpRun=80f,Side15JumpLand=50f,Side15JumpWide=5f,Side15JumpStep=2f;
-        const float Side15JumpBudgetMs=.85f;
 
         readonly Vector2[] side15JumpAt=new Vector2[Side15JumpCount];
         readonly string[] side15JumpName=new string[Side15JumpCount];
@@ -315,6 +313,7 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+#if AMHERST_TESTS
         // Tests: one traffic car on the street here, driving that way; and how close it comes to the ramp.
         Neighbor side15ProbeCar;int side15ProbeCarUid;
         internal bool Side15ProbeCar(Vector2 at,Vector2 way){
@@ -366,8 +365,6 @@ namespace Amherst
             Debug.Log($"AMHERST sidejobs crash jump {n} {phase}: {crash8Impacts-side15SeenHit} hit(s), dv {crash8LastDv:F1} m/s, normal y {crash8Normal.y:F2}, at along {Vector2.Dot(off,dir):F1} aside {off.x*dir.y-off.y*dir.x:F1} above road {crash8Point.y-data.Height(new Vector2(crash8Point.x,-crash8Point.z)):F2}, car along {Vector2.Dot(me,dir):F1} aside {me.x*dir.y-me.y*dir.x:F1} turned {Mathf.DeltaAngle(Mathf.Atan2(dir.x,-dir.y)*Mathf.Rad2Deg,heading*Mathf.Rad2Deg):F0} speed {speed:F1}, rule hits {crash8RuleHits-side15SeenRule}, health {side15SeenHealth:F0} to {street13Health:F0}, near [{near}]");
             side15SeenHit=crash8Impacts;side15SeenRule=crash8RuleHits;side15SeenHealth=street13Health;
         }
-        internal bool Side15MissionFree(Vector2 p)=>Missions13Free(p);
-        internal bool Side15ParkedNear(Vector2 p)=>InParkedCar(p)||ParkedAt(p,.45f);
-        internal bool Side15BridgeRail(Vector2 p)=>BridgeBarrier(p,.94f);
+#endif
     }
 }

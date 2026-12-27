@@ -225,7 +225,7 @@ namespace Amherst
             u-=x*t;v-=y*t;return u*u+v*v;
         }
         static Rally21(){
-            On=!Valley.Classic&&!Valley.Has("-norally21");
+            On=!Valley.Has("-norally21");
             Stages=On?new[]{Farm(),North(),South(),Power()}:Array.Empty<Rally21Stage>();
             Courses=On?new[]{Stages[0],Stages[1],Stages[2],Stages[3],Ring23(),Lane23(),Paddock23()}:Stages;
             var sorted=new List<(int bin,int piece)>();

@@ -50,7 +50,7 @@ namespace Amherst
             for(int ring=0;ring<=2;ring++)for(int i=-ring;i<=ring;i++)for(int j=-ring;j<=ring;j++){
                 if(Mathf.Max(Mathf.Abs(i),Mathf.Abs(j))!=ring)continue;
                 var key=centre+new Vector2Int(i,j);
-                if(parkedCells.ContainsKey(key)||!town.Resident(key)||data.parking17==null&&!Downtown(WorldData.Origin(key)+Vector2.one*72))continue;
+                if(parkedCells.ContainsKey(key)||!town.Resident(key))continue;
                 parkedCells[key]=parkedMade=new List<ParkedSlot>();
                 parkedMaking=ParkedBuild(key,parkedMade);
                 return;
@@ -110,7 +110,6 @@ namespace Amherst
                     }
                 }
             }
-            if(data.parking17==null)yield break;
             foreach(int id in tile.roadIds){
                 var street=data.parking17.Of(id);
                 if(street==null)continue;
@@ -193,7 +192,7 @@ namespace Amherst
                             float u=Mathf.Clamp(Vector2.Dot(near-a,ab)/ab.sqrMagnitude,.02f,.98f);
                             var at=a+ab*u;
                             carProbe.road=road;carProbe.step=step;carProbe.to=to;carProbe.position=at;
-                            carProbe.joinTarget=-1;carProbe.offset=SideOffset(road);
+                            carProbe.offset=SideOffset(road);
                             var lane=TrafficLane(carProbe,at,to,out var dir);
                             var rel=near-lane;
                             float ahead=Vector2.Dot(rel,dir),off=Mathf.Abs(rel.x*dir.y-rel.y*dir.x);
@@ -244,7 +243,7 @@ namespace Amherst
                             var near=p+forward*(k*2.3f);
                             float u=Mathf.Clamp(Vector2.Dot(near-a,ab)/ab.sqrMagnitude,.02f,.98f);
                             carProbe.road=road;carProbe.step=step;carProbe.to=to;carProbe.position=a+ab*u;
-                            carProbe.joinTarget=-1;carProbe.offset=SideOffset(road);
+                            carProbe.offset=SideOffset(road);
                             var lane=TrafficLane(carProbe,a+ab*u,to,out var dir);
                             var rel=near-lane;
                             float ahead=Vector2.Dot(rel,dir),off=Mathf.Abs(rel.x*dir.y-rel.y*dir.x);
@@ -271,7 +270,6 @@ namespace Amherst
         void ParkedSubmit(){
             parkedNear.Clear();
             var centre=WorldData.Cell(player);
-            bool plan=data.parking17!=null;
             float downtown=ParkedShare(),street=Parking17Share();
             bool fresh=Time.realtimeSinceStartup<parking17Fresh;
             for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){
@@ -281,26 +279,20 @@ namespace Amherst
                     float far=(s.map-player).sqrMagnitude;
                     if(far>230*230)continue;
                     bool want=s.roll<=(s.parking17Street?street:downtown);
-                    if(!plan){
-                        if(!want)continue;
-                        // Never on top of the player's own car, or the player.
-                        if((s.map-parked).sqrMagnitude<5.5f*5.5f&&walking||!walking&&(s.map-player).sqrMagnitude<3*3)continue;
-                    }else{
-                        // Cars left by the player (roll 0) are simply there. The rest come and go unseen.
-                        if(s.roll<=0){s.parking17Shown=s.parking17Known=true;}
-                        else if(!s.parking17Known||want!=s.parking17Shown){
-                            // Never put down inside the player's own car.
-                            bool inside=walking?(s.map-parked).sqrMagnitude<5.5f*5.5f:far<5.5f*5.5f;
-                            if(!(want&&inside)&&(fresh||far>60*60||!Valley.Visible(s.pose.GetColumn(3),5))){
-                                s.parking17Shown=want;s.parking17Known=true;list[n]=s;
-                            }
+                    // Cars left by the player (roll 0) are simply there. The rest come and go unseen.
+                    if(s.roll<=0){s.parking17Shown=s.parking17Known=true;}
+                    else if(!s.parking17Known||want!=s.parking17Shown){
+                        // Never put down inside the player's own car.
+                        bool inside=walking?(s.map-parked).sqrMagnitude<5.5f*5.5f:far<5.5f*5.5f;
+                        if(!(want&&inside)&&(fresh||far>60*60||!Valley.Visible(s.pose.GetColumn(3),5))){
+                            s.parking17Shown=want;s.parking17Known=true;list[n]=s;
                         }
-                        if(!s.parking17Known||!s.parking17Shown)continue;
                     }
+                    if(!s.parking17Known||!s.parking17Shown)continue;
                     parkedNear.Add(s);
                 }
             }
-            if(parkedNear.Count>Parking17Most&&plan){
+            if(parkedNear.Count>Parking17Most){
                 int count=Mathf.Min(parkedNear.Count,parking17Far.Length);
                 for(int i=0;i<count;i++)parking17Far[i]=(parkedNear[i].map-player).sqrMagnitude;
                 System.Array.Sort(parking17Far,0,count);
@@ -328,6 +320,5 @@ namespace Amherst
             }
             return false;
         }
-        int LifeParkedHits(Valley.Car car)=>ParkedHitsCar(car.map,new Vector2(car.forward.x,-car.forward.z),car.length,car.width)?1:0;
     }
 }

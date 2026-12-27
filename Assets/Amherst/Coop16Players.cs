@@ -382,16 +382,6 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ maps and names
-        void Coop16Map(Vector2 mid,Vector2 center,float zoomNow,float width,float height){
-            if(!coop16On||Event.current.type!=EventType.Repaint)return;
-            for(int id=0;id<coop16Guests.Length;id++){
-                var g=coop16Guests[id];
-                if(!g.here||!g.heard||id==Coop16Me)continue;
-                var p=mid+(g.map-center)*zoomNow;
-                if(p.x<0||p.y<0||p.x>width||p.y>height)continue;
-                Circle(p,8,Ink,dot);Circle(p,6,coop16Colors[id],dot);
-            }
-        }
         internal bool Coop16Player(int id,out Vector2 map,out Color colour){
             map=default;colour=default;
             if(!coop16On||id==Coop16Me)return false;

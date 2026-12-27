@@ -312,7 +312,7 @@ namespace Amherst
                 stops[i]=new Stop{position=new Vector2((float)s[0],(float)s[1]),heading=(float)s[2],
                     name=(string)s[3],area=(string)s[4],note=(string)s[5],a=(int)s[6],b=(int)s[7]};
             }
-            if(!Valley.Has("-noparking17")&&!Valley.Off("streetlife")&&!Valley.Off(Valley.Sys.Traffic))parking17=new Parking17Plan(this);
+            parking17=new Parking17Plan(this);
             using(var br=new BinaryReader(File.OpenRead(Path.Combine(root,"kit.bin"))))
                 while(br.BaseStream.Position<br.BaseStream.Length)models.Add(br.ReadBytes(br.ReadInt32()));
         }

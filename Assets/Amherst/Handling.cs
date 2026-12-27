@@ -54,7 +54,7 @@ namespace Amherst
             p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
             Drive10Rest();
             motoring=braking=false;steerDegrees=steering=throttle=reverseDelay=0;
-            if(crash8Scripted)P1ProbeDriving();
+            P1ProbeDriving();
         }
         void Engage(){
             Tune18Fit();
@@ -70,7 +70,7 @@ namespace Amherst
             chassis.rotation=data.spans.Rotation(player,heading,floor);
             chassis.linearVelocity=chassis.rotation*Vector3.forward*speed;
             motoring=true;Physics.SyncTransforms();
-            if(crash8Scripted)P1ProbeDriving();
+            P1ProbeDriving();
         }
         // A narrow section of service drive 3438 crosses the detailed
         // blacktop. Resolve coarse verge samples against the actual paved
@@ -259,7 +259,7 @@ namespace Amherst
                     int verdict=Crash8Judge(candidate,nose,u);
                     if(verdict==1)return;
                     if(verdict==2){
-                        if(ImpactHandled(candidate,nose,u))return;
+                        TellImpact(candidate,nose,u);
                         speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                     }
                 }

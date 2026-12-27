@@ -9,7 +9,7 @@ namespace Amherst
     // The doors of the player's own two cars. Their models came as one body, with the doors as loose pieces in it;
     // StreamingAssets/Cars18/doors.bytes (town/vehicles/doors.py of the workspace) names the triangles of each door.
     // They go to the end of the index list, and the mesh gets three more ranges: a shut car is drawn as it always was,
-    // by range 0; only while a door moves, body and doors are drawn apart. -nodoors18 leaves the doors shut.
+    // by range 0; only while a door moves, body and doors are drawn apart.
     static class Doors18
     {
         const int Body=1;
@@ -20,7 +20,7 @@ namespace Amherst
             if(table!=null)return table;
             table=new Dictionary<string,Entry>();
             var path=Path.Combine(Application.streamingAssetsPath,"Cars18/doors.bytes");
-            if(Valley.Has("-nodoors18")||!File.Exists(path))return table;
+            if(!File.Exists(path))return table;
             using(var r=new BinaryReader(File.OpenRead(path))){
                 if(r.ReadUInt32()!=0x52383144)throw new InvalidDataException("Unknown door list");
                 for(int n=r.ReadInt32();n>0;n--){

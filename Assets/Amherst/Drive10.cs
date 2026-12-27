@@ -36,7 +36,7 @@ namespace Amherst
         bool drive10Known;bool drive10Enabled;
         internal bool Drive10On{
             get{
-                if(!drive10Known){drive10Known=true;drive10Enabled=!Valley.Has("-nodrive10")&&(!Valley.Classic||Valley.Has("-drive10"));}
+                if(!drive10Known){drive10Known=true;drive10Enabled=!Valley.Has("-nodrive10");}
                 return drive10Enabled;
             }
         }

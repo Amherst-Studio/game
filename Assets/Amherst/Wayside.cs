@@ -201,45 +201,5 @@ namespace Amherst {
                 shadowCastingMode=k>=7?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
             Graphics.RenderMeshInstanced(parameters,models[id],0,buffer,count);
         }
-        internal void VerifyWayside(){
-            int count=0,wires=0,lights=0,live=0;
-            float lowest=float.PositiveInfinity;
-            foreach(var item in waysideIndex){
-                int posts=0,cables=0;
-                foreach(var part in ProjectWayside(item.Key)){
-                    var m=part.pose;
-                    var p=new Vector2(m.m03,-m.m23);
-                    if(part.kind<=2){
-                        if(WorldData.Cell(p)!=item.Key||Mathf.Abs(Data.Height(p)-m.m13)>.001f)
-                            throw new InvalidDataException("Roadside contact "+item.Key);
-                        posts++;
-                    }else if(part.kind==7)lights++;
-                    else if(part.kind>7){
-                        cables++;
-                        for(int j=0;j<=64;j++){
-                            float t=j/64f;
-                            var q=m.MultiplyPoint3x4(new Vector3(t,-(part.kind==9?.023f:.016f)*160*t*(1-t),0));
-                            float clearance=q.y-Data.Height(new Vector2(q.x,-q.z));
-                            if(clearance<4.8f)throw new InvalidDataException("Low wire "+item.Key);
-                            lowest=Mathf.Min(lowest,clearance);
-                        }
-                    }
-                }
-                if(posts!=item.Value.posts||cables!=4*item.Value.wires)
-                    throw new InvalidDataException("Incorrect roadside counts "+item.Key);
-                count+=posts;wires+=cables;
-            }
-            foreach(var block in active.Values){
-                if(block.tile.roadside==null)continue;
-                foreach(var part in block.tile.roadside){
-                    if(part.kind>2)continue;
-                    live++;
-                    var p=new Vector2(part.pose.m03,-part.pose.m23);
-                    if(!Blocked(p,.08f))throw new InvalidDataException("Missing pole collision "+p);
-                }
-            }
-            if(live==0||count==0||wires==0||lights==0)throw new InvalidDataException("Empty fixture test");
-            Debug.Log($"AMHERST wayside passed {count} posts {lights} lenses {wires} wires, minimum height {lowest:F3}m, {live} live posts");
-        }
     }
 }

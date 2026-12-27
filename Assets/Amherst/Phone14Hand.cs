@@ -58,7 +58,7 @@ namespace Amherst
             if(show&&glassPaper14!=paper14){
                 glassPaper14=paper14;slabGlass14.SetTexture("_EmissionMap",Icons14.Papers[paper14]);
             }
-            if(show)LitGlow.Set(slabGlass14,Color.white*Mathf.Lerp(1500,170,Valley.Night));
+            if(show)LitGlow.Set(slabGlass14,Color.white*Mathf.Lerp(1500,700,Valley.Night));
             float w=hold14*hold14*(3-2*hold14);
             var arm=rig.right;
             Vector3 right=walker.right,up=Vector3.up,ahead=walker.forward;

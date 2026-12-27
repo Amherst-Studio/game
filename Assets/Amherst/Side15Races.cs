@@ -456,6 +456,7 @@ namespace Amherst
             for(int p=0;p<6;p++)side15FleetPaint[p]=town.Rival18Paint(rival[p%3],p>=3);
         }
 
+#if AMHERST_TESTS
         internal void Side15BeginPlayProbe(){
             if(side15PlayProbe)return;
             side15PlayProbe=true;
@@ -675,8 +676,10 @@ namespace Amherst
             if(dist>70f)game.Teleport(from+d*(70f/dist),heading);
             else game.Teleport(to,heading);
         }
+#endif
     }
 
+#if AMHERST_TESTS
     public sealed partial class Homecoming
     {
         internal void Side15BoardCar(){
@@ -692,7 +695,6 @@ namespace Amherst
     {
         // For the jump test: the car on that spot, at rest, facing that way.
         internal void Side15ProbeSet(Vector2 at,float bearing)=>Teleport(at,bearing);
-        internal Solid8World Side15Solid=>solid8;
         internal bool Side15Loading=>town.Queued>0;
     }
 
@@ -727,4 +729,5 @@ namespace Amherst
             host.Side15BeginPlayProbe();
         }
     }
+#endif
 }

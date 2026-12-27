@@ -282,7 +282,7 @@ namespace Amherst
             if(Rally21.WheelsOwned&&(!motoring||walking))LiftedDrive21();
         }
         partial void DriveLate21(float dt){
-            if(!Drive10On||Valley.Classic||tires[0]==null||!OnSpray18)return;
+            if(!Drive10On||tires[0]==null||!OnSpray18)return;
             kitSpray18.Hold21(dt<=0);
             if(motoring&&!walking&&dt>0)SprayDrive21(dt);
         }

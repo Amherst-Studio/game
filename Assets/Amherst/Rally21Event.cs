@@ -19,7 +19,9 @@ namespace Amherst
         Rally21Event event21;
         partial void EventStart21(){
             event21=new Rally21Event(this);
+#if AMHERST_TESTS
             if(Valley.Has("-rally21Probe"))StartCoroutine(Rally21Probe.Run(this,event21));
+#endif
         }
         partial void EventTick21(float dt){if(event21!=null)event21.Tick(dt);}
         partial void EventLate21(float dt){if(event21!=null)event21.Late(dt);}
