@@ -713,6 +713,7 @@ namespace Amherst
                     if(ready)Life21Change(Life21Stage.Leave);
                     break;
                 case Life21Stage.Leave:
+                    if(life21Time>=240){Life21Finish("cap");return;}      // never held for good, whatever stands in the way
                     if(passing)return;
                     Life21Leave(0);
                     if(life21Pair[0].car==null&&life21Time>=life21Delay)Life21Leave(1);
