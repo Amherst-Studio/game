@@ -137,6 +137,54 @@ namespace Amherst
             return true;
         }
 
+        // -wild22Probe -wild22Lights: a deer, a person and the road side by side in the player's own headlights.
+        // Tells whether the coat or the beam is what burns out.
+        IEnumerator WildLights22()
+        {
+            Valley.RequestHour(22, true); Valley.RequestWeather(0, true);
+            var place = new Vector2(-1282.84f, 2653.9f);
+            Teleport(place, 0);
+            for (int i = 0; i < 400 && (i < 60 || town.Queued > 0); i++) yield return null;
+            if (!LaneNear(player, Vector2.up, out var lane, out float along)) { WildCheck22(false, "no lane for the lights"); Application.Quit(2); yield break; }
+            Teleport(lane, along); walking = false; page = 0;
+            for (int i = 0; i < 90; i++) yield return null;
+            var f = Direction(along); var right = WildRight22(f);
+            foreach (float d in new[] { 9f, 16f, 26f })
+            {
+                int slot = FolkSlot();
+                var stand = lane + f * d + right * 1.1f; var deer = lane + f * d - right * 1.1f;
+                if (slot >= 0)
+                {
+                    var p = FolkMake(slot, stand, along + Mathf.PI * .5f);
+                    p.jogger = false; p.act = Doing.Bus; p.state = FolkState.Standing; p.face = stand + right; p.clock = 60;
+                }
+                var eye = data.World(lane - f * 1.5f, 1.9f); var aim = data.World(lane + f * d, .8f);
+                HoldCamera(eye, aim, d < 12 ? 46 : 30);
+                for (int i = 0; i < 25; i++)
+                {
+                    yield return null;
+                    wildModels22.Add(K22.Deer, data.World(deer), Quaternion.LookRotation(new Vector3(right.x, 0, -right.y)), 1, 0, 0, 1);
+                }
+                yield return new WaitForEndOfFrame();
+                var shot = CaptureView();
+                if (shot)
+                {
+                    float Bright(Vector3 at)
+                    {
+                        var v = lens.WorldToViewportPoint(at); float sum = 0;
+                        for (int k = 0; k < 9; k++) sum += shot.GetPixel((int)(v.x * shot.width) + k % 3 - 1, (int)(v.y * shot.height) + k / 3 - 1).grayscale;
+                        return sum / 9;
+                    }
+                    Debug.Log(FormattableString.Invariant($"PROBE INFO wild22 lights at {d} m: deer {Bright(data.World(deer, .8f)):F2}, person's chest {Bright(data.World(stand, 1.2f)):F2}, legs {Bright(data.World(stand, .3f)):F2}, road {Bright(data.World(lane + f * d)):F2}"));
+                    File.WriteAllBytes(Path.Combine(wildShots22, "wild22-lights-" + (int)d + ".png"), shot.EncodeToPNG());
+                    Destroy(shot);
+                }
+                if (slot >= 0) FolkRemove(slot);
+            }
+            ReleaseCamera();
+            Application.Quit(0);
+        }
+
         internal IEnumerator WildProbe22()
         {
             testing = true;
@@ -151,6 +199,7 @@ namespace Amherst
             WildCheck22(!Valley.Classic && wildModels22 != null && (Valley.Headless || wildModels22.Ready),
                 "startup and pooled renderers (use -detail with -amherstTest)");
             if (wildCells22 == null) { Time.captureDeltaTime = oldStep; Application.Quit(2); yield break; }
+            if (Valley.Has("-wild22Lights")) { yield return WildLights22(); yield break; }
 
             WildVisitProbe22(new Vector2(662, -1016));
             for (int i = 0; i < 330; i++)
