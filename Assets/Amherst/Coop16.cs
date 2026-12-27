@@ -85,6 +85,8 @@ namespace Amherst
             uint h=2166136261u;
             void Mix(string s){foreach(char c in s){if(c=='\r')continue;h=(h^c)*16777619u;}}
             Mix(Application.version);Mix("coop16/1 roads "+data.roads.Length+" stops "+data.stops.Length);
+            try{Mix(Coop16Build());}
+            catch(Exception e){Debug.LogWarning("AMHERST coop build stamp: "+e.Message);}
             try{
                 string folder=Path.Combine(Application.streamingAssetsPath,"Activities");
                 var files=Directory.GetFiles(folder,"*.json",SearchOption.AllDirectories);
@@ -92,6 +94,14 @@ namespace Amherst
                 foreach(var f in files){Mix(Path.GetFileName(f));Mix(File.ReadAllText(f));}
             }catch(Exception e){Debug.LogWarning("AMHERST coop content: "+e.Message);}
             return coop16Content=h==0?1u:h;
+        }
+        // A player reads the stamp its build was given; the Editor takes it from the scripts as they are.
+        static string Coop16Build(){
+#if UNITY_EDITOR
+            return Net16Stamp.Of(Path.Combine(Application.dataPath,"Amherst"));
+#else
+            return File.ReadAllText(Path.Combine(Application.streamingAssetsPath,Net16Stamp.Name)).Trim();
+#endif
         }
         static string Coop16UserName(){
             var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-coop16Name");
@@ -152,7 +162,7 @@ namespace Amherst
                 case Net16Reason.WrongCode:return "Wrong session code";
                 case Net16Reason.Full:return "That game is full (four players)";
                 case Net16Reason.Version:return "The other game speaks a different version";
-                case Net16Reason.Content:return "The other game has different content";
+                case Net16Reason.Content:return "The other game is a different build. Both need the same one";
                 case Net16Reason.TooManyTries:return "Too many wrong codes; wait a minute";
                 case Net16Reason.NoAnswer:return "No answer at that address";
                 case Net16Reason.Kicked:return "The host removed you";

@@ -13,7 +13,7 @@ namespace Amherst.Net16 {
     public enum Net16Reason:byte{None,Left,TimedOut,Kicked,WrongCode,Full,Version,Content,BadPackets,HostClosed,TooManyTries,NoAnswer}
     public struct Net16Found{public Net16Address Address;public int Players;public string Name;public bool SameContent;public double Seen;}
     public sealed class Net16Session {
-        public const int Version=1,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
+        public const int Version=2,MaxPlayers=4,MaxPeers=5,MaxDatagram=1180,DefaultPort=47616,CodeLength=6,NameLength=16;
         public const int MaxMessage=32*1024,Part=1100;
         const int Queue=512,Window=32,BadLimit=24;
         const double Timeout=8,KeepAlive=.25,Resend=.14;
@@ -159,7 +159,7 @@ namespace Amherst.Net16 {
         public void SendAll(byte[] data,int count,bool reliable,int except=-1){
             for(int i=0;i<MaxPeers;i++)if(i!=except&&i!=MyId&&Peers[i].Live)Send(i,data,count,reliable);
         }
-        void Header(Net16Writer w,byte kind){w.Byte('A');w.Byte('1');w.Byte('6');w.Byte(Version);w.Byte(kind);}
+        void Header(Net16Writer w,byte kind,int version=Version){w.Byte('A');w.Byte('1');w.Byte('6');w.Byte(version);w.Byte(kind);}
         void Begin(Peer p){
             var w=p.pack.Reset();Header(w,KData);w.U32(p.Token);w.U16(p.packSeq++);
             // what has arrived: everything before expect, plus a mask of later parts
@@ -248,21 +248,29 @@ namespace Amherst.Net16 {
             if(kind==KFind){
                 if(State==Net16State.Hosting&&Take(ref searches)){
                     uint theirs=r.U32();if(!r.Ok)return;
-                    var w=control.Reset();Header(w,KHere);w.Byte(Dedicated?Math.Max(0,Count-1):Count);w.Bool(theirs==content&&version==Version);w.Text(myName,NameLength);
+                    // With their number on it, a game of another version reads it and lists us as different.
+                    var w=control.Reset();Header(w,KHere,version);w.Byte(Dedicated?Math.Max(0,Count-1):Count);w.Bool(theirs==content&&version==Version);w.Text(myName,NameLength);
                     link.Send(from,w.Data,w.Length);
                 }
                 return;
             }
-            if(version!=Version){Blame(from);return;}
+            // A search answer and a refusal are read whatever version they carry: they never change their form.
             if(kind==KHere){
                 if(State!=Net16State.Searching)return;
-                int players=r.Byte();bool same=r.Bool();string name=r.Text(NameLength);
+                int players=r.Byte();bool same=r.Bool()&&version==Version;string name=r.Text(NameLength);
                 if(!r.Ok||players<0||players>MaxPlayers)return;
                 var f=new Net16Found{Address=from,Players=players,Name=CleanName(name),SameContent=same,Seen=Now};
                 for(int i=0;i<Found.Count;i++)if(Found[i].Address.Equals(from)){Found[i]=f;return;}
                 if(Found.Count<8)Found.Add(f);
                 return;
             }
+            if(kind==KReject){
+                if(State!=Net16State.Joining||!from.Equals(server))return;
+                uint mine=r.U32();int why=r.Byte();
+                if(r.Ok&&mine==nonce&&why<=(int)Net16Reason.NoAnswer)Fail((Net16Reason)why);
+                return;
+            }
+            if(version!=Version){Blame(from);return;}
             if(kind==KWelcome){
                 if(State!=Net16State.Joining||!from.Equals(server))return;
                 uint mine=r.U32();int id=r.Byte();uint token=r.U32();string name=r.Text(NameLength);
@@ -270,12 +278,6 @@ namespace Amherst.Net16 {
                 var host=Peers[0];host.Clear();host.Live=true;host.Address=from;host.Token=token;host.Name=CleanName(name);host.Heard=Now;host.Sent=-10;
                 var me=Peers[id];me.Clear();me.Live=true;me.Name=myName;
                 MyId=id;State=Net16State.Joined;Joined?.Invoke(0);
-                return;
-            }
-            if(kind==KReject){
-                if(State!=Net16State.Joining||!from.Equals(server))return;
-                uint mine=r.U32();int why=r.Byte();
-                if(r.Ok&&mine==nonce&&why<=(int)Net16Reason.NoAnswer)Fail((Net16Reason)why);
                 return;
             }
             var p=From(from);if(p==null)return;
@@ -297,8 +299,9 @@ namespace Amherst.Net16 {
             a.Left=Math.Min(60,a.Left+(float)Math.Max(0,Now-a.At)*30);a.At=Now;
             if(a.Left<1)return false;a.Left--;return true;
         }
-        void Refuse(Net16Address to,uint theirNonce,Net16Reason why){
-            var w=control.Reset();Header(w,KReject);w.U32(theirNonce);w.Byte((int)why);link.Send(to,w.Data,w.Length);
+        // With their number on it: an older game throws away anything else before it reads why.
+        void Refuse(Net16Address to,uint theirNonce,Net16Reason why,int version){
+            var w=control.Reset();Header(w,KReject,version);w.U32(theirNonce);w.Byte((int)why);link.Send(to,w.Data,w.Length);
         }
         void Hello(Net16Address from,Net16Reader r,int version){
             int slot=-1,oldest=0;
@@ -315,7 +318,7 @@ namespace Amherst.Net16 {
             for(int i=0;i<CodeLength;i++){int c=r.Byte();differ|=c^Code[i];said=said<<8|(byte)c;}
             uint theirContent=r.U32(),theirNonce=r.U32();
             if(!r.Ok)return;
-            if(shut){Refuse(from,theirNonce,Net16Reason.TooManyTries);return;}
+            if(shut){Refuse(from,theirNonce,Net16Reason.TooManyTries,version);return;}
             var existing=From(from);
             if(differ!=0){
                 if(Now-wrongSince>60){wrongSince=Now;wrongAll=0;}
@@ -327,11 +330,11 @@ namespace Amherst.Net16 {
                     wrong[slot].Tries++;wrong[slot].Nonce=theirNonce;wrong[slot].Said=said;
                 }
                 // The count over all addresses only changes the answer to a wrong code: it never shuts out the right one.
-                Refuse(from,theirNonce,wrongAll>40?Net16Reason.TooManyTries:Net16Reason.WrongCode);return;
+                Refuse(from,theirNonce,wrongAll>40?Net16Reason.TooManyTries:Net16Reason.WrongCode,version);return;
             }
-            if(banned.Contains(from.Ip)){Refuse(from,theirNonce,Net16Reason.Kicked);return;}
-            if(version!=Version){Refuse(from,theirNonce,Net16Reason.Version);return;}
-            if(theirContent!=content){Refuse(from,theirNonce,Net16Reason.Content);return;}
+            if(banned.Contains(from.Ip)){Refuse(from,theirNonce,Net16Reason.Kicked,version);return;}
+            if(version!=Version){Refuse(from,theirNonce,Net16Reason.Version,version);return;}
+            if(theirContent!=content){Refuse(from,theirNonce,Net16Reason.Content,version);return;}
             string name=r.Text(NameLength);if(!r.Ok)return;
             if(existing!=null){
                 if(existing.Nonce==theirNonce){Welcome(existing);return;}
@@ -341,7 +344,7 @@ namespace Amherst.Net16 {
                 var p=Peers[i];p.Clear();p.Live=true;p.Address=from;p.Name=CleanName(name);p.Nonce=theirNonce;p.Token=Random32();p.Heard=Now;p.Sent=-10;p.refill=Now;
                 Welcome(p);Joined?.Invoke(i);return;
             }
-            Refuse(from,theirNonce,Net16Reason.Full);
+            Refuse(from,theirNonce,Net16Reason.Full,version);
         }
 
         void Welcome(Peer p){
