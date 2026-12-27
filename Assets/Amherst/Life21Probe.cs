@@ -369,6 +369,11 @@ namespace Amherst
             if(miss)audit.Check(stopped&&!contact&&minGap>0&&solidHorns>=horns+2&&life21Stage==Life21Stage.Idle,
                 $"near miss {run+1} gap={minGap:F2} horn={solidHorns-horns}");
             else{
+                if(life21Stage!=Life21Stage.Idle){
+                    string held=$"DBG held crash {run+1}: stage {life21Stage} at {life21Time:F1} since {life21Since:F0} elapsed {elapsed:F0} player {player}";
+                    foreach(var d in life21Pair)if(d.car!=null)held+=$"; car {d.car.uid} at {d.car.lane} inside {d.inside} way {d.way} moving {Life21Moving(Life21Loose(d.car))} player {Vector2.Distance(player,d.car.lane):F1}";
+                    foreach(var c in traffic)if(c.life21==0&&(c.lane-life21At).sqrMagnitude<144)held+=$"; near {c.uid} at {c.lane} v {c.speed:F2} stuck {c.stuck:F0} past {c.crash8Past}";
+                    Debug.Log(held);}
                 audit.rejoined|=rejoined[0]||rejoined[1];
                 audit.Check(hit&&awake&&safe&&sleep&&travel<4&&Mathf.Abs(closing-6)<=1.5f&&rejoin&&life21Stage==Life21Stage.Idle,
                     $"crash {run+1} road={road.id} foot={walking} wake={awake} safe={safe} sleep={sleep} move={travel:F2} closing={closing:F2} rejoin={rejoin}");

@@ -388,6 +388,10 @@ namespace Amherst
             if(!back&&f.life21Pose==Life21Pose.Crouch)Life21Pose_(d.actor,Life21Pose.None);
             if(back&&d.way==0){
                 if(!Life21Lane(d.car,Life21Loose(d.car)))return false;
+                // Still on the door's side of the car: straight to the door. Round by the pavement would be through the car.
+                if(Vector2.Dot(f.map-d.car.lane,Life21Right(d.car.forward))*d.side>BodyWidth(d.car)*.5f){
+                    d.way=3;Life21Go(d.actor,d.door,1.55f,true);return false;
+                }
                 d.way=1;Life21Go(d.actor,d.gate,1.7f,true);return false;
             }
             if(!Life21There(d.actor))return false;
@@ -468,6 +472,11 @@ namespace Amherst
         }
         void Life21Abandon(int i){
             ref var d=ref life21Pair[i];
+            if(life21ProbeMode&&d.car!=null){var w=Life21Loose(d.car);string at="no body";
+                if(w!=null&&Life21Route(d.car)){var lane=TrafficLane(d.car,d.car.position,d.car.to,out var dir);var off=SolidMap(w.body.position)-lane;
+                    at=$"damage {w.damage:F2} rests {Life21Rests(d.car)} across {Vector2.Dot(off,Life21Right(dir)):F2} along {Vector2.Dot(off,dir):F2} heading {Vector2.Dot(SolidMap(w.body.rotation*Vector3.forward).normalized,dir):F2} speed {w.body.linearVelocity.magnitude:F2}";}
+                var who=Life21Has(d.actor,out var g)?$"at {g.map} door {d.door} rag {g.rag!=null} life {g.life21} slide {life21Cast[d.actor].slide}":"gone";
+                Debug.Log($"DBG abandon {i} uid {d.uid} stage {life21Stage} at {life21Time:F1} since {life21Since:F0} inside {d.inside} exited {d.exited} broken {d.broken} way {d.way} {at}; driver {who}; player {Vector2.Distance(player,d.car.lane):F1}\n{System.Environment.StackTrace}");}
             if(d.car==null)return;
             if(!d.stolen&&Life21Has(d.actor,out var f)&&f.life21==1)Life21Give(d.actor,Life21Exit.Walk,life21At);
             bool empty=false;
@@ -484,6 +493,7 @@ namespace Amherst
             if(!empty&&d.car.uid==d.uid)d.car.away23=0;
             d=default;d.actor=-1;
         }
+        float dbgLeave;
         static bool Life21Moving(Crash8Car s)=>s!=null&&s.body.linearVelocity.sqrMagnitude>=.01f;
         // Long enough at the kerb: nobody new starts round a car that is about to drive off.
         bool Life21Leaving(Neighbor c)=>life21Stage==Life21Stage.Leave&&life21Time>=12&&Life21Paired(c);
@@ -714,6 +724,11 @@ namespace Amherst
                     break;
                 case Life21Stage.Leave:
                     if(life21Time>=240){Life21Finish("cap");return;}      // never held for good, whatever stands in the way
+                    if(life21ProbeMode&&(dbgLeave+=dt)>=4){dbgLeave=0;
+                        string held=$"DBG leave at {life21Time:F1} passing {passing}";
+                        foreach(var d in life21Pair)if(d.car!=null)held+=$"; car {d.uid} at {d.car.lane} inside {d.inside} moving {Life21Moving(Life21Loose(d.car))} player {Vector2.Distance(player,d.car.lane):F1}";
+                        foreach(var c in traffic)if(c.crash8Past!=0&&(c.crash8Past==life21Pair[0].uid||c.crash8Past==life21Pair[1].uid))held+=$"; passer {c.uid} at {c.lane} v {c.speed:F2} stuck {c.stuck:F0} past {c.crash8Past}";
+                        Debug.Log(held);}
                     if(passing)return;
                     Life21Leave(0);
                     if(life21Pair[0].car==null&&life21Time>=life21Delay)Life21Leave(1);
