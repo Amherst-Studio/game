@@ -8,12 +8,10 @@ namespace Amherst
 {
     // The doors of the player's own two cars. Their models came as one body, with the doors as loose pieces in it;
     // StreamingAssets/Cars18/doors.bytes (town/vehicles/doors.py of the workspace) names the triangles of each door.
-    // They go to the end of the index list, and the mesh gets three more ranges: a shut car is drawn as it always was,
-    // by range 0; only while a door moves, body and doors are drawn apart.
+    // They go to the end of the index list, and body and doors are kept once more as meshes of their own. A shut car is
+    // drawn whole, as it always was; only while a door moves do those three stand in its place, each on its own object.
     static class Doors18
     {
-        const int Body=1;
-        public const int Left=2,Ranges=4;
         sealed class Entry {public int triangles;public int[][] runs=new int[2][];}
         static Dictionary<string,Entry> table;
         static Dictionary<string,Entry> Table{get{
@@ -41,55 +39,116 @@ namespace Amherst
             var from=(int[])ids.Clone();int at=0;
             for(int s=0;s<3;s++)for(int t=0;t<side.Length;t++)if(side[t]==s){ids[at++]=from[t*3];ids[at++]=from[t*3+1];ids[at++]=from[t*3+2];}
         }
-        public static void Split(Mesh mesh,string part){
-            if(!Table.TryGetValue(part,out var e))return;
+        // Body, left door, right door of each part. Taken just before it goes to the graphics card, where it cannot be read.
+        static readonly Dictionary<string,Mesh[]> shut=new Dictionary<string,Mesh[]>();
+        public static void Keep(Mesh mesh){
+            var part=mesh.name;
+            if(!Table.ContainsKey(part)||shut.TryGetValue(part,out var made)&&(made[0]||made[1]))return;
+            shut[part]=Cut(mesh,part);
+        }
+        static Mesh[] Cut(Mesh mesh,string part){
+            var e=Table[part];var whole=new Whole(mesh);
             int Count(int s){int n=0;for(int i=1;i<e.runs[s].Length;i+=2)n+=e.runs[s][i];return n*3;}
-            int all=e.triangles*3,left=Count(0),right=Count(1),body=all-left-right;
-            mesh.SetSubMeshes(new[]{new SubMeshDescriptor(0,all),new SubMeshDescriptor(0,body),new SubMeshDescriptor(body,left),new SubMeshDescriptor(body+left,right)});
+            int left=Count(0),right=Count(1),body=e.triangles*3-left-right;
+            return new[]{whole.Take(part+" body",(0,body)),whole.Take(part+" left door",(body,left)),whole.Take(part+" right door",(body+left,right))};
+        }
+
+        // A mesh to take pieces out of.
+        internal sealed class Whole
+        {
+            readonly Vector3[] at,normals;readonly Vector4[] tangents;readonly Vector2[] uv;
+            readonly int[] ids,place;
+            public Whole(Mesh from){
+                at=from.vertices;normals=from.normals;tangents=from.tangents;uv=from.uv;ids=from.triangles;place=new int[at.Length];
+            }
+            // The triangles of these stretches of the index list, with a submesh for each stretch that has any. Null: none has.
+            public Mesh Take(string name,params (int first,int count)[] stretches){
+                var from=new List<int>();var parts=new List<int[]>();
+                foreach(var (first,count) in stretches){
+                    if(count<=0)continue;
+                    var mine=new int[count];
+                    for(int i=0;i<count;i++){
+                        int v=ids[first+i];
+                        if(place[v]==0){from.Add(v);place[v]=from.Count;}
+                        mine[i]=place[v]-1;
+                    }
+                    parts.Add(mine);
+                }
+                if(parts.Count==0)return null;
+                T[] Some<T>(T[] all){var some=new T[from.Count];for(int i=0;i<some.Length;i++)some[i]=all[from[i]];return some;}
+                var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,
+                    indexFormat=from.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=Some(at),normals=Some(normals),uv=Some(uv)};
+                if(tangents.Length==at.Length)mesh.tangents=Some(tangents);
+                mesh.subMeshCount=parts.Count;
+                for(int i=0;i<parts.Count;i++)mesh.SetTriangles(parts[i],i,false);
+                mesh.RecalculateBounds();mesh.UploadMeshData(true);
+                foreach(int v in from)place[v]=0;
+                return mesh;
+            }
+        }
+        // One renderer among the moving parts of a car: it is lit and shadowed, but throws no bounced light.
+        internal static MeshRenderer Stand(Transform home,Mesh mesh,ShadowCastingMode shadows,params Material[] materials){
+            var r=Solid18.Stand(home,mesh.name,mesh,null,Matrix4x4.identity,shadows);
+            r.transform.SetParent(home,false);r.transform.localPosition=Vector3.zero;r.transform.localRotation=Quaternion.identity;
+            r.sharedMaterials=materials;return r;
+        }
+        // Where a part turned about its pins goes, in the space of the car.
+        internal static void Turn(Transform part,Vector3 pins,Quaternion turn){part.localRotation=turn;part.localPosition=pins-turn*pins;}
+        // An object that has just appeared was nowhere a frame ago: only from its second frame does its own movement count.
+        internal static void Moves(MeshRenderer view,bool own){
+            var mode=own?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera;
+            if(view.motionVectorGenerationMode!=mode)view.motionVectorGenerationMode=mode;
         }
 
         // One car whose door is moving.
         internal sealed class Swing
         {
+            readonly List<Renderer> hidden=new List<Renderer>();
             readonly List<MeshRenderer> views=new List<MeshRenderer>();
-            readonly List<MeshFilter> filters=new List<MeshFilter>();
-            readonly List<Renderer> others=new List<Renderer>();
-            Transform root;Matrix4x4 was,wasTurn;bool had;
+            readonly List<Mesh> dented=new List<Mesh>();
+            readonly Transform[] doors=new Transform[2];
+            Transform root,stand;
             public bool On=>root!=null;
             // Called every frame; side 0 left, 1 right, open 0 to 1.
-            public void Draw(Transform body,Vector3 hinge,float angle,int side,float open){
+            public void Pose(Transform body,Vector3 hinge,float angle,int side,float open){
                 if(body!=root||open<=0)Stop();
                 if(open<=0||!body||!body.gameObject.activeInHierarchy)return;
-                if(root==null)Start(body);
+                bool first=root==null;
+                if(first)Start(body);
+                foreach(var v in views)Moves(v,!first);
                 if(side==0)hinge.x=-hinge.x;
-                var turn=Matrix4x4.TRS(hinge,Quaternion.AngleAxis((side==0?angle:-angle)*open,Vector3.up),Vector3.one)*Matrix4x4.Translate(-hinge);
-                var now=body.localToWorldMatrix;
-                if(!had){was=now;wasTurn=turn;had=true;}
-                for(int i=0;i<views.Count;i++){
-                    var v=views[i];if(!v||!filters[i])continue;
-                    var mesh=filters[i].sharedMesh;
-                    var how=new RenderParams(v.sharedMaterial){layer=v.gameObject.layer,renderingLayerMask=v.renderingLayerMask,shadowCastingMode=v.shadowCastingMode,
-                        receiveShadows=v.receiveShadows,motionVectorMode=MotionVectorGenerationMode.Object,lightProbeUsage=LightProbeUsage.Off,reflectionProbeUsage=v.reflectionProbeUsage};
-                    Graphics.RenderMesh(how,mesh,Body,now,was);
-                    for(int s=0;s<2;s++)if(s==side)Graphics.RenderMesh(how,mesh,Left+s,now*turn,was*wasTurn);else Graphics.RenderMesh(how,mesh,Left+s,now,was);
-                }
-                was=now;wasTurn=turn;
+                stand.SetPositionAndRotation(body.position,body.rotation);stand.localScale=body.lossyScale;
+                for(int s=0;s<2;s++)Turn(doors[s],hinge,s==side?Quaternion.AngleAxis((side==0?angle:-angle)*open,Vector3.up):Quaternion.identity);
             }
             void Start(Transform body){
-                root=body;had=false;
+                root=body;
+                stand=new GameObject("Open car").transform;
+                for(int s=0;s<2;s++){doors[s]=new GameObject(s==0?"Left door":"Right door").transform;doors[s].SetParent(stand,false);}
                 foreach(Transform child in body){
                     var view=child.GetComponent<MeshRenderer>();var filter=child.GetComponent<MeshFilter>();
                     if(!view||!filter||!filter.sharedMesh||view.forceRenderingOff)continue;
-                    if(filter.sharedMesh.subMeshCount==Ranges){views.Add(view);filters.Add(filter);view.forceRenderingOff=true;}
+                    var mesh=filter.sharedMesh;
                     // Scratches lie on the shut door: not to be left hanging in the air.
-                    else if(child.name.StartsWith("Crash8 scrapes")){others.Add(view);view.forceRenderingOff=true;}
+                    if(child.name.StartsWith("Crash8 scrapes")){hidden.Add(view);view.forceRenderingOff=true;continue;}
+                    if(!shut.TryGetValue(mesh.name,out var three)||mesh.subMeshCount!=1)continue;
+                    // A dented body is a copy that can be read: its doors have dents of their own.
+                    if(mesh.isReadable){three=Cut(mesh,mesh.name);foreach(var m in three)if(m)dented.Add(m);}
+                    for(int i=0;i<3;i++){
+                        if(!three[i])continue;
+                        var v=Stand(i==0?stand:doors[i-1],three[i],view.shadowCastingMode,view.sharedMaterial);
+                        v.gameObject.layer=view.gameObject.layer;v.renderingLayerMask=view.renderingLayerMask;
+                        v.receiveShadows=view.receiveShadows;v.reflectionProbeUsage=view.reflectionProbeUsage;
+                        views.Add(v);
+                    }
+                    hidden.Add(view);view.forceRenderingOff=true;
                 }
             }
             public void Stop(){
                 if(root==null)return;
-                foreach(var v in views)if(v)v.forceRenderingOff=false;
-                foreach(var v in others)if(v)v.forceRenderingOff=false;
-                views.Clear();filters.Clear();others.Clear();root=null;
+                foreach(var v in hidden)if(v)v.forceRenderingOff=false;
+                if(stand){stand.gameObject.SetActive(false);Object.Destroy(stand.gameObject);}
+                foreach(var m in dented)Object.Destroy(m);
+                hidden.Clear();views.Clear();dented.Clear();root=stand=null;
             }
         }
     }
@@ -103,7 +162,7 @@ namespace Amherst
         // After the body has its lean for this frame.
         void Doors18Late(){
             if(doors18Open<=0&&!doors18.On)return;
-            doors18.Draw(touring?coupe:concept,touring?doors18Coupe:doors18GT,touring?62:56,doors18Side,doors18Open);
+            doors18.Pose(touring?coupe:concept,touring?doors18Coupe:doors18GT,touring?62:56,doors18Side,doors18Open);
         }
     }
 }
