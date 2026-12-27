@@ -183,6 +183,7 @@ namespace Amherst {
         void Retire(Vector2Int key){
             RetireHooks(key);
             var b=active[key];
+            if(b.contact!=null)groundIds.Remove(b.contact.GetEntityId());
             b.root.SetActive(false);
             ReturnPage(b.baked);ReturnPage(b.mask);
             b.baked=b.mask=null;
@@ -229,11 +230,28 @@ namespace Amherst {
             ReturnPage(b.baked);b.baked=rt;
             StreamEvents|=full?4:8;
         }
+        // A fast body looks for contacts a whole step ahead (speculative collision). Over a slight crest it then "meets"
+        // the edge between two ground triangles head-on, a hand's breadth under its floor, and stops dead from 80 km/h.
+        // Such a contact is level and not yet touching: it goes. Real banks are met when they are touched.
+        internal static readonly HashSet<EntityId> groundIds=new HashSet<EntityId>();
+        internal static int groundGhosts;
+        static void GroundFilter(PhysicsScene scene,Unity.Collections.NativeArray<ModifiableContactPair> pairs){
+            for(int i=0;i<pairs.Length;i++){
+                var pair=pairs[i];
+                if(!groundIds.Contains(pair.colliderEntityId)&&!groundIds.Contains(pair.otherColliderEntityId))continue;
+                for(int k=0;k<pair.contactCount;k++)
+                    if(Mathf.Abs(pair.GetNormal(k).y)<.5f&&pair.GetSeparation(k)>.01f){pair.IgnoreContact(k);System.Threading.Interlocked.Increment(ref groundGhosts);}
+            }
+        }
         void EnableContact(Block b){
             if(b.contact!=null)return;
             long h17=Load13.Begin();
             b.contact=b.surface.AddComponent<MeshCollider>();
             b.contact.sharedMesh=b.bridgeContact!=null?b.bridgeContact:b.ground;
+            if(!Valley.Off("groundfilter")){
+                if(groundIds.Count==0){Physics.ContactModifyEvent-=GroundFilter;Physics.ContactModifyEvent+=GroundFilter;}
+                b.contact.hasModifiableContacts=true;groundIds.Add(b.contact.GetEntityId());
+            }
             Load13.End(Load13.ColliderGround,h17);
             StreamEvents|=16;
         }

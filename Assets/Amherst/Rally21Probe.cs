@@ -58,7 +58,13 @@ namespace Amherst
             return null;
         }
         // What was struck last, and how: for the probe's list of hits.
-        internal string Struck21=>(crash8Other?crash8Other.name+(crash8Other.attachedRigidbody?"*":""):"rule")+" n"+crash8Normal.ToString("0.0")+" "+(crash8Point.y-data.Height(new Vector2(crash8Point.x,-crash8Point.z))).ToString("0.0")+"m up";
+        internal string Struck21(int stage,float along){
+            var at=new Vector2(crash8Point.x,-crash8Point.z);string what=crash8Last?crash8Last.name:"gone";
+            if(crash8Last)for(int k=0;k<4;k++)foreach(var slot in solid8Pool[k])
+                if(slot.t==crash8Last.transform&&slot.shape!=null)what=slot.shape.source+" "+(slot.shape.y1-slot.shape.y0).ToString("0.0")+" m";
+            var s=Rally21.Stages[stage];var side=s.Beside(along,1)-s.Point(along);
+            return what+" n"+crash8Normal.ToString("0.0")+" at "+Vector2.Dot(at-s.Point(along),side).ToString("0.0")+" m across, car "+Vector2.Dot(player-s.Point(along),side).ToString("0.0")+" of "+s.half.ToString("0.0");
+        }
         internal void Clean21Set(bool on)=>cleanFrame=on;
         internal void Map21Open()=>OpenMap();
         // Lowest wheel over the drawn ground, and how far the drawn wheels stand off their arches, in metres.
@@ -90,11 +96,11 @@ namespace Amherst
             public static float Along;public static string Where;
             public static void Begin(Homecoming g){System.Array.Clear(slides,0,91);all=hits=jumps=airHits=0;worst=air=fall=top=0;since=9;impacts=g.Impacts21;Where="";}
             public static void Landed(float a,float f){jumps++;air=Mathf.Max(air,a);fall=Mathf.Max(fall,f);since=0;}
-            public static void Frame(Homecoming g,float along,float gas){
+            public static void Frame(Homecoming g,int stage,float along,float gas){
                 since+=Time.deltaTime;top=Mathf.Max(top,g.Speed21);
                 if(g.Impacts21!=impacts){
                     impacts=g.Impacts21;
-                    if(g.Dv21>1){hits++;worst=Mathf.Max(worst,g.Dv21);if(since<.5f)airHits++;if(Where.Length<330)Where+=" "+along.ToString("0")+"m/"+g.Dv21.ToString("0.0")+" "+g.Struck21+" at "+(g.Speed21*3.6f).ToString("0")+";";}
+                    if(g.Dv21>1){hits++;worst=Mathf.Max(worst,g.Dv21);if(since<.5f)airHits++;if(Where.Length<900)Where+=" "+along.ToString("0")+"m/"+g.Dv21.ToString("0.0")+" "+g.Struck21(stage,along)+" at "+(g.Speed21*3.6f).ToString("0")+";";}
                 }
                 if(gas>.3f&&g.Speed21>8){slides[Mathf.Min(90,(int)Mathf.Abs(g.Slide21))]++;all++;}
             }
@@ -341,10 +347,20 @@ namespace Amherst
                         var v1=g.Velocity21;v0.y=v1.y=0;
                         float turned=Vector3.SignedAngle(v0,v1,Vector3.up),road=(g.Player21-p0).magnitude;
                         string text=Rally21.Cars[car].name+" on "+soil+" at "+on.name+" "+at.ToString("0")+": from "+(v0.magnitude*3.6f).ToString("0")+" km/h";
-                        if(way==0)Line(road>20&&road<50,"keys stop "+text,"in "+road.ToString("0.0")+" m, last struck "+g.Struck21);
+                        if(way==0)Line(road>20&&road<50,"keys stop "+text,"in "+road.ToString("0.0")+" m");
                         else Line(turned*way>7,"keys brake and steer "+(way<0?"left ":"right ")+text,"course "+turned.ToString("0.0")+" deg at "+(v1.magnitude*3.6f).ToString("0")+" km/h");
                         yield return Wait(pad,.6f);
                     }
+                    // The same ground again and again, each time met at another point of the physics step: a car on its
+                    // wheels must never be stopped by the edge between two triangles of it.
+                    float least=99;int stops=0,dropped=Neighborhood.groundGhosts;
+                    for(int pass=0;pass<12;pass++){
+                        g.PutBack21(stage,at+pass*.137f,22.5f);float t=0;
+                        while(t<.7f){t+=Time.deltaTime;g.Keys21(Key.S);yield return null;}
+                        float left=g.Velocity21.magnitude;least=Mathf.Min(least,left);if(left<12)stops++;
+                        g.Keys21();yield return null;
+                    }
+                    Line(stops==0,"twelve times over the same ground "+Rally21.Cars[car].name+" on "+soil,"stopped dead "+stops+", slowest after .7 s "+(least*3.6f).ToString("0")+" km/h, false contacts dropped "+(Neighborhood.groundGhosts-dropped));
                     g.GiveBack21(on.Point(at),on.Bearing(at));
                     yield return Wait(pad,1);
                 }
@@ -451,7 +467,7 @@ namespace Amherst
             while(t<limit&&e.Now==Rally21Event.State.Run){
                 t+=Time.deltaTime;cash=g.StreetCash;
                 Steer(g,pad,s,e.Along,0,e.Offer);
-                Seen.Frame(g,e.Along,Gas);
+                Seen.Frame(g,s.index,e.Along,Gas);
                 float part=(e.Along-s.start)/(s.finish-s.start);
                 if(Valley.Has("-rally21Quick")||Valley.Has("-rally21Shots")){
                     if(shots<8&&part>.06f+shots*.12f){Shot(s.name+" "+(int)(part*100)+(shots%4==2?" cabin":""));shots++;}

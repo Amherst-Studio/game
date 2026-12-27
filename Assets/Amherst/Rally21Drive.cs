@@ -258,7 +258,7 @@ namespace Amherst
             var carried=chassis.linearVelocity;float v=carried.magnitude,dry=1-.85f*drive10Wetness;
             // Everyone throws stones on gravel; the long plume belongs to the rally.
             bool rally=RallyDrive21||Rally21.Running>=0;
-            int rear=-1;
+            int rear=-1;float wild=0;               // how hard the wheels dig: a slide smokes
             for(int i=0;i<4;i++){
                 ref var w=ref drive10Wheels[i];
                 if(!w.grounded||w.surface!=Drive10Surface.Gravel&&w.surface!=Drive10Surface.Mud)continue;
@@ -266,13 +266,14 @@ namespace Amherst
                 if(i>=2&&!mud)rear=i;
                 float spin=w.omega*tires[i].radius-w.vx;
                 float stir=Mathf.Clamp01((Mathf.Abs(spin)-1)/6)+Mathf.Clamp01((w.slideSpeed-2)/8)+Mathf.Clamp01((v-6)/30)*(mud?.6f:.3f);
+                if(!mud)wild=Mathf.Max(wild,Mathf.Clamp01(stir-.2f));
                 owedDrive21[i]=Mathf.Min(owedDrive21[i]+(rally?38:16)*stir*dt,3);
                 while(owedDrive21[i]>=1){
                     owedDrive21[i]-=1;
                     var scatter=new Vector3(Drive10Random()-.5f,Drive10Random(),Drive10Random()-.5f);
                     var thrown=carried*.5f-w.forward*Mathf.Clamp(spin,-10,10)*.45f+w.right*((i&1)==0?1:-1)*Drive10Random()+
                         Vector3.up*(1+Drive10Random()*(mud?2.4f:1.8f))+scatter*1.6f;
-                    AddBitDrive21(false,w.point+Vector3.up*.08f+scatter*.15f,thrown,(mud?.05f:.025f)*(.6f+Drive10Random()),
+                    AddBitDrive21(false,w.point+Vector3.up*.08f+scatter*.15f,thrown,(mud?.05f:.018f)*(.6f+Drive10Random()),
                         mud?.8f:.65f,.9f,mud);
                 }
             }
@@ -284,7 +285,7 @@ namespace Amherst
                     -carried*(owedDrive21[4]*1.6f/Mathf.Max(v,1));
                 var scatter=new Vector3(Drive10Random()-.5f,Drive10Random()*.5f,Drive10Random()-.5f);
                 AddBitDrive21(true,at+Vector3.up*.35f+scatter,carried*.07f+Vector3.up*.35f+scatter,.7f+.4f*Drive10Random(),rally?8:2.2f,
-                    (rally?.2f:.12f)*dry*Mathf.Clamp01((v-4)/12),false);
+                    (rally?.3f+.16f*wild:.12f)*dry*Mathf.Clamp01((v-4)/12),false);
             }
         }
         void DrawDrive21(float dt){
@@ -308,7 +309,7 @@ namespace Amherst
                 float size=dust?bit.size*(1+3.5f*Mathf.Sqrt(age)):bit.size;
                 float alpha=dust?bit.alpha*Mathf.Clamp01(age*20)*(1-age):bit.alpha*Mathf.Clamp01(bit.life*6);
                 float far=Vector3.Distance(eye,bit.at);
-                var tint=(dust?new Color(.44f,.37f,.26f):bit.mud?new Color(.13f,.085f,.05f):new Color(.46f,.42f,.36f))*light;
+                var tint=(dust?new Color(.60f,.53f,.42f):bit.mud?new Color(.13f,.085f,.05f):new Color(.36f,.33f,.28f))*light;
                 tint.a=alpha*Mathf.Clamp01((far-1.5f)*(dust?.25f:.6f))*Mathf.Exp(-far*fog);
                 float angle=k*2.4f;
                 var x=(right*Mathf.Cos(angle)+up*Mathf.Sin(angle))*size;

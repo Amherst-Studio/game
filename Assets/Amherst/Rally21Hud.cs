@@ -161,7 +161,7 @@ namespace Amherst
             offerWas=e.Offer;
             int d=Mathf.RoundToInt(e.Damage*100);
             if(d!=damageStamp){damageStamp=d;damage="Damage: "+d+" % less power";}
-            if(d>0){Fill(width-229,height-172,203,24,Shade);Text(damage,width-229,height-172,196,24,13,Red,bold,TextAnchor.MiddleRight);}
+            if(d>0){Fill(width-229,height-198,203,24,Shade);Text(damage,width-229,height-198,196,24,13,Red,bold,TextAnchor.MiddleRight);}
             if(e.RemarkLeft>0){
                 Fill(x-330,height-150,660,48,Shade);
                 Text("MARGE",x-316,height-146,70,40,13,Mint,bold);

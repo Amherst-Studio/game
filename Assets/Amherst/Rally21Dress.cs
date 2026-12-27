@@ -298,6 +298,14 @@ namespace Amherst
             bale.Box(new Vector3(-.3f,-.05f,-.6f),new Vector3(.3f,.55f,.6f),Ink.Straw);
             bale.Box(new Vector3(-.31f,-.04f,-.33f),new Vector3(.31f,.56f,-.29f),Ink.Wood);
             bale.Box(new Vector3(-.31f,-.04f,.29f),new Vector3(.31f,.56f,.33f),Ink.Wood);
+            // Loose stalks all over it, or it reads as a parcel.
+            for(int k=0;k<84;k++){
+                float a=Valley.Hash01(k,2101),b=Valley.Hash01(k,2102),c=Valley.Hash01(k,2103),l=.06f+.12f*Valley.Hash01(k,2104),z=-.56f+1.12f*a;
+                var ink=k%3==0?Ink.Straw:Ink.Chaff;int face=k%4;
+                var at=face==0?new Vector3(-.28f+.56f*b,.555f,z):face==3?new Vector3(-.28f+.56f*b,.02f+.5f*c,k%8==3?-.605f:.605f):new Vector3(face==1?-.305f:.305f,.02f+.5f*b,z);
+                var half=face==3?new Vector3(k%16<8?l:.008f,k%16<8?.008f:l,.01f):face==0?new Vector3(c<.4f?l:.008f,.01f,c<.4f?.008f:l):new Vector3(.01f,c<.4f?l:.008f,c<.4f?.008f:l);
+                bale.Box(at-half,at+half,ink);
+            }
             shapes[Bale]=Keep(bale.Mesh("rally bale"));
             var table=new Build();                         // the farm stand: apples and pumpkins on boards
             foreach(float x in new[]{-.85f,.79f})foreach(float z in new[]{-.4f,.34f})table.Box(new Vector3(x,-.3f,z),new Vector3(x+.06f,.82f,z+.06f),Ink.Wood);
@@ -314,8 +322,8 @@ namespace Amherst
             shapes[Barrier]=Keep(bar.Mesh("rally barrier"));
         }
 
-        internal enum Ink { White,Black,Red,Yellow,Orange,Straw,Wood,Green,Blue }
-        internal const int Inks=9;
+        internal enum Ink { White,Black,Red,Yellow,Orange,Straw,Wood,Green,Blue,Chaff }
+        internal const int Inks=10;
 
         // Boxes and flat faces coloured from a palette of one row, so that every shape needs one material.
         sealed class Build
@@ -391,7 +399,7 @@ namespace Amherst
             rally21Ink=new Texture2D(Rally21Props.Inks,1,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
             rally21Ink.SetPixels32(new[]{
                 new Color32(225,225,218,255),new Color32(24,24,26,255),new Color32(184,36,30,255),new Color32(238,190,26,255),
-                new Color32(235,98,16,255),new Color32(196,160,82,255),new Color32(112,82,52,255),new Color32(34,84,58,255),new Color32(28,66,128,255)});
+                new Color32(235,98,16,255),new Color32(196,160,82,255),new Color32(112,82,52,255),new Color32(34,84,58,255),new Color32(28,66,128,255),new Color32(146,112,54,255)});
             rally21Ink.Apply(false,true);
             if(rally21Paint!=null){
                 rally21Paint.SetTexture("_BaseMap",rally21Ink);rally21Paint.SetColor("_BaseColor",Color.white);
