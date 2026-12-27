@@ -27,7 +27,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #146 rooms146 | Codex | `tools/rooms19/pack.py`, `tools/rooms19/test_access.py` | In progress |
 | #125 boltwood-transition | Codex | `Assets/Amherst/BoltwoodGarage.cs`, `scripts/BoltwoodTransitionTests.cs` | In progress |
 | #125 boltwood-parked | Codex | `Assets/Amherst/Move10.cs` | In progress |
-| Keep generated trees off farm lanes (workspace #463) | Codex | `Assets/Amherst/RuralGround.cs` | In progress |
 | Return before the northern road limit (workspace #463) | Codex | `Assets/Amherst/Handling.cs` | In progress |
 | Package the full opening movie | Codex | `Assets/StreamingAssets/Amherst/Squad.mp4`, `Assets/StreamingAssets/Amherst/Squad.mp4.meta` | In progress |
 
