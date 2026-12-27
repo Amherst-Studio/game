@@ -500,6 +500,7 @@ namespace Amherst
         IEnumerator Coop28Run(){
             // The single player's mission driver plays here: players have the new walk.
             move10Known=true;move10On=true;
+            missions13Haste=1;   // as alone: hurrying, a tail walks away from the test's walker
             if(Valley.Has("-coop28Extra"))yield return Coop28Extra();
             else{
                 int at=0;
