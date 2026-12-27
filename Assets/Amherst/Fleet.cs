@@ -79,13 +79,17 @@ namespace Amherst {
                         baseColors[i]=Cell(head.color,i);
                         mask[i]=new Color32((byte)head.surface[i*3],(byte)head.surface[i*3+1],0,(byte)head.surface[i*3+2]);
                     }
-                    var finish=finish18=Table(mask,true);cells18=baseColors;
+                    // The first three cells are paint (Cars18.Coat): colour without metal under a clear coat, as Unity's Complex Lit
+                    // has it. Coat map: red is how much coat, green its smoothness.
+                    var coat=new Color32[entries];
+                    for(int i=0;i<3;i++){mask[i].r=0;mask[i].a=128;coat[i]=new Color32(255,237,0,255);}
+                    var finish=finish18=Table(mask,true);cells18=baseColors;coat18=Table(coat,true);
                     // Last three cells: brake lamps, headlamps, tail lamps.
                     lights[entries-3]=new Color32(6,0,0,255);brakes[entries-3]=new Color32(255,3,1,255);
                     lights[entries-2]=brakes[entries-2]=new Color32(168,160,146,255);
                     lights[entries-1]=new Color32(19,0,0,255);brakes[entries-1]=new Color32(60,1,0,255);
                     lamps=Table(lights,true);stopped=Table(brakes,true);
-                    var template=Resources.Load<Material>("AutoFinish");
+                    var template=Resources.Load<Material>("AutoFinish");var painted=Resources.Load<Material>("FleetPaint");
                     colors=new Material[liveries*3];
                     for(int j=0;j<liveries-rally21;j++){
                         int mine=j-stock-friends18;
@@ -93,9 +97,9 @@ namespace Amherst {
                             mine>=0?Cell(head.own[mine].second,0):(Color32?)null);
                         var palette=Table(baseColors,false);
                         for(int k=0;k<3;k++){
-                            var paint=colors[k*liveries+j]=Keep(new Material(template){enableInstancing=true});
+                            var paint=colors[k*liveries+j]=Keep(new Material(painted){enableInstancing=true});
                             paint.SetTexture("_BaseMap",palette);
-                            paint.SetTexture("_MetallicGlossMap",finish);paint.SetTexture("_OcclusionMap",finish);
+                            paint.SetTexture("_ClearCoatMap",coat18);paint.SetTexture("_MetallicGlossMap",finish);paint.SetTexture("_OcclusionMap",finish);
                             paint.SetTexture("_EmissionMap",k==2?stopped:lamps);
                             LitGlow.Set(paint,k==0?Color.black:Color.white*6200);
                         }
@@ -150,12 +154,12 @@ namespace Amherst {
                 ground.UploadMeshData(true);
             }
             // A finish of its own colour, for the cars of a race.
-            readonly Color32[] cells18;readonly Texture2D finish18;
+            readonly Color32[] cells18;readonly Texture2D finish18,coat18;
             public Material Coat18(Color32 paint,bool braking){
                 var cells=(Color32[])cells18.Clone();Cars18.Coat(cells,paint,null);
-                var made=Keep(new Material(Resources.Load<Material>("AutoFinish")){enableInstancing=true});
+                var made=Keep(new Material(Resources.Load<Material>("FleetPaint")){enableInstancing=true});
                 made.SetTexture("_BaseMap",Table(cells,false));
-                made.SetTexture("_MetallicGlossMap",finish18);made.SetTexture("_OcclusionMap",finish18);
+                made.SetTexture("_ClearCoatMap",coat18);made.SetTexture("_MetallicGlossMap",finish18);made.SetTexture("_OcclusionMap",finish18);
                 made.SetTexture("_EmissionMap",braking?stopped:lamps);LitGlow.Set(made,Color.white*6200);
                 return made;
             }

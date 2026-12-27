@@ -69,7 +69,7 @@ namespace Amherst
             Directory.CreateDirectory(TestFolder);
             bool hud=Valley.Has("-shotHud");
             if(!hud&&auditTarget==null){
-                auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+                auditTarget=TestPicture(1920,1080);
                 lens.targetTexture=auditTarget;
             }
             mute=true;

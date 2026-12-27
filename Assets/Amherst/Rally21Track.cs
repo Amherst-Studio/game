@@ -8,8 +8,9 @@ namespace Amherst
 {
     // The ground page. Red, green, blue and alpha of a sample on a track:
     //   R  0..60  wheel lines (darker)          G  0..60  loose stones at the edges and between the lines
-    //   B  signed distance into the gravel      A  232 gravel, 196 mud (both "owned"; GroundMix.shader reads them)
-    // R and G stay far below 128, so no reader takes them for asphalt or a walk.
+    //   B  signed distance into the gravel      A  232 gravel, 196 mud (both "owned")
+    // R and G stay far below 128, so no reader takes them for asphalt or a walk. GroundPaving.cs cuts the lane out as
+    // gravel paving and lays mud as bare earth; wheel lines and loose stones are felt, not drawn.
     internal static class Rally21Page
     {
         // A cell without a page gets an empty one, with only the stage stamped into it later.
@@ -21,10 +22,37 @@ namespace Amherst
         }
         [System.ThreadStatic] static float[] nearest;
         [System.ThreadStatic] static int[] owner;
-        // Tile worker, from Groundwork.Seal. road: signed distance of every sample into a carriageway.
-        internal static void Stamp(Vector2Int cell,byte[] page,float[] road,Vector2 origin){
+        [System.ThreadStatic] static float[] carriage;
+        // Signed distance of every sample into a carriageway, above zero on it.
+        static float[] Carriage(WorldData.Road[] roads,int[] ids,Vector2 origin){
+            const int side=Aprons.Side;
+            var into=carriage??=new float[side*side];
+            for(int k=0;k<into.Length;k++)into[k]=-9;
+            foreach(int id in ids){
+                var road=roads[id];
+                for(int s=1;s<road.points.Length;s++){
+                    Vector2 a=road.points[s-1]-origin,b=road.points[s]-origin,ab=b-a;
+                    float h0=road.widths==null?WorldData.HalfRoad(road,s,0):.5f*road.widths[s-1];
+                    float h1=road.widths==null?h0:.5f*road.widths[s];
+                    float reach=Mathf.Max(h0,h1)+1;
+                    int x0=Mathf.Max(0,Mathf.FloorToInt((Mathf.Min(a.x,b.x)-reach)*2)),x1=Mathf.Min(side-1,Mathf.CeilToInt((Mathf.Max(a.x,b.x)+reach)*2)+1);
+                    int z0=Mathf.Max(0,Mathf.FloorToInt((Mathf.Min(a.y,b.y)-reach)*2)),z1=Mathf.Min(side-1,Mathf.CeilToInt((Mathf.Max(a.y,b.y)+reach)*2)+1);
+                    float len=Mathf.Max(1e-6f,ab.sqrMagnitude);
+                    for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
+                        var p=new Vector2((x-.5f)*.5f,(z-.5f)*.5f);
+                        float t=Mathf.Clamp01(Vector2.Dot(p-a,ab)/len);
+                        int k=z*side+x;
+                        into[k]=Mathf.Max(into[k],Mathf.Lerp(h0,h1,t)-(p-(a+ab*t)).magnitude);
+                    }
+                }
+            }
+            return into;
+        }
+        // Tile worker, once the page and the streets of the square are read.
+        internal static void Stamp(Vector2Int cell,byte[] page,WorldData.Road[] roads,int[] ids,Vector2 origin){
             var runs=Rally21.In(cell);
             if(runs==null)return;
+            var road=Carriage(roads,ids,origin);
             const int side=Aprons.Side;
             var near=nearest??=new float[side*side];
             var at=owner??=new int[side*side];       // 1 + (stage<<16 | segment)

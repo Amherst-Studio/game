@@ -123,7 +123,7 @@ namespace Amherst {
                 var p=vertices[j];
                 if(p.x>=-396&&p.x<=-384&&p.z>=2838&&p.z<=2856)vertices[j].y=-35.57f;
             }
-            Make(block.root.transform,"Mill Street · asphalt",riverMeshes[5],block.mat);
+            Make(block.root.transform,"Mill Street · asphalt",riverMeshes[5],groundLooks[1]);
         }
         void ReleaseRiver(){
             foreach(var mesh in riverMeshes)Destroy(mesh);
