@@ -142,7 +142,8 @@ namespace Amherst
             crash8Watch_.Restart();
             var back=Quaternion.Inverse(chassis.rotation);
             Crash8DentOther(point,normal,dv);
-            if(dv>2.5f){
+            // In a car from the street their own one stands hidden and unhurt.
+            if(dv>2.5f&&!street13Other){
                 int which=touring?1:0;
                 Crash8Prepare(which);
                 if(crash8Blows.Count<8)crash8Blows.Enqueue(new Crash8Blow{which=which,centre=back*(point-chassis.position),inward=(back*normal).normalized,dv=dv});
@@ -152,7 +153,7 @@ namespace Amherst
         }
         // Metal dragged along something: paint comes off, no dent. Called by the spark pass.
         void Crash8Scar(Vector3 point,Vector3 slide){
-            if(Valley.Off("dents")||crash8Bodies[touring?1:0]==null)return;
+            if(Valley.Off("dents")||street13Other||crash8Bodies[touring?1:0]==null)return;
             var back=Quaternion.Inverse(chassis.rotation);
             crash8Scraping=new Crash8Blow{which=touring?1:0,centre=back*(point-chassis.position),slide=back*slide*.03f,scrape=true};
             crash8ScrapeQueued=true;
@@ -660,7 +661,7 @@ namespace Amherst
         // side +1 right, -1 left. Read by the lamp pass.
         internal bool Crash8LampBroken(int side){
             var body=crash8Bodies[touring?1:0];
-            return body!=null&&(side>0?body.brokenRight:body.brokenLeft);
+            return body!=null&&!street13Other&&(side>0?body.brokenRight:body.brokenLeft);
         }
         internal float Crash8BeamShare=>1-(Crash8LampBroken(1)?.45f:0)-(Crash8LampBroken(-1)?.45f:0);
 
