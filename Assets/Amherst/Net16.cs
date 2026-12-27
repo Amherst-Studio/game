@@ -27,7 +27,8 @@ namespace Amherst.Net16 {
         public sealed class Peer {
             public bool Live;public int Id;public Net16Address Address;public string Name="";public uint Token,Nonce;
             internal uint who;internal double held;      // who sits or sat here, and until when it is kept for them
-            public float Ping;public long BytesIn,BytesOut;public int Bad;
+            public float Ping;public long BytesIn,BytesOut;
+            public float Bad;internal double badAt;       // unreadable lately
             internal double Heard,Sent;
             // reliable out: base..next-1 wait for an ack
             internal Out[] send;internal ushort sendBase,sendNext;
@@ -142,6 +143,14 @@ namespace Amherst.Net16 {
             if(State!=Net16State.Hosting||id<1||id>=Seats||!Peers[id].Live)return;
             banned.Add(Peers[id].Address.Ip);Bye(Peers[id],Net16Reason.Kicked);Drop(Peers[id],Net16Reason.Kicked);
         }
+        /// <summary>A message from this peer made no sense to the game. Too many drop them, but never ban.</summary>
+        public void Unreadable(int id){if(id>=0&&id<MaxPeers&&id!=MyId)Blame(Peers[id]);}
+        // One is forgotten every two seconds: now and then over an evening is not a broken game.
+        void Blame(Peer p){
+            if(p==null||!p.Live)return;
+            p.Bad=Math.Max(0,p.Bad-(float)(Now-p.badAt)*.5f)+1;p.badAt=Now;
+            if(p.Bad>BadLimit){Bye(p,Net16Reason.BadPackets);Drop(p,Net16Reason.BadPackets);}
+        }
         public int Count{get{int n=0;foreach(var p in Peers)if(p.Live)n++;return n;}}
 
         // ---------------------------------------------------------------- sending
@@ -251,7 +260,7 @@ namespace Amherst.Net16 {
         }
         Peer From(Net16Address a){foreach(var p in Peers)if(p.Live&&p.Id!=MyId&&p.Address.Equals(a))return p;return null;}
         // A packet that makes no sense counts against whoever it claims to be from.
-        void Blame(Net16Address from){var p=From(from);if(p!=null&&++p.Bad>BadLimit)Drop(p,Net16Reason.BadPackets);}
+        void Blame(Net16Address from)=>Blame(From(from));
 
         void Handle(Net16Address from,int n){
             var r=reader.Set(inbox,3,n-3);

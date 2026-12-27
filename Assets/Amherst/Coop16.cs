@@ -260,9 +260,7 @@ namespace Amherst
                     default:r.Ok=false;break;
                 }
                 if(!r.Ok&&coop16ServerOn&&coop16On)Coop16ServerBad(from);
-                if(!r.Ok&&coop16!=null&&coop16On&&++coop16.Peers[from].Bad>24){
-                    if(coop16Client){coop16Why="Connection dropped: bad packets";Coop16Stop();}else coop16.Kick(from);
-                }
+                if(!r.Ok&&coop16!=null&&coop16On)coop16.Unreadable(from);     // drops after many; only KICK bans
             }catch(Exception e){
                 Debug.LogException(e);
             }
