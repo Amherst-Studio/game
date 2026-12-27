@@ -24,7 +24,7 @@ namespace Amherst
             sun=rig.Sun;
             // An instance of the profile, because the graphics menu (Gfx15.cs) turns bounced light up, down or off.
             rig.Day.profile.TryGet(out bounceLight);
-            InitWeather();Contact18.Begin(this);
+            InitWeather();
             RigHooks();
             LightingPreset();
         }
