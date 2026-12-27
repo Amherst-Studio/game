@@ -9,13 +9,24 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal bool Shops15PhoneUp=>up14;
-        internal bool Shops15Clean=>cleanFrame;
         internal bool Shops15Aboard=>aboard14;
         internal bool Shops15Walking=>walking;
+        internal bool Shops15Clean=>cleanFrame;
+        internal bool Shops15Inspecting=>inspecting;
+        internal bool Shops15PhoneOver=>Over14();
         internal bool Shops15Ready=>ready;
         internal int Shops15Page{get=>page;set=>page=value;}
         internal Vector2 Shops15Player=>player;
         internal int Shops15Traveler=>traveler;
+        internal int Shops15Travelers=>travelers!=null&&travelers.Length>0?travelers.Length:3;
+        // Stops repeated SLEEP clicks or T-key laps from farming rent, while still paying a midnight soon after a sleep.
+        internal static float Shops15RentGap=>300f;
+        internal bool Shops15Guest=>coop16Client;
+        // A job offered by phone is answered with 1 and 2 wherever the player is: E stays the shop's.
+        internal bool Shops15MissionWantsE=>Events16MissionWantsE&&!(missions13Near>=0&&missions13Near==missions13Declined);
+        internal bool Shops15LoanCar=>missions13LoanActor>=0||missions13Lent;
+        internal static float Shops15WalkPace=>FootSpeed(false);
+        internal float Shops15Speed=>speed;
         internal float Shops15Health{get=>street13Health;set=>street13Health=Mathf.Clamp(value,0,Street13MaxHealth);}
         internal float Shops15Hidden{get=>street13Hidden;set=>street13Hidden=value;}
         internal bool Shops15Searching=>street13Searching;
@@ -52,6 +63,46 @@ namespace Amherst
             if(!walking){ParkPhysics();parked=player;parkedHeading=heading;walking=true;bodyAngle=heading;}
         }
 #if AMHERST_TESTS
+        internal bool Shops15HourBlending=>hourBlend<1f;
+        internal void Shops15PressT(){clearDay=!clearDay;LightingPreset();}
+        internal int Shops15MissionOffer{get=>missions13Offer;set=>missions13Offer=value;}
+        internal int Shops15MissionDeclined{get=>missions13Declined;set=>missions13Declined=value;}
+        internal int Shops15CouchIndex=>missions13Book!=null?missions13Book.Find("couch"):-1;
+        internal bool Shops15PrepCouch(out int couchIdx,out int[] timesSaved,out bool openSaved,out int declinedSaved)
+        {
+            couchIdx=Shops15CouchIndex;timesSaved=null;openSaved=false;declinedSaved=missions13Declined;
+            if(couchIdx<0||missions13==null||missions13Book==null)return false;
+            timesSaved=(int[])missions13.Times.Clone();
+            openSaved=missions13.Open[couchIdx];
+            var a=missions13Book.Activities[couchIdx];
+            foreach(int before in a.After)missions13.Times[before]=Mathf.Max(1,missions13.Times[before]);
+            for(int i=0,n=0;i<missions13.Times.Length&&n<a.AfterCount;i++)if(i!=couchIdx){missions13.Times[i]=Mathf.Max(1,missions13.Times[i]);n++;}
+            missions13.Times[couchIdx]=0;
+            missions13.Open[couchIdx]=true;
+            missions13Offer=-1;missions13Declined=-1;
+            return true;
+        }
+        internal void Shops15RestoreCouch(int couchIdx,int[] timesSaved,bool openSaved,int declinedSaved)
+        {
+            missions13Offer=-1;missions13Declined=declinedSaved;
+            if(missions13==null||timesSaved==null)return;
+            Array.Copy(timesSaved,missions13.Times,Mathf.Min(timesSaved.Length,missions13.Times.Length));
+            if(couchIdx>=0&&couchIdx<missions13.Open.Length)missions13.Open[couchIdx]=openSaved;
+        }
+        internal void Shops15SetTakenCar(bool taken)
+        {
+            street13Other=taken;
+            if(!taken)Street13Show();
+        }
+        internal void Shops15GetLoanState(out int actor,out bool lent){actor=missions13LoanActor;lent=missions13Lent;}
+        internal void Shops15SetLoanState(int actor,bool lent){missions13LoanActor=actor;missions13Lent=lent;}
+        internal float Shops15HornWait{get=>rag10HornWait;set=>rag10HornWait=value;}
+        internal bool Shops15Rag10On=>Rag10On;
+        internal void Shops15InCar(Vector2 at,float carSpeed=0f){
+            if(walking){walking=onFootView=false;parked=at;parkFloor=floor;}
+            Place(at,0f);
+            speed=carSpeed;
+        }
         // Read the test profile again from disk before closing the menu or quitting can save it.
         internal bool Shops15ProbeBalances(){
             if(!Valley.Testing)return false;
@@ -68,6 +119,8 @@ namespace Amherst
         internal bool Shops15Testing=>testing;
     }
 
+    // Runs after Pad16Host (-200) and before Homecoming (0) so a drive-up garage consumes E before the car horn.
+    [DefaultExecutionOrder(-10)]
     public sealed partial class Shops15Host:MonoBehaviour
     {
         internal const string Shops15Key="amherst.shops.v1";
@@ -80,11 +133,11 @@ namespace Amherst
 
         Homecoming shops15Game;
         bool shops15On,shops15Ready,shops15Open,shops15Logged,shops15Probe,shops15Probed;
-        int shops15Near=-1,shops15Owned,shops15Day=-1;
+        int shops15Near=-1,shops15Owned;
         Wallet shops15Wallet;
         int shops15Bank=>shops15Wallet.Bank;
-        float shops15Sprint,shops15Calm,shops15Hour=99f,shops15Turn;
-        readonly byte[] shops15Hair=new byte[3],shops15Coat=new byte[3],shops15Leg=new byte[3],shops15Band=new byte[3],shops15Pin=new byte[3];
+        float shops15Sprint,shops15Calm,shops15Hour=99f,shops15Turn,shops15LastRentTime=float.NegativeInfinity,shops15TestClock=-1f;
+        byte[] shops15Hair=new byte[4],shops15Coat=new byte[4],shops15Leg=new byte[4],shops15Band=new byte[4],shops15Pin=new byte[4];
         int shops15Paint=0,shops15Finish=1,shops15Glass,shops15Wheel,shops15Who=-1;
         bool shops15Painted,shops15Styled;
         Material shops15Glow,shops15GlassCopy;
@@ -172,6 +225,7 @@ namespace Amherst
             if(!shops15On)return;
             Hud.Paint-=Shops15Paint;Hud.Paint+=Shops15Paint;
             Shops15MakeMarks();
+            Shops15EnsureLooks(Shops15TravelerCount());
             shops15Wallet=shops15Game.StreetWallet;
             Shops15Load();
             shops15Wallet.Changed+=Shops15BalanceChanged;
@@ -203,42 +257,117 @@ namespace Amherst
             }
             if(shops15Painted)Shops15KeepPaint();
             if(shops15Open)return;
-            if(Valley.Paused||Valley.Testing&&!shops15Probe&&!Pad16.Testing)return;
-            if(shops15Game.Shops15PhoneUp||shops15Game.Shops15Aboard)return;
+            if(!Shops15CanHint()||Valley.Testing&&!shops15Probe&&!Pad16.Testing){shops15Near=-1;return;}
+            bool hadHint=shops15Near>=0;
             shops15Near=Shops15Find();
             if(shops15Near<0)return;
-            if((!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.I3MenuTap(Cmd.Interact))Shops15Open(shops15Near);
+            bool allowOpen=shops15Game.Shops15Walking||hadHint;
+            if(allowOpen&&(!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.I3MenuTap(Cmd.Interact))Shops15Open(shops15Near);
         }
 
         internal static bool Pad16MenuUp=>shops15Live!=null&&shops15Live.shops15Open;
         internal static void Pad16CloseMenu(){if(shops15Live!=null)shops15Live.Shops15Close();}
 
+        bool Shops15CanHint()=>!shops15Open&&shops15Game!=null&&shops15Game.Shops15Page==0&&!shops15Game.Shops15Clean
+            &&!shops15Game.Shops15PhoneUp&&!shops15Game.Shops15Aboard&&!shops15Game.Shops15Inspecting&&!shops15Game.Shops15PhoneOver
+            &&!(shops15Game.Shops15Walking&&shops15Game.Shops15MissionWantsE);
+        bool Shops15HintOn()=>Shops15CanHint()&&shops15Near>=0;
+
+        internal int Shops15TravelerCount()=>shops15Game!=null?shops15Game.Shops15Travelers:shops15Hair.Length;
+
+        void Shops15EnsureLooks(int count)
+        {
+            int want=Mathf.Max(3,count);
+            if(shops15Hair.Length>=want)return;
+            Array.Resize(ref shops15Hair,want);
+            Array.Resize(ref shops15Coat,want);
+            Array.Resize(ref shops15Leg,want);
+            Array.Resize(ref shops15Band,want);
+            Array.Resize(ref shops15Pin,want);
+        }
+
+        internal int Shops15WhoIndex(int who)
+        {
+            int n=Shops15TravelerCount();
+            Shops15EnsureLooks(n);
+            return Mathf.Clamp(who,0,n-1);
+        }
+
+        float Shops15RentClock()=>shops15TestClock>=0f?shops15TestClock:Valley.Time;
+
+        // True on normal midnight rollover (23.9 -> 0.1) and forward evening-to-morning jumps across midnight,
+        // false on the first frame (prev outside [0, 24)) and when set backward within the same day.
+        internal static bool Shops15CrossedMidnight(float prev,float now)
+        {
+            if(prev<0f||prev>=24f||now<0f||now>=24f)return false;
+            if(now>=prev)return false;
+            if(prev-now>12f)return true;
+            return prev>=16f&&now<10f;
+        }
+
+        // Shared by the SLEEP buttons in Shops15 and Homes16. Picking the hour it already is counts as no sleep;
+        // going to an earlier or equal hour counts as a night passed through the shared Valley.Time gate.
+        // A co-op guest does not change the host's clock and is not paid for a local sleep.
+        internal static bool Shops15SleepTo(float targetHour)
+        {
+            float to=Mathf.Repeat(targetHour,24f);
+            float cur=Mathf.Repeat(Valley.Hour,24f);
+            if(Mathf.Abs(cur-to)<.05f)return false;
+            var live=shops15Live;
+            var game=live!=null?live.shops15Game:Homecoming.Game;
+            if(game!=null&&game.Shops15Guest)return false;
+            bool nightPassed=to<=cur;
+            Valley.RequestHour(to,true);
+            if(nightPassed&&live!=null&&live.shops15Ready)live.Shops15PayRent();
+            return true;
+        }
+
         void Shops15Income()
         {
             float hour=Valley.Hour;
-            if(shops15Hour<20f&&hour<shops15Hour-12f)
-            {
-                int pay=0;
-                for(int i=0;i<Shops15Places.All.Length;i++)
-                    if(Shops15Places.All[i].kind==Shops15Places.Home&&(shops15Owned&(1<<i))!=0)pay+=Shops15Places.All[i].income;
-                if(pay>0)shops15Game.StreetPay(pay,"rent");
-                Shops15Store();
-            }
+            bool crossed=Shops15CrossedMidnight(shops15Hour,hour);
             shops15Hour=hour;
+            if(crossed)Shops15PayRent();
+        }
+
+        bool Shops15PayRent()
+        {
+            if(shops15Game==null||shops15Hour<0f||shops15Hour>=24f)return false;
+            float now=Shops15RentClock();
+            if(now-shops15LastRentTime<Homecoming.Shops15RentGap)return false;
+            int pay=0;
+            for(int i=0;i<Shops15Places.All.Length;i++)
+                if(Shops15Places.All[i].kind==Shops15Places.Home&&(shops15Owned&(1<<i))!=0)pay+=Shops15Places.All[i].income;
+            if(pay<=0)return false;
+            shops15LastRentTime=now;
+            shops15Game.StreetPay(pay,"rent");
+            Shops15Store();
+            return true;
         }
 
         int Shops15Find()
         {
             var at=shops15Game.Shops15Player;
-            float reach=shops15Game.Shops15Walking?Shops15Reach:Shops15CarReach;
-            if(!shops15Game.Shops15Walking)return -1;
-            int best=-1;float bestD=reach*reach;
+            if(shops15Game.Shops15Walking)
+            {
+                int best=-1;float bestD=Shops15Reach*Shops15Reach;
+                for(int i=0;i<Shops15Places.All.Length;i++)
+                {
+                    float d=(Shops15Places.All[i].door-at).sqrMagnitude;
+                    if(d<bestD){bestD=d;best=i;}
+                }
+                return best;
+            }
+            if(shops15Game.StreetInOtherCar||shops15Game.Shops15LoanCar)return -1;
+            if(Mathf.Abs(shops15Game.Shops15Speed)>Homecoming.Shops15WalkPace)return -1;
+            int carBest=-1;float carBestD=Shops15CarReach*Shops15CarReach;
             for(int i=0;i<Shops15Places.All.Length;i++)
             {
-                float d=(Shops15Places.All[i].door-at).sqrMagnitude;
-                if(d<bestD){bestD=d;best=i;}
+                if(Shops15Places.All[i].kind!=Shops15Places.Garage)continue;
+                float d=(Shops15Places.All[i].park-at).sqrMagnitude;
+                if(d<carBestD){carBestD=d;carBest=i;}
             }
-            return best;
+            return carBest;
         }
 
         void Shops15Open(int index)
@@ -417,13 +546,17 @@ namespace Amherst
             catch(Exception e){Debug.LogWarning("AMHERST shops save unreadable: "+e.Message);}
         }
 
-        void Shops15ReadLooks(string packed)
+        internal void Shops15ReadLooks(string packed)
         {
+            if(string.IsNullOrEmpty(packed))return;
             var p=packed.Split(',');
-            for(int i=0;i<3;i++)
+            int saved=Mathf.Min(16,p.Length/5);
+            Shops15EnsureLooks(Mathf.Max(Shops15TravelerCount(),saved));
+            for(int i=0;i<shops15Hair.Length;i++)
             {
+                shops15Hair[i]=shops15Coat[i]=shops15Leg[i]=shops15Band[i]=shops15Pin[i]=0;
                 int o=i*5;
-                if(o+4>=p.Length)break;
+                if(o+4>=p.Length)continue;
                 byte.TryParse(p[o],out shops15Hair[i]);
                 byte.TryParse(p[o+1],out shops15Coat[i]);
                 byte.TryParse(p[o+2],out shops15Leg[i]);
@@ -432,12 +565,27 @@ namespace Amherst
             }
         }
 
+        internal string Shops15PackLooks()
+        {
+            int n=Mathf.Max(Shops15TravelerCount(),shops15Hair.Length);
+            Shops15EnsureLooks(n);
+            var sb=new System.Text.StringBuilder(n*16);
+            for(int i=0;i<n;i++)
+            {
+                if(i>0)sb.Append(',');
+                sb.Append(shops15Hair[i]).Append(',')
+                  .Append(shops15Coat[i]).Append(',')
+                  .Append(shops15Leg[i]).Append(',')
+                  .Append(shops15Band[i]).Append(',')
+                  .Append(shops15Pin[i]);
+            }
+            return sb.ToString();
+        }
+
         void Shops15Store()
         {
             if(!shops15Ready)return;
-            var look=shops15Hair[0]+","+shops15Coat[0]+","+shops15Leg[0]+","+shops15Band[0]+","+shops15Pin[0]+","+
-                shops15Hair[1]+","+shops15Coat[1]+","+shops15Leg[1]+","+shops15Band[1]+","+shops15Pin[1]+","+
-                shops15Hair[2]+","+shops15Coat[2]+","+shops15Leg[2]+","+shops15Band[2]+","+shops15Pin[2];
+            var look=Shops15PackLooks();
             shops15Game.Street13StageCash();
             Homecoming.U4Save.Set(Shops15Key,shops15Bank+"|"+shops15Owned+"|"+shops15Paint+"|"+shops15Finish+"|"+shops15Glass+"|"+shops15Wheel+"|"+look+"|"+(shops15Painted?"2":"1"));
             Homecoming.U4Save.Flush();
@@ -479,6 +627,11 @@ namespace Amherst
             Line(cash,"cash",shops15Game!=null?shops15Game.StreetCash:-1,shops15Bank);
 
             if(shops15Game!=null)shops15Game.StreetPay(60000,"probe");
+            yield return Shops15ProbeRent(Line);
+            Shops15ProbeCandido(Line);
+            Shops15ProbeLookRows(Line);
+            yield return Shops15ProbeCouchDoor(Line);
+            yield return Shops15ProbeCarGarage(Line);
             yield return Shops15ProbeVisit(Shops15Places.Food,"food",Line);
             yield return Shops15ProbeVisit(Shops15Places.Garage,"garage",Line);
             yield return Shops15ProbeVisit(Shops15Places.Look,"barber",Line);
@@ -486,6 +639,419 @@ namespace Amherst
             yield return Shops15ProbeVisit(Shops15Places.Bank,"cash machine",Line);
             Line(fails==0,"shops15",fails,0);
             Application.Quit();
+        }
+
+        System.Collections.IEnumerator Shops15ProbeRent(System.Action<bool,string,int,int> line)
+        {
+            if(shops15Game==null){line(false,"rent game",0,0);yield break;}
+            int ownedWas=shops15Owned;
+            float hourWas=Valley.Hour,lastRentWas=shops15LastRentTime;
+            // Hobart house (index 16) pays $40 daily rent.
+            const int homeIdx=16;
+            int expect=Shops15Places.All[homeIdx].income;
+            float gap=Homecoming.Shops15RentGap;
+            line(Mathf.Abs(gap-300f)<1f,"rent gate 300s",(int)gap,300);
+
+            shops15Owned=1<<homeIdx;
+            shops15TestClock=0f;
+            shops15LastRentTime=float.NegativeInfinity;
+
+            System.Collections.IEnumerator SetHour(float h)
+            {
+                Valley.RequestHour(h,true);
+                for(int k=0;k<3;k++)yield return null;
+            }
+            void OpenGate(){shops15TestClock+=gap+1f;}
+
+            // First frame after loading must never pay even at 00:03.
+            yield return SetHour(.05f);
+            shops15Hour=99f;
+            shops15LastRentTime=float.NegativeInfinity;
+            int c0=shops15Game.StreetCash;
+            for(int k=0;k<4;k++)yield return null;
+            int first=shops15Game.StreetCash-c0;
+            line(first==0,"rent first frame",first,0);
+
+            // Normal midnight rollover through the real frame order (Shops15 -> Homecoming/Missions -> DayCycle).
+            yield return SetHour(23.95f);
+            OpenGate();
+            c0=shops15Game.StreetCash;
+            Valley.RequestHour(.05f,true);
+            for(int k=0;k<5;k++)yield return null;
+            int roll=shops15Game.StreetCash-c0;
+            line(roll==expect,"rent midnight rollover",roll,expect);
+
+            // Sleep 22 to 8 through the shop SLEEP handler: pays once and closes the shop window.
+            yield return SetHour(22f);
+            OpenGate();
+            Shops15Open(homeIdx);
+            shops15HourPick=8;
+            c0=shops15Game.StreetCash;
+            Shops15DoSleep();
+            bool closedAfterSleep=!shops15Open;
+            for(int k=0;k<5;k++)yield return null;
+            int sleep22to8=shops15Game.StreetCash-c0;
+            line(closedAfterSleep&&sleep22to8==expect,"rent sleep 22 to 8",sleep22to8,closedAfterSleep?expect:-1);
+
+            // Sleep 23:40 to 0:00: pays once even though the clock wraps next frame.
+            yield return SetHour(23f+40f/60f);
+            OpenGate();
+            c0=shops15Game.StreetCash;
+            Shops15SleepTo(0f);
+            for(int k=0;k<5;k++)yield return null;
+            int sleep2340=shops15Game.StreetCash-c0;
+            line(sleep2340==expect,"rent sleep 23:40 to 0:00",sleep2340,expect);
+
+            // Sleep 14 to 7 (also matches Homes16 daytime-to-morning sleep).
+            yield return SetHour(14f);
+            OpenGate();
+            c0=shops15Game.StreetCash;
+            Shops15SleepTo(7f);
+            for(int k=0;k<5;k++)yield return null;
+            int sleep14to7=shops15Game.StreetCash-c0;
+            line(sleep14to7==expect,"rent sleep 14 to 7",sleep14to7,expect);
+
+            // T key from night to morning: pays once, and a second T lap before the gate opens pays nothing.
+            yield return SetHour(22.5f);
+            OpenGate();
+            c0=shops15Game.StreetCash;
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.T);
+                yield return null;
+                shops15Game.Shops15CastClear();
+            }
+            else shops15Game.Shops15PressT();
+            float tWait=Time.realtimeSinceStartup;
+            while(shops15Game.Shops15HourBlending&&Time.realtimeSinceStartup-tWait<8f)yield return null;
+            for(int k=0;k<4;k++)yield return null;
+            int paidT1=shops15Game.StreetCash-c0;
+
+            yield return SetHour(22.5f);
+            int cT2=shops15Game.StreetCash;
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.T);
+                yield return null;
+                shops15Game.Shops15CastClear();
+            }
+            else shops15Game.Shops15PressT();
+            tWait=Time.realtimeSinceStartup;
+            while(shops15Game.Shops15HourBlending&&Time.realtimeSinceStartup-tWait<8f)yield return null;
+            for(int k=0;k<4;k++)yield return null;
+            int paidT2=shops15Game.StreetCash-cT2;
+            line(paidT1==expect&&paidT2==0,"rent T night to morning",paidT1,paidT2);
+
+            // Sleep at 20 to 18, then the real midnight 720 s later: two payments.
+            yield return SetHour(20f);
+            OpenGate();
+            c0=shops15Game.StreetCash;
+            Shops15SleepTo(18f);
+            for(int k=0;k<5;k++)yield return null;
+            int sleep20to18=shops15Game.StreetCash-c0;
+            yield return SetHour(23.95f);
+            shops15TestClock+=720f;
+            Valley.RequestHour(.05f,true);
+            for(int k=0;k<5;k++)yield return null;
+            int sleepThenMidnight=shops15Game.StreetCash-c0;
+            line(sleep20to18==expect&&sleepThenMidnight==expect*2,"rent sleep 20 to 18 then midnight 720s",sleepThenMidnight,expect*2);
+
+            // Ten SLEEP clicks in a row: only the first pays.
+            yield return SetHour(22f);
+            OpenGate();
+            c0=shops15Game.StreetCash;
+            for(int k=0;k<10;k++){Shops15SleepTo(21f-k);yield return null;}
+            for(int k=0;k<4;k++)yield return null;
+            int tenClicks=shops15Game.StreetCash-c0;
+            line(tenClicks==expect,"rent ten sleep clicks",tenClicks,expect);
+
+            // Picking the hour it already is counts as no sleep even with the gate open.
+            yield return SetHour(8f);
+            OpenGate();
+            c0=shops15Game.StreetCash;
+            bool sameSlept=Shops15SleepTo(8f);
+            for(int k=0;k<4;k++)yield return null;
+            int samePaid=shops15Game.StreetCash-c0;
+            line(!sameSlept&&samePaid==0,"rent same hour no sleep",samePaid,sameSlept?1:0);
+
+            // Backward jumps within the same day never pay even with the gate open.
+            int back=0;
+            float[] bFrom={16f,23f,14f,2f,18f};
+            float[] bTo={12.5f,22f,8f,0f,12f};
+            for(int k=0;k<bFrom.Length;k++)
+            {
+                yield return SetHour(bFrom[k]);
+                OpenGate();
+                c0=shops15Game.StreetCash;
+                Valley.RequestHour(bTo[k],true);
+                for(int f=0;f<4;f++)yield return null;
+                back+=shops15Game.StreetCash-c0;
+            }
+            line(back==0,"rent backward never pays",back,0);
+
+            shops15Owned=ownedWas;
+            shops15TestClock=-1f;
+            shops15LastRentTime=lastRentWas;
+            yield return SetHour(hourWas);
+        }
+
+        void Shops15ProbeCandido(System.Action<bool,string,int,int> line)
+        {
+            string saved=Shops15PackLooks();
+            int count=Shops15TravelerCount();
+            bool capOk=shops15Hair.Length>=count&&Shops15WhoIndex(count-1)==count-1;
+            Shops15ReadLooks("1,2,3,4,1,2,3,4,5,0,3,4,5,6,1");
+            bool threeOk=shops15Hair[0]==1&&shops15Pin[2]==1&&(shops15Hair.Length<4||shops15Hair[3]==0);
+            Shops15ReadLooks("1,2,3,4,1,2,3,4,5,0,3,4,5,6,1,4,5,6,7,1");
+            string repacked=Shops15PackLooks();
+            bool fourOk=shops15Hair.Length>=4&&shops15Hair[3]==4&&shops15Coat[3]==5&&shops15Leg[3]==6&&shops15Band[3]==7&&shops15Pin[3]==1
+                &&repacked.IndexOf(",4,5,6,7,1",StringComparison.Ordinal)>=0;
+            int s2Before=Skills16LookState(2),s3Before=Skills16LookState(3);
+            bool styleOk=true;
+            if(count>=4)
+            {
+                Shops15LookAdvance(3,0,false);
+                styleOk=Skills16LookState(3)!=s3Before&&Skills16LookState(2)==s2Before;
+            }
+            line(capOk&&threeOk&&fourOk&&styleOk,"candido looks and saves",count,styleOk?shops15Hair.Length:-1);
+            Shops15ReadLooks(saved);
+        }
+
+        System.Collections.IEnumerator Shops15ProbeCouchDoor(System.Action<bool,string,int,int> line)
+        {
+            if(shops15Game==null||!shops15Game.Shops15PrepCouch(out int couchIdx,out var timesSaved,out bool openSaved,out int declinedSaved))
+            {
+                line(false,"hobart couch mission E",shops15Game!=null?shops15Game.Shops15CouchIndex:-1,0);
+                yield break;
+            }
+            // A job offered by phone is answered with 1 and 2: with one on screen, E still opens the shop at the door.
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Teleport(Shops15Places.All[0].door,0f);
+                shops15Game.Shops15OnFoot();
+                for(int k=0;k<3;k++)yield return null;
+                shops15Game.Shops15MissionOffer=couchIdx;
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.E);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                yield return null;
+                line(shops15Open&&shops15Near==0,"a phone offer leaves E to the shop",shops15Open?shops15Near:-1,0);
+                Shops15Close();
+                shops15Game.Shops15MissionOffer=-1;shops15Game.Shops15MissionDeclined=-1;
+                yield return null;
+            }
+            // Stand on foot at Hobart house door (index 16), which is also the couch mission start (hobart_walk).
+            var door=Shops15Places.All[16].door;
+            shops15Game.Teleport(door,0f);
+            shops15Game.Shops15OnFoot();
+            yield return null;
+            shops15Game.Shops15OnFoot();
+            yield return null;
+            yield return null;
+            bool wantsE=shops15Game.Shops15MissionWantsE;
+            bool hintSuppressed=!Shops15HintOn()&&shops15Near<0;
+            bool missionOffered=false,shopStayedClosed=true;
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.E);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                yield return null;
+                shopStayedClosed=!shops15Open;
+                missionOffered=shops15Game.Shops15MissionOffer==couchIdx;
+            }
+            else missionOffered=wantsE;
+            line(wantsE&&hintSuppressed&&shopStayedClosed&&missionOffered,"hobart couch mission wins E",
+                (wantsE?1:0)|(hintSuppressed?2:0)|(shopStayedClosed?4:0)|(missionOffered?8:0),15);
+
+            // Decline the couch offer: the shop hint appears and E opens the Hobart house without re-offering.
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.Digit2);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                yield return null;
+            }
+            else
+            {
+                shops15Game.Shops15MissionDeclined=couchIdx;
+                shops15Game.Shops15MissionOffer=-1;
+                yield return null;
+            }
+            bool declined=shops15Game.Shops15MissionOffer<0&&shops15Game.Shops15MissionDeclined==couchIdx;
+            bool shopHintAfterDecline=Shops15HintOn()&&shops15Near==16;
+            bool houseOpened=false,noMissionSameFrame=false;
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.E);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                yield return null;
+                houseOpened=shops15Open&&shops15Near==16;
+                noMissionSameFrame=shops15Game.Shops15MissionOffer<0;
+            }
+            else
+            {
+                if(shopHintAfterDecline)Shops15Open(16);
+                houseOpened=shops15Open&&shops15Near==16;
+                noMissionSameFrame=shops15Game.Shops15MissionOffer<0;
+            }
+            Shops15Close();
+            yield return null;
+
+            // Walk 10 m away and back: the decline is forgotten and E offers the couch again.
+            shops15Game.Teleport(door+new Vector2(0f,10f),0f);
+            shops15Game.Shops15OnFoot();
+            yield return null;
+            yield return null;
+            bool declineForgotten=shops15Game.Shops15MissionDeclined<0;
+            shops15Game.Teleport(door,0f);
+            shops15Game.Shops15OnFoot();
+            yield return null;
+            shops15Game.Shops15OnFoot();
+            yield return null;
+            yield return null;
+            bool shopSuppressedAgain=!Shops15HintOn()&&shops15Near<0;
+            bool reoffered=false;
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.E);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                yield return null;
+                reoffered=!shops15Open&&shops15Game.Shops15MissionOffer==couchIdx;
+            }
+            else reoffered=shops15Game.Shops15MissionWantsE;
+            int mask=(declined?1:0)|(shopHintAfterDecline?2:0)|(houseOpened?4:0)|(noMissionSameFrame?8:0)
+                |(declineForgotten?16:0)|(shopSuppressedAgain?32:0)|(reoffered?64:0);
+            line(mask==127,"hobart decline opens house and walk away resets",mask,127);
+
+            Shops15Close();
+            shops15Game.Shops15RestoreCouch(couchIdx,timesSaved,openSaved,declinedSaved);
+        }
+
+        void Shops15ProbeLookRows(System.Action<bool,string,int,int> line)
+        {
+            string saved=Shops15PackLooks();
+            Shops15EnsureLooks(Shops15TravelerCount());
+            shops15Hair[0]=shops15Coat[0]=shops15Leg[0]=shops15Band[0]=shops15Pin[0]=0;
+            bool countsOk=Shops15Places.LookName.Length==5&&Shops15Places.LookPrice.Length==5;
+            int seen=0;bool distinct=true;
+            for(int r=0;r<Shops15Places.LookName.Length;r++)
+            {
+                byte h0=shops15Hair[0],c0=shops15Coat[0],l0=shops15Leg[0],b0=shops15Band[0],p0=shops15Pin[0];
+                bool stepped=Shops15LookAdvance(0,r,false);
+                int hit=0;
+                if(shops15Hair[0]!=h0)hit|=1;
+                if(shops15Coat[0]!=c0)hit|=2;
+                if(shops15Leg[0]!=l0)hit|=4;
+                if(shops15Band[0]!=b0)hit|=8;
+                if(shops15Pin[0]!=p0)hit|=16;
+                if(!stepped||hit==0||(hit&(hit-1))!=0||(seen&hit)!=0)distinct=false;
+                seen|=hit;
+            }
+            line(countsOk&&distinct&&seen==31,"barber distinct rows",seen,Shops15Places.LookName.Length);
+            Shops15ReadLooks(saved);
+        }
+
+        System.Collections.IEnumerator Shops15ProbeCarGarage(System.Action<bool,string,int,int> line)
+        {
+            if(shops15Game==null){line(false,"garage car game",0,0);yield break;}
+            int g=-1;
+            for(int i=0;i<Shops15Places.All.Length;i++)if(Shops15Places.All[i].kind==Shops15Places.Garage){g=i;break;}
+            var park=Shops15Places.All[g].park;
+            shops15Game.Shops15InCar(park,0f);
+            shops15Near=-1;
+            yield return null;
+            bool hintReady=!shops15Game.Shops15Walking&&shops15Near==g&&Shops15HintOn();
+            bool openedInCar=hintReady,noHorn=true;
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15HornWait=0f;
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.E);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                openedInCar=hintReady&&shops15Open&&shops15Near==g;
+                noHorn=shops15Game.Shops15HornWait<=0f;
+            }
+            else if(hintReady){Shops15Open(g);openedInCar=shops15Open&&shops15Near==g;}
+            line(openedInCar&&noHorn,"garage from car wins E",openedInCar?1:0,noHorn?1:0);
+            Shops15Close();
+
+            // Taken car must not open a drive-up garage.
+            shops15Game.Shops15InCar(park,0f);
+            shops15Game.Shops15SetTakenCar(true);
+            shops15Near=-1;
+            yield return null;
+            bool takenBlocked=shops15Near<0&&!Shops15HintOn();
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.E);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                takenBlocked&=!shops15Open;
+            }
+            shops15Game.Shops15SetTakenCar(false);
+            line(takenBlocked,"garage blocked in taken car",takenBlocked?1:0,0);
+
+            // Vehicle borrowed in a mission must not open a drive-up garage.
+            shops15Game.Shops15GetLoanState(out int loanActorWas,out bool lentWas);
+            shops15Game.Shops15InCar(park,0f);
+            shops15Game.Shops15SetLoanState(0,true);
+            shops15Near=-1;
+            yield return null;
+            bool loanBlocked=shops15Near<0&&!Shops15HintOn();
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15CastClear();
+                shops15Game.Shops15CastTap(Key.E);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                loanBlocked&=!shops15Open;
+            }
+            shops15Game.Shops15SetLoanState(loanActorWas,lentWas);
+            bool loanRestored=Shops15Find()==g;
+            line(loanBlocked&&loanRestored,"garage blocked in borrowed mission car",loanBlocked?1:0,loanRestored?1:0);
+
+            shops15Game.Shops15InCar(park,Homecoming.Shops15WalkPace+2f);
+            bool fastBlocked=Shops15Find()<0;
+            shops15Game.Shops15InCar(park+new Vector2(Shops15CarReach+2f,0f),0f);
+            shops15Near=-1;
+            yield return null;
+            bool farBlocked=shops15Near<0;
+            bool hornAllowed=!shops15Open;
+            if(shops15Game.Shops15Testing)
+            {
+                shops15Game.Shops15HornWait=0f;
+                shops15Game.Shops15CastTap(Key.E);
+                yield return null;
+                shops15Game.Shops15CastClear();
+                hornAllowed=!shops15Open&&(!shops15Game.Shops15Rag10On||shops15Game.Shops15HornWait>0f);
+            }
+            line(fastBlocked&&farBlocked&&hornAllowed,"garage off-hint leaves E to horn",fastBlocked?1:0,hornAllowed?1:0);
+
+            bool othersFootOnly=true;
+            byte[] footKinds={Shops15Places.Food,Shops15Places.Look,Shops15Places.Home,Shops15Places.Bank};
+            for(int k=0;k<footKinds.Length&&othersFootOnly;k++)
+            {
+                int idx=-1;
+                for(int i=0;i<Shops15Places.All.Length;i++)if(Shops15Places.All[i].kind==footKinds[k]){idx=i;break;}
+                if(idx<0)continue;
+                shops15Game.Shops15InCar(Shops15Places.All[idx].door,0f);
+                if(Shops15Find()>=0){othersFootOnly=false;break;}
+                shops15Game.Shops15InCar(Shops15Places.All[idx].park,0f);
+                if(Shops15Find()>=0){othersFootOnly=false;break;}
+            }
+            line(othersFootOnly,"non-garage stays on foot",othersFootOnly?1:0,0);
         }
 
         System.Collections.IEnumerator Shops15ProbeVisit(byte kind,string tag,System.Action<bool,string,int,int> line)
@@ -525,7 +1091,7 @@ namespace Amherst
             int cash0=shops15Game.StreetCash;
             float health0=shops15Game.Shops15Health;
             int paint0=shops15Paint,owned0=shops15Owned,bank0=shops15Bank;
-            byte hair0=shops15Hair[Mathf.Clamp(shops15Game.Shops15Traveler,0,2)];
+            byte hair0=shops15Hair[Shops15WhoIndex(shops15Game.Shops15Traveler)];
             if(kind==Shops15Places.Food)
             {
                 int place=0;for(int i=0;i<index;i++)if(Shops15Places.All[i].kind==Shops15Places.Food)place++;
@@ -543,7 +1109,7 @@ namespace Amherst
             }
             else if(kind==Shops15Places.Look)
             {
-                int who=Mathf.Clamp(shops15Game.Shops15Traveler,0,2);
+                int who=Shops15WhoIndex(shops15Game.Shops15Traveler);
                 int price=Shops15Places.LookPrice[0];
                 i3Shop.ProbeSubmit("look-0");
                 line(shops15Hair[who]!=hair0&&shops15Game.StreetCash==cash0-price,tag+" buy",shops15Hair[who],shops15Game.StreetCash);

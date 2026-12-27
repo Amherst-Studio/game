@@ -373,7 +373,7 @@ namespace Amherst
             homes16Fade+=real;
             if(homes16Fade>=Homes16FadeTime*.5f&&homes16Fade-real<Homes16FadeTime*.5f)
             {
-                Valley.RequestHour(homes16SleepTo,true);
+                Shops15Host.Shops15SleepTo(homes16SleepTo);
                 homes16Game.Homes16Health=100f;
                 homes16Game.Homes16Tell("Rested");
                 Homes16Store();
