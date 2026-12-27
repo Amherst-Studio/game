@@ -251,11 +251,11 @@ namespace Amherst
                 var m=new Shape();
                 foreach(float x in new[]{-1.25f,1.25f})m.Box(new Vector3(x,.9f,.03f),new Vector3(.12f,2.2f,.12f),Ink.Wood);
                 int painted=m.Count;
-                // Three planks, not quite true.
+                // Three planks, not quite true. The words stay between the posts, which stand in front of the planks' ends.
                 for(int k=0;k<3;k++)m.Box(new Vector3((k-1)*.03f,1.22f+k*.43f,0),new Vector3(2.9f-k*.04f,.42f,.05f),Ink.White,Quaternion.Euler(0,0,(k-1)*.7f));
-                m.Words("BAY ROAD",new Vector3(-.03f,2.08f,-.035f),2.6f,.34f,Ink.Red,true);
-                m.Words("RACES TODAY",new Vector3(0,1.65f,-.035f),2.7f,.34f,Ink.Black,true);
-                m.Words("9:30 - 19:30",new Vector3(.02f,1.22f,-.035f),2.3f,.26f,Ink.Blue,true);
+                m.Words("BAY ROAD",new Vector3(-.03f,2.08f,-.035f),2.25f,.34f,Ink.Red,true);
+                m.Words("RACES TODAY",new Vector3(0,1.65f,-.035f),2.25f,.34f,Ink.Black,true);
+                m.Words("9:30 - 19:30",new Vector3(.02f,1.22f,-.035f),2.25f,.26f,Ink.Blue,true);
                 m.Back(painted);
                 var go=Stand("Entrance sign",Keep(m.Mesh("entrance sign")),Circuit23.GateSign,WorldData.Heading(Circuit23.GateAlong));
                 var c=go.AddComponent<BoxCollider>();c.center=new Vector3(0,1.3f,0);c.size=new Vector3(2.9f,2.2f,.15f);
