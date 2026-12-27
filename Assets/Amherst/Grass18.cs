@@ -230,16 +230,6 @@ namespace Amherst {
                     calls++;sent+=n;weightSum+=(long)n*weight[id];
                 }
             }
-            // For the probe: every plant that is made, read back from its buffer.
-            internal void Each(Action<int,int,Tuft18> what){
-                foreach(var patch in patches.Values){
-                    if(patch.tufts==null)continue;
-                    int total=0;
-                    foreach(int n in patch.count)total+=n;
-                    patch.tufts.GetData(upload,0,0,total);
-                    for(int kind=0;kind<kinds;kind++)for(int n=0;n<patch.count[kind];n++)what(kind,n,upload[patch.first[kind]+n]);
-                }
-            }
         }
 
         const int Grass18Kinds=5,Grass18Weed=4;           // the four kinds of Grass9.cs, then broad-leaved weeds
@@ -406,17 +396,5 @@ namespace Amherst {
             grass9Waiting=grass18.waiting;grass9Late=grass18.late;
         }
 
-        // ------------------------------------------------------------ for the probe (Grass9Probe.cs)
-        void Grass18Sample(List<Vector2> into,List<int> kinds,int every){
-            grass18.Each((kind,n,tuft)=>{
-                float s=Mathf.Sin(tuft.turn),c=Mathf.Cos(tuft.turn);
-                var feet=grass18Feet[kind];
-                for(int i=n%every;i<feet.Length;i+=every){
-                    // As Turn18 in Patch18.hlsl.
-                    into.Add(new Vector2(tuft.at.x+c*feet[i].x+s*feet[i].y,-(tuft.at.z+c*feet[i].y-s*feet[i].x)));
-                    kinds.Add(kind==Grass18Weed?Grass9Mown:kind);
-                }
-            });
-        }
     }
 }

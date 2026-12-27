@@ -681,7 +681,7 @@ namespace Amherst
             if(Crash8On&&meters>0){meters=Crash8Limit(car,meters);if(meters<=0)halt14="crash limit";}
             // Body against body in a crossing, and neither can go: a few metres back lets the other one out. Twice in one place.
             if(Mathf.Abs(s14-backAt14)>12)backs14=0;
-            if(beside!=null&&!Valley.Has("-nobackup16")&&beside.speed<.1f&&block14>5&&face14==0&&retreat14<=0&&backs14<2){
+            if(beside!=null&&beside.speed<.1f&&block14>5&&face14==0&&retreat14<=0&&backs14<2){
                 backs14++;backedUp14++;backAt14=s14;retreat14=4;yield14=beside;yieldFor14=13;yieldReach14=14;
                 if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 backs up from {lane.x:F1},{lane.y:F1} heading {Heading(car.forward):F2} on {car.road.name}: at {beside.lane.x:F1},{beside.lane.y:F1} heading {Heading(beside.forward):F2} on {beside.road.name} ")+Held16(beside)+Near14(car));
             }
@@ -886,7 +886,7 @@ namespace Amherst
             track14.Sample(s14,out float now,out _,out _);track14.Sample(s14+9,out float then,out _,out _);
             // Waited long enough: go, and do not begin again before the turn is done.
             if(gaveWay14>9)waited14=true;else if(gaveWay14<=1)waited14=false;
-            if(Mathf.Abs(Angle(now,then))<.45f||waited14||pass14!=0||passWant14!=0||Valley.Has("-nogiveway18")){gaveWay14=Mathf.Max(0,gaveWay14-dt*.5f);return float.PositiveInfinity;}
+            if(Mathf.Abs(Angle(now,then))<.45f||waited14||pass14!=0||passWant14!=0){gaveWay14=Mathf.Max(0,gaveWay14-dt*.5f);return float.PositiveInfinity;}
             float first=float.PositiveInfinity;
             for(int j=0;j<traffic.Count;j++){
                 var o=traffic[j];

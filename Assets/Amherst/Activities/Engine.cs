@@ -62,7 +62,6 @@ namespace Amherst.Activities {
             public readonly Told[] Cast=new Told[Book.MaxActors];public readonly bool[] Aboard=new bool[Book.MaxActors];
         }
         readonly Snap snap=new Snap();
-        public int CheckpointStep=>State==State.Idle?-1:snap.Step;
 
         public Engine(Book book,uint seed=1){
             Book=book;this.seed=seed==0?1:seed;int n=book.Activities.Length;Times=new int[n];Stars=new int[n];Best=new float[n];When=new double[n];Offered=new bool[n];Open=new bool[n];Here=new bool[n];

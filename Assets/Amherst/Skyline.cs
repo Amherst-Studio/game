@@ -214,7 +214,7 @@ namespace Amherst
         void DrawSkyline(Vector3 eye){
             Far18();
             var args=new RenderParams(walls){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-            DrawApproachPaint(args);
+            ShowJunctionApproach();
             DrawStroll(args);
             DrawWalkMargins(eye,args);
             DrawBendLeaves(eye,args);

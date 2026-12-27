@@ -6,7 +6,7 @@ namespace Amherst
 {
     public sealed partial class Shops15Host
     {
-        static readonly Color Shops15Ink=new Color(.045f,.092f,.136f,.95f),Shops15Milk=new Color(1f,.956f,.838f),
+        static readonly Color Shops15Milk=new Color(1f,.956f,.838f),
             Shops15Gold=new Color(1f,.745f,.234f),Shops15Mint=new Color(.34f,.906f,.814f),
             Shops15Muted=new Color(.68f,.765f,.77f);
 
@@ -388,35 +388,25 @@ namespace Amherst
 
         void Shops15DrawHud()
         {
-            if(shops15Near<0||Valley.Page!=0)return;
+            if(shops15Near<0)return;
             var shade=new Color(.018f,.03f,.044f,.88f);
             Shops15Fill(26f,92f,280f,36f,shade);
             Shops15Fill(26f,92f,3f,36f,Shops15Gold);
-            shops15Prompt=Shops15Places.All[shops15Near].name;
-            Shops15Text(shops15Prompt,40f,92f,200f,36f,16,Shops15Milk,shops15Bold,TextAnchor.MiddleLeft);
-            Shops15Text(Pad16.Text("E"),194f,92f,100f,36f,16,Shops15Gold,shops15Bold,TextAnchor.MiddleRight);
+            Shops15Text(Shops15Places.All[shops15Near].name,40f,92f,200f,36f,16,Shops15Milk,true);
+            Shops15Text(Pad16.Text("E"),194f,92f,100f,36f,16,Shops15Gold,true,TextAnchor.MiddleRight);
             if(shops15Sprint>0f||shops15Calm>0f)
             {
                 Shops15Fill(26f,132f,280f,22f,shade);
-                Shops15Text(shops15Sprint>0f?"Longer stride":"Search slows",40f,132f,250f,22f,13,Shops15Mint,shops15Bold,TextAnchor.MiddleLeft);
+                Shops15Text(shops15Sprint>0f?"Longer stride":"Search slows",40f,132f,250f,22f,13,Shops15Mint,true);
             }
             if(shops15Bank>0)
             {
-                Shops15Text(shops15CashText,40f,shops15Sprint>0f||shops15Calm>0f?156f:132f,160f,18f,13,Shops15Muted,shops15Normal,TextAnchor.MiddleLeft);
+                Shops15Text(shops15CashText,40f,shops15Sprint>0f||shops15Calm>0f?156f:132f,160f,18f,13,Shops15Muted,false);
             }
         }
 
-        static void Shops15Fill(float x,float y,float w,float h,Color c)
-        {
-            GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
-        }
-
-        void Shops15Text(string s,float x,float y,float w,float h,int size,Color color,Font font,TextAnchor align)
-        {
-            if(shops15Label==null)return;
-            shops15Label.font=font!=null?font:shops15Normal;
-            shops15Label.fontSize=size;shops15Label.alignment=align;shops15Label.normal.textColor=color;shops15Label.wordWrap=false;
-            GUI.Label(new Rect(x,y,w,h),s,shops15Label);
-        }
+        static void Shops15Fill(float x,float y,float w,float h,Color c)=>Hud.Layer("doors").Block(x,y,w,h,0,c);
+        static void Shops15Text(string s,float x,float y,float w,float h,int size,Color color,bool heavy,TextAnchor align=TextAnchor.MiddleLeft)=>
+            Hud.Layer("doors").Word(s,x,y,w,h,size,color,heavy?"heavy":null,align);
     }
 }

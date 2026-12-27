@@ -56,7 +56,7 @@ namespace Amherst
         public static string trouble;
         public static bool Loaded=>loaded!=null;
         public static List<Friend14> All{get{
-            loaded??=Read(Path.Combine(Application.streamingAssetsPath,"Amherst"),!Valley.Has("-amherstTest"),out trouble);
+            loaded??=Read(Path.Combine(Application.streamingAssetsPath,"Amherst"),!Valley.Testing,out trouble);
             return loaded;
         }}
         // The paint of friend number k, asked for while the fleet mixes its colours.

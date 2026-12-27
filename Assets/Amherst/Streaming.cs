@@ -132,14 +132,13 @@ namespace Amherst {
             if(packets.Count<=MaxReads)packets.Push(packet);
         }
         Vector2 samplePosition,velocityHint;
-        public int ReadCount=>jobs.Count;
         public int StreamEvents{get;private set;}
         public int SpeculativeHits{get;private set;}
         public int SpeculativeReads{get;private set;}
 
         void InitStream(){
             var args=System.Environment.GetCommandLineArgs();
-            bool test=System.Array.IndexOf(args,"-amherstTest")>=0;
+            bool test=Valley.Testing;
             auditStand=test&&System.Array.IndexOf(args,"-checkGrowth")>=0;
             testDelay=test&&System.Array.IndexOf(args,"-delayTerrain")>=0;
             checkGrid=test&&System.Array.IndexOf(args,"-checkGrid")>=0;
@@ -252,7 +251,7 @@ namespace Amherst {
             var tile=data.Read(cell,pixels,packet.mesh,packet.apronPage,packet.walkPage,packet,false,packet.groundPage);
             tile.scratch=packet;
             FabricReplace(tile,data);
-            if(tile.surfaces!=null&&!Valley.Off("solid"))tile.solid8=Solid8Mesh.Surfaces(data,tile.surfaces);
+            if(tile.surfaces!=null)tile.solid8=Solid8Mesh.Surfaces(data,tile.surfaces);
             if(tile.surfaces!=null){
                 // Retain only bounded buffers between reads. Outsize civic
                 // meshes get a one-shot index buffer rather than growing the pool.

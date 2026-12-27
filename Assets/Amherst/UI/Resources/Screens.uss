@@ -61,8 +61,7 @@
 #graphics-link, #coop-link { left: 292px; width: 176px; height: 38px; top: 10px; }
 #coop-link { top: 54px; }
 #leave { left: 530px; top: 6px; width: 226px; height: 30px; }
-/* Focus outline for the controls entry still painted by Pad16. */
-#controls { top: 603px; left: 291px; width: 206px; height: 42px; background-color: transparent; }
+#controls { top: 606px; left: 294px; width: 200px; height: 36px; font-size: 14px; }
 .card .credit { left: 18px; width: 752px; color: var(--muted); -unity-text-align: middle-center; }
 #sources { top: 539px; height: 24px; font-size: var(--credit); }
 #models { top: 561px; height: 23px; font-size: var(--fine); }
