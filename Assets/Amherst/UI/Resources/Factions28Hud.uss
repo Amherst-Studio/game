@@ -1,0 +1,23 @@
+/* The yards' warning and prompts, over the driving view. Colours and fonts are those of Screens.uss. */
+#factions28 { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+#factions28 Label {
+    position: absolute;
+    margin: 0; padding: 0;
+    -unity-font-definition: initial;
+    -unity-font: var(--regular);
+    -unity-font-style: normal;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+    color: var(--milk);
+}
+
+#warning { position: absolute; left: 50%; margin-left: -170px; top: 92px; width: 340px; height: 112px; background-color: var(--ink); border-top-width: 3px; border-top-color: var(--gold); }
+#warning.last { border-top-color: rgb(255, 84, 69); }
+#factions28 #title { left: 0; width: 340px; top: 8px; height: 30px; font-size: 23px; color: var(--gold); -unity-font: var(--heavy); }
+#factions28 #warning.last #title { color: rgb(255, 84, 69); }
+#factions28 #clock { left: 40px; width: 120px; top: 42px; height: 48px; font-size: 40px; -unity-font: var(--heavy); }
+#arrow { position: absolute; left: 208px; top: 44px; width: 44px; height: 44px; }
+#factions28 #way { left: 0; width: 340px; top: 90px; height: 18px; font-size: 13px; color: var(--muted); }
+
+#factions28 #ask { left: 50%; margin-left: -200px; bottom: 104px; width: 400px; height: 28px; font-size: 15px; color: var(--gold); background-color: var(--glass); -unity-font: var(--heavy); }
+#factions28 #ask.above { bottom: 138px; }

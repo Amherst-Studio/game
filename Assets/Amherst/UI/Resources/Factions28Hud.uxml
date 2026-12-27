@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <Style src="Factions28Hud.uss" />
+    <ui:VisualElement name="factions28" picking-mode="Ignore">
+        <ui:VisualElement name="warning" picking-mode="Ignore">
+            <ui:Label name="title" text="PRIVATE YARD" />
+            <ui:Label name="clock" />
+            <ui:VisualElement name="arrow" picking-mode="Ignore" />
+            <ui:Label name="way" />
+        </ui:VisualElement>
+        <ui:Label name="ask" />
+    </ui:VisualElement>
+</ui:UXML>
