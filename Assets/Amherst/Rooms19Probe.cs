@@ -703,7 +703,7 @@ namespace Amherst
             Check(live[i]!=null&&live[i].ready&&Rooms19Look.Worst<4&&guestWorst<4,"load cost "+r.name,
                 $"worst piece {Rooms19Look.Worst:F2} ms ({Rooms19Look.WorstStep}), worst person {guestWorst:F2} ms, done in {(Time.realtimeSinceStartup-began)*1000:F0} ms");
         }
-        public double guestWorst;
+        double guestWorst;
 
         IEnumerator Probe(){
             Directory.CreateDirectory(Folder);
