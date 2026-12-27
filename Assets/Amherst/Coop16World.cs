@@ -138,7 +138,7 @@ namespace Amherst
                 var car=traffic[i];
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0;
-                w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0));
+                w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0)|(car.horn23.Active23(Valley.Time)?4:0));
                 w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
                 if(thrown){
                     var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
@@ -288,6 +288,7 @@ namespace Amherst
                 var car=carPool[slot];
                 if(fresh){car.Fresh();car.uid=s.uid;}
                 if(!coop16CarTracks.TryGetValue(s.uid,out var track)||!track.Sample(now,out var p,out float yaw))continue;
+                if((s.flags&4)!=0)car.horn23.Request23(Valley.Time,1);else car.horn23=default;
                 car.type=s.type;car.color=s.color;car.road=data.roads[s.road];car.step=1;car.to=1;
                 car.lane=new Vector2(p.x,p.z);car.position=car.lane;car.forward=Direction(yaw);
                 car.deck=data.spans.ForRoad(car.lane,car.road.id);

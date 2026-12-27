@@ -16,16 +16,40 @@ namespace Amherst.TownSound
     public sealed class Bank
     {
         public readonly Sound[] Sounds;readonly Dictionary<string,int> ids=new Dictionary<string,int>();
+        public const int Expected23=166;
+        // Waiting for the owner. No clip IDs have been confirmed.
+        public static readonly string[] WaitingForOwner23=Array.Empty<string>();
+
+        public static Director Load23(string folder){
+            string Text23(string file)=>System.IO.File.ReadAllText(System.IO.Path.Combine(folder,file));
+            string mix=Text23("mix.json");
+            var files=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            byte[] Read23(string name){
+                if(!files.Add(name))throw new Exception("Duplicate town WAV "+name);
+                return System.IO.File.ReadAllBytes(System.IO.Path.Combine(folder,"bank",name));
+            }
+            var bank=new Bank(Text23("bank/bank.json"),mix,Read23);
+            if(bank.Sounds.Length!=Expected23)throw new Exception($"Expected {Expected23} town sounds, found {bank.Sounds.Length}");
+            return new Director(bank,mix,Text23("map.json"),Text23("reverb.json"));
+        }
         // bankJson, mixJson: the two texts. file: returns the bytes of bank/<name>.
         public Bank(string bankJson,string mixJson,Func<string,byte[]> file){
-            var all=Json.Map(Json.Map(Json.Read(bankJson))["sounds"]);
+            var manifest=Json.Map(Json.Read(bankJson));
+            if(Json.Num(manifest,"rate")!=Dsp.Rate)throw new Exception("Expected a 48000 Hz town bank");
+            var all=Json.Map(manifest["sounds"]);
             var mix=Json.List(Json.Map(Json.Read(mixJson))["sounds"]);
             var list=new List<Sound>();
             foreach(var pair in all){
                 var m=Json.Map(pair.Value);var at=Json.Nums(m,"at");
                 var s=new Sound{Name=pair.Key,Loop=(bool)m["loop"],Lufs=Json.Num(m,"lufs"),Start=new int[at.Length/2],Length=new int[at.Length/2]};
                 for(int i=0;i<s.Start.Length;i++){s.Start[i]=(int)at[2*i];s.Length[i]=(int)at[2*i+1];}
-                s.Pcm=Wav(file((string)m["file"]));
+                string name23=(string)m["file"];
+                try{
+                    s.Pcm=Wav(file(name23));
+                    if(at.Length==0||at.Length%2!=0)throw new Exception("Invalid variant table");
+                    for(int i=0;i<s.Start.Length;i++)
+                        if(s.Start[i]<0||s.Length[i]<=0||s.Start[i]>s.Pcm.Length-s.Length[i])throw new Exception("Variant outside WAV");
+                }catch(Exception e){throw new Exception(name23+": "+e.Message,e);}
                 // The last rule that fits wins: "step/*" first, then "step/gravel/*".
                 bool found=false;
                 foreach(var o in mix){
@@ -53,8 +77,15 @@ namespace Amherst.TownSound
         public static short[] Wav(byte[] b){
             int channels=b[22],bits=b[34],rate=BitConverter.ToInt32(b,24),at=12;
             if(channels!=1||bits!=16||rate!=Dsp.Rate)throw new Exception("not a 48 kHz 16 bit mono file");
-            while(!(b[at]=='d'&&b[at+1]=='a'&&b[at+2]=='t'&&b[at+3]=='a'))at+=8+BitConverter.ToInt32(b,at+4);
-            var x=new short[BitConverter.ToInt32(b,at+4)/2];Buffer.BlockCopy(b,at+8,x,0,x.Length*2);return x;
+            while(at<=b.Length-8){
+                int size=BitConverter.ToInt32(b,at+4);
+                if(size<0||size>b.Length-at-8)break;
+                if(b[at]=='d'&&b[at+1]=='a'&&b[at+2]=='t'&&b[at+3]=='a'){
+                    var x=new short[size/2];Buffer.BlockCopy(b,at+8,x,0,x.Length*2);return x;
+                }
+                at+=8+size+(size&1);
+            }
+            throw new Exception("Missing or truncated WAV data");
         }
     }
 }

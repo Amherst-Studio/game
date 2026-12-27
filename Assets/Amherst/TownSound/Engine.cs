@@ -24,7 +24,7 @@ namespace Amherst.TownSound
         // Names from town/vehicles/specs.json, and the two that are not in it yet.
         public static EngineKind For(string vehicle)=>vehicle switch{
             "hatchback"=>Four,"sedan"=>Four,"suv"=>Four,"taxi"=>Hybrid,"coupe"=>Six,"pickup"=>Six,"van"=>Six,"police"=>Six,
-            "roadster"=>Eight,"ambulance"=>Eight,"bus"=>Diesel,"fire_engine"=>Diesel,"motorcycle"=>Twin,"scooter"=>Single,_=>Four};
+            "roadster"=>Eight,"muscle"=>Eight,"ambulance"=>Diesel,"tractor"=>Diesel,"truck"=>Diesel,"bus"=>Diesel,"fire_engine"=>Diesel,"motorcycle"=>Twin,"scooter"=>Single,_=>Four};
     }
 
     // Engine speed and load of somebody else's car, of which only speed and acceleration are known. One per vehicle; no memory taken.
