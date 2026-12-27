@@ -102,9 +102,11 @@ namespace Amherst
         void Coop16ServerShutdown(){
             if(coop16ServerStopped||coop16ServerFailed)return;
             coop16ServerStopped=true;
-            Coop16ServerWrite();
-            Coop16Stop();
-            Debug.Log("AMHERST server stopped");
+            try{Coop16ServerWrite();}
+            finally{                                   // the guests are told even when the disk is full
+                Coop16Stop();
+                Debug.Log("AMHERST server stopped");
+            }
         }
 
         // ------------------------------------------------------------ who is here
