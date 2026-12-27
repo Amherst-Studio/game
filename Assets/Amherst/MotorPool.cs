@@ -84,7 +84,7 @@ namespace Amherst {
                 var finish=classic?CarFinish(key):CoupeFinish(key);
                 t.gameObject.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=file=="Coupe"?
                     CarSurface(part.mesh,assembly,key,false,finish):finish;
-                part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
+                Doors18.Keep(part.mesh);part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
                 if(assembly!=0)t.SetParent(assembly==5?steeringRim:coupeWheels[assembly-1],true);
             }
             town.Plate(body);
