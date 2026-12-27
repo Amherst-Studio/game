@@ -34,6 +34,7 @@ namespace Amherst {
         static Mesh Profile(int family){
             var p=new Vector3[12];var n=new Vector3[12];var tex=new Vector2[12];
             var tris=new int[24];int o=0;
+            if(family==3||family==4)family-=3;      // the picture's ochre and red crowns: the trees in town are green
             for(int side=0;side<2;side++){
                 int id=family+side*8;
                 var axis=side==0?Vector3.right:Vector3.forward;
