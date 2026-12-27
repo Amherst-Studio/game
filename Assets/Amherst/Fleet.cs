@@ -279,9 +279,9 @@ namespace Amherst {
                 }
                 foreach(var car in dented){Car10Count(car.shell,1);Dented(car.shell,car.paint,car.pose,car.was,car.state);}
                 Pieces18();
-                // Weaker while URP's ambient occlusion does part of the work (the volume profile inside the URP asset of the quality level).
+                // Weaker while URP's ambient occlusion does part of the work (Ao28.cs).
                 // Also counts for parked cars and buses.
-                float painted=UniversalRenderPipeline.asset.volumeProfile.TryGet(out ScreenSpaceAmbientOcclusionVolumeOverride meeting)&&meeting.IsActive()?.7f:1;
+                float painted=Homecoming.ao28On?.7f:1;
                 if(shadeContact18!=painted)shade.SetColor("_BaseColor",new Color(0,0,0,shadeContact18=painted));
                 if(shadeContact18>0)Render(contact,shade,ground,false);
             }

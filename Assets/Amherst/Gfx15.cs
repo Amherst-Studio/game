@@ -21,6 +21,7 @@ namespace Amherst
         public float crowd=1;           // most traffic, people and small detail (Valley.Quality), set by the preset
         public float sharp=.45f,fov;
         public int trees;               // tree detail: the last preset chosen plus one, 0 not yet known
+        public int ao=-1;               // ambient occlusion: 0 off, 1 standard (SSAO), 2 GTAO, -1 not yet known
         public int blur=1;              // a trace of motion blur at speed: 0 off, 1 on
         public int sync=1,limit;        // sync: 0 off, 1 the game's own pacing, 2 every refresh. limit: frames per second, 0 none
         public Gfx15Options Copy()=>(Gfx15Options)MemberwiseClone();
@@ -44,6 +45,7 @@ namespace Amherst
                 case "reflect":return Turn(ref gfx15.reflect,Mathf.Clamp((int)v,0,2));
                 case "shadows":return Turn(ref gfx15.shadow,Mathf.Clamp((int)v,0,3));
                 case "plants":return Turn(ref gfx15.plants,Mathf.Clamp((int)v,0,2));
+                case "ao":return Turn(ref gfx15.ao,Mathf.Clamp((int)v,0,2));
                 case "blur":return Turn(ref gfx15.blur,Mathf.Clamp((int)v,0,1));
                 case "sharp":old=gfx15.sharp;gfx15.sharp=Mathf.Clamp01(v);Gfx15Apply();return old;
                 case "fov":old=gfx15.fov;gfx15.fov=v;return old;
@@ -90,6 +92,7 @@ namespace Amherst
         Volume gfx15Volume;
         ScreenSpaceReflectionVolumeSettings gfx15Mirror;
         MotionBlur gfx15Blur;
+        ScreenSpaceAmbientOcclusionVolumeOverride gfx15Meet;
 
         void Gfx15PlayStart(){
             if(Valley.Headless||lens==null)return;
@@ -101,6 +104,8 @@ namespace Amherst
             var profile=gfx15Volume.profile;
             gfx15Mirror=profile.Add<ScreenSpaceReflectionVolumeSettings>();
             gfx15Mirror.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
+            gfx15Meet=profile.Add<ScreenSpaceAmbientOcclusionVolumeOverride>(true);
+            gfx15Meet.active=false;
             gfx15Blur=profile.Add<MotionBlur>();
             gfx15Blur.mode.Override(MotionBlurMode.CameraAndObjects);       // by each thing's own movement: the car you drive stays sharp
             gfx15Blur.quality.Override(MotionBlurQuality.Medium);
@@ -133,6 +138,7 @@ namespace Amherst
             o.gi=preset<2?1:2;                                      // never off by itself: the shade is still black without it
             o.reflect=preset<1?0:preset<3?1:2;
             o.shadow=preset;
+            o.ao=preset==0?0:1;                                     // GTAO is the player's own choice
             o.aa=preset==0?1:2;
             o.plants=preset==0?0:2;
             o.crowd=preset==0?.5f:preset==1?.8f:1;
@@ -158,6 +164,7 @@ namespace Amherst
                 else if(float.TryParse(kv[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float v))Gfx15Key(kv[0],v);
             }
             gfx15.preset=Mathf.Clamp(gfx15.preset,0,4);gfx15.mode=Mathf.Clamp(gfx15.mode,0,5);
+            gfx15.ao=gfx15.ao<0?gfx15.shadow>0?1:0:Mathf.Min(gfx15.ao,2);
             gfx15.gi=Mathf.Clamp(gfx15.gi,0,2);gfx15.reflect=Mathf.Clamp(gfx15.reflect,0,2);gfx15.shadow=Mathf.Clamp(gfx15.shadow,0,3);
             gfx15.sync=Mathf.Clamp(gfx15.sync,0,2);gfx15.aa=Mathf.Clamp(gfx15.aa,0,3);gfx15.plants=Mathf.Clamp(gfx15.plants,0,2);gfx15.sharp=Mathf.Clamp01(gfx15.sharp);
             gfx15.fov=Mathf.Clamp(gfx15.fov,-10,20);gfx15.crowd=Mathf.Clamp(gfx15.crowd,.35f,1);
@@ -200,6 +207,7 @@ namespace Amherst
             gfx15Mirror.mode.Override(o.reflect==0?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);
+            Ao28Apply(o);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;
             Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;      // 2: trees change to simpler shapes at 70 % of the distance
             Neighborhood.gfx15Far=o.plants==0?.4f:1;
