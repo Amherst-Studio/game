@@ -6,22 +6,12 @@ using UnityEngine.InputSystem;
 
 namespace Amherst {
     public sealed partial class Homecoming {
-        // State is populated only in a dedicated -amherstTest -castCheck player.
-        // The test drives the same controls as the player, including input guards.
-        readonly HashSet<Key> castTaps = new HashSet<Key>();
-        readonly HashSet<Key> castHeld = new HashSet<Key>();
         readonly List<string> castFaults = new List<string>();
 
         void CastExpect(bool condition,string label){
             if(condition)return;
             castFaults.Add(label);
             Debug.LogError("AMHERST cast fault "+label);
-        }
-        IEnumerator CastKey(Key key){
-            Require(testing&&page==0&&!cleanFrame,"cast controls in gameplay");
-            castTaps.Add(key);
-            yield return null;
-            castTaps.Remove(key);
         }
         // Closeups freeze the live pose. No cloning, relighting or swapping meshes.
         IEnumerator CastLook(string name,Transform root,Vector3 from,Vector3 at,float fov){
