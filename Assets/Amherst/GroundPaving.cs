@@ -33,7 +33,7 @@ namespace Amherst
         internal readonly List<int>[] faces={new List<int>(32768),new List<int>(16384),new List<int>(16384),new List<int>(4096)};
         internal bool beach;
         internal float took;
-        Neighborhood.StreetPoint[] grid;
+        readonly Neighborhood.StreetPoint[] grid=new Neighborhood.StreetPoint[49*49];
 
         static float[] Curve(){
             var t=new float[256];
@@ -46,12 +46,13 @@ namespace Amherst
 
         // Surveys and maps, all of them read-only once the town has started.
         internal struct Sources{
-            internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds;
+            internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
         }
-        internal void Build(in Sources s,Vector2 origin,Neighborhood.StreetPoint[] from){
+        internal void Build(in Sources s,Vector2 origin,Neighborhood.StreetPoint[] from,Neighborhood town){
             var clock=System.Diagnostics.Stopwatch.StartNew();
-            grid=from;
+            Array.Copy(from,grid,grid.Length);
+            town.ShareBorderNormals(grid,origin);
             Classify(s,origin);
             Cut();
             took=(float)clock.Elapsed.TotalMilliseconds;
@@ -76,8 +77,14 @@ namespace Amherst
                     }
                     colour*=.25f;
                     for(int v=-2;v<=2;v+=2)for(int u=-2;u<=2;u+=2){
-                        int land=s.pixels[4*(Mathf.Clamp(z+v,0,287)*288+Mathf.Clamp(x+u,0,287))+3];
-                        if(land==2)lot++;else if(land==9||land==10||land==13)wood++;
+                        int px=Mathf.Clamp(x+u,0,287),pz=Mathf.Clamp(z+v,0,287);
+                        int land=s.pixels[4*(pz*288+px)+3];
+                        // C-CAP can mark compacted tracks as developed. Do not
+                        // turn their pixels into parking along a dirt verge.
+                        // Surveyed paving and walks have independent masks.
+                        if(land==2){
+                            if(s.loose==null||s.loose[pz*Side+px]==0)lot++;
+                        }else if(land==9||land==10||land==13)wood++;
                     }
                     lot/=9;wood/=9;
                 }
@@ -157,6 +164,31 @@ namespace Amherst
                 }
                 beach|=sand;
                 if(!own&&s.walks!=null){asphalt=Mathf.Max(asphalt,black);concrete=Mathf.Max(concrete,walk);}
+                if(field&&s.fields!=null&&s.pixels!=null){
+                    int p=4*(Math.Min(z,287)*288+Math.Min(x,287));
+                    byte land=s.pixels[p+3];
+                    if(land==6){
+                        float bandWeight=RuralGround.Row(s.fields,new Vector2(x*.5f,z*.5f),new Vector2(mx,mz));
+                        if(bandWeight>=0)soil=.84f-.72f*bandWeight;
+                    }else if(land==7||land==8)soil*=.2f;
+                    else if(wood>.5f){leaves=wood;soil*=.15f;}
+                }
+                // Blend the existing earth and hay layers across the verge.
+                // Leave paved walks and the independent beach material alone.
+                if(s.loose!=null&&s.loose[k]>0&&!water&&!sand&&concrete<=0){
+                    int mark=s.loose[k];
+                    float patch=Noise(mx*.54f,mz*.54f);
+                    float blend=Step(26,128,mark+14*(patch-.5f));
+                    float wear=Mathf.Max(0,mark-128)/127f;
+                    if(mark>=128){
+                        asphalt=gravel=-1;
+                        soil=.54f+.17f*patch+.29f*wear;
+                        leaves=0;
+                    }else{
+                        soil=Mathf.Lerp(soil,.54f+.17f*patch,blend);
+                        leaves*=1-blend;
+                    }
+                }
                 a[k]=asphalt;c[k]=concrete;g[k]=gravel;
                 kinds[k]=(byte)(Mathf.Max(asphalt,Mathf.Max(concrete,gravel))<=0?Kind.Open:gravel>asphalt&&gravel>concrete?Kind.Gravel:
                     concrete>asphalt?Kind.Concrete:Kind.Asphalt);
@@ -311,16 +343,15 @@ namespace Amherst
         // On a reading thread, once the pages of the square are in.
         void CutGround(WorldData.Tile tile,Vector2 origin,ReadBuffers packet){
             if(Valley.Headless)return;
+            // The clipped material mesh uses both sides of a streaming seam.
+            // Leave the independently cooked collision grid untouched.
             shoulders.TryGetValue(tile.cell,out var shoulder);
-            packet.cut.Build(new GroundCut.Sources{pixels=FitBendEdge(tile),survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
-                mown=tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank},origin,packet.grid);
+            packet.cut.Build(new GroundCut.Sources{pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
+                // The Mill Street square has never shown its garden beds.
+                mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank},origin,packet.grid,this);
         }
         void LayGround(Block block,Vector2 origin){
             var packet=block.tile.scratch;var cut=packet.cut;
-            if(block.bridgeContact!=null){
-                // Mill Street: the bed below the bridge was lowered after the read.
-                PrepareGrid(packet);CutGround(block.tile,origin,packet);
-            }
             ShadeRoots(cut.cover);
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
             var mesh=block.paving=new Mesh{name="Ground",indexFormat=IndexFormat.UInt32,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};

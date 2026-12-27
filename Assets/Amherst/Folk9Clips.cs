@@ -139,13 +139,31 @@ namespace Amherst
     internal struct Folk9Foot
     {
         Vector3 anchor,offset,from;
+        Vector3 lastAnkle,lastToe;   // where the shoe was put last frame
+        float held;                  // the way it pointed when it landed
+        bool pointed;
+        public float turn;           // degrees round the ankle that keep it pointing there
         bool locked,heel;
         float step;       // 0 when not stepping
         float air;        // 1 while the shoe swings past
         public float lift;
         public bool Planted=>locked&&step<=0;
         public bool Stepping=>step>0;
-        public void Clear(){locked=false;step=air=0;offset=default;lift=0;}
+        public void Clear(){locked=false;step=air=0;offset=default;lift=0;turn=0;pointed=false;}
+        // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
+        // Call before Solve, and give Solve the turned toe.
+        public Vector3 Turn(Vector3 ankle,Vector3 toe,float clear,bool down,float dt){
+            Vector3 line=toe-ankle;
+            float way=Mathf.Atan2(line.x,line.z)*Mathf.Rad2Deg;
+            if(down&&step<=0){
+                if(!pointed){pointed=true;held=way+turn;}
+                turn=Mathf.Clamp(Mathf.DeltaAngle(way,held),-20,20);held=way+turn;
+            }else{
+                pointed=false;
+                if(clear+lift>.02f)turn=Mathf.MoveTowards(turn,0,200*dt);
+            }
+            return ankle+Quaternion.AngleAxis(turn,Vector3.up)*line;
+        }
         // ankle and toe: where the animation puts them (world), clearance above
         // ground of each. Returns the flat correction to add to the leg target.
         public Vector3 Solve(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,bool down,float limit,bool mayStep,float dt){
@@ -176,13 +194,15 @@ namespace Amherst
             Vector3 point=lower?ankle:toe;
             point.y=0;
             if(!locked){locked=true;heel=lower;anchor=point+offset;}
-            else if(lower!=heel){heel=lower;anchor=point+offset;}
+            // Heel to toe: hold the toe where it was last frame, or the shoe jumps by a frame of the clip's own drift.
+            else if(lower!=heel){heel=lower;anchor=lower?lastAnkle:lastToe;}
             offset=anchor-point;
             if(offset.sqrMagnitude>limit*limit){
                 // Far behind means the body has run off: step even if the other shoe is up.
                 if(mayStep||offset.sqrMagnitude>limit*limit*2.6f){step=.001f;from=Vector3.ClampMagnitude(offset,.45f);offset=from;locked=false;}
                 else{offset=Vector3.ClampMagnitude(offset,limit);anchor=point+offset;}
             }
+            lastAnkle=ankle+offset;lastToe=toe+offset;lastAnkle.y=lastToe.y=0;
             return offset;
         }
     }

@@ -100,10 +100,11 @@ namespace Amherst
                 }
             }
         }
-        Folk9Clip Folk9Walk(int rig,float pace){
-            var set=folk9Library.sets[folk9Female[rig]];
+        Folk9Clip Folk9Walk(Folk f){
+            var set=folk9Library.sets[folk9Female[f.rig]];float pace=f.speed;
             if(pace<.8f&&set.clips.TryGetValue("walk_injured",out var limp))return limp;   // hurt (Rag10Folk.cs)
-            return set["walk_neutral"];
+            // Each keeps one pace for life, so nobody changes style under way.
+            return set[pace<1.1f?"walk_stroll_01":pace<1.45f?(f.id%2==0?"walk_neutral_01":"walk_neutral_02"):pace<2?"walk_fast_01":"walk_neutral"];
         }
         // The pose behind one frame of the mid and far meshes (same layout as before).
         void Folk9Frame(CastRig person,int slot,int rig,int frame){
@@ -119,7 +120,7 @@ namespace Amherst
             else if(frame==FolkLooks.FirstPhone)pose.Add(set["cell_phone_textmessage"],.4f,1);
             else if(frame>=FolkLooks.FirstIdle){
                 int k=frame-FolkLooks.FirstIdle;
-                pose.Add(set[k==0?"idle_neutral_01":k==1?"idle_breathe_01":"idle_waiting_01"],.15f+.3f*k,1);
+                pose.Add(set[k==0?"idle_neutral_02":k==1?"idle_breathe_01":"idle_waiting_01"],.15f+.3f*k,1);
             }else if(frame>=FolkLooks.FirstRun)pose.Stride(set["run_neutral"],(frame-FolkLooks.FirstRun)/(float)FolkLooks.RunFrames,1);
             else pose.Stride(walk,frame/(float)FolkLooks.WalkFrames,1);
             pose.Apply(folk9States[slot].body);
@@ -135,7 +136,7 @@ namespace Amherst
         }
         // Metres per loop of the walk a person is using.
         float Folk9Stride(Folk f){
-            var walk=Folk9Walk(f.rig,f.speed);
+            var walk=Folk9Walk(f);
             var mix=Folk9Gait.Choose(folk9Library.sets[folk9Female[f.rig]],walk,f.speed*Mathf.Max(.5f,f.pace));
             return Mathf.Max(.5f,mix.cycle*folk9States[f.rig*folkRigsPerPerson].body.ratio*f.wide);
         }
@@ -147,14 +148,16 @@ namespace Amherst
         }
         Folk9Clip Folk9Idle(Folk f,Folk9Library.Set set){
             bool odd=(f.id&1)==1;
+            if(f.state==FolkState.Sitting)return set[((f.id+(int)(Valley.Time/17+f.id*.37f))%3) switch{0=>"sit_chair_idle_neutral_01",1=>"sit_chair_idle_relaxed_01",_=>"sit_chair_idle_look_around"}];
             if(f.state==FolkState.Waiting)return set[odd?"idle_waiting_01":"idle_look_around_01"];
             if(f.act==Doing.Phone)return set[(f.id%3)==0?"cell_phone_talk_01":"cell_phone_textmessage"];
             if(f.act==Doing.Talk)return Speaking(f)?set[odd?"gestic_talk_neutral_01":"gestic_talk_relaxed_01"]
                 :set[odd?"gestic_listen_neutral_01":"gestic_listen_accept_02"];
             switch((f.id+(int)(Valley.Time/11+f.id*.37f))%6){
-                case 0:return set["idle_neutral_01"];
+                // Not Epic's idle: on these bodies it stands with its feet far apart.
+                case 0:return set["idle_waiting_01"];
                 case 1:return set["idle_neutral_02"];
-                case 2:return set["idle_neutral_03"];
+                case 2:return set["idle_look_around_01"];
                 case 3:return set["idle_neutral_05"];
                 case 4:return set["idle_breathe_01"];
                 default:return set[f.act==Doing.Bus?"idle_waiting_01":"idle_look_around_01"];
@@ -169,26 +172,26 @@ namespace Amherst
             var body=rig.body;
             var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
             body.SetPositionAndRotation(at,facing);
-            s.clock+=dt;
+            s.clock+=dt*Mathf.Lerp(.88f,1.12f,Valley.Hash01(f.id,61));     // no two breathe in step
             var pose=folk9Blend;pose.Begin();
-            if(f.state==FolkState.Sitting){
-                // A quiet stretch of the clip, breathing: the rest of it gestures.
-                var seat=set[(f.id&1)==1?"sit_chair_idle_neutral_01":"sit_chair_idle_relaxed_01"];
-                pose.Add(seat,.2f+.012f*Mathf.Sin(s.clock*.45f+f.id),1);
-                pose.Apply(s.body);
-                StreetPose(rig,body,StreetFrame(f),f.scale);
-                return;
-            }
             var idle=Folk9Idle(f,set);
             if(s.idle==null)s.idle=s.was=idle;
             if(idle!=s.idle&&s.blend>=1){s.was=s.idle;s.idle=idle;s.blend=0;}
             s.blend=Mathf.Min(1,s.blend+dt*1.6f);
+            if(f.state==FolkState.Sitting){
+                float ease=Mathf.SmoothStep(0,1,s.blend);
+                pose.Add(s.was,s.clock/s.was.length+f.id*.37f,1-ease);
+                pose.Add(s.idle,s.clock/s.idle.length+f.id*.37f,ease);
+                pose.Apply(s.body);
+                StreetPose(rig,body,StreetFrame(f),f.scale);
+                return;
+            }
             float speed=f.vel.magnitude;
             // The crowd counts one stride at a time; the clip holds several different ones.
             float whole=Mathf.Floor(s.gait.phase);
             if(f.phase<s.gait.phase-whole-.5f)whole=(whole+1)%60;
             s.gait.phase=whole+f.phase;
-            var mix=s.gait.Step(set,Folk9Walk(f.rig,f.speed),speed,0,s.body.ratio*f.wide,dt);
+            var mix=s.gait.Step(set,Folk9Walk(f),speed,0,s.body.ratio*f.wide,dt);
             var walking9=Mathf.SmoothStep(0,1,s.gait.move);
             float rest=1-walking9;
             // Two idles crossfading, then the walk and run over them.
@@ -208,6 +211,11 @@ namespace Amherst
             float yaw=f.state==FolkState.Waiting?Mathf.Sin(f.look2*1.7f)*42:0,weight=f.state==FolkState.Waiting?1:0;
             if(f.lead>=0&&folks[f.lead].alive&&Mathf.Sin(f.look2*.6f+f.id)>.1f){
                 yaw=Mathf.Clamp(Angle(f.heading,Heading(folks[f.lead].map-f.map))*Mathf.Rad2Deg,-55,55);weight=1;}
+            else if(f.lead<0&&f.state==FolkState.Walking&&!f.jogger){
+                // Alone, people look at a window or across the street now and then.
+                float glance=Mathf.Sin(f.look2*.55f+f.id*1.7f);
+                yaw=Mathf.Sign(glance)*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.72f,.95f,Mathf.Abs(glance)))*Mathf.Lerp(18,40,Valley.Hash01(f.id,62));weight=1;
+            }
             Vector2 you=player-f.map;
             if(walking&&you.sqrMagnitude<5*5&&f.state!=FolkState.Waiting&&f.act!=Doing.Phone){
                 float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
@@ -219,11 +227,12 @@ namespace Amherst
             var a=Folk9Shoe(rig.left,ref s.left,(down&1)!=0,!s.right.Stepping,limit,at.y,f.scale,dt);
             var b=Folk9Shoe(rig.right,ref s.right,(down&2)!=0,!s.left.Stepping,limit,at.y,f.scale,dt);
             rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,a),Folk9Drop(rig.right,b));
-            Folk9Leg(rig.left,a,right,forward);Folk9Leg(rig.right,b,right,forward);
+            Folk9Leg(rig.left,a,right,forward,s.left.turn);Folk9Leg(rig.right,b,right,forward,s.right.turn);
         }
         Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,float limit,float baseHeight,float scale,float dt){
             Vector3 ankle=side.ankle.position,toe=side.toe.position;
             float heelClear=ankle.y-side.heelHeight*scale-baseHeight,toeClear=toe.y-side.toeHeight*scale-baseHeight;
+            toe=foot.Turn(ankle,toe,Mathf.Min(heelClear,toeClear),down,dt);
             var move=foot.Solve(ankle,toe,heelClear,toeClear,down,limit,mayStep,dt);
             var goal=ankle+move;
             var p=new Vector2(goal.x,-goal.z);
@@ -245,8 +254,8 @@ namespace Amherst
             if(flat+line.y*line.y<=leg*leg)return 0;
             return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,.11f);
         }
-        void Folk9Leg(BodySide side,Vector3 goal,Vector3 right,Vector3 forward){
-            var rotation=side.ankle.rotation;
+        void Folk9Leg(BodySide side,Vector3 goal,Vector3 right,Vector3 forward,float turn){
+            var rotation=Quaternion.AngleAxis(turn,Vector3.up)*side.ankle.rotation;
             Reach(side.thigh,side.knee,side.ankle,goal,forward+right*(side.sign*.084f));
             side.ankle.rotation=rotation;
         }

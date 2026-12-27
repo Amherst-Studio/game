@@ -89,7 +89,7 @@ namespace Amherst {
                 var mesh=riverMeshes[k]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,indexFormat=n>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=v,uv=st};
                 if(k==3)CascadeFaces(mesh,order,st);
                 else mesh.SetTriangles(order,0);
-                if(k==4)WaterFrame(mesh,v);
+                if(k==4){WaterFrame(mesh,v);Swim21Keep(v,order);}
                 else {mesh.RecalculateNormals();mesh.RecalculateTangents();}
                 mesh.RecalculateBounds();
                 if(k!=3)mesh.UploadMeshData(true);
@@ -104,7 +104,7 @@ namespace Amherst {
                 var mesh=riverMeshes[i]=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,
                     vertices=new[]{new Vector3(x,h,-z),new Vector3(x,h,-Z),new Vector3(X,h,-Z),new Vector3(X,h,-z)},
                 };
-                WaterFrame(mesh,mesh.vertices);
+                WaterFrame(mesh,mesh.vertices);Swim21Keep(mesh.vertices,new[]{0,1,2,2,3,0});
                 mesh.SetTriangles(new[]{0,1,2,2,3,0},0);
                 mesh.RecalculateBounds();
                 var water=Make(river.transform,"Mill River",mesh,stream);
@@ -114,15 +114,23 @@ namespace Amherst {
 
             river.SetActive(false);
         }
+        static readonly Vector2Int millBridge=new Vector2Int(-3,-20);
         // Lower the visible riverbed only. The original, unbroken heightfield
         // remains the tyre collider and the baked deck uses identical triangles.
-        void BridgeBed(Block block,Vector3[] vertices,int[] triangles){
-            if(block.tile.cell!=new Vector2Int(-3,-20))return;
-            block.bridgeContact=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=vertices,triangles=triangles};
+        // On a reading thread, so that the ground of this square is cut once.
+        void LowerBridgeBed(Vector2Int cell,ReadBuffers packet){
+            if(cell!=millBridge)return;
+            var vertices=packet.terrain;
+            packet.contact=(Vector3[])vertices.Clone();
             for(int j=0;j<vertices.Length;j++){
                 var p=vertices[j];
                 if(p.x>=-396&&p.x<=-384&&p.z>=2838&&p.z<=2856)vertices[j].y=-35.57f;
             }
+            PrepareGrid(packet);
+        }
+        void BridgeBed(Block block,int[] triangles){
+            if(block.tile.cell!=millBridge)return;
+            block.bridgeContact=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=block.tile.scratch.contact,triangles=triangles};
             Make(block.root.transform,"Mill Street · asphalt",riverMeshes[5],groundLooks[1]);
         }
         void ReleaseRiver(){

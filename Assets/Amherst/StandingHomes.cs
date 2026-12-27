@@ -44,7 +44,9 @@ namespace Amherst {
                 if(group.near==null){group.near=new GameObject[group.sites.Count];standing.Add(key);}
                 for(int n=0;n<group.near.Length;n++){
                     var site=group.sites[n];var go=group.near[n];
-                    bool want=((Vector3)site.matrix.GetColumn(3)-eye).sqrMagnitude<site.radius2&&!(site.custom&&cherry.activeSelf);
+                    // popin21: held further out on the better presets, and 10 % further before it leaves again.
+                    float held=gfx15Near*gfx15Near*(go&&go.activeSelf?1.21f:1);
+                    bool want=((Vector3)site.matrix.GetColumn(3)-eye).sqrMagnitude<site.radius2*held&&!(site.custom&&cherry.activeSelf);
                     if(go){if(go.activeSelf!=want)go.SetActive(want);}
                     // Until its turn comes a house is drawn the old way (GatherHomes).
                     else if(want&&made<StandBudget){group.near[n]=StandHouse(transform,HomeModel(site.slot),site.matrix);made++;}

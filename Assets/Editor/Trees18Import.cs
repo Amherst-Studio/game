@@ -46,10 +46,10 @@ static class Trees18Import
                 r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On;
             }
             var group=go.GetComponent<LODGroup>();if(!group)group=go.AddComponent<LODGroup>();
-            group.fadeMode=LODFadeMode.CrossFade;group.animateCrossFading=true;   // half a second at each change, wherever it happens: spans of distance this narrow would snap
+            group.fadeMode=LODFadeMode.CrossFade;group.animateCrossFading=false;   // the GPU Resident Drawer blends by distance only
             if(shrub){
-                LOD Level(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().ToArray()){fadeTransitionWidth=.12f};
-                group.SetLODs(new[]{Level(0,.35f),Level(1,.08f),Level(2,.012f)});group.RecalculateBounds();
+                LOD Level(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().ToArray());
+                group.SetLODs(Eighths(Level(0,.35f),Level(1,.08f),Level(2,.012f)));group.RecalculateBounds();
                 PrefabUtility.SaveAsPrefabAsset(go,Home+go.name+".prefab");Object.DestroyImmediate(go);return;
             }
             // The near trees would draw every leaf card again for each shadow range. A simpler level casts for them.
@@ -57,11 +57,17 @@ static class Trees18Import
                 var c=(MeshRenderer)Object.Instantiate(r,r.transform.parent);c.name=r.name.Replace("_LOD2","_Shadow");
                 c.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;c.renderingLayerMask=1u<<6;return (Renderer)c;}).ToArray();
             foreach(var r in all)if(r.name.EndsWith("_LOD0")||r.name.EndsWith("_LOD1"))r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            LOD At(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().Concat(i<2?casters:new Renderer[0]).ToArray()){fadeTransitionWidth=.12f};
+            LOD At(int i,float height)=>new LOD(height,all.Where(r=>r.name.EndsWith("_LOD"+i)).Cast<Renderer>().Concat(i<2?casters:new Renderer[0]).ToArray());
             // Shares of the screen height at the quality level the game runs with (Ultra, LOD bias 2): really half of these.
-            group.SetLODs(new[]{At(0,.99f),At(1,.8f),At(2,.34f),At(3,.012f)});group.RecalculateBounds();
+            group.SetLODs(Eighths(At(0,.99f),At(1,.8f),At(2,.34f),At(3,.012f)));group.RecalculateBounds();
             PrefabUtility.SaveAsPrefabAsset(go,Home+go.name+".prefab");Object.DestroyImmediate(go);
         }
+    }
+    // Each level blends into the next over the last eighth of its distance. Unity wants that as a part of the level's span of height.
+    static LOD[] Eighths(params LOD[] lods){
+        float above=1;
+        for(int i=0;i<lods.Length;i++){float h=lods[i].screenRelativeTransitionHeight;lods[i].fadeTransitionWidth=Mathf.Clamp01(.136f*h/Mathf.Max(1e-6f,above-h));above=h;}
+        return lods;
     }
     static Texture2D Map(string n)=>AssetDatabase.LoadAssetAtPath<Texture2D>(Home+n+".png")??AssetDatabase.LoadAssetAtPath<Texture2D>(Home+n+".jpg");
     static Material Save(Material m){

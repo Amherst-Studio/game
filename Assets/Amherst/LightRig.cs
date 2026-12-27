@@ -6,6 +6,9 @@ using UnityEngine.Rendering;
 //   Day     global Volume with the look of the day; always on
 //   Night   global Volume above it with Unity's night exposure; its weight fades in as the sun gets low
 //   Sky     one of Unity's reflection probes that sees the sky alone, for everything that mirrors it
+//   Skybox  Unity's cubemap sky. Its pictures are photographs by Poly Haven (CC0) in Resources/TownLight/Skies, one for each
+//           height of the sun, without the disc of the sun, which is the light above. In all of them a white card that lies
+//           in the shade reads 1 and the sun stands in the same direction, so that the sky turns with ours.
 // DayCycle.cs says where the sun stands and how grey the sky is. Street lamps, windows and cars are lights of their own
 // that follow the clock (NightLights.cs, NightHomes.cs, CarLamps.cs); nothing here knows about them.
 namespace Amherst
@@ -15,48 +18,79 @@ namespace Amherst
         public Light Sun;
         public Volume Day,Night;
         public ReflectionProbe Sky;
-        public Material ClearSky,GreySky;
+        public Material Skybox;
         [Header("Light")]
-        public float SunIntensity=6.28f;
+        public float SunIntensity=3.6f;
         public float MoonIntensity=.8f;
-        public float SunKelvin=5700,SunsetKelvin=2500,MoonKelvin=8000;
-        [Tooltip("What an overcast sky leaves of the sun")] public float Overcast=.15f;
-        [Header("Sky")]
-        public float ClearExposure=2.6f;
-        public float GreyExposure=1.5f,RainExposure=1,NightExposure=.2f;
+        public float SunKelvin=5700,SunsetKelvin=2300,MoonKelvin=8000;
+        [Tooltip("What an overcast sky leaves of the sun")] public float Overcast=.08f;
+        [Header("Sky: how bright a white card in the shade is")]
+        public float WhiteDay=.8f;
+        public float WhiteLow=.85f,WhiteGold=.9f,WhiteDusk=.6f,WhiteNight=.05f,WhiteGrey=.8f,WhiteRain=.5f;
+        [Tooltip("Degrees between the sun in the pictures and the x axis; Unity puts the middle column of a panorama at +z")] public float SkyTurn=90;
         [Header("Height of the sun in degrees at which Night begins and is complete")]
         public float NightFrom=6,NightFull=-3;
+        internal Color Horizon{get;private set;}        // the haze of the far distance takes this colour
 
         const float MoonUp=-2.5f;                       // sun and moon change places here, when both are dark
-        static readonly int Exposure=Shader.PropertyToID("_Exposure");
-        Material clear,grey;
+        static readonly int Exposure=Shader.PropertyToID("_Exposure"),Rotation=Shader.PropertyToID("_Rotation"),Picture=Shader.PropertyToID("_Tex");
+        // The height of the sun at which each sky is shown alone, and the colour of its horizon.
+        static readonly (string name,float height,Color horizon)[] stops={
+            ("Night",-9,new Color(.9f,1.05f,1.35f)),("Dusk",-1.5f,new Color(1.9f,1.35f,1.15f)),("Gold",5,new Color(1.34f,1.09f,.94f)),
+            ("Low",13,new Color(1.5f,1.7f,1.85f)),("Day",24,new Color(.95f,1.02f,1.23f))};
+        static readonly Color overcast=new Color(.53f,.56f,.63f);
+        readonly Cubemap[] skies=new Cubemap[stops.Length];
+        Cubemap grey;
+        RenderTexture fair,mixed;                       // Unity blends two skies into one with ReflectionProbe.BlendCubemap
+        Material sky;
+        float shownStep=-1,shownCloud=-1,blendedAt=-9;
         int ticket=-1;
         float since;
 
         void Awake(){
-            clear=new Material(ClearSky);grey=new Material(GreySky);
-            RenderSettings.sun=Sun;RenderSettings.skybox=clear;
+            for(int i=0;i<stops.Length;i++)skies[i]=Resources.Load<Cubemap>("TownLight/Skies/"+stops[i].name);
+            grey=Resources.Load<Cubemap>("TownLight/Skies/Overcast");
+            int side=grey.width;
+            fair=Sheet(side);mixed=Sheet(side);
+            sky=new Material(Skybox);
+            RenderSettings.sun=Sun;RenderSettings.skybox=sky;
             RenderSettings.ambientMode=AmbientMode.Skybox;RenderSettings.ambientIntensity=1;
             RenderSettings.defaultReflectionMode=DefaultReflectionMode.Skybox;RenderSettings.reflectionIntensity=1;
             RenderSettings.fog=true;RenderSettings.fogMode=FogMode.Exponential;
         }
-        void OnDestroy(){Destroy(clear);Destroy(grey);}
+        static RenderTexture Sheet(int side){
+            var t=new RenderTexture(side,side,0,RenderTextureFormat.RGB111110Float){name="Sky",dimension=TextureDimension.Cube,wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear};
+            t.Create();return t;
+        }
+        void OnDestroy(){Destroy(sky);Destroy(fair);Destroy(mixed);}
 
         // height: of the sun, in degrees. cloud: 0 fair to 1 overcast. rain: 0 to 1. now: the clock has jumped.
         internal void Set(Vector3 toSun,Vector3 toMoon,float height,float cloud,float rain,bool now,bool bounced){
             bool day=height>MoonUp;
             float open=Mathf.Lerp(1,Overcast,cloud);
             Sun.transform.rotation=Quaternion.LookRotation(day?-toSun:-toMoon,Vector3.up);
-            Sun.intensity=(day?SunIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-1,4,height)):
+            Sun.intensity=(day?SunIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-1.5f,3,height)):
                 MoonIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(MoonUp,-4.5f,height)))*open;
-            Sun.colorTemperature=day?Mathf.Lerp(SunsetKelvin,SunKelvin,Mathf.InverseLerp(-2,14,height)):MoonKelvin;
+            Sun.colorTemperature=day?Mathf.Lerp(SunsetKelvin,SunKelvin,Mathf.InverseLerp(-1,25,height)):MoonKelvin;
             Night.weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(NightFrom,NightFull,height));
 
-            // The sky's own sun is the light above, so after dark, when that is the moon, the sky is turned down.
-            clear.SetFloat(Exposure,Mathf.Lerp(NightExposure,ClearExposure,Mathf.InverseLerp(MoonUp,-1.5f,height)));
-            grey.SetFloat(Exposure,Mathf.Lerp(GreyExposure,RainExposure,rain)*Mathf.Lerp(.04f,1,Mathf.InverseLerp(-6,8,height)));
-            var sky=cloud>.5f?grey:clear;
-            if(RenderSettings.skybox!=sky){RenderSettings.skybox=sky;now=true;}
+            // Which two skies, and how far from the first to the second.
+            int k=0;
+            while(k<stops.Length-2&&height>stops[k+1].height)k++;
+            float t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(stops[k].height,stops[k+1].height,height)),step=k+t;
+            if(now||Mathf.Abs(step-shownStep)+Mathf.Abs(cloud-shownCloud)>.004f&&Time.unscaledTime-blendedAt>.2f){
+                shownStep=step;shownCloud=cloud;blendedAt=Time.unscaledTime;
+                Texture seen=t<=0?skies[k]:t>=1?skies[k+1]:fair;
+                if(seen==fair)ReflectionProbe.BlendCubemap(skies[k],skies[k+1],t,fair);
+                if(cloud>=.996f)seen=grey;
+                else if(cloud>.004f){ReflectionProbe.BlendCubemap(seen,grey,cloud,mixed);seen=mixed;}
+                sky.SetTexture(Picture,seen);
+            }
+            float White(int i)=>i==0?WhiteNight:i==1?WhiteDusk:i==2?WhiteGold:i==3?WhiteLow:WhiteDay;
+            float white=Mathf.Lerp(Mathf.Lerp(White(k),White(k+1),t),Mathf.Lerp(WhiteGrey,WhiteRain,rain)*Mathf.Lerp(.03f,1,Mathf.InverseLerp(-6,12,height)),cloud);
+            sky.SetFloat(Exposure,white);
+            sky.SetFloat(Rotation,Mathf.Repeat(Mathf.Atan2(toSun.z,toSun.x)*Mathf.Rad2Deg-SkyTurn,360));
+            Horizon=Color.Lerp(Color.Lerp(stops[k].horizon,stops[k+1].horizon,t),overcast,cloud)*white;
             Reflect(now,bounced);
         }
         // A jump of the clock takes the sky at once. While time passes the probe draws one face a frame, every three seconds.

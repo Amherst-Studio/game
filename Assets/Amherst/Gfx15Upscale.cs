@@ -49,6 +49,7 @@ namespace Amherst
                     case "unity.stp":if(STP.IsSupported())gfx15Upscalers.Add((id,"STP"));break;
                     case MetalTemporal:if(MetalFX18(true))gfx15Upscalers.Add((id,"MetalFX Temporal"));break;
                     case MetalSpatial:if(MetalFX18(false))gfx15Upscalers.Add((id,"MetalFX Spatial"));break;
+                    case Dlss:if(Dlss20())gfx15Upscalers.Add((id,"NVIDIA DLSS"));break;
                 }
             }
         }
@@ -63,14 +64,35 @@ namespace Amherst
             return false;
 #endif
         }
-        // "Auto" on a Mac: a picture drawn smaller than the screen goes through MetalFX and is not just stretched.
+        // NVIDIA's upscaler, which Unity brings along for Windows (com.unity.modules.nvidia); RTX cards only. At native
+        // resolution it only smooths edges (DLAA).
+        const string Dlss="nvidia.dlss4";
+        static bool Dlss20(){
+#if ENABLE_NVIDIA
+            return SystemInfo.graphicsDeviceVendor.IndexOf("nvidia",StringComparison.OrdinalIgnoreCase)>=0&&
+                new DLSSIUpscaler().isSupportedOnDevice;
+#else
+            return false;
+#endif
+        }
+        // DLSS sets the size it draws at by its own quality level, not by the render scale. The pipeline makes the options
+        // object itself and hands it to nobody, hence the search.
+        void Dlss20Quality(){
+#if ENABLE_NVIDIA
+            var level=new[]{UnityEngine.NVIDIA.DLSSQuality.DLAA,UnityEngine.NVIDIA.DLSSQuality.DLAA,UnityEngine.NVIDIA.DLSSQuality.MaximumQuality,
+                UnityEngine.NVIDIA.DLSSQuality.Balanced,UnityEngine.NVIDIA.DLSSQuality.MaximumPerformance,UnityEngine.NVIDIA.DLSSQuality.UltraPerformance}[gfx15.mode];
+            foreach(var options in Resources.FindObjectsOfTypeAll<DLSSOptions>())options.dlssQualityMode=level;
+#endif
+        }
+        // "Auto": a picture drawn smaller than the screen goes through DLSS or MetalFX where the computer has it and is not just stretched.
+        static readonly string[] Gfx15Best={Dlss,MetalTemporal,MetalSpatial};
         string Gfx15Active(){
             string id=Gfx15UpscalerId();
             if(id!="unity.auto"||gfx15.mode<2)return id;
-            foreach(var best in new[]{MetalTemporal,MetalSpatial})if(gfx15Upscalers.Exists(u=>u.id==best))return best;
+            foreach(var best in Gfx15Best)if(gfx15Upscalers.Exists(u=>u.id==best))return best;
             return id;
         }
-        static bool Gfx15Temporal(string id)=>id=="unity.stp"||id==MetalTemporal;
+        static bool Gfx15Temporal(string id)=>id=="unity.stp"||id==Dlss||id==MetalTemporal;
         int Gfx15Index()=>Mathf.Max(0,gfx15Upscalers.FindIndex(u=>u.id==gfx15.upscaler));
         string Gfx15UpscalerId()=>gfx15Upscalers[Gfx15Index()].id;
         string Gfx15UpscalerName()=>gfx15Upscalers[Gfx15Index()].name;
@@ -81,11 +103,12 @@ namespace Amherst
                 gfx15.upscaler=id="unity.auto";
                 gfx15Pipeline.SetUpscaler(id);
             }
+            if(id==Dlss)Dlss20Quality();
             gfx15Asset.renderScale=Gfx15Scale[gfx15.mode];
             gfx15Asset.fsrOverrideSharpness=id=="amd.fsr1";
             gfx15Asset.fsrSharpness=gfx15.sharp;
             lensData.antialiasing=Gfx15Temporal(id)?AntialiasingMode.TemporalAntiAliasing:Gfx15Filters[gfx15.aa];
-            // Temporal upscalers and TAA need single-sample rendering. Keep MSAA for the other edge filters.
+            // Cut-out edges (hair, leaves, grass) are smoothed by MSAA. URP turns TAA, STP, DLSS and MetalFX off while MSAA is on, so those go without.
             gfx15Asset.msaaSampleCount=lensData.antialiasing==AntialiasingMode.TemporalAntiAliasing||gfx15.aa==0?1:4;
             CutHistory();
         }

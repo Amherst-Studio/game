@@ -20,7 +20,7 @@ using UnityEngine.Rendering.Universal;
 //   wait <seconds>        lets the game run on, for pictures of the streets that are made one after another
 //   speed <name>          frame times of 120 frames, in the log
 //   probes <name>         what the reflection probes hold: one row of six faces for each probe, as a picture
-//   leaf <smoothness>     shine of the leaves of the street trees
+//   mat <name> <property>=<value>   a number of every material whose name starts like this; <property>=r,g,b for a colour
 //   quit
 // It ends by itself after ten idle minutes and draws slowly while it waits.
 namespace Amherst
@@ -68,8 +68,12 @@ namespace Amherst
                     else if(word=="wait"&&float.TryParse(rest,NumberStyles.Float,CultureInfo.InvariantCulture,out float pause)){double until=Time.realtimeSinceStartupAsDouble+pause;while(Time.realtimeSinceStartupAsDouble<until)yield return null;}
                     else if(word=="speed")yield return Gfx15Measure(rest,60,120);
                     else if(word=="probes")File.WriteAllBytes(Path.Combine(TestFolder,rest+".png"),LiveProbes18());
-                    else if(word=="leaf"&&float.TryParse(rest,NumberStyles.Float,CultureInfo.InvariantCulture,out float shine)){
-                        foreach(var m in Resources.FindObjectsOfTypeAll<Material>())if(m.name.StartsWith("Leaves")&&m.HasProperty("_Smoothness"))m.SetFloat("_Smoothness",shine);
+                    else if(word=="mat"){
+                        var part=rest.Split(' ','=',',');ok=false;
+                        float N(int i)=>float.Parse(part[i],CultureInfo.InvariantCulture);
+                        if(part.Length>2)foreach(var m in Resources.FindObjectsOfTypeAll<Material>())if(m.name.StartsWith(part[0])&&m.HasProperty(part[1])){
+                            ok=true;if(part.Length>4)m.SetColor(part[1],new Color(N(2),N(3),N(4)));else m.SetFloat(part[1],N(2));
+                        }
                     }
                     else ok=false;
                     said.Append(ok?"ok ":"NOT UNDERSTOOD ").Append(line).Append('\n');
@@ -97,11 +101,6 @@ namespace Amherst
             var field=typeof(LightRig).GetField(key);
             if(field==null||field.FieldType!=typeof(float))return false;
             Turn((float)field.GetValue(rig),x=>field.SetValue(rig,x));return true;
-        }
-        // The light of Sprint 31, to compare one other thing with pictures of that time.
-        void LookOld18(){
-            foreach(var (key,v) in new[]{("exposure",1.15f),("contrast",-22f),("saturation",20f),("vignette",.261f),("bloom",.53f),("tone",2f),("nightexposure",2.5f),
-                ("NightFrom",10f),("NightFull",-1f),("SunIntensity",3.14159f),("ClearExposure",1.3f),("MoonIntensity",.5f),("NightExposure",.06f)})LiveLook18(key,v);
         }
         static byte[] LiveProbes18(){
             const int n=128;

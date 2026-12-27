@@ -22,7 +22,7 @@ namespace Amherst
             public float roll,length,width;
             public Matrix4x4 pose;
             // Set while drawing: a space fills or empties only where nobody sees it happen.
-            public bool parking17Street,parking17Shown,parking17Known;
+            public bool parking17Street,parking17Shown,parking17Known,parking17Drawn;
         }
         readonly Dictionary<Vector2Int,List<ParkedSlot>> parkedCells=new Dictionary<Vector2Int,List<ParkedSlot>>();
         readonly List<ParkedSlot> parkedNear=new List<ParkedSlot>(256);
@@ -277,7 +277,9 @@ namespace Amherst
                 for(int n=0;n<list.Count;n++){
                     var s=list[n];
                     float far=(s.map-player).sqrMagnitude;
-                    if(far>230*230)continue;
+                    // popin21: in at 230 m, out at 260, both further on the better presets.
+                    float cut=(s.parking17Drawn?260:230)*Neighborhood.gfx15Near;
+                    if(far>cut*cut){if(s.parking17Drawn){s.parking17Drawn=false;list[n]=s;}continue;}
                     bool want=s.roll<=(s.parking17Street?street:downtown);
                     // Cars left by the player (roll 0) are simply there. The rest come and go unseen.
                     if(s.roll<=0){s.parking17Shown=s.parking17Known=true;}
@@ -289,6 +291,7 @@ namespace Amherst
                         }
                     }
                     if(!s.parking17Known||!s.parking17Shown)continue;
+                    if(!s.parking17Drawn){s.parking17Drawn=true;list[n]=s;}
                     parkedNear.Add(s);
                 }
             }

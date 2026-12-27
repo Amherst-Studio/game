@@ -60,6 +60,33 @@ namespace Amherst {
             b.vertexCount-=3*count;
         }
 
+        // Sidewalks come as loose triangles, each with its own normal, so in low sun every triangle had its own shade.
+        // Corners that meet on top share one normal, weighted by area as Unity's RecalculateNormals does for shared
+        // corners. Curb sides and steps keep their edges.
+        static void SmoothWalks(SurfaceBuffers b){
+            const float Flat=.94f;
+            if(b.groupCount<=30||b.groups[30].Count==0)return;
+            var walk=b.groups[30];
+            var sums=new Dictionary<Vector3Int,Vector3>(walk.Count/3);
+            Vector3Int Key(Vector3 p)=>Vector3Int.RoundToInt(p*200);
+            for(int j=0;j<walk.Count;j+=3){
+                var n=b.normals[walk[j]];
+                if(n.y<Flat)continue;
+                Vector3 p=b.vertices[walk[j]],q=b.vertices[walk[j+1]],r=b.vertices[walk[j+2]];
+                n*=Vector3.Cross(q-p,r-p).magnitude;
+                for(int k=0;k<3;k++){
+                    var key=Key(b.vertices[walk[j+k]]);
+                    sums.TryGetValue(key,out var sum);sums[key]=sum+n;
+                }
+            }
+            for(int j=0;j<walk.Count;j++){
+                int i=walk[j];
+                if(b.normals[i].y<Flat)continue;
+                var sum=sums[Key(b.vertices[i])];float size=sum.magnitude;
+                if(size>0)b.normals[i]=sum/size;     // also below the cutoff of Vector3.normalized
+            }
+        }
+
         // Runs are in local face space after the porch packet split.
         // Remove only these render indices. Contact positions, normals
         // and all other material assignments stay in source order.

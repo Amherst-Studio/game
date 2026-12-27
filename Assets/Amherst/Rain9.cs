@@ -42,7 +42,7 @@ namespace Amherst
             var kerb=current;
             if(kerb==null||!kerb.field.material)return;
             if(kerb.rainMailbox==null){
-                kerb.rainMailbox=new Material(kerb.field.material){name="Kerb mailbox",enableInstancing=true};
+                kerb.rainMailbox=new Material(kerb.field.Look((int)KerbsideKit.Kind.Mailbox)){name="Kerb mailbox",enableInstancing=true};
                 kerb.field.Own((int)KerbsideKit.Kind.Mailbox,kerb.rainMailbox);
             }
             kerb.rainMailbox.SetColor("_BaseColor",tint);
