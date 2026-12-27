@@ -984,10 +984,9 @@ namespace Amherst
                         var q=new Vector2((float)bare.NextDouble()*45-22.5f,(float)bare.NextDouble()*37-18.5f);
                         if(Mathf.Abs(q.x)>18&&Mathf.Abs(q.y)>14)continue;
                         k++;
-                        var p=Factions28Centre(y)+q;var cell=Cell(p);
-                        if(!active.TryGetValue(cell,out var block)||block.tile.pixels==null)continue;
-                        tried++;
-                        if(Grass9Clear(block,cell,p,false,.08f))grown++;
+                        int grass=town.Factions28Grass(Factions28Centre(y)+q);
+                        if(grass<0)continue;
+                        tried++;grown+=grass;
                     }
                 }
                 Factions28Expect(tried==400&&grown==0,$"grass at {grown} of {tried} points","0 of 400");yield break;
@@ -1112,6 +1111,14 @@ namespace Amherst
                 posed=Math.Max(posed,shown);
             }
             Factions28Expect(posed>=5&&missing==0,$"peak={posed} missing={missing} quality={Valley.Quality}","5 posed rigs, 0 missing at .35");
+        }
+    }
+    public sealed partial class Neighborhood {
+        // Check 47. 1: a blade may be rooted here, 0: none may, -1: the ground here is not loaded.
+        internal int Factions28Grass(Vector2 p){
+            var cell=Cell(p);
+            if(!active.TryGetValue(cell,out var block)||block.tile.pixels==null)return -1;
+            return Grass9Clear(block,cell,p,false,.08f)?1:0;
         }
     }
 }
