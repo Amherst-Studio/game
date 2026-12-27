@@ -65,6 +65,7 @@ namespace Amherst
             public int flags,person,finish,type,paint,loan=-1,seat=-1,race,gate,stars,raceDone;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
             public double last;public int stamp,gen=-1;
+            public double passedAt;public float moves,news;    // host: how much of theirs may still be passed on
             public readonly Coop16Track track=new Coop16Track();
             public Vector3 at;public float yaw;          // what is drawn
             public CastRig rig;public int rigPerson=-1;
@@ -174,7 +175,7 @@ namespace Amherst
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
             g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw);
             // The host passes it on to the other guests as it came, under the right number.
-            if(!coop16Client){
+            if(!coop16Client&&Coop16MayPassOn(id,true)){
                 r.Data[start+1]=(byte)id;
                 var relay=coop16Out.Reset();relay.Bytes(r.Data,start,r.End-start);
                 coop16.SendAll(relay.Data,relay.Length,false,id);

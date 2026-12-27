@@ -227,7 +227,9 @@ namespace Amherst
                     case C16Hurt:if(fromHost){float h=r.F32(0,100);if(r.Ok)Street13Hurt(h);}break;
                     case C16Arrest:if(fromHost)Street13Begin(2);break;
                     case C16Race:Coop16HearRace(from,r);break;
+#if AMHERST_TESTS
                     case C16Probe:if(coop16ServerOn)Coop16Relay(from,r);else Coop16HearProbe(from,r);break;
+#endif
                     default:r.Ok=false;break;
                 }
                 if(!r.Ok&&coop16ServerOn&&coop16On)Coop16ServerBad(from);
@@ -239,10 +241,24 @@ namespace Amherst
             }
         }
 
+#if AMHERST_TESTS
         // A server passes what the two-guest probe says on to the others.
         void Coop16Relay(int from,Net16Reader r){
             var w=coop16Out.Reset();w.Bytes(r.Data,r.At-1,r.End-r.At+1);
             coop16.SendAll(w.Data,w.Length,true,from);
+        }
+#endif
+
+        // What one guest says is passed on to the others, so how much is limited, or one guest could fill their
+        // queues until they are dropped. A guest sends 20 movements a second (Coop16Frame), and news (a race
+        // starting or finished, a parked car taken) less than once a second. What is over is not passed on.
+        bool Coop16MayPassOn(int from,bool movement){
+            var g=coop16Guests[from];
+            double now=Coop16Now;float since=(float)(now-g.passedAt);g.passedAt=now;
+            g.moves=Mathf.Min(40,g.moves+since*30);g.news=Mathf.Min(20,g.news+since*5);
+            if((movement?g.moves:g.news)<1)return false;
+            if(movement)g.moves--;else g.news--;
+            return true;
         }
 
         // ------------------------------------------------------------ each frame

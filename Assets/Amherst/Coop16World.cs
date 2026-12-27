@@ -571,7 +571,7 @@ namespace Amherst
                 if(!r.Ok)return;
                 if(!coop16Client){
                     if((coop16Guests[from].map-p).sqrMagnitude>15*15)return;
-                    var w=Coop16Begin16(C16MapCar);w.U16(1);w.Fixed32(p.x,100);w.Fixed32(p.y,100);coop16.SendAll(w.Data,w.Length,true,from);
+                    if(Coop16MayPassOn(from,false)){var w=Coop16Begin16(C16MapCar);w.U16(1);w.Fixed32(p.x,100);w.Fixed32(p.y,100);coop16.SendAll(w.Data,w.Length,true,from);}
                 }
                 coop16MapCars[Coop16CarKey(p)]=p;
                 Coop16DropMapCar(p);
