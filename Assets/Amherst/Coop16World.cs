@@ -138,7 +138,7 @@ namespace Amherst
                 var car=traffic[i];
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
                 bool thrown=car.crash8!=0;
-                w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0));
+                w.U16(car.uid&0xffff);w.Byte(car.type*16+car.color);w.Byte((car.braking?1:0)|(thrown?2:0)|(car.horn23.Active23(Valley.Time)?4:0));
                 w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
                 if(thrown){
                     var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
@@ -197,7 +197,7 @@ namespace Amherst
             w.Byte(men);
             for(int i=0;i<Street13OfficerCount;i++)if((men>>i&1)!=0){
                 var o=street13Officers[i];
-                w.Fixed32(o.map.x,100);w.Fixed32(o.map.y,100);w.Fixed16(Coop16Wrap(o.heading),10000);
+                w.Fixed32(o.map.x,100);w.Fixed32(o.map.y,100);w.Fixed16(Coop16Wrap(o.heading),10000);w.Byte(o.cop);
             }
             coop16.Send(id,w.Data,w.Length,false);
         }
@@ -288,6 +288,7 @@ namespace Amherst
                 var car=carPool[slot];
                 if(fresh){car.Fresh();car.uid=s.uid;}
                 if(!coop16CarTracks.TryGetValue(s.uid,out var track)||!track.Sample(now,out var p,out float yaw))continue;
+                if((s.flags&4)!=0)car.horn23.Request23(Valley.Time,1);else car.horn23=default;
                 car.type=s.type;car.color=s.color;car.road=data.roads[s.road];car.step=1;car.to=1;
                 car.lane=new Vector2(p.x,p.z);car.position=car.lane;car.forward=Direction(yaw);
                 car.deck=data.spans.ForRoad(car.lane,car.road.id);
@@ -385,8 +386,9 @@ namespace Amherst
             for(int i=0;i<Street13OfficerCount;i++){
                 var o=street13Officers[i];
                 if((men>>i&1)==0){if(o.on){o.on=false;o.rig.body.gameObject.SetActive(false);}continue;}
-                var map=new Vector2(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));float yaw=r.Fixed16(10000);
-                if(!r.Ok)return;
+                var map=new Vector2(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));float yaw=r.Fixed16(10000);int cop=r.Byte();
+                if(!r.Ok||cop>=Street13CopCount){r.Ok=false;return;}
+                o.cop=cop;
                 float moved=o.on?Mathf.Min(2,(map-o.map).magnitude):0;
                 if(!o.on){o.on=true;o.rig.body.gameObject.SetActive(true);o.rag=null;o.phase=o.clock=0;}
                 o.map=map;o.heading=yaw;o.clock+=.1f;
@@ -434,13 +436,20 @@ namespace Amherst
         bool Coop16Police(float dt){
             if(!coop16On||coop16PoliceFor>=0)return false;
             if(coop16Client){Street13PoliceSubmit();return true;}
-            int best=0,most=street13Stars;
+            int best=0,most=rooms19Room!=null?0:street13Stars;     // a host indoors does not outrank a guest
             for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(g.stars==0)coop16Heat[id]=0;
-                if(g.here&&g.heard&&g.stars>most){most=g.stars;best=id;}
+                if(g.here&&g.heard&&g.stars>most&&(g.flags&F16Indoors)==0){most=g.stars;best=id;}
             }
-            if(best==0)return false;
+            if(best==0){
+                // The only ones wanted are indoors: nobody waits for them at the wall.
+                if(street13Stars==0)for(int id=1;id<coop16Guests.Length;id++){
+                    var g=coop16Guests[id];
+                    if(g.here&&g.heard&&g.stars>0&&(g.flags&F16Indoors)!=0){Street13PoliceClear();break;}
+                }
+                return false;
+            }
             var target=coop16Guests[best];
             var keepMap=player;float keepHeading=heading,keepSpeed=speed,keepHeat=street13Heat;bool keepWalking=walking;int keepStars=street13Stars;
             string keepToast=toast;float keepUntil=toastUntil;
@@ -457,6 +466,13 @@ namespace Amherst
                 coop16PoliceFor=-1;
             }
             return true;
+        }
+        bool Coop16GuestWanted(){
+            for(int id=1;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(g.here&&g.heard&&g.stars>0&&(g.flags&F16Indoors)==0)return true;
+            }
+            return false;
         }
         // Harm meant for the guest the police are after.
         bool Coop16Harm(float amount){
@@ -510,7 +526,7 @@ namespace Amherst
             if(!Feet13||Move10Limp||street13Outcome!=0)return;
             var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
             Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
-            Street13Driver(at-side*1.9f,at);
+            Street13Driver(at-side*1.9f,at);Drivers23Match(uid);
             Street13Crime(Street13HeatTake,1,street13LastDriver);
             Tell("You took the car",2.5f);
             Physics.SyncTransforms();
@@ -530,7 +546,7 @@ namespace Amherst
                 if((car.uid&0xffff)!=uid||(car.lane-g.map).sqrMagnitude>12*12)continue;
                 var side=Direction(Heading(car.forward)+Mathf.PI*.5f)*1.9f;
                 Coop16RemoveCar(i);
-                Street13Driver(car.lane-side,car.lane);
+                Street13Driver(car.lane-side,car.lane);Drivers23Match(car.uid);
                 yes=true;
             }
             var w=Coop16Begin16(C16TookCar);w.U16(uid);w.Bool(yes);coop16.Send(from,w.Data,w.Length,true);

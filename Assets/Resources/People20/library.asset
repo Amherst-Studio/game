@@ -22,34 +22,7 @@ MonoBehaviour:
     stride: []
     contact: 
     travel: []
-  - name: idle_neutral_02
-    gender: 2
-    clip: {fileID: 8993902097722301239, guid: 72c210fb01a62460cbcc825a438362f0, type: 3}
-    cycle: 0
-    strides: 1
-    offset: 0
-    stride: []
-    contact: 
-    travel: []
   - name: idle_neutral_03
-    gender: 2
-    clip: {fileID: -3832985876365397432, guid: 72c210fb01a62460cbcc825a438362f0, type: 3}
-    cycle: 0
-    strides: 1
-    offset: 0
-    stride: []
-    contact: 
-    travel: []
-  - name: idle_neutral_05
-    gender: 2
-    clip: {fileID: -3832985876365397432, guid: 72c210fb01a62460cbcc825a438362f0, type: 3}
-    cycle: 0
-    strides: 1
-    offset: 0
-    stride: []
-    contact: 
-    travel: []
-  - name: idle_breathe_01
     gender: 2
     clip: {fileID: -3832985876365397432, guid: 72c210fb01a62460cbcc825a438362f0, type: 3}
     cycle: 0
@@ -61,7 +34,7 @@ MonoBehaviour:
   - name: walk_neutral
     gender: 2
     clip: {fileID: 8993902097722301239, guid: 579ea72c6049e4877b7b33e6424e487d, type: 3}
-    cycle: 2.1921432
+    cycle: 2.2793276
     strides: 4
     offset: 0
     stride: []
@@ -70,7 +43,7 @@ MonoBehaviour:
   - name: run_neutral
     gender: 2
     clip: {fileID: 8993902097722301239, guid: 1cefd07885085456e9c3b4120e8a74ea, type: 3}
-    cycle: 3.1064856
+    cycle: 3.5357945
     strides: 4
     offset: 0.22666667
     stride: []
@@ -79,7 +52,7 @@ MonoBehaviour:
   - name: run_fast_01
     gender: 2
     clip: {fileID: 8993902097722301239, guid: 73407081ac59a4fdea89d41c2d990590, type: 3}
-    cycle: 3.2432404
+    cycle: 3.536266
     strides: 3
     offset: 0.28301886
     stride: []
@@ -2692,7 +2665,7 @@ MonoBehaviour:
   - name: walk_injured
     gender: 0
     clip: {fileID: 1827226128182048838, guid: bd7af95316eed4500ae98cef5819c0f7, type: 3}
-    cycle: 1.3482933
+    cycle: 1.3443111
     strides: 1
     offset: 0.2647059
     stride: []
@@ -2701,11 +2674,137 @@ MonoBehaviour:
   - name: walk_injured
     gender: 1
     clip: {fileID: 1827226128182048838, guid: cd5358e82a0224847a4b84028fa3997d, type: 3}
-    cycle: 1.3482933
+    cycle: 1.3443111
     strides: 1
     offset: 0.2647059
     stride: []
     contact: 020202020202020202020202020202030303030303030303030301010101010101010101010101010101010101010101010101010303030303030303030303020202020202y
+    travel: []
+  - name: idle_neutral_02
+    gender: 0
+    clip: {fileID: 1827226128182048838, guid: 1e5a767d7419842a7968716317f3e765, type: 3}
+    cycle: 0
+    strides: 1
+    offset: 0
+    stride: []
+    contact: 
+    travel: []
+  - name: idle_neutral_02
+    gender: 1
+    clip: {fileID: 1827226128182048838, guid: a552e864efe7b4aabbe7371f3d1b3a7e, type: 3}
+    cycle: 0
+    strides: 1
+    offset: 0
+    stride: []
+    contact: 
+    travel: []
+  - name: idle_neutral_05
+    gender: 0
+    clip: {fileID: 1827226128182048838, guid: 56744019d4b5249d7a7ec92359311820, type: 3}
+    cycle: 0
+    strides: 1
+    offset: 0
+    stride: []
+    contact: 
+    travel: []
+  - name: idle_neutral_05
+    gender: 1
+    clip: {fileID: 1827226128182048838, guid: 5fa497fa5635544e78686167a58c5eb6, type: 3}
+    cycle: 0
+    strides: 1
+    offset: 0
+    stride: []
+    contact: 
+    travel: []
+  - name: idle_breathe_01
+    gender: 0
+    clip: {fileID: 1827226128182048838, guid: ea08ba5805a594ceeb2c1a625c29e7fe, type: 3}
+    cycle: 0
+    strides: 1
+    offset: 0
+    stride: []
+    contact: 
+    travel: []
+  - name: idle_breathe_01
+    gender: 1
+    clip: {fileID: 1827226128182048838, guid: c07af3bc962ae423f924c81dc7f1d07e, type: 3}
+    cycle: 0
+    strides: 1
+    offset: 0
+    stride: []
+    contact: 
+    travel: []
+  - name: sit_chair_idle_look_around
+    gender: 0
+    clip: {fileID: 1827226128182048838, guid: a119dc540c32b47aab873ee0beb06268, type: 3}
+    cycle: 0
+    strides: 1
+    offset: 0
+    stride: []
+    contact: 
+    travel: []
+  - name: sit_chair_idle_look_around
+    gender: 1
+    clip: {fileID: 1827226128182048838, guid: 50b8636bcc4204d4d8eb45b64c8058ea, type: 3}
+    cycle: 0
+    strides: 1
+    offset: 0
+    stride: []
+    contact: 
+    travel: []
+  - name: walk_slow
+    gender: 0
+    clip: {fileID: 1827226128182048838, guid: 9e574a1a773a64e34b429f7f2d671027, type: 3}
+    cycle: 1.2516387
+    strides: 1
+    offset: 0.27272728
+    stride: []
+    contact: 0202020202020202020202020202020202020202020202020303030303030303030303030101010101010101010101010101010101010101010101010101010101010101010303030303030302020202020202020202020202y
+    travel: []
+  - name: walk_slow
+    gender: 1
+    clip: {fileID: 1827226128182048838, guid: 4444ddc07c1474531bf17ae901eb5395, type: 3}
+    cycle: 1.3324422
+    strides: 1
+    offset: 0.2888889
+    stride: []
+    contact: 02020202020202020202020202020202020203030303030303030303030303030301010101010101010101010101010101010101010101010101010101010101030303030303030303030303030302020202020202020202020202y
+    travel: []
+  - name: walk_easy
+    gender: 0
+    clip: {fileID: 1827226128182048838, guid: 1a57a602b57734e1e8ac5cf79072e2f3, type: 3}
+    cycle: 1.6127955
+    strides: 1
+    offset: 0.21875
+    stride: []
+    contact: 0202020202020202020202020202020203030303030101010101010101010101010101010101010101010101010101030303020202020202020202020202020202y
+    travel: []
+  - name: walk_easy
+    gender: 1
+    clip: {fileID: 1827226128182048838, guid: 55a35d19fb8964b79b14a89826336a72, type: 3}
+    cycle: 1.8471056
+    strides: 1
+    offset: 0.22580644
+    stride: []
+    contact: 020202020202020202020202020202030303010101010101010101010101010101010101010101010101010101010103030303020202020202020202020202y
+    travel: []
+  - name: run_easy
+    gender: 0
+    clip: {fileID: 1827226128182048838, guid: cace09bdecef44e6896f0285e8a7bbcd, type: 3}
+    cycle: 2.6164818
+    strides: 1
+    offset: 0.26086956
+    stride: []
+    contact: 0202020202020200000000000000000000010101010101010101010101010000000000000000000002020202020202y
+    travel: []
+  - name: run_easy
+    gender: 1
+    clip: {fileID: 1827226128182048838, guid: 61cbef78ac21b4061add5072fd7ed6c5, type: 3}
+    cycle: 2.639299
+    strides: 1
+    offset: 0.24
+    stride: []
+    contact: 020202020202000000000000000000010101010101010101010101010101000000000000000000000202020202020202020202y
     travel: []
   hero:
     name: Cameron

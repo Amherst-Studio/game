@@ -477,12 +477,20 @@ namespace Amherst
             return mesh;
         }
 
+        static void Radar15SideTargets(out bool hasJob,out Vector2 jobMark,out bool jobFood,out List<Vector2> jobRoute,out int jobNext,out bool hasGate,out Vector2 raceGate){
+            hasJob=Side15Host.Radar15Job(out jobMark,out jobFood,out jobRoute,out jobNext);
+            hasGate=Side15Host.Radar15RaceGate(out raceGate);
+        }
+
         void Radar15DrawMarks(Homecoming game,float x,float y,float w,float h){
             var player=Valley.PlayerMap;
             float heading=radar15ViewHeading;
             if(Rally21.Running>=0)Radar15RouteList(game.Line21(),player,heading,x,y,w,h,Rally21Event.Orange,3.4f);      // the stage itself
             else Radar15Route(game.Radar15Route,game.Radar15Next,player,heading,x,y,w,h,Radar15Gold,3.2f);
             Radar15Route(game.Radar15MissionRoute,0,player,heading,x,y,w,h,Radar15Mint,3f);
+            Radar15SideTargets(out bool hasSideJob,out var sideJobMark,out bool sideJobFood,out var sideJobRoute,out int sideJobNext,out bool hasRaceGate,out var raceGate);
+            if(hasSideJob&&sideJobRoute!=null&&sideJobRoute.Count>0)
+                Radar15Route(sideJobRoute,sideJobNext,player,heading,x,y,w,h,sideJobFood?Radar15Mint:Radar15Gold,3f);
             if(radar15HasWay)Radar15RouteList(radar15WayRoute,player,heading,x,y,w,h,new Color(.95f,.55f,.28f),2.6f);
 
             if(game.Radar15Walking){
@@ -523,7 +531,8 @@ namespace Amherst
             if(game.Live23Mark)Radar15Mark(Circuit23.Arch,player,heading,x,y,w,h,new Color(.25f,.62f,1),5.5f,false);      // the circuit
             Events16Host.Events16Marks(radar15Events);
             for(int i=0;i<radar15Events.Count;i++)Radar15Mark(radar15Events[i],player,heading,x,y,w,h,Radar15Mint,5.5f,true);
-
+            if(hasSideJob)Radar15Mark(sideJobMark,player,heading,x,y,w,h,sideJobFood?Radar15Mint:Radar15Gold,5.5f,true);
+            if(hasRaceGate)Radar15Mark(raceGate,player,heading,x,y,w,h,Radar15Gold,5.5f,true);
         }
 
         readonly List<Vector2> radar15Taken=new List<Vector2>(12);
@@ -720,6 +729,45 @@ namespace Amherst
 
             var far=Radar15Project(player+new Vector2(800,0),player,0,20,100,220,150,true);
             Check(far.x<=20+220-7&&far.x>=20+7,"clamp marker to edge",far.x.ToString("0.0")+" "+far.y.ToString("0.0"));
+
+            var probeRoute=new List<Vector2>{player,player+new Vector2(60,0),player+new Vector2(160,0),player+new Vector2(800,0)};
+            Side15Host.Radar15ProbeJob(true,player+new Vector2(800,0),true,probeRoute);
+            Side15Host.Radar15ProbeJobLimit=77f;
+            Side15Host.Radar15ProbeRace(true,player+new Vector2(0,900));
+            Radar15SideTargets(out bool sideJobOk,out var sideMark,out bool sideFood,out var sideRoute,out int sideNext0,out bool sideGateOk,out var sideGate);
+            var sideJobGui=Radar15Project(sideMark,player,0,20,100,220,150,true);
+            var sideGateGui=Radar15Project(sideGate,player,0,20,100,220,150,true);
+            bool sideClamped=sideJobGui.x<=20+220-7&&sideJobGui.x>=20+7&&sideGateGui.y<=100+150-7&&sideGateGui.y>=100+7;
+            Check(sideJobOk&&sideFood&&sideRoute!=null&&sideRoute.Count==4&&sideNext0==1&&sideGateOk&&sideClamped,
+                "side job route and race gate marks",
+                (sideJobOk?1:0)+" "+(sideRoute!=null?sideRoute.Count:0)+" next="+sideNext0+" "+(sideGateOk?1:0));
+
+            // Driven parts disappear as the car advances along the route.
+            Side15Host.Radar15ProbeJobStep(game,player+new Vector2(30,0),.2f);
+            Radar15SideTargets(out _,out _,out _,out _,out int nextMid0,out _,out _);
+            Side15Host.Radar15ProbeJobStep(game,player+new Vector2(110,0),.2f);
+            Radar15SideTargets(out _,out _,out _,out _,out int nextMid1,out _,out _);
+            // Going >40 m off-route waits for the 2.4 s cooldown, then replans without changing the time limit.
+            var offPos=player+new Vector2(110,60);
+            Vector2 p0Before=sideRoute[0];
+            Side15Host.Radar15ProbeJobStep(game,offPos,.5f);
+            bool waitedOk=sideRoute.Count==4&&sideRoute[0]==p0Before;
+            Side15Host.Radar15ProbeJobStep(game,offPos,2.0f);
+            Vector2 p0After=sideRoute[0];
+            bool replanned=p0After!=p0Before;
+            // A second off-route check immediately after must wait another 2.4 s.
+            var offPos2=player+new Vector2(110,160);
+            Side15Host.Radar15ProbeJobStep(game,offPos2,.5f);
+            bool rateLimited=sideRoute.Count>0&&sideRoute[0]==p0After;
+            bool limitKept=Mathf.Abs(Side15Host.Radar15ProbeJobLimit-77f)<.01f;
+            Check(nextMid0==1&&nextMid1==2&&waitedOk&&replanned&&rateLimited&&limitKept,
+                "side job route trims and replans",
+                $"{nextMid0} {nextMid1} {(waitedOk?1:0)} {(replanned?1:0)} {(rateLimited?1:0)} {Side15Host.Radar15ProbeJobLimit:F1}");
+
+            Side15Host.Radar15ProbeJob(false,default,false,null);
+            Side15Host.Radar15ProbeRace(false,default);
+            Radar15SideTargets(out bool sideJobAfter,out _,out _,out _,out _,out bool sideGateAfter,out _);
+            Check(!sideJobAfter&&!sideGateAfter,"side marks clear when inactive",(sideJobAfter?1:0)+" "+(sideGateAfter?1:0));
 
             Check(Radar15SaveKey=="amherst.radar.v1","save key",Radar15SaveKey);
             if(Valley.Testing){

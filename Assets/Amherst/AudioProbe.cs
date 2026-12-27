@@ -16,6 +16,8 @@ namespace Amherst
     // and logs callback and main-thread cost. The speakers stay silent (the tap is before the mute).
     public sealed partial class Homecoming
     {
+        int scenes23;
+        float peak23;
         float[] probeTap;
         readonly StringBuilder probeTrace=new StringBuilder("scene,sample,rpm,gear,speed,load,skid,loose,region,canopy\n");
         List<Vector2> probeLine;
@@ -32,6 +34,16 @@ namespace Amherst
             probeTap=new float[mix.sampleRate*2*30];
             Valley.TrafficCap=0;
             yield return Settle(30);
+            for(int i=0;i<600&&mix.town==null;i++)yield return null;
+            Require(mix.town!=null&&mix.sampleRate==48000,"audio probe needs the 48 kHz town bank");
+            var live=townAudio.Director23;
+            File.WriteAllText(Path.Combine(TestFolder,"sound23-bank.csv"),live.Inventory23());
+            Require(live.bank.Sounds.Length==TownSound.Bank.Expected23,"incomplete town bank");
+            Require(TownSound.EngineKind.For(TownAudio.Vehicle23(Cars18.BoxTruck))==TownSound.EngineKind.Diesel&&
+                TownSound.EngineKind.For(TownAudio.Vehicle23(Cars18.Ambulance))==TownSound.EngineKind.Diesel&&
+                TownSound.EngineKind.For("bus")==TownSound.EngineKind.Diesel&&TownSound.EngineKind.For("tractor")==TownSound.EngineKind.Diesel&&
+                TownSound.EngineKind.For("motorcycle")==TownSound.EngineKind.Twin,"wrong vehicle voice");
+            scenes23=0;peak23=0;
             FindStraight();
 
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
@@ -92,7 +104,8 @@ namespace Amherst
             yield return Record("e_downtown_13",14);
 
             // The motorcycle: mounted at rest, away through the gears, foot off.
-            if(triumphPlaced){
+            bool bikeScene23=triumphPlaced;
+            if(bikeScene23){
                 yield return OnFootAt(data.LanePoint(probeRoad,probeFrom+probeDir*4,probeDir),probeDir);
                 TriumphRestart(data.LanePoint(probeRoad,probeFrom+probeDir*4,probeDir),probeDir);
                 yield return Record("n_motorcycle",12,t=>{castHeld.Clear();if(t>2.5f&&t<9)castHeld.Add(Key.W);});
@@ -108,6 +121,14 @@ namespace Amherst
             testThrottle=false;
             yield return OnFootAt(new Vector2(-399,1590),new Vector2(0,-1));
             yield return Record("f_rain_foot",8);
+            // The mixer tap precedes the probe mute. Positional AudioSources are checked separately.
+            int starts23=townAudio.Starts23;
+            BusStop(Valley.PlayerPos,true);
+            Require(townAudio.Starts23==starts23+2,"bus air and door did not start");
+            BusStop(Valley.PlayerPos,false);
+            Require(townAudio.Starts23==starts23+3,"bus door did not close");
+            BusStop(Valley.PlayerPos+Vector3.right*500,true);
+            Require(townAudio.Starts23==starts23+3,"distant bus allocated a voice");
 
             Valley.RequestWeather(0,true);
             yield return OnFootAt(new Vector2(-355,-2838),new Vector2(0,-1));
@@ -127,22 +148,34 @@ namespace Amherst
             double mean=m.ticks*toUs/Math.Max(1,m.calls);
             UnityEngine.Debug.Log(FormattableString.Invariant($"AMHERST audio probe callback calls {m.calls} frames {m.lastLength} channels {m.lastChannels} rate {m.sampleRate} buffer {bufferUs:F0} us mean {mean:F0} us worst {m.worstTicks*toUs:F0} us load {100*mean/bufferUs:F1} percent over10ms {m.late} nans {m.nans}"));
             UnityEngine.Debug.Log(FormattableString.Invariant($"AMHERST audio probe main thread mean {audioMainTicks*toUs/1000/Math.Max(1,audioMainCalls):F4} ms worst {audioMainWorst*toUs/1000:F3} ms frames {audioMainCalls} over1ms {audioMainSlow} collections {GC.CollectionCount(0)}"));
-            // Allocation on the main path, measured directly.
-            long before=GC.GetAllocatedBytesForCurrentThread();
-            for(int i=0;i<600;i++)Listen(.016f);
-            long mainBytes=GC.GetAllocatedBytesForCurrentThread()-before;
+            int steps=townAudio.Steps23,landings=townAudio.Landings23;
+            UnityEngine.Debug.Log($"AMHERST audio probe scenes {scenes23} peak {peak23:F5} mixer only; NPC contacts {landings} pooled starts {steps}; bank {live.bank.Sounds.Length} waiting {TownSound.Bank.WaitingForOwner23.Length}");
+            Require(landings>0&&steps>=landings*.95f&&steps<=landings*1.05f,"missing nearby walking contacts or step starts");
+            Require(scenes23==(bikeScene23?18:17)&&m.nans==0&&peak23<.891251f,"expected 17 scenes plus any mounted scene below -1 dBFS without NaNs");
+            Require(m.calls>0&&mean<=bufferUs*.1,"audio callback above 10 percent");
+            Require(audioMainCalls>0&&audioMainTicks*toUs/audioMainCalls<=150,"audio main thread above 0.15 ms");
+
+            // Exercise the production renderer with its own slots, never render live slots twice.
+            var test=TownSound.Bank.Load23(Path.Combine(Application.streamingAssetsPath,"Sound"));
+            test.CheckEvents23();
+            var w=test.world;w.Hour=13;w.X=-399;w.Y=1590;w.Rain=.6f;w.Wet=.8f;w.District="Downtown";
+            w.Kind=TownSound.EngineKind.Diesel;w.EngineOn=true;w.Rpm=1400;w.Load=.6f;w.Speed=12;
+            for(int i=0;i<16;i++)w.Movers[i]=new TownSound.World.Mover{Live=true,Kind=TownSound.EngineKind.All[i%6],
+                X=w.X+i*9,Y=w.Y+8,Vx=10,Rpm=1300,Load=.5f};
             var scratch=new float[2048];
-            var spare=new MixBus(m.sampleRate,4207);
-            spare.state.master=.9f;spare.state.engineOn=1;spare.state.rpm=3000;spare.state.speed=20;spare.state.rain=1;spare.state.rainNear=1;
-            spare.state.roofRain=1;spare.state.crickets=1;spare.state.leaves=1;spare.state.murmur=1;spare.state.skid=1;
-            spare.air.Sing(1,.05f,0,1,.5f);
-            spare.Render(scratch,2);
+            var spare=new MixBus(m.sampleRate,4207){town=test.mix};
+            spare.state.master=.9f;
+            for(int i=0;i<60;i++){test.Update(.016f);spare.Render(scratch,2);}
+            long before=GC.GetAllocatedBytesForCurrentThread();
+            for(int i=0;i<600;i++){Listen(.016f);TownAudioDrive(.016f);}
+            long mainBytes=GC.GetAllocatedBytesForCurrentThread()-before;
             before=GC.GetAllocatedBytesForCurrentThread();
             long start=Stopwatch.GetTimestamp();
-            for(int i=0;i<400;i++){if(i%20==0)spare.air.Sing(i/20%9,.05f,0,1,.5f);spare.Render(scratch,2);}
+            for(int i=0;i<400;i++){test.Update(1024f/m.sampleRate);spare.Render(scratch,2);}
             double heavy=(Stopwatch.GetTimestamp()-start)*toUs/400;
             long audioBytes=GC.GetAllocatedBytesForCurrentThread()-before;
-            UnityEngine.Debug.Log(FormattableString.Invariant($"AMHERST audio probe allocation main 600 calls {mainBytes} bytes, render 400 buffers {audioBytes} bytes; all layers at once {heavy:F0} us per 1024 frames ({100*heavy/(1024e6/m.sampleRate):F1} percent)"));
+            UnityEngine.Debug.Log(FormattableString.Invariant($"AMHERST audio probe main 600 calls {mainBytes} bytes, town update and render 400 buffers {audioBytes} bytes, {heavy:F0} us per 1024 frames; four towers, thunder and shop bells passed"));
+            Require(mainBytes==0&&audioBytes==0&&spare.nans==0,"town audio allocation or sample fault");
             AudioProbeEngineChecks(m.sampleRate);
             UnityEngine.Debug.Log("AMHERST audio probe passed");
         }
@@ -413,6 +446,9 @@ namespace Amherst
             castHeld.Clear();
             yield return null;
             int count=m.tapCount;
+            Require(count>0,"empty recording "+name);
+            for(int i=0;i<count;i++)peak23=Mathf.Max(peak23,Mathf.Abs(probeTap[i]));
+            scenes23++;
             using(var file=new BinaryWriter(File.Create(Path.Combine(TestFolder,name+".wav")))){
                 file.Write(Encoding.ASCII.GetBytes("RIFF"));file.Write(36+count*2);file.Write(Encoding.ASCII.GetBytes("WAVEfmt "));
                 file.Write(16);file.Write((short)1);file.Write((short)2);file.Write(m.sampleRate);file.Write(m.sampleRate*4);file.Write((short)4);file.Write((short)16);

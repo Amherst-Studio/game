@@ -189,7 +189,7 @@ namespace Amherst
             if(folkReady){
                 for(int i=0;i<folks.Length;i++){
                     var f=folks[i];
-                    if(f.alive&&f.id!=victim&&f.rag==null&&(f.map-at).sqrMagnitude<near)return true;
+                    if(f.alive&&f.id!=victim&&f.rag==null&&(f.map-at).sqrMagnitude<near&&Street13Line(f.map,at))return true;
                 }
                 return false;
             }

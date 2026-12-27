@@ -114,6 +114,28 @@ namespace Amherst
             if(top.Count>9)top.RemoveRange(9,top.Count-9);
             Debug.Log(FormattableString.Invariant($"AMHERST arrivals {at:F2}s objects {many} shapes {shapes} triangles {triangles}: ")+string.Join(", ",top));
         }
+        // -blurProbe: full throttle down the longest straight road; at rising speeds the same view with and without motion blur.
+        IEnumerator Gfx15BlurProbe(){
+            Directory.CreateDirectory(TestFolder);
+            mute=true;Gfx15Target();FindStraight();
+            Valley.RequestHour(15,true);Valley.RequestWeather(0,true);
+            yield return OnRoad(0);
+            yield return Settle(90);
+            Debug.Log($"AMHERST blur probe standing: active {gfx15Blur.active}");
+            testLine=probeLine;testVertex=0;testThrottle=true;testPace=60;
+            float began=Time.time;
+            foreach(int target in new[]{10,18,26,34,42}){
+                while(speed<target&&Time.time-began<40)yield return null;
+                if(speed<target)break;
+                for(int kind=1;kind>=0;kind--){
+                    gfx15.blur=kind;for(int i=0;i<12;i++)yield return null;
+                    Debug.Log(FormattableString.Invariant($"AMHERST blur probe {speed*2.23694f:F0} mph, blur {kind}: active {gfx15Blur.active}, intensity {gfx15Blur.intensity.value:F3}, frame {Time.unscaledDeltaTime*1000:F1} ms"));
+                    yield return Gfx15Picture($"speed{target}-{(kind==1?"blur":"plain")}");
+                }
+                gfx15.blur=1;
+            }
+            testThrottle=false;testPace=14.5f;castHeld.Clear();
+        }
         IEnumerator Gfx15Drive(){
             Directory.CreateDirectory(TestFolder);
             mute=true;Gfx15Uncap();Gfx15Target();
