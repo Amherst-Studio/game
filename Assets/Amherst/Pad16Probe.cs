@@ -120,11 +120,13 @@ namespace Amherst
             yield return Pad16WaitSec(.3f);
             Pad16Line(pad16WheelUsed==used,"wheel released in the middle",pad16WheelUsed,used);
 
-            bool view=game.Pad16OnFootView;
-            yield return Pad16WheelAt(Pad16Aim(2,8,false),.35f);
-            yield return Pad16WaitSec(.25f);
-            Pad16Line(game.Pad16OnFootView!=view,"camera view",view?1:0,game.Pad16OnFootView?1:0);
-            if(game.Pad16OnFootView!=view){yield return Pad16WheelAt(Pad16Aim(2,8,false),.35f);yield return Pad16WaitSec(.2f);}
+            int view=game.View33;
+            for(int press=1;press<=4;press++){
+                yield return Pad16WheelAt(Pad16Aim(2,8,false),.35f);
+                yield return Pad16WaitSec(.25f);
+                int expected=(view+press)%4;
+                Pad16Line(game.View33==expected,"camera view "+press,game.View33,expected);
+            }
 
             yield return Pad16WheelAt(Pad16Aim(1,8,false),.35f);
             yield return Pad16WaitSec(.3f);
@@ -814,7 +816,8 @@ namespace Amherst
                 game.Window16Close();
                 yield return null;yield return null;
                 side.Pad16Slow(game);
-                Pad16Line(Time.timeScale<.5f,how+" the stunt slows the clock",Time.timeScale,.32f);
+                Pad16Line(session?Mathf.Approximately(Time.timeScale,1):Time.timeScale<.5f,
+                    how+(session?" the stunt keeps full speed":" the stunt slows the clock"),Time.timeScale,session?1:.32f);
                 game.Window16Open(null);
                 yield return null;yield return null;
                 // Alone, a window also stops the world (LateUpdate in Handling.cs); in a session it runs on.
