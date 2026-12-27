@@ -11,8 +11,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const byte C16Talk=0,C16Shot=1,C16Begin=2,C16Retry=3,C16Quit=4,C16Answer=5,C16Air=6;
-        const byte C16Answered=100;
+        const byte C16Talk=0,C16Shot=1,C16Begin=2,C16Retry=3,C16Quit=4,C16Answer=5,C16Air=6,C16Paid=7;
+        const byte C16Answered=100,C16NotTaken=101;
 
         int coop16Subject;                                 // whose answers the engine is getting
         readonly int[] coop16Carrier=new int[A13.Book.MaxActors];
@@ -26,6 +26,7 @@ namespace Amherst
 
         void Coop16MissionBegin(){
             coop16Subject=0;coop16Talker=coop16Shooter=-1;coop16MissionHeard=false;
+            Heist29Reset();
             for(int k=0;k<coop16Carrier.Length;k++){coop16Carrier[k]=0;if(coop16ActorTracks[k]==null)coop16ActorTracks[k]=new Coop16Track();coop16ActorTracks[k].Clear();coop16ActorFlags[k]=0;}
             coop16Stays=Coop16Stays;
             coop16OwnSave=null;
@@ -38,6 +39,7 @@ namespace Amherst
         }
         void Coop16MissionEnd(bool guest){
             coop16Subject=0;
+            Heist29Reset();
             for(int k=0;k<coop16Carrier.Length;k++)coop16Carrier[k]=0;
             if(!guest||missions13==null)return;
             Coop16ClearMission();
@@ -117,7 +119,7 @@ namespace Amherst
                     if(missions13Actors[c.Actor].aboard&&coop16Carrier[c.Actor]==id)score+=40000;
                     else if(!missions13Actors[c.Actor].aboard){far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;}
                     break;
-                case A13.Is.Near:case A13.Is.Talk:far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;break;
+                case A13.Is.Near:case A13.Is.Talk:case A13.Is.Posts:far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;break;
                 case A13.Is.Photo:if(c.Actor>=0){far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;}break;
             }
             // "Drive and it is lost": judged on somebody who is walking, not on the other one in their car.
@@ -324,6 +326,7 @@ namespace Amherst
             if(missions13==null)return;
             int kind=r.Byte();
             if(kind==C16Answered){var chose=Coop16Text(r);if(r.Ok)Missions13Sign(chose);return;}
+            if(kind==C16NotTaken){Heist29Refund();return;}
             var e=new A13.Event{Kind=(A13.EventKind)kind,A=r.I32(),B=r.I32(),C=r.I32()};
             e.X=r.F32(-Coop16Edge,Coop16Edge);e.Y=r.F32(-Coop16Edge,Coop16Edge);e.Heading=r.F32();e.Seconds=r.F32();
             int activity=r.Byte();e.Text=Coop16Text(r);e.Who=Coop16Text(r);
@@ -450,6 +453,7 @@ namespace Amherst
                 case C16Retry:Missions13Retry();break;
                 // From the pause menu while it runs, or from the card after it was lost.
                 case C16Quit:if(missions13.State!=A13.State.Idle){missions13.Quit();Missions13Drain();}break;
+                case C16Paid:Heist29HearPay(from);break;
                 default:r.Ok=false;break;
             }
         }

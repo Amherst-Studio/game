@@ -92,17 +92,24 @@ namespace Amherst
             for(int i=0;i<=at;i++)if(steps[i].Sign!=null)missions13SignWords=steps[i].Sign;
             missions13MirrorOn=step.Mirror&&!Valley.Failed("mirror");
             if(step.Cargo>0){missions13Tossed=false;missions13CargoShown=0;}
-            int wanted=step.Wanted;
-            if(again)for(int i=at;i>=0&&wanted<0;i--)wanted=steps[i].Wanted;
+            int wanted=missions13.WantedNow(step);
+            if(again)for(int i=at;i>=0&&wanted<0;i--)wanted=missions13.WantedNow(steps[i]);
             if(wanted>=0&&!coop16Client&&!Valley.Failed("wanted")){
                 Missions13Heat(wanted);missions13HotStars=wanted>0;
             }
+            // "ease": at most so many stars from here on, never more than now.
+            if(step.Ease>=0&&!coop16Client&&!Valley.Failed("wanted")&&Missions13Stars13()>step.Ease){Missions13Heat(step.Ease);missions13HotStars=step.Ease>0;}
             if(step.Toss)Missions13Toss();
             if(step.Fire!=null&&!Valley.Failed("bang")&&Missions13SpotOf(step.Fire,out var fire))missions13Fires.Add((step.Fire,fire,70));
             if(step.Bang!=null&&!Valley.Failed("bang")&&Missions13SpotOf(step.Bang,out var bang))Missions13Bang(bang,true);
         }
         // The police, on whoever is doing the job: in co-op that may be a friend.
         int missions13HotGuest;
+        // The stars of whoever Missions13Heat would set them on.
+        int Missions13Stars13(){
+            int guest=coop16On?missions13HotGuest>0?missions13HotGuest:coop16Subject:0;
+            return guest>0?coop16Guests[guest].stars:StreetStars;
+        }
         void Missions13Heat(int stars){
             int guest=coop16On?missions13HotGuest>0?missions13HotGuest:coop16Subject:0;
             if(guest>0){

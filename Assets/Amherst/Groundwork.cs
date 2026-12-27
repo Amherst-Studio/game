@@ -49,10 +49,10 @@ namespace Amherst {
             // groundedge.bin ends with a 16 byte stamp.
             if(cursor!=source.Length&&cursor+16!=source.Length)throw new InvalidDataException("Incomplete ground index");
         }
-        internal bool Has(Vector2Int cell)=>directory.ContainsKey(cell)||Rally21.In(cell)!=null;
+        internal bool Has(Vector2Int cell)=>directory.ContainsKey(cell)||Rally21.In(cell)!=null||Heist29Page.Touches(cell);
         // Tile worker: inflate into the loaned buffer. The directory is read only.
         internal byte[] Read(Vector2Int cell,byte[] reuse){
-            if(!directory.TryGetValue(cell,out var page))return Rally21Page.Blank(cell,reuse)??Factions28Page.Blank(cell,reuse);
+            if(!directory.TryGetValue(cell,out var page))return Rally21Page.Blank(cell,reuse)??Factions28Page.Blank(cell,reuse)??Heist29Page.Blank(cell,reuse);
             var buffer=reuse??new byte[Aprons.Bytes];
             using var file=File.OpenRead(path);
             file.Seek(page.pos,SeekOrigin.Begin);

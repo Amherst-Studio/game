@@ -15,6 +15,8 @@ namespace Amherst
     {
         // Another system owns the wallet. It implements this in its own file.
         partial void Missions13Pay(int dollars,string why);
+        // The heists' test files implement these (Heist29Probe, Heist29Crew, Heist29LotCheck).
+        partial void Heist29ProbeBegin();partial void Heist29CrewBegin();partial void Heist29LotCheckBegin();
 
         const Key missions13ListKey=Key.I;
         static readonly Key[] missions13Digits={Key.Digit1,Key.Digit2,Key.Digit3,Key.Digit4};
@@ -51,10 +53,12 @@ namespace Amherst
             Missions13FindStarts();
             Missions13ActorsStart();
             Missions13HudStart();
+            Heist29Start();Heist29LotStart();
             missions13Hour=Valley.Hour;missions13Fresh=true;
             int offered=0;for(int i=0;i<missions13Book.Activities.Length;i++)if(Missions13Offered(i))offered++;
             Debug.Log($"AMHERST errands ready: {missions13Book.Activities.Length} activities, {offered} offered, {missions13Book.Places.Count} places, {missions13Book.People.Count} people");
             Missions13ProbeStart();
+            Heist29ProbeBegin();Heist29CrewBegin();Heist29LotCheckBegin();
         }
         bool Missions13Offered(int i){
             foreach(var need in missions13Book.Activities[i].Needs)if(!missions13.Can.Contains(need))return false;
@@ -138,10 +142,12 @@ namespace Amherst
             }
             Missions13Sense(dt);
             Coop16Fill(e);
+            Heist29Sense();
             Missions13Report();
             e.Step(dt);
             Missions13Drain();
             Missions13ActorsTick(dt);
+            Heist29Tick(dt);
             Missions13World(dt);
             Missions13TricksTick(dt);
         }
@@ -164,7 +170,10 @@ namespace Amherst
         }
         // What the engine said, then the new orders.
         void Missions13Drain(){
-            while(missions13.Take(out var happened))Missions13Event(in happened);
+            while(missions13.Take(out var happened)){
+                if(happened.Kind==A13.EventKind.Say)happened.Text=Heist29Words(happened.Text);      // so guests get the finished words
+                Missions13Event(in happened);
+            }
             for(int k=0;k<missions13.CastCount;k++)
                 if(missions13Serial[k]!=missions13.Cast[k].Serial){
                     missions13Serial[k]=missions13.Cast[k].Serial;
@@ -230,6 +239,7 @@ namespace Amherst
             if(e.Question!=null){
                 for(int n=0;n<e.Question.Options.Length&&n<4;n++)if(Missions13Digit(n))e.In.Answer=n;
             }
+            if(Heist29Press())return;
             if(!Tap(Key.E))return;
             if(missions13Near>=0){if(!window16&&!(Missions13Turned(missions13Near)&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
             else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;}
@@ -317,6 +327,7 @@ namespace Amherst
         partial void MissionsReset(){
             if(missions13==null)return;
             missions13Fresh=true;missions13RouteDirty=true;
+            Heist29Reset();
         }
         partial void MissionsDispose(){
             if(missions13==null)return;
@@ -324,6 +335,7 @@ namespace Amherst
             Missions13TricksDispose();
             Missions13ActorsDispose();
             Missions13HudDispose();
+            Heist29LotDispose();Heist29Dispose();
             if(missions13PaceTaken){dayRate=testing?0:HoursPerSecond;missions13PaceTaken=false;}
             missions13=null;missions13Book=null;
         }

@@ -124,6 +124,7 @@ namespace Amherst
 
         bool WildClear22(Tile tile, Vector2 p, float r, bool pavement = false, int crossRoad = -1, Vector2? ownTree = null)
         {
+            if (!Heist29Page.Clear(p)) return false;
             if (Cell(p) != tile.cell || tile.pixels == null || WildBank22(tile, p) > -1.5f || tile.At(p).a == 21) return false;
             int paving = town.Paving(p);
             var road = data.Nearest(tile, p);

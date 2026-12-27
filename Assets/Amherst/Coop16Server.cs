@@ -202,10 +202,12 @@ namespace Amherst
             w.Clock=missions13Day*24.0+hour;w.Weather=weather;
             w.Answer=coop16ServerAnswer;coop16ServerAnswer=-1;
             Coop16Fill(e);
+            Heist29Sense();
             Missions13Report();
             e.Step(dt);
             Missions13Drain();
             Missions13ActorsTick(dt);
+            Heist29Tick(dt);
             Missions13World(dt);
         }
         void Coop16ServerSend(){

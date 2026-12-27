@@ -255,6 +255,7 @@ namespace Amherst
         void Answer14(){
             voice14?.Ringback(false);
             if(!friend14.Awake(Valley.Hour)){Line14(L=>L.asleep);Finish14(2.8f);wished14=false;return;}
+            if(Heist29NoRide is string no){callLine14=no;Finish14(4);wished14=false;return;}
             if(!walking&&!aboard14){Line14(L=>L.inCar);Finish14(4);wished14=false;return;}
             if(wished14){Agree14();return;}
             bool late=Valley.Hour<5.5f||Valley.Hour>22.5f;
@@ -322,6 +323,8 @@ namespace Amherst
             if(voice14!=null)voice14.master=Valley.Muted?0:.9f;
             lift14=Mathf.MoveTowards(lift14,up14?1:0,dt*4.2f);
             bannerTime14+=dt;sayTime14+=dt;
+            // A heist he stays out of: a car on the way is called off, and whoever sits in it is let out.
+            if(Heist29NoRide!=null){if(ride14.state==Ride14.OnTheWay||ride14.state==Ride14.Waiting)CallOff14();else if(Riding14)LetOut14();}
             CarTick14(dt);
             var facts=new Ride14Machine.Facts{standing=stand14&&!pending14&&!roam14&&rideCar14!=null&&rideCar14.crash8==0,
                 gone=rideCar14==null,broken=rideCar14!=null&&rideCar14.crash8!=0&&crash8Cars[rideCar14.crash8-1].wreck};

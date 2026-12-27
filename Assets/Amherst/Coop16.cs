@@ -234,6 +234,7 @@ namespace Amherst
             var g=coop16Guests[id];
             Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));
             Factions28Left(id);
+            Heist29Left(id);
             Coop16Forget(id);coop16RosterClock=0;
         }
         Net16Writer Coop16Begin16(byte kind){var w=coop16Out.Reset();w.Byte(kind);return w;}

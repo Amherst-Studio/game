@@ -569,6 +569,7 @@ namespace Amherst
             Load13.End(Load13.SolidFaces,t21);
             Lots10Solid(w,key,into);
             Hoops21Poles(w,key,into);
+            Heist29Poles(w,key,into);
             void Drawn(){
                 Solid8Segments(w,into,Solid8Source.Mesh,faces,solid);
                 if(baked!=null)Solid8Segments(w,into,Solid8Source.Mesh,baked,solid);
@@ -737,7 +738,7 @@ namespace Amherst
                     long t=Load13.Begin(),at=Stopwatch.GetTimestamp();
                     next.work.GetAwaiter().GetResult();
                     var rest=new Solid8World(solid8.broken);
-                    town.Lots10Solid(rest,key,next);town.Hoops21Poles(rest,key,next);
+                    town.Lots10Solid(rest,key,next);town.Hoops21Poles(rest,key,next);town.Heist29Poles(rest,key,next);
                     solid8.Publish(key,next);
                     Load13.End(Load13.SolidCell,t);
                     Solid8Built(at);
