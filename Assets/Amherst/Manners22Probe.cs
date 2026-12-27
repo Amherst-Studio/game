@@ -139,6 +139,20 @@ namespace Amherst
             double mean=ticks22*1000.0/System.Diagnostics.Stopwatch.Frequency/frames;
             Check22(Living && count>frames && ticks22>0 && mean<.2,$"main thread {mean:F4} ms/frame incl. submissions, {count/(float)frames:F1} cars, {frames} frames");
             Check22(bytes22==0,"thread allocation in measured hooks "+bytes22+" B");
+            // Ten seconds more at a time until somebody has turned and straightened out again.
+            for(int f=0;f<3600 && (cancels==0 || lamps==0);f++){
+                yield return null;
+                lamps+=drawnSignals22;
+                foreach(var c in traffic){
+                    if(c.ride14 || c.crash8!=0)continue;
+                    if(c.planned && !c.curving && c.exit!=null && c.turnKind!=0 && c.manners22.blink==c.turnKind)pending[c.uid]=c.turnKind;
+                    if(c.curving && c.turnKind!=0 && turning.Add(c.uid)){
+                        entries++;
+                        if(!pending.TryGetValue(c.uid,out int kind) || kind!=c.turnKind || c.manners22.blink!=kind)missed++;
+                    }
+                    if(!c.curving && c.manners22.blink==0 && turning.Remove(c.uid)){pending.Remove(c.uid);cancels++;}
+                }
+            }
             Check22(entries>0 && missed==0 && cancels>0,$"signalled before turn {entries-missed}/{entries}, cancelled {cancels}");
             Check22(brakes>0 && (Valley.Headless || lamps>0),$"braking samples {brakes}, amber lenses {lamps}");
             yield return Picture22("downtown",player,new Vector2(7,17),9);
@@ -241,7 +255,9 @@ namespace Amherst
             Valley.RequestWeather(0,true);Valley.RequestHour(8,true);
             yield return Settle(6);
             // The Main Street shelter used by StreetLife. Arrive 30 m upstream.
-            var pole=new Vector2(625.6877f,1590.8817f);
+            var old=new Vector2(625.6877f,1590.8817f);var pole=old;
+            float near=60*60;                   // where the shelter stands since the street has its real width
+            foreach(var s in lifeStops)if((s.pole-old).sqrMagnitude<near){near=(s.pole-old).sqrMagnitude;pole=s.pole;}
             Place(pole+new Vector2(-12,-20),0);
             yield return Settle(40);
             EmptyRoad22();
@@ -250,6 +266,10 @@ namespace Amherst
             var f=(road.points[22]-road.points[21]).normalized;
             var bus=Fixture22(road,22,Vector2.Dot(pole-road.points[21],f)-30,Job22.Bus,8);
             if(bus==null){Check22(false,"shuttle fixture");yield break;}
+            {
+                var d=pole-bus.lane;
+                Debug.Log($"PROBE INFO manners22 stop {pole} (was {old}), along {Vector2.Dot(d,bus.forward):F1}, across {Vector2.Dot(d,Right22(bus.forward)):F1}, walk kind {folkWalks.Kind(pole)}, to the junction {(bus.planned?ToNode(bus):-1):F1}");
+            }
             int boarded=mannersBoarded22,alighted=mannersAlighted22;
             // Limit the test to a real stop with one clear, occupied waiting
             // place, even if the crowd governor left this side of the road empty.
@@ -257,7 +277,7 @@ namespace Amherst
                 bool waiting=false;
                 foreach(var person in folks)if(person.alive && person.act==Doing.Bus &&
                     (person.map-pole).sqrMagnitude<30)waiting=true;
-                var spot=new Vector2(624.2651f,1591.3703f);
+                var spot=pole+new Vector2(-1.4226f,.4886f);
                 if(!waiting && StreetRoom(spot) && !StreetTaken(spot,.7f)){
                     int seat=StreetNewAt(spot,Heading(-Right22(f)));
                     if(seat>=0){

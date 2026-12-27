@@ -270,9 +270,10 @@ namespace Amherst
             if(!mannersLive22 || c.duty22!=Duty22.None)return;
             long mark=StartCost22();
             ref var m=ref c.manners22;
-            // Ease into the new cap. Nothing here raises a signal, junction, crash,
+            // Ease into the new cap, at least as hard as the gentle stop behind a blocked lane (3 m/s2) asks for.
+            // Nothing here raises a signal, junction, crash,
             // walker or queue limit, or overrides a pre-existing hard stop.
-            float rate=m.move==Move22.Lane?2.4f:m.move==Move22.Pass?4:3.6f;
+            float rate=m.move==Move22.Lane?3.4f:m.move==Move22.Pass?4:3.6f;
             desired=Mathf.Min(desired,Mathf.Max(m.cap,c.speed-dt*rate));
             if(c.blockedFor>0 && c.hornIn<=0 && !m.asked &&
                 c.blockedFor+dt>=(m.driver==Driver22.Hurried?1.25f:m.driver==Driver22.Student?2.1f:3.1f))
