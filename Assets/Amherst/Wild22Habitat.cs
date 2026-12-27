@@ -177,13 +177,18 @@ namespace Amherst
             // The hand-built gallery on Cherry Lane has its own deck in
             // Homecoming, outside the record-house floor triangles.
             var gallery = new Vector2(663.777f, -1021.94f);
+            // Something stands on the middle of it, so look along the boards too.
             if (attempt == 0 && Cell(gallery) == tile.cell)
             {
-                float h = data.Height(gallery) + FrontDeck(gallery);
-                if (FrontDeck(gallery) > .14f && !town.KerbsideBarrier(gallery, .3f) &&
-                    !WildWall22(gallery, .3f) && !WildObstruction22(gallery, .3f, h, .58f))
+                Vector2 along = new Vector2(-.958f, -.2865f), outward = new Vector2(.2865f, -.958f);
+                for (int k = 0; k < 27; k++)
                 {
-                    site = new WildSite22 { a = gallery, b = gallery + new Vector2(.2865f, -.958f), deck = h };
+                    int step = k / 3, row = k % 3;
+                    var p = gallery + along * (((step + 1) / 2) * (step % 2 == 0 ? 1 : -1) * .8f) +
+                        outward * (row == 0 ? 0 : row == 1 ? -.6f : .5f);
+                    float rise = FrontDeck(p), h = data.Height(p) + rise;
+                    if (rise <= .14f || town.KerbsideBarrier(p, .3f) || WildWall22(p, .3f) || WildObstruction22(p, .3f, h, .58f)) continue;
+                    site = new WildSite22 { a = p, b = p + outward, deck = h };
                     return true;
                 }
             }

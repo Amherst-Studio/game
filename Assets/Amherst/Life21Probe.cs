@@ -449,6 +449,12 @@ namespace Amherst
                         if(!triggered){
                             string wrecks="";
                             foreach(var c in traffic)if(c.crash8!=0||c.life21!=0)wrecks+=FormattableString.Invariant($" [{Vector2.Dot(c.lane-middle,dir):F1} along, {Vector2.Dot(c.lane-middle,Life21Right(dir)):F1} right, body {c.crash8!=0}, life {c.life21}]");
+                            if(rideCar14!=null)foreach(var c in traffic){
+                                var rel=c.lane-rideCar14.lane;
+                                float ahead=Vector2.Dot(rel,dir),side=Vector2.Dot(rel,Life21Right(dir));
+                                if(c!=rideCar14&&ahead>0&&ahead<25&&Mathf.Abs(side)<4)Debug.Log(FormattableString.Invariant(
+                                    $"PROBE INFO ahead of ride: car {c.uid} {ahead:F1} m, {side:F1} right, facing {Vector2.Dot(c.forward,dir):F2}, speed {c.speed:F1}, stuck {c.stuck:F0} s, body {c.crash8!=0}, life {c.life21}, passing {c.crash8Past}"));
+                            }
                             Debug.Log(rideCar14==null?"PROBE INFO ride car gone":FormattableString.Invariant($"PROBE INFO ride car {Vector2.Dot(rideCar14.lane-middle,dir):F1} along, speed {rideCar14.speed:F1}, stuck {rideCar14.stuck:F0} s, halt '{halt14}', passing {rideCar14.crash8Past}, same car {rideCar14.uid==uid}, wanted {ride14.Wanted}; wrecks{wrecks}; want {rideCar14.crash8Want:F2} swerve {rideCar14.crash8Swerve:F2} hold {rideCar14.holdFor:F1} blocked {block14:F0} s: {stuckWhy14} ")+Held16(rideCar14));
                         }
                         a.Check(triggered,$"ride passed crash site without cancellation after {travel:F1}s");
@@ -460,7 +466,8 @@ namespace Amherst
                         break;
                 }
                 float age=0;
-                while(age<15&&Life21On){
+                // Watch 5 s, back to the cars 20 s and away 12 s, after up to 8 s lying down.
+                while(age<60&&Life21On){
                     yield return null;age+=ride19Dt;
                     if(life21Stage==Life21Stage.Idle){
                         bool busy=false;
@@ -553,6 +560,8 @@ namespace Amherst
             Pose(1);
             FolkReset();
             yield return Settle(20);
+            // The walk raster comes a slice a frame: a pavement search right now would find none.
+            FolkCells(FolkEye,true);
         }
         IEnumerator Life21DisputeRuns(){
             var audit=life21Audit;

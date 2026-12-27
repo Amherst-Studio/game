@@ -176,6 +176,8 @@ namespace Amherst
                 if(!complete)Life21DisputeDrop();
                 life21Ticket=-1;
             }
+            if(life21ProbeMode&&next==Life21Stage.Back)Debug.Log(System.FormattableString.Invariant(
+                $"LIFE21 back from {life21Stage} at {life21Time:F1} s, drivers at step {life21Pair[0].way}/{life21Pair[1].way}"));
             life21Stage=next;life21Time=0;life21Frame=0;
             if(next==Life21Stage.Talk){life21Turn=0;life21Talker=life21Cause=="tourist"?1:0;}
             if(next==Life21Stage.Approach)life21InterruptedAt=-1;
@@ -397,7 +399,8 @@ namespace Amherst
             if(d.way==0){d.way++;Life21Go(d.actor,d.kerb,1.65f,true);return false;}
             if(d.way==1){d.way++;Life21Go(d.actor,d.gate,1.65f,true);return false;}
             if(d.way==2){d.way++;Life21Go(d.actor,d.spot,1.65f,true);return false;}
-            if((f.map-d.spot).sqrMagnitude>.36f)return false;
+            // One stopped just short stands there for good (Life21Move gives up the step): pavement near the cars will do.
+            if((f.map-d.spot).sqrMagnitude>.36f&&(folkWalks.Kind(f.map)!=FolkWalks.Walk||(f.map-life21At).sqrMagnitude>49))return false;
             life21Cast[d.actor].road=f.life21Road=false;
             Life21Face(d.actor,life21At);Life21Pose_(d.actor,Life21Pose.Look);
             return true;

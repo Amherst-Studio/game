@@ -139,6 +139,7 @@ namespace Amherst
         int TalkTarget22(float now)
         {
             if ((Feet13 ? Move10Busy || Move10Limp || street13Swing>=0 : Mathf.Abs(Pace13)>1.5f)
+                || heat21Prompt!=0 || heat21Give!=0   // the give-up bar (Heat21Hud.cs) sits where this panel would
                 || current22.scene!=null && current22.Exchange) return -1;
             int target=-1;
             float best=float.MaxValue;
