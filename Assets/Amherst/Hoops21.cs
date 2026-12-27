@@ -77,7 +77,7 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         // Our own poles stop the walker and the car (called at the end of Solid8Gather).
-        void Hoops21Poles(Solid8World w,Vector2Int key,Solid8World.CellShapes into){
+        internal void Hoops21Poles(Solid8World w,Vector2Int key,Solid8World.CellShapes into){
             var host=Hoops21Host.hoops21Live;
             if(host==null||host.hoops21Fault||host.hoops21Places==null)return;
             foreach(var p in host.hoops21Places){

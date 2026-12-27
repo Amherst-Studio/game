@@ -8,9 +8,10 @@ namespace Amherst
     // campuses (which have no sidewalk survey), the narrow campus drives.
     // Building footprints are cut out. The height above the terrain is kept, so
     // forty people never have to scan sidewalk triangles.
-    internal sealed class FolkWalks
+    internal sealed partial class FolkWalks
     {
         public const int Side=288;
+        static readonly bool Streets=!Valley.Off("streetlife");
         public const byte None=0,Walk=1,Drive=2;
         public sealed class Cell {
             public Vector2Int key;
@@ -116,33 +117,38 @@ namespace Amherst
             var key=cell.key;
             Vector2 origin=WorldData.Origin(key);
             var tile=town.Tile(origin+Vector2.one*72);
-            System.Array.Clear(cell.kind,0,cell.kind.Length);
-            System.Array.Clear(cell.lift,0,cell.lift.Length);
-            var surveys=Surveys(cell,origin,tile,data);
-            while(surveys.MoveNext())yield return null;
-            var pond=PondWalks(key);
-            if(pond!=null)for(int k=0;k+2<pond.Count;k+=3){
-                Triangle(cell,origin,data,pond[k],pond[k+1],pond[k+2]);
-                if((k&31)==0&&Spent13)yield return null;
-            }
-            var steps=Campus10.Walks(data,key,campus10Steps);
-            for(int k=0;k+2<steps.Count;k+=3){
-                Triangle(cell,origin,data,steps[k],steps[k+1],steps[k+2]);
-                if((k&31)==0&&Spent13)yield return null;
-            }
-            for(int n=0;n<9;n++){
-                var near=key+new Vector2Int(n%3-1,n/3-1);
-                var tris=town.WalkTriangles(near);
-                for(int k=0;tris!=null&&k+2<tris.Count;k+=3){
-                    Triangle(cell,origin,data,tris[k],tris[k+1],tris[k+2]);
-                    // Asked for again after a pause: the neighbour may have gone.
-                    if((k&31)==0&&Spent13){yield return null;tris=town.WalkTriangles(near);}
+            if(Burst21.On){                        // on the other cores (Burst21Crowd.cs)
+                var quick=Build21(cell,town,data,tile,origin);
+                while(quick.MoveNext())yield return null;
+            }else{
+                System.Array.Clear(cell.kind,0,cell.kind.Length);
+                System.Array.Clear(cell.lift,0,cell.lift.Length);
+                var surveys=Surveys(cell,origin,tile,data);
+                while(surveys.MoveNext())yield return null;
+                var pond=PondWalks(key);
+                if(pond!=null)for(int k=0;k+2<pond.Count;k+=3){
+                    Triangle(cell,origin,data,pond[k],pond[k+1],pond[k+2]);
+                    if((k&31)==0&&Spent13)yield return null;
                 }
-                if(Spent13)yield return null;
+                var steps=Campus10.Walks(data,key,campus10Steps);
+                for(int k=0;k+2<steps.Count;k+=3){
+                    Triangle(cell,origin,data,steps[k],steps[k+1],steps[k+2]);
+                    if((k&31)==0&&Spent13)yield return null;
+                }
+                for(int n=0;n<9;n++){
+                    var near=key+new Vector2Int(n%3-1,n/3-1);
+                    var tris=town.WalkTriangles(near);
+                    for(int k=0;tris!=null&&k+2<tris.Count;k+=3){
+                        Triangle(cell,origin,data,tris[k],tris[k+1],tris[k+2]);
+                        // Asked for again after a pause: the neighbour may have gone.
+                        if((k&31)==0&&Spent13){yield return null;tris=town.WalkTriangles(near);}
+                    }
+                    if(Spent13)yield return null;
+                }
+                // Cutting out buildings and walking the big shop fronts took up to 180 ms at the malls.
+                var buildings=Buildings(cell,origin,town);
+                while(buildings.MoveNext())yield return null;
             }
-            // Cutting out buildings and walking the big shop fronts took up to 180 ms at the malls.
-            var buildings=Buildings(cell,origin,town);
-            while(buildings.MoveNext())yield return null;
             cell.spots.Clear();
             for(int y=1;y<Side;y+=3)for(int x=1;x<Side;x+=3)
                 if(cell.kind[y*Side+x]!=None)cell.spots.Add(origin+new Vector2(x+.5f,y+.5f)*.5f);
@@ -186,7 +192,7 @@ namespace Amherst
             bool campus=district==Valley.District.Campus||district==Valley.District.College;
             // The plaza has no sidewalk survey either: the service drives between
             // the shops serve, edge and verge only, like the campus ones.
-            if(!Valley.Off("streetlife")&&district==Valley.District.Commercial)campus=true;
+            if(Streets&&district==Valley.District.Commercial)campus=true;
             if(!campus||tile.roadIds==null)yield break;
             bool verge=!Valley.Has("-noFolkVerge");
             foreach(int id in tile.roadIds){
@@ -211,7 +217,7 @@ namespace Amherst
                     Capsule(cell,origin,road.points[s-1],road.points[s],Mathf.Max(half-.35f,half*.7f),true);
                 }
             }
-            if(Valley.Off("streetlife"))yield break;
+            if(!Streets)yield break;
             var walks=KeepToWalks(cell);
             while(walks.MoveNext())yield return null;
         }
@@ -242,7 +248,7 @@ namespace Amherst
         bool whole13;
         bool Spent13=>slice13&&!whole13&&Time.realtimeSinceStartupAsDouble-sliceStart>.0015;
         System.Collections.IEnumerator Buildings(Cell cell,Vector2 origin,Neighborhood town){
-            if(!Valley.Off("streetlife")&&game.DistrictOf(origin+Vector2.one*72)==Valley.District.Commercial){
+            if(Streets&&game.DistrictOf(origin+Vector2.one*72)==Valley.District.Commercial){
                 var fronts=Storefronts(cell,origin,town);
                 while(fronts.MoveNext())yield return null;
             }
