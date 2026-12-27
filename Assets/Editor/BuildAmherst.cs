@@ -47,6 +47,27 @@ public static class BuildAmherst {
         panel.screenMatchMode=PanelScreenMatchMode.Expand;
         EditorUtility.SetDirty(panel);
         AssetDatabase.SaveAssetIfDirty(panel);
+        I5bPreparePhonePanel(root,theme);
+    }
+
+    static void I5bPreparePhonePanel(string root,ThemeStyleSheet theme){
+        if(!AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(root+"Phone14.uxml")
+            ||!AssetDatabase.LoadAssetAtPath<StyleSheet>(root+"Phone14Styles.uss"))
+            throw new BuildFailedException("Missing phone layout or styles in "+root);
+        string path=root+"Phone14Panel.asset";
+        var panel=AssetDatabase.LoadAssetAtPath<PanelSettings>(path);
+        if(!panel){
+            panel=ScriptableObject.CreateInstance<PanelSettings>();
+            AssetDatabase.CreateAsset(panel,path);
+        }
+        panel.themeStyleSheet=theme;
+        panel.scaleMode=PanelScaleMode.ConstantPixelSize;
+        panel.scale=2;
+        panel.clearColor=true;
+        panel.colorClearValue=Color.clear;
+        panel.clearDepthStencil=true;
+        EditorUtility.SetDirty(panel);
+        AssetDatabase.SaveAssetIfDirty(panel);
     }
 
     internal static string[] Ready(){

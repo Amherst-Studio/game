@@ -1,0 +1,26 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="shade">
+        <ui:VisualElement name="skills" class="card">
+            <ui:VisualElement class="accent" />
+            <ui:Label text="Skills" class="title" />
+            <ui:Label name="summary" />
+            <ui:Label name="close-hint" class="hint" />
+            <ui:VisualElement class="rule" />
+            <ui:VisualElement name="skills-list" />
+            <ui:VisualElement name="daily" class="aside">
+                <ui:Label text="BEST OF THE DAY" class="caption" />
+                <ui:VisualElement name="records" />
+            </ui:VisualElement>
+            <ui:VisualElement name="goal" class="aside">
+                <ui:Label text="NEXT GOAL" class="caption" />
+                <ui:Label name="goal-title" />
+                <ui:ProgressBar name="goal-progress" low-value="0" high-value="1" />
+                <ui:Label name="goal-body" />
+                <ui:Label name="goal-hint" />
+            </ui:VisualElement>
+            <ui:VisualElement class="rule footer" />
+            <ui:Label name="decay" text="Titles every 20 pts   ·   Stamina &amp; strength fade after 3 idle days" />
+            <ui:Button name="close" text="CLOSE" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

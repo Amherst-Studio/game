@@ -1,0 +1,18 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="shade">
+        <ui:VisualElement class="card" name="book">
+            <ui:Label class="title" text="The long way home" />
+            <ui:Label class="hint" name="close" />
+            <ui:VisualElement name="trips" />
+            <ui:Label name="left-title" text="YOUR TRIPS" />
+            <ui:Label name="right-title" text="NEXT MEMORY" />
+            <ui:Label name="objective" />
+            <ui:Label name="copy" />
+            <ui:Button name="show-map" class="primary" text="SHOW ON MAP" />
+            <ui:Button name="roam" text="FREE ROAM" />
+            <ui:Label name="skips" />
+            <ui:Label name="totals" />
+            <ui:Button name="town" text="BACK TO TOWN" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

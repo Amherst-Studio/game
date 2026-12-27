@@ -247,10 +247,10 @@ namespace Amherst
             yield return Pad16WaitSec(.2f);
             Pad16Line(game.Pad16Pinned,"set pin",game.Pad16Page,moved);
 
-            pad16Focus.Pad16Cursor=new Vector2(80,90);
+            game.I5aFocusFinder();
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.25f);
-            Pad16Line(pad16Focus.pad16Keyboard,"on-screen keyboard",pad16Focus.pad16Keyboard?1:0,1);
+            Pad16Line(game.I5aKeyboardOpen,"on-screen keyboard",game.I5aKeyboardOpen?1:0,1);
             yield return Pad16Shot("keyboard");
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.08f);
@@ -265,8 +265,7 @@ namespace Amherst
             yield return Pad16Dpad(0,1);      // up from the top row wraps to the last one: OK
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.15f);
-            Pad16Line(!pad16Focus.pad16Keyboard,"keyboard OK is reachable",pad16Focus.pad16Keyboard?1:0,0);
-            if(pad16Focus.pad16Keyboard)pad16Focus.pad16Keyboard=false;
+            Pad16Line(!game.I5aKeyboardOpen,"keyboard OK is reachable",game.I5aKeyboardOpen?1:0,0);
             game.Pad16Typing=false;
             yield return Pad16View();
             yield return Pad16WaitSec(.3f);
@@ -710,15 +709,11 @@ namespace Amherst
             pad16Focus.Pad16Cursor=new Vector2(500,300);
             game.Pad16Page=31;
             yield return Pad16WaitSec(.3f);
-            yield return Pad16Tap(south:true);
-            yield return Pad16WaitSec(.2f);
-            Pad16Line(!pad16Focus.pad16Keyboard,"A with a stale map cursor opens no keyboard",pad16Focus.pad16Keyboard?1:0,0);
-            pad16Focus.pad16Keyboard=false;
-            yield return Pad16Seek("BACK");
+            Pad16Line(game.I2FocusedMenuButton=="coop-back","co-op BACK takes focus",game.Pad16Page,31);
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.3f);
-            Pad16Line(!pad16Focus.pad16Keyboard&&game.Pad16Page==3,"co-op BACK works",pad16Focus.pad16Keyboard?1:0,game.Pad16Page);
-            pad16Focus.pad16Keyboard=false;
+            Pad16Line(!game.I5aKeyboardOpen,"A with a stale map cursor opens no keyboard",game.I5aKeyboardOpen?1:0,0);
+            Pad16Line(!game.I5aKeyboardOpen&&game.Pad16Page==3,"co-op BACK works",game.I5aKeyboardOpen?1:0,game.Pad16Page);
         }
 
         // Numbered questions, asked while in the car, answered from the wheel.
@@ -1058,6 +1053,8 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal void I5aFocusFinder()=>i5aFinder.Focus();
+        internal bool I5aKeyboardOpen=>i5aEditing!=null;
         internal string I2FocusedMenuButton=>(i2Root?.panel?.focusController.focusedElement as UnityEngine.UIElements.Button)?.name;
         internal bool I2ProbeGraphics(){
             if(!I2GraphicsAvailable)return false;
