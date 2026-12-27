@@ -590,10 +590,36 @@ namespace Amherst
             yield return Coop28Both();
         }
 
+        IEnumerator Coop28Ride(bool guest){
+            yield return Coop28Both();
+            Coop16OnRoad(coop16Town+new Vector2(coop16Client?14:0,0),0);
+            Missions13StepOut();
+            yield return Coop16Wait(3);
+            string whose=guest?"the guest's":"the host's";
+            if(guest==coop16Client){
+                yield return Ask14(1);
+                yield return Wait14(()=>ride14.state==Ride14.Waiting||ride14.state==Ride14.Failed,260);
+                Coop16Check(ride14.state==Ride14.Waiting&&rideCar14!=null,whose+" ride arrives",ride14.state.ToString());
+                if(ride14.state==Ride14.Waiting){
+                    yield return GetIn14();
+                    var from=player;
+                    yield return Coop16Wait(12);
+                    Coop16Check(aboard14&&rideCar14!=null&&Vector2.Distance(from,player)>20,whose+" ride drives","metres "+Vector2.Distance(from,player).ToString("F0"));
+                }
+                if(up14)yield return Key14(PhoneKey14);
+            }
+            yield return Coop28Both();
+            Coop16Check(coop16On&&coop16.Peers[Coop16Other()].Bad==0,"still connected after "+whose+" ride","cars "+traffic.Count);
+            if(guest==coop16Client){Leave14();aboard14=false;ride14.Clear();ReleaseCamera();}
+        }
         IEnumerator Coop28Extra(){
             var e=missions13;
             int rides=missions13Book.Find("rides"),slice=missions13Book.Find("slice"),over=missions13Book.Find("overdue"),
                 couch=missions13Book.Find("couch"),hunt=missions13Book.Find("hunt");
+            // A friend fetches the guest, then the host: each in their own car, and nobody is dropped for it.
+            yield return Coop28Ride(true);
+            yield return Coop28Ride(false);
+            e=missions13;
             // Both ask for a different one in the same moment: one runs, the same on both.
             if(!coop16Client){Coop28Ready(rides);Missions13Unlock(slice);}
             yield return Coop28Both();
