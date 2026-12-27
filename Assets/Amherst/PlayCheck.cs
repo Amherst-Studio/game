@@ -134,15 +134,6 @@ namespace Amherst
             try{File.WriteAllBytes(Path.Combine(TestFolder,file),image.EncodeToPNG());}
             finally{Destroy(image);}
         }
-        Texture2D CaptureView(){
-            if(auditTarget==null)return ScreenCapture.CaptureScreenshotAsTexture();
-            var restore=RenderTexture.active;
-            var image=new Texture2D(auditTarget.width,auditTarget.height,TextureFormat.RGB24,false);
-            RenderTexture.active=auditTarget;
-            image.ReadPixels(new Rect(0,0,auditTarget.width,auditTarget.height),0,0,false);
-            RenderTexture.active=restore;
-            return image;
-        }
         IEnumerator Shot(string id){
             yield return new WaitForEndOfFrame();
             var image=CaptureView();
