@@ -88,7 +88,7 @@ namespace Amherst
         void CanopyDrift(in Site s){
             float d=Valley.CamDistance2(s.tree);
             if(d>68*68)return;
-            if(d<42*42&&drain>.02f)
+            if(drain>.02f)
                 Drip(s.tree,s.treeSeed,false,s.treeSeed<.5f?1:detail);
             float period=low?6.6f:3.8f;
             if(!Pulse(period,s.treeSeed*9))return;
@@ -252,9 +252,10 @@ namespace Amherst
             var p=Map(at);
             float h=at.y-data.Height(p);
             if(h<1.4f||h>13||phase*phase*4.9f>h)return;
+            float reach=roof?42:68;                       // a crown drips as far off as its leaves are seen
             var drop=at+Wind*((roof?.003f:.053f)*phase*phase)-Vector3.up*(4.9f*phase*phase);
             if(drop.y<data.Height(Map(drop)))return;
-            float fade=Ease(phase*10)*Ease((h-phase*phase*4.9f)*2)*Ease((42*42-Valley.CamDistance2(at))/800);
+            float fade=Ease(phase*10)*Ease((h-phase*phase*4.9f)*2)*Ease((reach*reach-Valley.CamDistance2(at))/800);
             Card(Bead,drop,right*.016f,Vector3.up*(.035f+.083f*phase),drain*.88f*fade*weight);
             if(roof)eaves++;else drips++;
         }

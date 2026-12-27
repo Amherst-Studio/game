@@ -273,7 +273,12 @@ namespace Amherst
             s.poolWide=Vector3.Cross(n,s.poolLong);
             if(!Fits(wet,s.poolLong*s.length)||!Fits(wet,-s.poolLong*s.length))s.length*=.6f;
             if(!Fits(wet,s.poolLong*s.length)||!Fits(wet,-s.poolLong*s.length)||
-                !Fits(wet,s.poolWide*s.width)||!Fits(wet,-s.poolWide*s.width))return;
+                !Fits(wet,s.poolWide*s.width)||!Fits(wet,-s.poolWide*s.width)){
+                // A crowned street falls away to both sides: a narrower pool lies on it.
+                s.width*=.6f;
+                if(!Fits(wet,s.poolLong*s.length)||!Fits(wet,-s.poolLong*s.length)||
+                    !Fits(wet,s.poolWide*s.width)||!Fits(wet,-s.poolWide*s.width))return;
+            }
             var left=(s.poolLong*s.length-s.poolWide*s.width)*.707107f;
             var rightEdge=(s.poolLong*s.length+s.poolWide*s.width)*.707107f;
             if(!Fits(wet,left)||!Fits(wet,-left)||!Fits(wet,rightEdge)||!Fits(wet,-rightEdge))return;

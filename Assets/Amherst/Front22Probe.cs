@@ -143,7 +143,7 @@ namespace Amherst {
                 Debug.Log("AMHERST front22 graphics, pictures and draw cost skipped for a headless run");
                 Application.Quit(frontFails22==0?0:3);yield break;
             }
-            page=0;cleanFrame=true;mute=true;
+            page=0;mute=true;          // not cleanFrame: that stops the world, and nothing would move
             long original=0,busyTicks=0,totalTicks=0,allocated=0;
             int busy=0,samples=0,peak=0;
             var end=new WaitForEndOfFrame();
