@@ -41,7 +41,7 @@ namespace Amherst
             Debug.Log(ok?$"PROBE PASS guns27 {what} ({numbers})":$"PROBE FAIL guns27 {what} {numbers}");
         }
         static IEnumerator Guns27Wait(float seconds){
-            for(float t=0;t<seconds;t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
+            for(float t=0;t<seconds;t+=Mathf.Min(.066f,Time.unscaledDeltaTime))yield return null;
         }
         // Nobody else about, no cars, no police, no stars.
         void Guns27Empty(){
@@ -92,6 +92,12 @@ namespace Amherst
             var right=new Vector2(-guns27Along.y,guns27Along.x);
             var eye=at+right*side+guns27Along*ahead;
             HoldCamera(data.World(eye,up),data.World(at,1.15f),fov);
+        }
+
+        // Down at something on the ground.
+        void Guns27Down(Vector2 at){
+            var right=new Vector2(-guns27Along.y,guns27Along.x);
+            HoldCamera(data.World(at+right*.6f-guns27Along*.8f,1.2f),data.World(at,.02f),35);
         }
 
         // -------------------------------------------------------- the devices
@@ -165,7 +171,7 @@ namespace Amherst
             var cop=Guns27Cop(0,player+guns27Along*1.9f);
             street13Bat=true;
             yield return Guns27Wait(.3f);
-            Guns27View(cop.map,3,-.4f,1.5f,35);
+            Guns27View(cop.map,-2.2f,.5f,1.3f,35);      // the right hip
             yield return Guns27Wait(.2f);
             yield return Guns27Picture("holster");
             ReleaseCamera();
@@ -187,14 +193,14 @@ namespace Amherst
             if(!dropped){       // picked up at once: lay one a few steps off for the picture
                 Guns27DropAt(player+guns27Along*5,Guns27OfficerRounds);
                 Vector2 shown=default;foreach(var d in guns27Drops)if(d.on)shown=d.map;
-                Guns27View(shown,1.1f,-.9f,1.3f,35);
+                Guns27Down(shown);
                 yield return Guns27Wait(.3f);
                 yield return Guns27Picture("ground");
                 ReleaseCamera();
                 for(int i=0;i<guns27Drops.Length;i++)guns27Drops[i].on=false;
             }else{
                 Vector2 lies=default;foreach(var d in guns27Drops)if(d.on)lies=d.map;
-                Guns27View(lies,1.1f,-.9f,1.3f,35);
+                Guns27Down(lies);
                 yield return Guns27Wait(.3f);
                 yield return Guns27Picture("ground");
                 ReleaseCamera();

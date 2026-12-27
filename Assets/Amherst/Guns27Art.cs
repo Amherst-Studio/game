@@ -131,7 +131,7 @@ namespace Amherst
                     for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
                 }
             }
-            Guns27Put(Matrix4x4.TRS(palm+Vector3.up*.012f+aim*.012f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one));
+            Guns27Put(Matrix4x4.TRS(palm-Vector3.up*.01f+aim*.015f,Quaternion.LookRotation(aim,Vector3.up),Vector3.one));
         }
         void Guns27Put(Matrix4x4 pose)=>guns27Props.Put(guns27Mesh,guns27Steel,pose,guns27Grip,cast:true);
 
