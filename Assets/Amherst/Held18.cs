@@ -33,6 +33,10 @@ namespace Amherst
                 }
                 text.Append('}');
             }
+            // Ground and other meshes that the body itself (not a wheel) is resting on or pressed into.
+            int g=Physics.OverlapBoxNonAlloc(chassis.position+turn*box.center,box.size*.5f+Vector3.one*.02f,held18Found,turn,~0,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<g;i++)if(held18Found[i] is MeshCollider mesh&&!mesh.transform.IsChildOf(chassis.transform))text.Append($" <body on {mesh.name}>");
+            for(int i=0;i<4;i++){ref var w=ref drive10Wheels[i];text.Append($" ({i}: {w.surface}, load {w.load:0}, drive {w.drive:0}, push {w.fx:0}, side {w.fy:0}, rim {w.omega*tires[i].radius:0.0} m/s, slope {w.normal.y:0.00})");}
             int cops=0,loose=0;
             foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-player).sqrMagnitude<144)cops++;
             foreach(var s in crash8Cars)if(s!=null&&s.active&&(SolidMap(s.body.position)-player).sqrMagnitude<144)loose++;

@@ -173,12 +173,13 @@ namespace Amherst
                     if(far>3)break;
                     if(i%10==9)yield return null;
                 }
+                if(far<2)UnityEngine.Debug.Log($"CRASHPROBE {crash8Body}{run.name}: {(way==0?"backwards":"forwards")} only {Crash8F(far)} m in 4.5 s: {Held18()}, slide {Crash8F(Drive10Slide())}, rule {crash8RuleHits}, blocked {town.Blocked(player,.02f)}");
             }
             run.drivable=far;
         }
         void Crash8Log(Crash8Run run){
             if(run.passed)crash8Passes++;else crash8Fails++;
-            UnityEngine.Debug.Log($"CRASHPROBE {(run.passed?"PASS":"FAIL")} {run.name}: entry {Crash8F(run.entry)} m/s, penetration {Crash8F(run.penetration)} m, rebound {Crash8F(run.rebound)} m/s, yaw {Crash8F(run.yaw)} deg, tumble {Crash8F(run.tumble)} rad/s, up {Crash8F(run.upMin)}, end {Crash8F(run.final)} m/s, energy gain {Crash8F(run.gain)} J/kg, impacts {run.impacts} (peak dv {Crash8F(crash8PeakDv)}), scrapes {crash8Scrapes}, rule {crash8RuleHits}, dent {Crash8F(run.depth)} m, away {Crash8F(run.drivable)} m, recovered {run.recovered}, other moved {Crash8F(run.otherMove)} m turned {Crash8F(run.otherYaw)} deg peak {Crash8F(run.otherPeak)} m/s{(run.failed.Count>0?"; "+string.Join(", ",run.failed):"")}");
+            UnityEngine.Debug.Log($"CRASHPROBE {(run.passed?"PASS":"FAIL")} {crash8Body}{run.name}: entry {Crash8F(run.entry)} m/s, penetration {Crash8F(run.penetration)} m, rebound {Crash8F(run.rebound)} m/s, yaw {Crash8F(run.yaw)} deg, tumble {Crash8F(run.tumble)} rad/s, up {Crash8F(run.upMin)}, end {Crash8F(run.final)} m/s, energy gain {Crash8F(run.gain)} J/kg, impacts {run.impacts} (peak dv {Crash8F(crash8PeakDv)}), scrapes {crash8Scrapes}, rule {crash8RuleHits}, dent {Crash8F(run.depth)} m, away {Crash8F(run.drivable)} m, recovered {run.recovered}, other moved {Crash8F(run.otherMove)} m turned {Crash8F(run.otherYaw)} deg peak {Crash8F(run.otherPeak)} m/s{(run.failed.Count>0?"; "+string.Join(", ",run.failed):"")}");
         }
         void Crash8Common(Crash8Run run){
             Crash8Check(run,!run.nan,"NaN");
@@ -199,9 +200,27 @@ namespace Amherst
             Crash8Straight();
             crash8Probing=Valley.NewMaterial("Lit");crash8Probing.SetColor("_BaseColor",new Color(.36f,.2f,.15f));
             UnityEngine.Debug.Log($"CRASHPROBE road from {crash8Origin} along {crash8Along} bend {Crash8F(crash8Bend)} m");
+            // -crashCar 3 or 0,1,2: the same scenes with these street bodies as the player's car, one after the other.
+            var bodies=Crash8Argument("-crashCar");
+            if(bodies==null)yield return Crash8Scenes(folder);
+            else foreach(var body in bodies.Split(',')){
+                Crash8Clear();Course18Take(int.Parse(body));
+                Place(crash8Home,heading);Engage();
+                crash8Body=$"car {body} ({tune18.Name}): ";
+                int bad=crash8Fails;
+                yield return Crash8Scenes(folder);
+                UnityEngine.Debug.Log($"CRASHPROBE {crash8Body}{crash8Fails-bad} failed");
+            }
+            double tick=1000d/Stopwatch.Frequency;
+            UnityEngine.Debug.Log($"CRASHPROBE cost: step average {Crash8F((float)(crash8StepTicks*tick/Math.Max(1,crash8StepCount)))} ms worst {Crash8F((float)(crash8StepWorst*tick))} ms over {crash8StepCount}; frame average {Crash8F((float)(crash8FrameTicks*tick/Math.Max(1,crash8FrameCount)))} ms worst {Crash8F((float)(crash8FrameWorst*tick))} ms over {crash8FrameCount}; dent worst {Crash8F((float)crash8DentWorst)} ms");
+            UnityEngine.Debug.Log($"CRASHPROBE DONE: {crash8Passes} passed, {crash8Fails} failed");
+        }
+        string crash8Body="";
+        // -crashOnly wall or wall,house: only these scenes.
+        IEnumerator Crash8Scenes(string folder){
             yield return Crash8Handling(folder);
-            var only=Crash8Argument("-crashOnly");
-            bool Want(string key)=>only==null||only==key;
+            var only=Crash8Argument("-crashOnly")?.Split(',');
+            bool Want(string key)=>only==null||Array.IndexOf(only,key)>=0;
 
             float[] speeds={8,15,30,45};
             if(Want("wall"))foreach(float v in speeds){
@@ -322,7 +341,7 @@ namespace Amherst
                 int righted=crash8Righted;
                 yield return Crash8Crash(run,4,0,0);
                 bool over=run.upMin<.3f;
-                for(int i=0;i<700&&crash8Righted==righted&&(chassis.rotation*Vector3.up).y<.4f;i++){Crash8Motor(0,0,false);if(i%10==9)yield return null;}
+                for(int i=0;i<700&&crash8Righted==righted&&(chassis.rotation*Vector3.up).y<.6f;i++){Crash8Motor(0,0,false);if(i%10==9)yield return null;}
                 float upAfter=(chassis.rotation*Vector3.up).y;
                 Crash8Clear();
                 yield return Crash8Away(run);
@@ -336,7 +355,7 @@ namespace Amherst
             if(Want("house"))yield return Crash8Houses();
             if(Want("map"))yield return Crash8Rules();
             if(Want("traffic"))yield return Crash8TrafficRuns();
-            else if(only=="flow")yield return Crash8Flow();
+            else if(only!=null&&Want("flow"))yield return Crash8Flow();
             if(Want("repair")){
                 Crash8Clear();
                 var run=new Crash8Run{name="damage and repair"};
@@ -346,15 +365,18 @@ namespace Amherst
                 float dent=Crash8Deepest;bool lamp=Crash8LampBroken(1)||Crash8LampBroken(-1);
                 Crash8Clear();
                 Recover();
+                if(street13Other)Crash8Check(run,dent==0,"dented the player's own car, which is not here");
+                else{
                 Crash8Check(run,dent>.08f,"no dent");
                 Crash8Check(run,dent<=Crash8MaxDent+.001f,"dent too deep");
                 Crash8Check(run,lamp,"no broken headlight");
                 Crash8Check(run,Crash8Deepest==0&&!Crash8LampBroken(1)&&!Crash8LampBroken(-1),"not repaired on R");
+                }
                 run.drivable=10;run.penetration=0;run.gain=0;
                 Crash8Log(run);
                 UnityEngine.Debug.Log($"CRASHPROBE damage: dent {Crash8F(dent)} m, lamp broken {lamp}, after R {Crash8F(Crash8Deepest)} m; worst dent pass {Crash8F((float)crash8DentWorst)} ms over {crash8DentHits} hits");
             }
-            if(Want("gt")){
+            if(crash8Body==""&&Want("gt")){
                 // The other player car dents too.
                 Crash8Clear();
                 bool was=touring;
@@ -372,10 +394,7 @@ namespace Amherst
                 Crash8Clear();
                 SelectVehicle(was);Recover();
             }
-            if(Want("shots"))yield return Crash8Pictures(folder);
-            double tick=1000d/Stopwatch.Frequency;
-            UnityEngine.Debug.Log($"CRASHPROBE cost: step average {Crash8F((float)(crash8StepTicks*tick/Math.Max(1,crash8StepCount)))} ms worst {Crash8F((float)(crash8StepWorst*tick))} ms over {crash8StepCount}; frame average {Crash8F((float)(crash8FrameTicks*tick/Math.Max(1,crash8FrameCount)))} ms worst {Crash8F((float)(crash8FrameWorst*tick))} ms over {crash8FrameCount}; dent worst {Crash8F((float)crash8DentWorst)} ms");
-            UnityEngine.Debug.Log($"CRASHPROBE DONE: {crash8Passes} passed, {crash8Fails} failed");
+            if(crash8Body==""&&Want("shots"))yield return Crash8Pictures(folder);
         }
         static string Crash8Argument(string name){
             var args=Environment.GetCommandLineArgs();
@@ -528,7 +547,7 @@ namespace Amherst
                 Crash8Log(run);
                 Crash8CarsClear();
             }
-            yield return Crash8Flow();
+            if(crash8Body=="")yield return Crash8Flow();       // what the traffic does after it is not up to the car: -crashOnly flow
         }
 
         // Real lane traffic: hit cars in it, then watch for jams for a minute.
@@ -657,7 +676,7 @@ namespace Amherst
             yield return Crash8Shot(folder,"flank-close",p+r*new Vector3(-3.4f,1.7f,2.6f),p+r*new Vector3(-.6f,.5f,.2f));
             run.depth=deep;run.drivable=10;run.penetration=0;run.gain=0;run.nan=false;
             Crash8Check(run,over==0&&run.upMin>.6f,"went over");
-            Crash8Check(run,first>.008f,"no crease");
+            Crash8Check(run,street13Other||first>.008f,"no crease");
             Crash8Check(run,deep<=Crash8FlankMost+.005f,"flank too deep");
             Crash8Check(run,again<=first+.012f,"a repeated scrape keeps adding");
             Crash8Check(run,drop<.035f,"door moved up or down");
