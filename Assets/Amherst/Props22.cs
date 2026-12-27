@@ -43,7 +43,9 @@ namespace Amherst
 
             internal void Show(bool on)
             {
-                if (visible != on) view.enabled = visible = on;
+                if (visible == on) return;
+                visible = on;
+                if (view) view.enabled = on;   // on quitting, Unity may destroy the pool before its owner
             }
 
             internal void Bind(Mesh mesh, Material material, MaterialPropertyBlock block = null, Material[] pair = null)
