@@ -33,7 +33,7 @@ namespace Amherst
         internal readonly List<int>[] faces={new List<int>(32768),new List<int>(16384),new List<int>(16384),new List<int>(4096)};
         internal bool beach;
         internal float took;
-        Neighborhood.StreetPoint[] grid;
+        readonly Neighborhood.StreetPoint[] grid=new Neighborhood.StreetPoint[49*49];
 
         static float[] Curve(){
             var t=new float[256];
@@ -46,12 +46,13 @@ namespace Amherst
 
         // Surveys and maps, all of them read-only once the town has started.
         internal struct Sources{
-            internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds;
+            internal byte[] pixels,survey,lots,walks,mown,shoulder,trails,beds,fields,loose;
             internal Vector2[] bank;
         }
-        internal void Build(in Sources s,Vector2 origin,Neighborhood.StreetPoint[] from){
+        internal void Build(in Sources s,Vector2 origin,Neighborhood.StreetPoint[] from,Neighborhood town){
             var clock=System.Diagnostics.Stopwatch.StartNew();
-            grid=from;
+            Array.Copy(from,grid,grid.Length);
+            town.ShareBorderNormals(grid,origin);
             Classify(s,origin);
             Cut();
             took=(float)clock.Elapsed.TotalMilliseconds;
@@ -157,6 +158,20 @@ namespace Amherst
                 }
                 beach|=sand;
                 if(!own&&s.walks!=null){asphalt=Mathf.Max(asphalt,black);concrete=Mathf.Max(concrete,walk);}
+                if(s.loose!=null&&s.loose[k]>0&&!water&&!sand&&concrete<=0){
+                    float depth=(s.loose[k]-128)/120f;
+                    gravel=Mathf.Max(gravel,depth);
+                    asphalt=Mathf.Min(asphalt,-depth);
+                }
+                if(field&&s.fields!=null&&s.pixels!=null){
+                    int p=4*(Math.Min(z,287)*288+Math.Min(x,287));
+                    byte land=s.pixels[p+3];
+                    if(land==6){
+                        float bandWeight=RuralGround.Row(s.fields,new Vector2(x*.5f,z*.5f),new Vector2(mx,mz));
+                        if(bandWeight>=0)soil=.84f-.72f*bandWeight;
+                    }else if(land==7||land==8)soil*=.2f;
+                    else if(wood>.5f){leaves=wood;soil*=.15f;}
+                }
                 a[k]=asphalt;c[k]=concrete;g[k]=gravel;
                 kinds[k]=(byte)(Mathf.Max(asphalt,Mathf.Max(concrete,gravel))<=0?Kind.Open:gravel>asphalt&&gravel>concrete?Kind.Gravel:
                     concrete>asphalt?Kind.Concrete:Kind.Asphalt);
@@ -311,9 +326,11 @@ namespace Amherst
         // On a reading thread, once the pages of the square are in.
         void CutGround(WorldData.Tile tile,Vector2 origin,ReadBuffers packet){
             if(Valley.Headless)return;
+            // The clipped material mesh uses both sides of a streaming seam.
+            // Leave the independently cooked collision grid untouched.
             shoulders.TryGetValue(tile.cell,out var shoulder);
-            packet.cut.Build(new GroundCut.Sources{pixels=FitBendEdge(tile),survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
-                mown=tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank},origin,packet.grid);
+            packet.cut.Build(new GroundCut.Sources{pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
+                mown=tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank},origin,packet.grid,this);
         }
         void LayGround(Block block,Vector2 origin){
             var packet=block.tile.scratch;var cut=packet.cut;
