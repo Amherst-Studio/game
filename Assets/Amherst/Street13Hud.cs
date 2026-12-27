@@ -10,7 +10,7 @@ namespace Amherst
         Texture2D street13Star;
         float street13Flash,street13TickClock;
         string street13CashText="$0",street13TickText="";
-        int street13CashShown,street13TickSum;
+        int street13TickSum;
 
         void Street13HudStart(){
             const int size=48;
@@ -36,9 +36,17 @@ namespace Amherst
                 pixels[y*size+x]=new Color32(255,255,255,(byte)(hit*255/4));
             }
             street13Star.SetPixels32(pixels);street13Star.Apply(false,true);
-            street13CashShown=-1;
+            StreetWallet.Changed+=Street13CashChanged;
+            Street13CashChanged(0,null);
         }
-        void Street13HudDispose(){if(street13Star)Destroy(street13Star);}
+        void Street13HudDispose(){
+            StreetWallet.Changed-=Street13CashChanged;
+            if(street13Star)Destroy(street13Star);
+        }
+        void Street13CashChanged(int moved,string why){
+            street13CashText="$"+StreetCash;
+            if(moved!=0)Street13Ticker(moved,why);
+        }
         void Street13Ticker(int moved,string why){
             street13TickSum=street13TickClock>0&&(moved>0)==(street13TickSum>0)?street13TickSum+moved:moved;
             street13TickText=(street13TickSum>0?"+$":"-$")+Mathf.Abs(street13TickSum)+(string.IsNullOrEmpty(why)?"":"  "+why);
@@ -46,7 +54,6 @@ namespace Amherst
         }
         void Street13HudClock(float dt){
             street13TickClock-=dt;street13Flash-=dt;
-            if(street13CashShown!=street13Cash){street13CashShown=street13Cash;street13CashText="$"+street13Cash;}
         }
         partial void PlayHud(){
             if(!street13On||aboard14)return;
