@@ -496,7 +496,7 @@ namespace Amherst
         {
             float limit=24f,began=Time.time;
             int index=-1;
-            for(int i=0;i<Shops15Places.All.Length;i++)if(Shops15Places.All[i].kind==kind){index=i;break;}
+            for(int i=0;i<Shops15Places.All.Length;i++)if(Shops15Places.All[i].kind==kind&&!(kind==Shops15Places.Food&&Rooms19Host.LeadsIn(i))){index=i;break;}
             line(index>=0,tag+" place",index,0);
             if(index<0||shops15Game==null)yield break;
             var door=Shops15Places.All[index].door;

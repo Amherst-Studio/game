@@ -53,6 +53,14 @@ namespace Amherst
             return best;
         }
 
+        // Does the door of this shop of the street lead into a room, open or closed? The probes of Shops15 and Pad16 ask.
+        internal static bool LeadsIn(int shop){
+            if(Live==null||!Live.on||Live.book==null)return false;
+            var door=Shops15Places.All[shop].door;
+            foreach(var room in Live.doors)foreach(var d in room)if((d-door).sqrMagnitude<36)return true;
+            return false;
+        }
+
         // Shops15 asks before it offers a window: not inside a room, not on top of a room's door.
         public int ShopFilter(int found){
             if(!on||found<0||book==null||game==null)return found;

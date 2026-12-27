@@ -224,6 +224,10 @@ namespace Amherst
             float wait=Time.realtimeSinceStartup+20;
             while(Time.realtimeSinceStartup<wait&&(live[i]==null||!live[i].ready||live[i].seats.Count>0))yield return null;
             if(live[i]==null||!live[i].ready)yield break;
+            // Beside its street, at the real widths: off the carriageway, and a street within reach. A road's width is half of it.
+            bool near=game.RoadNear(doors[i][d],out var road);
+            Check(near&&road.distance>road.width+.3f&&road.distance<road.width+40,"door beside its street "+book.rooms[i].name+" "+d,
+                near?$"{road.distance-road.width:F1} m off the kerb of '{road.name}', half width {road.width:F1}":"no street near");
             // A way up of some length: the check is nothing if the walk begins at the door.
             var start=game.Rooms19Player;
             foreach(float far in new[]{5.5f,4.5f,3.5f,2.5f}){
@@ -831,7 +835,7 @@ namespace Amherst
         internal float Rooms19Rain=>rain;
         internal bool Rooms19PersonShown=>walker.gameObject.activeSelf;
         internal void Rooms19Sighted()=>street13Seen=true;
-        internal void Rooms19Give(int dollars)=>street13Cash+=dollars;
+        internal void Rooms19Give(int dollars)=>StreetPay(dollars,"rooms probe");
         internal bool Rooms19Offer=>missions13Offer>=0;
         internal string Rooms19State()=>$"[page {page} phone {up14} window {window16} walking {Rooms19Walking} free {Rooms19Free} offer {missions13Offer}]";
         internal string Rooms19Front(Vector2 p)=>town.Rooms19Who(p)+$" blocked {town.Blocked(p,.24f)} building {town.InBuilding(p)} car {InParkedCar(p)} barred {WalkBarred(p)} grove {GroveLedge(p)} bridge {BridgeBarrier(p,.24f)}";
