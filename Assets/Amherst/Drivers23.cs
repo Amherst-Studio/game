@@ -156,6 +156,8 @@ namespace Amherst
 
         // ------------------------------------------------------------ who sits where
         static int Drivers23Hash(int key,int salt){
+            // Guests know a car by the low 16 bits of its number; negative keys never travel.
+            if(key>0)key&=0xffff;
             uint h=unchecked((uint)(key*73856093+salt*19349663)*2654435761u);h^=h>>15;h=unchecked(h*2246822519u);
             return (int)((h^h>>13)&0x7fffffff);
         }
