@@ -90,7 +90,7 @@ namespace Amherst.TownSound
         }
 
 #if AMHERST_TESTS
-        public int HornStarts23;
+        [NonSerialized]public int HornStarts23;
         // Name the actual routing table and distinguish routes that main has no producer for.
         public string Inventory23(){
             var rows=new System.Text.StringBuilder("sound,variants,caller,status\n");
