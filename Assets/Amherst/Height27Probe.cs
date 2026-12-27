@@ -104,6 +104,7 @@ namespace Amherst
                 Height27Span(activePerson.body,out _,out var bottom);
                 soles.Add(bottom.y-FootSurface(bottom));
             }
+            Height27Line(Move10Active,"walking with Move10, as players do");
             soles.Sort();
             float median=soles[soles.Count/2],p5=soles[soles.Count/20],p95=soles[soles.Count*19/20];
             Height27Line(Mathf.Abs(median)<=Height27Sole,Height27F($"hero lower sole walking median {median:F3} m, 5% {p5:F3}, 95% {p95:F3}, lowest {soles[0]:F3}"));
