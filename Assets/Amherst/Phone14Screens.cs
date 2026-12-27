@@ -144,6 +144,7 @@ namespace Amherst
         static string Digit14(int n)=>digits14[Mathf.Clamp(n,0,10)];
         int Unread14(int friend){int n=0;for(int i=0;i<messages14.Count;i++)if(!messages14[i].read&&!messages14[i].mine&&(friend<0||messages14[i].friend==friend))n++;return n;}
         void Face14(Friends14.Friend14 f,float x,float y,float size,float letters){
+            if(Danny27Face(i5bSheet,f,x,y,size))return;
             Block14(x,y,size,size,size*.5f,f.tint,Icons14.Shade);
             Word14(f.initials,x,y,size,size,letters,White14,true,TextAnchor.MiddleCenter);
         }
@@ -407,8 +408,10 @@ namespace Amherst
             float w=318,h=62,x=W-w*t-26*t,y=74;
             i4Layer.Block(x,y+3,w,h,17,new Color(0,0,0,.25f));
             i4Layer.Block(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
-            i4Layer.Block(x+12,y+12,38,38,19,f.tint,Icons14.Shade);
-            i4Layer.Word(f.initials,x+12,y+12,38,38,15,White14,"heavy",TextAnchor.MiddleCenter);
+            if(!Danny27Face(i4Layer,f,x+12,y+12,38)){
+                i4Layer.Block(x+12,y+12,38,38,19,f.tint,Icons14.Shade);
+                i4Layer.Word(f.initials,x+12,y+12,38,38,15,White14,"heavy",TextAnchor.MiddleCenter);
+            }
             i4Layer.Word(f.nickname,x+60,y+7,170,18,13,White14,"heavy");
             i4Layer.Word(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
             i4Layer.Word(banner14.text,x+60,y+23,w-74,35,12.5f,White14,null,TextAnchor.UpperLeft,true);

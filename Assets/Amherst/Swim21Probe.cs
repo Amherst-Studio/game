@@ -187,6 +187,9 @@ namespace Amherst
             castHeld.Add(Key.E);yield return Swim21Frames(75);
             Swim21Line(swim21Dive>.6f&&swim21Breath<Swim21Lungs-1.5f,"hold E dives and spends breath",Swim21N($"dive {swim21Dive:F2} breath {swim21Breath:F1}"));
             Swim21Line(Mathf.Abs(Mathf.DeltaAngle(turned*Mathf.Rad2Deg,heading*Mathf.Rad2Deg))<1,"E does not turn the camera while swimming");
+            // The turn that Events16 gives back when E means talk to an event person: not while swimming (the same guard is in Missions13).
+            float giveBack=heading;Events16UndoTurn(.5f);
+            Swim21Line(Mathf.Abs(Mathf.DeltaAngle(giveBack*Mathf.Rad2Deg,heading*Mathf.Rad2Deg))<1,"the turn given back for event people stays off while swimming",Swim21N($"{Mathf.DeltaAngle(giveBack*Mathf.Rad2Deg,heading*Mathf.Rad2Deg):F1} degrees"));
             castHeld.Add(Key.W);yield return Swim21Frames(40);
             yield return Swim21Shot("dive");
             castHeld.Clear();
