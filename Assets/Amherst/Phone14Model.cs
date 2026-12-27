@@ -46,7 +46,7 @@ namespace Amherst
         Texture2D colours,finish,glow,coats18;
         float runningNow=-1;int brakeNow=-1,leftNow=-1,rightNow=-1;
         // Set by the game each frame.
-        public bool driverWindowDown,shown,inside,braking,blinkLeft,blinkRight;
+        public bool shown,inside,braking,blinkLeft,blinkRight;
         public float travel,steer,wheelTurn,night;
         public Matrix4x4 pose;
         Matrix4x4 was,bodyWas;float travelWas,steerWas;bool had,leant;
@@ -382,7 +382,7 @@ namespace Amherst
                     Pane(set[(int)Group.Pane0+i],glass,body*swing);
                 }
                 Pane(set[(int)Group.Glass],glass,body);
-                if(!driverWindowDown)Pane(set[(int)Group.DriverPane],glass,body);
+                Pane(set[(int)Group.DriverPane],glass,body);
             }
             bodyWas=inside?pose:motion.Body(in pose);was=pose;travelWas=travel;steerWas=steer;
             for(int i=0;i<3;i++)openWas[i]=open[i];
@@ -441,7 +441,6 @@ namespace Amherst
             if(modelFor14!=car.color){modelFor14=car.color;modelKey14=ModelKey14(body14,Friends14.All[-1-car.color]);}
             if(!models14.TryGetValue(modelKey14,out var m)||m==null)return false;
             Blink14(out m.blinkRight,out m.blinkLeft);
-            m.driverWindowDown=driverId14==Danny14;
             m.shown=true;m.inside=aboard14;m.pose=pose;m.motion.Step(in pose,body14.wheelbase,Valley.Dt);m.travel=car.traveled;m.braking=car.braking;
             m.night=Mathf.Max(Valley.Night,Valley.Rain>.3f?.45f:0);
             m.wheelTurn=wheelTurn14;m.steer=Mathf.Clamp(wheelTurn14*.36f,-32,32);
