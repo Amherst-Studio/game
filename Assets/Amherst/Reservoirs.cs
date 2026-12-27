@@ -9,7 +9,7 @@ namespace Amherst
 {
     // Each water body has one physical elevation. Coast pages are indexed on
     // the global 3 m terrain grid, never on the camera or the visible cells.
-    public sealed class Reservoirs
+    public sealed partial class Reservoirs
     {
         const int Width=218,Height=150,Side=48;
         internal sealed class Sector {

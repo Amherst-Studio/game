@@ -69,6 +69,22 @@ namespace Amherst {
             bounds.SetMinMax(new Vector3(src[0].x,low,src[src.Length-1].z),new Vector3(src[src.Length-1].x,high,src[0].z));
             b.gridBounds=bounds;
         }
+        // Sum all six incident triangle normals rather than just the two
+        // or three visible to this tile. Use the same diagonal as Height.
+        // Both readers compute the same value, regardless of load order.
+        internal void ShareBorderNormals(StreetPoint[] grid,Vector2 origin){
+            void Edge(int i,int j){
+                var p=origin+new Vector2(i*3,j*3);
+                int k=j*49+i;
+                if(Mathf.Abs(grid[k].p.y-Data.Height(p))>.001f)return; // lowered bridge bed
+                float w=Data.Height(p+new Vector2(-3,0)),e=Data.Height(p+new Vector2(3,0));
+                float n=Data.Height(p+new Vector2(0,-3)),s=Data.Height(p+new Vector2(0,3));
+                float ne=Data.Height(p+new Vector2(3,-3)),sw=Data.Height(p+new Vector2(-3,3));
+                grid[k].normal=new Vector3(2*(w-e)+n-s+sw-ne,18,2*(s-n)+e-w+sw-ne).normalized;
+            }
+            for(int i=0;i<=48;i++){Edge(i,0);Edge(i,48);}
+            for(int j=1;j<48;j++){Edge(0,j);Edge(48,j);}
+        }
         Mesh PublishGrid(ReadBuffers b,bool modified){
             if(modified){
                 // Mill Street cuts the visible bed below a separate road
