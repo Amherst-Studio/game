@@ -808,12 +808,12 @@ namespace Amherst
         internal Vector2 Events16GoalNow=>events16Goal;
         internal bool Events16JoinedNow=>events16Joined;
         internal string Events16NearNow=>events16Near;
-        // True while an event offers something: a greeting prompt then stays away (one prompt at a time).
-        internal static bool Events16Offers=>events16Live!=null&&events16Live.events16LiveOn&&(events16Live.events16Near.Length>0||events16Live.Events16Asking);
         internal string Events16SayNow=>events16Say;
         internal bool Events16SayShowing=>events16SayLeft>0&&events16Say.Length>0;
         internal string Events16GoalShown=>events16GoalShown;
 #endif
+        // True while an event offers something: a greeting prompt then stays away (one prompt at a time).
+        internal static bool Events16Offers=>events16Live!=null&&events16Live.events16LiveOn&&(events16Live.events16Near.Length>0||events16Live.Events16Asking);
         internal bool Events16Asking=>events16LiveOn&&(events16Kind==Events16Visitor&&events16Phase==2||Events20IsAsking());
         internal int Events16AskCount=>!Events16Asking?0:events16Ask2.Length>0?3:2;
 #if AMHERST_TESTS
