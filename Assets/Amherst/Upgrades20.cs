@@ -115,7 +115,7 @@ namespace Amherst
         void Cars20Fail(Exception e){
             if(!Upgrades20.On)return;
             Valley.Disable(Upgrades20.Fault,e.GetType().Name+": "+e.Message);Debug.LogException(e);
-            manual20Stalled=false;burnout20Mode=0;tune18Key=int.MinValue;lean20Row=null;
+            manual20Stalled=false;burnout20Mode=0;tune18Key=int.MinValue;lean20Row=null;gear=Mathf.Max(1,gear);
             Tell("Upgrades, manual gears and burnouts are off after a fault",4);
         }
         Car20Book Upgrades20Book{get{

@@ -19,7 +19,12 @@ namespace Amherst
         Car20 upgrades20Fitted;
 
         void Upgrades20Tick(float dt){
-            if(!Upgrades20.On)return;
+            if(!Upgrades20.On){
+                // Once after a fault: the car being driven goes back to how it was built. Here, not in
+                // Cars20Fail, which can be called from inside Tune18Fit.
+                if(tune18Key==int.MinValue)Tune18Fit();
+                return;
+            }
             try{
             Upgrades20Place();
             var c=Upgrades20Current;
