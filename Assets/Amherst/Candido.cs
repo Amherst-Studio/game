@@ -144,7 +144,7 @@ namespace Amherst
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool wants=CandidoTalkable||candidoBeat==CandidoBeat.Start||candidoBeat==CandidoBeat.Runaway;
-            if(wants&&walking&&!inspecting&&I1Held(Cmd.Interact))heading-=Time.deltaTime*2;
+            if(wants&&walking&&!inspecting&&!Swim21Swimming&&I1Held(Cmd.Interact))heading-=Time.deltaTime*2;
             candidoClock+=dt;candidoNag+=dt;
             CandidoStep(dt);
             candidoStood=player;

@@ -206,7 +206,7 @@ namespace Amherst
             w.Byte(men);
             for(int i=0;i<Street13OfficerCount;i++)if((men>>i&1)!=0){
                 var o=street13Officers[i];
-                w.Fixed32(o.map.x,100);w.Fixed32(o.map.y,100);w.Fixed16(Coop16Wrap(o.heading),10000);
+                w.Fixed32(o.map.x,100);w.Fixed32(o.map.y,100);w.Fixed16(Coop16Wrap(o.heading),10000);w.Byte(o.cop);
             }
             coop16.Send(id,w.Data,w.Length,false);
         }
@@ -405,8 +405,9 @@ namespace Amherst
             for(int i=0;i<Street13OfficerCount;i++){
                 var o=street13Officers[i];
                 if((men>>i&1)==0){if(o.on){o.on=false;o.rig.body.gameObject.SetActive(false);}continue;}
-                var map=new Vector2(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));float yaw=r.Fixed16(10000);
-                if(!r.Ok)return;
+                var map=new Vector2(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));float yaw=r.Fixed16(10000);int cop=r.Byte();
+                if(!r.Ok||cop>=Street13CopCount){r.Ok=false;return;}
+                o.cop=cop;
                 float moved=o.on?Mathf.Min(2,(map-o.map).magnitude):0;
                 if(!o.on){o.on=true;o.rig.body.gameObject.SetActive(true);o.rag=null;o.phase=o.clock=0;}
                 o.map=map;o.heading=yaw;o.clock+=.1f;
@@ -530,7 +531,7 @@ namespace Amherst
             if(!Feet13||Move10Limp||street13Outcome!=0)return;
             var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
             Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
-            if(Life21Mirroring)street13LastDriver=-1;else Street13Driver(at-side*1.9f,at);
+            if(Life21Mirroring)street13LastDriver=-1;else{Street13Driver(at-side*1.9f,at);Drivers23Match(uid);}
             Street13Crime(Street13HeatTake,1,street13LastDriver);
             Tell("You took the car",2.5f);
             Physics.SyncTransforms();
@@ -551,7 +552,7 @@ namespace Amherst
                 var side=Direction(Heading(car.forward)+Mathf.PI*.5f)*1.9f;
                 bool own21=Life21Owner(car,true);
                 Coop16RemoveCar(i);
-                if(!own21)Street13Driver(car.lane-side,car.lane);
+                if(!own21&&!DriverOut23(car)){Street13Driver(car.lane-side,car.lane);Drivers23Match(car.uid);}
                 yes=true;
             }
             var w=Coop16Begin16(C16TookCar);w.U16(uid);w.Bool(yes);coop16.Send(from,w.Data,w.Length,true);
