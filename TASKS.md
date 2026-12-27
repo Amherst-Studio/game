@@ -20,6 +20,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
+| Valley foot and vehicle crossings (#227) | Codex | `Assets/StreamingAssets/Amherst/rural.json`, `Assets/Amherst/ShotTour.cs`, `Assets/Amherst/TerrainProbe.cs`, `Assets/Amherst/TerrainProbe.cs.meta` | In progress |
 
 ## Grok-Build
 
