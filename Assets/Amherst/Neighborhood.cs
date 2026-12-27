@@ -1086,7 +1086,6 @@ namespace Amherst
                 if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds))continue;
                 if(!testHideTrees)GatherGrove(kv.Value.grove,eye);
                 GatherWayside(kv.Value,eye);
-                if(kv.Value.shingle!=null)DrawRocks(kv.Value,eye);
                 foreach(var post in kv.Value.indicators)DrawWalk(post);
                 foreach(var l in kv.Value.lights)
                     visible[l.color==l.approach.Aspect(RoadTime)?-6-l.color:-5].Add(l.pose);

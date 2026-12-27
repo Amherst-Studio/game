@@ -22,9 +22,7 @@ namespace Amherst
     [DefaultExecutionOrder(-23000)]
     sealed class Solid18 : MonoBehaviour
     {
-        // Read this only when a part of town loads. What already stands stays as it is until it loads again, so the
-        // live bench (-gfxTry) does not flip it: compare two starts, with and without -gfxTune solid18=0.
-        public static bool New=>!Valley.Headless&&New18.On(New18.Solid);
+        public static bool New=>!Valley.Headless;
 
         // Makes object number "index" under "home" and returns it.
         public delegate GameObject Maker(Transform home,int index);

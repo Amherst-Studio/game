@@ -33,7 +33,7 @@ namespace Amherst
         }
         internal Transform Root=>root.transform;
         internal void Show(bool on){if(root.activeSelf!=on)root.SetActive(on);}
-        // All at once only where a loading picture or a cut hides it: at the start, after a jump, when the switch turns.
+        // All at once only where a loading picture or a cut hides it: at the start, after a jump.
         internal void Begin(bool all){effort=all?int.MaxValue:perFrame;}
         // Bounced light: far, small and thin parts receive it and give none back (BOUNCE.md).
         internal static void Settle(MeshRenderer view,bool receive){
@@ -220,11 +220,9 @@ namespace Amherst
             propFar18=new FarGround18(farStore18.Root,"Cherry Lane drive support",new[]{porchSupport},new[]{wall});
             Debug.Log($"AMHERST far solids ready: {parts} parts in {farCells18.Count} cells, {compact18.Count} compact meshes");
         }
-        // Once a frame, after StandHomes. The switch is read here each frame, so the bench can turn it at any time.
-        bool Far18(){
-            bool on=farStore18!=null&&New18.On(New18.Solid);
-            farStore18?.Show(on);
-            if(!on){farOn18=false;return false;}
+        // Once a frame, after StandHomes. Restore the root after testHideDistance.
+        void Far18(){
+            farStore18.Show(true);
             bool all=!farOn18||Distance(previous,farHere18)>1;
             farStore18.Begin(all);
             if(!farOn18||previous!=farHere18){
@@ -250,10 +248,8 @@ namespace Amherst
             eastFar18.Show(eastShell.activeSelf&&!eastNear.activeSelf,eastGrid);
             bool porch=porchHome.activeSelf&&!porchNear.activeSelf;
             porchFar18.Show(porch,eastGrid);propFar18.Show(porch,0);
-            return true;
         }
-        // The light shell stands wherever the full house does not (StandingHomes). It also waits for a full house that
-        // is still in the queue, where the old way drew that house by hand for those few frames.
+        // Keep the shell visible until StandingHomes activates the full house.
         void Shells18(FarCell18 c,bool live,bool loop){
             var stand=c.town.near;int close=0;
             if(stand!=null||c.mixed||c.loopWas!=loop){
@@ -288,14 +284,11 @@ namespace Amherst
             stoneBeds18.Add(new StoneBed18{block=block.root,origin=origin,set=new FarSet18(list,true)});
         }
         // Once a frame, from DrawNorth, which is always called. Ranges and shadow distances are those of the old way.
-        bool Stones18(Vector3 eye,bool around){
+        void Stones18(Vector3 eye,bool around){
             if(testHideDistance)farStore18?.Show(false);       // DrawSkyline is not called then
-            bool on=New18.On(New18.Solid);
-            if(!on&&stoneStore18==null&&stoneBeds18.Count==0)return false;
             stoneStore18??=new FarStore18(transform,"Graves and shore stones",36);
-            stoneStore18.Show(on);
-            stoneStore18.Begin(on&&(!stoneOn18||(eye-stoneEye18).sqrMagnitude>144*144));
-            stoneOn18=on;stoneEye18=eye;
+            stoneStore18.Begin(!stoneOn18||(eye-stoneEye18).sqrMagnitude>144*144);
+            stoneOn18=true;stoneEye18=eye;
             if(graves18==null){
                 graves18=new FarSet18[northDraw.Count];var coat=new[]{northStone};
                 for(int i=0;i<graves18.Length;i++)
@@ -304,17 +297,16 @@ namespace Amherst
             for(int i=0;i<graves18.Length;i++){
                 float d=northDraw[i].box.SqrDistance(eye);
                 if(around&&d<=505*505)graves18[i].Cast(d>144*144?ShadowCastingMode.Off:ShadowCastingMode.On);
-                graves18[i].Step(stoneStore18,on&&around&&d<=505*505);
+                graves18[i].Step(stoneStore18,around&&d<=505*505);
             }
             for(int n=stoneBeds18.Count-1;n>=0;n--){
                 var bed=stoneBeds18[n];bool gone=!bed.block;
                 float dx=Mathf.Max(0,Mathf.Abs(bed.origin.x+72-eye.x)-72),dz=Mathf.Max(0,Mathf.Abs(bed.origin.y+72+eye.z)-72),d=dx*dx+dz*dz;
-                bool want=on&&!gone&&d<=308*308;
+                bool want=!gone&&d<=308*308;
                 if(want)bed.set.Cast(d<88*88?ShadowCastingMode.On:ShadowCastingMode.Off);
                 if(!bed.set.Step(stoneStore18,want)||!gone)continue;
                 stoneBeds18[n]=stoneBeds18[stoneBeds18.Count-1];stoneBeds18.RemoveAt(stoneBeds18.Count-1);
             }
-            return on;
         }
     }
 }
