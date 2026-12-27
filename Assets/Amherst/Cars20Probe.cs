@@ -168,6 +168,12 @@ namespace Amherst
             var sold=new List<(int type,int paint)>();Manual20Stock(sold);
             var names=new List<string>();foreach(var s in sold)names.Add(Manual20.Name(Lean20Kind(s.type)));
             Cars20Line(sold.Count>=4,"manual cars",string.Join("; ",names));
+            foreach(var kind in new[]{"sedan","suv"}){
+                int type=Cars20Type(kind);
+                Cars20Take(type,new Car20{manual=1});
+                int gears=Manual20Gears.top.Length,said=Manual20.Speeds(Lean20Kind(type));
+                Cars20Line(gears==said,"a street "+kind+" has the gears its label says",$"{gears} gears, label {said}-speed");
+            }
             Cars20Take(-2,new Car20{manual=1});
             Pad16.Host.pad20ShiftForMe=true;yield return Cars20Run(false);float auto=cars20Sprint;
             Pad16.Host.pad20ShiftForMe=false;yield return Cars20Run(true);float hand=cars20Sprint;

@@ -17,7 +17,13 @@ namespace Amherst
             if(type<0||Rally21.Is(type))return false;
             return ((paint+type*5)%8+8)%8==3&&Trimmable(Homecoming.Lean20Kind(type));
         }
-        public static int Speeds(VehicleTable row)=>row.Name=="sedan"||row.Name=="wagon"||row.Name=="sedan3"||row.Name=="roadster"||row.Name=="coupe"?6:5;
+        public static int Speeds(VehicleTable row){
+            // A street body's row is named after its kind: "street 0 (sedan)" (Tune18.cs).
+            string name=row.Name;
+            int from=name.IndexOf('(');
+            if(from>=0)name=name.Substring(from+1).TrimEnd(')');
+            return name=="sedan"||name=="wagon"||name=="sedan3"||name=="roadster"||name=="coupe"?6:5;
+        }
         public static string Model(VehicleTable row){
             switch(row.Name){
                 case "sedan":return "Touring sedan";
