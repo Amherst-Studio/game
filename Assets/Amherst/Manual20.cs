@@ -212,6 +212,17 @@ namespace Amherst
             torque*=pull;
             return true;
         }
+        // The line of shift keys, written again only when a binding, the pad or the device in hand changes.
+        string manual20Keys,manual20KeysPad;
+        int manual20KeysRevision;
+        string Manual20Keys(){
+            string pad=Pad16.UsingPad?Pad16Hints.Name("RB"):"";
+            if(manual20Keys==null||pad!=manual20KeysPad||manual20KeysRevision!=Actions.Revision){
+                manual20KeysPad=pad;manual20KeysRevision=Actions.Revision;
+                manual20Keys=Manual20Up+" up   "+Manual20Down+" down";
+            }
+            return manual20Keys;
+        }
         static readonly string[] manual20Names={"R","N","1","2","3","4","5","6","7","8","9"};
         void Manual20Hud(){
             if(!Manual20Mode)return;
@@ -228,7 +239,7 @@ namespace Amherst
                 :share>.82f?Gold:share>.45f?Mint:Ink;
             Fill(x+78,y+12,92,22,light);
             Text(manual20Stalled?"STALLED":share>.82f&&gear>0&&gear<set.top.Length?"SHIFT UP":"MANUAL",x+78,y+38,96,14,11,Muted,bold);
-            Text(Manual20Up+" up   "+Manual20Down+" down",x+78,y+56,110,14,11,Mint,bold);
+            Text(Manual20Keys(),x+78,y+56,110,14,11,Mint,bold);
         }
     }
 
