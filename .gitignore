@@ -214,3 +214,7 @@ friends.local.json.meta
 # They come from the private repository Amherst-Studio/clothes. See PEOPLE.md.
 /Assets/PrivateClothes/
 /Assets/PrivateClothes.meta
+
+# Private opening movie and Unity imports
+/Assets/StreamingAssets/Private/
+/Assets/StreamingAssets/Private.meta

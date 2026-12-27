@@ -107,6 +107,9 @@ namespace Amherst
             if(s!=0){o.fov=Mathf.Clamp(o.fov+s*2,-10,20);changed=true;}
             s=Row("Motion blur",o.blur==0?"Off":"At speed");
             if(s!=0){o.blur=1-o.blur;changed=true;}
+            if(Row("Intro movie",o.intro30Off?"Off":"On")!=0){
+                o.intro30Off=!o.intro30Off;Gfx15Store();I2Options();
+            }
             if(own)o.preset=4;
             if(changed){
                 Gfx15Apply();Gfx15Store();
