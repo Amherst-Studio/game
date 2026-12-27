@@ -86,7 +86,7 @@ namespace Amherst
             i2Root.Q<Label>("models").text="People   Microsoft Rocketbox     •     Cars   vicent091036, Eric Chadwick and vinish.dev    /    CC BY 4.0";
             I2Bind("journal",()=>page=2);
             I2Bind("quit",()=>{Save();Application.Quit();});
-            var coop=I2Bind("coop-link",()=>Coop16Open(),!Valley.Off("coop"));
+            var coop=I2Bind("coop-link",()=>Coop16Open());
             coop.text=coop16On?"PLAYERS":"PLAY TOGETHER";
             coop.EnableInClassList("primary",coop16On);
             bool active=valleyOn&&On(Valley.Sys.Missions)&&missions13!=null&&missions13.State!=Amherst.Activities.State.Idle;

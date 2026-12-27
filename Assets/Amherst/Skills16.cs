@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 // Eight skills that grow with use (0..100), slow down toward 100, and fade
 // stamina/strength slightly after three idle game days.
-// Starts itself, waits for Homecoming.Game, honours Valley.Off("skills") (-noskills).
+// Starts itself, waits for Homecoming.Game.
 // Open/close page: 0 (free key). Save: "amherst.skills.v1". Probe: -skills16Probe.
 namespace Amherst
 {
@@ -319,7 +319,6 @@ namespace Amherst
         {
             if (skills16Live != null) return;
             bool probe = Valley.Has("-skills16Probe");
-            if (!probe && Valley.Off("skills")) return;
             var go = new GameObject("Skills");
             DontDestroyOnLoad(go);
             skills16Live = go.AddComponent<Skills16>();
@@ -445,7 +444,7 @@ namespace Amherst
                 Skills16RunProbe(game);
                 return;
             }
-            if (Valley.Off("skills")) return;
+            if (Valley.Failed("skills")) return;
 
             Skills16HandlePageKey(game);
             if (skills16Open) return;
@@ -477,7 +476,6 @@ namespace Amherst
 
         void Skills16Start(Homecoming game)
         {
-            if (!skills16Probe && Valley.Off("skills")) return;
             Skills16EnsureRoadBits(game.Skills16RoadCount);
             Skills16ResetLocal();
             Skills16ResetData();

@@ -146,7 +146,6 @@ namespace Amherst
         static void Pad16Boot(){
             if(Pad16.Host!=null)return;
             bool probe=Valley.Has("-pad16Probe");
-            if(!probe&&Valley.Off("pad"))return;
             var go=new GameObject("pad");
             DontDestroyOnLoad(go);
             Pad16.Host=go.AddComponent<Pad16Host>();
@@ -210,7 +209,7 @@ namespace Amherst
             if(game==null){pad16Game=null;return;}
             if(pad16Game!=game){pad16Game=game;Pad16Bind(game);}
             if(!pad16Live){
-                if(Valley.Off("pad")&&!pad16Probe)return;
+                if(Valley.Failed("pad"))return;
                 pad16Live=true;
             }
             if(!pad16Logged){

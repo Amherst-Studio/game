@@ -25,7 +25,7 @@ namespace Amherst
 
     // The background music. It follows what is happening: calm pieces come and go on foot, chases, races and
     // story missions have their own and push the car radio aside, and two short ones mark a win and an arrest.
-    // The files are loops in StreamingAssets/Music/score. -noscore turns it off, -score17Probe tests it.
+    // The files are loops in StreamingAssets/Music/score. -score17Probe tests it.
     public sealed class Score17:MonoBehaviour
     {
         internal enum Mood{None,Theme,Town,Night,Rain,Campus,Farm,Shop,Plan,Action,Race,Scanner,Chase}
@@ -57,7 +57,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Score17Boot(){
             bool probe=Valley.Has("-score17Probe");
-            if(score17Live!=null||!probe&&(Valley.Off("score")||Valley.Testing||Application.isBatchMode))return;
+            if(score17Live!=null||!probe&&(Valley.Testing||Application.isBatchMode))return;
             var go=new GameObject("score");DontDestroyOnLoad(go);
             score17Live=go.AddComponent<Score17>();score17Live.score17Probe=probe;
         }

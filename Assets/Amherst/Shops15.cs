@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Places to spend money. Starts itself, waits for Homecoming.Game, honours -noshops.
+// Places to spend money. Starts itself, waits for Homecoming.Game.
 // E opens the menu at a door. Probe: -shops15Probe.
 namespace Amherst
 {
@@ -102,7 +102,6 @@ namespace Amherst
         {
             if(shops15Live!=null)return;
             bool probe=Valley.Has("-shops15Probe");
-            if(!probe&&Valley.Off("shops"))return;
             var go=new GameObject("Shops");
             DontDestroyOnLoad(go);
             shops15Live=go.AddComponent<Shops15Host>();
@@ -172,7 +171,7 @@ namespace Amherst
 
         void Shops15Start()
         {
-            shops15On=!Valley.Off("shops")||shops15Probe;
+            shops15On=!Valley.Failed("shops");
             if(!shops15On)return;
             shops15Normal=Resources.Load<Font>("barlow600");
             shops15Bold=Resources.Load<Font>("barlow800");

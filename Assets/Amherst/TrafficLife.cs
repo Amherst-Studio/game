@@ -24,7 +24,7 @@ namespace Amherst
             public float wantSince;
             public void Fresh(){
                 planAt=planNode=holding=want=-1;exit=null;planned=curving=braking=gone=false;
-                along=stuck=waited=0;traveled=0;onLane=false;joinTarget=-1;speed=0;startSpeed=0;deck=null;driver.Reset();
+                along=stuck=waited=0;traveled=0;speed=0;startSpeed=0;deck=null;driver.Reset();
                 StreamFresh();SolidFresh();
             }
         }
@@ -34,7 +34,7 @@ namespace Amherst
         struct RoadLink { public int road,index; }
         struct RoadNode { public Vector2 point; public int first,count,legs; }
         bool trafficLive;
-        bool Living=>trafficLive&&!Valley.Off(Valley.Sys.Traffic);
+        bool Living=>trafficLive&&!Valley.Failed(Valley.Sys.Traffic);
         readonly Dictionary<Vector2,int> nodeIds=new Dictionary<Vector2,int>(48000);
         RoadNode[] roadNodes;
         RoadLink[] roadLinks;
@@ -58,7 +58,7 @@ namespace Amherst
         Vector2 countAt;float countRadius=float.PositiveInfinity;
 
         partial void TrafficStart(){
-            if(data==null||data.roads==null||data.controls==null)return;
+            if(data==null||data.roads==null||data.controls==null){Debug.LogError("AMHERST traffic has no road data: the streets stay empty");return;}
             BuildRoadGraph();
             carPool=new Neighbor[PoolCars];
             for(int i=0;i<PoolCars;i++)carPool[i]=new Neighbor();
@@ -385,7 +385,7 @@ namespace Amherst
                 p=line[to];left-=length;to+=car.exitStep;
             }
             carProbe.road=road;carProbe.step=car.exitStep;carProbe.to=to;carProbe.position=p;
-            carProbe.joinTarget=-1;carProbe.offset=SideOffset(road);
+            carProbe.offset=SideOffset(road);
             var lane=TrafficLane(carProbe,p,to,out var dir);
             var start=car.lane;
             float chord=Vector2.Distance(start,lane);

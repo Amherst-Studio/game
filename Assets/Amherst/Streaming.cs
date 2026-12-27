@@ -340,7 +340,7 @@ namespace Amherst {
             var tile=data.Read(cell,pixels,packet.mesh,packet.apronPage,packet.walkPage,packet,false,packet.groundPage,packet.groundSeal);
             tile.scratch=packet;
             FabricReplace(tile,data);
-            if(tile.surfaces!=null&&!Valley.Off("solid"))tile.solid8=Solid8Mesh.Surfaces(data,tile.surfaces);
+            if(tile.surfaces!=null)tile.solid8=Solid8Mesh.Surfaces(data,tile.surfaces);
             if(tile.surfaces!=null){
                 // Retain only bounded buffers between reads. Outsize civic
                 // meshes get a one-shot index buffer rather than growing the pool.

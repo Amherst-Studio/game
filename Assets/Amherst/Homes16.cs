@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
-// Homes and small businesses. Starts itself, waits for Homecoming.Game, honours -nohomes.
+// Homes and small businesses. Starts itself, waits for Homecoming.Game.
 // E opens the menu at a door. Probe: -homes16Probe.
 namespace Amherst
 {
@@ -64,7 +64,6 @@ namespace Amherst
         {
             if(homes16Live!=null)return;
             bool probe=Valley.Has("-homes16Probe");
-            if(!probe&&Valley.Off("homes"))return;
             var go=new GameObject("Homes");
             DontDestroyOnLoad(go);
             homes16Live=go.AddComponent<Homes16Host>();
@@ -149,7 +148,7 @@ namespace Amherst
 
         void Homes16Start()
         {
-            homes16On=!Valley.Off("homes")||homes16Probe;
+            homes16On=!Valley.Failed("homes");
             if(!homes16On)return;
             homes16Normal=Resources.Load<Font>("barlow600");
             homes16Bold=Resources.Load<Font>("barlow800");

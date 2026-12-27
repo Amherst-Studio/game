@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using static Amherst.WorldData;
 
-// The rideable Triumph. On by default, -notriumph switches it off; off in classic and plain test mode.
+// The rideable Triumph.
 // It takes no shared partial hook: TriumphDriver runs TriumphEarly before Homecoming.Update and
 // TriumphLate after it. While riding the game still thinks the traveler is on foot (walking), with
 // Move10 switched off; the bike owns player, heading, the walker's pose and the camera.
@@ -296,7 +296,7 @@ namespace Amherst
             walker.SetPositionAndRotation(data.spans.Position(player,floor,0),Quaternion.Euler(0,b.Heading*Mathf.Rad2Deg,0));
             ReleaseCamera();
             // The game's own rag doll, even where a test run has Move10 off.
-            move10Known=true;move10On=!Valley.Off("move10");
+            move10Known=true;move10On=true;
             triumphDoll=false;
             if(move10On){
                 Move10Begin();
@@ -506,11 +506,8 @@ namespace Amherst
     sealed class TriumphDriver:MonoBehaviour{
         bool failed;
         Homecoming game;
-        // On unless -notriumph; Valley.Off is also true in classic and plain test mode. The probe asks for it by name.
-        internal static bool Wanted=>!Valley.Off("triumph")||TriumphProbeDriver.Wanted&&!Valley.Has("-classic")&&!Valley.Has("-notriumph");
         [RuntimeInitializeOnLoadMethod]
         static void Boot(){
-            if(!Wanted)return;
             var go=new GameObject("Triumph driver");
             DontDestroyOnLoad(go);
             go.AddComponent<TriumphDriver>();

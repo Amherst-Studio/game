@@ -180,7 +180,7 @@ namespace Amherst
             // and weather are resident. Keep driving and saving disabled
             // until the Metal jobs have completed behind the opening card.
             // Resources/Warmup holds what real rides asked of the card, recorded with -traceAmherst.
-            if(!Valley.Off("warmup")&&!Array.Exists(Environment.GetCommandLineArgs(),a=>a=="-traceAmherst")){
+            if(!Array.Exists(Environment.GetCommandLineArgs(),a=>a=="-traceAmherst")){
                 double began=Time.realtimeSinceStartupAsDouble;
                 foreach(var collection in Resources.LoadAll<UnityEngine.Rendering.GraphicsStateCollection>("Warmup")){
                     if(collection.graphicsDeviceType!=SystemInfo.graphicsDeviceType||collection.runtimePlatform!=Application.platform)continue;
@@ -653,7 +653,7 @@ namespace Amherst
                     bool handTap=!stop&&I1Tap(Cmd.JumpBrake);
                     if(!P1Guided(dt,gas,turn,stop||handTap))P1Drive(gas,turn,stop,gasPulse,turnPulse,handTap);
                 }
-                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();
+                Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
             coop16Menu=false;

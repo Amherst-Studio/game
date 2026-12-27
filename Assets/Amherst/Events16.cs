@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 using Object=UnityEngine.Object;
 
 // Street chance encounters. Starts itself; play, errands and missions hooks are taken.
-// Off with -noevents. Probe: -events16Probe. E is the main action, hold E the second.
+// Probe: -events16Probe. E is the main action, hold E the second.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -305,7 +305,6 @@ namespace Amherst
         static void Events16Boot(){
             if(events16Live!=null)return;
             bool probe=Valley.Has("-events16Probe");
-            if(!probe&&Valley.Off("events"))return;
             var go=new GameObject("Street events");
             DontDestroyOnLoad(go);
             events16Live=go.AddComponent<Events16Host>();
@@ -371,7 +370,7 @@ namespace Amherst
             if(events16Game!=game){events16Game=game;events16Ready=false;}
             if(!ReferenceEquals(events16Owner,null)&&!ReferenceEquals(events16Owner,game))Events16Unload();
             if(!events16Ready){Events16Start(game);return;}
-            if(Valley.Off("events")&&!events16Probe)return;
+            if(Valley.Failed("events"))return;
             if(game.Events16Guest){
                 if(events16LiveOn)Events16Clear("guest");
                 return;
@@ -387,7 +386,7 @@ namespace Amherst
         }
 
         void Events16Start(Homecoming game){
-            events16On=!Valley.Off("events")||events16Probe;
+            events16On=!Valley.Failed("events");
             if(!events16On)return;
             Events16DropAssets();
             events16Owner=game;
@@ -831,7 +830,7 @@ namespace Amherst
         }
 
         void Events16DrawWorld(){
-            if(!events16Ready||events16Game==null||Valley.Off("events")&&!events16Probe)return;
+            if(!events16Ready||events16Game==null||Valley.Failed("events"))return;
             if(events16Game.Events16Clean||events16Game.Events16Guest){events16Game.Events16CastHide();return;}
             if(!events16LiveOn){events16Game.Events16CastHide();return;}
             var data=events16Game.TownData;
@@ -934,7 +933,7 @@ namespace Amherst
 
         void Events16DrawHud(){
             if(events16Game==null||events16Game.Events16Clean||events16Game.Events16Guest)return;
-            if(Valley.Off("events")&&!events16Probe)return;
+            if(Valley.Failed("events"))return;
             events16Scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             events16W=Screen.width/events16Scale;events16H=Screen.height/events16Scale;
             var keep=GUI.matrix;

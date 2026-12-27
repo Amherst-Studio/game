@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Amherst
 {
     // Valley exchange: invented companies, game cash only, no network.
-    // Starts itself. Off with -nomarket. Probe: -market15Probe.
+    // Starts itself. Probe: -market15Probe.
     [DefaultExecutionOrder(90)]
     public sealed class Market15Host:MonoBehaviour
     {
@@ -143,7 +143,6 @@ namespace Amherst
         static void Market15Boot(){
             if(market15Live!=null)return;
             bool probe=Valley.Has("-market15Probe");
-            if(!probe&&Valley.Off("market"))return;
             var go=new GameObject("market");
             DontDestroyOnLoad(go);
             market15Live=go.AddComponent<Market15Host>();
@@ -190,7 +189,7 @@ namespace Amherst
             if(market15Game!=game){market15Game=game;Market15HostReset();}
             if(!market15Ready){
                 market15Ready=true;
-                market15On=!Valley.Off("market")||market15Probing;
+                market15On=!Valley.Failed("market");
                 if(!market15Logged){
                     market15Logged=true;
                     Debug.Log("AMHERST market ready: "+Market15Count+" companies, "+Market15Sectors+" sectors, "+Market15HeadlineN+" headlines");

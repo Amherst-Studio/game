@@ -52,7 +52,6 @@ namespace Amherst
         static void Radio15Boot(){
             if(radio15Live!=null)return;
             bool probe=Valley.Has("-radio15Probe");
-            if(!probe&&Valley.Off("radio"))return;
             var go=new GameObject("radio");
             DontDestroyOnLoad(go);
             radio15Live=go.AddComponent<Radio15>();

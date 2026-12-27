@@ -10,7 +10,7 @@ namespace Amherst
         readonly string[] side15Stat=new string[8];
 
         void Side15DrawHud(){
-            if(side15Game==null||Valley.Off("sidejobs"))return;
+            if(side15Game==null||Valley.Failed("sidejobs"))return;
             if(side15Game.Side15Clean)return;
             side15Scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             side15W=Screen.width/side15Scale;side15H=Screen.height/side15Scale;

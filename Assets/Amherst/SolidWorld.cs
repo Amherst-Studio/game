@@ -9,7 +9,7 @@ using Debug=UnityEngine.Debug;
 // Everything that looks solid is solid. One list of simple shapes (circles and
 // oriented boxes), gathered per streamed cell from what the game draws, serves
 // both the walker (plain 2D maths, with sliding) and the car (a pool of real
-// static colliders kept around it). -nosolid switches it off, -solidShow draws it.
+// static colliders kept around it). -solidShow draws it.
 namespace Amherst
 {
     // A small thing that gives way. Break hides the instanced original and drops a
@@ -236,7 +236,6 @@ namespace Amherst
         // Faces of landmarks and hand-built scenery, found while their bytes are in hand.
         internal readonly Dictionary<Vector2Int,List<Solid8Seg>> solid8Baked=new Dictionary<Vector2Int,List<Solid8Seg>>();
         void Solid8Raw(byte[] raw){
-            if(Valley.Off("solid"))return;
             foreach(var s in Solid8Mesh.Raw(Data,raw)){
                 var k=WorldData.Cell((s.a+s.b)*.5f);
                 if(!solid8Baked.TryGetValue(k,out var list))solid8Baked[k]=list=new List<Solid8Seg>();
@@ -1019,7 +1018,6 @@ namespace Amherst
         bool failed;
         [RuntimeInitializeOnLoadMethod]
         static void Boot(){
-            if(Valley.Off("solid"))return;
             var go=new GameObject("Solid world driver");
             DontDestroyOnLoad(go);
             go.AddComponent<Solid8Driver>();

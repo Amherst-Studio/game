@@ -10,7 +10,6 @@ using static Amherst.WorldData;
 // once off the main thread, picks a contextual line for a nearby visible pedestrian, shows a
 // dark rounded speech bubble above their head on the 1280x720 virtual canvas, and gently turns
 // their head toward the player via CastRig.head when a pooled rig is active.
-// On by default; switch off with -notalk (and off in classic / non-detail test runs).
 // Self-test: -talk16Probe (with -amherstTest -detail).
 namespace Amherst
 {
@@ -251,7 +250,6 @@ namespace Amherst
         {
             if (Instance != null) return;
             bool probe = Valley.Has("-talk16Probe");
-            if (!probe && Valley.Off("talk")) return;
             var go = new GameObject("Talk16");
             DontDestroyOnLoad(go);
             Instance = go.AddComponent<Talk16Host>();
@@ -312,7 +310,7 @@ namespace Amherst
                     Talk16Start();
                     return;
                 }
-                if (!talk16ProbeMode && Valley.Off("talk")) return;
+                if (!talk16ProbeMode && Valley.Failed("talk")) return;
                 Talk16Tick(game);
             }
             catch (Exception e)
@@ -324,7 +322,7 @@ namespace Amherst
         void LateUpdate()
         {
             if (talk16Failed || !talk16Ready || talk16Game == null || !talk16Active) return;
-            if (!talk16ProbeMode && Valley.Off("talk")) return;
+            if (!talk16ProbeMode && Valley.Failed("talk")) return;
             if (Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return;
             try
             {
@@ -350,7 +348,7 @@ namespace Amherst
         {
             if (talk16Failed || !talk16Ready || !talk16Active || talk16Game == null || Valley.Headless) return;
             if (UnityEngine.Event.current == null || UnityEngine.Event.current.type != EventType.Repaint) return;
-            if (!talk16ProbeMode && Valley.Off("talk")) return;
+            if (!talk16ProbeMode && Valley.Failed("talk")) return;
             if (talk16Alpha <= 0.005f || Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return;
             try
             {

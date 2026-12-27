@@ -7,7 +7,7 @@ using Object=UnityEngine.Object;
 
 // Things to do between missions: fares, street races, stunts, hidden finds and a
 // statistics page. Starts itself; play, errands and missions hooks are taken.
-// Off with -nosidejobs. Probe: -sidejobs15Probe.
+// Probe: -sidejobs15Probe.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -82,7 +82,6 @@ namespace Amherst
         static void Side15Boot(){
             if(side15Live!=null)return;
             bool probe=Valley.Has("-sidejobs15Probe");
-            if(!probe&&Valley.Off("sidejobs"))return;
             var go=new GameObject("Side jobs");
             DontDestroyOnLoad(go);
             side15Live=go.AddComponent<Side15Host>();
@@ -152,7 +151,7 @@ namespace Amherst
                 return;
             }
             if(side15Probe&&!side15Probed){side15Probed=true;Side15Probe(game);return;}
-            if(Valley.Off("sidejobs"))return;
+            if(Valley.Failed("sidejobs"))return;
 
             float dt=Valley.Paused?0:Valley.Dt;
             Side15WatchPlace(game);
@@ -177,7 +176,7 @@ namespace Amherst
         }
 
         void Side15Start(Homecoming game){
-            side15On=!Valley.Off("sidejobs")||side15Probe;
+            side15On=!Valley.Failed("sidejobs");
             if(!side15On)return;
             Side15MakeMeshes();
             Side15MakeAudio();
@@ -324,7 +323,7 @@ namespace Amherst
         }
 
         void Side15DrawWorld(){
-            if(!side15Ready||side15Game==null||Valley.Off("sidejobs"))return;
+            if(!side15Ready||side15Game==null||Valley.Failed("sidejobs"))return;
             if(side15Game.Side15Clean)return;
             Side15DrawRivals();
             Side15DrawGates();

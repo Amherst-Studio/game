@@ -8,7 +8,7 @@ using Object=UnityEngine.Object;
 namespace Amherst
 {
     // Radar and driving notes. Starts itself; play / errands / missions hooks are taken.
-    // Off with -noradar. Probe: -radar15Probe.
+    // Probe: -radar15Probe.
     public sealed partial class Radar15:MonoBehaviour
     {
         internal const string Radar15SaveKey="amherst.radar.v1";
@@ -50,7 +50,6 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Radar15Boot(){
             bool probe=Valley.Has("-radar15Probe");
-            if(Valley.Off("radar")&&!probe)return;
             if(radar15Live!=null)return;
             var go=new GameObject("Radar driver");
             DontDestroyOnLoad(go);
@@ -128,7 +127,7 @@ namespace Amherst
                 Debug.Log("AMHERST radar ready: map "+Radar15Wide+"x"+Radar15High);
             }
             if(radar15Probing&&Valley.Frame>=2){radar15Probing=false;Radar15Probe(game);return;}
-            if(Valley.Off("radar"))return;
+            if(Valley.Failed("radar"))return;
             if(game.Radar15Clean)return;
 
             Vector2 player=Valley.PlayerMap;
@@ -281,7 +280,7 @@ namespace Amherst
                 var keep=GUI.matrix;
                 GUI.matrix=Matrix4x4.Scale(new Vector3(radar15Scale,radar15Scale,1));
                 if(game.Radar15Page==1)Radar15MapClick(game);
-                if(Event.current.type==EventType.Repaint&&!Valley.Off("radar")&&game.Radar15Page==0&&!game.Radar15Clean)
+                if(Event.current.type==EventType.Repaint&&!Valley.Failed("radar")&&game.Radar15Page==0&&!game.Radar15Clean)
                     Radar15Draw(game);
                 GUI.matrix=keep;
             }catch(Exception e){Radar15Fail(e);}
@@ -674,7 +673,7 @@ namespace Amherst
                 if(!ok)fails++;
                 Debug.Log(ok?"PROBE PASS "+what:"PROBE FAIL "+what+" "+numbers);
             }
-            Check(!Valley.Off("radar")||Valley.Has("-radar15Probe"),"radar switch",Valley.Off("radar")?"off":"on");
+            Check(!Valley.Failed("radar"),"radar runs","it failed");
             Check(radar15Map.Radar15TexLive!=null,"map texture",radar15Map.Radar15TexLive==null?"0":"1");
             var player=Valley.PlayerMap;
             if(game.TownData!=null){

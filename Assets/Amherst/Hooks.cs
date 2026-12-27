@@ -12,8 +12,7 @@ namespace Amherst
     // nobody implements compiles away and the game behaves exactly as before.
     // Every dispatch below is guarded: a hook that throws is logged once as
     // "AMHERST <system> disabled: <message>" and that system receives no
-    // further calls in this run. In classic mode (Valley.Classic) nothing here
-    // dispatches at all.
+    // further calls in this run.
     public sealed partial class Homecoming
     {
         // ---------------------------------------------------------------
@@ -170,9 +169,9 @@ namespace Amherst
         // Fixed camera used by the shot harness (and any other harness that sets it).
         bool shotCamera;Vector3 shotEye;Quaternion shotRotation=Quaternion.identity;float shotFov=60;
 
-        bool On(int system)=>live[system]&&!Valley.Off(system);
+        bool On(int system)=>live[system]&&!Valley.Failed(system);
         static void Fault(int system,Exception e){
-            bool first=!Valley.Off(system);
+            bool first=!Valley.Failed(system);
             Valley.Disable(system,e.GetType().Name+": "+e.Message);
             if(first)Debug.LogException(e);
         }
@@ -302,7 +301,7 @@ namespace Amherst
                 if(day!=clearDay){clearDay=day;LightingPreset();}
             }
             FillClimate();
-            if(!Valley.Classic&&!governorOff)Govern(elapsed);
+            if(!governorOff)Govern(elapsed);
         }
         // The blackboard must never take the game down with it: a fault here stops the refresh and is reported once.
         bool boardOff;
@@ -403,7 +402,6 @@ namespace Amherst
             Valley.OnBridge=floor!=null;Valley.Cruise=cruise;Valley.Motoring=motoring&&!walking;
             Valley.FirstPerson=walking?!walker.gameObject.activeSelf:hood;
             Valley.CarPos=car.position;Valley.CarRot=car.rotation;Valley.CarBody=car;
-            if(Valley.Classic)return;
             GeometryUtility.CalculateFrustumPlanes(lens,Valley.Planes);
             if((player-surfaceAt).sqrMagnitude>.09f){
                 surfaceAt=player;
@@ -438,22 +436,6 @@ namespace Amherst
                     if(!rolling)Valley.WheelSurface[i]=Valley.OnSurface;
                 }
             }
-            if(!Valley.CarsOwned){
-                int n=0;
-                for(int i=0;i<traffic.Count&&n<Valley.Cars.Length;i++){
-                    var item=traffic[i];
-                    if(item==null||item.road==null)continue;
-                    ref var c=ref Valley.Cars[n++];
-                    c.map=item.lane;c.forward=new Vector3(item.forward.x,0,-item.forward.y);
-                    c.pos=data.spans.Position(item.lane,item.deck,0);
-                    c.heading=Heading(item.forward);c.speed=item.speed;
-                    c.braking=item.speed<item.startSpeed-.0005f||item.speed<.1f;
-                    c.upper=item.deck!=null;c.type=item.type;c.id=RuntimeHelpers.GetHashCode(item);
-                    int shape=Mathf.Clamp(item.type,0,Valley.CarLength.Length-1);
-                    c.length=Valley.CarLength[shape];c.width=Valley.CarWidth[shape];
-                }
-                Valley.CarCount=n;
-            }
         }
 
         // ===============================================================
@@ -473,8 +455,7 @@ namespace Amherst
             Game=this;
             lastPlayerKnown=false;
             FillClimate();FillPlayer();
-            if(Valley.Classic)return;
-            governorOff=testing||Valley.Has("-quality")||Valley.Off("governor");
+            governorOff=testing||Valley.Has("-quality");
             town.host=this;
             if(!coop16ServerOn&&U4Save.Get(ExtrasKey)!=null){
                 try{extras.FromJson(U4Save.Get(ExtrasKey));}
@@ -482,7 +463,7 @@ namespace Amherst
             }
             valleyOn=true;
             for(int i=0;i<Valley.SystemCount;i++){
-                if(Valley.Off(i))continue;
+                if(Valley.Failed(i))continue;
                 started[i]=true;
                 try{
                     switch(i){
@@ -528,7 +509,6 @@ namespace Amherst
         void LateHooks(float dt){
             if(shotCamera&&lens!=null){lens.transform.SetPositionAndRotation(shotEye,shotRotation);lens.fieldOfView=shotFov;}
             FillPlayer();
-            if(Valley.Classic)return;
             Shader.SetGlobalVector(Valley.TimeId,new Vector4(Valley.Time,Valley.Dt,Time.unscaledTime,Valley.Quality));
             Shader.SetGlobalVector(Valley.WindId,new Vector4(Valley.Wind.x,Valley.Wind.y,Valley.Wind.z,Valley.Gust));
             Shader.SetGlobalVector(Valley.ClimateId,new Vector4(Valley.Night,Valley.Dusk,Valley.Wet,Valley.Rain));
@@ -629,11 +609,11 @@ namespace Amherst
 
         // ---- lighting ----
         void RigHooks(){
-            if(Valley.Classic||Valley.Off(Valley.Sys.Light))return;
+            if(Valley.Failed(Valley.Sys.Light))return;
             try{LightRig();}catch(Exception e){Fault(Valley.Sys.Light,e);}
         }
         bool PresetTaken(){
-            if(Valley.Classic||Valley.Off(Valley.Sys.Light))return false;
+            if(Valley.Failed(Valley.Sys.Light))return false;
             bool handled=false;
             try{LightPreset(ref handled);}catch(Exception e){Fault(Valley.Sys.Light,e);handled=false;}
             if(handled)LightingChanged(false);
@@ -642,7 +622,6 @@ namespace Amherst
         void PresetHooks(){LightingChanged(true);}
         void LightingChanged(bool original){
             Valley.LightingSerial++;
-            if(Valley.Classic)return;
             if(original&&On(Valley.Sys.Light))try{LightApplied();}catch(Exception e){Fault(Valley.Sys.Light,e);}
             if(!valleyOn)return;
             if(On(Valley.Sys.Night))try{NightLighting();}catch(Exception e){Fault(Valley.Sys.Night,e);}

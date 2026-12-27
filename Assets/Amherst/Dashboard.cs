@@ -131,7 +131,7 @@ namespace Amherst
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
-            if(Valley.Off("radar")){var mini=new Rect(28,H-184,208,128);
+            if(Valley.Failed("radar")){var mini=new Rect(28,H-184,208,128);
             Fill(25,H-187,214,165,shade);
             Chart(mini,player,.405f,route,next,true);
             Center("N",208,H-183,24,20,12,Milk,bold);

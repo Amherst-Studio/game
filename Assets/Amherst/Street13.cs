@@ -6,7 +6,7 @@ using static Amherst.WorldData;
 // a wanted level with police, and being knocked out or arrested. Arcade tone, no gore.
 // This file: tuning, state, hooks, damage, money, crimes and the two outcomes.
 // Street13Cars / Fight / Police / Hud / Probe hold the rest.
-// Off switch: -nostreet. Test switch: -street13Probe (with -amherstTest -detail).
+// Test switch: -street13Probe (with -amherstTest -detail).
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -67,8 +67,7 @@ namespace Amherst
         // ------------------------------------------------------------ hooks
         partial void PlayStart(){
             Gfx15PlayStart();              // a hook has one owner; Gfx15.cs needs this one too
-            street13On=!Valley.Off("street");
-            if(!street13On)return;
+            street13On=true;
             street13Probing=Valley.Has("-street13Probe");
             Street13CarsStart();
             Street13FightStart();

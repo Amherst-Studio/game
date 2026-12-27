@@ -16,7 +16,6 @@ namespace Amherst
 
         void Coop16Boot(){
             if(coop16ServerOn){Coop16ServerBoot();return;}
-            if(Valley.Off("coop"))return;
             coop16MyName=Coop16UserName();
             coop16JoinAddress=PlayerPrefs.GetString("coop16.address","");
             var args=Environment.GetCommandLineArgs();
