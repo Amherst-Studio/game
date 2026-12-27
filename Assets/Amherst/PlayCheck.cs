@@ -160,6 +160,7 @@ namespace Amherst
             "-coop16Probe",
             "-events16Probe",
             "-heat21Probe",
+            "-height27Probe",
             "-homes16Probe",
             "-hoops21Probe",
             "-market15Probe",
@@ -179,6 +180,7 @@ namespace Amherst
             "triumphProbe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-height27Probe")){yield return ShotGuard(Height27Probe());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
