@@ -110,7 +110,7 @@ namespace Amherst
                 int weatherIndex=sky=="clear"||sky=="fair"?0:sky=="cloud"||sky=="overcast"?1:sky=="rain"?2:sky=="mist"||sky=="fog"?3:-1;
                 if(weatherIndex<0)weatherIndex=Mathf.Clamp(Mathf.RoundToInt(Number(8)),0,3);
                 string mode=f[9].ToLowerInvariant();
-                Require(mode=="drive"||mode=="seat"||mode=="walk"||mode=="free"||mode=="run"||mode=="boundary"||mode=="crossing"||mode=="coast","shot list line "+number+" mode must be drive, seat, walk, free, run, boundary, crossing or coast");
+                Require(mode=="drive"||mode.StartsWith("drive:")||mode=="seat"||mode=="walk"||mode.StartsWith("walk:")||mode=="free"||mode=="run"||mode=="boundary"||mode=="crossing"||mode=="coast","shot list line "+number+" mode must be drive, seat, walk, free, run, boundary, crossing or coast");
                 string name=f[0];
                 foreach(char c in Path.GetInvalidFileNameChars())name=name.Replace(c,'-');
                 Require(name.Length>0,"shot list line "+number+" has no name");
