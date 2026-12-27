@@ -398,20 +398,13 @@ namespace Amherst
             Side15Put(side15Wheel,side15WheelMat,Matrix4x4.TRS(pos+rot*local,spin,Vector3.one));
         }
 
+        // Arches stand in the street only while a race is on; before one, the line on the screen says where it starts.
         void Side15DrawGates(){
-            if(side15Game==null||side15Game.TownData==null)return;
+            if(side15Game==null||side15Game.TownData==null||!side15RaceOn)return;
             var data=side15Game.TownData;
-            if(side15RaceOn){
-                int g=Mathf.Clamp(side15RaceGate,0,Mathf.Max(0,side15GateCount-1));
-                if(side15GateCount>0)Side15ArchAt(data,side15Gate[g],side15GateHead[g]);
-                if(side15RaceGate>0)Side15ArchAt(data,side15Gate[0],side15GateHead[0]);
-            }else{
-                for(int i=0;i<Side15RaceCount;i++){
-                    if(side15RacePath[i]==null||side15RacePath[i].Count<2)continue;
-                    if((Valley.PlayerMap-side15RaceStart[i]).sqrMagnitude>180*180)continue;
-                    Side15ArchAt(data,side15RaceStart[i],side15RaceHead[i]);
-                }
-            }
+            int g=Mathf.Clamp(side15RaceGate,0,Mathf.Max(0,side15GateCount-1));
+            if(side15GateCount>0)Side15ArchAt(data,side15Gate[g],side15GateHead[g]);
+            if(side15RaceGate>0)Side15ArchAt(data,side15Gate[0],side15GateHead[0]);
         }
 
         void Side15MakeArchMat(){

@@ -70,7 +70,7 @@ namespace Amherst.Town
         static UniversalRenderPipelineAsset Pipe(UniversalRendererData data,string path,float far,int size,int cascades,Vector3 split){
             var pipe=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
             if(!pipe){pipe=UniversalRenderPipelineAsset.Create(data);AssetDatabase.CreateAsset(pipe,path);}
-            pipe.supportsHDR=true;pipe.msaaSampleCount=1;pipe.useSRPBatcher=true;pipe.supportsCameraDepthTexture=true;
+            pipe.supportsHDR=true;pipe.msaaSampleCount=4;pipe.useSRPBatcher=true;pipe.supportsCameraDepthTexture=true;
             pipe.gpuResidentDrawerMode=GPUResidentDrawerMode.InstancedDrawing;
             pipe.shadowDistance=far;pipe.shadowCascadeCount=cascades;pipe.cascade2Split=.22f;pipe.cascade4Split=split;
             var set=new SerializedObject(pipe);

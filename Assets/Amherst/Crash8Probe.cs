@@ -679,7 +679,7 @@ namespace Amherst
         }
         IEnumerator Crash8Shot(string folder,string name,Vector3 eye,Vector3 look){
             // Hold the world still and take one frame from a set camera. Without a window nothing is drawn by itself.
-            if(Application.isBatchMode&&auditTarget==null)auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+            if(Application.isBatchMode&&auditTarget==null)auditTarget=TestPicture(1920,1080);
             if(auditTarget!=null)lens.targetTexture=auditTarget;
             yield return null;
             lens.transform.position=eye;lens.transform.rotation=Quaternion.LookRotation(look-eye);
