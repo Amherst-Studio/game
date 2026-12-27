@@ -43,13 +43,7 @@
   "Assets/Amherst/YardCover.cs": 3
  },
  "imgui": {
-  "Assets/Amherst/Homes16.cs": 1,
-  "Assets/Amherst/Homes16Menu.cs": 2,
-  "Assets/Amherst/Radar15.cs": 5,
-  "Assets/Amherst/Shops15.cs": 1,
-  "Assets/Amherst/Shops15Menu.cs": 2,
-  "Assets/Amherst/Skills16.cs": 1,
-  "Assets/Amherst/Skills16Page.cs": 2
+  "Assets/Amherst/Radar15.cs": 5
  },
  "physics": {
   "Assets/Amherst/Handling.cs": 1
