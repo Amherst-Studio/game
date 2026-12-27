@@ -1,9 +1,8 @@
 {
  "devices": {
   "Assets/Amherst/DisplayPacing.cs": 3,
-  "Assets/Amherst/Homecoming.cs": 5,
+  "Assets/Amherst/Homecoming.cs": 3,
   "Assets/Amherst/Pad16.cs": 5,
-  "Assets/Amherst/Pad16Focus.cs": 2,
   "Assets/Amherst/Pad16Hints.cs": 1,
   "Assets/Amherst/Radio15.cs": 1,
   "Assets/Amherst/Street13Fight.cs": 1
@@ -47,25 +46,13 @@
   "Assets/Amherst/YardCover.cs": 3
  },
  "imgui": {
-  "Assets/Amherst/Dashboard.cs": 8,
-  "Assets/Amherst/Events16.cs": 3,
   "Assets/Amherst/Homes16.cs": 1,
   "Assets/Amherst/Homes16Menu.cs": 2,
-  "Assets/Amherst/Pad16.cs": 24,
-  "Assets/Amherst/Pad16Focus.cs": 8,
-  "Assets/Amherst/Pad16Hints.cs": 3,
-  "Assets/Amherst/Phone14Cabin.cs": 1,
-  "Assets/Amherst/Phone14Screens.cs": 3,
   "Assets/Amherst/Radar15.cs": 5,
-  "Assets/Amherst/Radio15.cs": 3,
   "Assets/Amherst/Shops15.cs": 1,
   "Assets/Amherst/Shops15Menu.cs": 2,
-  "Assets/Amherst/Side15.cs": 1,
-  "Assets/Amherst/Side15Hud.cs": 2,
   "Assets/Amherst/Skills16.cs": 1,
-  "Assets/Amherst/Skills16Page.cs": 2,
-  "Assets/Amherst/Talk16.cs": 6,
-  "Assets/Amherst/TriumphRide.cs": 2
+  "Assets/Amherst/Skills16Page.cs": 2
  },
  "physics": {
   "Assets/Amherst/Handling.cs": 1
