@@ -39,6 +39,7 @@ namespace Amherst {
                 if(at!=waysideData.Length)throw new InvalidDataException("Incomplete roadside records");
             }
             Resources.UnloadAsset(file);
+            Street20Plan();    // power lines on the streets that have none (Street20.cs)
             AddStreetLamps();
             ReadClearances();
             streetLens=Valley.NewMaterial("LitEmissive");
