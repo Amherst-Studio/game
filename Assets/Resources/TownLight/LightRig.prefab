@@ -106,16 +106,16 @@ MonoBehaviour:
   Sky: {fileID: 8307299882201193293}
   ClearSky: {fileID: 2100000, guid: fb0c2e876a0c4da49556311cfa80b3d1, type: 2}
   GreySky: {fileID: 2100000, guid: a6507eb1845c4f9caa352f4098dd863d, type: 2}
-  SunIntensity: 3.14159
-  MoonIntensity: 0.5
+  SunIntensity: 6.28
+  MoonIntensity: 0.8
   SunKelvin: 5700
   SunsetKelvin: 2500
   MoonKelvin: 8000
   Overcast: 0.15
-  ClearExposure: 1.3
-  GreyExposure: 0.75
-  RainExposure: 0.5
-  NightExposure: 0.06
+  ClearExposure: 2.6
+  GreyExposure: 1.5
+  RainExposure: 1
+  NightExposure: 0.2
   NightFrom: 6
   NightFull: -3
 --- !u!1 &2009032914415162823

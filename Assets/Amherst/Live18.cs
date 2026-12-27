@@ -98,6 +98,11 @@ namespace Amherst
             if(field==null||field.FieldType!=typeof(float))return false;
             Turn((float)field.GetValue(rig),x=>field.SetValue(rig,x));return true;
         }
+        // The light of Sprint 31, to compare one other thing with pictures of that time.
+        void LookOld18(){
+            foreach(var (key,v) in new[]{("exposure",1.15f),("contrast",-22f),("saturation",20f),("vignette",.261f),("bloom",.53f),("tone",2f),("nightexposure",2.5f),
+                ("NightFrom",10f),("NightFull",-1f),("SunIntensity",3.14159f),("ClearExposure",1.3f),("MoonIntensity",.5f),("NightExposure",.06f)})LiveLook18(key,v);
+        }
         static byte[] LiveProbes18(){
             const int n=128;
             var probes=FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.InstanceID);

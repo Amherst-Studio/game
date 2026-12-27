@@ -17,13 +17,13 @@ namespace Amherst
         public ReflectionProbe Sky;
         public Material ClearSky,GreySky;
         [Header("Light")]
-        public float SunIntensity=3.14159f;
-        public float MoonIntensity=.5f;
+        public float SunIntensity=6.28f;
+        public float MoonIntensity=.8f;
         public float SunKelvin=5700,SunsetKelvin=2500,MoonKelvin=8000;
         [Tooltip("What an overcast sky leaves of the sun")] public float Overcast=.15f;
         [Header("Sky")]
-        public float ClearExposure=1.3f;
-        public float GreyExposure=.75f,RainExposure=.5f,NightExposure=.06f;
+        public float ClearExposure=2.6f;
+        public float GreyExposure=1.5f,RainExposure=1,NightExposure=.2f;
         [Header("Height of the sun in degrees at which Night begins and is complete")]
         public float NightFrom=6,NightFull=-3;
 
