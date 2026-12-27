@@ -178,7 +178,7 @@ namespace Amherst
                 at=first>0?coop16Guests[first].map:coop16ServerSpawn;bearing=first>0?coop16Guests[first].heading:coop16ServerSpawnHeading;
                 Coop16ServerJoined(id);
             }
-            w.F32(at.x);w.F32(at.y);w.F32(bearing);
+            w.F32(at.x);w.F32(at.y);w.F32(Coop16Wrap(bearing));     // a walker's heading winds on; the reader refuses one far round
             w.F32(Valley.Hour);w.Byte(weather);w.F32(rain);
             coop16.Send(id,w.Data,w.Length,true);
             Coop16SendMapCars(id);
@@ -227,7 +227,9 @@ namespace Amherst
                     case C16Hurt:if(fromHost){float h=r.F32(0,100);if(r.Ok)Street13Hurt(h);}break;
                     case C16Arrest:if(fromHost)Street13Begin(2);break;
                     case C16Race:Coop16HearRace(from,r);break;
+#if AMHERST_TESTS
                     case C16Probe:if(coop16ServerOn)Coop16Relay(from,r);else Coop16HearProbe(from,r);break;
+#endif
                     default:r.Ok=false;break;
                 }
                 if(!r.Ok&&coop16ServerOn&&coop16On)Coop16ServerBad(from);
@@ -239,11 +241,13 @@ namespace Amherst
             }
         }
 
+#if AMHERST_TESTS
         // A server passes what the two-guest probe says on to the others.
         void Coop16Relay(int from,Net16Reader r){
             var w=coop16Out.Reset();w.Bytes(r.Data,r.At-1,r.End-r.At+1);
             coop16.SendAll(w.Data,w.Length,true,from);
         }
+#endif
 
         // ------------------------------------------------------------ each frame
         // Before the play block: what arrived is taken in.

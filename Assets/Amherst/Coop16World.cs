@@ -39,14 +39,14 @@ namespace Amherst
             for(int i=0;i<FolkCapacity;i++){if(coop16FolkTracks[i]==null)coop16FolkTracks[i]=new Coop16Track();coop16FolkTracks[i].Clear();coop16Reported[i]=0;}
             coop16Asked=-1;
             coop28Hour=Valley.Hour;coop28Weather=weather;coop28Day=clearDay;coop28Rain=rain;
-            coop28Chased=false;
+            coop28Chased=coop28GuestChase=false;
         }
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
             coop16PoliceFor=-1;coop16FarCars=coop16FarWant=coop16FarFolk=0;
             foreach(var t in coop16CarTracks.Values){t.Clear();coop16Spare.Push(t);}
             coop16CarTracks.Clear();
-            if(!guest)return;
+            if(!guest){if(coop28GuestChase&&street13Stars==0)Street13PoliceClear();return;}
             // The sky and the hour were the host's: our own come back, and are what gets saved.
             Valley.RequestHour(coop28Hour,true);weather=coop28Weather;clearDay=coop28Day;rain=coop28Rain;LightingPreset();
             Coop28HoldDays();
@@ -57,7 +57,7 @@ namespace Amherst
 
         // Coming into another world's clock, or back out of it, is not a night gone by: no rent, takings,
         // dividends or new daily limit for it. Held a moment, until the new hour has arrived.
-        float coop28Hour,coop28Rain,coop28HoldUntil;int coop28Weather;bool coop28Day,coop28Chased;
+        float coop28Hour,coop28Rain,coop28HoldUntil;int coop28Weather;bool coop28Day,coop28Chased,coop28GuestChase;
         internal bool Coop28Guest=>coop16Client;
         void Coop28HoldDays(){coop28HoldUntil=Time.unscaledTime+2;}
         void Coop28Days(){
@@ -104,8 +104,8 @@ namespace Amherst
         }
         void Coop16SpawnAround(){
             var mine=player;
-            for(int k=0;k<3;k++){
-                int id=1+(coop16Turn++%3);
+            for(int k=1;k<Net16Session.MaxPeers;k++){
+                int id=1+(coop16Turn++%(Net16Session.MaxPeers-1));      // a server's fourth player is number four
                 if(!Coop16Away(id,out var map))continue;
                 int near=0;
                 foreach(var car in traffic)if((car.lane-map).sqrMagnitude<285*285)near++;
@@ -470,7 +470,12 @@ namespace Amherst
                 if(g.stars==0)coop16Heat[id]=0;
                 if(g.here&&g.heard&&g.stars>most){most=g.stars;best=id;}
             }
-            if(best==0)return false;
+            if(best==0){
+                // Nobody left to chase (knocked out, or gone): the force does not stay standing in the town.
+                if(coop28GuestChase){coop28GuestChase=false;if(street13Stars==0)Street13PoliceClear();}
+                return false;
+            }
+            coop28GuestChase=true;
             var target=coop16Guests[best];
             var keepMap=player;float keepHeading=heading,keepSpeed=speed,keepHeat=street13Heat;bool keepWalking=walking;int keepStars=street13Stars;
             string keepToast=toast;float keepUntil=toastUntil;
