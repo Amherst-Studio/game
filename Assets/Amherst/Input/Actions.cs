@@ -26,6 +26,7 @@ namespace Amherst
         static InputActionAsset asset;
         static readonly Dictionary<Cmd,InputAction> inputs=new Dictionary<Cmd,InputAction>();
         static readonly Dictionary<Key,Cmd> commands=new Dictionary<Key,Cmd>();
+        static readonly Dictionary<Cmd,Key> legacy=new Dictionary<Cmd,Key>();
         internal static readonly List<InputAction> Buttons=new List<InputAction>();
         static Rebind capture;
         static int finished=-1;
@@ -45,8 +46,11 @@ namespace Amherst
                     var id=(Cmd)Enum.Parse(typeof(Cmd),action.name);
                     inputs.Add(id,action);
                     var binding=action.bindings[0];
-                    if(Enum.TryParse(binding.name,out Key key))commands.Add(key,id);
-                    if(action.type==InputActionType.Button&&!binding.path.StartsWith("<Mouse>"))
+                    if(Enum.TryParse(binding.name,out Key key)){
+                        commands.Add(key,id);
+                        legacy.Add(id,key);
+                    }
+                    if(action.type==InputActionType.Button)
                         Buttons.Add(action);
                 }
             if(!testing&&PlayerPrefs.HasKey(SaveKey))
@@ -60,9 +64,10 @@ namespace Amherst
             Cancel();
             if(asset!=null){asset.Disable();UnityEngine.Object.Destroy(asset);}
             asset=null;
-            inputs.Clear();commands.Clear();Buttons.Clear();
+            inputs.Clear();commands.Clear();legacy.Clear();Buttons.Clear();
         }
 
+        internal static Key Legacy(Cmd cmd)=>legacy.TryGetValue(cmd,out var key)?key:Key.None;
         internal static Cmd Command(Key key)=>commands.TryGetValue(key,out var cmd)?cmd:Cmd.None;
         internal static bool Tap(Cmd cmd)=>!Blocked&&inputs.TryGetValue(cmd,out var a)&&a.WasPressedThisFrame();
         internal static bool Held(Cmd cmd)=>!Blocked&&inputs.TryGetValue(cmd,out var a)&&a.IsPressed();
@@ -85,12 +90,17 @@ namespace Amherst
             return false;
         }
 
+        internal static string Device(InputAction a){
+            if(a.bindings[0].groups=="Gamepad")return "Gamepad";
+            return a.bindings[0].path.StartsWith("<Mouse>")?"Mouse":"Keyboard";
+        }
+
         internal static void Listen(InputAction a){
             if(Blocked)return;
-            bool pad=a.bindings[0].groups=="Gamepad";
             a.Disable();
             capture=a.PerformInteractiveRebinding(0)
-                .WithControlsHavingToMatchPath(pad?"<Gamepad>":"<Keyboard>")
+                .WithControlsHavingToMatchPath("<"+Device(a)+">")
+                .WithControlsExcluding("<Mouse>/scroll")
                 .WithControlsExcluding("<Keyboard>/anyKey")
                 .WithControlsExcluding("<Gamepad>/leftStick")
                 .WithControlsExcluding("<Gamepad>/rightStick")
@@ -115,7 +125,8 @@ namespace Amherst
             Custom=Buttons.Exists(a=>a.bindings[0].overridePath!=null);
             Revision++;
             if(Valley.Testing)return;
-            PlayerPrefs.SetString(SaveKey,asset.SaveBindingOverridesAsJson());
+            if(Custom)PlayerPrefs.SetString(SaveKey,asset.SaveBindingOverridesAsJson());
+            else PlayerPrefs.DeleteKey(SaveKey);
             PlayerPrefs.Save();
         }
     }

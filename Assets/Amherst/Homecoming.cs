@@ -57,8 +57,14 @@ namespace Amherst
         }
         readonly I1Keys i1Keys=new I1Keys();
         I1Keys Keys=>testing||Keyboard.current==null?null:i1Keys;
-        bool Tap(Key key)=>!Coop16Mask(key)&&!Mask14(key)&&((testing?castTaps.Contains(key):Actions.Tap(Actions.Command(key)))||ExtraTap(key));
-        bool Held(Key key)=>!Coop16Mask(key)&&!Mask14(key)&&((testing?castHeld.Contains(key):Actions.Held(Actions.Command(key)))||ExtraHeld(key));
+        bool Tap(Key key)=>I1Tap(Actions.Command(key),key);
+        bool Held(Key key)=>I1Held(Actions.Command(key),key);
+        bool I1Tap(Cmd action)=>I1Tap(action,Actions.Legacy(action));
+        bool I1Held(Cmd action)=>I1Held(action,Actions.Legacy(action));
+        bool I1Tap(Cmd action,Key key)=>!Coop16Mask(key)&&!Mask14(key)&&
+            ((testing?castTaps.Contains(key):Actions.Tap(action))||ExtraTap(key));
+        bool I1Held(Cmd action,Key key)=>!Coop16Mask(key)&&!Mask14(key)&&
+            ((testing?castHeld.Contains(key):Actions.Held(action))||ExtraHeld(key));
         static float Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
         void Tell(string message,float seconds=3){toast=message;toastUntil=Time.unscaledTime+seconds;}
         [Serializable] class Progress {
@@ -264,7 +270,7 @@ namespace Amherst
             if(next==route.Count){cruise=false;speed=0;Arrive();}
         }
         void Drive(float dt,float gas,float turn){
-            bool stop=Held(Key.Space)||handbrakeInput;
+            bool stop=I1Held(Cmd.JumpBrake)||handbrakeInput;
             if(gas!=0||turn!=0||stop)cruise=false;
             if(cruise){
                 float limit=street.type>=2?19:12;
@@ -332,7 +338,7 @@ namespace Amherst
         void Walk(float dt,float forward,float strafe){
             if(Move10On){Move10Walk(dt,forward,strafe);return;}
             Vector2 dir=Direction(heading)*forward+Direction(heading+Mathf.PI/2)*strafe;
-            bool running=Held(Key.LeftShift)||Held(Key.RightShift)||runInput;
+            bool running=I1Held(Cmd.Run)||I1Held(Cmd.RunAlt)||runInput;
             bool moving=false;
             if(dir.sqrMagnitude>.01f){
                 dir.Normalize();bodyAngle+=Angle(bodyAngle,Heading(dir))*Mathf.Min(1,dt*17);
@@ -525,43 +531,43 @@ namespace Amherst
             bool coop16Typed=typing&&Coop16Runs;
             if(page!=1)CloseSearch();
             if(typing){
-                if(Tap(Key.Escape))CloseSearch();
-                else if(Tap(Key.Enter)&&results.Count>0)FindStreet(results[0]);
+                if(I1Tap(Cmd.Pause))CloseSearch();
+                else if(I1Tap(Cmd.Select)&&results.Count>0)FindStreet(results[0]);
                 // Search freezes the car, but pending tile loads must still
                 // be attached if the map opened immediately after a jump.
                 if(town.Queued>0)town.Stream(player);
                 if(!Coop16Runs){LateHooks(0);town.Draw(lens);return;}
             }
-            if(!coop16Typed&&Tap(Key.Escape)){
+            if(!coop16Typed&&I1Tap(Cmd.Pause)){
                 if(inspecting)inspecting=false;else page=page==0?3:0;
             }
-            if(Tap(Key.M)){if(page==1)page=0;else OpenMap();}
-            if(Tap(Key.J))page=page==2?0:2;
-            if(Tap(Key.F3))showStats=!showStats;
+            if(I1Tap(Cmd.Map)){if(page==1)page=0;else OpenMap();}
+            if(I1Tap(Cmd.Journal))page=page==2?0:2;
+            if(I1Tap(Cmd.Stats))showStats=!showStats;
             if(page!=0||cleanFrame)inspecting=false;
             coop16Menu=Coop16Runs&&(page!=0||typing||window16);     // in a session menus and windows do not stop the world
             if((page==0||Coop16Runs)&&!World16Frozen){
                 InspectControls();
-                if(Tap(Key.N)&&!Move10Limp){
+                if(I1Tap(Cmd.Traveler)&&!Move10Limp){
                     if(!walking&&(cruise||Mathf.Abs(speed)>.2f))Tell("Stop to change travelers");
                     else {NextTraveler();Tell($"Traveler   {traveler+1} / {travelers.Length}");}
                 }
                 GarageControls();
                 Board18Tick(dt);
-                if(Tap(Key.F)&&!Board18Busy){Board18Ask();ToggleCar();}
-                if(walking&&Tap(Key.X))CallWalk();
-                if(Tap(Key.H)&&!walking&&Near(0,65)){
+                if(I1Tap(Cmd.EnterExit)&&!Board18Busy){Board18Ask();ToggleCar();}
+                if(walking&&I1Tap(Cmd.Crossing))CallWalk();
+                if(I1Tap(Cmd.Home)&&!walking&&Near(0,65)){
                     ParkPhysics();speed=0;cruise=hood=false;
                     gaze=Mathf.Abs(gaze)>.1f?0:Angle(heading,Heading(new Vector2(662,-1016)-player));
                     pitch=gaze==0?0:.59f;
                 }
-                if(Tap(Key.C)){if(walking)onFootView=!onFootView;else hood=!hood;gaze=pitch=0;}
-                if(Tap(Key.G)&&!Move10Limp)GuidedRide();
-                if(Tap(Key.R))Recover();
-                if(Tap(Key.P))StartCoroutine(Postcard());
-                if(Tap(Key.T)){clearDay=!clearDay;LightingPreset();}
-                if(Tap(Key.Y))ChangeWeather((weather+1)%conditions.Length);
-                if(Tap(Key.V)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
+                if(I1Tap(Cmd.Camera)){if(walking)onFootView=!onFootView;else hood=!hood;gaze=pitch=0;}
+                if(I1Tap(Cmd.Guided)&&!Move10Limp)GuidedRide();
+                if(I1Tap(Cmd.Recover))Recover();
+                if(I1Tap(Cmd.Postcard))StartCoroutine(Postcard());
+                if(I1Tap(Cmd.TimeOfDay)){clearDay=!clearDay;LightingPreset();}
+                if(I1Tap(Cmd.Weather))ChangeWeather((weather+1)%conditions.Length);
+                if(I1Tap(Cmd.Mute)){mute=!mute;Tell(mute?"Sound off":"Sound on");}
                 var mouse=testing||coop16Menu||Over14()?null:Mouse.current;
                 if(inspecting)OrbitInput(mouse,dt);
                 else if(mouse!=null&&(Actions.Held(Cmd.Primary)||Actions.Held(Cmd.Secondary))){
@@ -573,14 +579,14 @@ namespace Amherst
                     gaze+=Angle(gaze,0)*Mathf.Min(1,dt*3.2f);
                     pitch=Mathf.Lerp(pitch,0,dt*3);
                 } Pad16.Look(this,dt);
-                float gas=Pad16.Gas((Held(Key.W)||Held(Key.UpArrow)?1:0)-(Held(Key.S)||Held(Key.DownArrow)?1:0));
-                float turn=Pad16.Turn((Held(Key.D)||Held(Key.RightArrow)?1:0)-(Held(Key.A)||Held(Key.LeftArrow)?1:0));
+                float gas=Pad16.Gas((I1Held(Cmd.Forward)||I1Held(Cmd.Up)?1:0)-(I1Held(Cmd.ReverseDrop)||I1Held(Cmd.Down)?1:0));
+                float turn=Pad16.Turn((I1Held(Cmd.Right)||I1Held(Cmd.Next)?1:0)-(I1Held(Cmd.Left)||I1Held(Cmd.Previous)?1:0));
                 if(testing&&testThrottle)FollowTestLine(ref gas,ref turn);
                 InputHooks(dt,ref gas,ref turn);
                 Board18Hold(ref gas,ref turn);
                 if(coop16Menu)gas=turn=0;
                 if(walking){
-                    if(!inspecting)heading+=dt*2*((Held(Key.E)?1:0)-(Held(Key.Q)?1:0));
+                    if(!inspecting)heading+=dt*2*((I1Held(Cmd.Interact)?1:0)-(I1Held(Cmd.LookBack)?1:0));
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
                 }else if(!crash8Scripted)Drive(dt,gas,turn);
                 Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);Smooth19Begin();try{Pose(dt);Board18Doors();CameraHooks(dt);}finally{Smooth19End();}Move10After(dt);Board18Camera();

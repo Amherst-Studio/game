@@ -16,6 +16,7 @@ namespace Amherst
         // Replace tokens in one pass, so swapping two controls cannot rewrite the first result.
         internal static string KeyboardText(string s){
             if(!Actions.Custom)return s;
+            if(s.Contains("Click to swing"))s=s.Replace("Click to swing",Actions.Label(Cmd.Primary,"Click")+" to swing");
             return i1Tokens.Replace(s,m=>{
                 string token=m.Value;
                 switch(token){

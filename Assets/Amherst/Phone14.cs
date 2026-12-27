@@ -41,7 +41,9 @@ namespace Amherst
         Phone14Sound voice14;
 
         Screen14 Showing14=>stack14[depth14];
-        bool Raw14(Key k)=>!Window16InSession&&((testing?castTaps.Contains(k):Actions.Tap(Actions.Command(k)))||Pad16.Tap(k));
+        bool Raw14(Key k)=>I1Phone(Actions.Command(k),k);
+        bool I1Phone(Cmd action)=>I1Phone(action,Actions.Legacy(action));
+        bool I1Phone(Cmd action,Key k)=>!Window16InSession&&((testing?castTaps.Contains(k):Actions.Tap(action))||Pad16.Tap(k));
         bool RawHeld14(Key k)=>!Window16InSession&&((testing?castHeld.Contains(k):Actions.Held(Actions.Command(k)))||Pad16.Held(k));
         // Keys the rest of the game must not hear: the phone's own while it is up, and what makes no sense from a passenger seat.
         bool Mask14(Key k){
@@ -119,20 +121,20 @@ namespace Amherst
             if(Raw14(PhoneKey14)){if(up14)Lower14();else Raise14();return;}
             if(!up14)return;
             if(!CanHold14){up14=false;return;}
-            if(Raw14(Key.Escape)){Lower14();return;}
-            if(Raw14(Key.Backspace)){Click14(.5f);Back14();return;}
+            if(I1Phone(Cmd.Pause)){Lower14();return;}
+            if(I1Phone(Cmd.Back)){Click14(.5f);Back14();return;}
             int n=Rows14();
             ref int f=ref focus14[(int)Showing14];
             int was=f;
             bool home=Showing14==Screen14.Home;
-            if(Raw14(Key.DownArrow))f+=home?3:1;
-            if(Raw14(Key.UpArrow))f-=home?3:1;
-            if(home&&Raw14(Key.RightArrow))f++;
-            if(home&&Raw14(Key.LeftArrow))f--;
-            if(!home&&Raw14(Key.LeftArrow)){Back14();return;}
+            if(I1Phone(Cmd.Down))f+=home?3:1;
+            if(I1Phone(Cmd.Up))f-=home?3:1;
+            if(home&&I1Phone(Cmd.Next))f++;
+            if(home&&I1Phone(Cmd.Previous))f--;
+            if(!home&&I1Phone(Cmd.Previous)){Back14();return;}
             f=n==0?0:home?f<0||f>=n?was:f:Mathf.Clamp(f,0,n-1);
             if(f!=was)Click14(.35f);
-            if(Raw14(Key.Enter)||!home&&Raw14(Key.RightArrow)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market){Click14(.7f);Press14(f);return;}
+            if(I1Phone(Cmd.Select)||!home&&I1Phone(Cmd.Next)&&Showing14!=Screen14.Settings&&Showing14!=Screen14.Market){Click14(.7f);Press14(f);return;}
             if(!testing&&Mouse.current!=null)Point14();
         }
         // Where the pointer is on the glass. The rectangles were left by the last drawing.

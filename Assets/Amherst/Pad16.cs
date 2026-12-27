@@ -681,10 +681,23 @@ namespace Amherst
             for(int row=0;row<rows&&i1Page*rows+row<count;row++){
                 var action=Actions.Buttons[i1Page*rows+row];
                 float top=y+94+row*40;
-                string device=action.bindings[0].groups=="Gamepad"?"Pad":"Keyboard";
+                string device=Actions.Device(action);
                 string title=System.Text.RegularExpressions.Regex.Replace(action.name,"([a-z])([A-Z])","$1 $2");
+                string context=action.actionMap.name;
+                if(device=="Mouse")context="Gameplay";
+                if(device=="Keyboard"){
+                    switch(action.name){
+                        case "Forward":title="Forward / Gas";context="Movement";break;
+                        case "ReverseDrop":title="Reverse / Drop";context="Movement";break;
+                        case "Left":case "Right":context="Movement";break;
+                        case "JumpBrake":title="Jump / Brake / Skip";context="Movement";break;
+                        case "Run":case "RunAlt":title+=" / Push";context="Movement";break;
+                        case "Interact":title="Interact / Horn";context="General";break;
+                        case "Up":case "Down":case "Previous":case "Next":context="Phone + movement";break;
+                    }
+                }
                 pad16Style.alignment=TextAnchor.MiddleLeft;
-                GUI.Label(new Rect(x+38,top,450,35),device+"    /    "+action.actionMap.name+"    /    "+title,pad16Style);
+                GUI.Label(new Rect(x+38,top,450,35),device+"    /    "+context+"    /    "+title,pad16Style);
                 pad16Style.alignment=TextAnchor.MiddleCenter;
                 string key=action.enabled?action.GetBindingDisplayString(0):"Listening…";
                 if(I1Button(key,new Rect(x+496,top,260,35),fake,Actions.Duplicate(action)))Actions.Listen(action);
