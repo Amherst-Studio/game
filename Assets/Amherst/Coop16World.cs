@@ -541,7 +541,7 @@ namespace Amherst
             if(!r.Ok||!folkReady||!g.heard)return;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||(f.id&0xffff)!=id||f.rag!=null||(f.map-g.map).sqrMagnitude>10*10)continue;
+                if(!f.alive||(f.id&0xffff)!=id||f.rag!=null||(f.map-g.map).sqrMagnitude>10*10||Factions28Member(f))continue;   // members: message 12 only
                 var push=f.map-g.map;push=push.sqrMagnitude>.01f?push.normalized:Direction(g.heading);
                 Rag10Hit(i,new Vector3(push.x,0,-push.y)*3,3);
                 return;

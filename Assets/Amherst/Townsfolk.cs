@@ -275,7 +275,7 @@ namespace Amherst
                 // Favour the nearer streets: life should be where it can be seen.
                 float keep=StreetLife?(d<40?1:d<55?.6f:d<70?.22f:.07f):d<45?1:d<62?.45f:.18f;
                 // Open greens have few walks close by: fill from further off.
-                if(StreetLife&&folkAlive<folkTarget*3/4)keep=Mathf.Max(keep,.45f);
+                if(StreetLife&&folkAlive-Factions28Bodies<folkTarget*3/4)keep=Mathf.Max(keep,.45f);
                 if(Valley.Hash01(serial,31)>keep)continue;
                 if(!anywhere&&(d<90||RoutineOn22&&!coop16ServerOn)&&Valley.Visible(data.World(p,1),1.5f))continue;   // popin21: the ring reaches 90 m, so hide up to there
                 if(StreetLife&&(ParkedAt(p,.3f)||folkWalks.Kind(p)==FolkWalks.None))continue;
@@ -287,7 +287,7 @@ namespace Amherst
                 var f=FolkMake(slot,p,bearing);
                 if(RoutineOn22)try{if(RoutineCompany22(f))return true;}catch(System.Exception e){RoutineFault22(e);}
                 if(StreetLife){StreetCompany(slot,f,p,bearing);return true;}
-                if(!f.jogger&&Valley.Hash01(f.id,11)<.16f&&folkAlive<folkTarget){
+                if(!f.jogger&&Valley.Hash01(f.id,11)<.16f&&folkAlive-Factions28Bodies<folkTarget){
                     // Two acquaintances who have stopped to talk, along the walk.
                     var q=p+Direction(bearing)*.95f;
                     int other=FolkSlot();
