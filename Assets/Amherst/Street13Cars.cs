@@ -174,7 +174,7 @@ namespace Amherst
             var side=Direction(facing+Mathf.PI*.5f);
             Street13Enter(at,facing,deck,type,paint);
             if(occupied){
-                Street13Driver(at-side*1.9f,at);
+                Street13Driver(at-side*1.9f,at);Drivers23Match(found.car.uid);
                 Street13Crime(Street13HeatTake,1,street13LastDriver);
                 Tell("You took the car",2.5f);
             }else Tell("WASD Drive  /  F Step out",3);
