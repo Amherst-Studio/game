@@ -437,7 +437,7 @@ namespace Amherst
                         case Valley.Sys.Light:LightStart();LightLoad(extras);break;
                         case Valley.Sys.Night:NightStart();break;
                         case Valley.Sys.Folk:FolkStart();break;
-                        case Valley.Sys.Traffic:TrafficStart();break;
+                        case Valley.Sys.Traffic:TrafficStart();try{Drivers23Start();}catch(Exception e){Debug.LogException(e);}break;
                         case Valley.Sys.CarFeel:CarFeelStart();CarFeelLoad(extras);break;
                         case Valley.Sys.Audio:AudioStart();break;
                         case Valley.Sys.Kerbside:KerbsideStart();break;

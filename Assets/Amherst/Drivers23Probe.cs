@@ -179,6 +179,8 @@ namespace Amherst
             // The tick alone (figures posed already); skinning and drawing are not in this number.
             long sane=System.GC.GetAllocatedBytesForCurrentThread();var probe=new byte[4096];
             bool counts=System.GC.GetAllocatedBytesForCurrentThread()-sane>=probe.Length;
+            // This loop is not driving: keep it out of the frame figures.
+            var kept=(fits23,turns23,fitWorst23,takeWorst23);
             for(int i=0;i<10;i++)Drivers23Tick(.016f);
             long before=System.GC.GetAllocatedBytesForCurrentThread();
             var watch=Stopwatch.StartNew();
@@ -186,6 +188,7 @@ namespace Amherst
             watch.Stop();
             long bytes=System.GC.GetAllocatedBytesForCurrentThread()-before;
             double ms=watch.Elapsed.TotalMilliseconds/200;
+            (fits23,turns23,fitWorst23,takeWorst23)=kept;
             Drivers23Line(ms<.3&&(!counts||bytes<200),System.FormattableString.Invariant($"cost {label}: {ms:F3} ms a tick, {(counts?bytes/200.0:-1):F1} bytes a tick (-1: not measurable here)"));
         }
 
@@ -222,11 +225,15 @@ namespace Amherst
             mute=true;
             for(float until=Time.time+30;built23<folk9Bodies&&Time.time<until;)yield return null;
             Debug.Log($"AMHERST drivers23 probe start, bodies {built23}");
-            Drivers23Fit();
             yield return Drivers23Count("downtown",new Vector2(-398,1500),17.5f,40);
             yield return Drivers23Count("night",new Vector2(-398,1500),22,25);
             yield return Drivers23Pictures(13,"day");
             yield return Drivers23Pictures(22,"night");
+            // Measured in the frames above, round the calls the game itself makes; before the fit
+            // table below, which poses everything at once.
+            Drivers23Line(fits23>0&&fitWorst23<=2&&readWorst23<=2,System.FormattableString.Invariant(
+                $"frames: {fits23} fits in {turns23} turns, worst frame fitting {fitWorst23:F2} ms (posing a fitted figure {takeWorst23:F2} ms); shapes read while driving {reads23}, worst {readWorst23:F2} ms; at load {loadReads23} shapes in {loadAll23:F0} ms, worst {loadWorst23:F1} ms"));
+            Drivers23Fit();
             Debug.Log("AMHERST drivers23 probe done");
         }
     }
