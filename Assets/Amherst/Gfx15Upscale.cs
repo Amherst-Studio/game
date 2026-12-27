@@ -23,12 +23,12 @@ namespace Amherst
         bool Gfx15TakeAsset(){
             var asset=gfx15Asset=GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if(!asset){Debug.LogError("AMHERST gfx: quality level "+QualitySettings.names[QualitySettings.GetQualityLevel()]+" has no URP asset");return false;}
-            float scale=asset.renderScale,sharp=asset.fsrSharpness;
+            float scale=asset.renderScale,sharp=asset.fsrSharpness;int samples=asset.msaaSampleCount;
             bool sharpen=asset.fsrOverrideSharpness;
             var aa=lensData.antialiasing;
             gfx15Restore=()=>{
                 if(asset){
-                    asset.renderScale=scale;asset.fsrOverrideSharpness=sharpen;asset.fsrSharpness=sharp;
+                    asset.renderScale=scale;asset.msaaSampleCount=samples;asset.fsrOverrideSharpness=sharpen;asset.fsrSharpness=sharp;
                 }
                 if(lensData)lensData.antialiasing=aa;
                 if(gfx15Pipeline!=null&&gfx15Pipeline==RenderPipelineManager.currentPipeline)gfx15Pipeline.SetUpscaler("unity.auto");
@@ -64,6 +64,8 @@ namespace Amherst
             gfx15Asset.fsrOverrideSharpness=id=="amd.fsr1";
             gfx15Asset.fsrSharpness=gfx15.sharp;
             lensData.antialiasing=id=="unity.stp"?AntialiasingMode.TemporalAntiAliasing:Gfx15Filters[gfx15.aa];
+            // Cut-out edges (hair, leaves, grass) are smoothed by MSAA. URP turns TAA and STP off while MSAA is on, so those two go without.
+            gfx15Asset.msaaSampleCount=lensData.antialiasing==AntialiasingMode.TemporalAntiAliasing||gfx15.aa==0?1:4;
             CutHistory();
         }
         string Gfx15Running(){

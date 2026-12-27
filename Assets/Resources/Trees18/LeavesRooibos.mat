@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: LeavesBareShrub
+  m_Name: LeavesRooibos
   m_Shader: {fileID: -6465566751694194690, guid: 2e0aeea4be2c55e49cc5f065312f351f, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0

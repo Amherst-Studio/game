@@ -217,7 +217,7 @@ public static class People20Build
         string dir=fab?Wardrobe:$"{Work}People/{Hero}/",at=$"{dir}{kind}.mat";
         string part=kind switch{"head"=>"face","headbody"=>"body","headeyeL"=>"eyeL","headeyeR"=>"eyeR","headteeth"=>"teeth","headshoes"=>"shoes","hairlashes"=>"lashes","hairbrows"=>"brows","coat"=>"shirt","trousers"=>"shorts",_=>kind};
         if(fab)part=kind switch{"coat"=>"hoodie","trousers"=>"jeans",_=>"sneakers"};
-        bool strands=kind.StartsWith("hair");
+        bool strands=kind.StartsWith("hair");float cut=part=="hair"?.35f:.2f;   // brows and lashes thin out to faint tips
         Texture2D Map(string what,bool colour,bool bump=false){
             string file=$"{dir}{Hero}_{what}.png";
             if(!File.Exists(file))file=$"{Work}People/{Hero}/{Hero}_{what}.png";      // the knit is the same for both
@@ -225,24 +225,30 @@ public static class People20Build
             var t=(TextureImporter)AssetImporter.GetAtPath(file);
             t.textureType=bump?TextureImporterType.NormalMap:TextureImporterType.Default;t.sRGBTexture=colour;t.maxTextureSize=4096;t.anisoLevel=4;t.filterMode=FilterMode.Trilinear;
             t.mipmapEnabled=true;t.streamingMipmaps=true;t.textureCompression=TextureImporterCompression.CompressedHQ;
-            if(colour&&strands){t.alphaIsTransparency=true;t.mipMapsPreserveCoverage=true;t.alphaTestReferenceValue=.35f;}
+            if(colour&&strands){t.alphaIsTransparency=true;t.mipMapsPreserveCoverage=true;t.alphaTestReferenceValue=cut;}
             t.SaveAndReimport();return AssetDatabase.LoadAssetAtPath<Texture2D>(file);
         }
         // Written into the same file, so its id and everything that points at it stay.
+        // Skin wears SkinLit.shadergraph: URP Lit, plus the sunlight that travels a little way through it.
+        bool skin=part=="face"||part=="body";
+        var shader=skin?AssetDatabase.LoadAssetAtPath<Shader>("Assets/Resources/People20/SkinLit.shadergraph"):Shader.Find("Universal Render Pipeline/Lit");
         var m=AssetDatabase.LoadAssetAtPath<Material>(at);
-        if(!m){m=new Material(Shader.Find("Universal Render Pipeline/Lit"));AssetDatabase.CreateAsset(m,at);}
-        else{var fresh=new Material(Shader.Find("Universal Render Pipeline/Lit"));m.shader=fresh.shader;m.CopyPropertiesFromMaterial(fresh);m.shaderKeywords=new string[0];UnityEngine.Object.DestroyImmediate(fresh);}
+        if(!m){m=new Material(shader);AssetDatabase.CreateAsset(m,at);}
+        else{var fresh=new Material(shader);m.shader=fresh.shader;m.CopyPropertiesFromMaterial(fresh);m.shaderKeywords=new string[0];UnityEngine.Object.DestroyImmediate(fresh);}
         m.name=kind;var look=Map(part+"_color",true);if(look)m.SetTexture("_BaseMap",look);
         m.SetColor("_BaseColor",part switch{"shirt"=>new Color32(0x5b,0x6b,0x5a,255),"shorts"=>new Color32(0x3a,0x46,0x57,255),"hoodie"=>new Color32(0x2c,0x37,0x4a,255),"jeans"=>new Color32(0x5e,0x71,0x8c,255),_=>Color.white});
         m.SetFloat("_Metallic",0);
         var bumps=Map(part+"_normal",false,true);if(bumps){m.SetTexture("_BumpMap",bumps);m.EnableKeyword("_NORMALMAP");}
         var mask=Map(part+"_mask",false);
-        if(mask){m.SetTexture("_MetallicGlossMap",mask);m.SetTexture("_OcclusionMap",mask);m.EnableKeyword("_METALLICSPECGLOSSMAP");m.EnableKeyword("_OCCLUSIONMAP");m.SetFloat("_Smoothness",1);}
-        else m.SetFloat("_Smoothness",part.StartsWith("eye")?.92f:part=="teeth"?.6f:part=="body"?.35f:part=="lashes"?.2f:.3f);   // the body's shine is the middle of the face's: Epic's map of it comes out blank
+        if(skin){if(mask)m.SetTexture("_MaskMap",mask);m.SetFloat("_Smoothness",mask?1:.35f);}   // the body's shine is the middle of the face's: Epic's map of it comes out blank
+        else if(mask){m.SetTexture("_MetallicGlossMap",mask);m.SetTexture("_OcclusionMap",mask);m.EnableKeyword("_METALLICSPECGLOSSMAP");m.EnableKeyword("_OCCLUSIONMAP");m.SetFloat("_Smoothness",1);}
+        else m.SetFloat("_Smoothness",part.StartsWith("eye")?.92f:part=="teeth"?.6f:part=="lashes"?.2f:.3f);
         var (fine,times,much)=part=="face"||part=="body"?("pores",44f,.7f):part=="shirt"?("knit",40f,.6f):part=="shorts"?("weave",40f,.6f):part=="hoodie"?("knit",75f,.45f):part=="jeans"?("denim",70f,.5f):("",0f,0f);
-        if(fine!=""){m.SetTexture("_DetailNormalMap",Map(fine+"_normal",false,true));m.SetTextureScale("_DetailAlbedoMap",Vector2.one*times);m.SetFloat("_DetailNormalMapScale",much);m.EnableKeyword("_DETAIL_MULX2");}
+        if(skin){m.SetTexture("_DetailNormalMap",Map(fine+"_normal",false,true));m.SetFloat("_DetailTiling",times);m.SetFloat("_DetailNormalMapScale",much);}
+        else if(fine!=""){m.SetTexture("_DetailNormalMap",Map(fine+"_normal",false,true));m.SetTextureScale("_DetailAlbedoMap",Vector2.one*times);m.SetFloat("_DetailNormalMapScale",much);m.EnableKeyword("_DETAIL_MULX2");}
         if(strands){
-            m.SetFloat("_AlphaClip",1);m.SetFloat("_Cutoff",.35f);m.EnableKeyword("_ALPHATEST_ON");m.SetOverrideTag("RenderType","TransparentCutout");m.renderQueue=2450;m.SetFloat("_Cull",0);m.doubleSidedGI=true;
+            m.SetFloat("_AlphaToMask",1);   // with MSAA the edge of a strand covers part of a pixel instead of all or nothing
+            m.SetFloat("_AlphaClip",1);m.SetFloat("_Cutoff",cut);m.EnableKeyword("_ALPHATEST_ON");m.SetOverrideTag("RenderType","TransparentCutout");m.renderQueue=2450;m.SetFloat("_Cull",0);m.doubleSidedGI=true;
             // Strips would mirror the surroundings like one grey sheet; strands do not.
             m.SetFloat("_EnvironmentReflections",0);m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
             // A low sun turned the whole strip into one pale glint, and the hair went grey.
