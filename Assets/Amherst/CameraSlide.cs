@@ -4,9 +4,9 @@ using UnityEngine;
 namespace Amherst {
     // The walking camera when something is behind the traveler: swing round to the clearer side, step out
     // over a shoulder and rise, instead of closing in on the back of the coat. With nothing in the way every
-    // value below is zero and the picture is the one the chase camera always drew. -nocamslide switches it off.
+    // value below is zero and the picture is the one the chase camera always drew.
     public sealed partial class Homecoming {
-        static readonly bool noSlide=Valley.Off("camslide"),noLeafFade=Valley.Off("leaffade");
+        const bool noSlide=false;
         float slideTurn,slideSide,slideLift,goalSide,heldBearing,lastBehind;
         bool slid,seeded;
         bool slideHidden,boxedIn;
@@ -80,7 +80,6 @@ namespace Amherst {
         // drag the lens through the wall beside them; it follows again once the way back is clear.
         void SlideCamera(float dt,float range,ref Vector2 pivot,ref Vector2 offset,out float tight){
             tight=0;
-            if(noSlide)return;
             town.NearObstacles(player,Mathf.Max(range+1.6f,Outlook+1),slideWalls,slidePosts);
             float behind=Bearing(-offset);
             bool jump=dt>=.5f;
@@ -97,7 +96,6 @@ namespace Amherst {
                 float held=Around(heldBearing-behind);
                 // Boxed into a recess: the direction that matters is the one the picture looks.
                 bool recess=straight<1.1f;
-                bool tell=jump&&Valley.Has("-camScores");
                 for(int k=-1;k<slideTurns.Length;k++){
                     // First the direction already in hand, then the fixed spread around straight behind.
                     float turn=k<0?held:slideTurns[k];
@@ -122,7 +120,6 @@ namespace Amherst {
                         if(Cornered(at+dir*room))score-=1.1f;
                         // Stay with the choice in hand unless another is clearly better.
                         if(k<0)score+=.35f;
-                        if(tell&&side==0)Debug.Log($"AMHERST camscore turn {turn:F2} room {room:F2} open {open:F2} score {score:F2} cornered {Cornered(at+dir*room)}");
                         if(score>best){best=score;goal=behind+turn;bestSide=side;}
                     }
                 }
@@ -154,7 +151,6 @@ namespace Amherst {
         }
         // Rise over the shoulder, and keep at least 1.1 m between lens and head where height allows it.
         void OverShoulder(float dt,float range,float tight,ref Vector3 eye){
-            if(noSlide)return;
             float head=walker.position.y+1.62f;
             float lift=tight*.66f;
             float flat=Vector2.Distance(new Vector2(eye.x,-eye.z),player);
@@ -178,7 +174,6 @@ namespace Amherst {
         // Whatever the walls ask for, the lens travels there: at most 14 m/s, round the traveler and never
         // through their head. Only a cut (a teleport, leaving the car, the eye view) moves it at once.
         void SteadyCamera(float dt,ref Vector3 eye){
-            if(noSlide)return;
             var centre=walker.position;
             float x=eye.x-centre.x,z=eye.z-centre.z;
             float turn=Mathf.Atan2(z,x),radius=Mathf.Sqrt(x*x+z*z),height=eye.y-centre.y;
@@ -204,10 +199,8 @@ namespace Amherst {
             return false;
         }
         // Chairs, bins, pumpkins and the like are solid: whoever stands in one is eased out of it.
-        static readonly bool noBump=Valley.Off("propbump");
         readonly List<KerbsideProps.Hit> bumps=new List<KerbsideProps.Hit>(16);
         void PropPush(){
-            if(noBump)return;
             bumps.Clear();KerbsideProps.Near(player,.3f,bumps);
             foreach(var hit in bumps){
                 float reach=hit.radius+.28f;
@@ -224,11 +217,9 @@ namespace Amherst {
             var eye=lens.transform.position;
             var head=walker.position+Vector3.up*1.62f;
             float gap=Vector3.Distance(eye,head);
-            if(!noSlide){
-                slideHidden=boxedIn&&gap<(slideHidden?1.35f:1.2f);
-                if(slideHidden)walker.gameObject.SetActive(false);
-            }
-            if(!noLeafFade&&walker.gameObject.activeSelf){
+            slideHidden=boxedIn&&gap<(slideHidden?1.35f:1.2f);
+            if(slideHidden)walker.gameObject.SetActive(false);
+            if(walker.gameObject.activeSelf){
                 var chest=walker.position+Vector3.up*1.15f;
                 Shader.SetGlobalVector("_AmherstLeafCut",new Vector4(chest.x,chest.y,chest.z,1));
             }

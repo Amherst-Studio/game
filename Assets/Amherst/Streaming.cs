@@ -2,8 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
+using Unity.Jobs;
 
 namespace Amherst {
+    public sealed partial class Homecoming {
+        internal void U2Cars(List<Vector2> positions){
+            if(car!=null)positions.Add(SolidMap(motoring&&chassis!=null?chassis.position:car.position));
+            foreach(var c in traffic)if(c.crash8==0)positions.Add(c.lane);
+            foreach(var loose in crash8Cars)
+                if(loose!=null&&loose.active)positions.Add(SolidMap(loose.body.position));
+            for(int i=0;i<Collide16Movers;i++)
+                if(collide16Slot[i]==0&&Collide16State(i,out var map,out _,out _,out _,out _))positions.Add(map);
+            // Include parked, mission and remote cars from the latest collision snapshot.
+            for(int i=0;i<collide16Count;i++)
+                if(collide16List[i].kind==Collide16IsOther||collide16List[i].kind==Collide16IsParked)positions.Add(collide16List[i].map);
+        }
+    }
+
     public sealed partial class Neighborhood {
         // The same 7x7 tile footprint, plus inexpensive silhouettes out to
         // FarCells. The unfilled count excludes speculative reads, so neither
@@ -149,6 +164,8 @@ namespace Amherst {
             emptyUpload.SetPixel(0,0,new Color32(146,155,67,255));emptyUpload.Apply(false,true);
         }
         void ReleaseStream(){
+            foreach(var item in u2Pending)item.job.Complete();
+            u2Pending.Clear();
             Destroy(upload);Destroy(emptyUpload);
             foreach(var stack in new[]{nearPages,farPages,masks})while(stack.Count>0){
                 var rt=stack.Pop();rt.Release();Destroy(rt);
@@ -183,6 +200,11 @@ namespace Amherst {
         void Retire(Vector2Int key){
             RetireHooks(key);
             var b=active[key];
+            for(int i=u2Pending.Count-1;i>=0;i--){
+                if(u2Pending[i].owner!=b)continue;
+                u2Pending[i].job.Complete();
+                u2Pending.RemoveAt(i);
+            }
             b.root.SetActive(false);
             ReturnPage(b.baked);ReturnPage(b.mask);
             b.baked=b.mask=null;
@@ -229,28 +251,84 @@ namespace Amherst {
             ReturnPage(b.baked);b.baked=rt;
             StreamEvents|=full?4:8;
         }
+        // Unity's default non-convex mesh cooking flags, shared by bake and assignment.
+        const MeshColliderCookingOptions U2Options=MeshColliderCookingOptions.CookForFasterSimulation|
+            MeshColliderCookingOptions.EnableMeshCleaning|MeshColliderCookingOptions.WeldColocatedVertices|
+            MeshColliderCookingOptions.UseFastMidphase;
+        struct U2Bake : IJob {
+            public EntityId mesh;
+            public void Execute()=>Physics.BakeMesh(mesh,false,U2Options);
+        }
+        sealed class U2Contact {
+            public Block owner;
+            public GameObject surface;
+            public Mesh mesh;
+            public Vector2 center,half;
+            public bool deck,started,urgent;
+            public JobHandle job;
+
+            public float Gap(Vector2 p){
+                float x=Mathf.Max(0,Mathf.Abs(p.x-center.x)-half.x);
+                float y=Mathf.Max(0,Mathf.Abs(p.y-center.y)-half.y);
+                return x*x+y*y;
+            }
+        }
+        readonly List<U2Contact> u2Pending=new List<U2Contact>(Window);
+        readonly List<Vector2> u2Cars=new List<Vector2>(128);
+
+        // Called once on attachment. Each block owns fresh meshes until Retire.
         void EnableContact(Block b){
-            if(b.contact!=null)return;
-            long h17=Load13.Begin();
-            b.contact=b.surface.AddComponent<MeshCollider>();
-            b.contact.sharedMesh=b.bridgeContact!=null?b.bridgeContact:b.ground;
-            Load13.End(Load13.ColliderGround,h17);
-            StreamEvents|=16;
+            var half=Vector2.one*(WorldData.Size*.5f);
+            u2Pending.Add(new U2Contact{owner=b,surface=b.surface,mesh=b.bridgeContact!=null?b.bridgeContact:b.ground,
+                center=WorldData.Origin(b.tile.cell)+half,half=half});
+        }
+        void U2Refresh(Vector2 player){
+            if(u2Pending.Count==0)return;
+            u2Cars.Clear();
+            var game=GetComponent<Homecoming>();
+            if(game!=null)game.U2Cars(u2Cars);
+            bool scheduled=false;
+            foreach(var item in u2Pending){
+                float gap=item.Gap(player);
+                item.urgent=gap<=60*60;
+                if(!item.urgent)foreach(var p in u2Cars){
+                    if(Mathf.Abs(p.x-item.center.x)>item.half.x+60)continue;
+                    if(item.Gap(p)<=60*60){item.urgent=true;break;}
+                }
+                if(item.started||(!item.urgent&&gap>185*185))continue;
+                int timer=item.deck?Load13.ColliderDeck:Load13.ColliderGround;
+                long start=Load13.Begin();
+                item.job=new U2Bake{mesh=item.mesh.GetEntityId()}.Schedule();
+                item.started=scheduled=true;
+                Load13.End(timer,start);
+            }
+            // Dispatch the whole batch before waiting for any one urgent surface.
+            if(scheduled)JobHandle.ScheduleBatchedJobs();
+            for(int i=u2Pending.Count-1;i>=0;i--){
+                var item=u2Pending[i];
+                if(!item.started||(!item.urgent&&!item.job.IsCompleted))continue;
+                long start=Load13.Begin();
+                item.job.Complete();
+                var collider=item.surface.AddComponent<MeshCollider>();
+                collider.cookingOptions=U2Options;
+                collider.sharedMesh=item.mesh;
+                if(!item.deck){item.owner.contact=collider;StreamEvents|=16;}
+                Load13.End(item.deck?Load13.ColliderDeck:Load13.ColliderGround,start);
+                u2Pending.RemoveAt(i);
+            }
         }
         void RefreshDetail(Vector2 player){if(Valley.Headless)return;          // no ground pages without a graphics card
 
-            Block raise=null,drop=null,collider=null;
-            float closest=185*185,furthest=258*258,contactRange=115*115;
+            Block raise=null,drop=null;
+            float closest=185*185,furthest=258*258;
             foreach(var pair in active){
                 var b=pair.Value;
                 float gap=Gap2(pair.Key,player);
-                if(b.contact==null&&gap<contactRange){collider=b;contactRange=gap;}
                 if(b.tile.roadIds.Length==0)continue;
                 if(b.baked.width==512&&gap<closest){raise=b;closest=gap;}
                 if(b.baked.width==1024&&gap>furthest){drop=b;furthest=gap;}
             }
-            if(collider!=null)EnableContact(collider);
-            else if(raise!=null)Repaint(raise,true);
+            if(raise!=null)Repaint(raise,true);
             else if(drop!=null)Repaint(drop,false);
         }
         WorldData.Tile Prepare(WorldData data,Vector2Int cell,ReadBuffers packet,byte[] pixels){
@@ -279,7 +357,7 @@ namespace Amherst {
         }
         void ChangeRing(Vector2 player,Vector2Int center,bool jump){
             // Explicit destination changes need tyre contact before the next
-            // physics tick. No task wait is allowed on an ordinary drive.
+            // physics tick. No tile read wait is allowed on an ordinary drive.
             if(!jump)foreach(var item in jobs)
                 if(Distance(previous,item.Key)>NearCells&&Distance(center,item.Key)<=NearCells)SpeculativeHits++;
             previous=center;
@@ -297,8 +375,7 @@ namespace Amherst {
             for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
                 var key=center+new Vector2Int(i,j);
                 if(active.TryGetValue(key,out var current)){
-                    EnableContact(current);
-                    if(current.baked.width==512&&DetailNeeded(current.tile,player))Repaint(current,true);
+                    if(!Valley.Headless&&current.baked.width==512&&DetailNeeded(current.tile,player))Repaint(current,true);
                     continue;
                 }
                 var tile=jobs.TryGetValue(key,out var task)?task.GetAwaiter().GetResult():Prepare(Data,key,ForCell(key),TakePixels());
@@ -377,8 +454,11 @@ namespace Amherst {
             }else{
                 var ready=jobs[next];jobs.Remove(next);
                 long t13=Load13.Begin();Attach(ready.GetAwaiter().GetResult(),player);Load13.End(Load13.Attach,t13);unfilled--;
+                // Attach itself registers the inner 3x3, including jump destinations.
+                if(Distance(previous,next)>1)EnableContact(active[next]);
                 StreamEvents|=2;
             }
+            U2Refresh(player);
             if(unfilled>0)FillJobs(player,center,false);
             else if(look!=center&&jobs.Count<MaxReads)FillJobs(player,look,true);
             long h13=Load13.Begin();UpdateHorizon(center,move,jump);Load13.End(Load13.Horizon,h13);

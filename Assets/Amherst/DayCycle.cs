@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Globalization;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -18,8 +17,6 @@ namespace Amherst
         static readonly float[] DaySteps={6.95f,12.5f,17.25f,18.3f,22.5f};
         static readonly string[] DayStepNames={"Dawn","Noon","Golden hour","Dusk","Night"};
 
-        // Moonlight lifted a little and less blue, so lawns, road edges and roofs can be read.
-        bool softNight;
         float dayHour=16.75f,dayRate,hourFrom,hourSpan,hourBlend=1;
         Vector4 skyMix=new Vector4(1,0,0,0);      // fair, overcast, rain, valley fog
         float dayRainSeen,sunElevation,dayExposure,dayNits=1,ambientClock,ambientDrift,climateClock;
@@ -30,6 +27,7 @@ namespace Amherst
         RenderTexture skyCube;
         float ambientRead;
         Material skyBlend,skyBox,starMaterial,moonMaterial;
+        bool storeOvercast;
         Mesh starMesh,moonMesh;
         CommandBuffer skyCommands;
         MaterialPropertyBlock faceBlock;
@@ -41,20 +39,18 @@ namespace Amherst
         static readonly int FaceId=Shader.PropertyToID("_Face"),ScaleId=Shader.PropertyToID("_Scale"),SkyExposureId=Shader.PropertyToID("_Exposure"),FadeId=Shader.PropertyToID("_Fade"),
             CycleId=Shader.PropertyToID("_AmherstCycle");
 
-        // Tuning, overridable for one run with "-lightTune moon=200,gain=1.2".
-        float tuneMoon=450,tuneNightSky=2.4f,tuneNightFill=3,tuneGain=1;
 
         partial void LightRig(){
             var blendShader=Resources.Load<Shader>("SkyBlend");
             var starShader=Resources.Load<Shader>("NightSky");
             var box=Resources.Load<Material>("TownLight/SkyCube");   // Unity's Skybox/Cubemap, turned as SkyBlend.shader writes the cube
             var high=Resources.Load<Texture2D>("TownLight/HighSky");var low=Resources.Load<Texture2D>("TownLight/LowSky");
-            var grey=Resources.Load<Cubemap>("kloofendal_overcast_puresky");
+            var grey=Store22.Load<Cubemap>("TreasureIslandWhiteBalancedNoSun");
+            storeOvercast=grey!=null;
+            if(!storeOvercast)grey=Resources.Load<Cubemap>("kloofendal_overcast_puresky");
             if(blendShader==null||starShader==null||box==null||high==null||low==null||grey==null){
                 Debug.LogError("AMHERST light: sky resources missing");return;
             }
-            ReadTuning();
-            softNight=!Valley.Off("nighthomes");
             int size=1024;
             skyCube=new RenderTexture(size,size,0,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear){
                 name="Amherst day sky",dimension=TextureDimension.Cube,useMipMap=true,autoGenerateMips=false,
@@ -126,17 +122,6 @@ namespace Amherst
             skyCommands?.Release();
         }
         void BlendHour(float goal){hourFrom=dayHour;hourSpan=Mathf.Repeat(goal-dayHour,24);hourBlend=0;}
-        void ReadTuning(){
-            var line=Environment.GetCommandLineArgs();
-            int at=Array.IndexOf(line,"-lightTune");
-            if(at<0||at+1>=line.Length)return;
-            foreach(var item in line[at+1].Split(',')){
-                var pair=item.Split('=');
-                if(pair.Length!=2||!float.TryParse(pair[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float v))continue;
-                if(pair[0]=="moon")tuneMoon=v;else if(pair[0]=="gain")tuneGain=v;
-                else if(pair[0]=="nightSky")tuneNightSky=v;else if(pair[0]=="nightFill")tuneNightFill=v;
-            }
-        }
 
         // ---- curves ----
         static float Ramp(float a,float b,float x){float t=Mathf.Clamp01((x-a)/(b-a));return t*t*(3-2*t);}
@@ -179,7 +164,7 @@ namespace Amherst
             Vector3 toward;
             // TownLight says what sun and sky give at this height, and how bright the picture may be. All light is divided by that.
             var day=TownLight.At(sunAt,grey,Mathf.Lerp(1,.6f,shower)*Mathf.Lerp(1,.8f,mist));
-            dayNits=day.Nits/tuneGain;dayExposure=Mathf.Log(dayNits,2);
+            dayNits=day.Nits;dayExposure=Mathf.Log(dayNits,2);
             Shader.SetGlobalFloat(TownLight.NitsId,dayNits);
             if(byDay){
                 toward=Lifted(sunAt,4.5f);
@@ -188,8 +173,8 @@ namespace Amherst
                 strength=Ramp(-2.5f,2,el)*Mathf.Lerp(1,.28f,grey);
             }else{
                 toward=Lifted(moonAt,14);
-                sun.intensity=tuneMoon*(softNight?1.5f:1)*Ramp(-2.5f,-8,el)*Mathf.Lerp(1,.95f,grey)/Mathf.PI/dayNits;
-                sun.color=softNight?new Color(.68f,.79f,1):new Color(.55f,.7f,1);
+                sun.intensity=450*1.5f*Ramp(-2.5f,-8,el)*Mathf.Lerp(1,.95f,grey)/Mathf.PI/dayNits;
+                sun.color=new Color(.68f,.79f,1);
                 strength=Ramp(-2.5f,-8,el)*Mathf.Lerp(.75f,.2f,grey);
             }
             sun.transform.rotation=Quaternion.LookRotation(-toward,Vector3.up);
@@ -203,22 +188,22 @@ namespace Amherst
             float low=1-Ramp(8,24,el);
             float dark=Ramp(2,-8,el);
             // The night was drawn for more fill than its sky gives.
-            bounceLight.intensity.Override(Mathf.Lerp(1,tuneNightFill,dark));
+            bounceLight.intensity.Override(Mathf.Lerp(1,3,dark));
 
             float density=fair/1300+skyMix.y/1060+shower/375+mist/113;
-            density+=dawnMist*(1f/520-1f/1300);density*=G15.Get("fog",1);
+            density+=dawnMist*(1f/520-1f/1300);
 
             // The eye takes the light of the hour as white, most of it by day; a low sun stays warm.
-            float warmth=(Valley.Off("autumnlight")?Mathf.Lerp(-21,2,low):Mathf.Lerp(3,30,low))+G15.Get("warm",0);
+            float warmth=Mathf.Lerp(3,30,low);
             whiteBalance.temperature.Override(Mathf.Lerp(warmth,0,Mathf.Max(dark,grey)));
             whiteBalance.tint.Override(Mathf.Lerp(-6.1f,0,Mathf.Max(low,Mathf.Max(dark,grey))));
             // Compensate after lighting so the sky, lamps and Surface Cache stay in the same units.
             float daylightEV=Mathf.Lerp(.95f,.7f,low)*fair*Ramp(-4,6,el);
-            grading.postExposure.Override(Valley.Off("hourexposure")?0:daylightEV+G15.Get("evnight",.1f)*dark+G15.Get("evday",0));
-            grading.contrast.Override(Valley.Off("streetcontrast")?0:Mathf.Lerp(18*fair,9,dark)+G15.Get("contrast",0));
-            grading.saturation.Override(Mathf.Lerp(-6*shower-8*mist,softNight?-30:-18,dark)+G15.Get("satur",0));
+            grading.postExposure.Override(daylightEV+.1f*dark);
+            grading.contrast.Override(Mathf.Lerp(18*fair,9,dark));
+            grading.saturation.Override(Mathf.Lerp(-6*shower-8*mist,-30,dark));
 
-            shade.shadows.Override(new Vector4(1,1,1,Valley.Off("shadecontrast")?.16f*(1-dark):0));
+            shade.shadows.Override(new Vector4(1,1,1,0));
 
             var haze=Color.Lerp(new Color(.62f,.72f,.84f),new Color(.78f,.62f,.5f),low);
             haze=haze*fair+new Color(.6f,.64f,.69f)*skyMix.y+new Color(.47f,.51f,.55f)*shower+new Color(.66f,.69f,.71f)*mist;
@@ -261,9 +246,11 @@ namespace Amherst
         void SkyRecipe(float el,Vector3 sunAt,float fair,float grey,float shower,float mist,float night,float dusk,float light){
             // light: what the sky gives level ground, on the picture's own scale. Each photograph is set to give that much.
             float golden=1-Ramp(14,26,el);
-            bake[0]=Vector4.one*(G15.Get("skyphoto",.8f)*light*fair*(1-golden)/TownLight.HighLight);
-            bake[1]=Vector4.one*(G15.Get("skylow",.6f)*light*fair*golden/TownLight.LowLight);
-            bake[2]=Vector4.one*(light*grey/TownLight.GreyLight);
+            bake[0]=Vector4.one*(.8f*light*fair*(1-golden)/TownLight.HighLight);
+            bake[1]=Vector4.one*(.6f*light*fair*golden/TownLight.LowLight);
+            // Cosine-weighted integral of the visible cap of the sunless EXR, in linear Rec.709.
+            bake[2]=Vector4.one*(light*grey/(storeOvercast?1.787f:TownLight.GreyLight));
+            bake[2].w=storeOvercast?1.05f:0;
             // Each clear sky stands where its hours need the sun: the high one south, the low one east or west.
             bool morning=dayHour<SolarNoon;
             var side=TownLight.SunAt(morning?8.4f:16.8f);
@@ -272,12 +259,12 @@ namespace Amherst
             // Blue hour peaks when the sun is about five degrees down, night is complete at thirteen.
             float blue=Ramp(3,-3,el)*(1-Ramp(-7,-14,el));
             float deep=Ramp(-7,-14,el);
-            var zenith=new Vector3(.055f,.11f,.3f)*blue+new Vector3(.0085f,.0145f,.034f)*(deep*tuneNightSky);
-            var horizon=new Vector3(.27f,.24f,.32f)*blue+new Vector3(.024f,.036f,.064f)*(deep*tuneNightSky);
-            var flatZenith=new Vector3(.09f,.1f,.13f)*blue+new Vector3(.027f,.030f,.038f)*(deep*tuneNightSky);
-            var flatHorizon=new Vector3(.14f,.145f,.17f)*blue+new Vector3(.040f,.042f,.048f)*(deep*tuneNightSky);
+            var zenith=new Vector3(.055f,.11f,.3f)*blue+new Vector3(.0085f,.0145f,.034f)*(deep*2.4f);
+            var horizon=new Vector3(.27f,.24f,.32f)*blue+new Vector3(.024f,.036f,.064f)*(deep*2.4f);
+            var flatZenith=new Vector3(.09f,.1f,.13f)*blue+new Vector3(.027f,.030f,.038f)*(deep*2.4f);
+            var flatHorizon=new Vector3(.14f,.145f,.17f)*blue+new Vector3(.040f,.042f,.048f)*(deep*2.4f);
             // Clear air in front of the photograph: it is nearly black away from its sun.
-            float air=light*fair*G15.Get("skyair",1);
+            float air=light*fair;
             bake[3]=Vector3.Lerp(zenith,flatZenith,grey)*.7f+new Vector3(.07f,.12f,.2f)*air;
             bake[4]=Vector3.Lerp(horizon,flatHorizon,grey)*.7f+Vector3.Lerp(new Vector3(.15f,.21f,.27f),new Vector3(.3f,.22f,.16f),golden)*air;
             float glow=(1-Ramp(2,11,Mathf.Abs(el+1.5f)))*(1-grey*.9f);
@@ -325,15 +312,14 @@ namespace Amherst
             // Ambient light and reflections are re-convolved only when the sky has really moved.
             // On Metal the re-convolution reads the sky back and halts the card, so while time passes
             // reflections take the live sky cube itself; bounced light looks at the sky on its own.
-            bool live=G15.Get("skyLive",1)>0;
-            if(live&&RenderSettings.customReflectionTexture!=skyCube){
+            if(RenderSettings.customReflectionTexture!=skyCube){
                 RenderSettings.defaultReflectionMode=DefaultReflectionMode.Custom;RenderSettings.customReflectionTexture=skyCube;
             }
             if(all||(faceNext<0&&ambientDrift>.04f&&ambientClock>1.5f)){
                 // Surface Cache looks at the sky again when its material changes, not when the cube in it does.
-                if(all||G15.Get("skyAgain",1)>0)skyBox.SetFloat(SkyExposureId,skyBox.GetFloat(SkyExposureId)>1?1:1.0001f);
+                skyBox.SetFloat(SkyExposureId,skyBox.GetFloat(SkyExposureId)>1?1:1.0001f);
                 if(Valley.Testing)Debug.Log($"AMHERST sky read again at {Time.realtimeSinceStartupAsDouble:F2} drift {ambientDrift:F3}");
-                if(!live||all||gfx15.gi==0&&Time.unscaledTime-ambientRead>20){ambientRead=Time.unscaledTime;DynamicGI.UpdateEnvironment();}
+                if(all||gfx15.gi==0&&Time.unscaledTime-ambientRead>20){ambientRead=Time.unscaledTime;DynamicGI.UpdateEnvironment();}
                 ambientDrift=0;ambientClock=0;
             }
             skyDirty=false;

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Amherst {
     // Under hard braking the drawn body may sit only a little lower on its front wheels than it
     // does at rest, so the arches do not swallow the tyres. Picture only: springs, grip and
-    // stopping distance are untouched. -nodivecap switches it off.
+    // stopping distance are untouched.
     public sealed partial class Homecoming {
         const float Car10Sink=.025f,Car10Axle=2.6f;
         readonly float[] car10Rest={float.NaN,float.NaN};
@@ -13,7 +13,7 @@ namespace Amherst {
         // wheelAt holds the two front wheels at 0 and 1, read just before the body is leaned.
         void Car10Dive(Transform body){
             car10Lift=0;
-            if(Valley.Off("divecap")||!wheelParts[0]||!wheelParts[1])return;
+            if(!wheelParts[0]||!wheelParts[1])return;
             // How high the front hubs stand in the body: higher than at rest means the nose is down.
             float hub=(car.InverseTransformPoint(wheelAt[0]).y+car.InverseTransformPoint(wheelAt[1]).y)*.5f;
             int which=touring?1:0;

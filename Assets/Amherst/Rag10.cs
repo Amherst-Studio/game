@@ -72,11 +72,11 @@ namespace Amherst
         bool rag10Ready;
         int rag10Hits,rag10Bumps,rag10Refused,rag10Cleared,rag10Recovered,rag10Built,rag10Nan,rag10Capped;
 
-        bool Rag10On=>rag10Ready&&folk9Crowd&&!Valley.Off("rag10");
+        bool Rag10On=>rag10Ready&&!Valley.Off("rag10");
         bool Rag10Loose{get{if(!rag10Ready)return false;for(int i=0;i<Rag10Live;i++)if(rag10[i].used&&rag10[i].loose)return true;return false;}}
 
         void Rag10Init(){
-            if(rag10Ready||Valley.Off("rag10")||!folk9Crowd)return;
+            if(rag10Ready||Valley.Off("rag10"))return;
             for(int i=0;i<Rag10Live;i++)rag10[i]=new Rag10Body();
             rag10Skin=new PhysicsMaterial("Person"){dynamicFriction=.62f,staticFriction=.75f,bounciness=.04f};
             Physics.IgnoreLayerCollision(Rag10Layer,11);   // wheels do not ride up on people
@@ -93,11 +93,14 @@ namespace Amherst
         // ---------------------------------------------------------- building
         Rag10Doll Rag10DollFor(CastRig rig){
             if(rag10Dolls.TryGetValue(rig,out var have))return have;
-            var skin=rig.body.GetComponentInChildren<SkinnedMeshRenderer>(true);
-            var bones=skin.bones;var binds=skin.sharedMesh.bindposes;
+            var skin=rig.person.skin;
             var toBody=Quaternion.Inverse(rig.body.rotation)*skin.transform.rotation;
             var bindAt=new Dictionary<Transform,Matrix4x4>();
-            for(int i=0;i<bones.Length&&i<binds.Length;i++)if(bones[i])bindAt[bones[i]]=binds[i].inverse;
+            // The clothes and the hair are meshes of their own on the same skeleton.
+            foreach(var part in rig.body.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
+                var bones=part.bones;var binds=part.sharedMesh.bindposes;
+                for(int i=0;i<bones.Length&&i<binds.Length;i++)if(bones[i])bindAt[bones[i]]=binds[i].inverse;
+            }
             var d=new Rag10Doll{root=rig.body,hips=rig.pelvis,holder=new GameObject("Rag10 "+rig.body.name)};
             Transform Find(string n)=>n!=null&&rig.named.TryGetValue("Bip01 "+n,out var t)?t:null;
             for(int i=0;i<Rag10Parts;i++){

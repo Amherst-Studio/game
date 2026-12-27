@@ -10,15 +10,16 @@ namespace Amherst {
         // The map and its colliders continue to own every parked transform.
         // All moving and parked cars use the same immutable body and wheel set.
         sealed partial class StreetFleet {
-            const int Shapes=6,Levels=3;
+            const int Shapes=Cars18.Count,Levels=3;
             sealed class Parts {
-                public Mesh shell,windows,tire,was;
-                public bool moving;
+                public Mesh shell,windows,tire;
+                public bool moving,sheet;                    // sheet: wheels and trim are on the texture sheet
+                public readonly List<Car10Pose>[] trim={new List<Car10Pose>(),new List<Car10Pose>(),new List<Car10Pose>()};    // standing, rolling, braking
                 public readonly List<Car10Pose> panes=new List<Car10Pose>();
                 public readonly List<Car10Pose> tires=new List<Car10Pose>();
                 public readonly Dictionary<int,List<Car10Pose>> paint=new Dictionary<int,List<Car10Pose>>();
                 public void Clear(){
-                    moving=false;panes.Clear();tires.Clear();
+                    moving=false;panes.Clear();tires.Clear();foreach(var items in trim)items.Clear();
                     foreach(var items in paint.Values)items.Clear();
                 }
             }
@@ -34,16 +35,22 @@ namespace Amherst {
             public bool legacyMoving;
             readonly List<Matrix4x4> contact=new List<Matrix4x4>();
             // Cars with their own dented shell are drawn one by one.
-            readonly List<(Mesh shell,Material paint,Matrix4x4 pose,Matrix4x4 was)> dented=new List<(Mesh,Material,Matrix4x4,Matrix4x4)>(8);
+            readonly List<(Mesh shell,Material paint,int state,Matrix4x4 pose,Matrix4x4 was)> dented=new List<(Mesh,Material,int,Matrix4x4,Matrix4x4)>(8);
             public Mesh Crash8Shell(int type)=>parts[(type%Shapes)*Levels].shell;
             readonly List<Object> owned=new List<Object>();
             readonly Material[] colors;
             readonly Material glass,shade;
+            // Lamps, grilles, wheels and cabins of the ready-made cars: standing, rolling, braking.
+            readonly Material[] trims=new Material[3];
+            public Material Trim18(int state)=>trims[state];
+            public bool Sheet18(int id)=>parts[(id%Shapes)*Levels].sheet;
             float shadeContact18=1;
             public Material WindowMaterial=>glass;
             public Material ShadeMaterial=>shade;
             readonly Texture2D lamps,stopped;
             readonly Mesh ground;
+            readonly int[] own18=new int[Shapes];readonly int friends18;
+            int Finish18(int body,int color)=>own18[body]>=0?own18[body]:color<0?stock+(-1-color)%Mathf.Max(1,friends18):color%stock;
             readonly int liveries,stock;         // stock: the town's own paints; those of the phone's friends come after
             readonly Matrix4x4[] matrices=new Matrix4x4[511];
             readonly Car10Pose[] poses=new Car10Pose[200];
@@ -55,45 +62,34 @@ namespace Amherst {
                     filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp});
                 tex.SetPixels32(cells);tex.Apply(false,true);return tex;
             }
-            Mesh Import(BinaryReader input,int entries,bool pane,string name,bool keep=false){
-                int n=input.ReadInt32(),len=input.ReadInt32();
-                if(n<3||n>65535||len<3||len%3!=0||len>500000)throw new InvalidDataException("Fleet part dimensions");
-                var data=new float[n*8];
-                Buffer.BlockCopy(input.ReadBytes(n*32),0,data,0,n*32);
-                var p=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];
-                for(int i=0;i<n;i++){
-                    int j=i*8;
-                    p[i]=new Vector3(data[j],data[j+1],data[j+2]);
-                    normals[i]=new Vector3(data[j+3],data[j+4],data[j+5]);
-                    uv[i]=new Vector2((data[j+6]+.5f)/entries,pane?data[j+7]:.5f);
-                }
-                var ids=new ushort[len];Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
-                var mesh=Keep(new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv});
-                mesh.SetIndices(ids,MeshTopology.Triangles,0);mesh.UploadMeshData(!keep);
-                return mesh;
-            }
             public StreetFleet(){
-                var src=Resources.Load<TextAsset>("Afterhours/Cars/Traffic");
-                using(var input=new BinaryReader(new MemoryStream(src.bytes))){
-                    if(input.ReadUInt32()!=0x32524143)throw new InvalidDataException("Unknown vehicle file");
-                    int entries=input.ReadInt32();stock=input.ReadInt32();
-                    // After the town's own paints one for each friend in the phone (Phone14Friends.cs).
-                    liveries=stock+(Valley.Has("-nophone14")?0:Friends14.All.Count);
+                using(var input=Cars18.Open(out var head)){
+                    int entries=head.cells;stock=head.paints.Length/3;
+                    // After the town's own paints one for each friend in the phone (Phone14Friends.cs), then the
+                    // liveries of the bodies that have one of their own: taxi and police.
+                    friends18=Friends14.All.Count;
+                    liveries=stock+friends18+head.own.Length;
+                    for(int i=0;i<Shapes;i++)own18[i]=-1;
+                    for(int i=0;i<head.own.Length;i++)own18[head.own[i].body]=stock+friends18+i;
                     var baseColors=new Color32[entries];var mask=new Color32[entries];
                     var lights=new Color32[entries];var brakes=new Color32[entries];
-                    Color32 ColorCell()=>new Color32(input.ReadByte(),input.ReadByte(),input.ReadByte(),255);
+                    Color32 Cell(int[] from,int i)=>new Color32((byte)from[i*3],(byte)from[i*3+1],(byte)from[i*3+2],255);
                     for(int i=0;i<entries;i++){
-                        baseColors[i]=ColorCell();
-                        mask[i]=new Color32(input.ReadByte(),input.ReadByte(),0,input.ReadByte());
+                        baseColors[i]=Cell(head.color,i);
+                        mask[i]=new Color32((byte)head.surface[i*3],(byte)head.surface[i*3+1],0,(byte)head.surface[i*3+2]);
                     }
-                    var finish=Table(mask,true);
+                    var finish=finish18=Table(mask,true);cells18=baseColors;
+                    // Last three cells: brake lamps, headlamps, tail lamps.
+                    lights[entries-3]=new Color32(6,0,0,255);brakes[entries-3]=new Color32(255,3,1,255);
                     lights[entries-2]=brakes[entries-2]=new Color32(168,160,146,255);
-                    lights[entries-1]=new Color32(19,0,0,255);brakes[entries-1]=new Color32(255,3,1,255);
+                    lights[entries-1]=new Color32(19,0,0,255);brakes[entries-1]=new Color32(60,1,0,255);
                     lamps=Table(lights,true);stopped=Table(brakes,true);
                     var template=Resources.Load<Material>("AutoFinish");
                     colors=new Material[liveries*3];
                     for(int j=0;j<liveries;j++){
-                        baseColors[0]=j<stock?ColorCell():Friends14.Paint(j-stock);
+                        int mine=j-stock-friends18;
+                        Cars18.Coat(baseColors,mine>=0?Cell(head.own[mine].paint,0):j<stock?Cell(head.paints,j):Friends14.Paint(j-stock),
+                            mine>=0?Cell(head.own[mine].second,0):(Color32?)null);
                         var palette=Table(baseColors,false);
                         for(int k=0;k<3;k++){
                             var paint=colors[k*liveries+j]=Keep(new Material(template){enableInstancing=true});
@@ -103,21 +99,28 @@ namespace Amherst {
                             LitGlow.Set(paint,k==0?Color.black:Color.white*6200);
                         }
                     }
+                    var page=Cars18.Sheet();
+                    foreach(var tex in page)Keep(tex);
+                    for(int k=0;k<3;k++){
+                        var trim=trims[k]=Keep(new Material(template){enableInstancing=true});
+                        trim.SetTexture("_BaseMap",page[0]);
+                        trim.SetTexture("_MetallicGlossMap",page[1]);trim.SetTexture("_OcclusionMap",page[1]);
+                        trim.SetTexture("_EmissionMap",page[k==2?3:2]);
+                        LitGlow.Set(trim,k==0?Color.black:Color.white*6200);
+                    }
                     for(int i=0;i<Shapes;i++){
-                        sizes[i]=new Size{width=input.ReadSingle(),length=input.ReadSingle(),radius=input.ReadSingle(),
-                            track=input.ReadSingle(),front=input.ReadSingle(),back=input.ReadSingle()};
+                        var car=head.bodies[i];
+                        sizes[i]=new Size{width=car.width,length=car.length,radius=car.radius,track=car.track,front=-car.front,back=-car.back};
                         for(int k=0;k<Levels;k++){
-                            var label="Amherst "+i+" / "+k;
-                            // The near shell stays readable: a struck car is dented on a copy.
-                            var made=parts[i*Levels+k]=new Parts{shell=Import(input,entries,false,label,k==0),
-                              windows=Import(input,entries,true,label+" glazing"),tire=Import(input,entries,false,label+" alloy")};
-                            parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire};
+                            var label="Amherst "+car.name+" / "+k;
+                            // The near shell stays readable: a struck car is dented on a copy, a door is cut out of it.
+                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0)),sheet=car.sheet,
+                              windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false))};
+                            parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire,sheet=made.sheet};
                         }
                     }
                     if(input.BaseStream.Position!=input.BaseStream.Length)throw new InvalidDataException("Fleet length");
-                    Car10Shells(entries);
                 }
-                Resources.UnloadAsset(src);
                 Car10Motion();
                 glass=Keep(TownPane.Clear());
                 shade=Keep(new Material(Resources.Load<Material>("TireShade")));
@@ -143,13 +146,23 @@ namespace Amherst {
                     uv=new[]{new Vector2(-w,-l),new Vector2(-w,l),new Vector2(w,l),new Vector2(w,-l)},triangles=new[]{0,1,2,2,3,0}});
                 ground.UploadMeshData(true);
             }
+            // A finish of its own colour, for the cars of a race.
+            readonly Color32[] cells18;readonly Texture2D finish18;
+            public Material Coat18(Color32 paint,bool braking){
+                var cells=(Color32[])cells18.Clone();Cars18.Coat(cells,paint,null);
+                var made=Keep(new Material(Resources.Load<Material>("AutoFinish")){enableInstancing=true});
+                made.SetTexture("_BaseMap",Table(cells,false));
+                made.SetTexture("_MetallicGlossMap",finish18);made.SetTexture("_OcclusionMap",finish18);
+                made.SetTexture("_EmissionMap",braking?stopped:lamps);LitGlow.Set(made,Color.white*6200);
+                return made;
+            }
             public Material[] Paints=>colors;
             public void Sizes(float[] length,float[] width){
                 // The file stores half extents; callers want whole body sizes.
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
             }
             public void Reset(){
-                near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();Car10Turn();
+                near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
             public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null){
@@ -165,17 +178,22 @@ namespace Amherst {
                 if(lod==0)near++;else if(lod==1)middle++;else far++;
                 if(moving)rolling++;
                 if(braking)lit++;
-                int finish=(color<0?stock+(-1-color)%Mathf.Max(1,liveries-stock):color%stock)+(moving?braking?2:1:0)*liveries;
+                int state=moving?braking?2:1:0,finish=Finish18(id,color)+state*liveries;
                 var q=parts[id*Levels+lod+(far2cast&&lod<2?Shapes*Levels:0)];
                 if(!q.paint.TryGetValue(finish,out var group))q.paint[finish]=group=new List<Car10Pose>();
                 // Where this car was one frame ago, so that temporal anti-aliasing follows it.
                 Matrix4x4 was=pose;float rolled=travel;
                 Motion18 now=default,past=default;                     // steering and lean (Motion18.cs)
-                if(moving&&!car10Off){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now);q.moving=true;}
+                if(moving){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now);q.moving=true;}
                 Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
-                if(dent!=null)dented.Add((dent,colors[finish],body,bodyWas));else group.Add(at);
-                q.panes.Add(at);
+                bool pieces=lod==0&&dent==null&&Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
+                if(pieces)opened18.Add((id,colors[finish],state,body,bodyWas));
+                else{
+                    if(dent!=null)dented.Add((dent,colors[finish],state,body,bodyWas));
+                    else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
+                    q.panes.Add(at);
+                }
                 var size=sizes[id];
                 if(lod<2)contact.Add(pose*Matrix4x4.TRS(new Vector3(0,.042f,0),Quaternion.identity,new Vector3(size.width,1,size.length)));
                 var rotation=Quaternion.AngleAxis(travel/size.radius*Mathf.Rad2Deg,Vector3.right);
@@ -189,41 +207,44 @@ namespace Amherst {
                         prevObjectToWorld=was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one)});
                 }
             }
-            void Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows){
+            void Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0){
                 var rp=new RenderParams(material){shadowCastingMode=shadows?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true};
                 for(int at=0;at<batch.Count;at+=matrices.Length){
                     int count=Math.Min(matrices.Length,batch.Count-at);
                     batch.CopyTo(at,matrices,0,count);
-                    Graphics.RenderMeshInstanced(rp,mesh,0,matrices,count);
+                    Graphics.RenderMeshInstanced(rp,mesh,part,matrices,count);
                 }
             }
             // Cars: each instance carries last frame's pose too. Parked ones repeat their own.
-            void Render(List<Car10Pose> batch,Material material,Mesh mesh,bool shadows,bool moving){
+            void Render(List<Car10Pose> batch,Material material,Mesh mesh,bool shadows,bool moving,int part=0){
                 var rp=new RenderParams(material){shadowCastingMode=shadows?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true,
                     motionVectorMode=moving?MotionVectorGenerationMode.Object:MotionVectorGenerationMode.Camera};
                 for(int at=0;at<batch.Count;at+=poses.Length){
                     int count=Math.Min(poses.Length,batch.Count-at);
                     batch.CopyTo(at,poses,0,count);
                     Car10Count(mesh,count);
-                    Graphics.RenderMeshInstanced(rp,mesh,0,poses,count);
+                    Graphics.RenderMeshInstanced(rp,mesh,part,poses,count);
                 }
             }
-            public void Dented(Mesh shell,Material paint,in Matrix4x4 now,in Matrix4x4 was)=>
-                Graphics.RenderMesh(new RenderParams(paint){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
-                    motionVectorMode=car10Off?MotionVectorGenerationMode.Camera:MotionVectorGenerationMode.Object},shell,0,now,was);
+            public void Dented(Mesh shell,Material paint,in Matrix4x4 now,in Matrix4x4 was,int state=0){
+                for(int part=0;part<shell.subMeshCount&&part<2;part++)
+                    Graphics.RenderMesh(new RenderParams(part==0?paint:trims[state]){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true,
+                        motionVectorMode=MotionVectorGenerationMode.Object},shell,part,now,was);
+            }
             public void Draw(Matrix4x4 playerContact){
                 if(playerContact.m33!=0)contact.Add(playerContact*Matrix4x4.TRS(
                     new Vector3(0,0,.087f),Quaternion.identity,new Vector3(1.15f,1,2.35f)));
                 for(int i=0;i<parts.Length;i++){
                     var q=parts[i];
-                    if(q.panes.Count==0)continue;
+                    if(q.tires.Count==0)continue;
                     bool shadows=i<Shapes*Levels&&i%Levels<2;
-                    var shell=car10Off&&q.was!=null?q.was:q.shell;
-                    foreach(var entry in q.paint)Render(entry.Value,colors[entry.Key],shell,shadows,q.moving);
-                    Render(q.tires,colors[0],q.tire,shadows,q.moving);
+                    foreach(var entry in q.paint)Render(entry.Value,colors[entry.Key],q.shell,shadows,q.moving);
+                    for(int k=0;k<3;k++)if(q.trim[k].Count>0)Render(q.trim[k],trims[k],q.shell,shadows,q.moving,1);
+                    Render(q.tires,q.sheet?trims[0]:colors[0],q.tire,shadows,q.moving);
                     Render(q.panes,glass,q.windows,false,false);
                 }
-                foreach(var car in dented){Car10Count(car.shell,1);Dented(car.shell,car.paint,car.pose,car.was);}
+                foreach(var car in dented){Car10Count(car.shell,1);Dented(car.shell,car.paint,car.pose,car.was,car.state);}
+                Pieces18();
                 // Weaker while URP's ambient occlusion does part of the work (Contact18.cs). Also counts for parked cars and buses.
                 if(shadeContact18!=Contact18.Painted)shade.SetColor("_BaseColor",new Color(0,0,0,shadeContact18=Contact18.Painted));
                 if(shadeContact18>0)Render(contact,shade,ground,false);
@@ -241,16 +262,13 @@ namespace Amherst {
         StreetFleet fleet;
         public string FleetStats=>$"near={fleet.near} middle={fleet.middle} far={fleet.far} moving={fleet.rolling} braking={fleet.lit}";
         public int VisibleCars=>fleet.Submissions;
+        internal Material Rival18Glass=>fleet.WindowMaterial;
+        internal Material Rival18Trim(bool braking)=>fleet.Trim18(braking?2:1);
+        internal bool Rival18Sheet(int body)=>fleet.Sheet18(body);
+        internal Material Rival18Paint(Color paint,bool braking)=>fleet.Coat18(paint,braking);
+        internal void Rival18(int body,out Mesh pane,out Mesh wheel)=>fleet.Lots10Parts(body,0,out _,out pane,out wheel);
         internal void FleetSizes(float[] length,float[] width)=>fleet.Sizes(length,width);
         internal void TrafficLegacyDraw(bool legacy)=>fleet.legacyMoving=legacy;
-        void Parked(int id,Matrix4x4 pose,Vector3 eye){
-            int key=unchecked(Mathf.RoundToInt(pose.m03*10)*73856093^Mathf.RoundToInt(pose.m23*10)*19349663)&int.MaxValue;
-            int paint=key%3==0?6+key%5:key%3==1?id:(id+6)%12;
-            // 3528 east lot. The five distinct shells reuse five existing
-            // finishes. The utility body keeps its contrasting light roof.
-            if(pose.m03>=160&&pose.m03<177&&pose.m23>=451&&pose.m23<=468)
-                paint=id==3?5:id;
-            fleet.Add(id,pose,paint,false,false,0,eye,planes);
-        }
+        void Parked(int id,Matrix4x4 pose,Vector3 eye)=>fleet.Add(Cars18.Stand(pose),pose,Cars18.StandPaint(id,pose),false,false,0,eye,planes);
     }
 }

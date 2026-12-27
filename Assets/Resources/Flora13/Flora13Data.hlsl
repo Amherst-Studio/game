@@ -42,37 +42,33 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
     float scale, float gloss, float cutoff, float transmission, float flora,
     float4 ceiling, float4 band, float lift,
     out float3 albedo, out float3 n, out float smoothness, out float alpha,
-    out float threshold, out float3 through)
+    out float threshold, out float3 through, out float3 specular)
 {
     float4 texel = SAMPLE_TEXTURE2D(atlas.tex, atlas.samplerstate, uv.xy) * tint;
     albedo = texel.rgb;
     alpha = texel.a;
     threshold = cutoff;
-    smoothness = gloss;
+    smoothness = gloss * saturate(ceiling.z);
     n = SafeNormalize(normalWS);
     through = 0;
+    // Rough cards and bark mirror only a share of the sky (ceiling.z). URP Lit has no such factor, but the reflected sky is
+    // reflectivity (the Specular colour) at the front and smoothness + reflectivity at a slant, so the share goes into both.
+    // The same inputs also feed the direct highlight of sun and lamps, so that is cut too (the old shader kept it).
+    // Adding the sun part back changed the mean brightness by under 1 % at 10:00 and 16:00, and where it showed it paled the
+    // sunlit rim of a yellow crown. So it stays out.
+    specular = .04 * saturate(ceiling.z);
     float3 p = world - GetCameraPositionWS();
     float4 screen = ComputeScreenPos(TransformWorldToHClip(world));
     float noise = InterleavedGradientNoise(floor(screen.xy / max(screen.w,.0001) * _ScreenParams.xy), 0);
-    if (flora > .5)
-    {
-        float3 origin = TransformObjectToWorld(float3(0,0,0));
-        float2 at = floor(origin.xz * 4.);
-        float variation = lerp(.85,1.1,frac(sin(dot(at,float2(12.9898,78.233))) * 43758.5453));
-        albedo *= data.rgb * data.rgb * variation * (1. + lift);
-        float lum = dot(albedo,float3(.2126,.7152,.0722)), room = ceiling.y - ceiling.x;
-        if (room > 0 && lum > ceiling.x)
-            albedo *= (ceiling.x + room * (1. - exp(-(lum - ceiling.x) / room))) / lum;
-        float d = distance(origin,GetCameraPositionWS());
-        if (band.x > 0 && noise >= saturate(1. + (d-band.x)/max(.01,band.z))) alpha = 0;
-        if (band.y > 0 && noise < saturate((d-band.y)/max(.01,band.w))) alpha = 0;
-        float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
-        n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + n * ts.z);
-        float3 view = SafeNormalize(-p);
-        n = SafeNormalize(n + view * max(0.,ceiling.w-dot(n,view)));
-    }
+    // As in Unity's SpeedTree shaders: the leaves' own relief, the crown's depth from the vertex colour, and a slight
+    // difference from plant to plant.
+    float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
+    n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + n * ts.z);
+    float2 at = floor(TransformObjectToWorld(float3(0,0,0)).xz * 4.);
+    float own = frac(sin(dot(at,float2(12.9898,78.233))) * 43758.5453);
+    albedo *= lerp(1., data.r, .6) * lerp(float3(.90,.93,.92),float3(1.08,1.04,1.0),own);
 #if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
-    if (flora > .5 || _DisableNearFade < .5)
+    if (_DisableNearFade < .5)
     {
         float keep = smoothstep(1.2,1.5,length(p));
         if (_AmherstLeafCut.w > .5)
@@ -83,12 +79,14 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
         }
         if (keep <= noise) alpha = 0;
     }
-    // Add only transmitted direct light to Lit. Never bake it as emission.
+    // Light through the leaves, as Unity's SpeedTree shader has it: strongest looking towards the sun, and a share of the
+    // light from all round, so the shaded side of a crown is not black. Never bake it as emission.
     if (transmission > 0)
     {
         Light sun = GetMainLight(TransformWorldToShadowCoord(world));
-        through = .3 * transmission * albedo * sun.color * saturate(-dot(n,sun.direction))
-            * sun.shadowAttenuation * sun.distanceAttenuation;
+        float3 inside = transmission * albedo * float3(1.2,1.15,.7);
+        float towards = D_GGX(saturate(dot(sun.direction,SafeNormalize(p))), .7 - gloss * .5);
+        through = inside * (sun.color * towards * sun.shadowAttenuation * sun.distanceAttenuation + .25 * SampleSH(n));
     }
 #endif
 }

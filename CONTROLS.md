@@ -37,6 +37,7 @@ Pad is on by default. `-nopad` turns it off. Settings live on the pause menu and
 | Activity list | I | Wheel: Activities |
 | Crossing request | X | Wheel: Crossing |
 | Performance display | F3 | Wheel: Stats |
+| Mark this moment in the drive recording | ` (left of 1) | |
 | Mission answers | 1 2 3 4 | Wheel: Answer 1–4 |
 | Activity retry / leave | 1 / 2 | Wheel: Answer 1 / 2 |
 

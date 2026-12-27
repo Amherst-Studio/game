@@ -57,6 +57,7 @@ namespace Amherst
             Mint=new Color(.34f,.906f,.814f),Muted=new Color(.68f,.765f,.77f),Glass=new Color(.025f,.055f,.082f,.82f);
         void PrepareUI(){
             normal=Resources.Load<Font>("barlow600");bold=Resources.Load<Font>("barlow800");script=Resources.Load<Font>("yellowtail400");
+            gameObject.AddComponent<Screens>().game=this;
             atlas=Resources.Load<Texture2D>("PioneerValley");central=Resources.Load<Texture2D>("Central");
             dot=Icon(false);for(int i=0;i<arrows.Length;i++)arrows[i]=Icon(true,i*5*Mathf.Deg2Rad);
         }
@@ -90,6 +91,7 @@ namespace Amherst
         void OnGUI(){
             if(auditTarget!=null)return;
             if(cleanFrame||normal==null||(testing&&Event.current.isMouse))return;
+            if(ready&&(page==3||page==Gfx15Page))return;
             if(label==null)label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
             scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             W=Screen.width/scale;H=Screen.height/scale;
@@ -105,7 +107,6 @@ namespace Amherst
             if(ExtraPage())return;
             if(page==1)DrawMap();
             else if(page==2)Journal();
-            else if(page==3)PauseMenu();
             else if(inspecting)InspectPanel();
             else Dashboard();
             if(showStats&&page==0)TimingPanel();

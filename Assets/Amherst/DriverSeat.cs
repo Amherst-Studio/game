@@ -4,6 +4,24 @@ using UnityEngine.InputSystem;
 namespace Amherst {
     // Carfeel: the living chase camera, look back, the driver's seat view and the gear readout.
     public sealed partial class Homecoming {
+        bool nearDeckDoor;
+        bool EastRearEyes(Vector2 p){
+            if(p.x<704||p.x>717||p.y< -1014||p.y> -1005)return nearDeckDoor=false;
+            var q=Neighborhood.EastLot(p);
+            return nearDeckDoor=q.x> -6.67f&&q.x< -1.81f&&q.y< -5.35f&&q.y>(nearDeckDoor?-9.02f:-6.71f);
+        }
+        static void EastRearAim(Vector2 p,float feet,float range,float pitch,ref Vector3 eye,ref Vector3 aim){
+            if(p.x<704||p.x>717||p.y< -1014||p.y> -1005)return;
+            var q=Neighborhood.EastLot(p);
+            float w=Mathf.SmoothStep(0,1,(q.y+11.21f)/1.1f)*Mathf.SmoothStep(0,1,(-q.y-5.35f)/.91f)*
+                Mathf.SmoothStep(0,1,q.x+7.64f)*Mathf.SmoothStep(0,1,-.82f-q.x);
+            if(w==0)return;
+            float h=Mathf.Max(eye.y,feet+1.97f+pitch);
+            eye.y=Mathf.Lerp(eye.y,h,w);
+            float center=feet+1.01f;
+            aim.y=Mathf.Lerp(aim.y,center+2.34f*(center-h)/Mathf.Max(1.22f,range),w);
+        }
+
         bool cockpit,lookingBack,hoodBefore;
         float surge,surgeRate,lag,lagRate,camLean,seatFov,seatTurn,camHeading;
         bool camFresh=true,seatFresh=true;
@@ -107,7 +125,8 @@ namespace Amherst {
             // Eyes sit a little above and ahead of the head joint, under the roof lining.
             // The GT's cowl is high and its canopy long, so its driver is seated taller.
             Vector3 eyes=headSeat+(touring||Taken18?new Vector3(0,.085f,.075f):new Vector3(0,.19f,-.01f));
-            eyes.y=Mathf.Min(eyes.y,Taken18?eye18[Body18]:touring?1.085f:1.065f);
+            if(Taken18)eyes.y+=seatDrop18;      // the view stays as high as it was
+            eyes.y=Mathf.Min(eyes.y,Taken18?Eye18:touring?1.085f:1.065f);
             seatTurn=Mathf.Lerp(seatTurn,Mathf.Clamp(turning*.24f,-.16f,.16f),1-Mathf.Exp(-dt*4));
             eyes.x+=Mathf.Clamp(camLean*.004f,-.03f,.03f);
             float yawLook=gaze+seatTurn;
@@ -119,7 +138,7 @@ namespace Amherst {
             var ahead=new Vector3(Mathf.Sin(yawLook)*Mathf.Cos(down),-Mathf.Sin(down),Mathf.Cos(yawLook)*Mathf.Cos(down));
             // Follow the body a little; the camera itself never rolls, so the horizon stays level.
             aim=eye+(car.rotation*Quaternion.Slerp(Quaternion.identity,lean,.6f))*ahead*12;
-            fov=(touring?62:66)-(View17?5:0)+Mathf.Min(v,42)*.14f;
+            fov=(touring?62:66)-5+Mathf.Min(v,42)*.14f;
         }
         partial void CarFeelHud(){
             if(!feelReady||walking)return;

@@ -185,7 +185,7 @@ namespace Amherst
                         at+=size;
                     }
                     count+=at;
-                    if(!Valley.Has("-noCrackTrim"))TrimCrackSeals(faces);
+                    TrimCrackSeals(faces);
                     Solid8Raw(faces);
                     var buffers=DecodeSurface(faces,-3);
                     if(i==8)ReadGablesApproach(faces);
@@ -284,7 +284,7 @@ namespace Amherst
                 // A short surveyed tree (e.g. 7327 at 5.03 m) still needs
                 // its trunk mesh. The brush substitution has no trunk.
                 brushRange=(id>=24||(!yardRoot&&m.m11<.35f))?(bank?355:157):0;
-                model13=shrub>0?Shrub13(shrub,m.m03,m.m23):brushRange==0?Street13(Pick13(species,m.m03,m.m23,trim),species,planted):(byte)0;
+                model13=shrub>0?Shrub13(shrub,m.m03,m.m23):brushRange==0?Pick13(species,m.m03,m.m23,trim):(byte)0;
             }
         }
         class Block {
@@ -685,9 +685,8 @@ namespace Amherst
         internal bool StrollDampReady()=>damp==1f && Mathf.Abs(fronts[30].GetFloat("_Smoothness")-.63f)<.0001f && Mathf.Abs(fronts[19].GetFloat("_Smoothness")-.52f)<.0001f;
         static void SetWet(Material mat,float wet){
             // The wider range in rain separates standing water (the low spots baked into the mask) from damp asphalt.
-            bool streets=!Valley.Off("wetstreets");
-            mat.SetFloat("_SmoothnessRemapMin",.29f-wet*(streets?.6f:.17f));
-            mat.SetFloat("_SmoothnessRemapMax",.32f+wet*(streets?.95f:.62f));
+            mat.SetFloat("_SmoothnessRemapMin",.29f-wet*.6f);
+            mat.SetFloat("_SmoothnessRemapMax",.32f+wet*.95f);
             mat.SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet));
         }
         public void Rain(float wet){
@@ -696,7 +695,7 @@ namespace Amherst
             if(!Water18Frame(wet))lake.SetTextureOffset("_BaseMap",new Vector2(.009f,.027f)*time);
             MoveCascade(time);
             if(wet==damp)return;
-            lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet)*(waterOn18?G15.Get("waterBump",1):1));
+            lake.SetFloat("_BumpScale",Mathf.Lerp(.15f,.38f,wet));
             damp=wet;
             foreach(var b in active.Values)SetWet(b.mat,wet);
             if(slope!=null){
@@ -727,7 +726,7 @@ namespace Amherst
                 fronts[k].SetColor("_BaseColor",Color.Lerp(Color.white,new Color(.58f,.62f,.67f),wet));
             }
             // Walks and hand-built paving go glossier still.
-            if(wet>0&&!Valley.Off("wetstreets"))foreach(int k in new[]{8,12,13,17,19,22,29,30})
+            if(wet>0)foreach(int k in new[]{8,12,13,17,19,22,29,30})
                 fronts[k].SetFloat("_Smoothness",Mathf.Min(.82f,fronts[k].GetFloat("_Smoothness")+.16f*wet));
             RainWalks(wet);
         }
@@ -1028,7 +1027,7 @@ namespace Amherst
             return Inside(objectPlanes,c.x,c.y,c.z,Mathf.Sqrt(x*x+y*y+z*z));
         }
         void GatherGrove(List<Tree> grove,Vector3 eye){
-            Street18Sweep(eye);
+            Trees18Sweep(eye);
             foreach(var tree in grove){
                 var m=tree.pose;
                 float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
@@ -1086,7 +1085,6 @@ namespace Amherst
                 if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds))continue;
                 if(!testHideTrees)GatherGrove(kv.Value.grove,eye);
                 GatherWayside(kv.Value,eye);
-                if(kv.Value.shingle!=null)DrawRocks(kv.Value,eye);
                 foreach(var post in kv.Value.indicators)DrawWalk(post);
                 foreach(var l in kv.Value.lights)
                     visible[l.color==l.approach.Aspect(RoadTime)?-6-l.color:-5].Add(l.pose);

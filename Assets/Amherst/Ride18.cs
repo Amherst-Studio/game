@@ -18,7 +18,7 @@ namespace Amherst
         readonly List<float> ride18Second=new List<float>(256);
         readonly StringBuilder ride18Text=new StringBuilder(8192);
         readonly FrameTiming[] ride18Timing=new FrameTiming[1];
-        string ride18File;float ride18Span,ride18Cpu,ride18Gpu;double ride18Next;int ride18Swept,ride18Events;bool ride18Off;
+        float ride19Dt,ride19Jump;Vector2 ride19Seen,ride19Before;int ride19Even;string ride18File;float ride18Span,ride18Cpu,ride18Gpu;double ride18Next;int ride18Swept,ride18Events;bool ride18Off;
         static string Ride18(float v,string form="F1")=>v.ToString(form,CultureInfo.InvariantCulture);
         // Every frame of play, from Update; the frame that has just ended took "seconds".
         void Ride18Frame(float seconds){
@@ -30,7 +30,7 @@ namespace Amherst
                 for(int i=0;i<old.Length-11;i++)File.Delete(old[i]);
                 ride18File=Path.Combine(folder,"ride-"+DateTime.Now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+".csv");
                 ride18Text.Append(FormattableString.Invariant($"# {Screen.width}x{Screen.height} preset {gfx15.preset} gi {gfx15.gi} shadow {gfx15.shadow} plants {gfx15.plants} sync {gfx15.sync} limit {gfx15.limit}\n"));
-                ride18Text.Append("clock,x,y,heading,speed,walking,frames,mean,worst,over25,over50,cpu,gpu,events,sweeps,hour,weather,megabytes\n");
+                ride18Text.Append("clock,x,y,heading,speed,walking,frames,mean,worst,over25,over50,cpu,gpu,events,sweeps,hour,weather,megabytes,sync,uneven,jump\n");
                 ride18Next=Time.realtimeSinceStartupAsDouble+5;ride18Swept=GC.CollectionCount(0);
             }catch(Exception e){ride18Off=true;Debug.LogWarning("AMHERST rides off: "+e.Message);return;}
             ride18Second.Add(seconds*1000);ride18Span+=seconds;ride18Events|=town.StreamEvents;
@@ -38,6 +38,13 @@ namespace Amherst
             if(FrameTimingManager.GetLatestTimings(1,ride18Timing)>0){
                 ride18Cpu+=(float)(ride18Timing[0].cpuMainThreadFrameTime-ride18Timing[0].cpuMainThreadPresentWaitTime);ride18Gpu+=(float)ride18Timing[0].gpuFrameTime;
             }
+            // How far the car on the screen leaves its even path, in pixels of a 1080 line picture, and uneven pictures.
+            if(!walking&&lens!=null&&car!=null){
+                Vector2 seen=lens.WorldToViewportPoint(car.position);seen=new Vector2(seen.x*1920,seen.y*1080);
+                if(ride18Second.Count>2)ride19Jump=Mathf.Max(ride19Jump,(seen-2*ride19Seen+ride19Before).magnitude);
+                ride19Before=ride19Seen;ride19Seen=seen;
+            }
+            if(ride18Second.Count>1&&Mathf.Abs(ride18Second[^1]-ride18Second[^2])>4)ride19Even++;
             if(ride18Span<1)return;
             int n=ride18Second.Count,over=0,far=0;float worst=0;
             foreach(float ms in ride18Second){worst=Mathf.Max(worst,ms);if(ms>25)over++;if(ms>50)far++;}
@@ -45,12 +52,77 @@ namespace Amherst
             ride18Text.Append(Ride18(Time.realtimeSinceStartup)).Append(',').Append(Ride18(player.x)).Append(',').Append(Ride18(player.y)).Append(',').Append(Ride18(heading,"F3")).Append(',')
                 .Append(Ride18(speed)).Append(',').Append(walking?1:0).Append(',').Append(n).Append(',').Append(Ride18(ride18Span*1000/n)).Append(',').Append(Ride18(worst)).Append(',').Append(over).Append(',')
                 .Append(far).Append(',').Append(Ride18(ride18Cpu/n)).Append(',').Append(Ride18(ride18Gpu/n)).Append(',').Append(ride18Events).Append(',').Append(swept-ride18Swept).Append(',')
-                .Append(Ride18(Valley.Hour)).Append(',').Append(weather).Append(',').Append(UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong()>>20).Append('\n');
+                .Append(Ride18(Valley.Hour)).Append(',').Append(weather).Append(',').Append(UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong()>>20).Append(',').Append(QualitySettings.vSyncCount).Append(',').Append(ride19Even).Append(',').Append(Ride18(ride19Jump)).Append('\n');ride19Even=0;ride19Jump=0;
             ride18Second.Clear();ride18Span=ride18Cpu=ride18Gpu=0;ride18Events=0;ride18Swept=swept;
             if(Time.realtimeSinceStartupAsDouble<ride18Next)return;
             ride18Next=Time.realtimeSinceStartupAsDouble+5;
             string part=ride18Text.ToString(),file=ride18File;ride18Text.Clear();
             System.Threading.Tasks.Task.Run(()=>{try{File.AppendAllText(file,part);}catch(IOException){}});
+        }
+
+        // The drive recorder: every picture while driving, in <persistent data>/rides/drive-*.bin (one line of column names,
+        // then 32-bit numbers). scripts/read-drive.py reads it. The ` key marks the moment something looked wrong.
+        // Ten minutes to a file, the last six files are kept, and they stay on this computer.
+        const int DriveWheel=13,DriveNear=3,DriveSeen=6,DriveHead=39,DriveWide=DriveHead+4*DriveWheel+DriveNear*DriveSeen,DriveRows=256;
+        float[] driveRow=new float[DriveWide*DriveRows];int driveCount,driveTotal;string driveFile;bool driveOff,driveMark;float driveFixed;
+        System.Threading.Tasks.Task driveSaving=System.Threading.Tasks.Task.CompletedTask;
+        static string DriveNames(){
+            var n=new List<string>("clock dt real steps mark body speed steer throttle braking physX physY physZ smoothX smoothY smoothZ drawnX drawnY drawnZ pitch yaw roll eyeX eyeY eyeZ eyeYaw screenX screenY turnX turnY turnZ sway dive hot hit wheels sync timescale even".Split(' '));
+            for(int i=0;i<4;i++)foreach(string c in "hubX hubY hubZ drawnX drawnY drawnZ load slipX slipY spin forceX forceY down".Split(' '))n.Add("w"+i+c);
+            for(int i=0;i<DriveNear;i++)foreach(string c in "id x y speed heading crashed".Split(' '))n.Add("car"+i+c);
+            return string.Join(",",n);
+        }
+        void DriveRecord(float seconds){
+            if(driveOff||testing&&!Valley.Has("-driveLog")||coop16ServerOn)return;
+            if(walking||!motoring||page!=0){if(driveCount>0)DriveSave();return;}
+            if(Actions.Tap(Cmd.Mark)){driveMark=true;Tell("Moment marked",1.5f);}
+            if(driveCount==DriveRows){DriveSave();if(driveCount==DriveRows)return;}      // the disk is behind: skip a picture
+            var row=driveRow;int k=driveCount*DriveWide,first=k;
+            void Put(float v)=>row[k++]=v;
+            void At(Vector3 v){Put(v.x);Put(v.y);Put(v.z);}
+            var t=chassis.transform;var drawn=street13Other?street13Drawn:car.position;
+            Vector3 lean=car.eulerAngles,seen=lens.WorldToViewportPoint(drawn),spin=chassis.angularVelocity,eye=lens.transform.position;
+            float steps=Mathf.Round((Time.fixedTime-driveFixed)/Time.fixedDeltaTime);driveFixed=Time.fixedTime;
+            Put(Time.realtimeSinceStartup);Put(Time.deltaTime);Put(seconds);Put(steps);Put(driveMark?1:0);driveMark=false;
+            Put(street13Other?street13Type:touring?-1:-2);Put(speed);Put(steering);Put(throttle);Put(braking?1:0);
+            At(chassis.position);At(t.position);At(drawn);At(lean);At(eye);Put(lens.transform.eulerAngles.y);
+            Put(seen.x*1920);Put(seen.y*1080);At(spin);Put(swayRoll);Put(swayPitch);Put(crash8Hot);Put(crash8LastDv);
+            int down=0;for(int i=0;i<4;i++)if(drive10Wheels[i].grounded)down++;
+            Put(down);Put(QualitySettings.vSyncCount);Put(Time.timeScale);Put(ride19Dt);
+            for(int i=0;i<4;i++){
+                tires[i].GetWorldPose(out var hub,out _);
+                At(t.InverseTransformPoint(hub));
+                At(street13Other?new Vector3(0,street13Lift[i],0):car.InverseTransformPoint((touring?coupeWheels[i]:rims[i]).position));
+                ref var w=ref drive10Wheels[i];
+                Put(w.load);Put(w.slip.x);Put(w.slip.y);Put(w.omega);Put(w.fx);Put(w.fy);Put(w.grounded?1:0);
+            }
+            // The three nearest cars of the traffic.
+            for(int n=0;n<DriveNear;n++){
+                Neighbor best=null;float near=80*80;
+                foreach(var c in traffic){
+                    float d=(c.lane-player).sqrMagnitude;if(d>=near)continue;
+                    bool had=false;for(int j=0;j<n;j++)had|=row[first+DriveHead+4*DriveWheel+j*DriveSeen]==c.uid;
+                    if(!had){near=d;best=c;}
+                }
+                if(best==null){for(int j=0;j<DriveSeen;j++)Put(j==0?-1:0);continue;}
+                Put(best.uid);Put(best.lane.x);Put(best.lane.y);Put(best.speed);Put(WorldData.Heading(best.Facing));Put(best.crash8!=0?1:0);
+            }
+            driveCount++;
+        }
+        void DriveSave(){
+            if(driveCount==0||!driveSaving.IsCompleted)return;
+            try{
+                if(driveFile==null||driveTotal>24000){
+                    string folder=testing?TestFolder:Path.Combine(Application.persistentDataPath,"rides");Directory.CreateDirectory(folder);
+                    var old=Directory.GetFiles(folder,"drive-*.bin");Array.Sort(old,StringComparer.Ordinal);
+                    for(int i=0;i<old.Length-5;i++)File.Delete(old[i]);
+                    driveFile=Path.Combine(folder,"drive-"+DateTime.Now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+".bin");
+                    File.WriteAllText(driveFile,DriveNames()+"\n");driveTotal=0;
+                }
+                var bytes=new byte[driveCount*DriveWide*4];Buffer.BlockCopy(driveRow,0,bytes,0,bytes.Length);
+                driveTotal+=driveCount;driveCount=0;string file=driveFile;
+                driveSaving=System.Threading.Tasks.Task.Run(()=>{try{using var f=new FileStream(file,FileMode.Append);f.Write(bytes,0,bytes.Length);}catch(IOException){}});
+            }catch(Exception e){driveOff=true;Debug.LogWarning("AMHERST drive recorder off: "+e.Message);}
         }
 
         IEnumerator Ride18Test(){

@@ -107,7 +107,7 @@ namespace Amherst
         }
         void DrawGarageParking(Vector3 eye){
             if(eye.y< -26||Mathf.Abs(eye.x-GarageCenter.x)>550||Mathf.Abs(eye.z+GarageCenter.y)>550)return;
-            for(int i=0;i<deckCars.Length;i++)Parked((i*7+i/4)%6,deckCars[i],eye);
+            for(int i=0;i<deckCars.Length;i++)Parked((i*7+i/4)%12,deckCars[i],eye);
         }
         float GarageWalk(Vector2 p){
             if(p.x< -1280||p.x> -1128||p.y< -194||p.y> -130)return 0;

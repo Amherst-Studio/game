@@ -68,6 +68,8 @@ namespace Amherst
                 if(car)town.passing.Add(new Neighborhood.PassingCar{type=stranded?1:3,paint=stranded?7:2,parked=stranded,travel=travel,
                     pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,face,null),Vector3.one)});
         }
+        internal Mesh Events16Shell(int type)=>town!=null?town.Street13Shell(type):null;
+        internal int Events16Body(int hash,bool woman)=>People20Body(hash/2,woman);
         internal bool Events16FolkReady=>folk9On&&folk9Library!=null&&folk9Prefabs!=null&&folk9Prefabs[0]!=null;
         internal bool Events16MissionWantsE{
             get{
@@ -194,26 +196,15 @@ namespace Amherst
             slot.clips=folk9Library.sets[gender];
             slot.skeleton=new Folk9Body(folk9Library,gender,((CastRig)slot.held).body,((CastRig)slot.held).named);
             slot.body=body;slot.clock=slot.phase=slot.move=0;
-            var skin=((CastRig)slot.held).body.GetComponentInChildren<SkinnedMeshRenderer>(true);
-            slot.shared=skin!=null?skin.sharedMaterials:null;
             Events16CastTint(slot,tint);
             Events16CastPose(slot,0,0);
         }
 
         static void Events16CastTint(Events16Rig slot,Color tint){
             if(slot.held==null||((CastRig)slot.held).body==null)return;
-            var skin=((CastRig)slot.held).body.GetComponentInChildren<SkinnedMeshRenderer>(true);
-            if(skin==null)return;
-            for(int i=0;i<slot.own.Count;i++)if(slot.own[i])Object.Destroy(slot.own[i]);
-            slot.own.Clear();
-            var set=slot.shared!=null?(Material[])slot.shared.Clone():skin.sharedMaterials;
-            for(int s=0;s<set.Length;s++){
-                if(set[s]==null||!set[s].name.Contains("_body"))continue;
-                var copy=new Material(set[s]);
-                copy.SetColor("_BaseColor",tint);
-                set[s]=copy;slot.own.Add(copy);
-            }
-            skin.sharedMaterials=set;
+            // The tint picks one of the outfits.
+            Color.RGBToHSV(tint,out float hue,out _,out _);
+            ((CastRig)slot.held).person.Wear((int)(hue*17)%People20Rig.Outfits);
             slot.tint=tint;
         }
 
@@ -252,7 +243,7 @@ namespace Amherst
         internal const int Events16Bag=0,Events16Stranded=1,Events16Visitor=2,Events16Dog=3,Events16Wallet=4;
         internal const int Events16Music=5,Events16Sprint=6,Events16Crates=7,Events16Student=8,Events16Taxi=9;
         internal const int Events16FolkMax=10,Events16PropMax=8;
-        const string Events16SaveKey="amherst.events.v1";
+        internal const string Events16SaveKey="amherst.events.v1";
         const Key Events16UseKey=Key.E;
         const float Events16HoldNeed=.6f;
         static readonly Key[] Events16AskKeys={Key.Digit1,Key.Digit2,Key.Digit3};
@@ -326,7 +317,7 @@ namespace Amherst
             events16Bold=Resources.Load<Font>("barlow800");
             events16Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset(),wordWrap=false};
             for(int i=0;i<Events16FolkMax;i++)events16Folk[i]=default;
-            if(!Valley.Testing)Events16Load();
+            Events16Load();
         }
 
         void Update(){
@@ -339,10 +330,8 @@ namespace Amherst
             if(events16Fault||!events16Ready)return;
             try{
                 Events16DrawWorld();
-                if(!Valley.Testing){
-                    events16SaveClock+=Valley.RealDt;
-                    if(events16SaveClock>12){events16SaveClock=0;Events16Save();}
-                }
+                events16SaveClock+=Valley.RealDt;
+                if(events16SaveClock>12){events16SaveClock=0;Events16Save();}
             }catch(Exception e){Events16Fail(e);}
         }
 
@@ -352,8 +341,8 @@ namespace Amherst
             catch(Exception e){Events16Fail(e);}
         }
 
-        void OnApplicationQuit(){if(!Valley.Testing)Events16Save();}
-        void OnApplicationFocus(bool focus){if(!focus&&!Valley.Testing)Events16Save();}
+        void OnApplicationQuit(){Events16Save();}
+        void OnApplicationFocus(bool focus){if(!focus)Events16Save();}
 
         void OnDestroy(){
             Events16Dispose();
@@ -899,7 +888,7 @@ namespace Amherst
                 var f=events16Folk[i];
                 int hash=i*17+f.role*31+events16Kind*13;
                 bool woman=f.role==0||f.role==3?(hash&1)==0:f.role==5;
-                int body=(Mathf.Abs(hash)/2%6)*2+(woman?0:1);
+                int body=events16Game.Events16Body(hash,woman);
                 Color tint=Color.Lerp(Color.white,f.tint*1.85f,.72f);
                 events16Game.Events16CastShow(i,body,tint,f.at,f.face,f.pace,f.down,dt);
             }
@@ -1231,7 +1220,7 @@ namespace Amherst
         }
 
         void Events16Dispose(){
-            if(!Valley.Testing)Events16Save();
+            Events16Save();
             Events16Unload();
             events16Ready=false;events16Game=null;
         }
@@ -1256,13 +1245,13 @@ namespace Amherst
         static void Events16DropMesh(ref Mesh m){if(m){Object.Destroy(m);m=null;}}
 
         void Events16Save(){
-            if(Valley.Testing||!events16Ready)return;
-            PlayerPrefs.SetString(Events16SaveKey,events16Rep.ToString(CultureInfo.InvariantCulture));
-            PlayerPrefs.Save();
+            if(!events16Ready)return;
+            Homecoming.U4Save.Set(Events16SaveKey,events16Rep.ToString(CultureInfo.InvariantCulture));
+            Homecoming.U4Save.Flush();
         }
         void Events16Load(){
-            if(!PlayerPrefs.HasKey(Events16SaveKey))return;
-            int.TryParse(PlayerPrefs.GetString(Events16SaveKey,"0"),NumberStyles.Integer,CultureInfo.InvariantCulture,out events16Rep);
+            if(Homecoming.U4Save.Get(Events16SaveKey)==null)return;
+            int.TryParse(Homecoming.U4Save.Get(Events16SaveKey),NumberStyles.Integer,CultureInfo.InvariantCulture,out events16Rep);
             events16Rep=Mathf.Clamp(events16Rep,-100,100);
         }
 

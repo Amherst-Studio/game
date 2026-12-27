@@ -18,7 +18,8 @@ namespace Amherst
         enum M10{Ground,Air,Land,Roll,Stagger,Vault,Mantle,Hang,Lower,Limp}
 
         const float M10Radius=.24f,M10Step=.42f,M10Gravity=9.81f;
-        const float M10WalkSpeed=1.6f,M10JogSpeed=3.6f,M10SprintSpeed=6.5f;
+        const float M10WalkSpeed=1.6f,M10JogSpeed=3.6f,M10SprintSpeed=6.2f;
+        const float M10Brake=9f;               // m/s each second, coming to a stand
 
         // A rag doll, when the system that makes one is present (Rag10).
         partial void Move10Ragdoll(Vector3 velocity,ref bool handled);
@@ -26,7 +27,7 @@ namespace Amherst
         bool move10Known,move10On,move10Live,move10Scripted;
         M10 m10State;
         float m10Y,m10ViewY,m10CamY,m10CamSpeed,m10Vy,m10Peak,m10Time,m10Length,m10Buffer,m10Coyote,m10RunHeld;
-        float m10Impact,m10Fall,m10Stuck,m10SafeWait,m10SafeY,m10StartT=9,m10StopT=9,m10Lean,m10Bank,m10Speed;
+        float m10Impact,m10Fall,m10Stuck,m10SafeWait,m10SafeY,m10Speed;
         Vector2 m10Vel,m10Last,m10Safe,m10From,m10To,m10Dir;
         float m10FromY,m10ToY,m10TopY,m10Depth;
         Vector3 m10Edge,m10LandPoint;
@@ -274,13 +275,12 @@ namespace Amherst
             if(m10Doll!=null)Move10LimpDrop();
             Move10Warm();
             move10Live=true;m10State=M10.Ground;m10AskCount=m10AskNext=0;
-            if(folk9On)folk9Walker=true;
             if(Rag10On&&activePerson!=null)Rag10DollFor(activePerson);
             Move10Gather(player,6);
             m10Y=Move10Top(player,Move10Base(player),Move10Base(player)+.3f,.05f);
             m10ViewY=m10CamY=m10Y;m10CamSpeed=0;m10Vy=0;m10Vel=default;m10Speed=0;
             m10Last=player;m10Safe=player;m10SafeY=m10Y;m10HasSafe=true;
-            m10Time=m10Buffer=m10Coyote=m10Stuck=m10RunHeld=0;m10StartT=m10StopT=9;m10Lean=m10Bank=0;m10Impact=0;
+            m10Time=m10Buffer=m10Coyote=m10Stuck=m10RunHeld=0;m10Impact=0;
         }
         void Move10Restore(string why){
             m10Resets++;
@@ -333,7 +333,6 @@ namespace Amherst
             if(m10InJump)m10Buffer=.12f;else m10Buffer-=dt;
             m10Coyote-=dt;
             m10Time+=dt;
-            m10StartT+=dt;m10StopT+=dt;
             float metres=0;
             switch(m10State){
                 case M10.Ground:metres=Move10Grounded(dt);break;
@@ -353,7 +352,7 @@ namespace Amherst
             if(m10State==M10.Air&&m10Time>6)Move10Restore("falling too long");
             // Animation drivers, as the old walk fed them.
             m10Speed=(player-was).magnitude/dt;
-            bool moving=(m10State==M10.Ground||Move10Running||walk12Roll&&m10State==M10.Roll)&&m10Speed>.15f;   // a rolled landing runs straight on
+            bool moving=(m10State==M10.Ground||Move10Running)&&m10Speed>.15f;   // a rolled landing runs straight on
             pace=Mathf.MoveTowards(pace,moving?1:0,dt*9);
             runWeight=Mathf.MoveTowards(runWeight,moving&&m10Speed>2.4f?1:0,dt*6);
             if(metres>0){
@@ -375,17 +374,9 @@ namespace Amherst
             float want=!pushing?0:m10InJog?M10JogSpeed:!m10InRun?M10WalkSpeed:m10RunHeld>.8f?M10SprintSpeed*Skills16.SprintBoost:M10JogSpeed;
             var target=input*want;
             float speed=m10Vel.magnitude;
-            float rate=want<.01f?11f:want<speed-.05f?9f:speed<1.6f?9f:5.5f;
-            // Turning while fast takes a moment; the legs lean into it.
-            var before=m10Vel;
+            float rate=want<.01f?M10Brake:want<speed-.05f?7f:speed<1.6f?9f:5.5f;
             m10Vel=Vector2.MoveTowards(m10Vel,target,rate*dt);
-            if(speed<.1f&&want>2&&m10StartT>1)m10StartT=0;
-            if(want<.01f&&speed>3&&m10StopT>1)m10StopT=0;
-            float along=(m10Vel.magnitude-before.magnitude)/dt;
-            m10Lean=Mathf.Lerp(m10Lean,Mathf.Clamp(along*1.1f+Mathf.Max(0,m10Vel.magnitude-1.8f)*1.7f,-9,13),1-Mathf.Exp(-dt*7));
-            float bank=speed>1&&m10Vel.sqrMagnitude>1?Vector2.SignedAngle(before,m10Vel)/Mathf.Max(1e-4f,dt)*m10Vel.magnitude*.012f:0;
-            m10Bank=Mathf.Lerp(m10Bank,Mathf.Clamp(bank,-12,12),1-Mathf.Exp(-dt*8));
-            if(pushing)bodyAngle+=Angle(bodyAngle,Heading(input))*Mathf.Min(1,dt*14);
+            if(pushing)bodyAngle+=Angle(bodyAngle,Heading(input))*Mathf.Min(1,dt*10);
 
             if(m10Buffer>0){
                 m10Buffer=0;
@@ -617,7 +608,7 @@ namespace Amherst
                     float yb=Move10Top(b,y,peak-.25f,.05f);
                     if(yb<y-2.0f||!Move10Room(b,yb)||!Move10Path(player,b,y)||!Move10Open(b,yb,.6f))continue;
                     m10Over=!low1;
-                    Move10Start(M10.Vault,f,edge,peak,b,yb,low1?Mathf.Lerp(.55f,.8f,rise/1.15f)+depth*.12f:1.25f+rise*.15f,depth);
+                    Move10Start(M10.Vault,f,edge,peak,b,yb,low1?Mathf.Lerp(.9f,1.05f,rise/1.15f)+depth*.12f:1.25f+rise*.15f,depth);
                     m10Vaults++;
                     return true;
                 }

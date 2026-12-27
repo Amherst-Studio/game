@@ -11,7 +11,6 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         static readonly bool walk12Lands=!Valley.Has("-noland12");
-        float walk12DipTime=9,walk12DipDepth;
         bool walk12Roll;
         int walk12Runs,walk12Rolls,walk12Crouches;
 
@@ -34,35 +33,13 @@ namespace Amherst
             if(fall<=2.5f){
                 m10Vel=way*Mathf.Max(speed*.85f,M10WalkSpeed);
                 m10State=M10.Ground;
-                walk12DipTime=0;walk12DipDepth=Mathf.Lerp(.7f,1,Mathf.InverseLerp(1.15f,2.5f,fall));
                 walk12Runs++;
             }else{
-                m10Vel=way*Mathf.Clamp(speed*.88f,3.2f,5.6f);
+                m10Vel=way*Mathf.Clamp(speed*.96f,3.2f,5.6f);
                 m10State=M10.Roll;m10Length=.8f;m10Impact=1;walk12Roll=true;
                 walk12Rolls++;
             }
             return true;
-        }
-        const float Walk12DipLength=.5f;
-        // Over the walk or run cycle: the hips sink hard and come back while the feet keep their places.
-        void Walk12Dip(CastRig rig,float dt){
-            if(walk12DipTime>=Walk12DipLength)return;
-            walk12DipTime+=dt;
-            float t=Mathf.Clamp01(walk12DipTime/Walk12DipLength);
-            float k=Mathf.Sin(Mathf.PI*Mathf.Pow(t,.65f))*walk12DipDepth;
-            if(k<=0)return;
-            var F=walker.forward;var R=walker.right;
-            var l=rig.left.ankle.position;var r=rig.right.ankle.position;
-            var lt=rig.left.ankle.rotation;var rt=rig.right.ankle.rotation;
-            rig.body.position-=Vector3.up*(.34f*k)+F*(.05f*k);
-            Reach(rig.left.thigh,rig.left.knee,rig.left.ankle,l,F-R*.12f);
-            Reach(rig.right.thigh,rig.right.knee,rig.right.ankle,r,F+R*.12f);
-            rig.left.ankle.rotation=lt;rig.right.ankle.rotation=rt;
-            Move10Bend(rig,R,32*k);
-            for(int i=0;i<2;i++){
-                var side=i==0?rig.left:rig.right;
-                Move10Hand(rig,side,Move10Shoulder(side)+F*.3f-Vector3.up*.34f+R*(side.sign*.24f),Mathf.Clamp01(k),0,true);
-            }
         }
     }
 }
