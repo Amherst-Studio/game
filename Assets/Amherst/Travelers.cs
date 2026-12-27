@@ -279,8 +279,12 @@ namespace Amherst {
                 a.y-=settle;b.y-=settle;clearance-=settle;
                 float incline=toeFloor-floor;
                 Quaternion tilt=Quaternion.identity;
+                // A shoe up on its toe has no sole on the ramp any more: the tilt fades as the heel rises.
                 if(sole.sqrMagnitude>.0064f&&Mathf.Abs(incline)<.065f)
-                    tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(sole,sole+Vector3.up*incline),stance);
+                    tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(sole,sole+Vector3.up*incline),
+                        stance*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.14f,sole.magnitude)));
+                // It turns about the toe when that is what stands.
+                if(game.Folk9OnToe(side)){var turned=Vector3.ProjectOnPlane(b-a-tilt*(b-a),Vector3.up);a+=turned;b+=turned;}
                 rotation=tilt*side.ankle.rotation;
                 float low=Mathf.Min(a.y-side.heelHeight-floor,(a+tilt*(b-a)).y-side.toeHeight-toeFloor);
                 // Preserve the sampled swing as it leaves the ground.

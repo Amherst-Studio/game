@@ -239,13 +239,14 @@ namespace Amherst
     // the spot it landed on; when held too far behind it takes a small step.
     internal struct Folk9Foot
     {
-        Vector3 anchor,offset,from;
+        Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
         bool locked,heel;
         float step;       // 0 when not stepping
         float air;        // 1 while the shoe swings past
         public float lift;
         public bool Planted=>locked&&step<=0;
         public bool Stepping=>step>0;
+        public bool OnToe=>Planted&&!heel;
         // 1 on the ground, 0 in the air, and in between while it is set down or picked up.
         public float Grip=>step>0?0:1-Mathf.SmoothStep(0,1,air);
         // How far down to put a shoe that the clip carries 'clear' above the ground: the soles of the people who
@@ -267,6 +268,11 @@ namespace Amherst
         // ankle and toe: where the animation puts them (world), clearance above
         // ground of each; ahead: metres the shoe is in front of the hip. Returns the flat correction to add to the leg target.
         public Vector3 Solve(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,float ahead,bool down,float limit,bool mayStep,float dt){
+            var move=Hold(ankle,toe,heelClear,toeClear,ahead,down,limit,mayStep,dt);
+            ankleWas=ankle+move;toeWas=toe+move;
+            return move;
+        }
+        Vector3 Hold(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,float ahead,bool down,float limit,bool mayStep,float dt){
             lift=0;
             if(step>0){
                 step+=dt/.24f;
@@ -295,7 +301,9 @@ namespace Amherst
             Vector3 point=lower?ankle:toe;
             point.y=0;
             if(!locked){locked=true;heel=lower;anchor=point+offset;}
-            else if(lower!=heel){heel=lower;anchor=point+offset;}
+            // The heel hands over to the toe where the toe already is. Held from where the clip has it now,
+            // the shoe slid by what the clip's own foot drifts in one frame.
+            else if(lower!=heel){heel=lower;anchor=lower?ankleWas:toeWas;anchor.y=0;}
             offset=anchor-point;
             if(offset.sqrMagnitude>limit*limit){
                 // Far behind means the body has run off: step even if the other shoe is up.

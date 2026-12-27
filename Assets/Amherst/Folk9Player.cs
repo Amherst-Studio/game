@@ -176,6 +176,7 @@ namespace Amherst
             if(Mathf.Abs(off)<.12f)folk9Turning=false;
         }
         float Folk9Grip(BodySide side)=>side.sign<0?folk9Left.Grip:folk9Right.Grip;
+        bool Folk9OnToe(BodySide side)=>side.sign<0?folk9Left.OnToe:folk9Right.OnToe;
         // The flat correction that keeps one of the player's shoes where it landed.
         Vector3 Folk9Pin(BodySide side,Vector3 ankle,Vector3 toe,float baseY,out float lift){
             bool left=side.sign<0;
