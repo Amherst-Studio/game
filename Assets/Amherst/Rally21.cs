@@ -97,6 +97,7 @@ namespace Amherst
         public const string SaveKey="amherst.rally21.v1";
 
         public static readonly Rally21Stage[] Stages;          // empty when off
+        public static readonly Rally21Stage[] Courses;         // the stages, then the closed circuit, its lane and paddock (Circuit23.cs): ground only
         public static readonly Rally21Car[] Cars={
             new Rally21Car{body=Pippin,name="Pippin",about="Small, front-wheel drive",drive=0,kilowatt=108,mass=1150,stand=Cars18.Hatchback},
             new Rally21Car{body=Vetta,name="Vetta",about="Boxy, four-wheel drive",drive=1,kilowatt=170,mass=1310,stand=Cars18.Hatchback},
@@ -131,25 +132,25 @@ namespace Amherst
             Mathf.Abs(g.across)<=Wide(in g);
         // Half the width of the soil there: wider than the track on an old drive.
         public static float Wide(in Rally21Ground g){
-            var s=Stages[g.stage];return s.Section(g.along).drive?Mathf.Max(6,s.half):s.half;
+            var s=Courses[g.stage];return s.Section(g.along).drive?Mathf.Max(6,s.half):s.half;
         }
         // The nearest stage whose edge is within margin metres (at most Margin). Its soil may be None.
         public static bool Near(Vector2 map,float margin,out Rally21Ground g){
             g=default;g.stage=-1;
             bool inside=false;
-            for(int s=0;s<Stages.Length;s++){
-                var b=Stages[s];
+            for(int s=0;s<Courses.Length;s++){
+                var b=Courses[s];
                 if(map.x>b.low.x&&map.y>b.low.y&&map.x<b.high.x&&map.y<b.high.y){inside=true;break;}
             }
             if(!inside||!bins.TryGetValue(Bin(map.x,map.y),out var run))return false;
             float best=1e9f;int hit=-1;float part=0;
             for(int k=run.x;k<run.x+run.y;k++){
-                int id=pieces[k];var line=Stages[id>>16].line;int i=id&65535;
+                int id=pieces[k];var line=Courses[id>>16].line;int i=id&65535;
                 float d=Gap(line[i],line[i+1],map,out float t);
                 if(d<best){best=d;hit=id;part=t;}
             }
             if(hit<0)return false;
-            var stage=Stages[hit>>16];float reach=stage.half+Mathf.Min(margin,Margin);
+            var stage=Courses[hit>>16];float reach=stage.half+Mathf.Min(margin,Margin);
             if(best>reach*reach)return false;
             int at=hit&65535;var way=stage.line[at+1]-stage.line[at];var off=map-stage.line[at];
             g.stage=stage.index;g.along=(at+part)*Step;
@@ -164,7 +165,7 @@ namespace Amherst
         // How far along one stage a car is. Looks only within reach metres of the last answer: a stage passes close to
         // itself, and Near would jump there. across: to the right; also far off the track.
         public static float Along(int stage,Vector2 map,float last,float reach,out float across){
-            var s=Stages[stage];var line=s.line;
+            var s=Courses[stage];var line=s.line;
             int a=Mathf.Clamp((int)((last-reach)/Step),0,line.Length-2),b=Mathf.Clamp((int)((last+reach)/Step),a,line.Length-2);
             float best=1e18f,part=0;int hit=a;
             for(int i=a;i<=b;i++){float d=Gap(line[i],line[i+1],map,out float t);if(d<best){best=d;hit=i;part=t;}}
@@ -226,10 +227,11 @@ namespace Amherst
         static Rally21(){
             On=!Valley.Classic&&!Valley.Has("-norally21");
             Stages=On?new[]{Farm(),North(),South(),Power()}:Array.Empty<Rally21Stage>();
+            Courses=On?new[]{Stages[0],Stages[1],Stages[2],Stages[3],Ring23(),Lane23(),Paddock23()}:Stages;
             var sorted=new List<(int bin,int piece)>();
             var found=new Dictionary<Vector2Int,List<Run>>();
-            for(int s=0;s<Stages.Length;s++){
-                var stage=Stages[s];stage.index=s;Complete(stage);
+            for(int s=0;s<Courses.Length;s++){
+                var stage=Courses[s];stage.index=s;Complete(stage);
                 float r=stage.half+Margin;
                 for(int i=0;i+1<stage.line.Length;i++){
                     Vector2 a=Vector2.Min(stage.line[i],stage.line[i+1]),b=Vector2.Max(stage.line[i],stage.line[i+1]);
@@ -253,6 +255,17 @@ namespace Amherst
                 bins[bin]=bins.TryGetValue(bin,out var run)?new Vector2Int(run.x,run.y+1):new Vector2Int(i,1);
             }
         }
+        // The circuit beside Bay Road, the dirt lane to it and the gravel of its paddock (Circuit23.cs). They are ground
+        // like a stage (soil, wear, no trees), and no stage: nothing of the timed events looks at them.
+        static Rally21Stage Ring23()=>Short23("circuit",Circuit23.Half,Circuit23.Line(true),Circuit23.Sections());
+        static Rally21Stage Lane23()=>Short23("circuit lane",Circuit23.AccessHalf,Circuit23.Access(),new[]{Part(0,Gravel,.3f)});
+        static Rally21Stage Paddock23(){
+            var a=WorldData.Direction(Circuit23.ArchBearing);var p=new Vector2[16];
+            for(int i=0;i<p.Length;i++)p[i]=Circuit23.Paddock+a*(i*2-15);
+            return Short23("paddock",Circuit23.PaddockHalf,p,new[]{Part(0,Gravel,.2f)});
+        }
+        static Rally21Stage Short23(string key,float half,Vector2[] line,Rally21Section[] sections)=>new Rally21Stage{key=key,name=key,about="",
+            half=half,start=0,finish=(line.Length-3)*Step,weather=0,hour=13,body=Vetta,line=line,sections=sections};
         // Where a split arch can stand: no sharp bend (under 50 m) for 75 m before it, or its post stands where every car runs wide.
         static float Straight(Rally21Stage s,float at){
             float best=at,least=99;

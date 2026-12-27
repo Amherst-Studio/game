@@ -213,7 +213,7 @@ namespace Amherst
                 var s=Rally21.Stages[i];float d=(s.Point(s.start)-map).sqrMagnitude;
                 if(d<best){best=d;stage=i;}
             }
-            if(stage<0)return false;
+            if(stage<0){at=Circuit23.Bays[6];facing=Circuit23.BayBearing;return Circuit23.At(map)&&Room21(at);}   // the circuit's paddock
             var found=Rally21.Stages[stage];
             for(int k=0;k<4;k++)for(int side=1;side>=-1;side-=2){
                 float along=Mathf.Max(3,found.start-4-k*5);

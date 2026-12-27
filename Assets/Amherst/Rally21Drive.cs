@@ -188,10 +188,10 @@ namespace Amherst
         const int WearAcross21=14;
         static float[][] sweptDrive21,passedDrive21;
         float WornDrive21(in Rally21Ground g,float rolled,out float rut){
-            sweptDrive21??=new float[Rally21.Stages.Length][];passedDrive21??=new float[Rally21.Stages.Length][];
+            sweptDrive21??=new float[Rally21.Courses.Length][];passedDrive21??=new float[Rally21.Courses.Length][];
             var swept=sweptDrive21[g.stage];
             if(swept==null){
-                int n=((int)(Rally21.Stages[g.stage].length/4)+2)*WearAcross21;
+                int n=((int)(Rally21.Courses[g.stage].length/4)+2)*WearAcross21;
                 swept=sweptDrive21[g.stage]=new float[n];passedDrive21[g.stage]=new float[n];
             }
             var passed=passedDrive21[g.stage];

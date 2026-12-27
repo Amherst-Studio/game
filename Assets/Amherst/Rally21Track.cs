@@ -30,7 +30,7 @@ namespace Amherst
             var at=owner??=new int[side*side];       // 1 + (stage<<16 | segment)
             for(int k=0;k<near.Length;k++){near[k]=1e9f;at[k]=0;}
             foreach(var run in runs){
-                var stage=Rally21.Stages[run.stage];
+                var stage=Rally21.Courses[run.stage];
                 float reach=Mathf.Max(6,stage.half)+1;
                 for(int i=run.first;i<run.last;i++){
                     Vector2 a=stage.line[i]-origin,b=stage.line[i+1]-origin,ab=b-a;
@@ -49,7 +49,7 @@ namespace Amherst
             }
             for(int k=0;k<near.Length;k++){
                 if(at[k]==0)continue;
-                var stage=Rally21.Stages[(at[k]-1)>>16];
+                var stage=Rally21.Courses[(at[k]-1)>>16];
                 float d=Mathf.Sqrt(near[k]),along=((at[k]-1)&65535)*Rally21.Step+1;
                 ref readonly var section=ref stage.Section(along);
                 if(section.soil==Rally21Soil.None)continue;
@@ -84,7 +84,7 @@ namespace Amherst
         // Once, after survey and grading are loaded: the beds are cut and filled until they can be driven.
         void Build21(){
             var made=new Dictionary<int,float>();
-            foreach(var stage in Rally21.Stages)Bed21(stage,made);
+            foreach(var stage in Rally21.Courses)Bed21(stage,made);
             rally21Lift=made.Count>0?made:null;
         }
         void Bed21(Rally21Stage stage,Dictionary<int,float> made){
@@ -157,7 +157,7 @@ namespace Amherst
         // ask this one, so that a tyre never finds gravel on tarmac. Two array reads more than At().
         internal bool Rally21Drawn(Vector2 map,out Rally21Ground g){
             if(!Rally21.At(map,out g))return false;
-            if(Rally21.Stages[g.stage].Section(g.along).drive||!active.TryGetValue(WorldData.Cell(map),out var block))return true;
+            if(Rally21.Courses[g.stage].Section(g.along).drive||!active.TryGetValue(WorldData.Cell(map),out var block))return true;
             var page=block.tile?.ground;
             return page==null||Groundwork.Owns(page,map-WorldData.Origin(block.tile.cell),out int k)&&page[k+2]>=128;
         }
@@ -165,6 +165,8 @@ namespace Amherst
         bool Rally21Root(Vector2 p){
             if(!Rally21.On)return false;
             if(Rally21.Near(p,Rally21.Margin,out var g)&&g.soil!=Rally21Soil.None&&Mathf.Abs(g.across)<=Rally21.Wide(in g)+Rally21.Clear)return true;
+            foreach(var c in Circuit23.Clear)
+                if((p.x-c.x)*(p.x-c.x)+(p.y-c.y)*(p.y-c.y)<c.z*c.z)return true;
             foreach(var c in Rally21Props.For(Data).clear)
                 if((p.x-c.x)*(p.x-c.x)+(p.y-c.y)*(p.y-c.y)<c.z*c.z)return true;
             return false;
