@@ -227,11 +227,12 @@ namespace Amherst
             var a=Folk9Shoe(rig.left,ref s.left,(down&1)!=0,!s.right.Stepping,limit,at.y,f.scale,dt);
             var b=Folk9Shoe(rig.right,ref s.right,(down&2)!=0,!s.left.Stepping,limit,at.y,f.scale,dt);
             rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,a),Folk9Drop(rig.right,b));
-            Folk9Leg(rig.left,a,right,forward);Folk9Leg(rig.right,b,right,forward);
+            Folk9Leg(rig.left,a,right,forward,s.left.turn);Folk9Leg(rig.right,b,right,forward,s.right.turn);
         }
         Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,float limit,float baseHeight,float scale,float dt){
             Vector3 ankle=side.ankle.position,toe=side.toe.position;
             float heelClear=ankle.y-side.heelHeight*scale-baseHeight,toeClear=toe.y-side.toeHeight*scale-baseHeight;
+            toe=foot.Turn(ankle,toe,Mathf.Min(heelClear,toeClear),down,dt);
             var move=foot.Solve(ankle,toe,heelClear,toeClear,down,limit,mayStep,dt);
             var goal=ankle+move;
             var p=new Vector2(goal.x,-goal.z);
@@ -253,8 +254,8 @@ namespace Amherst
             if(flat+line.y*line.y<=leg*leg)return 0;
             return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,.11f);
         }
-        void Folk9Leg(BodySide side,Vector3 goal,Vector3 right,Vector3 forward){
-            var rotation=side.ankle.rotation;
+        void Folk9Leg(BodySide side,Vector3 goal,Vector3 right,Vector3 forward,float turn){
+            var rotation=Quaternion.AngleAxis(turn,Vector3.up)*side.ankle.rotation;
             Reach(side.thigh,side.knee,side.ankle,goal,forward+right*(side.sign*.084f));
             side.ankle.rotation=rotation;
         }
