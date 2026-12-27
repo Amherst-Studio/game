@@ -390,6 +390,7 @@ namespace Amherst
             else if(pad16Game!=null)pad16Game.I4Back();
         }
 
+        internal Cmd Pad16WheelAim(){Pad16Sample();return pad16Wheel?Pad16WheelAimed():Cmd.None;}
         Cmd Pad16WheelAimed(){
             if(pad16WheelPick<0)return Cmd.None;
             if(pad16WheelRing==0)return pad16WheelPick<pad16WheelNA?pad16WheelKeyA[pad16WheelPick]:Cmd.None;

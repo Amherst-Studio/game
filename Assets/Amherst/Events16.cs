@@ -404,7 +404,7 @@ namespace Amherst
         internal static bool Events16NeedsPeople(int kind)=>kind!=Events16Wallet;
 
         void Events16Director(Homecoming game,float dt){
-            if(dt<=0||Events16Busy(game)||Events16Menu(game))return;
+            if(dt<=0||Echo17Host.Running||Events16Busy(game)||Events16Menu(game))return;
             events16Wait-=dt;
             if(events16Wait>0)return;
             events16Wait=Events16NextWait(Valley.Frame);

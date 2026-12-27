@@ -158,6 +158,7 @@ namespace Amherst
         static readonly string[] ownTests={
             "-collide16Probe",
             "-coop16Probe",
+            "-echo17Probe",
             "-events16Probe",
             "-homes16Probe",
             "-market15Probe",
@@ -172,8 +173,8 @@ namespace Amherst
             "-skills16Probe",
             "-street13Probe",
             "-talk16Probe",
-            "-triumphProbe",
             "triumphProbe",
+            "-triumphProbe",
         };
         IEnumerator DriveTest(){
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
