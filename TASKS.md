@@ -24,6 +24,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | Valley bank terrain and water contact (#227) | Codex | `Assets/Amherst/Reservoirs.cs`, `Assets/StreamingAssets/Amherst/riverbanks.bin`, `Assets/StreamingAssets/Amherst/riverbanks.bin.meta` | In progress |
 | Match swimmer height to river grade (#227) | Codex | `Assets/Amherst/Swim21Water.cs` | In progress |
 | #125 garage125 | Codex | `Assets/Amherst/BoltwoodSupport.cs`, `Assets/Amherst/BoltwoodSupport.cs.meta`, `scripts/BoltwoodSupportTests.cs` | In progress |
+| #135 farm135 | Codex | `Assets/Amherst/YardTrees.cs`, `Assets/Amherst/FarmPlanting.cs`, `Assets/Amherst/FarmPlanting.cs.meta` | In progress |
 
 ## Grok-Build
 
