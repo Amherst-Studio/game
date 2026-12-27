@@ -729,6 +729,7 @@ namespace Amherst
                         cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=Array.Empty<Vector2>()};
 
         void Attach(WorldData.Tile tile,Vector2 player){
+            long t21=Load13.Begin();
 #if AMHERST_TESTS
             var attachClock=System.Diagnostics.Stopwatch.StartNew();
 #endif
@@ -747,6 +748,7 @@ namespace Amherst
             // Carries the collision mesh. What is seen is cut from the same grid (GroundPaving.cs).
             block.surface=new GameObject("Surface");block.surface.transform.SetParent(block.root.transform,false);
             if(Distance(previous,cell)<=1)EnableContact(block);
+            Load13.Next(Load13.AttachGround,ref t21);
             bool reservoir=depths!=null&&depths[0].y>0;
             if(reservoir){Lakeside(block,origin,depths);RockBank(block,origin,depths);}
             else if(depths!=null){
@@ -772,7 +774,9 @@ namespace Amherst
                     pond.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
                 }
             }
+            Load13.Next(Load13.AttachShore,ref t21);
             AttachOverpasses(block);AttachRoads(block);AttachPavement(block);
+            Load13.Next(Load13.AttachRoads,ref t21);
             var pits=FindTreePits(tile); // before the landmark mesh is published
             if(tile.surfaces!=null){
                 block.walks=tile.surfaces.walks;
@@ -785,6 +789,7 @@ namespace Amherst
                 block.walks??=new List<Vector3>();
                 block.walks.AddRange(schoolWalk);
             }
+            Load13.Next(Load13.AttachMesh,ref t21);
             foreach(var entry in tile.instances){
                 int id=(int)entry[0];
                 if(id>=6&&id<24){
@@ -854,6 +859,7 @@ namespace Amherst
             // JToken children retain their parent array and all its siblings.
             // Keep just transforms, compiled footprints and the road IDs.
             tile.instances=null;tile.signs=null;
+            Load13.Next(Load13.AttachThings,ref t21);
             PitStage(block,pits,null);
             CollectStand(block,origin,false);
             int orchardStart=tile.houses.Count;
@@ -865,6 +871,7 @@ namespace Amherst
             GroundworkTrees(block,origin);PitStage(block,pits,"groundwork walk mask");
             FitGarden(block);
             RestoreTreePits(block,pits);
+            Load13.Next(Load13.AttachTrees,ref t21);
             PlaceWayside(block);PitStage(block,pits,"wire clearance");
             SettleTreePits(block,pits);
             StampRoots(block,origin);PitStage(block,pits,"curb margin mask");
@@ -894,10 +901,13 @@ namespace Amherst
                 AttachHooks(block);
                 return;
             }
+            Load13.Next(Load13.AttachPages,ref t21);
             LayGround(block,origin);
             ReturnPacket(tile);
+            Load13.Next(Load13.AttachBlit,ref t21);
             StandBlock(block);
             StandProps18(block);
+            Load13.Next(Load13.AttachStand,ref t21);
             AttachHooks(block);
 #if AMHERST_TESTS
             if(cell==millBridge)Debug.Log("AMHERST Mill Street attach "+attachClock.Elapsed.TotalMilliseconds.ToString("F1",System.Globalization.CultureInfo.InvariantCulture)+" ms");
@@ -931,6 +941,7 @@ namespace Amherst
         // In long: "previous" is int.MinValue until the player has a cell.
         static int Distance(Vector2Int a,Vector2Int b)=>(int)System.Math.Min(int.MaxValue,System.Math.Max(System.Math.Abs((long)a.x-b.x),System.Math.Abs((long)a.y-b.y)));
         public void Stream(Vector2 player,bool immediate=false){
+            Patches21Stop();
             CollegeRange(player);FieldRange(player);ShoreRange(player);
             bool showRiver=(player-new Vector2(-296,-2851)).sqrMagnitude<785*785;
             if(river.activeSelf!=showRiver)river.SetActive(showRiver);
@@ -1037,27 +1048,31 @@ namespace Amherst
         internal bool testHideTrees,testHideDistance;
         public void Draw(Camera cam){
             if(Valley.Headless)return;
+            Patches21Stop();
+            long t21=Load13.Begin();
             GeometryUtility.CalculateFrustumPlanes(cam,planes);
-            PrepareGrove();RenderPlants(cam);
+            PrepareGrove();RenderPlants(cam);Load13.Next(Load13.DrawPlants,ref t21);
             if(!testHideTrees&&!testHideDistance)DrawForest(cam.transform.position);
             DrawNorth(cam.transform.position);
-            foreach(var batch in visible.Values)batch.Clear();
+            foreach(var batch in visible.Values)batch.Clear();Load13.Next(Load13.DrawForest,ref t21);
             var eye=cam.transform.position;
-            StandHomes(eye);
-            if(!testHideDistance)DrawSkyline(eye);
+            StandHomes(eye);Load13.Next(Load13.DrawHomes,ref t21);
+            if(!testHideDistance)DrawSkyline(eye);Load13.Next(Load13.DrawSkyline,ref t21);
             fleet.Reset();
             DrawGarageParking(eye);
             DrawTransit(eye);
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}
             foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent);
-            Lots10Draw(eye);
+            Load13.Next(Load13.DrawCars,ref t21);
+            Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){
                 if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds))continue;
-                if(!testHideTrees)GatherGrove(kv.Value.grove,eye);
+                if(!testHideTrees)GatherGrove(kv.Value.grove,eye);Load13.Next(Load13.DrawGrove,ref t21);
                 GatherWayside(kv.Value,eye);
                 foreach(var post in kv.Value.indicators)DrawWalk(post);
                 foreach(var l in kv.Value.lights)
                     visible[l.color==l.approach.Aspect(RoadTime)?-6-l.color:-5].Add(l.pose);
+                Load13.Next(Load13.DrawWayside,ref t21);
                 if(kv.Value.fixedCars!=null)
                     foreach(var car in kv.Value.fixedCars)
                         fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
@@ -1075,16 +1090,17 @@ namespace Amherst
                         for(int i=stands;i<batch.Value.Count;i++){var m=batch.Value[i];if(InView(box,m))elements.Add(m);}
                     }
                 }
+                Load13.Next(Load13.DrawKit,ref t21);
             }
-            fleet.Draw(Contact);
-            DrawTreeShadows();
+            fleet.Draw(Contact);Load13.Next(Load13.DrawFleet,ref t21);
+            DrawTreeShadows();Load13.Next(Load13.DrawShadows,ref t21);
             HomesBegin();
             DrawHooks(cam);
-            FabricDraw(cam);
+            t21=Load13.Begin();FabricDraw(cam);Load13.Next(Load13.DrawFabric,ref t21);
             HomesDraw(cam);
-            WetDraw(cam);
-            LitMesh.Admit(cam.transform.position);
-            Flora13Draw();
+            WetDraw(cam);Load13.Next(Load13.DrawHomeLight,ref t21);
+            LitMesh.Admit(cam.transform.position);Load13.Next(Load13.DrawBounce,ref t21);
+            Flora13Draw();Load13.Next(Load13.DrawTrees,ref t21);
             foreach(var batch in visible){
                 int start=0;
                 while(start<batch.Value.Count){
@@ -1116,8 +1132,11 @@ namespace Amherst
                     start+=count;
                 }
             }
+            Load13.End(Load13.DrawBatches,t21);
+            Patches21Start(eye);
         }
         void OnDestroy(){
+            Patches21Stop();
             Flora13Release();
             HomesRelease();
             NightRelease();
