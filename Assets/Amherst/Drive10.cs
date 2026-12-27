@@ -20,6 +20,8 @@ namespace Amherst
         // 16 degrees a second at 125 km/h, which feels like no steering at all. Full from 115 km/h on.
         static float drive10Fast=>G15.Get("speedGrip",1.7f);static float drive10Turn=>G15.Get("speedTurn",1.3f);
 
+        const float Drive18Dig=1.7f;
+
         struct Drive10Wheel {
             public Drive10Slip slip;
             public float omega,load,fx,fy,slideSpeed,power,demand,drive,vx,vy;
@@ -106,6 +108,9 @@ namespace Amherst
             chassis.angularDamping=Mathf.Min(chassis.angularDamping,row.SpinDamping);
             float pressed=Mathf.Lerp(1,drive10Fast,Mathf.SmoothStep(0,1,(Mathf.Abs(u)-12)/20));
             // The extra pull acts at the height of the weight, so it does not tip tall cars over.
+            // Off the road at a crawl the tyres dig in: a car that drives on two wheels climbs a steep lawn
+            // instead of being left at the foot of it. Gone at 5 m/s, so slides on grass are as before.
+            float dig=handbrake||Valley.Off("crawl18")?1:Mathf.Lerp(Drive18Dig,1,Mathf.SmoothStep(0,1,(Mathf.Abs(u)-2)/3));
             float sideHeight=row.Com.Y-(row.Com.Y-row.LatHeight)/pressed;
             // Contacts and anti-roll bars.
             WheelHit h0=default,h1=default,h2=default,h3=default;
@@ -153,7 +158,7 @@ namespace Amherst
                 float loaded=grip*Mathf.Clamp(1-row.LoadFall*(w.load/row.LoadRef[i>>1]-1),.75f,1.15f);
                 var patch=new Drive10Patch{
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,
-                    muX=loaded*row.GripX,muY=loaded*row.GripY[i>>1]*kicked*pressed,
+                    muX=loaded*row.GripX*(w.surface==Drive10Surface.Asphalt?1:dig),muY=loaded*row.GripY[i>>1]*kicked*pressed,
                     peakX=row.PeakX*peak,peakY=row.PeakY*peak,shape=shape};
                 float allowed=(Mathf.Abs(turn)>.5f&&gas>0?row.Traction[1]:row.Traction[0])*peak;
                 bool locking=handbrake&&row.Hand[i>>1]>0;
