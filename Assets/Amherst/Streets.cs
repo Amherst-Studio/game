@@ -92,14 +92,6 @@ namespace Amherst
                 return WaterDepth(new Vector2(x,z));
             return distanceGrid[i/3+(j/3)*BankSide];
         }
-        public int CheckShoreNodes(){
-            for(int k=0;k<distanceGrid.Length;k++){
-                int x=BankX+(k%BankSide)*3,z=BankZ+(k/BankSide)*3;
-                if(ShoreNode(x,z)!=WaterDepth(new Vector2(x,z)))
-                    throw new InvalidDataException("Waterline distance mismatch at "+x+","+z);
-            }
-            return distanceGrid.Length;
-        }
         public bool Pond(Vector2 p)=>pond.Contains(p,0);
         public float WaterDepth(Vector2 p){
             float nearest=35f*35f;

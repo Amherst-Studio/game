@@ -35,8 +35,10 @@ namespace Amherst
             [Coop16PageId]=new I5aScreen("I5aCoop",I5aCoopOpen,I5aCoopUpdate),
             [1]=new I5aScreen("I5aMap",I5aMapOpen,I5aMapUpdate),
             [2]=new I5aScreen("I5aJournal",Journal,I5aJournalUpdate),
-            [3]=new I5aScreen("AmherstMenus",PauseMenu),
-            [Gfx15Page]=new I5aScreen("AmherstMenus",()=>PlayPage(Gfx15Page),I5aGraphicsUpdate)
+            [3]=new I5aScreen("AmherstMenus",PauseMenu,I4PauseUpdate),
+            [Gfx15Page]=new I5aScreen("AmherstMenus",()=>PlayPage(Gfx15Page),I5aGraphicsUpdate),
+            [I4PadPage]=new I5aScreen("Pad16Menu",I4PadOpen),
+            [I4KeysPage]=new I5aScreen("Pad16Keys",I4KeysOpen,I4KeysUpdate)
         };
 
         bool I2OpenDocument(I5aScreen screen){
@@ -72,18 +74,7 @@ namespace Amherst
             if(i2Page==0&&page==0)return;
             int next=ready&&!cleanFrame&&auditTarget==null&&I5aPages.ContainsKey(page)?page:0;
             if(next==Gfx15Page&&!I2GraphicsAvailable)next=page=0;
-            bool settings=Pad16.On&&Pad16.Host.pad16Settings;
-            if(settings||Pad16.Lost)next=0;
-
-            // Reuse the sampled map axes (including dead zone, response and handedness)
-            // for zoom and pin only. Toolkit owns navigation and submit.
-            if(next==1&&i2Page==1&&i5aEditing==null)Pad16.Map(this);
-
-            // Pad16 has already handled Back in Update. Its IMGUI controls entry
-            // must not also handle a submit directed to a Toolkit button.
-            if(Pad16.On&&(next!=0||i2Page!=0))
-                Pad16.Host.pad16Focus.Pad16Pad(default,default,false,false,false,0,0,false,0);
-
+            if(Pad16.Lost)next=0;
             if(next!=i2Page){
                 if(i2Page!=0){
                     i5aKeyboard=null;i5aEditing=null;
@@ -122,11 +113,10 @@ namespace Amherst
         VisualElement i5aKeyboard;
         TextField i5aEditing;
 
-        // Pad16 processes Back before the game loop. While entering text it means DEL.
+        internal bool I5aKeyboardOpen=>i5aEditing!=null;
+        // While entering text, Back means DEL.
         internal void I5aKeyboardBack(){
             if(i5aEditing==null||!Actions.Tap(Cmd.Close))return;
-            if(i2Page==Coop16PageId&&page==3)page=Coop16PageId;
-            if(i2Page==1&&page==1)typing=true;
             I5aKey("DEL");
         }
         void I5aPadField(TextField field){
@@ -190,7 +180,7 @@ namespace Amherst
             var button=i2Root.Q<UiButton>(name);
             if(!visible)button.style.display=DisplayStyle.None;
             else button.clicked+=()=>{
-                if(page==i2Page&&!Pad16.Lost&&!(Pad16.On&&Pad16.Host.pad16Settings))action();
+                if(page==i2Page&&!Pad16.Lost&&!Actions.Blocked)action();
             };
             return button;
         }

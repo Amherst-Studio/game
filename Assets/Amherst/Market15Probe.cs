@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Globalization;
 using UnityEngine;
@@ -139,3 +140,4 @@ namespace Amherst
         void OnDestroy(){if(market15ProbeLive==this)market15ProbeLive=null;}
     }
 }
+#endif

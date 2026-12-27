@@ -362,16 +362,15 @@ namespace Amherst
         internal void Market15DrawBanner(){
             if(market15BannerShown==null||market15BannerLeft>6.2f||up14)return;
             if(banner14!=null&&bannerTime14<=6.2f)return;
-            u14=scale;
             float t=Mathf.Clamp01(market15BannerLeft*4)*Mathf.Clamp01((6.2f-market15BannerLeft)*4);t=t*t*(3-2*t);
-            float wide=Screen.width/u14,w=318,h=62,x=wide-w*t-26*t,y=74;
-            I5bHudBlock(x,y+3,w,h,17,new Color(0,0,0,.25f));
-            I5bHudBlock(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
-            I5bHudBlock(x+12,y+12,38,38,10,new Color(.18f,.42f,.34f),Icons14.Shade);
-            if(Icons14.Market!=null)I5bHudMark(Icons14.Market,x+17,y+17,28,Color.white);
-            I5bHudWord("Market",x+60,y+7,170,18,13,White14,true);
-            I5bHudWord(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,true,TextAnchor.MiddleRight);
-            I5bHudWord(market15BannerShown,x+60,y+23,w-74,35,12.5f,White14,false,TextAnchor.UpperLeft,true);
+            float w=318,h=62,x=W-w*t-26*t,y=74;
+            i4Layer.Block(x,y+3,w,h,17,new Color(0,0,0,.25f));
+            i4Layer.Block(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
+            i4Layer.Block(x+12,y+12,38,38,10,new Color(.18f,.42f,.34f),Icons14.Shade);
+            if(Icons14.Market!=null)i4Layer.Block(x+17,y+17,28,28,0,Color.white,Icons14.Market);
+            i4Layer.Word("Market",x+60,y+7,170,18,13,White14,"heavy");
+            i4Layer.Word(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
+            i4Layer.Word(market15BannerShown,x+60,y+23,w-74,35,12.5f,White14,null,TextAnchor.UpperLeft,true);
         }
     }
 }

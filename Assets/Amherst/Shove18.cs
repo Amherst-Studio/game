@@ -4,22 +4,20 @@ namespace Amherst
 {
     // Nose to tail with a stopped car and the pedal down: after half a second it gives way and can be
     // pushed aside, forwards or in reverse. A hit always did this; leaning on a car did not, and a player
-    // between two stopped cars could never leave. -noshove18 switches it off.
+    // between two stopped cars could never leave.
     // Held still for longer, a car against the flank gives way as well: reversing with the wheel turned swings
-    // the nose into the car alongside, and steering into it forwards does the same. -nopin18 switches that off.
+    // the nose into the car alongside, and steering into it forwards does the same.
     public sealed partial class Homecoming
     {
         const float Shove18After=.5f,Shove18Gap=.22f,Pin18After=1.2f;
-        static readonly bool shove18Off=Valley.Has("-noshove18");
-        static readonly bool pin18Off=Valley.Has("-nopin18");
         float shove18,pin18;int shove18Count;
         // How far off the way of the push a car may stand to be moved, as a cosine.
         float Pin18Side=>pin18>Pin18After?-.5f:.3f;
         // Called before each physics step.
         void Shove18(){
             float v18=chassis.linearVelocity.sqrMagnitude;
-            if(shove18Off||Mathf.Abs(throttle)<.4f||v18>1){shove18=pin18=0;return;}
-            pin18=pin18Off||v18>.04f?0:pin18+Step;
+            if(Mathf.Abs(throttle)<.4f||v18>1){shove18=pin18=0;return;}
+            pin18=v18>.04f?0:pin18+Step;
             if((shove18+=Step)<Shove18After)return;
             shove18=Shove18After-.2f;                    // look again a little later
             var way=shellForward*Mathf.Sign(throttle);
@@ -76,7 +74,7 @@ namespace Amherst
         }
         // A loose car the player is leaning on rolls more easily than one with its brakes locked.
         bool Shove18Eases(Vector3 at){
-            if(shove18Off||Mathf.Abs(throttle)<.4f||!motoring||chassis.linearVelocity.sqrMagnitude>9)return false;
+            if(Mathf.Abs(throttle)<.4f||!motoring||chassis.linearVelocity.sqrMagnitude>9)return false;
             var d=at-chassis.position;d.y=0;
             return d.sqrMagnitude<11*11;
         }

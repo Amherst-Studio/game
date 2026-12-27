@@ -70,8 +70,6 @@ namespace Amherst
 
         internal void Sync()
         {
-            // Pad16 has already handled Back. Clear the IMGUI submit before OnGUI.
-            ClearPad();
             int next=Pad16.UsingPad?1+Pad16Hints.Kind():0;
             if(next!=device||revision!=Actions.Revision)
             {
@@ -81,14 +79,8 @@ namespace Amherst
             Refresh?.Invoke();
         }
 
-        static void ClearPad()
-        {
-            if(Pad16.On)Pad16.Host.pad16Focus.Pad16Pad(default,default,false,false,false,0,0,false,Valley.Page);
-        }
-
         internal void Close()
         {
-            ClearPad();
             Refresh=null;
             Root=null;
             hint=null;
@@ -113,6 +105,7 @@ namespace Amherst
             if(element.style.display.value!=display)element.style.display=display;
         }
 
+#if AMHERST_TESTS
         // Exercise the same Button submit path as keyboard and controller in the window probes.
         internal void ProbeSubmit(string name)
         {
@@ -124,5 +117,6 @@ namespace Amherst
                 button.SendEvent(submit);
             }
         }
+#endif
     }
 }

@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -675,3 +676,4 @@ namespace Amherst {
         bool KitFaded13(FabricKit kit,in Matrix4x4 pose,Vector3 eye)=>false;
     }
 }
+#endif

@@ -35,9 +35,5 @@ namespace Amherst
         internal static float LampLight(float candela)=>candela/Mathf.PI/1450;
         // A hard cut: forget what the last frames looked like.
         void CutHistory(){if(lensData)lensData.resetHistory=true;}
-        static string LineWord(string flag){
-            var line=Environment.GetCommandLineArgs();int at=Array.IndexOf(line,flag);
-            return at>=0&&at+1<line.Length?line[at+1]:null;
-        }
     }
 }
