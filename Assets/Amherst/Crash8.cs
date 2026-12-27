@@ -126,6 +126,7 @@ namespace Amherst
             if(normal.y>.8f&&up.y>.7f&&closing<10)dv=Mathf.Min(dv,.6f);
             if(dv>.025f&&(enter||dv>.12f))Crash8Report(point,normal,dv,other,Mathf.Max(closing,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal))));
             if(enter&&other!=null)Rage27ContactBody(other.attachedRigidbody,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal)),closing);
+            if(other!=null)Factions28Nudged(other.attachedRigidbody);
             if(!enter||dv<=.025f){
                 var slide=crash8PreVelocity-normal*Vector3.Dot(crash8PreVelocity,normal);
                 if(slide.sqrMagnitude>6&&dv>.004f)Crash8Scrape(point,slide,normal);

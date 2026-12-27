@@ -212,7 +212,7 @@ namespace Amherst
             if((district==Valley.District.Campus||district==Valley.District.College)&&hour>8&&hour<18&&Mathf.Repeat(hour,1)<.2f)day*=1.2f;
             if(hour>=20||hour<6)day*=late;
             float sky=Valley.Weather==2?.55f:Valley.Weather==3?.75f:Valley.Weather==1?.92f:1;
-            return Mathf.Min(FolkCapacity-16,Mathf.RoundToInt(peak*day*sky*Mathf.Lerp(.55f,1,Mathf.InverseLerp(.35f,1,Valley.Quality))*folkScale));
+            return Mathf.Min(FolkCapacity-16-Factions28Bodies,Mathf.RoundToInt(peak*day*sky*Mathf.Lerp(.55f,1,Mathf.InverseLerp(.35f,1,Valley.Quality))*folkScale));
         }
         Vector2 FolkEye=>new Vector2(Valley.CamPos.x,-Valley.CamPos.z);
         // Build the walk raster around the camera, one cell a frame unless asked for all.
@@ -354,7 +354,7 @@ namespace Amherst
                     streetFill=true;
                     folkCellsMs=folkWatch.Elapsed.TotalMilliseconds;
                     h17=Load13.Begin();folkTarget=FolkWanted(eye);
-                    for(int tries=0;tries<FolkCapacity*2&&folkAlive<folkTarget;tries++)if(!FolkSpawn(eye,true))break;
+                    for(int tries=0;tries<FolkCapacity*2&&folkAlive-Factions28Bodies<folkTarget;tries++)if(!FolkSpawn(eye,true))break;
                     Load13.End(Load13.FolkCrowd,h17);
                 }
             }else{
@@ -365,7 +365,7 @@ namespace Amherst
                     folkCheck=.25f;
                     h17=Load13.Begin();
                     folkTarget=FolkWanted(eye);
-                    int extra=folkAlive-coop16FarFolk-folkTarget;
+                    int extra=folkAlive-Factions28Bodies-coop16FarFolk-folkTarget;
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
                         if(!f.alive||f.rag!=null||f.life21!=0)continue;
@@ -375,7 +375,7 @@ namespace Amherst
                         f.hidden=seen?0:f.hidden+.25f;
                         if(d>FolkRetire||(extra>0&&!seen&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15)){FolkRemove(i);extra--;}
                     }
-                    for(int n=0;n<(StreetLife?4:3)&&folkAlive-coop16FarFolk<folkTarget;n++)if(!FolkSpawn(eye,false))break;
+                    for(int n=0;n<(StreetLife?4:3)&&folkAlive-Factions28Bodies-coop16FarFolk<folkTarget;n++)if(!FolkSpawn(eye,false))break;
                     Load13.End(Load13.FolkCrowd,h17);
                 }
             }
@@ -399,6 +399,7 @@ namespace Amherst
             float wanted=1;
             f.clock-=dt;f.think-=dt;f.look2+=dt;
             if(f.seasonLift22!=0){f.lift-=f.seasonLift22;f.seasonLift22=0;}
+            if(f.faction28!=0&&f.rag==null&&Factions28Step(f))return;
             if(Rag10On&&Rag10Step(f,dt)){f.seasonJump22=0;return;}
             if(season22!=null&&f.seasonJump22>0)try{if(SeasonJump22(f,dt))return;}catch(System.Exception e){SeasonFault22(e);}
             if(f.act==Doing.Bus)try{if(MannersPassenger22(index,f,dt))return;}catch(System.Exception e){MannersFault22(e);}
@@ -691,7 +692,7 @@ namespace Amherst
                     if(streetKit!=null&&d2<55*55)StreetWear(f,at,frame,facing,null);
                 }
                 var mesh=folkLooks.meshes[f.rig,tier,frame];
-                var set=folkLooks.materials[f.rig*FolkLooks.PerRig+f.look];
+                var set=f.faction28!=0?Factions28Set(f):folkLooks.materials[f.rig*FolkLooks.PerRig+f.look];
                 folkOne[0]=Gfx15Step(f,Matrix4x4.TRS(at,facing,new Vector3(f.wide,f.scale,f.wide)*(RoutineOn22?Range22(d2):1)));
                 for(int s=0;s<set.Length&&s<mesh.subMeshCount;s++){
                     caster.material=set[s];
@@ -719,6 +720,9 @@ namespace Amherst
         // Give the nearest visible people a full rig.
         void FolkAssignRigs(){
             int wanted=Mathf.Clamp(Mathf.RoundToInt(6*Valley.Quality),3,7),count=0;
+            // Fighting poses need a full rig, whatever the quality. A guest hears the pose, not the role.
+            foreach(var m in factions28Members)
+                if(m!=null&&m.slot>=0&&(m.role>=Faction28Role.Attack&&m.role<=Faction28Role.Cover||m.pose==Life21Pose.Guard)){wanted=Mathf.Max(wanted,5);break;}
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive||f.rag!=null)continue;
@@ -761,8 +765,8 @@ namespace Amherst
             var f=folks[index];
             folkPoolUser[s]=index;f.near=s;
             var person=folkPool[s];
-            int look=f.rig*FolkLooks.PerRig+f.look;
-            if(folkPoolLook[s]!=look){folkPoolLook[s]=look;folkSkins[s].sharedMaterials=folkLooks.materials[look];}
+            int look=f.faction28!=0?Factions28LookKey(f):f.rig*FolkLooks.PerRig+f.look;
+            if(folkPoolLook[s]!=look){folkPoolLook[s]=look;folkSkins[s].sharedMaterials=f.faction28!=0?Factions28Set(f):folkLooks.materials[look];}
             person.left.planted=person.right.planted=false;
             person.body.localScale=new Vector3(f.wide,f.scale,f.wide);
             person.body.gameObject.SetActive(true);

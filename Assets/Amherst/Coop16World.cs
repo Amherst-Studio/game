@@ -194,7 +194,7 @@ namespace Amherst
             int countAt=w.Length,n=0;w.Byte(0);
             for(int ring=0;ring<2&&!local;ring++)for(int i=0;i<folks.Length&&n<Coop16FolkMost&&w.Length<1060;i++){
                 var f=folks[i];
-                if(!f.alive)continue;
+                if(!f.alive||Factions28Member(f))continue;
                 float d=(f.map-map).sqrMagnitude;
                 if(ring==0?d>=45*45:d<45*45||d>Coop16FolkReach*Coop16FolkReach)continue;
                 w.Byte(i);w.U16(f.id&0xffff);w.Byte(f.rig);w.Byte(f.look);w.Byte((int)f.state|(Rage27Pursuer(f.id)?Rage27Remote:0));w.Byte((int)f.act);
@@ -382,6 +382,7 @@ namespace Amherst
             folkCentre=FolkEye;folkPrefill=0;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];var s=coop16Folk[i];
+                if(f.alive&&f.faction28!=0&&Factions28Keeps(i,s.on))continue;
                 if(f.alive&&(!s.on||f.id!=s.id||f.rig!=s.rig||f.look!=s.look)){FolkRemove(i);coop16Reported[i]=0;}
                 if(!s.on)continue;
                 if(!f.alive){
@@ -635,12 +636,12 @@ namespace Amherst
         // ------------------------------------------------------------ people, host
         void Coop16FolkAround(){
             coop16FarFolk=0;
-            foreach(var f in folks)if(f.alive&&(f.map-folkCentre).sqrMagnitude>FolkRetire*FolkRetire)coop16FarFolk++;
+            foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-folkCentre).sqrMagnitude>FolkRetire*FolkRetire)coop16FarFolk++;
             for(int id=1;id<coop16Guests.Length;id++){
                 if(!Coop16Away(id,out var map)||(map-player).sqrMagnitude>Coop16Full*Coop16Full)continue;
                 FolkCells(map,false);
                 int near=0;
-                foreach(var f in folks)if(f.alive&&(f.map-map).sqrMagnitude<90*90)near++;
+                foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-map).sqrMagnitude<90*90)near++;
                 if(near<Mathf.Min(22,FolkWanted(map))&&folkAlive<FolkCapacity-6)FolkSpawn(map,near<6);
             }
         }

@@ -168,6 +168,7 @@ namespace Amherst
             "-coop28Extra",
             "-events16Probe",
             "-events20Probe",
+            "-factions28Probe",
             "-front22Probe",
             "-guns27Probe",
             "-heat21Probe",

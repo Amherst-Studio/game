@@ -149,6 +149,7 @@ namespace Amherst
                 if((player-coop16ServerFilled).sqrMagnitude>100*100)coop16ServerFilled=player;
                 if(On(Valley.Sys.Traffic))try{TrafficTick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
                 if(On(Valley.Sys.Folk))try{FolkTick(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
+                if(street13On)Factions28Tick(dt);
                 if(On(Valley.Sys.Play))try{Coop16ServerPolice(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}
                 if(On(Valley.Sys.Missions))try{Coop16ServerMissions(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
                 SeasonFrame22(dt);
@@ -196,7 +197,7 @@ namespace Amherst
             coop16SendClock-=Time.unscaledDeltaTime;
             if(coop16SendClock<=0){
                 coop16SendClock=Mathf.Max(0,coop16SendClock+.05f);coop16Tick++;
-                Coop16SendRoster();Coop16SendWorld();Coop16SendMission();
+                Coop16SendRoster();Coop16SendWorld();Factions28Send();Coop16SendMission();
             }
             for(int id=1;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];

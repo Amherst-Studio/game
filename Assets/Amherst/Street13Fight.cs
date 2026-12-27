@@ -151,7 +151,7 @@ namespace Amherst
             float reach=Street13PunchReach+(street13Bat?.4f:0),best=reach*reach;int found=-1;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.rag!=null||f.state==FolkState.Sitting)continue;
+                if(!f.alive||f.rag!=null||f.state==FolkState.Sitting&&!Factions28Member(f))continue;
                 var rel=f.map-player;
                 float d=rel.sqrMagnitude;
                 if(d<best&&Vector2.Dot(rel.normalized,dir)>.2f){best=d;found=i;}
@@ -174,8 +174,9 @@ namespace Amherst
             bool finisher=street13Bat||street13Combo==3;
             if(Street13PunchOfficer(dir,finisher))return;
             int i=Street13Target(dir);
-            if(i<0)return;
+            if(i<0){Factions28Miss(dir);return;}
             var f=folks[i];
+            if(Factions28Blow(i,street13Bat?Faction28Hit.Bat:street13Combo==3?Faction28Hit.ThirdFist:Faction28Hit.Fist,dir))return;
             if(Rage27ReportHit(f))return;
             int r=Street13Record(i,f);
             if(r<0)return;

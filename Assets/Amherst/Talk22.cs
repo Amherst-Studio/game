@@ -78,7 +78,8 @@ namespace Amherst
         }
         bool DrawTalk22()
         {
-            if (!owner22.TalkBubble22(out var head,out string words,out float fade)) return true;
+            if (!owner22.Factions28Bubble(out var head,out string words,out float fade)
+                && !owner22.TalkBubble22(out head,out words,out fade)) return true;
             if (talk16ActiveWrapped!=words) { talk16ActiveWrapped=words; talk16BubbleSerial++; }
             talk16Alpha=fade;
             talk16HeadWorld=head;
@@ -158,7 +159,7 @@ namespace Amherst
 
         int promptRevision22=-1;
         string keyboardPrompt22, footPrompt22, drivePrompt22;
-        internal bool TalkOffered22=>prompt22>=0 && !mutedView22 && !TalkHidden22;
+        internal bool TalkOffered22=>prompt22>=0 && !mutedView22 && !TalkHidden22 || Factions28Offers;
         void TalkPrompt22()
         {
             if (prompt22<0 || mutedView22 || TalkHidden22) return;

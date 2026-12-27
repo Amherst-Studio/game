@@ -276,7 +276,7 @@ namespace Amherst
             const float r2=9.5f*9.5f;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.rag!=null||f.state==FolkState.Sitting||f.flee>.5f)continue;
+                if(!f.alive||f.rag!=null||f.state==FolkState.Sitting||f.flee>.5f||Factions28Member(f))continue;
                 var away=f.map-player;
                 if(away.sqrMagnitude>r2)continue;
                 if(Knife20IsFighter(i,f.id))continue;
@@ -292,7 +292,7 @@ namespace Amherst
             float best=Knife20Reach*Knife20Reach;int found=-1;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.rag!=null||f.state==FolkState.Sitting)continue;
+                if(!f.alive||f.rag!=null||f.state==FolkState.Sitting&&!Factions28Member(f))continue;
                 var rel=f.map-player;
                 float d=rel.sqrMagnitude;
                 if(d<best&&Vector2.Dot(rel.normalized,dir)>.15f){best=d;found=i;}
@@ -328,6 +328,7 @@ namespace Amherst
             int idx=Knife20Target(dir);
             if(idx>=0){
                 var f=folks[idx];
+                if(Factions28Blow(idx,Faction28Hit.Knife,dir))return;
                 if(Rage27ReportHit(f))return;
                 int r=Street13Record(idx,f);
                 if(r>=0){
@@ -348,6 +349,7 @@ namespace Amherst
                     return;
                 }
             }
+            if(idx<0&&Factions28Miss(dir))return;
             // 4. Special tricks: parked car tires and pumpkins.
             Knife20TryTrick(dir);
         }
