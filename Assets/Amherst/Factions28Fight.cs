@@ -450,9 +450,10 @@ namespace Amherst
             factions28Fighters[member].wind=0;
             int lying=0;
             foreach(var other in factions28Members)if(other.down&&other.present)lying++;
-            // Six rag dolls serve the whole town: a fourth sits down winded. The own car throws them whatever we say.
+            // Six rag dolls serve the whole town: a fourth crouches winded on the spot, as long as the others lie
+            // (Factions28Retire waits for downFor). The own car throws them whatever we say.
             if(lying<Factions28Brawl.Lying||factions28FightSweeping)Factions28FightFloor(member,Factions28Brawl.Down,how,who,dir);
-            else{m.seated=true;m.pose=Life21Pose.Winded;}
+            else{m.downFor=Factions28Brawl.Down;m.seated=false;m.pose=Life21Pose.Crouch;}
             Factions28Knocked(member,who,false);
             if(Factions28FightGun(member)&&Guns27Live&&factions28FightDeadly[m.yard*Factions28Seats+who])Guns27DropAt(m.map,6);
             Factions28FightDrop(member,who);
@@ -980,6 +981,7 @@ namespace Amherst
                 if(m.pose==Life21Pose.Winded)m.seated=false;
                 if(m.pose==Life21Pose.HandsUp||m.pose==Life21Pose.Winded)m.pose=Life21Pose.None;
                 m.outOfFight=false;m.health=Factions28Brawl.Full;m.harm=0;m.arm=Faction28Arm.None;
+                if(!m.down)m.downFor=0;
             }
             y.joined=0;y.gunfight=y.dirty=false;
             for(int p=0;p<Factions28Seats;p++){

@@ -46,8 +46,12 @@ namespace Amherst
         static Faction28Spot[] Factions28OverduesDay()=>new[]{
             Factions28Talks(-2.8f,-4.6f,-1.4f,-4.6f),Factions28Talks(-1.4f,-4.6f,-2.8f,-4.6f),new Faction28Spot(Faction28Do.Phone,11,5,11,-4),
             Factions28Sits(4.8f,-2,6,-2),Factions28Sits(7.2f,-2,6,-2),Factions28Stands(6,-3.6f,6,-2)};
-        // Where a member who is out of the fight sits down.
-        static Vector2 Factions28Chair(int yard,int i)=>yard==0?Factions28Point(0,i%2==0?4.8f:7.2f,-2):Factions28Point(1,i%2==0?4.9f:7.3f,-6);
+        // Where a member who is out of the fight goes: the two lawn chairs, then places of their own beside the crate.
+        static readonly Vector2[][] factions28OutPlaces={          // a, b
+            new[]{new Vector2(4.8f,-2),new Vector2(7.2f,-2),new Vector2(6,-.5f),new Vector2(4.7f,-.7f),new Vector2(7.3f,-.7f),new Vector2(7.6f,-3.5f)},
+            new[]{new Vector2(4.9f,-6),new Vector2(7.3f,-6),new Vector2(6.1f,-4.5f),new Vector2(4.8f,-4.7f),new Vector2(7.4f,-4.7f),new Vector2(7.7f,-7.5f)}};
+        static Vector2 Factions28OutPlace(int yard,int k)=>Factions28Point(yard,factions28OutPlaces[yard][k].x,factions28OutPlaces[yard][k].y);
+        static Vector2 Factions28Crate(int yard)=>yard==0?Factions28Point(0,6,-2):Factions28Point(1,6.1f,-6);
 
         readonly int[] factions28At=new int[12],factions28Order=new int[6];
         readonly int[] factions28Round=new int[2],factions28Key={-1,-1};
@@ -55,6 +59,8 @@ namespace Amherst
         readonly float[] factions28Side={1,-1,1,-1,1,-1,1,-1,1,-1,1,-1},factions28Stroll=new float[12];
         readonly bool[] factions28Back=new bool[12],factions28Stale={true,true};
         readonly int[,] factions28Line3={{-1,-1,-1},{-1,-1,-1}};            // who forms the line, or searches
+        readonly int[] factions28Out=new int[12];           // 1 + the place of one who is out, 0: none
+        bool factions28Entering;Vector2 factions28Into;     // walking to a place of one's own: a seat may lie in a solid thing
         readonly float[][] factions28Verge={new float[41],new float[41]};     // b of the verge at a = -200..200
         int factions28Tickno=1;
 
@@ -173,6 +179,7 @@ namespace Amherst
             else if(state!=Faction28State.Hostile)factions28Line3[yard,0]=factions28Line3[yard,1]=factions28Line3[yard,2]=-1;
             for(int i=yard*6;i<yard*6+6;i++){
                 var m=factions28Members[i];
+                if(!m.present||!m.outOfFight)factions28Out[i]=0;
                 if(!m.present||Factions28Fights(m))continue;            // the fight moves its own
                 m.pace=0;
                 if(jump&&!m.onFoot&&!m.down&&!m.outOfFight)Factions28Settle(m);
@@ -251,18 +258,79 @@ namespace Amherst
             m.goal=goal;
             Factions28Walk(m,goal,1.5f,dt);
         }
-        // Out of the fight: hands up for a moment, then slowly to a chair.
-        void Factions28Retire(Faction28Member m,float dt){
-            if(m.pose==Life21Pose.HandsUp&&(factions28Hands[m.index]+=dt)<3){m.seated=false;return;}
-            var chair=Factions28Chair(m.yard,m.index%6);
-            float far=(chair-m.map).sqrMagnitude;
-            m.goal=chair;
-            if(far>.81f&&!(m.seated&&far<2.25f)){
-                m.seated=false;m.pose=Life21Pose.None;
-                Factions28Walk(m,chair,.8f,dt);
-                if(m.pace>0||(chair-m.map).sqrMagnitude>2.25f)return;
+        // To a place of one's own: round whatever is in the way, also when it is close (m.pace 0: held up).
+        void Factions28Approach(Faction28Member m,Vector2 goal,Vector2 place,float speed,float dt){
+            factions28Entering=true;factions28Into=place;
+            Factions28Walk(m,goal,speed,dt);
+            factions28Entering=false;
+        }
+        // Onto a seat without a jump: walk to just in front of it, turn to what it faces, then slide back onto it while
+        // the sit pose blends in. True: sitting, or on the way down.
+        bool Factions28SitDown(Faction28Member m,Vector2 seat,Vector2 look,float speed,float dt){
+            if(m.seated&&(seat-m.map).sqrMagnitude<1){
+                m.map=Vector2.MoveTowards(m.map,seat,.75f*dt);m.pace=0;          // .3 m in .4 s
+                Factions28Face(m,look,dt);
+                return true;
             }
-            m.map=chair;m.pace=0;m.seated=true;m.pose=Life21Pose.Winded;
+            m.seated=false;
+            var ahead=(look-seat).normalized;
+            var front=seat+ahead*.3f;
+            if((front-m.map).sqrMagnitude>.01f){
+                Factions28Approach(m,front,seat,speed,dt);
+                if(m.pace>0||(seat-m.map).sqrMagnitude>.81f)return false;        // on the way, or held up
+            }
+            m.pace=0;
+            if(Factions28Treads(m.map,seat))return false;                        // a player stands there
+            float turn=Factions28Heading(ahead)*Mathf.Rad2Deg;
+            m.heading=Mathf.MoveTowardsAngle(m.heading*Mathf.Rad2Deg,turn,240*dt)*Mathf.Deg2Rad;
+            m.seated=Mathf.Abs(Mathf.DeltaAngle(m.heading*Mathf.Rad2Deg,turn))<10;
+            return m.seated;
+        }
+        // Somebody is on the seat, or one who is out has it for theirs.
+        bool Factions28Taken(Faction28Member m,Vector2 seat){
+            for(int i=m.yard*6;i<m.yard*6+6;i++){
+                var o=factions28Members[i];
+                if(o==m||!o.present)continue;
+                if((o.map-seat).sqrMagnitude<.36f)return true;
+                if(factions28Out[i]>0&&(Factions28OutPlace(m.yard,factions28Out[i]-1)-seat).sqrMagnitude<.36f)return true;
+            }
+            return false;
+        }
+        // The first place nobody has and nobody is on: the chairs first.
+        int Factions28Claim(Faction28Member m){
+            for(int k=0;k<6;k++){
+                var at=Factions28OutPlace(m.yard,k);bool free=true;
+                for(int i=m.yard*6;i<m.yard*6+6&&free;i++){
+                    var o=factions28Members[i];
+                    free=o==m||!o.present||factions28Out[i]!=k+1&&(o.map-at).sqrMagnitude>=.36f;
+                }
+                if(free)return k;
+            }
+            return 2+m.index%4;
+        }
+        // Out of the fight: hands up for a moment, then slowly to a chair, or bent over beside the crate.
+        void Factions28Retire(Faction28Member m,float dt){
+            int i=m.index;
+            // A fourth one down has no rag doll left: bent over on the spot until the time is up.
+            if(m.downFor>0){m.seated=false;m.pose=Life21Pose.Crouch;return;}
+            if(m.pose==Life21Pose.HandsUp&&(factions28Hands[i]+=dt)<3){m.seated=false;return;}
+            if(factions28Out[i]==0)factions28Out[i]=Factions28Claim(m)+1;
+            int k=factions28Out[i]-1;
+            var spot=Factions28OutPlace(m.yard,k);
+            m.goal=spot;
+            if(k<2){
+                if(Factions28SitDown(m,spot,Factions28Crate(m.yard),.8f,dt)){m.pose=Life21Pose.Winded;return;}
+                // on the way, or turning to sit
+                if(m.pace>0||(spot-m.map).sqrMagnitude<=.81f){m.pose=Life21Pose.None;return;}
+            }else if((spot-m.map).sqrMagnitude>.04f){
+                m.seated=false;
+                Factions28Approach(m,spot,spot,.8f,dt);
+                if(m.pace>0){m.pose=Life21Pose.None;return;}
+            }
+            // there, or held up short of it: winded where they are
+            m.seated=false;m.pace=0;
+            Factions28Face(m,Factions28Crate(m.yard),dt);
+            m.pose=Life21Pose.Crouch;
         }
         void Factions28Daily(Faction28Member m,float dt){
             var s=Factions28SpotOf(m);
@@ -276,16 +344,21 @@ namespace Amherst
             }
             float far=(at-m.map).sqrMagnitude;
             m.goal=at;
-            if(far>(s.does==Faction28Do.Sit?.81f:.09f)&&!(m.seated&&far<2.25f)){
+            // A seat that one who is out has: stand by it.
+            if(s.does==Faction28Do.Sit&&(m.seated||!Factions28Taken(m,at))){
+                m.pose=Life21Pose.None;
+                Factions28SitDown(m,at,Factions28Point(m.yard,s.fa,s.fb),1.1f,dt);
+                return;
+            }
+            if(far>.09f){
                 m.seated=false;m.pose=Life21Pose.None;
                 Factions28Walk(m,at,1.1f,dt);
                 if(m.pace>0||(at-m.map).sqrMagnitude>2.25f)return;      // stopped close by: that will do
             }
             m.pace=0;
             Factions28Face(m,Factions28Point(m.yard,s.fa,s.fb),dt);
-            m.seated=s.does==Faction28Do.Sit;
+            m.seated=false;
             switch(s.does){
-                case Faction28Do.Sit:m.map=at;m.pose=Life21Pose.None;break;
                 case Faction28Do.Talk:m.pose=((int)(factions28Played/3)+m.index)%3==0?Life21Pose.Speak:Life21Pose.Listen;break;
                 case Faction28Do.Crouch:m.pose=Life21Pose.Crouch;break;
                 case Faction28Do.Point:m.pose=((int)(factions28Played/4)&1)==0?Life21Pose.Point:Life21Pose.Shake;break;
@@ -425,7 +498,8 @@ namespace Amherst
                 var way=Factions28Bend(straight,factions28Bends[k]*(turn==0?side:-side));
                 var to=m.map+way*step;
                 if(!Factions28May(m,to)){
-                    if(k==0&&turn==0&&far<1.2f){m.pace=0;return m.map;}      // close enough: no circling round a taken spot
+                    // close enough: no circling round a taken spot
+                    if(k==0&&turn==0&&far<1.2f&&!factions28Entering){m.pace=0;return m.map;}
                     continue;
                 }
                 if(turn==1)factions28Side[m.index]=-side;
@@ -443,7 +517,8 @@ namespace Amherst
                 float o=Factions28Outside(to,y);
                 if(o>Factions28Leash&&o>Factions28Outside(from,y))return false;
             }
-            if(Factions28Solid(to,y)&&!Factions28Solid(from,y))return false;
+            if(Factions28Solid(to,y)&&!Factions28Solid(from,y)
+                &&!(factions28Entering&&(to-factions28Into).sqrMagnitude<.49f))return false;
             if(Factions28Treads(from,to))return false;
             for(int i=y*6;i<y*6+6;i++){
                 var g=factions28Members[i];

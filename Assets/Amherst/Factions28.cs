@@ -288,12 +288,12 @@ namespace Amherst
             if(far>3){far=0;moved=default;}                        // set down somewhere else, not walked there
             float speedNow=dt>0?far/dt:0;
             factions28Gait[i]=Mathf.MoveTowards(factions28Gait[i],Mathf.Min(speedNow,4),8*dt);
-            bool walks=factions28Gait[i]>.15f;
+            bool walks=!m.seated&&factions28Gait[i]>.15f;          // no steps while sliding onto a seat
             f.map=f.from=f.goal=m.map;
             f.vel=dt>0?moved/dt:default;
             f.heading=f.want=m.heading;
             f.pace=walks?1:0;f.speed=walks?Mathf.Max(.6f,factions28Gait[i]):1.1f;
-            if(far>0){f.phase=Mathf.Repeat(f.phase+far/Folk9Stride(f),1);m.phase=f.phase;}
+            if(far>0&&!m.seated){f.phase=Mathf.Repeat(f.phase+far/Folk9Stride(f),1);m.phase=f.phase;}
             f.lift=Mathf.MoveTowards(f.lift,folkWalks.Kind(m.map)!=FolkWalks.None?folkWalks.Lift(m.map):0,2*dt);
             f.state=m.seated?FolkState.Sitting:walks?FolkState.Walking:FolkState.Standing;
             bool phone=m.pose==Life21Pose.Film;                    // Film means: on the phone
