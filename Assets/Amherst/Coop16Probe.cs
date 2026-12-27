@@ -527,7 +527,7 @@ namespace Amherst
         void Coop28Ready(int at){
             var e=missions13;
             if(e.State!=A13.State.Idle){e.Quit();Missions13Drain();}
-            Missions13Unlock(at);
+            Missions13Unlock(at);e.Times[at]=0;          // unlocking another may have marked this one done
             int sky=missions13Book.Activities[at].OfferWeather;
             if((sky>>weather&1)==0)for(int w=0;w<4;w++)if((sky>>w&1)!=0){ChangeWeather(w);break;}
         }
@@ -592,8 +592,11 @@ namespace Amherst
 
         IEnumerator Coop28Ride(bool guest){
             yield return Coop28Both();
-            Coop16OnRoad(coop16Town+new Vector2(coop16Client?14:0,0),0);
+            // Their own cars stay on another street: left standing in the lane here, one stops the friend's car.
+            Coop16OnRoad(coop16Town+new Vector2(coop16Client?14:0,400),0);
             Missions13StepOut();
+            yield return Missions13Frames(20);
+            player=lastPose=Missions13Beside(coop16Town+new Vector2(coop16Client?14:0,0),0,6);
             yield return Coop16Wait(3);
             string whose=guest?"the guest's":"the host's";
             if(guest==coop16Client){
@@ -603,8 +606,11 @@ namespace Amherst
                 if(ride14.state==Ride14.Waiting){
                     yield return GetIn14();
                     var from=player;
-                    yield return Coop16Wait(12);
-                    Coop16Check(aboard14&&rideCar14!=null&&Vector2.Distance(from,player)>20,whose+" ride drives","metres "+Vector2.Distance(from,player).ToString("F0"));
+                    float began=Time.realtimeSinceStartup;
+                    yield return Coop16Until(()=>Vector2.Distance(from,player)>80,120);
+                    Coop16Check(aboard14&&rideCar14!=null&&coop16Waited,whose+" ride drives",
+                        $"metres {Vector2.Distance(from,player):F0} in {Time.realtimeSinceStartup-began:F0} s, {ride14.state}, halt '{halt14}', speed {(rideCar14==null?0:rideCar14.speed):F1}");
+                    Debug.Log($"AMHERST coop28 {whose} ride: {Vector2.Distance(from,player):F0} m in {Time.realtimeSinceStartup-began:F0} s");
                 }
                 if(up14)yield return Key14(PhoneKey14);
             }
@@ -614,6 +620,7 @@ namespace Amherst
         }
         IEnumerator Coop28Extra(){
             var e=missions13;
+            bool joiner=coop16Client;                     // coop16Client is false while they are out of the game
             int rides=missions13Book.Find("rides"),slice=missions13Book.Find("slice"),over=missions13Book.Find("overdue"),
                 couch=missions13Book.Find("couch"),hunt=missions13Book.Find("hunt");
             // A friend fetches the guest, then the host: each in their own car, and nobody is dropped for it.
@@ -665,7 +672,7 @@ namespace Amherst
                 Coop16Check(e.State==A13.State.Running,"the host is in the middle of couch",e.State.ToString());
                 yield return Missions13Stop();
             }
-            if(coop16Client){
+            if(joiner){
                 // Long enough for the host to finish one and to start the next.
                 yield return Coop16Wait(150);
                 for(int attempt=0;attempt<30&&!coop16On;attempt++){
@@ -673,7 +680,9 @@ namespace Amherst
                     yield return Coop16Until(()=>coop16On||coop16==null,20);
                     if(!coop16On)yield return Coop16Wait(5);
                 }
-                yield return Coop16Until(()=>coop16On&&e.State==A13.State.Running&&e.Now.Index==couch&&e.MarkerCount>0,300);
+                yield return Coop16Until(()=>coop16On,20);
+                e=missions13;                              // the host's again
+                yield return Coop16Until(()=>e.State==A13.State.Running&&e.Now.Index==couch&&e.MarkerCount>0,300);
                 Coop16Check(coop16Waited&&e.Now.Index==couch&&e.GoalText.Length>0&&e.MarkerCount>0,"a late joiner sees what runs, its goal and its marks",
                     $"state {e.State} step {e.StepIndex} marks {e.MarkerCount}");
                 yield return Coop16Wait(3);
