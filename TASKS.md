@@ -17,6 +17,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
+| Sync Ashwin PRs #71 and #72 with cleanup #100 | Codex | `Assets/Amherst/StreetParking.cs`, `Assets/Amherst/Market15.cs`, `Assets/Amherst/Shops15.cs`, `Assets/Amherst/Shops15Menu.cs`, `Assets/Amherst/Shops15Places.cs`, `Assets/Amherst/Side15Races.cs` | In progress |
 
 ## Grok-Build
 
