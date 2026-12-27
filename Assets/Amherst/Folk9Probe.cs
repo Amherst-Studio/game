@@ -217,7 +217,7 @@ namespace Amherst
                 if(!hero){Debug.LogError("AMHERST folk9 hero: no hero in the scene");break;}
                 var skins=hero.GetComponentsInChildren<SkinnedMeshRenderer>();
                 foreach(var k in skins)foreach(var m in k.sharedMaterials)
-                    Debug.Log($"AMHERST folk9 hero {k.name} on {k.enabled} {m.shader.name} smooth {m.GetFloat("_Smoothness"):F2} channel {m.GetFloat("_SmoothnessTextureChannel")} keys {string.Join(" ",m.shaderKeywords)} map {(m.mainTexture?m.mainTexture.graphicsFormat.ToString():"none")}");
+                    Debug.Log($"AMHERST folk9 hero {k.name} on {k.enabled} {m.shader.name} smooth {m.GetFloat("_Smoothness"):F2} channel {(m.HasFloat("_SmoothnessTextureChannel")?m.GetFloat("_SmoothnessTextureChannel"):0)} keys {string.Join(" ",m.shaderKeywords)} map {(m.mainTexture?m.mainTexture.graphicsFormat.ToString():"none")}");
                 var kept=System.Array.ConvertAll(skins,k=>k.sharedMaterials);
                 foreach(bool matte in new[]{false,true}){
                     if(matte)foreach(var k in skins){
