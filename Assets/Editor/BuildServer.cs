@@ -18,7 +18,10 @@ public static class BuildServer
         try{
             var scenes=BuildAmherst.Ready();
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Server,ScriptingImplementation.Mono2x);
+            // As in BuildWindows.cs. The two-guest test needs it: only such a server passes the probes on.
+            bool tests=System.Environment.GetEnvironmentVariable("AMHERST_TESTS")=="1";
             report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+                extraScriptingDefines=tests?new[]{"AMHERST_TESTS"}:null,
                 scenes=scenes,locationPathName=Path.Combine(to,"game","AmherstServer.x86_64"),
                 target=BuildTarget.StandaloneLinux64,subtarget=(int)StandaloneBuildSubtarget.Server,options=BuildOptions.CompressWithLz4
             });
