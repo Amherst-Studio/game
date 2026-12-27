@@ -58,6 +58,26 @@ namespace Amherst
             }
             to.Append('\n');
         }
+        // A shoe that takes a small step of its own is not held to the ground.
+        static int Walk23Held(int down,in Folk9Foot left,in Folk9Foot right)=>down&~((left.Stepping?1:0)|(right.Stepping?2:0));
+        // The most level clear line nearby.
+        bool Walk23Level(Vector2 around,out Vector2 at,out Vector2 way,out float grade){
+            at=way=default;grade=1;
+            for(int i=0;i<1500;i++){
+                var p=around+new Vector2(Valley.Hash01(i,61)-.5f,Valley.Hash01(i,67)-.5f)*110;
+                var dir=Direction(Valley.Hash01(i,71)*Mathf.PI*2);
+                if(town.Blocked(p,.3f)||data.spans.At(p)!=null)continue;
+                Move10Gather(p,9);
+                float first=Move10Base(p),y=first,most=0;bool ok=true;
+                for(float d=.1f;d<15&&ok;d+=.1f){
+                    float h=Move10Base(p+dir*d);
+                    if(Mathf.Abs(h-y)>.012f||town.Blocked(p+dir*d,.3f))ok=false;
+                    y=h;most=Mathf.Max(most,Mathf.Abs(h-first));
+                }
+                if(ok&&most/15<grade){grade=most/15;at=p;way=dir;}
+            }
+            return grade<.012f;
+        }
         static StringBuilder Walk23Head(){
             var to=new StringBuilder("t,x,y,z,speed,facing,state,down,asked");
             foreach(var b in walk23Bones)foreach(var c in new[]{"x","y","z","qx","qy","qz","qw"})to.Append(',').Append(b.Replace(' ','_')).Append('.').Append(c);
@@ -74,7 +94,7 @@ namespace Amherst
                 drive(n);
                 if(shotCamera)ReleaseCamera();
                 yield return end;
-                Walk23Row(log,n/60f,walker.position,m10Speed,bodyAngle*Mathf.Rad2Deg,Step20Name,folk9Gait.contact,m10InDir.sqrMagnitude>.01f?1:0,activePerson.named);
+                Walk23Row(log,n/60f,walker.position,m10Speed,bodyAngle*Mathf.Rad2Deg,Step20Name+(step20Clip==null?"":"@"+step20Phase.ToString("F2",System.Globalization.CultureInfo.InvariantCulture)),Walk23Held(folk9Gait.contact,folk9Left,folk9Right),m10InDir.sqrMagnitude>.01f?1:0,activePerson.named);
                 if(n<warm||taken>=Walk23Across){yield return null;continue;}
                 bool take;
                 if(every>0)take=n>=next;
@@ -103,7 +123,7 @@ namespace Amherst
                 float length=steps?2.6f:9,y=Move10Base(p),first=y;int treads=0;bool ok=true;
                 for(float d=.05f;d<length&&ok;d+=.05f){
                     var q=p+dir*d;float h=Move10Base(q),up=h-y;
-                    if(up>.07f)treads++;
+                    if(up>.03f)treads++;
                     if(up>.3f||up<-.03f||!steps&&Mathf.Abs(up)>.025f||town.Blocked(q,.26f))ok=false;
                     y=h;
                 }
@@ -129,6 +149,14 @@ namespace Amherst
             yield return Walk23Case("turn-180",lane,way,128,260,4,n=>Go(n<130?way:-way,0));
             yield return Walk23Case("jog-turn-90",lane,way,98,220,3,n=>Go(n<100?way:side,1));
             yield return Walk23Case("jog-turn-180",lane,way,98,220,3,n=>Go(n<100?way:-way,1));
+            foreach(var area in new[]{move10Areas[1],move10Areas[0],new Vector2(-315,1608)}){
+                yield return Move10Visit(area);FolkClear();
+                if(!Walk23Level(area,out var at,out var on,out float grade))continue;
+                Debug.Log(Move10F($"AMHERST walk23 level to {grade*100:F1} % at ({at.x:F1},{at.y:F1})"));
+                yield return Walk23Case("level-walk",at,on,120,420,0,n=>Go(on,0));
+                yield return Walk23Case("level-jog",at,on,90,240,0,n=>Go(on,1));
+                break;
+            }
             foreach(bool steps in new[]{false,true})foreach(var area in steps?new[]{new Vector2(733,-1130),new Vector2(-1021,113),new Vector2(-315,1608),new Vector2(300,500)}:move10Areas){
                 yield return Move10Visit(area);FolkClear();
                 if(!Walk23Rise(area,steps?area.x==733?6:55:60,steps,out var at,out var up,out float grade))continue;
@@ -155,7 +183,7 @@ namespace Amherst
             if(go==default){Debug.Log("AMHERST walk23 no clear walk for townspeople");yield break;}
             foreach(float pace in new[]{.9f,1.3f,1.7f}){
                 FolkClear();
-                Move10Put(at+new Vector2(-go.y,go.x)*2.4f+go*4,Heading(go));
+                Move10Put(at-new Vector2(-go.y,go.x)*3.2f+go*6,Heading(go));
                 yield return null;
                 var f=FolkMake(0,at,Heading(go));
                 f.jogger=false;f.act=Doing.None;f.wear=0;f.speed=pace;
@@ -167,7 +195,7 @@ namespace Amherst
                     if(!f.alive)break;
                     if(f.near<0){yield return null;continue;}
                     var rig=folkPool[f.near];
-                    Walk23Row(log,n/60f,rig.body.position,f.vel.magnitude,f.heading*Mathf.Rad2Deg,"Folk",folk9States[f.near].gait.contact,1,rig.named);
+                    Walk23Row(log,n/60f,rig.body.position,f.vel.magnitude,f.heading*Mathf.Rad2Deg,"Folk",Walk23Held(folk9States[f.near].gait.contact,folk9States[f.near].left,folk9States[f.near].right),1,rig.named);
                     if(n>60&&taken<Walk23Across){
                         if(phase0<0&&f.phase<was)phase0=0;
                         else if(phase0>=0&&f.phase<was)phase0=1;
@@ -175,6 +203,11 @@ namespace Amherst
                     }
                     was=f.phase;
                     yield return null;
+                }
+                if(f.alive&&f.near>=0){
+                    var watch=System.Diagnostics.Stopwatch.StartNew();var on=folkPool[f.near].body.position;
+                    for(int k=0;k<600;k++)Folk9Near(f,on,1/60f);
+                    Debug.Log(Move10F($"AMHERST walk23 cost of one near person at {pace:F1} m/s: {watch.Elapsed.TotalMilliseconds/600:F4} ms"));
                 }
                 string name=Move10F($"folk-{pace*10:F0}");
                 Walk23Save(name);
