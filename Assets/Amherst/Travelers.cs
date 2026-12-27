@@ -16,10 +16,10 @@ namespace Amherst {
 
         // One of the library's clips on one body, for the places that lay clips over each other.
         sealed class MotionTrack {
-            public readonly float duration;
+            public readonly float duration,stride;     // seconds in the clip, and metres in one stride of it
             readonly People20Rig rig;readonly Folk9Clip clip;
             readonly Folk9Pose pose=new Folk9Pose();
-            public MotionTrack(People20Rig rig,Folk9Clip clip){this.rig=rig;this.clip=clip;duration=clip.length;}
+            public MotionTrack(People20Rig rig,Folk9Clip clip){this.rig=rig;this.clip=clip;duration=clip.length;stride=Mathf.Max(.5f,clip.cycle);}
             // weight: over the pose that is there. amplitude under 1: only a quiet stretch of the clip.
             public void Apply(float phase,float weight=1,float amplitude=1){
                 if(weight<=0)return;

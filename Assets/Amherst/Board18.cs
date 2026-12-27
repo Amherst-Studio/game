@@ -220,7 +220,7 @@ namespace Amherst
                 // over the last one played, and that is the driver sitting at the wheel.
                 board18Now.Clear();
                 foreach(var bone in board18Bones)board18Now.Add(bone.localRotation);
-                rig.walk.Apply(board18Time*Pace18/1.52f);
+                rig.walk.Apply(board18Time*Pace18/rig.walk.stride);
                 for(int i=0;i<board18Bones.Count;i++)
                     board18Bones[i].localRotation=Quaternion.Slerp(board18Now[i],board18Bones[i].localRotation,weight);
             }
