@@ -111,7 +111,8 @@ namespace Amherst
             Line23(least>1.6f&&passed>=3,"cars go round a player on foot","nearest "+least.ToString("0.00")+" m, "+passed+" passed");
             walking=false;
         }
-        // Along Bay Road past the race at 12 m/s, six pictures.
+        // Along Bay Road past the race at 12 m/s, six pictures. Driven on the verge of the field side, 6 m from the middle of
+        // the road, past the entrance: nothing of the traffic can stand there.
         IEnumerator DriveBy23(Live23 e,Pad16Host pad){
             var road=new System.Collections.Generic.List<Vector2>();float near=1e9f;
             foreach(var r in data.roads){
@@ -135,7 +136,21 @@ namespace Amherst
             var along=new System.Collections.Generic.List<Vector2>();
             for(int i=1;i<road.Count;i++)for(float t=0,l=Vector2.Distance(road[i-1],road[i]);t<l;t+=2)along.Add(Vector2.Lerp(road[i-1],road[i],t/l));
             int mid=0;for(int i=0;i<along.Count;i++)if((along[i]-Circuit23.View).sqrMagnitude<(along[mid]-Circuit23.View).sqrMagnitude)mid=i;
-            int from=Mathf.Max(0,mid-50),to=Mathf.Min(along.Count-1,mid+45);
+            int from=Mathf.Max(0,mid-12),to=Mathf.Min(along.Count-1,mid+75);
+            var verge=new System.Collections.Generic.List<Vector2>(along);
+            for(int i=from;i<=to;i++){
+                var way=(along[Mathf.Min(along.Count-1,i+1)]-along[Mathf.Max(0,i-1)]).normalized;
+                var side=new Vector2(-way.y,way.x);
+                if(Vector2.Dot(side,Circuit23.GateIn)<0)side=-side;
+                verge[i]=along[i]+side*6;
+            }
+            along=verge;
+            // The entrance as a driver comes to it.
+            var door=Circuit23.GateSign-Circuit23.GateAlong*22-Circuit23.GateIn*3;
+            HoldCamera(GroundPoint(door,1.5f),GroundPoint(Circuit23.GateSign,1.3f),45);
+            yield return Meet23At(e,pad,128,2);
+            Shot23("entrance");
+            yield return null;yield return null;ReleaseCamera();
             SetPlace21(along[from],WorldData.Heading(along[Mathf.Min(from+3,to)]-along[from]));
             yield return Meet23At(e,pad,130,1);
             int at=from,shots=0;float gone=0,worst=0;

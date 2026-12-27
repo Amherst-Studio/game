@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object=UnityEngine.Object;
@@ -27,7 +28,8 @@ namespace Amherst
                 public Vector4 axles;
                 public TrailRenderer[] trails=new TrailRenderer[2];
                 public AudioSource engine;
-                public float dust,mud;
+                public float dust,mud,cloud;
+                public Light lamps;
             }
             public readonly Car[] cars=new Car[Cars];
             GameObject carRoot;
@@ -35,14 +37,16 @@ namespace Amherst
             Material skid;
             AudioClip hum;
 
-            void CarsBuild(){
-                carRoot=new GameObject("Race cars");
+            void CarsStart(){
+                carRoot=new GameObject("Race cars");carRoot.SetActive(false);
                 skid=Valley.NewMaterial("LitTransparent");
                 if(skid)skid.SetColor("_BaseColor",new Color(.09f,.06f,.035f,.42f));
                 hum=Engine();
-                for(int i=0;i<Cars;i++)cars[i]=MakeCar(i);
-                CarsPlace();
+                // Loud beside the course, still there on Bay Road, gone at 350 m.
+                carry=new AnimationCurve(new Keyframe(0,1),new Keyframe(8/350f,1),new Keyframe(30/350f,.62f),new Keyframe(60/350f,.42f),
+                    new Keyframe(120/350f,.22f),new Keyframe(220/350f,.09f),new Keyframe(1,0));
             }
+            AnimationCurve carry;
             void CarsDrop(){
                 for(int i=0;i<Cars;i++)if(cars[i]!=null)Recall(cars[i]);
                 if(carRoot)Object.Destroy(carRoot);
@@ -83,6 +87,12 @@ namespace Amherst
                     var helmet=Part(c.shell,helmetShape);helmet.sharedMaterial=ink;
                     helmet.transform.localPosition=new Vector3(body.seat[0],Mathf.Min(body.seat[1]+.62f,body.roofInside-.2f),body.seat[2]+.02f);
                 }
+                Number(c,mesh);
+                c.lamps=new GameObject("Headlamps").AddComponent<Light>();
+                c.lamps.transform.SetParent(c.shell,false);
+                c.lamps.transform.localPosition=new Vector3(0,.72f,c.axles.z+.75f);c.lamps.transform.localRotation=Quaternion.Euler(5,0,0);
+                c.lamps.type=LightType.Spot;c.lamps.spotAngle=76;c.lamps.innerSpotAngle=40;c.lamps.range=38;
+                c.lamps.color=new Color(1,.93f,.82f);c.lamps.shadows=LightShadows.None;c.lamps.enabled=false;
                 for(int k=0;k<2;k++){
                     var t=new GameObject("Track");t.transform.SetParent(c.root,false);
                     t.transform.localRotation=Quaternion.Euler(90,0,0);
@@ -92,8 +102,8 @@ namespace Amherst
                     c.trails[k]=trail;
                 }
                 var a=c.root.gameObject.AddComponent<AudioSource>();
-                a.clip=hum;a.loop=true;a.playOnAwake=false;a.spatialBlend=1;a.dopplerLevel=.4f;a.minDistance=6;a.maxDistance=280;
-                a.rolloffMode=AudioRolloffMode.Logarithmic;a.volume=0;
+                a.clip=hum;a.loop=true;a.playOnAwake=false;a.spatialBlend=1;a.dopplerLevel=.4f;a.minDistance=8;a.maxDistance=350;
+                a.rolloffMode=AudioRolloffMode.Custom;a.SetCustomCurve(AudioSourceCurveType.CustomRolloff,carry);a.volume=0;
                 c.engine=a;
                 return c;
             }
@@ -102,6 +112,91 @@ namespace Amherst
                 go.AddComponent<MeshFilter>().sharedMesh=mesh;
                 return go.AddComponent<MeshRenderer>().Unbounced();
             }
+            // Every driver's own number, over the one the body was painted with: two of the same model are told apart.
+            static readonly string[] numbers={"7","11","4","16","18","33"};
+            void Number(Car c,Mesh shell){
+                if(!shell||!shell.isReadable)return;
+                // Where the painted number sits on each rally body: how far forward, how high, half its width and height.
+                float z,y,w,h;
+                if(c.shown==13){z=.10f;y=.665f;w=.178f;h=.178f;}
+                else if(c.shown==14){z=-.19f;y=.633f;w=.215f;h=.175f;}
+                else if(c.shown==15){z=-.42f;y=.868f;w=.19f;h=.122f;}
+                else{z=0;y=.66f;w=.17f;h=.15f;}
+                var v=shell.vertices;var all=shell.triangles;
+                var near=new List<int>(512);
+                for(int i=0;i<all.Length;i+=3){
+                    Vector3 a=v[all[i]],b=v[all[i+1]],d=v[all[i+2]];
+                    if(Mathf.Max(a.z,b.z,d.z)<z-w||Mathf.Min(a.z,b.z,d.z)>z+w||Mathf.Max(a.y,b.y,d.y)<y-h||Mathf.Min(a.y,b.y,d.y)>y+h)continue;
+                    if(Mathf.Abs(a.x)<.5f)continue;
+                    near.Add(all[i]);near.Add(all[i+1]);near.Add(all[i+2]);
+                }
+                var m=new Shape();
+                foreach(int side in new[]{-1,1}){
+                    // The door's surface at a point of its side view.
+                    float Skin(float pz,float py){
+                        float far=0;
+                        for(int i=0;i<near.Count;i+=3){
+                            Vector3 a=v[near[i]],b=v[near[i+1]],d=v[near[i+2]];
+                            if(a.x*side<0)continue;
+                            float det=(b.y-d.y)*(a.z-d.z)+(d.z-b.z)*(a.y-d.y);
+                            if(Mathf.Abs(det)<1e-9f)continue;
+                            float s=((b.y-d.y)*(pz-d.z)+(d.z-b.z)*(py-d.y))/det,t=((d.y-a.y)*(pz-d.z)+(a.z-d.z)*(py-d.y))/det;
+                            if(s<-.001f||t<-.001f||s+t>1.001f)continue;
+                            far=Mathf.Max(far,side*(s*a.x+t*b.x+(1-s-t)*d.x));
+                        }
+                        return far;
+                    }
+                    float mid=Skin(z,y);
+                    if(mid<=0)continue;
+                    // u runs to the reader's right.
+                    Vector3 On(float u,float up,float lift){
+                        float pz=z+side*u,py=y+up,x=Skin(pz,py);
+                        return new Vector3(side*((x<mid-.08f?mid:x)+lift),py,pz);
+                    }
+                    void Quad(Vector2 a,Vector2 b,Vector2 d,Vector2 e,float lift,Ink ink)=>
+                        m.Flat(On(a.x,a.y,lift),On(b.x,b.y,lift),On(d.x,d.y,lift),On(e.x,e.y,lift),ink);
+                    // The white roundel, in strips so that it follows the door.
+                    const int strips=10;
+                    for(int k=0;k<strips;k++){
+                        float u0=-w+2*w*k/strips,u1=-w+2*w*(k+1)/strips;
+                        float h0=h*Mathf.Sqrt(Mathf.Max(.12f,1-u0*u0/(w*w))),h1=h*Mathf.Sqrt(Mathf.Max(.12f,1-u1*u1/(w*w)));
+                        for(int r=0;r<4;r++){
+                            float f0=r*.5f-1,f1=(r+1)*.5f-1;
+                            Quad(new Vector2(u0,f0*h0),new Vector2(u0,f1*h0),new Vector2(u1,f1*h1),new Vector2(u1,f0*h1),.006f,Ink.White);
+                        }
+                    }
+                    // The figures, as strokes of a brush.
+                    string n=numbers[c.driver];
+                    float tall=h*1.3f,wide=Mathf.Min(tall*.55f,w*1.5f/n.Length-.02f),thick=tall*.085f,gap=wide*.4f;
+                    float left=-(n.Length*wide+(n.Length-1)*gap)*.5f;
+                    foreach(char ch in n){
+                        var line=Strokes(ch);
+                        for(int k=1;k<line.Length;k++){
+                            if(line[k].x<0||line[k-1].x<0)continue;
+                            Vector2 a=new Vector2(left+line[k-1].x*wide,(line[k-1].y-1)*tall*.5f),b=new Vector2(left+line[k].x*wide,(line[k].y-1)*tall*.5f);
+                            var way=(b-a).normalized;var across=new Vector2(-way.y,way.x)*thick;a-=way*thick;b+=way*thick;
+                            Quad(a-across,a+across,b+across,b-across,.009f,Ink.Black);
+                        }
+                        left+=wide+gap;
+                    }
+                }
+                if(m.Count==0)return;
+                Part(c.shell,Keep(m.Mesh("race number "+numbers[c.driver]))).sharedMaterial=ink;
+            }
+            // A figure as lines in a box one wide and two high; a point left of the box lifts the brush.
+            static Vector2[] Strokes(char figure){
+                Vector2 P(float x,float y)=>new Vector2(x,y);
+                var up=P(-1,0);
+                return figure switch{
+                    '1'=>new[]{P(.1f,1.55f),P(.6f,2),P(.6f,0)},
+                    '3'=>new[]{P(0,2),P(1,2),P(.45f,1.15f),P(1,.85f),P(1,.25f),P(.7f,0),P(0,0)},
+                    '4'=>new[]{P(.75f,0),P(.75f,2),P(0,.65f),P(1,.65f)},
+                    '6'=>new[]{P(.9f,2),P(.3f,1.6f),P(0,.9f),P(0,.25f),P(.3f,0),P(.7f,0),P(1,.3f),P(1,.8f),P(.7f,1.1f),P(0,.95f)},
+                    '7'=>new[]{P(0,2),P(1,2),P(.35f,0)},
+                    '8'=>new[]{P(.5f,1.05f),P(.05f,1.35f),P(.1f,1.8f),P(.4f,2),P(.6f,2),P(.9f,1.8f),P(.95f,1.35f),P(.5f,1.05f),P(0,.75f),P(0,.25f),P(.3f,0),P(.7f,0),P(1,.25f),P(1,.75f),P(.5f,1.05f)},
+                    _=>new[]{up}};
+            }
+
             // One second of a rough four-cylinder at 70 Hz: the pitch gives the revs.
             static AudioClip Engine(){
                 const int rate=22050;var x=new float[rate];var noise=new System.Random(23);
@@ -346,11 +441,21 @@ namespace Amherst
                     else if(d<d2){d3=d2;near3=near2;d2=d;near2=i;}
                     else if(d<d3){d3=d;near3=i;}
                     if(!c.loose)Draw(c,dt);
+                    Shine(c);
                 }
+                g.kitSpray18?.HoldCloud23(dt<=0);
                 for(int i=0;i<Cars;i++){
                     var c=cars[i];if(c==null)continue;
                     Sound(c,dt,!Valley.Muted&&dt>0&&(i==near0||i==near1||i==near2||i==near3));
                 }
+            }
+
+            // Headlamps from dusk on, on every car that is out.
+            void Shine(Car c){
+                float on=Mathf.Max(NightRig.Lamps,.85f*NightRig.Ramp(.78f,.96f,Valley.Dusk));
+                bool lit=on>.01f&&!c.loose&&c.mode!=(int)Mode.Bay;
+                if(c.lamps.enabled!=lit)c.lamps.enabled=lit;
+                if(lit)c.lamps.intensity=LampLight(60000)*on;
             }
 
             void Draw(Car c,float dt){
@@ -404,8 +509,18 @@ namespace Amherst
                 bool mark=track_&&c.speed>3&&(slide>.1f||c.braking||mud);
                 c.trails[0].emitting=mark;c.trails[1].emitting=mark;
                 var kit=g.kitSpray18;
-                if(kit==null||stir<=.05f||(c.map-g.player).sqrMagnitude>260*260)return;
+                float apart=(c.map-g.player).sqrMagnitude;
+                if(kit==null||stir<=.05f||apart>500*500)return;
                 var back=-(tilt*Vector3.forward);
+                // The tall cloud over a fast car, for whoever looks from Bay Road; not in the face of one who stands close.
+                if(!mud&&c.speed>6&&apart>28*28){
+                    c.cloud=Mathf.Min(2,c.cloud+3.2f*dt);
+                    if(c.cloud>=1){
+                        c.cloud-=1;Dusted++;
+                        kit.Cloud23((right+left)*.5f+back*1.2f+new Vector3(0,1.2f,0),back*(c.speed*.06f)+new Vector3(0,1.5f,0));
+                    }
+                }
+                if(apart>260*260)return;
                 c.dust=Mathf.Min(3,c.dust+stir*(mud?14:11)*dt);
                 while(c.dust>=1){
                     c.dust-=1;Dusted++;
@@ -429,6 +544,7 @@ namespace Amherst
                 if(phase==Meet23.Phase.Grid&&c.mode==(int)Mode.Slot&&v<.5f)pitch=.75f+.5f*Mathf.PingPong(Time.time*1.7f+c.driver*.31f,1);
                 bool asleep=c.mode==(int)Mode.Bay;
                 float want=heard&&!asleep?(v<.5f?.22f:.45f+.25f*revs+(c.braking?-.12f:0)):0;
+                want*=MixBus.EngineVolume;
                 if(dt>0){
                     a.pitch=Mathf.Lerp(a.pitch,pitch,1-Mathf.Exp(-dt*14));
                     a.volume=Mathf.MoveTowards(a.volume,want,dt*2);
@@ -479,5 +595,16 @@ namespace Amherst
                 }
             }
         }
+    }
+
+    // The race cars' tall dust: its own system beside the rally's low plume.
+    internal sealed partial class Spray18
+    {
+        ParticleSystem cloud23;
+        internal void Cloud23(Vector3 at,Vector3 velocity){
+            if(!cloud23)cloud23=Puffs("Circuit dust","TyreDust",150,6,.3f,.35f,3.2f,.3f,()=>Fade(0,0, .05f,.7f, .2f,1, .5f,.7f, .75f,.35f, 1,0));
+            cloud23.Emit(new ParticleSystem.EmitParams{position=at,velocity=velocity,startLifetime=6,startSize=2.4f,startColor=new Color(1,1,1,.36f)},1);
+        }
+        internal void HoldCloud23(bool still){if(cloud23)Hold(cloud23,still);}
     }
 }

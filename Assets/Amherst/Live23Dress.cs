@@ -82,14 +82,17 @@ namespace Amherst
                     }
                 }
                 // Letters of 3 by 5 dots centred at 'mid' and read from -z, no wider than 'wide'.
-                public void Words(string text,Vector3 mid,float wide,float tall,Ink ink){
+                public void Words(string text,Vector3 mid,float wide,float tall,Ink ink,bool byHand=false){
+                    int letter=0;
                     float dot=Mathf.Min(tall/5,wide/Mathf.Max(3,text.Length*4-1));
                     float x=-(text.Length*4-1)*dot*.5f;
                     foreach(char ch in text){
                         int bits=Glyph(char.ToUpperInvariant(ch));
+                        // Painted by hand, each letter sits a little high or low.
+                        float shift=byHand?Mathf.Sin(++letter*2.4f)*dot*.35f:0;
                         for(int row=0;row<5;row++)for(int col=0;col<3;col++){
                             if((bits>>(14-row*3-col)&1)==0)continue;
-                            float x0=mid.x+x+col*dot,x1=x0+dot,y1=mid.y+(2.5f-row)*dot,y0=y1-dot,z=mid.z-.004f;
+                            float x0=mid.x+x+col*dot,x1=x0+dot,y1=mid.y+shift+(2.5f-row)*dot,y0=y1-dot,z=mid.z-.004f;
                             Flat(new Vector3(x0,y0,z),new Vector3(x0,y1,z),new Vector3(x1,y1,z),new Vector3(x1,y0,z),ink);
                         }
                         x+=4*dot;
@@ -234,6 +237,7 @@ namespace Amherst
                 foreach(float x in new[]{-.9f,.9f})m.Box(new Vector3(x,.7f,0),new Vector3(.1f,1.6f,.1f),Ink.Wood);
                 m.Box(new Vector3(0,1.75f,0),new Vector3(2.1f,.6f,.06f),Ink.Green);
                 m.Words("PADDOCK",new Vector3(0,1.75f,-.04f),1.9f,.34f,Ink.White);
+                Entrance();
                 Stand("Paddock sign",Keep(m.Mesh("paddock sign")),Circuit23.Paddock-WorldData.Direction(Circuit23.ArchBearing)*17,Circuit23.ArchBearing+Mathf.PI);
                 var go=Stand("Results board",null,BoardAt,Circuit23.ArchBearing+Mathf.PI);
                 board=null;
@@ -242,6 +246,20 @@ namespace Amherst
                 BoardWrite();
             }
             MeshFilter boardAt;
+            // A hand-painted board at the mouth of the lane, read from both ways along the road.
+            void Entrance(){
+                var m=new Shape();
+                foreach(float x in new[]{-1.25f,1.25f})m.Box(new Vector3(x,.9f,.03f),new Vector3(.12f,2.2f,.12f),Ink.Wood);
+                int painted=m.Count;
+                // Three planks, not quite true.
+                for(int k=0;k<3;k++)m.Box(new Vector3((k-1)*.03f,1.22f+k*.43f,0),new Vector3(2.9f-k*.04f,.42f,.05f),Ink.White,Quaternion.Euler(0,0,(k-1)*.7f));
+                m.Words("BAY ROAD",new Vector3(-.03f,2.08f,-.035f),2.6f,.34f,Ink.Red,true);
+                m.Words("RACES TODAY",new Vector3(0,1.65f,-.035f),2.7f,.34f,Ink.Black,true);
+                m.Words("9:30 - 19:30",new Vector3(.02f,1.22f,-.035f),2.3f,.26f,Ink.Blue,true);
+                m.Back(painted);
+                var go=Stand("Entrance sign",Keep(m.Mesh("entrance sign")),Circuit23.GateSign,WorldData.Heading(Circuit23.GateAlong));
+                var c=go.AddComponent<BoxCollider>();c.center=new Vector3(0,1.3f,0);c.size=new Vector3(2.9f,2.2f,.15f);
+            }
             void BoardWrite(){
                 if(!boardAt)return;
                 var m=new Shape();
@@ -390,7 +408,7 @@ namespace Amherst
                     var p=people[FirstDriver+k];
                     if(p.body==null)continue;
                     bool out_=Standing(k);
-                    if(out_!=p.shown){p.shown=out_;p.root.gameObject.SetActive(out_);if(out_)p.at=p.home;}
+                    if(out_!=p.shown){p.shown=out_;p.root.gameObject.SetActive(out_);if(out_){p.at=p.home;p.yaw=p.face;p.move=0;Put(p,0);}}
                     var helmet=cars[k].shell.Find("race helmet");
                     if(helmet&&helmet.gameObject.activeSelf==out_)helmet.gameObject.SetActive(!out_);
                     if(!out_)continue;

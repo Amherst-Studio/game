@@ -186,11 +186,16 @@ namespace Amherst
                     if((look-=dt)<=0){
                         look=.5f;
                         float d=(g.player-middle).magnitude-reach;
-                        if(!Built&&d<Near)Build();
-                        else if(Built&&d>Far&&Now==State.Idle&&act==0)Unbuild();
+                        if(step==0&&d<Near)step=1;
+                        else if(step>0&&d>Far&&Now==State.Idle&&act==0)Unbuild();
                     }
                 }
-                if(!Built){Cost.Stop();return;}
+                if(!Built){
+                    if(step>0&&dt>0)Building();
+                    Cost.Stop();frameCost=Cost.Elapsed.TotalMilliseconds;
+                    if(dt>0){CostSum+=frameCost;CostFrames++;if(frameCost>CostMost)CostMost=frameCost;}
+                    return;
+                }
                 if(dt>0){
                     phase=Meet23.At(g.coop16On?0:Day,Valley.Hour,out int number,out into);
                     if(phase!=Meet23.Phase.Closed)meet=number;
@@ -206,9 +211,11 @@ namespace Amherst
                         case State.Results:Results(dt);break;
                     }
                     CarsTick(dt);
-                    // Out of sight while the first race is still being worked out, so that none is seen to jump.
-                    bool seen=race!=null||made23==null;
-                    if(carRoot.activeSelf!=seen)carRoot.SetActive(seen);
+                    // Out of sight until the first race is worked out, so that none is seen to jump. Once seen, they stay.
+                    if(!carRoot.activeSelf&&(race!=null||made23==null)){
+                        carRoot.SetActive(true);
+                        foreach(var c in cars)foreach(var t in c.trails)t.Clear();
+                    }
                 }
                 Cost.Stop();frameCost=Cost.Elapsed.TotalMilliseconds;
             }
@@ -234,16 +241,28 @@ namespace Amherst
                 lastHour=hour;
             }
 
-            void Build(){
-                Built=true;
-                DressBuild();
-                CarsBuild();
-                raceFor=int.MinValue;
+            // One part a frame: what stands there, the engine sound, each car, then everything to its place.
+            int step;
+            void Building(){
+                if(step==1)DressBuild();
+                else if(step==2)CarsStart();
+                else if(step<3+Cars)cars[step-3]=MakeCar(step-3);
+                else{Built=true;CarsPlace();raceFor=int.MinValue;return;}
+                step++;
             }
             void Unbuild(){
-                if(!Built)return;
+                if(step==0)return;
                 CarsDrop();DressDrop();
-                race=null;made23=null;raceFor=int.MinValue;Built=false;Hud.Hide();
+                race=null;made23=null;entry=null;raceFor=int.MinValue;Built=false;step=0;Hud.Hide();
+            }
+            // The race the player is in takes as long to work out as a watched one: it is made while the card is up.
+            Task<Race23> entry;int entryFor;
+            Task<Race23> Entry(){
+                if(entry==null||entryFor!=meet){
+                    var course=track;int seed=Meet23.Seed(meet);
+                    entryFor=meet;entry=Task.Run(()=>new Race23(course,seed,true));
+                }
+                return entry;
             }
 
             // ---- the race everybody can watch
@@ -329,7 +348,7 @@ namespace Amherst
             public Vector2 StartSpot=>Point(L-34);               // behind the last grid place, where no race car stands
             void Look(){
                 if(act!=0||!InReach()||g.walking||Mathf.Abs(g.speed)>2||g.Busy21()!=null||joinedMeet==meet)return;
-                Now=State.Card;CardStamp++;
+                Now=State.Card;CardStamp++;Entry();
                 Choice=Rally21.Is(g.Body21)?0:Rally21.Vetta-Rally21.Pippin+1;
                 Timed=false;
             }
@@ -351,6 +370,8 @@ namespace Amherst
                 if(act==0){fade=Mathf.MoveTowards(fade,0,dt*4);return;}
                 fade=Mathf.MoveTowards(fade,fadingOut?1:0,dt*4);
                 if(!fadingOut||fade<1)return;
+                // The screen stays black until the race is there.
+                if(act==1&&!Timed&&!Entry().IsCompleted)return;
                 int what=act;act=0;fadingOut=false;black=.3f;
                 if(what==1)Ready();
                 else if(what==2)PutBack();
@@ -371,7 +392,7 @@ namespace Amherst
                 Now=State.Count;CardStamp++;
                 if(Timed){race=null;raceOwn=false;}
                 else{
-                    race=new Race23(track,Meet23.Seed(meet),true);raceFor=meet;raceOwn=true;
+                    race=Entry().Result;entry=null;raceFor=meet;raceOwn=true;
                     Array.Copy(race.Cars,was,Cars);
                 }
                 CarsNewRace();CarsPlace();
