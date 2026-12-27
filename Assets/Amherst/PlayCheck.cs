@@ -166,6 +166,7 @@ namespace Amherst
             "-heat21Probe",
             "-homes16Probe",
             "-hoops21Probe",
+            "-lake27Probe",
             "-market15Probe",
             "-missions13Probe",
             "-pad16Probe",
