@@ -633,8 +633,10 @@ namespace Amherst
                 Factions28FightStep(m,back,(m.map-at).sqrMagnitude<Factions28Brawl.Back*Factions28Brawl.Back?Factions28Brawl.Run:0,dt);
             }
             if((y.back-=dt)>0)return;
-            for(int p=0;p<Factions28Seats;p++)if(Factions28FightHot(yard,p))Factions28FightOver(yard,p,false);
-            y.on=false;y.joined=0;
+            for(int p=0;p<Factions28Seats;p++)if(Factions28FightHot(yard,p)){
+                Factions28FightOver(yard,p,false);Factions28GaveUp(yard,p);
+            }
+            y.on=false;y.joined=0;y.gunfight=false;
             Factions28FightRelease(yard);
         }
         // Who comes at the player, who waits, who draws. The nearest attack; those attacking keep it.
@@ -954,7 +956,7 @@ namespace Amherst
                 }
                 if(y.on&&!hot){y.on=false;y.back=0;Factions28FightRelease(yard);}
                 if(y.scatter)Factions28FightLeaves(yard,dt);
-                if(calm&&y.dirty&&!y.on&&y.back<=0&&now-y.struckAt>3)Factions28FightHeal(yard);
+                if(calm&&y.dirty&&!y.on&&y.back<=0&&now-y.struckAt>3&&!Factions28FightWatched(yard))Factions28FightHeal(yard);
                 if(Guns27Live&&!y.scatter)Factions28FightAim(yard,dt);
             }
         }
@@ -978,6 +980,18 @@ namespace Amherst
                 m.face=m.map+way;m.heading=FolkTurn(m.heading,Heading(way),6*dt);m.pace=1;
             }
             if(!any)y.scatter=false;
+        }
+        // Somebody in the yard is close enough to see them get up whole again.
+        bool Factions28FightWatched(int yard){
+            for(int p=0;p<Factions28Seats;p++){
+                var w=factions28Who[p];
+                if(!w.here||Factions28FightOutside(w.map,yard)>0)continue;
+                for(int i=yard*6;i<yard*6+6;i++){
+                    var m=factions28Members[i];
+                    if(m.present&&!m.dead&&(m.map-w.map).sqrMagnitude<30*30)return true;
+                }
+            }
+            return false;
         }
         // All over: they stand as before the fight. The dead stay dead.
         void Factions28FightHeal(int yard){

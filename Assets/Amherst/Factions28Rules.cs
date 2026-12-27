@@ -39,11 +39,12 @@ namespace Amherst
             public float hitAt=-999,leftAt=-999,start1=-999,start2=-999;    // the last two warnings began
             public int knocked,edge=-1;                                     // members knocked out in this fight; exit edge
             public int koDay=-1,bloodDay=-1;
+            public bool won;                                                // the gang gave up: peace until they leave
             public Vector2 seen;                                            // where the player was last seen
             public Faction28Mood mood;public int warnings;                  // to notice that the mood was wiped
             // Everything about visits, returns and grace. The grudge's own days stay.
             public void Forget(){
-                inside=held=noticed=called=false;knocked=warnings=0;edge=-1;
+                inside=held=noticed=called=won=false;knocked=warnings=0;edge=-1;
                 inFor=outFor=lost=fight=moved=chased=bikeFor=0;hitAt=leftAt=start1=start2=-999;
             }
         }
@@ -201,6 +202,7 @@ namespace Amherst
             var m=factions28Mood[yard,who];var c=factions28Case[yard,who];
             if(situation!=null)Factions28Call(yard,who,situation);
             m.state=Faction28State.Calming;m.clock=Factions28CalmFor;m.warner=-1;
+            m.theyBegan=false;                              // whoever strikes now is the attacker
             c.leftAt=factions28Played;c.inFor=c.outFor=c.lost=0;c.held=false;
         }
         void Factions28Hostile(int yard,int who,bool theyBegan){
@@ -267,6 +269,11 @@ namespace Amherst
                 if(c.fade<=0){m.grudge--;c.fade=Factions28Fade;if(m.grudge==0)m.blood=false;}
             }
             if(m.peace>0)m.peace=Mathf.Max(0,m.peace-dt);
+            // Whoever beat them is left alone for as long as they stay, and a minute at least.
+            if(c.won){
+                if(!w.here||Factions28Outside(w.map,yard)>0)c.won=false;
+                else m.peace=Mathf.Max(m.peace,1);
+            }
             if(m.welcome>0)m.welcome=Mathf.Max(0,m.welcome-dt);
             if(!w.here){if(m.state!=Faction28State.Unaware)Factions28Quiet(yard,who);return;}
             float out_=Factions28Outside(w.map,yard);
@@ -381,7 +388,7 @@ namespace Amherst
             if(!anyone)return;
             m.welcome=0;
             if(attack){
-                c.hitAt=factions28Played;
+                c.hitAt=factions28Played;c.won=false;m.peace=0;
                 if(m.state==Faction28State.Searching){m.state=Faction28State.Hostile;c.lost=0;}
                 else if(m.state!=Faction28State.Hostile){
                     Factions28Grudge(m,c,1);
@@ -411,6 +418,11 @@ namespace Amherst
                 }
             }
             if(m.state!=Faction28State.Unaware)Factions28End(yard,who,null);
+        }
+        // The gang broke and gave this player up.
+        void Factions28GaveUp(int yard,int who){
+            if((uint)yard>1||(uint)who>=Factions28Seats)return;
+            factions28Mood[yard,who].peace=Factions28PeaceFor;factions28Case[yard,who].won=true;
         }
         void Factions28Knocked(int member,int who,bool killed){
             if((uint)member>11||(uint)who>=Factions28Seats)return;
