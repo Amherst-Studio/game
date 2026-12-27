@@ -736,6 +736,7 @@ namespace Amherst
                     break;
                 }
             }
+            if(wildRoads22>0)WildBrake22(car,at,ref following,ref wait);   // Wild22Dash.cs
             float signal=car.curving?float.PositiveInfinity:
                 car.driver.Limit(data.controls,lane,dir,car.speed,town.RoadTime,dt,walking&&level==floor&&!aboard14?(Vector2?)player:null);
             int mph=data.controls.Speed(car.road.id,lane,dir);

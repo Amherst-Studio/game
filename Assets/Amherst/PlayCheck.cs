@@ -1034,6 +1034,7 @@ namespace Amherst
             "-talk16Probe",
             "-talk22Probe",
             "-triumphProbe",
+            "-dash22Probe",
             "-wild22Probe",
             "triumphProbe",
         };

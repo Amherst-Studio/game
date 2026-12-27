@@ -8,7 +8,7 @@ namespace Amherst
         struct WildNotice22
         {
             public bool watch, alarm, beam, approaching, unsafeRoad;
-            public float closest;
+            public float closest, eta, across, pace;
             public Vector2 threat;
         }
 
@@ -80,6 +80,7 @@ namespace Amherst
                 if (velocity > 3 && ahead > 0 && across < 15)
                 {
                     n.approaching |= ahead < (lamps ? 58 : 72);
+                    if (ahead / velocity < n.eta) { n.eta = ahead / velocity; n.across = across; n.pace = velocity; }
                     n.unsafeRoad |= ahead < 7 + velocity * 1.1f + velocity * velocity * .1f;
                 }
                 n.unsafeRoad |= d2 < 19 * 19;
@@ -136,7 +137,7 @@ namespace Amherst
 
         WildNotice22 WildSense22(Vector2 p, bool deer)
         {
-            var n = new WildNotice22 { closest = float.PositiveInfinity };
+            var n = new WildNotice22 { closest = float.PositiveInfinity, eta = float.PositiveInfinity };
             bool night = Valley.Night > .02f;
             if (floor == null)
                 WildApproach22(ref n, p - player, walking ? pace * FootSpeed(runWeight > .5f) : speed,
@@ -149,11 +150,7 @@ namespace Amherst
                     WildApproach22(ref n, p - guest.map, guest.speed, Direction(guest.heading),
                         (guest.flags & F16Walking) != 0, (guest.flags & F16Horn) != 0, night, deer);
                 }
-            if (carsNear22.frame!=Valley.Frame)
-            {
-                carsNear22.Reset();
-                for(int i=0;i<Valley.CarCount;i++) carsNear22.Add(i,Valley.Cars[i].map);
-            }
+            WildCars22();
             foreach (int i in carsNear22.Find(p,deer?110:26))
             {
                 ref var car = ref Valley.Cars[i];
@@ -189,8 +186,9 @@ namespace Amherst
             return enter <= exit;
         }
 
-        bool WildStrike22(Vector3 before, Vector3 now, float dt)
+        bool WildStrike22(Vector3 before, Vector3 now, float dt, out Vector2 way, out Vector2 origin)
         {
+            way = origin = default;
             if (walking || floor != null || chassis == null || (!cruise && (!motoring || chassis.isKinematic))) return false;
             // Guided rides park the rigidbody and advance the visible car.
             var centre = cruise ? Valley.CarPos : chassis.position;
@@ -205,6 +203,7 @@ namespace Amherst
             if (!WildSlab22(start.x, move.x, shellWidth * .5f + .36f, ref enter, ref exit) ||
                 !WildSlab22(start.z - shellShift, move.z, shellLength * .5f + .36f, ref enter, ref exit) ||
                 !WildSlab22(start.y, move.y, .92f, ref enter, ref exit)) return false;
+            way = WildMap22(v); origin = WildMap22(centre);
             var hit = start + move * enter;
             float across = Mathf.Clamp(hit.x, -shellWidth * .48f, shellWidth * .48f);
             float sign = Mathf.Sign(hit.z - shellShift);

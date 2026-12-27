@@ -89,6 +89,8 @@ namespace Amherst
                     g.kind = i < 2 ? K22.Squirrel :
                         i == 2 ? (DistrictOf(Origin(key) + Vector2.one * 72) == Valley.District.Downtown ? K22.Pigeon : K22.Crow) :
                         i == 3 ? K22.Goose : i == 4 ? K22.Cat : i < 7 ? K22.Deer : K22.Chicken;
+                    g.daring = i == 6 && Valley.Hash01(g.seed, 77) < .35f;
+                    g.nerve = i == 6 ? .3f + .3f * Valley.Hash01(g.seed, 78) : 0;
                     g.done = tile?.pixels == null || (i == 7 && key != Cell(wildYard22)) ||
                         (i == 6 && tile.roadIds.Length == 0);
                 }
@@ -174,12 +176,15 @@ namespace Amherst
             var feet = g.kind == K22.Cat ? WildWorld22(site.a, site.deck) : data.World(site.a);
             g.bodies[0] = WildPose22(feet, data.World(site.b), seed, WildFace22(site.b - site.a));
             g.count = 1;
+            if (g.kind == K22.Deer && slot == 6) WildFollowers22(tile, g, seed);
             return true;
         }
 
-        static bool WildHours22(K22 kind)
+        // Most deer come out at dusk. In the fall some cross in broad daylight.
+        static bool WildHours22(WildGroup22 g)
         {
-            if (kind == K22.Deer) return Valley.Dusk > .12f || Valley.Night > .1f;
+            var kind = g.kind;
+            if (kind == K22.Deer) return g.daring || Valley.Dusk > .12f || Valley.Night > .1f;
             return kind == K22.Cat || Valley.Night < .62f;
         }
 
@@ -199,7 +204,7 @@ namespace Amherst
                 if (cell.tile == null) continue;
                 int slot = index % WildSlots22;
                 var g = cell.groups[slot];
-                if (g.done || !WildHours22(g.kind)) continue;
+                if (g.done || !WildHours22(g)) continue;
                 // The first attempt includes the authored gallery, which
                 // exists even before record-house meshes are published.
                 if (g.kind == K22.Cat && g.attempts > 0)
@@ -223,8 +228,13 @@ namespace Amherst
             float far = deer ? 131 : g.Birds ? 110 : 94;
             if (g.state == WildState22.Feeding && d2 > (far + 12) * (far + 12) &&
                 (WildMap22(centre) - player).sqrMagnitude > 135 * 135)
-            { g.shown = false; return; }
-            bool awake = WildHours22(g.kind);
+            {
+                g.shown = false;
+                // It fled from its crossing: next time the place has its deer again.
+                if (g.nerve > 0 && !g.site.crossing) g.Clear();
+                return;
+            }
+            bool awake = WildHours22(g);
             if (!awake || !g.shown)
             {
                 bool seen = Valley.Visible(centre, g.Birds ? 10 : 3);
@@ -236,6 +246,7 @@ namespace Amherst
             // Camera admission controls drawing only. Off-camera groups can
             // still respond to a second player approaching from behind.
             WildStep22(g, town.RoadTime, dt);
+            if (deer && WildCleared22(g)) return;
             if (!g.shown) return;
             g.reveal = Mathf.Min(1, g.reveal + dt * 2.5f);
             if (Valley.Headless) return;
@@ -265,6 +276,7 @@ namespace Amherst
                     if (cell.tile != null)
                         foreach (var g in cell.groups)
                             if (g.count > 0) WildVisit22(g, dt);
+                WildInRoads22();
                 WildDogs22(wildDogs22, wildModels22, dt, ref wildOwner22);
                 wildModels22.Flush(lens);
                 if (wildMeasure22)

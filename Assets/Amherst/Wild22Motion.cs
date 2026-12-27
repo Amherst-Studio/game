@@ -11,8 +11,8 @@ namespace Amherst
         struct WildBody22
         {
             public Vector3 a, b, feet, from;
-            public Quaternion facing;
-            public float offset, phase, speed, alert, flight, flap, impact;
+            public Quaternion facing, stand;
+            public float offset, phase, speed, alert, flight, flap, impact, lag, down, roll;
         }
 
         sealed class WildGroup22
@@ -22,15 +22,20 @@ namespace Amherst
             public K22 kind;
             public WildState22 state;
             public WildNotice22 notice;
-            public int seed, count, attempts, sample;
-            public float clock, pause, cool, struck, reveal;
-            public bool shown, reverse, done;
+            public int seed, count, attempts, sample, trips, hit;
+            public float clock, pause, cool, struck, reveal, nerve, margin, stall, stallAt, rate = 1, blocked;
+            public WildMind22 mind;
+            public bool shown, reverse, done, daring;
+            // The deer that watches for the others: the first one still on its feet.
+            public int Lead { get { for (int i = 0; i < count; i++) if (bodies[i].down <= 0) return i; return -1; } }
             public bool Birds => kind == K22.Crow || kind == K22.Pigeon || kind == K22.Goose;
             public void Clear()
             {
                 count = attempts = 0;
                 sample = -1;
-                clock = pause = cool = struck = reveal = 0;
+                clock = pause = cool = struck = reveal = margin = stall = stallAt = blocked = 0;
+                rate = 1;
+                mind = WildMind22.Open;
                 shown = reverse = done = false;
                 state = WildState22.Feeding;
                 site = default;
@@ -57,13 +62,16 @@ namespace Amherst
             g.clock += dt;
             g.cool = Mathf.Max(0, g.cool - dt);
             g.struck = Mathf.Max(0, g.struck - dt);
+            int lead = g.Lead;
+            if (lead < 0) return;
+            if (deer && g.state == WildState22.Moving) WildPace22(g, dt);
             // RoadTime is shared by the signal lights and replicated by
             // Coop16. Stagger the 10 Hz checks by place, not frame number.
-            float beat = time * 10 + g.bodies[0].offset;
+            float beat = time * 10 + g.bodies[lead].offset;
             int sample = Mathf.FloorToInt(beat);
             if (sample != g.sample)
             {
-                g.notice = WildSense22(WildMap22(g.bodies[0].feet), deer);
+                g.notice = WildSense22(WildMap22(g.bodies[lead].feet), deer);
                 g.sample = sample;
             }
             if (g.state == WildState22.Perched)
@@ -76,24 +84,25 @@ namespace Amherst
             {
                 // Most deer run for cover. Only a surveyed crossing starts
                 // from an approaching car at a distance, while it can stop.
-                bool crossing = g.site.crossing && g.notice.approaching && !g.notice.unsafeRoad;
+                bool crossing = false;
+                if (g.site.crossing && WildDecide22(g, time, out crossing)) return;
                 if (!g.notice.alarm && !crossing && !(deer && g.notice.beam)) return;
                 g.state = WildState22.Freeze;
                 g.clock = (beat - sample) * .1f;
-                g.pause = deer ? (g.notice.beam ? 1.05f : .52f) :
+                g.pause = deer ? (g.mind == WildMind22.Dash ? .16f : g.notice.beam ? 1.05f : .52f) :
                     g.kind == K22.Squirrel ? .36f : .13f;
                 for (int i = 0; i < g.count; i++) g.bodies[i].from = g.bodies[i].feet;
             }
             if (g.state != WildState22.Freeze || g.clock < g.pause) return;
-            if (deer)
+            if (deer && g.mind != WildMind22.Dash)
             {
                 // Recheck at commitment. Do not double back towards a
                 // pursuer when startled again on the far side of a route.
-                ref var b = ref g.bodies[0];
+                ref var b = ref g.bodies[lead];
                 var p = WildMap22(b.feet);
                 var n = WildSense22(p, true);
                 var route = WildMap22(g.reverse ? b.a : b.b) - p;
-                if (g.site.crossing ? n.unsafeRoad || !n.approaching :
+                if (g.site.crossing ? g.mind == WildMind22.Stay || n.unsafeRoad || !n.approaching :
                     Vector2.Dot(n.threat, route) < 0)
                 {
                     var tile = town.Tile(p);
@@ -106,6 +115,15 @@ namespace Amherst
                             var q = p + outward * (k == 0 ? 12 : 5) + WildRight22(outward) * (k == 0 ? 0 : k == 1 ? 7 : -7);
                             if (!WildPath22(tile, p, q, .68f)) continue;
                             b.a = b.feet; b.b = data.World(q);
+                            // The others run along beside it if their way is clear, else they stand.
+                            for (int i = 0; i < g.count; i++)
+                            {
+                                ref var o = ref g.bodies[i];
+                                if (i == lead || o.down > 0) continue;
+                                var s = WildMap22(o.feet); var e = s + q - p;
+                                o.a = o.feet;
+                                o.b = WildPath22(tile, s, e, .68f) ? data.World(e) : o.feet;
+                            }
                             g.site = new WildSite22 { a = p, b = q };
                             g.reverse = false;
                             found = true;
@@ -182,6 +200,8 @@ namespace Amherst
         static void WildSettle22(WildGroup22 g)
         {
             g.state = WildState22.Feeding;
+            g.mind = WildMind22.Stay;     // open again once the road is clear
+            g.rate = 1; g.stall = 0;
             g.cool = 3.5f + Valley.Hash01(g.seed, 31) * 3;
             g.clock = 0;
             if (g.kind != K22.Squirrel) g.reverse = !g.reverse;
@@ -205,7 +225,7 @@ namespace Amherst
             }
             if (g.state == WildState22.Moving || back)
             {
-                float age = g.clock;
+                float age = Mathf.Max(0, g.clock - b.lag);
                 if (squirrel)
                 {
                     float dash = (b.from - b.b).magnitude / 4.4f;
@@ -223,7 +243,7 @@ namespace Amherst
                 }
                 var start = back ? b.b : b.from;
                 var end = back ? b.a : target;
-                float duration = Mathf.Max(.52f, (end - start).magnitude / (deer ? 8.1f : back ? 1.8f : squirrel ? 4.4f : 1.75f));
+                float duration = Mathf.Max(.52f, (end - start).magnitude / (deer ? WildDeerPace22 : back ? 1.8f : squirrel ? 4.4f : 1.75f));
                 p = WildMap22(Vector3.Lerp(start, end, WildRun22(age / duration)));
                 finished = age >= duration;
             }
@@ -258,6 +278,7 @@ namespace Amherst
             for (int i = 0; i < g.count; i++)
             {
                 ref var b = ref g.bodies[i];
+                if (b.down > 0) { WildLie22(ref b, dt); continue; }
                 var before = b.feet;
                 bool flying = g.Birds && g.state == WildState22.Moving;
                 if (flying)
@@ -281,17 +302,19 @@ namespace Amherst
                 bool alert = g.state != WildState22.Feeding || g.notice.watch || g.notice.alarm;
                 b.alert = Mathf.MoveTowards(b.alert, alert ? 1 : gaze, dt * (alert ? 6 : 3.2f));
                 if (g.kind == K22.Deer && g.shown && g.struck <= 0 &&
-                    (WildStrike22(before, b.feet, dt) || WildGuestHit22(b.feet)))
+                    (WildStrike22(before, b.feet, dt, out var way, out var origin) || WildGuestHit22(b.feet, out way, out origin) ||
+                        WildTownHit22(b.feet, out way, out origin)))
                 {
-                    g.struck = 2;
+                    g.struck = 2; g.hit = i;
+                    if (way.sqrMagnitude > 9 * 9) { WildFall22(ref b, way, origin); continue; }
                     if (g.state == WildState22.Feeding)
                     {
                         g.state = WildState22.Freeze; g.clock = 0; g.pause = .19f; b.from = b.feet;
                     }
                 }
-                b.impact = WildEase22((2 - g.struck) * 11) * WildEase22((g.struck - 1.46f) * 3);
+                b.impact = i != g.hit ? 0 : WildEase22((2 - g.struck) * 11) * WildEase22((g.struck - 1.46f) * 3);
             }
-            if (!finished) return;
+            if (!finished || g.kind == K22.Deer && g.state != WildState22.Moving) return;
             if (g.kind == K22.Squirrel && g.state == WildState22.Moving)
             { g.state = WildState22.Perched; g.clock = 0; }
             else WildSettle22(g);
@@ -299,8 +322,9 @@ namespace Amherst
 
         // The remote driver owns their own speed and damage. Only reproduce
         // the brief stumble here, using the same guest positions as the horn.
-        bool WildGuestHit22(Vector3 feet)
+        bool WildGuestHit22(Vector3 feet, out Vector2 way, out Vector2 origin)
         {
+            way = origin = default;
             if (!Coop16Runs) return false;
             foreach (var guest in coop16Guests)
             {
@@ -309,6 +333,7 @@ namespace Amherst
                 var d = WildMap22(feet) - guest.map;
                 if (d.sqrMagnitude > 10) continue;
                 var forward = Direction(guest.heading);
+                way = forward * guest.speed; origin = guest.map;
                 if (Mathf.Abs(Vector2.Dot(d, forward)) < 2.5f &&
                     Mathf.Abs(Vector2.Dot(d, WildRight22(forward))) < 1.35f) return true;
             }
