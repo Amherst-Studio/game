@@ -368,7 +368,7 @@ namespace Amherst
                 while(line.Count>1&&Vector2.Dot(line[line.Count-1]-line[line.Count-2],final)<.5f){line.RemoveAt(line.Count-2);owner.RemoveAt(owner.Count-2);}
                 // Beside parked cars the lane moves over between two map points (Parking17Plan.cs): a point
                 // about every 3 m wherever it does, so that the line moves over with it.
-                if(data.parking17!=null&&!Valley.Has("-nobend14")){
+                if(data.parking17!=null){
                     var previous=start;
                     for(int i=0;i<line.Count;i++){
                         var next=line[i];int j=owner[i],road=legs[j].road;

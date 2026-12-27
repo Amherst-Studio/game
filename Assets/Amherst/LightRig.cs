@@ -48,12 +48,12 @@ namespace Amherst
             float open=Mathf.Lerp(1,Overcast,cloud);
             Sun.transform.rotation=Quaternion.LookRotation(day?-toSun:-toMoon,Vector3.up);
             Sun.intensity=(day?SunIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-1,4,height)):
-                MoonIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(MoonUp,-8,height)))*open;
+                MoonIntensity*Mathf.SmoothStep(0,1,Mathf.InverseLerp(MoonUp,-4.5f,height)))*open;
             Sun.colorTemperature=day?Mathf.Lerp(SunsetKelvin,SunKelvin,Mathf.InverseLerp(-2,14,height)):MoonKelvin;
             Night.weight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(NightFrom,NightFull,height));
 
             // The sky's own sun is the light above, so after dark, when that is the moon, the sky is turned down.
-            clear.SetFloat(Exposure,Mathf.Lerp(NightExposure,ClearExposure,Mathf.InverseLerp(MoonUp,1,height)));
+            clear.SetFloat(Exposure,Mathf.Lerp(NightExposure,ClearExposure,Mathf.InverseLerp(MoonUp,-1.5f,height)));
             grey.SetFloat(Exposure,Mathf.Lerp(GreyExposure,RainExposure,rain)*Mathf.Lerp(.04f,1,Mathf.InverseLerp(-6,8,height)));
             var sky=cloud>.5f?grey:clear;
             if(RenderSettings.skybox!=sky){RenderSettings.skybox=sky;now=true;}

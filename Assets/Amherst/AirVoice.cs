@@ -6,7 +6,6 @@ namespace Amherst
     public sealed class AirVoice
     {
         public const int Species=9;
-        public static readonly string[] SpeciesNames={"chickadee","cardinal","robin","whitethroat","mourningdove","crow","woodpecker","redwing","owl"};
         struct Note{
             public float f0,f1,length,gap,vibrato,depth,second,grit,gain;
             public Note(float f0,float f1,float length,float gap,float gain=1,float vibrato=0,float depth=0,float second=.08f,float grit=0){

@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -12,6 +13,40 @@ namespace Amherst
     // measures the living traffic every frame, reporting once a second.
     public sealed partial class Homecoming
     {
+        // Probe only: heap growth and worst time of each part of the step.
+        static readonly string[] partNames={"density","retire","spawn","plan","drive","publish"};
+        readonly long[] partBytes=new long[6];
+        readonly double[] partWorst=new double[6];
+        // The same, counting this thread only: other systems' threads do not show.
+        readonly long[] partMine=new long[6];
+        long markBytes,markTime,markMine;
+        int markCollections;
+        partial void Mark(int part){
+            if(!probing)return;
+            long bytes=System.GC.GetTotalMemory(false),time=System.Diagnostics.Stopwatch.GetTimestamp();
+            long mine=System.GC.GetAllocatedBytesForCurrentThread();
+            partMine[part]+=mine-markMine;markMine=mine;
+            partBytes[part]+=System.Math.Max(0,bytes-markBytes);
+            partWorst[part]=System.Math.Max(partWorst[part],(time-markTime)*1000.0/System.Diagnostics.Stopwatch.Frequency);
+            markBytes=bytes;markTime=time;
+        }
+        long tickBytes,tickBegan;
+        partial void TrafficTimed(){
+            tickBytes=probing?System.GC.GetTotalMemory(false):0;tickBegan=System.Diagnostics.Stopwatch.GetTimestamp();
+            if(probing){markMine=System.GC.GetAllocatedBytesForCurrentThread();markBytes=tickBytes;markTime=tickBegan;markCollections=System.GC.CollectionCount(0);}
+        }
+        partial void TrafficTimedEnd(){
+            double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-tickBegan)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            probeTicks++;probeTickSum+=ms;if(ms>probeTickMax&&probeTicks>60)probeTickMax=ms;
+            if(probing){
+                probeBytes+=System.Math.Max(0,System.GC.GetTotalMemory(false)-tickBytes);
+                if(ms>2)probeSlow++;
+                if(ms>10){
+                    probeVerySlow++;
+                    if(probeVerySlow<=12)Debug.Log($"AMHERST traffic probe slow tick {ms:F1} ms, collections {System.GC.CollectionCount(0)-markCollections}");
+                }
+            }
+        }
         double probeTickSum,probeTickMax;
         long probeTicks,probeBytes,probeSlow,probeVerySlow;
         bool probing;
@@ -118,7 +153,6 @@ namespace Amherst
         }
         // Put a person on the road ahead of a moving car, then take them away.
         // The people are published anew every frame, so the test's person goes in with them (FolkPublish).
-        Valley.Walker probeWalker;bool probeWalks;
         IEnumerator ProbeWalker(){
             Valley.RequestHour(12,true);
             yield return Settle(3);
@@ -284,3 +318,4 @@ namespace Amherst
         }
     }
 }
+#endif

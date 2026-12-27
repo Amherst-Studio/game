@@ -1,0 +1,15 @@
+@import url("Screens.uss");
+.card .title { height: 72px; font-size: 48px; }
+.card #help { left: 42px; top: 80px; height: 26px; color: var(--muted); font-size: var(--caption); }
+#bindings { position: absolute; left: 42px; top: 114px; width: 705px; height: 386px; }
+.binding { height: 40px; border-top-width: 1px; border-top-color: var(--rule); }
+.binding Label { left: 3px; height: 39px; font-size: var(--action); }
+.card .binding Button { top: 3px; left: 430px; width: 245px; height: 33px; font-size: 14px; }
+.card .binding Button.twice { background-color: rgb(158,54,23); }
+.card #keys-back, .card #cancel { left: 44px; top: 520px; width: 209px; }
+.card #standard { left: 270px; top: 520px; width: 287px; }
+#bindings .unity-scroller--vertical { width: 10px; border-width: 0; background-color: transparent; }
+#bindings .unity-scroller__low-button, #bindings .unity-scroller__high-button { display: none; }
+#bindings .unity-scroller--vertical > .unity-scroller__slider { margin: 0; left: 0; width: 10px; min-width: 10px; }
+#bindings .unity-base-slider__tracker { background-color: var(--slate); border-width: 0; }
+#bindings .unity-base-slider__dragger { left: 0; width: 10px; background-color: var(--mint); border-width: 0; border-radius: 0; }

@@ -8,7 +8,7 @@ using UnityEngine;
 
 // How smooth the game really runs.
 //   While somebody plays: one line per second in <persistent data>/rides/ (frame times, place, speed; stays on this
-//   computer, the last 12 rides are kept). Off with -norides18.
+//   computer, the last 12 rides are kept).
 //   -amherstTest -detail -rideTest 60 [-rideFile ride.csv]
 //   drives a recorded ride again, or without a file a tour through town as fast as the bends allow (up to 86 km/h).
 namespace Amherst
@@ -24,7 +24,6 @@ namespace Amherst
         void Ride18Frame(float seconds){
             if(ride18Off||testing||coop16ServerOn||page!=0||seconds<=0||seconds>5)return;
             if(ride18File==null)try{
-                if(Valley.Off("rides18")){ride18Off=true;return;}
                 string folder=Path.Combine(Application.persistentDataPath,"rides");Directory.CreateDirectory(folder);
                 var old=Directory.GetFiles(folder,"ride-*.csv");Array.Sort(old,StringComparer.Ordinal);
                 for(int i=0;i<old.Length-11;i++)File.Delete(old[i]);
@@ -125,6 +124,7 @@ namespace Amherst
             }catch(Exception e){driveOff=true;Debug.LogWarning("AMHERST drive recorder off: "+e.Message);}
         }
 
+#if AMHERST_TESTS
         IEnumerator Ride18Test(){
             Directory.CreateDirectory(TestFolder);
             mute=true;Gfx15Uncap();Gfx15Target();
@@ -198,5 +198,6 @@ namespace Amherst
             for(int i=0;i<14;i++)top.Append(FormattableString.Invariant($" {parts[i].name} {parts[i].ms:F2},"));
             Debug.Log(top.ToString());
         }
+#endif
     }
 }

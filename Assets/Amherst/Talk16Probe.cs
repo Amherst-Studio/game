@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -450,7 +451,7 @@ namespace Amherst
                         bool readyToMeasure = false;
 
                         // Hold the camera using Valley.Cam's real FOV so the speaker sits at ~6% or ~94%
-                        // of the screen width, wait for LateHooks and OnGUI to draw at that pose, then measure.
+                        // of the screen width, wait for LateHooks and the display to draw at that pose, then measure.
                         for (int f = 0; f < 10; f++)
                         {
                             if (!host.Active) break;
@@ -596,3 +597,4 @@ namespace Amherst
         }
     }
 }
+#endif

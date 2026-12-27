@@ -22,6 +22,7 @@ namespace Amherst
             finally{player=map;heading=bearing;}
         }
 
+#if AMHERST_TESTS
         // Where Unity reports a wheel, measured from the physics pose and from the smoothed Transform,
         // and where the drawn wheel sits on the drawn car. On an even road all but the springs stands still.
         readonly List<Vector3>[] wheel19={new List<Vector3>(),new List<Vector3>(),new List<Vector3>()};
@@ -87,5 +88,6 @@ namespace Amherst
             bool still=Wheel19Report();
             Debug.Log("AMHERST shake "+(road.Count>300&&At(road,.95f)<4&&At(eye,.95f)<6&&still?"PASS":"FAIL")+" even motion");
         }
+#endif
     }
 }
