@@ -12,6 +12,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | Improve graphics and lighting, add upscalers and frame generation | Claude-Code | `Assets/Amherst/Gfx15*.cs`, `Assets/Amherst/Light14*.cs`, `Assets/Amherst/Lighting.cs`, `Assets/ValleyHDRP.asset`, `Packages/manifest.json`, `Packages/packages-lock.json`, `Assets/Editor/BuildWindows.cs` | In progress |
 | Replace all people and their movement with MetaHumans | Claude-Code | `Assets/Amherst/Folk*`, `Assets/Amherst/People20*`, `Assets/Amherst/Townsfolk.cs`, `Assets/Amherst/Travelers.cs`, `Assets/Amherst/StreetLife.cs`, `Assets/Amherst/Homecoming.cs`, `Assets/Folk9*`, `Assets/Afterhours*`, `Assets/MetaHumans*`, `Assets/Resources/Folk9*`, `Assets/Resources/People20*`, `Assets/Resources/Afterhours/People*`, `Packages/manifest.json`, `PEOPLE.md`, `LICENSE-UnrealEngine.md` | In progress |
 | Build and test the game on Windows | Claude-Code | `Assets/Editor/BuildWindows.cs`, `Assets/Editor/BuildAmherst.cs`, `scripts/windows-*` | In progress |
+| Woods shelter rebuild game (owner, Dec 27) | Claude-Code | `Assets/Amherst/Shelter28*.cs`, `Assets/Shelter28*`, `Assets/Amherst/Homecoming.cs`, `Assets/Amherst/NeighborhoodHooks.cs`, `Assets/Amherst/UI/Resources/Hud.uxml`, `Assets/Amherst/Move10.cs`, `Assets/Amherst/SolidWorld.cs`, `Assets/Amherst/Coop16*.cs`, `Assets/Amherst/Grass9.cs`, `Assets/Amherst/Fabric.cs`, `Assets/Amherst/Street13*.cs` | In progress |
 
 ## Codex
 
