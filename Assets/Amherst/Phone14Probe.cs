@@ -324,13 +324,19 @@ namespace Amherst
             yield return Key14(Key.Enter);
         }
         // How far the knuckles are from the rim of the steering wheel.
-        float gripWorst14,gripTurn14;
+        float gripWorst14,gripTurn14,sillWorst14;
+        int gripSamples14;
         void Grip14(){
             if(driver14==null||rideCar14==null||driverSeat14==null||!driverSeat14.gameObject.activeSelf||rideCar14.crash8!=0)return;
             var pose=CarPose14(rideCar14);var hub=pose.MultiplyPoint3x4(body14.wheel);
             var axis=pose.rotation*Quaternion.Euler(body14.wheelTilt,0,0)*Vector3.forward;
             gripTurn14=Mathf.Max(gripTurn14,Mathf.Abs(wheelTurn14));
-            for(int s=0;s<2;s++){
+            gripSamples14++;
+            if(driverId14==Danny14){
+                var wrist=pose.inverse.MultiplyPoint3x4(driver14.left.wrist.position);
+                sillWorst14=Mathf.Max(sillWorst14,Vector3.Distance(wrist,Sill14));
+            }
+            for(int s=driverId14==Danny14?1:0;s<2;s++){
                 var side=s==0?driver14.left:driver14.right;
                 var at=(side.digits[2,0].position+side.digits[2,1].position)*.5f-hub;
                 float along=Vector3.Dot(at,axis),out14=(at-axis*along).magnitude-body14.wheelSize;
@@ -391,14 +397,22 @@ namespace Amherst
             yield return Fetched14();
             if(ride14.state!=Ride14.Waiting)yield break;
             yield return GetIn14();
-            float began=Time.time;gripWorst14=0;gripTurn14=0;
+            float began=Time.time;gripWorst14=gripTurn14=sillWorst14=0;gripSamples14=0;
+            if(friend14.id==Danny27Id&&friend14.drives.driver==-1){
+                var original=people20.source.hero.prefab.GetComponent<People20Rig>();
+                Check14("the Highlander has its own driver",Danny27Prefab()&&driverId14==Danny14&&driver14!=null&&
+                    driver14.person.skin.sharedMesh==Danny27Prefab().GetComponent<People20Rig>().skin.sharedMesh&&
+                    driver14.person.skin.sharedMesh!=original.skin.sharedMesh);
+            }
             float told=0,least=Mathf.Infinity;
             yield return Wait14(()=>{
                 Grip14();
                 if(Time.time-told>30&&rideCar14!=null){told=Time.time;least=Mathf.Min(least,remain14);Debug.Log(FormattableString.Invariant($"AMHERST phone14 {name}: after {Time.time-began:F0} s at {rideCar14.lane.x:F0},{rideCar14.lane.y:F0}, {remain14:F0} m of way left, {Vector2.Distance(rideCar14.lane,goal):F0} m from the pin, {rideCar14.speed:F1} m/s, still for {block14:F1} s, {rideCar14.road.name}{(block14>.5f?" "+passWhy14:"")}"));}
                 return ride14.state!=Ride14.Riding;
             },320);
-            Check14("the friend's hands stay on the turning wheel",driver14!=null&&gripWorst14<.07f,"at most "+F14(gripWorst14*100)+" cm off the rim, wheel turned up to "+F14(gripTurn14)+" degrees");
+            if(driverId14==Danny14)
+                Check14("left wrist rests on the window sill",gripSamples14>0&&sillWorst14<.04f,F14(sillWorst14*100)+" cm from target");
+            Check14(driverId14==Danny14?"right hand stays on the turning wheel":"the friend's hands stay on the turning wheel",gripSamples14>0&&gripWorst14<.07f,"at most "+F14(gripWorst14*100)+" cm off the rim, wheel turned up to "+F14(gripTurn14)+" degrees");
             float d=rideCar14!=null?Vector2.Distance(rideCar14.lane,goal):-1;
             Check14("it reaches the pin",ride14.state==Ride14.Arriving&&d<75,$"{ride14.state}, {F14(d)} m from the pin after {Time.time-began:F0} s"+(doubled14?", stands in the lane":""));
             yield return GetOut14();
@@ -710,6 +724,18 @@ namespace Amherst
                 yield return GetIn14();yield return Still14(50);yield return Photo14(tag+"13-seat-kerb");
                 yield return Wait14(()=>!pending14&&s14>90&&c.speed>6,60);toastUntil=0;Speak14(L=>L.quiet);yield return Still14(12);yield return Photo14(tag+"14-seat");
                 heading-=1.05f;yield return Still14(6);yield return Photo14(tag+"15-seat-left");
+                if(driverId14==Danny14){
+                    yield return Wait14(()=>glance14<.02f,5);
+                    float savedLook=look14;
+                    heading+=-1.21f-look14;
+                    yield return Still14(5);
+                    // Photo mode freezes the world, so aim first.
+                    cleanFrame=true;
+                    try{yield return Photo14(tag+"15-danny");}
+                    finally{cleanFrame=false;}
+                    heading+=savedLook-look14;
+                    yield return null;
+                }
                 heading+=1.05f+1.2f;yield return Still14(6);if(night==0)yield return Photo14(tag+"16-seat-right");
                 heading-=1.2f;rear14=true;yield return Still14(10);yield return Photo14(tag+"17-back-seat");
                 if(night==0){yield return Wait14(()=>Mathf.Abs(wheelTurn14)>28,90);yield return Photo14(tag+"24-back-seat-bend");}
