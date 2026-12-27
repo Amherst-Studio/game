@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UIElements;
 using System.Collections.Generic;
 using static Amherst.WorldData;
 
@@ -106,25 +107,30 @@ namespace Amherst
             if(Button("BACK TO TOWN",new Rect(left+695,top+516,203,45)))page=0;
         }
         void PauseMenu(){
-            Fill(0,0,W,H,Glass);
-            float left=(W-788)/2,top=(H-594)/2;
-            Fill(left,top,788,594,Ink);
-            Text("Amherst",left+42,top+8,440,95,65,Gold,script);
-            Right(Pad16.Text("PAUSED   /   ESC TO RESUME"),left+354,top+40,393,37,17,Muted,bold);
             var keys=new[]{"W A S D   /   ARROWS","SPACE   /   SHIFT","F   /   G","DRAG   /   Q E","M   /   J","P   /   C","R   /   T   /   Y",live14?"O   /   V   /   F3":"V   /   F3","TAB   /   N   /   B   /   K"};
             var labels=new[]{"Drive or walk","Brake or jump / run","Get in or out / toggle guided ride","Look around / turn on foot / E horn","Map / journal","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / traveler / car / paint"};
+            var shortcuts=i2Root.Q("shortcuts");
             for(int i=0;i<keys.Length;i++){
-                float y=top+101+i*41;
-                Fill(left+42,y,705,1,new Color(.4f,.5f,.6f,.27f));
-                Text(keys[i],left+45,y,288,41,17,Mint,bold);
-                Text(labels[i],left+333,y,418,41,20,Milk);
+                var row=new VisualElement();
+                row.AddToClassList("shortcut");
+                var key=new Label(keys[i]);
+                key.AddToClassList("key");
+                row.Add(key);
+                row.Add(new Label(labels[i]));
+                shortcuts.Add(row);
             }
-            if(Button("RESUME",new Rect(left+44,top+485,209,48),true))page=0;
-            if(Button("JOURNAL",new Rect(left+270,top+485,235,48)))page=2;
-            if(Button("SAVE AND QUIT",new Rect(left+522,top+485,223,48))){Save();Application.Quit();}
-            PauseHooks(new Rect(left,top,788,594));Coop16PauseButton(new Rect(left,top,788,594));
-            Center("© OpenStreetMap contributors   /   ODbL     •     Elevation USGS 3DEP     •     Sky and materials Poly Haven",left+18,top+539,752,24,13,Muted);
-            Center("People   Microsoft Rocketbox     •     Cars   vicent091036, Eric Chadwick and vinish.dev    /    CC BY 4.0",left+18,top+561,752,23,12,Muted);
+            i2Root.Q<Label>("sources").text="© OpenStreetMap contributors   /   ODbL     •     Elevation USGS 3DEP     •     Sky and materials Poly Haven";
+            i2Root.Q<Label>("models").text="People   Microsoft Rocketbox     •     Cars   vicent091036, Eric Chadwick and vinish.dev    /    CC BY 4.0";
+            I2Bind("journal",()=>page=2);
+            I2Bind("quit",()=>{Save();Application.Quit();});
+            var coop=I2Bind("coop-link",()=>Coop16Open(),!Valley.Off("coop"));
+            coop.text=coop16On?"PLAYERS":"PLAY TOGETHER";
+            coop.EnableInClassList("primary",coop16On);
+            bool active=valleyOn&&On(Valley.Sys.Missions)&&missions13!=null&&missions13.State!=Amherst.Activities.State.Idle;
+            I2Bind("leave",()=>{missions13.Quit();Missions13Drain();page=0;},active);
+            I2Bind("controls",()=>Pad16.Host.pad16Settings=true,Pad16.On);
+            PlayPause(default);
+            I2Bind("resume",()=>page=0).Focus();
         }
     }
 }
