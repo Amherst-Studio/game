@@ -51,7 +51,7 @@ namespace Amherst
             try{
                 foreach(var skin in rig.body.GetComponentsInChildren<SkinnedMeshRenderer>()){
                     if(skin==rig.person.mid)continue;
-                    skin.BakeMesh(mesh,false);
+                    skin.BakeMesh(mesh,true);          // the imported renderer is scaled by 100
                     foreach(var v in mesh.vertices){
                         float d=Vector3.Dot(skin.transform.TransformPoint(v)-origin,up);
                         high=Mathf.Max(high,d);
