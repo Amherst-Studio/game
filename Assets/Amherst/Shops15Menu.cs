@@ -22,6 +22,7 @@ namespace Amherst
             shops15Kind=place.kind;
             shops15HourPick=Mathf.Clamp(Mathf.RoundToInt(Valley.Hour)+1,0,23);
             var root=i3Shop.Root;
+            I3Menu.Show(root.Q("tune"),false);I3Menu.Show(root.Q("sales"),false);
             root.Q<Label>("place").text=rooms19Title??place.name;
             root.Q("shade").EnableInClassList("preview",shops15Kind==Shops15Places.Look);
             I3Menu.Show(root.Q("food"),shops15Kind==Shops15Places.Food);
@@ -37,7 +38,10 @@ namespace Amherst
             {
                 case Shops15Places.Food: Shops15FoodMenu();break;
                 case Shops15Places.Look: Shops15LookMenu();break;
-                case Shops15Places.Garage: Shops15GarageMenu();break;
+                case Shops15Places.Garage: Shops15GarageMenu();
+                    try{Upgrades20Menu(place.name==Homecoming.Tuning20Name);}
+                    catch(System.Exception e){Debug.LogException(e);Valley.Disable(Upgrades20.Fault,e.Message);}
+                    break;
                 case Shops15Places.Home: Shops15HomeMenu();break;
                 case Shops15Places.Bank: Shops15BankMenu();break;
             }
@@ -364,10 +368,7 @@ namespace Amherst
             var body=shops15Game.Shops15BodyPaint();
             if(body!=null)
             {
-                body.SetColor(Shops15Base,Shops15Places.Paint[shops15Paint]);
-                // Matte has no clear coat; metallic is a little metal under it.
-                body.SetFloat(Shops15Coat,shops15Finish==0?0:1);
-                body.SetFloat(Shops15Smooth,shops15Finish==0?.3f:.5f);body.SetFloat(Shops15Metal,shops15Finish==2?.25f:0);
+                Shops15Spray(body,shops15Paint,shops15Finish);
             }
             var glass=shops15Game.I3Windshield;
             if(glass!=null&&shops15Glass>0)
@@ -394,6 +395,18 @@ namespace Amherst
                     if(mat!=null&&mat.HasProperty(Shops15Base))mat.SetColor(Shops15Base,wheel);
                 }
             }
+        }
+
+        static void Shops15Spray(Material body,int paint,int finish){
+            body.SetColor(Shops15Base,Shops15Places.Paint[paint]);
+            // Matte has no clear coat; metallic is a little metal under it.
+            body.SetFloat(Shops15Coat,finish==0?0:1);
+            body.SetFloat(Shops15Smooth,finish==0?.3f:.5f);body.SetFloat(Shops15Metal,finish==2?.25f:0);
+        }
+        // One's own respray as co-op sends it (0: none), and put on a friend's car.
+        internal static int Shops15PaintCode=>shops15Live!=null&&shops15Live.shops15Painted?1+shops15Live.shops15Paint+Shops15Places.Paints*shops15Live.shops15Finish:0;
+        internal static void Shops15PaintOn(Material body,int code){
+            if(code>0)Shops15Spray(body,(code-1)%Shops15Places.Paints,(code-1)/Shops15Places.Paints);
         }
 
         void Shops15TintGlass(Material glass)
