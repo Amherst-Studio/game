@@ -93,6 +93,7 @@
 .i5a-field:focus .unity-text-field__input, .i5a-field .unity-text-field__input:focus {
     background-color: rgb(51,74,84); border-width: 2px; border-color: var(--mint);
 }
+.i5a-key-overlay { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .i5a-keys {
     position: absolute; width: 640px; height: 260px; bottom: 20px;
     left: 50%; margin-left: -320px; background-color: var(--ink);

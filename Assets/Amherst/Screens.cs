@@ -23,6 +23,7 @@ namespace Amherst
             internal readonly string asset;
             internal readonly System.Action open,refresh;
             internal UIDocument document;
+            internal StyleSheet style;
             internal bool missing;
             internal I5aScreen(string asset,System.Action open,System.Action refresh=null){
                 this.asset=asset;this.open=open;this.refresh=refresh;
@@ -44,8 +45,8 @@ namespace Amherst
                 var panel=Resources.Load<PanelSettings>("AmherstPanel");
                 var layout=Resources.Load<VisualTreeAsset>(screen.asset);
                 bool own=screen.asset!="AmherstMenus";
-                var style=own?Resources.Load<StyleSheet>(screen.asset):null;
-                if(!panel||!panel.themeStyleSheet||!layout||!normal||!bold||!script||(own&&!style)){
+                screen.style=own?Resources.Load<StyleSheet>(screen.asset):null;
+                if(!panel||!panel.themeStyleSheet||!layout||!normal||!bold||!script||(own&&!screen.style)){
                     Debug.LogError("Missing Amherst panel, theme, layout, styles or fonts for "+screen.asset+". Check UI/Resources.");
                     screen.missing=true;
                     return false;
@@ -62,7 +63,7 @@ namespace Amherst
             i2Document=screen.document;
             i2Document.gameObject.SetActive(true);
             i2Root=i2Document.rootVisualElement;
-            if(screen.asset!="AmherstMenus")i2Root.styleSheets.Add(Resources.Load<StyleSheet>(screen.asset));
+            if(screen.style)i2Root.styleSheets.Add(screen.style);
             return true;
         }
 
@@ -72,6 +73,10 @@ namespace Amherst
             if(next==Gfx15Page&&!I2GraphicsAvailable)next=page=0;
             bool settings=Pad16.On&&Pad16.Host.pad16Settings;
             if(settings||Pad16.Lost)next=0;
+
+            // Reuse the sampled map axes (including dead zone, response and handedness)
+            // for zoom and pin only. Toolkit owns navigation and submit.
+            if(next==1&&i2Page==1&&i5aEditing==null)Pad16.Map(this);
 
             // Pad16 has already handled Back in Update. Its IMGUI controls entry
             // must not also handle a submit directed to a Toolkit button.
@@ -159,16 +164,19 @@ namespace Amherst
                     i5aKeyboard[Mathf.Min(row*10+col,i5aKeyboard.childCount-1)].Focus();
                     ev.StopPropagation();
                 });
-                i2Root.Add(i5aKeyboard);
+                var overlay=new VisualElement();
+                overlay.AddToClassList("i5a-key-overlay");
+                overlay.Add(i5aKeyboard);
+                i2Root.Add(overlay);
             }
-            I5aShow(i5aKeyboard,true);
+            I5aShow(i5aKeyboard.parent,true);
             i5aKeyboard[0].Focus();
         }
         void I5aKey(string key){
             var field=i5aEditing;
             if(field==null)return;
             if(key=="OK"){
-                I5aShow(i5aKeyboard,false);
+                I5aShow(i5aKeyboard.parent,false);
                 i5aEditing=null;
                 field.Focus();
                 return;

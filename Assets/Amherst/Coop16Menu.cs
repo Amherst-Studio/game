@@ -83,12 +83,14 @@ namespace Amherst
             i5aHostAddress=i2Root.Q<Label>("host-address");
             i5aHostCode=i2Root.Q<Label>("host-code");
             i5aJoined=i2Root.Q<Label>("joined");
+            i5aJoined.enableRichText=false;
             i5aJoining=i2Root.Q<Label>("joining");
             i5aEmpty=i2Root.Q<Label>("empty");
             I2Bind("host",()=>{Coop16Keep();Coop16Host(Net16Session.DefaultPort);});
             i5aSearch=I2Bind("search",()=>{Coop16Keep();Coop16Search();});
             I2Bind("join",()=>{Coop16Keep();Coop16JoinTyped();});
             i5aStop=I2Bind("stop",()=>{
+                if(coop16==null)return;
                 var state=coop16.State;
                 Coop16Stop();
                 if(state==Net16State.Joined)Coop16Say("You left the game");
@@ -102,7 +104,7 @@ namespace Amherst
                 row.AddToClassList("peer");
                 row.Add(new VisualElement());
                 row[0].AddToClassList("swatch");
-                row.Add(new Label());
+                row.Add(new Label{enableRichText=false});
                 row.Add(new Label());
                 row[2].AddToClassList("ping");
                 row.Add(new UiButton(()=>coop16.Kick(i5aPeerIds[slot])){text="KICK"});
@@ -110,7 +112,7 @@ namespace Amherst
                 if(i>=4)continue;
                 var found=new VisualElement();
                 found.AddToClassList("session");
-                found.Add(new Label());
+                found.Add(new Label{enableRichText=false});
                 found.Add(new UiButton(()=>I5aJoinFound(slot)){text="JOIN"});
                 i5aFound.Add(found);
             }
@@ -131,6 +133,9 @@ namespace Amherst
             var state=coop16==null?Net16State.Off:coop16.State;
             bool host=state==Net16State.Hosting,joined=state==Net16State.Joined,joining=state==Net16State.Joining;
             bool lobby=!host&&!joined&&!joining,searching=state==Net16State.Searching;
+            if(!lobby&&i5aEditing!=null)I5aKey("OK");
+            if(i5aLobby.style.display.keyword!=StyleKeyword.Null&&
+                (i5aLobby.style.display.value==DisplayStyle.Flex)!=lobby)i5aBack.Focus();
             I5aShow(i5aLobby,lobby);
             I5aShow(i5aHosting,host);
             I5aShow(i5aJoined,joined);

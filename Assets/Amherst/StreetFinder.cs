@@ -261,6 +261,9 @@ namespace Amherst
             i5aFinder.maxLength=64;
             i5aFinder.SetValueWithoutNotify(query);
             i5aFinder.RegisterCallback<FocusInEvent>(_=>typing=true);
+            i5aFinder.RegisterCallback<FocusOutEvent>(_=>{
+                if(i5aEditing==null&&query.Length==0)typing=false;
+            });
             i5aFinder.RegisterValueChangedCallback(ev=>{
                 typing=true;
                 query=ev.newValue;
@@ -280,11 +283,12 @@ namespace Amherst
             }
         }
         void I5aFinderUpdate(float height){
-            if(!typing&&(query.Length!=0||i5aFinder.value.Length!=0||i5aEditing!=null)){
+            if(!typing&&(query.Length!=0||!string.IsNullOrEmpty(i5aFinder.value)||i5aEditing!=null||i5aFinder.ClassListContains("writing"))){
                 CloseSearch();
                 if(i5aEditing!=null)I5aKey("OK");
                 i5aFinder.SetValueWithoutNotify("");
-                i5aRouteButton.Focus();
+                if(i5aFinder.panel.focusController.focusedElement is VisualElement focus&&
+                    (focus==i5aFinder||i5aFinder.Contains(focus)||focus==i5aClear||i5aResults.Contains(focus)))i5aRouteButton.Focus();
                 typing=false;
             }
             I5aShow(i5aPrompt,!typing);

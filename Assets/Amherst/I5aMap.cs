@@ -13,7 +13,7 @@ namespace Amherst
         Label i5aMapHint,i5aInstructions,i5aArea,i5aDestination,i5aNote;
         UiButton i5aRouteButton;
         Valley.MapView i5aView;
-        Vector2 i5aLastPlayer,i5aDrag;
+        Vector2 i5aLastPlayer,i5aDrag,i5aLastCursor;
         List<Vector2> i5aLastPreview,i5aLastMission;
         int i5aMarkCount;
         bool i5aMapMissing;
@@ -76,6 +76,14 @@ namespace Amherst
                 pin=previewPin;Navigate(selection);GuidedRide();page=0;
             });
             i5aRouteButton.Focus();
+            i5aLastCursor=Pad16.On?Pad16.Host.pad16Focus.Pad16Cursor:default;
+            // Stick drives the cursor. Keep directional focus moves for the D-pad.
+            i2Root.RegisterCallback<NavigationMoveEvent>(ev=>{
+                if(!Pad16.UsingPad||i5aEditing!=null)return;
+                var host=Pad16.Host;
+                if(Actions.Vector(host.pad16Southpaw?Cmd.Look:Cmd.Move).magnitude>host.pad16Dead)
+                    ev.StopPropagation();
+            },TrickleDown.TrickleDown);
         }
 
         void I5aMapUpdate(){
@@ -88,13 +96,13 @@ namespace Amherst
                 Vector2 cursor=Pad16.Host.pad16Focus.Pad16Cursor;
                 i5aCursor.style.left=cursor.x-7;
                 i5aCursor.style.top=cursor.y-7;
-                float Trigger(Cmd cmd)=>Mathf.Clamp01((Actions.Axis(cmd)-.06f)/.94f);
-                float wheel=Trigger(Cmd.Gas)-Trigger(Cmd.Brake);
-                float stick=Actions.Vector(Pad16.Host.pad16Southpaw?Cmd.Move:Cmd.Look).y;
-                if(Mathf.Abs(stick)>.4f)wheel=-Mathf.Sign(stick);
-                if(Mathf.Abs(wheel)>.05f)Pad16ZoomBy(wheel);
-                var point=cursor-new Vector2(383,0);
-                if(Actions.Tap(Cmd.Pin)&&i5aViewport.contentRect.Contains(point))Pad16PinAt(mapCenter+(point-size*.5f)/zoom);
+                if(cursor!=i5aLastCursor){
+                    i5aLastCursor=cursor;
+                    var hit=i2Root.panel.Pick(i2Root.LocalToWorld(cursor));
+                    var button=hit as UiButton??hit?.GetFirstAncestorOfType<UiButton>();
+                    if(button!=null&&button.focusable)button.Focus();
+                    else if(i5aFinder.worldBound.Contains(i2Root.LocalToWorld(cursor)))i5aFinder.Focus();
+                }
             }
             I5aFinderUpdate(size.y);
             I5aText(i5aMapHint,Pad16.Text("M   CLOSE"));
