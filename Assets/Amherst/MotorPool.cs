@@ -22,7 +22,7 @@ namespace Amherst {
         static readonly Vector3 coupeColumn=new Vector3(-.346f,.800f,.526f);
         static readonly Vector3 columnAxis=Quaternion.Euler(20,0,0)*Vector3.forward;
         static Vector3 Original(int i)=>new Vector3((i%2==0?1:-1)*.975f,.3837f,i<2?1.4857f:-1.313f);
-        static readonly string[] finishes={"bf211d","1c4265","d0cfc7","414144","e5a12b","375948"};
+        static readonly string[] finishes={"9e1218","1c4265","d0cfc7","414144","e5a12b","375948"};
         static readonly string[] paintNames={"Garnet","Midnight blue","Pearl","Graphite","Amber","Pine"};
         float CabinSteer=>-Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
         void TravelerCabin(out Vector3 pelvis,out Vector3 wheel,out float radius,out float scale){
