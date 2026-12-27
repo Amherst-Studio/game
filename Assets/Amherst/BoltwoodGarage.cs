@@ -11,6 +11,12 @@ namespace Amherst {
     // The retaining walls start north of the ramp. Test the segment, since
     // both endpoints of a long step can be clear of the same wall.
     internal static class BoltwoodApproach {
+        // The apron and ramp meet at grade. A parked car can straddle their
+        // seam, unlike a car on the lower floor directly below the plaza.
+        internal static bool AcrossMouth(BoltwoodSupport.Level a,BoltwoodSupport.Level b)=>
+            (a==BoltwoodSupport.Level.Upper&&b==BoltwoodSupport.Level.Ramp)||
+            (b==BoltwoodSupport.Level.Upper&&a==BoltwoodSupport.Level.Ramp);
+
         static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
         internal static bool Clear(float x0,float s0,float x1,float s1,bool outside,
                                    float left,float right,float north,float toe){
