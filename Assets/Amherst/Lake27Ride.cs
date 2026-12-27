@@ -18,7 +18,7 @@ namespace Amherst
         // Read and written by the probe.
         internal bool lake27Scripted;internal float lake27Gas,lake27Way;
         internal bool Lake27Riding=>lake27Riding;
-        internal bool Lake27Mounted=>TriumphRiding||lake27Riding;     // on the motorcycle or in the boat: not on their own feet
+        internal bool Lake27Mounted=>TriumphRiding||Bike29Riding||lake27Riding;     // on the motorcycle, the bicycle or in the boat: not on their own feet
         internal bool Lake27Door()=>lake27Claim;
         internal float Lake27Rpm=>Lake27Boat.Live!=null?Lake27Boat.Live.hull.Rpm:0;
         internal float Lake27Speed=>Lake27Boat.Live!=null?Lake27Boat.Live.hull.Speed:0;
@@ -35,7 +35,7 @@ namespace Amherst
         }
         // On foot or swimming, beside the boat, and nearer to it than to the car.
         bool Lake27Beside(Lake27Boat boat){
-            if(!walking||lake27Riding||TriumphRiding||rooms19Room!=null||aboard14||Coop16Riding||Move10Limp||BoltwoodBelow)return false;
+            if(!walking||Lake27Mounted||rooms19Room!=null||aboard14||Coop16Riding||Move10Limp||BoltwoodBelow)return false;
             var at=TriumphMap(boat.body.position);var f=TriumphMap(boat.body.rotation*Vector3.forward).normalized;
             float gap=TriumphGap(player,at,f,1.45f,4.2f);
             if(gap>Lake27Grasp||boat.Over>0)return false;

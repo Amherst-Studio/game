@@ -224,6 +224,7 @@ namespace Amherst
         }
         void FixedUpdate(){
             if(!ready||coop16ServerOn||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
+            Bike29Fixed();
             p1Driving=motoring;
             if(p1Driving)P1Forces(p1Gas.Take(),p1Turn.Take(),p1Hand.Take()!=0);
             else if(P1LooseBodies()){

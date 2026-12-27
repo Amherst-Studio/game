@@ -110,6 +110,7 @@ namespace Amherst
             if(coop16On)for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];
                 if(g==null||!g.here||!g.heard||id==Coop16Me||(g.flags&(F16Walking|F16Riding))!=0)continue;
+                if(Bike29Peer(g))continue;
                 var peer=new Valley.Car{id=-2-id,map=g.map,speed=g.speed,heading=g.heading};
                 townAudio.Traffic(peer,dt,PeerVehicle23(g),(g.flags&F16Horn)!=0);
             }
