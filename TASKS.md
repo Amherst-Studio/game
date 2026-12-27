@@ -8,7 +8,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| The Echo encounter (#44) | Claude-Code | `Assets/Amherst/Echo17*.cs` | Review |
 | Gangs and bikers (#150) | Claude-Code | `Assets/Amherst/Factions28*.cs`, `Assets/Resources/Factions28/*` | In progress |
 | Heists (#151) | Claude-Code | `Assets/Amherst/Heist29.cs` | In progress |
 | DualSense support and button pictures (#152) | Claude-Code | `Assets/Amherst/Pad16*.cs`, `Assets/Amherst/Input/PadGlyph.cs` | In progress |
@@ -17,6 +16,9 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | Everything playable with friends (#155) | Claude-Code | `Assets/Amherst/Coop16*.cs`, `Assets/Amherst/Net16*.cs`, `Server/*` | In progress |
 | Shorter hero and townspeople (#156) | Claude-Code | `Assets/Amherst/Stature27.cs`, `Assets/Resources/People20/*` | In progress |
 | A living town: accidents, arguments, road rage (#157) | Claude-Code | `Assets/Amherst/Life21*.cs`, `Assets/Amherst/Rage27*.cs` | In progress |
+| More weapons to find around the map (#162) | Claude-Code | — | In progress |
+| Rally: course on the minimap, faster dirt (rally wishes, #149) | Claude-Code | `Assets/Amherst/Dirt29*.cs`, `Assets/Amherst/Live23*.cs` | In progress |
+| Bicycle for the locked mission (workspace#149) | Claude-Code | `Assets/Amherst/Bike*.cs` | In progress |
 
 ## Codex
 
