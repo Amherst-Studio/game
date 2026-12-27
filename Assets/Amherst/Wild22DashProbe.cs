@@ -69,7 +69,7 @@ namespace Amherst
                 float ahead = Vector2.Dot(at - player, Direction(heading));
                 var lane = data.Nearest(tile, at);
                 bool inRoad = lane.distance < lane.width;
-                if (inRoad && result[0] == 0) { result[0] = 1; result[1] = ahead / Mathf.Max(1, speed); }
+                if (inRoad && result[0] == 0) { result[0] = 1; result[1] = ahead / pace; }
                 if (inRoad && b.down <= 0 && b.speed < 1) result[3] += Valley.Dt;
                 result[4] = Mathf.Max(result[4], b.speed);
                 if (doe.state == WildState22.Moving) seen += Valley.Dt;
@@ -118,7 +118,8 @@ namespace Amherst
                     var g = cell.groups[6];
                     if (g.count == 0 || !g.site.crossing) continue;
                     sites++; deer += g.count; if (g.daring) day++;
-                    if (kept < good.Length && hop == 0) { good[kept++] = g.site.a; }
+                    if (kept < good.Length && hop == 0) { // From the trees behind it: whoever stands beside a deer only sees it run.
+                        good[kept++] = g.site.a - (g.site.b - g.site.a).normalized * 55; }
                 }
             }
             Debug.Log($"AMHERST dash22 {places} places (432 m square each): {sites} crossings, {deer} deer, {day} also by day");

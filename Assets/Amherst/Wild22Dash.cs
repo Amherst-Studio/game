@@ -55,7 +55,8 @@ namespace Amherst
             }
             // Too slow to matter, or already too close: the usual flight.
             float reach = .16f + WildReach22(length, n.across);
-            if (n.pace < 6 || n.eta < reach - .25f) { g.mind = WildMind22.Stay; return false; }
+            if (n.eta < reach - .25f) { g.mind = WildMind22.Stay; return false; }
+            if (n.pace < 6) return n.eta > 2.5f;     // a car still picking up speed: wait and see
             if (n.eta > reach + g.margin) return true;
             go = true;
             wildDashNext22 = time + WildDashWait22;
