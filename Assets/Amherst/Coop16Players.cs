@@ -306,7 +306,7 @@ namespace Amherst
             }
             bool show=near&&(g.map-player).sqrMagnitude<170*170;
             if(rig.body.gameObject.activeSelf!=show)rig.body.gameObject.SetActive(show);
-            if(!show)return;
+            if(!show){Shelter28Guest(g,null);return;}
             rig.body.localScale=Vector3.one;
             if(seated){
                 g.seatClock=Mathf.Repeat(g.seatClock+dt,rig.seat.duration);
@@ -316,6 +316,7 @@ namespace Amherst
                 rig.body.SetPositionAndRotation(at,facing);
                 rig.seat.Apply(g.seatClock/rig.seat.duration,1,.32f);
                 rig.body.position+=at+facing*seat-rig.pelvis.position;
+                Shelter28Guest(g,null);
                 return;
             }
             rig.body.SetPositionAndRotation(at,facing);
@@ -335,6 +336,7 @@ namespace Amherst
                 else g.slashClock=0;
                 Knife20DrawInRig(coop16KnifeProps,rig,slash,g.slashClock/Knife20SlashTime,false);
             }
+            Shelter28Guest(g,(g.flags&F16Down)==0?rig:null);
             if((g.flags&F16Down)!=0){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
         }
         // ------------------------------------------------------------ riding along

@@ -39,7 +39,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -73,6 +73,8 @@ namespace Amherst
                 for(int i=0;i<solid8ParkedCount&&m10Count<m10Near.Length-m10Mobile.Length;i++)
                     if((solid8Parked[i].c-p).sqrMagnitude<(reach+4)*(reach+4))m10Near[m10Count++]=solid8Parked[i];
             }
+            // The woods shelter's standing posts and walls: the map's own shapes know nothing of it.
+            Shelter28Gather(p,reach);
             // The probe's own wall, where the town offers none of the height asked for.
             if(m10HasBlock&&m10Count<m10Near.Length)m10Near[m10Count++]=m10Block;
             // The player's own car, and cars on the road.

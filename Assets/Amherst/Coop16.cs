@@ -146,6 +146,7 @@ namespace Amherst
             if(!s.Search(Net16Session.DefaultPort,Coop16Hash(),out string error)){coop16Why="Could not look: "+error;Coop16Stop();}
         }
         void Coop16Begin(bool client){
+            if(client)Shelter28Join();        // while this game is still one's own
             coop16On=true;coop16Client=client;coop16Why="";
             Coop16Awake();
             coop16SendClock=0;coop16Tick=0;
@@ -230,6 +231,7 @@ namespace Amherst
                 if(coop16Lost)Coop16Awake();        // else the game stands still before it has called
                 return;
             }
+            Shelter28Left(id);
             if(coop16ServerOn)Coop16ServerLeft(id,why);
             var g=coop16Guests[id];
             Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));

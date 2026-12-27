@@ -32,19 +32,25 @@ namespace Amherst {
             go.name=name;go.SetActive(true);
             return go;
         }
-        // Lays a model with its longest side along 'along', its middle at 'at'. The pivot of the models is not assumed.
-        static void Shelter28Lay(GameObject go,Vector3 at,Vector3 along){
-            if(!go)return;
+        // A model's size in its own space, measured once: logs and tools are laid every frame.
+        readonly Dictionary<GameObject,Bounds> shelter28Sizes=new Dictionary<GameObject,Bounds>();
+        Bounds Shelter28Size(GameObject go){
+            if(shelter28Sizes.TryGetValue(go,out var b))return b;
             go.transform.SetPositionAndRotation(Vector3.zero,Quaternion.identity);
-            var b=Shelter28View.Measure(go,go.transform);
+            return shelter28Sizes[go]=Shelter28View.Measure(go,go.transform);
+        }
+        // Lays a model with its longest side along 'along', its middle at 'at'. The pivot of the models is not assumed.
+        void Shelter28Lay(GameObject go,Vector3 at,Vector3 along){
+            if(!go)return;
+            var b=Shelter28Size(go);
             var scale=go.transform.localScale;
             var size=Vector3.Scale(b.size,scale);
             var axis=size.x>=size.y&&size.x>=size.z?Vector3.right:size.y>=size.z?Vector3.up:Vector3.forward;
             var turn=Quaternion.FromToRotation(axis,along);
             go.transform.SetPositionAndRotation(at-turn*Vector3.Scale(b.center,scale),turn);
         }
-        static float Shelter28Thick(GameObject go){
-            var size=Vector3.Scale(Shelter28View.Measure(go,go.transform).size,go.transform.localScale);
+        float Shelter28Thick(GameObject go){
+            var size=Vector3.Scale(Shelter28Size(go).size,go.transform.localScale);
             return Mathf.Min(size.x,Mathf.Min(size.y,size.z));
         }
         Vector3 Shelter28Ground(Vector2 map,float lift=0)=>data.World(map,lift);
@@ -73,6 +79,7 @@ namespace Amherst {
             shelter28AxeHeld=Shelter28Make(shelter28Kit.axe,"Axe in hand");
             shelter28HammerHeld=Shelter28Make(shelter28Kit.hammer,"Hammer in hand");
             shelter28AxeHeld.SetActive(false);shelter28HammerHeld.SetActive(false);
+            Shelter28MakeSaw();
             foreach(var c in shelter28Root.GetComponentsInChildren<Collider>(true))if(c.transform.root==shelter28Root.transform&&c.gameObject.name.EndsWith("in hand",StringComparison.Ordinal))Destroy(c);
             foreach(var held in new[]{shelter28AxeHeld,shelter28HammerHeld})foreach(var c in held.GetComponentsInChildren<Collider>(true))Destroy(c);
             var go=new GameObject("shelter28 sound");go.transform.SetParent(shelter28Root.transform,false);
@@ -123,9 +130,22 @@ namespace Amherst {
                     else Shelter28Topple(stump,standing);
                 }
             }
+            // Felled before we came, or in woods that were not loaded: the trunk lies there already, to be cut up.
+            foreach(var stump in shelter28State.stumps)if(!stump.cut&&!shelter28Trunks.Exists(t=>t.stump==stump))Shelter28StandIn(stump);
             // Cut into logs: the lying trunk goes.
             for(int i=shelter28Trunks.Count-1;i>=0;i--)if(shelter28Trunks[i].stump.cut){Destroy(shelter28Trunks[i].go);shelter28Trunks.RemoveAt(i);}
             if(shelter28NotchGo)shelter28NotchGo.SetActive(false);
+        }
+        // A lying trunk made of two logs, where the cut will leave them (Shelter28Apply, 4).
+        void Shelter28StandIn(Shelter28Stump stump){
+            var map=new Vector2(stump.x,-stump.z);
+            var dir=new Vector3(Mathf.Sin(stump.dir),0,-Mathf.Cos(stump.dir));
+            var go=new GameObject("Felled tree");go.transform.SetParent(shelter28Root.transform,false);
+            for(int k=0;k<2;k++){
+                var log=Shelter28Make(shelter28Kit.log,"Log");log.transform.SetParent(go.transform,true);
+                Shelter28Lay(log,Shelter28Ground(map+new Vector2(Mathf.Sin(stump.dir),Mathf.Cos(stump.dir))*(2.2f+2.6f*k),.2f),dir);
+            }
+            shelter28Trunks.Add(new Shelter28Falling{stump=stump,go=go,foot=Shelter28Ground(map,.3f),dir=dir,height=8,rest=90,down=true,knocked=true});
         }
         void Shelter28Topple(Shelter28Stump stump,Solid8Shape tree){
             if(!town.Solid8Hide(tree,out var mesh,out var bark,out var crown,out var leaves,out var drawn,out var whole))return;
@@ -217,46 +237,11 @@ namespace Amherst {
             shelter28NotchGo.SetActive(true);
         }
 
-        // ------------------------------------------------------------ the player, after the camera
-        void Shelter28Late(float dt){
-            if(shelter28View==null||!shelter28Near)return;
-            var s=shelter28State;
-            bool shown=walking&&walker&&walker.gameObject.activeSelf&&!Move10Limp&&activePerson!=null;
-            bool sit=shelter28Doing==Shelter28Job.Sit;
-            if(shown&&sit&&folk9Library!=null&&folk9Travelers[traveler]!=null){
-                var seat=shelter28Site.World(shelter28Seats[shelter28Seat],0,-Shelter28Site.Deep+.42f);
-                walker.SetPositionAndRotation(seat,shelter28Site.turn);
-                var body=folk9Travelers[traveler];
-                var clip=folk9Library.sets[body.gender]["sit_chair_idle_look_around"];
-                folk9Me.Begin();folk9Me.Add(clip,Mathf.Repeat(shelter28Clock/clip.length,1),1);folk9Me.Apply(body);
-            }
-            bool carrying=shelter28Carry>=0;
-            bool sawing=shelter28Doing==Shelter28Job.Saw,hammering=shelter28Doing==Shelter28Job.Hammer;
-            var axe=shelter28AxeHeld;var hammer=shelter28HammerHeld;
-            bool holdAxe=shown&&s.axe&&!carrying&&!sit&&!sawing&&!hammering&&Shelter28NextTask()>=0;
-            axe.SetActive(holdAxe);hammer.SetActive(shown&&hammering);
-            if(shown&&(holdAxe||hammering||sawing)){
-                if(shelter28Since<Shelter28Swing)Street13Arm(activePerson,sawing?1:4,shelter28Since/Shelter28Swing);
-                else if(sawing)Street13Arm(activePerson,1,.5f+.35f*shelter28Side);
-                var hand=activePerson.right.wrist;
-                var body=walker.forward;
-                if(holdAxe)Shelter28Lay(axe,hand.position+body*.12f+Vector3.down*.12f,(Vector3.down+body*.8f).normalized);
-                if(hammering)Shelter28Lay(hammer,hand.position+body*.1f,(Vector3.up+body*.7f).normalized);
-            }
-            // The log on the shoulder, or on the sawhorse.
-            if(carrying&&shelter28LogViews.TryGetValue(shelter28Carry,out var log)){
-                log.SetActive(true);
-                if(sawing){
-                    var horse=Shelter28Ground(Shelter28Horse);
-                    Shelter28Lay(log,horse+Vector3.up*.97f+shelter28Site.turn*Vector3.right*(shelter28Side*.02f),shelter28Site.turn*Vector3.forward);
-                }else if(walker)Shelter28Lay(log,walker.position+Vector3.up*1.55f+walker.right*.2f,walker.forward);
-            }
-            if(sit&&lens&&!walker.gameObject.activeSelf)lens.transform.position+=Vector3.down*.45f;
-        }
         void Shelter28Unshow(){
             if(shelter28Painting){Hud.Paint-=Shelter28Paint;shelter28Painting=false;}
             foreach(var t in shelter28Trunks)if(t.go)Destroy(t.go);
-            shelter28Trunks.Clear();shelter28Cuts.Clear();shelter28LogViews.Clear();shelter28Planks.Clear();
+            shelter28Trunks.Clear();shelter28Cuts.Clear();shelter28LogViews.Clear();shelter28Planks.Clear();shelter28Sizes.Clear();
+            Shelter28DropSaw();
             if(shelter28Root)Destroy(shelter28Root);
             shelter28NotchGo=null;
             if(shelter28Wedge)Destroy(shelter28Wedge);if(shelter28Pale)Destroy(shelter28Pale);
@@ -266,7 +251,7 @@ namespace Amherst {
 
         // ------------------------------------------------------------ display
         void Shelter28Paint(){
-            if(page!=0||cleanFrame||!walking||!shelter28Near||shelter28View==null||up14)return;
+            if(page!=0||cleanFrame||!Shelter28Afoot||!shelter28Near||shelter28View==null||up14)return;
             if((player-shelter28Site.centre).sqrMagnitude>Shelter28Woods*Shelter28Woods*1.3f)return;
             var layer=Hud.Layer("shelter28");
             var shade=new Color(.018f,.03f,.044f,.86f);
@@ -323,9 +308,10 @@ namespace Amherst {
         }
 
         // ------------------------------------------------------------ co-op: the host holds the state
-        float shelter28NetClock;int shelter28Sent=-1;bool shelter28WasGuest;
+        // Message C16Shelter: 0 the state (host), 9 found it (as an action), 10 a sound, 11 it is finished (host).
+        float shelter28NetClock;int shelter28Sent=-1;bool shelter28WasGuest,shelter28Heard;
         void Shelter28Net(float dt){
-            if(coop16Client)return;
+            if(coop16Client||shelter28View==null)return;
             // Whoever left while carrying a log has dropped it.
             foreach(var log in shelter28State.logs)if(log.by>0&&!Coop16Player(log.by,out _,out _)){log.by=-1;shelter28Version++;}
             shelter28NetClock-=dt;
@@ -338,46 +324,152 @@ namespace Amherst {
         void Shelter28Ask(int what,float a,float b,float c){
             var w=Coop16Begin16(C16Shelter);w.Byte(what);w.F32(a);w.F32(b);w.F32(c);Coop16Send(w);
         }
+        // The sound of this player's own work, here and for the others.
+        void Shelter28Sound(int kind){
+            Shelter28Play(kind,walker.position);
+            if(!coop16On)return;
+            var w=Coop16Begin16(C16Shelter);w.Byte(10);w.Byte(Coop16Me);w.Byte(kind);w.F32(player.x);w.F32(player.y);Coop16Send(w,false);
+        }
+        internal int Shelter28Heard10;               // for the checks: sounds of the others
+        void Shelter28Noise(int from,Net16Reader r){
+            int who=r.Byte(),kind=r.Byte();
+            var at=new Vector2(r.F32(-20000,30000),r.F32(-20000,30000));
+            if(!r.Ok||kind>4)return;
+            if(!coop16Client){
+                who=from;
+                var w=Coop16Begin16(C16Shelter);w.Byte(10);w.Byte(who);w.Byte(kind);w.F32(at.x);w.F32(at.y);
+                coop16.SendAll(w.Data,w.Length,false,from);
+            }
+            if(coop16ServerOn||(at-player).sqrMagnitude>70*70)return;
+            Shelter28Heard10++;
+            Shelter28Play(kind,Shelter28Ground(at,1));
+        }
         void Shelter28Hear(int from,Net16Reader r){
             int what=r.Byte();
             if(shelter28View==null){r.Ok=true;return;}
+            if(what==10){Shelter28Noise(from,r);return;}
             if(coop16Client){
+                if(what==11){
+                    if(!Shelter28PaidHere){Shelter28PaidHere=true;Shelter28PayOut();}
+                    return;
+                }
                 if(what!=0)return;
                 var bytes=new byte[r.U16()];
                 for(int i=0;i<bytes.Length;i++)bytes[i]=(byte)r.Byte();
                 if(!r.Ok)return;
                 var read=JsonUtility.FromJson<Shelter28State>(Encoding.UTF8.GetString(bytes));
                 if(read?.placed==null)return;
-                string now=JsonUtility.ToJson(shelter28State),next=JsonUtility.ToJson(read);
-                if(now==next)return;
-                if(!shelter28WasGuest){
-                    shelter28WasGuest=true;shelter28Own=shelter28State;
-                    // The host's woods, not ours: no falling for what was felled before we came.
-                    shelter28Shown=-1;
+                if(!shelter28Heard){
+                    // The host's woods, not ours: everything is set up afresh, with no falling for what was felled before.
+                    shelter28Heard=true;
+                    Shelter28Dispose();shelter28State=read;Shelter28Setup();
+                    return;
                 }
+                // The host did not give us that log, or somebody else has it.
+                if(shelter28Carry>=0){
+                    var mine=read.logs.Find(q=>q.id==shelter28Carry);
+                    if(mine==null||mine.by>=0&&mine.by!=Coop16Me||mine.by<0&&Time.unscaledTime>shelter28CarryAt+2){
+                        shelter28Carry=-1;shelter28Pace=1;
+                        if(shelter28Doing==Shelter28Job.Saw)shelter28Doing=Shelter28Job.None;
+                        if(mine!=null&&mine.by>=0)Tell("Someone else has that log.",3);
+                    }
+                }
+                if(JsonUtility.ToJson(shelter28State)==JsonUtility.ToJson(read))return;
                 // Keep the stump objects: the same stem is the same stump.
                 for(int i=0;i<read.stumps.Count;i++){
                     var had=shelter28State.stumps.Find(q=>q.x==read.stumps[i].x&&q.z==read.stumps[i].z);
                     if(had!=null){had.cut=read.stumps[i].cut;read.stumps[i]=had;}
                 }
                 shelter28State=read;shelter28Version++;
-                if(shelter28Carry>=0&&Shelter28FindLog(shelter28Carry)==null)shelter28Carry=-1;
             }else{
                 float a=r.F32(),b=r.F32(-20000,30000),c=r.F32(-20000,30000);
-                if(!r.Ok||what<1||what>8)return;
+                if(!r.Ok||what<1||what>9)return;
+                if(!Shelter28May(what,(int)a,ref b,ref c,from))return;
                 Shelter28Apply(what,a,b,c,from);
+            }
+        }
+        // A guest may only do what they are standing near (with room for a late message).
+        bool Shelter28May(int what,int id,ref float b,ref float c,int from){
+            var g=coop16Guests[from];
+            if(g==null||!g.heard)return false;
+            var at=g.map;
+            bool Near(Vector2 p,float reach)=>(p-at).sqrMagnitude<reach*reach;
+            var log=Shelter28FindLog(id);
+            switch(what){
+                case 1:return Near(Shelter28AxeSpot,5);
+                case 2:return shelter28State.axe&&Near(new Vector2(b,-c),6);
+                case 3:return log!=null&&Near(new Vector2(log.x,log.z),5);
+                case 4:return Near(new Vector2(b,-c),30);        // a trunk is long
+                case 5:
+                    if(log==null)return false;
+                    // Carried away by a jump across the map: it stays where it was picked up.
+                    if(!Near(new Vector2(b,c),8)){b=log.x;c=log.z;}
+                    return true;
+                case 6:return Near(Shelter28Horse,6);
+                case 7:case 8:return shelter28Site.Inside(at,6);
+                case 9:return Near(shelter28Site.centre,30);
+            }
+            return false;
+        }
+        // Joining a friend: what is in one's hands is put down at home first, and one's own shelter is set aside.
+        void Shelter28Join(){
+            var log=Shelter28FindLog(shelter28Carry);
+            if(log!=null){log.by=-1;log.x=player.x;log.z=player.y;shelter28Version++;}
+            shelter28Carry=-1;shelter28Pace=1;shelter28Doing=Shelter28Job.None;shelter28Aim=null;shelter28Points=0;shelter28Seat=-1;
+            shelter28Met=shelter28Busy=shelter28Heard=false;
+            if(shelter28View==null)return;
+            Shelter28Save();
+            shelter28Own=JsonUtility.FromJson<Shelter28State>(JsonUtility.ToJson(shelter28State));
+            shelter28WasGuest=true;
+        }
+        // A guest has left: what they carried lies where they stood.
+        void Shelter28Left(int id){
+            var g=coop16Guests[id];
+            foreach(var log in shelter28State.logs)if(log.by==id){
+                log.by=-1;
+                if(g!=null&&g.heard){log.x=g.map.x;log.z=g.map.y;}
+                shelter28Version++;
             }
         }
         // Back in one's own game: one's own shelter again.
         void Shelter28Home(){
-            shelter28Sent=-1;
-            if(!shelter28WasGuest)return;
+            shelter28Sent=-1;shelter28Heard=false;
+            if(!shelter28WasGuest){
+                // The session we hosted is over: nobody else holds a log any more.
+                foreach(var log in shelter28State.logs)if(log.by>0){log.by=-1;shelter28Version++;}
+                return;
+            }
             shelter28WasGuest=false;
             if(shelter28View==null)return;
             var own=shelter28Own??new Shelter28State();
             Shelter28Dispose();
-            shelter28State=own;shelter28Own=null;shelter28Carry=-1;shelter28Doing=Shelter28Job.None;
+            foreach(var log in own.logs)log.by=-1;
+            shelter28State=own;shelter28Own=null;shelter28Carry=-1;shelter28Pace=1;shelter28Doing=Shelter28Job.None;shelter28Met=false;
             Shelter28Setup();
+        }
+
+        // ------------------------------------------------------------ the dedicated server holds it like a host
+        void Shelter28ServerTick(float dt){
+            if(shelter28View==null){if(!shelter28Told)Shelter28Setup();return;}
+            Shelter28Net(dt);
+        }
+        void Shelter28ServerWrite(Valley.Store store){
+            if(shelter28View!=null)store.SetString("shelter28",JsonUtility.ToJson(shelter28State));
+        }
+        void Shelter28ServerRead(Valley.Store store){
+            if(!store.Has("shelter28"))return;
+            Shelter28State read=null;
+            try{read=JsonUtility.FromJson<Shelter28State>(store.GetString("shelter28"));}
+            catch(ArgumentException e){Debug.LogWarning("AMHERST shelter28 server save unreadable: "+e.Message);}
+            if(read?.placed==null)return;
+            Shelter28Setup();
+            if(shelter28View==null)return;
+            shelter28State=read;
+            foreach(var log in read.logs)log.by=-1;
+            foreach(var stump in read.stumps.ToArray())if(!stump.cut)Shelter28Apply(4,0,stump.x,stump.z,0);
+            town.Shelter28ClearAll(Shelter28Gone);
+            shelter28Version++;
+            Debug.Log($"AMHERST shelter28 server: parts {read.placed.Count} stumps {read.stumps.Count} boards {read.boards}");
         }
 
         // ------------------------------------------------------------ the map on the phone

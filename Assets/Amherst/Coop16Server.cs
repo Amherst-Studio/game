@@ -154,6 +154,7 @@ namespace Amherst
                 if(On(Valley.Sys.Folk))try{FolkTick(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
                 if(On(Valley.Sys.Play))try{Coop16ServerPolice(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}
                 if(On(Valley.Sys.Missions))try{Coop16ServerMissions(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
+                if(On(Valley.Sys.Play))try{Shelter28ServerTick(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}
                 SeasonFrame22(dt);
                 town.TickRoads(dt);
             }
@@ -263,6 +264,7 @@ namespace Amherst
             store.SetInt("day",missions13Day);
             store.SetBool("clear",clearDay);
             if(missions13!=null)store.SetString("missions",missions13.Save());
+            Shelter28ServerWrite(store);
             string path=Coop16ServerSavePath(),next=path+".tmp";
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(next,store.ToJson());
@@ -280,6 +282,7 @@ namespace Amherst
             weather=Mathf.Clamp(store.GetInt("weather",weather),0,3);
             rain=weather==2?1:0;clearDay=store.GetBool("clear",clearDay);
             missions13Day=store.GetInt("day",missions13Day);
+            Shelter28ServerRead(store);
             if(missions13!=null&&store.Has("missions")){
                 string trouble=missions13.Load(store.GetString("missions"));
                 if(trouble!=null)Debug.LogWarning("AMHERST server save: "+trouble);

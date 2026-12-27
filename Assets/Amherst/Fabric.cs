@@ -905,6 +905,7 @@ namespace Amherst {
                 var dir=Inflate(r.ReadBytes(packed),packed,new byte[raw],raw);
                 buildings=new FabricBuilding[nb];
                 using(var d=new BinaryReader(new MemoryStream(dir))){
+                    int shelter=0;
                     for(int i=0;i<nb;i++){
                         var b=buildings[i]=new FabricBuilding();
                         var origin=new Vector2(d.ReadSingle(),d.ReadSingle());
@@ -918,7 +919,7 @@ namespace Amherst {
                             for(int u=-1;u<=1;u++)for(int v=-1;v<=1;v++)anchors.Add(key+new Vector2Int(u,v));
                         }
                         b.Box();
-                        b.left=Shelter28Site.Stands((b.lo+b.hi)*.5f);
+                        b.left=Shelter28Site.Stands((b.lo+b.hi)*.5f);if(b.left)shelter++;
                         var lo=WorldData.Cell(b.lo-Vector2.one*24);var hi=WorldData.Cell(b.hi+Vector2.one*24);
                         for(int x=lo.x;x<=hi.x;x++)for(int y=lo.y;y<=hi.y;y++){
                             var key=new Vector2Int(x,y);
@@ -926,6 +927,8 @@ namespace Amherst {
                             list.Add(i);
                         }
                     }
+                    // The survey drew the woods shelter as a closed house; a later bake must still find exactly that one.
+                    if(shelter!=1)Debug.LogWarning("AMHERST shelter28: "+shelter+" surveyed buildings stand where the woods shelter is, expected 1");
                     for(int i=0;i<nc;i++){
                         var key=new Vector2Int(d.ReadInt16(),d.ReadInt16());
                         cells.Add(key,new FabricCell{first=d.ReadInt32(),count=d.ReadUInt16(),
@@ -1057,7 +1060,7 @@ namespace Amherst {
                     Shops12Note(s,building,paneFrom,ri);
                 }
             }
-            if(nv==0){lo=hi=Vector3.zero;}
+            if(nv==0||lo.x>hi.x){lo=hi=Vector3.zero;}      // or every building here is left out
             Shops12Apply(built,key,datum);
             if(near)built.paints=FabricVertex.Group(set.periods,built.vertices,built.indices,ref built.slots,ref built.counts);
             else{

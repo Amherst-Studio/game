@@ -82,6 +82,15 @@ namespace Amherst {
             var l=Local(map);
             return Mathf.Abs(l.x)<=Half+margin&&l.z<=margin&&l.z>=-Deep-margin;
         }
+        // No trunk within 5 m in front of the open side (+Z) or 2 m of the others; .4 more for the trunk itself.
+        // In front of the steps themselves the way stays open to where one first sees the place from: a trunk just
+        // past the 5 m still stood square in front of it.
+        internal const float ClearFront=5.4f,ClearSide=2.4f,ClearView=9.4f;
+        internal bool Cleared(Vector2 map){
+            var l=Local(map);
+            return Mathf.Abs(l.x)<=Half+ClearSide&&l.z<=ClearFront&&l.z>=-Deep-ClearSide
+                ||Mathf.Abs(l.x)<=Half&&l.z>0&&l.z<=ClearView;
+        }
     }
 
     // The building as it stands now. Every part is its own object; the far view is one mesh.

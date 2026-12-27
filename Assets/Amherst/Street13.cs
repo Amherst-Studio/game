@@ -106,7 +106,7 @@ namespace Amherst
             Heat21Save();
         }
         partial void PlayTick(float dt){
-            if(dt>0&&!aboard14)Shelter28Tick(dt);
+            if(dt>0){if(!aboard14)Shelter28Tick(dt);else Shelter28Aboard(dt);}
             if(!street13On||dt<=0)return;
             Rage27Tick(dt);
             // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
