@@ -242,7 +242,7 @@ namespace Amherst
             if(Coop16Arrested(outcome)||street13Outcome!=0)return;
             Window16Shut();
             street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
-            if(outcome==1)street13KnockOuts++;else street13Arrests++;
+            if(outcome==1){street13KnockOuts++;Coop16KnockedOut();}else street13Arrests++;
             if(!walking){speed=0;cruise=false;ParkPhysics();}
         }
         void Street13OutcomeStep(float dt){

@@ -41,7 +41,9 @@ namespace Amherst
             if(Valley.Failed("wanted"))stars=0;
             w.Wanted=stars;
             int arrests=street13Arrests+street13KnockOuts;
-            if(arrests!=missions13Arrested){w.Busted=true;missions13Arrested=arrests;}
+            // The host's own arrest or knock-out ends no job whose stars were set on a friend.
+            if(arrests!=missions13Arrested){if(missions13HotGuest==0)w.Busted=true;missions13Arrested=arrests;}
+            if(heist29Taken){w.Busted=true;heist29Taken=false;}
             float landed=Missions13AirSense(dt);
             if(landed>0)w.Air=landed;else if(missions13Landed>0)w.Air=missions13Landed;
             missions13Landed=0;

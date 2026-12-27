@@ -261,7 +261,10 @@ namespace Amherst
                     case C16Event:if(fromHost)Coop16HearEvent(r);break;
                     case C16Punch:if(!fromHost)Coop16HearPunch(from,r);break;
                     case C16Crime:if(!fromHost)Coop16HearCrime(from,r);break;
-                    case C16Outcome:if(!fromHost)coop16Guests[from].stars=0;break;
+                    case C16Outcome:if(!fromHost){
+                        int what=r.Byte();            // 0: their stars are gone. 1: they have been knocked out
+                        if(r.Ok&&what==0)coop16Guests[from].stars=0;else if(r.Ok&&what==1)Coop16Taken(from);else r.Ok=false;
+                    }break;
                     case C16TookCar:if(fromHost)Coop16HearTaken(r);else Coop16HearTook(from,r);break;
                     case C16MapCar:Coop16HearMapCar(from,r);break;
                     case C16Act:if(!fromHost)Coop16HearAct(from,r);break;

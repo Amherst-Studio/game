@@ -496,7 +496,18 @@ namespace Amherst
         void Coop16Cleared(){
             if(!coop16On||!coop16Client)return;
             coop16ClearedAt=Coop16Now;
-            Coop16Send(Coop16Begin16(C16Outcome));
+            var w=Coop16Begin16(C16Outcome);w.Byte(0);Coop16Send(w);
+        }
+        // A guest says it when the knock-out begins: the stars are only cleared 1.6 s later.
+        void Coop16KnockedOut(){
+            if(!coop16On||!coop16Client)return;
+            var w=Coop16Begin16(C16Outcome);w.Byte(1);Coop16Send(w);
+        }
+        // The one the mission's stars were set on is being taken away: the engine hears it (Missions13Sense),
+        // and no retry until the fade, 3.8 s long, is surely over.
+        void Coop16Taken(int id){
+            if(id!=missions13HotGuest)return;
+            heist29Taken=true;heist29RetryAt=Time.unscaledTime+4.5f;
         }
         // Nobody runs a pursuit at no stars, so what a guest's chase left out is taken away here.
         void Coop16ChaseOver(){
@@ -551,6 +562,7 @@ namespace Amherst
             if(coop16PoliceFor<=0||outcome!=2)return false;
             var g=coop16Guests[coop16PoliceFor];
             var w=Coop16Begin16(C16Arrest);coop16.Send(coop16PoliceFor,w.Data,w.Length,true);
+            Coop16Taken(coop16PoliceFor);
             g.stars=0;coop16Heat[coop16PoliceFor]=0;Street13PoliceClear();
             return true;
         }
