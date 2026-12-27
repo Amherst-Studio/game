@@ -5,7 +5,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         const string Danny27Id="highlander",Danny27Resource="People20/Danny",Danny27Portrait="People20/DannyPortrait";
-        const int Danny27Driver=-2,Danny27Race=0;
+        const int Danny27Race=0;
         // From head pivot to the highest waves, with room for the idle and a glance.
         const float Danny27Crown=.246f,Danny27Bubble=2.03f,Danny27Recline=-10f;
         // The imported SUV has no roof18. Its fabric lining starts at 1.564 m above the road.

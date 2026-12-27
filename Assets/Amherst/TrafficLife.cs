@@ -261,7 +261,7 @@ namespace Amherst
                    Mathf.Abs(gap.x*car.forward.y-gap.y*car.forward.x)<2.4f)return null;
             }
             foreach(var cop in street13Cops)if(cop!=null&&cop.on&&(cop.map-car.lane).sqrMagnitude<12*12)return null;
-            if(Rally21Closed(car.lane,6))return null;
+            if(data.boltwood?.Opening(car.lane,3)==true||Rally21Closed(car.lane,6))return null;
             car.speed=car.startSpeed=streamed?10:7;
             car.deck=data.spans.ForRoad(car.lane,road.id);
             car.duty22=duty;
@@ -702,7 +702,7 @@ namespace Amherst
             }
             // The player's car, or the player on foot in the lane.
             car.playerAhead=false;
-            if(level==floor&&!aboard14&&!Coop16Riding&&!coop16ServerOn&&!Passing22(car,PlayerPass22)&&
+            if(!BoltwoodBelow&&level==floor&&!aboard14&&!Coop16Riding&&!coop16ServerOn&&!Passing22(car,PlayerPass22)&&
                (walking||car.meeting.first!=OwnUid16)){
                 var rel=player-lane;
                 float ahead=Vector2.Dot(rel,dir);
@@ -714,8 +714,16 @@ namespace Amherst
             if(coop16On)Coop16Obstacles(car,lane,dir,level,ref following,ref wait);
             Collide16Traffic(car,lane,dir,level,ref following,ref wait);
             Rally21Yield(lane,at,ref following,ref wait);
+            if(data.boltwood!=null&&Mathf.Abs(lane.x+309.4f)<50&&Mathf.Abs(lane.y-1480)<60){
+                for(int k=1;k<PathSteps;k++)if(data.boltwood.Opening(pathPoint[at+k],1.5f)){
+                    float room=Mathf.Max(0,k*PathStep-BodyLength(car)*.5f-2);
+                    following=Mathf.Min(following,Mathf.Sqrt(6*room));
+                    if(room==0)car.gone=true;
+                    break;
+                }
+            }
             // A car left standing by someone on foot is still an obstacle.
-            if(walking&&parkFloor==level&&!coop16ServerOn&&car.crash8Past!=OwnUid16){
+            if(walking&&!boltwoodParked&&parkFloor==level&&!coop16ServerOn&&car.crash8Past!=OwnUid16){
                 var rel=parkedMap-lane;
                 float ahead=Vector2.Dot(rel,dir);
                 if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f)following=Mathf.Min(following,QueueSpeed(ahead,0));
@@ -806,6 +814,12 @@ namespace Amherst
             if(meters<=0&&car.stuck>2&&car.crash8Past!=0&&car.crash8Past!=RampPast&&Mathf.Abs(car.crash8Want-car.crash8Swerve)>.1f)
                 car.crash8Back=Mathf.Abs(car.crash8Want-car.crash8Swerve)/.7f+.5f;
             try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
+            if(data.boltwood!=null&&meters>0){
+                var nextLane=car.curving?OnCurve(car,car.along+meters,out _):lane+dir*meters;
+                if(data.boltwood.Opening(nextLane,.5f*BodyLength(car)+.4f)){
+                    car.gone=car.braking=true;car.speed=0;return;
+                }
+            }
             MoveCar(car,meters);
             PoseCar(car);
             if(Courier22(car))try{PullOver22(car,meters);}catch(System.Exception e){RoutineFault22(e);}

@@ -16,7 +16,7 @@ namespace Amherst
         Vector3 fromEye14,fromAim14,eye14,aim14;float fromFov14,fov14;
         int told14,talked14;float hazard14;
         const float SkipHold14=1.1f;
-        // The friend at the wheel: a copy of one of the travelers, seated.
+        // The friend at the wheel: Danny in his Highlander, a traveler in other rides.
         CastRig driver14;Transform driverSeat14;int driverId14=-1;float driverTime14;
 
         Matrix4x4 CarPose14(Neighbor c)=>c.crash8!=0?Crash8Pose(c):Matrix4x4.TRS(data.spans.Position(c.lane,c.deck,.012f),data.spans.Rotation(c.lane,Heading(c.forward),c.deck),Vector3.one);
@@ -294,7 +294,7 @@ namespace Amherst
             if(!show){if(driverSeat14!=null&&driverSeat14.gameObject.activeSelf)driverSeat14.gameObject.SetActive(false);return;}
             int want=friend14.drives.driver;
             bool danny=Danny27Friend(friend14);
-            if(danny)want=Danny27Driver;
+            if(danny)want=Danny14;
             else if(want<0||want>=CandidoRoster)want=driverId14>=0&&driverId14!=traveler?driverId14:(traveler+1)%CandidoRoster;
             if(driver14==null||driverId14!=want){
                 CabinDispose14();
@@ -325,7 +325,8 @@ namespace Amherst
             var frame=turn*Quaternion.Euler(body14.wheelTilt,0,0)*Quaternion.AngleAxis(-wheelTurn14,Vector3.forward);
             var hub=pose.MultiplyPoint3x4(body14.wheel);
             if(danny)driverSeat14.position-=up*Over18(rig,pose.GetPosition(),up,Danny27Crown,Danny27Roof);
-            HoldWheel27(rig,hub,frame,right,up,ahead,body14.wheelSize);
+            HoldWheel27(rig,hub,frame,right,up,ahead,body14.wheelSize,danny);
+            if(danny)RestOnSill14(rig.left,pose);
             for(int s=-1;s<=1;s+=2){
                 var side=s<0?rig.left:rig.right;
                 var foot=pose.MultiplyPoint3x4(danny?Danny27Foot(s):new Vector3(body14.driverSeat.x+s*.12f,body14.driverSeat.y-.50f,body14.driverSeat.z+.62f));
@@ -333,15 +334,18 @@ namespace Amherst
                 side.ankle.rotation=turn*Quaternion.Euler(-32,s*4,0)*side.restFoot;
             }
         }
-        void HoldWheel27(CastRig rig,Vector3 hub,Quaternion frame,Vector3 right,Vector3 up,Vector3 ahead,float radius){
+        void HoldWheel27(CastRig rig,Vector3 hub,Quaternion frame,Vector3 right,Vector3 up,Vector3 ahead,float radius,bool sill=false){
             // As far forward as the arms need to hold the wheel, with the head kept level.
             for(int k=0;k<2;k++){
-                float need=Mathf.Clamp(Mathf.Max(Short14(rig.left,hub,frame,radius),Short14(rig.right,hub,frame,radius))/.40f*Mathf.Rad2Deg,0,16);
+                float reach=Short14(rig.right,hub,frame,radius);
+                if(!sill)reach=Mathf.Max(reach,Short14(rig.left,hub,frame,radius));
+                float need=Mathf.Clamp(reach/.40f*Mathf.Rad2Deg,0,16);
                 if(need<.2f)break;
                 rig.spine.rotation=Quaternion.AngleAxis(need,right)*rig.spine.rotation;
                 rig.head.rotation=Quaternion.AngleAxis(-need*.8f,right)*rig.head.rotation;
             }
-            Hands14(rig.left,hub,frame,right,up,ahead,radius);Hands14(rig.right,hub,frame,right,up,ahead,radius);
+            if(!sill)Hands14(rig.left,hub,frame,right,up,ahead,radius);
+            Hands14(rig.right,hub,frame,right,up,ahead,radius);
         }
         float glance14,wheelTurn14;
         // By how much an arm is too short for its place on the rim.

@@ -435,6 +435,8 @@ namespace Amherst {
             foreach(int i in list){
                 var b=set.buildings[i];
                 if(b.cell!=tile.cell)continue;
+                // Keep the surveyed roof outline for replacement and seating above.
+                if(b.solids!=null){tile.houses.AddRange(b.solids);continue;}
                 tile.houses.Add(new WorldData.Footprint{center=(b.lo+b.hi)*.5f,half=(b.hi-b.lo)*.5f,cos=1,sin=0,poly=b.ring});
             }
         }
@@ -774,6 +776,7 @@ namespace Amherst {
     }
     sealed class FabricBuilding {
         internal Vector2[] ring,anchors;
+        internal WorldData.Footprint[] solids;
         internal Vector2 lo,hi;
         internal Vector2Int cell;
         internal float datum=float.NaN;
@@ -930,6 +933,7 @@ namespace Amherst {
                             nearAt=d.ReadUInt32(),nearPacked=d.ReadUInt32(),nearRaw=d.ReadUInt32(),
                             farAt=d.ReadUInt32(),farPacked=d.ReadUInt32(),farRaw=d.ReadUInt32()});
                     }
+                    if(d.BaseStream.Position<d.BaseStream.Length)ReadSolids(d);
                 }
             }
             ReadKit(Path.Combine(Path.GetDirectoryName(file),"fabrickit.bin"));
@@ -938,6 +942,34 @@ namespace Amherst {
                 var part=line.Split(' ');
                 if(part.Length==2)tall.Add(new Vector2Int(int.Parse(part[0]),int.Parse(part[1])));
             }
+        }
+        // Optional COL1 section after the cell table, with map-space polygons.
+        void ReadSolids(BinaryReader d){
+            if(d.ReadUInt32()!=0x314c4f43)throw new InvalidDataException("Expected COL1");
+            int count=d.ReadInt32();
+            if(count<0||count>buildings.Length)throw new InvalidDataException("Invalid solid count");
+            for(int i=0;i<count;i++){
+                int index=d.ReadInt32(),parts=d.ReadByte();
+                if((uint)index>=(uint)buildings.Length||parts==0||buildings[index].solids!=null)
+                    throw new InvalidDataException("Invalid building solids");
+                var polygons=new WorldData.Footprint[parts];
+                for(int j=0;j<parts;j++){
+                    int low=d.ReadByte(),n=d.ReadUInt16();
+                    if(low>1||n<3||n>1024)throw new InvalidDataException("Invalid solid polygon");
+                    var points=new Vector2[n];
+                    for(int k=0;k<n;k++){
+                        var p=new Vector2(d.ReadSingle(),d.ReadSingle());
+                        if(!float.IsFinite(p.x)||!float.IsFinite(p.y)||!buildings[index].Holds(p,3))
+                            throw new InvalidDataException("Solid outside building vicinity");
+                        points[k]=p;
+                    }
+                    var shape=new FabricBuilding(points);
+                    polygons[j]=new WorldData.Footprint{center=(shape.lo+shape.hi)*.5f,half=(shape.hi-shape.lo)*.5f,
+                        cos=1,sin=0,poly=points,radiusAware=true,low=low!=0};
+                }
+                buildings[index].solids=polygons;
+            }
+            if(d.BaseStream.Position!=d.BaseStream.Length)throw new InvalidDataException("Trailing solid data");
         }
         void ReadKit(string file){
             var all=File.ReadAllBytes(file);

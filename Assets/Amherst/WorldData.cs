@@ -217,6 +217,7 @@ namespace Amherst
             for(int i=0;i<points.Length;i++)points[i]=new Vector2(a[i*2],a[i*2+1]);
             return points;
         }
+        internal readonly BoltwoodGarage boltwood;
         public WorldData(string root,string rules)
         {
             Site13.data=this;
@@ -315,6 +316,7 @@ namespace Amherst
                 stops[i]=new Stop{position=new Vector2((float)s[0],(float)s[1]),heading=(float)s[2],
                     name=(string)s[3],area=(string)s[4],note=(string)s[5],a=(int)s[6],b=(int)s[7]};
             }
+            boltwood=BoltwoodGarage.Load(root,this);
             parking17=new Parking17Plan(this);
             using(var br=new BinaryReader(File.OpenRead(Path.Combine(root,"kit.bin"))))
                 while(br.BaseStream.Position<br.BaseStream.Length)models.Add(br.ReadBytes(br.ReadInt32()));
@@ -439,6 +441,15 @@ namespace Amherst
                         }
                         tile.surfaces=Neighborhood.DecodeSurface(mesh,-3,size,staging,(v,n)=>Kerb17.Raise(v,n,this,cell));
                     }
+                }
+            }
+            if(boltwood!=null&&cell==BoltwoodGarage.Cell){
+                tile.paint=boltwood.CutPaint(tile.paint);
+                if(tile.surfaces!=null)boltwood.CutOverlay(tile.surfaces);
+                for(int j=tile.instances.Count-1;j>=0;j--){
+                    var it=tile.instances[j];int model=(int)it[0];
+                    if(model>=44&&model<50&&boltwood.Opening(new Vector2((float)it[1],(float)it[3]),2.6f))
+                        tile.instances.RemoveAt(j);
                 }
             }
             if(cell.x==-9&&cell.y==-1){

@@ -25,6 +25,10 @@ namespace Amherst
             return (b!=null&&b.Contact(p,radius,floor==b))||data.spans.ApproachRail(p,radius);
         }
         void Layer(){
+            if(!motoring&&data.boltwood!=null){
+                if(BoltwoodStep(player,out var nextSite))boltwoodPose=nextSite;
+                else if((lastPose-player).sqrMagnitude>25)BoltwoodPlace(player,false);
+            }
             var b=data.spans.At(player);
             if(b==null)floor=null;
             else if(floor!=b&&!b.Contains(lastPose))
@@ -205,7 +209,7 @@ namespace Amherst
         void Save(){
             if(!ready||coop16ServerOn)return;
             var p=walking?parked:player;
-            var save=new Progress{x=p.x,z=p.y,layer=(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=clearDay,weather=weather};
+            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=clearDay,weather=weather};
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
             U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{
                 person=traveler,concept=!touring,finish=enamel
@@ -224,6 +228,7 @@ namespace Amherst
             footDistance=3.12f;ResetSlide();
             pitch=speed=steering=gaze=0;
             pace=runWeight=0;
+            BoltwoodPlace(player,layer==BoltwoodLayer);
             lastPose=player;parkFloor=floor=layer<0?null:layer>0?data.spans.At(player):data.spans.Enter(player,Direction(heading));
             town.Stream(player,true);street=town.Street(player,floor);
             ResetTraffic();Pose(1);ResetHooks();Crash8Repair();
@@ -269,7 +274,7 @@ namespace Amherst
             gaze=Angle(heading,Heading(new Vector2(-351,-2853)-player));pitch=.8f;
         }
         void Recover(){
-            if(Recover21())return;
+            if(BoltwoodRecover()||Recover21())return;
             var p=street.distance<32?street.point:data.Snap(player);
             float a=street.distance<32?street.heading:heading;
             if(Mathf.Abs(Angle(heading,a))>Mathf.PI*.5f)a+=Mathf.PI;
@@ -351,24 +356,24 @@ namespace Amherst
         }
         void ToggleCar(){
             if(rooms19Room!=null)return;         // inside a room the car is out of reach (Rooms19Walk.cs)
-            if(TriumphDoor())return;               // the motorcycle (TriumphRide.cs)
-            if(Door14())return;                  // a friend's car (Phone14Cabin.cs)
+            if(!BoltwoodBelow&&TriumphDoor())return;               // the motorcycle (TriumphRide.cs)
+            if(!BoltwoodBelow&&Door14())return;                  // a friend's car (Phone14Cabin.cs)
             if(Coop16Door())return;              // another player's car (Coop16Players.cs)
             if(walking&&Move10Busy)return;
             if(!walking){
                 if(Mathf.Abs(speed)>3){Tell("Brake to a stop to step out");return;}
                 parkedHeading=heading;parked=player;parkFloor=floor;
                 Vector2 side=Direction(heading+Mathf.PI*.5f)*1.94f;
-                if(town.Blocked(player-side,.3f)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side)))side=-side;
-                if(town.Blocked(player-side,.3f)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side))){Tell("Find a little more room to park");return;}
+                if(BoltwoodDoorBlocked(player-side)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side)))side=-side;
+                if(BoltwoodDoorBlocked(player-side)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side))){Tell("Find a little more room to park");return;}
                 // First-person and scripted exits skip the boarding animation.
                 if(!board18Asked)townAudio?.CarDoor23(car.position,DriverVehicle23(),0,1.2f);
-                ParkPhysics();player-=side;
+                boltwoodParked=BoltwoodBelow;ParkPhysics();player-=side;
                 Beside18(side);
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
                 if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and press P by the pond",6);
                 else Tell(Move10On?"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in":"WASD   Walk    /    Shift   Run    /    N   Traveler    /    F   Get in",5);
-            }else if(Vector2.Distance(player,parked)<=5){
+            }else if(BoltwoodBelow==boltwoodParked&&Vector2.Distance(player,parked)<=5){
                 walking=onFootView=false;player=lastPose=parked;floor=parkFloor;heading=parkedHeading;speed=gaze=pitch=0;Navigate(target);
             }else Tell("Return to the car ("+DistanceText(Vector2.Distance(player,parked))+") or press R to bring it here");
         }
@@ -412,7 +417,7 @@ namespace Amherst
                     var round=Solid8Step(player,player+new Vector2(dir.x*c-dir.y*s,dir.x*s+dir.y*c)*amount);
                     if(round!=player&&!WalkBarred(round)&&!town.Blocked(round,.24f)){p=round;break;}
                 }
-                if(p!=player&&!BridgeBarrier(p,.24f)&&!town.Blocked(p,.24f)&&!InParkedCar(p)&&!GroveLedge(p)&&!WalkBarred(p)){
+                if(p!=player&&!BoltwoodFootBlocked(p,.24f)&&!BridgeBarrier(p,.24f)&&!town.Blocked(p,.24f)&&!InParkedCar(p)&&!GroveLedge(p)&&!WalkBarred(p)){
                     player=p;AdvanceStride(amount,running);moving=true;
                 }
             }
@@ -473,7 +478,7 @@ namespace Amherst
             var p=walking?parked:player;
             var surfaceRoad=walking?parkFloor:floor;
             if(motoring)car.SetPositionAndRotation(chassis.transform.position,chassis.transform.rotation);
-            else car.SetPositionAndRotation(data.spans.Position(p,surfaceRoad,-.012f),data.spans.Rotation(p,walking?parkedHeading:heading,surfaceRoad));
+            else car.SetPositionAndRotation(BoltwoodPosition(p,surfaceRoad,-.012f),BoltwoodRotation(p,walking?parkedHeading:heading,surfaceRoad));
             Wheels(dt);
             if(rooms19Room!=null&&Rooms19Pose(dt))return;
             float porch=walking?FrontDeck(player):0;
@@ -487,6 +492,7 @@ namespace Amherst
             floorLift=dt>=.5f?floorRise:Mathf.MoveTowards(floorLift,floorRise,dt*Mathf.Max(3,Mathf.Abs(floorRise-floorLift)*14));
             if(walking)deck+=floorLift-floorRise;
             if(Move10Active)Move10Lift(ref deck,porch);
+            else if(walking&&BoltwoodAt(player,out var site))deck=site.Height-data.Height(player);
             float rise=Mathf.Sin(stride)*pace;
             walker.SetPositionAndRotation(data.spans.Position(player,floor,deck+.009f),Quaternion.Euler(0,bodyAngle*Mathf.Rad2Deg,0));
             Board18Start();
@@ -566,6 +572,7 @@ namespace Amherst
                 Neighborhood.RidgeRearAim(player,camAt,walker.position.y,range,pitch,ref eye,ref aim);
             }
             if(walking)SteadyCamera(dt,ref eye);
+            BoltwoodCamera(ref eye,ref aim);
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=walking?53:hood?63:48.5f+v*.25f;
             if(walking){FinishWalkCamera(dt);Guns27Camera(dt,false);}
@@ -616,7 +623,7 @@ namespace Amherst
                     if(!walking&&(cruise||Mathf.Abs(speed)>.2f))Tell("Stop to change travelers");
                     else {NextTraveler();Tell($"Traveler   {traveler+1} / {CandidoRoster}");}
                 }
-                GarageControls();
+                GarageControls();BoltwoodLift();
                 Board18Tick(dt);
                 if(I1Tap(Cmd.EnterExit)&&!Board18Busy){Board18Ask();ToggleCar();}
                 if(walking&&I1Tap(Cmd.Crossing))CallWalk();
@@ -626,7 +633,7 @@ namespace Amherst
                     pitch=gaze==0?0:.59f;
                 }
                 if(I1Tap(Cmd.Camera)){NextView33();gaze=pitch=0;}
-                if(I1Tap(Cmd.Guided)&&!Move10Limp)GuidedRide();
+                if(I1Tap(Cmd.Guided)&&!Move10Limp&&!BoltwoodBelow)GuidedRide();
                 if(I1Tap(Cmd.Recover)&&!(Guns27Out&&Actions.Tap(Cmd.Reload)))Recover();   // R reloads a drawn pistol
                 if(I1Tap(Cmd.Postcard))StartCoroutine(Postcard());
                 if(I1Tap(Cmd.TimeOfDay)){clearDay=!clearDay;LightingPreset();}

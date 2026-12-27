@@ -18,6 +18,7 @@ namespace Amherst
                 rag=null;hurt=pinned=backing=sprinted=false;
                 flinch=bump=fleeWait=flee=gawkWait=gawk=spared=0;
                 faction28=0;
+                guns27HurtId=guns27DeadId=0;guns27Hurt=0;
                 Life21Fresh();
             }
         }

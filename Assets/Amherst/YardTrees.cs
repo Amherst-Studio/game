@@ -63,6 +63,12 @@ namespace Amherst {
         struct Front { internal Vector2 lo,hi,centre,street; internal WorldData.Footprint foot; internal FabricBuilding record; }
         readonly List<Front> fronts14=new List<Front>(64);
         void YardRules(Block block){
+            FilterYardTrees(block);
+            // Add the photo-matched bed after the broad procedural porch exclusion.
+            // The grove is still mutable here, before the streaming job takes its copy.
+            if(block.tile.cell==new Vector2Int(-4,21))FarmPlanting135(block);
+        }
+        void FilterYardTrees(Block block){
             if(block.grove.Count==0)return;
             var clock=System.Diagnostics.Stopwatch.StartNew();
             var tile=block.tile;

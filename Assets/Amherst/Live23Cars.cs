@@ -222,7 +222,7 @@ namespace Amherst
             // A car that is still a loose body is taken back from it.
             void Recall(Car c){
                 if(g.collide16Slot[9+c.driver]!=0)g.Collide16Drop(9+c.driver);
-                c.loose=false;c.root.gameObject.SetActive(true);
+                c.loose=false;if(c.root)c.root.gameObject.SetActive(true);
             }
             void CarsNewRace(){
                 if(!Built)return;

@@ -10,7 +10,7 @@ namespace Amherst
 {
     public sealed partial class Pad16Host
     {
-        bool pad16ProbeStarted;
+        internal bool pad16ProbeStarted;
         int pad16ProbeFails;
 
         void LateUpdate(){

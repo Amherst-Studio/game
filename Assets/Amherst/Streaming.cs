@@ -47,6 +47,8 @@ namespace Amherst {
             public readonly Vector3[] terrain=new Vector3[49*49];
             public readonly StreetPoint[] grid=new StreetPoint[49*49];
             public Bounds gridBounds;
+            public List<Vector3> boltwoodPoints;
+            public List<int> boltwoodIds;
             public Vector3[] contact;       // Mill Street: the heights before the bed was lowered
             public readonly GroundCut cut=new GroundCut();
             public readonly List<Tree> stand=new List<Tree>(256),understory=new List<Tree>();
@@ -308,6 +310,7 @@ namespace Amherst {
             if(tile.ground!=null)Factions28Page.Stamp(cell,tile.ground,data.roads,tile.roadIds,origin);
             LowerBridgeBed(cell,packet);      // after the paint has read the heights
             CutGround(tile,origin,packet);
+            if(data.boltwood!=null&&cell==BoltwoodGarage.Cell)BoltwoodPrepare(packet);
             PrepareStand(tile,origin);
             tile.roadside=ProjectWayside(cell);
             return tile;

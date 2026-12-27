@@ -33,7 +33,9 @@ namespace Amherst
         double guns27Ms,guns27Worst;int guns27Frames;
         readonly Stopwatch guns27Watch=new Stopwatch();
 
-        bool Guns27Live=>street13On&&!coop16On&&!Valley.Failed("guns27");
+        bool Guns27Live=>street13On&&!Guns27Friend&&!Valley.Failed("guns27");
+        bool Guns27Friend{get{bool friend=coop16On;Guns27TestFriend(ref friend);return friend;}}
+        partial void Guns27TestFriend(ref bool friend);       // the probe's stand-in for a second player
         static bool Guns27Dead(Folk f)=>f.guns27DeadId==f.id;
         // Children, and whoever a job, a talk or a phone call is holding on to.
         bool Guns27Spared(int slot,Folk f)=>(f.wear&Child22)!=0||Protected22(slot,f);
@@ -146,6 +148,7 @@ namespace Amherst
             guns27Owned=store.GetBool("guns27.v1.owned",false);
             guns27Rounds=guns27Owned?Mathf.Clamp(store.GetInt("guns27.v1.rounds",0),0,Guns27Most):0;
             guns27Mag=Mathf.Min(Guns27Magazine,guns27Rounds);
+            for(int i=0;i<guns27Drops.Length;i++)guns27Drops[i].on=false;
             Guns27Holster();
         }
         // Arrested: the pistol is taken. Knocked out: it is still in the jacket.
@@ -159,7 +162,7 @@ namespace Amherst
         void Guns27Dispose(){Guns27Clear();Guns27ArtDispose();}
         // A new place, or the end: nobody is aiming at anybody. Bodies and guns stay where they are.
         void Guns27Clear(){
-            guns27Shooter=default;guns27Shooter.slot=-1;
+            Guns27Release();
             Guns27Holster();
             guns27WasAt=player;
         }
@@ -167,11 +170,21 @@ namespace Amherst
             guns27Watch.Restart();
             guns27Speed=Mathf.Min(12,(player-guns27WasAt).magnitude/dt);guns27WasAt=player;
             Guns27Weapon(dt);
-            Guns27Corpses();
-            Guns27DropTick(dt);
-            Guns27ShooterTick(dt);
+            if(Guns27Live){Guns27Corpses();Guns27DropTick(dt);Guns27ShooterTick(dt);}
+            else Guns27Withdraw();
             guns27Watch.Stop();
             guns27Ms=guns27Watch.Elapsed.TotalMilliseconds;
+        }
+        // A friend is in the game: the bodies go, nobody stays wounded or held.
+        // Guns on the ground are kept, unseen and not ageing, and lie there again afterwards.
+        void Guns27Withdraw(){
+            Guns27Release();
+            foreach(var o in street13Officers){
+                if(o==null)continue;
+                if(o.on&&o.guns27Dead)Guns27Bury(o);
+                o.guns27Hurt=0;o.guns27Drawn=o.guns27Warned=false;
+            }
+            if(folkReady)for(int i=0;i<folks.Length;i++)if(folks[i].alive&&Guns27Dead(folks[i]))FolkRemove(i);
         }
         void Guns27Late(float dt){
             guns27Watch.Restart();
@@ -181,6 +194,51 @@ namespace Amherst
             guns27Frames++;guns27CostSum+=ms;if(ms>guns27Worst)guns27Worst=ms;
         }
         double guns27CostSum;
+    }
+
+    public sealed partial class Neighborhood
+    {
+        // How far a line runs before something built is in the way; 'range' if nothing is.
+        // A house stops it at any height, a parked car or other low thing only below its top.
+        internal float Guns27Built(Vector3 from,Vector3 dir,float least,float range){
+            var o=new Vector2(from.x,-from.z);var d=new Vector2(dir.x,-dir.z);
+            var end=o+d*range;Vector2 low=Vector2.Min(o,end),high=Vector2.Max(o,end);
+            foreach(var block in active.Values){
+                if(high.x<block.lower.x-.22f||low.x>block.upper.x+.22f||high.y<block.lower.y-.22f||low.y>block.upper.y+.22f)continue;
+                foreach(var h in block.tile.houses){
+                    // In the footprint's own frame.
+                    var q=o-h.center;
+                    float x=q.x*h.cos+q.y*h.sin,y=q.y*h.cos-q.x*h.sin,dx=d.x*h.cos+d.y*h.sin,dy=d.y*h.cos-d.x*h.sin;
+                    float enter=least,leave=range;
+                    if(!Guns27Side(x,dx,h.half.x+.15f,ref enter,ref leave)||!Guns27Side(y,dy,h.half.y+.15f,ref enter,ref leave))continue;
+                    float t=enter;
+                    if(h.poly.Length>0&&!h.Contains(o+d*enter,0)){
+                        t=float.MaxValue;
+                        for(int i=0,j=h.poly.Length-1;i<h.poly.Length;j=i++){
+                            Vector2 a=h.poly[j],edge=h.poly[i]-a,to=a-o;
+                            float cross=d.x*edge.y-d.y*edge.x;
+                            if(Mathf.Abs(cross)<1e-6f)continue;
+                            float along=(to.x*edge.y-to.y*edge.x)/cross,on=(to.x*d.y-to.y*d.x)/cross;
+                            if(on>=0&&on<=1&&along>=enter&&along<t)t=along;
+                        }
+                        if(t>leave)continue;
+                    }
+                    if(h.low){
+                        float top=Data.Height(h.center)+(h.tall>0?h.tall:1.45f);
+                        if(Mathf.Min(from.y+dir.y*t,from.y+dir.y*leave)>top)continue;
+                    }
+                    range=t;
+                }
+            }
+            return range;
+        }
+        static bool Guns27Side(float o,float d,float half,ref float enter,ref float leave){
+            if(Mathf.Abs(d)<1e-6f)return Mathf.Abs(o)<=half;
+            float a=(-half-o)/d,b=(half-o)/d;
+            if(a>b){var s=a;a=b;b=s;}
+            enter=Mathf.Max(enter,a);leave=Mathf.Min(leave,b);
+            return enter<=leave;
+        }
     }
 
     public sealed partial class Events16Host
