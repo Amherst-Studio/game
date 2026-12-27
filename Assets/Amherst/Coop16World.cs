@@ -86,8 +86,8 @@ namespace Amherst
         }
         void Coop16SpawnAround(){
             var mine=player;
-            for(int k=0;k<3;k++){
-                int id=1+(coop16Turn++%3);
+            for(int k=1;k<Net16Session.MaxPeers;k++){      // a server's players are 1 to 4
+                int id=1+(coop16Turn++%(Net16Session.MaxPeers-1));
                 if(!Coop16Away(id,out var map))continue;
                 int near=0;
                 foreach(var car in traffic)if((car.lane-map).sqrMagnitude<285*285)near++;
