@@ -9,7 +9,7 @@ using Debug=UnityEngine.Debug;
 
 // Shop parking lots. labs/s10lots/lots10.py lays each lot out once from its outline and the drawn
 // asphalt and writes StreamingAssets/Amherst/lots10.bin: painted bays, kerbed islands, light poles,
-// cart returns, wheel stops, crack sealing and where cars stand. This file draws it in 48 m tiles,
+// cart returns, wheel stops, crack sealing and where cars stand. This file stands it up in 48 m tiles,
 // and hands the same things to the solid world, the grove (island trees) and the night lamps.
 // Probe: -lots10Probe.
 namespace Amherst
@@ -32,6 +32,7 @@ namespace Amherst
             public Vector2Int key;
             public Vector3 centre;
             public bool full;           // far tiles carry cars, poles and plain island slabs only
+            public GameObject root;     // its renderers; Unity's LODGroup shows them by distance
             public Mesh paint,detail,poles,slab,soil,turf;
             public float paintFar;
             public readonly List<Car> cars=new List<Car>();
@@ -349,7 +350,7 @@ namespace Amherst
         internal double lots10JumpMs;
         int lots10Wait;
         internal double lots10Sum,lots10Worst,lots10BuildWorst,lots10BuildSum,lots10GatherWorst,lots10SolidWorst;
-        internal int lots10Frames,lots10Builds,lots10Drawn,lots10Far;
+        internal int lots10Frames,lots10Builds,lots10Far;
 
         Lots10 Lots10Data(){
             if(!lots10Tried){
@@ -444,6 +445,7 @@ namespace Amherst
                 if(r.kind==Lots10.Kind.Pole)kit.Pole(r.p,Lots10.U(r.a));
             }
             tile.poles=kit.Take("Lots10 poles");
+            Lots10Raise(tile);
             if(lots.built.TryGetValue(tile.key,out var old))Lots10Free(old);
             lots.built[tile.key]=tile;
             lots10Stale=true;
@@ -475,7 +477,39 @@ namespace Amherst
             if(jumped)lots10JumpMs=ms;
             else{lots10BuildSum+=ms;lots10BuildWorst=Math.Max(lots10BuildWorst,ms);}
         }
+        // One group for each distance at which something of the tile goes. The middle of a 48 m tile is up to 34 m
+        // further away than its edge.
+        void Lots10Raise(Lots10.Tile tile){
+            const float Edge=34;
+            tile.root=new GameObject("Lot "+tile.key);tile.root.transform.SetParent(transform,false);
+            MeshRenderer Stand(Transform home,string title,Mesh mesh,Material material,ShadowCastingMode shadows)=>
+                mesh?Solid18.Stand(home,title,mesh,material,Matrix4x4.identity,shadows):null;
+            GameObject Group(string title){var go=new GameObject(title);go.transform.SetParent(tile.root.transform,false);return go;}
+            if(tile.poles){
+                var go=Group("Poles");
+                Solid18.Reach(go,tile.centre,Lots10.PoleFar+Edge,Stand(go.transform,"Poles",tile.poles,lots10Surface,ShadowCastingMode.On));
+            }
+            if(tile.paint){
+                var go=Group("Paint");
+                Solid18.Reach(go,tile.centre,tile.paintFar+Edge,Stand(go.transform,"Paint",tile.paint,lots10Paint,ShadowCastingMode.Off));
+            }
+            // Kerbs, soil and turf near by; further off a plain slab stands for each island.
+            if(tile.detail){
+                var go=Group("Islands");
+                lots10Group.Clear();
+                lots10Group.Add(Stand(go.transform,"Kerbs",tile.detail,lots10Surface,ShadowCastingMode.On));
+                if(tile.soil)lots10Group.Add(Stand(go.transform,"Mulch",tile.soil,lots10Mulch,ShadowCastingMode.Off));
+                if(tile.turf)lots10Group.Add(Stand(go.transform,"Turf",tile.turf,lots10Grass,ShadowCastingMode.Off));
+                Solid18.Reach(go,tile.centre,Lots10.DetailFar+Edge,lots10Group.ToArray(),Lots10.PoleFar+Edge,
+                    Stand(go.transform,"Slabs",tile.slab,lots10Surface,ShadowCastingMode.Off));
+            }else if(tile.slab){
+                var go=Group("Islands");
+                Solid18.Reach(go,tile.centre,Lots10.PoleFar+Edge,Stand(go.transform,"Slabs",tile.slab,lots10Surface,ShadowCastingMode.Off));
+            }
+        }
+        static readonly List<Renderer> lots10Group=new List<Renderer>(3);
         static void Lots10Free(Lots10.Tile tile){
+            if(tile.root){tile.root.SetActive(false);Destroy(tile.root);}
             if(tile.paint)Destroy(tile.paint);
             if(tile.detail)Destroy(tile.detail);
             if(tile.poles)Destroy(tile.poles);
@@ -621,25 +655,6 @@ namespace Amherst
             Lots10Stand(at);
             if((lots10Wait--<=0&&lots10Stale)||(at-lots10From).sqrMagnitude>6*6){lots10Wait=12;Lots10Gather(at);}
 
-            int poles=Mathf.CeilToInt(Lots10.PoleFar/Lots10.Span);
-            var still=Matrix4x4.identity;
-            lots10Drawn=0;
-            var paint=new RenderParams(lots10Paint){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
-            var near=new RenderParams(lots10Surface){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true};
-            var plain=new RenderParams(lots10Surface){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
-            for(int i=-poles;i<=poles;i++)for(int j=-poles;j<=poles;j++){
-                if(!lots.built.TryGetValue(centre+new Vector2Int(i,j),out var tile))continue;
-                float dx=tile.centre.x-eye.x,dz=tile.centre.z-eye.z;
-                float d=Mathf.Sqrt(dx*dx+dz*dz)-34;
-                if(d>Lots10.PoleFar)continue;
-                if(tile.poles)Lots10Mesh1(d<110?near:plain,tile.poles);
-                if(d<tile.paintFar&&tile.paint)Lots10Mesh1(paint,tile.paint);
-                if(d<Lots10.DetailFar&&tile.detail){
-                    Lots10Mesh1(d<70?near:plain,tile.detail);
-                    if(tile.soil)Lots10Mesh1(new RenderParams(lots10Mulch){receiveShadows=true},tile.soil);
-                    if(tile.turf)Lots10Mesh1(new RenderParams(lots10Grass){receiveShadows=true},tile.turf);
-                }else if(tile.slab)Lots10Mesh1(plain,tile.slab);
-            }
             foreach(var car in lots10Near)
                 if(!car.gone)fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
             Lots10FarInView(eye);
@@ -669,7 +684,6 @@ namespace Amherst
             lots10Sum+=ms;lots10Frames++;
             if(!jumped)lots10Worst=Math.Max(lots10Worst,ms);
         }
-        void Lots10Mesh1(in RenderParams how,Mesh mesh){Graphics.RenderMesh(how,mesh,0,Matrix4x4.identity);lots10Drawn++;}
 
         // Kerbs, poles, cart returns and cars stop the car and the walker like other street things.
         internal void Lots10Solid(Solid8World w,Vector2Int key,Solid8World.CellShapes into){
