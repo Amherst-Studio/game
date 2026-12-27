@@ -162,6 +162,11 @@ namespace Amherst
 
         void Factions28Live(int yard,float dt){
             bool near=Factions28Anyone(yard,200);
+            // A walker on the verge can be in sight of a player who is far from the yard.
+            for(int i=yard*6;i<yard*6+6;i++){
+                var m=factions28Members[i];
+                near|=m.present&&m.onFoot&&Factions28Nearest(m.map)<100;
+            }
             int part=Factions28Part(),want=factions28Want[yard];
             if(near&&(factions28Change[yard]-=dt)<=0){
                 factions28Round[yard]++;
@@ -212,7 +217,8 @@ namespace Amherst
                 if(m.dead){m.present=m.onFoot=false;continue;}
                 if(i<want){
                     if(!m.present){
-                        if(!close){
+                        var s=Factions28SpotOf(m);
+                        if(!close&&(fresh||Factions28Nearest(Factions28Point(yard,s.a,s.b))>95)){
                             m.present=true;m.role=Faction28Role.None;m.down=m.outOfFight=false;
                             Factions28Settle(m);
                         }else if(Factions28Appear(yard,i,out var from)){
@@ -221,7 +227,8 @@ namespace Amherst
                         }
                     }else if(m.role==Faction28Role.Leave)m.role=Faction28Role.None;      // turns back
                 }else if(m.present&&!Factions28Fights(m)){
-                    if(!close){m.present=m.onFoot=false;m.role=Faction28Role.None;}
+                    // At once only where nobody can see them: it is the member that counts, not the yard.
+                    if(fresh||Factions28Nearest(m.map)>95){m.present=m.onFoot=false;m.role=Faction28Role.None;}
                     else if(m.role!=Faction28Role.Leave){
                         m.onFoot=true;m.role=Faction28Role.Leave;m.seated=false;m.arm=Faction28Arm.None;
                         // along the verge, away from whoever is nearest
