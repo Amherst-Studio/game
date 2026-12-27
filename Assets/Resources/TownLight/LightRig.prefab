@@ -118,6 +118,9 @@ MonoBehaviour:
   NightExposure: 0.2
   NightFrom: 6
   NightFull: -3
+  DuskAir: 0.55
+  DuskExposure: 4.6
+  DuskMoonExposure: 0.95
 --- !u!1 &2009032914415162823
 GameObject:
   m_ObjectHideFlags: 0
