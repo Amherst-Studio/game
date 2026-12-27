@@ -180,7 +180,7 @@ namespace Amherst
                 }
                 if(r.name==CrossName){
                     previewPin.laneStop=true;previewPin.area="East Pleasant Street";
-                    previewPin.note="Press F to get out. Walk up the right sidewalk to the yellow button and press X. Look across the road for WALK.";
+                    previewPin.note=Pad16Hints.Either("Press {EnterExit} to get out. Walk up the right sidewalk to the yellow button and press {Crossing}. Look across the road for WALK.","Press {Board} to get out. Walk up the right sidewalk to the yellow button and use Crossing on the {Wheel} wheel. Look across the road for WALK.");
                 }
                 if(r.name==MarketName){
                     previewPin.area="491 Pine Street";previewPin.laneStop=true;
@@ -210,15 +210,15 @@ namespace Amherst
                 }
                 if(r.name==GroveStop){
                     previewPin.area="497 East Pleasant Street";previewPin.laneStop=true;
-                    previewPin.note="Step out with F. Cross the lot to the path along the homes. The three entrances are on the east side, the wooden decks around back.";
+                    previewPin.note="Step out with "+Pad16Hints.Either("{EnterExit}","{Board}")+". Cross the lot to the path along the homes. The three entrances are on the east side, the wooden decks around back.";
                 }
                 if(r.name==EastCourtStop){
                     previewPin.area="497 East Pleasant Street";previewPin.laneStop=true;
-                    previewPin.note="Press F to step out. Follow the path south with the houses on your right. Take the middle walk to the red door.";
+                    previewPin.note=Pad16Hints.Either("Press {EnterExit} to step out. ","Press {Board} to step out. ")+"Follow the path south with the houses on your right. Take the middle walk to the red door.";
                 }
                 if(r.name==CourtStop){
                     previewPin.area="497 East Pleasant Street";previewPin.laneStop=true;
-                    previewPin.note="Press F to step out. Cross toward the path just beyond the parked cars. Follow the fork past the three doors to the rear decks.";
+                    previewPin.note=Pad16Hints.Either("Press {EnterExit} to step out. ","Press {Board} to step out. ")+"Cross toward the path just beyond the parked cars. Follow the fork past the three doors to the rear decks.";
                 }
                 if(r.name==VillageStop){
                     previewPin.area="East Pleasant Street";previewPin.laneStop=true;

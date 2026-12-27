@@ -16,7 +16,7 @@ namespace Amherst
             readonly Label[] rows=new Label[6],names=new Label[2];
             Label place,lap,gap,go,who,said;
             bool missing;
-            int cardStamp=-1,resultStamp=-1,subStamp=-1,placeStamp=int.MinValue,lapStamp=-1,gapStamp=int.MinValue,lit=-1,keyStamp=-1;
+            int cardStamp=-1,resultStamp=-1,subStamp=-1,placeStamp=int.MinValue,lapStamp=-1,gapStamp=int.MinValue,lit=-1,keyStamp=-1,cardKeys=-1;
             public Live23Hud(Homecoming game,Live23 owner){g=game;e=owner;}
 
             bool Open(){
@@ -61,20 +61,18 @@ namespace Amherst
                 Show(card,asks);Show(run,running);Show(result,done);Show(say,speaking);Show(fade,e.Fade>0);
                 if(e.Fade>0)fade.style.opacity=e.Fade;
                 if(speaking&&subStamp!=e.SubStamp){subStamp=e.SubStamp;who.text=e.Who.ToUpperInvariant();said.text=e.Said;}
-                if(asks&&cardStamp!=e.CardStamp){
-                    cardStamp=e.CardStamp;
-                    L("card-mode").text="< >  "+(e.Timed?"Timed: best of three laps":"Race: 3 laps, five drivers");
-                    L("card-car").text="< >  "+(e.Choice==0?"Your own car":Rally21.Cars[e.Choice-1].name+", on loan");
+                if(asks&&(cardStamp!=e.CardStamp||cardKeys!=Pad16Hints.Stamp)){
+                    cardStamp=e.CardStamp;cardKeys=Pad16Hints.Stamp;
+                    L("card-mode").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} {SignalRight} ","{LeftStep} {RightStep} ")+(e.Timed?"Timed: best of three laps":"Race: 3 laps, five drivers"));
+                    L("card-car").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} {SignalRight} ","{LeftStep} {RightStep} ")+(e.Choice==0?"Your own car":Rally21.Cars[e.Choice-1].name+", on loan"));
                     L("card-best").text=e.Record>0?"Your best lap "+Rally21Hud.Time(e.Record):"No lap timed yet";
                 }
                 // The keys as the player has them now: rebound ones, or the pad's.
-                int keys=Actions.Revision*2+(Pad16.UsingPad?1:0);
+                int keys=Pad16Hints.Stamp;
                 if(keyStamp!=keys){
                     keyStamp=keys;
-                    L("card-keys").text=Pad16.UsingPad?"D-pad left car    right mode    Left stick click take part":
-                        Actions.Label(Cmd.SignalLeft,"Comma")+": car    "+Actions.Label(Cmd.SignalRight,"Period")+": race or timed    "+Actions.Label(Cmd.Interact,"E")+": take part";
-                    L("hint").text=Pad16.UsingPad?"LB wheel: Recover or Leave race":
-                        Actions.Label(Cmd.Recover,"R")+" back on course      "+Actions.Label(Cmd.LeaveRace,"9")+" leave the race";
+                    L("card-keys").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} car    {SignalRight} race or timed    {Interact} take part","{LeftStep} car    {RightStep} mode    {Horn} take part"));
+                    L("hint").text=Pad16.Text(Pad16Hints.Either("{Recover} back on course      {LeaveRace} leave the race","{Wheel} wheel: Recover or Leave race"));
                 }
                 Show(L("hint"),e.Now==Live23.State.Count);
                 Show(lampRow,e.Now==Live23.State.Count);

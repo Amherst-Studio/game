@@ -263,7 +263,7 @@ namespace Amherst
                 }
                 if(Feet13&&!street13Bat&&!Move10Limp&&(street13BatAt[i]-player).sqrMagnitude<1.3f*1.3f){
                     street13Bat=true;street13BatAway[i]=90;
-                    Tell("You picked up a bat  /  Click to swing",3);
+                    Tell("You picked up a bat  /  "+Pad16Hints.Either("{Primary}","{Punch}")+" to swing",3);
                 }
             }
         }

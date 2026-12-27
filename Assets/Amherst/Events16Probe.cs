@@ -221,7 +221,7 @@ namespace Amherst
             yield return null;
             yield return null;
             string prompt=host.Events16NearNow??"";
-            line(prompt.IndexOf("E ",System.StringComparison.Ordinal)>=0,"bag prompt uses E",prompt.Length+" 0");
+            line(Pad16.Text(prompt).StartsWith(Pad16.Text("{Use} "),System.StringComparison.Ordinal),"bag prompt shows the use button",prompt.Length+" 0");
             line(host.Events16BodiesShown>=2,"bag shows real bodies",host.Events16BodiesShown+" 2");
             yield return Events16ProbeTap(host);
             line(host.Events16JoinedNow,"bag joined with E",(host.Events16JoinedNow?1:0)+" 1");
@@ -240,7 +240,7 @@ namespace Amherst
             if(victim>=0)yield return Events16ProbeHop(game,host.Events16FolkAt(victim),true,10f);
             yield return null;
             prompt=host.Events16NearNow??"";
-            line(prompt.IndexOf("hold E",System.StringComparison.Ordinal)>=0,"bag return prompt names hold E",prompt.Length+" 0");
+            line(Pad16.Text(prompt).Contains("hold "+Pad16.Text("{Use}")),"bag return prompt says hold",prompt.Length+" 0");
             yield return Events16ProbeTap(host);
             yield return null;
             line(game.StreetCash>cash,"bag returned cash",game.StreetCash+" "+cash);
@@ -273,7 +273,7 @@ namespace Amherst
             yield return Events16ProbeHop(game,host.Events16GoalNow,true,14f);
             yield return null;
             string prompt=host.Events16NearNow??"";
-            line(prompt.IndexOf("hold E",System.StringComparison.Ordinal)>=0,"wallet prompt names hold E",prompt.Length+" 0");
+            line(Pad16.Text(prompt).Contains("hold "+Pad16.Text("{Use}")),"wallet prompt says hold",prompt.Length+" 0");
             yield return Events16ProbeTap(host);
             yield return null;
             line(game.StreetCash>cash,"wallet returned cash",game.StreetCash+" "+cash);

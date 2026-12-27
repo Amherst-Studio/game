@@ -262,7 +262,7 @@ namespace Amherst
             triumphCamYaw=triumphBike.Heading;triumphViewBefore=onFootView;onFootView=false;
             player=lastPose=triumphSeat=TriumphBikeMap;
             cruise=false;gaze=pitch=0;
-            Tell("W Throttle  /  S Brake  /  A D Lean  /  Space Rear brake  /  Shift Edge  /  C View  /  F Get off",6);
+            Tell(Pad16Hints.Either("{Forward} Throttle  /  {ReverseDrop} Brake  /  {Left} {Right} Lean  /  {JumpBrake} Rear brake  /  {Run} Edge  /  {Camera} View  /  {EnterExit} Get off","{Gas} Throttle / {Brake} Brake / {Move} Lean / {RearBrake} Rear brake / {Wheel} Push / {BikeView} View / {Dismount} Get off"),6);
         }
         // Back on foot beside the bike, on the first clear side.
         bool TriumphDismount(){
@@ -303,7 +303,7 @@ namespace Amherst
                 triumphDoll=Move10Knock(speedNow*.8f+Vector3.up*1.5f,default,default,"bike");
             }
             if(!triumphDoll){TriumphGiveMove10();triumphLie=3;}
-            Tell("Down  /  walk up to the bike and press F to pick it up",5);
+            Tell("Down  /  walk up to the bike and press "+Pad16Hints.Either("{EnterExit}","{Board}")+" to pick it up",5);
         }
 
         // ---------------------------------------------------------------- the frame
@@ -396,7 +396,7 @@ namespace Amherst
                     if(triumphState==TriumphState.Down){
                         if(triumphBike.Speed<.5f){
                             triumphBike.Reset();triumphState=TriumphState.Parked;triumphWas=triumphNow=TriumphTake();
-                            Tell("Bike picked up  /  F to get on",3);
+                            Tell("Bike picked up  /  "+Pad16Hints.Either("{EnterExit}","{Board}")+" to get on",3);
                         }
                     }else TriumphMount();
                 }

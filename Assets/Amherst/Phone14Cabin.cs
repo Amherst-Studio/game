@@ -245,7 +245,7 @@ namespace Amherst
         }
         void SeatHud14(){
             if(fade14>0)I4Black(Mathf.SmoothStep(0,1,fade14));
-            if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(behind?"F   Get in, back seat":"F   Get in, front seat"),H-132,true);
+            if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(Pad16Hints.Either("{EnterExit} ","{Board} ")+(behind?"Get in, back seat":"Get in, front seat")),H-132,true);
             if(sayTime14<sayLong14&&fade14<.6f){
                 float t=Mathf.Clamp01(sayTime14*5)*Mathf.Clamp01((sayLong14-sayTime14)*3);
                 float w=Mathf.Clamp(say14.Length*8.6f+60,240,640),x=(W-w)*.5f,y=H-(aboard14?118:92);
@@ -254,16 +254,18 @@ namespace Amherst
                 i4Layer.Word(say14,x+12,y+20,w-24,25,16,new Color(1,.97f,.90f,t),null,TextAnchor.MiddleCenter);
             }
             if(!aboard14||fade14>.6f)return;
-            if(ride14.state==Ride14.Arriving||stand14&&!pending14)Pill14(Pad16.Text("F   Get out"),H-54,true);
+            if(ride14.state==Ride14.Arriving||stand14&&!pending14)Pill14(Pad16.Text(Pad16Hints.Either("{EnterExit} Get out","{Board} Get out")),H-54,true);
             else{
-                Pill14(Pad16.Text(ride14.state==Ride14.Riding&&(roam14||remain14>170)&&!soon14?"F   Let me out        C   View        hold SPACE   Skip ahead":"F   Let me out        C   View"),H-54,false);
+                Pill14(Pad16.Text(ride14.state==Ride14.Riding&&(roam14||remain14>170)&&!soon14?
+                    Pad16Hints.Either("{EnterExit} Let me out        {Camera} View        hold {JumpBrake} Skip ahead","{Board} Let me out        {View} View        hold {Handbrake} Skip ahead"):
+                    Pad16Hints.Either("{EnterExit} Let me out        {Camera} View","{Board} Let me out        {View} View")),H-54,false);
                 if(skipHeld14>.06f){
                     float w=220,x=(W-w)*.5f;
                     i4Layer.Block(x,H-64,w,4,2,new Color(1,1,1,.25f));i4Layer.Block(x,H-64,Mathf.Max(4,w*skipHeld14/SkipHold14),4,2,Gold);
                 }
             }
         }
-        string Hint14=>!live14?null:up14?"":aboard14?Pad16.Text("O   PHONE     M   MAP     ESC   MENU"):null;
+        string Hint14=>!live14?null:up14?"":aboard14?Pad16.Text(Pad16Hints.Either("{Phone} PHONE     {Map} MAP     {Pause} MENU","{Raise} PHONE     {OpenMap} MAP     {Menu} MENU")):null;
 
         // ------------------------------------------------------------ lamps
         // Hazards while standing, and the indicator when it pulls in or out. Called while the lamps are gathered.

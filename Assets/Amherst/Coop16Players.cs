@@ -342,7 +342,7 @@ namespace Amherst
             }
             if(found<0||(parked-player).magnitude<best)return false;
             coop16Seat=found;speed=pace=runWeight=0;cruise=false;move10Live=false;
-            Tell("Riding with "+coop16Guests[found].name+"    /    F to get out");
+            Tell("Riding with "+coop16Guests[found].name.Replace("{","")+"    /    "+Pad16Hints.Either("{EnterExit}","{Board}")+" to get out");
             return true;
         }
         void Coop16GetOut(bool told){

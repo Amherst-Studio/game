@@ -164,13 +164,13 @@ namespace Amherst
             Progress save=null;
             if(!coop16ServerOn&&U4Save.Get(SaveKey)!=null)save=JsonUtility.FromJson<Progress>(U4Save.Get(SaveKey));
             if(save==null){
-                Jump(0);Navigate(1);Tell("F   Step out    /    N   Traveler    /    B   Car    /    K   Paint",9);
+                Jump(0);Navigate(1);Tell(Pad16Hints.Either("{EnterExit} Step out    /    {Traveler} Traveler    /    {SwapCar} Car    /    {Paint} Paint","{Board} Step out    /    {Wheel} + {Look}: Traveler, Swap car, Paint"),9);
             }else{
                 visited=save.visited;photos=save.photos;chapter=save.chapter;
                 mute=save.mute;clearDay=save.day;weather=Mathf.Clamp(save.weather,0,3);rain=weather==2?1:0;LightingPreset();
                 Place(new Vector2(save.x,save.z),save.heading,save.layer);
                 if(save.goal>=0&&save.goal<data.stops.Length)Navigate(save.goal);
-                Tell("Welcome back    /    N   Traveler    /    B   Car    /    K   Paint",6);
+                Tell(Pad16Hints.Either("Welcome back    /    {Traveler} Traveler    /    {SwapCar} Car    /    {Paint} Paint","Welcome back    /    {Wheel} + {Look}: Traveler, Swap car, Paint"),6);
             }
             // Start only after the shaders referenced by the world, car
             // and weather are resident. Keep driving and saving disabled
@@ -288,7 +288,7 @@ namespace Amherst
             if(target<0)Navigate(SuggestedStop());
             else Navigate(target);
             if(route.Count==0)return;
-            if(street.distance>25){Tell("Press R to return to the road first");return;}
+            if(street.distance>25){Tell(Pad16Hints.Either("Press {Recover} to return to the road first","Use Recover on the {Wheel} wheel to reach the road first"));return;}
             guidePath=new GuidedPath(player,route);
             if(guidePath.points.Count==0){Arrive();return;}
             route=guidePath.points;remaining=guidePath.Remaining(0,player);
@@ -347,11 +347,12 @@ namespace Amherst
                 ParkPhysics();player-=side;
                 Beside18(side);
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
-                if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and press P by the pond",6);
-                else Tell(Move10On?"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in":"WASD   Walk    /    Shift   Run    /    N   Traveler    /    F   Get in",5);
+                if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and "+Pad16Hints.Either("press {Postcard} by the pond","use Postcard on the {Wheel} wheel by the pond"),6);
+                else Tell(Move10On?Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk  /  {Run} Run  /  {JumpBrake} Jump, climb  /  {EnterExit} Get in","{Move} Walk  /  {Sprint} Run  /  {Wheel} + {Look}: Jump  /  {Board} Get in"):
+                    Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk    /    {Run} Run    /    {Traveler} Traveler    /    {EnterExit} Get in","{Move} Walk    /    {Sprint} Run    /    {Wheel} + {Look}: Traveler    /    {Board} Get in"),5);
             }else if(Vector2.Distance(player,parked)<=5){
                 walking=onFootView=false;player=lastPose=parked;floor=parkFloor;heading=parkedHeading;speed=gaze=pitch=0;Navigate(target);
-            }else Tell("Return to the car ("+DistanceText(Vector2.Distance(player,parked))+") or press R to bring it here");
+            }else Tell("Return to the car ("+DistanceText(Vector2.Distance(player,parked))+") or "+Pad16Hints.Either("press {Recover} to bring it here","use Recover on the {Wheel} wheel to bring it"));
         }
         // Block the actual length and width of the parked car. A circle
         // around the cabin lets the walker pass through both bumpers.

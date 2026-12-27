@@ -220,7 +220,7 @@ namespace Amherst
             if(row==-1){LetOut14();Go14(Screen14.Map,true);return;}
             var goal=new Goal14();
             if(row==0){
-                if(target<0){Tell("Put a pin on the map first: M opens it");return;}
+                if(target<0){Tell(Pad16Hints.Either("Put a pin on the map first: {Map} opens it","Put a pin on the map first: {OpenMap} opens it"));return;}
                 var stop=Destination(target);goal.at=stop.position;goal.name=stop.name;
             }else if(row==1){goal.roam=true;goal.name="Just driving around";}
             else{var stop=data.stops[row-2];goal.at=stop.position;goal.name=stop.name;}

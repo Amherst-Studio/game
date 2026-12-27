@@ -319,14 +319,12 @@ namespace Amherst
                 Fill(W*.5f-102,H-91,204,9,Ink);
                 Fill(W*.5f-100,H-89,200*part,5,part<.25f?Gold:Mint);
             }
-            bool pad=Pad16.UsingPad;
-            string prompt=swim21Offer>0?pad?"L-stick click   Climb out at the nearest dry spot":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Climb out at the nearest dry spot":
-                swim21Dive>.08f?pad?"L-stick click   Come up":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Come up":
-                swim21CanClimb?pad?"L-stick click   Climb out":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Climb out":
-                swim21Since<7?pad?"Hold D-right   Dive":"Hold "+Actions.Label(Cmd.Interact,"E")+"   Dive":null;
+            string surface=Pad16Hints.Either("{JumpBrake}","{Jump}");
+            string prompt=swim21Offer>0?surface+" Climb out at the nearest dry spot":swim21Dive>.08f?surface+" Come up":swim21CanClimb?surface+" Climb out":
+                swim21Since<7?"Hold "+Pad16Hints.Either("{Interact}","{Talk}")+" Dive":null;
             if(prompt==null)return;
             Fill(W*.5f-190,H-135,380,36,Ink);Fill(W*.5f-190,H-135,3,36,Gold);
-            Center(prompt,W*.5f-190,H-135,380,36,15,Milk,bold);
+            Center(Pad16.Text(prompt),W*.5f-190,H-135,380,36,15,Milk,bold);
         }
     }
 }

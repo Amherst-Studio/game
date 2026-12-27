@@ -84,7 +84,7 @@ namespace Amherst
         void Missions13Sign(string text){missions13SignText=text;missions13SignLeft=2.5f;}
         void Missions13Fade(){missions13FadeLeft=1.2f;}
         void Missions13OfferText(string body,string who,string yes,string no){
-            missions13OfferBody=body;missions13OfferWho=who;missions13Yes="1     "+yes;missions13No="2     "+no;
+            missions13OfferBody=body;missions13OfferWho=who;missions13Yes=Pad16Hints.Either("{Answer1} ","{Wheel} + {Look} 1   ")+yes;missions13No=Pad16Hints.Either("{Answer2} ","{Wheel} + {Look} 2   ")+no;
         }
         void Missions13GoalChanged(){
             missions13CountWas=-1;
@@ -236,10 +236,10 @@ namespace Amherst
                 if(talk>=0){
                     if(missions13PromptFor!=talk){
                         missions13PromptFor=talk;var a=missions13Book.Activities[talk];
-                        missions13Prompt="E     Talk to "+missions13Book.People[a.Giver].Name;
+                        missions13Prompt="{Use} Talk to "+missions13Book.People[a.Giver].Name;
                     }
                     prompt=missions13Prompt;
-                }else if(Missions13Listener()>=0)prompt="E     Talk";
+                }else if(Missions13Listener()>=0)prompt="{Use} Talk";
                 if(prompt!=null){Fill(W*.5f-170,H-104,340,34,missions13Shade);Center(Pad16.Text(prompt),W*.5f-170,H-104,340,34,16,Gold,bold);}
             }
             if(missions13Offer>=0){
@@ -255,8 +255,8 @@ namespace Amherst
                 Fill(x,top,560,230,Ink);Fill(x,top,560,3,Gold);
                 Center(e.Resumed?"Go on where you were?":"That did not work",x,top+14,560,48,32,Gold,bold);
                 Text(e.Resumed?e.GoalText:missions13Why,x+28,top+72,504,76,18,Milk,normal,TextAnchor.MiddleCenter,true);
-                Fill(x+40,top+166,220,44,Gold);Center(Pad16.Text("1     Again"),x+40,top+166,220,44,18,Ink,bold);
-                Fill(x+300,top+166,220,44,new Color(.16f,.232f,.26f));Center(Pad16.Text("2     Leave it"),x+300,top+166,220,44,18,Milk,bold);
+                Fill(x+40,top+166,220,44,Gold);Center(Pad16.Text(Pad16Hints.Either("{Answer1} Again","{Wheel} + {Look} 1   Again")),x+40,top+166,220,44,18,Ink,bold);
+                Fill(x+300,top+166,220,44,new Color(.16f,.232f,.26f));Center(Pad16.Text(Pad16Hints.Either("{Answer2} Leave it","{Wheel} + {Look} 2   Leave it")),x+300,top+166,220,44,18,Milk,bold);
             }
             if(missions13DoneUp){
                 float x=W*.5f-300,top=120;
@@ -270,7 +270,7 @@ namespace Amherst
                 for(int i=0;i<missions13CardLines.Count&&i<2;i++)Center(missions13CardLines[i],x+20,top+142+i*30,560,28,16,Mint);
                 Center(missions13CardMoney,x,top+210,600,30,19,Milk,bold);
                 Center(missions13Unlocks,x+20,top+246,560,26,15,Muted);
-                Center(Pad16.Text("I     All activities"),x,top+278,600,24,13,Muted,bold);
+                Center(Pad16.Text(Pad16Hints.Either("{Activities} All activities","{Wheel} + {Look}: Activities")),x,top+278,600,24,13,Muted,bold);
             }
             if(missions13FadeLeft>0)I4Black(Mathf.Clamp01(missions13FadeLeft));
         }
@@ -358,7 +358,7 @@ namespace Amherst
         void I5aActivitiesUpdate(){
             var e=missions13;
             if(e==null||!On(Valley.Sys.Missions)){page=0;return;}
-            I5aText(i5aActivityHint,Pad16.Text("I  /  ESC    CLOSE"));
+            I5aText(i5aActivityHint,Pad16.Text(Pad16Hints.Either("{Activities}  /  {Pause} CLOSE","{Close} CLOSE")));
             I5aText(i5aCash,"$"+e.Cash);
             I5aText(i5aNext,"PAGE "+(missions13ListPage+1)+" / "+i5aPageCount);
             for(int slot=0;slot<Missions13PerPage;slot++){

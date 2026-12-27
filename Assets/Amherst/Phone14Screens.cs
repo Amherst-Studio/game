@@ -250,7 +250,7 @@ namespace Amherst
                 Block14(18,y+7,28,28,14,row==-1?Red14:row==0?AppColor14[2]:row==1?AppColor14[4]:new Color(.27f,.32f,.40f));
                 Mark14(row==1?Icons14.Wheel:row==-1?Icons14.Car:Icons14.Pin,24,y+13,16,Color.white);
                 string title=row==-1?"Let me out here":row==0?target<0?"No pin on the map":"The pin on my map":row==1?"Just drive around":data.stops[row-2].name;
-                string under=row==-1?"next good spot":row==0?target<0?"M opens the big map":Destination(target).name:row==1?"no plan, see the valley":data.stops[row-2].area;
+                string under=row==-1?"next good spot":row==0?target<0?Pad16Hints.Either("{Map} opens the big map","{OpenMap} opens the big map"):Destination(target).name:row==1?"no plan, see the valley":data.stops[row-2].area;
                 float room14=row>=2||row==0&&target>=0?SheetWide14-122:SheetWide14-70;
                 Word14(title,54,y+4,room14,19,12.5f,dull?Dim14:White14,true,ellipsis:true);
                 Word14(Pad16.Text(under),54,y+21,SheetWide14-122,16,10.5f,Dim14,ellipsis:true);
@@ -386,7 +386,7 @@ namespace Amherst
                 vehicle14??=new string[2];vehicleAt14=Time.unscaledTime;
                 for(int i=0;i<2;i++){
                     bool here=touring==(i==0);
-                    vehicle14[i]=!here?"in the garage, B swaps":walking?"parked "+DistanceText(Vector2.Distance(player,parked))+" away":"you are in it";
+                    vehicle14[i]=!here?Pad16Hints.Either("in the garage, {SwapCar} swaps","in the garage, swap on the {Wheel} wheel"):walking?"parked "+DistanceText(Vector2.Distance(player,parked))+" away":"you are in it";
                 }
             }
             int f=focus14[(int)Screen14.Vehicles];
@@ -396,7 +396,7 @@ namespace Amherst
                 Block14(20,y+10,38,38,10,touring==(i==0)?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
                 Mark14(Icons14.Car,28,y+18,22,Color.white);
                 Word14(i==0?"Touring coupe":"Valley GT",68,y+10,150,20,14,White14,true);
-                Word14(vehicle14[i],68,y+29,150,18,11.5f,Dim14);
+                Word14(Pad16.Text(vehicle14[i]),68,y+29,150,18,11.5f,Dim14);
             }
         }
         // A message while the phone is in the pocket.
@@ -410,7 +410,7 @@ namespace Amherst
             i4Layer.Block(x+12,y+12,38,38,19,f.tint,Icons14.Shade);
             i4Layer.Word(f.initials,x+12,y+12,38,38,15,White14,"heavy",TextAnchor.MiddleCenter);
             i4Layer.Word(f.nickname,x+60,y+7,170,18,13,White14,"heavy");
-            i4Layer.Word(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
+            i4Layer.Word(Pad16.Text(Pad16Hints.Either("{Phone} phone","{Raise} phone")),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
             i4Layer.Word(banner14.text,x+60,y+23,w-74,35,12.5f,White14,null,TextAnchor.UpperLeft,true);
         }
     }

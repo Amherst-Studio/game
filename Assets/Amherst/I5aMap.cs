@@ -105,8 +105,8 @@ namespace Amherst
                 }
             }
             I5aFinderUpdate(size.y);
-            I5aText(i5aMapHint,Pad16.Text("M   CLOSE"));
-            I5aText(i5aInstructions,Pad16.Text("Drag to pan    /    Scroll to zoom    /    Right-click to pin"));
+            I5aText(i5aMapHint,Pad16.Text(Pad16Hints.Either("{Map} CLOSE","{OpenMap} CLOSE")));
+            I5aText(i5aInstructions,Pad16.Text(Pad16Hints.Either("{Primary} Drag to pan    /    {Scroll} to zoom    /    {Secondary} to pin","{Move} to move    /    {Brake} {Gas} to zoom    /    {Pin} to pin")));
             var stop=selection==PinId?previewPin:data.stops[selection];
             I5aText(i5aArea,stop.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength));
             I5aText(i5aDestination,stop.name);

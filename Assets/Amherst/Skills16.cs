@@ -253,7 +253,7 @@ namespace Amherst
             "Stand your ground and win street scuffles.",
             "Try fresh haircuts and outfits at the shops.",
             "Sell shares on the exchange at a profit.",
-            "Press P for postcards around town landmarks.",
+            Pad16Hints.Either("Press {Postcard} for postcards around town landmarks.","Use Postcard on the {Wheel} wheel for postcards around town landmarks."),
             "Explore new streets you have never driven."
         };
 

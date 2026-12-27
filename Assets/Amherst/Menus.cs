@@ -26,6 +26,7 @@ namespace Amherst
             int n=0;for(;mask>0;mask>>=1)n+=mask&1;return n;
         }
         Label i5aClose,i5aObjective,i5aCopy,i5aTotals;
+        string i5aSkips;
         VisualElement i5aTrips;
         void Journal(){
             i5aTrips=i2Root.Q("trips");
@@ -47,7 +48,7 @@ namespace Amherst
             ReadSkips();
             string goal=BothBeaches?"Both beaches done":RecordAt(skipRecords,0)>=5?"Skip 5 at North Beach":
                 RecordAt(skipRecords,1)>=5?"Skip 5 at South Beach":"Skip 5 at both beaches";
-            i2Root.Q<Label>("skips").text="PUFFER’S POND     /     U on the sand     /     "+goal+"       South "+RecordAt(skipRecords,0)+"       North "+RecordAt(skipRecords,1);
+            i5aSkips="PUFFER’S POND     /     "+Pad16Hints.Either("{Stones} on the sand","Stones on the {Wheel} wheel")+"     /     "+goal+"       South "+RecordAt(skipRecords,0)+"       North "+RecordAt(skipRecords,1);
             I2Bind("show-map",()=>{
                 page=1;Select(chapter<tour.Length?tour[chapter]:SuggestedStop(),true);
             }).Focus();
@@ -60,19 +61,21 @@ namespace Amherst
                 row.EnableInClassList("current",Act==i);
                 I5aText((Label)row[2],Act>i?"DONE":Act==i?"NOW":"");
             }
-            I5aText(i5aClose,Pad16.Text("J    CLOSE"));
+            I5aText(i5aClose,Pad16.Text(Pad16Hints.Either("{Journal} CLOSE","{Close} CLOSE")));
             I5aText(i5aObjective,Pad16.Text(Objective()));
             string copy=chapter==0&&walking&&AtBeach?
-                "Frame the pond and press P to keep a postcard. Skipping stones is optional. Your postcard unlocks School days.":
-                chapter==0?"Head north to State Street. Park near the Puffer’s Pond sign. Walk to the water, then press P to keep a postcard.":chapter==tour.Length?
+                Pad16Hints.Either("Frame the pond and press {Postcard} to keep a postcard.","Frame the pond and use Postcard on the {Wheel} wheel to keep a postcard.")+" Skipping stones is optional. Your postcard unlocks School days.":
+                chapter==0?"Head north to State Street. Park near the Puffer’s Pond sign. Walk to the water, then "+Pad16Hints.Either("press {Postcard} to keep a postcard.","use Postcard on the {Wheel} wheel to keep a postcard."):chapter==tour.Length?
                 "Try a photo tour. Take a picture within 100 m of every stop. Your postcards are in Pictures / Amherst.":data.stops[tour[chapter]].note;
             I5aText(i5aCopy,Pad16.Text(copy));
+            I5aText(i2Root.Q<Label>("skips"),Pad16.Text(i5aSkips));
             I5aText(i5aTotals,$"{Count(visited)} / 16    PLACES VISITED       {Count(photos)} / 16    PLACES PHOTOGRAPHED");
         }
         void PauseMenu(){
             i4PauseDevice=-1;
-            i4PauseKeys=new[]{"W A S D   /   ARROWS","SPACE   /   SHIFT","F   /   G","DRAG   /   Q E","M   /   J","P   /   C","R   /   T   /   Y",live14?"O   /   V   /   F3":"V   /   F3","TAB   /   N   /   B   /   K"};
-            var labels=new[]{"Drive or walk","Brake or jump / run","Get in or out / toggle guided ride","Look around / turn on foot / E horn","Map / journal","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / traveler / car / paint"};
+            i4PauseKeys=new[]{"{Forward} {Left} {ReverseDrop} {Right}   /   {Up} {Previous} {Down} {Next}","{JumpBrake}   /   {Run}","{EnterExit}   /   {Guided}","{Primary} drag   /   {LookBack} {Interact}",
+                "{Map}   /   {Journal}","{Postcard}   /   {Camera}","{Recover}   /   {TimeOfDay}   /   {Weather}",live14?"{Phone}   /   {Mute}   /   {Stats}":"{Mute}   /   {Stats}","{Inspect}   /   {Traveler}   /   {SwapCar}   /   {Paint}"};
+            var labels=new[]{"Drive or walk","Brake or jump / run","Get in or out / toggle guided ride","Look around / turn on foot / {Interact} horn","Map / journal","Save postcard / switch camera","Return to road / time / weather",live14?"Phone / sound / performance display":"Sound / performance display","Inspect / traveler / car / paint"};
             var shortcuts=i2Root.Q("shortcuts");
             foreach(string word in labels){
                 var row=new VisualElement();

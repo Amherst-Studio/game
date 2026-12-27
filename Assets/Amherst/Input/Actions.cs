@@ -74,9 +74,10 @@ namespace Amherst
         internal static bool Released(Cmd cmd)=>!Blocked&&inputs.TryGetValue(cmd,out var a)&&a.WasReleasedThisFrame();
         internal static Vector2 Vector(Cmd cmd)=>inputs.TryGetValue(cmd,out var a)?a.ReadValue<Vector2>():Vector2.zero;
         internal static float Axis(Cmd cmd)=>inputs.TryGetValue(cmd,out var a)?a.ReadValue<float>():0;
-        internal static string Label(Cmd cmd,string standard){
-            if(!inputs.TryGetValue(cmd,out var a)||a.bindings[0].overridePath==null)return standard;
-            return a.GetBindingDisplayString(0);
+        // The picture of what is bound to a command; a control nobody drew keeps Unity's name for it.
+        internal static string Label(Cmd cmd){
+            if(!inputs.TryGetValue(cmd,out var a))return "";
+            return PadGlyph.Path(a.bindings[0].effectivePath)??a.GetBindingDisplayString(0);
         }
 
         internal static bool Duplicate(InputAction a){

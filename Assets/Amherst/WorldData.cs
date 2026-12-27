@@ -609,7 +609,7 @@ namespace Amherst
             }
             if(banned.Contains((a,b)))(a,b)=(b,a);
             return new Stop{position=result,name=name,area="Map pin",heading=Heading(nodes[b]-nodes[a]),a=a,b=b,
-                note="This stop follows the nearest connected road. Right-click the map to move the pin."};
+                note="This stop follows the nearest connected road. "+Pad16Hints.Either("{Secondary} on the map moves the pin.","On the map, {Pin} moves the pin.")};
         }
         // Start on the nearest segment so long blocks never send the driver to the wrong end.
         public List<Vector2> Route(Vector2 p,int dest)=>Route(p,stops[dest]);

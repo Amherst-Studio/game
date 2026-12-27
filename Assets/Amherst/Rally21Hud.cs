@@ -19,7 +19,7 @@ namespace Amherst
         readonly Texture2D[] signs=new Texture2D[10];  // hairpin L R, square L R, crest, jump, mud, narrow
 
         // the card
-        int cardStamp=-1;
+        int cardStamp=-1,cardKeys=-1;
         // the run
         int clockStamp=-1,penaltyStamp=-1,gapStamp=int.MinValue,damageStamp=-1;
         int secondStamp=-1,noteStamp=-2,offerStamp=-1;
@@ -112,8 +112,8 @@ namespace Amherst
         }
 
         void Card(){
-            if(cardStamp==e.CardStamp)return;
-            cardStamp=e.CardStamp;
+            if(cardStamp==e.CardStamp&&cardKeys==Pad16Hints.Stamp)return;
+            cardStamp=e.CardStamp;cardKeys=Pad16Hints.Stamp;
             var s=Rally21.Stages[e.Stage];var r=e.Records[e.Stage];
             bool mud=false,gravel=false;
             foreach(var part in s.sections){mud|=part.soil==Rally21Soil.Mud;gravel|=part.soil==Rally21Soil.Gravel;}
@@ -128,9 +128,8 @@ namespace Amherst
             L("card-mode").text=e.Versus?"Mode:  against three rivals (their times)":"Mode:  against the clock";
             sky.text=e.First?"Conditions:  set for a first run":"Conditions:  "+Rally21Event.Skies[e.Sky].ToLowerInvariant();
             sky.EnableInClassList("fixed",e.First);
-            L("card-keys").text=Pad16.UsingPad?"D-pad left car      right mode"+(e.First?"":"      X conditions"):
-                Actions.Label(Cmd.SignalLeft,",")+" car      "+Actions.Label(Cmd.SignalRight,".")+" mode"+(e.First?"":"      "+Actions.Label(Cmd.Lights,"L")+" conditions");
-            L("card-start").text=Pad16.UsingPad?"Left stick click   Start":Actions.Label(Cmd.Interact,"E")+"   Start";
+            L("card-keys").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} car      {SignalRight} mode","{LeftStep} car      {RightStep} mode")+(e.First?"":"      "+Pad16Hints.Either("{Lights}","{Punch}")+" conditions"));
+            L("card-start").text=Pad16.Text(Pad16Hints.Either("{Interact} Start","{Horn} Start"));
         }
 
         void Run(){
@@ -177,17 +176,17 @@ namespace Amherst
             Show(go,!count&&Rally21.Clock<1.2f);
             Show(offerBox,e.Offer);
             if(e.Offer){
-                int kind=(e.Missed?1:0)+(Pad16.UsingPad?2:0);
+                int kind=(e.Missed?1:0)+Pad16Hints.Stamp*2;
                 if(kind!=offerStamp){
                     offerStamp=kind;
-                    offer.text=(e.Missed?"Missed gate.  Hold "+Context()+" to go back":"Stuck or off the stage.  Hold "+Context()+" to be put back")+"  (+10 s)";
+                    offer.text=Pad16.Text((e.Missed?"Missed gate.  Hold "+Context+" to go back":"Stuck or off the stage.  Hold "+Context+" to be put back")+"  (+10 s)");
                 }
                 offerBar.style.width=520*Mathf.Clamp01(e.HoldTime/Rally21Event.HoldFor);
             }
             int d=Mathf.RoundToInt(e.Damage*100);
             if(d!=damageStamp){damageStamp=d;damage.text="Damage: "+d+" % less power";Show(damage,d>0);}
         }
-        static string Context()=>Pad16.UsingPad?"left stick click":Actions.Label(Cmd.Interact,"E");
+        static string Context=>Pad16Hints.Either("{Interact}","{Horn}");
 
         void Icon(int slot,in Rally21Note n){
             bool corner=n.icon<=Rally21Icon.Square;
@@ -221,7 +220,7 @@ namespace Amherst
                     }
                 }
             }
-            L("result-go").text=Context()+"   Continue";
+            L("result-go").text=Pad16.Text(Context+" Continue");
         }
     }
 }

@@ -57,8 +57,7 @@ namespace Amherst
         readonly Homecoming.Events16Rig[] hoops21Rigs={new Homecoming.Events16Rig(),new Homecoming.Events16Rig(),new Homecoming.Events16Rig()};
         Homecoming.Events16Rig hoops21Rig;
         string hoops21Title="",hoops21Sub="",hoops21Records="",hoops21StakeLine="";
-        int hoops21Revision=-1;
-        bool hoops21UsingPad;
+        int hoops21Stamp=-1;
         string hoops21Use,hoops21Shoot,hoops21Games,hoops21Drop,hoops21Take,hoops21Options;
         readonly string[] hoops21MenuLines=new string[4];
 
@@ -110,19 +109,19 @@ namespace Amherst
         // Rebuild the prompts only after a device or binding change.
         void Hoops21Labels(){
             bool pad=Pad16.UsingPad;
-            if(hoops21Revision==Actions.Revision&&hoops21UsingPad==pad)return;
-            hoops21Revision=Actions.Revision;hoops21UsingPad=pad;hoops21StakeShown=-1;
-            hoops21Use=pad?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Interact,"E");
-            var shoot=pad?Actions.Label(Cmd.Punch,"X"):Actions.Label(Cmd.Primary,"click");
+            if(hoops21Stamp==Pad16Hints.Stamp)return;
+            hoops21Stamp=Pad16Hints.Stamp;hoops21StakeShown=-1;
+            hoops21Use=Pad16.Text(Pad16Hints.Either("{Interact}","{Talk}"));
+            var shoot=Pad16.Text(Pad16Hints.Either("{Primary}","{Punch}"));
             hoops21Shoot=$"Hold {shoot} to shoot, release at the top    Hold {hoops21Use} to quit";
-            hoops21Games=$"{hoops21Use}   Games      Hold {shoot} to shoot";
-            hoops21Drop=hoops21Use+"   Put the ball down";
-            hoops21Take=hoops21Use+"   Take the ball";
+            hoops21Games=$"{hoops21Use} Games      Hold {shoot} to shoot";
+            hoops21Drop=hoops21Use+" Put the ball down";
+            hoops21Take=hoops21Use+" Take the ball";
             string[] names={"Shoot around","Around the World","HORSE","Put the ball down"};
             hoops21Options="";
             for(int i=0;i<names.Length;i++){
                 hoops21MenuLines[i]=$"> {names[i]}      {hoops21Use} next    Hold to pick";
-                var digit=pad?"":Actions.Label(Cmd.Answer1+i,(i+1).ToString())+" ";
+                var digit=pad?"":Actions.Label(Cmd.Answer1+i)+" ";
                 hoops21Options+=(i==0?"":"    ")+digit+(i==3?"Drop":names[i]);
             }
         }
@@ -206,7 +205,7 @@ namespace Amherst
                 else if(held){hoops21UseSpent=true;Hoops21PickOption(hoops21Pick);}
             }else if(hoops21Mode==Hoops21Mode.Stake){
                 mine=true;
-                int stamp=hoops21Stake*2+(Pad16.UsingPad?1:0);
+                int stamp=hoops21Stake;
                 if(stamp!=hoops21StakeShown){
                     hoops21StakeShown=stamp;
                     hoops21StakeLine=$"Stake ${hoops21Stake}      {hoops21Use} raise    Hold to shake on it";

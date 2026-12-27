@@ -113,10 +113,11 @@ namespace Amherst {
                 Fill(274,y+35,41,13,Muted);Fill(275,y+36,39,11,paintChip);
             }
             bool nearby=!walking||(player-parked).sqrMagnitude<=25;
-            string hints=nearby?"N   TRAVELER      B   CAR      K   PAINT      F   "+(walking?"ENTER":"STEP OUT"):"N   TRAVELER";
+            string hints=nearby?Pad16Hints.Either("{Traveler} TRAVELER      {SwapCar} CAR      {Paint} PAINT      {EnterExit} ","{Wheel} + {Look}: TRAVELER, CAR, PAINT      {Board} ")+(walking?"ENTER":"STEP OUT"):
+                Pad16Hints.Either("{Traveler} TRAVELER","{Wheel} + {Look}: TRAVELER");
             Fill(W-488,y,458,69,dark);
             Right(Pad16.Text(hints),W-600,y+7,552,25,15,Milk,bold);
-            Right(Pad16.Text("DRAG OR Q E   ORBIT       SCROLL OR Z   ZOOM       TAB   BACK"),W-600,y+34,552,25,14,Mint,bold);
+            Right(Pad16.Text(Pad16Hints.Either("{Primary} DRAG OR {LookBack} {Interact} ORBIT       {Scroll} OR {Zoom} ZOOM       {Inspect} BACK","{Look} ORBIT       {Brake} {Gas} ZOOM       {LeaveInspect} BACK")),W-600,y+34,552,25,14,Mint,bold);
             Text("© OpenStreetMap contributors  ·  ODbL",30,H-27,272,22,12,Milk);
         }
     }

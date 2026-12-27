@@ -913,18 +913,8 @@ namespace Amherst
 
         string events16GoalShown="";
 
-        // A prompt names the control in use.
-        internal string Events16Keys(string s){
-            if(!Pad16.UsingPad||events16Game==null)return s;
-            string e=events16Game.Events16Walking?"D-pad right":"L-stick click";
-            s=s.Replace("hold E ","hold "+e+": ");
-            s=s.Replace("1  2  3  answer","LB + stick: answer 1, 2 or 3");
-            if(s.StartsWith("E ",StringComparison.Ordinal))s=e+": "+s.Substring(2).TrimStart();
-            return Pad16Sense.Words(s);
-        }
-
         string Events16GoalText(){
-            string line=Events16Keys(events16GoalLine);
+            string line=Pad16.Text(events16GoalLine);
             float far=Vector2.Distance(events16Game.Events16Player,events16Mark);
             if(events16MarkOn&&far>16f)
                 line+="   "+(far<152?Mathf.RoundToInt(far*3.28084f)+" ft ":(far/1609.344f).ToString("0.00",CultureInfo.InvariantCulture)+" mi ")+Events16Where(events16Game.Events16Player,events16Mark);
@@ -937,7 +927,7 @@ namespace Amherst
                 float x=26,y=228,w=420;
                 Events16Fill(x,y,w,36,Events16Shade);
                 Events16Fill(x,y,3,36,Events16Gold);
-                Events16Text(Events16Keys(events16Near),x+12,y+4,w-20,28,14,Events16Milk,true);
+                Events16Text(Pad16.Text(events16Near),x+12,y+4,w-20,28,14,Events16Milk,true);
             }
             if(events16LiveOn&&events16Joined&&events16GoalLine.Length>0){
                 float x=26,y=268,w=420;
@@ -956,11 +946,11 @@ namespace Amherst
                 Events16Fill(Hud.W*.5f-290,top,580,28,Events16Shade);
                 Events16Text(events16AskQ,Hud.W*.5f-278,top,556,28,15,Events16Gold,true);
                 Events16Fill(Hud.W*.5f-290,top+30,580,24,Events16Shade);
-                Events16Text("1  "+events16Ask0,Hud.W*.5f-278,top+30,556,24,14,Events16Milk,false);
+                Events16Text(Pad16.Text(Pad16Hints.Either("{Answer1} ","1   ")+events16Ask0),Hud.W*.5f-278,top+30,556,24,14,Events16Milk,false);
                 Events16Fill(Hud.W*.5f-290,top+54,580,24,Events16Shade);
-                Events16Text("2  "+events16Ask1,Hud.W*.5f-278,top+54,556,24,14,Events16Milk,false);
+                Events16Text(Pad16.Text(Pad16Hints.Either("{Answer2} ","2   ")+events16Ask1),Hud.W*.5f-278,top+54,556,24,14,Events16Milk,false);
                 Events16Fill(Hud.W*.5f-290,top+78,580,24,Events16Shade);
-                Events16Text("3  "+events16Ask2,Hud.W*.5f-278,top+78,556,24,14,Events16Milk,false);
+                Events16Text(Pad16.Text(Pad16Hints.Either("{Answer3} ","3   ")+events16Ask2),Hud.W*.5f-278,top+78,556,24,14,Events16Milk,false);
             }
         }
 

@@ -38,7 +38,8 @@ namespace Amherst
             if(game.Side15Walking){game.Side15Tell("Get in a car first");return;}
             side15JobOn=true;side15JobFood=food;side15JobMiss=0;side15JobCarry=false;
             if(food)side15FoodStreak=0;else side15TaxiStreak=0;
-            game.Side15Tell(food?"Hold 6 again to stop the supper run":"Hold 5 again to stop the fare shift");
+            game.Side15Tell(food?Pad16Hints.Either("Hold {Supper} again to stop the supper run","Hold Supper on the {Wheel} wheel again to stop the supper run"):
+                Pad16Hints.Either("Hold {Taxi} again to stop the fare shift","Hold Taxi on the {Wheel} wheel again to stop the fare shift"));
             Side15JobNext(game);
         }
 

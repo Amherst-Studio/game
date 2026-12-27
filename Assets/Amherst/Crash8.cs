@@ -266,7 +266,7 @@ namespace Amherst
                 return;
             }
             crash8Flipped+=Step;
-            if(crash8Flipped>2.5f&&!crash8Told){crash8Told=true;Tell("R   Right the car",2.6f);}
+            if(crash8Flipped>2.5f&&!crash8Told){crash8Told=true;Tell(Pad16Hints.Either("{Recover} Right the car","{Wheel} + {Look}: Recover, to right the car"),2.6f);}
             if(crash8Flipped<5)return;
             Crash8Right();
         }

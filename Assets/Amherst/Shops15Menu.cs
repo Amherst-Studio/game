@@ -417,7 +417,7 @@ namespace Amherst
             Shops15Fill(26f,92f,280f,36f,shade);
             Shops15Fill(26f,92f,3f,36f,Shops15Gold);
             Shops15Text(Shops15Places.All[shops15Near].name,40f,92f,156f,36f,16,Shops15Milk,true);
-            Shops15Text(Pad16.Text("E"),174f,92f,120f,36f,16,Shops15Gold,true,TextAnchor.MiddleRight);
+            Shops15Text(Pad16.Text("{Use}"),174f,92f,120f,36f,16,Shops15Gold,true,TextAnchor.MiddleRight);
             if(shops15Sprint>0f||shops15Calm>0f)
             {
                 Shops15Fill(26f,132f,280f,22f,shade);
