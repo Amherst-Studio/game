@@ -128,6 +128,7 @@ namespace Amherst
                     Factions28FightTick(dt);
                     if(Factions28Off)return;
                     Factions28Routine(dt);
+                    Factions28NetPush(dt);
                 }
                 if(Factions28Off)return;
                 Factions28Lying(dt);
