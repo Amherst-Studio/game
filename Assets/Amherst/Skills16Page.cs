@@ -86,7 +86,7 @@ namespace Amherst
 
         void I3BindSkills()
         {
-            if (!i3Skills.Open(transform, "Skills16Page", Skills16ClosePage, "0  /  ESC   CLOSE"))
+            if (!i3Skills.Open(transform, "Skills16Page", "0  /  ESC   CLOSE"))
             {
                 Skills16ClosePage();
                 return;
@@ -160,7 +160,7 @@ namespace Amherst
                 I3Menu.Text(hint, Pad16.Text(skills16GoalHint));
             };
             i3Skills.Sync();
-            root.Q<Button>("close").Focus();
+            i3Skills.Bind("close", Skills16ClosePage).Focus();
         }
 
         void Skills16RefreshPageText()

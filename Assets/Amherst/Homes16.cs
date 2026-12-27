@@ -714,10 +714,12 @@ namespace Amherst
             int cash0=homes16Game.StreetCash;
             int price=Homes16Places.All[index].price;
             i3Home.ProbeSubmit("buy");
-            bool bought=homes16Ask;
+            bool asked=homes16Ask;
+            yield return null;
             i3Home.ProbeSubmit("confirm");
-            line(bought&&(homes16Owned&(1<<index))!=0&&homes16Game.StreetCash==cash0-price,tag+" buy",homes16Game.StreetCash,cash0-price);
+            line(asked&&(homes16Owned&(1<<index))!=0&&homes16Game.StreetCash==cash0-price,tag+" buy",homes16Game.StreetCash,cash0-price);
 
+            yield return null;
             if(Homes16Places.All[index].kind==Homes16Places.Home)
             {
                 homes16Game.Homes16Health=40f;
@@ -749,7 +751,7 @@ namespace Amherst
                 Homes16NewDay();
                 int before=homes16Till[index];
                 Homes16BeginEvent(index,Homes16Places.Late);
-                i3Home.Sync();
+                yield return null;
                 i3Home.ProbeSubmit("no");
                 line(homes16Till[index]<before&&homes16EventPlace<0,tag+" late",homes16Till[index],before);
 
@@ -757,8 +759,7 @@ namespace Amherst
                 int cash2=homes16Game.StreetCash;
                 int upPrice=Homes16Places.Homes16UpgradePrice(index,0);
                 i3Home.ProbeSubmit("upgrade");
-                bool up=homes16Up[index]>up0;
-                line(up&&homes16Up[index]==up0+1&&homes16Game.StreetCash==cash2-upPrice,tag+" upgrade",homes16Up[index],homes16Game.StreetCash);
+                line(homes16Up[index]==up0+1&&homes16Game.StreetCash==cash2-upPrice,tag+" upgrade",homes16Up[index],homes16Game.StreetCash);
             }
             if(homes16Open)i3Home.ProbeSubmit("close");
             line(Time.time-began<28f,tag+" time",(int)((Time.time-began)*10),280);

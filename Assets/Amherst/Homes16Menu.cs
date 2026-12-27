@@ -15,7 +15,8 @@ namespace Amherst
         void Homes16MenuOpen(int index)
         {
             homes16SleepPick=0;
-            if(!i3Home.Open(transform,"Homes16Menu",Homes16Close)){Homes16Close();return;}
+            if(!i3Home.Open(transform,"Homes16Menu")){Homes16Close();return;}
+            i3Home.Bind("close",Homes16Close);
             var root=i3Home.Root;
             var place=Homes16Places.All[index];
             bool home=place.kind==Homes16Places.Home;
@@ -94,7 +95,7 @@ namespace Amherst
                     I3Menu.Show(purchase,!owned&&asking);
                     I3Menu.Show(residence,owned&&home);
                     I3Menu.Show(business,owned&&!home);
-                    (owned?(home?hours[0]:collect):(asking?confirm:buy)).Focus();
+                    I3Menu.FocusShown(owned?(home?hours[0]:collect):(asking?confirm:buy));
                 }
                 if(!owned)return;
                 if(home)

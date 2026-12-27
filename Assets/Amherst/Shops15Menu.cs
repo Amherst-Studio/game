@@ -16,7 +16,8 @@ namespace Amherst
 
         void Shops15MenuOpen(int index)
         {
-            if(!i3Shop.Open(transform,"Shops15Menu",Shops15Close)){Shops15Close();return;}
+            if(!i3Shop.Open(transform,"Shops15Menu")){Shops15Close();return;}
+            i3Shop.Bind("close",Shops15Close);
             var place=Shops15Places.All[index];
             shops15Kind=place.kind;
             shops15HourPick=Mathf.Clamp(Mathf.RoundToInt(Valley.Hour)+1,0,23);
@@ -68,7 +69,7 @@ namespace Amherst
                 var buy=new Button{name="meal-"+n,text="BUY"};
                 buy.AddToClassList("primary");
                 row.Add(buy);
-                i3Shop.Bind(buy.name,()=>Shops15BuyFood(slot));
+                i3Shop.Bind(buy,()=>Shops15BuyFood(slot));
                 buy.RegisterCallback<FocusInEvent>(_=>{
                     for(int i=0;i<meals.childCount;i++)meals[i].EnableInClassList("selected",meals[i]==row);
                 });
@@ -123,7 +124,7 @@ namespace Amherst
             row.Add(cost);
             var next=new Button{name="look-"+index,text="NEXT"};
             row.Add(next);
-            i3Shop.Bind(next.name,()=>{
+            i3Shop.Bind(next,()=>{
                 if(!Shops15Pay(Skills16.ShopPrice(basePrice),"look"))return;
                 int who=Mathf.Clamp(shops15Game.Shops15Traveler,0,2);
                 values[who]=(byte)((values[who]+1)%count);
@@ -156,7 +157,7 @@ namespace Amherst
                 var swatch=new Button{name="paint-"+i};
                 swatch.style.backgroundColor=Shops15Places.Paint[i];
                 paints.Add(swatch);
-                i3Shop.Bind(swatch.name,()=>shops15Paint=pick);
+                i3Shop.Bind(swatch,()=>shops15Paint=pick);
             }
             var finish=i3Shop.Bind("finish",()=>shops15Finish=(shops15Finish+1)%3);
             i3Shop.Bind("respray",Shops15Respray).text="RESPRAY   $"+Shops15Places.ResprayPrice;
@@ -226,7 +227,7 @@ namespace Amherst
                     status.text=owned?"This place is yours.":"For sale    $"+place.price;
                     I3Menu.Show(ownedHome,owned);
                     I3Menu.Show(buy,!owned);
-                    (owned?earlier:buy).Focus();
+                    I3Menu.FocusShown(owned?earlier:buy);
                 }
                 if(lastHour!=shops15HourPick){lastHour=shops15HourPick;hour.text=lastHour.ToString("00")+":00";}
             };
@@ -363,7 +364,7 @@ namespace Amherst
                 else if(shops15Finish==1){body.SetFloat(Shops15Smooth,.86f);body.SetFloat(Shops15Metal,.28f);}
                 else{body.SetFloat(Shops15Smooth,.78f);body.SetFloat(Shops15Metal,.62f);}
             }
-            var glass=shops15Game.Shops15Glass();
+            var glass=shops15Game.I3Windshield;
             if(glass!=null&&shops15Glass>0)
             {
                 if(shops15GlassCopy==null)
@@ -396,7 +397,7 @@ namespace Amherst
             var car=Valley.CarBody;
             if(car==null)return;
             var rends=car.GetComponentsInChildren<MeshRenderer>(true);
-            var current=shops15Game.Shops15Glass();
+            var current=shops15Game.I3Windshield;
             for(int i=0;i<rends.Length;i++)
             {
                 var shared=rends[i].sharedMaterial;

@@ -31,7 +31,7 @@ namespace Amherst
             if(touring)return coachwork.TryGetValue(14,out var coupe)?coupe:null;
             return finish.TryGetValue(11,out var gt)?gt:null;
         }
-        internal Material Shops15Glass()=>windshield;
+        internal Material I3Windshield=>windshield;
         internal Transform Shops15Wheel(int i)=>touring?coupeWheels[i]:rims[i];
         internal Transform Shops15Person()=>activePerson!=null?activePerson.body:null;
         internal bool Shops15SeenByPolice()
@@ -491,6 +491,7 @@ namespace Amherst
             }
             if(!shops15Open&&shops15Near==index)Shops15Open(index);
             line(shops15Open&&shops15Near==index,tag+" E",shops15Open?1:0,index);
+            if(!shops15Open)yield break;
             int cash0=shops15Game.StreetCash;
             float health0=shops15Game.Shops15Health;
             int paint0=shops15Paint,owned0=shops15Owned,bank0=shops15Bank;

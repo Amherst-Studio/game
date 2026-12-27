@@ -22,7 +22,7 @@ namespace Amherst
         internal VisualElement Root { get; private set; }
         internal Action Refresh;
 
-        internal bool Open(Transform parent,string layoutName,Action close,string prompt="ESC   CLOSE")
+        internal bool Open(Transform parent,string layoutName,string prompt="ESC   CLOSE")
         {
             if(missing)return false;
             if(!document)
@@ -30,7 +30,8 @@ namespace Amherst
                 var panel=Resources.Load<PanelSettings>("AmherstPanel");
                 var layout=Resources.Load<VisualTreeAsset>(layoutName);
                 styles=Resources.Load<StyleSheet>(layoutName+"Styles");
-                if(!panel||!panel.themeStyleSheet||!layout||!styles||!Resources.Load<Font>("barlow600")
+                if(!panel||!panel.themeStyleSheet||!layout||!styles||!Resources.Load<StyleSheet>("Screens")
+                    ||!Resources.Load<Font>("barlow600")
                     ||!Resources.Load<Font>("barlow800")||!Resources.Load<Font>("yellowtail400"))
                 {
                     Debug.LogError("Cannot open "+layoutName+". Check UI/Resources for AmherstPanel, theme, layout, styles and menu fonts.");
@@ -52,13 +53,13 @@ namespace Amherst
             hint=Root.Q<Label>("close-hint");
             hintText=prompt;
             device=-1;
-            Bind("close",close);
             return true;
         }
 
-        internal Button Bind(string name,Action action)
+        internal Button Bind(string name,Action action)=>Bind(Root.Q<Button>(name),action);
+
+        internal Button Bind(Button button,Action action)
         {
-            var button=Root.Q<Button>(name);
             button.clicked+=()=>{
                 if(Root==null||Pad16.Lost||Actions.Blocked)return;
                 action();
@@ -94,6 +95,13 @@ namespace Amherst
             if(document)document.gameObject.SetActive(false);
         }
 
+        // A newly revealed purchase or sleep row may still be hidden until layout runs.
+        internal static void FocusShown(Button button)
+        {
+            if(button.canGrabFocus)button.Focus();
+            else button.RegisterCallbackOnce<GeometryChangedEvent>(_=>button.Focus());
+        }
+
         internal static void Text(TextElement label,string value)
         {
             if(label.text!=value)label.text=value;
@@ -109,6 +117,7 @@ namespace Amherst
         internal void ProbeSubmit(string name)
         {
             var button=Root.Q<Button>(name);
+            button.Focus();
             using(var submit=NavigationSubmitEvent.GetPooled(EventModifiers.None))
             {
                 submit.target=button;
