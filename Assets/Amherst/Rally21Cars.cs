@@ -236,6 +236,7 @@ namespace Amherst
 
         partial void Lend21Cars(int body,Vector2 map,float bearing){
             Unboard21();
+            var from=player;
             bool inLoan=lent21>=0&&InLoan21;
             if(lent21>=0&&!inLoan)Unpark21(loanAt21);          // stood beside it: it goes back before the fresh one
             if(!inLoan&&lent21<0){
@@ -254,16 +255,18 @@ namespace Amherst
             walking=false;                                     // Street13Enter keeps the own car only for one on foot
             Street13Enter(map,bearing,data.spans.Enter(map,Direction(bearing)),Rally21.Shown(body),0);
             loanAt21=map;
-            Settle21(map);
+            Settle21(from);
         }
-        void Settle21(Vector2 map){
-            town.Stream(player,true);
+        // A forced stream also rebuilds the whole horizon at once (some 50 ms): only for a car that has been moved far.
+        void Settle21(Vector2 from){
+            town.Stream(player,(player-from).sqrMagnitude>150*150);
             street=town.Street(player,floor);
             Crash8Repair();Pose(1);
             Physics.SyncTransforms();
         }
         partial void GiveBack21Cars(Vector2 map,float bearing){
             Unboard21();
+            var from=player;
             if(InLoan21){street13Other=false;Street13Show();Street13BoxRestore();}
             else if(walking)Unpark21(loanAt21);
             if(came21){
@@ -278,7 +281,7 @@ namespace Amherst
                 player=lastPose=parked=map;heading=parkedHeading=bodyAngle=yaw=bearing;speed=gaze=pitch=steering=0;
                 floor=parkFloor=data.spans.Enter(map,Direction(bearing));
             }
-            Settle21(map);
+            Settle21(from);
         }
     }
 }
