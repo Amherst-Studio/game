@@ -163,7 +163,7 @@ namespace Amherst
                 for (int i = 0; i < 25; i++)
                 {
                     yield return null;
-                    wildModels22.Add(K22.Deer, data.World(deer), Quaternion.LookRotation(new Vector3(right.x, 0, -right.y)), 1, 0, 0, 1);
+                    wildDoes22.Show(this, 0, data.World(deer), Quaternion.LookRotation(new Vector3(right.x, 0, -right.y)), 1, 0, 0, 1, 0, 0, 1, d, Valley.Dt);
                 }
                 yield return new WaitForEndOfFrame();
                 var shot = CaptureView();
@@ -181,8 +181,62 @@ namespace Amherst
                 }
                 if (slot >= 0) FolkRemove(slot);
             }
+            var study = WildDoeStudy22(lane, along);
+            while (study.MoveNext()) yield return study.Current;
             ReleaseCamera();
             Application.Quit(0);
+        }
+
+        // The doe near and far, by day and in the headlights; a run past the camera; a fall.
+        IEnumerator WildDoeStudy22(Vector2 lane, float along)
+        {
+            var f = Direction(along); var right = WildRight22(f); var end = new WaitForEndOfFrame();
+            var stand = lane + f * 24; var side = Quaternion.LookRotation(new Vector3(right.x, 0, -right.y));
+            foreach (bool night in new[] { true, false })
+            {
+                Valley.RequestHour(night ? 22 : 15, true);
+                foreach (int d in new[] { 5, 15, 40 })
+                {
+                    var from = stand - f * d + right * .6f;
+                    HoldCamera(data.World(from, 1.5f), data.World(stand, .75f), d == 5 ? 40 : 24);
+                    for (int i = 0; i < 70; i++)
+                    {
+                        yield return null;
+                        for (int k = 0; k < 2; k++)
+                            wildDoes22.Show(this, k, data.World(stand + (k == 0 ? default : f * 2.4f + right * 1.3f)), side * Quaternion.Euler(0, k * 40, 0),
+                                1, 0, 0, k == 0 ? 1 : 0, 0, 0, 1, d, Valley.Dt);
+                    }
+                    yield return end; WildPicture22((night ? "doe-night-" : "doe-day-") + d);
+                }
+            }
+            // Eight metres a second across the view, thirty pictures a second as in the other tests.
+            var start = lane + f * 22 - right * 12; float gone = 0, phase = 0, worst = 0; int grounded = 0; double slip = 0;
+            HoldCamera(data.World(lane + f * 12, 1.4f), data.World(lane + f * 22, .8f), 50);
+            Vector3[] was = new Vector3[4]; var legs = new[] { "Frontleg_L.002", "Frontleg_R.002", "Backleg_L.002", "Backleg_R.002" };
+            for (int i = 0; i < 90; i++)
+            {
+                yield return null;
+                float step = 8.1f * Valley.Dt; gone += step;
+                phase = Mathf.Repeat(phase + step * 6.283185f / WildDoe22.Stride(8.1f), 6.283185f);
+                var at = start + right * gone; float ground = data.World(at).y;
+                wildDoes22.Show(this, 0, data.World(at), side, 1, phase, 8.1f, 1, 0, 0, 1, 12, Valley.Dt);
+                for (int k = 0; k < 4; k++)
+                {
+                    var toe = wildDoes22.Hoof(legs[k]);
+                    if (i > 5 && toe.y - ground < .16f && was[k].y - ground < .16f)
+                    { float slid = new Vector2(toe.x - was[k].x, toe.z - was[k].z).magnitude / step; slip += slid; grounded++; worst = Mathf.Max(worst, slid); }
+                    was[k] = toe;
+                }
+                if (i >= 34 && i < 46 && i % 2 == 0) { yield return end; WildPicture22("doe-run-" + (i - 34) / 2); }
+                if (gone > 24) break;
+            }
+            Debug.Log(FormattableString.Invariant($"PROBE INFO wild22 hooves on the ground slide {slip / Math.Max(1, grounded):F2} of the way run, worst {worst:F2}, {grounded} samples"));
+            for (int i = 0; i < 45; i++)
+            {
+                yield return null;
+                wildDoes22.Show(this, 0, data.World(stand), side, 1, 0, 0, 1, 0, (i + 1) * Valley.Dt, 1, 12, Valley.Dt);
+                if (i == 10 || i == 44) { yield return end; WildPicture22("doe-fall-" + i); }
+            }
         }
 
         internal IEnumerator WildProbe22()
@@ -196,7 +250,7 @@ namespace Amherst
             var end = new WaitForEndOfFrame();
             yield return null;
             yield return null;
-            WildCheck22(!Valley.Classic && wildModels22 != null && (Valley.Headless || wildModels22.Ready),
+            WildCheck22(!Valley.Classic && wildModels22 != null && (Valley.Headless || wildModels22.Ready && wildDoes22.Ready),
                 "startup and pooled renderers (use -detail with -amherstTest)");
             if (wildCells22 == null) { Time.captureDeltaTime = oldStep; Application.Quit(2); yield break; }
             if (Valley.Has("-wild22Lights")) { yield return WildLights22(); yield break; }
@@ -208,6 +262,13 @@ namespace Amherst
                 if (i > 80 && WildPick22(K22.Squirrel) != null && WildPick22(K22.Cat) != null && WildPick22(K22.Crow) != null) break;
             }
             var cat = WildPick22(K22.Cat);
+            if (cat == null)
+            {
+                var g = new Vector2(663.777f, -1021.94f); float h = data.Height(g) + FrontDeck(g);
+                var floors = town.WildFloors22(Cell(g)); int cats = 0;
+                foreach (var cell in wildCells22) if (cell.tile != null) foreach (var one in cell.groups) if (one.kind == K22.Cat) cats++;
+                Debug.Log(FormattableString.Invariant($"PROBE INFO wild22 no cat: gallery deck {FrontDeck(g):F2}, barrier {town.KerbsideBarrier(g, .3f)}, wall {WildWall22(g, .3f)}, obstruction {WildObstruction22(g, .3f, h, .58f)}, porch floors {(floors == null ? -1 : floors.Length / 3)}, cat groups loaded {cats}"));
+            }
             WildCheck22(WildGrounded22(cat) && cat.site.deck > data.Height(cat.site.a) + .14f, "porch cat above grade");
             if (cat != null)
             {

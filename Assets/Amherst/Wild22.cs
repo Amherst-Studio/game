@@ -23,6 +23,7 @@ namespace Amherst
 
         static readonly bool wildMeasure22 = Valley.Has("-wild22Probe");
         WildModels22 wildModels22;
+        WildDoe22 wildDoes22;
         WildCell22[] wildCells22;
         WildDog22[] wildDogs22;
         int wildNext22, wildOwner22, wildFrames22;
@@ -37,6 +38,7 @@ namespace Amherst
             wildSolids22 = new Solid8Shape[64];
             wildSignals22 = new WildSignals22();
             wildModels22 = new WildModels22();
+            wildDoes22 = new WildDoe22();
             Debug.Log("AMHERST wild22 ready: 8 species, 9 streamed cells");
         }
 
@@ -44,6 +46,8 @@ namespace Amherst
         {
             wildModels22?.Dispose();
             wildModels22 = null;
+            wildDoes22?.Dispose();
+            wildDoes22 = null;
             wildCells22 = null;
             wildDogs22 = null;
             wildSolids22 = null;
@@ -255,6 +259,12 @@ namespace Amherst
                 float gap = Valley.CamDistance2(b.feet);
                 if (gap > far * far || !Valley.Visible(b.feet, 2.3f)) continue;
                 float scale = WildEase22(g.reveal) * WildEase22((far - Mathf.Sqrt(gap)) / (deer ? 30 : 26));
+                if (deer)
+                {
+                    wildDoes22.Show(g, i, b.feet, b.facing, scale * (.945f + b.offset * .11f), b.phase, b.speed, b.alert, b.impact,
+                        b.down, b.roll, Mathf.Sqrt(gap), dt);
+                    continue;
+                }
                 wildModels22.Add(g.kind, b.feet, b.facing, scale * (.945f + b.offset * .11f),
                     b.phase, b.speed, b.alert, b.flight, b.flap, impact: b.impact);
             }
@@ -278,6 +288,7 @@ namespace Amherst
                 WildInRoads22();
                 WildDogs22(wildDogs22, wildModels22, dt, ref wildOwner22);
                 wildModels22.Flush();
+                wildDoes22.Flush();
                 if (wildMeasure22)
                 {
                     wildTicks22 += Watch22.GetTimestamp() - start;

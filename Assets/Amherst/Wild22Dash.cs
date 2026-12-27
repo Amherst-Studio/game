@@ -177,11 +177,11 @@ namespace Amherst
             float t = Mathf.Clamp01(b.down / .95f), ease = 1 - (1 - t) * (1 - t);
             var p = Vector3.Lerp(b.a, b.b, ease);
             float ground = data.World(WildMap22(p)).y;
-            float lean = WildEase22(b.down / .5f);
-            p.y = ground + .19f * lean + .55f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(b.down / .62f)) * (1 - .25f * t);
+            // The fall itself is a clip (Wild22Doe.cs); here the body only flies, turns and lands.
+            p.y = ground + .55f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(b.down / .62f)) * (1 - .25f * t);
             var yaw = Quaternion.Euler(0, b.facing.eulerAngles.y, 0);
             if (b.down <= dt * 1.5f) b.stand = yaw;
-            b.facing = b.stand * Quaternion.Euler(0, 95 * ease * b.roll, 0) * Quaternion.Euler(0, 0, 88 * lean * b.roll);
+            b.facing = b.stand * Quaternion.Euler(0, 95 * ease * b.roll, 0);
             b.feet = p;
             b.speed = Mathf.MoveTowards(b.speed, 0, dt * 14);
             b.alert = Mathf.MoveTowards(b.alert, 0, dt * 1.4f);

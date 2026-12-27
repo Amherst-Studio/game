@@ -185,7 +185,7 @@ namespace Amherst
         sealed partial class Folk
         {
             internal Vector2 dog22;
-            internal float dogYaw22, dogStride22;
+            internal float dogYaw22, dogStride22, dogPace22;
             internal int dogOwner22;
             internal float grow22, height22, width22;
         }

@@ -7,7 +7,7 @@ namespace Amherst
 {
     public sealed partial class Events16Host
     {
-        // Use the existing procedural dog and orchard crate, independently of
+        // Use the existing orchard crate, independently of
         // whether a chance encounter is running. The caller owns these copies.
         internal static Mesh[] Props22()
         {
@@ -19,8 +19,7 @@ namespace Amherst
             var block=Events16Finish("Routine timber",corners,t);
             v.Clear(); t.Clear();
             Events16Ellipsoid(v,t,Vector3.zero,Vector3.one,10,6);
-            return new[]{block,Events16Finish("Routine lens",v,t),Events16DogMeshMake(),
-                Events16DogLegMeshMake(),Events16CrateMeshMake()};
+            return new[]{block,Events16Finish("Routine lens",v,t),Events16CrateMeshMake()};
         }
     }
 
@@ -51,12 +50,12 @@ namespace Amherst
         {
             internal readonly Mesh[] parts=Events16Host.Props22(), coach=new Mesh[8];
             readonly Material[] paint=new Material[8], bus=new Material[8];
-            // Five pitches (32 pieces each), three dogs (7), eight drops
+            // Five pitches (32 pieces each), eight drops
             // and a parcel (3 each), an eight-piece hopper and up to two coaches.
-            const int Capacity=5*32+3*7+9*3+8+2*10;
+            const int Capacity=5*32+9*3+8+2*10;
             readonly Props22 props;
             internal bool Exhausted=>props.Exhausted;
-            readonly Material[] dog, crate;
+            readonly Material[] crate;
             internal readonly int layers;
             public KitDraw22(Neighborhood town)
             {
@@ -70,7 +69,6 @@ namespace Amherst
                     m.SetColor("_BaseColor",colours[i]);
                     m.SetFloat("_Smoothness",.26f);
                 }
-                dog=new[]{paint[Pine22],paint[Cream22]};
                 crate=new[]{paint[Pine22],paint[Brick22]};
                 LitGlow.Set(paint[Red22],new Color(11000,55,7));
                 LitGlow.Set(paint[Amber22],new Color(8200,2450,45));
@@ -105,7 +103,7 @@ namespace Amherst
                     Board(m,c,new Vector3(.38f*i,2.016f,1.015f),new Vector3(.38f,.19f,.03f));
                 }
                 for (int i=-1;i<=1;i++)
-                    props.Next(parts[4],null,m*Matrix4x4.Translate(new Vector3(i*.67f,.845f,.42f)),crate);
+                    props.Next(parts[2],null,m*Matrix4x4.Translate(new Vector3(i*.67f,.845f,.42f)),crate);
             }
             internal void Package(Matrix4x4 m)
             {
@@ -135,27 +133,6 @@ namespace Amherst
                     Board(m,Iron22,new Vector3(.52f*i,.61f,-3.14f),new Vector3(.1f,.57f,.1f));
                 }
                 Board(m,blink?Amber22:Ochre22,new Vector3(0,2.89f,-2.43f),new Vector3(.49f,.12f,.14f));
-            }
-            internal void Dog(Matrix4x4 m,Vector3 hand,float phase)
-            {
-                props.Next(parts[2],null,m,dog);
-                float swing=Mathf.Sin(phase)*26;
-                for (int i=0;i<4;i++)
-                {
-                    int side=(i&1)==0?-1:1,end=i<2?1:-1;
-                    props.Next(parts[3],paint[Pine22],m*Matrix4x4.TRS(new Vector3(side*.09f,.28f,end*.16f),
-                        Quaternion.Euler(side*end*swing,0,0),Vector3.one));
-                }
-                Vector3 collar=m.MultiplyPoint3x4(new Vector3(0,.46f,.19f));
-                var bend=(collar+hand)*.5f-Vector3.up*.12f;
-                Lead(hand,bend); Lead(bend,collar);
-            }
-            void Lead(Vector3 a,Vector3 b)
-            {
-                var d=b-a;
-                if (d.sqrMagnitude<.0001f) return;
-                Board(Matrix4x4.TRS((a+b)*.5f,Quaternion.FromToRotation(Vector3.up,d),Vector3.one),
-                    Brick22,Vector3.zero,new Vector3(.014f,d.magnitude,.014f));
             }
         }
 
@@ -272,6 +249,7 @@ namespace Amherst
             // On a turn follow the walker's track first. If a post gets in
             // the way, try a small detour to either side before stopping.
             if (gap>1.4f*1.4f) goal=f.map-forward*.28f;
+            float pace=0;
             for (int i=0;i<4;i++)
             {
                 Vector2 aim=i==0?goal:f.map;
@@ -283,11 +261,13 @@ namespace Amherst
                 if (delta.sqrMagnitude>.00001f)
                 {
                     f.dogYaw22=FolkTurn(f.dogYaw22,Heading(delta),dt*7);
-                    f.dogStride22+=delta.magnitude*9.2f;
+                    f.dogStride22+=delta.magnitude*7.39f;
                     f.dog22=q;
+                    if (dt>0) pace=delta.magnitude/dt;
                 }
                 break;
             }
+            f.dogPace22=Mathf.MoveTowards(f.dogPace22,pace,13*dt);
         }
         Vector3 Palm22(Folk f,Vector3 at,Quaternion yaw)
         {
@@ -301,7 +281,7 @@ namespace Amherst
         {
             if (draw22==null) return;
             using var sample=Measure22();
-            dogDrawn22=stallDrawn22=0;
+            stallDrawn22=0;
             bool left=((int)(town.RoadTime*3.2f)&1)==0;
             if (!hiddenTraffic) foreach (var car in traffic)
             {
@@ -325,7 +305,7 @@ namespace Amherst
             foreach (var f in folks)
             {
                 if (!f.alive || f.rag!=null || (f.wear & (Dog22|Parcel22))==0) continue;
-                // Mirrored walkers skip the local FolkStep. Advance their dog
+                // The dog itself is drawn with the other animals, in Wild22Leads.cs. Mirrored walkers skip the local FolkStep. Advance their dog
                 // once here, from the same interpolated heading as the wrist.
                 if ((f.wear & Dog22)!=0 && coop16Client && coop16FolkHeard &&
                     !coop16FolkLocal && Coop16Now-coop16FolkLast<=3) LeadDog22(f,dt);
@@ -335,14 +315,7 @@ namespace Amherst
                 if (size<=0) continue;
                 var yaw=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
                 var hand=Palm22(f,at,yaw);
-                if ((f.wear & Dog22)!=0)
-                {
-                    var point=data.World(f.dog22,Lift22(f.dog22)+.006f);
-                    draw22.Dog(Matrix4x4.TRS(point,Quaternion.Euler(0,f.dogYaw22*Mathf.Rad2Deg,0),Vector3.one*size),
-                        hand,f.dogStride22);
-                    dogDrawn22++;
-                }
-                else
+                if ((f.wear & Parcel22)!=0)
                 {
                     var delivery=rounds22[3];
                     Vector3 pos=hand+yaw*new Vector3(.14f,-.21f,.07f);

@@ -249,11 +249,11 @@ namespace Amherst
             }
             else
             {
-                if (g.state == WildState22.Freeze || g.kind == K22.Cat || g.Birds) return false;
+                if (g.state == WildState22.Freeze || g.kind == K22.Cat || deer || g.Birds) return false;    // deer graze where they stand
                 var start = g.reverse ? b.b : b.a;
                 float stroll = WildEase22((g.clock - 1) * .55f) * WildEase22(.5f + 1.1f * Mathf.Sin(
-                    time * (deer ? .48f : .92f) + b.offset * 6));
-                float distance = deer ? 1.15f : squirrel ? .54f : .45f;
+                    time * .92f + b.offset * 6));
+                float distance = squirrel ? .54f : .45f;
                 p = WildMap22(Vector3.MoveTowards(start, target, stroll * distance));
             }
             var move = p - WildMap22(b.feet);
@@ -294,11 +294,13 @@ namespace Amherst
                 b.speed = Mathf.MoveTowards(b.speed, distance / dt, dt * (g.kind == K22.Deer ? 34 : 22));
                 if (!flying)
                 {
-                    float strideLength = g.kind == K22.Deer ? Mathf.Lerp(1.3f, 2.8f, Mathf.InverseLerp(2, 6, b.speed)) :
+                    float strideLength = g.kind == K22.Deer ? WildDoe22.Stride(b.speed) :
                         g.kind == K22.Squirrel ? .46f : .35f;
-                    b.phase = Mathf.Repeat(b.phase + distance * 6.283185f / strideLength + dt * .95f, 6.283185f);
+                    b.phase = Mathf.Repeat(b.phase + distance * 6.283185f / strideLength + (g.kind == K22.Deer ? 0 : dt * .95f), 6.283185f);
                 }
                 float gaze = WildEase22((Mathf.Sin(time * (1.75f + b.offset * .55f) + b.offset * 23) - .42f) * 3);
+                // A deer keeps its head down for a while and then looks round for a while.
+                if (g.kind == K22.Deer) gaze = WildEase22((Mathf.Sin(time * (.36f + b.offset * .16f) + b.offset * 23) - .1f) * 3);
                 bool alert = g.state != WildState22.Feeding || g.notice.watch || g.notice.alarm;
                 b.alert = Mathf.MoveTowards(b.alert, alert ? 1 : gaze, dt * (alert ? 6 : 3.2f));
                 if (g.kind == K22.Deer && g.shown && g.struck <= 0 &&

@@ -51,9 +51,28 @@ namespace Amherst
             return WildDogSpace22(f.map - dir * .79f, out at);
         }
 
+        // The morning and evening dog walkers of Routine22 lead their own dogs; they only look the same.
+        void RoutineDogs22(WildModels22 models)
+        {
+            if (Valley.Headless) return;
+            foreach (var f in folks)
+            {
+                if (!f.alive || f.rag != null || (f.wear & Dog22) == 0 || f.dogOwner22 != f.id) continue;
+                var feet = data.World(f.dog22, Lift22(f.dog22));
+                if (!Valley.Visible(feet, 2.6f)) continue;
+                float size = Range22(Valley.CamDistance2(feet));
+                if (size <= 0) continue;
+                models.Add(WildKind22.Dog, feet, Quaternion.Euler(0, f.dogYaw22 * Mathf.Rad2Deg, 0), size,
+                    f.dogStride22, f.dogPace22, .65f, hand: WildHand22(f));
+                dogDrawn22++;
+            }
+        }
+
         void WildDogs22(WildDog22[] dogs, WildModels22 models, float dt, ref int next)
         {
+            dogDrawn22 = 0;
             if (!folkReady || !On(Valley.Sys.Folk)) return;
+            RoutineDogs22(models);
             if (dt > 0)
             {
                 for (int k = 0; k < 5; k++)
