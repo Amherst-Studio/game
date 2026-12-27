@@ -174,7 +174,7 @@ namespace Amherst
             "-hoops21Probe",
             "-market15Probe",
             "-missions13Probe",
-            "-pad16Probe",
+            "-pad16Probe","-senseProbe",
             "-parking17Probe",
             "-radar15Probe",
             "-radio15Probe",

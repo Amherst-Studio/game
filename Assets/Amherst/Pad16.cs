@@ -551,7 +551,7 @@ namespace Amherst
             if(game.Pad16SirenNear)Pad16Pulse(.06f,.18f,.1f);
             if(pad16RumbleLeft>0){
                 pad16RumbleLeft-=dt;
-                pad.SetMotorSpeeds(pad16RumbleLow,pad16RumbleHigh);
+                Pad16Sense.Rumble(pad,pad16RumbleLow,pad16RumbleHigh);
             }else Pad16Silence();
         }
         void Pad16Pulse(float low,float high,float seconds){
@@ -562,7 +562,7 @@ namespace Amherst
         internal void Pad16Silence(){
             pad16RumbleLeft=0;pad16RumbleLow=pad16RumbleHigh=0;
             var pad=Gamepad.current;
-            if(pad!=null)try{pad.SetMotorSpeeds(0,0);}catch(Exception){}
+            if(pad!=null)try{Pad16Sense.Rumble(pad,0,0);}catch(Exception){}
         }
 
         void Pad16Draw(){

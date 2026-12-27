@@ -969,13 +969,13 @@ namespace Amherst
             s=s.Replace("hold E ","hold "+e+": ");
             s=s.Replace("1  2  3  answer",Actions.Label(Cmd.Wheel,"LB")+" + stick: answer 1, 2 or 3");
             if(s.StartsWith("E ",StringComparison.Ordinal))s=e+": "+s.Substring(2).TrimStart();
-            return s;
+            return Pad16Sense.Words(s);
         }
 
         string Events16Choice(int index,string answer){
             bool pad=Pad16.UsingPad;
             string number=(index+1).ToString();
-            string key=pad?Actions.Label(Cmd.Wheel,"LB")+" + stick "+number:
+            string key=pad?Pad16Sense.Words(Actions.Label(Cmd.Wheel,"LB"))+" + stick "+number:
                 Actions.Label(Cmd.Answer1+index,number);
             if(Mugger20IsAsking()){
                 string alternate=index==0

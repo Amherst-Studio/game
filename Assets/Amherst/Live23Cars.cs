@@ -239,6 +239,7 @@ namespace Amherst
             int Wanted(Car c){
                 if(Now==State.Count)return c.slot>=0?(int)Mode.Slot:(int)Mode.Bay;
                 if(Now==State.Run||Now==State.Results)return Timed?(int)Mode.Bay:c.slot>=0&&!race.Over?(int)Mode.Run:(int)Mode.Home;
+                if(alone)return c.slot<0?(int)Mode.Bay:race.Over?(int)Mode.Home:(int)Mode.Run;
                 if(phase==Meet23.Phase.Closed)return (int)Mode.Bay;
                 if(phase==Meet23.Phase.Gather&&into<30)return (int)Mode.Bay;
                 if(c.slot<0)return (int)Mode.Bay;
