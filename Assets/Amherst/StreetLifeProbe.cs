@@ -199,8 +199,5 @@ namespace Amherst
             if(ShoreObstacle(p,.15f))return at+"shore";if(AtFootbridge(p))return at+"footbridge";
             return at+(Data.lakes.Distance(p)>-1.5f?"watersedge":"other");
         }
-        internal void LifeStopList(List<(Vector2 pole,Vector2 along,int style)> into){
-            foreach(var s in stops)into.Add((s.pole,s.t,s.style));
-        }
     }
 }
