@@ -68,7 +68,7 @@
 #shortcuts, #options { position: absolute; top: 101px; left: 42px; width: 705px; }
 .shortcut, .option { height: 41px; border-top-width: 1px; border-top-color: var(--rule); }
 .shortcut Label { left: 291px; height: 40px; font-size: var(--copy); }
-.shortcut .key { left: 3px; color: var(--mint); -unity-font: var(--heavy); font-size: var(--body); }
+.shortcut .key { left: 3px; color: var(--mint); -unity-font: var(--heavy); font-size: 20px; }
 
 #options { top: 92px; border-bottom-width: 1px; border-bottom-color: var(--rule); }
 .option { height: 29px; }

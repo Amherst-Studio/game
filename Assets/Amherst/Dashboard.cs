@@ -112,7 +112,7 @@ namespace Amherst
                 int left=remaining<152?Mathf.RoundToInt(remaining*3.28084f):1000+Mathf.RoundToInt(remaining/8);
                 if(i4Left!=left){i4Left=left;i4LeftText=DistanceText(remaining);}
                 Text(i4LeftText,36,H-217,89,23,15,Gold,bold);
-                Right(Pad16.Text(cruise?Pad16Hints.Either("{Guided} TAKE OVER","{Wheel} + {Look}: TAKE OVER"):Pad16Hints.Either("{Guided} GUIDED RIDE","{Wheel} + {Look}: GUIDED")),119,H-217,108,23,11,Mint,bold);
+                Right(Pad16.Text(cruise?Pad16Hints.Either("{Guided} TAKE OVER","{Wheel} + {Look}: TAKE OVER"):Pad16Hints.Either("{Guided} GUIDED RIDE","{Wheel} + {Look}: GUIDED")),119,H-217,108,23,13,Mint,bold);
             }
             if(!walking){
                 int speedTag=data.controls.Speed(street.id,player,WorldData.Direction(heading));
@@ -141,7 +141,7 @@ namespace Amherst
                 Pad16Hints.Either("{EnterExit} CAR     {Traveler} TRAVELER     {Inspect} INSPECT     {Camera} VIEW     {Map} MAP","{Wheel} + {Look}: TRAVELER, INSPECT, VIEW     {Board} CAR     {OpenMap} MAP"):
                 !cruise&&Mathf.Abs(speed)<.2f?Pad16Hints.Either("{EnterExit} WALK     {Traveler} TRAVELER     {SwapCar} CAR     {Paint} PAINT     {Inspect} INSPECT     {Map} MAP","{Wheel} + {Look}: TRAVELER, CAR, PAINT, INSPECT     {Board} WALK     {OpenMap} MAP"):
                 Pad16Hints.Either("{EnterExit} WALK     {Camera} VIEW     {Map} MAP     {Journal} JOURNAL     {Pause} MENU","{Wheel} + {Look}: JOURNAL     {Board} WALK     {View} VIEW     {OpenMap} MAP     {Menu} MENU"));
-            Right(Pad16.Text(hint),W-593,H-34,565,22,12,Milk,bold);
+            Right(Pad16.Text(hint),W-593,H-35,565,24,14,Milk,bold);
             if(Time.unscaledTime<toastUntil){
                 string told=Pad16.Text(toast);
                 float width=Mathf.Clamp(Hud.Measure(told,15).x+46,285,646);

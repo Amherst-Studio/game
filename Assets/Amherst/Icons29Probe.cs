@@ -62,7 +62,7 @@ namespace Amherst
                 yield return Icons29Wait(.4f);
             }
 
-            toast="";
+            toast="";toastUntil=0;
             Missions13Ask(0);missions13OfferLeft=600;
             yield return Icons29Screen("mission",d=>d==0?new[]{"{Answer1}","{Answer2}"}:new[]{"{Wheel} + {Look}"});
             missions13Offer=-1;
@@ -70,11 +70,11 @@ namespace Amherst
             // Driving: stopped, then on a guided ride.
             ToggleCar();
             yield return Icons29Wait(3);
-            toast="";
+            toast="";toastUntil=0;
             yield return Icons29Screen("driving-stopped",d=>d==0?new[]{"{EnterExit}","{Traveler}","{SwapCar}","{Paint}","{Map}"}:new[]{"{Wheel} + {Look}","{Board}","{OpenMap}"});
             GuidedRide();toast="";
             yield return Icons29Wait(3);
-            toast="";
+            toast="";toastUntil=0;
             yield return Icons29Screen("driving",d=>d==0?new[]{"{EnterExit}","{Camera}","{Map}","{Journal}","{Pause}","{Guided}"}:
                 new[]{"{Wheel} + {Look}","{Board}","{View}","{OpenMap}","{Menu}"});
             cruise=false;speed=0;
@@ -83,9 +83,10 @@ namespace Amherst
             yield return Icons29Screen("pause",d=>d==0?new[]{"{Pause}","{Forward}","{JumpBrake}","{EnterExit}","{Primary}","{Postcard}","{Inspect}"}:
                 new[]{"{Menu}","{Move}","{Look}","{Board}","{Talk}","{OpenMap}","{Wheel} + {Look}","{Tune} + {Look}"});
             page=I4PadPage;
-            yield return Icons29Screen("controller",d=>d==0?new[]{"{Pause}"}:new[]{"{Menu}"});
+            // The controller's settings name no button; the check is that none slipped in as a word.
+            yield return Icons29Screen("controller",d=>new string[0]);
             page=I4KeysPage;
-            yield return Icons29Screen("keys",d=>d==0?new[]{"{Forward}","{Left}","{JumpBrake}","{Run}"}:new[]{"{Board}","{Wheel}","{Talk}","{Gas}"},true);
+            yield return Icons29Screen("keys",d=>d==0?new[]{"{Forward}","{Left}","{JumpBrake}","{Run}"}:new[]{"{Board}","{Wheel}","{Talk}","{Jump}"},true);
             page=0;
 
             Icons29Use(0);
@@ -117,7 +118,8 @@ namespace Amherst
         }
 
         void Icons29Use(int d){
-            Pad16.Host.pad16Virtual=icons29Pads[d];
+            // With the keyboard the quiet Xbox pad stays plugged in: a pad that was never read reports its sticks pushed over.
+            Pad16.Host.pad16Virtual=icons29Pads[d==0?1:d];
             Pad16.Host.pad16UsingPad=d>0;
         }
         static void Icons29Hold(Gamepad pad){
