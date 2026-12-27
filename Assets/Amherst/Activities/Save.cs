@@ -4,6 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.IO;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 namespace Amherst.Activities {
     public sealed partial class Engine {
         const string Head="amherst-activities 1";
@@ -69,6 +72,81 @@ namespace Amherst.Activities {
             Array.Copy(x.Cast,snap.Cast,x.Cast.Length);Array.Copy(x.Aboard,snap.Aboard,x.Aboard.Length);Array.Copy(where,picked,where.Length);
             Now=a;Words(a);State=State.Stopped;Resumed=true;Fails=I(run[11]);StepIndex=step;Seconds=x.Seconds;Hits=x.Hits;Sky=x.Sky;Why="";GoalText=texts[a.Steps[step].Goal];CastCount=a.Actors.Length;for(int k=0;k<CastCount;k++){Cast[k]=new Told{Order=Order.Gone,Place=-1,Way=-1,Pace=1};In.Actors[k]=default;}
             TimeLeft=x.Timer>=0?x.Timer:-1;Cargo=x.Loaded?x.Cargo:-1;MarkerCount=0;return null;
+        }
+    }
+}
+
+namespace Amherst {
+    // One snapshot shared by the main game and the independently saving hosts.
+    // Keep each subsystem's existing wire format, including the mission checksum.
+    internal sealed class ProgressFile {
+        const int Version=1;
+        readonly JObject entries=new JObject();
+        readonly JObject snapshot=new JObject{["version"]=Version};
+        readonly Action<string> report;
+        string path;
+        bool dirty;
+
+        internal ProgressFile(Func<string> destination,Action<JObject> migrate,Action<string,string> validate,Action<string> report){
+            this.report=report;
+            snapshot["entries"]=entries;
+            try{
+                string folder=destination();
+                if(string.IsNullOrEmpty(folder))return;
+                Directory.CreateDirectory(folder);
+                string file=Path.Combine(folder,"amherst-progress.json");
+                string text;
+                try{text=File.ReadAllText(file);}
+                catch(FileNotFoundException){
+                    migrate(entries);
+                    path=file;
+                    dirty=true;
+                    Flush();
+                    return;
+                }
+                try{
+                    if(!(Activities.Json.Parse(text) is JObject root)||root["version"]?.Type!=JTokenType.Integer)
+                        throw new JsonException("Missing progress version");
+                    if(root["version"].ToString()!=Version.ToString(CultureInfo.InvariantCulture)){
+                        report("Unsupported progress version. File left untouched and saving disabled.");
+                        return;
+                    }
+                    if(!(root["entries"] is JObject values))throw new JsonException("Missing progress entries");
+                    foreach(var p in values.Properties()){
+                        if(p.Value.Type!=JTokenType.String)throw new JsonException("Invalid entry "+p.Name);
+                        validate(p.Name,(string)p.Value);
+                    }
+                    snapshot=root;
+                    entries=values;
+                    path=file;
+                }catch(JsonException e){
+                    string backup=file+".broken-"+Guid.NewGuid().ToString("N");
+                    Write(file,backup);
+                    path=file;
+                    report("Damaged progress preserved as "+Path.GetFileName(backup)+". "+e.Message);
+                }
+            }catch(Exception e){
+                report("Could not open progress. Saving disabled. "+e.Message);
+            }
+        }
+
+        internal string Get(string key)=>(string)entries[key];
+        internal void Set(string key,string value){
+            if(Get(key)==value)return;
+            if(value==null)entries.Remove(key);
+            else entries[key]=value;
+            dirty=true;
+        }
+        internal void Flush(){
+            if(path==null||!dirty)return;
+            try{Write(path,null);dirty=false;}
+            catch(Exception e){report("Could not save progress. "+e.Message);}
+        }
+        void Write(string file,string backup){
+            string temp=file+".tmp";
+            File.WriteAllText(temp,snapshot.ToString(Formatting.None));
+            if(File.Exists(file))File.Replace(temp,file,backup);
+            else File.Move(temp,file);
         }
     }
 }
