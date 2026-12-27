@@ -85,6 +85,7 @@ namespace Amherst
                 Debug.Log($"AMHERST move10 probe done, fails {move10Fails}");
                 Time.captureDeltaTime=old;yield break;
             }
+            if(Valley.Has("-walk23Film")){yield return Walk23Film(lane,way);Time.captureDeltaTime=old;yield break;}
             if(Valley.Has("-walk12Strips")){yield return Walk12Strips(lane,way);Time.captureDeltaTime=old;yield break;}
             if(Valley.Has("-moveStrips")){yield return Move10Strips(lane,way);Time.captureDeltaTime=old;yield break;}
             if(Move10Part("keys"))yield return Move10Keys(lane,way);

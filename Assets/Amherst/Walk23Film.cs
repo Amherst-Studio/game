@@ -1,0 +1,187 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using static Amherst.WorldData;
+using Debug=UnityEngine.Debug;
+
+// -detail -moveProbe -walk23Film: the walk from the side, the front, behind and above, one
+// sheet of sixteen pictures per view, and every joint in every frame as numbers (walk23-*.csv)
+// to measure: steady walk, jog and sprint, starts, stops, turns, a slope, stairs, and
+// townspeople.
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        const int Walk23Across=16,Walk23Wide=210,Walk23Tall=330;
+        static readonly string[] walk23Views={"side","front","back","top"};
+        static readonly string[] walk23Bones={"Pelvis","Spine1","Spine2","Head","L Clavicle","R Clavicle","L UpperArm","R UpperArm","L Forearm","R Forearm","L Hand","R Hand",
+            "L Thigh","R Thigh","L Calf","R Calf","L Foot","R Foot","L Toe0","R Toe0"};
+        Camera walk23Lens;
+        RenderTexture walk23Shot;
+        Texture2D walk23Sheet;
+
+        void Walk23Take(int column,Vector3 at,Vector2 dir){
+            if(!walk23Lens){
+                walk23Lens=new GameObject("Walk23Film").AddComponent<Camera>();
+                walk23Shot=new RenderTexture(Walk23Wide*2,Walk23Tall*2,24,RenderTextureFormat.ARGB32);
+                walk23Sheet=new Texture2D(Walk23Across*Walk23Wide,walk23Views.Length*Walk23Tall,TextureFormat.RGB24,false);
+            }
+            walk23Lens.CopyFrom(lens);walk23Lens.enabled=false;walk23Lens.targetTexture=walk23Shot;
+            walk23Lens.fieldOfView=25;walk23Lens.rect=new Rect(0,0,1,1);walk23Lens.ResetProjectionMatrix();walk23Lens.ResetWorldToCameraMatrix();
+            Vector3 F=new Vector3(dir.x,0,-dir.y),R=Vector3.Cross(Vector3.up,F),aim=at+Vector3.up*.93f;
+            var small=RenderTexture.GetTemporary(Walk23Wide,Walk23Tall,0,RenderTextureFormat.ARGB32);
+            for(int v=0;v<walk23Views.Length;v++){
+                var from=v==0?R*4.9f:v==1?F*4.9f:v==2?-F*4.9f:Vector3.up*4.6f;
+                walk23Lens.transform.SetPositionAndRotation(aim+from,Quaternion.LookRotation(-from,v==3?F:Vector3.up));
+                walk23Lens.Render();
+                Graphics.Blit(walk23Shot,small);
+                var was=RenderTexture.active;RenderTexture.active=small;
+                walk23Sheet.ReadPixels(new Rect(0,0,Walk23Wide,Walk23Tall),column*Walk23Wide,(walk23Views.Length-1-v)*Walk23Tall,false);
+                RenderTexture.active=was;
+            }
+            RenderTexture.ReleaseTemporary(small);
+        }
+        void Walk23Save(string name){
+            walk23Sheet.Apply(false);
+            File.WriteAllBytes(Path.Combine(TestFolder,"walk23-"+name+".png"),walk23Sheet.EncodeToPNG());
+            walk23Sheet.SetPixels32(new Color32[walk23Sheet.width*walk23Sheet.height]);
+        }
+        // One line a frame: time, the body's place, pace and facing, the state, feet the clip has down, then every joint.
+        static void Walk23Row(StringBuilder to,float time,Vector3 at,float speed,float facing,string state,int down,int asked,Dictionary<string,Transform> named){
+            to.Append(FormattableString.Invariant($"{time:F4},{at.x:F4},{at.y:F4},{at.z:F4},{speed:F3},{facing:F2},{state.Replace(' ','_')},{down},{asked}"));
+            foreach(var b in walk23Bones){
+                var t=named["Bip01 "+b];var p=t.position;var q=t.rotation;
+                to.Append(FormattableString.Invariant($",{p.x:F4},{p.y:F4},{p.z:F4},{q.x:F5},{q.y:F5},{q.z:F5},{q.w:F5}"));
+            }
+            to.Append('\n');
+        }
+        static StringBuilder Walk23Head(){
+            var to=new StringBuilder("t,x,y,z,speed,facing,state,down,asked");
+            foreach(var b in walk23Bones)foreach(var c in new[]{"x","y","z","qx","qy","qz","qw"})to.Append(',').Append(b.Replace(' ','_')).Append('.').Append(c);
+            return to.Append('\n');
+        }
+        // 'warm' frames first; then sixteen pictures, 'every' frames apart, or with 0 spread over one stride.
+        IEnumerator Walk23Case(string name,Vector2 start,Vector2 way,int warm,int frames,float every,Action<int> drive){
+            Move10Put(start,Heading(way));
+            m10InDir=default;m10InRun=m10InJog=false;
+            var end=new WaitForEndOfFrame();
+            for(int i=0;i<40;i++)yield return null;
+            var log=Walk23Head();int taken=0;float next=warm,phase0=-1;
+            for(int n=0;n<frames;n++){
+                drive(n);
+                if(shotCamera)ReleaseCamera();
+                yield return end;
+                Walk23Row(log,n/60f,walker.position,m10Speed,bodyAngle*Mathf.Rad2Deg,Step20Name,folk9Gait.contact,m10InDir.sqrMagnitude>.01f?1:0,activePerson.named);
+                if(n<warm||taken>=Walk23Across){yield return null;continue;}
+                bool take;
+                if(every>0)take=n>=next;
+                else{
+                    // From a landing of the left foot on, a sixteenth of a stride apart.
+                    float phase=folk9Gait.phase;
+                    if(phase0<0){if(Mathf.Repeat(phase,1)<.1f)phase0=Mathf.Floor(phase);}
+                    take=phase0>=0&&Mathf.Repeat(phase-phase0+30,60)-30>=taken/(float)Walk23Across;
+                }
+                if(take){Walk23Take(taken,walker.position,way);taken++;next+=every;}
+                yield return null;
+            }
+            m10InDir=default;m10InRun=m10InJog=false;
+            Walk23Save(name);
+            File.WriteAllText(Path.Combine(TestFolder,"walk23-"+name+".csv"),log.ToString());
+            Debug.Log(Move10F($"AMHERST walk23 {name}: {taken} pictures, {frames} frames, ended at {m10Speed:F2} m/s, {m10State}"));
+        }
+        // Ground that rises steadily (steps: by treads) along a clear line.
+        bool Walk23Rise(Vector2 around,float reach,bool steps,out Vector2 at,out Vector2 way,out float grade){
+            at=way=default;grade=0;float best=0;
+            for(int i=0;i<900;i++){
+                var p=around+new Vector2((Valley.Hash01(i,31)-.5f),(Valley.Hash01(i,37)-.5f))*(reach*2);
+                var dir=Direction(Valley.Hash01(i,41)*Mathf.PI*2);
+                if(town.Blocked(p,.3f)||data.spans.At(p)!=null)continue;
+                Move10Gather(p,7);
+                float length=steps?2.6f:9,y=Move10Base(p),first=y;int treads=0;bool ok=true;
+                for(float d=.05f;d<length&&ok;d+=.05f){
+                    var q=p+dir*d;float h=Move10Base(q),up=h-y;
+                    if(up>.07f)treads++;
+                    if(up>.3f||up<-.03f||!steps&&Mathf.Abs(up)>.025f||town.Blocked(q,.26f))ok=false;
+                    y=h;
+                }
+                if(!ok||steps&&treads<4)continue;
+                float g=(y-first)/length;
+                if(steps?g>best:g>best&&g<.2f){best=g;at=p-(steps?dir*1.6f:default);way=dir;grade=g;}
+            }
+            return best>(steps?.2f:.05f);
+        }
+        IEnumerator Walk23Film(Vector2 lane,Vector2 way){
+            Time.captureFramerate=60;
+            yield return Move10Visit(lane);FolkClear();
+            void Go(Vector2 d,int gait){m10InDir=d;m10InRun=gait==2;m10InJog=gait==1;}
+            var side=new Vector2(-way.y,way.x);
+            yield return Walk23Case("walk",lane,way,120,420,0,n=>Go(way,0));
+            yield return Walk23Case("jog",lane,way,120,330,0,n=>Go(way,1));
+            yield return Walk23Case("sprint",lane,way,120,240,0,n=>Go(way,2));
+            yield return Walk23Case("walk-start",lane,way,9,150,4,n=>Go(n>=10?way:default,0));
+            yield return Walk23Case("jog-start",lane,way,9,120,3,n=>Go(n>=10?way:default,1));
+            yield return Walk23Case("walk-stop",lane,way,128,300,4,n=>Go(n<130?way:default,0));
+            yield return Walk23Case("jog-stop",lane,way,128,300,4,n=>Go(n<130?way:default,1));
+            yield return Walk23Case("turn-90",lane,way,128,260,4,n=>Go(n<130?way:side,0));
+            yield return Walk23Case("turn-180",lane,way,128,260,4,n=>Go(n<130?way:-way,0));
+            yield return Walk23Case("jog-turn-90",lane,way,98,220,3,n=>Go(n<100?way:side,1));
+            yield return Walk23Case("jog-turn-180",lane,way,98,220,3,n=>Go(n<100?way:-way,1));
+            foreach(bool steps in new[]{false,true})foreach(var area in steps?new[]{new Vector2(733,-1130),new Vector2(-1021,113),new Vector2(-315,1608),new Vector2(300,500)}:move10Areas){
+                yield return Move10Visit(area);FolkClear();
+                if(!Walk23Rise(area,steps?area.x==733?6:55:60,steps,out var at,out var up,out float grade))continue;
+                Debug.Log(Move10F($"AMHERST walk23 {(steps?"stairs":"slope")} of {grade*100:F0} % at ({at.x:F1},{at.y:F1}) heading {Heading(up):F2}"));
+                yield return Walk23Case(steps?"stairs":"uphill",at,up,steps?20:70,steps?230:290,steps?6:0,n=>Go(up,0));
+                if(!steps)yield return Walk23Case("downhill",at+up*8,-up,70,290,0,n=>Go(-up,0));
+                break;
+            }
+            yield return Walk23Folk(lane,way);
+            ReleaseCamera();
+            Debug.Log("AMHERST walk23 film done");
+        }
+        // Townspeople: three paces, near enough for a full skeleton.
+        IEnumerator Walk23Folk(Vector2 lane,Vector2 way){
+            yield return Move10Visit(move10Areas[1]);FolkClear();
+            var end=new WaitForEndOfFrame();
+            Vector2 at=default,go=default;
+            for(int i=0;i<3000&&go==default;i++){
+                var p=player+new Vector2((Valley.Hash01(i,51)-.5f)*90,(Valley.Hash01(i,53)-.5f)*90);
+                var dir=Direction(Valley.Hash01(i,57)*Mathf.PI*2);bool ok=true;
+                for(float d=0;d<11&&ok;d+=.4f)ok=folkWalks.Kind(p+dir*d)!=FolkWalks.None&&!town.Blocked(p+dir*d,.3f);
+                if(ok){at=p;go=dir;}
+            }
+            if(go==default){Debug.Log("AMHERST walk23 no clear walk for townspeople");yield break;}
+            foreach(float pace in new[]{.9f,1.3f,1.7f}){
+                FolkClear();
+                Move10Put(at+new Vector2(-go.y,go.x)*2.4f+go*4,Heading(go));
+                yield return null;
+                var f=FolkMake(0,at,Heading(go));
+                f.jogger=false;f.act=Doing.None;f.wear=0;f.speed=pace;
+                var log=Walk23Head();int taken=0;float phase0=-1,was=0;
+                for(int n=0;n<330;n++){
+                    f.goal=at+go*30;f.want=f.heading=Heading(go);f.think=9;f.speed=pace;f.pace=1;
+                    HoldCamera(data.World(f.map+new Vector2(-go.y,go.x)*4,1.5f),data.World(f.map,1),40);
+                    yield return end;
+                    if(!f.alive)break;
+                    if(f.near<0){yield return null;continue;}
+                    var rig=folkPool[f.near];
+                    Walk23Row(log,n/60f,rig.body.position,f.vel.magnitude,f.heading*Mathf.Rad2Deg,"Folk",folk9States[f.near].gait.contact,1,rig.named);
+                    if(n>60&&taken<Walk23Across){
+                        if(phase0<0&&f.phase<was)phase0=0;
+                        else if(phase0>=0&&f.phase<was)phase0=1;
+                        if(phase0>=0&&phase0+f.phase>=taken/(float)Walk23Across){Walk23Take(taken,rig.body.position,go);taken++;}
+                    }
+                    was=f.phase;
+                    yield return null;
+                }
+                string name=Move10F($"folk-{pace*10:F0}");
+                Walk23Save(name);
+                File.WriteAllText(Path.Combine(TestFolder,"walk23-"+name+".csv"),log.ToString());
+                Debug.Log(Move10F($"AMHERST walk23 {name}: {taken} pictures, speed {f.vel.magnitude:F2} m/s"));
+            }
+            FolkClear();
+        }
+    }
+}
