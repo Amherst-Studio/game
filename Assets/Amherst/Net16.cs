@@ -18,7 +18,7 @@ namespace Amherst.Net16 {
         const int Queue=512,Window=32,BadLimit=24;
         // Long enough for a game that stands still to load or compile; then the other side is told.
         const double Timeout=15,KeepAlive=.25,Resend=.14;
-        const double Gone=3,Held=60;            // a silent seat its owner may take back; a lost player's seat is kept free
+        const double Gone=8,Held=60;            // in a full game a seat this silent may be taken back; a lost player's seat is kept free
         const byte KFind=1,KHere=2,KHello=3,KWelcome=4,KReject=5,KData=6,KBye=7;
         const string CodeLetters="ABCDEFGHKLNPQRSTUVWXYZ23456789";
 
@@ -369,11 +369,10 @@ namespace Amherst.Net16 {
             if(existing!=null&&existing.Nonce==theirNonce){Welcome(existing);return;}
             if(Array.IndexOf(welcomed,theirNonce)>=0)return;
             if(existing!=null)Drop(existing,Net16Reason.Left);
-            // Back before we have missed them: the same game, or one started again behind the same
-            // address under the same name while the old one says nothing.
+            // The same game, back before we have missed it.
             for(int i=1;i<Seats;i++){
                 var old=Peers[i];
-                if(old.Live&&(old.who==who||old.Address.Ip==from.Ip&&old.Name==name&&Now-old.Heard>Gone)){Drop(old,Net16Reason.TimedOut);old.who=who;break;}
+                if(old.Live&&old.who==who){Drop(old,Net16Reason.TimedOut);break;}
             }
             // Their old seat, else one that is not kept for somebody, else any.
             int seat=0;
@@ -381,6 +380,16 @@ namespace Amherst.Net16 {
                 if(Peers[i].Live)continue;
                 if(Peers[i].who==who){seat=i;break;}
                 if(seat==0||Peers[seat].held>Now&&Peers[i].held<=Now)seat=i;
+            }
+            if(seat==0){
+                // Full: a game started again has the seat of its old self, long silent. Only then, because
+                // two players can share an address and a name, and one of them may just be loading.
+                Peer quiet=null;
+                for(int i=1;i<Seats;i++){
+                    var old=Peers[i];
+                    if(old.Address.Ip==from.Ip&&old.Name==name&&Now-old.Heard>Gone&&(quiet==null||old.Heard<quiet.Heard))quiet=old;
+                }
+                if(quiet!=null){Drop(quiet,Net16Reason.TimedOut);seat=quiet.Id;}
             }
             if(seat==0){Refuse(from,theirNonce,Net16Reason.Full,version);return;}
             foreach(var other in Peers)if(other.who==who)other.who=0;     // one seat to a player: the last one
