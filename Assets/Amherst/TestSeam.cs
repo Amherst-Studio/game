@@ -7,6 +7,12 @@ using UnityEngine.InputSystem;
 
 namespace Amherst
 {
+    public sealed partial class Shops15Host
+    {
+        internal static Shops15Host Show15Live=>shops15Live;
+        internal void Show15Open(int index)=>Shops15Open(index);
+    }
+
     public sealed partial class Homecoming
     {
         RenderTexture auditTarget;
