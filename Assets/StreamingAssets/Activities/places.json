@@ -52,6 +52,7 @@
  "show_common": {"label": "South Pleasant Street", "kind": "road", "x": -402.7, "y": 1700.0, "heading": 180.3},
  "show_spring": {"label": "Spring Street", "kind": "road", "x": -260.0, "y": 1693.7, "heading": 91.2},
  "cover": {"label": "the garage on Boltwood Walk", "kind": "road", "x": -275.0, "y": 1542.3, "heading": 322.5},
+ "cover_walk": {"label": "beside the garage", "kind": "foot", "x": -265, "y": 1548.5, "heading": 0},
  "field": {"label": "the field on Russellville Road", "kind": "road", "x": -2327.2, "y": -2099.3, "heading": 123.0},
  "field_car": {"label": "Gil’s car", "kind": "foot", "x": -2322, "y": -2112, "heading": 0},
  "field_walk": {"label": "the edge of the field", "kind": "foot", "x": -2326.5, "y": -2110.2, "heading": 0},
@@ -88,5 +89,12 @@
  "goose_1": {"label": "the grass by the stop", "kind": "foot", "x": -219, "y": 590, "heading": 0},
  "goose_2": {"label": "the hedge", "kind": "foot", "x": -217, "y": 572, "heading": 0},
  "sight_table": {"label": "the long table", "kind": "sight", "x": -362, "y": 1690, "heading": 340.0, "at": [-360.6, 1693.8], "room": 30},
- "table": {"label": "the long table", "kind": "foot", "x": -360.6, "y": 1693.8, "heading": 0}
+ "table": {"label": "the long table", "kind": "foot", "x": -360.6, "y": 1693.8, "heading": 0},
+ "ramp_gray_start": {"label": "the top of Gray Street", "kind": "road", "x": 360.6, "y": 969.0, "heading": 186.6},
+ "ramp_gray_land": {"label": "past the Gray Street ramp", "kind": "road", "x": 349.0, "y": 1068.3, "heading": 186.6},
+ "party": {"label": "the cracker party", "kind": "foot", "x": 340.5, "y": 1090.0, "heading": 0},
+ "ramp_snell_start": {"label": "Snell Street", "kind": "road", "x": -874.7, "y": 2607.4, "heading": 72.2},
+ "ramp_snell_land": {"label": "past the Snell Street ramp", "kind": "road", "x": -779.5, "y": 2576.8, "heading": 72.2},
+ "push_field": {"label": "the pull-off on Russellville Road", "kind": "road", "x": -2410.0, "y": -2158.0, "heading": 303.0},
+ "push_bram": {"label": "Bram's loading spot", "kind": "road", "x": -1913.8, "y": 2771.0, "heading": 82.6}
 }

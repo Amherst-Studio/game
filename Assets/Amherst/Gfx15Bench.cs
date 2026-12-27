@@ -155,8 +155,14 @@ namespace Amherst
             Gfx15Clear();
             double from=Time.realtimeSinceStartupAsDouble,gone=0;int over=0,over16=0,swept=GC.CollectionCount(0);float worst=0,metres=0;var was=player;
             var bad=new List<string>();int picture=0;
+            float mutual=0,longest=0;int heldBy=0;Vector2 heldAt=default;
             while(gone<seconds){
                 yield return null;Gfx15Sample();
+                int id=guideWait.first!=0?guideWait.first:guideWait.yieldTo!=0?guideWait.yieldTo:guideWait.blocker;
+                var blocker=id!=0?ById22(id):null;
+                mutual=blocker!=null&&(blocker.meeting.blocker==OwnUid16||guideWait.left>0)&&
+                    blocker.speed<.2f&&(was-player).sqrMagnitude<.04f*ride19Dt*ride19Dt?mutual+ride19Dt:0;
+                if(mutual>longest){longest=mutual;heldAt=player;heldBy=blocker.uid;}
                 gone=Time.realtimeSinceStartupAsDouble-from;
                 if(Valley.Has("-gfxArrivals"))Gfx15Arrivals(gone);
                 float ms=Time.unscaledDeltaTime*1000;
@@ -171,6 +177,7 @@ namespace Amherst
                 if(!cruise&&page==0&&!Valley.Has("-gfxStill")){Navigate(goal);GuidedRide();}
             }
             float mean=0;foreach(float v in gfx15Frame)mean+=v;mean/=gfx15Frame.Count;
+            Debug.Log($"AMHERST gfx drive longest mutual wait {longest:F2}s with car {heldBy} at {heldAt}");
             Debug.Log(FormattableString.Invariant($"AMHERST gfx drive result: {gfx15Frame.Count} frames, {metres:F0} m, {1000/mean:F1} fps, frame {Gfx15At(gfx15Frame,.5f):F2} p95 {Gfx15At(gfx15Frame,.95f):F2} p99 {Gfx15At(gfx15Frame,.99f):F2} worst {worst:F1} | gpu {Gfx15At(gfx15Gpu,.5f):F2} p95 {Gfx15At(gfx15Gpu,.95f):F2} | main {Gfx15At(gfx15Cpu,.5f):F2} render {Gfx15At(gfx15Thread,.5f):F2} | over 16.7 ms {over16}, over 25 ms {over}"));
             foreach(string way in bad)Debug.Log("AMHERST gfx hitch "+way);
         }

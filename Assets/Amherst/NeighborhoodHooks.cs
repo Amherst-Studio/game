@@ -102,6 +102,7 @@ namespace Amherst
         internal Dictionary<int,List<Matrix4x4>> Elements(Vector2Int cell)=>active.TryGetValue(cell,out var block)?block.elements:null;
         // The raised-sidewalk triangles of a cell: world-space vertices, three per triangle. Null when it has none.
         internal List<Vector3> WalkTriangles(Vector2Int cell)=>active.TryGetValue(cell,out var block)?block.walks:null;
+        internal static Material NewLit(Texture texture,float smoothness)=>Lit(texture,smoothness);
         // This frame's frustum planes and a 1023-matrix scratch array, valid inside the Draw hooks.
         internal Plane[] Frustum=>planes;
     }

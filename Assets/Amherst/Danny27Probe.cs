@@ -135,7 +135,7 @@ namespace Amherst
             int want=friend14.drives.driver;
             var deltas=new double[Danny27Trials];
             try{
-                int old=(traveler+1)%travelers.Length;
+                int old=(traveler+1)%CandidoRoster;
                 for(int i=0;i<Danny27Trials;i++){
                     var baseline=Danny27Cost(old);
                     Danny27Check(driverId14==old,"explicit driver override");

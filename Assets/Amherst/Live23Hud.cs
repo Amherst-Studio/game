@@ -73,7 +73,7 @@ namespace Amherst
                     keyStamp=keys;
                     L("card-keys").text=Pad16.UsingPad?"D-pad left car    right mode    Left stick click take part":
                         Actions.Label(Cmd.SignalLeft,"Comma")+": car    "+Actions.Label(Cmd.SignalRight,"Period")+": race or timed    "+Actions.Label(Cmd.Interact,"E")+": take part";
-                    L("hint").text=Pad16.UsingPad?"LB wheel: Recover or Leave race":
+                    L("hint").text=Pad16.UsingPad?Pad16Sense.Words("LB wheel: Recover or Leave race"):
                         Actions.Label(Cmd.Recover,"R")+" back on course      "+Actions.Label(Cmd.LeaveRace,"9")+" leave the race";
                 }
                 Show(L("hint"),e.Now==Live23.State.Count);
