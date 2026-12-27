@@ -344,14 +344,11 @@ namespace Amherst
             // Leave the independently cooked collision grid untouched.
             shoulders.TryGetValue(tile.cell,out var shoulder);
             packet.cut.Build(new GroundCut.Sources{pixels=FitBendEdge(tile),fields=tile.fields,loose=tile.loose,survey=tile.ground,lots=tile.aprons,walks=tile.walkField,
-                mown=tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank},origin,packet.grid,this);
+                // The Mill Street square has never shown its garden beds.
+                mown=tile.cell==millBridge?null:tile.garden?.bed,shoulder=shoulder,trails=trailMap,beds=yardBeds,bank=tile.bank},origin,packet.grid,this);
         }
         void LayGround(Block block,Vector2 origin){
             var packet=block.tile.scratch;var cut=packet.cut;
-            if(block.bridgeContact!=null){
-                // Mill Street: the bed below the bridge was lowered after the read.
-                PrepareGrid(packet);CutGround(block.tile,origin,packet);
-            }
             ShadeRoots(cut.cover);
             const MeshUpdateFlags flags=MeshUpdateFlags.DontRecalculateBounds|MeshUpdateFlags.DontValidateIndices;
             var mesh=block.paving=new Mesh{name="Ground",indexFormat=IndexFormat.UInt32,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
