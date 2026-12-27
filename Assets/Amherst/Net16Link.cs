@@ -53,7 +53,8 @@ namespace Amherst.Net16 {
         public int Receive(byte[] into,out Net16Address from){
             from=default;if(socket==null)return -1;
             try{
-                if(socket.Available<=0)return -1;
+                // Not Available: on Linux that is the size of the next datagram, so an empty one would never be taken out.
+                if(!socket.Poll(0,SelectMode.SelectRead))return -1;
                 EndPoint end=any;int n=socket.ReceiveFrom(into,0,into.Length,SocketFlags.None,ref end);
                 var ip=(IPEndPoint)end;
                 if(lastEnd!=null&&lastEnd.Equals(ip))from=lastFrom;else{from=Net16Address.From(ip.Address,ip.Port);lastFrom=from;lastEnd=ip;}

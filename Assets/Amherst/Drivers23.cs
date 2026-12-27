@@ -110,6 +110,15 @@ namespace Amherst
             at=data.spans.Position(car.lane,car.deck,.012f);turn=data.spans.Rotation(car.lane,Heading(car.Facing),car.deck);
         }
 
+        // True while this car's driver is out of it: after a crash (Life21Crash.cs) or on a delivery (Routine22Routes.cs).
+        static bool DriverOut23(Neighbor car)=>car.away23!=0&&car.away23==car.uid;
+        // The driver gets out, in the body and clothes that sat at the wheel.
+        void Drivers23StepOut(Neighbor car,Folk f){
+            car.away23=car.uid;
+            if(!folk9On||f==null)return;
+            f.rig=Drivers23Rig(car.uid,Seat23.Driver);f.look=Mathf.Min(Drivers23Look(car.uid,Seat23.Driver,false),FolkLooks.PerRig-1);
+        }
+
         // ------------------------------------------------------------ which cars move
         void Drivers23Add(int key,int type,Vector3 at,Quaternion turn,float speed,Vector3 eye,bool police=false,bool driverOut=false){
             float away=(at-eye).magnitude;
@@ -125,9 +134,10 @@ namespace Amherst
             for(int i=0;i<traffic.Count&&!hiddenTraffic;i++){
                 var car=traffic[i];
                 // The friend's car has its own driver (Phone14Cabin.cs). Parked cars are not in this list.
-                if(car.ride14||(car.lane-mapEye).sqrMagnitude>reach*reach)continue;
+                // The shuttle, the fire truck and the tractor are other shapes than Cars18: no seats are known for them.
+                if(car.ride14||mannersLive22&&car.manners22.Special||(car.lane-mapEye).sqrMagnitude>reach*reach)continue;
                 Drivers23CarPose(car,out var at,out var turn);
-                Drivers23Add(car.uid,car.type,at,turn,car.speed,eye);
+                Drivers23Add(car.uid,car.type,at,turn,car.speed,eye,false,DriverOut23(car));
             }
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
