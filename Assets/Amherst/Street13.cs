@@ -107,12 +107,17 @@ namespace Amherst
             Factions28Save(store);
         }
         partial void PlayTick(float dt){
+            Coop29Tick(dt);
             if(!street13On||dt<=0)return;
             Rage27Tick(dt);
             Factions28Tick(dt);
             // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
             if(aboard14){
-                if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();Guns27Clear();}
+                if(!street13Aboard){
+                    street13Aboard=true;
+                    if(!coop16On||!coop16Chasing||!Coop16GuestWanted())Street13PoliceClear();
+                    Street13FightClear(coop16On);Guns27Clear();
+                }
                 Coop28ChaseWhileAboard(dt);
                 street13WasWalking=false;return;
             }
@@ -152,10 +157,9 @@ namespace Amherst
         }
         partial void PlayReset(){
             if(!street13On)return;
-            Rage27Reset();
-            // Any teleport: whoever was around is gone. The wanted level stays.
-            Street13PoliceClear();
-            Street13FightClear();
+            if(!coop16On||rage27Guest==null||!Coop29Keeps(Rage27Target))Rage27Reset();
+            if(!coop16On||!coop16Chasing||!Coop16GuestWanted())Street13PoliceClear();
+            Street13FightClear(coop16On);
             Guns27Clear();
             Factions28Reset();
             street13LastSeen=player;
@@ -226,6 +230,7 @@ namespace Amherst
         }
         // weight: how much it adds. least: the level it raises to at once. victim: a folk id that cannot be its own witness.
         void Street13Crime(float weight,float least,int victim=-1){
+            if(coop29Quiet)return;
             if(Feet13&&victim>=0&&Rage27Pursuer(victim))return;
             if(Coop16Crime(weight,least,victim)||street13Outcome!=0||!Street13Witnessed(player,victim)||Heat21Report(weight,least,victim))return;
             street13Heat=Mathf.Min(5.5f,Mathf.Max(street13Heat+weight,least));
@@ -242,7 +247,7 @@ namespace Amherst
             if(Coop16Arrested(outcome)||street13Outcome!=0)return;
             Window16Shut();
             street13Outcome=outcome;street13OutcomeClock=0;street13Moved=false;
-            if(outcome==1){street13KnockOuts++;Coop16KnockedOut();}else street13Arrests++;
+            if(outcome==1){street13KnockOuts++;Coop16KnockedOut();}else{street13Arrests++;if(coop16Client)Coop29SendOutcome(2);}
             if(!walking){speed=0;cruise=false;ParkPhysics();}
         }
         void Street13OutcomeStep(float dt){

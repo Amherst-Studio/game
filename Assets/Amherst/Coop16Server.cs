@@ -38,7 +38,8 @@ namespace Amherst
         static string Coop16ServerShort(Net16Address a)=>(a.Ip>>24)+"."+(a.Ip>>16&255)+".x.x";
         static string Coop16ServerTemp(string name)=>
             Application.platform==RuntimePlatform.LinuxPlayer||Application.platform==RuntimePlatform.LinuxServer?"/tmp/"+name:Path.Combine(Path.GetTempPath(),name);
-        static string Coop16ServerSavePath()=>Path.Combine(Application.persistentDataPath,"amherst-world.txt");
+        static string Coop16ServerSavePath()=>Valley.Probe("-amherstTest")?Coop16ServerTemp("amherst-test-world.txt"):
+            Path.Combine(Application.persistentDataPath,"amherst-world.txt");
 
         // ------------------------------------------------------------ start and stop
         void Coop16ServerBoot(){
@@ -93,6 +94,7 @@ namespace Amherst
             Debug.Log($"AMHERST server start port {coop16ServerPort} players {coop16ServerSlots} name {name}");
 #if AMHERST_TESTS
             if(coop16ServerProbe)StartCoroutine(Coop16ServerProbeRun());
+            else if(testing&&Coop29ProbeSelected)Coop16ProbeStart();
 #endif
         }
         void Coop16ServerHeard(string text,string stack,LogType type){
@@ -146,12 +148,14 @@ namespace Amherst
             Valley.Paused=false;Valley.RealDt=elapsed;Valley.Dt=players>0?dt:0;
             if(players>0){
                 Valley.Time+=dt;Valley.Frame++;
+                Coop29Tick(dt);
                 FillClimate();
-                // Everybody came back somewhere else: the streets are filled again there.
+                // TrafficReset filters by Coop29Keeps before refilling around the new centre.
                 if((player-coop16ServerFilled).sqrMagnitude>200*200){coop16ServerFilled=player;if(On(Valley.Sys.Traffic))TrafficReset();}
                 if((player-coop16ServerFilled).sqrMagnitude>100*100)coop16ServerFilled=player;
                 if(On(Valley.Sys.Traffic))try{TrafficTick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
                 if(On(Valley.Sys.Folk))try{FolkTick(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
+                if(crash8Cars[0]!=null)Crash8CarsTick(dt);
                 if(street13On)Factions28Tick(dt);
                 if(On(Valley.Sys.Play))try{Coop16ServerPolice(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}
                 if(On(Valley.Sys.Missions))try{Coop16ServerMissions(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}

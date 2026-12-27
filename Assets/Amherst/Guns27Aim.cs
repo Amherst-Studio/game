@@ -17,7 +17,7 @@ namespace Amherst
         Vector2 guns27ClickPoint;
 
         internal bool Guns27Owned=>guns27Owned&&Guns27Live;       // with a friend in the game there is none to see
-        internal bool Guns27Out=>guns27Out&&Guns27Owned;
+        internal bool Guns27Out=>Coop29Guest!=null?Coop29Guest.pose.Gun:guns27Out&&Guns27Owned;
         bool Guns27HandsFull=>Hoops21Host.Hoops21Owns||PondAiming||PondThrowTime>=0
             ||Events16Host.Live!=null&&Events16Host.Live.Guns27HandsFull;
         bool Guns27CanHold=>Guns27Live&&Feet13&&!Move10Limp&&!Move10Busy&&!inspecting&&!aboard14&&!Coop16Riding

@@ -25,7 +25,7 @@ namespace Amherst
             public bool on;
             public CastRig rig;public Rag10Body rag;
             public Vector2 map;
-            public float heading,phase,clock,arrest,cool,down;
+            public float heading,phase,clock,arrest,cool,down,coop29Down;
             public int cop,hits;
         }
         readonly Street13Cop[] street13Cops=new Street13Cop[Street13CopCount];
@@ -308,8 +308,8 @@ namespace Amherst
                     c.speed=Mathf.Min(c.speed,o.speed*.7f);
             }
             if(!Feet13){
-                var box=chassis.GetComponent<BoxCollider>();
-                float gap=BoxGap(c.map,c.forward,Street13CopLength,Street13CopWidth,player,ahead,box.size.z,box.size.x,out var normal);
+                var size=Coop29Size();
+                float gap=BoxGap(c.map,c.forward,Street13CopLength,Street13CopWidth,player,ahead,size.z,size.x,out var normal);
                 if(gap<.2f){
                     // Driving into them is a crime; their driving into us is not.
                     if(Vector2.Dot(ahead*Pace13,-normal)>4&&c.rammed<=0){c.rammed=3;Street13Crime(Street13HeatRam,2);}
@@ -332,7 +332,7 @@ namespace Amherst
                 var side=new Vector2(-c.forward.y,c.forward.x);
                 var at=c.map-side*1.7f;
                 if(town.InBuilding(at))at=c.map+side*1.7f;
-                o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.cool=o.down=0;o.hits=0;
+                o.on=true;o.cop=index;o.map=at;o.heading=Heading(player-at);o.phase=o.clock=o.arrest=o.cool=o.down=o.coop29Down=0;o.hits=0;
                 o.rig.body.gameObject.SetActive(true);
                 c.sent=true;
                 Street13Stand(o,0);
@@ -359,11 +359,13 @@ namespace Amherst
         void Street13Walk(Street13Officer o,float dt){
             if(o.guns27Dead)return;
             o.clock+=dt;o.cool-=dt;
+            if(o.coop29Down>0){o.coop29Down-=dt;o.arrest=0;if(o.coop29Down<=0)o.hits=0;return;}
             if(o.rag!=null){
                 o.down+=dt;o.arrest=0;
                 if(!o.rag.used){o.rag=null;return;}
                 var hips=o.rag.rising?o.rag.doll.hips.position:o.rag.doll.now[0];
                 o.map=new Vector2(hips.x,-hips.z);
+                if(coop16ServerOn&&o.rag.rising)Rag10Rising(o.rag,dt);
                 if(!o.rag.rising&&o.down>5)Rag10Rise(o.rag);
                 else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.hits=0;}
                 return;
@@ -395,28 +397,6 @@ namespace Amherst
                 if(street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;Street13Hurt(Street13OfficerPunch);}
                 if(o.arrest>=Street13ArrestTime)Street13Begin(2);
             }else o.arrest=0;
-        }
-        bool Street13PunchOfficer(Vector2 dir,bool finisher){
-            float reach=Street13PunchReach+(street13Bat?.4f:0);
-            foreach(var o in street13Officers){
-                if(o==null||!o.on||o.rag!=null)continue;
-                var rel=o.map-player;
-                if(rel.sqrMagnitude>reach*reach||Vector2.Dot(rel.normalized,dir)<.2f)continue;
-                o.hits++;o.arrest=0;
-                TalkDeed22(TalkWord22.punched);
-                Street13Thump(o.map);
-                if(Guns27HarmOfficer(o,street13Bat?Guns27Bat:street13Combo==3?Guns27ThirdFist:Guns27Fist,true,new Vector3(dir.x,0,-dir.y)*3))return true;
-                if(finisher||o.hits>=3)Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3);
-                Street13Crime(Street13HeatOfficer,2);
-                return true;
-            }
-            return false;
-        }
-        void Street13Floor(Street13Officer o,Vector3 push){
-            if(!Rag10On)return;
-            int female=System.Array.IndexOf(street13Officers,o)%3==1?1:0;
-            o.rag=Rag10Start(o.rig,female,push+Vector3.up,default,default);
-            o.down=0;
         }
 
         void Street13PoliceLate(float dt){

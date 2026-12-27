@@ -14,7 +14,7 @@ namespace Amherst
     {
         const float Move10HitSpeed=2.5f;
         Rag10Body m10Doll;CastRig m10DollRig;
-        bool Move10Limp=>m10Doll!=null;
+        bool Move10Limp=>Coop29Guest!=null?((Coop29Guest.flags&F16Down)!=0):m10Doll!=null;
         Quaternion m10RigTurn;
         float m10Down,m10LimpTime,m10HitWait,m10CamBlend,m10CamYaw,m10CamRange,m10CamLift;
         Vector3 m10CamEye,m10CamLook,m10LookSpeed;

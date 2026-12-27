@@ -98,7 +98,7 @@ namespace Amherst
         }
         // A body stays a minute, and goes only when nobody sees it.
         bool Guns27BodyGone(float diedAt,Vector3 at)=>
-            Valley.Time-diedAt>=Guns27BodyStays&&(new Vector2(at.x,-at.z)-player).sqrMagnitude>Guns27BodyFar*Guns27BodyFar&&!Valley.Visible(at,1.2f);
+            Valley.Time-diedAt>=Guns27BodyStays&&(new Vector2(at.x,-at.z)-Coop29Nearest(new Vector2(at.x,-at.z))).sqrMagnitude>Guns27BodyFar*Guns27BodyFar&&!Valley.Visible(at,1.2f);
 
         void Guns27Bury(Street13Officer o){guns27Bury=true;Street13Dismiss(o);guns27Bury=false;}
         void Guns27Corpses(){

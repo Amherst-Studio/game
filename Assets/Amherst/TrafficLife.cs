@@ -78,7 +78,7 @@ namespace Amherst
             Debug.Log($"AMHERST traffic ready: {roadNodes.Length} road nodes, {junctions} junctions, {traffic.Count} cars, target {trafficTarget}");
             if(Valley.Probe("-trafficProbe"))Debug.Log("AMHERST traffic probe armed");
         }
-        partial void TrafficReset(){ if(Living){SolidClear();FillStreets();SolidPlace();} }
+        partial void TrafficReset(){ if(Living){SolidClear(coop16On);FillStreets();SolidPlace();} }
         partial void TrafficDispose(){ Valley.CarsOwned=false;Valley.CarCount=0;SolidDispose(); }
 
         void BuildRoadGraph(){
@@ -273,7 +273,7 @@ namespace Amherst
         // After a teleport the streets are already busy.
         void FillStreets(){
             try{ResetManners22();}catch(System.Exception e){MannersFault22(e);}
-            traffic.Clear();town.passing.Clear();
+            ResetTraffic();
             spawnClock=densityClock=0;
             streamClock=0;
             TraceStream();
@@ -296,7 +296,7 @@ namespace Amherst
                 if(!seen&&(car.gone||d>300*300||car.stuck>35&&d>30*30)){
                     traffic.RemoveAt(i);retiredCars++;continue;
                 }
-                if(!seen&&d>60*60&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
+                if(!seen&&d>60*60&&(!coop16On||Valley.Time>=coop29CarsKeepUntil||!Coop29Keeps(car.lane))&&!car.inStream&&d>farthest&&car.duty22==Duty22.None&&(!mannersLive22||car.manners22.move==Move22.Lane&&!car.manners22.Priority)){farthest=d;spare=i;}
             }
             if(spare>=0&&spare<traffic.Count&&traffic.Count>trafficTarget){traffic.RemoveAt(spare);retiredCars++;}
         }

@@ -105,7 +105,7 @@ namespace Amherst
             long began=System.Diagnostics.Stopwatch.GetTimestamp();
             bool paused=page!=0&&!Coop16Runs||World16Frozen;
             float dt=paused?0:Mathf.Min(.066f,Time.deltaTime);
-            if(!paused){
+            if(!paused&&!coop16ServerOn){
                 Crash8CarsTick(dt);
             }
             if(Valley.Headless)return;

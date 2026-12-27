@@ -1,0 +1,270 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Amherst.Net16;
+using static Amherst.WorldData;
+
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        // ------------------------------------------------------------ traffic, host
+        // Streets round a guest who is far from the host get their own share of cars.
+        void Coop16CountCars(){
+            coop16FarWant=coop16FarCars=0;
+            var mine=player;
+            for(int id=1;id<coop16Guests.Length;id++){
+                if(!Coop16Away(id,out var map))continue;
+                bool shared=false;
+                for(int j=1;j<id;j++)if(Coop16Away(j,out var other)&&(other-map).sqrMagnitude<200*200)shared=true;
+                if(shared)continue;
+                player=map;coop16FarWant+=DensityTarget();player=mine;
+            }
+            coop16FarWant=Mathf.Min(coop16FarWant,PoolCars-4-Mathf.Min(trafficTarget,LiveCars));
+            coop16FarWant=Mathf.Max(0,coop16FarWant);
+            foreach(var car in traffic)if((car.lane-player).sqrMagnitude>320*320)coop16FarCars++;
+        }
+        void Coop16SpawnAround(){
+            var mine=player;
+            for(int k=1;k<Net16Session.MaxPeers;k++){      // a server's players are 1 to 4
+                int id=1+(coop16Turn++%(Net16Session.MaxPeers-1));
+                if(!Coop16Away(id,out var map))continue;
+                int near=0;
+                foreach(var car in traffic)if((car.lane-map).sqrMagnitude<285*285)near++;
+                player=map;
+                try{
+                    if(near<DensityTarget()&&traffic.Count<PoolCars-2){
+                        int count=GatherSites(near<4?30:75,285);
+                        for(int i=0;i<12;i++)if(TrySpawn(count,near<4))break;
+                    }
+                }finally{player=mine;}
+                return;
+            }
+        }
+        // The other players, to the host's cars.
+        void Coop16Obstacles(Neighbor car,Vector2 lane,Vector2 dir,Overpasses.Deck level,ref float following,ref bool wait){
+            for(int id=1;id<coop16Guests.Length;id++){
+                var g=coop16Guests[id];
+                if(!g.here||!g.heard||(g.flags&F16Riding)!=0)continue;
+                var rel=g.map-lane;
+                float ahead=Vector2.Dot(rel,dir);
+                if(ahead>0&&ahead<30&&Mathf.Abs(rel.x*dir.y-rel.y*dir.x)<1.85f){
+                    following=Mathf.Min(following,QueueSpeed(ahead+((g.flags&F16Walking)!=0?1.5f:0),0));
+                    if(ahead<9)wait=true;
+                }
+            }
+        }
+
+        void Coop16SendCars(int id,Vector2 map){
+            if(!trafficLive)return;
+            var w=Coop16Begin16(C16Cars);
+            w.I32(Coop16Stamp);
+            int countAt=w.Length,n=0;w.Byte(0);
+            // Append duties after the original records so either peer can opt out.
+            bool roles=RoutineOn22;
+            for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+n<1060;i++){
+                var car=traffic[i];
+                if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
+                bool thrown=car.crash8!=0&&!Life21Rests(car);
+                int paint=car.color<0?3:car.color%12;      // a friend's car has a paint of its own, which the wire cannot say
+                w.U16(car.uid&0xffff);w.Byte(car.type*16+paint);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
+                // After the records: the round (bits 0-3), the horn and an empty driver's seat.
+                carRoles22[n]=(byte)((roles?(int)car.duty22|(car.flash22?8:0):0)|(car.horn23.Active23(Valley.Time)?16:0)|(DriverOut23(car)?32:0));
+                w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
+                if(thrown){
+                    var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
+                    w.Fixed32(at.x,100);w.Fixed32(at.y,100);w.Fixed32(at.z,100);
+                    w.Fixed16(turn.x,32000);w.Fixed16(turn.y,32000);w.Fixed16(turn.z,32000);w.Fixed16(turn.w,32000);
+                }else{
+                    w.Fixed32(car.lane.x,100);w.Fixed32(car.lane.y,100);
+                    w.Fixed16(Coop16Wrap(Heading(car.forward)),10000);
+                    w.Byte(Mathf.Clamp(Mathf.RoundToInt(car.speed*10),0,255));
+                }
+                n++;
+            }
+            w.Data[countAt]=(byte)n;
+            w.Bytes(carRoles22,0,n);
+            coop16.Send(id,w.Data,w.Length,false);
+        }
+
+        void Coop16HearCars(Net16Reader r){
+            int stamp=r.I32(),n=r.Byte();
+            if(n>Coop16CarsMost){r.Ok=false;return;}
+            if(Coop16Overtaken(ref coop16CarsNewest,stamp))return;
+            double now=Coop16Now;
+            int count=0;
+            for(int i=0;i<n&&r.Ok;i++){
+                var c=new Coop16Car();
+                c.uid=r.U16();int look=r.Byte();c.type=look/16;c.color=look%16;c.flags=r.Byte();
+                c.road=r.U16();c.road|=r.Byte()<<16;
+                if((c.flags&2)!=0){
+                    c.at=new Vector3(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
+                    c.turn=new Quaternion(r.Fixed16(32000),r.Fixed16(32000),r.Fixed16(32000),r.Fixed16(32000));
+                    if(c.turn.x*c.turn.x+c.turn.y*c.turn.y+c.turn.z*c.turn.z+c.turn.w*c.turn.w<.5f)r.Ok=false;else c.turn.Normalize();
+                }else{
+                    float x=r.Fixed32(100,Coop16Edge),y=r.Fixed32(100,Coop16Edge);
+                    c.at=new Vector3(x,0,y);c.yaw=r.Fixed16(10000);c.speed=r.Byte()*.1f;
+                }
+                if(!r.Ok||c.type>=Cars18.Loaded||c.color>=12||c.road>=data.roads.Length||data.roads[c.road].points.Length<2){r.Ok=false;return;}
+                if((c.flags&2)==0){
+                    if(!coop16CarTracks.TryGetValue(c.uid,out var track)){
+                        coop16CarTracks[c.uid]=track=coop16Spare.Count>0?coop16Spare.Pop():new Coop16Track();
+                    }
+                    track.Add(stamp,now,c.at,c.yaw);
+                }
+                coop16Cars[count++]=c;
+            }
+            if(!r.Ok)return;
+            if(r.Left==count)for(int i=0;i<count;i++)coop16Cars[i].duty=r.Byte();
+            coop16CarCount=count;coop16CarStamp=stamp;coop16CarsHeard=true;
+            if(coop16CarTracks.Count>count+24){
+                coop16Gone.Clear();
+                foreach(var pair in coop16CarTracks){
+                    bool kept=false;
+                    for(int i=0;i<count&&!kept;i++)kept=coop16Cars[i].uid==pair.Key;
+                    if(!kept)coop16Gone.Add(pair.Key);
+                }
+                foreach(int uid in coop16Gone){var t=coop16CarTracks[uid];t.Clear();coop16Spare.Push(t);coop16CarTracks.Remove(uid);}
+            }
+        }
+        // In place of the guest's own traffic tick.
+        void Coop16MirrorCars(float dt){
+            double now=Coop16Now;
+            Array.Clear(coop16Used,0,coop16Used.Length);
+            traffic.Clear();
+            for(int i=0;i<coop16CarCount;i++){
+                var s=coop16Cars[i];
+                if((s.flags&2)!=0)continue;
+                int slot=-1;
+                for(int k=0;k<PoolCars&&slot<0;k++)if(!coop16Used[k]&&carPool[k].uid==s.uid)slot=k;
+                bool fresh=slot<0;
+                for(int k=0;k<PoolCars&&slot<0;k++){
+                    if(coop16Used[k])continue;
+                    bool wanted=false;
+                    for(int j=0;j<coop16CarCount&&!wanted;j++)wanted=coop16Cars[j].uid==carPool[k].uid;
+                    if(!wanted)slot=k;
+                }
+                if(slot<0)continue;
+                coop16Used[slot]=true;
+                var car=carPool[slot];
+                if(fresh){car.Fresh();car.uid=s.uid;}
+                if(!coop16CarTracks.TryGetValue(s.uid,out var track)||!track.Sample(now,out var p,out float yaw))continue;
+                if((s.duty&16)!=0)car.horn23.Request23(Valley.Time,1);else car.horn23=default;
+                car.away23=(s.duty&32)!=0?car.uid:0;
+                car.type=s.type;car.color=s.color;car.road=data.roads[s.road];car.step=1;car.to=1;
+                car.lane=new Vector2(p.x,p.z);car.position=car.lane;car.forward=Direction(yaw);
+                car.deck=data.spans.ForRoad(car.lane,car.road.id);
+                car.speed=car.startSpeed=s.speed;car.traveled+=s.speed*dt;car.braking=(s.flags&1)!=0;
+                if(RoutineOn22)MirrorCar22(car,s.duty,fresh);
+                Mirror22(car,s.flags,dt);
+                if(car.crash8!=0)Crash8Release(car.crash8-1);      // a blow to it is not ours to play out
+                traffic.Add(car);
+            }
+            // The car a friend fetches us in is ours alone: it is not in what the host sends.
+            if(rideCar14!=null){
+                if(traffic.Count>=PoolCars)traffic.RemoveAt(traffic.Count-1);
+                int slot=traffic.Count;traffic.Add(rideCar14);
+                rideCar14.startSpeed=rideCar14.speed;Trace14(rideCar14,slot);
+                if(!Crash8Drive(rideCar14,dt))Drive14(rideCar14,slot,dt);
+            }
+            PublishCars();
+            SubmitCars(dt);
+            for(int i=0;i<coop16CarCount;i++){
+                var s=coop16Cars[i];
+                if(LooseService22(s.flags)||LooseCoach22(s))continue;
+                if((s.flags&2)!=0)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.color,pose=Matrix4x4.TRS(s.at,s.turn,Vector3.one)});
+            }
+            SolidStep(dt);
+        }
+
+        // A guest takes a car out of the traffic only once the host says it may.
+        int coop16Asked=-1;Vector2 coop16AskedAt;float coop16AskedFacing;Overpasses.Deck coop16AskedDeck;int coop16AskedType,coop16AskedPaint;
+        // True: the host has been asked. False: take it here and now.
+        bool Coop16AskCar(Neighbor c){
+            if(!coop16On||!coop16Client||!coop16CarsHeard)return false;
+            if(coop16Asked>=0)return true;
+            coop16Asked=c.uid&0xffff;coop16AskedAt=c.lane;coop16AskedFacing=Heading(c.forward);
+            coop16AskedDeck=c.deck;coop16AskedType=c.type;coop16AskedPaint=c.color;
+            var w=Coop16Begin16(C16TookCar);w.U16(coop16Asked);Coop16Send(w);
+            return true;
+        }
+        void Coop16HearTaken(Net16Reader r){
+            int uid=r.U16();bool yes=r.Bool();
+            if(!r.Ok||uid!=coop16Asked)return;
+            coop16Asked=-1;
+            if(!yes){Tell("It got away",2);return;}
+            for(int i=traffic.Count-1;i>=0;i--)if((traffic[i].uid&0xffff)==uid)Coop16RemoveCar(i);
+            for(int i=0;i<coop16CarCount;i++)if(coop16Cars[i].uid==uid){coop16Cars[i]=coop16Cars[--coop16CarCount];break;}
+            if(!Feet13||Move10Limp||street13Outcome!=0)return;
+            var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
+            Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
+            if(Life21Mirroring)street13LastDriver=-1;else{Street13Driver(at-side*1.9f,at);Drivers23Match(uid);}
+            Street13Crime(Street13HeatTake,1,street13LastDriver);
+            Tell("You took the car",2.5f);
+            Physics.SyncTransforms();
+        }
+        void Coop16RemoveCar(int i){
+            var c=traffic[i];
+            if(c.crash8!=0)Crash8Release(c.crash8-1);
+            for(int k=0;k<SolidCount;k++)if(solids[k]!=null&&solids[k].car==c){solids[k].car=null;solids[k].go.SetActive(false);}
+            traffic.RemoveAt(i);
+        }
+        void Coop16HearTook(int from,Net16Reader r){
+            int uid=r.U16();var g=coop16Guests[from];
+            if(!r.Ok)return;
+            bool yes=false;
+            for(int i=0;g.heard&&!yes&&i<traffic.Count;i++){
+                var car=traffic[i];
+                if((car.uid&0xffff)!=uid||car.ride14||(car.lane-g.map).sqrMagnitude>12*12)continue;     // the host's friend is not for taking
+                var side=Direction(Heading(car.forward)+Mathf.PI*.5f)*1.9f;
+                bool own21=Life21Owner(car,true);
+                Coop16RemoveCar(i);
+                if(!own21&&!DriverOut23(car)){
+                    var kept=Coop29As(from);
+                    try{Street13Driver(car.lane-side,car.lane);Drivers23Match(car.uid);}
+                    finally{Coop29Back(kept);}
+                }
+                yes=true;
+            }
+            var w=Coop16Begin16(C16TookCar);w.U16(uid);w.Bool(yes);coop16.Send(from,w.Data,w.Length,true);
+        }
+        // A parked car from the map is gone for everybody.
+        void Coop16TookMap(Vector3 where){
+            if(!coop16On)return;
+            var p=new Vector2(where.x,-where.z);
+            coop16MapCars[Coop16CarKey(p)]=p;
+            var w=Coop16Begin16(C16MapCar);w.U16(1);w.Fixed32(p.x,100);w.Fixed32(p.y,100);Coop16Send(w);
+        }
+        // One entry to a square metre: cars stand further apart, and nobody can make the set grow past the town.
+        static Vector2Int Coop16CarKey(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(p.x),Mathf.RoundToInt(p.y));
+        const int Coop16Chunk=512;
+        // All of them, for somebody joining.
+        void Coop16SendMapCars(int to){
+            int left=coop16MapCars.Count,room=0;Net16Writer w=null;
+            foreach(var p in coop16MapCars.Values){
+                if(room==0){room=Mathf.Min(left,Coop16Chunk);left-=room;w=Coop16Begin16(C16MapCar);w.U16(room);}
+                w.Fixed32(p.x,100);w.Fixed32(p.y,100);
+                if(--room==0)coop16.Send(to,w.Data,w.Length,true);
+            }
+        }
+        void Coop16HearMapCar(int from,Net16Reader r){
+            int n=r.U16();
+            if(!r.Ok||n<1||n>(coop16Client?Coop16Chunk:1)){r.Ok=false;return;}
+            for(int i=0;i<n;i++){
+                var p=new Vector2(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
+                if(!r.Ok)return;
+                if(!coop16Client){
+                    if((coop16Guests[from].map-p).sqrMagnitude>15*15)return;
+                    if(Coop16MayPassOn(from,Coop29Channel.News)){var w=Coop16Begin16(C16MapCar);w.U16(1);w.Fixed32(p.x,100);w.Fixed32(p.y,100);coop16.SendAll(w.Data,w.Length,true,from);}
+                }
+                coop16MapCars[Coop16CarKey(p)]=p;
+                Coop16DropMapCar(p);
+            }
+        }
+        void Coop16DropMapCar(Vector2 p){
+            town.Coop16Gone(p);             // for a block that is not loaded yet
+            float gap=2.5f;
+            if(town.Street13MapCar(p,Valley.CarLength,Valley.CarWidth,ref gap,out _,out _,out var pose))town.Street13RemoveMapCar(pose);
+        }
+    }
+}

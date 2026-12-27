@@ -276,24 +276,5 @@ namespace Amherst
             box.size=street13BoxSize;box.center=street13BoxCentre;street13BoxKept=false;
         }
 
-        // ---- the driver who was in it
-        int street13LastDriver=-1;
-        void Street13Driver(Vector2 at,Vector2 carAt){
-            street13LastDriver=-1;
-            if(!folkReady)return;
-            if(town.InBuilding(at))at=carAt+(carAt-at);
-            int slot=FolkSlot();
-            if(slot<0){
-                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].rag==null&&!Protected22(i,folks[i])&&(folks[i].map-player).sqrMagnitude>60*60){FolkRemove(i);slot=i;break;}
-                if(slot<0)return;
-            }
-            var away=(at-carAt).normalized;
-            var f=FolkMake(slot,at,Heading(away));
-            f.jogger=false;
-            street13LastDriver=f.id;
-            if(Valley.Hash01(++street13Serial,977)<.2f)Street13Fighter(slot,f);
-            else Street13Flee(f,away,carAt);
-            Guns27Robbed(slot);
-        }
     }
 }

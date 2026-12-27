@@ -221,12 +221,12 @@ namespace Amherst
             p1ResumeScale=0;
         }
         void FixedUpdate(){
-            if(!ready||coop16ServerOn||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
-            p1Driving=motoring;
+            if(!ready||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
+            p1Driving=!coop16ServerOn&&motoring;
             if(p1Driving)P1Forces(p1Gas.Take(),p1Turn.Take(),p1Hand.Take()!=0);
             else if(P1LooseBodies()){
                 p1Idle=true;
-                if(crash8Built)Crash8CarsStep(false);
+                if(crash8Built||coop16ServerOn&&crash8Cars[0]!=null)Crash8CarsStep(false);
                 Rag10PreStep();
             }
         }

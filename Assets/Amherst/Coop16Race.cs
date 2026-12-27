@@ -46,11 +46,11 @@ namespace Amherst
         internal void Coop16RaceStarted(int race){
             coop16Race=race;coop16Finished=0;coop16Humans=false;
             if(!coop16On||Coop16RaceJoining)return;
-            var w=Coop16Begin16(C16Race);w.Byte(0);w.Byte(race);w.Byte(Coop16Me);Coop16Send(w);
+            var w=Coop16Begin16(C16Race);new Coop29Race{race=race,starter=Coop16Me}.Write(w);Coop16Send(w);
         }
         internal void Coop16RaceFinished(int race,float clock){
             if(!coop16On)return;
-            var w=Coop16Begin16(C16Race);w.Byte(1);w.Byte(race);w.Byte(Coop16Me);w.F32(clock);Coop16Send(w);
+            var w=Coop16Begin16(C16Race);new Coop29Race{sub=1,race=race,starter=Coop16Me,seconds=clock}.Write(w);Coop16Send(w);
         }
         // Both machines compare the same two times, so only one of them wins; a tie goes to the lower number.
         internal static bool Coop16Ahead(float theirs,int them,float mine,int me)=>theirs<mine||theirs==mine&&them<me;
@@ -83,12 +83,16 @@ namespace Amherst
                 else if(g.race==race&&(g.gate>gate||g.gate==gate&&Side15Host.Coop16Along(race,g.gate,g.map)>along+2))place++;
             }
         }
+        Coop29Race coop29Race=new Coop29Race{finishers=new Coop29Finish[Net16Session.MaxPlayers]};
         void Coop16HearRace(int from,Net16Reader r){
-            int sub=r.Byte(),race=r.Byte(),who=r.Byte();
-            float clock=sub==1?r.F32():0;
-            if(!coop16Client)who=from;
-            if(!r.Ok||sub>1||race>=6||who>=Net16Session.MaxPeers){r.Ok=false;return;}
-            if(!coop16Client&&Coop16MayPassOn(from,false)){var w=Coop16Begin16(C16Race);w.Byte(sub);w.Byte(race);w.Byte(who);if(sub==1)w.F32(clock);coop16.SendAll(w.Data,w.Length,true,from);}
+            if(!coop29Race.Read(r))return;
+            int sub=coop29Race.sub,race=coop29Race.race,who=coop29Race.starter;
+            float clock=coop29Race.seconds;
+            if(!coop16Client&&(sub==2||who!=from)){r.Ok=false;return;}
+            if(sub==2){Coop29HearRunning(coop29Race);return;}
+            if(!coop16Client&&Coop16MayPassOn(from,Coop29Channel.News)){
+                var w=Coop16Begin16(C16Race);coop29Race.Write(w);coop16.SendAll(w.Data,w.Length,true,from);
+            }
             if(sub==1){if(race==coop16Race){coop16Finished|=1<<who;coop16Time[who]=clock;}return;}
             string name=coop16Guests[who].name,title=Side15Host.Coop16RaceTitle(race);
             if(!Side15Host.Coop16LineUp(this,race))Coop16Say(name+" is starting the "+title);

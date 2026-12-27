@@ -88,7 +88,7 @@ namespace Amherst
 #endif
             ;
         internal bool Knife20Owned=>knife20Owned&&!Knife20Off;
-        internal bool Knife20Drawn=>knife20Owned&&knife20Drawn&&!Knife20Off;
+        internal bool Knife20Drawn=>Coop29Guest!=null?(Coop29Guest.pose.held==1||(Coop29Guest.flags&F16Knife)!=0):knife20Owned&&knife20Drawn&&!Knife20Off;
         internal bool Knife20Slashing=>Knife20Drawn&&street13Swing>=0;
 #if AMHERST_TESTS
         internal Mesh Knife20Mesh=>knife20Mesh;
@@ -303,12 +303,12 @@ namespace Amherst
         // Called from Street13Land when Knife20Drawn is true.
         internal void Knife20Land(Vector2 dir){
             Vector3 handAt=walker?walker.position+Vector3.up*1.15f:data.World(player,1.15f);
-            Knife20Play(knife20SlashClip,handAt,.65f);
+            if(coop16PoliceFor<=0)Knife20Play(knife20SlashClip,handAt,.65f);
             // 1. Mugger (self-defence: zero stars, 3x strength).
             var host=Events16Host.Live;
-            if(host!=null&&host.Mugger20OnPlayerHit(this,dir,true,Knife20Strength,out var mugAt)){
+            if(coop16PoliceFor<=0&&host!=null&&host.Mugger20OnPlayerHit(this,dir,true,Knife20Strength,out var mugAt)){
                 Street13Thump(mugAt);
-                Knife20EmitPuffs(data.World(mugAt,town.WalkLift(mugAt)+1.15f),0,5);
+                if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(mugAt,town.WalkLift(mugAt)+1.15f),0,5);
                 return;
             }
             // 2. Police officer within knife reach (armed attack: +1 star over punch).
@@ -318,7 +318,7 @@ namespace Amherst
                 if(rel.sqrMagnitude>Knife20Reach*Knife20Reach||Vector2.Dot(rel.normalized,dir)<.15f)continue;
                 o.hits+=Knife20Strength;o.arrest=0;
                 Street13Thump(o.map);
-                Knife20EmitPuffs(data.World(o.map,town.WalkLift(o.map)+1.15f),0,5);
+                if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(o.map,town.WalkLift(o.map)+1.15f),0,5);
                 if(Guns27HarmOfficer(o,Guns27Knife,true,new Vector3(dir.x,0,-dir.y)*3.8f))return;
                 Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3.8f);
                 Street13Crime(Street13HeatOfficer+1f,3);
@@ -329,7 +329,7 @@ namespace Amherst
             if(idx>=0){
                 var f=folks[idx];
                 if(Factions28Blow(idx,Faction28Hit.Knife,dir))return;
-                if(Rage27ReportHit(f))return;
+                if(Coop29Melee(f,3,dir))return;
                 int r=Street13Record(idx,f);
                 if(r>=0){
                     var p=street13People[r];
@@ -337,11 +337,11 @@ namespace Amherst
                     p.hits+=Knife20Strength;
                     street13Counted[idx]=f.id;
                     Street13Thump(f.map);
-                    Knife20EmitPuffs(data.World(f.map,town.WalkLift(f.map)+1.15f),0,5);
-                    var push=new Vector3(dir.x,0,-dir.y)*3.8f*Skills16.PunchBoost+Vector3.up*.85f;
+                    if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(f.map,town.WalkLift(f.map)+1.15f),0,5);
+                    var push=new Vector3(dir.x,0,-dir.y)*3.8f*(coop16PoliceFor>0?1:Skills16.PunchBoost)+Vector3.up*.85f;
                     if(Guns27Harm(idx,Guns27Knife,true,push))return;
                     f.pinned=false;
-                    if(Rag10On&&Rag10Hit(idx,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,idx);}
+                    if((Rag10On||coop16ServerOn)&&Rag10Hit(idx,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,idx);}
                     else{p.mode=0;Street13Flee(f,f.map-player,player);}
                     street13People[r]=p;
                     // Armed attack: one star more than a punch. People attacking you do not count.
@@ -351,7 +351,7 @@ namespace Amherst
             }
             if(idx<0&&Factions28Miss(dir))return;
             // 4. Special tricks: parked car tires and pumpkins.
-            Knife20TryTrick(dir);
+            if(coop16PoliceFor<=0)Knife20TryTrick(dir);
         }
 
         internal bool Knife20TryTrick(Vector2 dir){

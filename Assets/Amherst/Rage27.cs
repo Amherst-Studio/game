@@ -74,10 +74,9 @@ namespace Amherst
             Rage27Driver(folkId)&&rage27Stage!=Rage27Stage.Back;
         // A mirrored attacker takes the same punch message as any other guest victim.
         // Wait for the host's ragdoll snapshot rather than starting a second fight.
-        bool Rage27ReportHit(Folk f){
-            if(!coop16Client||!Rage27Pursuer(f.id))return false;
-            var w=Coop16Begin16(C16Punch);w.U16(f.id);Coop16Send(w);
-            Street13Thump(f.map);return true;
+        bool Rage27ReportHit(Folk f,int how,Vector2 dir){
+            if(!coop16Client||!Rage27Pursuer(f.id)||!Coop29ReportFolk(f,how,dir,0))return false;
+            Street13Thump(f.map,how==2);return true;
         }
         void Rage27Blow(){
             var w=Coop16Begin16(C16Hurt);w.F32(Street13FighterPunch);
@@ -316,7 +315,7 @@ namespace Amherst
                 if(rage27Guest==null&&Board18Busy)return;
                 rage27Stage=Rage27Stage.Fight;
                 Rage27Attack(rage27Slot,ref rage27Handled);
-                if(!rage27Handled)Street13Fighter(rage27Slot,f);
+                if(!rage27Handled)Street13Fighter(rage27Slot,f,rage27Peer);
                 return;
             }
             var dir=Direction(rage27Guest?.heading??heading);

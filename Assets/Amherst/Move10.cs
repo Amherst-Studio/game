@@ -43,7 +43,7 @@ namespace Amherst
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
-        bool Move10Busy=>Move10Active&&m10State!=M10.Ground;
+        bool Move10Busy=>Coop29Guest!=null?(Move10Limp||Coop29Guest.pose.pose>=9&&Coop29Guest.pose.pose<=15):Move10Active&&m10State!=M10.Ground;
 
         // ---------------------------------------------------------------- shapes near the player
         readonly Solid8Shape[] m10Near=new Solid8Shape[768];
