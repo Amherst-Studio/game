@@ -81,7 +81,7 @@ namespace Amherst
                     }
                 }catch(Exception e){trouble=name+", "+e.Message;}
             }
-            if(list.Count==0)list.Add(Finish(new Friend14{id="highlander",nickname="Highlander"}));
+            if(list.Count==0)list.Add(Finish(new Friend14{id="highlander",nickname="Danny"}));
             foreach(var f in list){Fill(f.lines,list[0].lines);Fill(f.lines,Plain);}
             return list;
         }

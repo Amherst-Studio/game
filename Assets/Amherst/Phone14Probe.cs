@@ -499,7 +499,7 @@ namespace Amherst
             var dir=Path.Combine(TestFolder,"friends");Directory.CreateDirectory(dir);
             string main=Path.Combine(dir,"friends.json"),local=Path.Combine(dir,"friends.local.json");
             var shipped=Friends14.All;
-            Check14("the shipped file reads, one entry",shipped.Count==1&&Friends14.trouble==null&&shipped[0].nickname=="Highlander",shipped.Count+" "+Friends14.trouble);
+            Check14("the shipped file reads, one entry",shipped.Count==1&&Friends14.trouble==null&&shipped[0].nickname=="Danny",shipped.Count+" "+Friends14.trouble);
             File.Delete(local);
             File.WriteAllText(main,"{\n \"friends\": [\n  { \"id\": \"a\", \"nickname\": \"A\"\n    \"color\": \"#112233\" }\n ]\n}");
             var list=Friends14.Read(dir,true,out string fault);

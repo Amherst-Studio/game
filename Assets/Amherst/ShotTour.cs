@@ -18,6 +18,9 @@ namespace Amherst
     //   weather   0 fair, 1 overcast, 2 rain, 3 valley fog (or clear, cloud, rain, mist)
     //   mode      drive  the car on the lane nearest to the view line, chase camera (height and fov are the game's)
     //             walk   the traveler standing in front of the eye point, third-person camera (height and fov are the game's)
+    //             crossing  walk the specified terrain edge both ways and sample vehicle clearance
+    //             coast  test a short drive from eye to aim with live vehicle physics
+    //             boundary  coast out from open ground 25–60 m inside the survey and verify the return
     //             seat   as drive, seen from the driver's seat
 //             free   a fixed camera exactly at the eye, eyeHeight above the ground, looking at the aim point
     // Lines starting with # and a header line are skipped. The simulation runs while a shot settles.
@@ -67,6 +70,11 @@ namespace Amherst
             var rows=ReadShots(list);
             Require(rows.Count>0,"shot list has no rows: "+list);
             Directory.CreateDirectory(TestFolder);
+            if(rows.Exists(r=>r.mode=="crossing"||r.mode=="coast")){
+                Require(rows.TrueForAll(r=>r.mode=="crossing"||r.mode=="coast"),"keep terrain probes separate from pictures");
+                yield return TerrainSurvey(rows);
+                yield break;
+            }
             bool hud=Valley.Has("-shotHud");
             if(!hud&&auditTarget==null){
                 auditTarget=TestPicture(1920,1080);
@@ -102,7 +110,7 @@ namespace Amherst
                 int weatherIndex=sky=="clear"||sky=="fair"?0:sky=="cloud"||sky=="overcast"?1:sky=="rain"?2:sky=="mist"||sky=="fog"?3:-1;
                 if(weatherIndex<0)weatherIndex=Mathf.Clamp(Mathf.RoundToInt(Number(8)),0,3);
                 string mode=f[9].ToLowerInvariant();
-                Require(mode=="drive"||mode=="seat"||mode=="walk"||mode=="free"||mode=="run","shot list line "+number+" mode must be drive, seat, walk, free or run");
+                Require(mode=="drive"||mode=="seat"||mode=="walk"||mode=="free"||mode=="run"||mode=="boundary"||mode=="crossing"||mode=="coast","shot list line "+number+" mode must be drive, seat, walk, free, run, boundary, crossing or coast");
                 string name=f[0];
                 foreach(char c in Path.GetInvalidFileNameChars())name=name.Replace(c,'-');
                 Require(name.Length>0,"shot list line "+number+" has no name");
@@ -141,6 +149,32 @@ namespace Amherst
             Time.captureDeltaTime=0;
             Debug.Log($"AMHERST shot {row.name} saved after {last*.7f:F0} m");
         }
+        float valleyTestCrossing;
+        IEnumerator CheckValleyDrive(ShotRow row,Vector2 look){
+            float approach=ValleyMargin(player);
+            Require(approach>25&&approach<60&&!walking&&floor==null&&valleyEntry,row.name+" needs a clear approach inside the survey");
+            // Use the normal suspension, collision mesh and after-physics callback.
+            valleyTestCrossing=float.PositiveInfinity;
+            int impacts=crash8Impacts;
+            speed=13;
+            Engage();
+            float start=Time.time;
+            var step=new WaitForFixedUpdate();
+            string contact="unknown";
+            while(motoring&&Time.time-start<6){
+                yield return step;
+                if(crash8Other!=null)contact=crash8Other.name;
+                if(crash8Impacts!=impacts){
+                    Debug.Log($"AMHERST boundary hit {row.name} {contact} at {crash8Point} dv={crash8LastDv:F2}");
+                    break;
+                }
+            }
+            float margin=ValleyMargin(player);
+            Debug.Log(FormattableString.Invariant($"AMHERST boundary {row.name} crossing={valleyTestCrossing:F2} returned={margin:F2} position={player.x:F2},{player.y:F2}"));
+            Require(valleyTestCrossing<=6&&crash8Impacts==impacts&&margin>=25&&!motoring&&speed==0&&player==parked&&
+                Vector2.Dot(Direction(heading),look)<-.8f&&!town.Blocked(player,1.1f),row.name+" failed to return safely");
+        }
+
         IEnumerator TakeShot(ShotRow row){
             ReleaseCamera();
             page=0;cleanFrame=false;inspecting=false;
@@ -154,7 +188,19 @@ namespace Amherst
             Place(row.eye,bearing);
             yield return Settle(6);
             cockpit=false;
-            if(row.mode=="drive"||row.mode=="seat"){
+            if(row.mode=="boundary"){
+                // Keep the physical road, trees and obstacles. Isolate this
+                // repeatable terrain check from randomly arriving traffic.
+                bool previous=trafficNone;
+                try{
+                    trafficNone=true;
+                    ResetTraffic();SolidClear();
+                    yield return CheckValleyDrive(row,look);
+                }finally{
+                    trafficNone=previous;
+                    ResetTraffic();
+                }
+            }else if(row.mode=="drive"||row.mode=="seat"){
                 // The chase camera sits about 6.3 m behind the car.
                 Vector2 ahead=row.eye+look*6.5f;
                 if(LaneNear(ahead,look,out var lane,out float along))Place(lane,along);
