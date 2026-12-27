@@ -64,6 +64,11 @@ namespace Amherst
 
         // P1 adds its own work to these three and keeps what is here: the other parts have no other way in.
         void Factions28Start(){
+            // Nothing here may reach PlayStart: that would switch off the street, not just the gangs.
+            try{Factions28Build();}
+            catch(System.Exception e){Factions28Fault(e);}
+        }
+        void Factions28Build(){
             for(int i=0;i<factions28Who.Length;i++)factions28Who[i]=new Faction28Who();
             for(int y=0;y<factions28Mood.GetLength(0);y++)
                 for(int p=0;p<factions28Mood.GetLength(1);p++)factions28Mood[y,p]=new Faction28Mood();
@@ -71,11 +76,9 @@ namespace Amherst
             for(int i=0;i<factions28Bikes.Length;i++)factions28Bikes[i]=new Faction28Bike();
             Factions28Muster();
             Factions28NetStart();Factions28FightStart();Factions28LooksStart();Factions28YardStart();Factions28HudStart();
-            try{
-                Factions28Roads();
-                Factions28Verges();
-                Factions28LoadLines();
-            }catch(System.Exception e){Factions28Fault(e);}
+            Factions28Roads();
+            Factions28Verges();
+            Factions28LoadLines();
         }
         // Copies, so that the rules need no loaded streets.
         void Factions28Roads(){
@@ -110,14 +113,19 @@ namespace Amherst
         void Factions28Tick(float dt){
             if(Factions28Off||dt<=0)return;
             try{
+                // A part that caught its own fault has already cleared up: nothing after it may bring anybody back.
                 Factions28Players();
+                if(Factions28Off)return;
                 if(Factions28Host){
                     // At once after a start or a load: the members are there in the first picture.
                     factions28RulesFor=factions28Counted?Mathf.Min(factions28RulesFor+dt,.5f):.1f;
                     while(factions28RulesFor>=.1f){factions28RulesFor-=.1f;Factions28Rules(.1f);}
+                    if(Factions28Off)return;
                     Factions28FightTick(dt);
+                    if(Factions28Off)return;
                     Factions28Routine(dt);
                 }
+                if(Factions28Off)return;
                 Factions28Lying(dt);
                 Factions28Flesh(dt);
                 var me=factions28Who[Factions28Me&3];
@@ -126,10 +134,19 @@ namespace Amherst
         }
         void Factions28Late(float dt){                          // every frame, also paused
             if(Factions28Off)return;
-            try{Factions28ArmsLate(dt);Factions28YardLate(dt);Factions28HudLate(dt);}
-            catch(System.Exception e){Factions28Fault(e);}
+            try{
+                Factions28ArmsLate(dt);
+                if(Factions28Off)return;
+                Factions28YardLate(dt);
+                if(Factions28Off)return;
+                Factions28HudLate(dt);
+            }catch(System.Exception e){Factions28Fault(e);}
         }
         void Factions28Reset(){
+            try{Factions28Teleported();}
+            catch(System.Exception e){Factions28Fault(e);}
+        }
+        void Factions28Teleported(){
             Factions28NetReset();Factions28FightReset();Factions28LooksReset();Factions28YardReset();Factions28HudReset();
             if(Factions28Off)return;
             int me=Factions28Me&3;
@@ -140,7 +157,9 @@ namespace Amherst
             foreach(var m in factions28Members)m.slot=-1;       // a teleport has cleared every body
         }
         void Factions28Dispose(){
-            Factions28HudDispose();Factions28YardDispose();Factions28LooksDispose();Factions28FightDispose();Factions28NetDispose();
+            try{
+                Factions28HudDispose();Factions28YardDispose();Factions28LooksDispose();Factions28FightDispose();Factions28NetDispose();
+            }catch(System.Exception e){Debug.LogException(e);}
         }
 
         // ------------------------------------------------------------ the world, as the rules and daily life ask it
