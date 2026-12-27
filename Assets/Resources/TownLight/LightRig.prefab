@@ -104,18 +104,21 @@ MonoBehaviour:
   Day: {fileID: 2026034472670417192}
   Night: {fileID: 2159612731413472387}
   Sky: {fileID: 8307299882201193293}
-  ClearSky: {fileID: 2100000, guid: fb0c2e876a0c4da49556311cfa80b3d1, type: 2}
-  GreySky: {fileID: 2100000, guid: a6507eb1845c4f9caa352f4098dd863d, type: 2}
-  SunIntensity: 6.28
+  Skybox: {fileID: 2100000, guid: a6507eb1845c4f9caa352f4098dd863d, type: 2}
+  SunIntensity: 3.6
   MoonIntensity: 0.8
   SunKelvin: 5700
-  SunsetKelvin: 2500
+  SunsetKelvin: 2300
   MoonKelvin: 8000
-  Overcast: 0.15
-  ClearExposure: 2.6
-  GreyExposure: 1.5
-  RainExposure: 1
-  NightExposure: 0.2
+  Overcast: 0.08
+  WhiteDay: 0.8
+  WhiteLow: 0.85
+  WhiteGold: 0.9
+  WhiteDusk: 0.6
+  WhiteNight: 0.05
+  WhiteGrey: 0.8
+  WhiteRain: 0.5
+  SkyTurn: 90
   NightFrom: 6
   NightFull: -3
 --- !u!1 &2009032914415162823

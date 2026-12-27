@@ -6,16 +6,20 @@ using Unity.Jobs;
 
 namespace Amherst {
     public sealed partial class Homecoming {
-        internal void U2Cars(List<Vector2> positions){
+        // First the loose bodies, which fall without ground: the answer is how many. Then, if asked, the cars on their lanes.
+        internal int U2Cars(List<Vector2> positions,bool lanes){
             if(car!=null)positions.Add(SolidMap(motoring&&chassis!=null?chassis.position:car.position));
-            foreach(var c in traffic)if(c.crash8==0)positions.Add(c.lane);
             foreach(var loose in crash8Cars)
                 if(loose!=null&&loose.active)positions.Add(SolidMap(loose.body.position));
             for(int i=0;i<Collide16Movers;i++)
                 if(collide16Slot[i]==0&&Collide16State(i,out var map,out _,out _,out _,out _))positions.Add(map);
+            int loosely=positions.Count;
+            if(!lanes)return loosely;
+            foreach(var c in traffic)if(c.crash8==0)positions.Add(c.lane);
             // Include parked, mission and remote cars from the latest collision snapshot.
             for(int i=0;i<collide16Count;i++)
                 if(collide16List[i].kind==Collide16IsOther||collide16List[i].kind==Collide16IsParked)positions.Add(collide16List[i].map);
+            return loosely;
         }
     }
 
@@ -43,6 +47,7 @@ namespace Amherst {
             public readonly Vector3[] terrain=new Vector3[49*49];
             public readonly StreetPoint[] grid=new StreetPoint[49*49];
             public Bounds gridBounds;
+            public Vector3[] contact;       // Mill Street: the heights before the bed was lowered
             public readonly GroundCut cut=new GroundCut();
             public readonly List<Tree> stand=new List<Tree>(256),understory=new List<Tree>();
             public bool planted;
@@ -222,20 +227,28 @@ namespace Amherst {
             u2Pending.Add(new U2Contact{owner=b,surface=b.surface,mesh=b.bridgeContact!=null?b.bridgeContact:b.ground,
                 center=WorldData.Origin(b.tile.cell)+half,half=half});
         }
+        int u2Turn;
         void U2Refresh(Vector2 player){
             if(u2Pending.Count==0)return;
+            long whole=Load13.Begin();
             u2Cars.Clear();
             var game=GetComponent<Homecoming>();
-            if(game!=null)game.U2Cars(u2Cars);
+            // A car on its lane needs the ground made in good time, but nobody has to wait for it: a look now and then is enough.
+            int loosely=game!=null?game.U2Cars(u2Cars,++u2Turn%12==0):0;
+            var ahead=player+velocityHint*58;           // as for the reads: a little earlier where the drive goes
             bool scheduled=false;
             foreach(var item in u2Pending){
                 float gap=item.Gap(player);
                 item.urgent=gap<=60*60;
-                if(!item.urgent)foreach(var p in u2Cars){
-                    if(Mathf.Abs(p.x-item.center.x)>item.half.x+60)continue;
-                    if(item.Gap(p)<=60*60){item.urgent=true;break;}
+                bool soon=item.urgent||Mathf.Min(gap,item.Gap(ahead))<=185*185;
+                if(!item.urgent)for(int i=0;i<u2Cars.Count;i++){
+                    if(i>=loosely&&(soon||item.started))break;
+                    var p=u2Cars[i];
+                    if(Mathf.Abs(p.x-item.center.x)>item.half.x+60||item.Gap(p)>60*60)continue;
+                    soon=true;
+                    if(i<loosely){item.urgent=true;break;}
                 }
-                if(item.started||(!item.urgent&&gap>185*185))continue;
+                if(item.started||!soon)continue;
                 int timer=item.deck?Load13.ColliderDeck:Load13.ColliderGround;
                 long start=Load13.Begin();
                 item.job=new U2Bake{mesh=item.mesh.GetEntityId()}.Schedule();
@@ -244,10 +257,19 @@ namespace Amherst {
             }
             // Dispatch the whole batch before waiting for any one urgent surface.
             if(scheduled)JobHandle.ScheduleBatchedJobs();
+            int taken=0;
             for(int i=u2Pending.Count-1;i>=0;i--){
                 var item=u2Pending[i];
-                if(!item.started||(!item.urgent&&!item.job.IsCompleted))continue;
+                // At most two a frame that nobody is waiting for.
+                if(!item.started||(!item.urgent&&(taken>1||!item.job.IsCompleted)))continue;
+                if(!item.urgent)taken++;
                 long start=Load13.Begin();
+                if(Load13.On&&!item.job.IsCompleted){
+                    // By the clock: a waiting thread does not work.
+                    long wait=System.Diagnostics.Stopwatch.GetTimestamp();
+                    item.job.Complete();
+                    Load13.Ms[Load13.ContactWait]+=(System.Diagnostics.Stopwatch.GetTimestamp()-wait)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+                }
                 item.job.Complete();
                 var collider=item.surface.AddComponent<MeshCollider>();
                 collider.cookingOptions=U2Options;
@@ -258,6 +280,7 @@ namespace Amherst {
                 Load13.End(item.deck?Load13.ColliderDeck:Load13.ColliderGround,start);
                 u2Pending.RemoveAt(i);
             }
+            Load13.End(Load13.ContactAll,whole);
         }
         WorldData.Tile Prepare(WorldData data,Vector2Int cell,ReadBuffers packet,byte[] pixels){
             var origin=WorldData.Origin(cell);
@@ -274,12 +297,14 @@ namespace Amherst {
                 // meshes get a one-shot index buffer rather than growing the pool.
                 var b=tile.surfaces;
                 TransferWalkEnds(cell,b);
+                SmoothWalks(b);
                 b.upload=b.vertexCount>packet.mesh.ceiling?new BlockUpload():packet.mesh.upload;
                 b.upload.Collect(b);
             }
             data.IndexRoads(tile);
             data.rural.Prepare(data,tile);
             tile.bank=ShoreProfile(origin);
+            LowerBridgeBed(cell,packet);      // after the paint has read the heights
             CutGround(tile,origin,packet);
             PrepareStand(tile,origin);
             tile.roadside=ProjectWayside(cell);

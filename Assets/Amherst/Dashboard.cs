@@ -127,6 +127,7 @@ namespace Amherst
                 Fill(W-144,H-45,115,3,Ink);Fill(W-144,H-45,115*Mathf.Clamp01(Mathf.Abs(speed)/38),3,Gold);
             }
             else WalkPrompt();
+            Hoops21Host.hoops21Live?.Hoops21DrawHud(i4Layer);
             I4On("pond");Swim21Hud();DrawPondSkips();
             I4On("bike");TriumphHud();
             HudHooks();
