@@ -96,6 +96,8 @@ namespace Amherst {
             if(float.TryParse(Gfx15Word("-threads21Speed"),NumberStyles.Float,CultureInfo.InvariantCulture,out float v21))pace=v21;
             // -threads21Plain: grass, yards, beds and solid cells all on the main thread, to compare.
             if(Valley.Has("-threads21Plain"))Neighborhood.patches21=solid21=false;
+            // -threads21NoBurst: the trees too, with the workers as they are.
+            if(Valley.Has("-threads21Plain")||Valley.Has("-threads21NoBurst"))Burst21.On=false;
             Gfx15Uncap();Time.captureDeltaTime=0;
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);Navigate(-1);
             Debug.Log(FormattableString.Invariant($"AMHERST threads21 {SystemInfo.processorType}, {SystemInfo.processorCount} threads, job workers {Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount}, drawing {SystemInfo.renderingThreadingMode}, {SystemInfo.graphicsDeviceType}, incremental collection {UnityEngine.Scripting.GarbageCollector.isIncremental} {UnityEngine.Scripting.GarbageCollector.incrementalTimeSliceNanoseconds/1e6:F1} ms, picture {lens.pixelWidth}x{lens.pixelHeight}, quality {Valley.Quality:F2}"));
