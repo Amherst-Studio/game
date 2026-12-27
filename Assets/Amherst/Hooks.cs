@@ -453,6 +453,7 @@ namespace Amherst
                     live[i]=true;
                 }catch(Exception e){Fault(i,e);}
             }
+            Autumn21Start();
             int cells=town.ReplayCells();
             LightingChanged();
             int running=0;
@@ -470,6 +471,7 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsTick(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysTick+10,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsTick(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysTick+11,t13);
             if(On(Valley.Sys.Traffic))try{Drivers23Tick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}      // after every car has moved
+            Autumn21Tick(dt);
         }
         // Homecoming.Update, every frame, after the play block and before streaming and drawing.
         void LateHooks(float dt){
@@ -511,6 +513,7 @@ namespace Amherst
         void DisposeHooks(){
             if(!valleyOn)return;
             valleyOn=false;
+            Autumn21Dispose();
             if(town!=null)town.host=null;
             for(int i=0;i<live.Length;i++)live[i]=false;
             if(started[Valley.Sys.Light])try{LightDispose();}catch(Exception e){Debug.LogException(e);}
@@ -541,11 +544,13 @@ namespace Amherst
             if(!valleyOn)return;
             if(On(Valley.Sys.Folk))try{FolkCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
             if(On(Valley.Sys.Kerbside))try{KerbsideCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
+            Autumn21Cell(cell.key,true);
         }
         internal void CellRetiredHooks(in Valley.Cell cell){
             if(!valleyOn)return;
             if(On(Valley.Sys.Folk))try{FolkCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
             if(On(Valley.Sys.Kerbside))try{KerbsideCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
+            Autumn21Cell(cell.key,false);
         }
 
         // ---- lighting ----

@@ -936,6 +936,7 @@ namespace Amherst
             }
             for(int i=0;i<solid8ParkedCount&&n<solid8Close.Length;i++)
                 if((solid8Parked[i].c-p).sqrMagnitude<(4+reach)*(4+reach))solid8Close[n++]=solid8Parked[i];
+            Autumn21Solids(p,reach,solid8Close,ref n);   // farm stands, scarecrows, hay bales
             return n;
         }
         // The body radius a shape asks for, never more than the room the walker already has.
