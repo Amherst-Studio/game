@@ -20,7 +20,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #126 asphalt126 | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 | #128 arcade128 | Codex | `Assets/Amherst/Fabric.cs` | In progress |
 | #128 arcade-low | Codex | `Assets/Amherst/SolidWorld.cs` | In progress |
-| Valley foot and vehicle crossings (#227) | Codex | `Assets/StreamingAssets/Amherst/rural.json`, `Assets/Amherst/ShotTour.cs`, `Assets/Amherst/TerrainProbe.cs`, `Assets/Amherst/TerrainProbe.cs.meta` | In progress |
 | Valley bank terrain and water contact (#227) | Codex | `Assets/Amherst/Reservoirs.cs`, `Assets/StreamingAssets/Amherst/riverbanks.bin`, `Assets/StreamingAssets/Amherst/riverbanks.bin.meta` | In progress |
 | Match swimmer height to river grade (#227) | Codex | `Assets/Amherst/Swim21Water.cs` | In progress |
 | #125 garage125 | Codex | `Assets/Amherst/BoltwoodSupport.cs`, `Assets/Amherst/BoltwoodSupport.cs.meta`, `scripts/BoltwoodSupportTests.cs` | In progress |
