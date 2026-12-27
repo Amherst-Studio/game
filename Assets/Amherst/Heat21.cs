@@ -203,7 +203,7 @@ namespace Amherst
                 if(c!=null&&c.on&&!Collide16Wrecked(i)&&(c.map-at).sqrMagnitude<near&&Street13Line(c.map,at))return true;
             }
             // One who has just been floored by it saw it too.
-            foreach(var o in street13Officers)if(o!=null&&o.on&&(o.map-at).sqrMagnitude<near&&Street13Line(o.map,at))return true;
+            foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead&&(o.map-at).sqrMagnitude<near&&Street13Line(o.map,at))return true;
             return false;
         }
 

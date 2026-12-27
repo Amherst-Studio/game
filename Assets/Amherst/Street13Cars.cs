@@ -292,6 +292,7 @@ namespace Amherst
             street13LastDriver=f.id;
             if(Valley.Hash01(++street13Serial,977)<.2f)Street13Fighter(slot,f);
             else Street13Flee(f,away,carAt);
+            Guns27Robbed(slot);
         }
     }
 }

@@ -129,7 +129,7 @@ namespace Amherst
         }
         void Street13FightTick(float dt){
             street13SinceSwing+=dt;
-            bool can=Feet13&&!inspecting&&!Move10Busy&&!Move10Limp;
+            bool can=Feet13&&!inspecting&&!Move10Busy&&!Move10Limp&&!Guns27Out;
             if(Street13PunchPressed()&&can&&street13Swing<0){
                 street13Combo=street13SinceSwing<Street13ComboWindow?street13Combo%3+1:1;
                 street13Swing=0;street13Landed=false;
@@ -186,6 +186,8 @@ namespace Amherst
             street13Counted[i]=f.id;
             Street13Thump(f.map);
             TalkDeed22(TalkWord22.punched);
+            var blow=new Vector3(dir.x,0,-dir.y)*3+Vector3.up*.8f;
+            if(Guns27Harm(i,street13Bat?Guns27Bat:street13Combo==3?Guns27ThirdFist:Guns27Fist,true,blow)){Street13Leaves(f.map,i);return;}
             if(down){
                 var push=new Vector3(dir.x,0,-dir.y)*(street13Bat?4.5f:2.8f)*Skills16.PunchBoost+Vector3.up*.8f;
                 f.pinned=false;

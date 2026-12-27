@@ -747,6 +747,7 @@ namespace Amherst
                 signal*signal/7.4f+3.05f<ToNode(car)+1;
             float top=mph>=35?15.6f:12;
             float free=StreamPace(car,(mph>0?Mathf.Min(top,mph*.44704f):10)*car.factor);
+            Guns27Rush(car,dt,ref free);    // shots nearby (Guns27Aim.cs)
             float desired=Mathf.Min(signal,free);
             float pace=Mathf.Min(following,car.curving?float.PositiveInfinity:BendLimit(car));
             pace=Mathf.Min(pace,Junction(car,slot,signal,dt));
