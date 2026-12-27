@@ -191,6 +191,7 @@ namespace Amherst
 
         static void Events16CastTint(Events16Rig slot,Color tint){
             if(slot.held==null||((CastRig)slot.held).body==null)return;
+            Mugger20Hair((CastRig)slot.held,true);      // this body may have been the mugger
             // The tint picks one of the outfits.
             Color.RGBToHSV(tint,out float hue,out _,out _);
             ((CastRig)slot.held).person.Wear((int)(hue*17)%People20Rig.Outfits);
@@ -808,6 +809,8 @@ namespace Amherst
         internal Vector2 Events16GoalNow=>events16Goal;
         internal bool Events16JoinedNow=>events16Joined;
         internal string Events16NearNow=>events16Near;
+        // True while an event offers something: a greeting prompt then stays away (one prompt at a time).
+        internal static bool Events16Offers=>events16Live!=null&&events16Live.events16LiveOn&&(events16Live.events16Near.Length>0||events16Live.Events16Asking);
         internal string Events16SayNow=>events16Say;
         internal bool Events16SayShowing=>events16SayLeft>0&&events16Say.Length>0;
         internal string Events16GoalShown=>events16GoalShown;
@@ -905,7 +908,7 @@ namespace Amherst
                 var f=events16Folk[i];
                 int hash=i*17+f.role*31+events16Kind*13;
                 bool woman=f.role==0||f.role==3||f.role==10||f.role==11||f.role==13?(hash&1)==0:f.role==5||f.role==16;
-                int body=events16Game.Events16Body(hash,woman);
+                int body=f.role==Events20RoleMugger?events16Game.Mugger20Body():events16Game.Events16Body(hash,woman);
                 Color tint=Color.Lerp(Color.white,f.tint*1.85f,.72f);
                 events16Game.Events16CastShow(i,body,tint,f.at,f.face,f.pace,f.down,dt);
             }
@@ -1014,8 +1017,10 @@ namespace Amherst
             }
             if(asking){
                 float top=Hud.H-268;
-                Events16Fill(Hud.W*.5f-290,top,580,28,Events16Shade);
-                Events16Text(events16AskQ,Hud.W*.5f-278,top,556,28,15,Events16Gold,true);
+                if(!Mugger20IsAsking()){     // the mugger's words stand over his head; here only the time and the choice
+                    Events16Fill(Hud.W*.5f-290,top,580,28,Events16Shade);
+                    Events16Text(events16AskQ,Hud.W*.5f-278,top,556,28,15,Events16Gold,true);
+                }
                 Mugger20DrawHudBar(top);
                 Events16Fill(Hud.W*.5f-290,top+30,580,24,Events16Shade);
                 Events16Text(Events16Choice(0,events16Ask0),Hud.W*.5f-278,top+30,556,24,14,Events16Milk,false);
