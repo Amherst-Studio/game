@@ -253,6 +253,17 @@ namespace Amherst
                 bins[bin]=bins.TryGetValue(bin,out var run)?new Vector2Int(run.x,run.y+1):new Vector2Int(i,1);
             }
         }
+        // Where a split arch can stand: no bend for 50 m before it, or the first post is where every car runs wide.
+        static float Straight(Rally21Stage s,float at){
+            float best=at,least=99;
+            for(int k=0;k<=60;k++){
+                float a=at+(k%2==0?k:-k-1)*Step,bent=0;       // the nearest such place, up to 120 m either way
+                for(float d=-50;d<=20;d+=Step)bent=Mathf.Max(bent,Mathf.Abs(s.Bend(a+d)));
+                if(bent<.012f)return a;
+                if(bent<least-.002f){least=bent;best=a;}
+            }
+            return best;
+        }
         static void Complete(Rally21Stage s){
             var p=s.line;int n=p.Length;s.length=(n-1)*Step;
             s.low=s.high=p[0];
@@ -261,7 +272,7 @@ namespace Amherst
             s.bend=new float[n];
             const int k=4;                       // two chords of 8 m
             for(int i=k;i<n-k;i++)s.bend[i]=Vector2.SignedAngle(p[i]-p[i-k],p[i+k]-p[i])*Mathf.Deg2Rad/(k*Step);
-            s.splits=new[]{Mathf.Lerp(s.start,s.finish,.34f),Mathf.Lerp(s.start,s.finish,.67f)};
+            s.splits=new[]{Straight(s,Mathf.Lerp(s.start,s.finish,.34f)),Straight(s,Mathf.Lerp(s.start,s.finish,.67f))};
             s.pace=new float[n];
             float ideal=Ideal(s,Cars[s.body-Pippin],s.pace);
             // Tune by hand once people have driven it. Steps of half a second.

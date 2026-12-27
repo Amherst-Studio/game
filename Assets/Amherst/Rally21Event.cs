@@ -142,7 +142,7 @@ namespace Amherst
         public bool Missed,Offer,Loaned,NewBest;
         public readonly float[] Split=new float[2];
         public float Gap;public bool HasGap;public float SplitShown;
-        public int Place,Stars,Money;
+        public int Place,Stars,Money,Banked;        // Banked: by how much the wallet really grew
         public readonly float[] RivalTime=new float[3];
         public readonly float[,] RivalSplit=new float[3,2];
         public int OffTrack,PutBacks,MissedGates,GatesPassed;
@@ -505,7 +505,7 @@ namespace Amherst
             r.stars=Mathf.Max(r.stars,Stars);
             Money=Worth(Stage,Stars,Versus?Place:0,r.paid);
             r.paid=Mathf.Max(r.paid,Full(Stage,Stars,Versus?Place:0));
-            g.StreetPay(Money,"rally");
+            int before=g.StreetCash;g.StreetPay(Money,"rally");Banked=g.StreetCash-before;
             Award();
             Save();
             Play(chime);Say(Stars>=2?Lines.Good:Lines.Done);

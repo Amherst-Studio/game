@@ -78,14 +78,16 @@ namespace Amherst
 
     public sealed partial class WorldData
     {
-        Dictionary<int,float> rally21Lift;           // by grid vertex: metres added to the bed of the Power stage
+        Dictionary<int,float> rally21Lift;           // by grid vertex: metres added to the bed of a stage
         float Height21(int i,int j)=>rally21Lift!=null&&rally21Lift.TryGetValue(j*16384+i,out float d)?d:0;
 
-        // Once, after survey and grading are loaded. The ravine of the Power stage is cut and filled until it can be driven.
+        // Once, after survey and grading are loaded: the beds are cut and filled until they can be driven.
         void Build21(){
-            Rally21Stage stage=null;
-            foreach(var s in Rally21.Stages)if(s.key=="power")stage=s;
-            if(stage==null)return;
+            var made=new Dictionary<int,float>();
+            foreach(var stage in Rally21.Stages)Bed21(stage,made);
+            rally21Lift=made.Count>0?made:null;
+        }
+        void Bed21(Rally21Stage stage,Dictionary<int,float> made){
             var line=stage.line;int n=line.Length;
             var h=new float[n];
             float Ground(Vector2 q){
@@ -116,12 +118,13 @@ namespace Amherst
                     if(j>=0&&j<n)weight[j]=Mathf.Max(weight[j],steep*Mathf.Clamp01((25-Mathf.Abs(k))/12f));
                 }
             }
-            // Along a hillside the bed is cut level: more than 10 % across tips a tall car into the ravine.
+            // Along a hillside the bed is cut level: more than 10 % across tips a tall car into the ravine, and throws
+            // every car off a corner into the same tree. Not where another lane runs 3 m beside South.
             var bank=new float[n];
             for(int i=0;i<n;i++){
                 float along=i*Rally21.Step,across=Mathf.Abs(Ground(stage.Beside(along,stage.half))-Ground(stage.Beside(along,-stage.half)))/(2*stage.half);
                 float level=Mathf.Clamp01((across-.1f)/.08f);
-                if(level<=0)continue;
+                if(level<=0||stage.key=="south"&&along>680&&along<740)continue;
                 for(int k=-10;k<=10;k++){
                     int j=i+k;
                     if(j>=0&&j<n)bank[j]=Mathf.Max(bank[j],level*Mathf.Clamp01((11-Mathf.Abs(k))/8f));
@@ -141,12 +144,10 @@ namespace Amherst
                     best[key]=new Vector2(d,Mathf.Lerp(lift,Mathf.Clamp(h[p]+lift-Surveyed(i,j),-3,3),bank[p]*.9f));
                 }
             }
-            var made=new Dictionary<int,float>();
             foreach(var entry in best){
                 float d=entry.Value.y*Mathf.SmoothStep(1,0,Mathf.InverseLerp(full,edge,entry.Value.x));
                 if(Mathf.Abs(d)>.02f)made[entry.Key]=d;
             }
-            rally21Lift=made;
         }
     }
 

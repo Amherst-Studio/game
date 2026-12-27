@@ -490,7 +490,7 @@ namespace Amherst
                 Line(record.best>0&&record.best<=e.FinishTime+.001f&&record.stars>=e.Stars,name+" best and stars kept",Rally21Hud.Time(record.best));
                 if(e.NewBest)Line(Mathf.Abs(e.Ghosts[index].BestCount-Rally21.Clock*Rally21Ghost.Rate)<=2,name+" ghost recorded at 10 Hz",
                     e.Ghosts[index].BestCount+" samples, "+Rally21.Clock.ToString("0.0")+" s");
-                Line(e.Money>0&&g.StreetCash==cash+e.Money,name+" paid","$"+e.Money);
+                Line(e.Money>0&&e.Banked==e.Money&&g.StreetCash>=cash+e.Money,name+" paid","$"+e.Money+" wallet +"+e.Banked);     // a stunt may be paid in the same frame
                 if(versus)Line(e.Place>=1&&e.Place<=4&&e.RivalSplit[0,0]<e.RivalSplit[0,1]&&e.RivalSplit[0,1]<e.RivalTime[0],name+" rivals",
                     "place "+e.Place+" against "+Rally21Hud.Time(e.RivalTime[0])+" "+Rally21Hud.Time(e.RivalTime[1])+" "+Rally21Hud.Time(e.RivalTime[2]));
                 yield return Wait(pad,1);Shot(s.name+" result");
