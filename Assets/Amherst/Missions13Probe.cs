@@ -386,8 +386,8 @@ namespace Amherst
                 if(missions13Near!=at)Missions13Note($"at the start point: near {(missions13Near<0?"nothing":missions13Book.Activities[missions13Near].Id)} distance {Vector2.Distance(player,spot):F1} walking {walking} open {e.Open[at]} waiting {Missions13Waiting(at)}");
                 yield return Missions13Press(Key.E);
             }
-            if(missions13Offer>=0&&missions13Offer!=at){
-                // Two begin here: "no" to the first, and E again.
+            for(int i=0;i<3&&missions13Offer>=0&&missions13Offer!=at;i++){
+                // Up to three begin here: "no" to each of the others, and E again.
                 Missions13Note("E offered "+missions13Book.Activities[missions13Offer].Id+" first");
                 yield return Missions13Press(Key.Digit2);
                 yield return Missions13Frames(3);

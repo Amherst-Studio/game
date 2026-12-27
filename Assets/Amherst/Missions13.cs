@@ -23,7 +23,11 @@ namespace Amherst
         readonly int[] missions13Serial=new int[A13.Book.MaxActors];
         Vector2[] missions13Starts;
         bool[] missions13HasStart;
-        int missions13Offer=-1,missions13Near=-1,missions13Tracked=-1,missions13Declined=-1,missions13Later=-1;
+        int missions13Offer=-1,missions13Near=-1,missions13Tracked=-1,missions13Later=-1;
+        // Every job turned down where the player still stands: up to three begin at one place.
+        readonly List<int> missions13Declined=new List<int>(8);
+        bool Missions13Turned(int i)=>missions13Declined.Contains(i);
+        void Missions13Decline(int i){if(i>=0&&!Missions13Turned(i))missions13Declined.Add(i);}
         float missions13OfferLeft,missions13PrevSpeed,missions13PrevHeading,missions13Lean;
         bool missions13Fresh=true,missions13WasWalking,missions13RouteDirty,missions13PaceTaken,missions13Wrapping;
         int missions13Day,missions13ClockWait,missions13SkyAsked=-1,missions13SkyBefore=-1,missions13LastDone=-1;
@@ -186,9 +190,11 @@ namespace Amherst
         bool Missions13Digit(int n)=>!window16&&Tap(missions13Digits[n]);     // in a shop or home the keys are the window's
         void Missions13Buttons(){
             var e=missions13;
-            if(missions13Declined>=0&&missions13HasStart!=null&&missions13Declined<missions13HasStart.Length
-                &&missions13HasStart[missions13Declined]&&(player-missions13Starts[missions13Declined]).sqrMagnitude>8f*8f)
-                missions13Declined=-1;
+            for(int i=missions13Declined.Count-1;i>=0;i--){
+                int turned=missions13Declined[i];
+                if(missions13HasStart!=null&&turned<missions13HasStart.Length&&missions13HasStart[turned]&&
+                   (player-missions13Starts[turned]).sqrMagnitude>8f*8f)missions13Declined.RemoveAt(i);
+            }
             // The nearest start point within reach.
             missions13Near=-1;
             if(e.State==A13.State.Idle){
@@ -197,8 +203,8 @@ namespace Amherst
                 for(int i=0;i<missions13HasStart.Length;i++){
                     if(!missions13HasStart[i]||!Missions13Waiting(i)||Mathf.Abs(speed)>1.5f&&!walking)continue;
                     float d=Vector2.Distance(player,missions13Starts[i]);
-                    // Where two begin: not the one just turned down, then the one done less often.
-                    int r=i==missions13Declined?int.MaxValue-1:e.Times[i];
+                    // Where two begin: not one turned down, then the one done less often.
+                    int r=Missions13Turned(i)?int.MaxValue-1:e.Times[i];
                     if(d<reach&&(r<rank||r==rank&&d<best)){best=d;rank=r;missions13Near=i;}
                 }
                 if(e.Reach>=0&&missions13Near<0)missions13Near=e.Reach;
@@ -218,14 +224,14 @@ namespace Amherst
             if(missions13Offer>=0){
                 missions13OfferLeft-=Time.deltaTime;
                 if(Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
-                else if(Missions13Digit(1)||missions13OfferLeft<=0){missions13Declined=missions13Offer;missions13Offer=-1;}
+                else if(Missions13Digit(1)||missions13OfferLeft<=0){Missions13Decline(missions13Offer);missions13Offer=-1;}
                 return;
             }
             if(e.Question!=null){
                 for(int n=0;n<e.Question.Options.Length&&n<4;n++)if(Missions13Digit(n))e.In.Answer=n;
             }
             if(!Tap(Key.E))return;
-            if(missions13Near>=0){if(!window16&&!(missions13Near==missions13Declined&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
+            if(missions13Near>=0){if(!window16&&!(Missions13Turned(missions13Near)&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
             else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;}
         }
         // Open to the player, and its weather suits.
