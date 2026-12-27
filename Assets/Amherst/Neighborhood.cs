@@ -1102,19 +1102,10 @@ namespace Amherst
                 if(kv.Value.fixedCars!=null)
                     foreach(var car in kv.Value.fixedCars)
                         fleet.Add(car.type,car.pose,car.paint,false,false,0,eye,planes);
-                foreach(var batch in kv.Value.elements){
-                    if(batch.Key<0||SharedHouse(batch.Key)||StandsInBlock(batch.Key))continue;
-                    if(batch.Key>=44&&batch.Key<50){
+                // Parked cars are the fleet's; all else in elements stands as objects.
+                foreach(var batch in kv.Value.elements)
+                    if(batch.Key>=44&&batch.Key<50)
                         foreach(var pose in batch.Value)Parked(batch.Key-44,pose,eye);
-                        continue;
-                    }
-                    if(!visible.TryGetValue(batch.Key,out var elements))visible.Add(batch.Key,elements=new List<Matrix4x4>());
-                    {
-                        var box=localBoxes[batch.Key];
-                        int stands=kv.Value.solid18!=null&&kv.Value.solid18.TryGetValue(batch.Key,out var part)?part.Made:0;
-                        for(int i=stands;i<batch.Value.Count;i++){var m=batch.Value[i];if(InView(box,m))elements.Add(m);}
-                    }
-                }
                 Load13.Next(Load13.DrawKit,ref t21);
             }
             fleet.Draw(Contact);Load13.Next(Load13.DrawFleet,ref t21);
@@ -1136,23 +1127,9 @@ namespace Amherst
                     bool horizonTree=batch.Key>=highResLeaves+36&&batch.Key<brushStart;
                     bool trunk=(horizonTree&&batch.Key<highResLeaves+54)||(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<highResLeaves);
                     bool canopy=(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<brushStart);
-                    var args=new RenderParams(trunk?bark:batch.Key>=frondStart?fronds:batch.Key>=highResLeaves?foliage:walls){shadowCastingMode=canopy?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
-                    if(batch.Key>=postKit&&batch.Key<postKit+3&&rainPost!=null)args.material=rainPost;
-                    if(batch.Key>=40&&batch.Key<=43){
-                        var slots=shopSlots[batch.Key-40];
-                        for(int k=0;k<slots.Length;k++){
-                            args.material=fronts[slots[k]];
-                            Graphics.RenderMeshInstanced(args,models[batch.Key],k,buffer,count);
-                        }
-                    }else Graphics.RenderMeshInstanced(args,models[batch.Key],0,buffer,count);
-                    if((batch.Key>=24&&batch.Key<40)||SmallLanding(batch.Key)){
-                        args.material=siding;
-                        Graphics.RenderMeshInstanced(args,models[batch.Key],1,buffer,count);
-                        if(models[batch.Key].subMeshCount==3){
-                            args.material=sashGlass;
-                            Graphics.RenderMeshInstanced(args,models[batch.Key],2,buffer,count);
-                        }
-                    }
+                    // Only trees, brush and fronds are left in these lists.
+                    var args=new RenderParams(trunk?bark:batch.Key>=frondStart?fronds:foliage){shadowCastingMode=canopy?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
+                    Graphics.RenderMeshInstanced(args,models[batch.Key],0,buffer,count);
                     start+=count;
                 }
             }
