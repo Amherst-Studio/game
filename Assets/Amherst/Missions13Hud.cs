@@ -66,6 +66,7 @@ namespace Amherst
             missions13Faint=Column(new Color(.14f,.14f,.16f));
         }
         void Missions13HudDispose(){
+            if(missions13Shown)Object.Destroy(missions13Shown.gameObject);
             Object.Destroy(missions13Tube);Object.Destroy(missions13Fall);
             Object.Destroy(missions13Warm);Object.Destroy(missions13Cool);Object.Destroy(missions13Faint);
         }
@@ -147,6 +148,7 @@ namespace Amherst
             Missions13Columns();
         }
         MaterialPropertyBlock missions13Ink;
+        Shown18 missions13Shown;
         void Missions13Column(Material ink,Vector2 at,float lift,float radius,float height){
             var foot=data.World(at,lift);
             float far=Valley.CamDistance2(foot);
@@ -156,8 +158,9 @@ namespace Amherst
             if(near<=0)return;
             missions13Ink??=new MaterialPropertyBlock();
             missions13Ink.SetColor("_BaseColor",ink.GetColor("_BaseColor")*(.6f*near));
-            var rp=new RenderParams(ink){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false,matProps=missions13Ink};
-            Graphics.RenderMesh(rp,missions13Tube,0,Matrix4x4.TRS(foot,Quaternion.identity,new Vector3(radius,height,radius)));
+            if(!missions13Shown)missions13Shown=Shown18.New("Activity columns",transform);
+            var view=missions13Shown.Put(missions13Tube,ink,Matrix4x4.TRS(foot,Quaternion.identity,new Vector3(radius,height,radius)),0,ShadowCastingMode.Off);
+            view.receiveShadows=false;view.SetPropertyBlock(missions13Ink);
         }
         void Missions13Columns(){
             var e=missions13;
