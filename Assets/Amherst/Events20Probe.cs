@@ -860,7 +860,10 @@ namespace Amherst
 
             // F. Simulate subsystem failure after checking the healthy state.
             host.Mugger20ProbeResetCooldown();
+            // A phone call or a passing crowd may be in the way for a moment.
+            for(float t=events20ProbeClock;!host.Mugger20Eligible(game)&&events20ProbeClock-t<20f;)yield return null;
             bool eligBefore=host.Mugger20Eligible(game);
+            string kept=eligBefore?"":$" afoot={game.Events16Afoot} mission={game.Events16MissionBusy} talk={game.Mugger20InConversation} cash={game.StreetCash} stars={game.StreetStars} crowd={game.Mugger20NearbyCrowd(20f)} at={game.Events16Player}";
             host.mugger20ProbeOff=true;
             bool mugOff=host.Mugger20Disabled&&!host.Mugger20Eligible(game);
             host.mugger20ProbeOff=false;
@@ -872,7 +875,7 @@ namespace Amherst
             game.knife20ProbeOff=false;
             game.Knife20SetDrawn(false);
             line(eligBefore&&mugOff&&knifeBefore&&knifeOff&&Events16Host.Mugger20ForceSwitch=="-forceMugger20",
-                "mugger and knife switches",(eligBefore?1:0)+" "+(mugOff?1:0)+" "+(knifeBefore?1:0)+" "+(knifeOff?1:0));
+                "mugger and knife switches",(eligBefore?1:0)+" "+(mugOff?1:0)+" "+(knifeBefore?1:0)+" "+(knifeOff?1:0)+kept);
 
             // Co-op guest gets no mugger event.
             bool guestBegan=host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);

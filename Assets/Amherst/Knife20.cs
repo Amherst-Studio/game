@@ -288,6 +288,8 @@ namespace Amherst
                 var away=f.map-player;
                 if(away.sqrMagnitude>r2)continue;
                 if(Knife20IsFighter(i,f.id))continue;
+                // Somebody already calling the police stays on the phone until the knife is right beside them.
+                if(away.sqrMagnitude>4*4&&Heat21OnPhone(f))continue;
                 Street13Flee(f,away,player);
             }
         }
