@@ -199,7 +199,8 @@ namespace Amherst
         }
 
         static IEnumerator Wait(Pad16Host pad,float seconds){
-            for(float t=0;t<seconds;t+=Time.deltaTime){pad.Drive21(0,0,false,false,0);yield return null;}
+            // (a clean picture stops the game clock, so a wait then counts real time)
+            for(float t=0;t<seconds;t+=Time.timeScale>0?Time.deltaTime:Time.unscaledDeltaTime){pad.Drive21(0,0,false,false,0);yield return null;}
         }
         static IEnumerator Press(Pad16Host pad,bool context,bool north,int cross){
             for(int i=0;i<3;i++){pad.Drive21(0,0,context,north,cross);yield return null;}
