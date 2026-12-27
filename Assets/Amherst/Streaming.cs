@@ -278,6 +278,7 @@ namespace Amherst {
                 b.upload.Collect(b);
             }
             data.IndexRoads(tile);
+            data.rural.Prepare(data,tile);
             tile.bank=ShoreProfile(origin);
             CutGround(tile,origin,packet);
             PrepareStand(tile,origin);

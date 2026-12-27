@@ -8,7 +8,7 @@ using T=Amherst.TownSound;
 namespace Amherst
 {
     // Main-thread glue for the town mixer. The bank loads on a worker; Late feeds World.
-    public sealed class TownAudio
+    public sealed partial class TownAudio
     {
         readonly T.Gears[] gears=new T.Gears[48];
         readonly float[] was=new float[48];
