@@ -228,7 +228,7 @@ namespace Amherst
             var dir=Direction(heading);
             if(speed<-.5f)dir=-dir;
             Rag10Threat(player,dir,Mathf.Abs(speed),26,3.6f);
-            if(hornVoice!=null){hornVoice.master=Valley.Muted?0:.9f;hornVoice.Honk(.95f,0,1,1);}
+            townAudio?.OwnHorn();
         }
         // ---------------------------------------------------------- each frame
         partial void Rag10Tick(float dt){

@@ -138,6 +138,9 @@ namespace Amherst
             // All kept in the car's own space.
             board18From=Into18(board18From);board18Turn=Quaternion.Inverse(board18Car)*board18Turn;
             board18Time=0;board18Into=board18In?0:1;
+            if(doors18Side>=0||board18Door>=0)
+                townAudio?.CarDoor23(Out18(stand),pieces!=null?TownAudio.Vehicle23(street13Type):touring?"coupe":"roadster",
+                    board18Walk,Board18End-.1f);
         }
         void Board18Tick(float dt){
             board18Own=street13Other;                    // was it a street car, for the frame in which they get out

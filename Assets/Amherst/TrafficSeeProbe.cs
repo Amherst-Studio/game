@@ -156,7 +156,7 @@ namespace Amherst
         }
         IEnumerator ProbeRam(string name,Neighbor car,float v,float bearing,bool parkedCar){
             solidClosest=float.PositiveInfinity;solidStruck=null;
-            int strikes=solidStrikes,horns=solidHorns,voices=hornVoice!=null?hornVoice.sounded:0,stuck=solidStuckBlocks,uid=car.uid;
+            int strikes=solidStrikes,horns=solidHorns,voices=townAudio?.Director23?.HornStarts23??0,stuck=solidStuckBlocks,uid=car.uid;
             var began=car.lane;
             bool released=false,hit=false,cam=false;
             float before=0,after=-1,closing=0,sinceHit=0,waited=-1,stoppedAt=-1,overlapAfter=float.PositiveInfinity,shoved=0;
@@ -188,7 +188,7 @@ namespace Amherst
             }
             float drove=Vector2.Distance(hitAt,car.lane);
             var up=Vector3.Dot(chassis.transform.up,Vector3.up);
-            Debug.Log(FormattableString.Invariant($"AMHERST traffic probe solid {name} speed {v:F0} struck {hit} strikes {solidStrikes-strikes} closing {closing:F1} player-before {before:F1} player-1s-after {after:F1} closest-gap-physics {(float.IsInfinity(solidClosest)?99:solidClosest):F3} m closest-gap-frames {overlapAfter:F3} m horn-asked {solidHorns-horns} horn-voice-started {(hornVoice!=null?hornVoice.sounded-voices:0)} came-to-rest {stoppedAt:F1} s then-waited {waited:F1} s drove-on {drove:F1} m same-car {car.uid==uid&&traffic.Contains(car)} sideways-from-line {shoved:F2} m safety-blocks {solidStuckBlocks-stuck} player-upright {up:F2}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST traffic probe solid {name} speed {v:F0} struck {hit} strikes {solidStrikes-strikes} closing {closing:F1} player-before {before:F1} player-1s-after {after:F1} closest-gap-physics {(float.IsInfinity(solidClosest)?99:solidClosest):F3} m closest-gap-frames {overlapAfter:F3} m horn-asked {solidHorns-horns} horn-voice-started {((townAudio?.Director23?.HornStarts23??0)-voices)} came-to-rest {stoppedAt:F1} s then-waited {waited:F1} s drove-on {drove:F1} m same-car {car.uid==uid&&traffic.Contains(car)} sideways-from-line {shoved:F2} m safety-blocks {solidStuckBlocks-stuck} player-upright {up:F2}"));
             ParkPhysics();speed=0;
         }
         // Wait for a real queue at a red light or stop sign, then drive into its tail.
