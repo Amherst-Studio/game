@@ -662,9 +662,6 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal bool Market15Ready=>ready;
-        internal bool Market15Clean=>cleanFrame;
-        internal bool Market15PhoneUp=>up14;
-        internal bool Market15PhoneOver=>Over14();
         internal int Market15Impacts()=>crash8Impacts;
         internal float Market15LastDv()=>crash8LastDv;
         internal int Market15Wrecks(){

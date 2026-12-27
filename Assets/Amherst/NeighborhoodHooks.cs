@@ -101,13 +101,7 @@ namespace Amherst
         internal Dictionary<int,List<Matrix4x4>> Elements(Vector2Int cell)=>active.TryGetValue(cell,out var block)?block.elements:null;
         // The raised-sidewalk triangles of a cell: world-space vertices, three per triangle. Null when it has none.
         internal List<Vector3> WalkTriangles(Vector2Int cell)=>active.TryGetValue(cell,out var block)?block.walks:null;
-        // The shared material of every house window pane and of every street-lamp lens. Changing one changes them all.
-        internal Material WindowGlass=>sashGlass;
-        internal Material LampLens=>streetLens;
         // This frame's frustum planes and a 1023-matrix scratch array, valid inside the Draw hooks.
         internal Plane[] Frustum=>planes;
-        internal Matrix4x4[] Scratch=>buffer;
-        // The moving cars as they are drawn this frame (type, paint, pose, braking, wheel travel). Read only.
-        internal IReadOnlyList<PassingCar> Passing=>passing;
     }
 }

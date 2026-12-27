@@ -16,9 +16,7 @@ namespace Amherst
             "Orchard crest","Mill rise","Campus lip","River brow","East bank","South pitch",
             "Quarry lip","North saddle","Pond shoulder","College hump","Ridge step","Home rise"
         };
-        static readonly Vector2 Side15Downtown=new Vector2(-385,1540);
         const float Side15JumpRun=80f,Side15JumpLand=50f,Side15JumpWide=5f,Side15JumpStep=2f;
-        const float Side15JumpBudgetMs=.85f;
 
         readonly Vector2[] side15JumpAt=new Vector2[Side15JumpCount];
         readonly string[] side15JumpName=new string[Side15JumpCount];

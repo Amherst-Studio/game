@@ -793,7 +793,6 @@ namespace Amherst
         internal bool Pad16Clear(Vector2 map)=>town!=null&&!town.Blocked(map,.35f)&&!town.InBuilding(map);
         internal bool Pad16Mute=>mute;
         internal int Pad16Weather=>weather;
-        internal bool Pad16Day=>clearDay;
         internal bool Pad16Stats=>showStats;
         internal int Pad16Traveler=>traveler;
         internal bool Pad16Cruise=>cruise;
@@ -879,7 +878,6 @@ namespace Amherst
         internal bool Pad16PhoneUp=>up14;
         internal int Pad16PhoneDepth=>depth14;
         internal void Pad16CoopType(char c)=>Coop16Type(c);
-        internal int Pad16CoopField{get=>coop16Field;set=>coop16Field=value;}
         internal void Pad16OpenCoopField(int field){coop16Field=field;}
     }
 }

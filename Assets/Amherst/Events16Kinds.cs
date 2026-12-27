@@ -5,7 +5,6 @@ namespace Amherst
 {
     public sealed partial class Events16Host
     {
-        static readonly Color Events16Skin=new Color(.55f,.38f,.28f);
         static readonly Vector2[] Events16Yards={
             new Vector2(-402.82f,1475.02f),new Vector2(-913f,104f),new Vector2(-2689f,3491f)
         };

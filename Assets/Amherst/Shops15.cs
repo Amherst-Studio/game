@@ -14,15 +14,11 @@ namespace Amherst
         internal bool Shops15Ready=>ready;
         internal int Shops15Page{get=>page;set=>page=value;}
         internal Vector2 Shops15Player=>player;
-        internal float Shops15Speed=>speed;
         internal int Shops15Traveler=>traveler;
-        internal Transform Shops15Walker=>walker;
         internal float Shops15Health{get=>street13Health;set=>street13Health=Mathf.Clamp(value,0,Street13MaxHealth);}
         internal float Shops15Hidden{get=>street13Hidden;set=>street13Hidden=value;}
         internal bool Shops15Searching=>street13Searching;
-        internal bool Shops15Touring=>touring;
         internal Vector2 Shops15Parked{get=>parked;set=>parked=value;}
-        internal float Shops15ParkedHeading{get=>parkedHeading;set=>parkedHeading=value;}
         internal void Shops15Repair()=>Crash8Repair();
         internal void Shops15SaveGame()=>Save();
         internal void Shops15Tell(string message)=>Tell(message);

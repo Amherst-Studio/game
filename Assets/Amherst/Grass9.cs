@@ -19,8 +19,6 @@ namespace Amherst {
         readonly List<Vector2> grass9Houses=new List<Vector2>(64);
         internal float grass9Late=1e9f;              // nearest patch still unbuilt, metres
         int grass9Waiting;
-        internal int Grass9Missing=>grass9Waiting;
-        internal float Grass9Nearest=>grass9Late;
 
         sealed class Grass9Builder {
             internal readonly List<Vector3> v=new List<Vector3>(),n=new List<Vector3>();

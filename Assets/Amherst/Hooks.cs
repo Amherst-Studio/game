@@ -163,7 +163,6 @@ namespace Amherst
         internal Neighborhood TownView=>town;
         // The game camera, the sun light. Free.
         internal Camera GameCamera=>lens;
-        internal Light SunLight=>sun;
         // World position on the surface a person stands on: bridge decks and raised sidewalks included.
         // Scans the cell's sidewalk triangles (tens of microseconds): use for a few points per frame, not for bulk placement.
         internal Vector3 StandingPoint(Vector2 map,float lift=0){

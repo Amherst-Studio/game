@@ -39,11 +39,6 @@ namespace Amherst {
         readonly Dictionary<Vector2Int,ResidentialCell> streetHomes=new();
         readonly Mesh[] houseShell=new Mesh[HouseVariants];
         int houseSites,closeCount,distantCount,skinFaces,oldFaces,sameBlock,farOnly,activeSwaps;
-        internal int FullHomes=>closeCount;
-        internal int LightHomes=>distantCount;
-        internal int InsideHomes=>activeSwaps;
-        internal int ResidentialFaces=>skinFaces;
-        internal int ReferenceFaces=>oldFaces;
         Material skin;
         void ReadShells(){
             var asset=Resources.Load<TextAsset>("HomeElevations");

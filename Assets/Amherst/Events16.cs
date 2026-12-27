@@ -16,7 +16,6 @@ namespace Amherst
         internal bool Events16Walking=>walking;
         internal bool Events16Afoot=>walking&&!TriumphRiding&&!aboard14&&!Coop16Riding;      // on their own two feet
         internal bool Events16Clean=>cleanFrame;
-        internal int Events16Page=>page;
         internal bool Events16PhoneUp=>up14;
         internal bool Events16Aboard=>aboard14;
         internal bool Events16PhoneOver=>Over14();
@@ -56,7 +55,6 @@ namespace Amherst
             if(!walking)return;
             ToggleCar();
         }
-        internal bool Events16Testing=>testing;
         // The encounters' cars (the farmer's and the one that broke down) are drawn with the traffic, by the fleet's own models.
         void Events16SubmitCars(){
             var host=Events16Host.Live;
@@ -246,11 +244,9 @@ namespace Amherst
         const float Events16Near=22f,Events16Ignore=90f,Events16Leave=250f;
         const float Events16WaitMin=240f,Events16WaitMax=540f;
         static Events16Host events16Live;
-        static readonly Color Events16Ink=new Color(.045f,.092f,.136f,.95f);
         static readonly Color Events16Milk=new Color(1,.956f,.838f);
         static readonly Color Events16Gold=new Color(1,.745f,.234f);
         static readonly Color Events16Mint=new Color(.34f,.906f,.814f);
-        static readonly Color Events16Mute=new Color(.68f,.765f,.77f);
         static readonly Color Events16Shade=new Color(.018f,.03f,.044f,.88f);
         static readonly string[] Events16KindName={
             "bag","stranded","visitor","dog","wallet","music","sprint","crates","student","taxi"
