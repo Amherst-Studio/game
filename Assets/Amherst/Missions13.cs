@@ -168,8 +168,12 @@ namespace Amherst
             missions13Rode=aboard14;
         }
         // What the engine said, then the new orders.
-        void Missions13Drain(){
-            while(missions13.Take(out var happened))Missions13Event(in happened);
+        void Missions13Drain(int retryBy=0){
+            while(missions13.Take(out var happened)){
+                // Bicycle PutPlayer always means driving. Use its C slot for the one rider.
+                if(happened.Kind==A13.EventKind.PutPlayer&&happened.A==Bike29Type)happened.C=retryBy;
+                Missions13Event(in happened);
+            }
             for(int k=0;k<missions13.CastCount;k++)
                 if(missions13Serial[k]!=missions13.Cast[k].Serial){
                     missions13Serial[k]=missions13.Cast[k].Serial;
@@ -261,9 +265,9 @@ namespace Amherst
             Missions13Drain();
             return true;
         }
-        void Missions13Retry(){
+        void Missions13Retry(int by=0){
             if(Coop16Ask(C16Retry,0))return;
-            if(missions13.Retry()){Missions13ClearCard();Missions13Drain();}
+            if(missions13.Retry()){Missions13ClearCard();Missions13Drain(by);}
         }
         void Missions13Event(in A13.Event e){
             Coop16MissionEvent(in e);
@@ -279,7 +283,10 @@ namespace Amherst
                     missions13Day=(int)Math.Floor(e.Clock/24);missions13Hour=missions13AskedHour=to;missions13ClockWait=4;
                     Valley.RequestHour(to,true);Missions13Fade();
                 }break;
-                case A13.EventKind.PutPlayer:if(!coop16ServerOn)Missions13PutPlayer(in e);break;
+                case A13.EventKind.PutPlayer:
+                    if(e.A==Bike29Type&&e.B>=0)Bike29Retry(e.B,new Vector2(e.X,e.Y),e.Heading*Mathf.Deg2Rad,e.C);
+                    else if(!coop16ServerOn)Missions13PutPlayer(in e);
+                    break;
                 case A13.EventKind.PutActor:Missions13PutActor(in e);break;
                 case A13.EventKind.Release:Missions13Release(e.A);break;
                 case A13.EventKind.Checkpoint:Missions13Sign("CHECKPOINT");Missions13Chime();break;
@@ -302,10 +309,6 @@ namespace Amherst
         void Missions13PutPlayer(in A13.Event e){
             var at=new Vector2(e.X,e.Y);
             Missions13DropLoan();
-            if(e.A==Bike29Type && e.B>=0){
-                Bike29Retry(e.B,at,e.Heading*Mathf.Deg2Rad);
-                return;
-            }
             Teleport(at,e.Heading*Mathf.Deg2Rad);
             if(e.A>=0){
                 if(e.B>=0)Missions13TakeWheel(e.B);

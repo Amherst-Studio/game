@@ -173,6 +173,76 @@ namespace Amherst
             Bike29Check(ok,"picture "+title);
         }
 
+        // Exercise accepted peer state without starting a socket or yielding to the session loop.
+        void Bike29PeerChecks()
+        {
+            var old=coop16Guests[1];
+            var here=player;
+            var peer=new Coop16Guest{here=true,heard=true,flags=F16Triumph,map=Bike29Home+Vector2.right*150,heading=.7f};
+            Bike29Check(Bike29Type==12 && !Bike29Peer(peer),"motorcycle type zero");
+            peer.type=Bike29Type;
+            coop16Guests[1]=peer;
+            coop16On=coop16Client=true;
+            try {
+                player=Bike29Home;
+                Bike29Update(0);
+                // A final riding packet and a dismount can arrive in the same frame.
+                peer.map+=Vector2.right;
+                var packet=new Net16.Net16Writer(80);
+                packet.Byte(1);packet.I32(1);packet.U16(F16Walking);
+                while (packet.Length<60) packet.Byte(0);
+                Coop16HearPlayer(0,new Net16.Net16Reader().Set(packet.Data,0,packet.Length));
+                Bike29Update(0);
+                Bike29Check(Bike29At==Bike29Home+Vector2.right*151 && Bike29Bearing==.7f,"client retains last free ride near home");
+                peer.flags=F16Triumph;
+                peer.map=here;
+                peer.Bike29PoseFailures=1;
+                Bike29ShowPeer(peer,true,Quaternion.identity,0);
+                Bike29Check(peer.Bike29Cycle!=null && peer.Bike29PoseFailures==0,"remote pose retried");
+                Bike29ShowPeer(peer,false,Quaternion.identity,0);
+                peer.Bike29PoseFailures=2;
+                Bike29Update(0);
+                Bike29Check(Bike29Body.gameObject.activeSelf && Bike29At==here,"remote rider still has a bicycle");
+                peer.flags=F16Walking;
+                Bike29ShowPeer(peer,false,Quaternion.identity,0);
+                Bike29Check(peer.Bike29PoseFailures==0,"new ride clears remote faults");
+            } finally {
+                if (peer.Bike29Cycle?.Bike29Root) Destroy(peer.Bike29Cycle.Bike29Root.gameObject);
+                coop16On=coop16Client=false;
+                coop16Guests[1]=old;
+                player=here;
+            }
+        }
+
+        void Bike29CheckpointChecks()
+        {
+            int k=Bike29Loan;
+            var at=Bike29At;
+            float turn=Bike29Bearing;
+            var old=coop16Guests[1];
+            var peer=new Coop16Guest{here=true,heard=true,flags=F16Triumph,type=Bike29Type,loan=k,map=at+Vector2.right*3,heading=turn};
+            try {
+                Bike29Retry(k,at,turn,1);
+                Bike29Check(!Bike29Riding && walking && Bike29At==at,"companion leaves checkpoint bike to requester");
+                coop16Guests[1]=peer;
+                coop16On=coop16ServerOn=true;
+                var actor=missions13Actors[k];
+                Missions13Act(actor,k,0);
+                Bike29Check(actor.at==peer.map && Coop16Read(1,out var who) && who.driving && who.car==k &&
+                    who.vehicle==Bike29Type && who.map==peer.map,"dedicated guest actor and gate input");
+                Bike29Retry(k,at,turn,1);
+                Bike29Check(actor.at==at && !Bike29Riding,"server resets actor without mounting");
+            } finally {
+                coop16On=coop16ServerOn=false;
+                coop16Guests[1]=old;
+            }
+            var w=new Net16.Net16Writer(64);
+            w.Byte((int)A13.EventKind.PutPlayer);w.I32(Bike29Type);w.I32(k);w.I32(Coop16Me);
+            w.F32(at.x);w.F32(at.y);w.F32(turn*Mathf.Rad2Deg);w.F32(0);w.Byte(0);w.U16(0);w.U16(0);
+            Coop16HearEvent(new Net16.Net16Reader().Set(w.Data,0,w.Length));
+            Bike29Check(Bike29Loan==k && player==at,"retry event mounts designated rider");
+        }
+
         IEnumerator Bike29Run()
         {
             for (int i=0;i<30;i++) yield return null;
@@ -187,14 +257,25 @@ namespace Amherst
             Bike29Check(clear,"clear 70 m road");
             if (clear) {
                 Missions13StepOut();
+                Bike29PeerChecks();
                 float bearing=Heading(dir);
                 Bike29Park(road+dir*9,bearing);
                 player=lastPose=Bike29At+new Vector2(-dir.y,dir.x);
                 move10Live=false;
                 yield return null;
                 yield return Bike29Press(Cmd.EnterExit);
-                Bike29Check(Bike29Riding,"mount");
+                Bike29Check(Bike29Riding && walking && !TriumphRiding && missions13LoanActor<0,"one tap mounts only bicycle");
                 if (Bike29Riding) {
+                    player-=dir*3;
+                    Bike29Update(0);
+                    Bike29Input(0,0,0);
+                    Bike29Check(Bike29Riding && player==Bike29At,"hitch keeps rider");
+                    Bike29Controls(tap:Cmd.EnterExit);
+                    up14=true;Bike29Update(0);up14=false;
+                    Bike29Check(Bike29Riding,"phone blocks dismount");
+                    window16=true;Bike29Update(0);window16=false;
+                    Bike29Check(Bike29Riding,"window blocks dismount");
+                    Bike29Controls();
                     var from=Bike29At;
                     float began=Time.fixedTime,to20=-1,top=0;
                     Bike29Controls(1,0,true);
@@ -284,6 +365,20 @@ namespace Amherst
             Bike29Check(Bike29Riding && Bike29Loan>=0,mode+" took the start bicycle");
             if (!Bike29Riding) yield break;
             for (int i=0;i<1800 && e.State==A13.State.Running && e.StepIndex<2;i++) yield return null;
+
+            if (!pad && Bike29Loan>=0 && e.StepIndex==2) {
+                Bike29CheckpointChecks();
+                yield return Bike29Press(Cmd.EnterExit);
+                for (int i=0;i<700 && e.State==A13.State.Running;i++) yield return null;
+                Bike29Check(e.State==A13.State.Stopped,"ten seconds away fails railtrail");
+                yield return Bike29Press(Cmd.Answer1);
+                Bike29Check(e.State==A13.State.Running && e.StepIndex==2 && Bike29Loan>=0,"retry resumes railtrail mounted");
+                if (!Bike29Riding) yield break;
+                Bike29Core.Crank=float.NaN;
+                Bike29Fixed();
+                Bike29Check(Bike29Riding && Bike29Loan>=0 && float.IsFinite(Bike29Core.Crank) &&
+                    Bike29Core.Down==Fall.None && e.Can.Contains("bicycle"),"bad mission frame recovers upright");
+            }
 
             // The authored gates lie on the longest named trail segment. Follow
             // its bends continuously, without setting vehicle positions or gates.

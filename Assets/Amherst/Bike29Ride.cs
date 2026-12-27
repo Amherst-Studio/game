@@ -20,8 +20,36 @@ namespace Amherst
         float Bike29Effort => Bike29Sprint && Bike29Gas>0 ? Mathf.Clamp01(Bike29Core.Stamina/.15f) : 0;
         int Bike29Loan => Bike29Riding ? Bike29Actor : -1;
 
+        bool Bike29Live => !coop16Menu && !up14 && !window16;
+        int Bike29FaultFrame=-1;
+        double Bike29RecoveredUntil;
+
         void Bike29Fault(Exception e)
         {
+            // Rebuild from the last validated pose. Reset alone retains crank and stamina.
+            if (Bike29Body && Bike29FaultFrame==Time.frameCount) return;
+            if (Bike29Body && Coop16Now>=Bike29RecoveredUntil) {
+                Bike29FaultFrame=Time.frameCount;
+                Bike29RecoveredUntil=Coop16Now+2;
+                try {
+                    Bike29Core=null;
+                    Bike29FrontAngle=Bike29RearAngle=Bike29Gas=Bike29Way=0;
+                    Bike29Park(Bike29At,Bike29Bearing);
+                    if (Bike29Riding) {
+                        Bike29Body.gameObject.SetActive(true);
+                        Bike29SetCore(Bike29At,Bike29Bearing);
+                        player=lastPose=Bike29At;
+                    }
+                    Debug.LogWarning("AMHERST bicycle reset "+e.Message);
+                    return;
+                } catch (Exception retry) {
+                    // The ground or rig may still be unavailable this frame. Try parked next frame.
+                    if (Bike29Riding) Bike29Leave();
+                    Bike29Park(Bike29At,Bike29Bearing);
+                    Debug.LogWarning("AMHERST bicycle parked "+retry.Message);
+                    return;
+                }
+            }
             if (Bike29Riding) Bike29Leave();
             if (Bike29Local?.Bike29Root) Bike29Local.Bike29Root.gameObject.SetActive(false);
             Bike29Local = null;
@@ -143,9 +171,9 @@ namespace Amherst
         void Bike29Update(float dt)
         {
             Bike29Claim = false;
-            if (Bike29Local==null) return;
+            if (Bike29Local==null || Bike29FaultFrame==Time.frameCount) return;
             try {
-                if (Bike29Riding && (!walking || aboard14 || Coop16Riding || (player-Bike29At).sqrMagnitude>4)) {
+                if (Bike29Riding && (!walking || aboard14 || Coop16Riding)) {
                     Bike29Leave();
                     Bike29Park(Bike29At,Bike29Bearing);
                 }
@@ -155,11 +183,8 @@ namespace Amherst
                 if (!Bike29Riding) {
                     if (Bike29Actor>=0 && coop16Client) {
                         var a = missions13Actors[Bike29Actor];
-                        if ((a.at-Bike29At).sqrMagnitude>.09f) Bike29Park(a.at,a.facing);
+                        if ((a.at-Bike29At).sqrMagnitude>.0004f || Mathf.Abs(Angle(Bike29Bearing,a.facing))>.01f) Bike29Park(a.at,a.facing);
                     }
-                    if ((!coop16Client || Bike29Actor<0) && (player-Bike29At).sqrMagnitude>100*100 &&
-                        (player-Bike29Home).sqrMagnitude<65*65 && (Bike29Actor<0 || missions13.StepIndex<2))
-                        Bike29Park(Bike29Home,Bike29StartYaw);
                     bool loaded = town.Tile(Bike29At)!=null;
                     if (loaded && !Bike29Body.gameObject.activeSelf) {
                         Bike29Body.gameObject.SetActive(true);
@@ -175,7 +200,7 @@ namespace Amherst
                         return;
                     }
                     if (Bike29Core!=null) Bike29Core.Stamina = Mathf.Min(1,Bike29Core.Stamina+dt*.014f);
-                    bool near = Bike29Nearby() && !coop16Menu && !up14 && !window16;
+                    bool near = Bike29Live && Bike29Nearby();
                     if (near && !Bike29Prompt)
                         Tell((Pad16.UsingPad ? "Y" : Actions.Label(Cmd.EnterExit,"F"))+
                              (Bike29Down ? "   Pick up and ride" : "   Ride town bicycle"),3);
@@ -185,7 +210,7 @@ namespace Amherst
                     Bike29Mount();
                 } else if (Bike29Core.Down!=Fall.None) {
                     Bike29Off(true);
-                } else if (!coop16Menu && I1Tap(Cmd.EnterExit)) {
+                } else if (Bike29Live && I1Tap(Cmd.EnterExit)) {
                     Bike29Claim = true;
                     if (Bike29Core.Speed>1.5f) Tell("Brake to get off",2);
                     else Bike29Off(false);
@@ -201,7 +226,7 @@ namespace Amherst
                 heading = bodyAngle = Bike29Bearing;
                 pace = runWeight = 0;
                 move10Live = false;
-                bool live = !coop16Menu && !up14 && !window16;
+                bool live = Bike29Live;
                 Bike29Gas = live ? gas : 0;
                 Bike29Way = live ? way : 0;
                 Bike29RearBrake = live && I1Held(Cmd.JumpBrake);

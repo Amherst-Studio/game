@@ -72,7 +72,8 @@ namespace Amherst
             public CastRig rig;public int rigPerson=-1;
             public Bike29Model Bike29Cycle;
             public float Bike29Spin;
-            public bool Bike29Failed, Bike29Rang;
+            public int Bike29PoseFailures;
+            public bool Bike29Rang;
             public Transform shell,bike;public bool shellCoupe;public int shellFinish=-1;public Material coat;
             public Transform[] hubs;public float travel,idle,seatClock,hornClock,slashClock;
             public GUIContent label;
@@ -186,6 +187,10 @@ namespace Amherst
             // Only an accepted driver-to-foot transition beside the car can sound its door.
             if(g.heard&&(g.flags&(F16Walking|F16Triumph|F16Riding))==0&&(flags&(F16Walking|F16Riding))==F16Walking
                 &&(map-g.map).sqrMagnitude<25)townAudio?.CarDoor23(g.at,PeerVehicle23(g),0,1.2f);
+            // Several packets may arrive between updates. Keep the final riding sample
+            // even if the next packet already shows the rider on foot.
+            if(g.heard&&Bike29Peer(g)&&!Bike29Riding&&Bike29Actor<0&&(flags&F16Triumph)==0)
+                Bike29Park(g.map,g.heading);
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
             g.heard=true;g.flags=flags;g.person=person;g.finish=finishNow;g.type=type;g.paint=paint;g.loan=loan;g.seat=seat;

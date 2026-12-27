@@ -341,20 +341,18 @@ namespace Amherst
                 case A13.EventKind.PutActor:return;          // the actors come with the state
                 case A13.EventKind.Clock:return;             // the clock is the host's already
                 case A13.EventKind.PutPlayer:{
+                    if(e.A==Bike29Type&&e.B>=0){
+                        if(e.B>=actors){r.Ok=false;return;}
+                        Bike29Retry(e.B,new Vector2(e.X,e.Y),e.Heading*Mathf.Deg2Rad,e.C);
+                        return;
+                    }
                     // Everybody goes back together, on foot beside the host.
                     Missions13DropLoan();
-                    var side=WorldData.Direction(e.Heading*Mathf.Deg2Rad+Mathf.PI*.5f)*((e.A==Bike29Type?5:1.6f)+Coop16Me);
+                    var side=WorldData.Direction(e.Heading*Mathf.Deg2Rad+Mathf.PI*.5f)*(1.6f+Coop16Me);
                     var at=new Vector2(e.X,e.Y)+side;
                     if(town.Blocked(at,.3f))at=new Vector2(e.X,e.Y)-side;
                     Coop16Place(at,e.Heading*Mathf.Deg2Rad);
-                    if(e.A<0||e.A==Bike29Type)Missions13StepOut();
-                    if(e.A==Bike29Type){
-                        // A dedicated server has no local rider. Leave guests in reach.
-                        var centre=new Vector2(e.X,e.Y);
-                        var near=centre+side.normalized*1.2f;
-                        player=lastPose=town.Blocked(near,.3f)?centre:near;
-                        move10Live=false;
-                    }
+                    if(e.A<0)Missions13StepOut();
                     return;
                 }
             }
@@ -458,7 +456,7 @@ namespace Amherst
                     else if(coop16ServerStarter<0||coop16ServerStarter==from)coop16ServerAnswer=n;
                 }break;
                 case C16Air:{float time=r.F32(0,30);if(r.Ok){coop16AirFrom=from;coop16AirTime=time;}}break;
-                case C16Retry:Missions13Retry();break;
+                case C16Retry:Missions13Retry(from);break;
                 // From the pause menu while it runs, or from the card after it was lost.
                 case C16Quit:if(missions13.State!=A13.State.Idle){
                     if(missions13.State==A13.State.Running){string line=g.name+" ended the job";Coop16Say(line);var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);Coop16Send(o);}
