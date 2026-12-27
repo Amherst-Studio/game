@@ -21,17 +21,35 @@ namespace Amherst
             try{Pose(dt);Board18Doors();CameraHooks(dt);}
             finally{player=map;heading=bearing;}
         }
-        // GetWorldPose is in simulation space. Keep the suspension offset
-        // relative to the chassis when placing a wheel on the visible car.
-        void P1Wheel(ref Vector3 at,ref Quaternion turn){
-            var delta=car.rotation*Quaternion.Inverse(chassis.rotation);
-            at=car.position+delta*(at-chassis.position);
-            turn=delta*turn;
+
+        // Where Unity reports a wheel, measured from the physics pose and from the smoothed Transform,
+        // and where the drawn wheel sits on the drawn car. On an even road all but the springs stands still.
+        readonly List<Vector3>[] wheel19={new List<Vector3>(),new List<Vector3>(),new List<Vector3>()};
+        void Wheel19Look(){
+            var t=chassis.transform;
+            tires[0].GetWorldPose(out var hub,out _);
+            wheel19[0].Add(Quaternion.Inverse(chassis.rotation)*(hub-chassis.position));
+            wheel19[1].Add(Quaternion.Inverse(t.rotation)*(hub-t.position));
+            // A street car is drawn in one go: how far it stands from the body, and its spring.
+            wheel19[2].Add(street13Other?Quaternion.Inverse(t.rotation)*(street13Drawn-t.position)+Vector3.up*street13Lift[0]:
+                Quaternion.Inverse(car.rotation)*((touring?coupeWheels[0]:rims[0]).position-car.position));
+        }
+        bool Wheel19Report(){
+            string[] name={"from the physics pose","from the smoothed Transform","drawn wheel on the drawn car"};
+            float worst=0;
+            for(int k=0;k<3;k++){
+                Vector3 low=Vector3.one*9,high=Vector3.one*-9;
+                foreach(var p in wheel19[k]){low=Vector3.Min(low,p);high=Vector3.Max(high,p);}
+                var d=(high-low)*100;worst=Mathf.Max(d.x,d.z);
+                Debug.Log(FormattableString.Invariant($"AMHERST wheel moves, cm, {name[k]}: across {d.x:F2}, up {d.y:F2}, along {d.z:F2} in {wheel19[k].Count} pictures"));
+            }
+            return worst<1;
         }
 
         IEnumerator Shake19Test(){
             bool real=Valley.Has("-shakeReal");var shown=new List<float>();var moved=new List<float>();float before=0;int late=0;
             mute=true;yield return Settle(60);
+            if(int.TryParse(Gfx15Word("-shakeCar"),out int body))Course18Take(body);
             var stops=(Gfx15Word("-shakeStops")??"-385,1700;-300,300;900,250").Split(';');
             Vector2 Spot(int k){var w=stops[k].Split(',');return data.Snap(new Vector2(float.Parse(w[0],CultureInfo.InvariantCulture),float.Parse(w[1],CultureInfo.InvariantCulture)));}
             var line=new List<Vector2>();var here=Spot(0);
@@ -47,8 +65,9 @@ namespace Amherst
                 if(!real)Time.captureDeltaTime=beats[i%beats.Length]/120f;
                 yield return null;
                 float dt=Time.deltaTime,v=chassis.linearVelocity.magnitude;
-                Vector3 at=car.position,look=lens.transform.position;Vector2 seen=lens.WorldToViewportPoint(at);seen=new Vector2(seen.x*1920,seen.y*1080);
+                Vector3 at=street13Other?street13Drawn:car.position,look=lens.transform.position;Vector2 seen=lens.WorldToViewportPoint(at);seen=new Vector2(seen.x*1920,seen.y*1080);
                 bool good=motoring&&v>6&&Mathf.Abs(v-vWas)<.35f;
+                if(motoring&&v>6)Wheel19Look();
                 run=good?run+1:0;
                 if(run>3){
                     float due=.5f*(v+vWas)*dt;Vector3 ahead=chassis.linearVelocity.normalized;
@@ -65,7 +84,8 @@ namespace Amherst
             if(real)Debug.Log(FormattableString.Invariant($"AMHERST shake pace: sync {QualitySettings.vSyncCount} at {pace17Hz:F0} Hz, picture every {At(shown,.05f):F1} {At(shown,.5f):F1} {At(shown,.95f):F1} {At(shown,1):F1} ms (5 %, half, 95 %, worst), {100f*late/Mathf.Max(1,shown.Count):F0} % uneven; the world moved by {At(moved,.05f):F1} {At(moved,.5f):F1} {At(moved,.95f):F1} ms, streets {Valley.Quality:F2}"));
             var x=frame.ConvertAll(p=>p.x);var y=frame.ConvertAll(p=>p.y);
             Debug.Log(FormattableString.Invariant($"AMHERST shake result: {road.Count} pictures, interpolation {chassis.interpolation}. Uneven steps, cm (half, 95 %, worst): car {At(road,.5f):F1} {At(road,.95f):F1} {At(road,1):F1}, camera {At(eye,.5f):F1} {At(eye,.95f):F1} {At(eye,1):F1}. Car on the screen, pixels: sideways {At(x,.5f):F1} {At(x,.95f):F1} {At(x,1):F1}, up and down {At(y,.5f):F1} {At(y,.95f):F1} {At(y,1):F1}. Map behind body, cm: {At(apart,.95f):F1} {At(apart,1):F1}"));
-            Debug.Log("AMHERST shake "+(road.Count>300&&At(road,.95f)<4&&At(eye,.95f)<6?"PASS":"FAIL")+" even motion");
+            bool still=Wheel19Report();
+            Debug.Log("AMHERST shake "+(road.Count>300&&At(road,.95f)<4&&At(eye,.95f)<6&&still?"PASS":"FAIL")+" even motion");
         }
     }
 }
