@@ -116,7 +116,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ input and swing
         bool Street13PunchPressed(){
-            if(coop16Menu)return false;            // a click in a menu over a running world
+            if(coop16Menu||Hoops21Host.Hoops21Owns)return false;
             if(testing)return castTaps.Contains(Key.Z);
             if(Pad16.Punch||Actions.Tap(Cmd.Punch)&&!Valley.Testing)return true;
             var mouse=Mouse.current;
