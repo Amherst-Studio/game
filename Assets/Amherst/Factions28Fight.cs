@@ -86,11 +86,12 @@ namespace Amherst
         readonly Factions28Fighter[] factions28Fighters=new Factions28Fighter[12];
         readonly Factions28Brawling[] factions28Brawls=new Factions28Brawling[2];
         // per player
-        readonly float[] factions28FightNextLand=new float[4],factions28FightStand=new float[4],
-            factions28FightPullIn=new float[4],factions28FightBumpAt=new float[4],factions28FightStruckAt=new float[4];
-        readonly bool[] factions28FightKnocked=new bool[4];                      // set by Factions28Players
-        readonly bool[] factions28FightFelled=new bool[8],factions28FightDeadly=new bool[8];     // yard*4+player
-        readonly int[] factions28FightRanDown=new int[8];
+        readonly float[] factions28FightNextLand=new float[Factions28Seats],factions28FightStand=new float[Factions28Seats],
+            factions28FightPullIn=new float[Factions28Seats],factions28FightBumpAt=new float[Factions28Seats],
+            factions28FightStruckAt=new float[Factions28Seats];
+        readonly bool[] factions28FightKnocked=new bool[Factions28Seats];        // set by Factions28Players
+        readonly bool[] factions28FightFelled=new bool[2*Factions28Seats],factions28FightDeadly=new bool[2*Factions28Seats];   // yard*seats+player
+        readonly int[] factions28FightRanDown=new int[2*Factions28Seats];
         // read by others: the yard is closed while above zero (police); what was already dropped
         readonly float[] factions28FightClosed=new float[2];
         int factions28FightLoot,factions28FightLootDay=-1;
@@ -113,12 +114,19 @@ namespace Amherst
             Factions28FightForget();
         }
         void Factions28FightForget(){
-            System.Array.Clear(factions28FightNextLand,0,4);System.Array.Clear(factions28FightStand,0,4);
-            System.Array.Clear(factions28FightPullIn,0,4);System.Array.Clear(factions28FightKnocked,0,4);
-            System.Array.Clear(factions28FightFelled,0,8);System.Array.Clear(factions28FightDeadly,0,8);
-            System.Array.Clear(factions28FightRanDown,0,8);System.Array.Clear(factions28FightClosed,0,2);
+            Factions28FightClearPlayers();
+            System.Array.Clear(factions28FightClosed,0,2);
+            System.Array.Clear(factions28FightBikeHeld,0,4);
+        }
+        void Factions28FightClearPlayers(){
+            for(int p=0;p<Factions28Seats;p++){
+                factions28FightNextLand[p]=factions28FightStand[p]=factions28FightPullIn[p]=0;
+                factions28FightKnocked[p]=false;factions28FightBumpAt[p]=factions28FightStruckAt[p]=-999;
+            }
+            System.Array.Clear(factions28FightFelled,0,factions28FightFelled.Length);
+            System.Array.Clear(factions28FightDeadly,0,factions28FightDeadly.Length);
+            System.Array.Clear(factions28FightRanDown,0,factions28FightRanDown.Length);
             System.Array.Clear(factions28FightWhen,0,32);
-            for(int i=0;i<4;i++){factions28FightBumpAt[i]=factions28FightStruckAt[i]=-999;factions28FightBikeHeld[i]=0;}
         }
         // Any teleport of the own player. The others' fights go on; alone, nothing is left over.
         void Factions28FightReset(){
@@ -130,15 +138,11 @@ namespace Amherst
                 }
                 for(int i=0;i<12;i++)factions28Fighters[i]=new Factions28Fighter{
                     seenSwing=factions28Members[i].swing,seenBlow=factions28Members[i].blow};
-                System.Array.Clear(factions28FightNextLand,0,4);System.Array.Clear(factions28FightStand,0,4);
-                System.Array.Clear(factions28FightPullIn,0,4);System.Array.Clear(factions28FightKnocked,0,4);
-                System.Array.Clear(factions28FightFelled,0,8);System.Array.Clear(factions28FightDeadly,0,8);
-                System.Array.Clear(factions28FightRanDown,0,8);System.Array.Clear(factions28FightWhen,0,32);
-                for(int p=0;p<4;p++)factions28FightBumpAt[p]=factions28FightStruckAt[p]=-999;
+                Factions28FightClearPlayers();
                 return;
             }
             int me=Factions28Me;
-            if((uint)me<4){factions28FightNextLand[me]=0;factions28FightStand[me]=0;}
+            factions28FightNextLand[me]=0;factions28FightStand[me]=0;
             System.Array.Clear(factions28FightWhen,0,32);
             for(int i=0;i<12;i++)if(factions28Members[i]!=null&&factions28Members[i].target==me)factions28Fighters[i].wind=0;
         }
@@ -261,7 +265,7 @@ namespace Amherst
                     if(!near)continue;
                     var b=factions28Brawls[y];
                     b.shotAt=b.struckAt=factions28FightNow;b.shotFrom=player;b.gunfight=b.dirty=true;
-                    factions28FightDeadly[y*4+Factions28Me]=true;
+                    factions28FightDeadly[y*Factions28Seats+Factions28Me]=true;
                     Factions28Provoke(y,Factions28Me,true,3);
                     int speaker=Factions28FightSpeaker(y);
                     if(speaker>=0)Factions28FightSay(speaker,"shot");
@@ -368,7 +372,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ a hit on a member: the one place (host)
         void Factions28Struck(int member,Faction28Hit how,int who,Vector2 dir,float speed,bool fault){
-            if(Factions28FightOff||!Factions28Host||(uint)member>=12||(uint)who>=4)return;
+            if(Factions28FightOff||!Factions28Host||(uint)member>=12||(uint)who>=Factions28Seats)return;
             try{Factions28FightStruck(member,how,who,dir,speed,fault);}
             catch(System.Exception e){Factions28Fault(e);}
         }
@@ -401,8 +405,8 @@ namespace Amherst
             Factions28Provoke(m.yard,who,true,3);
             factions28FightStruckAt[who]=now;
             y.dirty=true;y.struckAt=now;s.hurtAt=now;s.stagger=Factions28Brawl.Stagger;m.hurt++;
-            if(how==Faction28Hit.Knife||how==Faction28Hit.Bullet||how==Faction28Hit.Head)factions28FightDeadly[m.yard*4+who]=true;
-            if(how==Faction28Hit.Car&&++factions28FightRanDown[m.yard*4+who]>=2)factions28FightDeadly[m.yard*4+who]=true;
+            if(how==Faction28Hit.Knife||how==Faction28Hit.Bullet||how==Faction28Hit.Head)factions28FightDeadly[m.yard*Factions28Seats+who]=true;
+            if(how==Faction28Hit.Car&&++factions28FightRanDown[m.yard*Factions28Seats+who]>=2)factions28FightDeadly[m.yard*Factions28Seats+who]=true;
             float harm=Factions28Brawl.Damage(how);
             if(Factions28Brawl.Blocks(how,!m.outOfFight&&m.pose==Life21Pose.Guard,Valley.Hash01(member*977+m.hurt,5521))){
                 harm*=Factions28Brawl.BlockShare;m.blow++;
@@ -450,7 +454,7 @@ namespace Amherst
             if(lying<Factions28Brawl.Lying||factions28FightSweeping)Factions28FightFloor(member,Factions28Brawl.Down,how,who,dir);
             else{m.seated=true;m.pose=Life21Pose.Winded;}
             Factions28Knocked(member,who,false);
-            if(Factions28FightGun(member)&&Guns27Live&&factions28FightDeadly[m.yard*4+who])Guns27DropAt(m.map,6);
+            if(Factions28FightGun(member)&&Guns27Live&&factions28FightDeadly[m.yard*Factions28Seats+who])Guns27DropAt(m.map,6);
             Factions28FightDrop(member,who);
         }
         void Factions28FightDie(int member,int who,Vector2 dir){
@@ -458,7 +462,7 @@ namespace Amherst
             m.health=0;m.dead=m.outOfFight=m.down=true;m.downFor=1e6f;m.role=Faction28Role.None;
             factions28Fighters[member].wind=0;factions28Fighters[member].floor=1e6f;
             factions28NetBlood[m.yard,who]=missions13Day;
-            if(Factions28FightGun(member)&&factions28FightDeadly[m.yard*4+who])Guns27DropAt(m.map,6);
+            if(Factions28FightGun(member)&&factions28FightDeadly[m.yard*Factions28Seats+who])Guns27DropAt(m.map,6);
             m.arm=Faction28Arm.None;
             // Not ours as a crime: self-defense costs nothing, and Factions28FightStruck counts the rest.
             if(Factions28FightBody(m)!=null)Guns27Die(m.slot,false,new Vector3(dir.x,0,-dir.y)*2.5f);
@@ -525,7 +529,7 @@ namespace Amherst
                 for(int y=0;y<2;y++){
                     var b=factions28Brawls[y];
                     busy|=b.on||b.dirty||b.scatter||b.back>0||factions28FightClosed[y]>0;
-                    for(int p=0;p<4;p++)busy|=factions28Who[p].here&&(factions28Who[p].map-factions28FightCentre[y]).sqrMagnitude<200*200;
+                    for(int p=0;p<Factions28Seats;p++)busy|=factions28Who[p].here&&(factions28Who[p].map-factions28FightCentre[y]).sqrMagnitude<200*200;
                 }
                 foreach(var m in factions28Members)busy|=m.down&&!m.dead;
                 if(!busy)return;                                        // nobody near, nothing left over
@@ -535,7 +539,7 @@ namespace Amherst
         }
         int Factions28FightNearest(int y,Vector2 at){
             int found=-1;float best=float.MaxValue;
-            for(int p=0;p<4;p++){
+            for(int p=0;p<Factions28Seats;p++){
                 if(!Factions28FightHot(y,p)||factions28FightKnocked[p])continue;
                 float d=(factions28Who[p].map-at).sqrMagnitude;
                 if(d<best){best=d;found=p;}
@@ -545,7 +549,7 @@ namespace Amherst
         void Factions28FightYard(int yard,float dt){
             var y=factions28Brawls[yard];
             bool hot=false;
-            for(int p=0;p<4;p++)hot|=Factions28FightHot(yard,p);
+            for(int p=0;p<Factions28Seats;p++)hot|=Factions28FightHot(yard,p);
             if(!hot)return;                          // Factions28FightSettle ends it
             float now=factions28FightNow;
             if(y.back>0){
@@ -558,10 +562,10 @@ namespace Amherst
                 if(Life21On)Life21Noise(factions28FightCentre[yard],Life21Sound.Shout);    // others nearby leave
             }
             y.dirty=true;
-            for(int p=0;p<4;p++){
-                if(!factions28FightKnocked[p]){factions28FightFelled[yard*4+p]=false;}
-                else if(!factions28FightFelled[yard*4+p]&&Factions28FightHot(yard,p)){
-                    factions28FightFelled[yard*4+p]=true;
+            for(int p=0;p<Factions28Seats;p++){
+                if(!factions28FightKnocked[p]){factions28FightFelled[yard*Factions28Seats+p]=false;}
+                else if(!factions28FightFelled[yard*Factions28Seats+p]&&Factions28FightHot(yard,p)){
+                    factions28FightFelled[yard*Factions28Seats+p]=true;
                     int speaker=Factions28FightSpeaker(yard);
                     if(speaker>=0)Factions28Say(speaker,"won");
                     Factions28FightOver(yard,p,true);
@@ -628,7 +632,7 @@ namespace Amherst
                 Factions28FightStep(m,back,(m.map-at).sqrMagnitude<Factions28Brawl.Back*Factions28Brawl.Back?Factions28Brawl.Run:0,dt);
             }
             if((y.back-=dt)>0)return;
-            for(int p=0;p<4;p++)if(Factions28FightHot(yard,p))Factions28FightOver(yard,p,false);
+            for(int p=0;p<Factions28Seats;p++)if(Factions28FightHot(yard,p))Factions28FightOver(yard,p,false);
             y.on=false;y.joined=0;
             Factions28FightRelease(yard);
         }
@@ -640,14 +644,14 @@ namespace Amherst
                 var m=factions28Members[first+k];
                 if(!Factions28FightAble(m)||m.target<0)continue;
                 var s=factions28Fighters[first+k];
-                bool gun=Factions28FightGun(first+k)&&Guns27Live&&factions28FightDeadly[yard*4+m.target]&&!Guns27NoDraw(m.map);
+                bool gun=Factions28FightGun(first+k)&&Guns27Live&&factions28FightDeadly[yard*Factions28Seats+m.target]&&!Guns27NoDraw(m.map);
                 if(gun){
                     if(m.role!=Faction28Role.Pistol){s.draw=Factions28Brawl.Draw;s.shots=Factions28Brawl.Shots;s.shotIn=0;}
                     m.role=Faction28Role.Pistol;m.arm=Faction28Arm.Pistol;taken|=1<<k;
                 }
             }
             // Rank the rest by distance to their player: the first few attack.
-            for(int p=0;p<4;p++){
+            for(int p=0;p<Factions28Seats;p++){
                 if(!Factions28FightHot(yard,p))continue;
                 int most=Factions28Brawl.AttackersFor(factions28Who[p].health);
                 for(int rank=0;;rank++){
@@ -897,7 +901,7 @@ namespace Amherst
             y.scatter=true;y.on=false;y.gunfight=false;
             int speaker=Factions28FightSpeaker(yard);
             if(speaker>=0)Factions28FightSay(speaker,"police");
-            for(int p=0;p<4;p++)if(factions28Who[p].here&&factions28Mood[yard,p].state>Faction28State.Watching)Factions28FightOver(yard,p,false);
+            for(int p=0;p<Factions28Seats;p++)if(factions28Who[p].here&&factions28Mood[yard,p].state>Faction28State.Watching)Factions28FightOver(yard,p,false);
         }
 
         // ------------------------------------------------------------ host, every step, hostile or not
@@ -917,7 +921,7 @@ namespace Amherst
                 var bike=factions28Bikes[b];
                 if(!bike.fallen)continue;
                 if(missions13Day!=factions28FightBikeDay[b]||now-factions28FightBikeSeen[b]>=300){bike.fallen=false;continue;}
-                for(int p=0;p<4;p++)
+                for(int p=0;p<Factions28Seats;p++)
                     if(factions28Who[p].here&&(factions28Who[p].map-bike.map).sqrMagnitude<95*95)factions28FightBikeSeen[b]=now;
             }
             for(int i=0;i<12;i++){
@@ -936,7 +940,7 @@ namespace Amherst
                 var y=factions28Brawls[yard];
                 factions28FightClosed[yard]=Mathf.Max(0,factions28FightClosed[yard]-dt);
                 bool hot=false,calm=true;
-                for(int p=0;p<4;p++){
+                for(int p=0;p<Factions28Seats;p++){
                     hot|=Factions28FightHot(yard,p);
                     if(factions28Who[p].here&&factions28Mood[yard,p].state>Faction28State.Watching)calm=false;
                 }
@@ -955,7 +959,7 @@ namespace Amherst
                 if(!m.present||m.dead)continue;
                 if(m.down){any=true;continue;}
                 float nearest=float.MaxValue;
-                for(int p=0;p<4;p++)if(factions28Who[p].here)nearest=Mathf.Min(nearest,(factions28Who[p].map-m.map).sqrMagnitude);
+                for(int p=0;p<Factions28Seats;p++)if(factions28Who[p].here)nearest=Mathf.Min(nearest,(factions28Who[p].map-m.map).sqrMagnitude);
                 if(nearest>95*95){m.present=false;m.role=Faction28Role.None;continue;}
                 any=true;
                 var next=m.map+way*(Factions28Brawl.Walk*1.3f*dt);
@@ -977,9 +981,9 @@ namespace Amherst
                 m.outOfFight=false;m.health=Factions28Brawl.Full;m.harm=0;m.arm=Faction28Arm.None;
             }
             y.joined=0;y.gunfight=y.dirty=false;
-            for(int p=0;p<4;p++){
-                factions28FightDeadly[yard*4+p]=factions28FightFelled[yard*4+p]=false;
-                factions28FightRanDown[yard*4+p]=0;
+            for(int p=0;p<Factions28Seats;p++){
+                factions28FightDeadly[yard*Factions28Seats+p]=factions28FightFelled[yard*Factions28Seats+p]=false;
+                factions28FightRanDown[yard*Factions28Seats+p]=0;
             }
         }
         // A pistol held on one of them for a second and a half is a provocation.

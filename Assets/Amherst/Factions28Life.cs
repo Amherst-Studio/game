@@ -79,7 +79,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ players
         bool Factions28Anyone(int yard,float reach){
-            for(int p=0;p<4;p++){
+            for(int p=0;p<Factions28Seats;p++){
                 var w=factions28Who[p];
                 if(w.here&&(w.map-factions28Centre[yard]).sqrMagnitude<reach*reach)return true;
             }
@@ -87,7 +87,7 @@ namespace Amherst
         }
         float Factions28Nearest(Vector2 at){
             float best=1e18f;
-            for(int p=0;p<4;p++){
+            for(int p=0;p<Factions28Seats;p++){
                 var w=factions28Who[p];
                 if(w.here)best=Mathf.Min(best,(w.map-at).sqrMagnitude);
             }
@@ -99,7 +99,7 @@ namespace Amherst
             Faction28State.Calming=>2,Faction28State.Watching=>1,_=>0};
         int Factions28Urgent(int yard){
             int who=-1,rank=0;
-            for(int p=0;p<4;p++){
+            for(int p=0;p<Factions28Seats;p++){
                 int r=Factions28Rank(factions28Mood[yard,p].state);
                 if(factions28Who[p].here&&r>rank){rank=r;who=p;}
             }
@@ -295,7 +295,7 @@ namespace Amherst
 
         // Somebody who stands just outside, empty handed, wants a word: the lead walks over, near enough for GREET.
         bool Factions28Caller(int yard,out int who){
-            for(who=0;who<4;who++){
+            for(who=0;who<Factions28Seats;who++){
                 var w=factions28Who[who];
                 if(!w.here||!w.foot||w.armed||w.vel.sqrMagnitude>1)continue;
                 float o=Factions28Outside(w.map,yard);
@@ -479,7 +479,7 @@ namespace Amherst
                 int who=m.target;
                 if(who<0){
                     float near=1e18f;
-                    for(int p=0;p<4;p++){
+                    for(int p=0;p<Factions28Seats;p++){
                         var w=factions28Who[p];
                         if(w.here&&(w.map-m.map).sqrMagnitude<near){near=(w.map-m.map).sqrMagnitude;who=p;}
                     }

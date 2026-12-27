@@ -88,7 +88,7 @@ namespace Amherst
             float far=(player-Factions28Page.Centre[yard]).sqrMagnitude;
             if(far>200*200){Factions28HudHide();return;}
             if(far<60*60)factions28MapSeen[yard]=true;
-            var mood=factions28Mood[yard,Factions28Me&3];
+            var mood=factions28Mood[yard,Factions28Me];
             bool warned=(mood.state==Faction28State.First||mood.state==Faction28State.Last)&&
                 !Valley.Paused&&page==0&&!cleanFrame&&!window16&&!Pad16.OverMenu;
             int speaker=TalkHidden22||Valley.Paused?-1:Factions28Speaker(yard,mood);
@@ -128,7 +128,7 @@ namespace Amherst
         }
         void Factions28Prompt(int yard,Faction28Mood mood,float dt){
             // What GREET would do, as Factions28Ask answers it: nothing, a visit, or a payment.
-            var who=factions28Who[Factions28Me&3];
+            var who=factions28Who[Factions28Me];
             bool quiet=mood.state<=Faction28State.Watching||mood.state==Faction28State.Calming;
             bool open=quiet&&!who.armed&&!Factions28Inside(player,yard,0);
             int price=open&&mood.grudge>0?mood.blood?500:60<<Mathf.Min(mood.grudge-1,2):0;
@@ -191,7 +191,7 @@ namespace Amherst
         static readonly Color[] factions28MapColours={new Color(.27f,.72f,.70f),new Color(.87f,.84f,.74f)};
         static readonly Color factions28MapRed=new Color(1,.33f,.27f);
         internal bool Factions28Known(int yard)=>(factions28MapSeen[yard]||factions28Seen[yard])&&!Valley.Failed("factions28");   // seen: saved
-        internal Color Factions28Colour(int yard)=>factions28Mood[yard,Factions28Me&3]?.state==Faction28State.Hostile?
+        internal Color Factions28Colour(int yard)=>factions28Mood[yard,Factions28Me]?.state==Faction28State.Hostile?
             factions28MapRed:factions28MapColours[yard];
         // Corner k (0 to 3, around) of a yard's rectangle.
         internal static Vector2 Factions28Corner(int yard,int k)=>Factions28Page.Centre[yard]+

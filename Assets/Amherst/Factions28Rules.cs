@@ -47,7 +47,7 @@ namespace Amherst
                 inFor=outFor=lost=fight=moved=chased=bikeFor=0;hitAt=leftAt=start1=start2=-999;
             }
         }
-        readonly Faction28Case[,] factions28Case=new Faction28Case[2,4];
+        readonly Faction28Case[,] factions28Case=new Faction28Case[2,Factions28Seats];
         readonly bool[] factions28Open=new bool[2],factions28Seen=new bool[2];   // seen: the player has been there (the map)
         readonly int[] factions28Want=new int[2],factions28Dead=new int[2];
         float factions28Played;
@@ -61,7 +61,7 @@ namespace Amherst
 
         void Factions28Muster(){
             factions28Fresh[0]=factions28Fresh[1]=true;factions28Counted=false;
-            for(int y=0;y<2;y++)for(int p=0;p<4;p++)factions28Case[y,p]=new Faction28Case();
+            for(int y=0;y<2;y++)for(int p=0;p<Factions28Seats;p++)factions28Case[y,p]=new Faction28Case();
             for(int i=0;i<factions28Members.Length;i++){
                 var m=factions28Members[i];m.yard=i/6;m.health=Factions28Health;m.harm=0;m.target=-1;
                 m.present=m.dead=m.down=m.outOfFight=m.seated=m.onFoot=false;m.arm=Faction28Arm.None;m.role=Faction28Role.None;
@@ -119,7 +119,7 @@ namespace Amherst
             factions28Counted=true;
             for(int y=0;y<2;y++){
                 bool heated=false;
-                for(int p=0;p<4;p++){var s=factions28Mood[y,p].state;heated|=s>=Faction28State.First&&s<=Faction28State.Searching;}
+                for(int p=0;p<Factions28Seats;p++){var s=factions28Mood[y,p].state;heated|=s>=Faction28State.First&&s<=Faction28State.Searching;}
                 bool broken=false;Factions28Broken(y,ref broken);
                 if(broken){factions28Open[y]=false;factions28Want[y]=0;continue;}
                 bool hours=Factions28Hours(y,factions28RuleHour);
@@ -142,7 +142,7 @@ namespace Amherst
             factions28Played+=dt;
             Factions28Calendar();
             Factions28Opening();
-            for(int y=0;y<2;y++)for(int p=0;p<4;p++)Factions28Judge(y,p,dt);
+            for(int y=0;y<2;y++)for(int p=0;p<Factions28Seats;p++)Factions28Judge(y,p,dt);
         }
         static bool Factions28Able(Faction28Member m)=>m.present&&!m.dead&&!m.down&&!m.outOfFight;
         bool Factions28Sighted(int yard,Vector2 p,float range){
@@ -374,7 +374,7 @@ namespace Amherst
         // ------------------------------------------------------------ from outside
         // The only way in from outside. attack: hostile at once. Else straight to the last warning.
         void Factions28Provoke(int yard,int who,bool attack,byte reason){
-            if((uint)yard>1||(uint)who>3)return;
+            if((uint)yard>1||(uint)who>=Factions28Seats)return;
             var m=factions28Mood[yard,who];var c=factions28Case[yard,who];var w=factions28Who[who];
             bool anyone=false;
             for(int i=yard*6;i<yard*6+6;i++)anyone|=factions28Members[i].present&&!factions28Members[i].dead;
@@ -401,7 +401,7 @@ namespace Amherst
         }
         // The fight part: two thirds are out (playerDown false), or the gang has knocked the player out. It says so.
         void Factions28FightOver(int yard,int who,bool playerDown){
-            if((uint)yard>1||(uint)who>3)return;
+            if((uint)yard>1||(uint)who>=Factions28Seats)return;
             var m=factions28Mood[yard,who];var c=factions28Case[yard,who];
             if(playerDown){
                 m.peace=Factions28PeaceFor;
@@ -413,7 +413,7 @@ namespace Amherst
             if(m.state!=Faction28State.Unaware)Factions28End(yard,who,null);
         }
         void Factions28Knocked(int member,int who,bool killed){
-            if((uint)member>11||(uint)who>3)return;
+            if((uint)member>11||(uint)who>=Factions28Seats)return;
             var g=factions28Members[member];int yard=g.yard,bit=1<<(member%6);
             var m=factions28Mood[yard,who];var c=factions28Case[yard,who];
             g.outOfFight=true;

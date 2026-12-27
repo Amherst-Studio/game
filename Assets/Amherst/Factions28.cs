@@ -16,6 +16,8 @@ namespace Amherst
         enum Faction28Hit:byte{Fist,ThirdFist,Bat,Knife,Bullet,Head,Car,Bump,Miss}
         enum Faction28Role:byte{None,Attack,Wait,Pistol,Cover,Warn,Line,Search,Leave}
         enum Faction28Arm:byte{None,Bat,Pistol}
+        // Seats: 0 the host, 1-3 its guests, 1-4 on a dedicated server.
+        const int Factions28Seats=Net16.Net16Session.MaxPeers;
 
         sealed class Faction28Who {                 // one player. Fight and co-op fill it before each rules step
             public bool here,foot,armed,busy,held,down,outward,leavingCar,braking,chased,immune;
@@ -38,13 +40,13 @@ namespace Amherst
         sealed class Faction28Bike { public Vector2 map;public float yaw,fall;public bool fallen; }
 
         // Factions28Start makes every element, before any tick. P2 and P3 change the fields and never replace an element.
-        readonly Faction28Who[] factions28Who=new Faction28Who[4];            // 0 host, 1-3 guests
-        readonly Faction28Mood[,] factions28Mood=new Faction28Mood[2,4];
+        readonly Faction28Who[] factions28Who=new Faction28Who[Factions28Seats];       // by seat
+        readonly Faction28Mood[,] factions28Mood=new Faction28Mood[2,Factions28Seats];
         readonly Faction28Member[] factions28Members=new Faction28Member[12];
         readonly Faction28Bike[] factions28Bikes=new Faction28Bike[4];
         bool Factions28Host=>!coop16Client;                                    // rules run only here
         bool Factions28Member(Folk f)=>f.alive&&f.faction28!=0;
-        int Factions28Me=>coop16Client?Coop16Me:0;                             // own number in factions28Who
+        int Factions28Me=>coop16Client&&(uint)Coop16Me<Factions28Seats?Coop16Me:0;   // own number in factions28Who
         int Factions28Bodies{get{                                              // members with a slot here
             int n=0;
             foreach(var m in factions28Members)if(m!=null&&m.slot>=0)n++;
@@ -128,7 +130,7 @@ namespace Amherst
                 if(Factions28Off)return;
                 Factions28Lying(dt);
                 Factions28Flesh(dt);
-                var me=factions28Who[Factions28Me&3];
+                var me=factions28Who[Factions28Me];
                 if(me.here)for(int y=0;y<2;y++)if((me.map-factions28Centre[y]).sqrMagnitude<60*60)factions28Seen[y]=true;
             }catch(System.Exception e){Factions28Fault(e);}
         }
@@ -149,7 +151,7 @@ namespace Amherst
         void Factions28Teleported(){
             Factions28NetReset();Factions28FightReset();Factions28LooksReset();Factions28YardReset();Factions28HudReset();
             if(Factions28Off)return;
-            int me=Factions28Me&3;
+            int me=Factions28Me;
             for(int y=0;y<2;y++){
                 Factions28Quiet(y,me);factions28Case[y,me].Forget();factions28Stale[y]=true;
                 factions28Mood[y,me].welcome=0;factions28Mood[y,me].visits=0;
@@ -175,7 +177,7 @@ namespace Amherst
         bool Factions28Solid(Vector2 p,int yard){
             if(Factions28Bars(p,yard))return true;
             if(!coop16ServerOn&&Factions28CarAt(p,walking?parked:player,walking?parkedHeading:heading))return true;
-            if(coop16On)for(int id=1;id<4;id++){
+            if(coop16On)for(int id=1;id<Factions28Seats;id++){
                 var g=coop16Guests[id];
                 if(g==null||!g.here||!g.heard)continue;
                 if((g.flags&F16Parked)!=0&&Factions28CarAt(p,g.parkedMap,g.parkedHeading))return true;
@@ -342,7 +344,7 @@ namespace Amherst
                 foreach(var m in factions28Members)if(m!=null){m.slot=-1;m.present=false;}
                 for(int y=0;y<2;y++){
                     factions28Open[y]=false;
-                    for(int p=0;p<4;p++)if(factions28Mood[y,p]!=null)factions28Mood[y,p].state=Faction28State.Unaware;
+                    for(int p=0;p<Factions28Seats;p++)if(factions28Mood[y,p]!=null)factions28Mood[y,p].state=Faction28State.Unaware;
                 }
                 Factions28HudReset();
             }catch(System.Exception again){Debug.LogWarning("AMHERST factions28 cleanup: "+again.Message);}
