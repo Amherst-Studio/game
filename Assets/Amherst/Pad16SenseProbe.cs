@@ -48,6 +48,7 @@ namespace Amherst
         }
         IEnumerator Start(){
             for(float t=0;t<8;t+=Time.unscaledDeltaTime)yield return null;
+            Pad16.Host.pad16Probe=true;            // else test mode ignores every pad; which one is in use stays the game's own choice
             uint c=0xFFFFFFFF;foreach(char d in "123456789")c=Pad16Sense.Crc(c,(byte)d);
             Line(~c==0xCBF43926,"checksum",(~c).ToString("X8"));
             Line(Marshal.SizeOf<Sense16Report>()==InputDeviceCommand.BaseCommandSize+Sense16Report.Most,"report size",Marshal.SizeOf<Sense16Report>());
