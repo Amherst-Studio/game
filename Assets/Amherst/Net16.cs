@@ -86,6 +86,8 @@ namespace Amherst.Net16 {
         struct Allowance{public float Left;public double At;}
         Allowance searches,joins,locked,strays;
         readonly List<uint> banned=new List<uint>();
+        // The last joins that were let in: a late copy of one must not seat anybody again.
+        readonly uint[] welcomed=new uint[32];int welcomedNext;
 
         public Net16Session(INet16Link link){this.link=link;for(int i=0;i<MaxPeers;i++)Peers[i]=new Peer{Id=i};Identity=Random32();}
 
@@ -115,6 +117,7 @@ namespace Amherst.Net16 {
             Port=port;content=contentHash;myName=CleanName(name);Code=GoodCode(code)?code:NewCode();
             State=Net16State.Hosting;Reason=Net16Reason.None;MyId=0;banned.Clear();Array.Clear(wrong,0,wrong.Length);wrongAll=0;
             foreach(var p in Peers){p.who=0;p.held=0;}
+            Array.Clear(welcomed,0,welcomed.Length);welcomedNext=0;
             var me=Peers[0];me.Clear();me.Live=true;me.Name=myName;
             return true;
         }
@@ -363,10 +366,9 @@ namespace Amherst.Net16 {
             if(version!=Version){Refuse(from,theirNonce,Net16Reason.Version,version);return;}
             if(theirContent!=content){Refuse(from,theirNonce,Net16Reason.Content,version);return;}
             string name=CleanName(r.Text(NameLength));uint who=r.U32();if(!r.Ok)return;
-            if(existing!=null){
-                if(existing.Nonce==theirNonce){Welcome(existing);return;}
-                Drop(existing,Net16Reason.Left);
-            }
+            if(existing!=null&&existing.Nonce==theirNonce){Welcome(existing);return;}
+            if(Array.IndexOf(welcomed,theirNonce)>=0)return;
+            if(existing!=null)Drop(existing,Net16Reason.Left);
             // Back before we have missed them: the same game, or one started again behind the same
             // address under the same name while the old one says nothing.
             for(int i=1;i<Seats;i++){
@@ -383,6 +385,7 @@ namespace Amherst.Net16 {
             if(seat==0){Refuse(from,theirNonce,Net16Reason.Full,version);return;}
             foreach(var other in Peers)if(other.who==who)other.who=0;     // one seat to a player: the last one
             var p=Peers[seat];p.Clear();p.Live=true;p.Address=from;p.Name=name;p.Nonce=theirNonce;p.Token=Random32();p.Heard=Now;p.Sent=-10;p.refill=Now;p.who=who;p.held=0;
+            welcomed[welcomedNext++%welcomed.Length]=theirNonce;
             Welcome(p);Joined?.Invoke(seat);
         }
 
