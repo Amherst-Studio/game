@@ -72,7 +72,7 @@ namespace Amherst
             }
         }
         internal void Events16UndoTurn(float dt){
-            if(walking&&!inspecting)heading-=dt*2;
+            if(walking&&!inspecting&&!Swim21Swimming)heading-=dt*2;
         }
 
         internal sealed class Events16Rig
