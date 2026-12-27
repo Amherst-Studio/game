@@ -17,6 +17,7 @@ namespace Amherst
         bool folk9Turning;
         readonly Folk9Fade folk9Fade=new Folk9Fade();
         Vector2 walk23Lean,walk23LeanSpeed,walk23Was;
+        float walk23Sink,walk23SinkSpeed;
         enum Step20{Rest,Start,Move,Stop}
         Step20 step20;
         Folk9Clip step20Clip;
@@ -80,8 +81,8 @@ namespace Amherst
                     // The first step is the clip's; then its strides turn into those of the walk itself, foot for foot.
                     float feet=folk9Gait.phase,whole=step20Clip.StrideAt(0);
                     into=Mathf.SmoothStep(0,1,Mathf.InverseLerp(whole+Walk23In,whole+Walk23Out,feet));
-                    float own=step20Clip.StrideAt(step20Clip.PhaseAt(step20Clip.Travelled(step20Phase)+metres/size))-step20Clip.StrideAt(step20Phase);
-                    feet+=Mathf.Lerp(Mathf.Max(0,own),metres/whole23,into);
+                    float own=Mathf.Min(step20Clip.PhaseAt(step20Clip.Travelled(step20Phase)+metres/size),step20Phase+Walk23Rush*folk9Dt/step20Clip.length);
+                    feet+=Mathf.Lerp(Mathf.Max(0,step20Clip.StrideAt(own)-step20Clip.StrideAt(step20Phase)),metres/whole23,into);
                     folk9Gait.phase=feet;step20Phase=Mathf.Max(step20Phase,step20Clip.PhaseOfStride(feet));
                     if(!wants){
                         if(Step20Left(actual)/size<=Step20Room)Step20Brake(set,feet,Step20Left(actual)/size);
@@ -95,12 +96,13 @@ namespace Amherst
                     break;
                 case Step20.Stop:
                     step20Metres+=metres/size;
-                    if(actual>.05f)step20Phase=Mathf.Max(step20Phase,step20Clip.PhaseAt(step20Metres));
-                    else step20Phase+=folk9Dt/step20Clip.length;
+                    float beat=folk9Dt/step20Clip.length;
+                    if(actual>.05f)step20Phase+=Mathf.Clamp(step20Clip.PhaseAt(step20Metres)-step20Phase,beat*.4f,beat*Walk23Rush);
+                    else step20Phase+=beat;
                     if(wants&&actual>.1f){
                         if(actual>1){folk9Gait.phase=Mathf.Repeat(step20Clip.StrideAt(step20Phase),60);Step20Go(Step20.Move,null);}
                         else Walk23Go(set,fast,rig);
-                    }else if(step20Phase>=.97f)Step20Go(Step20.Rest,null);
+                    }else if(step20Phase>=.97f&&actual<.05f)Step20Go(Step20.Rest,null);
                     break;
             }
             var pose=folk9Me;pose.Begin();
@@ -133,7 +135,8 @@ namespace Amherst
         }
         void Walk23Go(Folk9Library.Set set,bool fast,CastRig rig){
             Step20Go(Step20.Start,Walk23Start(set,fast?"run_start":"walk_start",rig,walker.forward));
-            folk9Gait.phase=step20Clip.StrideAt(0);
+            // Not from its first moment: the weight is still being gathered there, and the body is off already.
+            step20Phase=step20Clip.PhaseAt(.012f);folk9Gait.phase=step20Clip.StrideAt(step20Phase);
         }
         // The trunk leans into a start and a bend and back in a stop, a little late, as weight does.
         void Walk23Lean(CastRig rig,float dt){
@@ -150,8 +153,16 @@ namespace Amherst
         }
         // Epic's stops cover less than half a metre: until then the running legs carry the braking.
         const float Step20Room=.5f;
-        // Metres until standing, at the rate the mover brakes.
-        static float Step20Left(float speed)=>speed*speed/(2*Move10Brake(speed));
+        // Metres until standing, at the rate the mover brakes (Move10Brake): evenly at a walk and at a run, ever harder in between.
+        static float Step20Left(float speed){
+            const float walk=M10WalkSpeed,run=M10JogSpeed,slow=5,hard=9,k=(hard-slow)/(run-walk);
+            float metres=0;
+            if(speed>run){metres=(speed*speed-run*run)/(2*hard);speed=run;}
+            if(speed>walk){metres+=(speed-walk)/k-(slow-k*walk)/(k*k)*Mathf.Log((slow+k*(speed-walk))/slow);speed=walk;}
+            return metres+speed*speed/(2*slow);
+        }
+        // How far a start or stop may run ahead of its own pace to keep up with the ground.
+        const float Walk23Rush=1.6f;
         // Standing with the view swung well behind: step round to face it.
         void Folk9Turn(float dt){
             if(pace>0||inspecting||floor!=null){folk9Turning=false;folk9TurnWait=0;return;}
@@ -169,7 +180,7 @@ namespace Amherst
             bool down=(folk9Gait.contact&(left?1:2))!=0;
             ref Folk9Foot foot=ref left?ref folk9Left:ref folk9Right;
             bool other=left?folk9Right.Stepping:folk9Left.Stepping;
-            var move=foot.Solve(ankle,toe,ankle.y-side.heelHeight-baseY,toe.y-side.toeHeight-baseY,down,
+            var move=foot.Solve(ankle,toe,ankle.y-side.heelHeight-baseY,toe.y-side.toeHeight-baseY,Vector3.Dot(ankle-side.thigh.position,walker.forward),down,
                 folk9Gait.move>.5f?.24f:.12f,!other,folk9Dt);
             lift=foot.lift;side.planted=foot.Planted;
             return move;

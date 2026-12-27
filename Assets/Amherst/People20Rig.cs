@@ -61,7 +61,9 @@ namespace Amherst
                 Port port;
                 if(at<0){
                     port=new Port{clip=layer.clip,play=AnimationClipPlayable.Create(graph,layer.clip.clip)};
-                    port.play.SetApplyFootIK(true);
+                    // Unity's foot goals bend the knees by 6 to 12 degrees more than the walker's were. Walks and runs do without:
+                    // the game puts their shoes on the ground itself (Folk9Foot).
+                    port.play.SetApplyFootIK(layer.clip.cycle<=0);
                     at=ports.Count;ports.Add(port);
                     mixer.AddInput(port.play,0,0);
                 }else port=ports[at];

@@ -21,7 +21,7 @@ namespace Amherst
             public Folk9Gait gait;
             public Folk9Foot left,right;
             public Folk9Clip idle,was;
-            public float blend=1,clock;
+            public float blend=1,clock,sink,sinkSpeed;
             public int user=-1;
         }
         Folk9State[] folk9States;
@@ -212,24 +212,28 @@ namespace Amherst
             }
             if(weight>0)rig.head.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*rig.head.rotation;
             float limit=s.gait.move>.5f?.24f:.12f;
-            byte down=s.gait.contact;
-            var a=Folk9Shoe(rig.left,ref s.left,(down&1)!=0,!s.right.Stepping,limit,at.y,f.scale,dt);
-            var b=Folk9Shoe(rig.right,ref s.right,(down&2)!=0,!s.left.Stepping,limit,at.y,f.scale,dt);
+            byte down=s.gait.contact;float put=0;
+            var a=Folk9Shoe(rig.left,ref s.left,(down&1)!=0,!s.right.Stepping,forward,limit,at.y,f.scale,dt,ref put);
+            var b=Folk9Shoe(rig.right,ref s.right,(down&2)!=0,!s.left.Stepping,forward,limit,at.y,f.scale,dt,ref put);
+            s.sink=Folk9Foot.Sink(s.sink,ref s.sinkSpeed,put,dt);
+            rig.pelvis.position+=Vector3.down*s.sink;
             rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,a),Folk9Drop(rig.right,b));
             Folk9Leg(rig.left,a,right,forward);Folk9Leg(rig.right,b,right,forward);
         }
-        Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,float limit,float baseHeight,float scale,float dt){
+        Vector3 Folk9Shoe(BodySide side,ref Folk9Foot foot,bool down,bool mayStep,Vector3 forward,float limit,float baseHeight,float scale,float dt,ref float put){
             Vector3 ankle=side.ankle.position,toe=side.toe.position;
             float heelClear=ankle.y-side.heelHeight*scale-baseHeight,toeClear=toe.y-side.toeHeight*scale-baseHeight;
-            var move=foot.Solve(ankle,toe,heelClear,toeClear,down,limit,mayStep,dt);
+            var move=foot.Solve(ankle,toe,heelClear,toeClear,Vector3.Dot(ankle-side.thigh.position,forward),down,limit,mayStep,dt);
             var goal=ankle+move;
             var p=new Vector2(goal.x,-goal.z);
             float surface=folkWalks.Kind(p)==FolkWalks.None?baseHeight:data.Height(p)+folkWalks.Lift(p)+.004f;
             float clear=Mathf.Min(heelClear,toeClear);
             float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clear));
-            goal.y+=Mathf.Clamp(surface-baseHeight,-.17f,.17f)*stance+foot.lift;
+            goal.y+=Mathf.Clamp(foot.Ground(surface,dt)-baseHeight,-.17f,.17f)*stance+foot.lift;
             // Flat on the ground while the clip has it down.
-            goal.y-=clear<0?clear:Folk9Foot.Settle(clear,foot.Grip);
+            float settle=clear<0?0:Folk9Foot.Settle(clear,foot.Grip);
+            put=Mathf.Max(put,settle);
+            goal.y-=clear<0?clear:settle;
             return goal;
         }
         // How far the hips must come down for a leg to reach its spot.
@@ -239,7 +243,7 @@ namespace Amherst
             Vector3 line=hip-goal;
             float flat=line.x*line.x+line.z*line.z,far=Mathf.Sqrt(flat+line.y*line.y);
             // They give a little before the leg is straight: at full stretch the last centimetre snaps the knee by 20 degrees.
-            float from=leg*.988f,give=leg*.009f;
+            float from=leg*.988f,give=leg*.0108f;
             if(far<=from)return 0;
             leg=from+give*(1-Mathf.Exp((from-far)/give));
             return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,.11f);

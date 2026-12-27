@@ -261,7 +261,7 @@ namespace Amherst {
         readonly struct FootTarget {
             public readonly Vector3 goal;
             public readonly Quaternion rotation;
-            public readonly float bodyRise;
+            public readonly float bodyRise,settle;
             public FootTarget(Homecoming game,BodySide side){
                 Vector3 a=side.ankle.position,b=side.toe.position;
                 float baseY=game.walker.position.y;
@@ -275,7 +275,7 @@ namespace Amherst {
                 float clearance=Mathf.Min(a.y-side.heelHeight,b.y-side.toeHeight)-baseY;
                 float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clearance));
                 // A shoe the clip has down is put right down.
-                float settle=clearance>0?Folk9Foot.Settle(clearance,game.Folk9Grip(side)):0;
+                settle=clearance>0?Folk9Foot.Settle(clearance,game.Folk9Grip(side)):0;
                 a.y-=settle;b.y-=settle;clearance-=settle;
                 float incline=toeFloor-floor;
                 Quaternion tilt=Quaternion.identity;
@@ -314,7 +314,9 @@ namespace Amherst {
             float low=Mathf.Min(left.bodyRise,right.bodyRise);
             float high=Mathf.Max(left.bodyRise,right.bodyRise);
             float rise=Mathf.Clamp((low+high)*.39f,-.155f,.155f);
+            walk23Sink=Folk9Foot.Sink(walk23Sink,ref walk23SinkSpeed,Mathf.Max(left.settle,right.settle),dt);
             rig.body.position+=Vector3.up*rise;
+            rig.pelvis.position+=Vector3.down*walk23Sink;
             rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,left.goal),Folk9Drop(rig.right,right.goal));
             SetFoot(rig.left,left);SetFoot(rig.right,right);FootHooks(rig);
         }

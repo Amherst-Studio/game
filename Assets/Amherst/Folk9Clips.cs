@@ -241,10 +241,22 @@ namespace Amherst
         // How far down to put a shoe that the clip carries 'clear' above the ground: the soles of the people who
         // made the clips were other ones. Without a step in it, a shoe never drops or jumps.
         public static float Settle(float clear,float grip)=>clear*grip*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.035f,.09f,clear)));
-        public void Clear(){locked=false;step=air=0;offset=default;lift=0;}
+        // The hips come down with the shoe that is put down, all but what stretches the leg a little.
+        // Left up where the clip has them, the standing leg ran out of length: a stiff knee through half of every step.
+        public static float Sink(float now,ref float speed,float settle,float dt)=>Mathf.SmoothDamp(now,Mathf.Max(0,settle-.014f),ref speed,.07f,1,Mathf.Max(dt,1e-4f));
+        // The height of the ground under this shoe. One that stands keeps the ground it came down on: at a kerb the spot under
+        // the ankle changes sides while the heel rolls up, and the hips fell 11 cm for three frames.
+        public float Ground(float surface,float dt){
+            if(!grounded){grounded=true;ground=under=surface;}
+            if(!Planted)under=surface;
+            return ground=Mathf.MoveTowards(ground,under,dt*1.5f);
+        }
+        float ground,under;
+        bool grounded;
+        public void Clear(){locked=grounded=false;step=air=0;offset=default;lift=0;}
         // ankle and toe: where the animation puts them (world), clearance above
-        // ground of each. Returns the flat correction to add to the leg target.
-        public Vector3 Solve(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,bool down,float limit,bool mayStep,float dt){
+        // ground of each; ahead: metres the shoe is in front of the hip. Returns the flat correction to add to the leg target.
+        public Vector3 Solve(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,float ahead,bool down,float limit,bool mayStep,float dt){
             lift=0;
             if(step>0){
                 step+=dt/.24f;
@@ -261,7 +273,8 @@ namespace Amherst
             // It stays up until the clip's own contact mark: landing it by height as well held and
             // released the shoe on alternate frames, so it shook and skimmed the ground before every step.
             air=Mathf.MoveTowards(air,down?0:1,dt/.07f);
-            lift=.03f*Mathf.SmoothStep(0,1,air);
+            // Once past the other leg it comes down again, or the heel would land on a bent knee.
+            lift=.03f*Mathf.SmoothStep(0,1,air)*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.13f,.32f,ahead)));
             if(!down){
                 locked=false;
                 float free=Mathf.InverseLerp(.004f,.03f,ground+lift);
