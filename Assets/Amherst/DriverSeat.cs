@@ -120,7 +120,7 @@ namespace Amherst {
             var ahead=new Vector3(Mathf.Sin(yawLook)*Mathf.Cos(down),-Mathf.Sin(down),Mathf.Cos(yawLook)*Mathf.Cos(down));
             // Follow the body a little; the camera itself never rolls, so the horizon stays level.
             aim=eye+(car.rotation*Quaternion.Slerp(Quaternion.identity,lean,.6f))*ahead*12;
-            fov=(touring?62:66)-(View17?5:0)+Mathf.Min(v,42)*.14f;
+            fov=(touring?62:66)-5+Mathf.Min(v,42)*.14f;
         }
         partial void CarFeelHud(){
             if(!feelReady||walking)return;
