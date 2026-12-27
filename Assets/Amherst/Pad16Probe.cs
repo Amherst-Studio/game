@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using UnityEngine.UIElements;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
@@ -285,15 +286,34 @@ namespace Amherst
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.2f);
             Pad16Line(!pad16Settings&&game.Pad16Page==3,"B leaves the controller settings first",pad16Settings?1:0,game.Pad16Page);
-            int seen=0;string first=pad16Focus.Pad16HotLabel;
-            for(int i=0;i<10;i++){
-                yield return Pad16Dpad(1,0);
-                yield return Pad16WaitSec(.12f);
-                if(pad16Focus.Pad16HotLabel!=first)seen++;
+            int seen=0;
+            if(game.I2FocusedMenuButton=="resume")seen++;
+            yield return Pad16Dpad(1,0);
+            yield return Pad16WaitSec(.12f);
+            if(game.I2FocusedMenuButton=="journal")seen++;
+            yield return Pad16Dpad(1,0);
+            yield return Pad16WaitSec(.12f);
+            if(game.I2FocusedMenuButton=="quit")seen++;
+            Pad16Line(seen==3,"Toolkit pause focus moves across all three actions",seen,3);
+            if(game.I2ProbeGraphics()){
+                Pad16Line(game.I2FocusedMenuButton=="graphics-link","graphics button takes focus",game.Pad16Page,3);
+            }
+            if(game.I2FocusedMenuButton=="graphics-link"){
+                yield return null;
+                yield return Pad16Tap(south:true);
+                yield return Pad16WaitSec(.25f);
+                Pad16Line(game.Pad16Page==Valley.PagePlay&&game.I2FocusedMenuButton=="options-first",
+                    "A opens graphics and focuses the preset",game.Pad16Page,Valley.PagePlay);
+                if(game.Pad16Page==Valley.PagePlay){
+                    yield return Pad16Tap(east:true);
+                    yield return Pad16WaitSec(.25f);
+                    Pad16Line(game.Pad16Page==3&&game.I2FocusedMenuButton=="resume",
+                        "B returns from graphics to pause",game.Pad16Page,3);
+                }
             }
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.25f);
-            Pad16Line(seen>=2&&game.Pad16Page==0,"pause focus and back",seen,game.Pad16Page);
+            Pad16Line(seen==3&&game.Pad16Page==0,"pause focus and back",seen,game.Pad16Page);
 
             yield return Pad16Menu();
             yield return Pad16WaitSec(.25f);
@@ -1038,6 +1058,13 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal string I2FocusedMenuButton=>(i2Root?.panel?.focusController.focusedElement as UnityEngine.UIElements.Button)?.name;
+        internal bool I2ProbeGraphics(){
+            if(!I2GraphicsAvailable)return false;
+            i2Root?.Q<UnityEngine.UIElements.Button>("graphics-link")?.Focus();
+            return true;
+        }
+
         internal bool Pad16Offer(){
             if(missions13==null)return false;
             for(int i=0;i<missions13HasStart.Length;i++)if(missions13HasStart[i]&&Missions13Waiting(i)){Missions13Ask(i);return true;}

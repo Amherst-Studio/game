@@ -8,7 +8,7 @@ namespace Amherst {
         static readonly int GroundCellId=Shader.PropertyToID("_GroundCell"),GroundDistId=Shader.PropertyToID("_GroundDist");
         void InitGroundLayers(){
             // Leaf mould and moss under trees in place of bare dirt (GroundMix).
-            Shader.SetGlobalFloat("_YardLitter",Valley.Off("litter")?0:1);
+            Shader.SetGlobalFloat("_YardLitter",1);
             GroundLayerTexture("_GroundAsphalt","worn_asphalt_Diffuse");
             GroundLayerTexture("_GroundAsphaltN","worn_asphalt_nor_gl");
             bool road=GroundLayerTexture("_GroundGrit","clean_asphalt","road_N");
@@ -18,15 +18,15 @@ namespace Amherst {
             Shader.SetGlobalFloat("_GrassStudy",grass?1:0);
             GroundLayerTexture("_GroundSoil","forest_ground_04","Grass_Soil_A_Albedo");
             GroundLayerTexture("_GroundConcrete","CampusConcrete");
-            Shader.SetGlobalFloat("_EdgeSoft",EdgeClean.On?1:0);
+            Shader.SetGlobalFloat("_EdgeSoft",1);
             // The page now holds only macro and meso colour.
             groundMix.SetFloat("_Layered",1);
             Debug.Log("AMHERST groundlayers ready: 7 textures");
-            Shader.SetGlobalFloat("_Seam13Old",Valley.Has("-noseam13")?1:0);
         }
         static bool GroundLayerTexture(string name,string resource,string pack=null){
             var replacement=pack==null?null:Store22.Load<Texture2D>(pack);
             var texture=replacement!=null?replacement:Resources.Load<Texture2D>(resource);
+            if(!texture){Debug.LogError($"AMHERST missing ground texture {resource}");return false;}
             texture.wrapMode=TextureWrapMode.Repeat;texture.filterMode=FilterMode.Trilinear;
             texture.anisoLevel=4;
             Shader.SetGlobalTexture(name,texture);
