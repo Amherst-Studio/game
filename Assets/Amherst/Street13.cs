@@ -107,7 +107,7 @@ namespace Amherst
             Rage27Tick(dt);
             // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
             if(aboard14){
-                if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();}
+                if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();Guns27Clear();}
                 Coop28ChaseWhileAboard(dt);
                 street13WasWalking=false;return;
             }

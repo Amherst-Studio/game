@@ -138,6 +138,7 @@ namespace Amherst
         // ------------------------------------------------------------ each frame, after the bodies are posed
         void Guns27Draw(float dt){
             if(guns27Light!=null&&guns27Light.enabled&&(guns27FlashLeft-=dt)<=0)guns27Light.enabled=false;
+            if(!Guns27Live){guns27Props.Finish();return;}
             for(int i=0;i<Guns27Marks;i++){
                 if(guns27Mark[i].w<=0)continue;
                 guns27Mark[i].w-=dt;
