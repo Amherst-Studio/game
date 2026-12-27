@@ -8,7 +8,6 @@ using UnityEngine.Rendering.Universal;
 // Graphics options: presets, the parts they switch, saving, the first choice by graphics card.
 //   -gfx low|medium|high|ultra    a preset for one run (nothing is saved)
 //   -gfxSet upscaler=unity.stp,mode=2,gi=1    single options on top of it
-//   -gfxTune key=v,key=v          tuning for systems that still use G15
 namespace Amherst
 {
     [Serializable] sealed class Gfx15Options
@@ -25,19 +24,6 @@ namespace Amherst
         public int sync=1,limit;        // sync: 0 off, 1 the game's own pacing, 2 every refresh. limit: frames per second, 0 none
         public Gfx15Options Copy()=>(Gfx15Options)MemberwiseClone();
     }
-    static class G15
-    {
-        static readonly Dictionary<string,float> set=new Dictionary<string,float>();
-        public static float Get(string key,float standard)=>set.Count>0&&set.TryGetValue(key,out float v)?v:standard;
-        public static float Set(string key,float v){float old=Get(key,float.NaN);if(float.IsNaN(v))set.Remove(key);else set[key]=v;return old;}
-        public static void Read(string list){
-            if(string.IsNullOrEmpty(list))return;
-            foreach(var item in list.Split(',')){
-                var pair=item.Split('=');
-                if(pair.Length==2&&float.TryParse(pair[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float v))set[pair[0].Trim()]=v;
-            }
-        }
-    }
     public sealed partial class Homecoming
     {
         static string Gfx15Word(string flag){
@@ -46,7 +32,7 @@ namespace Amherst
             return at>=0&&at+1<line.Length?line[at+1]:null;
         }
 
-        // Changes one thing by name and returns what it was. Used by the bench and by -gfxTune.
+        // Changes one thing by name and returns what it was. Used by the bench and by -gfxSet.
         float Gfx15Key(string key,float v){
             float old;
             int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
@@ -81,8 +67,6 @@ namespace Amherst
                 case "taa":return Turn(ref gfx15.aa,Mathf.Clamp((int)v,0,Gfx15AA.Length-1));
                 case "quality":old=Valley.Quality;Valley.Quality=v;return old;
             }
-            // Set a remaining G15 parameter by name.
-            if(key.StartsWith("@",StringComparison.Ordinal)){old=G15.Set(key.Substring(1),v);Gfx15Apply();return old;}
             Debug.LogWarning("AMHERST gfx: no key "+key);
             return v;
         }
@@ -96,7 +80,6 @@ namespace Amherst
 
         void Gfx15PlayStart(){
             if(Valley.Headless||lens==null)return;
-            G15.Read(Gfx15Word("-gfxTune"));
             gfx15Asset=GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if(!gfx15Asset||!lensData)return;
             Gfx15FindUpscalers();
