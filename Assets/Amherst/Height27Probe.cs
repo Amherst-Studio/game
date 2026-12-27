@@ -16,6 +16,7 @@ namespace Amherst
         const float Height27Men=1.78f,Height27Women=1.65f,Height27Mean=.015f,Height27Least=1.50f,Height27Most=1.98f;
         const int Height27People=500;
         int height27Fails;
+        float[] height27Made;
         string height27Folder;
         readonly List<Vector3> height27Points=new List<Vector3>(60000);
         Mesh height27Mesh;
@@ -112,7 +113,7 @@ namespace Amherst
         // The crown of each townsperson's body as made, from the lowest point of the shoes.
         void Height27Crowd(){
             var people=people20.source.people;
-            var made=new float[people.Length];
+            var made=height27Made=new float[people.Length];
             for(int i=0;i<people.Length;i++){
                 var body=Instantiate(people[i].prefab,new Vector3(0,-500,0),Quaternion.identity);
                 Height27Span(body.transform,out var top,out var bottom);
@@ -183,7 +184,7 @@ namespace Amherst
             castTaps.Add(Key.B);yield return null;castTaps.Remove(Key.B);
             yield return Settle(10);
         }
-        float Height27Tall(int rig)=>1;
+        float Height27Tall(int rig)=>Stature27.Of(people20.source.people[rig].name);
         IEnumerator Height27Pictures(){
             yield return Height27OnFoot();
             // Beside two townsmen and a townswoman, each at the crowd's middle size.
@@ -204,6 +205,16 @@ namespace Amherst
             folkTarget=shown;
             var front=player+ahead*5.2f+right*.45f;
             yield return Height27Look("beside-townspeople",data.World(front,1.25f),data.World(player+right*.45f,.95f),40);
+            // As the game stands them, against the body as made.
+            var end=new WaitForEndOfFrame();
+            yield return end;
+            for(int k=0;k<shown;k++){
+                var f=folks[k];
+                if(!f.alive||f.near<0)continue;
+                Height27Span(folkPool[f.near].body,out var top,out var bottom);
+                float ground=data.Height(f.map)+folkWalks.Lift(f.map);
+                Debug.Log(Height27F($"AMHERST height27 standing {people[f.rig].name}: {top.y-ground:F3} m, soles {bottom.y-ground:F3}, made times scale {height27Made[f.rig]*f.scale:F3}"));
+            }
             FolkClear();folkTarget=0;
             // Beside the car: door handle and roof.
             var at=player+right*1.7f;

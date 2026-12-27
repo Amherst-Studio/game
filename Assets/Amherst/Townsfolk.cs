@@ -316,6 +316,7 @@ namespace Amherst
                 }
                 StreetDress(f);
             }
+            float stands=Stature27.Of(people20.source.people[f.rig].name);f.scale*=stands;f.wide*=stands;
             return f;
         }
 

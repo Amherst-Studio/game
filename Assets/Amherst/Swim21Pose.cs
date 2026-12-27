@@ -35,7 +35,7 @@ namespace Amherst
             rig.body.RotateAround(rig.pelvis.position,R,pitch);
             float hip=Mathf.Lerp(swim21Surf-.44f,swim21Surf-.14f,prone)-swim21Dive+Mathf.Sin(m10Time*2.1f)*.025f*(1-prone);
             hip=Mathf.Max(hip,m10Y+.22f);
-            float stand=walker.position.y+.94f*body.ratio;
+            float stand=walker.position.y+.94f*body.ratio*Stature27.Worn(body.rig);
             swim21Lift=(hip-stand)*enter;
             Move10Pelvis(rig,new Vector3(walker.position.x,stand+swim21Lift,walker.position.z));
 
@@ -43,7 +43,7 @@ namespace Amherst
             rig.spine.rotation=Quaternion.AngleAxis(roll,along)*rig.spine.rotation;
             rig.head.rotation=Quaternion.AngleAxis(-pitch*.68f,R)*Quaternion.AngleAxis(-roll*.7f,along)*rig.head.rotation;
 
-            float size=body.ratio;
+            float size=body.ratio*Stature27.Worn(body.rig);
             for(int i=0;i<2;i++){
                 var side=i==0?rig.left:rig.right;
                 float sign=side.sign,cycle=swim21Phase+(sign>0?Mathf.PI:0);

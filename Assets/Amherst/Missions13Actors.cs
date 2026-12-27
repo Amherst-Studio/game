@@ -198,7 +198,7 @@ namespace Amherst
             body.clock+=dt;
             body.move=Mathf.MoveTowards(body.move,speed>.15f?1:0,dt*3);
             var walk=body.clips["walk_neutral"];
-            float stride=Mathf.Max(.5f,walk.cycle*body.skeleton.ratio);
+            float stride=Mathf.Max(.5f,walk.cycle*body.skeleton.ratio*Stature27.Worn(body.skeleton.rig));
             body.phase+=speed*dt/stride;
             var rest=body.clips[talking?"gestic_talk_neutral_01":"idle_neutral_01"];
             var pose=missions13Pose;pose.Begin();

@@ -197,7 +197,7 @@ namespace Amherst
             slot.move=Mathf.MoveTowards(slot.move,speed>.15f?1:0,dt*3);
             var walk=slot.clips["walk_neutral"];
             var run=slot.clips["run_neutral"];
-            float stride=Mathf.Max(.5f,(speed>2.3f?run.cycle:walk.cycle)*slot.skeleton.ratio);
+            float stride=Mathf.Max(.5f,(speed>2.3f?run.cycle:walk.cycle)*slot.skeleton.ratio*Stature27.Worn(slot.skeleton.rig));
             slot.phase+=speed*dt/stride;
             var rest=slot.clips["idle_neutral_01"];
             var pose=events16CastPose;pose.Begin();

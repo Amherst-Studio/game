@@ -55,7 +55,7 @@ namespace Amherst
             folk9Dt=snap?0:dt;
             float metres=0;
             if(folk9Dt>0){metres=folk9Metres;folk9Metres=0;}
-            float actual=folk9Dt>0?metres/folk9Dt:pace*folk9Gait.speed,size=body.ratio;
+            float actual=folk9Dt>0?metres/folk9Dt:pace*folk9Gait.speed,size=body.ratio*Stature27.Worn(body.rig);
             bool wants=Move10Active?m10InDir.sqrMagnitude>.01f:actual>.2f;
             bool fast=actual>2.4f||Move10Active&&wants&&(m10InRun||m10InJog);
             folk9Clock+=folk9Dt;step20Rest+=folk9Dt;

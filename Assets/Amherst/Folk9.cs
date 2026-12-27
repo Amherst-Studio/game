@@ -58,7 +58,7 @@ namespace Amherst
             folk9States=new Folk9State[folkPool.Length];
             for(int i=0;i<folkPool.Length;i++){
                 int rig=i/folkRigsPerPerson;
-                var person=folkPool[i]=new CastRig(folk9Prefabs[rig],folkRoot,i);
+                var person=folkPool[i]=new CastRig(folk9Prefabs[rig],folkRoot,i,true);
                 folkSkins[i]=person.person.skin;
                 folkPoolUser[i]=-1;folkPoolLook[i]=-1;
                 folk9States[i]=new Folk9State{body=new Folk9Body(folk9Library,folk9Female[rig],person.body,person.named)};

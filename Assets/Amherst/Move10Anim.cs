@@ -122,8 +122,8 @@ namespace Amherst
             rig.body.localPosition=Vector3.zero;
             rig.body.position+=U*rise;
             Swim21Carry(rig,dt);
-            if(m10State==M10.Mantle||m10State==M10.Vault&&m10Over)Move10Climbing(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Vault?t*1.2f:t);
-            else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Hang?1:t);
+            if(m10State==M10.Mantle||m10State==M10.Vault&&m10Over)Move10Climbing(rig,O,F,R,U,.94f*body.ratio*Stature27.Worn(body.rig),m10State==M10.Vault?t*1.2f:t);
+            else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio*Stature27.Worn(body.rig),m10State==M10.Hang?1:t);
             Move10Ease(body,key,seconds,dt);
             return true;
         }

@@ -84,10 +84,11 @@ namespace Amherst {
             public readonly Dictionary<string,Transform> named=new Dictionary<string,Transform>();
             public readonly BodySide left,right;
             public readonly People20Rig person;
-            public CastRig(GameObject prefab,Transform store,int id){
+            public CastRig(GameObject prefab,Transform store,int id,bool crowd=false){
                 body=UnityEngine.Object.Instantiate(prefab,store,false).transform;
                 body.gameObject.SetActive(false);
                 person=body.GetComponent<People20Rig>();
+                if(!crowd)Stature27.Fit(person,prefab.name);
                 person.Name(named);
                 pelvis=named["Bip01 Pelvis"];head=named["Bip01 Head"];spine=named["Bip01 Spine1"];
                 glance=Mathf.Abs(id)*2%glances.Length;blink=Mathf.Abs(id)%blinkGaps.Length;blinkTime=2.27f+blink*.85f;posture=id*2.1f;
@@ -384,7 +385,7 @@ namespace Amherst {
         Transform TravelerBone(string name)=>activePerson.named[name];
         Vector3 TravelerGrip(bool left)=>left?leftGrip:rightGrip;
         // From the head joint to the top of the hair.
-        float TravelerCrown=>(traveler==1?.202f:traveler==2?.228f:.239f*Stature27.HeroImport)*driver.localScale.y;
+        float TravelerCrown=>(traveler==1?.202f:traveler==2?.228f:.239f*Stature27.HeroImport)*Stature27.Worn(activePerson.person)*driver.localScale.y;
         float TravelerHeadroom(){
             float crown=car.InverseTransformPoint(activePerson.head.position).y+TravelerCrown;
             return (Taken18?Body18.roofInside:touring?1.14f:1.023f)-crown;
