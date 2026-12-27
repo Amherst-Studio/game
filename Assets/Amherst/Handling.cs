@@ -76,6 +76,8 @@ namespace Amherst
         // blacktop. Resolve coarse verge samples against the actual paved
         // triangles. Off that patch, retain the original surface rule.
         bool LooseGround(Vector2 p,Color32 c){
+            var tile=town.Tile(p);
+            if(tile!=null&&RuralGround.IsLoose(tile,p-WorldData.Origin(tile.cell)))return true;
             if(c.a==2||!(c.g>c.b*1.35f||c.r>c.b*1.46f))return false;
             if(p.x>=134.5f&&p.x<137.5f&&p.y>=-472.5f&&p.y< -466.5f){
                 float lift=town.WalkLift(p);
@@ -145,11 +147,63 @@ namespace Amherst
         float p1Along;
         bool p1Driving,p1Idle;
 
+        // The survey ends on four straight lines. Give notice before a
+        // crossing and return along the actual approach, without an impact.
+        Vector2 valleyReturn;
+        bool valleyEntry, valleyOnFoot, valleyNotice;
+        static float ValleyMargin(Vector2 p)=>Mathf.Min(Mathf.Min(p.x+10245,20995-p.x),Mathf.Min(p.y+8390,13095-p.y));
+        bool ValleyExit(Vector2 p){
+            float margin=ValleyMargin(p);
+            if(margin>105){valleyEntry=valleyNotice=false;return false;}
+            if(valleyOnFoot!=walking||(valleyReturn-p).sqrMagnitude>140*140)valleyEntry=false;
+            if(margin>25&&(!valleyEntry||margin>60)&&floor==null&&!town.Blocked(p,walking?.3f:1.1f)){
+                valleyReturn=p;valleyEntry=true;valleyOnFoot=walking;
+            }
+            if(margin<60&&!valleyNotice){
+                Tell("Leaving the mapped valley    /    Turn back or return automatically",5);
+                valleyNotice=true;
+            }
+            if(margin>6)return false;
+            if(!valleyEntry||town.Blocked(valleyReturn,walking?.3f:1.1f)){
+                // Spawned in the margin or travelled parallel to the edge.
+                // Look only on resident, open ground inside the map.
+                bool found=false;
+                for(int i=0;i<16;i++){
+                    Vector2 test=p+Direction(i*Mathf.PI/8)*48;
+                    if(ValleyMargin(test)<25||town.Tile(test)==null||data.spans.At(test)!=null||
+                        town.Blocked(test,walking?.3f:1.1f)||Mathf.Abs(data.Height(test)-data.Height(p))>6)continue;
+                    valleyReturn=test;found=true;break;
+                }
+                if(!found)return false;
+            }
+            var back=valleyReturn;
+            valleyEntry=false;
+            float bearing=Heading(back-p);
+            floor=null;
+            lastPose=back;
+            if(walking){
+                player=back;heading=bodyAngle=yaw=bearing;
+                if(Move10On)Move10Begin();
+            }else{
+                ParkPhysics();
+                speed=0;cruise=false;
+                player=parked=back;parkFloor=null;
+                heading=parkedHeading=bodyAngle=yaw=bearing;
+                crash8Safe=data.World(back);crash8SafeTurn=data.Orientation(back,bearing);
+                street=town.Street(back,null);
+                Pose(1);
+                Navigate(target);
+            }
+            Tell("Back inside the valley");
+            return true;
+        }
+
         // Sample after menu and slow-motion updates. A multiplayer menu
         // leaves the shared world running, just as in Homecoming.Update.
         float p1ResumeScale;
         void LateUpdate(){
             if(!ready||coop16ServerOn)return;
+            if(page==0&&!World16Frozen&&!motoring&&!drive10OnPad&&!aboard14&&!inspecting)ValleyExit(player);
             if((page!=0||typing)&&!Coop16Runs||World16Frozen){
                 if(Time.timeScale>0){
                     p1ResumeScale=Time.timeScale;
@@ -256,6 +310,7 @@ namespace Amherst
                 }else{
                     // The solver owns the hit; the map rules push out, and only
                     // a person ahead still stops the car short.
+                    if(ValleyExit(candidate))return;
                     int verdict=Crash8Judge(candidate,nose,u);
                     if(verdict==1)return;
                     if(verdict==2){

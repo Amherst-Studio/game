@@ -307,7 +307,7 @@ namespace Amherst
                 }
             }else if(d<3.2f&&Vector2.Dot(player-c.map,c.forward)>0)c.speed=0;
             var next=c.map+c.forward*(c.speed*dt);
-            if(c.speed>.1f&&town.InBuilding(next+c.forward*2.4f)){c.speed=0;next=c.map-c.forward*(2*dt);c.repath=Mathf.Min(c.repath,.3f);}
+            if(c.speed>.1f&&(town.InBuilding(next+c.forward*2.4f)||Swim21Holds(next+c.forward*2.4f))){c.speed=0;next=c.map-c.forward*(2*dt);c.repath=Mathf.Min(c.repath,.3f);}
             if(Collide16Live&&!Collide16Move(index,c.map,ref next,c.forward,ref c.speed,Collide16CopLength,Collide16CopWidth))return;
             c.travel+=(next-c.map).magnitude;
             c.map=next;
@@ -369,11 +369,11 @@ namespace Amherst
                 var dir=to/d;
                 var next=o.map+dir*step;
                 // Round a corner of whatever is in the way.
-                for(int k=1;k<4&&town.InBuilding(next);k++)next=o.map+Direction(Heading(dir)+(k==1?1.1f:k==2?-1.1f:1.9f))*step;
-                if(!town.InBuilding(next)){moved=(next-o.map).magnitude;o.map=next;}
+                for(int k=1;k<4&&(town.InBuilding(next)||Neighborhood.AtFootbridge(o.map)&&Swim21Holds(next));k++)next=o.map+Direction(Heading(dir)+(k==1?1.1f:k==2?-1.1f:1.9f))*step;
+                if(!town.InBuilding(next)&&!Swim21Holds(next)){moved=(next-o.map).magnitude;o.map=next;}
             }
             Street13Stand(o,moved);
-            if(Feet13&&d<=Street13ArrestReach){
+            if(Feet13&&!Swim21Refuge&&d<=Street13ArrestReach){
                 o.arrest+=dt;
                 if(street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;Street13Hurt(Street13OfficerPunch);}
                 if(o.arrest>=Street13ArrestTime)Street13Begin(2);

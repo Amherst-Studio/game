@@ -74,7 +74,7 @@ namespace Amherst
             internal Neighborhood.ReadBuffers scratch;
             internal Neighborhood.WaysidePart[] roadside;
             internal Vector2[] bank;
-            internal byte[] aprons,walkField,ground;
+            internal byte[] aprons,walkField,ground,fields,loose;
             internal Gardens.Page garden;
             public Pavement.Section repairs;
             internal Neighborhood.SurfaceBuffers surfaces;
@@ -121,6 +121,7 @@ namespace Amherst
         internal readonly Aprons aprons;
         internal readonly WalkFields walks;
         internal readonly Groundwork groundwork;
+        internal readonly RuralGround rural;
         // Full width lookup for Groundwork: half width of a road without its own table.
         internal static float HalfRoad(Road road,int i,float t)=>HalfWidth(road,i,t);
         internal readonly Gardens gardens;
@@ -257,6 +258,7 @@ namespace Amherst
                 if(roads[i].widths!=null&&roads[i].widths.Length!=roads[i].points.Length)
                     throw new InvalidDataException("Pavement profile mismatch at road "+i);
             }
+            rural=new RuralGround(root,roads.Length,grading);
             spans=new Overpasses(root,this,grading);
             var ns=(JArray)map["nodes"];
             Winsor.Register(roads[Winsor.Road],ns);
