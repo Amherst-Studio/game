@@ -56,7 +56,7 @@ namespace Amherst
             public readonly float[] yaw=new float[FolkCapacity],off=new float[FolkCapacity];
             public readonly bool[] near=new bool[FolkCapacity];
             public string path;
-            public bool watchers,film,help,swing,words,heardCrash,heardHorn,stood,turned,driver;
+            public bool watchers,film,help,swing,words,heardCrash,heardHorn,stood,turned,driver,rejoined;
             public int badHeads;
             public void Check(bool ok,string what){
                 if(!ok)failures++;
@@ -162,10 +162,13 @@ namespace Amherst
         }
         bool Life21Empty(){
             if(life21Stage!=Life21Stage.Idle)return false;
-            foreach(var f in folks)if(f.alive&&f.life21!=0)return false;
+            foreach(var f in folks)if(f.alive&&(f.life21!=0||f.life21Road||f.life21First!=0||
+                f.life21Pose!=Life21Pose.None||f.life21Hurt>0||f.life21Swing>0||f.life21Target!=null))return false;
             foreach(var c in traffic)if(c.life21==1||c.life21Dent!=null)return false;
             foreach(var a in life21Cast)if(a.scene!=0)return false;
             foreach(var d in life21Dents)if(d.car!=null)return false;
+            foreach(var s in life21Scenes)if(s.ticket!=0)return false;
+            foreach(var id in life21Falls)if(id!=0)return false;
             foreach(var busy in life21Busy)if(busy)return false;
             return true;
         }
@@ -197,7 +200,7 @@ namespace Amherst
             int[] slots={-1,-1};
             var covered=new bool[2];
             var lastCar=new[]{front.car.lane,rear.car.lane};
-            bool[] present={true,true};
+            bool[] present={true,true},rejoined={false,false};
             float feed=2;
             Life21MeterStart();
             while(elapsed<(miss?7:run==0?150:101)&&Life21On){
@@ -252,8 +255,8 @@ namespace Amherst
                     }
                 }
                 if(prior==Life21Stage.Leave){
-                    if(va&&front.car.crash8==0)rejoin&=Life21SafeRejoin(front.car,beforeA);
-                    if(vb&&rear.car.crash8==0)rejoin&=Life21SafeRejoin(rear.car,beforeB);
+                    if(va&&!rejoined[0]&&front.car.crash8==0){rejoined[0]=true;rejoin&=Life21SafeRejoin(front.car,beforeA);}
+                    if(vb&&!rejoined[1]&&rear.car.crash8==0){rejoined[1]=true;rejoin&=Life21SafeRejoin(rear.car,beforeB);}
                 }
                 if(life21Stage==Life21Stage.Leave){
                     if(va)beforeA=front.car.lane;
@@ -317,6 +320,7 @@ namespace Amherst
             if(miss)audit.Check(stopped&&!contact&&minGap>0&&solidHorns>=horns+2&&life21Stage==Life21Stage.Idle,
                 $"near miss {run+1} gap={minGap:F2} horn={solidHorns-horns}");
             else{
+                audit.rejoined|=rejoined[0]||rejoined[1];
                 audit.Check(hit&&awake&&safe&&sleep&&travel<4&&Mathf.Abs(closing-6)<=1.5f&&rejoin&&life21Stage==Life21Stage.Idle,
                     $"crash {run+1} road={road.id} foot={walking} wake={awake} safe={safe} sleep={sleep} move={travel:F2} closing={closing:F2} rejoin={rejoin}");
                 if(run==0){
@@ -442,6 +446,8 @@ namespace Amherst
                 var source=new Folk{life21Pose=(Life21Pose)i,life21Swing=.2f,life21Hurt=.2f};
                 Life21Hear(mirror,Life21Bits(source)|3);
                 bits&=mirror.life21Pose==source.life21Pose&&mirror.life21Swing>0&&mirror.life21Hurt>0;
+                for(int tick=0;tick<10;tick++)Life21Hear(mirror,Life21Bits(source)|3,.05f);
+                bits&=mirror.life21Swing==0&&mirror.life21Hurt==0;
                 Life21Hear(mirror,3);
                 bits&=mirror.life21==0&&mirror.life21Swing==0&&mirror.life21Hurt==0;
             }
@@ -453,12 +459,12 @@ namespace Amherst
             var endings=new int[4];
             int complete=0,protectedFalls=0;
             for(int round=0;round<20&&Life21On;round++){
-                byte ending=(byte)(round%4);
+                var ending=(Life21Ending)(round%endings.Length);
                 bool began=false;
                 for(int n=0;n<24&&!began;n++){
                     life21Age=61;life21Gap=0;life21History=0;life21Due[1]=life21Due[2]=10000;
                     yield return null;
-                    Life21DisputeForce(ending,ref began);
+                    Life21DisputeForce((byte)ending,ref began);
                     if(!began)for(int i=0;i<5;i++)yield return null;
                 }
                 if(!began){audit.Check(false,"no dispute pair for ending "+ending);break;}
@@ -501,7 +507,10 @@ namespace Amherst
                 ReleaseCamera();
                 if(observed&&over&&age<=45.07f){
                     complete++;
-                    if(fall)endings[0]++;else if(friend)endings[3]++;else if(surrender)endings[2]++;else if(run)endings[1]++;
+                    var seen=fall?Life21Ending.Fall:friend?Life21Ending.Separate:run?Life21Ending.Run:
+                        surrender?Life21Ending.Yield:Life21Ending.Natural;
+                    if(seen==ending)endings[(int)ending]++;
+                    else Debug.Log($"Life21 dispute {round} requested {ending}, observed {seen}");
                 }else audit.Check(false,$"dispute {round} actors={observed} over={over} age={age:F2}");
                 if(!over)Life21DisputeDrop();
             }
@@ -520,18 +529,35 @@ namespace Amherst
         IEnumerator Life21PoseRuns(){
             var audit=life21Audit;
             bool clips=true,frames=true;
-            var actor=new Folk{life21=4};
+            var actor=new Folk{life21=4,near=-1};
             for(int k=0;k<16;k++)for(int id=1;id<=6;id++){
-                actor.id=id;actor.life21Pose=(Life21Pose)k;actor.life21PoseIn=1;
-                actor.act=k==1?Doing.Talk:k==13?Doing.Phone:Doing.None;
+                actor.id=id;actor.life21Pose=(Life21Pose)k;actor.life21PoseIn=1;actor.look2=id*.625f;
+                actor.act=actor.life21Pose==Life21Pose.Speak?Doing.Talk:actor.life21Pose==Life21Pose.Film?Doing.Phone:Doing.None;
                 string clip=Life21Clip(actor);
-                foreach(var set in folk9Library.sets)
-                    clips&=set.clips.ContainsKey("hit")&&(clip==null||set.clips.ContainsKey(clip));
-                int frame=Life21Frame(actor);
-                if(k==1)frames&=frame>=FolkLooks.FirstTalk&&frame<FolkLooks.FirstTalk+3;
-                if(k==13)frames&=frame==FolkLooks.FirstPhone;
+                foreach(var set in folk9Library.sets){
+                    if(k==0){clips&=clip==null;continue;}
+                    clips&=clip!=null&&set.clips.TryGetValue(clip,out var expected)&&Folk9Idle(actor,set)==expected;
+                }
+                int frame=StreetFrame(actor);
+                if(actor.life21Pose==Life21Pose.Speak)
+                    frames&=clip==(id%2==1?"gestic_talk_neutral_01":"gestic_talk_relaxed_01")&&frame==FolkLooks.FirstTalk+id%3;
+                if(actor.life21Pose==Life21Pose.Film)frames&=clip=="cell_phone_textmessage"&&frame==FolkLooks.FirstPhone;
             }
-            audit.Check(clips&&frames,"both clip dictionaries and baked talk/film frames");
+            actor.life21Pose=Life21Pose.Listen;actor.act=Doing.Phone;
+            frames&=Life21Clip(actor)=="cell_phone_talk_01"&&StreetFrame(actor)==FolkLooks.FirstPhone;
+            foreach(var set in folk9Library.sets){
+                if(!set.clips.TryGetValue("hit",out var hit)||!set.clips.ContainsKey(Life21Clip(actor))){clips=false;continue;}
+                var layers=new Folk9Pose();
+                layers.Add(set["idle_neutral_01"],0,1);
+                actor.life21Hurt=.2f;
+                Life21Over(actor,set,layers);
+                clips&=layers.count==2&&layers.layers[1].clip==hit&&Mathf.Abs(layers.layers[1].weight-.65f)<.001f
+                    &&Mathf.Abs(layers.layers[0].weight-.35f)<.001f;
+                actor.life21Hurt=0;
+                Life21Over(actor,set,layers);
+                clips&=layers.count==2;
+            }
+            audit.Check(clips&&frames,"both clip dictionaries, hit overlay and baked talk, film and call frames");
             // Three full rigs fit even at minimum quality. Set the body before its first assignment.
             yield return LifeStand(lifePlaces[0],12,0);
             Vector2 centre=player+Direction(heading)*8;
@@ -553,8 +579,24 @@ namespace Amherst
                     int previous=0;
                     foreach(float distance in new[]{20f,50f,80f,50f,20f,7.5f}){
                         Life21Camera(centre,dir,distance);
+                        Life21Pose_(cast[2],Life21Pose.Guard);
                         for(int tick=0;tick<14;tick++)yield return null;
+                        if(Life21Has(cast[0],out var talk)&&Life21Has(cast[1],out var film)){
+                            int frame=StreetFrame(talk);
+                            bool tiers=distance<=20?talk.near>=0&&film.near>=0:talk.near<0&&film.near<0;
+                            audit.Check(tiers&&frame>=FolkLooks.FirstTalk&&frame<FolkLooks.FirstTalk+3&&
+                                StreetFrame(film)==FolkLooks.FirstPhone,$"active talk/film tier at {distance}m");
+                        }else audit.Check(false,"lost talk/film pair");
                         if(distance>previous)yield return Life21Photo("talk-film-"+(int)distance+"m");
+                        if(distance==80&&Life21Has(cast[2],out var body)){
+                            bool guarded=Life21Rig(body,out var rig);
+                            float guard=guarded?rig.right.wrist.position.y:0;
+                            Life21Pose_(cast[2],Life21Pose.Crouch);
+                            for(int tick=0;tick<14;tick++)yield return null;
+                            audit.Check(guarded&&Life21Rig(body,out var crouched)&&guard-crouched.right.wrist.position.y>.25f,
+                                "guard to crouch wrist travel at 80m");
+                            yield return Life21Photo("crouch-80m");
+                        }
                         previous=(int)distance;
                     }
                 }
@@ -583,11 +625,9 @@ namespace Amherst
                 a.Check(!Life21On&&life21Serial==serial&&Life21Empty()&&life21Frames==0,"-nolife21 no starts or ticks");
                 Application.Quit(a.failures==0?0:3);yield break;
             }
-            if(!Life21On||!folkReady||!Rag10On||!Living||!crash8Built||!StreetLife){
+            if(!Life21On||!folkReady||!Life21RagReady||!life21CrashEnabled||!Living||!crash8Built||!StreetLife){
                 a.Check(false,"needs -amherstTest -detail, people, traffic and Crash8");Application.Quit(3);yield break;
             }
-            bool packageB=typeof(Homecoming).GetMethod("Life21DisputeForce",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!=null;
-            if(!packageB)Debug.Log("PROBE SKIP Life21 package B absent - disputes, fight, clips and pose pictures");
             int cash=StreetCash,stars=StreetStars;float health=street13Health;
             var market=Market15Host.Live;
             var shares=market==null?null:(int[])market.market15Shares.Clone();
@@ -598,8 +638,6 @@ namespace Amherst
             for(int i=0;i<360;i++){
                 yield return null;Life21Sample(false);
             }
-            // Keep the full gate in the second reading. A calls Valley.Off(string)
-            // through Rag10On and Crash8On, independently of C's work.
             long baseline=GC.GetAllocatedBytesForCurrentThread();
             for(int i=0;i<120;i++){Life21NoticeTick(1f/60);Life21CrowdTick(1f/60);}
             long reactions=GC.GetAllocatedBytesForCurrentThread()-baseline;
@@ -634,9 +672,10 @@ namespace Amherst
             }
             a.Check(a.heardCrash&&a.heardHorn&&a.stood&&a.turned,$"crash source={a.heardCrash} horn source={a.heardHorn} watch={a.stood} turn={a.turned}");
             a.Check(a.driver,"driver emerged under cover");
+            a.Check(a.rejoined,"observed and checked a rejoin");
             a.Check(a.watchers&&a.film&&a.help,$"onlookers Walk={a.watchers} filming={a.film} helping={a.help}");
-            if(packageB&&Life21On){yield return Life21DisputeRuns();yield return Life21PoseRuns();}
-            bool unchanged=StreetStars==stars&&StreetCash==cash&&street13Health>=health;
+            if(Life21On){yield return Life21DisputeRuns();yield return Life21PoseRuns();}
+            bool unchanged=StreetStars==stars&&StreetCash==cash&&street13Health==health;
             if(shares!=null)for(int i=0;i<shares.Length;i++)unchanged&=market!=null&&shares[i]==market.market15Shares[i];
             a.Check(unchanged,"stars, health, cash and holdings"+(shares==null?" (market absent)":""));
             a.Check(a.turns>0&&a.badHeads==0&&a.peakYaw<=12.001f,$"60 Hz yaw peak={a.peakYaw:F2} moving={a.turns}/{a.heads} limits={a.badHeads}");

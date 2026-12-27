@@ -17,14 +17,23 @@ namespace Amherst
             public float life21Hurt;       // seconds left of the received-blow clip
             public float life21Yaw,life21Pitch,life21Nod,life21LookFor,life21LookRest; public Vector2 life21LookAt;
             public void Life21Fresh(){
-                life21=life21Blow=0;life21Road=false;life21Pose=Life21Pose.None;
-                life21First=life21PoseIn=life21Swing=life21Hurt=0;
+                life21Motion=default;life21Attention=default;life21GuestSwing=life21GuestHit=false;
+                Life21ClearBlow(this);
+                life21=0;life21Road=false;life21Pose=Life21Pose.None;
+                life21First=life21PoseIn=0;
                 life21Yaw=life21Pitch=life21Nod=life21LookFor=life21LookRest=0;life21LookAt=default;
             }
         }
         partial class Neighbor { public byte life21; public Mesh life21Dent; }
         static bool Life21On => life21Enabled;
         static bool life21Enabled=!Valley.Off("life21");
+        static readonly bool life21RagEnabled=!Valley.Off("rag10"),life21CrashEnabled=!Valley.Off("crash");
+        static readonly bool life21Sparks=!Valley.Off("sparks"),life21DentEnabled=!Valley.Off("dents");
+        bool Life21RagReady=>rag10Ready&&life21RagEnabled;
+        // Coop16Host has a player. Only the dedicated session reserves seat zero.
+        bool Life21Dedicated=>coop16!=null?coop16.Dedicated:coop16ServerOn;
+        bool Life21Mirroring=>Life21On&&coop16Client&&coop16FolkHeard&&!coop16FolkLocal&&Coop16Now-coop16FolkLast<=3;
+        bool Life21Authority=>Life21On&&!coop16Client&&!Life21Dedicated;
         static readonly bool life21ProbeMode=Valley.Has("-life21Probe");
         int life21Serial,life21Roll,life21Misses;
         bool life21Quiet,life21Guest,life21Slow,life21OverBudget;
@@ -40,10 +49,6 @@ namespace Amherst
         Life21Stop life21Stop;
         string life21Why;
 
-        // Package B replaces these three fallback bodies.
-        static string Life21Clip(Folk f)=>null;
-        static int Life21Frame(Folk f)=>-1;
-        static void Life21Over(Folk f,Folk9Library.Set set,Folk9Pose pose) {}
         void Life21Body(Folk f,CastRig rig,float dt){
             long start=Stopwatch.GetTimestamp();
             try{Life21PoseBody(f,rig,dt);}
@@ -52,16 +57,23 @@ namespace Amherst
         }
         void Life21Heard(string sound,Vector2 at,float gain)=>townAudio?.At(sound,at,gain);
         static int Life21Bits(Folk f)=>Life21On?((int)f.life21Pose<<2)|(f.life21Swing>0?64:0)|(f.life21Hurt>0?128:0):0;
-        static void Life21Hear(Folk f,int flags){
+        void Life21Hear(Folk f,int flags,float dt=0,int slot=-1){
             if(!Life21On)return;
+            if(coop16Client&&!life21Guest){Life21Reset("guest");life21Guest=true;}
             var pose=(Life21Pose)((flags>>2)&15);
             if(pose!=f.life21Pose)f.life21PoseIn=0;
             f.life21Pose=pose;
             f.life21=(byte)((flags&252)!=0?4:0);
-            if((flags&64)==0)f.life21Swing=0;
-            else if(f.life21Swing<=0){f.life21Swing=.34f;f.life21Blow=1;}
-            if((flags&128)==0)f.life21Hurt=0;
-            else if(f.life21Hurt<=0)f.life21Hurt=.4f;
+            f.life21First=f.life21==0?0:pose==Life21Pose.Guard||pose==Life21Pose.Shove?28:12;
+            // A snapshot can repeat for many frames. Start each blow on its rising edge.
+            bool swing=(flags&64)!=0,hit=(flags&128)!=0;
+            if(slot>=0&&(flags&2)!=0&&pose==Life21Pose.Guard&&f.rag==null)
+                Life21ProtectFall(slot,f.id);
+            if(swing&&!f.life21GuestSwing){f.life21Swing=.34f;f.life21Blow=1;}
+            else f.life21Swing=swing?Mathf.Max(0,f.life21Swing-dt):0;
+            if(hit&&!f.life21GuestHit)f.life21Hurt=.4f;
+            else f.life21Hurt=hit?Mathf.Max(0,f.life21Hurt-dt):0;
+            f.life21GuestSwing=swing;f.life21GuestHit=hit;
         }
         void Life21Fault(System.Exception e){
             life21Enabled=false;
@@ -76,12 +88,15 @@ namespace Amherst
                 Debug.Log($"LIFE21 foot physics {life21Average[5]:F4} ms/frame");
             }
             Life21CrashReset();
+            Life21RestoreFalls(true);
             Life21CastReset();
             Life21DisputeDrop();Life21GatherDrop();
             life21Age=life21Sweep=life21Gap=life21NoticeTime=life21History=life21Misses=0;
             life21Slow=life21OverBudget=false;
+            life21Stop=Life21Stop.NoNew;life21Why=null;
             life21Window=0;life21Frames=0;
             System.Array.Clear(life21Costs,0,life21Costs.Length);
+            System.Array.Clear(life21Average,0,life21Average.Length);
             System.Array.Clear(life21Busy,0,life21Busy.Length);
             life21Due[1]=life21Due[2]=-1;
             life21Search[1]=life21Search[2]=0;
@@ -89,13 +104,13 @@ namespace Amherst
         }
         Life21Stop Life21Gate(out string why){
             why=null;
-            if(!Life21On||coop16Client||coop16ServerOn)why="offline";
+            if(!Life21Authority)why="offline";
             else if(Events16MissionBusy||Side15Host.Events16SideBusy)why="mission";
             else if(StreetStars>0||street13Outcome!=0)why="police";
             if(why!=null)return Life21Stop.EndNow;
             if(Events16Host.Live!=null&&Events16Host.Live.Events16Active)why="event";
             else if(Valley.Testing&&!life21ProbeMode)why="test";
-            else if(!StreetLife||!folkReady||!Rag10On)why="people";
+            else if(!StreetLife||!folkReady||!Life21RagReady)why="people";
             else if(life21Age<60)why="warmup";
             else if(life21OverBudget)why="budget";
             return why==null?Life21Stop.None:Life21Stop.NoNew;
@@ -143,30 +158,34 @@ namespace Amherst
             if(dt<=0)return;
             long start=Stopwatch.GetTimestamp();
             if(life21Guest!=coop16Client){Life21Reset("guest");life21Guest=coop16Client;}
+            if(Life21Dedicated)return;
+            Life21RestoreFalls(false);
+            if(coop16Client){
+                if(folkReady&&!Life21Mirroring)
+                    foreach(var f in folks)if(f.alive&&f.life21!=0){f.Life21Fresh();f.act=Doing.None;}
+                Life21NoticeTick(dt);
+                return;
+            }
             life21Age+=dt;life21Gap-=dt;
             life21Stop=Life21Gate(out life21Why);
             float hour=Valley.Hour;
             bool rush=hour>=7&&hour<9||hour>=16&&hour<18;
             Life21Clock(1,dt,(Valley.Rain>.15f?1.5f:1)*(rush?1.3f:1));
             Life21Clock(2,dt,(hour>=22||hour<2)&&DistrictOf(player)==Valley.District.Downtown?2:1);
-            if(!coop16Client){
-                life21Sweep-=dt;
-                Life21CastTick(dt,life21Sweep<=0);
-                if(life21Sweep<=0)life21Sweep=5;
-            }
+            life21Sweep-=dt;
+            Life21CastTick(dt,life21Sweep<=0);
+            if(life21Sweep<=0)life21Sweep=5;
             long t=Stopwatch.GetTimestamp();life21Costs[0]+=t-start;
-            if(!coop16Client){
-                Life21CrashTick(dt,life21Stop);
-                long next=Stopwatch.GetTimestamp();life21Costs[1]+=next-t;t=next;
-                Life21DisputeTick(dt,life21Stop);
-                next=Stopwatch.GetTimestamp();life21Costs[2]+=next-t;t=next;
-            }
+            Life21CrashTick(dt,life21Stop);
+            long next=Stopwatch.GetTimestamp();life21Costs[1]+=next-t;t=next;
+            Life21DisputeTick(dt,life21Stop);
+            next=Stopwatch.GetTimestamp();life21Costs[2]+=next-t;t=next;
             life21NoticeTime+=dt;
             if(!life21Slow||(life21Frames&1)==0){
                 float step=life21NoticeTime;life21NoticeTime=0;
                 Life21NoticeTick(step);
-                long next=Stopwatch.GetTimestamp();life21Costs[3]+=next-t;t=next;
-                if(!coop16Client)Life21CrowdTick(step);
+                next=Stopwatch.GetTimestamp();life21Costs[3]+=next-t;t=next;
+                Life21CrowdTick(step);
                 life21Costs[4]+=Stopwatch.GetTimestamp()-t;
             }
             life21Frames++;life21Window+=dt;

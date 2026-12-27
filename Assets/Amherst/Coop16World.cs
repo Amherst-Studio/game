@@ -340,7 +340,7 @@ namespace Amherst
                 }
                 f.look2+=dt;
                 f.jogger=(s.flags&1)!=0;f.scale=s.scale;f.wide=s.wide;f.wear=s.wear;f.coat=s.coat;f.trim=s.trim;
-                Life21Hear(f,s.flags);
+                Life21Hear(f,s.flags,dt,i);
                 if(f.rag!=null){
                     var hips=f.rag.doll.now[0];f.map=new Vector2(hips.x,-hips.z);f.pace=0;
                     // Down here and not at the host: we did it, so tell them.
@@ -511,7 +511,7 @@ namespace Amherst
             if(!Feet13||Move10Limp||street13Outcome!=0)return;
             var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
             Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
-            Street13Driver(at-side*1.9f,at);
+            if(Life21Mirroring)street13LastDriver=-1;else Street13Driver(at-side*1.9f,at);
             Street13Crime(Street13HeatTake,1,street13LastDriver);
             Tell("You took the car",2.5f);
             Physics.SyncTransforms();

@@ -227,7 +227,7 @@ namespace Amherst
         }
         void Crash8Rejoin(int i){
             var s=crash8Cars[i];var c=s.car;
-            if(Life21On&&!c.ride14)PoseCar(c);
+            if(c.life21==1&&!c.ride14)PoseCar(c);
             var map=SolidMap(s.body.position);
             float ahead=Vector2.Dot(map-c.lane,c.forward);
             Crash8Release(i);

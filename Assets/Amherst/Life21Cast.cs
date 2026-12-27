@@ -24,14 +24,14 @@ namespace Amherst
             ref var a=ref life21Cast[actor];
             if(a.scene==0||(uint)a.slot>=folks.Length)return false;
             var person=folks[a.slot];
-            if(!person.alive||person.id!=a.id||person.life21!=a.scene||Life21Claimed(a.slot,a.id))return false;
+            if(person==null||!person.alive||person.id!=a.id||person.life21!=a.scene||Life21Claimed(a.slot,a.id))return false;
             f=person;
             return true;
         }
         int Life21Take(int slot,byte scene,float first){
             if(!Life21On||!folkReady||(uint)slot>=folks.Length||scene==0||scene>4)return -1;
             var f=folks[slot];
-            if(!f.alive||f.rag!=null||f.life21!=0||f.lead>=0||f.partner>=0||f.act!=Doing.None||
+            if(!f.alive||f.pinned||f.hurt||f.rag!=null||f.life21!=0||f.lead>=0||f.partner>=0||f.act!=Doing.None||
                f.jogger||f.flee>0||f.bump>0||f.state==FolkState.Crossing||f.state==FolkState.Waiting||
                f.state==FolkState.Sitting||Has(f,StreetKit.Item.Umbrella)||Life21Claimed(slot,f.id))return -1;
             foreach(var g in folks)if(g.alive&&g.lead==slot&&g.leadId==f.id)return -1;
@@ -63,7 +63,7 @@ namespace Amherst
             if((a.goal-goal).sqrMagnitude>.01f||!a.moving){
                 a.best=(goal-f.map).magnitude;a.blocked=0;
             }
-            a.goal=goal;a.pace=pace;a.moving=(goal-f.map).sqrMagnitude>.0225f;
+            a.goal=goal;a.pace=pace;a.moving=(goal-f.map).sqrMagnitude>(a.scene==5?.0001f:.0225f);
             a.backwards=backwards;a.facing=false;a.road=road;
             if(!road)a.roadTime=0;
         }
@@ -97,14 +97,20 @@ namespace Amherst
             finally{life21Costs[0]+=System.Diagnostics.Stopwatch.GetTimestamp()-start;}
         }
         bool Life21Move(Folk f,float dt){
-            if(f.flee>0||f.bump>0||dt<=0)return false;
+            if(coop16Client||dt<=0)return false;
+            if(f.flee>0||f.bump>0){
+                f.life21Road=folkWalks.Kind(f.map)!=FolkWalks.Walk;
+                return false;
+            }
             for(int i=0;i<life21Cast.Length;i++){
                 ref var a=ref life21Cast[i];
-                if(a.id!=f.id||a.scene!=f.life21||folks[a.slot]!=f||!Life21Has(i,out _))continue;
+                if(a.id!=f.id||a.scene!=f.life21||!Life21Has(i,out var person)||person!=f)continue;
                 f.gawk=f.gawkWait=0;
                 var delta=a.goal-f.map;
                 float distance=delta.magnitude;
-                if(distance<.15f){a.moving=false;a.stalls=0;}
+                // A return trip must get across the raster boundary, even if
+                // the nearest point on the pavement is less than a step away.
+                if(distance<(a.scene==5?.01f:.15f)){a.moving=false;a.stalls=0;}
                 Vector2 look=a.facing?a.face-f.map:a.moving?(a.backwards?-delta:delta):default;
                 if(look.sqrMagnitude>.001f)f.heading=FolkTurn(f.heading,Heading(look),dt*4.5f);
                 Vector2 move=default;
@@ -138,13 +144,19 @@ namespace Amherst
         void Life21Release(int i,Folk f,bool remove){
             int slot=life21Cast[i].slot;
             life21Cast[i]=default;
-            f.Life21Fresh();f.act=Doing.None;f.want=f.heading;f.think=f.clock=0;
+            // Preserve the last rendered pose only for this person's fade back to walking.
+            var motion=f.life21Motion;
+            float yaw=f.life21Yaw,pitch=f.life21Pitch;
+            f.Life21Fresh();
+            if(!remove){f.life21Motion=motion;f.life21Yaw=yaw;f.life21Pitch=pitch;}
+            f.act=Doing.None;f.want=f.heading;f.think=f.clock=0;
             if(remove)FolkRemove(slot);
         }
         void Life21Give(int actor,Life21Exit how,Vector2 from){
             if(!Life21Has(actor,out var f))return;
             ref var a=ref life21Cast[actor];
             Life21Pose_(actor,Life21Pose.None);
+            Life21ClearBlow(f);
             a.lower=a.moving=a.facing=false;
             if(how==Life21Exit.Flee){
                 float bearing=Heading(f.map-from);
@@ -156,7 +168,7 @@ namespace Amherst
                 if(f.flee<=0)how=Life21Exit.Hurry;
             }
             if(how==Life21Exit.Hurry)f.speed=Mathf.Max(f.speed,1.8f);
-            if(how!=Life21Exit.Phone&&f.rag==null&&f.flee<=0&&folkWalks.Kind(f.map)==FolkWalks.Walk){
+            if(how!=Life21Exit.Phone&&f.rag==null&&f.flee<=0&&f.bump<=0&&folkWalks.Kind(f.map)==FolkWalks.Walk){
                 Life21Release(actor,f,false);return;
             }
             a.scene=f.life21=5;a.age=a.wait=0;a.road=true;f.life21Road=folkWalks.Kind(f.map)!=FolkWalks.Walk;
@@ -168,7 +180,9 @@ namespace Amherst
                 ref var a=ref life21Cast[i];
                 if(a.scene==0)continue;
                 if(!Life21Has(i,out var f)){a=default;continue;}
-                if((f.map-player).sqrMagnitude>138*138){Life21Release(i,f,true);continue;}
+                if((f.map-player).sqrMagnitude>138*138||!town.Resident(Cell(f.map))&&Life21Hidden(f.map)){
+                    Life21Release(i,f,true);continue;
+                }
                 a.age+=dt;
                 if(a.scene!=5){
                     if(a.age>(a.scene==1?96:a.scene==4?36:46)||a.scene!=1&&
@@ -178,19 +192,22 @@ namespace Amherst
                 if(f.rag!=null||f.flee>0||f.bump>0)continue;
                 if(a.chasing){
                     if(a.moving&&a.age<3)continue;
-                    a.moving=a.chasing=false;a.wait=4;Life21Face(i,player);
+                    a.moving=a.chasing=false;
+                    a.wait=folkWalks.Kind(f.map)==FolkWalks.Walk?4:0;
+                    Life21Face(i,player);
                 }
                 if((a.wait-=dt)>0)continue;
                 if(folkWalks.Kind(f.map)==FolkWalks.Walk){Life21Release(i,f,false);continue;}
                 if(a.age>30&&Life21Hidden(f.map)){Life21Release(i,f,true);continue;}
                 if(a.moving)continue;
                 a.wait=.5f;
-                if(SidewalkNear(f.map,out var walk)&&folkWalks.Kind(walk)==FolkWalks.Walk){
+                if(a.stalls==0&&SidewalkNear(f.map,out var walk)&&folkWalks.Kind(walk)==FolkWalks.Walk&&
+                   (walk-f.map).sqrMagnitude>.0001f){
                     Life21Go(i,walk,1.65f,true);continue;
                 }
                 // A mapped pavement can end short of the walk raster.
                 for(int ring=1;ring<=10&&!a.moving;ring++)for(int k=0;k<12;k++){
-                    var p=f.map+Direction(k*Mathf.PI/6)*ring;
+                    var p=f.map+Direction((k+a.stalls)*Mathf.PI/6)*ring;
                     if(folkWalks.Kind(p)!=FolkWalks.Walk||!StreetRoom(p))continue;
                     Life21Go(i,p,1.65f,true);break;
                 }
@@ -206,6 +223,7 @@ namespace Amherst
         }
         void Life21CastReset(){
             if(folks!=null)foreach(var f in folks)if(f!=null){
+                if(f.life21Attention.watching&&f.gawkAt==f.life21Attention.watchAt)f.gawk=f.gawkWait=0;
                 if(f.life21!=0)f.act=Doing.None;
                 f.Life21Fresh();
             }

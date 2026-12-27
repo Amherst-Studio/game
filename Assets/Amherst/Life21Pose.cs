@@ -4,39 +4,49 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // Life21Frame and Life21Clip in A are concrete stubs. Drive the existing
-        // StreetFrame/Folk9Idle path instead. Speaking uses a group hash even for
-        // a solo speaker. Borrow a group only for the duration of that turn.
         partial class Folk {
-            public int life21Group,life21GroupId;
+            public bool life21GuestSwing,life21GuestHit;
             public Life21Motion life21Motion;
             public Folk life21Target;
             public int life21TargetId;
             public bool life21Wide;
             public byte life21Impact;
         }
-        static void Life21RestoreGroup(Folk f){
-            if(f.group<0&&f.life21GroupId==f.id)f.group=f.life21Group;
-            f.life21GroupId=0;
+        // Only talk and phone have baked frames. Keep the existing rig budget,
+        // but admit visible action poses before the ordinary 30 m cutoff.
+        static bool Life21Action(Life21Pose pose)=>pose is Life21Pose.Crouch or Life21Pose.Shove
+            or Life21Pose.Guard or Life21Pose.HandsUp or Life21Pose.Winded;
+        static float Life21RigDistance(Folk f,float distance){
+            if(distance>Coop16FolkReach||f.life21==0&&f.life21Motion.id==0)return distance;
+            ref var m=ref f.life21Motion;
+            bool fading=f.near>=0&&(Life21Action(m.pose)||m.fadeAction&&m.mix<1);
+            return fading||Life21Action(f.life21Pose)||f.life21Swing>0||f.life21Hurt>0?Mathf.Min(distance,8):distance;
         }
-        void Life21Frames(){
-            if(folks==null)return;
-            for(int slot=0;slot<folks.Length;slot++){
-                var f=folks[slot];
-                if(!f.alive)continue;
-                if(f.life21!=0&&Life21Claimed(slot,f.id))continue;
-                if(f.life21==0||f.rag!=null||f.act!=Doing.Talk||f.life21Pose!=Life21Pose.Speak){
-                    if(f.life21GroupId!=0)Life21RestoreGroup(f);
-                    continue;
-                }
-                if(f.life21GroupId!=f.id){f.life21Group=f.group;f.life21GroupId=f.id;}
-                if(!Speaking(f)){
-                    for(int k=1;k<=48;k++){
-                        f.group=-k;
-                        if(Speaking(f))break;
-                    }
-                }
-            }
+        static string Life21Clip(Folk f){
+            if(f.life21==0||f.rag!=null)return null;
+            if(f.life21Pose==Life21Pose.Film)return "cell_phone_textmessage";
+            if(f.act==Doing.Phone)return "cell_phone_talk_01";
+            bool odd=(f.id&1)!=0;
+            return f.life21Pose switch {
+                Life21Pose.Speak or Life21Pose.Point or Life21Pose.Arms or Life21Pose.Palms=>
+                    odd?"gestic_talk_neutral_01":"gestic_talk_relaxed_01",
+                Life21Pose.Listen or Life21Pose.Shake=>odd?"gestic_listen_neutral_01":"gestic_listen_accept_02",
+                Life21Pose.Guard or Life21Pose.Shove or Life21Pose.Winded=>"idle_breathe_01",
+                Life21Pose.None=>null,
+                _=>"idle_neutral_01"
+            };
+        }
+        static int Life21Frame(Folk f){
+            if(f.life21==0||f.rag!=null||f.pace>=.3f)return -1;
+            if(f.act==Doing.Phone||f.life21Pose==Life21Pose.Film)return FolkLooks.FirstPhone;
+            if(f.life21Pose is Life21Pose.Speak or Life21Pose.Point or Life21Pose.Arms or Life21Pose.Palms)
+                return FolkLooks.FirstTalk+(int)Mathf.Repeat(f.look2*1.6f,3);
+            return -1;
+        }
+        static void Life21Over(Folk f,Folk9Library.Set set,Folk9Pose pose){
+            if(f.life21==0||f.rag!=null||f.life21Hurt<=0||!set.clips.TryGetValue("hit",out var hit))return;
+            float t=Mathf.Clamp01(1-f.life21Hurt/.4f);
+            pose.Over(hit,t,.65f*Mathf.Sin(Mathf.PI*t));
         }
 
         struct Life21ArmPose {
@@ -67,44 +77,14 @@ namespace Amherst
             public int id,frame;
             public CastRig rig;
             public Life21Pose pose;
-            public bool phone,guestSwing,guestHit;
-            public float mix,clock,guestArm,guestHurt,curl,point;
+            public bool phone,fadeAction;
+            public float mix,clock,curl,point;
             public Life21Upper from,last;
             public Vector3 aim;
         }
 
-        // A's Life21Over is also a stub. Mix the hit over this frame's actual
-        // layers, preserving the solved pelvis, legs, feet and head tracking.
-        struct Life21Leg {
-            Quaternion thigh,knee,ankle,toe;
-            public Life21Leg(BodySide s){
-                thigh=s.thigh.localRotation;knee=s.knee.localRotation;
-                ankle=s.ankle.localRotation;toe=s.toe.localRotation;
-            }
-            public void Restore(BodySide s){
-                s.thigh.localRotation=thigh;s.knee.localRotation=knee;
-                s.ankle.localRotation=ankle;s.toe.localRotation=toe;
-            }
-        }
-        readonly Folk9Pose life21Mix=new Folk9Pose();
-        void Life21Recoil(Folk f,CastRig rig,float left){
-            float t=Mathf.Clamp01(1-left/.4f),w=Mathf.Sin(Mathf.PI*t);
-            var set=folk9Library.sets[folk9Female[f.rig]];
-            if(w>.001f&&set.clips.TryGetValue("hit",out var clip)){
-                var pose=rig.person.last;
-                var l=new Life21Leg(rig.left);var r=new Life21Leg(rig.right);
-                var hips=rig.pelvis.position;var turn=rig.pelvis.rotation;
-                var head=rig.head.localRotation;
-                life21Mix.count=pose.count;
-                System.Array.Copy(pose.layers,life21Mix.layers,pose.count);
-                life21Mix.Over(clip,t,.65f*w);
-                rig.person.Play(life21Mix);
-                rig.person.last=pose;
-                rig.pelvis.SetPositionAndRotation(hips,turn);
-                l.Restore(rig.left);r.Restore(rig.right);
-                rig.head.localRotation=head;
-                rig.spine.rotation=Quaternion.AngleAxis(-17*Mathf.Sin(f.flinch*Mathf.PI),rig.body.right)*rig.spine.rotation;
-            }
+        static void Life21Recoil(Folk f,CastRig rig,float left){
+            float w=Mathf.Sin(Mathf.PI*Mathf.Clamp01(1-left/.4f));
             float sign=f.life21Impact==2?-1:1;
             bool low=f.life21Impact==2;
             rig.spine.rotation=Quaternion.AngleAxis(sign*15*w,Vector3.up)*
@@ -265,21 +245,13 @@ namespace Amherst
             }
             m.frame=frame;
             if(m.pose!=pose||m.phone!=phone){
+                m.fadeAction=Life21Action(m.pose)||m.fadeAction&&m.mix<1;
                 m.pose=pose;m.phone=phone;m.from=m.last;m.mix=0;
             }
             m.mix=Mathf.Min(1,m.mix+dt*4);m.clock+=dt;
             if(f.life21!=0&&!claimed)f.life21PoseIn=m.mix;
             float swing=claimed?0:f.life21Swing,hurt=claimed?0:f.life21Hurt;
-            if(coop16Client){
-                // MirrorFolk replays the same packet every frame. Edge-trigger
-                // once, and leave the received bits alone until the host clears them.
-                if(swing>0&&!m.guestSwing)m.guestArm=.34f;
-                if(hurt>0&&!m.guestHit)m.guestHurt=.4f;
-                m.guestSwing=swing>0;m.guestHit=hurt>0;
-                swing=m.guestArm=Mathf.Max(0,m.guestArm-dt);
-                hurt=m.guestHurt=Mathf.Max(0,m.guestHurt-dt);
-            }
-            if(pose==Life21Pose.None&&m.mix>=1&&swing<=0&&hurt<=0&&!m.guestSwing&&!m.guestHit){
+            if(pose==Life21Pose.None&&m.mix>=1&&swing<=0&&hurt<=0){
                 m=default;return;
             }
             float beat=Mathf.Sin(4*m.clock+f.id);
@@ -315,7 +287,11 @@ namespace Amherst
             m.curl=Mathf.MoveTowards(m.curl,pose==Life21Pose.Guard?1:0,dt*5);
             m.point=Mathf.MoveTowards(m.point,pose==Life21Pose.Point?1:0,dt*5);
             Life21Fingers(rig.left,m.curl,0);Life21Fingers(rig.right,m.curl,m.point);
-            if(swing>0)Life21Punch(f,rig,swing);
+            if(swing>0){
+                var guard=default(Life21Upper);guard.Capture(rig);
+                Life21Punch(f,rig,swing);
+                guard.Blend(rig,Mathf.SmoothStep(0,1,Mathf.Min(.34f-swing,swing)/.055f));
+            }
             m.last.Capture(rig);
         }
     }

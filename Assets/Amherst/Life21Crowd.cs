@@ -30,7 +30,7 @@ namespace Amherst
 
         static bool Life21CanStop(Folk f)=>f.state==FolkState.Walking&&f.act==Doing.None&&
             f.lead<0&&f.partner<0&&f.rag==null&&!f.pinned&&f.flee<=0&&f.bump<=0&&f.life21==0;
-        bool Life21Local=>Life21On&&!coop16Client&&!coop16ServerOn&&folkReady&&StreetLife&&rag10Ready&&
+        bool Life21Local=>Life21Authority&&folkReady&&StreetLife&&Life21RagReady&&
             (!Valley.Testing||life21ProbeMode);
 
         partial void Life21Noise(Vector2 at,Life21Sound kind){
@@ -212,7 +212,7 @@ namespace Amherst
             else if(t>6&&t<8)pose=Life21Pose.Arms;
             Life21Pose_(w.actor,pose);
             if(pose==Life21Pose.Speak&&!w.said){
-                w.said=true;bool said=false;Life21Say(w.actor,"crowd",ref said);
+                Life21Say(w.actor,"crowd",ref w.said);
             }
         }
         void Life21TrafficHorns(){

@@ -9,8 +9,7 @@ namespace Amherst
         struct Life21Attention {
             public Life21Focus focus;
             public Vector2 sound,watchAt;
-            public int target,roll,lastId;
-            public float lastYaw,lastPitch,lastClock;
+            public int target,roll;
             public float delay,noise,wait,next,rest,wave,waveRest,shake,passRest;
             public float rainDue,firstHorn,secondHorn,kerbRest;
             public int weather;
@@ -21,19 +20,8 @@ namespace Amherst
         }
         float life21Choose;
 
-        // Life21Fresh is also called on a release, a teleport and a new guest id.
-        // Reserve zero for that edge, even when FolkClear reuses the same serial.
         static ref Life21Attention Life21Mind(Folk f){
-            if(f.life21LookRest==0){
-                // Give resets the contract while the same near rig is still on screen.
-                // A newly made person starts unassigned, even after a serial restart.
-                ref var old=ref f.life21Attention;
-                if(f.near>=0&&old.lastId==f.id&&f.look2>=old.lastClock&&f.look2-old.lastClock<.15f){
-                    f.life21Yaw=old.lastYaw;f.life21Pitch=old.lastPitch;
-                }
-                f.life21Attention=default;
-                f.life21LookRest=-1;
-            }
+            if(f.life21LookRest==0)f.life21LookRest=-1;
             return ref f.life21Attention;
         }
         static float Life21CountDown(float value,float dt)=>Mathf.Max(0,value-dt);
@@ -148,7 +136,7 @@ namespace Amherst
             }
         }
         partial void Life21NoticeTick(float dt){
-            if(!Life21On||!folkReady||folks==null||coop16ServerOn||Valley.Testing&&!life21ProbeMode)return;
+            if(!Life21On||!folkReady||folks==null||Life21Dedicated||Valley.Testing&&!life21ProbeMode)return;
             life21Choose-=dt;
             bool choose=life21Choose<=0;
             if(choose)life21Choose+=.2f;
@@ -219,7 +207,6 @@ namespace Amherst
             yaw=Mathf.MoveTowards(f.life21Yaw,turn,Mathf.Min(12,dt*235));
             float nod=n.wait<=0?8*Mathf.Sin(f.life21Nod*2*Mathf.PI):0;
             f.life21Pitch=Mathf.MoveTowards(f.life21Pitch,nod,dt*64);
-            n.lastId=f.id;n.lastClock=f.look2;n.lastYaw=yaw;n.lastPitch=f.life21Pitch;
             if(Mathf.Abs(f.life21Pitch)>.001f)
                 rig.head.rotation=Quaternion.AngleAxis(f.life21Pitch,rig.body.right)*rig.head.rotation;
             if(n.wave<=0||f.life21!=0||f.act!=Doing.None||f.flee>0||f.bump>0)return;

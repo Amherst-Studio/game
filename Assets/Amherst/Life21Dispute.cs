@@ -6,7 +6,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         enum Life21Beat:byte { Meet, Words, Cool, Shove, Square, Fight, End, Watch }
-        enum Life21Ending:byte { Fall, Run, Yield, Separate, Natural }
+        enum Life21Ending:byte { Fall=0, Run=1, Yield=2, Separate=3, Natural=4 }
         struct Life21Role {
             public int actor,slot,id;
             public byte mark;
@@ -43,7 +43,7 @@ namespace Amherst
         }
         bool Life21CanCast(int slot){
             var f=folks[slot];
-            if(!f.alive||f.life21!=0||f.lead>=0||f.partner>=0||f.act!=Doing.None||f.jogger||
+            if(!f.alive||f.pinned||f.life21!=0||f.lead>=0||f.partner>=0||f.act!=Doing.None||f.jogger||
                 f.rag!=null||f.hurt||f.flee>0||f.bump>0||f.state==FolkState.Sitting||
                 f.state==FolkState.Waiting||f.state==FolkState.Crossing||Has(f,StreetKit.Item.Umbrella)||
                 folkWalks.Kind(f.map)!=FolkWalks.Walk||Life21Claimed(slot,f.id))return false;
@@ -102,8 +102,8 @@ namespace Amherst
         // Rigs are assigned normally in FolkLate, before any physical action.
         partial void Life21DisputeForce(byte ending,ref bool began){
             began=false;
-            if(!life21ProbeMode||!Life21On||!folkReady||!Rag10On||coop16Client||coop16ServerOn||
-                ending>3||life21Busy[2]||life21Busy[3]||life21Stop==Life21Stop.EndNow)return;
+            if(!life21ProbeMode||!Life21Authority||!folkReady||!Life21RagReady||
+                ending>=(byte)Life21Ending.Natural||life21Busy[2]||life21Busy[3]||life21Stop==Life21Stop.EndNow)return;
             for(int k=0;k<120;k++){
                 float angle=heading+((k%11)-5)*.085f;
                 var at=player+Direction(angle)*(10.5f+k/11);
@@ -112,7 +112,7 @@ namespace Amherst
                     var dir=Direction(angle+Mathf.PI*n/4);
                     var to=at+dir*1.6f;
                     if(!Life21Space(to)||!StreetRoom(to)||Life21Hidden(to)||!Life21Path(at-dir*.6f,to+dir*1.2f))continue;
-                    if(ending==1&&FolkRun(to,dir,8.4f)<8&&FolkRun(at,-dir,8.4f)<8)continue;
+                    if(ending==(byte)Life21Ending.Run&&FolkRun(to,dir,8.4f)<8&&FolkRun(at,-dir,8.4f)<8)continue;
                     int a=Life21Make(at,Heading(dir),2,60);
                     if(a<0)continue;
                     int b=Life21Make(to,Heading(-dir),2,60);
@@ -144,7 +144,7 @@ namespace Amherst
         }
         partial void Life21DisputeBegin(int a,int b,string cause,float heat,ref int ticket){
             ticket=-1;
-            if(!Life21On||coop16Client||coop16ServerOn||life21Stop==Life21Stop.EndNow||cause!="crash"||
+            if(!Life21Authority||life21Stop==Life21Stop.EndNow||cause!="crash"||
                a==b||!Life21Has(a,out var x)||!Life21Has(b,out var y)||x.life21!=1||y.life21!=1||
                x.rag!=null||y.rag!=null||x.flee>0||y.flee>0||x.bump>0||y.bump>0)return;
             for(byte mark=2;mark<=3;mark++)if(!life21Busy[mark]){
@@ -161,7 +161,7 @@ namespace Amherst
         }
         void Life21LeaveRole(in Life21Role role,Vector2 from,bool run){
             if(!Life21Own(role,out var f))return;
-            Life21ClearBlow(f);Life21RestoreGroup(f);
+            Life21ClearBlow(f);
             if(role.mark==1){
                 // A owns both doors. A may already be directing Watch or Look.
                 if(life21Stage==Life21Stage.Quarrel&&f.rag==null&&f.life21Pose!=Life21Pose.Listen){
@@ -186,9 +186,6 @@ namespace Amherst
             bool reclaim=life21Stage==Life21Stage.Quarrel;
             for(int i=0;i<life21Scenes.Length;i++)
                 if(!reclaim||life21Scenes[i].Driver)Life21Close(ref life21Scenes[i]);
-            if(!reclaim&&folks!=null)foreach(var f in folks)if(f!=null){
-                Life21RestoreGroup(f);Life21ClearBlow(f);f.life21Motion=default;
-            }
         }
         static void Life21ChangeBeat(ref Life21Scene s,Life21Beat beat){
             s.beat=beat;s.next=s.time=0;
@@ -345,14 +342,30 @@ namespace Amherst
             if(Life21Random(358)>noFriend||r>=.85f)return Life21Ending.Separate;
             return r<.4f?Life21Ending.Fall:r<.65f?Life21Ending.Run:Life21Ending.Yield;
         }
+        // Street13 uses this slot for real run-overs too. Only lend it our
+        // victim's id for the duration of this fall, including on a guest.
+        readonly int[] life21Falls=new int[FolkCapacity];
+        void Life21ProtectFall(int slot,int id){
+            if(street13Counted[slot]!=id)life21Falls[slot]=street13Counted[slot]=id;
+        }
+        void Life21RestoreFalls(bool reset){
+            for(int i=0;i<life21Falls.Length;i++){
+                int id=life21Falls[i];
+                if(id==0)continue;
+                if(!reset&&folks!=null&&folks[i].alive&&folks[i].id==id&&folks[i].rag!=null)continue;
+                if(street13Counted[i]==id)street13Counted[i]=0;
+                life21Falls[i]=0;
+            }
+        }
         bool Life21Fall(in Life21Role role,Vector2 dir){
             if(!rag10Ready||Rag10Count()>3||!Life21Own(role,out var f)||f.rag!=null||!Life21RoomBehind(f,dir))return false;
             int old=street13Counted[role.slot];
-            street13Counted[role.slot]=f.id;
+            Life21ProtectFall(role.slot,f.id);
             life21Quiet=true;
             try{
                 if(Rag10Hit(role.slot,new Vector3(dir.x*2.2f,.6f,-dir.y*2.2f),3))return true;
                 street13Counted[role.slot]=old;
+                life21Falls[role.slot]=0;
                 return false;
             }finally{life21Quiet=false;}
         }
@@ -391,7 +404,9 @@ namespace Amherst
             }
             if(s.ending==Life21Ending.Separate&&!Life21Intervene(ref s,(a.map+b.map)*.5f,dir))
                 s.ending=Life21Ending.Yield;
-            Life21Pose_(s.Receiver.actor,s.ending==Life21Ending.Separate?Life21Pose.Guard:Life21Pose.HandsUp);
+            Life21Pose_(s.Receiver.actor,s.ending switch {
+                Life21Ending.Separate=>Life21Pose.Guard,Life21Ending.Run=>Life21Pose.Shake,_=>Life21Pose.HandsUp
+            });
             if(s.ending!=Life21Ending.Separate)Life21Line(s.Receiver.actor,s.ending==Life21Ending.Run?"run":"giveup");
         }
         void Life21After(ref Life21Scene s,Folk a,Folk b,float dt){
@@ -444,7 +459,7 @@ namespace Amherst
         }
         void Life21Advance(ref Life21Scene s,float dt,Life21Stop stop){
             s.age+=dt;s.time+=dt;
-            if(stop==Life21Stop.EndNow||!folkReady||!Rag10On||s.age>=(s.Driver?30:45)||
+            if(stop==Life21Stop.EndNow||!folkReady||!Life21RagReady||s.age>=(s.Driver?30:45)||
                 s.Driver&&!Life21Borrowed(s)){
                 Life21Close(ref s);return;
             }
@@ -458,7 +473,9 @@ namespace Amherst
                 else Life21Close(ref s);
                 return;
             }
-            if(Life21Event(a.map)||Life21Event(b.map)||a.flee>0||b.flee>0){
+            if(Life21Event(a.map)||Life21Event(b.map)||a.flee>0||b.flee>0||
+               !town.Resident(Cell(a.map))||!town.Resident(Cell(b.map))||
+               a.rag==null&&folkWalks.Kind(a.map)!=FolkWalks.Walk||b.rag==null&&folkWalks.Kind(b.map)!=FolkWalks.Walk){
                 Life21Close(ref s);return;
             }
             bool ownFall=s.beat==Life21Beat.End&&s.ending==Life21Ending.Fall;
@@ -512,9 +529,8 @@ namespace Amherst
             Life21LoadLines();
             for(int i=0;i<life21Scenes.Length;i++)if(life21Scenes[i].ticket!=0)
                 Life21Advance(ref life21Scenes[i],dt,stop);
-            if(stop==Life21Stop.None&&folkReady&&Rag10On)
+            if(stop==Life21Stop.None&&folkReady&&Life21RagReady)
                 for(byte mark=2;mark<=3;mark++)if(Life21Ask(mark)){Life21FindPair(mark);break;}
-            Life21Frames();
         }
     }
 }
