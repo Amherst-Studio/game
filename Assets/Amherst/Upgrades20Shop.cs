@@ -43,10 +43,11 @@ namespace Amherst
             into.Clear();
             into.Add(new Listed20{car=Upgrades20Own(0),type=-1});
             into.Add(new Listed20{car=Upgrades20Own(1),type=-2});
-            foreach(var c in Upgrades20Cars)if(c.own<0)into.Add(new Listed20{car=c,type=c.type,paint=c.paint,at=new Vector2(c.x,c.y)});
+            // Rally cars are as entered: nothing sold here would be fitted to them.
+            foreach(var c in Upgrades20Cars)if(c.own<0&&!Rally21.Is(c.type))into.Add(new Listed20{car=c,type=c.type,paint=c.paint,at=new Vector2(c.x,c.y)});
             // Cars left near the garage that have not been worked on yet.
             foreach(var slot in street13Left){
-                if((slot.map-near).sqrMagnitude>80*80)continue;
+                if(Rally21.Is(slot.type)||(slot.map-near).sqrMagnitude>80*80)continue;
                 bool known=false;
                 foreach(var l in into)if(l.car!=null&&l.car.own<0&&(l.at-slot.map).sqrMagnitude<2.25f){known=true;break;}
                 if(!known)into.Add(new Listed20{type=slot.type,paint=slot.paint,at=slot.map});
