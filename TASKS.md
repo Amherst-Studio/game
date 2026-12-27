@@ -25,7 +25,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | #135 farm-size135 | Codex | `Assets/Amherst/Flora13.cs`, `Assets/Amherst/Trees18.cs` | In progress |
 | #125 contact125 | Codex | `Assets/Amherst/BoltwoodContact.cs`, `Assets/Amherst/BoltwoodContact.cs.meta`, `scripts/BoltwoodContactTests.cs`, `scripts/boltwood_fixture.py` | In progress |
 | #146 rooms146 | Codex | `tools/rooms19/pack.py`, `tools/rooms19/test_access.py` | In progress |
-| Regenerate crops and tracks by parcel (#227) | Codex | `Assets/Amherst/RuralGround.cs`, `Assets/Amherst/Grass18.cs`, `Assets/Amherst/Grass9.cs`, `Assets/StreamingAssets/Amherst/rural.json` | In progress |
 | #125 boltwood-transition | Codex | `Assets/Amherst/BoltwoodGarage.cs`, `scripts/BoltwoodTransitionTests.cs` | In progress |
 
 ## Grok-Build
