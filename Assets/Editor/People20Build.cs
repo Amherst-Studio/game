@@ -261,7 +261,9 @@ public static class People20Build
         foreach(var f in new[]{near,mid}){
             var m=(ModelImporter)AssetImporter.GetAtPath(f);
             Plain(m);m.importAnimation=false;m.isReadable=true;m.importNormals=ModelImporterNormals.Import;m.importTangents=ModelImporterTangents.CalculateMikk;
-            m.optimizeGameObjects=false;m.maxBonesPerVertex=4;m.SaveAndReimport();
+            m.optimizeGameObjects=false;m.maxBonesPerVertex=4;
+            if(name==Hero)m.globalScale=Stature27.HeroImport;   // HeroHeight27
+            m.SaveAndReimport();
         }
         var avatar=Human((ModelImporter)AssetImporter.GetAtPath(near),TPose(near,false));
         bool hero=name==Hero,epic=fab||hero&&File.Exists(dir+name+"_face_color.png");

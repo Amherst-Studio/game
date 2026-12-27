@@ -384,7 +384,7 @@ namespace Amherst {
         Transform TravelerBone(string name)=>activePerson.named[name];
         Vector3 TravelerGrip(bool left)=>left?leftGrip:rightGrip;
         // From the head joint to the top of the hair.
-        float TravelerCrown=>(traveler==1?.202f:traveler==2?.228f:.239f)*driver.localScale.y;
+        float TravelerCrown=>(traveler==1?.202f:traveler==2?.228f:.239f*Stature27.HeroImport)*driver.localScale.y;
         float TravelerHeadroom(){
             float crown=car.InverseTransformPoint(activePerson.head.position).y+TravelerCrown;
             return (Taken18?Body18.roofInside:touring?1.14f:1.023f)-crown;
