@@ -90,7 +90,9 @@ namespace Amherst
             }
             f.rig=best/FolkLooks.PerRig;f.look=best%FolkLooks.PerRig;
             f.scale=Mathf.Lerp(.91f,1.075f,Valley.Hash01(f.id,2));
-            f.wide=f.scale*Mathf.Lerp(.91f,1.11f,Valley.Hash01(f.id,21));
+            // As wide as tall: a body scaled differently in height and width walks on deeply bent knees, because
+            // Unity's humanoid poses are made for limbs whose length does not change with their direction.
+            f.wide=f.scale;
             f.coat=Valley.HashInt(f.id*13+1,StreetKit.Colours);
             f.trim=Valley.HashInt(f.id*17+9,StreetKit.Colours);
             f.wear=0;
