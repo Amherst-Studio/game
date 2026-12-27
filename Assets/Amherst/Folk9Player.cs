@@ -34,8 +34,9 @@ namespace Amherst
             foreach(var c in clip.contact)if((c&3)!=3)return (c&1)==0==leftBehind?clip:set[name+"_other"];
             return clip;
         }
-        // A start clip leads into the walk or run between these two moments, counted in strides.
-        const float Walk23In=.3f,Walk23Out=1.05f;
+        // A start clip leads into the walk or run between two moments, counted in strides from where it began. A run
+        // takes over sooner: Epic's foot turns by 34 degrees in one frame as it leaves the ground there.
+        float walk23From,walk23In,walk23Out;
         // The stop, and the moment in it, whose feet and remaining metres match now.
         void Step20Brake(Folk9Library.Set set,float feet,float left){
             Folk9Clip best=null;float at=0,least=1e9f;
@@ -79,8 +80,8 @@ namespace Amherst
                     break;
                 case Step20.Start:
                     // The first step is the clip's; then its strides turn into those of the walk itself, foot for foot.
-                    float feet=folk9Gait.phase,whole=step20Clip.StrideAt(0);
-                    into=Mathf.SmoothStep(0,1,Mathf.InverseLerp(whole+Walk23In,whole+Walk23Out,feet));
+                    float feet=folk9Gait.phase;
+                    into=Mathf.SmoothStep(0,1,Mathf.InverseLerp(walk23From+walk23In,walk23From+walk23Out,feet));
                     float own=Mathf.Min(step20Clip.PhaseAt(step20Clip.Travelled(step20Phase)+metres/size),step20Phase+Walk23Rush*folk9Dt/step20Clip.length);
                     feet+=Mathf.Lerp(Mathf.Max(0,step20Clip.StrideAt(own)-step20Clip.StrideAt(step20Phase)),metres/whole23,into);
                     folk9Gait.phase=feet;step20Phase=Mathf.Max(step20Phase,step20Clip.PhaseOfStride(feet));
@@ -136,7 +137,8 @@ namespace Amherst
         void Walk23Go(Folk9Library.Set set,bool fast,CastRig rig){
             Step20Go(Step20.Start,Walk23Start(set,fast?"run_start":"walk_start",rig,walker.forward));
             // Not from its first moment: the weight is still being gathered there, and the body is off already.
-            step20Phase=step20Clip.PhaseAt(.012f);folk9Gait.phase=step20Clip.StrideAt(step20Phase);
+            step20Phase=step20Clip.PhaseAt(.012f);folk9Gait.phase=walk23From=step20Clip.StrideAt(step20Phase);
+            walk23In=fast?.1f:.3f;walk23Out=fast?.5f:1.05f;
         }
         // The trunk leans into a start and a bend and back in a stop, a little late, as weight does.
         void Walk23Lean(CastRig rig,float dt){
