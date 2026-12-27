@@ -17,7 +17,6 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 
 | Task | Assigned Agent | Locked Files | Status |
 | --- | --- | --- | --- |
-| Field-track paving edges (#227) | Codex | `Assets/Amherst/GroundPaving.cs` | In progress |
 
 ## Grok-Build
 
