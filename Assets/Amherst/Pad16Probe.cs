@@ -641,8 +641,13 @@ namespace Amherst
                 if(food<0&&Shops15Places.All[i].kind==Shops15Places.Food)food=i;
                 if(garage<0&&Shops15Places.All[i].kind==Shops15Places.Garage)garage=i;
             }
-            game.Pad16JumpTo(Shops15Places.All[food].door,game.Pad16Heading);
-            yield return Pad16WaitSec(1f);
+            // Where a mission waits at the door, D-right asks about that first: take a shop without one.
+            for(int i=food;i<Shops15Places.All.Length;i++){
+                if(Shops15Places.All[i].kind!=Shops15Places.Food)continue;
+                game.Pad16JumpTo(Shops15Places.All[i].door,game.Pad16Heading);
+                yield return Pad16WaitSec(1f);
+                if(!game.Shops15MissionWantsE)break;
+            }
             yield return Pad16Dpad(1,0);
             yield return Pad16WaitSec(.3f);
             Pad16Line(Shops15Host.Pad16MenuUp,"D-right opens a shop",Shops15Host.Pad16MenuUp?1:0,1);

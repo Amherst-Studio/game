@@ -751,6 +751,7 @@ namespace Amherst
             MoveCar(car,meters);
             PoseCar(car);
             if(Crash8On){Crash8Round(car);Crash8Offset(car,meters,dt);}
+            Collide16Aside(car,meters,dt);
         }
         void PoseCar(Neighbor car){
             if(car.curving)car.lane=OnCurve(car,car.along,out car.forward);
