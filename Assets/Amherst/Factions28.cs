@@ -199,6 +199,7 @@ namespace Amherst
             var f=folks[slot];
             return f.alive&&f.faction28>0&&f.faction28<=12?factions28Members[f.faction28-1]:null;
         }
+        partial void Factions28Lies(Faction28Member m,ref bool lies)=>lies=Factions28Whose(m.slot)==m&&Guns27Dead(folks[m.slot]);
         // Time on the ground runs out. Without a body there is nobody to get up: the host clears it.
         void Factions28Lying(float dt){
             foreach(var m in factions28Members){

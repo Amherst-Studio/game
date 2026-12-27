@@ -130,12 +130,18 @@ namespace Amherst
                 factions28Want[y]=factions28Open[y]?n:0;
             }
         }
+        // Whether a dead member's body still lies on this machine (Factions28.cs).
+        partial void Factions28Lies(Faction28Member m,ref bool lies);
         void Factions28Calendar(){
-            if(factions28LastDay>=0&&missions13Day!=factions28LastDay){
-                for(int y=0;y<2;y++)factions28Dead[y]=0;
-                foreach(var m in factions28Members)if(m.dead){m.dead=false;m.health=Factions28Health;m.harm=0;m.down=m.outOfFight=false;}
-            }
+            if(factions28LastDay>=0&&missions13Day!=factions28LastDay)for(int y=0;y<2;y++)factions28Dead[y]=0;
             factions28LastDay=missions13Day;
+            // Back the next day, but not while the body is still lying there: only then is there a body to give them.
+            foreach(var m in factions28Members){
+                if(!m.dead||(factions28Dead[m.yard]>>(m.index%6)&1)!=0)continue;
+                bool lies=false;Factions28Lies(m,ref lies);
+                if(lies)continue;
+                m.dead=m.down=m.outOfFight=false;m.health=Factions28Health;m.harm=0;m.downFor=0;
+            }
         }
 
         // ------------------------------------------------------------ the step
