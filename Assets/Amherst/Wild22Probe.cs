@@ -210,9 +210,10 @@ namespace Amherst
                 }
             }
             // Eight metres a second across the view, thirty pictures a second as in the other tests.
-            var start = lane + f * 22 - right * 12; float gone = 0, phase = 0, worst = 0; int grounded = 0; double slip = 0;
+            var start = lane + f * 22 - right * 12; float gone = 0, phase = 0;
             HoldCamera(data.World(lane + f * 12, 1.4f), data.World(lane + f * 22, .8f), 50);
-            Vector3[] was = new Vector3[4]; var legs = new[] { "Frontleg_L.002", "Frontleg_R.002", "Backleg_L.002", "Backleg_R.002" };
+            Vector3[] was = new Vector3[4];
+            var steps = new System.Collections.Generic.List<(int leg, float low, float high, float slid)>(); var legs = new[] { "Frontleg_L.002", "Frontleg_R.002", "Backleg_L.002", "Backleg_R.002" };
             for (int i = 0; i < 90; i++)
             {
                 yield return null;
@@ -222,15 +223,24 @@ namespace Amherst
                 wildDoes22.Show(this, 0, data.World(at), side, 1, phase, 8.1f, 1, 0, 0, 1, 12, Valley.Dt);
                 for (int k = 0; k < 4; k++)
                 {
-                    var toe = wildDoes22.Hoof(legs[k]);
-                    if (i > 5 && toe.y - ground < .16f && was[k].y - ground < .16f)
-                    { float slid = new Vector2(toe.x - was[k].x, toe.z - was[k].z).magnitude / step; slip += slid; grounded++; worst = Mathf.Max(worst, slid); }
+                    var bone = wildDoes22.Hoof(this, 0, legs[k]);
+                    if (!bone) continue;
+                    var toe = bone.position;
+                    float height = toe.y - ground, before = was[k].y - ground;
+                    if (i > 5) steps.Add((k, Mathf.Min(height, before), Mathf.Max(height, before),
+                        new Vector2(toe.x - was[k].x, toe.z - was[k].z).magnitude / step));
                     was[k] = toe;
                 }
                 if (i >= 34 && i < 46 && i % 2 == 0) { yield return end; WildPicture22("doe-run-" + (i - 34) / 2); }
                 if (gone > 24) break;
             }
-            Debug.Log(FormattableString.Invariant($"PROBE INFO wild22 hooves on the ground slide {slip / Math.Max(1, grounded):F2} of the way run, worst {worst:F2}, {grounded} samples"));
+            // A bone sits inside its leg, so "on the ground" is within 5 cm of the lowest that bone gets.
+            var lowest = new float[4]; int grounded = 0; float worst = 0; double slip = 0;
+            for (int k = 0; k < 4; k++) { lowest[k] = float.MaxValue; foreach (var one in steps) if (one.leg == k) lowest[k] = Mathf.Min(lowest[k], one.low); }
+            foreach (var one in steps)
+                if (one.high < lowest[one.leg] + .05f) { slip += one.slid; grounded++; worst = Mathf.Max(worst, one.slid); }
+            WildCheck22(grounded >= 8, "hoof slide measured on the ground");
+            Debug.Log(FormattableString.Invariant($"PROBE INFO wild22 hooves on the ground slide {slip / Math.Max(1, grounded):F2} of the way run, worst {worst:F2}, {grounded} samples, bones at {lowest[0]:F2}/{lowest[1]:F2}/{lowest[2]:F2}/{lowest[3]:F2} m"));
             for (int i = 0; i < 45; i++)
             {
                 yield return null;

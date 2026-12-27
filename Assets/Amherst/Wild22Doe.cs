@@ -29,13 +29,13 @@ namespace Amherst
         readonly Material[] coat = new Material[2];
         internal bool Ready { get; }
         internal int Shown { get; private set; }
-        // For the probe: where the toe of a leg is now.
-        internal Vector3 Hoof(string bone)
+        // For the probe: the toe bone of a leg of one doe on show.
+        internal Transform Hoof(object owner, int index, string bone)
         {
             foreach (var d in herd)
-                if (d?.owner != null)
-                    foreach (var t in d.skin.bones) if (t.name == bone) return t.position;
-            return default;
+                if (d != null && ReferenceEquals(d.owner, owner) && d.index == index)
+                    foreach (var t in d.go.GetComponentsInChildren<Transform>()) if (t.name == bone) return t;
+            return null;
         }
 
         internal WildDoe22()
