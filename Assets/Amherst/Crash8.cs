@@ -21,7 +21,7 @@ namespace Amherst
         Vector3 crash8Point,crash8Normal;
         int crash8Stuck;
         bool crash8Told,crash8Kicked;
-        Collider crash8Other;
+        Collider crash8Other,crash8Last;          // of this step, and the last one at all
         SolidBreakable crash8Break;
         Vector3 crash8BreakPoint,crash8BreakImpulse;
         // Read by the probe.
@@ -125,6 +125,7 @@ namespace Amherst
             // A jump landed on the wheels is not a crash either: up to a fall of 5 m it is a thump that hurts nobody.
             if(normal.y>.8f&&up.y>.7f&&closing<10)dv=Mathf.Min(dv,.6f);
             if(dv>.025f&&(enter||dv>.12f))Crash8Report(point,normal,dv,other,Mathf.Max(closing,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal))));
+            if(enter&&other!=null)Rage27ContactBody(other.attachedRigidbody,Mathf.Abs(Vector3.Dot(hit.relativeVelocity,normal)),closing);
             if(!enter||dv<=.025f){
                 var slide=crash8PreVelocity-normal*Vector3.Dot(crash8PreVelocity,normal);
                 if(slide.sqrMagnitude>6&&dv>.004f)Crash8Scrape(point,slide,normal);
@@ -143,7 +144,7 @@ namespace Amherst
             // Several steps and several panels report one hit: together no more than its speed and the bounce.
             crash8Reach=Mathf.Max(crash8Reach,closing);
             crash8Sum=Mathf.Min(crash8Sum,crash8Reach*1.25f+.5f);
-            if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;if(other!=null)crash8Other=other;Crash8Struck(other);}
+            if(dv>crash8Best){crash8Best=dv;crash8Point=point;crash8Normal=normal;if(other!=null)crash8Other=crash8Last=other;Crash8Struck(other);}
         }
         // Right after physics.
         void Crash8PostStep(){

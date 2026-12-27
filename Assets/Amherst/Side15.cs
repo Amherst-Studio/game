@@ -207,6 +207,7 @@ namespace Amherst
 
         void Side15ReadKeys(Homecoming game,float dt){
             if(Valley.Testing&&!Pad16.Testing||game.Side15PhoneUp||game.Side15Aboard||game.Side15PhoneOver)return;
+            if(Rally21.Running>=0)return;      // no jobs or street races during a rally stage
             bool driving=!game.Side15Walking;
             if(driving&&!game.Side15Mask(Side15TaxiKey)&&game.Side15Held(Side15TaxiKey)){
                 side15TaxiHold+=Valley.RealDt;
@@ -236,7 +237,7 @@ namespace Amherst
         static bool Side15Away(Homecoming game)=>Valley.Page!=0||game!=null&&game.Side15Clean;
 
         void Side15BeginSlow(Homecoming game){
-            if(side15SlowLeft>0||Side15Away(game))return;
+            if(side15SlowLeft>0||Side15Away(game)||game.Side15InSession)return;    // slow motion would slow the others' world
             side15SlowWas=Time.timeScale>0?Time.timeScale:1;
             Time.timeScale=.32f;
             side15SlowLeft=1.15f;

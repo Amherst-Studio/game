@@ -10,7 +10,7 @@ namespace Amherst
 {
     public sealed partial class Pad16Host
     {
-        bool pad16ProbeStarted;
+        internal bool pad16ProbeStarted;
         int pad16ProbeFails;
 
         void LateUpdate(){
@@ -47,6 +47,15 @@ namespace Amherst
             Pad16Line(found&&game.Pad16Clear(game.Pad16Player),"open ground",found?1:0,game.Pad16Clear(game.Pad16Player)?1:0);
 
             if(game.Pad16Page!=0){game.Pad16Page=0;yield return Pad16WaitSec(.3f);}      // the game starts on its menu
+            bool hadKnife=game.Knife20Owned;
+            game.Knife20SetOwned(true);
+            game.Knife20SetDrawn(false);
+            yield return Pad16Dpad(0,-1);
+            bool drewKnife=game.Knife20Drawn;
+            yield return Pad16Dpad(0,-1);
+            Pad16Line(drewKnife&&!game.Knife20Drawn,"draw and sheathe knife",drewKnife?1:0,game.Knife20Drawn?1:0);
+            game.Knife20SetDrawn(false);
+            game.Knife20SetOwned(hadKnife);
             yield return Pad16WalkCardinals(game,"walk camera 0");
             game.Pad16Face(game.Pad16Heading+Mathf.PI*.5f);
             yield return Pad16WaitSec(.55f);
@@ -355,10 +364,10 @@ namespace Amherst
             yield return Pad16HoldStick(Vector2.zero,Vector2.zero,0,0,.35f,south:true);
             Pad16Line(Mathf.Abs(game.Pad16Speed)<rolling||Mathf.Abs(game.Pad16Speed)<1.2f,"handbrake",rolling,game.Pad16Speed);
 
-            bool hood=game.Pad16Hood;
+            int angle33=game.View33;
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.2f);
-            Pad16Line(game.Pad16Hood!=hood,"change view",hood?1:0,game.Pad16Hood?1:0);
+            Pad16Line(game.View33!=angle33,"change view",angle33,game.View33);
 
             int lamp=game.Pad16LampMode;
             yield return Pad16Tap(west:true);
@@ -638,11 +647,16 @@ namespace Amherst
             game.StreetPay(100000,"probe");
             int food=-1,garage=-1;
             for(int i=0;i<Shops15Places.All.Length;i++){
-                if(food<0&&Shops15Places.All[i].kind==Shops15Places.Food)food=i;
+                if(food<0&&Shops15Places.All[i].kind==Shops15Places.Food&&!Rooms19Host.LeadsIn(i))food=i;
                 if(garage<0&&Shops15Places.All[i].kind==Shops15Places.Garage)garage=i;
             }
-            game.Pad16JumpTo(Shops15Places.All[food].door,game.Pad16Heading);
-            yield return Pad16WaitSec(1f);
+            // Where a mission waits at the door, D-right asks about that first: take a shop without one.
+            for(int i=food;i<Shops15Places.All.Length;i++){
+                if(Shops15Places.All[i].kind!=Shops15Places.Food)continue;
+                game.Pad16JumpTo(Shops15Places.All[i].door,game.Pad16Heading);
+                yield return Pad16WaitSec(1f);
+                if(!game.Shops15MissionWantsE)break;
+            }
             yield return Pad16Dpad(1,0);
             yield return Pad16WaitSec(.3f);
             Pad16Line(Shops15Host.Pad16MenuUp,"D-right opens a shop",Shops15Host.Pad16MenuUp?1:0,1);
@@ -803,9 +817,11 @@ namespace Amherst
                 Pad16Line(Time.timeScale<.5f,how+" the stunt slows the clock",Time.timeScale,.32f);
                 game.Window16Open(null);
                 yield return null;yield return null;
-                Pad16Line(Time.timeScale>.9f&&side.Pad16SlowLeft<=0,how+" a window ends the slow motion",Time.timeScale,side.Pad16SlowLeft);
+                // Alone, a window also stops the world (LateUpdate in Handling.cs); in a session it runs on.
+                Pad16Line((session?Time.timeScale>.9f:Time.timeScale==0)&&side.Pad16SlowLeft<=0,how+" a window ends the slow motion",Time.timeScale,side.Pad16SlowLeft);
                 game.Window16Close();
-                yield return null;
+                yield return null;yield return null;
+                Pad16Line(Time.timeScale>.9f,how+" full speed after the window",Time.timeScale,1);
             }
             game.Pad16LeaveSession();
             side.Pad16EndShift();

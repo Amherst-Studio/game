@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 
-// Wet streets downtown (workspace issue 115): six of Unity's box reflection probes stand in the streets, so wet
-// paving shows shop fronts and lamps that are off the screen. Screen space reflections stay on top of them: where
+// Streets downtown (workspace issue 115): six of Unity's box reflection probes stand in the streets, so wet paving,
+// shop windows and cars show shop fronts and lamps that are off the screen. Screen space reflections stay on top of them: where
 // their ray finds nothing, URP falls back to these probes, and outside the boxes to the sky as before.
 namespace Amherst
 {
@@ -88,8 +88,9 @@ namespace Amherst
             float stops=4*Valley.Night,wet=Valley.Wet;
             bool steady=Mathf.Abs(wet-lastWet)<.002f&&Mathf.Abs(stops-lastStops)<.01f;
             lastWet=wet;lastStops=stops;
-            // On a dry street the pictures would only take the sky off the cars and the windows.
-            if(wet<.05f){
+            // A dry street needs Box Projection, which is on in the URP assets of High and Ultra. Without it every window would show
+            // the same far away street, and the sky is better.
+            if(wet<.05f&&!UniversalRenderPipeline.asset.reflectionProbeBoxProjection){
                 current=-1;
                 foreach(var p in places){p.filled=false;if(p.open)Open(p,false);}
                 return;

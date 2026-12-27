@@ -19,7 +19,8 @@ namespace Amherst
 
         const float M10Radius=.24f,M10Step=.42f,M10Gravity=9.81f;
         const float M10WalkSpeed=1.6f,M10JogSpeed=3.6f,M10SprintSpeed=6.2f;
-        const float M10Brake=9f;               // m/s each second, coming to a stand
+        // m/s each second, coming to a stand: a walk ends in one step, a run is braked hard.
+        static float Move10Brake(float speed)=>Mathf.Lerp(5,9,Mathf.InverseLerp(M10WalkSpeed,M10JogSpeed,speed));
 
         // A rag doll, when the system that makes one is present (Rag10).
         partial void Move10Ragdoll(Vector3 velocity,ref bool handled);
@@ -27,7 +28,7 @@ namespace Amherst
         bool move10Known,move10On,move10Live,move10Scripted;
         M10 m10State;
         float m10Y,m10ViewY,m10CamY,m10CamSpeed,m10Vy,m10Peak,m10Time,m10Length,m10Buffer,m10Coyote,m10RunHeld;
-        float m10Impact,m10Fall,m10Stuck,m10SafeWait,m10SafeY,m10Speed;
+        float m10TurnSpeed,m10Impact,m10Fall,m10Stuck,m10SafeWait,m10SafeY,m10Speed;
         Vector2 m10Vel,m10Last,m10Safe,m10From,m10To,m10Dir;
         float m10FromY,m10ToY,m10TopY,m10Depth;
         Vector3 m10Edge,m10LandPoint;
@@ -38,7 +39,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-swim21Probe")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -131,7 +132,7 @@ namespace Amherst
         long m10TBase,m10TBlocked,m10THouse;int m10NBase,m10NBlocked,m10NHouse;
         bool Move10Blocked(Vector2 p,float margin){
             long began=Stopwatch.GetTimestamp();
-            town.swim21Pass=Swim21On;bool hit=town.Blocked(p,margin);town.swim21Pass=false;
+            town.swim21Pass=Swim21On;bool hit=town.Blocked(p,margin)&&!Rooms19Apron(p);town.swim21Pass=false;   // the way up to a room's door (Rooms19)
             m10TBlocked+=Stopwatch.GetTimestamp()-began;m10NBlocked++;
             return hit;
         }
@@ -151,7 +152,7 @@ namespace Amherst
                     // Trunk squares and parked cars share the list with the buildings.
                     if((f.poly==null||f.poly.Length==0)&&(f.half.x<.6f&&f.half.y<.6f||f.half.x<1.4f&&f.half.y>2&&f.half.y<3))continue;
                     if(Mathf.Abs(p.x-f.center.x)>40||Mathf.Abs(p.y-f.center.y)>40)continue;
-                    if(f.Contains(p,margin,true))return true;
+                    if(f.Contains(p,margin,true))return !Rooms19Apron(p);
                 }
             }
             return false;
@@ -280,7 +281,7 @@ namespace Amherst
             m10Y=Move10Top(player,Move10Base(player),Move10Base(player)+.3f,.05f);
             m10ViewY=m10CamY=m10Y;m10CamSpeed=0;m10Vy=0;m10Vel=default;m10Speed=0;
             m10Last=player;m10Safe=player;m10SafeY=m10Y;m10HasSafe=true;
-            m10Time=m10Buffer=m10Coyote=m10Stuck=m10RunHeld=0;m10Impact=0;
+            m10Time=m10Buffer=m10Coyote=m10Stuck=m10RunHeld=0;m10Impact=0;m10TurnSpeed=0;
         }
         void Move10Restore(string why){
             m10Resets++;
@@ -376,12 +377,15 @@ namespace Amherst
             float want=!pushing?0:m10InJog?M10JogSpeed:!m10InRun?M10WalkSpeed:m10RunHeld>.8f?M10SprintSpeed*Skills16.SprintBoost:M10JogSpeed;
             want*=shelter28Pace;                        // a log on the shoulder
             want=Hoops21Host.Hoops21Speed(want);
+            if(guns27Aiming)want=Mathf.Min(want,M10WalkSpeed);
             want*=Swim21Drag();
             var target=input*want;
             float speed=m10Vel.magnitude;
-            float rate=want<.01f?M10Brake:want<speed-.05f?7f:speed<1.6f?9f:5.5f;
+            float rate=want<.01f?Move10Brake(speed):want<speed-.05f?7f:speed<1.6f?9f:5.5f;
             m10Vel=Vector2.MoveTowards(m10Vel,target,rate*dt);
-            if(pushing)bodyAngle+=Angle(bodyAngle,Heading(input))*Mathf.Min(1,dt*10);
+            // A turn begins and ends softly, and is as quick as before in between.
+            if(pushing)bodyAngle=Mathf.SmoothDampAngle(bodyAngle*Mathf.Rad2Deg,Heading(input)*Mathf.Rad2Deg,ref m10TurnSpeed,.09f,900,dt)*Mathf.Deg2Rad;
+            else m10TurnSpeed=0;
 
             if(m10Buffer>0){
                 m10Buffer=0;

@@ -305,7 +305,7 @@ namespace Amherst
                 for(int i=0;i<parkedNear.Count;i++)if((parkedNear[i].map-player).sqrMagnitude<=reach)parkedNear[kept++]=parkedNear[i];
                 parkedNear.RemoveRange(kept,parkedNear.Count-kept);
             }
-            foreach(var s in parkedNear)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true});
+            foreach(var s in parkedNear)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose)});
         }
         bool ParkedAt(Vector2 p,float margin){
             for(int i=0;i<parkedNear.Count;i++){

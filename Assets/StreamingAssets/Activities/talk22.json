@@ -1,0 +1,12695 @@
+{
+"version": 1,
+"scenes": [
+{
+"id": "f_walt_log",
+"kind": "phone",
+"when": [
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Day two thousand one hundred ninety. Silver sedan. In my space."
+},
+{
+"by": "a",
+"say": "Write it down, Doreen. That's why I bought you the notebook."
+},
+{
+"by": "a",
+"say": "He left a note. \"It's a public lot, Walt.\""
+},
+{
+"by": "a",
+"say": "He knows my name. Good."
+}
+]
+},
+{
+"id": "f_walt_cones",
+"kind": "phone",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I need eleven traffic cones. Orange."
+},
+{
+"by": "a",
+"say": "No, I don't have a permit, I have a grievance."
+},
+{
+"by": "a",
+"say": "Fine. Nine cones and a chain."
+},
+{
+"by": "a",
+"say": "...Tell them it's for a birthday."
+}
+]
+},
+{
+"id": "f_walt_lawyer",
+"kind": "phone",
+"when": [
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're a lawyer, I'm a man with a parking space. We need each other."
+},
+{
+"by": "a",
+"say": "Space fourteen. Behind the hardware store. Six years."
+},
+{
+"by": "a",
+"say": "What do you mean, who owns it?"
+},
+{
+"by": "a",
+"say": "...Nobody ever asked me that before."
+}
+]
+},
+{
+"id": "f_walt_retire",
+"kind": "phone",
+"when": [
+"downtown",
+"evening"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Halloran's retiring. He's selling the practice, Doreen."
+},
+{
+"by": "a",
+"say": "No, I'm not happy! Who am I supposed to hate now?"
+},
+{
+"by": "a",
+"say": "I had the whole winter planned."
+}
+]
+},
+{
+"id": "f_walt_cleaning",
+"kind": "phone",
+"when": [
+"downtown",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I'd like a cleaning. With Dr. Halloran, personally."
+},
+{
+"by": "a",
+"say": "I'm not a patient. I'm space fourteen."
+},
+{
+"by": "a",
+"say": "I want him looking in my mouth when I say it."
+}
+]
+},
+{
+"id": "f_walt_snow",
+"kind": "phone",
+"when": [
+"cold",
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "First snow, I shovel fourteen and only fourteen."
+},
+{
+"by": "a",
+"say": "Onto thirteen, Doreen. Where else would it go?"
+},
+{
+"by": "a",
+"say": "That's not petty. That's weather."
+}
+]
+},
+{
+"id": "f_dex_listing",
+"kind": "phone",
+"when": [
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Micro studio. Six fifty a month."
+},
+{
+"by": "a",
+"say": "Yes, there's a door. It slides."
+},
+{
+"by": "a",
+"say": "The bar across the top is for posture."
+},
+{
+"by": "a",
+"say": "No, the coats stay. The coats were here first."
+}
+]
+},
+{
+"id": "f_dex_shelf",
+"kind": "phone",
+"when": [
+"dorms",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "So I sublet the closet, and now he's subletting the shelf."
+},
+{
+"by": "a",
+"say": "To a guy named Tobin. Tobin's up there right now."
+},
+{
+"by": "a",
+"say": "I'm not mad. I want my cut."
+}
+]
+},
+{
+"id": "f_dex_ra",
+"kind": "phone",
+"when": [
+"dorms",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Hi, is this the RA? Great. Nobody lives in the closet in 214."
+},
+{
+"by": "a",
+"say": "That's a humidifier. It coughs."
+},
+{
+"by": "a",
+"say": "It has a girlfriend because it's a very good humidifier."
+}
+]
+},
+{
+"id": "f_dex_mom",
+"kind": "phone",
+"when": [
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Mom, the rent went up again."
+},
+{
+"by": "a",
+"say": "Because of the market, Mom."
+},
+{
+"by": "a",
+"say": "...I'm the market. Don't tell Dad."
+}
+]
+},
+{
+"id": "f_dex_review",
+"kind": "phone",
+"when": [
+"dorms",
+"day"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "He gave my closet two stars. Two!"
+},
+{
+"by": "a",
+"say": "\"No natural light.\" It's a closet, Tobin, it's in the name!"
+},
+{
+"by": "a",
+"say": "I'm raising him fifty. For morale."
+}
+]
+},
+{
+"id": "f_gary_porch",
+"kind": "phone",
+"when": [
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "List it as a sunroom studio. Eleven hundred."
+},
+{
+"by": "a",
+"say": "I know it's a porch. Write \"screened living.\""
+},
+{
+"by": "a",
+"say": "The squirrels are seasonal. Put \"seasonal.\""
+}
+]
+},
+{
+"id": "f_gary_heat",
+"kind": "phone",
+"when": [
+"cold"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Heat is included. In the building. Not in your unit."
+},
+{
+"by": "a",
+"say": "Read the lease. Page nine. In the margin."
+},
+{
+"by": "a",
+"say": "Yes, that's my handwriting. And?"
+}
+]
+},
+{
+"id": "f_gary_nail",
+"kind": "phone",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Your deposit went to repairs. The nail hole."
+},
+{
+"by": "a",
+"say": "One nail hole, fourteen hundred dollars."
+},
+{
+"by": "a",
+"say": "It was a load-bearing nail."
+}
+]
+},
+{
+"id": "f_gary_dad",
+"kind": "phone",
+"when": [
+"suburb",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Dad, I can't raise it again, they're sophomores."
+},
+{
+"by": "a",
+"say": "...Okay. I can raise it again."
+},
+{
+"by": "a",
+"say": "Can I fix the stairs, at least?"
+},
+{
+"by": "a",
+"say": "Fine. A sign about the stairs."
+}
+]
+},
+{
+"id": "f_gary_inspect",
+"kind": "phone",
+"when": [
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The inspector's coming Thursday, so Thursday you're four people."
+},
+{
+"by": "a",
+"say": "The other five go to a movie. A long one."
+},
+{
+"by": "a",
+"say": "I'll pay for popcorn. One popcorn."
+}
+]
+},
+{
+"id": "f_saff_gong",
+"kind": "phone",
+"when": [
+"common",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The brand is stillness and I need it posted by nine."
+},
+{
+"by": "a",
+"say": "No. Louder stillness. Add the gong."
+},
+{
+"by": "a",
+"say": "Who's Debbie? Nobody's called me Debbie since Worcester."
+}
+]
+},
+{
+"id": "f_saff_water",
+"kind": "phone",
+"when": [
+"pond"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "It's pond water, but it's intentional pond water."
+},
+{
+"by": "a",
+"say": "Thirty dollars a jar."
+},
+{
+"by": "a",
+"say": "The frog was one time, and we refunded her."
+}
+]
+},
+{
+"id": "f_saff_retreat",
+"kind": "phone",
+"when": [
+"woods"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The retreat is silent, so there are no refunds. Nobody can ask."
+},
+{
+"by": "a",
+"say": "Eight hundred. Bring your own mat. And lunch. And a tent."
+},
+{
+"by": "a",
+"say": "What I provide is the permission."
+}
+]
+},
+{
+"id": "f_saff_plunge",
+"kind": "phone",
+"when": [
+"pond",
+"cold",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Film me getting in the pond. Not that side."
+},
+{
+"by": "a",
+"say": "If I scream, cut it. If I cry, keep it."
+},
+{
+"by": "a",
+"say": "There's a turtle. There's a turtle! Keep rolling."
+}
+]
+},
+{
+"id": "f_saff_sponsor",
+"kind": "phone",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I don't do ads. I do gratitude with a discount code."
+},
+{
+"by": "a",
+"say": "Fifteen percent. The code is BREATHE."
+},
+{
+"by": "a",
+"say": "All caps. It's a calm all caps."
+}
+]
+},
+{
+"id": "f_brock_mom",
+"kind": "phone",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Mom, it's not gone. It's down."
+},
+{
+"by": "a",
+"say": "Down a hundred percent. That's still a percent."
+},
+{
+"by": "a",
+"say": "I need the other four thousand. For the dip."
+}
+]
+},
+{
+"id": "f_brock_barn",
+"kind": "phone",
+"when": [
+"farm"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Every GourdCoin is backed by a real pumpkin. In a barn."
+},
+{
+"by": "a",
+"say": "Mostly real."
+},
+{
+"by": "a",
+"say": "They're soft, yes. In finance we call that maturity."
+}
+]
+},
+{
+"id": "f_brock_november",
+"kind": "phone",
+"when": [
+"farm",
+"cold"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "What happens to the coin in November? Nothing. Why?"
+},
+{
+"by": "a",
+"say": "What happens to pumpkins in November?"
+},
+{
+"by": "a",
+"say": "...I'm gonna call you back."
+}
+]
+},
+{
+"id": "f_brock_pie",
+"kind": "phone",
+"when": [
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "New plan. We pivot to pie."
+},
+{
+"by": "a",
+"say": "PieCoin. Every token is a slice."
+},
+{
+"by": "a",
+"say": "No, Mom, I can't give you the four grand in pie."
+},
+{
+"by": "a",
+"say": "...How many pies?"
+}
+]
+},
+{
+"id": "f_brock_seminar",
+"kind": "phone",
+"when": [
+"campus"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Free seminar. The chairs cost sixty dollars."
+},
+{
+"by": "a",
+"say": "You don't have to sit. Standing is also sixty."
+},
+{
+"by": "a",
+"say": "Bring a friend. That's the business model."
+}
+]
+},
+{
+"id": "f_lyle_five",
+"kind": "phone",
+"when": [
+"busstop"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I teach at all five colleges. That's the dream."
+},
+{
+"by": "a",
+"say": "Nine thousand a year, total. So it's five small dreams."
+},
+{
+"by": "a",
+"say": "No, I'm home. The seat goes back, that's home."
+}
+]
+},
+{
+"id": "f_lyle_hours",
+"kind": "phone",
+"when": [
+"busstop",
+"day"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Office hours are at the bus stop. Two to two fifteen."
+},
+{
+"by": "a",
+"say": "If the bus comes, we walk and talk."
+},
+{
+"by": "a",
+"say": "If it's the 31, I'm getting on. That's my next class."
+}
+]
+},
+{
+"id": "f_lyle_walls",
+"kind": "phone",
+"when": [
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The book is about stone walls. As text."
+},
+{
+"by": "a",
+"say": "Four hundred pages so far."
+},
+{
+"by": "a",
+"say": "No, they haven't called back. Walls take time, Mother."
+}
+]
+},
+{
+"id": "f_lyle_parking",
+"kind": "phone",
+"when": [
+"campus",
+"morning"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I got a faculty parking sticker!"
+},
+{
+"by": "a",
+"say": "At the other college. The far one."
+},
+{
+"by": "a",
+"say": "So I park there and take three buses here. It's still a win."
+}
+]
+},
+{
+"id": "f_lyle_trunk",
+"kind": "phone",
+"when": [
+"rain"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "No, bring the midterms to my office. The gray wagon."
+},
+{
+"by": "a",
+"say": "Knock on the trunk. That's the inbox."
+},
+{
+"by": "a",
+"say": "If I'm asleep, slide them through the window."
+}
+]
+},
+{
+"id": "f_marj_paint",
+"kind": "phone",
+"when": [
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Nine years on the crosswalk study and I will not be rushed."
+},
+{
+"by": "a",
+"say": "Paint? We haven't voted on whether to vote on paint."
+},
+{
+"by": "a",
+"say": "Put it on the agenda for the agenda meeting."
+}
+]
+},
+{
+"id": "f_marj_bench",
+"kind": "phone",
+"when": [
+"common",
+"day"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The bench faces the wrong way now. It faces the bank."
+},
+{
+"by": "a",
+"say": "I'm not saying who turned it. I'm saying Phil owns a wrench."
+},
+{
+"by": "a",
+"say": "I have photos. I took them from the bench."
+}
+]
+},
+{
+"id": "f_marj_quorum",
+"kind": "phone",
+"when": [
+"evening"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We need eleven for a quorum. I have nine and a dog."
+},
+{
+"by": "a",
+"say": "Does Phil's wife count? She's asleep, but she's present."
+},
+{
+"by": "a",
+"say": "Then wake the dog."
+}
+]
+},
+{
+"id": "f_marj_hit",
+"kind": "phone",
+"when": [
+"common",
+"evening"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Somebody was nearly hit at that corner again."
+},
+{
+"by": "a",
+"say": "No, it helps us. It goes in the study."
+},
+{
+"by": "a",
+"say": "We're at eleven nearlys. At twelve I can request a sign."
+}
+]
+},
+{
+"id": "f_tess_dunphy",
+"kind": "phone",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Mr. Dunphy, the show is about your disappearance."
+},
+{
+"by": "a",
+"say": "I know you're at the hardware store. That's not the story."
+},
+{
+"by": "a",
+"say": "Could you just stay indoors until the finale?"
+}
+]
+},
+{
+"id": "f_tess_ad",
+"kind": "phone",
+"when": [
+"night"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "This episode is brought to you by a mattress."
+},
+{
+"by": "a",
+"say": "Any mattress. Nobody's paid yet."
+},
+{
+"by": "a",
+"say": "Now say \"the night he vanished\" slower. He went to a lake house, but slower."
+}
+]
+},
+{
+"id": "f_tess_pelkey",
+"kind": "phone",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Officer Pelkey, one quote. Was it foul play?"
+},
+{
+"by": "a",
+"say": "\"He moved to a condo\" is not a quote. That's a spoiler."
+},
+{
+"by": "a",
+"say": "Can you at least say it near a siren?"
+}
+]
+},
+{
+"id": "f_tess_fans",
+"kind": "phone",
+"when": [
+"common"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We have four hundred listeners and they want a body."
+},
+{
+"by": "a",
+"say": "I can't give them a retired man with a pontoon boat."
+},
+{
+"by": "a",
+"say": "...Does he have enemies? Could he get some?"
+}
+]
+},
+{
+"id": "f_bram_ice",
+"kind": "phone",
+"when": [
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Small batch ice. Hand frozen. Twelve dollars a cube."
+},
+{
+"by": "a",
+"say": "You can taste the patience."
+},
+{
+"by": "a",
+"say": "It melted? Then you rushed it."
+}
+]
+},
+{
+"id": "f_bram_loaf",
+"kind": "phone",
+"when": [
+"downtown",
+"morning"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We don't do toast. We do a bread experience."
+},
+{
+"by": "a",
+"say": "Forty minutes. He's still meeting the loaf."
+},
+{
+"by": "a",
+"say": "No butter. Butter's a crutch."
+}
+]
+},
+{
+"id": "f_bram_gravel",
+"kind": "phone",
+"when": [
+"suburb"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Hand-raked artisan gravel. Each stone is chosen."
+},
+{
+"by": "a",
+"say": "By me. With my hands. Ninety a bag."
+},
+{
+"by": "a",
+"say": "The stuff at the quarry is the same rock, sure. But who raised it?"
+}
+]
+},
+{
+"id": "f_hank_box",
+"kind": "phone",
+"when": [
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The honor box had four dollars and a coupon in it."
+},
+{
+"by": "a",
+"say": "I sold thirty pumpkins, Carl."
+},
+{
+"by": "a",
+"say": "I'm putting up a camera. Inside the scarecrow."
+}
+]
+},
+{
+"id": "f_hank_maze",
+"kind": "phone",
+"when": [
+"farm",
+"weekend"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That couple in the corn maze? Still in there. Since Saturday."
+},
+{
+"by": "a",
+"say": "I throw cider donuts over the top."
+},
+{
+"by": "a",
+"say": "They left a review. Five stars. \"Immersive.\""
+}
+]
+},
+{
+"id": "f_hank_scarecrow",
+"kind": "phone",
+"when": [
+"farm",
+"evening"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The scarecrow camera caught him, Carl."
+},
+{
+"by": "a",
+"say": "It's the crypto kid. He's taking pumpkins and leaving a receipt."
+},
+{
+"by": "a",
+"say": "For coins. Vegetable coins. I'm getting the tractor."
+}
+]
+},
+{
+"id": "f_pelkey_bees",
+"kind": "phone",
+"when": [
+"downtown",
+"night"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "It's a cop movie, but he's also a beekeeper."
+},
+{
+"by": "a",
+"say": "No, the bees don't solve it. The bees are grief."
+},
+{
+"by": "a",
+"say": "I'm on a stakeout. Of the script. I'm at home."
+}
+]
+},
+{
+"id": "f_pelkey_dispatch",
+"kind": "phone",
+"when": [
+"night"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Dispatch, I've got a man asleep in a gray wagon again."
+},
+{
+"by": "a",
+"say": "Yeah, the professor. He's grading."
+},
+{
+"by": "a",
+"say": "I'll leave him the usual. Coffee and a warning."
+}
+]
+},
+{
+"id": "f_pelkey_agent",
+"kind": "phone",
+"when": [
+"day"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I can't take a meeting Tuesday, I have a town."
+},
+{
+"by": "a",
+"say": "Tell the agent the bees are non-negotiable."
+},
+{
+"by": "a",
+"say": "...What do you mean, \"which agent\"? Your cousin!"
+}
+]
+},
+{
+"id": "f_leaf_refund",
+"kind": "phone",
+"when": [
+"weekend",
+"clear"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We drove four hours for foliage and it's brown, Sheila."
+},
+{
+"by": "a",
+"say": "I'm asking the inn for a refund on the trees."
+},
+{
+"by": "a",
+"say": "They said \"peak.\" I have it in an email."
+}
+]
+},
+{
+"id": "f_acap_solo",
+"kind": "phone",
+"when": [
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "They gave the solo to Whit. Whit!"
+},
+{
+"by": "a",
+"say": "He does the mouth trumpet, that's all he has."
+},
+{
+"by": "a",
+"say": "I'm starting my own group. It's just me. We're called Dissent."
+}
+]
+},
+{
+"id": "f_parent_dorm",
+"kind": "phone",
+"when": [
+"dorms",
+"weekend"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We pay seventy thousand a year and his room smells like a foot."
+},
+{
+"by": "a",
+"say": "I'm not saying transfer. I'm saying a candle."
+},
+{
+"by": "a",
+"say": "He named the mold, Richard."
+}
+]
+},
+{
+"id": "f_ticket_art",
+"kind": "phone",
+"when": [
+"downtown"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I got a ticket for parking in my own driveway."
+},
+{
+"by": "a",
+"say": "Because the car was \"expressing an intent to block.\""
+},
+{
+"by": "a",
+"say": "This town, Lou. The meter maid has a master's."
+}
+]
+},
+{
+"id": "f_meter_app",
+"kind": "phone",
+"when": [
+"downtown",
+"rain"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The meter wants an app. The app wants an account."
+},
+{
+"by": "a",
+"say": "The account wants my mother's maiden name."
+},
+{
+"by": "a",
+"say": "I just want to buy one bagel and leave my life out of it."
+}
+]
+},
+{
+"id": "f_compost_spy",
+"kind": "phone",
+"when": [
+"suburb",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The Hendersons put a pizza box in the compost."
+},
+{
+"by": "a",
+"say": "Greasy side up. Like they're proud."
+},
+{
+"by": "a",
+"say": "I'm not calling the town. I'm calling the newsletter."
+}
+]
+},
+{
+"id": "f_coop_shift",
+"kind": "phone",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I can't, I have my co-op shift. I'm on lentils."
+},
+{
+"by": "a",
+"say": "No, you don't sell them, you witness them."
+},
+{
+"by": "a",
+"say": "Two hours. Then I get nine percent off a turnip."
+}
+]
+},
+{
+"id": "f_trail_bell",
+"kind": "phone",
+"when": [
+"woods",
+"day"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I said \"on your left\" and she said \"on whose authority.\""
+},
+{
+"by": "a",
+"say": "On the rail trail! In front of people!"
+},
+{
+"by": "a",
+"say": "So now I have a bell. A big one. Off a boat."
+}
+]
+},
+{
+"id": "f_grant_cow",
+"kind": "phone",
+"when": [
+"farm"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The grant is for studying the cows' sense of place."
+},
+{
+"by": "a",
+"say": "Two hundred thousand. The cows get none of it."
+},
+{
+"by": "a",
+"say": "The farmer wants a cut. He says he supplied the place."
+}
+]
+},
+{
+"id": "f_dining_ban",
+"kind": "phone",
+"when": [
+"campus",
+"day"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "They banned me from the dining hall for the containers."
+},
+{
+"by": "a",
+"say": "Eleven. In a duffel bag."
+},
+{
+"by": "a",
+"say": "It says all you can eat. It doesn't say where."
+}
+]
+},
+{
+"id": "f_roomie_bass",
+"kind": "phone",
+"when": [
+"dorms",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "He practices upright bass at two a.m. In the room."
+},
+{
+"by": "a",
+"say": "No, he's bad. If he was good I'd call it jazz."
+},
+{
+"by": "a",
+"say": "I've started sleeping in the laundry room. It's got rhythm."
+}
+]
+},
+{
+"id": "f_gameday_tailgate",
+"kind": "phone",
+"when": [
+"gameday"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We tailgated for six hours and never went in."
+},
+{
+"by": "a",
+"say": "I don't know who won. I don't know who played."
+},
+{
+"by": "a",
+"say": "I know Dale grilled a whole ham on a radiator."
+}
+]
+},
+{
+"id": "f_gameday_mascot",
+"kind": "phone",
+"when": [
+"gameday",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I'm in the mascot suit and I can't find the zipper."
+},
+{
+"by": "a",
+"say": "Since Thursday."
+},
+{
+"by": "a",
+"say": "No, don't come. I've made peace. Bring a straw."
+}
+]
+},
+{
+"id": "f_cider_snob",
+"kind": "phone",
+"when": [
+"farm",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The cider has \"notes of barn.\""
+},
+{
+"by": "a",
+"say": "That's not notes, Paul, that's a barn."
+},
+{
+"by": "a",
+"say": "Buy six. My sister has to think we had fun."
+}
+]
+},
+{
+"id": "f_donut_line",
+"kind": "phone",
+"when": [
+"farm",
+"weekend",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Ninety minutes in line for a cider donut."
+},
+{
+"by": "a",
+"say": "I'm not leaving, I've met people here. We have a group chat."
+},
+{
+"by": "a",
+"say": "If I get out, tell the kids I chose this."
+}
+]
+},
+{
+"id": "f_poet_grave",
+"kind": "phone",
+"when": [
+"downtown",
+"fog"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We found the poet's house but it's closed, so I read to the fence."
+},
+{
+"by": "a",
+"say": "A man asked me to stop. He lives next door."
+},
+{
+"by": "a",
+"say": "He's heard them all, he says. Nightly."
+}
+]
+},
+{
+"id": "f_select_kip",
+"kind": "phone",
+"when": [
+"campus",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I ran for select board as a bit, and I'm winning."
+},
+{
+"by": "a",
+"say": "By forty votes."
+},
+{
+"by": "a",
+"say": "What's a culvert? I have to have an opinion on a culvert by six."
+}
+]
+},
+{
+"id": "f_kip_sewer",
+"kind": "phone",
+"when": [
+"common"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "No, I can't come to the party, I'm chairing the sewer hearing."
+},
+{
+"by": "a",
+"say": "It was a joke in September!"
+},
+{
+"by": "a",
+"say": "Now I've got a gavel and a man named Phil hates me."
+}
+]
+},
+{
+"id": "f_kip_budget",
+"kind": "phone",
+"when": [
+"downtown",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I voted yes on the budget by accident. I was stretching."
+},
+{
+"by": "a",
+"say": "Four million dollars. For salt."
+},
+{
+"by": "a",
+"say": "Do we... is that a lot of salt? Who do I ask?"
+}
+]
+},
+{
+"id": "f_antique_chair",
+"kind": "phone",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Six hundred for a chair you can't sit in."
+},
+{
+"by": "a",
+"say": "He said it's \"retired.\""
+},
+{
+"by": "a",
+"say": "I sat anyway. So now we own it, come get me."
+}
+]
+},
+{
+"id": "f_sourdough_custody",
+"kind": "phone",
+"when": [
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We're splitting up, fine. But I fed that starter for two years."
+},
+{
+"by": "a",
+"say": "You named it, I raised it."
+},
+{
+"by": "a",
+"say": "Weekends. I get it weekends or I call my brother the lawyer."
+}
+]
+},
+{
+"id": "f_kiln_garage",
+"kind": "phone",
+"when": [
+"suburb",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I turned the garage into a kiln."
+},
+{
+"by": "a",
+"say": "No, the whole garage. The car's a vase now."
+},
+{
+"by": "a",
+"say": "Insurance says \"act of pottery\" isn't a thing. We'll see."
+}
+]
+},
+{
+"id": "f_grad_stipend",
+"kind": "phone",
+"when": [
+"campus",
+"cold"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The stipend covers rent or food, so I pick by month."
+},
+{
+"by": "a",
+"say": "October's a food month. I sleep in the lab."
+},
+{
+"by": "a",
+"say": "The rats respect me. I outrank one of them."
+}
+]
+},
+{
+"id": "f_prof_curve",
+"kind": "phone",
+"when": [
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Tell the dean I can't fail him. His name's on the library."
+},
+{
+"by": "a",
+"say": "The big library."
+},
+{
+"by": "a",
+"say": "I'll write \"sees the world differently\" and go to lunch."
+}
+]
+},
+{
+"id": "f_prof_sabbatical",
+"kind": "phone",
+"when": [
+"campus",
+"morning"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I'm on sabbatical. I'm only here to be seen not working."
+},
+{
+"by": "a",
+"say": "If the chair asks, I was pale and holding a French book."
+},
+{
+"by": "a",
+"say": "Upside down's fine. He can't read it either."
+}
+]
+},
+{
+"id": "f_bus_date",
+"kind": "phone",
+"when": [
+"busstop",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I met someone on the 31. We ride it end to end now."
+},
+{
+"by": "a",
+"say": "No, we've never gotten off. That would be a big step."
+},
+{
+"by": "a",
+"say": "I'm thinking of asking her at the garage."
+}
+]
+},
+{
+"id": "f_mall_last",
+"kind": "phone",
+"when": [
+"mall"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I work at the last store in the mall."
+},
+{
+"by": "a",
+"say": "It's me, a pretzel oven and a fountain that's off."
+},
+{
+"by": "a",
+"say": "Yesterday a kid came in. I gave him the manager job."
+}
+]
+},
+{
+"id": "f_mall_walkers",
+"kind": "phone",
+"when": [
+"mall",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The mall walkers have split, Jean. Two groups."
+},
+{
+"by": "a",
+"say": "Clockwise and those people."
+},
+{
+"by": "a",
+"say": "We pass twice a lap. Nobody nods anymore."
+}
+]
+},
+{
+"id": "f_fog_gps",
+"kind": "phone",
+"when": [
+"fog"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The fog's so thick the map says I'm in the river."
+},
+{
+"by": "a",
+"say": "Am I in the river? Would I know?"
+},
+{
+"by": "a",
+"say": "I'm going to honk and see what honks back."
+}
+]
+},
+{
+"id": "f_rain_gutters",
+"kind": "phone",
+"when": [
+"rain",
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "He cleaned my gutters and found a hat that isn't mine."
+},
+{
+"by": "a",
+"say": "A nice hat."
+},
+{
+"by": "a",
+"say": "So either we had a burglar on the roof, or Diane has news."
+}
+]
+},
+{
+"id": "f_cold_plunge_dad",
+"kind": "phone",
+"when": [
+"cold",
+"pond",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Forty years I've swum this pond every morning."
+},
+{
+"by": "a",
+"say": "Now there's a girl with a camera who says she discovered it."
+},
+{
+"by": "a",
+"say": "She asked me to move. I was in her \"nature.\""
+}
+]
+},
+{
+"id": "f_true_fan",
+"kind": "phone",
+"when": [
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I listen to murder shows to relax."
+},
+{
+"by": "a",
+"say": "No, it works. Somebody's always got it worse."
+},
+{
+"by": "a",
+"say": "Tonight's is local! A man named Dunphy. I know his mailman."
+}
+]
+},
+{
+"id": "f_fan_map",
+"kind": "phone",
+"when": [
+"downtown",
+"night"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I made a map of everywhere Dunphy was last seen."
+},
+{
+"by": "a",
+"say": "The diner. The bank. The diner again."
+},
+{
+"by": "a",
+"say": "He was seen today. Eating a tuna melt. This goes deep."
+}
+]
+},
+{
+"id": "f_wedding_barn",
+"kind": "phone",
+"when": [
+"farm"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The barn wedding is thirty thousand, and the cows stay."
+},
+{
+"by": "a",
+"say": "They're \"ambience.\""
+},
+{
+"by": "a",
+"say": "One of them's in the contract by name. Deborah gets a plate."
+}
+]
+},
+{
+"id": "f_candle_shop",
+"kind": "phone",
+"when": [
+"downtown",
+"evening"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The candle's called Sabbatical. It smells like nobody needs you."
+},
+{
+"by": "a",
+"say": "Forty-two dollars."
+},
+{
+"by": "a",
+"say": "We also have Tenure. That one doesn't burn, it just sits there."
+}
+]
+},
+{
+"id": "f_woods_cabin",
+"kind": "phone",
+"when": [
+"woods"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I'm off the grid now. Completely."
+},
+{
+"by": "a",
+"say": "I'm calling from the grid, yes. I walk to it."
+},
+{
+"by": "a",
+"say": "There's a bench by the cell tower. A few of us meet there."
+}
+]
+},
+{
+"id": "f_plow_bid",
+"kind": "phone",
+"when": [
+"cold",
+"suburb"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I plowed his driveway for six winters and he pays in zucchini."
+},
+{
+"by": "a",
+"say": "In January, Tom. Frozen zucchini. From a chest freezer."
+},
+{
+"by": "a",
+"say": "This year he gets plowed in."
+}
+]
+},
+{
+"id": "d_walt_doreen",
+"kind": "pair",
+"when": [
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "He parked in fourteen again. I keyed \"fourteen\" into the dust on his hood."
+},
+{
+"by": "b",
+"say": "Walt, that isn't our car. That's not even our lot."
+},
+{
+"by": "a",
+"say": "...Then somebody else has a problem with him. Good."
+}
+]
+},
+{
+"id": "d_walt_halloran",
+"kind": "pair",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Morning, Walt. I'm in fourteen."
+},
+{
+"by": "b",
+"say": "I saw. I've logged it."
+},
+{
+"by": "a",
+"say": "You've logged it for six years. What happens to the log?"
+},
+{
+"by": "b",
+"say": "It gets heavier, Halloran."
+}
+]
+},
+{
+"id": "d_walt_newdentist",
+"kind": "pair",
+"when": [
+"downtown",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I'm the new dentist. I took over from Halloran. Is this my space?"
+},
+{
+"by": "b",
+"say": "Did he leave you anything? A letter? A warning?"
+},
+{
+"by": "a",
+"say": "A fern."
+},
+{
+"by": "b",
+"say": "Then you know nothing. Park. I'll explain it over years."
+}
+]
+},
+{
+"id": "d_walt_funeral",
+"kind": "pair",
+"when": [
+"downtown",
+"evening"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Halloran sent me a card, Doreen. A retirement card. To me."
+},
+{
+"by": "b",
+"say": "That's nice."
+},
+{
+"by": "a",
+"say": "It says \"you can have it.\" Six years and he hands it over like a mint."
+},
+{
+"by": "b",
+"say": "So park there."
+},
+{
+"by": "a",
+"say": "I can't now. It's charity."
+}
+]
+},
+{
+"id": "d_dex_tour",
+"kind": "pair",
+"when": [
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "So this is the unit."
+},
+{
+"by": "b",
+"say": "This is a closet. There's a mop in it."
+},
+{
+"by": "a",
+"say": "The mop is furnished. Six fifty."
+},
+{
+"by": "b",
+"say": "...Does the light work?"
+},
+{
+"by": "a",
+"say": "The hallway's light works. You get plenty."
+}
+]
+},
+{
+"id": "d_dex_tobin",
+"kind": "pair",
+"when": [
+"dorms",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Tobin, you can't have guests on the shelf."
+},
+{
+"by": "b",
+"say": "She's not a guest, she's on the lease."
+},
+{
+"by": "a",
+"say": "There is no lease!"
+},
+{
+"by": "b",
+"say": "Then I don't see what rule I broke."
+}
+]
+},
+{
+"id": "d_dex_evict",
+"kind": "pair",
+"when": [
+"dorms",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I need the closet back. My parents are visiting."
+},
+{
+"by": "b",
+"say": "Where do I go?"
+},
+{
+"by": "a",
+"say": "Under the bed. Same rent, it's a lateral move."
+},
+{
+"by": "b",
+"say": "Is there a view?"
+},
+{
+"by": "a",
+"say": "Shoes."
+}
+]
+},
+{
+"id": "d_gary_tenant",
+"kind": "pair",
+"when": [
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The ceiling is dripping on my bed."
+},
+{
+"by": "b",
+"say": "That's a water feature. I could charge for that."
+},
+{
+"by": "a",
+"say": "It's brown."
+},
+{
+"by": "b",
+"say": "Earth tones. Very in."
+}
+]
+},
+{
+"id": "d_gary_showing",
+"kind": "pair",
+"when": [
+"suburb",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Is that a bedroom or a hallway?"
+},
+{
+"by": "b",
+"say": "A bedroom with flow. People pass through, you meet them."
+},
+{
+"by": "a",
+"say": "Where's the window?"
+},
+{
+"by": "b",
+"say": "There's a poster of one. Stays with the unit."
+}
+]
+},
+{
+"id": "d_gary_stairs",
+"kind": "pair",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The third stair is gone, Gary."
+},
+{
+"by": "b",
+"say": "I put up a sign."
+},
+{
+"by": "a",
+"say": "The sign says \"believe.\""
+},
+{
+"by": "b",
+"say": "And nobody's fallen since Tuesday."
+}
+]
+},
+{
+"id": "d_saff_assist",
+"kind": "pair",
+"when": [
+"common",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Did you get me breathing?"
+},
+{
+"by": "b",
+"say": "Twenty minutes of it."
+},
+{
+"by": "a",
+"say": "And was I glowing, or just damp?"
+},
+{
+"by": "b",
+"say": "...Damp."
+},
+{
+"by": "a",
+"say": "Do it again. Glow is a choice, Megan."
+}
+]
+},
+{
+"id": "d_saff_oldman",
+"kind": "pair",
+"when": [
+"pond",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Sir, could you swim somewhere else? You're in my sunrise."
+},
+{
+"by": "b",
+"say": "I've swum here since nineteen eighty-one."
+},
+{
+"by": "a",
+"say": "And I've been here since Tuesday, with a tripod."
+},
+{
+"by": "b",
+"say": "The turtle's behind you, by the way."
+}
+]
+},
+{
+"id": "d_saff_jar",
+"kind": "pair",
+"when": [
+"pond"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Thirty dollars for a jar of the pond?"
+},
+{
+"by": "b",
+"say": "It's charged. I held it at dawn."
+},
+{
+"by": "a",
+"say": "There's a leaf in it."
+},
+{
+"by": "b",
+"say": "That's a botanical. Thirty-five."
+}
+]
+},
+{
+"id": "d_saff_debbie",
+"kind": "pair",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Debbie? Debbie Kowalczyk? We did tax prep together in Worcester!"
+},
+{
+"by": "b",
+"say": "I don't know that name. I'm Saffron. I was born on a mesa."
+},
+{
+"by": "a",
+"say": "You had the desk by the fax."
+},
+{
+"by": "b",
+"say": "...Hi, Lorraine. Keep walking."
+}
+]
+},
+{
+"id": "d_brock_hank",
+"kind": "pair",
+"when": [
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You took forty pumpkins and left a piece of paper."
+},
+{
+"by": "b",
+"say": "That's a wallet address. You're an investor now, Hank."
+},
+{
+"by": "a",
+"say": "I'm a farmer with a tractor and a clear afternoon."
+},
+{
+"by": "b",
+"say": "...I'll get the pumpkins."
+}
+]
+},
+{
+"id": "d_brock_pitch",
+"kind": "pair",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "GourdCoin. It's a pumpkin, but on the internet."
+},
+{
+"by": "b",
+"say": "What does it do?"
+},
+{
+"by": "a",
+"say": "It goes up."
+},
+{
+"by": "b",
+"say": "And then?"
+},
+{
+"by": "a",
+"say": "We don't use that word."
+}
+]
+},
+{
+"id": "d_brock_date",
+"kind": "pair",
+"when": [
+"downtown",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "So what do you do, Brock?"
+},
+{
+"by": "b",
+"say": "I'm in decentralized squash."
+},
+{
+"by": "a",
+"say": "Is that why you asked me to pay?"
+},
+{
+"by": "b",
+"say": "Liquidity thing. I'm rich in March. Get the tip too."
+}
+]
+},
+{
+"id": "d_brock_mother",
+"kind": "pair",
+"when": [
+"suburb"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Four thousand dollars, Brock. That was the roof."
+},
+{
+"by": "b",
+"say": "Mom, the roof is a depreciating asset."
+},
+{
+"by": "a",
+"say": "It's raining in the den."
+},
+{
+"by": "b",
+"say": "And in six months you'll own a tenth of a barn."
+}
+]
+},
+{
+"id": "d_lyle_student",
+"kind": "pair",
+"when": [
+"busstop"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Professor, where's your office?"
+},
+{
+"by": "b",
+"say": "You're in it. Mind the bench, that's the library."
+},
+{
+"by": "a",
+"say": "I need you to sign my add form."
+},
+{
+"by": "b",
+"say": "Lean on the trash can. That's the desk."
+}
+]
+},
+{
+"id": "d_lyle_dean",
+"kind": "pair",
+"when": [
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Lyle, we'd love to offer you another course."
+},
+{
+"by": "b",
+"say": "At a salary?"
+},
+{
+"by": "a",
+"say": "At a parking discount."
+},
+{
+"by": "b",
+"say": "...Which lot?"
+}
+]
+},
+{
+"id": "d_lyle_pelkey",
+"kind": "pair",
+"when": [
+"night"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Sir, you can't sleep in the car."
+},
+{
+"by": "b",
+"say": "I'm not sleeping, I'm on a fellowship."
+},
+{
+"by": "a",
+"say": "Third night this week, professor."
+},
+{
+"by": "b",
+"say": "It's a residential fellowship."
+}
+]
+},
+{
+"id": "d_lyle_wallfan",
+"kind": "pair",
+"when": [
+"woods"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "See that wall? Eighteen thirties. That gap is a sentence."
+},
+{
+"by": "b",
+"say": "That's a gap. A cow went through it."
+},
+{
+"by": "a",
+"say": "The cow is the verb!"
+},
+{
+"by": "b",
+"say": "...I'm just out here to jog, man."
+}
+]
+},
+{
+"id": "d_marj_phil",
+"kind": "pair",
+"when": [
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You turned the bench, Phil."
+},
+{
+"by": "b",
+"say": "The bench turned itself, Marjorie. Frost heave."
+},
+{
+"by": "a",
+"say": "Frost doesn't use a half-inch socket."
+},
+{
+"by": "b",
+"say": "Prove it in open session."
+}
+]
+},
+{
+"id": "d_marj_kip",
+"kind": "pair",
+"when": [
+"common",
+"evening"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Young man, you seconded my motion."
+},
+{
+"by": "b",
+"say": "I was waving at a friend."
+},
+{
+"by": "a",
+"say": "It's in the minutes now. You're on the crosswalk study."
+},
+{
+"by": "b",
+"say": "For how long?"
+},
+{
+"by": "a",
+"say": "I've done nine years. You're young."
+}
+]
+},
+{
+"id": "d_marj_stripe",
+"kind": "pair",
+"when": [
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Somebody painted a crosswalk overnight. Illegally."
+},
+{
+"by": "b",
+"say": "It looks good. People are using it."
+},
+{
+"by": "a",
+"say": "That's what worries me. It sets a precedent for things happening."
+}
+]
+},
+{
+"id": "d_marj_tourist",
+"kind": "pair",
+"when": [
+"common",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Excuse me, is there a crosswalk?"
+},
+{
+"by": "b",
+"say": "There's a study."
+},
+{
+"by": "a",
+"say": "Can I cross on the study?"
+},
+{
+"by": "b",
+"say": "In about two years. Three if Phil talks."
+}
+]
+},
+{
+"id": "d_tess_dunphy",
+"kind": "pair",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Mr. Dunphy, would you describe yourself as missing?"
+},
+{
+"by": "b",
+"say": "I'm buying a hose."
+},
+{
+"by": "a",
+"say": "\"The victim was last seen buying a hose.\" Chilling."
+},
+{
+"by": "b",
+"say": "I'm going to be seen again in a minute, at the register."
+}
+]
+},
+{
+"id": "d_tess_cohost",
+"kind": "pair",
+"when": [
+"downtown",
+"night"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Episode nine. What have we got?"
+},
+{
+"by": "b",
+"say": "His neighbor says he was quiet."
+},
+{
+"by": "a",
+"say": "Everyone's quiet! We need a secret."
+},
+{
+"by": "b",
+"say": "He returns library books late?"
+},
+{
+"by": "a",
+"say": "\"A man who lived outside the rules.\" Roll it."
+}
+]
+},
+{
+"id": "d_tess_wife",
+"kind": "pair",
+"when": [
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Mrs. Dunphy, when did you last see your husband?"
+},
+{
+"by": "b",
+"say": "Breakfast."
+},
+{
+"by": "a",
+"say": "And how did he seem?"
+},
+{
+"by": "b",
+"say": "Like he wanted more bacon. Are you the podcast? He hates you."
+},
+{
+"by": "a",
+"say": "Can I get that as a clip?"
+}
+]
+},
+{
+"id": "d_bram_customer",
+"kind": "pair",
+"when": [
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "One coffee, please."
+},
+{
+"by": "b",
+"say": "How do you want to feel?"
+},
+{
+"by": "a",
+"say": "Awake."
+},
+{
+"by": "b",
+"say": "We don't do outcomes. We do origins. This bean had a name."
+},
+{
+"by": "a",
+"say": "What was it?"
+},
+{
+"by": "b",
+"say": "Nine dollars."
+}
+]
+},
+{
+"id": "d_bram_pickle",
+"kind": "pair",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "It's a single-origin pickle."
+},
+{
+"by": "b",
+"say": "From where?"
+},
+{
+"by": "a",
+"say": "One cucumber. We knew him."
+},
+{
+"by": "b",
+"say": "And it's fourteen dollars."
+},
+{
+"by": "a",
+"say": "He had a hard summer."
+}
+]
+},
+{
+"id": "d_bram_ice2",
+"kind": "pair",
+"when": [
+"downtown",
+"evening"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Your craft ice is water."
+},
+{
+"by": "b",
+"say": "Slow water."
+},
+{
+"by": "a",
+"say": "I can make this at home."
+},
+{
+"by": "b",
+"say": "Sure. But you'd know. You'd always know."
+}
+]
+},
+{
+"id": "d_hank_carl",
+"kind": "pair",
+"when": [
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Honor box is short again, Carl."
+},
+{
+"by": "b",
+"say": "How short?"
+},
+{
+"by": "a",
+"say": "There's a button in it. And a note that says \"soon.\""
+},
+{
+"by": "b",
+"say": "Same handwriting as the last \"soon\"?"
+},
+{
+"by": "a",
+"say": "Neater. He's getting comfortable."
+}
+]
+},
+{
+"id": "d_hank_maze",
+"kind": "pair",
+"when": [
+"farm",
+"weekend"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "How do we get out of the maze?"
+},
+{
+"by": "b",
+"say": "You paid for the maze. Getting out's separate."
+},
+{
+"by": "a",
+"say": "How much?"
+},
+{
+"by": "b",
+"say": "For you? Depends how you look around Tuesday."
+}
+]
+},
+{
+"id": "d_hank_tourist",
+"kind": "pair",
+"when": [
+"farm",
+"weekend",
+"clear"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Is the corn organic?"
+},
+{
+"by": "b",
+"say": "It's corn."
+},
+{
+"by": "a",
+"say": "But is it happy?"
+},
+{
+"by": "b",
+"say": "It's October, lady. It's dead. You're walking in a graveyard with a cider."
+}
+]
+},
+{
+"id": "d_pelkey_partner",
+"kind": "pair",
+"when": [
+"downtown",
+"night"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Read my scene. The detective's alone with the hive."
+},
+{
+"by": "b",
+"say": "\"The bees know, Frank.\" Who's Frank?"
+},
+{
+"by": "a",
+"say": "Frank is the detective."
+},
+{
+"by": "b",
+"say": "You wrote yourself and named him Frank?"
+},
+{
+"by": "a",
+"say": "Frank is taller."
+}
+]
+},
+{
+"id": "d_pelkey_ticket",
+"kind": "pair",
+"when": [
+"downtown"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're in a fire lane."
+},
+{
+"by": "b",
+"say": "I'm just running in."
+},
+{
+"by": "a",
+"say": "That's the title of my second act. License."
+},
+{
+"by": "b",
+"say": "Is this a ticket?"
+},
+{
+"by": "a",
+"say": "A ticket and a reading. Friday, the library."
+}
+]
+},
+{
+"id": "d_kip_phil",
+"kind": "pair",
+"when": [
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "A student on the select board. What do you know about culverts?"
+},
+{
+"by": "b",
+"say": "I know I'm for them."
+},
+{
+"by": "a",
+"say": "They flood!"
+},
+{
+"by": "b",
+"say": "Then I'm against them. Strongly. Was that the vote?"
+}
+]
+},
+{
+"id": "d_kip_roomie",
+"kind": "pair",
+"when": [
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Dude, there's a man here from the highway department."
+},
+{
+"by": "b",
+"say": "Tell him I'm in class."
+},
+{
+"by": "a",
+"say": "He brought a salt budget and a casserole."
+},
+{
+"by": "b",
+"say": "...Is it a good casserole?"
+}
+]
+},
+{
+"id": "d_leaf_couple",
+"kind": "pair",
+"when": [
+"common",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Take it again, my eyes were closed."
+},
+{
+"by": "b",
+"say": "Your eyes are closed in all of them, Greg."
+},
+{
+"by": "a",
+"say": "Because I'm happy."
+},
+{
+"by": "b",
+"say": "You're happy in forty photos and none in the car."
+}
+]
+},
+{
+"id": "d_leaf_local",
+"kind": "pair",
+"when": [
+"woods",
+"weekend",
+"clear"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Excuse me, where's the best foliage?"
+},
+{
+"by": "b",
+"say": "My yard. Bring a rake."
+},
+{
+"by": "a",
+"say": "No, to look at."
+},
+{
+"by": "b",
+"say": "You can look while you rake. Ten bucks an hour. You pay me."
+}
+]
+},
+{
+"id": "d_students_reading",
+"kind": "pair",
+"when": [
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Did you do the reading?"
+},
+{
+"by": "b",
+"say": "I read the room. Nobody did the reading."
+},
+{
+"by": "a",
+"say": "She's gonna call on someone."
+},
+{
+"by": "b",
+"say": "So I ask a question first. \"Can we unpack that?\" Takes twenty minutes."
+}
+]
+},
+{
+"id": "d_students_major",
+"kind": "pair",
+"when": [
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "What's your major?"
+},
+{
+"by": "b",
+"say": "I designed my own. It's called Being."
+},
+{
+"by": "a",
+"say": "What do you do with that?"
+},
+{
+"by": "b",
+"say": "My dad owns three car dealerships, so. Being."
+}
+]
+},
+{
+"id": "d_students_protest",
+"kind": "pair",
+"when": [
+"campus",
+"clear"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "What are we protesting?"
+},
+{
+"by": "b",
+"say": "The thing from the email."
+},
+{
+"by": "a",
+"say": "I didn't read the email."
+},
+{
+"by": "b",
+"say": "Nobody did. That's why we're angry. Hold this side of the sign."
+}
+]
+},
+{
+"id": "d_students_seminar",
+"kind": "pair",
+"when": [
+"campus",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "He talked for forty minutes and called it a question."
+},
+{
+"by": "b",
+"say": "Did the professor answer?"
+},
+{
+"by": "a",
+"say": "She said \"interesting\" and looked at the clock."
+},
+{
+"by": "b",
+"say": "So he won."
+},
+{
+"by": "a",
+"say": "He thinks he won. That's worse."
+}
+]
+},
+{
+"id": "d_acap_feud",
+"kind": "pair",
+"when": [
+"campus",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We're the Pitch Pines. They're the Pine Pitches. It's different."
+},
+{
+"by": "b",
+"say": "You both sing the same song in the same arch."
+},
+{
+"by": "a",
+"say": "We snap on two and four. They snap on fear."
+}
+]
+},
+{
+"id": "d_dorm_alarm",
+"kind": "pair",
+"when": [
+"dorms",
+"night",
+"cold"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Who pulled it this time?"
+},
+{
+"by": "b",
+"say": "Somebody microwaved a fork. On purpose. For a video."
+},
+{
+"by": "a",
+"say": "How many views?"
+},
+{
+"by": "b",
+"say": "Eleven. Nine of them are us, out here, checking."
+}
+]
+},
+{
+"id": "d_prof_feud",
+"kind": "pair",
+"when": [
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I saw your review of my book."
+},
+{
+"by": "b",
+"say": "It was anonymous."
+},
+{
+"by": "a",
+"say": "You called it \"brave,\" Harold. You call everything you hate brave."
+},
+{
+"by": "b",
+"say": "...It was very brave."
+}
+]
+},
+{
+"id": "d_prof_grant",
+"kind": "pair",
+"when": [
+"campus",
+"day"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "My grant got renewed."
+},
+{
+"by": "b",
+"say": "Mine didn't."
+},
+{
+"by": "a",
+"say": "I know. I was on the panel."
+},
+{
+"by": "b",
+"say": "How'd you vote?"
+},
+{
+"by": "a",
+"say": "Bravely."
+}
+]
+},
+{
+"id": "d_prof_park",
+"kind": "pair",
+"when": [
+"campus",
+"morning"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're in the emeritus spot."
+},
+{
+"by": "b",
+"say": "He's been dead since spring."
+},
+{
+"by": "a",
+"say": "And until the committee meets, he's parked there. Move it."
+}
+]
+},
+{
+"id": "d_prof_title",
+"kind": "pair",
+"when": [
+"campus",
+"evening"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "What's the talk called?"
+},
+{
+"by": "b",
+"say": "\"Toward a Toward.\""
+},
+{
+"by": "a",
+"say": "What's it about?"
+},
+{
+"by": "b",
+"say": "About fifty minutes. There's cheese after. People come for the cheese."
+}
+]
+},
+{
+"id": "d_farm_stand",
+"kind": "pair",
+"when": [
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Seven dollars for a tomato?"
+},
+{
+"by": "b",
+"say": "Heirloom."
+},
+{
+"by": "a",
+"say": "Whose?"
+},
+{
+"by": "b",
+"say": "Mine now. Yours for seven."
+}
+]
+},
+{
+"id": "d_farm_hipster",
+"kind": "pair",
+"when": [
+"farm",
+"day"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I'd love to apprentice here. Really work the land."
+},
+{
+"by": "b",
+"say": "Four a.m. start."
+},
+{
+"by": "a",
+"say": "Oh. I do my journaling at four."
+},
+{
+"by": "b",
+"say": "Then journal about the manure. It'll be ready for you."
+}
+]
+},
+{
+"id": "d_farm_goats",
+"kind": "pair",
+"when": [
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Your tractor's blocking the road."
+},
+{
+"by": "b",
+"say": "It's a road now? It was my field till the college paved it."
+},
+{
+"by": "a",
+"say": "I have a meeting."
+},
+{
+"by": "b",
+"say": "So does the tractor. With that ditch. Takes a while."
+}
+]
+},
+{
+"id": "d_coop_bag",
+"kind": "pair",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Did you bring your own bag?"
+},
+{
+"by": "b",
+"say": "I forgot."
+},
+{
+"by": "a",
+"say": "We have a loaner. Somebody's old pillowcase."
+},
+{
+"by": "b",
+"say": "There's a tooth in it."
+},
+{
+"by": "a",
+"say": "Then it's lucky. Next!"
+}
+]
+},
+{
+"id": "d_yard_signs",
+"kind": "pair",
+"when": [
+"suburb"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Your sign says \"slow down.\" Mine says \"drive like your kids live here.\""
+},
+{
+"by": "b",
+"say": "So?"
+},
+{
+"by": "a",
+"say": "So mine's got emotion, Bill. Yours is just bossy."
+},
+{
+"by": "b",
+"say": "Your kids live in Denver."
+}
+]
+},
+{
+"id": "d_leaf_blower",
+"kind": "pair",
+"when": [
+"suburb",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "It's seven a.m., Ron."
+},
+{
+"by": "b",
+"say": "Leaf blower, leaves, do the math."
+},
+{
+"by": "a",
+"say": "You're blowing them onto my lawn."
+},
+{
+"by": "b",
+"say": "I'm blowing them free. Where they go is their business."
+}
+]
+},
+{
+"id": "d_fence_line",
+"kind": "pair",
+"when": [
+"suburb"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Your fence is four inches on my side."
+},
+{
+"by": "b",
+"say": "That survey's from 1820. It says \"to the big rock.\""
+},
+{
+"by": "a",
+"say": "And where's the rock?"
+},
+{
+"by": "b",
+"say": "Your grandfather moved it. We all know he moved it."
+}
+]
+},
+{
+"id": "d_hoa_pumpkin",
+"kind": "pair",
+"when": [
+"suburb",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Your pumpkin's rotting on the step."
+},
+{
+"by": "b",
+"say": "That's a statement."
+},
+{
+"by": "a",
+"say": "About what?"
+},
+{
+"by": "b",
+"say": "About me not carrying it to the curb. Leave it, it's almost done talking."
+}
+]
+},
+{
+"id": "d_trail_runner",
+"kind": "pair",
+"when": [
+"woods",
+"morning"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "What's your pace?"
+},
+{
+"by": "b",
+"say": "I don't track it."
+},
+{
+"by": "a",
+"say": "Everyone tracks it."
+},
+{
+"by": "b",
+"say": "I run so I don't have to talk to anyone. Look how that's going."
+}
+]
+},
+{
+"id": "d_pond_fish",
+"kind": "pair",
+"when": [
+"pond"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Catch anything?"
+},
+{
+"by": "b",
+"say": "Peace and quiet. Till about a minute ago."
+},
+{
+"by": "a",
+"say": "What bait?"
+},
+{
+"by": "b",
+"say": "Not answering. It's worked on four people today."
+}
+]
+},
+{
+"id": "d_bus_argue",
+"kind": "pair",
+"when": [
+"busstop"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The 31 doesn't stop here anymore."
+},
+{
+"by": "b",
+"say": "Then why's there a sign?"
+},
+{
+"by": "a",
+"say": "It's a memorial."
+},
+{
+"by": "b",
+"say": "...I've been waiting since nine."
+},
+{
+"by": "a",
+"say": "Lot of people have. It's a nice spot."
+}
+]
+},
+{
+"id": "d_mall_teens",
+"kind": "pair",
+"when": [
+"mall",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "There's nothing here."
+},
+{
+"by": "b",
+"say": "That's the point. No one can find us."
+},
+{
+"by": "a",
+"say": "We're at the fountain. It's the only thing here."
+},
+{
+"by": "b",
+"say": "And it's off. We're basically invisible."
+}
+]
+},
+{
+"id": "d_antique_haggle",
+"kind": "pair",
+"when": [
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Two hundred for a butter churn?"
+},
+{
+"by": "b",
+"say": "It's from the 1800s."
+},
+{
+"by": "a",
+"say": "It says \"dishwasher safe\" on the bottom."
+},
+{
+"by": "b",
+"say": "The late 1800s."
+}
+]
+},
+{
+"id": "d_bookstore",
+"kind": "pair",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Do you have anything by a living author?"
+},
+{
+"by": "b",
+"say": "We don't encourage them."
+},
+{
+"by": "a",
+"say": "Something light, then."
+},
+{
+"by": "b",
+"say": "There's a pamphlet on grief by the door. It's thin."
+}
+]
+},
+{
+"id": "d_diner_tip",
+"kind": "pair",
+"when": [
+"downtown",
+"morning"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You left me a tip in GourdCoin."
+},
+{
+"by": "b",
+"say": "It's gonna be worth a lot."
+},
+{
+"by": "a",
+"say": "My rent's due in dollars."
+},
+{
+"by": "b",
+"say": "See, that's the thinking that keeps you in a diner."
+}
+]
+},
+{
+"id": "d_bar_trivia",
+"kind": "pair",
+"when": [
+"downtown",
+"night"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We lost trivia to a team of professors."
+},
+{
+"by": "b",
+"say": "They had a classicist."
+},
+{
+"by": "a",
+"say": "On a question about a cartoon dog!"
+},
+{
+"by": "b",
+"say": "He did forty minutes on why it's a dog. The host just gave up."
+}
+]
+},
+{
+"id": "d_gameday_alum",
+"kind": "pair",
+"when": [
+"gameday",
+"campus"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Class of seventy-four. I streaked across that field."
+},
+{
+"by": "b",
+"say": "Grandpa, please."
+},
+{
+"by": "a",
+"say": "They never caught me. I gave a building so they'd stop looking."
+}
+]
+},
+{
+"id": "d_gameday_ticket",
+"kind": "pair",
+"when": [
+"gameday",
+"downtown"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Thirty dollars to park in your yard?"
+},
+{
+"by": "b",
+"say": "Forty if you want out before midnight."
+},
+{
+"by": "a",
+"say": "That's extortion."
+},
+{
+"by": "b",
+"say": "It's homecoming. My kid's got a cash box and a whistle."
+}
+]
+},
+{
+"id": "d_wellness_juice",
+"kind": "pair",
+"when": [
+"downtown",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Three day cleanse. Just bark and lemon."
+},
+{
+"by": "b",
+"say": "What kind of bark?"
+},
+{
+"by": "a",
+"say": "The website said \"foraged.\""
+},
+{
+"by": "b",
+"say": "That's mulch, Kim. You're drinking the co-op's flower bed."
+}
+]
+},
+{
+"id": "d_dog_names",
+"kind": "pair",
+"when": [
+"common",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Kierkegaard! Drop it! Kierkegaard!"
+},
+{
+"by": "b",
+"say": "Is that his name?"
+},
+{
+"by": "a",
+"say": "He was \"Buddy\" at the shelter. We felt it limited him."
+},
+{
+"by": "b",
+"say": "He's eating a diaper."
+}
+]
+},
+{
+"id": "d_night_shift",
+"kind": "pair",
+"when": [
+"night"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're the bakery, I'm the snowplow. We're the only ones up."
+},
+{
+"by": "b",
+"say": "And the professor in the wagon."
+},
+{
+"by": "a",
+"say": "He counts?"
+},
+{
+"by": "b",
+"say": "He bought a roll at four. Paid in quarters and a poem."
+}
+]
+},
+{
+"id": "d_evening_porch",
+"kind": "pair",
+"when": [
+"evening",
+"suburb"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "New people in the Dudek place."
+},
+{
+"by": "b",
+"say": "What are they like?"
+},
+{
+"by": "a",
+"say": "Recycling was out a day early."
+},
+{
+"by": "b",
+"say": "Oh. Eager."
+},
+{
+"by": "a",
+"say": "I gave them a look. They waved. They don't know anything yet."
+}
+]
+},
+{
+"id": "d_cops_donut",
+"kind": "pair",
+"when": [
+"downtown",
+"morning"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Anything overnight?"
+},
+{
+"by": "b",
+"say": "Guy stole the \"believe\" sign off Lund's stairs."
+},
+{
+"by": "a",
+"say": "We looking for him?"
+},
+{
+"by": "b",
+"say": "I'm looking for him to shake his hand."
+}
+]
+},
+{
+"id": "d_cops_college",
+"kind": "pair",
+"when": [
+"campus",
+"night"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Noise complaint. Third floor."
+},
+{
+"by": "b",
+"say": "Party?"
+},
+{
+"by": "a",
+"say": "An a cappella rehearsal. At midnight."
+},
+{
+"by": "b",
+"say": "...Bring the big flashlight."
+}
+]
+},
+{
+"id": "d_drivers_merge",
+"kind": "pair",
+"when": [
+"downtown"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You go."
+},
+{
+"by": "b",
+"say": "No, you go."
+},
+{
+"by": "a",
+"say": "I waved first."
+},
+{
+"by": "b",
+"say": "We've both been waving since the light. It's turned twice, you smug bastard."
+}
+]
+},
+{
+"id": "d_tourist_colleges",
+"kind": "pair",
+"when": [
+"downtown",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Which college is this one?"
+},
+{
+"by": "b",
+"say": "The one with the hill."
+},
+{
+"by": "a",
+"say": "They all have a hill."
+},
+{
+"by": "b",
+"say": "The one where nobody gets grades."
+},
+{
+"by": "a",
+"say": "So where does the money go?"
+},
+{
+"by": "b",
+"say": "The hill."
+}
+]
+},
+{
+"id": "r_bump_latte",
+"kind": "react",
+"when": [
+"bumped",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That was a nine dollar oat latte, you ox! Lick it off the sidewalk! It's yours!"
+}
+]
+},
+{
+"id": "r_bump_walt",
+"kind": "react",
+"when": [
+"bumped",
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Watch it, idiot! I was counting cars! Now I've lost a whole damn Tuesday!"
+}
+]
+},
+{
+"id": "r_bump_saff",
+"kind": "react",
+"when": [
+"bumped",
+"common"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You bumped my tripod. Now it's forty minutes of sky."
+},
+{
+"by": "p",
+"say": "Post it. Call it \"surrender.\""
+},
+{
+"by": "a",
+"say": "...That's actually not bad."
+}
+]
+},
+{
+"id": "r_bump_student",
+"kind": "react",
+"when": [
+"bumped",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "My diorama! That's the wetlands, you jackass! You stepped on a heron!"
+}
+]
+},
+{
+"id": "r_bump_elder",
+"kind": "react",
+"when": [
+"bumped"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Touch me again, I'll have your street plowed last. I know the salt kid. Try me."
+}
+]
+},
+{
+"id": "r_bump_farm",
+"kind": "react",
+"when": [
+"bumped",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Off my gourds, you clumsy bastard! Seven dollars each, and you sat on four!"
+}
+]
+},
+{
+"id": "r_near_marj",
+"kind": "react",
+"when": [
+"nearmiss",
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Twelve near misses at this corner! Thank you! Now I can file for the sign!"
+}
+]
+},
+{
+"id": "r_near_jogger",
+"kind": "react",
+"when": [
+"nearmiss"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "A foot! You missed me by a foot, you maniac! My watch just called my sister!"
+}
+]
+},
+{
+"id": "r_near_tourist",
+"kind": "react",
+"when": [
+"nearmiss",
+"downtown"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We came for leaves, not to die under a local!"
+},
+{
+"by": "a",
+"say": "Greg, get his plate! Greg! The plate!"
+}
+]
+},
+{
+"id": "r_near_dog",
+"kind": "react",
+"when": [
+"nearmiss",
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You almost hit Kierkegaard, you bastard! He's in therapy as it is!"
+}
+]
+},
+{
+"id": "r_near_cart",
+"kind": "react",
+"when": [
+"nearmiss",
+"mall"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You almost took out the cart corral. Only thing at this mall with a future."
+}
+]
+},
+{
+"id": "r_crash_stand",
+"kind": "react",
+"when": [
+"crash",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You drove through a farm stand. I bought a squash there. I was still holding it."
+}
+]
+},
+{
+"id": "r_crash_hank",
+"kind": "react",
+"when": [
+"crash",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That's the honor box under your tire. You owe it four dollars and a coupon."
+}
+]
+},
+{
+"id": "r_crash_meter",
+"kind": "react",
+"when": [
+"crash",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You flattened a meter. Good. Hit the next one. I'll hold your coat. Go!"
+}
+]
+},
+{
+"id": "r_crash_walt",
+"kind": "react",
+"when": [
+"crash",
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You hit the silver sedan in fourteen! ...Do it again. I'll say I saw a deer."
+}
+]
+},
+{
+"id": "r_crash_bench",
+"kind": "react",
+"when": [
+"crash",
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You hit the bench! ...Which way's it facing now? Leave it. Phil will be sick."
+}
+]
+},
+{
+"id": "r_crash_mailbox",
+"kind": "react",
+"when": [
+"crash",
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "My mailbox, you ass! My wife painted that cardinal! Now I have to hear about it!"
+}
+]
+},
+{
+"id": "r_crash_wall",
+"kind": "react",
+"when": [
+"crash",
+"woods"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You hit an 1830s stone wall! ...Hold on. This changes chapter six."
+}
+]
+},
+{
+"id": "r_crash_dorm",
+"kind": "react",
+"when": [
+"crash",
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The bike rack! Mine's the green one! Was the green one, you hack!"
+}
+]
+},
+{
+"id": "r_punch_saw",
+"kind": "react",
+"when": [
+"punched"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You hit him right outside story hour! Hit him again, those kids are bored stiff!"
+}
+]
+},
+{
+"id": "r_punch_victim",
+"kind": "react",
+"when": [
+"punched",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Ow! My dad's a lawyer! Okay, a paralegal! He'll paralegal the crap out of you!"
+}
+]
+},
+{
+"id": "r_punch_prof",
+"kind": "react",
+"when": [
+"punched",
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You struck me! I'll bury you in a footnote! Nobody'll read it, but you'll know!"
+}
+]
+},
+{
+"id": "r_punch_brock",
+"kind": "react",
+"when": [
+"punched",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Not the face! I've got a seminar at six, the face is the collateral!"
+}
+]
+},
+{
+"id": "r_punch_elder",
+"kind": "react",
+"when": [
+"punched"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Hit me, will you? I've got your face, sonny. It's going in the paper. Page two."
+}
+]
+},
+{
+"id": "r_punch_tess",
+"kind": "react",
+"when": [
+"punched",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Wait, do that again, I wasn't recording."
+},
+{
+"by": "a",
+"say": "Hit him by the hardware store this time. For the show."
+}
+]
+},
+{
+"id": "r_shot_tess",
+"kind": "react",
+"when": [
+"shot",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Gunshots! Finally!"
+},
+{
+"by": "a",
+"say": "Episode ten, people. \"It Comes to Amherst.\""
+}
+]
+},
+{
+"id": "r_shot_farmer",
+"kind": "react",
+"when": [
+"shot",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Shooting near my cows! They'll give sour milk for a week. I'll still sell it."
+}
+]
+},
+{
+"id": "r_shot_elder",
+"kind": "react",
+"when": [
+"shot",
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Gunfire on the common. And they said the leaf blower ban went too far."
+}
+]
+},
+{
+"id": "r_shot_shop",
+"kind": "react",
+"when": [
+"shot",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Not by the window! That's hand-blown glass! Shoot toward the bank, it's insured!"
+}
+]
+},
+{
+"id": "r_shot_cop",
+"kind": "react",
+"when": [
+"shot"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Drop it! I've got four pages left in this notebook and they're for dialogue!"
+}
+]
+},
+{
+"id": "r_stole_wagon",
+"kind": "react",
+"when": [
+"stolecar"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That's my car! That's my office! That's my apartment! Midterms are in the trunk!"
+}
+]
+},
+{
+"id": "r_stole_driver",
+"kind": "react",
+"when": [
+"stolecar"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Take it! It needs brakes and it's leased! You just did me a favor, moron!"
+}
+]
+},
+{
+"id": "r_stole_farm",
+"kind": "react",
+"when": [
+"stolecar",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "My truck! Forty pumpkins in the bed! I'll track you by the damn seeds!"
+}
+]
+},
+{
+"id": "r_stole_student",
+"kind": "react",
+"when": [
+"stolecar",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "My roommate's car! ...It's fine. He told me not to borrow it. I didn't."
+}
+]
+},
+{
+"id": "r_stole_elder",
+"kind": "react",
+"when": [
+"stolecar",
+"suburb"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That's the Hendersons' car! Take their compost bin too, you thief! Please!"
+}
+]
+},
+{
+"id": "r_ranover_saw",
+"kind": "react",
+"when": [
+"ranover"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You ran him over! He owed me the end of a story, you bastard! Who was it?"
+}
+]
+},
+{
+"id": "r_ranover_marj",
+"kind": "react",
+"when": [
+"ranover",
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That's not a near miss, damn it! I can't use a hit! It's a whole other form!"
+}
+]
+},
+{
+"id": "r_ranover_tourist",
+"kind": "react",
+"when": [
+"ranover",
+"downtown"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Oh my God. Greg, get the car. No, don't take a picture. ...Okay, one."
+}
+]
+},
+{
+"id": "r_ranover_student",
+"kind": "react",
+"when": [
+"ranover",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You hit a guy on the quad! He was just handing out flyers! ...I mean. Flyers."
+}
+]
+},
+{
+"id": "r_ranover_cop",
+"kind": "react",
+"when": [
+"ranover"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You ran a man down in a twenty-five! Out of the car! There goes my lunch!"
+}
+]
+},
+{
+"id": "r_ranover_farm",
+"kind": "react",
+"when": [
+"ranover",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You hit Carl. Carl owes me sixty dollars. You and me are going to talk."
+}
+]
+},
+{
+"id": "r_race_kid",
+"kind": "react",
+"when": [
+"racewin"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You won! I filmed it! I'm cutting you out and putting me in, but still!"
+}
+]
+},
+{
+"id": "r_race_elder",
+"kind": "react",
+"when": [
+"racewin"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You beat a hatchback past a school. I hope you choke on the trophy."
+}
+]
+},
+{
+"id": "r_race_brock",
+"kind": "react",
+"when": [
+"racewin"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're a winner. I can see it. Have you thought about gourds? Financially?"
+}
+]
+},
+{
+"id": "r_race_cop",
+"kind": "react",
+"when": [
+"racewin"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Nice driving. That's the line my detective says before the cuffs. Hands."
+}
+]
+},
+{
+"id": "r_stunt_student",
+"kind": "react",
+"when": [
+"stunt",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You jumped the library steps! I've been trying to get out of there for a year!"
+}
+]
+},
+{
+"id": "r_stunt_saff",
+"kind": "react",
+"when": [
+"stunt"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Do it again, slower, and look grateful! I can't post a blur, you selfish ass!"
+}
+]
+},
+{
+"id": "r_stunt_farm",
+"kind": "react",
+"when": [
+"stunt",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You cleared my hay wagon! Miss next time, I want that hubcap for the barn!"
+}
+]
+},
+{
+"id": "r_stunt_kid",
+"kind": "react",
+"when": [
+"stunt",
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Off the loading dock! Dude! My closet shook! I mean my room. My big room."
+}
+]
+},
+{
+"id": "r_fell_student",
+"kind": "react",
+"when": [
+"fell",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Ha! Do it again, my roommate missed it! ...No? Then what good are you?"
+}
+]
+},
+{
+"id": "r_fell_gary",
+"kind": "react",
+"when": [
+"fell",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You fell on my property! Sign this. It says you didn't. Sign, or I raise rent!"
+}
+]
+},
+{
+"id": "r_fell_elder",
+"kind": "react",
+"when": [
+"fell",
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Get up. I fell there in ninety-eight and nobody clapped for me either."
+}
+]
+},
+{
+"id": "r_fell_tourist",
+"kind": "react",
+"when": [
+"fell",
+"woods"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "He's down! Is that a local custom? Do we tip?"
+}
+]
+},
+{
+"id": "r_swam_oldman",
+"kind": "react",
+"when": [
+"swam",
+"pond"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Out! Forty years this is my pond! First the camera girl, now a man in pants!"
+}
+]
+},
+{
+"id": "r_swam_saff",
+"kind": "react",
+"when": [
+"swam",
+"pond"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You were in my shot. Wet, sad, unplanned. My best post this week. Sign this."
+}
+]
+},
+{
+"id": "r_swam_fisher",
+"kind": "react",
+"when": [
+"swam",
+"pond"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You scared off a bass I've known since April! Get back in and apologize!"
+}
+]
+},
+{
+"id": "r_swam_jogger",
+"kind": "react",
+"when": [
+"swam",
+"pond"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That's a cold plunge. People pay a woman eight hundred dollars for that."
+}
+]
+},
+{
+"id": "r_stare_student",
+"kind": "react",
+"when": [
+"staring",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "What? What are you looking at? The tote bag's ironic, creep! Ask anyone!"
+}
+]
+},
+{
+"id": "r_stare_saff",
+"kind": "react",
+"when": [
+"staring"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "If you're going to stare, follow. It's the button at the top."
+}
+]
+},
+{
+"id": "r_stare_walt",
+"kind": "react",
+"when": [
+"staring",
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You work for Halloran? You tell him I've got photos too."
+}
+]
+},
+{
+"id": "r_stare_farmer",
+"kind": "react",
+"when": [
+"staring",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Stare at the pumpkin or stare at me, pal. Either way it's seven bucks. Pay up."
+}
+]
+},
+{
+"id": "r_stare_prof",
+"kind": "react",
+"when": [
+"staring",
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Yes, it's me. From the journal. ...No? Then piss off, I'm thinking."
+}
+]
+},
+{
+"id": "r_follow_student",
+"kind": "react",
+"when": [
+"following",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Quit following me, weirdo! I've got a whistle and a three-hour seminar!"
+}
+]
+},
+{
+"id": "r_follow_gary",
+"kind": "react",
+"when": [
+"following",
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Is this about the deposit? You'll never see it! I don't even know where it is!"
+}
+]
+},
+{
+"id": "r_follow_tess",
+"kind": "react",
+"when": [
+"following",
+"night"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're following me. Say why into the mic. Speak up, the last guy mumbled."
+}
+]
+},
+{
+"id": "r_follow_jogger",
+"kind": "react",
+"when": [
+"following",
+"woods"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Get off my heels! That's my wind you're breathing! Make your own, leech!"
+}
+]
+},
+{
+"id": "r_follow_brock",
+"kind": "react",
+"when": [
+"following",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Did my mother send you? Tell her the roof money's out there. Working."
+}
+]
+},
+{
+"id": "r_block_driver",
+"kind": "react",
+"when": [
+"blocking"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Move it, jackass! I'm on lentils at four! They'll dock my turnip discount!"
+}
+]
+},
+{
+"id": "r_block_walt",
+"kind": "react",
+"when": [
+"blocking",
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're blocking fourteen. ...Stay. Stay right there. Don't let silver in."
+}
+]
+},
+{
+"id": "r_block_bus",
+"kind": "react",
+"when": [
+"blocking",
+"busstop"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're in the bus lane, genius. No bus is coming. It's the nerve I can't stand."
+}
+]
+},
+{
+"id": "r_block_farm",
+"kind": "react",
+"when": [
+"blocking",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Tractor road. Nine tons of tractor. I've got all day and bad brakes, sweetheart."
+}
+]
+},
+{
+"id": "r_block_student",
+"kind": "react",
+"when": [
+"blocking",
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're blocking the door to the... to a supply closet. A normal one. Move."
+}
+]
+},
+{
+"id": "r_honk_elder",
+"kind": "react",
+"when": [
+"honked"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Honk again! Go on! I'll cross slower! I can keep this up till I'm dead, sonny!"
+}
+]
+},
+{
+"id": "r_honk_student",
+"kind": "react",
+"when": [
+"honked",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I have headphones in, I can't hear you! ...I said that out loud. Damn."
+}
+]
+},
+{
+"id": "r_honk_marj",
+"kind": "react",
+"when": [
+"honked",
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Horns are for emergencies! Is your ass on fire? Then put it in writing!"
+}
+]
+},
+{
+"id": "r_honk_farmer",
+"kind": "react",
+"when": [
+"honked",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Lean on it all you like, jackass. The cow doesn't speak car and I don't care."
+}
+]
+},
+{
+"id": "r_honk_tourist",
+"kind": "react",
+"when": [
+"honked",
+"downtown",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We're looking at a tree, you hick! Two hundred a night! Honk at the tree!"
+}
+]
+},
+{
+"id": "r_foot_driver",
+"kind": "react",
+"when": [
+"onfoot"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Walking? Where'd you park, Vermont? Get out of the road, you pilgrim!"
+}
+]
+},
+{
+"id": "r_foot_gary",
+"kind": "react",
+"when": [
+"onfoot",
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You look like you walk places. I've got a unit with no parking. It's you."
+}
+]
+},
+{
+"id": "r_foot_student",
+"kind": "react",
+"when": [
+"onfoot",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You walk like you've got a meal plan. Swipe me in?"
+}
+]
+},
+{
+"id": "r_foot_lyle",
+"kind": "react",
+"when": [
+"onfoot",
+"busstop"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "No car either? There's a seat at my bus stop. It's a good department."
+}
+]
+},
+{
+"id": "r_incar_marj",
+"kind": "react",
+"when": [
+"incar",
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Twenty-five! It says twenty-five, you ape! We spent four meetings on that sign!"
+}
+]
+},
+{
+"id": "r_incar_student",
+"kind": "react",
+"when": [
+"incar",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Nice car. Can it get me to the mall? No? Then it's not that nice."
+}
+]
+},
+{
+"id": "r_incar_meter",
+"kind": "react",
+"when": [
+"incar",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You won't find a spot. I circled so long I started paying rent on the car."
+}
+]
+},
+{
+"id": "r_fast_elder",
+"kind": "react",
+"when": [
+"fastcar"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Slow down, you menace! There's a child somewhere! I've got your plate, big shot!"
+}
+]
+},
+{
+"id": "r_fast_student",
+"kind": "react",
+"when": [
+"fastcar",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Whose daddy bought that? Mine sent a fern! A fern, you lucky bastard!"
+}
+]
+},
+{
+"id": "r_fast_brock",
+"kind": "react",
+"when": [
+"fastcar",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That's my car. Emotionally. In about two quarters."
+}
+]
+},
+{
+"id": "r_fast_cop",
+"kind": "react",
+"when": [
+"fastcar"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That engine's writing checks. Hope your glovebox can cash 'em."
+}
+]
+},
+{
+"id": "r_wreck_gary",
+"kind": "react",
+"when": [
+"wreckcar"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Is that your car? I'd rent that. Two bedrooms, if you count the trunk."
+}
+]
+},
+{
+"id": "r_wreck_student",
+"kind": "react",
+"when": [
+"wreckcar",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Your bumper's dragging. It's fine, it's writing something. I think it's cursive."
+}
+]
+},
+{
+"id": "r_wreck_elder",
+"kind": "react",
+"when": [
+"wreckcar",
+"suburb"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That heap fails inspection from here! Get it off my street before it has pups!"
+}
+]
+},
+{
+"id": "r_wreck_farmer",
+"kind": "react",
+"when": [
+"wreckcar",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "My sixty-one tractor's embarrassed for you. Park that crap behind something."
+}
+]
+},
+{
+"id": "r_moto_elder",
+"kind": "react",
+"when": [
+"motorcycle"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "My husband had one of those. Then he had a cast. Then I had the garage back."
+}
+]
+},
+{
+"id": "r_moto_student",
+"kind": "react",
+"when": [
+"motorcycle",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "A motorcycle. So your thesis is \"notice me.\" Strong start."
+}
+]
+},
+{
+"id": "r_moto_saff",
+"kind": "react",
+"when": [
+"motorcycle"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Shut that thing off! I'm recording four hours of silence, you loud son of a..."
+}
+]
+},
+{
+"id": "r_moto_farmer",
+"kind": "react",
+"when": [
+"motorcycle",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Ride past my chickens again and I'll feed you the bike. One spoke at a time."
+}
+]
+},
+{
+"id": "r_moto_cop",
+"kind": "react",
+"when": [
+"motorcycle"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Nice bike. Frank rides one in act three. He doesn't make it to act four."
+}
+]
+},
+{
+"id": "r_bare_shop",
+"kind": "react",
+"when": [
+"barefoot",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "No shoes. We allow it, it's just eleven dollars extra. For the floor."
+}
+]
+},
+{
+"id": "r_bare_saff",
+"kind": "react",
+"when": [
+"barefoot"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Barefoot! Who certified you to ground? Not me! That's theft of a practice!"
+}
+]
+},
+{
+"id": "r_bare_farmer",
+"kind": "react",
+"when": [
+"barefoot",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Barefoot behind a cow barn. Well. You'll learn it once."
+}
+]
+},
+{
+"id": "r_wet_shop",
+"kind": "react",
+"when": [
+"wet",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Off the rug! It's older than the Constitution, you dripping moron! The mat!"
+}
+]
+},
+{
+"id": "r_wet_student",
+"kind": "react",
+"when": [
+"wet",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You look like the pond won. Was it the turtle? It's always the turtle."
+}
+]
+},
+{
+"id": "r_wet_elder",
+"kind": "react",
+"when": [
+"wet"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Soaked through. You'll catch your death, and then there'll be a podcast."
+}
+]
+},
+{
+"id": "r_wet_bus",
+"kind": "react",
+"when": [
+"wet",
+"busstop"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Don't you sit! That's the dry bench! We've kept it dry since August, you sponge!"
+}
+]
+},
+{
+"id": "r_wet_gary",
+"kind": "react",
+"when": [
+"wet",
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Wet like that, you'd fit right in at my place on Pine. Ceiling does it for free."
+}
+]
+},
+{
+"id": "r_mud_gary",
+"kind": "react",
+"when": [
+"muddy"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Wipe your damn feet! Not here! Somewhere I don't own! Try the next town!"
+}
+]
+},
+{
+"id": "r_mud_farmer",
+"kind": "react",
+"when": [
+"muddy",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That's my mud on your boots. Scrape it off or pay for it. I weigh it."
+}
+]
+},
+{
+"id": "r_mud_student",
+"kind": "react",
+"when": [
+"muddy",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Did you come from the rugby field or a breakup?"
+}
+]
+},
+{
+"id": "r_mud_shop",
+"kind": "react",
+"when": [
+"muddy",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Mud! On reclaimed barn wood! ...It does look better. Don't tell anyone."
+}
+]
+},
+{
+"id": "r_armed_shop",
+"kind": "react",
+"when": [
+"armed",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Is that a gun? We're a consensus-based store. Put it to a vote first."
+}
+]
+},
+{
+"id": "r_armed_elder",
+"kind": "react",
+"when": [
+"armed",
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Put that away, you fool! This is a nuclear-free zone! We voted! There's a sign!"
+}
+]
+},
+{
+"id": "r_armed_tess",
+"kind": "react",
+"when": [
+"armed",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "A gun! Hold it up! Now look like you knew Dunphy! Angrier, damn it!"
+}
+]
+},
+{
+"id": "r_armed_farmer",
+"kind": "react",
+"when": [
+"armed",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "If that's for the woodchuck, get in line. He's outlived three of us."
+}
+]
+},
+{
+"id": "r_w1_elder",
+"kind": "react",
+"when": [
+"wanted1"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The police are looking at you. Here that means you get a pamphlet."
+}
+]
+},
+{
+"id": "r_w1_student",
+"kind": "react",
+"when": [
+"wanted1",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Campus cops want you. They'll write you up. It goes on a list that goes nowhere."
+}
+]
+},
+{
+"id": "r_w1_cop",
+"kind": "react",
+"when": [
+"wanted1"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Hey. You. I'm supposed to say \"freeze\" but it's so flat. \"Hold it, pal.\" Better?"
+}
+]
+},
+{
+"id": "r_w2_walt",
+"kind": "react",
+"when": [
+"wanted2",
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Two cruisers in my lot! One's in fourteen. I'm logging the police. God help me."
+}
+]
+},
+{
+"id": "r_w2_tourist",
+"kind": "react",
+"when": [
+"wanted2"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Is this a reenactment? The brochure said there'd be a reenactment."
+}
+]
+},
+{
+"id": "r_w2_student",
+"kind": "react",
+"when": [
+"wanted2",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Two cop cars for one guy? They sent one when the science building flooded."
+}
+]
+},
+{
+"id": "r_w2_farmer",
+"kind": "react",
+"when": [
+"wanted2",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Cops in my field again! Not one of you bastards ever buys corn! Not an ear!"
+}
+]
+},
+{
+"id": "r_w3_tess",
+"kind": "react",
+"when": [
+"wanted3"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Three cruisers! Did you know a Mr. Dunphy? Say yes, I'll fix it in the edit!"
+}
+]
+},
+{
+"id": "r_w3_elder",
+"kind": "react",
+"when": [
+"wanted3"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That's most of the department. Somebody's cat is staying in a tree tonight."
+}
+]
+},
+{
+"id": "r_w3_student",
+"kind": "react",
+"when": [
+"wanted3",
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Hide in my... no. No, there's a guy in there. Try the laundry room."
+}
+]
+},
+{
+"id": "r_w3_cop",
+"kind": "react",
+"when": [
+"wanted3"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "This is the chase! I wrote a chase! It was shorter and I caught the guy!"
+}
+]
+},
+{
+"id": "r_w4_marj",
+"kind": "react",
+"when": [
+"wanted4"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "State police? Who approved that? That's an overtime line! Phil! PHIL!"
+}
+]
+},
+{
+"id": "r_w4_shop",
+"kind": "react",
+"when": [
+"wanted4",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We're closing! Everything's forty percent off if you run the other way!"
+}
+]
+},
+{
+"id": "r_w4_student",
+"kind": "react",
+"when": [
+"wanted4",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "A helicopter. My seminar's on surveillance. He's gonna make us go outside."
+}
+]
+},
+{
+"id": "r_w4_farmer",
+"kind": "react",
+"when": [
+"wanted4",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Staties through my squash! I'm billing every damn one of you! By the squash!"
+}
+]
+},
+{
+"id": "r_w5_elder",
+"kind": "react",
+"when": [
+"wanted5"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I've lived here seventy years. Biggest thing before you was a moose in the bank."
+}
+]
+},
+{
+"id": "r_w5_tess",
+"kind": "react",
+"when": [
+"wanted5"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Forget Dunphy. Forget him! You're the show now! What's your sign? Mother's name?"
+}
+]
+},
+{
+"id": "r_w5_student",
+"kind": "react",
+"when": [
+"wanted5",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Every cop in five towns for you? I couldn't get one for my bike, you bastard!"
+}
+]
+},
+{
+"id": "r_w5_cop",
+"kind": "react",
+"when": [
+"wanted5"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "They called in towns I never heard of. Quit, and Frank's horse gets your name."
+}
+]
+},
+{
+"id": "r_rich_gary",
+"kind": "react",
+"when": [
+"rich"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You look like first, last and security. In cash. I've got a porch you'd love."
+}
+]
+},
+{
+"id": "r_rich_brock",
+"kind": "react",
+"when": [
+"rich"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Sir. Sir! Thirty seconds. Have you ever owned a pumpkin you can't touch?"
+}
+]
+},
+{
+"id": "r_rich_student",
+"kind": "react",
+"when": [
+"rich",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Real watch? Want to fund a magazine? It's about silence. Comes out quarterly."
+}
+]
+},
+{
+"id": "r_rich_prof",
+"kind": "react",
+"when": [
+"rich",
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You look like a donor. I'll say your name wrong on a plaque for fifty thousand."
+}
+]
+},
+{
+"id": "r_rich_bram",
+"kind": "react",
+"when": [
+"rich",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You, I can tell, would understand a thirty dollar egg."
+}
+]
+},
+{
+"id": "r_broke_gary",
+"kind": "react",
+"when": [
+"broke"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You look like a co-signer conversation. Got a father? He doing well? No? Scram."
+}
+]
+},
+{
+"id": "r_broke_student",
+"kind": "react",
+"when": [
+"broke",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Broke too? Free pizza at the entomology talk. You just have to hold a beetle."
+}
+]
+},
+{
+"id": "r_broke_lyle",
+"kind": "react",
+"when": [
+"broke",
+"busstop"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I know that look. Do you teach? You should. It goes very well with that look."
+}
+]
+},
+{
+"id": "r_broke_shop",
+"kind": "react",
+"when": [
+"broke",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Buy something or get out. The candles can smell broke, and so can I."
+}
+]
+},
+{
+"id": "r_broke_farmer",
+"kind": "react",
+"when": [
+"broke",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Short on cash? The honor box takes buttons, apparently. Ask around."
+}
+]
+},
+{
+"id": "r_cand_tourist",
+"kind": "react",
+"when": [
+"candido",
+"downtown"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "A linen suit, in October. Are you someone? Greg, is he someone?"
+},
+{
+"by": "p",
+"say": "I was. On the other coast. Ask anybody there."
+}
+]
+},
+{
+"id": "r_cand_elder",
+"kind": "react",
+"when": [
+"candido"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Candido Vega? Tomas's cousin? You owe my husband a lawnmower from 2012."
+},
+{
+"by": "p",
+"say": "That mower and I both moved on, ma'am."
+}
+]
+},
+{
+"id": "r_cand_student",
+"kind": "react",
+"when": [
+"candido",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Are you a professor or a magician?"
+},
+{
+"by": "p",
+"say": "I'm from Los Angeles."
+},
+{
+"by": "a",
+"say": "So both, but you get paid."
+}
+]
+},
+{
+"id": "r_cand_shop",
+"kind": "react",
+"when": [
+"candido",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That suit's too thin for here. I've got a wool one a judge died in."
+},
+{
+"by": "p",
+"say": "Did he win?"
+}
+]
+},
+{
+"id": "r_cand_farmer",
+"kind": "react",
+"when": [
+"candido",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're dressed for a yacht and standing in my turnips."
+},
+{
+"by": "p",
+"say": "In L.A. this is workwear."
+},
+{
+"by": "a",
+"say": "What's the work?"
+}
+]
+},
+{
+"id": "r_cand_saff",
+"kind": "react",
+"when": [
+"candido"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Los Angeles? Who did you study stillness with?"
+},
+{
+"by": "p",
+"say": "Traffic. Twelve years."
+},
+{
+"by": "a",
+"say": "...Can I use that?"
+}
+]
+},
+{
+"id": "g_walt",
+"kind": "greet",
+"when": [
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Morning. Good spot you've got there."
+},
+{
+"by": "a",
+"say": "It's not a spot. It's a position. You want one, earn it like I did."
+},
+{
+"by": "p",
+"say": "How'd you earn it?"
+},
+{
+"by": "a",
+"say": "I got here in 2019 and never forgave anyone."
+}
+]
+},
+{
+"id": "g_dex",
+"kind": "greet",
+"when": [
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Hey. You live around here?"
+},
+{
+"by": "a",
+"say": "I live efficiently. You need a place? It's intimate."
+},
+{
+"by": "p",
+"say": "How intimate?"
+},
+{
+"by": "a",
+"say": "You'll know your own knees."
+}
+]
+},
+{
+"id": "g_gary",
+"kind": "greet",
+"when": [
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Afternoon."
+},
+{
+"by": "a",
+"say": "You renting or owning?"
+},
+{
+"by": "p",
+"say": "Just walking."
+},
+{
+"by": "a",
+"say": "So renting. I can tell by the walk."
+}
+]
+},
+{
+"id": "g_saff",
+"kind": "greet",
+"when": [
+"common"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nice morning."
+},
+{
+"by": "a",
+"say": "It was, and then I made it content. Could you say that again, toward the lens?"
+}
+]
+},
+{
+"id": "g_brock",
+"kind": "greet",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "How's it going?"
+},
+{
+"by": "a",
+"say": "Up. Everything's up. Are you liquid?"
+},
+{
+"by": "p",
+"say": "I'm fine, thanks."
+},
+{
+"by": "a",
+"say": "\"Fine\" is how the poor say poor. Take a card."
+}
+]
+},
+{
+"id": "g_lyle",
+"kind": "greet",
+"when": [
+"busstop"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Waiting on the bus?"
+},
+{
+"by": "a",
+"say": "Holding office hours. Sit. What's your question?"
+},
+{
+"by": "p",
+"say": "Is the bus late?"
+},
+{
+"by": "a",
+"say": "Good. Now ask it as a wall."
+}
+]
+},
+{
+"id": "g_marj",
+"kind": "greet",
+"when": [
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Hello there."
+},
+{
+"by": "a",
+"say": "Are you registered to vote here?"
+},
+{
+"by": "p",
+"say": "Just visiting."
+},
+{
+"by": "a",
+"say": "Then I'm afraid \"hello\" is all I'm cleared for."
+}
+]
+},
+{
+"id": "g_tess",
+"kind": "greet",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Hi."
+},
+{
+"by": "a",
+"say": "Hi! Where were you the night Dunphy vanished?"
+},
+{
+"by": "p",
+"say": "I don't know him."
+},
+{
+"by": "a",
+"say": "\"Claims not to know him.\" Great. Spell your name?"
+}
+]
+},
+{
+"id": "g_bram",
+"kind": "greet",
+"when": [
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Smells good in here."
+},
+{
+"by": "a",
+"say": "That's the candle. It's called Deadline. The coffee doesn't smell. It's shy."
+}
+]
+},
+{
+"id": "g_hank",
+"kind": "greet",
+"when": [
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nice pumpkins."
+},
+{
+"by": "a",
+"say": "Count 'em for me. Out loud."
+},
+{
+"by": "p",
+"say": "...Thirty-one."
+},
+{
+"by": "a",
+"say": "It was thirty-four this morning. Say hi to the scarecrow on your way out."
+}
+]
+},
+{
+"id": "g_pelkey",
+"kind": "greet",
+"when": [
+"downtown"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Evening, officer."
+},
+{
+"by": "a",
+"say": "Evening. Quick one. If a bee could talk, would it be bitter?"
+},
+{
+"by": "p",
+"say": "Probably."
+},
+{
+"by": "a",
+"say": "See, I think so too."
+}
+]
+},
+{
+"id": "g_kip",
+"kind": "greet",
+"when": [
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Hey, aren't you on the select board?"
+},
+{
+"by": "a",
+"say": "Shh. I'm a sophomore right now."
+},
+{
+"by": "p",
+"say": "What's the difference?"
+},
+{
+"by": "a",
+"say": "A sophomore can't be recalled."
+}
+]
+},
+{
+"id": "g_student_tour",
+"kind": "greet",
+"when": [
+"campus",
+"day"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Is this the way to the library?"
+},
+{
+"by": "a",
+"say": "Which one? There's the big one, the old one and the one for show."
+},
+{
+"by": "p",
+"say": "For books."
+},
+{
+"by": "a",
+"say": "Oh. Nobody's asked that."
+}
+]
+},
+{
+"id": "g_student_flyer",
+"kind": "greet",
+"when": [
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "What's the flyer for?"
+},
+{
+"by": "a",
+"say": "A teach-in about flyers. Too many, we think. Take ten."
+}
+]
+},
+{
+"id": "g_student_late",
+"kind": "greet",
+"when": [
+"campus",
+"morning"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Morning."
+},
+{
+"by": "a",
+"say": "Is it? Damn. I've got a nine o'clock. What day?"
+},
+{
+"by": "p",
+"say": "Thursday."
+},
+{
+"by": "a",
+"say": "So I've got two nine o'clocks."
+}
+]
+},
+{
+"id": "g_student_night",
+"kind": "greet",
+"when": [
+"dorms",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You all right out here?"
+},
+{
+"by": "a",
+"say": "Locked out. My card's in my room with a man named Tobin."
+},
+{
+"by": "p",
+"say": "Who's Tobin?"
+},
+{
+"by": "a",
+"say": "That's what I keep asking."
+}
+]
+},
+{
+"id": "g_prof_office",
+"kind": "greet",
+"when": [
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Hello, professor."
+},
+{
+"by": "a",
+"say": "Are you in my class?"
+},
+{
+"by": "p",
+"say": "Not even slightly."
+},
+{
+"by": "a",
+"say": "Then yes, hello! Lovely to see a person with no needs."
+}
+]
+},
+{
+"id": "g_farmer_morning",
+"kind": "greet",
+"when": [
+"farm",
+"morning"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You're up early."
+},
+{
+"by": "a",
+"say": "I'm up late. The cows and I see it differently. They win."
+}
+]
+},
+{
+"id": "g_elder_porch",
+"kind": "greet",
+"when": [
+"suburb",
+"evening"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nice evening."
+},
+{
+"by": "a",
+"say": "It was, before the new streetlight. Now I can see my own recycling."
+}
+]
+},
+{
+"id": "g_elder_common",
+"kind": "greet",
+"when": [
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Mind if I sit?"
+},
+{
+"by": "a",
+"say": "Which way do you face?"
+},
+{
+"by": "p",
+"say": "...Forward?"
+},
+{
+"by": "a",
+"say": "Toward the bank or the church? It matters here. Sit toward the church."
+}
+]
+},
+{
+"id": "g_elder_weather",
+"kind": "greet",
+"when": [
+"cold"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Chilly out."
+},
+{
+"by": "a",
+"say": "This isn't cold. Seventy-eight was cold. We burned a piano."
+},
+{
+"by": "p",
+"say": "Yours?"
+},
+{
+"by": "a",
+"say": "It is now."
+}
+]
+},
+{
+"id": "g_jogger",
+"kind": "greet",
+"when": [
+"woods"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nice day for a run."
+},
+{
+"by": "a",
+"say": "Can't talk. Heart rate zone."
+},
+{
+"by": "p",
+"say": "What zone?"
+},
+{
+"by": "a",
+"say": "The one where you leave me alone."
+}
+]
+},
+{
+"id": "g_jogger_dawn",
+"kind": "greet",
+"when": [
+"woods",
+"morning"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Morning!"
+},
+{
+"by": "a",
+"say": "Eleven miles before breakfast. You didn't ask. I'm just letting you know."
+}
+]
+},
+{
+"id": "g_tourist_lost",
+"kind": "greet",
+"when": [
+"downtown",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You look lost."
+},
+{
+"by": "a",
+"say": "We're looking for the quaint part."
+},
+{
+"by": "p",
+"say": "You're standing in it."
+},
+{
+"by": "a",
+"say": "Oh. Greg, this is it. Take a picture of the nice man."
+}
+]
+},
+{
+"id": "g_tourist_poet",
+"kind": "greet",
+"when": [
+"downtown"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Here for the poet's house?"
+},
+{
+"by": "a",
+"say": "We did it. Forty minutes about a desk."
+},
+{
+"by": "p",
+"say": "Good desk?"
+},
+{
+"by": "a",
+"say": "Small. She did all that at a small desk. I've got an island and nothing."
+}
+]
+},
+{
+"id": "g_driver_window",
+"kind": "greet",
+"when": [
+"incar",
+"downtown"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Hey. Leaving that spot?"
+},
+{
+"by": "a",
+"say": "Depends. What's it worth?"
+},
+{
+"by": "p",
+"say": "This is a public street."
+},
+{
+"by": "a",
+"say": "Then I'm thinking about lunch. A long one, right here."
+}
+]
+},
+{
+"id": "g_cop_common",
+"kind": "greet",
+"when": [
+"common"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Quiet day, officer?"
+},
+{
+"by": "a",
+"say": "A man reported a bench facing the wrong way. I took both statements."
+}
+]
+},
+{
+"id": "g_cop_night",
+"kind": "greet",
+"when": [
+"night"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Late shift?"
+},
+{
+"by": "a",
+"say": "Night's when the town tells the truth. That's from my script. Does it land?"
+},
+{
+"by": "p",
+"say": "Sure."
+},
+{
+"by": "a",
+"say": "It's the last line. The bees say it."
+}
+]
+},
+{
+"id": "g_shop_antique",
+"kind": "greet",
+"when": [
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Just looking."
+},
+{
+"by": "a",
+"say": "Everything's for sale but the cat and my mother's clock."
+},
+{
+"by": "p",
+"say": "How much for the clock?"
+},
+{
+"by": "a",
+"say": "Three hundred. Don't tell the cat."
+}
+]
+},
+{
+"id": "g_shop_books",
+"kind": "greet",
+"when": [
+"downtown",
+"rain"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Mind if I wait out the rain?"
+},
+{
+"by": "a",
+"say": "Rent's a paperback. The dollar cart counts. I'll know if you just hold one."
+}
+]
+},
+{
+"id": "g_worker_road",
+"kind": "greet",
+"when": [
+"day"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "What are you guys fixing?"
+},
+{
+"by": "a",
+"say": "Nothing. We dig it up in October so it's ready for the pothole in March."
+}
+]
+},
+{
+"id": "g_worker_dining",
+"kind": "greet",
+"when": [
+"campus"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Long day?"
+},
+{
+"by": "a",
+"say": "Four hundred kids, one entree. \"Harvest bowl.\" It's last week, in a bowl."
+}
+]
+},
+{
+"id": "g_worker_mall",
+"kind": "greet",
+"when": [
+"mall"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You open?"
+},
+{
+"by": "a",
+"say": "Since 1994. You're the first one to check."
+}
+]
+},
+{
+"id": "g_mall_elder",
+"kind": "greet",
+"when": [
+"mall",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Out for a walk?"
+},
+{
+"by": "a",
+"say": "Lap nine. Clockwise. If a woman in teal passes the other way, say nothing."
+}
+]
+},
+{
+"id": "g_bus_student",
+"kind": "greet",
+"when": [
+"busstop"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Has the 31 been by?"
+},
+{
+"by": "a",
+"say": "Define \"by.\" It slowed down. The driver looked at us. I think he was sad."
+}
+]
+},
+{
+"id": "g_bus_elder",
+"kind": "greet",
+"when": [
+"busstop",
+"cold"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Been waiting long?"
+},
+{
+"by": "a",
+"say": "I was on the committee that picked this bench. So in a way, since 2011."
+}
+]
+},
+{
+"id": "g_pond_fisher",
+"kind": "greet",
+"when": [
+"pond"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Any luck?"
+},
+{
+"by": "a",
+"say": "I don't come here for luck. I come here because my wife took up the drums."
+}
+]
+},
+{
+"id": "g_pond_swimmer",
+"kind": "greet",
+"when": [
+"pond",
+"clear"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "How's the water?"
+},
+{
+"by": "a",
+"say": "Free. For now. A woman's been pricing it by the jar."
+}
+]
+},
+{
+"id": "g_rain",
+"kind": "greet",
+"when": [
+"rain",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Some weather."
+},
+{
+"by": "a",
+"say": "Good for the reservoir, bad for the craft fair. So it's a perfect day."
+}
+]
+},
+{
+"id": "g_night_downtown",
+"kind": "greet",
+"when": [
+"night",
+"downtown"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Anything open?"
+},
+{
+"by": "a",
+"say": "Pizza till two, the bank machine forever, and a professor's car if you knock."
+}
+]
+},
+{
+"id": "g_gameday",
+"kind": "greet",
+"when": [
+"gameday"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Big game today?"
+},
+{
+"by": "a",
+"say": "Eleven straight losses. Nobody comes for the game. The parking lot's undefeated."
+}
+]
+},
+{
+"id": "g_weekend_farm",
+"kind": "greet",
+"when": [
+"farm",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Enjoying the farm?"
+},
+{
+"by": "a",
+"say": "It's so real. We've been in line for the real part for an hour."
+}
+]
+},
+{
+"id": "g_candido_elder",
+"kind": "greet",
+"when": [
+"candido",
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Good afternoon. Candido Vega. I've been away."
+},
+{
+"by": "a",
+"say": "We know. Tomas told everyone you'd died. He gave a nice toast."
+}
+]
+},
+{
+"id": "g_candido_student",
+"kind": "greet",
+"when": [
+"candido",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Hello, young scholar. Candido Vega, back from Los Angeles."
+},
+{
+"by": "a",
+"say": "Are you famous?"
+},
+{
+"by": "p",
+"say": "In certain valet circles, I'm a legend."
+}
+]
+},
+{
+"id": "g_candido_shop",
+"kind": "greet",
+"when": [
+"candido",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Candido Vega. I'd like to open a tab."
+},
+{
+"by": "a",
+"say": "We don't do tabs."
+},
+{
+"by": "p",
+"say": "In L.A. I had tabs in places I'd never been."
+},
+{
+"by": "a",
+"say": "And yet you're here."
+}
+]
+},
+{
+"id": "g_rich",
+"kind": "greet",
+"when": [
+"rich",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nice shop."
+},
+{
+"by": "a",
+"say": "Thank you, sir! May I show you the back room? It's this room, but I walk you."
+}
+]
+},
+{
+"id": "g_broke",
+"kind": "greet",
+"when": [
+"broke",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Hi there."
+},
+{
+"by": "a",
+"say": "Hi. The free samples are for customers. The door's free, though. Help yourself."
+}
+]
+},
+{
+"id": "i_walt",
+"kind": "insult",
+"when": [
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "It's a parking space, old man. Let it go."
+},
+{
+"by": "a",
+"say": "Let it go? Halloran sent you! Out of my lot, or I chain you to a cone!"
+}
+]
+},
+{
+"id": "i_dex",
+"kind": "insult",
+"when": [
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You're renting out a closet, you little crook."
+},
+{
+"by": "a",
+"say": "Micro studio! With a waitlist! You couldn't afford the hanger, loser!"
+}
+]
+},
+{
+"id": "i_gary",
+"kind": "insult",
+"when": [
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You're a slumlord."
+},
+{
+"by": "a",
+"say": "I'm a housing provider, you little..."
+},
+{
+"by": "p",
+"say": "Your stairs are a sign."
+},
+{
+"by": "a",
+"say": "Read it on the way down. I'll help you down!"
+}
+]
+},
+{
+"id": "i_saff",
+"kind": "insult",
+"when": [
+"common"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You're selling pond water, Debbie."
+},
+{
+"by": "a",
+"say": "It's Saffron, you toxic little man! I will manifest you into traffic!"
+}
+]
+},
+{
+"id": "i_brock",
+"kind": "insult",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Your coin's a rotten pumpkin."
+},
+{
+"by": "a",
+"say": "That's fear talking. Fear and no portfolio."
+},
+{
+"by": "p",
+"say": "It's on your shoe."
+},
+{
+"by": "a",
+"say": "Then don't touch it, peasant! That's my seed round!"
+}
+]
+},
+{
+"id": "i_lyle",
+"kind": "insult",
+"when": [
+"busstop"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You live in your car, professor."
+},
+{
+"by": "a",
+"say": "I'm between offices."
+},
+{
+"by": "p",
+"say": "Since when?"
+},
+{
+"by": "a",
+"say": "Since my dissertation! Now get off my bench before I grade you!"
+}
+]
+},
+{
+"id": "i_marj",
+"kind": "insult",
+"when": [
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nine years and no crosswalk. Nice work."
+},
+{
+"by": "a",
+"say": "Four meetings from a draft, you snot! Name! I'll have your trash day moved!"
+}
+]
+},
+{
+"id": "i_tess",
+"kind": "insult",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "The guy's alive. Your show's a lie."
+},
+{
+"by": "a",
+"say": "We call it a journey!"
+},
+{
+"by": "p",
+"say": "He's across the street."
+},
+{
+"by": "a",
+"say": "Say that on tape and I'll edit you into the killer!"
+}
+]
+},
+{
+"id": "i_bram",
+"kind": "insult",
+"when": [
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Twelve bucks for ice? Get a real job."
+},
+{
+"by": "a",
+"say": "I had one! Insurance! I'd deny your whole family, you tap-water bastard!"
+}
+]
+},
+{
+"id": "i_hank",
+"kind": "insult",
+"when": [
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Your corn maze is a field with a fee."
+},
+{
+"by": "a",
+"say": "Eight dollars or get off my dirt. The scarecrow's got your face now."
+}
+]
+},
+{
+"id": "i_pelkey",
+"kind": "insult",
+"when": [
+"downtown"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Your bee movie sounds terrible."
+},
+{
+"by": "a",
+"say": "Who told you? It's a movie with bees. Different thing. License, registration."
+}
+]
+},
+{
+"id": "i_kip",
+"kind": "insult",
+"when": [
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You're a joke candidate, kid."
+},
+{
+"by": "a",
+"say": "I was. Now I control the salt. Think real hard about your street this winter."
+}
+]
+},
+{
+"id": "i_student_tote",
+"kind": "insult",
+"when": [
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nice tote bag. Did it come with a personality?"
+},
+{
+"by": "a",
+"say": "Did yours come with that smell? Go fall in the pond, townie."
+}
+]
+},
+{
+"id": "i_student_trust",
+"kind": "insult",
+"when": [
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Trust fund's doing the walking for you, huh?"
+},
+{
+"by": "a",
+"say": "Yeah, and it could buy your whole sad street. Jealous? Good. Stay jealous."
+}
+]
+},
+{
+"id": "i_student_thesis",
+"kind": "insult",
+"when": [
+"campus",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nobody's ever going to read your thesis."
+},
+{
+"by": "a",
+"say": "My advisor will."
+},
+{
+"by": "p",
+"say": "Will she?"
+},
+{
+"by": "a",
+"say": "...She'll read the title. It's a long title."
+}
+]
+},
+{
+"id": "i_prof_tenure",
+"kind": "insult",
+"when": [
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You haven't had a new idea since tenure."
+},
+{
+"by": "a",
+"say": "Correct! And they can't fire me for telling you to go to hell. So go to hell."
+}
+]
+},
+{
+"id": "i_prof_book",
+"kind": "insult",
+"when": [
+"campus",
+"day"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Your book's unreadable."
+},
+{
+"by": "a",
+"say": "Thank you."
+},
+{
+"by": "p",
+"say": "That wasn't praise."
+},
+{
+"by": "a",
+"say": "In my field it's the only kind. Readable means airport."
+}
+]
+},
+{
+"id": "i_prof_bowtie",
+"kind": "insult",
+"when": [
+"campus",
+"cold"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "The bow tie's doing a lot of work."
+},
+{
+"by": "a",
+"say": "And you've never done any, you slouching ape. Off my quad!"
+}
+]
+},
+{
+"id": "i_farmer_price",
+"kind": "insult",
+"when": [
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Seven bucks for a tomato. You're a thief."
+},
+{
+"by": "a",
+"say": "Put it down! You squeezed it! It's nine now, you cheap bastard!"
+}
+]
+},
+{
+"id": "i_farmer_tractor",
+"kind": "insult",
+"when": [
+"farm",
+"incar"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Move the tractor, grandpa."
+},
+{
+"by": "a",
+"say": "Six miles an hour, sonny. Honk and I'll find a slower gear. I've got two."
+}
+]
+},
+{
+"id": "i_farmer_smell",
+"kind": "insult",
+"when": [
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "This whole place stinks."
+},
+{
+"by": "a",
+"say": "That's money, you soft-handed twit. Go sniff a candle."
+}
+]
+},
+{
+"id": "i_elder_slow",
+"kind": "insult",
+"when": [
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Pick it up, would you?"
+},
+{
+"by": "a",
+"say": "I'm eighty-one! Go around, or I'll die right here and ruin your whole day!"
+}
+]
+},
+{
+"id": "i_elder_sign",
+"kind": "insult",
+"when": [
+"suburb"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Your yard has more signs than grass."
+},
+{
+"by": "a",
+"say": "And every one's against something you're doing right now. Read left to right."
+}
+]
+},
+{
+"id": "i_elder_meeting",
+"kind": "insult",
+"when": [
+"common",
+"evening"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You people would hold a meeting about a meeting."
+},
+{
+"by": "a",
+"say": "We did. Tuesday. Your name came up. Somebody said \"ass.\" It carried."
+}
+]
+},
+{
+"id": "i_elder_cane",
+"kind": "insult",
+"when": [
+"cold"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Go home, it's freezing."
+},
+{
+"by": "a",
+"say": "I buried two husbands and a furnace. There's room for one more. Keep talking."
+}
+]
+},
+{
+"id": "i_jogger_shorts",
+"kind": "insult",
+"when": [
+"woods"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Those shorts are a cry for help."
+},
+{
+"by": "a",
+"say": "They're aerodynamic."
+},
+{
+"by": "p",
+"say": "You're doing four miles an hour."
+},
+{
+"by": "a",
+"say": "Into a headwind!"
+}
+]
+},
+{
+"id": "i_jogger_watch",
+"kind": "insult",
+"when": [
+"woods",
+"morning"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nobody cares about your pace."
+},
+{
+"by": "a",
+"say": "My watch cares! My watch is proud of me! Go to hell, you... walker!"
+}
+]
+},
+{
+"id": "i_tourist_leaf",
+"kind": "insult",
+"when": [
+"weekend",
+"clear"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "That's a tree. We've got thousands. Move your ass."
+},
+{
+"by": "a",
+"say": "Two hundred a night for this tree! Touch me and I call the inn!"
+}
+]
+},
+{
+"id": "i_tourist_plaid",
+"kind": "insult",
+"when": [
+"farm",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Did you buy the whole flannel aisle?"
+},
+{
+"by": "a",
+"say": "It's called dressing for the region."
+},
+{
+"by": "p",
+"say": "You're from Connecticut."
+},
+{
+"by": "a",
+"say": "And I've had four ciders, pal. Step up!"
+}
+]
+},
+{
+"id": "i_tourist_camera",
+"kind": "insult",
+"when": [
+"downtown",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Stop taking pictures of the bank."
+},
+{
+"by": "a",
+"say": "It's got columns!"
+},
+{
+"by": "p",
+"say": "And your fees. Go photograph a pumpkin."
+}
+]
+},
+{
+"id": "i_driver_park",
+"kind": "insult",
+"when": [
+"downtown"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You park like a shopping cart."
+},
+{
+"by": "a",
+"say": "I'm within the lines!"
+},
+{
+"by": "p",
+"say": "You're within two of them."
+},
+{
+"by": "a",
+"say": "So call a cop! Oh wait, he's busy with his bees! Screw off!"
+}
+]
+},
+{
+"id": "i_driver_sticker",
+"kind": "insult",
+"when": [],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Your bumper stickers disagree with each other."
+},
+{
+"by": "a",
+"say": "I've grown. The car hasn't. I'm not scraping my past off for you."
+}
+]
+},
+{
+"id": "i_driver_wagon",
+"kind": "insult",
+"when": [
+"suburb"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nice wagon. Is the canoe rack load-bearing?"
+},
+{
+"by": "a",
+"say": "There's no canoe!"
+},
+{
+"by": "p",
+"say": "I noticed."
+},
+{
+"by": "a",
+"say": "There's gonna be a canoe! Mind your own damn roof!"
+}
+]
+},
+{
+"id": "i_cop_small",
+"kind": "insult",
+"when": [
+"downtown"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Shouldn't you be guarding a crosswalk?"
+},
+{
+"by": "a",
+"say": "There isn't one. Nine years. Don't start. It's in my script as a metaphor."
+}
+]
+},
+{
+"id": "i_cop_donut",
+"kind": "insult",
+"when": [
+"morning"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Rough beat. Lost cats and loud poets."
+},
+{
+"by": "a",
+"say": "Last week a poet bit a man over a comma. Watch your mouth. And your punctuation."
+}
+]
+},
+{
+"id": "i_cop_mall",
+"kind": "insult",
+"when": [
+"mall"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Mall cop duty?"
+},
+{
+"by": "a",
+"say": "I'm real police."
+},
+{
+"by": "p",
+"say": "At a dead mall."
+},
+{
+"by": "a",
+"say": "Keep walking, or I book you for loitering where nobody goes."
+}
+]
+},
+{
+"id": "i_shop_candle",
+"kind": "insult",
+"when": [
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Forty bucks for a candle called Regret?"
+},
+{
+"by": "a",
+"say": "Sixty hours of burn. Longer than your last job. Out, before I price you."
+}
+]
+},
+{
+"id": "i_shop_antique",
+"kind": "insult",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "This is all junk."
+},
+{
+"by": "a",
+"say": "It's your junk, in thirty years, with a tag. I'm just early."
+}
+]
+},
+{
+"id": "i_shop_coop",
+"kind": "insult",
+"when": [
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "This store's a cult with carrots."
+},
+{
+"by": "a",
+"say": "We're a collective, you ass! You're banned by consensus! It took one second!"
+}
+]
+},
+{
+"id": "i_worker_cone",
+"kind": "insult",
+"when": [
+"day"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You've had that hole open since August."
+},
+{
+"by": "a",
+"say": "Town hole. There's a process. Keep yapping and you're part of the fill."
+}
+]
+},
+{
+"id": "i_bus_driver",
+"kind": "insult",
+"when": [
+"busstop"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "This bus is never coming."
+},
+{
+"by": "a",
+"say": "Then walk, big mouth! Six miles! I hope it passes you on the hill!"
+}
+]
+},
+{
+"id": "i_pond",
+"kind": "insult",
+"when": [
+"pond"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You've caught nothing all day, pops."
+},
+{
+"by": "a",
+"say": "Nine years of nothing, and it was quiet. Beat it, or I bait the hook with you."
+}
+]
+},
+{
+"id": "i_gameday",
+"kind": "insult",
+"when": [
+"gameday"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Your team's garbage."
+},
+{
+"by": "a",
+"say": "I know. I didn't go here. I just own the parking. Forty dollars."
+}
+]
+},
+{
+"id": "i_night",
+"kind": "insult",
+"when": [
+"night",
+"downtown"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Go to bed, you're embarrassing yourself."
+},
+{
+"by": "a",
+"say": "I'm embarrassing my parents. Seventy thousand a year. I'm the entertainment."
+}
+]
+},
+{
+"id": "i_candido_elder",
+"kind": "insult",
+"when": [
+"candido",
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Madam, in Los Angeles I wouldn't even see you."
+},
+{
+"by": "a",
+"say": "In Amherst we all see you, Candido. Your cousin shows the pictures."
+}
+]
+},
+{
+"id": "i_candido_student",
+"kind": "insult",
+"when": [
+"candido",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Your generation couldn't park a car in my city."
+},
+{
+"by": "a",
+"say": "Did you park cars?"
+},
+{
+"by": "p",
+"say": "...I oversaw the parking of cars."
+}
+]
+},
+{
+"id": "i_candido_shop",
+"kind": "insult",
+"when": [
+"candido",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "This town is a waiting room with a steeple."
+},
+{
+"by": "a",
+"say": "Yet you came back to wait in it. Your cousin's tab is at eighty dollars."
+}
+]
+},
+{
+"id": "b_downtown_meter",
+"kind": "bark",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Two hours max. I move the car six feet, it's a new two hours. That's the law."
+}
+]
+},
+{
+"id": "b_campus_tour",
+"kind": "bark",
+"when": [
+"campus",
+"day"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "On your left, the library. On your right, a guy who's been in it since May."
+}
+]
+},
+{
+"id": "b_common_drum",
+"kind": "bark",
+"when": [
+"common",
+"weekend",
+"clear"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "There's the drum circle. Eleven guys, one rhythm between them."
+}
+]
+},
+{
+"id": "b_farm_sign",
+"kind": "bark",
+"when": [
+"farm",
+"weekend"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Pumpkins seven dollars! Looking's a dollar! Photos, we'll talk!"
+}
+]
+},
+{
+"id": "b_fog_bell",
+"kind": "bark",
+"when": [
+"fog",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Can't see the bell tower. Good. It's off by six minutes and smug about it."
+}
+]
+},
+{
+"id": "b_rain_fair",
+"kind": "bark",
+"when": [
+"rain",
+"weekend",
+"common"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The craft fair is rain or shine! Mostly it's felt, and now it's wet felt!"
+}
+]
+},
+{
+"id": "b_cold_dorm",
+"kind": "bark",
+"when": [
+"cold",
+"dorms",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "They turn the heat on by committee. The committee's in Florida."
+}
+]
+},
+{
+"id": "b_night_tower",
+"kind": "bark",
+"when": [
+"night",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Midnight and the a cappella kids are still out. It's like wolves with harmony."
+}
+]
+},
+{
+"id": "b_busstop_31",
+"kind": "bark",
+"when": [
+"busstop",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "There's the 31! ...No. Bread truck. It's been a bread truck twice today."
+}
+]
+},
+{
+"id": "b_mall_fountain",
+"kind": "bark",
+"when": [
+"mall"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Fountain's been off since 2016. People still throw coins. Pretzel guy fishes."
+}
+]
+},
+{
+"id": "b_pond_sign",
+"kind": "bark",
+"when": [
+"pond",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "\"No swimming, no fishing, no filming.\" Guess which one they added this month."
+}
+]
+},
+{
+"id": "b_woods_trail",
+"kind": "bark",
+"when": [
+"woods",
+"clear"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "On your left! And your right! It's a club run, there's sixty of us!"
+}
+]
+},
+{
+"id": "b_gameday_horn",
+"kind": "bark",
+"when": [
+"gameday"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Go team! Whichever! I'm here for the sausage!"
+}
+]
+},
+{
+"id": "b_suburb_leaf",
+"kind": "bark",
+"when": [
+"suburb",
+"clear",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "One leaf. One leaf on my lawn and I know whose maple it's from."
+}
+]
+},
+{
+"id": "b_evening_bank",
+"kind": "bark",
+"when": [
+"downtown",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Bank closes at four, bar opens at four. This town's got one good idea."
+}
+]
+},
+{
+"id": "f_halloran_side",
+"kind": "phone",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "No, I sold the practice. Forty years of teeth, I'm done."
+},
+{
+"by": "a",
+"say": "What'll I miss? A man named Walt who hates where I park."
+},
+{
+"by": "a",
+"say": "I parked there for him, the last two years. He looked so alive."
+}
+]
+},
+{
+"id": "f_tess_finale",
+"kind": "phone",
+"when": [
+"downtown",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The finale's tonight and Dunphy just posted a photo of himself grilling."
+},
+{
+"by": "a",
+"say": "Fine. New angle. \"Who is he grilling for?\""
+},
+{
+"by": "a",
+"say": "Get me the mailman."
+}
+]
+},
+{
+"id": "f_dunphy_self",
+"kind": "phone",
+"when": [
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Yes, hello, I'd like to report that I'm not missing."
+},
+{
+"by": "a",
+"say": "Dunphy. D, U, N... oh, you listen to it too."
+},
+{
+"by": "a",
+"say": "Nobody did it! I'm at the bank!"
+}
+]
+},
+{
+"id": "f_mall_santa",
+"kind": "phone",
+"when": [
+"mall",
+"evening"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "They want me back as Santa. In a mall with no stores."
+},
+{
+"by": "a",
+"say": "The kids ask where everything went."
+},
+{
+"by": "a",
+"say": "I tell them the truth. They cry. Ten dollars a photo."
+}
+]
+},
+{
+"id": "f_rain_fair",
+"kind": "phone",
+"when": [
+"rain",
+"weekend",
+"common"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I can't leave the booth, it's the fall craft fair."
+},
+{
+"by": "a",
+"say": "Hand-felted phone cases. In the rain. They're sponges now."
+},
+{
+"by": "a",
+"say": "A woman bought one anyway. Said it felt honest."
+}
+]
+},
+{
+"id": "f_fog_farmer",
+"kind": "phone",
+"when": [
+"fog",
+"farm",
+"morning"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Can't see the cows, Carl. I'm counting by sound."
+},
+{
+"by": "a",
+"say": "Eleven moos and something that coughed."
+},
+{
+"by": "a",
+"say": "If it's the maze couple, tell 'em checkout was Sunday."
+}
+]
+},
+{
+"id": "d_walt_pelkey",
+"kind": "pair",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Officer, I want him towed out of fourteen."
+},
+{
+"by": "b",
+"say": "Walt, it's a public lot."
+},
+{
+"by": "a",
+"say": "Six years on that asphalt. That's squatter's rights."
+},
+{
+"by": "b",
+"say": "That's for land."
+},
+{
+"by": "a",
+"say": "What do you think parking is?"
+}
+]
+},
+{
+"id": "d_dex_parents",
+"kind": "pair",
+"when": [
+"dorms",
+"weekend"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Honey, why is there a boy in your closet?"
+},
+{
+"by": "b",
+"say": "He's a tenant, Mom."
+},
+{
+"by": "a",
+"say": "A what?"
+},
+{
+"by": "b",
+"say": "You said learn the value of money. He's worth six fifty a month."
+},
+{
+"by": "a",
+"say": "...Does he pay on time?"
+}
+]
+},
+{
+"id": "d_gary_dex",
+"kind": "pair",
+"when": [
+"dorms",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I hear you're renting out a closet in my building."
+},
+{
+"by": "b",
+"say": "It's a micro..."
+},
+{
+"by": "a",
+"say": "I'm not mad, kid. How'd you get six fifty? I only get five for the pantry."
+}
+]
+},
+{
+"id": "d_saff_brock",
+"kind": "pair",
+"when": [
+"common",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "We should collab. Wellness meets wealth."
+},
+{
+"by": "b",
+"say": "My audience is very intentional about money."
+},
+{
+"by": "a",
+"say": "They have it?"
+},
+{
+"by": "b",
+"say": "They intend to."
+},
+{
+"by": "a",
+"say": "...Mine too. So who's paying for lunch?"
+}
+]
+},
+{
+"id": "d_tess_pelkey",
+"kind": "pair",
+"when": [
+"downtown",
+"evening"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Off the record, officer. Is Dunphy dead?"
+},
+{
+"by": "b",
+"say": "He waved at me this morning."
+},
+{
+"by": "a",
+"say": "\"Sources describe a wave.\" A help-me wave?"
+},
+{
+"by": "b",
+"say": "A wave with a bagel in it."
+}
+]
+},
+{
+"id": "d_lyle_gary",
+"kind": "pair",
+"when": [
+"suburb",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "I'd like to see the porch unit."
+},
+{
+"by": "b",
+"say": "You've got income?"
+},
+{
+"by": "a",
+"say": "I teach at five colleges."
+},
+{
+"by": "b",
+"say": "So no."
+},
+{
+"by": "a",
+"say": "I have a car."
+},
+{
+"by": "b",
+"say": "Now I'm listening. Does it have a second bedroom?"
+}
+]
+},
+{
+"id": "d_marj_saff",
+"kind": "pair",
+"when": [
+"common",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You need a permit to film on the common."
+},
+{
+"by": "b",
+"say": "I'm not filming, I'm witnessing myself."
+},
+{
+"by": "a",
+"say": "That's a tripod."
+},
+{
+"by": "b",
+"say": "It's a boundary with legs."
+},
+{
+"by": "a",
+"say": "Forty dollars. Hearing's in March."
+}
+]
+},
+{
+"id": "d_fog_farm",
+"kind": "pair",
+"when": [
+"fog",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Is the corn maze open in this fog?"
+},
+{
+"by": "b",
+"say": "In fog it's just the maze."
+},
+{
+"by": "a",
+"say": "Meaning what?"
+},
+{
+"by": "b",
+"say": "You don't need the corn. Eight dollars, walk till you hit something."
+}
+]
+},
+{
+"id": "d_rain_meter",
+"kind": "pair",
+"when": [
+"rain",
+"downtown"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You're writing me a ticket in the rain?"
+},
+{
+"by": "b",
+"say": "Rain's when I get the good ones. Nobody runs back."
+},
+{
+"by": "a",
+"say": "I was two minutes late."
+},
+{
+"by": "b",
+"say": "And I was right here, hoping."
+}
+]
+},
+{
+"id": "d_mall_security",
+"kind": "pair",
+"when": [
+"mall"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Mall's closing."
+},
+{
+"by": "b",
+"say": "It's two in the afternoon."
+},
+{
+"by": "a",
+"say": "I mean for good. In March."
+},
+{
+"by": "b",
+"say": "Then why the hurry?"
+},
+{
+"by": "a",
+"say": "I like to practice saying it."
+}
+]
+},
+{
+"id": "d_cold_heat",
+"kind": "pair",
+"when": [
+"cold",
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Is your heat on?"
+},
+{
+"by": "b",
+"say": "There's a clank."
+},
+{
+"by": "a",
+"say": "Mine's got a clank and a smell."
+},
+{
+"by": "b",
+"say": "A warm smell?"
+},
+{
+"by": "a",
+"say": "...Kind of."
+},
+{
+"by": "b",
+"say": "Trade rooms. I'll bring the mop."
+}
+]
+},
+{
+"id": "d_night_pizza",
+"kind": "pair",
+"when": [
+"night",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "One slice."
+},
+{
+"by": "b",
+"say": "Four dollars. Six after midnight."
+},
+{
+"by": "a",
+"say": "It's eleven fifty-eight."
+},
+{
+"by": "b",
+"say": "And I'm a slow cutter. Watch."
+}
+]
+},
+{
+"id": "d_bus_prof",
+"kind": "pair",
+"when": [
+"busstop",
+"rain"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Is this the professor's bus stop?"
+},
+{
+"by": "b",
+"say": "He's in a meeting. With that pigeon."
+},
+{
+"by": "a",
+"say": "I need an extension."
+},
+{
+"by": "b",
+"say": "Leave it under the rock. The rock's his mailbox."
+}
+]
+},
+{
+"id": "d_pond_turtle",
+"kind": "pair",
+"when": [
+"pond",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That turtle bit a girl with a camera last week."
+},
+{
+"by": "b",
+"say": "Good."
+},
+{
+"by": "a",
+"say": "She got ninety thousand views off it."
+},
+{
+"by": "b",
+"say": "Does the turtle get anything?"
+},
+{
+"by": "a",
+"say": "He's got a manager now. Me."
+}
+]
+},
+{
+"id": "r_bare_bram",
+"kind": "react",
+"when": [
+"barefoot",
+"downtown"
+],
+"who": [
+"shopkeeper"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Bare feet on hand-oiled pine. Your feet aren't hand anything."
+}
+]
+},
+{
+"id": "r_bare_pelkey",
+"kind": "react",
+"when": [
+"barefoot"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "No shoes. That's not a crime. It's a detail. I'm writing it down for Frank."
+}
+]
+},
+{
+"id": "r_w1_marj",
+"kind": "react",
+"when": [
+"wanted1",
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "The officer wants a word with you. Stay on the grass, the path's under review."
+}
+]
+},
+{
+"id": "r_crash_cones",
+"kind": "react",
+"when": [
+"crash",
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You took out all nine of my cones. Tell me Halloran paid you. Please."
+}
+]
+},
+{
+"id": "r_punch_gary",
+"kind": "react",
+"when": [
+"punched",
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You punched a landlord! Not mine, but I felt it. Thank you."
+}
+]
+},
+{
+"id": "r_ranover_brock",
+"kind": "react",
+"when": [
+"ranover",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You hit an investor! He was about to sign! ...Is his wallet okay?"
+}
+]
+},
+{
+"id": "r_stole_gary",
+"kind": "react",
+"when": [
+"stolecar",
+"suburb"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "That's my truck! The rent checks are in the visor! Nine, from one bedroom!"
+}
+]
+},
+{
+"id": "r_swam_turtle",
+"kind": "react",
+"when": [
+"swam",
+"pond"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You swam past the turtle and kept all your fingers. He must be tired."
+}
+]
+},
+{
+"id": "r_honk_saff",
+"kind": "react",
+"when": [
+"honked",
+"common"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You honked through my gratitude minute. Now it's forty seconds and a horn."
+}
+]
+},
+{
+"id": "r_stunt_pelkey",
+"kind": "react",
+"when": [
+"stunt"
+],
+"who": [
+"cop"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "You jumped a cruiser. My cruiser. That goes in the report and the movie."
+}
+]
+},
+{
+"id": "g_fog_elder",
+"kind": "greet",
+"when": [
+"fog"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Can you see the road?"
+},
+{
+"by": "a",
+"say": "No, and I like it. In fog nobody knows whose leaves these are."
+}
+]
+},
+{
+"id": "g_dunphy",
+"kind": "greet",
+"when": [
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You look familiar."
+},
+{
+"by": "a",
+"say": "I'm Dunphy. From the podcast. I'm alive, tell people."
+},
+{
+"by": "p",
+"say": "I don't listen to it."
+},
+{
+"by": "a",
+"say": "Nobody admits it. Somebody sent my wife lilies."
+}
+]
+},
+{
+"id": "g_halloran",
+"kind": "greet",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Nice car. Silver."
+},
+{
+"by": "a",
+"say": "Thanks. I park it in fourteen. There's a man who logs it."
+},
+{
+"by": "p",
+"say": "That bother you?"
+},
+{
+"by": "a",
+"say": "I wash it for him."
+}
+]
+},
+{
+"id": "i_halloran",
+"kind": "insult",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "You're the dentist in his spot. Move the car."
+},
+{
+"by": "a",
+"say": "And take away the one thing he's got? I pull teeth, I'm not a monster."
+}
+]
+},
+{
+"id": "i_fan",
+"kind": "insult",
+"when": [
+"downtown",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "True crime's just gossip with a body."
+},
+{
+"by": "a",
+"say": "We don't even have the body. That's how dedicated we are."
+}
+]
+},
+{
+"id": "i_leafblower",
+"kind": "insult",
+"when": [
+"suburb",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "p",
+"say": "Turn that thing off, it's seven a.m."
+},
+{
+"by": "a",
+"say": "Two-stroke! No off switch! Come closer, I'll do your hair!"
+}
+]
+},
+{
+"id": "r_incar_hank",
+"kind": "react",
+"when": [
+"incar",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Roll the window down. Slower. Now smile at the scarecrow. Okay, you can go."
+}
+]
+},
+{
+"id": "r_armed_tourist",
+"kind": "react",
+"when": [
+"armed",
+"woods"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Greg, he's got a gun. Don't look. ...Is it hunting season? Ask him. You ask him!"
+}
+]
+},
+{
+"id": "r_armed_driver",
+"kind": "react",
+"when": [
+"armed",
+"suburb"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Whoa! Take the car! It's leased! Take my brother-in-law's too, the blue one!"
+}
+]
+},
+{
+"id": "r_armed_worker",
+"kind": "react",
+"when": [
+"armed",
+"downtown"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Buddy, I make eleven an hour digging one hole. Point that at management."
+}
+]
+},
+{
+"id": "r_shot_tourist",
+"kind": "react",
+"when": [
+"shot",
+"downtown",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "Was that a gun? Greg! The brochure was all covered bridges! Get the damn car!"
+}
+]
+},
+{
+"id": "b_dt_judge",
+"kind": "bark",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...and the judge says, \"Sir, that's not a service animal, that's a ham.\""
+}
+]
+},
+{
+"id": "b_dt_walt",
+"kind": "bark",
+"when": [
+"downtown",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...six years, Doreen, and today he waved. With the whole hand."
+}
+]
+},
+{
+"id": "b_dt_ring",
+"kind": "bark",
+"when": [
+"downtown",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...no, she kept the ring. I kept the storage unit. Guess which one has bees."
+}
+]
+},
+{
+"id": "b_dt_bank",
+"kind": "bark",
+"when": [
+"downtown",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...so the bank says I'm dead, and I said then waive the fee."
+}
+]
+},
+{
+"id": "b_dt_loft",
+"kind": "bark",
+"when": [
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...he's calling it a loft. It's a ladder to a shelf, and Tobin's already on it."
+}
+]
+},
+{
+"id": "b_dt_card",
+"kind": "bark",
+"when": [
+"downtown",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...then the bouncer goes, \"That's a library card.\" And I go, \"Read it.\""
+}
+]
+},
+{
+"id": "b_dt_dunphy",
+"kind": "bark",
+"when": [
+"downtown"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...I'm Dunphy! I'm standing right here! Stop leaving candles on my lawn!"
+}
+]
+},
+{
+"id": "b_cp_dean",
+"kind": "bark",
+"when": [
+"campus",
+"day"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...and that's when the dean saw the goat. In the minutes it's a \"guest.\""
+}
+]
+},
+{
+"id": "b_cp_cite",
+"kind": "bark",
+"when": [
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...so I cited my own text messages. She gave it a B plus. For sources."
+}
+]
+},
+{
+"id": "b_cp_slides",
+"kind": "bark",
+"when": [
+"campus",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...he broke up with me in a group project. In the slides. Slide nine."
+}
+]
+},
+{
+"id": "b_cp_rat",
+"kind": "bark",
+"when": [
+"campus",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...no, the lab rat's fine. The lab rat's thriving. It's Kevin we can't find."
+}
+]
+},
+{
+"id": "b_cp_pool",
+"kind": "bark",
+"when": [
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the donor wants his name on the pool. There's no pool. So now there's a pool."
+}
+]
+},
+{
+"id": "b_cp_tour",
+"kind": "bark",
+"when": [
+"campus",
+"weekend"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...forty thousand a semester and the tour guide walked backwards into a pond."
+}
+]
+},
+{
+"id": "b_dm_fish",
+"kind": "bark",
+"when": [
+"dorms",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...whoever's cooking fish in the dryer, I respect it, but stop."
+}
+]
+},
+{
+"id": "b_dm_lamp",
+"kind": "bark",
+"when": [
+"dorms",
+"weekend"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...your sister had a single. Your sister also had a personality. Carry the lamp."
+}
+]
+},
+{
+"id": "b_dm_shelf",
+"kind": "bark",
+"when": [
+"dorms"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...six fifty for the closet, and Tobin says the shelf has \"better light.\""
+}
+]
+},
+{
+"id": "b_dm_candle",
+"kind": "bark",
+"when": [
+"dorms",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the RA wrote me up for the candle, then asked where I got the candle."
+}
+]
+},
+{
+"id": "b_dm_laundry",
+"kind": "bark",
+"when": [
+"dorms",
+"day"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...somebody's been wearing my laundry. They return it folded. I'm scared."
+}
+]
+},
+{
+"id": "b_cm_tulips",
+"kind": "bark",
+"when": [
+"common"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...I'm not saying Phil poisoned the tulips. I'm saying Phil lost the vote."
+}
+]
+},
+{
+"id": "b_cm_vigil",
+"kind": "bark",
+"when": [
+"common",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...a vigil for the old bookstore. No, it's still open. This is the pre-vigil."
+}
+]
+},
+{
+"id": "b_cm_dog",
+"kind": "bark",
+"when": [
+"common",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...he ate the whole warrant article. So now the dog's got standing."
+}
+]
+},
+{
+"id": "b_cm_groom",
+"kind": "bark",
+"when": [
+"common",
+"clear",
+"weekend"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the bride's on the bandstand and the groom's still circling for parking."
+}
+]
+},
+{
+"id": "b_fm_goose",
+"kind": "bark",
+"when": [
+"farm",
+"morning"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...then the goose got into the cider press. Don't buy the dark jugs."
+}
+]
+},
+{
+"id": "b_fm_blink",
+"kind": "bark",
+"when": [
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...Carl says the scarecrow blinked. Carl also owes me sixty dollars."
+}
+]
+},
+{
+"id": "b_fm_chicken",
+"kind": "bark",
+"when": [
+"farm",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...put the chicken down, Aiden. It's not a rescue. It lives here."
+}
+]
+},
+{
+"id": "b_fm_flies",
+"kind": "bark",
+"when": [
+"farm",
+"day"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...he says every pumpkin's a coin now. So why's my barn full of flies?"
+}
+]
+},
+{
+"id": "b_sb_blue",
+"kind": "bark",
+"when": [
+"suburb",
+"evening"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...their porch light is blue. Blue! I've written to the newsletter twice."
+}
+]
+},
+{
+"id": "b_sb_mower",
+"kind": "bark",
+"when": [
+"suburb",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...I lent him the mower in June. Now he's got a lawn service. With my mower."
+}
+]
+},
+{
+"id": "b_sb_cat",
+"kind": "bark",
+"when": [
+"suburb",
+"night"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...that's not our cat. He's been not our cat for three years. He gets the couch."
+}
+]
+},
+{
+"id": "b_sb_ladder",
+"kind": "bark",
+"when": [
+"suburb",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...garage sale, my ass. That's my ladder. That's my ladder with a price on it."
+}
+]
+},
+{
+"id": "b_pd_ring",
+"kind": "bark",
+"when": [
+"pond",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...she threw the ring in right about there. Twice. He keeps diving for it."
+}
+]
+},
+{
+"id": "b_pd_tripod",
+"kind": "bark",
+"when": [
+"pond",
+"evening"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the turtle's got a taste for tripods now. I've never been prouder."
+}
+]
+},
+{
+"id": "b_pd_ashes",
+"kind": "bark",
+"when": [
+"pond",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...that wasn't Grandpa's ashes, Linda. That was the grill. Grandpa's in the car."
+}
+]
+},
+{
+"id": "b_pd_jar",
+"kind": "bark",
+"when": [
+"pond"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...thirty dollars a jar, and she's bottling it downstream of the dogs."
+}
+]
+},
+{
+"id": "b_wd_watch",
+"kind": "bark",
+"when": [
+"woods",
+"day"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...my watch says I'm resting. I'm running! It says resting since Tuesday!"
+}
+]
+},
+{
+"id": "b_wd_wall",
+"kind": "bark",
+"when": [
+"woods"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the wall runs a mile and never once explains itself. That's the chapter."
+}
+]
+},
+{
+"id": "b_wd_mushroom",
+"kind": "bark",
+"when": [
+"woods",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...he ate the mushroom, then he looked it up. He's fine. He's a Gemini now."
+}
+]
+},
+{
+"id": "b_wd_lost",
+"kind": "bark",
+"when": [
+"woods",
+"evening"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...I'm not lost. The trail's lost. I've been on me the whole time."
+}
+]
+},
+{
+"id": "b_wd_bear",
+"kind": "bark",
+"when": [
+"woods",
+"night"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...it wasn't a bear. Bears don't say \"sorry.\" Walk faster."
+}
+]
+},
+{
+"id": "b_ml_cases",
+"kind": "bark",
+"when": [
+"mall",
+"day"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...nine stores left, and three of them are the same phone case guy."
+}
+]
+},
+{
+"id": "b_ml_santa",
+"kind": "bark",
+"when": [
+"mall",
+"cold"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...Santa's been on break since 2019. The chair's still warm. Nobody asks."
+}
+]
+},
+{
+"id": "b_ml_teal",
+"kind": "bark",
+"when": [
+"mall",
+"morning"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the woman in teal lapped us. Twice. She's on something. Fiber, I bet."
+}
+]
+},
+{
+"id": "b_ml_claw",
+"kind": "bark",
+"when": [
+"mall",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the claw machine's got one bear in it. We've all named him. Nobody tries."
+}
+]
+},
+{
+"id": "b_ml_taco",
+"kind": "bark",
+"when": [
+"mall"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...food court's down to a pretzel and a guy who'll describe a taco."
+}
+]
+},
+{
+"id": "b_bs_pigeon",
+"kind": "bark",
+"when": [
+"busstop",
+"morning"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...and if the pigeon's on the bench, class is in session. Sit down."
+}
+]
+},
+{
+"id": "b_bs_last",
+"kind": "bark",
+"when": [
+"busstop",
+"night"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the last 31 left without me. I waved. The driver waved. He knew."
+}
+]
+},
+{
+"id": "b_bs_chicken",
+"kind": "bark",
+"when": [
+"busstop",
+"cold"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...forty minutes with a rotisserie chicken in my coat. We're both losing heat."
+}
+]
+},
+{
+"id": "b_bs_roof",
+"kind": "bark",
+"when": [
+"busstop",
+"rain"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the shelter's got a roof and no walls. Somebody won an award for that."
+}
+]
+},
+{
+"id": "b_fg_cow",
+"kind": "bark",
+"when": [
+"fog",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...that's either my cow or the Hendersons' mailbox. I'm milking it either way."
+}
+]
+},
+{
+"id": "b_fg_park",
+"kind": "bark",
+"when": [
+"fog",
+"downtown"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...I parked by feel. If you heard a crunch, that was fourteen."
+}
+]
+},
+{
+"id": "b_fg_car",
+"kind": "bark",
+"when": [
+"fog",
+"weekend"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...two hundred a night to look at leaves, and now we can't find the car."
+}
+]
+},
+{
+"id": "b_fg_man",
+"kind": "bark",
+"when": [
+"fog",
+"woods"
+],
+"who": [
+"jogger"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...I've passed the same man three times. Or three men. Nobody's saying."
+}
+]
+},
+{
+"id": "b_fg_filter",
+"kind": "bark",
+"when": [
+"fog",
+"pond",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...she's filming the fog. Says it's hers. She put a filter on fog."
+}
+]
+},
+{
+"id": "b_fg_class",
+"kind": "bark",
+"when": [
+"fog",
+"campus"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...I sat in the wrong class for an hour. Nobody could tell. I participated."
+}
+]
+},
+{
+"id": "b_fg_benches",
+"kind": "bark",
+"when": [
+"fog",
+"common",
+"evening"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...in this fog Phil could turn every bench in town. Go check the benches."
+}
+]
+},
+{
+"id": "b_rn_hostas",
+"kind": "bark",
+"when": [
+"rain",
+"suburb"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...his gutter drains onto my hostas. He knows what he's doing. Look at him."
+}
+]
+},
+{
+"id": "b_rn_puddle",
+"kind": "bark",
+"when": [
+"rain",
+"busstop",
+"evening"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the bus hit the puddle on purpose. He lined it up. I saw his face."
+}
+]
+},
+{
+"id": "b_rn_maze",
+"kind": "bark",
+"when": [
+"rain",
+"farm"
+],
+"who": [
+"farmer"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...three inches of rain and the maze couple still won't come out. They like it."
+}
+]
+},
+{
+"id": "b_rn_umbrella",
+"kind": "bark",
+"when": [
+"rain",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...nine-dollar umbrella, inside out in a block. The guy who sold it watched."
+}
+]
+},
+{
+"id": "b_rn_library",
+"kind": "bark",
+"when": [
+"rain",
+"campus"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the new library leaks onto the old books. The architect calls it dialogue."
+}
+]
+},
+{
+"id": "b_rn_drums",
+"kind": "bark",
+"when": [
+"rain",
+"pond"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...he's still fishing. In this. His wife must've really taken to those drums."
+}
+]
+},
+{
+"id": "b_rn_wagon",
+"kind": "bark",
+"when": [
+"rain",
+"night"
+],
+"who": [
+"professor"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the wagon leaks on the passenger side. So that's where the dean's memos go."
+}
+]
+},
+{
+"id": "b_gd_ham",
+"kind": "bark",
+"when": [
+"gameday",
+"morning"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...Dale's got the ham on the radiator again. Stand upwind and bring a fork."
+}
+]
+},
+{
+"id": "b_gd_board",
+"kind": "bark",
+"when": [
+"gameday",
+"campus"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...I gave them that scoreboard in ninety-one. It's never once shown good news."
+}
+]
+},
+{
+"id": "b_gd_lawn",
+"kind": "bark",
+"when": [
+"gameday",
+"downtown"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...forty dollars to park on a lawn! The kid had a whistle and a card reader!"
+}
+]
+},
+{
+"id": "b_gd_tuba",
+"kind": "bark",
+"when": [
+"gameday",
+"day"
+],
+"who": [
+"student"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the tuba's missing. And a tuba player. The trombones aren't talking."
+}
+]
+},
+{
+"id": "b_gd_cried",
+"kind": "bark",
+"when": [
+"gameday",
+"evening"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...we lost by fifty and Dale cried. Not about the game. The ham slid off."
+}
+]
+},
+{
+"id": "b_gd_truck",
+"kind": "bark",
+"when": [
+"gameday",
+"suburb"
+],
+"who": [
+"elder"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...somebody's truck is on my hydrangeas. I let the air out. Of everything."
+}
+]
+},
+{
+"id": "b_gd_blue",
+"kind": "bark",
+"when": [
+"gameday",
+"cold"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...no shirt, painted blue, thirty degrees. His mother's a section over. Furious."
+}
+]
+},
+{
+"id": "b_cd_salt",
+"kind": "bark",
+"when": [
+"cold",
+"downtown",
+"morning"
+],
+"who": [
+"worker"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...first frost and the town's out of salt. Some kid on the board voted it away."
+}
+]
+},
+{
+"id": "b_cd_heat",
+"kind": "bark",
+"when": [
+"cold",
+"suburb",
+"night"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...Lund says the heat's \"on its way.\" It's been on its way since the fourth."
+}
+]
+},
+{
+"id": "b_cd_scrape",
+"kind": "bark",
+"when": [
+"cold",
+"morning"
+],
+"who": [
+"driver"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...scraping the windshield with a library card. It's overdue anyway."
+}
+]
+},
+{
+"id": "b_cl_tree",
+"kind": "bark",
+"when": [
+"clear",
+"weekend",
+"woods"
+],
+"who": [
+"tourist"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...that's the reddest one so far. Write it down. Greg, write down the tree."
+}
+]
+},
+{
+"id": "b_cl_kite",
+"kind": "bark",
+"when": [
+"clear",
+"common",
+"day"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...the kite's in the oak, the kid's in the oak, now Dave's going up. In loafers."
+}
+]
+},
+{
+"id": "b_nt_canoe",
+"kind": "bark",
+"when": [
+"night",
+"downtown"
+],
+"who": [
+"any"
+],
+"weight": 1,
+"once": false,
+"lines": [
+{
+"by": "a",
+"say": "...he bet the canoe on trivia. Capital of Australia. We walk home now."
+}
+]
+}
+]
+}

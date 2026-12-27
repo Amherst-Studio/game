@@ -20,6 +20,7 @@ namespace Amherst
             if(s.Contains("Click to swing"))s=s.Replace("Click to swing",Actions.Label(Cmd.Primary,"Click")+" to swing");
             return i1Tokens.Replace(s,m=>{
                 string token=m.Value;
+                if(token=="H"&&(s.Contains("KNIFE")||s.Contains("H to draw")||s.Contains("H NEXT")||s=="H DRAW"))return Actions.Label(Cmd.Knife,"H");
                 switch(token){
                     case "WASD":return KeyboardText("W A S D");
                     case "ARROWS":return Actions.Label(Cmd.Up,"↑")+" "+Actions.Label(Cmd.Previous,"←")+" "+
@@ -84,6 +85,12 @@ namespace Amherst
             made=Word(made,"F   Get out",ButtonName("Y")+"   Get out");
             made=Word(made,"F   Let me out",ButtonName("Y")+"   Let me out");
             made=Word(made,"O   PHONE",ButtonName("D-up")+"   PHONE");
+            if(made.Contains("KNIFE")||made.Contains("H to draw")){
+                string knife=Actions.Label(Cmd.PadKnife,Name("D-down"));
+                made=Word(made,"H DRAW",knife+" DRAW");
+                made=Word(made,"H SHEATH",knife+" SHEATH");
+                made=Word(made,"H to draw",knife+" to draw");
+            }
             made=Word(made,"N   TRAVELER","LB   TRAVELER");
             made=made.Replace("TAB   INSPECT","LB   INSPECT");
             made=made.Replace("TAB   BACK",Actions.Label(Cmd.LeaveInspect,Name("B"))+"   BACK");
@@ -106,6 +113,7 @@ namespace Amherst
             made=Word(made,"1     ","LB + stick 1     ");
             made=Word(made,"2     ","LB + stick 2     ");
             made=Gather(made).Replace("LB",Actions.Label(Cmd.Wheel,"LB"));
+            if(kind==1)made=Pad16Sense.Own(made);
             if(made=="E")made=talk;
             if(pad16Cache.Count>=256)pad16Cache.Clear();      // captions with distances change all the time
             pad16Cache[s]=made;
@@ -139,7 +147,7 @@ namespace Amherst
             {"then press U","then use Stones on the LB wheel"},
             {"Y   Weather     T   Time of day","LB + stick: Weather, Time of day"},
             {"C   Third person    /    P   Photo","LB + stick: View (third person), Postcard"},
-            {"C   First person    /    P   Photo","LB + stick: View (first person), Postcard"},
+            {"C   Camera view    /    P   Photo","LB + stick: View, Postcard"},
             {"DRAG OR Q E","RIGHT STICK"},{"SCROLL OR Z","TRIGGERS"},
             {"M opens","{View} opens"},{"O  phone","{D-up}  phone"},
             {"I     All activities","LB + stick: Activities"},
@@ -180,9 +188,10 @@ namespace Amherst
 
         public static string Name(string which){
             int kind=Kind();
-            if(which=="Menu")return "Menu";
-            if(which=="View")return "View";
+            if(which=="Menu")return kind==1?"Options":"Menu";
+            if(which=="View")return kind==1?"Create":"View";
             if(which=="D-up")return "D-up";
+            if(which=="D-down")return "D-down";
             if(which=="D-right")return "D-right";
             if(which=="RT")return kind==1?"R2":kind==2?"ZR":"RT";
             if(which=="LT")return kind==1?"L2":kind==2?"ZL":"LT";
@@ -204,6 +213,7 @@ namespace Amherst
         public static int Kind(){
             var pad=Pad16.Host!=null&&Pad16.Host.pad16Virtual!=null?Pad16.Host.pad16Virtual:Gamepad.current;
             if(pad==null)return 0;
+            if(Pad16Sense.Sony(pad))return 1;
             string n=pad.displayName??pad.name??"";
             if(n.IndexOf("Dual",System.StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("PlayStation",System.StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("Wireless Controller",System.StringComparison.OrdinalIgnoreCase)>=0)return 1;
             if(n.IndexOf("Switch",System.StringComparison.OrdinalIgnoreCase)>=0||n.IndexOf("Pro Controller",System.StringComparison.OrdinalIgnoreCase)>=0)return 2;

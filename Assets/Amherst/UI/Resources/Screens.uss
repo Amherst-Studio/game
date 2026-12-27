@@ -61,6 +61,7 @@
 #graphics-link, #coop-link { left: 292px; width: 176px; height: 38px; top: 10px; }
 #coop-link { top: 54px; }
 #leave { left: 530px; top: 6px; width: 226px; height: 30px; }
+#echo-mic { top: -46px; left: 200px; width: 388px; height: 40px; }
 #controls { top: 606px; left: 294px; width: 200px; height: 36px; font-size: 14px; }
 .card .credit { left: 18px; width: 752px; color: var(--muted); -unity-text-align: middle-center; }
 #sources { top: 539px; height: 24px; font-size: var(--credit); }
@@ -71,16 +72,59 @@
 .shortcut .key { left: 3px; color: var(--mint); -unity-font: var(--heavy); font-size: var(--body); }
 
 #options { top: 92px; border-bottom-width: 1px; border-bottom-color: var(--rule); }
-.option { height: 29px; }
-.option Label { left: 3px; height: 28px; }
+.option { height: 27px; }
+.option Label { left: 3px; height: 26px; }
 .option .value { left: 388px; width: 270px; color: var(--mint); -unity-font: var(--heavy); -unity-text-align: middle-center; }
 .fixed Label { color: var(--muted); }
 .fixed .value { font-size: var(--action); -unity-font: var(--regular); }
-.option Button { left: 350px; top: 2px; width: 34px; height: 24px; }
+.option Button { left: 350px; top: 1px; width: 34px; height: 24px; }
 .option Button.next { left: 662px; }
 #timings { left: 18px; top: 514px; width: 752px; height: 26px; -unity-text-align: middle-center; font-size: var(--caption); color: var(--gold); -unity-font: var(--heavy); }
 #back, #best { top: 568px; height: 42px; left: 44px; width: 209px; }
 #best { left: 270px; width: 287px; }
+
+.echo {
+    position: absolute;
+    display: none;
+    background-color: var(--ink);
+}
+.echo Label {
+    position: absolute;
+    margin: 0; padding: 0;
+    -unity-font-definition: initial;
+    -unity-font: var(--heavy);
+    -unity-font-style: normal;
+    -unity-text-align: middle-left;
+    white-space: normal;
+    font-size: var(--action);
+    color: var(--milk);
+}
+#echo-sign { top: 12px; width: 38px; height: 38px; background-color: var(--glass); }
+#echo-sign > VisualElement { position: absolute; background-color: var(--gold); }
+#echo-capsule { left: 15px; top: 6px; width: 8px; height: 17px; }
+#echo-left { left: 10px; top: 16px; width: 2px; height: 10px; }
+#echo-right { left: 26px; top: 16px; width: 2px; height: 10px; }
+#echo-bar { left: 10px; top: 25px; width: 18px; height: 2px; }
+#echo-stem { left: 18px; top: 27px; width: 2px; height: 5px; }
+#echo-foot { left: 13px; top: 32px; width: 12px; height: 2px; }
+#echo-caption { width: 580px; background-color: var(--glass); border-left-width: 3px; border-left-color: var(--mint); }
+#echo-speaker { left: 13px; top: 4px; width: 548px; height: 20px; font-size: var(--credit); color: var(--mint); }
+#echo-words { left: 13px; top: 26px; width: 548px; height: 40px; -unity-font: var(--regular); }
+#echo-tip { left: 13px; width: 556px; height: 26px; font-size: 14px; color: var(--gold); }
+#echo-card, #echo-question { border-top-width: 3px; border-top-color: var(--gold); }
+#echo-card { top: 110px; width: 460px; height: 100px; }
+#echo-card Label { width: 100%; -unity-text-align: middle-center; }
+#echo-title { top: 5px; height: 32px; font-size: 24px; color: var(--gold); }
+#echo-first { top: 39px; height: 24px; }
+#echo-second { top: 65px; height: 22px; font-size: 14px; color: var(--muted); -unity-font: var(--regular); }
+#echo-question { top: 92px; width: 580px; height: 158px; }
+#echo-heading { left: 22px; top: 7px; width: 536px; height: 30px; font-size: 22px; color: var(--gold); }
+#echo-prompt { left: 22px; top: 39px; width: 536px; height: 48px; font-size: var(--caption); -unity-font: var(--regular); }
+#echo-yes, #echo-no { top: 93px; width: 160px; height: 34px; -unity-text-align: middle-center; }
+#echo-yes { left: 22px; background-color: var(--gold); color: var(--ink); }
+#echo-no { left: 196px; background-color: var(--slate); }
+#echo-pad { left: 372px; top: 93px; width: 190px; height: 34px; font-size: var(--credit); color: var(--mint); }
+#echo-help { left: 22px; top: 131px; width: 536px; height: 18px; font-size: var(--fine); color: var(--muted); -unity-font: var(--regular); }
 
 .i5a-field { position: absolute; margin: 0; padding: 0; }
 .i5a-field .unity-text-field__input {

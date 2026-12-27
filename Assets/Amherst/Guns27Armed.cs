@@ -1,0 +1,167 @@
+using UnityEngine;
+using static Amherst.WorldData;
+
+// The other people with guns: officers, and the few townspeople who carry one out of sight.
+// Which townspeople carry is fixed by their number. Nothing about them shows it.
+namespace Amherst
+{
+    public sealed partial class Homecoming
+    {
+        const float Guns27CopNear=5,Guns27CopFar=25,Guns27CopEvery=1.4f,Guns27CopWarn=1.6f,Guns27CopHarm=9,Guns27CopSees=40;
+        const float Guns27CopChanceNear=.75f,Guns27CopChanceFar=.25f,Guns27CopSpeedMiss=.35f,Guns27Remembers=20;
+        const float Guns27CarryShare=.04f,Guns27DrawShare=.6f,Guns27DrawTime=1,Guns27ShotGap=.8f,Guns27ArmedHarm=7,
+            Guns27ArmedChance=.35f,Guns27ArmedFar=25,Guns27ArmedRest=10,Guns27WaitUp=25;
+        const float Guns27SchoolZone=150;
+        // Amherst's schools (map metres) and how far each building reaches from its middle.
+        static readonly Vector3[] guns27Schools={new Vector3(189,1033,90),new Vector3(375,612,70),new Vector3(157,300,55),
+            new Vector3(1343,1624,55),new Vector3(-207,4744,55)};
+
+        // state: 0 none, 1 about to (waiting to get up), 2 drawing, 3 firing, 4 running off
+        struct Guns27Armed { public int slot,id,state,shots;public float clock; }
+        Guns27Armed guns27Shooter=new Guns27Armed{slot=-1};
+        readonly int[] guns27Disarmed=new int[32];
+        int guns27DisarmedAt,guns27Provocations,guns27ArmedShots,guns27CopShots,guns27LastRage=-1;
+#if AMHERST_TESTS
+        bool guns27Sure;                     // the test: whoever is armed and provoked draws
+#endif
+
+        // The other package's pursuer: it puts the slot of the one who is coming for the player here.
+        partial void Rage27Attack(ref int slot);
+        // Also for the other package to call. True: this one has a gun and takes it from here.
+        internal bool Guns27Draws(int slot)=>Guns27Provoke(slot);
+
+        static bool Guns27Carries(int id)=>Valley.Hash01(id,9127)<Guns27CarryShare;
+        bool Guns27Armed1(int slot,Folk f){
+            if(!Guns27Carries(f.id)||Guns27Spared(slot,f)||Guns27Dead(f))return false;
+            foreach(int id in guns27Disarmed)if(id==f.id)return false;
+            return true;
+        }
+        bool Guns27NoDraw(Vector2 map){
+            var district=DistrictOf(map);
+            if(district==Valley.District.Campus||district==Valley.District.College)return true;
+            foreach(var s in guns27Schools)
+                if((map-new Vector2(s.x,s.y)).sqrMagnitude<(Guns27SchoolZone+s.z)*(Guns27SchoolZone+s.z))return true;
+            return false;
+        }
+        // Struck, robbed of their car, or already after the player.
+        bool Guns27Provoke(int slot){
+            if(!Guns27Live||!folkReady||guns27Shooter.state!=0||(uint)slot>=folks.Length)return false;
+            var f=folks[slot];
+            if(!f.alive||!Guns27Armed1(slot,f))return false;
+            float roll=Valley.Hash01(f.id*31+(++guns27Provocations),431);
+#if AMHERST_TESTS
+            if(guns27Sure)roll=0;
+#endif
+            if(roll>=Guns27DrawShare)return false;
+            if(Guns27NoDraw(f.map)){
+                if(f.rag==null){Street13Flee(f,f.map-player,player);f.flee=Guns27RunTime;}
+                return false;
+            }
+            guns27Shooter=new Guns27Armed{slot=slot,id=f.id,state=1,shots=3+Valley.HashInt(f.id+guns27Provocations,3)};
+            return true;
+        }
+        void Guns27Robbed(int slot)=>Guns27Provoke(slot);
+        // Down or dead: the gun is on the pavement.
+        void Guns27ShooterDown(int slot,int id){
+            if(guns27Shooter.state<2||guns27Shooter.slot!=slot||guns27Shooter.id!=id)return;
+            Guns27DropAt(folks[slot].map,Guns27FolkRounds);
+            guns27Disarmed[guns27DisarmedAt++%guns27Disarmed.Length]=id;
+            guns27Shooter=new Guns27Armed{slot=-1};
+        }
+        void Guns27ShooterTick(float dt){
+            int rage=-1;
+            Rage27Attack(ref rage);
+            if(rage!=guns27LastRage){guns27LastRage=rage;if(rage>=0)Guns27Provoke(rage);}
+            ref var s=ref guns27Shooter;
+            if(s.state==0)return;
+            var f=folkReady&&(uint)s.slot<folks.Length?folks[s.slot]:null;
+            if(f==null||!f.alive||f.id!=s.id||!Guns27Live){s=new Guns27Armed{slot=-1};return;}
+            s.clock+=dt;
+            if(f.rag!=null){
+                if(s.state>=2)Guns27ShooterDown(s.slot,s.id);
+                else if(s.clock>Guns27WaitUp)s=new Guns27Armed{slot=-1};
+                return;
+            }
+            var to=player-f.map;float d=to.magnitude;
+            if(s.state==4){
+                if(s.clock>Guns27ArmedRest)s=new Guns27Armed{slot=-1};
+                return;
+            }
+            if(s.state==1){
+                if(Guns27NoDraw(f.map)){Guns27RunsOff(f,to);return;}
+                s.state=2;s.clock=0;
+                for(int i=0;i<street13People.Length;i++)
+                    if(street13People[i].mode!=0&&street13People[i].slot==s.slot&&street13People[i].id==s.id)street13People[i]=default;
+                Rag10Free(f);
+                Guns27Play(guns27ClickClip,data.World(f.map,1.2f),.8f);
+            }
+            if(d>Guns27ArmedFar||!Feet13||street13Outcome!=0||Guns27NoDraw(f.map)){Guns27RunsOff(f,to);return;}
+            f.pinned=true;f.flee=f.gawk=0;f.pace=0;f.vel=default;f.act=Doing.None;f.state=FolkState.Standing;
+            f.heading=f.want=FolkTurn(f.heading,Heading(to),8*dt);
+            if(s.state==2){if(s.clock>=Guns27DrawTime){s.state=3;s.clock=Guns27ShotGap;}return;}
+            if(s.clock<Guns27ShotGap)return;
+            s.clock=0;s.shots--;guns27ArmedShots++;
+            Guns27Fired(data.World(f.map,f.lift+1.38f),f.map,Guns27ArmedChance*Mathf.Lerp(1.2f,.4f,d/Guns27ArmedFar),Guns27ArmedHarm);
+            if(s.shots<=0)Guns27RunsOff(f,to);
+        }
+        void Guns27RunsOff(Folk f,Vector2 toPlayer){
+            Street13Flee(f,-toPlayer,player);f.flee=Guns27RunTime;
+            guns27Shooter.state=4;guns27Shooter.clock=0;
+        }
+        // Somebody else's shot at the player.
+        void Guns27Fired(Vector3 muzzle,Vector2 from,float chance,float harm){
+            Guns27Flash(muzzle);
+            Guns27Play(guns27ShotClip,muzzle,1);
+            chance/=1+guns27Speed*Guns27CopSpeedMiss;
+            if(Valley.Hash01(++guns27Serial,2713)<chance){Street13Hurt(harm/Street13Tough);return;}
+            // Past the ear and into the pavement.
+            var miss=player+Direction(Valley.Hash01(guns27Serial,2719)*Mathf.PI*2)*.8f;
+            Knife20EmitPuffs(data.World(miss,town.WalkLift(miss)+.05f),2,3);
+        }
+        bool Guns27Sight(Vector2 a,Vector2 b){
+            var d=b-a;float length=d.magnitude;
+            for(float s=.5f;s<length-.5f;s+=.8f)if(town.InBuilding(a+d*(s/length)))return false;
+            return true;
+        }
+
+        // An officer on foot (Street13Walk). True: they stand and use the pistol, nothing else this frame.
+        bool Guns27Officer(Street13Officer o,float dt,Vector2 to,float d){
+            o.guns27Cool-=dt;
+            if(!Guns27Live){o.guns27Drawn=false;return false;}
+            // Somebody else is shooting: that comes first.
+            if(guns27Shooter.state==3){
+                var f=folks[guns27Shooter.slot];var at=f.map-o.map;
+                if(f.alive&&f.id==guns27Shooter.id&&f.rag==null&&at.sqrMagnitude<Guns27CopFar*Guns27CopFar&&Guns27Sight(o.map,f.map)){
+                    o.guns27Drawn=true;o.arrest=0;
+                    o.heading=FolkTurn(o.heading,Heading(at),8*dt);
+                    Street13Stand(o,0);
+                    if(o.guns27Cool<=0){
+                        o.guns27Cool=Guns27CopEvery;guns27CopShots++;
+                        var muzzle=data.World(o.map,town.WalkLift(o.map)+1.4f);
+                        Guns27Flash(muzzle);Guns27Play(guns27ShotClip,muzzle,1);
+                        if(Valley.Hash01(++guns27Serial,2729)<.55f)Guns27Harm(guns27Shooter.slot,Guns27Body,false,default);
+                    }
+                    return true;
+                }
+            }
+            bool armed=Guns27Out&&d<Guns27CopSees||Valley.Time-guns27FiredAt<Guns27Remembers;
+            if(!Feet13||street13Outcome!=0||!(street13Stars>=Guns27OfficerStars||armed&&street13Stars>0)){
+                o.guns27Drawn=o.guns27Warned=false;return false;
+            }
+            o.guns27Drawn=true;
+            if(d<Guns27CopNear||d>Guns27CopFar||!Guns27Sight(o.map,player))return false;
+            o.arrest=0;
+            o.heading=FolkTurn(o.heading,Heading(to),8*dt);
+            Street13Stand(o,0);
+            if(!o.guns27Warned){
+                o.guns27Warned=true;o.guns27Cool=Guns27CopWarn;
+                Tell(Guns27Out?"Officer: \"Police! Drop the gun!\"":"Officer: \"Police! Get down or I shoot!\"",2.5f);
+            }else if(o.guns27Cool<=0){
+                o.guns27Cool=Guns27CopEvery*(.85f+.3f*Valley.Hash01(++guns27Serial,2731));guns27CopShots++;
+                Guns27Fired(data.World(o.map,town.WalkLift(o.map)+1.4f),o.map,
+                    Mathf.Lerp(Guns27CopChanceNear,Guns27CopChanceFar,Mathf.InverseLerp(Guns27CopNear,Guns27CopFar,d)),Guns27CopHarm);
+            }
+            return true;
+        }
+    }
+}

@@ -11,8 +11,6 @@ namespace Amherst
         public static float EngineVolume=1,TyreVolume=1,AmbienceVolume=1,UiVolume=1;
         public const int Block=64,BusCount=4;
         public readonly AudioState state=new AudioState();
-        public readonly EngineVoice engine;
-        public readonly RoadVoice road;
         public readonly AirVoice air;
         public volatile TownSound.Mixer town;
         readonly float[] el=new float[Block],er=new float[Block],tl=new float[Block],tr=new float[Block],
@@ -33,8 +31,6 @@ namespace Amherst
 
         public MixBus(int rate,int seed){
             sampleRate=rate;
-            engine=new EngineVoice(rate,state,seed);
-            road=new RoadVoice(rate,state,seed+1);
             air=new AirVoice(rate,state,seed+2);
             all=new[]{el,er,tl,tr,al,ar,ul,ur};
             dcPole=1-(float)(2*Math.PI*12/rate);
@@ -57,9 +53,7 @@ namespace Amherst
                 Array.Clear(el,0,n);Array.Clear(er,0,n);Array.Clear(tl,0,n);Array.Clear(tr,0,n);
                 Array.Clear(al,0,n);Array.Clear(ar,0,n);Array.Clear(ul,0,n);Array.Clear(ur,0,n);
                 var townMix=town;
-                if(townMix==null){engine.Render(el,er,n);road.Render(tl,tr,n);}
-                air.Render(al,ar,n);
-                if(townMix!=null)townMix.Render(all,n);
+                if(townMix!=null){air.Render(al,ar,n);townMix.Render(all,n);}
                 Chime(ul,ur,n);
                 float e=gEngine,t=gTyre,a=gAir,u=gUi,m=master;
                 gEngine+=(EngineVolume-gEngine)*k;gTyre+=(TyreVolume-gTyre)*k;
@@ -71,12 +65,12 @@ namespace Amherst
                     float f=(i+1)*inv;
                     float ge=e+(gEngine-e)*f,gt=t+(gTyre-t)*f,ga=a+(gAir-a)*f,gu=u+(gUi-u)*f,gm=m+(master-m)*f;
                     float l=el[i]*ge+tl[i]*gt+al[i]*ga+ul[i]*gu,r=er[i]*ge+tr[i]*gt+ar[i]*ga+ur[i]*gu;
-                    if(l!=l||r!=r){nans++;l=r=0;}
+                    if(!float.IsFinite(l)||!float.IsFinite(r)){nans++;l=r=0;}
                     // DC blocker
                     float ol=l-dcInL+dcPole*dcL,or=r-dcInR+dcPole*dcR;
                     dcInL=l;dcInR=r;dcL=ol;dcR=or;
                     l=ol*gm;r=or*gm;
-                    // Linked peak limiter, then a soft knee that can never pass .95.
+                    // Linked peak limiter, then a soft knee below -1 dBFS.
                     float peak=Math.Max(Math.Abs(l),Math.Abs(r));
                     envelope+=(peak-envelope)*(peak>envelope?attack:release);
                     if(envelope>.62f){float cut=.62f/envelope;l*=cut;r*=cut;}
@@ -105,8 +99,8 @@ namespace Amherst
         static float Soft(float x){
             float a=Math.Abs(x);
             if(a<=.7f)return x;
-            float over=(a-.7f)/.25f;
-            a=.7f+.25f*(over/(1+over));
+            float over=(a-.7f)/.18f;
+            a=.7f+.18f*(over/(1+over));
             return x<0?-a:a;
         }
         void Chime(float[] l,float[] r,int n){
@@ -136,7 +130,7 @@ namespace Amherst
         public int thuds;
         public float thudStrength;
         // ambience (gains 0..1)
-        public float wind,gust,leaves,traffic,murmur,lap,lapPan,falls,fallsPan,crickets,cricketCount=6,rain,rainNear,indoor,cutoff=16000,air=1;
+        public float cutoff=16000,air=1;
     }
 
     static class Dsp

@@ -16,10 +16,10 @@ namespace Amherst {
 
         // One of the library's clips on one body, for the places that lay clips over each other.
         sealed class MotionTrack {
-            public readonly float duration;
+            public readonly float duration,stride;     // seconds in the clip, and metres in one stride of it
             readonly People20Rig rig;readonly Folk9Clip clip;
             readonly Folk9Pose pose=new Folk9Pose();
-            public MotionTrack(People20Rig rig,Folk9Clip clip){this.rig=rig;this.clip=clip;duration=clip.length;}
+            public MotionTrack(People20Rig rig,Folk9Clip clip){this.rig=rig;this.clip=clip;duration=clip.length;stride=Mathf.Max(.5f,clip.cycle);}
             // weight: over the pose that is there. amplitude under 1: only a quiet stretch of the clip.
             public void Apply(float phase,float weight=1,float amplitude=1){
                 if(weight<=0)return;
@@ -93,12 +93,12 @@ namespace Amherst {
                 glance=Mathf.Abs(id)*2%glances.Length;blink=Mathf.Abs(id)%blinkGaps.Length;blinkTime=2.27f+blink*.85f;posture=id*2.1f;
                 left=new BodySide(named,body,-1);right=new BodySide(named,body,1);
                 var set=people20.sets[person.female?1:0];
-                idle=new MotionTrack(person,set["idle_neutral_01"]);walk=new MotionTrack(person,set["walk_neutral"]);
-                run=new MotionTrack(person,set["run_neutral"]);seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
+                idle=new MotionTrack(person,set["idle_neutral_01"]);walk=new MotionTrack(person,set["walk_easy"]);
+                run=new MotionTrack(person,set["run_easy"]);seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
                 Cull(body,pelvis);
             }
             // Traveler 0 is the hero, the others are townspeople.
-            public CastRig(int id,Transform store):this(People20Traveler(id),store,id){}
+            public CastRig(int id,Transform store):this(People20Traveler(id),store,id){if(id==3)person.Wear(0);}   // Candido: white shirt, jeans
             static void Cull(Transform body,Transform pelvis){
                 foreach(var skin in body.GetComponentsInChildren<SkinnedMeshRenderer>(true)){
                 skin.updateWhenOffscreen=false;
@@ -136,7 +136,7 @@ namespace Amherst {
             PosePerson(0);
             activePerson.body.gameObject.SetActive(true);
         }
-        void NextTraveler()=>ChooseTraveler((traveler+1)%travelers.Length);
+        void NextTraveler()=>ChooseTraveler((traveler+1)%CandidoRoster);
         void AdvanceStride(float amount,bool running){
             // Per-cycle horizontal travel, measured from the original FBX
             // hips. A rejected movement never advances the gait.
@@ -261,13 +261,12 @@ namespace Amherst {
         readonly struct FootTarget {
             public readonly Vector3 goal;
             public readonly Quaternion rotation;
-            public readonly float bodyRise;
+            public readonly float bodyRise,settle;
             public FootTarget(Homecoming game,BodySide side){
                 Vector3 a=side.ankle.position,b=side.toe.position;
                 float baseY=game.walker.position.y;
                 float lift=game.landingSide==side.sign?game.landingLift:0;
-                bool down=false;
-                var pin=game.Folk9Pin(side,a,b,baseY,out lift,out down);
+                var pin=game.Folk9Pin(side,a,b,baseY,out lift);
                 a+=pin;b+=pin;
                 float floor=game.FootSurface(a),toeFloor=game.FootSurface(b);
                 var sole=Vector3.ProjectOnPlane(b-a,Vector3.up);
@@ -276,11 +275,16 @@ namespace Amherst {
                 float clearance=Mathf.Min(a.y-side.heelHeight,b.y-side.toeHeight)-baseY;
                 float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clearance));
                 // A shoe the clip has down is put right down.
-                if(down&&lift<=0&&clearance<.035f){a.y-=clearance;b.y-=clearance;clearance=0;}
+                settle=clearance>0?Folk9Foot.Settle(clearance,game.Folk9Grip(side)):0;
+                a.y-=settle;b.y-=settle;clearance-=settle;
                 float incline=toeFloor-floor;
                 Quaternion tilt=Quaternion.identity;
+                // A shoe up on its toe has no sole on the ramp any more: the tilt fades as the heel rises.
                 if(sole.sqrMagnitude>.0064f&&Mathf.Abs(incline)<.065f)
-                    tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(sole,sole+Vector3.up*incline),stance);
+                    tilt=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(sole,sole+Vector3.up*incline),
+                        stance*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.14f,sole.magnitude)));
+                // It turns about the toe when that is what stands.
+                if(game.Folk9OnToe(side)){var turned=Vector3.ProjectOnPlane(b-a-tilt*(b-a),Vector3.up);a+=turned;b+=turned;}
                 rotation=tilt*side.ankle.rotation;
                 float low=Mathf.Min(a.y-side.heelHeight-floor,(a+tilt*(b-a)).y-side.toeHeight-toeFloor);
                 // Preserve the sampled swing as it leaves the ground.
@@ -314,7 +318,9 @@ namespace Amherst {
             float low=Mathf.Min(left.bodyRise,right.bodyRise);
             float high=Mathf.Max(left.bodyRise,right.bodyRise);
             float rise=Mathf.Clamp((low+high)*.39f,-.155f,.155f);
+            walk23Sink=Folk9Foot.Sink(walk23Sink,ref walk23SinkSpeed,Mathf.Max(left.settle,right.settle),dt);
             rig.body.position+=Vector3.up*rise;
+            rig.pelvis.position+=Vector3.down*walk23Sink;
             rig.pelvis.position+=Vector3.down*Mathf.Max(Folk9Drop(rig.left,left.goal),Folk9Drop(rig.right,right.goal));
             SetFoot(rig.left,left);SetFoot(rig.right,right);FootHooks(rig);
         }

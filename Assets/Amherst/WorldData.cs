@@ -11,7 +11,7 @@ namespace Amherst
 {
     // Navigation, collision, and rendering all use one local projection.
     // (x,y) is east and south in meters. Unity's +Z faces north.
-    public sealed class WorldData
+    public sealed partial class WorldData
     {
         public const int Size = 144, Pixels = 288;
         public static readonly float[] HalfWidths = {2.85f, 4.3f, 5, 5.9f, 7};
@@ -43,6 +43,9 @@ namespace Amherst
             internal bool radiusAware;
             // A parked car: the walking camera looks over it.
             internal bool low;
+            // Height above the ground of a small thing, 0: as tall as a post. rally: stands beside a stage, is no house.
+            internal float tall;
+            internal bool rally;
             public bool Contains(Vector2 point, float margin,bool camera=false)
             {
                 var d=point-center;
@@ -80,6 +83,12 @@ namespace Amherst
             public int[] roadIds;
             internal Link[][] roadSearch;
             public List<Footprint> houses=new List<Footprint>();
+            // houses without the arches, barriers and cars beside a rally stage: what makes a street residential.
+            internal int Homes{get{
+                int n=houses.Count;
+                if(Rally21.In(cell)!=null)foreach(var f in houses)if(f.rally)n--;
+                return n;
+            }}
             public JArray instances, signs;
             public Color32 At(Vector2 point)
             {
@@ -254,6 +263,7 @@ namespace Amherst
             var ns=(JArray)map["nodes"];
             Winsor.Register(roads[Winsor.Road],ns);
             Aprons.Register(roads[Aprons.Jeffrey],ns);
+            PostsOffRoads();
             nodes=new Vector2[ns.Count]; links=new int[ns.Count][];
             for(int i=0;i<nodes.Length;i++)
             {
@@ -297,6 +307,7 @@ namespace Amherst
                     list.Add((a,b));
                 }
             }
+            Build21();
             var destinations=(JArray)map["stops"];
             stops=new Stop[destinations.Count];
             for(int i=0;i<stops.Length;i++){
@@ -327,7 +338,7 @@ namespace Amherst
             int x=i*3-10800,z=j*3-9300;
             return controls.Bank(x,z,Winsor.Grade(x,z,lakes.Shape(i,j,y)));
         }
-        float Vertex(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j);
+        float Vertex(int i,int j)=>Site13.Cut(i,j,Surveyed(i,j))+Campus10.Delta(i,j)+Height21(i,j);
         // Height() as it was before Site13 cut the corner block, for the paving baked on it.
         internal float Uncut(Vector2 p){
             float x=Mathf.Clamp((p.x+10800)/3f,0,10997.99f),z=Mathf.Clamp((p.y+9300)/3f,0,7797.99f);
@@ -570,7 +581,8 @@ namespace Amherst
             for(int i=start;i<path.Count;i++){distance+=Vector2.Distance(from,path[i]);from=path[i];}
             return distance;
         }
-        public Stop Pin(Vector2 point,string name){
+        public Stop Pin(Vector2 point,string name)=>Pin(point,name,new Stop());
+        internal Stop Pin(Vector2 point,string name,Stop pin){
             int a=NearestNode(point),b=a;
             Vector2 result=nodes[a];
             float best=float.PositiveInfinity;
@@ -597,12 +609,23 @@ namespace Amherst
                 }
             }
             if(banned.Contains((a,b)))(a,b)=(b,a);
-            return new Stop{position=result,name=name,area="Map pin",heading=Heading(nodes[b]-nodes[a]),a=a,b=b,
-                note="This stop follows the nearest connected road. Right-click the map to move the pin."};
+            pin.position=result;pin.name=name;pin.area="Map pin";pin.heading=Heading(nodes[b]-nodes[a]);pin.a=a;pin.b=b;
+            pin.note="This stop follows the nearest connected road. Right-click the map to move the pin.";
+            return pin;
         }
         // Start on the nearest segment so long blocks never send the driver to the wrong end.
         public List<Vector2> Route(Vector2 p,int dest)=>Route(p,stops[dest]);
-        public List<Vector2> Route(Vector2 p,Stop goal,Overpasses.Deck upper=null)
+        public List<Vector2> Route(Vector2 p,Stop goal,Overpasses.Deck upper=null)=>Route(p,goal,upper,null);
+        // A short, repeatedly replanned pursuit can reuse its search and path storage.
+        internal sealed class RouteWork {
+            internal const int Limit=256;
+            internal readonly Stop pin=new Stop();
+            internal readonly Dictionary<int,float> cost=new(Limit);
+            internal readonly Dictionary<int,int> parent=new(Limit);
+            internal readonly List<(float f,int n)> queue=new(Limit);
+            internal readonly List<Vector2> path=new(Limit),bends=new(Limit);
+        }
+        internal List<Vector2> Route(Vector2 p,Stop goal,Overpasses.Deck upper,RouteWork work)
         {
             // A shop pin stays on the street centerline. End the trip in
             // the right-hand travel lane of the edge actually used by A*.
@@ -615,13 +638,22 @@ namespace Amherst
                 Vector2 dir=(nodes[to]-nodes[from]).normalized;
                 return LanePoint(road,goal.position,dir);
             }
-            var cost=new Dictionary<int,float>();
-            var parent=new Dictionary<int,int>();
-            var pending=new SortedSet<(float f,int n)>();
+            var cost=work?.cost??new Dictionary<int,float>();
+            var parent=work?.parent??new Dictionary<int,int>();
+            var pending=work==null?new SortedSet<(float f,int n)>():null;
+            var queue=work?.queue;
+            var path=work?.path??new List<Vector2>();
+            cost.Clear();parent.Clear();queue?.Clear();path.Clear();
             void Push(int n,float g,int via){
                 if(cost.TryGetValue(n,out var old)&&old<=g)return;
+                if(work!=null&&(cost.Count>=RouteWork.Limit||queue.Count>=RouteWork.Limit))return;
                 cost[n]=g;parent[n]=via;
-                pending.Add((g+Vector2.Distance(nodes[n],goal.position),n));
+                var key=(g+Vector2.Distance(nodes[n],goal.position),n);
+                if(queue==null)pending.Add(key);
+                else{
+                    int at=queue.BinarySearch(key);
+                    if(at<0)queue.Insert(~at,key);
+                }
             }
             int start=NearestNode(p),u=start,v=start;
             float best=float.PositiveInfinity;
@@ -642,18 +674,19 @@ namespace Amherst
                 bool along=Vector2.Dot(goal.position-point,nodes[v]-nodes[u])>=0;
                 if(!banned.Contains(along?(u,v):(v,u))){
                     var last=along?EndPoint(u,v):EndPoint(v,u);
-                    if(goal.laneStop||courtPin)return new List<Vector2>{last};
-                    return new List<Vector2>{point,last};
+                    if(!goal.laneStop&&!courtPin)path.Add(point);
+                    path.Add(last);return path;
                 }
             }
             if(!banned.Contains((v,u))||Vector2.Distance(point,nodes[u])<.1f)Push(u,Vector2.Distance(point,nodes[u]),-1);
             if(!banned.Contains((u,v))||Vector2.Distance(point,nodes[v])<.1f)Push(v,Vector2.Distance(point,nodes[v]),-1);
-            while(pending.Count>0){
-                var head=pending.Min;pending.Remove(head);
+            while((queue?.Count??pending.Count)>0){
+                var head=queue==null?pending.Min:queue[0];
+                if(queue==null)pending.Remove(head);else queue.RemoveAt(0);
                 int id=head.n;
                 if(id==goal.a&&!banned.Contains((goal.a,goal.b))||id==goal.b&&!banned.Contains((goal.b,goal.a))){
                     var last=EndPoint(id,id==goal.a?goal.b:goal.a);
-                    var path=new List<Vector2>{last};
+                    path.Add(last);
                     // Offset the guided path into the travel lane. The road
                     // database and the selected destination stay on centerlines.
                     int end=id==goal.a?goal.b:goal.a;
@@ -675,7 +708,7 @@ namespace Amherst
                         end=id;id=from;
                     }
                     if((p-point).sqrMagnitude>12)path.Add(point);
-                    path.Reverse();parking17?.Bend(path);return path;
+                    path.Reverse();parking17?.Bend(path,work?.bends);return path;
                 }
                 foreach(int next in links[id]){
                     if(banned.Contains((id,next)))continue;
@@ -688,7 +721,7 @@ namespace Amherst
                     Push(next,cost[id]+Vector2.Distance(nodes[id],nodes[next])+penalty,id);
                 }
             }
-            return new List<Vector2>();
+            return path;
         }
     }
 }

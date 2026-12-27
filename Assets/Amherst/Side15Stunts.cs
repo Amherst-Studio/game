@@ -50,7 +50,7 @@ namespace Amherst
             (-1783.5f,409.3f,162.9f,"Mullins Way"),
             (1018.5f,2918.3f,-74.8f,"Stanley Street"),
             (-204.1f,3708.6f,-90.5f,"Mill Lane"),
-            (-2669.9f,1918.5f,66.7f,"Rocky Hill Road"),
+            (-2670.5f,1917.1f,66.7f,"Rocky Hill Road"),   // nearer the middle: a hydrant stands beside the run-up
             (-641.7f,4091.4f,28.7f,"East Hadley Road"),
             (-1142.8f,3996.5f,90.3f,"Columbia Drive"),
         };
@@ -124,7 +124,8 @@ namespace Amherst
 
         void Side15StuntsTick(Homecoming game,float dt){
             if(dt<=0){Side15LineFade(dt);return;}
-            if(game.Side15Walking||!Valley.Motoring){
+            // On foot, not driving, or in a circuit race: passing race cars closely is no stunt.
+            if(game.Side15Walking||!Valley.Motoring||game.Live23Racing){
                 if(side15ComboCash>0)Side15StuntBank(game);
                 side15WasAir=false;side15JumpFlying=false;side15JumpLive=-1;side15JumpAir=0;
                 Side15LineFade(Valley.RealDt);return;
@@ -226,6 +227,7 @@ namespace Amherst
 
         void Side15StuntAdd(ref int bucket,string name,int points){
             if(points<=0)return;
+            side15Game?.TalkDeed22(name=="Near miss"?TalkWord22.nearmiss:TalkWord22.stunt);
             int add=Mathf.Max(1,points/8);
             bucket=points;
             side15ComboCash+=add;
@@ -246,7 +248,7 @@ namespace Amherst
             int pay=side15ComboCash*side15ComboMul;
             Side15Pay(game,pay,"stunt");
             side15StuntPays++;
-            game.Side15Tell("Stunt  $"+pay+"   x"+side15ComboMul);
+            if(Rally21.Running<0)game.Side15Tell("Stunt  $"+pay+"   x"+side15ComboMul);     // the stage clock stands there
             side15ComboCash=0;side15ComboMul=1;side15ComboLeft=0;
             side15Air=side15Drift=side15Near=side15Two=side15Top=0;
         }

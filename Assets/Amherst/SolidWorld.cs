@@ -517,7 +517,7 @@ namespace Amherst
                     if(Solid8Near(stems,f.center,.3f))continue;
                     var axis=new Vector2(f.cos,f.sin);
                     float g=Data.Height(f.center);
-                    Solid8Rect(w,into,Solid8Source.Post,f.center,axis,f.half.x,f.half.y,g-.4f,g+2,.2f);
+                    Solid8Rect(w,into,Solid8Source.Post,f.center,axis,f.half.x,f.half.y,g-.4f,g+(f.tall>0?f.tall:2),.2f);
                     continue;
                 }
                 bool car=(f.poly==null||f.poly.Length==0)&&f.half.x<1.4f&&f.half.y>2&&f.half.y<3;
@@ -695,6 +695,21 @@ namespace Amherst
             SolidWorldLive=false;
         }
         // A fast hit on a breakable is capped, so a bin does not stop a car dead before it gives way.
+        static bool Solid8RectHit(Solid8Shape s,Vector2 c,Vector2 fwd,float halfLong,float halfWide){
+            var right=new Vector2(-fwd.y,fwd.x);
+            if(s.circle){
+                var d=s.c-c;
+                float a=Mathf.Max(0,Mathf.Abs(Vector2.Dot(d,fwd))-halfLong),b=Mathf.Max(0,Mathf.Abs(Vector2.Dot(d,right))-halfWide);
+                return a*a+b*b<s.r*s.r;
+            }
+            var x=s.axis;var z=new Vector2(-x.y,x.x);
+            bool Apart(Vector2 axis){
+                float me=Mathf.Abs(Vector2.Dot(fwd,axis))*halfLong+Mathf.Abs(Vector2.Dot(right,axis))*halfWide;
+                float it=Mathf.Abs(Vector2.Dot(x,axis))*s.hx+Mathf.Abs(Vector2.Dot(z,axis))*s.hz;
+                return Mathf.Abs(Vector2.Dot(s.c-c,axis))>me+it;
+            }
+            return !(Apart(fwd)||Apart(right)||Apart(x)||Apart(z));
+        }
         static void Solid8Soften(PhysicsScene scene,NativeArray<ModifiableContactPair> pairs){
             for(int i=0;i<pairs.Length;i++){
                 var pair=pairs[i];

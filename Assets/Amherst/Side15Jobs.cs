@@ -7,6 +7,7 @@ namespace Amherst
     public sealed partial class Side15Host
     {
         const int Side15MissLimit=3;
+        const float Side15JobOffDist=40f,Side15JobReplanGap=2.4f;
         static readonly string[] Side15People={
             "Nell","Omar","Pia","Quinn","Rafi","Sable","Tomas","Una","Vera","Wes","Yara","Zeke"
         };
@@ -19,11 +20,14 @@ namespace Amherst
         float side15JobLeft,side15JobClock,side15JobLimit,side15JobSmooth;
         Vector2 side15JobPick,side15JobDrop,side15JobMark;
         readonly List<Vector2> side15JobRoute=new List<Vector2>(128);
+        int side15JobNext;
+        float side15JobReplanWait;
         string side15JobLine="",side15JobWho="",side15JobSub="";
         int side15JobShown=-1,side15JobLeftShown=-1;
 
         void Side15JobsStart(){
             side15JobRoute.Clear();
+            side15JobNext=0;side15JobReplanWait=0f;
             side15JobOn=false;
         }
 
@@ -40,6 +44,7 @@ namespace Amherst
 
         void Side15JobsClear(string why){
             side15JobOn=false;side15JobCarry=false;side15JobRoute.Clear();
+            side15JobNext=0;side15JobReplanWait=0f;
             side15JobLine="";side15JobShown=-1;
         }
 
@@ -86,6 +91,7 @@ namespace Amherst
                 Side15JobPay(game);
                 Side15JobNext(game);
             }
+            Side15JobRouteStep(game,here,dt);
             Side15JobText();
         }
 
@@ -107,8 +113,40 @@ namespace Amherst
         void Side15JobRoute(Homecoming game,Vector2 from,Vector2 to){
             side15JobRoute.Clear();
             var path=game.RouteBetween(from,to);
-            if(path==null||path.Count==0){side15JobRoute.Add(from);side15JobRoute.Add(to);return;}
-            for(int i=0;i<path.Count&&side15JobRoute.Count<240;i++)side15JobRoute.Add(path[i]);
+            if(path==null||path.Count==0){side15JobRoute.Add(from);side15JobRoute.Add(to);}
+            else for(int i=0;i<path.Count&&side15JobRoute.Count<240;i++)side15JobRoute.Add(path[i]);
+            side15JobNext=side15JobRoute.Count>1?1:0;
+            side15JobReplanWait=Side15JobReplanGap;
+            Side15JobAdvance(from,out _);
+        }
+
+        void Side15JobAdvance(Vector2 here,out float bestD2){
+            int n=side15JobRoute.Count;
+            if(n<2){
+                side15JobNext=0;
+                bestD2=n==1?(side15JobRoute[0]-here).sqrMagnitude:float.PositiveInfinity;
+                return;
+            }
+            int startSeg=Mathf.Clamp(side15JobNext-1,0,n-2);
+            bestD2=float.PositiveInfinity;
+            int bestNext=Mathf.Clamp(side15JobNext,1,n-1);
+            for(int i=startSeg;i<n-1;i++){
+                var a=side15JobRoute[i];var ab=side15JobRoute[i+1]-a;
+                float len2=ab.sqrMagnitude;
+                float t=len2>1e-6f?Mathf.Clamp01(Vector2.Dot(here-a,ab)/len2):0f;
+                var q=a+ab*t;
+                float d2=(q-here).sqrMagnitude;
+                if(d2<bestD2-1e-4f||(d2<=bestD2+1e-4f&&i+1>bestNext)){bestD2=d2;bestNext=i+1;}
+            }
+            if(bestNext>side15JobNext)side15JobNext=bestNext;
+        }
+
+        internal void Side15JobRouteStep(Homecoming game,Vector2 here,float dt){
+            if(!side15JobOn)return;
+            if(side15JobReplanWait>0f)side15JobReplanWait=Mathf.Max(0f,side15JobReplanWait-dt);
+            Side15JobAdvance(here,out float d2);
+            if(d2>Side15JobOffDist*Side15JobOffDist&&side15JobReplanWait<=0f)
+                Side15JobRoute(game,here,side15JobMark);
         }
 
         bool Side15PickStop(Homecoming game,Vector2 from,float near,float far,int salt,out Vector2 stop){
@@ -158,6 +196,35 @@ namespace Amherst
                 string order=Side15Orders[side15JobName%Side15Orders.Length];
                 side15JobLine=side15JobCarry?("Take the "+order+" to "+who):("Collect "+order+" for "+who);
             }else side15JobLine=side15JobCarry?("Drive "+who+" on"):("Pick up "+who);
+        }
+
+        internal static bool Radar15Job(out Vector2 mark,out bool food,out List<Vector2> route,out int next){
+            var s=side15Live;
+            if(s==null||!s.side15JobOn){mark=default;food=false;route=null;next=0;return false;}
+            mark=s.side15JobMark;food=s.side15JobFood;route=s.side15JobRoute;next=s.side15JobNext;
+            return true;
+        }
+
+        internal static void Radar15ProbeJob(bool on,Vector2 mark,bool food,List<Vector2> route){
+            var s=side15Live;
+            if(s==null)return;
+            if(!on){s.Side15JobsClear("radar probe");return;}
+            s.side15JobOn=true;s.side15JobFood=food;s.side15JobMark=mark;
+            s.side15JobRoute.Clear();
+            if(route!=null)for(int i=0;i<route.Count;i++)s.side15JobRoute.Add(route[i]);
+            s.side15JobNext=s.side15JobRoute.Count>1?1:0;
+            s.side15JobReplanWait=Side15JobReplanGap;
+        }
+
+        internal static void Radar15ProbeJobStep(Homecoming game,Vector2 here,float dt){
+            var s=side15Live;
+            if(s==null)return;
+            s.Side15JobRouteStep(game,here,dt);
+        }
+
+        internal static float Radar15ProbeJobLimit{
+            get=>side15Live!=null?side15Live.side15JobLimit:0f;
+            set{if(side15Live!=null)side15Live.side15JobLimit=value;}
         }
 
         void Side15DrawJobMark(){
