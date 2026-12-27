@@ -32,7 +32,7 @@ namespace Amherst
         internal float Pace17TreeReach()=>kinds18==null?0:pace17Reach;
 
         void LoadTrees18(){
-            string[] names={"StreetTreeGold","StreetTreeAmber","StreetTreeGreen","StreetTreeRed","WhitePineTree","HemlockTree",
+            string[] names={"StreetTreeGreen","WhitePineTree","HemlockTree",
                 "HedgePlant","EvergreenPlant","RhododendronPlant","BurningBushPlant","HydrangeaPlant","BareShrubPlant"};   // Hedge13..Bare13
             kinds18=new Kind18[names.Length];
             for(int i=0;i<names.Length;i++){
@@ -55,12 +55,8 @@ namespace Amherst
             }
             root18=new GameObject("Trees").transform;
         }
-        // Which tree stands there: by the kind of the record (Pick13) and, for leafy ones, by the place.
-        static int Which18(int model13,float x,float z){
-            if(model13>=7)return model13==7?4:5;
-            if(model13==4)return 3;                                 // red maple
-            float h=Valley.Hash01(x,z,1801);return h<.45f?0:h<.8f?1:2;
-        }
+        // Which tree stands there, by the kind of the record (Pick13): the leafy one, the pine or the hemlock.
+        static int Which18(int model13)=>model13<7?0:model13==7?1:2;
         // The record's place and height; the breadth is the model's own.
         Matrix4x4 Pose18(int which,int species,bool planted,in Matrix4x4 m,out float tall){
             tall=Canopy.Heights[species]*Mathf.Sqrt(m.m01*m.m01+m.m11*m.m11+m.m21*m.m21);
@@ -87,7 +83,7 @@ namespace Amherst
             var at=new Vector2(m.m03,m.m23);
             bool stands=stand18.TryGetValue(at,out var there);
             if(stands&&Time.time>there.since+Settle18)return;
-            int which=Which18(tree.model13,at.x,at.y);var kind=kinds18[which];
+            int which=Which18(tree.model13);var kind=kinds18[which];
             var pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out float tall);
             float near=Mathf.Max(60,LastLevel18(kind,pose))*Mathf.Max(1,pace17Reach);
             if(!stands&&range<near*near){
@@ -101,7 +97,7 @@ namespace Amherst
             if(taper<.999f)pose*=Matrix4x4.Scale(Vector3.one*taper);
             kind.far.Add(pose);
         }
-        const int Shrubs18=6;      // the first shrub in kinds18
+        const int Shrubs18=3;      // the first shrub in kinds18
         // A shrub the size of the generated thicket 'bush' (0..2 brush, 3..8 frond) at that place; m is the thicket's pose.
         Matrix4x4 ShrubPose18(int model13,int bush,in Matrix4x4 m,out float tall){
             float breadth=Mathf.Sqrt(m.m00*m.m00+m.m20*m.m20),high=Mathf.Sqrt(m.m01*m.m01+m.m11*m.m11+m.m21*m.m21);
@@ -164,7 +160,7 @@ namespace Amherst
             if(kinds18==null||tree.model13==0)return null;
             var at=new Vector2(pose.m03,pose.m23);
             if(stand18.TryGetValue(at,out var s)){Destroy(s.go);stand18.Remove(at);}
-            int which=Which18(tree.model13,at.x,at.y);
+            int which=Which18(tree.model13);
             pose=Pose18(which,tree.species,tree.treeWell,tree.pose,out _);
             return kinds18[which].prefab;
         }

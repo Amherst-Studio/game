@@ -57,7 +57,7 @@ namespace Amherst {
         }
 
         // Shop windows of a block's landmark mesh: one source of light for about five metres of frontage.
-        // The pools are kept small and near: their overdraw is most of this feature's GPU cost.
+        // The nearest ones light the street with a real lamp (NightHomes.cs).
         void ShopsRead(Block block,SurfaceBuffers src){
             block.shops=null;
             if(src.groupCount<=9||src.groups[9].Count<3||src.normals==null)return;
@@ -87,7 +87,7 @@ namespace Amherst {
         // 0 by day, up from sunset with the lights inside.
         static float ShopDark=>Mathf.Max(NightRig.Ramp(.02f,.45f,Valley.Night),.6f*NightRig.Ramp(.7f,.95f,Valley.Dusk));
         const float ShopReach=44;
-        void ShopSpill(Vector3 eye){
+        void ShopSpill(Vector3 eye,Vector3 focus){
             Shops12Spill(eye);
             float dark=ShopDark,hour=ShopHour;
             if(dark<=0)return;
@@ -96,9 +96,7 @@ namespace Amherst {
                 foreach(var shop in block.shops){
                     float x=shop.at.x-eye.x,z=shop.at.z-eye.z,d2=x*x+z*z;
                     if(d2>ShopReach*ShopReach||hour>=ShopCloses((int)shop.size)&&hour<31)continue;
-                    float fade=dark*(1-NightRig.Ramp(ShopReach-12,ShopReach,Mathf.Sqrt(d2)))*(1+.2f*Valley.Rain);
-                    // Down on the sidewalk in front of the glass.
-                    HomeSpillAdd(shop.at+shop.ahead*.55f,shop.ahead,new Vector3(.085f,.052f,.022f)*fade,3.5f,.55f,4.5f*fade);
+                    HomeNearest(shop,focus);
                 }
             }
         }
