@@ -343,9 +343,9 @@ namespace Amherst
                 if(dR&&!pad16DpadRWas)Pad16Press(Cmd.Interact);
                 // Somebody to talk to: a tap insults, holding draws the knife. Nobody there: a tap draws it.
                 if(dD&&!pad16DpadDWas){
-                    pad16DownWaits=game.TalkOffered22&&!game.Knife20Drawn;pad16DownSince=Time.unscaledTime;
+                    pad16DownWaits=game.TalkOffered22&&!game.Knife20Drawn&&!game.Guns27Out;pad16DownSince=Time.unscaledTime;
                     if(!pad16DownWaits)Pad16Press(Cmd.Knife);
-                    else if(!game.Knife20Owned){pad16DownWaits=false;Pad16Press(Cmd.Insult);}
+                    else if(!game.Knife20Owned&&!game.Guns27Owned){pad16DownWaits=false;Pad16Press(Cmd.Insult);}
                 }else if(pad16DownWaits&&dD&&Time.unscaledTime-pad16DownSince>=.4f){pad16DownWaits=false;Pad16Press(Cmd.Knife);}
                 else if(pad16DownWaits&&!dD){pad16DownWaits=false;Pad16Press(Cmd.Insult);}
                 if(dR)pad16HeldCommands.Add(Cmd.Interact);      // the second choices are "hold E"

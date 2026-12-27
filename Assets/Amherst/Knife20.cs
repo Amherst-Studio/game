@@ -195,7 +195,7 @@ namespace Amherst
             if(knife20Drawn)street13Bat=false;
         }
 #endif
-        internal void Knife20Sheath(){knife20Drawn=false;}
+        internal void Knife20Sheath(){knife20Drawn=false;Guns27Holster();}
 #if AMHERST_TESTS
         internal float Knife20PunchDuration=>Street13PunchTime;
 
@@ -238,7 +238,7 @@ namespace Amherst
 #if AMHERST_TESTS
             if(testing&&castTaps.Contains(Key.H))return true;
 #endif
-            return (!testing&&Actions.Tap(Cmd.Knife))||(Pad16.On&&Pad16.Host.PadTap(Cmd.Knife));
+            return ((!testing||guns27Raw)&&Actions.Tap(Cmd.Knife))||(Pad16.On&&Pad16.Host.PadTap(Cmd.Knife));
         }
 
         void Knife20Tick(float dt){
@@ -246,14 +246,6 @@ namespace Amherst
             if(!walking&&knife20OwnFlat!=0)knife20OwnFlat=0;      // driving repairs own parked tilt
             if(!Knife20CanHold){
                 knife20Drawn=false;
-            }else if(Knife20Pressed()){
-                knife20Drawn=!knife20Drawn;
-                if(knife20Drawn){
-                    street13Bat=false;
-                    Knife20Play(knife20ClickClip,walker?walker.position:data.World(player,1.1f),.55f);
-                }else{
-                    Knife20Play(knife20ClickClip,walker?walker.position:data.World(player,1.1f),.35f);
-                }
             }
             if(Knife20Drawn&&Feet13){
                 knife20FearClock-=dt;
@@ -327,6 +319,7 @@ namespace Amherst
                 o.hits+=Knife20Strength;o.arrest=0;
                 Street13Thump(o.map);
                 Knife20EmitPuffs(data.World(o.map,town.WalkLift(o.map)+1.15f),0,5);
+                if(Guns27HarmOfficer(o,Guns27Knife,true,new Vector3(dir.x,0,-dir.y)*3.8f))return;
                 Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3.8f);
                 Street13Crime(Street13HeatOfficer+1f,3);
                 return;
@@ -344,6 +337,7 @@ namespace Amherst
                     Street13Thump(f.map);
                     Knife20EmitPuffs(data.World(f.map,town.WalkLift(f.map)+1.15f),0,5);
                     var push=new Vector3(dir.x,0,-dir.y)*3.8f*Skills16.PunchBoost+Vector3.up*.85f;
+                    if(Guns27Harm(idx,Guns27Knife,true,push))return;
                     f.pinned=false;
                     if(Rag10On&&Rag10Hit(idx,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,idx);}
                     else{p.mode=0;Street13Flee(f,f.map-player,player);}
@@ -427,15 +421,15 @@ namespace Amherst
         byte Knife20Flats(Vector2 map,in Matrix4x4 pose)=>
             knife20FlatMask.Count==0?(byte)0:Knife20LiveMask(knife20FlatMask,knife20FlatBase,Knife20CarKey(map),pose);
 
-        bool Knife20TryFlatTire(Vector2 dir){
-            const float reach=Knife20Reach+.25f;
+        bool Knife20TryFlatTire(Vector2 dir)=>Knife20TryFlatTireAt(player,dir,Knife20Reach+.25f);
+        bool Knife20TryFlatTireAt(Vector2 from,Vector2 dir,float reach){
             // A. Kerbside parked cars (parkedNear + parkedCells + street13Left).
             for(int i=0;i<parkedNear.Count;i++){
                 var s=parkedNear[i];
-                if((s.map-player).sqrMagnitude>25f)continue;
+                if((s.map-from).sqrMagnitude>25f)continue;
                 var key=Knife20CarKey(s.map);
                 byte mask=Knife20LiveMask(knife20FlatMask,knife20FlatBase,key,s.pose);
-                int corner=Knife20HitWheel(player,dir,s.map,s.forward,s.length,s.width,mask,reach,out var wMap);
+                int corner=Knife20HitWheel(from,dir,s.map,s.forward,s.length,s.width,mask,reach,out var wMap);
                 if(corner<0)continue;
                 byte next=(byte)(mask|(1<<corner));
                 Knife20StoreFlat(knife20FlatMask,knife20FlatBase,key,next,s.pose);
@@ -453,10 +447,10 @@ namespace Amherst
             if(town!=null&&town.lots10!=null){
                 for(int i=0;i<town.lots10Near.Count;i++){
                     var lot=town.lots10Near[i];
-                    if(lot.gone||(lot.map-player).sqrMagnitude>25f)continue;
+                    if(lot.gone||(lot.map-from).sqrMagnitude>25f)continue;
                     var key=Knife20CarKey(lot.map);
                     byte mask=Knife20LiveMask(knife20FlatMask,knife20FlatBase,key,lot.pose);
-                    int corner=Knife20HitWheel(player,dir,lot.map,lot.forward,lot.length,lot.width,mask,reach,out var wMap);
+                    int corner=Knife20HitWheel(from,dir,lot.map,lot.forward,lot.length,lot.width,mask,reach,out var wMap);
                     if(corner<0)continue;
                     byte next=(byte)(mask|(1<<corner));
                     Knife20StoreFlat(knife20FlatMask,knife20FlatBase,key,next,lot.pose);
@@ -470,14 +464,14 @@ namespace Amherst
                 }
             }
             // C. Map-baked parked cars.
-            if(town!=null&&town.Knife20FlatMapCar(player,dir,reach,knife20FlatMask,knife20FlatBase,out var mapWheel)){
+            if(town!=null&&town.Knife20FlatMapCar(from,dir,reach,knife20FlatMask,knife20FlatBase,out var mapWheel)){
                 Knife20OnTireFlat(mapWheel);
                 return true;
             }
             // D. Player's own parked car.
-            if(walking&&!street13Other&&(parked-player).sqrMagnitude<25f){
+            if(walking&&!street13Other&&(parked-from).sqrMagnitude<25f){
                 var fwd=Direction(parkedHeading);
-                int corner=Knife20HitWheel(player,dir,parked,fwd,touring?4.32f:4.09f,touring?1.93f:1.98f,knife20OwnFlat,reach,out var wMap);
+                int corner=Knife20HitWheel(from,dir,parked,fwd,touring?4.32f:4.09f,touring?1.93f:1.98f,knife20OwnFlat,reach,out var wMap);
                 if(corner>=0){
                     knife20OwnFlat=(byte)(knife20OwnFlat|(1<<corner));
                     Knife20OnTireFlat(wMap);

@@ -166,6 +166,7 @@ namespace Amherst
             "-events16Probe",
             "-events20Probe",
             "-front22Probe",
+            "-guns27Probe",
             "-heat21Probe",
             "-live23Probe",
             "-rally21Probe",

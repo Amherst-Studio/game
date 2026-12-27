@@ -73,6 +73,7 @@ namespace Amherst
             Street13CarsStart();
             Street13FightStart();
             Knife20Start();
+            Guns27Start();
             Street13PoliceStart();
             Street13HudStart();
             Heat21Start();
@@ -86,6 +87,7 @@ namespace Amherst
             street13Health=Mathf.Clamp(store.GetFloat("street13.health",Street13MaxHealth),1,Street13MaxHealth);
             StreetWallet.RestoreCash(store.GetInt(Street13CashKey,Street13StartCash));
             Knife20Load(store);
+            Guns27Load(store);
             if(store.GetBool("street13.away"))Street13LoadOwnCar(store);
         }
         partial void PlaySave(Valley.Store store){
@@ -93,6 +95,7 @@ namespace Amherst
             store.SetFloat("street13.health",street13Health);
             store.SetInt(Street13CashKey,StreetCash);
             Knife20Save(store);
+            Guns27Save(store);
             Street13SaveOwnCar(store);
             Heat21Save();
         }
@@ -112,6 +115,7 @@ namespace Amherst
             }
             Street13CarsTick(dt);
             Knife20Tick(dt);
+            Guns27Tick(dt);
             Street13FightTick(dt);
             Street13PoliceTick(dt);
             Heat21Tick(dt);
@@ -121,12 +125,13 @@ namespace Amherst
         partial void PlayLate(float dt){
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
             Heat21Late();
-            if(!street13On||aboard14){knife20Props.Finish();return;}
+            if(!street13On||aboard14){knife20Props.Finish();guns27Props.Finish();return;}
             Street13HideOwnCar();
             Street13FightLate(dt);
             Knife20Late(dt);
             knife20Props.Finish();
             Street13PoliceLate(dt);
+            Guns27Late(dt);
             Street13HudClock(dt);
         }
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
@@ -139,6 +144,7 @@ namespace Amherst
             // Any teleport: whoever was around is gone. The wanted level stays.
             Street13PoliceClear();
             Street13FightClear();
+            Guns27Clear();
             street13LastSeen=player;
             Heat21Reset();          // after it: a report delivered now keeps the place of the crime
             Street13Watch();
@@ -149,6 +155,7 @@ namespace Amherst
             Street13CarsDispose();
             Street13FightDispose();
             Knife20Dispose();
+            Guns27Dispose();
             Street13PoliceDispose();
             Heat21Dispose();
             Street13HudDispose();
@@ -236,6 +243,7 @@ namespace Amherst
                     StreetPay(-Heat21Fine(Street13ArrestPerStar*Mathf.Max(1,street13Stars)),"fine");
                     Street13Wake(Street13Nearest(street13Stations));
                     Heat21Woke();
+                    Guns27Arrested();
                     street13Health=Mathf.Max(street13Health,Street13RecoverTo);
                 }
                 StreetSetStars(0);

@@ -129,7 +129,7 @@ namespace Amherst
                     if(speedIn<=Rag10HitSpeed)continue;
                     Rag10End(f.rag);f.rag=null;
                 }
-                if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time&&Rag10Hit(i,default,speedIn))continue;
+                if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time&&Rag10Hit(i,default,speedIn)){Guns27RunDown(i,car,speedIn);continue;}
                 // Too slow, or nobody left to fall: still out of the car's way.
                 if(speedIn>.15f||inside&&quick>.15f)Rag10Bump(f,turn*out_,speedIn);
             }
@@ -265,6 +265,7 @@ namespace Amherst
                 var f=r.folk;
                 if(f==null){if(r.frozen)r.down+=dt;continue;}
                 if(!f.alive||f.id!=r.folkId){Rag10End(r);continue;}
+                if(Guns27Dead(f)){if(Guns27BodyGone(f.guns27DiedAt,r.doll.hips.position))Rag10Drop(r);continue;}
                 if(r.loose||r.rising)continue;
                 if(!r.frozen)continue;
                 r.down+=dt;

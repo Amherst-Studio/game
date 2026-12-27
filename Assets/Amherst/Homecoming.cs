@@ -478,7 +478,7 @@ namespace Amherst
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
             bool eyes=walking&&!inspecting&&!Move10Limp&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
             CameraCut(eyes);
-            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&Knife20Drawn)&&!aboard14);     // the knife needs its own hand
+            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&(Knife20Drawn||Guns27Out))&&!aboard14);     // the knife needs its own hand
             // Step onto a porch or down off it over a few frames, and carry the camera with the traveler.
             float floorRise=walking?town.FabricFloor(player,data.Height(player))-data.Height(player):0;
             floorLift=dt>=.5f?floorRise:Mathf.MoveTowards(floorLift,floorRise,dt*Mathf.Max(3,Mathf.Abs(floorRise-floorLift)*14));
@@ -495,6 +495,7 @@ namespace Amherst
                 lens.transform.SetPositionAndRotation(data.spans.Position(player,floor,1.648f+deck+.015f*rise),
                     Quaternion.Euler(3-pitch*12,yaw*Mathf.Rad2Deg,0));
                 lens.fieldOfView=62;
+                Guns27Camera(dt,true);
                 return;
             }
             // The distance of the view follows the speed gently: a crash must not throw the camera forward.
@@ -564,7 +565,7 @@ namespace Amherst
             if(walking)SteadyCamera(dt,ref eye);
             lens.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(aim-eye));
             lens.fieldOfView=walking?53:hood?63:48.5f+v*.25f;
-            if(walking)FinishWalkCamera(dt);
+            if(walking){FinishWalkCamera(dt);Guns27Camera(dt,false);}
             else if(hood)Cabin21(dt);
         }
         double lastUpdate,updateStart;
@@ -622,7 +623,7 @@ namespace Amherst
                 }
                 if(I1Tap(Cmd.Camera)){if(walking)onFootView=!onFootView;else hood=!hood;gaze=pitch=0;}
                 if(I1Tap(Cmd.Guided)&&!Move10Limp)GuidedRide();
-                if(I1Tap(Cmd.Recover))Recover();
+                if(I1Tap(Cmd.Recover)&&!(Guns27Out&&Actions.Tap(Cmd.Reload)))Recover();   // R reloads a drawn pistol
                 if(I1Tap(Cmd.Postcard))StartCoroutine(Postcard());
                 if(I1Tap(Cmd.TimeOfDay)){clearDay=!clearDay;LightingPreset();}
                 if(I1Tap(Cmd.Weather))ChangeWeather((weather+1)%conditions.Length);

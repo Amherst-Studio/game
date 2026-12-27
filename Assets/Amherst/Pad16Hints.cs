@@ -20,7 +20,7 @@ namespace Amherst
             if(s.Contains("Click to swing"))s=s.Replace("Click to swing",Actions.Label(Cmd.Primary,"Click")+" to swing");
             return i1Tokens.Replace(s,m=>{
                 string token=m.Value;
-                if(token=="H"&&(s.Contains("KNIFE")||s.Contains("H to draw")))return Actions.Label(Cmd.Knife,"H");
+                if(token=="H"&&(s.Contains("KNIFE")||s.Contains("H to draw")||s.Contains("H NEXT")||s=="H DRAW"))return Actions.Label(Cmd.Knife,"H");
                 switch(token){
                     case "WASD":return KeyboardText("W A S D");
                     case "ARROWS":return Actions.Label(Cmd.Up,"↑")+" "+Actions.Label(Cmd.Previous,"←")+" "+

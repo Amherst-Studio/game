@@ -21,7 +21,7 @@ namespace Amherst
             public Vector3 at;public Quaternion turn;
             public Motion18 motion;
         }
-        sealed class Street13Officer {
+        sealed partial class Street13Officer {
             public bool on;
             public CastRig rig;public Rag10Body rag;
             public Vector2 map;
@@ -122,7 +122,7 @@ namespace Amherst
         bool Street13PoliceWithin(Vector2 at,float metres){
             float r=metres*metres;
             foreach(var c in street13Cops)if(c!=null&&c.on&&(c.map-at).sqrMagnitude<r)return true;
-            foreach(var o in street13Officers)if(o!=null&&o.on&&o.rag==null&&(o.map-at).sqrMagnitude<r)return true;
+            foreach(var o in street13Officers)if(o!=null&&o.on&&!o.guns27Dead&&o.rag==null&&(o.map-at).sqrMagnitude<r)return true;
             return false;
         }
         // Nothing but air between, sampled every five metres.
@@ -330,7 +330,8 @@ namespace Amherst
             }
         }
         void Street13Dismiss(Street13Officer o){
-            if(!o.on)return;
+            if(!o.on||o.guns27Dead&&!guns27Bury)return;      // a body stays (Guns27.cs)
+            o.guns27Hurt=0;o.guns27Dead=o.guns27Drawn=o.guns27Warned=false;
             if(memory22!=null)TalkForget22(FolkCapacity+System.Array.IndexOf(street13Officers,o));
             if(o.rag!=null){Rag10End(o.rag);o.rag=null;}
             o.on=false;
@@ -346,6 +347,7 @@ namespace Amherst
             else rig.idle.Apply(o.clock/rig.idle.duration);
         }
         void Street13Walk(Street13Officer o,float dt){
+            if(o.guns27Dead)return;
             o.clock+=dt;o.cool-=dt;
             if(o.rag!=null){
                 o.down+=dt;o.arrest=0;
@@ -359,6 +361,7 @@ namespace Amherst
             var to=player-o.map;
             float d=to.magnitude,moved=0;
             if(!Feet13&&d<2.4f&&Mathf.Abs(Pace13)>4){
+                if(Guns27HarmOfficer(o,Guns27CarHarm(Pace13),true,Valley.PlayerForward*Pace13))return;
                 Street13Floor(o,Valley.PlayerForward*Pace13);
                 TalkDeed22(TalkWord22.ranover);
                 Street13Crime(Street13HeatOfficer,2);
@@ -366,6 +369,7 @@ namespace Amherst
             }
             if(Heat21Walk(o,dt))return;
             if(d>40||!Feet13&&d>20){Street13Dismiss(o);return;}
+            if(Guns27Officer(o,dt,to,d))return;
             if(d>.01f)o.heading=FolkTurn(o.heading,Heading(to),8*dt);
             if(d>1.1f){
                 float step=Mathf.Min(d-1.05f,Street13OfficerRun*dt);
@@ -391,6 +395,7 @@ namespace Amherst
                 o.hits++;o.arrest=0;
                 TalkDeed22(TalkWord22.punched);
                 Street13Thump(o.map);
+                if(Guns27HarmOfficer(o,street13Bat?Guns27Bat:street13Combo==3?Guns27ThirdFist:Guns27Fist,true,new Vector3(dir.x,0,-dir.y)*3))return true;
                 if(finisher||o.hits>=3)Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3);
                 Street13Crime(Street13HeatOfficer,2);
                 return true;
