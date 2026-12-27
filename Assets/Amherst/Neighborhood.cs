@@ -1018,8 +1018,7 @@ namespace Amherst
             }
             return true;
         }
-        // RenderMeshInstanced culls the bounds of the entire submission.
-        // Reject individual placements before combining the visible tiles.
+        // Whether one placement is in view or casts into it.
         // Sum transformed half-axes to enclose even nonuniform scaled lots.
         bool InView(Bounds box,in Matrix4x4 m){
             var c=m.MultiplyPoint3x4(box.center);
