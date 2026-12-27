@@ -45,7 +45,7 @@ namespace Amherst.Town
             }
             data.renderingMode=RenderingMode.ForwardPlus;data.depthPrimingMode=DepthPrimingMode.Auto;     // why: Gfx15.cs
             Feature<SurfaceCacheGIRendererFeature>(data,"Surface Cache");Feature<ScreenSpaceReflectionRendererFeature>(data,"Screen Space Reflection");
-            Feature<ScreenSpaceAmbientOcclusion>(data,"Screen Space Ambient Occlusion");   // its values: Contact18.cs
+            Feature<ScreenSpaceAmbientOcclusion>(data,"Screen Space Ambient Occlusion");   // its values: the volume profile inside the URP asset of each quality level
             Feature<DecalRendererFeature>(data,"Decal");
             // Left to itself URP picks the DBuffer on a Mac. Why not: Marks18.cs
             var decals=new SerializedObject(data.rendererFeatures.OfType<DecalRendererFeature>().First());
