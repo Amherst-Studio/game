@@ -817,9 +817,11 @@ namespace Amherst
                 Pad16Line(Time.timeScale<.5f,how+" the stunt slows the clock",Time.timeScale,.32f);
                 game.Window16Open(null);
                 yield return null;yield return null;
-                Pad16Line(Time.timeScale>.9f&&side.Pad16SlowLeft<=0,how+" a window ends the slow motion",Time.timeScale,side.Pad16SlowLeft);
+                // Alone, a window also stops the world (LateUpdate in Handling.cs); in a session it runs on.
+                Pad16Line((session?Time.timeScale>.9f:Time.timeScale==0)&&side.Pad16SlowLeft<=0,how+" a window ends the slow motion",Time.timeScale,side.Pad16SlowLeft);
                 game.Window16Close();
-                yield return null;
+                yield return null;yield return null;
+                Pad16Line(Time.timeScale>.9f,how+" full speed after the window",Time.timeScale,1);
             }
             game.Pad16LeaveSession();
             side.Pad16EndShift();

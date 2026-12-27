@@ -13,18 +13,18 @@ namespace Amherst
         int testVertex;
         // Supply ordinary throttle and steering to Drive(), including its
         // acceleration, collision checks and steering lag. Never set the pose.
-        float testPace=14.5f;
+        float testPace=14.5f,testReach=8;          // testReach: how far ahead the autopilot looks, m
         partial void FollowTestLine(ref float gas,ref float turn){
-            while(testVertex+1<testLine.Count && Vector2.Distance(player,testLine[testVertex])<8) testVertex++;
+            while(testVertex+1<testLine.Count && Vector2.Distance(player,testLine[testVertex])<testReach) testVertex++;
             Vector2 aim=testLine[testVertex];
             if(testVertex>0){
                 var prev=testLine[testVertex-1];
                 var span=aim-prev;
                 float t=Vector2.Dot(player-prev,span)/Mathf.Max(.01f,span.sqrMagnitude);
-                aim=prev+span*Mathf.Clamp01(t+8/Mathf.Max(.1f,span.magnitude));
+                aim=prev+span*Mathf.Clamp01(t+testReach/Mathf.Max(.1f,span.magnitude));
             }
             turn=Mathf.Clamp(Angle(heading,WorldData.Heading(aim-player))*2.5f,-1,1);
-            float targetMps=Mathf.Lerp(testPace,8,Mathf.Abs(turn));
+            float targetMps=Mathf.Lerp(testPace,Mathf.Min(8,testPace),Mathf.Abs(turn));
             gas=Mathf.Clamp((targetMps-speed)*.3f+.06f,-1,1);
         }
         partial void StartTests()=>testing=Valley.Testing;
@@ -189,10 +189,12 @@ namespace Amherst
             "-talk16Probe",
             "-talk22Probe",
             "-triumphProbe",
+            "-umass23Probe",
             "-dash22Probe",
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-umass23Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Umass23Probe());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
