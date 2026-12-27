@@ -258,7 +258,7 @@ namespace Amherst
             Rag10Body best=null;float oldest=2;
             for(int i=0;i<Rag10Live;i++){
                 var r=rag10[i];
-                if(r.loose||r.rising||r.folk==null)continue;
+                if(r.loose||r.rising||r.folk==null||Guns27Dead(r.folk))continue;
                 if(Valley.Visible(r.doll.hips.position,1.2f)&&r.down<20)continue;
                 if(r.down>oldest){oldest=r.down;best=r;}
             }

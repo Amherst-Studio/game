@@ -104,7 +104,7 @@ namespace Amherst {
             Fill(30,y,303,69,dark);Fill(30,y,4,69,Gold);
             Text(walking?"ON FOOT":"PARKED",49,y+8,122,20,13,Mint,bold);
             Right(StreetName(),136,y+8,180,20,14,Milk);
-            Text(walking?$"Traveler  {traveler+1} / {travelers.Length}":touring?"Touring coupe":"Valley GT",48,y+24,224,37,26,Milk,bold);
+            Text(walking?$"Traveler  {traveler+1} / {CandidoRoster}":touring?"Touring coupe":"Valley GT",48,y+24,224,37,26,Milk,bold);
             if(!walking){
                 if(inspectPaint!=enamel){
                     inspectPaint=enamel;

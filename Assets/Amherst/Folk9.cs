@@ -38,6 +38,7 @@ namespace Amherst
         // The one the player is: the hero, or a townsperson (1 is a woman, as the seats and strides expect).
         static GameObject People20Traveler(int id){
             var source=people20.source;
+            if(id==3)foreach(var one in source.people)if(one.prefab.name=="Omari")return one.prefab;   // Candido
             // In hoodie, jeans and sneakers where those private files are (Assets/PrivateClothes), in shirt and shorts elsewhere.
             if(id==0){var dressed=Resources.Load<GameObject>("People20Private/"+source.hero.name);return dressed?dressed:source.hero.prefab;}
             return source.people[People20Body(id*7+1,id==1)].prefab;
@@ -145,6 +146,8 @@ namespace Amherst
             s.soles.Clear();
         }
         Folk9Clip Folk9Idle(Folk f,Folk9Library.Set set){
+            if(memory22!=null)try{if(TalkClip22(f,set) is Folk9Clip clip22)return clip22;}catch(System.Exception e){TalkFault22(e);}
+            if(Life21On&&Life21Clip(f) is string c21)return set[c21];
             bool odd=(f.id&1)==1;
             if(f.state==FolkState.Sitting)return set[((f.id+(int)(Valley.Time/17+f.id*.37f))%3) switch{0=>"sit_chair_idle_neutral_01",1=>"sit_chair_idle_relaxed_01",_=>"sit_chair_idle_look_around"}];
             if(f.state==FolkState.Waiting)return set[odd?"idle_waiting_01":"idle_look_around_01"];
@@ -182,6 +185,7 @@ namespace Amherst
                 pose.Add(s.idle,s.clock/s.idle.length+f.id*.37f,ease);
                 pose.Apply(s.body);
                 StreetPose(rig,body,StreetFrame(f),f.scale);
+                if(Life21On)Life21Seat(f,rig,dt);
                 return;
             }
             float speed=f.vel.magnitude;
@@ -197,6 +201,7 @@ namespace Amherst
             if(t<1)pose.Add(s.was,s.clock/s.was.length+own,rest*(1-t));
             pose.Add(s.idle,s.clock/s.idle.length+own,rest*t);
             s.gait.Add(set,limp,pose,walking9);
+            if(Life21On)Life21Over(f,set,pose);
             pose.Apply(s.body);
             Vector3 right=body.right,forward=body.forward;
             // Knocked but not down: thrown back from the waist, then recovering.
@@ -219,6 +224,8 @@ namespace Amherst
                 float to=Angle(f.heading,Heading(you))*Mathf.Rad2Deg;
                 if(Mathf.Abs(to)<70){yaw=to*.7f;weight=1;}
             }
+            if(memory22!=null)try{TalkLook22(f,ref yaw,ref weight,dt);}catch(System.Exception e){TalkFault22(e);}
+            if(Life21On){Life21Head(f,ref yaw,ref weight,dt);f.life21Yaw=weight>0?yaw:0;}
             if(weight>0)rig.head.rotation=Quaternion.AngleAxis(yaw,Vector3.up)*rig.head.rotation;
             Folk9Stand(rig,ref s.soles,s.gait,at.y,f.scale,dt);
         }

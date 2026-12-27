@@ -298,6 +298,7 @@ namespace Amherst
             public List<(int shape,Matrix4x4[] poses)> shingle;
             public List<Vector3> walks;
             public HomeLight[] shops;    // shop windows of the landmark mesh
+            internal List<FrontSite22> front22;
             public readonly List<Indicator> indicators=new List<Indicator>();
             public readonly List<SignalLamp> lights=new List<SignalLamp>();
             public byte[] mown;
@@ -790,6 +791,7 @@ namespace Amherst
             if(tile.surfaces!=null){
                 block.walks=tile.surfaces.walks;
                 ShopsRead(block,tile.surfaces);
+                if(FrontSite22.Reading&&!Valley.Headless&&block.shops!=null)try{block.front22=FrontGlass22(tile.surfaces);}catch(System.Exception e){FrontError22(e);}
                 MakeLandmark(block.root.transform,"Landmarks",tile.surfaces,out block.details,out block.detailSlots);
                 block.glassIndex=Array.IndexOf(block.detailSlots,5);
                 tile.surfaces=null;
@@ -1079,7 +1081,7 @@ namespace Amherst
             DrawGarageParking(eye);
             DrawTransit(eye);
             if(car10Feed!=null){passing.Clear();passing.AddRange(car10Feed);}
-            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent);
+            foreach(var car in passing)if(car.own)fleet.Under14(car.pose,Body14.Named(model14.name));else fleet.Add(car.type,car.pose,car.paint,!car.parked,car.braking,car.travel,eye,planes,car.dent,car.flat);
             Load13.Next(Load13.DrawCars,ref t21);
             Lots10Draw(eye);Load13.Next(Load13.DrawLots,ref t21);
             foreach(var kv in active){
@@ -1109,6 +1111,7 @@ namespace Amherst
                 }
                 Load13.Next(Load13.DrawKit,ref t21);
             }
+            FrontDraw22(cam);
             fleet.Draw(Contact);Load13.Next(Load13.DrawFleet,ref t21);
             Grove21Take(eye);              // before the hooks: garden shrubs share its budget of new objects
             DrawTreeShadows();Load13.Next(Load13.DrawShadows,ref t21);
@@ -1155,6 +1158,7 @@ namespace Amherst
             Patches21Start(eye);
         }
         void OnDestroy(){
+            FrontRelease22();
             Patches21Stop();Burst21Release();
             Flora13Release();
             HomesRelease();

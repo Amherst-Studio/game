@@ -23,7 +23,7 @@ namespace Amherst
         internal static float Shops15RentGap=>300f;
         internal bool Shops15Guest=>coop16Client;
         // A job offered by phone is answered with 1 and 2 wherever the player is: E stays the shop's.
-        internal bool Shops15MissionWantsE=>Events16MissionWantsE&&!(missions13Near>=0&&missions13Near==missions13Declined);
+        internal bool Shops15MissionWantsE=>Events16MissionWantsE&&!(missions13Near>=0&&Missions13Turned(missions13Near));
         internal bool Shops15LoanCar=>missions13LoanActor>=0||missions13Lent;
         internal static float Shops15WalkPace=>FootSpeed(false);
         internal float Shops15Speed=>speed;
@@ -66,11 +66,15 @@ namespace Amherst
         internal bool Shops15HourBlending=>hourBlend<1f;
         internal void Shops15PressT(){clearDay=!clearDay;LightingPreset();}
         internal int Shops15MissionOffer{get=>missions13Offer;set=>missions13Offer=value;}
-        internal int Shops15MissionDeclined{get=>missions13Declined;set=>missions13Declined=value;}
+        // The last one turned down; -1 forgets them all.
+        internal int Shops15MissionDeclined{
+            get=>missions13Declined.Count>0?missions13Declined[missions13Declined.Count-1]:-1;
+            set{if(value<0)missions13Declined.Clear();else Missions13Decline(value);}
+        }
         internal int Shops15CouchIndex=>missions13Book!=null?missions13Book.Find("couch"):-1;
         internal bool Shops15PrepCouch(out int couchIdx,out int[] timesSaved,out bool openSaved,out int declinedSaved)
         {
-            couchIdx=Shops15CouchIndex;timesSaved=null;openSaved=false;declinedSaved=missions13Declined;
+            couchIdx=Shops15CouchIndex;timesSaved=null;openSaved=false;declinedSaved=Shops15MissionDeclined;
             if(couchIdx<0||missions13==null||missions13Book==null)return false;
             timesSaved=(int[])missions13.Times.Clone();
             openSaved=missions13.Open[couchIdx];
@@ -79,12 +83,12 @@ namespace Amherst
             for(int i=0,n=0;i<missions13.Times.Length&&n<a.AfterCount;i++)if(i!=couchIdx){missions13.Times[i]=Mathf.Max(1,missions13.Times[i]);n++;}
             missions13.Times[couchIdx]=0;
             missions13.Open[couchIdx]=true;
-            missions13Offer=-1;missions13Declined=-1;
+            missions13Offer=-1;Shops15MissionDeclined=-1;
             return true;
         }
         internal void Shops15RestoreCouch(int couchIdx,int[] timesSaved,bool openSaved,int declinedSaved)
         {
-            missions13Offer=-1;missions13Declined=declinedSaved;
+            missions13Offer=-1;Shops15MissionDeclined=-1;Shops15MissionDeclined=declinedSaved;
             if(missions13==null||timesSaved==null)return;
             Array.Copy(timesSaved,missions13.Times,Mathf.Min(timesSaved.Length,missions13.Times.Length));
             if(couchIdx>=0&&couchIdx<missions13.Open.Length)missions13.Open[couchIdx]=openSaved;

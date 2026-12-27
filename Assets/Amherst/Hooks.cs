@@ -306,7 +306,7 @@ namespace Amherst
                 Valley.FogDensity=1f/(weather==3?113f:weather==2?375f:weather==1?1060f:2260f);
             }
             if(!Valley.WindOwned){
-                float t=Valley.Time;
+                float t=season22!=null?town.RoadTime:Valley.Time;
                 float bearing=1.1f+.35f*Mathf.Sin(t*.013f)+.12f*Mathf.Sin(t*.071f+1.7f);
                 float gust=Mathf.Clamp01(.5f+.3f*Mathf.Sin(t*.21f)+.2f*Mathf.Sin(t*.57f+.9f)+.12f*Mathf.Sin(t*1.31f));
                 float strength=(weather==2?5.2f:weather==1?3.4f:weather==3?.9f:2.2f)*(.65f+.7f*gust);
@@ -455,6 +455,7 @@ namespace Amherst
             }
             Autumn21Start();
             int cells=town.ReplayCells();
+            SeasonStart22();
             LightingChanged();
             int running=0;
             for(int i=0;i<Valley.SystemCount;i++)if(On(i))running++;
@@ -468,6 +469,7 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Traffic))try{TrafficTick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.End(Load13.SysTick+3,t13);
             t13=Load13.Begin();if(On(Valley.Sys.CarFeel))try{CarFeelTick(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}Load13.End(Load13.SysTick+4,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayTick(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysTick+9,t13);
+            if(Life21On)try{Life21Tick(dt);}catch(Exception e){Life21Fault(e);}
             t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsTick(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysTick+10,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsTick(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysTick+11,t13);
             if(On(Valley.Sys.Traffic))try{Drivers23Tick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}      // after every car has moved
@@ -493,14 +495,19 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Kerbside))try{KerbsideLate(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.End(Load13.SysLate+6,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayLate(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysLate+9,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsLate(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysLate+11,t13);
+            WildLate22(dt);
+            SeasonFrame22(dt);
         }
         // Homecoming.Place, after the new position is streamed and posed.
         void ResetHooks(){
+            WildReset22();
             lastPlayerKnown=false;safeStamp=-9;surfaceAt=new Vector2(1e9f,1e9f);regionClock=0;
+            season22?.Reset();
             if(!valleyOn)return;
             FillPlayer();
             if(On(Valley.Sys.Light))try{LightReset();}catch(Exception e){Fault(Valley.Sys.Light,e);}
             if(On(Valley.Sys.Night))try{NightReset();}catch(Exception e){Fault(Valley.Sys.Night,e);}
+            if(Life21On)Life21Reset("moved");
             if(On(Valley.Sys.Folk))try{FolkReset();}catch(Exception e){Fault(Valley.Sys.Folk,e);}
             if(On(Valley.Sys.Traffic))try{TrafficReset();}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
             if(On(Valley.Sys.CarFeel))try{CarFeelReset();}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
@@ -511,7 +518,10 @@ namespace Amherst
         }
         // Homecoming.OnDestroy. Runs for every system that was started, even one that faulted later.
         void DisposeHooks(){
+            WildDispose22();
+            SeasonDispose22();
             if(!valleyOn)return;
+            if(Life21On)Life21Reset("closing");
             valleyOn=false;
             Autumn21Dispose();
             if(town!=null)town.host=null;
