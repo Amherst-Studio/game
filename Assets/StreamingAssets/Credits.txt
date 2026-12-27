@@ -171,3 +171,6 @@ Outdoor Table Chair Set 01, Planter Box 02 and Utility Box 02 by James Ray Cock
 Plastic Monobloc Chair 01 by Kuutti Siitonen
 Plastic Crate 01 by PierreB3D
 Potted Plant 02 by Rico Cilliers
+
+Lake Wyola: terrain, shore, roads, buildings and land cover from USGS 3D Elevation Program (public domain); MassGIS, MassDOT, MassDEP, MassWildlife.
+Houses, docks, boats and small things there are interpretations.
