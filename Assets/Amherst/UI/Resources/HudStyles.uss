@@ -10,7 +10,7 @@
     overflow: hidden;
 }
 #hud .heavy { -unity-font: var(--heavy); }
-#hud .script { -unity-font: var(--script); }
+#hud .script { -unity-font: var(--script); overflow: visible; }  /* the slanted letters lean out of their box */
 /* Only measured, never seen. */
 #hud #ruler, #hud #heavy-ruler { visibility: hidden; white-space: pre; }
 #hud .wheel-name {
