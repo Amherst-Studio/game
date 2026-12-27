@@ -63,7 +63,7 @@ namespace Amherst
             int cut=path.IndexOf('/');
             if(cut<0)return null;
             string control=path.Substring(cut+1),name;
-            if(path.StartsWith("<Keyboard>",System.StringComparison.OrdinalIgnoreCase))return Keyboard(control);
+            if(path.StartsWith("<Keyboard>",System.StringComparison.OrdinalIgnoreCase))return Cap(control);
             if(pads.TryGetValue(control,out var kinds))name=kinds[Pad16Hints.Kind()];
             else if(!others.TryGetValue(control,out name)){
                 int part=control.LastIndexOf('/');      // one direction of a stick
@@ -73,9 +73,9 @@ namespace Amherst
         }
 
         // A key's cap shows the letter it has on the player's own layout.
-        static string Keyboard(string control){
+        static string Cap(string control){
             if(control=="shift"||control=="ctrl"||control=="alt")control="left"+char.ToUpperInvariant(control[0])+control.Substring(1);
-            var key=UnityEngine.InputSystem.Keyboard.current?.TryGetChildControl<KeyControl>(control);
+            var key=InputSystem.FindControl("<Keyboard>/"+control) as KeyControl;
             string shown=key?.displayName;
             if(control.Length==1&&char.IsLetter(control[0])&&shown!=null&&shown.Length==1&&All.TryGetValue("key_"+shown,out var own))return own;
             return All.TryGetValue("key_"+control,out var glyph)?glyph:null;
