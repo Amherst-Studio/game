@@ -334,6 +334,10 @@ namespace Amherst {
             float turn=CabinSteer/66f;
             float pitch=(touring?(compact?-5:-7):-4)+8*turn*turn-(Taken18?Lean18:0);
             driver.localScale=Vector3.one*size;
+            // The pedals stay; the driver moves up to them and to the wheel by what this body lost (Stature27).
+            var pedals=seat;
+            float lost=1-(traveler==0?Stature27.HeroImport:Stature27.Worn(rig.person));
+            seat.z+=lost*Stature27.SeatForward;seat.y+=lost*Stature27.SeatUp;
             driver.SetLocalPositionAndRotation(seat,Quaternion.Euler(pitch,0,0));
             // Retain the breathing and gaze, attenuate large sideways
             // gestures from the original freely seated chair performance.
@@ -350,7 +354,7 @@ namespace Amherst {
             var x=radius*(frame*Vector3.right);
             leftGrip=midpoint-x;rightGrip=midpoint+x;
             PlaceArm(rig.left,leftGrip,frame);PlaceArm(rig.right,rightGrip,frame);
-            Pedal(rig.left,seat);Pedal(rig.right,seat);
+            Pedal(rig.left,pedals);Pedal(rig.right,pedals);
         }
         void PlaceArm(BodySide side,Vector3 grip,Quaternion frame){
             var hand=side.wrist;
