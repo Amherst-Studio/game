@@ -153,7 +153,7 @@ namespace Amherst
                 }else{
                     // The mid mesh uses the contact track of its baked stride frame.
                     var set=folk9Library.sets[folk9Female[f.rig]];
-                    var clip=set[run?"run_neutral":"walk_neutral"];
+                    var clip=Folk9Gait.Lead(set,run?Folk9Jog:Folk9Pace);
                     int frames=run?FolkLooks.RunFrames:FolkLooks.WalkFrames;
                     int first=run?FolkLooks.FirstRun:0;
                     int frame=Folk9Share(first+(int)(f.phase*frames)%frames)-first;
