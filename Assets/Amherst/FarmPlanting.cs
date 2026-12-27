@@ -10,10 +10,10 @@ namespace Amherst {
             var tile=block.tile;
             var origin=WorldData.Origin(tile.cell);
 
-            void Plant(float east,float south,float yaw,int model,float height,float width){
+            void Plant(float east,float south,float yaw,int model,float height,float width,float depth=0){
                 var p=new Vector2(east,south);
                 if(WorldData.Cell(p)!=tile.cell)return;
-                float radius=width*.5f;
+                float radius=.5f*Mathf.Sqrt(width*width+depth*depth);
                 var road=Data.Nearest(tile,p);
                 if(road.distance<road.width+radius+.4f||FabricOccupies(tile.cell,p,radius))return;
                 foreach(var f in tile.houses)if(f.Contains(p,radius,true))return;
@@ -36,22 +36,32 @@ namespace Amherst {
                     float gap=radius+(tree.brushRange>0?.35f:.6f);
                     if(d.sqrMagnitude<gap*gap)return;
                 }
-                // Use the native frond for low cover. The hedge has a fixed
-                // section size in Trees18, so its width here reserves clearance.
-                var size=oldBush18[3];
-                if(size.x<=0||size.y<=0)return;
-                float scale=width/size.y;
-                var pose=Matrix4x4.TRS(Data.World(p,model==0?-.025f:-.08f),
-                    Quaternion.Euler(0,yaw,0),new Vector3(scale,height/size.x,scale));
-                var plant=new Tree(24,pose,shrub:model);
+                // Fit the screen to the actual local crown. A standard clipped
+                // hedge section is shorter and would leave daylight between plants.
+                float sink=model==0?.025f:.08f;
+                Vector3 scale;
+                if(model==0){
+                    var size=oldBush18[3];
+                    if(size.x<=0||size.y<=0)return;
+                    scale=new Vector3(width/size.y,height/size.x,width/size.y);
+                }else{
+                    var kind=kinds18[model-Hedge13+Shrubs18];
+                    var span=kind.crownSpan;
+                    if(span.x<=0||span.y<=0||kind.height<=0)return;
+                    float across=width/kind.width;
+                    scale=new Vector3(depth>0?width/span.x:across,(height+sink)/kind.height,
+                        depth>0?depth/span.y:across);
+                }
+                var pose=Matrix4x4.TRS(Data.World(p,-sink),Quaternion.Euler(0,yaw,0),scale);
+                var plant=new Tree(24,pose,yardRoot:true,shrub:model);
                 block.grove.Add(model==0?new Tree(plant,(byte)0):plant);
             }
 
             Plant(-538.31f,3035.85f,273.4f,Rhodo13,1.31f,1.09f);
             Plant(-536.23f,3035.52f,219.3f,Rhodo13,1.42f,1.12f);
             Plant(-547.54f,3037.31f,77.8f,Rhodo13,1.23f,1.06f);
-            Plant(-529.65f,3036.11f,81,Hedge13,1.21f,1.91f);
-            Plant(-529.38f,3037.85f,261,Hedge13,1.04f,1.64f);
+            Plant(-529.65f,3036.11f,81,Hedge13,1.21f,1.91f,.71f);
+            Plant(-529.40f,3037.73f,261,Hedge13,1.04f,1.64f,.61f);
             Plant(-531.60f,3034.02f,34,Evergreen13,1.16f,1.63f);
             Plant(-534.23f,3034.10f,351,0,.16f,1.07f);
         }
