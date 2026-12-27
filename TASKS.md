@@ -18,7 +18,7 @@ Status is one of `Todo`, `In progress`, `Blocked`, `Review` or `Done`. List exac
 | A living town: accidents, arguments, road rage (#157) | Claude-Code | `Assets/Amherst/Life21*.cs`, `Assets/Amherst/Rage27*.cs` | In progress |
 | More weapons to find around the map (#162) | Claude-Code | — | In progress |
 | Rally: course on the minimap, faster dirt (rally wishes, #149) | Claude-Code | `Assets/Amherst/Dirt29*.cs`, `Assets/Amherst/Live23*.cs` | In progress |
-| Bicycle for the locked mission (workspace#149) | Claude-Code | `Assets/Amherst/Bike*.cs` | In progress |
+| Bicycle for the locked mission (workspace#149) | Claude-Code | `Assets/Amherst/Bike29*.cs`, `Assets/Editor/Bike29Build.cs`, `Assets/Resources/Bike29/*`, `tools/bike29/*` | In progress |
 
 ## Codex
 
