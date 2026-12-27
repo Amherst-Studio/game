@@ -89,6 +89,79 @@ namespace Amherst.TownSound
             for(int i=0;i<held.Length;i++)held[i].key=-1;
         }
 
+#if AMHERST_TESTS
+        public int HornStarts23;
+        // Name the actual routing table and distinguish routes that main has no producer for.
+        public string Inventory23(){
+            var rows=new System.Text.StringBuilder("sound,variants,caller,status\n");
+            for(int id=0;id<bank.Sounds.Length;id++){
+                var sound=bank.Sounds[id];string name=sound.Name;
+                string caller=null,status="wired";
+                if(Array.IndexOf(bedSound,id)>=0)caller="Director.Bed";
+                foreach(var s in spots)if(s.sound==id)caller="Director.Spots";
+                foreach(var p in map.Points)if(p.Index==id)
+                    caller=p.Event=="door"?"Director.Door":p.Event==null?"Director.Collect":"Director.Events";
+                if(Array.IndexOf(bumps,id)>=0)caller="Director.Bump";
+                if(Array.IndexOf(thunder,id)>=0){caller="Homecoming.Thunder > Director.Lightning";status="weather hook";}
+                if(horns.ContainsValue(id))caller="Director.Collect (horn)";
+                if(name.StartsWith("engine/",StringComparison.Ordinal)){
+                    foreach(int sample in engines)if(sample==id)caller="Director.Collect (traffic)";
+                }
+                foreach(int step in steps)if(step==id)caller="Director.Step";
+                if(id==cloth||id==wetStep)caller="Director.Step";
+                if(id==starter||id==cooling||id==wiper)caller="Director.Vehicle";
+                if(id==tick)caller="Director.Vehicle > Tick";
+                if(id==passDry||id==passWet||id==passGravel||id==scrapeMetal||id==scrapeHedge||id==stream||id==shore||id==trainRoll)caller="Director.Collect";
+                if(id==trainHorn)caller="Director.Train";
+                if(id==curb||id==drip||id==goose)caller="Director.Events";
+                if(name.StartsWith("car/open_",StringComparison.Ordinal)||name.StartsWith("car/shut_",StringComparison.Ordinal))caller="Board18 / ToggleCar / Coop16HearPlayer > TownAudio.CarDoor23";
+                if(name=="bus/air"||name=="bus/door"){caller="Homecoming.BusStop > TownAudio.BusStop";status="bus hook";}
+                if(name.StartsWith("door/",StringComparison.Ordinal)){caller="Homecoming.Door > Director.Door";status="place hook";}
+                if(name=="bike/freewheel"){caller="none";status="no bicycle in main";}
+                if(name=="step/asphalt/walk"||name=="step/asphalt/run"||name=="step/concrete/walk"||name=="step/concrete/run")
+                    caller+=" + Homecoming.Footsteps23 > TownAudio.Landing23";
+                if(name.StartsWith("cafe/",StringComparison.Ordinal)||id==bedSound[11]||id==bedSound[13])status="needs room state";
+                if(name.StartsWith("engine/single/",StringComparison.Ordinal)||name=="horn/scooter")status="no scooter in main";
+                if(name=="horn/motorcycle")status="needs rider horn input";
+                if(id==tick||id==wiper||id==passGravel||id==scrapeHedge)status="needs world input";
+                if(name.StartsWith("step/brick/",StringComparison.Ordinal)||name.StartsWith("step/tile/",StringComparison.Ordinal)||
+                    name.StartsWith("step/stairs",StringComparison.Ordinal))status="needs surface input";
+                if(caller==null)throw new InvalidOperationException("Unclassified sound "+name);
+                rows.Append(name).Append(',').Append(sound.Length.Length).Append(',').Append(caller).Append(',').AppendLine(status);
+            }
+            return rows.ToString();
+        }
+
+        // Run on a separate director. Keep the live listener and the recording untouched.
+        public void CheckEvents23(){
+            int towers=0;
+            foreach(var p in map.Points)if(p.Event=="hour"){
+                towers++;world.X=p.X;world.Y=p.Y;
+                foreach(int hour in new[]{6,9,12,16,23}){
+                    waiting=0;lastHour=hour-.001f;world.Hour=hour;Events(.016f);
+                    int expected=hour==12?12:hour==9?9:hour==16&&p.Every==1?4:0;
+                    int count=0;
+                    for(int j=0;j<waiting;j++)if(pending[j].sound==p.Index)count++;
+                    if(count!=expected)throw new InvalidOperationException(p.Id+" at "+hour+" struck "+count+" expected "+expected);
+                }
+            }
+            if(towers!=4)throw new InvalidOperationException("Expected four bell towers");
+            for(int i=0;i<3;i++){
+                waiting=0;float metres=343*(1<< (2*i));Lightning(metres,0);
+                if(waiting!=1||pending[0].sound!=thunder[i]||MathF.Abs(pending[0].wait-metres/343)>.001f)
+                    throw new InvalidOperationException("Thunder delay or distance band "+i);
+            }
+            int doors=0;
+            foreach(var p in map.Points)if(p.Event=="door"){
+                doors++;waiting=0;Door(p.X,p.Y);
+                if(waiting!=2||pending[0].sound!=p.Index||pending[1].sound!=bank.Id("door/glass"))
+                    throw new InvalidOperationException("Shop bell "+p.Id);
+            }
+            if(doors!=64)throw new InvalidOperationException("Expected 64 mapped shop bells");
+            Reset();
+        }
+#endif
+
         // ---------- what the game calls when something happens ----------
         // A single sound at a place. gain in dB on top of mix.json, wait in seconds.
         public void Once(int sound,float x,float y,float h=1,float gain=0,float wait=0,float rate=1,bool own=false){
@@ -120,8 +193,14 @@ namespace Amherst.TownSound
             if(best!=null)Once(best.Index,best.X,best.Y,best.H,best.Gain,.12f);
             Once(bank.Id(glass?"door/glass":"door/wood"),x,y,1);
         }
+        // Flash bearing in map radians. The strike stays put while the listener travels.
+        public void Lightning(float metres,float bearing){
+            if(!(metres>=0&&metres<9999)||!float.IsFinite(bearing))return;
+            int sound=thunder[metres<600?0:metres<1800?1:2];
+            Once(sound,world.X+MathF.Sin(bearing)*metres,world.Y-MathF.Cos(bearing)*metres,world.Height,0,metres/343f);
+        }
         // After a teleport nothing old may ring on.
-        public void Reset(){waiting=0;for(int i=0;i<held.Length;i++)if(held[i].key>=0)mix.Stop(i);layerClock=pickClock=0;roadLevel=roadTo;flockLeft=0;trainAt=-1000;lastHour=-1;snap=true;}
+        public void Reset(){waiting=0;for(int i=0;i<held.Length;i++)if(held[i].key!=-1)mix.Stop(i);layerClock=pickClock=0;roadLevel=roadTo;flockLeft=0;trainAt=-1000;lastHour=-1;snap=true;}
         bool snap=true;
 
         // ---------- once per frame ----------
@@ -221,7 +300,7 @@ namespace Amherst.TownSound
         void Vehicle(float dt){
             var w=world;var e=mix.Engine;var road=mix.Road;
             bool shut=w.Ear==Ear.Car;
-            if(w.Kind!=null&&w.EngineOn&&!wasOn){Once(starter,w.X,w.Y,.5f,0,0,1,true);startClock=.72f;if(e.Kind!=w.Kind)e.Use(w.Kind);}
+            if(w.Kind!=null&&w.EngineOn&&(!wasOn||e.Kind!=w.Kind)){Once(starter,w.X,w.Y,.5f,0,0,1,true);startClock=.72f;if(e.Kind!=w.Kind)e.Use(w.Kind);}
             if(wasOn&&(!w.EngineOn||w.Kind==null)){cool=70;coolClock=2;}
             wasOn=w.EngineOn&&w.Kind!=null;
             startClock-=dt;
@@ -414,6 +493,9 @@ namespace Amherst.TownSound
                 held[slot]=new Held{key=c.key,sound=c.sound,x=c.x,y=c.y,h=c.h,gain=c.gain,rate=c.rate,own=c.own,score=c.score,block=c.key<Beds||c.own?0:world.Blocked(world.X,world.Y,c.x,c.y),blockAsked=time};
                 Aim(ref held[slot],out float l,out float rr,out float hz,out float send);
                 mix.Play(slot,s,0,c.key<Beds,l,rr,hz,c.rate,send);
+#if AMHERST_TESTS
+                if(s.Name.StartsWith("horn/",StringComparison.Ordinal))HornStarts23++;
+#endif
             }
         }
         // A slot for a single sound: a free one, or that of the least important single sound playing.

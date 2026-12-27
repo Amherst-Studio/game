@@ -776,6 +776,7 @@ namespace Amherst
                 c.map=car.lane;c.forward=new Vector3(car.Facing.x,0,-car.Facing.y);
                 c.pos=data.spans.Position(car.lane,car.deck,0);
                 c.heading=Heading(car.Facing);c.speed=car.speed;
+                c.horn23=car.horn23.Active23(Valley.Time);
                 c.braking=car.braking;c.upper=car.deck!=null;c.type=car.type;c.id=car.uid;
                 c.length=BodyLength(car);c.width=BodyWidth(car);
             }

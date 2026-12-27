@@ -28,6 +28,7 @@ public static class BuildWindows
             PlayerSettings.SetGraphicsAPIs(Target,new[]{GraphicsDeviceType.Direct3D12,GraphicsDeviceType.Direct3D11});
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,ScriptingImplementation.Mono2x);
             report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+                extraScriptingDefines=BuildAmherst.Tests23?new[]{"AMHERST_TESTS"}:null,
                 scenes=scenes,locationPathName=Path.GetFullPath(Output),
                 target=Target,options=BuildOptions.CompressWithLz4
             });

@@ -340,6 +340,8 @@ namespace Amherst
                 Vector2 side=Direction(heading+Mathf.PI*.5f)*1.94f;
                 if(town.Blocked(player-side,.3f)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side)))side=-side;
                 if(town.Blocked(player-side,.3f)||BridgeBarrier(player-side,.3f)||(floor!=null&&!floor.Contains(player-side))){Tell("Find a little more room to park");return;}
+                // First-person and scripted exits skip the boarding animation.
+                if(!board18Asked)townAudio?.CarDoor23(car.position,DriverVehicle23(),0,1.2f);
                 ParkPhysics();player-=side;
                 Beside18(side);
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
@@ -658,8 +660,6 @@ namespace Amherst
             FinishWork(startStream,startDraw);
             long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);DriveRecord(elapsed);
             Climate(live?dt:0);
-            float falls=1-Mathf.SmoothStep(0,1,(Vector2.Distance(player,new Vector2(-355,-2857))-21)/93);
-            sound.Level(speed,walking,mute||page!=0,Near(1,100),rain,falls);
         }
     }
 }
