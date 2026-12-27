@@ -28,4 +28,4 @@ The importer plays every walk and run on the hero's skeleton and measures how fa
 
 ## Not from Epic
 
-Epic ships no sitting, phoning, chatting or limping with the MetaHumans. Those use Microsoft Rocketbox motion (MIT, see `Assets/Folk9/LICENSE-Rocketbox.txt`). Climbing onto a ledge and hanging place the hands and feet on the real edge in code.
+Epic ships no sitting, phoning, chatting or limping with the MetaHumans, and its one walk is a hurry of 2.3 m/s. Those, and strolling, walking and jogging, use Microsoft Rocketbox motion (MIT, see `Assets/Folk9/LICENSE-Rocketbox.txt`). Climbing onto a ledge and hanging place the hands and feet on the real edge in code.
