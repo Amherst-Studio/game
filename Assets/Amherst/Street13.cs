@@ -97,7 +97,7 @@ namespace Amherst
             if(street13Outcome!=0){
                 Street13OutcomeStep(dt);
                 // The world holds still around the fade: keep what is ours on the road.
-                Street13OtherSubmit(0);Street13PoliceSubmit();
+                Street13PoliceSubmit();
                 street13WasWalking=walking;return;
             }
             Street13CarsTick(dt);

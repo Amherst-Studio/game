@@ -222,7 +222,7 @@ namespace Amherst
             finally{crash8Scripted=false;}
         }
         void OnDestroy(){crash8Scripted=false;Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
-        void OnApplicationQuit()=>Save();
+        void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
         void OnApplicationFocus(bool active){if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){
             ResetTiming();
@@ -653,7 +653,7 @@ namespace Amherst
                     bool handTap=!stop&&I1Tap(Cmd.JumpBrake);
                     if(!P1Guided(dt,gas,turn,stop||handTap))P1Drive(gas,turn,stop,gasPulse,turnPulse,handTap);
                 }
-                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Move10After(dt);Board18Camera();
+                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
             coop16Menu=false;
@@ -665,7 +665,7 @@ namespace Amherst
             long m13=Load13.Begin();town.Stream(player);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);
             double startDraw=Time.realtimeSinceStartupAsDouble;
             FinishWork(startStream,startDraw);
-            long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);
+            long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);DriveRecord(elapsed);
             Climate(live?dt:0);
             float falls=1-Mathf.SmoothStep(0,1,(Vector2.Distance(player,new Vector2(-355,-2857))-21)/93);
             sound.Level(speed,walking,mute||page!=0,Near(1,100),rain,falls);
