@@ -35,7 +35,7 @@ namespace Amherst
         }
         float heading, parkedHeading, speed, yaw, bodyAngle, gaze, pitch, steering, wheelAngle;
         float footDistance=3.12f;
-        bool walking, cruise, hood, onFootView, clearDay, ready, testing, mute, cleanFrame, showStats;
+        bool walking, cruise, hood, onFootView, clearDay, ready, mute, cleanFrame, showStats;
         string status="Loading the Pioneer Valley", toast="";
         float toastUntil, recheck, nextSave;
         int target=-1, next, page, visited, photos;
@@ -43,13 +43,9 @@ namespace Amherst
         Match street;
         List<Vector2> route=new List<Vector2>();
         const string SaveKey="amherst.homecoming.v1";
-        // Window16Tap also indexes Keys. Keep text input and idle detection on the device.
+        // Window16Tap also indexes Keys. Idle detection stays on the device.
         sealed class I1Keys {
             internal UnityEngine.InputSystem.Controls.AnyKeyControl anyKey=>Keyboard.current.anyKey;
-            internal event Action<char> onTextInput {
-                add=>Keyboard.current.onTextInput+=value;
-                remove=>Keyboard.current.onTextInput-=value;
-            }
             internal readonly struct Press {
                 internal readonly bool wasPressedThisFrame;
                 internal Press(Key key){wasPressedThisFrame=Actions.Tap(Actions.Command(key));}
@@ -117,7 +113,7 @@ namespace Amherst
         }
 
         IEnumerator Start(){
-            testing=Array.IndexOf(Environment.GetCommandLineArgs(),"-amherstTest")>=0;
+            StartTests();
             coop16ServerOn=Coop16ServerArgs();              // no player of this computer is read or saved
             Valley.ReadHeadless();                          // before anything is streamed
             if(!coop16ServerOn)Actions.Start(testing);
@@ -125,7 +121,7 @@ namespace Amherst
             Application.runInBackground=testing;
             Application.targetFrameRate=-1;QualitySettings.vSyncCount=1;
             paceDisplay=!testing||Array.IndexOf(Environment.GetCommandLineArgs(),"-pacedRide")>=0;
-#if DEVELOPMENT_BUILD
+#if DEVELOPMENT_BUILD && AMHERST_TESTS
             if(testing&&Array.IndexOf(Environment.GetCommandLineArgs(),"-traceAmherst")>=0){
                 routeTrace=new UnityEngine.Rendering.GraphicsStateCollection();
                 Require(routeTrace.BeginTrace(),"Metal state trace unavailable");
@@ -180,7 +176,7 @@ namespace Amherst
             // and weather are resident. Keep driving and saving disabled
             // until the Metal jobs have completed behind the opening card.
             // Resources/Warmup holds what real rides asked of the card, recorded with -traceAmherst.
-            if(!Valley.Off("warmup")&&!Array.Exists(Environment.GetCommandLineArgs(),a=>a=="-traceAmherst")){
+            if(!Array.Exists(Environment.GetCommandLineArgs(),a=>a=="-traceAmherst")){
                 double began=Time.realtimeSinceStartupAsDouble;
                 foreach(var collection in Resources.LoadAll<UnityEngine.Rendering.GraphicsStateCollection>("Warmup")){
                     if(collection.graphicsDeviceType!=SystemInfo.graphicsDeviceType||collection.runtimePlatform!=Application.platform)continue;
@@ -195,10 +191,9 @@ namespace Amherst
             }
             StartHooks();
             yield return Crash16Warm();
-            if(Keys!=null)Keys.onTextInput+=Listen;
             ready=true;
             Coop16Boot();
-            if(testing)StartCoroutine(lightCheck?CheckLight():P1DriveTests());
+            if(testing)PlayTests(lightCheck);
         }
         readonly System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection> warmed=new System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection>();
         const string AppearanceKey="amherst.appearance.v1";
@@ -217,12 +212,8 @@ namespace Amherst
             SaveHooks();
             U4Save.Flush();
         }
-        IEnumerator P1DriveTests(){
-            try{yield return DriveTest();}
-            finally{crash8Scripted=false;}
-        }
-        void OnDestroy(){crash8Scripted=false;Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();if(Keys!=null)Keys.onTextInput-=Listen;}
-        void OnApplicationQuit()=>Save();
+        void OnDestroy(){Hud.Paint-=I4Paint;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
+        void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
         void OnApplicationFocus(bool active){if(!active&&ready&&!testing){Save();if(page==0&&!cleanFrame)page=3;}}
         void Place(Vector2 position,float bearing,int layer=0){
             ResetTiming();
@@ -653,7 +644,7 @@ namespace Amherst
                     bool handTap=!stop&&I1Tap(Cmd.JumpBrake);
                     if(!P1Guided(dt,gas,turn,stop||handTap))P1Drive(gas,turn,stop,gasPulse,turnPulse,handTap);
                 }
-                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Move10After(dt);Board18Camera();
+                Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
             coop16Menu=false;
@@ -665,7 +656,7 @@ namespace Amherst
             long m13=Load13.Begin();town.Stream(player);Load13.End(Load13.Stream,m13);street=town.Street(player,floor);town.TickRoads(live?dt:0);
             double startDraw=Time.realtimeSinceStartupAsDouble;
             FinishWork(startStream,startDraw);
-            long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);
+            long d13=Load13.Begin();town.Draw(lens);Load13.End(Load13.Draw,d13);DriveRecord(elapsed);
             Climate(live?dt:0);
             float falls=1-Mathf.SmoothStep(0,1,(Vector2.Distance(player,new Vector2(-355,-2857))-21)/93);
             sound.Level(speed,walking,mute||page!=0,Near(1,100),rain,falls);

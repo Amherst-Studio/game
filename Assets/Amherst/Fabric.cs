@@ -71,7 +71,7 @@ namespace Amherst {
                 fabricAsks=new BlockingCollection<FabricAsk>();
                 fabricThread=new Thread(FabricWork){IsBackground=true,Name="fabric",Priority=System.Threading.ThreadPriority.BelowNormal};
                 fabricThread.Start();
-                fabricLog=Valley.Has("-amherstTest");
+                fabricLog=Valley.Probe("-amherstTest");
                 Debug.Log($"AMHERST fabric ready: {fabric.buildings.Length} buildings, {fabric.cells.Count} cells, {fabric.kits.Length} kit pieces, {watch.ElapsedMilliseconds} ms");
             }catch(Exception e){
                 fabric=null;

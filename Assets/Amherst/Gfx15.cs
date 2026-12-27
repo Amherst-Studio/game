@@ -69,7 +69,7 @@ namespace Amherst
                 case "limit":return Turn(ref gfx15.limit,(int)v);
                 case "photo":old=cleanFrame?1:0;cleanFrame=v>.5f;return old;
                 case "bloom":{
-                    var profile=GetComponent<Volume>().profile;
+                    var profile=rig.Day.profile;
                     if(!profile.TryGet<Bloom>(out var bloom))return 0;
                     old=bloom.active?1:0;
                     bloom.active=v>.5f;
@@ -105,7 +105,7 @@ namespace Amherst
             gfx15Volume=go.AddComponent<Volume>();gfx15Volume.isGlobal=true;gfx15Volume.priority=200;
             var profile=gfx15Volume.profile;
             gfx15Mirror=profile.Add<ScreenSpaceReflectionVolumeSettings>();
-            Town.TownLight.Mirrors(gfx15Mirror);
+            gfx15Mirror.mode.Override(ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesOnly);
             gfx15On=true;
             Gfx15Apply();
             Debug.Log($"AMHERST gfx ready: {Gfx15Line()}, upscalers {string.Join(", ",gfx15Upscalers.ConvertAll(u=>u.name+" ("+u.id+")"))}, {SystemInfo.graphicsDeviceName} {SystemInfo.graphicsMemorySize} MB, {SystemInfo.graphicsDeviceType}");

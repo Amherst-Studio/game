@@ -10,7 +10,6 @@ using static Amherst.WorldData;
 // once off the main thread, picks a contextual line for a nearby visible pedestrian, shows a
 // dark rounded speech bubble above their head on the 1280x720 virtual canvas, and gently turns
 // their head toward the player via CastRig.head when a pooled rig is active.
-// On by default; switch off with -notalk (and off in classic / non-detail test runs).
 // Self-test: -talk16Probe (with -amherstTest -detail).
 namespace Amherst
 {
@@ -42,7 +41,6 @@ namespace Amherst
         internal bool Talk16Clean => cleanFrame;
         internal bool Talk16Inspecting => inspecting;
         internal bool Talk16Typing => typing;
-        internal bool Talk16Walking => walking;
         internal bool Talk16PhoneUp => up14 || lift14 > 0.01f;
         internal bool Talk16Aboard => aboard14;
         internal bool Talk16PhoneSpeaking => sayTime14 < sayLong14;
@@ -214,10 +212,7 @@ namespace Amherst
         int talk16TotalSpoken;
         int talk16HeadTurnFrame = -1;
 
-        // Cached GUI state (zero per-frame allocations).
-        Font talk16Font;
-        GUIStyle talk16Style;
-        readonly GUIContent talk16Content = new GUIContent();
+        // Cached picture and sizes (zero per-frame allocations).
         Texture2D talk16TailTex;
         int talk16MeasureSerial = -1;
         int talk16MeasureSize = -1;
@@ -233,9 +228,7 @@ namespace Amherst
         internal bool Active => talk16Active;
         internal int ActiveSpeakerCount => talk16Active ? 1 : 0;
         internal int ActiveSpeakerId => talk16Active ? talk16SpeakerId : -1;
-        internal int ActiveSpeakerSlot => talk16Active ? talk16SpeakerSlot : -1;
         internal Talk16Category ActiveCategory => talk16ActiveCat;
-        internal string ActiveText => talk16ActiveRaw;
         internal float ActiveElapsed => talk16Elapsed;
         internal float ActiveAlpha => talk16Alpha;
         internal Vector3 ActiveHeadWorld => talk16HeadWorld;
@@ -250,8 +243,7 @@ namespace Amherst
         static void Talk16Boot()
         {
             if (Instance != null) return;
-            bool probe = Valley.Has("-talk16Probe");
-            if (!probe && Valley.Off("talk")) return;
+            bool probe = Valley.Probe("-talk16Probe");
             var go = new GameObject("Talk16");
             DontDestroyOnLoad(go);
             Instance = go.AddComponent<Talk16Host>();
@@ -262,15 +254,7 @@ namespace Amherst
         {
             talk16Rng = Valley.Testing ? 16001u : (uint)Environment.TickCount ^ 0x5A1716u;
             if (talk16Rng == 0u) talk16Rng = 16001u;
-            talk16Font = Resources.Load<Font>("barlow600");
-            talk16Style = new GUIStyle
-            {
-                clipping = TextClipping.Overflow,
-                padding = new RectOffset(),
-                wordWrap = false,
-                richText = false,
-                alignment = TextAnchor.MiddleCenter
-            };
+            Hud.Paint += Talk16Paint;
             if (!Valley.Headless) talk16TailTex = Talk16MakeTail();
             string path = Path.Combine(Application.streamingAssetsPath, "Activities", "talk.json");
             talk16Load = Task.Run(() => Talk16Read(path));
@@ -278,6 +262,7 @@ namespace Amherst
 
         void OnDestroy()
         {
+            Hud.Paint -= Talk16Paint;
             if (talk16TailTex != null)
             {
                 Destroy(talk16TailTex);
@@ -312,7 +297,7 @@ namespace Amherst
                     Talk16Start();
                     return;
                 }
-                if (!talk16ProbeMode && Valley.Off("talk")) return;
+                if (!talk16ProbeMode && Valley.Failed("talk")) return;
                 Talk16Tick(game);
             }
             catch (Exception e)
@@ -324,7 +309,7 @@ namespace Amherst
         void LateUpdate()
         {
             if (talk16Failed || !talk16Ready || talk16Game == null || !talk16Active) return;
-            if (!talk16ProbeMode && Valley.Off("talk")) return;
+            if (!talk16ProbeMode && Valley.Failed("talk")) return;
             if (Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return;
             try
             {
@@ -346,11 +331,10 @@ namespace Amherst
             }
         }
 
-        void OnGUI()
+        void Talk16Paint()
         {
-            if (talk16Failed || !talk16Ready || !talk16Active || talk16Game == null || Valley.Headless) return;
-            if (UnityEngine.Event.current == null || UnityEngine.Event.current.type != EventType.Repaint) return;
-            if (!talk16ProbeMode && Valley.Off("talk")) return;
+            if (talk16Failed || !talk16Ready || !talk16Active || talk16Game == null) return;
+            if (!talk16ProbeMode && Valley.Failed("talk")) return;
             if (talk16Alpha <= 0.005f || Talk16TooFast(talk16Game) || Talk16Suppressed(talk16Game)) return;
             try
             {
@@ -949,23 +933,17 @@ namespace Amherst
             Vector3 pt = cam.WorldToScreenPoint(talk16HeadWorld);
             if (pt.z <= 0.1f) return;
 
-            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+            float scale = Hud.Scale;
             if (scale <= 0.01f) return;
-            float W = Screen.width / scale;
-            float H = Screen.height / scale;
+            float W = Hud.W;
+            float H = Hud.H;
 
             float distScale = Mathf.Lerp(1f, 0.82f, Mathf.Clamp01((pt.z - 3f) / 11f));
             int fontSize = Mathf.Clamp(Mathf.RoundToInt(15f * distScale), 12, 15);
 
-            talk16Style.font = talk16Font;
-            talk16Style.fontSize = fontSize;
-            talk16Style.wordWrap = false;
-            talk16Style.alignment = TextAnchor.MiddleCenter;
-
             if (talk16MeasureSerial != talk16BubbleSerial || talk16MeasureSize != fontSize)
             {
-                talk16Content.text = talk16ActiveWrapped;
-                Vector2 sz = talk16Style.CalcSize(talk16Content);
+                Vector2 sz = Hud.Measure(talk16ActiveWrapped, fontSize);
                 talk16MeasuredW = sz.x;
                 talk16MeasuredH = sz.y;
                 talk16MeasureSerial = talk16BubbleSerial;
@@ -988,21 +966,14 @@ namespace Amherst
             int keepCount = Talk16FillKeepOut(W, H, game);
             Rect box = Talk16PlaceBox(wantX, wantY, bw, bh, W, H, keepCount, out bool overlapped);
 
-            var prevMatrix = GUI.matrix;
-            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-
             float a = talk16Alpha;
-            var radiusVec = new Vector4(radius, radius, radius, radius);
-            var shadowCol = new Color(0f, 0f, 0f, 0.32f * a).linear;
-            var panelCol = new Color(0.032f, 0.048f, 0.072f, 0.88f * a).linear;
-            var rimCol = new Color(1f, 0.95f, 0.84f, 0.22f * a).linear;
-
-            GUI.DrawTexture(new Rect(box.x, box.y + 2f, box.width, box.height), Texture2D.whiteTexture,
-                ScaleMode.StretchToFill, true, 0f, shadowCol, Vector4.zero, radiusVec);
-            GUI.DrawTexture(box, Texture2D.whiteTexture,
-                ScaleMode.StretchToFill, true, 0f, panelCol, Vector4.zero, radiusVec);
-            GUI.DrawTexture(box, Texture2D.whiteTexture,
-                ScaleMode.StretchToFill, true, 0f, rimCol, Vector4.one, radiusVec);
+            var shadowCol = new Color(0f, 0f, 0f, 0.32f * a);
+            var panelCol = new Color(0.032f, 0.048f, 0.072f, 0.88f * a);
+            var rimCol = new Color(1f, 0.95f, 0.84f, 0.22f * a);
+            var screen = Hud.Layer("talk");
+            screen.Block(box.x, box.y + 2f, box.width, box.height, radius, shadowCol);
+            screen.Block(box.x, box.y, box.width, box.height, radius, panelCol);
+            screen.Block(box.x, box.y, box.width, box.height, radius, rimCol, null, 1f);
 
             if (talk16TailTex != null && hy >= box.yMax - 2f && hy <= box.yMax + 96f && hx >= box.xMin + radius + 4f && hx <= box.xMax - radius - 4f)
             {
@@ -1011,14 +982,11 @@ namespace Amherst
                 var tailRect = new Rect(tx, box.yMax - 1f, tw, tailH);
                 if (tailRect.yMax <= H - 40f && !Talk16AnyOverlap(tailRect, keepCount, 0f))
                 {
-                    GUI.DrawTexture(tailRect, talk16TailTex, ScaleMode.StretchToFill, true, 0f, panelCol, Vector4.zero, Vector4.zero);
+                    screen.Block(tailRect.x, tailRect.y, tailRect.width, tailRect.height, 0f, panelCol, talk16TailTex);
                 }
             }
 
-            talk16Style.normal.textColor = new Color(1f, 0.96f, 0.86f, a);
-            GUI.Label(box, talk16Content, talk16Style);
-
-            GUI.matrix = prevMatrix;
+            screen.Word(talk16ActiveWrapped, box.x, box.y, box.width, box.height, fontSize, new Color(1f, 0.96f, 0.86f, a), null, TextAnchor.MiddleCenter);
 
             LastDrawnFrame = Time.frameCount;
             LastDrawnRect = box;

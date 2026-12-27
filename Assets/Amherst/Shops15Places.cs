@@ -104,7 +104,6 @@ namespace Amherst
         };
 
         internal static readonly int[] LookPrice={18,22,16,28,14,20};
-        internal static readonly string[] LookName={"Hair tint","Coat tint","Trouser tint","Cloth tint","Band","Pin"};
 
         internal static readonly int RepairPrice=85,ResprayPrice=140,GlassPrice=45,WheelPrice=35;
 

@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using UnityEngine;
 using static Amherst.WorldData;
 
@@ -56,3 +57,4 @@ namespace Amherst
         }
     }
 }
+#endif
