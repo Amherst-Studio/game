@@ -123,7 +123,7 @@ namespace Amherst
             factions28NetTokens=new float[4],factions28NetTokensAt=new float[4],factions28NetToldAt=new float[4];
         readonly int[] factions28NetBits=new int[4],factions28NetHealth=new int[4],factions28NetGen=new int[4];
         readonly bool[] factions28NetSeen=new bool[4];
-        // game days: paid, visited, and the day somebody was killed. P1 saves the host's column 0.
+        // game days: paid, visited, and the day somebody was killed. The rules save the host's column 0.
         readonly int[,] factions28NetPaid=new int[2,4],factions28NetVisit=new int[2,4],factions28NetBlood=new int[2,4];
         bool factions28NetClient,factions28NetShut,factions28NetJumped,factions28NetWalking;
 #if AMHERST_TESTS
@@ -201,7 +201,7 @@ namespace Amherst
         // Metres to the nearest edge from inside; negative outside.
         float Factions28NetDepth(Vector2 p,int y){
             var rel=p-factions28FightCentre[y];
-            return Mathf.Min(24-Mathf.Abs(Vector2.Dot(rel,factions28FightU[y])),20-Mathf.Abs(Vector2.Dot(rel,factions28FightV[y])));
+            return Mathf.Min(24-Mathf.Abs(rel.x),20-Mathf.Abs(rel.y));
         }
         void Factions28NetOwn(int p,float now){
             var w=factions28Who[p];
@@ -274,7 +274,6 @@ namespace Amherst
             mood.warner=-1;mood.blood=mood.theyBegan=false;mood.exit=default;mood.reason=0;
         }
         // A guest has gone: their fight is over and their grudge with it.
-        // The rules have more of theirs to forget (Factions28Forget): the joiner calls it here.
         void Factions28Left(int who){
             if(Factions28NetOff||coop16Client||who<1||who>3)return;
             try{
@@ -400,8 +399,6 @@ namespace Amherst
             }catch(System.Exception e){Factions28Fault(e);}
         }
         // Host. -1: no. Otherwise what it costs (0 for a greeting or an insult).
-        // The rules hold the same book (Factions28Visit, Factions28Cost, Factions28Pay, saved there):
-        // the joiner calls those for what 0 and 2 and drops factions28NetPaid, Visit and Blood.
         int Factions28NetAnswerTo(int who,int what,int yard,int cash){
             var w=factions28Who[who];
             if(!w.here||w.down)return -1;

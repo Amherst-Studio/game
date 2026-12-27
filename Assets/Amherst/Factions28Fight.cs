@@ -63,11 +63,10 @@ namespace Amherst
         static bool Factions28FightGun(int member)=>member==2||member==8;
 
         Vector2 Factions28FightAt(int y,Vector2 ab)=>factions28FightCentre[y]+factions28FightU[y]*ab.x+factions28FightV[y]*ab.y;
-        // Metres outside the rectangle; 0 inside.
+        // Metres outside the trespass rectangle, 48 x 40 square to the map (as the rules have it); 0 inside.
         float Factions28FightOutside(Vector2 p,int y){
             var rel=p-factions28FightCentre[y];
-            float a=Mathf.Max(0,Mathf.Abs(Vector2.Dot(rel,factions28FightU[y]))-24);
-            float b=Mathf.Max(0,Mathf.Abs(Vector2.Dot(rel,factions28FightV[y]))-20);
+            float a=Mathf.Max(0,Mathf.Abs(rel.x)-24),b=Mathf.Max(0,Mathf.Abs(rel.y)-20);
             return Mathf.Sqrt(a*a+b*b);
         }
 
@@ -389,6 +388,7 @@ namespace Amherst
             if(m.health<=0&&!m.outOfFight)m.health=Factions28Brawl.Full;
             // Read before the provocation: they began it only if their warnings ran out.
             bool self=mood.theyBegan&&!m.outOfFight;
+            bool first=!y.on&&!mood.theyBegan;
             Factions28Provoke(m.yard,who,true,3);
             factions28FightStruckAt[who]=now;
             y.dirty=true;y.struckAt=now;s.hurtAt=now;s.stagger=Factions28Brawl.Stagger;m.hurt++;
@@ -413,7 +413,7 @@ namespace Amherst
                 else if(!m.outOfFight&&Factions28Brawl.Surrenders(m.health,Valley.Hash01(member*131+y.serial,977))){
                     m.outOfFight=true;m.role=Faction28Role.None;m.arm=Faction28Arm.None;m.pose=Life21Pose.HandsUp;s.wind=0;
                     Factions28FightSay(member,"beaten");
-                }else Factions28FightSay(member,"hurt");
+                }else Factions28FightSay(member,first?"struck":"hurt");
             }
             if(self)return;
             if(dies)Factions28FightCrime(who,Guns27KillWeight,Guns27FolkStars);
@@ -456,7 +456,7 @@ namespace Amherst
             Factions28Knocked(member,who,true);
             Factions28FightDrop(member,who);
         }
-        // Once per member and game day. The rules keep and save the same (Factions28Loot): the joiner calls that.
+        // Once per member and game day. The rules save it (Factions28Days).
         bool Factions28FightFirstLoot(int member){
             if(factions28FightLootDay!=missions13Day){factions28FightLootDay=missions13Day;factions28FightLoot=0;}
             if((factions28FightLoot&1<<member)!=0)return false;
@@ -553,6 +553,8 @@ namespace Amherst
                 if(!factions28FightKnocked[p]){factions28FightFelled[yard*4+p]=false;}
                 else if(!factions28FightFelled[yard*4+p]&&Factions28FightHot(yard,p)){
                     factions28FightFelled[yard*4+p]=true;
+                    int speaker=Factions28FightSpeaker(yard);
+                    if(speaker>=0)Factions28Say(speaker,"won");
                     Factions28FightOver(yard,p,true);
                 }
                 if(Factions28FightHot(yard,p)){
@@ -584,6 +586,8 @@ namespace Amherst
             if(joined>0&&outOf>=Factions28Brawl.Breaks(joined)){
                 // They give it up: back first, then the rules hear that it is over (and leave them be meanwhile).
                 y.back=5;y.brokeAt=now;
+                int speaker=Factions28FightSpeaker(yard);
+                if(speaker>=0)Factions28Say(speaker,"beaten");
                 for(int k=0;k<6;k++)factions28Fighters[first+k].wind=0;
                 return;
             }
@@ -876,9 +880,8 @@ namespace Amherst
             if(!coop16On||p<=0)return;
             var w=Coop16Begin16(C16Hurt);w.F32(raw);coop16.Send(p,w.Data,w.Length,true);
         }
-        // Police come to a gunfight: everybody walks, and the yard is shut for ten minutes of play.
-        // The rules close a yard themselves (Factions28Scatter): the joiner calls that and drops
-        // factions28FightClosed and Factions28FightLeaves.
+        // Police come to a gunfight: everybody walks, and the yard is shut for ten minutes of play
+        // (the rules ask factions28FightClosed through Factions28Broken).
         void Factions28FightScatter(int yard){
             var y=factions28Brawls[yard];
             factions28FightClosed[yard]=600;
