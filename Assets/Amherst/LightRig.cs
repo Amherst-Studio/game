@@ -25,7 +25,7 @@ namespace Amherst
         public float ClearExposure=1.3f;
         public float GreyExposure=.75f,RainExposure=.5f,NightExposure=.06f;
         [Header("Height of the sun in degrees at which Night begins and is complete")]
-        public float NightFrom=22,NightFull=8;
+        public float NightFrom=22,NightFull=2;
 
         const float MoonUp=-2.5f;                       // sun and moon change places here, when both are dark
         static readonly int Exposure=Shader.PropertyToID("_Exposure");

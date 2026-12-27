@@ -4,26 +4,27 @@
 
 float4 _PlantWind, _AmherstLeafCut;
 float _DisableNearFade, _TreeSway;
+// _Tree of the material: 0 sways as _Flora says, 1 a Trees18 tree (leaves and wood), -1 a tree that lies on the ground (stays still).
 
 // A gentle sway without any branch data in the models: everything follows from the place in the tree.
 //   trunk   the whole tree leans with the wind, more with height, each tree in its own time
 //   boughs  parts far from the trunk rise and fall in slow waves
 //   leaves  a small flutter on top
-// Wood and leaves of the new trees (_Flora) share the first two, so no leaf leaves its branch, and shadows and
-// depth use the same function. The old trees' wood is on another shader and stands still: they only flutter.
+// Wood and leaves of the trees (_Flora, _Tree) share the first two, so no leaf leaves its branch, and shadows and
+// depth use the same function. A tree that has been knocked over (_Tree -1) stands still.
 void PlantPosition_float(float3 positionOS, float leaf, out float3 result)
 {
     float3 world = TransformObjectToWorld(positionOS);
-    if (_TreeSway > 0)
+    if (_TreeSway > 0 && _Tree > -.5)
     {
         float3 root = TransformObjectToWorld(float3(0,0,0)), off = world - root;
         float height = max(0, off.y), wind = min(length(_PlantWind.xy), 4.), t = _Time.y;
         float2 dir = _PlantWind.xy / max(length(_PlantWind.xy), .01);
         float3 move = 0;
-        if (_Flora > .5)
+        if (_Flora > .5 || _Tree > .5)
         {
             float own = dot(root.xz, float2(.31,.23));
-            float lean = wind * (.006 + .008 * _PlantWind.z) * height * height / (height + 6.);
+            float lean = wind * (.006 + .008 * _PlantWind.z) * height * height / (height + 12.);
             move.xz = lean * (dir * (.4 + .6 * sin(t * 1.1 + own)) + float2(-dir.y,dir.x) * .35 * sin(t * .83 + own * 1.7));
             float bough = wind * (.004 + .005 * _PlantWind.z) * length(off.xz) * saturate(height * .5);
             float wave = t * 1.9 + own * 2. + dot(off, float3(.9,.55,.8));
@@ -89,5 +90,25 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
         through = inside * (sun.color * towards * sun.shadowAttenuation * sun.distanceAttenuation + .25 * SampleSH(n));
     }
 #endif
+}
+
+// The wood of the Trees18 trees (WoodLit.shadergraph, which moves with PlantPosition above): the picture of URP's Lit with a
+// base map and a normal map, never dissolved near the lens. The arguments are those of PlantSurface, so that both graphs
+// have the same node; only the textures, the scale and the gloss are used.
+void WoodSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 bitangentWS,
+    float4 uv, float4 data, UnityTexture2D atlas, UnityTexture2D bump, float4 tint,
+    float scale, float gloss, float cutoff, float transmission, float flora,
+    float4 ceiling, float4 band, float lift,
+    out float3 albedo, out float3 n, out float smoothness, out float alpha,
+    out float threshold, out float3 through, out float3 specular)
+{
+    albedo = (SAMPLE_TEXTURE2D(atlas.tex, atlas.samplerstate, uv.xy) * tint).rgb;
+    float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
+    n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + SafeNormalize(normalWS) * ts.z);
+    smoothness = gloss;
+    alpha = 1;
+    threshold = 0;
+    through = 0;
+    specular = .04;
 }
 #endif

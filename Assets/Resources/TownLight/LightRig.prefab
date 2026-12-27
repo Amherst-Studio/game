@@ -117,7 +117,7 @@ MonoBehaviour:
   RainExposure: 0.5
   NightExposure: 0.06
   NightFrom: 22
-  NightFull: 8
+  NightFull: 2
 --- !u!1 &2009032914415162823
 GameObject:
   m_ObjectHideFlags: 0

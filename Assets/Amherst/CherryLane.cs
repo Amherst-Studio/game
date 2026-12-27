@@ -8,7 +8,6 @@ namespace Amherst {
         static readonly Vector2 LoopCenter=new Vector2(681.45f,-1073.5f);
         static bool InsideIsland(Vector2 p)=>(p-LoopCenter).sqrMagnitude<30.5f*30.5f;
         float[][] loopTrees,driveCars,gardens,orchard;
-        Texture2D yardSurface;
         byte[] yardBeds;
         float[][] yardTrees;
         WorldData.Footprint[] yardRails,platforms;
@@ -92,11 +91,7 @@ namespace Amherst {
             driveCars=data["cars"].ToObject<float[][]>();
             Resources.UnloadAsset(file);
             file=Resources.Load<TextAsset>("YardSurface");
-            yardSurface=new Texture2D(864,768,TextureFormat.RGBA32,false,true){
-                wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
-            };
-            yardBeds=HearthYard(file.bytes);yardSurface.LoadRawTextureData(yardBeds);yardSurface.Apply(false,true);
-            groundMix.SetTexture("_Yard",yardSurface);
+            yardBeds=HearthYard(file.bytes);
             Resources.UnloadAsset(file);
         }
         void PlantGreen(Block b){
