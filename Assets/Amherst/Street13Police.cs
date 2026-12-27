@@ -242,7 +242,8 @@ namespace Amherst
         }
         void Street13Plan(Street13Cop c){
             c.repath=2.5f+Valley.Hash01(++street13Serial,619);
-            c.route=data.Route(c.map,data.Pin(c.goal,"Street13"));
+            c.route=c==rage27Pilot?data.Route(c.map,data.Pin(c.goal,"Street13",rage27Route.pin),null,rage27Route):
+                data.Route(c.map,data.Pin(c.goal,"Street13"));
             c.next=0;
         }
         void Street13Place(Street13Cop c){
@@ -254,12 +255,14 @@ namespace Amherst
             if(c.go.activeSelf!=close)c.go.SetActive(close);
             if(close){c.body.position=c.at;c.body.rotation=c.turn;}
         }
-        void Street13Drive(Street13Cop c,int index,float dt,ref bool planned){
+        void Street13Drive(Street13Cop c,int index,float dt,ref bool planned,Neighbor pursuer=null){
+            bool civilian=pursuer!=null;
             c.rammed-=dt;
             // Knocked loose: the body has it until it is back on its wheels (Collide16.cs).
-            if(Collide16Down(index))return;
-            float d=(player-c.map).magnitude;
-            if(street13Searching){
+            if(!civilian&&Collide16Down(index))return;
+            float d=((civilian?Rage27Target:player)-c.map).magnitude;
+            if(civilian)c.goal=rage27SeenAt;
+            else if(street13Searching){
                 // Looking: to where they were last seen, then round about it.
                 if((c.goal-c.map).sqrMagnitude<20*20||(c.goal-street13LastSeen).sqrMagnitude>150*150){
                     int serial=++street13Serial;
@@ -270,9 +273,9 @@ namespace Amherst
             c.repath-=dt;
             if(c.repath<=0&&!planned){planned=true;Street13Plan(c);}
             while(c.route!=null&&c.next<c.route.Count&&(c.route[c.next]-c.map).sqrMagnitude<5*5)c.next++;
-            bool direct=!street13Searching&&d<(c.route==null||c.next>=c.route.Count?60:28)&&Street13Line(c.map,player);
-            bool ram=direct&&!Feet13&&street13Stars>=3;
-            var target=direct?player:c.route!=null&&c.next<c.route.Count?c.route[c.next]:c.goal;
+            bool direct=civilian?rage27Sight&&d<Rage27Open:!street13Searching&&d<(c.route==null||c.next>=c.route.Count?60:28)&&Street13Line(c.map,player);
+            bool ram=!civilian&&direct&&!Feet13&&street13Stars>=3;
+            var target=direct?(civilian?Rage27Target:player):c.route!=null&&c.next<c.route.Count?c.route[c.next]:c.goal;
             var ahead=Direction(heading);
             if(ram&&d>7){
                 // Each takes a side, so that together they close the way.
@@ -282,7 +285,8 @@ namespace Amherst
             float want=Street13CopSpeed+Street13CopSpeedPerStar*street13Stars;
             if(street13Searching)want*=.6f;
             else if(direct&&!ram)want=Mathf.Min(want,Mathf.Max(0,(d-(Feet13?11:9))*.9f));
-            if(c.sent)want=0;
+            if(civilian)want=Rage27Speed(pursuer,d,direct,ref target);
+            else if(c.sent)want=0;
             else if(Collide16Live&&want>0)Collide16Steer(index,c.map,c.forward,c.speed,Collide16CopLength,Collide16CopWidth,false,20,ref want,ref target);
             var to=target-c.map;
             float facing=Heading(c.forward),turn=to.sqrMagnitude>.04f?Angle(facing,Heading(to)):0;
@@ -290,6 +294,10 @@ namespace Amherst
             c.speed=Mathf.MoveTowards(c.speed,want,(want<c.speed?24:9)*dt);
             if(c.speed>.3f){float rate=Mathf.Lerp(3.6f,1.8f,c.speed/28)*dt;facing+=Mathf.Clamp(turn,-rate,rate);}
             c.forward=Direction(facing);
+            if(civilian){
+                Rage27Advance(pursuer,dt);
+                return;
+            }
             // Not through each other.
             foreach(var o in street13Cops){
                 if(Collide16Live||o==c||!o.on)continue;

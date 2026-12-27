@@ -177,8 +177,8 @@ namespace Amherst
                 if(!f.alive)continue;
                 float d=(f.map-map).sqrMagnitude;
                 if(ring==0?d>=45*45:d<45*45||d>Coop16FolkReach*Coop16FolkReach)continue;
-                w.Byte(i);w.U16(f.id&0xffff);w.Byte(f.rig);w.Byte(f.look);w.Byte((int)f.state);w.Byte((int)f.act);
-                w.Byte((f.jogger?1:0)|(f.rag!=null?2:0)|Life21Bits(f));
+                w.Byte(i);w.U16(f.id&0xffff);w.Byte(f.rig);w.Byte(f.look);w.Byte((int)f.state|(Rage27Pursuer(f.id)?Rage27Remote:0));w.Byte((int)f.act);
+                w.Byte((f.jogger?1:0)|(f.rag!=null?2:0)|Rage27Pose(f.id,Life21Bits(f)));
                 w.Fixed32(f.map.x,100);w.Fixed32(f.map.y,100);
                 w.Fixed16(Coop16Wrap(f.heading),10000);
                 w.Byte((int)(Mathf.Clamp01(f.pace)*255));w.Byte((int)(Mathf.Repeat(f.phase,1)*255));
@@ -326,6 +326,7 @@ namespace Amherst
         void Coop16HearFolk(Net16Reader r){
             int stamp=r.I32();bool local=r.Bool();int n=r.Byte();
             if(n>Coop16FolkMost){r.Ok=false;return;}
+            int pursuer=-1;
             double now=Coop16Now;
             for(int i=0;i<FolkCapacity;i++)coop16Folk[i].on=false;
             for(int k=0;k<n&&r.Ok;k++){
@@ -333,6 +334,7 @@ namespace Amherst
                 var p=new Coop16Person{on=true,id=r.U16(),rig=r.Byte(),look=r.Byte(),state=r.Byte(),act=r.Byte(),flags=r.Byte()};
                 p.map=new Vector2(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
                 p.heading=r.Fixed16(10000);p.pace=r.Byte()/255f;p.phase=r.Byte()/255f;p.scale=r.Byte()*.01f;p.wide=r.Byte()*.01f;
+                if((p.state&Rage27Remote)!=0){pursuer=p.id;p.state&=~Rage27Remote;}
                 p.lift=r.Fixed16(100);p.wear=r.U16();p.coat=r.Byte();p.trim=r.Byte();
                 if(!r.Ok||slot>=FolkCapacity||p.rig>=FolkLooks.Rigs||p.look>=FolkLooks.PerRig||p.state>(int)FolkState.Sitting||
                    p.act>(int)Doing.Bus){r.Ok=false;return;}
@@ -340,7 +342,7 @@ namespace Amherst
                 coop16FolkTracks[slot].Add(stamp,now,new Vector3(p.map.x,p.lift,p.map.y),p.heading);
             }
             if(!r.Ok)return;
-            coop16FolkHeard=true;coop16FolkLocal=local;coop16FolkLast=now;
+            rage27Mirror=pursuer;coop16FolkHeard=true;coop16FolkLocal=local;coop16FolkLast=now;
         }
         // In place of the guest's own crowd. False: run the ordinary one.
         bool Coop16MirrorFolk(float dt){

@@ -5,6 +5,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        const float Life21CrashQuarrel=.5f,Life21CrashShove=.3f,Life21CrashFight=.5f;
+        const float Life21OtherShove=.38f,Life21OtherFightAt=.6f;
         enum Life21Beat:byte { Meet, Words, Cool, Shove, Square, Fight, End, Watch }
         enum Life21Ending:byte { Fall=0, Run=1, Yield=2, Separate=3, Natural=4 }
         struct Life21Role {
@@ -223,11 +225,11 @@ namespace Amherst
         void Life21Words(ref Life21Scene s,Folk a,Folk b){
             if(s.time>=20||s.time>=s.next&&s.turn>=s.turns){
                 float choice=Life21Random(351);
-                if(!s.forced&&choice<.38f||Life21OtherFight(s.mark)||!Life21Physical(a,b)||
+                if(!s.forced&&choice<(s.Driver?Life21CrashShove:Life21OtherShove)||Life21OtherFight(s.mark)||!Life21Physical(a,b)||
                     (a.map-b.map).sqrMagnitude>2.56f){
                     Life21Cool(ref s,a,b);return;
                 }
-                s.physical=true;s.fight=s.forced||choice>=.6f&&s.cause!="campus";
+                s.physical=true;s.fight=s.forced||choice>=(s.Driver?Life21CrashFight:Life21OtherFightAt)&&s.cause!="campus";
                 Life21ChangeBeat(ref s,Life21Beat.Shove);
                 Life21Pose_(s.a.actor,Life21Pose.Shove);Life21Pose_(s.b.actor,Life21Pose.Listen);
                 a.life21Target=b;a.life21TargetId=b.id;
