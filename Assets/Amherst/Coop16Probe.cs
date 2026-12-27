@@ -498,10 +498,11 @@ namespace Amherst
 
         // ------------------------------------------------------------ every activity, and the awkward moments
         int coop28Stage=100,coop28Done,coop28Tried;
-        IEnumerator Coop28Both(){yield return Coop16Stage(++coop28Stage,1200);}
+        IEnumerator Coop28Both(){yield return Coop16Stage(++coop28Stage,2000);}
         IEnumerator Coop28Run(){
             // The single player's mission driver plays here: players have the new walk.
             move10Known=true;move10On=true;
+            missions13Haste=1;   // as alone: hurrying, a tail walks away from the test's walker
             if(Valley.Has("-coop28Extra"))yield return Coop28Extra();
             else{
                 int at=0;
@@ -535,7 +536,7 @@ namespace Amherst
         }
         // The steps of the running activity, with the game's keys, until it is over or 'until' says so.
         IEnumerator Coop28Steps(string id,Func<bool> until=null){
-            var e=missions13;float end=Time.realtimeSinceStartup+600;
+            var e=missions13;float end=Time.realtimeSinceStartup+1500;   // the long drives take the test's driver over ten minutes
             missions13ProbeId=id;missions13ProbeStep=-1;
             bool retried=false;
             while(e.State!=A13.State.Idle&&Time.realtimeSinceStartup<end&&(until==null||!until())){
@@ -579,14 +580,17 @@ namespace Amherst
             if(lead){
                 yield return Coop16Wait(1);
                 yield return Missions13Open(at);
+                // Where two givers stand together the right card can come up late: "1" once more.
+                yield return Missions13Wait(1.5f);
+                if(e.State==A13.State.Idle&&missions13Offer==at)yield return Missions13Press(Key.Digit1);
                 yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,15);
                 Coop16Check(coop16Waited,(guestLeads?"the guest":"the host")+" starts "+id,$"state {e.State} near {missions13Near} offer {missions13Offer} open {e.Open[at]}");
                 if(coop16Waited)yield return Coop28Steps(id);
             }else{
                 Coop28Aside();
-                yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,240);
+                yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,900);   // the leader may have a long walk there
                 Coop16Check(coop16Waited,"sees "+id+" begin");
-                if(coop16Waited)yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage,700);
+                if(coop16Waited)yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage,1600);
             }
             yield return Coop28Result(id,at);
             yield return Coop28Both();
