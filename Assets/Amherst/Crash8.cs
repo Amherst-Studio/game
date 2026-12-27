@@ -53,7 +53,6 @@ namespace Amherst
             chassis.maxAngularVelocity=9;
             var driver=new GameObject("Crash8 effects").AddComponent<Crash8Driver>();
             driver.game=this;
-            Crash8FxBuild();
             crash8Touring=!touring;
             Crash8Shape();
             Physics.SyncTransforms();
