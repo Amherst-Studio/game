@@ -61,13 +61,11 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
     float3 p = world - GetCameraPositionWS();
     float4 screen = ComputeScreenPos(TransformWorldToHClip(world));
     float noise = InterleavedGradientNoise(floor(screen.xy / max(screen.w,.0001) * _ScreenParams.xy), 0);
-    // As in Unity's SpeedTree shaders: the leaves' own relief, the crown's depth from the vertex colour, and a slight
-    // difference from plant to plant.
+    // As in Unity's SpeedTree shaders: the leaves' own relief and the crown's depth from the vertex colour.
+    // The colour is the picture's own: nothing here tints a leaf.
     float3 ts = UnpackNormalScale(SAMPLE_TEXTURE2D(bump.tex,bump.samplerstate,uv.xy),scale);
     n = SafeNormalize(tangentWS * ts.x + bitangentWS * ts.y + n * ts.z);
-    float2 at = floor(TransformObjectToWorld(float3(0,0,0)).xz * 4.);
-    float own = frac(sin(dot(at,float2(12.9898,78.233))) * 43758.5453);
-    albedo *= lerp(1., data.r, .6) * lerp(float3(.90,.93,.92),float3(1.08,1.04,1.0),own);
+    albedo *= lerp(1., data.r, .6);
 #if !defined(SHADERGRAPH_PREVIEW) && (SHADERPASS != SHADERPASS_SHADOWCASTER) && (SHADERPASS != SHADERPASS_META)
     if (_DisableNearFade < .5)
     {
@@ -85,7 +83,7 @@ void PlantSurface_float(float3 world, float3 normalWS, float3 tangentWS, float3 
     if (transmission > 0)
     {
         Light sun = GetMainLight(TransformWorldToShadowCoord(world));
-        float3 inside = transmission * albedo * float3(1.2,1.15,.7);
+        float3 inside = transmission * albedo;
         float towards = D_GGX(saturate(dot(sun.direction,SafeNormalize(p))), .7 - gloss * .5);
         through = inside * (sun.color * towards * sun.shadowAttenuation * sun.distanceAttenuation + .25 * SampleSH(n));
     }

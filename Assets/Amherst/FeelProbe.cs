@@ -132,7 +132,7 @@ namespace Amherst {
             mute=true;
             bool hud=Valley.Has("-shotHud");
             if(!hud&&auditTarget==null){
-                auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+                auditTarget=TestPicture(1920,1080);
                 lens.targetTexture=auditTarget;
             }
             clearDay=true;weather=0;rain=0;LightingPreset();
