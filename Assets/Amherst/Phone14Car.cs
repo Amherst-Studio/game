@@ -586,7 +586,7 @@ namespace Amherst
             float stuckGap=-1;                 // to one ahead that has stood longer than any light
             for(int j=0;j<traffic.Count;j++){
                 var other=traffic[j];
-                if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past)continue;
+                if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Life21Beside(car,other)||Rounds22(car,other))continue;
                 float facing=Vector2.Dot(dir,other.forward);
                 float gap=Ahead14(car,other.lane,at,Mathf.Abs(facing)>.8f?1.9f:2.3f);
                 if(gap<.05f||facing<.5f&&(gap>14||block14>8))continue;
@@ -679,6 +679,9 @@ namespace Amherst
                     meters=car.speed=0;car.braking=true;halt14="parked car";}
             }
             if(Crash8On&&meters>0){meters=Crash8Limit(car,meters);if(meters<=0)halt14="crash limit";}
+            // Pulled up too close to a wreck to get its nose out round it: back, and come at it again.
+            if(halt14=="crash limit"&&car.crash8Past!=0&&block14>3&&retreat14<=0&&Mathf.Abs(car.crash8Want-car.crash8Swerve)>.1f)
+                retreat14=Mathf.Abs(car.crash8Want-car.crash8Swerve)/.7f+.5f;
             // Body against body in a crossing, and neither can go: a few metres back lets the other one out. Twice in one place.
             if(Mathf.Abs(s14-backAt14)>12)backs14=0;
             if(beside!=null&&beside.speed<.1f&&block14>5&&face14==0&&retreat14<=0&&backs14<2){
@@ -719,7 +722,7 @@ namespace Amherst
             // Halted against a parked car after all: back a few metres and lay the line again, twice. After that the
             // count of standing still finds another way (Blocked14), at its own spacing.
             if(halt14=="parked car")parked14+=dt;else if(car.speed>1)parked14=0;
-            if(parked14>5&&retreat14<=0&&!replanning14&&!stand14){
+            if(parked14>5&&retreat14<=0&&!replanning14&&!stand14&&car.crash8Swerve==0){   // a line laid from a swerving car would swerve twice
                 parked14=0;
                 if((car.lane-parkedAt14).sqrMagnitude>12*12){parkedAt14=car.lane;parkedTries14=0;}
                 if(testing)Debug.Log(FormattableString.Invariant($"AMHERST phone14 parked car in the way at {car.lane.x:F1},{car.lane.y:F1} on {car.road.name}, try {parkedTries14+1}")+Near14(car));

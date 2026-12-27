@@ -1435,7 +1435,7 @@ namespace Amherst
             if(material!=null)box.GetComponent<MeshRenderer>().sharedMaterial=material;
         }
 
-        string HintText()=>Pad16.UsingPad?"Take its picture (LB wheel: Postcard), or stand still and say nothing."
+        string HintText()=>Pad16.UsingPad?Pad16Sense.Words("Take its picture (LB wheel: Postcard), or stand still and say nothing.")
             :"Take its picture ("+Actions.Label(Cmd.Postcard,"P")+"), or stand still and say nothing.";
 
         // Where the caption's top edge goes: under the mission card's line at the top, or at the bottom when

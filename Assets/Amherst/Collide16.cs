@@ -26,7 +26,7 @@ namespace Amherst
         readonly int[] collide16Head=new int[Collide16Buckets];
         readonly int[] collide16Found=new int[Collide16Most];
         // Movers: police cars 0..5, race opponents 6..8, the cars of the live races 9..14 (Live23Cars.cs).
-        readonly int[] collide16Slot=new int[Collide16Movers],collide16PassKey=new int[Collide16Movers],collide16PassSide=new int[Collide16Movers];
+        readonly int[] collide16Slot=new int[Collide16Movers],collide16PassKey=new int[Collide16Movers+1],collide16PassSide=new int[Collide16Movers+1];
         readonly float[] collide16Still=new float[Collide16Movers],collide16Age=new float[Collide16Movers],
             collide16Jam=new float[Collide16Movers],collide16Back=new float[Collide16Movers],collide16Stall=new float[Collide16Movers];
         // A rival that gets nowhere: the side it tries now (0 while it gets on), and the traffic car last in its way.
@@ -179,11 +179,11 @@ namespace Amherst
             var right=new Vector2(-dir.y,dir.x);
             float look=4+Mathf.Max(pace,5)*1.7f;
             int n=Collide16Near(map,Mathf.Min(80,look+30));
-            int blocker=-1,own=10+m;
+            int blocker=-1,own=m==Collide16Movers?1000+rage27Uid:10+m;
             float nearest=float.PositiveInfinity,atSide=0,need=0,gapAt=0,lead=0;
             for(int k=0;k<n;k++){
                 ref var e=ref collide16List[collide16Found[k]];
-                if(e.key==own||e.deck!=null||!minds&&Collide16Quarry(in e))continue;
+                if(e.key==own||e.deck!=null||!minds&&Collide16Quarry(in e,own))continue;
                 var rel=e.map-map;
                 float along=Vector2.Dot(rel,dir),side=Vector2.Dot(rel,right);
                 float c=Mathf.Abs(Vector2.Dot(e.forward,dir)),s=Mathf.Abs(Vector2.Dot(e.forward,right));
@@ -222,11 +222,14 @@ namespace Amherst
             collide16Spent+=Stopwatch.GetTimestamp()-began;
         }
         // Whom the police are after: this player, or in a session the guest they are chasing now.
-        bool Collide16Quarry(in Collide16V e)=>coop16PoliceFor>0?e.key==300+coop16PoliceFor:e.kind==Collide16IsPlayer;
+        bool Collide16Quarry(in Collide16V e,int own){
+            int peer=own==1000+rage27Uid?rage27Peer:coop16PoliceFor;
+            return peer>0?e.key==300+peer:e.kind==Collide16IsPlayer;
+        }
         bool Collide16Free(int own,int skip,Vector2 map,Vector2 dir,Vector2 right,float lateral,float ahead,float length,float width,bool minds,int n){
             for(int k=0;k<n;k++){
                 ref var e=ref collide16List[collide16Found[k]];
-                if(e.key==own||e.key==skip||e.deck!=null||!minds&&Collide16Quarry(in e))continue;
+                if(e.key==own||e.key==skip||e.deck!=null||!minds&&Collide16Quarry(in e,own))continue;
                 var rel=e.map-map;
                 float along=Vector2.Dot(rel,dir);
                 float c=Mathf.Abs(Vector2.Dot(e.forward,dir)),s=Mathf.Abs(Vector2.Dot(e.forward,right));
@@ -561,6 +564,9 @@ namespace Amherst
                     // Each pair once; traffic is laid out clear of the kerbside cars.
                     if(j==i||both&&j<i||a.deck!=b.deck||a.kind==Collide16IsTraffic&&b.kind==Collide16IsParked)continue;
                     float gap=BoxGap(a.map,a.forward,a.length,a.width,b.map,b.forward,b.length,b.width,out var normal);
+                    if(a.kind==Collide16IsTraffic&&gap<=Rage27Contact&&
+                        (b.kind==Collide16IsPlayer||b.kind==Collide16IsOther&&b.index>0))
+                        Rage27Hit(a.car,Vector2.Dot(a.velocity-b.velocity,normal),Vector2.Dot(b.velocity,-normal),b.index);
                     if(gap>-.07f)continue;
                     if(a.kind==Collide16IsTraffic&&b.kind==Collide16IsTraffic&&gap<-.25f&&Vector2.Dot(a.velocity-b.velocity,normal)>Collide16Hard
                             &&a.car.crash8==0&&b.car.crash8==0){

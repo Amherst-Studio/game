@@ -203,7 +203,7 @@ namespace Amherst {
                 near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
-            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null){
+            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0){
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
@@ -242,8 +242,11 @@ namespace Amherst {
                     var center=new Vector3(right?size.track:-size.track,size.radius,wheel<2?-size.front:-size.back);
                     var spin=right?rotation:rotation*Quaternion.Euler(0,180,0);
                     var turned=right?before:before*Quaternion.Euler(0,180,0);
-                    q.tires.Add(new Car10Pose{objectToWorld=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one),
-                        prevObjectToWorld=was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one)});
+                    var tire=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one);
+                    // A slashed tire (wheels here run right, left: the other way round from the bits) is squat and bulging.
+                    if((flat&(1<<(wheel^1)))!=0)tire=pose*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(1.3f,.72f,1.08f))*Matrix4x4.Rotate(spin);
+                    q.tires.Add(new Car10Pose{objectToWorld=tire,
+                        prevObjectToWorld=moving?was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one):tire});
                 }
             }
             void Render(List<Matrix4x4> batch,Material material,Mesh mesh,bool shadows,int part=0){
@@ -298,6 +301,7 @@ namespace Amherst {
             public bool braking,parked,own;      // own: draws itself (Phone14Model.cs)
             public float travel;
             public Mesh dent;
+            public byte flat;             // slashed tires: bit 0 front left, 1 front right, 2 and 3 behind (Knife20.cs)
         }
         internal readonly List<PassingCar> passing=new List<PassingCar>(6);
         StreetFleet fleet;
