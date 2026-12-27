@@ -35,7 +35,7 @@ namespace Amherst
         }
         sealed class Faction28Bike { public Vector2 map;public float yaw,fall;public bool fallen; }
 
-        // Factions28Start makes every element. Until then they are null.
+        // Factions28Start makes every element, before any tick. P2 and P3 change the fields and never replace an element.
         readonly Faction28Who[] factions28Who=new Faction28Who[4];            // 0 host, 1-3 guests
         readonly Faction28Mood[,] factions28Mood=new Faction28Mood[2,4];
         readonly Faction28Member[] factions28Members=new Faction28Member[12];
@@ -51,13 +51,25 @@ namespace Amherst
 
         // ------------------------------------------------------------ calls from the game
         partial void Factions28ProbeBegin();
-        void Factions28Start(){}
+        // P1 adds its own work to these three and keeps what is here: the other parts have no other way in.
+        void Factions28Start(){
+            for(int i=0;i<factions28Who.Length;i++)factions28Who[i]=new Faction28Who();
+            for(int y=0;y<factions28Mood.GetLength(0);y++)
+                for(int p=0;p<factions28Mood.GetLength(1);p++)factions28Mood[y,p]=new Faction28Mood();
+            for(int i=0;i<factions28Members.Length;i++)factions28Members[i]=new Faction28Member{index=i,yard=i/6};
+            for(int i=0;i<factions28Bikes.Length;i++)factions28Bikes[i]=new Faction28Bike();
+            Factions28NetStart();Factions28FightStart();Factions28LooksStart();Factions28YardStart();Factions28HudStart();
+        }
         void Factions28Load(Valley.Store s){}
         void Factions28Save(Valley.Store s){}
         void Factions28Tick(float dt){}
         void Factions28Late(float dt){Factions28YardLate(dt);Factions28HudLate(dt);}   // every frame, also paused
-        void Factions28Reset(){}
-        void Factions28Dispose(){}
+        void Factions28Reset(){
+            Factions28NetReset();Factions28FightReset();Factions28LooksReset();Factions28YardReset();Factions28HudReset();
+        }
+        void Factions28Dispose(){
+            Factions28HudDispose();Factions28YardDispose();Factions28LooksDispose();Factions28FightDispose();Factions28NetDispose();
+        }
         bool Factions28Step(Folk f)=>false;                  // true: a member, already placed this frame
         void Factions28Fell(int slot){}                      // Rag10Hit just put this member down
         bool Factions28MayRise(Folk f)=>false;               // their time on the ground is over

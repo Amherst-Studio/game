@@ -5,6 +5,9 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        void Factions28FightStart(){}                                          // during loading
+        void Factions28FightReset(){}                                          // any teleport
+        void Factions28FightDispose(){}
         void Factions28FightTick(float dt){}                                   // yards with a hostile player
         bool Factions28Blow(int slot,Faction28Hit how,Vector2 dir)=>false;     // own fist, bat, knife. true: handled
         bool Factions28Miss(Vector2 dir)=>false;                               // nobody in reach: a bike, or a near miss

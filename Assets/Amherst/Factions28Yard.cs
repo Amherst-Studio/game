@@ -5,6 +5,9 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        void Factions28YardStart(){}                                           // during loading: props, van, bikes
+        void Factions28YardReset(){}                                           // any teleport
+        void Factions28YardDispose(){}                                         // free what Start made
         void Factions28YardLate(float dt){}                                    // props, van, bikes, bats and pistols in hands
         // Puts lasting shapes into 'to' from n on and returns the new count. Asked at every walking step: no garbage.
         // Leave a few places free at the end of 'to': the player's car follows in Move10Gather.
