@@ -11,7 +11,6 @@ namespace Amherst
         VehicleTable tune18=VehicleTables.Coupe;
         int tune18Key=int.MinValue;              // -1 coupe, -2 GT, 0 and up: a street body (Cars18.cs)
         GearSet tune18Gears;
-        static readonly bool tune18Off=Valley.Has("-noride18");
         static VehicleTable[] tune18Street;
         // In the order of Cars18.
         static readonly VehicleTable[] tune18Kind={VehicleTables.Sedan,VehicleTables.Wagon,VehicleTables.Hatchback,VehicleTables.Pickup,
@@ -45,9 +44,15 @@ namespace Amherst
             var b=Body18;
             pelvis=b.Seat+new Vector3(0,.11f,-.04f);wheel=b.Wheel;radius=b.wheelSize;scale=.90f;
         }
+        // Room between the seat and the lining differs a lot from car to car: lean back where it is short, and what is
+        // still missing the figure sits lower. Otherwise the head stands out of the roof.
+        float Lean18=>Mathf.Clamp((.80f-(Body18.roofInside-Body18.Seat.y))*40,0,6);
+        float seatDrop18;
+        static float Over18(CastRig rig,Vector3 origin,Vector3 up,float crown,float roof)=>
+            Mathf.Max(0,Vector3.Dot(rig.head.position-origin,up)+crown-(roof-.03f));
         // Fit the chassis to the car about to be driven. Cheap when nothing changed.
         void Tune18Fit(){
-            int key=street13Other&&!walking&&!tune18Off?street13Type%tune18Kind.Length:touring?-1:-2;
+            int key=street13Other&&!walking?street13Type%tune18Kind.Length:touring?-1:-2;
             if(key==tune18Key||chassis==null)return;
             tune18Key=key;
             var row=tune18=key==-1?VehicleTables.Coupe:key==-2?VehicleTables.Roadster:Tune18Row(key);
@@ -69,7 +74,7 @@ namespace Amherst
         // Middle of a wheel in the model, and how far below its mount it hangs with the car at rest: the
         // mount goes that much higher, so that every car stands on its wheels as it was drawn.
         Vector3 Tune18Hub(int key,int i)=>key>=0?Tune18V(Tune18Row(key).Sockets[i]):touring?sockets[i]:Original(i);
-        float Tune18Hang(int axle)=>tune18Off?.155f:tune18.Travel[axle]*(1-tune18.Rest[axle]);
+        float Tune18Hang(int axle)=>tune18.Travel[axle]*(1-tune18.Rest[axle]);
         void Tune18Weigh(){
             var com=tune18.Com;
             // The player's two cars were tuned standing .155 m under their mounts. Same height above the road.

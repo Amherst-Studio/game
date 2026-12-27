@@ -118,15 +118,14 @@ namespace Amherst
         bool Street13PunchPressed(){
             if(coop16Menu)return false;            // a click in a menu over a running world
             if(testing)return castTaps.Contains(Key.Z);
-            var pad=Gamepad.current;
-            if(Pad16.Punch||pad!=null&&pad.buttonWest.wasPressedThisFrame&&!Valley.Testing)return true;
+            if(Pad16.Punch||Actions.Tap(Cmd.Punch)&&!Valley.Testing)return true;
             var mouse=Mouse.current;
             if(mouse==null)return false;
-            if(mouse.leftButton.wasPressedThisFrame){street13Pressed=true;street13PressAt=Time.unscaledTime;street13PressPoint=mouse.position.ReadValue();}
-            if(!street13Pressed||!mouse.leftButton.wasReleasedThisFrame)return false;
+            if(Actions.Tap(Cmd.Primary)){street13Pressed=true;street13PressAt=Time.unscaledTime;street13PressPoint=Actions.Vector(Cmd.Pointer);}
+            if(!street13Pressed||!Actions.Released(Cmd.Primary))return false;
             street13Pressed=false;
             // A drag turns the view; a click punches.
-            return Time.unscaledTime-street13PressAt<.3f&&(mouse.position.ReadValue()-street13PressPoint).sqrMagnitude<14*14;
+            return Time.unscaledTime-street13PressAt<.3f&&(Actions.Vector(Cmd.Pointer)-street13PressPoint).sqrMagnitude<14*14;
         }
         void Street13FightTick(float dt){
             street13SinceSwing+=dt;

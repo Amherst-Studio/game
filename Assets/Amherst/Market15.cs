@@ -5,14 +5,14 @@ using UnityEngine;
 namespace Amherst
 {
     // Valley exchange: invented companies, game cash only, no network.
-    // Starts itself. Off with -nomarket. Probe: -market15Probe.
+    // Starts itself. Probe: -market15Probe.
     [DefaultExecutionOrder(90)]
     public sealed class Market15Host:MonoBehaviour
     {
         public const int Market15Count=16,Market15Sectors=6,Market15NewsCap=24,Market15HeadlineN=48;
         public const int Market15DayN=288,Market15WeekN=336,Market15MonthN=360;
         public const float Market15Step=10f,Market15Spread=.003f,Market15Fee=.005f;
-        const string Market15SaveKey="amherst.market.v1";
+        internal const string Market15SaveKey="amherst.market.v1";
         const int Market15CatchCap=32;
         static Market15Host market15Live;
 
@@ -142,8 +142,7 @@ namespace Amherst
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Market15Boot(){
             if(market15Live!=null)return;
-            bool probe=Valley.Has("-market15Probe");
-            if(!probe&&Valley.Off("market"))return;
+            bool probe=Valley.Probe("-market15Probe");
             var go=new GameObject("market");
             DontDestroyOnLoad(go);
             market15Live=go.AddComponent<Market15Host>();
@@ -152,7 +151,7 @@ namespace Amherst
 
         void Awake(){
             Market15ResetBook(Valley.Testing?1u:Market15FreshSeed());
-            if(!Valley.Testing)Market15Load();
+            Market15Load();
         }
 
         void OnDestroy(){
@@ -190,7 +189,7 @@ namespace Amherst
             if(market15Game!=game){market15Game=game;Market15HostReset();}
             if(!market15Ready){
                 market15Ready=true;
-                market15On=!Valley.Off("market")||market15Probing;
+                market15On=!Valley.Failed("market");
                 if(!market15Logged){
                     market15Logged=true;
                     Debug.Log("AMHERST market ready: "+Market15Count+" companies, "+Market15Sectors+" sectors, "+Market15HeadlineN+" headlines");
@@ -201,10 +200,8 @@ namespace Amherst
             Market15WatchWorld(game);
             Market15Advance(Valley.Paused?0:Valley.Dt,Valley.Hour,Valley.Night);
             market15BannerWait+=Valley.RealDt;
-            if(!Valley.Testing){
-                market15SaveWait+=Valley.RealDt;
-                if(market15SaveWait>=12f){market15SaveWait=0;Market15SaveNow();}
-            }
+            market15SaveWait+=Valley.RealDt;
+            if(market15SaveWait>=12f){market15SaveWait=0;Market15SaveNow();}
         }
 
         void Market15HostReset(){
@@ -600,7 +597,7 @@ namespace Amherst
         }
 
         public void Market15SaveNow(){
-            if(Valley.Testing||!market15Ready)return;
+            if(!market15Ready)return;
             try{
                 var inv=CultureInfo.InvariantCulture;
                 var sb=new System.Text.StringBuilder(2048);
@@ -615,16 +612,16 @@ namespace Amherst
                 }
                 sb.Append('|');
                 for(int i=0;i<8;i++){if(i>0)sb.Append(',');sb.Append(market15DayHits[i]);}
-                PlayerPrefs.SetString(Market15SaveKey,sb.ToString());
-                PlayerPrefs.Save();
+                Homecoming.U4Save.Set(Market15SaveKey,sb.ToString());
+                Homecoming.U4Save.Flush();
             }catch(Exception){}
         }
 
         void Market15Load(){
-            if(!PlayerPrefs.HasKey(Market15SaveKey))return;
+            if(Homecoming.U4Save.Get(Market15SaveKey)==null)return;
             try{
                 var inv=CultureInfo.InvariantCulture;
-                var p=PlayerPrefs.GetString(Market15SaveKey).Split('|');
+                var p=Homecoming.U4Save.Get(Market15SaveKey).Split('|');
                 if(p.Length<7)return;
                 uint.TryParse(p[0],NumberStyles.Integer,inv,out market15Seed);
                 uint.TryParse(p[1],NumberStyles.Integer,inv,out market15Rng);
@@ -665,9 +662,6 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         internal bool Market15Ready=>ready;
-        internal bool Market15Clean=>cleanFrame;
-        internal bool Market15PhoneUp=>up14;
-        internal bool Market15PhoneOver=>Over14();
         internal int Market15Impacts()=>crash8Impacts;
         internal float Market15LastDv()=>crash8LastDv;
         internal int Market15Wrecks(){
@@ -685,15 +679,6 @@ namespace Amherst
         internal string Market15MissionKind(int id){
             if(missions13Book==null||missions13Book.Activities==null||(uint)id>=(uint)missions13Book.Activities.Length)return "";
             return missions13Book.Activities[id].Kind??"";
-        }
-        internal void Market15OpenApp(){
-            if(!live14)return;
-            if(!up14)Raise14();
-            Go14(Screen14.Market,true);
-        }
-        internal void Market15OpenCompany(int i){
-            Market15OpenApp();
-            Market15ShowCompany(i);
         }
     }
 

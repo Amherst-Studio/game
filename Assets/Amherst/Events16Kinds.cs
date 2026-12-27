@@ -5,7 +5,6 @@ namespace Amherst
 {
     public sealed partial class Events16Host
     {
-        static readonly Color Events16Skin=new Color(.55f,.38f,.28f);
         static readonly Vector2[] Events16Yards={
             new Vector2(-402.82f,1475.02f),new Vector2(-913f,104f),new Vector2(-2689f,3491f)
         };
@@ -689,36 +688,6 @@ namespace Amherst
             return game.Events16Player+WorldData.Direction(game.Events16Heading+1.4f)*12f;
         }
 
-        internal void Events16ProbeWin(Homecoming game){
-            if(!events16LiveOn)return;
-            if(!events16Joined)Events16Help(game);
-            switch(events16Kind){
-                case Events16Bag:
-                    events16Phase=2;Events16ReturnBagNear(game);break;
-                case Events16Wallet:
-                    if(events16Phase<2)Events16TakeWallet(game);
-                    game.Teleport(events16Goal,0);game.Events16OnFoot();
-                    Events16ReturnWallet(game);break;
-                case Events16Crates:
-                    events16Got=6;
-                    for(int i=0;i<Events16PropMax;i++)if(events16Prop[i].on&&events16Prop[i].kind==1)Events16PropDrop(i);
-                    Events16Say("Farmer","All six! Saved my ass.",2f);
-                    Events16Finish(game,Events16Tip(22),7,"crates");
-                    break;
-                case Events16Student:
-                    if(game.Events16Walking)game.Events16Board();
-                    game.Teleport(events16Goal,0);
-                    events16Hits=game.Events16Impacts;
-                    Events16TickStudent(game,.05f);
-                    break;
-            }
-        }
 
-        void Events16ReturnBagNear(Homecoming game){
-            int victim=Events16FindFolk(0);
-            var at=victim>=0?events16Folk[victim].at:events16Home;
-            game.Teleport(at,0);game.Events16OnFoot();
-            Events16ReturnBag(game);
-        }
     }
 }

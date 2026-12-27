@@ -9,7 +9,7 @@ using Debug=UnityEngine.Debug;
 // Everything that looks solid is solid. One list of simple shapes (circles and
 // oriented boxes), gathered per streamed cell from what the game draws, serves
 // both the walker (plain 2D maths, with sliding) and the car (a pool of real
-// static colliders kept around it). -nosolid switches it off, -solidShow draws it.
+// static colliders kept around it). -solidShow draws it.
 namespace Amherst
 {
     // A small thing that gives way. Break hides the instanced original and drops a
@@ -236,7 +236,6 @@ namespace Amherst
         // Faces of landmarks and hand-built scenery, found while their bytes are in hand.
         internal readonly Dictionary<Vector2Int,List<Solid8Seg>> solid8Baked=new Dictionary<Vector2Int,List<Solid8Seg>>();
         void Solid8Raw(byte[] raw){
-            if(Valley.Off("solid"))return;
             foreach(var s in Solid8Mesh.Raw(Data,raw)){
                 var k=WorldData.Cell((s.a+s.b)*.5f);
                 if(!solid8Baked.TryGetValue(k,out var list))solid8Baked[k]=list=new List<Solid8Seg>();
@@ -249,8 +248,6 @@ namespace Amherst
         internal object Solid8Fabric(Vector2Int k)=>fabric!=null&&fabricLive.TryGetValue(k,out var live)?live.groups:null;
         internal int Solid8Parts(Vector2Int k)=>active.TryGetValue(k,out var b)&&b.tile!=null?b.tile.houses.Count+b.grove.Count:0;
 
-        static WorldData.Footprint Solid8Box(Vector2 c,float hx,float hz,float yaw)=>
-            new WorldData.Footprint{center=c,half=new Vector2(hx,hz),cos=Mathf.Cos(yaw),sin=Mathf.Sin(yaw),poly=Array.Empty<Vector2>()};
 
         static bool Solid8Near(List<Vector2> points,Vector2 p,float r){
             foreach(var q in points)if((q-p).sqrMagnitude<r*r)return true;
@@ -669,6 +666,7 @@ namespace Amherst
             for(int i=0;i<pairs.Length;i++){
                 var pair=pairs[i];
                 if((pair.bodyVelocity-pair.otherBodyVelocity).sqrMagnitude<1.44f)continue;
+                if(Neighborhood.groundIds.Contains(pair.colliderEntityId)||Neighborhood.groundIds.Contains(pair.otherColliderEntityId))continue;     // the ground does not give way
                 for(int k=0;k<pair.contactCount;k++)pair.SetMaxImpulse(k,260);
             }
         }
@@ -951,7 +949,13 @@ namespace Amherst
                 for(int i=0;i<all.Length;i++)all[i]=paint;
                 renderer.sharedMaterials=all;
             }
-            if(whole)foreach(var t in Instantiate(whole,go.transform,false).GetComponentsInChildren<Transform>())t.gameObject.layer=Solid8DebrisLayer;
+            if(whole){
+                // A tree on the ground does not sway: _Tree -1 on its materials (PlantLit).
+                var still=new MaterialPropertyBlock();still.SetFloat("_Tree",-1);
+                var fallen=Instantiate(whole,go.transform,false);
+                foreach(var t in fallen.GetComponentsInChildren<Transform>())t.gameObject.layer=Solid8DebrisLayer;
+                foreach(var r in fallen.GetComponentsInChildren<Renderer>())r.SetPropertyBlock(still);
+            }
             else{Part(mesh,material);Part(crown,leaves);}
             var box=go.AddComponent<BoxCollider>();
             float mass=20;
@@ -964,6 +968,7 @@ namespace Amherst
                 mass=Mathf.Clamp(s.strength*.03f,4,45);
             }
             var body=go.AddComponent<Rigidbody>();
+            body.interpolation=RigidbodyInterpolation.Interpolate;
             body.mass=mass;body.angularDamping=.4f;
             town.Solid8Plates(s,go.transform);
             var push=impulse/mass;
@@ -973,22 +978,18 @@ namespace Amherst
             if(solid8Loose.Count>=24){Destroy(solid8Loose[0].body.gameObject);solid8Loose.RemoveAt(0);}
             solid8Loose.Add(new Solid8Loose{body=body});
         }
-        // Loose pieces tumble with the car's physics, and on their own clock once it is parked.
         void Solid8Debris(){
-            bool moving=false;
             for(int i=0;i<solid8Loose.Count;i++){
                 var d=solid8Loose[i];
                 if(d.body==null||d.body.isKinematic)continue;
                 if(!Valley.Paused)d.age+=Time.deltaTime;
                 if(d.age>9||d.body.position.y<data.Height(new Vector2(d.body.position.x,-d.body.position.z))-3)d.body.isKinematic=true;
-                else moving=true;
                 solid8Loose[i]=d;
             }
-            if(moving&&!motoring&&!Rag10Loose&&!Valley.Paused&&Time.deltaTime>0)Physics.Simulate(Mathf.Min(.02f,Time.deltaTime));
         }
 
         // ---------------------------------------------------------------- -solidShow
-        bool solid8Show=Valley.Has("-solidShow"),solid8Trace=Valley.Has("-solidTrace");
+        bool solid8Show=Valley.Probe("-solidShow"),solid8Trace=Valley.Probe("-solidTrace");
         Mesh solid8Cube,solid8Tube;
         Material[] solid8Paint;
         void Solid8Draw(){
@@ -1022,7 +1023,6 @@ namespace Amherst
         bool failed;
         [RuntimeInitializeOnLoadMethod]
         static void Boot(){
-            if(Valley.Off("solid"))return;
             var go=new GameObject("Solid world driver");
             DontDestroyOnLoad(go);
             go.AddComponent<Solid8Driver>();

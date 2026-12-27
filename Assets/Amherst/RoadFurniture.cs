@@ -13,7 +13,8 @@ namespace Amherst
             public Matrix4x4 pose;
             public Approach approach;
             public int color;
-
+            public MeshRenderer u5Renderer;
+            public bool u5Lit;
         }
         readonly Dictionary<int,Mesh> plates=new Dictionary<int,Mesh>();
         readonly Mesh[] solids=new Mesh[3];
@@ -63,8 +64,6 @@ namespace Amherst
             var root=new GameObject("Road control").transform;root.SetParent(parent,false);
             root.SetPositionAndRotation(p,Quaternion.LookRotation(new Vector3(f.x,0,-f.y)));return root;
         }
-        // Negative instance keys share the same camera cull and 1023-instance
-        // upload buffer as houses. A signal head has no per-part GameObjects.
         Block fitting;
         void Shape(Transform parent,int id,Material surface,float x,float y,float z,float w,float h,float d,bool crossbar=false){
             var rot=crossbar?Quaternion.Euler(0,0,90):Quaternion.identity;
@@ -72,10 +71,9 @@ namespace Amherst
             fitting.Add(id==1?-1:surface==metal?-2:-3,pose);
         }
         void DrawHardware(int id,int count){
-            if(id<=Overhead){DrawSignalSet(id,count);return;}
-            var material=id>=-2?metal:id==-3?black:id==-5?unlitLens:lamps[-id-6];
-            var rp=new RenderParams(material){shadowCastingMode=id<=-5?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
-            Graphics.RenderMeshInstanced(rp,solids[id==-1?1:id<=-5?2:0],0,buffer,count);
+            if(id<=-5)return; // Neighborhood still collects signal poses. Their renderers own drawing.
+            var rp=new RenderParams(id==-3?black:metal){shadowCastingMode=ShadowCastingMode.On,receiveShadows=true};
+            Graphics.RenderMeshInstanced(rp,solids[id==-1?1:0],0,buffer,count);
         }
         void Plate(Transform parent,int id,float y,float width,float height){
             var go=Make(parent,"Plate",Face(id),print);
@@ -297,6 +295,11 @@ namespace Amherst
             }
         }
         public float RoadTime {get;private set;}
-        public void TickRoads(float dt){RoadTime+=dt;}
+        public void TickRoads(float dt){
+            RoadTime+=dt;
+            if(Valley.Headless)return;
+            foreach(var block in active.Values)
+                foreach(var lamp in block.lights)U5UpdateLens(lamp);
+        }
     }
 }

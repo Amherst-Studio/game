@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -47,7 +48,7 @@ namespace Amherst
             StartCoroutine(Missions13Clock());
             StartCoroutine(CandidoWatch());
             yield return Missions13Frames(30);
-            var e=missions13;mute=true;move10Known=true;move10On=!Valley.Off("move10");
+            var e=missions13;mute=true;move10Known=true;move10On=!Valley.Failed("move10");
             int arrival=missions13Book.Find("vega_arrival");
             missions13ProbeReal=true;
             Missions13Check(candidoLocked&&CandidoRoster==3,"locked at the start (needs -candidoLock)",candidoLocked+" "+CandidoRoster);
@@ -127,10 +128,10 @@ namespace Amherst
             yield return Missions13Travel(CandidoSpot+new Vector2(0,320),false,20);
             yield return Missions13Wait(2);
             Missions13Check(!candidoLocked&&candidoMan==null&&missions13Fires.Count==0,"driving off during the last words keeps him",$"{candidoLocked} {candidoBeat} fires {missions13Fires.Count}");
-            Missions13Check(PlayerPrefs.GetInt(CandidoKey,0)==2,"the unlock is saved",PlayerPrefs.GetInt(CandidoKey,0).ToString());
+            Missions13Check(CandidoSaved==2,"the unlock is saved",CandidoSaved.ToString());
             // As a new start of the game reads it.
             candidoLocked=true;e.Can.Remove("candido");
-            candidoLocked=PlayerPrefs.GetInt(CandidoKey,0)<2;if(!candidoLocked)e.Can.Add("candido");
+            candidoLocked=CandidoSaved<2;if(!candidoLocked)e.Can.Add("candido");
             Missions13Check(!candidoLocked,"and read back");
             // His first call comes once one other job is done.
             int other=missions13Book.Find("overdue"),had=e.Times[other];
@@ -149,9 +150,10 @@ namespace Amherst
             e.Times[arrival]=was;
             Lock();int own=traveler;traveler=3;CandidoLoaded();traveler=own;
             Missions13Check(!candidoLocked,"old save that had chosen him");
-            PlayerPrefs.DeleteKey(CandidoKey);PlayerPrefs.Save();
+            CandidoSave(0);
             Debug.Log($"AMHERST candido probe done: {missions13ProbeFails} failed");
             Application.Quit(missions13ProbeFails==0?0:3);
         }
     }
 }
+#endif

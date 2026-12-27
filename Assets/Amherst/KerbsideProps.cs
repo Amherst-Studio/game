@@ -89,9 +89,8 @@ namespace Amherst
             }
         }
         public void Attach(Vector2Int key)=>resident.Add(key);
-        // Streaming (-nopropahead13 restores the old pacing): cells ahead of travel come first, a cell that is already
+        // Streaming: cells ahead of travel come first, a cell that is already
         // close enough to be seen gets a larger slice, and a rebuild keeps the old props on screen until it is done.
-        static readonly bool ahead13=!Valley.Has("-nopropahead13");
         PropField.Bucket spare13;
         bool urgent13;
         static float Gap13(Vector2Int k,Vector2 p){
@@ -129,13 +128,11 @@ namespace Amherst
                     if(!town.Resident(new Vector2Int(k.x+x,k.y+y))){ring=false;break;}
                 if(!ring)continue;
                 float d=(WorldData.Origin(k)+Vector2.one*72-player).sqrMagnitude;
-                if(ahead13){
-                    var lead=new Vector2(Valley.PlayerVel.x,-Valley.PlayerVel.z)*3;
-                    float edge=Gap13(k,player+Vector2.ClampMagnitude(lead,100));
-                    d=edge*edge+d*.001f;
-                    // Only the porch and step props wait on a rebuild: everything else is already there.
-                    if(cells.TryGetValue(k,out var made)&&made.done)d+=220*220;
-                }
+                var lead=new Vector2(Valley.PlayerVel.x,-Valley.PlayerVel.z)*3;
+                float edge=Gap13(k,player+Vector2.ClampMagnitude(lead,100));
+                d=edge*edge+d*.001f;
+                // Only the porch and step props wait on a rebuild: everything else is already there.
+                if(cells.TryGetValue(k,out var made)&&made.done)d+=220*220;
                 if(d<best){best=d;key=k;}
             }
             return best<float.PositiveInfinity;
@@ -147,7 +144,7 @@ namespace Amherst
                     if(!announced&&built>0){announced=true;Announce();}
                     return;
                 }
-                urgent13=ahead13&&!cells.ContainsKey(jobKey);
+                urgent13=!cells.ContainsKey(jobKey);
                 job=Build(jobKey);
             }
             watch.Restart();
@@ -192,7 +189,7 @@ namespace Amherst
             spare13=null;
             if(cells.TryGetValue(k,out var old)){
                 instances-=old.placed.Count;cells.Remove(k);
-                if(ahead13&&old.done)spare13=new PropField.Bucket();else field.Drop(k);
+                if(old.done)spare13=new PropField.Bucket();else field.Drop(k);
             }
             var record=new CellData();
             cells[k]=record;
@@ -416,7 +413,7 @@ namespace Amherst
                 if(hit!=null)return Reject(hit.half.x>2&&hit.half.y>2?Why.InBuilding:Why.Blocked);
                 if(Solid(s)||town.KerbsideBarrier(s,.12f))return Reject(Why.Blocked);
             }
-            if(yard&&!Valley.Off("porchprops"))for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+            if(yard)for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
                 var s=p+side*(i*(h.x+.35f))+forward*(j*(h.y+.35f));
                 if(town.FabricFloor(s,float.MinValue)>float.MinValue)return Reject(Why.Blocked);
             }
@@ -671,8 +668,6 @@ namespace Amherst
         partial void KerbsideStart(){
             if(town==null||data==null)return;
             kerbside=new KerbsideProps(this,data,town);
-            if(Valley.Has("-kerbGallery"))KerbGallery();
-            if(Valley.Has("-kerbProbe"))StartCoroutine(KerbProbe());
         }
         partial void KerbsideCellAttached(in Valley.Cell cell){kerbside?.Attach(cell.key);}
         partial void KerbsideCellRetired(in Valley.Cell cell){kerbside?.Retire(cell.key);}

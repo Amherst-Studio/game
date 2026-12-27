@@ -9,7 +9,7 @@ namespace Amherst
     // dozen colours, drawn instanced. No files.
     internal sealed class StreetKit
     {
-        public enum Item {Backpack,Shoulder,Tote,Beanie,Hood,Scarf,Umbrella,Phone,Count}
+        public enum Item {Backpack,Shoulder,Tote,Beanie,Hood,Scarf,Umbrella,Phone,Straps,Count}
         // Linear albedo. Autumn cloth first, then the dark ones used for phones.
         static readonly Color[] palette={
             new Color(.012f,.012f,.015f),new Color(.015f,.04f,.13f),new Color(.19f,.02f,.025f),new Color(.02f,.075f,.035f),
@@ -62,10 +62,29 @@ namespace Amherst
                 mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
                 mesh.UploadMeshData(true);meshes[(int)item]=mesh;v.Clear();t.Clear();
             }
-            // Backpack: anchored at the chest joint, on the back.
-            Box(new Vector3(0,-.04f,-.175f),new Vector3(.28f,.38f,.17f),.7f);
-            Box(new Vector3(0,-.11f,-.268f),new Vector3(.20f,.18f,.05f),.75f);
+            // Backpack: anchored on the skin of the back at shoulder height, hanging down from there.
+            Box(new Vector3(0,-.255f,-.075f),new Vector3(.29f,.45f,.15f),.55f);
+            Box(new Vector3(0,-.345f,-.16f),new Vector3(.22f,.21f,.06f),.5f);
+            Box(new Vector3(0,-.15f,-.152f),new Vector3(.20f,.10f,.035f),.5f);
+            foreach(int s in new[]{-1,1})Box(new Vector3(s*.15f,-.38f,-.075f),new Vector3(.035f,.17f,.10f),.5f);
+            Box(new Vector3(0,-.02f,-.045f),new Vector3(.07f,.035f,.014f),.4f);
             Make(Item.Backpack);
+            // Its two straps: loops over the shoulders, 1 high and 1 deep, stretched to each body.
+            foreach(int s in new[]{-1,1}){
+                const int turns=28;int first=v.Count;
+                for(int i=0;i<=turns;i++){
+                    float a=i*Mathf.PI*2/turns,c=Mathf.Cos(a),n=Mathf.Sin(a);
+                    float z=Mathf.Sign(c)*Mathf.Pow(Mathf.Abs(c),.6f)*.5f,y=Mathf.Sign(n)*Mathf.Pow(Mathf.Abs(n),.6f)*.5f-.5f;
+                    // Closer together over the shoulder than under the arm.
+                    float x=s*Mathf.Lerp(.135f,.10f,y+1);
+                    foreach(var (side,thick) in new[]{(-.024f,1f),(.024f,1f),(.024f,.94f),(-.024f,.94f)})v.Add(new Vector3(x+side,(y+.5f)*thick-.5f,z*thick));
+                }
+                for(int i=0;i<turns;i++)for(int k=0;k<4;k++){
+                    int a0=first+i*4+k,a1=first+i*4+(k+1)%4,b0=a0+4,b1=a1+4;
+                    t.Add(a0);t.Add(a1);t.Add(b1);t.Add(a0);t.Add(b1);t.Add(b0);
+                }
+            }
+            Make(Item.Straps);
             // Shoulder bag at the right hip with its strap.
             Box(new Vector3(.20f,-.31f,-.02f),new Vector3(.08f,.20f,.26f),.65f);
             Box(new Vector3(.195f,-.04f,0),new Vector3(.018f,.33f,.034f),.4f);

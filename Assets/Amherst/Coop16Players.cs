@@ -84,12 +84,14 @@ namespace Amherst
 
         internal bool Coop16Riding=>coop16Seat>=0;
 
+        readonly Street20Props coop16KnifeProps=new();
         void Coop16PlayersBegin(){
             coop16Root=new GameObject("Coop16").transform;
             for(int i=0;i<coop16Guests.Length;i++)coop16Guests[i]=new Coop16Guest();
             coop16Seat=-1;coop16RosterClock=0;coop16MapCars.Clear();
         }
         void Coop16PlayersEnd(){
+            coop16KnifeProps.Dispose();
             Coop16GetOut(false);
             for(int i=0;i<coop16Guests.Length;i++)if(coop16Guests[i]!=null)Coop16Forget(i);
             town.passing.RemoveAll(c=>c.paint>=11004&&c.paint<12000);
@@ -220,6 +222,7 @@ namespace Amherst
                 g.track.Sample(now,out g.at,out g.yaw);
                 Coop16ShowPlayer(g,dt);
             }
+            coop16KnifeProps.Finish();
             if(Coop16Riding)Coop16RideAlong();
         }
         static readonly Predicate<Neighborhood.PassingCar> coop16Mine=c=>c.paint>=11004&&c.paint<12000;
@@ -328,7 +331,7 @@ namespace Amherst
                 bool slash=(g.flags&F16Slash)!=0;
                 if(slash){g.slashClock=Mathf.Min(Knife20SlashTime,g.slashClock+dt);Knife20PoseSlash(rig,g.slashClock/Knife20SlashTime);}
                 else g.slashClock=0;
-                Knife20DrawInRig(rig,slash,g.slashClock/Knife20SlashTime,false);
+                Knife20DrawInRig(coop16KnifeProps,rig,slash,g.slashClock/Knife20SlashTime,false);
             }
             if((g.flags&F16Down)!=0){rig.body.rotation=facing*Quaternion.Euler(-88,0,0);rig.body.position+=Vector3.up*.15f;}
         }
@@ -390,16 +393,6 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ maps and names
-        void Coop16Map(Vector2 mid,Vector2 center,float zoomNow,float width,float height){
-            if(!coop16On||Event.current.type!=EventType.Repaint)return;
-            for(int id=0;id<coop16Guests.Length;id++){
-                var g=coop16Guests[id];
-                if(!g.here||!g.heard||id==Coop16Me)continue;
-                var p=mid+(g.map-center)*zoomNow;
-                if(p.x<0||p.y<0||p.x>width||p.y>height)continue;
-                Circle(p,8,Ink,dot);Circle(p,6,coop16Colors[id],dot);
-            }
-        }
         internal bool Coop16Player(int id,out Vector2 map,out Color colour){
             map=default;colour=default;
             if(!coop16On||id==Coop16Me)return false;

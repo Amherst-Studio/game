@@ -7,6 +7,7 @@ namespace Amherst {
         // cells. Independent of home registration, collision and WalkLift.
         static readonly Vector2Int[] junctionWalkKeys={new(3,10),new(3,11)};
         readonly Mesh[,] junctionSurfaces=new Mesh[2,3];
+        readonly MeshRenderer[,] junctionViews=new MeshRenderer[2,3];
 
         void InitJunctionApproach(){
             var asset=Resources.Load<TextAsset>("JunctionWalks");
@@ -47,16 +48,18 @@ namespace Amherst {
             }finally{Resources.UnloadAsset(asset);}
         }
 
-        void DrawJunctionApproach(RenderParams args){
+        // Once a frame, because a cell can load or go at any time.
+        void ShowJunctionApproach(){
+            if(!junctionViews[0,0])return;
             // Never infer this from the moving player. The published paint
             // and horizon may lag a crossing while the worker is preparing.
-            args.material=fronts[30];
             for(int row=0;row<2;row++){
                 var key=junctionWalkKeys[row];
-                if(active.ContainsKey(key)||!painted.TryGetValue(key,out var tile))continue;
-                var mesh=junctionSurfaces[row,tile.grid-1];
-                if(GeometryUtility.TestPlanesAABB(planes,mesh.bounds))
-                    Graphics.RenderMesh(args,mesh,0,Matrix4x4.identity);
+                int shown=!active.ContainsKey(key)&&painted.TryGetValue(key,out var tile)?tile.grid-1:-1;
+                for(int variant=0;variant<3;variant++){
+                    var view=junctionViews[row,variant];
+                    if(view.enabled!=(variant==shown))view.enabled=variant==shown;
+                }
             }
         }
 

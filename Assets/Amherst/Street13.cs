@@ -6,7 +6,7 @@ using static Amherst.WorldData;
 // a wanted level with police, and being knocked out or arrested. Arcade tone, no gore.
 // This file: tuning, state, hooks, damage, money, crimes and the two outcomes.
 // Street13Cars / Fight / Police / Hud / Probe hold the rest.
-// Off switch: -nostreet. Test switch: -street13Probe (with -amherstTest -detail).
+// Test switch: -street13Probe (with -amherstTest -detail).
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -34,7 +34,9 @@ namespace Amherst
         // ------------------------------------------------------------ state
         bool street13On,street13WasWalking,street13Aboard,street13Probing;
         float street13Health=Street13MaxHealth,street13Calm=99;
-        int street13Cash=Street13StartCash,street13Stars;
+        const string Street13CashKey="street13.cash";
+        internal readonly Wallet StreetWallet=new Wallet();
+        int street13Stars;
         float street13Heat;
         int street13Outcome;float street13OutcomeClock;bool street13Moved;
         int street13Arrests,street13KnockOuts,street13Serial;
@@ -42,12 +44,15 @@ namespace Amherst
         float street13SeenFall,street13LastSpeed;
 
         // ------------------------------------------------------------ for the missions agent
-        internal int StreetCash{get{return street13Cash;}}
-        internal void StreetPay(int dollars,string why){
-            int before=street13Cash;
-            street13Cash=(int)Mathf.Clamp((long)street13Cash+dollars,0,999999999);
-            int moved=street13Cash-before;
-            if(moved!=0)Street13Ticker(moved,why);
+        internal int StreetCash=>StreetWallet.Cash;
+        internal void StreetPay(int dollars,string why)=>StreetWallet.Adjust(dollars,why);
+
+        // Shop progress and the cash it cost must reach the same ProgressFile flush.
+        internal bool Street13CanBank=>street13On&&!coop16ServerOn;
+        internal void Street13StageCash(){
+            if(!Street13CanBank)return;
+            extras.SetInt(Street13CashKey,StreetCash);
+            U4Save.Set(ExtrasKey,extras.ToJson());
         }
         internal int StreetStars{get{return street13Stars;}}
         internal void StreetSetStars(int stars){
@@ -62,9 +67,8 @@ namespace Amherst
         // ------------------------------------------------------------ hooks
         partial void PlayStart(){
             Gfx15PlayStart();              // a hook has one owner; Gfx15.cs needs this one too
-            street13On=!Valley.Off("street");
-            if(!street13On)return;
-            street13Probing=Valley.Has("-street13Probe");
+            street13On=true;
+            street13Probing=Valley.Probe("-street13Probe");
             Street13CarsStart();
             Street13FightStart();
             Knife20Start();
@@ -73,19 +77,19 @@ namespace Amherst
             street13WasWalking=walking;
             Street13Watch();
             Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers, {street13BatSpots.Length} bat places");
-            if(street13Probing)gameObject.AddComponent<Street13Runner>().Begin(this);
+            if(street13Probing)Street13ProbeBegin();
         }
         partial void PlayLoad(Valley.Store store){
             if(!street13On)return;
             street13Health=Mathf.Clamp(store.GetFloat("street13.health",Street13MaxHealth),1,Street13MaxHealth);
-            street13Cash=Mathf.Max(0,store.GetInt("street13.cash",Street13StartCash));
+            StreetWallet.RestoreCash(store.GetInt(Street13CashKey,Street13StartCash));
             Knife20Load(store);
             if(store.GetBool("street13.away"))Street13LoadOwnCar(store);
         }
         partial void PlaySave(Valley.Store store){
             if(!street13On)return;
             store.SetFloat("street13.health",street13Health);
-            store.SetInt("street13.cash",street13Cash);
+            store.SetInt(Street13CashKey,StreetCash);
             Knife20Save(store);
             Street13SaveOwnCar(store);
         }
@@ -100,7 +104,7 @@ namespace Amherst
             if(street13Outcome!=0){
                 Street13OutcomeStep(dt);
                 // The world holds still around the fade: keep what is ours on the road.
-                Street13OtherSubmit(0);Street13PoliceSubmit();
+                Street13PoliceSubmit();
                 street13WasWalking=walking;return;
             }
             Street13CarsTick(dt);
@@ -112,10 +116,11 @@ namespace Amherst
         }
         partial void PlayLate(float dt){
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
-            if(!street13On||aboard14)return;
+            if(!street13On||aboard14){knife20Props.Finish();return;}
             Street13HideOwnCar();
             Street13FightLate(dt);
             Knife20Late(dt);
+            knife20Props.Finish();
             Street13PoliceLate(dt);
             Street13HudClock(dt);
         }
@@ -215,7 +220,7 @@ namespace Amherst
             if(!street13Moved&&street13OutcomeClock>=Street13MoveAt){
                 street13Moved=true;
                 if(street13Outcome==1){
-                    int lost=Mathf.Min(Street13KoMost,Mathf.RoundToInt(street13Cash*Street13KoShare));
+                    int lost=Mathf.Min(Street13KoMost,Mathf.RoundToInt(StreetCash*Street13KoShare));
                     StreetPay(-lost,"clinic");
                     Street13Wake(Street13Nearest(street13Clinics));
                     street13Health=Street13MaxHealth;
@@ -257,11 +262,6 @@ namespace Amherst
             Pose(1);
             street13WasWalking=true;
             Street13Watch();
-        }
-
-        // The probe runs on its own object, so that stopping the stock test drive does not stop it.
-        sealed class Street13Runner:MonoBehaviour{
-            public void Begin(Homecoming game)=>StartCoroutine(game.Street13Probe());
         }
     }
 }

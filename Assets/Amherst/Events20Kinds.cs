@@ -264,30 +264,44 @@ namespace Amherst
             if(events16Kind<Events16KindCount)return false;
             if(events16Kind==Events20Mugger)return Mugger20ReadInput(game,dt);
             if(Events20IsAsking()){
+#if AMHERST_TESTS
                 if(events20ProbeChoice>=0){int c=events20ProbeChoice;events20ProbeChoice=-1;Events20Answer(game,c);return true;}
-                for(int i=0;i<3;i++)if(!game.Events16Mask(Events16AskKeys[i])&&game.Events16Tap(Events16AskKeys[i])){Events20Answer(game,i);return true;}
+#endif
+                for(int i=0;i<3;i++)if(game.Events16Tap(Cmd.Answer1+i)){Events20Answer(game,i);return true;}
                 return true;
             }
             if(events16Kind==Events20Protest&&!events20Fought){
                 // Punch on foot or plow into the crowd -> starts a fight everyone regrets.
-                bool punched=events20ProbeFight||(game.Events16Walking&&game.Events20PunchedNow&&Events20NearProtester(game,3.2f));
+                bool punched=(game.Events16Walking&&game.Events20PunchedNow&&Events20NearProtester(game,3.2f));
+#if AMHERST_TESTS
+                punched|=events20ProbeFight;events20ProbeFight=false;
+#endif
                 bool hit=game.Events16Impacts!=events16Hits;
                 if(hit)events16Hits=game.Events16Impacts;
                 bool rammed=!game.Events16Walking&&(
                     (hit&&game.Events16LastDv>3f&&Events20NearProtester(game,3.5f))
                     ||(Mathf.Abs(game.Events16Speed)>3.5f&&!Events20OnRoad(game,game.Events16Player)&&Events20NearProtester(game,1.4f)));
-                if(punched||rammed){events20ProbeFight=false;Events20StartProtestFight(game);return true;}
+                if(punched||rammed){Events20StartProtestFight(game);return true;}
                 // Honk from car -> cheers!
-                bool honk=events20ProbeHorn||(!game.Events16Walking&&Events16TapUse(game)&&(game.Events16Player-events16At).sqrMagnitude<30f*30f);
-                if(honk){events20ProbeHorn=false;Events20ProtestHonk(game);return true;}
+                bool honk=(!game.Events16Walking&&Events16TapUse(game)&&(game.Events16Player-events16At).sqrMagnitude<30f*30f);
+#if AMHERST_TESTS
+                honk|=events20ProbeHorn;events20ProbeHorn=false;
+#endif
+                if(honk){Events20ProtestHonk(game);return true;}
             }
             if(events16Kind==Events20Proposal&&events16Joined&&(events16Phase==1||events16Phase==2)){
-                bool honk=events20ProbeHorn||Events16TapUse(game);
-                if(honk){events20ProbeHorn=false;Events20ProposalHorn(game);return true;}
+                bool honk=Events16TapUse(game);
+#if AMHERST_TESTS
+                honk|=events20ProbeHorn;events20ProbeHorn=false;
+#endif
+                if(honk){Events20ProposalHorn(game);return true;}
             }
             if(events16Kind==Events20Prophet&&events16Joined&&events16Phase==1&&!events20Crashed){
-                bool warn=events20ProbeHorn||Events16TapUse(game);
-                if(warn){events20ProbeHorn=false;Events20ProphetWarn(game);return true;}
+                bool warn=Events16TapUse(game);
+#if AMHERST_TESTS
+                warn|=events20ProbeHorn;events20ProbeHorn=false;
+#endif
+                if(warn){Events20ProphetWarn(game);return true;}
             }
             return false;
         }
@@ -868,12 +882,14 @@ namespace Amherst
                 return;
             }
             bool nearRamp=(game.Events16Player-events20RampAt).sqrMagnitude<36f*36f;
-            bool air=events20ProbeAir||(nearRamp&&game.Events20Airborne());
+            bool air=nearRamp&&game.Events20Airborne();
             bool fastOver=!game.Events16Walking&&(game.Events16Player-events20RampAt).sqrMagnitude<6.5f*6.5f&&Mathf.Abs(game.Events16Speed)>18f;
             if(air||fastOver)events20AirClock+=dt;
             else events20AirClock=Mathf.Max(0,events20AirClock-dt*2f);
-            if(events20ProbeAir||events20AirClock>=.22f){
-                events20ProbeAir=false;
+#if AMHERST_TESTS
+            if(events20ProbeAir){events20ProbeAir=false;events20AirClock=.22f;}
+#endif
+            if(events20AirClock>=.22f){
                 Events16Say("Influencer","OH! CONTENT! GOING VIRAL! Here's forty-five!",3.2f);
                 Events16Finish(game,Events16Tip(45),7,"influencer jump");
                 return;
@@ -1106,6 +1122,7 @@ namespace Amherst
             }
         }
 
+#if AMHERST_TESTS
         // ------------------------------------------------------------ probe helpers
         internal void Events20ProbeSetHorn(){events20ProbeHorn=true;}
         internal void Events20ProbeSetFight(){events20ProbeFight=true;}
@@ -1120,5 +1137,6 @@ namespace Amherst
         internal int Events20FolkCountNow{
             get{int n=0;for(int i=0;i<Events16FolkMax;i++)if(events16Folk[i].on)n++;return n;}
         }
+#endif
     }
 }

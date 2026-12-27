@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -12,6 +13,40 @@ namespace Amherst
     // measures the living traffic every frame, reporting once a second.
     public sealed partial class Homecoming
     {
+        // Probe only: heap growth and worst time of each part of the step.
+        static readonly string[] partNames={"density","retire","spawn","plan","drive","publish"};
+        readonly long[] partBytes=new long[6];
+        readonly double[] partWorst=new double[6];
+        // The same, counting this thread only: other systems' threads do not show.
+        readonly long[] partMine=new long[6];
+        long markBytes,markTime,markMine;
+        int markCollections;
+        partial void Mark(int part){
+            if(!probing)return;
+            long bytes=System.GC.GetTotalMemory(false),time=System.Diagnostics.Stopwatch.GetTimestamp();
+            long mine=System.GC.GetAllocatedBytesForCurrentThread();
+            partMine[part]+=mine-markMine;markMine=mine;
+            partBytes[part]+=System.Math.Max(0,bytes-markBytes);
+            partWorst[part]=System.Math.Max(partWorst[part],(time-markTime)*1000.0/System.Diagnostics.Stopwatch.Frequency);
+            markBytes=bytes;markTime=time;
+        }
+        long tickBytes,tickBegan;
+        partial void TrafficTimed(){
+            tickBytes=probing?System.GC.GetTotalMemory(false):0;tickBegan=System.Diagnostics.Stopwatch.GetTimestamp();
+            if(probing){markMine=System.GC.GetAllocatedBytesForCurrentThread();markBytes=tickBytes;markTime=tickBegan;markCollections=System.GC.CollectionCount(0);}
+        }
+        partial void TrafficTimedEnd(){
+            double ms=(System.Diagnostics.Stopwatch.GetTimestamp()-tickBegan)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            probeTicks++;probeTickSum+=ms;if(ms>probeTickMax&&probeTicks>60)probeTickMax=ms;
+            if(probing){
+                probeBytes+=System.Math.Max(0,System.GC.GetTotalMemory(false)-tickBytes);
+                if(ms>2)probeSlow++;
+                if(ms>10){
+                    probeVerySlow++;
+                    if(probeVerySlow<=12)Debug.Log($"AMHERST traffic probe slow tick {ms:F1} ms, collections {System.GC.CollectionCount(0)-markCollections}");
+                }
+            }
+        }
         double probeTickSum,probeTickMax;
         long probeTicks,probeBytes,probeSlow,probeVerySlow;
         bool probing;
@@ -22,13 +57,6 @@ namespace Amherst
             float saved=Time.captureDeltaTime;
             Time.captureDeltaTime=1f/30;
             yield return Settle(10);
-            // With -notraffic -offscreenTour, rerun the original motion harness.
-            if(Valley.Has("-lindenTraffic")){
-                Time.captureDeltaTime=saved;
-                yield return LindenTraffic();
-                Debug.Log("AMHERST traffic probe original harness passed");
-                yield break;
-            }
             Require(Living,"living traffic is not running");
             // The second-pass measurements, each run by its own extra flag.
             bool seeing=Valley.Has("-trafficView"),costing=Valley.Has("-trafficCost"),hitting=Valley.Has("-trafficSolid"),counting=Valley.Has("-trafficAlloc");
@@ -37,6 +65,18 @@ namespace Amherst
                 if(seeing)yield return ProbeView();
                 if(hitting)yield return ProbeSolid();
                 if(costing){Time.captureDeltaTime=0;yield return ProbeCost();}
+                Time.captureDeltaTime=saved;
+                Debug.Log("AMHERST traffic probe finished");
+                yield break;
+            }
+            // Narrow country roads: do two cars get past each other, and do they stay on the pavement?
+            if(Valley.Has("-trafficNarrow")){
+                yield return ProbeNarrow("harkness",new Vector2(3422.9f,1828.6f),20);
+                yield return ProbeNarrow("roosevelt",new Vector2(-2663.4f,-351.5f),20);
+                yield return ProbeNarrow("rocky-hill",new Vector2(-1914.5f,1815.2f),20);
+                yield return ProbeNarrow("knightly",new Vector2(-3212.6f,-820.3f),20);
+                yield return ProbeNarrow("pratt-corner",new Vector2(3404.7f,-3031.5f),20);
+                yield return ProbeNarrow("rifle-range",new Vector2(1792.8f,-490),20);
                 Time.captureDeltaTime=saved;
                 Debug.Log("AMHERST traffic probe finished");
                 yield break;
@@ -62,6 +102,44 @@ namespace Amherst
                 Debug.Log(FormattableString.Invariant($"AMHERST traffic probe part {partNames[i]} heap growth {partBytes[i]} bytes this thread {partMine[i]} worst {partWorst[i]:F2} ms"));
             Debug.Log("AMHERST traffic probe finished");
         }
+        // Traffic by the width of its road, all within 400 m: how far bodies reach past the pavement, and the air between
+        // two cars that meet. Cars that turn at a crossing are left out.
+        IEnumerator ProbeNarrow(string name,Vector2 at,int seconds){
+            Valley.RequestHour(17,true);Valley.RequestWeather(0,true);
+            Place(at,0);yield return Settle(8);
+            var over=new float[3];var time=new int[3];var outside=new int[3];var air=new[]{99f,99f,99f};var meets=new HashSet<long>();int hits=0,stuck=0;var words="";
+            var side=new List<(Neighbor car,float side,float half,Vector2 way)>();
+            for(int f=0;f<seconds*30;f++){
+                yield return null;
+                side.Clear();
+                foreach(var c in traffic){
+                    if(c.curving||(c.lane-player).sqrMagnitude>160000)continue;
+                    var road=c.road;float best=float.PositiveInfinity,off=0,half=0;Vector2 way=default;
+                    for(int j=1;j<road.points.Length;j++){
+                        var a=road.points[j-1];var ab=road.points[j]-a;float t=Mathf.Clamp01(Vector2.Dot(c.lane-a,ab)/Mathf.Max(.001f,ab.sqrMagnitude));
+                        var d=c.lane-a-t*ab;if(d.sqrMagnitude>=best)continue;
+                        best=d.sqrMagnitude;off=d.magnitude;way=ab.normalized;
+                        half=road.widths==null?WorldData.HalfWidths[road.type]:.5f*Mathf.Lerp(road.widths[j-1],road.widths[j],t);
+                    }
+                    side.Add((c,off,half,way));
+                    int k=half<2.5f?0:half<3.5f?1:2;float past=off+BodyWidth(c)*.5f-half;
+                    time[k]++;if(past>.05f)outside[k]++;
+                    if(past>over[k]){over[k]=past;if(k<2)words=FormattableString.Invariant($"{road.name} type {c.type} width {BodyWidth(c):F2} side {off:F2} half {half:F2} at {c.lane.x:F0} {c.lane.y:F0}");}
+                    if(c.stuck>25)stuck++;
+                }
+                for(int i=0;i<side.Count;i++)for(int j=i+1;j<side.Count;j++){
+                    var(a,_,h,way)=side[i];var b=side[j].car;
+                    if(a.road!=b.road||a.deck!=b.deck||Vector2.Dot(a.forward,b.forward)>-.8f)continue;
+                    var rel=b.lane-a.lane;
+                    if(Mathf.Abs(Vector2.Dot(rel,way))>(BodyLength(a)+BodyLength(b))*.5f)continue;
+                    float gap=Mathf.Abs(rel.x*way.y-rel.y*way.x)-(BodyWidth(a)+BodyWidth(b))*.5f;int k=h<2.5f?0:h<3.5f?1:2;
+                    air[k]=Mathf.Min(air[k],gap);if(gap<0)hits++;
+                    meets.Add(((long)Mathf.Min(a.uid,b.uid)<<32)|(uint)Mathf.Max(a.uid,b.uid));
+                }
+            }
+            for(int k=0;k<3;k++)if(time[k]>0)Debug.Log(FormattableString.Invariant($"AMHERST traffic narrow {name} {(k==0?"under 5 m":k==1?"5 to 7 m":"wider")}: car pictures {time[k]}, past the pavement {100f*outside[k]/time[k]:F1} % worst {over[k]:F2} m, least air between meeting cars {(air[k]>90?"none met":air[k].ToString("F2",System.Globalization.CultureInfo.InvariantCulture))}"));
+            Debug.Log(FormattableString.Invariant($"AMHERST traffic narrow {name} meetings {meets.Count}, pictures with cars inside each other {hits}, stuck {stuck}; worst: {words}"));
+        }
         // Many steps inside one frame, so that nothing else on the main thread
         // runs between the two readings. Other threads can still add to them.
         void ProbeAllocation(){
@@ -75,7 +153,6 @@ namespace Amherst
         }
         // Put a person on the road ahead of a moving car, then take them away.
         // The people are published anew every frame, so the test's person goes in with them (FolkPublish).
-        Valley.Walker probeWalker;bool probeWalks;
         IEnumerator ProbeWalker(){
             Valley.RequestHour(12,true);
             yield return Settle(3);
@@ -241,3 +318,4 @@ namespace Amherst
         }
     }
 }
+#endif

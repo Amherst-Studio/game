@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -32,7 +33,7 @@ namespace Amherst
         string missions13ProbeId="";
         bool missions13ProbeReal,missions13ProbeShook;
 
-        void Missions13ProbeStart(){
+        partial void Missions13ProbeStart(){
             if(testing&&Valley.Has("-missions13Probe"))StartCoroutine(Missions13ProbeTake());
         }
         // Seconds as the game plays them: it moves at most .066 s a frame, however slow the frame.
@@ -85,7 +86,7 @@ namespace Amherst
             var e=missions13;
             // Candido's story (vega_*) comes as a whole or not at all.
             int vega=0;if(e!=null)foreach(var a in missions13Book.Activities)if(a.Id.StartsWith("vega_"))vega++;
-            Missions13Check(e!=null&&missions13Book.Activities.Length-vega==16&&(vega==0||vega==14),"load all activities",e==null?"no engine":missions13Book.Activities.Length+" with "+vega+" of Candido's");
+            Missions13Check(e!=null&&missions13Book.Activities.Length-vega==16&&vega==14,"load all activities",e==null?"no engine":missions13Book.Activities.Length+" with "+vega+" of Candido's");
             if(e==null){Application.Quit(3);yield break;}
             string offered="";int count=0;
             for(int i=0;i<missions13Book.Activities.Length;i++)
@@ -96,7 +97,7 @@ namespace Amherst
             missions13ProbeReal|=Valley.Has("-missions13Drive");
             Missions13Timers();
             // Test mode keeps the old walk; players have the new one.
-            move10Known=true;move10On=!Valley.Off("move10");
+            move10Known=true;move10On=true;
             string only=Missions13Value("-missions13Only");
             if(Valley.Has("-missions13Places"))yield return Missions13Places();
             else if(Valley.Has("-missions13Reach"))yield return Missions13Reach(only);
@@ -588,7 +589,7 @@ namespace Amherst
                 yield break;
             }
             if(lose&&fetch<0){
-                if(step.Wanted>0&&missions13Chased.Add(missions13ProbeId+step.Id))Missions13Check(StreetStars>0||Valley.Off("wanted"),"police come "+missions13ProbeId+" "+step.Id,StreetStars+" stars");
+                if(step.Wanted>0&&missions13Chased.Add(missions13ProbeId+step.Id))Missions13Check(StreetStars>0||Valley.Failed("wanted"),"police come "+missions13ProbeId+" "+step.Id,StreetStars+" stars");
             }
             if(lose&&fetch<0&&StreetStars>0){
                 if(missions13ProbeReal){yield return Missions13Escape();yield break;}
@@ -1257,3 +1258,4 @@ namespace Amherst
         }
     }
 }
+#endif

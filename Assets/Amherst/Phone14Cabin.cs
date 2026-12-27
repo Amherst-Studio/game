@@ -239,32 +239,27 @@ namespace Amherst
 
         // ------------------------------------------------------------ over the picture
         void Pill14(string text,float y,bool bright){
-            type14.font=bold;type14.fontSize=Mathf.RoundToInt(14*u14);type14.wordWrap=false;
-            float w=text.Length*8.2f+34,x=Screen.width/u14*.5f-w*.5f;
-            Block14(x,y,w,31,15.5f,new Color(.04f,.05f,.07f,.80f));
-            Word14(text,x,y,w,31,14,bright?Gold:Milk,true,TextAnchor.MiddleCenter);
+            float w=text.Length*8.2f+34,x=W*.5f-w*.5f;
+            i4Layer.Block(x,y,w,31,15.5f,new Color(.04f,.05f,.07f,.80f));
+            i4Layer.Word(text,x,y,w,31,14,bright?Gold:Milk,"heavy",TextAnchor.MiddleCenter);
         }
         void SeatHud14(){
-            if(fade14>0){
-                GUI.color=new Color(0,0,0,Mathf.SmoothStep(0,1,fade14));
-                GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);GUI.color=Color.white;
-            }
-            float high=Screen.height/u14,wide=Screen.width/u14;
-            if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(behind?"F   Get in, back seat":"F   Get in, front seat"),high-132,true);
+            if(fade14>0)I4Black(Mathf.SmoothStep(0,1,fade14));
+            if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(behind?"F   Get in, back seat":"F   Get in, front seat"),H-132,true);
             if(sayTime14<sayLong14&&fade14<.6f){
                 float t=Mathf.Clamp01(sayTime14*5)*Mathf.Clamp01((sayLong14-sayTime14)*3);
-                float w=Mathf.Clamp(say14.Length*8.6f+60,240,640),x=(wide-w)*.5f,y=high-(aboard14?118:92);
-                Block14(x,y,w,50,14,new Color(.03f,.04f,.06f,.74f*t));
-                Word14(sayWho14,x,y+5,w,16,11.5f,new Color(1,.745f,.234f,t),true,TextAnchor.MiddleCenter);
-                Word14(say14,x+12,y+20,w-24,25,16,new Color(1,.97f,.90f,t),false,TextAnchor.MiddleCenter);
+                float w=Mathf.Clamp(say14.Length*8.6f+60,240,640),x=(W-w)*.5f,y=H-(aboard14?118:92);
+                i4Layer.Block(x,y,w,50,14,new Color(.03f,.04f,.06f,.74f*t));
+                i4Layer.Word(sayWho14,x,y+5,w,16,11.5f,new Color(1,.745f,.234f,t),"heavy",TextAnchor.MiddleCenter);
+                i4Layer.Word(say14,x+12,y+20,w-24,25,16,new Color(1,.97f,.90f,t),null,TextAnchor.MiddleCenter);
             }
             if(!aboard14||fade14>.6f)return;
-            if(ride14.state==Ride14.Arriving||stand14&&!pending14)Pill14(Pad16.Text("F   Get out"),high-54,true);
+            if(ride14.state==Ride14.Arriving||stand14&&!pending14)Pill14(Pad16.Text("F   Get out"),H-54,true);
             else{
-                Pill14(Pad16.Text(ride14.state==Ride14.Riding&&(roam14||remain14>170)&&!soon14?"F   Let me out        C   View        hold SPACE   Skip ahead":"F   Let me out        C   View"),high-54,false);
+                Pill14(Pad16.Text(ride14.state==Ride14.Riding&&(roam14||remain14>170)&&!soon14?"F   Let me out        C   View        hold SPACE   Skip ahead":"F   Let me out        C   View"),H-54,false);
                 if(skipHeld14>.06f){
-                    float w=220,x=(wide-w)*.5f;
-                    Block14(x,high-64,w,4,2,new Color(1,1,1,.25f));Block14(x,high-64,Mathf.Max(4,w*skipHeld14/SkipHold14),4,2,Gold);
+                    float w=220,x=(W-w)*.5f;
+                    i4Layer.Block(x,H-64,w,4,2,new Color(1,1,1,.25f));i4Layer.Block(x,H-64,Mathf.Max(4,w*skipHeld14/SkipHold14),4,2,Gold);
                 }
             }
         }
@@ -313,6 +308,7 @@ namespace Amherst
             rig.body.localPosition=Vector3.zero;
             rig.seat.Apply(driverTime14/rig.seat.duration,1,.32f);
             rig.body.position+=driverSeat14.position-rig.pelvis.position;
+            if(body14.roof18>0)driverSeat14.position-=up*Over18(rig,pose.GetPosition(),up,.24f*body14.driverSize,body14.roof18);
             // Eyes on the road; a glance across when there is something to say.
             glance14=Mathf.MoveTowards(glance14,aboard14&&sayTime14<Mathf.Min(1.6f,sayLong14)&&!rear14?1:0,dt*2.6f);
             float g=glance14*glance14*(3-2*glance14);

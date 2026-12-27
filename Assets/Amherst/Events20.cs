@@ -12,7 +12,9 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+#if AMHERST_TESTS
         internal bool events20ProbeGuest;
+#endif
         internal bool Events20PunchedNow=>street13Swing>=0&&street13Swing<.16f;
         internal void Events20CallPolice(int minStars){if(street13Stars<minStars)StreetSetStars(minStars);}
         internal void Events20Heal(float amount){if(street13On)street13Health=Mathf.Min(Street13MaxHealth,street13Health+amount);}
@@ -122,8 +124,6 @@ namespace Amherst
         Material events20TurkeyMat,events20PhoneMat,events20VelvetMat,events20GoldMat,events20RampMat;
         GameObject events20RampGo;
         PhysicsMaterial events20RampPhys;
-        GUIStyle events20BubbleStyle;
-        GUIContent events20BubbleContent;
 
         // Per-encounter scratch state for Events20 kinds.
         int events20Cause,events20ChantTurn,events20SubStep,events20Honks,events20SuitFolk=-1,events20CounterFolk=-1,events20MarchSec=-1;
@@ -134,8 +134,10 @@ namespace Amherst
         readonly Vector2[] events20Loop=new Vector2[8];
         readonly int[] events20LoopNode=new int[Events16FolkMax];
         readonly Vector2[] events20Stops=new Vector2[3];
+#if AMHERST_TESTS
         bool events20ProbeHorn,events20ProbeFight,events20ProbeAir;
         int events20ProbeChoice=-1;
+#endif
 
         void Events20EnsureHistory(){
             if(events20HistoryInit)return;
@@ -146,6 +148,7 @@ namespace Amherst
             Events20EnsureHistory();
             return (uint)kind<Events20TotalKinds&&events20LastAt[kind]>-5000f&&Valley.Time-events20LastAt[kind]<Events20RepeatSeconds;
         }
+#if AMHERST_TESTS
         internal void Events20ResetHistory(){
             events20HistoryInit=true;
             for(int i=0;i<Events20TotalKinds;i++)events20LastAt[i]=-9999f;
@@ -154,6 +157,7 @@ namespace Amherst
             Events20EnsureHistory();
             if((uint)kind<Events20TotalKinds)events20LastAt[kind]=Valley.Time;
         }
+#endif
 
         void Events20OnBegin(int kind,bool force){
             Events20EnsureHistory();
@@ -162,7 +166,9 @@ namespace Amherst
             events20PlayerSign=false;events20Honked=false;events20Fought=false;
             events20Crashed=false;events20Prevented=false;events20Asking=false;
             events20Timer=0;events20ChantClock=1.2f;events20AirClock=0;events20MarchClock=0;events20EndClock=0;
+#if AMHERST_TESTS
             events20ProbeHorn=false;events20ProbeFight=false;events20ProbeAir=false;events20ProbeChoice=-1;
+#endif
             events20ChantTurn=0;events20MarchSec=-1;
             if(kind==Events20Mugger)Mugger20ResetState(force);
         }
@@ -174,7 +180,9 @@ namespace Amherst
             events20PlayerSign=false;events20Asking=false;events20Fought=false;events20Honked=false;
             events20Crashed=false;events20Prevented=false;events20EndClock=0;events20MarchSec=-1;
             events20SuitFolk=-1;events20CounterFolk=-1;
+#if AMHERST_TESTS
             events20ProbeHorn=false;events20ProbeFight=false;events20ProbeAir=false;events20ProbeChoice=-1;
+#endif
             Events20DropRamp();
             Events20DropProtestSigns();
         }
@@ -281,6 +289,7 @@ namespace Amherst
             }
             events20Bubbles[pick]=new Events20Bubble{on=true,folk=folk,text=text,left=seconds,duration=seconds};
         }
+#if AMHERST_TESTS
         internal int Events20BubbleLiveCount{
             get{
                 int n=0;
@@ -288,6 +297,7 @@ namespace Amherst
                 return n;
             }
         }
+#endif
         void Events20TickBubbles(float dt){
             for(int i=0;i<Events20BubbleMax;i++){
                 if(!events20Bubbles[i].on)continue;
@@ -301,11 +311,6 @@ namespace Amherst
             if(cam==null)return;
             var data=events16Game.TownData;
             if(data==null)return;
-            if(events20BubbleStyle==null){
-                events20BubbleStyle=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset(),wordWrap=false,alignment=TextAnchor.MiddleCenter};
-                events20BubbleContent=new GUIContent();
-            }
-            events20BubbleStyle.font=events16Bold??events16Normal;
             for(int i=0;i<Events20BubbleMax;i++){
                 ref var b=ref events20Bubbles[i];
                 if(!b.on||b.left<=0||(uint)b.folk>=Events16FolkMax||!events16Folk[b.folk].on||events16Folk[b.folk].aboard)continue;
@@ -316,28 +321,27 @@ namespace Amherst
                 if(pt.z<=.2f||pt.z>46f)continue;
                 float distScale=Mathf.Lerp(1f,.78f,Mathf.Clamp01((pt.z-5f)/32f));
                 int fsize=Mathf.Clamp(Mathf.RoundToInt(14f*distScale),11,14);
-                events20BubbleStyle.fontSize=fsize;
-                events20BubbleContent.text=b.text;
-                Vector2 sz=events20BubbleStyle.CalcSize(events20BubbleContent);
+                Vector2 sz=Hud.Measure(b.text,fsize,true);
                 float bw=Mathf.Clamp(sz.x+20f,70f,420f);
-                float bh=Mathf.Max(26f,sz.y+10f);
-                float hx=pt.x/events16Scale;
-                float hy=events16H-pt.y/events16Scale;
-                float bx=Mathf.Clamp(hx-bw*.5f,14f,Mathf.Max(14f,events16W-bw-14f));
-                float by=Mathf.Clamp(hy-bh-8f,68f,Mathf.Max(68f,events16H-265f-bh));
+                float bh=Mathf.Max(26f,sz.y*Mathf.Ceil(sz.x/(bw-12f))+10f);
+                float hx=pt.x/Hud.Scale;
+                float hy=Hud.H-pt.y/Hud.Scale;
+                float bx=Mathf.Clamp(hx-bw*.5f,14f,Mathf.Max(14f,Hud.W-bw-14f));
+                float by=Mathf.Clamp(hy-bh-8f,68f,Mathf.Max(68f,Hud.H-265f-bh));
                 float age=b.duration-b.left;
                 float alpha=Mathf.Clamp01(age/.18f)*Mathf.Clamp01(b.left/.32f);
                 var bg=new Color(.03f,.048f,.072f,.88f*alpha);
                 var rim=new Color(1,.745f,.234f,.55f*alpha);
                 Events16Fill(bx,by,bw,bh,bg);
                 Events16Fill(bx,by,bw,2f,rim);
-                events20BubbleStyle.normal.textColor=new Color(1,.96f,.85f,alpha);
-                GUI.Label(new Rect(bx,by,bw,bh),events20BubbleContent,events20BubbleStyle);
+                Hud.Layer("events").Word(b.text,bx+6,by,bw-12,bh,fsize,new Color(1,.96f,.85f,alpha),"heavy",TextAnchor.MiddleCenter,true);
             }
         }
 
         // ------------------------------------------------------------ protest sign textures (drawn once per protest)
+#if AMHERST_TESTS
         internal bool Events20ProtestSignsReady=>events20SignTex[0]!=null&&events20SignMat[0]!=null;
+#endif
 
         void Events20BuildProtestSigns(int causeIndex){
             Events20DropProtestSigns();
@@ -498,9 +502,11 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ meshes & materials
+#if AMHERST_TESTS
         internal Mesh Events20SignMesh=>events20SignMesh;
         internal Mesh Events20TurkeyMesh=>events20TurkeyMesh;
         internal Mesh Events20RampMesh=>events20RampMesh;
+#endif
 
         void Events20MakeAssets(){
             events20TurkeyMat=Valley.NewMaterial("Lit");
@@ -521,6 +527,7 @@ namespace Amherst
             Mugger20MakeAssets();
         }
         void Events20DropAssets(){
+            events20Props.Dispose();
             Mugger20DropAssets();
             Events20DropRamp();
             Events20DropProtestSigns();
@@ -627,6 +634,7 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ world prop & sign rendering
+        readonly Street20Props events20Props=new();
         void Events20DrawWorld(WorldData data){
             if(!events16LiveOn||events16Game==null||events16Kind<Events16KindCount)return;
             if(events16Kind==Events20Mugger){Mugger20DrawWorld(data);return;}
@@ -639,37 +647,34 @@ namespace Amherst
                     float bob=r==Events20RoleCounter?Mathf.Sin(Valley.Time*2.1f)*.03f:Mathf.Sin(Valley.Time*5.2f+i*1.1f)*.07f;
                     if(!events16Game.Events20CastHand(i,true,bob,out var hpos,out var hrot,out _))continue;
                     var pose=Matrix4x4.TRS(hpos,hrot*Quaternion.Euler(0,r==Events20RoleCounter?0:12f*Mathf.Sin(Valley.Time*2.5f+i),0),Vector3.one);
-                    if(events20SignMat[slot]!=null)Events16Put(events20SignMesh,events20SignMat[slot],pose,0);
-                    Events16Put(events20SignMesh,events16Wood,pose,1);
+                    events20Props.Put(events20SignMesh,events20SignMat[slot],pose,events16Wood,cast:true);
                 }
                 if(events20PlayerSign&&events16Game.Events20PlayerSign(Mathf.Sin(Valley.Time*4.8f)*.06f,out var ph,out var pr)){
                     var pose=Matrix4x4.TRS(ph,pr,Vector3.one);
-                    if(events20SignMat[0]!=null)Events16Put(events20SignMesh,events20SignMat[0],pose,0);
-                    Events16Put(events20SignMesh,events16Wood,pose,1);
+                    events20Props.Put(events20SignMesh,events20SignMat[0],pose,events16Wood,cast:true);
                 }
             }else if(events16Kind==Events20Turkey){
                 int thief=Events16FindFolk(1);
                 if(thief>=0&&!events16Folk[thief].down&&events16Game.Events20CastHand(thief,false,0,out var hp,out var hr,out _)){
-                    Events16Put(events20TurkeyMesh,events20TurkeyMat,Matrix4x4.TRS(hp+Vector3.up*.04f,hr,Vector3.one));
+                    events20Props.Put(events20TurkeyMesh,events20TurkeyMat,Matrix4x4.TRS(hp+Vector3.up*.04f,hr,Vector3.one),cast:true);
                 }else if(thief>=0&&events16Folk[thief].down&&events16Phase==2){
                     var ground=data.World(events16Folk[thief].at,.05f);
-                    Events16Put(events20TurkeyMesh,events20TurkeyMat,Matrix4x4.TRS(ground,Quaternion.Euler(0,events16Folk[thief].face*Mathf.Rad2Deg,0),Vector3.one));
+                    events20Props.Put(events20TurkeyMesh,events20TurkeyMat,Matrix4x4.TRS(ground,Quaternion.Euler(0,events16Folk[thief].face*Mathf.Rad2Deg,0),Vector3.one),cast:true);
                 }
             }else if(events16Kind==Events20Influencer){
                 if(events20RampGo!=null&&events20RampMesh!=null&&events20RampMat!=null){
                     var t=events20RampGo.transform;
                     if(Valley.Visible(t.position+Vector3.up*.5f,4f))
-                        Events16Put(events20RampMesh,events20RampMat,Matrix4x4.TRS(t.position,t.rotation,Vector3.one));
+                        events20Props.Put(events20RampMesh,events20RampMat,Matrix4x4.TRS(t.position,t.rotation,Vector3.one),cast:true);
                 }
                 int inf=Events16FindFolk(0);
                 if(inf>=0&&events16Game.Events20CastHand(inf,true,Mathf.Sin(Valley.Time*3f)*.02f,out var hp,out var hr,out _))
-                    Events16Put(events20PhoneMesh,events20PhoneMat,Matrix4x4.TRS(hp,hr,Vector3.one));
+                    events20Props.Put(events20PhoneMesh,events20PhoneMat,Matrix4x4.TRS(hp,hr,Vector3.one),cast:true);
             }else if(events16Kind==Events20Proposal){
                 int prop=Events16FindFolk(Events20RoleProposer);
                 if(prop>=0&&events16Game.Events20CastHand(prop,events16Phase==2,0,out var hp,out var hr,out _)){
                     var pose=Matrix4x4.TRS(hp+Vector3.up*.02f,hr,Vector3.one);
-                    Events16Put(events20RingBoxMesh,events20VelvetMat,pose,0);
-                    Events16Put(events20RingBoxMesh,events20GoldMat,pose,1);
+                    events20Props.Put(events20RingBoxMesh,events20VelvetMat,pose,events20GoldMat,cast:true);
                 }
             }
         }

@@ -4,8 +4,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 // Homes after dark: which record-built houses and windows are lit as the evening goes on, the porch lamp beside
-// each front door, and the warm light both throw on wall, porch, steps and ground. -nonighthomes turns it off
-// (together with the extra street lamps and the softer moonlight).
+// each front door, and the warm light both throw on wall, porch, steps and ground.
 namespace Amherst {
     // One source of spilled light. Kind 0 is a ground floor window, 1 a porch lamp.
     internal struct HomeLight {
@@ -38,8 +37,9 @@ namespace Amherst {
     }
 
     public sealed partial class Neighborhood {
-        const int HomeSpills=384,HomeRealLights=3;
+        const int HomeSpills=384,HomeRealLights=16;
         const float HomeSpillRange=85;
+        const float ShopCandela=3000;                // five metres of shop window
         bool homesOn;
         EffectCards homeWashes;
         int homeCount;
@@ -55,16 +55,16 @@ namespace Amherst {
         Vector3 homeShare;
 
         void HomesInit(){
-            homesOn=!Valley.Off("nighthomes")&&!Valley.Off(Valley.Sys.Night);
+            homesOn=!Valley.Failed("night");
             if(!homesOn)return;
-            var homeSpill=Valley.NewMaterial("HomeSpill");
-            if(!homeSpill||!homeSpill.shader.isSupported){homesOn=false;return;}
-            homeWashes=new EffectCards(homeSpill,EffectCards.Shape.Pool);
+            var homeSpill=Resources.Load<Material>("Fx/HomeSpill");
+            if(!homeSpill||!homeSpill.shader.isSupported){Debug.LogError("AMHERST night: HomeSpill material missing or unsupported");homesOn=false;return;}
+            homeWashes=new EffectCards(new Material(homeSpill){enableInstancing=true},EffectCards.Shape.Pool);
             homeRoot=new GameObject("Porch lamps");
             homeLights=new Light[HomeRealLights];
             for(int i=0;i<HomeRealLights;i++){
                 var go=new GameObject("Porch lamp "+i);go.transform.SetParent(homeRoot.transform,false);
-                var light=go.AddComponent<Light>().Unbounced();light.type=LightType.Spot;
+                var light=go.AddComponent<Light>();light.type=LightType.Spot;
                 light.spotAngle=165;light.innerSpotAngle=80;light.range=6.5f;
                 light.color=new Color(1,.68f,.36f);light.useColorTemperature=false;light.shadows=LightShadows.None;
                 light.intensity=0;light.enabled=false;
@@ -158,22 +158,25 @@ namespace Amherst {
                     HomeNearest(new HomeLight{at=at,ahead=homeOldAhead[i]},focus);
                 }
                 HandMadeHome(eye,focus,dark);
-                ShopSpill(eye);
+                ShopSpill(eye,focus);
                 homeWashes.Draw(cam);
                 if(homeCoronaCount>0)nightRig.porches.Draw(cam);
             }
             homeOldPorches.Clear();homeOldAhead.Clear();
-            // Real light for the nearest few porches only, faded by distance so a change of porch is not seen.
+            // Real light for the nearest porches and shop windows. They fade out toward the last one that has a light, so a change is not seen.
+            float edge=Mathf.Min(ShopReach,Mathf.Sqrt(homeNearest[HomeRealLights-1]));
             for(int i=0;i<HomeRealLights;i++){
                 var light=homeLights[i];
                 float level=0;
                 if(homeNearest[i]<float.MaxValue){
                     var source=homeNearestAt[i];
-                    level=dark*(1-NightRig.Ramp(16,28,Mathf.Sqrt(homeNearest[i])));
+                    bool shop=source.kind==2;
+                    level=(shop?ShopDark:dark)*(1-NightRig.Ramp(edge*.6f,edge,Mathf.Sqrt(homeNearest[i])));
                     if(level>.002f){
                         light.transform.SetPositionAndRotation(source.at+source.ahead*.12f,
                             Quaternion.LookRotation((source.ahead*.55f+Vector3.down).normalized,Vector3.up));
-                        light.intensity=Homecoming.LampLight(2600)*level;
+                        light.range=shop?11:6.5f;light.color=shop?new Color(1,.8f,.56f):new Color(1,.68f,.36f);
+                        light.intensity=Homecoming.LampLight(shop?ShopCandela:2600)*level;
                     }
                 }
                 light.enabled=level>.002f;
@@ -258,7 +261,7 @@ namespace Amherst {
             var centre=local+Vector3.up*(height*.5f);
             float above=centre.y-ground;
             byte rank=HomeHours.Rank(HomeHouse(cell,building),HomeWindow(cell,centre,above));
-            if(name.StartsWith("storefront")&&!Valley.Off("shopfronts"))rank=HomeHours.Shop;
+            if(name.StartsWith("storefront"))rank=HomeHours.Shop;
             if(above<3)homeFound.Add(new HomeLight{kind=0,size=width,ahead=ahead,at=foot+Vector3.up*(height*.5f),rank=rank});
             return rank;
         }

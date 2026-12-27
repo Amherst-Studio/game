@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -49,6 +50,221 @@ namespace Amherst
             }
             if(lastUid14==c.uid&&!skipping14&&(c.lane-lastLane14).magnitude>c.speed*Valley.Dt*1.25f+.22f)Hit(ref jump14,"jump "+F14((c.lane-lastLane14).magnitude));
             lastLane14=c.lane;lastUid14=c.uid;
+        }
+        // For the test's log: why a car that should be driving off is still here.
+        string Why14(){
+            var c=rideCar14;var d=player-c.lane;
+            string way="";for(int i=0;track14!=null&&i<track14.legs.Count&&i<3;i++){var l=track14.legs[i];Vector2 b=roads14.Begin(l),e=roads14.End(l);way+=FormattableString.Invariant($" leg {l.road} ({b.x:F1},{b.y:F1})-({e.x:F1},{e.y:F1})");}
+            if(track14!=null&&track14.turns.Count>0)way+=FormattableString.Invariant($" turn at {track14.turns[0].x:F1},{track14.turns[0].y:F1}");
+            return way+" "+FormattableString.Invariant($"at {c.lane.x:F1},{c.lane.y:F1} v {c.speed:F2} s {s14:F1} of {stop14:F1}, stands {stand14}, replanning {replanning14}, {ride14.state}, player {Vector2.Dot(d,c.forward):F2} ahead {Vector2.Dot(d,Right14(c.forward)):F2} right, on foot {walking}, halt '{halt14}', turns round {track14?.turns.Count}")+Near14(c);
+        }
+        // For the test's log: every car within 15 m of the friend's, with place, heading and speed.
+        string Near14(Neighbor car){
+            var text=new System.Text.StringBuilder(" near:");
+            void Say(string what,Vector2 at,Vector2 forward,float v){
+                if((at-car.lane).sqrMagnitude<15*15)text.Append(FormattableString.Invariant($" [{what} at {at.x:F1},{at.y:F1} heading {Heading(forward):F2} v {v:F1}]"));
+            }
+            foreach(var o in traffic)if(o!=car)Say("car "+o.uid,o.lane,o.forward,o.speed);
+            foreach(var p in parkedNear)Say("parked",p.map,p.forward,0);
+            if(walking)Say("own",shellMap,shellForward,0);
+            return text.ToString();
+        }
+        // Without driving: a line along every street with parking, both ways, and the spaces the car's body would touch.
+        IEnumerator Lines14(){
+            place14="parking streets";
+            while(!roadsJob14.IsCompleted)yield return null;
+            roads14=roadsJob14.Result;
+            if(data.parking17==null){Debug.Log("AMHERST phone14 no parking, no lines to lay");yield break;}
+            var spaces=new List<(Vector2 at,Vector2 forward,float length,float width)>();
+            foreach(var street in data.parking17.all)foreach(var space in street.spaces){
+                var side=new Vector2(-space.along.y,space.along.x)*street.side;
+                float width=Valley.CarWidth[space.type];
+                spaces.Add((space.point+space.along*space.nudge+side*(space.half-space.gap-width*.5f),space.along*street.side,Valley.CarLength[space.type],width));
+            }
+            var touched=new HashSet<int>();int lines=0;string first="";
+            foreach(var street in data.parking17.all){
+                var points=data.roads[street.road].points;
+                for(int step=1;step>=-1;step-=2){
+                    var legs=new List<Leg14>();
+                    for(int i=1;i<points.Length;i++)legs.Add(new Leg14{road=street.road,to=step>0?i:points.Length-1-i,step=step});
+                    var track=Track14.Build(this,roads14,points[step>0?0:points.Length-1],legs,points[step>0?points.Length-1:0]);
+                    lines++;
+                    for(float s=0;s<track.Length;s+=.5f){
+                        var p=track.Sample(s,out float yaw,out _,out _);var dir=Direction(yaw);
+                        for(int k=0;k<spaces.Count;k++){
+                            var c=spaces[k];
+                            if(!Overlap(p,dir,body14.length,body14.width,c.at,c.forward,c.length,c.width)||!touched.Add(k))continue;
+                            if(first=="")first=FormattableString.Invariant($"first: road {street.road} {data.roads[street.road].name} step {step}, line at {p.x:F1},{p.y:F1}, space at {c.at.x:F1},{c.at.y:F1}");
+                        }
+                    }
+                }
+                yield return null;
+            }
+            Check14("a line along every one touches no parking space",lines>0&&touched.Count==0,
+                FormattableString.Invariant($"{data.parking17.all.Count} streets, {lines} lines, {spaces.Count} spaces, body {body14.length:F2}x{body14.width:F2} m, touched {touched.Count}. {first}"));
+        }
+        // A car that the parking plan knows nothing of, left across the right side of the friend's lane: the ride must not end there.
+        IEnumerator Left14(){
+            yield return Stand14("car left in the lane",new Vector2(-380,1560),false);
+            yield return Ask14(1);yield return Wait14(()=>ride14.state==Ride14.Waiting||ride14.state==Ride14.Failed,260);
+            if(ride14.state!=Ride14.Waiting){Check14("the car came",false,ride14.state.ToString());yield break;}
+            yield return GetIn14();yield return Wait14(()=>!pending14&&s14>150,60);
+            var p=track14.Sample(s14+45,out float yaw,out int leg,out _);
+            var at=p+Right14(Direction(yaw))*1.2f;
+            Park14(at,yaw);
+            Debug.Log(FormattableString.Invariant($"AMHERST phone14 car left at {at.x:F1},{at.y:F1}, {Vector2.Distance(rideCar14.lane,at):F0} m ahead"));
+            bool held=false;float began=Time.time;
+            float nearest=999;
+            // Past it or away from it by 40 m. To stand still is to give up: driving around, there is no goal to reach.
+            yield return Wait14(()=>{
+                if(rideCar14==null)return true;
+                held|=halt14=="parked car";float d=Vector2.Distance(rideCar14.lane,at);nearest=Mathf.Min(nearest,d);
+                return stand14||nearest<25&&d>40;},150);
+            Check14("it came up to the car",nearest<25,F14(nearest)+" m");
+            Check14("and got past it or away from it",rideCar14!=null&&!stand14&&nearest<25&&Vector2.Distance(rideCar14.lane,at)>40,
+                rideCar14==null?"no car":FormattableString.Invariant($"after {Time.time-began:F0} s {Vector2.Distance(rideCar14.lane,at):F0} m from it, nearest {nearest:F1}, {ride14.state}{(stand14?", stands":"")}{(held?", was halted against it":"")}, pass {pass14:F1} {passWhy14}"));
+            Clean14();
+            Street13Unlist(at);
+            Leave14();aboard14=false;ride14.Clear();
+        }
+        // A car that the parking plan knows nothing of, to be taken away with Street13Unlist.
+        void Park14(Vector2 at,float yaw){
+            var slot=new ParkedSlot{map=at,forward=Direction(yaw),type=0,paint=0,roll=0,length=Valley.CarLength[0],width=Valley.CarWidth[0],
+                pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,yaw,null),Vector3.one)};
+            var key=WorldData.Cell(at);
+            if(!parkedCells.TryGetValue(key,out var list))parkedCells[key]=list=new List<ParkedSlot>();
+            list.Add(slot);
+        }
+        // For the staged checks: no town cars near the friend but the one the check puts there.
+        void Alone14(Neighbor keep){
+            for(int i=traffic.Count-1;i>=0&&rideCar14!=null;i--){
+                var c=traffic[i];
+                if(c==rideCar14||c==keep||(c.lane-rideCar14.lane).sqrMagnitude>100*100)continue;
+                if(c.crash8!=0)Crash8Release(c.crash8-1);
+                traffic.RemoveAt(i);
+            }
+        }
+        // A town car on the friend's street, so many metres up its line, coming the other way in its own lane.
+        Neighbor Oncoming14(float ahead,bool same=false){
+            var car=FreeCar();
+            if(car==null)return null;
+            var at=track14.Sample(s14+ahead,out _,out int leg,out _);var l=track14.legs[leg];
+            var road=data.roads[l.road];int index=l.step>0?l.to:l.to+1;
+            Vector2 a=road.points[index-1],ab=road.points[index]-a;
+            car.Fresh();car.uid=++carSerial;
+            car.road=road;car.step=same?l.step:-l.step;car.to=car.step>0?index:index-1;
+            car.position=a+ab*Mathf.Clamp01(Vector2.Dot(at-a,ab)/Mathf.Max(.01f,ab.sqrMagnitude));
+            car.type=2;car.color=4;car.factor=.9f;car.offset=SideOffset(road);
+            car.lane=TrafficLane(car,car.position,car.to,out car.forward);
+            car.deck=data.spans.ForRoad(car.lane,road.id);
+            traffic.Add(car);
+            PoseCar(car);
+            return car;
+        }
+        // Driving, with a straight piece of two-way street ahead.
+        bool Straight14(){
+            if(rideCar14==null||track14==null||stand14||replanning14||rideCar14.deck!=null||rideCar14.speed<3||pass14!=0||passWant14!=0)return false;
+            track14.Sample(s14,out float first,out _,out _);
+            for(float g=0;g<=80;g+=5){
+                track14.Sample(s14+g,out float yaw,out int leg,out bool back);
+                if(back||Mathf.Abs(Angle(first,yaw))>.08f||data.controls.direction[track14.legs[leg].road]!=0)return false;
+            }
+            return true;
+        }
+        IEnumerator Straight14(string name){
+            yield return Stand14(name,new Vector2(662,-1040),false);
+            yield return Ask14(1);yield return Wait14(()=>ride14.state==Ride14.Waiting||ride14.state==Ride14.Failed,260);
+            if(ride14.state==Ride14.Waiting){yield return GetIn14();yield return Wait14(()=>{Alone14(null);return Straight14();},200);}
+            Check14("riding towards a straight two-way street",Straight14(),ride14.state.ToString());
+        }
+        // A town car face to face with the friend's: one of them is in the other's lane.
+        IEnumerator Nose14(bool friendOut){
+            yield return Straight14("nose to nose, "+(friendOut?"the friend":"the town car")+" in the wrong lane");
+            if(!Straight14())yield break;
+            Fresh14();
+            track14.Sample(s14+40,out float yaw,out _,out _);
+            var parked=track14.Sample(s14+40,out _,out _,out _)+Right14(Direction(yaw))*.1f;
+            if(friendOut){Park14(parked,yaw);yield return Wait14(()=>{Alone14(null);return pass14<-1.8f;},30);}
+            var along=rideCar14.forward;
+            var other=Oncoming14(friendOut?18:24);
+            if(other==null){Check14("a town car could be put there",false);yield break;}
+            if(!friendOut){
+                // Over in the friend's lane, as on a way round something: it eases back as it rolls.
+                float off=Vector2.Dot(rideCar14.lane-other.lane,Right14(other.forward));
+                other.crash8Swerve=off;other.lane+=Right14(other.forward)*off;
+            }
+            float stood=0,told=0,began=Time.time;bool met=false;
+            yield return Wait14(()=>{
+                Alone14(other);
+                if(rideCar14==null)return true;
+                if(stood==0&&rideCar14.speed<.2f&&other.speed<.2f)stood=Time.time;
+                if(Time.time-told>2){told=Time.time;Debug.Log(FormattableString.Invariant($"AMHERST phone14 {place14}: {Time.time-began:F0} s, ")+Nose14(rideCar14,other));}
+                met=stood>0&&Vector2.Dot(other.lane-rideCar14.lane,along)<-4&&rideCar14.speed>1;
+                return met;
+            },45);
+            Check14("they stood face to face",stood>0);
+            Check14("both drive on within 20 s",met&&stood>0&&Time.time-stood<20,met?F14(Time.time-stood)+" s":rideCar14==null?"no car":Nose14(rideCar14,other));
+            Check14("nobody overlaps",hitCar14+hitParked14+hitWall14==0&&jump14==0,$"frames: cars {hitCar14}, parked {hitParked14}, buildings {hitWall14}, jumps {jump14}. {firstHit14}");
+            traffic.Remove(other);if(friendOut)Street13Unlist(parked);
+            Leave14();aboard14=false;ride14.Clear();
+        }
+        // No room to pass (the switch says so): the friend turns round short of a parked car and gets away.
+        IEnumerator Turn14(){
+            yield return Straight14("no room to pass");
+            if(!Straight14())yield break;
+            Fresh14();turnedAt14=default;noPass14=true;
+            var at=track14.Sample(s14+45,out float yaw,out _,out _);at+=Right14(Direction(yaw))*1.2f;
+            Park14(at,yaw);
+            float nearest=999;
+            yield return Wait14(()=>{
+                Alone14(null);
+                if(rideCar14==null)return true;
+                float d=Vector2.Distance(rideCar14.lane,at);nearest=Mathf.Min(nearest,d);
+                return turnedAt14!=default&&d>40;},100);
+            Check14("turns round short of the parked car",turnedAt14!=default&&nearest<25,"nearest "+F14(nearest)+" m, "+passWhy14);
+            Check14("and drives away from it",rideCar14!=null&&turnedAt14!=default&&!stand14&&Vector2.Distance(rideCar14.lane,at)>40,rideCar14==null?"no car":F14(Vector2.Distance(rideCar14.lane,at))+" m from it");
+            Clean14();
+            noPass14=false;Street13Unlist(at);
+            Leave14();aboard14=false;ride14.Clear();
+        }
+        // A town car ahead that never moves again: the friend turns round short of it.
+        IEnumerator Stuck14(){
+            yield return Straight14("a car that stays ahead");
+            if(!Straight14())yield break;
+            Fresh14();turnedAt14=default;
+            var other=Oncoming14(22,true);
+            if(other==null){Check14("a town car could be put there",false);yield break;}
+            other.holdFor=1e9f;other.stuck=50;other.speed=0;var at=other.lane;
+            float told=0;
+            yield return Wait14(()=>{
+                Alone14(other);
+                if(rideCar14!=null&&Time.time-told>2&&Vector2.Distance(rideCar14.lane,other.lane)<30){told=Time.time;Debug.Log(FormattableString.Invariant($"AMHERST phone14 {place14}: there {traffic.Contains(other)}, ")+Nose14(rideCar14,other));}
+                return rideCar14==null||turnedAt14!=default&&Vector2.Distance(rideCar14.lane,at)>40;},80);
+            Check14("turns round and gets away",rideCar14!=null&&turnedAt14!=default&&Vector2.Distance(rideCar14.lane,at)>40,rideCar14==null?"no car":F14(Vector2.Distance(rideCar14.lane,at))+" m from it, still "+F14(block14)+" s");
+            Clean14();
+            traffic.Remove(other);
+            Leave14();aboard14=false;ride14.Clear();
+        }
+        // The player stands close beside the friend's car as it is to drive off: it gets away and never touches.
+        IEnumerator Beside14(){
+            var at=new Vector2(-380,1560);
+            yield return Stand14("standing beside it",at,false);
+            yield return Ask14(1);yield return Wait14(()=>ride14.state==Ride14.Waiting||ride14.state==Ride14.Failed,260);
+            if(ride14.state!=Ride14.Waiting){Check14("the car came",false,ride14.state.ToString());yield break;}
+            yield return GetIn14();yield return Wait14(()=>!pending14&&s14>80,60);
+            yield return Key14(Key.F);yield return Wait14(()=>ride14.state==Ride14.Arriving&&stand14,90);
+            Fresh14();
+            yield return GetOut14();
+            if(rideCar14==null){Check14("a car to stand beside",false);yield break;}
+            var c=rideCar14;var from=c.lane;
+            player=lastPose=c.lane-c.forward*2.73f+Right14(c.forward)*1.28f;
+            float least=99;
+            yield return Wait14(()=>{
+                if(rideCar14!=null)least=Mathf.Min(least,Skin14(rideCar14,player));
+                return rideCar14==null||Vector2.Distance(rideCar14.lane,from)>12;},40);
+            Check14("drives off past the player",least<99&&(rideCar14==null||Vector2.Distance(rideCar14.lane,from)>12),rideCar14==null?"gone":F14(Vector2.Distance(rideCar14.lane,from))+" m");
+            Check14("and never touches",least>0&&least<99,"least "+least.ToString("F2")+" m");
+            Leave14();ride14.Clear();
         }
         // On foot at a place, with the own car parked on the nearest road.
         IEnumerator Stand14(string name,Vector2 at,bool exact){
@@ -163,7 +379,7 @@ namespace Amherst
                 yield return Wait14(()=>rideCar14==null,60);
                 ReleaseCamera();
             }
-            Check14("it drives off and is gone out of view only",rideCar14==null&&vanishSeen14==0,rideCar14!=null?"still there, "+F14(Vector2.Distance(player,rideCar14.lane))+" m, block "+F14(block14):vanished14);
+            Check14("it drives off and is gone out of view only",rideCar14==null&&vanishSeen14==0,rideCar14!=null?"still there, "+F14(Vector2.Distance(player,rideCar14.lane))+" m, block "+F14(block14)+"; "+Why14():vanished14);
         }
         IEnumerator Ride14Whole(string name,Vector2 at,bool exact){
             yield return Stand14(name,at,exact);
@@ -193,7 +409,6 @@ namespace Amherst
         IEnumerator PhoneProbe14(){
             Directory.CreateDirectory(TestFolder);
             mute=true;
-            if(Valley.Has("-nophone14")){yield return Off14();yield break;}
             if(!live14){Debug.Log("AMHERST phone14 FAIL  the phone is off");failed14++;yield break;}
             if(Valley.Has("-phoneShots")){yield return Shots14();yield break;}
             QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;Time.captureDeltaTime=1/20f;
@@ -202,6 +417,7 @@ namespace Amherst
             var args=Environment.GetCommandLineArgs();int named=Array.IndexOf(args,"-phoneOnly");
             string only=named>=0&&named+1<args.Length?args[named+1]:null;    // e.g. -phoneOnly mall,lot
             bool Want(string n)=>string.IsNullOrEmpty(only)||only.Contains(n);
+            if(Want("lines"))yield return Lines14();
             if(Want("downtown"))yield return Ride14Whole("downtown",new Vector2(-380,1560),false);
             if(Want("umass"))yield return Ride14Whole("UMass",new Vector2(-1155,83),false);
             if(Want("mall"))yield return Ride14Whole("Hampshire Mall",new Vector2(-2689,3491),false);
@@ -232,6 +448,11 @@ namespace Amherst
             }
             if(Want("extra")){yield return Extras14();}
             if(Want("corner"))for(int i=0;i<12;i++)yield return Corner14(i);
+            if(only!=null&&only.Contains("parked"))yield return Left14();    // only when asked for
+            if(Want("nose")){yield return Nose14(true);yield return Nose14(false);}
+            if(Want("turn"))yield return Turn14();
+            if(Want("stuck"))yield return Stuck14();
+            if(Want("beside"))yield return Beside14();
             if(Want("cost"))yield return Cost14();
             Debug.Log($"AMHERST phone14 result: {passed14} passed, {failed14} failed");
         }
@@ -244,12 +465,17 @@ namespace Amherst
             yield return Wait14(()=>false,n*3.7f);
             yield return Ask14(1);yield return Wait14(()=>ride14.state==Ride14.Waiting||ride14.state==Ride14.Failed,260);
             if(ride14.state!=Ride14.Waiting){Check14("the car came",false,ride14.state.ToString());yield break;}
-            bool Seen(bool done){if(rideCar14!=null&&!stand14)near=Mathf.Min(near,Vector2.Distance(rideCar14.lane,at));return done;}
+            float told=Time.time;
+            bool Seen(bool done){
+                if(rideCar14!=null&&!stand14)near=Mathf.Min(near,Vector2.Distance(rideCar14.lane,at));
+                if(Time.time-told>10&&rideCar14!=null){told=Time.time;Debug.Log(FormattableString.Invariant($"AMHERST phone14 {name}: {ride14.state}, still {block14:F0} s, pass {pass14:F1} {passWhy14} ")+Why14());}
+                return done;
+            }
             if(n%2==0){
                 yield return GetIn14();yield return Wait14(()=>Seen(!pending14&&s14>150),60);
                 var asked=player;float metres=s14;yield return Key14(Key.F);
                 yield return Wait14(()=>Seen(ride14.state==Ride14.Arriving),60);
-                Check14("stops at the next good spot",ride14.state==Ride14.Arriving&&Vector2.Distance(asked,player)<170,ride14.state+", "+F14(metres)+" m driven, then "+F14(Vector2.Distance(asked,player))+" m on");
+                Check14("stops at the next good spot",ride14.state==Ride14.Arriving&&Vector2.Distance(asked,player)<170,ride14.state+", "+F14(metres)+" m driven, then "+F14(Vector2.Distance(asked,player))+" m on"+(metres<150&&rideCar14!=null?"; slow: "+passWhy14+" "+Why14():""));
                 yield return GetOut14();
             }else yield return Wait14(()=>Seen(ride14.state!=Ride14.Waiting),200);
             yield return Wait14(()=>Seen(rideCar14==null),n%2==0?1:120);
@@ -387,7 +613,7 @@ namespace Amherst
             float hour=Valley.Hour;
             Time.captureDeltaTime=0;Application.targetFrameRate=-1;QualitySettings.vSyncCount=0;
             var target=auditTarget;
-            if(Application.isBatchMode&&lens.targetTexture==null)lens.targetTexture=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+            if(Application.isBatchMode&&lens.targetTexture==null)lens.targetTexture=TestPicture(1920,1080);
             // From the very start, as the first test did: this shows how the town fills up.
             for(int i=0;i<4;i++)yield return Measure14("filling "+i);
             for(int i=0;i<900;i++){if(Application.isBatchMode)lens.Render();yield return null;}
@@ -427,24 +653,6 @@ namespace Amherst
             Leave14();aboard14=false;ride14.Clear();
             Application.targetFrameRate=-1;auditTarget=target;
         }
-        // With -nophone14: nothing of it may be there.
-        IEnumerator Off14(){
-            place14="switched off";
-            for(int i=0;i<60;i++)yield return null;
-            Check14("nothing was started",!live14&&voice14==null&&slab14==null&&models14.Count==0&&town.model14==null&&roadsJob14==null&&Icons14.Call==null,"");
-            Check14("the friends file is not even read",!Friends14.Loaded,"");
-            Check14("the town has its own paints only",town.PaintCount14==town.StockPaints14*3,town.PaintCount14+" materials, "+town.StockPaints14+" paints");
-            yield return Key14(PhoneKey14);for(int i=0;i<10;i++)yield return null;
-            Check14("O does nothing",!up14&&lift14==0&&!ride14.Busy,"");
-            bool free=true;foreach(Key k in Enum.GetValues(typeof(Key)))free&=!Mask14(k);
-            Check14("no key is held back",free,"");
-            Check14("the hint line is the old one",Hint14==null,"");
-            bool none=true;for(int i=0;i<traffic.Count;i++)none&=!traffic[i].ride14&&traffic[i].color>=0;
-            Check14("no friend's car in the traffic",none,traffic.Count+" cars");
-            Check14("no work per frame",cost14==0&&hudRuns14==0,"");
-            Debug.Log($"AMHERST phone14 result: {passed14} passed, {failed14} failed");
-        }
-
         // ------------------------------------------------------------ pictures
         IEnumerator Photo14(string name){
             yield return new WaitForEndOfFrame();
@@ -518,3 +726,4 @@ namespace Amherst
         }
     }
 }
+#endif

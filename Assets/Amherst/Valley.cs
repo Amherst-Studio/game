@@ -16,22 +16,20 @@ namespace Amherst
         // ---------------------------------------------------------------
         // Systems and switches
         // ---------------------------------------------------------------
-        // The eleven systems of the detail pass. Use these ids with Off(int).
+        // The eleven systems of the detail pass. Use these ids with Failed(int).
         public static class Sys {
-            public const int Light=0,Night=1,Folk=2,Traffic=3,CarFeel=4,Audio=5,Kerbside=6,Roadwear=7,Nature=8,Play=9,Errands=10,Missions=11;
+            public const int Light=0,Night=1,Folk=2,Traffic=3,CarFeel=4,Audio=5,Kerbside=6,Nature=7,Play=8,Errands=9,Missions=10;
         }
-        public const int SystemCount=12;
-        // Lower-case system names, indexed by the Sys constants. "-no<name>" on the command line turns one off.
-        public static readonly string[] SystemNames={"light","night","folk","traffic","carfeel","audio","kerbside","roadwear","nature","play","errands","missions"};
+        public const int SystemCount=11;
+        // Lower-case system names, indexed by the Sys constants.
+        public static readonly string[] SystemNames={"light","night","folk","traffic","carfeel","audio","kerbside","nature","play","errands","missions"};
         static readonly string[] args=Environment.GetCommandLineArgs();
-        static readonly bool[] systemOff=new bool[SystemCount];
-        static readonly Dictionary<string,bool> named=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase);
+        static readonly bool[] systemFailed=new bool[SystemCount];
+        static readonly HashSet<string> failures=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         static float quality=1;
 
         // True under -amherstTest: scripted input, no saves. New systems must stay deterministic.
         public static readonly bool Testing;
-        // True when every new system must stay off: -classic, or any -amherstTest harness that passes neither -shotTour nor -detail.
-        public static readonly bool Classic;
         // True when there is no graphics device: a dedicated server, or -batchmode -nographics.
         // Read once, when the game starts (not in a static constructor: Unity forbids that). Drawing passes return at the top when this is true. A normal game leaves it false.
         public static bool Headless{get;private set;}
@@ -42,9 +40,7 @@ namespace Amherst
         public static float Quality{get=>quality;set=>quality=Mathf.Clamp(value,.35f,1);}
 
         static Valley(){
-            Testing=Has("-amherstTest");
-            Classic=Has("-classic")||(Testing&&!Has("-shotTour")&&!Has("-detail"));
-            for(int i=0;i<SystemCount;i++)systemOff[i]=Classic||Has("-no"+SystemNames[i]);
+            Testing=Probe("-amherstTest");
             int q=Array.FindIndex(args,a=>string.Equals(a,"-quality",StringComparison.OrdinalIgnoreCase));
             if(q>=0&&q+1<args.Length&&float.TryParse(args[q+1],System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture,out float pinned))Quality=pinned;
@@ -55,24 +51,25 @@ namespace Amherst
             for(int i=0;i<args.Length;i++)if(string.Equals(args[i],flag,StringComparison.OrdinalIgnoreCase))return true;
             return false;
         }
-        // True when one of the eleven systems is off: classic mode, "-no<name>", or it faulted. No allocation.
-        public static bool Off(int system)=>system<0||system>=SystemCount||systemOff[system];
-        // Same test by name. Also accepts any feature name of your own ("leaffall" honours -noLeafFall). No allocation after the first call.
-        public static bool Off(string system){
-            if(Classic||string.IsNullOrEmpty(system))return true;
-            if(named.TryGetValue(system,out bool off))return off;
-            int index=Array.FindIndex(SystemNames,n=>string.Equals(n,system,StringComparison.OrdinalIgnoreCase));
-            off=index>=0?systemOff[index]:Has("-no"+system);
-            if(index<0)named[system]=off;
-            return off;
+        // The same for a flag that starts a test. A build without AMHERST_TESTS has no tests and answers false.
+        public static bool Probe(string flag){
+#if AMHERST_TESTS
+            return Has(flag);
+#else
+            return false;
+#endif
         }
+        // The crash guard: true when a system or feature threw and was turned off for the rest of the run. No allocation.
+        public static bool Failed(int system)=>system<0||system>=SystemCount||systemFailed[system];
+        public static bool Failed(string name)=>failures.Contains(name);
+        // The old name of Failed(string). StreetLife, FolkWalks, Move10, Rag10 and Candido still ask by it.
+        public static bool Off(string name)=>Failed(name);
         // Turn a system or feature off for the rest of the run and log "AMHERST <name> disabled: <reason>" once.
         public static void Disable(string system,string reason){
-            if(string.IsNullOrEmpty(system))return;
+            if(string.IsNullOrEmpty(system)||!failures.Add(system))return;
             int index=Array.FindIndex(SystemNames,n=>string.Equals(n,system,StringComparison.OrdinalIgnoreCase));
-            bool already=index>=0?systemOff[index]:named.TryGetValue(system,out bool off)&&off;
-            if(index>=0)systemOff[index]=true;else named[system]=true;
-            if(!already)Debug.LogWarning("AMHERST "+system.ToLowerInvariant()+" disabled: "+reason);
+            if(index>=0)systemFailed[index]=true;
+            Debug.LogWarning("AMHERST "+system.ToLowerInvariant()+" disabled: "+reason);
         }
         internal static void Disable(int system,string reason){
             if(system>=0&&system<SystemCount)Disable(SystemNames[system],reason);

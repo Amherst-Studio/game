@@ -8,10 +8,10 @@ using Object=UnityEngine.Object;
 namespace Amherst
 {
     // Radar and driving notes. Starts itself; play / errands / missions hooks are taken.
-    // Off with -noradar. Probe: -radar15Probe.
+    // Probe: -radar15Probe.
     public sealed partial class Radar15:MonoBehaviour
     {
-        const string Radar15SaveKey="amherst.radar.v1";
+        internal const string Radar15SaveKey="amherst.radar.v1";
         const float Radar15Wide=220,Radar15High=150,Radar15Corner=16;
         const float Radar15StreetGap=12,Radar15Arrive=18;
         static Radar15 radar15Live;
@@ -49,8 +49,7 @@ namespace Amherst
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Radar15Boot(){
-            bool probe=Valley.Has("-radar15Probe");
-            if(Valley.Off("radar")&&!probe)return;
+            bool probe=Valley.Probe("-radar15Probe");
             if(radar15Live!=null)return;
             var go=new GameObject("Radar driver");
             DontDestroyOnLoad(go);
@@ -66,7 +65,7 @@ namespace Amherst
             radar15Blit=Radar15MakeBlit();
             radar15Quad=Radar15MakeQuad();
             radar15Map.Radar15Make();
-            if(!Valley.Testing)Radar15Load();
+            Radar15Load();
         }
 
         void OnDestroy(){
@@ -95,15 +94,15 @@ namespace Amherst
         void LateUpdate(){
             if(radar15Fault||!radar15Ready)return;
             try{
-                if(!Valley.Testing&&radar15HasWay){
+                if(radar15HasWay){
                     radar15SaveClock+=Valley.RealDt;
                     if(radar15SaveClock>12){radar15SaveClock=0;Radar15Save();}
                 }
             }catch(Exception e){Radar15Fail(e);}
         }
 
-        void OnApplicationQuit(){if(!Valley.Testing)Radar15Save();}
-        void OnApplicationFocus(bool focus){if(!focus&&!Valley.Testing)Radar15Save();}
+        void OnApplicationQuit(){Radar15Save();}
+        void OnApplicationFocus(bool focus){if(!focus)Radar15Save();}
 
         void Radar15Fail(Exception e){
             if(radar15Fault)return;
@@ -127,8 +126,10 @@ namespace Amherst
                 radar15WasWalk=game.Radar15Walking;
                 Debug.Log("AMHERST radar ready: map "+Radar15Wide+"x"+Radar15High);
             }
+#if AMHERST_TESTS
             if(radar15Probing&&Valley.Frame>=2){radar15Probing=false;Radar15Probe(game);return;}
-            if(Valley.Off("radar"))return;
+#endif
+            if(Valley.Failed("radar"))return;
             if(game.Radar15Clean)return;
 
             Vector2 player=Valley.PlayerMap;
@@ -218,7 +219,7 @@ namespace Amherst
                 radar15WayRoute.Clear();
                 radar15Note="You have reached the mark";
                 radar15NoteLeft=3.6f;
-                if(!Valley.Testing)Radar15Save();
+                Radar15Save();
                 return;
             }
             radar15WayClock-=Valley.Paused?0:Mathf.Max(dt,0);
@@ -281,7 +282,7 @@ namespace Amherst
                 var keep=GUI.matrix;
                 GUI.matrix=Matrix4x4.Scale(new Vector3(radar15Scale,radar15Scale,1));
                 if(game.Radar15Page==1)Radar15MapClick(game);
-                if(Event.current.type==EventType.Repaint&&!Valley.Off("radar")&&game.Radar15Page==0&&!game.Radar15Clean)
+                if(Event.current.type==EventType.Repaint&&!Valley.Failed("radar")&&game.Radar15Page==0&&!game.Radar15Clean)
                     Radar15Draw(game);
                 GUI.matrix=keep;
             }catch(Exception e){Radar15Fail(e);}
@@ -313,6 +314,10 @@ namespace Amherst
             Radar15DrawMap(game,x,y,w,h);
             Radar15DrawMarks(game,x,y,w,h);
             Radar15DrawNorth(x,y,w,h);
+            if(game.i4Dark>0){
+                Radar15Fill(x-3,y-3,w+6,h+6,new Color(0,0,0,game.i4Dark),Radar15Corner+2);
+                return;
+            }
             if(radar15StreetLeft>0&&radar15StreetShown.Length>0){
                 float a=Mathf.Clamp01(radar15StreetLeft/.7f)*Mathf.Clamp01((4.2f-radar15StreetLeft)/.35f+.2f);
                 var milk=Radar15Milk;milk.a=a;
@@ -646,19 +651,19 @@ namespace Amherst
         }
 
         void Radar15Save(){
-            if(Valley.Testing)return;
+            if(Valley.Testing&&Valley.Probe("-radar15Probe"))return;
             try{
-                if(!radar15HasWay){PlayerPrefs.DeleteKey(Radar15SaveKey);PlayerPrefs.Save();return;}
+                if(!radar15HasWay){Homecoming.U4Save.Set(Radar15SaveKey,null);Homecoming.U4Save.Flush();return;}
                 string s=radar15Way.x.ToString("R",CultureInfo.InvariantCulture)+","+radar15Way.y.ToString("R",CultureInfo.InvariantCulture);
-                PlayerPrefs.SetString(Radar15SaveKey,s);
-                PlayerPrefs.Save();
+                Homecoming.U4Save.Set(Radar15SaveKey,s);
+                Homecoming.U4Save.Flush();
             }catch(Exception){}
         }
 
         void Radar15Load(){
-            if(Valley.Testing||!PlayerPrefs.HasKey(Radar15SaveKey))return;
+            if(Homecoming.U4Save.Get(Radar15SaveKey)==null)return;
             try{
-                var parts=PlayerPrefs.GetString(Radar15SaveKey).Split(',');
+                var parts=Homecoming.U4Save.Get(Radar15SaveKey).Split(',');
                 if(parts.Length<2)return;
                 if(!float.TryParse(parts[0],NumberStyles.Float,CultureInfo.InvariantCulture,out float x))return;
                 if(!float.TryParse(parts[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float y))return;
@@ -668,13 +673,14 @@ namespace Amherst
             }catch(Exception){}
         }
 
+#if AMHERST_TESTS
         void Radar15Probe(Homecoming game){
             int fails=0;
             void Check(bool ok,string what,string numbers){
                 if(!ok)fails++;
                 Debug.Log(ok?"PROBE PASS "+what:"PROBE FAIL "+what+" "+numbers);
             }
-            Check(!Valley.Off("radar")||Valley.Has("-radar15Probe"),"radar switch",Valley.Off("radar")?"off":"on");
+            Check(!Valley.Failed("radar"),"radar runs","it failed");
             Check(radar15Map.Radar15TexLive!=null,"map texture",radar15Map.Radar15TexLive==null?"0":"1");
             var player=Valley.PlayerMap;
             if(game.TownData!=null){
@@ -713,17 +719,18 @@ namespace Amherst
 
             Check(Radar15SaveKey=="amherst.radar.v1","save key",Radar15SaveKey);
             if(Valley.Testing){
-                int before=PlayerPrefs.HasKey(Radar15SaveKey)?1:0;
+                int before=Homecoming.U4Save.Get(Radar15SaveKey)!=null?1:0;
                 radar15HasWay=true;radar15Way=player+new Vector2(30,10);
                 Radar15Save();
-                int after=PlayerPrefs.HasKey(Radar15SaveKey)?1:0;
-                Check(after==before,"no save while testing",before+" "+after);
+                int after=Homecoming.U4Save.Get(Radar15SaveKey)!=null?1:0;
+                Check(after==before,"no save of probe data",before+" "+after);
             }else Check(true,"save allowed outside tests","0");
 
             Check(Radar15StreetGap>=12,"street gap",Radar15StreetGap.ToString(CultureInfo.InvariantCulture));
             Check(fails==0,"radar probe",fails.ToString());
             Application.Quit();
         }
+#endif
     }
 
     public sealed partial class Homecoming
@@ -786,6 +793,7 @@ namespace Amherst
             if(missions13==null)return;
             if(missions13.State==A13.State.Idle){
                 if(missions13HasStart==null||missions13Starts==null)return;
+                if(CandidoMapVisible)givers.Add(CandidoSpot);
                 for(int i=0;i<missions13HasStart.Length;i++){
                     if(!missions13HasStart[i]||!Missions13Waiting(i))continue;
                     givers.Add(missions13Starts[i]);

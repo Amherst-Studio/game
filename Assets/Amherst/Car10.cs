@@ -5,17 +5,15 @@ using UnityEngine;
 using Object=UnityEngine.Object;
 
 namespace Amherst {
-    // Traffic car pictures. -nocar10 draws them as before.
+    // Traffic car pictures.
     public sealed partial class Neighborhood {
         public struct Car10Pose { public Matrix4x4 objectToWorld,prevObjectToWorld; }
         // The picture harness puts its own cars on the road in place of the traffic.
         internal List<PassingCar> car10Feed;
-        internal void Car10Draw(bool off,int level){fleet.car10Off=off;fleet.car10Level=level;}
         internal string Car10Stats=>FormattableString.Invariant(
             $"submissions {fleet.car10Draws} triangles {fleet.car10Triangles} shown {fleet.near}/{fleet.middle}/{fleet.far} moving {fleet.rolling} match {fleet.car10Ticks*1000.0/System.Diagnostics.Stopwatch.Frequency:F3} ms");
         sealed partial class StreetFleet {
-            // Test switches: draw every car by the old rules, or at one detail level.
-            public bool car10Off=Valley.Has("-nocar10");
+            // The probe can request one detail level.
             public int car10Level=-1;
             struct Car10Seen { public int shape,color;public float travel;public bool taken;public Matrix4x4 pose;public Motion18 motion; }
             Car10Seen[] car10Was=new Car10Seen[192],car10Now=new Car10Seen[192];
@@ -52,7 +50,7 @@ namespace Amherst {
             }
             // The paint material ships with its motion vector pass switched off.
             void Car10Motion(){
-                if(!car10Off||Valley.Has("-car10Probe"))foreach(var paint in colors)paint.SetShaderPassEnabled("MOTIONVECTORS",true);
+                foreach(var paint in colors)paint.SetShaderPassEnabled("MOTIONVECTORS",true);
             }
         }
     }

@@ -18,6 +18,7 @@ namespace Amherst
         public float Speed=>cycle*strides/length;
         public float Phase(float strideCount)=>Mathf.Repeat(strideCount/strides+offset,1);
         public byte[] contact;           // bit 0 left foot down, bit 1 right
+        public float close;              // degrees the legs and arms come in (People20Rig.cs)
         public float[] travel;
         public byte Contact(float phase)=>contact.Length==0?(byte)3:contact[Mathf.Min(contact.Length-1,(int)(Mathf.Repeat(phase,1)*contact.Length))];
         static float At(float[] line,float phase){
@@ -50,7 +51,7 @@ namespace Amherst
             var library=new Folk9Library{source=source};
             foreach(var c in source.clips){
                 if(!c.clip)continue;
-                var clip=new Folk9Clip{name=c.name,clip=c.clip,length=c.clip.length,cycle=c.cycle,contact=c.contact,travel=c.travel,strides=Mathf.Max(1,c.strides),offset=c.offset,stride=c.stride};
+                var clip=new Folk9Clip{name=c.name,clip=c.clip,length=c.clip.length,cycle=c.cycle,contact=c.contact,travel=c.travel,strides=Mathf.Max(1,c.strides),offset=c.offset,stride=c.stride,close=People20Rig.CloseOf(c.name)};
                 if(c.gender!=1)library.sets[0].clips[c.name]=clip;
                 if(c.gender!=0)library.sets[1].clips[c.name]=clip;
             }
@@ -160,10 +161,9 @@ namespace Amherst
                 }
             }
             float ground=Mathf.Min(heelClear,toeClear);
-            // Coming in to land, heel first: hold it from the moment it is nearly down.
-            // A toe that low is only swinging past.
-            if(!down&&!locked&&ground<.008f&&heelClear<toeClear-.03f)down=true;
             // Epic's walk swings the shoe past only 2 cm up, which scrapes on real ground: carry it higher.
+            // It stays up until the clip's own contact mark: landing it by height as well held and
+            // released the shoe on alternate frames, so it shook and skimmed the ground before every step.
             air=Mathf.MoveTowards(air,down?0:1,dt/.07f);
             lift=.03f*Mathf.SmoothStep(0,1,air);
             if(!down){

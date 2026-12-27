@@ -1,20 +1,19 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using A13=Amherst.Activities;
 
 namespace Amherst
 {
-    // Candido, the fourth traveler (id 3), off with -nocandido.
+    // Candido, the fourth traveler (id 3).
     //
     // He is not playable at the start: he stands outside the CVS by day, and playing his scene
-    // there unlocks him and his phone calls. Off with -nocandidounlock (he is playable at once).
+    // there unlocks him and his phone calls.
     // Test runs have him unlocked unless -candidoLock is given. Probe: CandidoProbe.cs.
     public sealed partial class Homecoming
     {
         bool candidoHello;
         int CandidoTravelers(){
-            if(Valley.Off("candido"))return 3;
+            if(Valley.Failed("candido"))return 3;
             // Player posing keeps one slot per traveler; with only three, a
             // fourth would throw on every frame.
             if(folk9Travelers.Length<4||m10RestKnown.Length<4||m10RestTurn.Length<4){
@@ -32,21 +31,29 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- the lock
-        string CandidoKey=>testing?"amherst.candido.test":"amherst.candido.v1";
+        const string CandidoKey="amherst.candido.v1";
+        int CandidoSaved=>int.TryParse(U4Save.Get(CandidoKey),out int state)?state:0;
+        void CandidoSave(int state){
+            U4Save.Set(CandidoKey,state.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            U4Save.Flush();
+        }
         // Test runs save nothing, except the unlock probe, whose point it is.
-        bool CandidoSaves=>!testing||Valley.Has("-candidoProbe");
+        bool CandidoSaves=>!testing||Valley.Probe("-candidoProbe");
         // The sidewalk at the door of the CVS downtown (North Pleasant Street).
         static readonly Vector2 CandidoSpot=new Vector2(-419.5f,1453f),CandidoKerb=new Vector2(-408.2f,1447f);
-        bool candidoLocked,candidoSeen;
+        bool candidoLocked=true,candidoSeen;
         // How many travelers the N key goes round.
         int CandidoRoster=>travelers.Length>3&&candidoLocked?3:travelers.Length;
 
         void CandidoStart(){
-            candidoLocked=travelers.Length>3&&!Valley.Off("candidounlock")&&!coop16ServerOn&&(!testing||Valley.Has("-candidoLock"));
+            candidoLocked=travelers.Length>3&&!coop16ServerOn;
+#if AMHERST_TESTS
+            if(testing&&!Valley.Probe("-candidoLock"))candidoLocked=false;
+            if(candidoLocked&&testing&&CandidoSaves&&!Valley.Probe("-candidoKeep"))CandidoSave(0);
+#endif
             candidoSeen=false;
-            if(candidoLocked&&testing&&CandidoSaves&&!Valley.Has("-candidoKeep")){PlayerPrefs.DeleteKey(CandidoKey);PlayerPrefs.Save();}
             if(candidoLocked&&CandidoSaves){
-                int saved=PlayerPrefs.GetInt(CandidoKey,0);
+                int saved=CandidoSaved;
                 candidoSeen=saved>0;candidoLocked=saved<2;
             }
             if(candidoLocked)missions13.Can.Remove("candido");
@@ -64,7 +71,7 @@ namespace Amherst
         void CandidoOpen(){
             candidoLocked=false;
             missions13.Can.Add("candido");
-            if(CandidoSaves){PlayerPrefs.SetInt(CandidoKey,2);PlayerPrefs.Save();}
+            if(CandidoSaves)CandidoSave(2);
         }
 
         // ---------------------------------------------------------------- the scene
@@ -82,18 +89,19 @@ namespace Amherst
         Missions13Actor CandidoThing(string model,Vector2 at,float facing){
             return new Missions13Actor{id=40,kind=A13.Stuff.Thing,here=true,at=at,target=at,facing=facing,body=Missions13Thing(model)};
         }
+        string CandidoUse=>Pad16.UsingPad?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Interact,"E");
         string CandidoGoal=>candidoBeat switch{
             CandidoBeat.Carts=>"Shove the three carts away from Candido's car",
             CandidoBeat.Bag=>"Catch the garment bag",
             CandidoBeat.Return=>"Take the bag back to Candido",
-            CandidoBeat.Start=>"Start the car (E at the driver's door)",
+            CandidoBeat.Start=>"Start the car ("+CandidoUse+" at the driver's door)",
             CandidoBeat.Push=>"Push the car. Walk into the back of it",
-            CandidoBeat.Runaway=>"Catch the car (E)",
+            CandidoBeat.Runaway=>"Catch the car ("+CandidoUse+")",
             _=>""
         };
         // The scene goes on for a few lines after he has been won.
         bool CandidoOn=>candidoLocked||candidoBeat==CandidoBeat.Burning;
-        bool CandidoHere=>CandidoOn&&!Valley.Off("candido")&&missions13.State==A13.State.Idle&&
+        bool CandidoHere=>CandidoOn&&!Valley.Failed("candido")&&missions13.State==A13.State.Idle&&
             (candidoBeat!=CandidoBeat.Waiting||Valley.Hour>=7&&Valley.Hour<20);
         bool CandidoTalkable=>candidoBeat==CandidoBeat.Waiting&&candidoMan!=null&&walking&&!aboard14&&Vector2.Distance(player,candidoMan.at)<=3.5f;
 
@@ -125,7 +133,7 @@ namespace Amherst
             }
             if(!candidoSeen&&far<60){
                 candidoSeen=true;
-                if(CandidoSaves){PlayerPrefs.SetInt(CandidoKey,1);PlayerPrefs.Save();}
+                if(CandidoSaves)CandidoSave(1);
                 Missions13Sign("SOMEBODY AT THE CVS IS YELLING");
             }
             candidoLineLeft-=dt;
@@ -136,7 +144,7 @@ namespace Amherst
             }
             // E also turns the view on foot: give that turn back when E means talk.
             bool wants=CandidoTalkable||candidoBeat==CandidoBeat.Start||candidoBeat==CandidoBeat.Runaway;
-            if(wants&&walking&&!inspecting&&Held(Key.E))heading-=Time.deltaTime*2;
+            if(wants&&walking&&!inspecting&&I1Held(Cmd.Interact))heading-=Time.deltaTime*2;
             candidoClock+=dt;candidoNag+=dt;
             CandidoStep(dt);
             candidoStood=player;
@@ -160,10 +168,10 @@ namespace Amherst
         // Walking into something of this scene shoves it.
         bool CandidoShoves(Vector2 at,float reach){
             var rel=at-player;float far=rel.magnitude;
-            return walking&&far<reach&&far>.01f&&Vector2.Dot(WorldData.Direction(heading),rel/far)>.2f&&(pace>.05f||Held(Key.W));
+            return walking&&far<reach&&far>.01f&&Vector2.Dot(WorldData.Direction(heading),rel/far)>.2f&&(pace>.05f||I1Held(Cmd.Forward));
         }
         void CandidoStep(float dt){
-            var man=candidoMan;bool e=walking&&Tap(Key.E);
+            var man=candidoMan;bool e=walking&&I1Tap(Cmd.Interact);
             if(candidoBeat==CandidoBeat.Waiting){
                 var v=player-man.at;
                 if(v.sqrMagnitude<64)man.facing+=Mathf.Clamp(Angle(man.facing,WorldData.Heading(v)),-3*dt,3*dt);
@@ -278,7 +286,7 @@ namespace Amherst
                     CandidoNext(CandidoBeat.Burning);
                     CandidoOpen();
                     Missions13Sign("CANDIDO UNLOCKED");
-                    Tell("Candido unlocked  /  N   Traveler  /  he'll phone",9);
+                    Tell(Pad16.Text("Candido unlocked  /  N   TRAVELER  /  he'll phone"),9);
                 }break;
                 case CandidoBeat.Burning:
                     if(CandidoTalking)break;
@@ -312,20 +320,10 @@ namespace Amherst
                 Text(goal,42,114,304,40,15,Milk,bold,TextAnchor.UpperLeft,true);
             }
             if(CandidoTalkable){
-                Fill(540,H-160,200,30,missions13Shade);
-                Center("E   Talk to Candido",540,H-160,200,30,15,Gold,bold);
+                Fill(W*.5f-150,H-160,300,30,missions13Shade);
+                Center(Pad16.Text("E   Talk to Candido"),W*.5f-150,H-160,300,30,15,Gold,bold);
             }
         }
-        void CandidoMap(in Valley.MapView view){
-            if(!candidoLocked||!candidoSeen||missions13.State!=A13.State.Idle||Valley.Hour<7||Valley.Hour>=20)return;
-            var p=view.Project(CandidoSpot);
-            if(!view.Inside(p,-8))return;
-            float r=view.small?5:9;
-            Circle(p,r+2,Ink,dot);Circle(p,r,Gold,dot);
-            if(view.small)return;
-            Center("?",p.x-8,p.y-10,16,20,14,Ink,bold);
-            Fill(p.x+13,p.y-11,190,22,missions13Shade);
-            Text("A man yelling at the CVS",p.x+18,p.y-11,184,22,13,Gold,bold);
-        }
+        bool CandidoMapVisible=>candidoLocked&&candidoSeen&&Valley.Hour>=7&&Valley.Hour<20;
     }
 }

@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.Rendering;
 using A13=Amherst.Activities;
 using Object=UnityEngine.Object;
 
@@ -18,7 +16,6 @@ using Object=UnityEngine.Object;
 //   "mirror": true                          the steering is the wrong way round
 //   "wanted": 2 and {"is":"wanted"}         the police; {"is":"air"} a jump
 // A thing hit by the car falls over and counts as "arrived".
-// Off: -noriders -nopush -nosigns -nocargoshow -nowear -nobang -nomirror -nowanted.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -41,7 +38,7 @@ namespace Amherst
             if(coop16On)for(int id=1;id<coop16Guests.Length;id++){var g=coop16Guests[id];if(g.here&&g.heard)stars=Mathf.Max(stars,g.stars);}
             // Set on a friend: theirs are the ones to lose.
             if(missions13HotGuest>0)stars=coop16Guests[missions13HotGuest].stars;
-            if(Valley.Off("wanted"))stars=0;
+            if(Valley.Failed("wanted"))stars=0;
             w.Wanted=stars;
             int arrests=street13Arrests+street13KnockOuts;
             if(arrests!=missions13Arrested){w.Busted=true;missions13Arrested=arrests;}
@@ -86,22 +83,23 @@ namespace Amherst
             Missions13CargoTick();
             Missions13FxTick(dt);
             Missions13SignDraw();
+            missions13Props.Finish();
         }
         void Missions13TrickEnter(bool again){
             var steps=missions13TrickAct.Steps;int at=missions13TrickStep;var step=steps[at];
             if(again){missions13Fires.Clear();missions13CargoShown=0;missions13Tossed=false;}
             missions13SignWords="";
             for(int i=0;i<=at;i++)if(steps[i].Sign!=null)missions13SignWords=steps[i].Sign;
-            missions13MirrorOn=step.Mirror&&!Valley.Off("nomirror")&&!Valley.Off("mirror");
+            missions13MirrorOn=step.Mirror&&!Valley.Failed("mirror");
             if(step.Cargo>0){missions13Tossed=false;missions13CargoShown=0;}
             int wanted=step.Wanted;
             if(again)for(int i=at;i>=0&&wanted<0;i--)wanted=steps[i].Wanted;
-            if(wanted>=0&&!coop16Client&&!Valley.Off("wanted")){
+            if(wanted>=0&&!coop16Client&&!Valley.Failed("wanted")){
                 Missions13Heat(wanted);missions13HotStars=wanted>0;
             }
             if(step.Toss)Missions13Toss();
-            if(step.Fire!=null&&!Valley.Off("bang")&&Missions13SpotOf(step.Fire,out var fire))missions13Fires.Add((step.Fire,fire,70));
-            if(step.Bang!=null&&!Valley.Off("bang")&&Missions13SpotOf(step.Bang,out var bang))Missions13Bang(bang,true);
+            if(step.Fire!=null&&!Valley.Failed("bang")&&Missions13SpotOf(step.Fire,out var fire))missions13Fires.Add((step.Fire,fire,70));
+            if(step.Bang!=null&&!Valley.Failed("bang")&&Missions13SpotOf(step.Bang,out var bang))Missions13Bang(bang,true);
         }
         // The police, on whoever is doing the job: in co-op that may be a friend.
         int missions13HotGuest;
@@ -184,9 +182,9 @@ namespace Amherst
                 Missions13Draw(b.ball?missions13Ball:missions13Cube,b.colour,b.at,Quaternion.Euler(b.life*200,b.life*130,0),Vector3.one*size,b.glow);
             }
         }
+        readonly Street20Props missions13Props=new();
         void Missions13Draw(Mesh mesh,Color colour,Vector3 at,Quaternion turn,Vector3 size,bool glow=false){
-            var rp=new RenderParams(Missions13Ink(colour,glow)){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
-            Graphics.RenderMesh(rp,mesh,0,Matrix4x4.TRS(at,turn,size));
+            missions13Props.Put(mesh,Missions13Ink(colour,glow),Matrix4x4.TRS(at,turn,size));
         }
 
         // ---------------------------------------------------------------- the vehicle and what is on it
@@ -239,7 +237,7 @@ namespace Amherst
         }
         void Missions13CargoTick(){
             var a=missions13TrickAct;
-            if(a==null||a.Cargo==null||a.Cargo.Show==null||Valley.Off("cargoshow")||car==null)return;
+            if(a==null||a.Cargo==null||a.Cargo.Show==null||Valley.Failed("cargoshow")||car==null)return;
             string show=a.Cargo.Show;bool roof=a.Cargo.Roof;int shape=Missions13Shape13;
             var turn=car.rotation;var at=car.position;
             int count=missions13.Cargo>=0&&!missions13Tossed?Mathf.CeilToInt(missions13.Cargo*Missions13Pieces(show)):0;
@@ -260,7 +258,7 @@ namespace Amherst
             missions13Tossed=true;missions13CargoShown=0;
         }
         void Missions13SignDraw(){
-            if(missions13SignWords.Length==0||car==null||Valley.Off("signs")||(car.position-Valley.CamPos).sqrMagnitude>70*70)return;
+            if(missions13SignWords.Length==0||car==null||Valley.Failed("signs")||(car.position-Valley.CamPos).sqrMagnitude>70*70)return;
             int shape=Missions13Shape13;float side=Valley.CarWidth[shape]*.5f+.01f;
             for(int s=-1;s<=1;s+=2)
                 Missions13Draw(missions13Cube,missions13Cardboard,car.position+car.rotation*new Vector3(s*side,.82f,shape==3?.45f:0),
@@ -268,7 +266,7 @@ namespace Amherst
         }
         // The writing, on whichever side faces the camera.
         void Missions13SignHud(){
-            if(missions13SignWords.Length==0||car==null||lens==null||Valley.Off("signs"))return;
+            if(missions13SignWords.Length==0||car==null||lens==null||Valley.Failed("signs"))return;
             int shape=Missions13Shape13;float side=Valley.CarWidth[shape]*.5f+.06f;
             var right=car.rotation*Vector3.right;
             float s=Vector3.Dot(Valley.CamPos-car.position,right)>0?1:-1;
@@ -282,13 +280,13 @@ namespace Amherst
             Fill(x-wide*.5f,y-size*.75f,wide,size*1.5f,missions13Cardboard);
             Center(missions13SignWords,x-wide*.5f,y-size*.75f,wide,size*1.5f,size,Ink,bold);
         }
-        partial void MissionsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
+        void Missions13MirrorInput(ref float turn){
             if(missions13!=null&&missions13MirrorOn&&!walking)turn=-turn;
         }
 
         // ---------------------------------------------------------------- disguises
         void Missions13Wear13(Missions13Body body,string wear){
-            if(wear==null||body.rig==null||Valley.Off("wear"))return;
+            if(wear==null||body.rig==null||Valley.Failed("wear"))return;
             var root=body.root.transform;
             Vector3 h=root.InverseTransformPoint(body.rig.head.position),s=root.InverseTransformPoint(body.rig.spine.position);
             Vector3 top=h+new Vector3(0,.18f,.01f),front=new Vector3(0,s.y,.17f);
@@ -337,7 +335,7 @@ namespace Amherst
                     lean=c.lean;fast=c.speed;at=c.map;way=c.heading;afoot=c.walking;seat=c.parked;hit=coop16Guests[coop16Carrier[k]].hit;
                 }
                 a.at=afoot?seat:at;a.facing=afoot?parkedHeading:way;
-                if(afoot||Valley.Off("riders")){a.wobble=0;return;}
+                if(afoot||Valley.Failed("riders")){a.wobble=0;return;}
                 if(a.order==A13.Order.Roof&&lean>.34f)a.wobble+=(lean-.34f)*3.2f*dt;
                 else if(lean>.42f)a.wobble+=(lean-.42f)*2.6f*dt;
                 if(fast>20)a.wobble+=(fast-20)*.035f*dt;
@@ -433,10 +431,10 @@ namespace Amherst
                 else if(far<(Valley.CarLength[0]+Valley.CarLength[a.shape])*.5f+1.3f&&facing>.55f&&fast>.3f)push=Mathf.Max(push,fast*1.12f+.6f);
             }
             if(!coop16On){
-                if(!aboard14)From(player,heading,walking?Mathf.Max(pace,Held(Key.W)?1:0):speed,walking);
+                if(!aboard14)From(player,heading,walking?Mathf.Max(pace,I1Held(Cmd.Forward)?1:0):speed,walking);
             }else for(int id=0;id<coop16Guests.Length;id++)
                 if(Coop16Read(id,out var who))From(who.map,who.heading,who.speed,who.walking);
-            if(push>0&&!Valley.Off("nopush")&&!Valley.Off("push"))a.wait=Mathf.MoveTowards(a.wait,Mathf.Min(push,10),dt*14);
+            if(push>0&&!Valley.Failed("push"))a.wait=Mathf.MoveTowards(a.wait,Mathf.Min(push,10),dt*14);
             else a.wait=Mathf.MoveTowards(a.wait,0,dt*1.8f);
             a.speed=a.wait;
             if(a.speed<=0)return;
@@ -450,6 +448,7 @@ namespace Amherst
             a.at+=WorldData.Direction(want)*Mathf.Min(left,a.speed*dt);
         }
         void Missions13TricksDispose(){
+            missions13Props.Dispose();
             missions13Bits.Clear();missions13Fires.Clear();
             if(missions13Boom)Object.Destroy(missions13Boom.gameObject);
             if(missions13BoomClip)Object.Destroy(missions13BoomClip);

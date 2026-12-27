@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System.Collections;
 using System.Diagnostics;
 using System.IO;
@@ -14,7 +15,6 @@ namespace Amherst
     //   -rag10Only N   only case N of the hits (then the strips)
     public sealed partial class Homecoming
     {
-        bool rag10Probing;
         float rag10Sep,rag10Knee,rag10Elbow,rag10Other,rag10Under,rag10Buried;
         int rag10Fails,rag10Passes;
         void Rag10Line(bool pass,string what){
@@ -24,7 +24,7 @@ namespace Amherst
         static string Rag10F(float v)=>v.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture);
         void Rag10Zero(){rag10Sep=rag10Knee=rag10Elbow=rag10Other=rag10Buried=0;rag10Under=0;}
         // After every physics step, from the bodies themselves.
-        void Rag10Measure(){
+        partial void Rag10Measure(){
             for(int k=0;k<Rag10Live;k++){
                 var r=rag10[k];
                 if(!r.used||!r.loose)continue;
@@ -233,20 +233,22 @@ namespace Amherst
             for(int i=0;i<4;i++)yield return null;
             var sim=new Stopwatch();var own=new Stopwatch();
             double none=0,six=0,script=0,worst=0;
-            for(int i=0;i<100;i++){sim.Restart();Physics.Simulate(Step);sim.Stop();none+=sim.Elapsed.TotalMilliseconds;}
-            int n=0;
-            for(int i=0;i<folks.Length&&n<6;i++)if(folks[i].alive){Rag10Hit(i,new Vector3(crash8Along.x*4,2.5f,-crash8Along.y*4),6);n++;}
-            int live=Rag10Count();
-            for(int i=0;i<150;i++){
-                own.Restart();Rag10PreStep();own.Stop();
-                sim.Restart();Physics.Simulate(Step);sim.Stop();
-                own.Start();Rag10PostStep();own.Stop();
-                double s=sim.Elapsed.TotalMilliseconds,o=own.Elapsed.TotalMilliseconds;
-                six+=s;script+=o;if(i>0)worst=System.Math.Max(worst,s+o-none/100);
+            using(P1ManualPhysics()){
+                for(int i=0;i<100;i++){sim.Restart();P1ProbeStep();sim.Stop();none+=sim.Elapsed.TotalMilliseconds;}
+                int n=0;
+                for(int i=0;i<folks.Length&&n<6;i++)if(folks[i].alive){Rag10Hit(i,new Vector3(crash8Along.x*4,2.5f,-crash8Along.y*4),6);n++;}
+                int live=Rag10Count();
+                for(int i=0;i<150;i++){
+                    own.Restart();Rag10PreStep();own.Stop();
+                    sim.Restart();P1ProbeStep();sim.Stop();
+                    own.Start();Rag10PostStep();own.Stop();
+                    double s=sim.Elapsed.TotalMilliseconds,o=own.Elapsed.TotalMilliseconds;
+                    six+=s;script+=o;if(i>0)worst=System.Math.Max(worst,s+o-none/100);
+                }
+                double physics=six/150-none/100,perStep=physics+script/150;
+                // Two steps a frame at 60 frames a second.
+                Rag10Line(live==6&&worst*2<2,$"cost with {live} live: physics +{Rag10F((float)physics)} ms a step (empty {Rag10F((float)(none/100))}), script {Rag10F((float)(script/150))} ms a step, a frame of two steps mean {Rag10F((float)(perStep*2))} ms worst {Rag10F((float)(worst*2))} ms");
             }
-            double physics=six/150-none/100,perStep=physics+script/150;
-            // Two steps a frame at 60 frames a second.
-            Rag10Line(live==6&&worst*2<2,$"cost with {live} live: physics +{Rag10F((float)physics)} ms a step (empty {Rag10F((float)(none/100))}), script {Rag10F((float)(script/150))} ms a step, a frame of two steps mean {Rag10F((float)(perStep*2))} ms worst {Rag10F((float)(worst*2))} ms");
             for(int i=0;i<200;i++)yield return null;
             FolkClear();
         }
@@ -341,7 +343,7 @@ namespace Amherst
         IEnumerator Rag10Probe(){
             mute=true;testing=true;page=0;   // the car is driven by the ordinary Drive, from castHeld
             Directory.CreateDirectory(TestFolder);
-            if(auditTarget==null){auditTarget=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(960,540);lens.targetTexture=auditTarget;}
             yield return Settle(20);
             Debug.Log($"AMHERST rag10 probe start on={Rag10On} crash={Crash8On}");
             if(!Rag10On){Debug.Log("AMHERST rag10 off: nothing to probe");yield break;}
@@ -380,3 +382,4 @@ namespace Amherst
         }
     }
 }
+#endif

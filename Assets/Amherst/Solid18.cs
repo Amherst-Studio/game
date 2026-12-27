@@ -22,9 +22,7 @@ namespace Amherst
     [DefaultExecutionOrder(-23000)]
     sealed class Solid18 : MonoBehaviour
     {
-        // Read this only when a part of town loads. What already stands stays as it is until it loads again, so the
-        // live bench (-gfxTry) does not flip it: compare two starts, with and without -gfxTune solid18=0.
-        public static bool New=>!Valley.Headless&&New18.On(New18.Solid);
+        public static bool New=>!Valley.Headless;
 
         // Makes object number "index" under "home" and returns it.
         public delegate GameObject Maker(Transform home,int index);
@@ -146,17 +144,23 @@ namespace Amherst
         static readonly LOD[] one=new LOD[1],two=new LOD[2];
         static readonly Renderer[] first=new Renderer[1],second=new Renderer[1];
         public static LODGroup Reach(GameObject go,Vector3 middle,float nearTo,Renderer near,float farTo=0,Renderer far=null){
+            first[0]=near;
+            var group=Reach(go,middle,nearTo,first,farTo,far);
+            first[0]=null;
+            return group;
+        }
+        public static LODGroup Reach(GameObject go,Vector3 middle,float nearTo,Renderer[] near,float farTo=0,Renderer far=null){
             var group=go.AddComponent<LODGroup>();
             var scale=go.transform.lossyScale;
             group.fadeMode=LODFadeMode.None;
             group.localReferencePoint=middle;
             group.size=1/Mathf.Max(Mathf.Abs(scale.x),Mathf.Abs(scale.y),Mathf.Abs(scale.z));     // one metre in the world
-            first[0]=near;second[0]=far;
+            second[0]=far;
             var steps=far?two:one;
-            steps[0]=new LOD(Share(nearTo),first);
+            steps[0]=new LOD(Share(nearTo),near);
             if(far)steps[1]=new LOD(Share(farTo),second);
             group.SetLODs(steps);
-            first[0]=second[0]=null;
+            second[0]=null;
             return group;
         }
         // The share of the screen's height that one metre fills at this distance.

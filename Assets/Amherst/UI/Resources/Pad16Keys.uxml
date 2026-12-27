@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="shade">
+        <ui:VisualElement name="binding-card" class="card">
+            <ui:Label text="Keys and buttons" class="title" />
+            <ui:Label name="help" />
+            <ui:ScrollView name="bindings" horizontal-scroller-visibility="Hidden" />
+            <ui:Button name="keys-back" text="BACK" class="primary" />
+            <ui:Button name="standard" text="BACK TO STANDARD" />
+            <ui:Button name="cancel" text="CANCEL" class="primary" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

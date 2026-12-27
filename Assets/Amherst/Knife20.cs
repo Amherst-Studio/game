@@ -8,12 +8,48 @@ using Object=UnityEngine.Object;
 
 // Special folding knife weapon won once from the rare mugger easter egg.
 // Drawn/put away on foot with H (keyboard) or D-pad down (gamepad). Saved in Valley.Store.
-// Off with -noknife20.
 namespace Amherst
 {
+    // A frame's props belong to one producer. Reuse its renderers and hide the unused tail.
+    internal sealed class Street20Props
+    {
+        readonly List<(MeshFilter filter,MeshRenderer renderer,Material first,Material second)> slots=new();
+        int used,visible;
+
+        internal void Put(Mesh mesh,Material first,Matrix4x4 pose,Material second=null,bool cast=false,bool receive=true){
+            if(!mesh||!first)return;
+            if(used==slots.Count){
+                var go=new GameObject("Street prop");
+                slots.Add((go.AddComponent<MeshFilter>(),go.AddComponent<MeshRenderer>().Unbounced(),null,null));
+            }
+            var slot=slots[used];
+            if(slot.filter.sharedMesh!=mesh)slot.filter.sharedMesh=mesh;
+            if(slot.first!=first||slot.second!=second){
+                slot.renderer.sharedMaterials=second?new[]{first,second}:new[]{first};
+                slots[used]=(slot.filter,slot.renderer,first,second);
+            }
+            slot.renderer.shadowCastingMode=cast?ShadowCastingMode.On:ShadowCastingMode.Off;
+            slot.renderer.receiveShadows=receive;
+            var tr=slot.filter.transform;
+            tr.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);
+            tr.localScale=pose.lossyScale;
+            if(used>=visible)slot.renderer.enabled=true;
+            used++;
+        }
+        internal void Finish(){
+            for(int i=used;i<visible;i++)slots[i].renderer.enabled=false;
+            visible=used;
+            used=0;
+        }
+        internal void Dispose(){
+            foreach(var slot in slots)if(slot.filter)Object.Destroy(slot.filter.gameObject);
+            slots.Clear();
+            used=visible=0;
+        }
+    }
+
     public sealed partial class Homecoming
     {
-        internal const Key Knife20Key=Key.H;
         internal const float Knife20Reach=1.5f;
         internal const float Knife20SlashTime=.24f;
         internal const float Knife20SlashAt=.09f;
@@ -27,9 +63,12 @@ namespace Amherst
             public float age,life,size;
         }
 
+#if AMHERST_TESTS
         internal bool knife20ProbeOff;
+#endif
         bool knife20Owned,knife20Drawn,knife20Ready;
         float knife20FearClock;
+        readonly Street20Props knife20Props=new();
         Mesh knife20Mesh,knife20PuffMesh,knife20GlintMesh;
         Material knife20Brass,knife20Steel,knife20PuffMat,knife20OrangeMat,knife20AirMat,knife20GlintMat;
         AudioSource knife20Audio;
@@ -38,13 +77,21 @@ namespace Amherst
         readonly Dictionary<Vector2Int,byte> knife20FlatMask=new Dictionary<Vector2Int,byte>(32);
         readonly Dictionary<Vector2Int,Matrix4x4> knife20FlatBase=new Dictionary<Vector2Int,Matrix4x4>(32);
         byte knife20OwnFlat;
+#if AMHERST_TESTS
         internal int knife20FlatsDone,knife20PumpkinsPopped,knife20RedBursts;
+#endif
 
-        internal bool Knife20Off=>(Valley.Off("knife20")&&!Valley.Has("-events20Probe"))||Valley.Has("-noknife20")||knife20ProbeOff;
+        internal bool Knife20Off=>Valley.Failed("knife20")
+#if AMHERST_TESTS
+            ||knife20ProbeOff
+#endif
+            ;
         internal bool Knife20Owned=>knife20Owned&&!Knife20Off;
         internal bool Knife20Drawn=>knife20Owned&&knife20Drawn&&!Knife20Off;
         internal bool Knife20Slashing=>Knife20Drawn&&street13Swing>=0;
+#if AMHERST_TESTS
         internal Mesh Knife20Mesh=>knife20Mesh;
+#endif
 
         // ------------------------------------------------------------ lifecycle & save
         void Knife20Start(){
@@ -99,6 +146,7 @@ namespace Amherst
         }
 
         void Knife20Dispose(){
+            knife20Props.Dispose();
             knife20Ready=false;
             knife20Drawn=false;
             knife20OwnFlat=0;
@@ -125,7 +173,7 @@ namespace Amherst
             if(store==null)return;
             store.SetBool("knife20.owned",knife20Owned);
             int held=Events16Host.Live!=null?Events16Host.Live.Mugger20StolenNow:0;
-            if(held>0)store.SetInt("street13.cash",(int)Mathf.Clamp((long)street13Cash+held,0,999999999));
+            if(held>0)store.SetInt(Street13CashKey,(int)System.Math.Clamp((long)StreetCash+held,0,999999999));
         }
         internal void Knife20Load(Valley.Store store){
             knife20Owned=store!=null&&store.GetBool("knife20.owned",false);
@@ -136,6 +184,7 @@ namespace Amherst
             knife20Owned=true;
             if(!Valley.Testing)Save();
         }
+#if AMHERST_TESTS
         internal void Knife20SetOwned(bool owned){
             knife20Owned=owned;
             if(!owned)knife20Drawn=false;
@@ -144,7 +193,9 @@ namespace Amherst
             knife20Drawn=drawn&&knife20Owned&&!Knife20Off;
             if(knife20Drawn)street13Bat=false;
         }
+#endif
         internal void Knife20Sheath(){knife20Drawn=false;}
+#if AMHERST_TESTS
         internal float Knife20PunchDuration=>Street13PunchTime;
 
         // Probe helper: place a witnessed victim (or active attacker) 1.1 m ahead and slash with the knife.
@@ -167,6 +218,7 @@ namespace Amherst
             starsAfter=street13Stars;
             return true;
         }
+#endif
 
         // ------------------------------------------------------------ draw/sheath & fear tick
         bool Knife20CanHold{
@@ -180,12 +232,20 @@ namespace Amherst
             }
         }
 
+        bool Knife20Pressed(){
+            if(Coop16Mask(Actions.Legacy(Cmd.Knife)))return false;
+#if AMHERST_TESTS
+            if(testing&&castTaps.Contains(Key.H))return true;
+#endif
+            return (!testing&&Actions.Tap(Cmd.Knife))||(Pad16.On&&Pad16.Host.PadTap(Cmd.Knife));
+        }
+
         void Knife20Tick(float dt){
             if(!knife20Ready)Knife20Start();
             if(!walking&&knife20OwnFlat!=0)knife20OwnFlat=0;      // driving repairs own parked tilt
             if(!Knife20CanHold){
                 knife20Drawn=false;
-            }else if(!Mask14(Knife20Key)&&Tap(Knife20Key)){
+            }else if(Knife20Pressed()){
                 knife20Drawn=!knife20Drawn;
                 if(knife20Drawn){
                     street13Bat=false;
@@ -422,7 +482,9 @@ namespace Amherst
         }
 
         void Knife20OnTireFlat(Vector2 wheelMap){
+#if AMHERST_TESTS
             knife20FlatsDone++;
+#endif
             var at=data.World(wheelMap,.3f);
             Knife20Play(knife20HissClip,at,.7f);
             Knife20EmitPuffs(at,2,5);
@@ -469,7 +531,9 @@ namespace Amherst
                     break;
                 }
             }
+#if AMHERST_TESTS
             knife20PumpkinsPopped++;
+#endif
             var at=data.World(hitPos,town.WalkLift(hitPos)+.35f);
             Knife20Play(knife20PopClip,at,.75f);
             Knife20EmitPuffs(at,1,6);
@@ -478,7 +542,9 @@ namespace Amherst
 
         // ------------------------------------------------------------ particles & audio
         void Knife20EmitPuffs(Vector3 at,byte kind,int count){
+#if AMHERST_TESTS
             if(kind==0)knife20RedBursts++;
+#endif
             int made=0;
             for(int i=0;i<knife20Puffs.Length&&made<count;i++){
                 if(knife20Puffs[i].on)continue;
@@ -579,7 +645,7 @@ namespace Amherst
         }
 
         // Draws the folding knife in any character's right hand (player, mugger, co-op partner).
-        void Knife20DrawInRig(CastRig rig,bool slashing,float slashT,bool glint=false){
+        void Knife20DrawInRig(Street20Props props,CastRig rig,bool slashing,float slashT,bool glint=false){
             if(!knife20Ready)Knife20Start();
             if(rig==null||rig.right==null||rig.right.wrist==null||knife20Mesh==null)return;
             var hand=rig.right;
@@ -601,21 +667,18 @@ namespace Amherst
                 rot*=Quaternion.Euler(8f,0,75f);
             }
             Vector3 grip=wrist+handDir*.055f;
-            Knife20RenderMesh(Matrix4x4.TRS(grip,rot,Vector3.one),glint);
+            Knife20RenderMesh(props,Matrix4x4.TRS(grip,rot,Vector3.one),glint);
         }
 
-        internal void Knife20RenderMesh(Matrix4x4 pose,bool glint){
+        internal void Knife20RenderMesh(Street20Props props,Matrix4x4 pose,bool glint){
             if(!knife20Ready)Knife20Start();
             if(knife20Mesh==null)return;
-            if(knife20Brass!=null)
-                Graphics.RenderMesh(new RenderParams(knife20Brass){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},knife20Mesh,0,pose);
-            if(knife20Steel!=null)
-                Graphics.RenderMesh(new RenderParams(knife20Steel){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},knife20Mesh,1,pose);
+            props.Put(knife20Mesh,knife20Brass,pose,knife20Steel,cast:true);
             if(glint&&knife20GlintMesh!=null&&knife20GlintMat!=null){
                 float pulse=.75f+.45f*Mathf.Sin(Valley.Time*9f);
                 var tip=pose.MultiplyPoint3x4(new Vector3(0,.01f,.17f));
                 var gPose=Matrix4x4.TRS(tip,Quaternion.Euler(Valley.Time*120f,Valley.Time*180f,0),Vector3.one*(.032f*pulse));
-                Graphics.RenderMesh(new RenderParams(knife20GlintMat){receiveShadows=false,shadowCastingMode=ShadowCastingMode.Off},knife20GlintMesh,0,gPose);
+                props.Put(knife20GlintMesh,knife20GlintMat,gPose,receive:false);
             }
         }
 
@@ -638,10 +701,10 @@ namespace Amherst
                     float sw=slash?Mathf.Sin(t*Mathf.PI):0;
                     var local=new Vector3(.23f-.22f*sw,-.18f+.05f*sw,.42f+.1f*sw);
                     var lRot=Quaternion.Euler(-12f+28f*sw,-16f-52f*sw,18f+35f*sw);
-                    Knife20RenderMesh(Matrix4x4.TRS(cam.TransformPoint(local),cam.rotation*lRot,Vector3.one),false);
+                    Knife20RenderMesh(knife20Props,Matrix4x4.TRS(cam.TransformPoint(local),cam.rotation*lRot,Vector3.one),false);
                 }else if(walker!=null&&walker.gameObject.activeSelf&&activePerson!=null){
                     if(dt>0&&slash)Knife20PoseSlash(activePerson,t);
-                    Knife20DrawInRig(activePerson,slash,t,false);
+                    Knife20DrawInRig(knife20Props,activePerson,slash,t,false);
                 }
             }
             // Puff particles (dark red slash puffs, orange pumpkin puffs, pale tire hiss).
@@ -653,8 +716,7 @@ namespace Amherst
                     if(mat==null)continue;
                     float scale=pf.size*Mathf.Clamp01(1f-pf.age/pf.life);
                     if(scale<=.004f)continue;
-                    Graphics.RenderMesh(new RenderParams(mat){receiveShadows=false,shadowCastingMode=ShadowCastingMode.Off},
-                        knife20PuffMesh,0,Matrix4x4.TRS(pf.pos,Quaternion.identity,Vector3.one*scale));
+                    knife20Props.Put(knife20PuffMesh,mat,Matrix4x4.TRS(pf.pos,Quaternion.identity,Vector3.one*scale),receive:false);
                 }
             }
         }

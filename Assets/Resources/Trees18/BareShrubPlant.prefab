@@ -229,7 +229,7 @@ LODGroup:
   m_LocalReferencePoint: {x: 0.029812664, y: 0.31650454, z: 0.010499716}
   m_Size: 1.1963633
   m_FadeMode: 1
-  m_AnimateCrossFading: 0
+  m_AnimateCrossFading: 1
   m_LastLODIsBillboard: 0
   m_LODs:
   - screenRelativeHeight: 0.35

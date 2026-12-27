@@ -5,9 +5,9 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.UIElements;
 
-// Builds the game on URP. The materials in Resources are finished assets; nothing is made here except the project settings
-// and the light scene, which are both safe to repeat. Converted town cells go into the build as scenes of their own.
+// Builds the game on URP. Converted town cells go into the build as scenes of their own.
 public static class BuildAmherst {
     const string MainScene="Assets/Amherst.unity";
     [MenuItem("Amherst/Build for Apple Silicon")]
@@ -19,7 +19,10 @@ public static class BuildAmherst {
             if(!preview)throw new BuildFailedException("Use a preview player for the state trace");
             options|=BuildOptions.Development;
         }
+        // The built-in tests are only in a player that asks for them. The game people install is built without.
+        bool tests=Environment.GetEnvironmentVariable("AMHERST_TESTS")=="1";
         var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+            extraScriptingDefines=tests?new[]{"AMHERST_TESTS"}:null,
             scenes=scenes,
             locationPathName=Path.GetFullPath(preview?"../Amherst Bridges.app":"../Amherst.app"),
             target=BuildTarget.StandaloneOSX,options=options
@@ -27,9 +30,52 @@ public static class BuildAmherst {
         Debug.Log($"AMHERST build {report.summary.result}, {report.summary.totalSize/1048576} MiB, {report.summary.totalTime.TotalSeconds:F1} s");
         if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Mac build failed");
     }
+    [MenuItem("Amherst/Prepare menu panel")]
+    public static void PrepareMenuPanel(){
+        const string root="Assets/Amherst/UI/Resources/";
+        const string path=root+"AmherstPanel.asset";
+        var theme=AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>(root+"Amherst.tss");
+        if(!theme||!AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(root+"AmherstMenus.uxml")
+            ||!AssetDatabase.LoadAssetAtPath<StyleSheet>(root+"Screens.uss"))
+            throw new BuildFailedException("Missing Amherst menu layout or styles in "+root);
+
+        var panel=AssetDatabase.LoadAssetAtPath<PanelSettings>(path);
+        if(!panel){
+            panel=ScriptableObject.CreateInstance<PanelSettings>();
+            AssetDatabase.CreateAsset(panel,path);
+        }
+        panel.themeStyleSheet=theme;
+        panel.scaleMode=PanelScaleMode.ScaleWithScreenSize;
+        panel.referenceResolution=new Vector2Int(1280,720);
+        panel.screenMatchMode=PanelScreenMatchMode.Expand;
+        EditorUtility.SetDirty(panel);
+        AssetDatabase.SaveAssetIfDirty(panel);
+        I5bPreparePhonePanel(root,theme);
+    }
+
+    static void I5bPreparePhonePanel(string root,ThemeStyleSheet theme){
+        if(!AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(root+"Phone14.uxml")
+            ||!AssetDatabase.LoadAssetAtPath<StyleSheet>(root+"Phone14Styles.uss"))
+            throw new BuildFailedException("Missing phone layout or styles in "+root);
+        string path=root+"Phone14Panel.asset";
+        var panel=AssetDatabase.LoadAssetAtPath<PanelSettings>(path);
+        if(!panel){
+            panel=ScriptableObject.CreateInstance<PanelSettings>();
+            AssetDatabase.CreateAsset(panel,path);
+        }
+        panel.themeStyleSheet=theme;
+        panel.scaleMode=PanelScaleMode.ConstantPixelSize;
+        panel.scale=2;
+        panel.clearColor=true;
+        panel.colorClearValue=Color.clear;
+        panel.clearDepthStencil=true;
+        EditorUtility.SetDirty(panel);
+        AssetDatabase.SaveAssetIfDirty(panel);
+    }
+
     internal static string[] Ready(){
+        PrepareMenuPanel();
         Amherst.Town.UrpSetup.Apply();
-        if(!File.Exists("Assets/Town/Light/Light.unity"))Amherst.Town.LightSetup.Apply();
         PlayerSettings.defaultScreenWidth=1920;PlayerSettings.defaultScreenHeight=1080;PlayerSettings.enableFrameTimingStats=true;
         EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(MainScene,true)};
         AssetDatabase.SaveAssets();

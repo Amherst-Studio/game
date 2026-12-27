@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -92,7 +93,7 @@ namespace Amherst
             testing=true;page=0;crash8Scripted=true;mute=true;
             Directory.CreateDirectory(TestFolder);
             if(auditTarget==null){
-                auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+                auditTarget=TestPicture(1920,1080);
                 lens.targetTexture=auditTarget;
             }
             clearDay=true;weather=0;rain=0;LightingPreset();
@@ -107,6 +108,7 @@ namespace Amherst
             if(Drive10Part("line"))yield return Drive10Line();
             if(Drive10Part("turn"))yield return Drive10Turns();
             if(Drive10Part("still"))yield return Drive10Still();
+            if(Drive10Part("fast"))yield return Drive10FastTurns();
             drive10Forced=-1;drive10OnPad=false;
             if(drive10Pad)Destroy(drive10Pad);
             Physics.SyncTransforms();
@@ -172,6 +174,26 @@ namespace Amherst
         }
 
         // Skidpad, lane change, handbrake turn, power slide.
+        // Full steering at speed: how fast the car comes round, whether it stays on its wheels and runs straight again.
+        IEnumerator Drive10FastTurns(){
+            for(int car=-2;car<Neighborhood.Shapes18;car++){
+                Course18Take(car);
+                foreach(float v in new[]{15f,22f,30f,36f}){
+                    yield return Drive10Start(v);
+                    float yaw=0,slide=0,roll=0,low=0;int n=0;
+                    for(int i=0;i<330;i++){
+                        Motor(Step,Drive10Flat<v?1:0,i<200?1:0,false);
+                        slide=Mathf.Max(slide,Mathf.Abs(Drive10Beta));roll=Mathf.Max(roll,Mathf.Abs(Drive10Roll));
+                        if(i>=80&&i<200){yaw+=Mathf.Abs(chassis.angularVelocity.y);low+=Drive10Flat;n++;}
+                        if(i%4==3)yield return null;
+                    }
+                    float rate=yaw/n,mean=low/n,left=Mathf.Abs(chassis.angularVelocity.y)*Mathf.Rad2Deg;
+                    Drive10Check($"fast turn {tune18.Name} {D(v*3.6f)} km/h",slide<20&&roll<12&&left<6,
+                        $"{D(rate*Mathf.Rad2Deg)} deg/s at {D(mean*3.6f)} km/h, {D(rate*mean/9.81f)} g, slide {D(slide)} deg, roll {D(roll)} deg, after letting go {D(left)} deg/s");
+                }
+            }
+            Course18Take(-2);
+        }
         IEnumerator Drive10Turns(){
             // Skidpad: hold a 30 m circle, faster until it will not.
             yield return Drive10Start(10);
@@ -452,3 +474,4 @@ namespace Amherst
         }
     }
 }
+#endif

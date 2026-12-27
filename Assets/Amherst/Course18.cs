@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -10,7 +11,7 @@ namespace Amherst
 {
     // -amherstTest -detail -course18Probe [-course18 coupe,gt,street3,traffic,doors,pictures]: every car on one short course
     // on the test pad (start, brake, turn, kerb, reverse, hit, get free), then the town's traffic as it moves.
-    // One line of numbers and PASS or FAIL per car. -noride18 gives every car the player's numbers, as before.
+    // One line of numbers and PASS or FAIL per car.
     public sealed partial class Homecoming
     {
         int course18Pass,course18Fail;
@@ -108,6 +109,8 @@ namespace Amherst
             Course18Want(gap<.03f,"tyres off the ground");
             Course18Want(Mathf.Abs(arch)<.05f,"wheels off their arches");
             Course18Want(clear>.06f,"body on the ground");
+            float room=TravelerHeadroom();
+            if(street13Other)Course18Want(room>.01f,"head through the roof");
 
             // Start: 0 to 50 km/h, then steady at 50.
             float to50=-1,yaw0=Drive10Yaw,drift=0,slip=0,slips=0;t=0;
@@ -206,7 +209,7 @@ namespace Amherst
                 Course18Want(tip>.9f&&Drive10Sane,"tips over at "+what);
             }
             Course18Clear();
-            Course18Verdict(name,$"{tune18.Name} {D(chassis.mass)} kg; tyre gap {D(gap*1000)} mm, wheel in arch {D(arch*1000)} mm, clearance {D(clear)} m; 0-50 {D(to50)} s; at 50: shake {D(shake)} m/s2, rock {D(rock)} deg/s, slip {D(slip*100)} %; "+
+            Course18Verdict(name,$"{tune18.Name} {D(chassis.mass)} kg; tyre gap {D(gap*1000)} mm, wheel in arch {D(arch*1000)} mm, clearance {D(clear)} m, over the head {D(room)} m; 0-50 {D(to50)} s; at 50: shake {D(shake)} m/s2, rock {D(rock)} deg/s, slip {D(slip*100)} %; "+
                 $"50-0 {D(stop)} m, dive {D(-dive)} deg, then {D(creep*1000)} mm/s; circle {D(circle)} m; hard turn {D(side/9.81f)} g, roll {D(lean)} deg, slide {D(slide)} deg; kerb hop {D(hop)} m/s, tilt {D(Mathf.Acos(Mathf.Min(1,up))*Mathf.Rad2Deg)} deg; reverse {D(back)} m/s; seconds to get free: {free}");
         }
         // On the road: roll up to a car at the kerb at walking pace, touch it, and reverse away.
@@ -310,7 +313,7 @@ namespace Amherst
         // Each car on the street: in a hard left turn, from the driver's side, from the driver's seat and standing.
         IEnumerator Course18Pictures(){
             string folder=Path.Combine(TestFolder,"course18");Directory.CreateDirectory(folder);
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             for(int id=-2;id<Neighborhood.Shapes18;id++){
                 string key=id==-2?"coupe":id==-1?"gt":"street"+id;
@@ -321,6 +324,16 @@ namespace Amherst
                 for(int i=0;i<120;i++){Motor(Step,0,0,false);if(i%2==1)yield return null;}
                 yield return Course18Look(folder,key+"-rest",new Vector3(-4.4f,1.2f,2.6f),new Vector3(0,.7f,0));
                 for(int i=0;i<330;i++){Motor(Step,i<150?.6f:.3f,i<200?0:-1,false);if(i%2==1)yield return null;}
+                if(id==-2){
+                    // Blotches on the red paint: with everything, without mirrors, without bounced light.
+                    var eye=new Vector3(-4.6f,1.7f,2.4f);
+                    yield return Course18Look(folder,"paint",eye,new Vector3(-.5f,.75f,-.1f));
+                    var was=gfx15Mirror.mode.value;gfx15Mirror.mode.Override(UnityEngine.Rendering.Universal.ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled);
+                    yield return Course18Look(folder,"paint-nomirrors",eye,new Vector3(-.5f,.75f,-.1f));
+                    gfx15Mirror.mode.Override(was);bool lit=bounceLight.enabled.value;bounceLight.enabled.Override(false);
+                    yield return Course18Look(folder,"paint-nobounce",eye,new Vector3(-.5f,.75f,-.1f));
+                    bounceLight.enabled.Override(lit);
+                }
                 yield return Course18Look(folder,key+"-turn",new Vector3(-3.2f,1.1f,4.6f),new Vector3(0,.6f,.4f));
                 yield return Course18Look(folder,key+"-driver",new Vector3(-2.6f,1.35f,1.0f),new Vector3(-.3f,.95f,-.1f));
                 hood=false;cockpit=true;seatFresh=true;
@@ -335,7 +348,7 @@ namespace Amherst
         // the player's two cars also as they were before their dark finishes stopped mirroring the hidden sky.
         IEnumerator Course18Shade(){
             string folder=Path.Combine(TestFolder,"shade18");Directory.CreateDirectory(folder);
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             var dark=new List<(Material m,float hidden)>();
             foreach(var all in new[]{coachwork.Values,finish.Values,(IEnumerable<Material>)carTrim.Values})foreach(var m in all)
@@ -365,7 +378,7 @@ namespace Amherst
         // Every car after dark, from the front and from behind with the brakes on; and a police car on call.
         IEnumerator Course18Night(){
             string folder=Path.Combine(TestFolder,"night18");Directory.CreateDirectory(folder);
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             float hour=Valley.Hour;Valley.RequestHour(21.5f,true);
             for(int id=-2;id<Neighborhood.Shapes18;id++){
@@ -386,7 +399,7 @@ namespace Amherst
         IEnumerator Course18Doors(bool pictures){
             string folder=Path.Combine(TestFolder,"doors18");
             if(pictures)Directory.CreateDirectory(folder);
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             trafficNone=true;ResetTraffic();SolidClear();
             crash8Scripted=false;board18Shown=true;
             for(int id=-2;id<Neighborhood.Shapes18;id++){
@@ -538,3 +551,4 @@ namespace Amherst
         internal const int Shapes18=Cars18.Count;
     }
 }
+#endif

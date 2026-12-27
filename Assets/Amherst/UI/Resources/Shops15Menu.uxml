@@ -1,0 +1,55 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="shade">
+        <ui:VisualElement name="shop" class="card">
+            <ui:Label name="place" class="title" />
+            <ui:Label name="close-hint" class="hint" />
+            <ui:VisualElement class="rule" />
+            <ui:Label name="cash" />
+            <ui:VisualElement name="food" class="section" picking-mode="Ignore">
+                <ui:Label text="A meal puts health back. Some plates last a minute." class="intro" />
+                <ui:VisualElement name="meals" />
+            </ui:VisualElement>
+            <ui:VisualElement name="look" class="section" picking-mode="Ignore">
+                <ui:Label name="traveler" class="intro" />
+                <ui:VisualElement name="looks" />
+                <ui:Button name="wear" text="WEAR" class="primary" />
+            </ui:VisualElement>
+            <ui:VisualElement name="garage" class="section" picking-mode="Ignore">
+                <ui:Label text="Repair, colour, glass and wheels. A respray out of sight clears the stars." class="intro" />
+                <ui:Button name="repair" class="primary" />
+                <ui:Label name="paint-name" />
+                <ui:VisualElement name="paints" />
+                <ui:Button name="finish" />
+                <ui:Button name="respray" class="primary" />
+                <ui:Button name="glass" />
+                <ui:Label name="tint" />
+                <ui:Button name="wheels" />
+            </ui:VisualElement>
+            <ui:VisualElement name="lodging" class="section" picking-mode="Ignore">
+                <ui:Label name="status" />
+                <ui:Label name="rent" />
+                <ui:Button name="buy-home" class="primary" />
+                <ui:VisualElement name="owned-home" class="section" picking-mode="Ignore">
+                    <ui:Label name="until" text="Sleep until" />
+                    <ui:Button name="earlier" text="-" />
+                    <ui:Label name="hour" />
+                    <ui:Button name="later" text="+" />
+                    <ui:Button name="sleep" text="SLEEP" class="primary" />
+                    <ui:Button name="save" text="SAVE" />
+                    <ui:Button name="bring" text="BRING CAR" class="primary" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="bank" class="section" picking-mode="Ignore">
+                <ui:Label name="stored" />
+                <ui:Label text="Stored cash stays when you are knocked out or arrested." class="intro" />
+                <ui:Label name="amount" />
+                <ui:Button name="less" text="-" />
+                <ui:Button name="more" text="+" />
+                <ui:Button name="store" text="STORE" class="primary" />
+                <ui:Button name="take" text="TAKE" />
+                <ui:Button name="store-all" text="STORE ALL" />
+            </ui:VisualElement>
+            <ui:Button name="close" text="CLOSE" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -16,6 +16,9 @@ namespace Amherst
         const float Drive10CounterFrom=4;       // degrees of slide past which the wheels lean into it
         const float Drive10LongHeight=0;        // where the drive acts above the road
         const int Drive10Substeps=8;
+        // Grip across the car grows with speed, as downforce would give it: a road tyre's 1 g turns a car by only
+        // 16 degrees a second at 125 km/h, which feels like no steering at all. Full from 115 km/h on.
+        const float drive10Fast=1.7f,drive10Turn=1.3f;
 
         struct Drive10Wheel {
             public Drive10Slip slip;
@@ -33,7 +36,7 @@ namespace Amherst
         bool drive10Known;bool drive10Enabled;
         internal bool Drive10On{
             get{
-                if(!drive10Known){drive10Known=true;drive10Enabled=!Valley.Has("-nodrive10")&&(!Valley.Classic||Valley.Has("-drive10"));}
+                if(!drive10Known){drive10Known=true;drive10Enabled=!Valley.Has("-nodrive10");}
                 return drive10Enabled;
             }
         }
@@ -87,10 +90,11 @@ namespace Amherst
         }
         float Drive10Travel(WheelCollider tire,in WheelHit hit){
             // Compression from full droop, metres.
-            float ext=(-tire.transform.InverseTransformPoint(hit.point).y-tire.radius)/tire.suspensionDistance;
+            var local=Quaternion.Inverse(chassis.rotation)*(hit.point-chassis.position);
+            float ext=(tire.transform.localPosition.y-local.y-tire.radius)/tire.suspensionDistance;
             return (1-Mathf.Clamp01(ext))*tire.suspensionDistance;
         }
-        // Before Physics.Simulate, every 10 ms step: find the contacts and apply the ground forces.
+        // Before physics, every 10 ms step: find the contacts and apply the ground forces.
         void Drive10Step(float torque,float brake,bool handbrake,bool opposite,float gas,float turn){
             long began=Stopwatch.GetTimestamp();
             var row=tune18;
@@ -99,8 +103,11 @@ namespace Amherst
             Vector3 up=rot*Vector3.up,ahead=rot*Vector3.forward,velocity=chassis.linearVelocity;
             float u=Vector3.Dot(velocity,ahead);
             drive10Wetness=Mathf.Clamp01(Mathf.Max(rain,Valley.Wet));
-            float kicked=Crash8On&&crash8Hot>1.7f&&crash8LastDv>3?.55f:1;
+            float kicked=crash8Hot>1.7f&&crash8LastDv>3?.55f:1;
             chassis.angularDamping=Mathf.Min(chassis.angularDamping,row.SpinDamping);
+            float pressed=Mathf.Lerp(1,drive10Fast,Mathf.SmoothStep(0,1,(Mathf.Abs(u)-12)/20));
+            // The extra pull acts at the height of the weight, so it does not tip tall cars over.
+            float sideHeight=row.Com.Y-(row.Com.Y-row.LatHeight)/pressed;
             // Contacts and anti-roll bars.
             WheelHit h0=default,h1=default,h2=default,h3=default;
             bool g0=tires[0].GetGroundHit(out h0),g1=tires[1].GetGroundHit(out h1),g2=tires[2].GetGroundHit(out h2),g3=tires[3].GetGroundHit(out h3);
@@ -113,7 +120,7 @@ namespace Amherst
                 var hit=i==0?h0:i==1?h1:i==2?h2:h3;
                 bool grounded=i==0?g0:i==1?g1:i==2?g2:g3;
                 float bar=(front?barFront:barRear)*(i%2==0?1:-1);
-                if(bar!=0)chassis.AddForceAtPosition(up*bar,tire.transform.position);
+                if(bar!=0)chassis.AddForceAtPosition(up*bar,chassis.position+rot*tire.transform.localPosition);
                 float radius=tire.radius;
                 var turned=rot*Quaternion.Euler(0,tire.steerAngle,0)*Vector3.forward;
                 if(drive10Fresh)w.omega=Vector3.Dot(velocity,turned)/radius;
@@ -147,7 +154,7 @@ namespace Amherst
                 float loaded=grip*Mathf.Clamp(1-row.LoadFall*(w.load/row.LoadRef[i>>1]-1),.75f,1.15f);
                 var patch=new Drive10Patch{
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,
-                    muX=loaded*row.GripX,muY=loaded*row.GripY[i>>1]*kicked,
+                    muX=loaded*row.GripX,muY=loaded*row.GripY[i>>1]*kicked*pressed,
                     peakX=row.PeakX*peak,peakY=row.PeakY*peak,shape=shape};
                 float allowed=(Mathf.Abs(turn)>.5f&&gas>0?row.Traction[1]:row.Traction[0])*peak;
                 bool locking=handbrake&&row.Hand[i>>1]>0;
@@ -176,7 +183,7 @@ namespace Amherst
                 w.power=Mathf.Sqrt(w.fx*w.fx+w.fy*w.fy)*w.slideSpeed;
                 float resist=rolling*w.load*Mathf.Clamp(patch.vx,-1,1);
                 chassis.AddForceAtPosition(forward*(w.fx-resist),hit.point+up*Drive10LongHeight);
-                chassis.AddForceAtPosition(right*w.fy,hit.point+up*row.LatHeight);
+                chassis.AddForceAtPosition(right*w.fy,hit.point+up*sideHeight);
                 if(hit.collider.attachedRigidbody!=null&&!hit.collider.attachedRigidbody.isKinematic)
                     hit.collider.attachedRigidbody.AddForceAtPosition(-(forward*w.fx+right*w.fy),hit.point);
             }
@@ -198,7 +205,7 @@ namespace Amherst
             long spent=Stopwatch.GetTimestamp()-began;
             drive10Ticks+=spent;drive10Count++;if(drive10Count>5&&spent>drive10Worst)drive10Worst=spent;
         }
-        // After Physics.Simulate: what each wheel was given, for the tests and the gearbox probe.
+        // After physics: what each wheel was given, for the tests and the gearbox probe.
         void Drive10After(){
             for(int i=0;i<4;i++){
                 tires[i].motorTorque=drive10Wheels[i].drive;

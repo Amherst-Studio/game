@@ -3,16 +3,13 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-// Roof patches, rain runs and sill stains on near shells. -noweathering disables them.
+// Roof patches, rain runs and sill stains on near shells.
 namespace Amherst {
     public sealed partial class Neighborhood {
         Material fabricWearWall,fabricWearRoof,fabricWearNone,fabricWearSill;
-        bool fabricWearOn;
         void FabricWearInit(){
-            if(Valley.Off("weathering"))return;
             fabricWearWall=FabricWearMaterial(0);fabricWearRoof=FabricWearMaterial(1);
             fabricWearNone=FabricWearMaterial(2);fabricWearSill=FabricWearMaterial(3);
-            fabricWearOn=true;
             Debug.Log($"AMHERST weathering ready: {fabric.slots.Length} slots, walls, roofs and sill runs");
         }
         // Lit alpha overlays. UV0 already tiles on textured walls and roofs.
@@ -39,16 +36,13 @@ namespace Amherst {
             return m;
         }
         void FabricWearRelease(){
-            if(!fabricWearOn)return;
             Destroy(fabricWearWall.GetTexture("_BaseMap"));
             Destroy(fabricWearRoof.GetTexture("_BaseMap"));
             Destroy(fabricWearSill.GetTexture("_BaseMap"));
             Destroy(fabricWearWall);Destroy(fabricWearRoof);Destroy(fabricWearNone);Destroy(fabricWearSill);
-            fabricWearOn=false;
         }
         // Children of the near object, so they appear, hide and die with it.
         void FabricWearAttach(GameObject near,Mesh mesh,FabricBuilt built){
-            if(!fabricWearOn)return;
             var mats=new Material[built.slots.Length];
             for(int k=0;k<mats.Length;k++){
                 string slot=fabric.slots[built.slots[k]];

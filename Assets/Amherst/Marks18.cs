@@ -10,9 +10,6 @@ using Debug=UnityEngine.Debug;
 // Marks on the ground as URP decals (workspace issue 117): the arrows, stop bars, wheelchair marks, sealed cracks and
 // oil of the parking lots, the marks of the two school drives, the stains, patches, drains and manholes of downtown
 // (invented by the generator of issue 47, not surveyed), and the skid marks of the player's car.
-//   -gfxTune marks18=0             the old meshes
-//   -gfxTry "old:@marks18=0"       compared by the bench
-//   -gfxTune marksFar=.7           everything goes out of sight nearer
 // All marks share one sheet and one shader. tools/marks18.py draws the sheet and writes marks18.bin.
 // The decal feature in TownRenderer.asset uses the screen space technique. The other one, DBuffer, needs up to three
 // more full size targets, which the memory of an Apple chip is spared here, and every lit shader would read them.
@@ -43,8 +40,7 @@ namespace Amherst
         struct Wheel{public bool live;public Vector3 from,last,along;public float half,strength;public int kind,slot;}
 
         static Marks18 live;
-        // Whether the marks are decals now. If something they need is missing the old meshes are drawn.
-        internal static bool Live=>live&&New18.On(New18.Marks);
+        internal static bool Live=>live;
 
         WorldData data;
         Tile[] tiles;
@@ -65,9 +61,10 @@ namespace Amherst
             try{
                 var ink=Resources.Load<Material>("Marks18/Marks18");
                 var path=Path.Combine(Application.streamingAssetsPath,"Amherst","marks18.bin");
-                if(!ink||!ink.shader.isSupported||!File.Exists(path)||!Feature()){
-                    Debug.LogWarning("AMHERST marks18 off: the shader, marks18.bin or the renderer feature is missing");return;
-                }
+                if(!ink){Debug.LogError("AMHERST marks18 missing decal material Marks18/Marks18");return;}
+                if(!ink.shader||!ink.shader.isSupported){Debug.LogError("AMHERST marks18 needs a supported decal shader");return;}
+                if(!File.Exists(path)){Debug.LogError("AMHERST marks18 missing marks18.bin");return;}
+                if(!Feature()){Debug.LogError("AMHERST marks18 needs an active URP Decal Renderer Feature");return;}
                 var go=new GameObject("Marks on the ground");go.transform.SetParent(town,false);
                 var marks=go.AddComponent<Marks18>();marks.data=data;
                 int own=marks.Read(File.ReadAllBytes(path)),ours=lots==null?0:marks.Adopt(lots);
@@ -81,7 +78,7 @@ namespace Amherst
                 marks.Put(marks.first,Oil,Vector3.zero,Vector3.forward,Vector3.up,1,1,Depth,0,1000);
                 live=marks;
                 Debug.Log($"AMHERST marks18 ready: {own} marks of downtown and the schools, {ours} of the parking lots");
-            }catch(Exception e){Debug.LogWarning("AMHERST marks18 disabled: "+e.Message);}
+            }catch(Exception e){Debug.LogError("AMHERST marks18 disabled: "+e.Message);}
         }
         static bool Feature(){
             if(!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipe))return false;
@@ -141,7 +138,6 @@ namespace Amherst
         // Marks stand up a few at a time, well before they can be seen. After a jump more time is allowed.
         internal static void Follow(Vector3 eye,float paint,float asphalt,Color damp){
             if(!live)return;
-            if(!New18.On(New18.Marks)){live.Clear();return;}
             live.Wet(paint,asphalt,damp);
             live.Step(eye);
             live.Age();
@@ -162,18 +158,17 @@ namespace Amherst
             if(pending.Count==0&&made<384)spare.Push(Take(true));
         }
         void Scan(Vector2 eye){
-            float scale=Mathf.Clamp(G15.Get("marksFar",1),.1f,1.6f);
             float Away(Square s){
                 float x=Mathf.Max(0,Mathf.Abs(eye.x-(s.key.x+.5f)*Span)-Span*.5f),y=Mathf.Max(0,Mathf.Abs(eye.y-(s.key.y+.5f)*Span)-Span*.5f);
                 return Mathf.Sqrt(x*x+y*y);
             }
             for(int i=standing.Count-1;i>=0;i--){
                 var s=standing[i];
-                if(Away(s)<s.far*scale+38)continue;
+                if(Away(s)<s.far+38)continue;
                 Release(s);standing[i]=standing[standing.Count-1];standing.RemoveAt(standing.Count-1);
             }
             foreach(var field in fields){
-                float reach=field.Key*scale+22;
+                float reach=field.Key+22;
                 int left=Mathf.FloorToInt((eye.x-reach)/Span),right=Mathf.FloorToInt((eye.x+reach)/Span);
                 int top=Mathf.FloorToInt((eye.y-reach)/Span),bottom=Mathf.FloorToInt((eye.y+reach)/Span);
                 for(int i=left;i<=right;i++)for(int j=top;j<=bottom;j++)
@@ -188,15 +183,6 @@ namespace Amherst
             foreach(var decal in s.up){decal.gameObject.SetActive(false);spare.Push(decal);}
             s.up.Clear();s.at=0;s.standing=false;
         }
-        void Clear(){
-            if(!shown)return;
-            shown=false;
-            foreach(var s in standing)Release(s);
-            standing.Clear();pending.Clear();
-            for(int i=0;i<Ring;i++)if(skids[i].decal)skids[i].decal.gameObject.SetActive(false);
-            for(int i=0;i<wheels.Length;i++)wheels[i].live=false;
-            first.gameObject.SetActive(false);
-        }
         DecalProjector Stand(in Mark m){
             Vector2 u=Lots10.U(m.a),w=new Vector2(-u.y,u.x);
             Vector3 middle=data.World(m.p);
@@ -209,7 +195,7 @@ namespace Amherst
             middle.y=Mathf.Max(middle.y,ends);
             var decal=Take();
             Put(decal,m.tile,middle,along,Vector3.Cross(along,across),m.w,m.l,Depth+bend,1,
-                tiles[m.tile].far*Mathf.Clamp(G15.Get("marksFar",1),.1f,1.6f));
+                tiles[m.tile].far);
             return decal;
         }
         DecalProjector Take(bool fresh=false){

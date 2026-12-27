@@ -39,7 +39,9 @@ namespace Amherst
         static GameObject People20Traveler(int id){
             var source=people20.source;
             if(id==3)foreach(var one in source.people)if(one.prefab.name=="Omari")return one.prefab;   // Candido
-            return id==0?source.hero.prefab:source.people[People20Body(id*7+1,id==1)].prefab;
+            // In hoodie, jeans and sneakers where those private files are (Assets/PrivateClothes), in shirt and shorts elsewhere.
+            if(id==0){var dressed=Resources.Load<GameObject>("People20Private/"+source.hero.name);return dressed?dressed:source.hero.prefab;}
+            return source.people[People20Body(id*7+1,id==1)].prefab;
         }
         static int People20Body(int hash,bool female){
             var all=people20.source.people;

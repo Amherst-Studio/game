@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -46,7 +47,7 @@ namespace Amherst
             }
             if(game==null||host==null){
                 Debug.Log("PROBE FAIL events20 boot 0 1");
-                Application.Quit();
+                Application.Quit(3);
                 yield break;
             }
             // Stream Downtown / Town Hall / Common so protest and town streets are resident.
@@ -102,7 +103,8 @@ namespace Amherst
             yield return ProbeLeaks(host,Line);
 
             Line(fails==0,"summary",fails+" 0");
-            Application.Quit();
+            Debug.Log($"AMHERST events20 probe done: {fails} failed");
+            Application.Quit(fails==0?0:3);
         }
 
         // ------------------------------------------------------------ helpers
@@ -254,9 +256,9 @@ namespace Amherst
                 var eye=wheel+outward*2.4f+along*1.8f;
                 yield return ProbeLook(game,"tire_before",eye,1.1f,wheel,.35f);
                 int before=game.knife20FlatsDone;
-                game.Events16CastClear();game.Events16CastTap(Key.Z);
+                game.Events20CastClear();game.Events20CastTap(Key.Z);
                 yield return null;
-                game.Events16CastClear();
+                game.Events20CastClear();
                 yield return ProbeWait(1.2f);
                 line(game.knife20FlatsDone>before,"Z beside a wheel flattens it",game.knife20FlatsDone+" "+before);
                 yield return ProbeLook(game,"tire_slashed",eye,1.1f,wheel,.35f);
@@ -590,7 +592,7 @@ namespace Amherst
 
             // A. Live director path (force:false), cooldown, holdup E beside a shop (F4/F7), save & refund (F5).
             bool eligLive=host.Mugger20Eligible(game);
-            bool liveBegan=host.Mugger20DirectorTry(game,true,0);
+            bool liveBegan=host.Mugger20DirectorTry(game,0);
             yield return null;
             line(eligLive&&liveBegan&&host.Events16Active&&host.Events16KindNow==Events16Host.Events20Mugger
                 &&host.Events16JoinedNow&&host.Mugger20StateNow==Events16Host.Mugger20Approach,
@@ -603,10 +605,10 @@ namespace Amherst
                 "mugger holdup prompt beside shop",host.Mugger20StateNow+" '"+host.Events16NearNow+"'");
 
             // Drive real Key.E while a shop wants E.
-            game.Events16CastClear();
-            game.Events16CastTap(Key.E);
+            game.Events20CastClear();
+            game.Events20CastTap(Key.E);
             yield return null;yield return null;
-            game.Events16CastClear();
+            game.Events20CastClear();
             Shops15Host.Mugger20SetNearForProbe(-1);
             line(game.StreetCash==0&&host.Mugger20StolenNow==137&&host.Mugger20StateNow==Events16Host.Mugger20Flee,
                 "mugger comply takes exact wallet via E beside shop",game.StreetCash+" "+host.Mugger20StolenNow+" "+host.Mugger20StateNow);
@@ -630,10 +632,10 @@ namespace Amherst
                 "mugger forced start joined",(began?1:0)+" "+(host.Events16JoinedNow?1:0)+" "+host.Mugger20StateNow);
             host.Mugger20ProbeSnapToHoldup(game);
             yield return null;yield return null;
-            game.Events16CastClear();
-            game.Events16CastTap(Key.Digit1);
+            game.Events20CastClear();
+            game.Events20CastTap(Key.Digit1);
             yield return null;yield return null;
-            game.Events16CastClear();
+            game.Events20CastClear();
             line(host.Mugger20StateNow==Events16Host.Mugger20Flee&&game.StreetCash==0,"mugger flees after digit 1",host.Mugger20StateNow+" "+game.StreetCash);
 
             float chaseStart=events20ProbeClock;
@@ -644,10 +646,10 @@ namespace Amherst
                     game.Pad16JumpTo(host.Mugger20FolkPos-dirM*.9f,WorldData.Heading(dirM));
                     yield return null;
                 }
-                game.Events16CastClear();
-                game.Events16CastTap(Key.Z);
+                game.Events20CastClear();
+                game.Events20CastTap(Key.Z);
                 yield return null;
-                game.Events16CastClear();
+                game.Events20CastClear();
                 yield return ProbeWait(.36f);
             }
             line(host.Mugger20StateNow==Events16Host.Mugger20Down&&game.StreetCash==137&&game.StreetStars==0,
@@ -657,11 +659,21 @@ namespace Amherst
             // Pick up dropped knife with real Key.E.
             game.Pad16JumpTo(host.Mugger20DropAtNow,0);
             yield return null;
-            game.Events16CastClear();
-            game.Events16CastTap(Key.E);
+            game.Events20CastClear();
+            game.Events20CastTap(Key.E);
             yield return null;yield return null;
-            game.Events16CastClear();
+            game.Events20CastClear();
             line(game.Knife20Owned&&!host.Events16Active,"mugger knife pickup grants knife",(game.Knife20Owned?1:0)+" "+(host.Events16Active?1:0));
+
+            game.Events20CastTap(Key.H);
+            yield return null;
+            game.Events20CastClear();
+            bool drewKnife=game.Knife20Drawn;
+            yield return null;
+            game.Events20CastTap(Key.H);
+            yield return null;
+            game.Events20CastClear();
+            line(drewKnife&&!game.Knife20Drawn,"keyboard draws and sheathes knife",(drewKnife?1:0)+" "+(game.Knife20Drawn?1:0));
 
             // Second defeat drops $12 cash instead of a second knife.
             int cashBeforeRepeat=game.StreetCash;
@@ -672,10 +684,10 @@ namespace Amherst
             line(!host.Mugger20DropIsKnifeNow,"mugger second defeat drops cash not knife",(host.Mugger20DropIsKnifeNow?1:0)+" 0");
             game.Pad16JumpTo(host.Mugger20DropAtNow,0);
             yield return null;
-            game.Events16CastClear();
-            game.Events16CastTap(Key.E);
+            game.Events20CastClear();
+            game.Events20CastTap(Key.E);
             yield return null;yield return null;
-            game.Events16CastClear();
+            game.Events20CastClear();
             line(game.StreetCash==cashBeforeRepeat+Events16Host.Mugger20RepeatCash,"mugger second defeat gives 12 cash",game.StreetCash+" "+(cashBeforeRepeat+Events16Host.Mugger20RepeatCash));
 
             // F2: Approach 30 s cap leaves with an insult, and mugger can step across a road.
@@ -700,10 +712,10 @@ namespace Amherst
             yield return null;
             host.Mugger20ProbeSnapToHoldup(game);
             yield return null;yield return null;
-            game.Events16CastClear();
-            game.Events16CastTap(Key.Digit2);
+            game.Events20CastClear();
+            game.Events20CastTap(Key.Digit2);
             yield return null;yield return null;
-            game.Events16CastClear();
+            game.Events20CastClear();
             line(host.Mugger20StateNow==Events16Host.Mugger20Fight,"mugger refuse starts fight",host.Mugger20StateNow+" 3");
 
             // First verify an uninterrupted windup actually lands and drops player health.
@@ -738,10 +750,10 @@ namespace Amherst
             game.Pad16JumpTo(host.Mugger20FolkPos-faceKnife*1.0f,WorldData.Heading(faceKnife));
             yield return null;
             int hpBeforeSlash=host.Mugger20HpNow;
-            game.Events16CastClear();
-            game.Events16CastTap(Key.Z);
+            game.Events20CastClear();
+            game.Events20CastTap(Key.Z);
             yield return null;
-            game.Events16CastClear();
+            game.Events20CastClear();
             yield return ProbeWait(.28f);
             int dealt=hpBeforeSlash-host.Mugger20HpNow;
             line(dealt==3&&Homecoming.Knife20Strength==3&&Homecoming.Knife20SlashTime<game.Knife20PunchDuration,
@@ -823,7 +835,7 @@ namespace Amherst
             game.StreetSetStars(0);
             game.Knife20SetDrawn(false);
 
-            // F. Switches (-nomugger20, -noknife20, -forceMugger20): assert true BEFORE asserting false (F8).
+            // F. Simulate subsystem failure after checking the healthy state.
             host.Mugger20ProbeResetCooldown();
             bool eligBefore=host.Mugger20Eligible(game);
             host.mugger20ProbeOff=true;
@@ -892,6 +904,8 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal void Events20CastClear()=>castTaps.Clear();
+        internal void Events20CastTap(Key key)=>castTaps.Add(key);
         internal Vector3 Events20ProbeAt(Vector2 map,float high)=>data.World(map,town.WalkLift(map)+high);
         internal void Events20ProbeView(bool first){onFootView=first;gaze=pitch=0;}
         // Where to stand beside the front wheel of the nearest parked car, and where that wheel is.
@@ -911,3 +925,4 @@ namespace Amherst
         }
     }
 }
+#endif

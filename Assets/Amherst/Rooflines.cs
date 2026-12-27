@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 namespace Amherst {
     public sealed partial class Neighborhood {
@@ -39,15 +38,7 @@ namespace Amherst {
         static bool SharedHouse(int id)=>id>=24&&id<38||SmallLanding(id);
         readonly Dictionary<Vector2Int,ResidentialCell> streetHomes=new();
         readonly Mesh[] houseShell=new Mesh[HouseVariants];
-        readonly List<Matrix4x4>[] streetBatch=new List<Matrix4x4>[HouseVariants];
-        readonly int[] fullFaces=new int[HouseVariants],shellFaces=new int[HouseVariants];
         int houseSites,closeCount,distantCount,skinFaces,oldFaces,sameBlock,farOnly,activeSwaps;
-        internal int FullHomes=>closeCount;
-        internal int LightHomes=>distantCount;
-        internal int InsideHomes=>activeSwaps;
-        internal int ResidentialFaces=>skinFaces;
-        internal int ReferenceFaces=>oldFaces;
-        readonly Vector4[] homePlanes=new Vector4[6];
         Material skin;
         void ReadShells(){
             var asset=Resources.Load<TextAsset>("HomeElevations");
@@ -64,12 +55,7 @@ namespace Amherst {
                     }
                     var m=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=pos,uv=uv,triangles=order};
                     m.RecalculateNormals();m.RecalculateBounds();m.UploadMeshData(true);
-                    houseShell[slot]=m;shellFaces[slot]=faces;
-                    var detail=models[HomeModel(slot)];
-                    for(int layer=0;layer<detail.subMeshCount;layer++)
-                        fullFaces[slot]+=(int)detail.GetIndexCount(layer)/3;
-                    streetBatch[slot]=new List<Matrix4x4>(64);
-                    visible[HomeModel(slot)]=new List<Matrix4x4>(12);
+                    houseShell[slot]=m;
                 }
                 if(r.BaseStream.Position!=r.BaseStream.Length)throw new InvalidDataException("Trailing HLO data");
             }
@@ -124,63 +110,6 @@ namespace Amherst {
                     throw new InvalidDataException("Bend owner count");
             }
             Resources.UnloadAsset(asset);
-        }
-        void BeginHomes(){
-            closeCount=distantCount=skinFaces=oldFaces=sameBlock=farOnly=activeSwaps=0;
-            for(int i=0;i<6;i++){
-                Vector3 v=planes[i].normal;
-                homePlanes[i]=new Vector4(v.x,v.y,v.z,planes[i].distance+.05f);
-            }
-            foreach(var list in streetBatch)list.Clear();
-        }
-        void GatherHomes(Vector2Int key,bool live,Vector3 eye){
-            if(!streetHomes.TryGetValue(key,out var group)||!GeometryUtility.TestPlanesAABB(planes,group.bounds))return;
-            for(int n=0;n<group.sites.Count;n++){
-                var site=group.sites[n];
-                if(site.custom&&cherry.activeSelf)continue;
-                int slot=site.slot,id=HomeModel(slot);
-                var m=site.matrix;
-                float dx=m.m03-eye.x,dy=m.m13-eye.y,dz=m.m23-eye.z;
-                bool close=dx*dx+dy*dy+dz*dz<site.radius2;
-                var c=site.center;
-                if(!Inside(close?objectPlanes:homePlanes,c.x,c.y,c.z,site.reach))continue;
-                oldFaces+=live?fullFaces[slot]:14;
-                if(close){
-                    if(group.near==null||!group.near[n])visible[id].Add(m);
-                    closeCount++;skinFaces+=fullFaces[slot];
-                }else{
-                    streetBatch[slot].Add(m);
-                    distantCount++;skinFaces+=shellFaces[slot];
-                    if(live)activeSwaps++;else farOnly++;
-                }
-                if(live)sameBlock++;
-            }
-        }
-        void DrawHomes(){
-            var args=new RenderParams(skin){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true};
-            for(int k=0;k<HouseVariants;k++){
-                var list=streetBatch[k];
-                for(int i=0;i<list.Count;i+=buffer.Length){
-                    int n=Mathf.Min(buffer.Length,list.Count-i);
-                    list.CopyTo(i,buffer,0,n);
-                    Graphics.RenderMeshInstanced(args,houseShell[k],0,buffer,n);
-                }
-            }
-        }
-        internal void AuditHomes(string name){
-            int tested=0;
-            foreach(var pair in active){
-                if(!streetHomes.TryGetValue(pair.Key,out var group))continue;
-                foreach(var site in group.sites){
-                    if(site.custom)continue;
-                    if(!pair.Value.elements.TryGetValue(HomeModel(site.slot),out var list)||!list.Contains(site.matrix))
-                       throw new InvalidDataException("Home alignment in "+pair.Key+" "+site.matrix.GetColumn(3));
-                    tested++;
-                }
-            }
-            if(sameBlock+farOnly!=closeCount+distantCount)throw new InvalidDataException("Residential count");
-            if(land.mipmapCount<2||land.width!=8192)throw new InvalidDataException("Valley texture");
-            Debug.Log($"AMHERST houses {name} sites={houseSites} aligned={tested} close={closeCount} shells={distantCount} inside={activeSwaps} beyond={farOnly} previous={oldFaces} submitted={skinFaces} ground={land.width} format={land.format} mips={land.mipmapCount}");
         }
         void ReleaseHomes(){
             ReleaseFar18();

@@ -46,7 +46,6 @@ namespace Amherst {
             var tex=Resources.Load<Texture2D>("NorthStone");
             tex.filterMode=FilterMode.Trilinear;tex.anisoLevel=8;
             northStone=Lit(tex,.196f);
-            groundMix.SetTexture("_NorthShade",Resources.Load<Texture2D>("NorthShade"));
             var file=Resources.Load<TextAsset>("NorthSites");
             var data=JObject.Parse(file.text);
             Resources.UnloadAsset(file);
@@ -116,15 +115,7 @@ namespace Amherst {
                 var shade=d>144*144?ShadowCastingMode.Off:ShadowCastingMode.On;
                 if(show&&wall.view.shadowCastingMode!=shade)wall.view.shadowCastingMode=shade;
             }
-            if(Stones18(eye,around)||!around)return;
-            var draw=new RenderParams(northStone){receiveShadows=true};
-            foreach(var batch in northDraw){
-                if(!GeometryUtility.TestPlanesAABB(planes,batch.box))continue;
-                float d=batch.box.SqrDistance(eye);
-                if(d>505*505)continue;
-                draw.shadowCastingMode=d>144*144?ShadowCastingMode.Off:ShadowCastingMode.On;
-                Graphics.RenderMeshInstanced(draw,batch.mesh,0,batch.transforms,batch.transforms.Length);
-            }
+            Stones18(eye,around);
         }
     }
 }

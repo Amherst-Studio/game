@@ -1,3 +1,4 @@
+#if AMHERST_TESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -18,19 +19,12 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         readonly List<float> gfx15Frame=new List<float>(16384),gfx15Cpu=new List<float>(16384),gfx15Gpu=new List<float>(16384),gfx15Thread=new List<float>(16384);
-        readonly FrameTiming[] gfx15Timing=new FrameTiming[1];
-
-        static string Gfx15Word(string flag){
-            var line=Environment.GetCommandLineArgs();
-            int at=Array.FindIndex(line,a=>string.Equals(a,flag,StringComparison.OrdinalIgnoreCase));
-            return at>=0&&at+1<line.Length?line[at+1]:null;
-        }
         void Gfx15Uncap(){QualitySettings.vSyncCount=0;Application.targetFrameRate=-1;}
         void Gfx15Target(){
             var size=(Gfx15Word("-gfxSize")??"2560x1440").Split('x');
             if(Valley.Has("-shotHud")){Screen.SetResolution(int.Parse(size[0]),int.Parse(size[1]),FullScreenMode.FullScreenWindow);return;}
             if(auditTarget!=null)return;
-            auditTarget=new RenderTexture(int.Parse(size[0]),int.Parse(size[1]),24,RenderTextureFormat.ARGB32);
+            auditTarget=TestPicture(int.Parse(size[0]),int.Parse(size[1]));
             lens.targetTexture=auditTarget;
         }
         IEnumerator Gfx15Bench(){
@@ -158,48 +152,6 @@ namespace Amherst
             Debug.Log(FormattableString.Invariant($"AMHERST gfx drive result: {gfx15Frame.Count} frames, {metres:F0} m, {1000/mean:F1} fps, frame {Gfx15At(gfx15Frame,.5f):F2} p95 {Gfx15At(gfx15Frame,.95f):F2} p99 {Gfx15At(gfx15Frame,.99f):F2} worst {worst:F1} | gpu {Gfx15At(gfx15Gpu,.5f):F2} p95 {Gfx15At(gfx15Gpu,.95f):F2} | main {Gfx15At(gfx15Cpu,.5f):F2} render {Gfx15At(gfx15Thread,.5f):F2} | over 16.7 ms {over16}, over 25 ms {over}"));
             foreach(string way in bad)Debug.Log("AMHERST gfx hitch "+way);
         }
-
-        // Changes one thing by name and returns what it was. Used by the bench and by -gfxTune.
-        float Gfx15Key(string key,float v){
-            float old;
-            int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
-            switch(key){
-                case "size":return Turn(ref gfx15.size,Mathf.Clamp((int)v,-1,3));
-                case "mode":return Turn(ref gfx15.mode,Mathf.Clamp((int)v,0,5));
-                case "gi":return Turn(ref gfx15.gi,Mathf.Clamp((int)v,0,2));
-                case "reflect":return Turn(ref gfx15.reflect,Mathf.Clamp((int)v,0,2));
-                case "shadows":return Turn(ref gfx15.shadow,Mathf.Clamp((int)v,0,3));
-                case "plants":return Turn(ref gfx15.plants,Mathf.Clamp((int)v,0,2));
-                case "sharp":old=gfx15.sharp;gfx15.sharp=Mathf.Clamp01(v);Gfx15Apply();return old;
-                case "fov":old=gfx15.fov;gfx15.fov=v;return old;
-                case "up":{                        // number in the list of upscalers this computer has
-                    old=Gfx15Index();
-                    if(v>=0&&v<gfx15Upscalers.Count)gfx15.upscaler=gfx15Upscalers[(int)v].id;
-                    Gfx15Apply();return old;}
-                case "gfx":{                       // a whole preset; undone by the preset number only
-                    old=gfx15.preset;if(v>=0&&v<4)Gfx15Preset(gfx15,(int)v);Gfx15Apply();return old;}
-                case "sync":return Turn(ref gfx15.sync,Mathf.Clamp((int)v,0,2));
-                case "limit":return Turn(ref gfx15.limit,(int)v);
-                case "photo":old=cleanFrame?1:0;cleanFrame=v>.5f;return old;
-                case "look":old=gfx15Look?1:0;gfx15Look=v>.5f;Gfx15Apply();return old;
-                case "bloom":{
-                    var profile=GetComponent<Volume>().profile;
-                    if(!profile.TryGet<Bloom>(out var bloom))return 0;
-                    old=bloom.active?1:0;
-                    bloom.active=gfx15BloomOn=v>.5f;
-                    if(gfx15Bloom)gfx15Bloom.active=gfx15Look&&gfx15BloomOn;
-                    return old;}
-                case "shadow":old=sun.shadows==LightShadows.None?0:1;sun.shadows=v>.5f?LightShadows.Soft:LightShadows.None;return old;
-                case "trees":old=town.testHideTrees?0:1;town.testHideTrees=v<.5f;return old;
-                case "distance":old=town.testHideDistance?0:1;town.testHideDistance=v<.5f;return old;
-                case "aa":
-                case "taa":return Turn(ref gfx15.aa,Mathf.Clamp((int)v,0,Gfx15AA.Length-1));
-                case "quality":old=Valley.Quality;Valley.Quality=v;return old;
-            }
-            // Any number of the look: @name.
-            if(key.StartsWith("@",StringComparison.Ordinal)){old=G15.Set(key.Substring(1),v);Gfx15Apply();return old;}
-            Debug.LogWarning("AMHERST gfx: no key "+key);
-            return v;
-        }
     }
 }
+#endif
