@@ -542,6 +542,7 @@ namespace Amherst
             if(solid8Baked.TryGetValue(key,out var baked))Solid8Segments(w,into,Solid8Source.Mesh,baked,solid);
             Solid8Pieces(w,into,key,solid);
             Lots10Solid(w,key,into);
+            Hoops21Poles(w,key,into);
         }
 
         static void Solid8Unprop(KerbsideProps kerb,Vector2Int key,Vector2 at){
