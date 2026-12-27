@@ -50,17 +50,18 @@ namespace Amherst {
             if(plants13)foreach(var k in kinds18)k.far.Clear();
         }
         // From GatherGrove, for every record that has a new model.
-        void Flora13Add(in Tree tree,Matrix4x4 m,float d,float dx,float dz,float range){
+        void Flora13Add(in Tree tree,Matrix4x4 m,float d,float dx,float dz,float range,Grove21 kept=null,int n=0){
             int k=tree.model13;
-            if(k<=Trees13){Tree18(tree,m,range);return;}
+            if(k<=Trees13){Tree18(tree,m,range,kept,n);return;}
             float grown=1;
             if(tree.brushRange>0){
                 grown=Mathf.Clamp01(k==Bare13?(95-Mathf.Sqrt(d))/25:(tree.brushRange-Mathf.Sqrt(d))/49);
                 if(grown<=0)return;
             }
+            if(m.m11!=tree.pose.m11)kept=null;       // already smaller: not the pose that is remembered
             // The hedge and shrubs round houses were sunk for the old leaf cards' sake.
             if(tree.species<18)m.m13+=.06f;
-            Shrub18(k,tree.species>=18?3+tree.species-18:tree.species%3,m,grown,d);
+            Shrub18(k,tree.species>=18?3+tree.species-18:tree.species%3,m,grown,d,kept,n);
         }
         // Foundation beds (YardCover.cs): kind 0..2 is the house's own shrub.
         void Flora13Bed(int brush,Vector2 p,in Matrix4x4 m,float d){
