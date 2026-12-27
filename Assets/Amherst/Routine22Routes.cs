@@ -304,7 +304,7 @@ namespace Amherst
             for (int i=0;i<traffic.Count;i++)
             {
                 var c=traffic[i];
-                if (c.ride14 || c.crash8!=0 || c.inStream || c.duty22!=Duty22.None ||
+                if (c.ride14 || c.crash8!=0 || c.life21!=0 || c.inStream || c.duty22!=Duty22.None ||
                     mannersLive22 && (c.manners22.job!=Job22.Car || c.manners22.move!=Move22.Lane)) continue;
                 float d=(c.lane-player).sqrMagnitude;
                 if (d>far && Hidden22(c.lane,9)) { far=d; spare=i; }

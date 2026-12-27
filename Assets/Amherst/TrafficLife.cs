@@ -287,7 +287,7 @@ namespace Amherst
             float farthest=0;int spare=-1;
             for(int i=traffic.Count-1;i>=0;i--){
                 var car=traffic[i];
-                if(car.ride14)continue;
+                if(car.ride14||car.life21!=0)continue;
                 float d=coop16On?Coop16Nearest2(car.lane):(car.lane-player).sqrMagnitude;
                 bool seen=d<300*300&&Valley.Visible(data.spans.Position(car.lane,car.deck,.9f),4);
                 if(car.gone&&(!seen||car.stuck>7)||d>400*400||d>300*300&&!seen||
@@ -669,6 +669,7 @@ namespace Amherst
         void DriveCar(Neighbor car,int slot,float dt){
             if(Crash8Drive(car,dt))return;
             if(car.ride14){Drive14(car,slot,dt);return;}
+            if(car.life21!=0&&Life21Drives(car,dt))return;
             Vector2 lane=car.lane,dir=car.forward;
             var level=car.deck;
             float following=float.PositiveInfinity;
@@ -676,7 +677,7 @@ namespace Amherst
             int at=slot*PathSteps;
             for(int j=0;j<traffic.Count;j++){
                 var other=traffic[j];
-                if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past)continue;
+                if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Life21Beside(car,other))continue;
                 if(Passing22(car,other.uid))continue;
                 for(int k=0;k<PathSteps-1;k++){
                     var a=pathPoint[at+k];var segment=pathPoint[at+k+1]-a;

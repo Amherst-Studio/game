@@ -175,7 +175,7 @@ namespace Amherst
         {
             ref var c=ref current22;
             if (memory22==null || mutedView22 || f.state==FolkState.Crossing || f.state==FolkState.Waiting ||
-                f.state==FolkState.Sitting || f.rag!=null) return false;
+                f.state==FolkState.Sitting || f.rag!=null || f.life21!=0) return false;
             bool cast=c.scene!=null && (index==c.a || index==c.b);
             if (!cast && (f.gestureUntil22<=Valley.Time || f.gestureId22!=f.id)) return false;
             if (Assigned22(f) || TalkMirrored22 || TalkScared22(index,Valley.Time) || FolkOnRoad(f.map)) return false;

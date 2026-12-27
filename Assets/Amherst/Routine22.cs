@@ -15,7 +15,7 @@ namespace Amherst
         // A stop passenger and a courier both use Doing.Bus. Only the
         // ordinary waiting crowd may switch to another activity.
         static bool Assigned22(Folk f) => (f.wear & (Child22|Worker22))!=0 && f.act==Doing.Bus;
-        bool Protected22(int slot,Folk f) => Assigned22(f) || Talking22(slot,f) || f.seasonJump22>0 ||
+        bool Protected22(int slot,Folk f) => f.life21!=0 || Assigned22(f) || Talking22(slot,f) || f.seasonJump22>0 ||
             mannersLive22 && f.act==Doing.Bus && f.state==FolkState.Crossing;
         bool mirroredCrowd22;
         static bool Interrupted22(Folk f) => f.rag!=null || f.hurt || f.pinned || f.flee>0 || f.bump>0 || f.gawk>0;

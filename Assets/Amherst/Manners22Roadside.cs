@@ -17,7 +17,7 @@ namespace Amherst
         static bool Courier22(Neighbor c)=>c.duty22==Duty22.Mail || c.duty22==Duty22.Delivery;
         void RequestRoom22(Neighbor c){
             ref var m=ref c.manners22;
-            if(c.ride14 || c.crash8!=0 || c.gone)return;
+            if(c.ride14 || c.crash8!=0 || c.gone || c.life21!=0)return;
             if(m.Priority || m.job==Job22.Delivery || m.move==Move22.Merge || m.move==Move22.GiveWay || Courier22(c))
                 requests22[requestCount22++]=c;
         }
@@ -239,7 +239,7 @@ namespace Amherst
             if(!sample || m.move!=Move22.Lane)return;
             for(int i=0;i<requestCount22;i++){
                 var o=requests22[i];
-                if(o==c || o.deck!=c.deck || o.crash8!=0 || o.ride14)continue;
+                if(o==c || o.deck!=c.deck || o.crash8!=0 || o.ride14 || o.life21!=0)continue;
                 ref var b=ref o.manners22;
                 bool stoppedVan=Unloading22(o);
                 bool unloading=stoppedVan || b.job==Job22.Delivery && b.move==Move22.Approach;

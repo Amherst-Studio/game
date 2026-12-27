@@ -68,7 +68,7 @@ namespace Amherst
             }
             if (!folkReady || folks==null || slot>=folks.Length) return false;
             var f=folks[slot];
-            if (f==null || !f.alive || f.rag!=null || Assigned22(f) || f.seasonJump22>0 ||
+            if (f==null || !f.alive || f.rag!=null || f.life21!=0 || Assigned22(f) || f.seasonJump22>0 ||
                 f.state==FolkState.Crossing || f.state==FolkState.Waiting) return false;
             map=f.map; yaw22=f.heading;
             return true;

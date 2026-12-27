@@ -240,7 +240,7 @@ namespace Amherst
                 var c=traffic[i];
                 ref var m=ref c.manners22;
                 if(c.duty22!=Duty22.None)continue;
-                if(c.crash8!=0 || c.gone){
+                if(c.crash8!=0 || c.gone || c.life21!=0){
                     m.move=Move22.Lane;m.shift=m.rate=m.door=m.blink=0;m.offset=default;
                     m.passing=0;m.flash=m.arm=0;continue;
                 }

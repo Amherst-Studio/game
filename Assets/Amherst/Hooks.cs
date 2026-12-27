@@ -522,6 +522,7 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.Roadwear))try{RoadwearTick(dt);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}Load13.End(Load13.SysTick+7,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Nature))try{NatureTick(dt);}catch(Exception e){Fault(Valley.Sys.Nature,e);}Load13.End(Load13.SysTick+8,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayTick(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysTick+9,t13);
+            if(Life21On)try{Life21Tick(dt);}catch(Exception e){Life21Fault(e);}
             t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsTick(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysTick+10,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsTick(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysTick+11,t13);
         }
@@ -561,6 +562,7 @@ namespace Amherst
             FillPlayer();
             if(On(Valley.Sys.Light))try{LightReset();}catch(Exception e){Fault(Valley.Sys.Light,e);}
             if(On(Valley.Sys.Night))try{NightReset();}catch(Exception e){Fault(Valley.Sys.Night,e);}
+            if(Life21On)Life21Reset("moved");
             if(On(Valley.Sys.Folk))try{FolkReset();}catch(Exception e){Fault(Valley.Sys.Folk,e);}
             if(On(Valley.Sys.Traffic))try{TrafficReset();}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
             if(On(Valley.Sys.CarFeel))try{CarFeelReset();}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
@@ -577,6 +579,7 @@ namespace Amherst
             WildDispose22();
             SeasonDispose22();
             if(!valleyOn)return;
+            if(Life21On)Life21Reset("closing");
             valleyOn=false;
             if(town!=null)town.host=null;
             for(int i=0;i<live.Length;i++)live[i]=false;

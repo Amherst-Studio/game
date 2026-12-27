@@ -147,7 +147,7 @@ namespace Amherst
             if(found.kind==1){
                 var c=found.car;
                 if(Coop16AskCar(c))return true;
-                at=c.lane;facing=Heading(c.Facing);deck=c.deck;type=c.type;paint=c.color;occupied=true;
+                at=c.lane;facing=Heading(c.Facing);deck=c.deck;type=c.type;paint=c.color;occupied=!Life21Owner(c);
                 if(c.crash8!=0)Crash8Release(c.crash8-1);
                 for(int i=0;i<SolidCount;i++)if(solids[i]!=null&&solids[i].car==c){solids[i].car=null;solids[i].go.SetActive(false);}
                 traffic.Remove(c);

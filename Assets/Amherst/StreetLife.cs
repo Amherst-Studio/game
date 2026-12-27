@@ -61,6 +61,7 @@ namespace Amherst
         }
         // Which baked pose a person shows now.
         int StreetFrame(Folk f){
+            if(f.life21!=0){int k21=Life21Frame(f);if(k21>=0)return k21;}
             if(f.state==FolkState.Sitting)return FolkLooks.FirstSit+(f.act==Doing.SitPhone?1:0);
             bool still=f.pace<.3f;
             if(Has(f,StreetKit.Item.Umbrella))

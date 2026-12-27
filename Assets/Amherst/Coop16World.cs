@@ -141,7 +141,7 @@ namespace Amherst
             for(int i=0;i<traffic.Count&&n<Coop16CarsMost&&w.Length+(roles?n:0)<1060;i++){
                 var car=traffic[i];
                 if((car.lane-map).sqrMagnitude>Coop16CarReach*Coop16CarReach)continue;
-                bool thrown=car.crash8!=0;
+                bool thrown=car.crash8!=0&&!Life21Rests(car);
                 // Called cars have negative local paint IDs. A guest has only the stock palette.
                 int paint=car.ride14&&(roles||mannersLive22)?Mathf.Max(0,car.color):car.color;
                 w.U16(car.uid&0xffff);w.Byte(car.type*16+paint);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
@@ -177,7 +177,7 @@ namespace Amherst
                 float d=(f.map-map).sqrMagnitude;
                 if(ring==0?d>=45*45:d<45*45||d>Coop16FolkReach*Coop16FolkReach)continue;
                 w.Byte(i);w.U16(f.id&0xffff);w.Byte(f.rig);w.Byte(f.look);w.Byte((int)f.state);w.Byte((int)f.act);
-                w.Byte((f.jogger?1:0)|(f.rag!=null?2:0));
+                w.Byte((f.jogger?1:0)|(f.rag!=null?2:0)|Life21Bits(f));
                 w.Fixed32(f.map.x,100);w.Fixed32(f.map.y,100);
                 w.Fixed16(Coop16Wrap(f.heading),10000);
                 w.Byte((int)(Mathf.Clamp01(f.pace)*255));w.Byte((int)(Mathf.Repeat(f.phase,1)*255));
@@ -356,6 +356,7 @@ namespace Amherst
                 }
                 f.look2+=dt;
                 f.jogger=(s.flags&1)!=0;f.scale=s.scale;f.wide=s.wide;f.wear=s.wear;f.coat=s.coat;f.trim=s.trim;
+                Life21Hear(f,s.flags,dt,i);
                 if(f.rag!=null){
                     var hips=f.rag.doll.now[0];f.map=new Vector2(hips.x,-hips.z);f.pace=0;
                     // Down here and not at the host: we did it, so tell them.
@@ -526,7 +527,7 @@ namespace Amherst
             if(!Feet13||Move10Limp||street13Outcome!=0)return;
             var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
             Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
-            Street13Driver(at-side*1.9f,at);
+            if(Life21Mirroring)street13LastDriver=-1;else Street13Driver(at-side*1.9f,at);
             Street13Crime(Street13HeatTake,1,street13LastDriver);
             Tell("You took the car",2.5f);
             Physics.SyncTransforms();
@@ -545,8 +546,9 @@ namespace Amherst
                 var car=traffic[i];
                 if((car.uid&0xffff)!=uid||(car.lane-g.map).sqrMagnitude>12*12)continue;
                 var side=Direction(Heading(car.forward)+Mathf.PI*.5f)*1.9f;
+                bool own21=Life21Owner(car,true);
                 Coop16RemoveCar(i);
-                Street13Driver(car.lane-side,car.lane);
+                if(!own21)Street13Driver(car.lane-side,car.lane);
                 yes=true;
             }
             var w=Coop16Begin16(C16TookCar);w.U16(uid);w.Bool(yes);coop16.Send(from,w.Data,w.Length,true);

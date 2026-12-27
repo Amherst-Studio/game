@@ -188,6 +188,7 @@ namespace Amherst
         }
         void Sound(Neighbor c,int taps,float volume){
             solidHorns++;
+            if(Life21On)Life21Noise(c.lane,Life21Sound.Horn);
             if(hornVoice==null)return;
             var at=data.spans.Position(c.lane,c.deck,.8f)-Valley.CamPos;
             float far=at.magnitude;
