@@ -98,19 +98,16 @@ namespace Amherst
                 }
             }
         }
-        Folk9Clip Folk9Walk(int rig,float pace){
-            var set=folk9Library.sets[folk9Female[rig]];
-            if(pace<.8f&&set.clips.TryGetValue("walk_injured",out var limp))return limp;   // hurt (Rag10Folk.cs)
-            return set["walk_neutral"];
-        }
+        // The hurt (Rag10Folk.cs) have a walk of their own; for all others none, they use the common ones (Folk9Gait).
+        Folk9Clip Folk9Limp(int rig,float pace)=>pace<.8f&&folk9Library.sets[folk9Female[rig]].clips.TryGetValue("walk_injured",out var limp)?limp:null;
+        const float Folk9Pace=1.3f,Folk9Jog=3;       // metres a second in the ready-made poses of the mid and far meshes
         // The pose behind one frame of the mid and far meshes (same layout as before).
         void Folk9Frame(CastRig person,int slot,int rig,int frame){
             var set=folk9Library.sets[folk9Female[rig]];
-            var walk=set["walk_neutral"];
             var pose=folk9Blend;pose.Begin();
             if(frame>=FolkLooks.FirstUmbrella){
                 int k=frame-FolkLooks.FirstUmbrella;
-                if(k<FolkLooks.WalkFrames)pose.Stride(walk,k/(float)FolkLooks.WalkFrames,1);
+                if(k<FolkLooks.WalkFrames)Folk9Gait.Steady(set,pose,Folk9Pace,k/(float)FolkLooks.WalkFrames,1);
                 else pose.Add(set["idle_neutral_02"],.2f,1);
             }else if(frame>=FolkLooks.FirstSit)pose.Add(set[rig%2==0?"sit_chair_idle_neutral_01":"sit_chair_idle_relaxed_01"],.2f,1);
             else if(frame>=FolkLooks.FirstTalk)pose.Add(set[rig%2==0?"gestic_talk_neutral_01":"gestic_talk_relaxed_01"],.22f+.27f*(frame-FolkLooks.FirstTalk),1);
@@ -118,8 +115,8 @@ namespace Amherst
             else if(frame>=FolkLooks.FirstIdle){
                 int k=frame-FolkLooks.FirstIdle;
                 pose.Add(set[k==0?"idle_neutral_01":k==1?"idle_breathe_01":"idle_waiting_01"],.15f+.3f*k,1);
-            }else if(frame>=FolkLooks.FirstRun)pose.Stride(set["run_neutral"],(frame-FolkLooks.FirstRun)/(float)FolkLooks.RunFrames,1);
-            else pose.Stride(walk,frame/(float)FolkLooks.WalkFrames,1);
+            }else if(frame>=FolkLooks.FirstRun)Folk9Gait.Steady(set,pose,Folk9Jog,(frame-FolkLooks.FirstRun)/(float)FolkLooks.RunFrames,1);
+            else Folk9Gait.Steady(set,pose,Folk9Pace,frame/(float)FolkLooks.WalkFrames,1);
             pose.Apply(folk9States[slot].body);
             StreetPose(person,person.body,frame,1);
         }
@@ -133,9 +130,11 @@ namespace Amherst
         }
         // Metres per loop of the walk a person is using.
         float Folk9Stride(Folk f){
-            var walk=Folk9Walk(f.rig,f.speed);
-            var mix=Folk9Gait.Choose(folk9Library.sets[folk9Female[f.rig]],walk,f.speed*Mathf.Max(.5f,f.pace));
-            return Mathf.Max(.5f,mix.cycle*folk9States[f.rig*folkRigsPerPerson].body.ratio*f.wide);
+            float size=folk9States[f.rig*folkRigsPerPerson].body.ratio*f.wide,speed=f.speed*Mathf.Max(.5f,f.pace);
+            // A ready-made pose has the stride it was made with.
+            if(f.near<0)speed=f.jogger?Folk9Jog:Folk9Pace;
+            var limp=f.near<0?null:Folk9Limp(f.rig,f.speed);
+            return Mathf.Max(.5f,(limp!=null?limp.cycle:Folk9Gait.Cycle(folk9Library.sets[folk9Female[f.rig]],f.near<0?speed:speed/size))*size);
         }
         void Folk9Assign(int slot,Folk f){
             var s=folk9States[slot];
@@ -186,14 +185,14 @@ namespace Amherst
             float whole=Mathf.Floor(s.gait.phase);
             if(f.phase<s.gait.phase-whole-.5f)whole=(whole+1)%60;
             s.gait.phase=whole+f.phase;
-            var mix=s.gait.Step(set,Folk9Walk(f.rig,f.speed),speed,0,s.body.ratio*f.wide,dt);
-            var walking9=Mathf.SmoothStep(0,1,s.gait.move);
-            float rest=1-walking9;
+            var limp=Folk9Limp(f.rig,f.speed);
+            s.gait.Step(set,limp,speed,0,s.body.ratio*f.wide,dt);
+            float walking9=s.gait.Walking,rest=1-walking9;
             // Two idles crossfading, then the walk and run over them.
             float t=Mathf.SmoothStep(0,1,s.blend),own=f.id*.37f;
             if(t<1)pose.Add(s.was,s.clock/s.was.length+own,rest*(1-t));
             pose.Add(s.idle,s.clock/s.idle.length+own,rest*t);
-            pose.Stride(mix.walk,s.gait.phase,walking9*mix.w);pose.Stride(mix.jog,s.gait.phase,walking9*mix.j);pose.Stride(mix.sprint,s.gait.phase,walking9*mix.s);
+            s.gait.Add(set,limp,pose,walking9);
             pose.Apply(s.body);
             Vector3 right=body.right,forward=body.forward;
             // Knocked but not down: thrown back from the waist, then recovering.
@@ -230,17 +229,19 @@ namespace Amherst
             float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clear));
             goal.y+=Mathf.Clamp(surface-baseHeight,-.17f,.17f)*stance+foot.lift;
             // Flat on the ground while the clip has it down.
-            if(down&&!foot.Stepping&&clear<.035f)goal.y-=clear*stance;
-            else if(clear<0)goal.y-=clear;
+            goal.y-=clear<0?clear:Folk9Foot.Settle(clear,foot.Grip);
             return goal;
         }
         // How far the hips must come down for a leg to reach its spot.
         static float Folk9Drop(BodySide side,Vector3 goal){
             Vector3 hip=side.thigh.position,knee=side.knee.position;
-            float leg=((knee-hip).magnitude+(side.ankle.position-knee).magnitude)*.997f;
+            float leg=(knee-hip).magnitude+(side.ankle.position-knee).magnitude;
             Vector3 line=hip-goal;
-            float flat=line.x*line.x+line.z*line.z;
-            if(flat+line.y*line.y<=leg*leg)return 0;
+            float flat=line.x*line.x+line.z*line.z,far=Mathf.Sqrt(flat+line.y*line.y);
+            // They give a little before the leg is straight: at full stretch the last centimetre snaps the knee by 20 degrees.
+            float from=leg*.988f,give=leg*.009f;
+            if(far<=from)return 0;
+            leg=from+give*(1-Mathf.Exp((from-far)/give));
             return Mathf.Clamp(line.y-Mathf.Sqrt(Mathf.Max(0,leg*leg-flat)),0,.11f);
         }
         void Folk9Leg(BodySide side,Vector3 goal,Vector3 right,Vector3 forward){

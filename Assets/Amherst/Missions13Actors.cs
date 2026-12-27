@@ -17,7 +17,8 @@ namespace Amherst
             public CastRig rig;
             public Folk9Body skeleton;
             public Folk9Library.Set clips;
-            public float clock,phase,move;
+            public float clock;
+            public Folk9Gait gait;
             public readonly List<Material> own=new List<Material>();
         }
         sealed class Missions13Actor {
@@ -196,14 +197,11 @@ namespace Amherst
         void Missions13Pose(Missions13Body body,float speed,bool talking,float dt){
             if(body.skeleton==null)return;
             body.clock+=dt;
-            body.move=Mathf.MoveTowards(body.move,speed>.15f?1:0,dt*3);
-            var walk=body.clips["walk_neutral"];
-            float stride=Mathf.Max(.5f,walk.cycle*body.skeleton.ratio);
-            body.phase+=speed*dt/stride;
+            body.gait.Step(body.clips,null,speed,speed*dt,body.skeleton.ratio,dt);
             var rest=body.clips[talking?"gestic_talk_neutral_01":"idle_neutral_01"];
             var pose=missions13Pose;pose.Begin();
-            pose.Add(rest,body.clock/rest.length,1-body.move);
-            pose.Add(walk,body.phase,body.move);
+            pose.Add(rest,body.clock/rest.length,1-body.gait.Walking);
+            body.gait.Add(body.clips,null,pose,body.gait.Walking);
             pose.Apply(body.skeleton);
         }
 

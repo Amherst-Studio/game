@@ -93,8 +93,8 @@ namespace Amherst {
                 glance=Mathf.Abs(id)*2%glances.Length;blink=Mathf.Abs(id)%blinkGaps.Length;blinkTime=2.27f+blink*.85f;posture=id*2.1f;
                 left=new BodySide(named,body,-1);right=new BodySide(named,body,1);
                 var set=people20.sets[person.female?1:0];
-                idle=new MotionTrack(person,set["idle_neutral_01"]);walk=new MotionTrack(person,set["walk_neutral"]);
-                run=new MotionTrack(person,set["run_neutral"]);seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
+                idle=new MotionTrack(person,set["idle_neutral_01"]);walk=new MotionTrack(person,set["walk_easy"]);
+                run=new MotionTrack(person,set["run_easy"]);seat=new MotionTrack(person,set["sit_chair_idle_neutral_01"]);
                 Cull(body,pelvis);
             }
             // Traveler 0 is the hero, the others are townspeople.
@@ -266,8 +266,7 @@ namespace Amherst {
                 Vector3 a=side.ankle.position,b=side.toe.position;
                 float baseY=game.walker.position.y;
                 float lift=game.landingSide==side.sign?game.landingLift:0;
-                bool down=false;
-                var pin=game.Folk9Pin(side,a,b,baseY,out lift,out down);
+                var pin=game.Folk9Pin(side,a,b,baseY,out lift);
                 a+=pin;b+=pin;
                 float floor=game.FootSurface(a),toeFloor=game.FootSurface(b);
                 var sole=Vector3.ProjectOnPlane(b-a,Vector3.up);
@@ -276,7 +275,8 @@ namespace Amherst {
                 float clearance=Mathf.Min(a.y-side.heelHeight,b.y-side.toeHeight)-baseY;
                 float stance=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.018f,.13f,clearance));
                 // A shoe the clip has down is put right down.
-                if(down&&lift<=0&&clearance<.035f){a.y-=clearance;b.y-=clearance;clearance=0;}
+                float settle=clearance>0?Folk9Foot.Settle(clearance,game.Folk9Grip(side)):0;
+                a.y-=settle;b.y-=settle;clearance-=settle;
                 float incline=toeFloor-floor;
                 Quaternion tilt=Quaternion.identity;
                 if(sole.sqrMagnitude>.0064f&&Mathf.Abs(incline)<.065f)

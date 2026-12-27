@@ -95,7 +95,8 @@ namespace Amherst
             public object held;                 // a CastRig, which only Homecoming may see
             public Folk9Body skeleton;
             public Folk9Library.Set clips;
-            public float clock,phase,move;
+            public float clock;
+            public Folk9Gait gait;
             public int folk=-1,body=-1;
             public bool seen;
             public Color tint=Color.white;
@@ -195,7 +196,7 @@ namespace Amherst
             int gender=folk9Female[body];
             slot.clips=folk9Library.sets[gender];
             slot.skeleton=new Folk9Body(folk9Library,gender,((CastRig)slot.held).body,((CastRig)slot.held).named);
-            slot.body=body;slot.clock=slot.phase=slot.move=0;
+            slot.body=body;slot.clock=0;slot.gait=default;
             Events16CastTint(slot,tint);
             Events16CastPose(slot,0,0);
         }
@@ -211,17 +212,11 @@ namespace Amherst
         void Events16CastPose(Events16Rig slot,float speed,float dt){
             if(slot.skeleton==null||slot.clips==null)return;
             slot.clock+=dt;
-            slot.move=Mathf.MoveTowards(slot.move,speed>.15f?1:0,dt*3);
-            var walk=slot.clips["walk_neutral"];
-            var run=slot.clips["run_neutral"];
-            float stride=Mathf.Max(.5f,(speed>2.3f?run.cycle:walk.cycle)*slot.skeleton.ratio);
-            slot.phase+=speed*dt/stride;
+            slot.gait.Step(slot.clips,null,speed,speed*dt,slot.skeleton.ratio,dt);
             var rest=slot.clips["idle_neutral_01"];
             var pose=events16CastPose;pose.Begin();
-            float runW=Mathf.Clamp01((speed-2.1f)/1.2f);
-            pose.Add(rest,slot.clock/Mathf.Max(.2f,rest.length),1-slot.move);
-            pose.Add(walk,slot.phase,slot.move*(1-runW));
-            pose.Add(run,slot.phase,slot.move*runW);
+            pose.Add(rest,slot.clock/Mathf.Max(.2f,rest.length),1-slot.gait.Walking);
+            slot.gait.Add(slot.clips,null,pose,slot.gait.Walking);
             pose.Apply(slot.skeleton);
         }
     }
