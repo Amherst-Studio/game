@@ -305,6 +305,7 @@ namespace Amherst
             yield return ProbeWait(1.2f);
             yield return ProbeLook(game,"protest",common+new Vector2(-13f,4f),2.4f,common,1.2f);
             yield return ProbeLook(game,"protest_near",host.Events16FolkAt(0)+new Vector2(-3.2f,1.6f),1.7f,host.Events16FolkAt(0),1.3f);
+            for(float t=0;t<4&&host.Events20BubbleLiveCount==0;t+=Time.unscaledDeltaTime)yield return null;     // the chants come and go
             line(host.Events20BubbleLiveCount>0,"protest chants overhead",host.Events20BubbleLiveCount+" 1");
 
             // Driving past 2.2 m from a protester at 8 m/s with no contact must not start a fight (F3).
@@ -610,6 +611,7 @@ namespace Amherst
             yield return null;yield return null;
 
             // A. Live director path (force:false), cooldown, holdup E beside a shop (F4/F7), save & refund (F5).
+            game.Events20ProbeOfferDrop();        // nobody is robbed while somebody is on the line
             bool eligLive=host.Mugger20Eligible(game);
             bool liveBegan=host.Mugger20DirectorTry(game,0);
             yield return null;
