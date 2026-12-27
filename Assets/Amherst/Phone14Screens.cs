@@ -1,12 +1,11 @@
 using System;
 using UnityEngine;
+using UnityEngine.UIElements;
 using static Amherst.WorldData;
 
 namespace Amherst
 {
-    // The glass of the phone. Everything is laid out on a 252 x 532 sheet and set in whole pixels of the
-    // display, so that letters and edges stay sharp at every size. No text is put together while drawing:
-    // what changes is kept and only written anew when it does.
+    // All apps use the same 236 x 516 points inside the handset.
     public sealed partial class Homecoming
     {
         const float PhoneWide14=252,PhoneHigh14=532,Rim14=8;
@@ -16,47 +15,26 @@ namespace Amherst
         static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market"};
         static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f)};
         static readonly string[] RingName14={"Lantern","Two notes","Creek"};
-        const int HitLimit14=40;
-        readonly Rect[] hit14=new Rect[HitLimit14];readonly int[] hitRow14=new int[HitLimit14];int hits14;
-        Rect glass14,back14,bar14;
-        float u14;Vector2 base14;               // pixels per unit of the sheet; where the present group starts on the display
+        Rect glass14;
+        float u14;
         GUIStyle type14;
         double hudCost14;long hudHeap14;int hudRuns14;
 
-        static readonly Vector4 Flat14=Vector4.zero;
-        const float GlassCorner14=27;                 // the corners of the glass; square ones would stick out past the case
-        // Pictures take their colour in linear light, letters as it is written: hence the '.linear' here and in the marks and dots.
-        void Block14(float x,float y,float w,float h,float r,Color c,Texture t=null,float line=0){
+        const float GlassCorner14=27;
+
+        // Seat prompts and pocket notifications are part of the in-play HUD.
+        void I5bHudBlock(float x,float y,float w,float h,float r,Color c,Texture t=null){
             GUI.DrawTexture(new Rect(Mathf.Round(x*u14),Mathf.Round(y*u14),Mathf.Round(w*u14),Mathf.Round(h*u14)),t!=null?t:Texture2D.whiteTexture,
-                ScaleMode.StretchToFill,true,0,c.linear,line>0?Vector4.one*(line*u14):Flat14,Vector4.one*(r*u14));
+                ScaleMode.StretchToFill,true,0,c.linear,Vector4.zero,Vector4.one*(r*u14));
         }
-        void Mark14(Texture t,float x,float y,float size,Color c){
+        void I5bHudMark(Texture t,float x,float y,float size,Color c){
             GUI.DrawTexture(new Rect(Mathf.Round(x*u14),Mathf.Round(y*u14),Mathf.Round(size*u14),Mathf.Round(size*u14)),t,ScaleMode.StretchToFill,true,0,c.linear,0,0);
         }
-        void Word14(string s,float x,float y,float w,float h,float size,Color c,bool strong=false,TextAnchor align=TextAnchor.MiddleLeft,bool wrap=false){
+        void I5bHudWord(string s,float x,float y,float w,float h,float size,Color c,bool strong=false,TextAnchor align=TextAnchor.MiddleLeft,bool wrap=false){
             type14.font=strong?bold:normal;type14.fontSize=Mathf.Max(6,Mathf.RoundToInt(size*u14));type14.alignment=align;type14.wordWrap=wrap;
             type14.normal.textColor=c;
             GUI.Label(new Rect(Mathf.Round(x*u14),Mathf.Round(y*u14),Mathf.Round(w*u14),Mathf.Round(h*u14)),s,type14);
         }
-        // A name that is too long for its place ends in dots. Worked out once for each name and size of display.
-        readonly System.Collections.Generic.Dictionary<string,string> cut14=new System.Collections.Generic.Dictionary<string,string>();float cutAt14;
-        string Cut14(string s,float w,float size,bool strong){
-            if(cutAt14!=u14){cutAt14=u14;cut14.Clear();}
-            if(cut14.TryGetValue(s,out string made))return made;
-            type14.font=strong?bold:normal;type14.fontSize=Mathf.Max(6,Mathf.RoundToInt(size*u14));type14.wordWrap=false;
-            made=s;
-            for(int n=s.Length-1;n>3&&type14.CalcSize(new GUIContent(made)).x>w*u14;n--)made=s.Substring(0,n).TrimEnd()+"…";
-            return cut14[s]=made;
-        }
-        void Open14(float x,float y,float w,float h){
-            var r=new Rect(Mathf.Round(x*u14),Mathf.Round(y*u14),Mathf.Round(w*u14),Mathf.Round(h*u14));
-            GUI.BeginGroup(r);base14+=r.position;
-        }
-        void Shut14(float x,float y){GUI.EndGroup();base14-=new Vector2(Mathf.Round(x*u14),Mathf.Round(y*u14));}
-        void Touch14(int row,float x,float y,float w,float h){
-            if(hits14<HitLimit14){hit14[hits14]=new Rect(base14.x+x*u14,base14.y+y*u14,w*u14,h*u14);hitRow14[hits14++]=row;Pad16.Note("phone",hit14[hits14-1]);}
-        }
-
         partial void ErrandsHud(){
             if(!live14||bold==null)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
@@ -65,32 +43,22 @@ namespace Amherst
             u14=scale;
             SeatHud14();
             Market15BannerTick();
-            if(lift14>0)Phone14();
-            else{hits14=0;glass14=default;Banner14();Market15DrawBanner();}
+            // Composite the finished texture at the original HUD depth, including in the car.
+            if(lift14<=0){Banner14();Market15DrawBanner();}
+            else if(i5bApp!=null)Graphics.DrawTexture(i5bDisplay,i5bTexture);
             GUI.matrix=matrix;
-            if(testing){hudHeap14=GC.GetAllocatedBytesForCurrentThread()-bytes;hudRuns14++;}
-            hudCost14=(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
+            if(testing){hudHeap14=i5bBytes+GC.GetAllocatedBytesForCurrentThread()-bytes;hudRuns14++;}
+            hudCost14=i5bTime+(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
         }
         void Phone14(){
-            float ease=1-Mathf.Pow(1-lift14,3);
-            u14=scale*1.06f;
-            float wide=Screen.width/u14,high=Screen.height/u14;
-            float x=wide-PhoneWide14-34,y=high-(PhoneHigh14+22)*ease;
-            hits14=0;
-            // A soft shadow, then the glass, and the body last: its inner corner covers the square ones of the glass.
-            for(int i=3;i>0;i--)Block14(x-i*3,y-i*3+5,PhoneWide14+i*6,PhoneHigh14+i*6,40+i*3,new Color(0,0,0,.13f));
-            Block14(x-1.5f,y-1.5f,PhoneWide14+3,PhoneHigh14+3,37.5f,new Color(.50f,.53f,.58f));
-            Block14(x,y,PhoneWide14,PhoneHigh14,36,new Color(.02f,.022f,.027f));
-            float left=x+Rim14,top=y+Rim14;
-            base14=default;
-            glass14=new Rect(x*u14,y*u14,PhoneWide14*u14,PhoneHigh14*u14);
-            Open14(left,top,SheetWide14,SheetHigh14);
+            i5bParent=i5bApp;i5bIndex=0;
             var show=Showing14;
-            back14=default;
+            I5bVisible(i5bBack,show!=Screen14.Home&&show!=Screen14.Call);
+            I5bVisible(i5bBar,show!=Screen14.Call);
+            I5bVisible(i5bThread,show==Screen14.Thread);
             if(show==Screen14.Home)Home14();
             else if(show==Screen14.Call)Call14();
             else{
-                Block14(0,0,SheetWide14,SheetHigh14,GlassCorner14,Ground14);
                 switch(show){
                     case Screen14.Contacts:People14(false);break;
                     case Screen14.Messages:People14(true);break;
@@ -103,49 +71,9 @@ namespace Amherst
                     case Screen14.Market:Market15Draw();break;
                 }
             }
-            Status14();
-            if(show!=Screen14.Call){
-                var bar=Phone14BarSheet;
-                Block14(bar.x+18,bar.y+13,bar.width-36,3.6f,1.8f,new Color(1,1,1,.72f));
-                bar14=new Rect(base14.x+bar.x*u14,base14.y+bar.y*u14,bar.width*u14,bar.height*u14);
-            }else bar14=default;
-            Shut14(left,top);
-            // The rim, drawn as a thick line round the glass.
-            Block14(x,y,PhoneWide14,PhoneHigh14,36,new Color(.02f,.022f,.027f),null,Rim14+1);
-            for(int c=0;c<4;c++)Corner14(c,left,top);
-        }
-        // What is left of the square corner inside the round rim.
-        static Texture2D corner14;
-        void Corner14(int which,float left,float top){
-            if(corner14==null){
-                const int n=64;
-                corner14=new Texture2D(n,n,TextureFormat.RGBA32,false){name="Phone14 corner",wrapMode=TextureWrapMode.Clamp};
-                for(int i=0;i<n;i++)for(int j=0;j<n;j++){
-                    float d=Mathf.Sqrt((n-i-.5f)*(n-i-.5f)+(j+.5f)*(j+.5f));   // round the lower right corner of the picture
-                    corner14.SetPixel(i,j,new Color(1,1,1,Mathf.Clamp01(d-n+1.5f)*Mathf.Clamp01(n*35.5f/28-d+.5f)));
-                }
-                corner14.Apply(false,true);
-            }
-            const float R=28;
-            bool right=(which&1)!=0,low=(which&2)!=0;
-            float x=right?left+SheetWide14-R:left,y=low?top+SheetHigh14-R:top;
-            var r=new Rect(Mathf.Round(x*u14),Mathf.Round(y*u14),Mathf.Round(R*u14),Mathf.Round(R*u14));
-            // Grown by a pixel outward, so that no line of the glass shows through.
-            if(right)r.xMax+=1;else r.xMin-=1;
-            if(low)r.yMax+=1;else r.yMin-=1;
-            GUI.color=new Color(.02f,.022f,.027f).linear;
-            GUI.DrawTextureWithTexCoords(r,corner14,new Rect(right?1:0,low?1:0,right?-1:1,low?-1:1));
-            GUI.color=Color.white;
-        }
-        void Status14(){
-            Word14(Clock14(),20,9,90,16,11.5f,White14,true);
-            float x=SheetWide14-22;
-            // Battery, signal.
-            Block14(x-20,12.5f,19,9.5f,2.8f,new Color(1,1,1,.55f),null,1);
-            Block14(x-18.2f,14.3f,11.8f,5.9f,1.4f,White14);
-            Block14(x-.3f,15.3f,1.6f,4,.8f,new Color(1,1,1,.55f));
-            for(int i=0;i<4;i++)Block14(x-42+i*4.4f,19.6f-i*2.4f,3,2.4f+i*2.4f,.8f,White14);
-            if(silent14)Word14("SILENT",x-92,9,44,16,8,Dim14,true,TextAnchor.MiddleRight);
+            I5bFinish();
+            I5bText(i5bClock,Clock14());
+            I5bVisible(i5bSilent,silent14);
         }
         Texture2D Sky14(){
             if(Valley.Rain>.3f)return Icons14.Rain;
@@ -221,7 +149,7 @@ namespace Amherst
             int f=focus14[0];
             for(int i=0;i<Apps14;i++){
                 var A=Phone14ComputeAppLayout(i);
-                if(f==i)Block14(A.focus.x,A.focus.y,A.focus.width,A.focus.height,19,new Color(1,1,1,.92f),null,2.4f);
+                Block14(A.focus.x,A.focus.y,A.focus.width,A.focus.height,19,f==i?new Color(1,1,1,.92f):Color.clear,null,2.4f);
                 Block14(A.tile.x,A.tile.y,A.tile.width,A.tile.height,14.5f,AppColor14[i],Icons14.Shade);
                 var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:Icons14.Market;
                 Mark14(icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
@@ -241,11 +169,10 @@ namespace Amherst
         void Head14(string title){
             Mark14(Icons14.Prev,13,41,16,White14);
             Word14(title,32,36,SheetWide14-50,26,17,White14,true);
-            back14=new Rect(base14.x,base14.y+30*u14,120*u14,36*u14);
         }
         void Row14(int row,float y,float h,bool on){
             Block14(10,y,SheetWide14-20,h,12,on?Lit14:Card14);
-            if(on)Block14(10,y,SheetWide14-20,h,12,new Color(1,1,1,.55f),null,1.3f);
+            Block14(10,y,SheetWide14-20,h,12,on?new Color(1,1,1,.55f):Color.clear,null,1.3f);
             Touch14(row,10,y,SheetWide14-20,h);
         }
         void People14(bool threads){
@@ -306,7 +233,7 @@ namespace Amherst
             if(!callOver14){
                 int row=offer14==1?2:0;
                 float x=SheetWide14*.5f-26,y=SheetHigh14-86;
-                if(f==row)Block14(x-5,y-5,62,62,31,new Color(1,1,1,.9f),null,2.2f);
+                Block14(x-5,y-5,62,62,31,f==row?new Color(1,1,1,.9f):Color.clear,null,2.2f);
                 Block14(x,y,52,52,26,Red14);
                 Mark14(Icons14.Down,x+13,y+13,26,Color.white);
                 Word14("End",0,y+55,SheetWide14,16,10.5f,Dim14,false,TextAnchor.MiddleCenter);
@@ -344,11 +271,11 @@ namespace Amherst
                 string title=row==-1?"Let me out here":row==0?target<0?"No pin on the map":"The pin on my map":row==1?"Just drive around":data.stops[row-2].name;
                 string under=row==-1?"next good spot":row==0?target<0?"M opens the big map":Destination(target).name:row==1?"no plan, see the valley":data.stops[row-2].area;
                 float room14=row>=2||row==0&&target>=0?SheetWide14-122:SheetWide14-70;
-                Word14(Cut14(title,room14,12.5f,true),54,y+4,room14,19,12.5f,dull?Dim14:White14,true);
-                Word14(Cut14(Pad16.Text(under),SheetWide14-122,10.5f,false),54,y+21,SheetWide14-122,16,10.5f,Dim14);
+                Word14(title,54,y+4,room14,19,12.5f,dull?Dim14:White14,true,ellipsis:true);
+                Word14(Pad16.Text(under),54,y+21,SheetWide14-122,16,10.5f,Dim14,ellipsis:true);
                 if(row>=2||row==0&&target>=0)Word14(far14[row>=2?row-2:data.stops.Length],SheetWide14-74,y,54,42,10.5f,Dim14,true,TextAnchor.MiddleRight);
             }
-            Shut14(0,70);
+            I5bEndViewport();
         }
         // How the ride stands, in words. Written anew only when it changes.
         string eta14="";int etaKey14=-1;
@@ -367,44 +294,50 @@ namespace Amherst
             }
             return eta14;
         }
+        bool i5bMissingMap;
         void MapApp14(){
             const float Head=66;float high=SheetHigh14-(ride14.Wanted?92:26);
             Open14(0,Head,SheetWide14,high-Head);
-            var centre=player;float zoom=.40f*u14;
+            var centre=player;float zoom=.40f;
             bool car=rideCar14!=null&&ride14.Wanted;
             if(car&&!aboard14){
                 // Both in the picture: the player and the car, or the corner to walk to.
                 var other=meetAt14!=null&&ride14.state==Ride14.Waiting?meet14:rideCar14.lane;
                 centre=(player+other)*.5f;
                 float span=Mathf.Max(60,Mathf.Max(Mathf.Abs(player.x-other.x)/SheetWide14,Mathf.Abs(player.y-other.y)/(high-Head-24))*1.35f*SheetWide14);
-                zoom=Mathf.Min(1.1f,SheetWide14/span)*u14;
+                zoom=Mathf.Min(1.1f,SheetWide14/span);
             }
-            var mid=new Vector2(SheetWide14*.5f*u14,.5f*(high-Head)*u14);
+            var mid=new Vector2(SheetWide14*.5f,.5f*(high-Head));
             Vector2 Put(Vector2 p)=>mid+(p-centre)*zoom;
             Vector2 low=centre-mid/zoom,top=centre+mid/zoom;
             bool fine=low.x>=-4608&&low.y>=-5184&&top.x<=5632&&top.y<=5056;
             var from=fine?new Vector2(-4608,-5184):new Vector2(-10800,-9300);var size=fine?new Vector2(10240,10240):new Vector2(32768,23440);
             var a=Put(from);var b=Put(from+size);
-            GUI.DrawTexture(Rect.MinMaxRect(a.x,a.y,b.x,b.y),fine?central:atlas);
+            var map=fine?central:atlas;
+            if(map)Block14(a.x,a.y,b.x-a.x,b.y-a.y,0,Color.white,map);
+            else if(!i5bMissingMap){
+                Debug.LogError("Missing phone map texture in Resources: "+(fine?"Central":"PioneerValley"));
+                i5bMissingMap=true;
+            }
             if(car&&track14!=null&&!stand14){
                 float end=roam14?Mathf.Min(track14.Length,s14+500):stop14;
-                float gap=Mathf.Max(3.2f*u14/zoom,(end-s14)/260);
+                float gap=Mathf.Max(3.2f/zoom,(end-s14)/260);
                 for(float s=s14;s<end;s+=gap){
                     var p=Put(track14.Sample(s,out _,out _,out _));
-                    if(p.x>-4&&p.y>-4&&p.x<SheetWide14*u14+4&&p.y<high*u14+4)Dot14(p,2.7f*u14,friend14.tint);
+                    if(p.x>-4&&p.y>-4&&p.x<SheetWide14+4&&p.y<high+4)Dot14(p,2.7f,friend14.tint);
                 }
-                if(!roam14){var g=Put(track14.goal);Dot14(g,7*u14,Color.white);Dot14(g,5*u14,friend14.tint);}
+                if(!roam14){var g=Put(track14.goal);Dot14(g,7,Color.white);Dot14(g,5,friend14.tint);}
             }
-            if(meetAt14!=null){var g=Put(meet14);Dot14(g,8*u14,Color.white);Dot14(g,6*u14,Red14);}
-            if(target>=0){var g=Put(Destination(target).position);Dot14(g,6.5f*u14,Ground14);Dot14(g,5*u14,Gold);}
+            if(meetAt14!=null){var g=Put(meet14);Dot14(g,8,Color.white);Dot14(g,6,Red14);}
+            if(target>=0){var g=Put(Destination(target).position);Dot14(g,6.5f,Ground14);Dot14(g,5,Gold);}
             if(!aboard14){
-                var g=Put(player);Dot14(g,8*u14,new Color(1,1,1,.95f));Dot14(g,5.6f*u14,Blue14);
+                var g=Put(player);Dot14(g,8,new Color(1,1,1,.95f));Dot14(g,5.6f,Blue14);
             }
             if(car){
-                var g=Put(rideCar14.lane);Dot14(g,13*u14,Color.white);Dot14(g,11.4f*u14,friend14.paint.grayscale>.6f?friend14.tint:friend14.paint);
-                float w=15*u14;GUI.DrawTexture(new Rect(g.x-w*.5f,g.y-w*.5f,w,w),Icons14.Car);
+                var g=Put(rideCar14.lane);Dot14(g,13,Color.white);Dot14(g,11.4f,friend14.paint.grayscale>.6f?friend14.tint:friend14.paint);
+                float w=15;Mark14(Icons14.Car,g.x-w*.5f,g.y-w*.5f,w,Color.white);
             }
-            Shut14(0,Head);
+            I5bEndViewport();
             Head14("Map");
             if(!ride14.Wanted)return;
             Face14(friend14,16,high+4,34,13.5f);
@@ -414,36 +347,32 @@ namespace Amherst
             Row14(0,yy,30,true);
             Word14(Riding14?"Change destination":"Never mind",0,yy,SheetWide14,30,12.5f,White14,true,TextAnchor.MiddleCenter);
         }
-        void Dot14(Vector2 p,float r,Color c)=>GUI.DrawTexture(new Rect(p.x-r,p.y-r,2*r,2*r),Icons14.Disc,ScaleMode.StretchToFill,true,0,c.linear,0,0);
+        void Dot14(Vector2 p,float r,Color c)=>Mark14(Icons14.Disc,p.x-r,p.y-r,2*r,c);
         void Thread14(){
             var p=Friends14.All[chosen14];
             Head14(p.nickname);
-            float top=70,y=SheetHigh14-26;
-            Open14(0,top,SheetWide14,SheetHigh14-top);
-            y-=top;
-            bool any=false;
-            for(int i=messages14.Count-1;i>=0&&y>-60;i--){
+            // Column-reverse anchors the latest bubble at the bottom. Even a
+            // single line plus its timestamp takes more than 40 points.
+            int used=0;
+            for(int i=messages14.Count-1;i>=0&&used<24;i--){
                 var m=messages14[i];
                 if(m.friend!=chosen14)continue;
-                any=true;
-                int unit=Mathf.RoundToInt(u14*100);
-                if(m.unit!=unit){
-                    m.unit=unit;
-                    type14.font=normal;type14.fontSize=Mathf.RoundToInt(13*u14);type14.wordWrap=false;type14.alignment=TextAnchor.MiddleLeft;
-                    var content=new GUIContent(m.text);
-                    m.width=Mathf.Min(166,type14.CalcSize(content).x/u14+1);
-                    type14.wordWrap=true;m.height=type14.CalcHeight(content,Mathf.Round(m.width*u14))/u14;
-                }
-                float h=m.height+15,w=m.width+22;
-                y-=h;
-                float x=m.mine?SheetWide14-w-12:12;
-                Block14(x,y,w,h,Mathf.Min(14,h*.5f),m.mine?Blue14:Card14);
-                Word14(m.text,x+11,y,m.width+2,h,13,White14,false,TextAnchor.MiddleLeft,true);
-                Word14(m.when,m.mine?0:16,y-14,m.mine?SheetWide14-16:120,13,9.5f,Dim14,false,m.mine?TextAnchor.MiddleRight:TextAnchor.MiddleLeft);
-                y-=20;
+                I5bMessage(used++,m.text,m.mine,"bubble");
+                I5bMessage(used++,m.when,m.mine,"time");
             }
-            if(!any)Word14("No messages yet",0,150,SheetWide14,24,13,Dim14,false,TextAnchor.MiddleCenter);
-            Shut14(0,top);
+            for(int i=used;i<i5bThread.childCount;i++)I5bVisible(i5bThread[i],false);
+            if(used==0)Word14("No messages yet",0,220,SheetWide14,24,13,Dim14,false,TextAnchor.MiddleCenter);
+        }
+        void I5bMessage(int index,string value,bool mine,string kind){
+            if(index==i5bThread.childCount){
+                var item=new Label{enableRichText=false,pickingMode=PickingMode.Ignore};
+                item.AddToClassList(kind);
+                i5bThread.Add(item);
+            }
+            var label=(Label)i5bThread[index];
+            I5bVisible(label,true);
+            I5bText(label,value);
+            label.EnableInClassList("mine",mine);
         }
         void Settings14(){
             Head14("Settings");
@@ -496,12 +425,13 @@ namespace Amherst
             float t=Mathf.Clamp01(bannerTime14*4)*Mathf.Clamp01((6.2f-bannerTime14)*4);t=t*t*(3-2*t);
             var f=Friends14.All[banner14.friend];
             float wide=Screen.width/u14,w=318,h=62,x=wide-w*t-26*t,y=74;
-            Block14(x,y+3,w,h,17,new Color(0,0,0,.25f));
-            Block14(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
-            Face14(f,x+12,y+12,38,15);
-            Word14(f.nickname,x+60,y+7,170,18,13,White14,true);
-            Word14(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,true,TextAnchor.MiddleRight);
-            Word14(banner14.text,x+60,y+23,w-74,35,12.5f,White14,false,TextAnchor.UpperLeft,true);
+            I5bHudBlock(x,y+3,w,h,17,new Color(0,0,0,.25f));
+            I5bHudBlock(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
+            I5bHudBlock(x+12,y+12,38,38,19,f.tint,Icons14.Shade);
+            I5bHudWord(f.initials,x+12,y+12,38,38,15,White14,true,TextAnchor.MiddleCenter);
+            I5bHudWord(f.nickname,x+60,y+7,170,18,13,White14,true);
+            I5bHudWord(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,true,TextAnchor.MiddleRight);
+            I5bHudWord(banner14.text,x+60,y+23,w-74,35,12.5f,White14,false,TextAnchor.UpperLeft,true);
         }
         // The friend's car on the town's own maps.
         partial void ErrandsMap(in Valley.MapView view){

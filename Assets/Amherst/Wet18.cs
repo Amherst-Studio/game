@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
-using Amherst.Town;
 
 // Wet streets downtown (workspace issue 115): six of Unity's box reflection probes stand in the streets, so wet
 // paving shows shop fronts and lamps that are off the screen. Screen space reflections stay on top of them: where
@@ -85,8 +84,8 @@ namespace Amherst
         // Once a frame. Starts at most one picture, and never while the player drives fast.
         internal void Step(NightRig lamps,Vector3 eye,bool streamed){
             rig=lamps;
-            // All light is divided by _TownNits, so its change in stops says how far an old picture is off.
-            float stops=Mathf.Log(Mathf.Max(1e-4f,Shader.GetGlobalFloat(TownLight.NitsId)),2),wet=Valley.Wet;
+            // From day to night the street changes by about four stops, which says how far an old picture is off.
+            float stops=4*Valley.Night,wet=Valley.Wet;
             bool steady=Mathf.Abs(wet-lastWet)<.002f&&Mathf.Abs(stops-lastStops)<.01f;
             lastWet=wet;lastStops=stops;
             // On a dry street the pictures would only take the sky off the cars and the windows.

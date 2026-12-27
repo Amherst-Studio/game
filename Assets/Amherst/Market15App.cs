@@ -166,6 +166,7 @@ namespace Amherst
             int sh=m.market15Shares[market15Co];
             market15Hold=sh+" shares";
             market15Avg=sh>0?"avg $"+m.market15Avg[market15Co].ToString("0.00",inv):"none held";
+            market15Hold+="   "+market15Avg;
             float pl=sh>0?(m.market15Price[market15Co]-m.market15Avg[market15Co])*sh:0;
             float plp=sh>0&&m.market15Avg[market15Co]>0?(m.market15Price[market15Co]-m.market15Avg[market15Co])/m.market15Avg[market15Co]*100f:0;
             market15Pl=(pl>=0?"+":"")+"$"+pl.ToString("0.00",inv)+"   "+(plp>=0?"+":"")+plp.ToString("0.0",inv)+"%";
@@ -253,6 +254,7 @@ namespace Amherst
                 for(int x=0;x<w;x+=2)pix[y*w+x]=Market15Line;
             }
             tex.SetPixels32(pix);tex.Apply(false,false);
+            UnityEngine.UIElements.RuntimePanelUtils.SetTextureDirty(i5bApp.panel,tex);
         }
         static void Market15Seg(Color32[] pix,int w,int h,int x0,int y0,int x1,int y1,Color32 c){
             int dx=Mathf.Abs(x1-x0),sx=x0<x1?1:-1,dy=-Mathf.Abs(y1-y0),sy=y0<y1?1:-1,err=dx+dy;
@@ -293,7 +295,7 @@ namespace Amherst
 
         void Market15ListRow(int row,float y,float listHigh,bool on){
             Block14(10,y,SheetWide14-20,32,12,on?Lit14:Card14);
-            if(on)Block14(10,y,SheetWide14-20,32,12,new Color(1,1,1,.55f),null,1.3f);
+            Block14(10,y,SheetWide14-20,32,12,on?new Color(1,1,1,.55f):Color.clear,null,1.3f);
             float y0=Mathf.Max(0,y),y1=Mathf.Min(listHigh,y+32);
             if(y1>y0)Touch14(row,10,y0,SheetWide14-20,y1-y0);
         }
@@ -321,7 +323,7 @@ namespace Amherst
                     float y=4+i*step-roll;
                     if(y<-step||y>listHigh)continue;
                     Market15ListRow(Market15ListTop+i,y,listHigh,f==Market15ListTop+i);
-                    Word14(Cut14(m.Market15NewsAt(i),SheetWide14-44,11,false),20,y,SheetWide14-44,32,11,White14,false,TextAnchor.MiddleLeft);
+                    Word14(m.Market15NewsAt(i),20,y,SheetWide14-44,32,11,White14,false,TextAnchor.MiddleLeft,ellipsis:true);
                 }
             }else{
                 Market15FillList(m);
@@ -332,13 +334,13 @@ namespace Amherst
                     if(y<-step||y>listHigh)continue;
                     Market15ListRow(Market15ListTop+r,y,listHigh,f==Market15ListTop+r);
                     Word14(m.Market15Symbol[i],18,y,46,32,12,White14,true);
-                    if(market15Spark[i]!=null)GUI.DrawTexture(new Rect(Mathf.Round(66*u14),Mathf.Round((y+9)*u14),Mathf.Round(40*u14),Mathf.Round(14*u14)),market15Spark[i]);
+                    if(market15Spark[i]!=null)Block14(66,y+9,40,14,0,Color.white,market15Spark[i]);
                     Word14(market15Px[i],108,y,50,32,11,White14,true,TextAnchor.MiddleRight);
                     float ch=m.Market15Change(i);
                     Word14(market15Arr[i],158,y,62,32,10.5f,ch>=0?Green14:Red14,true,TextAnchor.MiddleRight);
                 }
             }
-            Shut14(L.viewport.x,L.viewport.y);
+            I5bEndViewport();
         }
 
         void Market15Tab(int row,Rect r,bool on){
@@ -423,7 +425,7 @@ namespace Amherst
 
             Word14(m.Market15Name[i],L.name.x,L.name.y,L.name.width,L.name.height,14,White14,true);
             Word14(m.Market15About[i],L.about.x,L.about.y,L.about.width,L.about.height,11,Market15Mute);
-            if(market15Chart!=null)GUI.DrawTexture(new Rect(Mathf.Round(L.chart.x*u14),Mathf.Round(L.chart.y*u14),Mathf.Round(L.chart.width*u14),Mathf.Round(L.chart.height*u14)),market15Chart);
+            if(market15Chart!=null)Block14(L.chart.x,L.chart.y,L.chart.width,L.chart.height,0,Color.white,market15Chart);
             string t0=market15Range==1?"1w":market15Range==2?"1m":"1d";
             string t1=market15Range==1?"3d":market15Range==2?"2w":"12h";
             Word14(t0,L.axis.x,L.axis.y,60,L.axis.height,11,Market15Mute);
@@ -432,7 +434,7 @@ namespace Amherst
             Word14(market15Hi,L.hi.x,L.hi.y,L.hi.width,L.hi.height,11.5f,Market15Mute);
             Word14(market15Lo,L.lo.x,L.lo.y,L.lo.width,L.lo.height,11.5f,Market15Mute);
             Word14(market15Last,L.last.x,L.last.y,L.last.width,L.last.height,13.5f,White14,true,TextAnchor.MiddleRight);
-            Word14(market15Hold+"   "+market15Avg,L.hold.x,L.hold.y,L.hold.width,L.hold.height,12,Market15Mute);
+            Word14(market15Hold,L.hold.x,L.hold.y,L.hold.width,L.hold.height,12,Market15Mute);
             Word14(market15Pl,L.pl.x,L.pl.y,L.pl.width,L.pl.height,12,m.market15Shares[i]>0&&m.market15Price[i]>=m.market15Avg[i]?Green14:Red14,true);
             Market15Chip(0,L.r1D,"1D",f==0,market15Range==0);
             Market15Chip(1,L.r1W,"1W",f==1,market15Range==1);
@@ -463,13 +465,13 @@ namespace Amherst
 
         void Market15Chip(int row,Rect r,string s,bool focus,bool on){
             Block14(r.x,r.y,r.width,r.height,8,focus?Lit14:on?new Color(.18f,.28f,.24f):Card14);
-            if(focus)Block14(r.x,r.y,r.width,r.height,8,new Color(1,1,1,.72f),null,1.5f);
+            Block14(r.x,r.y,r.width,r.height,8,focus?new Color(1,1,1,.72f):Color.clear,null,1.5f);
             Word14(s,r.x,r.y,r.width,r.height,12,White14,true,TextAnchor.MiddleCenter);
             Touch14(row,r.x,r.y,r.width,r.height);
         }
         void Market15Act(int row,Rect r,string s,bool focus,Color c,float fontSize=12.5f){
             Block14(r.x,r.y,r.width,r.height,8,c);
-            if(focus)Block14(r.x,r.y,r.width,r.height,8,new Color(1,1,1,.72f),null,1.5f);
+            Block14(r.x,r.y,r.width,r.height,8,focus?new Color(1,1,1,.72f):Color.clear,null,1.5f);
             Word14(s,r.x,r.y,r.width,r.height,fontSize,White14,true,TextAnchor.MiddleCenter);
             Touch14(row,r.x,r.y,r.width,r.height);
         }
@@ -496,13 +498,13 @@ namespace Amherst
             u14=scale;
             float t=Mathf.Clamp01(market15BannerLeft*4)*Mathf.Clamp01((6.2f-market15BannerLeft)*4);t=t*t*(3-2*t);
             float wide=Screen.width/u14,w=318,h=62,x=wide-w*t-26*t,y=74;
-            Block14(x,y+3,w,h,17,new Color(0,0,0,.25f));
-            Block14(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
-            Block14(x+12,y+12,38,38,10,new Color(.18f,.42f,.34f),Icons14.Shade);
-            if(Icons14.Market!=null)Mark14(Icons14.Market,x+17,y+17,28,Color.white);
-            Word14("Market",x+60,y+7,170,18,13,White14,true);
-            Word14(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,true,TextAnchor.MiddleRight);
-            Word14(market15BannerShown,x+60,y+23,w-74,35,12.5f,White14,false,TextAnchor.UpperLeft,true);
+            I5bHudBlock(x,y+3,w,h,17,new Color(0,0,0,.25f));
+            I5bHudBlock(x,y,w,h,16,new Color(.05f,.062f,.085f,.95f));
+            I5bHudBlock(x+12,y+12,38,38,10,new Color(.18f,.42f,.34f),Icons14.Shade);
+            if(Icons14.Market!=null)I5bHudMark(Icons14.Market,x+17,y+17,28,Color.white);
+            I5bHudWord("Market",x+60,y+7,170,18,13,White14,true);
+            I5bHudWord(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,true,TextAnchor.MiddleRight);
+            I5bHudWord(market15BannerShown,x+60,y+23,w-74,35,12.5f,White14,false,TextAnchor.UpperLeft,true);
         }
     }
 }

@@ -21,8 +21,6 @@ namespace Amherst
         internal bool Skills16Aboard => aboard14;
         internal bool Skills16PhoneUp => up14;
         internal bool Skills16PhoneOver => Over14();
-        internal bool Skills16Mask(Key key) => Mask14(key) || Coop16Mask(key);
-        internal bool Skills16Tap(Key key) => Tap(key);
         internal bool Skills16Typing => typing;
         internal bool Skills16Inspecting => inspecting;
         internal int Skills16Page { get => page; set => page = value; }
@@ -203,7 +201,7 @@ namespace Amherst
         public const int Skills16Town = 7;
 
         internal const string Skills16SaveKey = "amherst.skills.v1";
-        internal const Key Skills16PageKey = Key.Digit0;
+        static Key Skills16PageKey => Actions.Legacy(Cmd.Skills);
         const float Skills16NoticeDuration = 4.2f;
         const float Skills16NoticeCooldown = 30f;
         const float Skills16FadeWaitDays = 3f;
@@ -358,6 +356,7 @@ namespace Amherst
                     if (skills16Game.Skills16Page == 3) skills16Game.Skills16Page = 0;
                     Skills16ClosePage();
                 }
+                if (skills16Open) i3Skills.Sync();
             }
             catch (Exception e) { Skills16Fail(e); }
         }
@@ -945,22 +944,22 @@ namespace Amherst
             if (Valley.Testing && !skills16Probe) return;
             if (skills16Open)
             {
-                if (game.Skills16Page == 3 || game.Window16Tap(Key.Escape))
+                if (game.Skills16Page == 3 || game.I3WindowTap(Cmd.Pause) || Actions.Tap(Cmd.Close))
                 {
                     if (game.Skills16Page == 3) game.Skills16Page = 0;
                     Skills16ClosePage();
                 }
-                else if (game.Skills16Page != 0 || game.Window16Tap(Skills16PageKey))
+                else if (game.Skills16Page != 0 || game.I3WindowTap(Cmd.Skills))
                 {
                     Skills16ClosePage();
                 }
                 return;
             }
             if (Valley.Paused || Valley.Page != 0 || game.Skills16Clean || game.Skills16Typing || game.Skills16Inspecting) return;
-            if (game.Skills16PhoneUp || game.Skills16PhoneOver || game.Skills16Mask(Skills16PageKey)) return;
+            if (game.Skills16PhoneUp || game.Skills16PhoneOver) return;
             var side = Side15Host.Skills16Live;
             if (side != null && side.Skills16StatsOpen) return;
-            if (game.Skills16Tap(Skills16PageKey)) Skills16OpenPage();
+            if (game.I3MenuTap(Cmd.Skills)) Skills16OpenPage();
         }
 
         internal void Skills16OpenPage()
@@ -969,12 +968,14 @@ namespace Amherst
             skills16Game.Window16Open(Skills16ClosePage);
             skills16Open = true;
             skills16UiDirty = true;
+            I3BindSkills();
         }
 
         internal void Skills16ClosePage()
         {
             if (!skills16Open) return;
             skills16Open = false;
+            i3Skills.Close();
             if (skills16Game != null) skills16Game.Window16Close();
             if (Skills16CanSave()) Skills16SaveNow();
         }
@@ -1240,12 +1241,11 @@ namespace Amherst
             // 6. Page content and open/close cleanFrame hygiene.
             bool cleanBefore = game.Skills16Clean;
             Skills16OpenPage();
-            Skills16RefreshPageText();
             bool pageOk = skills16Open && game.Skills16Clean &&
                           !string.IsNullOrEmpty(skills16RowTitle[0]) &&
                           !string.IsNullOrEmpty(skills16GoalTitle) &&
                           !string.IsNullOrEmpty(skills16BestLines[0]);
-            Skills16ClosePage();
+            if (skills16Open) i3Skills.ProbeSubmit("close");
             bool closedClean = !skills16Open && game.Skills16Clean == cleanBefore;
             Check(pageOk && closedClean, "skills page open close and layout strings",
                 (pageOk ? 1 : 0) + " " + (closedClean ? 1 : 0));
