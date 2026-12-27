@@ -114,15 +114,23 @@ namespace Amherst {
 
             river.SetActive(false);
         }
+        static readonly Vector2Int millBridge=new Vector2Int(-3,-20);
         // Lower the visible riverbed only. The original, unbroken heightfield
         // remains the tyre collider and the baked deck uses identical triangles.
-        void BridgeBed(Block block,Vector3[] vertices,int[] triangles){
-            if(block.tile.cell!=new Vector2Int(-3,-20))return;
-            block.bridgeContact=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=vertices,triangles=triangles};
+        // On a reading thread, so that the ground of this square is cut once.
+        void LowerBridgeBed(Vector2Int cell,ReadBuffers packet){
+            if(cell!=millBridge)return;
+            var vertices=packet.terrain;
+            packet.contact=(Vector3[])vertices.Clone();
             for(int j=0;j<vertices.Length;j++){
                 var p=vertices[j];
                 if(p.x>=-396&&p.x<=-384&&p.z>=2838&&p.z<=2856)vertices[j].y=-35.57f;
             }
+            PrepareGrid(packet);
+        }
+        void BridgeBed(Block block,int[] triangles){
+            if(block.tile.cell!=millBridge)return;
+            block.bridgeContact=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,vertices=block.tile.scratch.contact,triangles=triangles};
             Make(block.root.transform,"Mill Street · asphalt",riverMeshes[5],groundLooks[1]);
         }
         void ReleaseRiver(){
