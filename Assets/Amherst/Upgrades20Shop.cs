@@ -17,8 +17,6 @@ namespace Amherst
     {
         internal const string Tuning20Name="Torque Lane Tuning";
         Car20 upgrades20Fitted;
-        float upgrades20SaveWait;
-        Vector2 upgrades20Saved;
 
         void Upgrades20Tick(float dt){
             if(!Upgrades20.On)return;
@@ -27,13 +25,7 @@ namespace Amherst
             var c=Upgrades20Current;
             if(c!=upgrades20Fitted){upgrades20Fitted=c;Upgrades20Refit();}
             // A kept car is remembered where it is, not where it was taken.
-            if(upgrades20Taken!=null&&!walking){
-                upgrades20Taken.x=player.x;upgrades20Taken.y=player.y;upgrades20Taken.heading=heading;
-                if((upgrades20SaveWait-=dt)<=0){
-                    upgrades20SaveWait=8;
-                    if((player-upgrades20Saved).sqrMagnitude>100){upgrades20Saved=player;Upgrades20Save();}
-                }
-            }
+            if(upgrades20Taken!=null&&!walking){upgrades20Taken.x=player.x;upgrades20Taken.y=player.y;upgrades20Taken.heading=heading;}
             }catch(Exception e){Cars20Fail(e);}
         }
 

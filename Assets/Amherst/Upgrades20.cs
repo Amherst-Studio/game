@@ -130,9 +130,15 @@ namespace Amherst
         }}
         internal List<Car20> Upgrades20Cars=>Upgrades20Book.cars;
         internal void Upgrades20Save(){
-            if(testing||Valley.Testing||coop16ServerOn||upgrades20Book==null||U4Save==null)return;
-            U4Save.Set(Upgrades20Key,JsonUtility.ToJson(upgrades20Book));
+            if(!Upgrades20Write())return;
             U4Save.Flush();
+        }
+        // Into the progress file, not yet on disk: Homecoming.Save does that (CarFeelSave).
+        bool Upgrades20Write(){
+            if(testing||Valley.Testing||coop16ServerOn||upgrades20Book==null||U4Save==null)return false;
+            Upgrades20LooseNow();
+            U4Save.Set(Upgrades20Key,JsonUtility.ToJson(upgrades20Book));
+            return true;
         }
         internal Car20 Upgrades20Own(int which){
             foreach(var c in Upgrades20Book.cars)if(c.own==which)return c;
@@ -230,6 +236,45 @@ namespace Amherst
             street13Left.Add(slot);
             list.Add(slot);
             parkedNear.Add(slot);
+        }
+        // ---- a kept car that is bumped is a loose body for a moment (Crash8Traffic.cs)
+        // Its record, or null. The entry it can be taken by goes with the slot: nothing is drawn there now.
+        Car20 Upgrades20Woken(in ParkedSlot slot){
+            foreach(var c in Upgrades20Book.cars){
+                if(c.own>=0||c.type!=slot.type||c.paint!=slot.paint||(new Vector2(c.x,c.y)-slot.map).sqrMagnitude>=2.25f)continue;
+                for(int i=street13Left.Count-1;i>=0;i--)if((street13Left[i].map-slot.map).sqrMagnitude<.01f){
+                    street13Left.RemoveAt(i);return c;
+                }
+            }
+            return null;
+        }
+        void Upgrades20Where(Crash8Car s){
+            if(s.go==null)return;
+            var p=s.body.position;
+            var map=new Vector2(p.x,-p.z);
+            if(float.IsNaN(p.x+p.y+p.z)||p.y<data.Height(map)-2)return;       // lost: it goes back where it stood
+            var f=s.body.rotation*Vector3.forward;
+            s.kept.x=map.x;s.kept.y=map.y;
+            if(f.x*f.x+f.z*f.z>.05f)s.kept.heading=Heading(new Vector2(f.x,-f.z));
+        }
+        void Upgrades20LooseNow(){
+            foreach(var s in crash8Cars)if(s!=null&&s.active&&s.kept!=null)Upgrades20Where(s);
+        }
+        // The loose body is given up: the car is parked again where it got to.
+        void Upgrades20Rest(Crash8Car s){
+            try{
+                Upgrades20Where(s);
+                var c=s.kept;s.kept=null;
+                Upgrades20Stand(c);
+                Upgrades20Save();
+            }catch(Exception e){s.kept=null;Debug.LogException(e);Cars20Fail(e);}
+        }
+        // Quit at the wheel of a kept car: start on foot beside it, not inside it.
+        void Upgrades20Aside(){
+            foreach(var c in Upgrades20Book.cars)if(c.own<0&&(new Vector2(c.x,c.y)-player).sqrMagnitude<4){
+                player=lastPose=new Vector2(c.x,c.y)-Direction(c.heading+Mathf.PI*.5f)*1.9f;
+                return;
+            }
         }
         // A kept car is not the one forgotten when too many taken cars stand about.
         bool Upgrades20Keeps(Vector2 at){

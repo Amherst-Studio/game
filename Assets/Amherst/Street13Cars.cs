@@ -249,6 +249,7 @@ namespace Amherst
             walking=true;speed=0;
             parked=own;parkedHeading=store.GetFloat("street13.ownh",parkedHeading);
             parkFloor=data.spans.Enter(own,Direction(parkedHeading));
+            Upgrades20Aside();
             Pose(1);
             street13WasWalking=true;
         }

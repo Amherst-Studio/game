@@ -25,6 +25,7 @@ namespace Amherst
             public float age,still,unseen,wait,travel,damage;
             public int collide16Owner;     // police car or opponent + 1 (Collide16.cs)
             public Mesh dent;
+            public Car20 kept;            // a bought or worked-on car, to be stood again where it comes to rest (Upgrades20.cs)
         }
         readonly Crash8Car[] crash8Cars=new Crash8Car[Crash8Slots];
         PhysicsMaterial crash8Tyre,crash8Panel;
@@ -73,7 +74,7 @@ namespace Amherst
             s.body.linearVelocity=velocity;s.body.angularVelocity=Vector3.zero;
             Collide16Spawned(s,length,width);
             s.active=true;s.parked=s.wreck=s.waiting=false;s.age=s.still=s.unseen=s.wait=s.damage=0;
-            s.type=type;s.car=null;
+            s.type=type;s.car=null;s.kept=null;
             crash8Woken++;
             return s;
         }
@@ -97,6 +98,7 @@ namespace Amherst
             var s=Crash8Spawn(slot.type,at,turn,Vector3.zero);
             if(s==null)return false;
             s.parked=true;s.wreck=true;s.color=slot.paint;
+            s.kept=Upgrades20Woken(in slot);
             var key=WorldData.Cell(slot.map);
             if(parkedCells.TryGetValue(key,out var list))
                 for(int i=list.Count-1;i>=0;i--)if((list[i].map-slot.map).sqrMagnitude<.01f)list.RemoveAt(i);
@@ -205,6 +207,8 @@ namespace Amherst
                 s.unseen=seen?0:s.unseen+dt;
                 bool still=body.linearVelocity.sqrMagnitude<.12f&&body.angularVelocity.sqrMagnitude<.09f;
                 s.still=still?s.still+dt:0;
+                // A kept car does not stay a wreck: once at rest and clear of the player's car it is parked there.
+                if(s.kept!=null&&s.still>1&&(walking||far>6)){Crash8Retire(i);continue;}
                 if(s.car!=null&&s.car.life21!=0){s.age=s.unseen=0;continue;}
                 if(s.car!=null&&!s.wreck&&s.still>.8f){
                     if(!s.waiting){s.waiting=true;s.wait=3+3*Valley.Hash01(s.uid,83);}
@@ -237,6 +241,7 @@ namespace Amherst
         }
         void Crash8Release(int i){
             var s=crash8Cars[i];
+            if(s.kept!=null)Upgrades20Rest(s);
             if(s.collide16Owner!=0)Collide16Released(s);
             if(s.car!=null&&s.car.crash8==i+1)s.car.crash8=0;
             s.car=null;s.active=false;
@@ -255,6 +260,8 @@ namespace Amherst
             for(int i=0;i<Crash8Slots;i++)if(crash8Cars[i]!=null&&crash8Cars[i].active)Crash8Release(i);
         }
         void Crash8CarsDispose(){
+            // Leaving the game: Save has written where the kept ones are.
+            for(int i=0;i<Crash8Slots;i++)if(crash8Cars[i]!=null)crash8Cars[i].kept=null;
             Crash8CarsClear();
             if(crash8Cars[0]==null)return;
             for(int i=0;i<Crash8Slots;i++){Destroy(crash8Cars[i].go);crash8Cars[i]=null;}
