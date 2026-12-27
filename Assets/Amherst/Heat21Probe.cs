@@ -158,6 +158,30 @@ namespace Amherst
             foreach(var call in heat21Calls)if(call.on)far=Mathf.Max(far,Vector2.Distance(call.map,player));
             Heat21Check(Heat21Count()==2&&far<18,"only the nearest two call",Heat21State()+$" far={far:F0}");
 
+            // 3b. Somebody near enough, with a house between: no call. The same person in the open: a call.
+            Vector2 hidden=default,open=default,house=default;float nearest=1e9f;
+            for(float x=-600;x<=600;x+=6)for(float y=-600;y<=600;y+=6){
+                var at=new Vector2(x,500+y);
+                if(!town.InBuilding(at)||(at-heat21Spot).sqrMagnitude>=nearest)continue;
+                for(int k=0;k<8;k++){
+                    var way=Direction(k*Mathf.PI*.25f);
+                    Vector2 a=at-way*16,b=at+way*16,c=a-way*14;
+                    if(town.InBuilding(a)||town.InBuilding(b)||town.InBuilding(c)||Street13Line(b,a)||!Street13Line(c,a))continue;
+                    nearest=(at-heat21Spot).sqrMagnitude;house=a;hidden=b;open=c;break;
+                }
+            }
+            yield return Heat21Fresh();
+            int behind=-1,front=-1;
+            if(nearest<1e9f){
+                Teleport(house,0);walking=true;speed=0;player=lastPose=house;
+                yield return Street13Wait(.4f);
+                Heat21ClearFolk();Heat21Person(hidden);
+                Street13Crime(1,1);behind=Heat21Count();
+                Heat21ClearFolk();Heat21Person(open);
+                Street13Crime(1,1);front=Heat21Count();
+            }
+            Heat21Check(behind==0&&front==1,"a house in the way: nobody saw it",$"behind={behind} front={front} at={house}");
+
             // 4. An officer in sight: the star at once.
             yield return Heat21Fresh();
             street13Spawn=1e9f;
@@ -247,6 +271,16 @@ namespace Amherst
             yield return Street13Wait(.3f);
             bool walkedAway=walking&&heat21CarTrue;
             Heat21Check(walkedAway,"spraying your own car leaves the taken one described",Heat21State()+" walking="+walking);
+            // New hair, on foot: known beside the car, not down the road from it.
+            Shops15Host.Heat21ProbeHair(traveler);
+            yield return Street13Wait(.4f);
+            bool beside=walking&&!heat21LookTrue&&heat21CarTrue&&!Heat21Unknown;
+            var stood=player;
+            player=lastPose=stood+heat21Along*30;
+            yield return Street13Wait(.4f);
+            Heat21Check(beside&&heat21CarTrue&&Heat21Unknown,"on foot the car gives you away only beside it",Heat21State()+$" beside={beside}");
+            player=lastPose=stood;
+            yield return Street13Wait(.3f);
             yield return Heat21TakeCar(0,1);
             Heat21Check(walkedAway&&!heat21CarTrue,"another car puts CAR out",Heat21State()+" walked="+walkedAway);
             yield return Street13Tap(Key.F);
