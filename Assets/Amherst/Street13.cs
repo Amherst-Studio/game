@@ -34,7 +34,9 @@ namespace Amherst
         // ------------------------------------------------------------ state
         bool street13On,street13WasWalking,street13Aboard,street13Probing;
         float street13Health=Street13MaxHealth,street13Calm=99;
-        int street13Cash=Street13StartCash,street13Stars;
+        const string Street13CashKey="street13.cash";
+        internal readonly Wallet StreetWallet=new Wallet();
+        int street13Stars;
         float street13Heat;
         int street13Outcome;float street13OutcomeClock;bool street13Moved;
         int street13Arrests,street13KnockOuts,street13Serial;
@@ -42,12 +44,15 @@ namespace Amherst
         float street13SeenFall,street13LastSpeed;
 
         // ------------------------------------------------------------ for the missions agent
-        internal int StreetCash{get{return street13Cash;}}
-        internal void StreetPay(int dollars,string why){
-            int before=street13Cash;
-            street13Cash=(int)Mathf.Clamp((long)street13Cash+dollars,0,999999999);
-            int moved=street13Cash-before;
-            if(moved!=0)Street13Ticker(moved,why);
+        internal int StreetCash=>StreetWallet.Cash;
+        internal void StreetPay(int dollars,string why)=>StreetWallet.Adjust(dollars,why);
+
+        // Shop progress and the cash it cost must reach the same ProgressFile flush.
+        internal bool Street13CanBank=>street13On&&!coop16ServerOn;
+        internal void Street13StageCash(){
+            if(!Street13CanBank)return;
+            extras.SetInt(Street13CashKey,StreetCash);
+            U4Save.Set(ExtrasKey,extras.ToJson());
         }
         internal int StreetStars{get{return street13Stars;}}
         internal void StreetSetStars(int stars){
@@ -77,13 +82,13 @@ namespace Amherst
         partial void PlayLoad(Valley.Store store){
             if(!street13On)return;
             street13Health=Mathf.Clamp(store.GetFloat("street13.health",Street13MaxHealth),1,Street13MaxHealth);
-            street13Cash=Mathf.Max(0,store.GetInt("street13.cash",Street13StartCash));
+            StreetWallet.RestoreCash(store.GetInt(Street13CashKey,Street13StartCash));
             if(store.GetBool("street13.away"))Street13LoadOwnCar(store);
         }
         partial void PlaySave(Valley.Store store){
             if(!street13On)return;
             store.SetFloat("street13.health",street13Health);
-            store.SetInt("street13.cash",street13Cash);
+            store.SetInt(Street13CashKey,StreetCash);
             Street13SaveOwnCar(store);
         }
         partial void PlayTick(float dt){
@@ -209,7 +214,7 @@ namespace Amherst
             if(!street13Moved&&street13OutcomeClock>=Street13MoveAt){
                 street13Moved=true;
                 if(street13Outcome==1){
-                    int lost=Mathf.Min(Street13KoMost,Mathf.RoundToInt(street13Cash*Street13KoShare));
+                    int lost=Mathf.Min(Street13KoMost,Mathf.RoundToInt(StreetCash*Street13KoShare));
                     StreetPay(-lost,"clinic");
                     Street13Wake(Street13Nearest(street13Clinics));
                     street13Health=Street13MaxHealth;

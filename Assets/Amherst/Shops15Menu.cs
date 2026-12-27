@@ -29,11 +29,9 @@ namespace Amherst
             I3Menu.Show(root.Q("garage"),shops15Kind==Shops15Places.Garage);
             I3Menu.Show(root.Q("lodging"),shops15Kind==Shops15Places.Home);
             I3Menu.Show(root.Q("bank"),shops15Kind==Shops15Places.Bank);
-            int lastCash=-1;
             var cash=root.Q<Label>("cash");
             i3Shop.Refresh=()=>{
-                int money=shops15Game.StreetCash;
-                if(lastCash!=money){lastCash=money;cash.text="Cash  $"+money;}
+                cash.text=shops15CashLabel;
             };
             switch(shops15Kind)
             {
@@ -239,29 +237,12 @@ namespace Amherst
             var amount=i3Shop.Root.Q<Label>("amount");
             i3Shop.Bind("less",()=>shops15BankPick=Mathf.Max(5,shops15BankPick-5)).Focus();
             i3Shop.Bind("more",()=>shops15BankPick=Mathf.Min(500,shops15BankPick+5));
-            i3Shop.Bind("store",()=>{
-                int n=Mathf.Min(shops15BankPick,shops15Game.StreetCash);
-                if(n<=0){shops15Game.Shops15Tell("No cash to store");return;}
-                if(!Shops15Pay(n,"stored"))return;
-                shops15Bank+=n;
-                Shops15Store();
-            });
-            i3Shop.Bind("take",()=>{
-                int n=Mathf.Min(shops15BankPick,shops15Bank);
-                if(n<=0){shops15Game.Shops15Tell("Nothing stored");return;}
-                shops15Bank-=n;
-                shops15Game.StreetPay(n,"taken");
-                Shops15Store();
-            });
-            i3Shop.Bind("store-all",()=>{
-                int n=shops15Game.StreetCash;
-                if(n<=0||!Shops15Pay(n,"stored"))return;
-                shops15Bank+=n;
-                Shops15Store();
-            });
-            int lastBank=-1,lastAmount=-1;
+            i3Shop.Bind("store",()=>Shops15Transfer(shops15BankPick,true));
+            i3Shop.Bind("take",()=>Shops15Transfer(shops15BankPick,false));
+            i3Shop.Bind("store-all",()=>Shops15Transfer(int.MaxValue,true));
+            int lastAmount=-1;
             i3Shop.Refresh+=()=>{
-                if(lastBank!=shops15Bank){lastBank=shops15Bank;stored.text="Stored  $"+lastBank;}
+                stored.text=shops15StoredLabel;
                 if(lastAmount!=shops15BankPick){lastAmount=shops15BankPick;amount.text="$"+lastAmount;}
             };
         }
@@ -421,7 +402,6 @@ namespace Amherst
             }
             if(shops15Bank>0)
             {
-                if(shops15CashShown!=shops15Bank){shops15CashShown=shops15Bank;shops15CashText="$"+shops15Bank;}
                 Shops15Text(shops15CashText,40f,shops15Sprint>0f||shops15Calm>0f?156f:132f,160f,18f,13,Shops15Muted,shops15Normal,TextAnchor.MiddleLeft);
             }
         }
