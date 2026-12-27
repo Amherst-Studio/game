@@ -107,6 +107,16 @@ namespace Amherst
             Place(at,0f);
             speed=carSpeed;
         }
+        // Read the test profile again from disk before closing the menu or quitting can save it.
+        internal bool Shops15ProbeBalances(){
+            if(!Valley.Testing)return false;
+            var file=new ProgressFile(U4Folder,_=>{},U4Validate,Debug.LogError);
+            var fields=file.Get(Shops15Host.Shops15Key)?.Split('|');
+            var saved=new Valley.Store();
+            saved.FromJson(file.Get(ExtrasKey));
+            return fields!=null&&fields.Length>=8&&int.TryParse(fields[0],out int bank)&&bank==StreetWallet.Bank
+                &&saved.GetInt(Street13CashKey,-1)==StreetCash&&street13CashText=="$"+StreetCash;
+        }
         internal void Shops15CastTap(Key key){castTaps.Add(key);}
         internal void Shops15CastClear(){castTaps.Clear();}
         internal bool Shops15Testing=>testing;
@@ -125,7 +135,9 @@ namespace Amherst
 
         Homecoming shops15Game;
         bool shops15On,shops15Ready,shops15Open,shops15Logged,shops15Probe,shops15Probed;
-        int shops15Near=-1,shops15Bank,shops15Owned,shops15CashShown=-1;
+        int shops15Near=-1,shops15Owned;
+        Wallet shops15Wallet;
+        int shops15Bank=>shops15Wallet.Bank;
         float shops15Sprint,shops15Calm,shops15Hour=99f,shops15Turn,shops15LastRentTime=float.NegativeInfinity,shops15TestClock=-1f;
         byte[] shops15Hair=new byte[4],shops15Coat=new byte[4],shops15Leg=new byte[4],shops15Band=new byte[4],shops15Pin=new byte[4];
         int shops15Paint=0,shops15Finish=1,shops15Glass,shops15Wheel,shops15Who=-1;
@@ -138,7 +150,7 @@ namespace Amherst
         Font shops15Normal,shops15Bold,shops15Script;
         GUIStyle shops15Label;
         float shops15W,shops15H,shops15Scale;
-        string shops15CashText="$0",shops15Prompt="";
+        string shops15CashText="$0",shops15CashLabel="",shops15StoredLabel="",shops15Prompt="";
         readonly string[] shops15Line=new string[8];
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -204,6 +216,7 @@ namespace Amherst
 
         void OnDestroy()
         {
+            if(shops15Wallet!=null)shops15Wallet.Changed-=Shops15BalanceChanged;
             Shops15Close();
             Shops15Release();
             if(shops15Live==this)shops15Live=null;
@@ -219,7 +232,10 @@ namespace Amherst
             shops15Label=new GUIStyle{clipping=TextClipping.Clip,padding=new RectOffset()};
             Shops15MakeMarks();
             Shops15EnsureLooks(Shops15TravelerCount());
+            shops15Wallet=shops15Game.StreetWallet;
             Shops15Load();
+            shops15Wallet.Changed+=Shops15BalanceChanged;
+            Shops15BalanceChanged(0,null);
             shops15Who=shops15Game.Shops15Traveler;
             if(shops15Styled)Shops15ApplyLook(shops15Who);
             if(shops15Painted)Shops15ApplyCar();
@@ -483,11 +499,29 @@ namespace Amherst
             Valley.Disable("shops",e.GetType().Name+": "+e.Message);
         }
 
+        void Shops15BalanceChanged(int moved,string why)
+        {
+            shops15CashLabel="Cash  $"+shops15Wallet.Cash;
+            shops15CashText="$"+shops15Bank;
+            shops15StoredLabel="Stored  "+shops15CashText;
+        }
+
+        void Shops15Transfer(int amount,bool deposit)
+        {
+            if(!shops15Game.Street13CanBank){shops15Game.Shops15Tell("Bank unavailable");return;}
+            int moved=deposit?shops15Wallet.Deposit(amount):shops15Wallet.Withdraw(amount);
+            if(moved==0){
+                shops15Game.Shops15Tell(deposit?(shops15Wallet.Cash==0?"No cash to store":"Bank full")
+                    :(shops15Bank==0?"Nothing stored":"Wallet full"));
+                return;
+            }
+            Shops15Store();
+        }
+
         internal bool Shops15Pay(int dollars,string why)
         {
             if(dollars<=0)return false;
-            if(shops15Game.StreetCash<dollars){shops15Game.Shops15Tell("Not enough cash");return false;}
-            shops15Game.StreetPay(-dollars,why);
+            if(!shops15Wallet.TrySpend(dollars,why)){shops15Game.Shops15Tell("Not enough cash");return false;}
             Shops15Store();
             return true;
         }
@@ -499,14 +533,14 @@ namespace Amherst
             {
                 var bits=Homecoming.U4Save.Get(Shops15Key).Split('|');
                 if(bits.Length<8)return;
-                int.TryParse(bits[0],out shops15Bank);
+                int.TryParse(bits[0],out int stored);
                 int.TryParse(bits[1],out shops15Owned);
                 int.TryParse(bits[2],out shops15Paint);
                 int.TryParse(bits[3],out shops15Finish);
                 int.TryParse(bits[4],out shops15Glass);
                 int.TryParse(bits[5],out shops15Wheel);
                 Shops15ReadLooks(bits[6]);
-                shops15Bank=Mathf.Max(0,shops15Bank);
+                shops15Wallet.RestoreBank(stored);
                 shops15Paint=Mathf.Clamp(shops15Paint,0,Shops15Places.Paints-1);
                 shops15Finish=Mathf.Clamp(shops15Finish,0,2);
                 shops15Glass=Mathf.Clamp(shops15Glass,0,3);
@@ -557,6 +591,7 @@ namespace Amherst
         {
             if(!shops15Ready)return;
             var look=Shops15PackLooks();
+            shops15Game.Street13StageCash();
             Homecoming.U4Save.Set(Shops15Key,shops15Bank+"|"+shops15Owned+"|"+shops15Paint+"|"+shops15Finish+"|"+shops15Glass+"|"+shops15Wheel+"|"+look+"|"+(shops15Painted?"2":"1"));
             Homecoming.U4Save.Flush();
         }
@@ -1100,8 +1135,18 @@ namespace Amherst
             else
             {
                 int n=Mathf.Min(20,shops15Game.StreetCash);
-                if(n>0&&Shops15Pay(n,"stored")){shops15Bank+=n;Shops15Store();}
+                if(n>0)Shops15Transfer(n,true);
                 line(shops15Bank==bank0+n&&shops15Game.StreetCash==cash0-n,tag+" cash",shops15Game.StreetCash,shops15Bank);
+                if(Valley.Testing){
+                    bool Current()=>shops15Game.Shops15ProbeBalances()&&shops15CashLabel=="Cash  $"+shops15Game.StreetCash
+                        &&shops15StoredLabel=="Stored  $"+shops15Bank;
+                    line(Current(),tag+" deposit saved and displayed",shops15Game.StreetCash,shops15Bank);
+                    Shops15Transfer(n,false);
+                    line(shops15Bank==bank0&&shops15Game.StreetCash==cash0&&Current(),tag+" withdrawal saved and displayed",shops15Game.StreetCash,shops15Bank);
+                    Shops15Transfer(int.MaxValue,true);
+                    line(shops15Bank==bank0+cash0&&shops15Game.StreetCash==0&&Current(),tag+" store all",shops15Game.StreetCash,shops15Bank);
+                    Shops15Transfer(cash0,false);
+                }
             }
             Shops15Close();
             line(Time.time-began<limit,tag+" time",(int)((Time.time-began)*10),(int)(limit*10));
