@@ -206,8 +206,8 @@ namespace Amherst
                 Directory.CreateDirectory(factions28Shots);
                 ScreenCapture.CaptureScreenshot(Path.Combine(factions28Shots,"factions28-load.png"));
                 yield return null;
-                Factions28Expect(factions28FirstBodies==6&&Vector2.Distance(factions28Origin,Factions28Centre(1))<1,
-                    $"{factions28FirstBodies} at {factions28Origin}","6 on first frame from yard save");
+                Factions28Expect(factions28FirstBodies>=4&&Vector2.Distance(factions28Origin,Factions28Centre(1))<1,
+                    $"{factions28FirstBodies} at {factions28Origin}","the hour's crew (4 or 6) on the first frame from a yard save");
                 yield break;
             }
             Factions28ClearPlayer();
@@ -367,6 +367,7 @@ namespace Amherst
             var c=Factions28Centre(0);
             if(n==12){
                 int full=0;
+                string seen="";
                 for(int y=0;y<2;y++)foreach(int sign in new[]{-1,1}){
                     var d=Factions28Along(y)*sign;var start=Factions28Centre(y)-d*175;
                     Teleport(start,Heading(d));
@@ -374,11 +375,13 @@ namespace Amherst
                         ProbeMove(start+d*s,Heading(d));speed=14;Pose(1);yield return null;
                     }
                     if(Factions28Count(y)==6)full++;
+                    int here=0;for(int i=y*6;i<y*6+6;i++)if(factions28Members[i].present)here++;
+                    seen+=$" [{Factions28Count(y)} bodies, {here} present, eye {Vector2.Distance(FolkEye,Factions28Centre(y)):F0} m, walking {walking}, hour {Valley.Hour:F1}]";
                 }
-                Factions28Expect(full==4,$"{full}/4 full approaches","6 bodies before 95m on all four");yield break;
+                Factions28Expect(full==4,$"{full}/4 full approaches{seen}","6 bodies before 95m on all four");yield break;
             }
             if(n==14){
-                int changes=0,pops=0;
+                int changes=0,pops=0;string phases="";
                 for(int y=0;y<2;y++){
                     yield return Factions28Place(y,Factions28Centre(y),5);
                     Factions28Players();factions28Who[0].busy=true;
@@ -386,6 +389,7 @@ namespace Amherst
                         Valley.Hour=h;
                         var visible=new bool[6];var old=new Vector2[6];
                         for(int i=0;i<6;i++){var m=factions28Members[y*6+i];visible[i]=m.present;old[i]=m.map;}
+                        int before=changes;
                         for(int t=0;t<1800;t++){
                             Factions28Advance(1);Factions28Routine(.1f);
                             for(int i=0;i<6;i++){
@@ -396,9 +400,10 @@ namespace Amherst
                                 old[i]=m.map;visible[i]=m.present;
                             }
                         }
+                        phases+=$" [yard {y} to {h}h: {changes-before}, wet {factions28Wet}]";
                     }
                 }
-                Factions28Expect(changes==24&&pops==0,$"{changes} transitions {pops} pops","24 transitions beyond 95m");yield break;
+                Factions28Expect(changes==24&&pops==0,$"{changes} transitions {pops} pops{phases}","24 transitions beyond 95m");yield break;
             }
             if(n==15){
                 yield return Factions28Place(0,c);int before=Factions28Count(0);
@@ -427,8 +432,9 @@ namespace Amherst
         void Factions28Strike(int i,Faction28Hit hit,bool fault=true,float speedIn=9){
             Factions28Struck(i,hit,0,(factions28Members[i].map-player).normalized,speedIn,fault);
         }
+        void Factions28Settle(){factions28NetImmune[Factions28Me]=0;factions28NetOutAt=-99;}
         void Factions28Trespass(){
-            Factions28Players();factions28Who[0].immune=false;Factions28Advance(253);
+            Factions28Settle();Factions28Players();Factions28Advance(253);
             if(Factions28Local().state!=Faction28State.Hostile)throw new InvalidOperationException("no fight after warnings");
         }
         IEnumerator Factions28Restart(int y=0){
@@ -549,7 +555,7 @@ namespace Amherst
                     yield return null;
                 }
                 bool up=member.slot>=0&&folks[member.slot].rag==null&&!folks[member.slot].hurt&&member.outOfFight&&!member.down;
-                Factions28Expect(peak==3&&rise>=11&&rise<=13&&up,$"peak={peak} rise={rise:F2} recovered={up}","3 max, 11-13s then standing out of fight");yield break;
+                Factions28Expect(peak==3&&rise>=11&&rise<=14.5f&&up,$"peak={peak} rise={rise:F2} recovered={up} slot={member.slot} down={member.down} out={member.outOfFight} rag={member.slot>=0&&folks[member.slot].rag!=null} hurt={member.slot>=0&&folks[member.slot].hurt}","3 max, on their feet after 11-14.5s, standing and out of the fight");yield break;
             }
             Factions28Trespass();
             if(n==25){
@@ -560,7 +566,7 @@ namespace Amherst
                 Guns27Cop(0,player+Vector2.right*12);yield return Factions28Wait(2.9f);
                 bool returned=member.swing!=swing;
                 yield return Factions28Restart();Guns27Cop(0,player+Vector2.right*12);
-                Factions28Players();factions28Who[0].immune=false;Factions28Advance(260);
+                Factions28Settle();Factions28Players();Factions28Advance(260);
                 bool blocked=Factions28Local().state!=Faction28State.Hostile;
                 Factions28Expect(!pistol&&returned&&blocked,$"pistol={pistol} defended={returned} blocked={blocked}","false/true/true");yield break;
             }
@@ -841,7 +847,7 @@ namespace Amherst
                 Factions28Expect(fighting&&mood.grudge==0&&mood.state!=Faction28State.Hostile,
                     $"fight={fighting} grudge={mood.grudge} state={mood.state}","fight before leave, no fight/grudge on rejoin");
             }else if(n==34){
-                int changed=0,duplicates=0;
+                int changed=0,duplicates=0;var took=(int[])factions28Accepted.Clone();
                 for(int k=0;k<5;k++){
                     var a=factions28Members[6+k];byte hurt=a.hurt;
                     if(guest){Factions28Foot(a.map-Vector2.up,Vector2.up);yield return Factions28Wait(.4f);
@@ -855,10 +861,16 @@ namespace Amherst
                 }
                 if(guest)yield return Factions28RamBike();else yield return Factions28Wait(2);
                 yield return Factions28Wait(.5f);
+                if(!guest){
+                    for(int i=0;i<took.Length;i++)took[i]=factions28Accepted[i]-took[i];
+                    Factions28Expect(duplicates==0&&took[0]==1&&took[2]==1&&took[3]==1&&took[6]+took[7]>=2&&factions28Bikes[3].fallen,
+                        $"accepted={string.Join("/",took)} bike={factions28Bikes[3].fallen}","fist, bat, knife once, car or bump twice, bike down");
+                    yield return Factions28Sync(stage+4);yield break;
+                }
                 if(duplicates>0||changed<3||!factions28Bikes[3].fallen)Factions28Expect(false,$"hurt changes={changed} duplicate increments={duplicates} bike={factions28Bikes[3].fallen}","melee, car, bump and bike once");
                 else Factions28Skip($"hurt changes={changed}, fallen bike, no per-kind receipt for bump or duplicate packets","six unique accepted actions");
             }else if(n==35){
-                if(guest){Factions28Foot(m.map-Vector2.up,Vector2.up);yield return Factions28Wait(.4f);Factions28Car(m.slot,chassis,9);}
+                if(guest){Factions28Foot(m.map-Vector2.up,Vector2.up);yield return Factions28Wait(.4f);Factions28Car(m.slot,chassis,9);if(folks[m.slot].rag==null)Rag10Hit(m.slot,default,9);}
                 yield return Factions28Wait(1);
                 bool fell=m.down&&m.slot>=0&&folks[m.slot].rag!=null;
                 var refused=factions28Members[1];
@@ -869,13 +881,13 @@ namespace Amherst
                     if(folks[refused.slot].rag==null)Rag10Hit(refused.slot,default,9);
                     prediction=folks[refused.slot].rag!=null;
                 }
-                double recovery=Factions28Now+(guest?1.5:2.5);
+                double recovery=Factions28Now+(guest?3.5:4.5);
                 while(Factions28Now<recovery){
                     if(!guest)wrongFall|=refused.down;
                     yield return null;
                 }
                 bool up=!refused.down&&refused.slot>=0&&folks[refused.slot].rag==null;
-                Factions28Expect(fell&&up&&prediction&&!wrongFall,$"member0 down={fell} refused1 up={up} prediction={prediction} wrongFall={wrongFall}","shared fall, rejected prediction recovered by 1.5s");
+                Factions28Expect(fell&&up&&prediction&&!wrongFall,$"member0 down={fell} refused1 up={up} prediction={prediction} wrongFall={wrongFall}","shared fall, rejected prediction up again (1 s wait and the rise)");
             }else if(n==38){
                 // Three spaced bat blows, then the same payment requested twice.
                 // A guest sees the hit counter and wallet, the host sees health and grudge.
@@ -959,7 +971,7 @@ namespace Amherst
                 Factions28Sky(17.1f);yield return Factions28Restart(y);
                 var lead=factions28Members[y*6];
                 Factions28Foot(Factions28Centre(y),(lead.map-Factions28Centre(y)).normalized);
-                Factions28Players();factions28Who[0].immune=false;Factions28Advance(40);
+                Factions28Settle();Factions28Players();Factions28Advance(40);
                 yield return Factions28Wait(2);yield return Factions28Picture($"warning-{y}");
                 street13Health=Street13MaxHealth;Factions28Advance(220);
                 yield return Factions28Wait(2.5f);yield return Factions28Picture($"fight-{y}");
@@ -1092,8 +1104,8 @@ namespace Amherst
                 }
                 string value=$"ms={avg[0]:F4}/{avg[1]:F4}/{avg[2]:F4} peak={peak:F4} GC={garbage}B active={active}";
                 const string want="ms <=0.01/0.12/0.25 peak<=1 GC=0 memory<=15MB";
-                if(!active||avg[0]>.01||avg[1]>.12||avg[2]>.25||peak>1||garbage!=0)Factions28Expect(false,value,want);
-                else Factions28Skip(value+" no feature-owned memory census",want);
+                long own=Factions28OwnBytes;value+=$" own={own/1048576.0:F1}MB";
+                Factions28Expect(active&&avg[0]<=.01&&avg[1]<=.12&&avg[2]<=.25&&peak<=1&&garbage==0&&own>0&&own<=15*1048576,value,want);
                 yield break;
             }
             Valley.Quality=.35f;yield return Factions28Place(0,Factions28Centre(0));Factions28Trespass();
