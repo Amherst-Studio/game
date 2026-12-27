@@ -452,7 +452,7 @@ namespace Amherst
             else car.SetPositionAndRotation(data.spans.Position(p,surfaceRoad,-.012f),data.spans.Rotation(p,walking?parkedHeading:heading,surfaceRoad));
             Wheels(dt);
             float porch=walking?FrontDeck(player):0;
-            float deck=walking?Mathf.Max(porch,town.WalkLift(player)):0;
+            float deck=walking?Mathf.Max(Mathf.Max(porch,town.WalkLift(player)),Shelter28Lift(player)):0;
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
             bool eyes=walking&&!inspecting&&!Move10Limp&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
             CameraCut(eyes);

@@ -104,7 +104,7 @@ namespace Amherst
             for(int i=0;i<m10AskCount;i++)if(m10AskedAt[i].x==p.x&&m10AskedAt[i].y==p.y)return m10Asked[i];
             long began=Stopwatch.GetTimestamp();
             town.move10Fast=true;
-            float h=data.Height(p)+Mathf.Max(FrontDeck(p),town.WalkLift(p));
+            float h=data.Height(p)+Mathf.Max(Mathf.Max(FrontDeck(p),town.WalkLift(p)),Shelter28Lift(p));
             town.move10Fast=false;
             m10TBase+=Stopwatch.GetTimestamp()-began;m10NBase++;
             m10AskedAt[m10AskNext]=p;m10Asked[m10AskNext]=h;
@@ -374,6 +374,7 @@ namespace Amherst
             bool pushing=input.sqrMagnitude>.01f;
             m10RunHeld=m10InRun&&pushing?m10RunHeld+dt:0;
             float want=!pushing?0:m10InJog?M10JogSpeed:!m10InRun?M10WalkSpeed:m10RunHeld>.8f?M10SprintSpeed*Skills16.SprintBoost:M10JogSpeed;
+            want*=shelter28Pace;                        // a log on the shoulder
             want=Hoops21Host.Hoops21Speed(want);
             want*=Swim21Drag();
             var target=input*want;

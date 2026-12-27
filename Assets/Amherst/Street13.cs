@@ -68,6 +68,7 @@ namespace Amherst
         // ------------------------------------------------------------ hooks
         partial void PlayStart(){
             Gfx15PlayStart();              // a hook has one owner; Gfx15.cs needs this one too
+            Shelter28Start();
             street13On=true;
             street13Probing=Valley.Probe("-street13Probe");
             Street13CarsStart();
@@ -81,12 +82,14 @@ namespace Amherst
             if(street13Probing)Street13ProbeBegin();
         }
         partial void PlayLoad(Valley.Store store){
+            Shelter28Load();
             if(!street13On)return;
             street13Health=Mathf.Clamp(store.GetFloat("street13.health",Street13MaxHealth),1,Street13MaxHealth);
             StreetWallet.RestoreCash(store.GetInt(Street13CashKey,Street13StartCash));
             if(store.GetBool("street13.away"))Street13LoadOwnCar(store);
         }
         partial void PlaySave(Valley.Store store){
+            Shelter28Save();
             if(!street13On)return;
             store.SetFloat("street13.health",street13Health);
             store.SetInt(Street13CashKey,StreetCash);
@@ -94,6 +97,7 @@ namespace Amherst
             Heat21Save();
         }
         partial void PlayTick(float dt){
+            if(dt>0&&!aboard14)Shelter28Tick(dt);
             if(!street13On||dt<=0)return;
             // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
             if(aboard14){
@@ -117,6 +121,7 @@ namespace Amherst
         partial void PlayLate(float dt){
             Gfx15PlayLate(dt);              // a hook has one owner; Gfx15.cs needs this one too
             Heat21Late();
+            Shelter28Late(dt);
             if(!street13On||aboard14)return;
             Street13HideOwnCar();
             Street13FightLate(dt);
@@ -125,10 +130,12 @@ namespace Amherst
         }
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run){
             Heat21Input(ref gas,ref turn,ref run);
+            Shelter28Input(ref gas,ref turn,ref run);
             if(!street13On||aboard14||street13Outcome==0)return;
             gas=turn=0;handbrake=true;run=false;
         }
         partial void PlayReset(){
+            Shelter28Reset();
             if(!street13On)return;
             // Any teleport: whoever was around is gone. The wanted level stays.
             Street13PoliceClear();
@@ -140,6 +147,7 @@ namespace Amherst
         }
         partial void PlayDispose(){
             Gfx15PlayDispose();              // a hook has one owner; Gfx15.cs needs this one too
+            Shelter28Dispose();
             Street13CarsDispose();
             Street13FightDispose();
             Street13PoliceDispose();

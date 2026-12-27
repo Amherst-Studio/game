@@ -170,6 +170,7 @@ namespace Amherst
             "-radar15Probe",
             "-radio15Probe",
             "-score17Probe",
+            "-shelter28Probe",
             "-shops15Probe",
             "-sidejobs15Probe",
             "-skills16Probe",

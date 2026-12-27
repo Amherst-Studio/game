@@ -17,7 +17,7 @@ namespace Amherst
     {
         // Message kinds. S: from the host only. C: from a guest only.
         const byte C16Player=1,C16Start=2,C16Roster=3,C16Clock=4,C16Cars=5,C16Folk=6,C16Police=7,C16Mission=8,C16Event=9,
-            C16Punch=20,C16Crime=21,C16Outcome=22,C16TookCar=23,C16MapCar=24,C16Act=25,C16Hit=26,C16Hurt=27,C16Arrest=28,C16Race=30,C16Probe=31;
+            C16Punch=20,C16Crime=21,C16Outcome=22,C16TookCar=23,C16MapCar=24,C16Act=25,C16Hit=26,C16Hurt=27,C16Arrest=28,C16Race=30,C16Probe=31,C16Shelter=32;
         const float Coop16Edge=40000,Coop16Full=350;
 
         Net16Session coop16;
@@ -134,6 +134,7 @@ namespace Amherst
             bool was=coop16On,guest=coop16Client;
             var s=coop16;coop16=null;s.Message=null;s.Joined=null;s.Left=null;s.Close();
             coop16On=coop16Client=coop16Menu=false;
+            Shelter28Home();
             if(!was)return;
             Window16Shut();
             Application.runInBackground=coop16Background;
@@ -227,6 +228,7 @@ namespace Amherst
                     case C16Hurt:if(fromHost){float h=r.F32(0,100);if(r.Ok)Street13Hurt(h);}break;
                     case C16Arrest:if(fromHost)Street13Begin(2);break;
                     case C16Race:Coop16HearRace(from,r);break;
+                    case C16Shelter:Shelter28Hear(from,r);break;
                     case C16Probe:if(coop16ServerOn)Coop16Relay(from,r);else Coop16HearProbe(from,r);break;
                     default:r.Ok=false;break;
                 }

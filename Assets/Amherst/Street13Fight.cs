@@ -130,7 +130,7 @@ namespace Amherst
         void Street13FightTick(float dt){
             street13SinceSwing+=dt;
             bool can=Feet13&&!inspecting&&!Move10Busy&&!Move10Limp;
-            if(Street13PunchPressed()&&can&&street13Swing<0){
+            if(Street13PunchPressed()&&can&&!Shelter28Hands&&street13Swing<0){   // an axe is not for people
                 street13Combo=street13SinceSwing<Street13ComboWindow?street13Combo%3+1:1;
                 street13Swing=0;street13Landed=false;
                 Street13FaceTarget();

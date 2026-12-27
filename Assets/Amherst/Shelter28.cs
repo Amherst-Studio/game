@@ -1,0 +1,530 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using static Amherst.WorldData;
+
+// The shelter in the woods (owner, Dec 27, 2026): a ruin that the player repairs with trees felled near it.
+// Fell, cut into logs, carry, saw, build. Trees stay felled and the shelter stays built (ProgressFile).
+// Shelter28Kit.cs: the parts and the place. Shelter28Trees.cs: the grove. Shelter28Show.cs: display and sounds.
+// In co-op the host holds the state; a guest sends what they did and is told the result.
+namespace Amherst {
+    [Serializable] internal sealed class Shelter28Stump{public float x,z,dir;public bool cut;}       // world x and z of the stem
+    [Serializable] internal sealed class Shelter28Log{public int id,by;public float x,z,yaw;}        // map space; by: who carries it, -1 none
+    [Serializable] internal sealed class Shelter28State{
+        public List<string> placed=new List<string>(),crooked=new List<string>();                    // part names
+        public List<Shelter28Stump> stumps=new List<Shelter28Stump>();
+        public List<Shelter28Log> logs=new List<Shelter28Log>();
+        public int boards,nextLog;
+        public bool found,paid,axe;
+    }
+
+    public sealed partial class Homecoming {
+        internal const string Shelter28Key="amherst.shelter28.v1";
+        const float Shelter28Woods=80,Shelter28Far=120,Shelter28Rhythm0=.45f,Shelter28Rhythm1=1f,Shelter28Swing=.38f,Shelter28Sweep=1.25f;
+        const int Shelter28Blows=6,Shelter28Strokes=8,Shelter28Pay=60,Shelter28Group=2;
+        internal const float Shelter28Zone=.16f;                                // half width of the good part of the hammer mark
+        enum Shelter28Job{None,Saw,Hammer,Sit}
+        internal sealed class Shelter28Task{internal int stage,wood;internal string kind;internal readonly List<int> parts=new List<int>();}
+
+        Shelter28Kit shelter28Kit;
+        Shelter28Site shelter28Site;
+        Shelter28View shelter28View;
+        Shelter28State shelter28State=new Shelter28State(),shelter28Own;          // own: a guest's saved state, kept aside
+        readonly List<Shelter28Task> shelter28Tasks=new List<Shelter28Task>();
+        int shelter28PerLog=1,shelter28Version,shelter28Shown=-1;
+        bool shelter28Sited,shelter28Near,shelter28Told;
+
+        // What this player is doing.
+        Shelter28Job shelter28Doing;
+        float shelter28Pace=1,shelter28Clock,shelter28Since=9,shelter28Mark;
+        int shelter28Hits,shelter28Struck,shelter28Stroke,shelter28Side,shelter28Task28=-1,shelter28Seat=-1,shelter28Carry=-1;
+        bool shelter28Redo,shelter28Held;
+        Solid8Shape shelter28Aim;float shelter28Points;int shelter28Combo;
+        string shelter28Prompt="",shelter28Goal="";
+
+        // What the checks read.
+        internal Shelter28State Shelter28Now=>shelter28State;
+        internal Shelter28Site Shelter28Place=>shelter28Site;
+        internal Shelter28View Shelter28Model=>shelter28View;
+        internal bool Shelter28On=>shelter28View!=null;
+        internal IReadOnlyList<Shelter28Task> Shelter28Work=>shelter28Tasks;
+        internal int Shelter28Next=>Shelter28NextTask();
+        internal bool Shelter28Built=>shelter28View!=null&&Shelter28NextTask()<0;
+        internal string Shelter28Prompt=>shelter28Prompt;
+        internal float Shelter28Swinging=>shelter28Mark;
+        internal string Shelter28Doings=>shelter28Doing.ToString();
+        internal int Shelter28Carrying=>shelter28Carry;
+        internal float Shelter28Notched=>shelter28Points;
+        internal bool Shelter28Hands=>shelter28View!=null&&shelter28Near&&walking&&(shelter28State.axe||shelter28Carry>=0||shelter28Doing!=Shelter28Job.None);
+
+        // ------------------------------------------------------------ start, load, save
+        void Shelter28Start(){
+            shelter28Sited=false;shelter28Doing=Shelter28Job.None;shelter28Carry=-1;shelter28Pace=1;
+            shelter28State=new Shelter28State();shelter28Own=null;
+        }
+        void Shelter28Load(){
+            var text=coop16ServerOn?null:U4Save.Get(Shelter28Key);
+            if(text!=null)try{
+                var read=JsonUtility.FromJson<Shelter28State>(text);
+                if(read?.placed!=null)shelter28State=read;
+            }catch(ArgumentException e){Debug.LogWarning("AMHERST shelter28 save unreadable: "+e.Message);}
+            foreach(var log in shelter28State.logs)log.by=-1;           // whoever carried it has put it down
+            foreach(var stump in shelter28State.stumps.ToArray())if(!stump.cut)Shelter28Apply(4,0,stump.x,stump.z,0);   // left lying: it is logs now
+            Shelter28Setup();
+        }
+        void Shelter28Save(){
+            if(coop16ServerOn||shelter28View==null||coop16Client)return;
+            // A log being carried is saved where the player stands.
+            var carried=Shelter28FindLog(shelter28Carry);
+            if(carried!=null){carried.x=player.x;carried.z=player.y;}
+            U4Save.Set(Shelter28Key,JsonUtility.ToJson(shelter28State));
+        }
+        // Builds the shelter as soon as there is a model for it (the probe brings its own, late).
+        void Shelter28Setup(){
+            if(shelter28View!=null)return;
+            shelter28Kit=Shelter28Kit.Load();
+            if(shelter28Kit==null){
+                if(!shelter28Told){shelter28Told=true;Debug.Log("AMHERST shelter28: no model in Resources/Shelter28; the woods stay as they are");}
+                return;
+            }
+            shelter28Site=Shelter28Site.Find(data);shelter28Sited=true;
+            shelter28View=new Shelter28View(shelter28Kit,shelter28Site,p=>data.Height(p));
+            Shelter28Plan();
+            Shelter28Props();
+            int gone=town.Shelter28ClearAll(Shelter28Gone);
+            shelter28Version++;
+            Debug.Log(FormattableString.Invariant($"AMHERST shelter28 ready: {shelter28Kit.parts.Length} parts, {shelter28Tasks.Count} jobs, {shelter28PerLog} boards a log, floor {shelter28Site.origin.y:F2} (front {shelter28Site.frontGround:F2}, back {shelter28Site.backGround:F2}), {gone} trees cleared"));
+        }
+        // Parts that are not good are placed in jobs of a few: stage by stage, one kind at a time.
+        void Shelter28Plan(){
+            shelter28Tasks.Clear();
+            int wood=0;
+            for(int stage=1;stage<=5;stage++){
+                var kinds=new List<string>();
+                foreach(var p in shelter28Kit.parts)if(p.stage==stage&&!p.Good&&!kinds.Contains(p.kind))kinds.Add(p.kind);
+                foreach(var kind in kinds){
+                    var all=new List<int>();
+                    for(int i=0;i<shelter28Kit.parts.Length;i++){var p=shelter28Kit.parts[i];if(p.stage==stage&&!p.Good&&p.kind==kind){all.Add(i);wood+=p.wood;}}
+                    int size=(all.Count+Shelter28Group-1)/Shelter28Group;
+                    for(int at=0;at<all.Count;at+=size){
+                        var task=new Shelter28Task{stage=stage,kind=kind};
+                        for(int i=at;i<Mathf.Min(all.Count,at+size);i++){task.parts.Add(all[i]);task.wood+=shelter28Kit.parts[all[i]].wood;}
+                        shelter28Tasks.Add(task);
+                    }
+                }
+            }
+            shelter28PerLog=Mathf.Max(1,Mathf.CeilToInt(wood/10f));      // five trees, two logs each
+        }
+        bool Shelter28Done(int task){
+            foreach(int i in shelter28Tasks[task].parts)if(!shelter28State.placed.Contains(shelter28Kit.parts[i].name))return false;
+            return true;
+        }
+        int Shelter28NextTask(){
+            for(int t=0;t<shelter28Tasks.Count;t++)if(!Shelter28Done(t))return t;
+            return -1;
+        }
+        // For cells attached later (NeighborhoodHooks.cs).
+        internal bool Shelter28Felling(Vector2 p)=>Shelter28Gone(p);
+        // Trees that are not there: inside the footprint and 1.5 m round it, and every one that was felled.
+        bool Shelter28Gone(Vector2 p){
+            if(!shelter28Sited)return false;
+            if(shelter28Site.Inside(p,1.5f))return true;
+            foreach(var s in shelter28State.stumps)if(Mathf.Abs(s.x-p.x)<.05f&&Mathf.Abs(-s.z-p.y)<.05f)return true;
+            return false;
+        }
+
+        // ------------------------------------------------------------ where things stand
+        Vector2 Shelter28AxeSpot=>shelter28Site.Map(-Shelter28Site.Half-1.3f,1.2f);
+        Vector2 Shelter28Horse=>shelter28Site.Map(Shelter28Site.Half+1.4f,1.2f);
+        static readonly float[] shelter28Seats={-2.3f,-.8f,.8f,2.3f};
+        Vector2 Shelter28SeatMap(int i)=>shelter28Site.Map(shelter28Seats[i],-Shelter28Site.Deep+.42f);
+        internal Vector2 Shelter28SpotOf(string what)=>what=="axe"?Shelter28AxeSpot:what=="horse"?Shelter28Horse:what=="seat"?Shelter28SeatMap(1):
+            what=="front"?shelter28Site.Map(0,2.2f):shelter28Site.centre;
+
+        // ------------------------------------------------------------ each frame
+        void Shelter28Tick(float dt){
+            if(shelter28View==null){if(shelter28Told)return;Shelter28Setup();return;}
+            float away=(player-shelter28Site.centre).sqrMagnitude;
+            bool near=away<Shelter28Far*Shelter28Far;
+            if(!near){
+                if(shelter28Near){shelter28Near=false;Shelter28Leave();}
+                if(coop16On)Shelter28Net(dt);
+                return;
+            }
+            shelter28Near=true;
+            if(coop16On)Shelter28Net(dt);
+            if(shelter28Shown!=shelter28Version)Shelter28Refresh();
+            shelter28Since+=dt;shelter28Clock+=dt;
+            Shelter28Fall(dt);
+            shelter28Prompt="";
+            if(!shelter28State.found&&walking&&away<22*22){shelter28State.found=true;shelter28Version++;Tell("A shelter, more or less. Someone left an axe in a stump.",6);}
+            if(!walking||Move10Limp){Shelter28Leave();return;}
+            Shelter28Act(dt);
+        }
+        // Away from it, at the wheel or knocked down: nothing stays half done.
+        void Shelter28Leave(){
+            shelter28Doing=Shelter28Job.None;shelter28Pace=1;shelter28Prompt="";shelter28Aim=null;shelter28Seat=-1;
+            if(shelter28Carry>=0)Shelter28Put(player);
+        }
+        bool Shelter28Use()=>I1Tap(Cmd.Interact);
+        // A blow: the pad's punch button, the punch command or a mouse click.
+        bool Shelter28Blow()=>Pad16.Punch||!testing&&(Actions.Tap(Cmd.Punch)||Actions.Tap(Cmd.Primary));
+        bool Shelter28Close(Vector2 at,float reach)=>(player-at).sqrMagnitude<reach*reach;
+        static string Shelter28E(string what)=>Pad16.Text("E")+"   "+what;
+        string Shelter28Hit=>Pad16.UsingPad?Actions.Label(Cmd.Punch,Pad16Hints.Name("X")):Actions.Label(Cmd.Primary,"Click");
+
+        void Shelter28Act(float dt){
+            var s=shelter28State;
+            int next=Shelter28NextTask();
+            shelter28Goal=Shelter28Line(next);
+            switch(shelter28Doing){
+                case Shelter28Job.Saw:Shelter28Saw();return;
+                case Shelter28Job.Hammer:Shelter28Hammer(dt);return;
+                case Shelter28Job.Sit:
+                    shelter28Prompt=Shelter28E("Get up");
+                    if(Shelter28Use()||shelter28Stroke!=0)Shelter28Stand();
+                    return;
+            }
+            // A carried log.
+            if(shelter28Carry>=0){
+                shelter28Pace=.62f;
+                if(Shelter28FindLog(shelter28Carry)==null){shelter28Carry=-1;return;}
+                if(Shelter28Close(Shelter28Horse,2)){
+                    shelter28Prompt=Shelter28E("Saw the log");
+                    if(Shelter28Use()){shelter28Doing=Shelter28Job.Saw;shelter28Stroke=0;shelter28Side=0;}
+                }else{
+                    shelter28Prompt=Shelter28E("Put the log down");
+                    if(Shelter28Use())Shelter28Put(player+Direction(bodyAngle)*.9f);
+                }
+                return;
+            }
+            shelter28Pace=1;
+            // Sit.
+            if(next<0){
+                for(int i=0;i<shelter28Seats.Length;i++)if(Shelter28Close(Shelter28SeatMap(i),1.3f)&&!Shelter28Taken(i)){
+                    shelter28Prompt=Shelter28E("Sit a while");
+                    if(Shelter28Use()){shelter28Doing=Shelter28Job.Sit;shelter28Seat=i;shelter28Clock=0;shelter28Stroke=0;Tell("You built this. Mostly straight.",5);}
+                    return;
+                }
+                return;
+            }
+            // The axe in its stump.
+            if(!s.axe){
+                if(Shelter28Close(Shelter28AxeSpot,1.7f)){
+                    shelter28Prompt=Shelter28E("Take the axe");
+                    if(Shelter28Use())Shelter28Do(1,0,0,0);
+                }
+                return;
+            }
+            // A log on the ground.
+            var lying=Shelter28LogNear(1.4f);
+            if(lying!=null&&Shelter28Use()){shelter28Carry=lying.id;Shelter28Do(3,lying.id,0,0);Shelter28Play(3,walker.position);return;}
+            // Building: a crooked part close by first, then the next one.
+            int bent=lying==null?Shelter28Bent():-1;
+            if(bent>=0){
+                shelter28Prompt=Shelter28E("Straighten the "+Shelter28Name(shelter28Tasks[bent].kind));
+                if(Shelter28Use())Shelter28Begin(bent,true);
+                return;
+            }
+            if(lying==null&&shelter28Site.Inside(player,2.6f)){
+                var task=shelter28Tasks[next];
+                if(s.boards>=task.wood){
+                    shelter28Prompt=Shelter28E("Place the "+Shelter28Name(task.kind)+(task.wood>0?$" ({task.wood} boards)":""));
+                    if(Shelter28Use())Shelter28Begin(next,false);
+                }else shelter28Prompt=$"The {Shelter28Name(task.kind)} wants {task.wood} boards. You have {s.boards}.";
+                if(shelter28Prompt.Length>0&&!Shelter28Trunk())return;
+            }
+            Shelter28Chop();
+            if(lying!=null)shelter28Prompt=Shelter28E("Shoulder the log");
+        }
+        string Shelter28Line(int next){
+            var s=shelter28State;
+            if(next<0)return "";
+            if(!s.axe)return "Find the axe";
+            int need=0;
+            for(int t=0;t<shelter28Tasks.Count;t++)if(!Shelter28Done(t))need+=shelter28Tasks[t].wood;
+            string[] stage={"","floor and steps","posts and beams","roof","half walls","benches and sign"};
+            return $"Shelter: {stage[Mathf.Clamp(shelter28Tasks[next].stage,0,5)]}.  Boards {s.boards} of {need}, logs lying {s.logs.Count}.";
+        }
+        internal static string Shelter28Name(string kind)=>kind switch{
+            "stone"=>"stones","joist"=>"joists","floor"=>"floor planks","postf"=>"front posts","postb"=>"back posts","beam"=>"beams",
+            "brace"=>"braces","rafter"=>"rafters","roof"=>"roof boards","fascia"=>"fascia","siding"=>"wall boards","bench"=>"bench",
+            "rail"=>"foot rail","step"=>"steps","sign"=>"sign",_=>kind};
+
+        // ------------------------------------------------------------ felling
+        bool Shelter28Trunk()=>town.Shelter28Nearest(player,1.3f,out var tree)&&(tree.c-shelter28Site.centre).sqrMagnitude<Shelter28Woods*Shelter28Woods;
+        void Shelter28Chop(){
+            var lying=Shelter28Lying(1.7f);
+            town.Shelter28Nearest(player,1.3f,out var tree);
+            bool far=tree!=null&&(tree.c-shelter28Site.centre).sqrMagnitude>Shelter28Woods*Shelter28Woods;
+            if(lying!=null)shelter28Prompt=Shelter28Hit+"   Cut into logs";
+            else if(tree!=null&&!far)shelter28Prompt=Shelter28Hit+"   Chop"+(shelter28Aim!=null&&(shelter28Aim.c-tree.c).sqrMagnitude<.01f?$"  ({Mathf.Min(Shelter28Blows,(int)shelter28Points)}/{Shelter28Blows})":"");
+            if(!Shelter28Blow()||shelter28Since<Shelter28Swing)return;
+            float gap=shelter28Since;
+            shelter28Since=0;
+            if(lying!=null){
+                Shelter28Face(new Vector2(lying.x,-lying.z));
+                Shelter28Play(0,walker.position);
+                if(++shelter28Combo>=2){shelter28Combo=0;Shelter28Do(4,0,lying.x,lying.z);}
+                return;
+            }
+            if(tree==null)return;
+            if(Shelter28Standing>=2){Tell("One falling tree at a time is plenty. Two is the limit.",3);return;}
+            if(far){Tell("That one is too far from the shelter to be any of your business.",3);return;}
+            Shelter28Face(tree.c);
+            Shelter28Play(0,walker.position);
+            if(shelter28Aim==null||(shelter28Aim.c-tree.c).sqrMagnitude>.01f){shelter28Aim=tree;shelter28Points=0;gap=9;}
+            bool rhythm=gap>=Shelter28Rhythm0&&gap<=Shelter28Rhythm1;
+            shelter28Points+=rhythm?2:1;
+            Shelter28Notch(tree,shelter28Points/Shelter28Blows);
+            if(shelter28Points<Shelter28Blows)return;
+            var away=(tree.c-player).normalized;
+            shelter28Aim=null;shelter28Points=0;
+            Shelter28Do(2,Mathf.Atan2(away.x,away.y),tree.pose.m03,tree.pose.m23);
+        }
+        void Shelter28Face(Vector2 at){
+            var d=at-player;
+            if(d.sqrMagnitude>.01f)bodyAngle=Heading(d);
+        }
+
+        // ------------------------------------------------------------ logs and boards
+        Shelter28Log Shelter28FindLog(int id){
+            if(id<0)return null;
+            foreach(var log in shelter28State.logs)if(log.id==id)return log;
+            return null;
+        }
+        Shelter28Log Shelter28LogNear(float reach){
+            Shelter28Log best=null;float least=reach*reach;
+            foreach(var log in shelter28State.logs){
+                if(log.by>=0)continue;
+                float d=(new Vector2(log.x,log.z)-player).sqrMagnitude;
+                if(d<least){least=d;best=log;}
+            }
+            return best;
+        }
+        void Shelter28Put(Vector2 at){
+            int id=shelter28Carry;shelter28Carry=-1;shelter28Pace=1;
+            Shelter28Do(5,id,at.x,at.y);
+            Shelter28Play(3,walker.position);
+        }
+        void Shelter28Saw(){
+            var horse=Shelter28Horse;
+            Shelter28Face(horse);
+            shelter28Pace=0;
+            shelter28Prompt=(Pad16.UsingPad?"Left stick left, right":Actions.Label(Cmd.Left,"A")+" , "+Actions.Label(Cmd.Right,"D"))+
+                $"   Saw  ({shelter28Stroke}/{Shelter28Strokes})      "+Shelter28E("Stop");
+            if(Shelter28Use()||!Shelter28Close(horse,2.6f)){shelter28Doing=Shelter28Job.None;return;}
+        }
+        // Each pull the other way is a stroke.
+        void Shelter28Pull(float turn){
+            if(Mathf.Abs(turn)<.5f)return;
+            int side=turn>0?1:-1;
+            if(side==shelter28Side)return;
+            shelter28Side=side;shelter28Stroke++;
+            Shelter28Play(1,walker.position);
+            if(shelter28Stroke<Shelter28Strokes)return;
+            int id=shelter28Carry;
+            shelter28Carry=-1;shelter28Pace=1;shelter28Doing=Shelter28Job.None;
+            Shelter28Do(6,id,0,0);
+            Tell($"{shelter28PerLog} boards. Roughly the same length.",3);
+        }
+
+        // ------------------------------------------------------------ building
+        int Shelter28Bent(){
+            for(int t=0;t<shelter28Tasks.Count;t++){
+                if(!Shelter28Done(t))continue;
+                foreach(int i in shelter28Tasks[t].parts){
+                    if(!shelter28State.crooked.Contains(shelter28Kit.parts[i].name))continue;
+                    var w=shelter28View.root.transform.TransformPoint(shelter28View.Box(i).center);
+                    if(Shelter28Close(new Vector2(w.x,-w.z),1.6f))return t;
+                }
+            }
+            return -1;
+        }
+        void Shelter28Begin(int task,bool redo){
+            shelter28Doing=Shelter28Job.Hammer;shelter28Task28=task;shelter28Redo=redo;
+            shelter28Hits=shelter28Struck=0;shelter28Clock=0;shelter28Since=0;
+            if(!redo)Shelter28Play(3,walker.position);
+        }
+        void Shelter28Hammer(float dt){
+            shelter28Pace=0;
+            var task=shelter28Tasks[shelter28Task28];
+            // The mark swings from end to end and back; the middle is the nail.
+            shelter28Mark=Mathf.PingPong(shelter28Clock/Shelter28Sweep,1);
+            var at=shelter28View.root.transform.TransformPoint(shelter28View.Box(task.parts[0]).center);
+            Shelter28Face(new Vector2(at.x,-at.z));
+            shelter28Prompt=Shelter28Hit+$"   Drive the nail  ({shelter28Struck+1}/3)      "+Shelter28E("Stop");
+            if(Shelter28Use()||!shelter28Site.Inside(player,3.5f)){shelter28Doing=Shelter28Job.None;return;}
+            if(!Shelter28Blow()||shelter28Since<Shelter28Swing)return;
+            shelter28Since=0;shelter28Struck++;
+            bool good=Mathf.Abs(shelter28Mark-.5f)<=Shelter28Zone;
+            if(good)shelter28Hits++;
+            Shelter28Play(good?2:4,walker.position);
+            if(shelter28Struck<3)return;
+            shelter28Doing=Shelter28Job.None;
+            bool bent=shelter28Hits<3;
+            Shelter28Do(shelter28Redo?8:7,shelter28Task28,bent?1:0,0);
+            Tell(bent?"It will hold. It is not straight.":"Straight. Nobody will know it was you.",3);
+        }
+
+        // ------------------------------------------------------------ what changes the state
+        // 1 take the axe, 2 fell (a: direction), 3 shoulder log a, 4 cut the lying trunk at x,z, 5 put log a down,
+        // 6 saw log a, 7 place job a (b: crooked), 8 nail job a again.
+        void Shelter28Do(int what,float a,float b,float c){
+            if(coop16On&&coop16Client){Shelter28Ask(what,a,b,c);return;}
+            Shelter28Apply(what,a,b,c,0);
+        }
+        void Shelter28Apply(int what,float a,float b,float c,int who){
+            var s=shelter28State;
+            int id=(int)a;
+            switch(what){
+                case 1:s.axe=true;Shelter28Play(3,walker.position);Tell("One axe. No instructions.",3);break;
+                case 2:
+                    if(Shelter28Gone(new Vector2(b,-c))||(new Vector2(b,-c)-shelter28Site.centre).sqrMagnitude>Shelter28Woods*Shelter28Woods)return;
+                    s.stumps.Add(new Shelter28Stump{x=b,z=c,dir=a});
+                    break;
+                case 3:{var log=Shelter28FindLog(id);if(log==null||log.by>=0&&log.by!=who)return;log.by=who;break;}
+                case 4:{
+                    var stump=s.stumps.Find(q=>!q.cut&&Mathf.Abs(q.x-b)<.05f&&Mathf.Abs(q.z-c)<.05f);
+                    if(stump==null)return;
+                    stump.cut=true;
+                    var dir=new Vector2(Mathf.Sin(stump.dir),Mathf.Cos(stump.dir));
+                    var foot=new Vector2(stump.x,-stump.z);
+                    for(int k=0;k<2;k++){
+                        var p=foot+dir*(2.2f+2.6f*k);
+                        s.logs.Add(new Shelter28Log{id=s.nextLog++,by=-1,x=p.x,z=p.y,yaw=stump.dir*Mathf.Rad2Deg});
+                    }
+                    break;
+                }
+                case 5:{var log=Shelter28FindLog(id);if(log==null)return;log.by=-1;log.x=b;log.z=c;break;}
+                case 6:{int n=s.logs.RemoveAll(q=>q.id==id);if(n==0)return;s.boards+=shelter28PerLog;break;}
+                case 7:case 8:{
+                    if(id<0||id>=shelter28Tasks.Count)return;
+                    var task=shelter28Tasks[id];
+                    bool placed=Shelter28Done(id);
+                    if(what==7){
+                        if(placed||s.boards<task.wood)return;
+                        s.boards-=task.wood;
+                        foreach(int i in task.parts)if(!s.placed.Contains(shelter28Kit.parts[i].name))s.placed.Add(shelter28Kit.parts[i].name);
+                    }else if(!placed)return;
+                    foreach(int i in task.parts){
+                        s.crooked.Remove(shelter28Kit.parts[i].name);
+                        if(b>0)s.crooked.Add(shelter28Kit.parts[i].name);
+                    }
+                    break;
+                }
+            }
+            shelter28Version++;
+        }
+
+        // Makes the scene match the state: parts, stumps, logs, boards, and the pay once it is whole.
+        void Shelter28Refresh(){
+            bool first=shelter28Shown<0;
+            shelter28Shown=shelter28Version;
+            var s=shelter28State;
+            for(int i=0;i<shelter28Kit.parts.Length;i++){
+                var p=shelter28Kit.parts[i];
+                bool placed=s.placed.Contains(p.name);
+                int shown=p.Good||placed?2:p.state=="missing"?0:1;
+                shelter28View.Show(i,shown,s.crooked.Contains(p.name));
+            }
+            int next=Shelter28NextTask();
+            shelter28View.Far(next<0);
+            shelter28View.Outline(next,next<0?null:shelter28Tasks[next].parts);
+            Shelter28Stumps(first);
+            Shelter28Things();
+            // A guest's wallet is their own: they are paid once, like the host.
+            if(next<0&&!Shelter28PaidHere&&shelter28Tasks.Count>0){
+                Shelter28PaidHere=true;
+                if(!coop16Client)s.paid=true;
+                StreetPay(Shelter28Pay,"Shelter repaired");
+                Tell("The shelter is whole. The town found $"+Shelter28Pay+" in a drawer. Sit down.",7);
+                Shelter28Play(5,walker.position);
+                Save();
+            }
+        }
+        bool Shelter28PaidHere{
+            get=>coop16Client?U4Save.Get(Shelter28Key+".paid")!=null:shelter28State.paid;
+            set{if(coop16Client&&value)U4Save.Set(Shelter28Key+".paid","1");}
+        }
+
+        // ------------------------------------------------------------ on foot
+        float Shelter28Lift(Vector2 p){
+            if(shelter28View==null||(p-shelter28Site.centre).sqrMagnitude>36)return 0;
+            var l=shelter28Site.Local(p);
+            float top=shelter28Site.origin.y;
+            bool onFloor=Mathf.Abs(l.x)<=Shelter28Site.Half&&l.z<=0&&l.z>=-Shelter28Site.Deep;
+            if(!onFloor){
+                if(Mathf.Abs(l.x)>Shelter28Site.StepHalf||l.z<=0||l.z>=Shelter28Site.StepOut)return 0;
+                top-=l.z<Shelter28Site.StepOut*.5f?.15f:.3f;
+            }
+            return Mathf.Max(0,top-data.Height(p));
+        }
+        // Posts and half walls that are there stop a walker.
+        bool Shelter28Blocked(Vector2 from,Vector2 to){
+            if(shelter28View==null||(to-shelter28Site.centre).sqrMagnitude>36)return false;
+            var a=shelter28Site.Local(from);var b=shelter28Site.Local(to);
+            for(int i=0;i<shelter28Kit.parts.Length;i++){
+                var kind=shelter28Kit.parts[i].kind;
+                if(kind!="siding"&&kind!="postf"&&kind!="postb")continue;
+                if(!shelter28View.Done(i).activeSelf&&!(shelter28View.Old(i)&&shelter28View.Old(i).activeSelf))continue;
+                var box=shelter28View.Box(i);
+                if(box.min.y>1.3f)continue;
+                bool In(Vector3 q)=>Mathf.Abs(q.x-box.center.x)<box.extents.x+.2f&&Mathf.Abs(q.z-box.center.z)<box.extents.z+.2f;
+                if(In(b)&&!In(a))return true;
+            }
+            return false;
+        }
+        void Shelter28Knock(){
+            if(Move10Limp||m10State!=M10.Ground)return;
+            m10State=M10.Stagger;m10Time=0;m10Length=1.7f;m10Impact=1;m10Vel*=.2f;
+            Tell("Timber. That was the other side of you.",3);
+        }
+
+        // ------------------------------------------------------------ input
+        void Shelter28Input(ref float gas,ref float turn,ref bool run){
+            if(shelter28View==null||!shelter28Near||!walking)return;
+            switch(shelter28Doing){
+                case Shelter28Job.Saw:Shelter28Pull(turn);gas=turn=0;run=false;break;
+                case Shelter28Job.Hammer:gas=turn=0;run=false;break;
+                case Shelter28Job.Sit:shelter28Stroke=Mathf.Abs(gas)+Mathf.Abs(turn)>.5f&&shelter28Clock>.5f?1:0;gas=turn=0;run=false;break;
+                default:if(shelter28Carry>=0)run=false;break;
+            }
+        }
+        void Shelter28Stand(){
+            shelter28Doing=Shelter28Job.None;shelter28Seat=-1;
+        }
+        bool Shelter28Taken(int seat){
+            if(folkReady){
+                var at=Shelter28SeatMap(seat);
+                foreach(var f in folks)if(f.alive&&(f.map-at).sqrMagnitude<.3f)return true;
+            }
+            return false;
+        }
+        // Townspeople sit in it once it is whole (StreetLife.cs, with the benches).
+        void Shelter28Sitters(bool all){
+            if(!Shelter28Built||(player-shelter28Site.centre).sqrMagnitude>75*75||Valley.Weather==2||Valley.Night>.5f)return;
+            for(int i=0;i<shelter28Seats.Length;i+=2){
+                var p=Shelter28SeatMap(i);
+                if(Shelter28Taken(i)||(p-player).sqrMagnitude<2.5f*2.5f||!all&&Valley.Visible(data.World(p,1),1.5f))continue;
+                var forward=shelter28Site.turn*Vector3.forward;
+                var face=new Vector2(forward.x,-forward.z);
+                int slot=StreetNewAt(p,Heading(face));
+                if(slot<0)return;
+                var f=folks[slot];
+                f.state=FolkState.Sitting;f.act=Doing.Sit;f.lift=shelter28Site.origin.y-data.Height(p);f.clock=1e6f;f.face=p+face;
+                f.wear&=~((1<<(int)StreetKit.Item.Umbrella)|(1<<(int)StreetKit.Item.Hood));
+            }
+        }
+
+        void Shelter28Reset(){
+            if(shelter28View==null)return;
+            shelter28Doing=Shelter28Job.None;shelter28Prompt="";shelter28Aim=null;shelter28Seat=-1;
+            if(shelter28Carry>=0){var log=Shelter28FindLog(shelter28Carry);shelter28Carry=-1;shelter28Pace=1;if(log!=null)Shelter28Do(5,log.id,log.x,log.z);}
+        }
+        void Shelter28Dispose(){
+            Shelter28Unshow();
+            shelter28View?.Release();shelter28View=null;shelter28Sited=false;shelter28Shown=-1;shelter28Told=false;
+        }
+    }
+}

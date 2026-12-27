@@ -33,6 +33,7 @@ namespace Amherst
             if(host==null||block==null||block.tile==null)return;
             long t13=Load13.Begin();
             if(!Valley.Failed(Valley.Sys.Night))try{NightBlockAttached(block);}catch(Exception e){Fault(Valley.Sys.Night,e);}Load13.End(Load13.Night,t13);t13=Load13.Begin();
+            Shelter28Clear(block,host.Shelter28Felling);     // trees felled for the woods shelter stay felled
             var cell=new Valley.Cell(block.tile.cell,block.bounds,block.tile);
             host.CellAttachedHooks(in cell);Load13.End(Load13.CellHooks,t13);
         }
