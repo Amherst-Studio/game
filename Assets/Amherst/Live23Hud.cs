@@ -16,7 +16,7 @@ namespace Amherst
             readonly Label[] rows=new Label[6],names=new Label[2];
             Label place,lap,gap,go,who,said;
             bool missing;
-            int cardStamp=-1,resultStamp=-1,subStamp=-1,placeStamp=int.MinValue,lapStamp=-1,gapStamp=int.MinValue,lit=-1;
+            int cardStamp=-1,resultStamp=-1,subStamp=-1,placeStamp=int.MinValue,lapStamp=-1,gapStamp=int.MinValue,lit=-1,keyStamp=-1;
             public Live23Hud(Homecoming game,Live23 owner){g=game;e=owner;}
 
             bool Open(){
@@ -67,6 +67,16 @@ namespace Amherst
                     L("card-car").text="< >  "+(e.Choice==0?"Your own car":Rally21.Cars[e.Choice-1].name+", on loan");
                     L("card-best").text=e.Record>0?"Your best lap "+Rally21Hud.Time(e.Record):"No lap timed yet";
                 }
+                // The keys as the player has them now: rebound ones, or the pad's.
+                int keys=Actions.Revision*2+(Pad16.UsingPad?1:0);
+                if(keyStamp!=keys){
+                    keyStamp=keys;
+                    L("card-keys").text=Pad16.UsingPad?"D-pad left car    right mode    Left stick click take part":
+                        Actions.Label(Cmd.SignalLeft,"Comma")+": car    "+Actions.Label(Cmd.SignalRight,"Period")+": race or timed    "+Actions.Label(Cmd.Interact,"E")+": take part";
+                    L("hint").text=Pad16.UsingPad?"LB wheel: Recover or Leave race":
+                        Actions.Label(Cmd.Recover,"R")+" back on course      "+Actions.Label(Cmd.LeaveRace,"9")+" leave the race";
+                }
+                Show(L("hint"),e.Now==Live23.State.Count);
                 Show(lampRow,e.Now==Live23.State.Count);
                 if(e.Now==Live23.State.Count&&lit!=e.Lamps){
                     lit=e.Lamps;
