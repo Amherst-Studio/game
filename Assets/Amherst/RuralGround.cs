@@ -82,6 +82,8 @@ namespace Amherst {
             }
             Debug.Log($"AMHERST rural: {fields.Count} field cells, {data.dirt.Length} loose roads, {data.adjustments.Length} grade corrections");
         }
+        // A gravel lane of the lake: the same loose surface as the town's dirt roads.
+        internal void Lake27Loose(int road)=>dirt[road]=true;
         internal byte[] Fields(Vector2Int cell)=>fields.TryGetValue(cell,out var page)?page:null;
         // OSM park ring containing (-9219,5472) in src/map.json, in decimetres.
         // Its enclosing river used to paint over woodland and meadow alike.

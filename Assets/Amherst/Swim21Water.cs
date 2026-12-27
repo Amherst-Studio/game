@@ -61,6 +61,7 @@ namespace Amherst
         // A water surface above the ground at p, and its height.
         internal bool Swim21Surface(Vector2 p,out float level){
             float bed=Data.Height(p);
+            if(p.y<Lake27Data.Seam){level=0;return Data.lake27!=null&&Data.lake27.Water(p,out level)&&level>bed;}
             if(Swim21River(p,out level)&&level>bed)return true;
             if(Data.lakes.Nearby(WorldData.Cell(p)))
                 return Data.lakes.Distance(p)>0&&Data.lakes.Swim21Level(p,out level)&&level>bed;

@@ -34,7 +34,7 @@ namespace Amherst {
             var tile=block.tile;
             var local=p-WorldData.Origin(cell);
             Color32 c=tile.At(p);
-            if(c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f)return false;
+            if(c.b>c.r*1.65f||RiverOpening(p)||Data.lakes.Nearby(cell)&&Data.lakes.Distance(p)>-.6f||Data.lake27!=null&&Data.lake27.Bare(p))return false;
             if(YardPaved(tile,p,local,margin,road)||YardHouse(p,margin+.02f))return false;
             foreach(var t in nearTrunks)if((t.p-p).sqrMagnitude<t.girth*t.girth)return false;
             // Never within a road's width, whatever the page paints there.

@@ -182,6 +182,8 @@ namespace Amherst
             if(precise){
                 if(town.OnSand(map))return Valley.Ground.Sand;
                 if(data.lakes.Nearby(tile.cell)&&data.lakes.Distance(map)>0)return Valley.Ground.Water;
+                if(data.lake27!=null&&data.lake27.Water(map,out float lake27Level)&&lake27Level>data.Height(map))return Valley.Ground.Water;
+                if(data.lake27!=null&&data.lake27.Cover(map)==4)return Valley.Ground.Sand;
                 var road=data.Nearest(tile,map);
                 if(road.distance<=road.width)return Valley.Ground.Asphalt;
             }

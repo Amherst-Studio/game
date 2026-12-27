@@ -99,8 +99,11 @@ namespace Amherst {
         }
         Stand PlantStand(Vector2Int cell,Crown[] scratch,int[] sizes){
             int i=cell.x+72,j=cell.y+59;
-            if((uint)i>=218||(uint)j>=150)return null;
-            int start=8+288*(i+218*j),count=0;
+            // The lake's cells north of the atlas bring a page of the same kind.
+            var page=Data.lake27?.Woods(cell);
+            if(page==null&&((uint)i>=218||(uint)j>=150))return null;
+            int start=page!=null?0:8+288*(i+218*j),count=0,mark=page!=null?288*(i+218*(150-j)):0;
+            var woodland=page??this.woodland;
             var origin=WorldData.Origin(cell);
             bool shore=Data.lakes.Nearby(cell);
             float lo=float.PositiveInfinity,hi=float.NegativeInfinity;
@@ -112,7 +115,7 @@ namespace Amherst {
                 if(shore&&Data.lakes.Distance(spot)>-1.7f)continue;
                 if(spot.x> -373&&spot.x< -10&&spot.y< -2810&&spot.y> -3141&&Data.controls.WaterDepth(spot)>-1.2f)continue;
                 var p=Data.World(spot);
-                var hash=CrownHash(at);
+                var hash=CrownHash(at+mark);
                 bool pine=(h&128)!=0;
                 int type=WoodlandProfile(i*12+s%12,j*12+s/12,pine);
                 float az=((hash>>8)&255)*.0245436926f;
