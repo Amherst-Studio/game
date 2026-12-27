@@ -16,7 +16,7 @@ namespace Amherst
 
         int coop16Subject;                                 // whose answers the engine is getting
         readonly int[] coop16Carrier=new int[A13.Book.MaxActors];
-        int coop16Talker=-1,coop16TalkActor=-1,coop16Shooter=-1;float coop16ShotHeading,coop16ShotWidth;
+        int coop16Talker=-1,coop16TalkActor=-1,coop16Shooter=-1,coop28Answerer;float coop16ShotHeading,coop16ShotWidth;
         readonly Coop16Track[] coop16ActorTracks=new Coop16Track[A13.Book.MaxActors];
         readonly int[] coop16ActorFlags=new int[A13.Book.MaxActors];
         readonly float[] coop16ActorSpeed=new float[A13.Book.MaxActors];
@@ -119,6 +119,8 @@ namespace Amherst
                 case A13.Is.Near:case A13.Is.Talk:far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;break;
                 case A13.Is.Photo:if(c.Actor>=0){far=Mathf.Max(far,Coop16ToActor(who,id,c.Actor));placed=true;}break;
             }
+            // "Drive and it is lost": judged on somebody who is walking, not on the other one in their car.
+            foreach(var c in step.Fail)if(c.Is==A13.Is.Foot&&c.Not&&who.walking)score+=20000;
             // Places: the nearest of whatever the step has marked on the map.
             float mark=float.MaxValue;
             for(int i=0;i<missions13.MarkerCount;i++){
@@ -135,8 +137,12 @@ namespace Amherst
             if(!coop16On||coop16Client)return;
             var w=e.In;
             if(w.Answer>=0&&e.Question!=null&&w.Answer<e.Question.Options.Length){
-                var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,(coop16ServerOn&&coop16ServerStarter>0?coop16Guests[coop16ServerStarter].name:coop16MyName)+" chose: "+e.Option(w.Answer));Coop16Send(o);
+                int by=coop16ServerOn?coop16ServerStarter:coop28Answerer;
+                string line=(by>0?coop16Guests[by].name:coop16MyName)+" chose: "+e.Option(w.Answer);
+                var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);Coop16Send(o);
+                if(by>0&&!coop16ServerOn)Missions13Sign(line);
             }
+            coop28Answerer=0;
             if(w.Shot){coop16Shooter=0;coop16ShotHeading=w.ShotHeading;coop16ShotWidth=w.ShotWidth;}
             if(w.Talk>=0){coop16Talker=0;coop16TalkActor=w.Talk;}
             if(e.State!=A13.State.Running){coop16Subject=0;coop16Talker=coop16Shooter=-1;return;}
@@ -391,6 +397,10 @@ namespace Amherst
             var w=Coop16Begin16(C16Act);w.Byte(what);w.Byte(which);Coop16Send(w);
             return true;
         }
+        // A line of the host's on one guest's screen (the message that says who chose what).
+        void Coop28Sign(int to,string line){
+            var o=Coop16Begin16(C16Event);o.Byte(C16Answered);Coop16Text(o,line);coop16.Send(to,o.Data,o.Length,true);
+        }
         void Coop16HearAct(int from,Net16Reader r){
             if(missions13==null)return;
             int what=r.Byte();
@@ -407,7 +417,8 @@ namespace Amherst
                 }break;
                 case C16Begin:{
                     int i=r.Byte();
-                    if(r.Ok&&i<missions13Book.Activities.Length&&missions13.State==A13.State.Idle){
+                    if(r.Ok&&i<missions13Book.Activities.Length&&missions13.State==A13.State.Idle&&!missions13.CanStart(i))Coop28Sign(from,"Not just now");
+                    else if(r.Ok&&i<missions13Book.Activities.Length&&missions13.State==A13.State.Idle){
                         Coop16Say(g.name+" started "+missions13Book.Activities[i].Texts[missions13Book.Activities[i].Title]);
                         if(Missions13Begin(i)&&coop16ServerOn){
                             coop16ServerStarter=from;
@@ -415,13 +426,16 @@ namespace Amherst
                         }
                     }
                 }break;
-                // A server has no host to answer: whoever started it does, or anybody once they have gone.
+                // A guest may answer as the host may. On a server, whoever started it does, or anybody once they have gone.
                 case C16Answer:{
                     int n=r.Byte();
-                    if(r.Ok&&coop16ServerOn&&(coop16ServerStarter<0||coop16ServerStarter==from)&&missions13.Question!=null&&n<missions13.Question.Options.Length)coop16ServerAnswer=n;
+                    if(!r.Ok||missions13.Question==null||n>=missions13.Question.Options.Length)break;
+                    if(!coop16ServerOn){missions13.In.Answer=n;coop28Answerer=from;}
+                    else if(coop16ServerStarter<0||coop16ServerStarter==from)coop16ServerAnswer=n;
                 }break;
                 case C16Retry:Missions13Retry();break;
-                case C16Quit:if(missions13.State==A13.State.Stopped){missions13.Quit();Missions13Drain();}break;
+                // From the pause menu while it runs, or from the card after it was lost.
+                case C16Quit:if(missions13.State!=A13.State.Idle){missions13.Quit();Missions13Drain();}break;
                 default:r.Ok=false;break;
             }
         }
