@@ -123,16 +123,16 @@ namespace Amherst {
             bendLeafUpload=null;
             bendLeafRuns=null;
         }
+        // Seventeen meshes, one kept object each. args: what DrawSkyline still hands to the others it calls.
+        Shown18 bendShown;
         void DrawBendLeaves(Vector3 eye,RenderParams args){
             if((strollMask&6)==0)return;
-            args.material=walls;
-            args.receiveShadows=true;
+            if(!bendShown)bendShown=Shown18.New("Bend leaves",transform);
             foreach(var band in bendLeaves){
                 // A blade spanning x=720 is drawn only over two live cells.
-                if((strollMask&band.mask)!=band.mask)continue;
-                var bounds=band.mesh.bounds;
-                if(bounds.SqrDistance(eye)>92*92||!GeometryUtility.TestPlanesAABB(planes,bounds))continue;
-                Graphics.RenderMesh(args,band.mesh,0,Matrix4x4.identity);
+                bool shown=(strollMask&band.mask)==band.mask;
+                if(shown){var bounds=band.mesh.bounds;shown=bounds.SqrDistance(eye)<=92*92&&GeometryUtility.TestPlanesAABB(planes,bounds);}
+                bendShown.Put(shown?band.mesh:null,walls,Matrix4x4.identity,0,UnityEngine.Rendering.ShadowCastingMode.Off);
             }
         }
     }
