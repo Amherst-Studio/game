@@ -123,6 +123,8 @@ namespace Amherst
                 yield return Picture22(hour<10?"ten-to":"on-hour");
             }
             yield return Visit22(centre,1,11);
+            // The old fixed place is inside a wall since the streets have their real widths.
+            if (ProbePavement22(centre,out var walk22,out _)) { centre=walk22; yield return Visit22(centre,1,11); }
             int before=folkAlive;
             yield return Visit22(centre,1,12.25f);
             int lunch=folkAlive;

@@ -128,6 +128,11 @@ namespace Amherst
             return normal;
         }
 
+        bool RunnerOut22()
+        {
+            foreach (var f in folks) if (f.alive && f.jogger && (f.wear & Worker22) == 0) return true;
+            return false;
+        }
         bool RoutineCompany22(Folk f)
         {
             using var sample = Measure22();
@@ -152,10 +157,11 @@ namespace Amherst
                 // StreetLife meetings, phones and seats.
                 return roll < .32f;
             }
-            if (t.Exercise && roll < .19f)
+            // A quiet morning still has its runner: without one yet, the next few people are likelier to be it.
+            if (t.Exercise && roll < (RunnerOut22() ? .19f : .5f))
             {
                 f.jogger = true;
-                f.speed = 2.55f + roll * 3.1f;
+                f.speed = 2.55f + Mathf.Min(roll,.19f) * 3.1f;
                 f.wear = 0;
                 return true;
             }
