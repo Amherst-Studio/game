@@ -305,6 +305,7 @@ namespace Amherst
             public MeshCollider contact;
             public readonly Dictionary<int,List<Matrix4x4>> elements=new Dictionary<int,List<Matrix4x4>>();
             internal Dictionary<int,Solid18.Part> solid18;   // the kinds that stand as objects (issue 118)
+            internal Solid18.Part wayside18;                 // poles, lamps and wires (Wayside.cs)
             // Allocated only on tiles carrying explicit parked paint.
             public List<(int type,Matrix4x4 pose,int paint)> fixedCars;
             // Once Attach is done a grove may only LOSE trees. Burst21Trees.cs and YardCover.cs keep copies and take an equal
@@ -947,6 +948,15 @@ namespace Amherst
         void PropGone18(Block block,int id,int index){
             if(block.solid18!=null&&block.solid18.TryGetValue(id,out var part))part.Remove(index);
         }
+        // After a jump or at the start the screen waits anyway: all the objects of the loaded blocks at once, not a few
+        // each frame.
+        void Fill18(){
+            static void All(Solid18.Part part){while(part!=null&&part.Alive&&!part.Done)part.Step();}
+            foreach(var block in active.Values){
+                All(block.wayside18);
+                if(block.solid18!=null)foreach(var part in block.solid18.Values)All(part);
+            }
+        }
         // In long: "previous" is int.MinValue until the player has a cell.
         static int Distance(Vector2Int a,Vector2Int b)=>(int)System.Math.Min(int.MaxValue,System.Math.Max(System.Math.Abs((long)a.x-b.x),System.Math.Abs((long)a.y-b.y)));
         public void Stream(Vector2 player,bool immediate=false){
@@ -970,6 +980,7 @@ namespace Amherst
             if(cherry.activeSelf!=onLoop)cherry.SetActive(onLoop);
             Vector2Int center=WorldData.Cell(player);
             StreamRing(player,center,immediate);
+            if(immediate)Fill18();
             UpdateEast();
             UpdatePorch();
             UpdateStroll();
@@ -1085,7 +1096,6 @@ namespace Amherst
             foreach(var kv in active){
                 if(!GeometryUtility.TestPlanesAABB(planes,kv.Value.bounds))continue;
                 if(!jobs21&&!testHideTrees)GatherGrove(kv.Value.grove,eye);Load13.Next(Load13.DrawGrove,ref t21);
-                GatherWayside(kv.Value,eye);
                 foreach(var post in kv.Value.indicators)DrawWalk(post);
                 foreach(var l in kv.Value.lights)
                     visible[l.color==l.approach.Aspect(RoadTime)?-6-l.color:-5].Add(l.pose);
@@ -1125,7 +1135,6 @@ namespace Amherst
                     int count=Mathf.Min(buffer.Length,batch.Value.Count-start);
                     batch.Value.CopyTo(start,buffer,0,count);
                     if(batch.Key<0){DrawHardware(batch.Key,count);start+=count;continue;}
-                    if(batch.Key>=firstPole&&batch.Key<firstPole+10){RenderWayside(batch.Key,count);start+=count;continue;}
                     if(batch.Key>=trimStart){RenderTrimmed(batch.Key,count);start+=count;continue;}
                     bool horizonTree=batch.Key>=highResLeaves+36&&batch.Key<brushStart;
                     bool trunk=(horizonTree&&batch.Key<highResLeaves+54)||(batch.Key>=6&&batch.Key<24)||(batch.Key>=highResWood&&batch.Key<highResLeaves);
