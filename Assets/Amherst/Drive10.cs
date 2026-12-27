@@ -16,6 +16,9 @@ namespace Amherst
         const float Drive10CounterFrom=4;       // degrees of slide past which the wheels lean into it
         const float Drive10LongHeight=0;        // where the drive acts above the road
         const int Drive10Substeps=8;
+        // Grip across the car grows with speed, as downforce would give it: a road tyre's 1 g turns a car by only
+        // 16 degrees a second at 125 km/h, which feels like no steering at all. Full from 115 km/h on.
+        static float drive10Fast=>G15.Get("speedGrip",1.7f);static float drive10Turn=>G15.Get("speedTurn",1.3f);
 
         struct Drive10Wheel {
             public Drive10Slip slip;
@@ -101,6 +104,9 @@ namespace Amherst
             drive10Wetness=Mathf.Clamp01(Mathf.Max(rain,Valley.Wet));
             float kicked=Crash8On&&crash8Hot>1.7f&&crash8LastDv>3?.55f:1;
             chassis.angularDamping=Mathf.Min(chassis.angularDamping,row.SpinDamping);
+            float pressed=Mathf.Lerp(1,drive10Fast,Mathf.SmoothStep(0,1,(Mathf.Abs(u)-12)/20));
+            // The extra pull acts at the height of the weight, so it does not tip tall cars over.
+            float sideHeight=row.Com.Y-(row.Com.Y-row.LatHeight)/pressed;
             // Contacts and anti-roll bars.
             WheelHit h0=default,h1=default,h2=default,h3=default;
             bool g0=tires[0].GetGroundHit(out h0),g1=tires[1].GetGroundHit(out h1),g2=tires[2].GetGroundHit(out h2),g3=tires[3].GetGroundHit(out h3);
@@ -147,7 +153,7 @@ namespace Amherst
                 float loaded=grip*Mathf.Clamp(1-row.LoadFall*(w.load/row.LoadRef[i>>1]-1),.75f,1.15f);
                 var patch=new Drive10Patch{
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,
-                    muX=loaded*row.GripX,muY=loaded*row.GripY[i>>1]*kicked,
+                    muX=loaded*row.GripX,muY=loaded*row.GripY[i>>1]*kicked*pressed,
                     peakX=row.PeakX*peak,peakY=row.PeakY*peak,shape=shape};
                 float allowed=(Mathf.Abs(turn)>.5f&&gas>0?row.Traction[1]:row.Traction[0])*peak;
                 bool locking=handbrake&&row.Hand[i>>1]>0;
@@ -176,7 +182,7 @@ namespace Amherst
                 w.power=Mathf.Sqrt(w.fx*w.fx+w.fy*w.fy)*w.slideSpeed;
                 float resist=rolling*w.load*Mathf.Clamp(patch.vx,-1,1);
                 chassis.AddForceAtPosition(forward*(w.fx-resist),hit.point+up*Drive10LongHeight);
-                chassis.AddForceAtPosition(right*w.fy,hit.point+up*row.LatHeight);
+                chassis.AddForceAtPosition(right*w.fy,hit.point+up*sideHeight);
                 if(hit.collider.attachedRigidbody!=null&&!hit.collider.attachedRigidbody.isKinematic)
                     hit.collider.attachedRigidbody.AddForceAtPosition(-(forward*w.fx+right*w.fy),hit.point);
             }

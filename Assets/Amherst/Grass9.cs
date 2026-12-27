@@ -227,8 +227,9 @@ namespace Amherst {
             if(Campus10.Lawn(Data,p))return Grass9Mown;
             float wander=Mathf.PerlinNoise(p.x*.31f+11,p.y*.31f+5);
             if(road){
-                float gap=Verge17(tile,p);
-                if(gap<(!grassTall17?homely?.35f:1.6f:homely?.9f:2.2f)+wander*(homely?.5f:2.2f))return Grass9Verge;
+                // In town somebody mows up to the kerb; the wide rough strip belongs to country roads.
+                float gap=Verge17(tile,p);bool kept=homely||!open;
+                if(gap<(kept?.12f:!grassTall17?1.6f:2.2f)+wander*(kept?.3f:2.2f))return Grass9Verge;
             }
             // Open country is meadow, in broad stands with rough grass between.
             if(open&&!MownField(p))return Mathf.PerlinNoise(p.x*.045f+61,p.y*.045f+23)>.22f?Grass9Field:Grass9Verge;
