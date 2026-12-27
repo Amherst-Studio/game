@@ -121,13 +121,12 @@ namespace Amherst
             float night=1-Ramp(-10,1,el);
             float dusk=1-Ramp(0,10,Mathf.Abs(el-1));
 
-            bool byDay=el>Amherst.LightRig.MoonUp;
+            bool byDay=el>-2.5f;
             rig.Set(sunAt,moonAt,el,grey,Mathf.Max(shower,mist),daySnap,gfx15.gi>0);
 
-            // Exponential fog with the density and colour of the terrain sample on a fair day.
-            float density=fair*.0005f+skyMix.y/1060+shower/375+mist/113;
-            var haze=new Color(.9292453f,.95911235f,1).linear*fair+new Color(.6f,.64f,.69f)*skyMix.y+new Color(.47f,.51f,.55f)*shower+new Color(.66f,.69f,.71f)*mist;
-            var fogColor=Color.Lerp(new Color(.02f,.025f,.04f),haze*2,Ramp(-6,22,el));fogColor.a=1;
+            // Exponential fog; on a fair day hills a few miles off are still seen.
+            float density=fair*.00028f+skyMix.y/1060+shower/375+mist/113;
+            var fogColor=rig.Horizon;fogColor.a=1;       // the haze is as bright as the sky behind it
 
             Valley.Hour=dayHour;Valley.Night=night;Valley.Dusk=dusk;
             Valley.SunDir=byDay?sunAt:moonAt;

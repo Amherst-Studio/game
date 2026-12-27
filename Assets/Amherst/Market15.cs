@@ -17,6 +17,7 @@ namespace Amherst
         static Market15Host market15Live;
 
         public static Market15Host Live=>market15Live;
+        internal static void Coop28ForgetHour(){if(market15Live!=null)market15Live.market15HaveHour=false;}
 
         public readonly string[] Market15Symbol={
             "HBRK","NSHD","BAYR","IRON","WARD","LAMP","TRAC","HAUL",

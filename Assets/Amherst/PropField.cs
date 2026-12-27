@@ -69,6 +69,7 @@ namespace Amherst
                 if(part!=null)for(int i=0;i<part.Made;i++)if(bucket.items[i].type==type)Paint18(part[i],m);
             }
         }
+        internal Material Look(int type)=>kinds[type].own!=null?kinds[type].own:material;
         static void Paint18(GameObject go,Material m){
             go.GetComponent<MeshRenderer>().sharedMaterial=m;
             go.transform.GetChild(0).GetComponent<MeshRenderer>().sharedMaterial=m;

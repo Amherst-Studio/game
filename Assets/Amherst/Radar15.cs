@@ -526,7 +526,7 @@ namespace Amherst
                 Radar15Mark(ride,player,heading,x,y,w,h,new Color(.45f,.78f,.95f),5.5f,true);
             for(int i=0;i<radar15Shop.Count;i++)
                 Radar15Mark(radar15Shop[i],player,heading,x,y,w,h,new Color(.86f,.78f,.52f),3.4f,false);
-            for(int i=0;i<4;i++)if(game.Coop16Player(i,out var at,out var colour))Radar15Mark(at,player,heading,x,y,w,h,colour,5.5f,true);
+            for(int i=0;i<Amherst.Net16.Net16Session.MaxPeers;i++)if(game.Coop16Player(i,out var at,out var colour))Radar15Mark(at,player,heading,x,y,w,h,colour,5.5f,true);
             for(int i=0,n=game.Icons21;i<n;i++)Radar15Mark(game.Icon21(i),player,heading,x,y,w,h,Rally21Event.Orange,5.5f,false);      // rally stages
             if(game.Live23Mark)Radar15Mark(Circuit23.Arch,player,heading,x,y,w,h,new Color(.25f,.62f,1),5.5f,false);      // the circuit
             Events16Host.Events16Marks(radar15Events);

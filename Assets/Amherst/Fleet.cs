@@ -63,6 +63,32 @@ namespace Amherst {
                     filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp});
                 tex.SetPixels32(cells);tex.Apply(false,true);return tex;
             }
+            // A palette with the shade of Cars18.Shades18: colour gets darker, a mask loses its green (occlusion), a coat its red.
+            enum Rows18 { Colour,Mask,Coat }
+            Texture2D Shaded18(Color32[] cells,Rows18 kind){
+                const int rows=Cars18.Shades18;
+                var all=new Color32[cells.Length*rows];
+                for(int r=0,at=0;r<rows;r++){
+                    float sky=(r+.5f)/rows,tone=Mathf.LinearToGammaSpace(Cars18.Tone18(sky)),gloss=Cars18.Gloss18(sky);
+                    for(int i=0;i<cells.Length;i++,at++){
+                        var c=cells[i];
+                        if(kind==Rows18.Colour){c.r=(byte)(c.r*tone);c.g=(byte)(c.g*tone);c.b=(byte)(c.b*tone);}
+                        else if(kind==Rows18.Mask)c.g=(byte)(c.g*sky);
+                        else c.r=(byte)(c.r*gloss);
+                        all[at]=c;
+                    }
+                }
+                // Corners lie on the middle of their cell, so that smooth steps between the rows never mix two cells.
+                var tex=Keep(new Texture2D(cells.Length,rows,TextureFormat.RGBA32,false,kind!=Rows18.Colour){
+                    filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp});
+                tex.SetPixels32(all);tex.Apply(false,true);return tex;
+            }
+            readonly Dictionary<int,Texture2D> flakes18=new Dictionary<int,Texture2D>();
+            Texture2D Metal18(int flake){
+                if(flakes18.TryGetValue(flake,out var made))return made;
+                var mask=(Color32[])mask18.Clone();Cars18.Flake18(mask,flake);
+                return flakes18[flake]=Shaded18(mask,Rows18.Mask);
+            }
             public StreetFleet(){
                 using(var input=Cars18.Open(out var head)){
                     int entries=head.cells;stock=head.paints.Length/3;
@@ -83,8 +109,10 @@ namespace Amherst {
                     // The first three cells are paint (Cars18.Coat): colour without metal under a clear coat, as Unity's Complex Lit
                     // has it. Coat map: red is how much coat, green its smoothness.
                     var coat=new Color32[entries];
-                    for(int i=0;i<3;i++){mask[i].r=0;mask[i].a=128;coat[i]=new Color32(255,237,0,255);}
-                    var finish=finish18=Table(mask,true);cells18=baseColors;coat18=Table(coat,true);
+                    // Four fifths of a full coat: what cars mirror is the open sky alone, and in a street its
+                    // bright low band stands behind houses and trees.
+                    for(int i=0;i<3;i++)coat[i]=new Color32(204,242,0,255);
+                    mask18=mask;cells18=baseColors;coat18=Shaded18(coat,Rows18.Coat);
                     // Last three cells: brake lamps, headlamps, tail lamps.
                     lights[entries-3]=new Color32(6,0,0,255);brakes[entries-3]=new Color32(255,3,1,255);
                     lights[entries-2]=brakes[entries-2]=new Color32(168,160,146,255);
@@ -96,7 +124,8 @@ namespace Amherst {
                         int mine=j-stock-friends18;
                         Cars18.Coat(baseColors,mine>=0?Cell(head.own[mine].paint,0):j<stock?Cell(head.paints,j):Friends14.Paint(j-stock),
                             mine>=0?Cell(head.own[mine].second,0):(Color32?)null);
-                        var palette=Table(baseColors,false);
+                        var palette=Shaded18(baseColors,Rows18.Colour);
+                        var finish=Metal18(head.flake!=null&&j<head.flake.Length&&j<stock?head.flake[j]:0);
                         for(int k=0;k<3;k++){
                             var paint=colors[k*liveries+j]=Keep(new Material(painted){enableInstancing=true});
                             paint.SetTexture("_BaseMap",palette);
@@ -130,7 +159,7 @@ namespace Amherst {
                     Load21();
                 }
                 Car10Motion();
-                glass=Keep(TownPane.Clear());
+                glass=Keep(TownPane.Clear());glass.SetColor("_BaseColor",Color.white);glass.SetTexture("_BaseMap",Keep(Cars18.Tint18()));
                 shade=Keep(new Material(Resources.Load<Material>("TireShade")));
                 const float w=1.49f,l=1.19f;
                 // All contacts, including the school buses, use signed local UVs.
@@ -155,12 +184,13 @@ namespace Amherst {
                 ground.UploadMeshData(true);
             }
             // A finish of its own colour, for the cars of a race.
-            readonly Color32[] cells18;readonly Texture2D finish18,coat18;
+            readonly Color32[] cells18,mask18;readonly Texture2D coat18;
             public Material Coat18(Color32 paint,bool braking){
                 var cells=(Color32[])cells18.Clone();Cars18.Coat(cells,paint,null);
                 var made=Keep(new Material(Resources.Load<Material>("FleetPaint")){enableInstancing=true});
-                made.SetTexture("_BaseMap",Table(cells,false));
-                made.SetTexture("_ClearCoatMap",coat18);made.SetTexture("_MetallicGlossMap",finish18);made.SetTexture("_OcclusionMap",finish18);
+                var finish=Metal18(0);
+                made.SetTexture("_BaseMap",Shaded18(cells,Rows18.Colour));
+                made.SetTexture("_ClearCoatMap",coat18);made.SetTexture("_MetallicGlossMap",finish);made.SetTexture("_OcclusionMap",finish);
                 made.SetTexture("_EmissionMap",braking?stopped:lamps);LitGlow.Set(made,Color.white*6200);
                 return made;
             }
@@ -257,9 +287,9 @@ namespace Amherst {
                 }
                 foreach(var car in dented){Car10Count(car.shell,1);Dented(car.shell,car.paint,car.pose,car.was,car.state);}
                 Pieces18();
-                // Weaker while URP's ambient occlusion does part of the work (the volume profile inside the URP asset of the quality level).
+                // Weaker while URP's ambient occlusion does part of the work (Ao28.cs).
                 // Also counts for parked cars and buses.
-                float painted=UniversalRenderPipeline.asset.volumeProfile.TryGet(out ScreenSpaceAmbientOcclusionVolumeOverride meeting)&&meeting.IsActive()?.7f:1;
+                float painted=Homecoming.ao28On?.7f:1;
                 if(shadeContact18!=painted)shade.SetColor("_BaseColor",new Color(0,0,0,shadeContact18=painted));
                 if(shadeContact18>0)Render(contact,shade,ground,false);
             }

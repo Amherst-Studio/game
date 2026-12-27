@@ -190,6 +190,11 @@ namespace Amherst
             Place(set.Gaits,speed,out int low,out float high);
             return Mathf.Lerp(set.Gaits[low].cycle,set.Gaits[low+1].cycle,high);
         }
+        // The clip that leads at a steady speed: its contact marks tell which shoe is down.
+        public static Folk9Clip Lead(Folk9Library.Set set,float speed){
+            Place(set.Gaits,speed,out int low,out float high);
+            return set.Gaits[high>.5f?low+1:low];
+        }
         // One moment of a steady walk or run.
         public static void Steady(Folk9Library.Set set,Folk9Pose pose,float speed,float strides,float weight){
             Place(set.Gaits,speed,out int low,out float high);
@@ -264,6 +269,9 @@ namespace Amherst
     internal struct Folk9Foot
     {
         Vector3 anchor,offset,from,ankleWas,toeWas;   // the last two: where both were put last time
+        float held;                  // the way it pointed when it landed
+        bool pointed;
+        public float turn;           // degrees round the ankle that keep it pointing there
         bool locked,heel;
         float step;       // 0 when not stepping
         float air;        // 1 while the shoe swings past
@@ -289,7 +297,21 @@ namespace Amherst
         }
         float ground,under;
         bool grounded;
-        public void Clear(){locked=grounded=false;step=air=tiptoe=0;offset=default;lift=0;}
+        public void Clear(){locked=grounded=false;step=air=tiptoe=0;offset=default;lift=0;turn=0;pointed=false;}
+        // The clip twists a planted shoe round its ankle, which sweeps the toe over the ground: hold it still.
+        // Call before Solve, and give Solve the turned toe.
+        public Vector3 Turn(Vector3 ankle,Vector3 toe,float clear,bool down,float dt){
+            Vector3 line=toe-ankle;
+            float way=Mathf.Atan2(line.x,line.z)*Mathf.Rad2Deg;
+            if(down&&step<=0){
+                if(!pointed){pointed=true;held=way+turn;}
+                turn=Mathf.Clamp(Mathf.DeltaAngle(way,held),-20,20);held=way+turn;
+            }else{
+                pointed=false;
+                if(clear+lift>.02f)turn=Mathf.MoveTowards(turn,0,200*dt);
+            }
+            return ankle+Quaternion.AngleAxis(turn,Vector3.up)*line;
+        }
         // ankle and toe: where the animation puts them (world), clearance above
         // ground of each; ahead: metres the shoe is in front of the hip. Returns the flat correction to add to the leg target.
         public Vector3 Solve(Vector3 ankle,Vector3 toe,float heelClear,float toeClear,float ahead,bool down,float limit,bool mayStep,float dt){

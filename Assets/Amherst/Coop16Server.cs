@@ -16,7 +16,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        bool coop16ServerOn,coop16ServerProbe,coop16ServerFailed,coop16ServerStopped,coop16ServerIdleSeen,coop16ServerStreamed,coop16ServerPolice,coop16ServerSaved;
+        bool coop16ServerOn,coop16ServerProbe,coop16ServerFailed,coop16ServerStopped,coop16ServerIdleSeen,coop16ServerStreamed,coop16ServerSaved;
         int coop16ServerPort,coop16ServerSlots,coop16ServerCentreId=-1,coop16ServerStarter=-1,coop16ServerAnswer=-1,coop16ServerFaults,coop16ServerFrames;
         uint coop16Bind;
         Vector2 coop16ServerSpawn,coop16ServerFilled;float coop16ServerSpawnHeading;
@@ -102,9 +102,11 @@ namespace Amherst
         void Coop16ServerShutdown(){
             if(coop16ServerStopped||coop16ServerFailed)return;
             coop16ServerStopped=true;
-            Coop16ServerWrite();
-            Coop16Stop();
-            Debug.Log("AMHERST server stopped");
+            try{Coop16ServerWrite();}
+            finally{                                   // the guests are told even when the disk is full
+                Coop16Stop();
+                Debug.Log("AMHERST server stopped");
+            }
         }
 
         // ------------------------------------------------------------ who is here
@@ -134,6 +136,7 @@ namespace Amherst
         // ------------------------------------------------------------ each frame, in place of the game's
         void Coop16ServerUpdate(float elapsed){
             if(coop16ServerFailed||coop16ServerStopped)return;
+            if(coop16ServerOff<0)Coop16ServerBroke();        // what was off before the first step
             float dt=Mathf.Min(.066f,elapsed);
             Coop16Pre(dt);
             if(coop16==null){Coop16ServerFail("AMHERST server: the session ended",1);return;}
@@ -154,10 +157,23 @@ namespace Amherst
                 SeasonFrame22(dt);
                 town.TickRoads(dt);
             }
+            if(Coop16ServerBroke())return;
             rain=Mathf.MoveTowards(rain,weather==2?1:0,dt*.66f);
             town.Stream(player);
             Coop16ServerSend();
             Coop16ServerChores(elapsed);
+        }
+        // A system that throws is switched off for the rest of the run (Fault). Nobody watches a server, so it
+        // saves, says goodbye and exits with an error, and Docker starts it again. One that never started stays off.
+        int coop16ServerOff=-1;
+        bool Coop16ServerBroke(){
+            int off=(Valley.Failed(Valley.Sys.Traffic)?1:0)|(Valley.Failed(Valley.Sys.Folk)?2:0)|
+                (Valley.Failed(Valley.Sys.Play)?4:0)|(Valley.Failed(Valley.Sys.Missions)?8:0);
+            if(coop16ServerOff<0)coop16ServerOff=off;
+            if(off==coop16ServerOff)return false;
+            try{Coop16ServerShutdown();}
+            finally{Coop16ServerFail("AMHERST server: a part of the game failed; exiting so that it starts again",1);}
+            return true;
         }
         void Coop16ServerClock(float dt){
             if(Valley.TakeHour(out float hour,out _)){dayHour=hour;hourBlend=1;hourChoice=hour;}
@@ -170,8 +186,7 @@ namespace Amherst
             if(!street13On)return;
             street13Stars=0;street13Heat=0;
             // One force, after whoever is wanted most; nobody wanted, nobody out.
-            if(Coop16Police(dt))coop16ServerPolice=true;
-            else if(coop16ServerPolice){coop16ServerPolice=false;Street13PoliceClear();}
+            Coop16Police(dt);
         }
         void Coop16ServerMissions(float dt){
             var e=missions13;

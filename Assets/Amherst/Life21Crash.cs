@@ -159,7 +159,7 @@ namespace Amherst
                     life21At=at;life21Dir=a.forward;life21Cause=cause;
                     life21Brake=brake;life21Target=target;life21Near=miss;life21Braking=false;
                     life21Since=life21Push=0;life21Pushed=false;life21Ticket=-1;
-                    life21Quarrel=Valley.Hash01(a.uid,219)<1f/3;
+                    life21Quarrel=Valley.Hash01(a.uid,219)<Life21CrashQuarrel;
                     a.life21=b.life21=1;
                     life21Pair[0]=new Life21Driver{car=a,uid=a.uid,actor=-1,inside=true};
                     life21Pair[1]=new Life21Driver{car=b,uid=b.uid,actor=-1,inside=true};

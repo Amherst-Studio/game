@@ -65,6 +65,34 @@ namespace Amherst
             if(!walking){ParkPhysics();parked=player;parkedHeading=heading;walking=true;}
             player=at;heading=bodyAngle=facing;
         }
+        // The next meet: the player leaves in the middle of the race, and the others drive theirs to the end.
+        IEnumerator LeaveEarly23(Live23 e,Pad16Host pad){
+            SetPlace21(e.StartSpot,WorldData.Heading(e.Way(e.L-15)));
+            yield return Meet23At(e,pad,320,2);
+            for(int i=0;i<3;i++){pad.Drive21(0,0,true,false,0);yield return null;}
+            for(float t=0;t<20&&e.Now!=Live23.State.Run;t+=Time.deltaTime){pad.Drive21(0,0,false,false,0);yield return Drawn23;Watch23(e);}
+            Line23(e.Now==Live23.State.Run,"second race started",e.Now.ToString());
+            if(e.Now!=Live23.State.Run)yield break;
+            // Off to the side of the start, out of everybody's way.
+            yield return Watched23(e,pad,12);
+            var race=e.race;int points=0;foreach(int p in e.Points)points+=p;
+            var before=new float[Race23.Most-1];
+            for(int i=0;i<before.Length;i++)before[i]=race.Cars[i].along;
+            float left=race.Time;
+            e.Stop("You left the race");
+            Line23(e.Now==Live23.State.Idle&&!Rally21.Held,"the player is free after leaving",e.Now.ToString());
+            yield return Watched23(e,pad,10);
+            int driving=0;
+            for(int i=0;i<before.Length;i++)if(race.Cars[i].along>before[i]+60)driving++;
+            Line23(e.race==race&&driving>=before.Length-1&&race.Time-left>8&&race.Time-left<13,"the others race on",
+                driving+" of "+before.Length+" cars, race clock +"+(race.Time-left).ToString("0.0")+" s in 10 s");
+            Shot23("race-goes-on");
+            for(float t=0;t<300&&!race.Over;t+=Time.deltaTime){yield return Drawn23;Watch23(e);}
+            yield return Watched23(e,pad,2);
+            int after=0,home=0;foreach(int p in e.Points)after+=p;
+            for(int i=0;i<before.Length;i++)if(race.Cars[i].finish>0)home++;
+            Line23(race.Over&&home>=before.Length-1&&after>points,"it ends with a result",home+" cars finished, points +"+(after-points)+", race "+race.Time.ToString("0")+" s");
+        }
         // Mean frame time with the race drawn and with all of it switched off, at the same spot.
         IEnumerator Frames23(Live23 e,Pad16Host pad){
             SetPlace21(Circuit23.View,.88f);
@@ -308,6 +336,8 @@ namespace Amherst
             yield return Watched23(e,pad,3);
             Line23(e.Longest<=12,"no long frame on leaving the results",e.Longest.ToString("0.0")+" ms in the race's own code, limit 12");
             Line23(e.Now==Live23.State.Idle&&!Rally21.Held,"left the results",e.Now.ToString());
+
+            yield return LeaveEarly23(e,pad);
 
             Line23(gap23<.04f,"cars on the ground",(gap23*100).ToString("0.0")+" cm");
             Line23(jump23<.4f,"no jump",jump23.ToString("0.00")+" m beyond speed x frame time, limit 0.40 m");

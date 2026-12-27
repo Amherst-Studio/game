@@ -12,7 +12,8 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const int F16Walking=1,F16Triumph=2,F16Other=4,F16Horn=8,F16Braking=16,F16Coupe=32,F16Down=64,F16Riding=128,F16Parked=256,F16Knife=512,F16Slash=1024;
+        const int Rage27Occupied=2048;
+        const int F16Walking=1,F16Triumph=2,F16Other=4,F16Horn=8,F16Braking=16,F16Coupe=32,F16Down=64,F16Riding=128,F16Parked=256,F16Indoors=512,F16Knife=1024,F16Slash=4096;
         static readonly Color[] coop16Colors={new Color(.93f,.33f,.28f),new Color(.3f,.6f,.95f),new Color(.38f,.82f,.42f),new Color(.93f,.76f,.22f),new Color(.75f,.48f,.93f)};
 
         // Where something was, a moment ago and now, on the sender's clock.
@@ -65,6 +66,7 @@ namespace Amherst
             public int flags,person,finish,type,paint,loan=-1,seat=-1,race,gate,stars,raceDone;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
             public double last;public int stamp,gen=-1;
+            public double passedAt;public float moves,news;    // host: how much of theirs may still be passed on
             public readonly Coop16Track track=new Coop16Track();
             public Vector3 at;public float yaw;          // what is drawn
             public CastRig rig;public int rigPerson=-1;
@@ -129,8 +131,10 @@ namespace Amherst
                 if(Held(Key.E))flags|=F16Horn;
             }
             if(Move10Limp||street13Outcome!=0)flags|=F16Down;
+            if(Events16MissionBusy||RaceBusy23||Side15Host.Events16SideBusy)flags|=Rage27Occupied;
             if(Knife20Drawn)flags|=F16Knife;
             if(Knife20Slashing)flags|=F16Slash;
+            if(rooms19Room!=null)flags|=F16Indoors;
             // The own car stands where it was left.
             bool left=walking&&!missions13Lent&&!riding;
             if(left)flags|=F16Parked;
@@ -177,7 +181,7 @@ namespace Amherst
             g.pace=paceNow;g.run=runNow;g.stride=strideNow;g.parkedMap=parkAt;g.parkedHeading=parkYaw;g.lean=lean;g.race=race;g.gate=gate;
             g.last=Coop16Now;g.track.Add(stamp,Coop16Now,at,yaw);
             // The host passes it on to the other guests as it came, under the right number.
-            if(!coop16Client){
+            if(!coop16Client&&Coop16MayPassOn(id,true)){
                 r.Data[start+1]=(byte)id;
                 var relay=coop16Out.Reset();relay.Bytes(r.Data,start,r.End-start);
                 coop16.SendAll(relay.Data,relay.Length,false,id);
@@ -270,7 +274,7 @@ namespace Amherst
             Coop16Strip(model);
             var mine=coupeNow?coachwork[14]:finish[11];
             g.coat=new Material(mine);
-            ColorUtility.TryParseHtmlString("#"+finishes[g.finish],out var colour);g.coat.SetColor("_BaseColor",colour);
+            ColorUtility.TryParseHtmlString("#"+finishes[g.finish],out var colour);g.coat.SetColor("_BaseColor",colour);Flaked18(g.coat,g.finish);
             foreach(var r in model.GetComponentsInChildren<Renderer>(true)){
                 r.forceRenderingOff=false;
                 var set=r.sharedMaterials;bool changed=false;

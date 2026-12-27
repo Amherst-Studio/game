@@ -22,7 +22,7 @@ namespace Amherst {
             aim.y=Mathf.Lerp(aim.y,center+2.34f*(center-h)/Mathf.Max(1.22f,range),w);
         }
 
-        bool cockpit,lookingBack,hoodBefore;
+        bool cockpit,lookingBack;
         float surge,surgeRate,lag,lagRate,camLean,seatFov,seatTurn,camHeading;
         bool camFresh=true,seatFresh=true;
         Vector3 headSeat,headScale;
@@ -31,16 +31,7 @@ namespace Amherst {
 
         void ResetSeat(){
             surge=surgeRate=lag=lagRate=camLean=seatTurn=0;
-            camFresh=seatFresh=true;hoodBefore=hood;lookingBack=false;
-        }
-        // C goes chase, bonnet, driver's seat. The game's own key handling has already flipped
-        // 'hood' this frame; only the third step is added here.
-        void ViewKeys(){
-            if(!walking&&Tap(Key.C)){
-                if(cockpit){cockpit=false;hood=false;CutCamera();}
-                else if(hoodBefore&&!hood){cockpit=true;seatFresh=true;CutCamera();}
-            }
-            hoodBefore=hood;
+            camFresh=seatFresh=true;lookingBack=false;
         }
         void CutCamera(){CutHistory();}
         bool SeatView=>cockpit&&!walking&&!hood&&!inspecting;
@@ -82,6 +73,8 @@ namespace Amherst {
             }else if(lookingBack){
                 LookBehind(rearCamera?1:view,ref eye,ref aim);
                 handled=true;
+            }else if(view==0&&chase33==ViewCinema&&Cinema33(dt,ref eye,ref aim,ref fov)){
+                handled=true;
             }else if(view==0){
                 Vector3 pivot=car.position,forward=car.forward;forward.y=0;forward.Normalize();
                 Vector3 side=new Vector3(forward.z,0,-forward.x);
@@ -112,7 +105,7 @@ namespace Amherst {
             float reach=1;
             while(reach>.45f&&town.InBuilding(new Vector2(pivot.x+from.x*reach,-(pivot.z+from.z*reach))))reach-=.1f;
             eye=pivot+new Vector3(from.x*reach,from.y,from.z*reach);
-            eye.y=Mathf.Max(eye.y,data.Height(new Vector2(eye.x,-eye.z))+1.53f);
+            eye.y=Mathf.Max(eye.y,data.Height(new Vector2(eye.x,-eye.z))+ChaseFloor33);
             aim=pivot+at;
         }
         void SeatCamera(float dt,float v,float turning,ref Vector3 eye,ref Vector3 aim,ref float fov){

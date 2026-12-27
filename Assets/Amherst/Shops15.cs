@@ -263,7 +263,7 @@ namespace Amherst
             if(shops15Open)return;
             if(!Shops15CanHint()||Valley.Testing&&!shops15Probe&&!Pad16.Testing){shops15Near=-1;return;}
             bool hadHint=shops15Near>=0;
-            shops15Near=Shops15Find();
+            shops15Near=Rooms19ShopFilter(Shops15Find());
             if(shops15Near<0)return;
             bool allowOpen=shops15Game.Shops15Walking||hadHint;
             if(allowOpen&&(!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.I3MenuTap(Cmd.Interact))Shops15Open(shops15Near);
@@ -387,7 +387,7 @@ namespace Amherst
         internal void Shops15Close()
         {
             if(!shops15Open)return;
-            shops15Open=false;
+            shops15Open=false;rooms19Title=null;rooms19Barber=false;
             i3Shop.Close();
             if(shops15Game!=null)
             {
@@ -416,7 +416,7 @@ namespace Amherst
             for(int i=0;i<Shops15Places.All.Length&&used<shops15Marks.Length;i++)
             {
                 var door=Shops15Places.All[i].door;
-                if((door-player).sqrMagnitude>Shops15Mark*Shops15Mark)continue;
+                if((door-player).sqrMagnitude>Shops15Mark*Shops15Mark||Rooms19Host.Live!=null&&Rooms19Host.Live.NoLight(i))continue;
                 var world=shops15Game.TownData.World(door,1.35f);
                 if(!Valley.Visible(world,1.2f)&&used>0)continue;
                 var t=shops15Marks[used++];
@@ -1062,7 +1062,7 @@ namespace Amherst
         {
             float limit=24f,began=Time.time;
             int index=-1;
-            for(int i=0;i<Shops15Places.All.Length;i++)if(Shops15Places.All[i].kind==kind){index=i;break;}
+            for(int i=0;i<Shops15Places.All.Length;i++)if(Shops15Places.All[i].kind==kind&&!(kind==Shops15Places.Food&&Rooms19Host.LeadsIn(i))){index=i;break;}
             line(index>=0,tag+" place",index,0);
             if(index<0||shops15Game==null)yield break;
             var door=Shops15Places.All[index].door;

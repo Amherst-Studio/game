@@ -47,24 +47,24 @@ namespace Amherst
                 about = "Fast, loud, late on the brakes, and never short on talk.",
                 body = 14,
                 skill = 0.972f, brave = 0.91f, steady = 0.40f, start = 0.84f, late = 0.50f,
-                before = new[] { "If you hear me coming, that is the warning.", "Brakes are for people who like second place.",
-                    "I already know how this ends. You are in it.", "Try to keep up. I will try to notice.",
-                    "Nice day for a race. Nicer if I win it.", "Save the speech. I brought my own." },
-                passing = new[] { "Coming through. Mind the paint.", "Left, right, or move. Your pick.",
-                    "That gap had my name on it.", "Thanks for the draft. I will take it from here.",
-                    "You blinked. I did not.", "See you at the next corner. Or not." },
-                passed = new[] { "Enjoy it. The loan is short.", "Cute pass. Do it again if you can.",
-                    "I let you by. Write that down.", "Fine. I needed a closer look at your bumper.",
-                    "Do not get comfortable up there.", "Temporary. Like most of your ideas." },
-                spun = new[] { "That was a demonstration. Of spinning.", "Track was slick. I am sticking with that.",
-                    "Nobody saw that. Except everybody.", "I meant to do that. I did not.",
-                    "Hold on. I am rewinding the corner.", "Well. That used up my excitement." },
-                won = new[] { "Told you. I tell you a lot of things.", "Another quiet day at the office. Loud office.",
-                    "Pay up. I already spent it in my head.", "Good race. Better ending, from my seat.",
-                    "If you want a rematch, bring a faster car.", "That is how we do it in this town." },
-                lost = new[] { "You got lucky. I got a story.", "Second is just first with more talking.",
-                    "I will remember this. I remember everything.", "Fine race. Wrong winner, but fine.",
-                    "Do not let it go to your head. Too late.", "Next time I brake even later. Promise." }
+                before = new[] { "If you hear me coming, it's already over.", "Brakes are for second place, bro.",
+                    "I already know how this ends. You're cooked.", "Try to keep up. No pressure. Some pressure.",
+                    "Nice day for a race. Nicer when I win it.", "Aight, less talking. Kidding, I never stop." },
+                passing = new[] { "Coming through. Mind the paint, bro.", "Left, right, whatever. Just move.",
+                    "That gap had my name on it.", "Thanks for the draft. Bet, I got it from here.",
+                    "You blinked. Skill issue.", "Aight, see you at the finish." },
+                passed = new[] { "Bet. Enjoy it while it lasts.", "Aight, cute pass. Do it again.",
+                    "I let you have that. No cap.", "Fine. Wanted a look at your bumper anyway.",
+                    "Don't get comfy up there, bro.", "Temporary. Lowkey embarrassing for you." },
+                spun = new[] { "That was a demo. Of spinning.", "Track was slick. I'm sticking with that.",
+                    "Nobody saw that. Bro, nobody saw that.", "I meant to do that. I did not.",
+                    "Aight, my bad. That one's on me.", "Bruh." },
+                won = new[] { "Told you. Easy.", "Another day, another W.",
+                    "Pay up. I already spent it in my head.", "Good race, no cap. Better ending, though.",
+                    "Rematch? Bet. Bring a faster car.", "And that's how we do it in this town." },
+                lost = new[] { "You got lucky, bro. Straight up lucky.", "Second is just first with more talking.",
+                    "I'm gonna remember this. No cap.", "Aight, good race. Wrong winner, but good race.",
+                    "Don't let it go to your head. Too late.", "Next time I'm braking even later. Bet." }
             },
             new RaceDriver23
             {
@@ -273,7 +273,23 @@ namespace Amherst
 
         public void Player(float along, float across, float speed)
         {
-            if (bots == Most || Math.Abs(along - Cars[5].along) > 40) return;
+            if (bots == Most || Retired || Math.Abs(along - Cars[5].along) > 40) return;
+            inputAlong = along;
+            inputAcross = across;
+            inputSpeed = speed;
+        }
+
+        // The player has left: the others race on without them.
+        public bool Retired { get; private set; }
+        bool inWay;
+        public void Retire() { Retired = bots < Most; inWay = false; }
+        // Their car can still stand on the course, and is driven round. It counts no laps.
+        public void Obstacle(bool there, float along, float across, float speed)
+        {
+            inWay = Retired && there;
+            if (!inWay) return;
+            while (along >= track.length) along -= track.length;
+            while (along < 0) along += track.length;
             inputAlong = along;
             inputAcross = across;
             inputSpeed = speed;
@@ -298,7 +314,7 @@ namespace Amherst
                     Cars[i].lap = 1;
                 }
             }
-            if (bots < Most)
+            if (bots < Most && (!Retired || inWay))
             {
                 ref RaceCar23 me = ref Cars[5];
                 me.along = inputAlong;
@@ -310,7 +326,7 @@ namespace Amherst
 
             for (int i = 0; i < Most; i++) Prepare(i);
             for (int i = 0; i < bots; i++)
-                for (int j = i + 1; j < Most; j++)
+                for (int j = i + 1; j < (Retired && !inWay ? bots : Most); j++)
                     Traffic(i, j, Distance(Cars[j].along - Cars[i].along));
 
             for (int i = 0; i < bots; i++)
@@ -567,7 +583,7 @@ namespace Amherst
             for (int i = 0; i < Most; i++)
             {
                 ref RaceCar23 c = ref Cars[i];
-                if (c.finish == 0 && c.along >= track.length * c.lap)
+                if (c.finish == 0 && c.along >= track.length * c.lap && (i < bots || !Retired))
                 {
                     float lapTime = Time - c.lapStart;
                     if (c.best == 0 || lapTime < c.best) c.best = lapTime;
@@ -597,9 +613,9 @@ namespace Amherst
             for (int i = 0; i < Most; i++) Cars[Order[i]].place = i + 1;
             if (Order[0] != leader) Note(RaceEvent23.Lead, Order[0]);
             for (int i = 0; i < Most; i++)
-                for (int j = i + 1; j < Most; j++)
+                for (int j = i + 1; j < (Retired ? bots : Most); j++)
                     Observe(i, j);
-            if (finished == Most || (firstFinish > 0 && Time - firstFinish >= 60))
+            if (finished == (Retired && Cars[5].finish == 0 ? bots : Most) || (firstFinish > 0 && Time - firstFinish >= 60))
             {
                 Over = true;
                 Note(RaceEvent23.Over, Order[0]);

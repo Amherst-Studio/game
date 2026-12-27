@@ -16,7 +16,7 @@ namespace Amherst {
         }
         sealed class Stand {
             public Bounds box;
-            public int count;
+            public int count,slot21=-1;      // slot21: its place in the arrays of the job (Burst21Trees.cs)
             public Matrix4x4[][] groups;
         }
         sealed class Forest {
@@ -133,47 +133,14 @@ namespace Amherst {
             }
             return next;
         }
-        void DrawForest(Vector3 eye){
-            for(int i=0;i<8;i++)canopyDraw[i].Clear();
-            foreach(var pair in forest.pages){
-                var g=pair.Value;
-                if(g==null||!GeometryUtility.TestPlanesAABB(planes,g.box))continue;
-                // A 144 m square, not the expanded box used to cull branches.
-                // Both bounds are conservative even on the diagonal.
-                var delta=g.box.center-eye;
-                float x=Mathf.Abs(delta.x),z=Mathf.Abs(delta.z);
-                float tx=Mathf.Max(0,x-72),tz=Mathf.Max(0,z-72);
-                float near=tx*tx+tz*tz,far=(x+72)*(x+72)+(z+72)*(z+72);
-                if(near>=LastWood*LastWood*gfx15Far||far<FirstWood*FirstWood)continue;
-                bool full=near>=FullWood*FullWood&&far<=ThinWood*ThinWood;
-                for(int i=0;i<8;i++){
-                    var source=g.groups[i];
-                    if(source==null)continue;
-                    var output=canopyDraw[i];
-                    if(full){output.AddRange(source);continue;}
-                    for(int j=0;j<source.Length;j++){
-                        ref readonly var tree=ref source[j];
-                        float dx=tree.m03-eye.x,dz=tree.m23-eye.z,d=dx*dx+dz*dz;
-                        if(d<FirstWood*FirstWood||d>=LastWood*LastWood)continue;
-                        if(d>=FullWood*FullWood&&d<=ThinWood*ThinWood){output.Add(tree);continue;}
-                        float fade=d<FullWood*FullWood?(Mathf.Sqrt(d)-FirstWood)/(FullWood-FirstWood):
-                            (LastWood-Mathf.Sqrt(d))/(LastWood-ThinWood);
-                        float taper=Mathf.SmoothStep(0,1,fade);
-                        if(taper<.025f)continue;
-                        var m=tree;
-                        m.m00*=taper;m.m02*=taper;m.m20*=taper;m.m22*=taper;m.m11*=taper;
-                        output.Add(m);
-                    }
-                }
-            }
+        // The far forest as the jobs have left it (Forest21Begin in Burst21Trees.cs).
+        void Forest21Take(){
+            if(!forest21Out)return;
+            forest21Out=false;forest21Job.Complete();
             var draw=new RenderParams(ridgeLeaves){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-            for(int i=0;i<8;i++){
-                var list=canopyDraw[i];
-                for(int k=0;k<list.Count;k+=buffer.Length){
-                    int n=Mathf.Min(buffer.Length,list.Count-k);
-                    Graphics.RenderMeshInstanced(draw,profiles[i],0,list,n,k);
-                }
-            }
+            for(int i=0;i<8;i++)
+                for(int k=forest21Starts[i],to=forest21Starts[i+1];k<to;k+=buffer.Length)
+                    Graphics.RenderMeshInstanced(draw,profiles[i],0,forest21Poses,Mathf.Min(buffer.Length,to-k),k);
         }
         void ReleaseForest(){
             Destroy(ridgeLeaves);foreach(var item in profiles)Destroy(item);

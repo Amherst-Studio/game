@@ -81,9 +81,11 @@ namespace Amherst
             Street13Watch();
             Debug.Log($"AMHERST street ready: {street13Cops.Length} police cars, {street13Officers.Length} officers, {street13BatSpots.Length} bat places");
             if(street13Probing)Street13ProbeBegin();
+            Rage27ProbeBegin();
         }
         partial void PlayLoad(Valley.Store store){
             if(!street13On)return;
+            Rage27Load(store);
             street13Health=Mathf.Clamp(store.GetFloat("street13.health",Street13MaxHealth),1,Street13MaxHealth);
             StreetWallet.RestoreCash(store.GetInt(Street13CashKey,Street13StartCash));
             Knife20Load(store);
@@ -92,6 +94,7 @@ namespace Amherst
         }
         partial void PlaySave(Valley.Store store){
             if(!street13On)return;
+            Rage27Save(store);
             store.SetFloat("street13.health",street13Health);
             store.SetInt(Street13CashKey,StreetCash);
             Knife20Save(store);
@@ -101,9 +104,11 @@ namespace Amherst
         }
         partial void PlayTick(float dt){
             if(!street13On||dt<=0)return;
+            Rage27Tick(dt);
             // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
             if(aboard14){
                 if(!street13Aboard){street13Aboard=true;Street13PoliceClear();Street13FightClear();Guns27Clear();}
+                Coop28ChaseWhileAboard(dt);
                 street13WasWalking=false;return;
             }
             if(street13Aboard){street13Aboard=false;Street13Watch();}
@@ -141,6 +146,7 @@ namespace Amherst
         }
         partial void PlayReset(){
             if(!street13On)return;
+            Rage27Reset();
             // Any teleport: whoever was around is gone. The wanted level stays.
             Street13PoliceClear();
             Street13FightClear();
@@ -212,6 +218,7 @@ namespace Amherst
         }
         // weight: how much it adds. least: the level it raises to at once. victim: a folk id that cannot be its own witness.
         void Street13Crime(float weight,float least,int victim=-1){
+            if(Feet13&&victim>=0&&Rage27Pursuer(victim))return;
             if(Coop16Crime(weight,least,victim)||street13Outcome!=0||!Street13Witnessed(player,victim)||Heat21Report(weight,least,victim))return;
             street13Heat=Mathf.Min(5.5f,Mathf.Max(street13Heat+weight,least));
             int stars=Mathf.Min(5,Mathf.FloorToInt(street13Heat));

@@ -328,6 +328,7 @@ namespace Amherst
             int idx=Knife20Target(dir);
             if(idx>=0){
                 var f=folks[idx];
+                if(Rage27ReportHit(f))return;
                 int r=Street13Record(idx,f);
                 if(r>=0){
                     var p=street13People[r];

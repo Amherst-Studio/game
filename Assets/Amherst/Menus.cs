@@ -91,7 +91,7 @@ namespace Amherst
             coop.text=coop16On?"PLAYERS":"PLAY TOGETHER";
             coop.EnableInClassList("primary",coop16On);
             bool active=valleyOn&&On(Valley.Sys.Missions)&&missions13!=null&&missions13.State!=Amherst.Activities.State.Idle;
-            I2Bind("leave",()=>{missions13.Quit();Missions13Drain();page=0;},active);
+            I2Bind("leave",()=>{if(!Coop16Ask(C16Quit,0)){missions13.Quit();Missions13Drain();}page=0;},active);
             I2Bind("controls",()=>page=I4PadPage,Pad16.On);
             Echo17Pause();
             PlayPause(default);

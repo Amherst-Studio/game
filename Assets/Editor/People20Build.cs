@@ -22,7 +22,7 @@ public static class People20Build
     static string Fine=>$"{Source}/HeroLight/public";
     static string Fab=>$"{Source}/HeroLight/private";
     const string Private="Assets/PrivateClothes/",Wardrobe=Private+"Cameron/",Dressing=Private+"Resources/People20Private/";
-    static readonly string[] Mids={"head","headbody","top","trousers","headshoes","headeyeL","headeyeR","hair"};   // MIDS in hero13_game.py
+    internal static readonly string[] Mids={"head","headbody","top","trousers","headshoes","headeyeL","headeyeR","hair"};   // MIDS in hero13_game.py
     static string Dressed(string n)=>Directory.Exists($"{Source}/{n}/game2")?$"{Source}/{n}/game2":$"{Source}/{n}/game";
 
     // ------------------------------------------------------------------ who
@@ -36,15 +36,12 @@ public static class People20Build
         Use E(string n,string f,bool loop=true,bool mirror=false)=>new Use{name=n,file=Work+"Clips/"+f+".fbx",loop=loop,mirror=mirror,gender=2};
         const string N="metahuman/AS_MH_Neutral_";
         yield return E("idle_neutral_01",N+"Stand_Idle_Loop");
-        yield return E("idle_neutral_02",N+"Stand_Idle_Loop");
         yield return E("idle_neutral_03",N+"Stand_Idle_Loop",true,true);
-        yield return E("idle_neutral_05",N+"Stand_Idle_Loop",true,true);
-        yield return E("idle_breathe_01",N+"Stand_Idle_Loop",true,true);
         yield return E("walk_neutral",N+"Walk_Loop_F");
         yield return E("run_neutral",N+"Run_Loop_F");
         yield return E("run_fast_01","manny/MF_Unarmed_Jog_Fwd");
         foreach(var (n,f) in new[]{("walk_start","Walk_Start_F_"),("run_start","Run_Start_F_"),("walk_stop","Walk_Stop_F_"),("run_stop","Run_Stop_F_")}){
-            string file=Directory.GetFiles(Source+"/animation/metahuman","AS_MH_Neutral_"+f+"*foot.fbx").OrderBy(x=>x).FirstOrDefault();
+            string file=Directory.GetFiles(Work+"Clips/metahuman","AS_MH_Neutral_"+f+"*foot.fbx").OrderBy(x=>x).FirstOrDefault();
             if(file==null)throw new Exception("no clip for "+n);
             file="metahuman/"+Path.GetFileNameWithoutExtension(file);
             yield return E(n,file,false);yield return E(n+"_other",file,false,true);
@@ -57,9 +54,12 @@ public static class People20Build
         yield return E("crouch_out",Find("MM_Unarmed_Crouch_Exit"),false);
         yield return E("vault",Find("VaultOver"),false);
         yield return E("hit",Find("MM_HitReact_Front_Hvy_01"),false);
-        // Epic ships no sitting, phoning, chatting or limping: Microsoft Rocketbox motion (MIT) on the same bodies.
+        // Epic ships one way to stand and one to walk, and no sitting, phoning, chatting or limping: Microsoft Rocketbox
+        // motion (MIT) on the same bodies. Its walks are made for
+        // 0.7 to 1.7 m/s, as townspeople go; Epic's is made for 2.2 and looks like slow motion below that.
         foreach(var n in new[]{"sit_chair_idle_neutral_01","sit_chair_idle_relaxed_01","cell_phone_talk_01","cell_phone_textmessage","gestic_talk_neutral_01",
-            "gestic_talk_relaxed_01","gestic_listen_neutral_01","gestic_listen_accept_02","idle_waiting_01","idle_look_around_01","walk_injured"})
+            "gestic_talk_relaxed_01","gestic_listen_neutral_01","gestic_listen_accept_02","idle_waiting_01","idle_look_around_01","walk_injured",
+            "idle_neutral_02","idle_neutral_05","idle_breathe_01","sit_chair_idle_look_around"})
             for(int g=0;g<2;g++)yield return new Use{name=n,file=Seats+(g==0?"m_":"f_")+n+".fbx",loop=true,gender=g};
         foreach(var u in Gaits())yield return u;
     }
@@ -68,30 +68,9 @@ public static class People20Build
         foreach(var (n,m,f) in new[]{("walk_slow","m_walk_slow_01","f_walk_slow_01"),("walk_easy","m_walk_neutral","f_walk_fast_01"),("run_easy","m_run_neutral","f_run_neutral")})
             for(int g=0;g<2;g++)yield return new Use{name=n,file=Seats+(g==0?m:f)+".fbx",loop=true,gender=g};
     }
-    // Brings those walks into a library that is there already, and measures every walk and run again. Needs none of Epic's exports:
-    //   menu Amherst/Measure the walks, or -executeMethod People20Build.WalksBatch
-    [MenuItem("Amherst/Measure the walks")]
-    public static void Walks(){
-        var library=AssetDatabase.LoadAssetAtPath<People20Library>(Out+"library.asset");
-        var uses=Gaits().ToArray();
-        Import(library,uses);
-        var stage=UnityEngine.Object.Instantiate(library.hero.prefab);var rig=stage.GetComponent<People20Rig>();
-        try{
-            library.humanScale=rig.animator.humanScale;
-            var kept=library.clips.Where(c=>!uses.Any(u=>u.name==c.name)).ToList();
-            foreach(var c in kept)if(c.name.StartsWith("walk")||c.name.StartsWith("run"))Steps(rig,c,c.clip.isLooping);
-            library.clips=kept.Concat(uses.Select(u=>Taken(rig,u))).ToArray();
-        }finally{UnityEngine.Object.DestroyImmediate(stage);}
-        EditorUtility.SetDirty(library);AssetDatabase.SaveAssets();
-        Debug.Log($"PEOPLE20 walks measured, {library.clips.Length} clips");
-    }
-    public static void WalksBatch(){
-        try{Walks();EditorApplication.Exit(0);}
-        catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
-    }
     static string Find(string name){
-        var f=Directory.GetFiles(Source+"/animation",name+".fbx",SearchOption.AllDirectories).OrderBy(x=>x).FirstOrDefault()??throw new Exception("no clip "+name);
-        return f.Substring((Source+"/animation/").Length).Replace(".fbx","").Replace('\\','/');
+        var f=Directory.GetFiles(Work+"Clips",name+".fbx",SearchOption.AllDirectories).OrderBy(x=>x).FirstOrDefault()??throw new Exception("no clip "+name);
+        return f.Substring((Work+"Clips/").Length).Replace(".fbx","").Replace('\\','/');
     }
 
     [MenuItem("Amherst/Build people")]
@@ -269,7 +248,7 @@ public static class People20Build
         var mask=Map(part+"_mask",false);
         if(skin){if(mask)m.SetTexture("_MaskMap",mask);m.SetFloat("_Smoothness",mask?1:.35f);}   // the body's shine is the middle of the face's: Epic's map of it comes out blank
         else if(mask){m.SetTexture("_MetallicGlossMap",mask);m.SetTexture("_OcclusionMap",mask);m.EnableKeyword("_METALLICSPECGLOSSMAP");m.EnableKeyword("_OCCLUSIONMAP");m.SetFloat("_Smoothness",1);}
-        else m.SetFloat("_Smoothness",part.StartsWith("eye")?.92f:part=="teeth"?.6f:part=="lashes"?.2f:.3f);
+        else m.SetFloat("_Smoothness",part.StartsWith("eye")?.92f:part=="teeth"?.6f:strands?0:.3f);     // a smooth strand seen edge-on turns sky grey, even with reflections off
         var (fine,times,much)=part=="face"||part=="body"?("pores",44f,.7f):part=="shirt"?("knit",40f,.6f):part=="shorts"?("weave",40f,.6f):part=="hoodie"?("knit",75f,.45f):part=="jeans"?("denim",70f,.5f):("",0f,0f);
         if(skin){m.SetTexture("_DetailNormalMap",Map(fine+"_normal",false,true));m.SetFloat("_DetailTiling",times);m.SetFloat("_DetailNormalMapScale",much);}
         else if(fine!=""){m.SetTexture("_DetailNormalMap",Map(fine+"_normal",false,true));m.SetTextureScale("_DetailAlbedoMap",Vector2.one*times);m.SetFloat("_DetailNormalMapScale",much);m.EnableKeyword("_DETAIL_MULX2");}
@@ -283,7 +262,7 @@ public static class People20Build
         }
         m.enableInstancing=true;EditorUtility.SetDirty(m);return m;
     }
-    static People20Library.Person Person(string name,bool fab=false){
+    internal static People20Library.Person Person(string name,bool fab=false,Func<string,Material[]> outfit=null,Action<People20Rig> fit=null){
         string dir=fab?Wardrobe:$"{Work}People/{name}/",near=$"{dir}{name}_near.fbx",mid=$"{dir}{name}_mid.fbx";
         foreach(var f in new[]{near,mid}){
             var m=(ModelImporter)AssetImporter.GetAtPath(f);
@@ -293,7 +272,7 @@ public static class People20Build
         var avatar=Human((ModelImporter)AssetImporter.GetAtPath(near),TPose(near,false));
         bool hero=name==Hero,epic=fab||hero&&File.Exists(dir+name+"_face_color.png");
         Texture2D normal=null;var sheets=new string[0];
-        if(!epic){
+        if(!epic&&outfit==null){
             string bump=$"{dir}{name}_normal.png";
             var n=(TextureImporter)AssetImporter.GetAtPath(bump);
             if(n.textureType!=TextureImporterType.NormalMap){n.textureType=TextureImporterType.NormalMap;n.maxTextureSize=name==Hero?2048:1024;n.SaveAndReimport();}
@@ -310,7 +289,7 @@ public static class People20Build
         var skins=model.GetComponentsInChildren<SkinnedMeshRenderer>(true);
         foreach(var s in skins){
             string part=s.name.Contains("_near_")?s.name.Substring(s.name.LastIndexOf('_')+1):"head";
-            s.sharedMaterials=new[]{epic?Epic(part=="top"?"coat":part,fab):part=="hair"&&File.Exists($"{dir}{name}_hair.png")?Strands(name):Sheet(name,sheets[0],normal,hero?(part=="top"?"coat":part):"look0")};
+            s.sharedMaterials=outfit?.Invoke(part)??new[]{epic?Epic(part=="top"?"coat":part,fab):part=="hair"&&File.Exists($"{dir}{name}_hair.png")?Strands(name):Sheet(name,sheets[0],normal,hero?(part=="top"?"coat":part):"look0")};
             s.quality=SkinQuality.Bone4;s.updateWhenOffscreen=false;
             if(part=="head"){rig.skin=s;s.transform.SetAsFirstSibling();}
         }
@@ -324,7 +303,7 @@ public static class People20Build
         holder.transform.SetLocalPositionAndRotation(rig.skin.transform.localPosition,rig.skin.transform.localRotation);holder.transform.localScale=rig.skin.transform.localScale;
         var to=holder.AddComponent<SkinnedMeshRenderer>();
         to.sharedMesh=from.sharedMesh;to.bones=from.bones.Select(b=>bones[b.name]).ToArray();to.rootBone=from.rootBone?bones[from.rootBone.name]:null;
-        to.sharedMaterials=epic?Mids.Select(k=>AssetDatabase.LoadAssetAtPath<Material>($"{(fab&&(k=="top"||k=="trousers"||k=="headshoes")?Wardrobe:$"{Work}People/{Hero}/")}{(k=="top"?"coat":k)}.mat")).ToArray():rig.skin.sharedMaterials;
+        to.sharedMaterials=outfit!=null?outfit("mid"):epic?Mids.Select(k=>AssetDatabase.LoadAssetAtPath<Material>($"{(fab&&(k=="top"||k=="trousers"||k=="headshoes")?Wardrobe:$"{Work}People/{Hero}/")}{(k=="top"?"coat":k)}.mat")).ToArray():rig.skin.sharedMaterials;
         if(to.sharedMaterials.Any(m=>!m)||to.sharedMesh.subMeshCount!=to.sharedMaterials.Length)throw new Exception($"{name}: the far mesh has {to.sharedMesh.subMeshCount} parts for {to.sharedMaterials.Length} materials");to.enabled=false;rig.mid=to;
         UnityEngine.Object.DestroyImmediate(other);
         if(hero&&!fab)Coat(rig,skins.FirstOrDefault(s=>s.name.EndsWith("_top")),bones);
@@ -335,6 +314,7 @@ public static class People20Build
         for(int i=0;i<all.Length;i++){var p=rig.mid.transform.TransformPoint(all[i]);if(Mathf.Abs(p.y-chest.y)<.08f&&Mathf.Abs(p.x-chest.x)<.12f)back=Mathf.Max(back,chest.z-p.z);
             if(Mathf.Abs(Mathf.Abs(p.x-chest.x)-.105f)<.03f&&p.y>chest.y-.1f&&trunk[sharing[i].boneIndex0]){front=Mathf.Max(front,p.z-chest.z);shoulder=Mathf.Max(shoulder,p.y-chest.y);}}
         UnityEngine.Object.DestroyImmediate(points);Debug.Log($"PEOPLE20 {name} back {back:F3} m behind the chest bone, front {front:F3}, shoulder {shoulder:F3} above it");
+        fit?.Invoke(rig);
         string at=(fab?Dressing:Out)+name+".prefab";
         var prefab=PrefabUtility.SaveAsPrefabAsset(body,at);UnityEngine.Object.DestroyImmediate(body);
         if(!prefab||!prefab.GetComponent<People20Rig>())throw new Exception("the person was not saved: "+at);
@@ -364,6 +344,17 @@ public static class People20Build
     }
 
     // ---------------------------------------------------------------- the clips
+    [MenuItem("Amherst/Measure people's clips")]
+    public static void Moves(){
+        var library=AssetDatabase.LoadAssetAtPath<People20Library>("Assets/Resources/People20/library.asset");
+        Measure(library);EditorUtility.SetDirty(library);AssetDatabase.SaveAssets();
+        Debug.Log($"PEOPLE20 clips measured, {library.clips.Length} clips");
+    }
+    // -executeMethod People20Build.MovesBatch
+    public static void MovesBatch(){
+        try{Moves();EditorApplication.Exit(0);}
+        catch(Exception e){Debug.LogException(e);EditorApplication.Exit(1);}
+    }
     static void Import(People20Library library,Use[] uses){
         string biped="Assets/Folk9/skeleton.fbx";
         string manny=Directory.GetFiles(Work+"Clips","body_manny*.fbx").First(),mover=Directory.GetFiles(Work+"Clips","body_mover*.fbx").FirstOrDefault()??manny;

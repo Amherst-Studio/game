@@ -661,6 +661,7 @@ namespace Amherst
         }
         void DriveCar(Neighbor car,int slot,float dt){
             if(Crash8Drive(car,dt))return;
+            if(Rage27Driving(car))return;
             if(car.ride14){Drive14(car,slot,dt);return;}
             if(car.life21!=0&&Life21Drives(car,dt))return;
             if(car.meeting.left>0&&!TrafficCanYield(car))car.meeting=default;

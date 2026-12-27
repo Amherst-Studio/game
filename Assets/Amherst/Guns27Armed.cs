@@ -20,14 +20,12 @@ namespace Amherst
         struct Guns27Armed { public int slot,id,state,shots;public float clock; }
         Guns27Armed guns27Shooter=new Guns27Armed{slot=-1};
         readonly int[] guns27Disarmed=new int[32];
-        int guns27DisarmedAt,guns27Provocations,guns27ArmedShots,guns27CopShots,guns27LastRage=-1;
+        int guns27DisarmedAt,guns27Provocations,guns27ArmedShots,guns27CopShots;
 #if AMHERST_TESTS
         bool guns27Sure;                     // the test: whoever is armed and provoked draws
 #endif
 
-        // The other package's pursuer: it puts the slot of the one who is coming for the player here.
-        partial void Rage27Attack(ref int slot);
-        // Also for the other package to call. True: this one has a gun and takes it from here.
+        // The pursuer calls this (Rage27.cs). True: this one has a gun and takes it from here.
         internal bool Guns27Draws(int slot)=>Guns27Provoke(slot);
 
         static bool Guns27Carries(int id)=>Valley.Hash01(id,9127)<Guns27CarryShare;
@@ -75,9 +73,6 @@ namespace Amherst
             guns27Shooter=new Guns27Armed{slot=-1};
         }
         void Guns27ShooterTick(float dt){
-            int rage=-1;
-            Rage27Attack(ref rage);
-            if(rage!=guns27LastRage){guns27LastRage=rage;if(rage>=0)Guns27Provoke(rage);}
             ref var s=ref guns27Shooter;
             if(s.state==0)return;
             var f=folkReady&&(uint)s.slot<folks.Length?folks[s.slot]:null;

@@ -22,7 +22,7 @@ namespace Amherst
             shops15Kind=place.kind;
             shops15HourPick=Mathf.Clamp(Mathf.RoundToInt(Valley.Hour)+1,0,23);
             var root=i3Shop.Root;
-            root.Q<Label>("place").text=place.name;
+            root.Q<Label>("place").text=rooms19Title??place.name;
             root.Q("shade").EnableInClassList("preview",shops15Kind==Shops15Places.Look);
             I3Menu.Show(root.Q("food"),shops15Kind==Shops15Places.Food);
             I3Menu.Show(root.Q("look"),shops15Kind==Shops15Places.Look);
@@ -110,8 +110,8 @@ namespace Amherst
             };
             var rows=i3Shop.Root.Q("looks");
             Shops15LookRow(rows,"Hair",shops15Hair,Shops15Places.Hair.Length);
-            Shops15LookRow(rows,"Coat",shops15Coat,Shops15Places.Cloth.Length);
-            Shops15LookRow(rows,"Trousers",shops15Leg,Shops15Places.Cloth.Length);
+            if(!rooms19Barber)Shops15LookRow(rows,"Coat",shops15Coat,Shops15Places.Cloth.Length);
+            if(!rooms19Barber)Shops15LookRow(rows,"Trousers",shops15Leg,Shops15Places.Cloth.Length);
             Shops15LookRow(rows,"Band",shops15Band,Shops15Places.Cloth.Length);
             Shops15LookRow(rows,"Pin",shops15Pin,2);
             i3Shop.Bind("wear",()=>{
@@ -269,7 +269,7 @@ namespace Amherst
             if(known==null&&shops15Game.StreetStars>0&&!shops15Game.Shops15SeenByPolice())
             {
                 shops15Game.StreetSetStars(0);
-                shops15Game.Shops15Tell("New colour, and they lost you");
+                shops15Game.Shops15Tell("New color, and they lost you");
             }
             else shops15Game.Shops15Tell(known??Shops15Places.PaintName[shops15Paint]);
         }
@@ -278,7 +278,10 @@ namespace Amherst
         {
             if(shops15Game!=null&&shops15Game.Shops15Guest)
             {
-                shops15Game.Shops15Tell("Host sets the clock");
+                shops15Game.Shops15Health=100f;
+                shops15Game.Shops15SaveGame();
+                Shops15Store();
+                shops15Game.Shops15Tell("Rested. Only the host can pass the time");
                 Shops15Close();
                 return;
             }

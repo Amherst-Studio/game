@@ -263,6 +263,7 @@ namespace Amherst
             var ns=(JArray)map["nodes"];
             Winsor.Register(roads[Winsor.Road],ns);
             Aprons.Register(roads[Aprons.Jeffrey],ns);
+            PostsOffRoads();
             nodes=new Vector2[ns.Count]; links=new int[ns.Count][];
             for(int i=0;i<nodes.Length;i++)
             {
@@ -580,7 +581,8 @@ namespace Amherst
             for(int i=start;i<path.Count;i++){distance+=Vector2.Distance(from,path[i]);from=path[i];}
             return distance;
         }
-        public Stop Pin(Vector2 point,string name){
+        public Stop Pin(Vector2 point,string name)=>Pin(point,name,new Stop());
+        internal Stop Pin(Vector2 point,string name,Stop pin){
             int a=NearestNode(point),b=a;
             Vector2 result=nodes[a];
             float best=float.PositiveInfinity;
@@ -607,12 +609,23 @@ namespace Amherst
                 }
             }
             if(banned.Contains((a,b)))(a,b)=(b,a);
-            return new Stop{position=result,name=name,area="Map pin",heading=Heading(nodes[b]-nodes[a]),a=a,b=b,
-                note="This stop follows the nearest connected road. Right-click the map to move the pin."};
+            pin.position=result;pin.name=name;pin.area="Map pin";pin.heading=Heading(nodes[b]-nodes[a]);pin.a=a;pin.b=b;
+            pin.note="This stop follows the nearest connected road. Right-click the map to move the pin.";
+            return pin;
         }
         // Start on the nearest segment so long blocks never send the driver to the wrong end.
         public List<Vector2> Route(Vector2 p,int dest)=>Route(p,stops[dest]);
-        public List<Vector2> Route(Vector2 p,Stop goal,Overpasses.Deck upper=null)
+        public List<Vector2> Route(Vector2 p,Stop goal,Overpasses.Deck upper=null)=>Route(p,goal,upper,null);
+        // A short, repeatedly replanned pursuit can reuse its search and path storage.
+        internal sealed class RouteWork {
+            internal const int Limit=256;
+            internal readonly Stop pin=new Stop();
+            internal readonly Dictionary<int,float> cost=new(Limit);
+            internal readonly Dictionary<int,int> parent=new(Limit);
+            internal readonly List<(float f,int n)> queue=new(Limit);
+            internal readonly List<Vector2> path=new(Limit),bends=new(Limit);
+        }
+        internal List<Vector2> Route(Vector2 p,Stop goal,Overpasses.Deck upper,RouteWork work)
         {
             // A shop pin stays on the street centerline. End the trip in
             // the right-hand travel lane of the edge actually used by A*.
@@ -625,13 +638,22 @@ namespace Amherst
                 Vector2 dir=(nodes[to]-nodes[from]).normalized;
                 return LanePoint(road,goal.position,dir);
             }
-            var cost=new Dictionary<int,float>();
-            var parent=new Dictionary<int,int>();
-            var pending=new SortedSet<(float f,int n)>();
+            var cost=work?.cost??new Dictionary<int,float>();
+            var parent=work?.parent??new Dictionary<int,int>();
+            var pending=work==null?new SortedSet<(float f,int n)>():null;
+            var queue=work?.queue;
+            var path=work?.path??new List<Vector2>();
+            cost.Clear();parent.Clear();queue?.Clear();path.Clear();
             void Push(int n,float g,int via){
                 if(cost.TryGetValue(n,out var old)&&old<=g)return;
+                if(work!=null&&(cost.Count>=RouteWork.Limit||queue.Count>=RouteWork.Limit))return;
                 cost[n]=g;parent[n]=via;
-                pending.Add((g+Vector2.Distance(nodes[n],goal.position),n));
+                var key=(g+Vector2.Distance(nodes[n],goal.position),n);
+                if(queue==null)pending.Add(key);
+                else{
+                    int at=queue.BinarySearch(key);
+                    if(at<0)queue.Insert(~at,key);
+                }
             }
             int start=NearestNode(p),u=start,v=start;
             float best=float.PositiveInfinity;
@@ -652,18 +674,19 @@ namespace Amherst
                 bool along=Vector2.Dot(goal.position-point,nodes[v]-nodes[u])>=0;
                 if(!banned.Contains(along?(u,v):(v,u))){
                     var last=along?EndPoint(u,v):EndPoint(v,u);
-                    if(goal.laneStop||courtPin)return new List<Vector2>{last};
-                    return new List<Vector2>{point,last};
+                    if(!goal.laneStop&&!courtPin)path.Add(point);
+                    path.Add(last);return path;
                 }
             }
             if(!banned.Contains((v,u))||Vector2.Distance(point,nodes[u])<.1f)Push(u,Vector2.Distance(point,nodes[u]),-1);
             if(!banned.Contains((u,v))||Vector2.Distance(point,nodes[v])<.1f)Push(v,Vector2.Distance(point,nodes[v]),-1);
-            while(pending.Count>0){
-                var head=pending.Min;pending.Remove(head);
+            while((queue?.Count??pending.Count)>0){
+                var head=queue==null?pending.Min:queue[0];
+                if(queue==null)pending.Remove(head);else queue.RemoveAt(0);
                 int id=head.n;
                 if(id==goal.a&&!banned.Contains((goal.a,goal.b))||id==goal.b&&!banned.Contains((goal.b,goal.a))){
                     var last=EndPoint(id,id==goal.a?goal.b:goal.a);
-                    var path=new List<Vector2>{last};
+                    path.Add(last);
                     // Offset the guided path into the travel lane. The road
                     // database and the selected destination stay on centerlines.
                     int end=id==goal.a?goal.b:goal.a;
@@ -685,7 +708,7 @@ namespace Amherst
                         end=id;id=from;
                     }
                     if((p-point).sqrMagnitude>12)path.Add(point);
-                    path.Reverse();parking17?.Bend(path);return path;
+                    path.Reverse();parking17?.Bend(path,work?.bends);return path;
                 }
                 foreach(int next in links[id]){
                     if(banned.Contains((id,next)))continue;
@@ -698,7 +721,7 @@ namespace Amherst
                     Push(next,cost[id]+Vector2.Distance(nodes[id],nodes[next])+penalty,id);
                 }
             }
-            return new List<Vector2>();
+            return path;
         }
     }
 }

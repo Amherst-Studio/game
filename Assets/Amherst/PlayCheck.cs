@@ -159,10 +159,13 @@ namespace Amherst
         static readonly string[] ownTests={
             "-candidoProbe",
             "-collide16Probe",
+            "-danny27Probe",
             "-drivers23Probe",
             "-manners22Probe",
             "-coop16Probe",
             "-echo17Probe",
+            "-coop28All",
+            "-coop28Extra",
             "-events16Probe",
             "-events20Probe",
             "-front22Probe",
@@ -175,11 +178,13 @@ namespace Amherst
             "-hoops21Probe",
             "-market15Probe",
             "-missions13Probe",
-            "-pad16Probe",
+            "-pad16Probe","-senseProbe",
             "-parking17Probe",
             "-radar15Probe",
             "-radio15Probe",
+            "-rage27Probe",
             "-routine22Probe",
+            "-rooms19Probe",
             "-score17Probe",
             "-season22Probe",
             "-shops15Probe",
@@ -203,7 +208,7 @@ namespace Amherst
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-feelProbe")>=0){yield return ShotGuard(FeelProbe());Application.Quit();yield break;}
             if(Valley.Has("-audioProbe")){yield return AudioProbe();Application.Quit();yield break;}
             if(Valley.Has("-trafficProbe")){yield return ShotGuard(LivingTrafficProbe());Application.Quit();yield break;}
-            if(Valley.Has("-folkProbe9")){if(Valley.Has("-lookOld"))LookOld18();yield return ShotGuard(Folk9Probe());Application.Quit();yield break;}
+            if(Valley.Has("-folkProbe9")){yield return ShotGuard(Folk9Probe());Application.Quit();yield break;}
             if(Valley.Has("-folkProbe")){yield return FolkProbe();Application.Quit();yield break;}
             if(Valley.Has("-solidProbe")){yield return ShotGuard(SolidProbe());Application.Quit();yield break;}
             if(Valley.Has("-driveProbe")){yield return ShotGuard(Drive10Probe());Application.Quit();yield break;}
@@ -214,8 +219,10 @@ namespace Amherst
             if(Valley.Has("-moveProbe")){yield return ShotGuard(Move10Probe());Application.Quit();yield break;}
             if(Valley.Has("-ragProbe")){yield return ShotGuard(Rag10Probe());Application.Quit();yield break;}
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
+            if(Valley.Has("-threads21Probe")){yield return ShotGuard(Threads21Probe());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
             if(Valley.Has("-popin21Probe")){yield return ShotGuard(Popin21Probe());Application.Quit();yield break;}
+            if(Valley.Has("-burst21Probe")){yield return ShotGuard(Burst21Probe());Application.Quit();yield break;}
             if(Valley.Has("-live18")){yield return ShotGuard(Live18());Application.Quit();yield break;}
             if(Valley.Has("-menuTour")){yield return ShotGuard(MenuTour21());Application.Quit();yield break;}
             if(Valley.Has("-shakeTest")){yield return ShotGuard(Shake19Test());Application.Quit();yield break;}

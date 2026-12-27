@@ -1,6 +1,33 @@
 {
   "banks": [
     {
+      "key": "rage.exit",
+      "lines": [
+        "You hit me and bail? Big mistake!",
+        "My deductible's got a fist!",
+        "Hey, jackass! Forget something?",
+        "That dent's got your name on it!"
+      ]
+    },
+    {
+      "key": "rage.knock",
+      "lines": [
+        "Roll it down, tough guy!",
+        "Knock knock, it's your premium!",
+        "Get out here, bumper boy!",
+        "You deaf or just expensive?"
+      ]
+    },
+    {
+      "key": "rage.done",
+      "lines": [
+        "Now we're both dented.",
+        "Call that even, jackass.",
+        "Next time, leave a note.",
+        "There's your damn receipt."
+      ]
+    },
+    {
       "key": "campus.a",
       "lines": [
         "That's my bike under your bike.",
