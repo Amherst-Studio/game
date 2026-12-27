@@ -130,6 +130,7 @@ namespace Amherst
         }
 
         // A part above 0 of the mesh just put, at the same pose, is that object's next material.
+        // Without a mesh the place stays empty, so that the puts after it keep their objects.
         public MeshRenderer Put(Mesh mesh,Material material,in Matrix4x4 pose,int part=0,
             ShadowCastingMode shadows=ShadowCastingMode.On,MotionVectorGenerationMode motion=MotionVectorGenerationMode.Camera){
             if(part>0){
@@ -166,7 +167,7 @@ namespace Amherst
         void LateUpdate(){
             for(int i=0;i<slots.Count;i++){
                 var slot=slots[i];
-                if(i>=used){if(slot.view.enabled)slot.view.enabled=false;continue;}
+                if(i>=used||!slot.mesh){if(slot.view.enabled)slot.view.enabled=false;continue;}
                 if(slot.form.sharedMesh!=slot.mesh)slot.form.sharedMesh=slot.mesh;
                 if(slot.hasFirst!=slot.first||slot.hasSecond!=slot.second){
                     slot.hasFirst=slot.first;slot.hasSecond=slot.second;
