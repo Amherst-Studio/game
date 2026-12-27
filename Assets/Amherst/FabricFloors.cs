@@ -3,7 +3,7 @@ using UnityEngine;
 
 // What a person can stand on around the record-built houses. Porch floors, decks and platforms are drawn into
 // the shells, and steps are kit pieces; neither is in the footprints or the surveyed walks, so without this the
-// traveler wades through a porch at ground height. -noporchfloors switches it off.
+// traveler wades through a porch at ground height.
 namespace Amherst {
     sealed partial class FabricBuilt { internal readonly List<Vector3> floors=new List<Vector3>(); }
     sealed partial class FabricReader {
@@ -42,14 +42,13 @@ namespace Amherst {
             }
             return built.floors.ToArray();
         }
-        static readonly bool noPorchFloors=Valley.Off("porchfloors"),noFloorProps=Valley.Off("porchprops");
         // Whether the floors of a cell are known, or never will be. Yard props wait for this.
-        internal bool FabricFloorsReady(Vector2Int cell)=>fabric==null||noFloorProps||!fabric.cells.ContainsKey(cell)||
+        internal bool FabricFloorsReady(Vector2Int cell)=>fabric==null||!fabric.cells.ContainsKey(cell)||
             fabricLive.TryGetValue(cell,out var live)&&live.floors!=null;
         // The highest record floor under a point, or the surface passed in.
         internal float FabricFloor(Vector2 p,float top){
             top=Campus10.Floor(Data,p,top);
-            if(fabric==null||noPorchFloors)return top;
+            if(fabric==null)return top;
             if(Move10PorchFloors(p,ref top))return top;
             var home=WorldData.Cell(p);
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
