@@ -8,19 +8,10 @@ namespace Amherst
         Vector2Int woodOrigin;
         int woodWidth,woodHeight;
         byte[] lowerReturns;
-        // A linear, transient stamp map shared across every streamed tile.
-        // Baked into terrain colour once, never sampled in the live camera.
+        // Where the roots of a square lie, for the leaves at the foot of its trees (GroundPaving.cs).
         readonly byte[] contactField=new byte[288*288];
-        Texture2D groundContact,roadEdge,curbShade;
-        void ReadMargins(){
-            curbShade=new Texture2D(Aprons.Side,Aprons.Side,TextureFormat.RGBA32,false,true){
-                wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
-            };
-            groundMix.SetTexture("_Verge",curbShade);
-        }
         void StampMargins(Block block,Vector2 origin){
             var curbPixels=block.tile.walkField;
-            groundMix.SetFloat("_HasVerge",curbPixels==null?0:1);
             if(curbPixels==null)return;
             // Filter after all plant placement to keep random choices stable.
             // The mask includes every adjoining cell's approach triangles.
@@ -37,8 +28,6 @@ namespace Amherst
                 if(clearWild||curbPixels[k+2]>=65||curbPixels[k+3]>=65)
                     block.grove.RemoveAt(i);
             }
-            curbShade.LoadRawTextureData(curbPixels);
-            curbShade.Apply(false,false);
         }
         readonly System.Collections.Generic.Dictionary<Vector2Int,byte[]> shoulders=new System.Collections.Generic.Dictionary<Vector2Int,byte[]>();
         void LoadShoulders(){
@@ -52,13 +41,8 @@ namespace Amherst
                 }
             }
             Resources.UnloadAsset(file);
-            roadEdge=new Texture2D(290,290,TextureFormat.RG16,false,true){
-                wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
-            };
-            groundMix.SetTexture("_Edge",roadEdge);
         }
         void LoadWoodland(){
-            ReadMargins();
             LoadShoulders();
             var data=Resources.Load<TextAsset>("LowReturns");
             using(var r=new System.IO.BinaryReader(new System.IO.MemoryStream(data.bytes))){
@@ -68,12 +52,6 @@ namespace Amherst
                 if(lowerReturns.Length!=woodWidth*woodHeight)throw new System.IO.InvalidDataException("Woodland survey truncated");
             }
             Resources.UnloadAsset(data);
-            groundContact=new Texture2D(288,288,TextureFormat.R8,false,true){
-                wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear
-            };
-            groundMix.SetTexture("_Foot",groundContact);
-            groundMix.SetTexture("_Duff",Resources.Load<Texture2D>("forest_leaves_02"));
-            groundMix.SetTexture("_Soil",Resources.Load<Texture2D>("forest_ground_04"));
         }
         // Native fallback houses have the same wall and porch datum.
         // The hedge sits in the soil even when a lot slopes away from it.
@@ -310,12 +288,6 @@ namespace Amherst
         }
         void StampRoots(Block b,Vector2 origin){
             StampMargins(b,origin);
-            bool verge=shoulders.TryGetValue(b.tile.cell,out var pixels);
-            groundMix.SetFloat("_HasEdge",verge?1:0);
-            if(verge){
-                roadEdge.LoadRawTextureData(pixels);
-                roadEdge.Apply(false,false);
-            }
             System.Array.Clear(contactField,0,contactField.Length);
             foreach(var tree in b.grove){
                 var m=tree.pose;
@@ -337,8 +309,6 @@ namespace Amherst
                     }
                 }
             }
-            groundContact.LoadRawTextureData(contactField);
-            groundContact.Apply(false,false);
         }
     }
 }

@@ -44,6 +44,11 @@ def main():
     paths = [p for p in out.split("\0") if p]
     if not paths:
         sys.exit("No files found under Assets/, so nothing was checked.")
+    private = [p for p in paths if p.startswith("Assets/PrivateClothes")]
+    if private:
+        print(f"NOT ALLOWED: {len(private)} files from Assets/PrivateClothes are in Git, first {private[0]}")
+        print("Their licence (Fab) does not allow a public repository. They belong in Amherst-Studio/clothes, see PEOPLE.md.")
+        sys.exit(1)
     lost = missing(paths)
     if not lost:
         print(f"OK: every file and folder under Assets/ has its .meta file ({len(paths)} files read).")
