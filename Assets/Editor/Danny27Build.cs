@@ -56,7 +56,7 @@ public static class Danny27Build
                 if(s==copy.mid)continue;
                 if(s.sharedMesh.subMeshCount!=s.sharedMaterials.Length||s.sharedMaterials.Any(m=>!m))
                     throw new InvalidDataException(s.name);
-                s.BakeMesh(mesh,false);
+                s.BakeMesh(mesh,true);          // the imported renderer is scaled by 100; TransformPoint applies that
                 foreach(var v in mesh.vertices){
                     float y=s.transform.TransformPoint(v).y;
                     low=Mathf.Min(low,y);high=Mathf.Max(high,y);
