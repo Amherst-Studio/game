@@ -183,31 +183,36 @@ namespace Amherst
         internal Autumn21(Homecoming owner, WorldData world, Neighborhood view)
         {
             game = owner; data = world; town = view;
-            root = new GameObject("Autumn").transform;
-            Autumn21Mesh.BuildAtlas(out atlas, out glow);
-            // One shared URP Lit material; its emission map lets the jack-o'-lanterns glow at night.
-            ink = Valley.NewMaterial("LitEmissive");
-            if (ink == null) ink = Valley.NewMaterial("Lit");
-            ink.name = "Autumn21";
-            ink.SetTexture("_BaseMap", atlas);
-            ink.SetColor("_BaseColor", Color.white);
-            ink.SetFloat("_Smoothness", .24f);
-            ink.SetFloat("_Metallic", 0f);
-            ink.SetTexture("_EmissionMap", glow);
-            LitGlow.Set(ink, Color.black);
-            for (int k = 0; k < Autumn21Mesh.KindCount; k++)
+            // A fault part way through must not leave the root, the textures or the meshes behind.
+            try
             {
-                nearMeshes[k] = Autumn21Mesh.Build(k, false);
-                farMeshes[k] = Autumn21Mesh.Build(k, true);
-                var b = nearMeshes[k].bounds;
-                kindHalf[k] = new Vector2(Mathf.Max(b.max.x, -b.min.x), Mathf.Max(b.max.z, -b.min.z));
-                kindRadius[k] = Mathf.Max(.18f, kindHalf[k].magnitude);
-                kindHeight[k] = Mathf.Max(.2f, b.size.y);
+                root = new GameObject("Autumn").transform;
+                Autumn21Mesh.BuildAtlas(out atlas, out glow);
+                // One shared URP Lit material; its emission map lets the jack-o'-lanterns glow at night.
+                ink = Valley.NewMaterial("LitEmissive");
+                if (ink == null) ink = Valley.NewMaterial("Lit");
+                ink.name = "Autumn21";
+                ink.SetTexture("_BaseMap", atlas);
+                ink.SetColor("_BaseColor", Color.white);
+                ink.SetFloat("_Smoothness", .24f);
+                ink.SetFloat("_Metallic", 0f);
+                ink.SetTexture("_EmissionMap", glow);
+                LitGlow.Set(ink, Color.black);
+                for (int k = 0; k < Autumn21Mesh.KindCount; k++)
+                {
+                    nearMeshes[k] = Autumn21Mesh.Build(k, false);
+                    farMeshes[k] = Autumn21Mesh.Build(k, true);
+                    var b = nearMeshes[k].bounds;
+                    kindHalf[k] = new Vector2(Mathf.Max(b.max.x, -b.min.x), Mathf.Max(b.max.z, -b.min.z));
+                    kindRadius[k] = Mathf.Max(.18f, kindHalf[k].magnitude);
+                    kindHeight[k] = Mathf.Max(.2f, b.size.y);
+                }
+                baleHull = Autumn21Mesh.BuildBaleHull();
+                shard = Autumn21Mesh.BuildPumpkinShard(1);
+                shards = Burst("Pumpkin pieces", shard, 1.6f);
+                PlanFarmStands();
             }
-            baleHull = Autumn21Mesh.BuildBaleHull();
-            shard = Autumn21Mesh.BuildPumpkinShard(1);
-            shards = Burst("Pumpkin pieces", shard, 1.6f);
-            PlanFarmStands();
+            catch { Dispose(); throw; }
         }
 
         internal void Dispose()
@@ -219,8 +224,11 @@ namespace Amherst
             if (root) Object.Destroy(root.gameObject);
             foreach (var m in nearMeshes) if (m) Object.Destroy(m);
             foreach (var m in farMeshes) if (m) Object.Destroy(m);
-            Object.Destroy(baleHull); Object.Destroy(shard);
-            Object.Destroy(ink); Object.Destroy(atlas); Object.Destroy(glow);
+            if (baleHull) Object.Destroy(baleHull);
+            if (shard) Object.Destroy(shard);
+            if (ink) Object.Destroy(ink);
+            if (atlas) Object.Destroy(atlas);
+            if (glow) Object.Destroy(glow);
         }
 
         ParticleSystem Burst(string name, Mesh mesh, float weight)
