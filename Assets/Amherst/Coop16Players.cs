@@ -313,7 +313,7 @@ namespace Amherst
             g.idle=Mathf.Repeat(g.idle+dt,rig.idle.duration);
             float drive=Mathf.SmoothStep(0,1,g.pace),sprint=Mathf.SmoothStep(0,1,g.run);
             // between two snapshots the step carries on at its own pace
-            g.stride=Mathf.Repeat(g.stride+Mathf.Abs(g.speed)*dt/Mathf.Lerp(1.5f,2.36f,sprint),1);
+            g.stride=Mathf.Repeat(g.stride+Mathf.Abs(g.speed)*dt/Mathf.Lerp(rig.walk.stride,rig.run.stride,sprint),1);
             if(drive<1)rig.idle.Apply(g.idle/rig.idle.duration);
             if(drive>0){
                 float running=drive*sprint;

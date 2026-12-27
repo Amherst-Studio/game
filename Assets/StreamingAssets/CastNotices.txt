@@ -7,6 +7,7 @@ https://github.com/microsoft/Microsoft-Rocketbox/tree/0943055db6ec570bcef9f2c8b4
 Male_Adult_07, Female_Adult_07 and Male_Adult_12, with associated textures.
 Eight animation sources comprise the male and female versions of
 idle_breathe_01, walk_neutral, run_neutral and sit_chair_idle_neutral_01.
+Walking and jogging also use m_walk_slow_01, f_walk_slow_01 and f_walk_fast_01.
 The game adapts the meshes, surface materials and skeletal animation data
 for real-time play. Microsoft’s license follows.
 

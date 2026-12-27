@@ -61,27 +61,36 @@ namespace Amherst
                 Port port;
                 if(at<0){
                     port=new Port{clip=layer.clip,play=AnimationClipPlayable.Create(graph,layer.clip.clip)};
-                    port.play.SetApplyFootIK(true);
                     at=ports.Count;ports.Add(port);
                     mixer.AddInput(port.play,0,0);
                 }else port=ports[at];
                 port.weight=layer.weight/total;
                 port.play.SetTime(layer.phase*layer.clip.length);
+                // Unity's foot goals bend the knees by 6 to 12 degrees more than the walker's were. A walk or run does without
+                // them where the game puts the shoes on the ground itself; everywhere else they keep the shoes from sliding.
+                port.play.SetApplyFootIK(!pose.planted||layer.clip.cycle<=0);
                 ports[at]=port;
             }
             for(int i=0;i<ports.Count;i++)mixer.SetInputWeight(i,ports[i].weight);
             graph.Evaluate(0);
             float close=0;
-            for(int i=0;i<pose.count;i++)close+=pose.layers[i].weight/total*pose.layers[i].clip.close;
-            if(close>.01f)Close(close);
+            for(int i=0;i<pose.count;i++){
+                float own=pose.layers[i].clip.close;
+                if(own>0||pose.planted)close+=pose.layers[i].weight/total*own;
+            }
+            if(Mathf.Abs(close)>.01f)Close(close);
         }
         // Epic's neutral clips were made on a smaller, sturdier body: played on these it stands with its feet 47 cm
         // apart and its arms held off the sides. Legs and arms come in from the hip and the shoulder by the same few
         // degrees all through a clip, so steps keep their timing and planted shoes stay planted.
         // Moving, the feet pass each other: less there, or the shoes would touch.
-        internal static float CloseOf(string clip){
+        internal static float CloseOf(string clip,bool female){
             bool Is(string start)=>clip.StartsWith(start,System.StringComparison.Ordinal);
             if(Is("idle_neutral")||clip=="idle_breathe_01")return 5.5f;
+            // Rocketbox's walks touch down close to one line and let the shoe drift outwards. The game holds it where it
+            // touched, so there the legs go out: 7 to 9 cm between the shoes, as people walk. Other bodies play the drift.
+            if(clip=="walk_slow"||clip=="walk_easy")return female?-1:-2.8f;
+            if(clip=="run_easy")return 0;
             return (Is("walk_")||Is("run_"))&&clip!="walk_injured"&&clip!="run_fast_01"?3:0;
         }
         Transform hips;readonly Transform[] thighs=new Transform[2],feet=new Transform[2],arms=new Transform[2];
@@ -98,7 +107,7 @@ namespace Amherst
                 var shoe=feet[k].rotation;float y=feet[k].position.y;
                 thighs[k].rotation=turn*thighs[k].rotation;feet[k].rotation=shoe;
                 sunk+=(y-feet[k].position.y)*.5f;
-                arms[k].rotation=turn*arms[k].rotation;
+                if(degrees>0)arms[k].rotation=turn*arms[k].rotation;
             }
             hips.position+=Vector3.up*sunk;     // straighter legs reach lower
         }
@@ -111,7 +120,7 @@ namespace Amherst
         readonly Dictionary<AnimationClip,Folk9Clip> known=new Dictionary<AnimationClip,Folk9Clip>();
         Folk9Clip Known(AnimationClip clip,string name){
             if(!known.TryGetValue(clip,out var c))known[clip]=c=new Folk9Clip{clip=clip,length=clip.length};
-            c.close=CloseOf(name);return c;
+            c.close=CloseOf(name,female);return c;
         }
         void OnDestroy(){if(graph.IsValid())graph.Destroy();}
 
