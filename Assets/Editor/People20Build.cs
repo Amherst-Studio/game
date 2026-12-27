@@ -241,8 +241,10 @@ public static class People20Build
         if(hero)Coat(rig,skins.FirstOrDefault(s=>s.name.EndsWith("_top")),bones);
         // How far the back reaches behind the chest bone: bags hang there.
         float back=0,front=0,shoulder=0;var chest=bones["spine_03"].position;var points=new Mesh();rig.mid.BakeMesh(points,true);
-        foreach(var v in points.vertices){var p=rig.mid.transform.TransformPoint(v);if(Mathf.Abs(p.y-chest.y)<.08f&&Mathf.Abs(p.x-chest.x)<.12f)back=Mathf.Max(back,chest.z-p.z);
-            if(Mathf.Abs(Mathf.Abs(p.x-chest.x)-.105f)<.03f&&p.y>chest.y-.1f&&p.y<bones["neck_01"].position.y+.02f){front=Mathf.Max(front,p.z-chest.z);shoulder=Mathf.Max(shoulder,p.y-chest.y);}}
+        // Hair, jaw and neck hang over the shoulders: only points that move with the trunk or the collar bones count.
+        var sharing=rig.mid.sharedMesh.boneWeights;var trunk=rig.mid.bones.Select(b=>b&&(b.name.StartsWith("spine_")||b.name.StartsWith("clavicle_"))).ToArray();var all=points.vertices;
+        for(int i=0;i<all.Length;i++){var p=rig.mid.transform.TransformPoint(all[i]);if(Mathf.Abs(p.y-chest.y)<.08f&&Mathf.Abs(p.x-chest.x)<.12f)back=Mathf.Max(back,chest.z-p.z);
+            if(Mathf.Abs(Mathf.Abs(p.x-chest.x)-.105f)<.03f&&p.y>chest.y-.1f&&trunk[sharing[i].boneIndex0]){front=Mathf.Max(front,p.z-chest.z);shoulder=Mathf.Max(shoulder,p.y-chest.y);}}
         UnityEngine.Object.DestroyImmediate(points);Debug.Log($"PEOPLE20 {name} back {back:F3} m behind the chest bone, front {front:F3}, shoulder {shoulder:F3} above it");
         string at=Out+name+".prefab";
         var prefab=PrefabUtility.SaveAsPrefabAsset(body,at);UnityEngine.Object.DestroyImmediate(body);

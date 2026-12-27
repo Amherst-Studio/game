@@ -30,13 +30,9 @@ namespace Amherst
         SkinnedMeshRenderer[] folkSkins;
         int[] folkPoolUser,folkPoolLook;
         readonly Neighborhood.Car10Pose[] folkOne=new Neighborhood.Car10Pose[1];
-        readonly Matrix4x4[] folkBlobs=new Matrix4x4[FolkCapacity+1];
         readonly List<Vector2> folkSpotScratch=new List<Vector2>();
         readonly float[] folkNearDistance=new float[8];
         readonly int[] folkNearPick=new int[8];
-        Material folkBlobMaterial;
-        Texture2D folkBlobTexture;
-        Mesh folkQuad;
         int folkSerial,folkAlive,folkTarget,folkSpawnSerial,folkPrefill;
         float folkCheck,folkScale=1;
         Vector2 folkCentre;
@@ -64,7 +60,6 @@ namespace Amherst
             Folk9Materials();
             if(StreetLife){streetKit=new StreetKit();if(!streetKit.Build())streetKit=null;}
             FolkBake();
-            FolkBlobAssets();
             folkReady=true;folkPrefill=3;
             Rag10Init();
             Debug.Log($"AMHERST folk ready: {folkLooks.materials.Length} looks, {FolkLooks.Frames} poses x 2 tiers x {FolkLooks.Rigs} bodies ({folkLooks.Triangles0}/{folkLooks.Triangles1} tris), "+
@@ -126,26 +121,6 @@ namespace Amherst
             }
             Destroy(baked);
         }
-        void FolkBlobAssets(){
-            folkBlobTexture=new Texture2D(64,64,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Clamp};
-            var pixels=new Color32[64*64];
-            for(int y=0;y<64;y++)for(int x=0;x<64;x++){
-                float r=new Vector2((x+.5f)/32-1,(y+.5f)/32-1).magnitude;
-                float a=1-Mathf.SmoothStep(0,1,r);
-                pixels[y*64+x]=new Color32(255,255,255,(byte)(255*a));
-            }
-            folkBlobTexture.SetPixels32(pixels);folkBlobTexture.Apply(true,true);
-            folkBlobMaterial=Valley.NewMaterial("UnlitTransparent");
-            if(folkBlobMaterial){
-                folkBlobMaterial.SetColor("_BaseColor",new Color(0,0,0,.62f));
-                folkBlobMaterial.SetTexture("_BaseMap",folkBlobTexture);
-            }
-            folkQuad=new Mesh{name="Folk contact"};
-            folkQuad.vertices=new[]{new Vector3(-.5f,0,-.5f),new Vector3(-.5f,0,.5f),new Vector3(.5f,0,.5f),new Vector3(.5f,0,-.5f)};
-            folkQuad.uv=new[]{new Vector2(0,0),new Vector2(0,1),new Vector2(1,1),new Vector2(1,0)};
-            folkQuad.triangles=new[]{0,1,2,0,2,3};
-            folkQuad.RecalculateNormals();folkQuad.RecalculateBounds();
-        }
         partial void Rag10Tick(float dt);
         partial void FolkDispose(){
             folkReady=false;
@@ -153,9 +128,6 @@ namespace Amherst
             Rag10Dispose();
             folkLooks?.Dispose();
             streetKit?.Dispose();
-            if(folkBlobMaterial)Destroy(folkBlobMaterial);
-            if(folkBlobTexture)Destroy(folkBlobTexture);
-            if(folkQuad)Destroy(folkQuad);
             if(folkRoot)Destroy(folkRoot.gameObject);
         }
         partial void FolkCellAttached(in Valley.Cell cell){folkWalks?.Attached(cell.key);}
@@ -664,7 +636,6 @@ namespace Amherst
             FolkAssignRigs();
             var caster=new RenderParams{receiveShadows=true,shadowCastingMode=ShadowCastingMode.Off,
                 renderingLayerMask=RenderingLayerMask.defaultRenderingLayerMask,motionVectorMode=MotionVectorGenerationMode.Object};
-            int blobs=0;
             folkDrawnMid=folkDrawnFar=0;
             streetKit?.Begin();
             for(int i=0;i<folks.Length;i++){
@@ -672,8 +643,6 @@ namespace Amherst
                 if(!f.alive)continue;
                 Vector3 at=data.World(f.map,f.lift+.004f);
                 float d2=Valley.CamDistance2(at);
-                if(f.rag==null&&d2<60*60&&Valley.Visible(at,.6f))
-                    folkBlobs[blobs++]=Matrix4x4.TRS(at+Vector3.up*.012f,Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0),new Vector3(.82f,1,.66f)*f.scale);
                 var facing=Quaternion.Euler(0,f.heading*Mathf.Rad2Deg,0);
                 if(f.near>=0){
                     FolkPose(f,at,dt);
@@ -682,6 +651,8 @@ namespace Amherst
                 }
                 if(d2>FolkDrawRange*FolkDrawRange||!Valley.Visible(at+Vector3.up*.9f,1.3f))continue;
                 int tier=d2<FolkMidRange*FolkMidRange?0:1;
+                // Unity's own sun shadow for everyone it can be seen of. Contact shade: URP's ambient occlusion (Contact18.cs).
+                caster.shadowCastingMode=d2<60*60?ShadowCastingMode.On:ShadowCastingMode.Off;
                 if(tier==0)folkDrawnMid++;else folkDrawnFar++;
                 int frame=f.pace<.3f?FolkLooks.FirstIdle+(int)(Mathf.Repeat(f.look2*.22f,1)*FolkLooks.IdleFrames)
                     :f.jogger?FolkLooks.FirstRun+(int)(f.phase*FolkLooks.RunFrames)%FolkLooks.RunFrames
@@ -701,13 +672,6 @@ namespace Amherst
             }
             Rag10Late();
             streetKit?.Draw();
-            if(walker&&Board18Feet(out var feet,out var turned)){
-                folkBlobs[blobs++]=Matrix4x4.TRS(feet,turned,new Vector3(.82f,1,.66f));
-            }
-            if(blobs>0&&folkBlobMaterial){
-                var soft=new RenderParams(folkBlobMaterial){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=false};
-                Graphics.RenderMeshInstanced(soft,folkQuad,0,folkBlobs,blobs);
-            }
             double cost=folkWatch.Elapsed.TotalMilliseconds+(dt>0?folkTickCost:0);
             folkCostSum+=cost;folkCostFrames++;if(cost>5)folkHitches++;
             if(cost>folkCostPeak){

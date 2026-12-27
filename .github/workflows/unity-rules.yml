@@ -1,0 +1,24 @@
+name: Unity first
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unity-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # On a pull request this is the merged result, so it also covers what main already has.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            Assets/Amherst
+      - run: python3 scripts/check-rules.py

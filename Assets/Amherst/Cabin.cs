@@ -1,17 +1,16 @@
 using UnityEngine;
 namespace Amherst {
-    // Comparison mode keeps transparency and the same Lit shader variants.
     static class TownPane {
         internal static Material Clear(){
-            var m=new Material(Resources.Load<Material>("AutoGlass"));
-            if(Valley.Off("townglass"))m.SetFloat("_Smoothness",.45f);
-            return m;
+            var source=Resources.Load<Material>("AutoGlass");
+            if(!source)throw new MissingReferenceException("AMHERST missing AutoGlass material");
+            return new Material(source);
         }
     }
     public sealed partial class Homecoming {
         Material windshield;
         void CabinSky(){
-            if(windshield&&!Valley.Off("townglass"))windshield.SetFloat("_Smoothness",Mathf.Lerp(.96f,.86f,rain));
+            if(windshield)windshield.SetFloat("_Smoothness",Mathf.Lerp(.96f,.86f,rain));
         }
         void CabinPose(){
             var p=walking?parked:player;

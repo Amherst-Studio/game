@@ -50,7 +50,7 @@ namespace Amherst {
         // Extra cobra heads: a plain wooden pole on a residential street gets the arm and lamp the other poles
         // already have, unless one is within 45 m. Houses must stand near, so none go in woods or fields.
         void AddStreetLamps(){
-            if(Valley.Off("nighthomes")||fabric==null)return;
+            if(fabric==null)return;
             var lit=new List<Vector2>();
             var plain=new List<(int at,Vector2 p)>();
             foreach(var page in waysideIndex.Values)for(int k=0;k<page.posts;k++){

@@ -5,7 +5,7 @@ namespace Amherst
 {
     // How a street car stands on its wheels: front wheels turned into the bend, the body leaning out of
     // it, nose down under braking and up when pulling away. Read from how the car really moves, so one
-    // rule serves traffic, police, race opponents and mission cars. Picture only. -nomotion18 is off.
+    // rule serves traffic, police, race opponents and mission cars. Picture only.
     public struct Motion18
     {
         public float steer,roll,pitch;           // degrees: right, roof to the left, nose up
@@ -13,12 +13,10 @@ namespace Amherst
         public Vector4 slip;                     // degrees each wheel has turned beyond the distance rolled
         float rollRate,pitchRate,speed,accel,side;
         Vector3 at,ahead;bool live;
-        public static readonly bool Off=Valley.Has("-nomotion18");
         const float Reach=34,Pace=10,Damping=.55f;
 
         public void Step(in Matrix4x4 pose,float wheelbase,float dt){
             Vector3 p=pose.GetColumn(3),f=pose.GetColumn(2);
-            if(Off)return;
             if(!live||(p-at).sqrMagnitude>64){this=default;at=p;ahead=f;live=true;return;}
             if(dt<=1e-4f)return;
             var move=p-at;

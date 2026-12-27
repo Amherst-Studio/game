@@ -276,7 +276,9 @@ namespace Amherst
             }
 
             // shift moves the place of a turn in three moves farther from the end of the street.
-            internal static Track14 Build(Homecoming game,Roads14 roads,Vector2 from,List<Leg14> legs,Vector2 goal,float shift=0){
+            // lead: a turn right at the start is made this much farther on, along the road, but never past its end.
+            // atOnce: that turn is made where the car is.
+            internal static Track14 Build(Homecoming game,Roads14 roads,Vector2 from,List<Leg14> legs,Vector2 goal,float shift=0,float lead=0,bool atOnce=false){
                 var t=new Track14{goal=goal};
                 t.legs.AddRange(legs);
                 int a=0;var begin=from;
@@ -294,6 +296,17 @@ namespace Amherst
                         int twin=j+1+(j-m)+1;
                         if(m==a||twin>=legs.Count||legs[twin].road!=legs[m-1].road||legs[twin].step!=-legs[m-1].step){x=Vector2.Lerp(foot,end,.25f);break;}
                         left-=size;m--;
+                    }
+                    if(a==0&&m==0){
+                        var way=roads.Dir(legs[0]);
+                        if(atOnce)x=from+way*Mathf.Clamp(Vector2.Dot(roads.End(legs[0])-from,way),0,1.5f);
+                        else{
+                            var points=game.data.roads[legs[0].road].points;float more=lead;
+                            for(int i=legs[0].to;more>0&&i>=0&&i<points.Length;i+=legs[0].step){
+                                float d=Vector2.Distance(x,points[i]);
+                                x=Vector2.MoveTowards(x,points[i],more);more-=d;
+                            }
+                        }
                     }
                     t.Lay(game,roads,begin,a,m,x,false);
                     t.About(game,legs[m],x,m);
@@ -353,6 +366,27 @@ namespace Amherst
                 }
                 // The stop lies before the last corner instead of behind it: straight there.
                 while(line.Count>1&&Vector2.Dot(line[line.Count-1]-line[line.Count-2],final)<.5f){line.RemoveAt(line.Count-2);owner.RemoveAt(owner.Count-2);}
+                // Beside parked cars the lane moves over between two map points (Parking17Plan.cs): a point
+                // about every 3 m wherever it does, so that the line moves over with it.
+                if(data.parking17!=null&&!Valley.Has("-nobend14")){
+                    var previous=start;
+                    for(int i=0;i<line.Count;i++){
+                        var next=line[i];int j=owner[i],road=legs[j].road;
+                        if(data.parking17.On(road)){
+                            // Only between the two ends, on the centre line: the first leg starts at the car, the last ends at the stop.
+                            Vector2 foot=roads.Begin(legs[j]),u=roads.Dir(legs[j]);
+                            float size=Vector2.Distance(foot,roads.End(legs[j]));
+                            float from=Mathf.Clamp(Vector2.Dot(previous-foot,u),0,size),to=Mathf.Clamp(Vector2.Dot(next-foot,u),0,size);
+                            int steps=Mathf.CeilToInt((to-from)/3);
+                            for(int n=1;n<steps;n++){
+                                var c=foot+u*Mathf.Lerp(from,to,n/(float)steps);
+                                if(Mathf.Abs(data.parking17.Delta(road,c,u,data.RightLane(road,c,u.x)))<=.02f)continue;
+                                line.Insert(i,game.Lane14(road,c,u));owner.Insert(i,j);i++;
+                            }
+                        }
+                        previous=next;
+                    }
+                }
                 var guide=new GuidedPath(start,line);
                 if(guide.points.Count==0){Add(start,Heading(dir),0,a,false);return;}
                 if(p.Count==0)Add(start,guide.Yaw(0,1e9f),400,a,false);

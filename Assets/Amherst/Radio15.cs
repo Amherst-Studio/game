@@ -9,7 +9,7 @@ namespace Amherst
     // Cabin radio. Starts itself, waits for the game, and never touches MixBus.
     public sealed class Radio15:MonoBehaviour
     {
-        const string Radio15Save="amherst.radio.v1";
+        internal const string Radio15Save="amherst.radio.v1";
         const Key Radio15Hold=Key.LeftAlt;
         const float Radio15Cross=0.4f;
         static Radio15 radio15Live;
@@ -195,28 +195,27 @@ namespace Amherst
             if(!cabin)return;
             if(game.Radio15PhoneUp||game.Radio15Mask(Radio15Hold))return;
             int slots=Radio15Slots();
-            var keys=Keyboard.current;
             var mouse=Mouse.current;
-            bool hold=keys!=null&&(keys[Radio15Hold].isPressed||keys[Key.RightAlt].isPressed)||Pad16.RadioHold;
+            bool hold=Actions.Held(Cmd.Radio)||Actions.Held(Cmd.RadioAlt)||Pad16.RadioHold;
             if(hold&&!radio15WasHold){
                 int live=radio15On?Radio15LiveIndex(radio15Station):-1;
                 radio15Pick=live>=0?live+1:0;
             }
             radio15Wheel=hold;
             if(hold){
-                bool left=keys!=null&&keys[Key.LeftArrow].wasPressedThisFrame||Pad16.RadioLeft;
-                bool right=keys!=null&&keys[Key.RightArrow].wasPressedThisFrame||Pad16.RadioRight;
+                bool left=Actions.Tap(Cmd.Previous)||Pad16.RadioLeft;
+                bool right=Actions.Tap(Cmd.Next)||Pad16.RadioRight;
                 if(left&&!radio15WasLeft)radio15Pick=(radio15Pick+slots-1)%slots;
                 if(right&&!radio15WasRight)radio15Pick=(radio15Pick+1)%slots;
                 radio15WasLeft=left;radio15WasRight=right;
                 if(mouse!=null&&!game.Radio15OverPhone){
-                    float scroll=mouse.scroll.ReadValue().y;
+                    float scroll=Actions.Vector(Cmd.Scroll).y;
                     radio15WheelScroll+=scroll;
                     if(radio15WheelScroll>40){radio15Pick=(radio15Pick+slots-1)%slots;radio15WheelScroll=0;}
                     if(radio15WheelScroll<-40){radio15Pick=(radio15Pick+1)%slots;radio15WheelScroll=0;}
-                    int hover=Radio15Hover(mouse);
+                    int hover=Radio15Hover();
                     if(hover>=0)radio15Pick=hover;
-                    if(mouse.leftButton.wasPressedThisFrame&&hover>=0)Radio15Choose(hover);
+                    if(Actions.Tap(Cmd.Primary)&&hover>=0)Radio15Choose(hover);
                 }
             }else{
                 radio15WasLeft=radio15WasRight=false;
@@ -226,9 +225,9 @@ namespace Amherst
             radio15WasHold=hold;
         }
 
-        int Radio15Hover(Mouse mouse){
+        int Radio15Hover(){
             Radio15Canvas();
-            var p=mouse.position.ReadValue();
+            var p=Actions.Vector(Cmd.Pointer);
             float x=p.x/radio15Scale,y=(Screen.height-p.y)/radio15Scale;
             float cx=radio15W*.5f,cy=radio15H*.5f;
             float dx=x-cx,dy=y-cy;
@@ -577,10 +576,9 @@ namespace Amherst
 
         void Radio15Load(){
             radio15Station=0;radio15On=radio15DialCount>0;
-            if(Valley.Testing)return;
             try{
-                if(!PlayerPrefs.HasKey(Radio15Save))return;
-                string s=PlayerPrefs.GetString(Radio15Save,"");
+                if(Homecoming.U4Save.Get(Radio15Save)==null)return;
+                string s=Homecoming.U4Save.Get(Radio15Save);
                 int comma=s.IndexOf(',');
                 if(comma<=0)return;
                 if(int.TryParse(s.Substring(0,comma),out int on))radio15On=on!=0&&radio15DialCount>0;
@@ -593,8 +591,8 @@ namespace Amherst
             }catch{}
         }
         void Radio15SaveNow(){
-            if(Valley.Testing||radio15Probing)return;
-            try{PlayerPrefs.SetString(Radio15Save,(radio15On?"1":"0")+","+radio15Station);}
+            if(radio15Probing)return;
+            try{Homecoming.U4Save.Set(Radio15Save,(radio15On?"1":"0")+","+radio15Station);Homecoming.U4Save.Flush();}
             catch{}
         }
 

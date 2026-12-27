@@ -39,17 +39,11 @@ namespace Amherst {
         // Columns of the fallen-leaf colours (YardCover.cs) for the new trees; 15 and up are needles.
         static readonly int[] LeafFamily13={4,4,2,4,1,3,15,16};
 
-        static float Arg13(string name,float fallback){
-            var args=Environment.GetCommandLineArgs();
-            int at=Array.IndexOf(args,name);
-            return at>=0&&at+1<args.Length&&float.TryParse(args[at+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float v)?v:fallback;
-        }
         void LoadFlora13(){
             plants13=false;
-            if(Valley.Off("plants13"))return;
-            Shader.SetGlobalFloat("_TreeSway",Arg13("-f13sway",Valley.Off("treesway")?0:1));
+            Shader.SetGlobalFloat("_TreeSway",1);
             try{LoadTrees18();plants13=true;}
-            catch(Exception e){Debug.LogWarning("AMHERST plants13 disabled: "+e.Message);}
+            catch(Exception e){Debug.LogError("AMHERST plants13 disabled: "+e.Message);}
         }
         void Flora13Release(){plants13=false;}
         void Flora13Clear(){
