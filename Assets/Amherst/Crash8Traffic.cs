@@ -27,7 +27,6 @@ namespace Amherst
         }
         readonly Crash8Car[] crash8Cars=new Crash8Car[Crash8Slots];
         PhysicsMaterial crash8Tyre,crash8Panel;
-        float crash8Banked;
         bool crash8NoParked; // probe only
         P1ProbeScope? p1Scripted;
         bool crash8Scripted {

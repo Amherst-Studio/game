@@ -10,7 +10,7 @@ namespace Amherst
         Rigidbody chassis;
         readonly WheelCollider[] tires=new WheelCollider[4];
         bool motoring,braking,serviceSteps;
-        float bankedTime,throttle,steerDegrees,reverseDelay;
+        float throttle,steerDegrees,reverseDelay;
         float rackDirection,rackAge,wheelbase,halfTrackRatio;
         const float Step=.01f;
         void CreateChassis(){
@@ -52,7 +52,7 @@ namespace Amherst
             }
             p1Gas.Clear();p1Turn.Clear();p1Hand.Clear();
             Drive10Rest();
-            motoring=braking=false;bankedTime=steerDegrees=steering=throttle=reverseDelay=0;
+            motoring=braking=false;steerDegrees=steering=throttle=reverseDelay=0;
         }
         void Engage(){
             Tune18Fit();
@@ -175,7 +175,6 @@ namespace Amherst
             p1Hand.Sample(handbrake||handTap?1:0,handTap);
         }
         void P1Forces(float gas,float turn,bool handbrake){
-                Smooth19Keep();
                 var rot=chassis.rotation;
                 Vector3 velocity=chassis.linearVelocity;
                 float u=Vector3.Dot(velocity,rot*Vector3.forward),v=Mathf.Abs(u);

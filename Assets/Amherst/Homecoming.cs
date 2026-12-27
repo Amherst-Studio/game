@@ -392,7 +392,7 @@ namespace Amherst
             if(walking&&!Move10Active&&!aboard14)PropPush();
             var p=walking?parked:player;
             var surfaceRoad=walking?parkFloor:floor;
-            if(motoring)Smooth19Car();
+            if(motoring)car.SetPositionAndRotation(chassis.transform.position,chassis.transform.rotation);
             else car.SetPositionAndRotation(data.spans.Position(p,surfaceRoad,-.012f),data.spans.Rotation(p,walking?parkedHeading:heading,surfaceRoad));
             Wheels(dt);
             float porch=walking?FrontDeck(player):0;
@@ -590,7 +590,7 @@ namespace Amherst
                     bool handTap=!stop&&Tap(Key.Space);
                     if(!P1Guided(dt,gas,turn,stop||handTap))P1Drive(gas,turn,stop,gasPulse,turnPulse,handTap);
                 }
-                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);Smooth19Begin();try{Pose(dt);Board18Doors();CameraHooks(dt);}finally{Smooth19End();}Move10After(dt);Board18Camera();
+                Track();UpdateTraffic(dt);long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Move10After(dt);Board18Camera();
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
             coop16Menu=false;
