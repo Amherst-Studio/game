@@ -637,14 +637,14 @@ namespace Amherst
                 Board18Hold(ref gas,ref turn);
                 if(coop16Menu)gas=turn=0;
                 if(walking){
-                    if(!inspecting)heading+=dt*2*((I1Held(Cmd.Interact)?1:0)-(I1Held(Cmd.LookBack)?1:0));
+                    if(!inspecting)heading+=dt*2*((I1Held(Cmd.Interact)&&!Swim21Swimming?1:0)-(I1Held(Cmd.LookBack)?1:0));
                     if(!aboard14&&!Coop16Riding)Walk(dt,gas,turn);
                 }else if(!crash8Scripted){
                     bool stop=I1Held(Cmd.JumpBrake)||handbrakeInput;
                     bool handTap=!stop&&I1Tap(Cmd.JumpBrake);
                     if(!P1Guided(dt,gas,turn,stop||handTap))P1Drive(gas,turn,stop,gasPulse,turnPulse,handTap);
                 }
-                Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();
+                Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();
                 if(Time.time>nextSave){Save();nextSave=Time.time+12;}
             }
             coop16Menu=false;

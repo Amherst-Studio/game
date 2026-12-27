@@ -61,6 +61,7 @@ namespace Amherst
             if(!m10RestKnown[traveler]){m10RestKnown[traveler]=true;m10RestTurn[traveler]=rig.body.localRotation;}
             rig.body.localRotation=m10RestTurn[traveler];
             var was=m10Posed;
+            if(m10State==M10.Swim){Swim21Posed(rig,dt);return true;}
             if(m10State==M10.Ground||Move10Running){
                 if(was==M10.Air){m10LandTime=0;m10LandWeight=m10State==M10.Roll?1:Mathf.Clamp(.3f+m10LastLandFall*.3f,.3f,1);}
                 m10Posed=M10.Ground;
@@ -120,6 +121,7 @@ namespace Amherst
             pose.Apply(body);
             rig.body.localPosition=Vector3.zero;
             rig.body.position+=U*rise;
+            Swim21Carry(rig,dt);
             if(m10State==M10.Mantle||m10State==M10.Vault&&m10Over)Move10Climbing(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Vault?t*1.2f:t);
             else if(m10State==M10.Lower||m10State==M10.Hang)Move10Hung(rig,O,F,R,U,.94f*body.ratio,m10State==M10.Hang?1:t);
             Move10Ease(body,key,seconds,dt);
@@ -186,7 +188,7 @@ namespace Amherst
             float y=Mathf.Lerp(Mathf.Lerp(low,waist,pull),over,push);
             y=Mathf.Lerp(y,O.y+hip,stand);
             var pelvis=new Vector3(O.x,y,O.z)+F*(.08f*push*(1-stand));
-            Move10Pelvis(rig,pelvis);
+            Move10Pelvis(rig,pelvis+U*swim21Carry);
             Move10Bend(rig,R,(20*reach+14*pull+26*push)*(1-stand));
             float grip=Move10Ease(.04f,.2f,t)*(1-Move10Ease(.66f,.82f,t))*hold;
             Move10Draw(rig,rig.left,Move10GripAt(rig.left,R,F,.23f),grip,.4f);

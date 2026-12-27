@@ -53,6 +53,7 @@ namespace Amherst
         {
             get
             {
+                if (Swim21Counts) return Swim21Wading;
                 if (data == null || data.lakes == null) return false;
                 var cell = WorldData.Cell(player);
                 return data.lakes.Nearby(cell) && data.lakes.Distance(player) > 0f;
@@ -635,6 +636,7 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ watchers
+        int skills16SeenHops;
         void Skills16WatchMove(Homecoming game)
         {
             var map = game.Skills16Player;
@@ -649,8 +651,9 @@ namespace Amherst
             skills16LastMap = map;
 
             // Ignore teleports / map jumps.
-            if (moved > 80f)
+            if (moved > 80f || skills16SeenHops != game.Swim21Hops)
             {
+                skills16SeenHops = game.Swim21Hops;
                 skills16CleanStreakM = 0f;
                 skills16SeenImpacts = game.Skills16Impacts;
                 return;
@@ -694,7 +697,7 @@ namespace Amherst
             }
             else
             {
-                bool inWater = game.Skills16InWater || Valley.OnSurface == Valley.Ground.Water;
+                bool inWater = game.Skills16InWater || !game.Swim21Counts && Valley.OnSurface == Valley.Ground.Water;
                 float moveSpeed = game.Skills16MoveSpeed;
                 bool sprinting = game.Skills16RunWeight > 0.5f || moveSpeed > 3.2f;
                 if (inWater && moveSpeed > 0.25f)
