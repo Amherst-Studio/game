@@ -171,6 +171,7 @@ namespace Amherst
             "-sidejobs15Probe",
             "-skills16Probe",
             "-street13Probe",
+            "-swim21Probe",
             "-talk16Probe",
             "-triumphProbe",
             "triumphProbe",
