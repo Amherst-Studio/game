@@ -90,10 +90,11 @@ namespace Amherst
         }
         float Drive10Travel(WheelCollider tire,in WheelHit hit){
             // Compression from full droop, metres.
-            float ext=(-tire.transform.InverseTransformPoint(hit.point).y-tire.radius)/tire.suspensionDistance;
+            var local=Quaternion.Inverse(chassis.rotation)*(hit.point-chassis.position);
+            float ext=(tire.transform.localPosition.y-local.y-tire.radius)/tire.suspensionDistance;
             return (1-Mathf.Clamp01(ext))*tire.suspensionDistance;
         }
-        // Before Physics.Simulate, every 10 ms step: find the contacts and apply the ground forces.
+        // Before physics, every 10 ms step: find the contacts and apply the ground forces.
         void Drive10Step(float torque,float brake,bool handbrake,bool opposite,float gas,float turn){
             long began=Stopwatch.GetTimestamp();
             var row=tune18;
@@ -119,7 +120,7 @@ namespace Amherst
                 var hit=i==0?h0:i==1?h1:i==2?h2:h3;
                 bool grounded=i==0?g0:i==1?g1:i==2?g2:g3;
                 float bar=(front?barFront:barRear)*(i%2==0?1:-1);
-                if(bar!=0)chassis.AddForceAtPosition(up*bar,tire.transform.position);
+                if(bar!=0)chassis.AddForceAtPosition(up*bar,chassis.position+rot*tire.transform.localPosition);
                 float radius=tire.radius;
                 var turned=rot*Quaternion.Euler(0,tire.steerAngle,0)*Vector3.forward;
                 if(drive10Fresh)w.omega=Vector3.Dot(velocity,turned)/radius;
@@ -204,7 +205,7 @@ namespace Amherst
             long spent=Stopwatch.GetTimestamp()-began;
             drive10Ticks+=spent;drive10Count++;if(drive10Count>5&&spent>drive10Worst)drive10Worst=spent;
         }
-        // After Physics.Simulate: what each wheel was given, for the tests and the gearbox probe.
+        // After physics: what each wheel was given, for the tests and the gearbox probe.
         void Drive10After(){
             for(int i=0;i<4;i++){
                 tires[i].motorTorque=drive10Wheels[i].drive;
