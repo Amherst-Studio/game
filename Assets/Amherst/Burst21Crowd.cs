@@ -134,7 +134,7 @@ namespace Amherst {
         // One cell is made at a time, so one set of arrays serves them all.
         NativeArray<byte> field21,land21,kind21,lift21,close21;
         NativeArray<float> linear21;NativeArray<Band21> bands21;NativeArray<Slab21> slabs21;NativeArray<Plot21> plots21;NativeArray<float2> rings21;
-        int bandCount21,slabCount21,plotCount21,ringCount21;
+        int bandCount21,slabCount21,plotCount21,ringCount21,slabsMade21;
         JobHandle walks21;
         const int Parts21=Side/SurveyJob21.Rows;
 
@@ -164,7 +164,7 @@ namespace Amherst {
             while(!whole13&&!walks21.IsCompleted)yield return null;
             walks21.Complete();
             Ready21();
-            bandCount21=slabCount21=plotCount21=ringCount21=0;
+            bandCount21=slabCount21=plotCount21=ringCount21=slabsMade21=0;
             var field=tile.walkField;var land=tile.pixels;
             bool surveyed=field!=null&&field.Length>=4*290*290,raster=land!=null&&land.Length>=4*Side*Side;
             // Copies: the block may go, and its pages be lent to another, while the job runs.
@@ -227,6 +227,7 @@ namespace Amherst {
         }
         // The arrays may have grown, so the job takes them as they are now. It follows the survey, which reads others.
         void Slabs21(Vector2 origin){
+            slabsMade21=Mathf.Max(slabsMade21,slabCount21);
             walks21=new SlabJob21{slabs=slabs21,plots=plots21,rings=rings21,kind=kind21,lift=lift21,slabCount=slabCount21,plotCount=plotCount21,origin=origin}
                 .ScheduleParallel(Parts21,1,walks21);
             JobHandle.ScheduleBatchedJobs();
@@ -255,9 +256,39 @@ namespace Amherst {
                 }
             }
         }
+        // How near a square lies to any of the limits in SlabJob21, worked out in double precision: the rim of a pavement
+        // triangle, the highest and lowest step, half a centimetre of its height, and .4 m from a building.
+        double Limit21(int x,int y,Vector2 origin){
+            double best=9;
+            void Near(double off){best=System.Math.Min(best,System.Math.Abs(off));}
+            for(int n=0;n<slabsMade21;n++){
+                var s=slabs21[n];
+                if(x<s.left||x>s.right||y<s.top||y>s.bottom)continue;
+                double dx=x+.5-s.ax,dy=y+.5-s.ay,det=((double)s.bx-s.ax)*((double)s.cy-s.ay)-((double)s.by-s.ay)*((double)s.cx-s.ax);
+                double u=(dx*((double)s.cy-s.ay)-dy*((double)s.cx-s.ax))/det,v=(dy*((double)s.bx-s.ax)-dx*((double)s.by-s.ay))/det;
+                if(u< -.021||v< -.021||u+v>1.021)continue;
+                double up=s.y0+u*((double)s.y1-s.y0)+v*((double)s.y2-s.y0)-s.ground,cm=up*100-.5;
+                Near(u+.02);Near(v+.02);Near(u+v-1.02);Near(up-.7);Near(up+.3);
+                if(up>0&&up<.7)Near((cm-System.Math.Round(cm))*.01);
+            }
+            double px=origin.x+(x+.5)*.5,py=origin.y+(y+.5)*.5;
+            for(int n=0;n<plotCount21;n++){
+                var h=plots21[n];
+                if(x<h.left||x>h.right||y<h.top||y>h.bottom)continue;
+                double ox=px-h.centre.x,oy=py-h.centre.y;
+                Near(System.Math.Abs(ox*h.cos+oy*h.sin)-h.half.x-.4);Near(System.Math.Abs(oy*h.cos-ox*h.sin)-h.half.y-.4);
+                for(int i=0,j=h.count-1;i<h.count;j=i++){
+                    double ax=rings21[h.first+i].x,ay=rings21[h.first+i].y,ex=rings21[h.first+j].x-ax,ey=rings21[h.first+j].y-ay,len=ex*ex+ey*ey;
+                    double t=len>0?System.Math.Min(1,System.Math.Max(0,((px-ax)*ex+(py-ay)*ey)/len)):0;
+                    double qx=px-ax-t*ex,qy=py-ay-t*ey;Near(System.Math.Sqrt(qx*qx+qy*qy)-.4);
+                }
+            }
+            return best;
+        }
         // For the probe: the same cell by both ways. How many squares differ, and how many are walkable. -1: no such cell now.
-        internal int Compare21(Vector2Int key,out int walkable,out double before,out double after){
-            bool was=Burst21.On;walkable=0;before=after=0;
+        // 'edges' are squares that lie on a limit, where the last bit of a sum decides (Limit21); all others are wrong.
+        internal int Compare21(Vector2Int key,out int walkable,out int edges,out double before,out double after){
+            bool was=Burst21.On;walkable=edges=0;before=after=0;
             if(!game.TownView.Resident(key))return -1;
             var clock=new System.Diagnostics.Stopwatch();
             BuildNow(key);                                   // finishes what is in work
@@ -270,8 +301,10 @@ namespace Amherst {
             for(int i=0;i<kind.Length;i++){
                 if(kind[i]!=None)walkable++;
                 if(kind[i]==made.kind[i]&&lift[i]==made.lift[i])continue;
-                wrong++;
-                if(told++<12)Debug.Log($"AMHERST burst21 walk square {i%Side},{i/Side} of {key.x},{key.y}: kind {kind[i]} before, {made.kind[i]} now; lift {lift[i]} cm before, {made.lift[i]} now");
+                double margin=Limit21(i%Side,i/Side,WorldData.Origin(key));
+                bool edge=margin<2e-5;
+                if(edge)edges++;else wrong++;
+                if(told++<12)Debug.Log(System.FormattableString.Invariant($"AMHERST burst21 walk square {i%Side},{i/Side} of {key.x},{key.y}: kind {kind[i]} before, {made.kind[i]} now; lift {lift[i]} cm before, {made.lift[i]} now; {margin:E1} from a limit"));
             }
             return wrong;
         }

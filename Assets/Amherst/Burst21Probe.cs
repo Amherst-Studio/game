@@ -204,10 +204,19 @@ namespace Amherst {
                 double M(List<double> v)=>Neighborhood.Score21.Middle(v);
                 Debug.Log(FormattableString.Invariant($"AMHERST burst21 time {place.name}, main thread ms: near trees {M(s.nearOld):F3} before, {M(s.nearNew):F3} now; far forest {M(s.farOld):F3} before, {M(s.farNew):F3} now; handing over {M(s.begin):F3}; jobs done after {M(s.nearJob):F3} and {M(s.farJob):F3}; {s.near/s.looks} near and {s.far/s.looks} far a view"));
                 if(folkWalks!=null){
-                    int wrong=folkWalks.Compare21(WorldData.Cell(at),out int walkable,out double before,out double after);
+                    int wrong=folkWalks.Compare21(WorldData.Cell(at),out int walkable,out int edges,out double before,out double after);
+                    // The cells around it too, counted together.
+                    int allWrong=0,allEdges=0,allWalks=0,looked=0;
+                    for(int k=0;k<9;k++){
+                        if(k==4)continue;
+                        int w=folkWalks.Compare21(WorldData.Cell(at)+new Vector2Int(k%3-1,k/3-1),out int n,out int e,out _,out _);
+                        if(w<0)continue;
+                        looked++;allWrong+=w;allEdges+=e;allWalks+=n;
+                    }
+                    Line(allWrong==0&&allEdges<=1+allWalks/2000,$"walk rasters around {place.name}: {looked} cells, {allWalks} squares to walk on, {allWrong} wrong, {allEdges} on a limit");
                     if(wrong==0&&walkable==0&&!walked.Contains(place.name))Debug.Log($"AMHERST burst21 walk raster {place.name}: nothing to walk on in this cell, not judged");
                     else if(wrong<0)Line(false,$"walk raster {place.name}: the cell is not there");
-                    else Line(wrong==0&&walkable>0,FormattableString.Invariant($"walk raster {place.name}: {walkable} squares to walk on, {wrong} differ; {before:F1} ms before, {after:F1} ms when waited for"));
+                    else Line(wrong==0&&edges<=1+walkable/2000&&walkable>0,FormattableString.Invariant($"walk raster {place.name}: {walkable} squares to walk on, {wrong} wrong, {edges} on a limit; {before:F1} ms before, {after:F1} ms when waited for"));
                 }
                 yield return Burst21Turns(place.name,240);
             }
