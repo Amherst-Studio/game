@@ -60,6 +60,71 @@ namespace Amherst
             System.Threading.Tasks.Task.Run(()=>{try{File.AppendAllText(file,part);}catch(IOException){}});
         }
 
+        // The drive recorder: every picture while driving, in <persistent data>/rides/drive-*.bin (one line of column names,
+        // then 32-bit numbers). scripts/read-drive.py reads it. The ` key marks the moment something looked wrong.
+        // Ten minutes to a file, the last six files are kept, and they stay on this computer.
+        const int DriveWheel=13,DriveNear=3,DriveSeen=6,DriveHead=39,DriveWide=DriveHead+4*DriveWheel+DriveNear*DriveSeen,DriveRows=256;
+        float[] driveRow=new float[DriveWide*DriveRows];int driveCount,driveTotal;string driveFile;bool driveOff,driveMark;float driveFixed;
+        System.Threading.Tasks.Task driveSaving=System.Threading.Tasks.Task.CompletedTask;
+        static string DriveNames(){
+            var n=new List<string>("clock dt real steps mark body speed steer throttle braking physX physY physZ smoothX smoothY smoothZ drawnX drawnY drawnZ pitch yaw roll eyeX eyeY eyeZ eyeYaw screenX screenY turnX turnY turnZ sway dive hot hit wheels sync timescale even".Split(' '));
+            for(int i=0;i<4;i++)foreach(string c in "hubX hubY hubZ drawnX drawnY drawnZ load slipX slipY spin forceX forceY down".Split(' '))n.Add("w"+i+c);
+            for(int i=0;i<DriveNear;i++)foreach(string c in "id x y speed heading crashed".Split(' '))n.Add("car"+i+c);
+            return string.Join(",",n);
+        }
+        void DriveRecord(float seconds){
+            if(driveOff||testing&&!Valley.Has("-driveLog")||coop16ServerOn)return;
+            if(walking||!motoring||page!=0){if(driveCount>0)DriveSave();return;}
+            if(Actions.Tap(Cmd.Mark)){driveMark=true;Tell("Moment marked",1.5f);}
+            if(driveCount==DriveRows){DriveSave();if(driveCount==DriveRows)return;}      // the disk is behind: skip a picture
+            var row=driveRow;int k=driveCount*DriveWide,first=k;
+            void Put(float v)=>row[k++]=v;
+            void At(Vector3 v){Put(v.x);Put(v.y);Put(v.z);}
+            var t=chassis.transform;var drawn=street13Other?street13Drawn:car.position;
+            Vector3 lean=car.eulerAngles,seen=lens.WorldToViewportPoint(drawn),spin=chassis.angularVelocity,eye=lens.transform.position;
+            float steps=Mathf.Round((Time.fixedTime-driveFixed)/Time.fixedDeltaTime);driveFixed=Time.fixedTime;
+            Put(Time.realtimeSinceStartup);Put(Time.deltaTime);Put(seconds);Put(steps);Put(driveMark?1:0);driveMark=false;
+            Put(street13Other?street13Type:touring?-1:-2);Put(speed);Put(steering);Put(throttle);Put(braking?1:0);
+            At(chassis.position);At(t.position);At(drawn);At(lean);At(eye);Put(lens.transform.eulerAngles.y);
+            Put(seen.x*1920);Put(seen.y*1080);At(spin);Put(swayRoll);Put(swayPitch);Put(crash8Hot);Put(crash8LastDv);
+            int down=0;for(int i=0;i<4;i++)if(drive10Wheels[i].grounded)down++;
+            Put(down);Put(QualitySettings.vSyncCount);Put(Time.timeScale);Put(ride19Dt);
+            for(int i=0;i<4;i++){
+                tires[i].GetWorldPose(out var hub,out _);
+                At(t.InverseTransformPoint(hub));
+                At(street13Other?new Vector3(0,street13Lift[i],0):car.InverseTransformPoint((touring?coupeWheels[i]:rims[i]).position));
+                ref var w=ref drive10Wheels[i];
+                Put(w.load);Put(w.slip.x);Put(w.slip.y);Put(w.omega);Put(w.fx);Put(w.fy);Put(w.grounded?1:0);
+            }
+            // The three nearest cars of the traffic.
+            for(int n=0;n<DriveNear;n++){
+                Neighbor best=null;float near=80*80;
+                foreach(var c in traffic){
+                    float d=(c.lane-player).sqrMagnitude;if(d>=near)continue;
+                    bool had=false;for(int j=0;j<n;j++)had|=row[first+DriveHead+4*DriveWheel+j*DriveSeen]==c.uid;
+                    if(!had){near=d;best=c;}
+                }
+                if(best==null){for(int j=0;j<DriveSeen;j++)Put(j==0?-1:0);continue;}
+                Put(best.uid);Put(best.lane.x);Put(best.lane.y);Put(best.speed);Put(WorldData.Heading(best.Facing));Put(best.crash8!=0?1:0);
+            }
+            driveCount++;
+        }
+        void DriveSave(){
+            if(driveCount==0||!driveSaving.IsCompleted)return;
+            try{
+                if(driveFile==null||driveTotal>24000){
+                    string folder=testing?TestFolder:Path.Combine(Application.persistentDataPath,"rides");Directory.CreateDirectory(folder);
+                    var old=Directory.GetFiles(folder,"drive-*.bin");Array.Sort(old,StringComparer.Ordinal);
+                    for(int i=0;i<old.Length-5;i++)File.Delete(old[i]);
+                    driveFile=Path.Combine(folder,"drive-"+DateTime.Now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture)+".bin");
+                    File.WriteAllText(driveFile,DriveNames()+"\n");driveTotal=0;
+                }
+                var bytes=new byte[driveCount*DriveWide*4];Buffer.BlockCopy(driveRow,0,bytes,0,bytes.Length);
+                driveTotal+=driveCount;driveCount=0;string file=driveFile;
+                driveSaving=System.Threading.Tasks.Task.Run(()=>{try{using var f=new FileStream(file,FileMode.Append);f.Write(bytes,0,bytes.Length);}catch(IOException){}});
+            }catch(Exception e){driveOff=true;Debug.LogWarning("AMHERST drive recorder off: "+e.Message);}
+        }
+
         IEnumerator Ride18Test(){
             Directory.CreateDirectory(TestFolder);
             mute=true;Gfx15Uncap();Gfx15Target();
