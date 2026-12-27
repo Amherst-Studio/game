@@ -100,6 +100,8 @@ namespace Amherst
         int factions28FightHead;
         float factions28FightNudgedAt=-99;
         readonly float[] factions28FightBikeHeld=new float[4];                   // guest: our own fall, until the host says
+        readonly float[] factions28FightBikeSeen=new float[4];                   // host: when somebody was last near a fallen one
+        readonly int[] factions28FightBikeDay=new int[4];                        // host: the game day it fell
         float factions28FightNow;                                                // the fight's clock, host
         bool factions28FightSweeping;                                            // the own car is making the fall itself (Rag10Sweep)
 
@@ -231,6 +233,7 @@ namespace Amherst
         void Factions28FightBikeFell(int b,int who,bool fault){
             var bike=factions28Bikes[b];
             bike.fallen=true;
+            factions28FightBikeSeen[b]=factions28FightNow;factions28FightBikeDay[b]=missions13Day;
             var y=factions28Brawls[1];
             if(fault){y.dirty=true;y.struckAt=factions28FightNow;Factions28Provoke(1,who,true,1);}
             int speaker=Factions28FightSpeaker(1);
@@ -903,6 +906,14 @@ namespace Amherst
         }
         void Factions28FightSettle(float dt){
             float now=factions28FightNow;
+            // A bike stands again on the next game day, or after 5 minutes with nobody within 95 m.
+            for(int b=0;b<factions28Bikes.Length;b++){
+                var bike=factions28Bikes[b];
+                if(!bike.fallen)continue;
+                if(missions13Day!=factions28FightBikeDay[b]||now-factions28FightBikeSeen[b]>=300){bike.fallen=false;continue;}
+                for(int p=0;p<4;p++)
+                    if(factions28Who[p].here&&(factions28Who[p].map-bike.map).sqrMagnitude<95*95)factions28FightBikeSeen[b]=now;
+            }
             for(int i=0;i<12;i++){
                 var m=factions28Members[i];var s=factions28Fighters[i];
                 // The roster counts the time on the ground. If nobody did, up after a few seconds more.
