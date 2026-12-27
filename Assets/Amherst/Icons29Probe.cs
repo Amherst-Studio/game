@@ -1,0 +1,186 @@
+#if AMHERST_TESTS
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.DualShock;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.Switch;
+using UnityEngine.UIElements;
+
+namespace Amherst
+{
+    // -icons29Probe (with -amherstTest -detail): the hints of the main screens with the keyboard, an Xbox pad, a
+    // DualSense and a Switch pad in turn. Each must show the pictures of its controls, every picture must be in the
+    // font, and no button may still be named in words. PROBE PASS / PROBE FAIL lines and a picture of each screen.
+    public sealed partial class Homecoming
+    {
+        static readonly string[] icons29Devices={"keys","xbox","dualsense","switch"};
+        static readonly Regex icons29Names=new Regex(
+            @"\b(LB|RB|LT|RT|ZL|ZR|L1|R1|L2|R2|L3|R3|D-pad|D-up|D-right|L-stick|R-stick|ESC|SPACE|WASD)\b|\b(press|Press|hold|Hold|HOLD|MASH) [A-Z0-9]\b|(^|   )[A-Z0-9] {2,}[A-Za-z]|[{}\u0001-\u0003]");
+        Gamepad[] icons29Pads;
+        int icons29Fails;
+
+        void Icons29Line(bool pass,string what,string seen=""){
+            if(!pass)icons29Fails++;
+            Debug.Log((pass?"PROBE PASS icons29 ":"PROBE FAIL icons29 ")+what+" "+seen);
+        }
+        // Logs stay words: a picture is written as its code.
+        static string Icons29Words(string s)=>string.Concat(s.Select(c=>c>=0xE000&&c<0xF900?"<"+PadGlyph.All.FirstOrDefault(p=>p.Value[0]==c).Key+">":c.ToString()));
+
+        internal IEnumerator Icons29Run(){
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            var host=Pad16.Host;
+            host.pad16ProbeStarted=true;host.pad16Probe=true;      // the full controller test stays out
+            float load=0;
+            while(load<40&&(!Pad16Ready||Pad16Queued>0||!Pad16Resident(Pad16Player))){load+=Time.unscaledDeltaTime;yield return null;}
+            icons29Pads=new Gamepad[]{null,InputSystem.AddDevice<Gamepad>(),InputSystem.AddDevice<DualSenseGamepadHID>(),InputSystem.AddDevice<SwitchProControllerHID>()};
+            Icons29Pictures();
+            page=0;
+            yield return Icons29Wait(1);
+
+            // Walking, with the message that tells a traveler on foot what to do.
+            if(!walking){speed=0;ToggleCar();}
+            yield return Icons29Wait(2.5f);
+            Tell(Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk  /  {Run} Run  /  {JumpBrake} Jump, climb  /  {EnterExit} Get in",
+                "{Move} Walk  /  {Sprint} Run  /  {Wheel} + {Look}: Jump  /  {Board} Get in"),600);
+            yield return Icons29Screen("walking",d=>d==0?new[]{"{EnterExit}","{Traveler}","{Inspect}","{Camera}","{Map}","{Forward}","{JumpBrake}"}:
+                new[]{"{Wheel} + {Look}","{Board}","{Raise}","{OpenMap}","{Move}","{Sprint}"});
+
+            // The wheel, held open.
+            for(int d=1;d<4;d++){
+                Icons29Use(d);
+                for(float t=0;t<1;t+=Time.unscaledDeltaTime){Icons29Hold(icons29Pads[d]);yield return null;}
+                Icons29Line(host.pad16Wheel,icons29Devices[d]+" wheel is open");
+                Icons29Check("wheel",d,new[]{"{Wheel} + {Look}"});
+                yield return Icons29Shot(icons29Devices[d]+"-wheel");
+                InputSystem.QueueStateEvent(icons29Pads[d],new GamepadState());
+                using(StateEvent.From(icons29Pads[d],out var rest)){icons29Pads[d].leftShoulder.WriteValueIntoEvent(0f,rest);InputSystem.QueueEvent(rest);}
+                yield return Icons29Wait(.4f);
+            }
+
+            toast="";
+            Missions13Ask(0);missions13OfferLeft=600;
+            yield return Icons29Screen("mission",d=>d==0?new[]{"{Answer1}","{Answer2}"}:new[]{"{Wheel} + {Look}"});
+            missions13Offer=-1;
+
+            // Driving: stopped, then on a guided ride.
+            ToggleCar();
+            yield return Icons29Wait(3);
+            toast="";
+            yield return Icons29Screen("driving-stopped",d=>d==0?new[]{"{EnterExit}","{Traveler}","{SwapCar}","{Paint}","{Map}"}:new[]{"{Wheel} + {Look}","{Board}","{OpenMap}"});
+            GuidedRide();toast="";
+            yield return Icons29Wait(3);
+            toast="";
+            yield return Icons29Screen("driving",d=>d==0?new[]{"{EnterExit}","{Camera}","{Map}","{Journal}","{Pause}","{Guided}"}:
+                new[]{"{Wheel} + {Look}","{Board}","{View}","{OpenMap}","{Menu}"});
+            cruise=false;speed=0;
+
+            page=3;
+            yield return Icons29Screen("pause",d=>d==0?new[]{"{Pause}","{Forward}","{JumpBrake}","{EnterExit}","{Primary}","{Postcard}","{Inspect}"}:
+                new[]{"{Menu}","{Move}","{Look}","{Board}","{Talk}","{OpenMap}","{Wheel} + {Look}","{Tune} + {Look}"});
+            page=I4PadPage;
+            yield return Icons29Screen("controller",d=>d==0?new[]{"{Pause}"}:new[]{"{Menu}"});
+            page=I4KeysPage;
+            yield return Icons29Screen("keys",d=>d==0?new[]{"{Forward}","{Left}","{JumpBrake}","{Run}"}:new[]{"{Board}","{Wheel}","{Talk}","{Gas}"},true);
+            page=0;
+
+            Icons29Use(0);
+            foreach(var pad in icons29Pads)if(pad!=null)InputSystem.RemoveDevice(pad);
+            host.pad16Virtual=null;
+            Debug.Log("AMHERST icons29 probe: "+icons29Fails+" failures");
+            Debug.Log("AMHERST icons29 probe done");
+        }
+
+        // Every key, every mouse button and every button of each kind of pad has its picture, and each is in the font.
+        void Icons29Pictures(){
+            var font=PadGlyph.Font;
+            string absent=string.Join(" ",PadGlyph.All.Where(p=>!font.HasCharacter(p.Value[0])).Select(p=>p.Key));
+            Icons29Line(absent.Length==0,"all "+PadGlyph.All.Count+" pictures are in the font",absent);
+            string none="";
+            foreach(Key key in System.Enum.GetValues(typeof(Key))){
+                if(key==Key.None||key==Key.IMESelected||Keyboard.current==null||(int)key>Keyboard.current.allKeys.Count)continue;
+                var control=Keyboard.current[key];
+                if(control!=null&&PadGlyph.Path("<Keyboard>/"+control.name)==null)none+=control.name+" ";
+            }
+            Icons29Line(none.Length==0,"every key has a picture",none);
+            for(int d=0;d<4;d++){
+                Icons29Use(d);
+                none="";
+                foreach(var action in Actions.Buttons)if(PadGlyph.Path(action.bindings[0].effectivePath)==null)none+=action.name+" ";
+                foreach(var cmd in new[]{Cmd.Move,Cmd.Look,Cmd.Motion,Cmd.Scroll})if(Actions.Label(cmd).Length!=1)none+=cmd+" ";
+                Icons29Line(none.Length==0,icons29Devices[d]+" every bound control has a picture",none);
+            }
+        }
+
+        void Icons29Use(int d){
+            Pad16.Host.pad16Virtual=icons29Pads[d];
+            Pad16.Host.pad16UsingPad=d>0;
+        }
+        static void Icons29Hold(Gamepad pad){
+            using(StateEvent.From(pad,out var held)){
+                pad.leftShoulder.WriteValueIntoEvent(1f,held);
+                InputSystem.QueueEvent(held);
+            }
+        }
+        static IEnumerator Icons29Wait(float seconds){
+            for(float t=0;t<seconds;t+=Time.unscaledDeltaTime)yield return null;
+        }
+
+        // The same screen with each device in turn: nothing is opened again, so the hints must change by themselves.
+        IEnumerator Icons29Screen(string name,System.Func<int,string[]> wanted,bool padRows=false){
+            for(int d=0;d<4;d++){
+                Icons29Use(d);
+                yield return Icons29Wait(.5f);
+                if(padRows){
+                    var list=i2Root.Q<ScrollView>("bindings");
+                    var first=list.Children().FirstOrDefault(row=>Actions.Device((InputAction)row.userData)==(d==0?"Keyboard":"Gamepad"));
+                    if(first!=null)list.scrollOffset=new Vector2(0,first.layout.y);
+                    yield return Icons29Wait(.3f);
+                }
+                Icons29Check(name,d,wanted(d));
+                yield return Icons29Shot(icons29Devices[d]+"-"+name);
+            }
+        }
+
+        void Icons29Check(string screen,int d,string[] wanted){
+            var seen=new List<string>();
+            foreach(var document in FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
+                document.rootVisualElement?.Query<TextElement>().ForEach(text=>{
+                    for(VisualElement e=text;e!=null;e=e.parent)
+                        if(e.resolvedStyle.display==DisplayStyle.None||e.resolvedStyle.visibility==Visibility.Hidden)return;
+                    if(!string.IsNullOrEmpty(text.text))seen.Add(text.text);
+                });
+            string all=string.Join("\n",seen),where=icons29Devices[d]+" "+screen;
+            string lost=string.Join(" ",wanted.Where(w=>!all.Contains(Pad16.Text(w))));
+            Icons29Line(lost.Length==0,where+" shows its pictures",lost);
+            var font=PadGlyph.Font;
+            string strange=string.Join(" ",all.Where(c=>c>=0xE000&&c<0xF900&&!font.HasCharacter(c)).Select(c=>((int)c).ToString("X4")));
+            Icons29Line(strange.Length==0,where+" has no missing character",strange);
+            string named=string.Join(" | ",seen.Where(s=>icons29Names.IsMatch(s)).Select(s=>Icons29Words(s)));
+            Icons29Line(named.Length==0,where+" names no button in words",named);
+        }
+
+        static IEnumerator Icons29Shot(string name){
+            yield return new WaitForEndOfFrame();
+            string dir=System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
+            if(!string.IsNullOrEmpty(dir))ScreenCapture.CaptureScreenshot(Path.Combine(dir,name+".png"));
+            yield return null;
+        }
+    }
+
+    sealed class Icons29Starter : MonoBehaviour
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Begin(){if(Valley.Has("-icons29Probe"))new GameObject("Control pictures probe").AddComponent<Icons29Starter>();}
+        IEnumerator Start(){
+            while(Homecoming.Game==null||!Homecoming.Game.Pad16Ready||Pad16.Host==null)yield return null;
+            yield return Homecoming.Game.Icons29Run();
+            Application.Quit();
+        }
+    }
+}
+#endif
