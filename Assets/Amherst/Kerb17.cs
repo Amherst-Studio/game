@@ -8,8 +8,7 @@ namespace Amherst
     // everything that stands a little above the ground beside a road is lifted by a share of its own height: curb, walk
     // and the feet of posts together, so nothing comes apart. The usual 6 cm become 11, a full 15 cm curb gains 5.
     // The lift ends 5 m from the asphalt, where the doors begin.
-    // Walkers and wheels follow by themselves, because they stand on the same triangles. -nokerb17 leaves the map as baked,
-    // -kerb17 <share> tries another height. Runs on the loading thread.
+    // Walkers and wheels follow by themselves, because they stand on the same triangles.
     static class Kerb17
     {
         const float Full=2.2f,End=5;            // metres from the edge of the road
@@ -18,16 +17,8 @@ namespace Amherst
         static readonly object gate=new object();
         static WorldData known;
         static Dictionary<Vector2Int,List<(WorldData.Road road,int index)>> near;
-        static float share=-1;
         internal static int Lifted;internal static double Sum,Before;     // for the log of a test run
 
-        static float Share(){
-            if(share>=0)return share;
-            float s=Valley.Off("kerb17")||Valley.Classic?0:1;
-            var args=Environment.GetCommandLineArgs();int at=Array.IndexOf(args,"-kerb17");
-            if(at>=0&&at+1<args.Length&&float.TryParse(args[at+1],System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out float v))s=Mathf.Clamp01(v);
-            return share=s;
-        }
         // Every piece of road, in squares, once for the whole map. A tile's own list ends at its border and would leave a step there.
         static void Index(WorldData data){
             lock(gate){
@@ -66,7 +57,6 @@ namespace Amherst
         }
         // The distance is worked out on a one-metre lattice of the whole map and is the same from both sides of a tile's border.
         internal static void Raise(Vector3[] v,int count,WorldData data,Vector2Int cell){
-            float k=Share();if(k<=0)return;
             Index(data);
             const int side=(int)WorldData.Size+17;
             var origin=WorldData.Origin(cell)-Vector2.one*8;
@@ -87,7 +77,7 @@ namespace Amherst
                 float up=v[i].y-data.Height(map);
                 if(up<=.015f||up>=High)continue;
                 edge=Mathf.Lerp(Mathf.Lerp(edge,At(x+1,y),fx),Mathf.Lerp(At(x,y+1),At(x+1,y+1),fx),fy);
-                float add=k*up*(1-up/High)*(1-Mathf.SmoothStep(0,1,(edge-Full)/(End-Full)));
+                float add=up*(1-up/High)*(1-Mathf.SmoothStep(0,1,(edge-Full)/(End-Full)));
                 if(add<=0)continue;
                 v[i].y+=add;
                 if(up>.05f&&up<=.17f&&edge<.6f){lifted++;sum+=add;before+=up;}
