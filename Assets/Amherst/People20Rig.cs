@@ -12,7 +12,7 @@ namespace Amherst
         public Animator animator;
         public SkinnedMeshRenderer skin,mid;
         public Cloth cloth;
-        public bool female;
+        public bool female,hero;
         public Material[] looks;       // whole outfits, the last one the police uniform; none for the hero
         internal Folk9Pose last;
         public const int Outfits=3;
@@ -73,12 +73,49 @@ namespace Amherst
             }
             for(int i=0;i<ports.Count;i++)mixer.SetInputWeight(i,ports[i].weight);
             graph.Evaluate(0);
+            float close=0;
+            for(int i=0;i<pose.count;i++)close+=pose.layers[i].weight/total*pose.layers[i].clip.close;
+            if(close>.01f)Close(close);
+        }
+        // Epic's neutral clips were made on a smaller, sturdier body: played on these it stands with its feet 47 cm
+        // apart and its arms held off the sides. Legs and arms come in from the hip and the shoulder by the same few
+        // degrees all through a clip, so steps keep their timing and planted shoes stay planted.
+        // Moving, the feet pass each other: less there, or the shoes would touch.
+        internal static float CloseOf(string clip){
+            bool Is(string start)=>clip.StartsWith(start,System.StringComparison.Ordinal);
+            if(Is("idle_neutral")||clip=="idle_breathe_01")return 5.5f;
+            // Rocketbox's walks and jogs already set the shoes close to one line: any closer and the legs cross.
+            if(clip=="walk_slow"||clip=="walk_easy"||clip=="run_easy")return 0;
+            return (Is("walk_")||Is("run_"))&&clip!="walk_injured"&&clip!="run_fast_01"?3:0;
+        }
+        Transform hips;readonly Transform[] thighs=new Transform[2],feet=new Transform[2],arms=new Transform[2];
+        void Close(float degrees){
+            if(!hips){
+                hips=animator.GetBoneTransform(HumanBodyBones.Hips);
+                thighs[0]=animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);thighs[1]=animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                feet[0]=animator.GetBoneTransform(HumanBodyBones.LeftFoot);feet[1]=animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                arms[0]=animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);arms[1]=animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            }
+            var ahead=animator.transform.forward;float sunk=0;
+            for(int k=0;k<2;k++){
+                var turn=Quaternion.AngleAxis(k==0?degrees:-degrees,ahead);
+                var shoe=feet[k].rotation;float y=feet[k].position.y;
+                thighs[k].rotation=turn*thighs[k].rotation;feet[k].rotation=shoe;
+                sunk+=(y-feet[k].position.y)*.5f;
+                arms[k].rotation=turn*arms[k].rotation;
+            }
+            hips.position+=Vector3.up*sunk;     // straighter legs reach lower
         }
         // For the editor script that measures the clips.
-        public void Sample(AnimationClip clip,float time){
+        public void Sample(AnimationClip clip,float time,string name=""){
             var pose=new Folk9Pose();
-            pose.Add(new Folk9Clip{clip=clip,length=clip.length},Mathf.Min(time/clip.length,.9999f),1);
+            pose.Add(Known(clip,name),Mathf.Min(time/clip.length,.9999f),1);
             Play(pose);
+        }
+        readonly Dictionary<AnimationClip,Folk9Clip> known=new Dictionary<AnimationClip,Folk9Clip>();
+        Folk9Clip Known(AnimationClip clip,string name){
+            if(!known.TryGetValue(clip,out var c))known[clip]=c=new Folk9Clip{clip=clip,length=clip.length};
+            c.close=CloseOf(name);return c;
         }
         void OnDestroy(){if(graph.IsValid())graph.Destroy();}
 

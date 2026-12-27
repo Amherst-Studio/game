@@ -22,7 +22,7 @@ namespace Amherst {
         static readonly Vector3 coupeColumn=new Vector3(-.346f,.800f,.526f);
         static readonly Vector3 columnAxis=Quaternion.Euler(20,0,0)*Vector3.forward;
         static Vector3 Original(int i)=>new Vector3((i%2==0?1:-1)*.975f,.3837f,i<2?1.4857f:-1.313f);
-        static readonly string[] finishes={"bf211d","1c4265","d0cfc7","414144","e5a12b","375948"};
+        static readonly string[] finishes={"9e1218","1c4265","d0cfc7","414144","e5a12b","375948"};
         static readonly string[] paintNames={"Garnet","Midnight blue","Pearl","Graphite","Amber","Pine"};
         float CabinSteer=>-Mathf.Clamp((motoring?steerDegrees:steering*22f)*2.2f,-66f,66f);
         void TravelerCabin(out Vector3 pelvis,out Vector3 wheel,out float radius,out float scale){
@@ -37,8 +37,6 @@ namespace Amherst {
             ColorUtility.TryParseHtmlString("#"+finishes[enamel],out var c);
             var m=touring?coachwork[14]:finish[11];
             m.SetColor("_BaseColor",c);
-            m.SetFloat("_Metallic",enamel==2?.59f:.37f);
-            m.SetFloat("_Smoothness",.865f);
         }
         Material CoupeFinish(int k){
             if(k==9)return windshield;
@@ -59,13 +57,13 @@ namespace Amherst {
                 case 11:color="292828";smooth=.08f;hidden=.6f;break;
                 case 12:color="292b30";metal=.33f;smooth=.72f;break;
                 case 13:color="222124";smooth=.36f;hidden=.8f;break;     // arches, fins and underbody
-                case 14:color="bf211d";smooth=.865f;metal=.37f;break;
+                case 14:color="bf211d";smooth=.5f;metal=0;break;      // paint, under its clear coat
                 case 16:color="ca910d";smooth=.81f;break;
                 case 17:color="c5c3bf";smooth=.69f;metal=.83f;break;
                 case 18:color="898581";smooth=.49f;metal=.61f;break;
                 case 19:color="141419";smooth=.4f;hidden=.6f;break;
             }
-            var m=CarSurfaceTemplate(hidden);m.name="Coupe finish "+k;
+            var m=k==14?new Material(Resources.Load<Material>("CarPaint")):CarSurfaceTemplate(hidden);m.name="Coupe finish "+k;
             ColorUtility.TryParseHtmlString("#"+color,out var albedo);
             m.SetColor("_BaseColor",albedo);m.SetFloat("_Metallic",metal);m.SetFloat("_Smoothness",smooth);
             if(k==4)LitGlow.Set(m,new Color(1540,1570,1630));

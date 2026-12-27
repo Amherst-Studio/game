@@ -18,6 +18,12 @@ The owner read the licence and approved publishing them in this repository on De
 
 Without them the game stops at the start with a message that points here.
 
+## The hero's clothes
+
+The hero wears Epic's hoodie, jeans and sneakers from Fab. The Fab Standard License allows them in the finished game but not in a public repository, so they live in the private repository `Amherst-Studio/clothes`. Run `scripts/private-clothes.sh` (Windows: `scripts/private-clothes.ps1`) with Unity closed to put them in `Assets/PrivateClothes`, which Git ignores. `scripts/check-meta.py` fails if one of those files is ever committed here.
+
+Without them the hero wears a shirt and shorts, and everything else is the same. Do not use the clothes to train AI.
+
 ## Making them
 
 1. In Unreal 5.9 with the MetaHuman plugin, export the people and the animations.
