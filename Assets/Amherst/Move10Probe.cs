@@ -58,7 +58,7 @@ namespace Amherst
         }
         IEnumerator Move10Probe(){
             mute=true;
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             Directory.CreateDirectory(TestFolder);
             float old=Time.captureDeltaTime;Time.captureFramerate=30;
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);

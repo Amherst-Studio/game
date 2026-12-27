@@ -19,6 +19,9 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         RenderTexture auditTarget;
+        // What a test draws into instead of the window. URP takes the MSAA from the texture, not from the pipeline asset, so it gets the player's.
+        static RenderTexture TestPicture(int width,int height)=>new RenderTexture(width,height,24,RenderTextureFormat.ARGB32){
+            antiAliasing=((UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline).msaaSampleCount};
         // Opt-in local acceptance run. Never change the player's save or photo library.
         string TestFolder=>Environment.GetEnvironmentVariable("AMHERST_OUTPUT")??Path.Combine(Application.temporaryCachePath,"AmherstPlayCheck");
 

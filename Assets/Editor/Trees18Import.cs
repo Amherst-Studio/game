@@ -4,18 +4,16 @@ using UnityEngine;
 
 // The trees: Poly Haven's "Tree Small 02", "Pine Tree 01" and "Fir Sapling Medium" (CC0); the shrubs: its "Othonna Cerarioides",
 // "Didelta Spinosa", "Searsia Lucida" and "Wild Rooibos Bush" (CC0). Their leaves and needles are baked onto
-// cards (town/flora/ready). Makes the prefabs with Unity's LOD Group from the FBX files, the leafy one in four autumn colours.
+// cards (town/flora/ready). Makes the prefabs with Unity's LOD Group from the FBX files. No picture is recoloured.
 static class Trees18Import
 {
     const string Home="Assets/Resources/Trees18/";
-    static readonly (string name,Color leaf)[] Colours={
-        ("Gold",new Color(1f,.93f,.82f)),("Amber",new Color(1f,.93f,.82f)),("Red",new Color(1f,.93f,.82f)),("Green",Color.white)};
     [MenuItem("Amherst/Make trees")]
     public static void Make(){
-        foreach(var (name,leaf) in Colours)One("StreetTree","StreetTree"+name,"Trunk","Limbs","Leaves"+name,"Leaves_normal",leaf);
+        One("StreetTree","StreetTreeGreen","Trunk","Limbs","LeavesGreen","Leaves_normal",Color.white);
         foreach(var name in new[]{"WhitePine","Hemlock"})One(name,name+"Tree","Trunk"+name,name=="Hemlock"?"TrunkHemlock":"Limbs"+name,"Leaves"+name,"Leaves"+name+"_normal",Color.white);
         foreach(var (name,source) in new[]{("Hedge","Searsia"),("BurningBush","Searsia"),("Evergreen","Othonna"),("Rhododendron","Didelta"),("Hydrangea","Didelta"),("BareShrub","Rooibos")})
-            One(name,name+"Plant","Stems"+source,"Stems"+source,"Leaves"+name,"Leaves"+source+"_normal",Color.white,true);
+            One(name,name+"Plant","Stems"+source,"Stems"+source,"Leaves"+source,"Leaves"+source+"_normal",Color.white,true);
         AssetDatabase.SaveAssets();
         Debug.Log("AMHERST trees made");if(Application.isBatchMode)EditorApplication.Exit(0);
     }
