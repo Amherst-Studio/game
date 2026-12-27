@@ -55,6 +55,7 @@ namespace Amherst
             town.ShareBorderNormals(grid,origin);
             Classify(s,origin);
             Cut();
+            AsphaltUV(origin);
             took=(float)clock.Elapsed.TotalMilliseconds;
         }
 
@@ -287,6 +288,43 @@ namespace Amherst
         // place every half-metre point, so no gap opens.
         bool Fine(int i,int j)=>(uint)i>=Half||(uint)j>=Half||split[j*Half+i];
         bool Whole(int i,int j)=>(uint)i<48&&(uint)j<48&&whole[j*48+i];
+        // Break up the repeated grain of URP Lit asphalt in world space. Six-metre
+        // knots fall on existing triangle edges. The same phase at either side
+        // of a tile boundary keeps both the albedo and the normal map continuous.
+        static float AsphaltShift(int knot,uint seed){
+            unchecked{
+                uint v=(uint)knot*0x9e3779b9u+seed;
+                v^=v>>16;v*=0x7feb352du;v^=v>>15;
+                return ((v&65535u)/65535f-.5f)*.84f;
+            }
+        }
+        static float AsphaltAxis(float uv,int first,uint seed){
+            float t=uv*24;
+            int k=Mathf.FloorToInt(t);
+            return uv+Mathf.Lerp(AsphaltShift(first+k,seed),AsphaltShift(first+k+1,seed),t-k)/144f;
+        }
+        void AsphaltUV(Vector2 origin){
+            var asphalt=faces[(int)Kind.Asphalt];
+            if(asphalt.Count==0)return;
+            // Cut no longer needs its node table. Reuse it as a vertex map.
+            // Split only vertices shared with non-asphalt materials.
+            int count=points.Count;
+            var map=count<=lattice.Length?lattice:new int[count];
+            if(map==lattice)Array.Clear(map,0,count);
+            for(int i=0;i<faces.Length;i++)if(i!=(int)Kind.Asphalt)
+                foreach(int v in faces[i])map[v]=-1;
+            int x=Mathf.RoundToInt(origin.x/6),z=Mathf.RoundToInt(origin.y/6);
+            for(int j=0;j<asphalt.Count;j++){
+                int v=asphalt[j];
+                if(map[v]<=0){
+                    var p=points[v];
+                    p.uv=new Vector2(AsphaltAxis(p.uv.x,x,1817u),AsphaltAxis(p.uv.y,z,912732u));
+                    if(map[v]<0){map[v]=points.Count+1;points.Add(p);}
+                    else{map[v]=v+1;points[v]=p;}
+                }
+                asphalt[j]=map[v]-1;
+            }
+        }
         void Cut(){
             points.Clear();foreach(var f in faces)f.Clear();
             Array.Fill(lattice,-1);
