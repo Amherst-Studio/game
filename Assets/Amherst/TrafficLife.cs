@@ -664,6 +664,7 @@ namespace Amherst
             if(car.ride14){Drive14(car,slot,dt);return;}
             if(car.life21!=0&&Life21Drives(car,dt))return;
             if(car.meeting.left>0&&!TrafficCanYield(car))car.meeting=default;
+            if(Crash8Back(car,dt))return;
             if(car.meeting.yieldTo!=0){TrafficBack(car,dt);return;}
             Vector2 lane=car.lane,dir=car.forward;
             var level=car.deck;
@@ -672,7 +673,7 @@ namespace Amherst
             int at=slot*PathSteps;
             for(int j=0;j<traffic.Count;j++){
                 var other=traffic[j];
-                if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Life21Beside(car,other))continue;
+                if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Life21Beside(car,other)||Rounds22(car,other))continue;
                 if(Passing22(car,other.uid)||car.meeting.first==other.uid)continue;
                 for(int k=0;k<PathSteps-1;k++){
                     var a=pathPoint[at+k];var segment=pathPoint[at+k+1]-a;
@@ -800,6 +801,8 @@ namespace Amherst
             car.stuck=car.speed<.1f?car.stuck+dt:0;
             if(Crash8On&&meters>0)meters=Crash8Limit(car,meters);
             if(meters>0)meters=Street13Limit(car,meters);
+            if(meters<=0&&car.stuck>2&&car.crash8Past!=0&&car.crash8Past!=RampPast&&Mathf.Abs(car.crash8Want-car.crash8Swerve)>.1f)
+                car.crash8Back=Mathf.Abs(car.crash8Want-car.crash8Swerve)/.7f+.5f;
             try{AdvanceManners22(car,ref meters);}catch(System.Exception e){MannersFault22(e);}
             MoveCar(car,meters);
             PoseCar(car);

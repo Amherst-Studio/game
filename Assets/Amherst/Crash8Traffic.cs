@@ -14,7 +14,8 @@ namespace Amherst
             public int crash8Past;        // uid of a wreck being driven round
             public float crash8Want,crash8Swerve;
             public Vector2 crash8Blend;   // decaying offset after rejoining
-            public void Crash8Fresh(){crash8=crash8Past=0;crash8Want=crash8Swerve=0;crash8Blend=facing18=default;life21=0;life21Dent=null;}
+            public float crash8Back;      // metres still to back up, to get the nose out
+            public void Crash8Fresh(){crash8=crash8Past=0;crash8Want=crash8Swerve=crash8Back=0;crash8Blend=facing18=default;life21=0;life21Dent=null;}
         }
         const int Crash8Slots=16;
         sealed class Crash8Car {
@@ -362,6 +363,34 @@ namespace Amherst
             }
             return meters;
         }
+        // Pulled up too close to get its nose out: back, as a driver would, and come at it again.
+        bool Crash8Back(Neighbor c,float dt){
+            if(c.crash8Back<=0)return false;
+            int from=c.to-c.step;var points=c.road.points;
+            float step=Mathf.Min(c.crash8Back,1.2f*dt);
+            if(c.crash8Past==0||c.curving||(uint)from>=points.Length||!Collide16BehindFree(c,step+.3f)){c.crash8Back=0;return false;}
+            var line=(points[c.to]-points[from]).normalized;
+            var back=c.position-line*step;
+            if(Vector2.Dot(back-points[from],line)<=0){
+                int before=from-c.step;
+                if((uint)before>=points.Length){c.crash8Back=0;return false;}
+                c.to=from;back=points[from];
+            }
+            c.position=back;c.crash8Back-=step;c.traveled-=step;
+            c.speed=0;c.braking=true;c.stuck+=dt;
+            PoseCar(c);Crash8Offset(c,0,dt);
+            return true;
+        }
+        // Going round one wreck, it goes round whatever else stands on that side of it too.
+        bool Rounds22(Neighbor c,Neighbor other){
+            if(c.crash8Past==0||c.crash8Past==RampPast||!Standing14(other))return false;
+            var right=new Vector2(-c.forward.y,c.forward.x);
+            float side=Vector2.Dot(other.lane-c.lane,right)+c.crash8Swerve-c.crash8Want;   // from the line it is moving to
+            return side>Half22(other,c.forward)+BodyWidth(c)*.5f+.1f;
+        }
+        // Half of a body's width as seen along a heading.
+        static float Half22(Neighbor c,Vector2 along)=>
+            .5f*(BodyLength(c)*Mathf.Abs(Vector2.Dot(c.forward,new Vector2(-along.y,along.x)))+BodyWidth(c)*Mathf.Abs(Vector2.Dot(c.forward,along)));
         // Held up behind a wreck: go round on the left when that side is free.
         void Crash8Round(Neighbor car){
             if(!coop16ServerOn&&OwnRound16(car))return;
@@ -387,7 +416,17 @@ namespace Amherst
                     if(other.uid!=car.crash8Past&&!Life21Beside(car,other)||other.crash8==0&&!Standing14(other))continue;
                     keep=Life21On&&keep||Vector2.Dot(other.lane-car.lane,car.forward)>-6.5f&&(other.lane-car.lane).sqrMagnitude<20*20;
                 }
-                if(!keep){car.crash8Past=0;car.crash8Want=0;}
+                if(!keep){car.crash8Past=0;car.crash8Want=0;return;}
+                var across=new Vector2(-car.forward.y,car.forward.x);
+                for(int j=0;j<traffic.Count;j++){
+                    var other=traffic[j];
+                    if(other==car||other.deck!=car.deck||!Standing14(other))continue;
+                    var rel=other.lane-car.lane;
+                    float ahead=Vector2.Dot(rel,car.forward);
+                    if(ahead<0||ahead>13)continue;
+                    float want=Vector2.Dot(rel,across)+car.crash8Swerve-Half22(other,car.forward)-BodyWidth(car)*.5f-.45f;
+                    if(want<car.crash8Want&&want>=-4.6f&&Mathf.Abs(Vector2.Dot(rel,across))<2.6f)car.crash8Want=want;
+                }
                 return;
             }
             if(car.stuck<3.5f||car.curving)return;
@@ -398,8 +437,7 @@ namespace Amherst
                 var rel=wreck.lane-car.lane;
                 float ahead=Vector2.Dot(rel,car.forward),side=Vector2.Dot(rel,right);
                 if(ahead<0||ahead>13||Mathf.Abs(side)>2.6f)continue;
-                float half=.5f*(BodyLength(wreck)*Mathf.Abs(Vector2.Dot(wreck.forward,right))+BodyWidth(wreck)*Mathf.Abs(Vector2.Dot(wreck.forward,car.forward)));
-                float want=side-half-BodyWidth(car)*.5f-.45f;
+                float want=side-Half22(wreck,car.forward)-BodyWidth(car)*.5f-.45f;
                 want=Mathf.Min(want,Life21Round(car,wreck));
                 if(want< -4.6f||want>0)continue;
                 // Nobody coming the other way.

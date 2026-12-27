@@ -214,6 +214,33 @@ namespace Amherst
         }
         TrafficWait guideWait;
         Vector2 guideStart;
+        // Who goes first between a town car and the guided one. The one that gives way backs right out of the other's line.
+        void MeetGuide(Neighbor c,bool carGoes){
+            c.meeting.Meet(OwnUid16,carGoes);
+            if(!cruise)return;
+            guideWait.Meet(c.uid,!carGoes);
+            if(carGoes||!c.curving)return;
+            float back=1,most=Mathf.Min(c.along,12);
+            for(;back<most;back++){
+                var at=OnCurve(c,c.along-back,out var dir);
+                if(!GuideCrosses(at,dir,BodyLength(c),BodyWidth(c)))break;
+            }
+            c.meeting.back=back+.5f;c.meeting.left=guideWait.left=10+back/1.2f;
+        }
+        // Whether a body there stands in the way of the guided car's next metres.
+        bool GuideCrosses(Vector2 p,Vector2 dir,float length,float width){
+            var from=player;float reach=0;
+            for(int i=next;i<route.Count&&reach<16;i++){
+                var leg=route[i]-from;float size=leg.magnitude;
+                if(size>.01f){
+                    var way=leg/size;
+                    for(float s=0;s<=size&&reach+s<16;s++)
+                        if(BoxGap(from+way*(s+shellShift),way,shellLength,shellWidth,p,dir,length,width,out _)<.3f)return true;
+                }
+                reach+=size;from=route[i];
+            }
+            return false;
+        }
         bool TrafficInside(Neighbor c)=>c.curving||c.holding>=0&&
             (roadNodes[c.holding].point-c.lane).sqrMagnitude<5.5f*5.5f;
         static bool TrafficCanYield(Neighbor c)=>!c.gone&&!c.ride14&&c.crash8==0&&c.life21==0&&
@@ -224,6 +251,9 @@ namespace Amherst
             SolidPlace();
             if(!cruise||guideWait.first!=0&&ById22(guideWait.first)?.meeting.yieldTo!=OwnUid16)guideWait=default;
             guideWait.Tick(dt,speed<.2f);
+            // Once the one that gave way is well behind, the crawl is over.
+            var passed=guideWait.first!=0?ById22(guideWait.first):null;
+            if(passed!=null&&Vector2.Dot(passed.lane-player,Direction(heading))<-4&&(passed.lane-player).sqrMagnitude>36)guideWait=default;
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
                 ref var m=ref c.meeting;
@@ -232,6 +262,15 @@ namespace Amherst
                     m=default;continue;
                 }
                 m.Tick(dt,c.speed<.2f&&(m.blocker!=OwnUid16||Mathf.Abs(speed)<.2f));
+                // Given the way and still unable to take it: this one backs instead.
+                if(m.first!=0&&c.speed<.2f&&(m.left<5||
+                   // At the start of its way the guided car has nowhere to back to.
+                   cruise&&m.first==OwnUid16&&next==0&&(player-guideStart).sqrMagnitude<.01f)){
+                    var waiter=m.first==OwnUid16?null:ById22(m.first);
+                    if(m.first==OwnUid16)MeetGuide(c,false);
+                    else if(waiter!=null){waiter.meeting.Meet(c.uid,true);m.Meet(waiter.uid,false);}
+                    continue;
+                }
                 if(m.seconds<3.5f)continue;
                 if(m.blocker==OwnUid16){
                     if(walking||Mathf.Abs(speed)>.2f||floor!=c.deck)continue;
@@ -242,11 +281,16 @@ namespace Amherst
                     bool go=TrafficFirst(TrafficInside(c),c.forward,i,inside,shellForward,PoolCars);
                     // A human keeps control. Only drive on if the turn takes us past their body.
                     if(!cruise)go=go&&c.curving&&CurveClears18(c,shellMap,shellForward,shellLength,shellWidth);
-                    m.Meet(OwnUid16,go);
-                    if(cruise)guideWait.Meet(c.uid,!go);
+                    // Hardly out of its start, it has too little road behind it to give way: the car backs.
+                    if(cruise&&c.curving&&c.along>2&&(player-guideStart).sqrMagnitude<144)go=false;
+                    MeetGuide(c,go);
                     continue;
                 }
                 var other=ById22(m.blocker);
+                // Nose to nose with one that is going round something: it cannot back, so this one does.
+                if(other!=null&&other.crash8Past!=0&&other.speed<.2f&&other.deck==c.deck&&Vector2.Dot(c.forward,other.forward)<-.7f){
+                    m.Meet(other.uid,false);continue;
+                }
                 if(other==null||other.speed>=.2f||other.meeting.blocker!=c.uid||other.meeting.seconds<3.5f||
                    !TrafficCanYield(other)||other.deck!=c.deck||Vector2.Dot(c.forward,other.forward)>.7f)continue;
                 bool first=TrafficFirst(TrafficInside(c),c.forward,i,TrafficInside(other),other.forward,traffic.IndexOf(other));
@@ -258,7 +302,7 @@ namespace Amherst
             ref var m=ref c.meeting;
             c.braking=true;c.speed=0;
             var other=ById22(m.yieldTo);
-            if(m.yieldTo==OwnUid16?walking||floor!=c.deck:other==null||other.deck!=c.deck||other.meeting.first!=c.uid){m=default;return;}
+            if(m.yieldTo==OwnUid16?walking||floor!=c.deck:other==null||other.deck!=c.deck||other.crash8Past==0&&other.meeting.first!=c.uid){m=default;return;}
             var at=other==null?shellMap:other.lane;
             var facing=other==null?shellForward:other.forward;
             if(Vector2.Dot(c.lane-at,facing)<-4||(c.lane-at).sqrMagnitude>16*16){m=default;return;}

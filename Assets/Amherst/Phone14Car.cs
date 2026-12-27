@@ -586,7 +586,7 @@ namespace Amherst
             float stuckGap=-1;                 // to one ahead that has stood longer than any light
             for(int j=0;j<traffic.Count;j++){
                 var other=traffic[j];
-                if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Life21Beside(car,other))continue;
+                if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Life21Beside(car,other)||Rounds22(car,other))continue;
                 float facing=Vector2.Dot(dir,other.forward);
                 float gap=Ahead14(car,other.lane,at,Mathf.Abs(facing)>.8f?1.9f:2.3f);
                 if(gap<.05f||facing<.5f&&(gap>14||block14>8))continue;
