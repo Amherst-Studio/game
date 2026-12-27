@@ -124,7 +124,8 @@ namespace Amherst
 
         void Side15StuntsTick(Homecoming game,float dt){
             if(dt<=0){Side15LineFade(dt);return;}
-            if(game.Side15Walking||!Valley.Motoring){
+            // On foot, not driving, or in a circuit race: passing race cars closely is no stunt.
+            if(game.Side15Walking||!Valley.Motoring||game.Live23Racing){
                 if(side15ComboCash>0)Side15StuntBank(game);
                 side15WasAir=false;side15JumpFlying=false;side15JumpLive=-1;side15JumpAir=0;
                 Side15LineFade(Valley.RealDt);return;

@@ -69,6 +69,7 @@ namespace Amherst
             if(view.Inside(p,-6))I5aDot(p,8,Live23.Blue,"Circuit: "+live23.Status());
         }
         internal bool Live23Mark=>live23!=null;
+        internal bool Live23Racing=>live23!=null&&(live23.Now==Live23.State.Count||live23.Now==Live23.State.Run);
         // A race car as Collide16.cs sees it: the six cars are movers 9 to 14.
         bool Live23Rival(int i,out Vector2 map,out Vector2 forward,out float pace,out int shape){
             map=default;forward=Vector2.up;pace=0;shape=0;
@@ -81,7 +82,7 @@ namespace Amherst
         sealed partial class Live23
         {
             public enum State { Idle, Card, Count, Run, Results }
-            public const float Near=420,Far=520,GridReach=16,OffFor=15,StopFor=30;
+            public const float Near=420,Far=520,GridReach=16,OffFor=15,StopFor=30,StuckFor=5;
             public const string SaveKey="amherst.live23.v1";
             public static readonly Color Blue=new Color(.25f,.62f,1);
             public const int Cars=Race23.Most,Me=Race23.Most-1;       // the player's place in Race23.Cars and in points
@@ -113,6 +114,7 @@ namespace Amherst
             int joinedMeet=-1,startWeather=-1;
             Task<Race23> made23;int madeFor;bool placeDue;
             public float Clock;                                        // of the player's race or timed run
+            float stuckTime;
             // timed run
             public int LapNow;public float LapStart,BestLap,LastLap;public bool TimedDone;
             public int Place,Paid;public bool BeatDanny;
@@ -405,7 +407,7 @@ namespace Amherst
                     if(!lent){g.Tell("No car on loan right now",3);Now=State.Idle;loaned=false;return false;}
                 }else g.SetPlace21(at,bearing);
                 Rally21.Held=true;
-                Along=along;Across=across;OffTime=StopTime=0;Place=Paid=0;BeatDanny=false;Ended="";
+                Along=along;Across=across;OffTime=StopTime=stuckTime=0;Place=Paid=0;BeatDanny=false;Ended="";
                 Clock=-5;TimedDone=false;LapNow=1;LapStart=0;BestLap=LastLap=0;
                 joinedMeet=meet;made23=null;
                 return true;
@@ -456,7 +458,18 @@ namespace Amherst
                 Along=Project(g.player,Along,30,out Across);
                 float speed=Mathf.Abs(g.speed);
                 OffTime=Mathf.Abs(Across)>Circuit23.Half+3?OffTime+dt:0;
-                StopTime=speed<1&&Clock>4?StopTime+dt:0;
+                // Standing with a foot on the pedal is being stuck (against a wreck, a post): set back on the course.
+                // Only a car that is left standing has stopped.
+                bool still=speed<1&&Clock>4,pushing=Mathf.Abs(g.throttle)>.2f;
+                StopTime=still&&!pushing?StopTime+dt:0;
+                stuckTime=still&&pushing&&act==0?stuckTime+dt:0;
+                if(stuckTime>=StuckFor){
+#if AMHERST_TESTS
+                    int by=0;for(int i=1;i<Cars;i++)if((cars[i].map-g.player).sqrMagnitude<(cars[by].map-g.player).sqrMagnitude)by=i;
+                    Debug.Log("PROBE live stuck at "+g.player+" race "+Clock.ToString("0.0")+" s, "+Across.ToString("0.0")+" m off the line, nearest car "+by+" "+(cars[by].map-g.player).magnitude.ToString("0.0")+" m mode "+cars[by].mode+(cars[by].retired?" wreck":""));
+#endif
+                    stuckTime=0;g.Tell("Back on the course",3);Act(2);
+                }
                 if(OffTime>=OffFor){Stop("You left the course");return;}
                 if(StopTime>=StopFor){Stop("You stopped");return;}
                 if(act==0&&g.Card21(Key.R))Act(2);
@@ -475,7 +488,7 @@ namespace Amherst
             void PutBack(){
                 if(Now!=State.Count&&Now!=State.Run)return;
                 g.SetPlace21(Point(Along),WorldData.Heading(Way(Along)));
-                Across=0;OffTime=StopTime=0;
+                Across=0;OffTime=StopTime=stuckTime=0;
             }
 
             // The car ahead in seconds, for the screen.

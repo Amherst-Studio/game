@@ -39,10 +39,12 @@ namespace Amherst
                     gap23=Mathf.Max(gap23,off);
                 }
                 if(seen23[i]){
-                    // The time since it was last looked at, on whichever clock ran further; never more than half a second.
-                    float since=Mathf.Min(.5f,(float)System.Math.Max(Time.timeAsDouble-when23[i],Time.unscaledTimeAsDouble-whenReal23[i]));
+                    // The time since it was last looked at; never more than half a second.
+                    // Valley.Dt is what the town clock, and so the race, moved on by: the frame pacing hands out whole beats,
+                    // which in one frame can be two or three where Time.deltaTime says one.
+                    float since=Mathf.Min(.5f,Mathf.Max(Valley.Dt,(float)System.Math.Max(Time.timeAsDouble-when23[i],Time.unscaledTimeAsDouble-whenReal23[i])));
                     float far=Vector2.Distance(c.map,last23[i])-Mathf.Abs(c.speed)*since;
-                    if(far>.4f&&far>jump23+.1f)Debug.Log("PROBE live jump "+far.ToString("0.00")+" m in "+since.ToString("0.000")+" s: car "+i+" mode "+c.mode+" state "+e.Now+" phase "+e.phase+" frame "+Time.frameCount);
+                    if(far>.4f&&far>jump23+.1f)Debug.Log("PROBE live jump "+far.ToString("0.00")+" m in "+since.ToString("0.000")+" s (game "+Valley.Dt.ToString("0.000")+" s) at "+c.speed.ToString("0.0")+" m/s: car "+i+" mode "+c.mode+" state "+e.Now+" phase "+e.phase+" frame "+Time.frameCount);
                     jump23=Mathf.Max(jump23,far);
                 }
                 last23[i]=c.map;seen23[i]=true;when23[i]=Time.timeAsDouble;whenReal23[i]=Time.unscaledTimeAsDouble;
@@ -296,11 +298,14 @@ namespace Amherst
             int after=0;foreach(int p in e.Points)after+=p;
             Line23(e.Place>=1&&e.Place<=6&&after-points==28&&e.Paid>0&&StreetCash-cash>=e.Paid,"results",
                 "place "+e.Place+" paid "+e.Paid+" points "+(after-points)+" cash +"+(StreetCash-cash));
+            Line23(StreetCash-cash==e.Paid,"no money but the prize",(StreetCash-cash-e.Paid).ToString());
             var stored=U4Save.Get(Live23.SaveKey);
             Line23(stored==e.Pack(),"saved",stored??"nothing");
 
+            e.Longest=0;
             for(int i=0;i<3;i++){pad.Drive21(0,0,true,false,0);yield return null;}
             yield return Watched23(e,pad,3);
+            Line23(e.Longest<=12,"no long frame on leaving the results",e.Longest.ToString("0.0")+" ms in the race's own code, limit 12");
             Line23(e.Now==Live23.State.Idle&&!Rally21.Held,"left the results",e.Now.ToString());
 
             Line23(gap23<.04f,"cars on the ground",(gap23*100).ToString("0.0")+" cm");

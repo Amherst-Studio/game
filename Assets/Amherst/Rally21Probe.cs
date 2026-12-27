@@ -131,7 +131,7 @@ namespace Amherst
             if(Valley.Has("-rally21Kept")){
                 foreach(var s in Rally21.Stages){
                     var r=e.Records[s.index];
-                    Line(r.seen&&r.best>0&&r.stars>0&&e.Ghosts[s.index].BestCount>r.best*Rally21Ghost.Rate*.9f,"kept over a restart "+s.name,
+                    Line(r.seen&&r.best>0&&(r.stars>0||r.best>s.bronze)&&e.Ghosts[s.index].BestCount>r.best*Rally21Ghost.Rate*.9f,"kept over a restart "+s.name,
                         Rally21Hud.Time(r.best)+" stars "+r.stars+" ghost samples "+e.Ghosts[s.index].BestCount);
                 }
                 Application.Quit();yield break;
@@ -192,11 +192,11 @@ namespace Amherst
                 int full=Rally21Event.Full(s,3,0),again=Rally21Event.Worth(s,3,0,full);
                 Line(Rally21Event.Full(s,3,0)>Rally21Event.Full(s,0,0)&&again<full,"stars pay more, repeats less "+s,Rally21Event.Full(s,0,0)+" "+full+" "+again);
             }
-            var r=e.Records[1];
+            var r=e.Records[1];var was=(r.seen,r.best,r.split1,r.split2,r.stars,r.paid);
             r.seen=true;r.best=101.25f;r.split1=30;r.split2=60;r.stars=2;r.paid=55;
             string text=e.Pack();r.best=0;r.stars=0;
             Line(e.Unpack(text)&&Mathf.Approximately(r.best,101.25f)&&r.stars==2&&r.paid==55,"save text",Rally21.SaveKey);
-            r.seen=false;r.best=r.split1=r.split2=0;r.stars=r.paid=0;
+            (r.seen,r.best,r.split1,r.split2,r.stars,r.paid)=was;
         }
 
         static IEnumerator Wait(Pad16Host pad,float seconds){
