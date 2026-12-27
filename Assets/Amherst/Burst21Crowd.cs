@@ -266,7 +266,13 @@ namespace Amherst {
             Burst21.On=true;clock.Restart();BuildNow(key);after=clock.Elapsed.TotalMilliseconds;
             Burst21.On=was;
             var made=Get(key);int wrong=Mathf.Abs(made.spots.Count-spots);
-            for(int i=0;i<kind.Length;i++){if(kind[i]!=made.kind[i]||lift[i]!=made.lift[i])wrong++;if(kind[i]!=None)walkable++;}
+            int told=0;
+            for(int i=0;i<kind.Length;i++){
+                if(kind[i]!=None)walkable++;
+                if(kind[i]==made.kind[i]&&lift[i]==made.lift[i])continue;
+                wrong++;
+                if(told++<12)Debug.Log($"AMHERST burst21 walk square {i%Side},{i/Side} of {key.x},{key.y}: kind {kind[i]} before, {made.kind[i]} now; lift {lift[i]} cm before, {made.lift[i]} now");
+            }
             return wrong;
         }
     }
