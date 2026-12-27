@@ -317,7 +317,6 @@ namespace Amherst
     public sealed class Rally21Host:MonoBehaviour
     {
         Homecoming live;
-        Rally21Screen screen;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot(){
             if(!Rally21.On)return;
@@ -331,19 +330,10 @@ namespace Amherst
         }
         void LateUpdate(){
             if(live!=null)live.Late21(Valley.Paused?0:Valley.Dt);
-            if(!screen){screen=gameObject.AddComponent<Rally21Screen>();screen.useGUILayout=false;}
-            screen.live=live;screen.enabled=live!=null&&live.Showing21;
         }
         void OnDestroy()=>End();
         // The old game may be destroyed already: its plain fields still answer.
         void End(){if(live is null)return;var old=live;live=null;old.End21();}
-    }
-
-    // Drawn only while there is something to show: an OnGUI costs a little in every frame.
-    public sealed class Rally21Screen:MonoBehaviour
-    {
-        internal Homecoming live;
-        void OnGUI(){if(live!=null&&Event.current!=null)live.Hud21();}
     }
 
     public sealed partial class Homecoming
@@ -355,7 +345,6 @@ namespace Amherst
         partial void DriveStart21();partial void DriveTick21(float dt);partial void DriveLate21(float dt);partial void DriveReset21();partial void DriveDispose21();
         partial void TrackStart21();partial void TrackTick21(float dt);partial void TrackLate21(float dt);partial void TrackReset21();partial void TrackDispose21();
         partial void EventStart21();partial void EventTick21(float dt);partial void EventLate21(float dt);partial void EventReset21();partial void EventDispose21();
-        partial void EventHud21();               // every OnGUI event
         partial void Lend21Cars(int body,Vector2 map,float bearing);
         partial void GiveBack21Cars(Vector2 map,float bearing);
         // done: moved while rolling. Else (standing, or far away) PutBack21 parks the car there.
@@ -437,7 +426,6 @@ namespace Amherst
             if(!down21[2])try{TrackLate21(dt);}catch(Exception e){Fault21(2,e);}
             if(!down21[3])try{EventLate21(dt);}catch(Exception e){Fault21(3,e);}
         }
-        internal void Hud21(){if(!down21[3])try{EventHud21();}catch(ExitGUIException){throw;}catch(Exception e){Fault21(3,e);}}
         internal void End21(){
             try{EventDispose21();}catch(Exception e){Debug.LogException(e);}
             try{TrackDispose21();}catch(Exception e){Debug.LogException(e);}

@@ -36,10 +36,8 @@ namespace Amherst
             }
             return line21;
         }
-        internal bool Showing21=>event21!=null&&!down21[3]&&(event21.Now!=Rally21Event.State.Idle||event21.Fade>0);
         // A crash or a hole during a run ends beside the track, not on the nearest road.
         bool Recover21()=>event21!=null&&!down21[3]&&event21.Rescue();
-        partial void EventHud21(){if(event21!=null)event21.Hud.Draw();}
 
         // ---- hooks in older files
         void Pedals21(ref float gas,ref float turn){if(event21!=null)event21.Pedals(ref gas,ref turn);}
@@ -168,7 +166,7 @@ namespace Amherst
         float savedHour;int savedWeather,skyBack;bool weatherHeld;
 
         // ---- drawing and sound
-        Mesh cube;Material orange,white,blue,red,green;
+        GameObject lampRoot;readonly MeshRenderer[] lampFaces=new MeshRenderer[3];Mesh cube;Material white,red,green;
         AudioSource voice;AudioClip beep,go,chime;
         public readonly System.Diagnostics.Stopwatch Cost=new System.Diagnostics.Stopwatch();
         public double CostSum,CostMost;public int CostFrames;
@@ -192,7 +190,7 @@ namespace Amherst
             Save();
             Hud.Drop();
             foreach(var ghost in Ghosts)ghost.Drop();
-            Drop(orange);Drop(white);Drop(blue);Drop(red);Drop(green);
+            Drop(lampRoot);Drop(white);Drop(red);Drop(green);
             if(cube)Object.Destroy(cube);
             if(voice)Object.Destroy(voice);
             Drop(beep);Drop(go);Drop(chime);
@@ -229,12 +227,10 @@ namespace Amherst
 
         public void Late(float dt){
             Cost.Restart();
-            if(!g.Clean21){
-                Arches();
-                if(Now==State.Run&&Stage>=0){
-                    Ghosts[Stage].Draw(g,Rally21.Clock);
-                }
-            }
+            Lights();
+            if(Now==State.Run&&Stage>=0&&!g.Clean21)Ghosts[Stage].Draw(g,Rally21.Clock);
+            foreach(var ghost in Ghosts)ghost?.Rest();
+            Hud.Sync();
             Cost.Stop();
             double all=frameCost+Cost.Elapsed.TotalMilliseconds;
             if(dt>0){CostSum+=all;CostFrames++;if(Now==State.Run&&all>CostMost)CostMost=all;}
@@ -609,44 +605,17 @@ namespace Amherst
         public string IconName(int i)=>iconNames[i];
 
         // ------------------------------------------------------------ gates on the ground
-        void Arches(){
-            // The arches at start and finish are the track's (Rally21Dress.cs); these stand in if that part is down.
-            var p=g.Player21;
-            bool live=Now==State.Count||Now==State.Run,bare=!g.Up21(2);
-            if(!live&&!bare)return;
-            foreach(var s in Rally21.Stages){
-                if(live&&s.index!=Stage)continue;
-                if(bare)Arch(s,s.start,p,0);
-                if(!live)continue;
-                if(bare){for(int k=0;k<2;k++)Arch(s,s.splits[k],p,Gate>k?2:1);Arch(s,s.finish,p,3);}
-                Lights(s);
+        // Three lamps under the beam of the start arch (Rally21Dress.cs): red one by one, green for the first seconds.
+        void Lights(){
+            bool on=Stage>=0&&(Now==State.Count||Now==State.Run&&Rally21.Clock<=3);
+            if(!on){if(lampRoot&&lampRoot.activeSelf)lampRoot.SetActive(false);return;}
+            Looks();
+            if(!lampRoot.activeSelf){
+                var s=Rally21.Stages[Stage];
+                lampRoot.transform.SetPositionAndRotation(g.GroundPoint(s.Point(s.start)),Quaternion.Euler(0,s.Bearing(s.start)*Mathf.Rad2Deg,0));
+                lampRoot.SetActive(true);
             }
-        }
-        // kind: 0 start, 1 split to come, 2 split passed, 3 finish
-        void Arch(Rally21Stage s,float along,Vector2 player,int kind){
-            var map=s.Point(along);
-            float size=Mathf.Clamp01((260-(map-player).magnitude)/60);      // grows in, does not appear
-            if(size<=0)return;
-            var at=g.GroundPoint(map);
-            if(!Valley.Visible(at+Vector3.up*2,8))return;
-            Looks();
-            var turn=Quaternion.Euler(0,s.Bearing(along)*Mathf.Rad2Deg,0);
-            var glow=kind==0?orange:kind==1?blue:kind==2?green:white;
-            float half=Mathf.Max(s.half,3)+.6f;
-            Box(glow,at+turn*new Vector3(-half,1.9f*size,0),turn,new Vector3(.18f,3.8f,.18f)*size);
-            Box(glow,at+turn*new Vector3(half,1.9f*size,0),turn,new Vector3(.18f,3.8f,.18f)*size);
-            Box(glow,at+turn*new Vector3(0,3.75f*size,0),turn,new Vector3((half*2+.18f)*size,(kind==0||kind==3?.6f:.22f)*size,.14f*size));
-        }
-        // Three lamps under the beam of the start arch: red one by one, green for the first seconds.
-        void Lights(Rally21Stage s){
-            if(Now==State.Run&&Rally21.Clock>3)return;
-            Looks();
-            var at=g.GroundPoint(s.Point(s.start));var turn=Quaternion.Euler(0,s.Bearing(s.start)*Mathf.Rad2Deg,0);
-            for(int i=0;i<3;i++)Box(Now==State.Run?green:i<lamps?red:white,at+turn*new Vector3(i*.7f-.7f,3.3f,0),turn,new Vector3(.42f,.42f,.12f));
-        }
-        void Box(Material m,Vector3 at,Quaternion turn,Vector3 size){
-            if(!m||!cube)return;
-            Graphics.RenderMesh(new RenderParams(m){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},cube,0,Matrix4x4.TRS(at,turn,size));
+            for(int i=0;i<3;i++)lampFaces[i].sharedMaterial=Now==State.Run?green:i<lamps?red:white;
         }
         void Looks(){
             if(cube)return;
@@ -660,8 +629,15 @@ namespace Amherst
                 t[o]=i;t[o+1]=i+1;t[o+2]=i+2;t[o+3]=i;t[o+4]=i+2;t[o+5]=i+3;
             }
             cube.vertices=v;cube.triangles=t;cube.RecalculateNormals();cube.RecalculateBounds();
-            orange=Glow(Orange,30);white=Glow(new Color(.9f,.9f,.85f),12);blue=Glow(new Color(.2f,.5f,1),30);
+            white=Glow(new Color(.9f,.9f,.85f),12);
             red=Glow(new Color(1,.1f,.05f),90);green=Glow(new Color(.15f,.9f,.3f),60);
+            lampRoot=new GameObject("Rally start lamps");lampRoot.SetActive(false);
+            for(int i=0;i<3;i++){
+                var lamp=new GameObject("Lamp "+(i+1));
+                lamp.transform.SetParent(lampRoot.transform,false);
+                lamp.transform.localPosition=new Vector3(i*.7f-.7f,3.3f,0);lamp.transform.localScale=new Vector3(.42f,.42f,.12f);
+                lamp.AddComponent<MeshFilter>().sharedMesh=cube;lampFaces[i]=lamp.AddComponent<MeshRenderer>();
+            }
         }
         static Material Glow(Color c,float nits){
             var m=Valley.NewMaterial("LitEmissive");

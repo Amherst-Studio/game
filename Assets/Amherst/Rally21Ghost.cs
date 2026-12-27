@@ -23,7 +23,10 @@ namespace Amherst
 
         Run taping=new Run(),best=new Run();
         Material see;
-        Mesh shell,tyre;
+        GameObject car;
+        readonly Transform[] wheels=new Transform[4];
+        MeshFilter shell;MeshRenderer paint;
+        int drawnAt=-1;
         int shown=int.MinValue;
         Vector4 axles;
         public int Recorded=>taping.count;
@@ -51,34 +54,53 @@ namespace Amherst
             var at=Vector3.LerpUnclamped(a.at,b.at,f);
             // Not over the player's own car, and gone softly at the end.
             float seen=Mathf.Clamp01((new Vector2(at.x-game.Player21.x,at.z+game.Player21.y).magnitude-3)/7)*Mathf.Clamp01((best.count-1-time*Rate)/Rate);
-            if(seen<=0||!Valley.Visible(at,8))return;
+            if(seen<=0)return;
             if(!see){
                 see=Valley.NewMaterial("LitTransparent");
                 if(!see)return;
             }
             see.SetColor("_BaseColor",new Color(.62f,.82f,1,.34f*seen));
             int body=best.body<0?0:Rally21.Shown(best.body);     // the player's own coupe and GT: a sedan stands in
+            if(!car)Build();
             if(body!=shown){
                 shown=body;
-                shell=game.Side15Town.Street13Shell(body);
-                game.Side15Town.Rival18(body,out _,out tyre);
+                var mesh=game.Side15Town.Street13Shell(body);
+                game.Side15Town.Rival18(body,out _,out var tyre);
                 axles=game.Side15Town.Axles18(body);
-            }
-            var pose=Matrix4x4.TRS(at,Quaternion.Slerp(a.turn,b.turn,f),Vector3.one);
-            var look=new RenderParams(see){receiveShadows=false,shadowCastingMode=ShadowCastingMode.Off};
-            if(shell)for(int part=0;part<shell.subMeshCount;part++)Graphics.RenderMesh(look,shell,part,pose);
-            if(tyre){
-                float steer=Mathf.Lerp(a.steer,b.steer,f),spin=Mathf.LerpAngle(a.spin,b.spin,f);
-                var roll=Quaternion.AngleAxis(spin,Vector3.right);
+                shell.sharedMesh=mesh;
+                var coats=new Material[mesh?mesh.subMeshCount:0];
+                Array.Fill(coats,see);paint.sharedMaterials=coats;
                 for(int w=0;w<4;w++){
-                    bool right=w%2==0;
-                    float z=w<2?axles.z:axles.w;
-                    var turn=(z>0?Quaternion.Euler(0,steer,0):Quaternion.identity)*roll;
-                    if(!right)turn*=Quaternion.Euler(0,180,0);
-                    Graphics.RenderMesh(look,tyre,0,pose*Matrix4x4.TRS(new Vector3(right?axles.y:-axles.y,axles.x,z),turn,Vector3.one));
+                    wheels[w].GetComponent<MeshFilter>().sharedMesh=tyre;
+                    wheels[w].localPosition=new Vector3(w%2==0?axles.y:-axles.y,axles.x,w<2?axles.z:axles.w);
                 }
             }
+            car.transform.SetPositionAndRotation(at,Quaternion.Slerp(a.turn,b.turn,f));
+            float steer=Mathf.Lerp(a.steer,b.steer,f),spin=Mathf.LerpAngle(a.spin,b.spin,f);
+            var roll=Quaternion.AngleAxis(spin,Vector3.right);
+            for(int w=0;w<4;w++){
+                var turn=((w<2?axles.z:axles.w)>0?Quaternion.Euler(0,steer,0):Quaternion.identity)*roll;
+                wheels[w].localRotation=w%2==0?turn:turn*Quaternion.Euler(0,180,0);
+            }
+            if(!car.activeSelf)car.SetActive(true);
+            drawnAt=Time.frameCount;
             Drawn++;
+        }
+
+        // Hidden again in every frame that did not ask for it.
+        public void Rest(){if(car&&car.activeSelf&&drawnAt!=Time.frameCount)car.SetActive(false);}
+        void Build(){
+            car=new GameObject("Rally ghost");car.SetActive(false);
+            shell=car.AddComponent<MeshFilter>();paint=Coat(car);
+            for(int w=0;w<4;w++){
+                var wheel=new GameObject("Wheel");wheels[w]=wheel.transform;wheels[w].SetParent(car.transform,false);
+                wheel.AddComponent<MeshFilter>();Coat(wheel).sharedMaterial=see;
+            }
+        }
+        static MeshRenderer Coat(GameObject on){
+            var look=on.AddComponent<MeshRenderer>();
+            look.receiveShadows=false;look.shadowCastingMode=ShadowCastingMode.Off;
+            return look;
         }
 
         public string Pack(){
@@ -112,6 +134,6 @@ namespace Amherst
             }catch(Exception e){Debug.LogWarning("AMHERST rally ghost unreadable: "+e.Message);}
         }
 
-        public void Drop(){if(see)Object.Destroy(see);see=null;}
+        public void Drop(){if(see)Object.Destroy(see);if(car)Object.Destroy(car);see=null;car=null;shown=int.MinValue;}
     }
 }

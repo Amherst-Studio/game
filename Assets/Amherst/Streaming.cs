@@ -327,10 +327,8 @@ namespace Amherst {
                 var collider=item.surface.AddComponent<MeshCollider>();
                 collider.cookingOptions=U2Options;
                 collider.sharedMesh=item.mesh;
-                if(!Valley.Off("groundfilter")){
-                    if(!groundFiltered){groundFiltered=true;Physics.ContactModifyEvent+=GroundFilter;}
-                    collider.hasModifiableContacts=true;groundIds.Add(collider.GetEntityId());
-                }
+                if(!groundFiltered){groundFiltered=true;Physics.ContactModifyEvent+=GroundFilter;}
+                collider.hasModifiableContacts=true;groundIds.Add(collider.GetEntityId());
                 if(!item.deck){item.owner.contact=collider;StreamEvents|=16;}
                 Load13.End(item.deck?Load13.ColliderDeck:Load13.ColliderGround,start);
                 u2Pending.RemoveAt(i);

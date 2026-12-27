@@ -14,6 +14,7 @@ namespace Amherst
             public Vector3 at;public Quaternion turn;
             public Mesh mesh;                           // only for kind Single
             public float broken=-1;public Vector3 push;
+            public Transform body;
         }
         internal struct Car { public Vector2 map;public Matrix4x4 pose;public int type,paint; }
 
@@ -385,13 +386,11 @@ namespace Amherst
         Rally21Props rally21Props;
         Material rally21Paint;
         Texture2D rally21Ink;
-        Matrix4x4[][] rally21Poses;
-        int[] rally21Count;
+        GameObject[] rally21Roots;          // what stands along each stage
         readonly List<Rally21Props.Item> rally21Down=new List<Rally21Props.Item>(64);
         int rally21Ran=-1;
         float rally21Mend;
-        // Full size up to Near, gone at Far: nothing appears at once.
-        const float Rally21Near=480,Rally21Far=620;
+        const float Rally21Far=620;         // from here on a stage stands there whole
 
         partial void TrackStart21(){
             rally21Props=Rally21Props.For(data);
@@ -405,15 +404,24 @@ namespace Amherst
                 rally21Paint.SetTexture("_BaseMap",rally21Ink);rally21Paint.SetColor("_BaseColor",Color.white);
                 rally21Paint.SetFloat("_Smoothness",.12f);
             }
-            rally21Poses=new Matrix4x4[Rally21Props.Kinds][];
-            rally21Count=new int[Rally21Props.Kinds];
-            var total=new int[Rally21Props.Kinds];
-            foreach(var item in rally21Props.items)if(item.kind<Rally21Props.Kinds)total[item.kind]++;
-            for(int k=0;k<total.Length;k++)rally21Poses[k]=new Matrix4x4[Mathf.Max(1,Mathf.Min(1023,total[k]))];
+            rally21Roots=new GameObject[Rally21.Stages.Length];
+            foreach(var stage in Rally21.Stages){
+                var root=rally21Roots[stage.index]=new GameObject("Rally "+stage.name);
+                root.SetActive(false);root.transform.SetParent(town.transform,false);
+            }
+            foreach(var item in rally21Props.items){
+                var thing=new GameObject("Rally prop");
+                item.body=thing.transform;item.body.SetParent(rally21Roots[item.stage].transform,false);
+                item.body.SetPositionAndRotation(item.at,item.turn);
+                thing.AddComponent<MeshFilter>().sharedMesh=item.kind==Rally21Props.Single?item.mesh:rally21Props.shapes[item.kind];
+                thing.AddComponent<MeshRenderer>().sharedMaterial=rally21Paint;
+            }
             rally21Ran=-1;rally21Down.Clear();
             foreach(var item in rally21Props.items)item.broken=-1;
         }
         partial void TrackDispose21(){
+            if(rally21Roots!=null)foreach(var root in rally21Roots)if(root)Destroy(root);
+            rally21Roots=null;
             if(rally21Paint!=null)Destroy(rally21Paint);
             if(rally21Ink!=null)Destroy(rally21Ink);
             rally21Paint=null;rally21Ink=null;rally21Props=null;rally21Down.Clear();
@@ -425,7 +433,7 @@ namespace Amherst
                 if(rally21Ran>=0){Rally21Mend(true);Rally21Sweep();}
             }
             if((rally21Mend-=dt)<=0){rally21Mend=1;Rally21Mend(false);}
-            for(int i=0;i<rally21Down.Count;i++){var item=rally21Down[i];if(item.broken<1)item.broken=Mathf.Min(1,item.broken+dt*2.5f);}
+            for(int i=0;i<rally21Down.Count;i++){var item=rally21Down[i];if(item.broken<1){item.broken=Mathf.Min(1,item.broken+dt*2.5f);Rally21Fall(item);}}
             if(walking||!motoring||Mathf.Abs(speed)<1)return;
             // The car as a line of 3.2 m; small things round it give way.
             Vector2 way=WorldData.Direction(heading),front=player+way*1.6f,back=player-way*1.6f;
@@ -460,43 +468,26 @@ namespace Amherst
             for(int i=rally21Down.Count-1;i>=0;i--){
                 var item=rally21Down[i];
                 if(!all&&(item.a-player).sqrMagnitude<Rally21Far*Rally21Far)continue;
-                item.broken=-1;rally21Down.RemoveAt(i);
+                item.broken=-1;Rally21Fall(item);rally21Down.RemoveAt(i);
             }
         }
+        // Knocked flat, away from the car; or standing.
+        static void Rally21Fall(Rally21Props.Item item){
+            float fall=Mathf.Max(0,item.broken);
+            bool bale=item.kind==Rally21Props.Bale;
+            var axis=Vector3.Cross(Vector3.up,item.push.sqrMagnitude>.001f?item.push:Vector3.forward).normalized;
+            item.body.SetPositionAndRotation(item.at+(fall>0?item.push*(fall*(bale?1.6f:.8f))+Vector3.up*(.08f*fall):Vector3.zero),
+                Quaternion.AngleAxis((bale?35:82)*fall*fall,axis)*item.turn);
+        }
+        // A stage stands there while the eye is near it.
         partial void TrackLate21(float dt){
-            if(rally21Props==null||rally21Paint==null||lens==null)return;
+            if(rally21Roots==null||lens==null)return;
             Vector3 eye=lens.transform.position;
             Vector2 seen=new Vector2(eye.x,-eye.z);
-            var args=new RenderParams(rally21Paint){receiveShadows=true,shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.On};
-            System.Array.Clear(rally21Count,0,rally21Count.Length);
-            var stages=Rally21.Stages;
-            bool any=false;
-            for(int s=0;s<stages.Length;s++){
-                var b=stages[s];
-                if(seen.x>b.low.x-Rally21Far&&seen.y>b.low.y-Rally21Far&&seen.x<b.high.x+Rally21Far&&seen.y<b.high.y+Rally21Far){any=true;break;}
+            foreach(var stage in Rally21.Stages){
+                bool near=seen.x>stage.low.x-Rally21Far&&seen.y>stage.low.y-Rally21Far&&seen.x<stage.high.x+Rally21Far&&seen.y<stage.high.y+Rally21Far;
+                if(rally21Roots[stage.index].activeSelf!=near)rally21Roots[stage.index].SetActive(near);
             }
-            if(!any)return;
-            var items=rally21Props.items;
-            for(int i=0;i<items.Count;i++){
-                var item=items[i];
-                float x=item.at.x-eye.x,z=item.at.z-eye.z,away=x*x+z*z;
-                if(away>Rally21Far*Rally21Far)continue;
-                float size=away<Rally21Near*Rally21Near?1:(Rally21Far-Mathf.Sqrt(away))/(Rally21Far-Rally21Near);
-                Vector3 at=item.at;Quaternion turn=item.turn;
-                if(item.broken>0){
-                    // Knocked flat, away from the car.
-                    float fall=item.broken;
-                    Vector3 axis=Vector3.Cross(Vector3.up,item.push.sqrMagnitude>.001f?item.push:Vector3.forward);
-                    turn=Quaternion.AngleAxis((item.kind==Rally21Props.Bale?35:82)*fall*fall,axis.normalized)*turn;
-                    at+=item.push*(fall*(item.kind==Rally21Props.Bale?1.6f:.8f))+Vector3.up*(.08f*fall);
-                }
-                var pose=Matrix4x4.TRS(at,turn,new Vector3(size,size,size));
-                if(item.kind==Rally21Props.Single){Graphics.RenderMesh(args,item.mesh,0,pose);continue;}
-                var into=rally21Poses[item.kind];
-                if(rally21Count[item.kind]<into.Length)into[rally21Count[item.kind]++]=pose;
-            }
-            for(int k=0;k<Rally21Props.Kinds;k++)
-                if(rally21Count[k]>0)Graphics.RenderMeshInstanced(args,rally21Props.shapes[k],0,rally21Poses[k],rally21Count[k]);
         }
     }
 }
