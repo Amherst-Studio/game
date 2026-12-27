@@ -276,7 +276,7 @@ namespace Amherst
         // Leave a few places free at the end of 'to': the player's car follows in Move10Gather.
         // Solid8Cars copies source, walk, circle, c, axis, hx, hz, r, y0 and y1 for the car colliders.
         int Factions28Shapes(Vector2 p,float reach,Solid8Shape[] to,int n){
-            if(!factions28YardBuilt||factions28YardBroken)return n;
+            if(!factions28YardBuilt||factions28YardBroken||Valley.Failed("factions28"))return n;
             for(int y=0;y<2;y++){
                 float far=reach+40;
                 if((p-Factions28Page.Centre[y]).sqrMagnitude>far*far)continue;
@@ -293,7 +293,7 @@ namespace Amherst
         }
         // Solid for a member: inside a thing of the yard, with a body's width. Works without loaded streets.
         bool Factions28Bars(Vector2 to,int yard){
-            if(!factions28YardBuilt||factions28YardBroken||(uint)yard>1)return false;
+            if(!factions28YardBuilt||factions28YardBroken||(uint)yard>1||Valley.Failed("factions28"))return false;
             var own=factions28Fixed[yard];
             for(int i=0;i<own.Length;i++)if(own[i].Distance(to,out _)<own[i].walk)return true;
             if(yard==1&&factions28BikeState>=0)

@@ -59,6 +59,8 @@ namespace Amherst
         void Factions28HudReset(){                                             // any teleport
             factions28Said=null;factions28SaidBy=-1;factions28DownFrom=-1;
             Factions28HudHide();
+            // A fault resets this page and then nothing is drawn again: take the yards' things away with it.
+            if(Valley.Failed("factions28"))Factions28YardHide();
         }
         void Factions28HudHide(){
             factions28Offering=false;
