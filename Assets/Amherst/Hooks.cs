@@ -17,39 +17,37 @@ namespace Amherst
     {
         // ---------------------------------------------------------------
         // Lifecycle, one set per system. Order of dispatch is always
-        // light, night, folk, traffic, carfeel, audio, kerbside, roadwear,
-        // nature, play, errands.
+        // light, night, folk, traffic, carfeel, audio, kerbside,
+        // nature, play, errands, missions.
         // ---------------------------------------------------------------
         // Start: once, after the town, car, travelers and sound exist and the player is placed. Log your "ready" line here.
         partial void LightStart();partial void NightStart();partial void FolkStart();partial void TrafficStart();
-        partial void CarFeelStart();partial void AudioStart();partial void KerbsideStart();partial void RoadwearStart();
-        partial void NatureStart();partial void PlayStart();partial void ErrandsStart();
+        partial void CarFeelStart();partial void AudioStart();partial void KerbsideStart();
+        partial void PlayStart();partial void ErrandsStart();
         // Tick: every playing frame (never while paused), after the player and traffic moved, before the camera is posed.
-        partial void LightTick(float dt);partial void NightTick(float dt);partial void FolkTick(float dt);partial void TrafficTick(float dt);
-        partial void CarFeelTick(float dt);partial void AudioTick(float dt);partial void KerbsideTick(float dt);partial void RoadwearTick(float dt);
-        partial void NatureTick(float dt);partial void PlayTick(float dt);partial void ErrandsTick(float dt);
+        partial void LightTick(float dt);partial void FolkTick(float dt);partial void TrafficTick(float dt);
+        partial void CarFeelTick(float dt);
+        partial void PlayTick(float dt);partial void ErrandsTick(float dt);
         // Late: every frame, also while paused (dt is then 0), after the camera pose is final and the blackboard is complete.
         // Submit Graphics.RenderMeshInstanced batches and update audio here.
         partial void LightLate(float dt);partial void NightLate(float dt);partial void FolkLate(float dt);partial void TrafficLate(float dt);
-        partial void CarFeelLate(float dt);partial void AudioLate(float dt);partial void KerbsideLate(float dt);partial void RoadwearLate(float dt);
-        partial void NatureLate(float dt);partial void PlayLate(float dt);partial void ErrandsLate(float dt);
+        partial void CarFeelLate(float dt);partial void AudioLate(float dt);partial void KerbsideLate(float dt);
+        partial void PlayLate(float dt);
         // Reset: the player was teleported (map jump, recover, load, harness). Drop anything tied to the old place.
         partial void LightReset();partial void NightReset();partial void FolkReset();partial void TrafficReset();
-        partial void CarFeelReset();partial void AudioReset();partial void KerbsideReset();partial void RoadwearReset();
-        partial void NatureReset();partial void PlayReset();partial void ErrandsReset();
+        partial void CarFeelReset();partial void AudioReset();
+        partial void PlayReset();partial void ErrandsReset();
         // Dispose: OnDestroy. Destroy meshes, materials, textures, buffers and GameObjects you created.
         partial void LightDispose();partial void NightDispose();partial void FolkDispose();partial void TrafficDispose();
-        partial void CarFeelDispose();partial void AudioDispose();partial void KerbsideDispose();partial void RoadwearDispose();
-        partial void NatureDispose();partial void PlayDispose();partial void ErrandsDispose();
+        partial void CarFeelDispose();partial void AudioDispose();partial void KerbsideDispose();
+        partial void PlayDispose();partial void ErrandsDispose();
         // Save: whenever the game saves (every 12 s, on quit, on focus loss).
-        partial void LightSave(Valley.Store store);partial void NightSave(Valley.Store store);partial void FolkSave(Valley.Store store);
-        partial void TrafficSave(Valley.Store store);partial void CarFeelSave(Valley.Store store);partial void AudioSave(Valley.Store store);
-        partial void KerbsideSave(Valley.Store store);partial void RoadwearSave(Valley.Store store);partial void NatureSave(Valley.Store store);
+        partial void LightSave(Valley.Store store);
+        partial void CarFeelSave(Valley.Store store);
         partial void PlaySave(Valley.Store store);partial void ErrandsSave(Valley.Store store);
         // Load: once, right after your Start. The store is empty on a first run.
-        partial void LightLoad(Valley.Store store);partial void NightLoad(Valley.Store store);partial void FolkLoad(Valley.Store store);
-        partial void TrafficLoad(Valley.Store store);partial void CarFeelLoad(Valley.Store store);partial void AudioLoad(Valley.Store store);
-        partial void KerbsideLoad(Valley.Store store);partial void RoadwearLoad(Valley.Store store);partial void NatureLoad(Valley.Store store);
+        partial void LightLoad(Valley.Store store);
+        partial void CarFeelLoad(Valley.Store store);
         partial void PlayLoad(Valley.Store store);partial void ErrandsLoad(Valley.Store store);
 
         // ---------------------------------------------------------------
@@ -57,27 +55,17 @@ namespace Amherst
         // CellAttached is replayed for every resident cell right after Start.
         // cell.tile.pixels and the walk field are valid until CellRetired returns.
         // ---------------------------------------------------------------
-        partial void NightCellAttached(in Valley.Cell cell);partial void NightCellRetired(in Valley.Cell cell);
         partial void FolkCellAttached(in Valley.Cell cell);partial void FolkCellRetired(in Valley.Cell cell);
-        partial void TrafficCellAttached(in Valley.Cell cell);partial void TrafficCellRetired(in Valley.Cell cell);
         partial void KerbsideCellAttached(in Valley.Cell cell);partial void KerbsideCellRetired(in Valley.Cell cell);
-        partial void RoadwearCellAttached(in Valley.Cell cell);partial void RoadwearCellRetired(in Valley.Cell cell);
-        partial void NatureCellAttached(in Valley.Cell cell);partial void NatureCellRetired(in Valley.Cell cell);
-        partial void ErrandsCellAttached(in Valley.Cell cell);partial void ErrandsCellRetired(in Valley.Cell cell);
 
         // ---------------------------------------------------------------
-        // Lighting (Lighting.cs). These three may run before LightStart.
+        // Lighting (Lighting.cs). Both may run before LightStart.
         // ---------------------------------------------------------------
         // End of SetLighting, before the first preset: the camera "lens", the "sun" and the global Volume exist. The town does not yet.
         partial void LightRig();
         // First statement of LightingPreset. Set handled=true to replace the whole two-pose preset (sun, sky, exposure, fog, grading).
         // You must then call town.Sky(...) yourself when town!=null, and own Valley.Hour/Night/Dusk/SunDir (Valley.ClockOwned=true).
         partial void LightPreset(ref bool handled);
-        // Last statement of LightingPreset when the original body ran: adjust what it set (for example rotate the sun).
-        partial void LightApplied();
-        // After every lighting change, whoever applied it. Lamps, lit windows and leaf tints refresh here.
-        partial void NightLighting();
-        partial void NatureLighting();
 
         // ---------------------------------------------------------------
         // Input (Homecoming.Update, the one place the controls are read).
@@ -88,9 +76,6 @@ namespace Amherst
         partial void PlayInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run);
         // Runs after PlayInput: errands may lock or script the controls.
         partial void ErrandsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run);
-        // Augment Tap(key) / Held(key) for every existing key binding (gamepad buttons, rebinding). Only ever turn the flag on.
-        partial void PlayTap(Key key,ref bool pressed);
-        partial void PlayHeld(Key key,ref bool held);
 
         // ---------------------------------------------------------------
         // Driving (Handling.Motor, 100 Hz while the chassis simulates).
@@ -99,19 +84,15 @@ namespace Amherst
         partial void CarFeelTorque(float gas,float forwardSpeed,bool handbrake,ref float torque,ref float brake);
         // After Physics.Simulate, the bounds tests and the player pose update of one clear step.
         partial void CarFeelStep(float step);
-        // The car entered a building, bridge rail, deep water or a hook-reported obstacle. Unhandled, the game stops the car dead.
-        // To handle it, put the chassis somewhere legal (impact.safePosition/safeRotation), set its velocities, and set handled=true.
-        partial void CarFeelImpact(in Valley.Impact impact,ref bool handled);
-        // Told about every impact, handled or not.
+        // The car entered a building, bridge rail, deep water or a hook-reported obstacle. The game stops the car.
         partial void AudioImpact(in Valley.Impact impact);
         // Extra obstacles for the car: set blocked=true when a body centred at centre (map space, facing forward) overlaps yours.
         partial void TrafficDriveBlocked(Vector2 centre,Vector2 forward,float forwardSpeed,ref bool blocked);
-        partial void KerbsideDriveBlocked(Vector2 centre,Vector2 forward,float forwardSpeed,ref bool blocked);
         partial void FolkDriveBlocked(Vector2 centre,Vector2 forward,float forwardSpeed,ref bool blocked);
         // Extra obstacles on foot: the step from 'from' to 'to' (map space, .24 m body radius) is refused when blocked=true.
         partial void KerbsideWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);
         partial void FolkWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);
-        partial void ErrandsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);
+        partial void ErrandsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);     // without code: Move10.cs still names it
 
         // ---------------------------------------------------------------
         // Camera. Called right after Pose(dt) each playing frame with the pose the game chose.
@@ -126,7 +107,6 @@ namespace Amherst
         // Characters. The player's foot touched down. side: -1 left, +1 right. pace: 0 walk .. 1 run.
         // ---------------------------------------------------------------
         partial void AudioFootfall(int side,Vector3 position,Valley.Ground ground,float pace);
-        partial void NatureFootfall(int side,Vector3 position,Valley.Ground ground,float pace);
 
         // ---------------------------------------------------------------
         // The display and the menus (UI Toolkit, 1280x720 panel units W x H).
@@ -135,10 +115,10 @@ namespace Amherst
         partial void LightHud();partial void CarFeelHud();partial void PlayHud();partial void ErrandsHud();
         // Full-screen pages, opened by Screens.cs. Set page to the id of one; the game pauses, Esc returns to play.
         partial void PlayPage(int page);
-        // The twelfth system, after errands: the written activities (Missions13*.cs).
+        // The last system, after errands: the written activities (Missions13*.cs).
         partial void MissionsStart();partial void MissionsTick(float dt);partial void MissionsLate(float dt);partial void MissionsReset();partial void MissionsDispose();
-        partial void MissionsSave(Valley.Store store);partial void MissionsLoad(Valley.Store store);partial void MissionsInput(float dt,ref float gas,ref float turn,ref bool handbrake,ref bool run);
-        partial void MissionsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);partial void MissionsCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled);
+        partial void MissionsSave(Valley.Store store);partial void MissionsLoad(Valley.Store store);
+        partial void MissionsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);
         partial void MissionsHud();partial void MissionsPage(int page);
         // Inside PauseMenu(), after the three stock buttons. panel is the 788x594 dark card.
         partial void PlayPause(Rect panel);
@@ -179,11 +159,6 @@ namespace Amherst
         internal Neighborhood TownView=>town;
         // The game camera, the sun light. Free.
         internal Camera GameCamera=>lens;
-        internal Light SunLight=>sun;
-        // Surveyed ground height at a map point (bilinear, no allocation, about 60 ns).
-        internal float GroundHeight(Vector2 map)=>data.Height(map);
-        // World position on the bare ground, lifted by 'lift' metres. Same cost.
-        internal Vector3 GroundPoint(Vector2 map,float lift=0)=>data.World(map,lift);
         // World position on the surface a person stands on: bridge decks and raised sidewalks included.
         // Scans the cell's sidewalk triangles (tens of microseconds): use for a few points per frame, not for bulk placement.
         internal Vector3 StandingPoint(Vector2 map,float lift=0){
@@ -266,8 +241,6 @@ namespace Amherst
         }
         // Move the player (and the car) to a map point, facing 'bearing' radians. Streams the destination at once.
         internal void Teleport(Vector2 map,float bearing)=>Place(map,bearing);
-        // Open one of the extra pages (Valley.PagePlay.., Valley.PageErrands..) or return to play with 0.
-        internal void OpenPage(int index){page=Mathf.Clamp(index,0,15);}
         // Fix the camera at a world pose until ReleaseCamera. The simulation keeps running.
         internal void HoldCamera(Vector3 eye,Vector3 aim,float fov){
             if((aim-eye).sqrMagnitude<1e-6f)return;
@@ -462,14 +435,12 @@ namespace Amherst
                 try{
                     switch(i){
                         case Valley.Sys.Light:LightStart();LightLoad(extras);break;
-                        case Valley.Sys.Night:NightStart();NightLoad(extras);break;
-                        case Valley.Sys.Folk:FolkStart();FolkLoad(extras);break;
-                        case Valley.Sys.Traffic:TrafficStart();TrafficLoad(extras);break;
+                        case Valley.Sys.Night:NightStart();break;
+                        case Valley.Sys.Folk:FolkStart();break;
+                        case Valley.Sys.Traffic:TrafficStart();break;
                         case Valley.Sys.CarFeel:CarFeelStart();CarFeelLoad(extras);break;
-                        case Valley.Sys.Audio:AudioStart();AudioLoad(extras);break;
-                        case Valley.Sys.Kerbside:KerbsideStart();KerbsideLoad(extras);break;
-                        case Valley.Sys.Roadwear:RoadwearStart();RoadwearLoad(extras);break;
-                        case Valley.Sys.Nature:NatureStart();NatureLoad(extras);break;
+                        case Valley.Sys.Audio:AudioStart();break;
+                        case Valley.Sys.Kerbside:KerbsideStart();break;
                         case Valley.Sys.Play:PlayStart();PlayLoad(extras);break;
                         case Valley.Sys.Errands:ErrandsStart();ErrandsLoad(extras);break;
                         case Valley.Sys.Missions:MissionsStart();MissionsLoad(extras);break;
@@ -478,7 +449,7 @@ namespace Amherst
                 }catch(Exception e){Fault(i,e);}
             }
             int cells=town.ReplayCells();
-            LightingChanged(false);
+            LightingChanged();
             int running=0;
             for(int i=0;i<Valley.SystemCount;i++)if(On(i))running++;
             Debug.Log($"AMHERST valley ready: {running} systems, {cells} cells, quality {Valley.Quality:F2}, hour {Valley.Hour:F2}, weather {Valley.Weather}");if(Valley.Testing)Debug.Log(Kerb17.Line());
@@ -487,14 +458,9 @@ namespace Amherst
         void TickHooks(float dt){
             if(!valleyOn)return;
             long t13=Load13.Begin();if(On(Valley.Sys.Light))try{LightTick(dt);}catch(Exception e){Fault(Valley.Sys.Light,e);}Load13.End(Load13.SysTick+0,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Night))try{NightTick(dt);}catch(Exception e){Fault(Valley.Sys.Night,e);}Load13.End(Load13.SysTick+1,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Folk))try{FolkTick(dt);}catch(Exception e){Fault(Valley.Sys.Folk,e);}Load13.End(Load13.SysTick+2,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Traffic))try{TrafficTick(dt);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}Load13.End(Load13.SysTick+3,t13);
             t13=Load13.Begin();if(On(Valley.Sys.CarFeel))try{CarFeelTick(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}Load13.End(Load13.SysTick+4,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Audio))try{AudioTick(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}Load13.End(Load13.SysTick+5,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Kerbside))try{KerbsideTick(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.End(Load13.SysTick+6,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Roadwear))try{RoadwearTick(dt);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}Load13.End(Load13.SysTick+7,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Nature))try{NatureTick(dt);}catch(Exception e){Fault(Valley.Sys.Nature,e);}Load13.End(Load13.SysTick+8,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayTick(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysTick+9,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsTick(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysTick+10,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsTick(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysTick+11,t13);
@@ -517,10 +483,7 @@ namespace Amherst
             t13=Load13.Begin();if(On(Valley.Sys.CarFeel))try{CarFeelLate(dt);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}Load13.End(Load13.SysLate+4,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Audio))try{AudioLate(dt);}catch(Exception e){Fault(Valley.Sys.Audio,e);}Load13.End(Load13.SysLate+5,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Kerbside))try{KerbsideLate(dt);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}Load13.End(Load13.SysLate+6,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Roadwear))try{RoadwearLate(dt);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}Load13.End(Load13.SysLate+7,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Nature))try{NatureLate(dt);}catch(Exception e){Fault(Valley.Sys.Nature,e);}Load13.End(Load13.SysLate+8,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Play))try{PlayLate(dt);}catch(Exception e){Fault(Valley.Sys.Play,e);}Load13.End(Load13.SysLate+9,t13);
-            t13=Load13.Begin();if(On(Valley.Sys.Errands))try{ErrandsLate(dt);}catch(Exception e){Fault(Valley.Sys.Errands,e);}Load13.End(Load13.SysLate+10,t13);
             t13=Load13.Begin();if(On(Valley.Sys.Missions))try{MissionsLate(dt);}catch(Exception e){Fault(Valley.Sys.Missions,e);}Load13.End(Load13.SysLate+11,t13);
         }
         // Homecoming.Place, after the new position is streamed and posed.
@@ -534,9 +497,6 @@ namespace Amherst
             if(On(Valley.Sys.Traffic))try{TrafficReset();}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
             if(On(Valley.Sys.CarFeel))try{CarFeelReset();}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
             if(On(Valley.Sys.Audio))try{AudioReset();}catch(Exception e){Fault(Valley.Sys.Audio,e);}
-            if(On(Valley.Sys.Kerbside))try{KerbsideReset();}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
-            if(On(Valley.Sys.Roadwear))try{RoadwearReset();}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}
-            if(On(Valley.Sys.Nature))try{NatureReset();}catch(Exception e){Fault(Valley.Sys.Nature,e);}
             if(On(Valley.Sys.Play))try{PlayReset();}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsReset();}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(On(Valley.Sys.Missions))try{MissionsReset();}catch(Exception e){Fault(Valley.Sys.Missions,e);}
@@ -554,8 +514,6 @@ namespace Amherst
             if(started[Valley.Sys.CarFeel])try{CarFeelDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Audio])try{AudioDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Kerbside])try{KerbsideDispose();}catch(Exception e){Debug.LogException(e);}
-            if(started[Valley.Sys.Roadwear])try{RoadwearDispose();}catch(Exception e){Debug.LogException(e);}
-            if(started[Valley.Sys.Nature])try{NatureDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Play])try{PlayDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Errands])try{ErrandsDispose();}catch(Exception e){Debug.LogException(e);}
             if(started[Valley.Sys.Missions])try{MissionsDispose();}catch(Exception e){Debug.LogException(e);}
@@ -565,14 +523,7 @@ namespace Amherst
         void SaveHooks(){
             if(!valleyOn)return;
             if(On(Valley.Sys.Light))try{LightSave(extras);}catch(Exception e){Fault(Valley.Sys.Light,e);}
-            if(On(Valley.Sys.Night))try{NightSave(extras);}catch(Exception e){Fault(Valley.Sys.Night,e);}
-            if(On(Valley.Sys.Folk))try{FolkSave(extras);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            if(On(Valley.Sys.Traffic))try{TrafficSave(extras);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
             if(On(Valley.Sys.CarFeel))try{CarFeelSave(extras);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
-            if(On(Valley.Sys.Audio))try{AudioSave(extras);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
-            if(On(Valley.Sys.Kerbside))try{KerbsideSave(extras);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
-            if(On(Valley.Sys.Roadwear))try{RoadwearSave(extras);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}
-            if(On(Valley.Sys.Nature))try{NatureSave(extras);}catch(Exception e){Fault(Valley.Sys.Nature,e);}
             if(On(Valley.Sys.Play))try{PlaySave(extras);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsSave(extras);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(On(Valley.Sys.Missions))try{MissionsSave(extras);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
@@ -582,23 +533,13 @@ namespace Amherst
         // Called by Neighborhood when a cell is attached or about to be retired.
         internal void CellAttachedHooks(in Valley.Cell cell){
             if(!valleyOn)return;
-            if(On(Valley.Sys.Night))try{NightCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Night,e);}
             if(On(Valley.Sys.Folk))try{FolkCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            if(On(Valley.Sys.Traffic))try{TrafficCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
             if(On(Valley.Sys.Kerbside))try{KerbsideCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
-            if(On(Valley.Sys.Roadwear))try{RoadwearCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}
-            if(On(Valley.Sys.Nature))try{NatureCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Nature,e);}
-            if(On(Valley.Sys.Errands))try{ErrandsCellAttached(in cell);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
         }
         internal void CellRetiredHooks(in Valley.Cell cell){
             if(!valleyOn)return;
-            if(On(Valley.Sys.Night))try{NightCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Night,e);}
             if(On(Valley.Sys.Folk))try{FolkCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            if(On(Valley.Sys.Traffic))try{TrafficCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
             if(On(Valley.Sys.Kerbside))try{KerbsideCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
-            if(On(Valley.Sys.Roadwear))try{RoadwearCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Roadwear,e);}
-            if(On(Valley.Sys.Nature))try{NatureCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Nature,e);}
-            if(On(Valley.Sys.Errands))try{ErrandsCellRetired(in cell);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
         }
 
         // ---- lighting ----
@@ -610,16 +551,13 @@ namespace Amherst
             if(Valley.Failed(Valley.Sys.Light))return false;
             bool handled=false;
             try{LightPreset(ref handled);}catch(Exception e){Fault(Valley.Sys.Light,e);handled=false;}
-            if(handled)LightingChanged(false);
+            if(handled)LightingChanged();
             return handled;
         }
-        void PresetHooks(){LightingChanged(true);}
-        void LightingChanged(bool original){
+        void PresetHooks(){LightingChanged();}
+        void LightingChanged(){
             Valley.LightingSerial++;
-            if(original&&On(Valley.Sys.Light))try{LightApplied();}catch(Exception e){Fault(Valley.Sys.Light,e);}
             if(!valleyOn)return;
-            if(On(Valley.Sys.Night))try{NightLighting();}catch(Exception e){Fault(Valley.Sys.Night,e);}
-            if(On(Valley.Sys.Nature))try{NatureLighting();}catch(Exception e){Fault(Valley.Sys.Nature,e);}
         }
 
         // ---- input ----
@@ -628,19 +566,16 @@ namespace Amherst
             if(!valleyOn)return;
             if(On(Valley.Sys.Play))try{PlayInput(dt,ref gas,ref turn,ref handbrakeInput,ref runInput);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsInput(dt,ref gas,ref turn,ref handbrakeInput,ref runInput);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
-            if(On(Valley.Sys.Missions))try{MissionsInput(dt,ref gas,ref turn,ref handbrakeInput,ref runInput);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
             gas=float.IsNaN(gas)?0:Mathf.Clamp(gas,-1,1);turn=float.IsNaN(turn)?0:Mathf.Clamp(turn,-1,1);
         }
         bool ExtraTap(Key key){
             if(!valleyOn||testing&&!Pad16.Testing)return false;
             bool pressed=PadKey(key,false);      // the pad is not part of play: it works with play off
-            if(On(Valley.Sys.Play))try{PlayTap(key,ref pressed);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return pressed;
         }
         bool ExtraHeld(Key key){
             if(!valleyOn||testing&&!Pad16.Testing)return false;
             bool held=PadKey(key,true);
-            if(On(Valley.Sys.Play))try{PlayHeld(key,ref held);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             return held;
         }
         static bool PadKey(Key key,bool held){
@@ -665,17 +600,8 @@ namespace Amherst
             if(!valleyOn||!On(Valley.Sys.CarFeel))return;
             try{CarFeelStep(Step);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
         }
-        bool DriveBarred(Vector2 centre,float nose,float forwardSpeed){
-            if(!valleyOn)return false;
-            bool blocked=false;
-            var forward=Direction(nose);
-            if(On(Valley.Sys.Traffic))try{TrafficDriveBlocked(centre,forward,forwardSpeed,ref blocked);}catch(Exception e){Fault(Valley.Sys.Traffic,e);}
-            if(!blocked&&On(Valley.Sys.Kerbside))try{KerbsideDriveBlocked(centre,forward,forwardSpeed,ref blocked);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
-            if(!blocked&&On(Valley.Sys.Folk))try{FolkDriveBlocked(centre,forward,forwardSpeed,ref blocked);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            return blocked;
-        }
-        bool ImpactHandled(Vector2 centre,float nose,float forwardSpeed){
-            if(!valleyOn||(!On(Valley.Sys.CarFeel)&&!On(Valley.Sys.Audio)))return false;
+        void TellImpact(Vector2 centre,float nose,float forwardSpeed){
+            if(!valleyOn||!On(Valley.Sys.Audio))return;
             var forward=Direction(nose);
             float reach=forwardSpeed<0?-1.83f:1.92f;
             var probe=centre+forward*reach;
@@ -690,17 +616,13 @@ namespace Amherst
             }catch(Exception e){Debug.LogException(e);}
             var back=new Vector2(impact.safePosition.x,-impact.safePosition.z)-centre;
             impact.normal=middle&&back.sqrMagnitude>1e-6f?back.normalized:-forward*Mathf.Sign(reach);
-            bool handled=false;
-            if(On(Valley.Sys.CarFeel))try{CarFeelImpact(in impact,ref handled);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);handled=false;}
-            if(On(Valley.Sys.Audio))try{AudioImpact(in impact);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
-            return handled;
+            try{AudioImpact(in impact);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
         }
         bool WalkBarred(Vector2 to){
             if(!valleyOn)return false;
             bool blocked=false;
             if(On(Valley.Sys.Kerbside))try{KerbsideWalkBlocked(player,to,ref blocked);}catch(Exception e){Fault(Valley.Sys.Kerbside,e);}
             if(!blocked&&On(Valley.Sys.Folk))try{FolkWalkBlocked(player,to,ref blocked);}catch(Exception e){Fault(Valley.Sys.Folk,e);}
-            if(!blocked&&On(Valley.Sys.Errands))try{ErrandsWalkBlocked(player,to,ref blocked);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
             if(!blocked&&On(Valley.Sys.Missions))try{MissionsWalkBlocked(player,to,ref blocked);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
             return blocked;
         }
@@ -716,7 +638,6 @@ namespace Amherst
             if(On(Valley.Sys.CarFeel))try{CarFeelCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.CarFeel,e);}
             if(On(Valley.Sys.Play))try{PlayCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.Play,e);}
             if(On(Valley.Sys.Errands))try{ErrandsCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.Errands,e);}
-            if(On(Valley.Sys.Missions))try{MissionsCamera(dt,mode,ref eye,ref aim,ref fov,ref handled);}catch(Exception e){Fault(Valley.Sys.Missions,e);}
             if(!handled)return;
             var gaze3=aim-eye;
             if(gaze3.sqrMagnitude<1e-6f||float.IsNaN(gaze3.x+gaze3.y+gaze3.z+eye.x+eye.y+eye.z))return;
@@ -737,7 +658,6 @@ namespace Amherst
         void Footfall(int side,Vector3 position){
             Valley.FootfallCount++;Valley.FootfallSide=side;Valley.FootfallPos=position;Valley.FootfallGround=Valley.OnSurface;
             if(On(Valley.Sys.Audio))try{AudioFootfall(side,position,Valley.OnSurface,runWeight);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
-            if(On(Valley.Sys.Nature))try{NatureFootfall(side,position,Valley.OnSurface,runWeight);}catch(Exception e){Fault(Valley.Sys.Nature,e);}
         }
 
         // ---- HUD and menus ----

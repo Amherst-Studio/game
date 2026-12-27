@@ -145,7 +145,7 @@ namespace Amherst
                 townWeather=weather;townLamps=lamps;townSun=light;climateClock=0;townSky=rig.Sky.texture;
                 town.Sky(townSky,clearDay,weather,light);
                 CabinSky();
-                if(daySnap||switched)LightingChanged(false);
+                if(daySnap||switched)LightingChanged();
             }
             daySnap=false;
         }
@@ -218,6 +218,7 @@ namespace Amherst
             }
         }
 
+#if AMHERST_TESTS
         // ---- probe: -detail -dayProbe ----
         // Runs the clock at one game hour per second for 30 s from 16:00, then steps T and weather,
         // logging once a second and checking every frame for jumps.
@@ -313,5 +314,6 @@ namespace Amherst
         void ProbeLine(string tag,float t){
             Debug.Log(FormattableString.Invariant($"AMHERST light probe {tag} t {t:F1} hour {Valley.Hour:F2} night {Valley.Night:F2} dusk {Valley.Dusk:F2} elevation {sunElevation:F1} night look {rig.Night.weight:F2} lux {sun.intensity:F0} shadow {sun.shadowStrength:F2} lamps {(lampsOn?1:0)} fog {Valley.FogDensity:F5}"));
         }
+#endif
     }
 }

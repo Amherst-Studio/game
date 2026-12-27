@@ -18,7 +18,6 @@ namespace Amherst
         // Alone a page or a window stops the world, and the timers with it. A session goes on behind them.
         internal bool Side15Stopped=>page!=0&&!Coop16Runs||World16Frozen;
         internal bool Side15InSession=>Coop16Runs;
-        internal int Side15Page=>page;
         internal bool Side15PhoneUp=>up14;
         internal bool Side15Aboard=>aboard14;
         internal bool Side15PhoneOver=>Over14();
@@ -28,7 +27,6 @@ namespace Amherst
         internal float Side15Speed=>speed;
         internal Vector2 Side15Player=>player;
         internal float Side15Heading=>heading;
-        internal Transform Side15Car=>car;
         internal int Side15Impacts=>crash8Impacts;
         internal float Side15LastDv=>crash8LastDv;
         internal void Side15Tell(string message,float seconds=3)=>Tell(message,seconds);

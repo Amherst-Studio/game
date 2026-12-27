@@ -16,7 +16,6 @@ namespace Amherst
         internal bool Events16Walking=>walking;
         internal bool Events16Afoot=>walking&&!TriumphRiding&&!aboard14&&!Coop16Riding;      // on their own two feet
         internal bool Events16Clean=>cleanFrame;
-        internal int Events16Page=>page;
         internal bool Events16PhoneUp=>up14;
         internal bool Events16Aboard=>aboard14;
         internal bool Events16PhoneOver=>Over14();
@@ -30,7 +29,6 @@ namespace Amherst
         internal float Events16LastDv=>crash8LastDv;
         internal bool Events16Guest=>coop16Client;
         internal bool Events16MissionBusy=>missions13!=null&&missions13.State!=Activities.State.Idle;
-        internal void Events16Tell(string message,float seconds=3)=>Tell(message,seconds);
         internal bool Events16Resident(Vector2 map)=>town!=null&&town.Tile(map)!=null;
         internal bool Events16Clear(Vector2 at)=>town!=null&&!town.Blocked(at,.35f)&&!town.InBuilding(at);
         internal bool Events16Indoors(Vector2 at)=>town!=null&&town.InBuilding(at);
@@ -46,9 +44,6 @@ namespace Amherst
             if(!walking)return;
             ToggleCar();
         }
-        internal void Events16CastTap(Key key){castTaps.Add(key);}
-        internal void Events16CastClear(){castTaps.Clear();}
-        internal bool Events16Testing=>testing;
         // The encounters' cars (the farmer's and the one that broke down) are drawn with the traffic, by the fleet's own models.
         void Events16SubmitCars(){
             var host=Events16Host.Live;
@@ -57,7 +52,6 @@ namespace Amherst
                 if(car)town.passing.Add(new Neighborhood.PassingCar{type=stranded?1:3,paint=stranded?7:2,parked=stranded,travel=travel,
                     pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,face,null),Vector3.one)});
         }
-        internal Mesh Events16Shell(int type)=>town!=null?town.Street13Shell(type):null;
         internal int Events16Body(int hash,bool woman)=>People20Body(hash/2,woman);
         internal bool Events16FolkReady=>folk9On&&folk9Library!=null&&folk9Prefabs!=null&&folk9Prefabs[0]!=null;
         internal bool Events16MissionWantsE{
@@ -239,11 +233,9 @@ namespace Amherst
         const float Events16Near=22f,Events16Ignore=90f,Events16Leave=250f;
         const float Events16WaitMin=240f,Events16WaitMax=540f;
         static Events16Host events16Live;
-        static readonly Color Events16Ink=new Color(.045f,.092f,.136f,.95f);
         static readonly Color Events16Milk=new Color(1,.956f,.838f);
         static readonly Color Events16Gold=new Color(1,.745f,.234f);
         static readonly Color Events16Mint=new Color(.34f,.906f,.814f);
-        static readonly Color Events16Mute=new Color(.68f,.765f,.77f);
         static readonly Color Events16Shade=new Color(.018f,.03f,.044f,.88f);
         static readonly string[] Events16KindName={
             "bag","stranded","visitor","dog","wallet","music","sprint","crates","student","taxi"
@@ -670,11 +662,6 @@ namespace Amherst
             return -1;
         }
 
-        internal void Events16FolkDrop(int i){
-            if((uint)i>=Events16FolkMax||!events16Folk[i].on)return;
-            events16Folk[i]=default;
-            events16FolkN=Mathf.Max(0,events16FolkN-1);
-        }
 
         // False past the last prop.
         internal bool Events16Car(int i,out bool car,out bool stranded,out Vector2 at,out float face,out float travel){
@@ -1011,13 +998,6 @@ namespace Amherst
             events16Wallet=Events16WalletMeshMake();
         }
 
-        static void Events16BoxInto(Vector3[] v,int[] t,int vo,Vector3 a,Vector3 b){
-            v[vo]=new Vector3(a.x,a.y,a.z);v[vo+1]=new Vector3(b.x,a.y,a.z);v[vo+2]=new Vector3(b.x,b.y,a.z);v[vo+3]=new Vector3(a.x,b.y,a.z);
-            v[vo+4]=new Vector3(a.x,a.y,b.z);v[vo+5]=new Vector3(b.x,a.y,b.z);v[vo+6]=new Vector3(b.x,b.y,b.z);v[vo+7]=new Vector3(a.x,b.y,b.z);
-            int[] q={0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,2,3,7,2,7,6,0,4,7,0,7,3,1,2,6,1,6,5};
-            int to=vo/8*36;
-            for(int i=0;i<36;i++)t[to+i]=vo+q[i];
-        }
 
         static Mesh Events16BallMesh(){
             var src=GameObject.CreatePrimitive(PrimitiveType.Sphere);

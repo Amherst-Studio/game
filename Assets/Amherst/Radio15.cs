@@ -731,8 +731,6 @@ namespace Amherst
     {
         internal bool Radio15Ready=>ready;
         internal bool Radio15Clean=>cleanFrame;
-        internal bool Radio15Walking=>walking;
-        internal bool Radio15Aboard=>aboard14;
         internal bool Radio15InCabin=>!walking||aboard14;
         internal bool Radio15PhoneUp=>up14;
         internal bool Radio15PhoneTalk=>sayTime14<sayLong14;

@@ -50,7 +50,7 @@ namespace Amherst
             field.SetValueWithoutNotify(value);
             field.RegisterValueChangedCallback(ev=>{
                 var clean=new System.Text.StringBuilder(limit);
-                foreach(char c in ev.newValue)if(valid(c)&&clean.Length<limit)clean.Append(kind==3?char.ToUpperInvariant(c):c);
+                foreach(char c in ev.newValue)if(valid(c)&&clean.Length<limit)clean.Append(id=="code"?char.ToUpperInvariant(c):c);
                 string result=clean.ToString();
                 if(result!=ev.newValue)field.SetValueWithoutNotify(result);
                 save(result);
