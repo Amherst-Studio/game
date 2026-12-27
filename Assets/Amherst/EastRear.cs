@@ -5,26 +5,6 @@ using UnityEngine.InputSystem;
 
 namespace Amherst {
     public sealed partial class Homecoming {
-        // Deck 6009. Use the walker's own eyes within the return of the
-        // back wall. Leave room to turn away from the glazed doors.
-        bool nearDeckDoor;
-        bool EastRearEyes(Vector2 p){
-            if(p.x<704||p.x>717||p.y< -1014||p.y> -1005)return nearDeckDoor=false;
-            var q=Neighborhood.EastLot(p);
-            return nearDeckDoor=q.x> -6.67f&&q.x< -1.81f&&q.y< -5.35f&&q.y>(nearDeckDoor?-9.02f:-6.71f);
-        }
-        static void EastRearAim(Vector2 p,float feet,float range,float pitch,ref Vector3 eye,ref Vector3 aim){
-            if(p.x<704||p.x>717||p.y< -1014||p.y> -1005)return;
-            var q=Neighborhood.EastLot(p);
-            float w=Mathf.SmoothStep(0,1,(q.y+11.21f)/1.1f)*Mathf.SmoothStep(0,1,(-q.y-5.35f)/.91f)*
-                Mathf.SmoothStep(0,1,q.x+7.64f)*Mathf.SmoothStep(0,1,-.82f-q.x);
-            if(w==0)return;
-            float h=Mathf.Max(eye.y,feet+1.97f+pitch);
-            eye.y=Mathf.Lerp(eye.y,h,w);
-            float center=feet+1.01f;
-            aim.y=Mathf.Lerp(aim.y,center+2.34f*(center-h)/Mathf.Max(1.22f,range),w);
-        }
-
         // Drive the same walk motor across the ground, four treads, door
         // landing and back to the lawn. Never read or write a shared save.
         IEnumerator EastRear(){
