@@ -235,13 +235,13 @@ namespace Amherst
             Missions13T(1.33f,-.25f,.94f,1.4f,.93f,-1.8f),      // muscle
             Missions13T(1.52f,-.5f,1.04f,1.5f,1.49f,-1.45f),    // suv
             Missions13T(1.91f,0,1.25f,2.15f,1.91f,-1.5f)};      // van
-        Missions13Top Missions13On{get{
-            int kind=Missions13Kind;
+        Missions13Top Missions13On=>Missions13Of(Missions13Kind);
+        Missions13Top Missions13Of(int kind){
             if(kind<0)return missions13CoupeTop;
             if(kind<missions13Tops.Length)return missions13Tops[kind];
             var b=Cars18.Body(kind);
             return Missions13T(b.height,0,b.height*.6f,b.length-.8f,b.height,-b.length+.8f);
-        }}
+        }
         static readonly Color missions13Cardboard=new Color(.38f,.25f,.11f);
 
         static int Missions13Pieces(string show)=>show=="beet"?24:show=="pie"?6:show=="firework"?16:show=="pumpkin"?14:12;
@@ -414,11 +414,14 @@ namespace Amherst
             if(!a.aboard||!A13.Engine.Perched(a.order))return false;
             if(!body.root.activeSelf)body.root.SetActive(true);
             var root=body.root.transform;
-            Vector3 at;Quaternion turn;int shape=Missions13Shape13;
-            bool mine=!coop16On||coop16Carrier[a.id]==0&&!coop16Client||coop16Client&&(a.at-(walking?parked:player)).sqrMagnitude<9;
-            if(mine&&car!=null){at=car.position;turn=car.rotation;}
-            else{at=data.World(a.at,.02f);turn=Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0);shape=0;}
-            var on=mine&&car!=null?Missions13On:missions13CoupeTop;
+            Missions13Top on;
+            // The vehicle that carries them, where it is drawn here; else our own, or a coupe.
+            if(Heist29Carrier(a.id,out Vector3 at,out Quaternion turn,out int shape))on=Missions13Of(shape);
+            else{
+                bool mine=!coop16On||coop16Carrier[a.id]==0&&!coop16Client||coop16Client&&(a.at-(walking?parked:player)).sqrMagnitude<9;
+                if(mine&&car!=null){at=car.position;turn=car.rotation;on=Missions13On;}
+                else{at=data.World(a.at,.02f);turn=Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0);on=missions13CoupeTop;}
+            }
             bool sits=a.order!=A13.Order.Bed;
             // Sitting, the hips are a hand above what they sit on; standing, the soles are on it.
             Vector3 spot=a.order==A13.Order.Roof?new Vector3(0,on.roof+.11f,on.roofZ):
