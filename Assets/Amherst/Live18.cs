@@ -4,6 +4,7 @@ using System.Collections;
 using System.Globalization;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 // A test game that stays open and takes orders, so that a light value is judged in seconds, without a build or a start.
 //   -amherstTest -detail -live18 <folder>
@@ -12,6 +13,9 @@ using UnityEngine;
 //   view <name>           stand there
 //   hour 17   weather 2
 //   set <key>=<value>     any key of Gfx15Key; @name=value for a number of the look
+//   look <what>=<number>  the grading, while the game runs: exposure contrast saturation vignette bloom tone (0 none, 1 neutral, 2 ACES)
+//                         night (0 leaves out the Night volume), nightexposure, nightcontrast, or a number of LightRig by its name
+//   look now              everything as the files have it
 //   shot <name>           a picture in the test folder
 //   wait <seconds>        lets the game run on, for pictures of the streets that are made one after another
 //   speed <name>          frame times of 120 frames, in the log
@@ -54,6 +58,12 @@ namespace Amherst
                         var kv=rest.Split('=');
                         if(kv.Length==2&&float.TryParse(kv[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float v)){Gfx15Key(kv[0].Trim(),v);for(int i=0;i<90;i++)yield return null;}else ok=false;
                     }
+                    else if(word=="look"){
+                        var kv=rest.Split('=');
+                        if(rest=="now")foreach(var undo in liveLook)undo.Value();
+                        else ok=kv.Length==2&&float.TryParse(kv[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float v)&&LiveLook18(kv[0].Trim(),v);
+                        for(int i=0;i<60;i++)yield return null;
+                    }
                     else if(word=="shot"){for(int i=0;i<30;i++)yield return null;yield return Gfx15Picture(rest);}
                     else if(word=="wait"&&float.TryParse(rest,NumberStyles.Float,CultureInfo.InvariantCulture,out float pause)){double until=Time.realtimeSinceStartupAsDouble+pause;while(Time.realtimeSinceStartupAsDouble<until)yield return null;}
                     else if(word=="speed")yield return Gfx15Measure(rest,60,120);
@@ -67,6 +77,31 @@ namespace Amherst
                 File.WriteAllText(done,said.ToString());idle=Time.realtimeSinceStartupAsDouble;
             }
             Debug.Log("AMHERST live ended: idle");
+        }
+        readonly System.Collections.Generic.Dictionary<string,Action> liveLook=new();
+        bool LiveLook18(string key,float v){
+            void Turn(float was,Action<float> set){if(!liveLook.ContainsKey(key))liveLook[key]=()=>set(was);set(v);}
+            if(!rig.Day.profile.TryGet<ColorAdjustments>(out var day)||!rig.Night.profile.TryGet<ColorAdjustments>(out var dark)||
+               !rig.Day.profile.TryGet<Vignette>(out var edge)||!rig.Day.profile.TryGet<Bloom>(out var bloom)||!rig.Day.profile.TryGet<Tonemapping>(out var tone))return false;
+            switch(key){
+                case "exposure":Turn(day.postExposure.value,x=>day.postExposure.value=x);return true;
+                case "contrast":Turn(day.contrast.value,x=>day.contrast.value=x);return true;
+                case "saturation":Turn(day.saturation.value,x=>day.saturation.value=x);return true;
+                case "nightexposure":Turn(dark.postExposure.value,x=>dark.postExposure.value=x);return true;
+                case "nightcontrast":Turn(dark.contrast.value,x=>dark.contrast.value=x);return true;
+                case "vignette":Turn(edge.intensity.value,x=>edge.intensity.value=x);return true;
+                case "bloom":Turn(bloom.intensity.value,x=>bloom.intensity.value=x);return true;
+                case "tone":Turn((float)tone.mode.value,x=>tone.mode.value=(TonemappingMode)(int)x);return true;
+                case "night":Turn(rig.Night.enabled?1:0,x=>rig.Night.enabled=x>.5f);return true;
+            }
+            var field=typeof(LightRig).GetField(key);
+            if(field==null||field.FieldType!=typeof(float))return false;
+            Turn((float)field.GetValue(rig),x=>field.SetValue(rig,x));return true;
+        }
+        // The light of Sprint 31, to compare one other thing with pictures of that time.
+        void LookOld18(){
+            foreach(var (key,v) in new[]{("exposure",1.15f),("contrast",-22f),("saturation",20f),("vignette",.261f),("bloom",.53f),("tone",2f),("nightexposure",2.5f),
+                ("NightFrom",10f),("NightFull",-1f),("SunIntensity",3.14159f),("ClearExposure",1.3f),("MoonIntensity",.5f),("NightExposure",.06f)})LiveLook18(key,v);
         }
         static byte[] LiveProbes18(){
             const int n=128;

@@ -93,7 +93,7 @@ namespace Amherst
             testing=true;page=0;crash8Scripted=true;mute=true;
             Directory.CreateDirectory(TestFolder);
             if(auditTarget==null){
-                auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);
+                auditTarget=TestPicture(1920,1080);
                 lens.targetTexture=auditTarget;
             }
             clearDay=true;weather=0;rain=0;LightingPreset();

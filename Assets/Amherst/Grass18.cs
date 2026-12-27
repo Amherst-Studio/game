@@ -33,7 +33,7 @@ namespace Amherst {
             }
             static readonly int tuftsId=Shader.PropertyToID("_Tufts18"),rangeId=Shader.PropertyToID("_Range18"),
                 plantsId=Shader.PropertyToID("_Plants18"),pageId=Shader.PropertyToID("_YardPage"),
-                cellId=Shader.PropertyToID("_YardCell"),wetId=Shader.PropertyToID("_YardWet"),baseId=Shader.PropertyToID("_BaseColor");
+                cellId=Shader.PropertyToID("_YardCell"),wetId=Shader.PropertyToID("_YardWet");
 
             readonly Neighborhood town;
             readonly string name;
@@ -210,10 +210,10 @@ namespace Amherst {
             }
             void Show(Patch patch,float gap,Camera cam){
                 if(!Valley.Visible(patch.bounds))return;
-                if(!town.active.TryGetValue(patch.cell,out var block)||block.baked==null)return;
-                patch.props.SetTexture(pageId,block.baked);
+                if(!town.active.TryGetValue(patch.cell,out var block)||block.tint==null)return;
+                patch.props.SetTexture(pageId,block.tint);
                 patch.props.SetVector(plantsId,new Vector4(gfx15Thin/4f,hold,0,0));
-                patch.props.SetColor(wetId,block.mat.GetColor(baseId));
+                patch.props.SetColor(wetId,town.groundWet);
                 var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,
                     worldBounds=patch.bounds,matProps=patch.props,camera=cam};
                 float grown=Mathf.Clamp01((Time.time-patch.born)/.7f);
@@ -361,7 +361,11 @@ namespace Amherst {
         void Grass18Add(int kind,in Matrix4x4 m,Vector3 local,float slopeX,float slopeZ,float high){
             var at=m.MultiplyPoint3x4(local);
             // Meadow stands in tufts of unequal height.
-            high*=kind==Grass9Field?.6f+.8f*Valley.Hash01(at.x,at.z,182):.88f+.24f*Valley.Hash01(at.x,at.z,182);
+            if(kind==Grass9Field){
+                // Taller stands with a sheltered understory. Keep the tips
+                // inside the existing patch bounds even with seed heads.
+                high=Mathf.Min(2.15f,high*(1.05f+.57f*Valley.Hash01(at.x,at.z,182)));
+            }else high*=.88f+.24f*Valley.Hash01(at.x,at.z,182);
             grass18.Add(kind,new Tuft18{at=at,turn=6.28318f*Valley.Hash01(at.x,at.z,183),slopeX=slopeX,slopeZ=slopeZ,high=high,own=Valley.Hash01(at.x,at.z,181)});
         }
         // A 4 m square: placed by the old rules, then cut into tufts a quarter of a metre wide.
@@ -380,7 +384,19 @@ namespace Amherst {
                     var local=new Vector3((a+.5f-across*.5f)*.25f,0,(b+.5f-across*.5f)*.25f);
                     float x=m.m03+local.x*3,z=m.m23+local.z*3;
                     local.x+=(Valley.Hash01(x,z,184)-.5f)*2*wander;local.z+=(Valley.Hash01(x,z,185)-.5f)*2*wander;
-                    Grass18Add(kind,m,local,slopeX,slopeZ,high);
+                    float height=high;
+                    if(kind==Grass9Field&&square.tile.fields!=null){
+                        var root=m.MultiplyPoint3x4(local);
+                        var p=new Vector2(root.x,-root.z);
+                        if(RuralGround.Cultivated(square.tile.At(p))){
+                            float row=RuralGround.Row(square.tile.fields,p-WorldData.Origin(cell),p);
+                            if(row>=0){
+                                if(row<.32f)continue;
+                                height*=.8f+.7f*row;
+                            }
+                        }
+                    }
+                    Grass18Add(kind,m,local,slopeX,slopeZ,height);
                 }
                 if(kind==Grass9Mown&&shape==2)for(int w=0;w<3;w++)
                     Grass18Add(Grass18Weed,m,new Vector3(Valley.Hash01(m.m03+w,m.m23,186)-.5f,0,Valley.Hash01(m.m03,m.m23+w,187)-.5f)*.8f,slopeX,slopeZ,1);

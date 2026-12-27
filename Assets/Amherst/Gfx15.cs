@@ -8,7 +8,6 @@ using UnityEngine.Rendering.Universal;
 // Graphics options: presets, the parts they switch, saving, the first choice by graphics card.
 //   -gfx low|medium|high|ultra    a preset for one run (nothing is saved)
 //   -gfxSet upscaler=unity.stp,mode=2,gi=1    single options on top of it
-//   -gfxTune key=v,key=v          tuning for systems that still use G15
 namespace Amherst
 {
     [Serializable] sealed class Gfx15Options
@@ -25,19 +24,6 @@ namespace Amherst
         public int sync=1,limit;        // sync: 0 off, 1 the game's own pacing, 2 every refresh. limit: frames per second, 0 none
         public Gfx15Options Copy()=>(Gfx15Options)MemberwiseClone();
     }
-    static class G15
-    {
-        static readonly Dictionary<string,float> set=new Dictionary<string,float>();
-        public static float Get(string key,float standard)=>set.Count>0&&set.TryGetValue(key,out float v)?v:standard;
-        public static float Set(string key,float v){float old=Get(key,float.NaN);if(float.IsNaN(v))set.Remove(key);else set[key]=v;return old;}
-        public static void Read(string list){
-            if(string.IsNullOrEmpty(list))return;
-            foreach(var item in list.Split(',')){
-                var pair=item.Split('=');
-                if(pair.Length==2&&float.TryParse(pair[1],NumberStyles.Float,CultureInfo.InvariantCulture,out float v))set[pair[0].Trim()]=v;
-            }
-        }
-    }
     public sealed partial class Homecoming
     {
         static string Gfx15Word(string flag){
@@ -46,7 +32,7 @@ namespace Amherst
             return at>=0&&at+1<line.Length?line[at+1]:null;
         }
 
-        // Changes one thing by name and returns what it was. Used by the bench and by -gfxTune.
+        // Changes one thing by name and returns what it was. Used by the bench and by -gfxSet.
         float Gfx15Key(string key,float v){
             float old;
             int Turn(ref int part,int to){int was=part;part=to;Gfx15Apply();return was;}
@@ -79,10 +65,11 @@ namespace Amherst
                 case "distance":old=town.testHideDistance?0:1;town.testHideDistance=v<.5f;return old;
                 case "aa":
                 case "taa":return Turn(ref gfx15.aa,Mathf.Clamp((int)v,0,Gfx15AA.Length-1));
+                case "occlusion":                  // Unity's GPU occlusion culling, on the asset in use
+                    old=gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras?1:0;
+                    gfx15Asset.gpuResidentDrawerEnableOcclusionCullingInCameras=v>.5f;return old;
                 case "quality":old=Valley.Quality;Valley.Quality=v;return old;
             }
-            // Set a remaining G15 parameter by name.
-            if(key.StartsWith("@",StringComparison.Ordinal)){old=G15.Set(key.Substring(1),v);Gfx15Apply();return old;}
             Debug.LogWarning("AMHERST gfx: no key "+key);
             return v;
         }
@@ -96,10 +83,8 @@ namespace Amherst
 
         void Gfx15PlayStart(){
             if(Valley.Headless||lens==null)return;
-            G15.Read(Gfx15Word("-gfxTune"));
-            gfx15Asset=GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            if(!gfx15Asset||!lensData)return;
-            Gfx15FindUpscalers();
+            if(!lensData||!Gfx15TakeAsset())return;
+            Gfx15BindPipeline();
             Gfx15Choose();
             var go=new GameObject("Graphics options");go.transform.SetParent(transform,false);
             gfx15Volume=go.AddComponent<Volume>();gfx15Volume.isGlobal=true;gfx15Volume.priority=200;
@@ -167,12 +152,21 @@ namespace Amherst
             PlayerPrefs.SetString(Gfx15Save,JsonUtility.ToJson(gfx15));PlayerPrefs.Save();
         }
 
-        static readonly int[] Gfx15ShadowSize={1024,2048,4096,4096};
-        static readonly float[] Gfx15ShadowFar={80,118,165,230};
+        // The shadows option is Unity's quality level: Low, Medium, High or Ultra, each with its own URP asset (Assets/Editor/Town/UrpSetup.cs).
+        // Unity's manual: change it at the start or in a menu, because the renderer is made anew.
+        void Gfx15Level(int level){
+            if(QualitySettings.GetQualityLevel()==level)return;
+            gfx15Restore();
+            int sync=QualitySettings.vSyncCount;            // the pace of the screen is not part of a level
+            QualitySettings.SetQualityLevel(level,true);
+            QualitySettings.vSyncCount=sync;
+            Gfx15TakeAsset();
+        }
         // Everything takes effect with the next frame; nothing here needs a restart.
         void Gfx15Apply(){
             if(!gfx15On)return;
             var o=gfx15;
+            Gfx15Level(o.shadow);
             bounceLight.enabled.Override(o.gi>0);
             bounceLight.ApplyPreset(o.gi==2?SurfaceCacheGIVolumeOverride.PresetQuality.Medium:SurfaceCacheGIVolumeOverride.PresetQuality.Low);
             // With the volume off and the feature still active, URP hands every surface a black light map (SurfaceCacheZeroGIPass).
@@ -191,11 +185,6 @@ namespace Amherst
             gfx15Mirror.mode.Override(o.reflect==0?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);
-            gfx15Asset.shadowDistance=Gfx15ShadowFar[o.shadow];
-            gfx15Asset.mainLightShadowmapResolution=Gfx15ShadowSize[o.shadow];
-            gfx15Asset.shadowCascadeCount=o.shadow==0?2:4;
-            gfx15Asset.cascade2Split=.22f;
-            gfx15Asset.cascade4Split=o.shadow<2?new Vector3(.062f,.165f,.42f):new Vector3(.045f,.13f,.38f);
             if(!Valley.Has("-quality"))Valley.Quality=o.crowd;
             Neighborhood.gfx15Leaf=o.plants==0?3.5f:o.plants==1?1.6f:1;      // 2: trees change to simpler shapes at 70 % of the distance
             Neighborhood.gfx15Far=o.plants==0?.4f:1;

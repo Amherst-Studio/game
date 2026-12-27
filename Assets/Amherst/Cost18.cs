@@ -15,7 +15,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         IEnumerator Course18Cost(){
-            if(auditTarget==null){auditTarget=new RenderTexture(1920,1080,24,RenderTextureFormat.ARGB32);lens.targetTexture=auditTarget;}
+            if(auditTarget==null){auditTarget=TestPicture(1920,1080);lens.targetTexture=auditTarget;}
             // The fullest square of car park in town.
             Vector2 lot=player;int most=0;
             if(town.lots10!=null)foreach(var cell in town.lots10.cells.Values){
@@ -37,7 +37,7 @@ namespace Amherst
                 for(int i=0;i<240;i++){
                     long began=Stopwatch.GetTimestamp();
                     lens.Render();
-                    AsyncGPUReadback.Request(auditTarget,0,0,1,0,1,0,1).WaitForCompletion();
+                    {var one=RenderTexture.GetTemporary(1,1);Graphics.Blit(auditTarget,one);AsyncGPUReadback.Request(one).WaitForCompletion();RenderTexture.ReleaseTemporary(one);}   // no readback from a texture with MSAA
                     times.Add((Stopwatch.GetTimestamp()-began)*1000.0/Stopwatch.Frequency);
                     yield return null;
                     shapes=Math.Max(shapes,tri.LastValue);calls=Math.Max(calls,draw.LastValue);
