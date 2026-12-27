@@ -421,7 +421,7 @@ namespace Amherst
             bool inside=outside<=0,quiet=mood.state<=Faction28State.Watching||mood.state==Faction28State.Calming;
             int day=missions13Day;
             if(what==1){                                     // an insult: in the yard it provokes, from outside they answer
-                if(inside){factions28Brawls[yard].struckAt=Valley.Time;factions28Brawls[yard].dirty=true;Factions28Provoke(yard,who,false,2);}
+                if(inside){factions28Brawls[yard].struckAt=factions28FightNow;factions28Brawls[yard].dirty=true;Factions28Provoke(yard,who,false,2);}
                 else Factions28Say(speaker,"insult");
                 return 0;
             }

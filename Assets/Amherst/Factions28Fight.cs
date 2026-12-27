@@ -124,7 +124,10 @@ namespace Amherst
         void Factions28FightReset(){
             if(factions28Fighters[0]==null)return;
             if(!coop16On){
-                for(int y=0;y<2;y++){factions28Brawls[y]=new Factions28Brawling();Factions28FightRelease(y);}
+                // They stand as before the fight (the dead stay dead): nothing would heal a forgotten one.
+                for(int y=0;y<2;y++){
+                    Factions28FightRelease(y);Factions28FightHeal(y);factions28Brawls[y]=new Factions28Brawling();
+                }
                 for(int i=0;i<12;i++)factions28Fighters[i]=new Factions28Fighter{
                     seenSwing=factions28Members[i].swing,seenBlow=factions28Members[i].blow};
                 System.Array.Clear(factions28FightNextLand,0,4);System.Array.Clear(factions28FightStand,0,4);
@@ -352,8 +355,11 @@ namespace Amherst
             for(int b=0;b<factions28Bikes.Length;b++){
                 var bike=factions28Bikes[b];
                 if(bike.fallen||Factions28FightOutside(bike.map,1)>1)continue;
-                var rel=bike.map-shellMap;
-                if(Mathf.Abs(Vector2.Dot(rel,shellForward))>shellLength*.5f+.7f||Mathf.Abs(Vector2.Dot(rel,right))>shellWidth*.5f+.7f)continue;
+                // The bike's own box along the car's two axes, and a little: its collider stops the car at its side.
+                var rel=bike.map-shellMap;var nose=Direction(bike.yaw);
+                float along=Mathf.Abs(Vector2.Dot(nose,shellForward)),across=Mathf.Abs(Vector2.Dot(nose,right));
+                if(Mathf.Abs(Vector2.Dot(rel,shellForward))>shellLength*.5f+1.1f*along+.3f*across+.3f||
+                    Mathf.Abs(Vector2.Dot(rel,right))>shellWidth*.5f+1.1f*across+.3f*along+.3f)continue;
                 int h=(factions28FightHead+32-8)%32;          // about a quarter second ago
                 if(Mathf.Abs(speed)<1&&factions28FightWent[h].sqrMagnitude<1)continue;
                 Factions28FightTopple(b,Faction28Hit.Car,Factions28FightFault(bike.map));
@@ -578,7 +584,7 @@ namespace Amherst
                 var map=factions28Who[p].map;
                 if((y.joined>>k&1)==0&&joined<Factions28Brawl.Join&&(
                     (map-m.map).sqrMagnitude<Factions28Brawl.JoinReach*Factions28Brawl.JoinReach&&Guns27Sight(m.map,map)
-                    ||y.gunfight&&Factions28FightFar(yard,map))){y.joined|=1<<k;joined++;}
+                    ||y.gunfight)){y.joined|=1<<k;joined++;}                   // shot at: from any distance
                 if((y.joined>>k&1)!=0)m.target=p;
                 else Factions28FightHang(first+k,p,dt);
             }
@@ -664,7 +670,7 @@ namespace Amherst
         // To a place, through the only mover. Looking at 'face' all the way.
         void Factions28FightStep(Faction28Member m,Vector2 goal,float speed,float dt){
             var before=m.map;float was=m.heading;
-            m.goal=goal;
+            m.goal=goal;m.onFoot=false;                              // whoever fights has arrived: the leash holds
             if(speed>0&&(goal-before).sqrMagnitude>.02f){
                 m.map=Factions28Walk(m,goal,speed,dt);
                 // Somebody in the way of the last step (the mover does not go round that close to its goal): sidestep.
