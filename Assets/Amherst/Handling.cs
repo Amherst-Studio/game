@@ -174,13 +174,13 @@ namespace Amherst
                 if(Drive10On)Drive10After();
                 var p=chassis.position;var dir=chassis.rotation*Vector3.forward;
                 // Standing on its nose or tail the body has no bearing of its own.
-                float nose=Crash8On&&dir.x*dir.x+dir.z*dir.z<.1f?heading:Mathf.Atan2(dir.x,dir.z);
+                float nose=dir.x*dir.x+dir.z*dir.z<.1f?heading:Mathf.Atan2(dir.x,dir.z);
                 Vector2 candidate=new Vector2(p.x,-p.z);
                 // The streamed collision mesh supplies the road. Preserve the
                 // footprint and shoreline masks for buildings and deep water.
                 if(drive10OnPad){
                     // Probe test pad, above the map: no map rules.
-                }else if(Crash8On){
+                }else{
                     // The solver owns the hit; the map rules push out, and only
                     // a person ahead still stops the car short.
                     int verdict=Crash8Judge(candidate,nose,u);
@@ -189,11 +189,8 @@ namespace Amherst
                         if(ImpactHandled(candidate,nose,u))continue;
                         speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                     }
-                }else if(BridgeBarrier(candidate,.94f)||BridgeBarrier(candidate+Direction(nose)*(u<0?-1.83f:1.92f),.82f)||town.Blocked(candidate+Direction(nose)*(u<0?-1.83f:1.92f),.82f)||town.Blocked(candidate,.91f)||DriveBarred(candidate,nose,u)){
-                    if(ImpactHandled(candidate,nose,u))continue;
-                    speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
                 }
-                if(p.y<data.Height(candidate)-1.2f||!Crash8On&&Vector3.Dot(chassis.transform.up,Vector3.up)<.31f){
+                if(p.y<data.Height(candidate)-1.2f){
                     Recover();return;
                 }
                 player=candidate;heading=nose;Layer();

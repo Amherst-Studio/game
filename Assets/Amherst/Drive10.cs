@@ -18,7 +18,7 @@ namespace Amherst
         const int Drive10Substeps=8;
         // Grip across the car grows with speed, as downforce would give it: a road tyre's 1 g turns a car by only
         // 16 degrees a second at 125 km/h, which feels like no steering at all. Full from 115 km/h on.
-        static float drive10Fast=>G15.Get("speedGrip",1.7f);static float drive10Turn=>G15.Get("speedTurn",1.3f);
+        const float drive10Fast=1.7f,drive10Turn=1.3f;
 
         struct Drive10Wheel {
             public Drive10Slip slip;
@@ -102,7 +102,7 @@ namespace Amherst
             Vector3 up=rot*Vector3.up,ahead=rot*Vector3.forward,velocity=chassis.linearVelocity;
             float u=Vector3.Dot(velocity,ahead);
             drive10Wetness=Mathf.Clamp01(Mathf.Max(rain,Valley.Wet));
-            float kicked=Crash8On&&crash8Hot>1.7f&&crash8LastDv>3?.55f:1;
+            float kicked=crash8Hot>1.7f&&crash8LastDv>3?.55f:1;
             chassis.angularDamping=Mathf.Min(chassis.angularDamping,row.SpinDamping);
             float pressed=Mathf.Lerp(1,drive10Fast,Mathf.SmoothStep(0,1,(Mathf.Abs(u)-12)/20));
             // The extra pull acts at the height of the weight, so it does not tip tall cars over.

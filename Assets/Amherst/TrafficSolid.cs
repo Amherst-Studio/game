@@ -71,7 +71,7 @@ namespace Amherst
             if(shellBox==null&&chassis!=null)shellBox=chassis.GetComponent<BoxCollider>();
             if(shellBox!=null){shellLength=shellBox.size.z;shellWidth=shellBox.size.x;shellShift=shellBox.center.z;}
             // The drawn car is a frame behind: on slow frames a traffic car was met before it could be made loose.
-            bool live=motoring&&chassis!=null&&!crash16Old;
+            bool live=motoring&&chassis!=null;
             var f=live?chassis.rotation*Vector3.forward:car.forward;
             var flat=new Vector2(f.x,-f.z);
             if(flat.sqrMagnitude<.01f)return;
@@ -165,7 +165,7 @@ namespace Amherst
                 if(gap<solidClosest)solidClosest=gap;
                 if(gap>.09f)continue;
                 float closing=Vector2.Dot(mine-c.forward*c.speed,normal);
-                if(c.touchFor<=0&&(closing>.35f||Vector2.Dot(mine,normal)>.35f))Strike(c,shell,normal,Mathf.Max(closing,Vector2.Dot(mine,normal)),forwardSpeed);
+                if(c.touchFor<=0&&(closing>.35f||Vector2.Dot(mine,normal)>.35f))Strike(c,Mathf.Max(closing,Vector2.Dot(mine,normal)));
                 c.touchFor=.6f;
                 // Wait while still being pushed. Merely touching must not pin a car for good.
                 if(closing>.3f&&c.holdFor<.6f)c.holdFor=.6f;
@@ -173,17 +173,12 @@ namespace Amherst
                 if(gap<-.45f&&Vector2.Dot(mine,normal)>.2f){blocked=true;solidStuckBlocks++;}
             }
         }
-        void Strike(Neighbor c,Vector2 shell,Vector2 normal,float closing,float forwardSpeed){
+        void Strike(Neighbor c,float closing){
             c.strikes++;solidStrikes++;solidStruck=c;solidHitSpeed=closing;
             c.holdFor=Mathf.Max(c.holdFor,1.6f+1.4f*Valley.Hash01(c.uid,c.strikes));
             c.braking=true;
             if(c.hornIn<=0)Sound(c,1,1);
             c.hornIn=3;
-            // With crashes on, the contact itself is what is heard.
-            if(!On(Valley.Sys.Audio)||chassis==null||Crash8On)return;
-            var impact=new Valley.Impact{point=player,probe=shell+normal*2,normal=-normal,heading=heading,forwardSpeed=closing*(forwardSpeed<0?-1:1),
-                front=forwardSpeed>=0,rear=forwardSpeed<0,velocity=chassis.linearVelocity,safePosition=chassis.position,safeRotation=chassis.rotation};
-            try{AudioImpact(in impact);}catch(Exception e){Fault(Valley.Sys.Audio,e);}
         }
         void Sound(Neighbor c,int taps,float volume){
             solidHorns++;
