@@ -28,7 +28,7 @@ namespace Amherst
         const float Rage27FootLimit=25,Rage27Stall=5,Rage27ContactAge=1;
         const float Rage27Predict=.5f,Rage27Yield=1.4f,Rage27StandBack=1,Rage27HeadingBias=7;
         const float Rage27GuestLength=4.3f,Rage27GuestWidth=1.93f;
-        enum Rage27Stage { Idle, Chase, Door, Fight, Back }
+        enum Rage27Stage { Idle, Chase, Door, Fight, Back, Left }        // Left: the car stands without its driver
         struct Rage27Crash {
             public Neighbor car;
             public int uid,number;
@@ -53,6 +53,7 @@ namespace Amherst
         bool rage27Sight,rage27Nudged,rage27Handled;
         string rage27Line;
         void Rage27Load(Valley.Store store){
+            Rage27Reset();
             rage27Serial=store.GetInt(Rage27SerialKey);
             rage27Ready=Valley.Time+Mathf.Clamp(store.GetFloat(Rage27ReadyKey),0,Rage27Cooldown);
         }
@@ -163,7 +164,8 @@ namespace Amherst
                     Rage27Finish(false);return;
                 }
                 if(rage27Guest!=null&&(!coop16On||coop16Guests[rage27Peer]!=rage27Guest)){
-                    Rage27Finish(true);return;
+                    if(rage27Slot>=0)Rage27Leave();else if(rage27Stage!=Rage27Stage.Left)Rage27Finish(true);
+                    rage27Guest=null;rage27Peer=0;return;
                 }
                 if(rage27Stage!=Rage27Stage.Chase){Rage27Outside(c,dt);return;}
                 float d=(Rage27Target-c.lane).magnitude;
@@ -275,8 +277,14 @@ namespace Amherst
             rage27Line="rage.exit";rage27Beat=rage27Knock=rage27WalkTime=rage27Blocked=0;
         }
         void Rage27Outside(Neighbor c,float dt){
+            if(rage27Stage==Rage27Stage.Left){
+                if(c.crash8!=0)Rage27Finish(false);
+                else if(Life21Hidden(c.lane))Rage27Finish(true);
+                return;
+            }
             var f=folks[rage27Slot];
-            if(!f.alive||f.id!=rage27Id){Rage27Finish(true);return;}
+            // Nobody is left to drive the car away.
+            if(!f.alive||f.id!=rage27Id){Rage27Leave();return;}
             if(rage27Line!=null&&f.rag==null&&Life21SpeakLine(rage27Slot,f,rage27Line))rage27Line=null;
             if(rage27Stage!=Rage27Stage.Back){
                 if(Rage27Down)rage27Line="rage.done";
@@ -289,6 +297,8 @@ namespace Amherst
                 }
             }
             if(rage27Stage==Rage27Stage.Back){
+                // Dead, shut out of the car, or walking round it for good; and nobody gets into a wreck.
+                if((rage27WalkTime+=dt)>=Rage27FootLimit||Life21Loose(c)?.wreck==true){Rage27Leave();return;}
                 if(f.rag!=null)return; // Rag10 owns the fall and stand-up.
                 f.pinned=true;f.gawk=f.flee=0;
                 if(Rage27Approach(f,Rage27Seat(c),Rage27Walk,dt)||
@@ -356,7 +366,7 @@ namespace Amherst
             return false;
         }
         void Rage27Return(Folk f){
-            rage27Stage=Rage27Stage.Back;rage27Blocked=0;
+            rage27Stage=Rage27Stage.Back;rage27Blocked=rage27WalkTime=0;
             if(rage27Line!="rage.done")rage27Line=null;
             for(int i=0;i<street13People.Length;i++)
                 if(street13People[i].slot==rage27Slot&&street13People[i].id==f.id)street13People[i]=default;
@@ -364,17 +374,24 @@ namespace Amherst
         }
         void Rage27Reset(){
             rage27Count=0;
-            if(rage27Car!=null)Rage27Finish(false);
+            if(rage27Car!=null)Rage27Finish(Life21Valid(rage27Car,rage27Uid));
+        }
+        // The driver goes on as an ordinary person, or stays where they lie.
+        void Rage27LetGo(){
+            if(rage27Slot<0||!folkReady)return;
+            var f=folks[rage27Slot];
+            if(!f.alive||f.id!=rage27Id)return;
+            Rage27Return(f);f.pinned=false;
+            if(f.rag==null)Street13Flee(f,f.map-Rage27Target,Rage27Target);
+        }
+        // They do not come back to the car. It stands empty until nobody sees it, then it is ordinary traffic again.
+        void Rage27Leave(){
+            Rage27LetGo();
+            rage27Slot=-1;rage27Line=null;rage27Stage=Rage27Stage.Left;
         }
         void Rage27Finish(bool resume){
             var c=rage27Car;
-            if(rage27Slot>=0&&folkReady){
-                var f=folks[rage27Slot];
-                if(f.alive&&f.id==rage27Id){
-                    Rage27Return(f);f.pinned=false;
-                    if(f.rag==null)Street13Flee(f,f.map-player,player);
-                }
-            }
+            Rage27LetGo();
             if(c.uid==rage27Uid){
                 c.away23=0;
                 if(c.life21==Rage27Held){

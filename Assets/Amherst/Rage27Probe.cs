@@ -69,7 +69,7 @@ namespace Amherst
             Rage27Check(loaded,$"loaded {road.name} id={road.id} segment={to} length={longest:F1}");
             if(!loaded){Application.Quit(3);yield break;}
             rage27Testing=true;crash8Scripted=true;
-            for(int run=0;run<3;run++){
+            for(int run=0;run<4;run++){
                 // Separate accidents. Only the cooldown between fixtures is cleared.
                 Rage27Reset();rage27Ready=0;ProbeQuiet();walking=false;ParkPhysics();
                 var c=Life21TestCar(road,to,1,start,0,1);
@@ -131,6 +131,24 @@ namespace Amherst
                 Rage27Check(pursued&&planned&&moved>Rage27TestDistance&&side<Rage27TestOff&&peak<=Rage27Step,
                     $"road uid={uid} travel={moved:F2} offset={side:F2} peak step={peak:F3} planned={planned}");
                 if(rage27Slot<0){Rage27Check(false,$"no exit after {t:F1}s");continue;}
+                if(run==3){
+                    // The driver is gone for good: the car may not drive off without one while somebody looks.
+                    int count=traffic.Count;
+                    FolkRemove(rage27Slot);
+                    var stood=c.lane;float shift=0;bool empty=true;
+                    for(t=0;t<Rage27Stay;t+=Valley.Dt){
+                        yield return null;
+                        if(Life21Hidden(c.lane))break;
+                        shift=Mathf.Max(shift,(c.lane-stood).magnitude);empty&=DriverOut23(c);
+                    }
+                    bool left=rage27Stage==Rage27Stage.Left&&rage27Slot<0;
+                    Rage27Check(left&&empty&&shift<Rage27Park&&t>Rage27Wait,
+                        $"driver gone: stage={rage27Stage} empty={empty} moved={shift:F2} watched={t:F1}s");
+                    player=c.lane-dir*(Rage27Range-Rage27Away);
+                    for(t=0;t<Rage27TestRecovery&&rage27Car!=null;t+=Valley.Dt)yield return null;
+                    Rage27Check(rage27Car==null&&c.life21==0,$"out of sight it is traffic again after {t:F1}s, cars {count}->{traffic.Count}");
+                    continue;
+                }
                 var f=folks[rage27Slot];int id=f.id;
                 bool matched=DriverOut23(c)&&f.rig==Drivers23Rig(uid,Seat23.Driver)&&
                     f.look==Mathf.Min(Drivers23Look(uid,Seat23.Driver,false),FolkLooks.PerRig-1);
