@@ -174,40 +174,6 @@ namespace Amherst {
                 }
             }
         }
-        // Called after settling only in the native camera test.
-        internal void AuditForest(string view){
-            if(pendingRidge!=null||ridgeCell!=previous||forest.pages.Count!=709)
-                throw new InvalidOperationException("Forest not settled at "+view);
-            int visited=0,submitted=0,far=0;
-            foreach(var list in canopyDraw)submitted+=list.Count;
-            var focus=WorldData.Origin(previous)+Vector2.one*72;
-            foreach(var pair in forest.pages){
-                var stand=pair.Value;
-                if(stand==null)continue;
-                bool lakeCell=Data.lakes.Nearby(pair.Key);
-                foreach(var profile in stand.groups)if(profile!=null)foreach(var tree in profile){
-                    var p=new Vector2(tree.m03,-tree.m23);
-                    if(WorldData.Cell(p)!=pair.Key||tree.m11<4||tree.m11>52||
-                            (lakeCell&&Data.lakes.Distance(p)>-1.7f)||
-                            !stand.box.Contains(new Vector3(tree.m03,tree.m13,tree.m23)))
-                        throw new InvalidOperationException("Check crown at "+p+" in "+view);
-                    visited++;
-                    float d=(p-focus).sqrMagnitude;
-                    if(d>540*540&&d<LastWood*LastWood)far++;
-                }
-            }
-            if(visited!=forest.count||far==0)throw new InvalidOperationException("Missing forest "+view);
-            int w=steps.Length,n=0;
-            for(int j=0;j<w;j++)for(int i=0;i<w;i++){
-                if(Mathf.Max(Mathf.Abs(steps[i]),Mathf.Abs(steps[j]))<348)continue;
-                var sample=samples[j*w+i].point;
-                var p=new Vector2(sample.x,-sample.z);
-                if(Mathf.Abs(Data.Height(p)-sample.y-.54f)>.0001f)
-                    throw new InvalidOperationException("Unstable far terrain "+view);
-                n++;
-            }
-            Debug.Log($"AMHERST woodland {view} cell={previous.x},{previous.y} pages={forest.pages.Count} reused={forest.reused} crowns={visited} outer={far} drawn={submitted} heights={n}");
-        }
         void ReleaseForest(){
             Destroy(ridgeLeaves);foreach(var item in profiles)Destroy(item);
         }

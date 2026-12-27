@@ -257,9 +257,7 @@ namespace Amherst
         }
 
         internal bool Pad16SouthPulse{get{bool v=pad16South;return v;}}
-        internal void Pad16ClearSouth(){pad16South=false;}
         internal Vector2 Pad16Cursor{get=>pad16Cursor;set=>pad16Cursor=value;}
-        internal bool Pad16Click=>pad16Click;
         internal bool Pad16HotStands=>!pad16HasHot||Find(pad16HotRect)>=0;
         internal string Pad16HotLabel=>pad16HasHot?pad16HotName:"";
     }

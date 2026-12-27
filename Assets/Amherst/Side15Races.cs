@@ -694,7 +694,6 @@ namespace Amherst
     {
         // For the jump test: the car on that spot, at rest, facing that way.
         internal void Side15ProbeSet(Vector2 at,float bearing)=>Teleport(at,bearing);
-        internal Solid8World Side15Solid=>solid8;
         internal bool Side15Loading=>town.Queued>0;
     }
 

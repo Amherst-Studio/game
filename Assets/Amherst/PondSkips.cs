@@ -132,13 +132,6 @@ namespace Amherst {
             }
             stone.TapStone();
         }
-        void DrawSkipJournal(float left,float top){
-            ReadSkips();
-            string goal=BothBeaches?"Both beaches done":RecordAt(skipRecords,0)>=5?"Skip 5 at North Beach":
-                RecordAt(skipRecords,1)>=5?"Skip 5 at South Beach":"Skip 5 at both beaches";
-            Center("PUFFER’S POND     /     U on the sand     /     "+goal+"       South "+RecordAt(skipRecords,0)+"       North "+RecordAt(skipRecords,1),
-                left+40,top+496,646,25,14,Mint,bold);
-        }
         Vector2 SkipPixel(Vector2 pos,float y){
             var screen=lens.WorldToViewportPoint(new Vector3(pos.x,y,-pos.y));
             return screen.z<=0?new Vector2(-100,-100):new Vector2(screen.x*W,(1-screen.y)*H);

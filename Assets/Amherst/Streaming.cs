@@ -138,7 +138,6 @@ namespace Amherst {
         readonly Stack<RenderTexture> nearPages=new Stack<RenderTexture>(2);
         readonly Stack<RenderTexture> farPages=new Stack<RenderTexture>(2);
         readonly Stack<RenderTexture> masks=new Stack<RenderTexture>(2);
-        public int ReadCount=>jobs.Count;
         public int DetailPages{get;private set;}
         public int StreamEvents{get;private set;}
         public int SpeculativeHits{get;private set;}

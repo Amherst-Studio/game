@@ -41,7 +41,6 @@ namespace Amherst
         internal bool Talk16Clean => cleanFrame;
         internal bool Talk16Inspecting => inspecting;
         internal bool Talk16Typing => typing;
-        internal bool Talk16Walking => walking;
         internal bool Talk16PhoneUp => up14 || lift14 > 0.01f;
         internal bool Talk16Aboard => aboard14;
         internal bool Talk16PhoneSpeaking => sayTime14 < sayLong14;
@@ -232,9 +231,7 @@ namespace Amherst
         internal bool Active => talk16Active;
         internal int ActiveSpeakerCount => talk16Active ? 1 : 0;
         internal int ActiveSpeakerId => talk16Active ? talk16SpeakerId : -1;
-        internal int ActiveSpeakerSlot => talk16Active ? talk16SpeakerSlot : -1;
         internal Talk16Category ActiveCategory => talk16ActiveCat;
-        internal string ActiveText => talk16ActiveRaw;
         internal float ActiveElapsed => talk16Elapsed;
         internal float ActiveAlpha => talk16Alpha;
         internal Vector3 ActiveHeadWorld => talk16HeadWorld;

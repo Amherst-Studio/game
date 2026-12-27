@@ -327,12 +327,6 @@ namespace Amherst
             skills16Live.skills16Probe = probe;
         }
 
-        // Optional hook for future bicycle systems to report distance ridden in metres.
-        internal static void Skills16RecordBicycle(float metres)
-        {
-            if (skills16Live == null || !skills16Live.skills16Ready || metres <= 0f || metres > 80f) return;
-            skills16Live.Skills16AddRideMetres(metres);
-        }
 
         void Awake()
         {

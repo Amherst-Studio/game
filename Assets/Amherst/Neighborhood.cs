@@ -28,9 +28,6 @@ namespace Amherst
             }
             Resources.UnloadAsset(asset);
         }
-        public Transform BodyPart(string name,int id,Transform parent=null){
-            return Make(parent,name,hiker[id],walls).transform;
-        }
         readonly Matrix4x4[] buffer=new Matrix4x4[1023];
         readonly HashSet<Vector2Int> loopHomes=new HashSet<Vector2Int>();
         readonly Mesh[] localDetails=new Mesh[4];
@@ -295,10 +292,6 @@ namespace Amherst
             public Mesh ground,details,striping,water,bridgeContact,repairs;
             public int[] detailSlots;
             public int glassIndex=-1;
-            public uint DetailIndexCount(int slot){
-                int index=Array.IndexOf(detailSlots,slot);
-                return index<0?0:details.GetIndexCount(index);
-            }
             public List<Mesh> bridgeMeshes;
             public List<(int shape,Matrix4x4[] poses)> shingle;
             public List<Vector3> walks;
@@ -682,7 +675,6 @@ namespace Amherst
             return false;
         }
         float damp=-1;
-        internal bool StrollDampReady()=>damp==1f && Mathf.Abs(fronts[30].GetFloat("_Smoothness")-.63f)<.0001f && Mathf.Abs(fronts[19].GetFloat("_Smoothness")-.52f)<.0001f;
         static void SetWet(Material mat,float wet){
             // The wider range in rain separates standing water (the low spots baked into the mask) from damp asphalt.
             mat.SetFloat("_SmoothnessRemapMin",.29f-wet*.6f);
