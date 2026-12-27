@@ -290,6 +290,7 @@ namespace Amherst
             public Vector2 lower,upper;
             public GameObject root;
             public WorldData.Tile tile;
+            public Mesh boltwoodShell,boltwoodPaint;
             public Mesh ground,details,striping,water,bridgeContact,repairs;
             public int[] detailSlots;
             public int glassIndex=-1;
@@ -323,6 +324,8 @@ namespace Amherst
             }
             public void Release(){
                 grove21?.Drop();grove21=null;
+                if(boltwoodShell!=null)Object.Destroy(boltwoodShell);
+                if(boltwoodPaint!=null)Object.Destroy(boltwoodPaint);
                 if(repairs!=null)Object.Destroy(repairs);
                 if(bridgeContact!=null)Object.Destroy(bridgeContact);
                 if(tint!=null)Object.Destroy(tint);
@@ -749,7 +752,7 @@ namespace Amherst
             var vertices=tile.scratch.terrain;
             var indices=gridIndices;
             BridgeBed(block,indices);
-            var ground=PublishGrid(tile.scratch,block.bridgeContact!=null);
+            var ground=tile.scratch.boltwoodPoints!=null?BoltwoodGround(block):PublishGrid(tile.scratch,block.bridgeContact!=null);
             block.ground=ground;
             // Carries the collision mesh. What is seen is cut from the same grid (GroundPaving.cs).
             block.surface=new GameObject("Surface");block.surface.transform.SetParent(block.root.transform,false);

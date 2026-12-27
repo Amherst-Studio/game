@@ -155,6 +155,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ groups
         bool StreetRoom(Vector2 p){
+            if(data.boltwood?.Opening(p,.65f)==true)return false;
             if(folkWalks.Kind(p)==FolkWalks.None||FolkOnRoad(p)&&folkWalks.Kind(p)!=FolkWalks.Walk||town.Blocked(p,.25f))return false;
             propScratch.Clear();KerbsideProps.Near(p,.25f,propScratch);
             benchScratch.Clear();KerbsideProps.Benches(p,1.3f,benchScratch);
