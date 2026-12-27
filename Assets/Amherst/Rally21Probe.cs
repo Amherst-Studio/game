@@ -123,7 +123,7 @@ namespace Amherst
             // a wanted level keeps the card away
             var first=Rally21.Stages[0];
             bool quick=Valley.Has("-rally21Quick");
-            push=Valley.Has("-rally21Fast")?.93f:.72f;
+            push=Valley.Has("-rally21Fast")?.93f:Valley.Has("-rally21Brisk")?.84f:.72f;
             Rally21.Landed+=Seen.Landed;
             g.Pad16Board();
             Line(e.Icons()==0,"no icon before the player has been near",e.Icons().ToString());
