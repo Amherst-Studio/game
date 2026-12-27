@@ -250,9 +250,8 @@ namespace Amherst
                 PaintSignTile(px, ox, oy, s, text);
             }
 
-            bool keepReadable = Valley.Has("-autumn21Probe");
             albedo.SetPixels32(px);
-            albedo.Apply(true, !keepReadable);
+            albedo.Apply(true, true);
 
             // Emission mask: 256 x 128 (quarter resolution of atlas), pure black everywhere
             // except white inside the CarvedGlow swatch (inset by 2 px to eliminate mip bleed).
@@ -276,7 +275,7 @@ namespace Amherst
                     epx[(gy0 + y) * ew + (gx0 + x)] = glowWhite;
 
             emissionMask.SetPixels32(epx);
-            emissionMask.Apply(false, !keepReadable);
+            emissionMask.Apply(false, true);
         }
 
         // Paint one 128x128 hand-written wooden yard sign into the atlas.
@@ -798,7 +797,7 @@ namespace Amherst
                 mesh.SetTriangles(tri, 0);
                 mesh.RecalculateBounds();
                 mesh.RecalculateTangents();
-                mesh.UploadMeshData(!Valley.Has("-autumn21Probe"));
+                mesh.UploadMeshData(false);   // stays readable: CombineMeshes and the particles read it
                 return mesh;
             }
         }

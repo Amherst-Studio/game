@@ -393,8 +393,13 @@ namespace Amherst
 
         Mesh Merge(List<CombineInstance> parts)
         {
-            var mesh = new Mesh { name = "Autumn21 yard", indexFormat = IndexFormat.UInt32 };
+            var mesh = new Mesh
+            {
+                name = "Autumn21 yard", indexFormat = IndexFormat.UInt32,
+                vertexBufferTarget = LitMesh.Vertices, indexBufferTarget = LitMesh.Indices
+            };
             mesh.CombineMeshes(parts.ToArray(), true, true);
+            mesh.UploadMeshData(true);
             building.meshes.Add(mesh);
             return mesh;
         }
@@ -421,6 +426,7 @@ namespace Amherst
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var view = go.AddComponent<MeshRenderer>();
             view.sharedMaterial = ink;
+            view.Unbounced();   // small props only receive bounced light; some of them move
             return view;
         }
 
