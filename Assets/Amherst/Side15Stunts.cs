@@ -50,7 +50,7 @@ namespace Amherst
             (-1783.5f,409.3f,162.9f,"Mullins Way"),
             (1018.5f,2918.3f,-74.8f,"Stanley Street"),
             (-204.1f,3708.6f,-90.5f,"Mill Lane"),
-            (-2669.9f,1918.5f,66.7f,"Rocky Hill Road"),
+            (-2670.5f,1917.1f,66.7f,"Rocky Hill Road"),   // nearer the middle: a hydrant stands beside the run-up
             (-641.7f,4091.4f,28.7f,"East Hadley Road"),
             (-1142.8f,3996.5f,90.3f,"Columbia Drive"),
         };

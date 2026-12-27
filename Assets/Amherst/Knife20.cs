@@ -68,6 +68,7 @@ namespace Amherst
 #endif
         bool knife20Owned,knife20Drawn,knife20Ready;
         float knife20FearClock;
+        Transform knife20NoHead;
         readonly Street20Props knife20Props=new();
         Mesh knife20Mesh,knife20PuffMesh,knife20GlintMesh;
         Material knife20Brass,knife20Steel,knife20PuffMat,knife20OrangeMat,knife20AirMat,knife20GlintMat;
@@ -287,6 +288,8 @@ namespace Amherst
                 var away=f.map-player;
                 if(away.sqrMagnitude>r2)continue;
                 if(Knife20IsFighter(i,f.id))continue;
+                // Somebody already calling the police stays on the phone until the knife is right beside them.
+                if(away.sqrMagnitude>4*4&&Heat21OnPhone(f))continue;
                 Street13Flee(f,away,player);
             }
         }
@@ -393,9 +396,9 @@ namespace Amherst
             if(mask==0)return basePose;
             int fl=(mask&1)!=0?1:0,fr=(mask&2)!=0?1:0,rl=(mask&4)!=0?1:0,rr=(mask&8)!=0?1:0;
             int left=fl+rl,right=fr+rr,front=fl+fr,rear=rl+rr,count=left+right;
-            float dropY=-.055f*Mathf.Min(count,2)-.025f*Mathf.Max(0,count-2);
-            float rollDeg=(left-right)*3.5f;         // positive Z roll tilts left (-X) down
-            float pitchDeg=(front-rear)*2.1f;        // positive X pitch tilts nose (+Z) down
+            float dropY=-.02f*Mathf.Min(count,2)-.01f*Mathf.Max(0,count-2);
+            float rollDeg=(left-right)*2.4f;         // positive Z roll tilts left (-X) down
+            float pitchDeg=(front-rear)*1.5f;        // positive X pitch tilts nose (+Z) down
             var pos=new Vector3(basePose.m03,basePose.m13+dropY,basePose.m23);
             var rot=Quaternion.LookRotation(new Vector3(basePose.m02,basePose.m12,basePose.m22),
                 new Vector3(basePose.m01,basePose.m11,basePose.m21));
@@ -406,7 +409,7 @@ namespace Amherst
         // Returns closest unflattened corner (0..3) within reach of slash point.
         internal static int Knife20HitWheel(Vector2 playerAt,Vector2 dir,Vector2 carMap,Vector2 forward,float length,float width,byte existingMask,float reach,out Vector2 wheelMap){
             wheelMap=carMap;
-            var right=new Vector2(forward.y,-forward.x);
+            var right=new Vector2(-forward.y,forward.x);      // x east, y south: the car's own +X
             var tip=playerAt+dir*.65f;
             float best=reach*reach;int found=-1;
             float hx=width*.46f,hz=length*.33f;
@@ -420,6 +423,9 @@ namespace Amherst
             }
             return found;
         }
+
+        byte Knife20Flats(Vector2 map,in Matrix4x4 pose)=>
+            knife20FlatMask.Count==0?(byte)0:Knife20LiveMask(knife20FlatMask,knife20FlatBase,Knife20CarKey(map),pose);
 
         bool Knife20TryFlatTire(Vector2 dir){
             const float reach=Knife20Reach+.25f;
@@ -657,17 +663,24 @@ namespace Amherst
             else if(hand.lower!=null&&(wrist-hand.lower.position).sqrMagnitude>1e-5f)
                 handDir=(wrist-hand.lower.position).normalized;
             else handDir=rig.body!=null?rig.body.forward:Vector3.forward;
-            Vector3 upHint=rig.body!=null?rig.body.up:Vector3.up;
-            if(Mathf.Abs(Vector3.Dot(handDir,upHint))>.95f)upHint=rig.body!=null?rig.body.right:Vector3.right;
-            Quaternion rot=Quaternion.LookRotation(handDir,upHint);
+            // A fist round the handle: across the palm, the blade up and forward, the edge ahead.
+            Vector3 across=rig.body!=null?rig.body.up:Vector3.up,grip=wrist+handDir*.055f;
+            var index=hand.digits[1,0];var little=hand.digits[4,0];
+            if(index!=null&&little!=null&&(index.position-little.position).sqrMagnitude>1e-6f){
+                across=(index.position-little.position).normalized;
+                grip+=Vector3.Cross(handDir,across).normalized*.022f;
+                if(Valley.Dt>0&&!Valley.Paused)for(int i=1;i<=4;i++){
+                    var curl=Quaternion.AngleAxis(-52,across);
+                    for(int j=0;j<=2;j++){var joint=hand.digits[i,j];if(joint!=null)joint.rotation=curl*joint.rotation;}
+                }
+            }
+            Vector3 along=(across*.8f+handDir*.6f).normalized;
+            Quaternion rot=Quaternion.LookRotation(along,-handDir);
             if(slashing){
                 float sweep=Mathf.Sin(Mathf.Clamp01(slashT)*Mathf.PI);
-                rot*=Quaternion.Euler(14f*sweep,-28f*sweep,75f);
-            }else{
-                rot*=Quaternion.Euler(8f,0,75f);
+                rot=Quaternion.LookRotation(Vector3.Slerp(along,handDir,sweep),-across);
             }
-            Vector3 grip=wrist+handDir*.055f;
-            Knife20RenderMesh(props,Matrix4x4.TRS(grip,rot,Vector3.one),glint);
+            Knife20RenderMesh(props,Matrix4x4.TRS(grip-rot*new Vector3(0,0,.045f),rot,Vector3.one),glint);
         }
 
         internal void Knife20RenderMesh(Street20Props props,Matrix4x4 pose,bool glint){
@@ -691,21 +704,21 @@ namespace Amherst
                 car.SetPositionAndRotation(new Vector3(tilted.m03,tilted.m13,tilted.m23),
                     Quaternion.LookRotation(new Vector3(tilted.m02,tilted.m12,tilted.m22),new Vector3(tilted.m01,tilted.m11,tilted.m21)));
             }
-            // Player's drawn knife.
+            // Player's drawn knife. In first person the body stays on, without its head, so that the
+            // hand and forearm holding the knife are its own.
+            if(knife20NoHead){knife20NoHead.localScale=Vector3.one;knife20NoHead=null;}
             bool mine=Knife20Drawn&&Feet13&&!Move10Limp;
-            if(mine){
+            if(mine&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null){
                 bool slash=street13Swing>=0;
                 float t=slash?Mathf.Clamp01(street13Swing/Knife20SlashTime):0;
-                if(onFootView&&lens!=null){
-                    var cam=lens.transform;
+                if(onFootView&&lens!=null&&activePerson.head&&activePerson.right!=null){
+                    var cam=lens.transform;var arm=activePerson.right;
                     float sw=slash?Mathf.Sin(t*Mathf.PI):0;
-                    var local=new Vector3(.23f-.22f*sw,-.18f+.05f*sw,.42f+.1f*sw);
-                    var lRot=Quaternion.Euler(-12f+28f*sw,-16f-52f*sw,18f+35f*sw);
-                    Knife20RenderMesh(knife20Props,Matrix4x4.TRS(cam.TransformPoint(local),cam.rotation*lRot,Vector3.one),false);
-                }else if(walker!=null&&walker.gameObject.activeSelf&&activePerson!=null){
-                    if(dt>0&&slash)Knife20PoseSlash(activePerson,t);
-                    Knife20DrawInRig(knife20Props,activePerson,slash,t,false);
-                }
+                    knife20NoHead=activePerson.head;knife20NoHead.localScale=Vector3.one*.001f;
+                    var goal=cam.TransformPoint(new Vector3(.17f-.3f*sw,-.21f+.08f*sw,.45f+.07f*sw));
+                    Reach(arm.upper,arm.lower,arm.wrist,goal,cam.right-cam.up*.7f);
+                }else if(dt>0&&slash)Knife20PoseSlash(activePerson,t);
+                Knife20DrawInRig(knife20Props,activePerson,slash,t,false);
             }
             // Puff particles (dark red slash puffs, orange pumpkin puffs, pale tire hiss).
             if(knife20PuffMesh!=null){
