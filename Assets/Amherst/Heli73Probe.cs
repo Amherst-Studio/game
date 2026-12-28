@@ -154,6 +154,8 @@ namespace Amherst
                 float began=police30Clock,broken=-1;
                 int arrests=street13Arrests;
                 bool tracked=heli73.seeing73,covered=false,confirmed=street13Seen;
+                // The officer needs a moment to be sure. Only then does the clock mean anything.
+                for(float end=police30Clock+4;!confirmed&&police30Clock<end;){yield return Police30Frame();confirmed|=street13Seen;}
                 if(route==0)yield return rooms.Diner73();
                 IEnumerator robot=route==1?Police30Drive(3,1,run):Police30Hike();
                 while(street13Stars!=0&&street13Outcome==0&&police30Clock-began<105&&Time.realtimeSinceStartup<deadline73){

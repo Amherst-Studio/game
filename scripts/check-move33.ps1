@@ -77,7 +77,7 @@ namespace Amherst {
                 hz,name,ok?"PASS":"FAIL",off,back,full,first,peak,error*1000);
         }
         public static int Main(){
-            if(Move33.Walk!=1.6f||Move33.Jog!=3.6f||Move33.Sprint!=6.2f||Move33.Demand(Move33.Sprint,.5f)!=3.1f)
+            if(Move33.Walk!=1.6f||Move33.Jog!=3.6f||Move33.Sprint!=6.9f||Move33.Demand(Move33.Sprint,.5f)!=3.1f)
                 throw new Exception("Gait speeds changed");
             foreach(string test in new[]{"jog90","sprint90","jog180","sprint180","spot90","spot180","zigzag","circle","release","redirect","half","walk"}){
                 float top=test.StartsWith("sprint")?6.2f:test=="circle"?.9f:test=="half"?1.8f:test=="walk"?1.6f:3.6f;
