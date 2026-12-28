@@ -206,12 +206,19 @@ namespace Amherst
                 kinds[k]=(byte)(Mathf.Max(asphalt,Mathf.Max(concrete,gravel))<=0?Kind.Open:gravel>asphalt&&gravel>concrete?Kind.Gravel:
                     concrete>asphalt?Kind.Concrete:Kind.Asphalt);
 
+                // Keep the grass tint independent of the bare patches under trees.
+                float plantSoil=soil;
+                if(leaves>0&&!field&&!sand&&!(own&&rally)){
+                    float bare=Step(.42f,.74f,.65f*Noise(mx*.14f,mz*.14f)+.35f*Noise(mx*.5f,mz*.5f));
+                    soil=Mathf.Max(soil,.5f*bare*leaves);
+                }
                 float hayish=field?1:.7f*Step(.42f,.72f,Noise(mx*.085f,mz*.085f)*.7f+Noise(mx*.31f,mz*.31f)*.3f)*(1-.5f*kept);
                 float grass=(1-leaves)*(1-soil);
                 float w0=grass*(1-hayish),w1=grass*hayish,w2=leaves*(1-soil),w3=soil;
                 cover[k]=new Color(w0,w1,w2,w3);
                 if(x<288&&z<288){
-                    var t=lawn*w0+hay*w1+floor*w2+earth*w3;
+                    float blades=(1-leaves)*(1-plantSoil);
+                    var t=lawn*(blades*(1-hayish))+hay*(blades*hayish)+floor*(leaves*(1-plantSoil))+earth*plantSoil;
                     tint[z*288+x]=kinds[k]!=0?new Color32(96,96,98,255):(Color32)new Color(t.x,t.y,t.z,1).gamma;
                 }
             }
@@ -383,6 +390,7 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         Material[] groundLooks;                         // open ground, asphalt, concrete, gravel
+        Material[] paving32,dryGround32;
         MaterialPropertyBlock groundLayers;
         Texture2D groundSoil,groundSand;
         Color groundWet=Color.white;                    // how much rain darkens the ground; the plants on it follow
@@ -410,7 +418,7 @@ namespace Amherst
             int parts=0;foreach(var f in cut.faces)if(f.Count>0)parts++;
             mesh.subMeshCount=parts;
             var looks=new Material[parts];parts=0;
-            for(int k=0;k<4;k++)if(cut.faces[k].Count>0){mesh.SetTriangles(cut.faces[k],parts,false);looks[parts++]=groundLooks[k];}
+            for(int k=0;k<4;k++)if(cut.faces[k].Count>0){mesh.SetTriangles(cut.faces[k],parts,false);looks[parts++]=paving32[k];}
             mesh.bounds=packet.gridBounds;
             var view=Make(block.root.transform,"Ground",mesh,looks[0]).GetComponent<MeshRenderer>();
             view.sharedMaterials=looks;view.shadowCastingMode=ShadowCastingMode.Off;
@@ -443,13 +451,21 @@ namespace Amherst
         void InitGround(){
             ReadBendEdge();
             groundLooks=new Material[4];
-            for(int k=0;k<4;k++)groundLooks[k]=new Material(Resources.Load<Material>("GroundLayers/"+groundNames[k]));
+            paving32=new Material[4];
+            dryGround32=new Material[4];
+            for(int k=0;k<4;k++){
+                var dry=dryGround32[k]=Resources.Load<Material>("GroundLayers/"+groundNames[k]);
+                groundLooks[k]=new Material(dry);
+                // The garage shell and Mill Street mesh keep their own rain response.
+                paving32[k]=k==1||k==2?new Material(dry):groundLooks[k];
+            }
             Texture2D grass=Resources.Load<Texture2D>("leafy_grass"),bumps=Resources.Load<Texture2D>("GroundLayers/turf_normal");
             groundSoil=groundSand=Resources.Load<Texture2D>("forest_ground_04");
             Shader.SetGlobalTexture("_GroundGrass",grass);      // the blades of YardCover.hlsl
-            var looks=new[]{grass,grass,Resources.Load<Texture2D>("forest_leaves_02"),groundSoil};
-            var colours=new[]{new Vector4(.32f,.54f,.44f,1),new Vector4(.5f,.62f,.62f,1),new Vector4(.8f,.78f,.75f,1),new Vector4(.74f,.76f,.83f,1)};
-            float[] tiles={1.8f,2.4f,2f,2.4f},smooth={.07f,.07f,.08f,.1f},bump={.8f,.8f,.5f,.5f};
+            var looks=new[]{grass,grass,Resources.Load<Texture2D>("forest_leaves_32"),groundSoil};
+            looks[2].anisoLevel=8;
+            var colours=new[]{new Vector4(.32f,.54f,.44f,1),new Vector4(.5f,.62f,.62f,1),new Vector4(.66f,.66f,.70f,1),new Vector4(.74f,.76f,.83f,1)};
+            float[] tiles={1.8f,2.4f,3f,2.4f},smooth={.07f,.07f,.08f,.1f},bump={.8f,.8f,.5f,.5f};
             var b=groundLayers=new MaterialPropertyBlock();
             for(int k=0;k<4;k++){
                 b.SetTexture("_Splat"+k,looks[k]);b.SetTexture("_Normal"+k,bumps);
@@ -462,15 +478,26 @@ namespace Amherst
             }
             b.SetFloat("_NumLayersCount",4);
         }
-        // Rain darkens the paving and gives it an even sheen. There is no standing water.
+        // Rain softens the paving normals for longer reflections without puddles.
         void WetGround(float wet){
             groundWet=Color.Lerp(Color.white,new Color(.66f,.70f,.74f),wet);
             for(int k=1;k<4;k++){
-                var dry=Resources.Load<Material>("GroundLayers/"+groundNames[k]);
-                groundLooks[k].SetColor("_BaseColor",dry.GetColor("_BaseColor")*groundWet);
-                groundLooks[k].SetFloat("_Smoothness",Mathf.Lerp(dry.GetFloat("_Smoothness"),k==3?.3f:.55f,wet));
+                var dry=dryGround32[k];
+                Color color=dry.GetColor("_BaseColor");
+                float smooth=dry.GetFloat("_Smoothness");
+                groundLooks[k].SetColor("_BaseColor",color*groundWet);
+                groundLooks[k].SetFloat("_Smoothness",Mathf.Lerp(smooth,k==3?.3f:.55f,wet));
+                if(k==3)continue;
+                Color shade=k==1?Color.Lerp(Color.white,new Color(.50f,.53f,.57f),wet):groundWet;
+                paving32[k].SetColor("_BaseColor",color*shade);
+                paving32[k].SetFloat("_Smoothness",Mathf.Lerp(smooth,k==1?.86f:.68f,wet));
+                paving32[k].SetFloat("_BumpScale",Mathf.Lerp(dry.GetFloat("_BumpScale"),k==1?.08f:.14f,wet));
             }
         }
-        void ReleaseGround(){if(groundLooks!=null)foreach(var look in groundLooks)Destroy(look);}
+        void ReleaseGround(){
+            if(groundLooks==null)return;
+            foreach(var look in groundLooks)Destroy(look);
+            Destroy(paving32[1]);Destroy(paving32[2]);
+        }
     }
 }
