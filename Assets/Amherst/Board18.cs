@@ -19,7 +19,7 @@ namespace Amherst
             public float shown38;
             public int live38;
 #if AMHERST_TESTS
-            public List<Mesh> rendered38;
+            internal List<Mesh> rendered38;      // not public: Unity would serialize it and refuse the build
 #endif
             public Vector3 at;
             public float steer;                          // degrees, clockwise for the driver
