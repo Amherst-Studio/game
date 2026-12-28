@@ -68,6 +68,7 @@ namespace Amherst
             if(coop16Client)return "The host runs the events";
             if(aboard14||Coop16Riding)return "Not from the passenger seat";
             if(TriumphRiding)return "Not on the motorcycle";
+            if(lake27Riding)return "Not in the boat";
             if(street13Stars>0)return "Lose the police first";
             if(missions13!=null&&missions13.State!=Activities.State.Idle)return "Finish the mission first";
             if(Side15Host.Events16SideBusy)return "Finish the side job first";

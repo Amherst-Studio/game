@@ -93,6 +93,7 @@ namespace Amherst
             bool active=valleyOn&&On(Valley.Sys.Missions)&&missions13!=null&&missions13.State!=Amherst.Activities.State.Idle;
             I2Bind("leave",()=>{if(!Coop16Ask(C16Quit,0)){missions13.Quit();Missions13Drain();}page=0;},active);
             I2Bind("controls",()=>page=I4PadPage,Pad16.On);
+            I2Bind("opening",OpeningAgain,OpeningFree);
             Echo17Pause();
             PlayPause(default);
             I2Bind("resume",()=>page=0).Focus();

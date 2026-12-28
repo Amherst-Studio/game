@@ -93,7 +93,7 @@ namespace Amherst
         internal int Skills16PollFightsWon()
         {
             if (!street13On) return 0;
-            bool onFoot = walking && !TriumphRiding && !aboard14 && !Coop16Riding;
+            bool onFoot = walking && !Lake27Mounted && !aboard14 && !Coop16Riding;
             int won = 0;
             for (int i = 0; i < street13People.Length; i++)
             {

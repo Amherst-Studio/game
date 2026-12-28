@@ -398,13 +398,14 @@ namespace Amherst {
             // one slot to the upload, never two, even during a reversal.
             // Retire the furthest block so the nearest edge goes last.
             if(!float.IsInfinity(best)&&retiring.Count>0&&active.Count>=Window){
-                int nextOut=0;
+                int nextOut=-1;
                 float furthest=-1;
                 for(int i=0;i<retiring.Count;i++){
+                    if(Switch30Keep(retiring[i]))continue;
                     float gap=Gap2(retiring[i],player);
                     if(gap>furthest){furthest=gap;nextOut=i;}
                 }
-                long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);
+                if(nextOut>=0){long t13=Load13.Begin();Retire(retiring[nextOut]);Load13.End(Load13.Retire,t13);retiring.RemoveAt(nextOut);}
             }else if(!float.IsInfinity(best)){
                 var ready=jobs[next];jobs.Remove(next);
                 long t13=Load13.Begin();Attach(ready.GetAwaiter().GetResult(),player);Load13.End(Load13.Attach,t13);unfilled--;

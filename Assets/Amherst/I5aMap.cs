@@ -28,6 +28,7 @@ namespace Amherst
             i5aViewport=i2Root.Q("viewport");
             i5aAtlas=i2Root.Q<Image>("atlas");
             i5aAtlas.scaleMode=ScaleMode.StretchToFill;
+            Lake27MapSheet();
             i5aRoute=i2Root.Q("route");
             i5aPlaces=i2Root.Q("places");
             i5aMarks=i2Root.Q("marks");
@@ -127,6 +128,7 @@ namespace Amherst
                 i5aAtlas.style.top=corner.y;
                 i5aAtlas.style.width=extent.x*zoom;
                 i5aAtlas.style.height=extent.y*zoom;
+                Lake27MapPlace();
             }
             var mission=valleyOn&&On(Valley.Sys.Missions)&&missions13!=null?missions13Route:null;
             if(moved||preview!=i5aLastPreview||mission!=i5aLastMission||player!=i5aLastPlayer){
@@ -191,6 +193,11 @@ namespace Amherst
         void I5aMapMarks(){
             i5aMarkCount=0;
             var view=i5aView;
+            if(Switch30Lives!=null)for(int i=0;i<CandidoRoster;i++){
+                if(i==traveler)continue;
+                var dot=view.Project(Switch30Lives[i].map);
+                if(view.Inside(dot,-8))I5aDot(dot,7,new Color(.32f,.85f,.78f),Switch30Name(i));
+            }
             if(selection==PinId)I5aDot(view.Project(previewPin.position),7,Gold);
             var mark=view.Project(player);
             if(view.Inside(mark,12)){

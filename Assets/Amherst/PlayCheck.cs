@@ -157,6 +157,8 @@ namespace Amherst
         // Self-tests that bring their own driver. The standard test must not move the player while one of them plays.
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
+            "-intro30Probe",
+            "-bike29Probe",
             "-candidoProbe",
             "-collide16Probe",
             "-danny27Probe",
@@ -171,16 +173,19 @@ namespace Amherst
             "-front22Probe",
             "-guns27Probe",
             "-heat21Probe",
+            "-height27Probe",
             "-live23Probe",
             "-rally21Probe",
             "-dirt29Probe",
             "-homes16Probe",
             "-life21Probe",
             "-hoops21Probe",
+            "-lake27Probe",
             "-market15Probe",
             "-missions13Probe",
             "-pad16Probe","-senseProbe",
             "-parking17Probe",
+            "-police28Probe",
             "-radar15Probe",
             "-radio15Probe",
             "-rage27Probe",
@@ -196,15 +201,20 @@ namespace Amherst
             "-talk16Probe",
             "-talk22Probe",
             "-triumphProbe",
+            "triumphProbe",
             "-umass23Probe",
             "-dash22Probe",
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-switch30Probe")){yield return ShotGuard(Switch30Probe());Application.Quit();yield break;}
+            if(Valley.Has("-height27Probe")){yield return ShotGuard(Height27Probe());Application.Quit();yield break;}
+            if(Valley.Has("-bike29Probe")){yield return Bike29Probe();yield break;}
             if(Valley.Has("-umass23Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Umass23Probe());Application.Quit();yield break;}
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
+            if(Valley.Has("-openingProbe")){yield return ShotGuard(OpeningProbe());yield break;}
             if(Valley.Has("-dayProbe")){yield return DayProbe();Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-feelProbe")>=0){yield return ShotGuard(FeelProbe());Application.Quit();yield break;}
             if(Valley.Has("-audioProbe")){yield return AudioProbe();Application.Quit();yield break;}

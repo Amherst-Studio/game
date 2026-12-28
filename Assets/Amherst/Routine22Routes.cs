@@ -236,7 +236,7 @@ namespace Amherst
             }
             if (job == Duty22.Mail)
                 return posts22.Count>1 && Locate22(posts22[pick%posts22.Count],job,out s) &&
-                    (s.target-FolkEye).sqrMagnitude<90*90 && Approach22(s,26,out _,out _) && PostRoute22(ref s);
+                    (s.target-FolkEye).sqrMagnitude<90*90 && Approach22(s,MailApproach22,out _,out _) && PostRoute22(ref s);
             // Use the actual stop poles. A residential street without a transit
             // stop gets a school pickup on a clear stretch by a mailbox.
             for (int i=0;i<lifeStops.Count;i++)
@@ -258,6 +258,10 @@ namespace Amherst
             }
             return false;
         }
+
+        // At 7 m/s the mail van needs about 11 m to brake. Keep the lead-in
+        // short enough to start after a bend on a residential street.
+        const float MailApproach22=18;
 
         // Project the start backwards along the measured way. Reject a bend
         // or junction that could make the traffic planner turn before the call.
@@ -317,7 +321,8 @@ namespace Amherst
                 round.duty!=Duty22.Refuse && (s.wait-FolkEye).sqrMagnitude>88*88 ||
                 round.Driver && (!Hidden22(s.wait,3) && (s.wait-FolkEye).sqrMagnitude<65*65 ||
                     ((round.duty==Duty22.Mail?s.second:s.first)-FolkEye).sqrMagnitude>90*90) ||
-                (s.centre-player).sqrMagnitude>135*135 || !Approach22(s,26,out int to,out var start) ||
+                (s.centre-player).sqrMagnitude>135*135 ||
+                !Approach22(s,round.duty==Duty22.Mail?MailApproach22:26,out int to,out var start) ||
                 !town.Resident(Cell(start))) return false;
             if (round.duty==Duty22.Delivery && !ReserveDoor22(s.box)) return false;
             bool hidden=Hidden22(start,15);
@@ -666,11 +671,12 @@ namespace Amherst
                 float speed=Mathf.MoveTowards(f.vel.magnitude,target,dt*3.6f);
                 var move=Vector2.ClampMagnitude(delta,speed*dt);
                 var p=f.map+move;
-                bool blocked=false;
-                foreach (var other in folks)
-                    if (other!=f && other.alive && (other.map-p).sqrMagnitude<.58f*.58f &&
-                        (other.map-p).sqrMagnitude<(other.map-f.map).sqrMagnitude) { blocked=true; break; }
-                if (move.sqrMagnitude>0 && (blocked || !Clear22(p,.22f) || (player-p).sqrMagnitude<.45f*.45f))
+                bool moving=move.sqrMagnitude>0, blocked=false;
+                if (moving)
+                    foreach (var other in folks)
+                        if (other!=f && other.alive && (other.map-p).sqrMagnitude<.58f*.58f &&
+                            (other.map-p).sqrMagnitude<(other.map-f.map).sqrMagnitude) { blocked=true; break; }
+                if (moving && (blocked || !Clear22(p,.22f) || (player-p).sqrMagnitude<.45f*.45f))
                 {
                     move=default;
                     if ((r.pause+=dt)>2.5f) r.finished=true;

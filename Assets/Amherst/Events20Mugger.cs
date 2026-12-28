@@ -84,9 +84,10 @@ namespace Amherst
                 var p=new Vector3(Vector3.Dot(d,body.right),Vector3.Dot(d,body.up),Vector3.Dot(d,body.forward));
                 points.Add(p);top=Mathf.Max(top,p.y);
             }
-            var centre=new Vector3(0,top-.11f,0);
+            float size=cr.WorldSize;
+            var centre=new Vector3(0,top-.11f*size,0);
             float low=float.MaxValue,high=float.MinValue;
-            foreach(var p in points)if(Mathf.Abs(p.y-centre.y-.03f)<.02f){low=Mathf.Min(low,p.z);high=Mathf.Max(high,p.z);}
+            foreach(var p in points)if(Mathf.Abs(p.y-centre.y-.03f*size)<.02f*size){low=Mathf.Min(low,p.z);high=Mathf.Max(high,p.z);}
             if(high>low)centre.z=(low+high)*.5f;
             for(int i=0;i<points.Count;i++)points[i]-=centre;
             const int round=40,rings=12;
@@ -97,12 +98,12 @@ namespace Amherst
                 return new Vector3(Mathf.Sin(down)*Mathf.Sin(turn),Mathf.Cos(down),Mathf.Sin(down)*Mathf.Cos(turn));
             }
             for(int ring=0;ring<=rings;ring++)for(int step=0;step<round;step++){
-                var way=Toward(ring,step);float far=.085f;
+                var way=Toward(ring,step);float far=.085f*size;
                 foreach(var p in points){
                     float along=Vector3.Dot(p,way);
                     if(along>far&&along*along>.955f*p.sqrMagnitude)far=along;
                 }
-                radius[ring,step]=Mathf.Min(far,.135f);
+                radius[ring,step]=Mathf.Min(far,.135f*size);
             }
             // Smoothed without ever going inside what was measured.
             for(int pass=0;pass<3;pass++){

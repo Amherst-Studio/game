@@ -179,7 +179,7 @@ namespace Amherst
             Rag10Free(f);
             f.bump=f.flee=f.gawk=f.flinch=0;f.hurt=false;
             var walk=new Vector3(f.vel.x,0,-f.vel.y);
-            Rag10Activate(r,d,folk9Female[f.rig],Vector3.ClampMagnitude(walk,5)+push);
+            Rag10Activate(r,d,folk9Female[f.rig],Vector3.ClampMagnitude(walk,5)+push,rig.WorldSize);
             f.rag=r;f.vel=default;f.pace=0;
             rag10Hits++;rag10LastHit=Valley.Time;
             Rag10Alarm(index,f.map,speedIn);

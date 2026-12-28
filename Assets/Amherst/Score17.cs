@@ -67,9 +67,10 @@ namespace Amherst
             score17Hit=Source(false);
             score17HitReq[0]=Open("paid-in-full",false);score17HitReq[1]=Open("town-lockup",false);
         }
-        AudioSource Source(bool loop){
-            var s=gameObject.AddComponent<AudioSource>();
-            s.playOnAwake=false;s.loop=loop;s.spatialBlend=0;s.dopplerLevel=0;s.volume=0;s.priority=16;s.ignoreListenerPause=true;
+        AudioSource Source(bool loop)=>MusicSource(gameObject,loop,0);
+        internal static AudioSource MusicSource(GameObject host,bool loop,float gain){
+            var s=host.AddComponent<AudioSource>();
+            s.playOnAwake=false;s.loop=loop;s.spatialBlend=0;s.dopplerLevel=0;s.volume=Loud*gain;s.priority=16;s.ignoreListenerPause=true;
             return s;
         }
         UnityWebRequest Open(string name,bool stream){

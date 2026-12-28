@@ -151,7 +151,11 @@ namespace Amherst
         // crossing and return along the actual approach, without an impact.
         Vector2 valleyReturn;
         bool valleyEntry, valleyOnFoot, valleyNotice;
-        static float ValleyMargin(Vector2 p)=>Mathf.Min(Mathf.Min(p.x+10245,20995-p.x),Mathf.Min(p.y+8390,13095-p.y));
+        // In the narrow lake strip the notice distances count threefold.
+        // Return with 4.5 m left, before the nose (1.92 m ahead) reaches
+        // Lake27Out's 2 m safety band and Crash8Judge pushes the car back.
+        float ValleyMargin(Vector2 p)=>Mathf.Min(Mathf.Min(p.x+10245,20995-p.x),Mathf.Min(
+            data.lake27==null?p.y+8390:p.y< -8390?(data.lake27.Rim(p)-2.5f)*3:data.lake27.Gate(p),13095-p.y));
         bool ValleyExit(Vector2 p){
             float margin=ValleyMargin(p);
             if(margin>105){valleyEntry=valleyNotice=false;return false;}
@@ -222,6 +226,7 @@ namespace Amherst
         }
         void FixedUpdate(){
             if(!ready||coop16ServerOn||Physics.simulationMode!=SimulationMode.FixedUpdate)return;
+            Bike29Fixed();
             p1Driving=motoring;
             if(p1Driving)P1Forces(p1Gas.Take(),p1Turn.Take(),p1Hand.Take()!=0);
             else if(P1LooseBodies()){

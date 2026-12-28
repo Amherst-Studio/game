@@ -64,6 +64,7 @@ namespace Amherst
             const int row=4*Aprons.Side;
             beach=false;
             bool rally=Rally21.In(WorldData.Cell(origin+Vector2.one*72))!=null;
+            bool lakeside=s.pixels!=null&&Lake27Data.In(WorldData.Cell(origin+Vector2.one*72));
             bool pond=s.trails!=null&&origin.x>=-480&&origin.x<32&&origin.y>=-3264&&origin.y<-2752;
             bool home=s.beds!=null&&origin.x+144>552&&origin.x<774&&origin.y+144>-1176&&origin.y<-984;
             for(int z=0;z<Side;z++)for(int x=0;x<Side;x++){
@@ -148,6 +149,11 @@ namespace Amherst
                     leaves=Mathf.Max(leaves,s.beds[m+1]/255f);
                 }
                 bool sand=false;
+                if(lakeside&&!own){
+                    // Beach, lake bed and trodden earth have codes of their own (Lake27Data.Paint).
+                    int land=s.pixels[4*(Mathf.Min(z,287)*288+Mathf.Min(x,287))+3];
+                    if(land==Lake27Data.Sand||land==Lake27Data.Soil){soil=1;leaves=0;sand=land==Lake27Data.Sand;}
+                }
                 if(s.bank!=null){
                     int i=Mathf.Min(47,x/6),j=Mathf.Min(47,z/6),n=j*49+i;float u=x/6f-i,v=z/6f-j;
                     float shore=-Mathf.Lerp(Mathf.Lerp(s.bank[n].x,s.bank[n+1].x,u),Mathf.Lerp(s.bank[n+49].x,s.bank[n+50].x,u),v);

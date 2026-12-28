@@ -51,23 +51,24 @@ namespace Amherst
             if(rig==null||rig.root==null||!rig.root.activeSelf)return false;
             var root=rig.root.transform;
             handRot=root.rotation;
+            float size=rig.held is CastRig person?person.WorldSize:root.lossyScale.y;
             if(rig.held is CastRig cr&&cr.body!=null&&cr.right!=null&&cr.right.wrist!=null){
                 if(raiseSign){
                     Vector3 o=cr.body.position,f=cr.body.forward,r=cr.body.right,u=Vector3.up;
-                    Vector3 goal=o+u*(Events20Grip(cr)+bob)+f*.28f+r*.29f;
+                    Vector3 goal=o+u*(Events20Grip(cr)+bob)+(f*.28f+r*.29f)*cr.WorldSize;
                     Reach(cr.right.upper,cr.right.lower,cr.right.wrist,goal,r-u*.45f-f*.35f);
                 }
                 handPos=cr.right.wrist.position;
-                headPos=cr.head!=null?cr.head.position+Vector3.up*.34f:root.position+Vector3.up*1.92f;
+                headPos=cr.head!=null?cr.head.position+Vector3.up*.34f:root.position+Vector3.up*(1.92f*size);
                 return true;
             }
-            handPos=root.position+Vector3.up*(raiseSign?1.44f+bob:1.05f)+root.forward*.26f+root.right*.23f;
-            headPos=root.position+Vector3.up*1.92f;
+            handPos=root.position+(Vector3.up*(raiseSign?1.44f:1.05f)+root.forward*.26f+root.right*.23f)*size+Vector3.up*(raiseSign?bob:0);
+            headPos=root.position+Vector3.up*(1.92f*size);
             return true;
         }
 
         // Where a sign is held: below the chin, or a short person has the pole across the face.
-        static float Events20Grip(CastRig cr)=>cr.head!=null?Mathf.Min(1.44f,cr.head.position.y-cr.body.position.y-.24f):1.3f;
+        static float Events20Grip(CastRig cr)=>cr.head!=null?Mathf.Min(1.44f*cr.WorldSize,cr.head.position.y-cr.body.position.y-.24f*cr.WorldSize):1.3f*cr.WorldSize;
 
         // Pose the player's right hand when marching in the protest with a sign.
         internal bool Events20PlayerSign(float bob,out Vector3 handPos,out Quaternion handRot){
@@ -76,7 +77,7 @@ namespace Amherst
             if(Move10Limp||aboard14)return false;
             var cr=activePerson;
             Vector3 o=cr.body.position,f=cr.body.forward,r=cr.body.right,u=Vector3.up;
-            Vector3 goal=o+u*(Events20Grip(cr)+bob)+f*.28f+r*.29f;
+            Vector3 goal=o+u*(Events20Grip(cr)+bob)+(f*.28f+r*.29f)*cr.WorldSize;
             Reach(cr.right.upper,cr.right.lower,cr.right.wrist,goal,r-u*.45f-f*.35f);
             handPos=cr.right.wrist.position;
             handRot=walker.rotation;
