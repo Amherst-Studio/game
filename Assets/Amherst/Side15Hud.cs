@@ -19,14 +19,16 @@ namespace Amherst
         void Side15DrawPlay(){
             // Left column, under the mission card and the shop prompt.
             float x=26,y=168,w=280;
-            if(side15JobOn&&side15JobLine.Length>0){
+            if(side15Game.SideTask46&&side15JobOn&&side15JobLine.Length>0){
+                side15Game.Task46();
                 Side15Fill(x,y,w,52,Side15Shade);
                 Side15Fill(x,y,3,52,side15JobFood?Side15Mint:Side15Gold);
                 Side15Text(side15JobLine,x+14,y+4,w-22,22,15,Side15Milk,true);
                 Side15Text(side15JobSub,x+14,y+26,w-22,20,13,Side15Mute,false);
                 y+=58;
             }
-            if(side15RaceLine.Length>0){
+            else if(side15RaceLine.Length>0&&(side15RaceOn?side15Game.SideTask46:side15Game.RacePrompt46)){
+                side15Game.Task46();
                 Side15Fill(x,y,w,52,Side15Shade);
                 Side15Fill(x,y,3,52,Side15Gold);
                 Side15Text(side15RaceLine,x+14,y+4,w-22,22,16,Side15Gold,true);

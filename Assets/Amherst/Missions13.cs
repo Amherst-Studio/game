@@ -47,6 +47,8 @@ namespace Amherst
             }catch(Exception e){Debug.LogWarning("AMHERST activities unavailable: "+e.Message);return;}
             missions13=new A13.Engine(missions13Book,testing?1u:(uint)Environment.TickCount);
             missions13.Can.Remove("bus");
+            if(stage46==Start46.Free)missions13.Still(240);
+            hattie46=missions13Book.Find("overdue");dob46=missions13Book.Find("slice");board46=missions13Book.Find("rides");
             Bike29Start();
             if(Valley.Failed("sidejobs"))missions13.Can.Remove("ramps");
             CandidoStart();
@@ -150,7 +152,7 @@ namespace Amherst
             Heist29Sense();
             Missions13Report();
             // Leave the call unoffered until the player has answered the person here.
-            w.HoldCalls36=InTalk36||introShotVisited&&missions13Offer>=0&&!Coop16Runs&&!coop16ServerOn;
+            Calls46(dt);
             e.Step(dt);
             Missions13Drain();
             Missions13ActorsTick(dt);
@@ -223,8 +225,8 @@ namespace Amherst
                 for(int i=0;i<missions13HasStart.Length;i++){
                     if(!missions13HasStart[i]||!Missions13Waiting(i)||Mathf.Abs(speed)>1.5f&&!walking)continue;
                     float d=Vector2.Distance(player,missions13Starts[i]);
-                    // Where two begin: not one turned down, then the one done less often.
-                    int r=Missions13Turned(i)?int.MaxValue-1:e.Times[i];
+                    // At a shared start, offer the job the player came for first.
+                    int r=Missions13Turned(i)?int.MaxValue-1:i==missions13Tracked?-1:e.Times[i];
                     if(d<reach&&(r<rank||r==rank&&d<best)){best=d;rank=r;missions13Near=i;}
                 }
                 if(e.Reach>=0&&missions13Near<0)missions13Near=e.Reach;
@@ -274,6 +276,7 @@ namespace Amherst
             // A borrowed vehicle still on loan goes back first.
             Missions13GiveBack();
             if(!missions13.Start(i)){Tell("Not just now");return false;}
+            missions13RouteDirty=true;
             coop29Starter=missions13HotGuest=by;
             heist29Taken=false;
             missions13Offer=-1;missions13Tracked=-1;missions13LastDone=-1;missions13SkyAsked=-1;
@@ -293,6 +296,7 @@ namespace Amherst
             Coop16MissionEvent(in e);
             switch(e.Kind){
                 case A13.EventKind.Message:
+                    if(coop16ServerOn)break;
                     if(RaceBusy23||Events16First||Switch30Scene)missions13Later=e.A;
                     else if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;Missions13Chime();}
                     break;
@@ -315,6 +319,7 @@ namespace Amherst
                 case A13.EventKind.Failed:Missions13FailCard(e.Text);break;
                 case A13.EventKind.Star:Missions13CardStar(e.Text);break;
                 case A13.EventKind.Done:
+                    if(!coop16Client&&stage46==Start46.Hattie&&e.A==hattie46)stage46=Start46.Scene;
                     missions13LastDone=e.A;
                     Missions13DoneCard(e.Text,e.B,e.Seconds);missions13Wrapping=true;missions13RouteDirty=true;break;
                 case A13.EventKind.Cash:

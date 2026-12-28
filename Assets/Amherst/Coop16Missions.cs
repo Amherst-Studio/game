@@ -66,7 +66,7 @@ namespace Amherst
                 Missions13Destroy(missions13Actors[k].body);missions13Actors[k].body=null;missions13Actors[k].here=false;
             }
             Missions13ClearGivers();Missions13ClearCard();
-            missions13Offer=-1;missions13RouteDirty=true;
+            missions13Offer=missions13Tracked=-1;dismissDob47=false;missions13RouteDirty=true;
         }
 
         // ------------------------------------------------------------ what a player is
@@ -339,6 +339,7 @@ namespace Amherst
                 w.Fixed32(a.at.x,100);w.Fixed32(a.at.y,100);w.Fixed16(Coop16Wrap(a.facing),10000);
                 w.Byte(Mathf.Clamp(Mathf.RoundToInt(a.speed*10),0,255));
             }
+            w.Byte((int)stage46);w.Byte(leader46);
             Coop16Send(w,false);
         }
 
@@ -348,8 +349,7 @@ namespace Amherst
             int stamp=r.I32();
             var e=missions13;
             if(coop16MissionHeard&&!Coop16Newer(stamp,coop16MissionStamp))return;
-            if(!e.Coop16Read(r)){r.Ok=false;return;}
-            coop16MissionHeard=true;coop16MissionStamp=stamp;
+            if(!e.Coop16Read(r,(int)Start46.Free,coop16Guests.Length)){r.Ok=false;return;}
             double now=Coop16Now;
             if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
                 int flags=r.Byte();
@@ -358,6 +358,10 @@ namespace Amherst
                 coop16ActorFlags[k]=flags;coop16ActorSpeed[k]=pace;
                 coop16ActorTracks[k].Add(stamp,now,new Vector3(x,0,y),facing);
             }
+            int phase=r.Byte(),leader=r.Byte();
+            if(!r.Ok||phase>(int)Start46.Free||leader>=coop16Guests.Length){r.Ok=false;return;}
+            remote46=(Start46)phase;leader46=leader;
+            coop16MissionHeard=true;coop16MissionStamp=stamp;
         }
         // Done and its optional Cash follow each other on the reliable channel.
         bool Coop29ReadResult(int activity,int index,int stars){

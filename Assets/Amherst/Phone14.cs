@@ -20,7 +20,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         public const Key PhoneKey14=Key.O;
-        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market,Feed,Journal}
+        enum Screen14 {Home,Contacts,Friend,Call,Where,Map,Messages,Thread,Settings,Vehicles,Market,Feed,Giver,Journal}
         bool live14,up14;
         float lift14;                       // 0 in the pocket, 1 up
         readonly Screen14[] stack14=new Screen14[8];int depth14;
@@ -132,7 +132,8 @@ namespace Amherst
         }
         void Lower14(){if(!up14)return;up14=false;Click14(.6f);}
         void Go14(Screen14 to,bool fresh=false){
-            if(fresh)depth14=0;
+            if(fresh){depth14=0;focus14[0]=0;}
+            if(to==Screen14.Journal)Tab47(false);
             if(to==Screen14.Home){depth14=0;stack14[0]=to;return;}
             if(fresh){stack14[0]=Screen14.Home;}
             if(stack14[depth14]!=to){if(depth14<stack14.Length-1)depth14++;stack14[depth14]=to;}
@@ -163,7 +164,10 @@ namespace Amherst
             if(I1Phone(Cmd.Down))f+=home?4:1;
             if(I1Phone(Cmd.Up))f-=home?4:1;
             if(home&&I1Phone(Cmd.Next))f++;
-            if(home&&I1Phone(Cmd.Previous))f--;
+            if(home&&I1Phone(Cmd.Previous))f=f==0?Apps14-1:f-1;
+            if(Showing14==Screen14.Journal&&(I1Phone(Cmd.Previous)||I1Phone(Cmd.Next))){
+                Tab47(!places47);Click14(.35f);return;
+            }
             if(!home&&I1Phone(Cmd.Previous)){Back14();return;}
             f=n==0?0:home?f<0||f>=n?was:f:Mathf.Clamp(f,0,n-1);
             if(f!=was)Click14(.35f);
@@ -191,7 +195,9 @@ namespace Amherst
         int Rows14(){
             switch(Showing14){
                 case Screen14.Home:return Apps14;
-                case Screen14.Contacts:case Screen14.Messages:return Friends14.All.Count;
+                case Screen14.Contacts:return Friends14.All.Count;
+                case Screen14.Messages:return Calls47()+Friends14.All.Count;
+                case Screen14.Giver:return Available47(giver47)?1:0;
                 case Screen14.Friend:return Friends14.All[chosen14].rides?3:2;
                 case Screen14.Call:return callOver14?0:offer14==1?3:ride14.OnCall?1:0;
                 case Screen14.Where:return WhereRows14;
@@ -215,6 +221,7 @@ namespace Amherst
                         case 0:Go14(Screen14.Contacts);break;
                         case 1:Go14(Screen14.Messages);break;
                         case 2:
+                            // The phone's map cannot be moved with a stick: a pad gets the large one.
                             if(Pad16.UsingPad&&!ride14.Wanted){Lower14();OpenMap();}
                             else Go14(Screen14.Map);
                             break;
@@ -228,7 +235,12 @@ namespace Amherst
                     }
                     break;
                 case Screen14.Contacts:Pick14(row);Go14(Screen14.Friend);break;
-                case Screen14.Messages:Pick14(row);Go14(Screen14.Thread);break;
+                case Screen14.Messages:
+                    int calls=Calls47();
+                    if(row<calls){giver47=CallAt47(row);Go14(Screen14.Giver);}
+                    else{Pick14(row-calls);Go14(Screen14.Thread);}
+                    break;
+                case Screen14.Giver:if(Available47(giver47))Track47(giver47);break;
                 case Screen14.Friend:
                     if(row==0)Dial14(false);
                     else if(row==1&&Friends14.All[chosen14].rides){
@@ -245,10 +257,8 @@ namespace Amherst
                     }else HangUp14();
                     break;
                 case Screen14.Where:Where14(WhereRow14(row));break;
-                case Screen14.Map:if(Riding14)Go14(Screen14.Where);else CallOff14();break;
-                case Screen14.Journal:
-                    if(row>=0&&row<JournalCount31()){Route31(journal31[row]);Lower14();}
-                    break;
+                case Screen14.Map:if(Riding14)Go14(Screen14.Where);else if(ride14.Wanted)CallOff14();break;
+                case Screen14.Journal:PressJob47(row);break;
                 case Screen14.Settings:
                     if(row==0){ring14Kind=(ring14Kind+1)%3;voice14?.Ring(ring14Kind,.8f,1);}
                     else if(row==1)paper14=(paper14+1)%Icons14.Papers.Length;

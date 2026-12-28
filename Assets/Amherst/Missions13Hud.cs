@@ -39,6 +39,8 @@ namespace Amherst
         void Missions13HudStart(){
             int n=missions13Book.Activities.Length;
             missions13Rows=new string[n];missions13Bests=new string[n];missions13States=new string[n];
+            // The phone can start guidance before the full mission list ever opens.
+            foreach(var a in missions13Book.Activities)missions13Rows[a.Index]=a.Texts[a.Title];
             const int Sides=24;
             var v=new Vector3[(Sides+1)*2];var uv=new Vector2[v.Length];var tri=new int[Sides*12];
             for(int i=0;i<=Sides;i++){
@@ -128,9 +130,9 @@ namespace Amherst
             // The one place to make for.
             Vector2 goal=default;missions13Aiming=false;
             if(e.State==A13.State.Running&&e.MarkerCount>0){goal=new Vector2(e.Markers[0].X,e.Markers[0].Y);missions13Aiming=true;}
-            else if(e.State==A13.State.Idle&&missions13Tracked>=0&&Missions13Waiting(missions13Tracked)){goal=missions13Starts[missions13Tracked];missions13Aiming=true;}
+            else if(Aim46){goal=missions13Starts[Guide46];missions13Aiming=true;}
             missions13DistanceClock-=dt;
-            if(missions13RouteDirty||missions13Aiming&&missions13Route.Count==0&&missions13DistanceClock<=0){
+            if(missions13RouteDirty||missions13Aiming&&missions13Route.Count==0&&(missions13RouteTo!=goal||missions13DistanceClock<=0)){
                 if(dt>0){
                     missions13RouteDirty=false;missions13Route.Clear();
                     if(missions13Aiming){missions13Route=RouteBetween(player,goal);missions13RouteTo=goal;}
@@ -168,11 +170,12 @@ namespace Amherst
             if(missions13==null)return;
             var e=missions13;
             Missions13SignHud();
-            CandidoHud();
+            if(!Missions13OnJob&&missions13Offer<0&&!missions13DoneUp&&!RaceBusy23)CandidoHud();
             float y=90;
             // The phone's ride writes its pills and the friend's words along the bottom.
             float low=aboard14||sayTime14<sayLong14?H-82:H;
             if(e.State==A13.State.Running){
+                Task46();
                 Fill(26,y,330,104,missions13Shade);Fill(26,y,3,104,Mint);
                 Text(missions13Kicker,42,y+4,306,20,12,Mint,bold);
                 Text(e.GoalText,42,y+24,304,54,16,Milk,bold,TextAnchor.UpperLeft,true);
@@ -194,9 +197,10 @@ namespace Amherst
                 }
                 // A row of its own: the prompt "E     Talk" is drawn only while nobody speaks.
                 if(Heist29CanPay){Fill(26,y,330,30,missions13Shade);Text(Pad16.Text(Pad16Hints.Either("{Answer1}     Pay it a dollar","{Wheel} + {Look}: Pay it a dollar")),38,y,306,30,13,e.Warn>0?Gold:Milk,bold);y+=34;}
-            }else if(e.State==A13.State.Idle&&missions13Tracked>=0&&Missions13Waiting(missions13Tracked)&&missions13Aiming){
+            }else if(TrackTask46&&missions13Aiming){
+                Task46();
                 Fill(26,y,330,30,missions13Shade);
-                Text(missions13Rows[missions13Tracked],42,y,306,30,15,Gold,bold);
+                Text(Dob46?"See Dob about the pies":missions13Rows[missions13Tracked],42,y,306,30,15,Gold,bold);
                 Missions13Direction(y+32);
             }
             // Checkpoints, finds and wrong tries.
@@ -238,15 +242,19 @@ namespace Amherst
                 }else if(Missions13Listener()>=0)prompt="{Use} Talk";
                 if(prompt!=null){Fill(W*.5f-170,H-104,340,34,missions13Shade);Center(Pad16.Text(prompt),W*.5f-170,H-104,340,34,16,Gold,bold);}
             }
-            if(missions13Offer>=0){
+            if(missions13Offer>=0&&e.State==A13.State.Idle){
+                Task46();
                 float x=W*.5f-300,top=low-312;
                 Fill(x,top,600,254,Ink);Fill(x,top,600,3,Gold);
                 Text(missions13OfferWho,x+22,top+10,556,28,17,Mint,bold);
                 Text(missions13OfferBody,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
                 Text(Pad16.Text(missions13Yes),x+22,top+178,556,30,17,Gold,bold);
-                Text(Pad16.Text(missions13No),x+22,top+212,556,30,17,Milk,bold);
+                Text(Pad16.Text(missions13No),x+22,top+208,556,25,17,Milk,bold);
+                if(missions13Book.Activities[missions13Offer].OfferPlace<0)
+                    Text("Later? Find this call in Messages or Jobs.",x+22,top+231,556,21,14,Mint,normal);
             }
             if(e.State==A13.State.Stopped){
+                Task46();
                 float x=W*.5f-280,top=200;
                 Fill(x,top,560,230,Ink);Fill(x,top,560,3,Gold);
                 Center(e.Resumed?"Go on where you were?":"That did not work",x,top+14,560,48,32,Gold,bold);
@@ -254,7 +262,8 @@ namespace Amherst
                 Fill(x+12,top+166,264,44,Gold);Center(Pad16.Text(Pad16Hints.Either("{Answer1} Again","{Wheel} + {Look}: Answer 1    Again")),x+12,top+166,264,44,16,Ink,bold);
                 Fill(x+284,top+166,264,44,new Color(.16f,.232f,.26f));Center(Pad16.Text(Pad16Hints.Either("{Answer2} Leave it","{Wheel} + {Look}: Answer 2    Leave it")),x+284,top+166,264,44,16,Milk,bold);
             }
-            if(missions13DoneUp){
+            if(missions13DoneUp&&e.State==A13.State.Idle&&missions13Offer<0){
+                Task46();
                 float x=W*.5f-300,top=138;   // under the money label
                 Fill(x,top,600,312,Ink);Fill(x,top,600,3,Gold);
                 Center(missions13CardTitle,x,top+14,600,44,30,Gold,bold);
@@ -280,6 +289,7 @@ namespace Amherst
             if(mode31!=2){
                 var kind=Kind31.Goal;
                 foreach(var m in marks31)if(m.Story&&m.open&&m.active){kind=m.kind;break;}
+                SeenSymbol46(kind);
                 i4Layer.Element<Symbols31>(35,y+5,24,24).Single(kind,24);
             }
             Text(missions13Distance,mode31==2?42:68,y,104,34,18,Milk,bold);
@@ -298,7 +308,6 @@ namespace Amherst
             var e=missions13;
             for(int i=0;i<missions13Book.Activities.Length;i++){
                 var a=missions13Book.Activities[i];
-                missions13Rows[i]=a.Texts[a.Title];
                 missions13Bests[i]=e.Best[i]>0?Missions13Minutes(e.Best[i]):"";
                 string state;
                 if(!Missions13Offered(i))state="Not in town yet";

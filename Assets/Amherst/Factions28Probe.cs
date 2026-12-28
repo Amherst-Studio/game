@@ -924,6 +924,9 @@ namespace Amherst
                 for(int k=0;k<5;k++){
                     int more=(byte)(factions28Members[6+k].hurt-hurt[k]);
                     if(more==1)changed++;else if(more>1)duplicates++;
+                    // Both sides print this: a blow the host refused and one the guest never heard of look the same in the sum.
+                    var seen=factions28Members[6+k];
+                    Debug.Log($"PROBE NOTE Factions28 34 {(guest?"guest":"host")} blow {k} hurt {hurt[k]} to {seen.hurt} present {seen.present} down {seen.down} out {seen.outOfFight} dead {seen.dead} harm {seen.harm:F0} held {(guest?arms29Held:coop16Guests[who].pose.held)} metres {(seen.map-(guest?player:coop16Guests[who].map)).magnitude:F1}");
                 }
                 if(guest)yield return Factions28RamBike();else yield return Factions28Wait(2);
                 yield return Factions28Wait(.5f);

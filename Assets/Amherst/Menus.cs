@@ -49,10 +49,10 @@ namespace Amherst
             string goal=BothBeaches?"Both beaches done":RecordAt(skipRecords,0)>=5?"Skip 5 at North Beach":
                 RecordAt(skipRecords,1)>=5?"Skip 5 at South Beach":"Skip 5 at both beaches";
             i5aSkips="PUFFER’S POND     /     "+Pad16Hints.Either("{Stones} on the sand","Stones on the {Wheel} wheel")+"     /     "+goal+"       South "+RecordAt(skipRecords,0)+"       North "+RecordAt(skipRecords,1);
-            I2Bind("show-map",()=>{
-                page=1;Select(chapter<tour.Length?tour[chapter]:SuggestedStop(),true);
-            }).Focus();
-            I2Bind("roam",()=>{Navigate(-1);page=0;});
+            var sightseeing=I2Bind("show-map",()=>{Sightseeing46();page=0;});
+            sightseeing.text="Sightseeing";
+            sightseeing.Focus();
+            I2Bind("roam",()=>{tourOff46=true;Navigate(-1);page=0;});
             I2Bind("town",()=>page=0);
         }
         void I5aJournalUpdate(){

@@ -162,6 +162,7 @@ namespace Amherst
             "-collide16Probe",
             "-danny27Probe",
             "-drivers23Probe",
+            "-first31Probe",
             "-manners22Probe",
             "-coop16Probe",
             "-coop29Base","-shotsCoop","-lawCoop","-seenCoop","-sceneCoop",
@@ -195,6 +196,7 @@ namespace Amherst
             "-breakaway30Probe","-breakaway30PairProbe","-wreck31Probe","-talk32Film",
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
+            "-phone31Probe",
             "-police30Probe",
             "-police28Probe",
             "-radar15Probe",
@@ -221,6 +223,12 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-phone31Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(PhoneProbe47());
+                Application.Quit(failures47==0?0:3);yield break;
+            }
+            if(Valley.Has("-first31Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(FirstProbe46());Application.Quit(missions13ProbeFails==0?0:3);yield break;}
             if(Valley.Has("-hits36Probe")){yield return ShotGuard(HitsProbe36());Application.Quit(hitsFails36==0?0:3);yield break;}
             if(Valley.Has("-intro32SquareProbe")){yield return ShotGuard(Intro32SquareProbe());yield break;}
             if(Valley.Has("-markers31Probe")){yield return ShotGuard(Markers31Probe());Application.Quit();yield break;}

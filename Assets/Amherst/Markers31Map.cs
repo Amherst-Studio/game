@@ -111,7 +111,7 @@ namespace Amherst
                 if(!i5aView.Inside(p,-6))continue;
                 if(i!=hover31)map31.Add(m.kind,p,m.Rim?11:9,m.Alpha,0,m.active&&!m.faint,offset:Shift31(i),stack:m.count);
                 if(m.kind==Kind31.Event)Events16MapDrawn++;
-                Drawn31(0,i);
+                SeenSymbol46(m.kind);Drawn31(0,i);
             }
             I5aShow(info31,hover31>=0);
             if(hover31>=0){
@@ -163,44 +163,56 @@ namespace Amherst
         string prompt31;
         readonly int[] metres31={-1,-1,-1,-1,-1,-1,-1};
         readonly string[] distances31=new string[7];
-        static int JournalRank31(in Mark31 m)=>m.objective?0:m.Story?1:2;
-        static bool JournalAfter31(in Mark31 a,in Mark31 b)=>JournalRank31(a)>JournalRank31(b)||
-            JournalRank31(a)==JournalRank31(b)&&a.d2>b.d2;
+        bool JournalAfter31(in Mark31 a,in Mark31 b){
+            bool first=Missed47(Index47(a)),second=Missed47(Index47(b));
+            return first==second?a.d2>b.d2:second;
+        }
         int JournalCount31(){
-            if(journalFrame31==Time.frameCount)return journal31.Count;
-            journalFrame31=Time.frameCount;
-            Collect31();
-            journal31.Clear();
-            foreach(var m in marks31){
-                if(!m.open)continue;
-                int i=journal31.Count;
-                while(i>0&&JournalAfter31(journal31[i-1],m))i--;
-                journal31.Insert(i,m);
+            if(journalFrame31!=Time.frameCount){
+                journalFrame31=Time.frameCount;
+                Collect31();
+                journal31.Clear();
+                foreach(var m in marks31){
+                    if(!m.open||Job47(m)==places47)continue;
+                    int i=journal31.Count;
+                    while(i>0&&JournalAfter31(journal31[i-1],m))i--;
+                    journal31.Insert(i,m);
+                }
+#if AMHERST_TESTS
+                if(limit47>0&&journal31.Count>limit47)journal31.RemoveRange(limit47,journal31.Count-limit47);
+#endif
             }
-            return journal31.Count;
+            return journal31.Count+(places47?1:0);
         }
         void Journal31(){
-            Head14("Journal");
+            Head14(places47?"Places":"Jobs");
+            Word14(places47?"< Jobs":"Places >",126,36,90,26,13,Green14,true,TextAnchor.MiddleRight);
+            Touch14(-1,121,33,103,32);
             int count=JournalCount31();
             int f=Mathf.Clamp(focus14[(int)Screen14.Journal],0,Mathf.Max(0,count-1));
             int top=Mathf.Clamp(f-3,0,Mathf.Max(0,count-7));
-            if(count==0)Word14("Nothing open nearby",20,82,196,32,14,Dim14);
+            bool clear=false;
             for(int i=top;i<count&&i<top+7;i++){
-                var m=journal31[i];int slot=i-top;
+                int slot=i-top;
                 float y=72+slot*54;
                 Row14(i,y,49,i==f);
+                bool tourRow=places47&&i==0;
+                var m=tourRow?TourRow47():journal31[i-(places47?1:0)];
+                bool chosen=tourRow?TourChosen47:Chosen47(m);
+                if(i==f)clear=chosen;
+                if(!tourRow)SeenSymbol46(m.kind);
                 i5bSheet.Element<Symbols31>(17,y+12,24,24).Single(m.kind,24);
-                Word14(m.name,46,y+4,169,21,m.name.Length>24?11.5f:13,White14,true,ellipsis:true);
+                bool missed=Missed47(Index47(m));
+                Word14(m.name,46,y+4,169,21,m.name.Length>24?11.5f:13,chosen?Green14:White14,true,ellipsis:true);
                 int d=Mathf.RoundToInt(Mathf.Sqrt(m.d2));
                 if(metres31[slot]!=d){metres31[slot]=d;distances31[slot]=DistanceText(d);}
-                Word14(m.yard?m.description:m.Category,46,y+25,78,18,11.5f,m.Color);
-                Word14(distances31[slot],128,y+25,85,18,11.5f,Dim14,false,TextAnchor.MiddleRight);
+                if(chosen)Mark14(Icons14.Pin,11,y+1,13,Green14);
+                if(missed)Mark14(Icons14.Call,31,y+32,12,Gold);
+                Word14(m.reward,46,y+25,101,18,11.5f,m.Color,ellipsis:true);
+                Word14(distances31[slot],148,y+25,67,18,11.5f,Dim14,false,TextAnchor.MiddleRight,ellipsis:true);
             }
-            if(promptVersion31!=Pad16Hints.Stamp||prompt31==null){
-                promptVersion31=Pad16Hints.Stamp;prompt31=Pad16.Text(Pad16Hints.Either("{Select}   Set route","{Accept}   Set route"));
-            }
-            if(count>0)Word14(prompt31,
-                12,454,212,27,13,Green14,true,TextAnchor.MiddleCenter);
+            if(count==0)Word14("No open jobs",10,212,216,24,13,Dim14,false,TextAnchor.MiddleCenter);
+            else if(!places47||f!=0||chapter<tour.Length)RouteHint47(clear);
         }
     }
 }

@@ -28,7 +28,7 @@ namespace Amherst
         bool Near(int id,float meters)=>(Destination(id).position-player).sqrMagnitude<meters*meters;
         bool AtBeach=>Vector2.Distance(player,Beach)<10||town.OnSand(player);
         int SuggestedStop(){
-            if(chapter<tour.Length&&!Near(tour[chapter],18))return tour[chapter];
+            if(Tour46&&chapter<tour.Length&&!Near(tour[chapter],18))return tour[chapter];
             for(int i=0;i<data.stops.Length;i++)if((visited&(1<<i))==0)return i;
             return Near(0,20)?1:0;
         }
@@ -57,7 +57,7 @@ namespace Amherst
         void Discover(int id){
             if(id==PinId)return;
             visited|=1<<id;
-            if(chapter>0&&chapter<tour.Length&&tour[chapter]==id)CompleteStep();
+            if(Tour46&&chapter>0&&chapter<tour.Length&&tour[chapter]==id)CompleteStep();
         }
         void Arrive(){
             if(target<0)return;
@@ -65,12 +65,12 @@ namespace Amherst
             if(id==PinId&&Mathf.Abs(speed)<.1f)FaceFront(pin.name);
             if(id==PinId&&pin.name==HallName&&Mathf.Abs(speed)<.1f)FaceTownHall();
             if(id==PinId&&pin.name==Waterfall&&Mathf.Abs(speed)<.1f)FaceWaterfall();
-            Tell(id==1&&chapter==0?"Puffer’s Pond    /    "+Pad16Hints.Either("{EnterExit}","{Board}")+" to step out, then walk north to the beach":Destination(id).name+"    /    "+Destination(id).area,6);
+            if(Calm31)Tell(Tour46&&id==1&&chapter==0?"Puffer’s Pond    /    "+Pad16Hints.Either("{EnterExit}","{Board}")+" to step out, then walk north to the beach":Destination(id).name+"    /    "+Destination(id).area,6);
             Discover(id);
         }
         void Track(){
             TickPondSkips();
-            if(!cruise&&target>=0&&Near(target,12))Arrive();
+            if(!cruise&&target>=0&&Near(target,12)&&(target==PinId||tourOff46||Tour46||chapter>=tour.Length||target!=tour[chapter]))Arrive();
             for(int i=0;i<data.stops.Length;i++){
                 if(i==target||!Near(i,12))continue;
                 if((visited&(1<<i))==0||(chapter>0&&chapter<tour.Length&&tour[chapter]==i))Discover(i);
@@ -94,7 +94,7 @@ namespace Amherst
             if(!taken)yield break;
             Tell("Postcard saved    /    Pictures → Amherst",4);
             for(int i=0;i<data.stops.Length;i++)if(Near(i,100)||i==1&&AtBeach)photos|=1<<i;
-            if(chapter==0&&walking&&AtBeach){Discover(1);CompleteStep();}
+            if(Tour46&&chapter==0&&walking&&AtBeach){Discover(1);CompleteStep();}
             Save();
         }
     }

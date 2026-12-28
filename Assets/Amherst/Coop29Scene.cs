@@ -132,6 +132,7 @@ namespace Amherst
             }
             if(request.sub!=Coop29StartScene||a.number!=0)return;
             bool bay=request.kind==Coop29Circuit;
+            if(!bay&&(!Calm31||stage46==Start46.Scene&&(seat!=leader46||request.kind!=Events16Host.Events16Visitor)))return;
             var at=bay?Circuit23.Arch:new Vector2(request.x,request.y);
             if(!bay&&request.kind>=Events16Host.Events20TotalKinds||(at-here).sqrMagnitude>(bay?160*160:240*240))return;
             if(bay&&coop29Bay!=null){
@@ -289,6 +290,7 @@ namespace Amherst
                 var at=new Vector2(s.points[0].x,s.points[0].y);
                 if(Coop29Host&&(a.at-at).sqrMagnitude>350*350)return;
                 a.kind=s.kind;a.at=at;
+                if(Coop29Host&&a.leader==leader46)SceneStarted46(a.kind);
             }else if(s.part!=6||a!=coop29Bay)return;
             a.seen=Coop16Now;
             if(a.leader!=Coop16Me){
@@ -600,7 +602,9 @@ namespace Amherst
                 // A delayed first picture may arrive after the observer has rounded a corner.
                 if(n>0&&!events16Game.Events16FolkReady)return false;
                 // Who joins beside a running event, or never looks away, must still get to see it.
-                if(late42!=number){late42=number;since42=Time.unscaledTime;}
+                // Numbers come round again: one not asked for in ten seconds is another event.
+                if(late42!=number||Time.unscaledTime-asked42>10){late42=number;since42=Time.unscaledTime;}
+                asked42=Time.unscaledTime;
                 bool hide=Time.unscaledTime-since42<4;
                 for(int i=0;i<n;i++){
                     var p=s.Get(i);
@@ -648,7 +652,7 @@ namespace Amherst
             Coop29Words(line);Notify42();return true;
         }
         int coop29MirrorNumber;
-        int late42;float since42;
+        int late42;float since42,asked42;
         void Coop29Input(Homecoming game,float dt){
             if(Events16Menu(game)||Pad16.Lost||game.Events16Aboard||events16Kind==Events20Mugger){
                 events16HoldArmed=false;return;
