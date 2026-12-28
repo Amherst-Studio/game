@@ -194,7 +194,8 @@ namespace Amherst
             float.TryParse(Gfx15Word("-gfxDrive"),NumberStyles.Float,CultureInfo.InvariantCulture,out float seconds);
             if(seconds<=0)seconds=60;
             float.TryParse(Gfx15Word("-gfxHour")??"16.5",NumberStyles.Float,CultureInfo.InvariantCulture,out float hour);
-            Valley.RequestHour(hour,true);Valley.RequestWeather(0,true);
+            Valley.RequestHour(hour,true);
+            int.TryParse(Gfx15Word("-gfxWeather"),out int sky);Valley.RequestWeather(sky,true);
             // From the south end of downtown north towards the pond.
             // -gfxFrom x,z,stop: another start and goal.
             var line=(Gfx15Word("-gfxFrom")??"-385,1700,1").Split(',');int goal=int.Parse(line[2]);
