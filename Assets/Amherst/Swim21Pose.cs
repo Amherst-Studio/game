@@ -12,7 +12,7 @@ namespace Amherst
     {
         const float Swim30Blend=.25f;                       // between any two states
         const float Swim30Reach=.9f,Swim30Finish=-.7f;       // hand ahead and behind the shoulder in arm lengths
-        // An arm or the head never turns faster than this against the body (24 degrees a frame at 30 a second),
+        // An arm, a leg or the head never turns faster than this against the body (24 degrees a frame at 30 a second),
         // so a change of state sweeps the arm over instead of snapping it.
         const float Swim30Turning=720,Swim30Leaving=.4f;
         sealed class Swim30State {
@@ -23,8 +23,8 @@ namespace Amherst
             public float breath,breathSide,period;
             public readonly bool[] pulling=new bool[2];public readonly float[] stroke=new float[2];
             // Arms: each bone's twist against its own direction in the standing pose, and the
-            // rotations last shown (upper arm, forearm, hand on either side, then the head).
-            public readonly Quaternion[] calib=new Quaternion[4],shown=new Quaternion[7];
+            // rotations last shown (upper arm, forearm, hand on either side, the head, then thigh, calf, foot on either side).
+            public readonly Quaternion[] calib=new Quaternion[4],shown=new Quaternion[13];
             public bool fresh=true;
             public void Start(){prone=under=enter=tilt=0;fresh=true;}
         }
@@ -169,6 +169,11 @@ namespace Amherst
                 // Toes pointed back when lying.
                 var toes=Vector3.Lerp(-F,-along,under)-U*.12f;
                 side.ankle.rotation=Quaternion.Slerp(Quaternion.identity,Quaternion.FromToRotation(side.toe.position-side.ankle.position,toes),prone*enter)*side.ankle.rotation;
+                // Legs are turned in no faster than the arms. All three are read first: turning the thigh takes the others along.
+                Quaternion thigh=side.thigh.rotation,calf=side.knee.rotation,foot=side.ankle.rotation;
+                Swim30Turn(s,7+i*3,side.thigh,thigh,frame,most);
+                Swim30Turn(s,8+i*3,side.knee,calf,frame,most);
+                Swim30Turn(s,9+i*3,side.ankle,foot,frame,most);
             }
         }
         // Shoulder, elbow and wrist to the goal with the elbow toward 'pole'. Both bones get their

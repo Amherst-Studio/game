@@ -93,12 +93,13 @@ namespace Amherst
             Destroy(sheet);ReleaseCamera();
         }
         Vector3 Swim30Me()=>new Vector3(walker.position.x,swim21Surf,walker.position.z);
-        IEnumerator Swim30Scene(string name,int settle){
+        Vector3 Swim30Diver()=>Swim30Me()-Vector3.up*swim21Dive;          // the camera goes down with him
+        IEnumerator Swim30Scene(string name,int settle,Func<Vector3> where=null){
             yield return Swim21Frames(settle);
             Swim30Clear();
             for(int view=0;view<4;view++){
                 if(view==3&&name!="crawl"&&name!="tread")continue;
-                yield return Swim30Sheet(name,view,Swim30Me,()=>walker.forward);
+                yield return Swim30Sheet(name,view,where??Swim30Me,()=>walker.forward);
             }
             Debug.Log("PROBE INFO swim30 "+name+": "+Swim30Numbers());
             Swim30Smooth(name);
@@ -107,6 +108,7 @@ namespace Amherst
         IEnumerator Swim30Probe(){
             while(!ready)yield return null;
             mute=true;testThrottle=false;
+            missions13?.Still(1e6f);                       // no mission call across the pictures
             float old=Time.captureDeltaTime;Time.captureFramerate=30;
             Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
             page=0;Navigate(-1);folkTarget=0;
@@ -146,12 +148,12 @@ namespace Amherst
             yield return Swim30Sheet("turn",2,Swim30Me,()=>fixedAhead);
             Debug.Log("PROBE INFO swim30 turn: "+Swim30Numbers());
             castHeld.Add(Key.E);Swim30Clear();
-            yield return Swim30Sheet("divedown",0,Swim30Me,()=>walker.forward);
-            yield return Swim30Scene("dive",15);
+            yield return Swim30Sheet("divedown",0,Swim30Diver,()=>walker.forward);
+            yield return Swim30Scene("dive",15,Swim30Diver);
             castHeld.Remove(Key.E);
             castTaps.Add(Key.Space);yield return null;castTaps.Clear();
             Swim30Clear();
-            yield return Swim30Sheet("surface",0,Swim30Me,()=>walker.forward);
+            yield return Swim30Sheet("surface",0,Swim30Diver,()=>walker.forward);
             Debug.Log("PROBE INFO swim30 surface: "+Swim30Numbers());Swim30Smooth("surface");
             castHeld.Clear();yield return Swim21Frames(45);
 
@@ -215,6 +217,12 @@ namespace Amherst
             for(int i=0;i<60;i++){Draw(1.3f);yield return null;}
             for(int view=0;view<3;view++)yield return Swim30Sheet("friend-crawl",view,there,()=>Vector3.right,()=>Draw(1.3f));
             Swim21Line(friend.swim30.pose.prone>.99f,"swim30 a moving friend crawls",Swim21N($"{friend.swim30.speed:F2} m/s"));
+            // Both side by side in one picture, to compare where the water stands on each.
+            yield return Swim21Put(lake,0);
+            yield return Swim21Frames(30);
+            moving=player+new Vector2(1.1f,0);friend.swim30=null;
+            for(int i=0;i<30;i++){Draw(0);yield return null;}
+            yield return Swim30Sheet("both",1,()=>Swim30Me()+Vector3.right*.55f,()=>walker.forward,()=>Draw(0));
             Destroy(friend.rig.body.gameObject);
             Swim30Done(old);
         }
