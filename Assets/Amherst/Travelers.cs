@@ -176,6 +176,7 @@ namespace Amherst {
             }
             if(driver.gameObject.activeSelf==walking)driver.gameObject.SetActive(!walking);
             if(walking&&Move10Limp)return;   // the rag doll has them (Move10Rag.cs)
+            if(Board18Busy&&rig==board18Rig)rig.body.localScale=board18Size;
             rig.body.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
             if(walking){
                 idleTime=Mathf.Repeat(idleTime+dt,rig.idle.duration);
@@ -193,7 +194,7 @@ namespace Amherst {
             }
             Attention(rig,dt,stair);
             if(walking){SkipGesture(rig);Hold14(rig,dt);}
-            Board18Pose(rig);
+            Board18Pose(rig,dt);
             if(Switch30Lives!=null){
                 if(walking)Switch30Act(traveler,Switch30Weight);
                 else if(Switch30Weight>0)rig.head.rotation=Quaternion.AngleAxis(30*Switch30Weight,Vector3.up)*rig.head.rotation;
@@ -406,10 +407,10 @@ namespace Amherst {
             var frame=car.rotation*rim;
             var x=radius*(frame*Vector3.right);
             leftGrip=midpoint-x;rightGrip=midpoint+x;
-            PlaceArm(rig.left,leftGrip,frame);PlaceArm(rig.right,rightGrip,frame);
+            PlaceArm(rig.left,leftGrip,frame,car.rotation);PlaceArm(rig.right,rightGrip,frame,car.rotation);
             Pedal(rig.left,pedals);Pedal(rig.right,pedals);
         }
-        void PlaceArm(BodySide side,Vector3 grip,Quaternion frame){
+        static void PlaceArm(BodySide side,Vector3 grip,Quaternion frame,Quaternion vehicle52){
             var hand=side.wrist;
             var fingers=side.digits;
             Vector3 toMiddle=fingers[2,0].position-hand.position;
@@ -419,7 +420,7 @@ namespace Amherst {
             Vector3 direction=(forward-.11f*outwards).normalized;
             Quaternion hold=Quaternion.LookRotation(direction,up)*Quaternion.Inverse(palm)*hand.rotation;
             Vector3 goal=grip+.026f*outwards-direction*(toMiddle.magnitude-.01f);
-            Reach(side.upper,side.lower,hand,goal,car.right*(.64f*side.sign)-car.up-car.forward*.32f);
+            Reach(side.upper,side.lower,hand,goal,vehicle52*new Vector3(.64f*side.sign,-1,-.32f));
             hand.rotation=hold;
             // Pose fingers around the rim in hand space, irrespective of the
             // authored bone roll or which side of the wheel is being gripped.

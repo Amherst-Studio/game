@@ -158,7 +158,7 @@ namespace Amherst
         // After the bodies are posed (Guns27Late). The pistol and the knife draw themselves.
         void Arms29HandLate(float dt){
             int row=arms29Held;
-            bool mine=row>=2&&row!=7&&Arms29Owns(row)&&Feet13&&!Move10Limp&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null;
+            bool mine=!Board18Busy&&row>=2&&row!=7&&Arms29Owns(row)&&Feet13&&!Move10Limp&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null;
             if(mine){
                 bool gun=row>=Arms29.FirstGun;
                 arms29Aimed=Mathf.MoveTowards(arms29Aimed,guns27Aiming?1:0,dt*6);

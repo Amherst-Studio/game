@@ -387,7 +387,7 @@ namespace Amherst
                     Matrix4x4.TRS(street13Drops[i].at,Quaternion.Euler(0,i*47,0),new Vector3(.17f,.04f,.085f)));
             }
             // Additive on a freshly posed skeleton: never while time stands still.
-            bool mine=Feet13&&walker.gameObject.activeSelf&&!Move10Limp;
+            bool mine=!Board18Busy&&Feet13&&walker.gameObject.activeSelf&&!Move10Limp;
             // The long tools swing in Arms29HoldTool, with the weapon.
             if(dt>0&&mine&&street13Swing>=0&&!Knife20Drawn&&(!Arms29Tool||arms29Held==3)){
                 // Both hands for the long ones, the hammer like a hook.

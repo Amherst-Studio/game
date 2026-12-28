@@ -96,7 +96,7 @@ namespace Amherst
                             var label="Amherst "+car.name+" / "+k;
                             // The wheels are coloured by the car's own palette, not by the town's.
                             var alloy=colors[own18[i]];
-                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0)),alloy=alloy,
+                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0,k==0?car:null)),alloy=alloy,
                               windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false))};
                             parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire,alloy=alloy};
                         }

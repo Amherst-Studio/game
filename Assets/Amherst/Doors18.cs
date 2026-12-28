@@ -53,6 +53,60 @@ namespace Amherst
             return new[]{whole.Take(part+" body",(0,body)),whole.Take(part+" left door",(body,left)),whole.Take(part+" right door",(body+left,right))};
         }
 
+        internal struct Panel52 {
+            internal Bounds box;
+            internal Vector3 grip;
+        }
+        // Cast across the panel, so mirrors and flared wheel arches cannot set the grip depth.
+        internal static Panel52 Measure52(Vector3[] points,int[] indices,int start,int count,int trim=0,int trimCount=0){
+            var box=new Bounds(points[indices[start]],Vector3.zero);
+            for(int i=start;i<start+count;i++)box.Encapsulate(points[indices[i]]);
+            var grip=box.min+new Vector3(0,Mathf.Min(.78f,box.size.y*.72f),box.size.z*.16f);
+            float sign=Mathf.Sign(box.center.x);
+            grip.x=box.center.x+sign*box.extents.x;
+            // Some bodies put the metal around the handle in the trim submesh.
+            float best=float.PositiveInfinity;
+            var target=grip;
+            void Consider(Vector3 hit){
+                float y=hit.y-target.y,z=hit.z-target.z;
+                float distance=y*y+z*z;
+                if(distance<best-1e-7f||distance<=best+1e-7f&&hit.x*sign>grip.x*sign){
+                    best=distance;grip=hit;
+                }
+            }
+            void Edge(Vector3 a,Vector3 b){
+                var d=b-a;
+                float length=d.y*d.y+d.z*d.z;
+                float k=length>1e-9f?Mathf.Clamp01(((target.y-a.y)*d.y+(target.z-a.z)*d.z)/length):0;
+                Consider(a+d*k);
+            }
+            void Face(int first,int length){
+                for(int i=first;i<first+length;i+=3){
+                    var a=points[indices[i]];var b=points[indices[i+1]]-a;var c=points[indices[i+2]]-a;
+                    float det=b.y*c.z-c.y*b.z;
+                    if(Mathf.Abs(det)>1e-8f){
+                        var d=target-a;
+                        float u=(d.y*c.z-c.y*d.z)/det,v=(b.y*d.z-d.y*b.z)/det;
+                        if(u>=0&&v>=0&&u+v<=1){Consider(a+b*u+c*v);continue;}
+                    }
+                    if(best>1e-7f){Edge(a,a+b);Edge(a+b,a+c);Edge(a+c,a);}
+                }
+            }
+            Face(start,count);Face(trim,trimCount);
+            return new Panel52{box=box,grip=grip};
+        }
+        static readonly Dictionary<Mesh,Panel52> panels52=new Dictionary<Mesh,Panel52>();
+        internal static Panel52 PanelFor52(Transform model,int side){
+            Panel52 panel=default;
+            for(int i=0;i<model.childCount;i++){
+                var filter=model.GetChild(i).GetComponent<MeshFilter>();
+                if(!filter||!filter.sharedMesh||!shut.TryGetValue(filter.sharedMesh.name,out var three))continue;
+                var mesh=three[side+1];
+                if(mesh&&panels52.TryGetValue(mesh,out var p)&&p.box.size.z*p.box.size.y>panel.box.size.z*panel.box.size.y)panel=p;
+            }
+            return panel;
+        }
+
         // A mesh to take pieces out of.
         internal sealed class Whole
         {
@@ -61,6 +115,7 @@ namespace Amherst
             public Whole(Mesh from){
                 at=from.vertices;normals=from.normals;tangents=from.tangents;uv=from.uv;ids=from.triangles;place=new int[at.Length];
             }
+            internal Panel52 Panel(int index,int count,int trim=0,int trimCount=0)=>Measure52(at,ids,index,count,trim,trimCount);
             // The triangles of these stretches of the index list, with a submesh for each stretch that has any. Null: none has.
             public Mesh Take(string name,params (int first,int count)[] stretches){
                 var from=new List<int>();var parts=new List<int[]>();
@@ -81,7 +136,10 @@ namespace Amherst
                 if(tangents.Length==at.Length)mesh.tangents=Some(tangents);
                 mesh.subMeshCount=parts.Count;
                 for(int i=0;i<parts.Count;i++)mesh.SetTriangles(parts[i],i,false);
-                mesh.RecalculateBounds();mesh.UploadMeshData(true);
+                mesh.RecalculateBounds();
+                if(name.EndsWith(" door",System.StringComparison.Ordinal))
+                    panels52[mesh]=Panel(stretches[0].first,stretches[0].count);
+                mesh.UploadMeshData(true);
                 foreach(int v in from)place[v]=0;
                 return mesh;
             }
@@ -108,6 +166,10 @@ namespace Amherst
             readonly List<Mesh> dented=new List<Mesh>();
             readonly Transform[] doors=new Transform[2];
             Transform root,stand;
+            internal readonly Panel52[] panel52=new Panel52[2];
+#if AMHERST_TESTS
+            internal Transform Door52(int side)=>On?doors[side]:null;
+#endif
             public bool On=>root!=null;
             // Called every frame; side 0 left, 1 right, open 0 to 1.
             public void Pose(Transform body,Vector3 hinge,float angle,int side,float open){
@@ -135,6 +197,10 @@ namespace Amherst
                     if(mesh.isReadable){three=Cut(mesh,mesh.name);foreach(var m in three)if(m)dented.Add(m);}
                     for(int i=0;i<3;i++){
                         if(!three[i])continue;
+                        if(i>0&&panels52.TryGetValue(three[i],out var p)){
+                            var old=panel52[i-1].box.size;
+                            if(p.box.size.y*p.box.size.z>old.y*old.z)panel52[i-1]=p;
+                        }
                         var v=Stand(i==0?stand:doors[i-1],three[i],view.shadowCastingMode,view.sharedMaterial);
                         v.gameObject.layer=view.gameObject.layer;v.renderingLayerMask=view.renderingLayerMask;
                         v.receiveShadows=view.receiveShadows;v.reflectionProbeUsage=view.reflectionProbeUsage;
@@ -147,7 +213,8 @@ namespace Amherst
                 if(root==null)return;
                 foreach(var v in hidden)if(v)v.forceRenderingOff=false;
                 if(stand){stand.gameObject.SetActive(false);Object.Destroy(stand.gameObject);}
-                foreach(var m in dented)Object.Destroy(m);
+                foreach(var m in dented){panels52.Remove(m);Object.Destroy(m);}
+                panel52[0]=panel52[1]=default;
                 hidden.Clear();views.Clear();dented.Clear();root=stand=null;
             }
         }
