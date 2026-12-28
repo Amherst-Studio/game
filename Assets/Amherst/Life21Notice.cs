@@ -205,7 +205,7 @@ namespace Amherst
                 var delta=f.life21LookAt-f.map;
                 if(delta.sqrMagnitude>.04f){
                     float angle=Angle(f.heading,Heading(delta))*Mathf.Rad2Deg;
-                    if(n.event49||Mathf.Abs(angle)<128)goal=angle;
+                    if(n.event49?n.watching||Mathf.Abs(angle)<=55:Mathf.Abs(angle)<128)goal=angle;
                 }
             }else if(f.state==FolkState.Waiting)goal=46*Mathf.Sin(f.look2*3.8f);
             if(n.shake>0)goal+=16*Mathf.Sin(n.shake*15)*Mathf.Sin(n.shake*Mathf.PI/.85f);

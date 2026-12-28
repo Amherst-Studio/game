@@ -51,11 +51,21 @@ namespace Amherst
         }
         Vector3 Guns27Muzzle=>walker.position+(Vector3.up*1.38f+walker.forward*.62f)*PlayerSize;
         // The ground, felt for every 35 cm, and what is built, met exactly.
+        // Event cover can pause between samples. A shot needs the first hit now.
+        internal bool? TerrainHit50(Vector3 from,Vector3 dir,float range,ref float t,long until){
+            while(t<range){
+                var p=from+dir*t;var map=new Vector2(p.x,-p.z);
+                if(p.y<data.Height(map)+town.WalkLift(map))return true;
+                t+=t<Arms29WallStep?.35f:1;
+                if(until!=long.MaxValue&&System.Diagnostics.Stopwatch.GetTimestamp()>=until)return null;
+            }
+            return false;
+        }
         Guns27Hit Guns27Walls(Vector3 from,Vector3 dir,float least,float range){
             var hit=new Guns27Hit();
-            for(float t=Mathf.Max(.3f,least);t<range;t+=t<Arms29WallStep?.35f:1){
-                var p=from+dir*t;var map=new Vector2(p.x,-p.z);
-                if(p.y<data.Height(map)+town.WalkLift(map)){hit=new Guns27Hit{kind=4,distance=t,point=from+dir*(t-.2f)};range=t;break;}
+            float t=Mathf.Max(.3f,least);
+            if(TerrainHit50(from,dir,range,ref t,long.MaxValue)==true){
+                hit=new Guns27Hit{kind=4,distance=t,point=from+dir*(t-.2f)};range=t;
             }
             float built=town.Guns27Built(from,dir,least,range);
             if(built<range)hit=new Guns27Hit{kind=4,distance=built,point=from+dir*Mathf.Max(0,built-.05f)};

@@ -664,11 +664,24 @@ namespace Amherst
             }
             return FabricFloor(p,RidgeSurface(p,ground,Lots10Walk(p,ground,top)))-ground;
         }
-        public bool InBuilding(Vector2 p){
-            foreach(var b in active.Values){
-                if(p.x<b.lower.x-.22f||p.x>b.upper.x+.22f||p.y<b.lower.y-.22f||p.y>b.upper.y+.22f)continue;
-                foreach(var h in b.tile.houses)if(h.Contains(p,.15f,true))return true;
+        Vector2 overhang50;
+        public bool InBuilding(Vector2 p)=>Footprints50(p,.15f,true);
+        bool Footprints50(Vector2 p,float margin,bool camera){
+            // Rotated corners can project sqrt(2) times the margin onto either axis.
+            float pad=camera ? .22f : 1.415f*Mathf.Max(0,margin);
+            var reach=overhang50+Vector2.one*(pad+.01f);
+            var first=WorldData.Cell(p-reach);
+            var last=WorldData.Cell(p+reach);
+            for(int x=first.x;x<=last.x;x++)for(int y=first.y;y<=last.y;y++){
+                if(!active.TryGetValue(new Vector2Int(x,y),out var b)||b==building49)continue;
+                if(p.x<b.lower.x-pad||p.x>b.upper.x+pad||p.y<b.lower.y-pad||p.y>b.upper.y+pad)continue;
+                foreach(var h in b.tile.houses)if(h.Contains(p,margin,camera))return true;
             }
+            // Placement can ask about the current block before its bounds exist.
+            var pending=building49;
+            if(pending!=null&&active.ContainsKey(pending.tile.cell)&&(!camera||
+                p.x>=pending.lower.x-pad&&p.x<=pending.upper.x+pad&&p.y>=pending.lower.y-pad&&p.y<=pending.upper.y+pad))
+                foreach(var h in pending.tile.houses)if(h.Contains(p,margin,camera))return true;
             return false;
         }
         public bool Blocked(Vector2 p,float margin){
@@ -690,10 +703,7 @@ namespace Amherst
                 }
                 if(!Reservoirs.AtIslets(p.x,p.y)&&shore<=-12.6f&&c.b>c.r*1.7f&&c.a!=9&&c.a!=10)return true;
             }else if(c.b>c.r*1.7f&&!(swim21Pass&&Swim21Pondside(p)))return true;
-            foreach(var b in active.Values)foreach(var house in b.tile.houses){
-                if(house.Contains(p,margin))return true;
-            }
-            return false;
+            return Footprints50(p,margin,false);
         }
         float damp=-1;
         public void Rain(float wet){
@@ -973,6 +983,8 @@ namespace Amherst
                 if(!present)tile.houses.RemoveAt(i);
             }
             IndexCollisions(block);
+            // A footprint may cross several cell edges. Keep a conservative search radius.
+            overhang50=Vector2.Max(overhang50,Vector2.Max(origin-block.lower,block.upper-origin-Vector2.one*WorldData.Size));
             if(host)foreach(var g in host.gone30)if(g.cell==tile.cell)Footings30(block,g,false);
         }
         void FinishBlock49(Block block,Vector2 origin,ref long t21){
