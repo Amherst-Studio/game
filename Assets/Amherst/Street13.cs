@@ -84,11 +84,12 @@ namespace Amherst
             Factions28ProbeBegin();
         }
         partial void PlayLoad(Valley.Store store){
+            Wreck31Pool();
             if(!street13On)return;
             Rage27Load(store);
             street13Health=Mathf.Clamp(store.GetFloat("street13.health",Street13MaxHealth),1,Street13MaxHealth);
             StreetWallet.RestoreCash(store.GetInt(Street13CashKey,Street13StartCash));
-            Knife20Load(store);
+            Knife20Load(store);Wreck31Load(store);
             Guns27Load(store);
             if(store.GetBool("street13.away"))Street13LoadOwnCar(store);
             Factions28Load(store);
@@ -100,13 +101,14 @@ namespace Amherst
             store.SetInt(Street13CashKey,StreetCash);
             Knife20Save(store);
             Guns27Save(store);
-            Street13SaveOwnCar(store);
+            Street13SaveOwnCar(store);Wreck31Save(store);
             Heat21Save();
             Factions28Save(store);
         }
         partial void PlayTick(float dt){
             Coop29Tick(dt);
             if(!street13On||dt<=0)return;
+            Wreck31Tick(dt);
             Rage27Tick(dt);
             Factions28Tick(dt);
             // Riding in a friend's car (Door14): nothing here runs. Police and fights are let go; the stars wait.
@@ -165,7 +167,7 @@ namespace Amherst
         }
         partial void PlayDispose(){
             Gfx15PlayDispose();              // a hook has one owner; Gfx15.cs needs this one too
-            Street13CarsDispose();
+            Wreck31Dispose();Street13CarsDispose();
             Street13FightDispose();
             Knife20Dispose();
             Guns27Dispose();

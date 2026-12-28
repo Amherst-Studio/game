@@ -48,7 +48,7 @@ namespace Amherst
         Spray18(Mesh chips){
             shard=chips;
             root=new GameObject("Spray 18");
-            rain=Rain(out rainInk);
+            Wreck31Init();rain=Rain(out rainInk);
             splash=Splash(out splashInk);
             crash[0]=Sparks();
             crash[1]=Puffs("Crash dust","CrashDust",64,.95f,2.4f,.3f,3.2f,.1f,CrashFade);
@@ -284,7 +284,7 @@ namespace Amherst
             foreach(var ps in tyre){Hold(ps,false);ps.Emit(one,1);}
         }
 
-        internal void HoldCrash(bool still){foreach(var ps in crash)Hold(ps,still);}
+        internal void HoldCrash(bool still){Hold(wreck31Flame,still);Hold(wreck31Soot,still);foreach(var ps in crash)Hold(ps,still);}
         internal void HoldTyre(bool still){foreach(var ps in tyre)Hold(ps,still);}
         internal void Crash(int kind,Vector3 at,Vector3 velocity,float size,float life){
             var one=new ParticleSystem.EmitParams{position=at,velocity=velocity,startLifetime=life};

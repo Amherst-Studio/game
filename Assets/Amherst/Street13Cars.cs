@@ -155,6 +155,9 @@ namespace Amherst
         bool Street13Take(){
             var found=Street13Nearby();
             if(found.kind==0)return false;
+            long wreckKey=found.kind==1?Wreck31Traffic(found.car):Wreck31Park(found.kind==2?found.slot.map:
+                found.kind==3?found.lot.map:new Vector2(found.pose.m03,-found.pose.m23));
+            if(Wreck31Dead(wreckKey)){Tell("The engine is dead");return true;}
             Vector2 at;float facing;Overpasses.Deck deck;int type,paint;bool occupied=false;
             if(found.kind==1){
                 var c=found.car;
@@ -184,6 +187,7 @@ namespace Amherst
                 lot.gone=true;town.lots10.gone.Add(lot.id);
             }
             var side=Direction(facing+Mathf.PI*.5f);
+            Wreck31Move(wreckKey,Wreck31Taken(Coop16Me));
             Street13Enter(at,facing,deck,type,paint);
             if(occupied){
                 Street13Driver(at-side*1.9f,at);Drivers23Match(found.car.uid);
@@ -212,6 +216,7 @@ namespace Amherst
                 pose=Matrix4x4.TRS(data.spans.Position(at,deck,.012f),data.spans.Rotation(at,facing,deck),Vector3.one)};
             if(coop16On)Coop29ReturnCar(at,facing,Coop29Paint(slot.type,slot.paint),slot.pose.m13-data.Height(at));
             else{
+                Wreck31Move(Wreck31Taken(Coop16Me),Wreck31Park(at));
                 if(street13Left.Count>=12){Street13Unlist(street13Left[0].map);street13Left.RemoveAt(0);}
                 street13Left.Add(slot);Coop29List(slot);
             }

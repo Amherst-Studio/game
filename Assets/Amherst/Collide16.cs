@@ -346,6 +346,15 @@ namespace Amherst
             var mine=Collide16Loosen(m);
             if(mine==null)return false;
             var e=collide16List[other];
+            if(m<6&&!coop16Client){
+                var c=street13Cops[m];
+                var point=data.World(c.map+normal*2,.65f);
+                float loss=Wreck31Damage.Energy(closing*.65f);
+                Wreck31Hit(new Wreck31Car(Wreck31Police(m),c.at,c.turn,Street13PoliceType),point,loss,-1);
+                if(e.kind==Collide16IsTraffic)Wreck31Hit(Wreck31Lane(e.car),point,loss,-1);
+                if(e.kind==Collide16IsParked&&Coop29KerbAt(e.map,out var parkedCar))
+                    Wreck31Hit(Wreck31Standing(parkedCar.pose,parkedCar.type),point,loss,-1);
+            }
             switch(e.kind){
                 case Collide16IsTraffic:
                     if(e.car.crash8==0&&Crash8Wake(e.car)){

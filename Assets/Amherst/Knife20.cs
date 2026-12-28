@@ -246,7 +246,7 @@ namespace Amherst
 
         void Knife20Tick(float dt){
             if(!knife20Ready)Knife20Start();
-            if(!walking&&knife20OwnFlat!=0)knife20OwnFlat=0;      // driving repairs own parked tilt
+            knife20OwnFlat=walking&&!street13Other?(byte)(Wreck31Current?.Flats??0):(byte)0;
             if(!Knife20CanHold){
                 knife20Drawn=false;
             }
@@ -452,7 +452,7 @@ namespace Amherst
                     for(int k=0;k<list.Count;k++)if((list[k].map-s.map).sqrMagnitude<.02f){var c=list[k];c.pose=tilted;list[k]=c;break;}
                 }
                 for(int k=0;k<street13Left.Count;k++)if((street13Left[k].map-s.map).sqrMagnitude<.02f){var c=street13Left[k];c.pose=tilted;street13Left[k]=c;break;}
-                if(coop16On)Coop29Ask(Coop29Tyre,3,0,s.map,next,null);
+                if(coop16On)Coop29Ask(Coop29Tyre,3,0,s.map,next,null);else Wreck31Slash(s.map,next);
                 Knife20OnTireFlat(wMap);
                 return true;
             }
@@ -472,14 +472,14 @@ namespace Amherst
                     lot.pose=tilted;
                     if(lot.wheels!=null)for(int w=0;w<lot.wheels.Length;w++)lot.wheels[w]=delta*lot.wheels[w];
                     town.Knife20LotStale();
-                    if(coop16On)Coop29Ask(Coop29Tyre,3,0,lot.map,next,null);
+                    if(coop16On)Coop29Ask(Coop29Tyre,3,0,lot.map,next,null);else Wreck31Slash(lot.map,next);
                     Knife20OnTireFlat(wMap);
                     return true;
                 }
             }
             // C. Map-baked parked cars.
             if(town!=null&&town.Knife20FlatMapCar(from,dir,reach,knife20FlatMask,knife20FlatBase,out var mapWheel,out var center,out var flats)){
-                if(coop16On)Coop29Ask(Coop29Tyre,3,0,center,flats,null);
+                if(coop16On)Coop29Ask(Coop29Tyre,3,0,center,flats,null);else Wreck31Slash(center,flats);
                 Knife20OnTireFlat(mapWheel);
                 return true;
             }
@@ -489,7 +489,7 @@ namespace Amherst
                 int corner=Knife20HitWheel(from,dir,parked,fwd,touring?4.32f:4.09f,touring?1.93f:1.98f,knife20OwnFlat,reach,out var wMap);
                 if(corner>=0){
                     knife20OwnFlat=(byte)(knife20OwnFlat|(1<<corner));
-                    if(coop16On)Coop29Ask(Coop29Tyre,3,0,parked,knife20OwnFlat,null);
+                    if(coop16On)Coop29Ask(Coop29Tyre,3,0,parked,knife20OwnFlat,null);else Wreck31Slash(parked,knife20OwnFlat);
                     Knife20OnTireFlat(wMap);
                     return true;
                 }

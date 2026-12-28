@@ -101,7 +101,7 @@ namespace Amherst
 
             // Ackermann geometry. Both projected front axles intersect the
             // rear axle at the same point. Positive steering turns right.
-            float tangent=Mathf.Tan(steerDegrees*Mathf.Deg2Rad);
+            float tangent=Mathf.Tan((steerDegrees+(Wreck31Current?.steeringOffset??0))*Mathf.Deg2Rad);
             float split=halfTrackRatio*tangent;
             tires[0].steerAngle=Mathf.Atan(tangent/(1-split))*Mathf.Rad2Deg;
             tires[1].steerAngle=Mathf.Atan(tangent/(1+split))*Mathf.Rad2Deg;
@@ -258,6 +258,11 @@ namespace Amherst
         }
         void P1Forces(float gas,float turn,bool handbrake){
                 var rot=chassis.rotation;
+                int flats=Wreck31Current?.Flats??0;
+                for(int i=0;i<4;i++){
+                    float radius=tune18.Radius[i>>1]*((flats&(1<<i))!=0?.74f:1);
+                    if(Mathf.Abs(tires[i].radius-radius)>.001f)tires[i].radius=radius;
+                }
                 Vector3 velocity=chassis.linearVelocity;
                 float u=Vector3.Dot(velocity,rot*Vector3.forward),v=Mathf.Abs(u);
                 p1Along=u;
@@ -276,6 +281,11 @@ namespace Amherst
                 if(handbrake)brake=Mathf.Max(brake,row.HandAll);
                 TorqueHooks(gas,u,handbrake,ref torque,ref brake);
                 TorqueDrive21(handbrake,ref torque);
+                var damage=Wreck31Current;
+                if(damage!=null){
+                    torque*=damage.Power;
+                    if(damage.Dead){throttle=0;brake=Mathf.Max(brake,420);}
+                }
                 BrakeDrive21(opposite&&u>0,turn,ref brake);
                 if(torque>0&&row.Governor>0)torque*=Mathf.Clamp01((row.Governor-v)/.6f);
                 // Stability control. The two sports cars have none in town, where they may slide on the throttle; from 60 km/h on, and

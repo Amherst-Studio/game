@@ -8,7 +8,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        const byte C29Shot=33,C29Fired=34,C29Ask=35,C29Say=36,C29Scene=37,C29Throw=38,C29Thing=39,C29Look=40,C29Bump=41;
+        const byte C29Shot=33,C29Fired=34,C29Ask=35,C29Say=36,C29Scene=37,C29Throw=38,C29Thing=39,C29Look=40,C29Bump=41,C31Damage=42;
         const int F16Safe=8192,F16Smoke1=16384,F16Smoke2=32768;
         const int Coop29Pickup=1,Coop29Call=2,Coop29GiveUp=3,Coop29Escape=4,Coop29Hold=5,Coop29Release=6,
             Coop29Insult=7,Coop29Night=8,Coop29StartScene=9,Coop29FinishScene=10,Coop29Tyre=11,Coop29Break=12,

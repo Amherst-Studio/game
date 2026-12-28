@@ -261,6 +261,7 @@ namespace Amherst
             try{
                 crash8Other=s.box;
                 Crash8DentOther(life21Point,normal,life21Closing);
+                Wreck31Hit(Wreck31Lane(s.car),life21Point,Wreck31Damage.Energy(life21Closing),-1);
             }finally{crash8Other=prior;}
             if(i==0)return;
             int places=0;
@@ -502,7 +503,7 @@ namespace Amherst
             var lane=TrafficLane(c,c.position,c.to,out var dir);
             var delta=SolidMap(s.body.position)-lane;
             var f=SolidMap(s.body.rotation*Vector3.forward).normalized;
-            return s.damage<2.5f&&Life21Rests(c)&&Mathf.Abs(Vector2.Dot(delta,Life21Right(dir)))<2.6f&&
+            return !Wreck31Dead(Wreck31Traffic(c))&&s.damage<2.5f&&Life21Rests(c)&&Mathf.Abs(Vector2.Dot(delta,Life21Right(dir)))<2.6f&&
                 Vector2.Dot(delta,dir)>-5.5f&&Vector2.Dot(delta,dir)<12&&Vector2.Dot(f,dir)>.8f;
         }
         void Life21Leave(int i){

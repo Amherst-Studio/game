@@ -140,6 +140,7 @@ namespace Amherst
             bool g0=tires[0].GetGroundHit(out h0),g1=tires[1].GetGroundHit(out h1),g2=tires[2].GetGroundHit(out h2),g3=tires[3].GetGroundHit(out h3);
             float barFront=g0&&g1?(Drive10Travel(tires[0],in h0)-Drive10Travel(tires[1],in h1))*row.Bar[0]:0;
             float barRear=g2&&g3?(Drive10Travel(tires[2],in h2)-Drive10Travel(tires[3],in h3))*row.Bar[1]:0;
+            var damage=Wreck31Current;
             DiffsDrive21(torque,handbrake);
             // Off the pedals only the engine slows the car, and it does so through the wheels it drives.
             bool coasting=gas==0&&!handbrake&&!opposite&&!row.Rally&&Mathf.Abs(u)>=.5f;
@@ -157,6 +158,7 @@ namespace Amherst
                 float deep=grounded&&!row.Rally?.05f-tire.suspensionDistance+Drive10Travel(tire,in hit):0;
                 if(deep>0)bar+=row.Spring[i>>1]*row.StopRate*deep*deep/.05f;
                 if(bar!=0)chassis.AddForceAtPosition(up*bar,chassis.position+rot*tire.transform.localPosition);
+                bool rim=damage!=null&&damage.wheel[i]>=1;
                 float radius=tire.radius;
                 var turned=rot*Quaternion.Euler(0,tire.steerAngle,0)*Vector3.forward;
                 if(drive10Fresh)w.omega=Vector3.Dot(velocity,turned)/radius;
@@ -193,6 +195,8 @@ namespace Amherst
                 w.surface=Drive10Under(contact);
                 Drive10Grip(w.surface,drive10Wetness,out float grip,out float peak,out float shape,out float rolling);
                 TyreDrive21(i,in w,ref grip,ref peak,ref shape,ref rolling,out float plough,out bool knob,out float tail);
+                if(rim){grip*=.36f;rolling*=6;}
+                else if(damage!=null)grip*=1-.2f*damage.wheel[i];
                 float loaded=grip*Mathf.Clamp(1-row.LoadFall*(w.load/row.LoadRef[i>>1]-1),.75f,1.15f);
                 var patch=new Drive10Patch{
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,

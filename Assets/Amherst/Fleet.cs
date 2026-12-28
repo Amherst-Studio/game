@@ -17,11 +17,12 @@ namespace Amherst {
                 public bool moving,sheet;                    // sheet: wheels and trim are on the texture sheet
                 public Material alloy;                       // wheels of a car with its own palette (Rally21Cars.cs)
                 public readonly List<Car10Pose>[] trim={new List<Car10Pose>(),new List<Car10Pose>(),new List<Car10Pose>()};    // standing, rolling, braking
+                public readonly List<Car10Pose> burnt=new List<Car10Pose>();
                 public readonly List<Car10Pose> panes=new List<Car10Pose>();
                 public readonly List<Car10Pose> tires=new List<Car10Pose>();
                 public readonly Dictionary<int,List<Car10Pose>> paint=new Dictionary<int,List<Car10Pose>>();
                 public void Clear(){
-                    moving=false;panes.Clear();tires.Clear();foreach(var items in trim)items.Clear();
+                    moving=false;burnt.Clear();panes.Clear();tires.Clear();foreach(var items in trim)items.Clear();
                     foreach(var items in paint.Values)items.Clear();
                 }
             }
@@ -44,6 +45,7 @@ namespace Amherst {
             readonly List<Object> owned=new List<Object>();
             readonly Material[] colors;
             readonly Material glass,shade;
+            Material wreck31Char;
             // Lamps, grilles, wheels and cabins of the ready-made cars: standing, rolling, braking.
             readonly Material[] trims=new Material[3];
             public Material Trim18(int state)=>trims[state];
@@ -228,7 +230,10 @@ namespace Amherst {
                 Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
                 bool pieces=lod==0&&dent==null&&Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
-                if(pieces)opened18.Add((id,finish,state,body));
+                var damage=Homecoming.Game?.Wreck31Finish(pos);
+                if(damage!=null)flat|=(byte)damage.Flats;
+                if(damage!=null&&damage.exploded)q.burnt.Add(at);
+                else if(pieces)opened18.Add((id,finish,state,body));
                 else{
                     if(dent!=null)dented.Add((dent,finish,state,body));
                     else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
@@ -309,6 +314,15 @@ namespace Amherst {
                     var q=parts[i];
                     if(q.tires.Count==0)continue;
                     bool shadows=i<Shapes*Levels&&i%Levels<2;
+                    if(q.burnt.Count!=0){
+                        if(!wreck31Char){
+                            wreck31Char=Keep(new Material(colors[0]));
+                            wreck31Char.SetColor("_BaseColor",new Color(.045f,.036f,.032f));
+                            wreck31Char.SetFloat("_Smoothness",.12f);
+                            wreck31Char.SetColor("_EmissionColor",Color.black);
+                        }
+                        for(int part=0;part<q.shell.subMeshCount;part++)Render(q.burnt,wreck31Char,q.shell,shadows,false,part);
+                    }
                     foreach(var entry in q.paint)Render(entry.Value,colors[entry.Key],q.shell,shadows,q.moving);
                     for(int k=0;k<3;k++)if(q.trim[k].Count>0)Render(q.trim[k],trims[k],q.shell,shadows,q.moving,1);
                     Render(q.tires,q.sheet?trims[0]:q.alloy??colors[0],q.tire,shadows,q.moving);

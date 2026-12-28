@@ -153,7 +153,7 @@ namespace Amherst
             coop16On=true;coop16Client=client;coop16Why="";
             Coop16Awake();
             coop16SendClock=0;coop16Tick=0;
-            Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();Coop29Begin(client);
+            Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();Coop29Begin(client);if(client)Wreck31BeginGuest();
         }
         // A session, and the call back to a lost one, go on while the player is in another window.
         void Coop16Awake(){
@@ -171,9 +171,11 @@ namespace Amherst
             if(coop16==null)return;
             bool was=coop16On,guest=coop16Client;
             if(was&&!guest)for(int i=1;i<coop16Guests.Length;i++)Coop29Reap(i,coop16.Peers[i],true);
+            int previousSeat=Coop16Me;
             var s=coop16;coop16=null;s.Message=null;s.Joined=null;s.Left=null;s.Close();
             coop16On=coop16Client=coop16Menu=false;
             if(!was)return;
+            if(guest)Wreck31EndGuest(previousSeat);
             Coop29End(guest);
             Window16Shut();
             Coop16MissionEnd(guest);
@@ -224,7 +226,7 @@ namespace Amherst
             w.F32(at.x);w.F32(at.y);w.F32(Coop16Wrap(bearing));     // a walker's heading winds on; the reader refuses one far round
             w.F32(Valley.Hour);w.Byte(weather);w.F32(rain);
             coop16.Send(id,w.Data,w.Length,true);
-            Coop16SendMapCars(id);Coop29Joined(id);
+            Coop16SendMapCars(id);Coop29Joined(id);Wreck31Joined(id);
             coop16RosterClock=0;
         }
         void Coop16Left(int id,Net16Reason why){
@@ -262,6 +264,7 @@ namespace Amherst
                 bool fromHost=coop16Client;
                 if(!coop16On)return;
                 switch(kind){
+                    case C31Damage:Wreck31Hear(from,r);break;
                     case C16Player:Coop16HearPlayer(from,r);break;
                     case C16Start:if(fromHost)Coop16HearStart(r);break;
                     case C16Roster:if(fromHost)Coop16HearRoster(r);break;

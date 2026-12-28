@@ -664,6 +664,8 @@ namespace Amherst
         }
         void DriveCar(Neighbor car,int slot,float dt){
             if(Crash8Drive(car,dt))return;
+            var damage=Wreck31At(Wreck31Traffic(car));
+            if(damage!=null&&damage.Dead){car.braking=true;car.speed=0;return;}
             if(Rage27Driving(car))return;
             if(car.ride14){Drive14(car,slot,dt);return;}
             if(car.life21!=0&&Life21Drives(car,dt))return;
@@ -777,6 +779,7 @@ namespace Amherst
             try{LimitManners22(car,dt,ref desired);}catch(System.Exception e){MannersFault22(e);}
             SolidWaiting(car,signal,dt);
             car.braking=desired<car.speed-.31f||desired<.1f||pace<car.speed-.005f;
+            if(damage!=null)desired*=damage.Power*(damage.Flats==0?1:.45f);
             car.speed=Mathf.MoveTowards(car.speed,desired,dt*(car.walk12Hit>0?Walk12Brake:wait?10:desired<car.speed?7:2.6f));
             float meters=car.speed*dt;
             if(meters>0){

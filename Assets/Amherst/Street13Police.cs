@@ -162,7 +162,7 @@ namespace Amherst
         float Police30Range=>Police30.Range(Valley.Night,!Feet13&&(coop29Away?(Coop29Guest.pose.lamps&1)!=0:lampHeadOn));
         // The officer has got out: nobody looks out of the car.
         bool Police30Empty(int car){
-            return street13Cops[car].sent||Coop29Deployed(car);
+            return Wreck31Dead(Wreck31Police(car))||street13Cops[car].sent||Coop29Deployed(car);
         }
         // Whether any officer has a clear view of the player now, and from close by.
         bool Police30Watched(out bool near){
@@ -196,7 +196,7 @@ namespace Amherst
                 var c=street13Cops[i];
                 if(!c.on||c.who!=Coop29Quarry)continue;
                 if((c.map-player).sqrMagnitude>Police30.Leave*Police30.Leave&&(coop29Away||!Valley.Visible(c.at,3))){Coop29Retire(i);continue;}
-                if(!Collide16Wrecked(i))out_++;
+                if(!Collide16Wrecked(i)&&!Wreck31Dead(Wreck31Police(i)))out_++;
             }
             street13Spawn-=dt;
             if(street13Spawn<=0&&out_<(coop16On?coop29Quota[Coop29Quarry]:Police30.Cars[street13Stars])){street13Spawn=Street13SpawnCop()?Police30.Every[street13Stars]:.25f;}
@@ -206,6 +206,7 @@ namespace Amherst
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
                 if(!c.on||c.who!=Coop29Quarry)continue;
+                if(Wreck31Dead(Wreck31Police(i))){c.speed=0;continue;}
                 Street13Drive(c,i,dt,ref planned);
                 moved|=c.go.activeSelf;
             }
@@ -306,6 +307,7 @@ namespace Amherst
                     continue;
                 }
                 street13Dry=0;
+                Wreck31Reuse(Wreck31Police(System.Array.IndexOf(street13Cops,free)));
                 free.who=Coop29Quarry;free.on=true;free.sent=free.wood=false;free.speed=.6f*Police30.Pace[street13Stars];free.travel=free.stuck=free.rammed=0;
                 Collide16Drop(System.Array.IndexOf(street13Cops,free));
                 free.forward=(player-q).normalized;
@@ -395,6 +397,7 @@ namespace Amherst
             var to=target-c.map;
             float facing=Heading(c.forward),turn=to.sqrMagnitude>.04f?Angle(facing,Heading(to)):0;
             if(Mathf.Abs(turn)>.8f)want=Mathf.Min(want,6);
+            if(!civilian&&Wreck31At(Wreck31Police(index)) is Wreck31Damage damage)want*=damage.Power*(damage.Flats==0?1:.45f);
             c.speed=Mathf.MoveTowards(c.speed,want,(want<c.speed?civilian?24:12:civilian?9:Police30.Gain(c.speed,street13Stars))*dt);
             if(c.speed>.3f){float rate=(civilian?Mathf.Lerp(3.6f,1.8f,c.speed/28):Police30.Swing(c.speed,street13Stars))*dt;facing+=Mathf.Clamp(turn,-rate,rate);}
             c.forward=Direction(facing);
@@ -429,7 +432,7 @@ namespace Amherst
             // At the end of the road, or stopped by trees, they go on on foot.
             if(!c.sent&&Feet13&&street13Seen&&c.speed<(c.wood?6.5f:2)&&d<(c.wood||ended?Street13ExitFar:Street13ExitReach))Street13Deploy(c,index);
         }
-        void Street13Deploy(Street13Cop c,int index){
+        void Street13Deploy(Street13Cop c,int index,bool escaping=false){
             for(int slot=0;slot<street13Officers.Length;slot++){
                 var o=street13Officers[(index+slot)%street13Officers.Length];
                 if(o.on)continue;
@@ -440,7 +443,7 @@ namespace Amherst
                 o.rig.body.gameObject.SetActive(true);
                 c.sent=true;
                 Street13Stand(o,0);
-                Coop29Speak(2,System.Array.IndexOf(street13Officers,o),o.map,"Police! Stop right there!",3);
+                if(!escaping)Coop29Speak(2,System.Array.IndexOf(street13Officers,o),o.map,"Police! Stop right there!",3);
                 return;
             }
         }
@@ -479,6 +482,7 @@ namespace Amherst
                 else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.hits=0;}
                 return;
             }
+            if(Wreck31Escape(o,dt))return;
             var to=player-o.map;
             float d=to.magnitude,moved=0;
             if(!Feet13&&d<2.4f&&Mathf.Abs(Pace13)>4){
@@ -518,6 +522,7 @@ namespace Amherst
             bool flash=Mathf.Repeat(Valley.Time*3.2f,1)<.5f;
             foreach(var c in street13Cops){
                 if(c==null||!c.on)continue;
+                if(Wreck31Dead(Wreck31Police(System.Array.IndexOf(street13Cops,c))))continue;
                 if(!Collide16Wrecked(System.Array.IndexOf(street13Cops,c)))nearest=Mathf.Min(nearest,(c.map-player).magnitude);
                 if(street13Stars==0&&!coop16On||!Valley.Visible(c.at+Vector3.up,3.5f))continue;
                 var pose=c.motion.Body(Matrix4x4.TRS(c.at,c.turn,Vector3.one));

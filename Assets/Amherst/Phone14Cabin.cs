@@ -38,7 +38,7 @@ namespace Amherst
         bool Near14(out bool behind){
             behind=false;
             var c=rideCar14;
-            if(c==null||ride14.state!=Ride14.Waiting||!walking||aboard14||Move10Busy||Move10Limp||c.deck!=floor)return false;
+            if(c==null||Wreck31Dead(Wreck31Traffic(c))||ride14.state!=Ride14.Waiting||!walking||aboard14||Move10Busy||Move10Limp||c.deck!=floor)return false;
             var rel=player-c.lane;
             float along=Vector2.Dot(rel,c.forward),across=Vector2.Dot(rel,Right14(c.forward));
             float x=Mathf.Max(0,Mathf.Abs(across)-body14.width*.5f),z=Mathf.Max(0,Mathf.Abs(along)-body14.length*.5f);
@@ -292,7 +292,7 @@ namespace Amherst
         // ------------------------------------------------------------ at the wheel
         void Driver14(float dt){
             var c=rideCar14;
-            bool show=c!=null&&friend14!=null&&(aboard14||(c.lane-player).sqrMagnitude<48*48&&Valley.Visible(data.spans.Position(c.lane,c.deck,.9f),3));
+            bool show=c!=null&&!Wreck31Dead(Wreck31Traffic(c))&&friend14!=null&&(aboard14||(c.lane-player).sqrMagnitude<48*48&&Valley.Visible(data.spans.Position(c.lane,c.deck,.9f),3));
             if(!show){if(driverSeat14!=null&&driverSeat14.gameObject.activeSelf)driverSeat14.gameObject.SetActive(false);return;}
             int want=friend14.drives.driver;
             bool danny=Danny27Friend(friend14);

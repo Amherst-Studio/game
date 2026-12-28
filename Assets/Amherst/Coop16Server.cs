@@ -159,7 +159,7 @@ namespace Amherst
             Valley.Paused=false;Valley.RealDt=elapsed;Valley.Dt=players>0?dt:0;
             if(players>0){
                 Valley.Time+=dt;Valley.Frame++;
-                Coop29Tick(dt);
+                Coop29Tick(dt);Wreck31Tick(dt);
                 FillClimate();
                 // TrafficReset filters by Coop29Keeps before refilling around the new centre.
                 if((player-coop16ServerFilled).sqrMagnitude>200*200){coop16ServerFilled=player;if(On(Valley.Sys.Traffic))TrafficReset();}

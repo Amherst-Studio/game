@@ -262,7 +262,7 @@ namespace Amherst
                 if(traffic.Count>=PoolCars)traffic.RemoveAt(traffic.Count-1);
                 int slot=traffic.Count;traffic.Add(rideCar14);
                 rideCar14.startSpeed=rideCar14.speed;Trace14(rideCar14,slot);
-                if(!Crash8Drive(rideCar14,dt))Drive14(rideCar14,slot,dt);
+                if(!Crash8Drive(rideCar14,dt)&&!Wreck31Dead(Wreck31Traffic(rideCar14)))Drive14(rideCar14,slot,dt);
             }
             PublishCars();
             SubmitCars(dt);
@@ -317,7 +317,8 @@ namespace Amherst
                 var car=traffic[i];
                 if((car.uid&0xffff)!=uid||car.ride14||(car.lane-g.map).sqrMagnitude>12*12)continue;     // the host's friend is not for taking
                 var side=Direction(Heading(car.forward)+Mathf.PI*.5f)*1.9f;
-                if(car.speed>Street13TakeSpeed+3||coop29HeldCar[from]!=0)break;
+                if(car.speed>Street13TakeSpeed+3||coop29HeldCar[from]!=0||Wreck31Dead(Wreck31Traffic(car)))break;
+                Wreck31Move(Wreck31Traffic(car),Wreck31Taken(from));
                 coop29HeldCar[from]=Coop29Paint(car.type,car.color<0?3:car.color)+1;
                 bool own21=Life21Owner(car,true);
                 Coop16RemoveCar(i);
