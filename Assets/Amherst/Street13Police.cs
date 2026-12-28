@@ -58,6 +58,7 @@ namespace Amherst
             street13Red=Street13Glow(new Color(1,.04f,.02f),9000);
             street13Blue=Street13Glow(new Color(.03f,.12f,1),9000);
             Street13Uniforms();
+            PoliceStart76();
             Street13SirenStart();
             if(!Valley.Headless)fleet73[0].view73=new HeliView73(this);
         }
@@ -192,8 +193,11 @@ namespace Amherst
 
         void Street13PoliceTick(float dt){
             TickHeli73(dt);
-            if(Inside73()){if(street13Stars>0)Street13Evasion(dt);return;}
-            if(street13Stars==0){street13Alert=Police30.Dispatch;return;}
+            if(Inside73()){
+                if(street13Stars>0)Street13Evasion(dt);
+                PatrolTick76();FootTick76();return;
+            }
+            if(street13Stars==0){PatrolTick76();street13Alert=Police30.Dispatch;return;}
             Police30Quarry();
             int out_=0;
             for(int i=0;i<street13Cops.Length;i++){
@@ -213,6 +217,8 @@ namespace Amherst
             street13Spawn-=dt;
             if(street13Spawn<=0&&out_<(coop16On?coop29Quota[Coop29Quarry]:Police30.Cars[street13Stars])){street13Spawn=Street13SpawnCop()?Police30.Every[street13Stars]:.25f;}
             Street13Evasion(dt);
+            PatrolTick76();
+            FootTick76();
             if(street13Stars==0)return;
             bool moved=false,planned=false;
             int relief65=ReliefCar65();
@@ -472,12 +478,13 @@ namespace Amherst
                 o.rig.body.gameObject.SetActive(true);
                 c.sent=true;
                 Street13Stand(o,0);
-                if(!escaping)Coop29Speak(2,System.Array.IndexOf(street13Officers,o),o.map,"Police! Stop right there!",3);
+                o.ResetFoot76(escaping);
                 return;
             }
         }
         void Street13Dismiss(Street13Officer o){
             if(!o.on||o.guns27Dead&&!guns27Bury)return;      // a body stays (Guns27.cs)
+            FootHush76(o);
             o.draw77=o.guns27Hurt=o.guns27Cool=0;o.guns27Dead=o.guns27Drawn=o.guns27Warned=false;
             if(memory22!=null)TalkForget22(FolkCapacity+System.Array.IndexOf(street13Officers,o));
             if(o.rag!=null){Rag10End(o.rag);o.rag=null;}
@@ -578,6 +585,7 @@ namespace Amherst
             var to=player-o.map;
             float d=to.magnitude,moved=0;
             if(!Feet13&&d<2.4f&&Mathf.Abs(Pace13)>4){
+                PatrolImpact76(Coop29Quarry,true);
                 if(Guns27HarmOfficer(o,Guns27CarHarm(Pace13),true,Valley.PlayerForward*Pace13))return;
                 Street13Crime(Street13HeatOfficer,2);
                 TalkDeed22(TalkWord22.ranover);
@@ -617,7 +625,7 @@ namespace Amherst
             Street13Stand(o,moved,dt,street13Seen&&Feet13&&d<1.1f+Police30.Run[street13Stars]*.2f);
             if(Feet13&&!Swim21Refuge&&Coop29Clear(Coop29Quarry,2,System.Array.IndexOf(street13Officers,o))&&(player-o.map).sqrMagnitude<=Street13ArrestReach*Street13ArrestReach){
                 o.arrest+=dt;
-                if(!still65&&street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;Street13Blow32(Street13OfficerPunch,Heading(player-o.map));}
+                if(!still65&&street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;FootTackle76(o);Street13Blow32(Street13OfficerPunch,Heading(player-o.map));}
                 if(o.arrest>=Street13ArrestTime)Street13Begin(2);
             }else o.arrest=0;
         }
@@ -743,7 +751,7 @@ namespace Amherst
             }
             if(street13Siren==null)return;
             float loud=Valley.Muted||nearest>250||street13Outcome!=0||street13Stars==0&&!coop16On?0:.32f/(1+nearest/35);
-            street13Siren.volume=loud*MixBus.AmbienceVolume;
+            street13Siren.volume=loud*MixBus.AmbienceVolume*PatrolDuck76(dt);
             if(street13Wail&&loud>0&&!street13Siren.isPlaying)street13Siren.Play();
             else if(loud<=0&&street13Siren.isPlaying)street13Siren.Stop();
         }

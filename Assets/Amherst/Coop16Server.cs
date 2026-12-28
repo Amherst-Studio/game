@@ -205,6 +205,7 @@ namespace Amherst
             Guns27Corpses();Fight30HealTick(dt);
             // One force, after whoever is wanted most; nobody wanted, nobody out.
             Coop16Police(dt);
+            CabinTick76();
         }
         void Coop16ServerMissions(float dt){
             var e=missions13;

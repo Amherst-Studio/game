@@ -643,6 +643,7 @@ namespace Amherst
                     Coop29Say say=default;
                     if(!say.Read(r))return;
                     if(!coop16Client&&(!Coop29IsKeeper(from)||say.speaker==3&&!Coop29Speaks(from,say.index)))return;
+                    if(coop16Client&&PoliceHear76(say))return;
                     if(say.speaker==0&&coop16Client)Tell(say.text,say.tenths*.1f);
                     else Coop29HearSay(from,say);
                     return;

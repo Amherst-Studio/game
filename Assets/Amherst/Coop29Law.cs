@@ -293,7 +293,7 @@ namespace Amherst
         void Coop29ShowLine(in Coop29Say say){coop29Line=say;coop29LineUntil=Coop16Now+say.tenths*.1;}
         internal bool Coop29Bubble(out Vector3 head,out string words,out float fade){
             head=default;words=coop29Line.text;fade=0;
-            if(!coop16On||words==null||mutedView22||Coop16Now>=coop29LineUntil)return false;
+            if((!coop16On&&coop29Line.speaker!=2)||words==null||mutedView22||Coop16Now>=coop29LineUntil)return false;
             Vector2 at;
             if(coop29Line.speaker==1){
                 int slot=Coop29FolkSlot(coop29Line.index);

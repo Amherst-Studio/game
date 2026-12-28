@@ -225,10 +225,16 @@ namespace Amherst
             "-triumphProbe",
             "triumphProbe",
             "-umass23Probe",
+            "-voices76PoliceProbe",
             "-dash22Probe",
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-voices76PoliceProbe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return RunPoliceVoices76();
+                Application.Quit(policeFailures76==0?0:3);yield break;
+            }
             if(Valley.Has("-heli73Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return RunAir73();

@@ -18,6 +18,7 @@ namespace Amherst
             readonly Homecoming game73;
             readonly GameObject root73=new GameObject("Air patrol 73");
             readonly List<Object> made73=new List<Object>();
+            internal Transform Speaker76=>root73.transform;
             readonly Transform hub73,tail73,disc73,beacon73,haze73;
             readonly Light spot73;
             readonly AudioSource engine73;
