@@ -231,6 +231,25 @@ namespace Amherst
             }
         }
 
+        // A mesh without a room, seen from the street (Store30's front): a part a call.
+        public static void Stand(Rooms19Live live){
+            if(live.parts==null){
+                if(!live.reading.IsCompleted)return;
+                if(live.reading.IsFaulted)throw live.reading.Exception;
+                live.parts=live.reading.Result;live.reading=null;
+                return;
+            }
+            if(!Shared())return;
+            if(live.step<live.parts.Length){Put(live,live.parts[live.step],null);live.parts[live.step++]=null;return;}
+            live.root.gameObject.SetActive(true);
+            live.ready=true;
+        }
+        public static void Lit(Rooms19Live live){
+            if(!live.glow||Mathf.Abs(Valley.Night-live.shotNight)<.05f)return;
+            live.shotNight=Valley.Night;
+            live.glow.SetColor("_BaseColor",Linear(Mathf.Lerp(.9f,1.6f,live.shotNight)));
+        }
+
         public static void Drop(Rooms19Live live){
             foreach(var m in live.meshes)Object.Destroy(m);
             foreach(var m in live.own)Object.Destroy(m);

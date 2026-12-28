@@ -11,8 +11,8 @@ namespace Amherst
         internal const int I4PadPage=32,I4KeysPage=33;
 
         string[] i4PauseKeys,i4PadKeys;
-        int i4PauseDevice=-1,i4PauseRevision;
-        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone   /   knife",
+        int i4PauseDevice=-1,i4KeysStamp;
+        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Jump   /   handbrake","Get in or out","Look around","Talk, shop, home   /   run or horn","Map   /   phone   /   knife",
             "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
         string[] i4KeyDoes;
 
@@ -24,32 +24,24 @@ namespace Amherst
 
         // The pause card names the controls of whatever the player is using.
         void I4PauseUpdate(){
-            int device=Pad16.UsingPad?1+Pad16Hints.Kind():0;
-            if(device==i4PauseDevice&&i4PauseRevision==Actions.Revision)return;
+            int device=Pad16.UsingPad?1:0,stamp=Pad16Hints.Stamp;
+            if(i4PauseDevice==stamp)return;
             var rows=i2Root.Q("shortcuts");
-            if(i4PauseDevice<0){
-                i4KeyDoes=new string[rows.childCount];
-                for(int i=0;i<i4KeyDoes.Length;i++)i4KeyDoes[i]=((Label)rows[i][1]).text;
-            }
-            i4PauseDevice=device;i4PauseRevision=Actions.Revision;
+            i4PauseDevice=stamp;
             if(device>0)i4PadKeys=I4PadNames();
             for(int i=0;i<rows.childCount;i++){
-                I5aText((Label)rows[i][0],device>0?i4PadKeys[i]:Pad16Hints.KeyboardText(i4PauseKeys[i])+(i==2?"   /   "+Actions.Label(Cmd.Knife,"H"):""));
-                I5aText((Label)rows[i][1],device>0?i4PadDoes[i]:i4KeyDoes[i]);
+                I5aText((Label)rows[i][0],device>0?i4PadKeys[i]:Pad16.Text(i4PauseKeys[i]));
+                I5aText((Label)rows[i][1],device>0?i4PadDoes[i]:Pad16.Text(i4KeyDoes[i]));
             }
         }
         static string[] I4PadNames(){
-            string a=Pad16Hints.Name("A"),b=Pad16Hints.Name("B"),x=Pad16Hints.Name("X"),y=Pad16Hints.Name("Y");
-            string Pair(Cmd first,Cmd second,string label){
-                string one=Actions.Label(first,label),two=Actions.Label(second,label);
+            string Pair(string first,string second){
+                string one=Pad16.Text(first),two=Pad16.Text(second);
                 return one==two?one:one+" / "+two;
             }
-            return Array.ConvertAll(new[]{"Left stick   /   triggers",Pair(Cmd.Sprint,Cmd.Handbrake,a),
-                Pair(Cmd.Board,Cmd.Dismount,y),"Right stick",
-                Actions.Label(Cmd.Talk,"D-pad right")+" / "+Actions.Label(Cmd.Horn,"L-stick click"),
-                Actions.Label(Cmd.OpenMap,Pad16Hints.Name("View"))+" / "+Actions.Label(Cmd.Raise,"D-pad up")+" / "+Actions.Label(Cmd.PadKnife,"down"),
-                Pair(Cmd.Punch,Cmd.Headlights,x)+"   /   "+Pair(Cmd.Cancel,Cmd.View,b),
-                Actions.Label(Cmd.Wheel,"LB")+" + stick",Actions.Label(Cmd.Tune,"RB")+" + stick"},Pad16Sense.Words);
+            return new[]{Pad16.Text("{Move}   /   {Brake} {Gas}"),Pair("{Jump}","{Handbrake}"),Pair("{Board}","{Dismount}"),Pad16.Text("{Look}"),
+                Pad16.Text("{Talk} / ")+Pair("{Sprint}","{Horn}"),Pad16.Text("{OpenMap} / {Raise} / {PadKnife}"),Pair("{Punch}","{Headlights}")+"   /   "+Pair("{Cancel}","{View}"),
+                Pad16.Text("{Wheel} + {Look}"),Pad16.Text("{Tune} + {Look}")};
         }
 
         void I4PadOpen(){
@@ -108,10 +100,10 @@ namespace Amherst
             list[0][1].Focus();
         }
         void I4KeysUpdate(){
-            if(i4KeysListening!=Actions.Listening||i4PauseRevision!=Actions.Revision)I4KeysShow();
+            if(i4KeysListening!=Actions.Listening||i4KeysStamp!=Pad16Hints.Stamp)I4KeysShow();
         }
         void I4KeysShow(){
-            i4KeysListening=Actions.Listening;i4PauseRevision=Actions.Revision;i4PauseDevice=-1;
+            i4KeysListening=Actions.Listening;i4KeysStamp=Pad16Hints.Stamp;i4PauseDevice=-1;
             I5aText(i2Root.Q<Label>("help"),i4KeysListening?"Press a new control on the same device, or wait 8 seconds to cancel":
                 "Choose a binding to change it. Orange means a control is used twice.");
             I5aShow(i2Root.Q("cancel"),i4KeysListening);
@@ -120,7 +112,7 @@ namespace Amherst
             foreach(var row in i2Root.Q<ScrollView>("bindings").Children()){
                 var action=(InputAction)row.userData;
                 var button=(UnityEngine.UIElements.Button)row[1];
-                I5aText(button,action.enabled?action.GetBindingDisplayString(0):"Listening…");
+                I5aText(button,!action.enabled?"Listening…":PadGlyph.Path(action.bindings[0].effectivePath)??action.GetBindingDisplayString(0));
                 button.EnableInClassList("twice",Actions.Duplicate(action));
             }
         }
@@ -198,15 +190,14 @@ namespace Amherst
                 if(Coop16Player(i,out var p,out _))Pad30Add(p,"Friend",People31);
         }
         void Pad30Hints(){
-            string Key(Cmd cmd,string name)=>Actions.Label(cmd,Pad16Hints.Name(name));
             pad30Kind=Pad16Hints.Kind();
-            pad30Revision=Actions.Revision;
-            i5aMapHint.text=Key(Cmd.Close,"B")+"   CLOSE";
-            pad30Controls.text=Pad16Sense.Words(
-                "Stick  Move     D-pad  Jump     "+Key(Cmd.Wheel,"LB")+" / "+Key(Cmd.Tune,"RB")+"  Prev / next     "+Key(Cmd.Glance,"R-stick click")+"  Filter     "+
-                Key(Cmd.Brake,"LT")+" / "+Key(Cmd.Gas,"RT")+"  Zoom\n"+
-                Key(Cmd.Click,"A")+"  Set / clear     "+Key(Cmd.Pin,"X")+"  Center     "+
-                (Coop16Riding||aboard14?"":Key(Pad16Riding?Cmd.Dismount:Cmd.Board,"Y")+"  Guided ride     ")+Key(walking&&!Pad16Riding&&!aboard14&&!Coop16Riding?Cmd.Jump:Cmd.Horn,"L-stick click")+"  Search     "+Key(Cmd.Close,"B")+"  Close");
+            pad30Revision=Pad16Hints.Stamp;
+            i5aMapHint.text=Pad16.Text("{Close}   CLOSE");
+            pad30Controls.text=Pad16.Text(
+                "{Move} Move   {LeftStep}{UpStep}{DownStep}{RightStep} Jump   {Wheel} / {Tune} Prev / next   {Glance} Filter   {Brake} / {Gas} Zoom\n"+
+                "{Click} Set / clear   {Pin} Center   "+
+                (Coop16Riding||aboard14?"":Pad16Riding?"{Dismount} Guided ride   ":"{Board} Guided ride   ")+
+                (walking&&!Pad16Riding&&!aboard14&&!Coop16Riding?"{Sprint} Search   ":"{Horn} Search   ")+"{Close} Close");
         }
         bool Pad30Update(){
             bool active=Pad30OwnsInput();
@@ -233,7 +224,7 @@ namespace Amherst
             pad30Opening=false;
             if(!active)return false;
             var pad=Pad16.Host;
-            if(pad30Kind!=Pad16Hints.Kind()||pad30Revision!=Actions.Revision)Pad30Hints();
+            if(pad30Kind!=Pad16Hints.Kind()||pad30Revision!=Pad16Hints.Stamp)Pad30Hints();
             if(pad.pad30Find){pad30Search=true;I5aKeys(i5aFinder);return true;}
             // The world continues to move while a guest or host has the map open.
             Pad30Collect();

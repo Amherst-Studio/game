@@ -167,32 +167,32 @@ namespace Amherst
             switch(events16Kind){
                 case Events20Protest:
                     if(events20Fought)return "Police are coming—everybody scattered!";
-                    if(events20PlayerSign)return "March with your sign   (hold E Drop it)";
-                    if(game!=null&&!game.Events16Walking)return events20Honked?"Step out to join, or roll on":"E Honk for cheers";
-                    if(Events20NearSuit(game))return "E Take bribe ($60)   hold E Tell him off";
-                    return "E Join protest   hold E Heckle";
+                    if(events20PlayerSign)return "March with your sign   (hold {Use} Drop it)";
+                    if(game!=null&&!game.Events16Walking)return events20Honked?"Step out to join, or roll on":"{Use} Honk for cheers";
+                    if(Events20NearSuit(game))return "{Use} Take bribe ($60)   hold {Use} Tell him off";
+                    return "{Use} Join protest   hold {Use} Heckle";
                 case Events20Dent:
-                    if(events20Asking)return "1  2  3  answer";
-                    return "E Play judge   hold E Egg them on";
+                    if(events20Asking)return Events16AnswerPrompt;
+                    return "{Use} Play judge   hold {Use} Egg them on";
                 case Events20Influencer:
-                    return events16Joined?"Hit the ramp and get air!":"E Take the stunt ($45)   hold E Ruin take";
+                    return events16Joined?"Hit the ramp and get air!":"{Use} Take the stunt ($45)   hold {Use} Ruin take";
                 case Events20Turkey:
-                    if(events16Phase>=2)return "E Return the turkey   hold E Keep the bird";
-                    return events16Joined?"Catch the turkey thief!":"E Help the clerk   hold E Tip off thief";
+                    if(events16Phase>=2)return "{Use} Return the turkey   hold {Use} Keep the bird";
+                    return events16Joined?"Catch the turkey thief!":"{Use} Help the clerk   hold {Use} Tip off thief";
                 case Events20Tow:
-                    return "E Expose wrong plate   hold E Side with tow";
+                    return "{Use} Expose wrong plate   hold {Use} Side with tow";
                 case Events20LostStudent:
-                    return events16Joined?"Drive where they point   hold E Kick out":"E Give 'em a lift   hold E Point to bus";
+                    return events16Joined?"Drive where they point   hold {Use} Kick out":"{Use} Give 'em a lift   hold {Use} Point to bus";
                 case Events20Cousin:
-                    if(events20Asking)return "1  2  3  answer";
-                    return "E Talk to him   hold E Brush him off";
+                    if(events20Asking)return Events16AnswerPrompt;
+                    return "{Use} Talk to him   hold {Use} Brush him off";
                 case Events20Proposal:
-                    if(events16Phase==2)return game!=null&&!game.Events16Walking?"E Honk NOW!":"E Cheer NOW!";
+                    if(events16Phase==2)return game!=null&&!game.Events16Walking?"{Use} Honk NOW!":"{Use} Cheer NOW!";
                     if(events16Joined)return "Wait for the kneel—don't honk early!";
-                    return "E Ready to cue   hold E Ruin the vibe";
+                    return "{Use} Ready to cue   hold {Use} Ruin the vibe";
                 case Events20Prophet:
-                    if(events16Joined)return events16Phase==1?"Watch the road—or E honk to warn!":"Wait for the crash...";
-                    return "E Bet $20 he's wrong   hold E Tip $10 & watch";
+                    if(events16Joined)return events16Phase==1?"Watch the road—or {Use} honk to warn!":"Wait for the crash...";
+                    return "{Use} Bet $20 he's wrong   hold {Use} Tip $10 & watch";
                 case Events20Mugger:return Mugger20NearText();
                 default:return "";
             }
@@ -536,7 +536,7 @@ namespace Amherst
                     events16Ask0="Blame the hatchback";
                     events16Ask1="Blame the sedan";
                     events16Ask2="It's a tiny scratch—both chill";
-                    events16GoalLine="1  2  3  answer";
+                    events16GoalLine=Events16AnswerPrompt;
                     Events16Say("Driver A","Well?! Tell this maniac who's paying!",3.2f);
                     break;
                 case Events20Influencer:
@@ -572,7 +572,7 @@ namespace Amherst
                     events16Ask0="Pay him $35 to shut up";
                     events16Ask1="Flip it: 'You owe ME $20!'";
                     events16Ask2="I'm not Donny, get glasses";
-                    events16GoalLine="1  2  3  answer";
+                    events16GoalLine=Events16AnswerPrompt;
                     Events16Say("Cousin","Don't squint at me, Donny! Pay up!",3.2f);
                     break;
                 case Events20Proposal:
@@ -589,7 +589,7 @@ namespace Amherst
                         events16Stake=0;
                         Events16Say("Prophet","Broke as their brakes! Watch for free, then!",3f);
                     }
-                    events16GoalLine="Watch the crash (or E warn)";
+                    events16GoalLine="Watch the crash (or {Use} warn)";
                     Events20LaunchProphetCars();
                     break;
             }
@@ -1013,7 +1013,7 @@ namespace Amherst
                 }
                 if(events20Timer>=4.5f){
                     events16Phase=2;events20Timer=0;
-                    events16GoalLine="HONK NOW! (E)";
+                    events16GoalLine="HONK NOW! ({Use})";
                     Events20BubbleSay(0,"Will you marry me?!",3.5f);
                     Events16Say("Proposer","NOW! HIT THE HORN!",2.4f);
                 }

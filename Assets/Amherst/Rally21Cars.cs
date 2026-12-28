@@ -233,6 +233,12 @@ namespace Amherst
             for(int b=0;b<bays;b++)if((Bay21At(stage,b)-p).sqrMagnitude<near*near)return true;
             return false;
         }
+        // Where a loan sets a street car aside: a paddock bay, or beside a stage's start.
+        bool Coop29LoanSpot(Vector2 at){
+            foreach(var bay in Circuit23.Bays)if((bay-at).sqrMagnitude<1)return true;
+            foreach(var s in Rally21.Stages)if((s.Point(s.start)-at).sqrMagnitude<120*120)return true;
+            return false;
+        }
         bool Room21(Vector2 p){
             if(town.InBuilding(p)||town.Blocked(p,1.3f)||town.Paving(p)==1||(p-player).sqrMagnitude<4*4)return false;
             return solid8==null||solid8.Query(p,1.7f,solid8Found)==0;

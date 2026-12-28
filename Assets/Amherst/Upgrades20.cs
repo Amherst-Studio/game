@@ -321,7 +321,7 @@ namespace Amherst
         }
 
         // ---- "F TAKE CAR" says what kind of car it is
-        const string Manual20Plain="F   TAKE CAR";
+        static readonly string Manual20Plain=Pad16Hints.Either("{EnterExit}   TAKE CAR","{Board}   TAKE CAR");
         string manual20Prompt=Manual20Plain;
         int manual20Named=-1;
         bool Manual20Near(Street13Find found){

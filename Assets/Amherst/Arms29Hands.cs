@@ -1,9 +1,6 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 // How what is in the hand looks and is held, the gun's sounds, and its line on the screen.
-// The models of the art package come through Arms29ArtPut; where that puts nothing, the plain
-// shapes below stand in, with the same origin (the right hand), length along +Z and points.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -16,51 +13,17 @@ namespace Amherst
         static readonly float[] arms29Butt={0,0,0,0,0,0,0,0,0,-.30f,-.30f,-.36f};
 
         readonly Street20Props arms29Props=new();
-        readonly Mesh[] arms29Plain=new Mesh[Arms29.Count];
         readonly AudioClip[] arms29ShotClips=new AudioClip[Arms29.Count];
         Texture2D arms29Scope;
         float arms29Aimed,arms29Run;
         Matrix4x4 arms29Pose=Matrix4x4.identity;
 
         void Arms29Put(Street20Props into,int row,Matrix4x4 at,float work,bool far){
-            int before=into.Pending;
-            Arms29ArtPut(into,row,at,work,far);
-            if(into.Pending!=before)return;
-            if(row==7){into.Put(guns27Mesh,guns27Steel,at,guns27Grip,cast:true);return;}
-            if(row==1){into.Put(knife20Mesh,knife20Steel,at,knife20Brass,cast:true);return;}
-            if(row<=0||row>=Arms29.Count)return;
-            var mesh=arms29Plain[row];
-            if(!mesh)mesh=arms29Plain[row]=Arms29Shape(row);
-            into.Put(mesh,guns27Steel,at,street13Wood,cast:true);
-        }
-        // Boxes only. Submesh 0: steel. 1: wood.
-        static Mesh Arms29Shape(int row){
-            var v=new List<Vector3>();var steel=new List<int>();var wood=new List<int>();
-            void Box(List<int> into,float x,float y0,float y1,float z0,float z1)=>Knife20Box(v,into,new Vector3(-x,y0,z0),new Vector3(x,y1,z1));
-            switch(row){
-                case 2:Box(wood,.025f,-.025f,.025f,-.19f,-.165f);Box(wood,.014f,-.014f,.014f,-.165f,.25f);Box(wood,.031f,-.031f,.031f,.25f,.67f);break;
-                case 3:Box(wood,.012f,-.016f,.016f,-.07f,.255f);Box(steel,.018f,-.10f,.055f,.25f,.29f);break;
-                case 4:Box(steel,.01f,-.01f,.01f,-.15f,.457f);Box(steel,.01f,-.10f,.01f,.437f,.457f);Box(steel,.01f,-.045f,-.01f,-.15f,-.13f);break;
-                case 5:Box(wood,.015f,-.018f,.018f,-.14f,.551f);Box(steel,.014f,-.151f,.04f,.47f,.58f);break;
-                case 6:Box(wood,.018f,-.02f,.02f,-.30f,.49f);Box(steel,.055f,-.14f,.063f,.48f,.58f);break;
-                case 8:Box(steel,.008f,.046f,.064f,.09f,.235f);Box(steel,.017f,.027f,.062f,.045f,.09f);Box(steel,.01f,.02f,.068f,-.022f,.045f);
-                    Box(steel,.003f,.064f,.079f,.215f,.228f);Box(wood,.015f,-.07f,.028f,-.05f,-.005f);break;
-                case 9:Box(steel,.031f,.018f,.048f,.10f,.852f);Box(steel,.026f,-.008f,.05f,-.02f,.12f);Box(wood,.03f,-.012f,.018f,.18f,.38f);
-                    Box(wood,.02f,-.035f,.028f,-.06f,-.02f);Box(wood,.022f,-.08f,.028f,-.30f,-.06f);break;
-                case 10:Box(steel,.009f,.064f,.082f,.10f,.839f);Box(wood,.022f,.018f,.064f,-.03f,.50f);Box(wood,.022f,-.08f,.048f,-.30f,-.03f);
-                    Box(steel,.016f,.10f,.134f,-.06f,.14f);Box(steel,.008f,.08f,.10f,0,.03f);Box(steel,.008f,.08f,.10f,.10f,.13f);break;
-                case 11:Box(steel,.022f,.07f,.112f,-.14f,.30f);Box(steel,.01f,.082f,.102f,.30f,.447f);Box(steel,.012f,-.09f,.07f,.10f,.14f);
-                    Box(steel,.004f,.112f,.125f,-.13f,-.115f);Box(wood,.014f,-.045f,.07f,-.03f,.02f);Box(wood,.019f,.02f,.095f,-.36f,-.14f);
-                    Box(wood,.02f,.04f,.07f,.24f,.36f);break;
-            }
-            // Flat faces: every corner of a triangle its own.
-            var split=new List<Vector3>();var a=new List<int>();var b=new List<int>();
-            foreach(int i in steel){a.Add(split.Count);split.Add(v[i]);}
-            foreach(int i in wood){b.Add(split.Count);split.Add(v[i]);}
-            var m=new Mesh{name="Arms29 "+Arms29.Rows[row].name,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
-            m.SetVertices(split);m.subMeshCount=2;m.SetTriangles(a,0);m.SetTriangles(b,1);
-            m.RecalculateNormals();m.RecalculateBounds();
-            return m;
+            // Only world pickups can change level. In-hand pieces keep their articulation.
+            Vector3 origin=at.GetColumn(3);
+            float d2=lens?(origin-lens.transform.position).sqrMagnitude:0;
+            int level=into==arms29Props||work>0?0:far||d2>144?2:d2>16?1:0;
+            Wheels32Put(into,row,at,work,level);
         }
 
         // One report for each gun: heavier ones lower and longer. The pistol keeps its own.
@@ -213,7 +176,7 @@ namespace Amherst
                 Arms29Grip(rig.left,other,-body.right-Vector3.up,Vector3.ProjectOnPlane(other-rig.left.upper.position,axis),axis);
                 if(!Valley.Paused)Arms29Curl(rig.left,1,40);
             }
-            if(!Valley.Paused)Arms29Curl(hand,2,-48);
+            if(!Valley.Paused)Arms29Curl(hand,1,-48);
             return Matrix4x4.TRS(palm,turn,Vector3.one*rig.WorldSize);
         }
         // Seen from the eyes: the weapon placed from the lens, the hands brought to it.
@@ -246,13 +209,12 @@ namespace Amherst
                 if(arms29Left[row]!=default&&street13Swing>=0)
                     Arms29Grip(rig.left,at+turn*(arms29Left[row]*PlayerSize),otherElbow,Vector3.ProjectOnPlane(cam.forward,ahead),ahead);
             }
-            if(!Valley.Paused){Arms29Curl(rig.right,2,-48);if(gun&&row!=8||street13Swing>=0&&arms29Left[row]!=default||row==8&&guns27Aiming)Arms29Curl(rig.left,1,30);}
+            if(!Valley.Paused){Arms29Curl(rig.right,gun?2:1,-48);if(gun&&row!=8||street13Swing>=0&&arms29Left[row]!=default||row==8&&guns27Aiming)Arms29Curl(rig.left,1,30);}
             return Matrix4x4.TRS(at,turn,Vector3.one*PlayerSize);
         }
         partial void Arms29HandDispose(){
             arms29Props.Dispose();
             for(int i=0;i<Arms29.Count;i++){
-                if(arms29Plain[i])Destroy(arms29Plain[i]);
                 if(arms29ShotClips[i])Destroy(arms29ShotClips[i]);
             }
             if(arms29Scope)Destroy(arms29Scope);
@@ -320,7 +282,7 @@ namespace Amherst
                 return;
             }
             Text(arms29HudText,x+10,y,150,14,arms29HudText.Length>18?9:10,drawn?Gold:Muted,bold);
-            Right(Pad16.Text(drawn?"H NEXT":"H DRAW"),x+100,y,88,14,arms29HudText.Length>18?9:10,Muted,bold);
+            Right(Pad16.Text(drawn?"{Draw} NEXT":"{Draw} DRAW"),x+100,y,88,14,arms29HudText.Length>18?9:10,Muted,bold);
         }
     }
 }

@@ -163,12 +163,12 @@ namespace Amherst
             bool pad=Pad16.UsingPad;
             float width=pad ? 342 : 200;
             Fill((W-width)*.5f,H-132,width,28,Glass);
-            if (promptRevision22!=Actions.Revision)
+            if (promptRevision22!=Pad16Hints.Stamp)
             {
-                promptRevision22=Actions.Revision;
-                keyboardPrompt22=Actions.Label(Cmd.Greet,"[")+"   GREET      /      "+Actions.Label(Cmd.Insult,"]")+"   INSULT";
-                footPrompt22=Actions.Label(Cmd.PadGreet,"D-PAD LEFT")+"   GREET     /     "+Actions.Label(Cmd.PadInsult,"DOWN")+"   INSULT";
-                drivePrompt22=Actions.Label(Cmd.DriveTalk,"D-PAD DOWN")+"    TAP   GREET     /     HOLD   INSULT";
+                promptRevision22=Pad16Hints.Stamp;
+                keyboardPrompt22=Pad16.Text("{Greet}")+"   GREET      /      "+Pad16.Text("{Insult}")+"   INSULT";
+                footPrompt22=Pad16.Text("{PadGreet}")+"   GREET     /     "+Pad16.Text("{PadInsult}")+"   INSULT";
+                drivePrompt22=Pad16.Text("{DriveTalk}")+"    TAP   GREET     /     HOLD   INSULT";
             }
             Center(!pad ? keyboardPrompt22 : walking ? footPrompt22 : drivePrompt22,
                 0,H-132,W,28,15,Gold,bold);

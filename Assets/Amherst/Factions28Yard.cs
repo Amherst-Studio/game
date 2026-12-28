@@ -60,7 +60,15 @@ namespace Amherst
         readonly Vector3[,] factions28LightsAt=new Vector3[2,3];
         Material factions28Finish,factions28Amber;
         Matrix4x4 factions28VanPose;
-        float factions28BikeLean,factions28BikeLift;
+        readonly TriumphModel.ClubBike[] wheels32Bikes=new TriumphModel.ClubBike[2];
+        readonly MeshFilter[] wheels32Filters=new MeshFilter[4];
+        readonly MeshRenderer[] wheels32Views=new MeshRenderer[4];
+        readonly bool[] wheels32Close=new bool[4];
+        Texture2D wheels32BikeAtlas;
+        bool wheels32DetailDone;
+#if AMHERST_TESTS
+        double wheels32BikePeakMs;
+#endif
         int factions28BikeState;                               // 0: the pack is being read, 1: made, -1: none
         bool factions28YardBuilt,factions28YardShown,factions28YardBroken,factions28Dark;
 
@@ -398,17 +406,28 @@ namespace Amherst
         }
         // Once, as soon as the Triumph pack is read, wherever the player is.
         void Factions28BikesMake(){
-            var atlas=Resources.Load<Texture2D>("Factions28/bike");
-            if(!atlas){factions28BikeState=-1;Debug.LogError("AMHERST factions28: Resources/Factions28/bike is missing");return;}
-            int state=TriumphModel.Factions28Club(atlas,4,factions28Made,out var mesh,out var materials,out factions28BikeLean,out factions28BikeLift);
+            if(!wheels32BikeAtlas)wheels32BikeAtlas=Resources.Load<Texture2D>("Factions28/bike");
+            if(!wheels32BikeAtlas){factions28BikeState=-1;Debug.LogError("Missing Factions28/bike");return;}
+            int level=factions28BikeState==0?1:0;
+            var data=wheels32Bikes[level]??=new TriumphModel.ClubBike();
+#if AMHERST_TESTS
+            double began=Time.realtimeSinceStartupAsDouble;
+#endif
+            int state=TriumphModel.Factions28Club(wheels32BikeAtlas,4,factions28Made,data,level);
+#if AMHERST_TESTS
+            if(level==0)wheels32BikePeakMs=Math.Max(wheels32BikePeakMs,1000*(Time.realtimeSinceStartupAsDouble-began));
+#endif
             if(state==0)return;
+            if(state<0)Debug.LogError("Missing club bike LOD"+level+" "+data.error);
+            if(level==0){wheels32DetailDone=true;return;}
             factions28BikeState=state;
             if(state<0)return;
             for(int i=0;i<4;i++){
                 var go=new GameObject("LooseGravel bike "+(i+1));
-                go.AddComponent<MeshFilter>().sharedMesh=mesh;
-                var renderer=go.AddComponent<MeshRenderer>().Unbounced();
-                renderer.sharedMaterials=materials[i];
+                wheels32Filters[i]=go.AddComponent<MeshFilter>();
+                wheels32Filters[i].sharedMesh=data.mesh;
+                var renderer=wheels32Views[i]=go.AddComponent<MeshRenderer>().Unbounced();
+                renderer.sharedMaterials=data.materials[i];
                 renderer.shadowCastingMode=ShadowCastingMode.On;
                 go.SetActive(false);
                 factions28BikeObjects[i]=go;
@@ -421,6 +440,15 @@ namespace Amherst
             foreach(var made in factions28Made)if(made)Destroy(made);
             factions28Made.Clear();
             for(int i=0;i<4;i++){if(factions28BikeObjects[i])Destroy(factions28BikeObjects[i]);factions28BikeObjects[i]=null;}
+            wheels32BikeAtlas=null;
+            wheels32DetailDone=false;
+#if AMHERST_TESTS
+            wheels32BikePeakMs=0;
+#endif
+            System.Array.Clear(wheels32Bikes,0,2);
+            System.Array.Clear(wheels32Close,0,4);
+            System.Array.Clear(wheels32Filters,0,4);
+            System.Array.Clear(wheels32Views,0,4);
             if(factions28Lamp)Destroy(factions28Lamp.gameObject);
             factions28Lamp=null;factions28Words=null;factions28Ink=null;
             factions28YardBuilt=false;factions28BikeState=0;factions28YardBroken=false;
@@ -446,7 +474,7 @@ namespace Amherst
             catch(Exception e){Factions28YardFail(e);}
         }
         void Factions28YardDraw(float dt){
-            if(factions28BikeState==0)Factions28BikesMake();
+            if(factions28BikeState>=0&&!wheels32DetailDone)Factions28BikesMake();
             // The fall goes on wherever the camera is, so that nobody watches an old one.
             for(int i=0;i<4;i++){
                 var b=factions28Bikes[i];
@@ -478,18 +506,34 @@ namespace Amherst
             town.passing.RemoveAll(factions28Van);             // the list stays as it is while the game is paused
             if(yard==0)town.passing.Add(new Neighborhood.PassingCar{type=Cars18.Van,paint=Factions28VanPaint,parked=true,pose=factions28VanPose});
 
+            int closest=-1,next=-1;
+            float first=64,second=64;
+            if(yard==1&&wheels32Bikes[0]?.mesh){
+                for(int i=0;i<4;i++){
+                    float d=(data.World(factions28Bikes[i].map)-eye).sqrMagnitude;
+                    if(d<first){second=first;next=closest;first=d;closest=i;}
+                    else if(d<second){second=d;next=i;}
+                }
+            }
             for(int i=0;i<4;i++){
                 var bike=factions28BikeObjects[i];
                 if(!bike)continue;
                 if(bike.activeSelf!=(yard==1))bike.SetActive(yard==1);
                 if(yard!=1)continue;
                 var b=factions28Bikes[i];
+                bool close=i==closest||i==next;
+                var model=wheels32Bikes[close?0:1];
+                if(wheels32Close[i]!=close){
+                    wheels32Filters[i].sharedMesh=model.mesh;
+                    wheels32Views[i].sharedMaterials=model.materials[i];
+                    wheels32Close[i]=close;
+                }
                 float e=b.fall*b.fall;                         // it gathers speed
                 Vector2 way=WorldData.Direction(b.yaw);
                 var forward=data.World(b.map+way)-data.World(b.map-way);
                 var turn=Quaternion.LookRotation(forward.normalized,Vector3.up)*
-                    Quaternion.AngleAxis(Mathf.Lerp(factions28BikeLean,TriumphModel.Factions28Lying,e),Vector3.forward);
-                bike.transform.SetPositionAndRotation(data.World(b.map,factions28BikeLift*e),turn);
+                    Quaternion.AngleAxis(Mathf.Lerp(model.lean,TriumphModel.Factions28Lying,e),Vector3.forward);
+                bike.transform.SetPositionAndRotation(data.World(b.map,model.lift*e),turn);
             }
             Factions28Headlamp(yard);
         }

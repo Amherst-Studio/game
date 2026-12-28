@@ -353,7 +353,7 @@ namespace Amherst
                     if(verdict==1)return;
                     if(verdict==2){
                         TellImpact(candidate,nose,u);
-                        speed=0;ParkPhysics();Tell("Reverse out or press R to return to the road",1.8f);return;
+                        speed=0;ParkPhysics();Tell(Pad16Hints.Either("Reverse out or press {Recover} to return to the road","Reverse out, or use Recover on the {Wheel} wheel"),1.8f);return;
                     }
                 }
                 if(p.y<(BoltwoodAt(candidate,out var site)?site.Height:data.Height(candidate))-1.2f){

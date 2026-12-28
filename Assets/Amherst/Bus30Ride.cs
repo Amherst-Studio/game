@@ -217,9 +217,9 @@ namespace Amherst
             bus30Title="Copper Loop   •   $1";
             if(range>10)bus30Title="Copper Loop   "+range+" m "+Bus30Directions[compass];
             bus30Eta=stop.name+"   "+(minutes<0?"every 6 min":minutes==0?"now":"~"+minutes+" min");
-            string use=Pad16.UsingPad?"D-pad →":Actions.Label(Cmd.Interact,"E");
-            string request=Pad16.UsingPad?"Y":Actions.Label(Cmd.EnterExit,"F");
-            string skip=Pad16.UsingPad?"A":Actions.Label(Cmd.JumpBrake,"Space");
+            string use=Pad16Hints.Either("{Interact}","{Talk}");
+            string request=Pad16Hints.Either("{EnterExit}","{Board}");
+            string skip=Pad16Hints.Either("{JumpBrake}","{Handbrake}");
             bus30Hint=riding?"Next   "+stop.name+"    "+(bus30Requested?"Stop requested":request+"   Request stop")+
                 (coop16On?"":"     Hold "+skip+"   Skip ahead"):
                 state==1?use+"   Board Copper Loop   $1":"Copper Loop   •   "+bus30Eta;
@@ -229,7 +229,7 @@ namespace Amherst
             if(bus30Seat==null&&(!walking||aboard14||Coop16Riding||Bike29Riding||rooms19Room!=null||
                 (player-bus30Calls[bus30Here].wait).sqrMagnitude>81))return false;
             Bus30Display();
-            if(!up14)Pill14(bus30Hint,H-130,true);
+            if(!up14)Pill14(Pad16.Text(bus30Hint),H-130,true);
             if(fade14>0)I4Black(fade14);
             return bus30Seat!=null;
         }

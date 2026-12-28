@@ -13,8 +13,8 @@ using UnityEngine.InputSystem.LowLevel;
 // A / Left     left stick left                 left stick steer                 —                         phone left, menu focus
 // D / Right    left stick right                left stick steer                 —                         phone right
 // arrows       same as WASD                    same as WASD                     —                         phone, radio, search
-// Space        wheel Jump                      A handbrake / rear brake         hold A skip               —
-// Shift        hold A run                      wheel Push on the bike           —                         —
+// Space        A jump                          A handbrake / rear brake         hold A skip               —
+// Shift        left stick click run            wheel Push on the bike           —                         —
 // C            wheel View                      B view                           B view                    —
 // E            D-pad right                     hold left stick click horn       —                         shop close uses E
 // F            Y                               Y get out                        Y                         —
@@ -111,6 +111,7 @@ namespace Amherst
         float pad16RumbleLow,pad16RumbleHigh,pad16RumbleLeft,pad16SaveWait,pad16LostWait;
         int pad16Frame=-1,pad16Device=-1,pad16SeenImpacts,pad16SeenKnocks,pad16WheelPick,pad16WheelRing;
         bool pad16Logged,pad16SouthWas,pad16EastWas,pad16WestWas,pad16NorthWas;
+        bool pad16Sprint;float pad16SprintSince;
         bool pad16ViewWas,pad16MenuWas,pad16LsWas,pad16RsWas,pad16LbWas,pad16RbWas;
         bool pad16DpadLWas,pad16DpadRWas,pad16DpadUWas,pad16DpadDWas;
         bool pad16DownWaits;float pad16DownSince;
@@ -254,12 +255,13 @@ namespace Amherst
             int page=Valley.Page;
             bool menuPage=page!=0||Pad16.OverMenu;
             bool foot=walking&&!riding&&!aboard;
+            if(!foot||phone||menuPage)pad16Sprint=false;
             Vector2 left=Pad16Stick(Actions.Vector(pad16Southpaw?Cmd.Look:Cmd.Move));
             Vector2 right=Pad16Stick(Actions.Vector(pad16Southpaw?Cmd.Move:Cmd.Look));
             float lt=Pad16Trigger(Actions.Axis(Cmd.Brake));
             float rt=Pad16Trigger(Actions.Axis(Cmd.Gas));
             // Track edges across context changes, including a held confirm when a page closes.
-            bool south=Actions.Held(phone?Cmd.Accept:menuPage?Cmd.Click:foot?Cmd.Sprint:riding?Cmd.RearBrake:Cmd.Handbrake);
+            bool south=Actions.Held(phone?Cmd.Accept:menuPage?Cmd.Click:foot?Cmd.Jump:riding?Cmd.RearBrake:Cmd.Handbrake);
             bool east=Actions.Held(phone?Cmd.Return:menuPage?Cmd.Close:inspect?Cmd.LeaveInspect:foot?Cmd.Cancel:riding?Cmd.BikeView:Cmd.View);
             bool west=Actions.Held(menuPage?Cmd.Pin:inspect?Cmd.InspectZoom:foot?Cmd.Punch:Cmd.Headlights);
             bool north=Actions.Held(riding?Cmd.Dismount:Cmd.Board);
@@ -268,7 +270,7 @@ namespace Amherst
             bool menuHeld=Actions.Held(Cmd.Menu),viewHeld=Actions.Held(Cmd.OpenMap);
             bool menu=menuHeld&&!pad16MenuWas,view=viewHeld&&!pad16ViewWas;
             bool lb=Actions.Held(Cmd.Wheel),rb=Actions.Held(Cmd.Tune);
-            bool ls=Actions.Held(foot?Cmd.Jump:Cmd.Horn),rs=Actions.Held(Cmd.Glance);
+            bool ls=Actions.Held(foot?Cmd.Sprint:Cmd.Horn),rs=Actions.Held(Cmd.Glance);
             bool lsTap=ls&&!pad16LsWas;
             bool steps=phone||page==1;
             bool dL=Actions.Held(steps?Cmd.LeftStep:Cmd.IndicateLeft);
@@ -362,7 +364,11 @@ namespace Amherst
                 pad16LookYaw=right.x;pad16LookPitch=right.y;
             }else if(walking&&!riding&&!aboard){
                 Pad16WalkAxes(left);
-                if(south){pad16HeldCommands.Add(Cmd.Run);pad16HeldCommands.Add(Cmd.RunAlt);pad16Jog=false;}      // running wins over the stick's jog
+                // A click keeps them running until the stick comes back or the next click. Held longer, it runs until let go.
+                if(lsTap){pad16Sprint=!pad16Sprint;pad16SprintSince=Time.unscaledTime;}
+                else if(!ls&&pad16LsWas&&Time.unscaledTime-pad16SprintSince>=.4f)pad16Sprint=false;
+                if(!ls&&left.sqrMagnitude<.04f)pad16Sprint=false;
+                if(ls||pad16Sprint){pad16HeldCommands.Add(Cmd.Run);pad16HeldCommands.Add(Cmd.RunAlt);pad16Jog=false;}      // running wins over the stick's jog
                 if(westTap)pad16Punch=true;
                 if(northTap)Pad16Press(Cmd.EnterExit);
                 if(eastTap)Pad16Press(Cmd.Pause);
@@ -379,7 +385,7 @@ namespace Amherst
                 if(dD&&!pad16DownWaits)pad16HeldCommands.Add(Cmd.Knife);      // held: the next of the same kind
                 if(dR)pad16HeldCommands.Add(Cmd.Interact);      // the second choices are "hold E"
                 if(rs)pad16HeldCommands.Add(Cmd.LookBack);
-                if(lsTap)Pad16Press(Cmd.JumpBrake);
+                if(southTap)Pad16Press(Cmd.JumpBrake);
                 pad16LookYaw=right.x;pad16LookPitch=right.y;
             }else if(riding){
                 pad16Gas=rt-lt;pad16Turn=left.x;
@@ -426,7 +432,7 @@ namespace Amherst
             if(pad16Game!=null)pad16Game.Switch30PadLost();
             pad16WheelConsumed=false;
             pad16Wheel=false;pad16WheelPick=-1;pad16WheelRing=0;pad16WheelPulse=false;pad16WheelFire=Cmd.None;
-            pad16LbWas=pad16RbWas=pad16LsWas=pad16RsWas=false;
+            pad16LbWas=pad16RbWas=pad16LsWas=pad16RsWas=pad16Sprint=false;
             pad16SouthWas=pad16EastWas=pad16WestWas=pad16NorthWas=false;
             pad16MenuWas=pad16ViewWas=false;
             pad16DpadLWas=pad16DpadRWas=pad16DpadUWas=pad16DpadDWas=false;pad16DownWaits=false;
@@ -521,7 +527,7 @@ namespace Amherst
             // A question in a vehicle: the ring is just the answers. On foot the full wheel already has them.
             int answers=pad16Game!=null&&(aboard||!walking||riding)?pad16Game.Pad16Answers:0;
             if(answers>0){
-                for(int i=0;i<answers;i++)Pad16WheelA("Answer "+(i+1),Cmd.Answer1+i);
+                for(int i=0;i<answers;i++)Pad16WheelA(i==0?"Answer 1":i==1?"Answer 2":i==2?"Answer 3":"Answer 4",Cmd.Answer1+i);
                 Pad16WheelA("Map",Cmd.Map);Pad16WheelA("Pause",Cmd.Pause);
                 return;
             }

@@ -34,11 +34,11 @@ namespace Amherst
         }
         string Objective(){
             if(chapter==0&&walking&&AtBeach)
-                return onFootView?"C   Third person    /    P   Photo":"C   Camera view    /    P   Photo";
+                return onFootView?Pad16Hints.Either("{Camera} Third person    /    {Postcard} Photo","{Wheel} + {Look}: View (third person), Postcard"):Pad16Hints.Either("{Camera} Camera view    /    {Postcard} Photo","{Wheel} + {Look}: View, Postcard");
             if(chapter==0&&town.NearShore(player)=="North Beach")
-                return walking?"Follow the path to the sand":"Stop and press F to step out";
+                return walking?"Follow the path to the sand":Pad16Hints.Either("Stop and press {EnterExit} to step out","Stop and press {Board} to step out");
             if(chapter==0&&Near(1,102)){
-                if(!walking)return "Stop and press F to step out";
+                if(!walking)return Pad16Hints.Either("Stop and press {EnterExit} to step out","Stop and press {Board} to step out");
                 return "Walk north to South Beach";
             }
             return chapter==tour.Length?"All five trips complete":"Visit "+data.stops[tour[chapter]].name;
@@ -65,7 +65,7 @@ namespace Amherst
             if(id==PinId&&Mathf.Abs(speed)<.1f)FaceFront(pin.name);
             if(id==PinId&&pin.name==HallName&&Mathf.Abs(speed)<.1f)FaceTownHall();
             if(id==PinId&&pin.name==Waterfall&&Mathf.Abs(speed)<.1f)FaceWaterfall();
-            Tell(id==1&&chapter==0?"Puffer’s Pond    /    F to step out, then walk north to the beach":Destination(id).name+"    /    "+Destination(id).area,6);
+            Tell(id==1&&chapter==0?"Puffer’s Pond    /    "+Pad16Hints.Either("{EnterExit}","{Board}")+" to step out, then walk north to the beach":Destination(id).name+"    /    "+Destination(id).area,6);
             Discover(id);
         }
         void Track(){

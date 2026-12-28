@@ -170,6 +170,7 @@ namespace Amherst
             "-coop28Extra",
             "-events16Probe",
             "-events20Probe",
+            "-fight30Probe",
             "-factions28Probe",
             "-front22Probe",
             "-guns27Probe",
@@ -186,16 +187,20 @@ namespace Amherst
             "-life21Probe",
             "-hoops21Probe",
             "-lake27Probe",
+            "-icons29Probe",
             "-market15Probe",
             "-missions13Probe",
+            "-breakaway30Probe","-breakaway30PairProbe",
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
+            "-police30Probe",
             "-police28Probe",
             "-radar15Probe",
             "-radio15Probe",
             "-rage27Probe",
             "-routine22Probe",
             "-rooms19Probe",
+            "-store30Probe",
             "-score17Probe",
             "-season22Probe",
             "-shelter28Probe",
@@ -204,6 +209,7 @@ namespace Amherst
             "-skills16Probe",
             "-street13Probe",
             "-swim21Probe",
+            "-swim30Probe",
             "-talk16Probe",
             "-talk22Probe",
             "-triumphProbe",
@@ -231,6 +237,10 @@ namespace Amherst
             if(Valley.Has("-folkProbe")){yield return FolkProbe();Application.Quit();yield break;}
             if(Valley.Has("-solidProbe")){yield return ShotGuard(SolidProbe());Application.Quit();yield break;}
             if(Valley.Has("-driveProbe")){yield return ShotGuard(Drive10Probe());Application.Quit();yield break;}
+            if(Valley.Has("-props32RacesProbe")){yield return ShotGuard(Props32RacesProbe());Application.Quit();yield break;}
+            if(Valley.Has("-props32PeopleProbe")){yield return ShotGuard(Props32PeopleProbe());Application.Quit();yield break;}
+            if(Valley.Has("-props32WheelsProbe")){yield return ShotGuard(Props32WheelsProbe());Application.Quit(wheels32Failures==0?0:3);yield break;}
+            if(Valley.Has("-props32TownProbe")){yield return ShotGuard(Props32TownProbe());Application.Quit(props32TownFailures==0?0:3);yield break;}
             if(Valley.Has("-steer30Probe")){yield return ShotGuard(Steer30Probe());Application.Quit();yield break;}
             if(Valley.Has("-pieces33Probe")){yield return ShotGuard(Pieces33Probe());Application.Quit();yield break;}
             if(Valley.Has("-cars20Probe")){yield return ShotGuard(Cars20Probe());Application.Quit();yield break;}
@@ -243,6 +253,7 @@ namespace Amherst
             if(Valley.Has("-phoneProbe")||Valley.Has("-phoneShots")){yield return ShotGuard(PhoneProbe14());Application.Quit();yield break;}
             if(Valley.Has("-threads21Probe")){yield return ShotGuard(Threads21Probe());Application.Quit();yield break;}
             if(Valley.Has("-streamProbe")){yield return ShotGuard(StreamProbe13());Application.Quit();yield break;}
+            if(Valley.Has("-woods30Probe")){yield return ShotGuard(Woods30Probe());Application.Quit();yield break;}
             if(Valley.Has("-popin21Probe")){yield return ShotGuard(Popin21Probe());Application.Quit();yield break;}
             if(Valley.Has("-burst21Probe")){yield return ShotGuard(Burst21Probe());Application.Quit();yield break;}
             if(Valley.Has("-live18")){yield return ShotGuard(Live18());Application.Quit();yield break;}

@@ -198,7 +198,7 @@ namespace Amherst
                 Street13Driver(at-side*1.9f,at);Drivers23Match(found.car.uid);
                 Street13Crime(Street13HeatTake,1,street13LastDriver);
                 Tell("You took the car",2.5f);
-            }else Tell("WASD Drive  /  F Step out",3);
+            }else Tell(Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Drive  /  {EnterExit} Step out","{Gas} Drive  /  {Move} Steer  /  {Board} Step out"),3);
             Physics.SyncTransforms();
             return true;
         }

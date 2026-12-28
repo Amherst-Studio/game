@@ -623,7 +623,7 @@ namespace Amherst
             foreach(var p in near)if(!shelter28Site.Cleared(p)&&town.Shelter28Nearest(p,.3f,out tree)){stem=p;break;}
             var side=(centre-stem).normalized;
             yield return Shelter28Go(stem+side*(tree.r+.75f),stem);
-            Shelter28Check(shelter28Prompt.StartsWith("Click"),"keys: the prompt says click","'"+shelter28Prompt+"'");
+            Shelter28Check(shelter28Prompt.StartsWith(Actions.Label(Cmd.Primary)),"keys: the prompt shows the mouse button","'"+shelter28Prompt+"'");
             float had=shelter28Points;
             yield return Shelter28Click(120);yield return Shelter28Wait(.5f);
             Shelter28Check(shelter28Points==had,"mouse: a drag does not chop",$"points={shelter28Points} pointer={Actions.Vector(Cmd.Pointer)}");

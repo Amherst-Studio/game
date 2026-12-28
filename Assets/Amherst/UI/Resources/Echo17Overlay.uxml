@@ -22,7 +22,7 @@
         <ui:Label name="echo-prompt" text="Let the Echo use your microphone? It keeps a few seconds in memory while you play. Nothing is saved or sent." picking-mode="Ignore" />
         <ui:Label name="echo-yes" picking-mode="Ignore" />
         <ui:Label name="echo-no" picking-mode="Ignore" />
-        <ui:Label name="echo-pad" text="LB + stick: Answer 1 or 2" picking-mode="Ignore" />
+        <ui:Label name="echo-pad" text="" picking-mode="Ignore" />
         <ui:Label name="echo-help" text="It can be changed under the pause card at any time." picking-mode="Ignore" />
     </ui:VisualElement>
 </ui:UXML>

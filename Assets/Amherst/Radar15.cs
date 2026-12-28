@@ -161,6 +161,9 @@ namespace Amherst
 
         float Radar15WantZoom(){
             float speed=Mathf.Abs(Valley.Speed);
+            // While the police search, far enough out to see the edge of the area (Police30.cs).
+            var game=Homecoming.Game;
+            if(game&&game.StreetStars>0&&game.Radar15Searching)return game.Police30Area*2.4f;
             if(Valley.OnFoot)return 150;
             return Mathf.Clamp(150+speed*4.2f,150,280);
         }
@@ -481,7 +484,7 @@ namespace Amherst
             routes31=radar31.Element<Routes31>(x,y,w,h);
             routes31.lines.Clear();
             // In a race the course is in the picture itself (Radar15Course.cs): only who is near goes over it.
-            if(!course29On)Radar15Route(game.Radar15Route,game.Radar15Next,player,heading,x,y,w,h,Radar15Gold,3.2f);
+            if(!course29On&&!game.Radar15StoryHidden)Radar15Route(game.Radar15Route,game.Radar15Next,player,heading,x,y,w,h,Radar15Gold,3.2f);
             Radar15Route(game.Radar15MissionRoute,0,player,heading,x,y,w,h,Radar15Mint,3f);
             bool hasSideJob=Side15Host.Radar15Job(out _,out bool sideJobFood,out var sideJobRoute,out int sideJobNext);
             if(hasSideJob&&sideJobRoute!=null&&sideJobRoute.Count>0)
@@ -763,6 +766,7 @@ namespace Amherst
 
     public sealed partial class Homecoming
     {
+        internal bool Radar15StoryHidden=>Missions13OnJob&&target!=PinId;
         internal bool Radar15Alive=>ready&&data!=null;
         internal bool Radar15Walking=>walking;
         internal bool Radar15Clean=>cleanFrame;

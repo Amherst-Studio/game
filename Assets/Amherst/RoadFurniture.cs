@@ -59,8 +59,10 @@ namespace Amherst
             var m=new Mesh();m.SetVertices(pts);m.SetUVs(0,uv);m.SetTriangles(tris,0);
             m.RecalculateNormals();m.RecalculateBounds();plates[id]=m;return m;
         }
-        static Transform Frame(Transform parent,Vector3 p,Vector2 f){
+        static long Sign30Key(Vector3 p)=>Homecoming.Key30(new Vector2(p.x,-p.z),Solid8Source.Post);
+        Transform Frame(Transform parent,Vector3 p,Vector2 f){
             var root=new GameObject("Road control").transform;root.SetParent(parent,false);
+            if(Broken30!=null&&Broken30.broken.Contains(Sign30Key(p)))root.gameObject.SetActive(false);
             root.SetPositionAndRotation(p,Quaternion.LookRotation(new Vector3(f.x,0,-f.y)));return root;
         }
         Block fitting;
@@ -74,8 +76,11 @@ namespace Amherst
         // walk signs stand in SignalHardware.cs.
         Solid18.Part StandHardware18(Block block,int id,List<Matrix4x4> poses){
             var mesh=solids[id==-1?1:0];var surface=id==-3?black:metal;
-            return Solid18.Load(block.root.transform,"Road hardware",poses.Count,(home,i)=>
-                Solid18.Stand(home,"Hardware",mesh,surface,poses[i],ShadowCastingMode.On).gameObject);
+            return Solid18.Load(block.root.transform,"Road hardware",poses.Count,(home,i)=>{
+                var go=Solid18.Stand(home,"Hardware",mesh,surface,poses[i],ShadowCastingMode.On).gameObject;
+                if(id!=-3&&Broken30!=null&&Broken30.broken.Contains(Sign30Key(poses[i].GetPosition())))go.SetActive(false);
+                return go;
+            });
         }
         void Plate(Transform parent,int id,float y,float width,float height){
             var go=Make(parent,"Plate",Face(id),print);

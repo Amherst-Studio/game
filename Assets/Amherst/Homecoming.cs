@@ -67,8 +67,20 @@ namespace Amherst
         bool I1Held(Cmd action,Key key)=>!Switch30Mask&&!openingOn&&!Coop16Mask(key)&&!Mask14(key)&&
             ((testing?castHeld.Contains(key):Actions.Held(action))||ExtraHeld(key));
         static float Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
-        void Tell(string message,float seconds=3){
-            if(coop29Away){Coop29Tell(coop16PoliceFor,message,seconds);return;}
+        string toastLiteral,toastSuffix,toastDisplay;
+        // Leave player-authored text outside the hint parser, including names next to a control.
+        string ToastDisplay(){
+            string suffix=Pad16.Text(toast);
+            if(toastLiteral==null)return suffix;
+            if(toastDisplay==null||toastSuffix!=suffix){
+                toastSuffix=suffix;
+                toastDisplay=toastLiteral+suffix;
+            }
+            return toastDisplay;
+        }
+        void Tell(string message,float seconds=3,string literal=null){
+            if(coop29Away){Coop29Tell(coop16PoliceFor,literal==null?message:literal+message,seconds);return;}
+            toastLiteral=literal;toastDisplay=null;
             toast=message;toastUntil=Time.unscaledTime+seconds;
         }
         [Serializable] class Progress {
@@ -198,13 +210,13 @@ namespace Amherst
             if(!coop16ServerOn&&U4Save.Get(SaveKey)!=null)save=JsonUtility.FromJson<Progress>(U4Save.Get(SaveKey));
             if(save==null){
                 yield return PreparePlace31(Destination(0).position,"start");
-                Jump(0);Navigate(1);Tell("F   Step out    /    N   Switch / hold to choose    /    B   Car    /    K   Paint",9);
+                Jump(0);Navigate(1);Tell(Pad16Hints.Either("{EnterExit} Step out    /    {Traveler} Switch / hold to choose    /    {SwapCar} Car    /    {Paint} Paint","{Board} Step out    /    {Wheel} + {Look}: Switch, Swap car, Paint"),9);
             }else{
                 visited=save.visited;photos=save.photos;chapter=save.chapter;
                 mute=save.mute;clearDay=save.day;weather=Mathf.Clamp(save.weather,0,3);rain=weather==2?1:0;LightingPreset();
                 yield return Switch30PlaceSave(save);
                 if(save.goal>=0&&save.goal<data.stops.Length)Navigate(save.goal);
-                Tell("Welcome back    /    N   Switch / hold to choose    /    B   Car    /    K   Paint",6);
+                Tell(Pad16Hints.Either("Welcome back    /    {Traveler} Switch / hold to choose    /    {SwapCar} Car    /    {Paint} Paint","Welcome back    /    {Wheel} + {Look}: Switch, Swap car, Paint"),6);
             }
             // Start only after the shaders referenced by the world, car
             // and weather are resident. Keep driving and saving disabled
@@ -225,6 +237,7 @@ namespace Amherst
             }
             yield return StartHooks();
             yield return Crash16Warm();
+            yield return Props32FinishCast();        // the cast is dressed while the screen is still dark
             if(!coop16ServerOn)Switch30Load(save);
             // A returning player waits for the logo or film here. A new one goes on: the bus is built under it.
             if(Intro30Playing&&!intro30Fresh){
@@ -354,9 +367,10 @@ namespace Amherst
         void GuidedRide(bool routeReady=false){
             if(walking){Tell("Get back in the car to start a guided ride");return;}
             if(cruise){cruise=false;Tell("You’re driving");return;}
+            if(Missions13OnJob&&(target<0||target!=PinId)){Tell("Finish the job first, or set a pin on the map");return;}
             if(!routeReady)Navigate(target<0?SuggestedStop():target);
             if(route.Count==0)return;
-            if(street.distance>25){Tell("Press R to return to the road first");return;}
+            if(street.distance>25){Tell(Pad16Hints.Either("Press {Recover} to return to the road first","Use Recover on the {Wheel} wheel to reach the road first"));return;}
             guidePath=new GuidedPath(player,route);
             if(guidePath.points.Count==0){Arrive();return;}
             route=guidePath.points;remaining=guidePath.Remaining(0,player);
@@ -433,12 +447,13 @@ namespace Amherst
                 boltwoodParked=BoltwoodBelow;ParkPhysics();player-=side;
                 Beside18(side);
                 walking=true;cruise=hood=onFootView=false;speed=gaze=pitch=0;bodyAngle=heading;
-                if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and press P by the pond",6);
-                else Tell(Move10On?"WASD Walk  /  Shift Run  /  Space Jump, climb  /  F Get in":"WASD   Walk    /    Shift   Run    /    N   Switch / hold to choose    /    F   Get in",5);
+                if(chapter==0&&Near(1,70))Tell("Walk down the sandy path and "+Pad16Hints.Either("press {Postcard} by the pond","use Postcard on the {Wheel} wheel by the pond"),6);
+                else Tell(Move10On?Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk  /  {Run} Run  /  {JumpBrake} Jump, climb  /  {EnterExit} Get in","{Move} Walk  /  {Sprint} Run  /  {Jump} Jump  /  {Board} Get in"):
+                    Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk    /    {Run} Run    /    {Traveler} Switch / hold to choose    /    {EnterExit} Get in","{Move} Walk    /    {Sprint} Run    /    {Wheel} + {Look}: Switch    /    {Board} Get in"),5);
             }else if(BoltwoodBelow==boltwoodParked&&Vector2.Distance(player,parked)<=5){
                 if(Wreck31Dead(Wreck31Active)){Tell("The engine is dead");return;}
                 walking=onFootView=false;player=lastPose=parked;floor=parkFloor;heading=parkedHeading;speed=gaze=pitch=0;Navigate(target);
-            }else Tell("Return to the car ("+DistanceText(Vector2.Distance(player,parked))+") or press R to bring it here");
+            }else Tell("Return to the car ("+DistanceText(Vector2.Distance(player,parked))+") or "+Pad16Hints.Either("press {Recover} to bring it here","use Recover on the {Wheel} wheel to bring it"));
         }
         // Block the actual length and width of the parked car. A circle
         // around the cabin lets the walker pass through both bumpers.

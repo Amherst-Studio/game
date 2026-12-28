@@ -24,8 +24,8 @@ namespace Amherst
         bool live14,up14;
         float lift14;                       // 0 in the pocket, 1 up
         readonly Screen14[] stack14=new Screen14[8];int depth14;
-        readonly int[] focus14=new int[12];
-        readonly float[] scroll14=new float[12];
+        readonly int[] focus14=new int[(int)Screen14.Journal+1];
+        readonly float[] scroll14=new float[(int)Screen14.Journal+1];
         int chosen14;                       // friend on the Friend, Call and Thread screens
         bool asking14;                      // the call is about a ride from the start
         Goal14 wish14;bool wished14;        // where to, chosen before he picked up
@@ -179,7 +179,7 @@ namespace Amherst
                 default:return 0;
             }
         }
-        int WhereRows14=>data.stops.Length+2+(Riding14?1:0);
+        int WhereRows14=>data.stops.Length+3+(Riding14?1:0);             // the last: Store30
         // Row of the Where list: -1 let me out, 0 the pin, 1 drive around, 2.. the places of the town.
         int WhereRow14(int row)=>Riding14?row-1:row;
         string AskLabel14=>!Mine14||!ride14.Wanted?"Ask for a ride":Riding14?"Go somewhere else":"Never mind";
@@ -238,9 +238,14 @@ namespace Amherst
             if(row==-1){LetOut14();Go14(Screen14.Map,true);return;}
             var goal=new Goal14();
             if(row==0){
-                if(target<0){Tell("Put a pin on the map first: M opens it");return;}
+                if(target<0){Tell(Pad16Hints.Either("Put a pin on the map first: {Map} opens it","Put a pin on the map first: {OpenMap} opens it"));return;}
                 var stop=Destination(target);goal.at=stop.position;goal.name=stop.name;
             }else if(row==1){goal.roam=true;goal.name="Just driving around";}
+            else if(row==data.stops.Length+2){
+                // The store is not a stop of the town: a pin on its pavement, so the way shows on foot and at the wheel.
+                pin=data.Pin(Store30.Approach,Store30.Title);Navigate(PinId);
+                goal.at=pin.position;goal.name=Store30.Title;
+            }
             else{var stop=data.stops[row-2];goal.at=stop.position;goal.name=stop.name;}
             if(!goal.roam&&(goal.at-player).sqrMagnitude<60*60){Tell("You are already there");return;}
             if(Riding14){Change14(goal);Go14(Screen14.Map,true);return;}

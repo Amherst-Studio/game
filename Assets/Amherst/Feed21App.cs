@@ -605,7 +605,7 @@ namespace Amherst
             i4Layer.Block(x + 12f, y + 20f, 38f, 38f, 19f, who.color, Icons14.Shade);
             i4Layer.Word(who.initials, x + 12f, y + 20f, 38f, 38f, 15f, White14, "heavy", TextAnchor.MiddleCenter);
             i4Layer.Word(feedBannerHead21, x + 60f, y + 7f, 170f, 18f, 12.5f, White14, "heavy");
-            i4Layer.Word(Pad16.Text("O  phone"), x + w - 86f, y + 7f, 72f, 18f, 10.5f, Dim14, "heavy", TextAnchor.MiddleRight);
+            i4Layer.Word(Pad16.Text(Pad16Hints.Either("{Phone} phone","{Raise} phone")), x + w - 86f, y + 7f, 72f, 18f, 10.5f, Dim14, "heavy", TextAnchor.MiddleRight);
             i4Layer.Word(feedBannerBody21, x + 60f, y + 23f, w - 74f, 50f, 11.5f, White14, null, TextAnchor.UpperLeft, true);
         }
     }

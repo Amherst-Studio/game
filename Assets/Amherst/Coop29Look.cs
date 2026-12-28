@@ -15,14 +15,17 @@ namespace Amherst
         }
         void Coop29UpdateLook(){
             int seat=Coop16Me;if(!Coop29Seat(seat))return;
-            Shops15Host.Coop29ReadStyle(traveler,out int outfit,out int paint);
+            Shops15Host.Coop29ReadStyle(traveler,out int outfit,out int paint,out bool styled);
             ref var prev=ref coop29Looks[seat];
+#if AMHERST_TESTS
+            if(coop29ProbeOutfit>=0){outfit=coop29ProbeOutfit;styled=true;}
+#endif
             uint dents=coop29Dents[touring?1:0];
             // Look's two spare bytes carry independent signed centimetres: the parked
             // personal car and the street car currently driven can both be visible.
-            int own=0;
+            int own=styled?128:0;      // bit 7: somebody has dressed this traveler
             if(Upgrades20.On&&upgrades20Book!=null)foreach(var c in upgrades20Book.cars)
-                if(c.own==(touring?0:1)){own=Mathf.RoundToInt(Upgrades20.Lift(c)*100)&255;break;}
+                if(c.own==(touring?0:1)){own|=Mathf.RoundToInt(Upgrades20.Lift(c)*100)&127;break;}
             int taken=Taken18?Mathf.RoundToInt(Upgrades20Lift*100)&255:0;
             if(prev.spare0==own&&prev.spare1==taken&&Coop29LookOf(seat,out int now)&&now==outfit&&prev.dents==dents&&
                 (prev.paint|prev.finish<<8|prev.glass<<16|prev.wheels<<24)==paint)return;
@@ -30,6 +33,11 @@ namespace Amherst
                 pin=outfit>>24&255,paint=paint&255,finish=paint>>8&255,glass=paint>>16&255,wheels=paint>>24&255,spare0=own,spare1=taken,dents=dents};
             coop29Dressed[seat]=true;Coop29SendLook(prev);
         }
+#if AMHERST_TESTS
+        int coop29ProbeOutfit=-1;
+#endif
+        // Without bit 7 of spare0 it is a traveler nobody has dressed: the own figure is then left as it was made, and so is the friend's.
+        static bool Coop29Plain(in Coop29Look l)=>(l.spare0&128)==0;
         void Coop29SendLook(Coop29Look l,int to=-1){
             var w=Coop16Begin16(C29Look);l.Write(w);
             if(to>=0)coop16.Send(to,w.Data,w.Length,true);
@@ -39,12 +47,16 @@ namespace Amherst
         partial void Coop29HearLook(int from,in Coop29Look look){
             int id=look.seat;if(id==Coop16Me||!Coop29PlayerSeat(id))return;
             var old=coop29Looks[id];var g=coop16Guests[id];
-            g.lift=Mathf.Clamp((sbyte)look.spare0,-5,8)*.01f;
+            g.lift=Mathf.Clamp((sbyte)(look.spare0<<1)>>1,-5,8)*.01f;
             g.takenLift=Mathf.Clamp((sbyte)look.spare1,-5,8)*.01f;
             if(old.paint!=look.paint||old.finish!=look.finish||old.glass!=look.glass||old.wheels!=look.wheels||old.dents!=look.dents)
                 g.shellFinish=-1;
-            if(old.hair!=look.hair||old.coat!=look.coat||old.trousers!=look.trousers||old.pin!=look.pin||old.band!=look.band)
+            if(old.hair!=look.hair||old.coat!=look.coat||old.trousers!=look.trousers||old.pin!=look.pin||old.band!=look.band||((old.spare0^look.spare0)&128)!=0)
+            {
                 g.coop29Style=false;
+                // Back to their own clothes: the colors come only with a fresh figure.
+                if(Coop29Plain(look)&&!Coop29Plain(old)){Coop29DropDoll(g);g.coop29Motion=null;g.rigPerson=-1;}
+            }
             coop29Looks[id]=look;coop29Dressed[id]=true;
             if(coop16On&&Coop29Host)Coop29SendLook(look);
         }
@@ -142,10 +154,6 @@ namespace Amherst
                     M10.Swim=>swim21Dive>.35f?15:14,M10.Stagger=>28,_=>0};
                 if(p.pose!=0){
                     p.held=0;p.phase=Coop29Phase(p.pose==9?m10Time/.85f:m10Time/Mathf.Max(.05f,m10Length));
-                    if(p.pose==14||p.pose==15){
-                        p.phase=Coop29Phase(Mathf.Repeat(swim21Phase/(2*Mathf.PI),1));
-                        p.aim=90+Mathf.RoundToInt(swim21Tilt);
-                    }
                     return;
                 }
             }
@@ -178,7 +186,7 @@ namespace Amherst
         partial void Coop29Dress(Coop16Guest g,CastRig rig,float dt){
             if(!g.coop29Style&&coop29Dressed[g.coop29Id]){
                 var l=coop29Looks[g.coop29Id];
-                Shops15Host.Coop29Wear(rig.body,l.hair,l.coat,l.trousers,l.band,l.pin);
+                if(!Coop29Plain(l))Shops15Host.Coop29Wear(rig.body,l.hair,l.coat,l.trousers,l.band,l.pin);
                 g.coop29Style=true;
             }
             var p=g.pose;var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;float t=p.phase/255f;
@@ -208,9 +216,7 @@ namespace Amherst
                     float h=p.pose==11?Mathf.Lerp(.98f,.04f,t):p.pose==13?Mathf.Lerp(.04f,.98f,t):.94f;
                     var ledge=rig.pelvis.position+u*h+f*(p.pose==27?.05f:.36f);
                     Hoops21Arm(rig,ledge+r*.32f,1,ledge-r*.32f,1);break;
-                case 14:case 15:
-                    Coop29SwimPose(rig,g.at,f,r,rig.WorldSize,t*2*Mathf.PI,t*4*Mathf.PI,p.aim-90,
-                        g.at.y+1.35f*rig.WorldSize,g.at.y,t*3,g.speed>.35f||p.pose==15?1:0,1,p.pose==15,out _);break;
+                case 14:case 15:break;                    // swimming: already posed (Swim30PeerPose, Swim21Pose.cs)
                 case 16:if(!Shelter28GuestSeat(g,rig,t))rig.seat.Apply(t);break;
                 case 17:case 18:
                     var ball=g.at+f*.36f+r*(p.pose==17?.4f:.1f)+u*(p.pose==17?.13f+Mathf.Pow(Mathf.Abs(Mathf.Sin(t*Mathf.PI*2)),.75f):1.2f+t*.83f);

@@ -55,7 +55,7 @@ namespace Amherst
 
         void I3BindSkills()
         {
-            if (!i3Skills.Open(transform, "Skills16Page", "0  /  ESC   CLOSE"))
+            if (!i3Skills.Open(transform, "Skills16Page", Pad16Hints.Either("{Skills}  /  {Pause} CLOSE","{Menu} CLOSE")))
             {
                 Skills16ClosePage();
                 return;

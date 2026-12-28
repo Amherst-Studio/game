@@ -1,4 +1,6 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
+using Object=UnityEngine.Object;
 #if AMHERST_TESTS
 using System.Collections;
 #endif
@@ -12,6 +14,11 @@ namespace Amherst
         internal static readonly Color Organizer30Gold=new Color(1,.83f,.16f);
         internal bool Organizer30Open=>live23!=null&&live23.Organizer&&live23.Now==Live23.State.Card;
 
+#if AMHERST_TESTS
+        partial void Props32VisitDesk(){
+            SetPlace21(Organizer30At-WorldData.Direction(Circuit23.BayBearing)*4.8f,Circuit23.BayBearing);
+        }
+#endif
         void Organizer30Space(ref Vector2 at){
             if(live23==null||!live23.Built)return;
             Vector2 d=at-Organizer30At;
@@ -47,6 +54,8 @@ namespace Amherst
             bool Organizer30Look(){
                 if(!Offer30)return false;
                 if(g.Card21(Cmd.Interact)&&Organizer30Allowed()){
+                    // A new card would stop the pictures of the race a friend is still driving, and the host would close it.
+                    if(coop29Number!=0&&g.coop29Bay!=null&&g.coop29Bay.number==coop29Number){g.Tell("Your race is still running",3);return true;}
                     Organizer=true;arrivedWalking=g.walking;
                     Choice=!g.walking&&Rally21.Is(g.Body21)?0:Rally21.Vetta-Rally21.Pippin+1;
                     Timed=false;StagePick=-1;SaidLeft=0;Now=State.Card;CardStamp++;
@@ -79,21 +88,33 @@ namespace Amherst
                 if(g.target==PinId)g.Tell("Route to "+stage.name,4);
             }
 
+            MeshFilter organizer30Table;
+            Mesh organizer30Near,organizer30Far;
+            bool organizer30Missing;
+
             void Organizer30Desk(){
-                var m=new Shape();
-                m.Box(new Vector3(0,.78f,0),new Vector3(1.32f,.065f,.68f),Ink.Wood);
-                for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
-                    m.Box(new Vector3(.56f*i,.37f,.26f*j),new Vector3(.045f,.78f,.045f),Ink.Grey);
-                m.Box(new Vector3(0,.59f,-.32f),new Vector3(1.28f,.31f,.045f),Ink.Blue);
-                m.Words("SIGN IN",new Vector3(0,.59f,-.346f),1.1f,.17f,Ink.White);
-                m.Box(new Vector3(.15f,.83f,0),new Vector3(.25f,.025f,.32f),Ink.White);
-                m.Box(new Vector3(.26f,.85f,0),new Vector3(.015f,.015f,.18f),Ink.Red);
+                if(Valley.Headless||organizer30Missing)return;
+                Mesh shade=null;
+                foreach(var mesh in Resources.LoadAll<Mesh>("Props32People/Desk")){
+                    if(mesh.name=="Desk_LOD0")organizer30Near=mesh;
+                    if(mesh.name=="Desk_LOD1")organizer30Far=mesh;
+                    if(mesh.name=="Lamp_LOD0")shade=mesh;
+                }
+                var surface=Resources.Load<Material>("Props32People/Desk");
+                if(!organizer30Near||!organizer30Far||!shade||!surface){
+                    organizer30Missing=true;
+                    Debug.LogError("Props32People/Desk needs table LODs, lamp and material");
+                    return;
+                }
                 var baseAt=new Vector3(-.46f,.84f,0);
-                m.Box(baseAt,new Vector3(.22f,.055f,.22f),Ink.Black);
-                m.Box(baseAt+Vector3.up*.29f,new Vector3(.035f,.58f,.035f),Ink.Black);
-                m.Ball(baseAt+Vector3.up*.6f,new Vector3(.18f,.09f,.18f),Ink.Yellow);
-                var desk=Stand("Race entries",Keep(m.Mesh("Entry table")),Organizer30At+
+                var desk=Stand("Race entries",organizer30Near,Organizer30At+
                     WorldData.Direction(Circuit23.ArchBearing)*1.08f,Circuit23.BayBearing);
+                organizer30Table=desk.GetComponent<MeshFilter>();
+                desk.GetComponent<MeshRenderer>().sharedMaterial=surface;
+                var arm=new GameObject("Architect lamp");
+                arm.transform.SetParent(desk.transform,false);
+                arm.AddComponent<MeshFilter>().sharedMesh=shade;
+                arm.AddComponent<MeshRenderer>().Unbounced().sharedMaterial=surface;
                 var glass=new Shape();
                 glass.Ball(Vector3.zero,new Vector3(.095f,.09f,.095f),Ink.White);
                 var lamp=new GameObject("Desk lamp");
@@ -101,42 +122,37 @@ namespace Amherst
                 lamp.transform.localPosition=baseAt+Vector3.up*.50f;
                 lamp.AddComponent<MeshFilter>().sharedMesh=Keep(glass.Mesh("Desk bulb"));
                 bulb=Glow(new Color(1,.84f,.55f),12);
-                lamp.AddComponent<MeshRenderer>().sharedMaterial=bulb;
+                var glassRenderer=lamp.AddComponent<MeshRenderer>().Unbounced();
+                glassRenderer.sharedMaterial=bulb;
+                glassRenderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
                 deskLight=lamp.AddComponent<Light>();
                 deskLight.type=LightType.Point;deskLight.range=6;
                 deskLight.shadows=LightShadows.None;deskLight.color=new Color(1,.83f,.62f);
             }
 
-            void Organizer30Drop(){
-                if(bulb)Object.Destroy(bulb);
-                deskLight=null;bulb=null;
+
+            Props32Dress.Outfit organizer30Outfit;
+            void Organizer30Vest(Person p){
+                organizer30Outfit=g.props32Dress.Put(p.rig,"vest");
             }
 
-            // A circuit performer has no street combat or damage slot. Attach the vest
-            // in world space after the first pose so imported bone axes don't matter.
-            void Organizer30Vest(Person p){
-                var m=new Shape();
-                m.Ball(Vector3.zero,new Vector3(.213f,.295f,.155f),Ink.Yellow);
-                for(int side=-1;side<=1;side+=2){
-                    m.Box(new Vector3(.103f*side,.105f,0),new Vector3(.086f,.31f,.227f),Ink.Yellow);
-                    m.Box(new Vector3(.103f*side,.123f,.119f),new Vector3(.039f,.27f,.024f),Ink.White);
-                }
-                for(int i=0;i<2;i++){
-                    float y=-.14f+i*.095f;
-                    float r=Mathf.Sqrt(1-y*y/(.295f*.295f));
-                    m.Ball(new Vector3(0,y,0),new Vector3(.224f*r,.046f,.165f*r),Ink.White);
-                }
-                var vest=Stand("High visibility vest",Keep(m.Mesh("Marshal vest")),p.at,p.face);
-                vest.transform.position=Vector3.Lerp(p.rig.pelvis.position,p.rig.head.position,.47f);
-                vest.transform.SetParent(p.rig.spine,true);
+            void Organizer30Drop(){
+                if(bulb)Object.Destroy(bulb);
+                deskLight=null;bulb=null;organizer30Outfit=null;
+                organizer30Table=null;organizer30Near=null;organizer30Far=null;
             }
 
             float wave31;
             void Organizer30Pose(float dt){
-                float level=Mathf.Max(NightRig.Lamps,NightRig.Ramp(.65f,.9f,Valley.Dusk));
-                deskLight.enabled=level>.01f;
-                if(deskLight.enabled)deskLight.intensity=LampLight(2200)*level;
+                if(deskLight){
+                    float level=Mathf.Max(NightRig.Lamps,NightRig.Ramp(.65f,.9f,Valley.Dusk));
+                    deskLight.enabled=level>.01f;
+                    if(deskLight.enabled)deskLight.intensity=LampLight(2200)*level;
+                    var lod=(organizer30Table.transform.position-Valley.CamPos).sqrMagnitude<324?organizer30Near:organizer30Far;
+                    if(organizer30Table.sharedMesh!=lod)organizer30Table.sharedMesh=lod;
+                }
                 var p=people[Marge30];
+                organizer30Outfit?.Show((p.at-g.player).sqrMagnitude);
                 if(p.body==null||(p.at-g.player).sqrMagnitude>10000)return;
                 p.talked=g.Organizer30Open?1:0;
                 bool close=(p.at-g.player).sqrMagnitude<64;
@@ -152,23 +168,23 @@ namespace Amherst
         {
             int hint30=-1;
             void Organizer30Hint(){
-                int key=Actions.Revision*4+(Pad16.UsingPad?2:0)+(g.walking?1:0);
+                int key=Pad16Hints.Stamp*4+(Pad16.UsingPad?2:0)+(g.walking?1:0);
                 if(subStamp==-2&&hint30==key)return;
                 subStamp=-2;hint30=key;
                 who.text="MARGE";
-                string talk=Pad16.UsingPad?(g.walking?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Horn,"L-stick click")):Actions.Label(Cmd.Interact,"E");
+                string talk=Pad16.UsingPad?(g.walking?Pad16.Text("{Talk}"):Pad16.Text("{Horn}")):Pad16.Text("{Interact}");
                 said.text=talk+"   Talk to the race organizer";
             }
             string Organizer30Keys(){
                 string option=e.StagePick>=0?"stage":"car",accept=e.StagePick>=0?"guide":"start";
                 if(Pad16.UsingPad){
-                    string mode=g.walking?Actions.Label(Cmd.Jump,"L-stick click"):Actions.Label(Cmd.IndicateRight,"D-pad right");
-                    string use=g.walking?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Horn,"L-stick click");
-                    return Actions.Label(Cmd.IndicateLeft,"D-pad left")+" "+option+"   "+mode+" mode   "+use+" "+accept+
-                        "   "+Actions.Label(g.walking?Cmd.Cancel:Cmd.View,"B")+" close";
+                    string mode=g.walking?Pad16.Text("{Sprint}"):Pad16.Text("{IndicateRight}");
+                    string use=g.walking?Pad16.Text("{Talk}"):Pad16.Text("{Horn}");
+                    return Pad16.Text("{IndicateLeft}")+" "+option+"   "+mode+" mode   "+use+" "+accept+
+                        "   "+Pad16.Text(g.walking?"{Cancel}":"{View}")+" close";
                 }
-                return Actions.Label(Cmd.SignalLeft,",")+" "+option+"     "+Actions.Label(Cmd.SignalRight,".")+
-                    " mode     "+Actions.Label(Cmd.Interact,"E")+" "+accept+"     "+Actions.Label(Cmd.LeaveRace,"9")+" close";
+                return Pad16.Text("{SignalLeft}")+" "+option+"     "+Pad16.Text("{SignalRight}")+
+                    " mode     "+Pad16.Text("{Interact}")+" "+accept+"     "+Pad16.Text("{LeaveRace}")+" close";
             }
         }
 

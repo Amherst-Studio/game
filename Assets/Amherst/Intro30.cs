@@ -200,11 +200,9 @@ namespace Amherst
                 icon.Q("middle").EnableInClassList("pressed",input==mouse.middleButton);
                 return;
             }
-            intro30Button.text=pad!=null?Pad16Hints.Name(input==pad.buttonSouth?"A":input==pad.buttonEast?"B":
-                input==pad.buttonWest?"X":input==pad.buttonNorth?"Y":input==pad.startButton?"Menu":
-                input==pad.selectButton?"View":input==pad.leftShoulder?"LB":input==pad.rightShoulder?"RB":
-                input==pad.leftTrigger?"LT":input==pad.rightTrigger?"RT":input.displayName):
-                input.shortDisplayName??input.displayName;
+            string path=input.path.Substring(input.device.path.Length);
+            intro30Button.text=PadGlyph.Path((pad!=null?"<Gamepad>":mouse!=null?"<Mouse>":"<Keyboard>")+path)
+                ??input.shortDisplayName??input.displayName;
         }
 
         void Intro30Tick(){

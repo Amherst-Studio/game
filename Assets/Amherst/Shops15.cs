@@ -197,8 +197,8 @@ namespace Amherst
                         (shops15Kind!=Shops15Places.Look&&shops15Game.I3WindowTap(Cmd.Interact)))Shops15Close();
                     else
                     {
-                        Shops15Preview();
-                        i3Shop.Sync();
+                        if(store30Up)store30Menu.Sync();
+                        else{Shops15Preview();i3Shop.Sync();}
                     }
                 }
             }
@@ -250,7 +250,7 @@ namespace Amherst
             if(shops15Calm>0f)shops15Calm=Mathf.Max(0f,shops15Calm-dt);
             if(dt>0f&&shops15Sprint>0f)shops15Game.Shops15Sprint(dt);
             if(dt>0f&&shops15Calm>0f&&shops15Game.Shops15Searching)
-                shops15Game.Shops15Hidden=shops15Game.Shops15Hidden*.985f;
+                shops15Game.Shops15Hidden+=dt*.25f;       // the search clock runs a quarter faster (Police30.cs)
             Shops15Income();
             if(shops15Who!=shops15Game.Shops15Traveler)
             {
@@ -267,10 +267,11 @@ namespace Amherst
             if(allowOpen&&(!Valley.Testing||shops15Probe||Pad16.Testing)&&shops15Game.I3MenuTap(Cmd.Interact))Shops15Open(shops15Near);
         }
 
-        internal static bool Coop29ReadStyle(int who,out int outfit,out int paint){
-            outfit=paint=0;var h=shops15Live;
+        internal static bool Coop29ReadStyle(int who,out int outfit,out int paint,out bool styled){
+            outfit=paint=0;styled=false;var h=shops15Live;
             if(!h||!h.shops15Ready)return false;
             who=h.Shops15WhoIndex(who);
+            styled=h.shops15Styled;
             Heat21Look(who,out outfit);
             paint=h.shops15Painted?(h.shops15Paint+1)|(h.shops15Finish<<8)|(h.shops15Glass<<16)|(h.shops15Wheel<<24):0;
             return true;
@@ -395,6 +396,7 @@ namespace Amherst
             if(!shops15Open)return;
             shops15Open=false;rooms19Title=null;rooms19Barber=false;
             i3Shop.Close();
+            Store30Close();
             if(shops15Game!=null)
             {
                 shops15Game.ReleaseCamera();

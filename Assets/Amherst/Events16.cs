@@ -979,39 +979,40 @@ namespace Amherst
             if(Valley.Page==0){Events20DrawBubbles();Events16DrawPlay();}
         }
 
+        // Near and goal share a 255-character printable scene packet with the dialogue and choices.
+        // Keep the device alternatives local so each guest sees their own bindings.
+        const string Events16AnswerPrompt="{Answers}";
+        static string Events16Prompt(string prompt)=>Pad16.Text(prompt==Events16AnswerPrompt?
+            Pad16Hints.Either("{Answer1} {Answer2} {Answer3} answer","{Wheel} + {Look}: answer 1, 2 or 3"):prompt);
+
         string events16GoalShown="";
 
-        // A prompt names the control in use.
-        internal string Events16Keys(string s){
-            if(!Pad16.UsingPad||events16Game==null)return Pad16Hints.KeyboardText(s);
-            string e=events16Game.Events16Walking?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Horn,"L-stick click");
-            s=s.Replace("(E)","("+e+")").Replace("or E ","or "+e+" ");
-            s=s.Replace("hold E ","hold "+e+": ");
-            s=s.Replace("1  2  3  answer",Actions.Label(Cmd.Wheel,"LB")+" + stick: answer 1, 2 or 3");
-            if(s.StartsWith("E ",StringComparison.Ordinal))s=e+": "+s.Substring(2).TrimStart();
-            return Pad16Sense.Words(s);
-        }
-
+        readonly string[] events16Answers=new string[3],events16Choices=new string[3];
+        readonly int[] events16ChoiceKeys=new int[3];
         string Events16Choice(int index,string answer){
-            bool pad=Pad16.UsingPad;
-            string number=(index+1).ToString();
-            string key=pad?Pad16Sense.Words(Actions.Label(Cmd.Wheel,"LB"))+" + stick "+number:
-                Actions.Label(Cmd.Answer1+index,number);
-            if(Mugger20IsAsking()){
-                string alternate=index==0
-                    ?(pad?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Interact,"E"))
-                    :(pad?Actions.Label(Cmd.Punch,Pad16Hints.Name("X")):Actions.Label(Cmd.Primary,"Click"));
-                key=alternate+" / "+key;
+            bool mug=Mugger20IsAsking();
+            int stamp=Pad16Hints.Stamp*2+(mug?1:0);
+            if(events16Choices[index]==null||events16Answers[index]!=answer||events16ChoiceKeys[index]!=stamp){
+                events16Answers[index]=answer;events16ChoiceKeys[index]=stamp;
+                string key=index==0?Pad16Hints.Either("{Answer1}","{Wheel} + {Look} 1"):
+                    index==1?Pad16Hints.Either("{Answer2}","{Wheel} + {Look} 2"):Pad16Hints.Either("{Answer3}","{Wheel} + {Look} 3");
+                if(mug)key=(index==0?Pad16Hints.Either("{Interact}","{Talk}"):Pad16Hints.Either("{Primary}","{Punch}"))+" / "+key;
+                events16Choices[index]=Pad16.Text(key)+"   "+answer;
             }
-            return key+"   "+answer;
+            return events16Choices[index];
         }
 
+        (string line,int distance,bool feet,string direction) events16GoalKey;
         string Events16GoalText(){
-            string line=Events16Keys(events16GoalLine);
+            string line=Events16Prompt(events16GoalLine);
             float far=Vector2.Distance(events16Game.Events16Player,events16Mark);
-            if(events16MarkOn&&far>16f)
-                line+="   "+(far<152?Mathf.RoundToInt(far*3.28084f)+" ft ":(far/1609.344f).ToString("0.00",CultureInfo.InvariantCulture)+" mi ")+Events16Where(events16Game.Events16Player,events16Mark);
-            return line;
+            bool show=events16MarkOn&&far>16f,feet=far<152;
+            int distance=show?Mathf.RoundToInt(feet?far*3.28084f:far/1609.344f*100):0;
+            string direction=show?Events16Where(events16Game.Events16Player,events16Mark):"";
+            var key=(line,distance,feet,direction);
+            if(events16GoalKey==key)return events16GoalShown;
+            events16GoalKey=key;
+            return show?line+"   "+(feet?distance+" ft ":(far/1609.344f).ToString("0.00",CultureInfo.InvariantCulture)+" mi ")+direction:line;
         }
 
         void Events16DrawPlay(){
@@ -1020,7 +1021,7 @@ namespace Amherst
                 float x=26,y=228,w=420;
                 Events16Fill(x,y,w,36,Events16Shade);
                 Events16Fill(x,y,3,36,Events16Gold);
-                Events16Text(Events16Keys(events16Near),x+12,y+4,w-20,28,14,Events16Milk,true);
+                Events16Text(Events16Prompt(events16Near),x+12,y+4,w-20,28,14,Events16Milk,true);
             }
             if(events16LiveOn&&events16Joined&&events16GoalLine.Length>0){
                 float x=26,y=268,w=420;
@@ -1032,7 +1033,7 @@ namespace Amherst
                 float low=Hud.H-168;
                 Events16Fill(Hud.W*.5f-290,low-78,580,72,Events16Shade);
                 Events16Text(events16Who,Hud.W*.5f-274,low-74,548,20,13,Events16Mint,true);
-                Events16Text(events16Say,Hud.W*.5f-274,low-52,548,40,16,Events16Milk,false);
+                Events16Text(Pad16.Text(events16Say),Hud.W*.5f-274,low-52,548,40,16,Events16Milk,false);
             }
             if(asking){
                 float top=Hud.H-268;

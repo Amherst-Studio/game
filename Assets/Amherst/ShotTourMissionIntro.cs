@@ -94,7 +94,7 @@ namespace Amherst
                 introShotTime=0;
                 introShotLength=Engine.Reading(line);
                 Missions13Said(giver.name,line,introShotLength+.25f);
-                string key=Pad16.UsingPad?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Select,"Enter");
+                string key=Pad16.UsingPad?Pad16.Text("{Talk}"):Pad16.Text("{Select}");
                 missions13Heading1=introShotHeading=giver.name+"     /     "+key+"   Skip";
                 CutCamera();
             }

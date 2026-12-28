@@ -65,6 +65,7 @@ namespace Amherst.TownSound
         public void Jump(){rpm=Rpm;load=Load;on=On?1:0;inside=Inside;gain=Gain;}
         // Adds n samples, at most one block.
         public void Render(float[] left,float[] right,int n){
+            var kind=this.kind;      // the game may put in another engine while this block is being made on the sound thread
             float dt=(float)n/Dsp.Rate;
             on+=((On?1:0)-on)*Dsp.Ease(On?.10f:.22f,dt);
             gain+=(Gain-gain)*Dsp.Ease(.05f,dt);

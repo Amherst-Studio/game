@@ -1436,8 +1436,8 @@ namespace Amherst
             if(material!=null)box.GetComponent<MeshRenderer>().sharedMaterial=material;
         }
 
-        string HintText()=>Pad16.UsingPad?Pad16Sense.Words("Take its picture (LB wheel: Postcard), or stand still and say nothing.")
-            :"Take its picture ("+Actions.Label(Cmd.Postcard,"P")+"), or stand still and say nothing.";
+        string HintText()=>Pad16.Text(Pad16Hints.Either("Take its picture ({Postcard}), or stand still and say nothing.",
+            "Take its picture ({Wheel} wheel: Postcard), or stand still and say nothing."));
 
         // Where the caption's top edge goes: under the mission card's line at the top, or at the bottom when
         // up there it would lie over the figure (uphill from the player, or close before their own eyes).
@@ -1535,7 +1535,7 @@ namespace Amherst
                 caption.style.height=high;
                 Show(speaker,said);Show(words,said);Show(tip,hint);
                 if(said){speaker.text=who;words.text=line;}
-                if(hint){tip.style.top=said?70:2;tip.text=Pad16.Text(HintText());}
+                if(hint){tip.style.top=said?70:2;tip.text=HintText();}
             }
             Show(card,cardLeft>0);
             if(cardLeft>0){card.style.left=W*.5f-230;first.text=card1;second.text=card2;}
@@ -1544,10 +1544,9 @@ namespace Amherst
             if(!show){press=0;askFrame=-10;return;}
             question.style.left=x;
             Show(padHelp,Pad16.UsingPad);
-            if(askFrame<Time.frameCount-1){
-                yes.text=Actions.Label(Cmd.Answer1,"1")+"   Yes";
-                no.text=Actions.Label(Cmd.Answer2,"2")+"   Not now";
-            }
+            if(Pad16.UsingPad)padHelp.text=Pad16.Text("{Wheel} + {Look}: Answer 1 or 2");
+            yes.text=Pad16.Text(Pad16Hints.Either("{Answer1}   Yes","1. Yes"));
+            no.text=Pad16.Text(Pad16Hints.Either("{Answer2}   Not now","2. Not now"));
             YesBox=yes.worldBound;NoBox=no.worldBound;
             if(!(YesBox.width>0&&NoBox.width>0&&YesBox.height>0&&NoBox.height>0))return;
             boxScale=scale;askFrame=Time.frameCount;

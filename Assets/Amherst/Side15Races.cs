@@ -621,12 +621,12 @@ namespace Amherst
                     side15RaceSub=Side15RaceName[side15Race];
                 }else{
                     side15RaceLine=side15RacePlace+(side15RacePlace==1?"st":side15RacePlace==2?"nd":side15RacePlace==3?"rd":"th")+"   "+Side15Clock(side15RaceClock);
-                    side15RaceSub="Gate "+Mathf.Min(side15RaceGate,side15GateCount)+" / "+side15GateCount+"    9 leaves";
+                    side15RaceSub="Gate "+Mathf.Min(side15RaceGate,side15GateCount)+" / "+side15GateCount+"    "+Pad16Hints.Either("{LeaveRace} leaves","{Wheel}: Leave race");
                 }
             }else if(side15NearRace>=0){
                 side15RaceLine=Side15RaceName[side15NearRace];
                 float best=side15Best[side15NearRace];
-                side15RaceSub=running??(best>0?("8 starts    best "+Side15Clock(best)):"8 starts the race");
+                side15RaceSub=running??(best>0?Pad16Hints.Either("{Race} starts","{Wheel}: Race")+"    best "+Side15Clock(best):Pad16Hints.Either("{Race} starts the race","Race on the {Wheel} wheel starts it"));
             }else{side15RaceLine="";side15RaceSub="";}
         }
 
@@ -686,6 +686,12 @@ namespace Amherst
 
         // Arches stand in the street only while a race is on; before one, the line on the screen says where it starts.
         void Side15DrawGates(){
+#if AMHERST_TESTS
+            if(street32Preview&&side15Game!=null&&side15Game.TownData!=null){
+                Side15ArchAt(side15Game.TownData,side15RaceStart[2],side15RaceHead[2]);
+                return;
+            }
+#endif
             if(side15Game==null||side15Game.TownData==null||!side15RaceOn)return;
             var data=side15Game.TownData;
             int g=Mathf.Clamp(side15RaceGate,0,Mathf.Max(0,side15GateCount-1));
@@ -693,30 +699,37 @@ namespace Amherst
             if(side15RaceGate>0)Side15ArchAt(data,side15Gate[0],side15GateHead[0]);
         }
 
+        readonly Mesh[] street32Frame=new Mesh[2],street32Lights=new Mesh[2];
+        Material street32Circuit;
+        bool street32Loaded;
+
         void Side15MakeArchMat(){
-            if(side15ArchMat!=null)return;
+            if(street32Loaded||Valley.Headless)return;
+            street32Loaded=true;
+            street32Circuit=Resources.Load<Material>("Props32Races/Circuit");
+            foreach(var mesh in Resources.LoadAll<Mesh>("Props32Races/StreetGate")){
+                for(int level=0;level<2;level++){
+                    if(mesh.name=="StreetGate_LOD"+level)street32Frame[level]=mesh;
+                    if(mesh.name=="StreetGate_Lights_LOD"+level)street32Lights[level]=mesh;
+                }
+            }
             side15ArchMat=Valley.NewMaterial("LitEmissive");
-            if(side15ArchMat==null)return;
+            if(!street32Circuit||!street32Frame[0]||!street32Frame[1]||!street32Lights[0]||!street32Lights[1]||!side15ArchMat){
+                Debug.LogError("Missing street gate mesh or material");
+                return;
+            }
             side15ArchMat.SetColor("_BaseColor",new Color(.16f,.38f,.36f));
-            LitGlow.Set(side15ArchMat,new Color(.18f,.52f,.48f)*36f);
+            LitGlow.Set(side15ArchMat,new Color(.18f,.52f,.48f)*18f);
             side15ArchMat.SetFloat("_Smoothness",.28f);
         }
 
         void Side15ArchAt(WorldData data,Vector2 map,float heading){
             var pos=data.World(map,0);
             if(!Valley.Visible(pos+Vector3.up*2,8))return;
-            Side15MakeArchMat();
-            var rot=data.Orientation(map,heading);
-            var glow=side15ArchMat!=null?side15ArchMat:side15Glow;
-            var mesh=side15Cube!=null?side15Cube:side15Arch;
-            if(mesh==side15Arch){
-                Side15Put(mesh,glow,Matrix4x4.TRS(pos,rot,new Vector3(.32f,.82f,.32f)));
-                return;
-            }
-            // Thin posts and a slim lintel, drawn as unit cubes.
-            Side15Put(mesh,glow,Matrix4x4.TRS(pos+rot*new Vector3(-3.25f,1.72f,0),rot,new Vector3(.11f,3.44f,.11f)));
-            Side15Put(mesh,glow,Matrix4x4.TRS(pos+rot*new Vector3(3.25f,1.72f,0),rot,new Vector3(.11f,3.44f,.11f)));
-            Side15Put(mesh,glow,Matrix4x4.TRS(pos+rot*new Vector3(0,3.38f,0),rot,new Vector3(6.62f,.10f,.11f)));
+            int level=(Valley.PlayerMap-map).sqrMagnitude>24*24?1:0;
+            var pose=Matrix4x4.TRS(pos,data.Orientation(map,heading),Vector3.one);
+            Side15Put(street32Frame[level],street32Circuit,pose);
+            Side15Put(street32Lights[level],side15ArchMat,pose);
         }
 
         void Side15MakeFleetLook(){

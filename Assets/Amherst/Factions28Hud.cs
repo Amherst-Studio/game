@@ -134,14 +134,14 @@ namespace Amherst
             int price=open&&mood.grudge>0?mood.blood?500:60<<Mathf.Min(mood.grudge-1,2):0;
             bool visit=open&&mood.grudge==0;
             bool pad=Pad16.UsingPad;
-            int stamp=(((Actions.Revision*4+(pad?walking?1:2:0))*3+(visit?1:price>0?2:0))*512+price)*2;
+            int stamp=(((Pad16Hints.Stamp*4+(pad?walking?1:2:0))*3+(visit?1:price>0?2:0))*512+price)*2;
             if(stamp!=factions28AskShown){
                 factions28AskShown=stamp;
                 string greet=visit?"GREET":price>0?"PAY $"+price:null,line;
-                if(pad&&!walking)line=Actions.Label(Cmd.DriveTalk,"D-PAD DOWN")+(greet!=null?"    TAP   "+greet+"     /     HOLD   INSULT":"    HOLD   INSULT");
+                if(pad&&!walking)line=Pad16.Text("{DriveTalk}")+(greet!=null?"    TAP   "+greet+"     /     HOLD   INSULT":"    HOLD   INSULT");
                 else{
-                    string hello=pad?Actions.Label(Cmd.PadGreet,"D-PAD LEFT"):Actions.Label(Cmd.Greet,"[");
-                    string rude=pad?Actions.Label(Cmd.PadInsult,"DOWN"):Actions.Label(Cmd.Insult,"]");
+                    string hello=pad?Pad16.Text("{PadGreet}"):Pad16.Text("{Greet}");
+                    string rude=pad?Pad16.Text("{PadInsult}"):Pad16.Text("{Insult}");
                     line=(greet!=null?hello+"   "+greet+"      /      ":"")+rude+"   INSULT";
                 }
                 factions28AskLine.text=line;

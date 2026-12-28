@@ -18,6 +18,7 @@ namespace Amherst
         public Vector3[] points,normals;
         public Vector2[] uv;
         public GameObject body;
+        public bool held;                      // carries signal heads or walk signs: a mast, it stays solid and drawn
     }
 
     internal static class Lamps30{
@@ -26,6 +27,9 @@ namespace Amherst
         // The colours of the modelled lamp heads and of their dark posts in world.bin.
         static readonly int Lantern=Rgb(27,27,24),BracketA=Rgb(25,24,21),BracketB=Rgb(26,25,21),Arm=Rgb(25,25,23);
         static readonly int Iron=Rgb(5,5,5),Green=Rgb(4,6,6);
+        // What hangs on a lantern's post outside its column: banner red, gold hem, banner blue and the iron of its rods.
+        static readonly int Red=Rgb(14,7,8),Gold=Rgb(25,22,17),Blue=Rgb(5,10,12);
+        static bool Banner(int c)=>c==Red||c==Gold||c==Blue||c==Iron;
 
         internal const int Acorn=3;
         static readonly int Cast=Rgb(4,6,7),Cap=Rgb(5,6,7);
@@ -92,7 +96,7 @@ namespace Amherst
         struct Shaft{public Vector2 at,lo,hi;public float y0,y1;}
 
         // Worker thread. Finds the lamp posts of a tile and takes their triangles out of the plain layer.
-        internal static List<Post30> Cut(Neighborhood.SurfaceBuffers s){
+        internal static List<Post30> Cut(Neighborhood.SurfaceBuffers s,Streets roads,Vector2Int cell){
             if(s==null||s.groups==null||s.normals==null||s.groupCount<1)return null;
             var index=s.groups[0];var v=s.vertices;var uv=s.uv;
             bool hasCast=false;
@@ -110,7 +114,9 @@ namespace Amherst
             }
             if(!hasCast&&heads==null)return null;
             var posts=new List<Post30>();
+            int whole=index.Count;
             if(hasCast)CutAcorns(index,v,uv,posts);
+            s.cut+=whole-index.Count;
             int first=posts.Count;
             if(heads==null)return first==0?null:posts;
             var shafts=new List<Shaft>();
@@ -152,6 +158,7 @@ namespace Amherst
                     radius=Mathf.Clamp(Mathf.Max(s0.hi.x-s0.lo.x,s0.hi.y-s0.lo.y)*.5f,.06f,.2f)});
             }
             if(posts.Count==first)return first==0?null:posts;
+            Hold(posts,roads,cell);
             // One pass over the layer: a triangle belongs to the first post that has all its corners.
             var mine=new List<int>[taken.Count];
             for(int p=0;p<taken.Count;p++)mine[p]=new List<int>(1200);
@@ -161,12 +168,15 @@ namespace Amherst
                 for(int p=0;p<taken.Count&&owner<0;p++){
                     var t=taken[p];
                     if(Mathf.Abs(v[a].x-t.axis.x)>5||Mathf.Abs(v[a].z-t.axis.y)>5)continue;
-                    if(Column(v[a],t)&&Column(v[b],t)&&Column(v[c],t)||Reach(v[a],t)&&Reach(v[b],t)&&Reach(v[c],t))owner=p;
+                    int kind=posts[first+p].kind;
+                    float arm=kind==2?.75f:.6f;          // the road arm's head box is .62 m from the arm's line
+                    if(Column(v[a],t)&&Column(v[b],t)&&Column(v[c],t)||Reach(v[a],t,arm)&&Reach(v[b],t,arm)&&Reach(v[c],t,arm)||
+                       kind==0&&Banner(Colour(uv[a]))&&Flag(v[a],t)&&Flag(v[b],t)&&Flag(v[c],t))owner=p;
                 }
-                if(owner<0){index[keep++]=a;index[keep++]=b;index[keep++]=c;}
-                else{mine[owner].Add(a);mine[owner].Add(b);mine[owner].Add(c);}
+                if(owner>=0){mine[owner].Add(a);mine[owner].Add(b);mine[owner].Add(c);}
+                if(owner<0||posts[first+owner].held){index[keep++]=a;index[keep++]=b;index[keep++]=c;}
             }
-            index.RemoveRange(keep,index.Count-keep);
+            s.cut+=index.Count-keep;index.RemoveRange(keep,index.Count-keep);
             for(int p=taken.Count-1;p>=0;p--){
                 var post=posts[first+p];var list=mine[p];
                 if(list.Count==0){posts.RemoveAt(first+p);continue;}
@@ -174,6 +184,7 @@ namespace Amherst
                 foreach(int j in list){low=Mathf.Min(low,v[j].y);high=Mathf.Max(high,v[j].y);}
                 post.foot=new Vector3(taken[p].axis.x,low,taken[p].axis.y);
                 post.height=high-low;
+                if(post.held)continue;
                 post.points=new Vector3[list.Count];post.normals=new Vector3[list.Count];post.uv=new Vector2[list.Count];
                 for(int k=0;k<list.Count;k++){
                     int j=list[k];
@@ -188,23 +199,44 @@ namespace Amherst
             return x*x+z*z<.48f*.48f&&p.y>t.y0-.8f&&p.y<t.head.y+1.6f;
         }
         // The arm and the head that hang out from its top.
-        static bool Reach(Vector3 p,(Vector2 axis,Vector3 head,float y0) t){
+        static bool Reach(Vector3 p,(Vector2 axis,Vector3 head,float y0) t,float reach){
             if(p.y<t.head.y-1.5f||p.y>t.head.y+1.6f)return false;
             var to=new Vector2(t.head.x,t.head.z)-t.axis;
             var d=new Vector2(p.x,p.z)-t.axis;
             float u=to.sqrMagnitude>1e-4f?Mathf.Clamp01(Vector2.Dot(d,to)/to.sqrMagnitude):0;
-            return (d-to*u).sqrMagnitude<.6f*.6f;
+            return (d-to*u).sqrMagnitude<reach*reach;
+        }
+        // A banner and its rods stand out to .77 m from a lantern's post, below the lantern.
+        static bool Flag(Vector3 p,(Vector2 axis,Vector3 head,float y0) t){
+            float x=p.x-t.axis.x,z=p.z-t.axis.y;
+            return x*x+z*z<.85f*.85f&&p.y>t.y0+1&&p.y<t.head.y+1.6f;
+        }
+        // The downtown crossing's bracket lamps are its signal poles: RoadFurniture hangs heads and walk signs on them.
+        static void Hold(List<Post30> posts,Streets roads,Vector2Int cell){
+            if(roads==null)return;
+            for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+                var area=roads.Get(cell+new Vector2Int(x,y));
+                if(area==null)continue;
+                foreach(var bar in area.bars)if(bar.kind==3&&bar.companion is Vector2 other){
+                    Near(posts,bar.point+bar.forward*bar.span+new Vector2(-bar.forward.y,bar.forward.x)*bar.reach);
+                    Near(posts,other);
+                }
+                foreach(var station in area.buttons)if(station.share)Near(posts,station.pos);
+            }
+        }
+        static void Near(List<Post30> posts,Vector2 at){
+            foreach(var p in posts)if(p.kind!=Acorn&&(p.map-at).sqrMagnitude<.6f*.6f)p.held=true;
         }
     }
 
     public sealed partial class Neighborhood{
-        Solid8World Broken30=>host.solid8;
+        Solid8World Broken30=>host?host.solid8:null;   // no host yet while a save is being loaded
         // A block is attached: its lamp posts stand as objects of their own, unless they lie broken somewhere.
         void Posts30Stand(Block b){
             var posts=b.tile.posts30;
             if(posts==null)return;
             foreach(var p in posts){
-                if(Broken30!=null&&Broken30.broken.Contains(Homecoming.Key30(p.map,Solid8Source.Pole)))continue;
+                if(p.held||p.body||Broken30!=null&&Broken30.broken.Contains(Homecoming.Key30(p.map,Solid8Source.Pole)))continue;
                 if(p.kind==Lamps30.Acorn){
                     p.body=Props32Town.Stand(b.root.transform,p.foot);
                     continue;
@@ -223,6 +255,49 @@ namespace Amherst
         // Lamp posts of a tile for those who only need to know where they are.
         internal List<Post30> Posts30At(Vector2Int cell)=>active.TryGetValue(cell,out var b)&&b.tile!=null?b.tile.posts30:null;
         internal bool Resident30(Vector2Int cell)=>active.ContainsKey(cell);
+
+        // Keep removed map obstacles with their block so unloading also frees them.
+        static void Footings30(Block b,Homecoming.Gone30 g,bool stand){
+            var houses=b.tile.houses;
+            if(stand){
+                var hidden=b.footings30;
+                if(hidden==null)return;
+                for(int i=hidden.Count-1;i>=0;i--)if(hidden[i].key==g.key){
+                    houses.Add(hidden[i].shape);hidden.RemoveAt(i);
+                }
+                return;
+            }
+            for(int i=houses.Count-1;i>=0;i--){
+                var f=houses[i];
+                if(f.half.x>=.6f||f.half.y>=.6f||(f.center-g.map).sqrMagnitude>=.25f)continue;
+                (b.footings30??=new()).Add((g.key,f));houses.RemoveAt(i);
+            }
+        }
+        // A guest can still have the whole block when the host repairs it.
+        internal void Show30(Homecoming.Gone30 g,bool stand){
+            if(g.source==Solid8Source.Pole&&(stand||!g.body))Lot30Redraw(Lots10.At(g.map));
+            if(!active.TryGetValue(g.cell,out var b)||b.tile==null)return;
+            Footings30(b,g,stand);
+            if(g.source==Solid8Source.Pole){
+                if(!stand&&g.body)return; // The live fall already removed the lamp.
+                if(stand)Posts30Stand(b);
+                else if(b.tile.posts30!=null)foreach(var p in b.tile.posts30)
+                    if(p.body&&Homecoming.Key30(p.map,g.source)==g.key){Destroy(p.body);p.body=null;}
+                NightBlockAttached(b);
+                if(nightRig!=null)nightRig.snap=true;
+            }else if(g.source==Solid8Source.Post){
+                if(b.solid18!=null)for(int id=-1;id>=-2;id--){
+                    if(!b.solid18.TryGetValue(id,out var part))continue;
+                    for(int i=0;i<part.Made;i++)
+                        if(Sign30Key(b.elements[id][i].GetPosition())==g.key)part[i].SetActive(stand);
+                }
+                var root=b.root.transform;
+                for(int i=0;i<root.childCount;i++){
+                    var t=root.GetChild(i);
+                    if(t.name=="Road control"&&Sign30Key(t.position)==g.key)t.gameObject.SetActive(stand);
+                }
+            }else host.kerbside?.field.Show30(g.cell,g.key,stand);
+        }
 
         // ---- parking lot poles: part of the lot tile's one mesh
         internal bool Lot30Hide(int id,out Mesh mesh,out Material material,out Vector3 foot,out float height){
@@ -248,7 +323,6 @@ namespace Amherst
             if(lots==null||!lots.built.TryGetValue(key,out var tile)||!tile.root||!lots.tiles.TryGetValue(key,out var list))return;
             var filter=tile.root.transform.Find("Poles");
             var shown=filter?filter.GetComponentInChildren<MeshFilter>(true):null;
-            if(!shown)return;
             var kit=new Lots10Mesh{data=Data};
             foreach(int id in list){
                 var r=lots.records[id];
@@ -256,7 +330,9 @@ namespace Amherst
             }
             var next=kit.Take("Lots10 poles");
             var old=tile.poles;
-            tile.poles=next;shown.sharedMesh=next;
+            tile.poles=next;
+            if(shown)shown.sharedMesh=next;
+            else if(next)Lots10RaisePoles(tile);
             if(old)Destroy(old);
         }
         bool Lot30Broken(Vector2 p)=>Broken30!=null&&Broken30.broken.Contains(Homecoming.Key30(p,Solid8Source.Pole));
@@ -360,11 +436,7 @@ namespace Amherst
             var cell=WorldData.Cell(map);
             var g=new Gone30{map=map,key=key,cell=cell,source=source,give=give,foot=data.World(map),waterUntil=Valley.Time+water};
             gone30.Add(g);
-            if(source==Solid8Source.Pole){
-                var posts=town.Posts30At(cell);
-                if(posts!=null)foreach(var p in posts)if(Key30(p.map,source)==key){if(p.body)Destroy(p.body);Dark30(p.head);}
-                town.Lot30Redraw(Lots10.At(map));
-            }
+            town.Show30(g,false);
             if(water>0&&(map-player).sqrMagnitude<150*150)Fountain30Start(map,g.foot,water);
         }
 
@@ -405,7 +477,8 @@ namespace Amherst
                     Valley.CarLength[s.type%Valley.CarLength.Length]*.5f,Valley.CarWidth[s.type%Valley.CarWidth.Length]*.5f,s.body.mass,true);
                 if(dv>0){var flat=new Vector3(s.body.linearVelocity.x,0,s.body.linearVelocity.z);s.body.linearVelocity-=flat.normalized*Mathf.Min(dv,flat.magnitude*.4f);}
             }
-            if(coop16Client)return;                 // the others' cars are the host's
+            // Traffic and police are the host's, but it only has shapes around its own player: a guest sweeps the copies
+            // around itself and reports what they break. Their speed stays the host's.
             var here=walking?parked:player;
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
@@ -443,8 +516,6 @@ namespace Amherst
             if(solid8==null||solid8.broken.Contains(key))return false;
             if(tell&&coop16On)return Coop29Host?Coop29PostHit(map,(int)source|(shape.give<<8),velocity):Post30Claim(shape,velocity);
             solid8.broken.Add(key);
-            // The map rules push out of small outlines too: the one at the foot goes with it.
-            if(source==Solid8Source.Pole)town.Tile(map)?.houses.RemoveAll(f=>(f.center-map).sqrMagnitude<.25f&&f.half.x<.6f&&f.half.y<.6f);
             byte give=shape.give;
             Mesh mesh=null,crown;Material material=null,leaves;Matrix4x4 pose=default;GameObject whole,made=null;
             var foot=data.World(shape.c);
@@ -486,6 +557,7 @@ namespace Amherst
             }
             var gone=new Gone30{map=shape.c,key=key,cell=shape.cell,give=give,source=source,foot=foot,body=made};
             gone30.Add(gone);
+            town.Show30(gone,false);
             solid8BrokenAt.Add(shape.c);
             solid8.Kill(shape);
             if(shape.slot>=0){
@@ -494,7 +566,6 @@ namespace Amherst
             }
             if(solid8.cells.TryGetValue(shape.cell,out var cell)){   // the cell need not be gathered again for this
                 cell.parts=town.Solid8Parts(shape.cell);
-                if(source==Solid8Source.Prop&&cell.props>0)cell.props--;
             }
             broke30++;
             if(made!=null&&velocity.sqrMagnitude==0){
@@ -518,12 +589,15 @@ namespace Amherst
             foreach(var t in go.GetComponentsInChildren<Transform>())t.gameObject.layer=Solid8DebrisLayer;
             var box=go.AddComponent<BoxCollider>();
             float wide=gone.give==Give30Hydrant?.34f:gone.give==Give30Lamp?.22f:gone.give==Give30Meter?.18f:.1f;
+            // Raised pavements are drawn, not solid: thicker by twice their height, a post comes to rest on top of one.
+            if(gone.give!=Give30Hydrant)wide+=2*town.WalkLift(gone.map);
             box.center=new Vector3(0,height*.5f,0);box.size=new Vector3(wide,Mathf.Max(.2f,height-.04f),wide);
             var body=go.AddComponent<Rigidbody>();
             body.mass=Give30Mass[gone.give];
             body.interpolation=RigidbodyInterpolation.Interpolate;
             body.maxDepenetrationVelocity=2;
             body.angularDamping=.3f;
+            body.collisionDetectionMode=CollisionDetectionMode.ContinuousSpeculative;   // a thin post's top end strikes the road at 13 m/s
             // No vehicle is thrown by what it has just broken off.
             Vehicles30();
             foreach(var other in give30Vehicles)if(other)Physics.IgnoreCollision(box,other,true);
@@ -691,6 +765,7 @@ namespace Amherst
             if(!ready||solid8==null)return;
 #if AMHERST_TESTS
             if(!breakaway30Probed&&Valley.Has("-breakaway30Probe")){breakaway30Probed=true;StartCoroutine(Breakaway30Probe());}
+            if(!breakaway30Probed&&Valley.Has("-breakaway30PairProbe")){breakaway30Probed=true;StartCoroutine(Breakaway30Pair());}
 #endif
             Post30Timeout();
             float dt=Valley.Paused?0:Time.deltaTime;
@@ -750,7 +825,7 @@ namespace Amherst
             if(g.body)Destroy(g.body);
             if(g.stump)Destroy(g.stump);
             solid8.Drop(g.cell);
-            if(g.source==Solid8Source.Pole)town.Lot30Redraw(Lots10.At(g.map));
+            town.Show30(g,true);
         }
         // The water shoves people on foot and light loose things.
         void Push30(Fountain30 f,float dt){

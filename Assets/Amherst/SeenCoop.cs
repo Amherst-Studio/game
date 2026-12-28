@@ -2,6 +2,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using static Amherst.WorldData;
 
 namespace Amherst
 {
@@ -34,18 +35,25 @@ namespace Amherst
             yield return Coop16Stage(2);
             if(Coop29Host){
                 var spot=leader==0?player:coop16Guests[leader].map;
-                Coop29ThingAdd(7,spot,0,0,913);
-                Coop29ThingAdd(1,spot+new Vector2(2,0),.012f,.6f,Coop29Paint(1,3),Coop29TestBuild);
+                // Not under the leader's own feet: money walked over is picked up at once, before the others have seen it.
+                Coop29ThingAdd(7,spot+new Vector2(0,3),0,0,913);
+                Coop29ThingAdd(1,spot+new Vector2(5,0),.012f,.6f,Coop29Paint(1,3),Coop29TestBuild);
             }
             yield return Coop16Until(()=>Coop29Fixture(7)>=0&&Coop29Fixture(1)>=0,12);
-            Coop16Check(coop16Waited,"loot and left car replicated");
+            string seen29="";for(int i=0;i<coop29Count;i++)seen29+=$"[{coop29Things[i].kind}:{coop29Things[i].data}]";
+            Coop16Check(coop16Waited,"loot and left car replicated",$"loot={Coop29Fixture(7)} car={Coop29Fixture(1)} things={coop29Count} {seen29}");
             int loot=Coop29Fixture(7);
             var pickup=loot>=0?coop29Things[loot]:default;
             if(!coop16ServerOn&&loot>=0){
-                player=lastPose=Coop29At(coop29Things[loot])+Vector2.right*(Coop16Me*.55f);
+                // Within the host's 5 m for a pickup, outside the 1.3 m at which walking over it takes it by itself.
+                player=lastPose=Coop29At(coop29Things[loot])+Vector2.right*(2+Coop16Me*.55f);
                 if(Move10On)Move10Begin();
             }
             yield return Coop16Wait(1);
+            if(!coop16ServerOn&&loot>=0){
+                var at=data.World(Coop29At(pickup),.05f);
+                yield return Coop29Photo((lead?"lead":"follow")+"-dropped",at,new Vector3(1.6f,1.4f,1.6f));
+            }
             yield return Coop16Stage(3);
             int replies=0;
             if(!coop16ServerOn&&loot>=0){
@@ -148,6 +156,9 @@ namespace Amherst
             if(!lead&&!coop16ServerOn){
                 yield return Coop16Until(()=>coop29Flights[leader].shot.what==2,6);
                 Coop16Check(coop16Waited,"received the stone flight");
+                yield return Coop16Wait(.2f);
+                var stone=coop16Guests[leader].at+Vector3.up*1.2f;
+                yield return Coop29Photo("follow-thrown",stone,new Vector3(7,1.5f,7));
             }
             yield return Coop16Stage(stage++);
             // Put the town bicycle beside the leader, using the same snapshot
@@ -185,9 +196,20 @@ namespace Amherst
                     yield return Coop16Until(()=>traveler==next&&!Switch30Flying,30);
                 }else yield return Coop16Until(()=>host.person!=old&&host.rigPerson==host.person,30);
                 Coop16Check(coop16Waited&&coop16On,"host changes character in session");
+                if(coop16Client){
+                    yield return Coop16Wait(1.5f);
+                    Coop16Check(host.rig!=null&&Coop29StockClothes(host.rig,host.person,out string off),"the host's new character wears its own clothes");
+                    yield return Coop29Photo("follow-switched",host.at+Vector3.up,new Vector3(2.3f,.2f,2.1f));
+                }
             }
             yield return Coop16Stage(44);
             yield return Coop29LakeProbe(lead,leader);
+            if(!coop16ServerOn&&coop16Duo==0){
+                yield return Coop29SwimCheck(lead,leader);
+                yield return Coop29RoadCheck(lead,leader);
+                yield return Coop29MotorCheck(lead,leader);
+                yield return Coop29ClothesCheck(lead,leader);
+            }
             coop29VerifyRejoin=true;
         }
         IEnumerator Coop29LakeProbe(bool lead,int leader){
@@ -242,6 +264,185 @@ namespace Amherst
             yield return Coop16Until(()=>Coop29Pilot(Coop29Boat)<0,10);
             Coop16Check(coop16Waited,"boat available again");
             yield return Coop16Stage(54);
+        }
+        IEnumerator Coop29Photo(string name,Vector3 target,Vector3 offset){
+            string folder=System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
+            if(string.IsNullOrEmpty(folder))yield break;
+            HoldCamera(target+offset,target,52);
+            yield return null;
+            ScreenCapture.CaptureScreenshot(folder+"/"+name+".png");
+            yield return new WaitForEndOfFrame();
+            ReleaseCamera();
+        }
+        // The friend's figure has the colors the same traveler was made with.
+        bool Coop29StockClothes(CastRig rig,int person,out string off){
+            off="";
+            var a=rig.body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            var b=travelers[person].body.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if(a.Length!=b.Length){off="parts "+a.Length+"/"+b.Length;return false;}
+            for(int s=0;s<a.Length;s++){
+                var m=a[s].sharedMaterials;var n=b[s].sharedMaterials;
+                if(m.Length!=n.Length){off=a[s].name+" materials";return false;}
+                for(int i=0;i<m.Length;i++){
+                    // Some figures change clothes by another material, not by a color (People20Rig.Wear).
+                    if(m[i]&&n[i]&&m[i].name.Replace(" (Instance)","")!=n[i].name.Replace(" (Instance)","")){off=m[i].name+" made "+n[i].name;return false;}
+                    if(!m[i]||!n[i]||!m[i].HasProperty("_BaseColor")||!n[i].HasProperty("_BaseColor"))continue;
+                    var c=m[i].GetColor("_BaseColor");var d=n[i].GetColor("_BaseColor");
+                    if(Mathf.Abs(c.r-d.r)+Mathf.Abs(c.g-d.g)+Mathf.Abs(c.b-d.b)>.02f){off=n[i].name+" "+c+" made "+d;return false;}
+                }
+            }
+            return true;
+        }
+        IEnumerator Coop29SwimCheck(bool lead,int leader){
+            var pilot=coop16Guests[leader];
+            // Lake Wyola has no bed to float over: the swim is in the reservoir. Both go there and get in.
+            var reservoir=new Vector2(2580,-3648);
+            yield return Coop16Stage(55);
+            float level=0;
+            yield return Swim21Visit(reservoir);
+            {
+                float depth=Swim21Deepest(reservoir,30,out var deep);
+                bool wet=depth>=Swim21Float&&town.Swim21Surface(deep,out level);
+                Coop16Check(wet,"deep water at the reservoir",depth.ToString("F2")+" m");
+                if(!lead)deep+=new Vector2(5,0);
+                if(wet){Move10Put(deep,0);yield return null;Coop29EnterWater(deep,level);}
+            }
+            yield return Coop16Until(()=>lead?Swim21Swimming:pilot.pose.pose==14,10);
+            Coop16Check(coop16Waited,"swimming");
+            yield return Coop16Wait(2);
+            for(int stroke=0;stroke<2;stroke++){
+                if(stroke==1){
+                    if(lead)castHeld.Add(Key.W);
+                    yield return Coop16Wait(2);
+                }
+                if(!lead&&pilot.rig!=null&&town.Swim21Surface(pilot.map,out level)){
+                    float head=pilot.rig.head.position.y-level,hips=pilot.rig.pelvis.position.y-level;
+                    Coop16Check(head>-.35f&&head<.75f&&hips<.15f&&hips>-1.2f,stroke==0?"treading figure lies in the water":"crawling figure lies in the water",
+                        $"head {head:F2} hips {hips:F2} m from the surface");
+                    var side=pilot.at;side.y=level;
+                    yield return Coop29Photo(stroke==0?"follow-swim-tread":"follow-swim-crawl",side,
+                        Quaternion.Euler(0,pilot.yaw*Mathf.Rad2Deg+90,0)*new Vector3(0,1.1f,3.2f));
+                }
+                yield return Coop16Stage(56+stroke);
+            }
+            castHeld.Remove(Key.W);Swim21Reset();
+        }
+        IEnumerator Coop29RoadCheck(bool lead,int leader){
+            var pilot=coop16Guests[leader];var other=coop16Guests[lead?(coop16Client?0:1):leader];
+            yield return Coop16Stage(60);
+            // The town bicycle stands near here and F would take it before the friend's door: put it far off.
+            if(Coop29Host)Coop29SetMount(1,-1,player+new Vector2(250,250),0);
+            // Each in their own car, one behind the other.
+            Coop16OnRoad(coop16Town,lead?0:12);      // the one who drives off is in front
+            yield return Coop16Wait(4);
+            yield return Coop16Stage(61);
+            Coop16Check(other.shell&&other.shell.gameObject.activeSelf&&
+                (other.shell.position-other.at).sqrMagnitude<.25f&&other.rig!=null&&other.rig.body.gameObject.activeSelf&&
+                (other.rig.pelvis.position-other.at).magnitude<1.4f,"sees the other sitting in their car");
+            yield return Coop29Photo((lead?"lead":"follow")+"-car",other.at+Vector3.up*.8f,
+                Quaternion.Euler(0,other.yaw*Mathf.Rad2Deg+55,0)*new Vector3(0,1.2f,5.5f));
+            yield return Coop16Stage(62);
+            if(!lead){
+                Missions13StepOut();
+                var at=pilot.map+Direction(pilot.heading+Mathf.PI*.5f)*2.1f;
+                Place(at,pilot.heading);walking=true;parked=at+new Vector2(300,300);
+                Move10Put(at,pilot.heading);
+                yield return Coop16Wait(1.5f);
+                yield return Lake27Press(Key.F);
+                yield return Coop16Until(()=>Coop16Riding,5);
+                Coop16Check(coop16Waited&&coop16Seat==leader,"gets into the other's car");
+            }else yield return Coop16Until(()=>other.seat==Coop16Me,20);
+            yield return Coop16Stage(63);
+            var from=lead?player:pilot.map;
+            if(lead)castHeld.Add(Key.W);
+            yield return Coop16Wait(2.5f);
+            if(lead){
+                Coop16Check(other.seat==Coop16Me&&other.rig!=null&&other.rig.body.gameObject.activeSelf&&
+                    (other.rig.pelvis.position-car.position).magnitude<1.8f,"passenger sits in our car");
+                yield return Coop29Photo("lead-passenger",car.position+Vector3.up,car.rotation*new Vector3(2.6f,.8f,3.2f));
+                castHeld.Remove(Key.W);castHeld.Add(Key.Space);
+            }else{
+                Coop16Check(Coop16Riding&&(player-from).magnitude>2&&(player-new Vector2(pilot.at.x,-pilot.at.z)).magnitude<2,"rides along",
+                    (player-from).magnitude.ToString("F1")+" m");
+                yield return Coop29Photo("follow-riding",pilot.at+Vector3.up,
+                    Quaternion.Euler(0,pilot.yaw*Mathf.Rad2Deg,0)*new Vector3(2.6f,.8f,3.2f));
+            }
+            yield return Coop16Wait(3);
+            if(lead)castHeld.Remove(Key.Space);
+            yield return Coop16Stage(64);
+            if(!lead){
+                yield return Coop16Until(()=>Mathf.Abs(pilot.speed)<2,10);
+                yield return Lake27Press(Key.F);
+                Coop16Check(!Coop16Riding,"gets out of the car");
+            }
+            yield return Coop16Stage(65);
+        }
+        IEnumerator Coop29MotorCheck(bool lead,int leader){
+            var pilot=coop16Guests[leader];
+            if(lead){
+                Coop16OnRoad(coop16Town,30);
+                yield return Coop16Wait(1);
+                Missions13StepOut();
+            }
+            yield return Coop16Wait(1);
+            yield return Coop16Stage(70);
+            if(Coop29Host){
+                var map=leader==0?player:pilot.map;float h=leader==0?heading:pilot.heading;
+                Coop29SetMount(Coop29Motor,-1,map+Direction(h+Mathf.PI*.5f)*1.6f,h);
+            }
+            yield return Coop16Wait(1.5f);
+            yield return Coop16Stage(71);
+            if(lead&&triumphBike!=null)Coop29RequestMount(Coop29Motor,TriumphBikeMap,triumphBike.Heading);
+            yield return Coop16Until(()=>lead?TriumphRiding:(pilot.flags&F16Triumph)!=0&&pilot.bike&&pilot.bike.gameObject.activeSelf,10);
+            Coop16Check(coop16Waited&&Coop29Pilot(Coop29Motor)==leader,"motorcycle and rider");
+            yield return Coop16Stage(72);
+            var from=lead?player:pilot.map;
+            if(lead)castHeld.Add(Key.W);
+            yield return Coop16Wait(1.5f);
+            if(lead)castHeld.Remove(Key.W);
+            if(!lead){
+                Coop16Check((pilot.map-from).magnitude>1&&pilot.rig!=null&&pilot.rig.body.gameObject.activeSelf&&
+                    (pilot.rig.pelvis.position-pilot.at).magnitude<1.5f,"sees the other riding the motorcycle",(pilot.map-from).magnitude.ToString("F1")+" m");
+                yield return Coop29Photo("follow-motorcycle",pilot.at+Vector3.up*.8f,
+                    Quaternion.Euler(0,pilot.yaw*Mathf.Rad2Deg+80,0)*new Vector3(0,.6f,3.4f));
+            }
+            if(lead)castHeld.Add(Key.S);
+            yield return Coop16Wait(2);
+            if(lead){castHeld.Remove(Key.S);if(TriumphRiding)TriumphDismount();}
+            yield return Coop16Until(()=>Coop29Pilot(Coop29Motor)<0&&(lead?!TriumphRiding:(pilot.flags&F16Triumph)==0),10);
+            Coop16Check(coop16Waited,"motorcycle parked for both");
+            yield return Coop16Stage(73);
+        }
+        IEnumerator Coop29ClothesCheck(bool lead,int leader){
+            var peer=coop16Guests[leader];
+            if(lead){
+                Coop16OnRoad(coop16Town,30);
+                yield return Coop16Wait(1);
+                Missions13StepOut();
+            }else{
+                Missions13StepOut();
+                var at=peer.map+Vector2.right*3;
+                Place(at,0);walking=true;parked=at+new Vector2(300,300);Move10Put(at,0);
+            }
+            yield return Coop16Wait(2);
+            yield return Coop16Stage(80);
+            string off="";
+            if(!lead){
+                Coop16Check(peer.rig!=null&&Coop29StockClothes(peer.rig,peer.person,out off),"undressed friend wears the made clothes",off);
+                yield return Coop29Photo("follow-clothes-own",peer.at+Vector3.up,new Vector3(2.3f,.2f,2.1f));
+            }
+            yield return Coop16Stage(81);
+            if(lead)coop29ProbeOutfit=1|1<<6|3<<12;
+            yield return Coop16Wait(2);
+            if(!lead){
+                Coop16Check(peer.rig!=null&&!Coop29StockClothes(peer.rig,peer.person,out _),"bought clothes show on the friend");
+                yield return Coop29Photo("follow-clothes-bought",peer.at+Vector3.up,new Vector3(2.3f,.2f,2.1f));
+            }
+            yield return Coop16Stage(82);
+            if(lead)coop29ProbeOutfit=-1;
+            yield return Coop16Wait(2);
+            if(!lead)Coop16Check(peer.rig!=null&&Coop29StockClothes(peer.rig,peer.person,out off),"own clothes come back",off);
+            yield return Coop16Stage(83);
         }
         int Coop29Fixture(int kind){
             for(int i=0;i<coop29Count;i++)if(coop29Things[i].kind==kind&&(kind!=1||coop29Things[i].build==Coop29TestBuild)&&coop29Things[i].data==(kind==7?913:Coop29Paint(1,3)))return i;

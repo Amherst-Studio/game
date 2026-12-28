@@ -196,10 +196,10 @@ namespace Amherst
                 Word14(m.yard?m.description:m.Category,46,y+25,78,18,11.5f,m.Color);
                 Word14(distances31[slot],128,y+25,85,18,11.5f,Dim14,false,TextAnchor.MiddleRight);
             }
-            if(promptVersion31!=Actions.Revision||prompt31==null){
-                promptVersion31=Actions.Revision;prompt31=Actions.Label(Cmd.Click,"A")+"   Set route";
+            if(promptVersion31!=Pad16Hints.Stamp||prompt31==null){
+                promptVersion31=Pad16Hints.Stamp;prompt31=Pad16.Text(Pad16Hints.Either("{Select}   Set route","{Accept}   Set route"));
             }
-            if(count>0)Word14(Pad16.UsingPad?prompt31:"Select to set route",
+            if(count>0)Word14(prompt31,
                 12,454,212,27,13,Green14,true,TextAnchor.MiddleCenter);
         }
     }

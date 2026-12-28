@@ -29,16 +29,16 @@ namespace Amherst
         string Events16NearText(){
             if(events16Kind>=Events16KindCount)return Events20NearText(events16Game);
             switch(events16Kind){
-                case Events16Bag:return events16Phase>=2?"E Give it back   hold E Keep it":events16Joined?"Chase the jerk down":"E Help    bag snatcher";
-                case Events16Stranded:return events16Joined?"Drive them to a repair yard":"E Offer a lift to the yard";
-                case Events16Visitor:return events16Joined?"1  2  3  answer":"E Help the lost tourist";
-                case Events16Dog:return events16Joined?"E Whistle when close":"E Chase down Biscuit";
-                case Events16Wallet:return events16Phase>=2?"E Give it back   hold E Keep it":"E Grab the wallet";
-                case Events16Music:return events16Joined?"Crowd's digging it":"E Drop a tip   hold E Keep walking";
-                case Events16Sprint:return events16Joined?"Beat 'em to the corner":"E Take the bet   hold E Pass";
-                case Events16Crates:return events16Joined?"Grab the crates":"E Save the apple crates";
-                case Events16Student:return events16Joined?"Get 'em to the exam hall":"E Give 'em a fast ride";
-                default:return events16Joined?"Drive 'em downtown":"E Take the shady fare";
+                case Events16Bag:return events16Phase>=2?"{Use} Give it back   hold {Use} Keep it":events16Joined?"Chase the jerk down":"{Use} Help    bag snatcher";
+                case Events16Stranded:return events16Joined?"Drive them to a repair yard":"{Use} Offer a lift to the yard";
+                case Events16Visitor:return events16Joined?Events16AnswerPrompt:"{Use} Help the lost tourist";
+                case Events16Dog:return events16Joined?"{Use} Whistle when close":"{Use} Chase down Biscuit";
+                case Events16Wallet:return events16Phase>=2?"{Use} Give it back   hold {Use} Keep it":"{Use} Grab the wallet";
+                case Events16Music:return events16Joined?"Crowd's digging it":"{Use} Drop a tip   hold {Use} Keep walking";
+                case Events16Sprint:return events16Joined?"Beat 'em to the corner":"{Use} Take the bet   hold {Use} Pass";
+                case Events16Crates:return events16Joined?"Grab the crates":"{Use} Save the apple crates";
+                case Events16Student:return events16Joined?"Get 'em to the exam hall":"{Use} Give 'em a fast ride";
+                default:return events16Joined?"Drive 'em downtown":"{Use} Take the shady fare";
             }
         }
 
@@ -480,7 +480,7 @@ namespace Amherst
             if(ns.Length==0&&ew.Length==0)return "close by";
             if(ns.Length==0)return ew;
             if(ew.Length==0)return ns;
-            return ns+" "+ew;
+            return ns=="north"?(ew=="east"?"north east":"north west"):(ew=="east"?"south east":"south west");
         }
 
         internal void Events16Answer(Homecoming game,int pick){
@@ -539,7 +539,7 @@ namespace Amherst
         void Events16TickWallet(Homecoming game){
             if(events16Phase<2||!events16Joined)return;
             if((game.Events16Player-events16Goal).sqrMagnitude<7f*7f)
-                events16Near="E Give it back   hold E Keep it";
+                events16Near="{Use} Give it back   hold {Use} Keep it";
         }
 
         void Events16ReturnWallet(Homecoming game){

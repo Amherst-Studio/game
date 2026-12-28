@@ -18,6 +18,7 @@ namespace Amherst
             public Matrix4x4 pose;
             public Vector3 center;
             public int type;
+            public long postKey;
         }
         // The placements of a cell. Taking one out takes its object away in the same frame (SolidWorld, a struck prop).
         public sealed class Items{
@@ -33,9 +34,9 @@ namespace Amherst
             internal bool seen18;
             public Bounds bounds;
             public bool empty=true;
-            public void Add(int type,Matrix4x4 pose,float height,float radius){
+            public void Add(int type,Matrix4x4 pose,float height,float radius,long postKey=0){
                 var c=new Vector3(pose.m03,pose.m13+height*.5f,pose.m23);
-                items.Add(new Item{pose=pose,center=c,type=type});
+                items.Add(new Item{pose=pose,center=c,type=type,postKey=postKey});
                 var b=new Bounds(c,new Vector3(radius*2,height,radius*2));
                 if(empty){bounds=b;empty=false;}else bounds.Encapsulate(b);
             }
@@ -82,6 +83,7 @@ namespace Amherst
             var near=Solid18.Stand(home,"Prop "+item.type,k.near,m,item.pose,ShadowCastingMode.On);
             var far=Solid18.Stand(near.transform,"Far",k.far,m,item.pose,ShadowCastingMode.Off);
             Solid18.Reach(near.gameObject,near.transform.InverseTransformPoint(item.center),NearRange*scale,near,k.reach*scale,far);
+            if(item.postKey!=0&&Homecoming.Game?.solid8?.broken.Contains(item.postKey)==true)near.gameObject.SetActive(false);
             return near.gameObject;
         });
         public float Height(int type)=>kinds[type].height;
@@ -90,8 +92,14 @@ namespace Amherst
             if(!cells.TryGetValue(key,out var bucket))cells[key]=bucket=new Bucket();
             return bucket;
         }
-        public void Add(Bucket bucket,int type,Matrix4x4 pose){
-            var k=kinds[type];bucket.Add(type,pose,k.height,k.radius);
+        public void Add(Bucket bucket,int type,Matrix4x4 pose,long postKey=0){
+            var k=kinds[type];bucket.Add(type,pose,k.height,k.radius,postKey);
+        }
+        internal void Show30(Vector2Int cell,long key,bool stand){
+            if(!cells.TryGetValue(cell,out var bucket))return;
+            var items=bucket.items;var part=items.solid18;
+            if(part==null)return;
+            for(int i=0;i<part.Made;i++)if(items[i].postKey==key)part[i].SetActive(stand);
         }
         // Streaming probe: what each placement within 'within' metres draws as (0 none, 1 near mesh, 2 far mesh).
         internal void Watch13(Vector3 eye,float within,float quality,System.Action<Vector2Int,int,int,Vector3,float> see){

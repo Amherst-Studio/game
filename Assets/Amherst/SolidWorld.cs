@@ -483,7 +483,11 @@ namespace Amherst
                         float strength=sign?Homecoming.Give30Strength:r<.07f?1400:0;
                         var s=new Solid8Shape{circle=true,c=p,r=r,y0=centre.y-ey,y1=centre.y+ey,walk=.2f,source=Solid8Source.Post,strength=strength,cell=key,element=id,pose=m,
                             give=sign?Homecoming.Give30Sign:Homecoming.Give30None};
-                        if(strength>0&&w.broken.Contains(s.Key)){batch.Value.RemoveAt(i);continue;}
+                        if(sign)stems.Add(p);                  // no second, solid outline at its foot
+                        if(strength>0&&w.broken.Contains(s.Key)){
+                            if(!sign){batch.Value.RemoveAt(i);PropGone18(block,id,i);}
+                            continue;
+                        }
                         w.Add(into,s);
                     }else{
                         var axis=new Vector2(m.m00,-m.m20).normalized;
@@ -508,12 +512,16 @@ namespace Amherst
                     float strength=give!=0?Homecoming.Give30Strength:Solid8Prop(p.kind);
                     var forward=p.forward.normalized;
                     var side=new Vector2(forward.y,-forward.x);   // local +x in map space
-                    var centre=p.position+side*b.center.x+forward*b.center.z;
+                    var centre=KerbsideProps.Centre30(p.position,forward,b.center);
                     bool round=p.kind==Kind.Hydrant||p.kind==Kind.Bollard||p.kind==Kind.Meter||p.kind==Kind.LitterBin||p.kind==Kind.Pumpkins||p.kind==Kind.HoseReel||p.kind==Kind.CornStalks;
                     var s=new Solid8Shape{circle=round,c=centre,axis=side,r=Mathf.Max(.08f,Mathf.Min(b.extents.x,b.extents.z)),hx=b.extents.x,hz=b.extents.z,
                         y0=y-.1f,y1=y+Mathf.Max(.55f,b.max.y),walk=.22f,source=Solid8Source.Prop,strength=strength,give=give,cell=key,element=(int)p.kind,
                         pose=Matrix4x4.TRS(Data.World(p.position,p.lift-.005f),Quaternion.LookRotation(new Vector3(forward.x,0,-forward.y),Vector3.up),Vector3.one)};
-                    if(strength>0&&w.broken.Contains(s.Key)){Solid8Unprop(kerb,key,p.position);i--;continue;}
+                    if(give!=0)stems.Add(centre);
+                    if(strength>0&&w.broken.Contains(s.Key)){
+                        if(give==0){Solid8Unprop(kerb,key,p.position);i--;}
+                        continue;
+                    }
                     w.Add(into,s);
                 }
             }
@@ -522,8 +530,9 @@ namespace Amherst
                 var post=tile.posts30[i];
                 stems.Add(post.map);
                 var s=new Solid8Shape{circle=true,c=post.map,r=post.radius,y0=post.foot.y-.4f,y1=post.foot.y+post.height,walk=.2f,
-                    source=Solid8Source.Pole,strength=Homecoming.Give30Strength,give=Homecoming.Give30Lamp,cell=key,element=i};
-                if(w.broken.Contains(s.Key)){tile.houses.RemoveAll(f=>(f.center-post.map).sqrMagnitude<.25f&&f.half.x<.6f&&f.half.y<.6f);continue;}
+                    source=Solid8Source.Pole,strength=post.held?0:Homecoming.Give30Strength,
+                    give=post.held?Homecoming.Give30None:Homecoming.Give30Lamp,cell=key,element=i};
+                if(w.broken.Contains(s.Key))continue;
                 w.Add(into,s);
             }
             // Buildings, cars and the other outlines the game already stops people with.
@@ -617,7 +626,7 @@ namespace Amherst
                 var kerb=host.kerbside;
                 if(kerb==null)return false;
                 mesh=kerb.field.Near(s.element);material=kerb.field.Look(s.element);   // its own paint, loose as standing
-                Solid8Unprop(kerb,s.cell,new Vector2(s.pose.m03,-s.pose.m23));
+                if(s.give==0)Solid8Unprop(kerb,s.cell,new Vector2(s.pose.m03,-s.pose.m23));
                 return true;
             }
             if(!active.TryGetValue(s.cell,out var block))return false;
@@ -635,11 +644,11 @@ namespace Amherst
                 return mesh!=null;
             }
             if(!block.elements.TryGetValue(s.element,out var poses))return false;
-            for(int i=0;i<poses.Count;i++){
+            for(int i=0;s.give==0&&i<poses.Count;i++){
                 if(poses[i].m03!=s.pose.m03||poses[i].m13!=s.pose.m13||poses[i].m23!=s.pose.m23)continue;
                 poses.RemoveAt(i);PropGone18(block,s.element,i);break;
             }
-            block.tile.houses.RemoveAll(f=>(f.center-s.c).sqrMagnitude<.09f&&f.half.x<.6f&&f.half.y<.6f);
+            if(s.give==0)block.tile.houses.RemoveAll(f=>(f.center-s.c).sqrMagnitude<.09f&&f.half.x<.6f&&f.half.y<.6f);
             if(s.element<0){mesh=s.element==-1?solids[1]:solids[0];material=s.element==-3?black:metal;}
             else{mesh=models[s.element];material=walls;}
             return true;
@@ -652,7 +661,10 @@ namespace Amherst
                 var child=root.GetChild(i);
                 if(child.name!="Road control")continue;
                 var p=child.position;
-                if((new Vector2(p.x,-p.z)-s.c).sqrMagnitude<.06f)child.SetParent(onto,true);
+                if((new Vector2(p.x,-p.z)-s.c).sqrMagnitude>=.06f)continue;
+                // Keep the original for a repair while this block is still loaded.
+                if(s.give!=0)Instantiate(child,onto,true);
+                else child.SetParent(onto,true);
             }
         }
     }

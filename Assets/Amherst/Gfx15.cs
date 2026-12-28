@@ -208,10 +208,11 @@ namespace Amherst
             if(gfx15Asset.scriptableRenderer is UniversalRenderer drawer)drawer.depthPrimingMode=DepthPrimingMode.Auto;
             RenderSettings.ambientIntensity=1;DynamicGI.UpdateEnvironment();
             bounceLight.volumeDistanceFallback.Override(true);
-            bounceLight.volumeSize.Override(256);bounceLight.volumeCascadeCount.Override(4);
-            // Unity's manual (surface-cache-gi/troubleshoot) on black patches while the camera moves fast: raise the defrag count. At the preset's 2 to 4, a
-            // drive through town left walls, kerbs and people black; at 16 they are lit.
-            bounceLight.lightTransportDefragCount.Override(16);
+            // Unity stores bounced light in at most 65536 places. A drive through woods at 30 pictures a second filled them all, and shaded trunks,
+            // grass and ground without a place went black for a moment. Unity's manual (urp/surface-cache-gi-troubleshoot) says: a lower resolution
+            // and a higher defrag count. The fifth cascade keeps the smallest cell at 1 m, as with 32 cells in four cascades.
+            bounceLight.volumeSize.Override(256);bounceLight.volumeResolution.Override(16);bounceLight.volumeCascadeCount.Override(o.gi==2?5:4);
+            bounceLight.lightTransportDefragCount.Override(32);
             gfx15Mirror.mode.Override(o.reflect==0?ScreenSpaceReflectionVolumeSettings.ReflectionMode.Disabled:
                 ScreenSpaceReflectionVolumeSettings.ReflectionMode.OpaquesAndTransparents);
             gfx15Mirror.maxRayLength.Override(o.reflect==2?90:60);

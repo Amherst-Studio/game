@@ -1,0 +1,13 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:VisualElement name="shade">
+        <ui:VisualElement name="store" class="card">
+            <ui:Label text="The gun counter" class="title" />
+            <ui:Label name="close-hint" class="hint" />
+            <ui:Label name="cash" />
+            <ui:Label name="said" />
+            <ui:VisualElement name="rows" />
+            <ui:Label name="note" />
+            <ui:Button name="close" text="CLOSE" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

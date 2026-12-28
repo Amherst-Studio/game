@@ -163,7 +163,6 @@ namespace Amherst
             if(!r.Ok||sky>3)return;
             Valley.RequestHour(hour,true);weather=sky;rain=wet;LightingPreset();
             Coop28HoldDays();
-            Tell("The clock and the sky are the host's: sleeping does not pass time for you.",9);
             if(!walking){speed=0;cruise=false;}
             var side=Direction(bearing+Mathf.PI*.5f)*(3f*Coop16Me);
             var at=new Vector2(x,y)+side;
@@ -239,6 +238,7 @@ namespace Amherst
                 }
                 if(f.rag!=null){
                     var hips=f.rag.doll.now[0];f.map=new Vector2(hips.x,-hips.z);f.pace=0;
+                    coop16FolkTracks[i].Sample(now,out _,out _);      // a blow says which moment it saw (Coop29ReportFolk)
                     continue;
                 }
                 f.state=(FolkState)s.state;f.act=(Doing)s.act;
@@ -328,7 +328,8 @@ namespace Amherst
             }
             for(int i=0;i<Street13OfficerCount;i++){
                 var o=street13Officers[i];
-                if(o.on&&(o.map-player).sqrMagnitude<=60*60&&Police30Line(o.map,player))coop29MenClear|=1<<i;
+                // As far as an officer can see at all (Police30.Looks judges the rest on the host).
+                if(o.on&&(o.map-player).sqrMagnitude<=Police30.Day*Police30.Day&&Police30Line(o.map,player))coop29MenClear|=1<<i;
             }
         }
         bool Coop29Clear(int seat,int kind,int number){
@@ -356,12 +357,16 @@ namespace Amherst
             var velocity=new Vector2(r.Fixed16(100),r.Fixed16(100));
             if(!Coop29Done(r,!coop16Client&&Coop29Post(code)))return;
             var g=coop16Guests[from];
-            if(!g.here||!g.heard||solid8==null||(g.flags&(F16Walking|F16Riding|F16Down|F16Indoors))!=0||
+            if(!g.here||!g.heard||(g.flags&(F16Walking|F16Riding|F16Down|F16Indoors))!=0||
                (g.map-map).sqrMagnitude>25*25||velocity.magnitude<Give30Speed-.01f||
                velocity.magnitude>Mathf.Abs(g.speed)+18||!Coop16MayPassOn(from,Coop29Channel.News))return;
             var s=Coop29Breakable(map,code&255);
-            // A distant driver's cell may not be streamed on the server.
-            if(s==null?solid8.cells.ContainsKey(WorldData.Cell(map)):s.give!=(code>>8))return;
+            // An old collider cell can outlive its block. Furniture streams in later still.
+            var cell=WorldData.Cell(map);
+            if(s!=null){
+                if(s.give!=(code>>8)||s.Key!=Key30(map,s.source))return;
+            }else if(solid8!=null&&solid8.cells.TryGetValue(cell,out var built)&&built.block==town.Solid8Block(cell)&&
+                ((code&255)!=(int)Solid8Source.Prop||built.props>0))return;
             Coop29PostHit(s?.c??map,code,velocity);
         }
         bool Coop29PostHit(Vector2 map,int code,Vector2 velocity){

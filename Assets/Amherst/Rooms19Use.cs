@@ -135,6 +135,8 @@ namespace Amherst
             var r=inside.room;
             var a=r.actions[index];
             if(a.verb=="ride"){Leave();return;}
+            // The gun counter: a screen of its own, and a clerk who may say no.
+            if(a.service=="guns"){CloseCard();Shops15Host.Store30Open(r.title);return;}
             int shop=ShopOf(r,a);
             if(shop>=0&&Shops15Host.Rooms19Open(shop,r.title,a.service=="looks")){CloseCard();return;}
             if(Card.Length>0){CloseCard();return;}
@@ -209,7 +211,7 @@ namespace Amherst
                 layer.Word(Card,left+20,top+42,520,th+4,17,milk,null,TextAnchor.UpperLeft,true);
             }
             if(!quiet&&Prompt.Length>0&&black<=0){
-                string key=offer==Offer.Closed?"":Pad16.Text("E");
+                string key=offer==Offer.Closed?"":Pad16.Text("{Use}");
                 float text=Hud.Measure(Prompt,17,true).x,keyWide=key.Length>0?Hud.Measure(key,17,true).x+22:0;
                 float wide=text+keyWide+36,left=w*.5f-wide*.5f,top=h-raised;
                 layer.Block(left,top,wide,38,0,shade);layer.Block(left,top,3,38,0,gold);

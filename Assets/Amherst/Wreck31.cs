@@ -60,7 +60,7 @@ namespace Amherst
             public Wreck31Car car;
             public Damage31 damage=new Damage31();
             public int cause=-1;
-            public bool outOfCar,warned,rolled,looseParked;
+            public bool outOfCar,warned,rolled,looseParked,stored;
             public float emit,alarm,missing;
             public BoxCollider solid;
         }
@@ -90,7 +90,7 @@ namespace Amherst
             if(wreck31.TryGetValue(key,out var r)){
                 wreck31.Remove(key);
                 if(coop16On)Wreck31RemoveNet(key);
-                r.car.key=to;r.looseParked=false;
+                r.car.key=to;r.looseParked=r.stored=false;
                 if(to>0){
                     var p=new Vector2(((to>>32)-5000000)*.01f,((int)to-5000000)*.01f);
                     r.car.at=data.World(p,0);
@@ -101,11 +101,12 @@ namespace Amherst
         }
         internal bool Wreck31Repair(){
             var d=Wreck31Current;
-            if(d!=null&&(d.Burning||d.exploded))return false;
-            if(coop16Client)Wreck31RequestRepair();
-            else Wreck31Forget(Wreck31Active);
-            knife20OwnFlat=0;Crash8Repair();return true;
+            if(d!=null&&!d.Repairable)return false;
+            if(coop16Client){Wreck31RequestRepair();return true;}
+            Wreck31Forget(Wreck31Active);
+            Wreck31Mend();return true;
         }
+        void Wreck31Mend(){knife20OwnFlat=0;Crash8Repair();}
         void Wreck31Load(Valley.Store store){
             for(int i=0;i<2;i++){
                 bool coupe=i==0;
@@ -141,7 +142,7 @@ namespace Amherst
             }
             for(int i=0;coop16On&&i<coop29SolidCount;i++){
                 ref var b=ref coop29Solids[i];
-                if(b.seat<0||b.size.x<1)continue;
+                if(b.seat<0||b.size.x<1||!coop16Guests[b.seat].heard)continue;
                 long k=b.size.y<1?Wreck31Own(b.seat):Wreck31Peer(b.seat);
                 wreck31Moving[k]=new Wreck31Car(k,b.at,b.turn,b.size.y<1?-1:coop16Guests[b.seat].type);
             }
@@ -232,7 +233,19 @@ namespace Amherst
                 float gap=Street13BoxGap(Move10Map(point),c.Map,c.Way,c.length,c.width);
                 if(gap<best){best=gap;other=c;}
             }
-            if(other.key!=0)Wreck31Hit(other,point,amount,seat);
+            if(other.key==0)return;
+            if(coop16On&&seat>0){
+                // A reported point alone is no evidence of contact with a second car.
+                if(Mathf.Abs(mine.at.y-other.at.y)>1.4f||mine.Way.sqrMagnitude<.9f||other.Way.sqrMagnitude<.9f)return;
+                float gap=BoxGap(mine.Map,mine.Way,mine.length,mine.width,other.Map,other.Way,other.length,other.width,out var axis);
+                float closing=Vector2.Dot(mine.Way,axis)*coop16Guests[seat].speed;
+                amount=Damage31.ContactEnergy(gap,closing,dv);
+                if(amount<=0)return;
+                var local=Quaternion.Inverse(other.turn)*(mine.at-other.at);
+                point=other.at+other.turn*new Vector3(Mathf.Clamp(local.x,-other.width*.5f,other.width*.5f),.7f,
+                    Mathf.Clamp(local.z,-other.length*.5f,other.length*.5f));
+            }
+            Wreck31Hit(other,point,amount,seat);
         }
         void Wreck31Shoot(Guns27Hit hit,int row,int seat){
             if(coop16Client||hit.kind!=3)return;

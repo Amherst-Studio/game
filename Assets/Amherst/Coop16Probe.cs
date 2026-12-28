@@ -245,6 +245,7 @@ namespace Amherst
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
             if(!string.IsNullOrEmpty(coop16OnlyIds)){
                 if(Coop16Plays("switch"))yield return Switch30GuestProbe();
+                if(Coop16Plays("action30"))yield return Action30Host();
                 yield return Coop16Stage(6);goto missions;
             }
             yield return Coop16Stage(1);
@@ -335,6 +336,7 @@ namespace Amherst
             if(Valley.Has("-coop28All")||Valley.Has("-coop28Extra")){yield return Coop28Run();yield break;}
             if(!string.IsNullOrEmpty(coop16OnlyIds)){
                 if(Coop16Plays("switch"))yield return Switch30GuestProbe();
+                if(Coop16Plays("action30"))yield return Action30Guest();
                 yield return Coop16Stage(6);goto missions;
             }
             yield return Coop16Stage(1);
@@ -806,7 +808,7 @@ namespace Amherst
                     if(!Missions13Offered(i))continue;
                     bool guest=at++%2==1;                 // counted over all, so a short run keeps its leader
                     if(!Coop16Plays(id))continue;
-                    yield return Coop28Play(id,guest);
+                    yield return Coop28Play(id,id=="change_job"||guest);
                 }
                 Debug.Log($"AMHERST coop28 finished {coop28Done} of {coop28Tried}");
             }
@@ -880,11 +882,28 @@ namespace Amherst
                 if(e.State==A13.State.Idle&&missions13Offer==at)yield return Missions13Press(Key.Digit1);
                 yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,15);
                 Coop16Check(coop16Waited,(guestLeads?"the guest":"the host")+" starts "+id,$"state {e.State} near {missions13Near} offer {missions13Offer} open {e.Open[at]}");
-                if(coop16Waited)yield return Coop28Steps(id);
+                if(coop16Waited){
+                    if(id=="change_job")StartCoroutine(Heist29Watch());
+                    yield return Coop28Steps(id);
+                }
             }else{
                 Coop28Aside();
                 yield return Coop16Until(()=>e.State!=A13.State.Idle&&e.Now.Index==at,900);   // the leader may have a long walk there
                 Coop16Check(coop16Waited,"sees "+id+" begin");
+                if(coop16Waited&&id=="change_job"){
+                    // Join the guest at the other post. Leave all driving and dialogue to the guest.
+                    yield return Coop16Until(()=>e.State!=A13.State.Running||e.Now.Steps[e.StepIndex].Id=="rock",900);
+                    if(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id=="rock"){
+                        var box=missions13Actors[e.Now.Steps[e.StepIndex].Looks.At];
+                        var gate=missions13Book.Places[missions13Book.FindPlace("over_gate")];
+                        yield return Missions13Travel(new Vector2(gate.X+5,gate.Y),true,3);
+                        if(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id=="rock")
+                            yield return Missions13WalkTo(box.at+new Vector2(0,-3),1);
+                        while(e.State==A13.State.Running&&e.Now.Steps[e.StepIndex].Id=="rock")
+                            yield return Missions13Act13();
+                        Missions13LetGo();
+                    }
+                }
                 if(coop16Waited)yield return Coop16Until(()=>e.State==A13.State.Idle||coop16PeerStage>coop28Stage,1600);
             }
             yield return Coop28Result(id,at);

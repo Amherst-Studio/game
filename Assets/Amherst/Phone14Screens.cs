@@ -243,8 +243,9 @@ namespace Amherst
             ref float roll=ref scroll14[(int)Screen14.Where];
             roll=Mathf.Lerp(roll,want,1-Mathf.Exp(-Time.unscaledDeltaTime*14));
             if(far14==null||Time.unscaledTime>farAt14+2){
-                far14??=new string[data.stops.Length+1];farAt14=Time.unscaledTime;
+                far14??=new string[data.stops.Length+2];farAt14=Time.unscaledTime;
                 for(int i=0;i<data.stops.Length;i++)far14[i]=DistanceText(Vector2.Distance(player,data.stops[i].position));
+                far14[data.stops.Length+1]=DistanceText(Vector2.Distance(player,Store30.Door));
                 far14[data.stops.Length]=target>=0?DistanceText(Vector2.Distance(player,Destination(target).position)):"";
             }
             Open14(0,70,SheetWide14,SheetHigh14-70-20);
@@ -256,12 +257,13 @@ namespace Amherst
                 Row14(i,y,42,f==i);
                 Block14(18,y+7,28,28,14,row==-1?Red14:row==0?AppColor14[2]:row==1?AppColor14[4]:new Color(.27f,.32f,.40f));
                 Mark14(row==1?Icons14.Wheel:row==-1?Icons14.Car:Icons14.Pin,24,y+13,16,Color.white);
-                string title=row==-1?"Let me out here":row==0?target<0?"No pin on the map":"The pin on my map":row==1?"Just drive around":data.stops[row-2].name;
-                string under=row==-1?"next good spot":row==0?target<0?"M opens the big map":Destination(target).name:row==1?"no plan, see the valley":data.stops[row-2].area;
+                bool store=row==data.stops.Length+2;
+                string title=row==-1?"Let me out here":row==0?target<0?"No pin on the map":"The pin on my map":row==1?"Just drive around":store?Store30.Title:data.stops[row-2].name;
+                string under=row==-1?"next good spot":row==0?target<0?Pad16Hints.Either("{Map} opens the big map","{OpenMap} opens the big map"):Destination(target).name:row==1?"no plan, see the valley":store?"Hampshire Mall, Hadley, 9 to 21":data.stops[row-2].area;
                 float room14=row>=2||row==0&&target>=0?SheetWide14-122:SheetWide14-70;
                 Word14(title,54,y+4,room14,19,12.5f,dull?Dim14:White14,true,ellipsis:true);
-                Word14(Pad16.Text(under),54,y+21,SheetWide14-122,16,10.5f,Dim14,ellipsis:true);
-                if(row>=2||row==0&&target>=0)Word14(far14[row>=2?row-2:data.stops.Length],SheetWide14-74,y,54,42,10.5f,Dim14,true,TextAnchor.MiddleRight);
+                Word14(dull?Pad16.Text(under):under,54,y+21,SheetWide14-122,16,10.5f,Dim14,ellipsis:true);
+                if(row>=2||row==0&&target>=0)Word14(far14[store?data.stops.Length+1:row>=2?row-2:data.stops.Length],SheetWide14-74,y,54,42,10.5f,Dim14,true,TextAnchor.MiddleRight);
             }
             I5bEndViewport();
         }
@@ -317,6 +319,8 @@ namespace Amherst
                 }
                 if(!roam14){var g=Put(track14.goal);Dot14(g,7,Color.white);Dot14(g,5,friend14.tint);}
             }
+            {var g=Put(Store30.Door);
+                if(g.x>0&&g.y>0&&g.x<SheetWide14&&g.y<high-Head){Dot14(g,6,Color.white);Dot14(g,4.6f,new Color(.12f,.42f,.3f));}}
             if(meetAt14!=null){var g=Put(meet14);Dot14(g,8,Color.white);Dot14(g,6,Red14);}
             for(int yard=0;yard<2;yard++){
                 if(!Factions28Known(yard))continue;
@@ -410,7 +414,7 @@ namespace Amherst
                 vehicle14??=new string[2];vehicleAt14=Time.unscaledTime;
                 for(int i=0;i<2;i++){
                     bool here=touring==(i==0);
-                    vehicle14[i]=!here?"in the garage, B swaps":walking?"parked "+DistanceText(Vector2.Distance(player,parked))+" away":"you are in it";
+                    vehicle14[i]=!here?Pad16Hints.Either("in the garage, {SwapCar} swaps","garaged, {Wheel}: Swap car"):walking?"parked "+DistanceText(Vector2.Distance(player,parked))+" away":"you are in it";
                 }
             }
             int f=focus14[(int)Screen14.Vehicles];
@@ -420,7 +424,7 @@ namespace Amherst
                 Block14(20,y+10,38,38,10,touring==(i==0)?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
                 Mark14(Icons14.Car,28,y+18,22,Color.white);
                 Word14(i==0?"Touring coupe":"Valley GT",68,y+10,150,20,14,White14,true);
-                Word14(vehicle14[i],68,y+29,150,18,11.5f,Dim14);
+                Word14(Pad16.Text(vehicle14[i]),68,y+29,162,18,11.5f,Dim14);
             }
         }
         // A message while the phone is in the pocket.
@@ -436,7 +440,7 @@ namespace Amherst
                 i4Layer.Word(f.initials,x+12,y+12,38,38,15,White14,"heavy",TextAnchor.MiddleCenter);
             }
             i4Layer.Word(f.nickname,x+60,y+7,170,18,13,White14,"heavy");
-            i4Layer.Word(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
+            i4Layer.Word(Pad16.Text(Pad16Hints.Either("{Phone} phone","{Raise} phone")),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
             i4Layer.Word(banner14.text,x+60,y+23,w-74,35,12.5f,White14,null,TextAnchor.UpperLeft,true);
         }
     }

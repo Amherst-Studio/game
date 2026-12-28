@@ -142,6 +142,7 @@ namespace Amherst
                 int slot=Guns27Person(player+guns27Along*1.1f,false);var f=folks[slot];
                 yield return Guns27Wait(.3f);
                 yield return Fight30Punch();
+                yield return Guns27Wait(.45f);
                 yield return Fight30Settle(()=>f.rag);
                 Fight30Check(f.rag!=null,"one punch floors a passer-by",$"rag={f.rag!=null} hurt={f.guns27Hurt:F0}");
                 int afterFall=street13Serial,stomps=0;float worst=0;bool hinted=false,added=true;
@@ -158,7 +159,7 @@ namespace Amherst
                 }
                 Fight30Check(Guns27Dead(f)&&stomps==3&&added,"three stomps finish them, 34 each",$"stomps={stomps} hurt={f.guns27Hurt:F0} dead={Guns27Dead(f)}");
                 Fight30Check(f.street13LootId==f.id&&street13Serial==afterFall,"one payment for fall and death",$"serial={afterFall}>{street13Serial}");
-                Fight30Check(worst<.06f,"the sole is on the body",$"widest gap={worst:F3} m");
+                Fight30Check(stomps>0&&worst<.06f,"the sole is on the body",$"widest gap={worst:F3} m");
                 Fight30Check(hinted&&!string.IsNullOrEmpty(fight30HintText),"the hint",$"'{fight30HintText}'");
             }
             // ---- 3. walking off breaks it off
@@ -230,7 +231,7 @@ namespace Amherst
                 yield return Guns27Wait(2);
                 bool stayed=f.guns27Hurt==40;
                 fight30Away[slot]=Fight30Heals-.5f;
-                var home=player;player=lastPose=home-guns27Along*50;
+                var home=player;player=lastPose=home-guns27Along*34;       // 42 m: out of healing reach, the crowd keeps them
                 yield return Guns27Wait(2.5f);
                 Fight30Check(stayed&&f.alive&&f.guns27Hurt==0,"a wound stays near, and is gone after two minutes away",$"stayed={stayed} alive={f.alive} hurt={f.guns27Hurt:F0}");
                 player=lastPose=home;

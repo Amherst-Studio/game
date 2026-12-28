@@ -71,8 +71,20 @@ namespace Amherst
             float jogged=(game.Pad16Player-mark).magnitude;
             yield return Pad16WaitSec(.25f);
             mark=game.Pad16Player;
-            yield return Pad16HoldStick(new Vector2(0,1),Vector2.zero,0,0,1.6f,south:true);
+            yield return Pad16HoldStick(new Vector2(0,1),Vector2.zero,0,0,1.6f,ls:true);
             float ran=(game.Pad16Player-mark).magnitude;
+            yield return Pad16WaitSec(.25f);
+            mark=game.Pad16Player;
+            yield return Pad16HoldStick(new Vector2(0,1),Vector2.zero,0,0,.1f,ls:true);
+            yield return Pad16HoldStick(new Vector2(0,1),Vector2.zero,0,0,1.5f);
+            float clicked=(game.Pad16Player-mark).magnitude;
+            Pad16Line(clicked>jogged+.35f,"one click keeps running",clicked,jogged);
+            yield return Pad16WaitSec(.25f);
+            Pad16Line(!PadHeld(Key.LeftShift),"letting the stick go ends the run",0,0);
+            int hops=game.Pad16Jumps;
+            yield return Pad16Tap(south:true);
+            yield return Pad16WaitSec(.9f);
+            Pad16Line(game.Pad16Jumps==hops+1,"A jumps",game.Pad16Jumps,hops);
             Pad16Line(walked>.6f&&jogged>walked+.35f&&ran>jogged+.35f,"analog walk jog run",walked,jogged);
             Pad16Line(ran>jogged+.35f,"run beats jog",ran,jogged);
 
@@ -901,12 +913,11 @@ namespace Amherst
         }
 
         void Pad16Prompts(){
-            string walk=Pad16.Text("Y   CAR     N   SWITCH     TAB   INSPECT     M   MAP");
-            string car=Pad16.Text("N   SWITCH      B   CAR      K   PAINT");
-            bool ok=walk.Contains("LB + stick: SWITCH, INSPECT")&&car=="LB + stick: SWITCH, CAR, PAINT"
-                &&Pad16.Text("X     Request crossing").StartsWith("LB + stick",System.StringComparison.Ordinal)
-                &&Pad16.Text("G   TAKE OVER")=="LB + stick: TAKE OVER";
-            if(!ok)Debug.Log("AMHERST pad probe: prompts '"+walk+"' '"+car+"'");
+            // The wheel is worked with the picture of LB, a plus and the picture of the stick that aims it.
+            string wheel=PadGlyph.Path("<Gamepad>/leftShoulder")+" + "+PadGlyph.Path(pad16Southpaw?"<Gamepad>/leftStick":"<Gamepad>/rightStick");
+            string shown=Pad16.Text(Pad16Hints.Either("{Traveler} SWITCH","{Wheel} + {Look}: SWITCH"));
+            bool ok=shown==wheel+": SWITCH"&&Pad16.Text("{Board} CAR")==PadGlyph.Path("<Gamepad>/buttonNorth")+" CAR";
+            if(!ok)Debug.Log("AMHERST pad probe: a wheel hint does not show the pictures");
             Pad16Line(ok,"wheel hints say what to do",ok?1:0,1);
         }
 

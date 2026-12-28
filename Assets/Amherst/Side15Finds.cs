@@ -12,7 +12,6 @@ namespace Amherst
         readonly Vector2[] side15FindAt=new Vector2[Side15FindCount];
         readonly float[] side15FindLift=new float[Side15FindCount];
         readonly byte[] side15FindSet=new byte[Side15FindCount];
-        readonly byte[] side15FindKind=new byte[Side15FindCount];
         bool side15FindsReady;
         float side15FindSpin;
         int side15FindNear=-1;
@@ -25,7 +24,6 @@ namespace Amherst
             var data=game.TownData;
             for(int i=0;i<Side15FindCount;i++){
                 side15FindSet[i]=(byte)(i/8);
-                side15FindKind[i]=(byte)(i%3);
                 side15FindLift[i]=1.1f;
                 side15FindAt[i]=new Vector2(i*17,-i*13);
             }
@@ -223,18 +221,54 @@ namespace Amherst
             }
         }
 
+        readonly Mesh[,] finds32=new Mesh[5,2];
+
+        void LoadFinds32(){
+            if(Valley.Headless)return;
+            const string folder="Props32Races/";
+            var source=Resources.Load<Material>(folder+"Finds");
+            side15Glow=Valley.NewMaterial("LitEmissive");
+            if(!source||!side15Glow){
+                Debug.LogError("Missing hidden find material");
+                return;
+            }
+            side15Glow.CopyPropertiesFromMaterial(source);
+            LitGlow.Set(side15Glow,new Color(1,.69f,.32f)*1950);
+            string[] names={"Lunchbox","Vane","Decoy","Handbell","Spyglass"};
+            for(int i=0;i<names.Length;i++){
+                string name=names[i];
+                foreach(var mesh in Resources.LoadAll<Mesh>(folder+name)){
+                    if(mesh.name==name+"_LOD0")finds32[i,0]=mesh;
+                    if(mesh.name==name+"_LOD1")finds32[i,1]=mesh;
+                }
+                if(!finds32[i,0]||!finds32[i,1])Debug.LogError("Missing find "+name);
+            }
+        }
+
+        void DrawFind32(int set,Vector3 at,Quaternion turn,bool far){
+            var mesh=finds32[set,far?1:0];
+            if(!mesh||!side15Glow)return;
+            // The authored origin is the foot. Spin about the pickup center as before.
+            Side15Put(mesh,side15Glow,Matrix4x4.TRS(at-turn*mesh.bounds.center,turn,Vector3.one));
+        }
+
         void Side15DrawFinds(){
             if(!side15FindsReady||side15Game==null||side15Game.TownData==null)return;
             var data=side15Game.TownData;
             var me=Valley.PlayerMap;
+#if AMHERST_TESTS
+            if(find32Preview>=0){
+                DrawFind32(find32Preview,Find32PreviewPoint(),Quaternion.Euler(0,155,0),false);
+                return;
+            }
+#endif
             for(int i=0;i<Side15FindCount;i++){
                 if(side15FindBit[i]!=0)continue;
                 if((side15FindAt[i]-me).sqrMagnitude>90*90)continue;
                 var at=data.World(side15FindAt[i],side15FindLift[i]+Mathf.Sin(Valley.Time*2.2f+i)*.08f);
                 if(!Valley.Visible(at,2))continue;
                 var rot=Quaternion.Euler(18,side15FindSpin+i*17,12);
-                Mesh mesh=side15FindKind[i]==0?side15Cube:side15FindKind[i]==1?side15Ball:side15Spike;
-                Side15Put(mesh,side15Glow,Matrix4x4.TRS(at,rot,Vector3.one*(side15FindKind[i]==1?.55f:.7f)));
+                DrawFind32(side15FindSet[i],at,rot,(side15FindAt[i]-me).sqrMagnitude>16*16);
             }
         }
     }

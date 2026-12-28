@@ -306,6 +306,7 @@ namespace Amherst
             public MeshCollider contact;
             public readonly Dictionary<int,List<Matrix4x4>> elements=new Dictionary<int,List<Matrix4x4>>();
             internal Dictionary<int,Solid18.Part> solid18;   // the kinds that stand as objects (issue 118)
+            internal List<(long key,WorldData.Footprint shape)> footings30;
             internal Solid18.Part wayside18;                 // poles, lamps and wires (Wayside.cs)
             // Allocated only on tiles carrying explicit parked paint.
             public List<(int type,Matrix4x4 pose,int paint)> fixedCars;
@@ -430,6 +431,7 @@ namespace Amherst
             public int[] order;
             public List<int>[] groups;
             public int groupCount,vertexCount;
+            public int cut;   // points of triangles taken out of the groups (lamp posts), so no longer drawn
             public List<Vector3> walks;
         }
         // The world-to-Unity Z reflection changes winding from 012 to 021.
@@ -923,6 +925,7 @@ namespace Amherst
                 if(!present)tile.houses.RemoveAt(i);
             }
             IndexCollisions(block);
+            if(host)foreach(var g in host.gone30)if(g.cell==tile.cell)Footings30(block,g,false);
             if(Valley.Headless){
                 ReturnPacket(tile);
                 AttachHooks(block);

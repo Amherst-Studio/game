@@ -29,7 +29,8 @@ namespace Amherst {
                         point[at]=b.vertices[i];normal[at]=b.normals[i];place[at]=b.uv[i];indices[j]=at++;
                     }
                 }
-                if(at!=n)throw new InvalidOperationException("Incomplete street mesh");
+                if(at!=n-b.cut)throw new InvalidOperationException("Incomplete street mesh");
+                b.vertexCount=n=at;b.cut=0;
                 Array.Copy(point,b.vertices,n);Array.Copy(normal,b.normals,n);Array.Copy(place,b.uv,n);
             }
             int[] large;
@@ -38,7 +39,7 @@ namespace Amherst {
             public void Warm(int capacity){large=new int[capacity];}
             public void Collect(SurfaceBuffers b){
                 int n=b.vertexCount;
-                Sort(b,n);
+                Sort(b,n);n=b.vertexCount;
                 bool wide=n>ushort.MaxValue;
                 if(wide){
                     if(large==null||large.Length<n)large=new int[b.vertices.Length];

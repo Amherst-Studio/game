@@ -105,6 +105,7 @@ namespace Amherst
             public CastRig rig;public int rigPerson=-1;
             public Bike29Model Bike29Cycle;
             public float Bike29Spin;
+            public Swim30Peer swim30;
             public int Bike29PoseFailures;
             public bool Bike29Rang;
             public Transform shell,bike;public bool shellCoupe;public int shellFinish=-1;public Material coat;
@@ -249,6 +250,14 @@ namespace Amherst
             var g=coop16Guests[id];
             // Overtaken on the way: nothing of it counts. (Far older means a new clock in the slot.)
             if(g.heard&&!Coop16Newer(stamp,g.stamp)&&((g.stamp-stamp)&0x7fffffff)<5000)return;
+            // A claimed mission car would move the actor and redirect damage to it.
+            if(Coop29Host&&loan>=0&&loan!=g.loan){
+                if(missions13?.Now==null||loan>=missions13.CastCount||Coop16LoanHolder(loan)>=0)return;
+                var actor=missions13Actors[loan];
+                if(actor.model=="bicycle"){
+                    if((flags&F16Triumph)==0||type!=Bike29Type)return;
+                }else if(!Missions13Borrowable(loan)||(map-actor.at).sqrMagnitude>8*8)return;
+            }
             // Only an accepted driver-to-foot transition beside the car can sound its door.
             if(g.heard&&g.pose.pose!=Lake27BoatPose&&(g.flags&(F16Walking|F16Triumph|F16Riding))==0&&(flags&(F16Walking|F16Riding))==F16Walking
                 &&(map-g.map).sqrMagnitude<25)townAudio?.CarDoor23(g.at,PeerVehicle23(g),0,1.2f);
@@ -485,6 +494,7 @@ namespace Amherst
                 if(running<1)rig.walk.Apply(g.stride,(drive-running)/(1-running));
                 rig.run.Apply(g.stride,running);
             }
+            Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,g.map,at,facing,(g.flags&F16Down)==0,dt);     // poses over the walk when in the water
             if((g.flags&F16Down)!=0){
                 Shelter28Guest(g,null);
                 g.coop29Fall=Rag10Start(rig,rig.person.female?1:0,turn*Vector3.forward*g.speed,default,default);
@@ -524,7 +534,7 @@ namespace Amherst
             coop29OnBoat=coop16Guests[found].pose.pose==Lake27BoatPose;
             if(coop29OnBoat)Lake27Hold(true);
             Swim21Reset();coop16Seat=found;speed=pace=runWeight=0;cruise=false;move10Live=false;
-            Tell("Riding with "+coop16Guests[found].name+"    /    F to get out");
+            Tell(Pad16Hints.Either("    /    {EnterExit} to get out","    /    {Board} to get out"),literal:"Riding with "+coop16Guests[found].name);
             return true;
         }
         bool coop29OnBoat;

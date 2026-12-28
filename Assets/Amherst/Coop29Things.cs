@@ -18,6 +18,8 @@ namespace Amherst
         readonly List<Gone30> coop29PrivatePosts=new();
         readonly HashSet<long> coop29PrivateBreaks=new HashSet<long>();
         readonly Coop29Item[] coop29Loans=new Coop29Item[Net16Session.MaxPeers];
+        // Only a newly created garage car accepts one save from its owner.
+        readonly Coop29Item[] coop29Imports=new Coop29Item[Net16Session.MaxPeers];
         readonly Coop29Item[] coop29Picks=new Coop29Item[Net16Session.MaxPeers];
         readonly int[] coop29HeldCar=new int[Net16Session.MaxPeers];
         static Vector2 Coop29At(in Coop29Item t)=>new Vector2(t.x,t.y);
@@ -178,7 +180,10 @@ namespace Amherst
             // A reconnect retains the same garage. Reusing a seat for someone else
             // leaves the old cars in the session, without making their parts saleable.
             uint who=coop16.Peers[seat].who;
-            if(who==0||coop29GarageOwners[seat]!=who)Coop29DetachGarage(seat);
+            if(who==0||coop29GarageOwners[seat]!=who){
+                Coop29DetachGarage(seat);
+                Wreck31ReleaseSeat(seat);
+            }
             coop29GarageOwners[seat]=who;
             int first=0;
             do{
@@ -199,8 +204,9 @@ namespace Amherst
         }
         partial void Coop29SeenGone(int seat){
             var g=coop16Guests[seat];
-            if(coop29HeldCar[seat]!=0&&g.heard){
-                Coop29ThingAdd(1,g.map,.012f,g.heading,coop29HeldCar[seat]-1,coop29Loans[seat].build,coop29Loans[seat].garage);
+            coop29Imports[seat]=default;
+            if(coop29HeldCar[seat]!=0&&g.heard&&Coop29Find(0,g.map)<0&&
+               Coop29ThingAdd(1,g.map,.012f,g.heading,coop29HeldCar[seat]-1,coop29Loans[seat].build,coop29Loans[seat].garage)!=0){
                 Wreck31Move(Wreck31Taken(seat),Wreck31Park(g.map));
             }
             Wreck31Reuse(Wreck31Taken(seat));Wreck31Reuse(Wreck31Phone(seat));
@@ -320,6 +326,9 @@ namespace Amherst
             if(q.kind==(q.sub==Coop29TakeCar?1:2)){
                 int i=Coop29Index(q.value);
                 if(i<0||!Coop29Car(coop29Things[i])||Coop16CarKey(Coop29At(coop29Things[i]))!=Coop16CarKey(at))return false;
+                // The grant and its saved damage are one round trip apart.
+                int owner=coop29Things[i].garage>>13;
+                if(owner>0&&owner<coop29Imports.Length&&coop29Imports[owner].number==q.value)return false;
                 car=coop29Things[i];paint=car.data;Coop29ThingGone(q.value);return true;
             }
             if(q.kind==4){
@@ -356,7 +365,7 @@ namespace Amherst
                 coop29Picks[seat]=t;value=t.data;Coop29ThingGone(t.number);yes=true;return;
             }
             if(q.sub==Coop29Tyre||q.sub==Coop29Break){
-                if(distance>(q.sub==Coop29Tyre?130*130:25*25))return;
+                if(distance>(q.sub==Coop29Tyre?5*5:25*25))return;
                 if(q.sub==Coop29Break){
                     var shape=Coop29Breakable(at,q.value);
                     if(shape==null)Coop29RemoteBin(q,at,distance,ref yes);
@@ -385,6 +394,7 @@ namespace Amherst
             // A garage id is a session seat and a one-based local index. Only its owner
             // can change a build. A car in use has no standing number and cannot be sold.
             if(q.sub==Coop29LeaveCar&&(q.kind==3||q.kind==6)){
+                coop29Imports[seat]=default;
                 int garage=q.value&65535,build=(q.value>>16)&32767;
                 if((garage>>13)!=seat||(garage&8191)==0||(uint)build>=Coop29Item.BuildCount)return;
                 int existing=-1;
@@ -393,20 +403,25 @@ namespace Amherst
                 if(q.kind==3){
                     int paint=Coop29Paint(q.index&15,q.index>>4&15);
                     if(!Coop29Fleet(paint)||((q.index>>4)&15)>=12)return;
+                    if(q.value<0&&(coop29Loans[seat].kind!=0||(g.heard||coop29HeldCar[seat]!=0)&&coop29HeldCar[seat]!=paint+1))return;
                     if(existing>=0){
                         var saved=coop29Things[existing];
                         if(saved.data!=paint)return;
                         if(q.value>=0){yes=true;return;}
-                        if(coop29Loans[seat].kind!=0||coop29HeldCar[seat]!=0&&coop29HeldCar[seat]!=paint+1)return;
+                        // The offer can name an old parking spot now occupied by another car.
+                        at=Coop29At(saved);
+                        Wreck31Move(Wreck31Park(at),Wreck31Taken(seat));
                         Coop29ThingGone(saved.number);
                     }
                     if(q.value<0){ // joining at the wheel of a kept car
-                        if(coop29Loans[seat].kind!=0||coop29HeldCar[seat]!=0&&coop29HeldCar[seat]!=paint+1)return;
                         coop29Loans[seat]=new Coop29Item{kind=1,data=paint,x=at.x,y=at.y,build=build,garage=garage};
+                        if(existing<0)coop29Imports[seat]=coop29Loans[seat];
                         coop29HeldCar[seat]=paint+1;yes=true;return;
                     }
-                    if(Coop29Find(0,at)>=0)return;
-                    yes=Coop29ThingAdd(1,at,.012f,Coop29CarYaw(q.index),paint,build,garage)!=0;
+                    if(Coop29StandingAt(at,out _))return;
+                    int number=Coop29ThingAdd(1,at,.012f,Coop29CarYaw(q.index),paint,build,garage);
+                    yes=number!=0;
+                    if(yes)coop29Imports[seat]=coop29Things[Coop29Index(number)];
                 }else{
                     int j=Coop29Index(q.index);
                     if(j<0||!Coop29Car(coop29Things[j])||existing>=0&&existing!=j)return;
@@ -423,7 +438,7 @@ namespace Amherst
                 if(carData<0&&seat==Coop16Me)carData=q.value&65535;
                 if(carData<0||carData!=(q.value&65535))return;
                 float lift=(q.value>>16)*.01f;
-                if(distance>225&&(Coop29At(coop29Loans[seat])-at).sqrMagnitude>1){
+                if(distance>225&&(Coop29At(coop29Loans[seat])-at).sqrMagnitude>1&&!Coop29LoanSpot(at)){
                     // The reliable exit can overtake the first pose after a grid move.
                     // Only surrender an existing grant, at the host's known position.
                     if(coop29HeldCar[seat]==0)return;
