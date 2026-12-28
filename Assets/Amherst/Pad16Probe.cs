@@ -705,23 +705,39 @@ namespace Amherst
         }
 
         // What the button or field with the focus says, in whichever menu is open.
+        static UnityEngine.UIElements.TextElement Pad16Focus60{
+            get{
+                foreach(var document in FindObjectsByType<UnityEngine.UIElements.UIDocument>(FindObjectsInactive.Exclude))
+                    if(document.rootVisualElement?.panel?.focusController.focusedElement is UnityEngine.UIElements.TextElement focused)return focused;
+                return null;
+            }
+        }
         static string Pad16Focused{
             get{
-                foreach(var document in FindObjectsByType<UnityEngine.UIElements.UIDocument>(FindObjectsInactive.Exclude)){
-                    if(document.rootVisualElement?.panel?.focusController.focusedElement is UnityEngine.UIElements.TextElement focused)
-                        return string.IsNullOrEmpty(focused.text)?focused.name:focused.text;
-                }
-                return "";
+                var focused=Pad16Focus60;
+                return focused==null?"":string.IsNullOrEmpty(focused.text)?focused.name:focused.text;
             }
         }
         // Steps the focus about until it stands on the named button.
         IEnumerator Pad16Seek(string name){
-            int[] dx={0,1,0,-1,0},dy={-1,0,1,0,-1};
-            for(int leg=0;leg<5;leg++)for(int i=0;i<9;i++){
+            // To the top, then row by row: each to its right end and its left end.
+            bool top=false;
+            for(int leg=0,steps=0;steps<150;steps++){
+                var from=Pad16Focus60;
                 if(Pad16Focused.StartsWith(name,System.StringComparison.OrdinalIgnoreCase))yield break;
-                yield return Pad16Dpad(dx[leg],dy[leg]);
+                if(!top)yield return Pad16Dpad(0,1);
+                else if(leg==0)yield return Pad16Dpad(1,0);
+                else if(leg==1)yield return Pad16Dpad(-1,0);
+                else yield return Pad16Dpad(0,-1);
                 yield return Pad16WaitSec(.05f);
+                bool moved=Pad16Focus60!=from;
+                if(!top)top=!moved;
+                else if(leg==2){
+                    if(!moved)break;
+                    leg=0;
+                }else if(!moved)leg++;
             }
+            Pad16Line(false,"the pad reaches "+name,0,1);
         }
 
         IEnumerator Pad16Doors(Homecoming game){
@@ -759,7 +775,7 @@ namespace Amherst
             shops.Pad16OpenAt(garage);
             yield return Pad16WaitSec(.3f);
             int paint=shops.Pad16PaintNow;
-            yield return Pad16Seek("paint "+((paint+1)%8));
+            yield return Pad16Seek("paint-"+((paint+1)%8));
             yield return Pad16Tap(south:true);
             yield return Pad16WaitSec(.2f);
             Pad16Line(shops.Pad16PaintNow!=paint,"a paint swatch answers to A",shops.Pad16PaintNow,paint);
