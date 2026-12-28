@@ -461,7 +461,7 @@ namespace Amherst
                         if(!Coop29Seat(seat)||key>5||how>2)r.Ok=false;break;
                     case 4:
                         reward=r.I32();
-                        if(reward< -(int)Events16Host.Prize.Crate5||reward==0||reward>60)r.Ok=false;
+                        if(reward< -(int)Events16Host.Prize.Crate5||reward==0||reward>5000)r.Ok=false;
                         break;
                     case 5:break;
                     case 6:for(int i=0;i<6;i++){field[i].x=r.I16();field[i].y=r.I16();field[i].yaw=Coop29Angle(r);}break;

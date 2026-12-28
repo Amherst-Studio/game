@@ -76,7 +76,7 @@ namespace Amherst
             else if(only=="mugger")yield return ProbeMuggerAndKnife(game,host,Line);
             else{
             // Static & data checks.
-            Line(Events16Host.Events20KindCount==10&&Events16Host.Events20TotalKinds==20,"ten new kinds",Events16Host.Events20KindCount+" "+Events16Host.Events20TotalKinds);
+            Line(Events16Host.Events20KindCount==10&&Events16Host.Events20TotalKinds==20+Events16Host.Quest84Count,"ten new kinds",Events16Host.Events20KindCount+" "+Events16Host.Events20TotalKinds);
             Line(Events16Host.Events20Causes.Length>=8,"at least eight protest causes",Events16Host.Events20Causes.Length+" 8");
             bool causesOk=true;
             foreach(var c in Events16Host.Events20Causes){
@@ -88,7 +88,7 @@ namespace Amherst
 
             // 1-hour repeat cooldown check.
             host.Events20MarkPlayed(Events16Host.Events20Dent);
-            Line(host.Events20TooSoon(Events16Host.Events20Dent),"repeat blocked within an hour","1 1");
+            Line(host.Events20TooSoon(Events16Host.Events20Dent),"repeat blocked during the wait","1 1");
             host.Events20ResetHistory();
 
             // Mesh outward checks.

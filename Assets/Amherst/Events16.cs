@@ -243,6 +243,7 @@ namespace Amherst
             rig.root.transform.SetPositionAndRotation(world,turn);
             if(down||rig.tilt48!=0){((CastRig)rig.held).steps48.Clear48();rig.wave31=0;return;}
             Events16CastPose(rig,speed,dt);
+            Pose84((CastRig)rig.held,folk,dt);
             if(wave)Wave31((CastRig)rig.held,rig.wave31+=dt);
             else if(rig.wave31>0&&rig.wave31<1.55f)Wave31((CastRig)rig.held,rig.wave31+=dt);
             else rig.wave31=0;
@@ -341,7 +342,7 @@ namespace Amherst
         internal struct Events16Folk
         {
             public bool on,aboard,down;
-            public byte role;
+            public byte role,act84;                 // act84: what a quest person does, 0 to 31, seen by friends too
             public Vector2 at,goal;
             public float face,pace,wait,travel;
             public Color tint;
@@ -671,6 +672,12 @@ namespace Amherst
             }
             if(Stopwatch.GetTimestamp()>=until)return null;
             if(q.stage==2){
+                if(Quest84Of(kind) is Quest84 quest&&quest.Place(g,out var fixed84,out float turn84)){
+                    q.at=fixed84;q.face=turn84;
+                    float away=(q.at-q.here).sqrMagnitude;
+                    if(away<45*45||away>240*240)return false;
+                    q.stage=3;return null;
+                }
                 if(kind==Events20Protest){
                     var protest=ProtestSpot49(g,ref q,until);
                     if(protest!=true)return protest;
@@ -809,7 +816,8 @@ namespace Amherst
             if(!valid.HasValue)return true;
             bool driving=resume50>0&&!game.Events16Walking;
             var offset=events16At-game.Events16Player;
-            bool passed=resume50>0&&Vector2.Dot(offset,WorldData.Direction(game.SceneHeading42))*(game.Events16Speed<0?-1:1)<=0;
+            bool fixed84=Quest84Of(events16Kind)?.Place(game,out _,out _)??false;
+            bool passed=resume50>0&&!fixed84&&Vector2.Dot(offset,WorldData.Direction(game.SceneHeading42))*(game.Events16Speed<0?-1:1)<=0;
             bool shortLead=driving&&Mathf.Abs(game.Events16Speed)>=20&&offset.sqrMagnitude<164*164;
             if(!valid.Value||passed||shortLead||!game.Events16Resident(events16At)||
                 (game.Events16Player-events16At).sqrMagnitude>240*240){
@@ -1005,7 +1013,7 @@ namespace Amherst
         }
         bool Coop29BeginLocal(Homecoming game,int kind,Vector2 at,float face,bool force,int number,int resume=0){
             if(!force&&number!=0&&(!Unseen42(game,at,kind==Events20Mugger)||!Foot42(game,at)
-                ||kind!=Events20Mugger&&Vector2.Dot(at-game.Events16Player,WorldData.Direction(game.SceneHeading42))
+                ||kind!=Events20Mugger&&!(Quest84Of(kind)?.Place(game,out _,out _)??false)&&Vector2.Dot(at-game.Events16Player,WorldData.Direction(game.SceneHeading42))
                     *(game.Events16Speed<0?-1:1)<=0)){
                 game.Coop29ReleaseScene(number);return false;
             }
@@ -1208,6 +1216,8 @@ namespace Amherst
                 if(joined42&&coop29Number!=0&&events16Game!=null)events16Game.SceneJoined42(coop29Number);
                 Scene31?.Invoke(events16Kind,origin42,2);
             }
+            // The wait counts from the end, whatever ended it.
+            if(announced42&&!forced84&&coop29Mirror<0&&events16Kind>=0&&events16Kind!=Events20Mugger)events20LastAt[events16Kind]=Valley.Time;
             announced42=joined42=near42=false;attempt42=0;idle42=0;
             int number=coop29Number;
             coop29Number=0;coop29Mirror=-1;coop29Line=null;
@@ -1334,8 +1344,9 @@ namespace Amherst
                 int i=events16CastFolk[n];
                 var f=events16Folk[i];
                 int hash=i*17+f.role*31+events16Kind*13;
+                int body84=Now84?.Body(events16Game,i,f.role)??-1;
                 bool woman=f.role==0||f.role==3||f.role==10||f.role==11||f.role==13?(hash&1)==0:f.role==5||f.role==16;
-                int body=f.role==Events20RoleMugger?events16Game.Mugger20Body():events16Game.Events16Body(hash,woman);
+                int body=body84>=0?body84:f.role==Events20RoleMugger?events16Game.Mugger20Body():events16Game.Events16Body(hash,woman);
                 Color tint=Color.Lerp(Color.white,f.tint*1.85f,.72f);
                 events16Game.Events16CastShow(i,body,tint,f.at,f.face,f.pace,f.down,dt,
                     i==0&&!events16Joined&&events16Kind!=Events20Mugger&&events16Kind!=Events20Protest&&events16Kind!=Events20Proposal);
@@ -1686,11 +1697,13 @@ namespace Amherst
 
         void Events16Save(){
             if(!events16Ready)return;
+            Save84();
             Homecoming.U4Save.Set(Events16SaveKey,events16Rep.ToString(CultureInfo.InvariantCulture));
             Homecoming.U4Save.Flush();
         }
         void Events16Load(){
             Mugger20LoadOwed();
+            Load84();
             if(Homecoming.U4Save.Get(Events16SaveKey)==null)return;
             int.TryParse(Homecoming.U4Save.Get(Events16SaveKey),NumberStyles.Integer,CultureInfo.InvariantCulture,out events16Rep);
             events16Rep=Mathf.Clamp(events16Rep,-100,100);
