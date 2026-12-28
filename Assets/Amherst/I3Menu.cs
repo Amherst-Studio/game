@@ -18,7 +18,8 @@ namespace Amherst
         bool missing;
         Label hint;
         string hintText;
-        int stamp;
+        int stamp,opened57,padFrame57;
+        NavigationSubmitEvent submit57;
         internal VisualElement Root { get; private set; }
         internal Action Refresh;
 
@@ -50,10 +51,83 @@ namespace Amherst
             document.gameObject.SetActive(true);
             Root=document.rootVisualElement;
             Root.styleSheets.Add(styles);
+            opened57=Time.frameCount;
+            Root.RegisterCallback<NavigationSubmitEvent>(Submit57,TrickleDown.TrickleDown);
+            Root.RegisterCallback<NavigationMoveEvent>(Move57,TrickleDown.TrickleDown);
             hint=Root.Q<Label>("close-hint");
             hintText=prompt??Pad16Hints.Either("{Pause} CLOSE","{Close} CLOSE");
             stamp=-1;
             return true;
+        }
+
+        // The rebound command owns South. Do not let the panel buy a second time.
+        void Submit57(NavigationSubmitEvent ev)
+        {
+            if(Pad16.UsingPad&&Pad16.OverMenu&&ev!=submit57)
+                ev.StopImmediatePropagation();
+        }
+
+        void Pad57()
+        {
+            if(!Pad16.OverMenu||!Pad16.UsingPad||Pad16.Lost||Time.frameCount==opened57||padFrame57==Time.frameCount)return;
+            padFrame57=Time.frameCount;
+            if(!(Root.focusController?.focusedElement is Button button)||!Root.Contains(button)||!button.canGrabFocus)return;
+            if(Actions.Tap(Cmd.Click))Press57(button);
+            else if(Actions.Tap(Cmd.DownStep))Step57(button,false,1);
+            else if(Actions.Tap(Cmd.UpStep))Step57(button,false,-1);
+            else if(Actions.Tap(Cmd.RightStep))Step57(button,true,1);
+            else if(Actions.Tap(Cmd.LeftStep))Step57(button,true,-1);
+        }
+
+        void Press57(Button button)
+        {
+            using var submit=NavigationSubmitEvent.GetPooled(EventModifiers.None);
+            submit57=submit;
+            submit.target=button;
+            try{button.SendEvent(submit);}
+            finally{submit57=null;}
+        }
+
+        // Side steps stay on a row. Vertical steps take the nearest row first.
+        void Move57(NavigationMoveEvent ev)
+        {
+            if(!(ev.target is Button from))return;
+            bool horizontal=ev.direction==NavigationMoveEvent.Direction.Left||ev.direction==NavigationMoveEvent.Direction.Right;
+            if(!horizontal&&ev.direction!=NavigationMoveEvent.Direction.Up&&ev.direction!=NavigationMoveEvent.Direction.Down)return;
+            int sign=ev.direction==NavigationMoveEvent.Direction.Left||ev.direction==NavigationMoveEvent.Direction.Up?-1:1;
+            Root.focusController.IgnoreEvent(ev);
+            ev.StopPropagation();
+            // Leave stick repeats and keyboard arrows to the panel.
+            if(Pad16.OverMenu&&Pad16.UsingPad&&
+                (Time.frameCount==opened57||Actions.Tap(Cmd.DownStep)||Actions.Tap(Cmd.UpStep)||Actions.Tap(Cmd.LeftStep)||Actions.Tap(Cmd.RightStep)))return;
+            Step57(from,horizontal,sign);
+        }
+
+        void Step57(Button from,bool horizontal,int sign)
+        {
+            Button best=null;
+            float step=float.PositiveInfinity,offset=float.PositiveInfinity;
+            Find57(Root,from.worldBound,horizontal,sign,ref best,ref step,ref offset);
+            best?.Focus();
+        }
+
+        static void Find57(VisualElement node,Rect origin,bool horizontal,int sign,ref Button best,ref float step,ref float offset)
+        {
+            if(!node.enabledInHierarchy||node.resolvedStyle.display==DisplayStyle.None)return;
+            if(node is Button button){
+                if(!button.canGrabFocus||!button.visible)return;
+                var box=button.worldBound;
+                var delta=box.center-origin.center;
+                bool sameRow=Mathf.Abs(delta.y)<Mathf.Min(box.height,origin.height)*.5f;
+                if(horizontal!=sameRow)return;
+                float distance=sign*(horizontal?delta.x:delta.y);
+                float across=Mathf.Abs(horizontal?delta.y:delta.x);
+                if(distance>0&&(distance<step||distance==step&&across<offset)){
+                    best=button;step=distance;offset=across;
+                }
+                return;
+            }
+            for(int i=0;i<node.childCount;i++)Find57(node[i],origin,horizontal,sign,ref best,ref step,ref offset);
         }
 
         internal Button Bind(string name,Action action)=>Bind(Root.Q<Button>(name),action);
@@ -76,6 +150,7 @@ namespace Amherst
                 Text(hint,Pad16.Text(hintText));
             }
             Refresh?.Invoke();
+            if(Root!=null)Pad57();
         }
 
         internal void Close()
@@ -89,7 +164,7 @@ namespace Amherst
         // A newly revealed purchase or sleep row may still be hidden until layout runs.
         internal static void FocusShown(Button button)
         {
-            if(button.canGrabFocus)button.Focus();
+            if(button.canGrabFocus&&button.layout.width>0)button.Focus();
             else button.RegisterCallbackOnce<GeometryChangedEvent>(_=>button.Focus());
         }
 
@@ -110,11 +185,7 @@ namespace Amherst
         {
             var button=Root.Q<Button>(name);
             button.Focus();
-            using(var submit=NavigationSubmitEvent.GetPooled(EventModifiers.None))
-            {
-                submit.target=button;
-                button.SendEvent(submit);
-            }
+            Press57(button);
         }
 #endif
     }

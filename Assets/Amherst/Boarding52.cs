@@ -36,6 +36,7 @@ namespace Amherst
             }
 #endif
             bool planted,farSet;
+            float stance57;
             Vector3 nearFrom,farFrom;
             Anchor53 nearAnchor53,farAnchor53;
             struct Anchor53 {
@@ -70,6 +71,8 @@ namespace Amherst
                 entering=into;origin=at;frame=turn;planted=farSet=false;drawnRoot=null;
                 nearAnchor53=farAnchor53=default;
                 side=Local(outside).x<0?-1:1;
+                // Back the shoes off the long door arc without moving the reaching shoulder.
+                stance57=into&&side<0&&body!=null&&body==Cars18.Body(Cars18.Muscle) ? .025f:0;
                 outer=side<0?rig.left:rig.right;inner=side<0?rig.right:rig.left;
                 model=body==null?shell:null;door=-1;piece=null;
                 if(body!=null)for(int i=0;i<body.pieces.Length;i++){
@@ -189,8 +192,8 @@ namespace Amherst
                         float surface=game.FootSurface(ground);
                         if(Mathf.Abs(surface-ground.y)<.35f)ground.y=surface+.009f;
                     }
-                    nearPlant=ground+frame*new Vector3(-side*.125f,inner.heelHeight*size,-.10f);
-                    farPlant=ground+frame*new Vector3(side*.125f,outer.heelHeight*size,.10f);
+                    nearPlant=ground+frame*new Vector3(-side*.125f,inner.heelHeight*size,-.10f-stance57);
+                    farPlant=ground+frame*new Vector3(side*.125f,outer.heelHeight*size,.10f-stance57);
                     planted=true;
                 }
                 var street=ground;
@@ -307,8 +310,10 @@ namespace Amherst
                     float sink=Mathf.Max(Folk9Drop(inner,near)*plant*(1-lead),Folk9Drop(outer,far)*weight*(1-trail));
                     rig.body.position-=Vector3.up*sink;
                     float land53=Ease(-.18f,-.05f,t);
-                    Leg(inner,near,entering?land53:plant,lead,facing);
-                    Leg(outer,far,entering?land53:weight,trail,facing);
+                    // The seated clip moves with the hips. Keep the pedals fixed until the slide ends.
+                    float hold57=Ease(0,.3f,slide);
+                    Leg(inner,near,entering?land53:plant,lead,facing,hold57);
+                    Leg(outer,far,entering?land53:weight,trail,facing,hold57);
                 }
 
                 var nearGoal53=nearPlant;var farGoal53=farPlant;
@@ -399,9 +404,14 @@ namespace Amherst
                 p=Vector3.Lerp(p,pedal,Ease(.55f,.98f,k));
                 p.y=Mathf.Lerp(outside.y,crossing.y,Ease(0,.31f,k));
                 p.y=Mathf.Lerp(p.y,pedal.y,Ease(.74f,1,k));
+                // Keep the heel up until the whole shoe has crossed the lip.
+                float edge57=Mathf.Abs(p.x*side-width);
+                float lift57=sill+.065f+leg.heelHeight*size;
+                float clear57=Ease(0,.12f,k)*(1-Ease(.88f,1,k))*(1-Ease(.10f,.22f,edge57));
+                p.y=Mathf.Lerp(p.y,Mathf.Max(p.y,lift57),clear57);
                 return World(p);
             }
-            void Leg(BodySide leg,Vector3 target,float weight,float swing,Quaternion facing){
+            void Leg(BodySide leg,Vector3 target,float weight,float swing,Quaternion facing,float hold57){
                 var ankle=leg.ankle;
                 var flat53=Quaternion.Slerp(facing,frame,Ease(0,.43f,swing))*leg.restFoot;
                 var rotation=Quaternion.Slerp(ankle.rotation,flat53,weight*(1-Ease(.58f,1,swing)));
@@ -409,7 +419,8 @@ namespace Amherst
                 if(weight<1) bend=Vector3.Slerp(leg.knee.position-leg.thigh.position,bend,weight);
                 float pedal53=Ease(.84f,1,swing);
                 bend=Vector3.Slerp(bend,leg.knee.position-leg.thigh.position,pedal53);
-                if(swing<1)Reach(leg.thigh,leg.knee,ankle,Vector3.Lerp(ankle.position,target,weight*(1-pedal53)),bend);
+                float reach57=weight*Mathf.Lerp(1-pedal53,1,hold57);
+                if(reach57>0)Reach(leg.thigh,leg.knee,ankle,Vector3.Lerp(ankle.position,target,reach57),bend);
                 ankle.rotation=rotation;
             }
             struct Arm55 {
