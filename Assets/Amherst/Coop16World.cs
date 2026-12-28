@@ -361,7 +361,7 @@ namespace Amherst
             if(!r.Ok||source!=Solid8Source.Pole&&source!=Solid8Source.Post&&source!=Solid8Source.Prop){r.Ok=false;return;}
             if(!coop16Client){
                 if((coop16Guests[from].map-map).sqrMagnitude>25*25)return;
-                if(Coop16MayPassOn(from,false)){var w=Coop16Write30(map,source,velocity);coop16.SendAll(w.Data,w.Length,true,from);}
+                if(Coop16MayPassOn(from,Coop29Channel.News)){var w=Coop16Write30(map,source,velocity);coop16.SendAll(w.Data,w.Length,true,from);}
             }
             if(solid8==null)return;
             Solid8Shape shape=null;
