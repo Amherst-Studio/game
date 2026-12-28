@@ -376,8 +376,13 @@ namespace Amherst {
             var velocity=chassis.linearVelocity;
             float top=crash8CabinBox.center.y+crash8CabinBox.size.y*.5f;
             if(top<=g.ceiling-g.floor||velocity.z>.5f)boltwoodHeightWarned=false;
-            if(boltwoodHeightWarned||!BoltwoodApproach.TooTall(edge,player.x,player.y,velocity.x,-velocity.z,
-                                                               top,g.ceiling-g.floor))return;
+            if(!BoltwoodApproach.TooTall(edge,player.x,player.y,velocity.x,-velocity.z,top,g.ceiling-g.floor))return;
+            // A slow approach can take longer than the initial four seconds.
+            // Extend only our own warning. Let arrival and other messages finish.
+            if(boltwoodHeightWarned&&Time.unscaledTime<toastUntil){
+                if(toast==BoltwoodWarning)toastUntil=Math.Max(toastUntil,Time.unscaledTime+1);
+                return;
+            }
             boltwoodHeightWarned=true;
             Tell(BoltwoodWarning,4);
         }
