@@ -189,6 +189,7 @@ namespace Amherst
                 if(!Coop29Plain(l))Shops15Host.Coop29Wear(rig.body,l.hair,l.coat,l.trousers,l.band,l.pin);
                 g.coop29Style=true;
             }
+            if(g.elapsed52>=0)return;
             var p=g.pose;var f=rig.body.forward;var r=rig.body.right;var u=Vector3.up;float t=p.phase/255f;
             Fight30Peer(g,rig,dt);                    // every frame: it runs on between two packets and ends itself
             if(p.pose==Lake27BoatPose){Coop29BoatPose(rig,rig.body,g.steer,g.at);return;}

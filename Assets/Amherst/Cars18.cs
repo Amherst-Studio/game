@@ -14,6 +14,7 @@ namespace Amherst
     {
         public string part,seat,kind;            // door_fl, driver, turn or slide; the last piece is the steering wheel
         public float[] pivot,axis;
+        [NonSerialized] internal Doors18.Panel52 panel52;
         public float open;                       // degrees, or metres for a sliding door
         public int shell,trim,glass;             // indices it takes in the near shell's paint and trim, and in the near glass
         public Vector3 Pivot=>Cars18.V(pivot);
@@ -133,7 +134,7 @@ namespace Amherst
         [StructLayout(LayoutKind.Sequential,Pack=1)] struct Corner { public ushort x,y,z;public short a,b;public ushort u,v; }
         // A part a level does not have (the glass of the far cars) comes as one empty triangle on a single corner.
         // The second submesh, where there is one, is the trim: lamps, grilles, cabin, on the texture sheet.
-        public static Mesh Import(BinaryReader input,string name,bool keep){
+        public static Mesh Import(BinaryReader input,string name,bool keep,Cars18Body doors52=null){
             int n=input.ReadInt32(),coat=input.ReadInt32(),trim=input.ReadInt32(),len=coat+trim;
             if(n<1||n>65535||coat<0||coat%3!=0||trim<0||len<3||len%3!=0||len>500000)throw new InvalidDataException("Car mesh "+name);
             var lo=new Vector3(input.ReadSingle(),input.ReadSingle(),input.ReadSingle());
@@ -150,6 +151,14 @@ namespace Amherst
             }
             var ids=new ushort[len];Buffer.BlockCopy(input.ReadBytes(len*2),0,ids,0,len*2);
             var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name,vertices=p,normals=normals,uv=uv};
+            if(doors52!=null){
+                int index=doors52.bodyIndices,dress=coat+doors52.trimIndices;
+                var indices=Array.ConvertAll(ids,v=>(int)v);
+                foreach(var piece in doors52.pieces){
+                    if(piece.shell>0)piece.panel52=Doors18.Measure52(p,indices,index,piece.shell,dress,piece.trim);
+                    index+=piece.shell;dress+=piece.trim;
+                }
+            }
             mesh.SetIndices(ids,MeshTopology.Triangles,0);
             if(trim>0)mesh.SetSubMeshes(new[]{new SubMeshDescriptor(0,coat),new SubMeshDescriptor(coat,trim)});
             mesh.UploadMeshData(!keep);

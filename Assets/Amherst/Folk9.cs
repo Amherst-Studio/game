@@ -266,7 +266,7 @@ namespace Amherst
         }
         // Only the mesh turns here. Sight, aim and hits use the simulation heading.
         void FolkSteps48(CastRig rig,float clock,float dt,float speed,Folk9Clip idle=null,Folk gang=null,
-            float stride=0,bool brake=false,bool grounded=true,int action=0,float fraction=0,bool guest=false){
+            float stride=0,bool brake=false,bool grounded=true,int action=0,float fraction=0,bool guest=false,bool boarding52=false){
             var s=rig.steps48;
             var root=rig.body;
             var at=root.position;
@@ -278,7 +278,7 @@ namespace Amherst
             int frame=Time.frameCount;
             // Posed twice in one picture: the second look finds no way covered and would read it as a stop.
             if(frame==s.frame48&&dt>0){root.rotation=s.facing48;return;}
-            bool near=InView48(at);
+            bool near=boarding52||InView48(at);
             bool fresh=frame-s.frame48>1||delta.sqrMagnitude>1||near!=s.visible48;
             float metres=fresh||seat?0:delta.magnitude;
             if(!fresh)speed=dt>0?metres/dt:s.gait.speed;
@@ -351,6 +351,8 @@ namespace Amherst
             pose.Apply(rig.person);
             if(s.brake48>0)rig.spine.rotation=Quaternion.AngleAxis(-8*s.brake48,root.right)*rig.spine.rotation;
             if(!grounded||seat||special!=null)s.soles.Clear();
+            // Boarding blends the incoming pose before it plants the shoes.
+            else if(boarding52)return;
             else if(guest)PlantFeet(rig,dt,true);
             else Folk9Stand(rig,ref s.soles,s.gait,at.y,scale,dt);
         }

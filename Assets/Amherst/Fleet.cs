@@ -154,7 +154,7 @@ namespace Amherst {
                         for(int k=0;k<Levels;k++){
                             var label="Amherst "+car.name+" / "+k;
                             // The near shell stays readable: a struck car is dented on a copy, a door is cut out of it.
-                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0)),sheet=car.sheet,
+                            var made=parts[i*Levels+k]=new Parts{shell=Keep(Cars18.Import(input,label,k==0,k==0?car:null)),sheet=car.sheet,
                               windows=Keep(Cars18.Import(input,label+" glazing",k==0)),tire=Keep(Cars18.Import(input,label+" wheel",false))};
                             parts[Shapes*Levels+i*Levels+k]=new Parts{shell=made.shell,windows=made.windows,tire=made.tire,sheet=made.sheet};
                         }
@@ -238,16 +238,17 @@ namespace Amherst {
                 // A parked car with changed springs: the body stands higher or lower, the wheels stay on the road.
                 if(lift!=0){var raise=Matrix4x4.Translate(Vector3.up*lift);body=raise*body;bodyWas=raise*bodyWas;}
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
-                bool pieces=lod==0&&Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
+                var open52=lod==0?OpenAt52(pos):null;
+                bool pieces=open52!=null;
                 // A dented car is cut while somebody walks up to it, not when the door already swings. Shut, it is drawn
                 // whole: its dents may still change.
-                if(pieces&&dent!=null&&Player18.Wide<=0){pieces=false;Prepare38(id,dent)?.root.gameObject.SetActive(false);}
+                if(pieces&&dent!=null&&open52.Wide<=0){pieces=false;Prepare38(id,dent)?.root.gameObject.SetActive(false);}
                 var damage=Homecoming.Game?.Wreck31Finish(pos);
                 if(damage!=null)flat|=(byte)damage.Flats;
                 if(damage!=null&&damage.exploded)q.burnt.Add(at);
-                else if(pieces&&Prepare38(id,dent) is Pieces18 ready)opened18.Add((id,finish,state,body,ready));
+                else if(pieces&&Prepare38(id,dent) is Pieces18 ready)opened18.Add((id,finish,state,body,ready,open52));
                 else{
-                    if(pieces)Player18.preparing38=true;
+                    if(pieces)open52.preparing38=true;
                     if(dent!=null)dented.Add((dent,finish,state,body));
                     else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
                     q.panes.Add(at);

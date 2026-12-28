@@ -94,6 +94,16 @@ namespace Amherst
             }
         }
         sealed class Coop16Guest {
+            internal readonly Boarding52 boarding52=new Boarding52();
+            internal readonly Neighborhood.Open18 open52=new Neighborhood.Open18();
+            internal readonly Doors18.Swing swing52=new Doors18.Swing();
+            internal float elapsed52=-1;
+            internal int stamp52;
+            internal void Stop52(){
+                elapsed52=-1;boarding52.settling=false;
+                swing52.Stop();
+                if(open52.on){open52.on=false;Neighborhood.peers52.Remove(open52);}
+            }
             public bool here,heard;
             public Coop29Pose pose;public int ride,stompPhase=-1;public float stomp;
             public string name="";
@@ -156,6 +166,7 @@ namespace Amherst
             if(coop16On)Coop29SceneLeft(id);
             if(coop16Seat==id)Coop16GetOut(false);
             Shelter28Guest(g,null);
+            g.Stop52();
             Coop29DisposeGuest(g);coop29Dressed[id]=false;
             if(g.rig!=null&&g.rig.body)Destroy(g.rig.body.gameObject);
             g.Switch30Leaving?.Dispose();
@@ -286,6 +297,28 @@ namespace Amherst
                     if((flags&F16Triumph)==0||type!=Bike29Type)return;
                 }else if(!Missions13Borrowable(loan)||(map-actor.at).sqrMagnitude>8*8)return;
             }
+            // Only accepted packets can start a transition. Keep movement history intact for hit tests.
+            if(g.heard&&((g.flags^flags)&F16Walking)!=0){
+                g.Stop52();
+                bool into=(flags&F16Walking)==0;
+                int vehicle=into?flags:g.flags;
+                if(g.rig!=null&&g.rig.body.gameObject.activeInHierarchy&&person==g.person&&
+                    ((flags|g.flags)&(F16Triumph|F16Riding|F16Down|F16Indoors))==0&&
+                    g.pose.pose!=Lake27BoatPose&&p.pose.pose!=Lake27BoatPose&&(map-g.map).sqrMagnitude<30){
+                    var body=(vehicle&F16Other)!=0?Cars18.Body(into?type:g.type):null;
+                    var turn=into?Quaternion.Euler(pitchNow,yaw*Mathf.Rad2Deg,rollNow):Quaternion.Euler(g.pitch,g.yaw*Mathf.Rad2Deg,g.roll);
+                    var motion=g.boarding52;
+                    motion.Capture(g.rig);
+                    motion.Begin(into,body,(vehicle&F16Coupe)!=0,g.shell?g.shell.GetChild(0):null,
+                        into?at:g.at,turn,into?g.rig.pelvis.position:at);
+                    g.elapsed52=0;g.stamp52=stamp;
+                    if(motion.door>=0){
+                        g.open52.on=true;g.open52.at=motion.origin;
+                        System.Array.Clear(g.open52.door,0,g.open52.door.Length);
+                        Neighborhood.peers52.Add(g.open52);
+                    }
+                }
+            }
             // Only an accepted driver-to-foot transition beside the car can sound its door.
             if(g.heard&&g.pose.pose!=Lake27BoatPose&&(g.flags&(F16Walking|F16Triumph|F16Riding))==0&&(flags&(F16Walking|F16Riding))==F16Walking
                 &&(map-g.map).sqrMagnitude<25)townAudio?.CarDoor23(g.at,PeerVehicle23(g),0,1.2f);
@@ -361,6 +394,13 @@ namespace Amherst
                 bool late=now-g.last>1.5;
                 if(late&&Time.unscaledTime>coop16LineUntil)Coop16Say(g.name+" is lagging");
                 g.track.Sample(now,out g.at,out g.yaw);
+                if(g.elapsed52>=0){
+                    if(g.elapsed52>=g.boarding52.walk+Open18Long+Climb18Long+Shut18Long||
+                       (g.flags&(F16Down|F16Triumph|F16Riding))!=0||g.person!=g.rigPerson)g.Stop52();
+                    else if(g.boarding52.entering&&g.track.Shown<g.stamp52*.001){
+                        g.at=g.boarding52.origin;g.yaw=g.heading;
+                    }
+                }
                 if(g.Switch30Leaving!=null&&g.Switch30Leaving.Tick(dt))g.Switch30Leaving=null;
                 Coop16ShowPlayer(g,dt);
             }
@@ -435,6 +475,7 @@ namespace Amherst
         void Coop16Shell(Coop16Guest g){
             bool coupeNow=(g.flags&F16Coupe)!=0;
             if(g.shell&&g.shellCoupe==coupeNow&&g.shellFinish==g.finish)return;
+            g.swing52.Stop();
             Coop29ReleaseShell(g);
             if(g.shell)Destroy(g.shell.gameObject);
             if(g.coat)Destroy(g.coat);
@@ -470,7 +511,7 @@ namespace Amherst
             if(g.coop29Phone)g.coop29Phone.gameObject.SetActive(false);
             if((g.flags&F16Down)==0||!near){Rag10End(g.coop29Fall);g.coop29Fall=null;}
             if(!near||!foot||riding||triumph||(g.flags&F16Down)!=0||g.coop29Fall!=null){
-                rig.steps48.Clear48();
+                if(g.elapsed52<0)rig.steps48.Clear48();
                 if(g.swim30!=null){g.swim30.seen=g.swim30.swimming=false;g.swim30.pose.leaving=0;}
             }
             if(g.coop29Fall!=null){P1DrawDoll(g.coop29Fall);return;}
@@ -497,12 +538,15 @@ namespace Amherst
             }
             bool show=near&&(g.map-player).sqrMagnitude<170*170;
             if(rig.body.gameObject.activeSelf!=show)rig.body.gameObject.SetActive(show);
-            if(!show){rig.steps48.Clear48();Shelter28Guest(g,null);return;}
+            if(!show){g.Stop52();rig.steps48.Clear48();Shelter28Guest(g,null);return;}
             rig.body.localScale=Vector3.one;
             if(seated){
                 g.seatClock=Mathf.Repeat(g.seatClock+dt,rig.seat.duration);
                 bool gt=!riding&&(g.flags&(F16Coupe|F16Other))==0;
                 var seat=triumph?new Vector3(0,.8f,-.25f):riding?new Vector3(0,.39f,.11f):gt?new Vector3(0,.266f,.499f):new Vector3(-.355f,.386f,.111f);
+                bool driving52=!riding&&!triumph&&!boat&&!bus&&!Bus30Driver(g);
+                var body52=driving52&&(g.flags&F16Other)!=0?Cars18.Body(g.type):null;
+                if(body52!=null)seat=body52.Seat+new Vector3(0,.088f,.005f);
                 if(bus)seat=Bus30Place(g.coop29Id);
                 else if(boat)seat=riding?Coop29Passenger((g.ride>>4)&3,true):Lake27Table.Seat+new Vector3(0,.1f,.02f);
                 else if(riding)seat=Coop29Passenger((g.ride>>4)&3,false);
@@ -511,8 +555,19 @@ namespace Amherst
                 rig.body.SetPositionAndRotation(at,facing);
                 rig.seat.Apply(g.seatClock/rig.seat.duration,1,.32f);
                 rig.body.position+=at+facing*seat-rig.pelvis.position;
+                if(driving52){
+                    if(body52!=null)rig.body.position-=facing*Vector3.up*
+                        Over18(rig,at,facing*Vector3.up,.239f*rig.WorldSize,body52.roofInside);
+                    var column=body52?.Wheel??(gt?new Vector3(.001f,.653f,.934f):coupeColumn);
+                    var hub=at+facing*column;
+                    var rim=facing*(body52!=null?Quaternion.LookRotation(-Cars18.V(body52.wheelAxis)):Quaternion.Euler(20,0,0))
+                        *Quaternion.AngleAxis(-g.steer*48.4f,Vector3.forward);
+                    var across=rim*Vector3.right*(body52?.wheelSize??(gt?.144f:.177f));
+                    PlaceArm(rig.left,hub-across,rim,facing);PlaceArm(rig.right,hub+across,rim,facing);
+                }
                 Shelter28Guest(g,null);
                 Coop29Dress(g,rig,dt);
+                PoseFriend52(g,turn,dt);
                 return;
             }
             rig.body.SetPositionAndRotation(at,facing);
@@ -525,6 +580,27 @@ namespace Amherst
             CoopSteps48(g,rig,dt);
             Shelter28Guest(g,rig,dt);
             Coop29Dress(g,rig,dt);
+            PoseFriend52(g,turn,dt);
+        }
+        void PoseFriend52(Coop16Guest g,Quaternion turn,float dt){
+            var m=g.boarding52;
+            if(g.elapsed52<0){
+                return;
+            }
+            if(m.rig!=g.rig){g.Stop52();return;}
+            if(m.entering){m.origin=g.at;m.frame=turn;}
+            float swing=m.Swing(g.elapsed52-m.walk);
+            if(m.door>=0){
+                var o=g.open52;o.at=m.origin;o.door[m.door]=swing;
+                m.ReadPanel(o);
+            }else if(g.shell&&g.shell.gameObject.activeSelf){
+                m.model=g.shell.GetChild(0);
+                if(m.panel.box.size.z==0)m.panel=Doors18.PanelFor52(m.model,m.side<0?0:1);
+                g.swing52.Pose(m.model,g.shellCoupe?doors18Coupe:doors18GT,g.shellCoupe?62:56,m.side<0?0:1,swing);
+                m.ReadPanel(g.swing52);
+            }
+            m.Pose(this,m.origin,m.frame,g.elapsed52,dt);
+            g.elapsed52+=dt;
         }
         void CoopSteps48(Coop16Guest g,CastRig rig,float dt){
             g.idle+=dt;
