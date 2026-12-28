@@ -107,7 +107,8 @@ namespace Amherst
             // Keep only vertices referenced after replacing the civilian legs.
             var points=new List<Vector3>();var normals=new List<Vector3>();
             // URP Lit needs tangents for normal, height and detail maps.
-            static bool NeedsTangents(Material m)=>m.IsKeywordEnabled("_NORMALMAP")||m.IsKeywordEnabled("_PARALLAXMAP")
+            static bool NeedsTangents(Material m)=>m.HasProperty("_Grazing")||m.IsKeywordEnabled("_NORMALMAP")||   // SkinLit always reads bumps
+                m.IsKeywordEnabled("_PARALLAXMAP")
                 ||m.IsKeywordEnabled("_DETAIL_MULX2")||m.IsKeywordEnabled("_DETAIL_SCALED");
             var tangents=NeedsTangents(shirt)||NeedsTangents(cut.sharedMaterial)?new List<Vector4>():null;
             var uv=new List<Vector2>();

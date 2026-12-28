@@ -158,21 +158,22 @@ namespace Amherst
 #endif
         }
 
-        // A sight line walks through walls, trees and cars, so each marker keeps its answer for a fifth of a second
-        // and only one is looked up in a frame. A marker nobody has looked at yet stays hidden until its turn.
+        // A sight line walks through walls, trees and cars and takes half a millisecond, so each marker keeps its answer
+        // for half a second and only every fourth frame looks one up. A marker nobody has looked at yet stays hidden until its turn.
         readonly Dictionary<Vector3Int,(float until,bool clear)> sight31=new Dictionary<Vector3Int,(float,bool)>(64);
         int sights31;
         bool Clear31(in Mark31 m,Vector3 world,float height){
             var key=new Vector3Int(Mathf.RoundToInt(m.at.x),Mathf.RoundToInt(m.at.y),(int)m.kind);
             bool known=sight31.TryGetValue(key,out var last);
-            if(known&&Time.unscaledTime<last.until||sights31>=1)return known&&last.clear;
+            if(known&&Time.unscaledTime<last.until||sights31>=1||(Time.frameCount&3)!=0)return known&&last.clear;
             sights31++;
             long began=Begin31();
-            bool clear=Guns27Sight(Valley.CamPos,world)&&(height<=2.5f||m.kind==Kind31.Transit||Guns27Sight(Valley.CamPos,data.World(m.at,1.7f)))&&
-                !Physics.Linecast(Valley.CamPos,world,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            // The physics ray is the cheap one: it settles most walls and cars first.
+            bool clear=!Physics.Linecast(Valley.CamPos,world,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)&&
+                Guns27Sight(Valley.CamPos,world)&&(height<=2.5f||m.kind==Kind31.Transit||Guns27Sight(Valley.CamPos,data.World(m.at,1.7f)));
             Sighted31(began);
             if(!known&&sight31.Count>=256)sight31.Clear();
-            sight31[key]=(Time.unscaledTime+.2f,clear);
+            sight31[key]=(Time.unscaledTime+.5f,clear);
             return clear;
         }
         static void Sighted31(long start){

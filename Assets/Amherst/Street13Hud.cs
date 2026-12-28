@@ -55,6 +55,7 @@ namespace Amherst
         void Street13HudClock(float dt){
             street13TickClock-=dt;street13Flash-=dt;
         }
+        internal bool InDefeat36=>street13Outcome!=0&&street13OutcomeClock<Street13OutcomeTime-.6f;
         float Street13FadeStart32=>street13Outcome==2?2f:1.4f;
         float Street13Dark32=>(outcomeSkip36?1:Mathf.Clamp01((street13OutcomeClock-Street13FadeStart32)/(Street13MoveAt-Street13FadeStart32-.1f)))*
             Mathf.Clamp01((Street13OutcomeTime-street13OutcomeClock)/1.2f);
@@ -86,6 +87,8 @@ namespace Amherst
             Fight30Hud();
             if(street13Outcome==0)return;
             float t=street13OutcomeClock;
+            // Over everything: the rest of the display fades out for the scene.
+            I4On("caption36");
             I4Black(Street13Dark32);
             string title=street13Outcome==1?"KNOCKED OUT":"ARRESTED";
             var tone=street13Outcome==1?new Color(.95f,.4f,.3f):new Color(.45f,.66f,1);

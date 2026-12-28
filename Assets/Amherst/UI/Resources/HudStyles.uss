@@ -11,9 +11,8 @@
 }
 #hud .heavy { -unity-font: var(--heavy); }
 #hud #caption36 Label {
-    -unity-text-outline-color: rgba(8, 12, 16, 0.96);
-    -unity-text-outline-width: 1.5px;
-    text-shadow: 0 2px 3px rgba(0, 0, 0, 0.95);
+    /* No outline: it is drawn over the strokes and thins the letters. */
+    text-shadow: 0 1px 5px rgb(0, 0, 0);
 }
 #hud .script { -unity-font: var(--script); overflow: visible; }  /* the slanted letters lean out of their box */
 /* Only measured, never seen. */

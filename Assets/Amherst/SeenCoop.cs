@@ -128,8 +128,9 @@ namespace Amherst
                 }
             }
             yield return Coop16Stage(stage++);
-            foreach(int pose in new[]{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,27,28,Fight30StompPose}){
-                if(lead)coop29ProbePose=new Coop29Pose{pose=pose,phase=132,aim=90,lamps=7,
+            // Swimming (14, 15) is posed by the water alone and has its own part below.
+            foreach(int pose in new[]{1,2,3,4,5,6,7,8,9,10,11,12,13,16,17,18,19,27,28,Fight30StompPose}){
+                if(lead)coop29ProbePose=new Coop29Pose{pose=pose,phase=pose==5?220:132,aim=90,lamps=7,
                     held=pose>=5&&pose<=7?2:pose==3?3:pose==4?1:pose==8?4:pose==17?5:pose==19?7:0};
                 if(!lead){
                     yield return Coop16Until(()=>peer.pose.pose==pose,8);

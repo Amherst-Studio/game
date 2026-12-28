@@ -208,8 +208,8 @@ namespace Amherst
             }
             if(InTalk36){
                 var caption=Hud.Layer("caption36");
-                caption.Word(introShotHeading,W*.5f-400,H-122,800,26,15,Mint,"heavy",TextAnchor.MiddleCenter);
-                caption.Word(missions13Said1,W*.5f-400,H-94,800,82,20,Milk,null,TextAnchor.UpperCenter,true);
+                caption.Word(introShotHeading,W*.5f-400,H-128,800,26,16,Mint,"heavy",TextAnchor.MiddleCenter);
+                caption.Word(missions13Said1,W*.5f-400,H-100,800,88,24,Milk,"heavy",TextAnchor.UpperCenter,true);
             }else if(missions13SaidLeft>0&&missions13Offer<0){
                 Fill(W*.5f-290,low-150,580,92,missions13Shade);
                 Text(missions13Heading1,W*.5f-274,low-146,548,22,13,Mint,bold);
