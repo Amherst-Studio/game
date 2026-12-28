@@ -357,6 +357,27 @@ namespace Amherst
             yield return Street13Wait(.2f);
             Heat21Check(heat21Prompt!=2,"no giving up right after a punch",Heat21State());
 
+            // Cuffing stops a ready pistol, even after the warning has expired.
+            yield return Heat21Fresh();
+            StreetSetStars(4);street13Spawn=1e9f;
+            var guard=Guns27Cop(0,player+heat21Along*6);
+            guard.guns27Warned=true;guard.guns27Cool=0;
+            int shots=guns27CopShots;
+            heat21Give=2;heat21GiveClock=0;
+            Guns27Officer(guard,.016f,player-guard.map,6);
+            Heat21Check(guns27CopShots==shots&&guard.guns27Cool<=0,"no shot during cuffing",Heat21State());
+            heat21Give=0;
+            Guns27Officer(guard,.016f,player-guard.map,6);
+            Heat21Check(guns27CopShots==shots+1,"same officer can fire outside cuffing",Heat21State());
+            for(int attack=0;attack<2;attack++){
+                StreetSetStars(2);heat21Give=2;heat21GiveClock=0;
+                if(attack==0)fight30Stomp=0;else guns27FiredAt=Valley.Time;
+                Heat21CuffTick(.016f,false);
+                Heat21Check(heat21Give==0&&street13Stars==3&&!Heat21MayGive&&!heat21Gave,
+                    "stomping or firing breaks surrender",$"attack={attack} "+Heat21State());
+                fight30Stomp=-1;guns27FiredAt=-99;heat21Grace=0;
+            }
+
             // 10. The same context button on a pad: D-pad right talks a caller out of it.
             yield return Heat21Fresh();
             yield return Heat21Punch(9);

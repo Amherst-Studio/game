@@ -28,9 +28,9 @@ namespace Amherst
             if(o.rag!=null&&o.rag.rising){Rag10End(o.rag);o.rag=null;Street13Floor(o,push);}
             else if(o.rag!=null)Fight30Jolt(o.rag,2,push*5);
             if(Fight30HarmOfficer(o,row==0?Fight30Damage(kind):weapon.harm,push))return;
+            Street13Crime(weapon.officerWeight,weapon.officerStars);  // the officer still sees the blow
             if(o.rag==null&&o.coop29Down<=0&&(kind==Fight30Third||o.hits>=weapon.falls))Street13Floor(o,push);
             if(weapon.interrupt>0)o.cool=Mathf.Max(o.cool,weapon.interrupt);
-            Street13Crime(weapon.officerWeight,weapon.officerStars);
         }
         void Street13Floor(Street13Officer o,Vector3 push){
             if(!Rag10On&&!coop16ServerOn)return;

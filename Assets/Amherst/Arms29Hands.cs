@@ -276,7 +276,7 @@ namespace Amherst
         void Arms29Sight(){
             if(!Guns27Out||guns27AimW<=.5f)return;
             ref readonly var r=ref Arms29.Rows[arms29Held];
-            if(r.scope){
+            if(Arms29Scoped){
                 if(!arms29Scope)arms29Scope=Arms29ScopeTexture();
                 float left=(W-H)*.5f;
                 Fill(0,0,left+1,H,Color.black);Fill(W-left-1,0,left+1,H,Color.black);

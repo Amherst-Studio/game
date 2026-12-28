@@ -146,7 +146,7 @@ namespace Amherst
         // An officer on foot (Street13Walk). True: they stand and use the pistol, nothing else this frame.
         bool Guns27Officer(Street13Officer o,float dt,Vector2 to,float d){
             o.guns27Cool-=dt;
-            if(!Guns27Live){o.guns27Drawn=false;return false;}
+            if(!Guns27Live||heat21Give==2){o.guns27Drawn=false;return false;}
             // Somebody else is shooting: that comes first.
             if(guns27Shooter.state==3){
                 var f=folks[guns27Shooter.slot];var at=f.map-o.map;

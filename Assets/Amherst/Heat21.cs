@@ -533,7 +533,10 @@ namespace Amherst
                 if(o!=null&&o.on&&street13Cops[o.cop].who==Coop29Quarry&&!o.guns27Dead&&o.coop29Down<=0&&o.rag==null&&(o.map-player).sqrMagnitude<Heat21GiveReach*Heat21GiveReach&&Coop29PoliceLine(2,System.Array.IndexOf(street13Officers,o),o.map))return true;
             return false;
         }
-        bool Heat21MayGive=>street13Stars>0&&!Heat21Unknown&&street13Outcome==0&&Feet13&&!Move10Limp&&!Move10Busy&&(coop29Away?Valley.Time-coop29SwungAt[coop16PoliceFor]>=Heat21NoPunch:street13Swing<0&&street13SinceSwing>=Heat21NoPunch);
+        bool Heat21Attacked=>Valley.Time-guns27FiredAt<Heat21NoPunch||(coop29Away
+            ?Valley.Time-coop29SwungAt[coop16PoliceFor]<Heat21NoPunch
+            :street13Swing>=0||fight30Stomp>=0||street13SinceSwing<Heat21NoPunch);
+        bool Heat21MayGive=>street13Stars>0&&!Heat21Unknown&&street13Outcome==0&&Feet13&&!Move10Limp&&!Move10Busy&&!Heat21Attacked;
         void Heat21BreakFree(){
             heat21Give=0;heat21Grace=2.5f;
             street13Stars=Mathf.Min(5,street13Stars+1);street13Heat=Mathf.Max(street13Heat,street13Stars);
@@ -545,7 +548,7 @@ namespace Amherst
         void Heat21CuffTick(float dt,bool tap){
             if(street13Outcome!=0||street13Stars==0||Move10Limp){heat21Give=0;return;}
             // Swinging, or getting into something, is breaking free too.
-            if(!Feet13||(coop29Away?Valley.Time-coop29SwungAt[coop16PoliceFor]<Heat21NoPunch:street13Swing>=0)){Heat21BreakFree();return;}
+            if(!Feet13||Heat21Attacked){Heat21BreakFree();return;}
             if(tap&&++heat21Mash>=Heat21Mashes){Heat21BreakFree();return;}
             bool officer=false;
             foreach(var o in street13Officers)if(o!=null&&o.on&&street13Cops[o.cop].who==Coop29Quarry&&!o.guns27Dead&&o.coop29Down<=0&&o.rag==null)officer=true;
@@ -580,7 +583,7 @@ namespace Amherst
         }
         void Heat21Keys(float dt){
             heat21Near=-1;heat21Prompt=0;
-            bool tap=I1Tap(Cmd.Interact),held=I1Held(Cmd.Interact);
+            bool input=GameOwnsInput,tap=input&&I1Tap(Cmd.Interact),held=input&&I1Held(Cmd.Interact);
             if(heat21Give==2){
                 heat21Prompt=2;heat21Claim=Time.frameCount;
                 if(coop16Client){

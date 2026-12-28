@@ -103,6 +103,16 @@ namespace Amherst
             for(t=0;t<10&&!(folkReady&&Rag10On&&Move10Active);t+=Mathf.Min(.066f,Time.deltaTime))yield return null;
             Fight30Check(folkReady&&Rag10On&&Move10Active,"ready",$"folk={folkReady} rag={Rag10On} move10={Move10Active}");
 
+            // The same press must not get through while a phone, menu or text field owns it.
+            castTaps.Add(Key.Z);castTaps.Add(Key.Semicolon);castTaps.Add(Key.E);
+            bool liveKeys=Street13PunchPressed()&&Fight30StompKey()&&Events16Tap(Cmd.Interact);
+            for(int ui=0;ui<3;ui++){
+                up14=ui==0;window16=ui==1;typing=ui==2;street13Pressed=true;
+                bool punch=Street13PunchPressed(),boot=Fight30StompKey(),use=Events16Tap(Cmd.Interact);
+                Fight30Check(liveKeys&&!punch&&!boot&&!use&&!street13Pressed,"UI consumes combat and event input",$"ui={ui} punch={punch} stomp={boot} use={use}");
+            }
+            up14=window16=typing=false;castTaps.Clear();
+
             // ---- 1. a standing man, punches only
             {
                 Guns27Empty();Guns27Stand();
@@ -134,7 +144,7 @@ namespace Amherst
                 yield return Fight30Punch();
                 yield return Fight30Settle(()=>f.rag);
                 Fight30Check(f.rag!=null,"one punch floors a passer-by",$"rag={f.rag!=null} hurt={f.guns27Hurt:F0}");
-                int stomps=0;float worst=0;bool hinted=false,added=true;
+                int afterFall=street13Serial,stomps=0;float worst=0;bool hinted=false,added=true;
                 for(int k=0;k<4&&f.rag!=null&&!Guns27Dead(f);k++){
                     yield return Fight30Settle(()=>f.rag);
                     if(f.rag==null||f.rag.rising)break;
@@ -147,6 +157,7 @@ namespace Amherst
                     added&=Mathf.Abs(f.guns27Hurt-had-Fight30StompHarm)<.1f;
                 }
                 Fight30Check(Guns27Dead(f)&&stomps==3&&added,"three stomps finish them, 34 each",$"stomps={stomps} hurt={f.guns27Hurt:F0} dead={Guns27Dead(f)}");
+                Fight30Check(f.street13LootId==f.id&&street13Serial==afterFall,"one payment for fall and death",$"serial={afterFall}>{street13Serial}");
                 Fight30Check(worst<.06f,"the sole is on the body",$"widest gap={worst:F3} m");
                 Fight30Check(hinted&&!string.IsNullOrEmpty(fight30HintText),"the hint",$"'{fight30HintText}'");
             }
@@ -165,6 +176,13 @@ namespace Amherst
                 castHeld.Remove(Key.W);
                 yield return Guns27Wait(.5f);
                 Fight30Check(began&&off&&f.guns27Hurt==0,"moving breaks the stomp off",$"began={began} off={off} hurt={f.guns27Hurt:F0}");
+            }
+            // The only witness is the officer, whose car is already empty.
+            {
+                Guns27Empty();Guns27Stand();StreetSetStars(1);
+                var o=Guns27Cop(0,player+guns27Along*1.2f);
+                Coop29StrikeOfficer(o,2,Fight30Bat,guns27Along);
+                Fight30Check(o.rag!=null&&street13Stars==2,"lone officer sees the blow that floors them",$"stars={street13Stars} down={o.rag!=null}");
             }
             // ---- 4. an officer
             {
@@ -185,6 +203,16 @@ namespace Amherst
                 }
                 Fight30Check(o.guns27Dead&&punches<=11,"an officer dies of punches",$"punches={punches} hurt={o.guns27Hurt:F0} dead={o.guns27Dead}");
                 StreetSetStars(0);
+            }
+            // A refused hit must leave the worker assigned, on their feet and unpaid.
+            {
+                Guns27Empty();Guns27Stand();
+                int slot=Guns27Person(player+guns27Along*1.1f,false);var f=folks[slot];
+                f.wear|=Worker22;f.act=Doing.Bus;
+                int serial=street13Serial;
+                Coop29Strike(slot,0,Fight30Jab,guns27Along);
+                Fight30Check(Assigned22(f)&&f.rag==null&&f.guns27Hurt==0&&street13Serial==serial,
+                    "worker keeps assignment and drops nothing",$"assigned={Assigned22(f)} down={f.rag!=null}");
             }
             // ---- 5. a child
             {

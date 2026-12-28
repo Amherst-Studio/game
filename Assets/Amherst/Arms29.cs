@@ -84,7 +84,7 @@ namespace Amherst
                 later=Carrier.Police|Carrier.Gravel,policeStars=5,policeCount=1,policeMinRange=6,gravelGrudge=3,gravelCount=1},
             new Row {name="Hunting rifle",hud="RIFLE",art="rifle",kind=3,wire=38,how=38,hands=Grip.Apart,
                 harm=100,head=100,pellets=1,range=130,aimDelay=.6f,drawDelay=.25f,rate=.75f,magazine=5,most=25,
-                reload=2.6f,spread=.03f,hip=4,kick=6,kickCm=5,heard=220,scope=true,eyeFov=14,scopeSpeed=.3f,scopePixels=512,
+                reload=2.6f,spread=.03f,hip=4,kick=6,kickCm=5,heard=220,scope=true,fov=45,eyeFov=14,scopeSpeed=.3f,scopePixels=512,
                 hipBurst=1,wallPuffs=1,pickup=10,box=5,ownBox=10,breaks=250,tire=true,window=true},
             new Row {name="Old submachine gun",hud="SUBMACHINE GUN",art="smg",kind=3,wire=39,how=39,hands=Grip.Apart,
                 harm=22,near=20,middle=50,midHarm=13,farHarm=9,headScale=2,pellets=1,range=100,
@@ -153,6 +153,7 @@ namespace Amherst
             &&(arms29Held<Arms29.FirstGun||Guns27Live);
 
         void Arms29Draw(int row){
+            arms29Burst=0;arms29AimTime=0;
             guns27Reload=0;arms29ReloadRow=0;guns27Clicking=guns27Aiming=false;street13Swing=-1;
             arms29Held=0;
             if(!Arms29Owns(row)||!Arms29CanHold||row>=Arms29.FirstGun&&!Guns27Live)return;

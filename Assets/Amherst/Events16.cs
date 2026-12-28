@@ -18,8 +18,8 @@ namespace Amherst
         internal bool Events16PhoneUp=>up14;
         internal bool Events16Aboard=>aboard14;
         internal bool Events16PhoneOver=>Over14();
-        internal bool Events16Tap(Cmd command)=>I1Tap(command);
-        internal bool Events16Held(Cmd command)=>I1Held(command);
+        internal bool Events16Tap(Cmd command)=>GameOwnsInput&&I1Tap(command);
+        internal bool Events16Held(Cmd command)=>GameOwnsInput&&I1Held(command);
         internal float Events16Speed=>speed;
         internal Vector2? coop29Helper;
         internal Vector2 Events16Player=>coop29Helper??player;
@@ -371,7 +371,7 @@ namespace Amherst
             Events16WatchPlace(game);
             float dt=Valley.Paused?0:Valley.Dt;
             if(events16SayLeft>0&&dt>0)events16SayLeft-=dt;
-            if(Pad16.Lost){events16HoldArmed=false;events16Hold=0;}      // an unplugged pad did not finish the press
+            if(Pad16.Lost||!game.GameOwnsInput){events16HoldArmed=false;events16Hold=0;}      // an unplugged pad did not finish the press
             bool muggerPreempted=false;
             if(Mugger20IsAsking()&&Valley.Page==0&&!game.Events16PhoneUp&&!game.Events16Aboard&&!game.Events16PhoneOver){
                 if(game.Mugger20WindowJustOpened){game.Mugger20ShutWindow();muggerPreempted=true;}
@@ -422,7 +422,7 @@ namespace Amherst
         }
 
         bool Events16Menu(Homecoming game){
-            return Valley.Page!=0||Valley.Paused||game.Events16Clean||game.Events16PhoneUp||game.Events16PhoneOver;
+            return Valley.Paused||!game.GameOwnsInput;
         }
 
         internal static bool Events16NeedsPeople(int kind)=>kind!=Events16Wallet;
@@ -580,7 +580,7 @@ namespace Amherst
         }
 
         void Events16ReadKeys(Homecoming game,float dt){
-            if(game.Events16PhoneUp||game.Events16Aboard||game.Events16PhoneOver)return;
+            if(!game.GameOwnsInput||game.Events16Aboard)return;
             if(!events16LiveOn)return;
             if(events16Kind==Events20Mugger&&Mugger20IsAsking()&&Mugger20ReadInput(game,dt))return;
             if(events20Asking&&!Shops15Host.Pad16MenuUp&&!game.Mugger20InConversation&&Events20ReadSpecial(game,dt))return;

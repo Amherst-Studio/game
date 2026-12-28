@@ -71,6 +71,7 @@ namespace Amherst
             if(damage<=0)return false;
             o.guns27Hurt+=damage;
             if(o.guns27Hurt<Guns27Health)return false;
+            if(mine)Street13Crime(Guns27KillWeight,Guns27OfficerStars);
             o.guns27Dead=true;o.guns27DiedAt=Valley.Time;o.arrest=0;o.guns27Drawn=false;guns27Kills++;
             if(o.rag==null){
                 Street13Floor(o,push);
@@ -78,7 +79,6 @@ namespace Amherst
                 if(o.rag==null)o.rig.body.rotation=o.rig.body.rotation*Quaternion.Euler(-90,0,0);
             }
             Guns27DropAt(o.map,Guns27OfficerRounds);
-            if(mine)Street13Crime(Guns27KillWeight,Guns27OfficerStars);
             return true;
         }
         // All the rag dolls are lying somewhere: the oldest body goes.

@@ -259,7 +259,7 @@ namespace Amherst
         const float Police30Every=.125f;
         void Street13Evasion(float dt){
             if((street13Look_-=dt)>0)return;
-            street13Look_=Police30Every;
+            street13Look_+=Police30Every;
             var turn=Police30Step(Police30Every);
             if(turn==Police30.Turn.Sighted)Heat21Met();
             if(turn!=Police30.Turn.Free)return;
@@ -483,9 +483,9 @@ namespace Amherst
             float d=to.magnitude,moved=0;
             if(!Feet13&&d<2.4f&&Mathf.Abs(Pace13)>4){
                 if(Guns27HarmOfficer(o,Guns27CarHarm(Pace13),true,Valley.PlayerForward*Pace13))return;
-                Street13Floor(o,Valley.PlayerForward*Pace13);
-                TalkDeed22(TalkWord22.ranover);
                 Street13Crime(Street13HeatOfficer,2);
+                TalkDeed22(TalkWord22.ranover);
+                Street13Floor(o,Valley.PlayerForward*Pace13);
                 return;
             }
             if(Heat21Walk(o,dt))return;

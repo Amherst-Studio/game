@@ -31,6 +31,8 @@ namespace Amherst
         bool Fight30Held(int slot,Folk f)=>Guns27Dead(f)||f.life21!=0||Assigned22(f)||f.seasonJump22>0||
             mannersLive22&&f.act==Doing.Bus&&f.state==FolkState.Crossing||
             memory22!=null&&!mutedView22&&current22.scene!=null&&(current22.a==slot||current22.b==slot);
+        bool Fight30Protected(int slot,Folk f,bool bare)=>(f.wear&Child22)!=0||
+            !Factions28Member(f)&&(bare?Fight30Held(slot,f):Protected22(slot,f));
         bool Fight30Harm(int slot,float damage,bool mine,Vector3 push){
             fight30Bare=true;
             try{return Guns27Harm(slot,damage,mine,push);}
@@ -110,7 +112,7 @@ namespace Amherst
             float best=Fight30StompReach*Fight30StompReach;
             if(folkReady)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||Guns27Dead(f)||(f.wear&Child22)!=0||(f.map-player).sqrMagnitude>9||!Fight30Lies(f.rag))continue;
+                if(!f.alive||Guns27Dead(f)||(f.map-player).sqrMagnitude>9||!Fight30Lies(f.rag)||Fight30Protected(i,f,true))continue;
                 float far=Fight30Nearest(f.rag,out int b,out var top);
                 if(far<=best){best=far;rag=f.rag;slot=i;officer=null;bone=b;point=top;}
             }
@@ -128,7 +130,7 @@ namespace Amherst
             return rag!=null||slot<=-2;
         }
         bool Fight30StompKey(){
-            if(coop16Menu||Hoops21Host.Hoops21Owns)return false;
+            if(!GameOwnsInput||Hoops21Host.Hoops21Owns)return false;
             if(testing)return castTaps.Contains(Key.Semicolon);
             return Actions.Tap(Cmd.Stomp)&&!Valley.Testing;
         }
@@ -188,7 +190,7 @@ namespace Amherst
                 return;
             }
             var f=folks[fight30Slot];
-            if(!f.alive||f.id!=fight30Id||f.rag!=r)return;
+            if(!f.alive||f.id!=fight30Id||f.rag!=r||Fight30Protected(fight30Slot,f,true))return;
             Fight30Jolt(r,fight30Bone,down);
             Fight30Jolt(r,3,Vector3.up*5);
             if(Factions28Blow(fight30Slot,Faction28Hit.ThirdFist,Direction(bodyAngle),(int)Fight30StompHarm))return;
@@ -197,7 +199,7 @@ namespace Amherst
             TalkDeed22(TalkWord22.punched);
             street13Counted[fight30Slot]=f.id;
             int id=f.id;
-            if(Fight30Harm(fight30Slot,Fight30StompHarm,true,Vector3.down*3))Street13Leaves(f.map,fight30Slot);
+            if(Fight30Harm(fight30Slot,Fight30StompHarm,true,Vector3.down*3))Street13Leaves(f.map,fight30Slot,f);
             else Street13Crime(Street13HeatPunch,1,id);
         }
         // Damage stays until the player has been away from them for two minutes.

@@ -274,6 +274,7 @@ namespace Amherst
             bool dL=Actions.Held(steps?Cmd.LeftStep:Cmd.IndicateLeft);
             bool dR=Actions.Held(steps?Cmd.RightStep:foot?Cmd.Talk:Cmd.IndicateRight);
             bool dU=Actions.Held(steps?Cmd.UpStep:Cmd.Raise),dD=Actions.Held(steps?Cmd.DownStep:Cmd.PadKnife);
+            if(game==null||!game.GameOwnsInput)pad16DownWaits=false;
             pad16Wheel=pad16Wheel&&!menuPage&&!phone;
 
             if(menu)Pad16Press(Cmd.Pause);
@@ -364,8 +365,10 @@ namespace Amherst
                 if(eastTap)Pad16Press(Cmd.Pause);
                 if(dR&&!pad16DpadRWas)Pad16Press(Cmd.Interact);
                 // Somebody to talk to: a tap insults, holding draws the knife. Nobody there: a tap draws it.
+                bool insult=game.GameOwnsInput&&game.TalkOffered22&&Actions.Held(Cmd.PadInsult);
+                if(insult&&!dD&&Actions.Tap(Cmd.PadInsult))Pad16Press(Cmd.Insult);
                 if(dD&&!pad16DpadDWas){
-                    pad16DownWaits=game.TalkOffered22&&!game.Arms29InHand;pad16DownSince=Time.unscaledTime;
+                    pad16DownWaits=insult;pad16DownSince=Time.unscaledTime;
                     if(!pad16DownWaits)Pad16Press(Cmd.Knife);
                     else if(!game.Arms29Has){pad16DownWaits=false;Pad16Press(Cmd.Insult);}
                 }else if(pad16DownWaits&&dD&&Time.unscaledTime-pad16DownSince>=.4f){pad16DownWaits=false;Pad16Press(Cmd.Knife);}
