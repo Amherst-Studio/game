@@ -464,6 +464,7 @@ namespace Amherst
             return true;
         }
         bool Coop29RelayFired(int from,in Coop29Fired f){
+            if(f.shooter==2)return Coop29KeeperFlash(from,f);
             if(!Coop29IsKeeper(from)||f.shooter!=0||!Coop29Speaks(from,f.index)||
                 !Coop29PlayerSeat(f.index)||f.what==5&&!Coop29Speaks(from,f.hit))return false;
             ref var pending=ref coop29ExpectedShots[f.index*256+f.seq];

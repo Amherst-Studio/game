@@ -259,7 +259,7 @@ namespace Amherst
                     seen=Coop29OwnCrowd?Coop16Stamp:Coop29Shown(coop16FolkTracks[index]);
                     index=folks[index].id&65535;
                 }
-            }else if(what==2)seen=coop16PoliceStamp;
+            }else if(what==2)seen=Coop29Shown(coop29MenTrack[index]);
             else if(what==5)seen=Coop29Shown(coop16Guests[index].track);
             var delta=hit.kind==0?dir*Arms29.Rows[row].range:hit.point-new Vector3(s.x,s.y,s.z);
             s.rays[s.n++]=new Coop29Ray{what=what|(hit.head?8:0),index=index,seen=seen,

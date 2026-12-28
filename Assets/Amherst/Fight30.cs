@@ -63,7 +63,7 @@ namespace Amherst
         bool Fight30ReportOfficer(Street13Officer o,int kind,Vector2 dir){
             if(!coop16Client)return false;
             int index=System.Array.IndexOf(street13Officers,o);
-            Coop29SendBlow(2,index,kind,Heading(dir),0,coop16PoliceStamp);
+            Coop29SendBlow(2,index,kind,Heading(dir),0,Coop29Shown(coop29MenTrack[index]));
             if(kind!=Fight30Kick){
                 Fight30Jolt(o.rag,2,new Vector3(dir.x,0,-dir.y)*15);
                 Street13Thump(o.map,kind==Fight30Bat||kind>=32);
