@@ -123,13 +123,7 @@ namespace Amherst
                     return;
                 }
                 var e=missions13;var s=e.Now.Steps[e.StepIndex];
-                if(e.Look!=0&&!heist29Looking){
-                    const string line="HE IS TURNING ROUND";
-                    if(!coop16ServerOn){Missions13Sign(line);Missions13Chime();}
-                    if(coop16On){
-                        var w=Coop16Begin16(C16Event);w.Byte(C16Answered);Coop16Text(w,line);Coop16Send(w);
-                    }
-                }
+                if(e.Look!=0&&!heist29Looking&&!coop16ServerOn)Missions13Chime();   // the words are on the bar
                 heist29Looking=e.Look!=0;
                 if(e.Shouts>heist29Shouts){
                     street13LastSeen=missions13Actors[heist29TruckId].at;street13Hidden=0;
@@ -148,8 +142,15 @@ namespace Amherst
                         if(driver>=0)coop16Carrier[heist29Candido]=driver;
                     }else if(a.here&&!a.down&&a.fallen<=0&&!heist29Shortcut&&
                         (coop16On?Coop16Nearest2(a.at):(player-a.at).sqrMagnitude)>170*170){
-                        var tomas=missions13Actors[heist29Tomas];
-                        a.at=a.target=(tomas.at-heist29Garage).sqrMagnitude<1?heist29Garage+heist29Along:heist29Garage;a.liftIn=a.wait=0;heist29Shortcut=true;
+                        Heist29ToGarage(a);
+                    }
+                }
+                // Left far behind (a friend stood by him on the way): he is at the garage when it is time to open.
+                if(e.StepIndex==heist29Open){
+                    var a=missions13Actors[heist29Candido];
+                    if(a.here&&!a.aboard&&!a.down&&a.fallen<=0&&(a.at-heist29Garage).sqrMagnitude>60*60){
+                        Heist29ToGarage(a);
+                        if(heist29PreviousStep==heist29Open)e.Remark(A13.Bark.Shortcut);
                     }
                 }
                 if(e.StepIndex==heist29Open&&heist29Shortcut&&heist29PreviousStep!=heist29Open)e.Remark(A13.Bark.Shortcut);
@@ -157,6 +158,10 @@ namespace Amherst
                 if(heist29Stop>0&&!coop16ServerOn)Heist29Hand();
                 heist29PreviousStep=e.StepIndex;
             }catch(Exception ex){Heist29Fault(ex);}
+        }
+        void Heist29ToGarage(Missions13Actor a){
+            var tomas=missions13Actors[heist29Tomas];
+            a.at=a.target=(tomas.at-heist29Garage).sqrMagnitude<1?heist29Garage+heist29Along:heist29Garage;a.liftIn=a.wait=0;heist29Shortcut=true;
         }
         bool Heist29Holds(Vector2 cop){
             try{
