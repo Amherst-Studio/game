@@ -18,3 +18,7 @@
 .card .weapon Button.ammo { left: 904px; width: 152px; }
 #note { left: 28px; top: 622px; height: 36px; font-size: var(--caption); color: var(--muted); }
 #store #close { top: auto; bottom: 8px; left: 952px; width: 140px; height: 36px; }
+.card .weapon .magazine { left: 612px; }
+.card .weapon Button.owned { background-color: rgba(0,0,0,0); border-width: 0; color: var(--muted); }
+.card .weapon Button.ammo:disabled { opacity: .35; }
+#keys { left: 560px; top: 622px; height: 36px; font-size: var(--caption); color: var(--muted); }

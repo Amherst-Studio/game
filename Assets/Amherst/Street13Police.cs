@@ -491,7 +491,8 @@ namespace Amherst
         void Street13Walk(Street13Officer o,float dt){
             if(o.guns27Dead)return;
             o.clock+=dt;o.cool-=dt;
-            if(o.coop29Down>0){o.coop29Down-=dt;o.arrest=0;if(o.coop29Down<=0)o.hits=0;return;}
+            // Up again: the police look before the officer can be called off (Police30 sees nobody who lies).
+            if(o.coop29Down>0){o.coop29Down-=dt;o.arrest=0;if(o.coop29Down<=0){o.hits=0;street13Look_=0;}return;}
             if(o.rag!=null){
                 o.down+=dt;o.arrest=0;
                 if(!o.rag.used){o.rag=null;return;}
@@ -499,7 +500,7 @@ namespace Amherst
                 o.map=new Vector2(hips.x,-hips.z);
                 if(coop16ServerOn&&o.rag.rising)Rag10Rising(o.rag,dt);
                 if(!o.rag.rising&&o.down>5)Rag10Rise(o.rag);
-                else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.hits=0;}
+                else if(o.rag.rising&&Rag10Risen(o.rag)){o.heading=o.rag.yaw*Mathf.Deg2Rad;Rag10End(o.rag);o.rag=null;o.hits=0;street13Look_=0;}
                 return;
             }
             if(Wreck31Escape(o,dt))return;

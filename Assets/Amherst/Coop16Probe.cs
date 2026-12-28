@@ -533,7 +533,7 @@ namespace Amherst
             Coop16Done();
         }
         bool Coop29ProbeSelected=>Valley.Has("-coop29Base")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||
-            Valley.Has("-seenCoop")||Valley.Has("-sceneCoop");
+            Valley.Has("-seenCoop")||Valley.Has("-sceneCoop")||Valley.Has("-guns30Coop");
         int Coop29Expected=>coop16ServerOn||coop16Duo>0||Valley.Has("-coop29Trio")?3:2;
         bool Coop29Lead=>!coop16ServerOn&&(Missions13Value("-coop16Lead")=="guest"?
             (coop16Duo>0?coop16Duo==2:Coop16Me==1):(coop16Duo>0?coop16Duo==1:!coop16Client));
@@ -570,6 +570,8 @@ namespace Amherst
             for(int i=1;i<bytes.Length;i++)bytes[i]=coop16.Peers[i].BytesOut;
             double start=Coop16Now;
             if(Valley.Has("-coop29Base"))yield return Coop29BaseProbe(lead);
+            // Its own short run: two players, and no leaving and joining again after it.
+            if(Valley.Has("-guns30Coop")){yield return Guns30CoopProbe();yield break;}
             if(Valley.Has("-shotsCoop"))yield return Coop29ShotsProbe(lead);
             if(Valley.Has("-lawCoop"))yield return Coop29LawProbe(lead);
             if(Valley.Has("-seenCoop"))yield return Coop29SeenProbe(lead);

@@ -529,6 +529,21 @@ namespace Amherst
                 int left=0;foreach(var d in guns27Drops)if(d.on)left++;
                 Guns27Check(guns27Rounds==29&&left==0,"a load neither loses rounds nor leaves them to be taken twice",$"rounds={guns27Rounds} drops={left}");
             }
+            // ---- floored by a fist, the officer gets up again and keeps the damage
+            {
+                Guns27Empty();Guns27Stand();
+                var o=Guns27Cop(0,player+guns27Along*1.5f);
+                street13Stars=1;Guns27NoCars();
+                Coop29StrikeOfficer(o,0,Fight30Third,guns27Along);
+                bool fell=o.rag!=null||o.coop29Down>0;
+                float hurt=o.guns27Hurt;
+                for(t=0;t<20&&(o.rag!=null||o.coop29Down>0);t+=Mathf.Min(.066f,Time.deltaTime)){
+                    street13Stars=1;Guns27NoCars();o.arrest=0;Guns27Stand();yield return null;
+                }
+                for(int k=0;k<30;k++){street13Stars=1;Guns27NoCars();o.arrest=0;yield return null;}
+                Guns27Check(fell&&o.on&&hurt>0&&o.guns27Hurt>=hurt,"an officer floored by a fist gets up, still there and still hurt",$"fell={fell} on={o.on} hurt={o.guns27Hurt:F0} of {hurt:F0}");
+                StreetSetStars(0);
+            }
             // ---- reused slots
             {
                 Guns27Empty();Guns27Stand();

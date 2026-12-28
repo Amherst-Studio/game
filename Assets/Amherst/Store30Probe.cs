@@ -15,6 +15,9 @@ namespace Amherst
             if(StreetWallet.Cash>0)StreetWallet.TrySpend(StreetWallet.Cash,"test");
             if(cash>0)StreetPay(cash,"test");
         }
+        internal void Store30TestStand(Vector2 at,float way){
+            player=lastPose=at;floor=null;heading=bodyAngle=yaw=way;gaze=pitch=speed=0;footDistance=3.12f;ResetSlide();
+        }
         internal void Store30TestEmpty(){arms29Own=0;arms29Held=0;for(int i=0;i<Arms29.Count;i++)arms29Mag[i]=arms29Rounds[i]=0;}
         internal void Store30TestHold(int row)=>arms29Held=row;
         internal void Store30TestGuide(){
@@ -101,7 +104,7 @@ namespace Amherst
             if(way!=null)yield return WalkPath(room,way);
             yield return Calls();
             yield return Seconds(.4f);
-            Check(Prompt.ToLowerInvariant().Contains("clerk"),"clerk offered",$"'{Prompt}'");
+            Check(Prompt.Contains("gun counter"),"gun counter offered",$"'{Prompt}'");
 
             // Too little money, with the keyboard's E.
             game.Store30TestCash(0);
@@ -128,6 +131,13 @@ namespace Amherst
                 Shops15Host.Store30Submit("ammo-"+row);
                 yield return null;
                 Check(before-game.StreetCash==price,"ammunition "+Arms29.Rows[row].name,$"${before-game.StreetCash} of ${price}, '{Shops15Host.Store30Said}'");
+                // Until no whole box fits: nothing is taken then.
+                for(int k=0;k<8&&game.Store30Fits(row);k++){Shops15Host.Store30Submit("ammo-"+row);yield return null;}
+                before=game.StreetCash;int have=game.Store30Rounds(row);
+                Shops15Host.Store30Submit("ammo-"+row);
+                yield return null;
+                Check(game.StreetCash==before&&game.Store30Rounds(row)==have&&Shops15Host.Store30Said=="You cannot carry more",
+                    "a box that does not fit is not sold "+Arms29.Rows[row].name,$"have {have}, '{Shops15Host.Store30Said}'");
             }
             yield return Seconds(.5f);
             yield return Shot("screen");
@@ -165,6 +175,7 @@ namespace Amherst
                 yield return PadPush(GamepadButton.South);
                 Check(at=="buy-7"&&Store30Has(7),"pad: down and A buys",$"focus '{at}'");
                 int before=game.StreetCash;
+                before=game.StreetCash;
                 yield return PadPush(right:1);
                 at=Store30Focus();
                 yield return PadPush(GamepadButton.South);
@@ -200,7 +211,17 @@ namespace Amherst
             Check(inside==null,"walked out",$"way {way!=null}, prompt '{outPrompt}', {outState}");
             if(inside!=null){Leave();yield return Settle();}
             yield return Seconds(1);
+            var eye=game.Rooms19Eye;var lies=new Vector2(eye.x,-eye.z)-Store30.Door;
+            float clear=Vector2.Dot(lies,-new Vector2(Mathf.Sin(a),-Mathf.Cos(a)));
+            Check(clear>1.1f,"the camera is before the doors",clear.ToString("F2")+" m");
             yield return Shot("out");
+            // Back to the doors, the camera behind: it stops before them.
+            game.Store30TestStand(Store30.Door-new Vector2(Mathf.Sin(a),-Mathf.Cos(a))*1.4f,a+Mathf.PI);
+            yield return Seconds(2);
+            eye=game.Rooms19Eye;lies=new Vector2(eye.x,-eye.z)-Store30.Door;
+            clear=Vector2.Dot(lies,-new Vector2(Mathf.Sin(a),-Mathf.Cos(a)));
+            Check(clear>1,"backed against the doors the camera stays out of them",clear.ToString("F2")+" m, the player "+Vector2.Dot(game.Rooms19Player-Store30.Door,-new Vector2(Mathf.Sin(a),-Mathf.Cos(a))).ToString("F2")+" m out");
+            yield return Shot("out-back");
 
             // Closed.
             Valley.RequestHour(3,true);

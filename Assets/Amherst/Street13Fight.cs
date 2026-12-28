@@ -378,9 +378,10 @@ namespace Amherst
             }
             // Additive on a freshly posed skeleton: never while time stands still.
             bool mine=Feet13&&walker.gameObject.activeSelf&&!Move10Limp;
-            if(dt>0&&mine&&street13Swing>=0&&!Knife20Drawn){
+            // The long tools swing in Arms29HoldTool, with the weapon.
+            if(dt>0&&mine&&street13Swing>=0&&!Knife20Drawn&&(!Arms29Tool||arms29Held==3)){
                 // Both hands for the long ones, the hammer like a hook.
-                int kind=!Arms29Tool?street13Combo:arms29Held==3?3:4;
+                int kind=!Arms29Tool?street13Combo:3;
                 Street13Arm(activePerson,kind,street13Swing/Arms29SwingTime);
             }
             Fight30Late(dt);

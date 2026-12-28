@@ -193,13 +193,15 @@ namespace Amherst
             Fight30Peer(g,rig,dt);                    // every frame: it runs on between two packets and ends itself
             if(p.pose==Lake27BoatPose){Coop29BoatPose(rig,rig.body,g.steer,g.at);return;}
             if((g.flags&F16Riding)!=0)return;
-            if(Coop29WeaponPeer(p,rig))return;
+            if(Coop29WeaponPeer(p,rig,g.coop29Id))return;
             switch(p.pose){
                 case 1:case 2:case 3:Street13Arm(rig,p.pose==1?1:p.pose==2?3:4,t);break;
                 case 4:Knife20PoseSlash(rig,t);break;
                 case 5:case 6:case 7:
                     var aim=Quaternion.AngleAxis(90-p.aim+(p.pose==7?35*Mathf.Sin(t*Mathf.PI):p.pose==6?-7:0),r)*f;
-                    Guns27Pose(rig,aim);
+                    float share=p.pose==5?coop29Aimed[g.coop29Id]:1;
+                    Arms29Raise(rig,aim,share);
+                    aim=Vector3.Slerp((f*.55f-u*.83f).normalized,aim,share);
                     if(guns27Mesh&&guns27Steel)Guns27InHand(rig,aim);
                     break;
                 case 8:
@@ -228,11 +230,6 @@ namespace Amherst
                     if(p.held==7)Coop29Stone(rig.right.wrist.position+f*.06f);break;
             }
             if(p.held==1)Knife20DrawInRig(coop16KnifeProps,rig,p.pose==4,t,false);
-            if(p.held==3&&street13Wood){
-                var hand=rig.right;var fore=(hand.wrist.position-hand.lower.position).normalized;
-                var axis=p.pose==3?(fore+f*.25f).normalized:(f*.8f-u*.45f).normalized;
-                coop16KnifeProps.Put(street13BatMesh,street13Wood,Matrix4x4.TRS(hand.wrist.position+fore*.06f-axis*.08f,Quaternion.FromToRotation(u,axis),Vector3.one));
-            }
         }
     }
 }
