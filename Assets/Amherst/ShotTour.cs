@@ -35,7 +35,7 @@ namespace Amherst
         readonly List<float> shotFrame=new List<float>(4096),shotMain=new List<float>(4096),shotGpu=new List<float>(4096);
         readonly FrameTiming[] shotTiming=new FrameTiming[1];
 
-        IEnumerator ShotTour()=>ShotGuard(ShotRows());
+        IEnumerator ShotTour()=>ShotGuard(Valley.Has("-afterSchool")?SchoolOpening():ShotRows());
 
         // Runs a coroutine tree by hand so an exception anywhere inside it is reported instead of silently ending the run.
         IEnumerator ShotGuard(IEnumerator root){
@@ -150,12 +150,38 @@ namespace Amherst
             Debug.Log($"AMHERST shot {row.name} saved after {last*.7f:F0} m");
         }
         float valleyTestCrossing;
+        // The walking motor can stop at a map mask before the automatic
+        // return. Exercise the same order as movement followed by LateUpdate.
+        void CheckValleyWalk(ShotRow row,Vector2 look){
+            bool scripted=move10Scripted;
+            var car=parked;
+            try{
+                walking=move10Scripted=true;
+                parked=row.eye+new Vector2(400,400);
+                Solid8Ensure(row.eye,65);
+                Move10Put(row.eye,Heading(look));
+                int resets=m10Resets;
+                valleyTestCrossing=float.PositiveInfinity;
+                m10InDir=look;
+                for(int i=0;i<60*40;i++){
+                    Move10Walk(1f/60,1,0);Layer();
+                    if(ValleyExit(player))break;
+                }
+                float margin=ValleyMargin(player);
+                Debug.Log(FormattableString.Invariant($"AMHERST walk boundary {row.name} crossing={valleyTestCrossing:F2} returned={margin:F2} resets={m10Resets-resets}"));
+                Require(valleyTestCrossing<=6&&margin>=25&&resets==m10Resets&&
+                    Vector2.Dot(Direction(heading),look)<-.8f&&!town.Blocked(player,.3f),row.name+" failed to return on foot");
+            }finally{
+                m10InDir=default;move10Scripted=scripted;walking=false;parked=car;
+                Place(row.eye,Heading(look));
+            }
+        }
         IEnumerator CheckValleyDrive(ShotRow row,Vector2 look){
             float approach=ValleyMargin(player);
             Require(approach>25&&approach<60&&!walking&&floor==null&&valleyEntry,row.name+" needs a clear approach inside the survey");
             // Use the normal suspension, collision mesh and after-physics callback.
             valleyTestCrossing=float.PositiveInfinity;
-            int impacts=crash8Impacts;
+            int impacts=crash8Impacts,rules=crash8RuleHits;
             speed=13;
             Engage();
             float start=Time.time;
@@ -170,8 +196,8 @@ namespace Amherst
                 }
             }
             float margin=ValleyMargin(player);
-            Debug.Log(FormattableString.Invariant($"AMHERST boundary {row.name} crossing={valleyTestCrossing:F2} returned={margin:F2} position={player.x:F2},{player.y:F2}"));
-            Require(valleyTestCrossing<=6&&crash8Impacts==impacts&&margin>=25&&!motoring&&speed==0&&player==parked&&
+            Debug.Log(FormattableString.Invariant($"AMHERST boundary {row.name} crossing={valleyTestCrossing:F2} returned={margin:F2} rules={crash8RuleHits-rules} position={player.x:F2},{player.y:F2}"));
+            Require(valleyTestCrossing<=6&&crash8Impacts==impacts&&crash8RuleHits==rules&&margin>=25&&!motoring&&speed==0&&player==parked&&
                 Vector2.Dot(Direction(heading),look)<-.8f&&!town.Blocked(player,1.1f),row.name+" failed to return safely");
         }
 
@@ -195,6 +221,8 @@ namespace Amherst
                 try{
                     trafficNone=true;
                     ResetTraffic();SolidClear();
+                    CheckValleyWalk(row,look);
+                    yield return Settle(6);
                     yield return CheckValleyDrive(row,look);
                 }finally{
                     trafficNone=previous;

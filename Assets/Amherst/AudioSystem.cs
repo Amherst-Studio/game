@@ -68,9 +68,11 @@ namespace Amherst
             mix.state.thuds++;
             townAudio?.Bump(mix.state.thudStrength);
         }
+        // The hull against a dock or the bank: heard, not felt.
+        internal void Lake27Thud(float speed)=>townAudio?.Bump(Mathf.Clamp(speed*.08f,.05f,.5f));
         partial void AudioFootfall(int side,Vector3 position,Valley.Ground ground,float pace){
             if(townAudio==null||!townAudio.Live)return;
-            if(TriumphRiding||Bike29Riding)return;
+            if(Lake27Mounted)return;
             if(m10State==M10.Land||m10State==M10.Roll||m10State==M10.Stagger)return;
             townAudio.Footfall(side,ground,pace,canopy>.45f||ground==Valley.Ground.Forest);
         }
@@ -98,7 +100,7 @@ namespace Amherst
             if(dt>0&&folkReady&&Valley.WalkerCount>0)Footsteps23();
             if(townAudioArmed==0){townAudioArmed=1;townAudioJumps=m10Jumps;townAudioAir=m10State==M10.Air?1:0;}
             bool trees=canopy>.45f;
-            bool afoot=Valley.OnFoot&&!TriumphRiding&&!Bike29Riding;
+            bool afoot=Valley.OnFoot&&!Lake27Mounted;
             if(m10Jumps!=townAudioJumps){townAudioJumps=m10Jumps;if(afoot)townAudio.Jump(Valley.OnSurface,trees);}
             bool air=m10State==M10.Air;
             if(townAudioAir!=0&&!air&&afoot)townAudio.Land(Valley.OnSurface,trees);
@@ -115,6 +117,8 @@ namespace Amherst
             string vehicle=DriverVehicle23();
             if(TriumphRiding&&triumphBike!=null&&triumphBike.Box!=null)
                 townAudio.Late(dt,"motorcycle",false,canopy,crash8ScrapeWait>0?1f:0f,triumphBike.Box.Rpm,Mathf.Clamp01(triumphBike.Box.Demand),triumphBike.Speed);
+            // The outboard: a small single-lever motor, the scooter's sound in the game's bank.
+            else if(lake27Riding)townAudio.Late(dt,"scooter",false,canopy,0f,Lake27Rpm,Lake27Load,Mathf.Abs(Lake27Speed));
             else townAudio.Late(dt,vehicle,vehicle!="roadster",canopy,crash8ScrapeWait>0?1f:0f);
         }
         string DriverVehicle23()=>street13Other?TownAudio.Vehicle23(street13Type):
@@ -176,8 +180,8 @@ namespace Amherst
             var s=mix.state;
             s.master=Valley.Muted?0:.9f;
             bool riding=TriumphRiding&&triumphBike!=null&&triumphBike.Box!=null;
-            bool foot=Valley.OnFoot&&!riding;
-            float v=riding?triumphBike.Speed:foot?0:Mathf.Abs(Valley.Speed);
+            bool foot=Valley.OnFoot&&!riding&&!lake27Riding;
+            float v=riding?triumphBike.Speed:lake27Riding?Mathf.Abs(Lake27Speed):foot?0:Mathf.Abs(Valley.Speed);
 #if AMHERST_TESTS
             // Legacy telemetry for the probe trace only. TownAudio reads drivetrain and tyre state directly.
             if(riding){

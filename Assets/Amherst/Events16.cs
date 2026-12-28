@@ -13,7 +13,7 @@ namespace Amherst
     {
         internal bool Events16Alive=>ready&&data!=null&&town!=null;
         internal bool Events16Walking=>walking;
-        internal bool Events16Afoot=>walking&&!Bike29Riding&&!TriumphRiding&&!aboard14&&!Coop16Riding;      // on their own two feet
+        internal bool Events16Afoot=>walking&&!Lake27Mounted&&!aboard14&&!Coop16Riding;      // on their own two feet
         internal bool Events16Clean=>cleanFrame;
         internal bool Events16PhoneUp=>up14;
         internal bool Events16Aboard=>aboard14;

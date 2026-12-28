@@ -481,7 +481,9 @@ namespace Amherst {
                             float row=RuralGround.Row(square.tile.fields,p-WorldData.Origin(cell),p);
                             if(row>=0){
                                 if(row<.32f)continue;
-                                height*=.8f+.7f*row;
+                                // Dense raised centres with lower side shoots. Keep the
+                                // same phase as the tilled soil and leave the furrow bare.
+                                height*=Mathf.Lerp(.68f,1.62f,Mathf.InverseLerp(.32f,.94f,row));
                             }
                         }
                     }

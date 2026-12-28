@@ -94,9 +94,53 @@ namespace Amherst {
             m.SetFloat("_Smoothness",smooth);m.SetFloat("_Metallic",metal);
             return m;
         }
-        static float FabricSmooth(string slot)=>slot switch{"paint"=>.36f,"clapboard"=>.3f,"wall_shingle"=>.14f,"board_batten"=>.28f,
-            "brick"=>.17f,"stone"=>.2f,"stucco"=>.14f,"concrete"=>.18f,"block"=>.15f,"metal_panel"=>.46f,
-            "roof_asphalt"=>.11f,"roof_slate"=>.32f,"roof_seam"=>.5f,"roof_membrane"=>.24f,"metal"=>.55f,"wood"=>.22f,_=>.92f};
+        static float FabricSmooth(string slot)=>slot switch{"paint"=>.32f,"wall_shingle"=>.14f,"board_batten"=>.28f,
+            "stone"=>.2f,"stucco"=>.14f,"concrete"=>.18f,"block"=>.15f,"metal_panel"=>.46f,
+            "roof_slate"=>.32f,"roof_seam"=>.5f,"roof_membrane"=>.24f,"metal"=>.55f,"wood"=>.22f,_=>.92f};
+        // These slots already carry tiled UVs and a palette index in the packed map.
+        static bool ScannedSlot(string slot)=>slot=="brick"||slot=="clapboard"||slot=="roof_asphalt";
+        sealed class FabricFinish {
+            readonly Texture2D gain,normal,mask;
+            readonly float metres,gainScale;
+            static Texture2D Map(string name){
+                var map=Resources.Load<Texture2D>("Fabric/"+name);
+                if(!map)throw new InvalidDataException("Missing Fabric/"+name);
+                return map;
+            }
+            internal FabricFinish(string name,float metres,float gainScale=2.5f,string profile=null){
+                this.metres=metres;
+                this.gainScale=gainScale; // scans average .4, boards .8
+                gain=Map(name+"_base");
+                normal=Map((profile??name)+"_normal");
+                mask=Map((profile??name)+"_mask");
+            }
+            internal Material Make(Color32 paint,float period,bool brick){
+                var m=Valley.NewMaterial("FabricBrick");
+                // The packed UV already divides metres by the slot period.
+                var scale=Vector2.one*(period/metres);
+                m.SetTexture("_BaseMap",gain);m.SetTextureScale("_BaseMap",scale);
+                m.SetTexture("_BumpMap",normal);m.SetTextureScale("_BumpMap",scale);
+                m.SetTexture("_Finish",mask);m.SetTextureScale("_Finish",scale);
+                var c=((Color)paint).linear*gainScale;
+                float y=.2126f*c.r+.7152f*c.g+.0722f*c.b;
+                var face=new Vector4(c.r,c.g,c.b,1);
+                m.SetVector("_Clay",face);
+                m.SetVector("_Mortar",brick?new Vector4(1.08f*y,y,.78f*y,1):face);
+                m.SetFloat("_Age",1);
+                return m;
+            }
+        }
+        FabricFinish fabricRedBrick,fabricBrownBrick,fabricBuffBrick,fabricBoards,fabricAsphalt;
+        FabricFinish FinishFor(string slot,Color32 paint){
+            if(slot=="clapboard")return fabricBoards;
+            if(slot=="roof_asphalt")return fabricAsphalt;
+            // Choose the scan in recorded sRGB. The palette still supplies the exact paint.
+            var rgb=new Vector3(paint.r,paint.g,paint.b);
+            float red=(rgb-new Vector3(165,98,68)).sqrMagnitude;
+            float brown=(rgb-new Vector3(111,74,64)).sqrMagnitude;
+            float buff=(rgb-new Vector3(149,124,102)).sqrMagnitude;
+            return red<=brown&&red<=buff?fabricRedBrick:brown<=buff?fabricBrownBrick:fabricBuffBrick;
+        }
         static float FabricMetal(string slot)=>slot=="metal"?.55f:slot=="roof_seam"?.35f:slot=="metal_panel"?.2f:0;
         void FabricMaterials(){
             var pixels=new Color32[256*128];
@@ -112,22 +156,28 @@ namespace Amherst {
             fabricDark.SetTexture("_BaseMap",fabricPanes);
             fabricDark.SetColor("_BaseColor",new Color(.55f,.56f,.6f));
             fabricDark.SetFloat("_Metallic",.32f);
+            fabricRedBrick=new FabricFinish("trial_red",3f);
+            fabricBrownBrick=new FabricFinish("trial_brown",1.07f);
+            fabricBuffBrick=new FabricFinish("trial_buff",1.24f);
+            fabricBoards=new FabricFinish("trial_lap",3f,WallGain,"clapboard");
+            fabricAsphalt=new FabricFinish("trial_roof",2.24f);
             int n=fabric.slots.Length;
             fabricMats=new Material[n];fabricShade=new Texture2D[n];fabricRelief=new Texture2D[n];
             for(int i=0;i<n;i++){
                 string slot=fabric.slots[i];
                 bool glow=slot=="lit_glass",glass=glow||slot=="glass";
-                if(fabric.periods[i]>0&&!glass){
+                bool scanned=ScannedSlot(slot);
+                if(!scanned&&fabric.periods[i]>0&&!glass){
                     fabricShade[i]=Resources.Load<Texture2D>("Fabric/"+slot+"_base");
                     fabricRelief[i]=Resources.Load<Texture2D>("Fabric/"+slot+"_normal");
                 }
-                if(!fabricShade[i]||!fabricRelief[i])fabric.periods[i]=0;
+                if(!scanned&&(!fabricShade[i]||!fabricRelief[i]))fabric.periods[i]=0;
                 var m=Valley.NewMaterial(glass?"HomeGlass":"FabricPlain");
                 m.name="Fabric "+slot;
                 m.SetTexture("_BaseMap",glass?fabricPanes:fabricPalette);
                 if(glass)m.SetTexture("_EmissionMap",fabricMask);
                 m.SetColor("_BaseColor",glass?new Color(.55f,.56f,.6f):Color.white);
-                m.SetFloat("_Smoothness",glass?fabricDark.GetFloat("_Smoothness"):FabricSmooth(slot));
+                m.SetFloat("_Smoothness",glass?fabricDark.GetFloat("_Smoothness"):FabricSmooth(scanned?"paint":slot));
                 m.SetFloat("_Metallic",glass?.32f:FabricMetal(slot));
                 fabricMats[i]=m;
                 if(glow)fabricGlow=m;
@@ -142,7 +192,9 @@ namespace Amherst {
             int key=slot<<16|paint;
             if(fabricPaints.TryGetValue(key,out var m))return m;
             string kind=fabric.slots[slot];
-            m=WallMaterial(fabricShade[slot],fabricRelief[slot],.9f,fabric.palette[Mathf.Min(paint,fabric.palette.Length-1)],FabricSmooth(kind),FabricMetal(kind));
+            var recorded=fabric.palette[Mathf.Min(paint,fabric.palette.Length-1)];
+            m=ScannedSlot(kind)?FinishFor(kind,recorded).Make(recorded,fabric.periods[slot],kind=="brick"):
+                WallMaterial(fabricShade[slot],fabricRelief[slot],.9f,recorded,FabricSmooth(kind),FabricMetal(kind));
             m.name="Fabric "+kind+" "+paint;
             return fabricPaints[key]=m;
         }
@@ -830,10 +882,10 @@ namespace Amherst {
         internal bool stands;    // large pieces: objects of their own (FabricStand)
         internal byte[] rank;    // glazed pieces: which of them are lit at what hour (HomeHours.Lit)
     }
-    struct FabricCell {internal int first,count;internal uint nearAt,nearPacked,nearRaw,farAt,farPacked,farRaw;}
+    struct FabricCell {internal Lake27Pages lake27;internal int first,count;internal uint nearAt,nearPacked,nearRaw,farAt,farPacked,farRaw;}
 
     // Everything read at start. Immutable afterwards (the datum cache writes the same value from any thread).
-    sealed class FabricData {
+    sealed partial class FabricData {
         internal readonly string path;
         internal Color32[] palette;
         internal string[] slots;
@@ -902,7 +954,8 @@ namespace Amherst {
                     if(d.BaseStream.Position<d.BaseStream.Length)ReadSolids(d);
                 }
             }
-            ReadKit(Path.Combine(Path.GetDirectoryName(file),"fabrickit.bin"));
+            kits=ReadKit(Path.Combine(Path.GetDirectoryName(file),"fabrickit.bin"));
+            Lake27Add(Path.Combine(Path.GetDirectoryName(file),"lake"));
             var towers=Path.Combine(Path.GetDirectoryName(file),"fabrictall.txt");
             if(File.Exists(towers))foreach(var line in File.ReadAllLines(towers)){
                 var part=line.Split(' ');
@@ -937,13 +990,13 @@ namespace Amherst {
             }
             if(d.BaseStream.Position!=d.BaseStream.Length)throw new InvalidDataException("Trailing solid data");
         }
-        void ReadKit(string file){
+        static FabricKit[] ReadKit(string file){
             var all=File.ReadAllBytes(file);
             if(BitConverter.ToUInt32(all,0)!=0x31544b46)throw new InvalidDataException("Expected FKT1");
             int raw=BitConverter.ToInt32(all,4);
             var packed=new byte[all.Length-8];Buffer.BlockCopy(all,8,packed,0,packed.Length);
             using(var r=new BinaryReader(new MemoryStream(Inflate(packed,packed.Length,new byte[raw],raw)))){
-                kits=new FabricKit[r.ReadUInt16()];
+                var kits=new FabricKit[r.ReadUInt16()];
                 for(int i=0;i<kits.Length;i++){
                     var kit=kits[i]=new FabricKit{name=System.Text.Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte())),
                         width=r.ReadSingle(),height=r.ReadSingle()};
@@ -965,6 +1018,7 @@ namespace Amherst {
                         shape.position=pos.ToArray();shape.normal=nrm.ToArray();shape.colour=col.ToArray();shape.uv=uv.ToArray();shape.index=idx.ToArray();
                     }
                 }
+                return kits;
             }
         }
     }
@@ -995,7 +1049,7 @@ namespace Amherst {
             int packedLength=(int)(near?cell.nearPacked:cell.farPacked),rawLength=(int)(near?cell.nearRaw:cell.farRaw);
             if(packed.Length<packedLength)packed=new byte[packedLength*2];
             if(raw.Length<rawLength)raw=new byte[rawLength*2];
-            using(var file=new FileStream(set.path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+            using(var file=new FileStream(cell.lake27?.path??set.path,FileMode.Open,FileAccess.Read,FileShare.Read)){
                 file.Position=near?cell.nearAt:cell.farAt;
                 for(int at=0;at<packedLength;){
                     int n=file.Read(packed,at,packedLength-at);
@@ -1017,6 +1071,7 @@ namespace Amherst {
             built.vertexCount=nv;built.indexCount=ni;
             built.vertices=new NativeArray<FabricVertex>(nv,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
             built.indices=new NativeArray<uint>(ni,Allocator.Persistent,NativeArrayOptions.UninitializedMemory);
+            int paint=cell.lake27?.paint??0;
             var datum=new float[cell.count];
             for(int b=0;b<cell.count;b++)datum[b]=set.buildings[cell.first+b].Datum(data);
             Vector3 lo=Vector3.positiveInfinity,hi=Vector3.negativeInfinity;
@@ -1039,7 +1094,7 @@ namespace Amherst {
                         var p=new Vector3(BitConverter.ToInt16(raw,pos+v*6)*step,BitConverter.ToInt16(raw,pos+v*6+2)*step+ground,BitConverter.ToInt16(raw,pos+v*6+4)*step);
                         lo=Vector3.Min(lo,p);hi=Vector3.Max(hi,p);
                         outVerts[vertex++]=FabricVertex.Make(p,(sbyte)raw[nrm+v*3],(sbyte)raw[nrm+v*3+1],(sbyte)raw[nrm+v*3+2],
-                            BitConverter.ToUInt16(raw,col+v*2),new Vector2(BitConverter.ToInt16(raw,uv+v*4)*.01f,BitConverter.ToInt16(raw,uv+v*4+2)*.01f));
+                            paint+BitConverter.ToUInt16(raw,col+v*2),new Vector2(BitConverter.ToInt16(raw,uv+v*4)*.01f,BitConverter.ToInt16(raw,uv+v*4+2)*.01f));
                     }
                     if(near&&FrontSite22.Reading)try{FrontShell22(built,built.slots[s],building,ground,paneFrom,ri);}catch(System.Exception e){FrontSite22.Fail(e);}
                     if(walked)for(int t=paneFrom;t+2<index;t+=3)
@@ -1073,7 +1128,9 @@ namespace Amherst {
                         -centre.y+BitConverter.ToInt16(raw,z+i*2)*step);
                     var pose=Matrix4x4.TRS(at,Quaternion.Euler(0,BitConverter.ToUInt16(raw,yaw+i*2)*(360f/65536),0),
                         new Vector3(BitConverter.ToUInt16(raw,sx+i*2)*.001f,BitConverter.ToUInt16(raw,sz+i*2)*.001f,1));
-                    int code=BitConverter.ToUInt16(raw,kit+i*2)*32+raw[scheme+i]*2+raw[lit+i];
+                    int number=BitConverter.ToUInt16(raw,kit+i*2);
+                    if(cell.lake27!=null)number=cell.lake27.kits[number];
+                    int code=number*32+raw[scheme+i]*2+raw[lit+i];
                     if(!groups.TryGetValue(code,out var list))groups[code]=list=new List<Matrix4x4>();
                     list.Add(pose);
                     if(!near)continue;

@@ -63,6 +63,7 @@
 #leave { left: 530px; top: 6px; width: 226px; height: 30px; }
 #echo-mic { top: -46px; left: 200px; width: 388px; height: 40px; }
 #controls { top: 606px; left: 294px; width: 200px; height: 36px; font-size: 14px; }
+#opening { top: 606px; left: 522px; width: 223px; height: 36px; font-size: 14px; }
 .card .credit { left: 18px; width: 752px; color: var(--muted); -unity-text-align: middle-center; }
 #sources { top: 539px; height: 24px; font-size: var(--credit); }
 #models { top: 561px; height: 23px; font-size: var(--fine); }

@@ -198,7 +198,8 @@ namespace Amherst
             float my=radar15WorkOrigin.y+(n-1-y+.5f)*step;
             for(int x=0;x<n;x+=2){
                 float mx=radar15WorkOrigin.x+(x+.5f)*step;
-                if(radar15Data.lakes.Distance(new Vector2(mx,my))<=0)continue;
+                var wet27=new Vector2(mx,my);
+                if(radar15Data.lakes.Distance(wet27)<=0&&!(my<Lake27Data.Seam&&radar15Data.lake27!=null&&radar15Data.lake27.Water(wet27,out float level)&&level>radar15Data.Height(wet27)))continue;
                 radar15Back[y*n+x]=Radar15Water;
                 if(x+1<n)radar15Back[y*n+x+1]=Radar15Water;
                 if(y+1<n){

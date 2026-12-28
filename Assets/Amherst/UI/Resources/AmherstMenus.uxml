@@ -9,6 +9,7 @@
             <ui:VisualElement name="shortcuts" />
             <ui:Button name="resume" text="RESUME" class="primary" />
             <ui:Button name="journal" text="JOURNAL" />
+            <ui:Button name="opening" text="WATCH THE OPENING" />
             <ui:Button name="quit" text="SAVE AND QUIT" />
             <ui:Label name="sources" class="credit" />
             <ui:Label name="models" class="credit" />
