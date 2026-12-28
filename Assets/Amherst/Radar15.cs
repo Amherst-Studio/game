@@ -415,7 +415,7 @@ namespace Amherst
 
         void Radar15BakeArrow(float px,float py,float scale){
             if(radar15Arrow==null||radar15Blit==null)return;
-            float turn=(Valley.PlayerHeading-radar15ViewHeading);
+            float turn=(Valley.PlayerFacing-radar15ViewHeading);
             Radar15BakeSprite(radar15Arrow,px,py,11f*scale,turn,Radar15Ink);
             Radar15BakeSprite(radar15Arrow,px,py,8f*scale,turn,Radar15Mint);
         }
