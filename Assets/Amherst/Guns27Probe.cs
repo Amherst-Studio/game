@@ -407,12 +407,13 @@ namespace Amherst
             {
                 Guns27Empty();Guns27Stand();Guns27Holster();
                 var o=Guns27Cop(0,player+guns27Along*10);
-                for(t=0;t<1.5f;t+=Mathf.Min(.066f,Time.deltaTime)){street13Stars=1;Guns27NoCars();o.arrest=0;yield return null;}
+                for(t=0;t<1.5f;t+=Mathf.Min(.066f,Time.deltaTime)){street13Stars=1;guns27FiredAt=-99;Guns27NoCars();o.arrest=0;yield return null;}
                 bool at1=o.guns27Drawn;
                 Guns27Cop(0,player+guns27Along*10);
                 int shots=guns27CopShots;float low=Street13MaxHealth;bool at4=false,pictured=false;
                 for(t=0;t<12;t+=Mathf.Min(.066f,Time.deltaTime)){
-                    street13Stars=4;Guns27NoCars();o.arrest=0;
+                    // Whoever stands still and quiet is arrested, not shot: this one has just fired.
+                    street13Stars=4;guns27FiredAt=Valley.Time;Guns27NoCars();o.arrest=0;
                     at4|=o.guns27Drawn;
                     low=Mathf.Min(low,street13Health);street13Health=Street13MaxHealth;
                     if(at4&&!pictured&&t>1){pictured=true;Guns27View(o.map,3,-1,1.5f,35);yield return null;yield return Guns27Picture("officer-aims");ReleaseCamera();}
