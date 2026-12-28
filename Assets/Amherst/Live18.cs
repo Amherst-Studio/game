@@ -21,6 +21,7 @@ using UnityEngine.Rendering.Universal;
 //   speed <name>          frame times of 120 frames, in the log
 //   probes <name>         what the reflection probes hold: one row of six faces for each probe, as a picture
 //   mat <name> <property>=<value>   a number of every material whose name starts like this; <property>=r,g,b for a colour
+//   pictures              every material in Resources with the pictures it holds, in pictures.txt
 //   quit
 // It ends by itself after ten idle minutes and draws slowly while it waits.
 namespace Amherst
@@ -68,6 +69,15 @@ namespace Amherst
                     else if(word=="wait"&&float.TryParse(rest,NumberStyles.Float,CultureInfo.InvariantCulture,out float pause)){double until=Time.realtimeSinceStartupAsDouble+pause;while(Time.realtimeSinceStartupAsDouble<until)yield return null;}
                     else if(word=="speed")yield return Gfx15Measure(rest,60,120);
                     else if(word=="probes")File.WriteAllBytes(Path.Combine(TestFolder,rest+".png"),LiveProbes18());
+                    else if(word=="pictures"){
+                        var held=new System.Text.StringBuilder();
+                        foreach(var m in Resources.LoadAll<Material>("")){
+                            held.Append(m.name).Append('\t').Append(m.shader?m.shader.name:"none");
+                            foreach(string slot in m.GetTexturePropertyNames()){var t=m.GetTexture(slot);if(t)held.Append('\t').Append(slot).Append('=').Append(t.name);}
+                            held.Append('\n');
+                        }
+                        File.WriteAllText(Path.Combine(TestFolder,"pictures.txt"),held.ToString());
+                    }
                     else if(word=="mat"){
                         var part=rest.Split(' ','=',',');ok=false;
                         float N(int i)=>float.Parse(part[i],CultureInfo.InvariantCulture);
