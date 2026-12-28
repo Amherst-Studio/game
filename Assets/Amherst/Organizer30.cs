@@ -47,6 +47,8 @@ namespace Amherst
             bool Organizer30Look(){
                 if(!Offer30)return false;
                 if(g.Card21(Cmd.Interact)&&Organizer30Allowed()){
+                    // A new card would stop the pictures of the race a friend is still driving, and the host would close it.
+                    if(coop29Number!=0&&g.coop29Bay!=null&&g.coop29Bay.number==coop29Number){g.Tell("Your race is still running",3);return true;}
                     Organizer=true;arrivedWalking=g.walking;
                     Choice=!g.walking&&Rally21.Is(g.Body21)?0:Rally21.Vetta-Rally21.Pippin+1;
                     Timed=false;StagePick=-1;SaidLeft=0;Now=State.Card;CardStamp++;

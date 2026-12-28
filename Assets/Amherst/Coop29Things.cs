@@ -423,7 +423,7 @@ namespace Amherst
                 if(carData<0&&seat==Coop16Me)carData=q.value&65535;
                 if(carData<0||carData!=(q.value&65535))return;
                 float lift=(q.value>>16)*.01f;
-                if(distance>225&&(Coop29At(coop29Loans[seat])-at).sqrMagnitude>1){
+                if(distance>225&&(Coop29At(coop29Loans[seat])-at).sqrMagnitude>1&&!Coop29LoanSpot(at)){
                     // The reliable exit can overtake the first pose after a grid move.
                     // Only surrender an existing grant, at the host's known position.
                     if(coop29HeldCar[seat]==0)return;

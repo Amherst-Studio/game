@@ -336,7 +336,8 @@ namespace Amherst
             float facing=Heading(c.forward);
             c.at=data.spans.Position(c.map,null,.012f);
             c.turn=data.spans.Rotation(c.map,facing,null);
-            bool close=(c.map-player).sqrMagnitude<45*45;
+            // Solid next to any player, not only next to the one it is after.
+            bool close=Coop16Nearest2(c.map)<45*45;
             c.go.transform.SetPositionAndRotation(c.at,c.turn);
             if(c.go.activeSelf!=close)c.go.SetActive(close);
             if(close){c.body.position=c.at;c.body.rotation=c.turn;}

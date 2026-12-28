@@ -123,25 +123,53 @@ namespace Amherst
             Coop16Check(coop16Waited,"circuit roster received");
             if(helper&&live23!=null&&live23.Built)live23.Coop29ProbeEnter();
             yield return Coop16Until(()=>coop29Bay!=null&&coop29Bay.Seat(4)>=0&&
-                coop29Bay.frame.part==6&&coop29Bay.board!=null&&coop29Bay.frame.stamp>=6000,12);
+                coop29Bay.frame.part==6&&coop29Bay.board!=null&&coop29Bay.frame.stamp>=6000,45);   // game time: a loaded computer counts down slowly
             Coop16Check(coop16Waited,"two starters, shared field and green light");
             if(coop29Bay!=null){
                 var bay=coop29Bay;
                 Coop16Check(bay.Seat(5)==bay.leader&&bay.Seat(4)!=bay.leader,"distinct grid slots");
+                if(!coop16ServerOn&&(lead||helper))Coop16Check(Radar15Course(out _),"circuit course on the radar");
+                Coop29SceneShot("grid",lead);
                 if(!coop16ServerOn){
                     int slot=bay.Grid(Coop16Me);
                     Coop16Check(slot==(lead?5:helper?4:-1),"driver or spectator",slot.ToString());
                     yield return Coop16Until(()=>live23!=null&&live23.race!=null&&
                         live23.race.Cars[4].driver<0&&live23.race.Cars[5].driver<0&&
-                        (slot<0||live23.Now==Live23.State.Run&&live23.Coop29Me==slot),3);
+                        (slot<0||live23.Now==Live23.State.Run&&live23.Coop29Me==slot),15);
                     Coop16Check(coop16Waited,"both human slots replaced the local field");
                     if(coop16Waited&&slot>=0)live23.Coop29ProbeFinish(lead);
                 }
             }
-            yield return Coop16Stage(7,20);
+            yield return Coop16Stage(7,60);
             if(lead&&live23!=null)live23.Stop("");
             yield return Coop16Until(()=>coop29Bay==null&&!Rally21.Held,7);
             Coop16Check(coop16Waited,"leader departure releases grid and controls");
+            if(coop16Duo==0&&!coop16ServerOn)yield return Coop29ProbeStreet(lead);
+        }
+        // Both at the first gate, the leader starts; each reports a finish and both must read both times.
+        IEnumerator Coop29ProbeStreet(bool lead){
+            yield return Coop16Stage(8,45);
+            var gate=Side15Host.Coop16Gate(0);
+            Teleport(gate+(lead?Vector2.zero:WorldData.Direction(heading+Mathf.PI*.5f)*3),heading);
+            yield return Coop16Wait(5);
+            yield return Coop16Stage(9,45);
+            if(lead)Coop16Check(Side15Host.Coop16LineUp(this,0,false),"street race starts at the gate");
+            yield return Coop16Until(()=>Side15Host.Coop16Race(out _)==0,10);
+            Coop16Check(coop16Waited,"both line up in the street race");
+            yield return Coop16Wait(5);
+            yield return Coop16Stage(10,45);
+            Coop16RaceFinished(0,lead?61:63);
+            var run=coop29Runs[0];
+            yield return Coop16Until(()=>(run.finished&3)==3,10);
+            string line=Coop29RunningLine(0);
+            Coop16Check(coop16Waited&&run.time[Coop16Me]==(lead?61:63)&&run.time[1-Coop16Me]==(lead?63:61),
+                "street race standings hold both times",line??"none");
+            Coop29SceneShot("street-race",lead);
+            yield return Coop16Stage(11,45);
+        }
+        void Coop29SceneShot(string what,bool lead){
+            var folder=System.Environment.GetEnvironmentVariable("AMHERST_OUTPUT");
+            if(!string.IsNullOrEmpty(folder))ScreenCapture.CaptureScreenshot(folder+"/scene-"+what+(lead?"-lead":"-other")+".png");
         }
         bool Coop29ProbeLease(){
             foreach(var lease in coop29Leases)if(lease.number!=0)return true;

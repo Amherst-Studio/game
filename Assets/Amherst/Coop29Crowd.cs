@@ -198,6 +198,7 @@ namespace Amherst
             coop29Group=coop29Epoch=coop29LifeSeat=0;coop29GroupAt=coop29SightAt=0;
             coop29CarsClear=coop29MenClear=0;
             Array.Fill(coop29Description,-1);
+            Array.Clear(coop29OutUntil,0,coop29OutUntil.Length);
             for(int i=0;i<coop29CarsTrack.Length;i++)(coop29CarsTrack[i]??=new Coop16Track()).Clear();
             for(int i=0;i<coop29MenTrack.Length;i++)(coop29MenTrack[i]??=new Coop16Track()).Clear();
             if(client){Street13PoliceClear(-1);Heat21Set(0);street13Stars=0;street13Heat=0;}
@@ -205,7 +206,7 @@ namespace Amherst
         partial void Coop29LawJoined(int seat){coop29Description[seat]=-1;}
         partial void Coop29LawGone(int seat){
             Coop29ClearGuest(seat);Coop29ReleaseSeat(seat);
-            coop29Description[seat]=-1;coop29Groups[seat]=coop29Links[seat]=0;
+            coop29Description[seat]=-1;coop29Groups[seat]=coop29Links[seat]=0;coop29OutUntil[seat]=0;
             if(rage27Guest==coop16Guests[seat])Rage27Reset();
             coop29GroupAt=0;
         }

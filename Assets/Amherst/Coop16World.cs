@@ -163,7 +163,6 @@ namespace Amherst
             if(!r.Ok||sky>3)return;
             Valley.RequestHour(hour,true);weather=sky;rain=wet;LightingPreset();
             Coop28HoldDays();
-            Tell("The clock and the sky are the host's: sleeping does not pass time for you.",9);
             if(!walking){speed=0;cruise=false;}
             var side=Direction(bearing+Mathf.PI*.5f)*(3f*Coop16Me);
             var at=new Vector2(x,y)+side;
@@ -328,7 +327,8 @@ namespace Amherst
             }
             for(int i=0;i<Street13OfficerCount;i++){
                 var o=street13Officers[i];
-                if(o.on&&(o.map-player).sqrMagnitude<=60*60&&Police30Line(o.map,player))coop29MenClear|=1<<i;
+                // As far as an officer can see at all (Police30.Looks judges the rest on the host).
+                if(o.on&&(o.map-player).sqrMagnitude<=Police30.Day*Police30.Day&&Police30Line(o.map,player))coop29MenClear|=1<<i;
             }
         }
         bool Coop29Clear(int seat,int kind,int number){

@@ -74,6 +74,55 @@ namespace Amherst
             }
             Coop16Check(last>1.49f&&jump<.6f,"15 m/s police track at 60 fps",jump.ToString());
         }
+        IEnumerator Coop29LawPhoto(string name){
+            if(walker==null)yield break;
+            yield return Coop29Photo(name,walker.position+Vector3.up,new Vector3(9,6,9));
+        }
+        // A guest far away: the streets round them are lived in, an arrest and the clinic work, and the
+        // other player's stars stay through both.
+        IEnumerator Coop29LawFar(int first,int second){
+            yield return Coop16Stage(70,60);
+            if(!coop16ServerOn&&Coop16Me==second){
+                var was=new Vector2[folks.Length];var ids=new int[folks.Length];
+                for(int i=0;i<folks.Length;i++){was[i]=folks[i].map;ids[i]=folks[i].alive?folks[i].id:-1;}
+                yield return Coop16Wait(6);
+                int near=0,moved=0;
+                for(int i=0;i<folks.Length;i++){
+                    var f=folks[i];
+                    if(!f.alive||(f.map-player).sqrMagnitude>90*90)continue;
+                    near++;if(f.id==ids[i]&&(f.map-was[i]).sqrMagnitude>1)moved++;
+                }
+                Coop16Check(near>0&&moved>0,"people near the far player go on living",$"near {near} moved {moved}");
+                yield return Coop29LawPhoto("law-far-people");
+            }
+            yield return Coop16Stage(71,60);
+            for(int outcome=2;outcome>0;outcome--){
+                int arrests=street13Arrests,knocks=street13KnockOuts;
+                if(Coop29Host){
+                    Coop29LawSet(first,1);Coop29LawSet(second,1);
+                }else if(Coop16Me==second){
+                    yield return Coop16Until(()=>street13Stars==1,10);
+                }
+                yield return Coop16Stage(outcome==2?72:74,60);
+                if(Coop29Host){
+                    var k=Coop29As(second);
+                    try{if(k.active){if(outcome==2)Street13Begin(2);else Street13Hurt(1000);}}
+                    finally{Coop29Back(k);}
+                    yield return Coop16Until(()=>Coop29Stars(second)==0,8);
+                    Coop16Check(coop16Waited&&Coop29Stars(first)==1,
+                        (outcome==2?"arrest":"knock-out")+" of one player leaves the other wanted");
+                }else if(Coop16Me==second){
+                    yield return Coop16Until(()=>outcome==2?street13Arrests>arrests:street13KnockOuts>knocks,8);
+                    Coop16Check(coop16Waited,outcome==2?"guest is arrested":"guest goes to the clinic");
+                    yield return Coop16Wait(2);
+                    yield return Coop29LawPhoto(outcome==2?"law-arrest":"law-clinic");
+                    yield return Coop16Until(()=>street13Outcome==0,8);
+                    Coop16Check(coop16Waited&&street13Stars==0&&walking,"guest is back on foot and free");
+                }
+                yield return Coop16Stage(outcome==2?73:75,60);
+                if(Coop29Host){Coop29LawSet(first,0);Coop29LawSet(second,0);}
+            }
+        }
         IEnumerator Coop29LawProbe(bool lead){
             Coop29LawTrack();
             int first=coop16ServerOn||coop16Duo>0?1:0,second=first+1;
@@ -133,6 +182,12 @@ namespace Amherst
                     yield return null;
                 }
                 Coop16Check(a&&b,"police arrive within 60 m for both players in 60 s",$"first {a} second {b}");
+                // All in one frame: the next packet would put the flags back.
+                var lying=coop16Guests[second];int stood=lying.flags,had=0,has=0;
+                foreach(var c in street13Cops)if(c.on&&c.who==second)had++;
+                lying.flags|=F16Down;Coop29Allocate();lying.flags=stood;
+                foreach(var c in street13Cops)if(c.on&&c.who==second)has++;
+                Coop16Check(had>0&&has==had,"police stay with a guest who is knocked over",$"before {had} after {has}");
                 int car=Coop29LawCar(second,350);
                 Coop29LawSet(first,0);
                 Coop16Check(car>=0&&street13Cops[car].on&&street13Cops[car].who==second&&Coop29Stars(second)==2,
@@ -142,6 +197,7 @@ namespace Amherst
             }else if(Coop16Me==first||Coop16Me==second){
                 yield return Coop16Until(()=>street13Stars>0,15);
                 Coop16Check(coop16Waited&&street13Stars==(Coop16Me==first?1:2),"own star count received",Heat21State());
+                yield return Coop29LawPhoto("law-wanted");
             }
             yield return Coop16Stage(64,90);
             if(Coop29Host){
@@ -156,7 +212,8 @@ namespace Amherst
                 yield return Coop16Until(()=>street13Stars==0,40);
                 Coop16Check(coop16Waited,"guest sees escape");
             }
-            yield return Coop16Stage(65,60);
+            if(!coop16ServerOn&&first==0)yield return Coop29LawFar(first,second);
+            yield return Coop16Stage(65,150);
             if(coop16ServerOn||coop16Duo>0){
                 if(!coop16ServerOn)Coop16OnRoad(coop16Town,Coop16Me*9);
                 yield return Coop16Stage(66);

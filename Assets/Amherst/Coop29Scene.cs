@@ -433,7 +433,7 @@ namespace Amherst
                     for(int i=0;i<Cars;i++)b.Append((char)('0'+race.Order[i]));
                     for(int i=0;i<Cars;i++)b.Append((char)('1'+race.Cars[i].driver));
                     for(int i=0;i<Cars;i++){if(i!=0)b.Append(',');b.Append(Mathf.RoundToInt(race.Cars[i].finish*1000));}
-                    var board=Coop29Part(a,2);board.text=b.ToString();g.Coop29Publish(a,board);
+                    var board=Coop29Part(a,2);board.text=a.board=b.ToString();g.Coop29Publish(a,board);   // the host sends no echo to a guest who leads
                 }
                 return true;
             }
@@ -467,6 +467,9 @@ namespace Amherst
                 }
                 if(fresh){Array.Copy(race.Cars,was,Cars);CarsNewRace();CarsPlace();}
                 alpha=1;
+                if(entered&&Now==State.Idle&&standingsDue&&race.Over){
+                    Standings();Coop29Exit();raceOwn=false;return;
+                }
                 if(entered){
                     Clock=clock;
                     if(race.Over&&standingsDue)Standings();

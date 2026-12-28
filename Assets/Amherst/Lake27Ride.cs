@@ -158,7 +158,7 @@ namespace Amherst
             lake27Tap=!away&&Tap(Key.F);
             bool beside=!Coop29Remote(2)&&!lake27Riding&&!TriumphDoor()&&Lake27Beside(boat);
             lake27Claim=lake27Tap&&(lake27Riding||beside);
-            lake27Hint=beside?.25f:lake27Hint-Time.unscaledDeltaTime;
+            if(beside)lake27Hint=Time.unscaledTime+.25f;     // a time, not a countdown: a boat that unloads stops calling this
             if(!lake27Riding)return;
             pace=0;move10Live=false;
             float speed=boat.hull.Speed,gas=0,way=0;
@@ -312,7 +312,7 @@ namespace Amherst
         }
         void Lake27Hud(){
             if(page!=0||cleanFrame)return;
-            if(lake27Hint>0&&!lake27Riding&&walking){
+            if(Time.unscaledTime<lake27Hint&&!lake27Riding&&walking){
                 string prompt=Pad16.Text(Pad16Hints.Either("{EnterExit}   Get into the boat","{Board}   Get into the boat"));
                 Fill(W*.5f-150,H-180,300,36,Ink);Fill(W*.5f-150,H-180,3,36,Gold);
                 Center(prompt,W*.5f-150,H-180,300,36,15,Milk,bold);
