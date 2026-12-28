@@ -30,10 +30,10 @@ namespace Amherst {
                 public float width,length,radius,track,front,back;
             }
             readonly Size[] sizes=new Size[Shapes];
-            // The second half holds moving cars too far away to cast a shadow.
+            // The second half holds cars beyond shadow range at every detail level.
             readonly Parts[] parts=new Parts[Levels*Shapes*2];
-            // Moving cars: full detail, middle detail and shadow reach in metres.
-            const float MovingNear=24,MovingMiddle=68,MovingShadow=36;
+            // Moving car detail distances in meters.
+            const float MovingNear=24,MovingMiddle=68;
             readonly List<Matrix4x4> contact=new List<Matrix4x4>();
             // Cars with their own dented shell, or with a door open (Board18.cs), stand as ordinary objects.
             Transform home18;
@@ -216,12 +216,13 @@ namespace Amherst {
                 float close=(moving?MovingNear:34)+adjust,middling=(moving?MovingMiddle:89)+adjust;
                 int lod=d<close*close?0:d<middling*middling?1:2;
                 if(car10Level>=0)lod=car10Level;
-                bool far2cast=moving&&d>MovingShadow*MovingShadow;
+                float reach=moving?gfx15CarShade:Mathf.Max(97,gfx15CarShade*1.3f);
+                bool far2cast=d>reach*reach;
                 if(lod==0)near++;else if(lod==1)middle++;else far++;
                 if(moving)rolling++;
                 if(braking)lit++;
                 int state=moving?braking?2:1:0,finish=Finish18(id,color)+state*liveries;
-                var q=parts[id*Levels+lod+(far2cast&&lod<2?Shapes*Levels:0)];
+                var q=parts[id*Levels+lod+(far2cast?Shapes*Levels:0)];
                 if(!q.paint.TryGetValue(finish,out var group))q.paint[finish]=group=new List<Car10Pose>();
                 // Where this car was one frame ago, so that temporal anti-aliasing follows it.
                 Matrix4x4 was=pose;float rolled=travel;
@@ -315,7 +316,7 @@ namespace Amherst {
                 for(int i=0;i<parts.Length;i++){
                     var q=parts[i];
                     if(q.tires.Count==0)continue;
-                    bool shadows=i<Shapes*Levels&&i%Levels<2;
+                    bool shadows=i<Shapes*Levels;
                     if(q.burnt.Count!=0){
                         if(!wreck31Char){
                             wreck31Char=Keep(new Material(colors[0]));
