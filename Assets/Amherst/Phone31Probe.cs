@@ -17,6 +17,8 @@ namespace Amherst
             Debug.Log((ok?"PROBE PASS phone31 ":"PROBE FAIL phone31 ")+numbers);
         }
         IEnumerator PadPress47(GamepadButton button){
+            // Several test games run at once; only one of them has the focus.
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
             var pad=Pad16.Host.pad16Virtual;
             InputSystem.QueueStateEvent(pad,new GamepadState().WithButton(button));
             yield return null;

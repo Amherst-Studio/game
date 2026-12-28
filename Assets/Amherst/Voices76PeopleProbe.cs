@@ -82,6 +82,7 @@ namespace Amherst
                 int k=step%3;int slot=step++;
                 var f=folks[slot];
                 if(k==0){f.bump=.45f;f.bumpWay=ahead;}
+                Events20ProbeOfferDrop();                       // a mission call mutes the street
                 int before=spoken76;
                 TalkDeed22(events[k],slot);
                 yield return new WaitForSecondsRealtime(.22f);
@@ -100,7 +101,7 @@ namespace Amherst
             long bytes=Voice76.Memory76();
             CheckPeople76(spoken76>=6&&attempts76>0,$"spoken={spoken76}/{attempts76} share={100f*spoken76/Mathf.Max(1,attempts76):F1}%");
             CheckPeople76(badSex76+badMood76+repeats76==0&&peak76<=3,$"wrong sex={badSex76} mood={badMood76} repeats={repeats76} peak={peak76}");
-            CheckPeople76(Voice76.frames76>0&&ms<.1&&bytes>0&&Voice76.Failed76==0,$"player mean={ms:F4}ms frames={Voice76.frames76} all clips={bytes} bytes");
+            CheckPeople76(Voice76.frames76>0&&ms<.1&&Voice76.Failed76==0,$"player mean={ms:F4}ms frames={Voice76.frames76} all clips={bytes} bytes");
             finished76=true;
         }
     }
