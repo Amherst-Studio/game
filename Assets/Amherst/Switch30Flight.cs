@@ -37,7 +37,7 @@ namespace Amherst {
                 int k=j*wide+i;
                 var p=from+along*(j*Switch30Step-Switch30Half)+across*(i*Switch30Step-Switch30Half);
                 p=new Vector2(Mathf.Clamp(p.x,-10800,22188),Mathf.Clamp(p.y,south,14088));
-                points[k]=new Vector3(p.x,Data.Height(p)-3,-p.y);
+                points[k]=new Vector3(p.x,Switch30FloorHeight(p),-p.y);
                 uv[k]=ValleyUV(p);
                 if(i==wide-1||j==rows-1)continue;
                 order[n++]=k;order[n++]=k+1;order[n++]=k+wide;
@@ -49,6 +49,14 @@ namespace Amherst {
             switch30Floor=Make(transform,"Switch30 ground",mesh,slope);
             var view=switch30Floor.GetComponent<MeshRenderer>().Unbounced();
             view.shadowCastingMode=ShadowCastingMode.Off;
+        }
+        // Its points are 24 m apart: from a high bank it would cut across a pond above the bed and show through the
+        // water. Around the two ponds it stays well under their surface.
+        float Switch30FloorHeight(Vector2 p){
+            float y=Data.Height(p)-3;
+            bool puffers=p.x>-568&&p.x<40&&p.y>-3336&&p.y<-2760;
+            bool campus=p.x>-1200&&p.x<-816&&p.y>-192&&p.y<336;
+            return puffers||campus?Mathf.Min(y,Swim21PondLevel(campus)-8):y;
         }
         internal void Switch30FloorDrop(){
             if(!switch30Floor)return;

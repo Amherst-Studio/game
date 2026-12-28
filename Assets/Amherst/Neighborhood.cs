@@ -339,7 +339,7 @@ namespace Amherst
         }
         public void Initialize(WorldData geo)
         {
-            InitStream();Data=geo;FabricInit();HomesInit();lake=new Material(Resources.Load<Material>("Fx/StillWater"));Plants();InitHorizon();ReservoirSurfaces();PondSurfaces();Lake27Surfaces();
+            InitStream();Data=geo;FabricInit();HomesInit();lake=new Material(Resources.Load<Material>("Fx/StillWater"));Plants();InitHorizon();ReservoirSurfaces();Lake27Surfaces();
             signIndex=Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string,int>>(Resources.Load<TextAsset>("streetSignsIndex").text);
             enamel=Lit(Resources.Load<Texture2D>("streetSigns"),.27f);
             var palette=new Color32[256*128];
@@ -764,9 +764,27 @@ namespace Amherst
             bool reservoir=depths!=null&&depths[0].y>0;
             if(reservoir){Lakeside(block,origin,depths);RockBank(block,origin,depths);}
             else if(depths!=null){
+                var bed=new List<Vector3>(vertices.Length);
                 Shoreline(block,origin,depths);
-                block.water=PondWater(vertices,depths,indices,Swim21PondLevel(origin.x< -860));
-                if(block.water)PondFace(block.root.transform,origin,block.water);
+                var tris=new List<int>();
+                for(int k=0;k<vertices.Length;k++){
+                    var pt=vertices[k];
+                    bed.Add(new Vector3(pt.x,Swim21PondLevel(origin.x< -860),pt.z));
+                }
+                for(int k=0;k<indices.Length;k+=3){
+                    int a=indices[k],b=indices[k+1],c=indices[k+2];
+                    if(depths[a].x<0&&depths[b].x<0&&depths[c].x<0)continue;
+                    WaterTriangle(bed,tris,a,b,c);
+                }
+                if(tris.Count>0){
+                    block.water=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                    block.water.SetVertices(bed);
+                    block.water.SetTriangles(tris,0);
+                    WaterFrame(block.water,bed);
+                    block.water.RecalculateBounds();
+                    var pond=Make(block.root.transform,origin.x< -860?"Campus Pond · surface":"Puffer’s Pond · surface",block.water,lake);
+                    pond.GetComponent<MeshRenderer>().shadowCastingMode=ShadowCastingMode.Off;
+                }
             }
             Load13.Next(Load13.AttachShore,ref t21);
             AttachOverpasses(block);AttachRoads(block);AttachPavement(block);
