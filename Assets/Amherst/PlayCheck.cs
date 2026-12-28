@@ -206,7 +206,7 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
-            if(Valley.Has("-switch30Probe")){yield return ShotGuard(Switch30Probe());Application.Quit();yield break;}
+            if(Valley.Has("-switch30Probe")){yield return Switch30Run();yield break;}
             if(Valley.Has("-height27Probe")){yield return ShotGuard(Height27Probe());Application.Quit();yield break;}
             if(Valley.Has("-bike29Probe")){yield return Bike29Probe();yield break;}
             if(Valley.Has("-umass23Probe")){Directory.CreateDirectory(TestFolder);yield return ShotGuard(Umass23Probe());Application.Quit();yield break;}
