@@ -245,6 +245,17 @@ namespace Amherst
             for(int i=0;i<o.door.Length;i++)o.door[i]=0;
             if(!Board18Busy||board18Door<0)return;
             o.door[board18Door]=Board18Swing;
+            // Parking was submitted before Street13Leave added the slot this frame.
+            if(!board18In&&board18Time==0&&!bus30Taken){
+                foreach(var shown in town.passing)
+                    if(shown.type==street13Type&&(shown.pose.GetPosition()-board18At).sqrMagnitude<.09f)return;
+                foreach(var slot in street13Left){
+                    if(slot.bus30||slot.type!=street13Type||(slot.pose.GetPosition()-board18At).sqrMagnitude>=.09f)continue;
+                    town.passing.Add(new Neighborhood.PassingCar{type=slot.type,paint=slot.paint,pose=slot.pose,
+                        parked=true,flat=Knife20Flats(slot.map,slot.pose),lift=Upgrades20Parked(in slot)});
+                    break;
+                }
+            }
         }
         float Board18Swing=>motion52.Swing(board18Time-board18Walk);
         void Board18Pose(CastRig rig,float dt){
