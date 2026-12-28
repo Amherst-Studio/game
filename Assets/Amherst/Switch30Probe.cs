@@ -2,16 +2,69 @@
 using System.Collections;
 using System.IO;
 using UnityEngine;
+using UnityEngine.UIElements;
+using System;
+using System.Collections.Generic;
+using Object=UnityEngine.Object;
 using static Amherst.WorldData;
 
 namespace Amherst {
     public sealed partial class Homecoming {
         float Switch30Deadline;
         readonly WaitForEndOfFrame Switch30Frame=new WaitForEndOfFrame();
+        int Switch30Passed,Switch30Failed;
         void Switch30Check(bool pass,string caption){
             Require(Time.realtimeSinceStartup<Switch30Deadline,"switch30 timeout");
-            Require(pass,"switch30 "+caption);
-            Debug.Log("AMHERST switch30 "+caption);
+            if(pass)Switch30Passed++;else Switch30Failed++;
+            Debug.Log((pass?"PROBE PASS switch30 ":"PROBE FAIL switch30 ")+caption);
+        }
+        // Run the probe so that its last line is always the count, after a fault too.
+        IEnumerator Switch30Run(){
+            var stack=new Stack<IEnumerator>();
+            stack.Push(Switch30Probe());
+            while(stack.Count>0){
+                bool more=false;object now=null;
+                try{
+                    more=stack.Peek().MoveNext();
+                    if(more)now=stack.Peek().Current;
+                }catch(Exception e){
+                    Switch30Failed++;
+                    Debug.LogException(e);
+                    foreach(var part in stack)(part as IDisposable)?.Dispose();
+                    ReleaseCamera();
+                    break;
+                }
+                if(!more){stack.Pop();continue;}
+                if(now is IEnumerator child){stack.Push(child);continue;}
+                yield return now;
+            }
+            Debug.Log($"PROBE switch30 done, pass {Switch30Passed}, fail {Switch30Failed}");
+            Application.Quit(Switch30Failed==0?0:3);
+        }
+        bool Switch30HudGone{
+            get{
+                if(!Hud.Hidden)return false;
+                foreach(var page in GetComponentsInChildren<UIDocument>()){
+                    var root=page.rootVisualElement;
+                    if(page.gameObject.name!="Hud"&&root!=null&&root.resolvedStyle.display!=DisplayStyle.None&&(root.style.opacity.keyword!=StyleKeyword.Undefined||root.style.opacity.value>0))return false;
+                }
+                return true;
+            }
+        }
+        // How many of the picture's centre and four corners look down on nothing.
+        int Switch30Holes(){
+            int holes=0;
+            for(int i=0;i<5;i++){
+                var ray=lens.ViewportPointToRay(new Vector3(i==0?.5f:(i&1)==1?.02f:.98f,i==0?.5f:i<3?.02f:.98f));
+                if(ray.direction.y>-.05f)continue;      // sky
+                float t=0;var p=Vector2.zero;
+                for(int k=0;k<4;k++){
+                    p=new Vector2(ray.origin.x+ray.direction.x*t,-(ray.origin.z+ray.direction.z*t));
+                    t=(data.Height(p)-ray.origin.y)/ray.direction.y;
+                }
+                if(t<3000&&!town.Switch30Under(p))holes++;
+            }
+            return holes;
         }
         void Switch30ReasonsProbe(){
             void Check(Switch30Conditions facts,Switch30Block expected){
@@ -101,6 +154,9 @@ namespace Amherst {
                     Switch30Check(Switch30Pick==(initial+1)%travelers.Length,"arrow moves selection");
                     yield return CastKey(Actions.Legacy(Cmd.Answer1+id));
                     Switch30Check(Switch30Pick==id,"number selects "+Switch30Name(id));
+                    var told=new HashSet<string>();bool twice=false;
+                    for(int i=0;i<travelers.Length;i++)if(i!=traveler)twice|=!told.Add(Switch30Doing(i));
+                    Switch30Check(!twice,"no two characters do the same: "+string.Join(", ",told));
                     yield return Switch30Frame;SaveView("switch30-strip-"+n+".png");
                     yield return null;
                     castHeld.Remove(key);yield return null;
@@ -139,12 +195,12 @@ namespace Amherst {
             Switch30Check(Switch30ResumeLeft>0&&Switch30Lives[traveler].scene!=prior,"resume after load, different scene");
             castHeld.Add(Actions.Legacy(Cmd.Forward));yield return null;castHeld.Clear();
             Switch30Check(!Switch30Locked&&Switch30Weight>0,"early input blends back");
-            Switch30Check(true,"probe passed, seconds "+(330+Time.realtimeSinceStartup-Switch30Deadline));
+            Debug.Log("AMHERST switch30 seconds "+(330+Time.realtimeSinceStartup-Switch30Deadline));
         }
         RenderTexture Switch30Capture;
         IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null){
             float next=0,peak=0,jump=0,clearance=float.PositiveInfinity,highest=0;
-            int frames=0,count=0,inside=0,slow=0;
+            int frames=0,count=0,inside=0,slow=0,hud=0,holes=0,hudPictures=0,holePictures=0;
             var was=Switch30Eye;
             double now=Time.realtimeSinceStartupAsDouble;
             float range=Switch30Distance,up25=0,up90=0,top=0,down90=0,down25=0;
@@ -152,7 +208,7 @@ namespace Amherst {
             while(Switch30Flying){
                 yield return Switch30Frame;
                 double end=Time.realtimeSinceStartupAsDouble;
-                if(frames++>0){float ms=(float)(1000*(end-now));peak=Mathf.Max(peak,ms);if(ms>40)slow++;}
+                if(frames++>0){float ms=(float)(1000*(end-now));peak=Mathf.Max(peak,ms);if(ms>40){slow++;Debug.Log($"AMHERST slow30 {name} at {Switch30Clock:F2} s: {ms:F0} ms");}}
                 now=end;var eye=lens.transform.position;
                 jump=Mathf.Max(jump,(eye-was).magnitude);was=eye;
                 Vector2 map=new Vector2(eye.x,-eye.z);
@@ -160,6 +216,13 @@ namespace Amherst {
                 clearance=Mathf.Min(clearance,above);highest=Mathf.Max(highest,above);
                 if(above<25&&town.InBuilding(map))inside++;
                 float t=Switch30Clock;
+                bool shown=false;int open=0;
+                // The last frame of a flight has already landed.
+                if(!glide&&Switch30Flying){
+                    shown=!Switch30HudGone;open=Switch30Holes();
+                    if(shown)hud++;
+                    holes+=open;
+                }
                 if(!glide){
                     float rise=eye.y-Switch30From.y,drop=eye.y-walker.position.y-1.35f;
                     if(t>=.48f&&t<=.56f)up25=rise;
@@ -173,8 +236,12 @@ namespace Amherst {
                     if(auditTarget)Graphics.Blit(auditTarget,pics[count]);
                     else{
                         ScreenCapture.CaptureScreenshotIntoRenderTexture(Switch30Capture);
-                        Graphics.Blit(Switch30Capture,pics[count]);
+                        // The capture is stored top row first on D3D and Metal: turn it back.
+                        if(SystemInfo.graphicsUVStartsAtTop)Graphics.Blit(Switch30Capture,pics[count],new Vector2(1,-1),new Vector2(0,1));
+                        else Graphics.Blit(Switch30Capture,pics[count]);
                     }
+                    if(shown)hudPictures++;
+                    if(open>0)holePictures++;
                     count++;next+=.5f;
                 }
                 Require(Time.realtimeSinceStartup<Switch30Deadline,"switch30 deadline");
@@ -184,6 +251,13 @@ namespace Amherst {
             string stats=$"{name} wall={now-began:F3} steps={up25:F1}/{up90:F1}/{top:F1}/{down90:F1}/{down25:F1} range={range:F1}m t={duration:F3} wait={wait:F3} cross={Switch30Cross:F3} peak={peak:F1}ms over40={slow}/{frames} jump={jump:F2}m clearance={clearance:F2}m maxHeight={highest:F1}m inside={inside} shots={count}";
             float resume=Switch30ResumeLeft;
             double landed=Time.realtimeSinceStartupAsDouble;
+            if(!glide){
+                while(Hud.Fade<1&&Time.realtimeSinceStartupAsDouble-landed<2)yield return null;
+                double back=Time.realtimeSinceStartupAsDouble-landed;
+                Switch30Check(Hud.Fade>=1&&back<=.4+peak*.001,name+" HUD back after "+back.ToString("F2")+" s");
+                Switch30Check(hud==0&&hudPictures==0,$"{name} HUD and bubbles off in flight: {hud} of {frames} frames, {hudPictures} of {count} pictures showed them");
+                Switch30Check(holes==0&&holePictures==0,$"{name} ground under centre and corners: {holes} empty points, {holePictures} of {count} pictures");
+            }
             while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
             double resumed=Time.realtimeSinceStartupAsDouble-landed;
             var restore=RenderTexture.active;
@@ -216,6 +290,9 @@ namespace Amherst {
                 lastPose=player;move10Live=false;s.scene=i;s.last=-1;
                 Switch30Resume(false);
                 float span=Switch30ResumeLeft;
+                // A call that comes in now waits for the end of the scene.
+                bool rings=i==0&&missions13!=null&&missions13.State==Activities.State.Idle&&missions13Offer<0;
+                if(rings)Missions13Event(new Activities.Event{Kind=Activities.EventKind.Message,A=0});
                 yield return null;
                 var at=activePerson.body.position+Vector3.up;
                 HoldCamera(at+activePerson.body.right*3.2f+activePerson.body.forward*.65f,at,43);
@@ -225,7 +302,13 @@ namespace Amherst {
                 Switch30Check(span>=1&&span<=2.5f&&activePerson.body.gameObject.activeInHierarchy&&
                     people20.sets[0].clips.ContainsKey(Switch30Clips[i])&&people20.sets[1].clips.ContainsKey(Switch30Clips[i]),
                     Switch30Titles[i]+" "+Switch30Clips[i]+" "+span);
+                if(rings)Switch30Check(missions13Offer<0&&missions13Later==0,"a call waits while the scene plays");
                 while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
+                if(rings){
+                    for(int f=0;f<30&&missions13Offer<0;f++)yield return null;
+                    Switch30Check(missions13Offer==0,"the call comes after the scene");
+                    missions13Offer=missions13Later=-1;
+                }
             }
         }
     }

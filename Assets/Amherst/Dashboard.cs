@@ -63,7 +63,7 @@ namespace Amherst
             i4Dark=0;
             if(auditTarget!=null||cleanFrame)return;
             if(!ready){
-                if(intro30Town)return;
+                if(intro30Under)return;
                 I4On("loading");
                 Fill(0,0,W,H,Ink);
                 Center("Amherst",0,H*.5f-109,W,118,92,Gold,script);
@@ -106,7 +106,7 @@ namespace Amherst
             if(!showStats){
                 Right("Amherst",W-240,17,213,51,39,Ink,script);Right("Amherst",W-242,15,213,51,39,Milk,script);
             }
-            if(target>=0&&!rally){
+            if(target>=0&&!rally&&!Switch30Strip){
                 var to=Destination(target);
                 Fill(25,H-238,214,49,shade);
                 Text(to.name,36,H-238,194,25,16,Milk,bold);

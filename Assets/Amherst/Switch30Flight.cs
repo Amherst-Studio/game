@@ -1,4 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.UIElements;
 using static Amherst.WorldData;
 
 namespace Amherst {
@@ -6,7 +9,65 @@ namespace Amherst {
         // The ring can lend its far blocks to the destination immediately. Keep
         // the departure cell until the close-up is over, even at high frame rates.
         internal bool Switch30Keep(Vector2Int key)=>host!=null&&host.Switch30Keep(key);
-        internal bool Switch30Ground(Vector2 p)=>active.TryGetValue(Cell(p),out var block)&&block.contact!=null;
+        // The destination stands when its cell and the eight around it do.
+        internal bool Switch30Ground(Vector2 p){
+            var cell=Cell(p);
+            for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+                if(!active.TryGetValue(cell+new Vector2Int(i,j),out var block))return false;
+                if(i==0&&j==0&&block.contact==null)return false;
+            }
+            return true;
+        }
+
+        // The valley mesh leaves a hole where the live cells belong, and a flight moves the cells. Until the ring
+        // stands again, a coarse ground 3 m under the real one lies along the whole way, so no cell shows without.
+        const float Switch30Step=24,Switch30Half=816;
+        GameObject switch30Floor;
+        Vector2 switch30Start,switch30End,switch30Along;
+        internal void Switch30Floor(Vector2 from,Vector2 to){
+            Switch30FloorDrop();
+            switch30Start=from;switch30End=to;
+            float length=Vector2.Distance(from,to);
+            var along=switch30Along=length>1?(to-from)/length:Vector2.up;
+            var across=new Vector2(along.y,-along.x);
+            int wide=(int)(Switch30Half*2/Switch30Step)+1,rows=Mathf.CeilToInt((length+Switch30Half*2)/Switch30Step)+1;
+            var points=new Vector3[wide*rows];var uv=new Vector2[wide*rows];var order=new int[6*(wide-1)*(rows-1)];
+            float south=Data.lake27==null?-9300:Lake27Data.Y0;
+            for(int j=0,n=0;j<rows;j++)for(int i=0;i<wide;i++){
+                int k=j*wide+i;
+                var p=from+along*(j*Switch30Step-Switch30Half)+across*(i*Switch30Step-Switch30Half);
+                p=new Vector2(Mathf.Clamp(p.x,-10800,22188),Mathf.Clamp(p.y,south,14088));
+                points[k]=new Vector3(p.x,Data.Height(p)-3,-p.y);
+                uv[k]=ValleyUV(p);
+                if(i==wide-1||j==rows-1)continue;
+                order[n++]=k;order[n++]=k+1;order[n++]=k+wide;
+                order[n++]=k+wide;order[n++]=k+1;order[n++]=k+wide+1;
+            }
+            var mesh=new Mesh{name="Switch30 ground",indexFormat=IndexFormat.UInt32};
+            mesh.vertices=points;mesh.uv=uv;mesh.triangles=order;
+            mesh.RecalculateNormals();mesh.RecalculateBounds();
+            switch30Floor=Make(transform,"Switch30 ground",mesh,slope);
+            var view=switch30Floor.GetComponent<MeshRenderer>().Unbounced();
+            view.shadowCastingMode=ShadowCastingMode.Off;
+        }
+        internal void Switch30FloorDrop(){
+            if(!switch30Floor)return;
+            Destroy(switch30Floor.GetComponent<MeshFilter>().sharedMesh);
+            switch30Floor.SetActive(false);Destroy(switch30Floor);
+            switch30Floor=null;
+        }
+#if AMHERST_TESTS
+        // Is there ground at this place: a live cell, the strip, or the valley mesh well away from its holes?
+        internal bool Switch30Under(Vector2 p){
+            if(active.ContainsKey(Cell(p)))return true;
+            if(!switch30Floor||!switch30Floor.activeInHierarchy)return false;
+            var r=p-switch30Start;
+            float along=Vector2.Dot(r,switch30Along),across=Vector2.Dot(r,new Vector2(switch30Along.y,-switch30Along.x));
+            if(along>=-Switch30Half&&along<=Vector2.Distance(switch30Start,switch30End)+Switch30Half&&Mathf.Abs(across)<=Switch30Half)return true;
+            static float Square(Vector2 v)=>Mathf.Max(Mathf.Abs(v.x),Mathf.Abs(v.y));
+            return Mathf.Min(Square(r),Square(p-switch30End))>600;
+        }
+#endif
     }
     public sealed partial class Homecoming {
         internal bool Switch30Keep(Vector2Int key)=>Switch30Flying&&!Switch30Near&&Switch30Clock<1.4f&&
@@ -51,6 +112,10 @@ namespace Amherst {
                     town.WalkLift(next.map)+1.38f*travelers[id].stature)));
             Switch30Clock=Switch30Wait=0;Switch30Skipped=false;
             Switch30Target=id;Switch30Flying=true;
+            if(!Switch30Near){
+                town.Switch30Floor(player,next.map);
+                Hud.Paint-=Switch30Caption;Hud.Paint+=Switch30Caption;
+            }
             Switch30Cross=Switch30Travel(range);
             if(Switch30Near)Switch30Arrive();
             else Switch30Weight=1;
@@ -82,8 +147,27 @@ namespace Amherst {
             foreach(var button in Actions.Buttons)if(button.WasPressedThisFrame())return true;
             return testing&&castTaps.Count!=0;
         }
+        // A flight shows the world and one name. Everything else fades back in once it has landed.
+        readonly List<UIDocument> Switch30Pages=new List<UIDocument>();
+        void Switch30Fade(float dt){
+            float fade=Switch30Flying&&!Switch30Near&&!Pad16.Lost?0:Mathf.MoveTowards(Hud.Fade,1,dt/.35f);
+            if(fade>=1&&Hud.Fade>=1)return;
+            Hud.Fade=fade;
+            // Pages of their own beside the Hud: race cards, the phone. One may open during a flight.
+            GetComponentsInChildren(Switch30Pages);
+            foreach(var page in Switch30Pages)
+                if(page.gameObject.name!="Hud"&&page.rootVisualElement!=null)page.rootVisualElement.style.opacity=fade;
+        }
+        void Switch30Caption(){
+            if(!Switch30Flying){Hud.Paint-=Switch30Caption;return;}
+            var panel=Hud.Layer("switch");
+            string name=Switch30Name(Switch30Target);
+            panel.Word(name,Hud.W-339,Hud.H-75,300,30,22,new Color(0,0,0,.7f),"heavy",TextAnchor.MiddleRight);
+            panel.Word(name,Hud.W-340,Hud.H-76,300,30,22,new Color(1,.98f,.92f),"heavy",TextAnchor.MiddleRight);
+        }
         void Switch30Advance(float dt){
-            if(!Switch30Flying)return;
+            Switch30Fade(dt);
+            if(!Switch30Flying){if(town.Queued==0)town.Switch30FloorDrop();return;}
             if(!Switch30Near&&Switch30Clock>=1&&!Switch30Skipped&&Switch30Any())Switch30Skipped=true;
             float rate=Switch30Skipped?Mathf.Max(1,(Switch30End-1.45f)/.68f):1;
             float t=Switch30Clock+dt*(Switch30Clock<Switch30End-.5f?rate:1);

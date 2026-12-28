@@ -239,8 +239,8 @@ namespace Amherst
             if(e.State!=A13.State.Idle)missions13Offer=missions13Later=-1;
             // The phone rang during a stage or race: the card comes once the result is closed.
             // The same key would answer both: 1 gave the mugger the wallet and took the mission, which ended the robbery.
-            if(missions13Offer>=0&&Events16First){missions13Later=missions13Offer;missions13Offer=-1;}
-            if(missions13Later>=0&&!RaceBusy23&&!Events16First&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;Missions13Chime();}
+            if(missions13Offer>=0&&(Events16First||Switch30Scene)){missions13Later=missions13Offer;missions13Offer=-1;}
+            if(missions13Later>=0&&!RaceBusy23&&!Events16First&&!Switch30Scene&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;Missions13Chime();}
             if(missions13Offer>=0){
                 missions13OfferLeft-=Time.deltaTime;
                 if(Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
@@ -290,7 +290,7 @@ namespace Amherst
             Coop16MissionEvent(in e);
             switch(e.Kind){
                 case A13.EventKind.Message:
-                    if(RaceBusy23||Events16First)missions13Later=e.A;
+                    if(RaceBusy23||Events16First||Switch30Scene)missions13Later=e.A;
                     else if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;Missions13Chime();}
                     break;
                 case A13.EventKind.Say:Missions13Said(e.Who,e.Text,e.Seconds);break;
