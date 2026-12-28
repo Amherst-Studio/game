@@ -201,8 +201,6 @@ namespace Amherst
                 case Kind.BinGrey:Wheelie(b,Paint.BinGreen,Paint.BinLid);break;
                 case Kind.BinBlue:Wheelie(b,Paint.BinBlue,Paint.BinBlue);break;
                 case Kind.Crate:Crate(b);break;
-                case Kind.Bench:Bench(b);break;
-                case Kind.LitterBin:Litter(b);break;
                 case Kind.Meter:Meter(b);break;
                 case Kind.BikeRack:Rack(b);break;
                 case Kind.Bollard:Bollard(b);break;
@@ -213,10 +211,7 @@ namespace Amherst
                 case Kind.CafeSet:Cafe(b);break;
                 case Kind.AFrame:Sandwich(b);break;
                 case Kind.Pumpkins:Pumpkins(b);break;
-                case Kind.CornStalks:Corn(b);break;
-                case Kind.HoseReel:Hose(b);break;
                 case Kind.LawnChair:Chair(b);break;
-                case Kind.Firewood:Wood(b);break;
             }
             return b.Make("Kerbside "+Info[(int)kind].name+(far?" far":""));
         }
@@ -294,36 +289,6 @@ namespace Amherst
             b.Cyl(.15f,.07f,.05f,.33f,.048f,Paint.Silver,8);
             if(b.far)return;
             b.Cyl(.13f,-.06f,.37f,.43f,.015f,Paint.Leaf,6);
-        }
-        static void Bench(Builder b){
-            foreach(int s in new[]{-1,1}){
-                float x=s*.8f;
-                b.Box(V(x,.23f,.2f),V(.065f,.46f,.065f),Paint.Iron);
-                b.Box(V(x,.45f,-.2f),V(.065f,.92f,.065f),Paint.Iron,Quaternion.Euler(-9,0,0));
-                b.Box(V(x,.4f,0),V(.065f,.055f,.46f),Paint.Iron);
-                b.Box(V(x,.66f,.02f),V(.08f,.04f,.5f),Paint.Iron);
-                b.Box(V(x,.55f,.24f),V(.045f,.2f,.045f),Paint.Iron);
-            }
-            int slats=b.far?2:5;
-            for(int i=0;i<slats;i++)b.Box(V(0,.45f,.22f-i*(.42f/(slats-.99f))),V(1.8f,.035f,b.far?.2f:.074f),Paint.Wood);
-            int backs=b.far?1:4;
-            for(int i=0;i<backs;i++){
-                float h=b.far?.71f:.57f+i*.098f;
-                b.Box(V(0,h,-.215f-(h-.57f)*.17f),V(1.8f,b.far?.34f:.074f,.03f),Paint.Wood,Quaternion.Euler(-9,0,0));
-            }
-        }
-        static void Litter(Builder b){
-            b.Cyl(0,0,0,.06f,.27f,Paint.Iron,12);
-            b.Cyl(0,0,.06f,.86f,.245f,Paint.Black,12,.275f);
-            b.Cyl(0,0,.86f,.92f,.305f,Paint.BinGreen,12);
-            b.Ball(V(0,.92f,0),.29f,.12f,Paint.BinGreen,12,3,true);
-            b.Box(V(0,.975f,.215f),V(.2f,.07f,.05f),Paint.Black,Quaternion.Euler(-35,0,0));
-            if(b.far)return;
-            for(int i=0;i<12;i++){
-                float a=i*Mathf.PI/6;
-                b.Tube(V(Mathf.Cos(a)*.262f,.05f,Mathf.Sin(a)*.262f),V(Mathf.Cos(a)*.292f,.87f,Mathf.Sin(a)*.292f),.022f,.022f,Paint.BinGreen,4);
-            }
-            b.Ring(V(0,.3f,0),Vector3.right,Vector3.forward,.278f,.018f,Paint.BinGreen,12);
         }
         static void Meter(Builder b){
             b.Cyl(0,0,0,1.02f,.033f,Paint.Silver,8);
@@ -440,34 +405,6 @@ namespace Amherst
         static void Pumpkins(Builder b){
             Pumpkin(b,-.08f,0,.2f);Pumpkin(b,.2f,.09f,.135f);Pumpkin(b,.12f,-.16f,.1f);
         }
-        static void Corn(Builder b){
-            int stalks=b.far?6:14;
-            for(int i=0;i<stalks;i++){
-                float a=i*2.4f,r=.04f+.07f*Valley.Hash01(i,21),h=1.45f+.4f*Valley.Hash01(i,22);
-                Vector3 foot=V(Mathf.Cos(a)*r*2,0,Mathf.Sin(a)*r*2),waist=V(Mathf.Cos(a)*r*.6f,.75f,Mathf.Sin(a)*r*.6f),
-                    tip=V(Mathf.Cos(a)*r*3.4f,h,Mathf.Sin(a)*r*3.4f);
-                b.Tube(foot,waist,.018f,.016f,Paint.Straw,b.far?3:4,false,false);
-                b.Tube(waist,tip,.016f,.006f,Paint.Straw,b.far?3:4,false,false);
-                var side=V(-Mathf.Sin(a),0,Mathf.Cos(a));
-                var from=Vector3.Lerp(waist,tip,.3f+.5f*Valley.Hash01(i,23));
-                var mid=from+V(Mathf.Cos(a)*.17f,.14f,Mathf.Sin(a)*.17f);
-                b.Tri(from-side*.012f,mid+side*.04f,from+side*.012f,Vector3.up,Paint.Straw);
-                b.Tri(mid+side*.04f,mid+V(Mathf.Cos(a)*.14f,-.16f,Mathf.Sin(a)*.14f),mid-side*.02f,Vector3.up,Paint.Straw);
-            }
-            b.Cyl(0,0,.72f,.78f,.09f,Paint.OldWood,10);
-        }
-        static void Hose(Builder b){
-            foreach(int s in new[]{-1,1}){
-                b.Tube(V(s*.2f,0,.2f),V(s*.2f,.36f,0),.018f,.018f,Paint.Iron,b.far?3:5);
-                b.Tube(V(s*.2f,0,-.2f),V(s*.2f,.36f,0),.018f,.018f,Paint.Iron,b.far?3:5);
-                b.Tube(V(s*.17f,.36f,0),V(s*.19f,.36f,0),.2f,.2f,Paint.Iron,b.Sides(12),true,true);
-            }
-            b.Tube(V(-.17f,.36f,0),V(.17f,.36f,0),.11f,.11f,Paint.Hose,b.Sides(10));
-            int turns=b.far?2:5;
-            for(int i=0;i<turns;i++)b.Ring(V(-.12f+i*(.24f/(turns-1)),.36f,0),Vector3.forward,Vector3.up,.14f,.028f,Paint.Hose,12);
-            b.Tube(V(.05f,.22f,.08f),V(.22f,.025f,.3f),.018f,.018f,Paint.Hose,4);
-            b.Tube(V(.22f,.025f,.3f),V(-.05f,.025f,.34f),.018f,.018f,Paint.Hose,4);
-        }
         static void Chair(Builder b){
             var seat=Quaternion.Euler(-12,0,0);
             foreach(int s in new[]{-1,1}){
@@ -483,24 +420,6 @@ namespace Amherst
                 float x=b.far?0:(i-2)*.105f,tall=b.far?.74f:.82f-Mathf.Abs(i-2)*.06f;
                 b.Box(V(x,.22f+tall*.45f,-.25f-tall*.17f),V(b.far?.5f:.09f,tall,.025f),Paint.ChairTeal,Quaternion.Euler(-22,0,0));
             }
-        }
-        static void Wood(Builder b){
-            int i=0;
-            for(int row=0;row<5;row++){
-                for(int k=0;k<7-(row&1);k++,i++){
-                    float x=-.51f+k*.17f+(row&1)*.085f,y=.085f+row*.148f,r=.075f+.012f*Valley.Hash01(i,31),z=(Valley.Hash01(i,32)-.5f)*.06f;
-                    b.Tube(V(x,y,-.21f+z),V(x,y,.21f+z),r,r,Paint.Bark,b.Sides(8),false,false);
-                    for(int end=-1;end<=1;end+=2){
-                        int sides=b.Sides(8);
-                        var c=V(x,y,end*.21f+z);
-                        for(int s=0;s<sides;s++){
-                            float a0=s*Mathf.PI*2/sides,a1=(s+1)*Mathf.PI*2/sides;
-                            b.Tri(c,c+V(Mathf.Cos(a0),Mathf.Sin(a0),0)*r,c+V(Mathf.Cos(a1),Mathf.Sin(a1),0)*r,V(0,0,end),Paint.Wood);
-                        }
-                    }
-                }
-            }
-            foreach(int s in new[]{-1,1})b.Box(V(s*.65f,.43f,0),V(.07f,.86f,.07f),Paint.OldWood);
         }
     }
 }

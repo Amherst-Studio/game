@@ -7,8 +7,7 @@ namespace Amherst
 {
     public sealed partial class Events16Host
     {
-        // Use the existing orchard crate, independently of
-        // whether a chance encounter is running. The caller owns these copies.
+        // The hopper and coach still use these two shapes.
         internal static Mesh[] Props22()
         {
             var v=new List<Vector3>(8);
@@ -19,7 +18,7 @@ namespace Amherst
             var block=Events16Finish("Routine timber",corners,t);
             v.Clear(); t.Clear();
             Events16Ellipsoid(v,t,Vector3.zero,Vector3.one,10,6);
-            return new[]{block,Events16Finish("Routine lens",v,t),Events16CrateMeshMake()};
+            return new[]{block,Events16Finish("Routine lens",v,t)};
         }
     }
 
@@ -50,12 +49,13 @@ namespace Amherst
         {
             internal readonly Mesh[] parts=Events16Host.Props22(), coach=new Mesh[8];
             readonly Material[] paint=new Material[8], bus=new Material[8];
-            // Five pitches (32 pieces each), eight drops
-            // and a parcel (3 each), an eight-piece hopper and up to two coaches.
-            const int Capacity=5*32+9*3+8+2*10;
+            // One submission per pitch and parcel, eight hopper parts, two coaches.
+            const int Capacity=5+9+8+2*10;
             readonly Props22 props;
             internal bool Exhausted=>props.Exhausted;
-            readonly Material[] crate;
+            readonly Material market;
+            readonly Mesh[,] displays=new Mesh[4,2];
+            internal Mesh MarketMesh(int i,int lod)=>market?displays[i,lod]:null;
             internal readonly int layers;
             public KitDraw22(Neighborhood town)
             {
@@ -69,7 +69,17 @@ namespace Amherst
                     m.SetColor("_BaseColor",colours[i]);
                     m.SetFloat("_Smoothness",.26f);
                 }
-                crate=new[]{paint[Pine22],paint[Brick22]};
+                market=Resources.Load<Material>("Props32Town/Market");
+                if(!market)Debug.LogError("Missing market material");
+                string[] names={"MarketApples","MarketBread","MarketFlowers","Parcel"};
+                for(int i=0;i<names.Length;i++){
+                    var model=Resources.Load<GameObject>("Props32Town/"+names[i]);
+                    if(model)foreach(var part in model.GetComponentsInChildren<MeshFilter>(true)){
+                        if(part.name==names[i]+"_LOD0")displays[i,0]=part.sharedMesh;
+                        if(part.name==names[i]+"_LOD1")displays[i,1]=part.sharedMesh;
+                    }
+                    if(!displays[i,0]||!displays[i,1])Debug.LogError("Incomplete market model "+names[i]);
+                }
                 LitGlow.Set(paint[Red22],new Color(11000,55,7));
                 LitGlow.Set(paint[Amber22],new Color(8200,2450,45));
                 props=new Props22("Routine22",Capacity,true);
@@ -85,32 +95,13 @@ namespace Amherst
                 props.Next(parts[0],paint[color],frame*Matrix4x4.TRS(at,Quaternion.Euler(angle,0,0),size));
             }
             internal void Flush() => props.End();
-            internal void Stall(Matrix4x4 m,int tint)
+            void MarketPart(Matrix4x4 pose,int index)
             {
-                for (int i=-1;i<=1;i+=2)
-                {
-                    for (int j=-1;j<=1;j+=2)
-                        Board(m,Iron22,new Vector3(1.15f*i,1,j*.77f),new Vector3(.045f,2.28f,.045f));
-                    Board(m,Pine22,new Vector3(.91f*i,.33f,.42f),new Vector3(.09f,.94f,.46f));
-                }
-                Board(m,Pine22,new Vector3(0,.8f,.42f),new Vector3(2.25f,.085f,.65f));
-                Board(m,tint,new Vector3(0,.56f,.738f),new Vector3(2.22f,.43f,.022f));
-                for (int i=-3;i<=3;i++)
-                {
-                    int c=(i&1)==0 ? Cream22 : tint;
-                    for (int j=-1;j<=1;j+=2)
-                        Board(m,c,new Vector3(.38f*i,2.28f,j*.51f),new Vector3(.382f,.032f,1.09f),j*19);
-                    Board(m,c,new Vector3(.38f*i,2.016f,1.015f),new Vector3(.38f,.19f,.03f));
-                }
-                for (int i=-1;i<=1;i++)
-                    props.Next(parts[2],null,m*Matrix4x4.Translate(new Vector3(i*.67f,.845f,.42f)),crate);
+                var mesh=MarketMesh(index,Valley.CamDistance2(pose.GetColumn(3))<18*18?0:1);
+                if(mesh)props.Next(mesh,market,pose);
             }
-            internal void Package(Matrix4x4 m)
-            {
-                Board(m,Ochre22,new Vector3(0,.117f,0),new Vector3(.34f,.234f,.275f));
-                Board(m,Pine22,new Vector3(0,.117f,0),new Vector3(.052f,.238f,.278f));
-                Board(m,Cream22,new Vector3(.091f,.237f,0),new Vector3(.088f,.003f,.125f));
-            }
+            internal void Stall(Matrix4x4 m,int tint)=>MarketPart(m,tint-Green22);
+            internal void Package(Matrix4x4 m)=>MarketPart(m,3);
             internal void Coach(Matrix4x4 pose,bool blink,bool left)
             {
                 // District coachwork faces -Z in the original school yard pack.

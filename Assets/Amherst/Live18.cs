@@ -13,7 +13,7 @@ using UnityEngine.Rendering.Universal;
 //   view <name>           stand there
 //   hour 17   weather 2
 //   set <key>=<value>     any key of Gfx15Key; @name=value for a number of the look
-//   look <what>=<number>  the grading, while the game runs: exposure contrast saturation vignette bloom tone (0 none, 1 neutral, 2 ACES)
+//   look <what>=<number>  the look, while the game runs: haze exposure contrast saturation vignette bloom tone (0 none, 1 neutral, 2 ACES)
 //                         night (0 leaves out the Night volume), nightexposure, nightcontrast, or a number of LightRig by its name
 //   look now              everything as the files have it
 //   shot <name>           a picture in the test folder
@@ -88,6 +88,7 @@ namespace Amherst
             if(!rig.Day.profile.TryGet<ColorAdjustments>(out var day)||!rig.Night.profile.TryGet<ColorAdjustments>(out var dark)||
                !rig.Day.profile.TryGet<Vignette>(out var edge)||!rig.Day.profile.TryGet<Bloom>(out var bloom)||!rig.Day.profile.TryGet<Tonemapping>(out var tone))return false;
             switch(key){
+                case "haze":Turn(haze32,x=>haze32=x);return true;
                 case "exposure":Turn(day.postExposure.value,x=>day.postExposure.value=x);return true;
                 case "contrast":Turn(day.contrast.value,x=>day.contrast.value=x);return true;
                 case "saturation":Turn(day.saturation.value,x=>day.saturation.value=x);return true;

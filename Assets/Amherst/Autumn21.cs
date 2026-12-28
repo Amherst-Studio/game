@@ -152,7 +152,7 @@ namespace Amherst
         readonly Neighborhood town;
         readonly Transform root;
         Texture2D atlas, glow;
-        Material ink;
+        Material ink, foliage;
         float glowNow = -1f;
         readonly Mesh[] nearMeshes = new Mesh[Autumn21Mesh.KindCount], farMeshes = new Mesh[Autumn21Mesh.KindCount];
         readonly float[] kindRadius = new float[Autumn21Mesh.KindCount], kindHeight = new float[Autumn21Mesh.KindCount];
@@ -194,15 +194,27 @@ namespace Amherst
                 ink.SetFloat("_Smoothness", .24f);
                 ink.SetFloat("_Metallic", 0f);
                 ink.SetTexture("_EmissionMap", glow);
+                ink.enableInstancing=true;
                 LitGlow.Set(ink, Color.black);
+                foliage=new Material(ink){name="Autumn21 foliage",doubleSidedGI=true,renderQueue=2450};
+                foliage.SetFloat("_AlphaClip",1);foliage.SetFloat("_Cutoff",.45f);
+                foliage.EnableKeyword("_ALPHATEST_ON");foliage.SetFloat("_Cull",0);
+                var surface=Valley.Headless?null:Resources.Load<Material>("Props29/CornStalks/CornStalks");
+                if(surface)foreach(var target in new[]{ink,foliage}){
+                    target.SetTexture("_BumpMap",surface.GetTexture("_BumpMap"));
+                    target.EnableKeyword("_NORMALMAP");
+                    target.SetTexture("_MetallicGlossMap",surface.GetTexture("_MetallicGlossMap"));
+                    target.EnableKeyword("_METALLICSPECGLOSSMAP");target.SetFloat("_Smoothness",1);
+                    target.SetTexture("_OcclusionMap",surface.GetTexture("_OcclusionMap"));
+                    target.EnableKeyword("_OCCLUSIONMAP");
+                }
                 for (int k = 0; k < Autumn21Mesh.KindCount; k++)
                 {
-                    nearMeshes[k] = Autumn21Mesh.Build(k, false);
-                    farMeshes[k] = Autumn21Mesh.Build(k, true);
-                    var b = nearMeshes[k].bounds;
-                    kindHalf[k] = new Vector2(Mathf.Max(b.max.x, -b.min.x), Mathf.Max(b.max.z, -b.min.z));
+                    Autumn21Mesh.Levels(k,out nearMeshes[k],out farMeshes[k]);
+                    var size = Autumn21Mesh.Envelope(k,nearMeshes[k]?nearMeshes[k].bounds:default);
+                    kindHalf[k] = new Vector2(size.x,size.z);
                     kindRadius[k] = Mathf.Max(.18f, kindHalf[k].magnitude);
-                    kindHeight[k] = Mathf.Max(.2f, b.size.y);
+                    kindHeight[k] = Mathf.Max(.2f,size.y);
                 }
                 baleHull = Autumn21Mesh.BuildBaleHull();
                 shard = Autumn21Mesh.BuildPumpkinShard(1);
@@ -219,8 +231,11 @@ namespace Amherst
             if (building != null) Drop(building);
             building = null;
             if (root) Object.Destroy(root.gameObject);
-            foreach (var m in nearMeshes) if (m) Object.Destroy(m);
-            foreach (var m in farMeshes) if (m) Object.Destroy(m);
+            for(int i=0;i<nearMeshes.Length;i++)if(Autumn21Mesh.Authored(i)==null || i>=Autumn21Mesh.SignBase){
+                if(nearMeshes[i])Object.Destroy(nearMeshes[i]);
+                if(farMeshes[i])Object.Destroy(farMeshes[i]);
+            }
+            if(foliage)Object.Destroy(foliage);
             if (baleHull) Object.Destroy(baleHull);
             if (shard) Object.Destroy(shard);
             if (ink) Object.Destroy(ink);
@@ -368,10 +383,12 @@ namespace Amherst
             if (group.Count == 0) return;
             cellProps.AddRange(group);
             combineNear.Clear(); combineFar.Clear();
+            bool cards=false,authored=false;
             Vector3 origin = group[0].pos;
             var back = Matrix4x4.Translate(-origin);
             foreach (var p in group)
             {
+                if(!nearMeshes[p.kind] || !farMeshes[p.kind])continue;
                 if ((p.flags & FlagStand) != 0)
                 {
                     building.stands.Add(p.map);
@@ -385,6 +402,8 @@ namespace Amherst
                 if ((p.flags & FlagPhysics) != 0 && p.kind != Autumn21Mesh.FarmStand) { RaiseLoose(p); continue; }
                 if (p.solid != null) building.solids.Add(p.solid);
                 var m = back * p.pose;
+                authored |= Autumn21Mesh.Authored(p.kind)!=null;
+                cards |= Autumn21Mesh.Porch(p.kind)!=null;
                 combineNear.Add(new CombineInstance { mesh = nearMeshes[p.kind], transform = m });
                 combineFar.Add(new CombineInstance { mesh = farMeshes[p.kind], transform = m });
             }
@@ -393,7 +412,7 @@ namespace Amherst
             go.transform.SetParent(building.root.transform, false);
             go.transform.position = origin;
             Mesh close = Merge(combineNear), far = Merge(combineFar);
-            Levels(go, close, far);
+            Levels(go, close, far, cards, authored);
         }
 
         Mesh Merge(List<CombineInstance> parts)
@@ -409,17 +428,22 @@ namespace Amherst
             return mesh;
         }
 
-        // Full mesh to 35 m, plain mesh to 110 m, then nothing. Unity's LODGroup does the choosing.
-        void Levels(GameObject go, Mesh close, Mesh far)
+        // Full mesh to 18 m for authored groups, 35 m for other groups, plain mesh to 110 m, then nothing. Unity's LODGroup does the choosing.
+        void Levels(GameObject go, Mesh close, Mesh far, bool cards, bool authored)
         {
+#if AMHERST_TESTS
+            if(cards && go.name=="Yard")Props32RememberPorch(go);
+#endif
             var near = Part(go, "Near", close);
             var simple = Part(go, "Far", far);
+            // Keep one renderer per level even on mixed porches.
+            if(cards)near.sharedMaterial=simple.sharedMaterial=foliage;
             var lod = go.AddComponent<LODGroup>();
             var lens = game.GameCamera;
             float view = 2f * Mathf.Tan((lens ? lens.fieldOfView : 60f) * .5f * Mathf.Deg2Rad);
             var size = close.bounds.size;
             float across = Mathf.Max(.5f, Mathf.Max(size.x, size.y, size.z)) * QualitySettings.lodBias / view;
-            float first = Mathf.Min(.9f, across / NearDist), last = Mathf.Min(first * .9f, across / MaxDist);
+            float first = Mathf.Min(.9f, across / (authored ? 18f : NearDist)), last = Mathf.Min(first * .9f, across / MaxDist);
             lod.SetLODs(new[] { new LOD(first, new Renderer[] { near }), new LOD(last, new Renderer[] { simple }) });
             lod.RecalculateBounds();
         }
@@ -441,7 +465,7 @@ namespace Amherst
             go.transform.SetParent(building.root.transform, false);
             go.transform.SetPositionAndRotation(p.pos, p.rot);
             go.transform.localScale = p.scale;
-            Levels(go, nearMeshes[p.kind], farMeshes[p.kind]);
+            Levels(go, nearMeshes[p.kind], farMeshes[p.kind],p.kind==Autumn21Mesh.HaySquare,p.kind==Autumn21Mesh.HaySquare);
             var item = new Loose { id = p.id, kind = p.kind, at = go.transform, solid = p.solid, height = p.height, radius = p.radius };
             var body = item.body = go.AddComponent<Rigidbody>();
             body.isKinematic = true;          // until the player is near
@@ -481,7 +505,8 @@ namespace Amherst
             if (night != glowNow)
             {
                 glowNow = night;
-                LitGlow.Set(ink, night <= 0f ? Color.black : new Color(1f, .46f, .07f) * (360f * night));
+                var light=night <= 0f ? Color.black : new Color(1f, .46f, .07f) * (360f * night);
+                LitGlow.Set(ink,light);LitGlow.Set(foliage,light);
             }
             if (dt <= 0f) return;
 

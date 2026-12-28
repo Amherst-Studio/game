@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.Rendering;
 
 // Homes and small businesses. Starts itself, waits for Homecoming.Game.
 // E opens the menu at a door. Probe: -homes16Probe.
@@ -37,7 +36,6 @@ namespace Amherst
         const float Homes16Reach=3.6f,Homes16Mark=80f;
         const float Homes16EventGap=1200f,Homes16BannerGap=60f,Homes16FadeTime=2.4f;
         static Homes16Host homes16Live;
-        static readonly int Homes16Base=Shader.PropertyToID("_BaseColor");
 
         Homecoming homes16Game;
         bool homes16On,homes16Ready,homes16Open,homes16Logged,homes16Probe,homes16Probed;
@@ -50,8 +48,9 @@ namespace Amherst
         readonly byte[] homes16Up=new byte[Homes16Places.Count];
         readonly byte[] homes16Limp=new byte[Homes16Places.Count];
         readonly int[] homes16Taken=new int[Homes16Places.Count];
-        Material homes16PostMat,homes16SignHome,homes16SignShop,homes16MarkHome,homes16MarkShop,homes16Glow;
-        Mesh homes16Post,homes16Sign,homes16Pad;
+        Material homes16Paint;
+        enum Realty32 { Post,Mat,ForSale,Business,Sold,Count }
+        readonly Mesh[,] homes16Art=new Mesh[(int)Realty32.Count,2];
         string homes16TillText="",homes16Banner;
         readonly string[] homes16NameLine=new string[Homes16Places.Count];
         readonly Matrix4x4[] homes16Pose=new Matrix4x4[Homes16Places.Count];
@@ -385,7 +384,7 @@ namespace Amherst
 
         void Homes16DrawWorld()
         {
-            if(homes16Post==null||homes16Game.TownData==null||homes16Game.Homes16Clean&&!homes16Open)return;
+            if(!homes16Paint||homes16Game.TownData==null||homes16Game.Homes16Clean&&!homes16Open)return;
             var data=homes16Game.TownData;
             var player=homes16Game.Homes16Player;
             for(int i=0;i<Homes16Places.All.Length;i++)
@@ -402,14 +401,14 @@ namespace Amherst
                 homes16Pose[i]=Matrix4x4.TRS(world,rot,Vector3.one);
                 bool owned=(homes16Owned&(1<<i))!=0;
                 bool home=Homes16Places.All[i].kind==Homes16Places.Home;
-                var sign=home?homes16SignHome:homes16SignShop;
-                var pad=home?homes16MarkHome:homes16MarkShop;
-                Homes16Put(homes16Post,homes16PostMat,homes16Pose[i]);
-                Homes16Put(homes16Sign,sign,homes16Pose[i]);
-                var padAt=data.World(beside,.0055f);
-                Homes16Put(homes16Pad,pad,Matrix4x4.TRS(padAt,rot,Vector3.one));
-                if(owned&&homes16Glow!=null)
-                    Homes16Put(homes16Pad,homes16Glow,Matrix4x4.TRS(padAt+Vector3.up*.01f,rot,Vector3.one*1.15f));
+#if AMHERST_TESTS
+                if(i==props32PreviewPlace)owned=props32PreviewOwned;
+#endif
+                int level=Valley.CamDistance2(world)<18*18?0:1;
+                var board=owned?Realty32.Sold:home?Realty32.ForSale:Realty32.Business;
+                Homes16Put(homes16Art[(int)Realty32.Post,level],homes16Paint,homes16Pose[i]);
+                Homes16Put(homes16Art[(int)board,level],homes16Paint,homes16Pose[i]);
+                Homes16Put(homes16Art[(int)Realty32.Mat,level],homes16Paint,Matrix4x4.TRS(data.World(beside,.0055f),rot,Vector3.one));
             }
         }
 
@@ -423,83 +422,30 @@ namespace Amherst
 
         void Homes16MakeWorld()
         {
-            homes16PostMat=Valley.NewMaterial("Lit");
-            homes16SignHome=Valley.NewMaterial("Lit");
-            homes16SignShop=Valley.NewMaterial("Lit");
-            homes16MarkHome=Valley.NewMaterial("Lit");
-            homes16MarkShop=Valley.NewMaterial("Lit");
-            homes16Glow=Valley.NewMaterial("LitEmissive");
-            if(homes16PostMat!=null){homes16PostMat.SetColor(Homes16Base,new Color(.28f,.22f,.16f));homes16PostMat.SetFloat("_Smoothness",.18f);}
-            if(homes16SignHome!=null){homes16SignHome.SetColor(Homes16Base,new Color(.72f,.58f,.28f));homes16SignHome.SetFloat("_Smoothness",.35f);}
-            if(homes16SignShop!=null){homes16SignShop.SetColor(Homes16Base,new Color(.22f,.42f,.38f));homes16SignShop.SetFloat("_Smoothness",.35f);}
-            if(homes16MarkHome!=null){homes16MarkHome.SetColor(Homes16Base,new Color(.78f,.62f,.22f));homes16MarkHome.SetFloat("_Smoothness",.2f);}
-            if(homes16MarkShop!=null){homes16MarkShop.SetColor(Homes16Base,new Color(.18f,.48f,.42f));homes16MarkShop.SetFloat("_Smoothness",.2f);}
-            if(homes16Glow!=null)
-            {
-                homes16Glow.SetColor(Homes16Base,new Color(.9f,.75f,.3f));
-                LitGlow.Set(homes16Glow,new Color(.7f,.55f,.18f)*400f);
+            if(Valley.Headless)return;
+            const string path="Props32Town/Realty";
+            var model=Resources.Load<GameObject>(path);
+            var paint=Resources.Load<Material>(path);
+            if(!model||!paint){Debug.LogError("Missing real estate signs");return;}
+            var parts=model.GetComponentsInChildren<MeshFilter>(true);
+            for(int i=0;i<(int)Realty32.Count;i++){
+                string key="Realty_"+(Realty32)i;
+                foreach(var part in parts){
+                    if(part.name==key+"_LOD0")homes16Art[i,0]=part.sharedMesh;
+                    if(part.name==key+"_LOD1")homes16Art[i,1]=part.sharedMesh;
+                }
+                if(!homes16Art[i,0]||!homes16Art[i,1]){Debug.LogError("Missing real estate mesh "+key);return;}
             }
-            homes16Post=Homes16PostMesh();
-            homes16Sign=Homes16SignMesh();
-            homes16Pad=Homes16PadMesh();
-        }
-
-        // Box winding is the Side15 pattern: clockwise from outside.
-        static Mesh Homes16PostMesh()
-        {
-            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="homes16 post"};
-            var v=new Vector3[8];
-            var t=new int[36];
-            Homes16BoxInto(v,t,0,new Vector3(-.06f,0f,-.06f),new Vector3(.06f,1.55f,.06f));
-            mesh.vertices=v;mesh.triangles=t;mesh.RecalculateNormals();mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        static Mesh Homes16SignMesh()
-        {
-            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="homes16 sign"};
-            var v=new Vector3[8];
-            var t=new int[36];
-            Homes16BoxInto(v,t,0,new Vector3(-.42f,1.22f,-.04f),new Vector3(.42f,1.72f,.04f));
-            mesh.vertices=v;mesh.triangles=t;mesh.RecalculateNormals();mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        // Ground pad. From above, triangle 0-1-2: e1=(1.1,0,0), e2=(1.1,0,1.1),
-        // cross = (0, -1.21, 0). The normal points down, so the face is clockwise
-        // seen from outside (above), which is the winding this project draws.
-        static Mesh Homes16PadMesh()
-        {
-            var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name="homes16 pad"};
-            const float s=.55f;
-            mesh.vertices=new[]{
-                new Vector3(-s,0f,-s),new Vector3(s,0f,-s),new Vector3(s,0f,s),new Vector3(-s,0f,s)
-            };
-            mesh.triangles=new[]{0,1,2,0,2,3};
-            mesh.RecalculateNormals();mesh.RecalculateBounds();
-            return mesh;
-        }
-
-        static void Homes16BoxInto(Vector3[] v,int[] t,int vo,Vector3 a,Vector3 b)
-        {
-            v[vo]=new Vector3(a.x,a.y,a.z);v[vo+1]=new Vector3(b.x,a.y,a.z);v[vo+2]=new Vector3(b.x,b.y,a.z);v[vo+3]=new Vector3(a.x,b.y,a.z);
-            v[vo+4]=new Vector3(a.x,a.y,b.z);v[vo+5]=new Vector3(b.x,a.y,b.z);v[vo+6]=new Vector3(b.x,b.y,b.z);v[vo+7]=new Vector3(a.x,b.y,b.z);
-            int[] q={0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,2,3,7,2,7,6,0,4,7,0,7,3,1,2,6,1,6,5};
-            int to=vo/8*36;
-            for(int i=0;i<36;i++)t[to+i]=vo+q[i];
+            homes16Paint=paint;
         }
 
         void Homes16Release()
         {
             if(homes16Shown){Destroy(homes16Shown.gameObject);homes16Shown=null;}
-            Homes16Drop(ref homes16PostMat);Homes16Drop(ref homes16SignHome);Homes16Drop(ref homes16SignShop);
-            Homes16Drop(ref homes16MarkHome);Homes16Drop(ref homes16MarkShop);Homes16Drop(ref homes16Glow);
-            Homes16DropMesh(ref homes16Post);Homes16DropMesh(ref homes16Sign);Homes16DropMesh(ref homes16Pad);
+            homes16Paint=null;
+            Array.Clear(homes16Art,0,homes16Art.Length);
             homes16Ready=false;
         }
-
-        static void Homes16Drop(ref Material m){if(m){Destroy(m);m=null;}}
-        static void Homes16DropMesh(ref Mesh m){if(m){Destroy(m);m=null;}}
 
         void Homes16Fail(Exception e)
         {

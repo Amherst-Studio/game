@@ -725,6 +725,7 @@ namespace Amherst
         internal void Pad16Look(float yaw,float pitch){
             if(inspecting)return;
             yaw*=Arms29LookScale;pitch*=Arms29LookScale;
+            if(ChaseLook32&&speed>=-1&&(yaw!=0||pitch!=0))look32=1.2f;
             if(walking)heading+=yaw;else gaze+=yaw;
             this.pitch=Mathf.Clamp(this.pitch+pitch,hood?-.86f:-4f,4);
         }
