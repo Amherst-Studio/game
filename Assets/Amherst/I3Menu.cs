@@ -18,11 +18,11 @@ namespace Amherst
         bool missing;
         Label hint;
         string hintText;
-        int device,revision;
+        int stamp;
         internal VisualElement Root { get; private set; }
         internal Action Refresh;
 
-        internal bool Open(Transform parent,string layoutName,string prompt="ESC   CLOSE")
+        internal bool Open(Transform parent,string layoutName,string prompt=null)
         {
             if(missing)return false;
             if(!document)
@@ -51,8 +51,8 @@ namespace Amherst
             Root=document.rootVisualElement;
             Root.styleSheets.Add(styles);
             hint=Root.Q<Label>("close-hint");
-            hintText=prompt;
-            device=-1;
+            hintText=prompt??Pad16Hints.Either("{Pause} CLOSE","{Close} CLOSE");
+            stamp=-1;
             return true;
         }
 
@@ -70,10 +70,9 @@ namespace Amherst
 
         internal void Sync()
         {
-            int next=Pad16.UsingPad?1+Pad16Hints.Kind():0;
-            if(next!=device||revision!=Actions.Revision)
+            if(stamp!=Pad16Hints.Stamp)
             {
-                device=next;revision=Actions.Revision;
+                stamp=Pad16Hints.Stamp;
                 Text(hint,Pad16.Text(hintText));
             }
             Refresh?.Invoke();

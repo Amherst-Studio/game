@@ -115,10 +115,8 @@ namespace Amherst
             pace = runWeight = gaze = pitch = speed = 0;
             player = lastPose = Bike29At;
             heading = bodyAngle = Bike29Bearing;
-            Tell(Pad16.UsingPad ? "RT Pedal   LT Brake   RB Sprint   L3 Bell   Y Get off" :
-                Actions.Label(Cmd.Forward,"W")+" Pedal   "+Actions.Label(Cmd.ReverseDrop,"S")+" Brake   "+
-                Actions.Label(Cmd.Run,"Shift")+" Sprint   "+Actions.Label(Cmd.Interact,"E")+" Bell   "+
-                Actions.Label(Cmd.EnterExit,"F")+" Get off",5);
+            Tell(Pad16Hints.Either("{Forward} Pedal   {ReverseDrop} Brake   {Run} Sprint   {Interact} Bell   {EnterExit} Get off",
+                "{Gas} Pedal   {Brake} Brake   {Tune} Sprint   {Horn} Bell   {Dismount} Get off"),5);
         }
 
         void Bike29Leave()
@@ -207,7 +205,7 @@ namespace Amherst
                     if (Bike29Core!=null) Bike29Core.Stamina = Mathf.Min(1,Bike29Core.Stamina+dt*.014f);
                     bool near = Bike29Live && Bike29Nearby();
                     if (near && !Bike29Prompt)
-                        Tell((Pad16.UsingPad ? "Y" : Actions.Label(Cmd.EnterExit,"F"))+
+                        Tell(Pad16Hints.Either("{EnterExit}","{Board}")+
                              (Bike29Down ? "   Pick up and ride" : "   Ride town bicycle"),3);
                     Bike29Prompt = near;
                     if (!near || !I1Tap(Cmd.EnterExit)) return;

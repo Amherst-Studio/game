@@ -166,7 +166,7 @@ namespace Amherst
             if((fight30Look-=dt)>0)return;
             fight30Look=.15f;
             bool can=Feet13&&!Move10Busy&&!Move10Limp&&!Guns27Out&&!inspecting&&Fight30Find(out _,out _,out _,out _,out _);
-            if(can&&!fight30Hint)fight30HintText=(Pad16.UsingPad?Actions.Label(Cmd.Punch,Pad16Hints.Name("X")):Actions.Label(Cmd.Primary,"Click"))+"   Stomp";
+            if(can)fight30HintText=Pad16.Text(Pad16Hints.Either("{Stomp} / {Primary}   Stomp","{Punch}   Stomp"));
             fight30Hint=can;
         }
         void Fight30Land(){

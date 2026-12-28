@@ -102,14 +102,13 @@ namespace Amherst
         Missions13Actor CandidoThing(string model,Vector2 at,float facing){
             return new Missions13Actor{id=40,kind=A13.Stuff.Thing,here=true,at=at,target=at,facing=facing,body=Missions13Thing(model)};
         }
-        string CandidoUse=>Pad16.UsingPad?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Interact,"E");
         string CandidoGoal=>candidoBeat switch{
             CandidoBeat.Carts=>"Shove the three carts away from Candido's car",
             CandidoBeat.Bag=>"Catch the garment bag",
             CandidoBeat.Return=>"Take the bag back to Candido",
-            CandidoBeat.Start=>"Start the car ("+CandidoUse+" at the driver's door)",
+            CandidoBeat.Start=>Pad16.Text("Start the car ({Use} at the driver's door)"),
             CandidoBeat.Push=>"Push the car. Walk into the back of it",
-            CandidoBeat.Runaway=>"Catch the car ("+CandidoUse+")",
+            CandidoBeat.Runaway=>Pad16.Text("Catch the car ({Use})"),
             _=>""
         };
         // The scene goes on for a few lines after he has been won.
@@ -299,7 +298,7 @@ namespace Amherst
                     CandidoNext(CandidoBeat.Burning);
                     CandidoOpen();
                     Missions13Sign("CANDIDO UNLOCKED");
-                    Tell(Pad16.Text("Candido unlocked  /  N   HOLD TO CHOOSE  /  he'll phone"),9);
+                    Tell(Pad16.Text(Pad16Hints.Either("Candido unlocked  /  HOLD {Traveler} TO CHOOSE  /  he'll phone","Candido unlocked  /  {Wheel} + {Look}: Switch  /  he'll phone")),9);
                 }break;
                 case CandidoBeat.Burning:
                     if(CandidoTalking)break;
@@ -337,7 +336,7 @@ namespace Amherst
             }
             if(CandidoTalkable){
                 Fill(W*.5f-150,H-160,300,30,missions13Shade);
-                Center(Pad16.Text("E   Talk to Candido"),W*.5f-150,H-160,300,30,15,Gold,bold);
+                Center(Pad16.Text("{Use}   Talk to Candido"),W*.5f-150,H-160,300,30,15,Gold,bold);
             }
         }
         bool CandidoMapVisible=>candidoLocked&&candidoSeen&&Valley.Hour>=7&&Valley.Hour<20;

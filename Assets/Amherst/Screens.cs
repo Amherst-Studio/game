@@ -94,7 +94,7 @@ namespace Amherst
             }
             if(i2Page==0||page!=i2Page)return;
             int device=Pad16.UsingPad?1+Pad16Hints.Kind():0;
-            if(i2Device!=device&&i2Hint!=null)I5aText(i2Hint,Pad16.Text(i2Page==3?"PAUSED   /   ESC TO RESUME":"ESC TO RESUME"));
+            if(i2Hint!=null)I5aText(i2Hint,Pad16.Text((i2Page==3?"PAUSED   /   ":"")+Pad16Hints.Either("{Pause} RESUME","{Menu} RESUME")));
             I5aPages[i2Page].refresh?.Invoke();
             i2Device=device;
         }

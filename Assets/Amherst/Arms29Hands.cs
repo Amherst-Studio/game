@@ -320,7 +320,7 @@ namespace Amherst
                 return;
             }
             Text(arms29HudText,x+10,y,150,14,arms29HudText.Length>18?9:10,drawn?Gold:Muted,bold);
-            Right(Pad16.Text(drawn?"H NEXT":"H DRAW"),x+100,y,88,14,arms29HudText.Length>18?9:10,Muted,bold);
+            Right(Pad16.Text(drawn?"{Draw} NEXT":"{Draw} DRAW"),x+100,y,88,14,arms29HudText.Length>18?9:10,Muted,bold);
         }
     }
 }

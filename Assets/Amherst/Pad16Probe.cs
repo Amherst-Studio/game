@@ -901,12 +901,11 @@ namespace Amherst
         }
 
         void Pad16Prompts(){
-            string walk=Pad16.Text("Y   CAR     N   SWITCH     TAB   INSPECT     M   MAP");
-            string car=Pad16.Text("N   SWITCH      B   CAR      K   PAINT");
-            bool ok=walk.Contains("LB + stick: SWITCH, INSPECT")&&car=="LB + stick: SWITCH, CAR, PAINT"
-                &&Pad16.Text("X     Request crossing").StartsWith("LB + stick",System.StringComparison.Ordinal)
-                &&Pad16.Text("G   TAKE OVER")=="LB + stick: TAKE OVER";
-            if(!ok)Debug.Log("AMHERST pad probe: prompts '"+walk+"' '"+car+"'");
+            // The wheel is worked with the picture of LB, a plus and the picture of the stick that aims it.
+            string wheel=PadGlyph.Path("<Gamepad>/leftShoulder")+" + "+PadGlyph.Path(pad16Southpaw?"<Gamepad>/leftStick":"<Gamepad>/rightStick");
+            string shown=Pad16.Text(Pad16Hints.Either("{Traveler} SWITCH","{Wheel} + {Look}: SWITCH"));
+            bool ok=shown==wheel+": SWITCH"&&Pad16.Text("{Board} CAR")==PadGlyph.Path("<Gamepad>/buttonNorth")+" CAR";
+            if(!ok)Debug.Log("AMHERST pad probe: a wheel hint does not show the pictures");
             Pad16Line(ok,"wheel hints say what to do",ok?1:0,1);
         }
 

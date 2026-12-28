@@ -93,9 +93,10 @@ namespace Amherst
         internal static bool Released(Cmd cmd)=>!Blocked&&inputs.TryGetValue(cmd,out var a)&&a.WasReleasedThisFrame();
         internal static Vector2 Vector(Cmd cmd)=>inputs.TryGetValue(cmd,out var a)?a.ReadValue<Vector2>():Vector2.zero;
         internal static float Axis(Cmd cmd)=>inputs.TryGetValue(cmd,out var a)?a.ReadValue<float>():0;
-        internal static string Label(Cmd cmd,string standard){
-            if(!inputs.TryGetValue(cmd,out var a)||a.bindings[0].overridePath==null)return standard;
-            return a.GetBindingDisplayString(0);
+        // The picture of what is bound to a command; a control nobody drew keeps Unity's name for it.
+        internal static string Label(Cmd cmd){
+            if(!inputs.TryGetValue(cmd,out var a))return "";
+            return PadGlyph.Path(a.bindings[0].effectivePath)??a.GetBindingDisplayString(0);
         }
 
         internal static bool Duplicate(InputAction a){
@@ -123,12 +124,22 @@ namespace Amherst
                 .WithControlsExcluding("<Keyboard>/anyKey")
                 .WithControlsExcluding("<Gamepad>/leftStick")
                 .WithControlsExcluding("<Gamepad>/rightStick")
+                // The console's own buttons: no picture is drawn for them.
+                .WithControlsExcluding("<Gamepad>/systemButton")
+                .WithControlsExcluding("<Gamepad>/micButton")
+                .WithControlsExcluding("<Gamepad>/home")
+                .WithControlsExcluding("<Gamepad>/homeButton")
+                .WithControlsExcluding("<Gamepad>/capture")
                 .WithTimeout(8)
                 .OnCancel(op=>Finish(a,false))
                 .OnComplete(op=>Finish(a,true));
             capture.Start();
         }
 
+#if AMHERST_TESTS
+        // A test rebinds as the key page does.
+        internal static void Override(Cmd cmd,string path){inputs[cmd].ApplyBindingOverride(0,path);Save();}
+#endif
         internal static void Cancel()=>capture?.Cancel();
         static void Finish(InputAction a,bool save){
             capture.Dispose();capture=null;

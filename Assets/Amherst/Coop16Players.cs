@@ -524,7 +524,7 @@ namespace Amherst
             coop29OnBoat=coop16Guests[found].pose.pose==Lake27BoatPose;
             if(coop29OnBoat)Lake27Hold(true);
             Swim21Reset();coop16Seat=found;speed=pace=runWeight=0;cruise=false;move10Live=false;
-            Tell("Riding with "+coop16Guests[found].name+"    /    F to get out");
+            Tell(Pad16Hints.Either("    /    {EnterExit} to get out","    /    {Board} to get out"),literal:"Riding with "+coop16Guests[found].name);
             return true;
         }
         bool coop29OnBoat;

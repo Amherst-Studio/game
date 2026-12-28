@@ -502,7 +502,7 @@ namespace Amherst
             i4Layer.Block(x+12,y+12,38,38,10,new Color(.18f,.42f,.34f),Icons14.Shade);
             if(Icons14.Market!=null)i4Layer.Block(x+17,y+17,28,28,0,Color.white,Icons14.Market);
             i4Layer.Word("Market",x+60,y+7,170,18,13,White14,"heavy");
-            i4Layer.Word(Pad16.Text("O  phone"),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
+            i4Layer.Word(Pad16.Text(Pad16Hints.Either("{Phone} phone","{Raise} phone")),x+w-86,y+7,72,18,10.5f,Dim14,"heavy",TextAnchor.MiddleRight);
             i4Layer.Word(market15BannerShown,x+60,y+23,w-74,35,12.5f,White14,null,TextAnchor.UpperLeft,true);
         }
     }

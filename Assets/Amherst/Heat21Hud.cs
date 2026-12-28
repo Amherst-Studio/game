@@ -108,8 +108,7 @@ namespace Amherst
                 Fill(p.x-16,p.y+19,32*Mathf.Clamp01(heat21Calls[i].clock/Heat21CallTime),4,new Color(.95f,.35f,.3f));
             }
             if(heat21Prompt==0)return;
-            string key=Pad16.UsingPad?"E":Actions.Label(Cmd.Interact,"E");
-            string line=heat21Prompt==1?key+"   TALK THEM OUT OF IT":heat21Give==2?"MASH "+key+"   TO BREAK FREE":"HOLD "+key+"   TO GIVE UP";
+            string line=heat21Prompt==1?"{Use} TALK THEM OUT OF IT":heat21Give==2?"MASH {Use} TO BREAK FREE":"HOLD {Use} TO GIVE UP";
             Fill(W*.5f-150,H-162,300,34,Ink);Fill(W*.5f-150,H-162,3,34,Gold);
             Center(Pad16.Text(line),W*.5f-150,H-162,300,34,15,Milk,bold);
             if(heat21Give==0)return;

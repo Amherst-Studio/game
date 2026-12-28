@@ -100,8 +100,8 @@ namespace Amherst
             bool pad=Pad30Update();
             I5aFinderUpdate(size.y);
             if(!pad){
-                I5aText(i5aMapHint,Pad16.Text("M   CLOSE"));
-                I5aText(i5aInstructions,Pad16.Text("Click activity to route    /    Right-click to pin"));
+                I5aText(i5aMapHint,Pad16.Text("{Map} CLOSE"));
+                I5aText(i5aInstructions,Pad16.Text("{Primary} activity to route    /    {Secondary} to pin"));
                 var stop=selection==PinId?previewPin:data.stops[selection];
                 I5aText(i5aArea,stop.area.ToUpperInvariant()+"    /    "+DistanceText(tripLength));
                 I5aText(i5aDestination,stop.name);

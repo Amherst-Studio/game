@@ -200,7 +200,7 @@ namespace Amherst
 #if AMHERST_TESTS
         internal const string Mugger20ForceSwitch="-forceMugger20";
 #endif
-        static readonly string Mugger20DropCashPrompt="E Pick up $"+Mugger20RepeatCash;
+        static readonly string Mugger20DropCashPrompt="{Use} Pick up $"+Mugger20RepeatCash;
 
         // Mugger states: 0 Approach, 1 Holdup, 2 FleeingWithCash, 3 Fighting, 4 DownLoot.
         internal const int Mugger20Approach=0,Mugger20Holdup=1,Mugger20Flee=2,Mugger20Fight=3,Mugger20Down=4;
@@ -415,7 +415,7 @@ namespace Amherst
 
         string Mugger20NearText(){
             if(mugger20State==Mugger20Down&&!mugger20DropTaken)
-                return mugger20DropIsKnife?"E Pick up knife":Mugger20DropCashPrompt;
+                return mugger20DropIsKnife?"{Use} Pick up knife":Mugger20DropCashPrompt;
             return "";
         }
 
@@ -590,7 +590,7 @@ namespace Amherst
             mugger20Clock=90f;
             events16Mark=mugger20DropAt;
             events16MarkOn=true;
-            events16GoalLine=mugger20DropIsKnife?"Pick up the dropped knife (E)":"Pick up his $"+Mugger20RepeatCash+" (E)";
+            events16GoalLine=mugger20DropIsKnife?"Pick up the dropped knife ({Use})":"Pick up his $"+Mugger20RepeatCash+" ({Use})";
             Events20BubbleSay(mugger20Folk,"Ugh... alright, I'm done...",3f);
             Events16Say("Mugger",before?"Ugh... fine. That's last time's money, too.":"Ugh... keep the wallet. Keep everything.",3.2f);
         }
@@ -600,8 +600,8 @@ namespace Amherst
             mugger20DropTaken=true;
             if(mugger20DropIsKnife){
                 game.Knife20Give();
-                Events16Say("PARTING GIFT",Pad16.Text("He won't be needing a folding knife where he's limping. Press H to draw."),4.8f);
-                game.Mugger20Tell(Pad16.Text("PARTING GIFT  /  H to draw knife"),4.5f);
+                Events16Say("PARTING GIFT","He won't be needing a folding knife where he's limping. Press {Draw} to draw.",4.8f);
+                game.Mugger20Tell("PARTING GIFT  /  {Draw} to draw knife",4.5f);
             }else{
                 game.StreetPay(Mugger20RepeatCash,"mugger's cash");
                 Events16Say("Mugger","Twelve bucks and a bruised ego. Fair trade.",3.2f);

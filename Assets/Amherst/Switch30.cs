@@ -184,9 +184,10 @@ namespace Amherst {
         void Switch30Show(bool phone){
             Switch30Phone=phone;Switch30Opened=Time.frameCount;Switch30Axis=0;
             Switch30Pick=Switch30Previous;
-            string hint=phone?Pad16.UsingPad?Pad16Hints.Name("A")+"   SWITCH     "+Pad16Hints.Name("B")+"   BACK":"ENTER   SWITCH     ESC   BACK":
-                Switch30Wheel?"LEFT STICK    /    RELEASE "+Pad16Hints.Name("LB")+" TO SWITCH":
-                "LEFT / RIGHT    OR    1 - 4      /      RELEASE "+Actions.Label(Cmd.Traveler,"N")+" TO SWITCH";
+            Switch30NameStamp=-1;
+            string hint=phone?Pad16Hints.Either("{Select}   SWITCH     {Pause}   BACK","{Accept}   SWITCH     {Return}   BACK"):
+                Switch30Wheel?"{Move}    /    RELEASE {Wheel} TO SWITCH":
+                "{Previous} {Next}    OR    {Answer1} {Answer2} {Answer3} {Answer4}      /      RELEASE {Traveler} TO SWITCH";
             if(!Switch30Menu.Open(transform,"Switch30",hint))return;
             Switch30BeginSafety();
             var root=Switch30Menu.Root;
@@ -194,16 +195,24 @@ namespace Amherst {
             for(int i=0;i<travelers.Length;i++){
                 int id=i;
                 var card=Switch30Cards[i]=root.Q<Button>("slot"+i);
-                card.Q<Label>("name").text=(i+1)+"    "+Switch30Name(i);
                 card.Q<Label>("range").text=i>=CandidoRoster?"":i==traveler?"Here":DistanceText((Switch30Lives[i].map-player).magnitude);
                 Switch30Labels[i]=card.Q<Label>("scene");
                 Switch30Status[i]=(Switch30Block)255;
                 card.clicked+=()=>{if(Switch30Open)Switch30Finish(id);};
             }
             if(travelers.Length<4)root.Q<Button>("slot3").style.display=DisplayStyle.None;
-            Switch30Menu.Sync();Switch30Refresh();
+            Switch30Refresh();
         }
+        int Switch30NameStamp;
         void Switch30Refresh(){
+            Switch30Menu.Sync();
+            if(Switch30NameStamp!=Pad16Hints.Stamp){
+                Switch30NameStamp=Pad16Hints.Stamp;
+                for(int i=0;i<travelers.Length;i++){
+                    string key=Pad16.UsingPad?"":Actions.Label(Cmd.Answer1+i)+"    ";
+                    Switch30Cards[i].Q<Label>("name").text=key+Switch30Name(i);
+                }
+            }
             var busy=Switch30Busy();
             for(int i=0;i<travelers.Length;i++){
                 var card=Switch30Cards[i];

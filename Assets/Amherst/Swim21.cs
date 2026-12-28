@@ -221,7 +221,7 @@ namespace Amherst
         // A jump of position, not a swim: the mover's step ends here (Move10Step10) and Skills16 skips it.
         void Swim21Scramble(){
             swim21Offer=0;
-            if(!Swim21Dry(out var at,out float y)){Tell("No dry spot in reach. R puts you back on the road.",4);return;}
+            if(!Swim21Dry(out var at,out float y)){Tell(Pad16Hints.Either("No dry spot in reach. {Recover} puts you back on the road.","No dry spot in reach. Use Recover on the {Wheel} wheel."),4);return;}
             player=at;
             Move10Begin();
             m10Y=m10ViewY=m10CamY=y;pace=runWeight=0;swim21Jumped=true;swim21Hops++;
@@ -320,14 +320,13 @@ namespace Amherst
                 Fill(W*.5f-102,H-91,204,9,Ink);
                 Fill(W*.5f-100,H-89,200*part,5,part<.25f?Gold:Mint);
             }
-            bool pad=Pad16.UsingPad;
-            string prompt=swim21Offer>0?pad?"L-stick click   Climb out at the nearest dry spot":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Climb out at the nearest dry spot":
-                swim21Dive>.08f?pad?"L-stick click   Come up":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Come up":
-                swim21CanClimb?pad?"L-stick click   Climb out":Actions.Label(Cmd.JumpBrake,"SPACE")+"   Climb out":
-                swim21Since<7?pad?"Hold D-right   Dive":"Hold "+Actions.Label(Cmd.Interact,"E")+"   Dive":null;
+            string prompt=swim21Offer>0?Pad16Hints.Either("{JumpBrake} Climb out at the nearest dry spot","{Jump} Climb out at the nearest dry spot"):
+                swim21Dive>.08f?Pad16Hints.Either("{JumpBrake} Come up","{Jump} Come up"):
+                swim21CanClimb?Pad16Hints.Either("{JumpBrake} Climb out","{Jump} Climb out"):
+                swim21Since<7?Pad16Hints.Either("Hold {Interact} Dive","Hold {Talk} Dive"):null;
             if(prompt==null)return;
             Fill(W*.5f-190,H-135,380,36,Ink);Fill(W*.5f-190,H-135,3,36,Gold);
-            Center(prompt,W*.5f-190,H-135,380,36,15,Milk,bold);
+            Center(Pad16.Text(prompt),W*.5f-190,H-135,380,36,15,Milk,bold);
         }
     }
 }

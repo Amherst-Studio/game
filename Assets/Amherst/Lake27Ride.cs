@@ -211,7 +211,7 @@ namespace Amherst
             lake27Riding=true;lake27Steer=0;lake27ViewWas=onFootView;onFootView=false;
             boat.Board();Lake27Sit(boat);lastPose=player;lake27Yaw=heading;
             cruise=false;gaze=pitch=0;floor=null;
-            Tell("W Throttle  /  S Astern  /  A D Steer  /  C View  /  F Get out",6);
+            Tell(Pad16Hints.Either("{Forward} Throttle  /  {ReverseDrop} Astern  /  {Left} {Right} Steer  /  {Camera} View  /  {EnterExit} Get out","{Gas} Throttle  /  {Brake} Astern  /  {Move} Steer  /  {View} View  /  {Board} Get out"),6);
         }
         // Out onto the nearest dry thing (dock, bank, shallows), else over the side.
         internal void Lake27Out(Lake27Boat boat,bool thrown){
@@ -313,7 +313,7 @@ namespace Amherst
         void Lake27Hud(){
             if(page!=0||cleanFrame)return;
             if(lake27Hint>0&&!lake27Riding&&walking){
-                string prompt=Pad16.Text("F   Get into the boat");
+                string prompt=Pad16.Text(Pad16Hints.Either("{EnterExit}   Get into the boat","{Board}   Get into the boat"));
                 Fill(W*.5f-150,H-180,300,36,Ink);Fill(W*.5f-150,H-180,3,36,Gold);
                 Center(prompt,W*.5f-150,H-180,300,36,15,Milk,bold);
             }

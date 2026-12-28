@@ -521,7 +521,7 @@ namespace Amherst
             // A question in a vehicle: the ring is just the answers. On foot the full wheel already has them.
             int answers=pad16Game!=null&&(aboard||!walking||riding)?pad16Game.Pad16Answers:0;
             if(answers>0){
-                for(int i=0;i<answers;i++)Pad16WheelA("Answer "+(i+1),Cmd.Answer1+i);
+                for(int i=0;i<answers;i++)Pad16WheelA(i==0?"Answer 1":i==1?"Answer 2":i==2?"Answer 3":"Answer 4",Cmd.Answer1+i);
                 Pad16WheelA("Map",Cmd.Map);Pad16WheelA("Pause",Cmd.Pause);
                 return;
             }

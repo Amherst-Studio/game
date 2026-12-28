@@ -621,12 +621,12 @@ namespace Amherst
                     side15RaceSub=Side15RaceName[side15Race];
                 }else{
                     side15RaceLine=side15RacePlace+(side15RacePlace==1?"st":side15RacePlace==2?"nd":side15RacePlace==3?"rd":"th")+"   "+Side15Clock(side15RaceClock);
-                    side15RaceSub="Gate "+Mathf.Min(side15RaceGate,side15GateCount)+" / "+side15GateCount+"    9 leaves";
+                    side15RaceSub="Gate "+Mathf.Min(side15RaceGate,side15GateCount)+" / "+side15GateCount+"    "+Pad16Hints.Either("{LeaveRace} leaves","{Wheel}: Leave race");
                 }
             }else if(side15NearRace>=0){
                 side15RaceLine=Side15RaceName[side15NearRace];
                 float best=side15Best[side15NearRace];
-                side15RaceSub=running??(best>0?("8 starts    best "+Side15Clock(best)):"8 starts the race");
+                side15RaceSub=running??(best>0?Pad16Hints.Either("{Race} starts","{Wheel}: Race")+"    best "+Side15Clock(best):Pad16Hints.Either("{Race} starts the race","Race on the {Wheel} wheel starts it"));
             }else{side15RaceLine="";side15RaceSub="";}
         }
 

@@ -185,7 +185,7 @@ namespace Amherst
             Fill(40,40,284,73,Ink);
             Fill(40,40,4,73,Gold);
             Text("01    /    THE USUAL",61,48,248,24,14,Gold,bold);
-            Text(distance>5?"Walk to your car":Pad16.Text("F   Get in your car"),61,70,248,32,21,Milk,bold);
+            Text(distance>5?"Walk to your car":Pad16.Text(Pad16Hints.Either("{EnterExit}   Get in your car","{Board}   Get in your car")),61,70,248,32,21,Milk,bold);
         }
 
         // back: the saved game that the player returns to, or null for a new game.

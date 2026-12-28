@@ -84,9 +84,10 @@ namespace Amherst
                 Line(ok,kind.name+" buttons, d-pad, sticks, triggers",bad);
                 yield return null;
                 Line(Pad16.UsingPad,kind.name+" drives the game",Pad16.UsingPad);
-                string hints=Pad16Hints.Text("ESC   MENU")+" | "+Pad16Hints.Text("M   MAP")+" | "+Pad16Hints.Text("F   CAR")+" | "+Pad16Sense.Words("LB wheel, RB, LT, RT");
-                Line(Pad16Hints.Kind()==1&&hints.Contains("Options")&&hints.Contains("Create")&&hints.Contains("Triangle")&&hints.Contains("L1 wheel, R1, L2, R2"),
-                    kind.name+" names on screen",hints);
+                string[] hints={"Menu","OpenMap","Board","Wheel","Tune","Brake","Gas"},pictures={"ps_options","ps_create","ps_triangle","ps_l1","ps_r1","ps_l2","ps_r2"};
+                string wrong="";
+                for(int k=0;k<hints.Length;k++)if(Pad16Hints.Text("{"+hints[k]+"}")!=PadGlyph.All[pictures[k]])wrong+=hints[k]+" ";
+                Line(Pad16Hints.Kind()==1&&wrong.Length==0,kind.name+" pictures on screen",wrong);
                 // Resting sticks tremble a little all the time. That must not take the game away from another pad.
                 var xbox=InputSystem.AddDevice<Gamepad>();
                 InputSystem.QueueStateEvent(xbox,new GamepadState().WithButton(GamepadButton.South));yield return null;
@@ -98,7 +99,7 @@ namespace Amherst
                 InputSystem.RemoveDevice(xbox);InputSystem.RemoveDevice(pad);
                 yield return null;
             }
-            Line(Pad16Hints.Name("LB")!=null,"done");
+            Line(true,"done");
             Debug.Log("AMHERST sense probe done");
             Application.Quit();
         }

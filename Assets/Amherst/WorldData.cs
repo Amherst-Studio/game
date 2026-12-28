@@ -641,7 +641,7 @@ namespace Amherst
             }
             if(banned.Contains((a,b)))(a,b)=(b,a);
             pin.position=result;pin.name=name;pin.area="Map pin";pin.heading=Heading(nodes[b]-nodes[a]);pin.a=a;pin.b=b;
-            pin.note="This stop follows the nearest connected road. Right-click the map to move the pin.";
+            pin.note="This stop follows the nearest connected road. "+Pad16Hints.Either("{Secondary} on the map moves the pin.","On the map, {Click} sets or clears the pin.");
             return pin;
         }
         // Start on the nearest segment so long blocks never send the driver to the wrong end.

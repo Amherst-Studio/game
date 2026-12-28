@@ -209,7 +209,7 @@ namespace Amherst
                 layer.Word(Card,left+20,top+42,520,th+4,17,milk,null,TextAnchor.UpperLeft,true);
             }
             if(!quiet&&Prompt.Length>0&&black<=0){
-                string key=offer==Offer.Closed?"":Pad16.Text("E");
+                string key=offer==Offer.Closed?"":Pad16.Text("{Use}");
                 float text=Hud.Measure(Prompt,17,true).x,keyWide=key.Length>0?Hud.Measure(key,17,true).x+22:0;
                 float wide=text+keyWide+36,left=w*.5f-wide*.5f,top=h-raised;
                 layer.Block(left,top,wide,38,0,shade);layer.Block(left,top,3,38,0,gold);

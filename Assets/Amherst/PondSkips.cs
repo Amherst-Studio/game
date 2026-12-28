@@ -217,7 +217,7 @@ namespace Amherst {
             }
             if(!Tap(Key.U)||stone.phase==SkipPhase.Flight)return;
             if(stone.phase!=SkipPhase.Aim&&!LineUpStone(beach)){
-                Tell("Walk closer to the water, then press U");return;
+                Tell("Walk closer to the water, then "+Pad16Hints.Either("press {Stones}","use Stones on the {Wheel} wheel"));return;
             }
             stone.TapStone();
         }
@@ -261,20 +261,28 @@ namespace Amherst {
             }
             return contacts;
         }
+        (int count,bool both,bool record) skipResultKey;
+        string skipResultCaption;
         void DrawPondSkips(){
             if(shoreSide==0||!walking||inspecting||Echo17Host.Staged)return;
             int best=RecordAt(skipRecords,shoreSide-1);
             string side=shoreSide==1?"SOUTH BEACH":"NORTH BEACH";
             bool aim=stone.phase==SkipPhase.Aim;
             string caption;
-            if(aim)caption="Press U when the marker hits green";
+            if(aim)caption=Pad16Hints.Either("Press {Stones} when the marker hits green","Stones on the {Wheel} wheel when the marker is green");
             else if(stone.phase==SkipPhase.Flight){
                 int n=DrawStoneFlight();
                 caption=n==0?"Watch the water":n==1?"1 skip":n+" skips";
             }else if(stone.phase==SkipPhase.Result){
-                caption=(stone.count==0?"Splash":stone.count==1?"1 skip":stone.count+" skips")+
-                    (BothBeaches?"  /  Both beaches done":newSkipBest?"  /  New best":"")+"  /  U retry";
-            }else caption=best>=5?"U   Skip again    /    J   See both scores":"U   Line up a stone    /    Try for 5 skips";
+                var key=(stone.count,BothBeaches,newSkipBest);
+                if(skipResultCaption==null||skipResultKey!=key){
+                    skipResultKey=key;
+                    skipResultCaption=(stone.count==0?"Splash":stone.count==1?"1 skip":stone.count+" skips")+
+                        (BothBeaches?"  /  Both beaches done":newSkipBest?"  /  New best":"")+Pad16Hints.Either("  /  {Stones} retry","  /  {Wheel} + {Look}: retry");
+                }
+                caption=skipResultCaption;
+            }else caption=best>=5?Pad16Hints.Either("{Stones} Skip again    /    {Journal} See both scores","{Wheel} + {Look}: Skip again    /    {Wheel} + {Look}: See both scores"):
+                Pad16Hints.Either("{Stones} Line up a stone    /    Try for 5 skips","{Wheel} + {Look}: Line up a stone    /    Try for 5 skips");
             string line=Pad16.Text(caption);
             int capSize=Fitted(line,336,18,13);
             float boxW=fit17Width>336?Mathf.Min(520,Mathf.Ceil(fit17Width)+30):364;

@@ -62,7 +62,7 @@ namespace Amherst
                 side15Stat[3]="Jumps  "+side15JumpsFound+" / 12";
                 side15Stat[4]="Finds  "+side15FindsFound+" / 40";
                 side15Stat[5]="Stunt pays  "+side15StuntPays+"     best combo "+side15BestCombo;
-                side15Stat[6]="Hold 5 taxi    Hold 6 supper    8 race    7 this page";
+                side15Stat[6]=Pad16Hints.Either("Hold {Taxi} taxi    Hold {Supper} supper    {Race} race    {SideStats} this page","{Wheel} wheel: Taxi, Supper (hold), Race, Side stats");
                 side15Stat[7]="";
                 for(int i=0;i<6;i++){
                     if(i>0)side15Stat[7]+= "   ";

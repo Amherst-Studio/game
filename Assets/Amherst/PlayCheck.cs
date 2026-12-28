@@ -186,6 +186,7 @@ namespace Amherst
             "-life21Probe",
             "-hoops21Probe",
             "-lake27Probe",
+            "-icons29Probe",
             "-market15Probe",
             "-missions13Probe",
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",

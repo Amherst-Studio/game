@@ -152,23 +152,23 @@ namespace Amherst
         {
             int hint30=-1;
             void Organizer30Hint(){
-                int key=Actions.Revision*4+(Pad16.UsingPad?2:0)+(g.walking?1:0);
+                int key=Pad16Hints.Stamp*4+(Pad16.UsingPad?2:0)+(g.walking?1:0);
                 if(subStamp==-2&&hint30==key)return;
                 subStamp=-2;hint30=key;
                 who.text="MARGE";
-                string talk=Pad16.UsingPad?(g.walking?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Horn,"L-stick click")):Actions.Label(Cmd.Interact,"E");
+                string talk=Pad16.UsingPad?(g.walking?Pad16.Text("{Talk}"):Pad16.Text("{Horn}")):Pad16.Text("{Interact}");
                 said.text=talk+"   Talk to the race organizer";
             }
             string Organizer30Keys(){
                 string option=e.StagePick>=0?"stage":"car",accept=e.StagePick>=0?"guide":"start";
                 if(Pad16.UsingPad){
-                    string mode=g.walking?Actions.Label(Cmd.Jump,"L-stick click"):Actions.Label(Cmd.IndicateRight,"D-pad right");
-                    string use=g.walking?Actions.Label(Cmd.Talk,"D-pad right"):Actions.Label(Cmd.Horn,"L-stick click");
-                    return Actions.Label(Cmd.IndicateLeft,"D-pad left")+" "+option+"   "+mode+" mode   "+use+" "+accept+
-                        "   "+Actions.Label(g.walking?Cmd.Cancel:Cmd.View,"B")+" close";
+                    string mode=g.walking?Pad16.Text("{Jump}"):Pad16.Text("{IndicateRight}");
+                    string use=g.walking?Pad16.Text("{Talk}"):Pad16.Text("{Horn}");
+                    return Pad16.Text("{IndicateLeft}")+" "+option+"   "+mode+" mode   "+use+" "+accept+
+                        "   "+Pad16.Text(g.walking?"{Cancel}":"{View}")+" close";
                 }
-                return Actions.Label(Cmd.SignalLeft,",")+" "+option+"     "+Actions.Label(Cmd.SignalRight,".")+
-                    " mode     "+Actions.Label(Cmd.Interact,"E")+" "+accept+"     "+Actions.Label(Cmd.LeaveRace,"9")+" close";
+                return Pad16.Text("{SignalLeft}")+" "+option+"     "+Pad16.Text("{SignalRight}")+
+                    " mode     "+Pad16.Text("{Interact}")+" "+accept+"     "+Pad16.Text("{LeaveRace}")+" close";
             }
         }
 
