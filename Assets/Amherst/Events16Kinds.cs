@@ -30,7 +30,7 @@ namespace Amherst
             if(events16Kind>=Events16KindCount)return Events20NearText(events16Game);
             switch(events16Kind){
                 case Events16Bag:return events16Phase>=2?"{Use} Give it back   hold {Use} Keep it":events16Joined?"Chase the jerk down":"{Use} Help    bag snatcher";
-                case Events16Stranded:return events16Joined?"Drive them to a repair yard":"{Use} Offer a lift to the yard";
+                case Events16Stranded:return events16Joined?"":"{Use} Offer a lift to the yard";
                 case Events16Visitor:return events16Joined?Events16AnswerPrompt:"{Use} Help the lost tourist";
                 case Events16Dog:return events16Joined?"{Use} Whistle when close":"{Use} Chase down Biscuit";
                 case Events16Wallet:return events16Phase>=2?"{Use} Give it back   hold {Use} Keep it":"{Use} Grab the wallet";

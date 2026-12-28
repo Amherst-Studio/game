@@ -331,17 +331,17 @@ namespace Amherst
             return Events16Begin(game,Events20Mugger,spot,facing,false);
         }
 
+        static readonly float[] distances67={13.5f,12.5f,14.5f,12.2f,15f};
+        static readonly float[] offsets67={0f,1.4f,-1.4f,2.6f,-2.6f};
         internal bool Mugger20FindSpotBehind(Homecoming game,out Vector2 spot,out float face){
             if(game==null){spot=default;face=0;return false;}
             spot=game.Events16Player;face=game.Events16Heading;
             var me=game.Events16Player;
             var back=-WorldData.Direction(game.Events16Heading);
             var side=new Vector2(-back.y,back.x);
-            float[] dists={13.5f,12.5f,14.5f,12.2f,15f};
-            float[] offsets={0f,1.4f,-1.4f,2.6f,-2.6f};
-            for(int i=0;i<dists.Length;i++)for(int j=0;j<offsets.Length;j++){
-                var guess=me+back*dists[i]+side*offsets[j];
-                if(Events20FootSafe(game,guess)){
+            foreach(float distance in distances67)foreach(float offset in offsets67){
+                var guess=me+back*distance+side*offset;
+                if(Foot42(game,guess)){
                     float d=Vector2.Distance(me,guess);
                     if(d>=11.5f&&d<=16f){spot=guess;face=WorldData.Heading(me-guess);return true;}
                 }

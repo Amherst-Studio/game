@@ -12,9 +12,17 @@ namespace Amherst
     {
         internal Mesh CabinMesh64(int id)=>fleet.Mesh64(id);
         internal Mesh CabinGlass64(int id)=>fleet.Glass64(id);
+        internal string[] Labels67(int id)=>fleet.Labels67(id);
+        internal Mesh[] Split67(int id,out int[] pads)=>fleet.Split67(id,out pads);
         internal static long ticks64;
         sealed partial class StreetFleet
         {
+            readonly string[][] labels67=new string[Shapes][];
+            internal string[] Labels67(int id)=>labels67[id];
+            readonly int[][] padCounts67=new int[Shapes][];
+            internal Mesh[] Split67(int id,out int[] pads){
+                pads=padCounts67[id];return split64[id];
+            }
             internal Mesh Mesh64(int id)=>closed64[id];
             internal Mesh Glass64(int id)=>parts[id*Levels].windows;
         }
@@ -110,19 +118,42 @@ namespace Amherst
             }
         }
 
-        float DriverGap64(Face64[] cabin){
+        float DriverGap64(Face64[] cabin,string[] labels,Mesh[] split,int[] pads,out string nearest,out int triangles){
             var rig=activePerson;
-            float best=float.PositiveInfinity;
-            void Joint(Transform joint){
-                var p=car.InverseTransformPoint(joint.position);
-                foreach(ref readonly var face in cabin.AsSpan())
-                    if(face.box64.SqrDistance(p)<best)best=Mathf.Min(best,face.Point64(p));
+            float best=float.PositiveInfinity,support=float.PositiveInfinity;
+            string pair="",rest="";
+            void Measure(Face64[] faces,int first,string jamb){
+                void Joint(Transform joint,string name,bool seated=false){
+                    var p=car.InverseTransformPoint(joint.position);
+                    for(int i=first;i<faces.Length;i++){
+                        ref readonly var face=ref faces[i];
+                        string part=jamb??labels[i/92];
+                        // Hips and thighs bear weight on the cushion. Keep testing every bolster.
+                        bool bearing=seated&&part=="cushion";
+                        float limit=bearing?support:best;
+                        if(face.box64.SqrDistance(p)>=limit)continue;
+                        float d=face.Point64(p);
+                        if(d>=limit)continue;
+                        if(bearing){support=d;rest=part+"/"+name;}
+                        else {best=d;pair=part+"/"+name;}
+                    }
+                }
+                Joint(rig.pelvis,"pelvis",true);Joint(rig.spine,"spine");Joint(rig.head,"head");
+                foreach(var side in new[]{rig.left,rig.right}){
+                    string s=side.sign<0?"left_":"right_";
+                    Joint(side.thigh,s+"thigh",true);Joint(side.knee,s+"knee");Joint(side.ankle,s+"ankle");Joint(side.toe,s+"toe");
+                    Joint(side.upper,s+"shoulder");Joint(side.lower,s+"elbow");Joint(side.wrist,s+"wrist");
+                }
             }
-            Joint(rig.pelvis);Joint(rig.spine);Joint(rig.head);
-            foreach(var side in new[]{rig.left,rig.right}){
-                Joint(side.thigh);Joint(side.knee);Joint(side.ankle);Joint(side.toe);
-                Joint(side.upper);Joint(side.lower);Joint(side.wrist);
+            Measure(cabin,0,null);
+            triangles=0;
+            // The returns meet the paint by design and only draw when split.
+            for(int i=0;i<split.Length;i++){
+                var faces=Face64.Read64(split[i]);
+                triangles+=faces.Length;
+                Measure(faces,pads[i]*92,i==0?"frame":"jamb"+i);
             }
+            nearest=pair+(rest.Length>0?$" excluded={rest} support_cm={Mathf.Sqrt(support)*100:F3}":"");
             return Mathf.Sqrt(best);
         }
 
@@ -148,7 +179,7 @@ namespace Amherst
                 for(int n=0;n<8;n++)yield return null;
                 var b=Cars18.Body(id);
                 var cabin=Face64.Read64(town.CabinMesh64(id));
-                float joints=DriverGap64(cabin);
+                float joints=DriverGap64(cabin,town.Labels67(id),town.Split67(id,out var pads),pads,out string nearest,out int triangles);
                 var body=town.Street13Shell(id);
                 float packed=Face64.Gap64(cabin,body);
                 float shell=Face64.Gap64(cabin,body,b.sheet?0:id<Cars18.Town?106:Cars18.Rally21Head.cells);
@@ -180,8 +211,8 @@ namespace Amherst
                 sheet.Apply();File.WriteAllBytes(Path.Combine(folder,"cabin64-"+b.name+".png"),sheet.EncodeToPNG());
                 Destroy(sheet);
                 ms/=32;
-                bool ok=open&&joints>=.03f&&glass>0&&shell>0&&cabin.Length<6000&&ms<.05;
-                Debug.Log($"cabin64 {b.name} triangles={cabin.Length} submission_ms={ms:F4} joints_cm={joints*100:F3} shell_cm={shell*100:F3} including_trim_cm={packed*100:F3} glass_cm={glass*100:F3} open={open} PROBE {(ok?"PASS":"FAIL")}");
+                bool ok=open&&joints>=.03f&&glass>0&&shell>0&&triangles<6000&&ms<.05;
+                Debug.Log($"cabin64 {b.name} triangles={triangles} closed={cabin.Length} submission_ms={ms:F4} joints_cm={joints*100:F3} nearest={nearest} shell_cm={shell*100:F3} including_trim_cm={packed*100:F3} glass_cm={glass*100:F3} open={open} PROBE {(ok?"PASS":"FAIL")}");
                 all&=ok;
             }
             passed64=all;
