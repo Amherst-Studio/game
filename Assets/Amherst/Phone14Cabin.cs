@@ -24,6 +24,7 @@ namespace Amherst
         // ------------------------------------------------------------ doors
         // F was pressed. True when it was about the friend's car.
         bool Door14(){
+            if(bus30Seat!=null){Bus30Request();return true;}
             if(!live14||!walking||skipping14)return live14&&skipping14;
             if(aboard14){
                 if(rideCar14==null||rideCar14.speed<.5f&&(stand14||ride14.state==Ride14.Arriving||pending14||block14>3))StepOut14();
@@ -85,6 +86,7 @@ namespace Amherst
         }
         // Out without a choice: the car was wrecked, or the player was taken elsewhere.
         void Eject14(){
+            if(bus30Seat!=null){Bus30Leave(false);return;}
             if(!aboard14)return;
             if(walking&&rideCar14!=null&&(rideCar14.lane-player).sqrMagnitude<9){
                 bool stood=stand14;stand14=true;
@@ -165,6 +167,12 @@ namespace Amherst
 
         // ------------------------------------------------------------ the lens
         partial void ErrandsCamera(float dt,int view,ref Vector3 eye,ref Vector3 aim,ref float fov,ref bool handled){
+            if(bus30Seat!=null){
+                var bus=CarPose14(bus30Seat);
+                eye=bus.MultiplyPoint3x4(new Vector3(.54f,1.79f,-.42f));
+                aim=eye+bus.rotation*Quaternion.Euler(-pitch*12,look14*Mathf.Rad2Deg,0)*Vector3.forward*8;
+                fov=73;handled=true;return;
+            }
             if(!live14||!aboard14&&blend14>=1)return;
             if(aboard14&&rideCar14!=null){
                 var pose=CarPose14(rideCar14);
@@ -247,6 +255,7 @@ namespace Amherst
             i4Layer.Word(text,x,y,w,31,14,bright?Gold:Milk,"heavy",TextAnchor.MiddleCenter);
         }
         void SeatHud14(){
+            if(Bus30Hud())return;
             if(fade14>0)I4Black(Mathf.SmoothStep(0,1,fade14));
             if(!aboard14&&ride14.state==Ride14.Waiting&&Near14(out bool behind))Pill14(Pad16.Text(behind?"F   Get in, back seat":"F   Get in, front seat"),H-132,true);
             if(sayTime14<sayLong14&&fade14<.6f){

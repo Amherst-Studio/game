@@ -12,6 +12,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        const int Bus30Driving=8192;
         const int Rage27Occupied=2048;
         const int F16Walking=1,F16Triumph=2,F16Other=4,F16Horn=8,F16Braking=16,F16Coupe=32,F16Down=64,F16Riding=128,F16Parked=256,F16Indoors=512,F16Knife=1024,F16Slash=4096;
         static readonly Color[] coop16Colors={new Color(.93f,.33f,.28f),new Color(.3f,.6f,.95f),new Color(.38f,.82f,.42f),new Color(.93f,.76f,.22f),new Color(.75f,.48f,.93f)};
@@ -137,7 +138,7 @@ namespace Amherst
                 if(Bike29Bell>.25f)flags|=F16Horn;
             }else if(triumph&&triumphModel){at=triumphModel.position;var e=triumphModel.eulerAngles;yaw=e.y*Mathf.Deg2Rad;pitchNow=Mathf.DeltaAngle(0,e.x);rollNow=Mathf.DeltaAngle(0,e.z);}
             if(!walking&&!triumph){
-                if(street13Other){flags|=F16Other;type=street13Type;paint=street13Paint;}
+                if(street13Other){flags|=F16Other;if(bus30Taken)flags|=Bus30Driving;type=street13Type;paint=street13Paint;}
                 else if(missions13LoanActor>=0){flags|=F16Other;type=missions13LoanShape;paint=3;}
                 if(braking)flags|=F16Braking;
                 if(Held(Key.E))flags|=F16Horn;
@@ -270,7 +271,7 @@ namespace Amherst
             bool own=!foot&&!triumph&&!riding&&(g.flags&F16Other)==0;
             if(!foot&&!triumph&&!riding&&!own){
                 g.travel+=g.speed*dt;
-                town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,
+                if((g.flags&Bus30Driving)==0)town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,
                     pose=Matrix4x4.TRS(g.at,turn,Vector3.one)});
             }
             if(own&&near){

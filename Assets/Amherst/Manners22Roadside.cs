@@ -297,6 +297,10 @@ namespace Amherst
                 c.crash8Swerve==0 && c.crash8Blend==default && c.holdFor<=0 && c.walk12Hit<=0;
             if(m.move==Move22.Lane){
                 if(!available || (c.lane-player).sqrMagnitude>145*145 && !coop16On)return;
+                if(c.bus30Leg>=0 && m.job==Job22.Bus){
+                    if(sample)Bus30Stop(c,junction);
+                    return;
+                }
                 Respond22(c,at,junction,dt,sample);
                 if(sample && m.move==Move22.Lane && c.speed>3 && junction>32 && c.traveled>=m.next)
                     FindStop22(c,at,junction);
@@ -320,6 +324,7 @@ namespace Amherst
                         MannersBus22(c.uid,c.lane,c.Facing,m.pole,m.dwell);
                     }
                     if(m.dwell>=(m.job==Job22.Bus?12:m.job==Job22.Delivery?14:7)){
+                        if(c.bus30Leg>=0 && m.job==Job22.Bus)c.bus30Next=Bus30Next(c.bus30Next);
                         m.move=Move22.Merge;m.door=0;m.delay=1.15f;
                     }
                     break;

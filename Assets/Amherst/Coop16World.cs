@@ -579,6 +579,7 @@ namespace Amherst
         bool Coop16AskCar(Neighbor c){
             if(!coop16On||!coop16Client||!coop16CarsHeard)return false;
             if(coop16Asked>=0)return true;
+            bus30GuestTaken=c.manners22.job==Job22.Bus;
             coop16Asked=c.uid&0xffff;coop16AskedAt=c.lane;coop16AskedFacing=Heading(c.forward);
             coop16AskedDeck=c.deck;coop16AskedType=c.type;coop16AskedPaint=c.color;
             var w=Coop16Begin16(C16TookCar);w.U16(coop16Asked);Coop16Send(w);
@@ -594,6 +595,7 @@ namespace Amherst
             if(!Feet13||Move10Limp||street13Outcome!=0)return;
             var at=coop16AskedAt;var side=Direction(coop16AskedFacing+Mathf.PI*.5f);
             Street13Enter(at,coop16AskedFacing,coop16AskedDeck,coop16AskedType,coop16AskedPaint);
+            bus30Taken=bus30GuestTaken;
             if(Life21Mirroring)street13LastDriver=-1;else{Street13Driver(at-side*1.9f,at);Drivers23Match(uid);}
             Street13Crime(Street13HeatTake,1,street13LastDriver);
             Tell("You took the car",2.5f);

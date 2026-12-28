@@ -22,6 +22,7 @@ namespace Amherst
             public float roll,length,width;
             public Matrix4x4 pose;
             // Set while drawing: a space fills or empties only where nobody sees it happen.
+            public bool bus30;
             public bool parking17Street,parking17Shown,parking17Known,parking17Drawn;
         }
         readonly Dictionary<Vector2Int,List<ParkedSlot>> parkedCells=new Dictionary<Vector2Int,List<ParkedSlot>>();
@@ -307,7 +308,7 @@ namespace Amherst
                 for(int i=0;i<parkedNear.Count;i++)if((parkedNear[i].map-player).sqrMagnitude<=reach)parkedNear[kept++]=parkedNear[i];
                 parkedNear.RemoveRange(kept,parkedNear.Count-kept);
             }
-            foreach(var s in parkedNear)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose)});
+            foreach(var s in parkedNear)if(!s.bus30)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose)});
         }
         bool ParkedAt(Vector2 p,float margin){
             for(int i=0;i<parkedNear.Count;i++){

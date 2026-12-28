@@ -130,6 +130,7 @@ namespace Amherst
             street13Look-=dt;
             if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&!Lake27Door()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
+            if(bus30ExitFrame==Time.frameCount)return;
             if(Feet13&&rooms19Room==null&&!TriumphDoor()&&!Lake27Door()&&street13WasWalking&&Tap(Key.F)&&!Board18Busy&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
         }
         // The taken car, in place of the player's own body. After Pose: handed over before it, the car was
@@ -142,6 +143,7 @@ namespace Amherst
             Street13BoxFit();
             var pose=Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
             var motion=Tune18Motion(dt);street13Drawn=car.position;street13Lift=motion.lift;
+            if(bus30Taken)return;
             Neighborhood.Motion18Give(in pose,in motion);
             town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking||footDrive21>0,pose=pose});
         }
@@ -175,6 +177,7 @@ namespace Amherst
             }
             var side=Direction(facing+Mathf.PI*.5f);
             Street13Enter(at,facing,deck,type,paint);
+            bus30Taken=found.kind==1?found.car.manners22.job==Job22.Bus:found.kind==2&&found.slot.bus30;
             if(occupied){
                 Street13Driver(at-side*1.9f,at);Drivers23Match(found.car.uid);
                 Street13Crime(Street13HeatTake,1,street13LastDriver);
@@ -190,6 +193,7 @@ namespace Amherst
             ParkPhysics();Move10LimpDrop();
             walking=onFootView=cruise=hood=false;
             player=lastPose=at;floor=deck;heading=bodyAngle=yaw=facing;speed=gaze=pitch=0;
+            bus30Taken=false;
             street13Other=true;street13Type=type;street13Paint=paint;street13Travel=0;
             Street13BoxFit();
             Navigate(target);
@@ -197,7 +201,7 @@ namespace Amherst
         }
         // The taken car stays where it is. Own car back to being "the parked car".
         void Street13Leave(Vector2 at,float facing,Overpasses.Deck deck){
-            var slot=new ParkedSlot{map=at,forward=Direction(facing),type=street13Type,paint=street13Paint,roll=0,
+            var slot=new ParkedSlot{bus30=bus30Taken,map=at,forward=Direction(facing),type=street13Type,paint=street13Paint,roll=0,
                 length=Valley.CarLength[street13Type],width=Valley.CarWidth[street13Type],
                 pose=Matrix4x4.TRS(data.spans.Position(at,deck,.012f),data.spans.Rotation(at,facing,deck),Vector3.one)};
             if(street13Left.Count>=12){Street13Unlist(street13Left[0].map);street13Left.RemoveAt(0);}
