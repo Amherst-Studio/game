@@ -14,6 +14,13 @@ namespace Amherst
         internal sealed class Open18
         {
             public bool on;
+            public Mesh source38;
+            public bool preparing38;
+            public float shown38;
+            public int live38;
+#if AMHERST_TESTS
+            public List<Mesh> rendered38;
+#endif
             public Vector3 at;
             public float steer;                          // degrees, clockwise for the driver
             public readonly float[] door=new float[8];   // 0 shut, 1 wide open, in the order of Cars18Body.pieces
@@ -23,23 +30,42 @@ namespace Amherst
 
         sealed partial class StreetFleet
         {
-            readonly List<(int id,int finish,int state,Matrix4x4 pose)> opened18=new List<(int,int,int,Matrix4x4)>();
+            readonly List<(int id,int finish,int state,Matrix4x4 pose,Pieces18 parts)> opened18=new List<(int,int,int,Matrix4x4,Pieces18)>();
             readonly List<Pieces18> pieces18=new List<Pieces18>();
             // The near car once more, as objects: the body, and each piece about its own pins.
             sealed class Pieces18
             {
                 public int id,finish=-1,state=-1;
                 public bool wanted;
+                public Mesh source;
+                public List<Mesh> temporary;
+                public IEnumerator<bool> cut;
+                public Mesh Own(Mesh mesh){
+                    temporary.Add(mesh);Player18.live38++;return mesh;
+                }
                 public Transform root;
                 public Transform[] parts;                // in the order of Cars18Body.pieces
                 public readonly List<MeshRenderer> solid=new List<MeshRenderer>();
                 public readonly List<(bool paint,bool trim)> wears=new List<(bool,bool)>();
             }
-            Pieces18 Cut18(int id){
-                var q=parts[id*Levels];var b=Cars18.Body(id);
+            Pieces18 cutting38;
+            int cutFrame38=-1;
+            bool requested38;
+            Pieces18 Cut18(int id,Mesh dent){
+                var b=Cars18.Body(id);
                 var made=new Pieces18{id=id,root=new GameObject("Open "+b.name).transform,parts=new Transform[b.pieces.Length]};
                 made.root.SetParent(Home18,false);
-                var shell=new Doors18.Whole(q.shell);var windows=new Doors18.Whole(q.windows);
+                made.root.gameObject.SetActive(false);
+                made.source=dent;
+                if(dent)made.temporary=new List<Mesh>();
+                made.cut=Slice38(made);
+                return made;
+            }
+            IEnumerator<bool> Slice38(Pieces18 made){
+                var q=parts[made.id*Levels];var b=Cars18.Body(made.id);
+                var shell=new Doors18.Whole(made.source?made.source:q.shell);
+                var windows=new Doors18.Whole(q.windows);
+                yield return true;
                 // The index lists hold the body and then every piece, in the paint, in the trim after it and in the glass.
                 int paint=0,trim=b.bodyIndices,pane=0;
                 foreach(var p in b.pieces)trim+=p.shell;
@@ -49,21 +75,52 @@ namespace Amherst
                     var home=made.root;
                     if(p!=null){home=made.parts[i]=new GameObject(p.part).transform;home.SetParent(made.root,false);}
                     var mesh=shell.Take("Open "+b.name+" "+(p==null?"body":p.part),(paint,coat),(trim,dress));
-                    if(mesh){made.solid.Add(Doors18.Stand(home,Keep(mesh),ShadowCastingMode.On));made.wears.Add((coat>0,dress>0));}
+                    if(mesh){made.solid.Add(Doors18.Stand(home,made.temporary==null?Keep(mesh):made.Own(mesh),ShadowCastingMode.On));made.wears.Add((coat>0,dress>0));}
                     mesh=windows.Take("Open "+b.name+" glass "+(p==null?"body":p.part),(pane,clear));
-                    if(mesh)Doors18.Stand(home,Keep(mesh),ShadowCastingMode.Off,glass);
+                    if(mesh)Doors18.Stand(home,made.temporary==null?Keep(mesh):made.Own(mesh),ShadowCastingMode.Off,glass);
                     paint+=coat;trim+=dress;pane+=clear;
+                    if(i+1<b.pieces.Length)yield return true;
                 }
-                made.root.gameObject.SetActive(false);
-                pieces18.Add(made);return made;
+            }
+            void Drop38(Pieces18 m){
+                m.cut?.Dispose();
+                if(m.root){m.root.gameObject.SetActive(false);Object.Destroy(m.root.gameObject);}
+                if(m.temporary!=null)foreach(var mesh in m.temporary){Object.Destroy(mesh);Player18.live38--;}
+            }
+            // Keep the whole car visible until every panel is ready.
+            Pieces18 Prepare38(int id,Mesh dent){
+                foreach(var m in pieces18)
+                    if(m.id==id&&ReferenceEquals(m.source,dent)&&!m.wanted){m.wanted=true;return m;}
+                if(cutting38!=null&&(cutting38.id!=id||!ReferenceEquals(cutting38.source,dent)))return null;
+                requested38=true;
+                if(cutFrame38==Time.frameCount||Homecoming.impactFrame38==Time.frameCount)return null;
+                cutFrame38=Time.frameCount;
+                long start=System.Diagnostics.Stopwatch.GetTimestamp();
+                cutting38??=Cut18(id,dent);
+                while(cutting38.cut.MoveNext()){
+                    if(dent&&System.Diagnostics.Stopwatch.GetTimestamp()-start>=System.Diagnostics.Stopwatch.Frequency/1000)return null;
+                }
+                var made=cutting38;cutting38=null;
+                made.cut.Dispose();made.cut=null;made.wanted=true;pieces18.Add(made);
+                return made;
+            }
+            void Clear38(){
+                if(cutting38!=null)Drop38(cutting38);
+                cutting38=null;
+                foreach(var m in pieces18)if(m.temporary!=null)Drop38(m);
+                pieces18.Clear();
             }
             void Open18Pose(){
-                foreach(var made in pieces18)made.wanted=false;
+                if(!requested38&&cutting38!=null){Drop38(cutting38);cutting38=null;}
+                Player18.shown38=0;Player18.source38=null;
+#if AMHERST_TESTS
+                Player18.rendered38=null;
+#endif
                 foreach(var car in opened18){
-                    Pieces18 made=null;
-                    foreach(var m in pieces18)if(m.id==car.id&&!m.wanted){made=m;break;}
-                    made??=Cut18(car.id);
-                    made.wanted=true;
+                    var made=car.parts;
+#if AMHERST_TESTS
+                    Player18.rendered38=made.temporary;
+#endif
                     if(made.finish!=car.finish||made.state!=car.state){
                         made.finish=car.finish;made.state=car.state;
                         for(int i=0;i<made.solid.Count;i++){
@@ -83,8 +140,13 @@ namespace Amherst
                         else Doors18.Turn(at,p.Pivot,Quaternion.AngleAxis((p.Pivot.x<0?p.open:-p.open)*Player18.door[i],Vector3.up));
                     }
                     if(first)made.root.gameObject.SetActive(true);
+                    Player18.shown38=Player18.Wide;Player18.source38=made.source;
                 }
-                foreach(var made in pieces18)if(!made.wanted&&made.root.gameObject.activeSelf)made.root.gameObject.SetActive(false);
+                for(int i=pieces18.Count-1;i>=0;i--){
+                    var made=pieces18[i];if(made.wanted)continue;
+                    if(made.temporary!=null){Drop38(made);pieces18.RemoveAt(i);}
+                    else if(made.root.gameObject.activeSelf)made.root.gameObject.SetActive(false);
+                }
             }
         }
     }

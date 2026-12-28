@@ -169,8 +169,9 @@ namespace Amherst
                 bool thrown=car.crash8!=0&&!Life21Rests(car);
                 int paint=car.color<0?3:car.color%12;      // a friend's car has a paint of its own, which the wire cannot say
                 w.U16(car.uid&0xffff);w.Byte(car.type*16+paint);w.Byte((car.braking?1:0)|(thrown?2:0)|Flags22(car));
-                // After the records: the round (bits 0-3), the horn and an empty driver's seat.
-                carRoles22[n]=(byte)((roles?(int)car.duty22|(car.flash22?8:0):0)|(car.horn23.Active23(Valley.Time)?16:0)|(DriverOut23(car)?32:0));
+                // After the records: the round (bits 0-3), the horn, an empty seat and the moving door.
+                float swing=Swing38(car);
+                carRoles22[n]=(byte)((roles?(int)car.duty22|(car.flash22?8:0):0)|(car.horn23.Active23(Valley.Time)?16:0)|(DriverOut23(car)?32:0)|(swing<0?64:swing>0?128:0));
                 w.U16(car.road.id&0xffff);w.Byte(car.road.id>>16);
                 if(thrown){
                     var pose=Crash8Pose(car);var at=pose.GetColumn(3);var turn=pose.rotation;
@@ -228,11 +229,15 @@ namespace Amherst
                 foreach(int uid in coop16Gone){var t=coop16CarTracks[uid];t.Clear();coop16Spare.Push(t);coop16CarTracks.Remove(uid);}
             }
         }
+        float guestDoor38;
+        int guestType38,guestUid38;
+        Vector3 guestAt38;
         // In place of the guest's own traffic tick.
         void Coop16MirrorCars(float dt){
             double now=Coop16Now;
             Array.Clear(coop16Used,0,coop16Used.Length);
             traffic.Clear();
+            float previous=guestDoor38;guestDoor38=0;
             for(int i=0;i<coop16CarCount;i++){
                 var s=coop16Cars[i];
                 if((s.flags&2)!=0)continue;
@@ -259,6 +264,12 @@ namespace Amherst
                 if(RoutineOn22)MirrorCar22(car,s.duty,fresh);
                 Mirror22(car,s.flags,dt);
                 if(car.crash8!=0)Crash8Release(car.crash8-1);      // a blow to it is not ours to play out
+                if(((s.duty&192)!=0||s.uid==guestUid38&&previous!=0&&guestDoor38==0)&&!Wreck31Dead(Wreck31Traffic(car))){
+                    float target=(s.duty&64)!=0?-1:(s.duty&128)!=0?1:0;
+                    guestDoor38=Mathf.MoveTowards(s.uid==guestUid38?previous:0,target,dt/.12f);
+                    guestUid38=s.uid;
+                    guestType38=car.type;guestAt38=data.spans.Position(car.lane,car.deck,.012f);
+                }
                 traffic.Add(car);
             }
             // The car a friend fetches us in is ours alone: it is not in what the host sends.

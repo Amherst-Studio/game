@@ -602,6 +602,7 @@ namespace Amherst
         internal float Crash8BeamShare=>1-(Crash8LampBroken(1)?.45f:0)-(Crash8LampBroken(-1)?.45f:0);
 
         // A struck traffic car: the shared shell is copied for that car only.
+        internal static int impactFrame38=-1;
         void Crash8DentOther(Vector3 point,Vector3 normal,float dv){
             if(Valley.Headless)return;
             var struck=crash8Other!=null?crash8Other.attachedRigidbody:null;
@@ -619,6 +620,7 @@ namespace Amherst
                 if(struck!=null&&dv>5)s.damage=Mathf.Max(s.damage,dv);
                 float push=Mathf.Clamp((dv-3)*.024f,0,.24f);
                 if(push<.012f||crash8Folds.Count>3)return;
+                impactFrame38=Time.frameCount;
                 var shell=town.Crash8FleetShell(s.type);
                 if(shell==null)return;
                 if(s.dent==null){
