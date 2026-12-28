@@ -342,7 +342,7 @@ namespace Amherst
 #if AMHERST_TESTS
         void SchoolFrame(int frame){
             var image=ScreenCapture.CaptureScreenshotAsTexture();
-            try{File.WriteAllBytes(Path.Combine(TestFolder,"school-"+frame.ToString("D4")+".jpg"),image.EncodeToJPG(94));}
+            try{File.WriteAllBytes(Path.Combine(TestFolder,"school-"+frame.ToString("D4")+(Intro30Covers&&intro30Studio==null?"-film":"")+".jpg"),image.EncodeToJPG(94));}
             finally{Destroy(image);}
         }
 #endif

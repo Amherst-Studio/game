@@ -14,6 +14,42 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         bool openingProbe;
+        // Numbers in place of pictures: a film under test may never be looked at elsewhere. Four times a second the
+        // brightness, the change since the last look and the longest frame; around the end of the film's picture its sound.
+        IEnumerator Opening30Look(int round){
+            var frameEnd=new WaitForEndOfFrame();
+            var last=new float[32*18];
+            float began=Time.realtimeSinceStartup,next=0,worst=0,quietest=float.MaxValue;
+            double was=-1,step=0;int heard=0;bool told=false;
+            while(true){
+                yield return frameEnd;
+                worst=Mathf.Max(worst,Time.unscaledDeltaTime*1000);
+                var v=intro30Video;
+                if(!told&&v&&v.isPlaying&&v.time>Intro30PictureEnd-1.5){
+                    intro30Sound.GetOutputData(intro30Samples,0);
+                    float peak=0;foreach(float s in intro30Samples)peak=Mathf.Max(peak,Mathf.Abs(s));
+                    quietest=Mathf.Min(quietest,peak);
+                    if(was>=0)step=Math.Max(step,v.time-was);
+                    was=v.time;heard++;
+                    if(v.time>Intro30PictureEnd+1.5){
+                        told=true;
+                        Debug.Log(FormattableString.Invariant($"AMHERST sound30 round {round}: {heard} frames around {Intro30PictureEnd} s, quietest peak {quietest:F4}, longest step of the film clock {step*1000:F0} ms"));
+                    }
+                }
+                float t=Time.realtimeSinceStartup-began;
+                if(t<next)continue;
+                next=t+.25f;
+                var image=ScreenCapture.CaptureScreenshotAsTexture();
+                float light=0,change=0;
+                for(int y=0;y<18;y++)for(int x=0;x<32;x++){
+                    float g=image.GetPixel((2*x+1)*image.width/64,(2*y+1)*image.height/36).grayscale;
+                    light+=g;change+=Mathf.Abs(g-last[y*32+x]);last[y*32+x]=g;
+                }
+                Destroy(image);
+                Debug.Log(FormattableString.Invariant($"AMHERST look30 round {round} at {t:F2} film {(Intro30Covers?1:0)} bus {schoolTime:F2} light {light/576:F3} change {change/576:F3} worst {worst:F0} ms"));
+                worst=0;
+            }
+        }
         IEnumerator OpeningProbe(){
             bool passed=true;
             void Line(bool pass,string what,FormattableString numbers=null){
@@ -35,6 +71,7 @@ namespace Amherst
                 bool early=false,skippedFilm=false,skippedBus=false,tail=false;double length=0;
                 Save();
                 OpeningPlay(saved?JsonUtility.FromJson<Progress>(U4Save.Get(SaveKey)):null);
+                var look=StartCoroutine(Opening30Look(round));
                 Line(openingOn&&cleanFrame&&Intro30Covers,(film?"film":"logo")+" starts at once");
                 while(openingOn&&Time.realtimeSinceStartup-began<200){
                     if(Intro30Covers){
@@ -62,6 +99,7 @@ namespace Amherst
                 yield return Settle(30);
                 yield return new WaitForSecondsRealtime(1.3f);
                 yield return end;SchoolFrame(round*100+90);
+                StopCoroutine(look);
                 Line(!openingOn&&!cleanFrame&&openingSeen&&Intro30Back,"gives the controls and the sound back",$"after {took:F1} s");
                 Line(((stage&1)!=0)==film&&((stage&4)!=0)!=film,film?"film played, no logo":"logo shown, no film");
                 Line(!early,"the bus waits under the "+(film?"film":"logo"));

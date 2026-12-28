@@ -282,7 +282,7 @@ namespace Amherst
                 var keep=GUI.matrix;
                 GUI.matrix=Matrix4x4.Scale(new Vector3(radar15Scale,radar15Scale,1));
                 if(game.Radar15Page==1)Radar15MapClick(game);
-                if(Event.current.type==EventType.Repaint&&!Valley.Failed("radar")&&game.Radar15Page==0&&!game.Radar15Clean)
+                if(Event.current.type==EventType.Repaint&&!Valley.Failed("radar")&&game.Radar15Page==0&&!game.Radar15Clean&&!game.Intro30Covers)
                     Radar15Draw(game);
                 GUI.matrix=keep;
             }catch(Exception e){Radar15Fail(e);}

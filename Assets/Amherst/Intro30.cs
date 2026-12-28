@@ -31,7 +31,7 @@ namespace Amherst
         string intro30Root;
         // The faces in the film end here; its sound carries on over the first ten seconds of the bus.
         const double Intro30PictureEnd=68.82;
-        bool Intro30Covers=>Intro30Playing&&!intro30Clear;
+        internal bool Intro30Covers=>Intro30Playing&&!intro30Clear;
         bool Intro30Skipped=>Intro30Playing&&intro30Clear&&intro30Skip;
         double intro30HintUntil,intro30Deadline;
         long intro30Frame;
@@ -297,7 +297,6 @@ namespace Amherst
             if(!intro30OwnVolume)return;
             AudioListener.volume=intro30Volume;intro30OwnVolume=false;
         }
-        partial void Switch30ReadIntro(ref bool playing)=>playing=Intro30Playing||openingOn;
         void Intro30Dispose(){
             if(Intro30Playing)Intro30Close();
             Intro30Restore();
