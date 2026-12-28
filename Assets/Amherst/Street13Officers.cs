@@ -36,6 +36,7 @@ namespace Amherst
             if(!Rag10On&&!coop16ServerOn)return;
             int female=o.rig.person.female?1:0;
             o.rag=Rag10Start(o.rig,female,push+Vector3.up,default,default);
+            if(o.rag!=null)o.rig.steps48.Clear48();
             o.down=0;
             if(coop16ServerOn&&o.rag==null)o.coop29Down=6;
         }

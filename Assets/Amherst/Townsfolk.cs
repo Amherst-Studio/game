@@ -778,9 +778,11 @@ namespace Amherst
                 var f=folks[i];
                 if(!f.alive||f.rag!=null)continue;
                 Vector3 at=data.World(f.map,f.lift);
-                float d=Life21RigDistance(f,Mathf.Sqrt(Valley.CamDistance2(at)));
+                float distance=Mathf.Sqrt(Valley.CamDistance2(at));
+                float d=Life21RigDistance(f,distance);
                 if(d>FolkNearRange+3||(d>7&&!Valley.Visible(at+Vector3.up*.9f,1.6f)))continue;
                 if(f.near>=0)d-=3;else if(d>FolkNearRange)continue;
+                if(f.faction28!=0&&distance<=15&&InView48(at)){wanted=7;d-=32;}
                 d-=f.life21First;
                 // insertion into the short list, at most FolkRigsPerPerson of one body
                 int same=0,worst=-1;
@@ -830,6 +832,7 @@ namespace Amherst
         void FolkPose(Folk f,Vector3 at,float dt){
             if(f.rag!=null){Rag10Down(f,dt);return;}
             Folk9Near(f,at,dt);
+            if(f.faction28!=0&&!folkPool[f.near].steps48.visible48){f.life21Motion=default;return;}
             if(Life21On)Life21Body(f,folkPool[f.near],dt);
             if(Rag10On&&motoring&&Mathf.Abs(speed)>2&&(f.map-player).sqrMagnitude<22*22)Rag10Watch(folkPool[f.near]);
         }

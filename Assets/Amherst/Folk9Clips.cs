@@ -128,6 +128,7 @@ namespace Amherst
         int olds,showns,key;
         float time=1,length=1;
         bool any;
+        public bool Blending48=>olds>0&&time<length;
         public void Reset(){any=false;olds=showns=0;time=length=1;}
         // key: what the body is doing. A new one fades in over 'seconds'.
         public void Blend(Folk9Pose pose,int key,float seconds,float dt){
@@ -179,6 +180,14 @@ namespace Amherst
         public float speed;        // smoothed, picks the clips
         public byte contact;
         float[] mix;               // weight of each of the set's Gaits
+        bool refill48;
+        public void Prepare48(Folk9Library.Set set){
+            mix=new float[set.Gaits.Length];
+            refill48=true;
+        }
+        public void Reset48(float initial,float stride){
+            move=initial>.1f?1:0;speed=initial;phase=stride;contact=3;refill48=true;
+        }
         // Where a speed lies among the clips: 'high' of the way from clip 'low' to the next.
         static void Place(Folk9Clip[] gaits,float speed,out int low,out float high){
             for(low=0;low<gaits.Length-2&&speed>gaits[low+1].Speed;)low++;
@@ -208,6 +217,7 @@ namespace Amherst
             var gaits=set.Gaits;
             bool fresh=mix==null||mix.Length!=gaits.Length;
             if(fresh)mix=new float[gaits.Length];
+            fresh|=refill48;refill48=false;
             // Taller people take longer steps at the same speed.
             Place(gaits,speed/size,out int low,out float high);
             float sum=0,cycle=0;int lead=0;

@@ -204,13 +204,14 @@ namespace Amherst
             "-rage27Probe",
             "-routine22Probe",
             "-rooms19Probe",
-            "-store30Probe",
             "-score17Probe",
             "-season22Probe",
             "-shelter28Probe",
             "-shops15Probe",
             "-sidejobs15Probe",
             "-skills16Probe",
+            "-steps48Probe",
+            "-store30Probe",
             "-street13Probe",
             "-swim21Probe",
             "-swim30Probe",
@@ -223,6 +224,16 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-steps48Probe")){
+                if(Valley.Headless||Life21Dedicated){
+                    Debug.Log("steps48 skipped on server or headless");
+                    if(!Life21Dedicated)Application.Quit(0);
+                    yield break;
+                }
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(StepsProbe48());
+                Application.Quit(passed48?0:3);yield break;
+            }
             if(Valley.Has("-phone31Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(PhoneProbe47());

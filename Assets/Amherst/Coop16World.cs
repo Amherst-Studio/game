@@ -291,6 +291,7 @@ namespace Amherst
                 var o=street13Officers[i];var t=coop29MenTrack[i];
                 if((m.men>>i&1)==0){t.Clear();if(o.on)Guns27Bury(o);continue;}
                 var q=m.officers[i];
+                if(o.cop!=(q.cop&7)||o.coop29Down>0||(q.cop&48)!=0)o.rig.steps48.Clear48();
                 o.cop=q.cop&7;
                 t.Add(m.stamp,now,new Vector3(q.x,0,q.y),q.yaw,o.cop);
                 bool down=(q.cop&48)!=0;
@@ -314,10 +315,10 @@ namespace Amherst
                 if(!coop29MenTrack[i].Sample(now,out var p,out float yaw))continue;
                 var o=street13Officers[i];var map=new Vector2(p.x,p.z);
                 float moved=o.on?Mathf.Min(2,(map-o.map).magnitude):0;
-                if(!o.on){o.on=true;o.rig.body.gameObject.SetActive(true);o.phase=o.clock=0;}
+                if(!o.on){o.rig.steps48.Clear48();o.on=true;o.rig.body.gameObject.SetActive(true);o.phase=o.clock=0;}
                 o.map=map;o.heading=yaw;o.clock+=dt;
                 if(o.rag==null){
-                    Street13Stand(o,moved);
+                    Street13Stand(o,moved,dt);
                     if(o.coop29Down>0)Street13Floor(o,default);
                 }
             }

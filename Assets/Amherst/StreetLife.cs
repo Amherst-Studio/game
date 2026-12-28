@@ -36,16 +36,18 @@ namespace Amherst
 
         // ------------------------------------------------------------ poses
         // Arm, leg and head changes laid over the idle or walk clip.
-        void StreetPose(CastRig person,Transform body,int frame,float scale){
+        void StreetPose(CastRig person,Transform body,int frame,float scale,float sit=1){
             Vector3 o=body.position,f=body.forward,r=body.right,u=Vector3.up;
             var right=person.right;
             if(frame>=FolkLooks.FirstSit&&frame<FolkLooks.FirstUmbrella){
-                person.pelvis.position+=u*(.57f*scale-(person.pelvis.position.y-o.y))-f*(.05f*scale);
-                person.spine.rotation=Quaternion.AngleAxis(-4,r)*person.spine.rotation;
-                foreach(var side in new[]{person.left,person.right}){
+                person.pelvis.position+=(u*(.57f*scale-(person.pelvis.position.y-o.y))-f*(.05f*scale))*sit;
+                person.spine.rotation=Quaternion.AngleAxis(-4*sit,r)*person.spine.rotation;
+                for(int i=0;i<2;i++){
+                    var side=i==0?person.left:person.right;
                     var foot=o+f*(.40f*scale)+r*(side.sign*.12f*scale)+u*(side.heelHeight*scale);
-                    Reach(side.thigh,side.knee,side.ankle,foot,f+u);
-                    side.ankle.rotation=body.rotation*side.restFoot;
+                    var turn=Quaternion.Slerp(side.ankle.rotation,body.rotation*side.restFoot,sit);
+                    Reach(side.thigh,side.knee,side.ankle,Vector3.Lerp(side.ankle.position,foot,sit),Vector3.Lerp(f+r*(side.sign*.084f),f+u,sit));
+                    side.ankle.rotation=turn;
                 }
                 return;
             }
