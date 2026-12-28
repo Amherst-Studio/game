@@ -119,6 +119,7 @@ namespace Amherst
             Guns27Flash(muzzle);
             Guns27Play(guns27ShotClip,muzzle,1);
             Guns27ShotHeard();       // first: new stars drop phone calls, and a killing is phoned in
+            Factions28Shot(from,dir,hit.kind==0?Guns27Range:hit.distance);
             if(!Switch30Hit(from,dir,least,hit.kind==0?Guns27Range:hit.distance))Guns27Land(hit,dir);
         }
         void Guns27Land(Guns27Hit hit,Vector3 dir){
@@ -128,6 +129,7 @@ namespace Amherst
             float harm=hit.head?Guns27Head:Guns27Body;
             if(hit.kind==1){
                 var f=folks[hit.index];
+                if(Factions28Bullet(hit.index,hit.head,dir))return;
                 if(Guns27Spared(hit.index,f)||Guns27Dead(f))return;
                 if(!Guns27Harm(hit.index,harm,true,push)&&f.alive&&f.rag==null&&guns27Shooter.slot!=hit.index){
                     Street13Flee(f,f.map-player,player);f.flee=Guns27RunTime;f.flinch=1;
@@ -257,6 +259,7 @@ namespace Amherst
                 if(!lot.gone&&Car(lot.map,lot.forward,lot.length,lot.width,lot.pose.m13))found=new Guns27Hit{kind=3,flatable=true};
             }
             if(Car(parked,Direction(parkedHeading),4.2f,1.95f,data.Height(parked)))found=new Guns27Hit{kind=3,flatable=true};
+            if(Factions28Stops(from,dir,least,ref nearest))found=new Guns27Hit{kind=3};          // the gangs' van, bikes and things
             if(nearest>=best)return false;
             best=nearest;hit=found;return true;
         }
@@ -268,6 +271,7 @@ namespace Amherst
             if(folkReady)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive||f.rag!=null||Guns27Dead(f)||(f.map-player).sqrMagnitude>Guns27Heard*Guns27Heard)continue;
+                if(Factions28Member(f))continue;
                 heard=true;
                 if(Guns27Spared(i,f)||guns27Shooter.slot==i||f.state==FolkState.Sitting||Knife20IsFighter(i,f.id))continue;
                 Street13Flee(f,f.map-player,player);f.flee=Guns27RunTime;

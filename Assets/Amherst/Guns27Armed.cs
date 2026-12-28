@@ -12,9 +12,13 @@ namespace Amherst
         const float Guns27CarryShare=.04f,Guns27DrawShare=.6f,Guns27DrawTime=1,Guns27ShotGap=.8f,Guns27ArmedHarm=7,
             Guns27ArmedChance=.35f,Guns27ArmedFar=25,Guns27ArmedRest=10,Guns27WaitUp=25,Guns27ArmedWaits=5;
         const float Guns27SchoolZone=150;
-        // Amherst's schools (map metres) and how far each building reaches from its middle.
+        // Schools (map metres) and how far each building reaches from its middle.
         static readonly Vector3[] guns27Schools={new Vector3(189,1033,90),new Vector3(375,612,70),new Vector3(157,300,55),
-            new Vector3(1343,1624,55),new Vector3(-207,4744,55)};
+            new Vector3(1343,1624,55),new Vector3(-207,4744,55),
+            // Hadley: the charter school's two addresses, then the elementary school.
+            new Vector3(-2553,2486,105),new Vector3(-3545,4131,60),new Vector3(-5840,4184,100),
+            // Hatfield: Smith Academy, where the map has its building, and the elementary school.
+            new Vector3(-7054,1600,60),new Vector3(-7031,2219,80)};
 
         // state: 0 none, 1 about to (waiting to get up), 2 drawing, 3 firing, 4 running off
         struct Guns27Armed { public int slot,id,state,shots;public float clock; }

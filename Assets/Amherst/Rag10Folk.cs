@@ -17,6 +17,7 @@ namespace Amherst
             public void Rag10Fresh(){
                 rag=null;hurt=pinned=backing=sprinted=false;
                 flinch=bump=fleeWait=flee=gawkWait=gawk=spared=0;
+                faction28=0;
                 guns27HurtId=guns27DeadId=0;guns27Hurt=0;
                 Life21Fresh();
             }
@@ -130,9 +131,16 @@ namespace Amherst
                     if(speedIn<=Rag10HitSpeed)continue;
                     Rag10End(f.rag);f.rag=null;
                 }
-                if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time&&Rag10Hit(i,default,speedIn)){Guns27RunDown(i,car,speedIn);continue;}
+                if(speedIn>Rag10HitSpeed&&f.spared<=Valley.Time){
+                    // A member's harm is counted by Factions28, which may put them down itself.
+                    if(f.faction28!=0){Factions28Car(i,car,speedIn);if(!f.alive||f.rag!=null)continue;}
+                    if(Rag10Hit(i,default,speedIn)){if(f.faction28==0)Guns27RunDown(i,car,speedIn);continue;}
+                }
                 // Too slow, or nobody left to fall: still out of the car's way.
-                if(speedIn>.15f||inside&&quick>.15f)Rag10Bump(f,turn*out_,speedIn);
+                if(speedIn>.15f||inside&&quick>.15f){
+                    if(Factions28Member(f)&&Factions28Bump(i,car,turn*out_,speedIn))continue;
+                    Rag10Bump(f,turn*out_,speedIn);
+                }
             }
         }
         // Too slow to knock anyone down: they stagger out of the way.
@@ -183,6 +191,7 @@ namespace Amherst
             f.rag=r;f.vel=default;f.pace=0;
             rag10Hits++;rag10LastHit=Valley.Time;
             Rag10Alarm(index,f.map,speedIn);
+            if(f.faction28!=0)Factions28Fell(index);
             return true;
         }
         // Those nearby turn to look, step back, or run.
@@ -269,6 +278,7 @@ namespace Amherst
                 if(Guns27Dead(f)){if(Guns27BodyGone(f.guns27DiedAt,r.doll.hips.position))Rag10Drop(r);continue;}
                 if(r.loose||r.rising)continue;
                 if(!r.frozen)continue;
+                if(f.faction28!=0){if(Factions28MayRise(f))Rag10Rise(r);continue;}   // the roster decides, and no removal by distance
                 r.down+=dt;
                 var spot=r.doll.now[0];
                 float far=(new Vector2(spot.x,-spot.z)-player).magnitude;
@@ -310,11 +320,13 @@ namespace Amherst
             f.map=new Vector2(p.x,-p.z);
             f.heading=f.want=r.yaw*Mathf.Deg2Rad;
             f.lift=folkWalks.Kind(f.map)!=FolkWalks.None?folkWalks.Lift(f.map):0;
+            float gait28=f.speed;
             f.rag=null;f.hurt=true;f.speed=.78f;f.jogger=false;f.pace=0;f.spared=Valley.Time+1.5f;
             f.gawkAt=player;f.gawk=1.2f;f.gawkWait=0;f.backing=false;
             var s=folk9States[f.near];s.idle=s.was=null;s.gait=default;s.soles.Clear();
             Rag10End(r);
             rag10Recovered++;
+            if(f.faction28!=0){f.hurt=false;f.speed=gait28;f.gawk=0;Factions28Up(f);}   // no limp, no staring
         }
         // Cost and limb speeds, once a frame after posing.
         void Rag10Late(){

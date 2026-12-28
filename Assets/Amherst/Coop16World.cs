@@ -207,7 +207,7 @@ namespace Amherst
             int countAt=w.Length,n=0;w.Byte(0);
             for(int ring=0;ring<2&&!local;ring++)for(int i=0;i<folks.Length&&n<Coop16FolkMost&&w.Length<1060;i++){
                 var f=folks[i];
-                if(!f.alive)continue;
+                if(!f.alive||Factions28Member(f))continue;
                 float d=(f.map-map).sqrMagnitude;
                 if(ring==0?d>=45*45:d<45*45||d>Coop16FolkReach*Coop16FolkReach)continue;
                 w.Byte(i);w.U16(f.id&0xffff);w.Byte(f.rig);w.Byte(f.look);w.Byte((int)f.state|(Rage27Pursuer(f.id)?Rage27Remote:0));w.Byte((int)f.act);
@@ -398,6 +398,7 @@ namespace Amherst
             folkCentre=FolkEye;folkPrefill=0;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];var s=coop16Folk[i];
+                if(f.alive&&f.faction28!=0&&Factions28Keeps(i,s.on))continue;
                 if(f.alive&&(!s.on||f.id!=s.id||f.rig!=s.rig||f.look!=s.look)){FolkRemove(i);coop16Reported[i]=0;}
                 if(!s.on)continue;
                 if(!f.alive){
@@ -497,7 +498,18 @@ namespace Amherst
         void Coop16Cleared(){
             if(!coop16On||!coop16Client)return;
             coop16ClearedAt=Coop16Now;
-            Coop16Send(Coop16Begin16(C16Outcome));
+            var w=Coop16Begin16(C16Outcome);w.Byte(0);Coop16Send(w);
+        }
+        // A guest says it when the knock-out begins: the stars are only cleared 1.6 s later.
+        void Coop16KnockedOut(){
+            if(!coop16On||!coop16Client)return;
+            var w=Coop16Begin16(C16Outcome);w.Byte(1);Coop16Send(w);
+        }
+        // The one the mission's stars were set on is being taken away: the engine hears it (Missions13Sense),
+        // and no retry until the fade, 3.8 s long, is surely over.
+        void Coop16Taken(int id){
+            if(id!=missions13HotGuest)return;
+            heist29Taken=true;heist29RetryAt=Time.unscaledTime+4.5f;
         }
         // Nobody runs a pursuit at no stars, so what a guest's chase left out is taken away here.
         void Coop16ChaseOver(){
@@ -552,6 +564,7 @@ namespace Amherst
             if(coop16PoliceFor<=0||outcome!=2)return false;
             var g=coop16Guests[coop16PoliceFor];
             var w=Coop16Begin16(C16Arrest);coop16.Send(coop16PoliceFor,w.Data,w.Length,true);
+            Coop16Taken(coop16PoliceFor);
             g.stars=0;coop16Heat[coop16PoliceFor]=0;Street13PoliceClear();
             return true;
         }
@@ -567,7 +580,7 @@ namespace Amherst
             if(!r.Ok||!folkReady||!g.heard)return;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||(f.id&0xffff)!=id||f.rag!=null||(f.map-g.map).sqrMagnitude>10*10)continue;
+                if(!f.alive||(f.id&0xffff)!=id||f.rag!=null||(f.map-g.map).sqrMagnitude>10*10||Factions28Member(f))continue;   // members: message 12 only
                 var push=f.map-g.map;push=push.sqrMagnitude>.01f?push.normalized:Direction(g.heading);
                 Rag10Hit(i,new Vector3(push.x,0,-push.y)*3,3);
                 return;
@@ -662,12 +675,12 @@ namespace Amherst
         // ------------------------------------------------------------ people, host
         void Coop16FolkAround(){
             coop16FarFolk=0;
-            foreach(var f in folks)if(f.alive&&(f.map-folkCentre).sqrMagnitude>FolkRetire*FolkRetire)coop16FarFolk++;
+            foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-folkCentre).sqrMagnitude>FolkRetire*FolkRetire)coop16FarFolk++;
             for(int id=1;id<coop16Guests.Length;id++){
                 if(!Coop16Away(id,out var map)||(map-player).sqrMagnitude>Coop16Full*Coop16Full)continue;
                 FolkCells(map,false);
                 int near=0;
-                foreach(var f in folks)if(f.alive&&(f.map-map).sqrMagnitude<90*90)near++;
+                foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-map).sqrMagnitude<90*90)near++;
                 if(near<Mathf.Min(22,FolkWanted(map))&&folkAlive<FolkCapacity-6)FolkSpawn(map,near<6);
             }
         }

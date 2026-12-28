@@ -277,6 +277,7 @@ namespace Amherst
             else if(direct&&!ram)want=Mathf.Min(want,Mathf.Max(0,(d-(Feet13?11:9))*.9f));
             if(civilian)want=Rage27Speed(pursuer,d,direct,ref target);
             else if(c.sent)want=0;
+            else if(Heist29Holds(c.map))want=0;
             else if(Collide16Live&&want>0)Collide16Steer(index,c.map,c.forward,c.speed,Collide16CopLength,Collide16CopWidth,false,20,ref want,ref target);
             var to=target-c.map;
             float facing=Heading(c.forward),turn=to.sqrMagnitude>.04f?Angle(facing,Heading(to)):0;

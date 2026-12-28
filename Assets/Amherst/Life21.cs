@@ -162,7 +162,7 @@ namespace Amherst
             Life21RestoreFalls(false);
             if(coop16Client){
                 if(folkReady&&!Life21Mirroring)
-                    foreach(var f in folks)if(f.alive&&f.life21!=0){f.Life21Fresh();f.act=Doing.None;}
+                    foreach(var f in folks)if(f.alive&&f.life21!=0&&!Factions28Member(f)){f.Life21Fresh();f.act=Doing.None;}
                 Life21NoticeTick(dt);
                 return;
             }
