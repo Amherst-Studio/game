@@ -42,7 +42,9 @@ namespace Amherst
             while(true){
                 missions13ProbeClock+=Mathf.Min(Time.deltaTime,.066f);
                 if(StreetCash!=money){
-                    if(street13TickText.EndsWith("  "+missions13ProbeId,StringComparison.Ordinal)){missions13ProbePaid+=StreetCash-money;missions13ProbePays++;}
+                    // The money label is the mission's name, not its id.
+                    int job=missions13Book.Find(missions13ProbeId);
+                    if(job>=0&&street13TickText.EndsWith("  "+missions13Book.Activities[job].Texts[missions13Book.Activities[job].Title],StringComparison.Ordinal)){missions13ProbePaid+=StreetCash-money;missions13ProbePays++;}
                     money=StreetCash;
                 }
                 yield return null;
@@ -594,9 +596,7 @@ namespace Amherst
             for(int k=0;k<e.CastCount;k++)follow|=e.Cast[k].Order==A13.Order.Follow&&e.Now.Actors[k].Is==A13.Stuff.Vehicle;
 
             if(step.Pour>=0){
-                // Keep the camera on the coins through the six-second pour.
-                heading=bodyAngle=WorldData.Heading(missions13Actors[step.Pour].at-player);
-                gaze=pitch=0;
+                // The game itself turns the player to the coins: only watch.
                 yield return Missions13Wait(.2f);yield break;
             }
             // The right seat first.
@@ -604,8 +604,9 @@ namespace Amherst
             if(foot&&!walking){yield return Missions13Out();yield break;}
             if(drive&&walking){yield return Missions13Enter();yield break;}
             if(e.Now.Id=="change_job"&&step.Id=="bay"){
-                var target=missions13Actors[near].at+new Vector2(4,0);
-                if(Vector2.Distance(player,target)>2)yield return Missions13DriveTo(target,1.8f,4,35,true);
+                // Stop short of the machine from whichever side, slower than what knocks it over (4 m/s).
+                var target=missions13Actors[near].at;
+                if(Vector2.Distance(player,target)>6.5f)yield return Missions13DriveTo(target,5.8f,3.4f,35);
                 yield return Missions13Stop();yield return Missions13Wait(1.1f);yield break;
             }
             if(near>=0){
