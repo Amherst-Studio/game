@@ -1104,6 +1104,7 @@ namespace Amherst
                 else if(missions13ProbeClock-since>1.5f){
                     if(++tries>4)break;
                     Missions13LetGo();
+                    yield return Missions13Round67(path[next]);
                     yield return Missions13Find(player,to,near,false,120000,found,true);path=found[0];next=0;
                     if(path==null){Missions13LetGo();yield return Missions13Squeeze(to,near);yield return Missions13Find(player,to,near,false,120000,found,true);path=found[0];}
                     since=missions13ProbeClock;
@@ -1112,6 +1113,38 @@ namespace Amherst
             Missions13LetGo();
             if(Vector2.Distance(player,to)>near+1)Missions13Note($"walking stopped {Vector2.Distance(player,to):F1} m short of {to} at {player}, step {step}{Missions13Why(path,next)}");
             yield return Missions13Frames(3);
+        }
+        // The route knows nothing of traffic. A car that stops for the walker stays in the way: go round its corners.
+        IEnumerator Missions13Round67(Vector2 aim){
+            Solid8Shape car=null;float gap=.8f;
+            for(int i=0;i<m10MobileCount;i++){
+                float d=m10Mobile[i].Distance(player,out _);
+                if(d<gap){gap=d;car=m10Mobile[i];}
+            }
+            if(car==null)yield break;
+            Vector2 c=car.c,right=car.axis*(car.hx+.9f),along=new Vector2(-car.axis.y,car.axis.x)*(car.hz+.9f);
+            var corner=new[]{c+right+along,c+right-along,c-right-along,c-right+along};
+            bool Open(Vector2 from){
+                for(float t=0;t<=1;t+=.1f)if(car.Distance(Vector2.Lerp(from,aim,t),out _)<.3f)return false;
+                return true;
+            }
+            int first=0,turn=1;float best=float.PositiveInfinity;
+            for(int k=0;k<4;k++)for(int way=-1;way<=1;way+=2){
+                float length=Vector2.Distance(player,corner[k]);
+                if(Vector2.Distance(player,corner[k])>Vector2.Distance(player,corner[(k+2)%4]))continue;
+                int at=k;
+                for(int n=0;n<3&&!Open(corner[at]);n++){int to=(at+way+4)%4;length+=Vector2.Distance(corner[at],corner[to]);at=to;}
+                length+=Vector2.Distance(corner[at],aim);
+                if(length<best){best=length;first=k;turn=way;}
+            }
+            for(int n=0,at=first;n<4&&walking;n++,at=(at+turn+4)%4){
+                float end=missions13ProbeClock+3;
+                while(walking&&Vector2.Distance(player,corner[at])>.4f&&missions13ProbeClock<end){
+                    heading=WorldData.Heading(corner[at]-player);Missions13Hold(Key.W,true);yield return null;
+                }
+                if(Open(player))break;
+            }
+            Missions13LetGo();
         }
         // The walker may stand closer to a parked car than the route finder dares to (between two of
         // them, say). As a person would: steer out with the keys to the nearest spot with a way on.
