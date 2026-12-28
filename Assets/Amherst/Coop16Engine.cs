@@ -1,4 +1,4 @@
-// Co-op's two needs of the activity engine, added beside it (Engine.cs is unchanged): a guest's
+// Co-op's two needs of the activity engine: a guest's
 // engine never steps and only holds what the host's one says, and on the host a player who
 // stayed keeps the others' walking off from failing the activity.
 using System;
@@ -23,11 +23,30 @@ namespace Amherst.Activities {
         public void Coop16Place(Condition c,out float x,out float y){var p=Book.Places[Spot(c.Place)];x=p.StandX;y=p.StandY;}
 
         public void Coop16Write(Net16Writer w){
+            int start=w.Length;
+            Heist29WriteState(w);
+            if(w.Ok)w.U32(Heist29Sum(w.Data,start,w.Length));
+        }
+        // Cover just the engine snapshot. Actor transforms follow in Coop16Missions.
+        static uint Heist29Sum(byte[] data,int start,int end){
+            uint sum=2166136261;
+            for(int i=start;i<end;i++)sum=unchecked((sum^data[i])*16777619);
+            return sum;
+        }
+        void Heist29WriteState(Net16Writer w){
             w.Byte((int)State);
-            w.U32(Coop16Bits());
-            for(int i=0;i<Book.Activities.Length;i++){w.Byte(Math.Min(255,Times[i]));w.Byte(Math.Min(255,Stars[i]));}
+            for(int i=0;i<Open.Length;i+=8){
+                int bits=0;
+                for(int k=0;k<8&&i+k<Open.Length;k++)if(Open[i+k])bits|=1<<k;
+                w.Byte(bits);
+            }
+            for(int i=0;i<Times.Length;i++){
+                w.Byte(Math.Min(255,Times[i]));
+                w.Byte(Stars[i]|(Book.Activities[i].Plan>=0&&When[i]<0?128:0));
+            }
             if(State==State.Idle)return;
             w.Byte(Now.Index);w.Byte(StepIndex);
+            w.Byte(Look);w.Byte(Posted);w.Byte(Hush<0?255:Math.Min(254,(int)MathF.Ceiling(Hush)));
             for(int i=0;i<picked.Length;i++)w.U16(picked[i]);
             w.F32(TimeLeft);w.F32(Cargo);w.F32(Holding);w.F32(Warn);w.F32(Seconds);
             int warn=-1;for(int i=0;i<texts.Length&&warn<0&&Warn>0;i++)if((object)texts[i]==WarnText)warn=i;
@@ -43,49 +62,78 @@ namespace Amherst.Activities {
             w.Byte(CastCount);
             for(int k=0;k<CastCount;k++)w.Byte((int)Cast[k].Order);
         }
-        uint Coop16Bits(){uint bits=0;for(int i=0;i<Open.Length&&i<32;i++)if(Open[i])bits|=1u<<i;return bits;}
+        readonly int[] heist29Picks=new int[Book.MaxPicks];
+        readonly Marker[] heist29Marks=new Marker[Coop16Marks];
+        readonly Told[] heist29Cast=new Told[Book.MaxActors];
+
+        bool Heist29AcceptState(Net16Reader r,int start){
+            int end=r.At;uint sum=r.U32();
+            if(!r.Ok||sum!=Heist29Sum(r.Data,start,end))return false;
+            int bits=start+1,at=bits+(Times.Length+7)/8;
+            for(int i=0;i<Times.Length;i++){
+                Open[i]=(r.Data[bits+i/8]&(1<<(i%8)))!=0;
+                Times[i]=r.Data[at++];int stars=r.Data[at++];
+                Stars[i]=stars&127;
+                if(Book.Activities[i].Plan>=0)When[i]=(stars&128)!=0?-1:0;
+            }
+            return true;
+        }
 
         /// <summary>False for a packet that does not fit this book.</summary>
         public bool Coop16Read(Net16Reader r){
-            int state=r.Byte();uint open=r.U32();
+            int start=r.At,state=r.Byte();
             if(!r.Ok||state>(int)State.Stopped)return false;
-            for(int i=0;i<Book.Activities.Length;i++){Times[i]=r.Byte();Stars[i]=r.Byte();Open[i]=(open>>i&1)!=0;}
-            if(!r.Ok)return false;
-            if(state==(int)State.Idle){Coop16Idle();return true;}
+            int n=Times.Length,bytes=(n+7)/8;
+            if(r.Left<bytes+2*n+4)return false;
+            r.At+=bytes;
+            for(int i=0;i<n;i++){
+                r.Byte();int stars=r.Byte();
+                if((stars&127)>3||stars>=128&&Book.Activities[i].Plan<0)return false;
+            }
+            if(state==(int)State.Idle){if(!Heist29AcceptState(r,start))return false;Coop16Idle();return true;}
             int index=r.Byte(),step=r.Byte();
             if(!r.Ok||index>=Book.Activities.Length||step>=Book.Activities[index].Steps.Length)return false;
             var a=Book.Activities[index];
+            int looking=r.Byte(),posts=r.Byte(),quietLeft=r.Byte();
+            if(looking>2||posts>3)return false;
             bool fresh=Now!=a;
             for(int i=0;i<picked.Length;i++){
                 int place=r.U16();
                 if(place>=Book.Places.Count)return false;
-                if(picked[i]!=place){picked[i]=place;fresh=true;}
+                heist29Picks[i]=place;
+                if(picked[i]!=place)fresh=true;
             }
-            float left=r.F32(),cargoNow=r.F32(),holding=r.F32(),warning=r.F32(),seconds=r.F32();
+            float left=r.F32(-1,float.MaxValue),cargoNow=r.F32(-1,1),holding=r.F32(0,1),warning=r.F32(0,1),seconds=r.F32(0,float.MaxValue);
             int warnText=r.U16()-1,count=r.U16(),of=r.U16(),missing=r.Byte()-1,hits=r.Byte(),fails=r.Byte(),asked=r.Byte()-1,marks=r.Byte();
             if(!r.Ok||marks>Coop16Marks||marks>Markers.Length||asked>=a.Steps[step].Need.Length)return false;
-            if(fresh){Now=a;Words(a);}
-            State=(State)state;StepIndex=step;
-            TimeLeft=left;Cargo=cargoNow;Holding=holding;Warn=warning;Seconds=seconds;Count=count;Of=of;Missing=missing;Hits=hits;Fails=fails;
-            WarnText=warnText>=0&&warnText<texts.Length?texts[warnText]:"";
-            GoalText=texts[a.Steps[step].Goal];
-            Question=asked<0?null:a.Steps[step].Need[asked];
-            if(Question!=null&&Question.Options==null)Question=null;
+            if(warnText>=a.Texts.Length||asked>=0&&a.Steps[step].Need[asked].Options==null)return false;
             for(int i=0;i<marks;i++){
                 int kind=r.Byte();
                 float x=r.Fixed32(100,40000),y=r.Fixed32(100,40000),radius=r.Fixed16(10);
                 int place=r.I16(),actor=r.I16();
-                if(!r.Ok||kind>(int)Mark.Next||place>=Book.Places.Count||actor>=a.Actors.Length)return false;
-                Markers[i]=new Marker{Kind=(Mark)kind,X=x,Y=y,Radius=radius,Place=place,Actor=actor};
+                if(!r.Ok||kind>(int)Mark.Next||radius<0||place< -1||place>=Book.Places.Count||actor< -1||actor>=a.Actors.Length)return false;
+                heist29Marks[i]=new Marker{Kind=(Mark)kind,X=x,Y=y,Radius=radius,Place=place,Actor=actor};
             }
-            MarkerCount=marks;
             int cast=r.Byte();
-            if(!r.Ok||cast>a.Actors.Length||cast>Cast.Length)return false;
-            for(int k=0;k<cast;k++){int order=r.Byte();Cast[k]=new Told{Order=(Order)order,Place=-1,Way=-1,Pace=1};}
-            CastCount=cast;
-            return r.Ok;
+            if(!r.Ok||cast!=a.Actors.Length||cast>Cast.Length)return false;
+            for(int k=0;k<cast;k++){
+                int order=r.Byte();if(order>(int)Order.Push)return false;
+                heist29Cast[k]=new Told{Order=(Order)order,Place=-1,Way=-1,Pace=1};
+            }
+            // Publish only after the entire packet has passed validation.
+            if(!Heist29AcceptState(r,start))return false;
+            if(fresh){Array.Copy(heist29Picks,picked,picked.Length);Now=a;Words(a);}
+            State=(State)state;StepIndex=step;
+            look=(byte)looking;posted=posts;hush=quietLeft==255?-1:quietLeft;
+            TimeLeft=left;Cargo=cargoNow;Holding=holding;Warn=warning;Seconds=seconds;Count=count;Of=of;Missing=missing;Hits=hits;Fails=fails;
+            WarnText=warnText>=0?texts[warnText]:"";GoalText=texts[a.Steps[step].Goal];
+            Question=asked<0?null:a.Steps[step].Need[asked];
+            Array.Copy(heist29Marks,Markers,marks);MarkerCount=marks;
+            Array.Copy(heist29Cast,Cast,cast);CastCount=cast;
+            return true;
         }
         public void Coop16Idle(){
+            Heist29Clear();
             State=State.Idle;Now=null;StepIndex=-1;GoalText="";Why="";TimeLeft=-1;Cargo=-1;Question=null;MarkerCount=0;CastCount=0;
             Count=Of=0;Holding=Warn=0;WarnText="";texts=none;
         }
