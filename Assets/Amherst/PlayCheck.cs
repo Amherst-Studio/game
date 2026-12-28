@@ -198,6 +198,7 @@ namespace Amherst
             "-skills16Probe",
             "-street13Probe",
             "-swim21Probe",
+            "-swim30Probe",
             "-talk16Probe",
             "-talk22Probe",
             "-triumphProbe",
