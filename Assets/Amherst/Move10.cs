@@ -46,7 +46,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-store30Probe")||Valley.Has("-fight30Probe")||Valley.Has("-swim30Probe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||Valley.Has("-sceneCoop")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-store30Probe")||Valley.Has("-guns30Coop")||Valley.Has("-fight30Probe")||Valley.Has("-swim30Probe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Has("-seenCoop")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||Valley.Has("-sceneCoop")||Valley.Probe("-hoops21Probe")||Valley.Probe("-shelter28Probe")||Valley.Has("-shelter28Coop"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -271,6 +271,8 @@ namespace Amherst
                 // Walk12Slide.cs: caught among small things, follow round them on one side.
                 if(!air){
                     var ahead=Move10Slide(player,part,m10Y,step,out bool caught);
+                    // A clear detour still means the forward step hit a wall.
+                    hit|=caught;
                     if(caught&&Walk12Stalled(player,part,ahead))side=Walk12Way(m10Near,m10Count,player,part);
                 }
                 int rounds=air?1:m10Rounds.Length,follows=side!=0?walk12Turns.Length:0;
@@ -477,7 +479,8 @@ namespace Amherst
                 // Carry only rounding at large map coordinates, never distance lost to a wall.
                 roundoff33=hit||move==default?default:Vector2.ClampMagnitude(move-actual,.001f);
                 if(hit){
-                    float along=Mathf.Min(m10Vel.magnitude,actual.magnitude/dt);
+                    // A sideways correction against a wall supplies no forward momentum.
+                    float along=Mathf.Clamp(Vector2.Dot(actual,Direction(bodyAngle))/dt,0,m10Vel.magnitude);
                     // Don't steer back into a reversal when the stick turns away from a slide.
                     if(along>Move33.PlantSpeed&&!mover33.Planted&&Vector2.Dot(input,actual)>=0)
                         bodyAngle=Move33.Slide(startAngle,Heading(actual),speed,dt);

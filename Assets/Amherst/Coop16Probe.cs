@@ -78,8 +78,8 @@ namespace Amherst
                 if(!coop16ServerOn)StartCoroutine(Missions13Clock());
                 yield return Coop29ProbeRun();yield break;
             }
-            // The gangs' test moves both players itself (Factions28Probe.cs).
-            if(Valley.Has("-factions28Probe"))yield break;
+            // These probes drive both players themselves.
+            if(Valley.Has("-factions28Probe")||Valley.Has("-breakaway30PairProbe"))yield break;
             // The mission test's driver, which plays the shared missions here, waits by this clock.
             StartCoroutine(Missions13Clock());
             bool host=Valley.Has("-coop16Host");

@@ -26,17 +26,19 @@ namespace Amherst
         readonly float[] fight30Away=new float[FolkCapacity];
         readonly double[] fight30Next=new double[Net16Session.MaxPeers];
 
-        static float Fight30Damage(int kind)=>kind==Fight30Kick?Fight30StompHarm:kind==Fight30Bat?Guns27Bat:kind==Fight30Third?Guns27ThirdFist:Guns27Fist;
+        static float Fight30Damage(int kind)=>kind==Fight30Kick?Fight30StompHarm:kind==Fight30Bat?Arms29.Rows[2].harm:kind==Fight30Third?Guns27ThirdFist:Guns27Fist;
         // A small street scene holds them only while it still has them: once knocked down it has let go.
         bool Fight30InScene(Folk f){
             if(f.life21==0)return false;
             for(int i=0;i<life21Cast.Length;i++)if(Life21Has(i,out var g)&&g==f)return true;
             return false;
         }
+        static bool Fight30Pair35(Folk f)=>f.act==Doing.Talk&&f.group!=0;
         // A story holds them. A passing gesture or a remark does not.
         bool Fight30Held(int slot,Folk f)=>Guns27Dead(f)||Fight30InScene(f)||Assigned22(f)||f.seasonJump22>0||
             mannersLive22&&f.act==Doing.Bus&&f.state==FolkState.Crossing||
-            memory22!=null&&!mutedView22&&current22.scene!=null&&(current22.a==slot||current22.b==slot);
+            memory22!=null&&!mutedView22&&current22.scene!=null&&(current22.a==slot||current22.b==slot)&&
+            (current22.scene.kind!=TalkKind22.pair||!Fight30Pair35(f));
         bool Fight30Protected(int slot,Folk f,bool bare)=>(f.wear&Child22)!=0||
             !Factions28Member(f)&&(bare?Fight30Held(slot,f):Protected22(slot,f));
         bool Fight30Harm(int slot,float damage,bool mine,Vector3 push){

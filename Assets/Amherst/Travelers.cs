@@ -277,7 +277,7 @@ namespace Amherst {
                 Vector3 a=side.ankle.position,b=side.toe.position;
                 float baseY=game.walker.position.y;
                 float lift=game.landingSide==side.sign?game.landingLift:0;
-                var pin=game.Folk9Pin(side,a,b,baseY,out lift);
+                var pin=game.Folk9Pin(side,a,ref b,baseY,out lift,out var turn);
                 a+=pin;b+=pin;
                 float floor=game.FootSurface(a),toeFloor=game.FootSurface(b);
                 var sole=Vector3.ProjectOnPlane(b-a,Vector3.up);
@@ -296,7 +296,7 @@ namespace Amherst {
                         stance*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.14f,sole.magnitude)));
                 // It turns about the toe when that is what stands.
                 if(game.Folk9OnToe(side)){var turned=Vector3.ProjectOnPlane(b-a-tilt*(b-a),Vector3.up);a+=turned;b+=turned;}
-                rotation=tilt*side.ankle.rotation;
+                rotation=tilt*turn*side.ankle.rotation;
                 float low=Mathf.Min(a.y-side.heelHeight-floor,(a+tilt*(b-a)).y-side.toeHeight-toeFloor);
                 // Preserve the sampled swing as it leaves the ground.
                 float raise=Mathf.Clamp((Mathf.Max(.006f,clearance)-low)*stance,-.19f,.205f);

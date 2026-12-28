@@ -183,11 +183,15 @@ namespace Amherst
         float Folk9Grip(BodySide side)=>side.sign<0?folk9Left.Grip:folk9Right.Grip;
         bool Folk9OnToe(BodySide side)=>side.sign<0?folk9Left.OnToe:folk9Right.OnToe;
         // The flat correction that keeps one of the player's shoes where it landed.
-        Vector3 Folk9Pin(BodySide side,Vector3 ankle,Vector3 toe,float baseY,out float lift){
+        Vector3 Folk9Pin(BodySide side,Vector3 ankle,ref Vector3 toe,float baseY,out float lift,out Quaternion turn){
             bool left=side.sign<0;
             bool down=(folk9Gait.contact&(left?1:2))!=0;
             ref Folk9Foot foot=ref left?ref folk9Left:ref folk9Right;
             bool other=left?folk9Right.Stepping:folk9Left.Stepping;
+            // Lock the shoe's heading before measuring the planted heel or toe.
+            float clear=Mathf.Min(ankle.y-side.heelHeight,toe.y-side.toeHeight)-baseY;
+            toe=foot.Turn(ankle,toe,clear,down,folk9Dt);
+            turn=Quaternion.AngleAxis(foot.turn,Vector3.up);
             var move=foot.Solve(ankle,toe,ankle.y-side.heelHeight-baseY,toe.y-side.toeHeight-baseY,Vector3.Dot(ankle-side.thigh.position,walker.forward),down,
                 folk9Gait.move>.5f?.24f:.12f,!other,folk9Dt);
             lift=foot.lift;side.planted=foot.Planted;
