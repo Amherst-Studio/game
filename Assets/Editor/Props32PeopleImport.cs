@@ -37,6 +37,7 @@ public static class Props32People {
 }
 
 sealed class Props32PeopleAssets:AssetPostprocessor {
+    public override uint GetVersion()=>1; // Raise it when these settings change, so cached models import again.
     void OnPreprocessModel(){
         if(!assetPath.StartsWith(Props32People.Home,System.StringComparison.Ordinal))return;
         var m=(ModelImporter)assetImporter;
@@ -45,7 +46,8 @@ sealed class Props32PeopleAssets:AssetPostprocessor {
         m.importCameras=m.importLights=false;
         m.isReadable=assetPath.EndsWith("/Cape.fbx",System.StringComparison.Ordinal)||
             assetPath.EndsWith("/Gourd.fbx",System.StringComparison.Ordinal);
-        m.bakeAxisConversion=true;m.useFileScale=true;
+        // The export already points every front along +Z. Baking the axes again turns it around.
+        m.bakeAxisConversion=false;m.useFileScale=true;
     }
     void OnPreprocessTexture(){
         if(!assetPath.StartsWith(Props32People.Home,System.StringComparison.Ordinal))return;

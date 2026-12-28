@@ -44,6 +44,7 @@ public static class Props32Town {
 
 // The CornStalks mesh also participates in the merged autumn yards.
 sealed class Props32TownAssets:AssetPostprocessor {
+    public override uint GetVersion()=>1; // Raise it when these settings change, so cached models import again.
     public override int GetPostprocessOrder()=>10;
     bool Corn=>assetPath.StartsWith(PropsImport.Home+"CornStalks/",System.StringComparison.Ordinal);
     bool Ours=>Corn||assetPath.StartsWith(Props32Town.Home,System.StringComparison.Ordinal);
@@ -54,7 +55,8 @@ sealed class Props32TownAssets:AssetPostprocessor {
         m.importAnimation=false;m.animationType=ModelImporterAnimationType.None;
         m.importCameras=m.importLights=false;m.isReadable=Porch||
             assetPath.EndsWith("/FarmStand.fbx")||assetPath.EndsWith("/Wheelbarrow.fbx")||assetPath.EndsWith("/YardSign.fbx");
-        m.bakeAxisConversion=true;m.useFileScale=true;
+        // The export already points every front along +Z. Baking the axes again turns it around.
+        m.bakeAxisConversion=false;m.useFileScale=true;
     }
     bool Porch=>Corn||assetPath.EndsWith("/HaySquare.fbx")||assetPath.EndsWith("/Wreath.fbx")||
         assetPath.StartsWith(Props32Town.Home+"Mum",System.StringComparison.Ordinal);
