@@ -322,10 +322,14 @@ namespace Amherst
                 yield return Guns27Click();
                 yield return Guns27Wait(8);
                 Guns27Check(StreetStars==0,"a shot nobody hears or sees is no crime",$"stars={StreetStars}");
-                Guns27Person(player-guns27Along*60,false);
+                int listener=Guns27Person(player-guns27Along*60,false);
+                int listenerId=folks[listener].id,roundsBefore=guns27Rounds;
+                folkCheck=0; // Exercise crowd thinning before the trigger every time.
                 yield return Guns27Click();
                 yield return Guns27Wait(.3f);
-                Guns27Check(StreetStars==2,"a shot heard at 60 m is two stars",$"stars={StreetStars}");
+                bool present=folks[listener].alive&&folks[listener].id==listenerId;
+                Guns27Check(StreetStars==2&&guns27Rounds==roundsBefore-1,"a shot heard at 60 m is two stars",
+                    $"stars={StreetStars} fired={roundsBefore-guns27Rounds} listener={present} outcome={street13Outcome}");
 
                 Guns27Empty();Guns27Stand();guns27Out=true;
                 var at=player+guns27Along*8;

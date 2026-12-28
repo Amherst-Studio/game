@@ -261,7 +261,7 @@ namespace Amherst
             if(bus30Seat!=null){
                 p.pose.pose=Bus30PassengerPose;p.pose.phase=bus30Uid&255;p.stride=(bus30Uid>>8)&255;
                 p.speed=bus30Seat.speed;
-            }else if(bus30Taken&&(flags&F16Other)!=0&&street13Other)p.pose.pose=Bus30DriverPose;
+            }else if((flags&F16Other)!=0&&(street13Other?bus30Taken:MissionBus56))p.pose.pose=Bus30DriverPose;
             // Stride is unused behind the wheel. Mark a temporary rally body separately from its reserved grant.
             if((flags&F16Other)!=0)p.stride=InLoan21?rallyLoanId31:0;
             if(phone)p.pose.phase=driverId14>=0?driverId14:(traveler+1)%CandidoRoster;

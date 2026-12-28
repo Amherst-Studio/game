@@ -149,6 +149,7 @@ namespace Amherst
             long mark=StartCost22();
             vehicles22.seated30=bus30Seat!=null?bus30Uid:-1;
             vehicles22.Begin();drawnSignals22=0;
+            MissionBuses56(dt);
             float nearest=250*250;Neighbor call=null;
             for(int i=0;i<traffic.Count && !hiddenTraffic;i++){
                 var c=traffic[i];

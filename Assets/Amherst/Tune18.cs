@@ -37,8 +37,9 @@ namespace Amherst
         }
         // The driver's place in each street body, from the model's own data: hips, middle and radius of the
         // steering wheel, floor under the pedals, and how high the eyes may be under the roof.
-        bool Taken18=>street13Other&&!walking;
-        Cars18Body Body18=>Cars18.Body(street13Type);
+        bool Taken18=>(street13Other||MissionBus56)&&!walking;
+        int DrivenShape56=>MissionBus56?missions13LoanShape:street13Type;
+        Cars18Body Body18=>Cars18.Body(DrivenShape56);
         float Floor18=>Body18.floor;
         float Eye18=>Body18.roofInside-.10f;
         void Cabin18(out Vector3 pelvis,out Vector3 wheel,out float radius,out float scale){
@@ -58,7 +59,7 @@ namespace Amherst
         // wheel demands -> surface, tyres, ABS and slip -> burnout forces at the advanced contact.
         // BodySway and Motion18 draw roll from this same fitted row after physics.
         void Tune18Fit(){
-            int key=street13Other&&!walking?street13Type%tune18Kind.Length:touring?-1:-2;
+            int key=Taken18?DrivenShape56%tune18Kind.Length:touring?-1:-2;
             KeyDrive21(ref key);
             if(key==tune18Key||chassis==null)return;
             tune18Key=key;

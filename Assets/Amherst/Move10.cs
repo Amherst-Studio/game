@@ -72,7 +72,8 @@ namespace Amherst
             bool onSite=data.boltwood!=null&&data.boltwood.Sample(parked,boltwoodParked,out pose);
             if(BoltwoodBelow!=boltwoodParked&&!BoltwoodApproach.AcrossMouth(boltwoodPose.Surface,pose.Surface))return;
             var nose=Direction(parkedHeading);
-            var own=Move10Car(parked+nose*(touring?.17f:.075f),nose,touring?1.98f:2.03f,touring?4.46f:4.22f);
+            var own=MissionBus56?Move10Car(parked,nose,Valley.CarWidth[DrivenShape56],Valley.CarLength[DrivenShape56]):
+                Move10Car(parked+nose*(touring?.17f:.075f),nose,touring?1.98f:2.03f,touring?4.46f:4.22f);
             if(onSite){own.y0=pose.Height-.2f;own.y1=pose.Height+1.5f;}
             m10Near[m10Count++]=own;
         }
@@ -140,13 +141,18 @@ namespace Amherst
             // A floor far overhead (a balcony) is not something to walk into.
             return h-near>2.7f?data.Height(p):h;
         }
+        // Skip distant shapes before computing a contact normal for every sample along a climb.
+        static bool Move10Near56(Solid8Shape s,Vector2 p,float margin){
+            float reach=(s.circle?s.r:s.hx+s.hz)+margin;
+            return Mathf.Abs(s.c.x-p.x)<=reach&&Mathf.Abs(s.c.y-p.y)<=reach;
+        }
         // The highest thing at p, within 'spread' of it, no higher than 'most'.
         float Move10Top(Vector2 p,float near,float most,float spread){
             float top=Move10Base(p,near);
             if(top>most)top=data.Height(p);
             for(int i=0;i<m10Count;i++){
                 var s=m10Near[i];
-                if(!Move10Climbable(s)||s.Distance(p,out _)>spread)continue;
+                if(!Move10Climbable(s)||!Move10Near56(s,p,spread)||s.Distance(p,out _)>spread)continue;
                 float h=Move10Height(s,p);
                 if(h>top&&h<=most)top=h;
             }
@@ -222,6 +228,7 @@ namespace Amherst
                 bool turned=false;
                 for(int i=0;i<m10Count;i++){
                     var s=m10Near[i];
+                    if(!Move10Near56(s,next,s.walk))continue;
                     float then=s.Distance(next,out _);
                     if(then>=s.walk||!Move10Blocks(s,next,y,step))continue;
                     float now=s.Distance(at,out var normal),keep=Mathf.Min(s.walk,Mathf.Max(0,now));
@@ -233,6 +240,7 @@ namespace Amherst
             }
             for(int i=0;i<m10Count;i++){
                 var s=m10Near[i];
+                if(!Move10Near56(s,next,s.walk))continue;
                 float then=s.Distance(next,out _);
                 if(then>=s.walk||!Move10Blocks(s,next,y,step))continue;
                 if(then<Mathf.Min(s.walk,Mathf.Max(0,s.Distance(at,out _)))-.004f){hit=true;return at;}
@@ -468,7 +476,7 @@ namespace Amherst
             float under=Move10Top(player,m10Y,m10Y+M10Step,.05f);
             if(under<m10Y-.46f){
                 // At the edge of a high drop a walker turns and lowers themself; a runner just goes.
-                if(m10Y-under>1.55f&&speed<2.2f&&pushing&&Move10Lower(input))return covered;
+                if(m10Y-under>1.55f&&speed<2.2f&&pushing&&Move10Lower(from))return covered;
                 m10State=M10.Air;m10Time=0;m10Vy=0;m10Peak=m10Y;m10Coyote=.1f;
                 return covered;
             }
@@ -631,7 +639,7 @@ namespace Amherst
         bool Move10Wall(Vector2 q,float y){
             for(int i=0;i<m10Count;i++){
                 var s=m10Near[i];
-                if(!Move10Climbable(s)&&!Move10Above(s,y)&&s.y1>y+.4f&&s.Distance(q,out _)<.05f)return true;
+                if(!Move10Climbable(s)&&!Move10Above(s,y)&&s.y1>y+.4f&&Move10Near56(s,q,.05f)&&s.Distance(q,out _)<.05f)return true;
             }
             return false;
         }
@@ -770,7 +778,11 @@ namespace Amherst
             if(!Move10Legal(player,m10Y)||Move10House(player,0))Move10Restore("a climb ended out of bounds");
         }
         // At a high edge, walking: turn round and let the body down to hang from it.
-        bool Move10Lower(Vector2 f){
+        Vector2 m10LipStand56;
+        bool Move10Lower(Vector2 from){
+            // A turning walk can cross the lip sideways to the stick.
+            var f=player-from;
+            if(f.sqrMagnitude<1e-10f)return false;
             f.Normalize();
             Vector2 edge=player;
             float y=m10Y;
@@ -779,6 +791,7 @@ namespace Amherst
             float ground=Move10Top(to,y,y-.6f,.05f);
             if(y-ground<1.55f||!Move10Legal(to,ground)||Move10House(to,.2f)||Move10Wall(to,ground))return false;
             var face=-f;
+            m10LipStand56=from;
             m10State=M10.Lower;m10Time=0;m10Length=.7f;
             m10Dir=face;m10From=player;m10FromY=y;m10To=to;m10ToY=Mathf.Max(ground,y-1.95f);m10TopY=y;
             m10Edge=new Vector3(edge.x,y,-edge.y);
@@ -793,9 +806,11 @@ namespace Amherst
             if(up){
                 m10Buffer=0;
                 var edge=new Vector2(m10Edge.x,-m10Edge.z);
-                var b=edge+f*.35f;
-                float yb=Move10Top(b,m10TopY,m10TopY+.05f,.06f);
-                if(yb>m10TopY-.3f&&Move10Room(b,yb)){
+                // A narrow top can end before a full stride. Recheck where we stood.
+                for(int i=0;i<2;i++){
+                    var b=i==0?edge+f*.35f:m10LipStand56;
+                    float yb=Move10Top(b,m10TopY,m10TopY+.05f,.05f);
+                    if(yb<=m10TopY-.3f||!Move10Room(b,yb))continue;
                     m10From=player;m10FromY=m10Y;m10To=b;m10ToY=yb;
                     m10State=M10.Mantle;m10Length=1.25f;m10Time=.22f*1.25f;m10Mantles++;
                     return;

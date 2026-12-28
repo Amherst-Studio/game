@@ -46,7 +46,6 @@ namespace Amherst
                     File.ReadAllText(Path.Combine(folder,"cast.json")),texts,names);
             }catch(Exception e){Debug.LogWarning("AMHERST activities unavailable: "+e.Message);return;}
             missions13=new A13.Engine(missions13Book,testing?1u:(uint)Environment.TickCount);
-            missions13.Can.Remove("bus");
             if(stage46==Start46.Free)missions13.Still(240);
             hattie46=missions13Book.Find("overdue");dob46=missions13Book.Find("slice");board46=missions13Book.Find("rides");
             Bike29Start();

@@ -273,7 +273,7 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- orders
-        static int Missions13ShapeOf(string model)=>model=="pickup"||model=="van"?3:model=="suv"?5:model=="hatchback"?2:model=="roadster"?1:0;
+        static int Missions13ShapeOf(string model)=>model=="bus"?Cars18.BoxTruck:model=="pickup"||model=="van"?3:model=="suv"?5:model=="hatchback"?2:model=="roadster"?1:0;
         bool Missions13Free(Vector2 p)=>!town.Blocked(p,.3f)&&!town.InBuilding(p);
         Vector2 Missions13Spot(Vector2 p){
             if(Missions13Free(p))return p;
@@ -359,12 +359,13 @@ namespace Amherst
             if(a.kind==A13.Stuff.Thing||a.aboard&&a.kind!=A13.Stuff.Person||a.kind==A13.Stuff.Vehicle&&Wreck31Dead(Wreck31Job(k))){Missions13Destroy(a.body);a.body=null;return;}
             // People walk off; they and vehicles go once nobody is looking.
             if(a.aboard){a.at=Coop16Out(a);a.aboard=false;}
-            var left=new Missions13Actor{id=a.id+16,kind=a.kind,at=a.at,facing=a.facing,body=a.body,shape=a.shape,paint=a.paint,travel=a.travel,wait=0};
+            var left=new Missions13Actor{id=a.id+16,kind=a.kind,model=a.model,at=a.at,facing=a.facing,body=a.body,shape=a.shape,paint=a.paint,travel=a.travel,wait=0};
             a.body=null;
             missions13Leaving.Add(left);
         }
         Vector2 Missions13Door(){
             var at=walking?parked:player;
+            if(MissionBus56)at+=WorldData.Direction(walking?parkedHeading:heading)*1.30f;
             var side=WorldData.Direction((walking?parkedHeading:heading)+Mathf.PI*.5f)*1.5f;
             return town.Blocked(at+side,.3f)?at-side:at+side;
         }
@@ -621,6 +622,31 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- vehicles on the road
+        bool MissionBus56=>missions13LoanActor>=0&&missions13LoanShape==Cars18.BoxTruck;
+        float missionDoor56;
+        // The shuttle shares a truck chassis but belongs to the service fleet.
+        void MissionBuses56(float dt){
+            if(missions13==null)return;
+            if(MissionBus56&&car){
+                var bus=missions13Actors[missions13LoanActor];
+                if(!walking)bus.travel+=speed*dt;
+                missionDoor56=Mathf.MoveTowards(missionDoor56,walking||Mathf.Abs(speed)<.6f?1:0,1.25f*dt);
+                vehicles22.Add(-56,(int)Job22.Bus,Matrix4x4.TRS(car.position,car.rotation,Vector3.one),bus.travel,missionDoor56);
+            }
+            for(int k=0;k<missions13.CastCount;k++){
+                var a=missions13Actors[k];
+                if(a.here&&a.model=="bus"&&k!=missions13LoanActor&&!Coop16Loaned(k))MissionParkedBus56(a,-56);
+            }
+            for(int i=0;i<missions13Leaving.Count;i++){
+                var a=missions13Leaving[i];
+                if(a.model=="bus")MissionParkedBus56(a,-57-i);
+            }
+        }
+        void MissionParkedBus56(Missions13Actor a,int uid){
+            if((a.at-player).sqrMagnitude>500*500)return;
+            var pose=Matrix4x4.TRS(data.World(a.at,-.012f),Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0),Vector3.one);
+            vehicles22.Add(uid,(int)Job22.Bus,pose,a.travel,1);
+        }
         // Ours carry a paint number above 12000 so that they can be taken out again.
         void Missions13Cars(){
             var list=town.passing;
@@ -630,12 +656,12 @@ namespace Amherst
                 if(a.here&&!a.aboard&&a.kind==A13.Stuff.Vehicle&&a.model!="bicycle"&&k!=missions13LoanActor&&!Coop16Loaned(k))Missions13Car(a);
             }
             foreach(var a in missions13Leaving)if(a.kind==A13.Stuff.Vehicle)Missions13Car(a);
-            if(missions13LoanActor>=0&&car!=null)
+            if(missions13LoanActor>=0&&!MissionBus56&&car!=null)
                 list.Add(new Neighborhood.PassingCar{type=missions13LoanShape,paint=12000+3,parked=true,
                     pose=Matrix4x4.TRS(car.position,car.rotation,Vector3.one)});
         }
         void Missions13Car(Missions13Actor a){
-            if((a.at-player).sqrMagnitude>500*500)return;
+            if(a.model=="bus"||(a.at-player).sqrMagnitude>500*500)return;
             town.passing.Add(new Neighborhood.PassingCar{type=a.shape,paint=12000+a.paint,parked=a.speed<=0,travel=a.travel,
                 pose=Matrix4x4.TRS(data.World(a.at,-.012f),Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0),Vector3.one)});
         }
@@ -664,9 +690,10 @@ namespace Amherst
             if(!missions13Lent){missions13Own=parked;missions13OwnHeading=parkedHeading;}
             missions13Lent=true;missions13LoanDone=false;
             missions13LoanActor=k;missions13LoanKind=A13.Book.Vehicle(a.model);missions13LoanShape=a.shape;
+            if(MissionBus56){missionDoor56=1;Street13BoxFit();}
             parked=a.at;parkedHeading=a.facing;parkFloor=null;
             car.GetComponentsInChildren(true,missions13Hidden);
-            foreach(var r in missions13Hidden)r.forceRenderingOff=true;
+            foreach(var r in missions13Hidden)if(!MissionBus56||!r.transform.IsChildOf(driver))r.forceRenderingOff=true;
         }
         // Put the player behind its wheel after a retry.
         void Missions13TakeWheel(int k){
@@ -679,6 +706,7 @@ namespace Amherst
         // The coupe is the coupe again, parked where it was left.
         void Missions13DropLoan(){
             if(!missions13Lent)return;
+            if(MissionBus56)Street13BoxRestore();
             foreach(var r in missions13Hidden)if(r)r.forceRenderingOff=false;
             missions13Hidden.Clear();
             missions13Lent=missions13LoanDone=false;missions13LoanActor=-1;
@@ -734,7 +762,7 @@ namespace Amherst
             if(missions13LoanActor<0)return;
             Missions13StepOut();
             var a=missions13Actors[missions13LoanActor];
-            var left=new Missions13Actor{kind=A13.Stuff.Vehicle,at=parked,facing=parkedHeading,shape=a.shape,paint=a.paint};
+            var left=new Missions13Actor{kind=A13.Stuff.Vehicle,model=a.model,at=parked,facing=parkedHeading,shape=a.shape,paint=a.paint,travel=a.travel};
             a.here=false;
             if(!Wreck31Dead(Wreck31Job(missions13LoanActor)))missions13Leaving.Add(left);
             Missions13DropLoan();
@@ -750,6 +778,7 @@ namespace Amherst
             props32Reserving=props32Covered=false;
             props32Dress.Clear();
             if(missions13Lent){
+                if(MissionBus56)Street13BoxRestore();
                 foreach(var r in missions13Hidden)if(r)r.forceRenderingOff=false;
                 missions13Hidden.Clear();missions13Lent=false;missions13LoanActor=-1;
             }
