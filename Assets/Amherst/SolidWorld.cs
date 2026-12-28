@@ -1040,13 +1040,41 @@ namespace Amherst
         // ---------------------------------------------------------------- giving way
         struct Solid8Loose{public Rigidbody body;public float age;}
         readonly List<Solid8Loose> solid8Loose=new List<Solid8Loose>(32);
+        void Coop29Broken(in Coop29Item t,bool add){
+            if(solid8==null)return;
+            var at=Coop29At(t);
+            long key=((long)Mathf.RoundToInt(at.x*10)<<32)^(uint)Mathf.RoundToInt(at.y*10)^((long)t.data<<56);
+            if(!add){if(!coop29PrivateBreaks.Contains(key))solid8.broken.Remove(key);return;}
+            if(solid8.broken.Contains(key))return;
+            int count=solid8.Query(at,.5f,solid8Found);
+            for(int i=0;i<count;i++){
+                var s=solid8Found[i];
+                if(s.strength<=0||(int)s.source!=t.data||(s.c-at).sqrMagnitude>.001f)continue;
+                var slot=s.slot>=0?solid8Pool[Solid8Kind(s)][s.slot]:null;
+                Coop29BreakShape(s,slot?.breakable,data.World(at,.45f),new Vector3(Mathf.Sin(t.yaw),0,Mathf.Cos(t.yaw))*180);
+                return;
+            }
+            solid8.broken.Add(key);
+        }
         internal void Solid8Break(SolidBreakable b,Vector3 point,Vector3 impulse){
             var s=b.shape;
+            if(coop16On){
+                if(coop16Client){
+                    b.broken=false;
+                    Coop29Ask(Coop29Break,4,0,s.c,(int)s.source,null);
+                    return;
+                }
+                Coop29ThingAdd(4,s.c,0,Mathf.Atan2(impulse.x,impulse.z),(int)s.source);
+                return;
+            }
+            Coop29BreakShape(s,b,point,impulse);
+        }
+        void Coop29BreakShape(Solid8Shape s,SolidBreakable b,Vector3 point,Vector3 impulse){
             if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return;
             solid8.broken.Add(s.Key);
             solid8BrokenAt.Add(s.c);
             solid8.Kill(s);
-            b.gameObject.SetActive(false);
+            if(b)b.gameObject.SetActive(false);
             solid8Broken++;
             if(solid8.cells.TryGetValue(s.cell,out var cell)){   // the cell need not be gathered again for this
                 cell.parts=town.Solid8Parts(s.cell);

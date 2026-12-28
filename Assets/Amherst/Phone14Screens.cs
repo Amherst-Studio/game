@@ -317,6 +317,10 @@ namespace Amherst
                 var g=Put(Factions28Page.Centre[yard]);
                 if(g.x>0&&g.y>0&&g.x<SheetWide14&&g.y<high-Head){Dot14(g,6,Color.white);Dot14(g,4.6f,Factions28Colour(yard));}
             }
+            if(coop16On)for(int seat=0;seat<coop16Guests.Length;seat++){
+                if(!Coop16Player(seat,out var peerMap,out var colour))continue;
+                var dot=Put(peerMap);Dot14(dot,7,Color.white);Dot14(dot,5,colour);
+            }
             if(target>=0){var g=Put(Destination(target).position);Dot14(g,6.5f,Ground14);Dot14(g,5,Gold);}
             if(!aboard14){
                 var g=Put(player);Dot14(g,8,new Color(1,1,1,.95f));Dot14(g,5.6f,Blue14);

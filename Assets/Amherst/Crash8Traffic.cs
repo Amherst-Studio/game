@@ -79,6 +79,7 @@ namespace Amherst
         }
         // A lane car becomes a loose body.
         bool Crash8Wake(Neighbor c){
+            if(coop16Client&&!c.ride14){Coop29Push(c);return false;}
             if(c.crash8!=0)return true;
             var turn=data.spans.Rotation(c.lane,Heading(c.Facing),c.deck);
             var s=Crash8Spawn(c.type,data.spans.Position(c.lane,c.deck,0),turn,turn*Vector3.forward*c.speed);
@@ -91,7 +92,15 @@ namespace Amherst
             return true;
         }
         // A kerbside car is made loose where it stands, and leaves the parked list.
+        bool Coop29Shove(in ParkedSlot slot,int kind,int id){
+            if(coop29Pending[Coop29LeaveCar].open||coop29Returns.Count>0)return false;
+            return Coop29Ask(Coop29LeaveCar,kind,Coop29CarCode(slot.type,slot.paint,Heading(slot.forward)),slot.map,id,null);
+        }
         bool Crash8WakeParked(in ParkedSlot slot){
+            if(coop16On){
+                int i=Coop29Find(0,slot.map);
+                return i<0?Coop29Shove(slot,8,0):Coop29Shove(slot,1,coop29Things[i].number);
+            }
             var turn=slot.pose.rotation;
             var at=(Vector3)slot.pose.GetColumn(3)-Vector3.up*.012f;
             var s=Crash8Spawn(slot.type,at,turn,Vector3.zero);
@@ -172,7 +181,7 @@ namespace Amherst
         }
         bool P1LooseBodies(){
             if(Rag10Loose)return true;
-            if(crash8Built)for(int i=0;i<Crash8Slots;i++){
+            if(crash8Built||coop16ServerOn&&crash8Cars[0]!=null)for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s!=null&&s.active&&!s.body.IsSleeping())return true;
             }
@@ -200,7 +209,8 @@ namespace Amherst
                 if(s.car!=null&&(s.car.uid!=s.uid||s.car.crash8!=i+1||!traffic.Contains(s.car))){Crash8Release(i);continue;}
                 if(float.IsNaN(p.x+p.y+p.z)||p.y<data.Height(map)-2){Crash8Retire(i);continue;}
                 s.age+=dt;
-                float far=(map-player).magnitude;
+                var nearest=Coop29Nearest(map);
+                float far=(map-nearest).magnitude;
                 bool seen=far<300&&Valley.Visible(p+Vector3.up*.9f,3.5f);
                 s.unseen=seen?0:s.unseen+dt;
                 bool still=body.linearVelocity.sqrMagnitude<.12f&&body.angularVelocity.sqrMagnitude<.09f;
@@ -209,7 +219,7 @@ namespace Amherst
                 if(s.car!=null&&!s.wreck&&s.still>.8f){
                     if(!s.waiting){s.waiting=true;s.wait=3+3*Valley.Hash01(s.uid,83);}
                     if(!Crash8CanDrive(s)){s.wreck=true;s.waiting=false;}
-                    else if((s.wait-=dt)<=0&&(map-player).sqrMagnitude>4.6f*4.6f){Crash8Rejoin(i);continue;}
+                    else if((s.wait-=dt)<=0&&(map-nearest).sqrMagnitude>4.6f*4.6f){Crash8Rejoin(i);continue;}
                 }
                 if(far>350||s.unseen>4&&far>28&&(s.wreck||s.age>30)||s.parked&&s.unseen>6&&far>60)Crash8Retire(i);
             }
