@@ -311,6 +311,7 @@ namespace Amherst
         void GuidedRide(){
             if(walking){Tell("Get back in the car to start a guided ride");return;}
             if(cruise){cruise=false;Tell("You’re driving");return;}
+            if(Missions13OnJob&&(target<0||target!=PinId)){Tell("Finish the job first, or set a pin on the map");return;}
             if(target<0)Navigate(SuggestedStop());
             else Navigate(target);
             if(route.Count==0)return;

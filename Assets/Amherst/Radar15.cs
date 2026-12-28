@@ -495,7 +495,7 @@ namespace Amherst
             var player=Valley.PlayerMap;
             float heading=radar15ViewHeading;
             // In a race the course is in the picture itself (Radar15Course.cs): only who is near goes over it.
-            if(!course29On)Radar15Route(game.Radar15Route,game.Radar15Next,player,heading,x,y,w,h,Radar15Gold,3.2f);
+            if(!course29On&&!game.Radar15StoryHidden)Radar15Route(game.Radar15Route,game.Radar15Next,player,heading,x,y,w,h,Radar15Gold,3.2f);
             Radar15Route(game.Radar15MissionRoute,0,player,heading,x,y,w,h,Radar15Mint,3f);
             Radar15SideTargets(out bool hasSideJob,out var sideJobMark,out bool sideJobFood,out var sideJobRoute,out int sideJobNext,out bool hasRaceGate,out var raceGate);
             if(hasSideJob&&sideJobRoute!=null&&sideJobRoute.Count>0)
@@ -809,6 +809,7 @@ namespace Amherst
         internal int Radar15Target=>target;
         internal int Radar15Next=>next;
         internal List<Vector2> Radar15Route=>route;
+        internal bool Radar15StoryHidden=>Missions13OnJob&&target!=PinId;
         internal Vector2 Radar15MapCenter=>mapCenter;
         internal float Radar15MapZoom=>zoom;
         internal bool Radar15PhoneOver=>Over14();

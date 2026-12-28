@@ -87,6 +87,7 @@ namespace Amherst
             missions13Heading1=near?shown:shown+"   /   on the phone";
         }
         bool Missions13Speaking(string name)=>missions13SaidLeft>0&&missions13Speaker==name;
+        bool Missions13OnJob=>missions13!=null&&missions13.State!=A13.State.Idle;
         void Missions13Sign(string text){missions13SignText=text;missions13SignLeft=2.5f;}
         void Missions13Fade(){missions13FadeLeft=1.2f;}
         void Missions13OfferText(string body,string who,string yes,string no){
@@ -215,7 +216,10 @@ namespace Amherst
                 }
                 if(e.Cargo>=0)y=Missions13Bar(y,Heist29Take(e.CargoName),e.Cargo,e.Cargo<.4f?Gold:Mint);
                 if(e.Holding>0)y=Missions13Bar(y,Heist29Bar("Wait"),e.Holding,Mint);
-                if(e.Warn>0)y=Missions13Bar(y,e.WarnText,e.Warn,Gold);
+                if(e.Warn>0){
+                    bool turned=e.Look!=0;
+                    y=Missions13Bar(y,e.WarnText,e.Warn,turned?Milk:Gold,turned);
+                }
                 // A row of its own: the prompt "E     Talk" is drawn only while nobody speaks.
                 if(Heist29CanPay){Fill(26,y,330,30,missions13Shade);Text(Pad16.Text("1     Pay it a dollar"),38,y,306,30,13,e.Warn>0?Gold:Milk,bold);y+=34;}
             }else if(e.State==A13.State.Idle&&missions13Tracked>=0&&missions13Aiming){
@@ -296,8 +300,9 @@ namespace Amherst
             Circle(new Vector2(47,y+17),12,Gold,arrow);
             Text(missions13Distance,68,y,104,34,18,Milk,bold);
         }
-        float Missions13Bar(float y,string label,float value,Color c){
-            Fill(26,y,330,30,missions13Shade);
+        static readonly Color missions13Alarm=new Color(.55f,.09f,.06f,.95f);
+        float Missions13Bar(float y,string label,float value,Color c,bool alarm=false){
+            Fill(26,y,330,30,alarm?missions13Alarm:missions13Shade);
             Text(label,38,y,190,30,13,Milk,bold);
             Fill(232,y+11,112,8,new Color(.2f,.27f,.3f));
             Fill(232,y+11,112*Mathf.Clamp01(value),8,c);
