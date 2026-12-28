@@ -22,6 +22,7 @@ namespace Amherst
     {
         const byte C16AtStage=0,C16Where=1,C16Sky=2,C16Traffic=3,C16Punched=4,C16Fell=5,C16Window=6,C16Hattie=7;
         int coop16PeerWindow;
+        bool coop29Testing;int coop29GrantsTest;
         bool coop16Probing,coop16Claim,coop16Waited;
         int coop16Duo;                                     // 1 or 2 against a server, else 0
         // The other one in the script.
@@ -30,7 +31,21 @@ namespace Amherst
             for(int id=1;id<coop16Guests.Length;id++)if(id!=Coop16Me&&coop16Guests[id].here&&coop16Guests[id].heard)return id;
             return 0;
         }
-        int coop16PeerStage=-1,coop16Fails,coop16Fell=-1,coop16Seen,coop16Close,coop16SkyWeather=-1;
+        readonly int[] coop29Stages=new int[Net16Session.MaxPeers];
+        int coop16PeerStage{
+            get{
+                if(!coop29Testing)return coop29Stages[Coop16Other()];
+                int low=coop16Duo>0?coop29Stages[0]:int.MaxValue,count=coop16Duo>0?1:0;
+                for(int i=0;i<coop16Guests.Length;i++){
+                    var g=coop16Guests[i];
+                    if(i==Coop16Me||g==null||!g.here||!g.heard)continue;
+                    low=Math.Min(low,coop29Stages[i]);count++;
+                }
+                return count<Coop29Expected-1?-1:low;
+            }
+            set{Array.Fill(coop29Stages,value);}
+        }
+        int coop16Fails,coop16Fell=-1,coop16Seen,coop16Close,coop16SkyWeather=-1;
         float coop16SkyHour,coop16Error,coop16CarError;int coop16CarsSeen,coop16CarsClose;
         double coop16ClaimAt=-1;Vector2 coop16ClaimPoint;int coop16ClaimTick;
         // The host's cars at one moment, judged when the guest's copies have got that far.
@@ -47,13 +62,19 @@ namespace Amherst
         }
         partial void Coop16ProbeStart(){
             coop16OnlyIds=Missions13Value("-coop16Only");
-            coop16Probing=testing&&Valley.Has("-coop16Probe");
+            coop16PeerStage=-1;
+            coop29Testing=testing&&Coop29ProbeSelected;
+            coop16Probing=testing&&(Valley.Has("-coop16Probe")||coop29Testing);
             if(coop16Probing)StartCoroutine(Coop16ProbeTake());
         }
         IEnumerator Coop16ProbeTake(){
             while(!ready)yield return null;
             yield return null;
             testThrottle=false;
+            if(coop29Testing){
+                if(!coop16ServerOn)StartCoroutine(Missions13Clock());
+                yield return Coop29ProbeRun();yield break;
+            }
             // The gangs' test moves both players itself (Factions28Probe.cs).
             if(Valley.Has("-factions28Probe"))yield break;
             // The mission test's driver, which plays the shared missions here, waits by this clock.
@@ -116,7 +137,7 @@ namespace Amherst
             int what=r.Byte();
             if(!coop16Probing)return;
             switch(what){
-                case C16AtStage:coop16PeerStage=Mathf.Max(coop16PeerStage,r.Byte());break;
+                case C16AtStage:coop29Stages[from]=Mathf.Max(coop29Stages[from],r.Byte());break;
                 case C16Where:{
                     int stamp=r.I32();var p=new Vector2(r.F32(),r.F32());
                     if(r.Ok&&coop16ClaimAt<0){coop16ClaimAt=stamp*.001;coop16ClaimPoint=p;}
@@ -359,7 +380,7 @@ namespace Amherst
             for(int attempt=0;attempt<30&&victim==null;attempt++){
                 float best=80*80;
                 foreach(var f in folks){
-                    if(!f.alive||f.rag!=null||f.state==FolkState.Sitting)continue;
+                    if(!f.alive||f.rag!=null||f.state==FolkState.Sitting||Guns27Dead(f)||(f.wear&Child22)!=0||Factions28Member(f))continue;
                     float d=(f.map-player).sqrMagnitude;
                     if(d<best){best=d;victim=f;}
                 }
@@ -499,6 +520,262 @@ namespace Amherst
             Coop16Check(coop16Waited&&!coop16On&&!coop16Client&&traffic.Count>0,"server gone, back in single player","cars "+traffic.Count+" "+coop16Why);
             Coop16Done();
         }
+        bool Coop29ProbeSelected=>Valley.Has("-coop29Base")||Valley.Has("-shotsCoop")||Valley.Has("-lawCoop")||
+            Valley.Has("-seenCoop")||Valley.Has("-sceneCoop");
+        int Coop29Expected=>coop16ServerOn||coop16Duo>0||Valley.Has("-coop29Trio")?3:2;
+        bool Coop29Lead=>!coop16ServerOn&&(Missions13Value("-coop16Lead")=="guest"?
+            (coop16Duo>0?coop16Duo==2:Coop16Me==1):(coop16Duo>0?coop16Duo==1:!coop16Client));
+        int coop29Faults;
+        void Coop29Log(string line,string trace,LogType type){
+            if(type==LogType.Exception||line.Contains("Connection lost")||line.Contains("PROBE FAIL"))coop29Faults++;
+        }
+        bool Coop29Connected(){
+            if(!coop16On)return false;
+            int count=1;
+            if(coop16Duo>0)count++; // the server never has a player track
+            for(int i=0;i<coop16Guests.Length;i++)if(i!=Coop16Me&&coop16Guests[i].here&&coop16Guests[i].heard)count++;
+            return count>=Coop29Expected;
+        }
+        IEnumerator Coop29Connect(){
+            for(int i=0;i<12&&!coop16On;i++){
+                if(coop16==null)Coop16JoinTyped();
+                yield return Coop16Until(()=>coop16On||coop16==null,25);
+                if(!coop16On)yield return Coop16Wait(2);
+            }
+        }
+        IEnumerator Coop29ProbeRun(){
+            mute=true;
+            Application.logMessageReceived+=Coop29Log;
+            if(Valley.Has("-coop16Join"))yield return Coop29Connect();
+            yield return Coop16Until(Coop29Connected,240);
+            Coop16Check(coop16Waited,"all peers connected","seat "+Coop16Me);
+            if(!coop16Waited){Coop16Done();yield break;}
+            bool lead=Coop29Lead;
+            Debug.Log($"AMHERST coop29 seat {Coop16Me} lead {lead}");
+            yield return Coop16Stage(1);
+            if(!coop16On){Coop16Check(false,"connected at start");Coop16Done();yield break;}
+            var bytes=new long[Net16Session.MaxPeers];
+            for(int i=1;i<bytes.Length;i++)bytes[i]=coop16.Peers[i].BytesOut;
+            double start=Coop16Now;
+            if(Valley.Has("-coop29Base"))yield return Coop29BaseProbe(lead);
+            if(Valley.Has("-shotsCoop"))yield return Coop29ShotsProbe(lead);
+            if(Valley.Has("-lawCoop"))yield return Coop29LawProbe(lead);
+            if(Valley.Has("-seenCoop"))yield return Coop29SeenProbe(lead);
+            if(Valley.Has("-sceneCoop"))yield return Coop29SceneProbe(lead);
+            yield return Coop16Stage(230,480);
+            // Include the whole scenario and at least ten seconds of play.
+            yield return Coop16Wait(10);
+            if(!coop16On){Coop16Check(false,"still connected");Coop16Done();yield break;}
+            if(Coop29Host)for(int i=1;i<bytes.Length;i++){
+                var peer=coop16.Peers[i];if(!peer.Live)continue;
+                double rate=(peer.BytesOut-bytes[i])/(Coop16Now-start);
+                Coop16Check(rate>0&&rate<60000,"bytes/s to seat "+i,rate.ToString("F0"));
+            }
+            yield return Coop16Stage(231);
+            // One guest leaves. Verify the same player returns through the normal
+            // late-join path, including the roster and a fresh world snapshot.
+            bool leaving=coop16Client&&(coop16Duo==0?Coop16Me==1:coop16Duo==2);
+            if(leaving){
+                yield return Coop16Wait(1);
+                Coop16Stop();yield return Coop16Wait(1);
+                Coop16Check(Coop29Empty(),"clean local session after leaving");
+                yield return Coop16Wait(4);
+                coop16PeerStage=-1;
+                yield return Coop29Connect();
+                yield return Coop16Until(()=>Coop29Connected()&&coop16CarsHeard&&coop16FolkHeard,45);
+                Coop16Check(coop16Waited,"late join sees players, traffic and crowd");
+            }else{
+                yield return Coop16Until(()=>!Coop29Connected(),25);
+                Coop16Check(coop16Waited,"guest left during play");
+                if(Coop29Host){
+                    for(int i=1;i<coop16Guests.Length;i++)if(!coop16Guests[i].here){
+                        bool clean=coop29Records[i].street13Stars==0;
+                        foreach(var a in coop29Answers)if(a.answer&&a.seat==i)clean=false;
+                        foreach(var p in street13People)if(p.mode!=0&&p.foe==i)clean=false;
+                        Coop16Check(clean,"released seat "+i);
+                    }
+                }
+                yield return Coop16Until(Coop29Connected,80);
+                Coop16Check(coop16Waited,"guest rejoined");
+            }
+            if(!coop16On){Coop16Check(false,"connected after rejoin");Coop16Done();yield break;}
+            yield return Coop16Stage(232,60);
+            if(Coop29Host){
+                coop16Guests[1].stars=2;coop16Heat[1]=2;
+                yield return Coop16Until(()=>coop16Chasing,10);
+                Coop16Check(coop16Waited,"stop during a pursuit");
+                yield return Coop16Wait(2);
+                if(coop16ServerOn)Coop16ServerShutdown();else Coop16Stop();
+            }else yield return Coop16Until(()=>!coop16On,30);
+            yield return Coop16Wait(1);
+            Coop16Check(!coop16On&&Coop29Empty(),"clean after host stop");
+            Coop16Check(coop29Dropped==0,"relay drops",coop29Dropped.ToString());
+            Application.logMessageReceived-=Coop29Log;
+            Coop16Check(coop29Faults==0,"no exception, lost connection or failed probe",coop29Faults.ToString());
+            Coop16Done();
+        }
+        bool Coop29Empty(){
+            if(coop29Away||coop29Quiet||coop16PoliceFor!=-1||coop16Chasing)return false;
+            foreach(var r in coop29Records)if(r.street13Stars!=0||r.street13Heat!=0||r.heat21Circle||r.call0.on||r.call1.on)return false;
+            foreach(var p in coop29Pending)if(p.open)return false;
+            foreach(var a in coop29Answers)if(a.answer)return false;
+            foreach(var g in coop29Grants)if(g.request.sub!=0)return false;
+            foreach(var f in street13People)if(f.mode!=0&&f.foe>0)return false;
+            foreach(var c in street13Cops)if(c!=null&&c.on&&street13Stars==0)return false;
+            return true;
+        }
+        IEnumerator Coop29BaseProbe(bool lead){
+            if(!coop16ServerOn)Coop16OnRoad(coop16Town,Coop16Me*9);
+            yield return Coop16Wait(4);
+            yield return Coop16Stage(2);
+            if(lead){
+                int callbacks=0,grants=0;double began=Coop16Now;
+                Coop29Ask(7,254,1,player,0,(ok,n)=>{callbacks++;if(ok)grants=n;});
+                // Deliberate duplicate, including on the host's loopback path.
+                var q=new Coop29Request{seat=Coop16Me,seq=coop29Seq[7],serial=coop29Serial,sub=7,kind=254,index=1,x=player.x,y=player.y};
+                if(Coop29Host)Coop29Decide(q);
+                else{var w=Coop16Begin16(C29Ask);q.Write(w);Coop16Send(w);}
+                yield return Coop16Wait(2.1f);
+                if(coop29Pending[7].open){
+                    Coop16Check(!Coop29Waiting(7),"prompt back at two seconds");
+                    Coop29Ask(7,254,1,player,0,null);
+                    Coop16Check(coop29Seq[7]==q.seq,"unchanged retry sequence");
+                }
+                yield return Coop16Until(()=>callbacks>0,25);
+                Coop16Check(callbacks==1&&grants==1,"one yes applied once",$"callbacks {callbacks} elapsed {Coop16Now-began:F1}");
+            }
+            yield return Coop16Stage(3);
+            if(Coop29Host)Coop16Check(coop29GrantsTest==1,"one grant at authority",coop29GrantsTest.ToString());
+            if(coop16ServerOn){
+                var nobody=Coop29As(0);
+                Coop16Check(!nobody.active&&coop16PoliceFor<0&&Coop29Safe(0)&&
+                    !Coop29Where(5,0,Coop16Stamp,out _,out _)&&coop29Records[0].street13Alert==0,
+                    "dedicated seat zero is not a player");
+                Coop29Back(nobody);
+                Coop16Check(Coop29Actor<0&&Street13Record(0,folks[0])<0,"no fighter outside guest shoes");
+                yield return Coop29Falls();
+            }
+            if(coop16Duo>0||coop16ServerOn){yield return Coop16Stage(4,180);yield break;}
+            int arrests=street13Arrests;
+            if(Coop16Me==1){
+                yield return Missions13Press(Key.F);
+                Coop16Check(Feet13,"target on foot");
+            }else if(Coop29Host){
+                walking=true;TriumphParkAt(player,heading);TriumphMount();
+            }
+            yield return Coop16Stage(4);
+            if(Coop29Host){
+                yield return Coop16Until(()=>(coop16Guests[1].flags&F16Walking)!=0,15);
+                Coop16Check(coop16Waited&&TriumphRiding&&!Guns27Out,"host mounted, guest walking");
+                coop16Guests[1].stars=2;coop16Heat[1]=2;
+                var kept=Coop29As(1);
+                try{Coop16Check(Feet13&&!TriumphRiding&&!Guns27Out&&street13Stars==2,"guest shoes");}
+                finally{Coop29Back(kept);}
+                Coop16Check(TriumphRiding,"restored host");
+            }
+            if(Coop16Me==1){
+                yield return Coop16Until(()=>street13Arrests>arrests,60);
+                Coop16Check(coop16Waited,"arrest within 60 seconds");
+                yield return Coop16Wait(5);
+                Teleport(coop16Town,0);
+            }
+            yield return Coop16Stage(5,100);
+            if(Coop29Host){
+                TriumphAbandon();
+                yield return Coop16Wait(4);
+                var at=coop16Guests[1].map;
+                Teleport(at-Vector2.right*200,0);
+                yield return Coop16Wait(8);
+                yield return Coop29Travel(at,false);
+                if(!live14)Coop16Check(false,"phone active");
+                else{
+                    yield return Stand14("coop29 skip",at-Vector2.right*200,false);
+                    // Skip14 stops 85 m short of the pin on the road.
+                    pin=data.Pin(at+Vector2.right*335,"coop29 skip");Navigate(PinId);
+                    yield return Ask14(0);
+                    yield return Coop16Until(()=>ride14.state==Ride14.Waiting||ride14.state==Ride14.Failed,260);
+                    if(ride14.state==Ride14.Waiting){
+                        yield return GetIn14();yield return Coop16Until(()=>!pending14&&s14>30,40);
+                        yield return Coop29Travel(at,true);
+                    }else Coop16Check(false,"phone ride arrived");
+                }
+            }
+            yield return Coop16Stage(6,420);
+        }
+        IEnumerator Coop29Travel(Vector2 at,bool phone){
+            var cars=new System.Collections.Generic.HashSet<int>();
+            var people=new System.Collections.Generic.HashSet<int>();
+            foreach(var c in traffic)if(!c.ride14&&(c.lane-at).sqrMagnitude<80*80)cars.Add(c.uid);
+            foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-at).sqrMagnitude<80*80)people.Add(f.id);
+            if(phone){
+                int skips=skips14;
+                StartCoroutine(Skip14());
+                yield return Coop16Until(()=>skips14>skips||!skipping14,40);
+                Coop16Check(skips14>skips,"phone skip completed");
+            }else{pin=data.Pin(at+Vector2.right*250,"coop29");Jump(PinId);}
+            yield return Coop16Wait(1);
+            int keptCars=0,keptPeople=0;
+            foreach(var c in traffic)if(cars.Contains(c.uid))keptCars++;
+            foreach(var f in folks)if(f.alive&&people.Contains(f.id))keptPeople++;
+            Coop16Check(cars.Count>0&&people.Count>0&&keptCars*5>=cars.Count*4&&keptPeople*5>=people.Count*4,
+                phone?"phone skip keeps street":"map GO keeps street",
+                $"{keptCars}/{cars.Count} cars and {keptPeople}/{people.Count} people");
+            // Check beyond the old two-second grace period. Cars can drive
+            // away and people can walk on, so count the street, not old ids.
+            yield return Coop16Wait(4);
+            int nearCars=0,nearPeople=0;
+            foreach(var c in traffic)if(!c.ride14&&(c.lane-at).sqrMagnitude<Coop16CarReach*Coop16CarReach)nearCars++;
+            foreach(var f in folks)if(f.alive&&!Factions28Member(f)&&(f.map-at).sqrMagnitude<Coop16FolkReach*Coop16FolkReach)nearPeople++;
+            Coop16Check(nearCars>0&&nearPeople>0,phone?"phone street after 5s":"map street after 5s",
+                $"{nearCars} cars and {nearPeople} people");
+        }
+        bool coop29TestMissingRig;
+        IEnumerator Coop29Falls(){
+            int physical=0,timed=0;
+            var victims=new Folk[10];var ids=new int[10];var stood=new bool[10];
+            int up=0;
+            if(!folkReady){Coop16Check(false,"server pedestrian pool");yield break;}
+            for(int n=0;n<10;n++){
+                int slot=FolkSlot();
+                if(slot<0){Coop16Check(false,"free pedestrian slot");yield break;}
+                var f=FolkMake(slot,player+new Vector2(5+n,5),0);
+                victims[n]=f;ids[n]=f.id;
+                bool fell=Rag10Hit(slot,new Vector3(1,.8f,0),3);
+                if(f.rag!=null)physical++;else if(f.coop29Down>0)timed++;
+                Coop16Check(fell&&(f.rag!=null||f.coop29Down>0),"server fall "+n,f.rag!=null?"rig":"clock");
+                float next=Valley.Time+(n==9?18:8);
+                while(Valley.Time<next){
+                    for(int i=0;i<=n;i++){
+                        var v=victims[i];
+                        if(!stood[i]&&v.id==ids[i]&&v.alive&&v.rag==null&&v.coop29Down==0&&v.hurt){
+                            stood[i]=true;up++;
+                        }
+                    }
+                    yield return null;
+                }
+            }
+            Coop16Check(up==10,"ten stand again",$"{up}/10, rigs {physical}, clock {timed}");
+            // Exercise the unavailable-rig branch even when all ten dolls worked.
+            int spare=FolkSlot();
+            if(spare>=0){
+                var test=FolkMake(spare,player+new Vector2(-6,5),0);
+                int id=test.id;var at=test.map;float began=Valley.Time;
+                coop29TestMissingRig=true;
+                try{Rag10Hit(spare,Vector3.right,3);}
+                finally{coop29TestMissingRig=false;}
+                bool down=test.rag==null&&test.coop29Down==6;
+                yield return Coop16Until(()=>test.coop29Down<=0,20);
+                float elapsed=Valley.Time-began;
+                Coop16Check(down&&test.alive&&test.id==id&&test.hurt&&(test.map-at).sqrMagnitude<.01f&&
+                    elapsed>=5.92f&&elapsed<6.15f,"missing rig stands in place after six seconds",elapsed.ToString("F2"));
+            }else Coop16Check(false,"slot for timed fall");
+            var s=Crash8Spawn(0,data.World(player+Vector2.right*12),Quaternion.identity,Vector3.forward*5);
+            if(s==null){Coop16Check(false,"loose car available");yield break;}
+            var start=s.body.position;
+            yield return Coop16Until(()=>!s.active||s.still>.8f,20);
+            Coop16Check(s.active&&s.still>.8f&&(s.body.position-start).sqrMagnitude>1,"hit car moves then rests");
+        }
+
         void Coop16Done(){
             Debug.Log($"AMHERST coop16 probe done: {coop16Fails} failed");
             Application.Quit(coop16Fails==0?0:3);

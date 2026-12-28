@@ -13,9 +13,8 @@ namespace Amherst
     {
         const float Fight30StompReach=1.2f,Fight30StompTime=.9f,Fight30StompAt=.45f,Fight30StompHarm=34,
             Fight30Heals=120,Fight30Away=40,Fight30Lying=.5f;
-        const byte C16Fight=8;                      // 7 is the heist's C16Paid. A C16Act: kind, folk number
-        const int F16Stomp=8192,Fight30Gone=64;     // a player's flag; the dead bit in a person's state byte
-        const int Fight30Jab=0,Fight30Third=1,Fight30Bat=2,Fight30Kick=3;
+        const int Fight30StompPose=32,Fight30Gone=8;
+        const int Fight30Jab=0,Fight30Third=1,Fight30Bat=2;
 
         bool fight30Bare;                           // the harm in hand is from a fist or a boot
         float fight30Stomp=-1,fight30Look,fight30HealClock,fight30Gap=-1;
@@ -25,25 +24,22 @@ namespace Amherst
         int fight30Slot,fight30Id,fight30Bone,fight30Stomps;
         Vector3 fight30Point;Vector2 fight30Spot;
         readonly float[] fight30Away=new float[FolkCapacity];
-        readonly float[] fight30Next=new float[Net16Session.MaxPeers],fight30Peer=new float[Net16Session.MaxPeers];
+        readonly float[] fight30Next=new float[Net16Session.MaxPeers];
 
         static float Fight30Damage(int kind)=>kind==Fight30Kick?Fight30StompHarm:kind==Fight30Bat?Guns27Bat:kind==Fight30Third?Guns27ThirdFist:Guns27Fist;
-        int Fight30Kind=>street13Bat?Fight30Bat:street13Combo==3?Fight30Third:Fight30Jab;
         // A story holds them. A passing gesture or a remark does not.
         bool Fight30Held(int slot,Folk f)=>Guns27Dead(f)||f.life21!=0||Assigned22(f)||f.seasonJump22>0||
             mannersLive22&&f.act==Doing.Bus&&f.state==FolkState.Crossing||
             memory22!=null&&!mutedView22&&current22.scene!=null&&(current22.a==slot||current22.b==slot);
         bool Fight30Harm(int slot,float damage,bool mine,Vector3 push){
             fight30Bare=true;
-            bool died=Guns27Harm(slot,damage,mine,push);
-            fight30Bare=false;
-            return died;
+            try{return Guns27Harm(slot,damage,mine,push);}
+            finally{fight30Bare=false;}
         }
-        bool Fight30HarmOfficer(Street13Officer o,float damage,Vector3 push){
+        bool Fight30HarmOfficer(Street13Officer o,float damage,Vector3 push,bool mine=true){
             fight30Bare=true;
-            bool died=Guns27HarmOfficer(o,damage,true,push);
-            fight30Bare=false;
-            return died;
+            try{return Guns27HarmOfficer(o,damage,mine,push);}
+            finally{fight30Bare=false;}
         }
         // The body answers where it was struck.
         void Fight30Jolt(Rag10Body r,int bone,Vector3 impulse){
@@ -60,69 +56,88 @@ namespace Amherst
             bool died=Fight30Harm(slot,damage,mine,push);
             if(!f.alive)return died;
             if(was!=null)Fight30Jolt(was,2,push*5);
-            else if(!died&&knock&&f.rag==null){f.pinned=false;if(Rag10On)Rag10Hit(slot,push,3);}
+            else if(!died&&knock&&f.rag==null){f.pinned=false;if(Rag10On||coop16ServerOn)Rag10Hit(slot,push,3);}
             return died;
         }
         // Officers who are down or getting up (the standing are Street13PunchOfficer's).
-        bool Fight30PunchFloored(Vector2 dir){
-            float reach=Street13PunchReach+(street13Bat?.4f:0);
+        bool Fight30PunchFloored(Vector2 dir,int kind){
+            bool bat=kind==Fight30Bat;
+            float reach=Street13PunchReach+(bat?.4f:0);
             var push=new Vector3(dir.x,0,-dir.y)*3;
             foreach(var o in street13Officers){
                 if(o==null||!o.on||o.rag==null||o.guns27Dead)continue;
                 var rel=o.map-player;
                 if(rel.sqrMagnitude>reach*reach||Vector2.Dot(rel.normalized,dir)<.2f)continue;
+                if(Fight30ReportOfficer(o,kind,dir))return true;
                 if(o.rag.rising){Rag10End(o.rag);o.rag=null;Street13Floor(o,push);}
                 else Fight30Jolt(o.rag,2,push*5);
                 o.arrest=0;o.down=0;
                 TalkDeed22(TalkWord22.punched);
-                Street13Thump(o.map);
-                if(!Fight30HarmOfficer(o,Fight30Damage(Fight30Kind),push))Street13Crime(Street13HeatOfficer,2);
+                Street13Thump(o.map,bat);
+                if(!Fight30HarmOfficer(o,Fight30Damage(kind),push))Street13Crime(Street13HeatOfficer,2);
                 return true;
             }
             return false;
         }
 
         // ------------------------------------------------------------ friends
-        void Fight30Send(int kind,int id){
-            var w=Coop16Begin16(C16Act);w.Byte(C16Fight);w.Byte(kind);w.U16(id);Coop16Send(w);
-        }
-        // A guest's blow. The host's crowd is the real one: it only says whom.
-        bool Fight30Tell(Vector2 dir){
+        bool Fight30ReportOfficer(Street13Officer o,int kind,Vector2 dir){
             if(!coop16Client)return false;
-            int i=Street13Target(dir);
-            if(i<0)return true;
-            var f=folks[i];
-            Fight30Send(Fight30Kind,f.id);
-            Street13Thump(f.map);
-            TalkDeed22(TalkWord22.punched);
-            if(f.rag==null)Street13Leaves(f.map,i);
-            Street13Crime(Street13HeatPunch,1,f.id);
+            int index=System.Array.IndexOf(street13Officers,o);
+            Coop29SendBlow(2,index,kind,Heading(dir),0,coop16PoliceStamp);
+            if(kind!=Fight30Kick)Street13Thump(o.map,kind==Fight30Bat);
+            if(kind!=3)TalkDeed22(TalkWord22.punched);
             return true;
         }
-        void Fight30Hear(int from,Net16Reader r){
-            int kind=r.Byte(),id=r.U16();
-            var g=coop16Guests[from];
-            if(!r.Ok||kind>Fight30Kick){r.Ok=false;return;}
-            if(!folkReady||!g.heard||Valley.Time<fight30Next[from])return;
-            fight30Next[from]=Valley.Time+.25f;
-            for(int i=0;i<folks.Length;i++){
-                var f=folks[i];
-                if(!f.alive||(f.id&0xffff)!=id||Guns27Dead(f)||(f.wear&Child22)!=0||(f.map-g.map).sqrMagnitude>4*4)continue;
-                if(kind==Fight30Kick&&f.rag==null)return;      // nobody to stomp on
-                var way=f.map-g.map;way=way.sqrMagnitude>.01f?way.normalized:Direction(g.heading);
-                var push=kind==Fight30Kick?Vector3.down*4:new Vector3(way.x,0,-way.y)*3+Vector3.up*.8f;
-                street13Counted[i]=f.id;
-                if(Fight30Blow(i,Fight30Damage(kind),push,kind!=Fight30Kick,false))Coop16Raise(g.map,Guns27KillWeight,Guns27FolkStars);
+        // The host checks the target before charging cadence. Knife and car keep
+        // their step 0 knockdown. Fists, bats and boots share Fight30 health.
+        partial void Coop29Contact(in Coop29Blow blow,int slot,ref bool fall){
+            int kind=blow.how,seat=blow.seat;
+            var g=coop16Guests[seat];
+            bool kick=kind==Fight30Kick;
+            var o=slot<0?street13Officers[blow.index]:null;
+            var f=slot>=0?folks[slot]:null;
+            if(slot<0){
+                if(o==null||!o.on||o.guns27Dead)return;
+            }else{
+                if((f.wear&Child22)!=0||Fight30Held(slot,f)){fall=false;return;}
+                if(kind==3||kind==4)return;
+            }
+            fall=false;
+            if(kind>3&&!kick||Valley.Time<fight30Next[seat]||(g.flags&(F16Walking|F16Down|F16Indoors|F16Riding))!=F16Walking||
+                g.pose.pose==Lake27BoatPose)return;
+            var way=(o!=null?o.map:f.map)-g.map;
+            if(way.sqrMagnitude>4*4)return;
+            var rag=o!=null?o.rag:f.rag;
+            bool timed=(o!=null?o.coop29Down:f.coop29Down)>0;
+            if(kick&&!timed&&(rag==null||rag.rising)||kind==3&&(timed||rag!=null))return;
+            fight30Next[seat]=Valley.Time+.25f;
+            way=way.sqrMagnitude>.01f?way.normalized:Direction(blow.yaw);
+            var push=kick?Vector3.down*4:new Vector3(way.x,0,-way.y)*3;
+            if(o!=null){
+                if(kind==3){
+                    o.arrest=0;o.hits+=Knife20Strength;
+                    Street13Floor(o,push*(3.8f/3));
+                    Coop16Raise(g.map,Street13HeatOfficer+1,3);
+                    return;
+                }
+                if(rag!=null&&rag.rising){Rag10End(rag);o.rag=null;Street13Floor(o,push);}
+                else if(rag!=null)Fight30Jolt(rag,2,push*5);
+                o.arrest=o.down=0;
+                bool died=Fight30HarmOfficer(o,Fight30Damage(kind),push,false);
+                if(!died&&rag==null&&!timed&&(++o.hits>=3||kind!=Fight30Jab))Street13Floor(o,push);
+                Coop16Raise(g.map,died?Guns27KillWeight:Street13HeatOfficer,died?Guns27OfficerStars:2);
                 return;
             }
+            street13Counted[slot]=f.id;
+            if(Fight30Blow(slot,Fight30Damage(kind),kick?push:push+Vector3.up*.8f,false,false))
+                Coop16Raise(g.map,Guns27KillWeight,Guns27FolkStars);
+            else fall=!kick&&!timed&&rag==null;
         }
-        // Another player's leg, on their figure here.
-        void Fight30Peer(int id,CastRig rig,bool stomping,float dt){
-            if((uint)id>=fight30Peer.Length)return;
-            if(!stomping){fight30Peer[id]=0;return;}
-            fight30Peer[id]=Mathf.Min(Fight30StompTime,fight30Peer[id]+dt);
+        // Another player's leg, at the phase sent with their pose.
+        static void Fight30Peer(CastRig rig,int phase){
             var body=rig.body;
-            Fight30Leg(rig,body.position+body.forward*.32f+body.right*.09f+Vector3.up*.18f,fight30Peer[id]);
+            Fight30Leg(rig,body.position+body.forward*.32f+body.right*.09f+Vector3.up*.18f,Fight30StompTime*phase/255f);
         }
 
         // ------------------------------------------------------------ the stomp
@@ -151,7 +166,7 @@ namespace Amherst
             float best=Fight30StompReach*Fight30StompReach;
             if(folkReady)for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||Guns27Dead(f)||(f.wear&Child22)!=0||(f.map-player).sqrMagnitude>9||!Fight30Lies(f.rag)||Fight30Held(i,f))continue;
+                if(!f.alive||Factions28Member(f)||Guns27Dead(f)||(f.wear&Child22)!=0||(f.map-player).sqrMagnitude>9||!Fight30Lies(f.rag)||Fight30Held(i,f))continue;
                 float far=Fight30Nearest(f.rag,out int b,out var top);
                 if(far<=best){best=far;rag=f.rag;slot=i;officer=null;bone=b;point=top;}
             }
@@ -210,6 +225,7 @@ namespace Amherst
             if(fight30Slot<0){
                 var o=fight30Officer;
                 if(o==null||!o.on||o.rag!=r||o.guns27Dead)return;
+                if(Fight30ReportOfficer(o,Fight30Kick,Direction(bodyAngle)))return;
                 Fight30Jolt(r,fight30Bone,down);
                 o.arrest=0;o.down=0;
                 Rag10Thump(fight30Point,5);
@@ -219,13 +235,13 @@ namespace Amherst
             }
             var f=folks[fight30Slot];
             if(!f.alive||f.id!=fight30Id||f.rag!=r)return;
+            if(Coop29Melee(f,Fight30Kick,Direction(bodyAngle)))return;
             Fight30Jolt(r,fight30Bone,down);
             Fight30Jolt(r,3,Vector3.up*5);
             Rag10Thump(fight30Point,5);
             TalkDeed22(TalkWord22.punched);
             street13Counted[fight30Slot]=f.id;
             int id=f.id;
-            if(coop16Client){Fight30Send(Fight30Kick,id);Street13Crime(Street13HeatPunch,1,id);return;}
             if(Fight30Harm(fight30Slot,Fight30StompHarm,true,Vector3.down*3))Street13Leaves(f.map,fight30Slot);
             else Street13Crime(Street13HeatPunch,1,id);
         }
@@ -234,7 +250,7 @@ namespace Amherst
             if((fight30HealClock+=dt)<1||!folkReady)return;
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
-                if(!f.alive||f.guns27Hurt<=0||Guns27Dead(f)||(f.map-player).sqrMagnitude<Fight30Away*Fight30Away){fight30Away[i]=0;continue;}
+                if(!f.alive||f.guns27Hurt<=0||Guns27Dead(f)||(f.map-Coop29Nearest(f.map)).sqrMagnitude<Fight30Away*Fight30Away){fight30Away[i]=0;continue;}
                 if((fight30Away[i]+=fight30HealClock)>=Fight30Heals){f.guns27Hurt=0;fight30Away[i]=0;}
             }
             fight30HealClock=0;

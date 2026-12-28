@@ -45,8 +45,8 @@ namespace Amherst
         // What the frame began with, to take the car's F back.
         Vector2 triumphFrom,triumphSeat;float triumphFacing;Overpasses.Deck triumphDeck;bool triumphView;
         // For the other systems: the rider counts as driving, and the F of this frame is the bike's.
-        internal bool TriumphRiding=>triumphState==TriumphState.Riding;
-        internal float TriumphSpeed=>TriumphRiding?triumphBike.Speed:0;    // m/s
+        internal bool TriumphRiding=>Coop29Guest!=null?((Coop29Guest.flags&F16Triumph)!=0):triumphState==TriumphState.Riding;
+        internal float TriumphSpeed=>Coop29Guest!=null?(TriumphRiding?Coop29Guest.speed:0):TriumphRiding?triumphBike.Speed:0;    // m/s
         internal bool TriumphDoor()=>triumphClaim||Bike29Claim||Bike29Riding;
         // Read and written by the probe.
         bool triumphScripted;float triumphLastHit;int triumphHits;

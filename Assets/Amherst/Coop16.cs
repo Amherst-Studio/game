@@ -116,6 +116,9 @@ namespace Amherst
         Net16Session Coop16Session(){
             Coop16Stop();
             var s=new Net16Session(new Net16Udp{Bind=coop16Bind});
+#if AMHERST_TESTS
+            if(testing&&int.TryParse(Missions13Value("-netDelay"),out int ms))s.Coop29DelayBy(ms);
+#endif
             if(coop16Identity==0)coop16Identity=s.Identity;else s.Identity=coop16Identity;
             s.Message=Coop16Hear;s.Joined=Coop16Joined;s.Left=Coop16Left;
             return coop16=s;
@@ -150,7 +153,7 @@ namespace Amherst
             coop16On=true;coop16Client=client;coop16Why="";
             Coop16Awake();
             coop16SendClock=0;coop16Tick=0;
-            Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();
+            Coop16PlayersBegin();Coop16WorldBegin();Coop16MissionBegin();Coop29Begin(client);
         }
         // A session, and the call back to a lost one, go on while the player is in another window.
         void Coop16Awake(){
@@ -167,9 +170,11 @@ namespace Amherst
             Coop16Asleep();
             if(coop16==null)return;
             bool was=coop16On,guest=coop16Client;
+            if(was&&!guest)for(int i=1;i<coop16Guests.Length;i++)Coop29Reap(i,coop16.Peers[i],true);
             var s=coop16;coop16=null;s.Message=null;s.Joined=null;s.Left=null;s.Close();
             coop16On=coop16Client=coop16Menu=false;
             if(!was)return;
+            Coop29End(guest);
             Window16Shut();
             Coop16MissionEnd(guest);
             Coop16WorldEnd(guest);
@@ -219,7 +224,7 @@ namespace Amherst
             w.F32(at.x);w.F32(at.y);w.F32(Coop16Wrap(bearing));     // a walker's heading winds on; the reader refuses one far round
             w.F32(Valley.Hour);w.Byte(weather);w.F32(rain);
             coop16.Send(id,w.Data,w.Length,true);
-            Coop16SendMapCars(id);
+            Coop16SendMapCars(id);Coop29Joined(id);
             coop16RosterClock=0;
         }
         void Coop16Left(int id,Net16Reason why){
@@ -233,11 +238,18 @@ namespace Amherst
             if(coop16ServerOn)Coop16ServerLeft(id,why);
             var g=coop16Guests[id];
             Coop16Say((g.name.Length>0?g.name:"A player")+(why==Net16Reason.TimedOut?" lost the connection":why==Net16Reason.Kicked?" was removed":" left"));
+            Coop29Gone(id);
             Factions28Left(id);
             Heist29Left(id);
             Coop16Forget(id);coop16RosterClock=0;
         }
-        Net16Writer Coop16Begin16(byte kind){var w=coop16Out.Reset();w.Byte(kind);return w;}
+        Net16Writer Coop16Begin16(byte kind){
+            var w=coop16Out.Reset();w.Byte(kind);
+#if AMHERST_TESTS
+            if(kind==C16Probe)w.Byte(Coop16Me);
+#endif
+            return w;
+        }
         // To the host from a guest, to everybody from the host.
         void Coop16Send(Net16Writer w,bool reliable=true){
             if(!coop16On||!w.Ok)return;
@@ -255,28 +267,28 @@ namespace Amherst
                     case C16Roster:if(fromHost)Coop16HearRoster(r);break;
                     case C16Clock:if(fromHost)Coop16HearClock(r);break;
                     case C16Cars:if(fromHost)Coop16HearCars(r);break;
-                    case C16Folk:if(fromHost)Coop16HearFolk(r);break;
+                    case C16Folk:Coop16HearFolk(from,r);break;
                     case C16Police:if(fromHost)Coop16HearPolice(r);break;
                     case C16Mission:if(fromHost)Coop16HearMission(r);break;
                     case C16Event:if(fromHost)Coop16HearEvent(r);break;
-                    case C16Punch:if(!fromHost)Coop16HearPunch(from,r);break;
-                    case C16Crime:if(!fromHost)Coop16HearCrime(from,r);break;
-                    case C16Outcome:if(!fromHost){
-                        int what=r.Byte();            // 0: their stars are gone. 1: they have been knocked out
-                        if(r.Ok&&what==0)coop16Guests[from].stars=0;else if(r.Ok&&what==1)Coop16Taken(from);else r.Ok=false;
-                    }break;
+                    case C16Punch:case C16Crime:case C16Outcome:case C16Hurt:case C16Arrest:
+                    case C29Shot:case C29Fired:case C29Ask:case C29Say:case C29Scene:
+                    case C29Throw:case C29Thing:case C29Look:case C29Bump:Coop29Hear(kind,from,r);break;
                     case C16TookCar:if(fromHost)Coop16HearTaken(r);else Coop16HearTook(from,r);break;
                     case C16MapCar:Coop16HearMapCar(from,r);break;
                     case C16Act:if(!fromHost)Coop16HearAct(from,r);break;
                     case C16Hit:if(!fromHost){float h=r.F32(0,100);if(r.Ok)coop16Guests[from].hit=Mathf.Max(coop16Guests[from].hit,h);}break;
-                    case C16Hurt:if(fromHost){float h=r.F32(0,100);if(r.Ok)Street13Hurt(h);}break;
-                    case C16Arrest:if(fromHost)Street13Begin(2);break;
                     case C16Race:Coop16HearRace(from,r);break;
                     case C16Faction:case C16FactionSay:if(fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionHit:case C16FactionMe:if(!fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionAsk:Factions28Hear(kind,from,r);break;
 #if AMHERST_TESTS
-                    case C16Probe:if(coop16ServerOn)Coop16Relay(from,r);else Coop16HearProbe(from,r);break;
+                    case C16Probe:{
+                        int sender=r.Byte();
+                        if(!Coop29Seat(sender)||!fromHost&&sender!=from){r.Ok=false;break;}
+                        if(coop16ServerOn||!fromHost&&coop29Testing)Coop16Relay(sender,r);
+                        if(!coop16ServerOn||coop29Testing)Coop16HearProbe(sender,r);
+                    }break;
 #endif
                     default:r.Ok=false;break;
                 }
@@ -290,21 +302,22 @@ namespace Amherst
 #if AMHERST_TESTS
         // A server passes what the two-guest probe says on to the others.
         void Coop16Relay(int from,Net16Reader r){
-            var w=coop16Out.Reset();w.Bytes(r.Data,r.At-1,r.End-r.At+1);
+            var w=coop16Out.Reset();w.Bytes(r.Data,r.At-2,r.End-r.At+2);
             coop16.SendAll(w.Data,w.Length,true,from);
         }
 #endif
 
-        // What one guest says is passed on to the others, so how much is limited, or one guest could fill their
-        // queues until they are dropped. A guest sends 20 movements a second (Coop16Frame), and news (a race
-        // starting or finished, a parked car taken) less than once a second. What is over is not passed on.
-        bool Coop16MayPassOn(int from,bool movement){
+        enum Coop29Channel { Movement,Scene,Crowd,News }
+        int coop29Dropped;
+        bool Coop16MayPassOn(int from,Coop29Channel channel,bool defer=false){
             var g=coop16Guests[from];
             double now=Coop16Now;float since=(float)(now-g.passedAt);g.passedAt=now;
-            g.moves=Mathf.Min(40,g.moves+since*30);g.news=Mathf.Min(20,g.news+since*5);
-            if((movement?g.moves:g.news)<1)return false;
-            if(movement)g.moves--;else g.news--;
-            return true;
+            g.moves=Mathf.Min(40,g.moves+since*30);g.news=Mathf.Min(30,g.news+since*10);
+            g.scenes=Mathf.Min(15,g.scenes+since*15);g.crowds=Mathf.Min(15,g.crowds+since*15);
+            ref float tokens=ref (channel==Coop29Channel.Movement?ref g.moves:
+                ref (channel==Coop29Channel.Scene?ref g.scenes:ref (channel==Coop29Channel.Crowd?ref g.crowds:ref g.news)));
+            if(tokens<1){if(!defer)coop29Dropped++;return false;}
+            tokens--;return true;
         }
 
         // ------------------------------------------------------------ each frame

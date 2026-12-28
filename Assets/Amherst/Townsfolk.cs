@@ -136,8 +136,17 @@ namespace Amherst
         partial void FolkCellRetired(in Valley.Cell cell){folkWalks?.Retire(cell.key);}
         partial void FolkReset(){
             if(!folkReady)return;
-            FolkClear();
+            Coop29ResetFolk();
             folkPrefill=3;   // once the camera has settled, fill the streets at once
+        }
+        void Coop29ResetFolk(){
+            if(!coop16On){FolkClear();return;}
+            // Kept slots still own their ids, rigs, conversations and routes.
+            for(int i=0;i<folks.Length;i++){
+                var f=folks[i];
+                if(f.alive&&!Coop29Keeps(f.map))FolkRemove(i);
+            }
+            Valley.WalkerCount=0;peopleNear22.frame=-1;
         }
         void FolkClear(){
             if(RoutineOn22)Unlink22();
@@ -354,7 +363,7 @@ namespace Amherst
             folkWatch.Restart();
             if(coop16Client&&Coop16MirrorFolk(dt))return;
             Vector2 eye=FolkEye;
-            if((eye-folkCentre).sqrMagnitude>45*45){FolkClear();folkPrefill=Mathf.Max(folkPrefill,1);}
+            if((eye-folkCentre).sqrMagnitude>45*45){Coop29ResetFolk();folkPrefill=Mathf.Max(folkPrefill,1);}
             folkCentre=eye;
             if(folkPrefill>0){
                 if(--folkPrefill==0){
@@ -376,10 +385,13 @@ namespace Amherst
                     int extra=folkAlive-Factions28Bodies-coop16FarFolk-folkTarget;
                     for(int i=0;i<folks.Length;i++){
                         var f=folks[i];
-                        if(!f.alive||f.rag!=null||f.life21!=0)continue;
+                        if(!f.alive||f.rag!=null||f.coop29Down>0||f.life21!=0)continue;
                         if(Protected22(i,f)||Rage27Driver(f.id))continue;
                         float d=coop16On&&!coop16Client?Mathf.Sqrt(Coop16Nearest2(f.map)):(f.map-eye).magnitude;
-                        bool seen=d<95&&Valley.Visible(data.World(f.map,1),1.5f);
+                        // The guest can see the crowd we send even when the host
+                        // looks away. Let people who walk out of range retire.
+                        bool seen=coop16On&&!coop16Client&&Coop29Keeps(f.map,Coop16FolkReach)||
+                            d<95&&Valley.Visible(data.World(f.map,1),1.5f);
                         f.hidden=seen?0:f.hidden+.25f;
                         if(d>FolkRetire||(extra>0&&!seen&&d>20&&f.act!=Doing.Bus)||(!seen&&d>90&&f.hidden>15)){FolkRemove(i);extra--;}
                     }
@@ -403,6 +415,15 @@ namespace Amherst
             return from+Mathf.Clamp(a,-step,step);
         }
         void FolkStep(int index,Folk f,float dt){
+            if(f.coop29Down>0){
+                if(Guns27Dead(f)){
+                    if(Guns27BodyGone(f.guns27DiedAt,data.World(f.map,f.lift)))FolkRemove(index);
+                    return;
+                }
+                f.coop29Down=Mathf.Max(0,f.coop29Down-dt);
+                if(f.coop29Down==0){f.spared=Valley.Time+1.5f;f.hurt=true;rag10Recovered++;}
+                return;
+            }
             Vector2 before=f.map;
             float wanted=1;
             f.clock-=dt;f.think-=dt;f.look2+=dt;

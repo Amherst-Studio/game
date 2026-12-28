@@ -272,11 +272,16 @@ namespace Amherst
                 }
             }catch(System.Exception e){Factions28Fault(e);}
         }
-        bool Factions28Bullet(int slot,bool head,Vector3 dir){
+        bool Factions28Bullet(int slot,bool head,Vector3 dir,int harm=0){
             int i=Factions28FightWhose(slot);
             if(i<0)return false;
-            if(Guns27Live&&!coop16Client)
-                Factions28Struck(i,head?Faction28Hit.Head:Faction28Hit.Bullet,Factions28Me,new Vector2(dir.x,-dir.z).normalized,0,true);
+            if(Guns27Live){
+                var how=head?Faction28Hit.Head:Faction28Hit.Bullet;
+                var along=new Vector2(dir.x,-dir.z).normalized;
+                if(coop16Client)Factions28NetHit(factions28Members[i].yard,0,i,how,along,0,true,
+                    harm>0?harm:(int)Factions28Brawl.Damage(how));
+                else Factions28Struck(i,how,Factions28Me,along,0,true,harm);
+            }
             return true;
         }
 
@@ -371,12 +376,12 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ a hit on a member: the one place (host)
-        void Factions28Struck(int member,Faction28Hit how,int who,Vector2 dir,float speed,bool fault){
+        void Factions28Struck(int member,Faction28Hit how,int who,Vector2 dir,float speed,bool fault,int bulletHarm=0){
             if(Factions28FightOff||!Factions28Host||(uint)member>=12||(uint)who>=Factions28Seats)return;
-            try{Factions28FightStruck(member,how,who,dir,speed,fault);}
+            try{Factions28FightStruck(member,how,who,dir,speed,fault,bulletHarm);}
             catch(System.Exception e){Factions28Fault(e);}
         }
-        void Factions28FightStruck(int member,Faction28Hit how,int who,Vector2 dir,float speed,bool fault){
+        void Factions28FightStruck(int member,Faction28Hit how,int who,Vector2 dir,float speed,bool fault,int bulletHarm){
             var m=factions28Members[member];
             if(!m.present||m.dead)return;
             var s=factions28Fighters[member];var y=factions28Brawls[m.yard];var mood=factions28Mood[m.yard,who];
@@ -407,17 +412,17 @@ namespace Amherst
             y.dirty=true;y.struckAt=now;s.hurtAt=now;s.stagger=Factions28Brawl.Stagger;m.hurt++;
             if(how==Faction28Hit.Knife||how==Faction28Hit.Bullet||how==Faction28Hit.Head)factions28FightDeadly[m.yard*Factions28Seats+who]=true;
             if(how==Faction28Hit.Car&&++factions28FightRanDown[m.yard*Factions28Seats+who]>=2)factions28FightDeadly[m.yard*Factions28Seats+who]=true;
-            float harm=Factions28Brawl.Damage(how);
+            bool gun=how==Faction28Hit.Bullet||how==Faction28Hit.Head;
+            float harm=gun&&bulletHarm>0?Mathf.Min(bulletHarm,100):Factions28Brawl.Damage(how);
             if(Factions28Brawl.Blocks(how,!m.outOfFight&&m.pose==Life21Pose.Guard,Valley.Hash01(member*977+m.hurt,5521))){
                 harm*=Factions28Brawl.BlockShare;m.blow++;
             }
             bool dies=false;
-            if(Guns27Live){                                     // nobody dies in a session
-                m.harm+=how==Faction28Hit.Bullet?Factions28Brawl.Bullet:how==Faction28Hit.Head?Factions28Brawl.Head:
+            if(Guns27Live){
+                m.harm+=gun?harm:
                     how==Faction28Hit.Car?Guns27CarHarm(speed):0;
                 dies=m.harm>=Factions28Brawl.Deadly;
             }
-            bool gun=how==Faction28Hit.Bullet||how==Faction28Hit.Head;
             if(dies)Factions28FightDie(member,who,dir);
             else{
                 m.health=how==Faction28Hit.Car&&speed>Factions28Brawl.CarKnock?0:m.health-harm;
@@ -911,7 +916,7 @@ namespace Amherst
             if(factions28Who[p].silent)return;
             if(p==Factions28Me&&!coop16ServerOn){Street13Hurt(raw);return;}
             if(!coop16On||p<=0)return;
-            var w=Coop16Begin16(C16Hurt);w.F32(raw);coop16.Send(p,w.Data,w.Length,true);
+            var w=Coop16Begin16(C16Hurt);w.F32(Coop29Amount(raw));coop16.Send(p,w.Data,w.Length,true);
             Factions28NetStruck(p);                              // for the sound, which C16Hurt has none of
         }
         // The thump has no place of its own (it is the player's bump), so only for what happens close by.

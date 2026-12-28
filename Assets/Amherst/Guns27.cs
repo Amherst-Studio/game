@@ -64,9 +64,9 @@ namespace Amherst
             for(int i=0;i<street13People.Length;i++)
                 if(street13People[i].mode!=0&&street13People[i].slot==slot&&street13People[i].id==id)street13People[i]=default;
             street13Counted[slot]=id;
-            if(f.rag==null&&Rag10On&&!Rag10Hit(slot,push,3)){Guns27FreeRag();Rag10Hit(slot,push,3);}
+            if(f.rag==null&&f.coop29Down<=0&&(Rag10On||coop16ServerOn)&&!Rag10Hit(slot,push,3)){Guns27FreeRag();Rag10Hit(slot,push,3);}
             if(mine)Street13Crime(Guns27KillWeight,Guns27FolkStars,id);
-            if(f.alive&&f.id==id&&f.rag==null)FolkRemove(slot);      // nothing to lie down with
+            if(f.alive&&f.id==id&&f.rag==null&&f.coop29Down<=0)FolkRemove(slot);      // nothing to lie down with
         }
         bool Guns27HarmOfficer(Street13Officer o,float damage,bool mine,Vector3 push){
             if(!Guns27Live||!o.on)return false;
@@ -98,7 +98,7 @@ namespace Amherst
         }
         // A body stays a minute, and goes only when nobody sees it.
         bool Guns27BodyGone(float diedAt,Vector3 at)=>
-            Valley.Time-diedAt>=Guns27BodyStays&&(new Vector2(at.x,-at.z)-player).sqrMagnitude>Guns27BodyFar*Guns27BodyFar&&!Valley.Visible(at,1.2f);
+            Valley.Time-diedAt>=Guns27BodyStays&&(new Vector2(at.x,-at.z)-Coop29Nearest(new Vector2(at.x,-at.z))).sqrMagnitude>Guns27BodyFar*Guns27BodyFar&&!Valley.Visible(at,1.2f);
 
         void Guns27Bury(Street13Officer o){guns27Bury=true;Street13Dismiss(o);guns27Bury=false;}
         void Guns27Corpses(){
