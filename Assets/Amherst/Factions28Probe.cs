@@ -1145,8 +1145,8 @@ namespace Amherst
                     }
                     FolkRemove(slot);
                 }
-                Factions28Expect(looks==12&&seen==500&&wrong==0&&On(Valley.Sys.Folk),
-                    $"outfits={looks} rendered rigs={seen} wrong={wrong}","12 outfits, 500 civilian rigs, 0 leaks");yield break;
+                Factions28Expect(looks==12&&seen==500&&wrong==0&&factions28Cloth>.5f&&factions28Cloth<4&&On(Valley.Sys.Folk),
+                    $"outfits={looks} rendered rigs={seen} wrong={wrong} smallest trousers={factions28Cloth:F2} m2","12 outfits, 500 civilian rigs, 0 leaks, trousers .5 to 4 m2");yield break;
             }
             if(n==45){
                 double peak=0;long garbage=0;double[] avg=new double[3];bool active=true;
