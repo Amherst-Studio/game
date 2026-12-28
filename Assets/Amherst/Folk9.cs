@@ -261,7 +261,7 @@ namespace Amherst
                 gang.life21Pose is Life21Pose.Speak or Life21Pose.Listen or Life21Pose.Shake;
             Life21ArmPose left59=default,right59=default;
             if(speech59&&(move||s.gait.move>0)){
-                pose.Begin();pose.Add(idle,clock/idle.length,1);pose.Apply(rig.person);
+                pose.Begin();pose.Add(idle,clock/idle.length,1);rig.person.Play(pose,armsOnly66:true);
                 left59.Capture(rig.left);right59.Capture(rig.right);
             }else speech59=false;
             pose.Begin(near&&grounded&&!seat);
