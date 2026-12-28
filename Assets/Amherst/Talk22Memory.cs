@@ -43,7 +43,7 @@ namespace Amherst
         // no firearm in this tree. A camera shutter must never count as a shot.
         internal bool TalkBarefoot22 { get; set; }
         internal bool TalkFirearm22 { get; set; }
-        internal bool TalkMirrored22 => coop16Client && coop16FolkHeard && !coop16FolkLocal && Coop16Now-coop16FolkLast<=3;
+        internal bool TalkMirrored22 => !Coop29OwnCrowd;
 
         void TalkForget22(int slot)
         {

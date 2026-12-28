@@ -42,7 +42,8 @@ namespace Amherst
                 return Coop29Done(r,aim<=180&&lamps<16);
             }
         }
-        struct Coop29Player {
+        partial struct Coop29Player {
+            partial void Coop29LocalSight();
             public int seat,stamp,flags,person,finish,type,paint,loan,ride,pace,run,stride,lean,race,gate;
             public float x,y,z,mapX,mapY,yaw,pitch,roll,speed,steer,parkX,parkY,parkYaw;
             public Coop29Pose pose;
@@ -52,7 +53,7 @@ namespace Amherst
                 w.Fixed32(x,200);w.Fixed32(y,200);w.Fixed32(z,200);w.Fixed32(mapX,200);w.Fixed32(mapY,200);
                 w.Fixed16(Coop29Yaw(yaw),10000);w.Fixed16(pitch,100);w.Fixed16(roll,100);w.Fixed16(speed,200);w.Fixed16(steer,100);
                 w.Byte(pace);w.Byte(run);w.Byte(stride);w.Fixed32(parkX,200);w.Fixed32(parkY,200);w.Fixed16(parkYaw,10000);
-                w.Byte(lean);w.Byte(race);w.Byte(gate);pose.Write(w);
+                w.Byte(lean);w.Byte(race);w.Byte(gate);Coop29LocalSight();pose.Write(w);
             }
             public bool Read(Net16Reader r){
                 seat=r.Byte();stamp=r.I32();flags=r.U16();person=r.Byte();finish=r.Byte();type=r.Byte();paint=r.Byte();
@@ -88,7 +89,7 @@ namespace Amherst
         }
         const int Coop29FolkLimit=(Net16Session.Part-9)/28; // kind, stamp, local, count, keeper, serial
         struct Coop29Folk {
-            public int stamp,n,keeper,serial;
+            public int stamp,n,keeper,serial,group;
             public bool local;
             public Coop29Person[] people;
             public void Write(Net16Writer w){
@@ -96,6 +97,7 @@ namespace Amherst
                 w.I32(stamp);w.Bool(local);w.Byte(n);
                 for(int i=0;i<n;i++)people[i].Write(w);
                 w.Byte(keeper);w.Byte(serial);
+                if(group!=0){w.Byte(29);w.Byte(group);}
             }
             public bool Read(Net16Reader r){
                 stamp=r.I32();int flag=r.Byte();local=flag==1;n=r.Byte();
@@ -109,21 +111,32 @@ namespace Amherst
                 }
                 keeper=255;serial=0;
                 if(r.Left>0){keeper=r.Byte();serial=r.Byte();}
-                return Coop29Done(r,stamp>=0&&Coop29Optional(keeper));
+                group=0;if(r.Left>0){if(r.Byte()!=29)return r.Ok=false;group=r.Byte();}
+                return Coop29Done(r,stamp>=0&&Coop29Optional(keeper)&&group<32);
             }
         }
         struct Coop29Heat {
             public int bits,radius,n,id0,clock0,id1,clock1;
+            // Optional Police30 tail: tracked, seen, searching, cuffed, own car mask and last sighting.
+            public int status,own;
+            public float lastX,lastY;
             public float x,y;
             public void Write(Net16Writer w){
                 w.Byte(Math.Clamp(n,0,2));w.Byte(bits&15);
                 if((bits&8)!=0){w.Fixed32(Coop29Coord(x),100);w.Fixed32(Coop29Coord(y),100);w.U16(Math.Clamp(radius,0,65535));}
                 if(n>0){w.U16(id0);w.Byte(Math.Clamp(clock0,0,255));}if(n>1){w.U16(id1);w.Byte(Math.Clamp(clock1,0,255));}
+                if(status!=0){
+                    w.Byte(status);w.Byte(own);w.Fixed32(Coop29Coord(lastX),100);w.Fixed32(Coop29Coord(lastY),100);
+                }
             }
             public bool Read(Net16Reader r){
                 this=default;n=r.Byte();bits=r.Byte();
                 if((bits&8)!=0){x=Coop29Coord(r);y=Coop29Coord(r);radius=r.U16();}
                 if(n>0){id0=r.U16();clock0=r.Byte();}if(n>1){id1=r.U16();clock1=r.Byte();}
+                if(r.Left>0){
+                    status=r.Byte();own=r.Byte();lastX=Coop29Coord(r);lastY=Coop29Coord(r);
+                    if(status<16||status>31||own>=64)return r.Ok=false;
+                }
                 return Coop29Done(r,bits<16&&n<=2);
             }
         }
@@ -172,11 +185,18 @@ namespace Amherst
         }
         struct Coop29Crime {
             public float weight,least;
-            public int seat,victim,bits;
-            public void Write(Net16Writer w){w.F32(weight);w.F32(least);w.Byte(seat);w.U16(victim);w.Byte(bits);}
+            public int seat,victim,bits,serial,callers,id0,id1;
+            public void Write(Net16Writer w){w.F32(weight);w.F32(least);w.Byte(seat);w.U16(victim);w.Byte(bits);
+                if(callers>0){w.Byte(serial);w.Byte(callers);w.U16(id0);if(callers==2)w.U16(id1);}
+            }
             public bool Read(Net16Reader r,int from=0){
                 weight=r.F32(0,6);least=r.F32(0,6);seat=from;victim=65535;bits=0;
                 if(r.Left>0){seat=r.Byte();victim=r.U16();bits=r.Byte();}
+                callers=serial=id0=id1=0;
+                if(r.Left>0){
+                    serial=r.Byte();callers=r.Byte();id0=r.U16();if(callers==2)id1=r.U16();
+                    if(bits!=1||callers<1||callers>2)return r.Ok=false;
+                }
                 return Coop29Done(r,Coop29Seat(seat)&&bits<=1);
             }
         }
@@ -422,6 +442,7 @@ namespace Amherst
             bool active;
             int leader,stamp;
             double lastPicture,endedUntil;
+            public bool LedBy(int seat,double now)=>active&&leader==seat&&now-lastPicture<5;
             public void Leave(int seat,double now){
                 if(active&&leader==seat)End(now);
             }
@@ -584,7 +605,7 @@ namespace Amherst
             Coop29Reply(reply);
         }
         void Coop29Reply(Coop29Request reply){
-            if(reply.seat==Coop16Me){Coop29Complete(reply);return;}
+            if(!coop16Client&&reply.seat==Coop16Me){Coop29Complete(reply);return;}
             var w=Coop16Begin16(C29Ask);reply.Write(w);
             coop16.Send(coop16Client?0:reply.seat,w.Data,w.Length,true);
         }

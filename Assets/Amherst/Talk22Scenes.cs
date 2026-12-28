@@ -103,25 +103,30 @@ namespace Amherst
             }
         }
 
-        // Use the same fighter record, attack timing and surrender rules as
-        // Street13. A mirrored pedestrian only changes expression on this peer.
         void TalkConfront22(int slot,float now)
         {
             ref var p=ref memory22.people[slot];
             p.step=0; p.attention=0; p.leaveAlone=now+25;
             if (interrupted22.scene!=null && (slot==interrupted22.a || slot==interrupted22.b)) interrupted22=default;
-            if (slot>=FolkCapacity || TalkMirrored22 || !TalkBody22(slot,out var at,out _)) return;
+            if (slot>=FolkCapacity) return;
+            if (coop16On) Coop29Ask(Coop29Insult,1,folks[slot].id&65535,player,p.opinion,null);
+            else Coop29Confront(slot,p.opinion);
+        }
+        void Coop29Confront(int slot,int opinion)
+        {
+            if (!TalkBody22(slot,out var at,out _)) return;
             var f=folks[slot];
             if (f.pinned || f.flee>0 || (at-player).sqrMagnitude>36) return;
-            float chance=p.role==Word.elder || p.role==Word.tourist ? .12f : .46f;
-            if (p.role==Word.driver) chance=.7f;
-            if (p.opinion<=-3) chance+=.55f;
-            if (p.opinion>=0) chance=0;
-            if (Feet13 && street13On && !street13Bat && !TalkFirearm22 && f.state!=FolkState.Sitting
+            var role=TalkRole22(slot);
+            float chance=role==Word.elder || role==Word.tourist ? .12f : .46f;
+            if (role==Word.driver) chance=.7f;
+            if (opinion<=-3) chance+=.55f;
+            if (opinion>=0) chance=0;
+            if (Feet13 && street13On && !street13Bat && !(coop29Away?Guns27Out:TalkFirearm22) && f.state!=FolkState.Sitting
                 && Valley.Hash01(f.id,221)<chance)
             {
                 Street13Fighter(slot,f);
-                if (f.pinned) return;
+                if (f.pinned){Coop29Speak(1,f.id,f.map,"Say that again!",2);return;}
             }
             // Break the group, then let the normal pavement steering take over.
             if (f.state==FolkState.Sitting) { f.glanceUntil22=0; return; }

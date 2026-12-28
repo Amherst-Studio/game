@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using Amherst.Net16;
 using static Amherst.WorldData;
@@ -8,46 +7,95 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // ------------------------------------------------------------ crimes and wanted
-        // True when the crime was passed on instead of counted here.
+        bool Coop29Present(int seat)=>Coop29PlayerSeat(seat)&&(seat==Coop16Me||
+            coop16Guests[seat].here&&coop16Guests[seat].heard);
+        int Coop29Driver(int seat){
+            int driver=seat==0?coop16Seat:(coop16Guests[seat].flags&F16Riding)!=0?coop16Guests[seat].seat:-1;
+            if(driver<0||driver==seat||!Coop29Present(driver))return seat;
+            if(driver==0?coop16Seat>=0:(coop16Guests[driver].flags&(F16Walking|F16Riding|F16Triumph))!=0)return seat;
+            return driver;
+        }
+        int Coop29Stars(int seat)=>seat==0?(coop29Away?coop29Records[0].street13Stars:street13Stars):coop16Guests[seat].stars;
+        void Coop29CopyStars(int seat,int stars,float heat,Vector2 at){
+            if(seat==Coop29Quarry){
+                if(stars>0&&street13Stars==0){Police30Fresh();street13LastSeen=at;}
+                street13Stars=stars;street13Heat=heat;street13Hidden=0;street13Changed=false;
+                return;
+            }
+            ref var r=ref coop29Records[seat];
+            if(stars>0&&r.street13Stars==0){
+                r.street13LastSeen=at;r.street13Alert=Police30.Dispatch;r.street13Seen=r.street13Searching=false;
+                r.police30Earned=r.police30Unseen=r.police30Glimpse=r.street13Spawn=0;
+            }
+            r.street13Stars=stars;r.street13Heat=heat;r.street13Hidden=0;r.street13Changed=false;
+            if(seat>0){coop16Guests[seat].stars=stars;coop16Heat[seat]=heat;}
+        }
+        void Coop16Raise(int seat,float weight,float least){
+            if(!Coop29Present(seat))return;
+            int driver=Coop29Driver(seat);
+            float old=driver==Coop29Quarry?street13Heat:driver==0?coop29Records[0].street13Heat:coop16Heat[driver];
+            float heat=Mathf.Min(5.5f,Mathf.Max(old+weight,least));
+            int stars=Mathf.Min(5,Mathf.FloorToInt(heat));
+            Vector2 at=seat==0?Coop29Home:coop16Guests[seat].map;
+            for(int i=0;i<coop16Guests.Length;i++)
+                if(Coop29Present(i)&&Coop29Driver(i)==driver)Coop29CopyStars(i,stars,heat,at);
+        }
+        // Fight30 and Factions28 still pass the guest's exact map point.
+        void Coop16Raise(Vector2 at,float weight,float least){
+            int seat=coop16PoliceFor;
+            if(seat<0&&coop16Client&&at.Equals(player))seat=Coop16Me;
+            if(seat<0)for(int i=1;i<coop16Guests.Length;i++)
+                if(Coop29Present(i)&&coop16Guests[i].map.Equals(at)){seat=i;break;}
+            if(seat<0)return;
+            if(coop16Client){Coop29SendCrime(seat,weight,least,-1,true);return;}
+            Coop16Raise(seat,weight,least);
+        }
+        void Coop29SendCrime(int seat,float weight,float least,int victim,bool witnessed){
+            var crime=new Coop29Crime{weight=weight,least=least,seat=seat,victim=victim&65535,bits=witnessed?1:0};
+            if(witnessed&&weight>0&&Heat21Live&&!Heat21OfficerSees(player))Coop29FindCallers(ref crime);
+            var w=Coop16Begin16(C16Crime);crime.Write(w);
+            Coop16Send(w);
+        }
         bool Coop16Crime(float weight,float least,int victim){
             if(!coop16On)return false;
+            int seat=Coop29Actor;
+            if(!Coop29Present(seat)||street13Outcome!=0)return true;
             if(coop16Client){
-                var w=Coop16Begin16(C16Crime);
-                new Coop29Crime{weight=weight,least=least,seat=Coop16Me,victim=victim&65535}.Write(w);Coop16Send(w);
-                return true;
-            }
-            var at=coop16PoliceFor>0?coop16Guests[coop16PoliceFor].map:player;
-            var mine=player;player=at;
-            bool seen=street13Outcome==0&&Street13Witnessed(at,victim);
-            player=mine;
-            if(seen)Coop16Raise(at,weight,least);
+                bool keeper=Coop29OwnCrowd&&coop29Keeper==Coop16Me;
+                if(!keeper||Street13Witnessed(player,victim))Coop29SendCrime(seat,weight,least,victim,keeper);
+            }else if(seat>0&&Coop29Keeper(seat)!=255&&!Heat21OfficerSees(player)){
+                Coop29AskWitness(new Coop29Crime{weight=weight,least=least,seat=seat,victim=victim&65535});
+            }else if(Street13Witnessed(player,victim)&&!Heat21Report(weight,least,victim))Coop16Raise(seat,weight,least);
             return true;
         }
-        // Everybody within 150 m of a crime is wanted for it.
-        void Coop16Raise(Vector2 at,float weight,float least){
-            if(!coop16ServerOn&&(player-at).sqrMagnitude<Coop16Shared*Coop16Shared&&coop16PoliceFor<=0){
-                street13Heat=Mathf.Min(5.5f,Mathf.Max(street13Heat+weight,least));
-                int stars=Mathf.Min(5,Mathf.FloorToInt(street13Heat));
-                street13Hidden=0;street13Changed=false;
-                if(stars>street13Stars){if(street13Stars==0){street13LastSeen=player;street13Searching=false;}street13Stars=stars;}
-            }
-            for(int id=1;id<coop16Guests.Length;id++){
-                var g=coop16Guests[id];
-                if(!g.here||!g.heard||(g.map-at).sqrMagnitude>=Coop16Shared*Coop16Shared)continue;
-                coop16Heat[id]=Mathf.Min(5.5f,Mathf.Max(coop16Heat[id]+weight,least));
-                g.stars=Mathf.Max(g.stars,Mathf.Min(5,Mathf.FloorToInt(coop16Heat[id])));
-                if(id==coop16PoliceFor){
-                    street13Stars=g.stars;street13Heat=coop16Heat[id];
-                    street13Hidden=0;street13Changed=false;
-                }else{
-                    coop29Records[id].street13Hidden=0;coop29Records[id].street13Changed=false;
+        void Coop29AskWitness(in Coop29Crime crime){
+            int keeper=Coop29Keeper(crime.seat);
+            if(!Coop29IsKeeper(keeper))return;
+            var w=Coop16Begin16(C16Crime);crime.Write(w);coop16.Send(keeper,w.Data,w.Length,true);
+        }
+        partial void Coop29HearCrime(int from,in Coop29Crime crime){
+            int seat=crime.seat;
+            if(!Coop29Present(seat))return;
+            bool keeper=Coop29IsKeeper(from)&&Coop29Keeper(seat)==from;
+            bool scene=false;
+            if(!coop16Client&&crime.bits==1&&seat==from)
+                foreach(var c in coop29Scenes)if(c.LedBy(seat,Coop16Now)){scene=true;break;}
+            if(crime.bits!=0&&!keeper&&!scene)return;
+            if(coop16Client&&(!Coop29OwnCrowd||!Coop29InGroup(seat)))return;
+            var kept=Coop29As(seat);
+            try{
+                if(!kept.active||street13Outcome!=0)return;
+                int victim=crime.victim==65535?-1:crime.victim;
+                if(crime.callers!=0){
+                    if(!keeper||crime.serial!=coop29Serials[seat])return;
+                    if(!Heat21OfficerSees(player)){Coop29PhoneReport(crime);return;}
                 }
-            }
+                if(crime.bits!=0)Coop16Raise(seat,crime.weight,crime.least);
+                else Coop16Crime(crime.weight,crime.least,victim);
+            }finally{Coop29Back(kept);}
         }
         void Coop16Cleared(){
-            if(!coop16On||!coop16Client)return;
-            coop16ClearedAt=Coop16Now;
+            if(!coop16On||!coop16Client||coop29Away)return;
             Coop29SendOutcome(0);
         }
         // A guest says it when the knock-out begins: the stars are only cleared 1.6 s later.
@@ -61,30 +109,91 @@ namespace Amherst
             if(id!=missions13HotGuest)return;
             heist29Taken=true;heist29RetryAt=Time.unscaledTime+4.5f;
         }
-        // Nobody runs a pursuit at no stars, so what a guest's chase left out is taken away here.
-        void Coop16ChaseOver(){
-            if(!coop16Chasing||street13Stars!=0)return;
-            coop16Chasing=false;Street13PoliceClear();
+        readonly int[] coop29Quota=new int[Net16Session.MaxPeers],coop29Need=new int[Net16Session.MaxPeers];
+        void Coop29ClearGuest(int seat){
+            var k=Coop29As(seat);
+            try{if(k.active)StreetSetStars(0);}
+            finally{Coop29Back(k);}
+            Street13PoliceClear(seat);
         }
-        // The one police force goes after whoever is wanted most. True when it has been run here.
-        bool Coop16Police(float dt){
-            if(!coop16On||coop16PoliceFor>=0)return false;
-            if(coop16Client){Street13PoliceSubmit();return true;}
-            // Riding with a friend, the host's own stars wait; a host indoors does not outrank a guest.
-            int best=0,most=coop16ServerOn||aboard14||rooms19Room!=null?0:street13Stars;
-            for(int id=1;id<coop16Guests.Length;id++){
-                var g=coop16Guests[id];
-                if(g.stars==0)coop16Heat[id]=0;
-                if(g.here&&g.heard&&g.stars>most&&(g.flags&F16Indoors)==0){most=g.stars;best=id;}
+        void Coop16ChaseOver(){
+            for(int i=1;i<coop16Guests.Length;i++)Street13PoliceClear(i);
+            coop16Chasing=false;
+        }
+        // One car each before reinforcements. Patrols only use spare cars.
+        void Coop29Allocate(){
+            Array.Clear(coop29Quota,0,coop29Quota.Length);
+            int left=Street13CopCount;
+            for(int i=0;i<coop29Need.Length;i++){
+                coop29Need[i]=0;
+                if(!Coop29Present(i)||Coop29Driver(i)!=i)continue;
+                if(i==0?aboard14||rooms19Room!=null||street13Outcome!=0:(coop16Guests[i].flags&(F16Indoors|F16Down))!=0)continue;
+                int stars=Coop29Stars(i);
+                coop29Need[i]=stars>0?Police30.Cars[stars]:(i==0?heat21Circle:coop29Records[i].heat21Circle)?-1:0;
             }
-            // Nobody left to chase (knocked out, gone, or indoors): the force does not stay standing in the town.
-            if(best==0){Coop16ChaseOver();return false;}
-            coop16Chasing=true;
-            var kept=Coop29As(best);
-            // Police30 alone updates the last sighting, even far from the search area.
-            try{if(kept.active)Street13PoliceTick(dt);}
-            finally{Coop29Back(kept);}
-            return true;
+            for(int pass=1;pass<=Street13CopCount&&left>0;pass++)
+                for(int i=0;i<coop29Quota.Length&&left>0;i++)if(coop29Need[i]>=pass){coop29Quota[i]++;left--;}
+            for(int i=0;i<coop29Quota.Length&&left>0;i++)if(coop29Need[i]<0){coop29Quota[i]=1;left--;}
+            for(int i=0;i<coop29Quota.Length;i++){
+                int count=0;
+                foreach(var c in street13Cops)if(c.on&&c.who==i)count++;
+                while(count>coop29Quota[i]){
+                    int last=-1;float far=-1;
+                    var at=i==0?player:coop16Guests[i].map;
+                    for(int j=0;j<street13Cops.Length;j++){
+                        var c=street13Cops[j];
+                        if(!c.on||c.who!=i)continue;
+                        float d=Collide16Wrecked(j)?float.MaxValue:(c.map-at).sqrMagnitude;
+                        if(d>far){far=d;last=j;}
+                    }
+                    if(last<0)break;
+                    Coop29Retire(last);count--;
+                }
+            }
+        }
+        void Coop16Police(float dt){
+            Coop29Allocate();
+            coop16Chasing=Coop16GuestWanted();
+            for(int i=0;i<coop16Guests.Length;i++){
+                if(!Coop29Present(i)||Coop29Driver(i)!=i)continue;
+                if(i==0?aboard14||rooms19Room!=null||street13Outcome!=0:(coop16Guests[i].flags&(F16Indoors|F16Down))!=0)continue;
+                if(i==0){Street13PoliceTick(dt);if(street13Outcome==0)Heat21Tick(dt);continue;}
+                var k=Coop29As(i);
+                try{
+                    if(!k.active)continue;
+                    Street13PoliceTick(dt);
+                    if(street13Outcome==0)Heat21Tick(dt);
+                }finally{Coop29Back(k);}
+            }
+            for(int i=0;i<coop16Guests.Length;i++){
+                if(!Coop29Present(i))continue;
+                int driver=Coop29Driver(i);
+                if(driver==i)continue;
+                Coop29CopyStars(i,Coop29Stars(driver),driver==0?street13Heat:coop16Heat[driver],driver==0?player:coop16Guests[driver].map);
+            }
+        }
+        int coop29LifeSeat;
+        partial void Coop29LawTick(float dt){
+            if(!street13On||dt<=0)return;
+            Coop29CrowdTick(dt);
+            if(coop16ServerOn){
+                // Coop16ServerPolice runs the same chase loop once after traffic.
+                for(int i=1;i<coop16Guests.Length;i++){
+                    coop29LifeSeat=coop29LifeSeat%(coop16Guests.Length-1)+1;
+                    if(!Coop29Present(coop29LifeSeat))continue;
+                    var k=Coop29As(coop29LifeSeat);
+                    try{if(k.active){if(Life21On)Life21Tick(dt);Rage27Tick(dt);}}
+                    finally{Coop29Back(k);}
+                    break;
+                }
+                return;
+            }
+            if(coop16Client){
+                Coop29PoliceSample(dt);
+                Coop29Sight();
+                if(heat21On&&street13Outcome==0&&!aboard14)Heat21Keys(dt);
+            }else Coop16Police(dt);
+            Street13PoliceSubmit();
         }
         bool Coop16GuestWanted(){
             for(int id=1;id<coop16Guests.Length;id++){
@@ -96,21 +205,92 @@ namespace Amherst
         // Harm meant for the guest the police are after.
         bool Coop16Harm(float amount){
             if(!coop29Away)return false;
-            var w=Coop16Begin16(C16Hurt);w.F32(Coop29Amount(amount));coop16.Send(coop16PoliceFor,w.Data,w.Length,true);
+            var w=Coop16Begin16(C16Hurt);
+            new Coop29Hurt{seat=coop16PoliceFor,amount=amount,by=255,how=6}.Write(w);
+            coop16.Send(coop16Client?0:coop16PoliceFor,w.Data,w.Length,true);
             return true;
         }
         bool Coop16Arrested(int outcome){
             if(!coop29Away||outcome!=2)return false;
             var g=coop16Guests[coop16PoliceFor];
-            var w=Coop16Begin16(C16Arrest);new Coop29Arrest().Write(w);coop16.Send(coop16PoliceFor,w.Data,w.Length,true);
+            var w=Coop16Begin16(C16Arrest);new Coop29Arrest{bits=heat21Gave?1:0}.Write(w);coop16.Send(coop16PoliceFor,w.Data,w.Length,true);
             Coop16Taken(coop16PoliceFor);
-            street13Stars=g.stars=0;street13Heat=coop16Heat[coop16PoliceFor]=0;Street13PoliceClear();
+            Heat21Set(0);street13Stars=g.stars=0;street13Heat=coop16Heat[coop16PoliceFor]=0;Street13PoliceClear();
             return true;
         }
-        // Package 2 replaces this compatibility body.
-        partial void Coop29HearCrime(int from,in Coop29Crime crime){
-            var g=coop16Guests[crime.seat];
-            if(g.here&&g.heard)Coop16Raise(g.map,crime.weight,crime.least);
+        Coop29Heat Coop29HeatOf(in Coop29Record r){
+            var h=new Coop29Heat{
+                bits=(r.heat21Tracked&&!r.heat21Sighted?1:0)|(r.heat21LookTrue?2:0)|(r.heat21CarTrue?4:0)|(r.heat21Circle?8:0),
+                x=r.heat21CircleAt.x,y=r.heat21CircleAt.y,radius=(int)Heat21CircleRadius,
+                status=16|(r.heat21Tracked?1:0)|(r.street13Seen?2:0)|(r.street13Searching?4:0)|(r.heat21Give==2?8:0),
+                lastX=r.street13LastSeen.x,lastY=r.street13LastSeen.y
+            };
+            for(int i=0;i<2;i++){
+                var call=i==0?r.call0:r.call1;
+                if(!call.on)continue;
+                int clock=Mathf.RoundToInt(call.clock*10);
+                if(h.n++==0){h.id0=call.id&65535;h.clock0=clock;}else{h.id1=call.id&65535;h.clock1=clock;}
+            }
+            return h;
+        }
+        partial void Coop29HearHeat(in Coop29Heat h){
+            heat21Tracked=(h.status&1)!=0;heat21Sighted=(h.bits&1)==0;
+            heat21LookTrue=heat21LookKnown=(h.bits&2)!=0;heat21CarTrue=heat21CarKnown=(h.bits&4)!=0;
+            heat21Circle=(h.bits&8)!=0;heat21CircleAt=new Vector2(h.x,h.y);
+            street13Seen=(h.status&2)!=0;street13Searching=(h.status&4)!=0;
+            street13LastSeen=new Vector2(h.lastX,h.lastY);
+            if((h.status&8)!=0){
+                if(heat21Give!=2){heat21Give=2;heat21GiveClock=0;heat21Mash=0;}
+            }else if(heat21Give==2)heat21Give=0;
+            for(int i=0;i<2;i++){
+                heat21Calls[i]=default;
+                if(i>=h.n)continue;
+                int slot=Coop29FolkSlot(i==0?h.id0:h.id1);
+                if(slot<0)continue;
+                var f=folks[slot];
+                heat21Calls[i]=new Heat21Call{on=true,slot=slot,id=f.id,map=f.map,clock=(i==0?h.clock0:h.clock1)*.1f};
+            }
+        }
+        Coop29Say coop29Line;
+        double coop29LineUntil,coop29LineAt;
+        bool Coop29Speak(int speaker,int index,Vector2 at,string text,float seconds){
+            if(!coop16On||Coop16Now<coop29LineAt)return false;
+            coop29LineAt=Coop16Now+.5;
+            var say=new Coop29Say{speaker=speaker,index=index&65535,text=text,tenths=Mathf.RoundToInt(seconds*10)};
+            if(coop16Client){
+                if(coop29Keeper!=Coop16Me)return false;
+                var w=Coop16Begin16(C29Say);say.Write(w);Coop16Send(w);
+            }else Coop29ShareLine(say,at);
+            if(!coop16ServerOn&&(at-Coop29Home).sqrMagnitude<=40*40)Coop29ShowLine(say);
+            return true;
+        }
+        void Coop29ShareLine(in Coop29Say say,Vector2 at){
+            var w=Coop16Begin16(C29Say);say.Write(w);
+            for(int i=1;i<coop16Guests.Length;i++)
+                if(Coop29Present(i)&&(say.speaker!=1||Coop29Keeper(i)==255)&&(at-coop16Guests[i].map).sqrMagnitude<=40*40)
+                    coop16.Send(i,w.Data,w.Length,true);
+        }
+        partial void Coop29HearSay(int from,in Coop29Say say){
+            if(coop16Client){Coop29ShowLine(say);return;}
+            if(say.speaker!=1||!Coop16MayPassOn(from,Coop29Channel.News))return;
+            var w=Coop16Begin16(C29Say);say.Write(w);
+            for(int i=1;i<coop16Guests.Length;i++)if(i!=from&&Coop29Keeper(i)==from)coop16.Send(i,w.Data,w.Length,true);
+        }
+        void Coop29ShowLine(in Coop29Say say){coop29Line=say;coop29LineUntil=Coop16Now+say.tenths*.1;}
+        internal bool Coop29Bubble(out Vector3 head,out string words,out float fade){
+            head=default;words=coop29Line.text;fade=0;
+            if(!coop16On||words==null||mutedView22||Coop16Now>=coop29LineUntil)return false;
+            Vector2 at;
+            if(coop29Line.speaker==1){
+                int slot=Coop29FolkSlot(coop29Line.index);
+                if(slot<0||!Talk16ReadHead(slot,folks[slot].id,out head,out at))return false;
+            }else if(coop29Line.speaker==2){
+                var o=street13Officers[coop29Line.index];
+                if(o==null||!o.on||o.rag!=null||o.guns27Dead)return false;
+                at=o.map;head=o.rig.head.position+Vector3.up*.34f;
+            }else return false;
+            fade=Mathf.Clamp01((float)(coop29LineUntil-Coop16Now)*4);
+            return (at-player).sqrMagnitude<=40*40;
         }
     }
 }
