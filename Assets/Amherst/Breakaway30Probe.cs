@@ -213,6 +213,85 @@ namespace Amherst
             Collide16Line(broke30>had&&pace<13.9f&&pace>13.9f*.7f,"traffic car into a lamp",
                 $"broke={broke30>had} speed {13.9f*3.6f:F0}->{pace*3.6f:F0} km/h");
         }
+        // -breakaway30PairProbe with -coop16Host or -coop16Join: what the host breaks far from the guest is gone for the
+        // guest too, the lamp whose rounded position gives another key among them; the guest's own break reaches the host; and
+        // the host alone stands them up again.
+        static readonly Vector2 Pair30At=new Vector2(-613.655f,1871.259f),Pair30Home=new Vector2(420,1250);
+        List<Solid8Shape> Pair30Things(int most){
+            int n=solid8.Query(Pair30At,45,solid8Found);
+            var found=new List<Solid8Shape>();
+            for(int i=0;i<n;i++)if(solid8Found[i].give!=Give30None&&!solid8Found[i].dead)found.Add(solid8Found[i]);
+            found.Sort((a,b)=>(a.c-Pair30At).sqrMagnitude.CompareTo((b.c-Pair30At).sqrMagnitude));
+            if(found.Count>most)found.RemoveRange(most,found.Count-most);
+            return found;
+        }
+        IEnumerator Pair30Until(System.Func<bool> done,float seconds){
+            float end=Time.realtimeSinceStartup+seconds;
+            while(!done()&&Time.realtimeSinceStartup<end)yield return null;
+        }
+        bool Pair30Friend(out Vector2 at){
+            at=default;
+            for(int i=0;i<coop16Guests.Length;i++)if(Coop16Player(i,out var p,out _)){at=p;return true;}
+            return false;
+        }
+        IEnumerator Breakaway30Pair(){
+            bool host=Valley.Has("-coop16Host");
+            while(!ready)yield return null;
+            yield return null;
+            castHeld.Clear();castTaps.Clear();testThrottle=false;page=0;mute=true;collide16Fails=0;
+            yield return Pair30Until(()=>coop16On&&coop16Client!=host&&Pair30Friend(out _),200);
+            if(!coop16On||!Pair30Friend(out _)){Collide16Line(false,"pair","no friend joined");Debug.Log("AMHERST breakaway30 probe done, 1 failed");Application.Quit();yield break;}
+            yield return Collide16Settle(5);
+            if(host){
+                yield return Collide16Stage(Pair30At+new Vector2(0,-14),Vector2.up);
+                var things=Pair30Things(6);
+                foreach(var s in things)Break30(s.c,s.source,s,new Vector2(0,8),true);
+                Collide16Line(things.Count>=3&&gone30.Count==things.Count,"host breaks",$"{gone30.Count} of {things.Count}");
+                int had=gone30.Count;
+                yield return Pair30Until(()=>gone30.Count>had,150);
+                Collide16Line(gone30.Count==had+1,"the guest's break reaches the host",$"{had}->{gone30.Count}");
+                yield return Collide16Stage(Pair30Home,Vector2.up);
+                yield return Pair30Until(()=>Pair30Friend(out var p)&&(p-Pair30At).sqrMagnitude>500*500,120);
+                yield return Collide16Settle(3);
+                foreach(var g in gone30)g.away=Give30Hours;
+                yield return Pair30Until(()=>gone30.Count==0,40);
+                Collide16Line(gone30.Count==0,"host stands them up",$"left {gone30.Count}");
+                yield return Collide16Settle(20);
+            }else{
+                yield return Collide16Stage(Pair30Home,Vector2.up);
+                yield return Pair30Until(()=>gone30.Count>=3,200);
+                yield return Collide16Settle(2);
+                var keys=new HashSet<long>();foreach(var g in gone30)keys.Add(g.key);
+                Collide16Line(keys.Count>=3,"the guest hears of the breaks",keys.Count.ToString());
+                yield return Collide16Stage(Pair30At+new Vector2(0,-14),Vector2.up);
+                yield return Collide16Settle(3);
+                int standing=0,solid=0,lamps=0,edge=0;
+                foreach(var g in gone30){
+                    int n=solid8.Query(g.map,.5f,solid8Found);
+                    for(int i=0;i<n;i++)if(solid8Found[i].give!=Give30None&&!solid8Found[i].dead&&solid8Found[i].Key==g.key)solid++;
+                    var posts=town.Posts30At(g.cell);
+                    if(posts!=null)foreach(var p in posts)if(Key30(p.map,g.source)==g.key){
+                        lamps++;if(p.body)standing++;
+                        if(Key30(new Vector2(Mathf.Round(p.map.x*100)/100,Mathf.Round(p.map.y*100)/100),g.source)!=g.key)edge++;
+                    }
+                }
+                Collide16Line(solid==0&&standing==0,"gone for the guest who was far away",$"{gone30.Count} broken, {lamps} lamp posts among them ({edge} on a rounding edge), standing {standing}, solid {solid}");
+                Collide16Look(Pair30At,Vector2.up);
+                yield return Collide16Settle(1);
+                Collide16Shot("pair-guest");
+                yield return Collide16Settle(.5f);
+                ReleaseCamera();
+                var more=Pair30Things(1);
+                if(more.Count==1)Break30(more[0].c,more[0].source,more[0],new Vector2(0,8),true);
+                Collide16Line(more.Count==1,"the guest breaks one",more.Count.ToString());
+                yield return Collide16Settle(4);
+                yield return Collide16Stage(Pair30Home,Vector2.up);
+                yield return Pair30Until(()=>gone30.Count==0,150);
+                Collide16Line(gone30.Count==0,"they stand again for the guest",$"left {gone30.Count}");
+            }
+            Debug.Log($"AMHERST breakaway30 probe done, {collide16Fails} failed, {broke30} broken");
+            Application.Quit();
+        }
         IEnumerator Breakaway30Probe(){
             while(!ready)yield return null;
             yield return null;

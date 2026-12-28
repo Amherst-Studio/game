@@ -587,6 +587,7 @@ namespace Amherst
             if(!ready||solid8==null)return;
 #if AMHERST_TESTS
             if(!breakaway30Probed&&Valley.Has("-breakaway30Probe")){breakaway30Probed=true;StartCoroutine(Breakaway30Probe());}
+            if(!breakaway30Probed&&Valley.Has("-breakaway30PairProbe")){breakaway30Probed=true;StartCoroutine(Breakaway30Pair());}
 #endif
             float dt=Valley.Paused?0:Time.deltaTime;
             if(fountains30!=null)foreach(var f in fountains30){

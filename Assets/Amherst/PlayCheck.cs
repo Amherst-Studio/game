@@ -188,7 +188,7 @@ namespace Amherst
             "-lake27Probe",
             "-market15Probe",
             "-missions13Probe",
-            "-breakaway30Probe",
+            "-breakaway30Probe","-breakaway30PairProbe",
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
             "-police28Probe",
