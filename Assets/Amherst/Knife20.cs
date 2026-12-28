@@ -316,10 +316,10 @@ namespace Amherst
                 if(o==null||!o.on||o.rag!=null)continue;
                 var rel=o.map-player;
                 if(rel.sqrMagnitude>Knife20Reach*Knife20Reach||Vector2.Dot(rel.normalized,dir)<.15f)continue;
+                if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(o.map,town.WalkLift(o.map)+1.15f),0,5);
                 if(Fight30ReportOfficer(o,3,dir))return;
                 o.hits+=Knife20Strength;o.arrest=0;
                 Street13Thump(o.map);
-                if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(o.map,town.WalkLift(o.map)+1.15f),0,5);
                 if(Guns27HarmOfficer(o,Guns27Knife,true,new Vector3(dir.x,0,-dir.y)*3.8f))return;
                 Street13Floor(o,new Vector3(dir.x,0,-dir.y)*3.8f);
                 Street13Crime(Street13HeatOfficer+1f,3);
@@ -330,6 +330,7 @@ namespace Amherst
             if(idx>=0){
                 var f=folks[idx];
                 if(Factions28Blow(idx,Faction28Hit.Knife,dir))return;
+                if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(f.map,town.WalkLift(f.map)+1.15f),0,5);
                 if(Coop29Melee(f,3,dir))return;
                 int r=Street13Record(idx,f);
                 if(r>=0){
@@ -338,7 +339,6 @@ namespace Amherst
                     p.hits+=Knife20Strength;
                     street13Counted[idx]=f.id;
                     Street13Thump(f.map);
-                    if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(f.map,town.WalkLift(f.map)+1.15f),0,5);
                     var push=new Vector3(dir.x,0,-dir.y)*3.8f*(coop16PoliceFor>0?1:Skills16.PunchBoost)+Vector3.up*.85f;
                     if(Guns27Harm(idx,Guns27Knife,true,push))return;
                     f.pinned=false;

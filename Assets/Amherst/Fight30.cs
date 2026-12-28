@@ -227,19 +227,19 @@ namespace Amherst
             if(fight30Slot<0){
                 var o=fight30Officer;
                 if(o==null||!o.on||o.rag!=r||o.guns27Dead)return;
-                if(Fight30ReportOfficer(o,Fight30Kick,Direction(bodyAngle)))return;
                 Fight30Jolt(r,fight30Bone,down);
-                o.arrest=0;o.down=0;
                 Rag10Thump(fight30Point,5);
+                if(Fight30ReportOfficer(o,Fight30Kick,Direction(bodyAngle)))return;
+                o.arrest=0;o.down=0;
                 TalkDeed22(TalkWord22.punched);
                 if(!Fight30HarmOfficer(o,Fight30StompHarm,Vector3.down*3))Street13Crime(Street13HeatOfficer,2);
                 return;
             }
             var f=folks[fight30Slot];
             if(!f.alive||f.id!=fight30Id||f.rag!=r)return;
-            if(Coop29Melee(f,Fight30Kick,Direction(bodyAngle)))return;
             Fight30Jolt(r,fight30Bone,down);
             Fight30Jolt(r,3,Vector3.up*5);
+            if(Coop29Melee(f,Fight30Kick,Direction(bodyAngle)))return;      // with its own thump
             Rag10Thump(fight30Point,5);
             TalkDeed22(TalkWord22.punched);
             street13Counted[fight30Slot]=f.id;
