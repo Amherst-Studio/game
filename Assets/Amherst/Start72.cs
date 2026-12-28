@@ -52,7 +52,7 @@ namespace Amherst {
         bool use72,active72,bus72,joining72,skipZoom72,passed72,timedOut72;
         UIDocument cover72;
         VisualElement curtain72,waitRing72;
-        float black72,poseTime72,fade72,zoom72;
+        float black72,poseTime72,plantTime72,fade72,zoom72;
         int renders72,stage72;
         double deadline72;
         Wait72 missing72;
@@ -131,7 +131,7 @@ namespace Amherst {
             renders72=stage72=0;
             sampled72=false;
             seen72.Clear();textures72.Clear();
-            deadline72=Time.realtimeSinceStartupAsDouble+25;
+            deadline72=Time.realtimeSinceStartupAsDouble+25;plantTime72=0;
             if(bus)return;
             if(!intro30Blocked){Actions.Intro30Gameplay(false);intro30Blocked=true;}
             if(!joining&&page==Coop16PageId)Coop16ClosePage(0);
@@ -186,6 +186,8 @@ namespace Amherst {
             if((wait&(Wait72.People|Wait72.Cars|Wait72.Join|Wait72.CellsAndGround))!=0)poseTime72=0;
             else poseTime72+=Mathf.Min(dt,.066f);
             if(poseTime72<1)wait|=Wait72.Poses;
+            // A patch the ground refuses is never made. From 180 m up nobody misses it, so plants alone hold the start 2 s at most.
+            if(wait==Wait72.Plants&&(plantTime72+=dt)>2)wait=0;
             if(wait!=0)renders72=0;
             if(renders72<8)wait|=Wait72.Lighting;
             return wait;
