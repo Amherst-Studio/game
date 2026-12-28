@@ -11,6 +11,7 @@ namespace Amherst
         internal bool Shops15PhoneUp=>up14;
         internal bool Shops15Aboard=>aboard14;
         internal bool Shops15Walking=>walking;
+        internal bool Shops15Touring=>touring;
         internal bool Shops15Clean=>cleanFrame;
         internal bool Shops15Inspecting=>inspecting;
         internal bool Shops15PhoneOver=>Over14();
@@ -622,7 +623,7 @@ namespace Amherst
                 else if(k==Shops15Places.Home)home++;
                 else if(k==Shops15Places.Bank)bank++;
             }
-            bool places=Shops15Places.Shops15PriceOk()&&food==8&&look==3&&garage==3&&home==4&&bank==6;
+            bool places=Shops15Places.Shops15PriceOk()&&food==8&&look==3&&garage==4&&home==4&&bank==6;
             Line(places,"places",food,bank);
             bool doors=true;
             for(int i=0;i<Shops15Places.All.Length;i++)

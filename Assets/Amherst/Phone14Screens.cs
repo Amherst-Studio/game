@@ -12,8 +12,8 @@ namespace Amherst
         const float SheetWide14=PhoneWide14-2*Rim14,SheetHigh14=PhoneHigh14-2*Rim14;
         static readonly Color Ground14=new Color(.045f,.055f,.075f),Card14=new Color(.115f,.135f,.17f),Lit14=new Color(.20f,.235f,.29f),
             White14=new Color(.965f,.97f,.98f),Dim14=new Color(.62f,.67f,.74f),Green14=new Color(.20f,.74f,.42f),Red14=new Color(.90f,.27f,.25f),Blue14=new Color(.25f,.52f,.93f);
-        static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market","Travelers"};
-        static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f),new Color(.10f,.53f,.52f)};
+        static readonly string[] AppName14={"Contacts","Messages","Map","Camera","Vehicles","Settings","Market","Travelers","Quad"};
+        static readonly Color[] AppColor14={new Color(.20f,.66f,.42f),new Color(.24f,.50f,.92f),new Color(.93f,.60f,.17f),new Color(.40f,.43f,.50f),new Color(.62f,.17f,.24f),new Color(.36f,.40f,.62f),new Color(.18f,.42f,.34f),new Color(.10f,.53f,.52f),new Color(.42f,.22f,.64f)};
         static readonly string[] RingName14={"Lantern","Two notes","Creek"};
         Rect glass14;
         double hudCost14;long hudHeap14;int hudRuns14;
@@ -25,8 +25,8 @@ namespace Amherst
             if(!live14)return;
             long began=System.Diagnostics.Stopwatch.GetTimestamp(),bytes=testing?GC.GetAllocatedBytesForCurrentThread():0;
             SeatHud14();
-            Market15BannerTick();
-            if(lift14<=0){Banner14();Market15DrawBanner();}
+            Market15BannerTick();FeedBannerTick21();
+            if(lift14<=0){Banner14();Market15DrawBanner();FeedDrawBanner21();}
             else if(i5bApp!=null)i4Layer.Block(i5bDisplay.x/scale,i5bDisplay.y/scale,i5bDisplay.width/scale,i5bDisplay.height/scale,0,Color.white,i5bTexture);
             if(testing){hudHeap14=i5bBytes+GC.GetAllocatedBytesForCurrentThread()-bytes;hudRuns14++;}
             hudCost14=i5bTime+(System.Diagnostics.Stopwatch.GetTimestamp()-began)*1000.0/System.Diagnostics.Stopwatch.Frequency;
@@ -50,6 +50,7 @@ namespace Amherst
                     case Screen14.Settings:Settings14();break;
                     case Screen14.Vehicles:Vehicles14();break;
                     case Screen14.Market:Market15Draw();break;
+                    case Screen14.Feed:FeedDraw21();break;
                 }
             }
             i5bSheet.End();
@@ -132,11 +133,12 @@ namespace Amherst
                 var A=Phone14ComputeAppLayout(i);
                 Block14(A.focus.x,A.focus.y,A.focus.width,A.focus.height,19,f==i?new Color(1,1,1,.92f):Color.clear,null,2.4f);
                 Block14(A.tile.x,A.tile.y,A.tile.width,A.tile.height,14.5f,AppColor14[i],Icons14.Shade);
-                var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:i==6?Icons14.Market:Icons14.Wheel;
+                var icon=i==0?Icons14.Call:i==1?Icons14.Chat:i==2?Icons14.Pin:i==3?Icons14.Camera:i==4?Icons14.Car:i==5?Icons14.Gear:i==6?Icons14.Market:i==7?Icons14.Wheel:Icons14.Quad;
                 Mark14(icon,A.icon.x,A.icon.y,A.icon.width,Color.white);
                 Word14(AppName14[i],A.label.x,A.label.y,A.label.width,A.label.height,10.5f,White14,false,TextAnchor.MiddleCenter);
                 int fresh=i==1?Unread14(-1):0;
                 if(fresh>0){Block14(A.badge.x,A.badge.y,A.badge.width,A.badge.height,9,Red14);Word14(Digit14(fresh),A.badge.x,A.badge.y,A.badge.width,A.badge.height,10.5f,White14,true,TextAnchor.MiddleCenter);}
+                else if(i==8&&FeedUnread21()>0)Block14(A.badge.x+2,A.badge.y+2,12,12,6,Red14);
                 Touch14(i,A.touch.x,A.touch.y,A.touch.width,A.touch.height);
             }
         }

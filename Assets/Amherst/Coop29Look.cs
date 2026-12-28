@@ -18,10 +18,16 @@ namespace Amherst
             Shops15Host.Coop29ReadStyle(traveler,out int outfit,out int paint);
             ref var prev=ref coop29Looks[seat];
             uint dents=coop29Dents[touring?1:0];
-            if(Coop29LookOf(seat,out int now)&&now==outfit&&prev.dents==dents&&
+            // Look's two spare bytes carry independent signed centimetres: the parked
+            // personal car and the street car currently driven can both be visible.
+            int own=0;
+            if(Upgrades20.On&&upgrades20Book!=null)foreach(var c in upgrades20Book.cars)
+                if(c.own==(touring?0:1)){own=Mathf.RoundToInt(Upgrades20.Lift(c)*100)&255;break;}
+            int taken=Taken18?Mathf.RoundToInt(Upgrades20Lift*100)&255:0;
+            if(prev.spare0==own&&prev.spare1==taken&&Coop29LookOf(seat,out int now)&&now==outfit&&prev.dents==dents&&
                 (prev.paint|prev.finish<<8|prev.glass<<16|prev.wheels<<24)==paint)return;
             prev=new Coop29Look{seat=seat,hair=outfit&63,coat=outfit>>6&63,trousers=outfit>>12&63,band=outfit>>18&63,
-                pin=outfit>>24&255,paint=paint&255,finish=paint>>8&255,glass=paint>>16&255,wheels=paint>>24&255,dents=dents};
+                pin=outfit>>24&255,paint=paint&255,finish=paint>>8&255,glass=paint>>16&255,wheels=paint>>24&255,spare0=own,spare1=taken,dents=dents};
             coop29Dressed[seat]=true;Coop29SendLook(prev);
         }
         void Coop29SendLook(Coop29Look l,int to=-1){
@@ -33,12 +39,14 @@ namespace Amherst
         partial void Coop29HearLook(int from,in Coop29Look look){
             int id=look.seat;if(id==Coop16Me||!Coop29PlayerSeat(id))return;
             var old=coop29Looks[id];var g=coop16Guests[id];
+            g.lift=Mathf.Clamp((sbyte)look.spare0,-5,8)*.01f;
+            g.takenLift=Mathf.Clamp((sbyte)look.spare1,-5,8)*.01f;
             if(old.paint!=look.paint||old.finish!=look.finish||old.glass!=look.glass||old.wheels!=look.wheels||old.dents!=look.dents)
                 g.shellFinish=-1;
             if(old.hair!=look.hair||old.coat!=look.coat||old.trousers!=look.trousers||old.pin!=look.pin||old.band!=look.band)
                 g.coop29Style=false;
             coop29Looks[id]=look;coop29Dressed[id]=true;
-            if(Coop29Host)Coop29SendLook(look);
+            if(coop16On&&Coop29Host)Coop29SendLook(look);
         }
         void Coop29ReleaseShell(Coop16Guest g){
             foreach(var m in g.coop29Meshes)if(m)Destroy(m);
@@ -59,7 +67,7 @@ namespace Amherst
             }
         }
         void Coop29FinishCar(Coop16Guest g,Transform model,bool coupeNow){
-            var look=coop29Looks[g.coop29Id];
+            var look=coop29Dressed[g.coop29Id]?coop29Looks[g.coop29Id]:default;
             if(look.paint>0){
                 g.coat.SetColor("_BaseColor",Shops15Places.Paint[look.paint-1]);
                 g.coat.SetFloat("_Smoothness",look.finish==0?.3f:.5f);

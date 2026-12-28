@@ -134,7 +134,11 @@
         {"name":"IndicateLeft","type":"Button","id":"fc759ef2-0cba-4d45-b937-bd81da9a9565","expectedControlType":"Button"},
         {"name":"IndicateRight","type":"Button","id":"ea0d78b0-e396-4b32-8961-cee8147985c7","expectedControlType":"Button"},
         {"name":"DriveTalk","type":"Button","id":"6b8debbe-ba56-43da-8adc-b4c4ea3c5127","expectedControlType":"Button"},
-        {"name":"Tune","type":"Button","id":"aaa1df12-a4ca-41f1-8fd5-7294e3514134","expectedControlType":"Button"}
+        {"name":"Tune","type":"Button","id":"aaa1df12-a4ca-41f1-8fd5-7294e3514134","expectedControlType":"Button"},
+        {"name":"ShiftUp","type":"Button","id":"5a1c2f0e-6b7d-4c1a-9f3e-8d2b4a6c1e01","expectedControlType":"Button"},
+        {"name":"ShiftDown","type":"Button","id":"5a1c2f0e-6b7d-4c1a-9f3e-8d2b4a6c1e02","expectedControlType":"Button"},
+        {"name":"PadShiftUp","type":"Button","id":"5a1c2f0e-6b7d-4c1a-9f3e-8d2b4a6c1e03","expectedControlType":"Button"},
+        {"name":"PadShiftDown","type":"Button","id":"5a1c2f0e-6b7d-4c1a-9f3e-8d2b4a6c1e04","expectedControlType":"Button"}
       ],
       "bindings": [
         {"name":"H","id":"1d1a0c14-bd3d-4052-be63-5f2b8cf67f69","path":"<Keyboard>/h","groups":"KeyboardMouse","action":"Home"},
@@ -160,7 +164,11 @@
         {"name":"","id":"eedd8657-7548-4e40-b794-eac088e8f80d","path":"<Gamepad>/dpad/left","groups":"Gamepad","action":"IndicateLeft"},
         {"name":"","id":"9dcfca82-1419-4b6c-8b93-ee87456665a2","path":"<Gamepad>/dpad/right","groups":"Gamepad","action":"IndicateRight"},
         {"name":"","id":"6bbd14a0-903b-40f2-861a-f5acd760cbc1","path":"<Gamepad>/dpad/down","groups":"Gamepad","action":"DriveTalk"},
-        {"name":"","id":"f94d790e-ec27-46b7-a0a5-0b8b5641423c","path":"<Gamepad>/rightShoulder","groups":"Gamepad","action":"Tune"}
+        {"name":"","id":"f94d790e-ec27-46b7-a0a5-0b8b5641423c","path":"<Gamepad>/rightShoulder","groups":"Gamepad","action":"Tune"},
+        {"name":"","id":"5a1c2f0e-6b7d-4c1a-9f3e-8d2b4a6c1f01","path":"<Keyboard>/leftShift","groups":"KeyboardMouse","action":"ShiftUp"},
+        {"name":"","id":"5a1c2f0e-6b7d-4c1a-9f3e-8d2b4a6c1f02","path":"<Keyboard>/leftCtrl","groups":"KeyboardMouse","action":"ShiftDown"},
+        {"name":"","id":"5a1c2f0e-6b7d-4c1a-9f3e-8d2b4a6c1f03","path":"<Gamepad>/rightShoulder","groups":"Gamepad","action":"PadShiftUp"},
+        {"name":"","id":"5a1c2f0e-6b7d-4c1a-9f3e-8d2b4a6c1f04","path":"<Gamepad>/leftShoulder","groups":"Gamepad","action":"PadShiftDown"}
       ]
     },
     { "name": "Motorcycle", "id": "44421178-aee4-4f26-835a-836a9b59693b",

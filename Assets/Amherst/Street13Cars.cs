@@ -135,7 +135,7 @@ namespace Amherst
             // Stepped out of a taken car (the stock F key did it).
             if(street13Other&&walking&&!boltwoodParked)Street13Leave(parked,parkedHeading,parkFloor);
             street13Look-=dt;
-            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&!Lake27Door()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
+            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&!Lake27Door()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Manual20Near(Street13Nearby());}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
             if(!Coop16Riding&&Feet13&&rooms19Room==null&&!TriumphDoor()&&!Lake27Door()&&street13WasWalking&&Tap(Key.F)&&!Board18Busy&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
         }
@@ -150,7 +150,7 @@ namespace Amherst
             var pose=Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
             var motion=Tune18Motion(dt);street13Drawn=car.position;street13Lift=motion.lift;
             Neighborhood.Motion18Give(in pose,in motion);
-            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking||footDrive21>0,pose=pose});
+            town.passing.Add(new Neighborhood.PassingCar{type=street13Type,paint=street13Paint,travel=street13Travel,braking=braking||footDrive21>0,pose=pose,lift=Upgrades20Body});
         }
         bool Street13Take(){
             var found=Street13Nearby();
@@ -201,6 +201,7 @@ namespace Amherst
             walking=onFootView=cruise=hood=false;
             player=lastPose=at;floor=deck;heading=bodyAngle=yaw=facing;speed=gaze=pitch=0;
             street13Other=true;street13Type=type;street13Paint=paint;street13Travel=0;
+            Upgrades20Entered(at,type,paint);
             Street13BoxFit();
             Navigate(target);
             Street13Watch();
@@ -212,11 +213,15 @@ namespace Amherst
                 pose=Matrix4x4.TRS(data.spans.Position(at,deck,.012f),data.spans.Rotation(at,facing,deck),Vector3.one)};
             if(coop16On)Coop29ReturnCar(at,facing,Coop29Paint(slot.type,slot.paint),slot.pose.m13-data.Height(at));
             else{
-                if(street13Left.Count>=12){Street13Unlist(street13Left[0].map);street13Left.RemoveAt(0);}
+                if(street13Left.Count>=12){
+                    int oldest=0;while(oldest<street13Left.Count&&Upgrades20Keeps(street13Left[oldest].map))oldest++;
+                    if(oldest<street13Left.Count){Street13Unlist(street13Left[oldest].map);street13Left.RemoveAt(oldest);}
+                }
                 street13Left.Add(slot);Coop29List(slot);
             }
             parked=street13OwnMap;parkedHeading=street13OwnHeading;parkFloor=street13OwnDeck;
             street13Other=false;
+            Upgrades20Left(at,facing);
             Street13Show();
             Street13BoxRestore();
         }
@@ -258,6 +263,7 @@ namespace Amherst
             walking=true;speed=0;
             parked=own;parkedHeading=store.GetFloat("street13.ownh",parkedHeading);
             parkFloor=data.spans.Enter(own,Direction(parkedHeading));
+            Upgrades20Aside();
             Pose(1);
             street13WasWalking=true;
         }

@@ -39,7 +39,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Probe("-hoops21Probe"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Probe("-switch30Probe")||Valley.Has("-moveProbe")||Valley.Has("-pieces33Probe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-arms30Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-height27Probe")||Valley.Has("-lake27Probe")||Valley.Probe("-hoops21Probe"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -319,6 +319,8 @@ namespace Amherst
                 m10InJump=Tap(Key.Space);
                 m10InDrop=Tap(Key.S)||Tap(Key.DownArrow);
             }
+            // Before the step: the bin is gone before it can be run into or vaulted (Street20Things.cs).
+            if(m10State==M10.Ground&&(m10InRun||m10InJog)&&m10InDir!=default)Street20Kick(m10InDir,m10Y);
             Move10Sim(dt);
         }
         readonly Stopwatch m10Watch=new Stopwatch();

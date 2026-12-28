@@ -9,6 +9,7 @@ namespace Amherst
     {
         Coop29Pose coop29ProbePose;
         bool coop29VerifyRejoin;
+        static readonly int Coop29TestBuild=Coop29Pack(new Car20{engine=2,turbo=1,brakes=1,tires=2,box=1,manual=1,weight=1,height=2,stiff=1});
         void Coop29CheckReplay(){
             if(!coop29VerifyRejoin)return;
             coop29VerifyRejoin=false;
@@ -26,7 +27,7 @@ namespace Amherst
             if(Coop29Host){
                 var spot=leader==0?player:coop16Guests[leader].map;
                 Coop29ThingAdd(7,spot,0,0,913);
-                Coop29ThingAdd(1,spot+new Vector2(2,0),.012f,.6f,Coop29Paint(1,3));
+                Coop29ThingAdd(1,spot+new Vector2(2,0),.012f,.6f,Coop29Paint(1,3),Coop29TestBuild);
             }
             yield return Coop16Until(()=>Coop29Fixture(7)>=0&&Coop29Fixture(1)>=0,12);
             Coop16Check(coop16Waited,"loot and left car replicated");
@@ -61,6 +62,9 @@ namespace Amherst
                     Coop29Claim(new Street13Find{kind=2},at,t.yaw,1,3);
                     yield return Coop16Until(()=>street13Other,15);
                     Coop16Check(street13Other,"left car entered on grant");
+                    Coop16Check(upgrades20Taken!=null&&Coop29Pack(upgrades20Taken)==Coop29TestBuild&&
+                        !Upgrades20Cars.Contains(upgrades20Taken)&&Mathf.Abs(Upgrades20Lift-.08f)<.001f,
+                        "borrowed build fitted without adding a purchase");
                 }
             }
             yield return Coop16Stage(5);
@@ -72,6 +76,7 @@ namespace Amherst
                 for(int i=0;i<coop29SolidCount;i++)if(coop29Solids[i].seat==leader&&
                     (coop29Solids[i].map-g.map).sqrMagnitude<1)solid=true;
                 Coop16Check((g.flags&F16Other)!=0&&solid,"taken car has a box");
+                Coop16Check(Mathf.Abs(g.takenLift-.08f)<.001f,"driver's raised suspension received");
                 Coop16Check(Coop29LookOf(leader,out _),"received driver's look");
             }
             yield return Coop16Stage(6);
@@ -208,7 +213,7 @@ namespace Amherst
             yield return Coop16Stage(54);
         }
         int Coop29Fixture(int kind){
-            for(int i=0;i<coop29Count;i++)if(coop29Things[i].kind==kind&&coop29Things[i].data==(kind==7?913:Coop29Paint(1,3)))return i;
+            for(int i=0;i<coop29Count;i++)if(coop29Things[i].kind==kind&&(kind!=1||coop29Things[i].build==Coop29TestBuild)&&coop29Things[i].data==(kind==7?913:Coop29Paint(1,3)))return i;
             return -1;
         }
     }

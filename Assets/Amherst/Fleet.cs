@@ -205,7 +205,7 @@ namespace Amherst {
                 near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
-            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0){
+            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0){
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
@@ -226,6 +226,8 @@ namespace Amherst {
                 Motion18 now=default,past=default;                     // steering and lean (Motion18.cs)
                 if(moving){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now);q.moving=true;}
                 Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
+                // A parked car with changed springs: the body stands higher or lower, the wheels stay on the road.
+                if(lift!=0){var raise=Matrix4x4.Translate(Vector3.up*lift);body=raise*body;bodyWas=raise*bodyWas;}
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
                 bool pieces=lod==0&&dent==null&&Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
                 if(pieces)opened18.Add((id,finish,state,body));
@@ -331,6 +333,7 @@ namespace Amherst {
             public float travel;
             public Mesh dent;
             public byte flat;             // slashed tires: bit 0 front left, 1 front right, 2 and 3 behind (Knife20.cs)
+            public float lift;            // unpowered: body higher than as built, m (Upgrades20.cs)
         }
         internal readonly List<PassingCar> passing=new List<PassingCar>(6);
         StreetFleet fleet;

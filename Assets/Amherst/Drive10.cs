@@ -47,7 +47,7 @@ namespace Amherst
         float Drive10Lock(float v){
             var row=tune18;float bend;
             if(row.Rally)bend=wheelbase*row.SteerGain/(v*v+row.SteerSoft);
-            else bend=wheelbase*9.81f*row.GripY[0]*Drive10Pressed(v)*Mathf.Lerp(1,Drive10WetGrip,drive10Wetness)/Mathf.Max(1,v*v);
+            else bend=wheelbase*9.81f*row.GripY[0]*Upgrades20Grip(drive10Wheels[0].surface)*Drive10Pressed(v)*Mathf.Lerp(1,Drive10WetGrip,drive10Wetness)/Mathf.Max(1,v*v);
             return Mathf.Clamp(Mathf.Atan(bend)*Mathf.Rad2Deg+row.SteerExtra,row.SteerMin,row.SteerMax);
         }
         // Nobody turns the wheels further than the tyres can follow: at most Drive10Bite of their best slip angle, seen
@@ -169,6 +169,7 @@ namespace Amherst
                     else if(!opposite&&Mathf.Abs(u)>1)demand=0;   // only the rears lock
                 }
                 HeldDrive21(ref drive,ref demand);
+                if(burnout20Mode!=0)Burnout20Wheel(i,radius,u,w.omega,ref drive,ref demand);
                 float inertia=.5f*tire.mass*radius*radius+row.AxleInertia[i>>1];
                 w.drive=drive;w.demand=demand;w.grounded=grounded;
                 if(!grounded){
@@ -193,10 +194,11 @@ namespace Amherst
                 w.surface=Drive10Under(contact);
                 Drive10Grip(w.surface,drive10Wetness,out float grip,out float peak,out float shape,out float rolling);
                 TyreDrive21(i,in w,ref grip,ref peak,ref shape,ref rolling,out float plough,out bool knob,out float tail);
+                grip*=Upgrades20Grip(w.surface);             // the tyres bought in the shop
                 float loaded=grip*Mathf.Clamp(1-row.LoadFall*(w.load/row.LoadRef[i>>1]-1),.75f,1.15f);
                 var patch=new Drive10Patch{
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,
-                    muX=loaded*row.GripX,muY=loaded*row.GripY[i>>1]*kicked*pressed,
+                    muX=loaded*row.GripX*Upgrades20Bite,muY=loaded*row.GripY[i>>1]*kicked*pressed,
                     peakX=row.PeakX*peak,peakY=row.PeakY*peak,shape=shape,knob=knob,tail=tail};
                 float allowed=(Mathf.Abs(turn)>.5f&&gas>0?row.Traction[1]:row.Traction[0])*peak;
                 bool locking=handbrake&&row.Hand[i>>1]>0;
@@ -210,7 +212,7 @@ namespace Amherst
                     sumX+=fx;sumY+=fy;
                     float engine=w.drive;
                     // Traction control: ease off a spinning wheel.
-                    if(engine!=0&&!handbrake&&row.TractionControl){
+                    if(engine!=0&&!handbrake&&row.TractionControl&&burnout20Mode==0){
                         float spin=w.slip.x*Mathf.Sign(engine);
                         if(spin>allowed)engine*=Mathf.Clamp01(1-(spin-allowed)/.12f);
                     }
@@ -230,16 +232,19 @@ namespace Amherst
                 w.slideSpeed=Mathf.Sqrt(slip*slip+patch.vy*patch.vy);
                 w.power=Mathf.Sqrt(w.fx*w.fx+w.fy*w.fy)*w.slideSpeed;
                 float resist=rolling*w.load*Mathf.Clamp(patch.vx,-1,1);
+                float along=w.fx-resist,across=w.fy;
+                if(burnout20Mode!=0)Burnout20Force(i,turn,ref along,ref across);
 #if AMHERST_TESTS
-                Dirt29.Wheel(velocity,forward,right,w.fx,w.fy,resist);
+                Dirt29.Wheel(velocity,forward,right,along,across,0);
 #endif
-                chassis.AddForceAtPosition(forward*(w.fx-resist),contact+up*Drive10LongHeight);
-                chassis.AddForceAtPosition(right*w.fy,contact+up*sideHeight);
+                chassis.AddForceAtPosition(forward*along,contact+up*Drive10LongHeight);
+                chassis.AddForceAtPosition(right*across,contact+up*sideHeight);
                 if(plough>0)PloughDrive21(plough,in w,radius,forward,right,contact,row.LatHeight);
                 if(hit.collider.attachedRigidbody!=null&&!hit.collider.attachedRigidbody.isKinematic)
-                    hit.collider.attachedRigidbody.AddForceAtPosition(-(forward*w.fx+right*w.fy),contact);
+                    hit.collider.attachedRigidbody.AddForceAtPosition(-(forward*along+right*across),contact);
             }
             drive10Fresh=false;
+            if(burnout20Mode!=0)Burnout20Body(turn,u);
             ContactsDrive21();
             // The wheels turn as this model says: no torque inside the collider.
             for(int i=0;i<4;i++){

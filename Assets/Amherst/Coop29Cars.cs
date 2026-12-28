@@ -110,13 +110,13 @@ namespace Amherst
             for(int id=0;id<coop16Guests.Length;id++){
                 var g=coop16Guests[id];if(id==Coop16Me||!g.here||!g.heard)continue;
                 if((g.flags&F16Parked)!=0)
-                    Coop29Box(data.World(g.parkedMap,-.012f),data.Orientation(g.parkedMap,g.parkedHeading),-1,id);
+                    Coop29Box(data.World(g.parkedMap,g.lift-.012f),data.Orientation(g.parkedMap,g.parkedHeading),-1,id);
                 if((g.flags&(F16Walking|F16Riding))!=0&&!Coop29Phone(g)||g.pose.pose==Lake27BoatPose)continue;
                 if(!g.track.Sample(Coop16Now,out var at,out float yaw))continue;
                 Coop29Box(at,Quaternion.Euler(g.pitch,yaw*Mathf.Rad2Deg,g.roll),
                     (g.flags&F16Other)!=0||Coop29Phone(g)?g.type:-1,id,g.speed,(g.flags&F16Triumph)!=0);
             }
-            foreach(var slot in street13Left)Coop29Box(slot.pose.GetPosition(),slot.pose.rotation,slot.type,-1);
+            foreach(var slot in street13Left)Coop29Box(slot.pose.GetPosition()+Vector3.up*Upgrades20Parked(in slot),slot.pose.rotation,slot.type,-1);
             if(coop16Client)for(int i=0;i<coop16CarCount;i++){
                 var c=coop16Cars[i];if((c.flags&2)!=0)Coop29Box(c.at,c.turn,c.type,-1);
             }

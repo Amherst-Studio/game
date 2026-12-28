@@ -52,7 +52,12 @@ namespace Amherst
         public Vector2Int cell;
         public int element=int.MinValue;   // element id, or Kind for a street prop, or species for a tree
         public Matrix4x4 pose;
-        public long Key=>((long)Mathf.RoundToInt(c.x*10)<<32)^(uint)Mathf.RoundToInt(c.y*10)^((long)source<<56);
+        // Round to wire precision first, so a streamed-in prop and its replay use the same key.
+        public static long KeyAt(Vector2 at,int source){
+            int x=Mathf.RoundToInt(at.x*100),y=Mathf.RoundToInt(at.y*100);
+            return ((long)Mathf.RoundToInt(x*.1f)<<32)^(uint)Mathf.RoundToInt(y*.1f)^((long)source<<56);
+        }
+        public long Key=>KeyAt(c,(int)source);
         public float Reach=>circle?r:Mathf.Sqrt(hx*hx+hz*hz);
         // Signed distance from p to the surface, and the outward direction there.
         public float Distance(Vector2 p,out Vector2 n){
@@ -598,7 +603,7 @@ namespace Amherst
             if(s.source==Solid8Source.Prop){
                 var kerb=host.kerbside;
                 if(kerb==null)return false;
-                mesh=kerb.field.Near(s.element);material=kerb.field.material;
+                mesh=kerb.field.Near(s.element);material=kerb.field.Look(s.element);   // its own paint, loose as standing
                 Solid8Unprop(kerb,s.cell,new Vector2(s.pose.m03,-s.pose.m23));
                 return true;
             }
@@ -745,7 +750,7 @@ namespace Amherst
                     town.Lots10Solid(rest,key,next);town.Hoops21Poles(rest,key,next);town.Heist29Poles(rest,key,next);
                     solid8.Publish(key,next);
                     Load13.End(Load13.SolidCell,t);
-                    Solid8Built(at);
+                    Solid8Built(at,key);
                     return;
                 }
                 solid8.next=null;
@@ -769,9 +774,16 @@ namespace Amherst
             town.Solid8Gather(solid8,key,cell);
             cell.parts=town.Solid8Parts(key);
             Load13.End(Load13.SolidCell,t21);
-            Solid8Built(began);
+            Solid8Built(began,key);
         }
-        void Solid8Built(long began){
+        void Solid8Built(long began,Vector2Int key){
+            // A late join can receive the break before the kerb has been built.
+            // Wait for the real prop so it gets a loose body, just like a local hit.
+            if(coop16On)for(int i=0;i<coop29Count;i++){
+                ref var t=ref coop29Things[i];
+                if(t.kind==4&&t.data==(int)Solid8Source.Prop&&WorldData.Cell(Coop29At(t))==key)
+                    Coop29Broken(t,true);
+            }
             double ms=(Stopwatch.GetTimestamp()-began)*1000.0/Stopwatch.Frequency;
             solid8.worstBuild=Math.Max(solid8.worstBuild,ms);solid8.buildTotal+=ms;solid8.builds++;
         }
@@ -967,6 +979,7 @@ namespace Amherst
             for(int i=0;i<solid8ParkedCount&&n<solid8Close.Length;i++)
                 if((solid8Parked[i].c-p).sqrMagnitude<(4+reach)*(4+reach))solid8Close[n++]=solid8Parked[i];
             n=Factions28Shapes(p,reach,solid8Close,n);
+            Autumn21Solids(p,reach,solid8Close,ref n);   // farm stands, scarecrows, hay bales
             return n;
         }
         // The body radius a shape asks for, never more than the room the walker already has.
@@ -1038,7 +1051,7 @@ namespace Amherst
         }
 
         // ---------------------------------------------------------------- giving way
-        struct Solid8Loose{public Rigidbody body;public float age;}
+        struct Solid8Loose{public Rigidbody body;public float age;public bool bin;}
         readonly List<Solid8Loose> solid8Loose=new List<Solid8Loose>(32);
         Solid8Shape Coop29Breakable(Vector2 at,int source){
             if(solid8==null)return null;
@@ -1052,32 +1065,35 @@ namespace Amherst
         void Coop29Broken(in Coop29Item t,bool add){
             if(solid8==null)return;
             var at=Coop29At(t);
-            long key=((long)Mathf.RoundToInt(at.x*10)<<32)^(uint)Mathf.RoundToInt(at.y*10)^((long)t.data<<56);
+            long key=Solid8Shape.KeyAt(at,t.data);
             if(!add){if(!coop29PrivateBreaks.Contains(key))solid8.broken.Remove(key);return;}
             if(solid8.broken.Contains(key))return;
             var s=Coop29Breakable(at,t.data);
             if(s!=null){
+                if(t.lift>0&&!Street20IsBin(s.element))return;
                 var slot=s.slot>=0?solid8Pool[Solid8Kind(s)][s.slot]:null;
-                Coop29BreakShape(s,slot?.breakable,data.World(at,.45f),new Vector3(Mathf.Sin(t.yaw),0,Mathf.Cos(t.yaw))*180);
+                float impulse=t.lift>0?t.lift*Mathf.Clamp(s.strength*.03f,4,45):180;
+                Coop29BreakShape(s,slot?.breakable,new Vector3(Mathf.Sin(t.yaw),0,Mathf.Cos(t.yaw))*impulse);
                 return;
             }
-            solid8.broken.Add(key);
+            if(t.data!=(int)Solid8Source.Prop)solid8.broken.Add(key);
         }
         internal void Solid8Break(SolidBreakable b,Vector3 point,Vector3 impulse){
             var s=b.shape;
             if(coop16On){
                 if(coop16Client){
                     b.broken=false;
-                    Coop29Ask(Coop29Break,4,0,s.c,(int)s.source,null);
+                    int kind=s.source==Solid8Source.Prop&&Street20IsBin(s.element)?Street20BinReport:4;
+                    Coop29Ask(Coop29Break,kind,Mathf.RoundToInt(Mathf.Atan2(impulse.x,impulse.z)*10000)&65535,s.c,(int)s.source,null);
                     return;
                 }
                 Coop29ThingAdd(4,s.c,0,Mathf.Atan2(impulse.x,impulse.z),(int)s.source);
                 return;
             }
-            Coop29BreakShape(s,b,point,impulse);
+            Coop29BreakShape(s,b,impulse);
         }
-        void Coop29BreakShape(Solid8Shape s,SolidBreakable b,Vector3 point,Vector3 impulse){
-            if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return;
+        bool Coop29BreakShape(Solid8Shape s,SolidBreakable b,Vector3 impulse){
+            if(!town.Solid8Hide(s,out var mesh,out var material,out var crown,out var leaves,out var drawn,out var whole))return false;
             solid8.broken.Add(s.Key);
             solid8BrokenAt.Add(s.c);
             solid8.Kill(s);
@@ -1130,14 +1146,19 @@ namespace Amherst
             body.linearVelocity=push+Vector3.up*(1+push.magnitude*.15f);
             body.angularVelocity=Vector3.Cross(Vector3.up,push)*.35f+new Vector3(0,Valley.Hash01(s.c.x,s.c.y)*2-1,0);
             if(solid8Loose.Count>=24){Destroy(solid8Loose[0].body.gameObject);solid8Loose.RemoveAt(0);}
-            solid8Loose.Add(new Solid8Loose{body=body});
+            bool bin=s.source==Solid8Source.Prop&&Street20IsBin(s.element);
+            solid8Loose.Add(new Solid8Loose{body=body,bin=bin});
+            return true;
         }
         void Solid8Debris(){
             for(int i=0;i<solid8Loose.Count;i++){
                 var d=solid8Loose[i];
                 if(d.body==null||d.body.isKinematic)continue;
+                if(d.bin&&d.body.IsSleeping()){d.age=0;solid8Loose[i]=d;continue;}   // asleep, and can be hit again
                 if(!Valley.Paused)d.age+=Time.deltaTime;
-                if(d.age>9||d.body.position.y<data.Height(new Vector2(d.body.position.x,-d.body.position.z))-3)d.body.isKinematic=true;
+                bool fell=d.body.position.y<data.Height(new Vector2(d.body.position.x,-d.body.position.z))-3;
+                if(fell||d.age>9&&!d.bin)d.body.isKinematic=true;
+                else if(d.age>20)d.body.Sleep();         // a bin still rocking after this long
                 solid8Loose[i]=d;
             }
         }

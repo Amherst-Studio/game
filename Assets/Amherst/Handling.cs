@@ -66,7 +66,7 @@ namespace Amherst
             halfTrackRatio=.5f*(right.x-left.x)/wheelbase;
             rackDirection=rackAge=0;
             chassis.gameObject.SetActive(true);chassis.isKinematic=false;
-            chassis.position=BoltwoodPosition(player,floor,.018f);
+            chassis.position=BoltwoodPosition(player,floor,.018f+Mathf.Max(0,Upgrades20Lift));
             chassis.rotation=BoltwoodRotation(player,heading,floor);
             chassis.linearVelocity=chassis.rotation*Vector3.forward*speed;
             motoring=true;Physics.SyncTransforms();
@@ -249,7 +249,7 @@ namespace Amherst
         void P1Drive(float gas,float turn,bool handbrake,bool gasPulse,bool turnPulse,bool handTap){
             PedalsDrive21(ref gas);
             if(!motoring){
-                if(gas==0&&Mathf.Abs(speed)<.05f)return;
+                if(gas==0&&Mathf.Abs(speed)<.05f&&!Burnout20Wanted)return;
                 Engage();
             }
             p1Gas.Sample(gas,gasPulse);
@@ -262,6 +262,7 @@ namespace Amherst
                 float u=Vector3.Dot(velocity,rot*Vector3.forward),v=Mathf.Abs(u);
                 p1Along=u;
                 SteerRack(turn,v);
+                gas=Burnout20Gas(gas,u,handbrake);
                 bool opposite=gas*u<-.12f;
                 if(opposite)reverseDelay=.21f;
                 else reverseDelay=Mathf.Max(0,reverseDelay-Step);
@@ -282,6 +283,7 @@ namespace Amherst
                 // on loose ground, they have it like the others, or gas and a held key alone would swing the tail right out.
                 float calm=row.Stability>0?row.Stability:row.Rally?0:Mathf.Lerp(40,4,drive10Wheels[2].surface==Drive10Surface.Asphalt?(v-11)/6:1);
                 if(calm>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-calm)/6);
+                if(burnout20Mode==Burnout20Stand||burnout20Mode==Burnout20Slide){throttle=burnout20Go;braking=true;brake=0;}
                 // Leave the handbrake and final crawl/gear-change hold direct.
                 bool service=opposite&&!handbrake&&v>.65f;
                 SetServiceSteps(service&&!Drive10On);

@@ -85,6 +85,7 @@ namespace Amherst
             public Coop29Pose pose;public int ride,stompPhase=-1;public float stomp;
             public string name="";
             public int flags,person,finish,type,paint,loan=-1,seat=-1,race,gate,stars,raceDone;
+            public float lift,takenLift;public Motion18 motion;
             public Vector2 map,parkedMap;public float heading,parkedHeading,pitch,roll,speed,steer,pace,run,stride,lean,hit,ping;
             public double last;public int stamp,gen=-1;
             public double passedAt;public float moves=40,news=30,scenes=15,crowds=15;    // host: how much of theirs may still be passed on
@@ -106,7 +107,7 @@ namespace Amherst
             public int Bike29PoseFailures;
             public bool Bike29Rang;
             public Transform shell,bike;public bool shellCoupe;public int shellFinish=-1;public Material coat;
-            public Transform[] hubs;public float travel,idle,seatClock,hornClock,slashClock;
+            public Transform[] hubs,carriers;public Vector3[] hubHome;public float travel,idle,seatClock,hornClock,slashClock;
             public GUIContent label;
         }
         readonly Coop16Guest[] coop16Guests=new Coop16Guest[Net16Session.MaxPeers];
@@ -181,6 +182,10 @@ namespace Amherst
                 if(street13Other){flags|=F16Other;type=street13Type;paint=street13Paint;}
                 else if(missions13LoanActor>=0){flags|=F16Other;type=missions13LoanShape;paint=3;}
                 if(braking)flags|=F16Braking;
+                if(Burnout20Smoking){
+                    if(Burnout20Driven(2))flags|=F16Smoke1;
+                    if(Burnout20Driven(0))flags|=F16Smoke2;
+                }
                 if(Held(Key.E))flags|=F16Horn;
             }
             if(Move10Limp||street13Outcome!=0)flags|=F16Down;
@@ -194,10 +199,12 @@ namespace Amherst
             if(!Bike29Riding)type=Mathf.Clamp(type,0,Cars18.Loaded-1);
             paint=(paint%12+12)%12;     // what the reader allows
             if(Coop29Safe(Coop16Me))flags|=F16Safe;
-            if(!walking&&Drive10On){
+            if(!walking&&Drive10On&&!Burnout20Smoking){
                 for(int i=2;i<4;i++)if(drive10Wheels[i].grounded&&drive10Wheels[i].power>9000&&drive10Wetness<.5f)
-                    flags|=i==2?F16Smoke1:F16Smoke2;
+                    flags|=F16Smoke1;
             }
+            // At rest the sprung offset is visual only. Send the same body origin as at speed.
+            if(!motoring&&!walking&&!triumph&&!riding&&!phone&&!lake27Riding)at+=car.up*Upgrades20Lift;
             var own=street13Other?street13OwnMap:parked;
             var p=new Coop29Player{
                 seat=Coop16Me,stamp=Coop16Stamp,flags=flags,person=traveler,finish=enamel,type=type,paint=paint,
@@ -247,7 +254,7 @@ namespace Amherst
             }
             // Import a car the guest already had on joining. Later ownership
             // changes only on reliable grants, never from delayed movement.
-            if(!g.heard&&Coop29Host&&(flags&F16Other)!=0&&loan<0&&(p.ride&64)==0)
+            if(!g.heard&&Coop29Host&&coop29HeldCar[id]==0&&(flags&F16Other)!=0&&loan<0&&(p.ride&64)==0)
                 coop29HeldCar[id]=Coop29Paint(type,paint)+1;
             g.stamp=stamp;
             if(!g.here){g.here=true;if(!coop16Client)g.name=coop16.Peers[id].Name;}
@@ -316,17 +323,31 @@ namespace Amherst
             bool parked=!own&&(g.flags&F16Parked)!=0&&(g.parkedMap-player).sqrMagnitude<400*400;
             if((!foot&&!triumph&&!riding&&!own&&g.pose.pose!=Lake27BoatPose||phone)&&near){
                 g.travel+=g.speed*dt;
-                town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,
-                    pose=Matrix4x4.TRS(g.at,turn,Vector3.one)});
+                var pose=Matrix4x4.TRS(g.at,turn,Vector3.one);
+                // Their place already counts the height: the wheels go back down to the road.
+                if(!phone&&g.takenLift!=0){
+                    g.motion.lean=Lean20Shape(g.type);
+                    g.motion.Step(in pose,2.8f,dt);
+                    g.motion.lift=Vector4.one*-g.takenLift;
+                    Neighborhood.Motion18Give(in pose,in g.motion);
+                }
+                town.passing.Add(new Neighborhood.PassingCar{type=g.type,paint=11004+g.paint,travel=g.travel,braking=(g.flags&F16Braking)!=0,pose=pose});
             }
             bool shell=own&&near||parked;
             if(shell){
                 Coop16Shell(g);
-                if(parked)g.shell.SetPositionAndRotation(data.World(g.parkedMap,-.012f),data.Orientation(g.parkedMap,g.parkedHeading));
+                if(parked)g.shell.SetPositionAndRotation(data.World(g.parkedMap,g.lift-.012f),data.Orientation(g.parkedMap,g.parkedHeading));
                 else{
                     g.shell.SetPositionAndRotation(g.at,turn);
                     g.travel+=g.speed*dt;
-                    for(int i=0;i<4;i++)if(g.hubs[i])g.hubs[i].localRotation=Quaternion.Euler(0,i<2?g.steer*22:0,0)*Quaternion.Euler(g.travel/.359f*Mathf.Rad2Deg,0,0);
+                }
+                for(int i=0;i<4;i++){
+                    var hub=g.hubHome[i]-Vector3.up*g.lift;
+                    var steer=Quaternion.Euler(0,!parked&&i<2?g.steer*22:0,0);
+                    var rest=Quaternion.Euler(0,!g.shellCoupe&&i<2?30:0,0);
+                    var spin=parked?Quaternion.identity:Quaternion.Euler(g.travel/(g.shellCoupe?.359f:.3837f)*Mathf.Rad2Deg,0,0);
+                    if(g.hubs[i])g.hubs[i].SetLocalPositionAndRotation(hub,steer*spin*rest);
+                    if(g.carriers[i])g.carriers[i].SetLocalPositionAndRotation(hub,steer*rest);
                 }
             }
             if(g.shell&&g.shell.gameObject.activeSelf!=shell)g.shell.gameObject.SetActive(shell);
@@ -364,9 +385,13 @@ namespace Amherst
                 for(int i=0;i<set.Length;i++)if(set[i]==mine){set[i]=g.coat;changed=true;}
                 if(changed)r.sharedMaterials=set;
             }
-            g.hubs=new Transform[4];
-            foreach(var t in model.GetComponentsInChildren<Transform>(true))
-                for(int i=0;i<4;i++)if(t.name=="Hub "+i)g.hubs[i]=t;
+            // The source model may be on compressed springs or a different ride height.
+            g.hubs=new Transform[4];g.carriers=new Transform[4];g.hubHome=new Vector3[4];
+            for(int i=0;i<4;i++){
+                g.hubs[i]=model.Find((coupeNow?"Hub ":"Wheel ")+i);
+                g.carriers[i]=model.Find((coupeNow?"Touring carrier ":"GT caliper ")+i);
+                g.hubHome[i]=coupeNow?sockets[i]:Original(i);
+            }
             Coop29FinishCar(g,model,coupeNow);
             g.shell=root;g.shellCoupe=coupeNow;g.shellFinish=g.finish;
         }

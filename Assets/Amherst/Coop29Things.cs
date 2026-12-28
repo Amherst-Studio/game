@@ -39,7 +39,7 @@ namespace Amherst
             for(int pass=0;pass<2;pass++)for(int i=0;i<coop29Count;i++){
                 var t=coop29Things[i];
                 if(pass==0?t.kind==3||t.kind==4:
-                    (t.kind==8||t.kind==9||t.kind==2&&Coop29Fleet(t.data))&&Coop16Nearest2(Coop29At(t))>350*350){
+                    (t.kind==8||t.kind==9||t.kind==2&&t.garage==0&&Coop29Fleet(t.data))&&Coop16Nearest2(Coop29At(t))>350*350){
                     Coop29ThingGone(t.number);return true;
                 }
             }
@@ -52,10 +52,10 @@ namespace Amherst
             number=Coop29ThingAdd(item.kind,Coop29At(item),item.lift,item.yaw,item.data);
         }
         partial void Coop29ExpireDrop(int number)=>Coop29ThingGone(number);
-        int Coop29ThingAdd(int kind,Vector2 at,float lift,float yaw,int data){
+        int Coop29ThingAdd(int kind,Vector2 at,float lift,float yaw,int data,int build=0,int garage=0){
             if(!Coop29Host||kind<1||kind==6||kind>9||!Coop29Room())return 0;
             do{coop29Number=coop29Number%65535+1;}while(Coop29Index(coop29Number)>=0);
-            var t=new Coop29Item{number=coop29Number,kind=kind,x=at.x,y=at.y,lift=lift,yaw=Coop29Yaw(yaw),data=data&65535};
+            var t=new Coop29Item{number=coop29Number,kind=kind,x=at.x,y=at.y,lift=lift,yaw=Coop29Yaw(yaw),data=data&65535,build=build,garage=garage};
             Coop29Put(t);return t.number;
         }
         void Coop29Put(Coop29Item t){
@@ -95,7 +95,8 @@ namespace Amherst
             if(Coop29Car(t)){
                 if(add){
                     int type=t.data&255;
-                    var slot=new ParkedSlot{map=at,forward=Direction(t.yaw),type=type,paint=t.data>>8,
+                    Coop29ParkBuild(t);
+                    var slot=new ParkedSlot{garage=t.garage,build=t.build,map=at,forward=Direction(t.yaw),type=type,paint=t.data>>8,
                         length=Valley.CarLength[type],width=Valley.CarWidth[type],
                         pose=Matrix4x4.TRS(data.World(at,t.lift),data.Orientation(at,t.yaw),Vector3.one)};
                     street13Left.Add(slot);
@@ -128,6 +129,28 @@ namespace Amherst
             for(int i=street13Left.Count-1;i>=0;i--)Street13Unlist(street13Left[i].map);
             if(!client)coop29PrivateCars.AddRange(street13Left);
             street13Left.Clear();
+            // Keep private positions out of parkedCells until the session ends.
+            // Publish even saved cars whose cell has not streamed in yet.
+            upgrades20Waiting.Clear();
+            upgrades20Placed=true;
+            var cars=Upgrades20Cars;
+            for(int i=0;i<cars.Count;i++){
+                var c=cars[i];if(c.own>=0||!Coop29Fleet(Coop29Paint(c.type,c.paint)))continue;
+                var at=new Vector2(c.x,c.y);
+                float lift=.012f;
+                for(int j=coop29PrivateCars.Count-1;j>=0;j--){
+                    var slot=coop29PrivateCars[j];
+                    if(slot.type!=c.type||slot.paint!=c.paint||(slot.map-at).sqrMagnitude>=.01f)continue;
+                    lift=slot.pose.m13-data.Height(slot.map);coop29PrivateCars.RemoveAt(j);break;
+                }
+                if(c==upgrades20Taken&&street13Other){
+                    if(client)Coop29OfferCar(c,true);
+                    else coop29Loans[Coop16Me]=new Coop29Item{build=Coop29Pack(c),garage=Coop29Garage(c)};
+                    continue;
+                }
+                if(client)Coop29OfferCar(c);
+                else Coop29ThingAdd(1,at,lift,c.heading,Coop29Paint(c.type,c.paint),Coop29Pack(c),Coop29Garage(c));
+            }
             if(!client){
                 foreach(var slot in coop29PrivateCars)
                     Coop29ThingAdd(1,slot.map,slot.pose.m13-data.Height(slot.map),Heading(slot.forward),Coop29Paint(slot.type,slot.paint));
@@ -135,10 +158,16 @@ namespace Amherst
             }
             Coop29StartMounts(client);
         }
+        readonly uint[] coop29GarageOwners=new uint[Net16Session.MaxPeers];
         partial void Coop29SeenJoined(int seat){
+            // A reconnect retains the same garage. Reusing a seat for someone else
+            // leaves the old cars in the session, without making their parts saleable.
+            uint who=coop16.Peers[seat].who;
+            if(who==0||coop29GarageOwners[seat]!=who)Coop29DetachGarage(seat);
+            coop29GarageOwners[seat]=who;
             int first=0;
             do{
-                int n=Math.Min(58,coop29Count-first);
+                int n=Math.Min(47,coop29Count-first); // 47 x 21 bytes even if all are cars
                 Array.Copy(coop29Things,first,coop29Batch.items,0,n);
                 Coop29Publish(first==0?2:3,n,seat);first+=n;
             }while(first<coop29Count);
@@ -147,9 +176,17 @@ namespace Amherst
         partial void Coop29SeenGone(int seat){
             var g=coop16Guests[seat];
             if(coop29HeldCar[seat]!=0&&g.heard)
-                Coop29ThingAdd(1,g.map,.012f,g.heading,coop29HeldCar[seat]-1);
+                Coop29ThingAdd(1,g.map,.012f,g.heading,coop29HeldCar[seat]-1,coop29Loans[seat].build,coop29Loans[seat].garage);
             coop29HeldCar[seat]=0;coop29Loans[seat]=coop29Picks[seat]=default;
             Coop29ReleaseMounts(seat,g);
+        }
+        void Coop29DetachGarage(int seat){
+            for(int j=0;j<coop29Count;j++){
+                var car=coop29Things[j];
+                if(car.garage!=0&&car.garage>>13==seat){car.garage=65535;Coop29Put(car);}
+            }
+            for(int j=0;j<coop29Loans.Length;j++)
+                if(coop29Loans[j].garage!=0&&coop29Loans[j].garage>>13==seat)coop29Loans[j].garage=65535;
         }
         partial void Coop29SeenEnd(bool guest){
             if(guest){
@@ -159,7 +196,11 @@ namespace Amherst
             }else{
                 for(int i=0;i<coop29Count;i++)if(coop29Things[i].kind==8)Street13Unlist(Coop29At(coop29Things[i]));
             }
+            // Restore just this player's kept cars at their latest locations, including new purchases.
+            street13Left.RemoveAll(slot=>slot.garage!=0);
             foreach(var slot in street13Left)Coop29List(slot);
+            upgrades20Placed=false;
+            Upgrades20Place();
             coop29Count=0;coop29PrivateCars.Clear();coop29PrivateLots.Clear();coop29PrivateBreaks.Clear();
             Array.Clear(coop29Dressed,0,coop29Dressed.Length);
             Array.Clear(coop29Loans,0,coop29Loans.Length);Array.Clear(coop29Picks,0,coop29Picks.Length);
@@ -184,13 +225,18 @@ namespace Amherst
             }
             int i=Coop29Find(0,at);
             int kind=i>=0?1:found.kind==3?9:found.kind==4?4:8;
+            int garage=i>=0?coop29Things[i].garage:0;
             int value=i>=0?coop29Things[i].number:kind==9?found.lot.id:0;
             Coop29Ask(Coop29TakeCar,kind,Coop29CarCode(type,paint,yaw),at,value,(yes,result)=>{
                 if(!yes){Tell("That car is gone",2);return;}
                 if(Coop16Riding||aboard14||rooms19Room!=null||Lake27Mounted||Move10Busy||(player-at).sqrMagnitude>64){
-                    Coop29ReturnCar(at,yaw,result);return;
+                    Coop29ReturnCar(at,yaw,result&65535);return;
                 }
-                Street13Enter(at,yaw,data.spans.Enter(at,Direction(yaw)),result&255,result>>8);
+                Street13Enter(at,yaw,data.spans.Enter(at,Direction(yaw)),result&255,(result>>8)&255);
+                // Only the garage owner uses a saved record. Everyone else fits a session copy.
+                var saved=Coop29LocalCar(garage,result&65535);
+                upgrades20Taken=saved??Coop29Unpack(result>>16,street13Type,street13Paint);
+                Upgrades20Refit();
                 Physics.SyncTransforms();
             });
             return true;
@@ -219,12 +265,12 @@ namespace Amherst
             foreach(var car in town.lots10Near)if(!car.gone&&(car.map-at).sqrMagnitude<.01f){centre=car.map;return true;}
             return Coop29MapAt(at,out centre,out _);
         }
-        bool Coop29RemoveStanding(in Coop29Request q,Vector2 at,out int paint){
-            paint=0;
+        bool Coop29RemoveStanding(in Coop29Request q,Vector2 at,out int paint,out Coop29Item car){
+            paint=0;car=default;
             if(q.kind==(q.sub==Coop29TakeCar?1:2)){
                 int i=Coop29Index(q.value);
                 if(i<0||!Coop29Car(coop29Things[i])||(Coop29At(coop29Things[i])-at).sqrMagnitude>.01f)return false;
-                paint=coop29Things[i].data;Coop29ThingGone(q.value);return true;
+                car=coop29Things[i];paint=car.data;Coop29ThingGone(q.value);return true;
             }
             if(q.kind==4){
                 if(!Coop29MapAt(at,out var centre,out paint))return false;
@@ -240,7 +286,8 @@ namespace Amherst
         partial void Coop29AskSeen(in Coop29Request request,ref bool yes,ref int value){
             if(!Coop29Host||!Coop29PlayerSeat(request.seat))return;
             var q=request;int seat=q.seat;var g=coop16Guests[seat];
-            if(seat!=Coop16Me&&(!g.here||!g.heard))return;
+            // Reliable garage offers can precede the first unreliable movement update.
+            if(seat!=Coop16Me&&(!g.here||!g.heard)&&!(q.sub==Coop29LeaveCar&&q.kind==3))return;
             var at=new Vector2(q.x,q.y);var here=seat==Coop16Me?Coop29Home:g.map;
             float distance=(at-here).sqrMagnitude;
             if(q.sub==Coop29LeaveCar&&(q.kind==5||q.kind==7)){
@@ -262,8 +309,9 @@ namespace Amherst
                 if(distance>(q.sub==Coop29Tyre?130*130:25*25))return;
                 if(q.sub==Coop29Break){
                     var shape=Coop29Breakable(at,q.value);
-                    if(shape!=null&&Coop29Find(4,shape.c)<0)
-                        yes=Coop29ThingAdd(4,shape.c,0,0,(int)shape.source)!=0;
+                    if(shape==null)Coop29RemoteBin(q,at,distance,ref yes);
+                    else if(Coop29Find(4,shape.c)<0)
+                        yes=Coop29ThingAdd(4,shape.c,0,(short)q.index*.0001f,(int)shape.source)!=0;
                     return;
                 }
                 if(!Coop29StandingAt(at,out var centre))return;
@@ -276,29 +324,65 @@ namespace Amherst
                 }
                 return;
             }
+            // LeaveCar 3 publishes a kept car, 6 fits a numbered standing car.
+            // A garage id is a session seat and a one-based local index. Only its owner
+            // can change a build. A car in use has no standing number and cannot be sold.
+            if(q.sub==Coop29LeaveCar&&(q.kind==3||q.kind==6)){
+                int garage=q.value&65535,build=(q.value>>16)&32767;
+                if((garage>>13)!=seat||(garage&8191)==0||(uint)build>=Coop29Item.BuildCount)return;
+                int existing=-1;
+                for(int j=0;j<coop29Count;j++)if(coop29Things[j].garage==garage)existing=j;
+                for(int j=0;j<coop29Loans.Length;j++)if(coop29Loans[j].garage==garage)return;
+                if(q.kind==3){
+                    int paint=Coop29Paint(q.index&15,q.index>>4&15);
+                    if(!Coop29Fleet(paint)||((q.index>>4)&15)>=12)return;
+                    if(existing>=0){
+                        var saved=coop29Things[existing];
+                        if(saved.data!=paint)return;
+                        if(q.value>=0){yes=true;return;}
+                        if(coop29Loans[seat].kind!=0||coop29HeldCar[seat]!=0&&coop29HeldCar[seat]!=paint+1)return;
+                        Coop29ThingGone(saved.number);
+                    }
+                    if(q.value<0){ // joining at the wheel of a kept car
+                        if(coop29Loans[seat].kind!=0||coop29HeldCar[seat]!=0&&coop29HeldCar[seat]!=paint+1)return;
+                        coop29Loans[seat]=new Coop29Item{kind=1,data=paint,x=at.x,y=at.y,build=build,garage=garage};
+                        coop29HeldCar[seat]=paint+1;yes=true;return;
+                    }
+                    if(Coop29Find(0,at)>=0)return;
+                    yes=Coop29ThingAdd(1,at,.012f,Coop29CarYaw(q.index),paint,build,garage)!=0;
+                }else{
+                    int j=Coop29Index(q.index);
+                    if(j<0||!Coop29Car(coop29Things[j])||existing>=0&&existing!=j)return;
+                    var t=coop29Things[j];
+                    if(t.garage!=garage&&(t.garage!=0||distance>100*100))return;
+                    if((Coop29At(t)-at).sqrMagnitude>.01f)return;
+                    t.garage=garage;t.build=build;Coop29Put(t);yes=true;
+                }
+                return;
+            }
             if(q.kind>=10){Coop29MountAsk(q,at,distance,ref yes,ref value);return;}
             if(q.sub==Coop29LeaveCar&&q.kind==1){
                 int carData=coop29HeldCar[seat]-1;
                 if(carData<0&&seat==Coop16Me)carData=q.value&65535;
                 if(carData<0||carData!=(q.value&65535))return;
                 if(distance>225&&(Coop29At(coop29Loans[seat])-at).sqrMagnitude>1)return;
-                yes=Coop29ThingAdd(1,at,(q.value>>16)*.01f,(short)q.index*.0001f,carData)!=0;
+                yes=Coop29ThingAdd(1,at,(q.value>>16)*.01f,(short)q.index*.0001f,carData,coop29Loans[seat].build,coop29Loans[seat].garage)!=0;
                 if(yes){coop29HeldCar[seat]=0;coop29Loans[seat]=default;}return;
             }
             if(distance>81)return;
             if(q.sub==Coop29TakeCar){
-                if(coop29HeldCar[seat]!=0||!Coop29RemoveStanding(q,at,out int appearance))return;
-                coop29Loans[seat]=new Coop29Item{kind=1,x=at.x,y=at.y,lift=.012f,yaw=Coop29CarYaw(q.index),data=appearance};
-                coop29HeldCar[seat]=appearance+1;yes=true;value=appearance;
+                if(coop29HeldCar[seat]!=0||!Coop29RemoveStanding(q,at,out int appearance,out var car))return;
+                coop29Loans[seat]=new Coop29Item{kind=1,x=at.x,y=at.y,lift=.012f,yaw=Coop29CarYaw(q.index),data=appearance,build=car.build,garage=car.garage};
+                coop29HeldCar[seat]=appearance+1;yes=true;value=appearance|(car.build<<16);
             }else if(q.sub==Coop29LeaveCar){
                 // Don't evict a real Thing for a claim before verifying it.
                 if(q.kind!=2&&coop29Count>coop29Things.Length-(q.kind==4?1:2))return;
-                if(!Coop29RemoveStanding(q,at,out int appearance))return;
+                if(!Coop29RemoveStanding(q,at,out int appearance,out var car))return;
                 Vector2 to=at+(at-here).normalized*1.2f;
-                yes=Coop29ThingAdd(2,to,.012f,Coop29CarYaw(q.index),appearance)!=0;
+                yes=Coop29ThingAdd(2,to,.012f,Coop29CarYaw(q.index),appearance,car.build,car.garage)!=0;
             }
         }
-        bool Coop29RestorePickup(Coop29Item t)=>Coop29ThingAdd(t.kind,Coop29At(t),t.lift,t.yaw,t.data)!=0;
+        bool Coop29RestorePickup(Coop29Item t)=>Coop29ThingAdd(t.kind,Coop29At(t),t.lift,t.yaw,t.data,t.build,t.garage)!=0;
         partial void Coop29ReturnSeen(in Coop29Request request,int value){
             if(request.kind>=10){Coop29ReturnMount(request);return;}
             if(request.sub==Coop29Pickup){
@@ -310,7 +394,7 @@ namespace Amherst
                 var t=coop29Loans[request.seat];
                 if(t.kind==1)Coop29RestorePickup(t);
                 coop29HeldCar[request.seat]=0;coop29Loans[request.seat]=default;
-            }else Coop29ReturnCar(new Vector2(request.x,request.y),Coop29CarYaw(request.index),value);
+            }else Coop29ReturnCar(new Vector2(request.x,request.y),Coop29CarYaw(request.index),value&65535);
         }
         readonly Queue<Coop29Request> coop29Returns=new Queue<Coop29Request>(8);
         void Coop29ReturnCar(Vector2 at,float yaw,int paint,float lift=.012f){

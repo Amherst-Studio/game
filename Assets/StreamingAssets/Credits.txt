@@ -149,6 +149,10 @@ finishes and partly obscured paint are estimates.
 Radio songs and background music
 Made with Google Flow Music, an AI music tool. Artists, stations and hosts are invented.
 
+A scream you may know
+Take 4 of "Man eaten by alligator; screams", recorded for a 1951 film. From the Sunset
+Editorial collection, digitized by Craig Smith for USC Cinema, freesound.org/s/675810 (CC0).
+
 Additional characters, animations, vehicle models and adaptations
 See CastNotices.txt in this folder for the complete credits and licenses.
 

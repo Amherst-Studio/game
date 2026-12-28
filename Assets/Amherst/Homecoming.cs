@@ -160,7 +160,10 @@ namespace Amherst
             data=loader.Result;Shader.SetGlobalFloat("_Campus10",Campus10.On?1:0); // the loader runs off the main thread
             status="Opening Cherry Lane";
             yield return null;
-            town=gameObject.AddComponent<Neighborhood>();town.Initialize(data);LightingPreset();
+            town=gameObject.AddComponent<Neighborhood>();town.Initialize(data);
+            // No streaming, lamps or clearance queries until the complete directory is published.
+            yield return town.Street20Finish();
+            LightingPreset();
             BuildGarage();
             CreateTravelers();
             if(!coop16ServerOn&&U4Save.Get(AppearanceKey)!=null){
@@ -694,6 +697,7 @@ namespace Amherst
             if(On(Valley.Sys.Missions))Missions13MirrorInput(ref turn);
                 Board18Hold(ref gas,ref turn);
                 Pedals21(ref gas,ref turn);      // the rally: countdown, damage (Rally21Event.cs)
+                Manual20Input(ref gas);Burnout20Input();
                 if(coop16Menu)gas=turn=0;
                 if(Bike29Riding)Bike29Input(gas,turn,dt);
                 else if(walking){

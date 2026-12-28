@@ -192,6 +192,10 @@ namespace Amherst
                 I5aMark(mark,14,Ink,arrow);
                 I5aMark(mark,10,Mint,arrow);
             }
+            if(Upgrades20.On){
+                var tuning=view.Project(Shops15Places.Tuning);
+                if(view.Inside(tuning,8))I5aDot(tuning,5,Gold,Tuning20Name);
+            }
             if(valleyOn){
                 if(On(Valley.Sys.Play)&&street13On&&!aboard14&&street13Stars!=0){
                     if(street13Searching)for(int i=0;i<64;i++){

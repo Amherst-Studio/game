@@ -78,7 +78,7 @@ namespace Amherst
                     Fill(cx+a*i-1,cy+b*i-1,2,2,Gold);
             }
             if(street13TickClock>0)Right(street13TickText,x-230,y+34,220,26,17,street13TickSum>0?Mint:new Color(.95f,.45f,.35f),bold);
-            if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text("F   TAKE CAR"),W*.5f-90,H-92,180,26,15,Gold,bold);
+            if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text(manual20Prompt),W*.5f-240,H-92,480,26,15,Gold,bold);
             Heat21Hud(x,y);
             Fight30Hud();
             if(street13Outcome==0)return;

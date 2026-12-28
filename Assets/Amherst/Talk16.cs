@@ -631,6 +631,8 @@ namespace Amherst
             float dt = Valley.Dt;
             if (dt <= 0f) return;
 
+            if (game.Burnout20TakeCheer()) Talk16Cheer(game);
+
             int stars = game.StreetStars;
             if (stars > 0 && talk16PrevStars == 0) talk16WantedWait = 0f;
             talk16PrevStars = stars;
@@ -662,6 +664,16 @@ namespace Amherst
             talk16ScanTimer = Talk16ScanPeriod;
 
             Talk16Scan(game, playerMap, stars);
+        }
+
+        // A long burnout: whoever stands nearest has a word about it (the lines for a car too close).
+        void Talk16Cheer(Homecoming game)
+        {
+            Talk16FolkInfo near = default; float best = 25f * 25f;
+            for (int i = 0; i < game.Talk16FolkCount; i++)
+                if (game.Talk16ReadFolk(i, out var info) && (info.map - game.Talk16Player).sqrMagnitude < best)
+                { best = (info.map - game.Talk16Player).sqrMagnitude; near = info; }
+            if (best < 25f * 25f) Talk16Speak(near, Talk16Category.CarNear, true, Valley.Time);
         }
 
         void Talk16Scan(Homecoming game, Vector2 playerMap, int stars)

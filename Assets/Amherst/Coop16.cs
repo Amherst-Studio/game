@@ -85,7 +85,7 @@ namespace Amherst
             if(coop16Content!=0)return coop16Content;
             uint h=2166136261u;
             void Mix(string s){foreach(char c in s){if(c=='\r')continue;h=(h^c)*16777619u;}}
-            Mix(Application.version);Mix("coop16/1 roads "+data.roads.Length+" stops "+data.stops.Length);
+            Mix(Application.version);Mix("coop16/2 cars20 roads "+data.roads.Length+" stops "+data.stops.Length);
             try{Mix(Coop16Build());}
             catch(Exception e){Debug.LogWarning("AMHERST coop build stamp: "+e.Message);}
             try{
@@ -278,6 +278,7 @@ namespace Amherst
                     case C16MapCar:Coop16HearMapCar(from,r);break;
                     case C16Act:if(!fromHost)Coop16HearAct(from,r);break;
                     case C16Hit:if(!fromHost){float h=r.F32(0,100);if(r.Ok)coop16Guests[from].hit=Mathf.Max(coop16Guests[from].hit,h);}break;
+                    case C16Wilhelm20:Wilhelm20Hear(from,r);break;
                     case C16Race:Coop16HearRace(from,r);break;
                     case C16Faction:case C16FactionSay:if(fromHost)Factions28Hear(kind,from,r);break;
                     case C16FactionHit:case C16FactionMe:if(!fromHost)Factions28Hear(kind,from,r);break;

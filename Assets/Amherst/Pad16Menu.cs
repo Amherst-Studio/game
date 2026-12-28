@@ -64,6 +64,7 @@ namespace Amherst
             I4Toggle("invert",pad.pad16Invert,v=>pad.pad16Invert=v);
             I4Toggle("rumble",pad.pad16Rumble,v=>pad.pad16Rumble=v);
             I4Toggle("southpaw",pad.pad16Southpaw,v=>pad.pad16Southpaw=v);
+            I4Toggle("shift-for-me",pad.pad20ShiftForMe,v=>pad.pad20ShiftForMe=v);
             i2Root.RegisterCallback<DetachFromPanelEvent>(_=>pad.Pad16Save());
             i2Root.Q("dead").Focus();
         }
