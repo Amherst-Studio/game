@@ -15,23 +15,23 @@ namespace Amherst
         }
         void Coop29UpdateLook(){
             int seat=Coop16Me;if(!Coop29Seat(seat))return;
-            Shops15Host.Coop29ReadStyle(traveler,out int outfit,out int paint);
+            Shops15Host.Coop29ReadStyle(traveler,out int outfit,out int paint,out bool styled);
             ref var prev=ref coop29Looks[seat];
 #if AMHERST_TESTS
-            if(coop29ProbeOutfit>=0)outfit=coop29ProbeOutfit;
+            if(coop29ProbeOutfit>=0){outfit=coop29ProbeOutfit;styled=true;}
 #endif
             uint dents=coop29Dents[touring?1:0];
-            if(Coop29LookOf(seat,out int now)&&now==outfit&&prev.dents==dents&&
+            if(Coop29LookOf(seat,out int now)&&now==outfit&&prev.spare0==(styled?1:0)&&prev.dents==dents&&
                 (prev.paint|prev.finish<<8|prev.glass<<16|prev.wheels<<24)==paint)return;
-            prev=new Coop29Look{seat=seat,hair=outfit&63,coat=outfit>>6&63,trousers=outfit>>12&63,band=outfit>>18&63,
+            prev=new Coop29Look{seat=seat,spare0=styled?1:0,hair=outfit&63,coat=outfit>>6&63,trousers=outfit>>12&63,band=outfit>>18&63,
                 pin=outfit>>24&255,paint=paint&255,finish=paint>>8&255,glass=paint>>16&255,wheels=paint>>24&255,dents=dents};
             coop29Dressed[seat]=true;Coop29SendLook(prev);
         }
 #if AMHERST_TESTS
         int coop29ProbeOutfit=-1;
 #endif
-        // All zero is a traveler nobody has dressed: the own figure is then left as it was made, and so is the friend's.
-        static bool Coop29Plain(in Coop29Look l)=>(l.hair|l.coat|l.trousers|l.band|l.pin)==0;
+        // spare0 0 is a traveler nobody has dressed: the own figure is then left as it was made, and so is the friend's.
+        static bool Coop29Plain(in Coop29Look l)=>l.spare0==0;
         void Coop29SendLook(Coop29Look l,int to=-1){
             var w=Coop16Begin16(C29Look);l.Write(w);
             if(to>=0)coop16.Send(to,w.Data,w.Length,true);
@@ -43,7 +43,7 @@ namespace Amherst
             var old=coop29Looks[id];var g=coop16Guests[id];
             if(old.paint!=look.paint||old.finish!=look.finish||old.glass!=look.glass||old.wheels!=look.wheels||old.dents!=look.dents)
                 g.shellFinish=-1;
-            if(old.hair!=look.hair||old.coat!=look.coat||old.trousers!=look.trousers||old.pin!=look.pin||old.band!=look.band)
+            if(old.hair!=look.hair||old.coat!=look.coat||old.trousers!=look.trousers||old.pin!=look.pin||old.band!=look.band||old.spare0!=look.spare0)
             {
                 g.coop29Style=false;
                 // Back to their own clothes: the colors come only with a fresh figure.

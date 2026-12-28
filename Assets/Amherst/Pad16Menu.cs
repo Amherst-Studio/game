@@ -202,8 +202,11 @@ namespace Amherst
                 Events16Host.Events16Marks(events16MapSpots);
                 foreach(var p in events16MapSpots)Pad30Add(p,"Event",2);
             }
-            for(int i=0;i<Icons21;i++)Pad30Add(Icon21(i),event21.IconName(i),3);
-            if(Live23Mark)Pad30Add(Circuit23.Arch,"Bay Road circuit",3);
+            for(int i=0,n=Icons21;i<n;i++)Pad30Add(Icon21(i),event21.IconName(i),3);
+            if(Live23Mark){
+                Pad30Add(Circuit23.Arch,"Bay Road circuit",3);
+                Pad30Add(Organizer30At,"Marge - race organizer",3);
+            }
             if(Switch30Lives!=null)for(int i=0;i<CandidoRoster;i++)
                 if(i!=traveler)Pad30Add(Switch30Lives[i].map,Switch30Name(i),4);
             if(live14&&meetAt14!=null)Pad30Add(meet14,"Meeting point",4);

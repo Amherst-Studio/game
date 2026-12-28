@@ -281,7 +281,7 @@ namespace Amherst
                 int carData=coop29HeldCar[seat]-1;
                 if(carData<0&&seat==Coop16Me)carData=q.value&65535;
                 if(carData<0||carData!=(q.value&65535))return;
-                if(distance>225&&(Coop29At(coop29Loans[seat])-at).sqrMagnitude>1)return;
+                if(distance>225&&(Coop29At(coop29Loans[seat])-at).sqrMagnitude>1&&!Coop29LoanSpot(at))return;
                 yes=Coop29ThingAdd(1,at,(q.value>>16)*.01f,(short)q.index*.0001f,carData)!=0;
                 if(yes){coop29HeldCar[seat]=0;coop29Loans[seat]=default;}return;
             }

@@ -161,7 +161,6 @@ namespace Amherst
             if(!r.Ok||sky>3)return;
             Valley.RequestHour(hour,true);weather=sky;rain=wet;LightingPreset();
             Coop28HoldDays();
-            Tell("The clock and the sky are the host's: sleeping does not pass time for you.",9);
             if(!walking){speed=0;cruise=false;}
             var side=Direction(bearing+Mathf.PI*.5f)*(3f*Coop16Me);
             var at=new Vector2(x,y)+side;

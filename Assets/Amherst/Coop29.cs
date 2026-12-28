@@ -239,7 +239,8 @@ namespace Amherst
             }
             street13Stars=g.stars;street13Heat=coop16Heat[seat];
             player=g.map;heading=g.heading;speed=g.speed;walking=(g.flags&F16Walking)!=0;
-            floor=data.spans.At(player);street13Outcome=(g.flags&F16Down)!=0?1:0;
+            floor=data.spans.At(player);// Out means knocked out or arrested (the guest says so), not merely knocked over. A keeper only has the flags.
+            street13Outcome=(coop16Client?(g.flags&F16Down)!=0:Coop16Now<coop29OutUntil[seat])?1:0;
             var dir=Direction(heading);Valley.PlayerForward=new Vector3(dir.x,0,-dir.y);
             street13Other=(g.flags&F16Other)!=0;touring=(g.flags&F16Coupe)!=0;
             street13Type=g.type;street13Paint=g.paint;
@@ -558,6 +559,8 @@ namespace Amherst
                     if(coop16Client)break;
                     if(outcome.what==0)Coop29ClearGuest(from);
                     else if(outcome.what!=3)Coop16Taken(from);
+                    // By a friend: out of the chase too, but no mission hears of it.
+                    else coop29OutUntil[from]=Coop16Now+Street13OutcomeTime;
                     return;
                 case C16Hurt:
                     Coop29Hurt h=default;
