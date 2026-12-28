@@ -26,8 +26,9 @@ namespace Amherst
 
         bool Sees49(int i,Folk f,Vector2 at){
             float d=(f.map-at).sqrMagnitude;
-            return d<=625&&d>.04f&&Free49(i,f)&&f.gawk<=0&&
-                Guns27Sight(data.World(f.map,f.lift+1.55f*f.scale),Guns27Chest(at,1));
+            if(d>625||d<=.04f||!Free49(i,f)||f.gawk>0)return false;
+            var eye=data.World(f.map,f.lift+1.55f*f.scale);
+            return Guns27Sight(eye,Guns27Chest(at,1))&&Guns27Sight(Valley.CamPos,eye);
         }
 
         // Pick again at each beat. Someone about to cross may have stepped off the curb.
@@ -39,17 +40,20 @@ namespace Amherst
             for(int i=0;i<folks.Length;i++){
                 var f=folks[i];
                 if(!f.alive||f.life21Attention.event49||(f.map-audience49).sqrMagnitude>625)continue;
-                bool can=remainingStops49>0&&Life21CanStop(f)&&life21Stop!=Life21Stop.EndNow&&folkWalks.Kind(f.map)==FolkWalks.Walk;
+                bool can=remainingStops49>0&&Rag10On&&Life21CanStop(f)&&life21Stop!=Life21Stop.EndNow&&folkWalks.Kind(f.map)==FolkWalks.Walk;
                 var delta=audience49-f.map;
                 float angle=Mathf.Abs(Angle(f.heading,WorldData.Heading(delta)))*Mathf.Rad2Deg;
-                // The one who stops can turn around. Walkers only turn their heads.
+                // Save the full turn for someone who stops. Baked poses cannot look back.
+                if(!can&&angle>55||!InView48(data.World(f.map,f.lift)))continue;
+                int used=0;
+                foreach(var other in folks)
+                    if(other.alive&&other.rig==f.rig&&other.life21Attention.event49)used++;
+                if(used>=folkRigsPerPerson)continue;
                 float score=delta.magnitude+(can?-500-angle*.25f:angle)+(f.near>=0?-20:0);
-                if(!can&&angle>85)score+=120;
-                if(!Valley.Visible(data.World(f.map,f.lift+1.4f),1))score+=200;
                 if(score>=best||!Sees49(i,f,audience49))continue;
                 best=score;pick=i;stop=can;
             }
-            if(pick<0){remainingLooks49=0;return;}
+            if(pick<0){nextLook49=.2f;return;}
             var person=folks[pick];
             ref var n=ref Life21Mind(person);
             n.event49=true;n.shake=n.delay=0;n.sound=audience49;

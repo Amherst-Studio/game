@@ -65,12 +65,14 @@ namespace Amherst
             readonly long[] ticks=new long[2];
             readonly int[] count=new int[2];
             FootMeasure48 left,right;
+            int kneeFrame50,slipFrame50;
             long bytes;
             internal void Read(CastRig rig,int n,long elapsed,long allocated){
                 var state=rig.steps48;
                 int kind=state.fade48.Blending48?1:0;
                 ticks[kind]+=elapsed;count[kind]++;bytes+=allocated;
                 if(!state.visible48)throw new InvalidOperationException("steps48 actor outside view");
+                float lastKnee=jump[1],lastSlip=Mathf.Max(left.worst,right.worst);
                 for(int i=0;i<5;i++){
                     var bone=i switch{0=>rig.left.thigh,1=>rig.right.thigh,2=>rig.left.knee,3=>rig.right.knee,_=>rig.spine};
                     // Against the body: a turn on the spot is no jerk of the knee.
@@ -79,6 +81,8 @@ namespace Amherst
                     last[i]=now;
                 }
                 left.Read(rig.left,state.soles.left);right.Read(rig.right,state.soles.right);
+                if(jump[1]>lastKnee)kneeFrame50=n;
+                if(Mathf.Max(left.worst,right.worst)>lastSlip)slipFrame50=n;
             }
             double Ms(int i)=>ticks[i]*1000.0/Watch48.Frequency/Math.Max(1,count[i]);
             internal bool Report(string name){
@@ -87,6 +91,7 @@ namespace Amherst
                 bool ok=jump[0]<=15&&jump[1]<=16&&jump[2]<=15&&slip<3&&left.steps>=2&&right.steps>=2&&
                     count[0]>0&&count[1]>0&&Ms(0)<=.12&&Ms(1)<=.12&&bytes==0;
                 Debug.Log($"steps48 {name} 60 Hz max degrees thigh {jump[0]:F2} knee {jump[1]:F2} spine {jump[2]:F2}, max cm/step {slip:F3} ({left.steps+right.steps} contacts), ms/person steady {Ms(0):F5} blend {Ms(1):F5}, bytes {bytes}, {(ok?"PASS":"FAIL")}");
+                if(name=="event")Debug.Log($"steps48 event worst knee frame={kneeFrame50} slip frame={slipFrame50}");
                 return ok;
             }
         }
