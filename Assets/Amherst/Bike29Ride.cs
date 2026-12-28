@@ -307,7 +307,7 @@ namespace Amherst
     {
         internal void Bike29Sound(Vector3 at,bool bell)
         {
-            Play23(bell ? "door/shop_bell" : "bike/freewheel",at,0,bell ? -2 : -4,pitch:bell ? 1.6f : 1);
+            Play23(bell ? "cars/bell" : "bike/freewheel",at,0,bell ? -2 : -4,pitch:1);
         }
     }
 }

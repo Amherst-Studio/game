@@ -33,25 +33,8 @@ namespace Amherst
         }
         readonly Wreck31Voice[] wreck31Voices=new Wreck31Voice[12];
         readonly AudioClip[] wreck31Loops=new AudioClip[3];
-        static AudioClip Wreck31Loop(int kind){
-            const int rate=22050;
-            var samples=new float[rate*2];
-            var rng=new System.Random(311+kind);float low=0;
-            for(int i=0;i<samples.Length;i++){
-                float t=i/(float)rate,n=(float)rng.NextDouble()*2-1;
-                low+=(n-low)*.15f;
-                float knock=Mathf.Repeat(t*9,1),pulse=Mathf.Exp(-knock*14);
-                float clink=Mathf.Sin(t*2*Mathf.PI*1343)*.25f+n*.42f;
-                float crackle=Mathf.Abs(n)>.997f?n*.56f:0;
-                samples[i]=kind==0?clink*pulse:kind==1?low*.6f+clink*pulse+Mathf.Exp(-t*27)*n*.57f:
-                    low*.94f+crackle+.18f*Mathf.Sin(t*2*Mathf.PI*870)*Mathf.Exp(-Mathf.Repeat(t*3,1)*6);
-            }
-            var clip=AudioClip.Create(kind==0?"Loose panel":kind==1?"Misfire":"Fire alarm",samples.Length,1,rate,false);
-            clip.SetData(samples,0);return clip;
-        }
         void Wreck31Pool(){
             if(Valley.Headless||wreck31Voices[0]!=null)return;
-            for(int i=0;i<wreck31Loops.Length;i++)wreck31Loops[i]=Wreck31Loop(i);
             for(int i=0;i<wreck31Voices.Length;i++){
                 var go=new GameObject("Car damage sound and fire");go.transform.SetParent(transform,false);
                 var v=wreck31Voices[i]=new Wreck31Voice();
@@ -89,7 +72,6 @@ namespace Amherst
         }
         void Wreck31Dispose(){
             foreach(var v in wreck31Voices)if(v!=null&&v.audio)Destroy(v.audio.gameObject);
-            foreach(var clip in wreck31Loops)if(clip)Destroy(clip);
             foreach(var r in wreck31Live)if(r.solid)Destroy(r.solid.gameObject);
             wreck31Live.Clear();wreck31.Clear();wreck31Look.Clear();
         }
@@ -112,7 +94,7 @@ namespace Amherst
                 if(v.audio.clip!=clip){v.audio.Stop();v.audio.clip=clip;}
                 v.audio.volume=Valley.Muted||mute||d.Stalled?0:MixBus.AmbienceVolume*(fire?1:.52f);
                 v.audio.pitch=fire?1+spread*.25f:1;
-                if(!v.audio.isPlaying)v.audio.Play();
+                if(clip&&!v.audio.isPlaying)v.audio.Play();
                 v.light.enabled=fire;
                 if(fire)v.light.intensity=(1+spread*5)*(.8f+.4f*Crash8Random());
             }

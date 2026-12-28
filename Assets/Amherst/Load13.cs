@@ -35,7 +35,7 @@ namespace Amherst {
             FabricCopy=105,FabricPaint=106,FabricStand=107,FabricFinish=108,GroundMesh=109,GroundMaps=110,
             Prepare44=111,Stand44=112,Vehicle44=113,Coat44=114,Traveler44=115,Traffic44=116,Pose44=117,
             Finish44=118,ResetWorld44=119,ResetLife44=120,ResetFolk44=121,ResetTraffic44=122,
-            ResetAudio44=123,ResetPlay44=124,ResetJobs44=125,Arrival72=126,Count=127;
+            ResetAudio44=123,ResetPlay44=124,ResetJobs44=125,Arrival72=126,Cars75=127,Count=128;
         internal static readonly string[] Names={"ring","retire","attach","ground-page","horizon","night-cell","folk-cell","traffic-cell",
             "kerbside-cell","roadwear-cell","nature-cell","errands-cell","cell-hooks","fabric-stream","fabric-publish","fabric-kitmesh",
             "stream-total","draw-total","tick-total","late-total",
@@ -51,7 +51,7 @@ namespace Amherst {
             "lake","room-start","room-part","room-seat","resource","intro-fill","intro-ridge","intro-place",
             "fabric-copy","fabric-paint","fabric-stand","fabric-finish","ground-mesh","ground-maps",
             "prepare","stand","vehicle","coat","traveler","traffic","pose","finish",
-            "reset-world","reset-life","reset-folk","reset-traffic","reset-car-audio","reset-play","reset-jobs","arrival72"};
+            "reset-world","reset-life","reset-folk","reset-traffic","reset-car-audio","reset-play","reset-jobs","arrival72","vehicle-sounds"};
         internal static bool On;
         internal static readonly double[] Ms=new double[Count];
         internal static readonly int[] Calls=new int[Count];

@@ -211,6 +211,11 @@ namespace Amherst
         readonly Rigidbody[] wreck31Bodies=new Rigidbody[128];
         void Wreck31Shock(Vector3 at,float harm){
             wreck31Blasts++;
+            if(townAudio!=null&&townAudio.Live){
+                var director75=townAudio.Director23;
+                int blast75=director75.bank.Find((at-Valley.CamPos).sqrMagnitude<900?"cars/near":"cars/far");
+                if(blast75>=0)director75.Once(blast75,at.x,-at.z,.65f,13);
+            }
             var center=Move10Map(at);
             if(!coop16ServerOn&&harm>0&&!Switch30Open&&!Switch30Locked){
                 Street13Hurt(harm/Street13Tough);

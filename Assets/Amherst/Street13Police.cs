@@ -66,18 +66,7 @@ namespace Amherst
             if(m!=null){m.SetColor("_BaseColor",color*.3f);LitGlow.Set(m,color*nits);}
             return m;
         }
-        // Two tones rising and falling, two seconds that join end to end.
         void Street13SirenStart(){
-            const int rate=22050;
-            var samples=new float[rate*2];
-            double phase=0;
-            for(int i=0;i<samples.Length;i++){
-                double t=(double)i/rate;
-                phase+=(770+150*System.Math.Sin(t*System.Math.PI*2))/rate;
-                samples[i]=(float)(System.Math.Sin(phase*System.Math.PI*2)*.7+System.Math.Sin(phase*System.Math.PI*6)*.15)*.5f;
-            }
-            street13Wail=AudioClip.Create("Street13 siren",samples.Length,1,rate,false);
-            street13Wail.SetData(samples,0);
             var go=new GameObject("Street13 siren");go.transform.SetParent(street13Root,false);
             street13Siren=go.AddComponent<AudioSource>();
             street13Siren.clip=street13Wail;street13Siren.loop=true;street13Siren.playOnAwake=false;street13Siren.spatialBlend=0;street13Siren.volume=0;
@@ -113,7 +102,6 @@ namespace Amherst
             if(street13Worn)Destroy(street13Worn.gameObject);
             Material[] mine={street13Red,street13Blue};
             foreach(var m in mine)if(m)Destroy(m);
-            if(street13Wail)Destroy(street13Wail);
         }
 
         // Traffic stops short of a police car ahead of it (called from DriveCar, TrafficLife.cs).
@@ -756,7 +744,7 @@ namespace Amherst
             if(street13Siren==null)return;
             float loud=Valley.Muted||nearest>250||street13Outcome!=0||street13Stars==0&&!coop16On?0:.32f/(1+nearest/35);
             street13Siren.volume=loud*MixBus.AmbienceVolume;
-            if(loud>0&&!street13Siren.isPlaying)street13Siren.Play();
+            if(street13Wail&&loud>0&&!street13Siren.isPlaying)street13Siren.Play();
             else if(loud<=0&&street13Siren.isPlaying)street13Siren.Stop();
         }
     }
