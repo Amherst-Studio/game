@@ -103,6 +103,7 @@ namespace Amherst
         }
         void Street13PoliceDispose(){
             Street13PoliceClear();
+            Wheels32BarDispose();
             if(street13Root)Destroy(street13Root.gameObject);
             if(street13Worn)Destroy(street13Worn.gameObject);
             Material[] mine={street13Red,street13Blue};
@@ -517,32 +518,130 @@ namespace Amherst
             }else o.arrest=0;
         }
 
+        // The lens pods follow a shallow V. The nominal flash points sit above their bases.
+        readonly Mesh[] wheels32Bar=new Mesh[2];
+        readonly Light[] wheels32Spill=new Light[2];
+        Material wheels32RedEdge,wheels32BlueEdge;
+        bool wheels32BarChecked;
+
+        void Wheels32BarStart(){
+            if(wheels32BarChecked||Valley.Headless||town==null)return;
+            wheels32BarChecked=true;
+            var shell=town.Street13Shell(Street13PoliceType);
+            if(!shell||!shell.isReadable){
+                Debug.LogError("Missing readable Cars18 police shell");
+                return;
+            }
+            var points=shell.vertices;
+            var normals=shell.normals;
+            var ids=shell.triangles;
+            var lamps=Cars18.Body(Street13PoliceType).flash;
+            if(normals.Length!=points.Length||lamps==null){
+                Debug.LogError("Police shell is missing normals or flash points");
+                return;
+            }
+            for(int side=0;side<2;side++){
+                var vertices=new List<Vector3>();
+                var edge=new List<int>();
+                var core=new List<int>();
+                for(int i=0;i<ids.Length;i+=3){
+                    var a=points[ids[i]];
+                    var b=points[ids[i+1]];
+                    var c=points[ids[i+2]];
+                    var center=(a+b+c)/3;
+                    // The colored covers start at the shoulder above the chrome bases.
+                    if(Mathf.Min(a.y,Mathf.Min(b.y,c.y))<1.422f||Mathf.Abs(center.x)<.155f)continue;
+                    bool inside=false;
+                    foreach(var lamp in lamps){
+                        if(lamp.kind!=(side==0?"red":"blue"))continue;
+                        if((center-Cars18.V(lamp.at)).sqrMagnitude<.0225f){inside=true;break;}
+                    }
+                    if(!inside)continue;
+                    var indices=center.y<1.465f&&center.y>1.428f?core:edge;
+                    for(int k=0;k<3;k++){
+                        int j=ids[i+k];
+                        indices.Add(vertices.Count);
+                        vertices.Add(points[j]+normals[j]*.002f);
+                    }
+                }
+                if(edge.Count==0||core.Count==0){
+                    Debug.LogError("Police light bar has no matching lens faces");
+                    return;
+                }
+                var mesh=new Mesh{name="Police lens "+side,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
+                mesh.SetVertices(vertices);
+                mesh.subMeshCount=2;
+                mesh.SetTriangles(edge,0);
+                mesh.SetTriangles(core,1);
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                wheels32Bar[side]=mesh;
+            }
+            wheels32RedEdge=Street13Glow(new Color(1,.014f,.009f),780);
+            wheels32BlueEdge=Street13Glow(new Color(.012f,.07f,1),940);
+            for(int i=0;i<2;i++){
+                var go=new GameObject("Police roof spill");
+                go.transform.SetParent(street13Root,false);
+                var light=wheels32Spill[i]=go.AddComponent<Light>();
+                light.type=LightType.Point;
+                light.range=9;
+                light.shadows=LightShadows.None;
+                light.enabled=false;
+            }
+        }
+
+        void Wheels32BarDispose(){
+            for(int i=0;i<2;i++){
+                if(wheels32Bar[i])Destroy(wheels32Bar[i]);
+                wheels32Bar[i]=null;
+                wheels32Spill[i]=null; // destroyed with street13Root
+            }
+            if(wheels32RedEdge)Destroy(wheels32RedEdge);
+            if(wheels32BlueEdge)Destroy(wheels32BlueEdge);
+            wheels32BarChecked=false;
+        }
+
         void Street13PoliceLate(float dt){
+            if(!wheels32BarChecked)Wheels32BarStart();
             float nearest=1e9f;
             bool flash=Mathf.Repeat(Valley.Time*3.2f,1)<.5f;
-            foreach(var c in street13Cops){
-                if(c==null||!c.on)continue;
-                if(Wreck31Dead(Wreck31Police(System.Array.IndexOf(street13Cops,c))))continue;
-                if(!Collide16Wrecked(System.Array.IndexOf(street13Cops,c)))nearest=Mathf.Min(nearest,(c.map-player).magnitude);
+            int side=flash?0:1;
+            Vector3 eye=lens.transform.position,first=default,second=default;
+            float d0=float.PositiveInfinity,d1=float.PositiveInfinity;
+            for(int i=0;i<street13Cops.Length;i++){
+                var c=street13Cops[i];
+                if(c==null||!c.on||Wreck31Dead(Wreck31Police(i))||Collide16Wrecked(i))continue;
+                nearest=Mathf.Min(nearest,(c.map-player).magnitude);
                 if(street13Stars==0&&!coop16On||!Valley.Visible(c.at+Vector3.up,3.5f))continue;
+                var mesh=wheels32Bar[side];
+                var edge=flash?wheels32RedEdge:wheels32BlueEdge;
+                var core=flash?street13Red:street13Blue;
+                if(!mesh||!edge||!core)continue;
                 var pose=c.motion.Body(Matrix4x4.TRS(c.at,c.turn,Vector3.one));
-                // Over the lenses of the model's own light bar: one side, then the other.
-                foreach(var lens in Cars18.Body(Street13PoliceType).flash){
-                    bool red=lens.kind=="red";
-                    if(lens.kind!="white"&&red==flash)Street13Put(street13BoxMesh,red?street13Red:street13Blue,
-                        pose*Matrix4x4.TRS(Cars18.V(lens.at),Quaternion.identity,new Vector3(.20f,.07f,.265f)));
-                }
+                var tint=flash?new Color(1,.025f,.012f):new Color(.015f,.085f,1);
+                LitGlow.Set(core,tint*Mathf.Lerp(2650,4300,Valley.Night));
+                if(!street13Worn)street13Worn=Shown18.New("Police things",transform);
+                street13Worn.Put(mesh,edge,pose,shadows:ShadowCastingMode.Off);
+                street13Worn.Put(mesh,core,pose,1);
+                var pos=pose.MultiplyPoint3x4(mesh.bounds.center+Vector3.up*.24f);
+                float d=(pos-eye).sqrMagnitude;
+                if(d<d0){d1=d0;second=first;d0=d;first=pos;}
+                else if(d<d1){d1=d;second=pos;}
+            }
+            for(int i=0;i<2;i++){
+                var spill=wheels32Spill[i];
+                if(!spill)continue;
+                spill.enabled=Valley.Night>.01f&&!float.IsInfinity(i==0?d0:d1);
+                if(!spill.enabled)continue;
+                spill.transform.position=i==0?first:second;
+                spill.color=flash?new Color(1,.025f,.01f):new Color(.025f,.09f,1);
+                spill.intensity=1.35f*Valley.Night;
             }
             if(street13Siren==null)return;
             float loud=Valley.Muted||nearest>250||street13Outcome!=0||street13Stars==0&&!coop16On?0:.32f/(1+nearest/35);
             street13Siren.volume=loud*MixBus.AmbienceVolume;
             if(loud>0&&!street13Siren.isPlaying)street13Siren.Play();
             else if(loud<=0&&street13Siren.isPlaying)street13Siren.Stop();
-        }
-        void Street13Put(Mesh mesh,Material material,Matrix4x4 pose){
-            if(mesh==null||material==null)return;
-            if(!street13Worn)street13Worn=Shown18.New("Police things",transform);
-            street13Worn.Put(mesh,material,pose);
         }
     }
 }
