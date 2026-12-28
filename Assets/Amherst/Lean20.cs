@@ -29,7 +29,7 @@ namespace Amherst
         }
         // Degrees at 0.8 g by height of the weight: a sports car 3, a sedan 5, pickup, van and SUV 7 to 8.
         static readonly Vector2[] table={new Vector2(.2f,2.4f),new Vector2(.32f,2.8f),new Vector2(.376f,3.1f),
-            new Vector2(.56f,5f),new Vector2(.65f,7.2f),new Vector2(.72f,7.5f),new Vector2(.85f,8f),new Vector2(1.4f,8.4f)};
+            new Vector2(.56f,5f),new Vector2(.65f,6.4f),new Vector2(.72f,7.5f),new Vector2(.85f,8f),new Vector2(1.4f,8.4f)};
         static float Table(float h){
             if(h<=table[0].x)return table[0].y;
             for(int i=1;i<table.Length;i++)if(h<=table[i].x)
