@@ -95,6 +95,9 @@ namespace Amherst
             // The receiver checks actual damage and one knockout per lethal shot.
             if(victim)guns27Spot-=guns27Along*4;
             foreach(int row in new[]{8,11,9,10}){
+                // As before each blow: an arrested shooter fired the rifle from the station, 95 m off.
+                Coop29ShotsCalm();
+                if(lead){yield return Coop16Until(()=>street13Outcome==0&&!Move10Limp,18);Guns27Stand();}
                 if(victim){
                     yield return Coop16Until(()=>street13Outcome==0&&!Coop29Safe(Coop16Me),18);
                     Coop16Check(coop16Waited,"ready for "+Arms29.Rows[row].name);

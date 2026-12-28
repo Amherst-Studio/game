@@ -218,7 +218,7 @@ namespace Amherst
             var p=new Coop29Player{
                 seat=Coop16Me,stamp=Coop16Stamp,flags=flags,person=traveler,finish=enamel,type=type,paint=paint,
                 loan=(Bike29Riding?Bike29Loan:missions13LoanActor)+1,ride=(coop16Seat+1)|(phone?64:0)|(riding?Coop29SeatNumber(coop16Seat)<<4:0)|(candidoLocked?0:128),x=at.x,y=at.y,z=at.z,mapX=map.x,mapY=map.y,
-                yaw=Coop16Wrap(yaw),pitch=pitchNow,roll=rollNow,speed=phone?rideCar14.speed:lake27Riding?Lake27Speed:Bike29Riding?Bike29Core.U:foot?pace*FootSpeed(runWeight>.5f):triumph?TriumphSpeed:speed,
+                yaw=Coop16Wrap(yaw),pitch=pitchNow,roll=rollNow,speed=phone?rideCar14.speed:lake27Riding?Lake27Speed:Bike29Riding?Bike29Core.U:foot?Swim21Swimming?m10Vel.magnitude:pace*FootSpeed(runWeight>.5f):triumph?TriumphSpeed:speed,
                 steer=Bike29Riding?Bike29Core.Steer*Mathf.Rad2Deg:lake27Riding?lake27Steer:steering,
                 pace=(int)(Mathf.Clamp01(Bike29Riding?Bike29Core.Throttle:pace)*255),run=(int)(Mathf.Clamp01(Bike29Riding?Bike29Effort:runWeight)*255),
                 stride=(int)(Mathf.Repeat((Bike29Riding?Bike29Core.Crank:stride)/(Mathf.PI*2),1)*255),parkX=own.x,parkY=own.y,

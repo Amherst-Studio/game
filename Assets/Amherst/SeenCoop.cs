@@ -317,8 +317,9 @@ namespace Amherst
                 }
                 if(!lead&&pilot.rig!=null&&town.Swim21Surface(pilot.map,out level)){
                     float head=pilot.rig.head.position.y-level,hips=pilot.rig.pelvis.position.y-level;
-                    Coop16Check(head>-.35f&&head<.75f&&hips<.15f&&hips>-1.2f,stroke==0?"treading figure lies in the water":"crawling figure lies in the water",
-                        $"head {head:F2} hips {hips:F2} m from the surface");
+                    // The hips hang .44 below the surface when treading and .14 in the crawl.
+                    Coop16Check(head>-.35f&&head<.75f&&hips<.15f&&hips>(stroke==0?-1.2f:-.3f),stroke==0?"treading figure lies in the water":"crawling figure lies in the water",
+                        $"head {head:F2} hips {hips:F2} m from the surface, {pilot.speed:F1} m/s");
                     var side=pilot.at;side.y=level;
                     yield return Coop29Photo(stroke==0?"follow-swim-tread":"follow-swim-crawl",side,
                         Quaternion.Euler(0,pilot.yaw*Mathf.Rad2Deg+90,0)*new Vector3(0,1.1f,3.2f));

@@ -820,6 +820,8 @@ namespace Amherst
         }
 
         internal bool Events16Active=>events16LiveOn;
+        // Not merely that one goes on somewhere within 140 m.
+        internal bool Events16TakesPart=>events16LiveOn&&events16Joined;
         internal Vector2 Events16MarkNow=>events16Mark;
         internal Vector2 Events16HomeNow=>events16Home;
 #if AMHERST_TESTS

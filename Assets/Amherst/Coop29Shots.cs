@@ -296,7 +296,12 @@ namespace Amherst
                 slot=Coop29Victim(index);
                 if(slot<0)return false;
                 foot=data.World(folks[slot].map,folks[slot].lift);
-            }else if(!Coop29Where(kind,index,ray.seen,out foot,out _))return false;
+            }else if(!Coop29Where(kind,index,ray.seen,out foot,out _)){
+#if AMHERST_TESTS
+                if(testing)Debug.Log($"AMHERST coop29 shot refused: kind {kind} seen {Coop16Stamp-ray.seen} ms ago, frame {Time.unscaledDeltaTime*1000:F0} ms");
+#endif
+                return false;
+            }
             bool down=false;
             if(kind==1){
                 if(!local)slot=Coop29Victim(index);
@@ -567,7 +572,7 @@ namespace Amherst
             }
             return m10Doll!=null&&!m10Doll.rising&&m10LastKnock=="blow"&&street13Health>0&&street13Outcome==0&&
                 page==0&&!typing&&!Shops15Host.Pad16MenuUp&&!window16&&!coop16Menu&&!cleanFrame&&rooms19Room==null&&!aboard14&&
-                !Heist29Fades()&&missions13FadeLeft<=0&&(Events16Host.Live==null||!Events16Host.Live.Events16Active);
+                !Heist29Fades()&&missions13FadeLeft<=0&&(Events16Host.Live==null||!Events16Host.Live.Events16TakesPart);
         }
         void Coop29WeaponPose(ref Coop29Pose p){
             if(Coop29Prone(Coop16Me)){p.pose=Coop29PronePose;p.held=0;return;}
