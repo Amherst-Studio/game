@@ -102,6 +102,7 @@ namespace Amherst
             Coop16Check(posed,"action30 the host sees the guest stomp");
             Coop16Check(hit!=null&&Guns27Dead(hit),"action30 the host counts the guest's blows to death",$"hurt {worst:F0}");
             yield return Coop16Stage(Action30Stomped,30);
+            StreetSetStars(0);      // the host stood by and shares the guest's crimes: the police would go after him first
             Coop16OnRoad(g.map+new Vector2(260,0),0);
             int wanted=0;
             yield return Coop16Until(()=>(wanted=Mathf.Max(wanted,g.stars))>0,30);

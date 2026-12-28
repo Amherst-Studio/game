@@ -202,7 +202,7 @@ namespace Amherst
                 yield return Guns27Wait(2);
                 bool stayed=f.guns27Hurt==40;
                 fight30Away[slot]=Fight30Heals-.5f;
-                var home=player;player=lastPose=home-guns27Along*50;
+                var home=player;player=lastPose=home-guns27Along*34;       // 42 m: out of healing reach, the crowd keeps them
                 yield return Guns27Wait(2.5f);
                 Fight30Check(stayed&&f.alive&&f.guns27Hurt==0,"a wound stays near, and is gone after two minutes away",$"stayed={stayed} alive={f.alive} hurt={f.guns27Hurt:F0}");
                 player=lastPose=home;

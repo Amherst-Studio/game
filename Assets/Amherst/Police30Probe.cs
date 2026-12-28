@@ -127,7 +127,7 @@ namespace Amherst
             }
             float took=police30Clock-began;
             Police30Check(search>2.5f&&search<4,"the search begins with a police car near",$"after {search:F1} s");
-            Police30Check(street13Stars==0&&least==2&&took>24&&took<27,"two stars go out together after 25 s",$"took={took:F1} least={least} "+Police30State());
+            Police30Check(street13Stars==0&&least==2&&took>26&&took<30,"two stars go out together, 25 s after the search begins",$"took={took:F1} least={least} "+Police30State());
             yield return Police30Wait(1);
             StreetSetStars(0);Street13PoliceClear();street13Spawn=0;
         }

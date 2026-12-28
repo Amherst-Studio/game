@@ -15,7 +15,7 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        static readonly string[] swim30Views={"side","behind","above"};
+        static readonly string[] swim30Views={"side","behind","above","front"};
         // What is measured, over every frame of one scene.
         float swim30Low,swim30High,swim30Mouth,swim30Slip,swim30Jump,swim30Speed;int swim30Slips,swim30Breaths;
         readonly Vector3[] swim30Wrist=new Vector3[2];readonly bool[] swim30Was=new bool[2];
@@ -71,7 +71,7 @@ namespace Amherst
             var sheet=new Texture2D(w*4,h*3,TextureFormat.RGB24,false);
             for(int frame=0;frame<36;frame++){
                 var at=where();var F=ahead();var R=Vector3.Cross(Vector3.up,F);
-                var eye=view==0?at+R*2.7f+Vector3.up*.55f:view==1?at-F*2.6f+Vector3.up*1.25f:at+Vector3.up*3.1f-F*.25f;
+                var eye=view==0?at+R*2.7f+Vector3.up*.55f:view==1?at-F*2.6f+Vector3.up*1.25f:view==3?at+F*2.6f+Vector3.up*.9f:at+Vector3.up*3.1f-F*.25f;
                 HoldCamera(eye,at-Vector3.up*(view==2?.3f:.12f),45);
                 yield return null;
                 each?.Invoke();
@@ -96,7 +96,10 @@ namespace Amherst
         IEnumerator Swim30Scene(string name,int settle){
             yield return Swim21Frames(settle);
             Swim30Clear();
-            for(int view=0;view<3;view++)yield return Swim30Sheet(name,view,Swim30Me,()=>walker.forward);
+            for(int view=0;view<4;view++){
+                if(view==3&&name!="crawl"&&name!="tread")continue;
+                yield return Swim30Sheet(name,view,Swim30Me,()=>walker.forward);
+            }
             Debug.Log("PROBE INFO swim30 "+name+": "+Swim30Numbers());
             Swim30Smooth(name);
         }
