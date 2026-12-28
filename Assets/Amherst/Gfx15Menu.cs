@@ -31,7 +31,7 @@ namespace Amherst
         partial void PlayPage(int which){
             if(which!=Gfx15Page||!I2GraphicsAvailable){page=0;return;}
             i2Timings=i2Root.Q<Label>("timings");
-            I2Bind("back",()=>page=3);
+            I2Bind("back",I4Back);
             I2Bind("best",()=>{
                 Gfx15Preset(gfx15,Gfx15Guess());
                 gfx15.upscaler="";

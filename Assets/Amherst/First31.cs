@@ -10,7 +10,7 @@ namespace Amherst
         int hattie46,dob46,board46,leader46;
         float elapsed46;
         bool tourOff46,notice46;
-        bool Dob46=>!dismissDob47&&Stage46==Start46.Dob&&dob46>=0&&target<0&&missions13Tracked<0&&tourOff46&&
+        bool Dob46=>!HasQuest74&&!dismissDob47&&Stage46==Start46.Dob&&dob46>=0&&target<0&&missions13Tracked<0&&tourOff46&&
             missions13!=null&&missions13.Times[dob46]==0&&Missions13Waiting(dob46);
         int Guide46=>Dob46?dob46:missions13Tracked;
         bool CandidoTask46=>CandidoOn&&candidoBeat!=CandidoBeat.Waiting;
@@ -118,7 +118,7 @@ namespace Amherst
 
         void Sightseeing46(){
             tourOff46=false;
-            missions13Tracked=-1;
+            SetQuest74(default);
             if(chapter<tour.Length)Navigate(tour[chapter]);
         }
 

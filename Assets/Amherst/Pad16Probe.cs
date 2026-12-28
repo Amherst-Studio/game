@@ -216,10 +216,10 @@ namespace Amherst
 
             yield return Pad16WheelAt(Pad16Aim(4,12,true),.35f);
             yield return Pad16WaitSec(.3f);
-            Pad16Line(game.Pad16Page==Valley.PageMissions,"activity list",game.Pad16Page,Valley.PageMissions);
+            Pad16Line(game.Pad16PhoneUp,"Quests",game.Pad16PhoneDepth,1);
             yield return Pad16Tap(east:true);
             yield return Pad16WaitSec(.2f);
-            if(game.Pad16Page!=0)game.Pad16Page=0;
+            if(game.Pad16PhoneUp)yield return Pad16Tap(east:true);
 
             bool crossed=false;
             yield return Pad16WheelSaw(Pad16Aim(5,12,true),Key.X,v=>crossed=v);
@@ -329,12 +329,13 @@ namespace Amherst
             if(game.I2FocusedMenuButton=="resume")seen++;
             yield return Pad16Dpad(1,0);
             yield return Pad16WaitSec(.12f);
-            if(game.I2FocusedMenuButton=="journal")seen++;
+            if(game.I2FocusedMenuButton=="map74")seen++;
             yield return Pad16Dpad(1,0);
             yield return Pad16WaitSec(.12f);
-            if(game.I2FocusedMenuButton=="quit")seen++;
-            Pad16Line(seen==3,"Toolkit pause focus moves across all three actions",seen,3);
+            if(game.I2FocusedMenuButton=="quests74")seen++;
+            Pad16Line(seen==3,"Pause focus moves across the first three actions",seen,3);
             if(game.I2ProbeGraphics()){
+                yield return Pad16WaitSec(.2f);
                 Pad16Line(game.I2FocusedMenuButton=="graphics-link","graphics button takes focus",game.Pad16Page,3);
             }
             if(game.I2FocusedMenuButton=="graphics-link"){
@@ -346,8 +347,9 @@ namespace Amherst
                 if(game.Pad16Page==Valley.PagePlay){
                     yield return Pad16Tap(east:true);
                     yield return Pad16WaitSec(.25f);
-                    Pad16Line(game.Pad16Page==3&&game.I2FocusedMenuButton=="resume",
-                        "B returns from graphics to pause",game.Pad16Page,3);
+                    Pad16Line(game.Pad16Page==Homecoming.Options74&&game.I2FocusedMenuButton=="graphics-link",
+                        "B returns from picture to options",game.Pad16Page,Homecoming.Options74);
+                    yield return Pad16Tap(east:true);yield return Pad16WaitSec(.2f);
                 }
             }
             yield return Pad16Tap(east:true);
@@ -1221,7 +1223,7 @@ namespace Amherst
         internal string I2FocusedMenuButton=>(i2Root?.panel?.focusController.focusedElement as UnityEngine.UIElements.Button)?.name;
         internal bool I2ProbeGraphics(){
             if(!I2GraphicsAvailable)return false;
-            i2Root?.Q<UnityEngine.UIElements.Button>("graphics-link")?.Focus();
+            page=Options74;
             return true;
         }
 

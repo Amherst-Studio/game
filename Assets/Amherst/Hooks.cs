@@ -119,8 +119,8 @@ namespace Amherst
         partial void MissionsStart();partial void MissionsTick(float dt);partial void MissionsLate(float dt);partial void MissionsReset();partial void MissionsDispose();
         partial void MissionsSave(Valley.Store store);partial void MissionsLoad(Valley.Store store);
         partial void MissionsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked);
-        partial void MissionsHud();partial void MissionsPage(int page);
-        // Inside PauseMenu(), after the three stock buttons. panel is the 788x594 dark card.
+        partial void MissionsHud();
+        // Picture settings use the same panel as pause.
         partial void PlayPause(Rect panel);
 
         // ===============================================================

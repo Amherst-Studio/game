@@ -198,6 +198,7 @@ namespace Amherst
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
             "-phone31Probe",
+            "-quest74Probe",
             "-police30Probe",
             "-police28Probe",
             "-radar15Probe",
@@ -248,6 +249,11 @@ namespace Amherst
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(StepsProbe48());
                 Application.Quit(passed48?0:3);yield break;
+            }
+            if(Valley.Has("-quest74Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(QuestProbe74());
+                Application.Quit(failures74==0&&finished74?0:3);yield break;
             }
             if(Valley.Has("-phone31Probe")){
                 Directory.CreateDirectory(TestFolder);

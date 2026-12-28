@@ -3,12 +3,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.UIElements;
-using UiButton=UnityEngine.UIElements.Button;
 using A13=Amherst.Activities;
 using Object=UnityEngine.Object;
 
-// Everything seen: goal, distance, timer, subtitles, questions, cards, the list page
-// (I, or Valley.PageMissions), map icons and route, and the soft columns in the world.
 // Laid out on the 1280x720 canvas; the top right corner is left alone.
 namespace Amherst
 {
@@ -34,11 +31,11 @@ namespace Amherst
         readonly List<string> missions13CardLines=new List<string>(4);
         string missions13Prompt="";
         int missions13PromptFor=-1;
-        string[] missions13Rows,missions13Bests,missions13States;
+        string[] missions13Rows;
 
         void Missions13HudStart(){
             int n=missions13Book.Activities.Length;
-            missions13Rows=new string[n];missions13Bests=new string[n];missions13States=new string[n];
+            missions13Rows=new string[n];
             // The phone can start guidance before the full mission list ever opens.
             foreach(var a in missions13Book.Activities)missions13Rows[a.Index]=a.Texts[a.Title];
             const int Sides=24;
@@ -119,8 +116,13 @@ namespace Amherst
             // Before the town draws, and after the car has its pose for this frame.
             Missions13Cars();
             Heist29LotLate(dt);
-            if(!typing&&!cleanFrame&&(page==0||page==Valley.PageMissions)&&Tap(missions13ListKey)){
-                if(page==0){Missions13FillList();page=Valley.PageMissions;}else page=0;
+            if(!typing&&!cleanFrame&&page==0&&!up14&&actionFrame74!=Time.frameCount&&I1Tap(Cmd.Activities))OpenQuests74();
+            int job=Running74?e.Now.Index:-1;
+            int step=Running74?e.StepIndex:-1;
+            if(SideRunning74){Side15Host.Active74(out step,out _,out _);job=int.MaxValue;}
+            if(job!=priorJob74||step!=priorStep74){
+                if(job>=0)stepUntil74=Time.unscaledTime+3;
+                priorJob74=job;priorStep74=step;
             }
             missions13SaidLeft-=dt;missions13SignLeft-=dt;missions13FadeLeft-=dt;
             if(missions13DoneUp){missions13CardLeft-=dt;if(missions13CardLeft<=0)missions13DoneUp=false;}
@@ -131,19 +133,23 @@ namespace Amherst
             Vector2 goal=default;missions13Aiming=false;
             if(e.State==A13.State.Running&&e.MarkerCount>0){goal=new Vector2(e.Markers[0].X,e.Markers[0].Y);missions13Aiming=true;}
             else if(Aim46){goal=missions13Starts[Guide46];missions13Aiming=true;}
+            else if(present74&&HasQuest74&&SideTask46&&!SceneBox46&&!Side15Host.Events16SideBusy){
+                goal=quest74.at;missions13Aiming=true;
+            }
+            if(missions13Aiming)bearing74=directions31[Mathf.RoundToInt(WorldData.Heading(goal-player)*4/Mathf.PI)&7];
             missions13DistanceClock-=dt;
-            if(missions13RouteDirty||missions13Aiming&&missions13Route.Count==0&&(missions13RouteTo!=goal||missions13DistanceClock<=0)){
+            if(missions13RouteDirty||missions13Aiming&&(Running74||Aim46)&&missions13Route.Count==0&&(missions13RouteTo!=goal||missions13DistanceClock<=0)){
                 if(dt>0){
                     missions13RouteDirty=false;missions13Route.Clear();
-                    if(missions13Aiming){missions13Route=RouteBetween(player,goal);missions13RouteTo=goal;}
+                    if(missions13Aiming&&(Running74||Aim46)){missions13Route=RouteBetween(player,goal);missions13RouteTo=goal;}
                 }
             }
-            if(!missions13Aiming)missions13Route.Clear();
+            if(!missions13Aiming||!Running74&&!Aim46)missions13Route.Clear();
             if(missions13DistanceClock<=0)missions13DistanceClock=2;
             if(missions13Aiming){
                 float d=Vector2.Distance(player,goal);
                 int rounded=d<152?Mathf.RoundToInt(d*3.28084f/5):100+Mathf.RoundToInt(d/16);
-                if(rounded!=missions13DistanceWas){missions13DistanceWas=rounded;missions13Distance=DistanceText(d);}
+                if(rounded!=missions13DistanceWas){missions13DistanceWas=rounded;missions13Distance=Distance74(5,d*d);}
             }
             if(e.TimeLeft>=0){
                 int s=Mathf.CeilToInt(e.TimeLeft);
@@ -172,6 +178,10 @@ namespace Amherst
             Missions13SignHud();
             if(!Missions13OnJob&&missions13Offer<0&&!missions13DoneUp&&!RaceBusy23)CandidoHud();
             float y=90;
+            if(Time.unscaledTime<stepUntil74&&(Running74||SideRunning74||present74)){
+                Fill(26,y-25,110,24,missions13Shade);
+                Text("New step",38,y-25,95,24,13,Mint,bold);
+            }
             // The phone's ride writes its pills and the friend's words along the bottom.
             float low=aboard14||sayTime14<sayLong14?H-82:H;
             if(e.State==A13.State.Running){
@@ -197,11 +207,12 @@ namespace Amherst
                 }
                 // A row of its own: the prompt "E     Talk" is drawn only while nobody speaks.
                 if(Heist29CanPay){Fill(26,y,330,30,missions13Shade);Text(Pad16.Text(Pad16Hints.Either("{Answer1}     Pay it a dollar","{Wheel} + {Look}: Pay it a dollar")),38,y,306,30,13,e.Warn>0?Gold:Milk,bold);y+=34;}
-            }else if(TrackTask46&&missions13Aiming){
+            }else if((TrackTask46&&!Side15Host.Events16SideBusy||present74&&SideTask46&&!SceneBox46&&!Side15Host.Events16SideBusy)&&missions13Aiming){
                 Task46();
-                Fill(26,y,330,30,missions13Shade);
-                Text(Dob46?"See Dob about the pies":missions13Rows[missions13Tracked],42,y,306,30,15,Gold,bold);
-                Missions13Direction(y+32);
+                Fill(26,y,330,64,missions13Shade);
+                Text(present74?quest74.name:Dob46?"See Dob about the pies":missions13Rows[missions13Tracked],42,y,306,24,15,Gold,bold);
+                Text(present74?quest74.description:"Talk to the giver.",42,y+24,306,40,13,Milk,bold,TextAnchor.UpperLeft,true);
+                Missions13Direction(y+66);
             }
             // Checkpoints, finds and wrong tries.
             if(missions13SignLeft>0){
@@ -283,8 +294,10 @@ namespace Amherst
             Pad16Hints.Either("{Answer1}","{Wheel} + {Look} 1"),Pad16Hints.Either("{Answer2}","{Wheel} + {Look} 2"),
             Pad16Hints.Either("{Answer3}","{Wheel} + {Look} 3"),Pad16Hints.Either("{Answer4}","{Wheel} + {Look} 4")
         };
+        string bearing74;
         void Missions13Direction(float y){
-            Fill(26,y,150,34,missions13Shade);
+            Fill(26,y,256,34,missions13Shade);
+            Text(bearing74,166,y,110,34,15,Mint,bold);
             Collect31();
             if(mode31!=2){
                 var kind=Kind31.Goal;
@@ -303,94 +316,5 @@ namespace Amherst
             return y+34;
         }
 
-        // ---------------------------------------------------------------- the list
-        void Missions13FillList(){
-            var e=missions13;
-            for(int i=0;i<missions13Book.Activities.Length;i++){
-                var a=missions13Book.Activities[i];
-                missions13Bests[i]=e.Best[i]>0?Missions13Minutes(e.Best[i]):"";
-                string state;
-                if(!Missions13Offered(i))state="Not in town yet";
-                else if(e.Now!=null&&e.Now.Index==i)state="Under way";
-                else if((coop16Client?e.Open[i]:e.CanStart(i))||e.State!=A13.State.Idle&&e.Times[i]==0&&e.Open[i])state="Open";
-                else if(a.Plan>=0&&e.Times[i]>0&&!e.Open[i])state="Ready";
-                else if(e.Times[i]>0)state=a.Again>=0?"Again later":"Done";
-                else{
-                    state="Later";
-                    foreach(int before in a.After)if(e.Times[before]==0){var b=missions13Book.Activities[before];state="After "+b.Texts[b.Title];break;}
-                    if(state=="Later"&&a.AfterCount>0)state="After "+a.AfterCount+" others";
-                }
-                missions13States[i]=state;
-            }
-        }
-        const int Missions13PerPage=17;int missions13ListPage;
-        VisualElement i5aActivities;
-        UiButton i5aNext;
-        Label i5aCash,i5aActivityHint;
-        int i5aPageCount;
-
-        partial void MissionsPage(int index){
-            if(!valleyOn||!On(Valley.Sys.Missions)||missions13==null||index!=Valley.PageMissions){page=0;return;}
-            if(missions13States[0]==null)Missions13FillList();
-            i5aCash=i2Root.Q<Label>("cash");
-            i5aActivityHint=i2Root.Q<Label>("activity-hint");
-            i5aActivities=i2Root.Q("activities");
-            i5aPageCount=Mathf.Max(1,(missions13Book.Activities.Length+Missions13PerPage-1)/Missions13PerPage);
-            missions13ListPage=Mathf.Clamp(missions13ListPage,0,i5aPageCount-1);
-            i5aNext=I2Bind("next-page",()=>missions13ListPage=(missions13ListPage+1)%i5aPageCount,i5aPageCount>1);
-            i2Root.RegisterCallback<WheelEvent>(ev=>{
-                if(ev.delta.y!=0)missions13ListPage=Mathf.Clamp(missions13ListPage+(ev.delta.y>0?1:-1),0,i5aPageCount-1);
-            });
-            for(int slot=0;slot<Missions13PerPage;slot++){
-                int offset=slot;
-                var row=new VisualElement();
-                row.AddToClassList("activity");
-                foreach(var part in new[]{"name","kind","best","state"}){
-                    var cell=new Label();
-                    cell.AddToClassList(part);
-                    row.Add(cell);
-                }
-                for(int star=0;star<3;star++){
-                    var mark=new VisualElement();
-                    mark.AddToClassList("star");
-                    mark.style.left=444+star*20;
-                    row.Add(mark);
-                }
-                row.Add(new UiButton(()=>{
-                    int i=missions13ListPage*Missions13PerPage+offset;
-                    if(page!=Valley.PageMissions||i>=missions13HasStart.Length||!missions13HasStart[i]||
-                        missions13.State!=A13.State.Idle||!(coop16Client?missions13.Open[i]:missions13.CanStart(i)))return;
-                    missions13Tracked=i;missions13RouteDirty=true;page=0;
-                }){text="SHOW WAY"});
-                i5aActivities.Add(row);
-            }
-            I5aActivitiesUpdate();
-            if(i5aPageCount>1)i5aNext.Focus();
-            else foreach(var row in i5aActivities.Children())if(row.style.display.value!=DisplayStyle.None&&row[7].style.display.value!=DisplayStyle.None){row[7].Focus();break;}
-        }
-        void I5aActivitiesUpdate(){
-            var e=missions13;
-            if(e==null||!On(Valley.Sys.Missions)){page=0;return;}
-            I5aText(i5aActivityHint,Pad16.Text(Pad16Hints.Either("{Activities}  /  {Pause} CLOSE","{Close} CLOSE")));
-            I5aText(i5aCash,"$"+e.Cash);
-            I5aText(i5aNext,"PAGE "+(missions13ListPage+1)+" / "+i5aPageCount);
-            for(int slot=0;slot<Missions13PerPage;slot++){
-                var row=i5aActivities[slot];
-                int i=missions13ListPage*Missions13PerPage+slot;
-                bool present=i<missions13Book.Activities.Length;
-                I5aShow(row,present);
-                if(!present)continue;
-                bool open=e.State==A13.State.Idle&&(coop16Client?e.Open[i]:e.CanStart(i));
-                row.EnableInClassList("open",open);
-                row.EnableInClassList("tracked",missions13Tracked==i);
-                I5aText((Label)row[0],missions13Rows[i]);
-                I5aText((Label)row[1],missions13Book.Activities[i].Kind);
-                I5aText((Label)row[2],missions13Bests[i]);
-                I5aText((Label)row[3],missions13States[i]);
-                for(int star=0;star<3;star++)row[4+star].EnableInClassList("earned",star<e.Stars[i]);
-                I5aShow(row[7],open&&missions13HasStart[i]);
-                row[7].EnableInClassList("primary",missions13Tracked==i);
-            }
-        }
     }
 }
