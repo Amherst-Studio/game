@@ -95,10 +95,8 @@ namespace Amherst
             var rack=tune18.Rack;
             float rate=turn*steering<0?rack[0]:turn==0?Mathf.Lerp(rack[1],rack[2],rackAge*10):Mathf.Lerp(rack[3],rack[4],rackAge*10);
             steering=Mathf.MoveTowards(steering,turn,Step*rate);
-            float limit=Mathf.Clamp(Mathf.Atan(wheelbase*tune18.SteerGain/(v*v+tune18.SteerSoft))*Mathf.Rad2Deg+tune18.SteerExtra,tune18.SteerMin,tune18.SteerMax);
-            // At speed the lock above ends well short of what the tyres hold: let the wheels turn further.
-            limit=Mathf.Min(limit*Mathf.Lerp(1,drive10Turn,Mathf.SmoothStep(0,1,(v-12)/20)),tune18.SteerMax);
-            steerDegrees=limit*steering;
+            float limit=Drive10Lock(v);
+            steerDegrees=Drive10Follow(limit*steering);
             Drive10Assist(limit);
 
             // Ackermann geometry. Both projected front axles intersect the
@@ -280,7 +278,10 @@ namespace Amherst
                 TorqueDrive21(handbrake,ref torque);
                 BrakeDrive21(opposite&&u>0,turn,ref brake);
                 if(torque>0&&row.Governor>0)torque*=Mathf.Clamp01((row.Governor-v)/.6f);
-                if(row.Stability>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-row.Stability)/6);
+                // Stability control. The two sports cars have none in town, where they may slide on the throttle; from 60 km/h on, and
+                // on loose ground, they have it like the others, or gas and a held key alone would swing the tail right out.
+                float calm=row.Stability>0?row.Stability:row.Rally?0:Mathf.Lerp(40,4,drive10Wheels[2].surface==Drive10Surface.Asphalt?(v-11)/6:1);
+                if(calm>0&&!handbrake)torque*=Mathf.Clamp01(1-(Mathf.Abs(Drive10Slide())-calm)/6);
                 // Leave the handbrake and final crawl/gear-change hold direct.
                 bool service=opposite&&!handbrake&&v>.65f;
                 SetServiceSteps(service&&!Drive10On);

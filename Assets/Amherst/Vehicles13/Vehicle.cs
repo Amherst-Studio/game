@@ -4,6 +4,8 @@
 // In the game: fill Body from the Rigidbody and each Wheel (Grounded, Point, Normal, Force, GroundSpeed, Surface) from its
 // WheelCollider, call Drive.Step, give Body.Force, Body.Torque and Body.Spin (an angular acceleration) to the Rigidbody, simulate, call Drive.After.
 // VehicleSim does the same with its own springs and body: for tests, and for traffic that needs no engine physics.
+// Steering, anti-lock brakes, engine braking and the place of the contact have moved on in Drive10.cs and Handling.cs since; to try
+// a change to the game's cars outside Unity, compile those files themselves (_builds/next30/steersim does).
 using System;
 namespace Amherst {
     public struct Vec {
@@ -214,13 +216,15 @@ namespace Amherst {
         public VehicleSim(VehicleTable t,IGround ground,Vec position=default,float yaw=0){T=t;Ground=ground;Drive=new Drive(t);Body.Position=position;Body.Rotation=Rot.Yaw(yaw);}
         public void Step(float gas,float way,bool hand,float gripScale=1){Drive.Step(Body,gas,way,hand,Wet,Dt,gripScale);Simulate(Dt);Drive.After(Body,Dt);}
         public void Push(float speed){Body.Velocity=Body.Rotation*new Vec(0,0,1)*speed;Drive.Reset();}
+        // As Unity's wheels: at Rest the spring carries the wheel's share of the weight.
+        float Carried(int a){var S=T.Sockets;float back=S[S.Length-1].Z,share=(T.Com.Z-back)/(S[0].Z-back);return .5f*T.Mass*9.81f*(a==0?share:(1-share)/(S.Length/2-1));}
         public void Simulate(float dt){
             var b=Body;Vec up=b.Rotation*new Vec(0,1,0),com=b.Position+b.Rotation*T.Com;
             for(int i=0;i<Drive.Wheels.Length;i++){
                 int a=i>>1;var w=Drive.Wheels[i];Vec top=b.Position+b.Rotation*T.Sockets[i];Ground.At(top.X,top.Z,out float height,out Vec n,out Ground surface);
                 float along=(top.Y-height)*n.Y/MathF.Max(.05f,Vec.Dot(up,n)),ext=along-T.Radius[a],far=T.Travel[a];
                 if(ext>far){w.Grounded=w.Touched=false;w.Force=0;continue;}
-                float rate=w.Touched?(w.Ext-ext)/dt:0,f=T.Spring[a]*(T.Rest[a]*far-ext)+T.Damper[a]*rate;w.Ext=ext;w.Touched=true;if(ext<0)f+=T.Spring[a]*9*-ext;if(T.Rally){float z=.05f;if(ext<z){f+=T.Spring[a]*T.StopRate*(z-ext)*(z-ext)/z+T.Damper[a]*rate*(rate>0?0f:.3f)*(1-MathF.Max(0,ext)/z);}}
+                float rate=w.Touched?(w.Ext-ext)/dt:0,f=Carried(a)+T.Spring[a]*((1-T.Rest[a])*far-ext)+T.Damper[a]*rate;w.Ext=ext;w.Touched=true;if(ext<0)f+=T.Spring[a]*9*-ext;if(T.Rally){float z=.05f;if(ext<z){f+=T.Spring[a]*T.StopRate*(z-ext)*(z-ext)/z+T.Damper[a]*rate*(rate>0?0f:.3f)*(1-MathF.Max(0,ext)/z);}}
                 f=MathF.Max(0,f);w.Grounded=true;w.Point=top-up*along;w.Normal=n;w.Force=f;w.Surface=surface;b.Push(n*f,w.Point+up*T.StrutHeight,com);
             }
             Vec v=b.Velocity+b.Force*(dt/T.Mass);v.Y-=9.81f*dt;b.Velocity=v*MathF.Max(0,1-T.Damping*dt);
