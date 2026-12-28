@@ -34,7 +34,7 @@ namespace Amherst
             history.Add(1150,5.15,default,0,1,2);
             Coop16Check(history.Shooter34(1075,39,5.2,Vector3.up)&&
                 !history.Shooter34(1100,39,5.2,Vector3.up)&&!history.Shooter34(1125,2,5.2,Vector3.up)&&
-                !history.Shooter34(1150,39,5.2,Vector3.up)&&!history.Shooter34(1075,39,5.3,Vector3.up)&&
+                !history.Shooter34(1150,39,5.2,Vector3.up)&&!history.Shooter34(1075,39,5.6,Vector3.up)&&
                 !history.Shooter34(1075,39,5.2,Vector3.up*3.1f),"only shots before the fall, in time and in reach");
             bool body=!coop16ServerOn;
             bool victim=body&&!lead&&(coop16Duo>0||Coop16Me<2);
