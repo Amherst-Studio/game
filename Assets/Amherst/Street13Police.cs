@@ -534,7 +534,7 @@ namespace Amherst
             Street13Stand(o,moved);
             if(Feet13&&!Swim21Refuge&&Coop29Clear(Coop29Quarry,2,System.Array.IndexOf(street13Officers,o))&&(player-o.map).sqrMagnitude<=Street13ArrestReach*Street13ArrestReach){
                 o.arrest+=dt;
-                if(street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;Street13Hurt(Street13OfficerPunch);}
+                if(street13Stars>=3&&o.cool<=0&&!Move10Limp){o.cool=1.5f;Street13Blow32(Street13OfficerPunch,Heading(player-o.map));}
                 if(o.arrest>=Street13ArrestTime)Street13Begin(2);
             }else o.arrest=0;
         }

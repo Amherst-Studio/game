@@ -313,7 +313,7 @@ namespace Amherst
                     if(d<1.4f&&p.clock>1.1f&&!Move10Limp){p.clock=0;p.swing=Street13PunchTime;}
                     // The blow lands partway through the swing.
                     if(p.swing>0&&p.swing<=Street13PunchTime-Street13PunchAt&&p.swing+dt>Street13PunchTime-Street13PunchAt&&d<1.5f){
-                        if(!coop16On)Street13Hurt(Street13FighterPunch);
+                        if(!coop16On)Street13Blow32(Street13FighterPunch,Heading(to));
                         else Coop29HurtPlayer(p.foe,Street13FighterPunch*Street13Tough,0,255,f.heading,false);
                         Street13Thump(player);
                     }

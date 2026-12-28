@@ -55,6 +55,9 @@ namespace Amherst
         void Street13HudClock(float dt){
             street13TickClock-=dt;street13Flash-=dt;
         }
+        float Street13FadeStart32=>street13Outcome==2?2f:1.4f;
+        float Street13Dark32=>Mathf.Clamp01((street13OutcomeClock-Street13FadeStart32)/(Street13MoveAt-Street13FadeStart32-.1f))*
+            Mathf.Clamp01((Street13OutcomeTime-street13OutcomeClock)/1.2f);
         partial void PlayHud(){
             if(!street13On||aboard14)return;
             var shade=new Color(.018f,.03f,.044f,.88f);
@@ -83,11 +86,10 @@ namespace Amherst
             Fight30Hud();
             if(street13Outcome==0)return;
             float t=street13OutcomeClock;
-            float dark=Mathf.Clamp01(t/1.2f)*Mathf.Clamp01((Street13OutcomeTime-t)/1.2f);
-            I4Black(dark);
+            I4Black(Street13Dark32);
             string title=street13Outcome==1?"KNOCKED OUT":"ARRESTED";
             var tone=street13Outcome==1?new Color(.95f,.4f,.3f):new Color(.45f,.66f,1);
-            tone.a=Mathf.Clamp01(t*2)*Mathf.Clamp01((Street13OutcomeTime-t)*2);
+            tone.a=Mathf.Clamp01((t-Street13FadeStart32)*2)*Mathf.Clamp01((Street13OutcomeTime-t)*2);
             Center(title,0,H*.5f-60,W,120,84,tone,bold);
         }
     }
