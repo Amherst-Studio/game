@@ -33,6 +33,7 @@ namespace Amherst
             public Vector3 flung;public string wear;
             public List<Vector2> path;
             public int pathAt,trailAt,shape,paint,id;
+            public Steer79 steer79;
         }
         readonly Missions13Actor[] missions13Actors=new Missions13Actor[A13.Book.MaxActors];
         readonly List<Missions13Actor> missions13Leaving=new List<Missions13Actor>(32);
@@ -288,6 +289,7 @@ namespace Amherst
             // A checkpoint replaces the actor in place. Retaining a burning copy here would destroy the replacement.
             if(def.Is==A13.Stuff.Vehicle&&!coop16Client)Wreck31Forget(Wreck31Job(a.id));
             a.kind=def.Is;a.model=def.Model;a.here=true;a.aboard=a.arrived=a.down=false;a.path=null;a.liftIn=0;a.travel=0;a.speed=0;a.order=A13.Order.Stand;
+            a.steer79=default;a.wait=0;
             a.name=def.Who>=0?missions13Book.People[def.Who].Name:"";
             a.facing=a.endFacing=facing;
             a.at=a.target=def.Is==A13.Stuff.Vehicle?at:Missions13Spot(at);
@@ -491,12 +493,11 @@ namespace Amherst
                 case A13.Order.Follow:{
                     float behind=Vector2.Distance(a.at,player);
                     if(a.kind==A13.Stuff.Person){if(behind>2.5f)Missions13Walk(a,player,behind>12?3.5f:1.6f,dt);break;}
-                    if(behind<11)break;
                     a.trailAt=Mathf.Clamp(a.trailAt,Mathf.Max(0,missions13TrailCount-255),Mathf.Max(0,missions13TrailCount-1));
                     var next=missions13TrailCount>0?missions13Trail[a.trailAt&255]:player;
-                    if((next-a.at).sqrMagnitude<9&&a.trailAt<missions13TrailCount-1){a.trailAt++;next=missions13Trail[a.trailAt&255];}
-                    a.speed=Mathf.Min(15.2f,2+(behind-11)*.8f);
-                    Missions13Roll(a,next,dt);
+                    float lead=Mathf.Clamp(4+a.wait*.5f,4,12);
+                    while((next-a.at).sqrMagnitude<lead*lead&&a.trailAt<missions13TrailCount-1){a.trailAt++;next=missions13Trail[a.trailAt&255];}
+                    Missions13Roll(a,next,Mathf.Clamp((behind-10)*.8f,0,15.2f),dt);
                 }break;
             }
         }
@@ -535,26 +536,48 @@ namespace Amherst
             }
             a.stuck+=dt;return false;
         }
-        void Missions13Roll(Missions13Actor a,Vector2 to,float dt){
-            var v=to-a.at;float left=v.magnitude;
-            if(left<.05f)return;
-            float step=Mathf.Min(left,a.speed*dt);
-            a.at+=v/left*step;a.travel+=step;
-            a.facing+=Mathf.Clamp(Angle(a.facing,WorldData.Heading(v)),-2.5f*dt,2.5f*dt);
+        // Keep the wheels and body together if the bumper meets a building.
+        internal void DriveRoad79(ref Steer79 steer,ref Vector2 at,ref Vector2 forward,ref float pace,
+            Vector2 target,float want,int shape,float dt,Wreck31Damage damage=null){
+            var next=at;
+            var way=forward;
+            var was=steer;
+            steer.Drive79(ref next,ref way,ref pace,target,want,shape,dt,this,damage);
+            if(next==at)return;
+            var body=Cars18.Body(shape);
+            float sign=Mathf.Sign(Vector2.Dot(next-at,forward));
+            var bumper=next+way*(sign*body.length);
+            var side=new Vector2(-way.y,way.x)*(body.width*.9f);
+            if(town.InBuilding(bumper)||town.InBuilding(bumper+side)||town.InBuilding(bumper-side)){
+                steer=was;pace=0;
+                if(sign>0)steer.Block79();
+                else {steer.CancelRoll79();steer.phase79=3;}
+                return;
+            }
+            at=next;forward=way;
+        }
+        void Missions13Roll(Missions13Actor a,Vector2 to,float want,float dt){
+            var forward=WorldData.Direction(a.facing);
+            if(want<=0&&a.steer79.phase79!=0)a.steer79=new Steer79{wheel79=a.steer79.wheel79};
+            float before=a.steer79.travel79;
+            DriveRoad79(ref a.steer79,ref a.at,ref forward,ref a.wait,to,want,a.shape,dt,Wreck31At(Wreck31Job(a.id)));
+            a.facing=WorldData.Heading(forward);
+            a.travel+=a.steer79.travel79-before;
+            a.speed=a.wait;
         }
         // Along the road route at about the limit, slower for corners, never through the player.
         void Missions13DriveAlong(Missions13Actor a,float dt){
-            while(a.pathAt<a.path.Count&&(a.path[a.pathAt]-a.at).sqrMagnitude<4)a.pathAt++;
+            float lead=Mathf.Clamp(4+a.wait*.55f,4,12);
+            while(a.pathAt<a.path.Count&&(a.path[a.pathAt]-a.at).sqrMagnitude<(a.pathAt+1==a.path.Count?4:lead*lead))a.pathAt++;
             if(a.pathAt>=a.path.Count){a.arrived=true;return;}
             var next=a.path[a.pathAt];
             float bend=Mathf.Abs(Angle(a.facing,WorldData.Heading(next-a.at)));
             float want=13.4f*a.pace*(bend>.5f?.45f:1)*missions13Haste;
+            if(a.pathAt+1==a.path.Count)want=Mathf.Min(want,Mathf.Sqrt(10*Mathf.Max(0,Vector2.Distance(next,a.at)-1.5f)));
             var ahead=player-a.at;
             var f=WorldData.Direction(a.facing);
             if(ahead.sqrMagnitude<100&&Vector2.Dot(ahead,f)>0&&Mathf.Abs(ahead.x*f.y-ahead.y*f.x)<2)want=0;
-            a.wait=Mathf.MoveTowards(a.wait,want,dt*(want<a.wait?9:3));
-            a.speed=a.wait;
-            Missions13Roll(a,next,dt);
+            Missions13Roll(a,next,want,dt);
         }
         void Missions13Show(Missions13Actor a,float dt){
             a.liftIn-=dt;
@@ -637,7 +660,7 @@ namespace Amherst
                 bool away=walking||street13Other;
                 if(!away)bus.travel+=speed*dt;
                 missionDoor56=Mathf.MoveTowards(missionDoor56,away||Mathf.Abs(speed)<.6f?1:0,1.25f*dt);
-                vehicles22.Add(-56,(int)Job22.Bus,LoanPose58(),bus.travel,missionDoor56);
+                vehicles22.Add(-56,(int)Job22.Bus,LoanPose58(),bus.travel,missionDoor56,away?0:steering*22*Mathf.Deg2Rad);
             }
             for(int k=0;k<missions13.CastCount;k++){
                 var a=missions13Actors[k];
@@ -651,7 +674,7 @@ namespace Amherst
         void MissionParkedBus56(Missions13Actor a,int uid){
             if((a.at-player).sqrMagnitude>500*500)return;
             var pose=Matrix4x4.TRS(data.World(a.at,-.012f),Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0),Vector3.one);
-            vehicles22.Add(uid,(int)Job22.Bus,pose,a.travel,1);
+            vehicles22.Add(uid,(int)Job22.Bus,pose,a.travel,1,a.steer79.wheel79);
         }
         // Ours carry a paint number above 12000 so that they can be taken out again.
         void Missions13Cars(){
@@ -672,7 +695,8 @@ namespace Amherst
             :Matrix4x4.TRS(car.position,car.rotation,Vector3.one);
         void Missions13Car(Missions13Actor a){
             if(a.model=="bus"||(a.at-player).sqrMagnitude>500*500)return;
-            town.passing.Add(new Neighborhood.PassingCar{type=a.shape,paint=12000+a.paint,parked=a.speed<=0,travel=a.travel,
+            town.passing.Add(new Neighborhood.PassingCar{type=a.shape,paint=12000+a.paint,parked=Mathf.Abs(a.speed)<.01f,travel=a.travel,
+                reverse79=a.speed<0,rack79=a.steer79.wheel79,
                 pose=Matrix4x4.TRS(data.World(a.at,-.012f),Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0),Vector3.one)});
         }
         partial void MissionsWalkBlocked(Vector2 from,Vector2 to,ref bool blocked){

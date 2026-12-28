@@ -514,9 +514,8 @@ namespace Amherst
             if(s==null||!Life21Route(c))return false;
             var lane=TrafficLane(c,c.position,c.to,out var dir);
             var delta=SolidMap(s.body.position)-lane;
-            var f=SolidMap(s.body.rotation*Vector3.forward).normalized;
             return !Wreck31Dead(Wreck31Traffic(c))&&s.damage<2.5f&&Life21Rests(c)&&Mathf.Abs(Vector2.Dot(delta,Life21Right(dir)))<2.6f&&
-                Vector2.Dot(delta,dir)>-5.5f&&Vector2.Dot(delta,dir)<12&&Vector2.Dot(f,dir)>.8f;
+                Vector2.Dot(delta,dir)>-5.5f&&Vector2.Dot(delta,dir)<12&&(s.body.rotation*Vector3.up).y>.9f;
         }
         void Life21Leave(int i){
             ref var d=ref life21Pair[i];

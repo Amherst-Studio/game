@@ -359,7 +359,9 @@ namespace Amherst
                 float x=r.Fixed32(100,Coop16Edge),y=r.Fixed32(100,Coop16Edge),facing=r.Fixed16(10000),pace=r.Byte()*.1f;
                 if(!r.Ok)return;
                 coop16ActorFlags[k]=flags;coop16ActorSpeed[k]=pace;
-                coop16ActorTracks[k].Add(stamp,now,new Vector3(x,0,y),facing);
+                if((flags&1)==0)coop16ActorTracks[k].Clear();
+                else coop16ActorTracks[k].Add(stamp,now,new Vector3(x,0,y),facing,
+                    arc79:e.Now.Actors[k].Is==A13.Stuff.Vehicle&&e.Now.Actors[k].Model!="bicycle"?1:0);
             }
             int phase=r.Byte(),leader=r.Byte();
             if(!r.Ok||phase>(int)Start46.Free||leader>=coop16Guests.Length){r.Ok=false;return;}
@@ -458,12 +460,20 @@ namespace Amherst
             double now=Coop16Now;
             for(int k=0;k<A13.Book.MaxActors;k++){
                 var a=missions13Actors[k];
-                bool wanted=e.State!=A13.State.Idle&&k<e.CastCount&&(coop16ActorFlags[k]&1)!=0&&coop16ActorTracks[k].Sample(now,out var p,out float facing);
-                if(!wanted){if(a.here)Missions13Release(k);continue;}
-                coop16ActorTracks[k].Sample(now,out p,out facing);
+                if(e.State==A13.State.Idle||k>=e.CastCount||(coop16ActorFlags[k]&1)==0||
+                    !coop16ActorTracks[k].Sample(now,out var p,out float facing)){
+                    if(a.here)Missions13Release(k);
+                    continue;
+                }
                 var at=new Vector2(p.x,p.z);
                 if(!a.here)Missions13Create(a,e.Now.Actors[k],at,facing);
-                a.at=a.target=at;a.facing=facing;a.speed=coop16ActorSpeed[k];a.travel+=a.speed*dt;
+                a.speed=coop16ActorSpeed[k];
+                if(a.kind==A13.Stuff.Vehicle&&a.model!="bicycle"){
+                    float roll=Roll79(at-a.at,WorldData.Direction(a.facing),WorldData.Direction(facing),a.shape,dt,ref a.steer79);
+                    a.travel+=roll;
+                    if(dt>0)a.speed=roll/dt;
+                }else a.travel+=a.speed*dt;
+                a.at=a.target=at;a.facing=facing;
                 a.aboard=(coop16ActorFlags[k]&2)!=0;a.arrived=(coop16ActorFlags[k]&4)!=0;a.down=(coop16ActorFlags[k]&8)!=0;
                 // Fallen off the outside: thrown once, here as on the host.
                 bool off=(coop16ActorFlags[k]&16)!=0;

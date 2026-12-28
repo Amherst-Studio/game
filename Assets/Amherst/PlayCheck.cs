@@ -159,6 +159,7 @@ namespace Amherst
         static readonly string[] ownTests={
             "-voices76PeopleProbe",
             "-dealer78Probe",
+            "-steer79Probe",
             "-start72Probe",
             "-sound75Probe",
             "-bike29Probe",
@@ -233,6 +234,11 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-steer79Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return ShotGuard(SteerProbe79());
+                Application.Quit(failures79==0?0:3);yield break;
+            }
             if(Valley.Has("-voices76PoliceProbe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return RunPoliceVoices76();

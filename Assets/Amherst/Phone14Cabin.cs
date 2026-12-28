@@ -329,12 +329,7 @@ namespace Amherst
             glance14=Mathf.MoveTowards(glance14,aboard14&&sayTime14<Mathf.Min(1.6f,sayLong14)&&!rear14?1:0,dt*2.6f);
             float g=glance14*glance14*(3-2*glance14);
             rig.head.rotation=Quaternion.AngleAxis(38*g,up)*Quaternion.AngleAxis(4,right)*rig.head.rotation;
-            float steer=0;
-            if(track14!=null&&!stand14){
-                track14.Sample(s14+3.2f,out float then,out _,out _);track14.Sample(s14,out float now,out _,out _);
-                steer=Mathf.Clamp(Angle(now,then)*160,-75,75);
-            }
-            wheelTurn14=Mathf.Lerp(wheelTurn14,steer,1-Mathf.Exp(-dt*7));
+            wheelTurn14=Mathf.Clamp(c.steer79.wheel79*Mathf.Rad2Deg/.36f,-75,75);
             var frame=turn*Quaternion.Euler(body14.wheelTilt,0,0)*Quaternion.AngleAxis(-wheelTurn14,Vector3.forward);
             var hub=pose.MultiplyPoint3x4(body14.wheel);
             if(danny)driverSeat14.position-=up*Over18(rig,pose.GetPosition(),up,Danny27Crown,Danny27Roof);

@@ -348,6 +348,7 @@ namespace Amherst
         }
         internal struct Events16Prop
         {
+            internal Homecoming.Steer79 steer79;
             public bool on;
             public byte kind;
             public Vector2 at;
@@ -1169,10 +1170,11 @@ namespace Amherst
                 float step=events16Prop[i].speed*dt;
                 var to=events16Home-events16Prop[i].at;
                 if(to.sqrMagnitude>.2f){
-                    events16Prop[i].face=WorldData.Heading(to);
-                    float left=to.magnitude;
-                    events16Prop[i].at+=to/left*Mathf.Min(left,step);
-                    events16Prop[i].travel+=step;
+                    ref var truck=ref events16Prop[i];
+                    float meters=Mathf.Min(to.magnitude,step);
+                    var forward=WorldData.Direction(truck.face);
+                    truck.steer79.Lane79(ref truck.at,ref forward,truck.at+to.normalized*meters,to.normalized,meters,Cars18.Pickup,dt,game);
+                    truck.face=WorldData.Heading(forward);truck.travel=truck.steer79.travel79;
                 }
             }
         }

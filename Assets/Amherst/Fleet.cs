@@ -214,7 +214,7 @@ namespace Amherst {
                 Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
-            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0){
+            public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0,float? rack79=null){
                 Vector3 pos=pose.GetColumn(3);
                 float d=(pos-eye).sqrMagnitude;
                 id=Cars18.Have21(id);
@@ -237,7 +237,7 @@ namespace Amherst {
                 // Where this car was one frame ago, so that temporal anti-aliasing follows it.
                 Matrix4x4 was=pose;float rolled=travel;
                 Motion18 now=default,past=default;                     // steering and lean (Motion18.cs)
-                if(moving){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now);q.moving=true;}
+                if(moving){Car10Previous(id,color,pose,travel,ref was,ref rolled,ref past,ref now,rack79);q.moving=true;}
                 Matrix4x4 body=now.Body(in pose),bodyWas=past.Body(in was);
                 // A parked car with changed springs: the body stands higher or lower, the wheels stay on the road.
                 if(lift!=0){var raise=Matrix4x4.Translate(Vector3.up*lift);body=raise*body;bodyWas=raise*bodyWas;}
@@ -278,7 +278,7 @@ namespace Amherst {
                     var turned=right?before:before*Quaternion.Euler(0,180,0);
                     var tire=pose*Matrix4x4.TRS(center+Vector3.up*now.lift[wheel],now.Lead(wheel)*spin,Vector3.one);
                     // A slashed tire (wheels here run right, left: the other way round from the bits) is squat and bulging.
-                    if((flat&(1<<(wheel^1)))!=0)tire=pose*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(1.3f,.72f,1.08f))*Matrix4x4.Rotate(spin);
+                    if((flat&(1<<(wheel^1)))!=0)tire=pose*Matrix4x4.TRS(center,Quaternion.identity,new Vector3(1.3f,.72f,1.08f))*Matrix4x4.Rotate(now.Lead(wheel)*spin);
                     q.tires.Add(new Car10Pose{objectToWorld=tire,
                         prevObjectToWorld=moving?was*Matrix4x4.TRS(center+Vector3.up*past.lift[wheel],past.Lead(wheel)*turned,Vector3.one):tire});
                 }
@@ -379,6 +379,8 @@ namespace Amherst {
             public Matrix4x4 pose;
             public bool braking,parked,own;      // own: draws itself (Phone14Model.cs)
             public float travel;
+            public bool reverse79;
+            public float? rack79;
             public Mesh dent;
             public byte flat;             // slashed tires: bit 0 front left, 1 front right, 2 and 3 behind (Knife20.cs)
             public float lift;            // unpowered: body higher than as built, m (Upgrades20.cs)

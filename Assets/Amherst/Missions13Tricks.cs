@@ -477,11 +477,14 @@ namespace Amherst
             while(a.pathAt<a.path.Count-1&&(a.path[a.pathAt]-a.at).sqrMagnitude<9)a.pathAt++;
             var to=a.path[a.pathAt]-a.at;float left=to.magnitude;
             if(a.pathAt>=a.path.Count-1&&left<3.5f){a.arrived=true;a.speed=a.wait=0;return;}
-            a.travel+=a.speed*dt;
+            var before=a.at;
+            var forward=WorldData.Direction(a.facing);
             float swerve=Mathf.Sin(a.travel*.19f)*Mathf.Min(.3f,left*.02f);
-            float want=WorldData.Heading(to)+swerve;
-            a.facing+=Mathf.Clamp(Angle(a.facing,want),-1.8f*dt,1.8f*dt);
-            a.at+=WorldData.Direction(want)*Mathf.Min(left,a.speed*dt);
+            var tangent=WorldData.Direction(WorldData.Heading(to)+swerve);
+            float roll=Mathf.Min(left,a.speed*dt);
+            a.steer79.Lane79(ref a.at,ref forward,before+tangent*roll,tangent,roll,a.shape,dt,this);
+            a.facing=WorldData.Heading(forward);
+            a.travel+=Vector2.Distance(before,a.at);
         }
         void Missions13TricksDispose(){
             missions13Props.Dispose();

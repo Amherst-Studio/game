@@ -75,6 +75,8 @@ namespace Amherst
             town.passing.Capacity=Mathf.Max(town.passing.Capacity,64);
             town.FleetSizes(Valley.CarLength,Valley.CarWidth);
             rareSchedule78.Start78(System.Environment.TickCount);
+            // Build the shared rows before the first chase.
+            for(int shape79=0;shape79<tune18Kind.Length;shape79++)Tune18Row(shape79);
             trafficLive=true;Valley.CarsOwned=true;
             SolidStart();
             Bus30Start();
@@ -327,6 +329,7 @@ namespace Amherst
                 // The host's frustum says nothing about a guest's street.
                 // Finished routes and stuck cars still turn over normally.
                 bool kept=coop16On&&!seen&&Coop29Keeps(car.lane);
+                if(kept&&car.recover79>0)continue;
                 if(car.bus30Leg>=0&&d>230*230&&car.crash8==0||
                    !seen&&(car.gone||d>300*300&&!kept||car.stuck>35&&d>30*30)){
                     traffic.RemoveAt(i);retiredCars++;continue;
@@ -419,7 +422,11 @@ namespace Amherst
             if(car.exit!=car.road||car.exitStep!=car.step||car.exitTo!=node)return false;
             return true;
         }
-        static float TurnEntry(Neighbor car)=>car.turnKind==0?5:car.turnKind==1?9.5f:7.5f;
+        static float TurnEntry(Neighbor car){
+            if(car.turnKind==0)return 5;
+            float radius=car.steer79.Radius79(car.type,car.duty22==Duty22.Bus,car.Service79);
+            return Mathf.Max(car.turnKind==1?9.5f:7.5f,radius+BodyLength(car)*.6f);
+        }
         // Build the path from the present lane pose onto the exit's lane.
         bool StartCurve(Neighbor car){
             var road=car.exit;var line=road.points;
@@ -511,7 +518,15 @@ namespace Amherst
                     if(car.exit!=null){CountTurn(car);car.planned=false;car.planAt=car.planNode=-1;car.exit=null;}
                 }
                 int next=car.to+car.step;
-                if(next<0||next>=line.Length){car.gone=true;car.speed=0;return;}
+                if(next<0||next>=line.Length){
+                    car.speed=0;
+                    if(data.controls.direction[car.road.id]==0&&car.duty22==Duty22.None&&car.bus30Leg<0&&
+                        Coop16Nearest2(car.lane)<175*175){
+                        car.step=-car.step;car.to+=car.step;car.planned=false;car.exit=null;
+                        car.recover79=.001f;car.steer79.Start79(-1);
+                    }else car.gone=true;
+                    return;
+                }
                 car.to=next;
             }
         }
@@ -690,7 +705,7 @@ namespace Amherst
         partial void TrafficTick(float dt){
             if(StreetLife&&Living)ParkedStep(dt);
             if(!trafficLive)return;
-            if(coop16Client&&coop16CarsHeard){Coop16MirrorCars(dt);return;}
+            if(coop16Client){Coop16MirrorCars(dt);return;}
             TrafficTimed();
             trafficClock+=dt;
             if(frozenTraffic){SubmitCars(0);return;}
@@ -724,7 +739,17 @@ namespace Amherst
             }
             try{PlanManners22(dt);}catch(System.Exception e){MannersFault22(e);}
             Mark(3);
-            for(int i=0;i<traffic.Count;i++)DriveCar(traffic[i],i,dt);
+            for(int i=0;i<traffic.Count;i++){
+                var car=traffic[i];
+                DriveCar(car,i,dt);
+#if AMHERST_TESTS
+                long start79=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+                if(car.recover79==0)Facing18(car,dt);
+#if AMHERST_TESTS
+                trafficTicks79+=System.Diagnostics.Stopwatch.GetTimestamp()-start79;
+#endif
+            }
             Mark(4);
             PublishCars();
             SubmitCars(dt);
@@ -737,6 +762,16 @@ namespace Amherst
             var damage=Wreck31At(Wreck31Traffic(car));
             if(damage!=null&&damage.Dead){car.waitReason62="disabled";car.braking=true;car.speed=0;return;}
             if(Rage27Driving(car))return;
+            if(car.recover79>0){
+#if AMHERST_TESTS
+                long began79=System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
+                Recover79(car,dt);
+#if AMHERST_TESTS
+                trafficTicks79+=System.Diagnostics.Stopwatch.GetTimestamp()-began79;
+#endif
+                return;
+            }
             if(car.ride14){Drive14(car,slot,dt);return;}
             if(car.life21!=0&&Life21Drives(car,dt))return;
             if(car.meeting.left>0&&!TrafficCanYield(car))car.meeting=default;
@@ -750,6 +785,10 @@ namespace Amherst
             for(int j=0;j<traffic.Count;j++){
                 var other=traffic[j];
                 if(other==car||other.deck!=level||(other.lane-lane).sqrMagnitude>40*40||other.uid==car.crash8Past||Life21Beside(car,other)||Rounds22(car,other))continue;
+                if(other.recover79>0&&(other.lane-lane).sqrMagnitude<144&&Vector2.Dot(other.lane-lane,dir)>0){
+                    following=Mathf.Min(following,QueueSpeed((other.lane-lane).magnitude,0));
+                    continue;
+                }
                 if(Passing22(car,other.uid)||car.meeting.first==other.uid)continue;
                 for(int k=0;k<PathSteps-1;k++){
                     var a=pathPoint[at+k];var segment=pathPoint[at+k+1]-a;
@@ -838,6 +877,8 @@ namespace Amherst
             float desired=Mathf.Min(signal,free);
             float pace=Mathf.Min(following,car.curving?float.PositiveInfinity:BendLimit(car));
             pace=Mathf.Min(pace,Junction(car,slot,signal,dt));
+            if(car.planned&&car.exit==null&&data.controls.direction[car.road.id]==0)
+                pace=Mathf.Min(pace,Mathf.Sqrt(1+5*Mathf.Max(0,ToNode(car))));
             if(car.curving)pace=Mathf.Min(pace,car.turnKind==0?11:car.turnKind==1?6.5f:5);
             else if(car.planned&&car.exit!=null&&car.turnKind!=0){
                 float corner=car.turnKind==1?6.5f:5;
@@ -907,6 +948,10 @@ namespace Amherst
             }
             LaneStep71(car,meters,dt);
             MoveCar(car,meters);
+            if(car.recover79>0){
+                car.lane=car.at18;car.traveled=car.odo79;
+                return;
+            }
             PoseCar(car);
             if(Courier22(car))try{PullOver22(car,meters);}catch(System.Exception e){RoutineFault22(e);}
             if(Crash8On){
@@ -928,11 +973,11 @@ namespace Amherst
             Crash8SubmitParked();Events16SubmitCars();
             for(int i=0;i<traffic.Count&&!hiddenTraffic;i++){
                 var car=traffic[i];
-                Facing18(car);
                 var pose=car.crash8!=0?Crash8Pose(car):Matrix4x4.TRS(data.spans.Position(car.lane,car.deck,.012f),data.spans.Rotation(car.lane,Heading(car.Facing),car.deck),Vector3.one);
                 if(car.duty22!=Duty22.None)try{if(Vehicle22(car,ref pose,dt))continue;}catch(System.Exception e){RoutineFault22(e);}
                 if(PoseManners22(car,pose))continue;
-                town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,dent=Crash8Shell(car),pose=pose,own=ModelOwn14(car,pose)});
+                town.passing.Add(new Neighborhood.PassingCar{type=car.type,paint=car.color,travel=car.traveled,braking=car.braking,
+                    reverse79=car.backing79&&car.crash8==0,rack79=car.crash8==0?car.steer79.wheel79:null,dent=Crash8Shell(car),pose=pose,own=ModelOwn14(car,pose)});
             }
         }
         void PublishCars(){
