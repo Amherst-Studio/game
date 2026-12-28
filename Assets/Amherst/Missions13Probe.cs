@@ -1049,11 +1049,39 @@ namespace Amherst
             for(var i=end;i!=start;i=came[i])path.Add(At(i));
             path.Reverse();result[0]=path;
         }
+        string Missions13Owner63(Solid8Shape s){
+            if(s==m10Block)return "probe";
+            if(Array.IndexOf(m10Mobile,s,0,m10MobileCount)>=0){
+                if((s.c-parked).sqrMagnitude<1)return "player";
+                for(int i=0;i<Valley.CarCount;i++)
+                    if(Valley.Cars[i].map==s.c)return $"traffic {Valley.Cars[i].id} type {Valley.Cars[i].type}";
+                return "traffic";
+            }
+            if(Array.IndexOf(solid8Parked,s,0,solid8ParkedCount)>=0)return "parked pool";
+            return $"cell {WorldData.Cell(s.c)} element {s.element}";
+        }
+        string Missions13Contact63(Vector2 p,Vector2 aim){
+            // Solid8Step reports a correction. Move10 also tests live cars and the height at our feet.
+            Solid8Shape nearest=null;
+            float gap=float.PositiveInfinity;
+            bool held=false;
+            for(int i=0;i<m10Count;i++){
+                var s=m10Near[i];
+                float d=s.Distance(p,out _),now=s.Distance(player,out _);
+                bool blocks=d<Solid8Keep(s,now)-.0005f&&Move10Blocks(s,p,m10Y,M10Step);
+                if(held&&!blocks||held==blocks&&d-s.walk>=gap)continue;
+                nearest=s;gap=d-s.walk;held=blocks;
+            }
+            if(nearest==null)return " none";
+            var shape=nearest;
+            string kind=shape.source==Solid8Source.Prop?((KerbsideKit.Kind)shape.element).ToString():shape.circle?"circle":"box";
+            return $" source {shape.source} kind {kind} height {shape.y1-shape.y0:F2} top above feet {Move10Height(shape,p)-m10Y:F2} owner {Missions13Owner63(shape)} center {shape.c} gap {gap:F3} blocks {held} waypoint gap {shape.Distance(aim,out _)-shape.walk:F3}";
+        }
         string Missions13Why(List<Vector2> path,int next){
             if(path==null||path.Count==0)return "";
             var aim=path[Mathf.Min(next,path.Count-1)];
             var p=player+(aim-player).normalized*.1f;
-            return $", next {aim} ({next}/{path.Count}) town {town.Blocked(p,.24f)} car {InParkedCar(p)} bridge {BridgeBarrier(p,.24f)} ledge {GroveLedge(p)} barred {WalkBarred(p)} people {Move10People(p)} rise {Move10Base(p,m10Y)-m10Y:F2} legal {Move10Legal(p,m10Y)} solid {(Solid8Step(player,p)-p).magnitude:F2} move10 {Move10On} {(Move10On?m10State.ToString():"")} in {m10InDir} vel {m10Vel} live {move10Live} page {page} W {Held(Key.W)} dt {Time.deltaTime:F3} heading {heading:F2} parked {parked} {parkedHeading:F2}";
+            return $", next {aim} ({next}/{path.Count}) town {town.Blocked(p,.24f)} car {InParkedCar(p)} bridge {BridgeBarrier(p,.24f)} ledge {GroveLedge(p)} barred {WalkBarred(p)} people {Move10People(p)} rise {Move10Base(p,m10Y)-m10Y:F2} legal {Move10Legal(p,m10Y)} correction {(Solid8Step(player,p)-p).magnitude:F3} solid{Missions13Contact63(p,aim)} move10 {Move10On} {(Move10On?m10State.ToString():"")} in {m10InDir} vel {m10Vel} live {move10Live} page {page} W {Held(Key.W)} dt {Time.deltaTime:F3} heading {heading:F2} parked {parked} {parkedHeading:F2}";
         }
         IEnumerator Missions13WalkTo(Vector2 to,float near){
             if(!walking||Vector2.Distance(player,to)<=near)yield break;

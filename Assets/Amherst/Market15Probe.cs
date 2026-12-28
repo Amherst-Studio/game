@@ -23,7 +23,7 @@ namespace Amherst
     {
         static Market15Probe market15ProbeLive;
         bool market15ProbeDone;
-        float market15ProbeWait;
+        float market15WaitStart63=-1;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Market15ProbeBoot(){
@@ -36,10 +36,18 @@ namespace Amherst
 
         void Update(){
             if(market15ProbeDone)return;
-            market15ProbeWait+=Time.unscaledDeltaTime;
             var game=Homecoming.Game;
+            // Loading the town can use up the entire wait before the market gets its first tick.
+            if(game==null||!game.Market15Ready)return;
             var host=Market15Host.Live;
-            if((game==null||!game.Market15Ready||host==null||!host.market15Ready)&&market15ProbeWait<20f)return;
+            if(host==null||!host.market15Ready||!game.Street13CanBank){
+                if(market15WaitStart63<0)market15WaitStart63=Time.unscaledTime;
+                if(Time.unscaledTime-market15WaitStart63<20f)return;
+                market15ProbeDone=true;
+                Debug.Log($"PROBE FAIL market15 readiness host {host!=null&&host.market15Ready} bank {game.Street13CanBank}");
+                Application.Quit();
+                return;
+            }
             market15ProbeDone=true;
             Market15ProbeRun(game,host);
         }

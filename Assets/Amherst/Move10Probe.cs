@@ -419,7 +419,23 @@ namespace Amherst
             float expect=up?top:Move10Base(player);
             ok[0]=m10State==M10.Ground&&Mathf.Abs(m10Y-expect)<.25f&&!Move10House(player,0);
         }
+        void Move10Overlap63(){
+            // Two cars closing on a walker leave room to slide, but neither side can push them clear.
+            int count=m10Count;
+            var first=m10Near[0];var second=m10Near[1];
+            for(int i=0;i<2;i++)
+                m10Near[i]=new Solid8Shape{source=Solid8Source.Car,c=new Vector2(i==0?-.98f:.98f,0),
+                    axis=Vector2.right,hx=1,hz=2,y1=1.5f,walk=M10Radius};
+            m10Count=2;
+            var slide=Move10Push(default,new Vector2(.01f,.04f),0,M10Step,out bool hit);
+            m10Count=1;
+            var away=Move10Push(default,new Vector2(.005f,0),0,M10Step,out _);
+            m10Near[0]=first;m10Near[1]=second;m10Count=count;
+            Move10Line(hit&&slide==new Vector2(0,.04f)&&away==new Vector2(.005f,0),
+                $"slide between overlapping cars without moving deeper or snapping out, slide {slide:F4} away {away:F4}");
+        }
         IEnumerator Move10Refusals(){
+            Move10Overlap63();
             int tried=0,good=0;
             Solid8Source[] kinds={Solid8Source.Building,Solid8Source.Tree,Solid8Source.Pole};
             for(int a=0;a<move10Areas.Length&&tried<15;a++){
