@@ -287,6 +287,9 @@ namespace Amherst {
                 lastPose=player;move10Live=false;s.scene=i;s.last=-1;
                 Switch30Resume(false);
                 float span=Switch30ResumeLeft;
+                // A call that comes in now waits for the end of the scene.
+                bool rings=i==0&&missions13!=null&&missions13.State==Activities.State.Idle&&missions13Offer<0;
+                if(rings)Missions13Event(new Activities.Event{Kind=Activities.EventKind.Message,A=0});
                 yield return null;
                 var at=activePerson.body.position+Vector3.up;
                 HoldCamera(at+activePerson.body.right*3.2f+activePerson.body.forward*.65f,at,43);
@@ -296,7 +299,13 @@ namespace Amherst {
                 Switch30Check(span>=1&&span<=2.5f&&activePerson.body.gameObject.activeInHierarchy&&
                     people20.sets[0].clips.ContainsKey(Switch30Clips[i])&&people20.sets[1].clips.ContainsKey(Switch30Clips[i]),
                     Switch30Titles[i]+" "+Switch30Clips[i]+" "+span);
+                if(rings)Switch30Check(missions13Offer<0&&missions13Later==0,"a call waits while the scene plays");
                 while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
+                if(rings){
+                    for(int f=0;f<30&&missions13Offer<0;f++)yield return null;
+                    Switch30Check(missions13Offer==0,"the call comes after the scene");
+                    missions13Offer=missions13Later=-1;
+                }
             }
         }
     }
