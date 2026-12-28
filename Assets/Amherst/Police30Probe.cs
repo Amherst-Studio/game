@@ -14,6 +14,7 @@ using static Amherst.WorldData;
 //   -police30Stars 1,2,3      only these
 //   -police30Routes town,country,woods      (none: only the standing ones)
 //   -police30Standing 10
+//   -police30From 7          leave out the first runs of each series (to go on where the time limit cut)
 // "PROBE PASS police30 <what>" or "PROBE FAIL ...", "PROBE NOTE police30 run ..." for each run, then the player quits.
 // The console model with the same rules and roads: _builds/next30/police30-sim.
 namespace Amherst
@@ -224,7 +225,7 @@ namespace Amherst
             int arrests=street13Arrests;float began=police30Clock,seen=0,close=1e9f;
             StreetSetStars(stars);
             police30Said=police30Gone=0;police30Was=player;
-            if(still)while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0)yield return Police30Frame();
+            if(still)while(street13Stars>0&&police30Clock-began<Police30Limit&&street13Outcome==0){yield return Police30Frame();Police30Trace();}
             else{
                 var act=route==2?Police30Hike():Police30Drive(stars,route,run);
                 while(act.MoveNext()){
@@ -261,13 +262,14 @@ namespace Amherst
             int runs=int.TryParse(Police30Value("-police30Runs"),out int n)?n:0;
             var stars=(Police30Value("-police30Stars")??"1,2,3,4,5").Split(',').Select(int.Parse).ToArray();
             var names=(Police30Value("-police30Routes")??"town,country,woods").Split(',');
+            int from_=int.TryParse(Police30Value("-police30From"),out int f_)?f_:0;
             var routes=Enumerable.Range(0,3).Where(r=>names.Contains(police30Names[r])).ToArray();
             // Everything in the car first: whoever is arrested is on foot.
             foreach(int foot in new[]{0,1})foreach(int s in stars)for(int k=0;k<routes.Length;k++){
                 int route=routes[k];
                 if((route==2?1:0)!=foot||runs==0&&k!=s%routes.Length)continue;
                 int free=0;var times=new List<float>();
-                for(int run=0;run<Mathf.Max(1,runs);run++){
+                for(int run=from_;run<Mathf.Max(1,runs);run++){
                     yield return Police30Run(s,route,runs==0?s:run);
                     if(police30Result=="free"){free++;times.Add(police30Took);}
                 }
@@ -277,12 +279,12 @@ namespace Amherst
                 else Debug.Log("PROBE NOTE police30 "+line);
             }
             // -police30Standing N: so many of those (a long series has to be cut to fit a test run).
-            int caught=0,stood=int.TryParse(Police30Value("-police30Standing"),out int still_)?still_:runs==0?2:runs;
-            for(int i=0;i<stood;i++){
+            int stoodFrom=from_,caught=0,stood=int.TryParse(Police30Value("-police30Standing"),out int still_)?still_:runs==0?2:runs;
+            for(int i=stoodFrom;i<stood;i++){
                 yield return Police30Run(runs==0?i+1:stars[i%stars.Length],i%2,i,true);
                 if(police30Result=="caught")caught++;
             }
-            if(stood>0)Police30Check(caught==stood,"whoever just stands there is arrested",$"{caught} of {stood}");
+            if(stood>0)Police30Check(caught==stood-stoodFrom,"whoever just stands there is arrested",$"{caught} of {stood-stoodFrom}");
             Debug.Log($"AMHERST police30 probe finished, {police30Fails} failed");
             Application.Quit(police30Fails==0?0:3);
         }
