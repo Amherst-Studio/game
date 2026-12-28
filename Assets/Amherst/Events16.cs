@@ -101,7 +101,8 @@ namespace Amherst
             var host=Events16Host.Live;
             if(host==null)return;
             for(int i=0;host.Events16Car(i,out bool car,out bool stranded,out var at,out float face,out float travel);i++)
-                if(car)town.passing.Add(new Neighborhood.PassingCar{type=stranded?1:3,paint=stranded?7:2,parked=stranded,travel=travel,
+                // Fleet lights the brake texture only on powered cars. Travel stays fixed.
+                if(car)town.passing.Add(new Neighborhood.PassingCar{type=stranded?1:3,paint=stranded?7:2,braking=stranded&&Breakdown45(at,face),travel=travel,
                     pose=Matrix4x4.TRS(data.spans.Position(at,null,.012f),data.spans.Rotation(at,face,null),Vector3.one)});
             Events20SubmitCars();
         }
@@ -358,13 +359,17 @@ namespace Amherst
 
         void Awake(){
             Hud.Paint+=Events16Paint;
+            Scene31+=SceneSignal45;
             for(int i=0;i<Events16FolkMax;i++)events16Folk[i]=default;
             Events16Load();
         }
 
         void Update(){
             if(events16Fault)return;
-            try{Events16Tick();}
+            try{
+                Events16Tick();
+                if(sceneActive45)SceneTick45(Valley.Paused?0:Valley.Dt);
+            }
             catch(Exception e){Events16Fail(e);}
         }
 
@@ -392,6 +397,8 @@ namespace Amherst
 
         void OnDestroy(){
             Hud.Paint-=Events16Paint;
+            Scene31-=SceneSignal45;
+            StopSound45();
             Events16Dispose();
             if(events16Live==this)events16Live=null;
         }

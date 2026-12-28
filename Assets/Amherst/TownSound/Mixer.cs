@@ -10,7 +10,7 @@ namespace Amherst.TownSound
         public const int Slots=29,Voices=32,Buses=4;      // buses as in the game's MixBus: engine, tyre, ambience, ui
         public struct Slot{
             // written by the game thread
-            public Sound sound;public int variant;public bool wide;public float left,right,hz,rate,send;public int start,stop;public bool taken;
+            public Sound sound;public int variant;public bool wide,scene;public float left,right,hz,rate,send;public int start,stop;public bool taken;
             // owned by the audio thread
             internal int started;public volatile int ended;
             internal short[] pcm;internal int from,length;internal double at,at2;internal float gl,gr,gs,cut,low,low2,rlow,rlow2,step,fade,fadeTo;internal bool playing,loop,two;internal int bus,stopped;
@@ -22,9 +22,9 @@ namespace Amherst.TownSound
         readonly float[] send=new float[Dsp.Block],scratchL=new float[Dsp.Block],scratchR=new float[Dsp.Block];
 
         // Game thread.
-        public void Play(int i,Sound s,int variant,bool wide,float left,float right,float hz,float rate,float send){
+        public void Play(int i,Sound s,int variant,bool wide,float left,float right,float hz,float rate,float send,bool scene=false){
             ref var v=ref slots[i];
-            v.sound=s;v.variant=variant;v.wide=wide;v.left=left;v.right=right;v.hz=hz;v.rate=rate;v.send=send;v.taken=true;
+            v.sound=s;v.variant=variant;v.wide=wide;v.scene=scene;v.left=left;v.right=right;v.hz=hz;v.rate=rate;v.send=send;v.taken=true;
             Volatile.Write(ref v.start,v.start+1);
         }
         public void Stop(int i)=>Volatile.Write(ref slots[i].stop,slots[i].start);
@@ -83,7 +83,9 @@ namespace Amherst.TownSound
             float block=(float)n/Dsp.Rate;
             if(Volatile.Read(ref v.stop)==v.started)v.fadeTo=0;
             float fade0=v.fade;
-            v.fade=v.fadeTo>v.fade?MathF.Min(1,v.fade+block/.25f):v.fadeTo<v.fade?MathF.Max(0,v.fade-block/(v.loop?.25f:.03f)):v.fade;
+            // Short horn taps need a faster attack and release than ambient loops.
+            float ramp=v.scene?.015f:.25f;
+            v.fade=v.fadeTo>v.fade?MathF.Min(1,v.fade+block/ramp):v.fadeTo<v.fade?MathF.Max(0,v.fade-block/(v.loop?ramp:.03f)):v.fade;
             float k=Dsp.Ease(v.loop?.08f:.03f,block),inv=1f/n;
             float gl0=v.gl*fade0,gr0=v.gr*fade0,gs0=v.gs*fade0;
             v.gl+=(v.left-v.gl)*k;v.gr+=(v.right-v.gr)*k;v.gs+=(v.send-v.gs)*k;v.step+=(v.rate-v.step)*k;v.cut+=(Dsp.Coef(v.hz)-v.cut)*k;

@@ -38,9 +38,9 @@ namespace Amherst.TownSound
             public Spot(int sound,int layer,float rate,float from,float to,float near,float far,float low,float high,float wind,float weight){this.sound=sound;this.layer=layer;this.rate=rate;this.from=from;this.to=to;this.near=near;this.far=far;this.low=low;this.high=high;this.wind=wind;this.weight=weight;}
         }
         readonly Spot[] spots;readonly float[] spotClock;
-        struct Pending{public int sound;public float wait,x,y,h,gain,rate;public bool own;}
+        struct Pending{public int sound;public float wait,x,y,h,gain,rate;public bool own,scene;}
         readonly Pending[] pending=new Pending[MaxPending];int waiting;
-        struct Held{public int key,sound;public float x,y,h,gain,score,rate,block,blockAsked;public bool own,once;}
+        struct Held{public int key,sound;public float x,y,h,gain,score,rate,block,blockAsked;public bool own,once,scene;}
         readonly Held[] held=new Held[Mixer.Slots];                   // what each slot plays
         struct Candidate{public int key,sound;public float x,y,h,gain,score,rate;public bool own;}
         readonly Candidate[] list=new Candidate[512];int count;
@@ -90,6 +90,7 @@ namespace Amherst.TownSound
         }
 
 #if AMHERST_TESTS
+        internal void StartSceneProbe45()=>Start(.02f);
         [NonSerialized]public int HornStarts23;
         // Name the actual routing table and distinguish routes that main has no producer for.
         public string Inventory23(){
@@ -165,9 +166,20 @@ namespace Amherst.TownSound
 
         // ---------- what the game calls when something happens ----------
         // A single sound at a place. gain in dB on top of mix.json, wait in seconds.
-        public void Once(int sound,float x,float y,float h=1,float gain=0,float wait=0,float rate=1,bool own=false){
+        public void Once(int sound,float x,float y,float h=1,float gain=0,float wait=0,float rate=1,bool own=false,bool scene=false){
             if(waiting==MaxPending){Refused++;return;}
-            pending[waiting++]=new Pending{sound=sound,x=x,y=y,h=h,gain=gain,wait=wait,rate=rate,own=own};
+            pending[waiting++]=new Pending{sound=sound,x=x,y=y,h=h,gain=gain,wait=wait,rate=rate,own=own,scene=scene};
+        }
+        // Cancel queued taps too, without cutting off traffic.
+        internal void StopScene45(){
+            int n=0;
+            for(int i=0;i<waiting;i++)if(!pending[i].scene)pending[n++]=pending[i];
+            waiting=n;
+            for(int i=0;i<held.Length;i++){
+                if(!held[i].scene)continue;
+                held[i].scene=false;
+                mix.Stop(i);held[i].key=-3;
+            }
         }
         public void Once(string sound,float x,float y,float h=1,float gain=0,float wait=0)=>Once(bank.Id(sound),x,y,h,gain,wait);
         // surface: a name from bank "step/..."; side -1 left, 1 right; own: the player's foot.
@@ -520,10 +532,10 @@ namespace Amherst.TownSound
                 int slot=Slot(score);
                 if(slot<0){pending[n++]=p;continue;}
                 float block=p.own||d<4?0:world.Blocked(world.X,world.Y,p.x,p.y);
-                held[slot]=new Held{key=-2,sound=p.sound,x=p.x,y=p.y,h=p.h,gain=p.gain,rate=p.rate,own=p.own,once=true,score=score,block=block,blockAsked=time};
+                held[slot]=new Held{key=-2,sound=p.sound,x=p.x,y=p.y,h=p.h,gain=p.gain,rate=p.rate,own=p.own,scene=p.scene,once=true,score=score,block=block,blockAsked=time};
                 Aim(ref held[slot],out float l,out float rr,out float hz,out float send);
                 int v=bank.Draw(p.sound,ref r);
-                mix.Play(slot,s,v,false,l,rr,hz,p.rate,send);
+                mix.Play(slot,s,v,false,l,rr,hz,p.rate,send,p.scene);
                 loud=MathF.Max(loud,level-3);
             }
             waiting=n;
