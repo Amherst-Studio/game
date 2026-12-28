@@ -41,6 +41,8 @@ namespace Amherst
             float load=0;
             while(load<40&&(!Pad16Ready||Pad16Queued>0||!Pad16Resident(Pad16Player))){load+=Time.unscaledDeltaTime;yield return null;}
             icons29Pads=new Gamepad[]{null,InputSystem.AddDevice<Gamepad>(),InputSystem.AddDevice<DualSenseGamepadHID>(),InputSystem.AddDevice<SwitchProControllerHID>()};
+            var size=Gfx15Word("-icons29Size");      // e.g. 1920x1080; play-in.sh already names a size of its own
+            if(size!=null){var side=size.Split('x');Screen.SetResolution(int.Parse(side[0]),int.Parse(side[1]),false);}
             Icons29Pictures();
             page=0;
             yield return Icons29Wait(1);
@@ -102,9 +104,10 @@ namespace Amherst
             Shops15Host.Pad16Host().Pad16OpenAt(0);
             yield return Icons29Screen("shop",d=>new[]{d==0?"{Pause} CLOSE":"{Close} CLOSE"});
             Shops15Host.Pad16CloseMenu();yield return Icons29Wait(1);
-            Go14(Screen14.Vehicles,true);
-            yield return Icons29Screen("vehicles",d=>new[]{d==0?"{SwapCar}":"{Wheel}: Swap car"});
-            Go14(Screen14.Home,false);yield return Icons29Wait(1);
+            toast="";toastUntil=0;
+            Raise14();Go14(Screen14.Vehicles,true);
+            yield return Icons29Screen("vehicles",d=>new[]{d==0?"{SwapCar} swaps":"{Wheel}: Swap car"});
+            Lower14();yield return Icons29Wait(1);
 
             Shops15Host.Pad16Host().Pad16OpenAt(System.Array.FindIndex(Shops15Places.All,p=>p.kind==Shops15Places.Home));
             yield return Icons29Screen("home",d=>new[]{d==0?"{Pause} CLOSE":"{Close} CLOSE"});
