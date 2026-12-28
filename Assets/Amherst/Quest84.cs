@@ -168,6 +168,13 @@ namespace Amherst
             }
             if(best>=0)Harm84(g,best,26);
         }
+        // Fights of quest people: against another of them, or the player with target -1. Town84Fight.cs runs them.
+        internal readonly bool[] fights84=new bool[Events16FolkMax];
+        partial void FightOn84(int folk,int target);
+        partial void FightOff84(int folk);
+        internal void Fight84(int folk,int target)=>FightOn84(folk,target);
+        internal void Stop84(int folk)=>FightOff84(folk);
+        internal bool Fights84(int folk)=>fights84[folk];
         void Tick84(Homecoming g,float dt){
             var q=Now84;
             if(q==null){Events16Clear("no quest");return;}
