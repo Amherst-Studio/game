@@ -1,7 +1,7 @@
 {
  "id":"change_job", "rank":34, "kind":"mission", "title":"Exact Change",
  "blurb":"Take Blaine's talking pay machine for a ride. Validated opens the gate. One Hand gets you past the police.",
- "giver":"candido", "hours":[5.5,8], "hour":6.5, "weather":"fog", "day":0.1,
+ "giver":"candido", "hours":[5.5,8], "hour":7.25, "weather":"fog", "day":0.1,
  "cash":40, "tip":140, "first":300, "again":48, "needs":["candido","pickup"],
  "offer":{"by":"phone","after":["change_case"],"message":"The truck's here. Jasper's here. The sun's still thinking about it. Meet us at the garage.","yes":"Let's get your money back.","no":"Let me sleep."},
  "pick":{"machine":{"from":["over_1","over_2","over_3"],"count":1}},
