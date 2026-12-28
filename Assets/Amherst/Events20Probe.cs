@@ -699,6 +699,7 @@ namespace Amherst
             game.Events20CastTap(Key.H);
             yield return null;
             game.Events20CastClear();
+            yield return null; // With a weapon drawn, a tap takes effect on release.
             line(drewKnife&&!game.Knife20Drawn,"keyboard draws and sheathes knife",(drewKnife?1:0)+" "+(game.Knife20Drawn?1:0));
 
             // Second defeat drops $12 cash instead of a second knife.

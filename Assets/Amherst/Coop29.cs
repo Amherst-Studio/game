@@ -552,7 +552,16 @@ namespace Amherst
                     if(!coop16Client&&blow.serial!=coop29Serials[from])return;
                     if(coop16Client&&(!Coop29OwnCrowd||!Coop29InGroup(blow.seat)||blow.serial!=coop29Serial))return;
                     if(!coop16Client&&blow.how!=4)coop29SwungAt[blow.seat]=Valley.Time;
-                    Coop29HearBlow(from,blow);return;
+#if AMHERST_TESTS
+                    var watched=action30Watching33&&blow.target==1?Coop29Victim(blow.index):-1;
+                    float hurt=watched>=0?folks[watched].guns27Hurt:0;
+                    double next=fight30Next[blow.seat];
+#endif
+                    Coop29HearBlow(from,blow);
+#if AMHERST_TESTS
+                    if(action30Watching33&&blow.target==1)Action30Blow33(blow,watched,hurt,next);
+#endif
+                    return;
                 case C16Crime:
                     Coop29Crime crime=default;
                     if(!crime.Read(r,from))return;
