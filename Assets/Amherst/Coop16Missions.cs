@@ -14,6 +14,7 @@ namespace Amherst
         const byte C16Talk=0,C16Shot=1,C16Begin=2,C16Retry=3,C16Quit=4,C16Answer=5,C16Air=6,C16Paid=7;
         const byte C16Answered=100,C16NotTaken=101;
 
+        int coop29Starter;
         int coop16Subject;                                 // whose answers the engine is getting
         readonly int[] coop16Carrier=new int[A13.Book.MaxActors];
         int coop16Talker=-1,coop16TalkActor=-1,coop16Shooter=-1,coop28Answerer;float coop16ShotHeading,coop16ShotWidth;
@@ -25,6 +26,7 @@ namespace Amherst
         int coop16AirFrom;float coop16AirTime;
 
         void Coop16MissionBegin(){
+            coop29Starter=0;
             coop16Subject=0;coop16Talker=coop16Shooter=-1;coop28Answerer=0;coop16MissionHeard=false;
             Heist29Reset();
             for(int k=0;k<coop16Carrier.Length;k++){coop16Carrier[k]=0;if(coop16ActorTracks[k]==null)coop16ActorTracks[k]=new Coop16Track();coop16ActorTracks[k].Clear();coop16ActorFlags[k]=0;}
@@ -39,6 +41,7 @@ namespace Amherst
             }
         }
         void Coop16MissionEnd(bool guest){
+            coop29Starter=missions13HotGuest=0;
             coop16Subject=0;
             Heist29Reset();
             for(int k=0;k<coop16Carrier.Length;k++)coop16Carrier[k]=0;
@@ -154,6 +157,7 @@ namespace Amherst
             if(w.Talk>=0){coop16Talker=0;coop16TalkActor=w.Talk;}
             if(e.State!=A13.State.Running){coop16Subject=0;coop16Talker=coop16Shooter=-1;return;}
             var step=e.Now.Steps[e.StepIndex];
+            Coop16Drivers();
             int best=0;float most=float.MinValue;
             for(int id=0;id<coop16Guests.Length;id++){
                 if(!Coop16Read(id,out var one))continue;
@@ -271,16 +275,18 @@ namespace Amherst
         }
 
         // ------------------------------------------------------------ the wheel after a retry
-        // On a server: who drove each actor's vehicle last.
+        // Keep track of the last driver even while the retry card is open.
         readonly int[] coop16Drove=new int[A13.Book.MaxActors];
         void Coop16Drivers(){
-            for(int k=0;k<missions13.CastCount;k++){int id=Coop16LoanHolder(k);if(id>0)coop16Drove[k]=id;}
+            for(int k=0;k<missions13.CastCount;k++){int id=Coop16LoanHolder(k);if(id>0)coop16Drove[k]=id;else if(!coop16ServerOn&&missions13LoanActor==k&&!walking)coop16Drove[k]=0;}
         }
-        // Who gets the wheel of a borrowed vehicle, and with it the passengers: the host in a hosted
-        // game; on a server whoever drove it last, or the first guest if they have gone.
-        int Coop16Wheel(int k){
-            int who=0;
-            if(coop16ServerOn){who=coop16Drove[k];if(!Coop16ServerPresent(who,out _))who=Coop16ServerFirst();}
+        int Coop16Wheel(int k,int by){
+            int who=by;
+            if(!coop16On)return 0;
+            if(by<0||!Coop16Read(by,out _)||(by==0?Coop16Riding:(coop16Guests[by].flags&F16Riding)!=0)){
+                who=coop16Drove[k];
+                if(!Coop16Read(who,out _))who=coop16ServerOn?Coop16ServerFirst():0;
+            }
             if(coop16On)for(int i=0;i<missions13.CastCount;i++)if(missions13Actors[i].here&&missions13Actors[i].aboard)coop16Carrier[i]=who;
             return who;
         }
@@ -383,7 +389,7 @@ namespace Amherst
                     var at=new Vector2(e.X,e.Y)+side;
                     if(town.Blocked(at,.3f))at=new Vector2(e.X,e.Y)-side;
                     Coop16Place(at,e.Heading*Mathf.Deg2Rad);
-                    if(e.A<0)Missions13StepOut();
+                    Missions13StepOut();
                     return;
                 }
             }
@@ -472,7 +478,7 @@ namespace Amherst
                     if(r.Ok&&i<missions13Book.Activities.Length&&(missions13.State!=A13.State.Idle||!missions13.CanStart(i)))Coop28Sign(from,"Not just now");
                     else if(r.Ok&&i<missions13Book.Activities.Length){
                         Coop16Say(g.name+" started "+missions13Book.Activities[i].Texts[missions13Book.Activities[i].Title]);
-                        if(Missions13Begin(i)&&coop16ServerOn){
+                        if(Missions13Begin(i,from)&&coop16ServerOn){
                             coop16ServerStarter=from;
                             Debug.Log("AMHERST server mission started "+missions13Book.Activities[i].Id);
                         }

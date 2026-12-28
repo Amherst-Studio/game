@@ -7,7 +7,7 @@ using UnityEngine.InputSystem;
 
 // -events20Probe: verifies The Protest and all 8 new street encounters:
 // every kind starts, both/all outcomes, ignored endings, police stars suppression,
-// co-op guest suppression, 12-figure cap & 1-per-frame build, signs & meshes,
+// co-op server suppression, 12-figure cap & 1-per-frame build, signs & meshes,
 // 1-hour repeat cooldown, and that figures are never inside walls or vehicle lanes.
 // -events20Only pictures|mugger runs that part alone (the whole probe takes ten minutes).
 namespace Amherst
@@ -103,9 +103,9 @@ namespace Amherst
             yield return ProbeProphet(game,host,Line);
             yield return ProbeMuggerAndKnife(game,host,Line);
 
-            // Police stars & co-op guest checks.
+            // Police stars & co-op server checks.
             yield return ProbePoliceStars(game,host,Line);
-            yield return ProbeCoopGuest(game,host,Line);
+            yield return ProbeCoopServer(game,host,Line);
             yield return ProbePictures(game,host,Line);
             yield return ProbeLeaks(host,Line);
 
@@ -918,13 +918,13 @@ namespace Amherst
             line(eligBefore&&mugOff&&knifeBefore&&knifeOff&&Events16Host.Mugger20ForceSwitch=="-forceMugger20",
                 "mugger and knife switches",(eligBefore?1:0)+" "+(mugOff?1:0)+" "+(knifeBefore?1:0)+" "+(knifeOff?1:0)+kept);
 
-            // Co-op guest gets no mugger event.
-            bool guestBegan=host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
-            game.events20ProbeGuest=true;
-            bool guestIneligible=!host.Mugger20Eligible(game);
+            // Co-op server gets no mugger event.
+            bool serverBegan=host.Events16Begin(game,Events16Host.Events20Mugger,game.Events16Player-WorldData.Direction(game.Events16Heading)*13.5f,game.Events16Heading,true);
+            game.events20ProbeServer=true;
+            bool serverIneligible=!host.Mugger20Eligible(game);
             yield return null;yield return null;
-            line(guestBegan&&guestIneligible&&!host.Events16Active,"mugger guest gets no event",(guestBegan?1:0)+" "+(guestIneligible?1:0)+" "+(host.Events16Active?1:0));
-            game.events20ProbeGuest=false;
+            line(serverBegan&&serverIneligible&&!host.Events16Active,"mugger server gets no event",(serverBegan?1:0)+" "+(serverIneligible?1:0)+" "+(host.Events16Active?1:0));
+            game.events20ProbeServer=false;
 
             // Restore bank balance & clean state.
             Shops15Host.Mugger20SetBankForProbe(bankBefore);
@@ -932,7 +932,7 @@ namespace Amherst
             yield return null;
         }
 
-        // ------------------------------------------------------------ police stars & co-op guest & leaks
+        // ------------------------------------------------------------ police stars & co-op server & leaks
         IEnumerator ProbePoliceStars(Homecoming game,Events16Host host,Action<bool,string,string> line){
             yield return ProbeStart(game,host,Events16Host.Events20Dent,line,"stars");
             game.StreetSetStars(2);
@@ -942,14 +942,14 @@ namespace Amherst
             yield return null;
         }
 
-        IEnumerator ProbeCoopGuest(Homecoming game,Events16Host host,Action<bool,string,string> line){
-            yield return ProbeStart(game,host,Events16Host.Events20Tow,line,"coop guest");
-            game.events20ProbeGuest=true;
+        IEnumerator ProbeCoopServer(Homecoming game,Events16Host host,Action<bool,string,string> line){
+            yield return ProbeStart(game,host,Events16Host.Events20Tow,line,"coop server");
+            game.events20ProbeServer=true;
             yield return null;yield return null;
             Events16Host.Events16Marks(events20ProbeMarks);
             line(!host.Events16Active&&host.Events16BodiesShown==0&&events20ProbeMarks.Count==0,
-                "co-op guest clears encounter, bodies and markers",(host.Events16Active?1:0)+" "+host.Events16BodiesShown+" "+events20ProbeMarks.Count);
-            game.events20ProbeGuest=false;
+                "co-op server clears encounter, bodies and markers",(host.Events16Active?1:0)+" "+host.Events16BodiesShown+" "+events20ProbeMarks.Count);
+            game.events20ProbeServer=false;
             yield return null;
         }
 

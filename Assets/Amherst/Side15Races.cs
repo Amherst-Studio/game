@@ -133,7 +133,7 @@ namespace Amherst
             int near=Side15NearestRace(game.Side15Player,22);
             if(near<0)return;
             if(Mathf.Abs(game.Side15Speed)>3.5f){game.Side15Tell("Stop at the gate to start");return;}
-            Side15RaceBegin(game,near);
+            if(game.Coop29TryRace(near,side15RaceNight[near]))Side15RaceBegin(game,near);
         }
 
         int Side15NearestRace(Vector2 map,float reach){
@@ -149,7 +149,7 @@ namespace Amherst
         void Side15RaceBegin(Homecoming game,int race){
             game.Side15ClearRivals();
             side15Race=race;side15RaceOn=true;side15RaceGate=1;side15RaceClock=0;side15RaceCount=3.2f;side15RacePlace=1;
-            if(side15RaceNight[race]&&!game.Coop28Guest)Valley.RequestHour(21.4f,true);
+            if(side15RaceNight[race]&&!game.Coop16Runs)Valley.RequestHour(21.4f,true);
             var path=side15RacePath[race];
             Side15BuildPathCum(path);
             Side15LayGates(race);
@@ -600,15 +600,18 @@ namespace Amherst
             return best;
         }
 
-        static string Side15Clock(float seconds){
+        internal static string Side15Clock(float seconds){
             int s=Mathf.Max(0,Mathf.FloorToInt(seconds));
             int cs=Mathf.FloorToInt((seconds-s)*100);
             return (s/60)+":"+(s%60).ToString("00")+"."+cs.ToString("00");
         }
 
+        string coop29Running;
         void Side15RaceText(){
             int stamp=side15RaceOn?(Mathf.FloorToInt(side15RaceClock*10)+side15RaceGate*1000+side15RacePlace*100000+(int)(side15RaceCount*10)*1000000):side15NearRace+7;
-            if(stamp==side15RaceStamp)return;
+            string running=side15RaceOn?null:side15Game?.Coop29RunningLine(side15NearRace);
+            if(stamp==side15RaceStamp&&ReferenceEquals(running,coop29Running))return;
+            coop29Running=running;
             side15RaceStamp=stamp;
             if(side15RaceOn){
                 if(side15RaceCount>0){
@@ -622,7 +625,7 @@ namespace Amherst
             }else if(side15NearRace>=0){
                 side15RaceLine=Side15RaceName[side15NearRace];
                 float best=side15Best[side15NearRace];
-                side15RaceSub=best>0?("8 starts    best "+Side15Clock(best)):"8 starts the race";
+                side15RaceSub=running??(best>0?("8 starts    best "+Side15Clock(best)):"8 starts the race");
             }else{side15RaceLine="";side15RaceSub="";}
         }
 

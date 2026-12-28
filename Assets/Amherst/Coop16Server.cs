@@ -75,6 +75,17 @@ namespace Amherst
             File.Delete(Coop16ServerTemp("amherst.stop"));
             coop16ServerSpawn=coop16ServerFilled=walking?parked:player;coop16ServerSpawnHeading=heading;
             Coop16ServerLoad();
+            var args=Environment.GetCommandLineArgs();
+            string Option(string name){
+                int i=Array.IndexOf(args,name);
+                return i>=0&&i+1<args.Length?args[i+1]:null;
+            }
+            coop29KickPath=Valley.Probe("-amherstTest")?Coop16ServerTemp("amherst-test-kick.txt"):
+                Path.Combine(Application.persistentDataPath,"kick.txt");
+            coop29Kick=Option("-coop16Kick");
+            if(float.TryParse(Option("-coop16Hour"),System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,out float hour)&&hour>=0&&hour<24)Valley.RequestHour(hour,true);
+            if(int.TryParse(Option("-coop16Weather"),out int sky)&&sky>=0&&sky<=3)Valley.RequestWeather(sky,true);
             // Nobody sits here: no body, no car, no camera, no sound.
             walking=true;speed=pace=0;cruise=false;floor=parkFloor=null;
             ParkPhysics();
@@ -209,7 +220,6 @@ namespace Amherst
             Missions13Sense(dt);
             Coop16Fill(e);
             Heist29Sense();
-            Coop16Drivers();
             Missions13Report();
             e.Step(dt);
             Missions13Drain();
@@ -231,12 +241,27 @@ namespace Amherst
             coop16.Flush();
         }
 
+        string coop29Kick;
+        string coop29KickPath;
+        void Coop29ServerKick(){
+            try{
+                if(File.Exists(coop29KickPath)){
+                    coop29Kick=File.ReadAllText(coop29KickPath).Trim();
+                    File.Delete(coop29KickPath);
+                }
+            }catch(Exception e)when(e is IOException||e is UnauthorizedAccessException){return;}
+            if(string.IsNullOrWhiteSpace(coop29Kick))return;
+            for(int i=1;i<coop16Guests.Length;i++){
+                if(!coop16Guests[i].here||!string.Equals(coop16.Peers[i].Name,coop29Kick,StringComparison.OrdinalIgnoreCase))continue;
+                coop29Kick=null;coop16.Kick(i);break;
+            }
+        }
         void Coop16ServerChores(float elapsed){
             coop16ServerFrames++;coop16ServerSum+=elapsed;coop16ServerWorst=Mathf.Max(coop16ServerWorst,elapsed);
             float real=Time.unscaledDeltaTime;
             if((coop16ServerAlive-=real)<=0){coop16ServerAlive=5;File.WriteAllText(Coop16ServerTemp("amherst.alive"),DateTime.UtcNow.Ticks.ToString());}
             if((coop16ServerPoll-=real)<=0){
-                coop16ServerPoll=1;
+                coop16ServerPoll=1;Coop29ServerKick();
                 if(File.Exists(Coop16ServerTemp("amherst.stop"))){File.Delete(Coop16ServerTemp("amherst.stop"));Application.Quit(0);}
             }
             if((coop16ServerSave-=real)<=0){coop16ServerSave=60;Coop16ServerWrite();}

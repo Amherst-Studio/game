@@ -65,7 +65,6 @@ namespace Amherst
         internal bool Card21(Key key)=>(testing?castTaps.Contains(key):Keys!=null&&Keys[key].wasPressedThisFrame)||ExtraTap(key);
         // Why an event cannot be run now, or null.
         internal string Busy21(){
-            if(coop16Client)return "The host runs the events";
             if(aboard14||Coop16Riding)return "Not from the passenger seat";
             if(TriumphRiding)return "Not on the motorcycle";
             if(lake27Riding)return "Not in the boat";
@@ -107,7 +106,7 @@ namespace Amherst
 
         public sealed class Record
         {
-            public bool seen;public float best,split1,split2;public int stars,paid;
+            public bool seen,coop29SharedSky;public float best,split1,split2;public int stars,paid;
         }
 
         readonly Homecoming g;
@@ -124,6 +123,7 @@ namespace Amherst
         public int Choice;                           // 0 own car, 1..3 the cars on loan
         public bool Versus;                          // against three rivals, else against the clock
         public int Sky;                              // Skies
+        public bool Coop29SharedSky=>g.Coop16Runs;
         public bool First=>Stage>=0&&Records[Stage].best<=0;
         public bool OwnAllowed=>!First||Rally21.Is(g.Body21);
         public int CardStamp;                        // the HUD rebuilds its words when this moves
@@ -271,7 +271,7 @@ namespace Amherst
             if(act!=Act.None)return;
             if(g.Card21(Key.Comma)){Choice=(Choice+1)%4;if(Choice==0&&!OwnAllowed)Choice=1;CardStamp++;}
             if(g.Card21(Key.Period)){Versus=!Versus;CardStamp++;}
-            if(!First&&g.Card21(Key.L)){Sky=(Sky+1)%Skies.Length;CardStamp++;}
+            if(!Coop29SharedSky&&!First&&g.Card21(Key.L)){Sky=(Sky+1)%Skies.Length;CardStamp++;}
             if(g.Card21(Key.E))Begin(Act.Start);
         }
 
@@ -303,9 +303,10 @@ namespace Amherst
         void Ready(){
             var s=Rally21.Stages[Stage];
             if(Now!=State.Card||g.Walking21){Now=State.Idle;Stage=-1;return;}
-            int weather=Sky==1?2:s.weather;float hour=Sky==2?23:s.hour;
-            savedWeather=Valley.Weather;savedHour=Valley.Hour;weatherHeld=Rally21.SkyHeld=true;
-            Valley.RequestWeather(weather,true);Valley.RequestHour(hour,true);
+            if(!Coop29SharedSky){
+                savedWeather=Valley.Weather;savedHour=Valley.Hour;weatherHeld=Rally21.SkyHeld=true;
+                Valley.RequestWeather(Sky==1?2:s.weather,true);Valley.RequestHour(Sky==2?23:s.hour,true);
+            }
             Loaned=Choice>0;
             if(Loaned&&!g.Lend21(Rally21.Pippin+Choice-1,s.Point(s.start),s.Bearing(s.start))){
                 g.Tell21("No car on loan right now");Now=State.Idle;Stage=-1;RestoreSky();Loaned=false;return;
@@ -493,7 +494,7 @@ namespace Amherst
             Place=1;
             if(Versus)for(int i=0;i<3;i++)if(RivalTime[i]<FinishTime)Place++;
             NewBest=MissedGates==0&&(r.best<=0||FinishTime<r.best);
-            if(NewBest){r.best=FinishTime;r.split1=Split[0];r.split2=Split[1];Ghosts[Stage].Keep();}
+            if(NewBest){r.coop29SharedSky=Coop29SharedSky;r.best=FinishTime;r.split1=Split[0];r.split2=Split[1];Ghosts[Stage].Keep();}
             r.stars=Mathf.Max(r.stars,Stars);
             Money=Worth(Stage,Stars,Versus?Place:0,r.paid);
             r.paid=Mathf.Max(r.paid,Full(Stage,Stars,Versus?Place:0));
@@ -563,15 +564,17 @@ namespace Amherst
             Offer=false;HoldTime=0;
             blocked=true;blockedAt=g.Player21;
             if(Loaned&&g.StreetStars>0)Loaned=false;                 // no way out of a chase: they keep the car
-            if(Stage>=0&&fadeBack&&weatherHeld){Now=State.Results;Begin(Act.Close);return;}
+            if(Stage>=0&&fadeBack&&(weatherHeld||Loaned)){Now=State.Results;Begin(Act.Close);return;}
             act=Act.None;fadingOut=false;
             RestoreSky();
             Loaned=false;Now=State.Idle;Stage=-1;CardStamp++;
         }
 
         void RestoreSky(){
+            Rally21.Swept=.5f;
             if(!weatherHeld)return;
-            weatherHeld=false;skyBack=Time.frameCount+2;Rally21.Swept=.5f;
+            weatherHeld=false;skyBack=Time.frameCount+2;
+            if(Coop29SharedSky)return;
             Valley.RequestWeather(savedWeather,true);Valley.RequestHour(savedHour,true);
         }
 
@@ -704,7 +707,7 @@ namespace Amherst
             var t=new StringBuilder("1|").Append(Owned);
             foreach(var r in Records)
                 t.Append('|').Append(r.seen?1:0).Append(',').Append(r.best.ToString("0.###",inv)).Append(',').Append(r.split1.ToString("0.###",inv))
-                    .Append(',').Append(r.split2.ToString("0.###",inv)).Append(',').Append(r.stars).Append(',').Append(r.paid);
+                    .Append(',').Append(r.split2.ToString("0.###",inv)).Append(',').Append(r.stars).Append(',').Append(r.paid).Append(',').Append(r.coop29SharedSky?1:0);
             return t.ToString();
         }
         public bool Unpack(string text){
@@ -716,7 +719,7 @@ namespace Amherst
                 var f=p[i+2].Split(',');
                 if(f.Length<6)continue;
                 var r=Records[i];
-                r.seen=f[0]=="1";
+                r.seen=f[0]=="1";r.coop29SharedSky=f.Length>6&&f[6]=="1";
                 float.TryParse(f[1],NumberStyles.Float,inv,out r.best);
                 float.TryParse(f[2],NumberStyles.Float,inv,out r.split1);
                 float.TryParse(f[3],NumberStyles.Float,inv,out r.split2);

@@ -56,7 +56,7 @@ namespace Amherst
             DayStep(0);
         }
         partial void LightSave(Valley.Store store){
-            if(dayReady)store.SetFloat("light.hour",hourBlend<1?Mathf.Repeat(hourFrom+hourSpan,24):dayHour);
+            if(dayReady)store.SetFloat("light.hour",coop16Client?coop28Hour:hourBlend<1?Mathf.Repeat(hourFrom+hourSpan,24):dayHour);
         }
         partial void LightPreset(ref bool handled){
             if(!dayReady)return;

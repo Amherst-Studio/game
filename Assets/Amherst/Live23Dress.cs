@@ -274,7 +274,7 @@ namespace Amherst
                     string row;
                     if(result){
                         int k=race.Order[i],id=race.Cars[k].driver;
-                        row=(i+1)+" "+Short(id);
+                        row=(i+1)+" "+(id<0?Coop29Name(k):Short(id));
                     }else row=Short(order[i]==Cars?-1:order[i])+" "+Points[order[i]];
                     m.Words(row,new Vector3(0,3.15f-i*.32f,-.05f),3.4f,.22f,Ink.White);
                 }
@@ -431,7 +431,7 @@ namespace Amherst
                         string[] from=k==0&&DannyLost>0?DannyLines:d.before;
                         if(joinedMeet==meet&&race!=null&&raceOwn){
                             int slot=cars[k].slot;
-                            if(slot>=0)from=race.Cars[slot].place<race.Cars[Me].place?d.won:d.lost;
+                            if(slot>=0)from=race.Cars[slot].place<race.Cars[Coop29Me].place?d.won:d.lost;
                         }
                         Aside(p,d.name,from[lineStep++%from.Length]);
                         p.talked=4;talkWait=12;

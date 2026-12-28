@@ -246,7 +246,7 @@ namespace Amherst
                     var f = folks[i];
                     if (!f.alive || Interrupted22(f) || Protected22(i,f) || f.lead >= 0 || f.partner >= 0 ||
                         f.state != FolkState.Walking || f.jogger || (f.wear & Special22) != 0) continue;
-                    float d = (f.map-FolkEye).sqrMagnitude;
+                    float d = Coop29RoundDistance(f.map);
                     if (d > far && Hidden22(f.map,3) && !Coop29Keeps(f.map,Coop16FolkReach)) { far = d; take = i; }
                 }
                 // A server has no frustum. The 16 StreetLife reserve slots
