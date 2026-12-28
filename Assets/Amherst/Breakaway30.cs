@@ -23,9 +23,70 @@ namespace Amherst
     internal static class Lamps30{
         static int Colour(Vector2 uv)=>Mathf.RoundToInt(uv.x*256-.5f)+256*Mathf.RoundToInt(uv.y*128-.5f);
         static int Rgb(int r,int g,int b)=>r+32*g+1024*b;
-        // The colours of the four modelled lamp heads and of their dark posts in world.bin.
+        // The colours of the modelled lamp heads and of their dark posts in world.bin.
         static readonly int Lantern=Rgb(27,27,24),BracketA=Rgb(25,24,21),BracketB=Rgb(26,25,21),Arm=Rgb(25,25,23);
         static readonly int Iron=Rgb(5,5,5),Green=Rgb(4,6,6);
+
+        internal const int Acorn=3;
+        static readonly int Cast=Rgb(4,6,7),Cap=Rgb(5,6,7);
+
+        // The six Common eggs in map34 are not the downtown lamp_path model.
+        // A hexagonal stem runs 4.4 m from its buried foot to the glass center.
+        // Verify the complete 12 + 80 + 12 faces before removing any triangles.
+        static void CutAcorns(List<int> index,Vector3[] v,Vector2[] uv,List<Post30> posts){
+            List<Shaft> candidates=null;
+            for(int i=0;i<index.Count;i+=3){
+                if(Colour(uv[index[i]])!=Cast)continue;
+                var a=v[index[i]];var b=v[index[i+1]];var c=v[index[i+2]];
+                float low=Mathf.Min(a.y,Mathf.Min(b.y,c.y)),high=Mathf.Max(a.y,Mathf.Max(b.y,c.y));
+                if(Mathf.Abs(high-low-4.4f)>.003f)continue;
+                var lo=new Vector2(Mathf.Min(a.x,Mathf.Min(b.x,c.x)),Mathf.Min(a.z,Mathf.Min(b.z,c.z)));
+                var hi=new Vector2(Mathf.Max(a.x,Mathf.Max(b.x,c.x)),Mathf.Max(a.z,Mathf.Max(b.z,c.z)));
+                if((hi-lo).sqrMagnitude>.15f*.15f)continue;
+                candidates??=new List<Shaft>();
+                int k=0;
+                while(k<candidates.Count&&(candidates[k].at-lo).sqrMagnitude>.25f*.25f)k++;
+                if(k==candidates.Count)candidates.Add(new Shaft{at=lo,lo=lo,hi=hi,y0=low});
+                else{
+                    var shaft=candidates[k];
+                    shaft.lo=Vector2.Min(shaft.lo,lo);shaft.hi=Vector2.Max(shaft.hi,hi);
+                    candidates[k]=shaft;
+                }
+            }
+            if(candidates==null)return;
+            var faces=new List<int>(104);
+            foreach(var shaft in candidates){
+                var width=shaft.hi-shaft.lo;
+                if(Mathf.Abs(width.x-.1888f)>.003f||Mathf.Abs(width.y-.218f)>.003f)continue;
+                var center=(shaft.hi+shaft.lo)*.5f;
+                var foot=new Vector3(center.x,shaft.y0,center.y);
+                bool Inside(Vector3 point){
+                    var d=point-foot;
+                    return d.y>=-.003f&&d.y<=5.113f&&d.x*d.x+d.z*d.z<=.402f*.402f;
+                }
+                int glass=0,metal=0,cap=0;
+                faces.Clear();
+                for(int i=0;i<index.Count;i+=3){
+                    if(!Inside(v[index[i]])||!Inside(v[index[i+1]])||!Inside(v[index[i+2]]))continue;
+                    int color=Colour(uv[index[i]]);
+                    int r=color&31,g=(color>>5)&31,b=color>>10;
+                    if(color==Cast)metal++;
+                    else if(color==Cap)cap++;
+                    else if(r>=27&&g>=24&&g<=27&&b>=17&&b<=19&&v[index[i]].y-foot.y>=3.887f)glass++;
+                    else continue;
+                    faces.Add(i);
+                }
+                if(glass!=80||metal!=12||cap!=12)continue;
+                int keep=0,next=0;
+                for(int i=0;i<index.Count;i+=3){
+                    if(next<faces.Count&&faces[next]==i){next++;continue;}
+                    index[keep++]=index[i];index[keep++]=index[i+1];index[keep++]=index[i+2];
+                }
+                index.RemoveRange(keep,index.Count-keep);
+                posts.Add(new Post30{kind=Acorn,foot=foot,map=new Vector2(center.x,-center.y),
+                    height=5.11f,radius=.109f,head=foot+Vector3.up*4.4f});
+            }
+        }
 
         struct Head{public Vector3 at;public int kind;}
         struct Shaft{public Vector2 at,lo,hi;public float y0,y1;}
@@ -34,9 +95,11 @@ namespace Amherst
         internal static List<Post30> Cut(Neighborhood.SurfaceBuffers s){
             if(s==null||s.groups==null||s.normals==null||s.groupCount<1)return null;
             var index=s.groups[0];var v=s.vertices;var uv=s.uv;
+            bool hasCast=false;
             List<Head> heads=null;
             for(int i=0;i+2<index.Count;i+=3){
                 int c=Colour(uv[index[i]]);
+                hasCast |= c==Cast;
                 int kind=c==Lantern?0:c==BracketA||c==BracketB?1:c==Arm?2:-1;
                 if(kind<0)continue;
                 var at=(v[index[i]]+v[index[i+1]]+v[index[i+2]])/3;
@@ -45,7 +108,11 @@ namespace Amherst
                 foreach(var h in heads)if((h.at-at).sqrMagnitude<.8f*.8f){known=true;break;}
                 if(!known)heads.Add(new Head{at=at,kind=kind});
             }
-            if(heads==null)return null;
+            if(!hasCast&&heads==null)return null;
+            var posts=new List<Post30>();
+            if(hasCast)CutAcorns(index,v,uv,posts);
+            int first=posts.Count;
+            if(heads==null)return first==0?null:posts;
             var shafts=new List<Shaft>();
             for(int i=0;i+2<index.Count;i+=3){
                 int c=Colour(uv[index[i]]);
@@ -64,7 +131,6 @@ namespace Amherst
                 g.lo=Vector2.Min(g.lo,lo);g.hi=Vector2.Max(g.hi,hi);g.y0=Mathf.Min(g.y0,y0);g.y1=Mathf.Max(g.y1,y1);
                 shafts[k]=g;
             }
-            var posts=new List<Post30>();
             var taken=new List<(Vector2 axis,Vector3 head,float y0)>();
             foreach(var h in heads){
                 int best=-1;float near=4.2f*4.2f;
@@ -85,14 +151,14 @@ namespace Amherst
                 posts.Add(new Post30{map=new Vector2(axis.x,-axis.y),head=h.at,kind=h.kind,
                     radius=Mathf.Clamp(Mathf.Max(s0.hi.x-s0.lo.x,s0.hi.y-s0.lo.y)*.5f,.06f,.2f)});
             }
-            if(posts.Count==0)return null;
+            if(posts.Count==first)return first==0?null:posts;
             // One pass over the layer: a triangle belongs to the first post that has all its corners.
-            var mine=new List<int>[posts.Count];
-            for(int p=0;p<posts.Count;p++)mine[p]=new List<int>(1200);
+            var mine=new List<int>[taken.Count];
+            for(int p=0;p<taken.Count;p++)mine[p]=new List<int>(1200);
             int keep=0;
             for(int i=0;i+2<index.Count;i+=3){
                 int a=index[i],b=index[i+1],c=index[i+2],owner=-1;
-                for(int p=0;p<posts.Count&&owner<0;p++){
+                for(int p=0;p<taken.Count&&owner<0;p++){
                     var t=taken[p];
                     if(Mathf.Abs(v[a].x-t.axis.x)>5||Mathf.Abs(v[a].z-t.axis.y)>5)continue;
                     if(Column(v[a],t)&&Column(v[b],t)&&Column(v[c],t)||Reach(v[a],t)&&Reach(v[b],t)&&Reach(v[c],t))owner=p;
@@ -101,9 +167,9 @@ namespace Amherst
                 else{mine[owner].Add(a);mine[owner].Add(b);mine[owner].Add(c);}
             }
             index.RemoveRange(keep,index.Count-keep);
-            for(int p=posts.Count-1;p>=0;p--){
-                var post=posts[p];var list=mine[p];
-                if(list.Count==0){posts.RemoveAt(p);continue;}
+            for(int p=taken.Count-1;p>=0;p--){
+                var post=posts[first+p];var list=mine[p];
+                if(list.Count==0){posts.RemoveAt(first+p);continue;}
                 float low=float.MaxValue,high=float.MinValue;
                 foreach(int j in list){low=Mathf.Min(low,v[j].y);high=Mathf.Max(high,v[j].y);}
                 post.foot=new Vector3(taken[p].axis.x,low,taken[p].axis.y);
@@ -139,6 +205,10 @@ namespace Amherst
             if(posts==null)return;
             foreach(var p in posts){
                 if(Broken30!=null&&Broken30.broken.Contains(Homecoming.Key30(p.map,Solid8Source.Pole)))continue;
+                if(p.kind==Lamps30.Acorn){
+                    p.body=Props32Town.Stand(b.root.transform,p.foot);
+                    continue;
+                }
                 var mesh=new Mesh{name="Lamp post",indexFormat=p.points.Length>65000?IndexFormat.UInt32:IndexFormat.UInt16};
                 mesh.vertices=p.points;mesh.normals=p.normals;mesh.uv=p.uv;
                 var index=new int[p.points.Length];

@@ -59,12 +59,10 @@ namespace Amherst
             "LEAF PEEPING\nZONE"
         };
 
-        // Atlas layout: 1024 x 512.
-        // Left 512 x 512: 8 x 8 swatches (64 x 64 px each).
-        // Right 512 x 512: 4 x 4 sign panels (128 x 128 px each; 14 yard signs + 1 farm stand placard + 1 spare).
-        const int AtlasW = 1024, AtlasH = 512;
+        // The 512px palette sits below the porch textures. The other quadrants
+        // contain the farm materials and fourteen 512 x 336 painted boards.
+        const int AtlasW = 2048, AtlasH = 2048;
         const int SwatchCols = 8, SwatchRows = 8, SwatchPx = 64;
-        const int SignCols = 4, SignRows = 4, SignPx = 128;
 
         enum Swatch
         {
@@ -173,7 +171,10 @@ namespace Amherst
                 filterMode = FilterMode.Trilinear,
                 anisoLevel = 4
             };
-            var px = new Color32[AtlasW * AtlasH];
+            var page = Valley.Headless ? null : Resources.Load<Texture2D>("Props29/CornStalks/CornStalks_Base");
+            bool valid = page && page.isReadable && page.width == AtlasW && page.height == AtlasH;
+            if (!valid && !Valley.Headless) Debug.LogError("Missing or unreadable town autumn atlas");
+            var px = valid ? page.GetPixels32() : new Color32[AtlasW * AtlasH];
 
             // Fill swatches in left 512 x 512.
             for (int t = 0; t < (int)Swatch.Count; t++)
@@ -240,21 +241,12 @@ namespace Amherst
                 }
             }
 
-            // Fill 14 yard signs + 1 farm stand price placard in right 512 x 512.
-            for (int s = 0; s < SignCount + 1; s++)
-            {
-                int ox = 512 + (s % SignCols) * SignPx;
-                int oy = (s / SignCols) * SignPx;
-                string text = s < SignCount ? SignTexts[s] : "FRESH CIDER\n$5 / JUG";
-                PaintSignTile(px, ox, oy, s, text);
-            }
-
             albedo.SetPixels32(px);
             albedo.Apply(true, true);
 
-            // Emission mask: 256 x 128 (quarter resolution of atlas), pure black everywhere
+            // Emission mask: 512 x 512 (quarter resolution of atlas), pure black everywhere
             // except white inside the CarvedGlow swatch (inset by 2 px to eliminate mip bleed).
-            const int ew = 256, eh = 128;
+            const int ew = AtlasW / 4, eh = AtlasH / 4;
             emissionMask = new Texture2D(ew, eh, TextureFormat.RGBA32, false, true)
             {
                 name = "Autumn21Emission",
@@ -277,163 +269,6 @@ namespace Amherst
             emissionMask.Apply(false, true);
         }
 
-        // Paint one 128x128 hand-written wooden yard sign into the atlas.
-        static void PaintSignTile(Color32[] px, int ox, int oy, int seed, string text)
-        {
-            // Rustic board background palette (aged white, warm cream, pale cedar, weathered yellow, faded barn wood).
-            Color[] boardColors = {
-                new Color(.86f, .82f, .72f),
-                new Color(.82f, .72f, .54f),
-                new Color(.90f, .86f, .74f),
-                new Color(.78f, .64f, .44f),
-                new Color(.88f, .80f, .62f)
-            };
-            Color[] inkColors = {
-                new Color(.14f, .11f, .09f),
-                new Color(.42f, .10f, .08f),
-                new Color(.12f, .24f, .14f),
-                new Color(.18f, .12f, .10f),
-                new Color(.34f, .14f, .08f)
-            };
-            var bg = boardColors[seed % boardColors.Length];
-            var ink = inkColors[(seed * 3 + 1) % inkColors.Length];
-
-            // Wood planks, grain and slightly weathered border.
-            for (int y = 0; y < SignPx; y++)
-            {
-                for (int x = 0; x < SignPx; x++)
-                {
-                    float g = (Mathf.PerlinNoise(x * .06f + seed * 4.1f, y * .34f) - .5f) * .16f;
-                    float edge = Mathf.Min(Mathf.Min(x, SignPx - 1 - x), Mathf.Min(y, SignPx - 1 - y));
-                    float border = edge < 5 ? .72f : edge < 8 ? .86f : 1f;
-                    if (y == 63 || y == 64) border *= .84f; // subtle plank seam
-                    float k = (1f + g) * border;
-                    px[(oy + y) * AtlasW + (ox + x)] = new Color(
-                        Mathf.Clamp01(bg.r * k),
-                        Mathf.Clamp01(bg.g * k),
-                        Mathf.Clamp01(bg.b * k),
-                        1f);
-                }
-            }
-
-            // Two rustic nail heads at top and bottom center.
-            DrawDot(px, ox + SignPx / 2, oy + 12, 2, new Color(.22f, .22f, .24f));
-            DrawDot(px, ox + SignPx / 2, oy + SignPx - 13, 2, new Color(.22f, .22f, .24f));
-
-            // Split lines and render hand-written 5x7 brush letters centered in the tile.
-            string[] lines = text.Split('\n');
-            int lineCount = lines.Length;
-            int maxLen = 1;
-            for (int i = 0; i < lineCount; i++) if (lines[i].Length > maxLen) maxLen = lines[i].Length;
-
-            int charW = CharWidth(maxLen);
-            int glyphW = GlyphWidth(maxLen);
-            int glyphH = Mathf.Clamp(Mathf.RoundToInt(glyphW * 1.45f), 8, 18);
-            int lineStep = glyphH + 8;
-            int totalH = lineCount * glyphH + (lineCount - 1) * 8;
-            // Texture Y=0 is bottom; draw top line at higher Y.
-            int topY = oy + (SignPx + totalH) / 2 - glyphH;
-
-            for (int li = 0; li < lineCount; li++)
-            {
-                string line = lines[li];
-                int lineW = line.Length * charW - 2;
-                int startX = ox + (SignPx - lineW) / 2;
-                int baseY = topY - li * lineStep;
-                for (int ci = 0; ci < line.Length; ci++)
-                {
-                    char ch = line[ci];
-                    if (ch == ' ') continue;
-                    int wobbleY = (int)Mathf.Round((Valley.Hash01(seed * 31 + ci, li + 7) - .5f) * 2.2f);
-                    DrawGlyph(px, startX + ci * charW, baseY + wobbleY, glyphW, glyphH, ch, ink);
-                }
-            }
-        }
-
-        static int CharWidth(int longestLine) => Mathf.Clamp((SignPx - 20) / Mathf.Max(1, longestLine), 6, 11);
-        // Never under the font's 5 columns: a narrower letter loses a stroke.
-        internal static int GlyphWidth(int longestLine) => Mathf.Max(5, CharWidth(longestLine) - 2);
-
-        static void DrawDot(Color32[] px, int cx, int cy, int r, Color col)
-        {
-            var c32 = (Color32)col;
-            for (int dy = -r; dy <= r; dy++)
-                for (int dx = -r; dx <= r; dx++)
-                {
-                    if (dx * dx + dy * dy > r * r + 1) continue;
-                    int x = cx + dx, y = cy + dy;
-                    if ((uint)x < AtlasW && (uint)y < AtlasH) px[y * AtlasW + x] = c32;
-                }
-        }
-
-        // Compact 5x7 bitmap font for uppercase letters, digits, and sign punctuation.
-        static readonly Dictionary<char, byte[]> Font5x7 = new Dictionary<char, byte[]>
-        {
-            ['A'] = new byte[] { 0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 },
-            ['B'] = new byte[] { 0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E },
-            ['C'] = new byte[] { 0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E },
-            ['D'] = new byte[] { 0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C },
-            ['E'] = new byte[] { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F },
-            ['F'] = new byte[] { 0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10 },
-            ['G'] = new byte[] { 0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0E },
-            ['H'] = new byte[] { 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11 },
-            ['I'] = new byte[] { 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E },
-            ['J'] = new byte[] { 0x07, 0x02, 0x02, 0x02, 0x12, 0x12, 0x0C },
-            ['K'] = new byte[] { 0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11 },
-            ['L'] = new byte[] { 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F },
-            ['M'] = new byte[] { 0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11 },
-            ['N'] = new byte[] { 0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11 },
-            ['O'] = new byte[] { 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E },
-            ['P'] = new byte[] { 0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10 },
-            ['Q'] = new byte[] { 0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D },
-            ['R'] = new byte[] { 0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11 },
-            ['S'] = new byte[] { 0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E },
-            ['T'] = new byte[] { 0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04 },
-            ['U'] = new byte[] { 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E },
-            ['V'] = new byte[] { 0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04 },
-            ['W'] = new byte[] { 0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11 },
-            ['X'] = new byte[] { 0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11 },
-            ['Y'] = new byte[] { 0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04 },
-            ['Z'] = new byte[] { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F },
-            ['0'] = new byte[] { 0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E },
-            ['1'] = new byte[] { 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E },
-            ['2'] = new byte[] { 0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F },
-            ['3'] = new byte[] { 0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E },
-            ['4'] = new byte[] { 0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02 },
-            ['5'] = new byte[] { 0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E },
-            ['6'] = new byte[] { 0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E },
-            ['7'] = new byte[] { 0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08 },
-            ['8'] = new byte[] { 0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E },
-            ['9'] = new byte[] { 0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C },
-            ['$'] = new byte[] { 0x04, 0x0F, 0x14, 0x0E, 0x05, 0x1E, 0x04 },
-            ['('] = new byte[] { 0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02 },
-            [')'] = new byte[] { 0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08 },
-            [','] = new byte[] { 0x00, 0x00, 0x00, 0x00, 0x04, 0x04, 0x08 },
-            ['-'] = new byte[] { 0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00 },
-            ['>'] = new byte[] { 0x08, 0x04, 0x02, 0x01, 0x02, 0x04, 0x08 },
-            ['/'] = new byte[] { 0x01, 0x01, 0x02, 0x04, 0x08, 0x10, 0x10 },
-            ['&'] = new byte[] { 0x0C, 0x12, 0x14, 0x08, 0x15, 0x12, 0x0D },
-            ['!'] = new byte[] { 0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x04 }
-        };
-
-        static void DrawGlyph(Color32[] px, int x0, int y0, int w, int h, char ch, Color ink)
-        {
-            if (!Font5x7.TryGetValue(char.ToUpperInvariant(ch), out var rows)) return;
-            var c32 = (Color32)ink;
-            for (int py = 0; py < h; py++)
-            {
-                int row = Mathf.Clamp(6 - py * 7 / h, 0, 6);
-                byte bits = rows[row];
-                for (int pxI = 0; pxI < w; pxI++)
-                {
-                    int col = Mathf.Clamp(pxI * 5 / w, 0, 4);
-                    if ((bits & (1 << (4 - col))) == 0) continue;
-                    int tx = x0 + pxI, ty = y0 + py;
-                    if ((uint)tx < AtlasW && (uint)ty < AtlasH) px[ty * AtlasW + tx] = c32;
-                }
-            }
-        }
-
         // ---------------------------------------------------------------- mesh builder
         sealed class Builder
         {
@@ -450,6 +285,10 @@ namespace Amherst
                 int t = (int)sw;
                 u = Mathf.Clamp01(Mathf.PingPong(u, 1f));
                 h = Mathf.Clamp01(h);
+                if (sw == Swatch.HayGold || sw == Swatch.HayDark)
+                    return .5f * new Vector2(.009f + .48f*u, .51f + .23f*h);
+                if (sw == Swatch.WoodWarm || sw == Swatch.WoodWeathered || sw == Swatch.WoodDark)
+                    return .5f * new Vector2((5.03f+.94f*u)/8f, (7.03f+.94f*h)/8f);
                 float pxX = (t % SwatchCols) * SwatchPx + 5f + u * (SwatchPx - 10f);
                 float pxY = (t / SwatchCols) * SwatchPx + 5f + h * (SwatchPx - 10f);
                 return new Vector2(pxX / AtlasW, pxY / AtlasH);
@@ -461,15 +300,6 @@ namespace Amherst
                 if (Mathf.Abs(normal.y) > .7f) { u = p.x * .9f + p.z * .43f + .5f; h = normal.y > 0f ? .82f : .14f; }
                 else { u = (Mathf.Abs(normal.x) > Mathf.Abs(normal.z) ? p.z : p.x) * 1.4f + .5f; h = Mathf.Clamp01(p.y / 1.2f); }
                 return SwatchUV(sw, u, h);
-            }
-
-            static Vector2 SignUV(int signSlot, float u, float v)
-            {
-                int ox = 512 + (signSlot % SignCols) * SignPx;
-                int oy = (signSlot / SignCols) * SignPx;
-                float pxX = ox + 3f + Mathf.Clamp01(u) * (SignPx - 6f);
-                float pxY = oy + 3f + Mathf.Clamp01(v) * (SignPx - 6f);
-                return new Vector2(pxX / AtlasW, pxY / AtlasH);
             }
 
             int Put(Vector3 p, Vector3 normal, Vector2 t)
@@ -508,17 +338,6 @@ namespace Amherst
             {
                 Tri(a, b, c, toward, sw);
                 Tri(a, c, d, toward, sw);
-            }
-
-            public void SignPanel(Vector3 bl, Vector3 br, Vector3 tr, Vector3 tl, Vector3 toward, int signSlot)
-            {
-                var normal = toward.normalized;
-                int i0 = Put(bl, normal, SignUV(signSlot, 0f, 0f));
-                int i1 = Put(br, normal, SignUV(signSlot, 1f, 0f));
-                int i2 = Put(tr, normal, SignUV(signSlot, 1f, 1f));
-                int i3 = Put(tl, normal, SignUV(signSlot, 0f, 1f));
-                Wind(i0, i1, i2);
-                Wind(i0, i2, i3);
             }
 
             public void Box(Vector3 c, Vector3 size, Swatch sw, Quaternion? turn = null, float topX = 1f, float topZ = 1f, bool bottom = true)
@@ -820,7 +639,78 @@ namespace Amherst
             Swatch.PumpkinWhite
         };
 
-        public static Mesh Build(int kind, bool far)
+        internal static string Porch(int kind) => kind switch
+        {
+            HaySquare => "HaySquare", CornBundle => "CornStalks", MumBase => "MumGold",
+            MumBase + 1 => "MumRust", MumBase + 2 => "MumPurple", Wreath => "Wreath", _ => null
+        };
+
+        internal static string Authored(int kind) => kind switch
+        {
+            FarmStand => "FarmStand", Wheelbarrow => "Wheelbarrow",
+            >= SignBase and < KindCount => "YardSign", _ => Porch(kind)
+        };
+
+        // The old placement envelope includes the protruding ties and ribbon.
+        // Keep it independent of the cutout cards and the visible straw edges.
+        internal static Vector3 Envelope(int kind, Bounds b) => kind switch
+        {
+            FarmStand => new Vector3(1.37f,2.56873f,.843705f),
+            Wheelbarrow => new Vector3(.30566f,.683f,.771f),
+            HaySquare => new Vector3(.48f,.465f,.2525f),
+            MumBase => new Vector3(.252764f,.519152f,.254321f),
+            MumBase + 1 => new Vector3(.255544f,.526734f,.253648f),
+            MumBase + 2 => new Vector3(.246079f,.521230f,.252336f),
+            Wreath => new Vector3(.278f,.652f,.081f),
+            _ => new Vector3(Mathf.Max(b.max.x,-b.min.x),b.size.y,Mathf.Max(b.max.z,-b.min.z))
+        };
+
+        internal static void Levels(int kind,out Mesh near,out Mesh far)
+        {
+            string name=Authored(kind);
+            if(name==null){near=Build(kind,false);far=Build(kind,true);return;}
+            string path=kind==CornBundle?"Props29/CornStalks/CornStalks":"Props32Town/"+name;
+            var model=Valley.Headless?null:Resources.Load<GameObject>(path);
+            near=far=null;
+            if(model)foreach(var part in model.GetComponentsInChildren<MeshFilter>(true)){
+                if(!part.sharedMesh || !part.sharedMesh.isReadable)continue;
+                if(part.name==name+"_LOD0")near=part.sharedMesh;
+                if(part.name==name+"_LOD1")far=part.sharedMesh;
+            }
+            if(near && far){
+                if(kind>=SignBase){
+                    near=PaintedBoard(near,kind-SignBase);
+                    far=PaintedBoard(far,kind-SignBase);
+                }
+                return;
+            }
+            if(kind>SignBase){near=far=null;return;} // One shared FBX for all the boards.
+            if(!Valley.Headless)Debug.LogError("Autumn mesh missing or unreadable at "+path);
+            near=far=null;
+        }
+
+        // Rotate the stake about its foot as before. Only the two printed
+        // faces occupy the upper half of the atlas in the source mesh.
+        static Mesh PaintedBoard(Mesh source,int index)
+        {
+            var mesh=UnityEngine.Object.Instantiate(source);
+            var q=Quaternion.Euler(0,0,(Valley.Hash01(index,777)-.5f)*5.5f);
+            var offset=index<12 ? new Vector2(index%4*512,index/4*336)
+                                : new Vector2(1024,(index-12)*336-1024);
+            var v=mesh.vertices;
+            var n=mesh.normals;
+            var uv=mesh.uv;
+            for(int i=0;i<v.Length;i++){
+                v[i]=q*v[i];
+                n[i]=q*n[i];
+                if(uv[i].y>=.5f)uv[i]+=offset/AtlasW;
+            }
+            mesh.vertices=v;mesh.normals=n;mesh.uv=uv;
+            mesh.RecalculateTangents();mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        static Mesh Build(int kind, bool far)
         {
             var b = new Builder { far = far };
             if (kind >= PumpkinBase && kind < PumpkinBase + PumpkinCount)
@@ -838,15 +728,8 @@ namespace Amherst
                 b.RibbedPumpkin(Vector3.zero, sp.rx * 1.08f, sp.ry * 1.06f, sp.ribs, sp.depth,
                     face == 2 ? Swatch.OrangeDeep : Swatch.OrangeBright, face % 2 == 0 ? 1f : -1f, true, face);
             }
-            else if (kind == HaySquare) BuildHaySquare(b);
             else if (kind == HayRound) BuildHayRound(b);
-            else if (kind == CornBundle) BuildCornBundle(b);
             else if (kind >= ScarecrowBase && kind < ScarecrowBase + ScarecrowCount) BuildScarecrow(b, kind - ScarecrowBase);
-            else if (kind >= MumBase && kind < MumBase + MumCount) BuildMum(b, kind - MumBase);
-            else if (kind == Wreath) BuildWreath(b);
-            else if (kind == FarmStand) BuildFarmStand(b);
-            else if (kind == Wheelbarrow) BuildWheelbarrow(b);
-            else if (kind >= SignBase && kind < SignBase + SignCount) BuildYardSign(b, kind - SignBase);
 
             return b.Finish("Autumn21_" + kind + (far ? "_far" : "_near"));
         }
@@ -896,23 +779,6 @@ namespace Amherst
             return b.Finish("Autumn21_Shard_" + variant);
         }
 
-        static void BuildHaySquare(Builder b)
-        {
-            // Chamfered straw bale (0.94 x 0.44 x 0.48 m) with two sisal twine ties.
-            b.Box(V(0f, .22f, 0f), V(.94f, .44f, .48f), Swatch.HayGold, null, .96f, .96f);
-            if (!b.far)
-            {
-                // Slightly protruding layered straw flakes on the sides.
-                b.Box(V(0f, .22f, 0f), V(.96f, .36f, .44f), Swatch.HayDark);
-                b.Box(V(0f, .22f, 0f), V(.90f, .455f, .42f), Swatch.HayGold);
-            }
-            for (int s = -1; s <= 1; s += 2)
-            {
-                float x = s * .25f;
-                b.Box(V(x, .22f, 0f), V(.022f, .465f, .505f), Swatch.Twine);
-            }
-        }
-
         static void BuildHayRound(Builder b)
         {
             // Large rolled farm bale resting on its side (radius 0.68 m, length 1.24 m).
@@ -925,43 +791,6 @@ namespace Amherst
                     b.Tube(V(i * .38f - .015f, .66f, 0f), V(i * .38f + .015f, .66f, 0f), .692f, .692f, Swatch.Twine, sides, false, false);
                 for (int s = -1; s <= 1; s += 2)
                     b.Tube(V(s * .615f, .66f, 0f), V(s * .632f, .66f, 0f), .44f, .42f, Swatch.HayDark, 10, false, true);
-            }
-        }
-
-        static void BuildCornBundle(Builder b)
-        {
-            // Wooden post + tied bundle of corn stalks + drooping dry leaves + cobs.
-            b.Box(V(0f, .92f, -.08f), V(.10f, 1.88f, .10f), Swatch.WoodWeathered);
-            int stalks = b.far ? 6 : 14;
-            for (int i = 0; i < stalks; i++)
-            {
-                float a = i * 2.39996f;
-                float r = .05f + .07f * Valley.Hash01(i, 211);
-                float h = 1.55f + .45f * Valley.Hash01(i, 212);
-                Vector3 foot = V(Mathf.Cos(a) * r * 2.2f, 0f, .05f + Mathf.Sin(a) * r * 1.8f);
-                Vector3 waist = V(Mathf.Cos(a) * r * .7f, .86f, .02f + Mathf.Sin(a) * r * .7f);
-                Vector3 tip = V(Mathf.Cos(a) * r * 3.2f, h, .06f + Mathf.Sin(a) * r * 2.6f);
-                int seg = b.far ? 3 : 4;
-                b.Tube(foot, waist, .020f, .016f, Swatch.CornHusk, seg, false, false);
-                b.Tube(waist, tip, .016f, .006f, Swatch.CornHusk, seg, false, true);
-                if (!b.far)
-                {
-                    Vector3 side = V(-Mathf.Sin(a), 0f, Mathf.Cos(a));
-                    Vector3 leafBase = Vector3.Lerp(waist, tip, .25f + .45f * Valley.Hash01(i, 213));
-                    Vector3 leafMid = leafBase + V(Mathf.Cos(a) * .18f, .12f, Mathf.Sin(a) * .18f);
-                    Vector3 leafTip = leafMid + V(Mathf.Cos(a) * .15f, -.18f, Mathf.Sin(a) * .15f);
-                    b.Tri(leafBase - side * .016f, leafMid + side * .036f, leafBase + side * .016f, Vector3.up, Swatch.CornHusk);
-                    b.Tri(leafMid + side * .036f, leafTip, leafMid - side * .022f, Vector3.up, Swatch.CornHusk);
-                }
-            }
-            // Waist twine binding post + stalks together.
-            b.Tube(V(0f, .82f, -.01f), V(0f, .90f, -.01f), .165f, .165f, Swatch.Twine, b.Sides(10), true, true);
-            if (!b.far)
-            {
-                // Three dried Indian corn cobs peeking out near the tie.
-                b.Tube(V(-.09f, .92f, .13f), V(-.12f, 1.12f, .18f), .030f, .022f, Swatch.CornCob, 6, true, true);
-                b.Tube(V(.09f, .90f, .14f), V(.13f, 1.09f, .17f), .028f, .020f, Swatch.HayGold, 6, true, true);
-                b.Tube(V(0f, .94f, .16f), V(.02f, 1.14f, .20f), .028f, .020f, Swatch.CornCob, 6, true, true);
             }
         }
 
@@ -1031,196 +860,6 @@ namespace Amherst
             Vector3 crownTip = hatBase + hatQ * V(.14f, .35f, -.06f);
             b.Tube(hatBase + hatQ * V(0f, .065f, 0f), crownMid, .145f, .085f, Swatch.HatFelt, b.Sides(10), false, false);
             b.Tube(crownMid, crownTip, .085f, .018f, Swatch.HatFelt, b.Sides(8), false, true);
-        }
-
-        static void BuildMum(Builder b, int colorIndex)
-        {
-            Swatch bloom = colorIndex == 0 ? Swatch.MumYellow : colorIndex == 1 ? Swatch.MumRust : Swatch.MumPurple;
-            // Tapered terracotta pot with rolled lip.
-            b.Tube(V(0f, 0f, 0f), V(0f, .21f, 0f), .115f, .155f, Swatch.Terracotta, b.Sides(12), true, false);
-            b.Tube(V(0f, .20f, 0f), V(0f, .245f, 0f), .168f, .168f, Swatch.Terracotta, b.Sides(12), true, true);
-            b.Tube(V(0f, .22f, 0f), V(0f, .242f, 0f), .145f, .145f, Swatch.Soil, b.Sides(10), false, true);
-
-            // Base foliage cushion.
-            b.Ball(V(0f, .28f, 0f), .22f, .10f, .22f, Swatch.FoliageDark, 10, 3);
-            if (b.far)
-            {
-                b.Ball(V(0f, .35f, 0f), .245f, .165f, .245f, bloom, 8, 3);
-                return;
-            }
-            // Lush dome of clustered chrysanthemum blossoms.
-            b.Ball(V(0f, .34f, 0f), .21f, .14f, .21f, bloom, 10, 4);
-            for (int i = 0; i < 16; i++)
-            {
-                float a = i * 2.39996f;
-                float ring = Mathf.Sqrt((i + .5f) / 16f);
-                float r = ring * .21f;
-                float y = .47f - ring * ring * .16f;
-                float br = .062f + .018f * Valley.Hash01(i, 305 + colorIndex);
-                b.Ball(V(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r), br, br * .78f, br, bloom, 6, 3);
-            }
-        }
-
-        static void BuildWreath(Builder b)
-        {
-            // Autumn harvest wreath centered at y=0, facing +Z (mounted beside front doors or on posts).
-            Vector3 c = V(0f, .30f, 0f);
-            b.Torus(c, Vector3.right, Vector3.up, .22f, .055f, Swatch.Twig, 16, 6);
-            if (!b.far)
-            {
-                Swatch[] accents = { Swatch.LeafRed, Swatch.LeafOrange, Swatch.LeafGold, Swatch.FoliageDark };
-                for (int i = 0; i < 14; i++)
-                {
-                    float a = i * Mathf.PI * 2f / 14f;
-                    var pos = c + V(Mathf.Cos(a) * .22f, Mathf.Sin(a) * .22f, .035f);
-                    b.Ball(pos, .058f, .048f, .035f, accents[i & 3], 6, 2);
-                    if (i % 3 == 0)
-                        b.Ball(pos + V(0f, 0f, .028f), .018f, .018f, .018f, Swatch.Berry, 5, 2);
-                }
-            }
-            // Burgundy bow and hanging tails at the bottom of the wreath.
-            Vector3 bow = c + V(0f, -.21f, .055f);
-            b.Box(bow + V(-.055f, .01f, 0f), V(.09f, .06f, .03f), Swatch.Ribbon, Quaternion.Euler(0f, 0f, 22f));
-            b.Box(bow + V(.055f, .01f, 0f), V(.09f, .06f, .03f), Swatch.Ribbon, Quaternion.Euler(0f, 0f, -22f));
-            b.Box(bow, V(.038f, .038f, .036f), Swatch.Ribbon);
-            b.Box(bow + V(-.03f, -.09f, -.005f), V(.035f, .15f, .012f), Swatch.Ribbon, Quaternion.Euler(0f, 0f, -12f));
-            b.Box(bow + V(.03f, -.09f, -.005f), V(.035f, .15f, .012f), Swatch.Ribbon, Quaternion.Euler(0f, 0f, 12f));
-        }
-
-        static void BuildFarmStand(Builder b)
-        {
-            // Rustic wooden roadside farm stand (2.5m wide x 1.25m deep x 2.35m tall), front facing +Z.
-            // Corner posts extend -0.25m into ground so mild roadside slopes never leave legs hovering.
-            float hx = 1.18f, hz = .56f;
-            b.Box(V(-hx, .98f, hz), V(.10f, 2.46f, .10f), Swatch.WoodDark);
-            b.Box(V(hx, .98f, hz), V(.10f, 2.46f, .10f), Swatch.WoodDark);
-            b.Box(V(-hx, .86f, -hz), V(.10f, 2.22f, .10f), Swatch.WoodDark);
-            b.Box(V(hx, .86f, -hz), V(.10f, 2.22f, .10f), Swatch.WoodDark);
-
-            // Counter table (y=0.86m), front apron skirt, and lower shelf.
-            b.Box(V(0f, .86f, 0f), V(2.46f, .07f, 1.18f), Swatch.WoodWarm);
-            b.Box(V(0f, .44f, hz - .03f), V(2.36f, .78f, .05f), Swatch.WoodWeathered);
-            b.Box(V(-hx + .03f, .44f, 0f), V(.05f, .78f, 1.10f), Swatch.WoodWeathered);
-            b.Box(V(hx - .03f, .44f, 0f), V(.05f, .78f, 1.10f), Swatch.WoodWeathered);
-            b.Box(V(0f, .30f, 0f), V(2.32f, .05f, 1.04f), Swatch.WoodWeathered);
-
-            // Slanted wooden roof + front header sign board.
-            var roofQ = Quaternion.Euler(-11f, 0f, 0f);
-            b.Box(V(0f, 2.12f, .04f), V(2.74f, .09f, 1.62f), Swatch.RoofShingle, roofQ);
-            b.Box(V(0f, 2.04f, hz + .04f), V(2.44f, .24f, .05f), Swatch.WoodWarm);
-            // Front header sign ("FRESH CIDER $5 / JUG" slot = SignCount). Viewed from +Z, +X is left and -X is right.
-            b.SignPanel(V(.62f, 1.94f, hz + .075f), V(-.62f, 1.94f, hz + .075f),
-                        V(-.62f, 2.14f, hz + .075f), V(.62f, 2.14f, hz + .075f),
-                        Vector3.forward, SignCount);
-
-            // Diagonal top corner braces.
-            if (!b.far)
-            {
-                b.Tube(V(-hx, 1.65f, hz), V(-hx + .38f, 2.05f, hz), .035f, .035f, Swatch.WoodDark, 4);
-                b.Tube(V(hx, 1.65f, hz), V(hx - .38f, 2.05f, hz), .035f, .035f, Swatch.WoodDark, 4);
-            }
-
-            // Two tilted wooden crates of apples on the left side of the counter.
-            void Crate(Vector3 pos, Swatch fruitA, Swatch fruitB)
-            {
-                var q = Quaternion.Euler(14f, 0f, 0f);
-                b.Box(pos, V(.52f, .04f, .38f), Swatch.WoodWarm, q);
-                b.Box(pos + q * V(0f, .10f, .18f), V(.52f, .20f, .03f), Swatch.WoodWarm, q);
-                b.Box(pos + q * V(0f, .10f, -.18f), V(.52f, .20f, .03f), Swatch.WoodWarm, q);
-                b.Box(pos + q * V(-.25f, .10f, 0f), V(.03f, .20f, .38f), Swatch.WoodWarm, q);
-                b.Box(pos + q * V(.25f, .10f, 0f), V(.03f, .20f, .38f), Swatch.WoodWarm, q);
-                if (b.far)
-                {
-                    b.Box(pos + q * V(0f, .12f, 0f), V(.44f, .14f, .30f), fruitA, q);
-                    return;
-                }
-                for (int r = 0; r < 2; r++)
-                    for (int c = 0; c < 4; c++)
-                    {
-                        float ax = -.165f + c * .11f, az = -.07f + r * .14f;
-                        b.Ball(pos + q * V(ax, .16f, az), .054f, .052f, .054f, ((r + c) & 1) == 0 ? fruitA : fruitB, 6, 3);
-                    }
-            }
-
-            Crate(V(-.82f, .96f, .12f), Swatch.AppleRed, Swatch.AppleRed);
-            Crate(V(-.22f, .96f, .12f), Swatch.AppleGreen, Swatch.AppleRed);
-
-            // Crate of squash (butternut & acorn) in the center-back.
-            Crate(V(-.52f, .95f, -.30f), Swatch.SquashTan, Swatch.SquashGreen);
-
-            // Row of 5 amber cider jugs with handles and red caps on the right-center counter.
-            int jugs = b.far ? 3 : 5;
-            for (int j = 0; j < jugs; j++)
-            {
-                float jx = .22f + j * .155f;
-                float jz = (j & 1) == 0 ? .16f : -.06f;
-                b.Tube(V(jx, .90f, jz), V(jx, 1.12f, jz), .062f, .058f, Swatch.CiderAmber, b.Sides(8), true, true);
-                b.Tube(V(jx, 1.12f, jz), V(jx, 1.18f, jz), .054f, .022f, Swatch.CiderAmber, b.Sides(8), false, true);
-                b.Tube(V(jx, 1.18f, jz), V(jx, 1.215f, jz), .024f, .024f, Swatch.CapRed, b.Sides(6), false, true);
-            }
-
-            // Wooden honesty box on the right corner of the counter with coin/bill slot.
-            Vector3 hbox = V(.98f, 1.00f, .24f);
-            b.Box(hbox, V(.24f, .22f, .20f), Swatch.WoodDark);
-            b.Box(hbox + V(0f, .115f, 0f), V(.26f, .025f, .22f), Swatch.WoodWarm);
-            b.Box(hbox + V(0f, .132f, 0f), V(.09f, .01f, .02f), Swatch.Iron);
-        }
-
-        static void BuildWheelbarrow(Builder b)
-        {
-            // Wooden garden wheelbarrow (handles along -Z, wheel at +Z, tray filled with small gourds).
-            // Front wheel at (0, 0.21, 0.56).
-            Vector3 hub = V(0f, .21f, .56f);
-            b.Torus(hub, Vector3.forward, Vector3.up, .185f, .026f, Swatch.Iron, 14, 6);
-            b.Tube(hub + V(-.055f, 0f, 0f), hub + V(.055f, 0f, 0f), .032f, .032f, Swatch.Iron, b.Sides(8), true, true);
-            if (!b.far)
-            {
-                for (int i = 0; i < 4; i++)
-                {
-                    float a = i * Mathf.PI * .25f;
-                    var d = V(0f, Mathf.Sin(a), Mathf.Cos(a)) * .175f;
-                    b.Tube(hub - d, hub + d, .012f, .012f, Swatch.WoodWarm, 4);
-                }
-            }
-            // Two long wooden handles/rails from rear (-0.72) to wheel axle (+0.56).
-            for (int s = -1; s <= 1; s += 2)
-            {
-                b.Tube(V(s * .28f, .44f, -.72f), V(s * .07f, .21f, .56f), .026f, .026f, Swatch.WoodWarm, b.Sides(6), true, true);
-                // Rear wooden support legs resting on y=0.
-                b.Tube(V(s * .21f, .36f, -.26f), V(s * .24f, 0f, -.28f), .024f, .022f, Swatch.WoodDark, b.Sides(6), true, true);
-            }
-            // Flared wooden hopper tray.
-            var trayQ = Quaternion.Euler(8f, 0f, 0f);
-            Vector3 tc = V(0f, .44f, .04f);
-            b.Box(tc + trayQ * V(0f, -.11f, 0f), V(.44f, .035f, .64f), Swatch.WoodWeathered, trayQ);
-            b.Box(tc + trayQ * V(-.24f, .03f, 0f), V(.035f, .28f, .68f), Swatch.WoodWeathered, trayQ * Quaternion.Euler(0f, 0f, 14f));
-            b.Box(tc + trayQ * V(.24f, .03f, 0f), V(.035f, .28f, .68f), Swatch.WoodWeathered, trayQ * Quaternion.Euler(0f, 0f, -14f));
-            b.Box(tc + trayQ * V(0f, .04f, .34f), V(.54f, .30f, .035f), Swatch.WoodWeathered, trayQ * Quaternion.Euler(14f, 0f, 0f));
-            b.Box(tc + trayQ * V(0f, .02f, -.32f), V(.48f, .26f, .035f), Swatch.WoodWeathered, trayQ * Quaternion.Euler(-10f, 0f, 0f));
-
-            // Small straw bed and two little pumpkins inside the tray.
-            b.Box(tc + trayQ * V(0f, -.04f, 0f), V(.42f, .10f, .56f), Swatch.HayGold, trayQ);
-            if (!b.far)
-            {
-                b.Ball(tc + trayQ * V(-.08f, .10f, .08f), .11f, .09f, .11f, Swatch.OrangeBright, 8, 4);
-                b.Ball(tc + trayQ * V(.10f, .09f, -.08f), .095f, .08f, .095f, Swatch.PumpkinWhite, 8, 4);
-            }
-        }
-
-        static void BuildYardSign(Builder b, int signIndex)
-        {
-            // Slightly rustic tilted wooden yard stake + painted hand-written sign panel (0.68 x 0.44 m).
-            float tiltZ = (Valley.Hash01(signIndex, 777) - .5f) * 5.5f;
-            var q = Quaternion.Euler(0f, 0f, tiltZ);
-            // Wooden stake driven into ground (extended -0.15m below y=0).
-            b.Box(q * V(0f, .46f, -.025f), V(.065f, 1.22f, .045f), Swatch.WoodWeathered, q);
-            // Wooden backing board.
-            Vector3 bc = q * V(0f, .86f, 0f);
-            b.Box(bc, V(.68f, .44f, .028f), Swatch.WoodWarm, q);
-            // Front hand-written sign face (+Z: viewer left is +X) and back face (-Z: viewer left is -X).
-            Vector3 F(float x, float y, float z) => bc + q * V(x, y, z);
-            b.SignPanel(F(.33f, -.21f, .016f), F(-.33f, -.21f, .016f), F(-.33f, .21f, .016f), F(.33f, .21f, .016f), q * Vector3.forward, signIndex);
-            b.SignPanel(F(-.33f, -.21f, -.016f), F(.33f, -.21f, -.016f), F(.33f, .21f, -.016f), F(-.33f, .21f, -.016f), q * Vector3.back, signIndex);
         }
     }
 }

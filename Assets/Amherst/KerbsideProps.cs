@@ -83,20 +83,34 @@ namespace Amherst
             material.enableInstancing=true;
             field.material=material;
             for(int i=0;i<(int)Kind.Count;i++){
-                var near=KerbsideKit.Build((Kind)i,false);
-                var far=KerbsideKit.Build((Kind)i,true);
-                // Ready-made models where there is one (Poly Haven, Resources/Props29); they stand on the same places.
-                string name="Props29/"+(Kind)i+"/"+(Kind)i;
-                var model=Resources.Load<GameObject>(name);
+                var kind=(Kind)i;
+                bool authored=Props32Town.Furniture(kind,out var bounds);
+                Mesh near=null,far=null;
+                string name="Props29/"+kind+"/"+kind;
+                var model=Valley.Headless?null:Resources.Load<GameObject>(name);
                 if(model){
-                    foreach(var part in model.GetComponentsInChildren<MeshFilter>()){
-                        if(part.name.EndsWith("_LOD0"))near=part.sharedMesh;else if(part.name.EndsWith("_LOD1"))far=part.sharedMesh;
+                    foreach(var part in model.GetComponentsInChildren<MeshFilter>(true)){
+                        if(part.name.EndsWith("_LOD0"))near=part.sharedMesh;
+                        else if(part.name.EndsWith("_LOD1"))far=part.sharedMesh;
                     }
                 }
-                var box=near.bounds;
+                var own=model?Resources.Load<Material>(name):null;
+                if(authored){
+                    if(!Valley.Headless&&(!near||!far||!own))UnityEngine.Debug.LogError("Incomplete town prop "+name);
+                    // PropField owns its meshes. Keep the imported assets alive across world restarts.
+                    if(near&&far&&own){
+                        near=UnityEngine.Object.Instantiate(near);far=UnityEngine.Object.Instantiate(far);
+                    }else{
+                        near=new Mesh{bounds=bounds};far=new Mesh{bounds=bounds};
+                    }
+                }else{
+                    if(!near)near=KerbsideKit.Build(kind,false);
+                    if(!far)far=KerbsideKit.Build(kind,true);
+                }
+                var box=authored?bounds:near.bounds;
                 half[i]=new Vector2(Mathf.Max(box.max.x,-box.min.x),Mathf.Max(box.max.z,-box.min.z));
                 int type=field.Register(near,far,KerbsideKit.Info[i].reach);
-                if(model)field.Own(type,Resources.Load<Material>(name));
+                if(own)field.Own(type,own);
             }
         }
         public void Attach(Vector2Int key)=>resident.Add(key);
