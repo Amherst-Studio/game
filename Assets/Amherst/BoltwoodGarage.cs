@@ -362,6 +362,9 @@ namespace Amherst {
             return !BoltwoodAt(p,out _)&&town.Blocked(p,.3f);
         }
         bool boltwoodHeightWarned;
+        const string BoltwoodHeight="    /    7 ft clearance    /    Vehicle too tall";
+        const string BoltwoodWarning="Boltwood parking"+BoltwoodHeight;
+        bool BoltwoodWarningActive=>!walking&&boltwoodHeightWarned&&Time.unscaledTime<toastUntil&&toast==BoltwoodWarning;
         void BoltwoodHeadroom(){
             var g=data.boltwood;
             if(g==null||drive10OnPad||crash8CabinBox==null)return;
@@ -376,7 +379,7 @@ namespace Amherst {
             if(boltwoodHeightWarned||!BoltwoodApproach.TooTall(edge,player.x,player.y,velocity.x,-velocity.z,
                                                                top,g.ceiling-g.floor))return;
             boltwoodHeightWarned=true;
-            Tell("Boltwood parking    /    7 ft clearance    /    Vehicle too tall",4);
+            Tell(BoltwoodWarning,4);
         }
         void BoltwoodRemember(float y){
             BoltwoodHeadroom();
