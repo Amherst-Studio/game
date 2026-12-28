@@ -81,7 +81,7 @@ namespace Amherst
         }
 
         // Room for the encounter: no mission, side job, race or wanted level, and not riding.
-        internal bool Echo17Busy=>Events16MissionBusy||Side15Host.Events16SideBusy||StreetStars>0||aboard14||TriumphRiding;
+        internal bool Echo17Busy=>Events16MissionBusy||Side15Host.Events16SideBusy||StreetStars>0||aboard14||Lake27Mounted;
 
         // Somewhere quiet: the pond, the woods, the water's edge, or the rim of the campus.
         internal bool Echo17Lonely(Vector2 at){

@@ -133,7 +133,7 @@ namespace Amherst
         int cameShape21,camePaint21;Vector2 wait21;
 
         // Whether a car can be lent right now.
-        internal bool CanLend21=>chassis!=null&&!aboard14&&!Coop16Riding&&!TriumphRiding&&!Move10Limp&&street13Outcome==0&&street13Stars==0;
+        internal bool CanLend21=>chassis!=null&&!aboard14&&!Coop16Riding&&!Lake27Mounted&&!Move10Limp&&street13Outcome==0&&street13Stars==0;
 
         partial void CarsStart21(){
             Rally21.CarsReady=Cars18.Loaded==Cars18.Count;

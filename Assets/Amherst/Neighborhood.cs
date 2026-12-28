@@ -339,7 +339,7 @@ namespace Amherst
         }
         public void Initialize(WorldData geo)
         {
-            InitStream();Data=geo;FabricInit();HomesInit();lake=new Material(Resources.Load<Material>("Fx/StillWater"));Plants();InitHorizon();ReservoirSurfaces();
+            InitStream();Data=geo;FabricInit();HomesInit();lake=new Material(Resources.Load<Material>("Fx/StillWater"));Plants();InitHorizon();ReservoirSurfaces();Lake27Surfaces();
             signIndex=Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string,int>>(Resources.Load<TextAsset>("streetSignsIndex").text);
             enamel=Lit(Resources.Load<Texture2D>("streetSigns"),.27f);
             var palette=new Color32[256*128];
@@ -613,6 +613,7 @@ namespace Amherst
                     return .137f+Data.Height(new Vector2(MillX(p.y),p.y))-Data.Height(p);
             }
             float ground=Data.Height(p),top=ground;
+            if(Data.lake27?.DockAt(p,0) is {} dock)return Mathf.Max(0,dock.top-ground);
             top=HearthFloor(p,YardFloor(p,ShelterFloor(p,top+GarageWalk(p))));
             top=EastSurface(p,ground,top);
             top=GablesSurface(p,ground,top);
@@ -661,7 +662,7 @@ namespace Amherst
             if(Campus10.Blocked(Data,p,margin))return true;
             if(YardBarrier(p,margin)||TransitBlocked(p,margin)||Winsor.Barrier(p,margin)||RiverBlocked(p,margin)&&!(swim21Pass&&Swim21Riverside(p))||NorthBlocked(p,margin)||FieldBlocked(p,margin)||ShoreObstacle(p,margin))return true;
             if(Data.controls.Button(p) is Streets.Station post && (p-post.pos).sqrMagnitude<(margin+.17f)*(margin+.17f))return true;
-            if(p.x< -10245||p.y< -8390||p.x>20995||p.y>13095)return true;
+            if(p.x< -10245||p.x>20995||p.y>13095||Lake27Out(p,margin)||Lake27Deep(p))return true;
             var tile=Tile(p);if(tile==null)return true;
             if(AtFootbridge(p)){
                 int state=BridgeFloor(p,margin,out _);
@@ -983,6 +984,7 @@ namespace Amherst
             if(cherry.activeSelf!=onLoop)cherry.SetActive(onLoop);
             Vector2Int center=WorldData.Cell(player);
             StreamRing(player,center,immediate);
+            Lake27Tick(player);
             if(immediate)Fill18();
             UpdateEast();
             UpdatePorch();
@@ -1163,6 +1165,7 @@ namespace Amherst
             foreach(var m in localDetails)Destroy(m);
             if(filteredLines)Destroy(filteredLines);
             foreach(var m in schoolWings)Destroy(m);
+            Lake27Release();
             foreach(var mesh in openWater)Destroy(mesh);
             foreach(var mesh in wallParts)Destroy(mesh);
             foreach(var mesh in stones)Destroy(mesh);

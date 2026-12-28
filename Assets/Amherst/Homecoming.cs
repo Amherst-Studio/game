@@ -62,16 +62,16 @@ namespace Amherst
         bool Held(Key key)=>I1Held(Actions.Command(key),key);
         bool I1Tap(Cmd action)=>I1Tap(action,Actions.Legacy(action));
         bool I1Held(Cmd action)=>I1Held(action,Actions.Legacy(action));
-        bool I1Tap(Cmd action,Key key)=>!Coop16Mask(key)&&!Mask14(key)&&
+        bool I1Tap(Cmd action,Key key)=>!openingOn&&!Coop16Mask(key)&&!Mask14(key)&&
             ((testing?castTaps.Contains(key):Actions.Tap(action))||ExtraTap(key));
-        bool I1Held(Cmd action,Key key)=>!Coop16Mask(key)&&!Mask14(key)&&
+        bool I1Held(Cmd action,Key key)=>!openingOn&&!Coop16Mask(key)&&!Mask14(key)&&
             ((testing?castHeld.Contains(key):Actions.Held(action))||ExtraHeld(key));
         static float Angle(float from,float to)=>Mathf.DeltaAngle(from*Mathf.Rad2Deg,to*Mathf.Rad2Deg)*Mathf.Deg2Rad;
         void Tell(string message,float seconds=3){toast=message;toastUntil=Time.unscaledTime+seconds;}
         [Serializable] class Progress {
             public float x,z,heading;
             public int visited,photos,goal,chapter,layer;
-            public bool mute,day;public int weather;
+            public bool mute,day,opening;public int weather;
         }
         internal static ProgressFile U4Save {get;private set;}
 
@@ -198,6 +198,7 @@ namespace Amherst
             yield return Crash16Warm();
             ready=true;
             Coop16Boot();
+            OpeningStart(save);
             if(testing)PlayTests(lightCheck);
         }
         readonly System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection> warmed=new System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection>();
@@ -207,9 +208,9 @@ namespace Amherst
             public bool concept;
         }
         void Save(){
-            if(!ready||coop16ServerOn)return;
+            if(!ready||coop16ServerOn||openingOn)return;
             var p=walking?parked:player;
-            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=clearDay,weather=weather};
+            var save=new Progress{x=p.x,z=p.y,layer=BoltwoodCarBelow?BoltwoodLayer:(walking?parkFloor:floor)==null?-1:1,heading=walking?parkedHeading:heading,visited=visited,photos=photos,chapter=chapter,goal=target,mute=mute,day=clearDay,weather=weather,opening=openingSeen};
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
             U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{
                 person=traveler,concept=!touring,finish=enamel
@@ -356,7 +357,7 @@ namespace Amherst
         }
         void ToggleCar(){
             if(rooms19Room!=null)return;         // inside a room the car is out of reach (Rooms19Walk.cs)
-            if(!BoltwoodBelow&&TriumphDoor())return;               // the motorcycle (TriumphRide.cs)
+            if(!BoltwoodBelow&&(TriumphDoor()||Lake27Door()))return;               // the motorcycle (TriumphRide.cs), the boat (Lake27Ride.cs)
             if(!BoltwoodBelow&&Door14())return;                  // a friend's car (Phone14Cabin.cs)
             if(Coop16Door())return;              // another player's car (Coop16Players.cs)
             if(walking&&Move10Busy)return;
