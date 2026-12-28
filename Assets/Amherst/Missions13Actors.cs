@@ -20,7 +20,7 @@ namespace Amherst
 
             public Folk9Body skeleton;
             public Folk9Library.Set clips;
-            public float clock,phase,move,wave;
+            public float clock,phase,move,wave,yaw45;
             public Folk9Gait gait;
             public Folk9Soles soles;
             public bool candido,stunt;public int female;public Rag10Body doll;
@@ -619,12 +619,7 @@ namespace Amherst
                 if(v.sqrMagnitude<18*18&&v.sqrMagnitude>.2f)a.facing+=Mathf.Clamp(Angle(a.facing,WorldData.Heading(v)),-3*dt,3*dt);
                 Missions13Show(a,dt);
                 if(a.body==null)continue;
-                if(v.sqrMagnitude>21*21)a.body.wave=0;
-                else if(street13Stars>0)a.body.wave=2;
-                else if(v.sqrMagnitude<18*18&&a.body.wave<1.55f){
-                    a.body.wave+=dt;
-                    Wave31(a.body.rig,a.body.wave);
-                }
+                Greet45(a,v,dt);
             }
         }
         void Missions13ClearGivers(){

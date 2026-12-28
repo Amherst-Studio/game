@@ -5,7 +5,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         enum Life21Pose:byte {None,Speak,Listen,Point,Palms,Arms,Hips,Look,Crouch,Guard,Shove,HandsUp,Winded,Film,Calm,Shake} // max 16
-        enum Life21Sound:byte {Horn,Skid,Crash,Shout,Blow,PlayerCrash}
+        enum Life21Sound:byte {Horn,Skid,Crash,Shout,Blow,PlayerCrash,Scene}
         enum Life21Exit:byte {Walk,Hurry,Flee,Phone}
         enum Life21Stop:byte {None,NoNew,EndNow}
         partial class Folk {
@@ -33,7 +33,7 @@ namespace Amherst
         bool Life21Dedicated=>coop16!=null?coop16.Dedicated:coop16ServerOn;
         bool Life21Mirroring=>Life21On&&!Coop29OwnCrowd;
         bool Life21Authority=>Life21On&&Coop29OwnCrowd;
-        static readonly bool life21ProbeMode=Valley.Probe("-life21Probe"),coop29LawTesting=Valley.Probe("-lawCoop");
+        static readonly bool life21ProbeMode=Valley.Probe("-life21Probe")||Valley.Probe("-scene31Probe"),coop29LawTesting=Valley.Probe("-lawCoop");
         int life21Serial,life21Roll,life21Misses;
         bool life21Quiet,life21Guest,life21Slow,life21OverBudget;
         float life21Age,life21Gap,life21Sweep,life21Window,life21NoticeTime;
