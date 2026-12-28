@@ -40,6 +40,14 @@ namespace Amherst {
         readonly List<long> stepStart=new(160);
         // Unity's own markers on all threads, development builds only (-hitchMarks).
         readonly List<(string name,Unity.Profiling.ProfilerRecorder time)> marks=new(4096);
+        // The same for the card, and what was sent to it: the last frames before a long one tell what kept it busy.
+        readonly List<(string name,Unity.Profiling.ProfilerRecorder time)> cardMarks=new(1024);
+        readonly List<(string name,Unity.Profiling.ProfilerRecorder value)> sent=new(64);
+        const int Before=5;
+        long[,] sentBefore;
+        readonly double[] msBefore=new double[Before],cardBefore=new double[Before];
+        readonly FrameTiming[] timing=new FrameTiming[1];
+        int beat;
         double physics;
         string place;
         Vector2 position;
@@ -79,9 +87,19 @@ namespace Amherst {
                 foreach(var handle in all){
                     var about=Unity.Profiling.LowLevel.Unsafe.ProfilerRecorderHandle.GetDescription(handle);
                     if(about.UnitType==Unity.Profiling.ProfilerMarkerDataUnit.TimeNanoseconds)
+                    {
                         marks.Add((about.Name,Unity.Profiling.ProfilerRecorder.StartNew(about.Category,about.Name)));
+                        if(about.Category==Unity.Profiling.ProfilerCategory.Render)
+                            cardMarks.Add((about.Name,Unity.Profiling.ProfilerRecorder.StartNew(about.Category,about.Name,1,
+                                Unity.Profiling.ProfilerRecorderOptions.Default|Unity.Profiling.ProfilerRecorderOptions.GpuRecorder)));
+                    }
+                    else if(about.Name.Contains("Upload In Frame")||about.Name.EndsWith("Memory",StringComparison.Ordinal)
+                            ||about.Name is "Render Textures Count" or "Render Textures Bytes" or "Used Buffers Count" or "Used Buffers Bytes"
+                                or "Used Textures Bytes" or "Shadow Casters Count" or "Visible Skinned Meshes Count")
+                        sent.Add((about.Name,Unity.Profiling.ProfilerRecorder.StartNew(about.Category,about.Name)));
                 }
-                Debug.Log("AMHERST hitch marks "+marks.Count);
+                sentBefore=new long[Before,sent.Count];
+                Debug.Log($"AMHERST hitch marks {marks.Count}, card {cardMarks.Count}, sent {sent.Count}");
             }
             Reset();
         }
@@ -91,7 +109,9 @@ namespace Amherst {
             PlayerLoop.SetPlayerLoop(original);
             Load13.On=false;
             foreach(var m in marks)m.time.Dispose();
-            marks.Clear();
+            foreach(var m in cardMarks)m.time.Dispose();
+            foreach(var m in sent)m.value.Dispose();
+            marks.Clear();cardMarks.Clear();sent.Clear();
             Reset();
         }
         void EndStep(int k){
@@ -152,7 +172,15 @@ namespace Amherst {
             position=new Vector2(eye.x,-eye.z);
             Sample(ms,cut);
         }
+        void Beat(double ms){
+            if(sent.Count==0)return;
+            int k=beat++%Before;
+            FrameTimingManager.CaptureFrameTimings();
+            msBefore[k]=ms;cardBefore[k]=FrameTimingManager.GetLatestTimings(1,timing)>0?timing[0].gpuFrameTime:0;
+            for(int i=0;i<sent.Count;i++)sentBefore[k,i]=sent[i].value.LastValue;
+        }
         void Sample(double ms,bool cut){
+            Beat(ms);
             if(ms>25){
                 var inv=CultureInfo.InvariantCulture;
                 var line=new StringBuilder(1024);
@@ -171,7 +199,17 @@ namespace Amherst {
                 }
                 foreach(int k in Enumerable.Range(0,stepMs.Count).Where(k=>stepMs[k]>=1).OrderByDescending(k=>stepMs[k]).Take(6))
                     line.AppendFormat(inv," step:{0}={1:F1}",stepNames[k],stepMs[k]);
-                foreach(var m in marks.Where(m=>m.time.LastValue>=2000000).OrderByDescending(m=>m.time.LastValue).Take(24))
+                // Counts of calls come under the same unit as times: nothing in a frame takes a second.
+                foreach(var m in cardMarks.Where(m=>m.time.LastValue is >=1000000 and <1000000000).OrderByDescending(m=>m.time.LastValue).Take(16))
+                    line.AppendFormat(inv," card:{0}={1:F1}",m.name.Replace(' ','_'),m.time.LastValue*1e-6);
+                for(int b=Math.Max(0,beat-Before);sent.Count>0&&b<beat;b++){
+                    int k=b%Before;
+                    line.AppendFormat(inv," before{0}:ms={1:F1},card={2:F1}",beat-1-b,msBefore[k],cardBefore[k]);
+                    for(int i=0;i<sent.Count;i++)
+                        if(sent[i].name.Contains("Upload")||b==beat-1||sentBefore[k,i]!=sentBefore[(b+Before-1)%Before,i])
+                            line.AppendFormat(inv,",{0}={1}",sent[i].name.Replace(' ','_'),sentBefore[k,i]);
+                }
+                foreach(var m in marks.Where(m=>m.time.LastValue is >=2000000 and <1000000000).OrderByDescending(m=>m.time.LastValue).Take(24))
                     line.AppendFormat(inv," mark:{0}={1:F1}",m.name.Replace(' ','_'),m.time.LastValue*1e-6);
                 Debug.Log(line.ToString());
             }

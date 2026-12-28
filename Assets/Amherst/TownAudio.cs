@@ -236,7 +236,9 @@ namespace Amherst
                 Valley.Ground.Grass=>trees?"leaves_dry":"grass",Valley.Ground.Sand=>"grass",Valley.Ground.Water=>null,_=>"asphalt"};
             if(s!=null)d.Step(s,gait,side,Valley.PlayerMap.x,Valley.PlayerMap.y,true,.85f+.3f*Mathf.Clamp01(pace));
         }
-        public void At(string sound,Vector2 map,float gain){if(Live)d.Once(sound,map.x,map.y,.6f,gain);}
+        public void At(string sound,Vector2 map,float gain,bool scene=false){
+            if(Live)d.Once(d.bank.Id(sound),map.x,map.y,.6f,gain,scene:scene);
+        }
         public void Bump(float strength){if(Live)d.Bump(Mathf.Clamp01(strength));}
         public void Reset(){
             if(!Live)return;

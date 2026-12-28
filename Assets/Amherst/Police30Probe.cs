@@ -170,6 +170,11 @@ namespace Amherst
                     said=police30Clock+5;float near=1e9f;int cars=0;
                     foreach(var c in street13Cops)if(c.on){cars++;near=Mathf.Min(near,(c.map-player).magnitude);}
                     Debug.Log($"PROBE NOTE police30 drive {police30Clock-began:F0} s at {player} speed {speed:F1} wants {want:F1} m/s, {cars} cars, nearest {near:F0} m, seen {(street13Seen?1:0)}, stars {street13Stars}, earned {police30Earned:F1}");
+                    // A car that stays slow under full gas says here which part holds it back.
+                    var worn=Wreck31Current;
+                    Debug.Log($"PROBE NOTE police30 car {tune18.Name} type {(street13Other?street13Type:-1)} manual {Manual20Mode} stalled {manual20Stalled} gear {gear} rpm {rpm:F0} throttle {throttle:F2} braking {braking} "+
+                        $"power {(worn!=null?worn.Power:1):F2} dead {worn!=null&&worn.Dead} flats {(worn!=null?worn.DriveFlats:0)} slide {Drive10Slide():F1} surface {drive10Wheels[2].surface} burnout {burnout20Mode} "+
+                        $"scripted {crash8Scripted} cruise {cruise} walking {walking} step {Time.deltaTime*1000:F0} ms held {string.Join("+",castHeld)}");
                 }
                 // Towards a point well ahead: at the nearest one he weaves, and brakes for his own weaving.
                 int aim=next;

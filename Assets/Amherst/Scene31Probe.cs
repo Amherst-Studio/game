@@ -6,6 +6,51 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
+        internal IEnumerator CrowdProbe45(Events16Host host){
+            yield return Life21Stand(life21Places[0],12,0);
+            life21Due[1]=life21Due[2]=10000;
+            var dir=WorldData.Direction(heading);
+            var at=player+dir*9;
+            Life21Extras(at,dir);
+            Life21Extras(at+dir*6,dir);
+            Life21Extras(at-dir*6,dir);
+            var held=new float[folks.Length];
+            var ids=new int[folks.Length];
+            int looks=0,fled=0,stars=street13Stars,stops=0;
+            float longest=0,elapsed=0;
+            double deadline=Time.realtimeSinceStartupAsDouble+35;
+            Life21Camera(at,dir,12);
+            host.pulses45=0;
+            host.CrowdSignal45(at,0);
+            while(elapsed<18&&Time.realtimeSinceStartupAsDouble<deadline){
+                yield return null;
+                float dt=Valley.Dt;
+                elapsed+=dt;
+                stars=Mathf.Max(stars,street13Stars);
+                int looking=0,running=0,stopped=0;
+                for(int i=0;i<folks.Length;i++){
+                    var f=folks[i];
+                    if(!f.alive)continue;
+                    if(ids[i]!=f.id){ids[i]=f.id;held[i]=0;}
+                    if(f.flee>0&&(f.map-at).sqrMagnitude<35*35)running++;
+                    if(f.gawk>0&&f.gawkWait<=0&&f.gawkAt==at){
+                        stopped++;
+                        held[i]+=dt;
+                        longest=Mathf.Max(longest,held[i]);
+                    }else held[i]=0;
+                    if(f.life21LookFor>0&&f.life21LookAt==at&&f.near>=0&&
+                        Vector2.Dot(WorldData.Direction(f.heading+f.life21Yaw*Mathf.Deg2Rad),(at-f.map).normalized)>.8f)looking++;
+                }
+                if(elapsed<=2){looks=Mathf.Max(looks,looking);stops=Mathf.Max(stops,stopped);}
+                fled=Mathf.Max(fled,running);
+            }
+            host.CrowdSignal45(at,2);
+            host.Check45(host.pulses45==1,$"15 s crowd repeats={host.pulses45} in {elapsed:F2} s");
+            host.Check45(Life21Local&&Valley.Hour>=6&&Valley.Hour<18&&looks>=3&&stops>0,$"downtown hour={Valley.Hour:F1} looking in 2 s={looks} stopped={stops}");
+            host.Check45(elapsed>=18&&longest<=12,$"longest hold={longest:F2} s over {elapsed:F2} s");
+            host.Check45(stars==0&&fled==0,$"stars={stars} fleeing={fled}");
+        }
+
         internal void SceneStep42(Vector2 at,float angle,bool foot){
             if(!crash8Scripted){ParkPhysics();crash8Scripted=true;trafficNone=true;ResetTraffic();}
             if(foot&&!walking){parked=player;parkedHeading=heading;}
@@ -44,7 +89,7 @@ namespace Amherst
         readonly int[] begins42=new int[Events20TotalKinds],finishes42=new int[Events20TotalKinds],joins42=new int[Events20TotalKinds];
 
         void Check42(bool ok,string label){
-            if(!ok){fail42++;Debug.Log("PROBE FAIL scene31 "+label);}
+            Check45(ok,$"check={++checks45} {label}");
         }
 
         void Signal42(int kind,Vector2 at,int phase){
@@ -111,6 +156,121 @@ namespace Amherst
             }
         }
 
+        long ticks45;
+        int frames45,checks45;
+        internal int pulses45;
+
+        internal void VisualCost45(long start){
+            if(sceneActive45)ticks45+=System.Diagnostics.Stopwatch.GetTimestamp()-start;
+        }
+
+        internal void Check45(bool ok,string label){
+            if(!ok)fail42++;
+            Debug.Log($"PROBE {(ok?"PASS":"FAIL")} scene31 {label}");
+        }
+
+        // Measure the direct stereo buses before the master, with no other town sounds.
+        sealed class Ear45 {
+            readonly float[][] bus=new float[8][];
+            readonly TownSound.Mixer mixer;
+            internal Ear45(TownSound.Mixer mixer){
+                this.mixer=mixer;
+                for(int i=0;i<bus.Length;i++)bus[i]=new float[TownSound.Dsp.Block];
+            }
+            internal float Read(out double left,out double right,int blocks=120){
+                left=right=0;
+                const int n=TownSound.Dsp.Block;
+                for(int b=0;b<blocks;b++){
+                    foreach(var row in bus)System.Array.Clear(row,0,n);
+                    mixer.Render(bus,n);
+                    for(int i=0;i<n;i++){
+                        float l=bus[0][i]+bus[2][i],r=bus[1][i]+bus[3][i];
+                        left+=l*l;right+=r*r;
+                    }
+                }
+                return 10*Mathf.Log10((float)((left+right)/(2*n*blocks)));
+            }
+        }
+
+        IEnumerator SoundProbe45(Homecoming game){
+            if(Valley.Headless||game.Events16Server)yield break;
+            var audio=TownAudio.Begin();
+            float until=Time.realtimeSinceStartup+20;
+            while(!audio.Live&&Time.realtimeSinceStartup<until)yield return null;
+            Check45(audio.Live,"isolated town bank ready="+(audio.Live?1:0));
+            if(!audio.Live){audio.Dispose();yield break;}
+            var director=audio.Director23;
+            var world=director.world;
+            var ear=new Ear45(director.mix);
+            var here=game.ScenePlayer45;
+            game.SceneStep42(here,0,false);
+            world.X=here.x;world.Y=here.y;world.Ear=TownSound.Ear.Car;world.Speed=20;
+            var engine=director.mix.Engine;
+            var gears=new TownSound.Gears();
+            for(int i=0;i<100;i++)gears.Step(engine.Kind,world.Speed,0,.02f,out engine.Rpm,out engine.Load);
+            engine.Inside=1;engine.On=true;engine.Jump();
+            ear.Read(out _,out _);
+            float own=ear.Read(out _,out _);
+            engine.On=false;engine.Jump();
+            int correct=0;
+            float horn=0,bump=0;
+            for(int i=0;i<9;i++){
+                // Offset the octants so neither centerline is a tie.
+                var dir=WorldData.Direction((i+.5f)*Mathf.PI/4);
+                var source=here+dir*120;
+                int kind=i==8?Events20Dent:Events16Stranded;
+                Scene31?.Invoke(kind,source,0);
+                SoundTick45(game,audio,.02f);
+                director.StartSceneProbe45();
+                float level=ear.Read(out double l,out double r);
+                if(i==0)horn=level;
+                if(i==8)bump=level;
+                else if(dir.x>0?r>l:l>r)correct++;
+                Scene31?.Invoke(kind,source,2);
+                ear.Read(out _,out _,32);
+            }
+            Check45(correct==8,$"stereo side={correct}/8");
+            Check45(own>-100&&horn>-100&&bump>-100,
+                $"closed car 20 m/s 120 m direct RMS dBFS horn={horn:F1} bump={bump:F1} engine={own:F1} rpm={engine.Rpm:F0}");
+
+            var at=here+Vector2.right*120;
+            for(int phase=0;phase<=2;phase++){
+                Scene31?.Invoke(Events16Taxi,at,0);
+                int starts=0,late=0,last=-1;
+                float shortest=50,longest=0;
+                for(int frame=0;frame<2500;frame++){
+                    if(frame==1&&phase!=0)Scene31?.Invoke(Events16Taxi,at,phase);
+                    if(cue45!=null)SoundTick45(game,audio,.02f);
+                    director.StartSceneProbe45();
+                    foreach(var slot in director.mix.slots){
+                        if(slot.scene&&slot.start!=slot.started){
+                            if((starts&1)==0){
+                                if(last>=0){
+                                    float gap=(frame-last)*.02f;
+                                    shortest=Mathf.Min(shortest,gap);longest=Mathf.Max(longest,gap);
+                                }
+                                last=frame;
+                            }
+                            starts++;
+                            if(frame>0&&phase!=0)late++;
+                        }
+                    }
+                    if(director.mix.Active>0||stage45!=Tap45.Idle||frame<=2){
+                        float db=ear.Read(out _,out _,15);
+                        if(frame>=2&&phase!=0&&db>-100)late++;
+                    }
+                }
+                if(phase==0)Check45(shortest>=5.999f&&longest<=9.021f,$"repeat spacing={shortest:F2}..{longest:F2} s");
+                Check45(phase==0?calls45==5&&starts==10:starts==1&&late==0,
+                    $"phase={phase} calls={calls45} horn taps={starts} after stop={late}");
+                Scene31?.Invoke(Events16Taxi,at,2);
+                ear.Read(out _,out _,32);
+            }
+            audio.Dispose();
+        }
+
+        internal void CrowdSignal45(Vector2 at,int phase)=>Scene31?.Invoke(Events20Protest,at,phase);
+
         IEnumerator Probe42(){
             float until=Time.realtimeSinceStartup+60;
             while(!events16Ready||events16Game==null||!events16Game.Events16FolkReady){
@@ -164,9 +324,9 @@ namespace Amherst
             Debug.Log($"scene31 seconds with a place old={old}/{samples} ({100f*old/samples:F1}%) new={current}/{samples} ({100f*current/samples:F1}%) starts={starts42} driving={driving42}");
             double peak=1000.0*peak42/System.Diagnostics.Stopwatch.Frequency;
             Debug.Log($"scene31 peak search slice={peak:F3} ms");
-            Check42(peak<=.3,"search budget");
+            Check42(peak<=.3,$"search peak={peak:F4} ms");
             Events16Clear("probe");
-            Check42(samples==300&&starts42>=6&&driving42>0&&ends42==starts42,"director counts");
+            Check42(samples==300&&starts42>=6&&driving42>0&&ends42==starts42,$"samples={samples} starts={starts42} driving={driving42} ends={ends42}");
             forced42=true;
             for(int k=0;k<Events20TotalKinds;k++){
                 Events16ForceSpot(g,out var point,out var face);
@@ -178,6 +338,13 @@ namespace Amherst
                 Check42(begins42[k]==1&&finishes42[k]==1,"signals "+k);
             }
             Scene31-=Signal42;
+            events16Wait=120;
+            long timed=ticks45;
+            yield return SoundProbe45(g);
+            ticks45=timed;
+            yield return g.CrowdProbe45(this);
+            double ms=1000.0*ticks45/System.Diagnostics.Stopwatch.Frequency/Mathf.Max(1,frames45);
+            Check45(frames45>0&&ms<.05,$"scene main thread mean={ms:F5} ms/frame active frames={frames45}");
             Debug.Log($"PROBE {(fail42==0?"PASS":"FAIL")} scene31 errors={fail42}");
             Application.Quit();
         }

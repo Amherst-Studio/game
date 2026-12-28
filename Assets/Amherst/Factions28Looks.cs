@@ -102,6 +102,9 @@ namespace Amherst
         }
         // Keep the civilian head, hands and shirt. Rebind only the trousers and boots
         // to this person's skeleton, once per body. All four cuts use the same atlas.
+#if AMHERST_TESTS
+        static float factions28Cloth=float.PositiveInfinity;                    // square meters of the smallest pair of trousers with boots
+#endif
         static Mesh Factions28Tailor(SkinnedMeshRenderer body,SkinnedMeshRenderer cut,Material shirt){
             var a=body.sharedMesh;var b=cut.sharedMesh;
             // Keep only vertices referenced after replacing the civilian legs.
@@ -134,23 +137,30 @@ namespace Amherst
             var map=new int[src.Length];var fit=new Matrix4x4[src.Length];
             for(int i=0;i<src.Length;i++){
                 map[i]=Array.FindIndex(bones,t=>t.name==src[i].name);
-                if(map[i]>=0)fit[i]=bind[map[i]].inverse*from[i];
+                if(map[i]<0)continue;
+                // The officers' bones count in centimeters under a node 100 times as large, the civilians' in meters.
+                // Without the ratio the trousers shrink to threads along the bones.
+                float units=src[i].lossyScale.x/bones[map[i]].lossyScale.x;
+                fit[i]=bind[map[i]].inverse*Matrix4x4.Scale(Vector3.one*units)*from[i];
             }
             var v=b.vertices;var n=b.normals;var t=tangents!=null?b.tangents:null;var u=b.uv;var w=b.boneWeights;
             var used=new int[v.Length];
             int Append(int i){
                 if(used[i]!=0)return used[i];
-                var bw=w[i];var at=Vector3.zero;
+                var bw=w[i];Vector3 at=Vector3.zero,face=Vector3.zero,along=Vector3.zero;
                 int Joint(int j,float weight){
                     if(weight==0)return 0;
                     if(map[j]<0)throw new InvalidOperationException("Missing workwear joint "+src[j].name);
                     at+=fit[j].MultiplyPoint3x4(v[i])*weight;
+                    face+=fit[j].MultiplyVector(n[i])*weight;
+                    if(t!=null)along+=fit[j].MultiplyVector(t[i])*weight;
                     return map[j];
                 }
                 bw.boneIndex0=Joint(bw.boneIndex0,bw.weight0);bw.boneIndex1=Joint(bw.boneIndex1,bw.weight1);
                 bw.boneIndex2=Joint(bw.boneIndex2,bw.weight2);bw.boneIndex3=Joint(bw.boneIndex3,bw.weight3);
                 used[i]=points.Count;
-                points.Add(at);normals.Add(n[i]);tangents?.Add(t[i]);uv.Add(u[i]);weights.Add(bw);
+                points.Add(at);normals.Add(face.normalized);uv.Add(u[i]);weights.Add(bw);
+                if(t!=null){along.Normalize();tangents.Add(new Vector4(along.x,along.y,along.z,t[i].w));}
                 return used[i];
             }
             Vector3 JointAt(string name)=>from[Array.FindIndex(src,j=>j.name==name)].inverse.MultiplyPoint3x4(Vector3.zero);
@@ -163,6 +173,12 @@ namespace Amherst
                 if(!trousers&&Vector3.Dot(v[j]-ankle,up)>.3f*up.sqrMagnitude)continue;
                 lower.Add(Append(j));lower.Add(Append(tris[i+1]));lower.Add(Append(tris[i+2]));
             }
+#if AMHERST_TESTS
+            float area=0;
+            for(int i=0;i<lower.Count;i+=3)
+                area+=.5f*Vector3.Cross(points[lower[i+1]]-points[lower[i]],points[lower[i+2]]-points[lower[i]]).magnitude;
+            factions28Cloth=Mathf.Min(factions28Cloth,area);
+#endif
             var mesh=new Mesh{name="Work clothes "+a.name};
             mesh.SetVertices(points);mesh.SetNormals(normals);mesh.SetUVs(0,uv);
             if(tangents!=null)mesh.SetTangents(tangents);
