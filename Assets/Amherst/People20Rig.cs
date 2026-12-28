@@ -13,13 +13,13 @@ namespace Amherst
         public SkinnedMeshRenderer skin,mid;
         public Cloth cloth;
         public bool female,hero;
-        public Material[] looks;       // whole outfits, the last one the police uniform; none for the hero
+        public Material[] looks;       // civilian outfits
         internal Folk9Pose last;
         public const int Outfits=3;
         public void Wear(int look){
             if(looks==null||looks.Length==0)return;
             var set=skin.sharedMaterials;
-            for(int i=0;i<set.Length;i++)set[i]=looks[Mathf.Clamp(look,0,looks.Length-1)];
+            for(int i=0;i<set.Length;i++)set[i]=looks[Mathf.Clamp(look,0,Mathf.Min(Outfits,looks.Length)-1)];
             skin.sharedMaterials=set;
         }
         // Off until it is safe: on Epic's shirt a point of the hem shoots 25 cm forward. The shirt then

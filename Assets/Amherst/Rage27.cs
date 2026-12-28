@@ -90,7 +90,7 @@ namespace Amherst
         }
         bool Rage27Driving(Neighbor c)=>c==rage27Car&&c.uid==rage27Uid&&!coop16Client;
         bool Rage27Busy(Coop16Guest guest)=>!street13On||coop16Client||Events16MissionBusy||
-            (guest==null?Life21Dedicated||aboard14||Coop16Riding||TriumphRiding||street13Outcome!=0||
+            (guest==null?Life21Dedicated||aboard14||Coop16Riding||Lake27Mounted||street13Outcome!=0||
                 street13Stars!=0||RaceBusy23||Side15Host.Events16SideBusy:
                 !coop16On||!guest.here||!guest.heard||guest.stars!=0||guest.loan>=0||guest.race>=0||
                 (guest.flags&(F16Triumph|F16Riding|F16Down|Rage27Occupied))!=0||

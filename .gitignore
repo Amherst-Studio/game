@@ -205,6 +205,9 @@
 /Assets/StreamingAssets/Amherst/groundedge.bin
 friends.local.json
 friends.local.json.meta
+# The intro film shows photos of friends. It comes from the private repository Amherst-Studio/clothes.
+/Assets/StreamingAssets/Amherst/Squad.mp4
+/Assets/StreamingAssets/Amherst/Squad.mp4.meta
 
 # Local Asset Store art, restored by scripts/restore-store22.py. No GUID references.
 /Assets/Resources/Store22/
@@ -214,3 +217,7 @@ friends.local.json.meta
 # They come from the private repository Amherst-Studio/clothes. See PEOPLE.md.
 /Assets/PrivateClothes/
 /Assets/PrivateClothes.meta
+
+# Private opening movie and Unity imports
+/Assets/StreamingAssets/Private/
+/Assets/StreamingAssets/Private.meta

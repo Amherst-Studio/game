@@ -522,7 +522,8 @@ namespace Amherst
             return Hoops21Jump*Mathf.Max(0,1-(1-t)*(1-t));
         }
         // Where the ball leaves the hands, for a shooter standing at 'from'; 'high' is above the floor.
-        internal Vector3 Hoops21Release(Hoops21Rim rim,Vector2 from,float high=2.05f+Hoops21Jump){
+        internal Vector3 Hoops21Release(Hoops21Rim rim,Vector2 from,float high=0){
+            if(high<=0)high=2.05f*hoops21Game.PlayerSize+Hoops21Jump;
             var way=rim.map-from;
             float d=way.magnitude;
             way=d>.05f?way/d:-rim.dir;
@@ -587,7 +588,7 @@ namespace Amherst
             return Hoops21Lob(release,to+off,top);
         }
         internal void Hoops21Shoot(Hoops21Rim rim,Vector2 from,float error,bool player,float skill,float high=0){
-            if(high<=0)high=2.05f+Hoops21Hop(Hoops21Top+error);
+            if(high<=0)high=2.05f*hoops21Game.PlayerSize+Hoops21Hop(Hoops21Top+error);
             var velocity=Hoops21Aim(rim,from,error,skill,high,out var release);
             var flat=new Vector3(velocity.x,0,velocity.z).normalized;
             Hoops21Fly(release,velocity,Vector3.Cross(flat,Vector3.up)*12);        // backspin
@@ -727,7 +728,7 @@ namespace Amherst
                 var way=(hoops21ShotRim.map-me).normalized;
                 float u=1-hoops21Follow/.4f,lift=hoops21Hop0*(1-u*u);     // coming down
                 game.Hoops21Lift(lift,0);
-                var up=Hoops21World(me+way*.35f,game.Hoops21Ground(me)+2.1f+lift);
+                var up=Hoops21World(me+way*.35f,game.Hoops21Ground(me)+2.1f*game.PlayerSize+lift);
                 float still=Mathf.Clamp01(hoops21Follow*4);
                 game.Hoops21Arms(up,still,up,0);
                 // The wrist snaps over after the ball.
@@ -757,15 +758,15 @@ namespace Amherst
             float pace=walk.magnitude;
             if(pace>.5f&&hoops21Charge<=0)way=walk/pace;
             var side=new Vector2(-way.y,way.x);        // map y runs south, so this is the right hand
-            float ground=game.Hoops21Ground(me);
+            float ground=game.Hoops21Ground(me),size=game.PlayerSize;
             var across=new Vector3(side.x,0,-side.y);
             if(hoops21Charge>0){
                 float t=Mathf.Clamp01(hoops21Charge/Hoops21Top),lift=Hoops21Hop(hoops21Charge);
                 Hoops21NearRim(me,out float far);
                 bool layup=far<Hoops21Layup;
                 float stepIn=layup?.25f*t:0;                 // a layup: one hand, and a step at the ring
-                var at=me+way*(Mathf.Lerp(.34f,.22f,t)+stepIn);
-                var ball=Hoops21World(at,ground+Mathf.Lerp(1.15f,2.05f,t)+lift);
+                var at=me+way*(Mathf.Lerp(.34f,.22f,t)*size+stepIn);
+                var ball=Hoops21World(at,ground+Mathf.Lerp(1.15f,2.05f,t)*size+lift);
                 if(layup)ball+=across*.16f*t;
                 ball=Hoops21Eased(2,ball);
                 hoops21Body.position=ball;hoops21BallObject.transform.position=ball;
@@ -788,7 +789,7 @@ namespace Amherst
             // In the air, or with the phone out, the ball is simply held.
             bool phone=game.Events16PhoneUp;
             if(phone||game.Hoops21Airborne){
-                var held=phone?Hoops21World(me+way*.08f-side*.27f,game.Hoops21Feet+.98f):Hoops21World(me+way*.3f,game.Hoops21Feet+1.15f);
+                var held=phone?Hoops21World(me+way*.08f-side*.27f,game.Hoops21Feet+.98f*size):Hoops21World(me+way*.3f,game.Hoops21Feet+1.15f*size);
                 held=Hoops21Eased(3,held);
                 hoops21Body.position=held;hoops21BallObject.transform.position=held;
                 if(posed){
@@ -813,7 +814,7 @@ namespace Amherst
             }
             hoops21Stride0=stride;
             float rise=Mathf.Pow(Mathf.Abs(Mathf.Sin(hoops21Phase)),.75f);
-            var spot=Hoops21World(me+way*.36f+side*.27f,ground+Hoops21Radius+rise*(pace>2.4f?.78f:.66f));
+            var spot=Hoops21World(me+way*.36f+side*.27f,ground+Hoops21Radius+rise*size*(pace>2.4f?.78f:.66f));
             spot=Hoops21Eased(1,spot);
             hoops21Body.position=spot;hoops21BallObject.transform.position=spot;
             if(rise<.2f&&hoops21BallLow>=.2f&&posed)Hoops21Thud(spot,2.2f);
@@ -822,7 +823,7 @@ namespace Amherst
                 // The hand meets the ball near the top and waits there while it is down.
                 var ahead=new Vector3(way.x,0,-way.y);
                 var hand=spot+Vector3.up*(Hoops21Radius+.035f)-ahead*.08f;
-                hand.y=Mathf.Max(hand.y,ground+.82f);
+                hand.y=Mathf.Max(hand.y,ground+.82f*size);
                 game.Hoops21Arms(hand,.9f,hand,0);
                 game.Hoops21Palm(true,ahead-Vector3.up*.25f,-across,.85f);
             }

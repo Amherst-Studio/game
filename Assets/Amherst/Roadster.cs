@@ -26,7 +26,7 @@ namespace Amherst
                     }
                     System.Buffer.BlockCopy(reader.ReadBytes(n*4),0,indices,0,n*4);Doors18.Sort(name+" "+id,indices);
                     var mesh=new Mesh{vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices,name=name+" "+id,indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,vertices=pos,normals=norm,uv=uv,triangles=indices};
-                    mesh.RecalculateBounds();mesh.RecalculateTangents();Doors18.Split(mesh,name+" "+id);
+                    mesh.RecalculateBounds();mesh.RecalculateTangents();
                     yield return (id,mesh);
                 }
             }
@@ -113,7 +113,7 @@ namespace Amherst
                 // steering knuckle. Leave the discs and hubs on the rolling axle.
                 if(assembly>=1&&assembly<=4&&key==16)obj.transform.SetParent(gtCarriers[assembly-1],true);
                 else if(assembly!=0)obj.transform.SetParent(assembly==5?gtRim:rims[assembly-1],true);
-                part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
+                Doors18.Keep(part.mesh);part.mesh.UploadMeshData(true);fascia.Add(part.mesh);
             }
             town.Plate(root);CabinSky();
             return root;

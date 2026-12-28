@@ -1,0 +1,233 @@
+#if AMHERST_TESTS
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using static Amherst.WorldData;
+
+namespace Amherst {
+    public sealed partial class Homecoming {
+        float Switch30Deadline;
+        readonly WaitForEndOfFrame Switch30Frame=new WaitForEndOfFrame();
+        void Switch30Check(bool pass,string caption){
+            Require(Time.realtimeSinceStartup<Switch30Deadline,"switch30 timeout");
+            Require(pass,"switch30 "+caption);
+            Debug.Log("AMHERST switch30 "+caption);
+        }
+        void Switch30ReasonsProbe(){
+            void Check(Switch30Conditions facts,Switch30Block expected){
+                var reason=facts.Reason();
+                Switch30Check(reason==expected&&Switch30Gate(Switch30Previous,reason)==expected&&
+                    (expected==Switch30Block.Free||!string.IsNullOrEmpty(Switch30Reasons[(int)reason])),"gate "+expected);
+            }
+            Check(new(){mission=true},Switch30Block.Mission);
+            Check(new(){mission=true,allowed=true},Switch30Block.Free);
+            Check(new(){race=true},Switch30Block.Race);
+            Check(new(){wanted=true},Switch30Block.Wanted);
+            Check(new(){chased=true},Switch30Block.Chased);
+            Check(new(){fight=true},Switch30Block.Fight);
+            Check(new(){holdup=true},Switch30Block.Holdup);
+            Check(new(){falling=true},Switch30Block.Falling);
+            Check(new(){swimming=true},Switch30Block.Swimming);
+            Check(new(){limp=true},Switch30Block.Limp);
+            Check(new(){passenger=true},Switch30Block.Passenger);
+            Check(new(){room=true},Switch30Block.Room);
+            Check(new(){car=-1},Switch30Block.Car);
+            Check(new(){motorcycle=1},Switch30Block.Motorcycle);
+            Check(new(){bicycle=1},Switch30Block.Bicycle);
+            Check(new(){boat=-1},Switch30Block.Boat);
+            Check(new(){carry=true},Switch30Block.Carry);
+            Check(new(){menu=true},Switch30Block.Menu);
+            Check(new(){boarding=true},Switch30Block.Boarding);
+            Check(default,Switch30Block.Free);
+            bool locked=candidoLocked;candidoLocked=true;
+            Switch30Check(Switch30Gate(3,0)==Switch30Block.Locked&&Switch30Gate(traveler,0)==Switch30Block.Current,"locked and current");
+            candidoLocked=locked;
+            var other=Switch30Lives[Switch30Previous];other.away=Valley.Time+45;
+            Switch30Check(Switch30Gate(Switch30Previous,0)==Switch30Block.Hurt,"injured");
+            other.away=0;
+        }
+        IEnumerator Switch30Probe(){
+            Switch30Deadline=Time.realtimeSinceStartup+330;
+            Directory.CreateDirectory(TestFolder);
+            testThrottle=false;page=0;
+            Valley.RequestHour(13,true);Valley.RequestWeather(0,true);
+            for(int i=0;i<10||town.Queued>0&&Time.realtimeSinceStartup<Switch30Deadline;i++)yield return null;
+            while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
+            Switch30ReasonsProbe();
+            Switch30Check(Switch30Glide(29.99f,true)&&!Switch30Glide(30,true)&&!Switch30Glide(12,false),"30 m sight boundary");
+            Switch30Check(Switch30Up+Switch30Travel(0)+Switch30DownTime==4&&
+                Switch30Up+Switch30Travel(12000)+Switch30DownTime==6&&Switch30Travel(12000)==2.5f,"flight bounds");
+            Switch30Check(Switch30Altitude(.51f)==25&&Switch30Altitude(1.04f)==90&&Switch30Altitude(1.65f)==320,"three lift stops");
+            if(!walking)ToggleCar();
+            yield return null;
+            Switch30Check(walking&&Switch30Busy()==0,"free on foot "+Switch30Busy());
+            int start=traveler;
+            int near=(start+1)%3;
+            Switch30Previous=near;
+            var s=Switch30Lives[near]=Switch30Home(near);
+            s.first=false;
+            for(int i=0;i<48;i++){
+                s.map=player+Direction(i*2.4f)*(3+i*.15f);
+                if(!town.Blocked(s.map,.35f)&&Guns27Sight(data.spans.Position(player,floor,1.35f),Guns27Chest(s.map,1)))break;
+            }
+            var key=Actions.Legacy(Cmd.Traveler);
+            castTaps.Add(key);
+            yield return null;castTaps.Remove(key);
+            Switch30Check(traveler==near&&Switch30Near&&!Switch30Locked&&Switch30Previous==start,"tap, immediate control, near "+Switch30Clock);
+            yield return Switch30Measure("glide",true);
+            var pics=new RenderTexture[21];
+            int w=auditTarget?auditTarget.width:Screen.width,h=auditTarget?auditTarget.height:Screen.height;
+            Switch30Capture=new RenderTexture(w,h,0,RenderTextureFormat.ARGB32);
+            Switch30Capture.Create();
+            int width=Mathf.Min(w,960);
+            for(int i=0;i<pics.Length;i++){
+                pics[i]=new RenderTexture(width,Mathf.Max(1,h*width/w),0,RenderTextureFormat.ARGB32);
+                pics[i].Create();
+            }
+            try{
+                for(int n=0;n<2;n++){
+                    int id=(traveler+1)%3;
+                    var life=Switch30Lives[id]=Switch30Home(id);
+                    if((life.map-player).sqrMagnitude<500*500){
+                        var site=Switch30Home(1);
+                        life.map=site.map;life.car=site.car;life.bearing=site.bearing;
+                    }
+                    float began=Time.unscaledTime;
+                    castHeld.Add(key);castTaps.Add(key);yield return null;castTaps.Remove(key);
+                    while(!Switch30Open&&Time.unscaledTime-began<2)yield return null;
+                    Switch30Check(Switch30Open&&Time.unscaledTime-began>=Switch30Hold,"strip open at "+(Time.unscaledTime-began));
+                    int initial=Switch30Pick;
+                    yield return CastKey(Actions.Legacy(Cmd.Next));
+                    Switch30Check(Switch30Pick==(initial+1)%travelers.Length,"arrow moves selection");
+                    yield return CastKey(Actions.Legacy(Cmd.Answer1+id));
+                    Switch30Check(Switch30Pick==id,"number selects "+Switch30Name(id));
+                    yield return Switch30Frame;SaveView("switch30-strip-"+n+".png");
+                    yield return null;
+                    castHeld.Remove(key);yield return null;
+                    Switch30Check(Switch30Flying&&!Switch30Near&&Switch30Target==id,"release to choose "+Switch30Busy());
+                    yield return Switch30Measure("flight"+n,false,pics);
+                    Switch30Check(traveler==id&&walking&&!Switch30Mask&&!shotCamera,"control returned");
+                }
+            }finally{
+                foreach(var p in pics){p.Release();Destroy(p);}
+                Switch30Capture.Release();Destroy(Switch30Capture);
+            }
+            // The same path with an early button. It cannot win during the first second.
+            int previous=Switch30Previous;
+            yield return CastKey(key);
+            yield return CastKey(Actions.Legacy(Cmd.JumpBrake));
+            Switch30Check(Switch30Flying&&!Switch30Skipped,"first second protected");
+            while(Switch30Flying&&Switch30Clock<1.05f&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
+            yield return CastKey(Actions.Legacy(Cmd.JumpBrake));
+            while(Switch30Transition&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
+            Switch30Check(Switch30Skipped&&traveler==previous&&!Switch30Transition,"button shortens flight");
+            yield return Switch30ScenesProbe();
+            Save();
+            var copy=new ProgressFile(U4Folder,U4Migrate,U4Validate,Debug.LogError);
+            var saved=JsonUtility.FromJson<Progress>(copy.Get(SaveKey));
+            var old=Switch30Lives;
+            var expected=player;
+            player+=Vector2.one*2;
+            Switch30Load(saved);
+            Switch30Check((player-expected).sqrMagnitude<.01f&&Switch30Previous==saved.previous,"restore active position and history");
+            for(int i=0;i<old.Length;i++){
+                var item=Switch30Lives[i];
+                Switch30Check(item!=old[i]&&JsonUtility.ToJson(item)==JsonUtility.ToJson(old[i]),"disk round trip "+Switch30Name(i));
+            }
+            int prior=Switch30Lives[traveler].last;
+            Switch30Resume(true);yield return null;
+            Switch30Check(Switch30ResumeLeft>0&&Switch30Lives[traveler].scene!=prior,"resume after load, different scene");
+            castHeld.Add(Actions.Legacy(Cmd.Forward));yield return null;castHeld.Clear();
+            Switch30Check(!Switch30Locked&&Switch30Weight>0,"early input blends back");
+            Switch30Check(true,"probe passed, seconds "+(330+Time.realtimeSinceStartup-Switch30Deadline));
+        }
+        RenderTexture Switch30Capture;
+        IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null){
+            float next=0,peak=0,jump=0,clearance=float.PositiveInfinity,highest=0;
+            int frames=0,count=0,inside=0,slow=0;
+            var was=Switch30Eye;
+            double now=Time.realtimeSinceStartupAsDouble;
+            float range=Switch30Distance,up25=0,up90=0,top=0,down90=0,down25=0;
+            double began=now-Switch30Clock;
+            while(Switch30Flying){
+                yield return Switch30Frame;
+                double end=Time.realtimeSinceStartupAsDouble;
+                if(frames++>0){float ms=(float)(1000*(end-now));peak=Mathf.Max(peak,ms);if(ms>40)slow++;}
+                now=end;var eye=lens.transform.position;
+                jump=Mathf.Max(jump,(eye-was).magnitude);was=eye;
+                Vector2 map=new Vector2(eye.x,-eye.z);
+                float above=eye.y-data.Height(map);
+                clearance=Mathf.Min(clearance,above);highest=Mathf.Max(highest,above);
+                if(above<25&&town.InBuilding(map))inside++;
+                float t=Switch30Clock;
+                if(!glide){
+                    float rise=eye.y-Switch30From.y,drop=eye.y-walker.position.y-1.35f;
+                    if(t>=.48f&&t<=.56f)up25=rise;
+                    if(t>=1.01f&&t<=1.09f)up90=rise;
+                    if(t>=1.61f&&t<=Switch30Up)top=rise;
+                    float left=(Switch30End-t)*Switch30Up/Switch30DownTime;
+                    if(left>=.48f&&left<=.56f)down25=drop;
+                    if(left>=1.01f&&left<=1.09f)down90=drop;
+                }
+                if(pics!=null&&Switch30Clock+Switch30Wait>=next&&count<pics.Length){
+                    if(auditTarget)Graphics.Blit(auditTarget,pics[count]);
+                    else{
+                        ScreenCapture.CaptureScreenshotIntoRenderTexture(Switch30Capture);
+                        Graphics.Blit(Switch30Capture,pics[count]);
+                    }
+                    count++;next+=.5f;
+                }
+                Require(Time.realtimeSinceStartup<Switch30Deadline,"switch30 deadline");
+                yield return null;
+            }
+            float duration=(float)(now-began)-Switch30Wait,wait=Switch30Wait,slop=Mathf.Max(.08f,peak*.001f+.02f);
+            string stats=$"{name} wall={now-began:F3} steps={up25:F1}/{up90:F1}/{top:F1}/{down90:F1}/{down25:F1} range={range:F1}m t={duration:F3} wait={wait:F3} cross={Switch30Cross:F3} peak={peak:F1}ms over40={slow}/{frames} jump={jump:F2}m clearance={clearance:F2}m maxHeight={highest:F1}m inside={inside} shots={count}";
+            float resume=Switch30ResumeLeft;
+            double landed=Time.realtimeSinceStartupAsDouble;
+            while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
+            double resumed=Time.realtimeSinceStartupAsDouble-landed;
+            var restore=RenderTexture.active;
+            if(count>0){
+                var tex=new Texture2D(pics[0].width,pics[0].height,TextureFormat.RGB24,false);
+                for(int i=0;i<count;i++){
+                    RenderTexture.active=pics[i];
+                    tex.ReadPixels(new Rect(0,0,tex.width,tex.height),0,0,false);
+                    RenderTexture.active=restore;
+                    File.WriteAllBytes(Path.Combine(TestFolder,$"switch30-{name}-{i:D2}.png"),tex.EncodeToPNG());
+                    yield return null;
+                }
+                Destroy(tex);
+            }
+            Switch30Check(clearance>0&&inside==0&&frames>1&&wait<=4+slop&&
+                (glide?Mathf.Abs(duration-.7f)<=slop:duration>=4-slop&&duration<=6+slop&&highest>295&&
+                Switch30Cross<=2.5f&&resume>=1&&resume<=2.5f&&count>=7),stats+" resume="+resume+" actual="+resumed);
+        }
+        IEnumerator Switch30ScenesProbe(){
+            var s=Switch30Lives[traveler];
+            for(int i=0;i<Switch30Clips.Length;i++){
+                if(i==8){
+                    Switch30Seats.Clear();KerbsideProps.Benches(player,200,Switch30Seats);
+                    if(Switch30Seats.Count==0){Debug.LogWarning("switch30 no bench in probe area");continue;}
+                    var b=Switch30Seats[0];player=b.position+b.forward*.95f;heading=Heading(b.forward);
+                    Switch30Seat[traveler]=data.World(b.position,b.lift+.57f);Switch30Turn[traveler]=heading;
+                }
+                if(i==9){player=parked+Direction(parkedHeading+Mathf.PI*.5f)*1.38f;Switch30Turn[traveler]=parkedHeading+Mathf.PI*.5f;}
+                if(i==10)Switch30Turn[traveler]=Heading(new Vector2(-313,-2930)-player);
+                lastPose=player;move10Live=false;s.scene=i;s.last=-1;
+                Switch30Resume(false);
+                float span=Switch30ResumeLeft;
+                yield return null;
+                var at=activePerson.body.position+Vector3.up;
+                HoldCamera(at+activePerson.body.right*3.2f+activePerson.body.forward*.65f,at,43);
+                yield return null;yield return Switch30Frame;
+                SaveView("switch30-side-"+i+"-"+Switch30Clips[i]+".png");
+                ReleaseCamera();
+                Switch30Check(span>=1&&span<=2.5f&&activePerson.body.gameObject.activeInHierarchy&&
+                    people20.sets[0].clips.ContainsKey(Switch30Clips[i])&&people20.sets[1].clips.ContainsKey(Switch30Clips[i]),
+                    Switch30Titles[i]+" "+Switch30Clips[i]+" "+span);
+                while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
+            }
+        }
+    }
+}
+#endif

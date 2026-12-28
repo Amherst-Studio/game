@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Utilities;
 using Rebind = UnityEngine.InputSystem.InputActionRebindingExtensions.RebindingOperation;
 
 namespace Amherst
@@ -60,6 +61,12 @@ namespace Amherst
             Revision++;
         }
 
+        internal static IDisposable Intro30Listen(Action<InputControl> press)=>InputSystem.onAnyButtonPress.Call(press);
+        internal static void Intro30Gameplay(bool enabled){
+            if(asset==null)return;
+            if(enabled){finished=Time.frameCount;asset.Enable();}
+            else asset.Disable();
+        }
         internal static void Stop(){
             Cancel();
             if(asset!=null){asset.Disable();UnityEngine.Object.Destroy(asset);}

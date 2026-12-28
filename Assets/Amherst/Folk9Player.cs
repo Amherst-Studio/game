@@ -119,6 +119,7 @@ namespace Amherst
             }
             Move10OverStride(set,pose,folk9Dt);
             folk9Fade.Blend(pose,100+step20Count,step20==Step20.Rest?.4f:step20==Step20.Start?.2f:.28f,folk9Dt);
+            if(Switch30Weight>0)Switch30Layer(pose,traveler,Switch30Weight);
             pose.Apply(body);
             float stair=0,sprint=Mathf.SmoothStep(0,1,runWeight);
             if(gaitBlend>0&&floor==null&&sprint<1){

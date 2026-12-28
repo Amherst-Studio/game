@@ -310,7 +310,7 @@ namespace Amherst
                         StreetSetStars(0);
                     }
                     Guns27Check(f.guns27HurtId!=f.id&&guns27Rounds==before-2,"a shot through a wall hurts nobody",$"hurt={(f.guns27HurtId==f.id?f.guns27Hurt:0):F0} fired={before-guns27Rounds} at={Vector2.Distance(player,behind):F0}");
-                    Vector3 a0=Guns27Chest(player),b0=Guns27Chest(behind),high=Vector3.up*40;
+                    Vector3 a0=Guns27Chest(player,PlayerSize),b0=Guns27Chest(behind,PlayerSize),high=Vector3.up*40;
                     bool low=Guns27Sight(a0,b0),tall=Guns27Sight(a0+high,b0+high),back=Guns27Sight(b0,a0);
                     Guns27Check(!low&&!tall&&!back,"the house is in the way for both sides and at any height",$"chest={low} 40 m up={tall} back={back}");
                 }else Guns27Check(false,"a shot through a wall hurts nobody",$"no house found at {tried} places");
@@ -345,7 +345,7 @@ namespace Amherst
                 witness=Guns27Person(player-guns27Along*9,false);
                 var o=Guns27Cop(0,player+guns27Along*8);
                 yield return Guns27Wait(.3f);
-                yield return Guns27AimAt(()=>data.World(o.map,town.WalkLift(o.map)+1.64f));
+                yield return Guns27AimAt(()=>data.World(o.map,town.WalkLift(o.map)+1.64f*o.rig.stature));
                 yield return Guns27Click();
                 for(t=0;t<9;t+=Mathf.Min(.066f,Time.deltaTime)){Guns27Hold(witness,player-guns27Along*9);Guns27NoCars();street13Health=100;yield return null;}
                 Guns27Check(o.guns27Dead&&StreetStars>=4,"killing an officer, seen, is four stars",$"dead={o.guns27Dead} stars={StreetStars}");
@@ -513,7 +513,7 @@ namespace Amherst
                 yield return Guns27Click();
                 Guns27Buttons(false,false);
                 Guns27Check(guns27Rounds==before-1&&f.guns27HurtId!=f.id,"a shot at somebody behind a car hurts nobody",$"fired={before-guns27Rounds} hurt={(f.guns27HurtId==f.id?f.guns27Hurt:0):F0}");
-                bool sees=Guns27Sight(Guns27Chest(at),Guns27Chest(player));
+                bool sees=Guns27Sight(data.World(at,f.lift+1.38f*f.scale),Guns27Chest(player,PlayerSize));
                 Guns27Holster();
                 guns27Shooter=new Guns27Armed{slot=slot,id=f.id,state=3,shots=3,clock=Guns27ShotGap};
                 int fired=guns27ArmedShots;

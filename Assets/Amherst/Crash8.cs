@@ -53,7 +53,6 @@ namespace Amherst
             chassis.maxAngularVelocity=9;
             var driver=new GameObject("Crash8 effects").AddComponent<Crash8Driver>();
             driver.game=this;
-            Crash8FxBuild();
             crash8Touring=!touring;
             Crash8Shape();
             Physics.SyncTransforms();
@@ -295,7 +294,7 @@ namespace Amherst
     {
         // Water and the edge of the map: the only places with no collider to stop at.
         internal bool Crash8Water(Vector2 p,float margin){
-            if(p.x< -10245||p.y< -8390||p.x>20995||p.y>13095)return true;
+            if(p.x< -10245||p.x>20995||p.y>13095||Lake27Out(p,margin)||Lake27Deep(p))return true;
             var tile=Tile(p);if(tile==null)return true;
             if(AtFootbridge(p))return false;
             if(RiverBlocked(p,margin))return true;

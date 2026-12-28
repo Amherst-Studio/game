@@ -130,7 +130,7 @@ namespace Amherst
                     if(b<0){Life21Release(a,folks[life21Cast[a].slot],true);continue;}
                     var fa=folks[life21Cast[a].slot];var fb=folks[life21Cast[b].slot];
                     if(folk9Female[fa.rig]!=folk9Female[fb.rig]){
-                        fb.rig=fa.rig;fb.look=(fa.look+1)%FolkLooks.PerRig;
+                        FolkChangeBody(fb,fa.rig);fb.look=(fa.look+1)%FolkLooks.PerRig;
                     }
                     Life21Open(2,a,b,"spill",.45f,(Life21Ending)ending);
                     began=true;return;

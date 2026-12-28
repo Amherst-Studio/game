@@ -13,7 +13,7 @@ namespace Amherst
     {
         internal bool Events16Alive=>ready&&data!=null&&town!=null;
         internal bool Events16Walking=>walking;
-        internal bool Events16Afoot=>walking&&!TriumphRiding&&!aboard14&&!Coop16Riding;      // on their own two feet
+        internal bool Events16Afoot=>walking&&!Lake27Mounted&&!aboard14&&!Coop16Riding;      // on their own two feet
         internal bool Events16Clean=>cleanFrame;
         internal bool Events16PhoneUp=>up14;
         internal bool Events16Aboard=>aboard14;
@@ -64,6 +64,8 @@ namespace Amherst
                 return false;
             }
         }
+        // Somebody asks to one's face, or a robbery is on: E and 1 to 3 are theirs, and an offered mission waits.
+        internal bool Events16First=>Events16Host.Live!=null&&Events16Host.Live.Events16TakesKeys;
         internal bool Events16NearCar{
             get{
                 if(!walking)return false;
@@ -530,6 +532,7 @@ namespace Amherst
             return false;
         }
 
+        internal bool Events16TakesKeys=>Events16Asking||events16LiveOn&&events16Joined&&events16Kind==Events20Mugger;
         bool Events16KeyTaken(Homecoming game){
             if(Mugger20IsAsking())return false;
             if(game.Events16MissionWantsE)return true;
@@ -949,10 +952,12 @@ namespace Amherst
             }
         }
 
-        static void Events16Put(Mesh mesh,Material material,Matrix4x4 pose,int sub=0){
+        Shown18 events16Shown;
+        void Events16Put(Mesh mesh,Material material,Matrix4x4 pose,int sub=0){
             if(mesh==null||material==null)return;
             if(sub>=mesh.subMeshCount)return;
-            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,sub,pose);
+            if(!events16Shown)events16Shown=Shown18.New("Street event things",transform);
+            events16Shown.Put(mesh,material,pose,sub);
         }
 
         void Events16DrawHud(){
@@ -1255,6 +1260,7 @@ namespace Amherst
             Events16Clear("unload");
             if(!ReferenceEquals(events16Owner,null))events16Owner.Events16CastDispose();      // also when Unity has destroyed it
             events16Owner=null;
+            if(events16Shown){Object.Destroy(events16Shown.gameObject);events16Shown=null;}
             Events16DropAssets();
         }
         void Events16DropAssets(){

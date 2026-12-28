@@ -52,6 +52,7 @@ namespace Amherst
                 live23=new Live23(this);
 #if AMHERST_TESTS
                 if(Valley.Has("-live23Probe"))StartCoroutine(Probe23(live23));
+                if(Valley.Has("-dirt29Probe"))StartCoroutine(Probe29(live23));
 #endif
             }catch(Exception e){Fault23(e);}
         }

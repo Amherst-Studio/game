@@ -28,7 +28,7 @@ namespace Amherst
         // The doors a passenger uses: front right, rear right, rear left.
         static readonly string[] doorNames={"fr","rr","rl"};
         readonly Vector3[] hinge=new Vector3[3],hingeAxis={Vector3.up,Vector3.up,Vector3.up};readonly float[] hingeAngle=new float[3];
-        public readonly float[] open=new float[3];readonly float[] openWas=new float[3];
+        public readonly float[] open=new float[3];
         sealed class Level {public readonly Mesh[] mesh=new Mesh[(int)Group.Count];}
 
         static string Folder=>Path.Combine(Application.streamingAssetsPath,"Amherst","cars");
@@ -49,7 +49,6 @@ namespace Amherst
         public bool driverWindowDown,shown,inside,braking,blinkLeft,blinkRight;
         public float travel,steer,wheelTurn,night;
         public Matrix4x4 pose;
-        Matrix4x4 was,bodyWas;float travelWas,steerWas;bool had,leant;
         public Motion18 motion;                 // lean, while nobody sits inside (Motion18.cs)
         public int submitted;
 
@@ -213,6 +212,7 @@ namespace Amherst
             // In linear light, like the colours in the file. Darker shades of the paint stay darker by the same share.
             Color own=FilePaint(sheet,data),mine=paint.linear;
             var tint=new Color(mine.r/Mathf.Max(own.r,.0005f),mine.g/Mathf.Max(own.g,.0005f),mine.b/Mathf.Max(own.b,.0005f));
+            bool pearl=mine.grayscale>.5f;           // white paint: pearl, not metal, which would turn it grey
             var parts=new Dictionary<string,Part>();
             foreach(var p in sheet.parts)parts[p.name]=p;
             for(int i=0;i<4;i++)hubs[i]=V(parts[wheelNames[i]].pivot);
@@ -247,6 +247,7 @@ namespace Amherst
                 if(slot=="glass_band"){int g3=(r+g+b)/9;r=(r+6*g3)/8;g=(g+6*g3)/8;b=(b+6*g3)/8;}     // a dark strip, only just blue
                 baseCells[at]=new Color32((byte)(r*255/63),(byte)(g*255/63),(byte)(b*255/63),(byte)(slot=="glass"?14:slot=="glass_dark"?70:slot=="glass_band"?105:255));
                 var f=Finish(slot);
+                if(slot=="paint"&&pearl)f.metal=.1f;
                 // Dust takes the shine off.
                 if(slot=="paint")coat18[at]=new Color32((byte)(204*(1-.8f*Mathf.Clamp01(dirt))),242,0,255);
                 mask[at]=new Color32((byte)(f.metal*255*(1-dirt)),255,0,(byte)(f.smooth*255*(1-.6f*Mathf.Clamp01(dirt))));
@@ -336,8 +337,7 @@ namespace Amherst
         static void Glow(Material m,float level){LitGlow.Set(m,Color.white*level);}
         public void Draw(Camera cam,Plane[] planes,Material glass){
             submitted=0;
-            if(!shown){had=leant=false;return;}
-            if(!had){was=pose;travelWas=travel;steerWas=steer;had=true;}
+            if(!shown)return;
             Vector3 at=pose.GetColumn(3);
             // The town's car glass is made to be seen from outside. With the eye in the cabin the panes are clear.
             var eye=pose.inverse.MultiplyPoint3x4(cam.transform.position);
@@ -356,48 +356,43 @@ namespace Amherst
                 var set=levels[q].mesh;
                 bool cast=q<2;
                 Matrix4x4 body=inside?pose:motion.Body(in pose);
-                if(!leant){bodyWas=body;leant=true;}
-                Put(set[(int)Group.Body],plain,cast,body,bodyWas);
-                Put(set[(int)Group.Inside],plain,false,body,bodyWas);
-                Put(set[(int)Group.Cabin],upholstery,false,body,bodyWas);
-                Put(set[(int)Group.Running],running,false,body,bodyWas);
-                Put(set[(int)Group.Brake],brake,false,body,bodyWas);
-                Put(set[(int)Group.Left],left,false,body,bodyWas);
-                Put(set[(int)Group.Right],right,false,body,bodyWas);
-                if(set[(int)Group.Steering]!=null){
-                    var turn=Matrix4x4.TRS(steeringAt,Quaternion.AngleAxis(wheelTurn,steeringAxis),Vector3.one);
-                    Put(set[(int)Group.Steering],plain,false,body*turn,bodyWas*turn);
-                }
+                Put(set[(int)Group.Body],plain,cast,body);
+                Put(set[(int)Group.Inside],plain,false,body);
+                Put(set[(int)Group.Cabin],upholstery,false,body);
+                Put(set[(int)Group.Running],running,false,body);
+                Put(set[(int)Group.Brake],brake,false,body);
+                Put(set[(int)Group.Left],left,false,body);
+                Put(set[(int)Group.Right],right,false,body);
+                Put(set[(int)Group.Steering],plain,false,body*Matrix4x4.TRS(steeringAt,Quaternion.AngleAxis(wheelTurn,steeringAxis),Vector3.one));
                 for(int i=0;i<4;i++){
-                    Quaternion lead=i<2?Quaternion.AngleAxis(steer,Vector3.up):Quaternion.identity,leadWas=i<2?Quaternion.AngleAxis(steerWas,Vector3.up):Quaternion.identity;
-                    var roll=Quaternion.AngleAxis(travel/radius*Mathf.Rad2Deg,Vector3.right);var rollWas=Quaternion.AngleAxis(travelWas/radius*Mathf.Rad2Deg,Vector3.right);
-                    Put(set[(int)Group.Wheel0+i],plain,cast,pose*Matrix4x4.TRS(hubs[i],lead*roll,Vector3.one),was*Matrix4x4.TRS(hubs[i],leadWas*rollWas,Vector3.one));
-                    Put(set[(int)Group.Hub0+i],plain,false,pose*Matrix4x4.TRS(hubs[i],lead,Vector3.one),was*Matrix4x4.TRS(hubs[i],leadWas,Vector3.one));
+                    Quaternion lead=i<2?Quaternion.AngleAxis(steer,Vector3.up):Quaternion.identity;
+                    var roll=Quaternion.AngleAxis(travel/radius*Mathf.Rad2Deg,Vector3.right);
+                    Put(set[(int)Group.Wheel0+i],plain,cast,pose*Matrix4x4.TRS(hubs[i],lead*roll,Vector3.one));
+                    Put(set[(int)Group.Hub0+i],plain,false,pose*Matrix4x4.TRS(hubs[i],lead,Vector3.one));
                 }
                 for(int i=0;i<3;i++){
                     var swing=Matrix4x4.TRS(hinge[i],Quaternion.AngleAxis(hingeAngle[i]*open[i],hingeAxis[i]),Vector3.one);
-                    var swung=Matrix4x4.TRS(hinge[i],Quaternion.AngleAxis(hingeAngle[i]*openWas[i],hingeAxis[i]),Vector3.one);
-                    Put(set[(int)Group.Door0+i],plain,cast,body*swing,bodyWas*swung);
-                    Put(set[(int)Group.Trim0+i],upholstery,false,body*swing,bodyWas*swung);
+                    Put(set[(int)Group.Door0+i],plain,cast,body*swing);
+                    Put(set[(int)Group.Trim0+i],upholstery,false,body*swing);
                     Pane(set[(int)Group.Pane0+i],glass,body*swing);
                 }
                 Pane(set[(int)Group.Glass],glass,body);
                 if(!driverWindowDown)Pane(set[(int)Group.DriverPane],glass,body);
             }
-            bodyWas=inside?pose:motion.Body(in pose);was=pose;travelWas=travel;steerWas=steer;
-            for(int i=0;i<3;i++)openWas[i]=open[i];
         }
-        void Pane(Mesh mesh,Material glass,in Matrix4x4 now){
-            if(mesh==null||glass==null)return;
-            Graphics.RenderMesh(new RenderParams(glass){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true},mesh,0,now);submitted++;
-        }
-        void Put(Mesh mesh,Material material,bool shadows,in Matrix4x4 now,in Matrix4x4 before){
-            if(mesh==null)return;
-            Graphics.RenderMesh(new RenderParams(material){shadowCastingMode=shadows?ShadowCastingMode.On:ShadowCastingMode.Off,receiveShadows=true,
-                motionVectorMode=MotionVectorGenerationMode.Object},mesh,0,now,before);
-            submitted++;
+        // The car's own renderers, one place for each part in the order above, so that Unity knows where each one was
+        // in the frame before (motion vectors).
+        Shown18 shown18;
+        void Pane(Mesh mesh,Material glass,in Matrix4x4 now)=>Show(glass?mesh:null,glass,in now,ShadowCastingMode.Off,MotionVectorGenerationMode.Camera);
+        void Put(Mesh mesh,Material material,bool shadows,in Matrix4x4 now)=>
+            Show(mesh,material,in now,shadows?ShadowCastingMode.On:ShadowCastingMode.Off,MotionVectorGenerationMode.Object);
+        void Show(Mesh mesh,Material material,in Matrix4x4 now,ShadowCastingMode shadows,MotionVectorGenerationMode motion){
+            if(!shown18)shown18=Shown18.New("Friend's car "+name,null);
+            shown18.Put(mesh,material,now,0,shadows,motion);
+            if(mesh)submitted++;
         }
         public void Release(){
+            if(shown18)UnityEngine.Object.Destroy(shown18.gameObject);
             if(levels!=null)foreach(var l in levels)if(l!=null)foreach(var m in l.mesh)if(m!=null)UnityEngine.Object.Destroy(m);
             foreach(var m in new UnityEngine.Object[]{plain,running,brake,left,right,clear,upholstery,hide,grain,polish,colours,finish,glow,coats18})if(m!=null)UnityEngine.Object.Destroy(m);
             levels=null;

@@ -151,7 +151,7 @@ namespace Amherst {
         }
         // Rise over the shoulder, and keep at least 1.1 m between lens and head where height allows it.
         void OverShoulder(float dt,float range,float tight,ref Vector3 eye){
-            float head=walker.position.y+1.62f;
+            float head=walker.position.y+(1.62f*PlayerSize);
             float lift=tight*.66f;
             float flat=Vector2.Distance(new Vector2(eye.x,-eye.z),player);
             // Standing off to one side must not make the arm longer than the walls and porches allow.
@@ -215,7 +215,7 @@ namespace Amherst {
         // with a shoulder. Then dissolve the leaves standing between the lens and the chest.
         void FinishWalkCamera(float dt){
             var eye=lens.transform.position;
-            var head=walker.position+Vector3.up*1.62f;
+            var head=walker.position+Vector3.up*(1.62f*PlayerSize);
             float gap=Vector3.Distance(eye,head);
             slideHidden=boxedIn&&gap<(slideHidden?1.35f:1.2f);
             if(slideHidden)walker.gameObject.SetActive(false);
@@ -227,7 +227,7 @@ namespace Amherst {
         // For the shot log: what the walking camera settled on.
         internal string SlideReport(){
             var eye=lens.transform.position;
-            float gap=walker?Vector3.Distance(eye,walker.position+Vector3.up*1.62f):0;
+            float gap=walker?Vector3.Distance(eye,walker.position+Vector3.up*(1.62f*PlayerSize)):0;
             return System.FormattableString.Invariant(
                 $"turn {slideTurn:F2} side {slideSide:F2} lift {slideLift:F2} range {footDistance:F2} headGap {gap:F2} hidden {(slideHidden?1:0)} player {player.x:F1},{player.y:F1} posts {slidePosts.Count} walls {slideWalls.Count}");
         }

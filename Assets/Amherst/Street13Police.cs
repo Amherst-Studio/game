@@ -30,9 +30,8 @@ namespace Amherst
         }
         readonly Street13Cop[] street13Cops=new Street13Cop[Street13CopCount];
         readonly Street13Officer[] street13Officers=new Street13Officer[Street13OfficerCount];
-        readonly List<Material> street13Cloth=new List<Material>();
         Transform street13Root;
-        Material street13Dark,street13Red,street13Blue;
+        Material street13Red,street13Blue;
         AudioSource street13Siren;AudioClip street13Wail;
         bool street13Seen,street13Searching,street13Changed;
         float street13Hidden,street13Look_,street13Spawn,street13Alert;
@@ -49,7 +48,6 @@ namespace Amherst
                 box.size=new Vector3(Street13CopWidth,1.17f,Street13CopLength);box.center=new Vector3(0,.87f,0);
                 c.go.SetActive(false);
             }
-            street13Dark=Street13Paint(new Color(.012f,.012f,.016f),.85f);
             street13Red=Street13Glow(new Color(1,.04f,.02f),9000);
             street13Blue=Street13Glow(new Color(.03f,.12f,1),9000);
             Street13Uniforms();
@@ -59,14 +57,6 @@ namespace Amherst
             var m=Valley.NewMaterial("LitEmissive");
             if(m!=null){m.SetColor("_BaseColor",color*.3f);LitGlow.Set(m,color*nits);}
             return m;
-        }
-        void Street13Uniforms(){
-            for(int i=0;i<Street13OfficerCount;i++){
-                var o=street13Officers[i]=new Street13Officer();
-                int person=1+i%2;
-                o.rig=new CastRig(person,street13Root);
-                o.rig.person.Wear(int.MaxValue);
-            }
         }
         // Two tones rising and falling, two seconds that join end to end.
         void Street13SirenStart(){
@@ -98,9 +88,8 @@ namespace Amherst
         void Street13PoliceDispose(){
             Street13PoliceClear();
             if(street13Root)Destroy(street13Root.gameObject);
-            foreach(var m in street13Cloth)if(m)Destroy(m);
-            street13Cloth.Clear();
-            Material[] mine={street13Dark,street13Red,street13Blue};
+            if(street13Worn)Destroy(street13Worn.gameObject);
+            Material[] mine={street13Red,street13Blue};
             foreach(var m in mine)if(m)Destroy(m);
             if(street13Wail)Destroy(street13Wail);
         }
@@ -326,7 +315,8 @@ namespace Amherst
             if(!c.sent&&Feet13&&c.speed<2&&d<Street13ExitReach&&!street13Searching)Street13Deploy(c,index);
         }
         void Street13Deploy(Street13Cop c,int index){
-            foreach(var o in street13Officers){
+            for(int slot=0;slot<street13Officers.Length;slot++){
+                var o=street13Officers[(index+slot)%street13Officers.Length];
                 if(o.on)continue;
                 var side=new Vector2(-c.forward.y,c.forward.x);
                 var at=c.map-side*1.7f;
@@ -352,7 +342,7 @@ namespace Amherst
             var rig=o.rig;
             rig.body.localScale=Vector3.one;
             rig.body.SetPositionAndRotation(data.spans.Position(o.map,null,town.WalkLift(o.map)+.009f),Quaternion.Euler(0,o.heading*Mathf.Rad2Deg,0));
-            if(moved>0){o.phase=Mathf.Repeat(o.phase+moved/rig.run.stride,1);rig.run.Apply(o.phase);}
+            if(moved>0){o.phase=Mathf.Repeat(o.phase+moved/(rig.run.stride*rig.stature),1);rig.run.Apply(o.phase);}
             else rig.idle.Apply(o.clock/rig.idle.duration);
         }
         void Street13Walk(Street13Officer o,float dt){
@@ -413,7 +403,7 @@ namespace Amherst
         }
         void Street13Floor(Street13Officer o,Vector3 push){
             if(!Rag10On)return;
-            int female=System.Array.IndexOf(street13Officers,o)%3==1?1:0;
+            int female=o.rig.person.female?1:0;
             o.rag=Rag10Start(o.rig,female,push+Vector3.up,default,default);
             o.down=0;
         }
@@ -433,24 +423,16 @@ namespace Amherst
                         pose*Matrix4x4.TRS(Cars18.V(lens.at),Quaternion.identity,new Vector3(.20f,.07f,.265f)));
                 }
             }
-            // Caps.
-            foreach(var o in street13Officers){
-                if(o==null||!o.on||o.rag!=null)continue;
-                var head=o.rig.head.position;
-                if(!Valley.Visible(head,.5f))continue;
-                var look=Quaternion.Euler(0,o.heading*Mathf.Rad2Deg,0);
-                Street13Put(street13BoxMesh,street13Dark,Matrix4x4.TRS(head+Vector3.up*.19f,look,new Vector3(.19f,.08f,.21f)));
-                Street13Put(street13BoxMesh,street13Dark,Matrix4x4.TRS(head+Vector3.up*.16f+look*Vector3.forward*.13f,look,new Vector3(.16f,.015f,.09f)));
-            }
             if(street13Siren==null)return;
             float loud=Valley.Muted||nearest>250||street13Outcome!=0||street13Stars==0&&!coop16On?0:.32f/(1+nearest/35);
             street13Siren.volume=loud*MixBus.AmbienceVolume;
             if(loud>0&&!street13Siren.isPlaying)street13Siren.Play();
             else if(loud<=0&&street13Siren.isPlaying)street13Siren.Stop();
         }
-        static void Street13Put(Mesh mesh,Material material,Matrix4x4 pose){
+        void Street13Put(Mesh mesh,Material material,Matrix4x4 pose){
             if(mesh==null||material==null)return;
-            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,0,pose);
+            if(!street13Worn)street13Worn=Shown18.New("Police things",transform);
+            street13Worn.Put(mesh,material,pose);
         }
     }
 }

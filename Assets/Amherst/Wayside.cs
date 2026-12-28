@@ -26,7 +26,6 @@ namespace Amherst {
                     int n=r.ReadInt32();
                     if(n<=0||n%72!=0||n>200000)throw new InvalidDataException("Invalid fixture geometry");
                     models.Add(ToMesh(r.ReadBytes(n)));
-                    visible[firstPole+i]=new List<Matrix4x4>(24);
                 }
                 int size=r.ReadInt32();
                 waysideData=r.ReadBytes(checked((int)(r.BaseStream.Length-r.BaseStream.Position)));
@@ -156,7 +155,7 @@ namespace Amherst {
             StandSignals18(b);
             var parts=b.tile.roadside;
             if(parts==null)return;
-            waysideSolid18.Set(b.tile.cell,Solid18.New?StandWayside18(b,parts):null);
+            if(Solid18.New)b.wayside18=StandWayside18(b,parts);
             foreach(ref readonly var part in parts.AsSpan()){
                 if(part.kind>2)continue;
                 var p=new Vector2(part.pose.m03,-part.pose.m23);
@@ -164,9 +163,7 @@ namespace Amherst {
                 b.tile.houses.Add(new WorldData.Footprint{center=p,half=Vector2.one*radius,cos=1,sin=0,poly=Array.Empty<Vector2>()});
             }
         }
-        // Poles, lamps and wires as ordinary renderers (issue 118), under the block's root so that they go with it. The
-        // switch is read here, when the block loads. Same meshes, materials and shadows as RenderWayside.
-        readonly Solid18.Cells waysideSolid18=new Solid18.Cells();
+        // Poles, lamps and wires as ordinary renderers (issue 118), under the block's root so that they go with it.
         Solid18.Part StandWayside18(Block b,WaysidePart[] parts)=>
             Solid18.Load(b.root.transform,"Roadside",parts.Length,(home,i)=>{
                 ref readonly var part=ref parts[i];
@@ -180,26 +177,5 @@ namespace Amherst {
                 }
                 return near.gameObject;
             });
-        void GatherWayside(Block b,Vector3 eye){
-            if(b.tile.roadside==null)return;
-            int stands=waysideSolid18[b.tile.cell]?.Made??0;
-            if(stands==b.tile.roadside.Length)return;
-            foreach(ref readonly var part in b.tile.roadside.AsSpan(stands)){
-                int k=part.kind;
-                ref readonly var pose=ref part.pose;
-                if(!InView(localBoxes[firstPole+k],pose))continue;
-                if(k<3){
-                    float x=pose.m03-eye.x,z=pose.m23-eye.z;
-                    if(x*x+z*z>153*153)k+=3;
-                }
-                visible[firstPole+k].Add(pose);
-            }
-        }
-        void RenderWayside(int id,int count){
-            int k=id-firstPole;
-            var parameters=new RenderParams(k==7?streetLens:walls){
-                shadowCastingMode=k>=7?ShadowCastingMode.Off:ShadowCastingMode.On,receiveShadows=true};
-            Graphics.RenderMeshInstanced(parameters,models[id],0,buffer,count);
-        }
     }
 }

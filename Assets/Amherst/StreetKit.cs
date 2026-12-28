@@ -6,7 +6,7 @@ using Object=UnityEngine.Object;
 namespace Amherst
 {
     // Things people wear and carry, made in code: a few small meshes in a
-    // dozen colours, drawn instanced. No files.
+    // dozen colours, each a pooled renderer that is moved to its wearer every frame. No files.
     internal sealed class StreetKit
     {
         public enum Item {Backpack,Shoulder,Tote,Beanie,Hood,Scarf,Umbrella,Phone,Straps,Count}
@@ -19,10 +19,15 @@ namespace Amherst
         const int Batch=96;
         readonly Mesh[] meshes=new Mesh[(int)Item.Count];
         readonly Material[] cloth=new Material[palette.Length];
-        readonly Matrix4x4[][] batches=new Matrix4x4[(int)Item.Count*palette.Length][];
-        readonly int[] used=new int[(int)Item.Count*palette.Length];
+        // One pool for each mesh and colour, so a renderer never changes what it shows.
+        readonly List<MeshRenderer>[] pools=new List<MeshRenderer>[(int)Item.Count*palette.Length];
+        readonly int[] used=new int[(int)Item.Count*palette.Length],shown=new int[(int)Item.Count*palette.Length];
+        Transform root;
+        int frame;                  // the frame Draw last ran
         public int drawn;
         public bool Build(){
+            root=new GameObject("Street kit").transform;
+            Application.onBeforeRender+=HideStale;
             for(int i=0;i<cloth.Length;i++){
                 var m=Valley.NewMaterial("Lit");
                 if(m==null)return false;
@@ -58,7 +63,7 @@ namespace Amherst
                 }
             }
             void Make(Item item){
-                var mesh=new Mesh{name="Street "+item};
+                var mesh=new Mesh{name="Street "+item,vertexBufferTarget=LitMesh.Vertices,indexBufferTarget=LitMesh.Indices};
                 mesh.SetVertices(v);mesh.SetTriangles(t,0);mesh.RecalculateNormals();mesh.RecalculateBounds();
                 mesh.UploadMeshData(true);meshes[(int)item]=mesh;v.Clear();t.Clear();
             }
@@ -154,19 +159,45 @@ namespace Amherst
         public void Begin(){System.Array.Clear(used,0,used.Length);drawn=0;}
         public void Add(Item item,int colour,in Matrix4x4 pose){
             int k=(int)item*palette.Length+colour%palette.Length;
-            var list=batches[k]??=new Matrix4x4[Batch];
-            if(used[k]>=Batch)return;
-            list[used[k]++]=pose;drawn++;
+            var pool=pools[k]??=new List<MeshRenderer>(Batch);
+            int n=used[k];
+            if(n>=Batch)return;
+            var view=n<pool.Count?pool[n]:Make(k,pool);
+            var t=view.transform;
+            t.SetPositionAndRotation(pose.GetColumn(3),pose.rotation);t.localScale=pose.lossyScale;
+            if(!view.enabled)view.enabled=true;
+            used[k]=n+1;drawn++;
         }
+        // Only when more of one mesh and colour are worn at once than ever before.
+        MeshRenderer Make(int k,List<MeshRenderer> pool){
+            var go=new GameObject("Worn");
+            go.transform.SetParent(root,false);
+            go.AddComponent<MeshFilter>().sharedMesh=meshes[k/palette.Length];
+            var view=go.AddComponent<MeshRenderer>().Unbounced();           // it moves with its wearer
+            view.sharedMaterial=cloth[k%palette.Length];view.enabled=false;
+            view.shadowCastingMode=ShadowCastingMode.Off;view.receiveShadows=true;
+            view.lightProbeUsage=LightProbeUsage.Off;view.reflectionProbeUsage=ReflectionProbeUsage.Off;
+            view.motionVectorGenerationMode=MotionVectorGenerationMode.Camera;
+            pool.Add(view);
+            return view;
+        }
+        // Hides what was worn last frame and not in this one.
         public void Draw(){
+            frame=Time.frameCount;
             for(int k=0;k<used.Length;k++){
-                if(used[k]==0)continue;
-                var rp=new RenderParams(cloth[k%palette.Length]){receiveShadows=true,shadowCastingMode=ShadowCastingMode.Off,
-                    motionVectorMode=MotionVectorGenerationMode.Camera};
-                Graphics.RenderMeshInstanced(rp,meshes[k/palette.Length],0,batches[k],used[k]);
+                for(int i=used[k];i<shown[k];i++)pools[k][i].enabled=false;
+                shown[k]=used[k];
             }
         }
+        // A frame without people drawn at all: nothing is left standing.
+        void HideStale(){
+            if(frame==Time.frameCount)return;
+            System.Array.Clear(used,0,used.Length);
+            Draw();frame=0;
+        }
         public void Dispose(){
+            Application.onBeforeRender-=HideStale;
+            if(root)Object.Destroy(root.gameObject);
             foreach(var m in meshes)if(m)Object.Destroy(m);
             foreach(var m in cloth)if(m)Object.Destroy(m);
         }

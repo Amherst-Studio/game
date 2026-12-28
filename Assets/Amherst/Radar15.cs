@@ -64,6 +64,7 @@ namespace Amherst
             radar15Arrow=Radar15MakeArrow();
             radar15Blit=Radar15MakeBlit();
             radar15Quad=Radar15MakeQuad();
+            Course29Make();
             radar15Map.Radar15Make();
             Radar15Load();
         }
@@ -80,6 +81,7 @@ namespace Amherst
             if(radar15Arrow){Object.Destroy(radar15Arrow);radar15Arrow=null;}
             if(radar15Blit){Object.Destroy(radar15Blit);radar15Blit=null;}
             if(radar15Quad){Object.Destroy(radar15Quad);radar15Quad=null;}
+            if(course29Mesh){Object.Destroy(course29Mesh);course29Mesh=null;}
             radar15WayRoute.Clear();
             radar15Shop.Clear();
             radar15Ready=false;
@@ -384,8 +386,8 @@ namespace Amherst
             }
 
             float sx=rw/w,sy=rh/h;
-            var v=new Vector3[4];
-            var uv=new Vector2[4];
+            var v=radar15Corners;
+            var uv=radar15Uvs;
             // GUI y grows down; the render texture is y-up, matching GUI.DrawTexture.
             v[0]=new Vector3(0,rh-drawY*sy,0);
             v[1]=new Vector3(rw,rh-drawY*sy,0);
@@ -407,7 +409,11 @@ namespace Amherst
             radar15Blit.SetTexture("_BaseMap",tex);
             radar15Blit.SetColor("_BaseColor",Color.white);
             bool drew=radar15Blit.SetPass(0);
-            if(drew)Graphics.DrawMeshNow(radar15Quad,Matrix4x4.identity);
+            if(drew)Radar15Now(radar15Quad);
+            var game=Homecoming.Game;
+            Course29 course=default;
+            course29On=drew&&game!=null&&game.Radar15Course(out course);
+            if(course29On)Course29Draw(in course,sx,rh);
             Radar15BakeArrow(pivotX*sx,(rh-pivotY*sy),sx);
             GL.PopMatrix();
             RenderTexture.active=prev;
@@ -430,8 +436,8 @@ namespace Amherst
                 float y=-dx*s+dy*c;
                 return new Vector3(px+x,py+y,0);
             }
-            var v=new Vector3[4];
-            var uv=new Vector2[4];
+            var v=radar15Corners;
+            var uv=radar15Uvs;
             v[0]=Corner(-r,r);v[1]=Corner(r,r);v[2]=Corner(r,-r);v[3]=Corner(-r,-r);
             uv[0]=new Vector2(0,1);uv[1]=new Vector2(1,1);uv[2]=new Vector2(1,0);uv[3]=new Vector2(0,0);
             radar15Quad.vertices=v;
@@ -439,8 +445,11 @@ namespace Amherst
             radar15Quad.RecalculateBounds();
             radar15Blit.SetTexture("_BaseMap",tex);
             radar15Blit.SetColor("_BaseColor",tint);
-            if(radar15Blit.SetPass(0))Graphics.DrawMeshNow(radar15Quad,Matrix4x4.identity);
+            if(radar15Blit.SetPass(0))Radar15Now(radar15Quad);
         }
+        readonly Vector3[] radar15Corners=new Vector3[4];
+        readonly Vector2[] radar15Uvs=new Vector2[4];
+        static void Radar15Now(Mesh mesh)=>Graphics.DrawMeshNow(mesh,Matrix4x4.identity);
 
         void Radar15EnsureView(int rw,int rh){
             if(radar15View!=null&&radar15ViewW==rw&&radar15ViewH==rh&&radar15View.IsCreated())return;
@@ -485,13 +494,13 @@ namespace Amherst
         void Radar15DrawMarks(Homecoming game,float x,float y,float w,float h){
             var player=Valley.PlayerMap;
             float heading=radar15ViewHeading;
-            if(Rally21.Running>=0)Radar15RouteList(game.Line21(),player,heading,x,y,w,h,Rally21Event.Orange,3.4f);      // the stage itself
-            else Radar15Route(game.Radar15Route,game.Radar15Next,player,heading,x,y,w,h,Radar15Gold,3.2f);
+            // In a race the course is in the picture itself (Radar15Course.cs): only who is near goes over it.
+            if(!course29On)Radar15Route(game.Radar15Route,game.Radar15Next,player,heading,x,y,w,h,Radar15Gold,3.2f);
             Radar15Route(game.Radar15MissionRoute,0,player,heading,x,y,w,h,Radar15Mint,3f);
             Radar15SideTargets(out bool hasSideJob,out var sideJobMark,out bool sideJobFood,out var sideJobRoute,out int sideJobNext,out bool hasRaceGate,out var raceGate);
             if(hasSideJob&&sideJobRoute!=null&&sideJobRoute.Count>0)
                 Radar15Route(sideJobRoute,sideJobNext,player,heading,x,y,w,h,sideJobFood?Radar15Mint:Radar15Gold,3f);
-            if(radar15HasWay)Radar15RouteList(radar15WayRoute,player,heading,x,y,w,h,new Color(.95f,.55f,.28f),2.6f);
+            if(radar15HasWay&&!course29On)Radar15RouteList(radar15WayRoute,player,heading,x,y,w,h,new Color(.95f,.55f,.28f),2.6f);
 
             if(game.Radar15Walking){
                 Vector2 own=game.Radar15OwnCar;
@@ -512,6 +521,8 @@ namespace Amherst
                 }
             }
             Heat21Marks(game,player,heading,x,y,w,h);
+            for(int i=0;i<Amherst.Net16.Net16Session.MaxPeers;i++)if(game.Coop16Player(i,out var at,out var colour))Radar15Mark(at,player,heading,x,y,w,h,colour,5.5f,true);
+            if(course29On)return;
             game.Radar15MissionMarks(radar15Givers,radar15Goals);
             for(int i=0;i<radar15Givers.Count;i++)
                 Radar15Mark(radar15Givers[i],player,heading,x,y,w,h,Radar15Gold,5f,true);
@@ -526,7 +537,6 @@ namespace Amherst
                 Radar15Mark(ride,player,heading,x,y,w,h,new Color(.45f,.78f,.95f),5.5f,true);
             for(int i=0;i<radar15Shop.Count;i++)
                 Radar15Mark(radar15Shop[i],player,heading,x,y,w,h,new Color(.86f,.78f,.52f),3.4f,false);
-            for(int i=0;i<Amherst.Net16.Net16Session.MaxPeers;i++)if(game.Coop16Player(i,out var at,out var colour))Radar15Mark(at,player,heading,x,y,w,h,colour,5.5f,true);
             for(int i=0,n=game.Icons21;i<n;i++)Radar15Mark(game.Icon21(i),player,heading,x,y,w,h,Rally21Event.Orange,5.5f,false);      // rally stages
             if(game.Live23Mark)Radar15Mark(Circuit23.Arch,player,heading,x,y,w,h,new Color(.25f,.62f,1),5.5f,false);      // the circuit
             for(int yard=0;yard<2;yard++){           // the four corners of a yard the player knows, within 120 m
