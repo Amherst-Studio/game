@@ -175,7 +175,7 @@ namespace Amherst
             "-events20Probe",
             "-fight30Probe",
             "-factions28Probe",
-            "-front22Probe",
+            "-front22Probe","-houses68Probe",
             "-guns27Probe",
             "-arms30Probe",
             "-heat21Probe",
