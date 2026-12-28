@@ -14,6 +14,7 @@ namespace Amherst
         public Cloth cloth;
         public bool female,hero;
         public Material[] looks;       // civilian outfits
+        public Material dark;          // the navy sheet, on Jorge alone: the mugger's clothes (Events20Mugger.cs)
         internal Folk9Pose last;
         public const int Outfits=3;
         public void Wear(int look){

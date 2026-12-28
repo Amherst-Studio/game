@@ -87,7 +87,7 @@ public static class People20Build
                 if(!kind.StartsWith("body_")&&!wanted.Contains(Work+"Clips/"+kind+"/"+Path.GetFileName(f)))continue;
                 Copy(f,kind.StartsWith("body_")?Work+"Clips/"+kind+".fbx":Work+"Clips/"+kind+"/"+Path.GetFileName(f));
             }
-            foreach(var n in names.Where(n=>n!=Hero||!Directory.Exists(Fine)))foreach(var f in Directory.GetFiles(Dressed(n),n+"_*").Where(f=>!f.EndsWith("_look3.png")&&!f.Contains("picture")&&!f.EndsWith(".blend")))
+            foreach(var n in names.Where(n=>n!=Hero||!Directory.Exists(Fine)))foreach(var f in Directory.GetFiles(Dressed(n),n+"_*").Where(f=>(n=="Jorge"||!f.EndsWith("_look3.png"))&&!f.Contains("picture")&&!f.EndsWith(".blend")))
                 Copy(f,$"{Work}People/{n}/{Path.GetFileName(f)}");
             if(Directory.Exists(Fine))foreach(var f in Directory.GetFiles(Fine,Hero+"_*"))Copy(f,$"{Work}People/{Hero}/{Path.GetFileName(f)}");
             if(Directory.Exists(Fab)){
@@ -298,6 +298,7 @@ public static class People20Build
         }
         if(!rig.skin)rig.skin=skins[0];
         if(!hero)rig.looks=sheets.Select((f,i)=>Sheet(name,f,normal,"look"+i)).ToArray();
+        if(name=="Jorge"&&outfit==null)rig.dark=Sheet(name,dir+name+"_look3.png",normal,"look3");
         // The middle mesh hangs on the same bones; the crowd is drawn from it.
         var other=UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(mid));
         var from=other.GetComponentInChildren<SkinnedMeshRenderer>(true);
