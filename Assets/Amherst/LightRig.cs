@@ -78,7 +78,9 @@ namespace Amherst
             int k=0;
             while(k<stops.Length-2&&height>stops[k+1].height)k++;
             float t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(stops[k].height,stops[k+1].height,height)),step=k+t;
-            if(now||Mathf.Abs(step-shownStep)+Mathf.Abs(cloud-shownCloud)>.004f&&Time.unscaledTime-blendedAt>.2f){
+            // A server without a graphics device draws no sky, and blending one there has crashed the player.
+            if(SystemInfo.graphicsDeviceType==GraphicsDeviceType.Null){}
+            else if(now||Mathf.Abs(step-shownStep)+Mathf.Abs(cloud-shownCloud)>.004f&&Time.unscaledTime-blendedAt>.2f){
                 shownStep=step;shownCloud=cloud;blendedAt=Time.unscaledTime;
                 Texture seen=t<=0?skies[k]:t>=1?skies[k+1]:fair;
                 if(seen==fair)ReflectionProbe.BlendCubemap(skies[k],skies[k+1],t,fair);

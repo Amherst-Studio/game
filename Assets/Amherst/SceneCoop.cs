@@ -116,7 +116,7 @@ namespace Amherst
             if(lead&&live23!=null)live23.Stop("");
             yield return Coop16Until(()=>coop29Bay==null&&!Rally21.Held,7);
             Coop16Check(coop16Waited,"leader departure releases grid and controls");
-            if(coop16Duo==0&&!coop16ServerOn)yield return Coop29ProbeStreet(lead);
+            if(coop16Duo==0&&!coop16ServerOn&&Coop29Expected==2)yield return Coop29ProbeStreet(lead);   // its two times are for two players
         }
         // Both at the first gate, the leader starts; each reports a finish and both must read both times.
         IEnumerator Coop29ProbeStreet(bool lead){
