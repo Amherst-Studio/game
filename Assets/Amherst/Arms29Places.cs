@@ -5,8 +5,6 @@ namespace Amherst
 {
     public sealed partial class Homecoming
     {
-        // Use enables these when the old Street13 pickup loop is removed.
-        bool arms29Bats=false;
         internal readonly struct Arms29Site
         {
             public readonly string id,hint;
@@ -96,7 +94,7 @@ namespace Amherst
                 bool active=scene!=null&&scene.live;
                 float d=(player-s.point).sqrMagnitude;
                 if(s.raft)d=Math.Min(d,(player-s.box).sqrMagnitude);
-                if((s.snap&&!arms29Bats)||d>(active?90000:62500)||!town.Resident(WorldData.Cell(s.point))){
+                if(d>(active?90000:62500)||!town.Resident(WorldData.Cell(s.point))){
                     if(active)scene.Hide();
                     continue;
                 }
@@ -131,6 +129,7 @@ namespace Amherst
                 arms29Until[i]=arms29Played+s.Minutes*60;
                 arms29Leave[i]=s.yard>=0;
                 Tell(Arms29.Rows[s.row].hud,2);
+                if(!Valley.Testing)Save();
             }
         }
 
@@ -154,6 +153,7 @@ namespace Amherst
                 }
                 arms29Until[Arms29.PlaceCount+s.slot]=arms29Played+60*Arms29.BoxMinutes;
                 Tell("Ammunition",2);
+                if(!Valley.Testing)Save();
                 return;
             }
         }

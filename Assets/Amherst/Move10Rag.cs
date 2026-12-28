@@ -196,6 +196,18 @@ namespace Amherst
                 }
             }
             walk12Striker=null;
+            if(coop16On&&!Coop29Safe(Coop16Me))for(int i=0;Coop29CarAt(i,out var box);i++){
+                if(box.seat<0||Mathf.Abs(box.speed)<.3f||(box.map-player).sqrMagnitude>64)continue;
+                if(!Move10Car(box.forward*box.speed,box.map,box.forward,box.size.z,box.size.x,box.at.y,dt,out bool knocked)||!knocked)continue;
+                // Charge this hit while the driver is known. Street13Damage
+                // must not count the same knock or stagger a second time.
+                street13SeenKnocks=m10Knocks;street13SeenStaggers=m10Staggers;
+                if(street13Health>0){
+                    Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60));
+                    Coop29Knockout(box.seat);
+                }
+                return true;
+            }
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||!s.active)continue;

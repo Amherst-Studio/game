@@ -343,11 +343,12 @@ namespace Amherst
                 if(dR&&!pad16DpadRWas)Pad16Press(Cmd.Interact);
                 // Somebody to talk to: a tap insults, holding draws the knife. Nobody there: a tap draws it.
                 if(dD&&!pad16DpadDWas){
-                    pad16DownWaits=game.TalkOffered22&&!game.Knife20Drawn&&!game.Guns27Out;pad16DownSince=Time.unscaledTime;
+                    pad16DownWaits=game.TalkOffered22&&!game.Arms29InHand;pad16DownSince=Time.unscaledTime;
                     if(!pad16DownWaits)Pad16Press(Cmd.Knife);
-                    else if(!game.Knife20Owned&&!game.Guns27Owned){pad16DownWaits=false;Pad16Press(Cmd.Insult);}
+                    else if(!game.Arms29Has){pad16DownWaits=false;Pad16Press(Cmd.Insult);}
                 }else if(pad16DownWaits&&dD&&Time.unscaledTime-pad16DownSince>=.4f){pad16DownWaits=false;Pad16Press(Cmd.Knife);}
                 else if(pad16DownWaits&&!dD){pad16DownWaits=false;Pad16Press(Cmd.Insult);}
+                if(dD&&!pad16DownWaits)pad16HeldCommands.Add(Cmd.Knife);      // held: the next of the same kind
                 if(dR)pad16HeldCommands.Add(Cmd.Interact);      // the second choices are "hold E"
                 if(rs)pad16HeldCommands.Add(Cmd.LookBack);
                 if(lsTap)Pad16Press(Cmd.JumpBrake);
@@ -451,6 +452,7 @@ namespace Amherst
         }
         internal bool PadTap(Key key)=>PadTap(Actions.Command(key));
         internal bool PadTap(Cmd cmd){Pad16Sample();return pad16Tap.Contains(cmd);}
+        internal bool PadHeld(Cmd cmd){Pad16Sample();return pad16HeldCommands.Contains(cmd);}
         internal bool PadHeld(Key key){Pad16Sample();return pad16HeldCommands.Contains(Actions.Command(key));}
 
         internal float MixGas(float keys){
@@ -677,6 +679,7 @@ namespace Amherst
         internal bool Pad16SirenNear=>street13Stars>0&&street13Searching;
         internal void Pad16Look(float yaw,float pitch){
             if(inspecting)return;
+            yaw*=Arms29LookScale;pitch*=Arms29LookScale;
             if(walking)heading+=yaw;else gaze+=yaw;
             this.pitch=Mathf.Clamp(this.pitch+pitch,hood?-.86f:-4f,4);
         }

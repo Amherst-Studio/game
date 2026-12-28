@@ -59,7 +59,7 @@ namespace Amherst
             if(!street13On||aboard14)return;
             var shade=new Color(.018f,.03f,.044f,.88f);
             float x=W-222,y=72;
-            bool weapon=street13Bat||Knife20Owned||Guns27Owned;
+            bool weapon=Arms29Any;
             Fill(x,y,196,weapon?92:76,shade);
             for(int i=0;i<5;i++){
                 Color c=new Color(.3f,.32f,.36f,.7f);
@@ -71,9 +71,12 @@ namespace Amherst
             float part=street13Health/Street13MaxHealth;
             Fill(x+66,y+62,122,8,Ink);
             Fill(x+66,y+62,122*part,8,street13Flash>0||part<.3f?new Color(.93f,.27f,.19f):Mint);
-            if(Guns27Hud(x,y+74)){}
-            else if(street13Bat)Text("BAT",x+10,y+74,60,14,10,Gold,bold);
-            else if(Knife20Owned)Text(Pad16.Text(!Guns27Owned?Knife20Drawn?"KNIFE   H SHEATH":"KNIFE   H DRAW":"KNIFE   H NEXT"),x+10,y+74,176,14,10,Knife20Drawn?Gold:Muted,bold);
+            Arms29Hud(x,y+74);
+            if(Coop16Now<coop29SignUntil){
+                float cx=W*.5f,cy=H*.5f;
+                for(int i=5;i<=9;i+=2)for(int a=-1;a<=1;a+=2)for(int b=-1;b<=1;b+=2)
+                    Fill(cx+a*i-1,cy+b*i-1,2,2,Gold);
+            }
             if(street13TickClock>0)Right(street13TickText,x-230,y+34,220,26,17,street13TickSum>0?Mint:new Color(.95f,.45f,.35f),bold);
             if(street13CarNear&&walking&&street13Outcome==0)Center(Pad16.Text("F   TAKE CAR"),W*.5f-90,H-92,180,26,15,Gold,bold);
             Heat21Hud(x,y);
