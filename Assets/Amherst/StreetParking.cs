@@ -146,6 +146,7 @@ namespace Amherst
                 length=Valley.CarLength[space.type],width=Valley.CarWidth[space.type]};
             var p=space.point+space.along*space.nudge+side*(space.half-space.gap-slot.width*.5f);
             slot.map=p;
+            if(DealerLot78.Reserved78(p))return false;
             if(made==null)return true;
             if(data.boltwood?.Opening(p,3)==true)return Parking17No(0);
             if(space.half*2-space.gap-slot.width<Parking17Plan.Free)return Parking17No(0);
@@ -220,6 +221,7 @@ namespace Amherst
             return false;
         }
         bool ParkedClear(Vector2 p,Vector2 forward,List<ParkedSlot> made){
+            if(DealerLot78.Reserved78(p))return false;
             if(data.boltwood?.Opening(p,3)==true)return false;
             var side=new Vector2(-forward.y,forward.x);
             // Asphalt under the whole body, off every building and bridge.
@@ -322,6 +324,7 @@ namespace Amherst
                 for(int i=0;i<parkedNear.Count;i++)if((parkedNear[i].map-player).sqrMagnitude<=reach)parkedNear[kept++]=parkedNear[i];
                 parkedNear.RemoveRange(kept,parkedNear.Count-kept);
             }
+            if(!coop16On&&rareLot78>=0&&(rareSlot78.map-player).sqrMagnitude<260*260)parkedNear.Add(rareSlot78);
             if(coop16On)foreach(var slot in street13Left)if((slot.map-player).sqrMagnitude<260*260)parkedNear.Add(slot);
             foreach(var s in parkedNear)if(!s.bus30)town.passing.Add(new Neighborhood.PassingCar{type=s.type,paint=s.paint,pose=s.pose,parked=true,flat=Knife20Flats(s.map,s.pose),lift=s.roll<=0?Upgrades20Parked(in s):0});
         }

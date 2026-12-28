@@ -219,9 +219,7 @@ namespace Amherst
                 var style=JsonUtility.FromJson<Appearance>(U4Save.Get(AppearanceKey));
                 if(style!=null){
                     ChooseTraveler(Mathf.Clamp(style.person,0,travelers.Length-1));
-                    SelectVehicle(!style.concept);
-                    enamel=Mathf.Clamp(style.finish,0,finishes.Length-1);
-                    Coat();
+                    LoadCar78(style);
                 }
             }
             sound=gameObject.AddComponent<Soundscape>();
@@ -256,6 +254,7 @@ namespace Amherst
                 if(testing)Application.quitting+=()=>{foreach(var c in warmed)Debug.Log($"AMHERST warmup {c.name} missed {(c.cacheMissCollection!=null?c.cacheMissCollection.totalGraphicsStateCount:0)}");};
             }
             yield return StartHooks();
+            MigrateGarage78(save!=null);
             if(!coop16ServerOn&&townAudio!=null){
                 long start75=Load13.Begin();
                 yield return townAudio.LoadCars75();
@@ -287,8 +286,8 @@ namespace Amherst
         readonly System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection> warmed=new System.Collections.Generic.List<UnityEngine.Rendering.GraphicsStateCollection>();
         const string AppearanceKey="amherst.appearance.v1";
         [Serializable] class Appearance {
-            public int person,finish;
-            public bool concept;
+            public int person,selection78,owned78;
+            public int[] paints78;
         }
         void Save(){
             if(!ready||coop16ServerOn||openingOn||active72)return;
@@ -298,12 +297,12 @@ namespace Amherst
             Switch30Save(save);
             U4Save.Set(SaveKey,JsonUtility.ToJson(save));
             U4Save.Set(AppearanceKey,JsonUtility.ToJson(new Appearance{
-                person=traveler,concept=!touring,finish=enamel
+                person=traveler,selection78=SavedModel78+1,owned78=owned78,paints78=selectedColors
             }));
             SaveHooks();
             U4Save.Flush();
         }
-        void OnDestroy(){Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
+        void OnDestroy(){DealerSiteDispose78();Dispose72();Intro30Dispose();Hud.Paint-=I4Paint;Hud.Paint-=Switch30Caption;EndTests();Actions.Stop();Coop16Dispose();Crash8Dispose();DisposeHooks();ReleaseLights();}
         void OnApplicationQuit(){Save();DriveSave();driveSaving.Wait(500);}
         void OnApplicationFocus(bool active){Intro30Focus(active);if(!active&&ready&&!testing&&!active72&&!openingOn){Save();if(page==0&&!cleanFrame)page=3;}}
         bool preparingPlace31;
@@ -492,10 +491,10 @@ namespace Amherst
         bool InParkedCar(Vector2 p){
             var v=p-parked;
             var forward=Direction(parkedHeading);
-            float along=Vector2.Dot(v,forward)-(touring?.17f:.075f);
+            float along=Vector2.Dot(v,forward)-OwnOffset78;
             float across=v.x*forward.y-v.y*forward.x;
-            float x=Mathf.Max(0,Mathf.Abs(across)-(touring?.988f:1.015f));
-            float z=Mathf.Max(0,Mathf.Abs(along)-(touring?2.23f:2.11f));
+            float x=Mathf.Max(0,Mathf.Abs(across)-OwnWidth78*.5f);
+            float z=Mathf.Max(0,Mathf.Abs(along)-OwnLength78*.5f);
             return x*x+z*z<.28f*.28f;
         }
         bool GroveLedge(Vector2 next){
@@ -712,6 +711,7 @@ namespace Amherst
             float elapsed=lastUpdate>0&&!fixedCapture
                 ?Mathf.Max(0,(float)(updateStart-lastUpdate)):Time.unscaledDeltaTime;
             if(!ready||preparingPlace31)return;
+            DealerSiteTick78();
             if(coop16ServerOn){Coop16ServerUpdate(elapsed);return;}
             if(paceDisplay)PaceDisplay(updateStart);
             if(!TimingActive)trackingInterval=false;
@@ -721,6 +721,7 @@ namespace Amherst
             float dt=Mathf.Min(.066f,fixedCapture?Time.deltaTime:Pace19Even(elapsed)*Time.timeScale);ride19Dt=dt;
             BeginHooks(dt,elapsed);
             Coop16Pre(dt);
+            DealerTick78(dt);
             Switch30ResumeTick(dt);
             Switch30Input();
             Switch30Advance(elapsed);
@@ -738,7 +739,7 @@ namespace Amherst
                 if(town.Queued>0)town.Stream(player);
                 if(!Coop16Runs){LateHooks(0);town.Draw(lens);return;}
             }
-            if(!coop16Typed&&I1Tap(Cmd.Pause)){
+            if(!coop16Typed&&closedFrame78!=Time.frameCount&&!DealerUp78&&I1Tap(Cmd.Pause)){
                 if(inspecting)inspecting=false;
                 else if(page==0)page=3;
                 else if(Pad16.On&&Pad16.Host.PadTap(Cmd.Pause)){page=0;Lower14();}
@@ -755,7 +756,7 @@ namespace Amherst
                 GarageControls();BoltwoodLift();
                 Board18Tick(dt);BailTick70(dt);
                 Bike29Update(dt);
-                if(!Bike29Claim&&I1Tap(Cmd.EnterExit)&&!Board18Busy){Board18Ask();ToggleCar(true);}
+                if(!Bike29Claim&&I1Tap(Cmd.EnterExit)&&!Board18Busy&&!DealerLock78()){Board18Ask();ToggleCar(true);}
                 if(walking&&I1Tap(Cmd.Crossing))CallWalk();
                 if(I1Tap(Cmd.Home)&&!walking&&Near(0,65)){
                     ParkPhysics();speed=0;cruise=hood=false;
@@ -827,11 +828,12 @@ namespace Amherst
             if(!GameOwnsInput)P1MenuInput(play);
             else p1MenuBrake=0;
             if(play){
-                Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);Move10After(dt);Board18Camera();Bike29Draw();
+                Track();UpdateTraffic();long k13=Load13.Begin();TickHooks(dt);Swim21Tick(dt);Load13.End(Load13.Tick,k13);P1Draw(dt);Street13OtherSubmit(dt);SubmitOwn78(dt);Move10After(dt);Board18Camera();Bike29Draw();
                 if(Time.time>nextSave&&!Switch30Flying){Save();nextSave=Time.time+12;}
             }
             Switch30Neighbors(dt);
             Switch30Camera();
+            DealerCamera78();
             if(active72){long gate72=Load13.Begin();Frame72();Load13.End(Load13.Arrival72,gate72);}
             coop16Menu=false;
             Window16Watch();

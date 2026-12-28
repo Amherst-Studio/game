@@ -11,7 +11,7 @@ namespace Amherst
         internal bool Shops15PhoneUp=>up14;
         internal bool Shops15Aboard=>aboard14;
         internal bool Shops15Walking=>walking;
-        internal bool Shops15Touring=>touring;
+        internal int ShopRow78=>OwnRow78;
         internal bool Shops15Clean=>cleanFrame;
         internal bool Shops15Inspecting=>inspecting;
         internal bool Shops15PhoneOver=>Over14();
@@ -38,6 +38,7 @@ namespace Amherst
         internal void Shops15Tell(string message)=>Tell(message);
         internal Material Shops15BodyPaint()
         {
+            if(FleetOwn78)return null;
             if(touring)return coachwork.TryGetValue(14,out var coupe)?coupe:null;
             return finish.TryGetValue(11,out var gt)?gt:null;
         }
@@ -230,6 +231,7 @@ namespace Amherst
             Shops15EnsureLooks(Shops15TravelerCount());
             shops15Wallet=shops15Game.StreetWallet;
             Shops15Load();
+            ReadCoat78();
             shops15Wallet.Changed+=Shops15BalanceChanged;
             Shops15BalanceChanged(0,null);
             shops15Who=shops15Game.Shops15Traveler;
@@ -257,6 +259,10 @@ namespace Amherst
                 shops15Who=shops15Game.Shops15Traveler;
                 if(shops15Styled)Shops15ApplyLook(shops15Who);
             }
+            if(coatSlot78!=shops15Game.GarageSlot78){
+                ReadCoat78();
+                if(shops15Painted)Shops15ApplyCar();
+            }
             if(shops15Painted)Shops15KeepPaint();
             if(shops15Open)return;
             if(!Shops15CanHint()||Valley.Testing&&!shops15Probe&&!Pad16.Testing){shops15Near=-1;return;}
@@ -276,10 +282,14 @@ namespace Amherst
             paint=h.shops15Painted?(h.shops15Paint+1)|(h.shops15Finish<<8)|(h.shops15Glass<<16)|(h.shops15Wheel<<24):0;
             return true;
         }
-        internal static bool Pad16MenuUp=>shops15Live!=null&&shops15Live.shops15Open;
-        internal static void Pad16CloseMenu(){if(shops15Live!=null)shops15Live.Shops15Close();}
+        internal static bool Pad16MenuUp=>shops15Live!=null&&(shops15Live.shops15Open||shops15Live.shops15Game!=null&&shops15Live.shops15Game.DealerUp78);
+        internal static void Pad16CloseMenu(){
+            if(shops15Live==null)return;
+            if(shops15Live.shops15Game!=null&&shops15Live.shops15Game.DealerUp78)shops15Live.shops15Game.CloseDealer78();
+            else shops15Live.Shops15Close();
+        }
 
-        bool Shops15CanHint()=>!shops15Open&&shops15Game!=null&&shops15Game.Shops15Page==0&&!shops15Game.Shops15Clean
+        bool Shops15CanHint()=>!shops15Open&&shops15Game!=null&&shops15Game.GarageSlot78>=0&&shops15Game.Shops15Page==0&&!shops15Game.Shops15Clean
             &&!shops15Game.Shops15PhoneUp&&!shops15Game.Shops15Aboard&&!shops15Game.Shops15Inspecting&&!shops15Game.Shops15PhoneOver
             &&!(shops15Game.Shops15Walking&&shops15Game.Shops15MissionWantsE);
         bool Shops15HintOn()=>Shops15CanHint()&&shops15Near>=0;
@@ -457,6 +467,27 @@ namespace Amherst
             return true;
         }
 
+        int coatSlot78=-1;
+        void ReadCoat78(){
+            coatSlot78=shops15Game.GarageSlot78;
+            shops15Painted=false;shops15Game.spray78=0;
+            shops15Paint=shops15Glass=shops15Wheel=0;shops15Finish=1;
+            if(coatSlot78<0)return;
+            foreach(var car in shops15Game.Upgrades20Cars)if(car.own==coatSlot78&&car.coat78!=0){
+                shops15Game.spray78=Mathf.Clamp(car.coat78&255,1,Shops15Places.Paints);
+                shops15Paint=shops15Game.spray78-1;
+                shops15Finish=(car.coat78>>8)&3;shops15Glass=(car.coat78>>16)&3;
+                shops15Wheel=((car.coat78>>24)&255)%Shops15Places.Cloth.Length;
+                shops15Painted=true;
+                return;
+            }
+        }
+        void SaveCoat78(){
+            if(coatSlot78<0)return;
+            shops15Game.spray78=shops15Paint+1;
+            shops15Game.Upgrades20Own(coatSlot78).coat78=shops15Game.spray78|(shops15Finish<<8)|(shops15Glass<<16)|(shops15Wheel<<24);
+            shops15Game.Upgrades20Save();
+        }
         void Shops15Load()
         {
             if(Homecoming.U4Save.Get(Shops15Key)==null)return;

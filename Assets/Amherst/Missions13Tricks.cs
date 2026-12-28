@@ -239,7 +239,7 @@ namespace Amherst
         // Where the player's vehicle is, and which fleet shape it has.
         int Missions13Shape13=>Mathf.Max(0,Missions13Kind);
         // The fleet's kind of the vehicle the player is in, or -1 for the own coupe.
-        int Missions13Kind=>missions13LoanActor>=0?missions13LoanShape:street13Other?street13Type:-1;
+        int Missions13Kind=>missions13LoanActor>=0?missions13LoanShape:street13Other?street13Type:FleetOwn78?OwnShape78:-1;
         // Where one can sit, stand or lie on it: height and place along the car of the roof, the
         // hood and the back (bed, boot lid or rear roof), measured from the fleet's meshes.
         struct Missions13Top { public float roof,roofZ,hood,hoodZ,back,backZ; }

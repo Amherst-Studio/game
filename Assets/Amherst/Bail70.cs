@@ -25,8 +25,8 @@ namespace Amherst
         static float BailDamage70(float kmh)=>kmh<=50?20*Mathf.InverseLerp(15,50,kmh):
             Mathf.Lerp(20,Street13MaxHealth,Mathf.InverseLerp(50,130,kmh));
 
-        bool BailFleet70=>street13Other||missions13LoanActor>=0;
-        Cars18Body BailBody70=>street13Other?Body18:Cars18.Body(missions13LoanShape);
+        bool BailFleet70=>street13Other||missions13LoanActor>=0||FleetOwn78;
+        Cars18Body BailBody70=>street13Other||missions13LoanActor<0?Body18:Cars18.Body(missions13LoanShape);
         static int BailPanel70(Cars18Body body){
             if(body!=null)for(int i=0;i<body.pieces.Length;i++)if(body.pieces[i].part=="door_fl")return i;
             return -1;
@@ -49,7 +49,7 @@ namespace Amherst
             float t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.055f,.18f,bailTime70));
             float width=BailFleet70?BailBody70?.width??1:1;
             var seat=rig.pelvis.position;
-            var edge=car.TransformPoint(new Vector3(-width-.49f,.72f,street13Other?Body18.Stand.z:0));
+            var edge=car.TransformPoint(new Vector3(-width-.49f,.72f,BailFleet70?BailBody70.Stand.z:0));
             rig.body.RotateAround(seat,car.up,-59*t);
             rig.body.RotateAround(seat,car.forward,23*t);
             rig.body.position+=t*(edge-seat);

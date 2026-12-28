@@ -151,7 +151,7 @@ namespace Amherst
                 if(!Free(p,3)||!Free(p+across*2.3f,1)||!Free(p-across*2.3f,.6f))continue;
                 if(Mathf.Abs(data.Height(p+across*2)-data.Height(p-across*2))>.7f)continue;
                 float a=WorldData.Heading(across);
-                cars.Add(new Car{map=p,pose=Matrix4x4.TRS(World(p,.012f),data.Orientation(p,a),Vector3.one),type=(s.index+parked*2)%6,paint=(s.index*3+parked*5)%12});
+                cars.Add(new Car{map=p,pose=Matrix4x4.TRS(World(p,.012f),data.Orientation(p,a),Vector3.one),type=Cars18.Ordinary78((s.index+parked*2)%6),paint=(s.index*3+parked*5)%12});
                 Solid(p,across,1,2.43f);clear.Add(new Vector3(p.x,p.y,3.2f));
                 parked++;
             }

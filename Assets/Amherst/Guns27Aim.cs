@@ -177,6 +177,11 @@ namespace Amherst
                 return Guns27Box(from,dir,new Vector3(map.x,y,-map.y),forward,length,width,least,ref nearest);
             }
             Guns27Hit Vehicle(Wreck31Car target,bool flat=false)=>new Guns27Hit{kind=3,flatable=flat,wreck31Car=target};
+            if((eye-DealerLot78.Center78).sqrMagnitude<(range+15)*(range+15)&&town.DealerFound78)
+                for(int i=0;i<(DealerOpen78?3:2);i++){
+                    var display=DisplayTarget78(i);
+                    if(Car(display.Map,display.Way,display.length,display.width,display.at.y))found=Vehicle(display);
+                }
             for(int i=0;i<traffic.Count;i++){
                 var c=traffic[i];
                 if((!standing||Mathf.Abs(c.speed)<.5f)&&Car(c.lane,c.forward,BodyLength(c),BodyWidth(c),data.Height(c.lane)))found=Vehicle(Wreck31Lane(c));

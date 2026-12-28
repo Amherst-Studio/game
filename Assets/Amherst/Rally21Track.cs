@@ -210,7 +210,7 @@ namespace Amherst
                 float a=WorldData.Heading(Circuit23.GateIn);
                 block.tile.houses.Add(new WorldData.Footprint{low=true,rally=true,center=p,half=new Vector2(1,2.43f),cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=System.Array.Empty<Vector2>()});
                 block.fixedCars??=new List<(int,Matrix4x4,int)>(4);
-                block.fixedCars.Add((k==0?1:4,Matrix4x4.TRS(Data.World(p,.012f),Data.Orientation(p,a),Vector3.one),k==0?3:8));
+                block.fixedCars.Add((k==0?Cars18.Wagon:Cars18.Sedan,Matrix4x4.TRS(Data.World(p,.012f),Data.Orientation(p,a),Vector3.one),k==0?3:8));
             }
             if(Rally21.In(cell)==null)return;
             // Saplings and shrubs go like the trunks; trees beside the lane are not moved.

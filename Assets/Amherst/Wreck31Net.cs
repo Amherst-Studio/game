@@ -43,19 +43,19 @@ namespace Amherst
         }
         void Wreck31ReleaseSeat(int seat){
             wreck31Brought[seat]=false;
-            Wreck31Reuse(Wreck31Own(seat,true));Wreck31Reuse(Wreck31Own(seat,false));
+            for(int i=0;i<damageKeys78.Length;i++)Wreck31Reuse(DamageKey78(seat,i));
         }
         void Wreck31Joined(int seat){
             wreck31After[seat]=0;
             foreach(var item in wreck31Live)
-                if(!item.stored||item.car.key==Wreck31Own(seat,true)||item.car.key==Wreck31Own(seat,false))
+                if(!item.stored||item.car.key==Wreck31Own(seat,true)||item.car.key==Wreck31Own(seat,false)||item.car.key==DamageKey78(seat,2)||item.car.key==DamageKey78(seat,3))
                     Wreck31Send(item,false,seat);
         }
         int wreck31GuestSeat;
         void Wreck31BeginGuest(){
             wreck31GuestSeat=Coop16Me; // Net16 clears MyId before the disconnect callback.
             var w=Coop16Begin16(C31Damage);w.Byte(Wreck31Bring);
-            for(int i=0;i<2;i++)Wreck31Write(w,Wreck31At(Wreck31Own(0,i==0))??new Damage31());
+            for(int i=0;i<damageKeys78.Length;i++)Wreck31Write(w,Wreck31At(DamageKey78(0,i))??new Damage31());
             // Kept cars return at their latest positions with the state saved by the garage.
             foreach(var c in Upgrades20Cars)if(c.own<0)
                 Wreck31Forget(c==upgrades20Taken?Wreck31Taken(0):Wreck31Park(new Vector2(c.x,c.y)));
@@ -97,8 +97,8 @@ namespace Amherst
             if(!driving)Wreck31Send(r);
         }
         void Wreck31EndGuest(int seat){
-            var coupe=Wreck31At(Wreck31Own(seat,true));
-            var gt=Wreck31At(Wreck31Own(seat,false));
+            var records78=new Damage31[damageKeys78.Length];
+            for(int i=0;i<records78.Length;i++)records78[i]=Wreck31At(DamageKey78(seat,i));
             foreach(var item in wreck31Live)if(item.solid)Destroy(item.solid.gameObject);
             wreck31.Clear();wreck31Live.Clear();
             foreach(var r in wreck31Private){wreck31[r.car.key]=r;wreck31Live.Add(r);}
@@ -110,10 +110,10 @@ namespace Amherst
                     if(!string.IsNullOrEmpty(c.wreck))Wreck31Get(Wreck31Here()).damage=Damage31.Load(c.wreck);
                 }else Wreck31RestoreKept(c);
             }
-            for(int i=0;i<2;i++){
-                long id=Wreck31Own(0,i==0);
+            for(int i=0;i<records78.Length;i++){
+                long id=DamageKey78(0,i);
                 Wreck31Forget(id);
-                var d=i==0?coupe:gt;
+                var d=records78[i];
                 if(d!=null)Wreck31Get(new Wreck31Car(id,default,Quaternion.identity)).damage=d;
             }
         }
@@ -158,15 +158,16 @@ namespace Amherst
             var g=coop16Guests[from];
             if(op==Wreck31Garage){Wreck31HearGarage(from,reader);return;}
             if(op==Wreck31Bring&&!wreck31Brought[from]){
-                var coupe=Wreck31Read(reader);var gt=Wreck31Read(reader);
+                var records78=new Damage31[damageKeys78.Length];
+                for(int i=0;i<records78.Length;i++)records78[i]=Wreck31Read(reader);
                 if(!reader.Ok||reader.Left!=0)return;
                 wreck31Brought[from]=true;
-                for(int i=0;i<2;i++){
-                    var saved=i==0?coupe:gt;
+                for(int i=0;i<records78.Length;i++){
+                    var saved=records78[i];
                     saved.Cool();
-                    long key=Wreck31Own(from,i==0);
+                    long key=DamageKey78(from,i);
                     if(saved.Empty||wreck31.ContainsKey(key))continue;
-                    // Storage has no world pose. The driver gets both saves, others see only deployed cars.
+                    // Storage has no world pose. The driver gets all saves, others see only deployed cars.
                     var own=Wreck31Get(new Wreck31Car(key,default,Quaternion.identity));
                     own.damage=saved;own.stored=true;Wreck31Send(own,false,from);
                 }

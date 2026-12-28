@@ -44,6 +44,7 @@ namespace Amherst
             if(street13Star)Destroy(street13Star);
         }
         void Street13CashChanged(int moved,string why){
+            Earned78(moved,why);
             street13CashText="$"+StreetCash;
             if(moved!=0)Street13Ticker(moved,why);
         }

@@ -73,7 +73,7 @@ namespace Amherst
             if(BoltwoodBelow!=boltwoodParked&&!BoltwoodApproach.AcrossMouth(boltwoodPose.Surface,pose.Surface))return;
             var nose=Direction(parkedHeading);
             var own=MissionBus56?Move10Car(parked,nose,Valley.CarWidth[DrivenShape56],Valley.CarLength[DrivenShape56]):
-                Move10Car(parked+nose*(touring?.17f:.075f),nose,touring?1.98f:2.03f,touring?4.46f:4.22f);
+                Move10Car(parked+nose*OwnOffset78,nose,OwnWidth78,OwnLength78);
             if(onSite){own.y0=pose.Height-.2f;own.y1=pose.Height+1.5f;}
             m10Near[m10Count++]=own;
         }

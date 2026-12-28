@@ -141,7 +141,7 @@ namespace Amherst
             crash8Watch_.Restart();
             var back=Quaternion.Inverse(chassis.rotation);
             Crash8DentOther(point,normal,dv);
-            if(dv>=2.5f&&!street13Other&&!missions13Lent){
+            if(dv>=2.5f&&!FleetOwn78&&!street13Other&&!missions13Lent){
                 int which=touring?1:0;
                 Crash8Prepare(which);
                 var local=back*(point-chassis.position);
@@ -155,7 +155,7 @@ namespace Amherst
         }
         // Metal dragged along something: paint comes off, no dent. Called by the spark pass.
         void Crash8Scar(Vector3 point,Vector3 slide){
-            if(street13Other||missions13Lent||crash8Bodies[touring?1:0]==null)return;
+            if(FleetOwn78||street13Other||missions13Lent||crash8Bodies[touring?1:0]==null)return;
             var back=Quaternion.Inverse(chassis.rotation);
             crash8Scraping=new Crash8Blow{which=touring?1:0,centre=back*(point-chassis.position),slide=back*slide*.03f,scrape=true};
             crash8ScrapeQueued=true;

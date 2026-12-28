@@ -549,7 +549,9 @@ namespace Amherst {
             }
             foreach(int i in list){
                 var b=set.buildings[i];
-                if(b.cell!=tile.cell||b.left)continue;
+                if(b.cell!=tile.cell)continue;
+                if(b==set.dealer78){DealerLot78.Walls78(tile);continue;}
+                if(b.left)continue;
                 // Keep the surveyed roof outline for replacement and seating above.
                 if(b.solids!=null){tile.houses.AddRange(b.solids);continue;}
                 tile.houses.Add(new WorldData.Footprint{center=(b.lo+b.hi)*.5f,half=(b.hi-b.lo)*.5f,cos=1,sin=0,poly=b.ring});
@@ -1049,6 +1051,7 @@ namespace Amherst {
                             farAt=d.ReadUInt32(),farPacked=d.ReadUInt32(),farRaw=d.ReadUInt32()});
                     }
                     if(d.BaseStream.Position<d.BaseStream.Length)ReadSolids(d);
+                    LocateDealer78();
                 }
             }
             kits=ReadKit(Path.Combine(Path.GetDirectoryName(file),"fabrickit.bin"));

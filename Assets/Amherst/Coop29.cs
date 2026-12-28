@@ -285,7 +285,8 @@ namespace Amherst
             if(g==null)return chassis.GetComponent<BoxCollider>().size;
             if(Bike29Peer(g))return new Vector3(.65f,1,1.8f);
             if(g.pose.pose==Lake27BoatPose)return new Vector3(1.45f,1,4.2f);
-            if(street13Other)return new Vector3(Valley.CarWidth[g.type],.76f,Valley.CarLength[g.type]);
+            int shape78=street13Other?g.type:g.shape78;
+            if(shape78>=0)return new Vector3(Valley.CarWidth[shape78],.76f,Valley.CarLength[shape78]);
             return touring?new Vector3(1.93f,.74f,4.32f):new Vector3(1.98f,.74f,4.09f);
         }
         readonly double[] coop29Grace=new double[Net16Session.MaxPeers];
