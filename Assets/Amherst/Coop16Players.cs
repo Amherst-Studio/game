@@ -73,6 +73,7 @@ namespace Amherst
             public CastRig rig;public int rigPerson=-1;
             public Bike29Model Bike29Cycle;
             public float Bike29Spin;
+            public Swim30Peer swim30;
             public int Bike29PoseFailures;
             public bool Bike29Rang;
             public Transform shell,bike;public bool shellCoupe;public int shellFinish=-1;public Material coat;
@@ -361,6 +362,7 @@ namespace Amherst
                 if(running<1)rig.walk.Apply(g.stride,(drive-running)/(1-running));
                 rig.run.Apply(g.stride,running);
             }
+            if(Swim30PeerPose(g.swim30??=new Swim30Peer(),rig,g.map,at,facing,(g.flags&F16Down)==0,dt))return;
             if((g.flags&F16Knife)!=0&&(g.flags&F16Down)==0){
                 bool slash=(g.flags&F16Slash)!=0;
                 if(slash){g.slashClock=Mathf.Min(Knife20SlashTime,g.slashClock+dt);Knife20PoseSlash(rig,g.slashClock/Knife20SlashTime);}
