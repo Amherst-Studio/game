@@ -39,13 +39,17 @@ namespace Amherst.Activities {
             for(int i=start;i<end;i++)sum=unchecked((sum^data[i])*16777619);
             return sum;
         }
+        static void WriteFlags47(Net16Writer output,bool[] flags){
+            for(int i=0;i<flags.Length;i+=8){
+                int bits=0;
+                for(int k=0;k<8&&i+k<flags.Length;k++)if(flags[i+k])bits|=1<<k;
+                output.Byte(bits);
+            }
+        }
         void Heist29WriteState(Net16Writer w){
             w.Byte((int)State);
-            for(int i=0;i<Open.Length;i+=8){
-                int bits=0;
-                for(int k=0;k<8&&i+k<Open.Length;k++)if(Open[i+k])bits|=1<<k;
-                w.Byte(bits);
-            }
+            WriteFlags47(w,Open);
+            WriteFlags47(w,Offered);
             for(int i=0;i<Times.Length;i++){
                 w.Byte(Math.Min(255,Times[i]));
                 w.Byte(Stars[i]|(Book.Activities[i].Plan>=0&&When[i]<0?128:0));
@@ -75,9 +79,10 @@ namespace Amherst.Activities {
         bool Heist29AcceptState(Net16Reader r,int start){
             int end=r.At;uint sum=r.U32();
             if(!r.Ok||sum!=Heist29Sum(r.Data,start,end))return false;
-            int bits=start+1,at=bits+(Times.Length+7)/8;
+            int bits=start+1,calls=bits+(Times.Length+7)/8,at=calls+(Times.Length+7)/8;
             for(int i=0;i<Times.Length;i++){
                 Open[i]=(r.Data[bits+i/8]&(1<<(i%8)))!=0;
+                Offered[i]=(r.Data[calls+i/8]&(1<<(i%8)))!=0;
                 Times[i]=r.Data[at++];int stars=r.Data[at++];
                 Stars[i]=stars&127;
                 if(Book.Activities[i].Plan>=0)When[i]=(stars&128)!=0?-1:0;
@@ -86,17 +91,19 @@ namespace Amherst.Activities {
         }
 
         /// <summary>False for a packet that does not fit this book.</summary>
-        public bool Coop16Read(Net16Reader r){
+        public bool Coop16Read(Net16Reader r,int maxPhase=-1,int seats=0){
+            // Check the actor records and opening trailer before publishing any state.
+            bool Fits(int actors)=>maxPhase<0||r.Left==4+12*actors+2&&r.Data[r.End-2]<=maxPhase&&r.Data[r.End-1]<seats;
             int start=r.At,state=r.Byte();
             if(!r.Ok||state>(int)State.Stopped)return false;
-            int n=Times.Length,bytes=(n+7)/8;
+            int n=Times.Length,bytes=2*((n+7)/8);
             if(r.Left<bytes+2*n+4)return false;
             r.At+=bytes;
             for(int i=0;i<n;i++){
                 r.Byte();int stars=r.Byte();
                 if((stars&127)>3||stars>=128&&Book.Activities[i].Plan<0)return false;
             }
-            if(state==(int)State.Idle){if(!Heist29AcceptState(r,start))return false;Coop16Idle();return true;}
+            if(state==(int)State.Idle){if(!Fits(0)||!Heist29AcceptState(r,start))return false;Coop16Idle();return true;}
             int index=r.Byte(),step=r.Byte();
             if(!r.Ok||index>=Book.Activities.Length||step>=Book.Activities[index].Steps.Length)return false;
             var a=Book.Activities[index];
@@ -127,7 +134,7 @@ namespace Amherst.Activities {
                 heist29Cast[k]=new Told{Order=(Order)order,Place=-1,Way=-1,Pace=1};
             }
             // Publish only after the entire packet has passed validation.
-            if(!Heist29AcceptState(r,start))return false;
+            if(!Fits(cast)||!Heist29AcceptState(r,start))return false;
             if(fresh){Array.Copy(heist29Picks,picked,picked.Length);Now=a;Words(a);}
             State=(State)state;StepIndex=step;
             look=(byte)looking;posted=posts;hush=quietLeft==255?-1:quietLeft;
