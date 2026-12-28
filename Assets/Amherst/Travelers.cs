@@ -32,6 +32,8 @@ namespace Amherst {
             public readonly Transform upper,lower,wrist,thigh,knee,ankle,toe,lid,bottom,eye;
             public readonly Transform[,] digits=new Transform[5,3];
             public readonly float heelHeight,toeHeight;
+            // Distal joints have no child. Keep the last measured direction in bind space.
+            internal readonly Vector3[] distal77=new Vector3[5];
             public readonly int sign;
             public readonly Quaternion restFoot;
             public bool planted;
@@ -56,6 +58,8 @@ namespace Amherst {
                 thigh=Find("Thigh");knee=Find("Calf");ankle=Find("Foot");toe=Find("Toe0");
                 for(int i=0;i<5;i++)for(int j=0;j<3;j++)
                     digits[i,j]=Find("Finger"+i+(j==0?"":j.ToString()));
+                for(int i=0;i<5;i++)
+                    distal77[i]=digits[i,2].InverseTransformDirection((digits[i,2].position-digits[i,1].position).normalized);
                 lookup.TryGetValue(side+"EyeBlinkTop",out lid);
                 lookup.TryGetValue(side+"EyeBlinkBottom",out bottom);
                 lookup.TryGetValue(side+"Eye",out eye);

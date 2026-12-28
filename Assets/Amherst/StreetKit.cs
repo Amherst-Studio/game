@@ -97,7 +97,9 @@ namespace Amherst
             Make(Item.Shoulder);
             // Tote or shopping bag: anchored at the hand.
             Box(new Vector3(0,-.27f,0),new Vector3(.09f,.27f,.26f),.3f);
-            foreach(int s in new[]{-1,1})Box(new Vector3(0,-.085f,s*.055f),new Vector3(.012f,.12f,.016f),.4f);
+            foreach(int s in new[]{-1,1})Box(new Vector3(0,-.07f,s*.055f),new Vector3(.012f,.15f,.016f),.4f);
+            // Join the two straps so there is a handle through the fist.
+            Box(Vector3.zero,new Vector3(.014f,.014f,.12f),.55f);
             Make(Item.Tote);
             // Knitted hat: anchored at the head joint (top of the neck).
             Ball(new Vector3(0,.125f,.012f),new Vector3(.098f,.10f,.116f),14,5,0,1);

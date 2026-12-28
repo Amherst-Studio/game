@@ -490,7 +490,7 @@ namespace Amherst
         }
         void Street13Dismiss(Street13Officer o){
             if(!o.on||o.guns27Dead&&!guns27Bury)return;      // a body stays (Guns27.cs)
-            o.guns27Hurt=o.guns27Cool=0;o.guns27Dead=o.guns27Drawn=o.guns27Warned=false;
+            o.draw77=o.guns27Hurt=o.guns27Cool=0;o.guns27Dead=o.guns27Drawn=o.guns27Warned=false;
             if(memory22!=null)TalkForget22(FolkCapacity+System.Array.IndexOf(street13Officers,o));
             if(o.rag!=null){Rag10End(o.rag);o.rag=null;}
             o.rig?.steps48.Clear48();
