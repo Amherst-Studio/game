@@ -119,7 +119,7 @@ namespace Amherst {
                 mask=Map((profile??name)+"_mask");
             }
             internal Material Make(Color32 paint,float period,bool brick){
-                var m=Valley.NewMaterial("FabricBrick");
+                var m=Valley.NewMaterial("FabricBrickLook");
                 // The packed UV already divides metres by the slot period.
                 var scale=Vector2.one*(period/metres);
                 m.SetTexture("_BaseMap",gain);m.SetTextureScale("_BaseMap",scale);

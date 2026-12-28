@@ -59,23 +59,20 @@ namespace Amherst
         // ---------------------------------------------------------------- loading
         internal static void Begin(Transform town,WorldData data,Lots10 lots){
             try{
-                var ink=Resources.Load<Material>("Marks18/Marks18");
+                var ink=Resources.Load<Material>("Marks18/Marks18Look");
                 var path=Path.Combine(Application.streamingAssetsPath,"Amherst","marks18.bin");
-                if(!ink){Debug.LogError("AMHERST marks18 missing decal material Marks18/Marks18");return;}
+                if(!ink){Debug.LogError("AMHERST marks18 missing decal material Marks18/Marks18Look");return;}
                 if(!ink.shader||!ink.shader.isSupported){Debug.LogError("AMHERST marks18 needs a supported decal shader");return;}
                 if(!File.Exists(path)){Debug.LogError("AMHERST marks18 missing marks18.bin");return;}
-                // A build once carried this material without its picture, and every mark became a solid white shape.
-                var sheet=Resources.Load<Texture2D>("Marks18/Marks18");
-                if(!sheet){Debug.LogError("AMHERST marks18 missing the picture Marks18/Marks18");return;}
-                bool bare=ink.GetTexture("_BaseMap")==null;
-                if(bare)Debug.LogWarning("AMHERST marks18: the material came without its picture, it is put back");
+                // Without the picture every mark is a solid white shape.
+                if(!ink.GetTexture("_BaseMap")){Debug.LogError("AMHERST marks18 material without its picture");return;}
                 if(!Feature()){Debug.LogError("AMHERST marks18 needs an active URP Decal Renderer Feature");return;}
                 var go=new GameObject("Marks on the ground");go.transform.SetParent(town,false);
                 var marks=go.AddComponent<Marks18>();marks.data=data;
                 int own=marks.Read(File.ReadAllBytes(path)),ours=lots==null?0:marks.Adopt(lots);
                 for(int i=0;i<Layers;i++){
                     marks.inks[i]=new Material(ink){name="Marks "+i,enableInstancing=true};
-                    marks.inks[i].SetFloat("_DrawOrder",i);marks.inks[i].SetTexture("_BaseMap",sheet);
+                    marks.inks[i].SetFloat("_DrawOrder",i);
                 }
                 // An invisible one that is always drawn: the shader is made ready while the town loads and not at the
                 // first skid mark. All layers have the same shader and state.
