@@ -88,7 +88,7 @@ namespace Amherst
             clearDay=true;weather=0;rain=0;LightingPreset();Valley.RequestHour(14,true);
 
             // ---- the road from the old edge of the map, driven by the game's own guided ride
-            var start=new Vector2(8474.6f,-8290);
+            var start=new Vector2(8481.9f,-8290);
             if(!Valley.Has("-lake27Short"))yield return Lake27Drive(start);
             yield return Lake27Cells(new Vector2(8300,-9400),"on the way");
             yield return Lake27Cells(lake.Berth.at,"at the berth");

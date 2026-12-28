@@ -191,6 +191,20 @@ namespace Amherst {
                 }
             }
         }
+        // A field track isn't a road in Nearest. Leave room beyond its edge
+        // for the trunk, even on the next tile or at a bend in the track.
+        internal bool TrackRoot(WorldData.Tile tile,Vector2 p){
+            const float limit=TrailHalf+.7f;
+            if(tile.loose==null||!trails.TryGetValue(tile.cell,out var nearby))return false;
+            foreach(var (a,b) in nearby){
+                var ab=b-a;
+                float length=ab.sqrMagnitude;
+                if(length<.001f)continue;
+                var d=p-a;
+                if((d-ab*Mathf.Clamp01(Vector2.Dot(d,ab)/length)).sqrMagnitude<=limit*limit)return true;
+            }
+            return false;
+        }
         internal static bool IsLoose(WorldData.Tile tile,Vector2 local,float margin=0){
             if(tile?.loose==null)return false;
             int i=Mathf.RoundToInt(local.x*2),j=Mathf.RoundToInt(local.y*2);

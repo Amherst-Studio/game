@@ -8,6 +8,38 @@ using Level = Amherst.BoltwoodSupport.Level;
 using SitePose = Amherst.BoltwoodSupport.Pose;
 
 namespace Amherst {
+    // The retaining walls start north of the ramp. Test the segment, since
+    // both endpoints of a long step can be clear of the same wall.
+    internal static class BoltwoodApproach {
+        // The apron and ramp meet at grade. A parked car can straddle their
+        // seam, unlike a car on the lower floor directly below the plaza.
+        internal static bool AcrossMouth(BoltwoodSupport.Level a,BoltwoodSupport.Level b)=>
+            (a==BoltwoodSupport.Level.Upper&&b==BoltwoodSupport.Level.Ramp)||
+            (b==BoltwoodSupport.Level.Upper&&a==BoltwoodSupport.Level.Ramp);
+
+        static bool Finite(float v)=>!float.IsNaN(v)&&!float.IsInfinity(v);
+        internal static bool Clear(float x0,float s0,float x1,float s1,bool outside,
+                                   float left,float right,float north,float toe){
+            if(!Finite(x0)||!Finite(s0)||!Finite(x1)||!Finite(s1))return false;
+            if(s0<north&&s1<north||s0>=toe&&s1>=toe||
+               x0<left&&x1<left||x0>right&&x1>right)return true;
+
+            // Clip the step to the length of the walls. A straight segment
+            // cannot cross either wall if both clipped ends are on one side.
+            double East(float x,float s){
+                if(s>=north&&s<=toe)return x;
+                double line=s<north?north:toe;
+                return x0+((double)x1-x0)*(line-s0)/((double)s1-s0);
+            }
+            double a=East(x0,s0),b=East(x1,s1);
+            if(a<left&&b<left||a>right&&b>right)return true;
+            if(a<=left||a>=right||b<=left||b>=right)return false;
+            // An ordinary plaza step must enter at the north lip. Do not
+            // jump the entire opening or enter from the deck over the toe.
+            return !outside||(s0<north&&s1<toe);
+        }
+    }
+
     // One immutable plan for both readers and the player. The plaza remains
     // the global height field, including directly above the lower aisles.
     internal sealed class BoltwoodGarage {
@@ -296,9 +328,13 @@ namespace Amherst {
             next=default;
             var g=data.boltwood;
             if(g==null)return true;
-            if(boltwoodPose.Surface==Level.Invalid&&!g.Opening(p))return true;
-            var from=boltwoodPose.Surface==Level.Invalid?
-                new SitePose(Level.Upper,player.x,player.y,data.Height(player)):boltwoodPose;
+            var edge=g.contact;
+            bool outside=boltwoodPose.Surface==Level.Invalid;
+            float x=outside?player.x:boltwoodPose.East;
+            float south=outside?player.y:boltwoodPose.South;
+            if(!BoltwoodApproach.Clear(x,south,p.x,p.y,outside,edge.Left,edge.Right,edge.North,edge.Toe))return false;
+            if(outside&&!g.Opening(p))return true;
+            var from=outside?new SitePose(Level.Upper,x,south,data.Height(player)):boltwoodPose;
             float upper=g.contact.Approach(p.x,p.y,data.Height(p));
             if(!g.support.TryMove(from,p.x,p.y,upper,out next))return false;
             if(next.Surface==Level.Upper){
@@ -377,7 +413,8 @@ namespace Amherst {
         void BoltwoodLift(){
             var g=data.boltwood;
             if(g==null||!walking||Move10Busy||aboard14||rooms19Room!=null)return;
-            var plaza=new Vector2(-314.90f,1514f);
+            // Leave 0.61 m to the angled south wall for the 0.32 m landing check.
+            var plaza=new Vector2(-314.90f,1514.5f);
             var lobby=new Vector2(-312.9f,1513.4f);
             var landing=BoltwoodBelow?lobby:plaza;
             if((player-landing).sqrMagnitude>1.6f*1.6f)return;

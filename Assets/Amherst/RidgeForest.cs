@@ -76,12 +76,37 @@ namespace Amherst {
             a^=a>>16;a*=0x7feb352d;a^=a>>15;a*=0x846ca68b;
             return a^(a>>16);
         }
+        // Woods generates an immutable 288-byte page. Share it between the
+        // horizon and near planting workers. Only lake cells enter the cache.
+        readonly System.Collections.Concurrent.ConcurrentDictionary<Vector2Int,byte[]> lakeWoods=new();
+        byte[] LakeWoodPage(Vector2Int cell){
+            if(cell.y>=-59||Data.lake27==null)return null;
+            if(lakeWoods.TryGetValue(cell,out var page))return page;
+            page=Data.lake27.Woods(cell);
+            return page==null?null:lakeWoods.GetOrAdd(cell,page);
+        }
+        // North of the atlas, patch -1 is row 11 of page -1. Use the
+        // current page directly whenever the full kernel stays inside it.
+        int LakeWoodMass(int x,int z,byte[] current){
+            int mass=0;
+            for(int j=z-1;j<=z+1&&j<0;j++){
+                int pageZ=(j-11)/12,within=(j-pageZ*12)*12;
+                for(int i=x-1;i<=x+1;i++){
+                    if((uint)i>=218*12)continue;
+                    int pageX=i/12;
+                    var page=current!=null&&pageX==x/12&&pageZ==(z-11)/12?
+                        current:LakeWoodPage(new Vector2Int(pageX-72,pageZ-59));
+                    if(page!=null)mass+=page[1+2*(within+i%12)]&127;
+                }
+            }
+            return mass;
+        }
         // Nine adjacent 12 m patches describe a stand, including across page
         // boundaries. A missing crown contributes zero. Heights are in 40 cm
         // units and include the atlas's estimates outside the lidar survey.
         // Dither the transitions so neighboring stands mix at their edges.
-        int WoodlandProfile(int x,int z,bool pine){
-            int mass=0;
+        int WoodlandProfile(int x,int z,bool pine,byte[] current=null){
+            int mass=z<=0&&Data.lake27!=null?LakeWoodMass(x,z,current):0;
             for(int j=z-1;j<=z+1;j++){
                 if((uint)j>=150*12)continue;
                 int row=218*(j/12)*144+j%12*12;
@@ -100,7 +125,7 @@ namespace Amherst {
         Stand PlantStand(Vector2Int cell,Crown[] scratch,int[] sizes){
             int i=cell.x+72,j=cell.y+59;
             // The lake's cells north of the atlas bring a page of the same kind.
-            var page=Data.lake27?.Woods(cell);
+            var page=LakeWoodPage(cell);
             if(page==null&&((uint)i>=218||(uint)j>=150))return null;
             int start=page!=null?0:8+288*(i+218*j),count=0,mark=page!=null?288*(i+218*(150-j)):0;
             var woodland=page??this.woodland;
@@ -117,7 +142,7 @@ namespace Amherst {
                 var p=Data.World(spot);
                 var hash=CrownHash(at+mark);
                 bool pine=(h&128)!=0;
-                int type=WoodlandProfile(i*12+s%12,j*12+s/12,pine);
+                int type=WoodlandProfile(i*12+s%12,j*12+s/12,pine,page);
                 float az=((hash>>8)&255)*.0245436926f;
                 float height=(h&127)*.4f;
                 float breadth=(pine?.72f:.94f)*(.88f+.27f*((hash>>16)&255)/255f)*Mathf.Clamp(10+height*.56f,13,25);
