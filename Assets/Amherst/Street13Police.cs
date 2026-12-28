@@ -59,6 +59,7 @@ namespace Amherst
             street13Blue=Street13Glow(new Color(.03f,.12f,1),9000);
             Street13Uniforms();
             Street13SirenStart();
+            if(!Valley.Headless)fleet73[0].view73=new HeliView73(this);
         }
         static Material Street13Glow(Color color,float nits){
             var m=Valley.NewMaterial("LitEmissive");
@@ -105,6 +106,7 @@ namespace Amherst
             street13Alert=Police30.Dispatch;street13Hidden=police30Earned=police30Unseen=police30Glimpse=0;police30Going=default;street13Searching=false;
         }
         void Street13PoliceDispose(){
+            ResetHeli73(true);
             Street13PoliceClear();
             Wheels32BarDispose();
             if(street13Root)Destroy(street13Root.gameObject);
@@ -201,7 +203,8 @@ namespace Amherst
         }
 
         void Street13PoliceTick(float dt){
-            if(!coop29Away&&rooms19Room!=null)return;
+            TickHeli73(dt);
+            if(Inside73()){if(street13Stars>0)Street13Evasion(dt);return;}
             if(street13Stars==0){street13Alert=Police30.Dispatch;return;}
             Police30Quarry();
             int out_=0;
@@ -263,7 +266,9 @@ namespace Amherst
             // Everybody else may only start it again (a new crime) or run it out, not hold it.
             if(street13Hidden<=0)police30Earned=police30Unseen=0;
             else police30Earned=Mathf.Max(police30Earned,street13Hidden);
-            bool watched=Police30Watched(out bool near);
+            bool near=false;
+            bool watched=!Inside73()&&(Police30Watched(out near)||Witness73());
+            if(Inside73())street13Alert=0;
             bool view=Heat21Seen(watched),arrived=false;
             if(street13Alert>0)for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];

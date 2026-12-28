@@ -244,6 +244,7 @@ namespace Amherst
                 }
             }else if(what==2)seen=Coop29Shown(coop29MenTrack[index]);
             else if(what==5)seen=Coop29Shown(coop16Guests[index].track);
+            else if(what==6)seen=fleet73[index].seen73;
             var delta=hit.kind==0?dir*Arms29.Rows[row].range:hit.point-muzzle;
             s.rays[s.n++]=new Coop29Ray{what=what|(hit.head?8:0),index=index,seen=seen,
                 distance=Mathf.RoundToInt(delta.magnitude*100),
@@ -336,6 +337,11 @@ namespace Amherst
                 if(kind==1)crowd=true;
                 if(remote&&kind==1||coop16Client&&kind!=1||kind==5&&seat==ray.index)continue;
                 var dir=Quaternion.Euler(-s.pitch*Mathf.Rad2Deg-ray.pitch*.01f,s.yaw*Mathf.Rad2Deg+ray.yaw*.01f,0)*Vector3.forward;
+                if(kind==6&&Coop29Host){
+                    if(RewindHeli73(ray,muzzle,dir,gun.range,out var air73)&&Hit73(air73,row,seat))
+                        Coop29Confirm(ref fired,air73);
+                    continue;
+                }
                 if(kind==3&&Coop29Host){
                     var target=Guns27Block(muzzle,dir,Mathf.Min(gun.range,ray.distance*.01f+2),true);
                     if(target.kind==3&&Mathf.Abs(target.distance-ray.distance*.01f)<2)Wreck31Shoot(target,row,seat);

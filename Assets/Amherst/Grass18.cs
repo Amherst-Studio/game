@@ -332,6 +332,10 @@ namespace Amherst {
                 var args=new RenderParams(material){shadowCastingMode=ShadowCastingMode.Off,receiveShadows=true,
                     worldBounds=patch.bounds,matProps=patch.props,camera=cam};
                 float grown=Mathf.Clamp01((Time.time-patch.born)/.7f);
+                if(town.low73!=0){
+                    var center=patch.bounds.center;
+                    grown*=1-.78f*Mathf.Clamp01(town.Gust73(new Vector2(center.x,center.z)).magnitude);
+                }
                 for(int kind=0;kind<kinds;kind++){
                     int all=patch.count[kind];
                     bool fern=this==town.under18&&kind==Under18Fern;

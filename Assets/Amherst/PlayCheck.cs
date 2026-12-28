@@ -198,7 +198,7 @@ namespace Amherst
             "-organizer30Probe","-pad16Probe","-senseProbe","-padmap30Probe",
             "-parking17Probe",
             "-phone31Probe",
-            "-police30Probe",
+            "-police30Probe","-heli73Probe",
             "-police28Probe",
             "-radar15Probe",
             "-radio15Probe",
@@ -226,6 +226,11 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-heli73Probe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return RunAir73();
+                Application.Quit(heliFails73==0?0:3);yield break;
+            }
             if(Valley.Has("-town71Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return ShotGuard(TownProbe71());

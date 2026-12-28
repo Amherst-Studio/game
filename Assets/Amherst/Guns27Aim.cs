@@ -8,7 +8,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         const float Guns27Cadence=1f/3,Guns27ReloadTime=1.2f,Guns27Range=90,Guns27AimBlend=6,Guns27AimFov=45,Guns27AimEyeFov=48;
-        const float Guns27CamUp=1.72f,Guns27CamSide=.55f,Guns27CamBack=1.75f,Guns27LevelDeg=-3,Guns27PitchDeg=9,Guns27PitchMost=35;
+        const float Guns27CamUp=1.72f,Guns27CamSide=.55f,Guns27CamBack=1.75f,Guns27LevelDeg=-3,Guns27PitchDeg=9,Guns27PitchMost=78;
         const float Guns27RushTime=12,Guns27RunTime=8;
 
         bool guns27Aiming,guns27Clicking;
@@ -44,7 +44,8 @@ namespace Amherst
         }
         // ------------------------------------------------------------ the shot
         struct Guns27Hit {
-            public int kind;                 // 0 nothing, 1 person, 2 officer, 3 car, 4 wall or ground
+            public int kind;                 // 0 nothing, 1 person, 2 officer, 3 car, 4 wall or ground, 5 friend, 6 helicopter
+            public int part73;
             public int index;public bool head,flatable;
             public Wreck31Car wreck31Car;
             public float distance;public Vector3 point;
@@ -159,6 +160,7 @@ namespace Amherst
             }
             if(coop16On)Coop29TracePlayers(from,dir,least,ref best,ref hit);
             Guns27Cars(from,dir,least,range,ref best,ref hit);
+            TraceHeli73(from,dir,least,ref best,ref hit);
             if(hit.kind==0)return hit;
             if(best<range)hit.distance=best;
             hit.point=from+dir*hit.distance;

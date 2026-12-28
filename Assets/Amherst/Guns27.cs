@@ -212,7 +212,7 @@ namespace Amherst
     public sealed partial class Neighborhood
     {
         // How far a line runs before something built is in the way; 'range' if nothing is.
-        // A house stops it at any height, a parked car or other low thing only below its top.
+        // A shot at an aircraft can pass above a roof. Keep tall mesh facades solid.
         internal float Guns27Built(Vector3 from,Vector3 dir,float least,float range){
             var o=new Vector2(from.x,-from.z);var d=new Vector2(dir.x,-dir.z);
             var end=o+d*range;Vector2 low=Vector2.Min(o,end),high=Vector2.Max(o,end);
@@ -239,6 +239,9 @@ namespace Amherst
                     if(h.low){
                         float top=Data.Height(h.center)+(h.tall>0?h.tall:1.45f);
                         if(Mathf.Min(from.y+dir.y*t,from.y+dir.y*leave)>top)continue;
+                    }else if(dir.y>.12f&&from.y+dir.y*t>Data.Height(h.center)+Mathf.Max(19,h.tall)&&
+                        !Physics.Raycast(from+dir*Mathf.Max(0,t-.25f),dir,leave-t+.5f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)){
+                        continue;
                     }
                     range=t;
                 }

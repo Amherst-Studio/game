@@ -54,6 +54,7 @@ namespace Amherst
         // A guest's mirrored streets are thrown away and filled again by the game itself.
         void Coop16WorldEnd(bool guest){
             if(guest&&bus30Seat!=null)Bus30Leave(false);
+            ResetHeli73();
             Coop16ChaseOver();
             coop16Chasing=false;
             coop16PoliceFor=-1;coop16FarCars=coop16FarWant=coop16FarFolk=0;
@@ -110,7 +111,7 @@ namespace Amherst
         }
         static float Coop16Wrap(float a)=>Mathf.Repeat(a+Mathf.PI,Mathf.PI*2)-Mathf.PI;
         Coop29Folk coop29Folk=new Coop29Folk{people=new Coop29Person[Coop16FolkMost]};
-        Coop29Police coop29Police=new Coop29Police{cars=new Coop29Unit[Street13CopCount],officers=new Coop29Unit[Street13OfficerCount]};
+        Coop29Police coop29Police=new Coop29Police{air73=new AirWire73[Net16Session.MaxPeers],cars=new Coop29Unit[Street13CopCount],officers=new Coop29Unit[Street13OfficerCount]};
         void Coop16SendFolk(int id,Vector2 map){
             if(!folkReady)return;
             int keeper=coop16Client?Coop16Me:Coop29Keeper(id);
@@ -165,6 +166,7 @@ namespace Amherst
                 m.officers[i]=new Coop29Unit{x=o.map.x,y=o.map.y,yaw=Coop16Wrap(o.heading),
                     cop=o.cop|(o.rag!=null||o.coop29Down>0?16:0)|(o.guns27Dead?32:0)|(o.guns27Drawn?8:0)};
             }
+            PackAir73(ref m,map);
             var w=Coop16Begin16(C16Police);m.Write(w);coop16.Send(id,w.Data,w.Length,false);
         }
 
@@ -294,6 +296,7 @@ namespace Amherst
         void Coop16HearPolice(Net16Reader r){
             ref var m=ref coop29Police;
             if(!m.Read(r)||Coop16Overtaken(ref coop16PoliceStamp,m.stamp)||!street13On)return;
+            HearAir73(in m);
             if(street13Outcome==0){
                 street13Stars=m.stars;street13Heat=m.stars;
                 Coop29HearHeat(m.heat);
@@ -355,6 +358,16 @@ namespace Amherst
         void Coop29Sight(){
             if(Coop16Now<coop29SightAt)return;
             coop29SightAt=Coop16Now+.25;coop29CarsClear=coop29MenClear=0;
+            // Six cars and four officers leave room for camera bearing and local cover.
+            if(street13Stars>=3){
+                coop29MenClear|=(Mathf.RoundToInt(Mathf.Atan2(Valley.CamForward.x,Valley.CamForward.z)*8/Mathf.PI)&15)<<4;
+                var air=fleet73[Coop16Me];
+                if(air.active73&&!air.leaving73&&!air.falling73&&!air.wreck73){
+                    var target=data.World(player,1.25f);
+                    if(floor!=null)target.y=floor.Height(floor.Along(player))+1.25f;
+                    if(Covered73(air.pos73,target))coop29CarsClear|=64;
+                }
+            }
             for(int i=0;i<Street13CopCount;i++){
                 var c=street13Cops[i];
                 if(c.on&&(c.map-player).sqrMagnitude<=150*150&&Police30Line(c.map,player))coop29CarsClear|=1<<i;

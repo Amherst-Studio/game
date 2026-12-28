@@ -209,6 +209,7 @@ namespace Amherst
             if(!Feet13){heat21CarKnown=heat21CarTrue=true;heat21CarWas=heat21CarLast=Heat21CarNow();}
         }
         bool Heat21OfficerSees(Vector2 at){
+            if(Witness73()&&(at-player).sqrMagnitude<9)return true;
             const float near=Street13WitnessPolice*Street13WitnessPolice;
             for(int i=0;i<street13Cops.Length;i++){
                 var c=street13Cops[i];
