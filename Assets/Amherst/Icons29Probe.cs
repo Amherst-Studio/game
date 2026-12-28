@@ -20,7 +20,10 @@ namespace Amherst
     {
         static readonly string[] icons29Devices={"keys","xbox","dualsense","switch"};
         static readonly Regex icons29Names=new Regex(
-            @"\b(LB|RB|LT|RT|ZL|ZR|L1|R1|L2|R2|L3|R3|D-pad|D-up|D-right|L-stick|R-stick|ESC|SPACE|WASD)\b|\b(press|Press|hold|Hold|HOLD|MASH) [A-Z0-9]\b|(^|   )[A-Z0-9] {2,}[A-Za-z]|[{}\u0001-\u0003]");
+            @"\b(LB|RB|LT|RT|ZL|ZR|L1|R1|L2|R2|L3|R3|D-pad|D-up|D-right|L-stick|R-stick|ESC|SPACE|WASD)\b|\b(press|Press|hold|Hold|HOLD|MASH) [A-Z0-9]\b|(^|   )[A-Z0-9] {2,}[A-Za-z]|[{}\u0001-\u0003]"+
+            // the names the owner read, and Unity's own names for the controls
+            @"|\b(Triangle|Options|Button (North|South|East|West)|D-Pad|Left Stick|Right Stick|[Ll]eft stick|[Rr]ight stick|stick click|(Left|Right) (Shoulder|Trigger))\b"+
+            @"|\b([Pp]ress|[Hh]old) (Circle|Cross|Square|Create|Menu|View)\b|(^|   )(Circle|Cross|Square|Create|Menu|View) {2,}");
         Gamepad[] icons29Pads;
         int icons29Fails;
 
@@ -88,6 +91,22 @@ namespace Amherst
             page=I4KeysPage;
             yield return Icons29Screen("keys",d=>d==0?new[]{"{Forward}","{Left}","{JumpBrake}","{Run}"}:new[]{"{Board}","{Wheel}","{Talk}","{Jump}"},true);
             page=0;
+            yield return Icons29Wait(.5f);
+
+            OpenMap();
+            yield return Icons29Screen("map",d=>new[]{d==0?"{Map} CLOSE":"{OpenMap} CLOSE"});
+            page=0;yield return Icons29Wait(1);
+            inspecting=true;
+            yield return Icons29Screen("inspect",d=>d==0?new[]{"{Primary}","{Scroll}","{Inspect}"}:new[]{"{Look}","{Brake} {Gas}","{LeaveInspect}"});
+            inspecting=false;
+            Shops15Host.Pad16Host().Pad16OpenAt(0);
+            yield return Icons29Screen("shop",d=>new[]{d==0?"{Pause} CLOSE":"{Close} CLOSE"});
+            Shops15Host.Pad16CloseMenu();yield return Icons29Wait(1);
+            Go14(Screen14.Vehicles,true);
+            yield return Icons29Screen("vehicles",d=>new string[0]);
+            Go14(Screen14.Home,false);yield return Icons29Wait(1);
+
+            yield return Icons29Rebound();
 
             Icons29Use(0);
             foreach(var pad in icons29Pads)if(pad!=null)InputSystem.RemoveDevice(pad);
@@ -96,20 +115,82 @@ namespace Amherst
             Debug.Log("AMHERST icons29 probe done");
         }
 
+        // Rebound controls, on the motorcycle and on the two race cards: the hints name the command the screen takes.
+        IEnumerator Icons29Rebound(){
+            Actions.Override(Cmd.Dismount,"<Gamepad>/rightShoulder");
+            Actions.Override(Cmd.IndicateLeft,"<Gamepad>/leftStickPress");
+            Actions.Override(Cmd.Headlights,"<Gamepad>/rightTrigger");
+            Actions.Override(Cmd.EnterExit,"<Keyboard>/j");
+            string G(string name)=>PadGlyph.All[name];
+            Icons29Use(0);
+            Icons29Line(Pad16.Text("{EnterExit}")==G("key_j"),"a rebound key shows its new cap");
+            Icons29Use(1);
+            Icons29Line(Pad16.Text("{Headlights}")==G("xb_rt"),"a rebound button shows its new picture");
+
+            if(!walking){speed=0;ToggleCar();}
+            yield return Icons29Wait(1);
+            Pad16JumpTo(Pad16Bike+new Vector2(.6f,0),heading);
+            yield return Icons29Wait(1);
+            TriumphMount();toast="";toastUntil=0;
+            yield return Icons29Wait(1);
+            Icons29Use(1);
+            yield return Icons29Wait(.5f);
+            string row=Icons29Visible();
+            Icons29Line(TriumphRiding&&row.Contains(G("xb_rb"))&&!row.Contains(G("xb_y")),"on the bike the row shows the dismount button",Icons29Words(row.Replace('\n','|')));
+            yield return Icons29Shot("xbox-bike");
+            TriumphDismount();
+            yield return Icons29Wait(1);
+
+            Pad16Board();
+            PutBack21(0,Rally21.Stages[0].start-3,0);
+            for(float t=0;t<40&&event21.Now!=Rally21Event.State.Card;t+=Time.unscaledDeltaTime)yield return null;
+            yield return Icons29Wait(1);
+            Icons29Use(1);
+            yield return Icons29Wait(.5f);
+            Icons29Line(event21.Now==Rally21Event.State.Card&&Icons29Visible().Contains(G("xb_ls")+" car"),"the rally card shows the rebound indicator",event21.Now.ToString());
+            for(int d=0;d<4;d++){Icons29Use(d);yield return Icons29Wait(.5f);Icons29Check("rally",d,new string[0]);yield return Icons29Shot(icons29Devices[d]+"-rally");}
+
+            var race=live23;
+            SetPlace21(race.StartSpot,WorldData.Heading(race.Way(race.L-15)));
+            yield return Meet23At(race,Pad16.Host,20,2);
+            Icons29Use(1);
+            yield return Icons29Wait(.5f);
+            Icons29Line(race.Now==Live23.State.Card&&Icons29Visible().Contains(G("xb_ls")+" "),"the live race card shows the rebound indicator",race.Now.ToString());
+            for(int d=0;d<4;d++){Icons29Use(d);yield return Icons29Wait(.5f);Icons29Check("live",d,new string[0]);yield return Icons29Shot(icons29Devices[d]+"-live");}
+            Actions.Standard();
+        }
+
+        // Which picture each button of each pad must be: Xbox, PlayStation, Switch.
+        static readonly string[][] icons29Table={
+            new[]{"buttonSouth","xb_a","ps_cross","sw_b"},new[]{"buttonEast","xb_b","ps_circle","sw_a"},
+            new[]{"buttonWest","xb_x","ps_square","sw_y"},new[]{"buttonNorth","xb_y","ps_triangle","sw_x"},
+            new[]{"leftShoulder","xb_lb","ps_l1","sw_l"},new[]{"rightShoulder","xb_rb","ps_r1","sw_r"},
+            new[]{"leftTrigger","xb_lt","ps_l2","sw_zl"},new[]{"rightTrigger","xb_rt","ps_r2","sw_zr"},
+            new[]{"leftStickPress","xb_ls","ps_l3","sw_ls"},new[]{"rightStickPress","xb_rs","ps_r3","sw_rs"},
+            new[]{"select","xb_view","ps_create","sw_minus"},new[]{"start","xb_menu","ps_options","sw_plus"},
+            new[]{"leftStick","pad_left","pad_left","pad_left"},new[]{"rightStick","pad_right","pad_right","pad_right"},
+            new[]{"dpad/up","pad_up","pad_up","pad_up"},new[]{"dpad/right","pad_dright","pad_dright","pad_dright"}
+        };
+
         // Every key, every mouse button and every button of each kind of pad has its picture, and each is in the font.
         void Icons29Pictures(){
             var font=PadGlyph.Font;
             string absent=string.Join(" ",PadGlyph.All.Where(p=>!font.HasCharacter(p.Value[0])).Select(p=>p.Key));
             Icons29Line(absent.Length==0,"all "+PadGlyph.All.Count+" pictures are in the font",absent);
-            string none="";
+            string none="";int keys=0;
             foreach(Key key in System.Enum.GetValues(typeof(Key))){
                 if(key==Key.None||key==Key.IMESelected||Keyboard.current==null||(int)key>Keyboard.current.allKeys.Count)continue;
                 var control=Keyboard.current[key];
+                if(control!=null)keys++;
                 if(control!=null&&PadGlyph.Path("<Keyboard>/"+control.name)==null)none+=control.name+" ";
             }
-            Icons29Line(none.Length==0,"every key has a picture",none);
+            Icons29Line(none.Length==0&&keys>100,"every key has a picture ("+keys+" keys)",none);
             for(int d=0;d<4;d++){
                 Icons29Use(d);
+                if(d>0){
+                    string wrong=string.Join(" ",icons29Table.Where(r=>PadGlyph.Path("<Gamepad>/"+r[0])!=PadGlyph.All[r[d]]).Select(r=>r[0]));
+                    Icons29Line(wrong.Length==0,icons29Devices[d]+" each button has its own picture",wrong);
+                }
                 none="";
                 foreach(var action in Actions.Buttons)if(PadGlyph.Path(action.bindings[0].effectivePath)==null)none+=action.name+" ";
                 foreach(var cmd in new[]{Cmd.Move,Cmd.Look,Cmd.Motion,Cmd.Scroll})if(Actions.Label(cmd).Length!=1)none+=cmd+" ";
@@ -148,14 +229,25 @@ namespace Amherst
             }
         }
 
-        void Icons29Check(string screen,int d,string[] wanted){
-            var seen=new List<string>();
+        static List<TextElement> Icons29Texts(){
+            var seen=new List<TextElement>();
             foreach(var document in FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
                 document.rootVisualElement?.Query<TextElement>().ForEach(text=>{
                     for(VisualElement e=text;e!=null;e=e.parent)
                         if(e.resolvedStyle.display==DisplayStyle.None||e.resolvedStyle.visibility==Visibility.Hidden)return;
-                    if(!string.IsNullOrEmpty(text.text))seen.Add(text.text);
+                    if(!string.IsNullOrEmpty(text.text))seen.Add(text);
                 });
+            return seen;
+        }
+        static string Icons29Visible()=>string.Join("\n",Icons29Texts().Select(t=>t.text));
+
+        void Icons29Check(string screen,int d,string[] wanted){
+            var texts=Icons29Texts();
+            var seen=texts.Select(t=>t.text).ToList();
+            string cut=string.Join(" | ",texts.Where(t=>t.resolvedStyle.whiteSpace==WhiteSpace.NoWrap&&t.text.Any(c=>c>=0xE000&&c<0xF900)&&
+                t.MeasureTextSize(t.text,0,VisualElement.MeasureMode.Undefined,0,VisualElement.MeasureMode.Undefined).x>t.contentRect.width+1)
+                .Select(t=>Icons29Words(t.text)+" "+Mathf.RoundToInt(t.contentRect.width)));
+            Icons29Line(cut.Length==0,icons29Devices[d]+" "+screen+" cuts no picture",cut);
             string all=string.Join("\n",seen),where=icons29Devices[d]+" "+screen;
             string lost=string.Join(" ",wanted.Where(w=>!all.Contains(Pad16.Text(w))));
             Icons29Line(lost.Length==0,where+" shows its pictures",lost);

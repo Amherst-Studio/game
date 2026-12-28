@@ -32,6 +32,7 @@ namespace Amherst
         // it once and give the same texture its mip maps.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Sharpen(){
+            InputSystem.onDeviceChange-=Changed;InputSystem.onDeviceChange+=Changed;
             var font=Font;
             if(!font.TryAddCharacters(string.Concat(All.Values),out string missing))Debug.LogError("Amherst glyphs: "+missing.Length+" pictures did not fit the font atlas");
             var atlas=font.atlasTexture;
@@ -72,12 +73,26 @@ namespace Amherst
             return All.TryGetValue(name,out var glyph)?glyph:null;
         }
 
-        // A key's cap shows the letter it has on the player's own layout.
+        static void Changed(InputDevice device,InputDeviceChange change){
+            if(change==InputDeviceChange.ConfigurationChanged&&device is Keyboard)Pad16Hints.Relabel();
+        }
+
+        // The keys that type a character, apart from the letters: the character, and the name of its cap.
+        static readonly Dictionary<string,string> marks=new Dictionary<string,string>{
+            {"`","backquote"},{"'","quote"},{";","semicolon"},{",","comma"},{".","period"},{"/","slash"},
+            {"\\","backslash"},{"[","leftBracket"},{"]","rightBracket"},{"-","minus"},{"=","equals"}
+        };
+
+        // A key that types a character shows the one it types on the player's own layout; null if there is no cap for
+        // that one, so that Unity's own name is shown.
         static string Cap(string control){
             if(control=="shift"||control=="ctrl"||control=="alt")control="left"+char.ToUpperInvariant(control[0])+control.Substring(1);
-            var key=InputSystem.FindControl("<Keyboard>/"+control) as KeyControl;
-            string shown=key?.displayName;
-            if(control.Length==1&&char.IsLetter(control[0])&&shown!=null&&shown.Length==1&&All.TryGetValue("key_"+shown,out var own))return own;
+            bool typed=control.Length==1&&char.IsLetter(control[0])||marks.ContainsValue(control)||control.StartsWith("oem",System.StringComparison.OrdinalIgnoreCase);
+            string shown=typed?(InputSystem.FindControl("<Keyboard>/"+control) as KeyControl)?.displayName:null;
+            if(shown!=null&&shown.Length==1){      // a longer name is a placeholder, not a character of the layout
+                string name=char.IsLetterOrDigit(shown[0])?shown:marks.TryGetValue(shown,out var mark)?mark:null;
+                return name!=null&&All.TryGetValue("key_"+name,out var own)?own:null;
+            }
             return All.TryGetValue("key_"+control,out var glyph)?glyph:null;
         }
     }

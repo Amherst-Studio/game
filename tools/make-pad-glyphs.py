@@ -1,4 +1,4 @@
-"""Draws the control pictures: atlas.png and atlas.json in Assets/Amherst/UI/Resources/Glyphs.
+"""Draws the control pictures: tools/pad-glyphs.png and Assets/Amherst/UI/Resources/Glyphs/atlas.json.
 
 Run: uv run --offline -q --no-project --with pillow python tools/make-pad-glyphs.py [a folder for sheet.png]
 Then make the game's font from them: -executeMethod BuildPadGlyphs.Batch (Assets/Editor/BuildPadGlyphs.cs).
@@ -22,6 +22,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 ASSETS = Path(__file__).resolve().parent.parent / "Assets"
 HERE = ASSETS / "Amherst" / "UI" / "Resources" / "Glyphs"
+# the sheet is read by the editor only, so it stays out of the game's Resources
+SHEET = Path(__file__).resolve().parent / "pad-glyphs.png"
 FONT = ASSETS / "Resources" / "barlow800.ttf"
 
 S = 8               # drawn this many times larger, then averaged down
@@ -33,13 +35,13 @@ CAP = 0.7           # Barlow's cap height in em
 
 FILL = (13, 14, 17)
 SHEEN = (66, 68, 76)
-RIM = (132, 144, 162)
+RIM = (128, 132, 142)
 LIGHT = (242, 245, 250)
-DIM = (74, 79, 90)
+DPAD = (84, 90, 104)
 PINK = (241, 138, 204)
 GREEN = (0, 226, 142)
-BLUE = (116, 160, 240)
-RED = (255, 48, 66)
+BLUE = (104, 146, 224)
+RED = (255, 28, 52)
 XB_GREEN = (96, 212, 72)
 XB_RED = (255, 74, 72)
 XB_BLUE = (72, 156, 255)
@@ -57,13 +59,14 @@ class Cell:
         self.w = w
         self.im = Image.new("RGBA", (w * S, H * S), (0, 0, 0, 0))
         self.d = ImageDraw.Draw(self.im)
+        self.gloss = None
 
     # ---- bodies
 
     def mask(self):
         return Image.new("L", self.im.size, 0)
 
-    def body(self, mask, rim=4.0, sheen=True):
+    def body(self, mask, rim=3.5, sheen=True, face_color=FILL):
         """Fills a silhouette: rim colour, then the near black face with a soft sheen low down."""
         # Pillow's shapes include their far edge: keep that pixel out of the empty border
         keep = self.mask()
@@ -72,24 +75,17 @@ class Cell:
         self.im.paste(RIM + (255,), (0, 0), mask)
         inner = erode(mask, rim * S)
         box = mask.getbbox()
-        face = Image.new("RGBA", self.im.size, FILL + (255,))
+        face = Image.new("RGBA", self.im.size, face_color + (255,))
         if sheen:
-            x0, y0, x1, y1 = box
-            h = y1 - y0
-            glow = Image.new("L", (1, h))
-            for i in range(h):
-                t = max(0.0, (i / h - 0.48) / 0.52)
-                glow.putpixel((0, i), int(255 * t ** 1.35))
-            grad = self.mask()
-            grad.paste(glow.resize((x1 - x0, h)), (x0, y0))
-            face = Image.composite(Image.new("RGBA", self.im.size, SHEEN + (255,)), face, grad)
+            self.gloss = curve(self.im.size, box, inner)
+            face = Image.composite(Image.new("RGBA", self.im.size, SHEEN + (255,)), face, self.gloss)
         self.im.paste(face, (0, 0), inner)
         self.d = ImageDraw.Draw(self.im)
 
-    def disc(self):
+    def disc(self, cy=48, r=44):
         m = self.mask()
         cx = self.w / 2
-        ImageDraw.Draw(m).ellipse(sc(cx - 44, 4, cx + 44, 92), fill=255)
+        ImageDraw.Draw(m).ellipse(sc(cx - r, cy - r, cx + r, cy + r), fill=255)
         self.body(m)
 
     def rrect(self, x0, y0, x1, y1, r, **kw):
@@ -150,7 +146,24 @@ class Cell:
         self.d = ImageDraw.Draw(self.im)
 
     def done(self):
+        if self.gloss is not None:          # the shine lies lightly over the symbol too
+            shine = Image.new("RGBA", self.im.size, (255, 255, 255, 0))
+            shine.putalpha(self.gloss.point(lambda v: v * 26 // 255))
+            self.im.alpha_composite(shine)
         return self.im.convert("RGBa").reduce(S).convert("RGBA")
+
+
+def curve(size, box, within):
+    """The sheen: what lies under a wide arc across the lower half of a body, brighter towards the bottom."""
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    top = y0 + int(h * 0.56)
+    arc = Image.new("L", size, 0)
+    ImageDraw.Draw(arc).ellipse((x0 - w * 0.3, top, x1 + w * 0.3, top + h * 1.2), fill=255)
+    ramp = Image.new("L", (1, size[1]), 0)
+    for i in range(top, y1):
+        ramp.putpixel((0, i), int(150 + 105 * (i - top) / max(1, y1 - 1 - top)))
+    return ImageChops.multiply(ImageChops.darker(arc, within), ramp.resize(size))
 
 
 def font(cap):
@@ -181,17 +194,40 @@ def disc_cell():
     return c
 
 
+def stencil(c, color, outer, inner=None):
+    """A flat shape with sharp corners: the outer polygon, less the inner one."""
+    m = c.mask()
+    d = ImageDraw.Draw(m)
+    d.polygon([(x * S, y * S) for x, y in outer], fill=255)
+    if inner:
+        d.polygon([(x * S, y * S) for x, y in inner], fill=0)
+    c.im.paste(color + (255,), (0, 0), m)
+    c.d = ImageDraw.Draw(c.im)
+
+
 def ps_face(kind):
+    """The proportions of the owner's example, as parts of the disc (88 across), with lines a little heavier."""
     c = disc_cell()
+    line = 8.4
     if kind == "cross":
-        c.line([(29, 29), (67, 67)], 10, BLUE)
-        c.line([(67, 29), (29, 67)], 10, BLUE)
+        reach, half = 26.5, line / 2 / math.sqrt(2)      # half: the line's half width along each axis
+        d = reach - half
+        for way in (1, -1):
+            stencil(c, BLUE, [(48 + way * x, 48 + y) for x, y in (
+                (-d + half, -d - half), (d + half, d - half), (d - half, d + half), (-d - half, -d + half))])
     elif kind == "circle":
-        c.ring(48, 48, 27, 10, RED)
+        c.ring(48, 48, 35, line, RED)
     elif kind == "square":
-        c.box(24, 24, 72, 72, 10, PINK)
+        def square(r):
+            return [(48 - r, 48 - r), (48 + r, 48 - r), (48 + r, 48 + r), (48 - r, 48 + r)]
+        stencil(c, PINK, square(26.5), square(26.5 - line))
     else:
-        c.line([(48, 21), (73, 64), (23, 64)], 9.5, GREEN, closed=True)
+        outer = [(48, 12), (78, 64), (18, 64)]
+        sides = [math.dist(outer[1], outer[2]), math.dist(outer[2], outer[0]), math.dist(outer[0], outer[1])]
+        ix = sum(s * p[0] for s, p in zip(sides, outer)) / sum(sides)
+        iy = sum(s * p[1] for s, p in zip(sides, outer)) / sum(sides)
+        k = 1 - line / (64 - iy)                          # the same width along all three sides
+        stencil(c, GREEN, outer, [(ix + (x - ix) * k, iy + (y - iy) * k) for x, y in outer])
     return c
 
 
@@ -270,17 +306,19 @@ def touch():
 
 
 def stick_click(label):
-    c = disc_cell()
-    c.text(label, 37, cy=39)
-    c.fill([(32, 65), (64, 65), (48, 82)])                 # pressed down
+    """A stick pushed in: a smaller disc with an arrow pressing down on it from above."""
+    c = Cell(96)
+    c.disc(cy=56, r=36)
+    c.text(label, 34, cy=56)
+    c.fill([(34, 5), (62, 5), (48, 18)])
     return c
 
 
 def view():
     c = disc_cell()
-    c.box(24, 27, 58, 57, 7, r=3)
-    c.d.rectangle(sc(37, 39, 73, 71), fill=FILL + (255,))
-    c.box(38, 40, 72, 70, 7, r=3)
+    c.box(20, 23, 58, 57, 8, r=3)
+    c.d.rounded_rectangle(sc(31, 33, 79, 79), radius=6 * S, fill=FILL + (255,))
+    c.d.rounded_rectangle(sc(37, 39, 75, 73), radius=3 * S, fill=LIGHT + (255,))
     return c
 
 
@@ -300,11 +338,11 @@ def plus_minus(plus):
 
 
 def stick(letter):
-    c = disc_cell()
-    c.dot(48, 48, 25, DIM)
-    c.text(letter, 36)
-    for way, x, y in (("up", 48, 15), ("down", 48, 81), ("left", 15, 48), ("right", 81, 48)):
-        c.arrow(x, y, way, 9)
+    """A stick seen from above: the rim of its cap, and which one."""
+    c = Cell(104)                                          # room beside it: a colon often follows
+    c.disc()
+    c.ring(52, 48, 36, 6)
+    c.text(letter, 42)
     return c
 
 
@@ -312,16 +350,16 @@ def dpad(lit):
     c = Cell(96)
     m = c.mask()
     d = ImageDraw.Draw(m)
-    d.rounded_rectangle(sc(29, 4, 67, 92), radius=7 * S, fill=255)
-    d.rounded_rectangle(sc(4, 29, 92, 67), radius=7 * S, fill=255)
-    c.body(m, sheen=lit is not None)
-    arms = {"up": (36, 11, 60, 38), "down": (36, 58, 60, 85), "left": (11, 36, 38, 60), "right": (58, 36, 85, 60)}
+    d.rounded_rectangle(sc(25, 4, 71, 92), radius=8 * S, fill=255)
+    d.rounded_rectangle(sc(4, 25, 92, 71), radius=8 * S, fill=255)
+    c.body(m, sheen=False, face_color=DPAD if lit else FILL)
+    # a whole arm, from its end to the middle of the cross
+    arms = {"up": (30, 9, 66, 54), "down": (30, 42, 66, 87), "left": (9, 30, 54, 66), "right": (42, 30, 87, 66)}
     if lit:
-        c.d.rounded_rectangle(sc(*arms[lit]), radius=4 * S, fill=LIGHT + (255,))
-        c.dot(48, 48, 6, DIM)
+        c.d.rounded_rectangle(sc(*arms[lit]), radius=5 * S, fill=LIGHT + (255,))
     else:
-        for way, x, y in (("up", 48, 20), ("down", 48, 76), ("left", 20, 48), ("right", 76, 48)):
-            c.arrow(x, y, way, 11)
+        for way, x, y in (("up", 48, 19), ("down", 48, 77), ("left", 19, 48), ("right", 77, 48)):
+            c.arrow(x, y, way, 14)
     return c
 
 
@@ -466,9 +504,9 @@ KEYS = (["space", "enter", "tab", "backquote", "quote", "semicolon", "comma", "p
         + [f"oem{i}" for i in range(1, 6)] + [None]        # None: IMESelected, not a real key
         + [f"f{i}" for i in range(13, 25)] + ["mediaPlayPause", "mediaRewind", "mediaForward"])
 
-WORDS = {"space": "Space", "enter": "Enter", "tab": "Tab", "leftShift": "Shift", "rightShift": "R Shift",
-         "leftAlt": "Alt", "rightAlt": "R Alt", "leftCtrl": "Ctrl", "rightCtrl": "R Ctrl",
-         "leftMeta": "Win", "rightMeta": "R Win", "escape": "Esc", "backspace": "Bksp",
+WORDS = {"space": "SPACE", "enter": "ENTER", "tab": "TAB", "leftShift": "SHIFT", "rightShift": "R SHIFT",
+         "leftAlt": "ALT", "rightAlt": "R ALT", "leftCtrl": "CTRL", "rightCtrl": "R CTRL",
+         "leftMeta": "WIN", "rightMeta": "R WIN", "escape": "ESC", "backspace": "BKSP",
          "pageDown": "PgDn", "pageUp": "PgUp", "home": "Home", "end": "End", "insert": "Ins",
          "delete": "Del", "capsLock": "Caps", "numLock": "NumLk", "printScreen": "PrtSc",
          "scrollLock": "ScrLk", "pause": "Pause", "numpadEnter": "Num Enter", "numpadDivide": "Num /",
@@ -476,7 +514,20 @@ WORDS = {"space": "Space", "enter": "Enter", "tab": "Tab", "leftShift": "Shift",
          "numpadPeriod": "Num .", "numpadEquals": "Num ="}
 
 
+def round_key(zero):
+    """The letter O is wide and round, the zero narrow with a stroke through it: the two differ when small."""
+    c = cap_cell(88)
+    if zero:
+        c.d.ellipse(sc(32, 20, 64, 68), outline=LIGHT + (255,), width=8 * S)
+        c.line([(37, 62), (59, 26)], 6)
+    else:
+        c.ring(48, 44, 25, 9.5)
+    return c
+
+
 def key(name):
+    if name in ("o", "0"):
+        return round_key(name == "0")
     if name in MARKS:
         return mark_key(name)
     if len(name) == 1:
@@ -559,7 +610,7 @@ def atlas():
         assert a[0] >= PAD and a[1] >= PAD and a[2] <= im.width - PAD and a[3] <= H - PAD, (p["name"], a)
         sheet.paste(im, (p["x"], p["y"]))
     assert len({p["unicode"] for p in places}) == len(places)
-    sheet.save(HERE / "atlas.png")
+    sheet.save(SHEET)
     (HERE / "atlas.json").write_text("[\n" + ",\n".join(json.dumps(p) for p in places) + "\n]\n")
     return places, drawn
 

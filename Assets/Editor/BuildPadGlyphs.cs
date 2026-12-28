@@ -9,17 +9,17 @@ using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
 using FontAsset=UnityEngine.TextCore.Text.FontAsset;
 
-// Makes the font that draws the control pictures from atlas.png and atlas.json (tools/make-pad-glyphs.py), and gives
+// Makes the font that draws the control pictures from pad-glyphs.png and atlas.json (tools/make-pad-glyphs.py), and gives
 // it to both UI Toolkit panels. Run again after the pictures change:
 //   -executeMethod BuildPadGlyphs.Batch
 // The font file holds the pictures as colour bitmaps (OpenType CBDT/CBLC, each a PNG), one character each.
 public static class BuildPadGlyphs
 {
     const string Home="Assets/Amherst/UI/Resources/Glyphs/";
-    // Pixels in one em of the label's font. A cell of 96 is 1.04 em: the disc is then 1.35 capitals tall, and its
-    // top and bottom stay inside the line of Barlow, so a picture never makes a line taller.
-    const int Em=64;
-    const float Tall=1.04f,Middle=.35f;      // the middle of a capital, above the baseline
+    // Pixels in one em of the label's font. A cell of 96 is 1.5 em, so that a disc is 1.375 em: about 19 pixels beside
+    // words of size 14, large enough to be seen as the button itself. It reaches a little past the line of Barlow.
+    const int Em=48;
+    const float Tall=1.5f,Middle=.35f;      // the middle of a capital, above the baseline
 
     [Serializable] sealed class Picture { public string name; public int unicode,x,y,w,h,@base; }
     [Serializable] sealed class Sheet { public Picture[] items; }
@@ -29,7 +29,7 @@ public static class BuildPadGlyphs
         var list=new List<Picture>(JsonUtility.FromJson<Sheet>("{\"items\":"+File.ReadAllText(Home+"atlas.json")+"}").items);
         list.Sort((a,b)=>a.unicode.CompareTo(b.unicode));
         var sheet=new Texture2D(2,2,TextureFormat.RGBA32,false);
-        sheet.LoadImage(File.ReadAllBytes(Home+"atlas.png"));
+        sheet.LoadImage(File.ReadAllBytes("tools/pad-glyphs.png"));
         string ttf=Home+"PadGlyphs.ttf",fontPath=Home+"PadGlyphFont.asset",textPath=Home+"PadGlyphText.asset";
         File.WriteAllBytes(ttf,FontFile(list,sheet));
         AssetDatabase.ImportAsset(ttf,ImportAssetOptions.ForceSynchronousImport);
@@ -41,14 +41,22 @@ public static class BuildPadGlyphs
         foreach(var p in list)all.Append((char)p.unicode);
         if(!made.TryAddCharacters(all.ToString(),out string missing))throw new Exception(missing.Length+" pictures did not go into the font atlas");
         made.ClearFontAssetData(true);
-        // Kept in place when it is there, so that nothing that points at it has to change.
-        var font=AssetDatabase.LoadAssetAtPath<FontAsset>(fontPath);
-        if(font!=null)AssetDatabase.DeleteAsset(fontPath);
+        // Written beside the old one and copied over its file: the meta file, and so what points at the font, stays.
+        bool there=File.Exists(fontPath);
+        string writePath=there?Home+"PadGlyphFontNew.asset":fontPath;
         made.name="PadGlyphFont";
-        AssetDatabase.CreateAsset(made,fontPath);
+        AssetDatabase.CreateAsset(made,writePath);
+        made.name="PadGlyphFont";      // CreateAsset named it after the file
         made.atlasTextures[0].name="PadGlyphFont Atlas";made.material.name="PadGlyphFont Material";
         AssetDatabase.AddObjectToAsset(made.atlasTextures[0],made);AssetDatabase.AddObjectToAsset(made.material,made);
         EditorUtility.SetDirty(made);
+        AssetDatabase.SaveAssets();
+        if(there){
+            File.Copy(writePath,fontPath,true);
+            AssetDatabase.DeleteAsset(writePath);
+            AssetDatabase.ImportAsset(fontPath,ImportAssetOptions.ForceSynchronousImport|ImportAssetOptions.ForceUpdate);
+        }
+        made=AssetDatabase.LoadAssetAtPath<FontAsset>(fontPath);
         var text=AssetDatabase.LoadAssetAtPath<PanelTextSettings>(textPath);
         if(text==null){text=ScriptableObject.CreateInstance<PanelTextSettings>();AssetDatabase.CreateAsset(text,textPath);}
         text.fallbackFontAssets=new List<FontAsset>{made};

@@ -84,7 +84,7 @@ namespace Amherst
         void Missions13Sign(string text){missions13SignText=text;missions13SignLeft=2.5f;}
         void Missions13Fade(){missions13FadeLeft=1.2f;}
         void Missions13OfferText(string body,string who,string yes,string no){
-            missions13OfferBody=body;missions13OfferWho=who;missions13Yes=Pad16Hints.Either("{Answer1} ","{Wheel} + {Look} 1   ")+yes;missions13No=Pad16Hints.Either("{Answer2} ","{Wheel} + {Look} 2   ")+no;
+            missions13OfferBody=body;missions13OfferWho=who;missions13Yes=Pad16Hints.Either("{Answer1} ","{Wheel} + {Look}: Answer 1      ")+yes;missions13No=Pad16Hints.Either("{Answer2} ","{Wheel} + {Look}: Answer 2      ")+no;
         }
         void Missions13GoalChanged(){
             missions13CountWas=-1;
@@ -255,8 +255,8 @@ namespace Amherst
                 Fill(x,top,560,230,Ink);Fill(x,top,560,3,Gold);
                 Center(e.Resumed?"Go on where you were?":"That did not work",x,top+14,560,48,32,Gold,bold);
                 Text(e.Resumed?e.GoalText:missions13Why,x+28,top+72,504,76,18,Milk,normal,TextAnchor.MiddleCenter,true);
-                Fill(x+40,top+166,220,44,Gold);Center(Pad16.Text(Pad16Hints.Either("{Answer1} Again","{Wheel} + {Look} 1   Again")),x+40,top+166,220,44,18,Ink,bold);
-                Fill(x+300,top+166,220,44,new Color(.16f,.232f,.26f));Center(Pad16.Text(Pad16Hints.Either("{Answer2} Leave it","{Wheel} + {Look} 2   Leave it")),x+300,top+166,220,44,18,Milk,bold);
+                Fill(x+12,top+166,264,44,Gold);Center(Pad16.Text(Pad16Hints.Either("{Answer1} Again","{Wheel} + {Look}: Answer 1    Again")),x+12,top+166,264,44,16,Ink,bold);
+                Fill(x+284,top+166,264,44,new Color(.16f,.232f,.26f));Center(Pad16.Text(Pad16Hints.Either("{Answer2} Leave it","{Wheel} + {Look}: Answer 2    Leave it")),x+284,top+166,264,44,16,Milk,bold);
             }
             if(missions13DoneUp){
                 float x=W*.5f-300,top=120;

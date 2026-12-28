@@ -128,7 +128,7 @@ namespace Amherst
             L("card-mode").text=e.Versus?"Mode:  against three rivals (their times)":"Mode:  against the clock";
             sky.text=e.First?"Conditions:  set for a first run":"Conditions:  "+Rally21Event.Skies[e.Sky].ToLowerInvariant();
             sky.EnableInClassList("fixed",e.First);
-            L("card-keys").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} car      {SignalRight} mode","{LeftStep} car      {RightStep} mode")+(e.First?"":"      "+Pad16Hints.Either("{Lights}","{Punch}")+" conditions"));
+            L("card-keys").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} car      {SignalRight} mode","{IndicateLeft} car      {IndicateRight} mode")+(e.First?"":"      "+Pad16Hints.Either("{Lights}","{Headlights}")+" conditions"));
             L("card-start").text=Pad16.Text(Pad16Hints.Either("{Interact} Start","{Horn} Start"));
         }
 

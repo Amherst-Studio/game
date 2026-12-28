@@ -386,7 +386,7 @@ namespace Amherst
                 vehicle14??=new string[2];vehicleAt14=Time.unscaledTime;
                 for(int i=0;i<2;i++){
                     bool here=touring==(i==0);
-                    vehicle14[i]=!here?Pad16Hints.Either("in the garage, {SwapCar} swaps","in the garage, swap on the {Wheel} wheel"):walking?"parked "+DistanceText(Vector2.Distance(player,parked))+" away":"you are in it";
+                    vehicle14[i]=!here?Pad16Hints.Either("in the garage, {SwapCar} swaps","garaged, {Wheel}: Swap car"):walking?"parked "+DistanceText(Vector2.Distance(player,parked))+" away":"you are in it";
                 }
             }
             int f=focus14[(int)Screen14.Vehicles];
@@ -396,7 +396,7 @@ namespace Amherst
                 Block14(20,y+10,38,38,10,touring==(i==0)?AppColor14[4]:new Color(.27f,.32f,.40f),Icons14.Shade);
                 Mark14(Icons14.Car,28,y+18,22,Color.white);
                 Word14(i==0?"Touring coupe":"Valley GT",68,y+10,150,20,14,White14,true);
-                Word14(Pad16.Text(vehicle14[i]),68,y+29,150,18,11.5f,Dim14);
+                Word14(Pad16.Text(vehicle14[i]),68,y+29,162,18,11.5f,Dim14);
             }
         }
         // A message while the phone is in the pocket.

@@ -105,12 +105,22 @@ namespace Amherst
                 .WithControlsExcluding("<Keyboard>/anyKey")
                 .WithControlsExcluding("<Gamepad>/leftStick")
                 .WithControlsExcluding("<Gamepad>/rightStick")
+                // The console's own buttons: no picture is drawn for them.
+                .WithControlsExcluding("<Gamepad>/systemButton")
+                .WithControlsExcluding("<Gamepad>/micButton")
+                .WithControlsExcluding("<Gamepad>/home")
+                .WithControlsExcluding("<Gamepad>/homeButton")
+                .WithControlsExcluding("<Gamepad>/capture")
                 .WithTimeout(8)
                 .OnCancel(op=>Finish(a,false))
                 .OnComplete(op=>Finish(a,true));
             capture.Start();
         }
 
+#if AMHERST_TESTS
+        // A test rebinds as the key page does.
+        internal static void Override(Cmd cmd,string path){inputs[cmd].ApplyBindingOverride(0,path);Save();}
+#endif
         internal static void Cancel()=>capture?.Cancel();
         static void Finish(InputAction a,bool save){
             capture.Dispose();capture=null;

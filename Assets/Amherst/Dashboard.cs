@@ -89,6 +89,8 @@ namespace Amherst
         }
         // The numbers on the display and the words made from them.
         int i4Act=-1,i4Left=-1,i4Tag=-1,i4Pace=-1;
+        string i4Row;
+        float i4RowWidth;
         string i4ActText,i4LeftText,i4TagText,i4PaceText;
         void Dashboard(){
             var shade=new Color(.018f,.03f,.044f,.88f);
@@ -107,12 +109,12 @@ namespace Amherst
             }
             if(target>=0&&!rally){
                 var to=Destination(target);
-                Fill(25,H-238,214,49,shade);
+                Fill(25,H-238,244,49,shade);
                 Text(to.name,36,H-238,194,25,16,Milk,bold);
                 int left=remaining<152?Mathf.RoundToInt(remaining*3.28084f):1000+Mathf.RoundToInt(remaining/8);
                 if(i4Left!=left){i4Left=left;i4LeftText=DistanceText(remaining);}
-                Text(i4LeftText,36,H-217,89,23,15,Gold,bold);
-                Right(Pad16.Text(cruise?Pad16Hints.Either("{Guided} TAKE OVER","{Wheel} + {Look}: TAKE OVER"):Pad16Hints.Either("{Guided} GUIDED RIDE","{Wheel} + {Look}: GUIDED")),119,H-217,108,23,13,Mint,bold);
+                Text(i4LeftText,36,H-217,60,23,15,Gold,bold);
+                Right(Pad16.Text(cruise?Pad16Hints.Either("{Guided} TAKE OVER","{Wheel} + {Look}: TAKE OVER"):Pad16Hints.Either("{Guided} GUIDED RIDE","{Wheel} + {Look}: GUIDED")),94,H-217,170,23,13,Mint,bold);
             }
             if(!walking){
                 int speedTag=data.controls.Speed(street.id,player,WorldData.Direction(heading));
@@ -141,7 +143,13 @@ namespace Amherst
                 Pad16Hints.Either("{EnterExit} CAR     {Traveler} TRAVELER     {Inspect} INSPECT     {Camera} VIEW     {Map} MAP","{Wheel} + {Look}: TRAVELER, INSPECT, VIEW     {Board} CAR     {OpenMap} MAP"):
                 !cruise&&Mathf.Abs(speed)<.2f?Pad16Hints.Either("{EnterExit} WALK     {Traveler} TRAVELER     {SwapCar} CAR     {Paint} PAINT     {Inspect} INSPECT     {Map} MAP","{Wheel} + {Look}: TRAVELER, CAR, PAINT, INSPECT     {Board} WALK     {OpenMap} MAP"):
                 Pad16Hints.Either("{EnterExit} WALK     {Camera} VIEW     {Map} MAP     {Journal} JOURNAL     {Pause} MENU","{Wheel} + {Look}: JOURNAL     {Board} WALK     {View} VIEW     {OpenMap} MAP     {Menu} MENU"));
-            Right(Pad16.Text(hint),W-593,H-35,565,24,14,Milk,bold);
+            // On a strip of its own: the near black buttons are lost on dark asphalt.
+            string row=Pad16.Text(hint);
+            if(row.Length>0){
+                if(row!=i4Row){i4Row=row;i4RowWidth=Mathf.Ceil(Hud.Measure(row,14,true).x);}
+                Fill(W-40-i4RowWidth,H-37,i4RowWidth+24,28,shade);
+                Right(row,W-928,H-35,900,24,14,Milk,bold);
+            }
             if(Time.unscaledTime<toastUntil){
                 string told=Pad16.Text(toast);
                 float width=Mathf.Clamp(Hud.Measure(told,15).x+46,285,646);

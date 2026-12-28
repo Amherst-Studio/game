@@ -63,15 +63,15 @@ namespace Amherst
                 if(speaking&&subStamp!=e.SubStamp){subStamp=e.SubStamp;who.text=e.Who.ToUpperInvariant();said.text=e.Said;}
                 if(asks&&(cardStamp!=e.CardStamp||cardKeys!=Pad16Hints.Stamp)){
                     cardStamp=e.CardStamp;cardKeys=Pad16Hints.Stamp;
-                    L("card-mode").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} {SignalRight} ","{LeftStep} {RightStep} ")+(e.Timed?"Timed: best of three laps":"Race: 3 laps, five drivers"));
-                    L("card-car").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} {SignalRight} ","{LeftStep} {RightStep} ")+(e.Choice==0?"Your own car":Rally21.Cars[e.Choice-1].name+", on loan"));
+                    L("card-mode").text=Pad16.Text(Pad16Hints.Either("{SignalRight} ","{IndicateRight} ")+(e.Timed?"Timed: best of three laps":"Race: 3 laps, five drivers"));
+                    L("card-car").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} ","{IndicateLeft} ")+(e.Choice==0?"Your own car":Rally21.Cars[e.Choice-1].name+", on loan"));
                     L("card-best").text=e.Record>0?"Your best lap "+Rally21Hud.Time(e.Record):"No lap timed yet";
                 }
                 // The keys as the player has them now: rebound ones, or the pad's.
                 int keys=Pad16Hints.Stamp;
                 if(keyStamp!=keys){
                     keyStamp=keys;
-                    L("card-keys").text=Pad16.Text(Pad16Hints.Either("{SignalLeft} car    {SignalRight} race or timed    {Interact} take part","{LeftStep} car    {RightStep} mode    {Horn} take part"));
+                    L("card-keys").text=Pad16.Text(Pad16Hints.Either("{Interact} take part","{Horn} take part"));
                     L("hint").text=Pad16.Text(Pad16Hints.Either("{Recover} back on course      {LeaveRace} leave the race","{Wheel} wheel: Recover or Leave race"));
                 }
                 Show(L("hint"),e.Now==Live23.State.Count);
