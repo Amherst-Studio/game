@@ -16,7 +16,6 @@ namespace Amherst
         static readonly VehicleTable[] tune18Kind={VehicleTables.Sedan,VehicleTables.Wagon,VehicleTables.Hatchback,VehicleTables.Pickup,
             VehicleTables.Muscle,VehicleTables.Suv,VehicleTables.Van,VehicleTables.Taxi,VehicleTables.Police,
             VehicleTables.Sedan,VehicleTables.Ambulance,VehicleTables.Ambulance,VehicleTables.Sedan3};
-        const float Tune18SedanBar=1.4f;        // its own anti-roll bars let it lean 6.8 degrees at 0.8 g
         static Vector3 Tune18V(Vec v)=>new Vector3(v.X,v.Y,v.Z);
 
         // The kind's row, with the axles and wheels of the street body itself.
@@ -28,7 +27,6 @@ namespace Amherst
             var kind=tune18Kind[shape];var row=kind.Copy();
             var axle=town.Axles18(shape);            // radius, half track, front, back
             row.Name="street "+shape+" ("+kind.Name+")";
-            if(kind==VehicleTables.Sedan)row.Bar=new[]{kind.Bar[0]*Tune18SedanBar,kind.Bar[1]*Tune18SedanBar};
             row.Radius=new[]{axle.x,axle.x};
             row.Sockets=new Vec[4];
             for(int i=0;i<4;i++)row.Sockets[i]=new Vec((i%2==0?1:-1)*axle.y,axle.x,i<2?axle.z:axle.w);
