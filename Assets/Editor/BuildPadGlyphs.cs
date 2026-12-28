@@ -35,7 +35,7 @@ public static class BuildPadGlyphs
         AssetDatabase.ImportAsset(ttf,ImportAssetOptions.ForceSynchronousImport);
         var source=AssetDatabase.LoadAssetAtPath<Font>(ttf);
         FontEngine.InitializeFontEngine();
-        var made=FontAsset.CreateFontAsset(source,Em,8,GlyphRenderMode.COLOR,2048,1024,AtlasPopulationMode.Dynamic,false);
+        var made=FontAsset.CreateFontAsset(source,Em,4,GlyphRenderMode.COLOR,2048,1024,AtlasPopulationMode.Dynamic,false);
         made.dynamicDataPersistence=DynamicDataPersistence.SessionOnly;
         var all=new StringBuilder();
         foreach(var p in list)all.Append((char)p.unicode);

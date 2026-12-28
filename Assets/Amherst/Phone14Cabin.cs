@@ -239,7 +239,7 @@ namespace Amherst
 
         // ------------------------------------------------------------ over the picture
         void Pill14(string text,float y,bool bright){
-            float w=text.Length*8.2f+34,x=W*.5f-w*.5f;
+            float w=Mathf.Ceil(Hud.Measure(text,14,true).x)+34,x=W*.5f-w*.5f;
             i4Layer.Block(x,y,w,31,15.5f,new Color(.04f,.05f,.07f,.80f));
             i4Layer.Word(text,x,y,w,31,14,bright?Gold:Milk,"heavy",TextAnchor.MiddleCenter);
         }

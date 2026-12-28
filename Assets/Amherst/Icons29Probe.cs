@@ -102,6 +102,20 @@ namespace Amherst
             Shops15Host.Pad16Host().Pad16OpenAt(0);
             yield return Icons29Screen("shop",d=>new[]{d==0?"{Pause} CLOSE":"{Close} CLOSE"});
             Shops15Host.Pad16CloseMenu();yield return Icons29Wait(1);
+            Shops15Host.Pad16Host().Pad16OpenAt(System.Array.FindIndex(Shops15Places.All,p=>p.kind==Shops15Places.Home));
+            yield return Icons29Screen("home",d=>new[]{d==0?"{Pause} CLOSE":"{Close} CLOSE"});
+            Shops15Host.Pad16CloseMenu();yield return Icons29Wait(1);
+            // The stones on the shore, and talking to someone on foot.
+            Talk16ProbeStand(Beach,0);
+            yield return Icons29Wait(4);
+            toast="";toastUntil=0;
+            yield return Icons29Screen("stones",d=>new[]{d==0?"{Stones}":"{Wheel} + {Look}"});
+            int giver=0;
+            while(giver<missions13Starts.Length-1&&!(missions13HasStart[giver]&&Missions13Waiting(giver)))giver++;
+            Talk16ProbeStand(missions13Starts[giver],0);
+            yield return Icons29Wait(5);
+            missions13Offer=-1;toast="";toastUntil=0;
+            yield return Icons29Screen("talk",d=>new[]{"{Use} Talk"});
             Go14(Screen14.Vehicles,true);
             yield return Icons29Screen("vehicles",d=>new string[0]);
             Go14(Screen14.Home,false);yield return Icons29Wait(1);
@@ -126,6 +140,9 @@ namespace Amherst
             Icons29Line(Pad16.Text("{EnterExit}")==G("key_j"),"a rebound key shows its new cap");
             Icons29Use(1);
             Icons29Line(Pad16.Text("{Headlights}")==G("xb_rt"),"a rebound button shows its new picture");
+            Pad16.Host.pad16Southpaw=true;
+            Icons29Line(Pad16.Text("{Move} {Look}")==G("pad_right")+" "+G("pad_left"),"left-handed sticks swap the pictures");
+            Pad16.Host.pad16Southpaw=false;
 
             if(!walking){speed=0;ToggleCar();}
             yield return Icons29Wait(1);

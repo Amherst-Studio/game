@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!21 &-3793598945028495695
+--- !u!21 &-5586099973551732681
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _MainTex:
-        m_Texture: {fileID: 8187896369406021648}
+        m_Texture: {fileID: 5820688445486742578}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -54,7 +54,7 @@ MonoBehaviour:
   m_Name: PadGlyphFont
   m_EditorClassIdentifier: UnityEngine.dll::UnityEngine.TextCore.Text.FontAsset
   m_Version: 1.2.0
-  m_Material: {fileID: -3793598945028495695}
+  m_Material: {fileID: -5586099973551732681}
   m_SourceFontFileGUID: eb0a46ed4f3845942b76006bb7bcf208
   m_ShowObsoleteProperties: 0
   m_fontAssetCreationEditorSettings:
@@ -84,15 +84,15 @@ MonoBehaviour:
     m_FaceIndex: 0
     m_FamilyName: PadGlyphs
     m_StyleName: Regular
-    m_PointSize: 64
+    m_PointSize: 48
     m_Scale: 1
     m_UnitsPerEM: 1000
-    m_LineHeight: 67
-    m_AscentLine: 56
+    m_LineHeight: 72
+    m_AscentLine: 53
     m_CapLine: 0
     m_MeanLine: 0
     m_Baseline: 0
-    m_DescentLine: -11
+    m_DescentLine: -19
     m_SuperscriptOffset: 0
     m_SuperscriptSize: 0
     m_SubscriptOffset: 0
@@ -105,7 +105,7 @@ MonoBehaviour:
   m_GlyphTable: []
   m_CharacterTable: []
   m_AtlasTextures:
-  - {fileID: 8187896369406021648}
+  - {fileID: 5820688445486742578}
   m_AtlasTextureIndex: 0
   m_IsMultiAtlasTexturesEnabled: 0
   m_GetFontFeatures: 1
@@ -113,7 +113,7 @@ MonoBehaviour:
   m_DynamicDataPersistence: 0
   m_AtlasWidth: 2048
   m_AtlasHeight: 1024
-  m_AtlasPadding: 8
+  m_AtlasPadding: 4
   m_AtlasRenderMode: 69652
   m_UsedGlyphRects: []
   m_FreeGlyphRects:
@@ -156,7 +156,7 @@ MonoBehaviour:
   m_BoldStyleSpacing: 7
   m_ItalicStyleSlant: 35
   m_TabMultiple: 10
---- !u!28 &8187896369406021648
+--- !u!28 &5820688445486742578
 Texture2D:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
