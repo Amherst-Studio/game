@@ -51,7 +51,7 @@ namespace Amherst
             if(!walking){speed=0;ToggleCar();}
             yield return Icons29Wait(2.5f);
             Tell(Pad16Hints.Either("{Forward} {Left} {ReverseDrop} {Right} Walk  /  {Run} Run  /  {JumpBrake} Jump, climb  /  {EnterExit} Get in",
-                "{Move} Walk  /  {Sprint} Run  /  {Wheel} + {Look}: Jump  /  {Board} Get in"),600);
+                "{Move} Walk  /  {Sprint} Run  /  {Jump} Jump  /  {Board} Get in"),600);
             yield return Icons29Screen("walking",d=>d==0?new[]{"{EnterExit}","{Traveler}","{Inspect}","{Camera}","{Map}","{Forward}","{JumpBrake}"}:
                 new[]{"{Wheel} + {Look}","{Board}","{Raise}","{OpenMap}","{Move}","{Sprint}"});
 

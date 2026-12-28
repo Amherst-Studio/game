@@ -12,7 +12,7 @@ namespace Amherst
 
         string[] i4PauseKeys,i4PadKeys;
         int i4PauseDevice=-1,i4KeysStamp;
-        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Run   /   handbrake","Get in or out","Look around","Talk, shop, home   /   horn","Map   /   phone   /   knife",
+        static readonly string[] i4PadDoes={"Walk   /   gas and brake","Jump   /   handbrake","Get in or out","Look around","Talk, shop, home   /   run or horn","Map   /   phone   /   knife",
             "Punch or lights   /   back or view","Action wheel: journal, postcard, recover, time","Radio while driving"};
         string[] i4KeyDoes;
 
@@ -39,8 +39,8 @@ namespace Amherst
                 string one=Pad16.Text(first),two=Pad16.Text(second);
                 return one==two?one:one+" / "+two;
             }
-            return new[]{Pad16.Text("{Move}   /   {Brake} {Gas}"),Pair("{Sprint}","{Handbrake}"),Pair("{Board}","{Dismount}"),Pad16.Text("{Look}"),
-                Pad16.Text("{Talk} / {Horn}"),Pad16.Text("{OpenMap} / {Raise} / {PadKnife}"),Pair("{Punch}","{Headlights}")+"   /   "+Pair("{Cancel}","{View}"),
+            return new[]{Pad16.Text("{Move}   /   {Brake} {Gas}"),Pair("{Jump}","{Handbrake}"),Pair("{Board}","{Dismount}"),Pad16.Text("{Look}"),
+                Pad16.Text("{Talk} / ")+Pair("{Sprint}","{Horn}"),Pad16.Text("{OpenMap} / {Raise} / {PadKnife}"),Pair("{Punch}","{Headlights}")+"   /   "+Pair("{Cancel}","{View}"),
                 Pad16.Text("{Wheel} + {Look}"),Pad16.Text("{Tune} + {Look}")};
         }
 
@@ -197,7 +197,7 @@ namespace Amherst
                 "{Move} Move   {LeftStep}{UpStep}{DownStep}{RightStep} Jump   {Wheel} / {Tune} Prev / next   {Glance} Filter   {Brake} / {Gas} Zoom\n"+
                 "{Click} Set / clear   {Pin} Center   "+
                 (Coop16Riding||aboard14?"":Pad16Riding?"{Dismount} Guided ride   ":"{Board} Guided ride   ")+
-                (walking&&!Pad16Riding&&!aboard14&&!Coop16Riding?"{Jump} Search   ":"{Horn} Search   ")+"{Close} Close");
+                (walking&&!Pad16Riding&&!aboard14&&!Coop16Riding?"{Sprint} Search   ":"{Horn} Search   ")+"{Close} Close");
         }
         bool Pad30Update(){
             bool active=Pad30OwnsInput();

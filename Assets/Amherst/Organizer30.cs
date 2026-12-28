@@ -162,7 +162,7 @@ namespace Amherst
             string Organizer30Keys(){
                 string option=e.StagePick>=0?"stage":"car",accept=e.StagePick>=0?"guide":"start";
                 if(Pad16.UsingPad){
-                    string mode=g.walking?Pad16.Text("{Jump}"):Pad16.Text("{IndicateRight}");
+                    string mode=g.walking?Pad16.Text("{Sprint}"):Pad16.Text("{IndicateRight}");
                     string use=g.walking?Pad16.Text("{Talk}"):Pad16.Text("{Horn}");
                     return Pad16.Text("{IndicateLeft}")+" "+option+"   "+mode+" mode   "+use+" "+accept+
                         "   "+Pad16.Text(g.walking?"{Cancel}":"{View}")+" close";

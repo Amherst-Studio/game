@@ -4,7 +4,7 @@ using static Amherst.WorldData;
 
 // Swimming (Sprint 21). Wading slows with the depth; from 1.2 m the player floats and
 // swims: Shift sprints while the wind lasts, hold E (pad D-pad right) or Left Ctrl to dive,
-// Space (pad left stick click) comes up or climbs out. Breath, October cold and wet clothes.
+// Space (pad A) comes up or climbs out. Breath, October cold and wet clothes.
 // Nothing is saved: all of it is over within a minute or two of leaving the water.
 // Test switch: -swim21Probe (with -amherstTest -detail).
 namespace Amherst

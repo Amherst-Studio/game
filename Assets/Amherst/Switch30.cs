@@ -262,7 +262,7 @@ namespace Amherst {
                 Switch30Pick=(Switch30Pick+step+travelers.Length)%travelers.Length;
                 for(int i=0;i<travelers.Length;i++)if(Switch30Tap(Cmd.Answer1+i))Switch30Pick=i;
                 Switch30Refresh();
-                if(Switch30Phone&&Time.frameCount!=Switch30Opened&&(Switch30Tap(Cmd.Select)||Switch30Tap(Cmd.Accept)||Switch30Tap(Cmd.Sprint)))release=true;
+                if(Switch30Phone&&Time.frameCount!=Switch30Opened&&(Switch30Tap(Cmd.Select)||Switch30Tap(Cmd.Accept)||Switch30Tap(Cmd.Jump)))release=true;
             }
             if(release)Switch30Finish(Switch30Open?Switch30Pick:Switch30Previous);
         }
