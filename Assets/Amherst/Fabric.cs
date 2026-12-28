@@ -585,8 +585,8 @@ namespace Amherst {
             while(fabricUpload36!=null||fabricDone.TryDequeue(out fabricUpload36)){
                 double before=fabricClock.Elapsed.TotalMilliseconds;
                 long p13=Load13.Begin();
-                // Only borrow time from the hidden approach. A cut or a close arrival must finish now.
-                bool hidden=fabricUpload36.near&&FabricGap(fabricUpload36.cell,fabricEye)>FabricShow18+4;
+                // What is far off can wait a few frames, a horizon block too. A cut or a close arrival must finish now.
+                bool hidden=FabricGap(fabricUpload36.cell,fabricEye)>FabricShow18+4;
                 bool done=FabricPublish(fabricUpload36,covered||hidden?until:double.PositiveInfinity);
                 Load13.End(Load13.FabricPublish,p13);
                 fabricUploadWorst=Math.Max(fabricUploadWorst,fabricClock.Elapsed.TotalMilliseconds-before);

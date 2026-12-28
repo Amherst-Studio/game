@@ -558,7 +558,7 @@ namespace Amherst
             int row=arms29Held;
             if(row!=0)p.held=Arms29.Rows[row].wire;
             if(fight30Stomp>=0)return;
-            if(Guns27Out){
+            if(Guns27Out&&!Move10Busy){
                 p.pose=guns27Reload>0?7:Valley.Time-guns27FiredAt<.15f?6:5;
                 // Reloading: how far. Else how it is held: 255 aimed, 128 running, 0 lowered.
                 p.phase=guns27Reload>0?Mathf.RoundToInt(255*Mathf.Clamp01(1-guns27Reload/Arms29.Rows[row].reload))
