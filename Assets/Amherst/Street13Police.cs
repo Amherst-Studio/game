@@ -16,6 +16,8 @@ namespace Amherst
         sealed class Street13Cop {
             public bool on,sent,wood;
             public Vector2 map,forward,goal;
+            public Vector2 dispatchAt61;
+            public float dispatchStill61;
             public float speed,travel,repath,stuck,rammed;
             public List<Vector2> route;
             public int next,who;
@@ -206,7 +208,15 @@ namespace Amherst
                 var c=street13Cops[i];
                 if(!c.on||c.who!=Coop29Quarry)continue;
                 if((c.map-player).sqrMagnitude>Police30.Leave*Police30.Leave&&(coop29Away||!Valley.Visible(c.at,3))){Coop29Retire(i);continue;}
-                if(!Collide16Wrecked(i)&&!Wreck31Dead(Wreck31Police(i)))out_++;
+                if(Collide16Wrecked(i)||Wreck31Dead(Wreck31Police(i)))continue;
+                // Backing and nudging can reset the speed timer without clearing the block.
+                if(street13Alert<=0||c.sent||(c.map-c.dispatchAt61).sqrMagnitude>Street13CopLength*Street13CopLength){
+                    c.dispatchAt61=c.map;c.dispatchStill61=0;
+                }else if((c.dispatchStill61+=dt)>5&&Coop16Nearest2(c.map)>45*45&&
+                    (!Valley.Visible(c.at,3)||!coop16On&&!Police30Line(c.map,player))){
+                    Coop29Retire(i);continue;
+                }
+                out_++;
             }
             street13Spawn-=dt;
             if(street13Spawn<=0&&out_<(coop16On?coop29Quota[Coop29Quarry]:Police30.Cars[street13Stars])){street13Spawn=Street13SpawnCop()?Police30.Every[street13Stars]:.25f;}
@@ -317,7 +327,7 @@ namespace Amherst
                 // Nor on top of anything that drives here.
                 foreach(var c in traffic)if((c.lane-q).sqrMagnitude<12*12){taken=true;break;}
                 if(taken){street13Crowded++;continue;}
-                free.map=q;free.goal=street13LastSeen;
+                free.map=free.dispatchAt61=q;free.dispatchStill61=0;free.goal=street13LastSeen;
                 Street13Plan(free);
                 // The first ones have to be there soon, or whoever just stands there is never found.
                 if(!looked&&!patrol&&free.route!=null&&WorldData.Length(free.route,q)>Police30.FirstRoad){
