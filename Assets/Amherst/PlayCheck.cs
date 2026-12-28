@@ -214,6 +214,7 @@ namespace Amherst
             foreach(var own in ownTests)if(Valley.Has(own)){Directory.CreateDirectory(TestFolder);yield break;}
             Directory.CreateDirectory(TestFolder);
             if(Valley.Has("-pace17Probe")){yield return ShotGuard(Pace17Probe());yield break;}
+            if(Valley.Has("-openingProbe")){yield return ShotGuard(OpeningProbe());yield break;}
             if(Valley.Has("-dayProbe")){yield return DayProbe();Application.Quit();yield break;}
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-feelProbe")>=0){yield return ShotGuard(FeelProbe());Application.Quit();yield break;}
             if(Valley.Has("-audioProbe")){yield return AudioProbe();Application.Quit();yield break;}

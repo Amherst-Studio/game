@@ -35,7 +35,7 @@ namespace Amherst
         readonly List<float> shotFrame=new List<float>(4096),shotMain=new List<float>(4096),shotGpu=new List<float>(4096);
         readonly FrameTiming[] shotTiming=new FrameTiming[1];
 
-        IEnumerator ShotTour()=>ShotGuard(ShotRows());
+        IEnumerator ShotTour()=>ShotGuard(Valley.Has("-afterSchool")?SchoolOpening():ShotRows());
 
         // Runs a coroutine tree by hand so an exception anywhere inside it is reported instead of silently ending the run.
         IEnumerator ShotGuard(IEnumerator root){

@@ -144,7 +144,6 @@ namespace Amherst
         }
 #if AMHERST_TESTS
         internal int Landings23,Steps23,Starts23;
-        internal T.Director Director23=>d;
 #endif
         internal void Landing23(Vector3 at,bool road,bool run,int foot){
             string name=road?(run?"step/asphalt/run":"step/asphalt/walk"):(run?"step/concrete/run":"step/concrete/walk");
@@ -159,6 +158,7 @@ namespace Amherst
             Play23(heavy?"car/open_truck":old?"car/open_old":"car/open_car",at,open);
             Play23(heavy?"car/shut_truck":old?"car/shut_old":"car/shut_car",at,shut);
         }
+        internal T.Director Director23=>d;
         public void BusStop(Vector3 door,bool opening){
             if(opening)Play23("bus/air",door);
             Play23("bus/door",door,opening?.25f:0,0,opening?0:1);
