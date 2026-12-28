@@ -350,6 +350,7 @@ namespace Amherst
             Race23 coop29Copy;
             string coop29Result;
             readonly int[] coop29Seats=new int[Cars];
+            readonly double[] coop29Sample=new double[Cars];
             public int Coop29Me=>coop29Grid>=0?coop29Grid:Me;
             bool Coop29Remote=>g.coop29Bay!=null&&g.coop29Bay.leader!=g.Coop16Me&&(Now==State.Idle||!Timed);
             public string Coop29Name(int slot){
@@ -396,17 +397,25 @@ namespace Amherst
                 for(int i=2;i<Me;i++){
                     int seat=a.Seat(i);
                     if(coop29Seats[i]!=seat+1){
+                        coop29Sample[i]=0;
                         coop29Seats[i]=seat+1;race.Coop29Human(i,seat>=0);change=true;
                     }
                     if(seat<0||!g.Coop29Position(seat,out var map))continue;
                     ref var c=ref race.Cars[i];
                     if(c.finish>0||race.Time<-.5f)continue;
-                    float along=Project(map,c.along,30,out float across);
+                    double stamp=g.coop16Guests[seat].last;
+                    if(stamp!=0&&stamp==coop29Sample[i])continue;
+                    float window=Coop29Window(coop29Sample[i],stamp);
+                    coop29Sample[i]=stamp;
+                    float along=Project(map,c.along,window,out float across);
                     if(Mathf.Abs(across)>Circuit23.Half+4)continue;
                     c.along=along;c.across=across;c.speed=seat==g.Coop16Me?Pace():Mathf.Abs(g.coop16Guests[seat].speed);
                 }
                 if(change){CarsNewRace();CarsPlace();}
             }
+            // Only a gap between packets widens the search. Rejected shortcuts cannot bank time.
+            static float Coop29Window(double last,double stamp)=>last<=0?30:
+                Mathf.Clamp(2*Mathf.Ceil((float)(stamp-last)*25),30,150);
             public bool Coop29Picture(Coop29Lease a){
                 if(!raceOwn||race==null||Timed||coop29Number!=a.number||Now==State.Card)return false;
                 ref var s=ref a.frame;
@@ -460,6 +469,7 @@ namespace Amherst
                 alpha=1;
                 if(entered){
                     Clock=clock;
+                    if(race.Over&&standingsDue)Standings();
                     if(Now==State.Results&&coop29Result!=a.board){coop29Result=a.board;ResultStamp++;}
                 }
             }

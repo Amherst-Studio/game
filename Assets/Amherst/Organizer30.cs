@@ -40,7 +40,7 @@ namespace Amherst
             }
             Light deskLight;
             Material bulb;
-            public bool Offer30=>Built&&Now==State.Idle&&act==0&&fade<=0&&Near30();
+            public bool Offer30=>Built&&Now==State.Idle&&coop29Number==0&&act==0&&fade<=0&&Near30();
             bool Near30()=> (g.player-Organizer30At).sqrMagnitude<(g.walking?12.25f:36f)
                 &&(g.walking||Mathf.Abs(g.speed)<2)&&!g.up14&&!g.inspecting&&!g.typing
                 &&g.page==0&&!g.Move10Limp&&g.street13Outcome==0&&!g.Bike29Riding;
@@ -54,7 +54,7 @@ namespace Amherst
 
             bool Organizer30Look(){
                 if(!Offer30)return false;
-                if(g.I1Phone(Cmd.Interact)&&Organizer30Allowed()){
+                if(g.Card21(Cmd.Interact)&&Organizer30Allowed()){
                     Organizer=true;arrivedWalking=g.walking;
                     Choice=!g.walking&&Rally21.Is(g.Body21)?0:Rally21.Vetta-Rally21.Pippin+1;
                     Timed=false;StagePick=-1;SaidLeft=0;Now=State.Card;CardStamp++;
@@ -64,21 +64,21 @@ namespace Amherst
             }
 
             void Organizer30Card(){
-                if(!Near30()||arrivedWalking!=g.walking||!Organizer30Allowed()||g.I1Phone(Cmd.LeaveRace)){
+                if(!Near30()||arrivedWalking!=g.walking||!Organizer30Allowed()||g.Card21(Cmd.LeaveRace)){
                     Now=State.Idle;return;
                 }
-                if(g.I1Phone(Cmd.SignalRight)){
+                if(g.Card21(Cmd.SignalRight)){
                     if(StagePick>=0)StagePick=-1;
                     else if(Timed){Timed=false;StagePick=0;}
                     else Timed=true;
                     CardStamp++;
                 }
-                if(g.I1Phone(Cmd.SignalLeft)){
+                if(g.Card21(Cmd.SignalLeft)){
                     if(StagePick>=0)StagePick=(StagePick+1)%Rally21.Stages.Length;
                     else {Choice=(Choice+1)%4;if(Choice==0&&g.walking)Choice=1;}
                     CardStamp++;
                 }
-                if(!g.I1Phone(Cmd.Interact))return;
+                if(!g.Card21(Cmd.Interact))return;
                 if(StagePick<0){Act(1);return;}
                 var stage=Rally21.Stages[StagePick];
                 g.previewPin=g.pin=g.data.Pin(stage.Point(stage.start),stage.name);

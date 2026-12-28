@@ -404,7 +404,7 @@ namespace Amherst
         }
         void Collide16WakeParked(Vector2 map){
             for(int i=0;i<parkedNear.Count;i++){
-                if((parkedNear[i].map-map).sqrMagnitude>.01f)continue;
+                if(Coop16CarKey(parkedNear[i].map)!=Coop16CarKey(map))continue;
                 var slot=parkedNear[i];
                 Crash8WakeParked(in slot);
                 return;

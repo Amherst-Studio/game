@@ -30,7 +30,8 @@ namespace Amherst
         int Coop29Find(int kind,Vector2 at){
             for(int i=0;i<coop29Count;i++){
                 ref var t=ref coop29Things[i];
-                if((kind==0?Coop29Car(t):t.kind==kind)&&(Coop29At(t)-at).sqrMagnitude<.01f)return i;
+                if(kind==0?!Coop29Car(t):t.kind!=kind)continue;
+                if(kind==4?(Coop29At(t)-at).sqrMagnitude<.01f:Coop16CarKey(Coop29At(t))==Coop16CarKey(at))return i;
             }
             return -1;
         }
@@ -100,7 +101,7 @@ namespace Amherst
                         pose=Matrix4x4.TRS(data.World(at,t.lift),data.Orientation(at,t.yaw),Vector3.one)};
                     street13Left.Add(slot);
                 }else{
-                    for(int i=street13Left.Count-1;i>=0;i--)if((street13Left[i].map-at).sqrMagnitude<.01f)street13Left.RemoveAt(i);
+                    for(int i=street13Left.Count-1;i>=0;i--)if(Coop16CarKey(street13Left[i].map)==Coop16CarKey(at))street13Left.RemoveAt(i);
                     Coop29Unpark(at);
                 }
             }else if(t.kind==2)Coop29ApplyMount(t,add);
@@ -114,7 +115,7 @@ namespace Amherst
             }else if(t.kind==4)Coop29Broken(t,add);
         }
         void Coop29Unpark(Vector2 at){
-            for(int i=parkedNear.Count-1;i>=0;i--)if((parkedNear[i].map-at).sqrMagnitude<.01f)parkedNear.RemoveAt(i);
+            for(int i=parkedNear.Count-1;i>=0;i--)if(Coop16CarKey(parkedNear[i].map)==Coop16CarKey(at))parkedNear.RemoveAt(i);
             Street13Unsolid(at);
         }
         partial void Coop29SeenBegin(bool client){
@@ -184,7 +185,7 @@ namespace Amherst
             }
             int i=Coop29Find(0,at);
             int kind=i>=0?1:found.kind==3?9:found.kind==4?4:8;
-            int value=i>=0?coop29Things[i].number:kind==9?found.lot.id:0;
+            int value=i>=0?coop29Things[i].number:kind==9?found.lot.id:kind==8?found.slot.roadKey:0;
             Coop29Ask(Coop29TakeCar,kind,Coop29CarCode(type,paint,yaw),at,value,(yes,result)=>{
                 if(!yes){Tell("That car is gone",2);return;}
                 if(Coop16Riding||aboard14||rooms19Room!=null||Lake27Mounted||Move10Busy||(player-at).sqrMagnitude>64){
@@ -200,30 +201,45 @@ namespace Amherst
             float gap=.1f;
             if(!town.Street13MapCar(at,Valley.CarLength,Valley.CarWidth,ref gap,out var type,out var colour,out var pose))return false;
             centre=new Vector2(pose.m03,-pose.m23);
-            if((centre-at).sqrMagnitude>=.01f||coop16MapCars.ContainsKey(Coop16CarKey(centre)))return false;
+            if(Coop16CarKey(centre)!=Coop16CarKey(at)||coop16MapCars.Contains(Coop16CarKey(centre)))return false;
             paint=Coop29Paint(type,colour);return true;
         }
-        bool Coop29KerbAt(Vector2 at,out ParkedSlot found){
-            // parkedNear also contains numbered cars. Only their number can remove them.
+        readonly List<ParkedSlot> coop29Candidate=new List<ParkedSlot>(1);
+        bool Coop29KerbAt(Vector2 at,out ParkedSlot found,int roadKey=0){
             found=default;
-            foreach(var slot in parkedNear){
-                if((slot.map-at).sqrMagnitude>=.01f||coop29Kerb.Contains(Coop16CarKey(slot.map))||Coop29Find(0,slot.map)>=0)continue;
-                found=slot;return true;
+            var key=Coop16CarKey(at);
+            if(coop29Kerb.Contains(key)||Coop29Find(0,at)>=0)return false;
+            var cell=WorldData.Cell(at);
+            for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+                if(!parkedCells.TryGetValue(cell+new Vector2Int(x,y),out var slots))continue;
+                foreach(var slot in slots)if(Coop16CarKey(slot.map)==key){found=slot;return true;}
             }
-            return false;
+            if(roadKey==0&&Rally21.CarsReady){
+                for(int y=0;y<yard21.Length;y++)for(int b=0;b<3;b++){
+                    var p=Bay21At(y,b);
+                    if(Coop16CarKey(p)!=key)continue;
+                    found=Slot21(p,WorldData.Heading(yard21[y].face),Rally21.Pippin+b,0);return true;
+                }
+            }
+            if(roadKey<=0||roadKey>data.roads.Length)return false;
+            coop29Candidate.Clear();
+            var build=ParkedBuild(cell,coop29Candidate,roadKey-1,at);
+            while(build.MoveNext()){}
+            if(coop29Candidate.Count==0)return false;
+            found=coop29Candidate[0];return true;
         }
         bool Coop29StandingAt(Vector2 at,out Vector2 centre){
             int i=Coop29Find(0,at);
             if(i>=0){centre=Coop29At(coop29Things[i]);return true;}
             if(Coop29KerbAt(at,out var slot)){centre=slot.map;return true;}
-            foreach(var car in town.lots10Near)if(!car.gone&&(car.map-at).sqrMagnitude<.01f){centre=car.map;return true;}
+            foreach(var car in town.lots10Near)if(!car.gone&&Coop16CarKey(car.map)==Coop16CarKey(at)){centre=car.map;return true;}
             return Coop29MapAt(at,out centre,out _);
         }
         bool Coop29RemoveStanding(in Coop29Request q,Vector2 at,out int paint){
             paint=0;
             if(q.kind==(q.sub==Coop29TakeCar?1:2)){
                 int i=Coop29Index(q.value);
-                if(i<0||!Coop29Car(coop29Things[i])||(Coop29At(coop29Things[i])-at).sqrMagnitude>.01f)return false;
+                if(i<0||!Coop29Car(coop29Things[i])||Coop16CarKey(Coop29At(coop29Things[i]))!=Coop16CarKey(at))return false;
                 paint=coop29Things[i].data;Coop29ThingGone(q.value);return true;
             }
             if(q.kind==4){
@@ -231,7 +247,7 @@ namespace Amherst
                 Coop16TookMap(new Vector3(centre.x,0,-centre.y));return true;
             }
             if(q.kind==8){
-                if(!Coop29KerbAt(at,out var slot))return false;
+                if(!Coop29KerbAt(at,out var slot,q.value))return false;
                 paint=Coop29Paint(slot.type,slot.paint);
                 return Coop29ThingAdd(8,slot.map,0,0,0)!=0;
             }
@@ -281,8 +297,14 @@ namespace Amherst
                 int carData=coop29HeldCar[seat]-1;
                 if(carData<0&&seat==Coop16Me)carData=q.value&65535;
                 if(carData<0||carData!=(q.value&65535))return;
-                if(distance>225&&(Coop29At(coop29Loans[seat])-at).sqrMagnitude>1)return;
-                yes=Coop29ThingAdd(1,at,(q.value>>16)*.01f,(short)q.index*.0001f,carData)!=0;
+                float lift=(q.value>>16)*.01f;
+                if(distance>225&&(Coop29At(coop29Loans[seat])-at).sqrMagnitude>1){
+                    // The reliable exit can overtake the first pose after a grid move.
+                    // Only surrender an existing grant, at the host's known position.
+                    if(coop29HeldCar[seat]==0)return;
+                    at=here;lift=.012f;
+                }
+                yes=Coop29ThingAdd(1,at,lift,(short)q.index*.0001f,carData)!=0;
                 if(yes){coop29HeldCar[seat]=0;coop29Loans[seat]=default;}return;
             }
             if(distance>81)return;

@@ -59,10 +59,12 @@ namespace Amherst
         internal Neighborhood Town21=>town;
         internal void Tell21(string message,float seconds=3)=>Tell(message,seconds);
         internal string Ride21=>Rally21.Is(Body21)?Rally21.Name(Body21):Radar15RideName();
-        internal bool Tap21(Key key)=>Tap(key);
+        bool GameInput21()=>page==0&&!typing&&!window16&&!up14&&!inspecting&&!Switch30Mask&&!openingOn&&!World16Frozen;
+        internal bool Tap21(Key key)=>GameInput21()&&Tap(key);
         // Keys that belong to the event for the moment (Masks): the rest of the game does not hear them.
-        internal bool Hold21(Key key)=>RawHeld14(key);
-        internal bool Card21(Key key)=>(testing?castTaps.Contains(key):Keys!=null&&Keys[key].wasPressedThisFrame)||ExtraTap(key);
+        internal bool Hold21(Key key)=>GameInput21()&&RawHeld14(key);
+        internal bool Card21(Key key)=>GameInput21()&&Raw14(key);
+        internal bool Card21(Cmd cmd)=>GameInput21()&&I1Phone(cmd);
         // Why an event cannot be run now, or null.
         internal string Busy21(){
             if(aboard14||Coop16Riding)return "Not from the passenger seat";
@@ -266,6 +268,7 @@ namespace Amherst
         void Card(){
             var s=Rally21.Stages[Stage];
             if(g.Walking21||Mathf.Abs(g.Speed21)>3||(g.Player21-s.Point(s.start)).sqrMagnitude>(ArchReach+4)*(ArchReach+4)||g.Busy21()!=null){
+                act=Act.None;fadingOut=false;
                 Now=State.Idle;Stage=-1;return;
             }
             if(act!=Act.None)return;
@@ -301,8 +304,8 @@ namespace Amherst
         }
 
         void Ready(){
+            if(Now!=State.Card||g.Walking21||(uint)Stage>=Rally21.Stages.Length){Now=State.Idle;Stage=-1;return;}
             var s=Rally21.Stages[Stage];
-            if(Now!=State.Card||g.Walking21){Now=State.Idle;Stage=-1;return;}
             if(!Coop29SharedSky){
                 savedWeather=Valley.Weather;savedHour=Valley.Hour;weatherHeld=Rally21.SkyHeld=true;
                 Valley.RequestWeather(Sky==1?2:s.weather,true);Valley.RequestHour(Sky==2?23:s.hour,true);

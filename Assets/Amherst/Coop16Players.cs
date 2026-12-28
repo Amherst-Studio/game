@@ -111,7 +111,7 @@ namespace Amherst
         }
         readonly Coop16Guest[] coop16Guests=new Coop16Guest[Net16Session.MaxPeers];
         Transform coop16Root;
-        readonly Dictionary<Vector2Int,Vector2> coop16MapCars=new Dictionary<Vector2Int,Vector2>(64);
+        readonly HashSet<Vector2Int> coop16MapCars=new HashSet<Vector2Int>();
         int coop16Seat=-1;float coop16RosterClock;
         readonly byte[] coop16Gen=new byte[Net16Session.MaxPeers];    // host: who sits in a slot, counted per join
         // Sender's clocks are 31-bit milliseconds.

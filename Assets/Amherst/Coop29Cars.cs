@@ -121,6 +121,7 @@ namespace Amherst
                 var c=coop16Cars[i];if((c.flags&2)!=0)Coop29Box(c.at,c.turn,c.type,-1);
             }
             for(int i=0;i<2;i++)if(coop29Mounts[i].number!=0&&Coop29Pilot(i)<0){
+                if(i==Coop29Cycle&&Bike29Actor>=0)continue;
                 var m=coop29Mounts[i];var p=Coop29At(m);
                 Coop29Box(data.World(p,0),data.Orientation(p,m.yaw),-1,-1,0,true);
             }
@@ -334,18 +335,19 @@ namespace Amherst
         void Coop16TookMap(Vector3 where){
             if(!coop16On||coop16Client)return;
             var p=new Vector2(where.x,-where.z);Coop16DropMapCar(p);
-            coop16MapCars[Coop16CarKey(p)]=p;
-            var w=Coop16Begin16(C16MapCar);w.U16(1);w.Fixed32(p.x,100);w.Fixed32(p.y,100);Coop16Send(w);
+            var key=Coop16CarKey(p);
+            if(!coop16MapCars.Add(key))return;
+            var w=Coop16Begin16(C16MapCar);w.U16(1);w.I32(key.x);w.I32(key.y);Coop16Send(w);
         }
-        // One entry to a square metre: cars stand further apart, and nobody can make the set grow past the town.
-        static Vector2Int Coop16CarKey(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(Mathf.Round(p.x*100)*.01f),Mathf.RoundToInt(Mathf.Round(p.y*100)*.01f));
+        // Same centimetre grid as Fixed32(...,100) for immediate and late-join messages.
+        static Vector2Int Coop16CarKey(Vector2 p)=>Neighborhood.Street13Key(p);
         const int Coop16Chunk=128;
         // All of them, for somebody joining.
         void Coop16SendMapCars(int to){
             int left=coop16MapCars.Count,room=0;Net16Writer w=null;
-            foreach(var p in coop16MapCars.Values){
+            foreach(var key in coop16MapCars){
                 if(room==0){room=Mathf.Min(left,Coop16Chunk);left-=room;w=Coop16Begin16(C16MapCar);w.U16(room);}
-                w.Fixed32(p.x,100);w.Fixed32(p.y,100);
+                w.I32(key.x);w.I32(key.y);
                 if(--room==0)coop16.Send(to,w.Data,w.Length,true);
             }
         }
@@ -356,7 +358,7 @@ namespace Amherst
                 var p=new Vector2(r.Fixed32(100,Coop16Edge),r.Fixed32(100,Coop16Edge));
                 if(!r.Ok)return;
 
-                coop16MapCars[Coop16CarKey(p)]=p;
+                coop16MapCars.Add(Coop16CarKey(p));
                 Coop16DropMapCar(p);
             }
         }
@@ -364,7 +366,7 @@ namespace Amherst
             town.Coop16Gone(p);             // for a block that is not loaded yet
             float gap=.1f;
             if(town.Street13MapCar(p,Valley.CarLength,Valley.CarWidth,ref gap,out _,out _,out var pose)&&
-                (new Vector2(pose.m03,-pose.m23)-p).sqrMagnitude<.04f)town.Street13RemoveMapCar(pose);
+                Coop16CarKey(new Vector2(pose.m03,-pose.m23))==Coop16CarKey(p))town.Street13RemoveMapCar(pose);
             Street13Unsolid(p);
         }
     }

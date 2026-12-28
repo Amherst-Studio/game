@@ -202,8 +202,11 @@ namespace Amherst
                 Events16Host.Events16Marks(events16MapSpots);
                 foreach(var p in events16MapSpots)Pad30Add(p,"Event",2);
             }
-            for(int i=0;i<Icons21;i++)Pad30Add(Icon21(i),event21.IconName(i),3);
-            if(Live23Mark)Pad30Add(Circuit23.Arch,"Bay Road circuit",3);
+            for(int i=0,n=Icons21;i<n;i++)Pad30Add(Icon21(i),event21.IconName(i),3);
+            if(Live23Mark){
+                Pad30Add(Circuit23.Arch,"Bay Road circuit",3);
+                Pad30Add(Organizer30At,"Marge - race organizer",3);
+            }
             if(Switch30Lives!=null)for(int i=0;i<CandidoRoster;i++)
                 if(i!=traveler)Pad30Add(Switch30Lives[i].map,Switch30Name(i),4);
             if(live14&&meetAt14!=null)Pad30Add(meet14,"Meeting point",4);
@@ -220,7 +223,7 @@ namespace Amherst
                 "Stick  Move     D-pad  Jump     "+Key(Cmd.Wheel,"LB")+" / "+Key(Cmd.Tune,"RB")+"  Group     Other stick or "+
                 Key(Cmd.Brake,"LT")+" / "+Key(Cmd.Gas,"RT")+"  Zoom\n"+
                 Key(Cmd.Click,"A")+"  Set / clear     "+Key(Cmd.Pin,"X")+"  Center     "+
-                Key(Pad16Riding?Cmd.Dismount:Cmd.Board,"Y")+"  Guided ride     "+Key(walking&&!Pad16Riding&&!aboard14?Cmd.Jump:Cmd.Horn,"L-stick click")+"  Search     "+Key(Cmd.Close,"B")+"  Close");
+                (Coop16Riding||aboard14?"":Key(Pad16Riding?Cmd.Dismount:Cmd.Board,"Y")+"  Guided ride     ")+Key(walking&&!Pad16Riding&&!aboard14&&!Coop16Riding?Cmd.Jump:Cmd.Horn,"L-stick click")+"  Search     "+Key(Cmd.Close,"B")+"  Close");
         }
         bool Pad30Update(){
             bool active=Pad30OwnsInput();
@@ -314,10 +317,11 @@ namespace Amherst
                         pad30Placed=previewPin;
                         pad30PinAim=hit.point;
                     }
-                    Select(hit.id,false);
+                    selection=hit.id;
                     if(pad.pad30Ride){I5aRide();return true;}
                     if(selection==PinId)pin=previewPin;
                     Navigate(selection);
+                    preview=route;tripLength=remaining;
                 }
                 pad30Caption=null;
                 same=target>=0;

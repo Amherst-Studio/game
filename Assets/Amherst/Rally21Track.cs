@@ -206,7 +206,7 @@ namespace Amherst
             // The two cars of people who came to watch the circuit, at its entrance.
             for(int k=0;k<Circuit23.Parked.Length;k++){
                 var p=Circuit23.Parked[k];
-                if(WorldData.Cell(p)!=cell)continue;
+                if(WorldData.Cell(p)!=cell||Street13Gone(p))continue;
                 float a=WorldData.Heading(Circuit23.GateIn);
                 block.tile.houses.Add(new WorldData.Footprint{low=true,rally=true,center=p,half=new Vector2(1,2.43f),cos=Mathf.Cos(a),sin=Mathf.Sin(a),poly=System.Array.Empty<Vector2>()});
                 block.fixedCars??=new List<(int,Matrix4x4,int)>(4);
@@ -219,9 +219,9 @@ namespace Amherst
                 if(Rally21Root(new Vector2(m.m03,-m.m23)))block.grove.RemoveAt(i);
             }
             var props=Rally21Props.For(Data);
-            foreach(var solid in props.solids)if(WorldData.Cell(solid.center)==cell)block.tile.houses.Add(solid);
+            foreach(var solid in props.solids)if(WorldData.Cell(solid.center)==cell&&!Street13Gone(solid.center))block.tile.houses.Add(solid);
             foreach(var car in props.cars){
-                if(WorldData.Cell(car.map)!=cell)continue;
+                if(WorldData.Cell(car.map)!=cell||Street13Gone(car.map))continue;
                 block.fixedCars??=new List<(int,Matrix4x4,int)>(4);
                 block.fixedCars.Add((car.type,car.pose,car.paint));
             }

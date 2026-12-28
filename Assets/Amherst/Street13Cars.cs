@@ -15,7 +15,7 @@ namespace Amherst
         internal Mesh Street13Shell(int type)=>fleet.Crash8Shell(type);
         // Cars parked by the map. A taken one is remembered, so that streaming does not bring it back.
         readonly HashSet<Vector2Int> street13Taken=new HashSet<Vector2Int>();
-        static Vector2Int Street13Key(Vector2 p)=>new Vector2Int(Mathf.RoundToInt(Mathf.Round(p.x*100)*.1f),Mathf.RoundToInt(Mathf.Round(p.y*100)*.1f));
+        internal static Vector2Int Street13Key(Vector2 p)=>Vector2Int.RoundToInt(p*100);
         readonly HashSet<Vector2Int> coop29PrivateMap=new HashSet<Vector2Int>();
         internal void Coop29KeepMap(){
             coop29PrivateMap.Clear();coop29PrivateMap.UnionWith(street13Taken);
@@ -50,7 +50,7 @@ namespace Amherst
                 for(int id=44;id<50;id++)if(block.elements.TryGetValue(id,out var list))
                     for(int i=list.Count-1;i>=0;i--)if(list[i]==pose)list.RemoveAt(i);
                 var houses=block.tile.houses;
-                for(int i=houses.Count-1;i>=0;i--)if(houses[i].low&&(houses[i].center-center).sqrMagnitude<.04f)houses.RemoveAt(i);
+                for(int i=houses.Count-1;i>=0;i--)if(houses[i].low&&Street13Key(houses[i].center)==Street13Key(center))houses.RemoveAt(i);
             }
         }
     }
@@ -168,7 +168,7 @@ namespace Amherst
                 at=s.map;facing=Heading(s.forward);deck=null;type=s.type;paint=s.paint;
                 if(coop16On)return Coop29Claim(found,at,facing,type,paint);
                 Street13Unlist(s.map);
-                for(int i=street13Left.Count-1;i>=0;i--)if((street13Left[i].map-s.map).sqrMagnitude<.01f)street13Left.RemoveAt(i);
+                for(int i=street13Left.Count-1;i>=0;i--)if(Coop16CarKey(street13Left[i].map)==Coop16CarKey(s.map))street13Left.RemoveAt(i);
                 Street13Unsolid(s.map);
             }else if(found.kind==4){
                 at=new Vector2(found.pose.m03,-found.pose.m23);facing=Heading(new Vector2(found.pose.m02,-found.pose.m22));
@@ -207,6 +207,11 @@ namespace Amherst
         }
         // The taken car stays where it is. Own car back to being "the parked car".
         void Street13Leave(Vector2 at,float facing,Overpasses.Deck deck){
+            // Walking away from a shared loan parks the reserved car, never the temporary body.
+            if(reserved21){
+                street13Type=cameShape21;street13Paint=camePaint21;
+                lent21=-1;reserved21=came21=false;
+            }
             var slot=new ParkedSlot{map=at,forward=Direction(facing),type=street13Type,paint=street13Paint,roll=0,
                 length=Valley.CarLength[street13Type],width=Valley.CarWidth[street13Type],
                 pose=Matrix4x4.TRS(data.spans.Position(at,deck,.012f),data.spans.Rotation(at,facing,deck),Vector3.one)};
@@ -227,15 +232,15 @@ namespace Amherst
         }
         void Street13Unlist(Vector2 at){
             if(parkedCells.TryGetValue(WorldData.Cell(at),out var list))
-                for(int i=list.Count-1;i>=0;i--)if((list[i].map-at).sqrMagnitude<.01f)list.RemoveAt(i);
-            for(int i=parkedNear.Count-1;i>=0;i--)if((parkedNear[i].map-at).sqrMagnitude<.01f)parkedNear.RemoveAt(i);
+                for(int i=list.Count-1;i>=0;i--)if(Coop16CarKey(list[i].map)==Coop16CarKey(at))list.RemoveAt(i);
+            for(int i=parkedNear.Count-1;i>=0;i--)if(Coop16CarKey(parkedNear[i].map)==Coop16CarKey(at))parkedNear.RemoveAt(i);
         }
         // Its static box, as in Lots10Watch.
         void Street13Unsolid(Vector2 at){
             if(solid8==null)return;
             Solid8Shape shape=null;
             int found=solid8.Query(at,.5f,solid8Found);
-            for(int i=0;i<found;i++)if(solid8Found[i].source==Solid8Source.Car&&(solid8Found[i].c-at).sqrMagnitude<.01f){shape=solid8Found[i];break;}
+            for(int i=0;i<found;i++)if(solid8Found[i].source==Solid8Source.Car&&Coop16CarKey(solid8Found[i].c)==Coop16CarKey(at)){shape=solid8Found[i];break;}
             if(shape==null)return;
             if(shape.slot>=0&&shape.slot<solid8Pool[0].Count&&solid8Pool[0][shape.slot].shape==shape)Solid8Release(solid8Pool[0][shape.slot],0);
             solid8.Kill(shape);

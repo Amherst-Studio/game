@@ -327,7 +327,13 @@ namespace Amherst
             if(!a.here)return;
             if(k==missions13LoanActor){missions13LoanDone=true;return;}
             a.here=false;
-            if(a.model=="bicycle"){Bike29Actor=-1;return;}
+            if(a.model=="bicycle"){
+                // Hand the mission's last pose and any continuing rider back to free roam.
+                int rider=coop16On&&Coop29Host?Coop16LoanHolder(k):-1;
+                Bike29Actor=-1;
+                if(coop16On&&Coop29Host)Coop29SetMount(Coop29Cycle,rider,a.at,a.facing);
+                return;
+            }
             if(a.kind==A13.Stuff.Thing||a.aboard&&a.kind!=A13.Stuff.Person){Missions13Destroy(a.body);a.body=null;return;}
             // People walk off; they and vehicles go once nobody is looking.
             if(a.aboard){a.at=Coop16Out(a);a.aboard=false;}
