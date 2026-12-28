@@ -20,6 +20,7 @@ namespace Amherst
         // 16 degrees a second at 125 km/h, which feels like no steering at all. Full from 115 km/h on.
         const float drive10Fast=1.4f;
         const float Drive10Bite=.55f;
+        const float Drive10TailFrom=3,Drive10TailGain=1.5f;    // degrees of slide, and lock taken back for each past them
 
         struct Drive10Wheel {
             public Drive10Slip slip;
@@ -61,7 +62,10 @@ namespace Amherst
             if(ahead<3)return wanted;
             float aside=Mathf.Max(0,way*Mathf.Atan2(Vector3.Dot(going,rot*Vector3.right),ahead)*Mathf.Rad2Deg);
             float most=aside+Mathf.Atan(drive10Best)*Mathf.Rad2Deg+20*Mathf.Clamp01((6-ahead)/3);
-            return way*Mathf.Min(Mathf.Abs(wanted),most);
+            float lock_=Mathf.Min(Mathf.Abs(wanted),most);
+            // The rear axle has a limit too: where the tail of a street car is already out, less lock and not more.
+            if(!tune18.Rally)lock_=Mathf.Max(0,lock_-Drive10TailGain*Mathf.Max(0,-way*Drive10Slide()-Drive10TailFrom));
+            return way*lock_;
         }
         // Body slip angle in degrees, positive when the car slides to its right.
         float Drive10Slide(){
@@ -202,7 +206,7 @@ namespace Amherst
                 float loaded=grip*Mathf.Clamp(1-row.LoadFall*(w.load/row.LoadRef[i>>1]-1),.75f,1.15f);
                 var patch=new Drive10Patch{
                     vx=Vector3.Dot(under,forward),vy=Vector3.Dot(under,right),radius=radius,load=w.load,
-                    muX=loaded*row.GripX*Upgrades20Bite,muY=loaded*row.GripY[i>>1]*kicked*pressed,
+                    muX=loaded*row.GripX*Upgrades20Bite,muY=loaded*(front||row.LooseRear<=0||w.surface==Drive10Surface.Asphalt?row.GripY[i>>1]:row.LooseRear)*kicked*pressed,
                     peakX=row.PeakX*peak,peakY=row.PeakY*peak,shape=shape,knob=knob,tail=tail};
                 float allowed=(Mathf.Abs(turn)>.5f&&gas>0?row.Traction[1]:row.Traction[0])*peak;
                 bool locking=handbrake&&row.Hand[i>>1]>0;

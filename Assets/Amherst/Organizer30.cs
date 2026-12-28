@@ -1,4 +1,6 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
+using Object=UnityEngine.Object;
 #if AMHERST_TESTS
 using System.Collections;
 #endif
@@ -87,7 +89,6 @@ namespace Amherst
                 for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2)
                     m.Box(new Vector3(.56f*i,.37f,.26f*j),new Vector3(.045f,.78f,.045f),Ink.Grey);
                 m.Box(new Vector3(0,.59f,-.32f),new Vector3(1.28f,.31f,.045f),Ink.Blue);
-                m.Words("SIGN IN",new Vector3(0,.59f,-.346f),1.1f,.17f,Ink.White);
                 m.Box(new Vector3(.15f,.83f,0),new Vector3(.25f,.025f,.32f),Ink.White);
                 m.Box(new Vector3(.26f,.85f,0),new Vector3(.015f,.015f,.18f),Ink.Red);
                 var baseAt=new Vector3(-.46f,.84f,0);
@@ -96,6 +97,7 @@ namespace Amherst
                 m.Ball(baseAt+Vector3.up*.6f,new Vector3(.18f,.09f,.18f),Ink.Yellow);
                 var desk=Stand("Race entries",Keep(m.Mesh("Entry table")),Organizer30At+
                     WorldData.Direction(Circuit23.ArchBearing)*1.08f,Circuit23.BayBearing);
+                Organizer30Sign(desk.transform);
                 var glass=new Shape();
                 glass.Ball(Vector3.zero,new Vector3(.095f,.09f,.095f),Ink.White);
                 var lamp=new GameObject("Desk lamp");
@@ -109,28 +111,160 @@ namespace Amherst
                 deskLight.shadows=LightShadows.None;deskLight.color=new Color(1,.83f,.62f);
             }
 
-            void Organizer30Drop(){
-                if(bulb)Object.Destroy(bulb);
-                deskLight=null;bulb=null;
+
+            // The vest is cut from her own clothes: the triangles of the torso, a finger's breadth further out, on the same
+            // bones. It bends as the coat does and stops at the shoulders and the arms.
+            Material vestCloth;
+            Texture2D vestStripes;
+            void Organizer30Vest(Person p){
+                var person=p.rig.person;
+                if(!person||Valley.Headless)return;
+                if(!vestCloth){
+                    vestStripes=new Texture2D(1,100,TextureFormat.RGBA32,false){name="Vest",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp};
+                    for(int y=0;y<100;y++)vestStripes.SetPixel(0,y,y>=24&&y<34||y>=46&&y<56?new Color32(214,218,214,255):new Color32(238,190,26,255));
+                    vestStripes.Apply(false,true);
+                    vestCloth=Valley.NewMaterial("Lit");
+                    if(vestCloth){vestCloth.SetTexture("_BaseMap",vestStripes);vestCloth.SetColor("_BaseColor",Color.white);vestCloth.SetFloat("_Smoothness",.25f);}
+                }
+                var lods=p.rig.body.GetComponentInChildren<LODGroup>(true);
+                var levels=lods?lods.GetLODs():null;
+                foreach(var coat in new[]{person.skin,person.mid}){
+                    var vest=Organizer30Cut(coat);
+                    if(!vest||levels==null)continue;
+                    for(int i=0;i<levels.Length;i++)if(System.Array.IndexOf(levels[i].renderers,(Renderer)coat)>=0){
+                        var all=new List<Renderer>(levels[i].renderers){vest};
+                        levels[i].renderers=all.ToArray();
+                    }
+                }
+                if(levels!=null)lods.SetLODs(levels);
+            }
+            SkinnedMeshRenderer Organizer30Cut(SkinnedMeshRenderer coat){
+                var from=coat?coat.sharedMesh:null;
+                if(!from||!from.isReadable)return null;
+                var bones=coat.bones;var binds=from.bindposes;
+                Vector3? Bone(string name){
+                    for(int i=0;i<bones.Length&&i<binds.Length;i++)if(bones[i]&&bones[i].name==name)return (Vector3)binds[i].inverse.GetColumn(3);
+                    return null;
+                }
+                if(!(Bone("pelvis") is Vector3 hips&&Bone("neck_01") is Vector3 neck&&Bone("upperarm_l") is Vector3 left&&Bone("upperarm_r") is Vector3 right))return null;
+                var torso=new bool[bones.Length];
+                for(int i=0;i<bones.Length;i++){
+                    string n=bones[i]?bones[i].name:"";
+                    torso[i]=n=="pelvis"||n.StartsWith("spine",System.StringComparison.Ordinal)||n.StartsWith("clavicle",System.StringComparison.Ordinal);
+                }
+                Vector3 up=neck-hips,across=(right-left).normalized;
+                float tall=up.magnitude,wide=(right-left).magnitude*.5f;
+                var points=from.vertices;var normals=from.normals;var weights=from.boneWeights;
+                if(weights.Length!=points.Length||normals.Length!=points.Length)return null;
+                // How far up the torso and how far to the side each point is; the hem and the arm holes are cut straight there.
+                var at=new Vector2[points.Length];var fits=new bool[points.Length];
+                for(int i=0;i<points.Length;i++){
+                    var w=weights[i];
+                    float own=(torso[w.boneIndex0]?w.weight0:0)+(torso[w.boneIndex1]?w.weight1:0)+(torso[w.boneIndex2]?w.weight2:0)+(torso[w.boneIndex3]?w.weight3:0);
+                    at[i]=new Vector2(Vector3.Dot(points[i]-(hips+neck)*.5f,across)/wide,Vector3.Dot(points[i]-hips,up)/(tall*tall));
+                    fits[i]=own>.35f;
+                }
+                var v=new List<Vector3>();var n3=new List<Vector3>();var uv=new List<Vector2>();var bw=new List<BoneWeight>();var tris=new List<int>();
+                var cut=new List<(Vector3 p,Vector3 n,Vector2 at,BoneWeight w)>(8);var next=new List<(Vector3 p,Vector3 n,Vector2 at,BoneWeight w)>(8);
+                void Clip(Vector2 way,float limit){
+                    next.Clear();
+                    for(int i=0;i<cut.Count;i++){
+                        var a=cut[i];var b=cut[(i+1)%cut.Count];
+                        float da=limit-Vector2.Dot(a.at,way),db=limit-Vector2.Dot(b.at,way);
+                        if(da>=0)next.Add(a);
+                        if(da>=0!=db>=0){
+                            float k=da/(da-db);
+                            next.Add((Vector3.Lerp(a.p,b.p,k),Vector3.Lerp(a.n,b.n,k),Vector2.Lerp(a.at,b.at,k),k<.5f?a.w:b.w));
+                        }
+                    }
+                    (cut,next)=(next,cut);
+                }
+                for(int s=0;s<from.subMeshCount;s++){
+                    var index=from.GetTriangles(s);
+                    for(int k=0;k+2<index.Length;k+=3){
+                        if(!fits[index[k]]||!fits[index[k+1]]||!fits[index[k+2]])continue;
+                        cut.Clear();
+                        for(int j=0;j<3;j++){int i=index[k+j];cut.Add((points[i],normals[i],at[i],weights[i]));}
+                        Clip(Vector2.up,.95f);Clip(Vector2.down,-.1f);Clip(Vector2.right,.8f);Clip(Vector2.left,.8f);
+                        for(int j=0;j<cut.Count;j++){
+                            var c=cut[j];
+                            v.Add(c.p+c.n.normalized*(tall*.022f));n3.Add(c.n);uv.Add(new Vector2(.5f,c.at.y));bw.Add(c.w);
+                        }
+                        for(int j=2;j<cut.Count;j++){tris.Add(v.Count-cut.Count);tris.Add(v.Count-cut.Count+j-1);tris.Add(v.Count-cut.Count+j);}
+                    }
+                }
+                if(tris.Count==0)return null;
+                var mesh=new Mesh{name="Marshal vest",indexFormat=v.Count>65000?UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16};
+                mesh.SetVertices(v);mesh.SetNormals(n3);mesh.SetUVs(0,uv);mesh.boneWeights=bw.ToArray();mesh.bindposes=binds;
+                mesh.SetTriangles(tris,0);mesh.RecalculateTangents();mesh.RecalculateBounds();
+                var go=new GameObject("High visibility vest"){layer=coat.gameObject.layer};
+                go.transform.SetParent(coat.transform.parent,false);
+                go.transform.SetLocalPositionAndRotation(coat.transform.localPosition,coat.transform.localRotation);
+                go.transform.localScale=coat.transform.localScale;
+                var vest=go.AddComponent<SkinnedMeshRenderer>();
+                vest.sharedMesh=Keep(mesh);vest.bones=bones;vest.rootBone=coat.rootBone;vest.localBounds=coat.localBounds;
+                vest.sharedMaterial=vestCloth;
+                return vest;
             }
 
-            // A circuit performer has no street combat or damage slot. Attach the vest
-            // in world space after the first pose so imported bone axes don't matter.
-            void Organizer30Vest(Person p){
-                var m=new Shape();
-                m.Ball(Vector3.zero,new Vector3(.213f,.295f,.155f),Ink.Yellow);
-                for(int side=-1;side<=1;side+=2){
-                    m.Box(new Vector3(.103f*side,.105f,0),new Vector3(.086f,.31f,.227f),Ink.Yellow);
-                    m.Box(new Vector3(.103f*side,.123f,.119f),new Vector3(.039f,.27f,.024f),Ink.White);
+            // The sign in the game's own font, drawn once into a texture for the front of the desk.
+            Material signFace;
+            Texture2D signPaint;
+            void Organizer30Sign(Transform desk){
+                var font=Resources.Load<Font>("barlow800");
+                if(Valley.Headless||!font)return;
+                const string words="SIGN IN";
+                const int wide=1024,tall=232,size=170;
+                font.RequestCharactersInTexture(words,size,FontStyle.Normal);
+                float length=0;
+                foreach(char c in words)if(font.GetCharacterInfo(c,out var info,size))length+=info.advance;
+                // The font's glyphs sit in a texture only the graphics card reads: copied back, then laid out letter by letter.
+                var atlas=font.material.mainTexture;
+                var target=RenderTexture.GetTemporary(atlas.width,atlas.height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Linear);
+                var before=RenderTexture.active;
+                Graphics.Blit(atlas,target);
+                RenderTexture.active=target;
+                var glyphs=new Texture2D(atlas.width,atlas.height,TextureFormat.RGBA32,false);
+                glyphs.ReadPixels(new Rect(0,0,atlas.width,atlas.height),0,0);
+                glyphs.Apply(false,false);
+                RenderTexture.active=before;
+                RenderTexture.ReleaseTemporary(target);
+                var paint=new Color32[wide*tall];
+                Color32 blue=new Color32(28,66,128,255),white=new Color32(230,230,220,255);
+                for(int i=0;i<paint.Length;i++)paint[i]=blue;
+                float x=(wide-length)*.5f,line=tall*.5f-size*.35f;
+                foreach(char c in words){
+                    if(!font.GetCharacterInfo(c,out var q,size))continue;
+                    for(int py=q.minY;py<q.maxY;py++)for(int px=q.minX;px<q.maxX;px++){
+                        int ax=(int)x+px,ay=(int)line+py;
+                        if(ax<0||ax>=wide||ay<0||ay>=tall)continue;
+                        float u=(px-q.minX+.5f)/(q.maxX-q.minX),v=(py-q.minY+.5f)/(q.maxY-q.minY);
+                        var at=q.uvBottomLeft+(q.uvBottomRight-q.uvBottomLeft)*u+(q.uvTopLeft-q.uvBottomLeft)*v;
+                        paint[ay*wide+ax]=Color32.Lerp(blue,white,glyphs.GetPixelBilinear(at.x,at.y).a);
+                    }
+                    x+=q.advance;
                 }
-                for(int i=0;i<2;i++){
-                    float y=-.14f+i*.095f;
-                    float r=Mathf.Sqrt(1-y*y/(.295f*.295f));
-                    m.Ball(new Vector3(0,y,0),new Vector3(.224f*r,.046f,.165f*r),Ink.White);
-                }
-                var vest=Stand("High visibility vest",Keep(m.Mesh("Marshal vest")),p.at,p.face);
-                vest.transform.position=Vector3.Lerp(p.rig.pelvis.position,p.rig.head.position,.47f);
-                vest.transform.SetParent(p.rig.spine,true);
+                Object.Destroy(glyphs);
+                signPaint=new Texture2D(wide,tall,TextureFormat.RGBA32,true){name="Sign in",anisoLevel=8,wrapMode=TextureWrapMode.Clamp};
+                signPaint.SetPixels32(paint);
+                signPaint.Apply(true,true);
+                signFace=Valley.NewMaterial("Lit");
+                if(!signFace)return;
+                signFace.SetTexture("_BaseMap",signPaint);signFace.SetColor("_BaseColor",Color.white);signFace.SetFloat("_Smoothness",.12f);
+                var mesh=new Mesh{name="Sign in"};
+                mesh.vertices=new[]{new Vector3(-.6f,.454f,-.345f),new Vector3(-.6f,.726f,-.345f),new Vector3(.6f,.726f,-.345f),new Vector3(.6f,.454f,-.345f)};
+                mesh.uv=new[]{new Vector2(0,0),new Vector2(0,1),new Vector2(1,1),new Vector2(1,0)};
+                mesh.triangles=new[]{0,1,2,0,2,3};
+                mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();
+                var face=new GameObject("Sign");face.transform.SetParent(desk,false);
+                face.AddComponent<MeshFilter>().sharedMesh=Keep(mesh);
+                face.AddComponent<MeshRenderer>().sharedMaterial=signFace;
+            }
+
+            void Organizer30Drop(){
+                if(bulb)Object.Destroy(bulb);
+                foreach(var o in new Object[]{vestCloth,vestStripes,signFace,signPaint})if(o)Object.Destroy(o);
+                deskLight=null;bulb=null;vestCloth=null;vestStripes=null;signFace=null;signPaint=null;
             }
 
             float wave31;
