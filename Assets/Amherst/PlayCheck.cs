@@ -158,6 +158,7 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-bike29Probe",
+            "-board52Probe",
             "-candidoProbe",
             "-collide16Probe",
             "-danny27Probe",
@@ -224,6 +225,10 @@ namespace Amherst
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-board52Probe")){
+                yield return ShotGuard(BoardProbe52());
+                Application.Quit(passed52?0:3);yield break;
+            }
             if(Valley.Has("-steps48Probe")){
                 if(Valley.Headless||Life21Dedicated){
                     Debug.Log("steps48 skipped on server or headless");

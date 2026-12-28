@@ -145,7 +145,7 @@ namespace Amherst
                 guns27Props.Put(guns27Holder,guns27Grip,Matrix4x4.TRS(guns27Mark[i],Quaternion.identity,Vector3.one*.028f));
             }
             // The player.
-            if(arms29Held==7&&Guns27Out&&Feet13&&!Move10Limp&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null&&dt>0){
+            if(!Board18Busy&&arms29Held==7&&Guns27Out&&Feet13&&!Move10Limp&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null&&dt>0){
                 var aim=walker.forward;
                 if(guns27Aiming)aim=Quaternion.LookRotation(aim,Vector3.up)*Quaternion.Euler(-Mathf.Clamp(pitch*Guns27PitchDeg+Guns27LevelDeg,-Guns27PitchMost,Guns27PitchMost),0,0)*Vector3.forward;
                 if(onFootView){
@@ -165,7 +165,7 @@ namespace Amherst
                 // Hands round the grip, not crossed beside it.
                 if((onFootView||guns27Aiming)&&!Valley.Paused){Arms29TwoHands(activePerson,aim);Arms29Curl(activePerson.left,1,45);}
                 Guns27InHand(activePerson,aim);
-            }else if(arms29Held==7&&Guns27Out&&Feet13&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null)Guns27InHand(activePerson,walker.forward);
+            }else if(!Board18Busy&&arms29Held==7&&Guns27Out&&Feet13&&walker!=null&&walker.gameObject.activeSelf&&activePerson!=null)Guns27InHand(activePerson,walker.forward);
             // Officers: the holster on the right hip, or the pistol in both hands.
             foreach(var o in street13Officers){
                 if(o==null||!o.on)continue;
