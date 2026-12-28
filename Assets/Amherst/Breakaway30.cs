@@ -365,6 +365,7 @@ namespace Amherst
             public Solid8Source source;
             public Vector3 foot;
             public GameObject body,stump;
+            internal BoxCollider crossing58;
             public float away,lying,waterUntil;
         }
         internal readonly List<Gone30> gone30=new List<Gone30>(64);
@@ -444,6 +445,13 @@ namespace Amherst
             if(!coop16ServerOn&&motoring&&!walking){
                 var f=Collide16Flat(chassis.rotation,WorldData.Direction(heading));
                 var v=SolidMap(chassis.linearVelocity);
+                // Only a slow return trip can put the tires on a settled lamp.
+                foreach(var post in gone30){
+                    var crossing=post.crossing58;
+                    if(!crossing)continue;
+                    bool near=v.sqrMagnitude<Give30Speed*Give30Speed&&(post.map-player).sqrMagnitude<30*30;
+                    if(crossing.enabled!=near)crossing.enabled=near;
+                }
                 if(v.sqrMagnitude>Give30Speed*Give30Speed){
                     var at=SolidMap(chassis.position)+f*shellShift;
                     float dv=Break30Sweep(at,chassis.position.y,f,v,shellLength*.5f,shellWidth*.5f,chassis.mass,true);
@@ -790,7 +798,19 @@ namespace Amherst
                 if((g.lying>9||sunk)&&body){
                     body.isKinematic=true;
                     var box=g.body.GetComponent<BoxCollider>();
-                    if(box)box.enabled=false;      // it lies; nothing snags on it
+                    if(box)box.enabled=false;
+                    if(box&&!sunk&&g.give==Give30Lamp&&Mathf.Abs(g.body.transform.up.y)<.08f){
+                        // The fall box includes pavement height. Only the rounded crown meets a tire.
+                        var middle=g.body.transform.TransformPoint(box.center);
+                        middle.y=data.Height(SolidMap(middle))+.025f;
+                        var crown=new GameObject("Fallen lamp");
+                        crown.transform.SetParent(g.body.transform,false);
+                        crown.transform.SetPositionAndRotation(middle,Quaternion.LookRotation(Vector3.ProjectOnPlane(g.body.transform.up,Vector3.up)));
+                        var crossing=g.crossing58=crown.AddComponent<BoxCollider>();
+                        crossing.enabled=false;
+                        crossing.excludeLayers=~(1<<Solid8WheelLayer);
+                        crossing.size=new Vector3(.2f,.07f,box.size.y);
+                    }
                 }
             }
             if(!Coop29Host||(give30Tick+=dt)<1)return;

@@ -71,6 +71,11 @@ namespace Amherst
                 seeds.Add(new Vector2(-586,1186));seeds.Add(new Vector2(-694,1580));seeds.Add(new Vector2(-639,1172));
                 if(give!=Give30Meter)seeds.Add(new Vector2(-399,1590));
                 seeds.Add(new Vector2(-500,1400));seeds.Add(new Vector2(-300,1100));
+                if(give==Give30Hydrant){
+                    seeds.Add(new Vector2(-760,1610));
+                    seeds.Add(new Vector2(-810,1520));
+                    seeds.Add(new Vector2(-720,1710));
+                }
             }
             foreach(var seed in seeds){
                 var at=RoadNear(seed,out var road)?road.point:seed;
@@ -89,6 +94,22 @@ namespace Amherst
             return found;
         }
 
+        Collider breakContact58;
+        struct BreakPeak58{
+            internal float value58,metres58,time58;
+            internal Collider belly58;
+            bool sampled58;
+            internal WheelHit fr58,fl58,rr58,rl58;
+            internal void Sample58(float value,float metres,float time,Collider belly,WheelCollider[] wheels){
+                if(sampled58&&value<=value58)return;
+                sampled58=true;
+                value58=value;metres58=metres;time58=time;belly58=belly;
+                wheels[0].GetGroundHit(out fr58);wheels[1].GetGroundHit(out fl58);
+                wheels[2].GetGroundHit(out rr58);wheels[3].GetGroundHit(out rl58);
+            }
+            static string Ground58(WheelHit w)=>w.collider?$"{w.point.y:F3}/{w.collider.name}":"air";
+            internal string Report58()=>!sampled58?"no samples":$"{value58:F3} at {metres58:F2} m after {time58:F3} s FR FL RR RL {Ground58(fr58)} {Ground58(fl58)} {Ground58(rr58)} {Ground58(rl58)} belly {(belly58?belly58.name:"none")}";
+        }
         IEnumerator Break30Hit(string name,byte give,bool lot,int kmh){
             string what=name+" at "+kmh+" km/h";
             Solid8Shape s=null;
@@ -115,28 +136,45 @@ namespace Amherst
             if(!motoring)Engage();
             chassis.linearVelocity=chassis.rotation*Vector3.forward*pace;
             var key=Key30(s.c,s.source);
-            float before=pace,after=-1,low=chassis.position.y,rise=0,up=0,since=-1,past=-99;
+            float before=pace,after=-1,low=chassis.position.y,since=-1,past=-99;
+            float baseGround=data.Height(SolidMap(chassis.position));
             Collide16Look(s.c,dir);
             bool shot=false;
+            BreakPeak58 riseHit=default,upHit=default,riseRoad=default,upRoad=default;
+            breakContact58=null;
             for(float t=0;t<4;t+=Collide16Dt){
                 Collide16Quiet();
                 float now=chassis.linearVelocity.magnitude;
                 var me=SolidMap(chassis.position+chassis.rotation*new Vector3(0,0,shellShift));
                 float ahead=Vector2.Dot(s.c-me,dir)-shellLength*.5f;
-                past=Mathf.Max(past,Vector2.Dot(me-s.c,dir));
+                float metres=Vector2.Dot(me-s.c,dir);
+                past=Mathf.Max(past,metres);
                 if(since<0){
                     bool hit=solid8.broken.Contains(key)||ahead<.05f;
                     if(hit)since=0;
-                    else{before=now;low=chassis.position.y;}
-                }else{
-                    since+=Collide16Dt;
-                    // How far it went up over what the ground itself does.
-                    rise=Mathf.Max(rise,chassis.position.y-low-(data.Height(me)-data.Height(s.c-dir*(shellLength*.5f))));
-                    up=Mathf.Max(up,chassis.linearVelocity.y);
+                    else{before=now;low=chassis.position.y;baseGround=data.Height(me);}
+                }else since+=Collide16Dt;
+                if(since>=0){
+                    float dy=chassis.position.y-low-(data.Height(me)-baseGround);
+                    float vy=chassis.linearVelocity.y;
+                    // The falling body ignores the car. Keep the full crossing and the speed sample.
+                    if(past<=shellLength*.5f+s.r||since<=.15f){
+                        riseHit.Sample58(dy,metres,since,breakContact58,tires);
+                        upHit.Sample58(vy,metres,since,breakContact58,tires);
+                    }else{
+                        riseRoad.Sample58(dy,metres,since,breakContact58,tires);
+                        upRoad.Sample58(vy,metres,since,breakContact58,tires);
+                    }
                     if(after<0&&since>=.15f)after=now;
                     if(!shot&&since>=.45f){shot=true;Collide16Shot("break-"+name+"-"+kmh);}
                 }
+                breakContact58=null;
                 yield return null;
+            }
+            float rise=Mathf.Max(0,riseHit.value58),up=Mathf.Max(0,upHit.value58);
+            if(kmh>=20){
+                Debug.Log($"AMHERST {what} crossing rise {riseHit.Report58()} up {upHit.Report58()}");
+                Debug.Log($"AMHERST {what} beyond rise {riseRoad.Report58()} up {upRoad.Report58()}");
             }
             bool broke=solid8.broken.Contains(key);
             float loss=before>.1f&&after>=0?1-after/before:1;
@@ -170,6 +208,8 @@ namespace Amherst
                 Collide16Shot("break-"+name+"-after");
                 yield return Collide16Settle(.5f);
                 yield return Break30Back(name,s.c,give,head,lit);
+                // A restored hydrant is a clean target again, even in a sparse block.
+                if(give==Give30Hydrant&&Break30Shape(s.c,give)!=null)breakaway30Used.Remove(s.c);
             }
         }
         Solid8Shape Break30Shape(Vector2 at,byte give){

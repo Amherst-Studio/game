@@ -128,8 +128,8 @@ namespace Amherst
 
             w.X=player.x;w.Y=player.y;w.Heading=heading*Mathf.Rad2Deg;w.Speed=walking?pace*FootSpeed(runWeight>.5f):Mathf.Abs(speed);
             w.Clock=missions13Day*24.0+hour;w.Weather=weather;
-            w.Vehicle=walking?-1:missions13LoanActor>=0?missions13LoanKind:0;
-            w.Car=walking?-1:missions13LoanActor;
+            w.Car=walking||street13Other?-1:missions13LoanActor;
+            w.Vehicle=walking?-1:w.Car>=0?missions13LoanKind:0;
             w.Driving=!walking;
             if(Bike29Riding){
                 w.Vehicle=Bike29Type;w.Car=Bike29Loan;w.Driving=true;w.Speed=Bike29Core.Speed;
