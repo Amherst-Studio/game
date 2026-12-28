@@ -14,7 +14,7 @@ namespace Amherst
         const float Swim30Pull=.62f,Swim30Reach=.9f,Swim30Finish=-.7f;   // share of a cycle in the water, hand ahead and behind the shoulder in arm lengths
         sealed class Swim30State {
             public float prone,under,enter,tilt,cycle,clock,pitch,lift,leaving;
-            public Transform[] joints;public Quaternion[] last;public Vector3 pelvis;
+            public CastRig owner;public Transform[] joints;public Quaternion[] last;public Vector3 pelvis;
             public Vector3 faceAxis,crownAxis;            // the head's own "ahead" and "up"
             // Read by the probe.
             public float breath,breathSide,period;
@@ -48,7 +48,8 @@ namespace Amherst
             var U=Vector3.up;var left=rig.left;var right=rig.right;
             float arm=Vector3.Distance(left.upper.position,left.lower.position)+Vector3.Distance(left.lower.position,left.wrist.position);
             float leg=Vector3.Distance(left.thigh.position,left.knee.position)+Vector3.Distance(left.knee.position,left.ankle.position);
-            if(s.joints==null){
+            if(s.owner!=rig){                 // the first stroke, or another character since the last
+                s.owner=rig;
                 s.joints=new Transform[rig.named.Count];rig.named.Values.CopyTo(s.joints,0);s.last=new Quaternion[s.joints.Length];
                 s.faceAxis=Quaternion.Inverse(rig.head.rotation)*F;s.crownAxis=Quaternion.Inverse(rig.head.rotation)*U;
             }
@@ -176,7 +177,7 @@ namespace Amherst
         }
         // Over whatever pose follows: the limbs, the height and the lean of the last stroke, fading.
         static void Swim30Settle(Swim30State s,CastRig rig,Vector3 right,float dt){
-            if(s.leaving<=0||s.joints==null)return;
+            if(s.leaving<=0||s.owner!=rig)return;
             float w=Swim30Fade(s,dt);
             for(int i=0;i<s.joints.Length;i++)
                 if(s.joints[i]!=rig.body)s.joints[i].localRotation=Quaternion.Slerp(s.joints[i].localRotation,s.last[i],w);
