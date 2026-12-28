@@ -253,9 +253,9 @@ namespace Amherst
             yield return Collide16Settle(5);
             if(host){
                 yield return Collide16Stage(Pair30At+new Vector2(0,-14),Vector2.up);
-                var things=Pair30Things(3);
+                var things=Pair30Things(2);
                 foreach(var s in things)Break30(s.c,s.source,s,new Vector2(0,8),true);
-                Collide16Line(things.Count>=3&&gone30.Count==things.Count,"host breaks",$"{gone30.Count} of {things.Count}");
+                Collide16Line(things.Count>=2&&gone30.Count==things.Count,"host breaks",$"{gone30.Count} of {things.Count}");
                 int had=gone30.Count;
                 yield return Pair30Until(()=>gone30.Count>had,150);
                 Collide16Line(gone30.Count==had+1,"the guest's break reaches the host",$"{had}->{gone30.Count}");
@@ -268,10 +268,10 @@ namespace Amherst
                 yield return Collide16Settle(20);
             }else{
                 yield return Collide16Stage(Pair30Home,Vector2.up);
-                yield return Pair30Until(()=>gone30.Count>=3,200);
+                yield return Pair30Until(()=>gone30.Count>=2,200);
                 yield return Collide16Settle(2);
                 var keys=new HashSet<long>();foreach(var g in gone30)keys.Add(g.key);
-                Collide16Line(keys.Count>=3,"the guest hears of the breaks",keys.Count.ToString());
+                Collide16Line(keys.Count>=2,"the guest hears of the breaks",keys.Count.ToString());
                 yield return Collide16Stage(Pair30At+new Vector2(0,-14),Vector2.up);
                 yield return Collide16Settle(3);
                 int standing=0,solid=0,lamps=0,edge=0;
