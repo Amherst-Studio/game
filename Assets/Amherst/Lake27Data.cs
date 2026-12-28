@@ -417,7 +417,7 @@ namespace Amherst
 
         // ---------------------------------------------------------------- one cell for the streamer
         // Everything a tile read brings for the lake's side of it.
-        internal void Fill(WorldData.Tile tile,WorldData data,byte[] reuse,byte[] groundPage){
+        internal void Fill(WorldData.Tile tile,WorldData data,byte[] reuse,byte[] groundPage,bool flight41=false){
             var cell=tile.cell;
             if(roadsAt.TryGetValue(cell,out var ids)){
                 var all=new int[tile.roadIds.Length+ids.Length];
@@ -429,7 +429,9 @@ namespace Amherst
                 tile.pixels=reuse??new byte[WorldData.Pixels*WorldData.Pixels*4];
                 if(tile.ground==null)tile.ground=data.groundwork?.Read(cell,groundPage);
             }
-            Paint(cell,tile.pixels);
+            // North of the seam the flight samples Cover at each root instead
+            // of painting 82,944 pixels that will never reach a ground mesh.
+            if(!flight41||cell.y>=-59)Paint(cell,tile.pixels);
             if(!strip.Contains(cell))return;
             if(bays.TryGetValue(cell,out var cars))foreach(var c in cars){
                 var p=new Vector2(c[0],c[1]);int id=44+(int)c[3];float s=id==44?.925f:id==47?.934f:id==48?.952f:id==49?.964f:.945f;

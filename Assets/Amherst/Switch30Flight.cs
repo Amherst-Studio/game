@@ -25,8 +25,9 @@ namespace Amherst {
         const float Switch30Step=24,Switch30Half=816;
         GameObject switch30Floor;
         Vector2 switch30Start,switch30End,switch30Along;
-        internal void Switch30Floor(Vector2 from,Vector2 to){
+        internal void Switch30Floor(Vector2 from,Vector2 to,bool woods41){
             Switch30FloorDrop();
+            if(woods41)StartWoods41(from,to);
             switch30Start=from;switch30End=to;
             float length=Vector2.Distance(from,to);
             var along=switch30Along=length>1?(to-from)/length:Vector2.up;
@@ -52,7 +53,7 @@ namespace Amherst {
             var mesh=new Mesh{name="Switch30 ground",indexFormat=IndexFormat.UInt32};
             mesh.SetVertices(points);mesh.SetUVs(0,uv);mesh.SetIndices(order,MeshTopology.Triangles,0,false);
             mesh.RecalculateNormals();mesh.RecalculateBounds();
-            switch30Floor=Make(transform,"Switch30 ground",mesh,slope);
+            switch30Floor=Make(transform,"Switch30 ground",mesh,ground41?ground41:slope);
             var view=switch30Floor.GetComponent<MeshRenderer>().Unbounced();
             view.shadowCastingMode=ShadowCastingMode.Off;
         }
@@ -65,6 +66,7 @@ namespace Amherst {
             return puffers||campus?Mathf.Min(y,Swim21PondLevel(campus)-8):y;
         }
         internal void Switch30FloorDrop(){
+            StopWoods41();
             if(!switch30Floor)return;
             Destroy(switch30Floor.GetComponent<MeshFilter>().sharedMesh);
             switch30Floor.SetActive(false);Destroy(switch30Floor);
@@ -130,7 +132,9 @@ namespace Amherst {
             Switch30Target=id;Switch30Flying=true;
             if(!Switch30Near){
                 long floor31=Load13.Begin();
-                town.Switch30Floor(player,next.map);
+                flightPeak41=gfx15.preset==0||Valley.Headless?320:180;
+                flightPeers41=Coop16Runs?coop16.Count:0;
+                town.Switch30Floor(player,next.map,flightPeak41==180);
                 Load13.End(Load13.FlightFloor,floor31);
                 Hud.Paint-=Switch30Caption;Hud.Paint+=Switch30Caption;
             }
@@ -167,7 +171,8 @@ namespace Amherst {
             Load13.End(Load13.FlightArrive,start31);
         }
         static float Switch30Ease(float start,float end,float t)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(start,end,t));
-        static float Switch30Altitude(float t)=>25*Switch30Ease(0,.48f,t)+65*Switch30Ease(.56f,1.01f,t)+230*Switch30Ease(1.09f,1.61f,t);
+        int flightPeak41=320,flightPeers41;
+        float Switch30Altitude(float t)=>25*Switch30Ease(0,.48f,t)+65*Switch30Ease(.56f,1.01f,t)+(flightPeak41-90)*Switch30Ease(1.09f,1.61f,t);
         bool Switch30Any(){
             foreach(var button in Actions.Buttons)if(button.WasPressedThisFrame())return true;
             return testing&&castTaps.Count!=0;
@@ -219,6 +224,8 @@ namespace Amherst {
         void Switch30Advance(float dt){
             Switch30Fade(dt);
             if(!Switch30Flying){if(town.Queued==0)town.Switch30FloorDrop();return;}
+            if(!Switch30Near&&(page!=0||window16||flightPeers41!=(Coop16Runs?coop16.Count:0)))
+                town.StopWoods41();
             if(!Switch30Near&&Switch30Clock>=1&&!Switch30Skipped&&Switch30Any())Switch30Skipped=true;
             float rate=Switch30Skipped?Mathf.Max(1,(Switch30End-1.45f)/.68f):1;
             float t=Switch30Clock+dt*(Switch30Clock<Switch30End-.5f?rate:1);
@@ -233,6 +240,7 @@ namespace Amherst {
             if(!Switch30Flying)return;
             float t=Switch30Clock;
             if(t>=Switch30End){
+                town.StopWoods41();
                 Switch30Flying=false;Switch30Wind=0;ReleaseCamera();
                 if(!Switch30Near)Switch30Resume(false);
                 return;
@@ -261,6 +269,7 @@ namespace Amherst {
                 eye=Vector3.Lerp(rising?Switch30Eye:end,high,blend);
                 look=Quaternion.Slerp(rising?Switch30Facing:facing,overhead,blend);
                 fov=Mathf.Lerp(rising?Switch30Fov:fov,60,blend);
+                town.Overhead41(h);
                 Switch30Wind=Switch30Ease(8,225,h);
             }
             var map=new Vector2(eye.x,-eye.z);

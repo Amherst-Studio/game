@@ -216,7 +216,10 @@ namespace Amherst
                 }
             }else P1Resume();
         }
-        void OnDisable()=>P1Resume();
+        void OnDisable(){
+            P1Resume();
+            if(town&&Switch30Flying&&!Switch30Near)town.Switch30FloorDrop();
+        }
         void P1Resume(){
             if(p1ResumeScale<=0)return;
             if(Time.timeScale==0)Time.timeScale=p1ResumeScale;

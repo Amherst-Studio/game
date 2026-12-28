@@ -9,7 +9,41 @@ using Object=UnityEngine.Object;
 using static Amherst.WorldData;
 
 namespace Amherst {
+    public sealed partial class Neighborhood {
+        int drawFrame41=-1,submitted41;
+        internal Material Ground41=>ground41;
+        internal int Workers41=>System.Threading.Volatile.Read(ref workers41);
+        internal int Objects41=>(woods41==null?0:1)+(ground41?1:0)+(ridgeTint41==null?0:1)+(upload41.IsCreated?1:0)+
+            (fill41==null?0:1)+Workers41;
+        internal long Bytes41=>(upload41.IsCreated?upload41.Length*64L:0)+(woods41?.pages?.LongLength??0)*40+
+            (woods41?.trees??0)*68L;
+        internal int Drawn41=>drawFrame41==Time.frameCount?submitted41:0;
+        // Check map candidates independently of submission, including the frame
+        // when the camera first reaches a stand between the two live rings.
+        internal bool Expected41(Vector2 map){
+            if(!active.ContainsKey(Cell(map))&&Woods30Cover(map)>=.5f)return true;
+            var route=woods41;
+            if(route==null)return false;
+            for(int i=0,n=route.ready;i<n;i++){
+                ref readonly var page=ref route.pages[i];
+                if(page.trees==null||active.ContainsKey(page.key)||!GeometryUtility.TestPlanesAABB(planes,page.bounds))continue;
+                foreach(var tree in page.trees){
+                    var m=tree.pose;
+                    if(!stand18.ContainsKey(new Vector2(m.m03,m.m23))&&
+                       GeometryUtility.TestPlanesAABB(planes,new Bounds(new Vector3(m.m03,m.m13+8,m.m23),Vector3.one)))return true;
+                }
+            }
+            return false;
+        }
+    }
     public sealed partial class Homecoming {
+        IEnumerator CheckReleased41(string label,Material material){
+            double until=Time.realtimeSinceStartupAsDouble+1;
+            while((material||town.Workers41!=0)&&Time.realtimeSinceStartupAsDouble<until)yield return null;
+            int left=town.Objects41+(material?1:0);
+            Switch30Check(left==0&&town.Bytes41==0&&town.Drawn41==0,
+                $"{label} woods left objects={left} bytes={town.Bytes41} drawn={town.Drawn41}");
+        }
         float Switch30Deadline;
         readonly WaitForEndOfFrame Switch30Frame=new WaitForEndOfFrame();
         int Switch30Passed,Switch30Failed;
@@ -125,7 +159,7 @@ namespace Amherst {
             Switch30Check(Switch30Glide(29.99f,true)&&!Switch30Glide(30,true)&&!Switch30Glide(12,false),"30 m sight boundary");
             Switch30Check(Switch30Up+Switch30Travel(0)+Switch30DownTime==4&&
                 Switch30Up+Switch30Travel(12000)+Switch30DownTime==6&&Switch30Travel(12000)==2.5f,"flight bounds");
-            Switch30Check(Switch30Altitude(.51f)==25&&Switch30Altitude(1.04f)==90&&Switch30Altitude(1.65f)==320,"three lift stops");
+            Switch30Check(Switch30Altitude(.51f)==25&&Switch30Altitude(1.04f)==90&&Switch30Altitude(1.65f)==flightPeak41,"three lift stops");
             if(!walking)ToggleCar();
             yield return null;
             Switch30Check(walking&&Switch30Busy()==0,"free on foot "+Switch30Busy());
@@ -213,6 +247,13 @@ namespace Amherst {
             yield return CastKey(key);
             yield return CastKey(Actions.Legacy(Cmd.JumpBrake));
             Switch30Check(Switch30Flying&&!Switch30Skipped,"first second protected");
+            if(gfx15.preset!=0){
+                var material=town.Ground41;
+                Switch30Check(material&&town.Bytes41>0,"woods allocated before interruption");
+                int oldPage=page;
+                try{page=2;yield return null;}finally{page=oldPage;}
+                yield return CheckReleased41("menu interruption",material);
+            }
             while(Switch30Flying&&Switch30Clock<1.05f&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
             yield return CastKey(Actions.Legacy(Cmd.JumpBrake));
             while(Switch30Transition&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
@@ -241,6 +282,9 @@ namespace Amherst {
         long switch31Bytes;
         RenderTexture Switch30Capture;
         IEnumerator Switch30Measure(string name,bool glide,RenderTexture[] pics=null){
+            var material41=town.Ground41;
+            int wooded41=0,missing41=0,most41=0;
+            long bytes41=0;
             float next=0,peak=0,jump=0,clearance=float.PositiveInfinity,highest=0;
             int frames=0,count=0,inside=0,slow=0,hud=0,holes=0,hudPictures=0,holePictures=0;
             var worst=new double[Load13.Count];
@@ -275,6 +319,15 @@ namespace Amherst {
                 clearance=Mathf.Min(clearance,above);highest=Mathf.Max(highest,above);
                 if(above<25&&town.InBuilding(map))inside++;
                 float t=Switch30Clock;
+                if(!glide&&gfx15.preset!=0){
+                    bytes41=Math.Max(bytes41,town.Bytes41);
+                    float fraction=(t-Switch30Up)/Switch30Cross;
+                    if(fraction>=.3f&&fraction<=.7f&&town.Expected41(map)){
+                        wooded41++;
+                        most41=Math.Max(most41,town.Drawn41);
+                        if(town.Drawn41==0)missing41++;
+                    }
+                }
                 bool shown=false;int open=0;
                 if(!glide){
                     shown=!Switch30HudGone;open=Switch30Holes();
@@ -325,6 +378,12 @@ namespace Amherst {
                 Switch30Check(Hud.Fade>=1&&back<=.4+peak*.001,name+" HUD back after "+back.ToString("F2")+" s");
                 Switch30Check(hud==0&&hudPictures==0,$"{name} HUD and bubbles off in flight: {hud} of {frames} frames, {hudPictures} of {count} pictures showed them");
                 Switch30Check(holes==0&&holePictures==0,$"{name} ground under centre and corners: {holes} empty points, {holePictures} of {count} pictures");
+                if(gfx15.preset!=0){
+                    Switch30Check(wooded41>0&&missing41==0&&most41>0,
+                        $"{name} middle wooded frames={wooded41} empty={missing41} max drawn={most41} peak woods payload={bytes41} bytes");
+                    Switch30Check(peak<=25,$"{name} longest flight frame={peak:F2} ms (limit 25)");
+                    yield return CheckReleased41(name+" landed",material41);
+                }
             }
             while(Switch30Locked&&Time.realtimeSinceStartup<Switch30Deadline)yield return null;
             double resumed=Time.realtimeSinceStartupAsDouble-landed;
@@ -341,7 +400,7 @@ namespace Amherst {
                 Destroy(tex);
             }
             Switch30Check(clearance>0&&inside==0&&frames>1&&wait<=4+slop&&
-                (glide?Mathf.Abs(duration-.7f)<=slop:duration>=4-slop&&duration<=6+slop&&highest>295&&
+                (glide?Mathf.Abs(duration-.7f)<=slop:duration>=4-slop&&duration<=6+slop&&highest>flightPeak41-25&&
                 Switch30Cross<=2.5f&&resume>=1&&resume<=2.5f&&count>=7),stats+" resume="+resume+" actual="+resumed);
         }
         IEnumerator Switch30ScenesProbe(){
