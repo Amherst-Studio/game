@@ -91,11 +91,11 @@ namespace Amherst
                 var offer=offers[index];
                 var key=Identity31(offers,index);
                 if(coverage31[1].Contains(key)&&coverage31[2].Contains(key))continue;
-                for(int side=0;side<2;side++){
-                    float step=Mathf.Min(offer.range-10,side==0?60:32);
-                    Vector2 from=offer.at+new Vector2(0,side==0?step:-step);
+                for(int side=0;side<4;side++){
+                    float step=Mathf.Min(offer.range-10,(side&1)==0?60:32);
+                    Vector2 from=offer.at+(side<2?new Vector2(0,side==0?step:-step):new Vector2(side==2?step:-step,0));
                     Place(from,WorldData.Heading(offer.at-from));
-                    for(int f=0;f<5;f++){
+                    for(int f=0;f<30;f++){        // one sight line every fourth frame, shared by all markers in view
                         HoldCamera(data.World(from,17),data.World(offer.at,3),55);
                         yield return null;
                     }
