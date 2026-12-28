@@ -22,6 +22,7 @@ namespace Amherst
         sealed partial class Folk { public int guns27HurtId,guns27DeadId;public float guns27Hurt,guns27DiedAt; }
         sealed partial class Street13Officer {
             public float guns27Hurt,guns27DiedAt,guns27Cool;
+            internal float draw77;
             public bool guns27Dead,guns27Drawn,guns27Warned;
         }
         struct Guns27Drop { public bool on;public Vector2 map;public Vector3 at;public int rounds,number;public float age,yaw; }
@@ -72,6 +73,7 @@ namespace Amherst
             if(o.guns27Dead)return true;
             if(damage<=0)return false;
             o.guns27Hurt+=damage;
+            FootHit76(o,o.guns27Hurt>=Guns27Health);
             if(o.guns27Hurt<Guns27Health)return false;
             if(mine)Street13Crime(Guns27KillWeight,Guns27OfficerStars);
             o.guns27Dead=true;o.guns27DiedAt=Valley.Time;o.arrest=0;o.guns27Drawn=false;guns27Kills++;
@@ -93,6 +95,7 @@ namespace Amherst
         }
         // A car ran into somebody (Rag10Folk.cs).
         void Guns27RunDown(int slot,Rigidbody body,float speedIn){
+            if(body==chassis&&!walking)PatrolImpact76(Coop16Me,true);
             bool rolling=body==chassis&&bailRoll70;
             if(!Guns27Harm(slot,Guns27CarHarm(speedIn),body==chassis&&(!walking||rolling),default)&&rolling&&street13On){
                 street13Counted[slot]=folks[slot].id;

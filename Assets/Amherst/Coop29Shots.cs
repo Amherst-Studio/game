@@ -209,6 +209,7 @@ namespace Amherst
                     // Rag10Free clears the current activity. Check protection before the fall.
                     bool spared=Guns27Spared(slot,f);
                     if(!Rag10Hit(slot,default,impact))return;
+                    PatrolImpact76(seat,true);
                     if(spared||!Guns27Harm(slot,Guns27CarHarm(impact),true,default))Street13Crime(Street13HeatRunOver,1,f.id);
                     return;
                 }
@@ -425,6 +426,7 @@ namespace Amherst
             }
             int row=Arms29.OfWire(fired.weapon);
             if(row<Arms29.FirstGun)return;
+            if(fired.shooter==0&&(uint)fired.index<coop16Guests.Length)coop16Guests[fired.index].firedAt77=Valley.Time;
             var at=new Vector3(fired.x,fired.y,fired.z);
             Guns27Flash(at);Guns27Play(Arms29Shot(row),at,1);
             if(fired.shooter==0&&row!=8&&row!=9){
@@ -583,30 +585,45 @@ namespace Amherst
         }
         readonly float[] coop29Aimed=new float[Net16Session.MaxPeers],coop29Ran=new float[Net16Session.MaxPeers];
         // A friend's hold goes from one to the other in the time one's own does.
-        void Coop29Ready(in Coop29Pose p,int seat,out float aimed,out float run){
+        void Coop29Ready(in Coop29Pose p,int seat,float speed77,out float aimed,out float run){
             bool gun=p.pose>=5&&p.pose<=7,shown=p.pose==5||p.pose==6;
             coop29Aimed[seat]=Mathf.MoveTowards(coop29Aimed[seat],gun&&shown&&p.phase>=192?1:0,Time.deltaTime*6);
-            coop29Ran[seat]=Mathf.MoveTowards(coop29Ran[seat],shown&&p.phase>=64&&p.phase<192?1:0,Time.deltaTime*4);
+            bool running=shown?p.phase>=64&&p.phase<192:!gun&&speed77>2.8f;
+            coop29Ran[seat]=Mathf.MoveTowards(coop29Ran[seat],running?1:0,Time.deltaTime*5);
             aimed=coop29Aimed[seat];run=coop29Ran[seat];
         }
-        // Bat (wire 3) and the weapons of wires 32 to 39, as their owner holds them.
-        bool Coop29WeaponPeer(in Coop29Pose p,CastRig rig,int seat){
-            Coop29Ready(p,seat,out float aimed,out float run);
-            if(p.held!=3&&(p.held<32||p.held>39)||p.pose==Fight30StompPose||p.pose==28)return false;
+        // Fill the frames between 20 Hz samples. Never predict past one missing packet.
+        static float Progress77(Coop16Guest guest,in Coop29Pose p,int row,float dt){
+            float sample=p.phase/255f;
+            if(guest==null)return sample;
+            float duration=p.pose==7?Arms29.Rows[row].reload:p.pose==3||p.pose==4?Arms29.Rows[row].swing:0;
+            if(duration>0&&guest.motion77==p.pose&&p.phase>=guest.sample77){
+                float next=guest.progress77+dt/duration;
+                guest.progress77=Mathf.Clamp(next,sample,Mathf.Min(1,sample+.05f/duration));
+            }else guest.progress77=sample;
+            guest.motion77=p.pose;guest.sample77=p.phase;
+            return guest.progress77;
+        }
+        // A peer sends the held row and swing phase. Solve against the receiving rig.
+        bool Coop29WeaponPeer(in Coop29Pose p,CastRig rig,int seat,Coop16Guest guest77=null,float dt77=0){
+            Coop29Ready(p,seat,guest77?.speed??0,out float aimed,out float run);
             int row=Arms29.OfWire(p.held);
-            float reload=p.pose==7?p.phase/255f:0;
+            if(row==0||p.pose==Fight30StompPose||p.pose==28)return false;
+            float progress=Progress77(guest77,p,row,dt77);
+            float reload=p.pose==7?progress:0;
             Matrix4x4 pose;
             if(row<Arms29.FirstGun){
-                if(p.pose==3&&row==3)Street13Arm(rig,3,p.phase/255f);
-                pose=Arms29HoldTool(rig,row,p.pose==3?p.phase/255f:-1);
+                float swing=p.pose==3||p.pose==4?progress:-1;
+                pose=Arms29HoldTool(rig,row,swing,run);
             }else{
                 var aim=Quaternion.AngleAxis(90-p.aim,rig.body.right)*rig.body.forward;
-                float kick=p.pose==6?1:0;
-                if(kick>0)aimed=1;
-                pose=row==8?Arms29HoldShort(rig,row,aim,reload,aimed,kick):Arms29HoldLong(rig,row,aim,aimed,run,reload,kick);
+                float kick=guest77==null?0:Mathf.Clamp01(1-(Valley.Time-guest77.firedAt77)/.18f);
+                if(kick>0)coop29Aimed[seat]=aimed=1;
+                pose=row<=8?Arms29HoldShort(rig,row,aim,reload,aimed,kick,run):Arms29HoldLong(rig,row,aim,aimed,run,reload,kick);
                 OpenCases70(seat,row,pose,reload,Arms29.Rows[row].magazine);
             }
-            Arms29Put(arms29Props,row,pose,reload,false);
+            // Friends render after the local pool has reset its write cursor.
+            Wheels32Put(coop16KnifeProps,row,pose,reload,0);
             return true;
         }
     }

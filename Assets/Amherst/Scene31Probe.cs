@@ -265,6 +265,7 @@ namespace Amherst
         IEnumerator SoundProbe45(Homecoming game){
             if(Valley.Headless||game.Events16Server)yield break;
             var audio=TownAudio.Begin();
+            yield return audio.LoadCars75();
             float until=Time.realtimeSinceStartup+20;
             while(!audio.Live&&Time.realtimeSinceStartup<until)yield return null;
             Check45(audio.Live,"isolated town bank ready="+(audio.Live?1:0));

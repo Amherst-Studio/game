@@ -172,13 +172,8 @@ namespace Amherst {
             if(!phone)return;
             if(phone.gameObject.activeSelf!=show)phone.gameObject.SetActive(show);
             if(!show)return;
-            var arm=travelers[id].right;
-            var finger=arm.digits[2,0].position;
-            var along=finger-arm.wrist.position;
-            var normal=Vector3.Cross(along,arm.digits[1,0].position-arm.digits[4,0].position);
-            var turn=Quaternion.LookRotation(normal,along);
-            var grip=Vector3.Lerp(Vector3.Lerp(arm.wrist.position,finger,.9f),arm.digits[0,1].position,.3f);
-            phone.SetPositionAndRotation(grip-turn*new Vector3(0,.035f,.022f),turn);
+            var pose=PhonePose77(travelers[id].right,.0042f);
+            phone.SetPositionAndRotation(pose.position,pose.rotation);
         }
         void Switch30Act(int id,float weight){
             int scene=Switch30Lives[id].scene;

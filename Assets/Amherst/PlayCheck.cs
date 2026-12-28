@@ -158,6 +158,7 @@ namespace Amherst
         // One a line, in alphabetical order, so that two branches can each add one.
         static readonly string[] ownTests={
             "-start72Probe",
+            "-sound75Probe",
             "-bike29Probe",
             "-board52Probe", "-cabin64Probe",
             "-candidoProbe",
@@ -178,7 +179,7 @@ namespace Amherst
             "-factions28Probe",
             "-front22Probe","-houses68Probe",
             "-guns27Probe",
-            "-arms30Probe","-wheel70Probe",
+            "-arms30Probe","-wheel70Probe","-grip77Probe",
             "-heat21Probe",
             "-height27Probe",
             "-heist29Crew",
@@ -224,14 +225,24 @@ namespace Amherst
             "-triumphProbe",
             "triumphProbe",
             "-umass23Probe",
+            "-voices76PoliceProbe",
             "-dash22Probe",
             "-wild22Probe",
         };
         IEnumerator DriveTest(){
+            if(Valley.Has("-voices76PoliceProbe")){
+                Directory.CreateDirectory(TestFolder);
+                yield return RunPoliceVoices76();
+                Application.Quit(policeFailures76==0?0:3);yield break;
+            }
             if(Valley.Has("-heli73Probe")){
                 Directory.CreateDirectory(TestFolder);
                 yield return RunAir73();
                 Application.Quit(heliFails73==0?0:3);yield break;
+            }
+            if(Valley.Has("-sound75Probe")){
+                yield return ShotGuard(SoundProbe75());
+                Application.Quit(soundPassed75?0:3);yield break;
             }
             if(Valley.Has("-town71Probe")){
                 Directory.CreateDirectory(TestFolder);

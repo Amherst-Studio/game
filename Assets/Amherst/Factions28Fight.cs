@@ -180,7 +180,10 @@ namespace Amherst
                     if(f==null||f.near<0||f.rag!=null||m.dead||m.down||!folkPool[f.near].steps48.visible48)continue;
                     // drawn back, and at its furthest when the hit lands (WindUp)
                     float t=(Valley.Time-s.swingAt)/(Factions28Brawl.WindUp/.65f);
-                    if(t<1){Street13Arm(folkPool[f.near],m.arm==Faction28Arm.Bat?4:1+(m.swing&1),t);continue;}
+                    if(t<1){
+                        if(m.arm!=Faction28Arm.Bat)Street13Arm(folkPool[f.near],1+(m.swing&1),t);
+                        continue;
+                    }
                     t=(Valley.Time-s.blowAt)/.35f;
                     // The arm that took it. For a pistol, blow counts the shots: that arm is the looks' own.
                     if(t<1&&m.arm!=Faction28Arm.Pistol){

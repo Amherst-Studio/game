@@ -42,20 +42,7 @@ namespace Amherst
             // the running mixer when setting the level each frame.
             if(!Valley.Failed(Valley.Sys.Audio))Siren22();
         }
-        // Independent of the wanted level and police mixer. Integral cycles at
-        // the loop seam. Only the closest call owns this voice.
         void Siren22(){
-            const int rate=22050;
-            var samples=new float[rate*3];
-            double phase=0;
-            for(int i=0;i<samples.Length;i++){
-                double t=i/(double)rate;
-                phase+=(850-210*System.Math.Cos(t*(2*System.Math.PI/3)))/rate;
-                double a=phase*2*System.Math.PI;
-                samples[i]=(float)(.49*System.Math.Sin(a)+.11*System.Math.Sin(2*a)+.052*System.Math.Sin(3*a));
-            }
-            sound22=AudioClip.Create("Approaching call",samples.Length,1,rate,false);
-            sound22.SetData(samples,0);
             var go=new GameObject("Traffic siren");
             go.transform.SetParent(transform,false);
             wail22=go.AddComponent<AudioSource>();
@@ -64,7 +51,6 @@ namespace Amherst
         partial void ReleaseManners22(){
             MannersEmpty22();
             if(wail22!=null){wail22.Stop();Destroy(wail22.gameObject);}
-            if(sound22!=null)Destroy(sound22);
             if(unit22!=null)Destroy(unit22);
             foreach(var ink in lamps22)if(ink)Destroy(ink);
             signals22?.Dispose();signals22=null;
@@ -194,7 +180,7 @@ namespace Amherst
                     wail22.pitch=call.manners22.job==Job22.Fire?.84f:call.manners22.job==Job22.Police?1.12f:1;
                 }
                 wail22.volume=Valley.Muted || Valley.Paused?0:Mathf.MoveTowards(wail22.volume,volume,dt*1.25f);
-                if(wail22.volume>0 && !wail22.isPlaying)wail22.Play();
+                if(sound22&&wail22.volume>0 && !wail22.isPlaying)wail22.Play();
                 if(wail22.volume==0 && wail22.isPlaying)wail22.Stop();
             }
             EndCost22(mark);

@@ -256,6 +256,18 @@ namespace Amherst
                 if(testing)Application.quitting+=()=>{foreach(var c in warmed)Debug.Log($"AMHERST warmup {c.name} missed {(c.cacheMissCollection!=null?c.cacheMissCollection.totalGraphicsStateCount:0)}");};
             }
             yield return StartHooks();
+            if(!coop16ServerOn&&townAudio!=null){
+                long start75=Load13.Begin();
+                yield return townAudio.LoadCars75();
+                if(townAudio.Live){
+                    if(wail22)wail22.clip=sound22=townAudio.Clip75("cars/wail");
+                    if(street13Siren)street13Siren.clip=street13Wail=townAudio.Clip75("cars/yelp");
+                    wreck31Loops[0]=townAudio.Clip75("cars/implement");
+                    wreck31Loops[1]=townAudio.Clip75("cars/hiss");
+                    wreck31Loops[2]=townAudio.Clip75("cars/fire");
+                }
+                Load13.End(Load13.Cars75,start75);
+            }
             if(!coop16ServerOn)yield return town.FabricWarm36(player);
             yield return Crash16Warm();
             yield return Props32FinishCast();        // the cast is dressed while the screen is still dark
@@ -584,7 +596,7 @@ namespace Amherst
             if(walking&&floor!=null)deck=Mathf.Abs(floor.Across(player))>floor.carriageway*.5f?.19f:0;
             bool eyes=walking&&!inspecting&&!Move10Limp&&(onFootView||porch>.23f||Neighborhood.RidgeEyes(player,deck)||EastEyes(player)||EastRearEyes(player));
             CameraCut(eyes);
-            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&Arms29InHand||ShoulderVisible36)&&!aboard14);     // the knife needs its own hand
+            walker.gameObject.SetActive(walking&&(!eyes||onFootView&&BodyVisible77||ShoulderVisible36)&&!aboard14);
             // Step onto a porch or down off it over a few frames, and carry the camera with the traveler.
             float floorRise=walking?town.FabricFloor(player,data.Height(player))-data.Height(player):0;
             floorLift=dt>=.5f?floorRise:Mathf.MoveTowards(floorLift,floorRise,dt*Mathf.Max(3,Mathf.Abs(floorRise-floorLift)*14));

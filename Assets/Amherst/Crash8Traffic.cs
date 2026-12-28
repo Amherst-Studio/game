@@ -200,6 +200,7 @@ namespace Amherst
             for(int i=0;i<Crash8Slots;i++){
                 var s=crash8Cars[i];
                 if(s==null||s.body!=body)continue;
+                if(crash8Best>.7f)PatrolImpact76(Coop16Me,false);
                 s.still=0;s.waiting=false;
                 return;
             }

@@ -18,7 +18,7 @@ namespace Amherst
         // baked pedestrian pose to the articulated wrist on the near rig.
         Vector3 WildHand22(Folk f)
         {
-            if (f.near >= 0) return folkPool[f.near].right.wrist.position;
+            if (f.near >= 0) return Center77(folkPool[f.near].right,.005f);
             int frame = StreetLife ? StreetFrame(f) : -1;
             if (frame < 0) frame = f.pace < .3f
                 ? FolkLooks.FirstIdle + (int)(Mathf.Repeat(f.look2 * .22f, 1) * FolkLooks.IdleFrames)

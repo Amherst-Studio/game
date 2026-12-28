@@ -177,9 +177,10 @@ namespace Amherst
             Street13Stand(o,0);
             if(!o.guns27Warned){
                 o.guns27Warned=true;o.guns27Cool=Guns27CopWarn;
-                Tell(Guns27Out?"Officer: \"Police! Drop the gun!\"":"Officer: \"Police! Get down or I shoot!\"",2.5f);
+                FootWarn76(o);
             }else if(o.guns27Cool<=0){
                 o.guns27Cool=Guns27CopEvery*(.85f+.3f*Valley.Hash01(++guns27Serial,2731));guns27CopShots++;
+                if(!coop16On||!Coop29Safe(Coop29Actor))FootShot76(o);
                 Guns27Fired(data.World(o.map,town.WalkLift(o.map)+1.4f*o.rig.stature),o.map,
                     Mathf.Lerp(Guns27CopChanceNear,Guns27CopChanceFar,Mathf.InverseLerp(Guns27CopNear,Guns27CopFar,d)),Guns27CopHarm,1,System.Array.IndexOf(street13Officers,o));
             }

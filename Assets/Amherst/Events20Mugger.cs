@@ -174,7 +174,7 @@ namespace Amherst
                         Street13Bend(cr.right.upper,cr.right.lower,(f*.55f+r*.25f-u*.35f).normalized,.85f);
                         Street13Bend(cr.right.lower,cr.right.wrist,(f*.98f-r*.08f+u*.12f).normalized,.92f);
                     }
-                    Knife20DrawInRig(props,cr,lunge>0,lunge>0?1f-lunge/.22f:0,glint);
+                    Knife20RenderMesh(props,Attach77(cr,1),glint);
                 }
             }
         }

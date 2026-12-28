@@ -148,6 +148,7 @@ namespace Amherst
                 if((c.uid&65535)!=bump.uid||c.ride14||(c.lane-g.map).sqrMagnitude>144||c.crash8!=0)continue;
                 var v=Vector3.ClampMagnitude(new Vector3(bump.x,0,bump.z),Mathf.Min(18,Mathf.Abs(g.speed)*.7f+2));
                 if(v.sqrMagnitude<.15f||!Crash8Wake(c))return;
+                PatrolImpact76(from,false);
                 var rb=crash8Cars[c.crash8-1].body;
                 rb.AddForceAtPosition(v,rb.ClosestPointOnBounds(data.World(g.map,.6f)),ForceMode.VelocityChange);
                 return;

@@ -94,6 +94,8 @@ namespace Amherst
             }
         }
         sealed class Coop16Guest {
+            internal int motion77,sample77;
+            internal float progress77,firedAt77=-1;
             internal int bailKind70;
             internal Vector2 bailMap70;
             internal float bailYaw70,bailSpeed70,bailDoor70;
@@ -171,6 +173,7 @@ namespace Amherst
             Shelter28Guest(g,null);
             g.Stop52();
             Coop29DisposeGuest(g);coop29Dressed[id]=false;
+            coop29Aimed[id]=coop29Ran[id]=0;
             if(g.rig!=null&&g.rig.body)Destroy(g.rig.body.gameObject);
             g.Switch30Leaving?.Dispose();
             if(g.shell)Destroy(g.shell.gameObject);
