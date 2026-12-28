@@ -827,6 +827,8 @@ namespace Amherst
         internal Vector2 Events16CornerNow=>events16Corner;
         internal void Events16SetRep(int v){events16Rep=Mathf.Clamp(v,-100,100);}
         internal void Events16ProbePress(){events16ProbeTap=true;}
+        // For another system's test: end what is running and start nothing more.
+        internal void Events16ProbeHush(){events16Wait=1e9f;if(events16LiveOn)Events16Clear("test");}
         internal void Events16ProbeHold(bool on){events16ProbeHold=on;}
         internal int Events16BodiesShown=>events16Game!=null?events16Game.Events16CastShown:0;
         internal Mesh Events16CrateMesh=>events16Crate;

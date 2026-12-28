@@ -129,6 +129,7 @@ namespace Amherst
                 a.longest=Mathf.Max(a.longest,a.off[i]);
                 if(a.off[i]>10&&a.off[i]-ride19Dt<=10){
                     a.offenders++;
+                    Debug.Log($"PROBE INFO Life21 stood off Walk at {f.map} life {f.life21} stage {life21Stage} state {f.state} goal {f.goal}");
                     if(a.offNotes++<25)Debug.Log(FormattableString.Invariant($"PROBE INFO stands off the walk: id {f.id} at {f.map.x:F1},{f.map.y:F1} kind {folkWalks.Kind(f.map)} state {f.state} act {f.act} life {f.life21} road {f.life21Road} pose {f.life21Pose} rag {f.rag!=null}, on the road {FolkOnRoad(f.map)}, {Vector2.Distance(f.map,player):F0} m from the player"));
                 }
             }
@@ -227,6 +228,8 @@ namespace Amherst
             if(walking)ParkAside(player-dir*18,dir);
             Life21Camera(middle,right);
             for(int i=0;i<180&&(i<22||town.Queued>0);i++)yield return null;
+            // The game calls an accident off beside a town event: that is not what these runs are about.
+            Events16Host.Live?.Events16ProbeHush();
             if(!Life21ForceRoad(road,to,miss)){audit.Check(false,"road fixture "+road.id);yield break;}
             Life21Camera(life21At,right);
             var front=life21Pair[0];var rear=life21Pair[1];
