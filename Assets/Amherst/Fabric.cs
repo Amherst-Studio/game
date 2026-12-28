@@ -591,7 +591,7 @@ namespace Amherst {
                 long p13=Load13.Begin();
                 // What is far off can wait a few frames, a horizon block too. A cut or a close arrival must finish now.
                 bool hidden=FabricGap(fabricUpload36.cell,fabricEye)>FabricShow18+4;
-                bool done=FabricPublish(fabricUpload36,covered||hidden?until:double.PositiveInfinity);
+                bool done=FabricPublish(fabricUpload36,covered||hidden||host!=null&&host.Flying44?until:double.PositiveInfinity);
                 Load13.End(Load13.FabricPublish,p13);
                 fabricUploadWorst=Math.Max(fabricUploadWorst,fabricClock.Elapsed.TotalMilliseconds-before);
                 if(!done)break;
@@ -613,11 +613,13 @@ namespace Amherst {
                 var live=entry.Value;var key=entry.Key;
                 int ring=Math.Max(Math.Abs(key.x-home.x),Math.Abs(key.y-home.y));
                 float gap=FabricGap(key,eye);
-                if(live.nearMesh&&gap>FabricOut18){
+                // Keep the detailed roof until its shell can take over.
+                bool hold49=live.nearShown&&!live.farMesh&&InTakeoff49(key);
+                if(!hold49&&live.nearMesh&&gap>FabricOut18){
                     FabricRetire18(live);
                     Destroy(live.near);Destroy(live.nearMesh);live.near=null;live.nearMesh=null;live.pieces.Clear();live.groups=null;live.lights=null;live.floors=null;live.nearAsked=false;live.nearShown=false;
                 }
-                bool show=live.nearMesh&&gap<(live.nearShown?FabricOut18:FabricShow18);
+                bool show=hold49||live.nearMesh&&gap<(live.nearShown?FabricOut18:FabricShow18);
                 if(show!=live.nearShown&&live.near){live.near.SetActive(show);live.nearShown=show;}
                 if(live.far){
                     bool far=ring<=FarCells||ring<=TallCells&&fabric.tall.Contains(key);
@@ -641,7 +643,9 @@ namespace Amherst {
                     if(!fabric.cells.ContainsKey(key))continue;
                     float gap=FabricGap(key,eye);
                     fabricLive.TryGetValue(key,out var live);
-                    if(gap<FabricAsk18&&(live==null||!live.nearAsked)){
+                    if((live==null||!live.nearMesh&&!live.farAsked)&&InTakeoff49(key)){
+                        if(gap-1000<best){best=gap-1000;pick=new FabricAsk{cell=key,near=false};}
+                    }else if(gap<FabricAsk18&&(live==null||!live.nearAsked)){
                         if(gap<best){best=gap;pick=new FabricAsk{cell=key,near=true};}
                     }else if(live==null||!live.farAsked){
                         if(gap+150<best){best=gap+150;pick=new FabricAsk{cell=key,near=false};}

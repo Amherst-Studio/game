@@ -9,7 +9,8 @@ namespace Amherst {
     public sealed partial class Neighborhood {
         // At most 40 cells touch the Low view disk. Nine slots remain for landing.
         bool Switch30Keep(Vector2Int key)=>Intro32Keep(key)||host!=null&&host.Flying44&&
-            Gap2(key,host.Eye44)<=host.ReachSquared44;
+            (Gap2(key,host.Eye44)<=host.ReachSquared44||InTakeoff49(key));
+        bool InTakeoff49(Vector2Int key)=>host!=null&&(host.Rising49||host.Switch30Strip)&&active.TryGetValue(key,out var block)&&Valley.Visible(block.bounds);
         // The destination stands when its cell and the eight around it do.
         internal bool Switch30Ground(Vector2 p){
             var cell=Cell(p);
@@ -87,6 +88,7 @@ namespace Amherst {
     }
     public sealed partial class Homecoming {
         internal bool Flying44=>Switch30Flying&&!Switch30Near&&!Valley.Headless;
+        internal bool Rising49=>Flying44&&Switch30Clock<=1;
         internal Vector2 Eye44{get;private set;}
         internal float ReachSquared44=>flightPeak41==320?400*400:295*295;
         const float Switch30Up=1.72f,Switch30DownTime=1.78f;
@@ -176,7 +178,11 @@ namespace Amherst {
             Crash8Repair();
             Load13.Next(Load13.FlightRepair,ref reset31);
             if(Events16Host.Live!=null&&!coop16Client)Events16Host.Live.Events16Clear("left the place");
-            if(target>=0)Navigate(target);
+            if(target>=0){
+                // Track can route on its next update after the traffic reset.
+                if(Flying44){route.Clear();next=0;remaining=0;guidePath=null;cruise=false;recheck=Time.time+.05f;}
+                else Navigate(target);
+            }
             lastActivity=Time.realtimeSinceStartupAsDouble;
             Load13.End(Load13.Finish44,reset31);
             Load13.End(Load13.FlightArrive,start31);

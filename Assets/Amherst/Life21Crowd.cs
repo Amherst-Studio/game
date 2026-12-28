@@ -37,7 +37,6 @@ namespace Amherst
             if(!Life21Local||folks==null)return;
             float range,min,max,watch=0,chance=0,run=0,fear=0;
             switch(kind){
-                case Life21Sound.Scene:range=30;min=2;max=4;watch=22;chance=.5f;break;
                 case Life21Sound.Horn:range=25;min=1;max=2;break;
                 case Life21Sound.Skid:range=30;min=2;max=3;watch=15;chance=.25f;break;
                 case Life21Sound.Crash:range=45;min=3;max=5;watch=25;chance=.6f;run=7;fear=.12f;break;
@@ -50,7 +49,6 @@ namespace Amherst
                 var f=folks[i];
                 if(!f.alive||f.life21!=0||f.rag!=null||f.pinned||f.flee>0||f.bump>0)continue;
                 float d=(f.map-at).sqrMagnitude;
-                if(kind==Life21Sound.Scene&&Assigned22(f))continue;
                 if(d>range*range||Life21Claimed(i,f.id)||!Street13Line(f.map,at))continue;
                 ref var n=ref Life21Mind(f);
                 if(kind==Life21Sound.Horn){

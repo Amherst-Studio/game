@@ -5,7 +5,7 @@ namespace Amherst
     public sealed partial class Homecoming
     {
         enum Life21Pose:byte {None,Speak,Listen,Point,Palms,Arms,Hips,Look,Crouch,Guard,Shove,HandsUp,Winded,Film,Calm,Shake} // max 16
-        enum Life21Sound:byte {Horn,Skid,Crash,Shout,Blow,PlayerCrash,Scene}
+        enum Life21Sound:byte {Horn,Skid,Crash,Shout,Blow,PlayerCrash}
         enum Life21Exit:byte {Walk,Hurry,Flee,Phone}
         enum Life21Stop:byte {None,NoNew,EndNow}
         partial class Folk {
@@ -80,6 +80,7 @@ namespace Amherst
             finally{Valley.Disable("life21",e.Message);}
         }
         void Life21Reset(string why){
+            remainingLooks49=0;
             life21Quiet=false;
             if(why=="closing"&&life21ProbeMode){
                 for(int i=0;i<life21Refused.Length;i++)
