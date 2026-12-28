@@ -574,7 +574,9 @@ namespace Amherst
                 var other=traffic[j];
                 if(other==car||other.deck!=car.deck||car.meeting.first==other.uid)continue;
                 bool holds=other.holding>=0&&(roadNodes[other.holding].point-node).sqrMagnitude<22*22;
-                bool first=!holds&&other.want>=0&&TrafficEarlier(other,j,car,slot)&&
+                // Still holding the crossing just behind us, we keep the other from going: then we go first, whoever asked first.
+                bool ours=car.holding>=0&&other.want>=0&&(roadNodes[car.holding].point-roadNodes[other.want].point).sqrMagnitude<22*22;
+                bool first=!holds&&!ours&&other.want>=0&&TrafficEarlier(other,j,car,slot)&&
                     (roadNodes[other.want].point-node).sqrMagnitude<22*22;
                 if((holds||first)&&Crosses(slot,other,j,node)){
                     blocked=true;moving=holds&&other.speed>.5f;
