@@ -195,7 +195,7 @@ namespace Amherst
         internal const float Mugger20StabInterval=1.6f;
         internal const float Mugger20WindupTime=.4f;
         internal const float Mugger20StabReach=1.75f;
-        internal const int Mugger20MaxHp=5;
+        internal const int Mugger20MaxHp=9;
         internal const int Mugger20RepeatCash=12;
 #if AMHERST_TESTS
         internal const string Mugger20ForceSwitch="-forceMugger20";
