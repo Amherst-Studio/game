@@ -204,7 +204,10 @@ namespace Amherst {
                 for(int i=0;i<Shapes&&i<length.Length&&i<width.Length;i++){length[i]=sizes[i].length*2;width[i]=sizes[i].width*2;}
             }
             public void Reset(){
-                near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();Car10Turn();
+                near=middle=far=rolling=lit=0;contact.Clear();dented.Clear();opened18.Clear();
+                requested38=Player18.preparing38=false;
+                foreach(var m in pieces18)m.wanted=false;
+                Car10Turn();
                 foreach(var part in parts)part.Clear();
             }
             public void Add(int id,Matrix4x4 pose,int color,bool moving,bool braking,float travel,Vector3 eye,Plane[] planes,Mesh dent=null,byte flat=0,float lift=0){
@@ -235,12 +238,13 @@ namespace Amherst {
                 // A parked car with changed springs: the body stands higher or lower, the wheels stay on the road.
                 if(lift!=0){var raise=Matrix4x4.Translate(Vector3.up*lift);body=raise*body;bodyWas=raise*bodyWas;}
                 var at=new Car10Pose{objectToWorld=body,prevObjectToWorld=bodyWas};
-                bool pieces=lod==0&&dent==null&&Player18.on&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
+                bool pieces=lod==0&&Player18.on&&(dent==null||Player18.Wide>0)&&(pos-Player18.at).sqrMagnitude<.09f;     // Board18.cs
                 var damage=Homecoming.Game?.Wreck31Finish(pos);
                 if(damage!=null)flat|=(byte)damage.Flats;
                 if(damage!=null&&damage.exploded)q.burnt.Add(at);
-                else if(pieces)opened18.Add((id,finish,state,body));
+                else if(pieces&&Prepare38(id,dent) is Pieces18 ready)opened18.Add((id,finish,state,body,ready));
                 else{
+                    if(pieces)Player18.preparing38=true;
                     if(dent!=null)dented.Add((dent,finish,state,body));
                     else{group.Add(at);if(q.shell.subMeshCount>1)q.trim[state].Add(at);}
                     q.panes.Add(at);
@@ -342,7 +346,7 @@ namespace Amherst {
                 if(shadeContact18!=painted)shade.SetColor("_BaseColor",new Color(0,0,0,shadeContact18=painted));
                 if(shadeContact18>0)Render(contact,shade,ground,false);
             }
-            public void Release(){if(home18)Object.Destroy(home18.gameObject);foreach(var obj in owned)Object.Destroy(obj);}
+            public void Release(){Clear38();if(home18)Object.Destroy(home18.gameObject);foreach(var obj in owned)Object.Destroy(obj);}
         }
         public struct PassingCar {
             public int type,paint;

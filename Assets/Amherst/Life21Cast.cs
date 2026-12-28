@@ -164,6 +164,8 @@ namespace Amherst
                     }
                 }
             }
+            var panel=Neighborhood.Player18;
+            if(panel.preparing38&&!Life21Dedicated&&a.slid>0&&a.slid<1){f.vel=default;return;}
             a.slid=Mathf.MoveTowards(a.slid,a.slide>0?1:0,dt/1.15f);
             var before=f.map;
             float cross=Mathf.SmoothStep(0,1,Mathf.InverseLerp(life21Open36,life21Clear36,a.slid));
@@ -176,6 +178,8 @@ namespace Amherst
         }
         // The crowd has already posed the legs relative to the lowered seat.
         void Life21SlideLate32(){
+            if(coop16Client&&guestDoor38!=0&&!Board18Busy)
+                Panel38(guestType38,guestAt38,guestDoor38<0,Mathf.Abs(guestDoor38));
             if(!Life21On||life21Stage==Life21Stage.Idle)return;
             Life21DoorLate32();
             for(int i=0;i<life21Cast.Length;i++){
@@ -213,31 +217,36 @@ namespace Amherst
             target.y=data.Height(p)+lift+.004f+leg.heelHeight*f.scale;
             return target;
         }
-        // Board18 resets the shared near-car pose before each draw. Boarding takes priority.
-        void Life21DoorLate32(){
-            var open=Neighborhood.Player18;
-            if(Board18Busy||life21Stage!=Life21Stage.Out&&life21Stage!=Life21Stage.Back)return;
-            for(int i=0;i<life21Pair.Length;i++){
-                ref var d=ref life21Pair[i];
-                if(!Life21Has(d.actor,out _)||!Life21Valid(d.car,d.uid))continue;
+        // A dedicated host sends the same side even though it never draws the car.
+        float Swing38(Neighbor car){
+            if(car==null||life21Stage!=Life21Stage.Out&&life21Stage!=Life21Stage.Back)return 0;
+            foreach(var d in life21Pair){
+                if(d.car!=car||d.uid!=car.uid||!Life21Has(d.actor,out _))continue;
                 ref var a=ref life21Cast[d.actor];
-                if(a.slide==0||a.slid<=0||a.slid>=1||Life21Loose(d.car)==null)continue;
-                var at=Crash8Pose(d.car).GetPosition();
-                var parts=Cars18.Body(Cars18.Have21(d.car.type)).pieces;
-                string panel=d.side<0?"door_fl":"door_fr";
-                for(int j=0;j<parts.Length&&j<open.door.Length;j++){
-                    if(parts[j].part!=panel)continue;
-                    for(int k=0;k<town.passing.Count;k++){
-                        var car=town.passing[k];
-                        if(car.type!=d.car.type||(car.pose.GetPosition()-at).sqrMagnitude>.01f)continue;
-                        // Only the intact shell has separate panels. A dent that vanishes for a second looks worse than a shut door.
-                        if(car.dent!=null)return;
-                        open.on=true;open.at=at;open.steer=0;
-                        System.Array.Clear(open.door,0,open.door.Length);
-                        open.door[j]=Mathf.SmoothStep(0,1,Mathf.Min(a.slid/life21Open36,(1-a.slid)/(1-life21Stand36)));
-                        return;
-                    }
-                }
+                if(a.slide==0||a.slid<=0||a.slid>=1||Life21Loose(car)==null||
+                   Wreck31Dead(Wreck31Traffic(car))||Crash8Pose(car).m11<=0)return 0;
+                return d.side*Mathf.SmoothStep(0,1,Mathf.Min(a.slid/life21Open36,(1-a.slid)/(1-life21Stand36)));
+            }
+            return 0;
+        }
+        void Life21DoorLate32(){
+            if(Board18Busy)return;
+            foreach(var d in life21Pair){
+                float swing=Swing38(d.car);
+                if(swing==0)continue;
+                Panel38(d.car.type,Crash8Pose(d.car).GetPosition(),swing<0,Mathf.Abs(swing));
+                return;
+            }
+        }
+        static void Panel38(int type,Vector3 at,bool left,float swing){
+            var open=Neighborhood.Player18;
+            var parts=Cars18.Body(Cars18.Have21(type)).pieces;
+            for(int j=0;j<parts.Length&&j<open.door.Length;j++){
+                if(parts[j].part!=(left?"door_fl":"door_fr"))continue;
+                open.on=true;open.at=at;open.steer=0;
+                System.Array.Clear(open.door,0,open.door.Length);
+                open.door[j]=swing;
+                return;
             }
         }
         static void Life21Foot32(CastRig rig,BodySide leg,Vector3 goal){

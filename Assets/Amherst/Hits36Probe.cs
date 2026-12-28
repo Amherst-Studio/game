@@ -151,6 +151,7 @@ namespace Amherst
             float[] shots={.19f,.4f,.61f,.87f};
             int picture=0,samples=0;
             bool open=true,clear=true,dented=false;
+            System.Collections.Generic.List<Mesh> cut=null;
             float low=99,high=-99;
             for(int frame=0;frame<1200&&life21Stage!=Life21Stage.Idle;frame++){
                 yield return null;
@@ -161,28 +162,37 @@ namespace Amherst
                 var outside=(a.door-a.seat).normalized;
                 var eye=a.door+outside*3.1f-dir*1.8f;
                 HoldCamera(data.World(eye,1.15f),data.World(a.door-outside*.38f,.86f),39);
+                yield return hitsFrame36;
                 if(!Life21Rig(f,out var rig))continue;
                 float l=HitsHeight36(rig.left,f.scale,true),r=HitsHeight36(rig.right,f.scale,true);
                 low=Mathf.Min(low,Mathf.Min(l,r));high=Mathf.Max(high,Mathf.Max(l,r));
                 var panel=Neighborhood.Player18;
                 if(a.slid>=life21Open36&&a.slid<=life21Stand36){
                     samples++;
-                    // A dented shell has no separate panels, its door stays shut.
+                    // Check the rendered pieces after the fleet has drawn this pose.
                     var spot=Crash8Pose(driver.car).GetPosition();
-                    foreach(var c in town.passing)if(c.dent!=null&&(c.pose.GetPosition()-spot).sqrMagnitude<.01f)dented=true;
-                    open&=dented||panel.on&&panel.Wide>.99f&&(panel.at-Crash8Pose(driver.car).GetPosition()).sqrMagnitude<.01f;
+                    var shell=Crash8Shell(driver.car);
+                    dented|=shell!=null;
+                    open&=panel.on&&panel.shown38>.99f&&panel.source38==shell&&(panel.at-spot).sqrMagnitude<.01f;
+                    if(shell){
+                        cut??=panel.rendered38;
+                        open&=cut!=null&&cut.Count>0&&cut==panel.rendered38;
+                    }
                     if(a.slid>=life21Clear36)
                         clear&=Vector2.Dot(Move10Map(rig.pelvis.position)-driver.car.lane,outside)>BodyWidth(driver.car)*.5f;
                 }
                 if(picture<shots.Length&&a.slid>=shots[picture]){
                     Debug.Log($"PROBE INFO hits36 exit={a.slid:F2} left_m={l:F3} right_m={r:F3} door={panel.Wide:F2}");
-                    yield return hitsFrame36;
                     HitsPhoto36("exit",picture++);
                 }
             }
             ReleaseCamera();
-            HitsCheck36(picture==4&&samples>10&&open&&clear&&low>=-.025f&&high<.035f,
-                $"exit frames={picture} samples={samples} door={open} dented={dented} clear={clear} feet_m=[{low:F3},{high:F3}] stage={life21Stage}");
+            for(int i=0;i<300&&Neighborhood.Player18.live38!=0;i++)yield return null;
+            yield return null;
+            int left=Neighborhood.Player18.live38;
+            if(cut!=null)foreach(var mesh in cut)if(mesh)left++;
+            HitsCheck36(left==0&&picture==4&&samples>10&&open&&clear&&low>=-.025f&&high<.035f,
+                $"exit meshes={left} frames={picture} samples={samples} door={open} dented={dented} clear={clear} feet_m=[{low:F3},{high:F3}] stage={life21Stage}");
         }
         IEnumerator HitsProbe36(){
             yield return null;
