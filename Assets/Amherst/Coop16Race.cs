@@ -88,7 +88,7 @@ namespace Amherst
             float clock=sub==1?r.F32():0;
             if(!coop16Client)who=from;
             if(!r.Ok||sub>1||race>=6||who>=Net16Session.MaxPeers){r.Ok=false;return;}
-            if(!coop16Client){var w=Coop16Begin16(C16Race);w.Byte(sub);w.Byte(race);w.Byte(who);if(sub==1)w.F32(clock);coop16.SendAll(w.Data,w.Length,true,from);}
+            if(!coop16Client&&Coop16MayPassOn(from,false)){var w=Coop16Begin16(C16Race);w.Byte(sub);w.Byte(race);w.Byte(who);if(sub==1)w.F32(clock);coop16.SendAll(w.Data,w.Length,true,from);}
             if(sub==1){if(race==coop16Race){coop16Finished|=1<<who;coop16Time[who]=clock;}return;}
             string name=coop16Guests[who].name,title=Side15Host.Coop16RaceTitle(race);
             if(!Side15Host.Coop16LineUp(this,race))Coop16Say(name+" is starting the "+title);

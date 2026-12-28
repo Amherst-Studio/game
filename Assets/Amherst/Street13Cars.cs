@@ -128,9 +128,9 @@ namespace Amherst
             // Stepped out of a taken car (the stock F key did it).
             if(street13Other&&walking&&!boltwoodParked)Street13Leave(parked,parkedHeading,parkFloor);
             street13Look-=dt;
-            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
+            if(street13Look<=0){street13Look=.25f;street13CarNear=Feet13&&rooms19Room==null&&!TriumphDoor()&&!Lake27Door()&&(parked-player).sqrMagnitude>25&&!Near14(out _)&&Street13Nearby().kind!=0;}
             // F on foot. The player's own car in reach has already taken the key: then we are no longer walking.
-            if(Feet13&&rooms19Room==null&&!TriumphDoor()&&street13WasWalking&&Tap(Key.F)&&!Board18Busy&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
+            if(Feet13&&rooms19Room==null&&!TriumphDoor()&&!Lake27Door()&&street13WasWalking&&Tap(Key.F)&&!Board18Busy&&!Move10Busy&&!Move10Limp&&!Near14(out _)&&!Missions13Claims())Street13Take();
         }
         // The taken car, in place of the player's own body. After Pose: handed over before it, the car was
         // drawn where it stood one picture ago, behind a camera that had already moved on.
@@ -152,7 +152,7 @@ namespace Amherst
             if(found.kind==1){
                 var c=found.car;
                 if(Coop16AskCar(c))return true;
-                at=c.lane;facing=Heading(c.Facing);deck=c.deck;type=c.type;paint=c.color;occupied=true;
+                at=c.lane;facing=Heading(c.Facing);deck=c.deck;type=c.type;paint=c.color;occupied=!Life21Owner(c)&&!DriverOut23(c);
                 if(c.crash8!=0)Crash8Release(c.crash8-1);
                 for(int i=0;i<SolidCount;i++)if(solids[i]!=null&&solids[i].car==c){solids[i].car=null;solids[i].go.SetActive(false);}
                 traffic.Remove(c);
@@ -284,7 +284,7 @@ namespace Amherst
             if(town.InBuilding(at))at=carAt+(carAt-at);
             int slot=FolkSlot();
             if(slot<0){
-                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].rag==null&&(folks[i].map-player).sqrMagnitude>60*60){FolkRemove(i);slot=i;break;}
+                for(int i=0;i<folks.Length;i++)if(folks[i].alive&&folks[i].rag==null&&!Protected22(i,folks[i])&&(folks[i].map-player).sqrMagnitude>60*60){FolkRemove(i);slot=i;break;}
                 if(slot<0)return;
             }
             var away=(at-carAt).normalized;
@@ -293,6 +293,7 @@ namespace Amherst
             street13LastDriver=f.id;
             if(Valley.Hash01(++street13Serial,977)<.2f)Street13Fighter(slot,f);
             else Street13Flee(f,away,carAt);
+            Guns27Robbed(slot);
         }
     }
 }

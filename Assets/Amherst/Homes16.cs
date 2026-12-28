@@ -374,9 +374,10 @@ namespace Amherst
             homes16Fade+=real;
             if(homes16Fade>=Homes16FadeTime*.5f&&homes16Fade-real<Homes16FadeTime*.5f)
             {
-                Shops15Host.Shops15SleepTo(homes16SleepTo);
+                bool guest=homes16Game.Coop28Guest;
+                if(!guest)Shops15Host.Shops15SleepTo(homes16SleepTo);
                 homes16Game.Homes16Health=100f;
-                homes16Game.Homes16Tell("Rested");
+                homes16Game.Homes16Tell(guest?"Rested. Only the host can pass the time":"Rested");
                 Homes16Store();
             }
             if(homes16Fade>=Homes16FadeTime)homes16Sleeping=false;
@@ -412,10 +413,12 @@ namespace Amherst
             }
         }
 
-        static void Homes16Put(Mesh mesh,Material material,Matrix4x4 pose)
+        Shown18 homes16Shown;
+        void Homes16Put(Mesh mesh,Material material,Matrix4x4 pose)
         {
             if(mesh==null||material==null)return;
-            Graphics.RenderMesh(new RenderParams(material){receiveShadows=true,shadowCastingMode=ShadowCastingMode.On},mesh,0,pose);
+            if(!homes16Shown)homes16Shown=Shown18.New("Home signs",transform);
+            homes16Shown.Put(mesh,material,pose);
         }
 
         void Homes16MakeWorld()
@@ -488,6 +491,7 @@ namespace Amherst
 
         void Homes16Release()
         {
+            if(homes16Shown){Destroy(homes16Shown.gameObject);homes16Shown=null;}
             Homes16Drop(ref homes16PostMat);Homes16Drop(ref homes16SignHome);Homes16Drop(ref homes16SignShop);
             Homes16Drop(ref homes16MarkHome);Homes16Drop(ref homes16MarkShop);Homes16Drop(ref homes16Glow);
             Homes16DropMesh(ref homes16Post);Homes16DropMesh(ref homes16Sign);Homes16DropMesh(ref homes16Pad);

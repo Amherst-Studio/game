@@ -17,6 +17,7 @@ namespace Amherst
         static Market15Host market15Live;
 
         public static Market15Host Live=>market15Live;
+        internal static void Coop28ForgetHour(){if(market15Live!=null)market15Live.market15HaveHour=false;}
 
         public readonly string[] Market15Symbol={
             "HBRK","NSHD","BAYR","IRON","WARD","LAMP","TRAC","HAUL",
@@ -689,7 +690,7 @@ namespace Amherst
         internal int Market15Wrecks(){
             int n=0;
             if(crash8Cars==null)return 0;
-            for(int i=0;i<crash8Cars.Length;i++)if(crash8Cars[i]!=null&&crash8Cars[i].active&&crash8Cars[i].wreck)n++;
+            for(int i=0;i<crash8Cars.Length;i++)if(crash8Cars[i]!=null&&crash8Cars[i].active&&crash8Cars[i].wreck&&(crash8Cars[i].car==null||crash8Cars[i].car.life21==0))n++;
             return n;
         }
         internal int Market15LastMission()=>missions13LastDone;

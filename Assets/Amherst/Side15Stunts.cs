@@ -227,6 +227,7 @@ namespace Amherst
 
         void Side15StuntAdd(ref int bucket,string name,int points){
             if(points<=0)return;
+            side15Game?.TalkDeed22(name=="Near miss"?TalkWord22.nearmiss:TalkWord22.stunt);
             int add=Mathf.Max(1,points/8);
             bucket=points;
             side15ComboCash+=add;

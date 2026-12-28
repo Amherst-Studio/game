@@ -23,7 +23,11 @@ namespace Amherst
         readonly int[] missions13Serial=new int[A13.Book.MaxActors];
         Vector2[] missions13Starts;
         bool[] missions13HasStart;
-        int missions13Offer=-1,missions13Near=-1,missions13Tracked=-1,missions13Declined=-1,missions13Later=-1;
+        int missions13Offer=-1,missions13Near=-1,missions13Tracked=-1,missions13Later=-1;
+        // Every job turned down where the player still stands: up to three begin at one place.
+        readonly List<int> missions13Declined=new List<int>(8);
+        bool Missions13Turned(int i)=>missions13Declined.Contains(i);
+        void Missions13Decline(int i){if(i>=0&&!Missions13Turned(i))missions13Declined.Add(i);}
         float missions13OfferLeft,missions13PrevSpeed,missions13PrevHeading,missions13Lean;
         bool missions13Fresh=true,missions13WasWalking,missions13RouteDirty,missions13PaceTaken,missions13Wrapping;
         int missions13Day,missions13ClockWait,missions13SkyAsked=-1,missions13SkyBefore=-1,missions13LastDone=-1;
@@ -42,6 +46,8 @@ namespace Amherst
             missions13=new A13.Engine(missions13Book,testing?1u:(uint)Environment.TickCount);
             // There is no bus and no bicycle in this town yet.
             missions13.Can.Remove("bus");missions13.Can.Remove("bicycle");
+            if(Valley.Failed("sidejobs"))missions13.Can.Remove("ramps");
+            CandidoStart();
             Missions13FindStarts();
             Missions13ActorsStart();
             Missions13HudStart();
@@ -81,17 +87,20 @@ namespace Amherst
             store.SetInt("missions13.day",missions13Day);
         }
         partial void MissionsLoad(Valley.Store store){
-            if(missions13==null||!store.Has("missions13.save"))return;
+            if(missions13==null)return;
+            if(!store.Has("missions13.save")){CandidoLoaded();return;}
             missions13Day=store.GetInt("missions13.day");
             string trouble=missions13.Load(store.GetString("missions13.save"));
             if(trouble!=null)Debug.LogWarning("AMHERST activities save: "+trouble);
+            CandidoLoaded();
         }
 
         // ---------------------------------------------------------------- each frame
         partial void MissionsTick(float dt){
             if(missions13==null)return;
             var e=missions13;var w=e.In;
-            if(coop16Client){Coop16MissionTick(dt);return;}
+            CandidoTick(dt);
+            if(coop16Client){Coop16MissionTick(dt);Missions13TricksTick(dt);return;}
             Missions13Riding();
             Missions13Buttons();
             Missions13Loaning(dt);
@@ -110,6 +119,7 @@ namespace Amherst
                 missions13Lean=Mathf.Lerp(missions13Lean,Mathf.Min(g,2),1-Mathf.Exp(-dt/.2f));
             }else missions13Lean=0;
             missions13PrevSpeed=speed;missions13PrevHeading=heading;missions13Fresh=false;
+            missions13HitNow=hit;
 
             w.X=player.x;w.Y=player.y;w.Heading=heading*Mathf.Rad2Deg;w.Speed=walking?pace*FootSpeed(runWeight>.5f):Mathf.Abs(speed);
             w.Clock=missions13Day*24.0+hour;w.Weather=weather;
@@ -126,14 +136,17 @@ namespace Amherst
                 w.Shot=true;w.ShotHeading=Mathf.Atan2(f.x,f.z)*Mathf.Rad2Deg;
                 w.ShotWidth=2*Mathf.Atan(Mathf.Tan(lens.fieldOfView*.5f*Mathf.Deg2Rad)*lens.aspect)*Mathf.Rad2Deg;
             }
+            Missions13Sense(dt);
             Coop16Fill(e);
             Missions13Report();
             e.Step(dt);
             Missions13Drain();
             Missions13ActorsTick(dt);
             Missions13World(dt);
+            Missions13TricksTick(dt);
         }
         bool missions13Rode;
+        float missions13HitNow;
         bool missions13Skipping;
         Vector2 missions13SkipFrom;
         // A skipped ride still takes its time. Set down again, whatever the activity relies on is brought along.
@@ -177,9 +190,11 @@ namespace Amherst
         bool Missions13Digit(int n)=>!window16&&Tap(missions13Digits[n]);     // in a shop or home the keys are the window's
         void Missions13Buttons(){
             var e=missions13;
-            if(missions13Declined>=0&&missions13HasStart!=null&&missions13Declined<missions13HasStart.Length
-                &&missions13HasStart[missions13Declined]&&(player-missions13Starts[missions13Declined]).sqrMagnitude>8f*8f)
-                missions13Declined=-1;
+            for(int i=missions13Declined.Count-1;i>=0;i--){
+                int turned=missions13Declined[i];
+                if(missions13HasStart!=null&&turned<missions13HasStart.Length&&missions13HasStart[turned]&&
+                   (player-missions13Starts[turned]).sqrMagnitude>8f*8f)missions13Declined.RemoveAt(i);
+            }
             // The nearest start point within reach.
             missions13Near=-1;
             if(e.State==A13.State.Idle){
@@ -188,8 +203,8 @@ namespace Amherst
                 for(int i=0;i<missions13HasStart.Length;i++){
                     if(!missions13HasStart[i]||!Missions13Waiting(i)||Mathf.Abs(speed)>1.5f&&!walking)continue;
                     float d=Vector2.Distance(player,missions13Starts[i]);
-                    // Where two begin: not the one just turned down, then the one done less often.
-                    int r=i==missions13Declined?int.MaxValue-1:e.Times[i];
+                    // Where two begin: not one turned down, then the one done less often.
+                    int r=Missions13Turned(i)?int.MaxValue-1:e.Times[i];
                     if(d<reach&&(r<rank||r==rank&&d<best)){best=d;rank=r;missions13Near=i;}
                 }
                 if(e.Reach>=0&&missions13Near<0)missions13Near=e.Reach;
@@ -205,18 +220,20 @@ namespace Amherst
             }
             if(e.State!=A13.State.Idle)missions13Offer=missions13Later=-1;
             // The phone rang during a stage or race: the card comes once the result is closed.
-            if(missions13Later>=0&&!RaceBusy23&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;Missions13Chime();}
+            // The same key would answer both: 1 gave the mugger the wallet and took the mission, which ended the robbery.
+            if(missions13Offer>=0&&Events16First){missions13Later=missions13Offer;missions13Offer=-1;}
+            if(missions13Later>=0&&!RaceBusy23&&!Events16First&&missions13Offer<0){Missions13Ask(missions13Later);missions13OfferLeft=22;missions13Later=-1;Missions13Chime();}
             if(missions13Offer>=0){
                 missions13OfferLeft-=Time.deltaTime;
                 if(Missions13Digit(0)){int i=missions13Offer;missions13Offer=-1;Missions13Begin(i);}
-                else if(Missions13Digit(1)||missions13OfferLeft<=0){missions13Declined=missions13Offer;missions13Offer=-1;}
+                else if(Missions13Digit(1)||missions13OfferLeft<=0){Missions13Decline(missions13Offer);missions13Offer=-1;}
                 return;
             }
             if(e.Question!=null){
                 for(int n=0;n<e.Question.Options.Length&&n<4;n++)if(Missions13Digit(n))e.In.Answer=n;
             }
             if(!Tap(Key.E))return;
-            if(missions13Near>=0){if(!window16&&!(missions13Near==missions13Declined&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
+            if(missions13Near>=0){if(!window16&&!Events16First&&!(Missions13Turned(missions13Near)&&Shops15Host.Events16ShopWantsE))Missions13Ask(missions13Near);}
             else{int k=Missions13Listener();if(k>=0)e.In.Talk=k;}
         }
         // Open to the player, and its weather suits.
@@ -249,7 +266,7 @@ namespace Amherst
             Coop16MissionEvent(in e);
             switch(e.Kind){
                 case A13.EventKind.Message:
-                    if(RaceBusy23)missions13Later=e.A;
+                    if(RaceBusy23||Events16First)missions13Later=e.A;
                     else if(missions13Offer<0){Missions13Ask(e.A);missions13OfferLeft=22;Missions13Chime();}
                     break;
                 case A13.EventKind.Say:Missions13Said(e.Who,e.Text,e.Seconds);break;
@@ -305,6 +322,8 @@ namespace Amherst
         }
         partial void MissionsDispose(){
             if(missions13==null)return;
+            CandidoDispose();
+            Missions13TricksDispose();
             Missions13ActorsDispose();
             Missions13HudDispose();
             if(missions13PaceTaken){dayRate=testing?0:HoursPerSecond;missions13PaceTaken=false;}

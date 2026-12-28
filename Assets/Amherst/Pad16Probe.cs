@@ -10,7 +10,7 @@ namespace Amherst
 {
     public sealed partial class Pad16Host
     {
-        bool pad16ProbeStarted;
+        internal bool pad16ProbeStarted;
         int pad16ProbeFails;
 
         void LateUpdate(){
@@ -47,6 +47,15 @@ namespace Amherst
             Pad16Line(found&&game.Pad16Clear(game.Pad16Player),"open ground",found?1:0,game.Pad16Clear(game.Pad16Player)?1:0);
 
             if(game.Pad16Page!=0){game.Pad16Page=0;yield return Pad16WaitSec(.3f);}      // the game starts on its menu
+            bool hadKnife=game.Knife20Owned;
+            game.Knife20SetOwned(true);
+            game.Knife20SetDrawn(false);
+            yield return Pad16Dpad(0,-1);
+            bool drewKnife=game.Knife20Drawn;
+            yield return Pad16Dpad(0,-1);
+            Pad16Line(drewKnife&&!game.Knife20Drawn,"draw and sheathe knife",drewKnife?1:0,game.Knife20Drawn?1:0);
+            game.Knife20SetDrawn(false);
+            game.Knife20SetOwned(hadKnife);
             yield return Pad16WalkCardinals(game,"walk camera 0");
             game.Pad16Face(game.Pad16Heading+Mathf.PI*.5f);
             yield return Pad16WaitSec(.55f);
@@ -808,9 +817,11 @@ namespace Amherst
                 Pad16Line(Time.timeScale<.5f,how+" the stunt slows the clock",Time.timeScale,.32f);
                 game.Window16Open(null);
                 yield return null;yield return null;
-                Pad16Line(Time.timeScale>.9f&&side.Pad16SlowLeft<=0,how+" a window ends the slow motion",Time.timeScale,side.Pad16SlowLeft);
+                // Alone, a window also stops the world (LateUpdate in Handling.cs); in a session it runs on.
+                Pad16Line((session?Time.timeScale>.9f:Time.timeScale==0)&&side.Pad16SlowLeft<=0,how+" a window ends the slow motion",Time.timeScale,side.Pad16SlowLeft);
                 game.Window16Close();
-                yield return null;
+                yield return null;yield return null;
+                Pad16Line(Time.timeScale>.9f,how+" full speed after the window",Time.timeScale,1);
             }
             game.Pad16LeaveSession();
             side.Pad16EndShift();

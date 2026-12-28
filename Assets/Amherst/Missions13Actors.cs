@@ -17,9 +17,10 @@ namespace Amherst
             public CastRig rig;
             public Folk9Body skeleton;
             public Folk9Library.Set clips;
-            public float clock;
+            public float clock,phase,move;
             public Folk9Gait gait;
             public Folk9Soles soles;
+            public bool candido,stunt;public int female;public Rag10Body doll;
             public readonly List<Material> own=new List<Material>();
         }
         sealed class Missions13Actor {
@@ -29,7 +30,8 @@ namespace Amherst
             public A13.Order order;
             public Missions13Body body;
             public Vector2 at,target;
-            public float facing,endFacing,pace=1,speed,wait,stuck,lift,liftIn,travel;
+            public float facing,endFacing,pace=1,speed,wait,stuck,lift,liftIn,travel,wobble,fallen;
+            public Vector3 flung;public string wear;
             public List<Vector2> path;
             public int pathAt,trailAt,shape,paint,id;
         }
@@ -89,7 +91,7 @@ namespace Amherst
             missions13Dark=new Color(.05f,.05f,.07f),missions13Orange=new Color(.85f,.3f,.03f),missions13Wood=new Color(.3f,.17f,.07f),
             missions13Red=new Color(.45f,.04f,.04f),missions13GoldLeaf=new Color(.95f,.68f,.15f);
 
-        Missions13Body Missions13Person(string look,string who){
+        Missions13Body Missions13Person(string look,string who,string wear=null){
             var body=new Missions13Body{root=new GameObject("Activity "+look)};
             body.root.transform.SetParent(missions13Root,false);
             var t=body.root.transform;
@@ -101,19 +103,31 @@ namespace Amherst
                 foreach(float side in new[]{-.08f,.08f})Missions13Part(t,missions13Can,new Vector3(side,.13f,0),new Vector3(.035f,.13f,.035f),missions13Orange);
                 return body;
             }
+            if(who=="candido"&&travelers.Length>3){
+                if(!Missions13PlayerIsCandido()){
+                    // The same man the player can be.
+                    body.candido=true;
+                    body.rig=new CastRig(3,t);body.rig.body.gameObject.SetActive(true);
+                    body.rig.idle.Apply(0);
+                    Missions13Wear13(body,wear);
+                    return body;
+                }
+                body.stunt=true;wear="wig";
+            }
             int hash=0;foreach(char c in who)hash=hash*31+c;hash&=int.MaxValue;
             bool woman=look.StartsWith("old_woman",StringComparison.Ordinal)||look=="teacher_whistle"||look=="professor_tweed"||look=="farmer_hat"||
                 !look.StartsWith("old_man",StringComparison.Ordinal)&&!look.StartsWith("man_",StringComparison.Ordinal)&&!look.StartsWith("cook",StringComparison.Ordinal)&&
                 look!="driver_cap"&&look!="pumpkin_suit"&&(hash&1)==0;
             if(folk9On&&folk9Library!=null){
                 int rig=People20Body(hash/2,woman);
-                body.rig=new CastRig(folk9Prefabs[rig],t,rig);
+                body.rig=new CastRig(folk9Prefabs[rig],t,rig);body.female=folk9Female[rig];
                 body.rig.body.gameObject.SetActive(true);
                 body.clips=folk9Library.sets[folk9Female[rig]];
                 body.skeleton=new Folk9Body(folk9Library,folk9Female[rig],body.rig.body,body.rig.named);
                 body.rig.person.Wear(Mathf.Abs(hash/3)%People20Rig.Outfits);
                 Missions13Pose(body,0,false,0,false);
                 Missions13Dress(body,look,body.rig.head,body.rig.spine,body.rig.pelvis);
+                Missions13Wear13(body,wear);
             }else{
                 Missions13Part(t,missions13Can,new Vector3(0,.75f,0),new Vector3(.42f,.75f,.3f),Color.HSVToRGB(hash%100/100f,.6f,.45f));
                 Missions13Part(t,missions13Ball,new Vector3(0,1.65f,0),new Vector3(.25f,.28f,.25f),new Color(.5f,.3f,.2f));
@@ -184,18 +198,48 @@ namespace Amherst
                     Box(0,.6f,0,.07f,1.2f,.07f,missions13Dark);Box(0,1.35f,0,.24f,.3f,.24f,missions13Straw,true);Box(0,1.53f,0,.3f,.06f,.3f,missions13Dark);break;
                 case "paper_stack":for(int i=0;i<5;i++)Box(i%2*.02f,.02f+i*.04f,0,.3f,.035f,.42f,missions13White);break;
                 case "board_stack":for(int i=0;i<4;i++)Box(i%2*.05f,.05f+i*.09f,0,.7f,.07f,2.4f,missions13Wood);break;
+                case "cart":
+                    var chrome=new Color(.45f,.48f,.52f);
+                    Box(0,.72f,0,.56f,.05f,.86f,chrome);Box(-.27f,.9f,0,.03f,.34f,.86f,chrome);Box(.27f,.9f,0,.03f,.34f,.86f,chrome);
+                    Box(0,.9f,.42f,.56f,.34f,.03f,chrome);Box(0,1.1f,-.48f,.58f,.05f,.05f,missions13Red);
+                    for(int i=0;i<4;i++){Box((i%2)*.5f-.25f,.38f,(i/2)*.72f-.36f,.03f,.68f,.03f,chrome);Box((i%2)*.5f-.25f,.06f,(i/2)*.72f-.36f,.07f,.11f,.11f,missions13Dark);}break;
+                case "garment_bag":Box(0,1,0,.55f,1.15f,.1f,missions13Dark);Box(0,1.64f,0,.04f,.14f,.04f,missions13White);break;
+                case "lawn_chair":
+                    Box(0,.42f,0,.6f,.05f,.55f,new Color(.05f,.4f,.3f));Box(0,.75f,-.28f,.6f,.6f,.05f,new Color(.05f,.4f,.3f));
+                    for(int i=0;i<4;i++)Box((i%2)*.54f-.27f,.21f,(i/2)*.5f-.25f,.04f,.42f,.04f,missions13White);break;
+                case "boombox":Box(0,.16f,0,.62f,.3f,.2f,missions13Dark);Box(-.18f,.16f,.11f,.18f,.18f,.02f,missions13White);Box(.18f,.16f,.11f,.18f,.18f,.02f,missions13White);break;
+                case "billboard":
+                    Box(-1.1f,.8f,0,.12f,1.6f,.12f,missions13Wood);Box(1.1f,.8f,0,.12f,1.6f,.12f,missions13Wood);
+                    Box(0,2.1f,0,2.9f,1.4f,.1f,missions13White);Box(0,2.35f,.06f,2.3f,.22f,.02f,missions13Red);Box(0,1.9f,.06f,1.7f,.14f,.02f,missions13Dark);break;
+                case "snack_table":
+                    Box(0,.74f,0,2.4f,.07f,1,missions13White);
+                    for(int i=0;i<4;i++)Box((i%2)*2.2f-1.1f,.37f,(i/2)*.8f-.4f,.08f,.74f,.08f,missions13Wood);
+                    for(int i=0;i<10;i++)Box(i*.21f-.95f,.82f,(i%3)*.2f-.2f,.12f,.08f,.12f,missions13Straw);break;
+                case "cracker_box":Box(0,.2f,0,.3f,.4f,.12f,missions13Red);break;
+                case "fireworks":for(int i=0;i<9;i++)Box((i%3)*.14f-.14f,.3f,(i/3)*.14f-.14f,.09f,.6f,.09f,i%2==0?missions13Red:missions13GoldLeaf);break;
                 case "boards_laid":Box(-.7f,.03f,0,.4f,.05f,2.4f,missions13Wood);Box(.7f,.03f,0,.4f,.05f,2.4f,missions13Wood);break;
                 default:Box(0,.3f,0,.6f,.6f,.6f,missions13Wood);break;
             }
             return body;
         }
-        static void Missions13Destroy(Missions13Body body){
+        void Missions13Destroy(Missions13Body body){
             if(body==null)return;
+            Missions13Forget(body);
             foreach(var m in body.own)Object.Destroy(m);
             if(body.root)Object.Destroy(body.root);
         }
         // Rest, walk, or talk with the hands.
         void Missions13Pose(Missions13Body body,float speed,bool talking,float dt,bool stands=true){
+            if(body.candido){
+                body.clock+=dt;
+                body.move=Mathf.MoveTowards(body.move,speed>.15f?1:0,dt*3);
+                var own=body.rig;
+                if(body.move<.5f)own.idle.Apply(Mathf.Repeat(body.clock/own.idle.duration,1));
+                else{body.phase=Mathf.Repeat(body.phase+speed*dt/1.5f,1);own.walk.Apply(body.phase);}
+                // He talks with his whole head.
+                if(talking)own.head.localRotation*=Quaternion.Euler(Mathf.Sin(body.clock*7)*6,Mathf.Sin(body.clock*3.1f)*9,0);
+                return;
+            }
             if(body.skeleton==null)return;
             body.clock+=dt;
             body.gait.Step(body.clips,null,speed,speed*dt,body.skeleton.ratio,dt);
@@ -219,13 +263,13 @@ namespace Amherst
             return p;
         }
         void Missions13Create(Missions13Actor a,A13.ActorDef def,Vector2 at,float facing){
-            Missions13Destroy(a.body);a.body=null;
+            Missions13Destroy(a.body);a.body=null;a.wobble=a.fallen=0;a.flung=default;a.wear=def.Wear;
             a.kind=def.Is;a.model=def.Model;a.here=true;a.aboard=a.arrived=a.down=false;a.path=null;a.liftIn=0;a.travel=0;a.speed=0;a.order=A13.Order.Stand;
             a.name=def.Who>=0?missions13Book.People[def.Who].Name:"";
             a.facing=a.endFacing=facing;
             a.at=a.target=def.Is==A13.Stuff.Vehicle?at:Missions13Spot(at);
             a.settled=town.Tile(at)!=null;
-            if(def.Is==A13.Stuff.Person)a.body=Missions13Person(def.Model,missions13Book.People[def.Who].Id);
+            if(def.Is==A13.Stuff.Person)a.body=Missions13Person(def.Model,missions13Book.People[def.Who].Id,def.Wear);
             else if(def.Is==A13.Stuff.Thing)a.body=Missions13Thing(def.Model);
             else{a.shape=Missions13ShapeOf(def.Model);a.paint=(a.id*5+a.shape*3+1)%12;}
         }
@@ -235,11 +279,11 @@ namespace Amherst
             var goal=new Vector2(told.X,told.Y);
             float facing=told.Heading*Mathf.Deg2Rad;
             if(!a.here)Missions13Create(a,def,goal,facing);
-            var was=a.order;a.order=told.Order;a.pace=told.Pace;a.arrived=false;a.path=null;a.stuck=0;a.wait=0;
+            var was=a.order;a.order=told.Order;a.pace=told.Pace;a.arrived=false;a.path=null;a.stuck=0;a.wait=0;a.wobble=a.fallen=0;a.flung=default;
             switch(told.Order){
                 case A13.Order.Stand:
                     a.endFacing=facing;
-                    if(was==A13.Order.Ride&&a.aboard){a.aboard=false;a.at=Coop16Out(a);}
+                    if((was==A13.Order.Ride||A13.Engine.Perched(was))&&a.aboard){a.aboard=false;a.at=Coop16Out(a);}
                     if(told.Place>=0){
                         a.target=a.kind==A13.Stuff.Vehicle?goal:Missions13Spot(goal);
                         a.settled=town.Tile(goal)!=null;
@@ -259,6 +303,11 @@ namespace Amherst
                 }break;
                 case A13.Order.Follow:
                     a.trailAt=Mathf.Max(0,missions13TrailCount-1);break;
+                case A13.Order.Push:{
+                    var p=missions13Book.Places[told.Place];var end=new Vector2(p.StandX,p.StandY);
+                    var path=RouteBetween(a.at,end);path.Add(end);
+                    a.path=path;a.pathAt=0;
+                }break;
             }
         }
         void Missions13PutActor(in A13.Event e){
@@ -266,7 +315,7 @@ namespace Amherst
             Missions13Create(a,missions13.Now.Actors[e.A],new Vector2(e.X,e.Y),e.Heading*Mathf.Deg2Rad);
             a.at=a.target=new Vector2(e.X,e.Y);
             a.aboard=e.B==1;
-            a.order=a.aboard?A13.Order.Ride:A13.Order.Stand;
+            a.order=a.aboard?missions13.Cast[e.A].Order:A13.Order.Stand;
         }
         void Missions13Release(int k){
             var a=missions13Actors[k];
@@ -350,10 +399,11 @@ namespace Amherst
             if(k==missions13LoanActor){a.at=walking?parked:player;a.facing=walking?parkedHeading:heading;return;}
             if(Coop16Act(a,k,dt))return;
             a.speed=0;
-            // Struck by the player's car.
-            if(a.kind==A13.Stuff.Person&&!a.aboard&&!walking&&Mathf.Abs(speed)>4){
+            if(A13.Engine.Perched(a.order)){Missions13Mounted(a,k,dt);return;}
+            // Struck by the player's car. A thing falls over, and that counts.
+            if(a.kind!=A13.Stuff.Vehicle&&!a.aboard&&!walking&&Mathf.Abs(speed)>4&&!a.down){
                 var v=a.at-player;var f=WorldData.Direction(heading);
-                if(Mathf.Abs(Vector2.Dot(v,f))<2.2f&&Mathf.Abs(v.x*f.y-v.y*f.x)<1)a.down=true;
+                if(Mathf.Abs(Vector2.Dot(v,f))<2.6f&&Mathf.Abs(v.x*f.y-v.y*f.x)<1.3f){a.down=true;if(a.kind==A13.Stuff.Thing){a.arrived=true;Missions13Bang(data.World(a.at,a.lift),false);}}
             }
             if(a.down)return;
             // Placed where nothing was loaded yet: nothing could say whether that was inside a wall. Ask again.
@@ -393,6 +443,7 @@ namespace Amherst
                     if(a.arrived||a.path==null)break;
                     Missions13DriveAlong(a,dt);
                     break;
+                case A13.Order.Push:Missions13Pushed(a,dt);break;
                 case A13.Order.Follow:{
                     float behind=Vector2.Distance(a.at,player);
                     if(a.kind==A13.Stuff.Person){if(behind>2.5f)Missions13Walk(a,player,behind>12?3.5f:1.6f,dt);break;}
@@ -451,13 +502,18 @@ namespace Amherst
                 a.liftIn=a.speed>0?.4f:4;
             }
             if(a.body==null)return;
+            // The player became Candido, or stopped being him.
+            if((a.body.candido||a.body.stunt)&&a.body.candido==Missions13PlayerIsCandido()){
+                Missions13Destroy(a.body);a.body=Missions13Person("man_cardigan","candido",a.wear);
+            }
+            if(Missions13ShowRider(a,dt))return;
             var root=a.body.root;
             bool near=!a.aboard&&(a.at-player).sqrMagnitude<170*170;
             if(root.activeSelf!=near)root.SetActive(near);
             if(!near)return;
             var at=data.World(a.at,a.lift);
             var turn=Quaternion.Euler(0,a.facing*Mathf.Rad2Deg,0);
-            if(a.down)turn*=Quaternion.Euler(-88,0,0);
+            if(a.down||a.fallen>0&&a.body.doll==null&&a.fallen>2)turn*=Quaternion.Euler(-88,0,0);
             root.transform.SetPositionAndRotation(at,turn);
             if(a.kind==A13.Stuff.Person&&(at-Valley.CamPos).sqrMagnitude<90*90)
                 Missions13Pose(a.body,a.down?0:a.speed,a.name.Length>0&&Missions13Speaking(a.name),dt,!a.down);
@@ -476,7 +532,7 @@ namespace Amherst
                     if(want&&a==null){
                         var def=missions13Book.Activities[i];var person=missions13Book.People[def.Giver];
                         var at=Missions13Spot(missions13Starts[i]);
-                        missions13Givers[i]=new Missions13Actor{kind=A13.Stuff.Person,here=true,at=at,target=at,name=person.Name,body=Missions13Person(person.Look,person.Id),order=A13.Order.Stand};
+                        missions13Givers[i]=new Missions13Actor{kind=A13.Stuff.Person,here=true,at=at,target=at,name=person.Name,body=Missions13Person(person.Look,person.Id),id=16+i,order=A13.Order.Stand};
                     }else if(!want&&a!=null){Missions13Destroy(a.body);missions13Givers[i]=null;}
                 }
             }

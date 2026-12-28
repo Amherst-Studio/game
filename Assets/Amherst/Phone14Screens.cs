@@ -298,6 +298,7 @@ namespace Amherst
             var from=fine?new Vector2(-4608,-5184):new Vector2(-10800,-9300);var size=fine?new Vector2(10240,10240):new Vector2(32768,23440);
             var a=Put(from);var b=Put(from+size);
             var map=fine?central:atlas;
+            if(low.y<Lake27Data.Seam&&Lake27MapPicture()){a=Put(Lake27MapFrom);b=Put(Lake27MapFrom+Lake27MapSize);Block14(a.x,a.y,b.x-a.x,b.y-a.y,0,Color.white,Lake27MapPicture());a=Put(from);b=Put(from+size);}
             if(map)Block14(a.x,a.y,b.x-a.x,b.y-a.y,0,Color.white,map);
             else if(!i5bMissingMap){
                 Debug.LogError("Missing phone map texture in Resources: "+(fine?"Central":"PioneerValley"));

@@ -20,6 +20,7 @@ float4 _Grass9Feet;    // world position of the walker's feet, reach
 float4 _Grass9Car;     // world x, z of the car, its forward x, z
 float4 _Grass9CarSize; // half length, half width, ground height, on
 float4 _PlantWind;     // world x, z, gust
+float4 _PatchFlow18;   // ripple displacement in world x, z metres and active seconds
 float4 _ValleySun;     // sun direction, hour (Valley)
 
 // The share of the plants still standing at a distance, x = distance / reach. Plants18.Keep in Grass18.cs is the same curve.
@@ -47,11 +48,12 @@ void Bend18(float3 root,float high,float t,float own,float give,out float2 push,
     float2 wind=_PlantWind.xy, pw=root.xz;
     float speed=length(wind);
     float2 dir=speed>.01?wind/speed:float2(1,0);
-    float time=_Time.y;
-    float roll=Grass9Noise((pw-dir*time*(1.2+speed*.5))*.45);
-    float flutter=sin(time*(2.6+own*2.2)+own*39.+dot(pw,dir)*1.7);
+    float roll=Grass9Noise((pw-_PatchFlow18.xy)*.45);
+    // Keep phase local to the blade. Projecting world position onto a changing
+    // wind direction made distant fields flicker every time the wind turned.
+    float flutter=sin(_PatchFlow18.z*(.9+own*.68)+own*39.);
     float bend=(.05+.09*speed*(.35+_PlantWind.z))*(roll*1.6-.35)+flutter*(.03+.012*speed);
-    push+=dir*bend*high*t*give;
+    push+=dir*bend*high*t*give*saturate(speed);
     float2 away=pw-_Grass9Feet.xz;
     float near=saturate(1.-length(away)/max(_Grass9Feet.w,.01))*step(abs(root.y-_Grass9Feet.y),.7);
     if(near>0.)

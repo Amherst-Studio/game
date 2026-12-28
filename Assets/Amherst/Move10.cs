@@ -39,7 +39,7 @@ namespace Amherst
         Vector2 m10InDir;bool m10InRun,m10InJump,m10InDrop,m10InJog;
 
         bool Move10On{get{
-            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Probe("-hoops21Probe"));}
+            if(!move10Known){move10Known=true;move10On=!Valley.Off("move10")&&(!testing||Valley.Has("-moveProbe")||Valley.Has("-pad16Probe")||Valley.Has("-guns27Probe")||Valley.Has("-swim21Probe")||Valley.Has("-rooms19Probe")||Valley.Has("-lake27Probe")||Valley.Probe("-hoops21Probe"));}
             return move10On;
         }}
         bool Move10Active=>move10Live&&walking&&Move10On;
@@ -59,14 +59,20 @@ namespace Amherst
             return s;
         }
         Solid8Shape m10Block;bool m10HasBlock;float m10CamSlow;
+        void Move10ParkedCar(Vector2 p,float reach){
+            if((parked-p).sqrMagnitude>=(reach+4)*(reach+4))return;
+            BoltwoodSupport.Pose pose=default;
+            bool onSite=data.boltwood!=null&&data.boltwood.Sample(parked,boltwoodParked,out pose);
+            if(BoltwoodBelow!=boltwoodParked&&!BoltwoodApproach.AcrossMouth(boltwoodPose.Surface,pose.Surface))return;
+            var nose=Direction(parkedHeading);
+            var own=Move10Car(parked+nose*(touring?.17f:.075f),nose,touring?1.98f:2.03f,touring?4.46f:4.22f);
+            if(onSite){own.y0=pose.Height-.2f;own.y1=pose.Height+1.5f;}
+            m10Near[m10Count++]=own;
+        }
         void Move10Gather(Vector2 p,float reach){
             m10Count=0;m10MobileCount=0;m10GatherAt=p;
             if(BoltwoodBelow){
-                if(boltwoodParked&&(parked-p).sqrMagnitude<(reach+4)*(reach+4)){
-                    var own=Move10Car(parked,Direction(parkedHeading),2.03f,4.46f);
-                    if(BoltwoodAt(parked,out var pose)){own.y0=pose.Height-.2f;own.y1=pose.Height+1.5f;}
-                    m10Near[m10Count++]=own;
-                }
+                Move10ParkedCar(p,reach);
                 return;
             }
             town.Move10Around(player);
@@ -84,9 +90,7 @@ namespace Amherst
             // The probe's own wall, where the town offers none of the height asked for.
             if(m10HasBlock&&m10Count<m10Near.Length)m10Near[m10Count++]=m10Block;
             // The player's own car, and cars on the road.
-            var nose=Direction(parkedHeading);
-            if(!boltwoodParked&&(parked-p).sqrMagnitude<(reach+4)*(reach+4))
-                m10Near[m10Count++]=Move10Car(parked+nose*(touring?.17f:.075f),nose,touring?1.98f:2.03f,touring?4.46f:4.22f);
+            Move10ParkedCar(p,reach);
             if(Valley.Cars!=null)for(int i=0;i<Valley.CarCount&&m10MobileCount<m10Mobile.Length&&m10Count<m10Near.Length;i++){
                 var c=Valley.Cars[i];
                 if((c.map-p).sqrMagnitude<(reach+4)*(reach+4)&&(c.map-parked).sqrMagnitude>1)
@@ -390,6 +394,7 @@ namespace Amherst
             m10RunHeld=m10InRun&&pushing?m10RunHeld+dt:0;
             float want=!pushing?0:m10InJog?M10JogSpeed:!m10InRun?M10WalkSpeed:m10RunHeld>.8f?M10SprintSpeed*Skills16.SprintBoost:M10JogSpeed;
             want=Hoops21Host.Hoops21Speed(want);
+            if(guns27Aiming)want=Mathf.Min(want,M10WalkSpeed);
             want*=Swim21Drag();
             var target=input*want;
             float speed=m10Vel.magnitude;

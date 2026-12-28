@@ -219,7 +219,7 @@ namespace Amherst {
             }finally{Resources.UnloadAsset(asset);}
         }
         void UpdateStroll(){
-            if(testHideDistance&&strollSolid18!=null)SeeStroll18();
+            if(testHideDistance&&strollFar18!=null)SeeStroll18();
             int mask=0;
             for(int x=3;x<=5;x++)if(active.ContainsKey(new Vector2Int(x,-8)))mask|=1<<(x-3);
             if(mask==strollMask)return;
@@ -228,24 +228,20 @@ namespace Amherst {
                 item.close.SetActive((mask&(1<<(item.cell.x-3)))!=0);
         }
         // The far fronts as ordinary renderers (issue 118): one for each part and one for each of the four ends. They stand
-        // for the whole game, like the near ones; only what they show follows the loaded cells and the horizon's grid. The
-        // old way draws until all are made. The switch is read once, at the first draw.
-        Solid18.Part strollSolid18;
-        bool strollAsked18;
+        // for the whole game, like the near ones; only what they show follows the loaded cells and the horizon's grid.
+        // So few that all are made at the first draw, while the town loads.
         MeshRenderer[] strollFar18;
         Mesh[] strollShown18;
         void StandStroll18(){
-            strollAsked18=true;
-            if(!Solid18.New)return;
             int n=stroll.Count+4;
             strollFar18=new MeshRenderer[n];strollShown18=new Mesh[n];
-            strollSolid18=Solid18.Load(transform,"Cherry far fronts",n,(home,i)=>{
+            var home=new GameObject("Cherry far fronts").transform;home.SetParent(transform,false);
+            for(int i=0;i<n;i++){
                 int end=i-stroll.Count;
                 var paint=fronts[end<0?stroll[i].layer:end==0?19:end==2?22:8];
                 var r=strollFar18[i]=Solid18.Stand(home,"Cherry far front",null,paint,Matrix4x4.identity,UnityEngine.Rendering.ShadowCastingMode.Off);
                 r.receiveShadows=false;r.enabled=false;
-                return r.gameObject;
-            });
+            }
         }
         // Touches a renderer only when its mesh changes.
         void SeeStroll18(){
@@ -261,45 +257,17 @@ namespace Amherst {
             PutStroll18(at+3,side<0?null:garageEnds[side]);
         }
         void PutStroll18(int i,Mesh mesh){
+            if(strollShown18[i]==mesh)return;
             var r=strollFar18[i];
-            if(r==null||strollShown18[i]==mesh)return;
             strollShown18[i]=mesh;
             if(mesh!=null)r.GetComponent<MeshFilter>().sharedMesh=mesh;
             r.enabled=mesh!=null;
         }
+        // Skyline.cs calls this each frame; the renderers do the drawing.
         void DrawStroll(RenderParams args){
-            if(!strollAsked18)StandStroll18();
-            if(strollSolid18!=null&&strollSolid18.Done){SeeStroll18();return;}
-            foreach(var item in stroll){
-                if((strollMask&(1<<(item.cell.x-3)))!=0||Distance(previous,item.cell)>FarCells)continue;
-                var part=item.far[item.grid];
-                if(!GeometryUtility.TestPlanesAABB(planes,part.bounds))continue;
-                args.material=fronts[item.layer];
-                Graphics.RenderMesh(args,part,0,Matrix4x4.identity);
-            }
-            int mixed=strollMask&6;
-            if(mixed!=2&&mixed!=4)return;
-            int side=mixed==2?0:1;
-            var end=strollEnds[side];
-            if(GeometryUtility.TestPlanesAABB(planes,end.bounds)){
-                args.material=fronts[19];
-                Graphics.RenderMesh(args,end,0,Matrix4x4.identity);
-            }
-            var lip=driveEnds[side];
-            if(GeometryUtility.TestPlanesAABB(planes,lip.bounds)){
-                args.material=fronts[8];
-                Graphics.RenderMesh(args,lip,0,Matrix4x4.identity);
-            }
-            var path=bendEnds[side];
-            if(GeometryUtility.TestPlanesAABB(planes,path.bounds)){
-                args.material=fronts[22];
-                Graphics.RenderMesh(args,path,0,Matrix4x4.identity);
-            }
-            var garage=garageEnds[side];
-            if(GeometryUtility.TestPlanesAABB(planes,garage.bounds)){
-                args.material=fronts[8];
-                Graphics.RenderMesh(args,garage,0,Matrix4x4.identity);
-            }
+            if(!Solid18.New)return;
+            if(strollFar18==null)StandStroll18();
+            SeeStroll18();
         }
     }
 }

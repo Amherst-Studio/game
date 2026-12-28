@@ -91,9 +91,9 @@ namespace Amherst
             return k*(target-offset);
         }
         // A guided way (one point a junction or so) with the same move laid into it.
-        internal void Bend(List<Vector2> path){
+        internal void Bend(List<Vector2> path,List<Vector2> buffer=null){
             if(path.Count<2)return;
-            var result=new List<Vector2>(path.Count){path[0]};
+            var result=buffer??new List<Vector2>(path.Count);result.Clear();result.Add(path[0]);
             bool moved=false,was=false;          // was: the last point put down is a moved one
             var from=path[0];                    // the way as it was, not as moved so far
             for(int i=1;i<path.Count;i++){
