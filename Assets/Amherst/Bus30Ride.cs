@@ -131,7 +131,7 @@ namespace Amherst
         void Bus30Request(){
             if(skipping14)return;
             if(Bus30Open(bus30Seat)){Bus30Leave(true);return;}
-            if(!bus30Requested){bus30Requested=true;voice14?.Chime(.7f);}
+            if(!bus30Requested){bus30Requested=true;voice14?.Chime();}
         }
         void Bus30Evacuate(bool fire){
             Bus30Leave(true,true);

@@ -90,7 +90,8 @@ namespace Amherst
             swim21Next=(swim21Next+1)%swim21Rings.Length;
             if(Valley.Headless)return;
             if(kitSpray18!=null&&OnSpray18)kitSpray18.Swim21Splash(new Vector3(at.x,level,-at.y),count,count>10?.3f:.14f,reach);
-            townAudio?.Swim21Step(at.x,at.y,count>10?9:-2);
+            // Wading sounds follow the planted shoe, swimming follows the splash.
+            if(reach>=.2f)townAudio?.Swim21Step(at.x,at.y,count>10?9:-2);
         }
 
         // ------------------------------------------------------------ swimming
@@ -246,7 +247,7 @@ namespace Amherst
             else swim21Breath=Mathf.Min(Swim21Lungs,Mathf.Max(0,swim21Breath)+dt*10);
             if(under&&swim21Breath<=0){
                 swim21Drown-=dt;
-                if(swim21Drown<=0){swim21Drown=1;if(hurt)Street13Hurt(20);}
+                if(swim21Drown<=0){swim21Drown=1;if(hurt)Street13Hurt(20,"drowning");}
             }else swim21Drown=0;
             swim21Cold=deep>.6f?swim21Cold+dt:Mathf.Max(0,swim21Cold-dt*3);
             if(swim21Cold<30){swim21Said=false;}

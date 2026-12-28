@@ -303,7 +303,7 @@ namespace Amherst
                 int prize=70+i*8;
                 Side15Pay(game,prize,"jump");
                 Side15BeginSlow(game);
-                Side15ChimePlay(side15FindClip,.5f);
+                Homecoming.Ui76("step");
                 game.Side15Tell(side15JumpName[i]+"   $"+prize);
                 Side15StuntNote(side15JumpName[i]);
                 return;

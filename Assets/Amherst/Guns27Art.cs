@@ -14,8 +14,6 @@ namespace Amherst
         readonly Street20Props guns27Props=new();
         Mesh guns27Mesh,guns27Holder,guns27Dot;
         Material guns27Steel,guns27Grip;
-        AudioSource guns27Audio;
-        AudioClip guns27ShotClip,guns27ClickClip;
         Light guns27Light;
         float guns27FlashLeft;
         readonly Vector4[] guns27Mark=new Vector4[Guns27Marks];         // xyz place, w time left
@@ -30,13 +28,6 @@ namespace Amherst
             guns27Steel=Street13Paint(new Color(.045f,.047f,.052f),.62f);
             if(guns27Steel!=null)guns27Steel.SetFloat("_Metallic",.75f);
             guns27Grip=Street13Paint(new Color(.018f,.018f,.019f),.22f);
-            var go=new GameObject("Guns27 audio");
-            guns27Audio=go.AddComponent<AudioSource>();
-            guns27Audio.playOnAwake=false;guns27Audio.spatialBlend=1;
-            guns27Audio.minDistance=6;guns27Audio.maxDistance=Guns27Heard;
-            guns27Audio.rolloffMode=AudioRolloffMode.Logarithmic;
-            guns27ShotClip=Guns27MakeShot();
-            guns27ClickClip=Knife20MakeClick();
             var lamp=new GameObject("Guns27 flash");
             guns27Light=lamp.AddComponent<Light>();
             CasesStart70();
@@ -49,9 +40,6 @@ namespace Amherst
             if(guns27Holder)Destroy(guns27Holder);
             if(guns27Steel)Destroy(guns27Steel);
             if(guns27Grip)Destroy(guns27Grip);
-            if(guns27ShotClip)Destroy(guns27ShotClip);
-            if(guns27ClickClip)Destroy(guns27ClickClip);
-            if(guns27Audio)Destroy(guns27Audio.gameObject);
             if(guns27Light)Destroy(guns27Light.gameObject);
             if(cases70)Destroy(cases70.gameObject);
         }
@@ -83,27 +71,30 @@ namespace Amherst
             m.RecalculateNormals();m.RecalculateBounds();
             return m;
         }
-        static AudioClip Guns27MakeShot(float pitch=1,float length=.45f,float snap=1){
-            const int rate=22050;
-            var s=new float[(int)(rate*length)];
-            uint rng=0x1F2E3D4Cu;float low=0;
-            for(int i=0;i<s.Length;i++){
-                rng=rng*1664525u+1013904223u;
-                float n=((rng>>9)&0xFFFF)/32768f-1f;
-                float t=(float)i/rate;
-                low+=(n-low)*.12f;
-                float crack=n*Mathf.Exp(-t*75f);
-                float boom=Mathf.Sin(t*2*Mathf.PI*pitch*(110f-t*120f*.45f/length))*Mathf.Exp(-t*18f*.45f/length);
-                float tail=low*Mathf.Exp(-t*9f*.45f/length)*1.6f;
-                s[i]=Mathf.Clamp(crack*.95f*snap+boom*.75f+tail*.5f,-1,1);
-            }
-            var c=AudioClip.Create("Guns27 shot",s.Length,1,rate,false);
-            c.SetData(s,0);return c;
+        static void Report76(int row,Vector3 at){
+            if(Valley.Headless)return;
+            float distance76=(Valley.CamPos-at).sqrMagnitude,reach76=Arms29.Rows[row].heard;
+            if(distance76>reach76*reach76)return;
+            bool far76=distance76>35*35;
+            string key76=row switch{
+                8=>far76?"revolver_far":"revolver",
+                9=>far76?"shotgun_far":"shotgun",
+                10=>far76?"rifle_far":"rifle",
+                11=>far76?"smg_far":"smg",
+                _=>far76?"pistol_far":"pistol"
+            };
+            Fx76(key76,at);
         }
-        void Guns27Play(AudioClip clip,Vector3 at,float volume){
-            if(clip==null||guns27Audio==null||Valley.Muted||mute)return;
-            guns27Audio.transform.position=at;
-            guns27Audio.PlayOneShot(clip,volume*Mathf.Max(.25f,MixBus.AmbienceVolume));
+        readonly float[] reloadPhase76=new float[Net16.Net16Session.MaxPeers+1];
+        // Both the local grip and a friend's grip open at 20 percent and close at 90.
+        void ReloadSound76(int seat,int row,float phase,Vector3 at){
+            float before=reloadPhase76[seat];
+            reloadPhase76[seat]=phase;
+            if(row<Arms29.FirstGun||phase<=before)return;
+            bool hinged=row==8||row==9;
+            if(before<.2f&&phase>=.2f)Fx76(hinged?"slide":"magout",at,.65f);
+            if(before<.9f&&phase>=.9f)Fx76(hinged?"slide":"magin",at,.78f);
+            if(!hinged&&before<.97f&&phase>=.97f)Fx76("slide",at,.6f);
         }
         ParticleSystem cases70;
         int caseRow70,flashRow70;
@@ -118,6 +109,11 @@ namespace Amherst
             main.gravityModifier=1;main.simulationSpace=ParticleSystemSimulationSpace.World;
             var emission=cases70.emission;emission.enabled=false;
             var shape=cases70.shape;shape.enabled=false;
+            var collision76=cases70.collision;
+            collision76.enabled=true;collision76.type=ParticleSystemCollisionType.World;
+            collision76.collidesWith=GroundSpray18;collision76.enableDynamicColliders=false;
+            collision76.sendCollisionMessages=true;collision76.lifetimeLoss=1;collision76.colliderForce=0;
+            cases70.gameObject.AddComponent<Cases76>();
             var draw=cases70.GetComponent<ParticleSystemRenderer>();
             draw.renderMode=ParticleSystemRenderMode.Mesh;draw.alignment=ParticleSystemRenderSpace.World;
             draw.mesh=guns27Holder;draw.sharedMaterial=knife20Brass;
@@ -128,7 +124,7 @@ namespace Amherst
             if(!cases70)return;
             var size=row==9?new Vector3(.019f,.019f,.06f):new Vector3(.01f,.01f,row==10?.05f:.023f);
             cases70.Emit(new ParticleSystem.EmitParams{
-                position=at,velocity=turn*new Vector3(1.55f*side,1.25f,-.65f),startLifetime=.67f,
+                position=at,velocity=turn*new Vector3(1.55f*side,1.25f,-.65f),startLifetime=1.1f,
                 startSize3D=size,rotation3D=turn.eulerAngles,angularVelocity3D=new Vector3(500,210,0)
             },1);
         }
@@ -152,7 +148,9 @@ namespace Amherst
             if(caseRow70==row&&row!=8&&row!=9)Case70(row,pose.MultiplyPoint3x4(chamber70[row]),pose.rotation,1);
             caseRow70=0;
             ref readonly var gun=ref Arms29.Rows[row];
-            OpenCases70(opened70.Length-1,row,pose,1-guns27Reload/gun.reload,gun.magazine-guns27Mag);
+            float phase76=guns27Reload>0?1-guns27Reload/gun.reload:0;
+            ReloadSound76(opened70.Length-1,row,phase76,pose.MultiplyPoint3x4(chamber70[row]));
+            OpenCases70(opened70.Length-1,row,pose,phase76,gun.magazine-guns27Mag);
         }
         void Guns27Flash(Vector3 at,bool local70=false){
             flashRow70=local70?Arms29Gun:0;

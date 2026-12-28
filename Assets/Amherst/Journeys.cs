@@ -46,6 +46,7 @@ namespace Amherst
         void CompleteStep(){
             int before=Act;
             chapter++;
+            QuestCue76(chapter<tour.Length?"step":"passed");
             if(chapter<tour.Length){
                 Navigate(tour[chapter]);
                 Tell((before!=Act?chapters[before]+" complete":"Next stop")+"    /    "+data.stops[target].name,5);
@@ -87,9 +88,10 @@ namespace Amherst
             try{
                 Directory.CreateDirectory(dir);
                 var image=CaptureView();
+                Ui76("shutter");
                 File.WriteAllBytes(Path.Combine(dir,DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff")+".png"),image.EncodeToPNG());
                 Destroy(image);taken=true;
-            }catch(Exception e){Tell("Could not save postcard    /    "+e.Message,6);}
+            }catch(Exception e){Ui76("error");Tell("Could not save postcard    /    "+e.Message,6);}
             cleanFrame=false;
             if(!taken)yield break;
             Tell("Postcard saved    /    Pictures → Amherst",4);

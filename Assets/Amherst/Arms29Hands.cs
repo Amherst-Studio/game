@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// How what is in the hand looks and is held, the gun's sounds, and its line on the screen.
+// How what is in the hand looks and is held, and its line on the screen.
 namespace Amherst
 {
     public sealed partial class Homecoming
@@ -17,7 +17,6 @@ namespace Amherst
         int poseRow70;
 
         readonly Street20Props arms29Props=new();
-        readonly AudioClip[] arms29ShotClips=new AudioClip[Arms29.Count];
         Texture2D arms29Scope;
         float arms29Aimed,arms29Run;
         Matrix4x4 arms29Pose=Matrix4x4.identity;
@@ -28,19 +27,6 @@ namespace Amherst
             float d2=lens?(origin-lens.transform.position).sqrMagnitude:0;
             int level=into==arms29Props||work>0?0:far||d2>144?2:d2>16?1:0;
             Wheels32Put(into,row,at,work,level);
-        }
-
-        // One report for each gun: heavier ones lower and longer. The pistol keeps its own.
-        AudioClip Arms29Shot(int row){
-            if(row==7)return guns27ShotClip;
-            var clip=arms29ShotClips[row];
-            if(clip)return clip;
-            return arms29ShotClips[row]=row switch{
-                8=>Guns27MakeShot(.75f,.6f,1),
-                9=>Guns27MakeShot(.55f,.8f,.8f),
-                10=>Guns27MakeShot(.65f,1,1.3f),
-                _=>Guns27MakeShot(1.15f,.25f,1)
-            };
         }
 
         // ------------------------------------------------------------ holding it
@@ -303,9 +289,6 @@ namespace Amherst
         }
         partial void Arms29HandDispose(){
             arms29Props.Dispose();
-            for(int i=0;i<Arms29.Count;i++){
-                if(arms29ShotClips[i])Destroy(arms29ShotClips[i]);
-            }
             if(arms29Scope)Destroy(arms29Scope);
         }
 

@@ -104,6 +104,7 @@ namespace Amherst
             else return false;
             shops15Styled=true;
             Shops15ApplyLook(who);
+            if(charge&&row!=0)Homecoming.Fx76(row==1?"zipper":"clothes",shops15Game.StandingPoint(shops15Game.Shops15Player,1),.55f);
             return true;
         }
 
@@ -267,6 +268,8 @@ namespace Amherst
             shops15Game.Shops15Health=shops15Game.Shops15Health+Shops15Places.FoodHeal[slot];
             if(Shops15Places.FoodFx[slot]==1)shops15Sprint=60f;
             if(Shops15Places.FoodFx[slot]==2)shops15Calm=60f;
+            // Every menu keeps its drink in the third slot.
+            Homecoming.Fx76(slot%Shops15Places.FoodItems==2?"drink":"food",shops15Game.StandingPoint(shops15Game.Shops15Player,1.5f),.6f);
             shops15Game.Shops15Tell(Shops15Places.FoodName[slot]);
         }
 

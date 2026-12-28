@@ -229,8 +229,6 @@ namespace Amherst
         string mugger20LastPhoneLine="";
         Mesh mugger20HoodMesh;
         Material mugger20HoodMat;
-        AudioSource mugger20StepSrc;
-        AudioClip mugger20StepClip;
 
         internal bool Mugger20Disabled=>Valley.Failed("mugger20")
 #if AMHERST_TESTS
@@ -260,38 +258,11 @@ namespace Amherst
                 mugger20HoodMat.SetColor("_BaseColor",new Color(.025f,.028f,.036f));
                 mugger20HoodMat.SetFloat("_Smoothness",.08f);
             }
-            mugger20StepClip=Mugger20MakeStepClip();
-            var go=new GameObject("Mugger20 steps");
-            go.transform.SetParent(transform,false);
-            mugger20StepSrc=go.AddComponent<AudioSource>();
-            mugger20StepSrc.playOnAwake=false;mugger20StepSrc.spatialBlend=1;
-            mugger20StepSrc.minDistance=2.5f;mugger20StepSrc.maxDistance=24f;
-            mugger20StepSrc.rolloffMode=AudioRolloffMode.Linear;
         }
 
         void Mugger20DropAssets(){
             Events16Drop(ref mugger20HoodMat);
             Events16DropMesh(ref mugger20HoodMesh);
-            if(mugger20StepClip){Object.Destroy(mugger20StepClip);mugger20StepClip=null;}
-            if(mugger20StepSrc){Object.Destroy(mugger20StepSrc.gameObject);mugger20StepSrc=null;}
-        }
-
-        static AudioClip Mugger20MakeStepClip(){
-            const int rate=22050;
-            var s=new float[(int)(rate*.09f)];
-            uint rng=0x7F4A7C15u;
-            float lp=0;
-            for(int i=0;i<s.Length;i++){
-                rng=rng*1664525u+1013904223u;
-                float n=((rng>>9)&0xFFFF)/32768f-1f;
-                float t=(float)i/rate;
-                float thud=Mathf.Sin(t*2*Mathf.PI*(140f-t*650f))*Mathf.Exp(-t*42f);
-                lp+=(n-lp)*.22f;
-                float scuff=lp*Mathf.Exp(-t*32f)*.45f;
-                s[i]=Mathf.Clamp((thud*.75f+scuff)*.7f,-1,1);
-            }
-            var c=AudioClip.Create("Mugger20 step",s.Length,1,rate,false);
-            c.SetData(s,0);return c;
         }
 
         // ------------------------------------------------------------ gating & rarity (~1 in 25, mostly night)
@@ -407,7 +378,6 @@ namespace Amherst
             mugger20Stolen=0;
             mugger20GoalSec=-1;
             mugger20DropTaken=false;
-            if(mugger20StepSrc!=null&&mugger20StepSrc.isPlaying)mugger20StepSrc.Stop();
         }
 
         // ------------------------------------------------------------ prompts & input
@@ -640,10 +610,9 @@ namespace Amherst
                     m.goal=me;
                     m.pace=4.9f;
                     mugger20StepClock-=dt;
-                    if(mugger20StepClock<=0&&mugger20StepSrc!=null&&mugger20StepClip!=null&&!Valley.Muted&&game.TownData!=null){
+                    if(mugger20StepClock<=0&&!Valley.Muted&&game.TownData!=null){
                         mugger20StepClock=.25f;
-                        mugger20StepSrc.transform.position=game.TownData.World(m.at,.1f);
-                        mugger20StepSrc.PlayOneShot(mugger20StepClip,.8f*Mathf.Max(.3f,MixBus.AmbienceVolume));
+                        Homecoming.StepSound76(game.GroundKind(m.at),game.TownData.World(m.at,.1f),true,.8f);
                     }
                     if(dist<=1.55f){
                         // Stop at ~1.3 m behind/facing player and hold them up.

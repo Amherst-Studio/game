@@ -24,7 +24,7 @@ namespace Amherst
             var push=kind==Fight30Kick?Vector3.down*4:new Vector3(dir.x,0,-dir.y)*(row==1?3.8f:3);
             o.hits+=row==1?Knife20Strength:1;o.arrest=o.down=0;
             if(!coop29Away&&row!=1)TalkDeed22(TalkWord22.punched);
-            Street13Thump(o.map,row>=2);
+            Street13Thump(o.map,kind);
             if(o.rag!=null&&o.rag.rising){Rag10End(o.rag);o.rag=null;Street13Floor(o,push);}
             else if(o.rag!=null)Fight30Jolt(o.rag,2,push*5);
             if(Fight30HarmOfficer(o,row==0?Fight30Damage(kind):weapon.harm,push))return;

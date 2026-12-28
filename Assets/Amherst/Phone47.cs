@@ -170,7 +170,7 @@ namespace Amherst
                 if(row==0||row==1){
                     if(Running74&&missions13.MarkerCount==0){Tell("No map location for this step.");return;}
                     var m=ActiveMark74();
-                    if(row==0){Lower14();OpenMap();fromQuest74=true;
+                    if(row==0){Lower14(false);OpenMap();fromQuest74=true;
                         previewPin=data.Pin(m.at,m.name);Select(PinId,false);mapCenter=m.at;zoom=.35f;}
                     else{
                         if(!Running74&&Index47(m)<0)Route31(m);
@@ -178,7 +178,7 @@ namespace Amherst
                         Lower14();Tell("Follow the marked route.");
                     }
                 }else if(row==2&&GiverIndex74()>=0){
-                    giver47=GiverIndex74();ringUntil74=Time.unscaledTime+.9f;if(!silent14)voice14?.Ring(ring14Kind,.6f,1);Go14(Screen14.Giver);
+                    giver47=GiverIndex74();ringUntil74=Time.unscaledTime+.9f;if(!silent14)voice14?.Ring(ring14Kind);Go14(Screen14.Giver);
                 }else if(!Running74&&!SideRunning74){Toggle74(quest74);Tab74(1);}
                 else if(Time.unscaledTime>=confirmUntil74)confirmUntil74=Time.unscaledTime+3;
                 else{

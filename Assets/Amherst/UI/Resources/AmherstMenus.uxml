@@ -16,6 +16,7 @@
             <ui:Button name="opening" text="Watch opening" />
             <ui:Label name="sources" class="credit" />
             <ui:Label name="models" class="credit" />
+            <ui:Label name="effects76" class="credit" text="Voices and sound effects made with ElevenLabs (elevenlabs.io)" />
             <ui:Button name="echo-mic" />
             <ui:Button name="controls" text="Controls" />
         </ui:VisualElement>

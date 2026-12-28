@@ -18,6 +18,7 @@ namespace Amherst
 
         internal void I4Back(){
             if(I5aKeyboardOpen)return;
+            if(page!=0)MenuCue76(page==3&&!typing?"close":"back");
             if(typing)typing=false;
             else if(page==1&&fromQuest74){fromQuest74=false;OpenQuests74();}
             else if(page==1&&fromPhoneMap74){
@@ -300,7 +301,7 @@ namespace Amherst
             bool same=target>=0&&(target==PinId?
                 hit.id==PinId&&(hit.point==pin.position||pin==pad30Placed&&hit.point==pad30PinAim):hit.id==target);
             if(pad.pad16MenuPin||pad.pad30Ride){
-                if(same&&!pad.pad30Ride){Navigate(-1);preview=null;pad30Placed=null;}
+                if(same&&!pad.pad30Ride){Navigate(-1);MenuCue76("back");preview=null;pad30Placed=null;}
                 else{
                     if(hit.id==PinId){
                         if(same)previewPin=pin;
@@ -311,7 +312,7 @@ namespace Amherst
                     selection=hit.id;
                     if(pad.pad30Ride){I5aRide();return true;}
                     if(selection==PinId)pin=previewPin;
-                    Navigate(selection);
+                    Navigate(selection);MenuCue76("waypoint");
                     preview=route;tripLength=remaining;
                 }
                 pad30Caption=null;

@@ -33,7 +33,7 @@ namespace Amherst
             int held=arms29Held;
             if(!Arms29Give(7,rounds))return;
             if(held==0)arms29Held=0;
-            Guns27Play(guns27ClickClip,data.World(player,1),.7f);
+            Fx76("slide",data.World(player,1),.7f);
             Tell(Pad16.Text($"Pistol, {rounds} rounds   /   H to draw"),3);
             if(!Valley.Testing)Save();
         }
@@ -46,7 +46,7 @@ namespace Amherst
         struct Guns27Hit {
             public int kind;                 // 0 nothing, 1 person, 2 officer, 3 car, 4 wall or ground, 5 friend, 6 helicopter
             public int part73;
-            public int index;public bool head,flatable;
+            public int index;public bool head,flatable,built76;
             public Wreck31Car wreck31Car;
             public float distance;public Vector3 point;
         }
@@ -81,7 +81,7 @@ namespace Amherst
                 hit=new Guns27Hit{kind=4,distance=t,point=from+dir*(t-.2f)};range=t;
             }
             float built=town.Guns27Built(from,dir,least,range);
-            if(built<range)hit=new Guns27Hit{kind=4,distance=built,point=from+dir*Mathf.Max(0,built-.05f)};
+            if(built<range)hit=new Guns27Hit{kind=4,built76=true,distance=built,point=from+dir*Mathf.Max(0,built-.05f)};
             return hit;
         }
         // The one sight test, for the player, the officers and the hidden guns alike.

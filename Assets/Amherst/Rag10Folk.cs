@@ -71,9 +71,18 @@ namespace Amherst
         void Rag10Thump(Vector3 point,float v){
             rag10Thumps++;
             if(!On(Valley.Sys.Audio))return;
-            var impact=new Valley.Impact{point=player,probe=new Vector2(point.x,-point.z),heading=heading,
-                forwardSpeed=Mathf.Clamp(v*.28f,.6f,5.5f),front=true,safePosition=chassis.position,safeRotation=chassis.rotation};
-            AudioImpact(in impact);
+            Fx76("fist",point,Mathf.Clamp(v*.1f,.35f,1));
+        }
+        void FallSound76(Vector3 at,float speed76){
+            var map=Move10Map(at);
+            var ground=FrontDeck(map)>.02f||Neighborhood.AtFootbridge(map)?Valley.Ground.Wood:GroundKind(map);
+            string key=ground switch{
+                Valley.Ground.Water=>"water",
+                Valley.Ground.Wood=>"fall_wood",
+                Valley.Ground.Grass or Valley.Ground.Forest or Valley.Ground.Dirt or Valley.Ground.Sand=>"fall_grass",
+                _=>town!=null&&town.InBuilding(map)?"fall_wood":"fall_asphalt"
+            };
+            Fx76(key,at,Mathf.Clamp(speed76*.18f,.25f,1));
         }
 
         // ---------------------------------------------------------- who is struck

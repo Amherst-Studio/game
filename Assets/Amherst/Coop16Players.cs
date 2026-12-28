@@ -119,6 +119,8 @@ namespace Amherst
             public readonly Coop16Track track=new Coop16Track();
             public Vector3 at;public float yaw;          // what is drawn
             public int coop29Id;
+            internal int footFrame76=-2,footMask76,movePose76,movePhase76,movePerson76;
+            internal float peak76,lastHeight76,runSeconds76;
             public int bus30Ride=-1;
             public float coop29Smoke;
             public Rag10Body coop29Fall;
@@ -631,6 +633,7 @@ namespace Amherst
                 return;
             }
             CoopSteps48(g,rig,dt);
+            PeerSteps76(g,rig,dt);
             Shelter28Guest(g,rig,dt);
             Coop29Dress(g,rig,dt);
             PoseFriend52(g,turn,dt);

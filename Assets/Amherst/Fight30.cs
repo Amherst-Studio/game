@@ -76,7 +76,7 @@ namespace Amherst
             Coop29SendBlow(2,index,kind,Heading(dir),0,Coop29Shown(coop29MenTrack[index]));
             if(kind!=Fight30Kick){
                 Fight30Jolt(o.rag,2,new Vector3(dir.x,0,-dir.y)*15);
-                Street13Thump(o.map,kind==Fight30Bat||kind>=32);
+                Street13Thump(o.map,kind);
             }
             if(kind!=3)TalkDeed22(TalkWord22.punched);
             return true;
@@ -182,6 +182,7 @@ namespace Amherst
             fight30Hint=can;
         }
         void Fight30Land(){
+            if(walker)PlayerBody76("kick",walker.position+Vector3.up*1.4f);
             if(fight30Slot<=-2){
                 int seat=-2-fight30Slot;
                 if(Coop29Prone(seat)&&(coop16Guests[seat].map-player).sqrMagnitude<2.25f)Coop29HitFriend(seat,Fight30Kick,Direction(bodyAngle));
@@ -195,7 +196,7 @@ namespace Amherst
                 var o=fight30Officer;
                 if(o==null||!o.on||o.rag!=r||o.guns27Dead)return;
                 Fight30Jolt(r,fight30Bone,down);
-                Rag10Thump(fight30Point,5);
+                Fx76("stomp",fight30Point);
                 if(Fight30ReportOfficer(o,Fight30Kick,Direction(bodyAngle)))return;
                 o.arrest=0;o.down=0;
                 TalkDeed22(TalkWord22.punched);
@@ -208,7 +209,7 @@ namespace Amherst
             Fight30Jolt(r,3,Vector3.up*5);
             if(Factions28Blow(fight30Slot,Faction28Hit.ThirdFist,Direction(bodyAngle),(int)Fight30StompHarm))return;
             if(Coop29Melee(f,Fight30Kick,Direction(bodyAngle)))return;      // with its own thump
-            Rag10Thump(fight30Point,5);
+            Fx76("stomp",fight30Point);
             TalkDeed22(TalkWord22.punched);
             street13Counted[fight30Slot]=f.id;
             int id=f.id;

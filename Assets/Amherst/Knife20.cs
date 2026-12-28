@@ -74,7 +74,7 @@ namespace Amherst
         Mesh knife20Mesh,knife20PuffMesh,knife20GlintMesh;
         Material knife20Brass,knife20Steel,knife20PuffMat,knife20OrangeMat,knife20AirMat,knife20GlintMat;
         AudioSource knife20Audio;
-        AudioClip knife20ClickClip,knife20SlashClip,knife20HissClip,knife20PopClip;
+        AudioClip knife20HissClip,knife20PopClip;
         readonly Knife20Puff[] knife20Puffs=new Knife20Puff[24];
         readonly Dictionary<Vector2Int,byte> knife20FlatMask=new Dictionary<Vector2Int,byte>(32);
         readonly Dictionary<Vector2Int,Matrix4x4> knife20FlatBase=new Dictionary<Vector2Int,Matrix4x4>(32);
@@ -141,8 +141,6 @@ namespace Amherst
             knife20Audio.playOnAwake=false;knife20Audio.spatialBlend=1;
             knife20Audio.minDistance=2;knife20Audio.maxDistance=28;
             knife20Audio.rolloffMode=AudioRolloffMode.Linear;
-            knife20ClickClip=Knife20MakeClick();
-            knife20SlashClip=Knife20MakeSlash();
             knife20HissClip=Knife20MakeHiss();
             knife20PopClip=Knife20MakePop();
         }
@@ -164,8 +162,6 @@ namespace Amherst
             if(knife20OrangeMat){Destroy(knife20OrangeMat);knife20OrangeMat=null;}
             if(knife20AirMat){Destroy(knife20AirMat);knife20AirMat=null;}
             if(knife20GlintMat){Destroy(knife20GlintMat);knife20GlintMat=null;}
-            if(knife20ClickClip){Destroy(knife20ClickClip);knife20ClickClip=null;}
-            if(knife20SlashClip){Destroy(knife20SlashClip);knife20SlashClip=null;}
             if(knife20HissClip){Destroy(knife20HissClip);knife20HissClip=null;}
             if(knife20PopClip){Destroy(knife20PopClip);knife20PopClip=null;}
             if(knife20Audio){Destroy(knife20Audio.gameObject);knife20Audio=null;}
@@ -307,11 +303,11 @@ namespace Amherst
         // Called from Street13Land when Knife20Drawn is true.
         internal void Knife20Land(Vector2 dir){
             Vector3 handAt=walker?walker.position+Vector3.up*1.15f:data.World(player,1.15f);
-            if(coop16PoliceFor<=0)Knife20Play(knife20SlashClip,handAt,.65f);
+            if(coop16PoliceFor<=0)Fx76("swish",handAt,.65f);
             // 1. Mugger (self-defence: zero stars, 3x strength).
             var host=Events16Host.Live;
             if(coop16PoliceFor<=0&&host!=null&&host.Mugger20OnPlayerHit(this,dir,true,Knife20Strength,out var mugAt)){
-                Street13Thump(mugAt);
+                Street13Thump(mugAt,3);
                 if(coop16PoliceFor<=0)Knife20EmitPuffs(data.World(mugAt,town.WalkLift(mugAt)+1.15f),0,5);
                 return;
             }
@@ -351,9 +347,9 @@ namespace Amherst
                 p.foe=Coop29Actor;
                 p.hits+=Knife20Strength;
                 street13Counted[idx]=f.id;
-                Street13Thump(f.map);
+                Street13Thump(f.map,3);
                 var push=new Vector3(dir.x,0,-dir.y)*3.8f*(coop16PoliceFor>0?1:Skills16.PunchBoost)+Vector3.up*.85f;
-                if(Guns27Harm(idx,Guns27Knife,true,push))return;
+                if(Guns27Harm(idx,Guns27Knife,true,push,"stabbed"))return;
                 f.pinned=false;
                 if((Rag10On||coop16ServerOn)&&Rag10Hit(idx,push,3)){p.mode=2;p.clock=0;p.hits=0;Street13Leaves(f.map,idx,f);}
                 else{p.mode=0;Street13Flee(f,f.map-player,player);}
@@ -612,35 +608,6 @@ namespace Amherst
             knife20Audio.PlayOneShot(clip,vol*Mathf.Max(.25f,MixBus.AmbienceVolume));
         }
 
-        static AudioClip Knife20MakeClick(){
-            const int rate=22050;
-            var s=new float[(int)(rate*.09f)];
-            for(int i=0;i<s.Length;i++){
-                float t=(float)i/rate;
-                float env=Mathf.Exp(-t*55f);
-                float ping=Mathf.Sin(t*2*Mathf.PI*2900f)*.5f+Mathf.Sin(t*2*Mathf.PI*4600f)*.3f;
-                float snap=i>rate*.032f&&i<rate*.044f?Mathf.Sin((t-.032f)*2*Mathf.PI*3600f)*.7f:0f;
-                s[i]=Mathf.Clamp((ping*env+snap)*.45f,-1,1);
-            }
-            var c=AudioClip.Create("Knife20 click",s.Length,1,rate,false);
-            c.SetData(s,0);return c;
-        }
-        static AudioClip Knife20MakeSlash(){
-            const int rate=22050;
-            var s=new float[(int)(rate*.16f)];
-            uint rng=0x13579BDFu;
-            float lp=0;
-            for(int i=0;i<s.Length;i++){
-                rng=rng*1664525u+1013904223u;
-                float n=((rng>>9)&0xFFFF)/32768f-1f;
-                float u=(float)i/s.Length;
-                float env=Mathf.Sin(u*Mathf.PI)*Mathf.Exp(-u*1.8f);
-                lp+=(n-lp)*Mathf.Lerp(.35f,.08f,u);
-                s[i]=Mathf.Clamp(lp*env*1.1f,-1,1);
-            }
-            var c=AudioClip.Create("Knife20 slash",s.Length,1,rate,false);
-            c.SetData(s,0);return c;
-        }
         static AudioClip Knife20MakeHiss(){
             const int rate=22050;
             var s=new float[(int)(rate*.55f)];

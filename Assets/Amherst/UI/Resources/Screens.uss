@@ -76,8 +76,9 @@
 #pause .shortcut, #pause .shortcut Label { height: 40px; }
 #pause .hint { top: 31px; font-size: 14px; }
 .card .credit { left: 18px; width: 752px; color: var(--muted); -unity-text-align: middle-center; }
-#sources { top: 604px; height: 24px; font-size: var(--credit); }
-#models { top: 628px; height: 23px; font-size: var(--fine); }
+#sources { top: 596px; height: 20px; font-size: var(--credit); }
+#models { top: 616px; height: 20px; font-size: var(--fine); }
+#effects76 { top: 636px; height: 20px; font-size: var(--fine); }
 #shortcuts, #options { position: absolute; top: 101px; left: 42px; width: 705px; }
 .shortcut, .option { height: 41px; border-top-width: 1px; border-top-color: var(--rule); }
 .shortcut Label { left: 291px; height: 40px; font-size: var(--copy); }

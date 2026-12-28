@@ -489,6 +489,7 @@ namespace Amherst
                 else{
                     market15BannerShown=m.market15Banner;
                     market15BannerLeft=0;
+                    if(!silent14)voice14?.Chime();
                 }
                 m.market15Banner=null;
             }

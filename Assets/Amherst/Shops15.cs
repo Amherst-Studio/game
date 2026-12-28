@@ -388,6 +388,8 @@ namespace Amherst
             shops15Open=true;
             shops15Turn=0f;
             Shops15MenuOpen(index);
+            if(shops15Open&&!Homecoming.Rooms19Inside&&shops15Kind==Shops15Places.Garage)
+                Homecoming.Fx76("garage",shops15Game.StandingPoint(Shops15Places.All[index].door,1));
             if(shops15Open&&shops15Kind==Shops15Places.Look)Shops15Preview();
         }
 

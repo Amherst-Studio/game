@@ -211,21 +211,29 @@ namespace Amherst
             street13SeenImpacts=crash8Impacts;street13SeenKnocks=m10Knocks;street13SeenStaggers=m10Staggers;
             street13SeenFall=m10LastLandFall;street13LastSpeed=speed;
         }
-        void Street13Hurt(float amount){
+        static string BlowCause76(int how)=>how switch{
+            3=>"stabbed",4=>"runover",5 or >=36 and <=39=>"shot",_=>null
+        };
+        void Street13Hurt(float amount,string cause76=null){
             if(amount<=0||Coop16Harm(amount)||street13Outcome!=0||Switch30Protected)return;
+            float before76=street13Health;
             street13Health=Mathf.Max(0,street13Health-amount*Street13Tough);
+            if(!Valley.Headless&&before76>street13Health){
+                var at76=walker&&walking?walker.position+Vector3.up*1.4f:data.World(player,1.4f);
+                PlayerBody76(street13Health<=0?"dying":cause76??(before76-street13Health>Guns27Fist?"hard":"light"),at76);
+            }
             street13Calm=0;street13Flash=.5f;
         }
-        void Street13Blow32(float amount,float bearing){
+        void Street13Blow32(float amount,float bearing,int how76=0){
             // Forwarded harm is felt only by the recipient of C16Hurt.
             if(coop29Away){
                 Coop29HurtPlayer(Coop29Quarry,amount*Street13Tough,6,255,bearing,false);
                 return;
             }
             float before=street13Health;
-            Street13Hurt(amount);
+            Street13Hurt(amount,BlowCause76(how76));
             if(street13Health<before&&!coop16ServerOn)
-                Coop29Felt(new Coop29Hurt{amount=amount,yaw=bearing,by=255,seat=Coop16Me});
+                Coop29Felt(new Coop29Hurt{amount=amount,yaw=bearing,by=255,seat=Coop16Me,how=how76});
         }
         Vector3 hitLeft36,hitRight36;
         bool hitPlanted36;
@@ -272,10 +280,10 @@ namespace Amherst
             if(walking){
                 if(m10Knocks>street13SeenKnocks)
                     Street13Hurt(m10LastKnock=="car"?Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60):
-                        m10LastKnock=="fall"?Street13FallKnockOut:0);
-                if(m10Staggers>street13SeenStaggers)Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60));
+                        m10LastKnock=="fall"?Street13FallKnockOut:0,m10LastKnock=="car"?"runover":"landing");
+                if(m10Staggers>street13SeenStaggers)Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60),"runover");
                 if(m10LastLandFall!=street13SeenFall&&m10LastLandFall>Street13FallFree)
-                    Street13Hurt((m10LastLandFall-Street13FallFree)*Street13FallPerMetre);
+                    Street13Hurt((m10LastLandFall-Street13FallFree)*Street13FallPerMetre,"landing");
             }
             Street13Watch();
             street13Calm+=dt;

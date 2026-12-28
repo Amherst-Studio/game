@@ -58,8 +58,6 @@ namespace Amherst
         int side15SeenImpacts;
         Vector2 side15LastMap=new Vector2(1e9f,1e9f);
         Texture2D side15Dot;
-        AudioSource side15Voice;
-        AudioClip side15Chime,side15FindClip,side15RaceClip;
         Material side15Glow,side15Body,side15WheelMat,side15Wood;
         Mesh side15Wheel,side15Cube,side15Ramp,side15Arrow;
         readonly Material[] side15Paint=new Material[3];
@@ -176,7 +174,6 @@ namespace Amherst
             side15On=!Valley.Failed("sidejobs");
             if(!side15On)return;
             Side15MakeMeshes();
-            Side15MakeAudio();
             Side15JobsStart();
             Side15RacesStart(game);
             Side15StuntsStart(game);
@@ -270,34 +267,6 @@ namespace Amherst
             game.StreetPay(dollars,why);
         }
 
-        void Side15ChimePlay(AudioClip clip,float gain){
-            if(clip==null||side15Voice==null||Valley.Muted)return;
-            side15Voice.PlayOneShot(clip,gain);
-        }
-
-        void Side15MakeAudio(){
-            side15Voice=gameObject.AddComponent<AudioSource>();
-            side15Voice.playOnAwake=false;side15Voice.spatialBlend=0;side15Voice.loop=false;
-            side15Chime=Side15Tone("side15 fare",660,880,.16f);
-            side15FindClip=Side15Tone("side15 find",520,780,.22f);
-            side15RaceClip=Side15Tone("side15 race",440,660,.28f);
-        }
-
-        static AudioClip Side15Tone(string name,float a,float b,float seconds){
-            const int rate=22050;
-            int n=Mathf.Max(32,Mathf.RoundToInt(seconds*rate));
-            var samples=new float[n];
-            for(int i=0;i<n;i++){
-                float t=i/(float)rate;
-                float env=Mathf.Sin(Mathf.PI*i/(n-1));
-                float f=Mathf.Lerp(a,b,i/(float)(n-1));
-                samples[i]=Mathf.Sin(t*f*Mathf.PI*2)*env*.35f;
-            }
-            var clip=AudioClip.Create(name,n,1,rate,false);
-            clip.SetData(samples,0);
-            return clip;
-        }
-
         void Side15MakeMeshes(){
             LoadFinds32();
             side15Body=Valley.NewMaterial("Lit");
@@ -344,10 +313,6 @@ namespace Amherst
             Side15DropMesh(ref side15Wheel);Side15DropMesh(ref side15Cube);
             Side15DropMesh(ref side15Ramp);Side15DropMesh(ref side15Arrow);
             if(side15Dot){Object.Destroy(side15Dot);side15Dot=null;}
-            if(side15Chime){Object.Destroy(side15Chime);side15Chime=null;}
-            if(side15FindClip){Object.Destroy(side15FindClip);side15FindClip=null;}
-            if(side15RaceClip){Object.Destroy(side15RaceClip);side15RaceClip=null;}
-            if(side15Voice){Object.Destroy(side15Voice);side15Voice=null;}
             side15Ready=false;side15Game=null;
         }
 

@@ -80,7 +80,7 @@ namespace Amherst
             yield return Record("c_cruise",6);
             testThrottle=false;
 
-            // The other car, then an engine start, a bump and the UI chime.
+            // The other car, then an engine start, a bump. Recorded UI cues play outside this mix.
             SelectVehicle(false);
             yield return OnRoad(0);
             yield return Record("j_gt",7,t=>{castHeld.Clear();if(t<6){castHeld.Add(Key.W);SteerKeys();}});
@@ -90,7 +90,6 @@ namespace Amherst
             yield return Record("k_start",5,t=>{
                 if(done==0&&t>.5f){done=1;Place(data.LanePoint(probeRoad,probeFrom+probeDir*8,probeDir),Heading(probeDir));}
                 else if(done==1&&t>2.5f){done=2;AudioImpact(new Valley.Impact{forwardSpeed=8});}
-                else if(done==2&&t>3.5f){done=3;mix.chime++;}
             });
 
             var woods=DeepWoods(data.stops[12].position);

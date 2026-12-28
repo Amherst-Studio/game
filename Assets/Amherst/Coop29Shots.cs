@@ -94,7 +94,7 @@ namespace Amherst
             var h=new Coop29Hurt{seat=seat,by=by,how=how,amount=damage/Street13Tough,yaw=yaw,bits=(head?2:0)|(knock?1:0)};
             if(seat==Coop16Me){
                 if(coop29Away||street13Health<=0)return false;
-                Street13Hurt(h.amount);
+                Street13Hurt(h.amount,BlowCause76(h.how));
                 if(street13Health<=0)coop29FriendDown=by!=255;
                 Coop29Felt(h);
             }else{
@@ -104,6 +104,7 @@ namespace Amherst
             return true;
         }
         partial void Coop29Felt(in Coop29Hurt h){
+            if(h.amount>0&&h.by!=255&&Coop29Row(h.how)>=0)Street13Thump(player,h.how);
             if(h.amount>0&&coop29FriendDown)Coop29Knockout(h.by);
             if(h.amount<=0||!Move10Active||!Feet13||Move10Limp||street13Outcome!=0)return;
             var d=Direction(h.yaw);
@@ -145,7 +146,7 @@ namespace Amherst
         }
         void Coop29HitFriend(int seat,int how,Vector2 dir){
             var g=coop16Guests[seat];
-            Street13Thump(g.map,how==2||how>=32);
+            Street13Thump(g.map,how);
             if(coop16Client){
                 g.track.Sample(Coop16Now,out _,out _);
                 Coop29SendBlow(5,seat,how,Heading(dir),0,Coop29Shown(g.track));
@@ -209,7 +210,7 @@ namespace Amherst
                     // Rag10Free clears the current activity. Check protection before the fall.
                     bool spared=Guns27Spared(slot,f);
                     if(!Rag10Hit(slot,default,impact))return;
-                    if(spared||!Guns27Harm(slot,Guns27CarHarm(impact),true,default))Street13Crime(Street13HeatRunOver,1,f.id);
+                    if(spared||!Guns27Harm(slot,Guns27CarHarm(impact),true,default,"runover"))Street13Crime(Street13HeatRunOver,1,f.id);
                     return;
                 }
                 if(kind==3){
@@ -414,6 +415,15 @@ namespace Amherst
                 Coop29HearFired(0,fired);
         }
         partial void Coop29HearFired(int from,in Coop29Fired fired){
+            // The keeper already played its own result in Guns27Harm.
+            if(fired.what==1&&(fired.verdict&1)!=0&&fired.weapon!=0&&!Coop29OwnCrowd){
+                int slot76=Coop29Victim(fired.hit);
+                if(slot76>=0){
+                    var f76=folks[slot76];
+                    if((f76.wear&Child22)==0)HitBody76(f76.id,(fired.verdict&8)!=0?"dying":"shot",
+                        f76.rag!=null?f76.rag.doll.hips.position:data.World(f76.map,f76.lift+1.4f*f76.scale));
+                }
+            }
             if(fired.shooter==0&&fired.index==Coop16Me){
                 if((fired.verdict&1)!=0){
                     CrossConfirm70(fired.verdict);
@@ -426,9 +436,17 @@ namespace Amherst
             int row=Arms29.OfWire(fired.weapon);
             if(row<Arms29.FirstGun)return;
             var at=new Vector3(fired.x,fired.y,fired.z);
-            Guns27Flash(at);Guns27Play(Arms29Shot(row),at,1);
+            Guns27Flash(at);Report76(row,at);
+            var turn=Quaternion.Euler(-fired.pitch*Mathf.Rad2Deg,fired.yaw*Mathf.Rad2Deg,0);
+            if(fired.shooter==0&&fired.distance>0){
+                var dir76=turn*Vector3.forward;
+                var ear76=Valley.CamPos;
+                float along76=Vector3.Dot(ear76-at,dir76);
+                var closest76=at+dir76*along76;
+                if(along76>1&&along76<fired.distance*.01f&&(closest76-ear76).sqrMagnitude<1.5f*1.5f)
+                    Fx76("pass",closest76);
+            }
             if(fired.shooter==0&&row!=8&&row!=9){
-                var turn=Quaternion.Euler(-fired.pitch*Mathf.Rad2Deg,fired.yaw*Mathf.Rad2Deg,0);
                 Case70(row,at+turn*(chamber70[row]-muzzle70[row]),turn,1);
             }
 #if AMHERST_TESTS
@@ -592,6 +610,8 @@ namespace Amherst
         // Bat (wire 3) and the weapons of wires 32 to 39, as their owner holds them.
         bool Coop29WeaponPeer(in Coop29Pose p,CastRig rig,int seat){
             Coop29Ready(p,seat,out float aimed,out float run);
+            if(p.pose==7)ReloadSound76(seat,Arms29.OfWire(p.held),p.phase/255f,rig.right.wrist.position);
+            else reloadPhase76[seat]=0;
             if(p.held!=3&&(p.held<32||p.held>39)||p.pose==Fight30StompPose||p.pose==28)return false;
             int row=Arms29.OfWire(p.held);
             float reload=p.pose==7?p.phase/255f:0;

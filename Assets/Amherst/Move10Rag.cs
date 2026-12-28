@@ -238,7 +238,7 @@ namespace Amherst
                 // must not count the same knock or stagger a second time.
                 street13SeenKnocks=m10Knocks;street13SeenStaggers=m10Staggers;
                 if(street13Health>0){
-                    Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60));
+                    Street13Hurt(Mathf.Clamp(m10LastHit*Street13CarHitPerSpeed,8,60),"runover");
                     Coop29Knockout(box.seat);
                 }
                 return true;

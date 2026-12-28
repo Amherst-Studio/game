@@ -69,6 +69,7 @@ namespace Amherst
         internal void Rooms19In(Rooms19Live room){
             var r=room.room;
             rooms19Room=room;
+            if(!r.lift)Fx76("shop",new Vector3(r.x,room.floorY+1,-r.y),.7f);
             player=lastPose=r.Map(r.spawnX,r.spawnY);
             floor=null;
             heading=bodyAngle=yaw=(r.heading+180-r.spawnYaw)*Mathf.Deg2Rad;
@@ -94,6 +95,7 @@ namespace Amherst
         }
         // Out through the door: at most 3 m before it, facing the street.
         internal void Rooms19Out(Vector2 door,float doorHeading){
+            if(rooms19Room!=null&&!rooms19Room.room.lift)Fx76("shop",new Vector3(door.x,rooms19Room.floorY+1,-door.y),.55f);
             Rooms19Shut();
             Rooms19AtDoor(door,doorHeading);
         }
