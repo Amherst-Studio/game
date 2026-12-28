@@ -64,16 +64,26 @@ namespace Amherst
             for(int i=0;i<4;i++){float d=row.Drive[i>>1];sum+=Mathf.Abs(drive10Wheels[i].omega)*row.Radius[i>>1]*d;share+=d;}
             return share>0?sum/share:v;
         }
+        // Some wheelspin raises the revs, no more: a box that took spinning wheels for road speed went up into fourth at
+        // 30 km/h in mud and left the engine without revs when the tyres gripped again.
+        const float SpinShift21=5;
         void ShiftDrive21(ref float v,ref float wait){
             if(!RallyDrive21)return;
-            v=Mathf.Max(v,DrivenDrive21(v));wait=tune18.ShiftGap;
+            v=Mathf.Max(v,Mathf.Min(DrivenDrive21(v),v+SpinShift21));wait=tune18.ShiftGap;
+        }
+        // On loose ground the turbo is kept turning off the throttle (anti-lag), so it pulls out of a bend at once.
+        const float AntiLag21=.85f,AntiLagUp21=.5f;
+        bool LooseDrive21(){
+            for(int i=2;i<4;i++)if(drive10Wheels[i].grounded&&(drive10Wheels[i].surface==Drive10Surface.Gravel||drive10Wheels[i].surface==Drive10Surface.Mud))return true;
+            return false;
         }
         void TorqueDrive21(bool handbrake,ref float torque){
             var row=tune18;
             if(!RallyDrive21){boostDrive21=0;return;}
             if(row.TurboShare>0){
-                float to=Mathf.Clamp01(throttle)*Mathf.InverseLerp(row.TurboFrom,row.TurboFull,rpm/row.Redline);
-                boostDrive21+=(to-boostDrive21)*Mathf.Clamp01(Step/(to>boostDrive21?row.TurboUp:row.TurboDown));
+                float revs=Mathf.InverseLerp(row.TurboFrom,row.TurboFull,rpm/row.Redline),to=Mathf.Clamp01(throttle)*revs,up=row.TurboUp;
+                if(LooseDrive21()){to=Mathf.Max(to,AntiLag21*revs);up*=AntiLagUp21;}
+                boostDrive21+=(to-boostDrive21)*Mathf.Clamp01(Step/(to>boostDrive21?up:row.TurboDown));
                 if(torque>0)torque*=1-row.TurboShare*(1-boostDrive21);
             }
             var top=Gears.top;

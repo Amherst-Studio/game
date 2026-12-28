@@ -58,7 +58,7 @@ namespace Amherst {
         }
         public static void Knob(Ground g,float wet,float loose,float v,out float grip,out float peak,out float curve,out float rolling,out float plough){
             switch(g){
-                case Ground.Gravel:grip=Num.Lerp(.72f,.60f,loose)*(1-.06f*wet);peak=Num.Lerp(2.0f,2.8f,loose);curve=1.65f;rolling=Num.Lerp(.025f,.045f,loose);plough=.14f*loose;break;
+                case Ground.Gravel:grip=Num.Lerp(.72f,.60f,loose)*(1-.06f*wet);peak=Num.Lerp(1.7f,2.3f,loose);curve=1.65f;rolling=Num.Lerp(.025f,.045f,loose);plough=.14f*loose;break;
                 case Ground.Mud:grip=Num.Lerp(.52f,.40f,wet);peak=3.0f;curve=1.6f;rolling=Num.Lerp(.06f,.085f,wet);plough=.12f;break;
                 case Ground.Grass:grip=Num.Lerp(.56f,.42f,wet);peak=2.2f;curve=1.6f;rolling=.06f;plough=.05f;break;
                 case Ground.Sand:grip=.55f;peak=2.6f;curve=1.6f;rolling=.11f;plough=.15f;break;
@@ -88,7 +88,7 @@ namespace Amherst {
         }
         public float Coast()=>Num.Lerp(T.Coast[0],T.Coast[1],Num.Unlerp(T.Idle,T.Redline*.85f,Rpm));
         public void Step(float dt,float u,float pedal,bool brakes){
-            var top=T.Gears;float red=T.Redline,v=T.Rally?MathF.Max(MathF.Abs(u),Vd):MathF.Abs(u),press=MathF.Abs(pedal);Age+=dt;Cut=MathF.Max(0,Cut-dt);
+            var top=T.Gears;float red=T.Redline,v=T.Rally?MathF.Max(MathF.Abs(u),MathF.Min(Vd,MathF.Abs(u)+5)):MathF.Abs(u),press=MathF.Abs(pedal);Age+=dt;Cut=MathF.Max(0,Cut-dt);
             Demand=Num.Toward(Demand,brakes?0:Num.Sat(pedal),dt*(pedal>Demand?1.7f:.9f));
             if(u<-.3f||(v<1&&pedal<-.05f))Gear=-1;
             else if(v<1||Gear<1)Gear=1;
@@ -153,7 +153,7 @@ namespace Amherst {
             }else Ease=1;
             if(hand)brake=MathF.Max(brake,T.HandAll);
             if(torque>0&&Box.Gear>0)torque*=Box.Pull(v);
-            if(T.TurboShare>0){float to=Num.Sat(Throttle)*Num.Unlerp(T.TurboFrom,T.TurboFull,Box.Rpm/T.Redline);Boost+=(to-Boost)*Num.Sat(dt/(to>Boost?T.TurboUp:T.TurboDown));if(torque>0)torque*=1-T.TurboShare*(1-Boost);}
+            if(T.TurboShare>0){float revs=Num.Unlerp(T.TurboFrom,T.TurboFull,Box.Rpm/T.Redline),to=Num.Sat(Throttle)*revs,spool=T.TurboUp;if(Wheels[2].Surface==Ground.Gravel||Wheels[2].Surface==Ground.Mud){to=MathF.Max(to,.85f*revs);spool*=.5f;}Boost+=(to-Boost)*Num.Sat(dt/(to>Boost?spool:T.TurboDown));if(torque>0)torque*=1-T.TurboShare*(1-Boost);}
             if(T.Rally&&Box.Gear>0&&torque>0){float top=T.Gears[Box.Gear-1];torque*=Num.Sat((top*1.02f-vd)/(top*.05f));}
             if(T.Rally&&hand)torque*=T.Drive[0]>0?T.Drive[1]>0?.6f:1:.5f;
             if(torque>0&&T.Governor>0)torque*=Num.Sat((T.Governor-v)/.6f);
