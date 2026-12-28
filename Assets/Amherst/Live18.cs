@@ -98,6 +98,9 @@ namespace Amherst
             if(!rig.Day.profile.TryGet<ColorAdjustments>(out var day)||!rig.Night.profile.TryGet<ColorAdjustments>(out var dark)||
                !rig.Day.profile.TryGet<Vignette>(out var edge)||!rig.Day.profile.TryGet<Bloom>(out var bloom)||!rig.Day.profile.TryGet<Tonemapping>(out var tone))return false;
             switch(key){
+                case "woodsgrass":Turn(town.woodsGrass43,x=>town.woodsGrass43=Mathf.Clamp01(x));return true;
+                case "floorforms":Turn(town.floorForms43,x=>town.PaintFloor43(Mathf.Clamp01(x),town.floorTone43));return true;
+                case "floortone":Turn(town.floorTone43,x=>town.PaintFloor43(town.floorForms43,Mathf.Clamp01(x)));return true;
                 // The reflections on wet streets. rough: blur, + more, - less; near: how sharp they stay close to the thing they show.
                 case "mirrorrough":Turn(gfx15Mirror.roughnessScale.value,x=>gfx15Mirror.roughnessScale.Override(x));return true;
                 case "mirrornear":Turn(gfx15Mirror.contactHardeningScale.value,x=>gfx15Mirror.contactHardeningScale.Override(x));return true;
