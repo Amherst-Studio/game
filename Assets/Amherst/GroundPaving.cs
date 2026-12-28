@@ -162,6 +162,9 @@ namespace Amherst
                     float wide=stony?6:mx<-860?6.3f:shoal?10:17;
                     float near=1-Step(wide*.55f,wide,shore+1.2f*(Noise(mx*.4f,mz*.4f)-.5f));
                     soil=Mathf.Max(soil,near);sand|=shoal&&near>.1f;
+                    // A tile has one texture for all its bare earth. Every tile with water of Puffer's Pond takes
+                    // the sand: one without a beach had a dark bed, which showed through the water as a square.
+                    beach|=!stony&&mx>-860&&shore<0;
                     if(near>.5f&&!own){asphalt=Mathf.Min(asphalt,.5f-near);concrete=Mathf.Min(concrete,.5f-near);gravel=Mathf.Min(gravel,.5f-near);}
                 }
                 if(pond){

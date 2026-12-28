@@ -297,6 +297,7 @@ namespace Amherst
             if(!intro30OwnVolume)return;
             AudioListener.volume=intro30Volume;intro30OwnVolume=false;
         }
+        partial void Switch30ReadIntro(ref bool playing)=>playing=Intro30Playing||openingOn;
         void Intro30Dispose(){
             if(Intro30Playing)Intro30Close();
             Intro30Restore();

@@ -121,7 +121,7 @@ namespace Amherst {
             s.first=false;
             for(int i=0;i<48;i++){
                 s.map=player+Direction(i*2.4f)*(3+i*.15f);
-                if(!town.Blocked(s.map,.35f)&&Guns27Sight(data.spans.Position(player,floor,1.35f),Guns27Chest(s.map,1)))break;
+                if(!town.Blocked(s.map,.35f)&&Guns27Sight(data.spans.Position(player,floor,1.35f),Guns27Chest(s.map)))break;
             }
             var key=Actions.Legacy(Cmd.Traveler);
             castTaps.Add(key);
@@ -154,6 +154,9 @@ namespace Amherst {
                     Switch30Check(Switch30Pick==(initial+1)%travelers.Length,"arrow moves selection");
                     yield return CastKey(Actions.Legacy(Cmd.Answer1+id));
                     Switch30Check(Switch30Pick==id,"number selects "+Switch30Name(id));
+                    var told=new HashSet<string>();bool twice=false;
+                    for(int i=0;i<travelers.Length;i++)if(i!=traveler)twice|=!told.Add(Switch30Doing(i));
+                    Switch30Check(!twice,"no two characters do the same: "+string.Join(", ",told));
                     yield return Switch30Frame;SaveView("switch30-strip-"+n+".png");
                     yield return null;
                     castHeld.Remove(key);yield return null;
@@ -205,7 +208,7 @@ namespace Amherst {
             while(Switch30Flying){
                 yield return Switch30Frame;
                 double end=Time.realtimeSinceStartupAsDouble;
-                if(frames++>0){float ms=(float)(1000*(end-now));peak=Mathf.Max(peak,ms);if(ms>40)slow++;}
+                if(frames++>0){float ms=(float)(1000*(end-now));peak=Mathf.Max(peak,ms);if(ms>40){slow++;Debug.Log($"AMHERST slow30 {name} at {Switch30Clock:F2} s: {ms:F0} ms");}}
                 now=end;var eye=lens.transform.position;
                 jump=Mathf.Max(jump,(eye-was).magnitude);was=eye;
                 Vector2 map=new Vector2(eye.x,-eye.z);
