@@ -39,6 +39,8 @@ namespace Amherst
         void Missions13HudStart(){
             int n=missions13Book.Activities.Length;
             missions13Rows=new string[n];missions13Bests=new string[n];missions13States=new string[n];
+            // The phone can start guidance before the full mission list ever opens.
+            foreach(var a in missions13Book.Activities)missions13Rows[a.Index]=a.Texts[a.Title];
             const int Sides=24;
             var v=new Vector3[(Sides+1)*2];var uv=new Vector2[v.Length];var tri=new int[Sides*12];
             for(int i=0;i<=Sides;i++){
@@ -247,7 +249,9 @@ namespace Amherst
                 Text(missions13OfferWho,x+22,top+10,556,28,17,Mint,bold);
                 Text(missions13OfferBody,x+22,top+42,556,128,17,Milk,normal,TextAnchor.UpperLeft,true);
                 Text(Pad16.Text(missions13Yes),x+22,top+178,556,30,17,Gold,bold);
-                Text(Pad16.Text(missions13No),x+22,top+212,556,30,17,Milk,bold);
+                Text(Pad16.Text(missions13No),x+22,top+208,556,25,17,Milk,bold);
+                if(missions13Book.Activities[missions13Offer].OfferPlace<0)
+                    Text("Later? Find this call in Messages or Jobs.",x+22,top+231,556,21,14,Mint,normal);
             }
             if(e.State==A13.State.Stopped){
                 Task46();
@@ -304,7 +308,6 @@ namespace Amherst
             var e=missions13;
             for(int i=0;i<missions13Book.Activities.Length;i++){
                 var a=missions13Book.Activities[i];
-                missions13Rows[i]=a.Texts[a.Title];
                 missions13Bests[i]=e.Best[i]>0?Missions13Minutes(e.Best[i]):"";
                 string state;
                 if(!Missions13Offered(i))state="Not in town yet";

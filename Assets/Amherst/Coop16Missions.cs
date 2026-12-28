@@ -66,7 +66,7 @@ namespace Amherst
                 Missions13Destroy(missions13Actors[k].body);missions13Actors[k].body=null;missions13Actors[k].here=false;
             }
             Missions13ClearGivers();Missions13ClearCard();
-            missions13Offer=-1;missions13RouteDirty=true;
+            missions13Offer=missions13Tracked=-1;dismissDob47=false;missions13RouteDirty=true;
         }
 
         // ------------------------------------------------------------ what a player is
@@ -349,7 +349,7 @@ namespace Amherst
             int stamp=r.I32();
             var e=missions13;
             if(coop16MissionHeard&&!Coop16Newer(stamp,coop16MissionStamp))return;
-            if(!e.Coop16Read(r)){r.Ok=false;return;}
+            if(!e.Coop16Read(r,(int)Start46.Free,coop16Guests.Length)){r.Ok=false;return;}
             double now=Coop16Now;
             if(e.State!=A13.State.Idle)for(int k=0;k<e.CastCount;k++){
                 int flags=r.Byte();

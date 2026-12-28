@@ -225,8 +225,8 @@ namespace Amherst
                 for(int i=0;i<missions13HasStart.Length;i++){
                     if(!missions13HasStart[i]||!Missions13Waiting(i)||Mathf.Abs(speed)>1.5f&&!walking)continue;
                     float d=Vector2.Distance(player,missions13Starts[i]);
-                    // Where two begin: not one turned down, then the one done less often.
-                    int r=Missions13Turned(i)?int.MaxValue-1:e.Times[i];
+                    // At a shared start, offer the job the player came for first.
+                    int r=Missions13Turned(i)?int.MaxValue-1:i==missions13Tracked?-1:e.Times[i];
                     if(d<reach&&(r<rank||r==rank&&d<best)){best=d;rank=r;missions13Near=i;}
                 }
                 if(e.Reach>=0&&missions13Near<0)missions13Near=e.Reach;
